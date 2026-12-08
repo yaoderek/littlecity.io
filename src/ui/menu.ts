@@ -21,6 +21,8 @@ import { track } from '@/app/analytics';
 
 /** The tip jar. On a wide screen a small link in the corner (interface.ts); on a phone, the menu's last row. */
 export const COFFEE_URL = 'https://ko-fi.com/yaoderek';
+/** The game's source (Derek, 2026-12-08: a GitHub icon beside the tip jar). */
+export const GITHUB_URL = 'https://github.com/yaoderek/littlecity.io';
 
 /** What a choice does; a promise keeps the menu open, working, until it settles. */
 export type Work = void | Promise<unknown>;
@@ -315,6 +317,10 @@ export function createMenu(actions: MenuActions): Menu {
             item('coffee', 'coffee', t('Buy me a coffee'), () => {
               track('coffee_clicked', { from: 'menu' });
               window.open(COFFEE_URL, '_blank', 'noopener');
+            }),
+            item('github', 'github', t('Open source on GitHub'), () => {
+              track('github_clicked', { from: 'menu' });
+              window.open(GITHUB_URL, '_blank', 'noopener');
             }),
           ]
         : []),

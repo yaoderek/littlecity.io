@@ -1412,12 +1412,34 @@
   .lc-keys { display: none; }
 }
 
-/* ── the tip jar: a small cup and "Buy me a coffee" (src/ui/interface.ts) ── */
+/* ── the tip jar: a small cup and "Buy me a coffee", and GitHub's mark beside it (src/ui/interface.ts) ── */
 
-.lc-coffee {
+.lc-tip {
   position: absolute;
   right: calc(12px + env(safe-area-inset-right));
   bottom: calc(9px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lc-github {
+  display: inline-flex;
+  padding: 2px;
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+.lc-github .lc-icon {
+  width: 18px;
+  height: 18px;
+}
+.lc-github:hover,
+.lc-github:focus-visible {
+  opacity: 1;
+}
+.lc-github:active {
+  transform: translateY(1px);
+}
+.lc-coffee {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1445,17 +1467,17 @@
 }
 /* Where the tray reaches the corners: under the left buttons instead (the menu, then the guide). */
 @media (max-width: 940px) {
-  .lc-coffee {
+  .lc-tip {
     right: auto;
     bottom: auto;
     left: calc(10px + env(safe-area-inset-left));
     top: calc(118px + env(safe-area-inset-top));
   }
   /* The first-visit note sits beside the buttons there: the cup waits until it is closed. */
-  .lc-ui:has(.lc-welcome:not(.lc-welcome-mini)) .lc-coffee { display: none; }
+  .lc-ui:has(.lc-welcome:not(.lc-welcome-mini)) .lc-tip { display: none; }
 }
 /* A phone: in the menu instead (its last row, menu.ts). */
-.lc-phone .lc-coffee { display: none; }
+.lc-phone .lc-tip { display: none; }
 
 /* ── first-visit welcome note: a closable card beside the menu button ──── */
 
