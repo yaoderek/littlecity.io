@@ -615,7 +615,18 @@ ui = createInterface(withEmpire({
           get saved() {
             return empireSaved || hadEmpire || session !== null;
           },
-          empire: () => void enterEmpire().catch((e) => console.error('empire: could not be opened', e)),
+          // The page is opened again in Empire (the town saved first): the interface is built for its mode
+          // once, and opened in the page it stayed Free build's over the empire (its tray with no counts and
+          // no gate, the clock and season buttons, no coins).
+          empire: () => {
+            ui?.growth.stop();
+            leaving();
+            rememberMode('empire');
+            const url = new URL(location.href);
+            url.searchParams.set('empire', '1');
+            url.hash = '';
+            location.assign(url.toString());
+          },
           free: enterFree,
         },
       }
