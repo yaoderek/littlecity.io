@@ -262,6 +262,46 @@ async function seams(page, where) {
   if (a > 12) fail(where, `the way in does not start on the builder's picture (${a.toFixed(1)})`);
   if (b > 12) fail(where, `the way out does not end on the builder's picture (${b.toFixed(1)})`);
 }
+/**
+ * A ruled line across the picture near the horizon (the sea stopping short of it): rows within 24 pixels
+ * of where the horizon is, in which most pixels are much darker than three rows above and below.
+ */
+async function ruled(page, where) {
+  const buf = await page.screenshot();
+  const found = await page.evaluate(async (b64) => {
+    const e = window.__lc.view.getEyeCamera();
+    if (!e) return null;
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const scale = img.height / window.innerHeight;
+    const focal = img.height / 2 / Math.tan((e.fov * Math.PI) / 360);
+    const hy = Math.round(img.height / 2 + Math.tan((e.pitch * Math.PI) / 180) * focal);
+    const px = g.getImageData(0, 0, img.width, img.height).data;
+    const lum = (x, y) => {
+      const i = (y * img.width + x) * 4;
+      return 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    };
+    const reach = Math.round(24 * scale), gap = Math.max(3, Math.round(3 * scale));
+    let worst = 0, at = -1;
+    for (let y = Math.max(gap, hy - reach); y <= Math.min(img.height - 1 - gap, hy + reach); y++) {
+      let n = 0, dark = 0;
+      for (let x = 0; x < img.width; x += 4) {
+        n++;
+        if (lum(x, y) < Math.min(lum(x, y - gap), lum(x, y + gap)) - 25) dark++;
+      }
+      if (dark / n > worst) [worst, at] = [dark / n, y];
+    }
+    return { worst, at, hy };
+  }, buf.toString('base64'));
+  if (found && found.worst > 0.4) fail(where, `a ruled line across the picture at the horizon (row ${found.at}, ${Math.round(found.worst * 100)}% of it)`);
+  return found;
+}
 const errorsOf = (where, errors) => {
   for (const e of errors) fail(where, `page error: ${e.slice(0, 200)}`);
   errors.length = 0;
@@ -456,6 +496,51 @@ const scenarios = {
       errorsOf('sailing', errors);
       await page.context().close();
     }
+  },
+  /** The sea meets the sky softly at the horizon in every first-person view: flying, the helm's two eyes, fishing. */
+  async horizon() {
+    const { page, errors } = await open(HOME_Q);
+    await takeOff(page, 'horizon');
+    const [cx, cz] = corner(312);
+    for (const [y, pitch] of [[0.7, 0], [1, 2], [3, -4], [8, 6], [20, -10], [47, -25]])
+      for (const yaw of [0, 90, 180, -90]) {
+        await place(page, cx + 24 + Math.sin((yaw * Math.PI) / 180) * -30, y, cz + 24 + Math.cos((yaw * Math.PI) / 180) * -30, yaw, pitch);
+        await page.waitForTimeout(500);
+        const r = await ruled(page, `horizon-fly-${y}-${yaw}`);
+        if (yaw === 180) await page.screenshot({ path: path.join(OUT, `horizon-fly-${y}.png`) });
+        if (r && r.worst > 0.25) console.log(`  horizon-fly-${y}-${yaw}: ${JSON.stringify(r)}`);
+      }
+    await land(page, 'horizon');
+    // The helm, from behind her and at the wheel (home, where she lies).
+    await page.evaluate(() => {
+      window.__lc.session.focus(312);
+      window.__lc.view.setCamera({ target: [24, 1, 24], zoom: 1.6 });
+    });
+    await page.waitForTimeout(1500);
+    if (await page.evaluate(() => window.__lc.sea?.helm() ?? false)) {
+      await page.waitForTimeout(2500);
+      await ruled(page, 'horizon-helm');
+      await page.screenshot({ path: path.join(OUT, 'horizon-helm.png') });
+      await page.click('[data-ui="sea-eyes"]', { force: true }).catch(() => undefined);
+      await page.waitForTimeout(1500);
+      await ruled(page, 'horizon-helm-wheel');
+      await page.screenshot({ path: path.join(OUT, 'horizon-helm-wheel.png') });
+      await page.evaluate(() => window.__lc.jobs.frame.leave());
+      await page.waitForTimeout(1500);
+    } else fail('horizon', 'the helm could not be taken');
+    // Fishing from her deck.
+    const fishing = await page.evaluate(() => {
+      const b = window.__lc.sea.voyage.boat;
+      return !!b && window.__lc.jobs.startFishingAt(b.pos, (b.heading + 90) % 360, 1.2);
+    });
+    if (fishing) {
+      await page.waitForTimeout(2500);
+      await ruled(page, 'horizon-fishing');
+      await page.screenshot({ path: path.join(OUT, 'horizon-fishing.png') });
+      await page.evaluate(() => window.__lc.jobs.frame.leave());
+    } else fail('horizon', 'fishing from the deck could not start');
+    errorsOf('horizon', errors);
+    await page.context().close();
   },
   /** 7: resize and reload mid-flight. */
   async page() {

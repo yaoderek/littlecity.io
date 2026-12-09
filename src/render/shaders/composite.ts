@@ -197,6 +197,8 @@ uniform vec4 uInkW;        // line widths: far, near outline, inner; and the far
 uniform vec2 uInkPx;       // the zooms (CSS pixels per unit) called far and near
 uniform float uFlat;       // 0 stars on the sky, to 1 stars on the page (a narrow field of view: eyecam.ts)
 uniform vec3 uMoon;        // the moon's direction
+uniform vec4 uHaze;        // Empire's open sea: the haze at the horizon (rgb, as the sky's colour) and how much (0 or 1)
+uniform vec2 uHazeAt;      // ... from this distance along the ray to this one, everything is gone into it
 float gInner = 1.0;
 vec3 gWeights = vec3(1.0);
 #define INNER gInner
@@ -513,6 +515,27 @@ void main(){
     mist = uFog * mix(low * (0.45 + 0.55 * banks), 0.35, bg) * (1.0 - glow * 0.7);
     g = mix(g, uFogCol, clamp(mist, 0.0, 0.85));
   }
+#ifdef PERSP
+  // Empire's open sea, seen from an eye: the sea runs into a haze at the horizon and the sky comes down
+  // into the same haze, so they meet softly with no ruled line and no gap of bare paper. Far things fade
+  // into it with their ink, and below the horizon the bare page is far sea in the haze.
+  if (uHaze.w > 0.0) {
+    vec2 ndcH = vUv * 2.0 - 1.0;
+    vec3 rayH = uForward + uRight * ndcH.x + uUp * ndcH.y;
+    float dirY = rayH.y / length(rayH);
+    float along = bg > 0.5 ? 1e9 : linZ(texture(tDepth, vUv).x) * length(rayH);
+    float away = smoothstep(uHazeAt.x, uHazeAt.y, along);
+    float band = 1.0 - smoothstep(0.003, 0.045, abs(dirY));   // a few degrees either side of the horizon, at any height
+    float below = bg * (1.0 - smoothstep(-0.004, 0.012, dirY));
+    float k = max(away, max(below, band * max(bg, smoothstep(24.0, 90.0, along)))) * uHaze.w * (1.0 - uFlat);
+    vec3 hz = mix(vec3(dot(uHaze.rgb, LUM)), uHaze.rgb, uChroma);
+    hz *= pow(max(dot(hz, LUM), 1e-3), uContrast - 1.0);
+    hz *= uTint;
+    hz = mix(vec3(dot(hz, LUM)), hz, uSat) + uLift;
+    g = mix(g, hz, k);
+    e *= 1.0 - k;
+  }
+#endif
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);
   dens *= 1.0 - 0.55 * clamp(mist, 0.0, 1.0);
   // Seasons: a small light glowing is not swallowed by its own outline.
