@@ -64,6 +64,7 @@ import type { EmpireStage } from '@/empire/api';
 import { createEmpireUi, type EmpireSessionExtras, type EmpireUi, type ModeHost } from './empire';
 import type { EmpireSession, SessionDriver } from '@/empire/session';
 import { GATE_REFUSED } from './empire/gate';
+import { onTownTap, setCoinTarget, tapAt } from '@/life/empire/taps';
 
 export interface InterfaceHost {
   view: TownView;
@@ -1451,11 +1452,46 @@ export function createInterface(host: InterfaceHost): Interface {
 
   /** Where a painted run's pointer last was. */
   let runAt: [number, number] = [0, 0];
+  /** Where the last tap on the town was (Empire: the slip's price tag opens there). */
+  let lastTap: [number, number] = [0, 0];
+  /** The town's taps that are the interface's to answer (src/life/empire/taps.ts), and where coins fly. */
+  const listenTown = (ui: EmpireUi): (() => void) => {
+    const page = (): [number, number] => {
+      const r = canvas.getBoundingClientRect();
+      return [lastTap[0] + r.left, lastTap[1] + r.top];
+    };
+    setCoinTarget(() => {
+      const [x, y] = ui.hud.coinTarget();
+      const r = canvas.getBoundingClientRect();
+      return [x - r.left, y - r.top];
+    });
+    const offs = [
+      onTownTap(view.stage, 'request', () => {
+        closePopups();
+        ui.asks.open();
+      }),
+      onTownTap(view.stage, 'slip', ({ yard }) => {
+        closePopups();
+        ui.keel.open(yard, ...page());
+      }),
+    ];
+    return () => {
+      setCoinTarget(null);
+      for (const off of offs) off();
+    };
+  };
+  let offTown = empireUi ? listenTown(empireUi) : null;
   const sink: GestureSink = {
     use(x, y) {
       if (dismissing) return;
       if (growth.active) return growth.skip();
       if (copying) return copyAt(x, y);
+      // Empire: a purse, a dropped sack, a resident with a request, an empty slip are tapped before anything
+      // is placed there (CONTRACTS 3.4); a power in hand acts instead.
+      if (empireUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
+        lastTap = [x, y];
+        if (tapAt(view.stage, view.screenToRay(x, y))) return;
+      }
       if (tray.state.idle) return; // just looking: a click does nothing
       const item = tray.state.item;
       if (isMischiefTool(item)) {
@@ -2029,6 +2065,7 @@ export function createInterface(host: InterfaceHost): Interface {
       phones.removeEventListener('change', fitPhone);
       offMischief();
       offStock?.();
+      offTown?.();
       empireUi?.dispose();
       mischief.dispose();
       growth.stop();
@@ -2063,6 +2100,8 @@ export function createInterface(host: InterfaceHost): Interface {
     empireUi?.dispose();
     offStock?.();
     offStock = undefined;
+    offTown?.();
+    offTown = null;
     empireUi = null;
     empireStage = null;
     handGame = game;

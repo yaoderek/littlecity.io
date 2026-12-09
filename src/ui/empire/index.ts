@@ -69,8 +69,6 @@ export function createEmpireUi(o: {
   feedback: Feedback;
   /** Why not, at the pointer (the interface's refuse, for lines of its own). */
   say(line: string, x: number, y: number): void;
-  /** The town's coins fly here: the town owner's setter (src/life/empire), once it lands. */
-  coinTarget?(at: () => [number, number]): void;
 }): EmpireUi {
   const { stage, game } = o;
   let tray: Tray | null = null;
@@ -101,7 +99,6 @@ export function createEmpireUi(o: {
     short: () => hud.bump(false),
   });
   const handGame = gatedGame(game, stage.gate, (r) => (refusal = r));
-  o.coinTarget?.(() => hud.coinTarget());
 
   // ── the empire's news ──────────────────────────────────────────────────
   let collected = 0;
