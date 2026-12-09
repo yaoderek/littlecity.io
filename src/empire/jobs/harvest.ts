@@ -15,7 +15,7 @@ import { flyFov } from '@/fly/lens';
 import { WHEAT_ROWS } from '@/gen/floor/gardens';
 import { t } from '@/i18n';
 import type { InstanceHandle, LifeStage } from '@/life/api';
-import { place } from '@/life/motion/pose';
+import { fly, place } from '@/life/motion/pose';
 import type { Person } from '@/life/people/crowd';
 import { livingTownOf, setAside } from '@/life/people/reach';
 import type { Board } from '@/life/town/board';
@@ -24,7 +24,7 @@ import { FLOOR } from '@/style/ground';
 import type { EmpireStage, Job, JobContext } from '../api';
 import { held, jobMeshes, stretch } from './art';
 import type { FrameInput } from './input';
-import { createMower, squarePay, standingEdge, stepMower, swingPhase, type Mower } from './mower';
+import { createMower, SQUARE_PAY, squarePay, standingEdge, stepMower, swingPhase, type Mower } from './mower';
 import { paidThisYear, recordHarvest } from './record';
 import { createJobSound, type JobSound } from './sound';
 
@@ -295,8 +295,8 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     const heel: V3 = [kx, ground + 0.21, kz];
     snath?.setMatrix(stretch(heel, hands, 0.0075, m));
     // The blade: from the heel out along the way it sweeps (to the left), flat over the stubble.
-    const ta = angle + Math.PI / 2;
-    const tx = -(rx * Math.cos(ta) - fx * Math.sin(ta)), tz = -(rz * Math.cos(ta) - fz * Math.sin(ta));
+    // The way the heel moves as the swing goes round to the left: the blade leads, along it.
+    const tx = -rx * Math.cos(angle) + fx * Math.sin(angle), tz = -rz * Math.cos(angle) + fz * Math.sin(angle);
     const tl = Math.hypot(tx, tz) || 1;
     const X: V3 = [tx / tl, 0, tz / tl];
     const Z: V3 = [X[2], 0, -X[0]]; // X × up
@@ -353,14 +353,24 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     if (before < WHEAT_ROWS && now >= WHEAT_ROWS) {
       // The square is down: paid once a year for each square of the field.
       const fk = fieldKey([...cells]);
-      const coins = squarePay(!rough.has(at.cell), paidThisYear(e, fk), cells.size);
+      const clean = !rough.has(at.cell);
+      const ledger = e as EmpireStage & { mow?(field: string, coins: number, at?: CellKey | null): number };
+      let coins: number;
+      if (ledger.mow) {
+        // The ledger pays it unless the field has paid all its squares this year, and counts it toward requests.
+        coins = ledger.mow(fk, clean ? SQUARE_PAY.clean : SQUARE_PAY.rough, at.cell);
+      } else {
+        coins = squarePay(clean, paidThisYear(e, fk), cells.size);
+        if (coins > 0) {
+          e.pay(coins, 'harvest', at.cell);
+          recordHarvest(e, fk, 1);
+        }
+        e.jobDone('harvest', 1);
+      }
       if (coins > 0) {
-        e.pay(coins, 'harvest', at.cell);
-        recordHarvest(e, fk, 1);
         mown++;
-        sound?.note(coins === 3 ? 6 : 4, 0.8);
+        sound?.note(clean ? 6 : 4, 0.8);
       } else say(t('This field has paid for this year.'), 2.4);
-      e.jobDone('harvest', 1);
       rough.delete(at.cell);
       if (standing(f, [...cells]) === 0) say(t('The whole field is mown.'), 3);
     }
@@ -490,7 +500,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
         s.vy -= 2.4 * dt;
         s.y += s.vy * dt;
         if (s.t >= 0.7) s.h.setVisible(false);
-        else s.h.setMatrix(place(s.x, s.y, s.z, s.spin * s.t, 0.8));
+        else s.h.setMatrix(fly(s.x, s.y, s.z, s.spin * s.t, s.spin * s.t * 1.3, s.spin * s.t * 0.7, 0.6));
       }
       moveCritters(dt);
       kick = Math.max(0, kick - dt * 4);

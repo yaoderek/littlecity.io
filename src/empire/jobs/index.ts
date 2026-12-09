@@ -11,6 +11,8 @@ import type { SeaPos } from '../api';
 import { createFishing } from './fishing';
 import { createHarvest } from './harvest';
 import { createJobFrame, type FrameSession, type JobFrame, type JobFrameHost } from './frame';
+import { createHandButtons } from './hand';
+import { empireOf } from '../stage';
 
 export type { JobFrame, JobFrameHost } from './frame';
 export type { FishingTarget } from './fishing';
@@ -18,6 +20,7 @@ export type { HarvestTarget } from './harvest';
 
 export interface EmpireJobsHost extends JobFrameHost {
   session: FrameSession & { toRender?(p: SeaPos): [number, number] };
+  hud?: { hide(on: boolean): void; readonly hidden?: boolean };
 }
 
 export interface EmpireJobs {
@@ -47,6 +50,14 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
   frame.register(fishing);
   const harvest = createHarvest({ stage: host.view.stage, size });
   frame.register(harvest);
+  const hands = createHandButtons({
+    view: host.view,
+    frame,
+    parent: host.parent,
+    empire: () => host.empire ?? empireOf(host.view.stage),
+    hidden: () => host.hud?.hidden === true,
+  });
+  const offFrame = host.session.onFrame(() => hands.frame());
   return {
     frame,
     debug: () => ({ fishing: fishing.debug(), harvest: harvest.debug(), eye: host.view.getEyeCamera() }),
@@ -57,6 +68,8 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
       return frame.start('fishing', { at: 'deck', x, y: SEA_Y + deck, z, heading: h, shoal: true });
     },
     dispose() {
+      offFrame();
+      hands.dispose();
       frame.dispose();
     },
   };
