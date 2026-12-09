@@ -35,6 +35,8 @@ export interface DetailAsk {
   cost: Record<Detail, number>;
   /** Not inked: mist, not drawn. */
   hidden?: boolean;
+  /** What it is drawn at now: kept, where the budget allows, before anything else is raised to it (no flip-flop as costs become known). */
+  shown?: Detail | null;
 }
 
 /**
@@ -42,13 +44,15 @@ export interface DetailAsk {
  * `rough`), masses within OUTLINE_FROM, an outline beyond; a region that does not fit steps down, and
  * one that fits in no form is not drawn (null).
  */
-export function planDetail(asks: readonly DetailAsk[], budget: number, rough: boolean): Map<RegionId, Detail | null> {
+export function planDetail(asks: readonly DetailAsk[], budget: number, rough: boolean, chart = false): Map<RegionId, Detail | null> {
   const order = [...asks].sort((a, b) => ringOf(a.offset) - ringOf(b.offset) || Math.hypot(...a.offset) - Math.hypot(...b.offset) || a.id - b.id);
   const out = new Map<RegionId, Detail | null>();
   // Nearest the most; the real ground (masses) only within reach of a full drawing; lite out to the
-  // outline's rings. The rough levels never draw a region in full.
-  const wantsOf = (ring: number): Detail[] =>
+  // outline's rings. The rough levels never draw a region in full. On the chart (`chart`) no island is
+  // drawn in pencil: every one stands in its land's colours.
+  const tiers = (ring: number): Detail[] =>
     ring <= FULL_RINGS ? (rough ? ['masses', 'lite', 'outline'] : ['full', 'masses', 'lite', 'outline']) : ring <= FULL_RINGS + 1 ? ['masses', 'lite', 'outline'] : ring < OUTLINE_FROM ? ['lite', 'outline'] : ['outline'];
+  const wantsOf = (ring: number): Detail[] => (chart ? tiers(ring).map((d) => (d === 'outline' ? 'lite' : d)).filter((d, i, all) => all.indexOf(d) === i) : tiers(ring));
   // First every region at its cheapest, nearest first, so the horizon is never left empty; then what is
   // left of the budget goes to the nearest, each taking the most it can.
   let spent = 0;
@@ -64,6 +68,9 @@ export function planDetail(asks: readonly DetailAsk[], budget: number, rough: bo
     spent += a.cost[least];
     drawn.push(a);
   }
+  // Those already drawn above their least keep it first; then the rest, nearest first.
+  const keep = (a: DetailAsk): number => (a.shown && a.shown !== out.get(a.id) && wantsOf(ringOf(a.offset)).includes(a.shown) ? 0 : 1);
+  drawn.sort((a, b) => keep(a) - keep(b));
   for (const a of drawn) {
     const least = out.get(a.id)!;
     for (const w of wantsOf(ringOf(a.offset))) {

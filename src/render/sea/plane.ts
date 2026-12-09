@@ -19,7 +19,7 @@ import type { SeaHost } from './index';
 /** `edge` of open water (terrain.gen.ts SEA_FAR): no shore near. */
 const OPEN = 4;
 /** Under the regions' own water by this much: theirs is drawn, this fills what theirs leaves. */
-const UNDER = 0.002;
+const UNDER = 0.0006;
 
 export interface SeaPlane {
   /** Keeps the sheet under the camera: round the eye, or round the orbit camera's target at this zoom. */

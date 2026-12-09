@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { REGION, SEA_REGIONS, type ChartPicture, type Floating, type RegionId, type SeaView, type Vessel } from '@/empire/api';
+import { REGION, type ChartPicture, type Floating, type RegionId, type SeaView, type Vessel } from '@/empire/api';
 import type { LifeStage, Signals } from '@/life/api';
 import type { ShapePlan } from '@/resolve/plan';
 import type { Terrain } from '@/core/world';
@@ -29,7 +29,7 @@ import { MeshBuilder } from '@/gen/mesh';
 import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
-import { createChartPainter, type ChartPainter } from './chart';
+import { createChartPainter, inkedMask, MASK_TEXELS, type ChartPainter } from './chart';
 import { createFleet, type Fleet } from './fleet';
 import { createSeaPlane, type SeaPlane } from './plane';
 import { BUDGET_DESKTOP, BUDGET_PHONE, chartAmount, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab, seaBounds } from './plan';
@@ -68,7 +68,7 @@ export interface SeaHost {
   /** The orbit camera's ray under a canvas point, or the eye's while it draws. */
   rayAt(x: number, y: number): { origin: Vec3; dir: Vec3 };
   /** The orbit camera's zoom and the canvas's aspect, as shown now. */
-  zoom(): { zoom: number; aspect: number; target: readonly [number, number, number] };
+  zoom(): { zoom: number; aspect: number; height: number; target: readonly [number, number, number] };
   /** The eye's position while the eye draws. */
   eye(): Vec3 | null;
   /** The sea was opened (its shaders are built first: the promise says when) or closed. */
@@ -94,6 +94,8 @@ export interface SeaHooks {
   dress(): void;
   /** Triangles of everything but the focus, last frame. */
   triangles(): number;
+  /** How many regions are drawn at each detail, and wanted at which (tools). */
+  details(): Record<string, number>;
   /** Every region is drawn as the budgets want, grounding and all (pictures and tests wait for it). */
   settled(): boolean;
   dispose(): void;
@@ -128,7 +130,9 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let inked: ReadonlySet<RegionId> | null = null;
   let chart: ChartPicture | null = null;
   let chartDirty = false;
-  let painter: { p: ChartPainter; tex: THREE.CanvasTexture } | null = null;
+  let painter: { p: ChartPainter; tex: THREE.CanvasTexture; names: THREE.CanvasTexture } | null = null;
+  /** The known sea with its ragged edge (chart.ts inkedMask): the mist on the water and the chart's wash. */
+  let mask: Float32Array | null = null;
   /** The grounds of every region the view has been given, for the chart's coastlines. */
   const terrains = new Map<RegionId, Terrain>();
   let plane: SeaPlane | null = null;
@@ -141,6 +145,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
 
   // ── made when first opened ───────────────────────────────────────────────
   let made: {
+    noNames: THREE.DataTexture;
     wideWind: THREE.DataTexture;
     wideData: Uint8Array;
     inkedTex: THREE.DataTexture;
@@ -159,13 +164,15 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     const wideWind = new THREE.DataTexture(wideData, WIDE.texels, WIDE.texels, THREE.RGBAFormat, THREE.UnsignedByteType);
     wideWind.minFilter = wideWind.magFilter = THREE.LinearFilter;
     wideWind.needsUpdate = true;
-    const inkedData = new Uint8Array(SEA_REGIONS * SEA_REGIONS * 4).fill(255);
-    const inkedTex = new THREE.DataTexture(inkedData, SEA_REGIONS, SEA_REGIONS, THREE.RGBAFormat, THREE.UnsignedByteType);
+    const inkedData = new Uint8Array(MASK_TEXELS * MASK_TEXELS * 4).fill(255);
+    const inkedTex = new THREE.DataTexture(inkedData, MASK_TEXELS, MASK_TEXELS, THREE.RGBAFormat, THREE.UnsignedByteType);
     inkedTex.minFilter = inkedTex.magFilter = THREE.LinearFilter;
     inkedTex.wrapS = inkedTex.wrapT = THREE.ClampToEdgeWrapping;
     inkedTex.needsUpdate = true;
     const chartTex = new THREE.DataTexture(new Uint8Array([242, 237, 227, 0]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
     chartTex.needsUpdate = true;
+    const noNames = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+    noNames.needsUpdate = true;
     const [a, b, c] = slabInks();
     // The sea's own uniforms, on the page's shared record: the focus's and the open sea's materials read
     // them from there, each region's from a copy with its own offset and grounding.
@@ -177,13 +184,15 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       uSea4: { value: new THREE.Vector4() },
       uChart: { value: 0 },
       tChart: { value: chartTex },
+      tNames: { value: noNames },
+      uFar: { value: 0 },
       tInked: { value: inkedTex },
       uMist: { value: linearOf(PALETTE.paper) },
       uIdSalt: { value: 0 },
     });
     const mapCamera = new THREE.OrthographicCamera(-40, 40, 40, -40, 1, 120);
     const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    made = { wideWind, wideData, inkedTex, inkedData, chartTex, flat: host.twin('surface', false), groundSize: host.phone ? 256 : 512, mapCamera, postCamera };
+    made = { noNames, wideWind, wideData, inkedTex, inkedData, chartTex, flat: host.twin('surface', false), groundSize: host.phone ? 256 : 512, mapCamera, postCamera };
     return made;
   };
 
@@ -328,10 +337,11 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
 
   const updateInked = (): void => {
     const m = make();
-    for (let id = 0; id < SEA_REGIONS * SEA_REGIONS; id++) {
-      const v = !inked || inked.has(id) ? 255 : 0;
-      m.inkedData[id * 4] = m.inkedData[id * 4 + 1] = m.inkedData[id * 4 + 2] = v;
-      m.inkedData[id * 4 + 3] = 255;
+    mask = inkedMask((id) => !inked || inked.has(id));
+    for (let i = 0; i < mask.length; i++) {
+      const v = Math.round(mask[i]! * 255);
+      m.inkedData[i * 4] = m.inkedData[i * 4 + 1] = m.inkedData[i * 4 + 2] = v;
+      m.inkedData[i * 4 + 3] = 255;
     }
     m.inkedTex.needsUpdate = true;
   };
@@ -378,20 +388,30 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       const z = host.zoom();
       chartNow = chartAmount(z.zoom, z.aspect);
       u.uChart!.value = chartNow;
+      // Drawn right back only the chart's chief names show, large; closer, every name.
+      const pxPerCol = (z.height * z.zoom) / 48;
+      const far = Math.min(1, Math.max(0, (2.4 - pxPerCol) / 1.0));
+      u.uFar!.value = far * far * (3 - 2 * far);
       // The chart is painted the first time it shows, and again whenever it changed.
       if (chartNow > 0 && chartDirty && chart) {
         chartDirty = false;
         if (!painter) {
           const p = createChartPainter(host.phone);
-          const tex = new THREE.CanvasTexture(p.canvas as HTMLCanvasElement);
-          tex.colorSpace = THREE.NoColorSpace;
-          tex.flipY = false;
-          tex.anisotropy = 8;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          painter = { p, tex };
-          u.tChart!.value = tex;
+          const texOf = (c: HTMLCanvasElement | OffscreenCanvas): THREE.CanvasTexture => {
+            const tex = new THREE.CanvasTexture(c as HTMLCanvasElement);
+            tex.colorSpace = THREE.NoColorSpace;
+            tex.flipY = false;
+            tex.anisotropy = 8;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            return tex;
+          };
+          painter = { p, tex: texOf(p.canvas), names: texOf(p.names) };
+          u.tChart!.value = painter.tex;
+          u.tNames!.value = painter.names;
         }
-        painter.p.paint(chart, terrains, inked);
+        if (!mask) updateInked();
+        painter.p.paint(chart, terrains, mask!);
+        painter.names.needsUpdate = true;
         // A handle for the tools (pictures of the chart itself).
         (globalThis as { __lcChart?: unknown }).__lcChart = painter.p.canvas;
         painter.tex.needsUpdate = true;
@@ -407,11 +427,13 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
       fleet.frame(seconds, chartNow, z.zoom);
       // Regions: what the budgets allow, nearest first; then work on them within the time given.
-      const asks = [...regions.values()].map((r) => ({ id: r.id, offset: r.input.offset, cost: r.costs(), hidden: inked !== null && !inked.has(r.id) }));
-      const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough());
+      const asks = [...regions.values()].map((r) => ({ id: r.id, offset: r.input.offset, cost: r.costs(), hidden: inked !== null && !inked.has(r.id), shown: r.shown }));
+      const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough(), chartNow > 0.3);
       const deadline = performance.now() + budgetMs;
       let tris = 0;
-      const order = [...regions.values()].sort((a, b) => Math.hypot(...a.input.offset) - Math.hypot(...b.input.offset));
+      // The quick drawings first (a far island's few thousand triangles), then the long builds, nearest first.
+      const slow = (r: RegionDrawing): number => (plan.get(r.id) === 'full' || plan.get(r.id) === 'masses' ? 1 : 0);
+      const order = [...regions.values()].sort((a, b) => slow(a) - slow(b) || Math.hypot(...a.input.offset) - Math.hypot(...b.input.offset));
       for (const r of order) {
         r.want = plan.get(r.id) ?? null;
         r.step(deadline);
@@ -472,6 +494,14 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       fleet?.dress(fly);
     },
     triangles: () => lastTriangles,
+    details() {
+      const out: Record<string, number> = {};
+      for (const r of regions.values()) {
+        const k = `${r.shown}/${r.want}`;
+        out[k] = (out[k] ?? 0) + 1;
+      }
+      return out;
+    },
     settled() {
       for (const r of regions.values()) if (!r.settled() || (r.shown === 'full' && r.groundStale)) return false;
       return true;
@@ -484,7 +514,9 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         made.wideWind.dispose();
         made.inkedTex.dispose();
         made.chartTex.dispose();
+        made.noNames.dispose();
         painter?.tex.dispose();
+        painter?.names.dispose();
       }
     },
   };
@@ -622,8 +654,13 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     setChart(c) {
       chart = c;
       chartDirty = c !== null;
-      if (!c && painter) u.tChart!.value = made!.chartTex;
-      else if (c && painter) u.tChart!.value = painter.tex;
+      if (!c && painter) {
+        u.tChart!.value = made!.chartTex;
+        u.tNames!.value = made!.noNames;
+      } else if (c && painter) {
+        u.tChart!.value = painter.tex;
+        u.tNames!.value = painter.names;
+      }
     },
     get charting() {
       return isOpen && chartNow >= 0.5;
