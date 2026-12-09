@@ -67,3 +67,23 @@
 
 - `focus(to)` takes about 10 ms here (30 ms at a quarter speed), a fifth of a change of focus once the
   view adopts its drawings. If it is easy to make cheaper, it is worth it.
+
+## To the jobs owner (owner of src/life/people/**)
+
+- **Going home** (design 9.5, a region the player leaves on a phone). I made the smallest change
+  myself, marked `EMPIRE-REQUEST(session)` in `src/life/people/crowd.ts`; please take it over or
+  replace it with your own and keep the two names:
+  - `Crowd.homeward: boolean`: while true, `nextGoal` sends everybody out to their own door
+    (`homeGoal`), walkers already out turn for home at their next step, people standing about choose
+    again at once, and nobody comes out. They hurry (`brisk`, the lamplighter's pace). The clock is
+    not touched.
+  - `Crowd.outdoors(): number`: how many are out of doors now; 0 when everybody is in.
+  - The session (`src/empire/session/awake.ts`) sets `homeward` on the left region's crowd and puts it
+    to sleep once `outdoors()` is 0 (a minute at most). Tested in `crowd.test.ts` ("going home").
+  - Measured: in a town of the whole island (`people-town`), more than half are in within 20 s, and
+    the far ones take up to about 40 s even hurrying (0.62 columns a second × 1.45). The
+    orchestrator's "up to twenty seconds" cannot hold there without them vanishing in the open, so
+    the region stays awake until the last is in. A faster gait for going home (a run) would be yours
+    to choose.
+  - An errand given up this way does not tell its chain (`errands.failed`): the region sleeps
+    straight after, so it did not matter here; if you keep `homeward` for anything longer, it should.

@@ -7,6 +7,8 @@ import type { EmpireState } from '../api';
 import { createGame, type Game } from '@/app/game';
 import type { LifeStage } from '@/life/api';
 import { recordingStage } from '@/life/testing/stage';
+import { crowdOf } from '@/life/doors/table';
+import { INDOORS_S } from './awake';
 import type { CameraPose, EyePose, TownView } from '@/render/api';
 import { islandOf } from '@/terrain/land';
 import { terrainOf } from '@/terrain/terrain';
@@ -46,7 +48,7 @@ function fakeView() {
     setCamera: (p: Partial<CameraPose>) => void (camera = { ...camera, ...p }),
     getEyeCamera: () => eye,
   } as unknown as TownView;
-  return { view, calls, setEye: (e: EyePose | null) => void (eye = e), look: (x: number, z: number) => void (camera = { ...camera, target: [x, 0, z] }) };
+  return { view, calls, sea, setEye: (e: EyePose | null) => void (eye = e), look: (x: number, z: number) => void (camera = { ...camera, target: [x, 0, z] }) };
 }
 
 function play(boot: EmpireBoot, opts: { desktop?: boolean } = {}) {
@@ -201,16 +203,41 @@ describe('awake and asleep', () => {
     expect(session.debug.awake).toEqual([HOME + 1]);
   });
 
-  test('on a phone its people get ten seconds, then it sleeps', async () => {
+  test('on a phone its people walk home and go in, and once nobody is out it sleeps; nobody vanishes in the open', async () => {
     const boot = await founded();
-    const { session, run } = play(boot, { desktop: false });
+    const { session, run, sea, game } = play(boot, { desktop: false });
+    // A hamlet on home: houses along two rows, a path between.
+    let houses = 0;
+    for (const z of [20, 23]) for (let x = 8; x < 40 && houses < 12; x += 2) for (let y = 1; y < 7; y++) if (game.edit({ type: 'placeBlock', cell: key(x, y, z), kind: 'house', color: 'auto', from: null }).ok) { houses++; break; }
+    expect(houses).toBeGreaterThan(6);
     run(400);
     session.focus(HOME + 1);
     expect(session.debug.awake).toEqual([HOME]);
-    run(95);
-    expect(session.debug.awake).toEqual([HOME]);
-    run(10);
+    const stage = sea.stageFor(HOME)!;
+    let lastOut = -1;
+    let frames = 0;
+    let homeward = false;
+    let people = 0;
+    let mostOut = 0;
+    while (session.debug.awake.length > 0 && frames < 700) {
+      const crowd = crowdOf(stage);
+      lastOut = crowd?.outdoors() ?? -1;
+      mostOut = Math.max(mostOut, lastOut);
+      homeward ||= crowd?.homeward === true;
+      people = Math.max(people, crowd?.people.length ?? 0);
+      run(1);
+      frames++;
+    }
     expect(session.debug.awake).toEqual([]);
+    // (When it sleeps its crowd goes with its life.)
+    expect(crowdOf(stage)).toBeNull();
+    expect(homeward).toBe(true);
+    expect(people).toBeGreaterThan(0);
+    expect(mostOut).toBeGreaterThan(0);
+    // It slept before the ten seconds a phone waits when it has no crowd to watch, so it slept because
+    // nobody was out any more (the last one in on the frame it slept).
+    expect(lastOut).toBeLessThanOrEqual(1);
+    expect(frames).toBeLessThan(INDOORS_S * 10);
   });
 });
 

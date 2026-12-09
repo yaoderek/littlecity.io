@@ -7,8 +7,10 @@
 //   - on a desktop it stays awake until another region is left or the player comes back to it; its
 //     life runs without mischief, raids, the garrison, sounds or the game's notes (nothing there burns
 //     or is raided, and only the focus is heard);
-//   - on a phone its people get ten seconds to walk indoors (its own clock goes to night, when people
-//     go home), and then it sleeps.
+//   - on a phone its people go home: each walks, hurrying, to their own door and goes in (the crowd's
+//     `homeward`), with the clock left alone, and once nobody is out of doors it sleeps. Most are in
+//     within ten seconds; the far ones of a big town take longer, and nobody vanishes in the open (a
+//     safety limit of a minute ends it whatever happens).
 //
 // Each awake region has its own signals, started from the empire's calendar, so its sun and wind are
 // the focus region's.
@@ -18,10 +20,12 @@ import { allSystems } from '@/life/discover';
 import { createLife, type Life } from '@/life/runtime';
 import { createSignals, type TownSignals } from '@/life/signals';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { crowdOf } from '@/life/doors/table';
 import type { RegionId } from '../api';
 
-/** Seconds a phone gives the people of a region left behind to go indoors. */
+/** Seconds a phone keeps a region left behind awake at least (its people turning for home), and at most. */
 export const INDOORS_S = 10;
+export const INDOORS_MAX_S = 60;
 
 /** Systems that run only where the player is: mischief, raids, the garrison, sound, the notes. */
 const FOCUS_ONLY = /^(mischief|raid|garrison|sound|feedback|launched-news|empire)/;
@@ -47,8 +51,9 @@ interface Running {
   id: RegionId;
   life: Life;
   signals: TownSignals;
-  /** Seconds left before it sleeps (phones), or Infinity. */
-  left: number;
+  stage: LifeStage;
+  /** Seconds it has been going home (phones), or -1 (a desktop: awake). */
+  home: number;
 }
 
 export function createAwake(opts: { desktop: boolean; systems?: readonly System[] }): Awake {
@@ -63,6 +68,14 @@ export function createAwake(opts: { desktop: boolean; systems?: readonly System[
     }
   };
 
+  /** A phone's region left behind has nobody out of doors any more (or has waited as long as it may). */
+  const allIn = (r: Running): boolean => {
+    if (r.home < 0) return false;
+    if (r.home >= INDOORS_MAX_S) return true;
+    const crowd = crowdOf(r.stage);
+    return crowd ? r.home >= 1 && crowd.outdoors() === 0 : r.home >= INDOORS_S;
+  };
+
   return {
     left(id, stage, plans, seed, calendar) {
       // One region awake besides the focus: the one left last.
@@ -70,10 +83,9 @@ export function createAwake(opts: { desktop: boolean; systems?: readonly System[
       running = [];
       if (!stage || !plans) return;
       const signals = createSignals(seed, { at: calendar });
-      if (!opts.desktop) signals.glideTime('night');
       const life = createLife(stage, signals, { systems });
       life.sync({ shape: plans.shape, dressing: plans.dressing });
-      running.push({ id, life, signals, left: opts.desktop ? Infinity : INDOORS_S });
+      running.push({ id, life, signals, stage, home: opts.desktop ? -1 : 0 });
     },
     focused(id) {
       const keep: Running[] = [];
@@ -87,12 +99,17 @@ export function createAwake(opts: { desktop: boolean; systems?: readonly System[
       for (const r of running) {
         const step = r.signals.advance(dt);
         r.life.update(step);
-        r.left -= step;
-        if (r.left <= 0) gone = true;
+        if (r.home < 0) continue;
+        r.home += step;
+        // The crowd is made at the life's first frames: from then on it is going home.
+        const crowd = crowdOf(r.stage);
+        if (crowd && !crowd.homeward) crowd.homeward = true;
+        if (allIn(r)) gone = true;
       }
       if (gone) {
-        for (const r of running) if (r.left <= 0) sleep(r);
-        running = running.filter((r) => r.left > 0);
+        const asleep = running.filter(allIn);
+        for (const r of asleep) sleep(r);
+        running = running.filter((r) => !asleep.includes(r));
       }
     },
     get regions() {
