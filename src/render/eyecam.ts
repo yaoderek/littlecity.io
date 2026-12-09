@@ -51,6 +51,12 @@ export interface EyeFrame {
    * by the field of view (FLAT_FOV), so a dolly zoom out to the orbit camera ends on its page.
    */
   flat: number;
+  /**
+   * Empire: the eye stands far back over the sea (the dolly zoom into or out of fly mode, its field of
+   * view narrow), so far that its picture is the builder's: near and far are kept round where it looks,
+   * and the sea draws round that as it does for the builder's camera.
+   */
+  distant?: true;
 }
 
 /**
@@ -58,6 +64,8 @@ export interface EyeFrame {
  * length and the far plane is this many units from the eye, whichever way it looks.
  */
 export const SEA_EYE_FAR = 1600;
+/** Over the sea, an eye looking down at the water from farther than this (along its view) is a distant one. */
+export const SEA_EYE_DISTANT = 1200;
 
 export function eyeFrame(pose: EyePose, width: number, height: number, sea = false): EyeFrame {
   const yaw = pose.yaw * DEG;
@@ -77,6 +85,17 @@ export function eyeFrame(pose: EyePose, width: number, height: number, sea = fal
   // Depth is measured along the view: in a corner of the picture a point is nearer along it than it
   // is from the eye, by the cosine of the corner's angle.
   const corner = Math.sqrt(1 + tanX * tanX + tanY * tanY);
+  let near = sea ? EYE_NEAR : Math.max(EYE_NEAR, (toMid - EYE_REACH) / corner);
+  let far = sea ? SEA_EYE_FAR : toMid + EYE_REACH;
+  // Over the sea, far back and looking down (a dolly zoom's eye): everything drawn lies round where it looks.
+  const down = -forward[1];
+  const look = sea && down > 0.05 ? eye[1] / down : 0;
+  const distant = look > SEA_EYE_DISTANT;
+  if (distant) {
+    const reach = EYE_REACH + (look * Math.max(tanX, tanY) * corner) / down;
+    near = Math.max(EYE_NEAR, (look - reach) / corner);
+    far = Math.max(SEA_EYE_FAR, look + reach);
+  }
   return {
     eye,
     right,
@@ -84,10 +103,11 @@ export function eyeFrame(pose: EyePose, width: number, height: number, sea = fal
     forward,
     tanX,
     tanY,
-    near: sea ? EYE_NEAR : Math.max(EYE_NEAR, (toMid - EYE_REACH) / corner),
-    far: sea ? SEA_EYE_FAR : toMid + EYE_REACH,
+    near,
+    far,
     focal: height / 2 / tanY,
     flat: t * t * (3 - 2 * t),
+    ...(distant ? { distant: true as const } : {}),
   };
 }
 
@@ -109,8 +129,9 @@ export function eyeFrame(pose: EyePose, width: number, height: number, sea = fal
  * ±35 units deep along the view) lands within about 1.3 % of where the orbit camera draws it. The pose is clamped as the view
  * clamps it (setCamera), so this matches what the orbit camera would actually show.
  */
-export function eyeMatchingOrbit(cam: CameraPose, fov: number, width: number, height: number): EyePose {
-  const pose = clampPose(cam, width / Math.max(1, height));
+export function eyeMatchingOrbit(cam: CameraPose, fov: number, width: number, height: number, asGiven = false): EyePose {
+  // (Empire, `asGiven`: the pose is one the view already holds over the open sea, whose bounds are not the map's.)
+  const pose = asGiven ? cam : clampPose(cam, width / Math.max(1, height));
   const f = frameOf(pose, width, height);
   const fv = Math.max(FOV_MIN, Math.min(FOV_MAX, fov));
   const d = f.halfH / Math.tan((fv * DEG) / 2);

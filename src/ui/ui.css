@@ -1369,6 +1369,20 @@
 .lc-fly-held {
   opacity: 0.9;
 }
+/* Empire: a line from the sea while flying (a raid keeps the eye over the island), top middle. */
+.lc-fly-note {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  pointer-events: none;
+  text-align: center;
+  /* (Clear of the Land button at the top left on a phone.) */
+  max-width: calc(100vw - 2 * (96px + env(safe-area-inset-left)));
+  width: max-content;
+}
 .lc-fly-look {
   position: absolute;
   right: calc(22px + env(safe-area-inset-right));

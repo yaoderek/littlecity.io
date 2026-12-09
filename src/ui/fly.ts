@@ -29,6 +29,7 @@ import { along, clearPath, planPath, type Vec3 } from '@/fly/glide';
 import { FLY_FOV, flyFov } from '@/fly/lens';
 import { addDrag, addLook, applyLook, newLook } from '@/fly/look';
 import { createSolidMap, type SolidMap } from '@/fly/solid';
+import { cornerMoved, shiftFlight, shiftPath, shiftPoint } from '@/fly/space';
 import { createThumbs } from '@/fly/thumbs';
 import { t } from '@/i18n';
 import { el, iconButton, isCoarsePointer } from './dom';
@@ -62,6 +63,11 @@ export interface FlyDebug {
   locked: boolean;
   /** The builder's camera fly mode began from (and goes back to). */
   from: CameraPose | null;
+  /** The box the eye may move in now, and the wheel's speed multiple. */
+  box: { lo: number[]; hi: number[] } | null;
+  scale: number;
+  /** The flying keys held down now. */
+  keys: string[];
 }
 
 export interface FlyMode {
@@ -98,15 +104,36 @@ export interface FlyMode {
   dispose(): void;
 }
 
-/** What Empire's sea gives fly mode (src/ui/empire/sea): never set in Free build. */
+/**
+ * What Empire's sea gives fly mode (src/ui/empire/sea): never set in Free build. Until the sea is open
+ * (before the Flag) fly mode is Free build's over the one island.
+ */
 export interface FlySea {
-  /** The box the eye keeps to, in render space (world units): the inked sea, sea level to well above it. */
-  box(): { lo: [number, number, number]; hi: [number, number, number] };
+  /** The sea is open: the eye may fly over all of it. */
+  open(): boolean;
   /**
-   * The eye is here (render space): the focus moves if it has crossed a channel, and everything in render
-   * space shifts by −delta columns. Returns that delta, or null when the focus stayed.
+   * The focus region's corner (sea columns). Render space is the focus's: whenever this changes, by
+   * whoever's hand, everything fly mode holds in render space moves by minus the difference.
    */
-  follow(eye: readonly [number, number, number]): [dx: number, dz: number] | null;
+  corner(): readonly [number, number];
+  /** The box the eye keeps to, in render space (world units): the known sea and its mist, sea level to well above it. */
+  box(): { lo: [number, number, number]; hi: [number, number, number] };
+  /** How far (cells) a render-space point lies out past the known sea: the soft wall of mist (FlightState.mist). */
+  mist(x: number, z: number): number;
+  /** What is in the way over the whole sea, every island at its offset (src/fly/across.ts). */
+  solid(): SolidMap;
+  /** The flying eye is here (render space): the focus moves if it has crossed a channel. */
+  follow(eye: readonly [number, number, number]): void;
+  /** Fly mode's phase changed (the session leaves the focus to fly mode while it is on). */
+  phase(p: FlyPhase): void;
+  /** The builder's camera to take off from: never drawn back past where the flat map begins. */
+  takeOff(cam: CameraPose): CameraPose;
+  /** Where the builder's view lands when the eye leaves here (render space): over the island under it, or the nearest of the player's. */
+  landing(eye: readonly [number, number, number]): [number, number, number];
+  /** The builder's view is back (set to where it landed): the focus becomes the region it is over. */
+  landed(): void;
+  /** A line to show while flying (in a raid: why the eye stays over the island), or null. */
+  note(): string | null;
 }
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -140,6 +167,14 @@ export function createFly(host: FlyHost): FlyMode {
   /** The builder's camera at take-off, and the field of view the dolly zoom ends at. */
   let from: CameraPose | null = null;
   let endFov = FLY_FOV;
+  /** Empire: the zoom the way in starts from, when the flight had to begin closer in than the builder's view (else null). */
+  let startZoom: number | null = null;
+  /** The way in at s (0 to 1, eased): the dolly zoom, and the builder's zoom closing in with it if it must. */
+  const inPose = (s: number): EyePose => {
+    const fovNow = fovBetween(FLAT_FOV, endFov, s);
+    if (startZoom === null || !from) return matching(from!, fovNow);
+    return matching({ ...from, zoom: startZoom * Math.pow(from.zoom / startZoom, s) }, fovNow);
+  };
   let flight: FlightState | null = null;
   let fov = FLY_FOV;
   /** 0 to 1 through the way in or out. */
@@ -168,8 +203,39 @@ export function createFly(host: FlyHost): FlyMode {
   const stick = el('div', { class: 'lc-fly-stick', attrs: { 'data-ui': 'fly-stick', 'aria-hidden': 'true' } }, [knob]);
   const lookHint = el('div', { class: 'lc-card lc-fly-look', text: said.look, attrs: { 'data-ui': 'fly-look' } });
   const layer = el('div', { class: 'lc-fly', attrs: { 'data-ui': 'fly-layer', hidden: '' } }, touch ? [stick, lookHint, land] : [hint]);
+  /** Empire: the sea's line while flying (made the first time there is one). */
+  let note: HTMLElement | null = null;
+  const showNote = (line: string | null): void => {
+    if (!line && !note) return;
+    note ??= layer.appendChild(el('div', { class: 'lc-card lc-fly-note', attrs: { 'data-ui': 'fly-note' } }));
+    if (note.textContent !== (line ?? '')) note.textContent = line ?? '';
+    note.hidden = !line;
+  };
+
+  /** Empire's sea is open: the eye flies over all of it. */
+  const seaOn = (): boolean => sea !== null && sea.open();
+  /** The focus corner render space was last known in (Empire). */
+  let corner: [number, number] | null = null;
+  /** Everything held in render space moves by (−dx, −dz): the focus moved (src/fly/space.ts). */
+  const shiftBy = (dx: number, dz: number): void => {
+    if (flight) shiftFlight(flight, dx, dz);
+    if (from) {
+      const [x, , z] = shiftPoint(from.target, dx, dz);
+      from = { ...from, target: [x, from.target[1], z] };
+    }
+    if (out) out = { ...out, path: shiftPath(out.path, dx, dz) };
+  };
+  /** Catches up with any change of focus since last time, whoever made it. */
+  const resync = (): void => {
+    if (!sea) return void (corner = null);
+    const c = sea.corner();
+    const moved = cornerMoved(corner, c);
+    if (moved) shiftBy(moved[0], moved[1]);
+    corner = [c[0], c[1]];
+  };
 
   const solid = (): SolidMap => {
+    if (sea && seaOn()) return sea.solid();
     const shape = host.shape();
     if (!map || mapFor.shape !== shape || mapFor.dressing !== dressing) {
       map = createSolidMap(shape, dressing);
@@ -188,7 +254,8 @@ export function createFly(host: FlyHost): FlyMode {
   };
   const matching = (cam: CameraPose, f: number): EyePose => {
     const { w, h } = size();
-    return eyeMatchingOrbit(cam, f, w, h);
+    // Over Empire's open sea the builder's camera keeps to the sea's bounds, not the map's.
+    return seaOn() ? eyeMatchingOrbit(cam, f, w, h, true) : eyeMatchingOrbit(cam, f, w, h);
   };
 
   /**
@@ -216,6 +283,7 @@ export function createFly(host: FlyHost): FlyMode {
   const setPhase = (next: FlyPhase): void => {
     const was = phase;
     phase = next;
+    if (was !== next) sea?.phase(next);
     if ((was === 'off') !== (next === 'off')) {
       layer.toggleAttribute('hidden', next === 'off');
       host.changed(next !== 'off');
@@ -379,6 +447,8 @@ export function createFly(host: FlyHost): FlyMode {
   // ── the way in and out ─────────────────────────────────────────────────
   const outPose = (s: number): EyePose => {
     const o = out!;
+    // (Turned back before it was in, with the zoom still closing: the way in, backwards.)
+    if (startZoom !== null && o.share === 0) return inPose(1 - s);
     if (s < o.share) {
       // Back along the clear path to where the dolly zoom ended, turning to face as the builder did.
       const k = o.share > 0 ? s / o.share : 1;
@@ -391,8 +461,11 @@ export function createFly(host: FlyHost): FlyMode {
   };
 
   const finish = (): void => {
+    if (startZoom !== null && from) from = { ...from, zoom: startZoom };
+    startZoom = null;
     view.setEyeCamera(null);
     if (from) view.setCamera(from);
+    if (sea && seaOn()) sea.landed();
     flight = null;
     out = null;
     clearKeys();
@@ -400,6 +473,7 @@ export function createFly(host: FlyHost): FlyMode {
       locked = false;
       document.exitPointerLock();
     }
+    showNote(null);
     setPhase('off');
   };
 
@@ -417,14 +491,31 @@ export function createFly(host: FlyHost): FlyMode {
       track('fly_started');
       // The camera as drawn: an ease still under way is finished first.
       from = view.getCamera();
+      if (sea && seaOn()) from = sea.takeOff(from);
       view.setCamera(from);
       from = view.getCamera();
+      resync();
       endFov = chooseFov(from);
+      startZoom = null;
+      if (sea && seaOn()) {
+        const took = from.zoom;
+        // Drawn far back, the eye the dolly zoom ends at may stand out over the mist (and the flight begin in
+        // it): the builder's view comes in until that eye is over the known sea.
+        for (let i = 0; i < 12; i++) {
+          const e = matching(from, endFov).eye;
+          if (sea.mist(e[0], e[2]) <= 0) break;
+          from = { ...from, zoom: from.zoom * 1.15 };
+          endFov = chooseFov(from);
+        }
+        view.setCamera(from);
+        from = view.getCamera();
+        if (from.zoom !== took) startZoom = took;
+      }
       fov = endFov;
       t = 0;
       clearKeys();
       setPhase('in');
-      show(matching(from, FLAT_FOV));
+      show(inPose(0));
       lock();
       return true;
     },
@@ -437,7 +528,17 @@ export function createFly(host: FlyHost): FlyMode {
         out = { path: [], yaw: 0, pitch: 0, fov: endFov, share: 0 };
         t = 1 - t;
       } else {
+        resync();
         const now = view.getEyeCamera()!;
+        if (sea && seaOn()) {
+          // Empire: the builder's view lands over the island under the eye (or the nearest of the player's),
+          // not back where the flight began, perhaps regions away.
+          const target = sea.landing(now.eye);
+          // (Set now, unseen behind the eye, so the pose glided to is the one the view keeps: within its bounds.)
+          view.setCamera(sea.takeOff({ ...from, target }));
+          from = view.getCamera();
+          endFov = chooseFov(from);
+        }
         const end = matching(from, endFov);
         const path = planPath(solid(), now.eye as Vec3, end.eye as Vec3, now.yaw, end.yaw);
         const len = path.reduce((s, p, i) => (i === 0 ? 0 : s + Math.hypot(p[0] - path[i - 1]![0], p[1] - path[i - 1]![1], p[2] - path[i - 1]![2])), 0);
@@ -461,13 +562,15 @@ export function createFly(host: FlyHost): FlyMode {
         speedNote.hidden = true;
       }
       if (phase === 'off' || !from) return;
+      resync();
       if (phase === 'in') {
         t = held ?? Math.min(1, t + dt / IN_SECONDS);
-        const pose = matching(from, fovBetween(FLAT_FOV, endFov, smooth(t)));
+        const pose = inPose(smooth(t));
         show(pose);
         if (t >= 1) {
           flight = startFlight(solid(), pose.eye, pose.yaw, pose.pitch, flight?.scale ?? 1);
           fov = endFov;
+          startZoom = null;
           setPhase('flying');
         }
         return;
@@ -476,20 +579,20 @@ export function createFly(host: FlyHost): FlyMode {
         // One camera update a frame, in this order: the look (all the mouse moved since the last
         // frame, unsmoothed), then the flight and its collisions over this frame's time, then the eye.
         applyLook(flight, lookSum);
-        if (sea) flight.wide = sea.box();
+        if (sea && seaOn()) {
+          flight.wide = sea.box();
+          flight.mist = sea.mist;
+        } else {
+          delete flight.wide;
+          delete flight.mist;
+        }
         stepFlight(solid(), flight, input(), dt);
         // Empire: the focus follows the eye across the channels; render space shifts under it.
-        const moved = sea?.follow(flight.eye);
-        if (moved && flight) {
-          const [mx, mz] = moved;
-          flight.eye[0] -= mx;
-          flight.eye[2] -= mz;
-          for (const b of [flight.box.lo, flight.box.hi]) {
-            b[0] -= mx;
-            b[2] -= mz;
-          }
-          if (from) from = { ...from, target: [from.target[0] - mx, from.target[1], from.target[2] - mz] };
+        if (sea && seaOn()) {
+          sea.follow(flight.eye);
+          resync();
         }
+        showNote(sea && seaOn() ? sea.note() : null);
         // A phone has no room for a narrow lens (a flight begun zoomed in), and may be turned over.
         if (touch) fov += (lens() - fov) * (1 - Math.exp(-LENS_RATE * Math.min(dt, 0.1)));
         show({ eye: flight.eye, yaw: flight.yaw, pitch: flight.pitch, fov });
@@ -498,6 +601,7 @@ export function createFly(host: FlyHost): FlyMode {
       if (phase === 'out' && out) {
         t = held ?? Math.min(1, t + dt / OUT_SECONDS);
         show(outPose(smooth(t)));
+        // (Empire: the focus moves once, when the builder's view is back: sea.landed.)
         if (t >= 1) finish();
       }
     },
@@ -510,6 +614,7 @@ export function createFly(host: FlyHost): FlyMode {
     testPlace(eye, yaw, pitch) {
       if (phase !== 'flying') return;
       lookSum.dx = lookSum.dy = 0;
+      resync();
       flight = startFlight(solid(), eye, yaw, pitch, flight?.scale ?? 1);
       show({ eye: flight.eye, yaw, pitch, fov });
     },
@@ -523,8 +628,16 @@ export function createFly(host: FlyHost): FlyMode {
       onLockChange();
     },
     setSea(s) {
+      // (The old sea lets go of the focus; a new one takes it if fly mode is on.)
+      if (sea && phase !== 'off') sea.phase('off');
       sea = s;
-      if (!s && flight) delete flight.wide;
+      if (sea && phase !== 'off') sea.phase(phase);
+      corner = null;
+      resync();
+      if (!s && flight) {
+        delete flight.wide;
+        delete flight.mist;
+      }
     },
     debug() {
       const e = view.getEyeCamera();
@@ -537,6 +650,9 @@ export function createFly(host: FlyHost): FlyMode {
         speed: flight ? Math.hypot(...flight.vel) : 0,
         locked,
         from,
+        box: flight ? { lo: [...flight.box.lo], hi: [...flight.box.hi] } : null,
+        scale: flight?.scale ?? 1,
+        keys: [...keys],
       };
     },
     dispose() {

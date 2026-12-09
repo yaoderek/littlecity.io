@@ -573,6 +573,20 @@ tray in Empire and nowhere in Free build (section 11).
 Fly mode's box is the whole inked sea. The eye flies from island to island
 with nothing to wait for; the focus follows it.
 
+- Every island the eye flies over is solid at its own place (land, buildings,
+  trees, props), the focus or not; an island not yet worked out is solid as
+  its land. The water's surface is a floor everywhere.
+- Round the known sea stands a soft wall of mist: the eye slows as it goes in
+  and stops ten squares in, never with a jolt. Straight up it stops at 48.
+- While fly mode is on only the flying eye moves the focus (not the far-off
+  eye of the dolly zoom, not a ship sailing herself).
+- Landing puts the builder's view over the island under the eye, or over the
+  nearest of the player's islands from open sea or mist, and that island
+  becomes the focus.
+- In a raid the eye stays over the raided island (the same soft wall at its
+  edge) and a line at the top says why.
+- Before the Flag, fly mode is Free build's over the one island.
+
 ## 9. How it is built
 
 ### 9.1 Layout

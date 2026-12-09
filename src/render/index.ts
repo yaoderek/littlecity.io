@@ -71,7 +71,7 @@ import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns } from '@/gen/terrain/terrain.gen';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
-import { eyeFrame, eyeRay, type EyeFrame } from './eyecam';
+import { eyeFrame, eyeRay, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { createSea, type SeaMaterialKind } from './sea';
 import type { FullDrawing } from './sea/region';
 
@@ -528,6 +528,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uInkPx: { value: new THREE.Vector2() },
     uMoon: { value: new THREE.Vector3(0.45, 0.42, -0.79).normalize() },
     uFlat: { value: 0 },
+    // Empire's open sea, from an eye: the haze at the horizon (composite.ts)
+    uHaze: { value: new THREE.Vector4() },
+    uHazeAt: { value: new THREE.Vector2(500, 1500) },
   };
   const post = (defines: Record<string, number>): THREE.RawShaderMaterial =>
     new THREE.RawShaderMaterial({
@@ -1886,6 +1889,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         sk.uFlat.value = w.flat;
         cu.uFlat.value = w.flat;
         setSrgb(sk.uSeaWash.value, PALETTE.sea);
+        // Empire: over the open sea the far water and the sky meet in a haze (the sky's own colour at the
+        // horizon, skyFragment), never at a ruled line. Not for a distant eye: its picture is the builder's.
+        const haze = seaOn() && !w.distant ? 1 : 0;
+        const pp = sk.uPaper.value, sw = sk.uSeaWash.value;
+        cu.uHaze.value.set(pp.x + (sw.x - pp.x) * 0.32, pp.y + (sw.y - pp.y) * 0.32, pp.z + (sw.z - pp.z) * 0.32, haze);
+        cu.uHazeAt.value.set(SEA_EYE_FAR * 0.3, SEA_EYE_FAR * 0.92);
         cu.uEye.value.copy(sk.uEye.value);
         cu.uRight.value.copy(sk.uRight.value);
         cu.uUp.value.copy(sk.uUp.value);
@@ -2121,7 +2130,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     rayAt: (x, y) => (lens ? eyeRay(lens, x, y, width, height) : rayAt(frame, x, y, width, height)),
     zoom: () => ({ zoom: shown.zoom, aspect: aspect(), width, height, target: shown.target }),
-    eye: () => (lens ? lens.eye : null),
+    // (A distant eye, the dolly zoom's, draws the builder's picture: the sea draws round the builder's camera for it.)
+    eye: () => (lens && !lens.distant ? lens.eye : null),
     frame: () => frame,
     opened(on) {
       if (!on) {
