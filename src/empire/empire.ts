@@ -50,6 +50,7 @@ import { addStock, copyState, newEmpireState, newRegionState, STOCKS } from './s
 import {
   CALENDAR_DAY,
   CALENDAR_YEAR,
+  harvestSeason,
   COLLECT_REACH,
   FIRST_BUILT_PRIZE,
   FISHING,
@@ -125,7 +126,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   let earnerList: Earner[] = [];
   let earnerByKey = new Map<string, Appraised>();
   let placed: StockCount = {};
-  let natural: StockCount = naturalOf(s.at);
+  let natural: StockCount = {};
+  let naturalFor: RegionId = -1;
   let people = 0;
   let arrived = play;
   let jobActive = false;
@@ -143,8 +145,14 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     if (set) for (const fn of [...set]) fn(payload);
   }
 
+  /** What the chart puts in each region, worked out once (making a region's start world is not cheap). */
+  const naturals = new Map<RegionId, StockCount>();
   function naturalOf(id: RegionId): StockCount {
-    return s.regions[id]?.natural ?? regionNatural(chart, id);
+    const kept = s.regions[id]?.natural;
+    if (kept) return kept;
+    let n = naturals.get(id);
+    if (!n) naturals.set(id, (n = regionNatural(chart, id)));
+    return n;
   }
   function entry(id: RegionId): RegionState {
     return (s.regions[id] ??= newRegionState(id, naturalOf(id)));
@@ -308,6 +316,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   function power(id: PowerId): { known: boolean; cost: number; charges?: number } {
     const known = s.rank >= POWER_FROM[id];
     if (id === 'torch') return { known, cost: 0, charges: s.lightning.charges };
+    if (id === 'mend' && regionOf(s.at).bounty === 'ruins') return { known, cost: 0 };
     return { known, cost: POWER_COST[id] };
   }
   function spend(id: PowerId, squares = 1): boolean {
@@ -317,7 +326,9 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       s.lightning.charges--;
       if (s.lightning.nextAt === Infinity) s.lightning.nextAt = play + LIGHTNING.every;
     } else {
-      const cost = id === 'mend' ? POWER_COST.mend * Math.max(0, Math.ceil(squares)) : POWER_COST[id];
+      // Mending on an island of old ruins is free (design 8.1).
+      const mendFree = id === 'mend' && regionOf(s.at).bounty === 'ruins';
+      const cost = id === 'mend' ? (mendFree ? 0 : POWER_COST.mend * Math.max(0, Math.ceil(squares))) : POWER_COST[id];
       if (s.coins < cost) return false;
       if (cost > 0) {
         s.coins -= cost;
@@ -456,11 +467,16 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   }
   function deckContext(): DeckContext {
     const kinds = new Set<EarnerKind>();
-    for (const e of earnerList) if (e.rate > 0) kinds.add(e.kind);
+    const rates: Partial<Record<EarnerKind, number>> = {};
+    for (const e of earnerList) {
+      if (e.rate <= 0 || !e.staffed || e.damaged) continue;
+      kinds.add(e.kind);
+      rates[e.kind] = (rates[e.kind] ?? 0) + e.rate;
+    }
     const jobs: JobId[] = [];
     if (kinds.has('pier')) jobs.push('fishing');
-    if (kinds.has('wheat-field')) jobs.push('harvest');
-    return { rank: s.rank, region: s.at, buildable: buildable(), jobs, earners: [...kinds] };
+    if (kinds.has('wheat-field') && harvestSeason(s.calendar)) jobs.push('harvest');
+    return { rank: s.rank, region: s.at, buildable: buildable(), jobs, earners: [...kinds], rates };
   }
   function buildable(): string[] {
     return buildableEntries(s.rank, contents);
@@ -494,6 +510,10 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     if (f.region !== s.at) focus(f.region);
     const worldChanged = !facts || facts.world !== f.world;
     facts = f;
+    if (naturalFor !== s.at) {
+      natural = naturalOf(s.at);
+      naturalFor = s.at;
+    }
     if (f.dressing) lastDressing = f.dressing;
     if (worldChanged) {
       placed = census(f.world);
@@ -814,8 +834,10 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
         emit('keel', k);
       }
     }
-    // EMPIRE-HOOK(voyage): trading ships. When src/empire/ships.ts exports advanceShips(state, chart, now),
-    // call it here: `advanceShips(s, chart, now);` (it pays into the harbour chests, 'chest@<anchor>' purses).
+    // EMPIRE-HOOK(voyage): trading ships. `advanceShips(state, chart, now)` is on branch empire/voyage
+    // (src/empire/ships.ts); at the merge add `import { advanceShips } from './ships';` and here
+    // `advanceShips(s, chart, now);` It pays into the harbour chests, 'chest@<quay anchor>' purses, which
+    // syncPurses() keeps as they are and collect() empties like any purse.
   }
 
   function requestSeen(n: number): void {
@@ -873,6 +895,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   }
 
   // ── the focus moving, banking, saving ──
+  let bankedWorld: unknown = null;
   function bank(): void {
     const reg = s.regions[s.at];
     if (!reg) return;
@@ -880,7 +903,11 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     if (facts) {
       reg.placed = { ...placed };
       reg.people = people;
-      reg.world = saveWorld(facts.world);
+      // Kept as plain data only when it changed since the last bank (a region of 2 000 blocks takes a while).
+      if (facts.world !== bankedWorld || !reg.world) {
+        reg.world = saveWorld(facts.world);
+        bankedWorld = facts.world;
+      }
     }
   }
   function focus(to: RegionId): void {
@@ -895,7 +922,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     earnerByKey = new Map();
     earnerAtBefore = new Map();
     placed = s.regions[to]?.placed ?? {};
-    natural = naturalOf(to);
+    naturalFor = -1;
     people = s.regions[to]?.people ?? 0;
     arrived = play;
     left = null;
