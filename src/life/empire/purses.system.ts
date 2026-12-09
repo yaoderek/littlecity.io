@@ -15,7 +15,7 @@
 // first; at the rough levels the cheaper form: no glints, no hop, no jingle coins, fewer coins in a burst.
 // Nothing here runs in Free build: everything waits for `empireOf(stage)`.
 
-import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import { empireOf } from '@/empire/stage';
 import type { EmpireStage } from '@/empire/api';
@@ -275,7 +275,9 @@ function drawMarkers(st: State, list: readonly Drawn[], seconds: number, cheap: 
     const k = km * (d.full ? 1 : 0.62);
     d.mk = k;
     const phase = (d.seed % 97) / 97;
-    let y = d.y + E.markUp * Math.max(1, d.k * 0.6) + (cheap ? 0 : Math.sin((t + phase * 3) * 2.2) * 0.05 * k);
+    // Just over its own building's door or counter (the top of the earner's column, the coin's foot at the eaves),
+    // not stories up where it reads as belonging to the house behind.
+    let y = Math.max(d.y + E.markUp * 0.6, topOf(st.shape, d.at) + 0.1) + 0.5 * k + (cheap ? 0 : Math.sin((t + phase * 3) * 2.2) * 0.05 * k);
     if (st.welcome > 0 && !cheap) {
       // The welcome back: every marker hops, in a ripple round the town.
       const h = ((t * 1.4 + i / order.length) % 1) / 0.45;
@@ -294,6 +296,15 @@ function drawMarkers(st: State, list: readonly Drawn[], seconds: number, cheap: 
   });
 }
 const M2 = new Array<number>(16).fill(0);
+
+/** The top of what is built in a cell's column, from the cell up (world units); the cell's floor if nothing is. */
+function topOf(shape: ShapePlan | null, at: CellKey): number {
+  const x = keyX(at), z = keyZ(at);
+  let top = keyY(at) * CELL_H;
+  if (!shape) return top;
+  for (let y = keyY(at); y < keyY(at) + 12; y++) if (shape.kinds.has(key(x, y, z))) top = (y + 1) * CELL_H;
+  return top;
+}
 
 /** The camera's heading to the nearest eighth of a turn: signs face the eye without turning as it creeps. */
 function cameraYawQuarter(): number {

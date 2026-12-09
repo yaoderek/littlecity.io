@@ -20,6 +20,7 @@ import { harvestHandOf } from './harvest';
 import { cannonTarget } from './cannon';
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { cannonsOf } from '@/life/empire/cannon-guns';
+import { requestSpots } from '@/life/empire/requests.system';
 
 /** At most this many hands at once (the nearest the middle of the view first). */
 const MOST = 4;
@@ -115,6 +116,8 @@ export function createHandButtons(host: HandsHost): HandButtons {
   let tick = 0;
   let shown: Offer[] = [];
   let asked = new Set<JobId>();
+  /** The town's request bubbles on the screen now (CSS pixels). */
+  let bubbles: [number, number][] = [];
   return {
     frame() {
       const empire = host.empire();
@@ -128,6 +131,7 @@ export function createHandButtons(host: HandsHost): HandButtons {
         shown = offers(host.view.stage, empire.raid.on);
         asked = askedJobs(empire);
       }
+      if (tick % 3 === 0) bubbles = requestSpots(host.view.stage).map((b) => host.view.worldToScreen([b.x, b.y, b.z]));
       const r = host.view.canvas.getBoundingClientRect();
       const w = r.width || window.innerWidth, h = r.height || window.innerHeight;
       const placed = shown
@@ -144,6 +148,15 @@ export function createHandButtons(host: HandsHost): HandButtons {
         .filter((p) => p.x > 8 && p.y > 40 && p.x < w - 8 && p.y < h - 8 && (p.o.person?.visible ?? true))
         .sort((a, b) => a.d - b.d)
         .slice(0, MOST);
+      // A request's bubble over the same head (the lesson's resident at the pier's foot): the hand steps aside.
+      const room = 40;
+      for (const p of placed) {
+        for (const [bx, by] of bubbles) {
+          if (Math.hypot(p.x - bx, p.y - by) >= room) continue;
+          p.x = bx + (p.x >= bx ? room : -room);
+          break;
+        }
+      }
       placed.forEach((p, i) => {
         const s = button(i);
         if (s.offer?.person !== p.o.person || s.offer.job !== p.o.job || s.offer.cell !== p.o.cell) {
