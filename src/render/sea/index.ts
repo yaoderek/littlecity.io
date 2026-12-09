@@ -148,6 +148,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   /** Where banks of mist stand along the edge of the known sea (sea positions), and those shown now. */
   let banks: [number, number][] = [];
   let banksShown = '';
+  let bankFloats: Floating[] = [];
   /** The known sea's mask at a render-space point: 1 known, 0 deep in the mist. */
   const knownAt = (x: number, z: number): number => {
     if (!mask) return 1;
@@ -494,16 +495,19 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       // The banks of mist near the camera stand on the water as floating fog (the fleet draws them).
       if (frames % 20 === 1) {
         const cx = (host.eye()?.[0] ?? z.target[0]) - origin[0], cz = (host.eye()?.[2] ?? z.target[2]) - origin[1];
-        const near = banks.map((b, i) => [i, Math.hypot(b[0] - cx, b[1] - cz)] as const).filter(([, d]) => d < 420).sort((a, b) => a[1] - b[1]).slice(0, 70);
+        // Every bank within reach (no "nearest so many": as the camera moved that list changed in the middle
+        // of the picture and banks popped). Whatever is passed to the fleet keeps them (setFloating below).
+        const near = banks.map((b, i) => [i, Math.hypot(b[0] - cx, b[1] - cz)] as const).filter(([, d]) => d < 700);
         const key = near.map(([i]) => i).join(',');
         if (key !== banksShown) {
           banksShown = key;
-          fleet.setFloating([...floating, ...near.map(([i]): Floating => ({ id: MIST_BANK + i, kind: 'fog', x: banks[i]![0] + origin[0], z: banks[i]![1] + origin[1] }))]);
+          bankFloats = near.map(([i]): Floating => ({ id: MIST_BANK + i, kind: 'fog', x: banks[i]![0] + origin[0], z: banks[i]![1] + origin[1] }));
+          fleet.setFloating([...floating, ...bankFloats]);
         }
       }
       // Hidden: whatever is in the mist, and while the sea is first opening, whatever the water has not reached.
       const front = ru.y;
-      fleet.frame(seconds, chartNow, z.zoom, (x, zz) => knownAt(x, zz) < 0.45 || Math.max(Math.abs(x - 24), Math.abs(zz - 24)) - 24 > front);
+      fleet.frame(seconds, chartNow, (z.height * z.zoom) / 48, (x, zz) => knownAt(x, zz) < 0.45 || Math.max(Math.abs(x - 24), Math.abs(zz - 24)) - 24 > front);
       // The rose: inside the safe area's lower left corner, the same size on the page at every zoom.
       if (chartNow > 0.35 && !host.eye()) {
         if (!rose) {
@@ -685,6 +689,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       origin = [origin[0] - dx, origin[1] - dz];
       host.shift(-dx, -dz);
       banksShown = '';
+      bankFloats = bankFloats.map((b) => ({ ...b, x: b.x - dx, z: b.z - dz }));
       // The region now at the origin is kept aside for setTown to adopt; everything else moves.
       if (adopting) dropRegionDrawing(adopting);
       adopting = null;
@@ -757,9 +762,9 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       fleet?.setVessels(v);
     },
     setFloating(f) {
+      // (Called every frame by the voyage: the banks of mist stay as they are.)
       floating = f;
-      banksShown = '';
-      fleet?.setFloating(f);
+      fleet?.setFloating(bankFloats.length ? [...f, ...bankFloats] : f);
     },
     setInked(set) {
       inked = set;

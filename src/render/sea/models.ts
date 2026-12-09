@@ -12,13 +12,19 @@ import { MeshBuilder, parseColor, PATTERN, type MeshData } from '@/gen/mesh';
 import { ball } from '@/parts/actors/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
 
-/** A ring of churned water round something afloat: it says "on the water" at any distance. */
+/** The sea's own ink id: what is drawn on the water in it (a foam ring, fish under the surface) has no outline of its own. */
+const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
+
+/**
+ * A ring of churned water round something afloat: it says "on the water" at any distance. In the sea's
+ * own ink, so the pen draws no pair of thin lines round it (they crawled as the view moved).
+ */
 function foamRing(b: MeshBuilder, r: number, w = 0.12, segments = 18): void {
-  b.with({ color: PALETTE.foam, pattern: PATTERN.foam, ink: 'foam' }, () => {
+  b.with({ color: PALETTE.foam, pattern: PATTERN.foam, inkId: SEA_INK }, () => {
     for (let i = 0; i < segments; i++) {
       const a0 = (i / segments) * Math.PI * 2, a1 = ((i + 1) / segments) * Math.PI * 2;
       const wob = (a: number): number => 1 + 0.12 * Math.sin(a * 3 + 1.1);
-      const p = (a: number, rr: number): [number, number, number] => [Math.cos(a) * rr * wob(a), 0.012, Math.sin(a) * rr * wob(a)];
+      const p = (a: number, rr: number): [number, number, number] => [Math.cos(a) * rr * wob(a), 0.05, Math.sin(a) * rr * wob(a)];
       b.quad(p(a0, r + w), p(a1, r + w), p(a1, r), p(a0, r));
     }
   });
@@ -87,7 +93,6 @@ export function rockMesh(): MeshData {
     ball(b, 0.7, -0.05, 0.4, 0.55, 0.45, 0.5, 8, 4);
     ball(b, -0.55, -0.1, 0.5, 0.4, 0.3, 0.45, 7, 4);
   });
-  b.with({ color: PALETTE.white, ink: 'droppings' }, () => ball(b, 0.15, 0.82, -0.1, 0.18, 0.04, 0.14, 7, 3));
   foamRing(b, 1.35, 0.22, 24);
   return b.build();
 }
@@ -95,11 +100,11 @@ export function rockMesh(): MeshData {
 /** The fish under a shoal: dark shapes just under the surface, and the rings they make. */
 export function shoalMesh(): MeshData {
   const b = new MeshBuilder({ ink: 'sea-shoal' });
-  b.with({ color: PALETTE.seaSide, ink: 'fish' }, () => {
+  b.with({ color: PALETTE.seaSide, inkId: SEA_INK }, () => {
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4, r = 0.6 + (i % 3) * 0.55;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      b.at(compose(translation(x, 0.006, z), rotationY(a + 1.2)), () => {
+      b.at(compose(translation(x, 0.03, z), rotationY(a + 1.2)), () => {
         b.quad([-0.09, 0, 0.22], [0.09, 0, 0.22], [0.06, 0, -0.2], [-0.06, 0, -0.2]);
         b.tri([0, 0, -0.18], [0.1, 0, -0.32], [-0.1, 0, -0.32]);
       });
@@ -229,7 +234,8 @@ export function serpentHeadMesh(): MeshData {
 export function wakeMesh(beam: number): MeshData {
   const b = new MeshBuilder({ ink: 'terrain' });
   b.setPattern(PATTERN.foam).setInk('sea');
-  const y = 0.01;
+  // Clear of the water by enough that the two never trade pixels, at any distance.
+  const y = 0.035;
   // Unit length along −Z (the slot stretches it by speed); white at the bow, melting into the sea's own
   // colour behind, broken into the dashes a pen makes of churned water.
   const foam = parseColor(PALETTE.foam), sea = parseColor(PALETTE.sea);
