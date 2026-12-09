@@ -71,3 +71,10 @@
   gate and corner towers would finish the look; or a rule for braziers by a nest's gate.
 - The wheel steps aside from purses' coins; it reads request bubbles' world points from
   `window.__lc.requestBubbles()` if the town exports that (none yet).
+
+## The "small-bird … no town yet" error on a change of focus
+
+- `src/life/birds/characters.behaviour.ts` (marked): a bird's `dispose` flies it off with `stage.spawn`, but on
+  a change of focus the view has handed the town's drawing to the sea before main.ts disposes the old life,
+  so `spawn` throws "no town yet" and life switches the behaviour off. The fly-off is skipped then. The
+  better fix is the session's: dispose the old life before `sea.refocus` hands the drawing over.
