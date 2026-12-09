@@ -56,6 +56,7 @@ import { createDots } from './dots';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { attachPointer } from './pointer';
+import { createNav, type Nav } from './nav';
 import { createStepper } from './stepper';
 import { createTray, type Tray, type TrayOptions } from './tray';
 import { INPUT } from '@/style/input';
@@ -201,6 +202,8 @@ export interface Interface {
     dots: { ready: boolean; showing: string[]; menu: boolean };
     /** Empire's interface (./empire), null in Free build. */
     empire: ReturnType<EmpireUi['debug']> | null;
+    /** Empire's way round the sea (./nav.ts): a glide under way, a let-go pan gliding on, the keys held, the island named on screen, the compass's angle. Null in Free build. */
+    nav?: ReturnType<Nav['debug']> | null;
   };
   dispose(): void;
 }
@@ -323,14 +326,21 @@ const LENGTH_HINT_TIMES = 3;
 /** How long the length note stays up, ms. */
 const LENGTH_HINT_MS = 9000;
 /** The note over the stepper the first times a piece with a length is picked: what scrolling (or, on touch, − and +) does. */
-export function lengthHint(growth: 'up' | 'ground' | 'area' | 'brush', touch: boolean): string {
+export function lengthHint(growth: 'up' | 'ground' | 'area' | 'brush', touch: boolean, empire = false): string {
+  // Empire: the wheel only ever zooms (./nav.ts); the size is Shift + scroll, [ and ], or − and +.
+  if (empire && !touch) {
+    if (growth === 'up') return t('Shift + scroll, or [ and ], to make it taller or shorter');
+    if (growth === 'area') return t('Shift + scroll, or [ and ], to place a bigger or smaller square of them');
+    if (growth === 'brush') return t('Shift + scroll, or [ and ], to make the brush wider or narrower');
+    return t('Shift + scroll, or [ and ], to make it longer or shorter');
+  }
   if (growth === 'up') return touch ? t('Tap − and + to make it taller or shorter') : t('Scroll to make it taller or shorter');
   if (growth === 'area') return touch ? t('Tap − and + to place a bigger or smaller square of them') : t('Scroll to place a bigger or smaller square of them');
   if (growth === 'brush') return touch ? t('Tap − and + to make the brush wider or narrower') : t('Scroll to make the brush wider or narrower');
   return touch ? t('Tap − and + to make it longer or shorter') : t('Scroll to make it longer or shorter');
 }
 /** Told once, the first time Raise, Dig or Level is picked. */
-export const landHint = (): string => t('Drag the land to shape it. Drag the sea to turn the view.');
+export const landHint = (empire = false): string => (empire ? t('Drag the land to shape it. Drag the sea to move the view.') : t('Drag the land to shape it. Drag the sea to turn the view.'));
 
 /** A Storage that lives in memory only, starting with one key (Empire's almanac record: nothing written to the browser). */
 function memoryStorage(k: string, v: string): Storage {
@@ -381,6 +391,10 @@ export function createInterface(host: InterfaceHost): Interface {
         sea: () => view.sea,
       })
     : null;
+  /** Empire's way round the sea (./nav.ts), made once the pointer is attached; null in Free build. */
+  let nav: Nav | null = null;
+  /** Empire: how erasing goes now has been said (the first right click on the town). */
+  let toldRightClick = false;
   /** The game the player's hand edits: in Empire, through the gate (design 9.3). */
   let handGame: Game = empireUi?.handGame ?? game;
   if (empireUi) playMode('empire');
@@ -988,6 +1002,8 @@ export function createInterface(host: InterfaceHost): Interface {
     el('div', { class: 'lc-keys', attrs: { 'data-ui': 'keys', 'aria-hidden': 'true' } }, [
       keyHint('F', t('fly')),
       keyHint('Esc', t('reset view')),
+      // Empire: home and the map (./nav.ts); gone with Empire.
+      ...(empireUi ? [keyHint('H', t('home')), keyHint('M', t('map'))].map((k) => (k.setAttribute('data-nav-key', ''), k)) : []),
       keyHint(mac ? '\u2318Z' : 'Ctrl Z', t('undo')),
     ]),
   );
@@ -1211,8 +1227,11 @@ export function createInterface(host: InterfaceHost): Interface {
   // Nothing in hand: no length to set, so the stepper hides and the wheel zooms.
   const heldLength = (): number | null =>
     tray.state.idle || growthOf(tray.state.item) === null ? null : (lengths.get(lengthKey(tray.state.item)) ?? 1);
-  const showStepper = (): void =>
+  const showStepper = (): void => {
     stepper.show(heldLength(), maxLengthOf(tray.state.item), isLandTool(tray.state.item) ? 'Brush' : !tray.state.idle && growthOf(tray.state.item) === 'area' ? 'Size' : 'Length');
+    // Empire: the wheel only zooms (./nav.ts), so the stepper says what sets the size there.
+    if (nav) stepper.el.title = t('Shift + scroll, [ and ], or − and +');
+  };
   const stepper = createStepper((by) => changeLength(by));
   tray.el.append(stepper.el);
   tray.avoid(stepper.el);
@@ -1271,7 +1290,7 @@ export function createInterface(host: InterfaceHost): Interface {
     lengthHintFor = tray.state.item;
     lengthHintsLeft--;
     rememberLengthHint(String(LENGTH_HINT_TIMES - lengthHintsLeft));
-    stepper.hint(lengthHint(growth, isCoarsePointer()));
+    stepper.hint(lengthHint(growth, isCoarsePointer(), nav !== null));
     lengthHintTimer = window.setTimeout(hideLengthHint, LENGTH_HINT_MS);
   };
 
@@ -1518,11 +1537,41 @@ export function createInterface(host: InterfaceHost): Interface {
     };
   };
   let offTown = empireUi ? listenTown(empireUi) : null;
+  // ── Empire: the camera moved as a map (./nav.ts) ───────────────────────
+  // Made with the Empire interface and gone with it: while it is there the pointer is read as a map
+  // (./gestures.ts 'map'), and the moves, keys, compass and names are its own. Free build never has one.
+  const makeNav = (): Nav | null =>
+    empireUi && view.nav
+      ? createNav({
+          view,
+          canvas,
+          root,
+          session: () => host.session,
+          stage: () => empireStage,
+          quiet: () => hudHidden || dismissing || fly.active || growth.active || forum?.isOpen === true,
+          homeCamera: () => host.homeCamera?.(),
+          size: (by) => changeLength(by),
+          moved: () => {
+            recentre = null;
+          },
+        })
+      : null;
   const sink: GestureSink = {
     use(x, y) {
       if (dismissing || hudHidden) return;
       if (growth.active) return growth.skip();
       if (copying) return copyAt(x, y);
+      // Empire: a click on the flat map is the chart's (its card), never the town's hidden under it.
+      if (nav?.charting) return;
+      // Empire: X held, a click erases (what a right click did in Free build), whatever is in hand.
+      if (nav?.erasing) {
+        const seen = look(x, y);
+        if (seen && collector.hand(() => perform(planErase(seen.pick, seen.ctx), x, y))) {
+          navigator.vibrate?.(12);
+          tally('erased');
+        }
+        return;
+      }
       // Empire: a purse, a dropped sack, a resident with a request, an empty slip are tapped before anything
       // is placed there (CONTRACTS 3.4); a power in hand acts instead.
       // A cannon tapped during a raid: the player is behind it (the pieces owner's cannon job).
@@ -1573,7 +1622,8 @@ export function createInterface(host: InterfaceHost): Interface {
       if (item === 'erase') tutorial.undone();
     },
     erase(x, y) {
-      if (dismissing || hudHidden) return;
+      // (Empire erases by the Erase tool or X + click only: never by a right click or a long press.)
+      if (dismissing || hudHidden || nav) return;
       if (growth.active) return growth.skip();
       if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
       const seen = look(x, y);
@@ -1586,22 +1636,42 @@ export function createInterface(host: InterfaceHost): Interface {
     orbit(dx, dy) {
       if (hudHidden) return;
       recentre = null;
+      if (nav) return nav.orbit(dx, dy);
       view.orbit(-dx * INPUT.orbitYaw, dy * INPUT.orbitPitch);
     },
     pan(dx, dy) {
       if (hudHidden) return;
       recentre = null;
+      if (nav) return nav.pan(dx, dy);
       view.pan(dx, dy);
     },
     zoom(factor, x, y) {
       if (hudHidden) return;
       recentre = null;
-      view.zoomBy(factor, x, y);
+      if (nav) nav.zoom(factor, x, y);
+      else view.zoomBy(factor, x, y);
       if (hoverAt) ghostPace.want();
     },
     scroll: scrollLength,
+    scheme: () => (nav ? 'map' : 'build'),
+    twist(degrees, x, y) {
+      if (hudHidden || !nav) return;
+      recentre = null;
+      nav.twist(degrees, x, y);
+    },
+    fling(vx, vy) {
+      if (!hudHidden) nav?.fling(vx, vy);
+    },
+    // Empire: a right click turns the view there, never erases. Said once a visit, the first time one lands on the town.
+    rightClick(x, y) {
+      if (hudHidden || !nav || toldRightClick || nav.charting || !look(x, y)) return;
+      toldRightClick = true;
+      feedback.toast(t('Here a right drag turns the view. To erase, hold X and click, or use Erase.'));
+    },
     hover(x, y) {
       if (hudHidden) return;
+      // (Over the flat map nothing is aimed at: the island under it is hidden.)
+      if (nav?.charting) return sink.hoverEnd();
       hoverAt = { x, y };
       if (handHeld()) canvas.style.cursor = hand.hover(x, y) ? 'grab' : '';
       ghostPace.want();
@@ -1615,12 +1685,12 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     // A land tool held: a drag that starts on the land shapes it; one that starts on the sea turns the view.
     dragPaints(x, y) {
-      if (hudHidden || tray.state.idle || !isLandTool(tray.state.item) || growth.active || dismissing || copying) return false;
+      if (hudHidden || nav?.charting || tray.state.idle || !isLandTool(tray.state.item) || growth.active || dismissing || copying) return false;
       const seen = look(x, y);
       return seen !== null && seen.pick.hit !== 'water';
     },
     runStart(x, y) {
-      if (hudHidden || dismissing || growth.active || copying || tray.state.idle || !paintsRuns(tray.state.item)) return false;
+      if (hudHidden || nav?.charting || dismissing || growth.active || copying || tray.state.idle || !paintsRuns(tray.state.item)) return false;
       if (isLandTool(tray.state.item)) return strokeStart(x, y);
       const seen = look(x, y);
       if (!seen) return false;
@@ -1648,7 +1718,7 @@ export function createInterface(host: InterfaceHost): Interface {
       return true;
     },
     grab(x, y) {
-      if (hudHidden || dismissing || copying || !handHeld()) return false;
+      if (hudHidden || nav?.charting || dismissing || copying || !handHeld()) return false;
       if (!hand.grab(x, y, coarse())) return false;
       canvas.style.cursor = 'grabbing';
       handRun = true;
@@ -1676,6 +1746,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     dragging(on) {
       canvas.style.cursor = on ? 'grabbing' : '';
+      nav?.dragging(on);
     },
   };
   const detachPointer = attachPointer(canvas, sink);
@@ -1740,7 +1811,10 @@ export function createInterface(host: InterfaceHost): Interface {
       canvas.style.cursor = '';
       return;
     }
-    if (!closeAll()) startRecentre();
+    if (closeAll()) return;
+    // Empire: back to the whole-island view over the island under the middle of the view.
+    if (nav) nav.reset();
+    else startRecentre();
   };
   window.addEventListener('keydown', onEscape, true);
   const onKey = (e: KeyboardEvent): void => {
@@ -1775,6 +1849,7 @@ export function createInterface(host: InterfaceHost): Interface {
     if (/^[0-9]$/.test(e.key)) tray.pickNumber(Number(e.key));
   };
   window.addEventListener('keydown', onKey);
+  nav = makeNav();
 
   // The page itself never zooms: a pinch or Ctrl + scroll over the tray or a card does nothing (over the town it zooms the town).
   const noPageZoom = (e: Event): void => {
@@ -1844,7 +1919,7 @@ export function createInterface(host: InterfaceHost): Interface {
     }
     if (!state.idle && isLandTool(tray.state.item) && !landHintShown) {
       landHintShown = true;
-      feedback.toast(landHint());
+      feedback.toast(landHint(nav !== null));
       // (Empire writes no Free build key: seen for this visit only.)
       if (!empireUi) {
         try {
@@ -2080,6 +2155,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     frame() {
       stepRecentre();
+      nav?.frame();
       for (const s of sliders) s.refresh();
       flushStroke();
       // One heavy job per frame: a frame that carried a whole-town dressing leaves growth's edit for the
@@ -2132,6 +2208,7 @@ export function createInterface(host: InterfaceHost): Interface {
       tutorial: tutorial.debug(),
       dots: dots.debug(),
       empire: empireUi?.debug() ?? null,
+      nav: nav?.debug() ?? null,
     }),
     dispose() {
       window.clearTimeout(lengthHintTimer);
@@ -2141,6 +2218,7 @@ export function createInterface(host: InterfaceHost): Interface {
       offStock?.();
       offTown?.();
       empireUi?.dispose();
+      nav?.dispose();
       mischief.dispose();
       growth.stop();
       fly.dispose();
@@ -2172,6 +2250,9 @@ export function createInterface(host: InterfaceHost): Interface {
    */
   function leftEmpire(): void {
     empireUi?.dispose();
+    nav?.dispose();
+    nav = null;
+    for (const k of root.querySelectorAll('[data-nav-key]')) k.remove();
     offStock?.();
     offStock = undefined;
     offTown?.();

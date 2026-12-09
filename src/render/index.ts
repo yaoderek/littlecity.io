@@ -1597,6 +1597,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         goal = clampPose({ ...goal, zoom: z.zoom, target: z.target }, aspect(), seaBox());
       } else goal = zoomPose(goal, factor, width, height, x, y, seaBox());
     },
+    nav: {
+      shown: () => ({ ...shown, target: [...shown.target] as [number, number, number] }),
+      drawn: (p) => drawn(p),
+      aim(p) {
+        goal = clampPose({ ...p, target: [p.target[0], p.target[1], p.target[2]] }, aspect(), seaBox());
+      },
+      move(dx, dy, dz) {
+        const by = (p: CameraPose): CameraPose => clampPose({ ...p, target: [p.target[0] + dx, p.target[1] + dy, p.target[2] + dz] }, aspect(), seaBox());
+        goal = by(goal);
+        shown = by(shown);
+        applyCamera();
+      },
+      size: () => ({ width, height }),
+    },
     screenToRay(x, y): Ray {
       return rayAt(frame, x, y, width, height);
     },

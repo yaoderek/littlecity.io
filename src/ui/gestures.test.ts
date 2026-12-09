@@ -255,3 +255,133 @@ describe('a land tool held (shaping the land): a plain drag on the land paints',
     expect(acts().slice(5).every((a) => a.startsWith('pan') || a.startsWith('zoom'))).toBe(true);
   });
 });
+
+describe('Empire: the pointer read as a map', () => {
+  let flings: string[];
+  beforeEach(() => {
+    flings = [];
+    g = createGestures(
+      {
+        ...sink,
+        scheme: () => 'map',
+        twist: (d, x, y) => log.push(`twist ${r(d)} @${r(x)},${r(y)}`),
+        fling: (vx, vy) => flings.push(`${Math.round(vx)},${Math.round(vy)}`),
+      },
+      scheduler,
+    );
+  });
+
+  test('a click still uses the tool', () => {
+    g.down(mouse(100, 100));
+    g.move(mouse(103, 102));
+    g.up(mouse(103, 102));
+    expect(acts()).toEqual(['use 100,100']);
+  });
+
+  test('a left drag pans, from where it went down, and never uses the tool', () => {
+    g.down(mouse(100, 100));
+    g.move(mouse(110, 100));
+    g.move(mouse(130, 90));
+    g.move(mouse(100, 100)); // back where it started: still a pan
+    g.up(mouse(100, 100));
+    expect(acts()).toEqual(['pan 10,0', 'pan 20,-10', 'pan -30,10']);
+  });
+
+  test('a right drag turns and tilts; a right click erases nothing', () => {
+    g.down(mouse(100, 100, 2));
+    g.move(mouse(120, 105, 2));
+    g.up(mouse(120, 105, 2));
+    g.down(mouse(50, 50, 2));
+    g.up(mouse(50, 50, 2));
+    expect(acts()).toEqual(['orbit 20,5']);
+  });
+
+  test('a middle drag pans too', () => {
+    g.down(mouse(100, 100, 1));
+    g.move(mouse(100, 120, 1));
+    g.up(mouse(100, 120, 1));
+    expect(acts()).toEqual(['pan 0,20']);
+  });
+
+  test('a pan let go while moving glides on; one held still before letting go does not', () => {
+    g.down(mouse(100, 100));
+    for (let i = 1; i <= 6; i++) {
+      now += 16;
+      g.move(mouse(100 + i * 10, 100));
+    }
+    g.up(mouse(160, 100));
+    expect(flings).toEqual(['625,0']);
+    g.down(mouse(100, 100));
+    now += 16;
+    g.move(mouse(140, 100));
+    now += 300;
+    g.up(mouse(140, 100));
+    expect(flings).toEqual(['625,0']);
+  });
+
+  test('Shift + drag still paints a run', () => {
+    g.down(mouse(10, 10, 0, true));
+    g.move(mouse(20, 10, 0, true));
+    g.up(mouse(20, 10, 0, true));
+    expect(acts()).toEqual(['runStart 10,10', 'runMove 20,10', 'runEnd']);
+  });
+
+  test('touch: one finger pans, a tap uses the tool, a long press erases nothing', () => {
+    g.down(finger(1, 100, 100));
+    g.move(finger(1, 115, 100));
+    g.move(finger(1, 130, 110));
+    g.up(finger(1, 130, 110));
+    g.down(finger(2, 50, 50));
+    g.up(finger(2, 51, 50));
+    g.down(finger(3, 70, 70));
+    wait(900);
+    g.up(finger(3, 70, 70));
+    expect(acts()).toEqual(['pan 15,0', 'pan 15,10', 'use 50,50']);
+  });
+
+  test('touch: a drag that starts on a building pans and places nothing', () => {
+    g.down(finger(1, 200, 200));
+    now += 100;
+    g.move(finger(1, 212, 200));
+    now += 400;
+    g.up(finger(1, 212, 200));
+    expect(acts()).toEqual(['pan 12,0']);
+  });
+
+  test('touch: two fingers dragged up together tilt', () => {
+    g.down(finger(1, 100, 300));
+    g.down(finger(2, 200, 300));
+    for (let i = 1; i <= 8; i++) {
+      g.move(finger(1, 100 + (i % 2), 300 - i * 4));
+      g.move(finger(2, 200, 300 - i * 4));
+    }
+    const tilts = acts().filter((l) => l.startsWith('orbit 0,'));
+    expect(acts().filter((l) => !l.startsWith('orbit 0,'))).toEqual([]);
+    // Every pixel the fingers went up tilts, including those while the gesture was told apart.
+    expect(tilts.reduce((sum, l) => sum + Number(l.split(',')[1]), 0)).toBe(-32);
+  });
+
+  test('touch: two fingers pinch and pan; they twist only once turned far enough', () => {
+    g.down(finger(1, 100, 300));
+    g.down(finger(2, 200, 300));
+    g.move(finger(2, 260, 300)); // a pinch outward
+    expect(acts().some((l) => l.startsWith('zoom'))).toBe(true);
+    expect(acts().some((l) => l.startsWith('twist'))).toBe(false);
+    // Turned about their middle by about 20 degrees.
+    g.move(finger(1, 100, 330));
+    g.move(finger(2, 260, 270));
+    expect(acts().some((l) => l.startsWith('twist'))).toBe(true);
+    expect(acts().some((l) => l.startsWith('orbit'))).toBe(false);
+  });
+
+  test('touch: after two fingers the one left goes on panning', () => {
+    g.down(finger(1, 100, 300));
+    g.down(finger(2, 200, 300));
+    g.move(finger(2, 230, 300));
+    g.up(finger(2, 230, 300));
+    log = [];
+    g.move(finger(1, 110, 305));
+    g.up(finger(1, 110, 305));
+    expect(acts()).toEqual(['pan 10,5']);
+  });
+});

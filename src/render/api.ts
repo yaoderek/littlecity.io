@@ -129,6 +129,11 @@ export interface TownView {
   pan(dxPixels: number, dyPixels: number): void;
   /** Multiplies zoom, keeping the point under (x, y) CSS pixels fixed if given. */
   zoomBy(factor: number, x?: number, y?: number): void;
+  /**
+   * Added by Empire's navigation (src/ui/nav.ts): the camera moved as a map while the sea is open. Free
+   * build never calls it.
+   */
+  nav?: ViewNav;
   /** The world-space ray under a point of the canvas, in CSS pixels from its top-left. */
   screenToRay(x: number, y: number): Ray;
   /** CSS pixel position of a world point. */
@@ -191,6 +196,20 @@ export interface TownView {
    */
   sea?: SeaView;
   dispose(): void;
+}
+
+/** The orbit camera, moved as a map (TownView.nav): what is shown, and moves that are not eased. */
+export interface ViewNav {
+  /** The player's pose as shown this frame (the goal is getCamera()). */
+  shown(): CameraPose;
+  /** The pose drawn for a pose of the player's: risen overhead and turned north as the flat map takes over (the pose itself while the sea is closed). */
+  drawn(pose: CameraPose): CameraPose;
+  /** Sets the goal only: the shown pose eases to it (values are clamped). */
+  aim(pose: CameraPose): void;
+  /** Moves the goal's target and the shown pose's by the same amount (columns, levels, columns): a pan that does not lag. Clamped. */
+  move(dx: number, dy: number, dz: number): void;
+  /** The canvas's size in CSS pixels. */
+  size(): { width: number; height: number };
 }
 
 /** The signature of `createTownView` in src/render/index.ts. */
