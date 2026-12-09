@@ -28,8 +28,8 @@ import { barrelCoins, bottleRegion, crateStock, REACH, TAKEN_BY_SAILING, thingsO
 import { fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
 import { HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
 
-/** Squares from a shore within which the Land button appears (design 8.3). */
-export const LAND_REACH = 20;
+/** Squares from a landing place (a beach she can anchor off, a free dock) within which Land is offered. */
+export const LAND_REACH = 10;
 
 /** What the voyage needs of the running empire (src/empire/session, EmpireSession). */
 export interface VoyageSession {
@@ -86,9 +86,13 @@ export interface Voyage {
   readonly unfit: boolean;
   /** The flagship lies in the focus region. */
   flagshipHere(): boolean;
+  /** A one-off line may be shown: true (and counted) the first `times` times in this empire. */
+  hintOnce(key: string, times: number): boolean;
   takeHelm(on: boolean): void;
   /** −1 … 1, read each frame while at the helm. */
   steer: number;
+  /** The helm's own eyes: her sails are drawn brailed up to the yards' height, so the helmsman sees under them. */
+  brailed: boolean;
   setSail(s: SailSetting): void;
   /** "Sail there" (design 8.3): she sails herself to that island at four times speed. False: she cannot. */
   sailTo(region: RegionId): boolean;
@@ -380,6 +384,13 @@ export function createVoyage(session: VoyageSession): Voyage {
       return unfit;
     },
     steer: 0,
+    brailed: false,
+    hintOnce(key, times) {
+      const h = (state().hints ??= {});
+      if ((h[key] ?? 0) >= times) return false;
+      h[key] = (h[key] ?? 0) + 1;
+      return true;
+    },
     flagshipHere() {
       return !!boat && regionAt(boat.pos) === empire.state.at;
     },
@@ -434,7 +445,8 @@ export function createVoyage(session: VoyageSession): Voyage {
         const p = mine ? { at: boat!.pos, heading: boat!.heading, sailing: boat!.speed > 0.05 } : traderAt(s);
         const [x, z] = session.toRender(p.at);
         const speed = mine ? boat!.speed : p.sailing ? 8 : 0;
-        const sail = mine ? [0, 0.5, 1][boat!.sail]! : p.sailing ? 1 : 0;
+        const set = mine ? [0, 0.5, 1][boat!.sail]! : p.sailing ? 1 : 0;
+        const sail = mine && v.brailed ? Math.min(set, 0.12) : set;
         out.push({ id: s.id, kind: s.kind, x, z, heading: p.heading, sail, speed });
       }
       return out;
@@ -444,13 +456,13 @@ export function createVoyage(session: VoyageSession): Voyage {
     floating() {
       const out: Floating[] = [];
       const at = empire.state.at;
-      let n = 0;
       for (const id of [at, ...neighbours(at, 2)]) {
-        for (const t of thingsIn(id)) {
-          if (TAKEN_BY_SAILING.has(t.kind) && isTaken(t.key)) continue;
+        thingsIn(id).forEach((t, n) => {
+          if (TAKEN_BY_SAILING.has(t.kind) && isTaken(t.key)) return;
           const [x, z] = session.toRender(t.at);
-          out.push({ id: ++n, kind: t.kind, x, z });
-        }
+          // Stable while it floats: the view keeps each thing's drawing by its id.
+          out.push({ id: id * 64 + n + 1, kind: t.kind, x, z });
+        });
       }
       return out;
     },

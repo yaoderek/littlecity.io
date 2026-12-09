@@ -156,3 +156,12 @@
     top: calc(176px + env(safe-area-inset-top));
   }
 }
+/* Fish, from the builder's view: beside Land's place, above the tray. */
+.lc-sea-fish {
+  position: absolute;
+  left: 50%;
+  bottom: calc(142px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  pointer-events: auto;
+  min-width: 96px;
+}

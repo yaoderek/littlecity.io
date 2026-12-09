@@ -34,9 +34,17 @@ export interface HelmJob extends Job<HelmTarget> {
   land(): boolean;
 }
 
-/** Where the chase eye sits for each ship: back along her line and up (columns, world units), and its pitch. */
-const CHASE = { skiff: [7, 3.2, -14], cog: [11, 4.6, -15], galleon: [14, 6, -16] } as const;
-const HELM_EYE = { skiff: [0.7, 1.0], cog: [2.4, 2.0], galleon: [3.6, 2.8] } as const;
+/**
+ * The chase eye: back along her line, up over the water (columns, world units), and its pitch: low and
+ * close, so she has weight and the islands rise over the horizon past her.
+ */
+const CHASE = { skiff: [4.6, 1.25, -7], cog: [7.5, 2.1, -8], galleon: [9.5, 2.7, -8] } as const;
+/**
+ * Where a helmsman stands (aft of her middle, up, to starboard), from the hulls' own measures: the skiff's
+ * stern sheets, the cog's stern castle, the galleon's poop. With the helm's eyes her sails are drawn brailed
+ * up (Voyage.brailed), so the bow and the horizon show under their feet at every setting.
+ */
+const HELM_EYE = { skiff: [0.45, 0.62, 0.22], cog: [1.55, 1.55, 0.5], galleon: [2.65, 2.25, 0.7] } as const;
 
 export function helmJob(): HelmJob {
   let ctx: JobContext | null = null;
@@ -45,6 +53,8 @@ export function helmJob(): HelmJob {
   let camYaw = 0;
   let lastY = 0;
   let hinted = '';
+  let wasNear = false;
+  let landHint = false;
   const hint = (text: string | null): void => {
     if ((text ?? '') === hinted) return;
     hinted = text ?? '';
@@ -62,6 +72,8 @@ export function helmJob(): HelmJob {
       camYaw = v.boat.heading;
       lastY = 0;
       hinted = '';
+      wasNear = false;
+      landHint = false;
       v.takeHelm(true);
       tg.bar?.show(true);
       hint(t('A and D steer, W and S set the sails'));
@@ -79,6 +91,7 @@ export function helmJob(): HelmJob {
       if (y !== lastY && y !== 0) v.setSail(Math.max(0, Math.min(2, boat.sail + y)) as SailSetting);
       lastY = y;
       if (input.pressed) job.eyes();
+      v.brailed = eyes === 'helm';
       // The camera swings round after her.
       const d = ((((boat.heading - camYaw) % 360) + 540) % 360) - 180;
       camYaw = (camYaw + d * Math.min(1, dt * 2.2) + 360) % 360;
@@ -92,21 +105,25 @@ export function helmJob(): HelmJob {
         ctx.eye({ eye: [pose.x - fx * back, SEA_Y + up, pose.z - fz * back], yaw: camYaw, pitch, fov });
       } else {
         // At the wheel, a step to starboard of her middle line, so the mast and the sail stand to one side.
-        const [aft, up] = HELM_EYE[kind];
+        const [aft, up, side] = HELM_EYE[kind];
         const h = (boat.heading * Math.PI) / 180;
-        const side = aft * 0.3;
-        ctx.eye({ eye: [pose.x + Math.sin(h) * aft + Math.cos(h) * side, SEA_Y + up, pose.z + Math.cos(h) * aft - Math.sin(h) * side], yaw: boat.heading + 4, pitch: -4, fov });
+        ctx.eye({ eye: [pose.x + Math.sin(h) * aft + Math.cos(h) * side, SEA_Y + up, pose.z + Math.cos(h) * aft - Math.sin(h) * side], yaw: boat.heading + 3, pitch: -6, fov });
       }
       const landing = v.landing();
+      // "Land is near" is said the first three times in an empire, each time a landing comes in reach.
+      if (landing && !wasNear) landHint = v.hintOnce('land', 3);
+      if (!landing) landHint = false;
+      wasNear = landing !== null;
       target.bar?.update({ sail: boat.sail, eyes, land: landing !== null });
       // One line at the bottom: what matters now.
       if (v.unfit) hint(t('Your crew point home: these waters are too rough for this ship'));
-      else if (landing) hint(t('Land is near'));
+      else if (landing && landHint) hint(t('Land is near'));
       else if (boat.sail === 0 && boat.speed < 0.2) hint(t('W sets the sails'));
       else if (v.held > 0.9) hint(t('Land ahead: steer away'));
       else hint(null);
     },
     end() {
+      if (target) target.voyage.brailed = false;
       target?.voyage.takeHelm(false);
       target?.bar?.show(false);
       ctx?.hint(null);

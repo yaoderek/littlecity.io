@@ -242,6 +242,8 @@ export interface EmpireState {
   inked: RegionId[];
   /** Voyage: things on the water already taken (crates, barrels, bottles), as `<region>:<n>` (design 8.3). */
   taken?: string[];
+  /** Voyage: how many times each one-off line has been shown in this empire ("Land is near": three times). */
+  hints?: Record<string, number>;
   requests: { open: OpenRequest[]; made: number; nextAt: number };
   raids: {
     /** Play seconds the next one is due (Infinity before Village). */
