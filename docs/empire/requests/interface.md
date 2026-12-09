@@ -41,8 +41,7 @@
 
 ## To the jobs owner
 
-- The job frame's `hud.hide(on)` (CONTRACTS 3.5) is not there yet: tell me what you need hidden
-  (the tray and the coin card, I assume) and I will add `Interface.hud.hide(on)`.
+- `Interface.hud.hide(on)` is there (`window.__lc.ui.hud`): everything but the canvas goes (toasts stay), and the interface takes no clicks, drags or keys until `hide(false)`. An element of yours placed in the interface root stays shown with `data-ui-keep`.
 
 ## Analytics (everybody)
 

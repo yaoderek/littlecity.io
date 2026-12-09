@@ -121,6 +121,7 @@ export function createEmpireUi(o: {
     stage.on('stock', () => {
       tray?.refresh();
       counts.paint();
+      fitRow();
     }),
     stage.on('requests', () => asks.refresh()),
     stage.on('earners', () => asks.refresh()),
@@ -129,6 +130,7 @@ export function createEmpireUi(o: {
       if (root) rankWords(root, rank);
       track('empire_rank', { rank, play_minutes: Math.round(stage.play / 60) });
       tray?.refresh();
+      fitRow();
       asks.refresh();
     }),
   );
@@ -147,6 +149,38 @@ export function createEmpireUi(o: {
     const id = region;
     nameIsland(o.feedback.el, stage.region.name, (name) => o.session()?.rename?.(id, name));
   };
+
+  // ── the phone's tray row: whole buttons only (no count ever cut or faded at rest) ──
+  let disposed = false;
+  const rowOf = (): HTMLElement | null => tray?.el.querySelector<HTMLElement>('.lc-row') ?? null;
+  /** The row fades at its right only while there is more to scroll to (empire.css). */
+  const markMore = (): void => {
+    const row = rowOf();
+    row?.classList.toggle('lc-row-more', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  };
+  const fitRow = (): void => {
+    const row = rowOf();
+    if (!row) return;
+    row.style.removeProperty('flex');
+    row.style.removeProperty('width');
+    row.style.removeProperty('padding-right');
+    if (!disposed && matchMedia('(pointer: coarse), (max-width: 640px)').matches) {
+      // As wide as the whole buttons that fit, and no gutter after the last: the next one starts off the row.
+      row.style.paddingRight = '0px';
+      const box = row.getBoundingClientRect();
+      const padL = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      const items = [...row.querySelectorAll<HTMLElement>('.lc-item')];
+      const ends = items.map((b) => b.getBoundingClientRect().right - box.left + row.scrollLeft);
+      const fits = ends.filter((e) => e <= row.clientWidth + 0.5).length;
+      if (fits > 0 && fits < items.length) {
+        row.style.flex = 'none';
+        row.style.width = `${Math.floor(ends[fits - 1]! - padL)}px`;
+      }
+    }
+    markMore();
+  };
+  const onResize = (): void => fitRow();
+  window.addEventListener('resize', onResize);
 
   // Time away (design 6.5): the session's word, or (the stand-in) the record as it was before this visit's first tick.
   const savedAt = stage.state.updated;
@@ -172,6 +206,9 @@ export function createEmpireUi(o: {
       root.append(hud.el, asks.el, keel.el);
       tray.refresh();
       hud.show();
+      rowOf()?.addEventListener('scroll', markMore, { passive: true });
+      tray.onChange(() => fitRow());
+      fitRow();
     },
     showRefusal(x, y) {
       const r = refusal;
@@ -266,6 +303,11 @@ export function createEmpireUi(o: {
       for (const off of offs) off();
       root?.classList.remove('lc-empire');
       for (const node of [hud.el, asks.el, keel.el, counts.tag]) node.remove();
+      disposed = true;
+      window.removeEventListener('resize', onResize);
+      rowOf()?.removeEventListener('scroll', markMore);
+      fitRow();
+      rowOf()?.classList.remove('lc-row-more');
     },
   };
   return api;
