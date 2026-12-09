@@ -269,6 +269,19 @@ describe('the almanac in an empire', () => {
     expect(built.filter((b) => b.entry === 'chapel').length).toBe(1);
   });
 
+  test('a rank need once met stays met: the chapel taken down again still counts toward Village', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 1;
+    p.state.owned.blocks = 100;
+    p.hand(house(18, 20), house(19, 20), tower(20, 1, 20), tower(20, 2, 20), tower(20, 3, 20));
+    const chapel = () => p.empire.needs().find((n) => n.id === 'chapel')!;
+    expect(chapel().have).toBe(1);
+    p.hand({ type: 'eraseBlock', cell: key(20, 3, 20) });
+    expect(chapel().have).toBe(1);
+    expect(p.state.met).toContain('2:chapel');
+  });
+
   test('after the lessons, a build request asks for an almanac building the island lacks', async () => {
     const p = play();
     p.found();

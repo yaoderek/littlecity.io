@@ -273,6 +273,8 @@ export interface EmpireState {
   founded?: number;
   /** The first five requests' progress (design 6.3): Blocks bought and fish landed since each lesson opened. Added by the Ledger. */
   lessons?: { bought: number; fish: number; docks: number };
+  /** Yes-or-no rank needs the home island has met once ("<rank>:<need id>"): met stays met (a shop grown into a town hall). */
+  met?: string[];
 }
 
 // ───────────────────────────────────────── the gate on edits (design 9.3) ──

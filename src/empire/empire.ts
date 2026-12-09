@@ -45,7 +45,7 @@ import { neighbours, regionNatural } from './chart';
 import { saveWorld } from './codec';
 import { advanceShips } from './ships';
 import { bankPurse, newPurse, orphanPurse, purseAmount, purseHours, setPurseRate } from './purse';
-import { landGift, landKnown, nextRank, pieceKnown, rankNeeds, stockKnown, villageOf, type RankFacts, type RankNeed } from './rank';
+import { landGift, landKnown, pieceKnown, rankNeeds, stockKnown, villageOf, type RankFacts, type RankNeed } from './rank';
 import { firstRaidAt, hullAt, nextRaidAt, raidLimit, repelledPrize, sackFromPurse, sackFromTreasury } from './raids';
 import { buildableEntries, entryCell, entryHeld, makeRequest, newlyHeld, requestDue, type DeckContext } from './requests';
 import { addStock, copyState, newEmpireState, newRegionState, STOCKS } from './state';
@@ -700,13 +700,28 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       galleon: s.ships.some((sh) => sh.kind === 'galleon'),
     };
   }
+  /**
+   * A rank's needs, the yes-or-no ones latched: once the home island has met one (a chapel, a shop) it stays met,
+   * though the building later becomes something else (a shop grown into a town hall). Counts stay live.
+   */
+  function latchedNeeds(rank: Rank): RankNeed[] {
+    const met = (s.met ??= []);
+    return rankNeeds(rank, rankFacts()).map((n) => {
+      if (n.want !== 1 || n.id.startsWith('people')) return n;
+      const k = `${rank}:${n.id}`;
+      if (n.have >= n.want) {
+        if (!met.includes(k)) met.push(k);
+        return n;
+      }
+      return met.includes(k) ? { ...n, have: n.want } : n;
+    });
+  }
   let homeRoles: ReadonlySet<string> | null = null;
   function checkRank(): void {
     if (s.at === HOME && contents) homeRoles = contents.roles;
     if (s.founded === undefined || s.giftDue !== null || s.rank >= 5) return;
-    const to = nextRank(s.rank, rankFacts());
-    if (to <= s.rank) return;
     const r = (s.rank + 1) as Rank;
+    if (!latchedNeeds(r).every((n) => n.have >= n.want)) return;
     s.rank = r;
     s.giftDue = r;
     if (r >= RAID.fromRank && s.raids.nextAt === Infinity) s.raids.nextAt = firstRaidAt(play);
@@ -1039,7 +1054,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     needs: () => {
       if (keepHint && appraisal?.keep) keepHint = false;
       const hint: RankNeed[] = keepHint ? [{ id: 'keep-hint', have: 0, want: 1 }] : [];
-      return s.rank >= 5 ? hint : [...rankNeeds((s.rank + 1) as Rank, rankFacts()), ...hint];
+      return s.rank >= 5 ? hint : [...latchedNeeds((s.rank + 1) as Rank), ...hint];
     },
     jobOn: (on) => void (jobActive = on),
     debugRaidNow: () => {
