@@ -147,6 +147,28 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
     return true;
   };
 
+  /**
+   * The way to face from a pier: the one asked for, unless open water lies mostly elsewhere (somebody taken over
+   * while still turned toward the land, or standing at the pier's foot): then the nearest way with the most water
+   * in front, so the first cast lands in the sea, not on the planks.
+   */
+  const seaward = (x: number, z: number, h: number): number => {
+    const wet = (a: number): number => {
+      let n = 0;
+      for (let d = 1.5; d <= 8.5; d += 1) if (water(x + Math.sin(a) * d, z + Math.cos(a) * d)) n++;
+      return n;
+    };
+    if (wet(h) >= 6) return h;
+    let best = h, most = wet(h);
+    for (let k = 1; k <= 8; k++) {
+      for (const a of [h + (k * Math.PI) / 8, h - (k * Math.PI) / 8]) {
+        const n = wet(a);
+        if (n > most) [best, most] = [a, n];
+      }
+    }
+    return best;
+  };
+
   const groundY = (x: number, z: number): number => {
     const cx = Math.floor(x), cz = Math.floor(z);
     if (!shape || !inColumnBounds(cx, cz)) return SEA_Y;
@@ -408,7 +430,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
         const g = p.goal;
         const going = p.mode !== 'linger' && g?.spot && g.errand && life;
         const at = going ? { x: g!.spot!.x, z: g!.spot!.z, y: life!.town.board.centre(g!.errand!.cell).y, h: Number.isNaN(g!.face) ? p.heading : g!.face } : { x: p.x, z: p.z, y: p.y, h: p.heading };
-        heading = at.h;
+        heading = seaward(at.x, at.z, at.h);
         eye.x = at.x + Math.sin(heading) * 0.22;
         eye.z = at.z + Math.cos(heading) * 0.22;
         eye.y = at.y + EYE_HEIGHT;
