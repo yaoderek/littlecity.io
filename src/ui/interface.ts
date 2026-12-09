@@ -1296,13 +1296,17 @@ export function createInterface(host: InterfaceHost): Interface {
       return;
     }
     placingRun = true;
+    let placed = 0;
     try {
       // All of it at once: the town is planned and drawn once for the whole run, not once for every piece of
       // it (36 times over for a square of houses six across, which froze the game for a moment). One undo step.
-      handGame.editRun(run.edits);
+      placed = handGame.editRun(run.edits);
     } finally {
       placingRun = false;
     }
+    // Empire: the gate refused all of it (none left): shown as a single piece's refusal is (design 6.1: the
+    // count shakes and its price tag opens). Clicking a square with none left did nothing at all.
+    if (placed === 0 && empireUi) empireUi.showRefusal(x, y);
     if (hoverAt) updateGhost();
   };
 
