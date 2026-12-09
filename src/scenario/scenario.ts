@@ -104,9 +104,11 @@ export interface ScenarioSea {
   /** Where this town's region is on the sea, [gx, gz]. Default [12, 12] (home). */
   at?: [number, number];
   /** Other regions: [dx, dz] in regions from this one, the seed of its island, how much of a grown town stands on it (0 to 1). */
-  regions?: { at: [number, number]; seed: number; town?: number }[];
+  regions?: { at: [number, number]; seed: number; town?: number; form?: 'big' | 'small' | 'islets' | 'skerry' }[];
   /** Every other region within this many rings gets an island of its own seed, bare or lightly built. Default 0. */
   fill?: number;
+  /** The filled regions vary: one big island, a smaller one, two or three islets or a skerry, off the middle. */
+  varied?: boolean;
   /** Regions in mist (not inked), [dx, dz]. Default: all inked. */
   mist?: [number, number][];
   /** Ships on the sea (src/empire/api.ts Vessel), in columns from this town's corner. */

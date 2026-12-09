@@ -228,7 +228,7 @@ export class RegionDrawing {
     if (this.shown !== this.want) return false;
     if (this.want === 'full') return this.groundAt === v && this.townAt === v;
     if (this.want === 'masses') return this.groundAt === v && this.boxes?.version === v;
-    return this.lite?.version === v;
+    return this.lite?.version === v && this.lite.pencil === (this.want === 'outline');
   }
 
   /** A full drawing the focus can adopt now: of exactly these plans, finished. */

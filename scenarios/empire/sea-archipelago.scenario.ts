@@ -34,6 +34,7 @@ export default scenario({
       { at: [2, -1], seed: 96, town: 0.4 },
     ],
     fill: 7,
+    varied: true,
     mist: [[-3, 2], [-3, 3], [-2, 3], [-4, 2], [-4, 3], [-4, 1], [3, 3], [4, 3], [4, 4], [3, 4]],
     vessels: [
       { kind: 'galleon', x: 52, z: 30, heading: 200, sail: 1, speed: 6, lit: true },
@@ -70,6 +71,7 @@ export default scenario({
     { name: 'helm', yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24] },
     { name: 'helm-dusk', yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24], time: 'dusk' },
     { name: 'dusk', yaw: 45, pitch: 30, zoom: 0.6, target: [36, 0, 24], time: 'dusk' },
+    { name: 'chart-all', yaw: 0, pitch: 85, zoom: 0.036, target: [24, 0, 24] },
     { name: 'chart', yaw: 0, pitch: 85, zoom: 0.075, target: [24, 0, 24] },
     { name: 'chart-near', yaw: 20, pitch: 60, zoom: 0.17, target: [30, 0, 30] },
     { name: 'reveal-start', yaw: 45, pitch: 35, zoom: 1.0, target: [24, 1, 24] },

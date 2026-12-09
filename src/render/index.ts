@@ -2065,7 +2065,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return p;
     },
     focusShape: () => shape,
-    rough: () => levels[level]!.rough === true,
+    // (`__lcSeaRough`: the measuring tools' stand-in for a rough level, on a view made with one level.)
+    rough: () => levels[level]!.rough === true || (globalThis as { __lcSeaRough?: boolean }).__lcSeaRough === true,
     wearing: () => ({ fly: wearing === 'fly', bare: bareOn }),
     park() {
       const full = parkFocus();
@@ -2083,7 +2084,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     },
     rayAt: (x, y) => (lens ? eyeRay(lens, x, y, width, height) : rayAt(frame, x, y, width, height)),
-    zoom: () => ({ zoom: shown.zoom, aspect: aspect(), target: shown.target }),
+    zoom: () => ({ zoom: shown.zoom, aspect: aspect(), height, target: shown.target }),
     eye: () => (lens ? lens.eye : null),
     opened(on) {
       if (!on) {
