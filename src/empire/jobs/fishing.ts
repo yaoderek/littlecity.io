@@ -37,6 +37,8 @@ export type FishingTarget =
   | { at: 'pier'; person: Person }
   | { at: 'deck'; x: number; y: number; z: number; heading: number; shoal?: boolean };
 
+/** How far (degrees) a running fish may draw the eye from where it looked when the fish took. */
+const FIGHT_YAW = 14;
 /** The eye above the deck or the pier, world units (a person is 0.42 tall). */
 const EYE_HEIGHT = 0.36;
 /** How far the eye may look up and down (degrees). */
@@ -91,6 +93,8 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
   let pierCell: CellKey | null = null;
   let atSea = false;
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: PITCH.start as number, shake: 0 };
+  /** Where the eye looked when the fish took (degrees), while a fish is on. */
+  let fightYaw: number | null = null;
   const look = newLook();
   let clock = 0;
   let seed = 0;
@@ -388,6 +392,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       empire = c.empire;
       ctx = c;
       clock = 0;
+      fightYaw = null;
       let heading: number;
       if (target.at === 'pier') {
         const p = target.person;
@@ -462,10 +467,14 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       // The eye shakes a little while a fish runs; and is drawn toward it.
       const f = a.fight;
       eye.shake += ((f && f.run > 0 ? 0.0016 : 0) - eye.shake) * Math.min(1, dt * 8);
-      if (f && f.run > 0) {
-        const want = f.bearing / DEG - 180;
-        let dy = ((want - eye.yaw + 540) % 360) - 180;
-        dy = Math.max(-40, Math.min(40, dy));
+      // Drawn only a little way from where the eye looked when the fish took, so it stays on the water: a fish
+      // running along the pier no longer turns the view onto the post at its end.
+      if (!f) fightYaw = null;
+      else fightYaw ??= eye.yaw;
+      if (f && f.run > 0 && fightYaw !== null) {
+        const off = (y: number): number => ((y - fightYaw! + 540) % 360) - 180;
+        const want = fightYaw + Math.max(-FIGHT_YAW, Math.min(FIGHT_YAW, off(f.bearing / DEG - 180)));
+        const dy = ((want - eye.yaw + 540) % 360) - 180;
         eye.yaw += dy * Math.min(1, dt * 0.6);
       }
       // The reel ticks while line goes out or comes in.
@@ -655,9 +664,16 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
   return job;
 }
 
-/** The fisher of a pier, fishing or on their way to (the hand button's test: their errand has this job). */
+/**
+ * Somebody whose rod the player can take (the hand button's test): the fisher of a pier, fishing for the stall
+ * or on their way to (their errand has this job), or anybody standing at a pier's end with a rod out (the
+ * pier's own fisher with no fish stall to sell to, an angler, the night fisher). A new town's first pier has
+ * no fish stall, and the lesson asks for the fisher's job there.
+ */
 export function isFishing(p: Person): boolean {
-  return p.visible && (p.mode === 'linger' || p.mode === 'walk') && p.goal?.errand?.tag === 'fish:fishing';
+  if (!p.visible || !p.goal) return false;
+  if (p.goal.errand?.tag === 'fish:fishing') return p.mode === 'linger' || p.mode === 'walk';
+  return p.mode === 'linger' && !p.goal.errand && p.goal.pose === 'fish';
 }
 
 /** For the hand button: what kind of fish a pier is good for is not shown; just whether the person fishes. */
