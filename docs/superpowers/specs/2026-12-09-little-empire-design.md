@@ -306,7 +306,7 @@ and the crates open into the new pieces.
 | Village | 35 | a chapel, a shop, a wheat field | Blocks 30 (new buttons: Tower, Arch, Light), Wall 12, Field 12. Lightning. Raids begin. |
 | Town | 80 | an inn, a quay, a town hall | Flag 1 (the first colony), Marble 12, Pillar 8, Cannon 2, Blocks 30. Raise, Dig, Level. Bombs. The tax collector. |
 | City | 160 | a ship launched from your shipyard, a keep or a temple, a market cross | Flag 1, Marble 20, Blocks 40 |
-| Capital | 400 on all islands | four islands settled (home is one), a container port | Flag 2, the Big One |
+| Capital | 600 on all islands | four islands settled (home is one), three of them villages in their own right (35 people, a chapel, a shop and a wheat field on that island); a galleon launched; a container port | Flag 2, the Big One |
 
 An empire begins with the player's first act: planting the Flag on the home
 island, with the settlers' cog lying at the pier. That founds the town; the
