@@ -9,6 +9,21 @@ two fixes went into files now yours: c981820e (`src/empire/session/index.ts` `fo
 `host.gliding()`; `Interface.gliding`; main.ts passes it) and 7881dde5 (`src/ui/empire/index.ts`: a piece
 whose button is not on the tray is put down). Keep or replace them as your rebuild needs.
 
+## Round three (2026-12-09, evening)
+
+Played with real input (Playwright, 1440×900 at 1x and 390×844 touch). Pictures: `.context/empire-bugbash/round3/`.
+
+Fixed:
+
+- **A player asked for "a wheat field" laid a sports ground.** Empire's Ground drawer had a button called Field (de Spielfeld, es/pt Campo) beside the Garden; the how-to line said "garden squares … a windmill" while the tray says Garden and Mill. Now in Empire only the button is **Pitch** (hint: wheat grows on Garden by a Mill) and the wheat field's line reads "Lay four or more Garden squares in one patch, within two squares of a Mill." (nine languages). Free build keeps Field. Played from the line: Mill, then a 4×4 of Garden beside it, is a wheat field and earns at once. Test in `words.test.ts`. ef2986e7
+- **The mower could not walk across the field.** Harvest from its hand, walk at an angle or sideways: the eye only moved up and down the field (x changed only where the field's end stopped z). Cause: each axis was tried from the old place, so an accepted z put x back. Fixed f2f13a9c (`slide()`, tested).
+- **The wheat the player mowed vanished when they left.** Mow squares, don't bind them, Leave: the town shows bare stubble, no stooks, no stalks. Cause: the lying stalks were drawn only by the job. Now squares the player mowed and left unbound stand up as stooks when they leave. 980adff9
+- **"The settlers are carrying their crates ashore" on screen twice at once** after the Flag (the founding words' second line and the line under the coins). The founding words now say only "Your town is founded!". ce8b8337
+- **On a phone a lone tab ran across the whole tray like a title** (before the Flag: Ground; just after: Ground and Tools). Empire's phone tabs are at most a third of the row. ce8b8337
+- **Request bubbles heaped over the Flag** (open item of round two). `?empire=new&seed=3`, found, wait 25 s: the homes and stall bubbles one over the other on the Flag's pole and banner. Cause: askers were kept 2.5 columns apart on the map, but two cells on the line of sight crowd on screen, and the Flag was not kept clear. Now apartness is measured as the town is seen, and the Flag counts as an asker. 9abc20dd (`lookApart`, tested)
+
+Played through and fine: the harvest from its hand button right through (16 squares, coins paid per square, "The whole field is mown."), leaving mid-swing, entering twice inside half a second, losing the window's focus while holding the mouse, the camera back where it was every time; the farmhand comes back with a puff where his work took him.
+
 ## Round two (2026-12-09, later)
 
 Fixed:
