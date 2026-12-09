@@ -43,13 +43,18 @@ export interface EmpireHud {
   bump(gain: boolean): void;
   /** Shows the away line under the coins, if the time away was long enough. True if shown. */
   away(ms: number, waiting: number): boolean;
+  /** One passing line under the coins (a raid's end), as the away line shows. */
+  line(text: string, tone?: 'loss' | 'gain'): void;
+  /** A small tick at the coin count: coins taken in a sack (red, −40) or a sack recovered (gold, +40). */
+  tick(delta: number): void;
 }
 
 export function createHud(stage: EmpireStage, opts: { openAsks(): void }): EmpireHud {
   const coinN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'coins' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
   const rank = el('span', { class: 'lc-rank', attrs: { 'data-ui': 'rank' } });
-  const coinChip = el('span', { class: 'lc-stat lc-coins' }, [el('span', { class: 'lc-stat-glyph', html: COIN }), el('span', { class: 'lc-stat-sr', text: `${t('Coins')} ` }), coinN]);
+  const ticks = el('span', { class: 'lc-coin-ticks', attrs: { 'aria-hidden': 'true' } });
+  const coinChip = el('span', { class: 'lc-stat lc-coins' }, [el('span', { class: 'lc-stat-glyph', html: COIN }), el('span', { class: 'lc-stat-sr', text: `${t('Coins')} ` }), coinN, ticks]);
   const people = el(
     'button',
     {
@@ -72,7 +77,7 @@ export function createHud(stage: EmpireStage, opts: { openAsks(): void }): Empir
     node.classList.add(cls);
   };
 
-  return {
+  const api: EmpireHud = {
     el: root,
     coinTarget() {
       const r = coinChip.getBoundingClientRect();
@@ -88,11 +93,26 @@ export function createHud(stage: EmpireStage, opts: { openAsks(): void }): Empir
     },
     away(ms, waiting) {
       if (!(ms >= AWAY_LEAST_MS)) return false;
-      line.textContent = awayLine(ms, waiting);
+      api.line(awayLine(ms, waiting));
+      return true;
+    },
+    line(text, tone) {
+      line.textContent = text;
+      line.dataset.tone = tone ?? '';
+      // Again from the start, if one is still showing.
+      line.setAttribute('hidden', '');
+      void line.offsetWidth;
       line.removeAttribute('hidden');
       window.clearTimeout(awayTimer);
       awayTimer = window.setTimeout(() => line.setAttribute('hidden', ''), AWAY_MS);
-      return true;
+    },
+    tick(delta) {
+      if (delta === 0) return;
+      const node = el('span', { class: `lc-coin-tick ${delta < 0 ? 'lc-tick-loss' : 'lc-tick-gain'}`, text: `${delta < 0 ? '−' : '+'}${coins(Math.abs(delta))}` });
+      node.addEventListener('animationend', () => node.remove());
+      window.setTimeout(() => node.remove(), 2000);
+      ticks.append(node);
     },
   };
+  return api;
 }

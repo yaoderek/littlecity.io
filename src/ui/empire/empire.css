@@ -217,3 +217,29 @@
 
 /* Time, season and weather are the empire's calendar's (design 3): no buttons for them in Empire. */
 .lc-empire .lc-corner-right > :is([data-ui='time'], [data-ui='season'], [data-ui='weather'], [data-ui='sky']) { display: none; }
+
+/* The almanac's "Your empire" group (Cannon, Flag) is Empire's only: gone once Empire is left in the same page. */
+.lc-ui:not(.lc-empire) .lc-guide-group[data-group='empire'] { display: none; }
+
+/* A raid at the coin count: coins leaving in a sack (red) and coming back (gold), small, rising and gone. */
+.lc-coins { position: relative; }
+.lc-coin-ticks { position: absolute; left: 100%; top: -2px; width: 0; height: 0; pointer-events: none; }
+.lc-coin-tick {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card);
+  animation: lc-coin-tick 1.5s ease-out forwards;
+}
+.lc-tick-loss { color: var(--lc-refuse); }
+.lc-tick-gain { color: #b5860f; }
+@keyframes lc-coin-tick {
+  0% { opacity: 0; translate: 0 6px; }
+  15% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; translate: 0 -14px; }
+}
+.lc-away[data-tone='loss'] { color: color-mix(in srgb, var(--lc-refuse) 70%, var(--lc-ink)); }
+.lc-away[data-tone='gain'] { color: color-mix(in srgb, #b5860f 70%, var(--lc-ink)); }

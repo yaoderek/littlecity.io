@@ -32,6 +32,8 @@ describe('the ranks', () => {
     expect(needWords({ id: 'people', have: 23, want: 35 })).toBe('35 people (now 23)');
     expect(needWords({ id: 'chapel', have: 0, want: 1 })).toBe('Chapel');
     expect(needWords({ id: 'keep-or-temple', have: 0, want: 1 })).toBe('Keep or Temple');
+    expect(needWords({ id: 'colonies-village', have: 1, want: 3 })).toContain('(now 1 of 3)');
+    expect(needWords({ id: 'galleon', have: 0, want: 1 })).toBe('A galleon launched');
     for (const id of ['staffed-stall', 'shop', 'wheat-field', 'inn', 'quay', 'town-hall', 'ship', 'market-cross', 'islands', 'port', 'people-all']) {
       expect(needWords({ id, have: 0, want: 1 })).not.toBe(id);
     }

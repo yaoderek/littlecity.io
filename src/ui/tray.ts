@@ -64,6 +64,8 @@ export interface TrayOptions {
   decorate?(button: HTMLButtonElement, id: ItemId): void;
   /** A drawer's name instead of its own (Empire: Mischief is Powers). */
   drawerLabel?(id: DrawerId): string | null;
+  /** Empire's own pieces (Cannon, Flag) are in the drawers. */
+  empirePieces?: boolean;
 }
 
 /** The colours the swatch offers for the selected piece: each kind maps the index onto its own ramp. */
@@ -123,7 +125,10 @@ export function createTray(start: Partial<TrayState> = {}, opts: TrayOptions = {
   };
 
   /** The buttons of a drawer that are on the tray. */
-  const itemsOf = (drawer: DrawerId): ReturnType<typeof drawerItems> => (opts.shows ? drawerItems(drawer).filter((i) => opts.shows!(i.id)) : drawerItems(drawer));
+  const itemsOf = (drawer: DrawerId): ReturnType<typeof drawerItems> => {
+    const all = drawerItems(drawer, opts.empirePieces === true);
+    return opts.shows ? all.filter((i) => opts.shows!(i.id)) : all;
+  };
   const tabButtons = new Map<DrawerId, HTMLButtonElement>();
   const labels = drawerLabels();
   for (const id of DRAWER_IDS) {
