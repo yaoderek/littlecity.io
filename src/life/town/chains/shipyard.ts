@@ -68,6 +68,9 @@ import { canWork, homeCell, reaches, unbusy } from '../hands';
 import { scenesOf, type Scene } from '../scenes';
 import { createPetals, type Petals } from './petals';
 import { beamMesh, bottleMesh, buntingMesh, chipMesh, stagingMesh } from './shipyard-art';
+import { empireOf } from '@/empire/stage';
+import { REGION, SEA_REGIONS, type EmpireStage } from '@/empire/api';
+import { addTapTargets, emitTownTap, hitSphere } from '../../empire/taps';
 
 export type YardPhase = 'idle' | 'keel' | 'frames' | 'planks' | 'paint' | 'ready' | 'gather' | 'launched';
 export type FloatPhase = 'slide' | 'afloat' | 'tow' | 'swing' | 'sail' | 'moored' | 'gone';
@@ -189,6 +192,19 @@ function phone(): boolean {
 const fleets = new WeakMap<object, Launched[]>();
 export function launchedOn(stage: object): readonly Launched[] {
   return fleets.get(stage) ?? [];
+}
+
+/**
+ * Little Empire (design 8.2): the empire this yard's town belongs to and the yard's shipyard earner's key
+ * (the empire's name for this slip), or null in Free build.
+ */
+export function empireYard(board: Board, y: Yard): { e: EmpireStage; key: string | null } | null {
+  const e = board.stage ? empireOf(board.stage) : null;
+  if (!e) return null;
+  const cells = new Set<CellKey>(board.shape?.structures.get(y.dock)?.cells ?? []);
+  const slip = new Set<CellKey>([...y.geo.slip, ...y.geo.left, ...y.geo.right]);
+  const er = e.earners().find((x) => x.kind === 'shipyard' && (cells.has(x.anchor) || cells.has(x.at) || slip.has(x.at)));
+  return { e, key: er?.key ?? null };
 }
 
 /** The slip's geometry from its post. */
@@ -858,6 +874,8 @@ export function shipyardChain(): ShipyardChain {
       l.body?.trim(dt, { lee: 0, along: 0, strength: AIR.strength }, SHIPS.sailTime);
       l.body?.pose(l.m, Math.atan2(AIR.dirX, AIR.dirZ));
       if (l.t > 7 && rest - l.s < 0.02) {
+        // Empire: it lies off the slip, the player's (design 8.2), not sailed off the map.
+        if (handOver(board, l)) return;
         plan(board, l);
         l.from = { ...l.pose };
         l.t = 0;
@@ -1023,6 +1041,72 @@ export function shipyardChain(): ShipyardChain {
     return false;
   };
 
+  /**
+   * Empire: the build's stages spread over the keel's progress (0–1): the phase and the time into it as
+   * the progress says, jumping ahead with a puff after time away. True when the hull is finished (ready).
+   */
+  const empireProgress = (board: Board, y: Yard, progress: number): boolean => {
+    const p = Math.max(0, Math.min(1, progress));
+    if (p >= 1) {
+      y.beam?.h?.release();
+      for (const q of y.beam?.carriers ?? []) if (q.load === 'beam') q.load = null;
+      y.beam = null;
+      show(board, y, buildSteps(y.kind).length - 1);
+      setPhase(board, y, 'ready');
+      letGo(board, y.hands, true);
+      y.hands = [];
+      return true;
+    }
+    const secs = BUILD_PHASES.map((ph) => phaseSeconds(ph));
+    let at = p * secs.reduce((a, b) => a + b, 0);
+    let i = 0;
+    while (i < BUILD_PHASES.length - 1 && at >= secs[i]!) at -= secs[i++]!;
+    const cur = BUILD_PHASES.indexOf(y.phase as (typeof BUILD_PHASES)[number]);
+    if (i > cur) {
+      if (y.step < 1) {
+        // The keel laid at once (a puff): its carriers put it down.
+        y.beam?.h?.release();
+        for (const q of y.beam?.carriers ?? []) if (q.load === 'beam') q.load = null;
+        y.beam = null;
+        show(board, y, 1);
+        const c = onHull(y, 0.5, 0);
+        puff(board, c.x, c.y, c.z, 1.3);
+      }
+      setPhase(board, y, BUILD_PHASES[i]!);
+    }
+    y.t = Math.max(y.t, at);
+    if (y.phase !== 'keel') {
+      const { from, count } = steps(y);
+      const k = Math.min(count, Math.floor((y.t / phaseSeconds(y.phase as (typeof BUILD_PHASES)[number])) * count) + 1);
+      if (from + k - 1 > y.step) {
+        show(board, y, from + k - 1);
+        const c = onHull(y, rand(board.seed, 'yard-puff', from + k, y.key), 0.5);
+        puff(board, c.x, c.y, c.z, 0.7);
+      }
+    }
+    return false;
+  };
+
+  /**
+   * Empire: the launched ship is the player's now. The empire is told where it lies (its sea position
+   * and heading) and draws it from here on (the voyage); the yard's drawing of it is let go in the same
+   * frame, so it is never two ships and never none.
+   */
+  const handOver = (board: Board, l: Launched): boolean => {
+    const y = yards.find((o) => o.key === l.yard);
+    const emp = y ? empireYard(board, y) : board.stage && empireOf(board.stage) ? { e: empireOf(board.stage)!, key: null } : null;
+    if (!emp) return false;
+    const id = emp.e.region.id;
+    const at = { sx: (id % SEA_REGIONS) * REGION + l.pose.x, sz: Math.floor(id / SEA_REGIONS) * REGION + l.pose.z };
+    // CameraPose's heading: 0 north (−z), 90 west; the hull's yaw points its bow along (sin, cos).
+    const heading = ((((l.pose.yaw + Math.PI) * 180) / Math.PI) % 360 + 360) % 360;
+    emp.e.launched(emp.key ?? `shipyard@${l.yard}`, at, heading);
+    l.body?.release();
+    l.body = null;
+    l.phase = 'gone';
+    return true;
+  };
+
   // ── the yard's day ──────────────────────────────────────────────────────
   const stepYard = (dt: number, time: TimeSignal, board: Board, y: Yard): void => {
     if (y.tear) {
@@ -1048,7 +1132,10 @@ export function shipyardChain(): ShipyardChain {
         const busy = yards.filter((o) => o !== y && !o.dead && (building(o) || o.phase === 'ready' || o.phase === 'gather')).length;
         const cap = phone() ? SHIPYARD.yardsPhone : SHIPYARD.yards;
         const lying = fleet.some((l) => l.yard === y.key && (l.phase === 'slide' || l.phase === 'afloat' || l.phase === 'moored' || l.phase === 'tow' || l.phase === 'swing'));
-        if (y.t >= delay && busy < cap && !lying && !night) {
+        // Empire: the slip stays empty until a keel is laid (the player's price tag), then work starts at once.
+        const emp = empireYard(board, y);
+        const go = emp ? emp.key !== null && emp.e.keel(emp.key) !== null && !lying : y.t >= delay && busy < cap && !lying && !night;
+        if (go) {
           pickHands(board, y);
           setPhase(board, y, 'keel');
           // Two of them fetch the keel timber.
@@ -1066,6 +1153,10 @@ export function shipyardChain(): ShipyardChain {
       case 'frames':
       case 'planks':
       case 'paint': {
+        // Empire: the build follows the keel's progress over clock time (also by night, and after time away).
+        const emp = empireYard(board, y);
+        const keel = emp?.key ? emp.e.keel(emp.key) : null;
+        if (keel && empireProgress(board, y, keel.progress)) break;
         if (night) {
           // Building stops at night: the hands go home (the board's next offer of work waits for morning).
           if (y.hands.length && !y.beam?.track) {
@@ -1312,6 +1403,8 @@ export function shipyardChain(): ShipyardChain {
     void board;
   };
 
+  /** Empire: the empty slips' tap targets (taps.ts), once registered. */
+  let untap: (() => void) | null = null;
   const chain: ShipyardChain = {
     id: 'shipyard',
     get yards() {
@@ -1361,6 +1454,22 @@ export function shipyardChain(): ShipyardChain {
     },
     keeps: (load) => load === 'plank' || load === 'bucket',
     step(dt, time, board) {
+      // Empire: the empty slip can be tapped (the interface shows the price tag to lay a keel).
+      if (!untap && board.stage && empireOf(board.stage)) {
+        const stage = board.stage;
+        untap = addTapTargets(stage, () => {
+          const out = [];
+          for (const y of yards) {
+            if (y.dead || y.phase !== 'idle' || y.step >= 0) continue;
+            const emp = empireYard(board, y);
+            if (!emp?.key || emp.e.keel(emp.key)) continue;
+            const key = emp.key;
+            const mid = onSlip(y.geo, 0, y.geo.n / 2);
+            out.push({ hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => hitSphere(o, d, { x: mid.x, y: CELL_H + 0.2, z: mid.z }, Math.max(1, y.geo.n / 3)), act: () => emitTownTap(stage, 'slip', { yard: key }) });
+          }
+          return out;
+        });
+      }
       for (const y of yards) {
         stepYard(dt, time, board, y);
         stepAllChips(dt, y);
@@ -1428,6 +1537,8 @@ export function shipyardChain(): ShipyardChain {
       spouts.length = 0;
       petals?.dispose();
       petals = null;
+      untap?.();
+      untap = null;
     },
   };
   return chain;
