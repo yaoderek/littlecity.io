@@ -213,8 +213,11 @@ export const STOCK_FROM: Record<StockId, Rank> = {
   pillar: 3,
   cannon: 3,
 };
-/** Blocks buttons and when they come: Auto, House and Dock at Landing; Tower, Arch and Light at Village. */
-export const PIECE_FROM: Record<string, Rank> = { auto: 0, house: 0, dock: 0, tower: 2, arch: 2, lighthouse: 2 };
+/**
+ * Blocks buttons and when they come: Auto, House and Dock at Landing; Tower at Hamlet (Village asks for a
+ * chapel, and an Auto block beside a house becomes house, never the chapel's tower); Arch and Light at Village.
+ */
+export const PIECE_FROM: Record<string, Rank> = { auto: 0, house: 0, dock: 0, tower: 1, arch: 2, lighthouse: 2 };
 /** Raise, Dig, Level. */
 export const LAND_FROM: Rank = 3;
 

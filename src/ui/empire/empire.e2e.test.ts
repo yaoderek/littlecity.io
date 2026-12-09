@@ -79,8 +79,8 @@ describe('Empire’s interface', () => {
     expect(await page.isVisible('[data-menu="share"]')).toBe(false);
     expect(await page.textContent('[data-menu="mode"]')).toContain('Free build');
     await page.keyboard.press('Escape');
-    // Only what Hamlet has brought: Tower, Arch and Light wait for Village; Raise waits for Town; no UFO or Raid.
-    for (const absent of ['tower', 'arch', 'lighthouse']) expect(await page.$(`[data-item="${absent}"]`)).toBeNull();
+    // Only what Hamlet has brought: Arch and Light wait for Village; Raise waits for Town; no UFO or Raid.
+    for (const absent of ['arch', 'lighthouse']) expect(await page.$(`[data-item="${absent}"]`)).toBeNull();
     expect(await page.textContent('.lc-item[data-item="house"] [data-ui="stock-count"]')).toBe('3');
 
     // Place houses until the Blocks run out.
