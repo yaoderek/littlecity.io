@@ -9,6 +9,25 @@ two fixes went into files now yours: c981820e (`src/empire/session/index.ts` `fo
 `host.gliding()`; `Interface.gliding`; main.ts passes it) and 7881dde5 (`src/ui/empire/index.ts`: a piece
 whose button is not on the tray is put down). Keep or replace them as your rebuild needs.
 
+## Round two (2026-12-09, later)
+
+Fixed:
+
+- **Two tabs on one empire** ({L}). The tab opened last writes it; the one already open stops saving at once and shows "This empire is open in another tab. What you do here is not kept." with "Open it here" (which reloads it, and the other tab yields in turn). BroadcastChannel, else a storage event. Tested in `src/empire/session/tabs.test.ts`; seen in a browser with two tabs. Touched beyond saver.ts: the session passes the empire's id and the line (`index.ts`), main.ts gives the line and the banner, two new lines in all nine languages.
+- **"Sail there" held the camera for the whole voyage** ({F}). The view follows her until the player moves it (a pan or a zoom to a point); then she sails on by herself, the island under the view stays the one in play (the voyage no longer moves the focus while unwatched), and a tap on her or her wheel follows her again. Open for the controls owner: a short right-drag (80 px) did not let her go in one run while a 500 px one did; a direct camera move always does.
+- **The chart's names lay across islands and ran off a phone's screen** ({C}). A name now goes under its island, else over it, else to its right, never across an island's land or another name; one wider than about an island and a half is set smaller; your own islands are always named. The compass rose moves clear of the island card in the same frame the card opens. Seen at 390×844 in German and at 1440×900.
+- **Sack coins lost for good** ({S}). Steps: `&raid=now`, let a raid be repelled with sacks lying on the beach, don't tap them all; the raid ends "repelled", the coins stay held; the next raid began by setting held to 0, and a reload left them held for ever. Now untapped sack coins come back to the treasury when the sacks are gone (the next raid, another island, a reload). Tested in `empire.test.ts`.
+- **Three request bubbles in one heap** ({B}). The town's askers stood on neighbouring cells, so their bubbles overlapped (seen by the settlers' cog). They now stand at least 2.5 columns apart.
+
+Played through and fine: fishing from the real hand button (cast, wait, bite, strike, fight), leaving mid-cast, on the bite, mid-reel, after the window lost focus while holding, and twice in a row inside half a second, the camera always back where it was; the cannon job from its hand during a raid (fire, leave mid-reload, start again, a third gun); a raid with three cannons repelled with the prize line.
+
+Still open after round two:
+
+- **(camera owner) The open sea ends in a hard ink line under the horizon in every first-person view.** Cannon job during a raid (`?empire=new&seed=7&rank=3&coins=5000&stock=99&raid=now`, 15 houses, three cannons on the east lawn, tap a cannon's hand): a black line runs across the whole screen with a band of paper between it and the sky; the same, fainter, at the helm and fishing. The sea plane stops short of the horizon (its far edge or the eye's far plane). Pictures `shots/p6-cannon-firing.png`, `shots/p4-run-5.png`.
+- **The harvest was not reached.** At midsummer (`&play=960`, the integration script's way) a 4×4 square of Field became a bowling green (Free build's rule for a square of field), so no wheat and no harvest hand in 150 s. Not an Empire bug in itself, but a player answering "a wheat field" with a square of Field gets a bowling green; worth a line in the request or a check of the wheat field's shape. The jobs owner's own harvest run covers the job itself.
+- **The homes request stands its asker by the Flag:** its bubble lies over the Flag's banner (`?empire=new&seed=3`, found, wait 25 s). Small.
+- **Raids were not tried** with a keep, a lighthouse, on a tiny town, while on the chart or at the helm, nor sacks dropped in water, on a roof or across a channel; the powers on the cog, a request resident, the longship beached. Pass 2 got one more run (the price tag closes on crossing to another island: fine).
+
 ## Summary
 
 15 bugs found, 12 fixed, 3 open (+2 open notes for the controls rebuild). By pass: camera 7 (5 fixed, 2 for
