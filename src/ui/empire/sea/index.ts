@@ -497,8 +497,10 @@ export function startSea(host: SeaUiHost): SeaUi {
     const l = free && sailed && voyage.boat ? voyage.landing() : null;
     const canFish = !!shoal && !!host.fishAt && (voyage.boat?.speed ?? 1) < 0.6;
     fishBtn.hidden = !canFish;
-    fishShore.hidden = !(canFish && free);
-    shoreBtn.hidden = !(l && voyage.boat && voyage.course === null && Math.hypot(l.at.sx - voyage.boat.pos.sx, l.at.sz - voyage.boat.pos.sz) > 1.5);
+    // Not over the chart: there the player looks at the whole sea, not at her.
+    const charting = seaView?.charting === true;
+    fishShore.hidden = !(canFish && free) || charting;
+    shoreBtn.hidden = !(l && voyage.boat && voyage.course === null && Math.hypot(l.at.sx - voyage.boat.pos.sx, l.at.sz - voyage.boat.pos.sz) > 1.5) || charting;
     // One island at a time comes out of the mist.
     if (foundLeft > 0) {
       foundLeft -= real;
