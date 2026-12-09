@@ -23,7 +23,7 @@ import { holdYear, type SeasonHold, type WeatherHold } from '@/life/season';
 import { partPhases } from '@/life/signals';
 import { createSlider, type SliderStop } from './slider';
 import type { CameraPose, Ghost, TownView } from '@/render/api';
-import { builtByHand, refused, tally, track, watchGrowth } from '@/app/analytics';
+import { builtByHand, playMode, refused, tally, track, watchGrowth } from '@/app/analytics';
 import type { Game } from '@/app/game';
 import { brushAt, copyLook, landColumn, levelSteps, lineCells, planErase, planUse, treeSwap, type ActionContext, type Plan, type ToolState } from './actions';
 import { el, iconButton, installTheme, isCoarsePointer, isPhone, PHONE_QUERY, setIcon } from './dom';
@@ -364,6 +364,7 @@ export function createInterface(host: InterfaceHost): Interface {
     : null;
   /** The game the player's hand edits: in Empire, through the gate (design 9.3). */
   let handGame: Game = empireUi?.handGame ?? game;
+  if (empireUi) playMode('empire');
   /** Empire's say over the tray: emptied when Empire is left, and the tray is Free build's again. */
   const trayOpts: TrayOptions = empireUi ? { shows: (id) => empireUi?.counts.shows!(id) ?? true, decorate: (b, id) => empireUi?.counts.decorate!(b, id), drawerLabel: (id) => empireUi?.counts.drawerLabel!(id) ?? null } : {};
   const tray = createTray({}, trayOpts);
@@ -2105,6 +2106,7 @@ export function createInterface(host: InterfaceHost): Interface {
     empireUi = null;
     empireStage = null;
     handGame = game;
+    playMode('free');
     for (const k of Object.keys(trayOpts) as (keyof TrayOptions)[]) delete trayOpts[k];
     tray.refresh();
     collector = createCollector({ storage: collectorStore(null), shape: game.shape, enabled: !scenarioPage, unlocked });
