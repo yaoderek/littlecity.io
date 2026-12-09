@@ -23,3 +23,10 @@
 
 Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` address), `pieceKnown(rank, piece, stock)`
 (a Blocks kind's button: Tower, Arch and Light come at Village; the interface), `rankNeeds`.
+
+## Outside `src/empire/`
+
+- `src/rules/life/people.lib.ts`: new `householdOf(structure)` and `housedPeople(structures, skip?)`: the strip's
+  people count, moved out of `src/ui/stats/watch.ts` so the empire (which may not import `src/ui`) counts exactly
+  as the strip does. Marked `EMPIRE-REQUEST(ledger)`.
+- `src/ui/stats/watch.ts` (interface's): now calls `housedPeople`. Same numbers; its test passes unchanged.
