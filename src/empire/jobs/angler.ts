@@ -4,7 +4,7 @@
 //
 //   ready   hold the button: the rod swings back. Let go: the float flies 2 to 9 squares (0.3 to 1.5
 //           seconds of hold) the way the eye looks.
-//   wait    the float sits 3 to 14 seconds, half that when it landed within a square of a fish's
+//   wait    the float sits 3 to 9 seconds, half that when it landed within a square of a fish's
 //           shape; the fish that will take it swims up. Nibbles dip the float: pulling then scares the
 //           fish off. Holding at any other time reels the float back in to cast again.
 //   bite    the float goes under with a splash: press within 0.7 seconds, or it is gone.
@@ -30,7 +30,7 @@ export const ANGLE = {
   flightPer: 0.06,
   /** The wait for a bite, seconds, and its share when the float lands within `near` squares of a fish. */
   waitLeast: 3,
-  waitMost: 14,
+  waitMost: 9,
   nearShare: 0.5,
   near: 1,
   /** The strike window after the bite, seconds. */

@@ -7,7 +7,7 @@
 // as the last ends is a clean stroke and takes two. A square mown down, press again at its stubble to bind
 // its stalks into a stook. Hares and larks break from the standing wheat as it falls.
 
-import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { addLook, applyLook, newLook } from '@/fly/look';
@@ -15,7 +15,7 @@ import { flyFov } from '@/fly/lens';
 import { WHEAT_ROWS } from '@/gen/floor/gardens';
 import { t } from '@/i18n';
 import type { InstanceHandle, LifeStage } from '@/life/api';
-import { place } from '@/life/motion/pose';
+import { fly, place } from '@/life/motion/pose';
 import type { Person } from '@/life/people/crowd';
 import { livingTownOf, setAside } from '@/life/people/reach';
 import type { Board } from '@/life/town/board';
@@ -24,16 +24,17 @@ import { FLOOR } from '@/style/ground';
 import type { EmpireStage, Job, JobContext } from '../api';
 import { held, jobMeshes, stretch } from './art';
 import type { FrameInput } from './input';
-import { createMower, squarePay, standingEdge, stepMower, swingPhase, type Mower } from './mower';
+import { createMower, SQUARE_PAY, squarePay, standingEdge, stepMower, swingPhase, type Mower } from './mower';
 import { paidThisYear, recordHarvest } from './record';
 import { createJobSound, type JobSound } from './sound';
+import { createNearWheat, STRIP_CAP } from './stalks';
 
 /** Mow a field: the farmhand whose work it is (their field is found from them), or a field by its id. */
 export type HarvestTarget = { person: Person } | { field: string; x: number; z: number };
 
 /** A farmhand's eye: a tall one, so the field's top is seen stretching away over the ears of the wheat. */
 const EYE_HEIGHT = 0.47;
-const PITCH = { least: -70, most: 20, start: -17 } as const;
+const PITCH = { least: -70, most: 20, start: -30 } as const;
 /** Walking pace (squares a second) and the stick's turn (degrees a second, on a touch screen). */
 const WALK = 1.15;
 const TURN = 110;
@@ -94,6 +95,10 @@ interface Critter {
 export interface HarvestHost {
   stage: LifeStage;
   size(): { w: number; h: number };
+  /** A small window (a phone): fewer stalks. */
+  phone?(): boolean;
+  /** The quality governor is at one of its rough levels: the thin stalks, fewer of them. */
+  rough?(): boolean;
 }
 
 export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug(): unknown } {
@@ -108,11 +113,18 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: PITCH.start as number, bob: 0 };
   const look = newLook();
   let cells = new Set<CellKey>();
+  /** The field's squares by column. */
+  let columns = new Map<number, CellKey>();
   /** Squares with a stroke in them that was not clean. */
   const rough = new Set<CellKey>();
   let seed = 0;
   let flushes = 0;
   let snath: InstanceHandle | null = null;
+  const wheat = createNearWheat({
+    stage,
+    cap: () => (host.rough?.() ? STRIP_CAP.rough : host.phone?.() ? STRIP_CAP.phone : STRIP_CAP.desktop),
+    thin: () => host.rough?.() === true,
+  });
   let blade: InstanceHandle | null = null;
   const stalks: { h: InstanceHandle; x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; t: number }[] = [];
   const critters: Critter[] = [];
@@ -142,14 +154,15 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     const h = shape.facts.terrain.height[columnIndex(cx, cz)] ?? 0;
     if (h === 0) return { y: h * CELL_H, walk: false };
     const blocked = shape.facts.kinds.has(key(cx, h, cz));
-    return { y: h * CELL_H + (cells.has(key(cx, h, cz)) ? FLOOR.gardenLift : 0), walk: !blocked };
+    const field = columns.get(columnIndex(cx, cz));
+    if (field !== undefined) return { y: keyY(field) * CELL_H + FLOOR.gardenLift, walk: true };
+    return { y: h * CELL_H, walk: !blocked };
   };
 
-  /** The field's square under a point, if it is one. */
+  /** The field's square under a point, if it is one (by its column: whatever level the field lies at). */
   const cellAt = (x: number, z: number): CellKey | null => {
-    const g = groundAt(x, z);
-    const c = key(Math.floor(x), Math.round(g.y / CELL_H), Math.floor(z));
-    return cells.has(c) ? c : null;
+    const cx = Math.floor(x), cz = Math.floor(z);
+    return inColumnBounds(cx, cz) ? (columns.get(columnIndex(cx, cz)) ?? null) : null;
   };
 
   const forward = (): [number, number] => [-Math.sin(eye.yaw * DEG), -Math.cos(eye.yaw * DEG)];
@@ -291,12 +304,12 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     const hands: V3 = [hx, eye.y - 0.17 - s * 0.03, hz];
     // The heel sweeps the mown strip between the mower and the standing edge, its point into the wheat.
     const [kx, kz] = around(angle, 0.0, 0.36);
-    // At the height of the ears (a scythe cuts low, but this is the height it is seen cutting at).
-    const heel: V3 = [kx, ground + 0.21, kz];
+    // Low through the stalks, where a scythe cuts.
+    const heel: V3 = [kx, ground + 0.045, kz];
     snath?.setMatrix(stretch(heel, hands, 0.0075, m));
     // The blade: from the heel out along the way it sweeps (to the left), flat over the stubble.
-    const ta = angle + Math.PI / 2;
-    const tx = -(rx * Math.cos(ta) - fx * Math.sin(ta)), tz = -(rz * Math.cos(ta) - fz * Math.sin(ta));
+    // The way the heel moves as the swing goes round to the left: the blade leads, along it.
+    const tx = -rx * Math.cos(angle) + fx * Math.sin(angle), tz = -rz * Math.cos(angle) + fz * Math.sin(angle);
     const tl = Math.hypot(tx, tz) || 1;
     const X: V3 = [tx / tl, 0, tz / tl];
     const Z: V3 = [X[2], 0, -X[0]]; // X × up
@@ -353,14 +366,24 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     if (before < WHEAT_ROWS && now >= WHEAT_ROWS) {
       // The square is down: paid once a year for each square of the field.
       const fk = fieldKey([...cells]);
-      const coins = squarePay(!rough.has(at.cell), paidThisYear(e, fk), cells.size);
+      const clean = !rough.has(at.cell);
+      const ledger = e as EmpireStage & { mow?(field: string, coins: number, at?: CellKey | null): number };
+      let coins: number;
+      if (ledger.mow) {
+        // The ledger pays it unless the field has paid all its squares this year, and counts it toward requests.
+        coins = ledger.mow(fk, clean ? SQUARE_PAY.clean : SQUARE_PAY.rough, at.cell);
+      } else {
+        coins = squarePay(clean, paidThisYear(e, fk), cells.size);
+        if (coins > 0) {
+          e.pay(coins, 'harvest', at.cell);
+          recordHarvest(e, fk, 1);
+        }
+        e.jobDone('harvest', 1);
+      }
       if (coins > 0) {
-        e.pay(coins, 'harvest', at.cell);
-        recordHarvest(e, fk, 1);
         mown++;
-        sound?.note(coins === 3 ? 6 : 4, 0.8);
+        sound?.note(clean ? 6 : 4, 0.8);
       } else say(t('This field has paid for this year.'), 2.4);
-      e.jobDone('harvest', 1);
       rough.delete(at.cell);
       if (standing(f, [...cells]) === 0) say(t('The whole field is mown.'), 3);
     }
@@ -391,6 +414,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       ctx = c;
       empire = c.empire;
       cells = new Set(all);
+      columns = new Map(all.map((c) => [columnIndex(keyX(c), keyZ(c)), c]));
       // Facing the nearest standing square.
       const dist = (c: CellKey): number => Math.hypot(keyX(c) + 0.5 - eye.x, keyZ(c) + 0.5 - eye.z);
       const near = all.filter((c) => (field!.cut.get(c) ?? 0) < WHEAT_ROWS).sort((a, b) => dist(a) - dist(b))[0];
@@ -400,8 +424,9 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
         const cut = field.cut.get(near) ?? 0;
         const from: 0 | 2 = cut > 0 ? (field.from.get(near) ?? 0) : eye.z < keyZ(near) + 0.5 ? 0 : 2;
         const edge = standingEdge(keyZ(near), cut, from);
+        // Just inside the square (a field often has a fence round it: the mower is inside it).
         eye.x = keyX(near) + 0.5;
-        eye.z = from === 0 ? edge - 0.3 : edge + 0.3;
+        eye.z = from === 0 ? edge + 0.1 : edge - 0.1;
         eye.yaw = from === 0 ? 180 : 0;
       }
       eye.y = groundAt(eye.x, eye.z).y + EYE_HEIGHT;
@@ -490,9 +515,10 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
         s.vy -= 2.4 * dt;
         s.y += s.vy * dt;
         if (s.t >= 0.7) s.h.setVisible(false);
-        else s.h.setMatrix(place(s.x, s.y, s.z, s.spin * s.t, 0.8));
+        else s.h.setMatrix(fly(s.x, s.y, s.z, s.spin * s.t, s.spin * s.t * 1.3, s.spin * s.t * 0.7, 0.6));
       }
       moveCritters(dt);
+      wheat.update(dt, { x: eye.x, z: eye.z, rightX: Math.cos(eye.yaw * DEG), rightZ: -Math.sin(eye.yaw * DEG) }, field, cells);
       kick = Math.max(0, kick - dt * 4);
       pose();
       drawScythe();
@@ -503,6 +529,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       }
     },
     end() {
+      wheat.dispose(field);
       if (board && field) holdField(board, field, false);
       if (field) for (const h of field.hands) if (h) setAside(stage, h, false);
       if (person) setAside(stage, person, false);
@@ -517,7 +544,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       empire = null;
     },
     debug() {
-      return field && mower ? { field: field.id, eye: { ...eye }, strokes: mower.strokes, mown, standing: standing(field, [...cells]), cut: [...field.cut], reach: inReach(), cells: [...cells] } : null;
+      return field && mower ? { field: field.id, eye: { ...eye }, strokes: mower.strokes, mown, standing: standing(field, [...cells]), cut: [...field.cut], reach: inReach(), cells: [...cells], strips: wheat.drawn } : null;
     },
   };
   return job;

@@ -62,6 +62,10 @@ export interface Field {
   // EMPIRE-REQUEST(jobs): the player mows this field themselves (src/empire/jobs/harvest.ts): its hands are
   // offered nothing and nobody else's scythe moves its rows until they leave.
   player?: boolean;
+  // EMPIRE-REQUEST(jobs): while the player mows, the squares near their eye are drawn by the job (stalks you
+  // can see fall): here they are drawn as `drawAs` says (stubble), and `drawKey` names that choice.
+  drawAs?: ((cell: CellKey) => WheatState | null) | null;
+  drawKey?: string;
 }
 
 // EMPIRE-REQUEST(jobs): the harvest job (src/empire/jobs/harvest.ts) mows the field's real cut state.
@@ -154,8 +158,10 @@ export function harvestChain(): HarvestChain {
     if (!stage || !st || !board.shape) return;
     const growth = wheatGrowth(board);
     const winter = board.season.season === 'winter';
-    const whole = !winter && Math.abs(growth - 1) < 1e-6 && [...f.cut.values()].every((n) => n <= 0);
-    const key = whole ? 'whole' : `${winter ? 'w' : ''}${growth.toFixed(2)}|${[...f.cut].map(([c, n]) => `${c}:${n}:${f.from.get(c) ?? 0}`).join(',')}`;
+    const over = f.drawAs ?? null;
+    const whole = !over && !winter && Math.abs(growth - 1) < 1e-6 && [...f.cut.values()].every((n) => n <= 0);
+    // (A square drawn by the job does not change the drawing as it is cut: only the others count.)
+    const key = whole ? 'whole' : `${over ? `${f.drawKey ?? ''}#` : ''}${winter ? 'w' : ''}${growth.toFixed(2)}|${[...f.cut].filter(([c]) => !over?.(c)).map(([c, n]) => `${c}:${n}:${f.from.get(c) ?? 0}`).join(',')}`;
     if (key === f.drawn) {
       f.lifted?.setVisible(false);
       return;
@@ -172,7 +178,7 @@ export function harvestChain(): HarvestChain {
     f.lifted?.setVisible(false);
     const b = new MeshBuilder({ ink: f.structure });
     const cells = new Set(st.cells);
-    plantGarden(b, st, board.shape, (cell) => (cells.has(cell) ? stateOf(f, cell, board) : { growth: 1, cut: 0, from: 0 }));
+    plantGarden(b, st, board.shape, (cell) => (cells.has(cell) ? (over?.(cell) ?? stateOf(f, cell, board)) : { growth: 1, cut: 0, from: 0 }));
     f.mesh = stage.spawnMesh(b.build(), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   };
 

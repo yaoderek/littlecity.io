@@ -14,6 +14,8 @@ import type { Job } from '../api';
 import { createFishing } from './fishing';
 import { createHarvest } from './harvest';
 import { createJobFrame, type FrameSession, type JobFrame, type JobFrameHost } from './frame';
+import { createHandButtons } from './hand';
+import { empireOf } from '../stage';
 
 export type { JobFrame, JobFrameHost } from './frame';
 export type { FishingTarget } from './fishing';
@@ -21,6 +23,7 @@ export type { HarvestTarget } from './harvest';
 
 export interface EmpireJobsHost extends JobFrameHost {
   session: FrameSession & { toRender?(p: SeaPos): [number, number] };
+  hud?: { hide(on: boolean): void; readonly hidden?: boolean };
 }
 
 export interface EmpireJobs {
@@ -48,14 +51,27 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
   const fishing = createFishing({ stage: host.view.stage, size, phone, openSea: () => (host.view as { sea?: unknown }).sea !== undefined });
   // (The session opens view.sea whenever an empire is played on a view that has one: CONTRACTS 3.2.)
   frame.register(fishing);
-  const harvest = createHarvest({ stage: host.view.stage, size });
+  const rough = (): boolean => {
+    const q = host.view.quality?.();
+    return q !== undefined && q.levels[q.level]?.rough === true;
+  };
+  const harvest = createHarvest({ stage: host.view.stage, size, phone, rough });
   frame.register(harvest);
-  // EMPIRE-REQUEST(pieces): the cannon (design 10): tapping a gun during a raid puts the player behind it.
+  // The pieces owner's cannon (design 10): tapping a gun during a raid puts the player behind it; so does
+  // the hand over a gunner. The helm is registered by the sea.
   frame.register(createCannonJob() as Job<never>);
   const offCannon = onCannonTap(host.view.stage, (cell) => {
     const target = cannonTarget(host.view.stage, cell);
     if (target && !frame.active) frame.start('cannon', target);
   });
+  const hands = createHandButtons({
+    view: host.view,
+    frame,
+    parent: host.parent,
+    empire: () => host.empire ?? empireOf(host.view.stage),
+    hidden: () => host.hud?.hidden === true,
+  });
+  const offFrame = host.session.onFrame(() => hands.frame());
   return {
     frame,
     debug: () => ({ fishing: fishing.debug(), harvest: harvest.debug(), eye: host.view.getEyeCamera() }),
@@ -67,6 +83,8 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
     },
     dispose() {
       offCannon();
+      offFrame();
+      hands.dispose();
       frame.dispose();
     },
   };

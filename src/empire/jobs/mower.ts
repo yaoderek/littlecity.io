@@ -10,6 +10,7 @@
 //                square of a field once in a year of the empire's calendar
 
 import { WHEAT_ROWS } from '@/gen/floor/gardens';
+import { HARVEST } from '../tuning';
 
 export const SWING = {
   /** Seconds a swing takes, and how far through it the blade passes the wheat. */
@@ -23,7 +24,7 @@ export const SWING = {
 } as const;
 
 /** Coins for a mown square: clean all through, or not. */
-export const SQUARE_PAY = { clean: 3, rough: 2 } as const;
+export const SQUARE_PAY = { clean: HARVEST.clean, rough: HARVEST.square } as const;
 
 export interface Mower {
   /** Seconds since the job began. */

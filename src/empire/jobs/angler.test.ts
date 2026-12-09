@@ -60,7 +60,7 @@ describe('the cast', () => {
 });
 
 describe('the wait and the bite', () => {
-  it('bites within 3 to 14 seconds, nibbling first now and then', () => {
+  it('bites within 3 to 9 seconds, nibbling first now and then', () => {
     let nibbled = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const a = createAngler(seed, world, 3);
