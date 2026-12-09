@@ -79,3 +79,11 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
   is due at once, the three minutes after arriving skipped. The rank must still be Village or more.
 - **Inked at the start:** `newEmpireState` inks home and its eight neighbours. `src/empire/session/map.test.ts`
   (session's) expected only home; it now expects the nine, marked `EMPIRE-REQUEST(ledger)`.
+
+## A keep guards the treasury (design 6.6)
+
+- `raid.begun().limit` is 10% of the coins held at sighting while a sound keep (role `keep`, not damaged)
+  stands on the focus island, else 30%.
+- **To the interface owner:** a new `needs()` id, **`keep-hint`** (`have` 0 of `want` 1): a raid got away
+  with coins and no keep stands. Show it as one line in "The town asks": "A keep would guard your coins".
+  It goes once a sound keep stands.

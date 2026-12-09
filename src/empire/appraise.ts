@@ -55,6 +55,8 @@ export interface Appraisal {
   warehouses: number;
   /** A sound lighthouse stands (a raid's long warning). */
   lighthouse: boolean;
+  /** A sound keep stands: it guards the treasury (design 6.6). */
+  keep: boolean;
 }
 
 /** Role → earner kind, for earners that are one building with a role. */
@@ -186,6 +188,7 @@ export function appraise(shape: ShapePlan, dressing: DressingPlan | null, bounty
   const chains = readChains(dressing);
   let warehouses = 0;
   let lighthouse = false;
+  let keep = false;
   const add = (kind: EarnerKind, cells: readonly CellKey[], rate: number, damaged: boolean, at?: CellKey, slip?: number) => {
     const anchor = minCell(cells);
     const e: Appraised = { key: `${kind}@${anchor}`, kind, anchor, at: at ?? anchor, rate: rate * bountyFactor(kind, bounty), damaged, cells };
@@ -206,6 +209,7 @@ export function appraise(shape: ShapePlan, dressing: DressingPlan | null, bounty
     const damaged = ruined.has(s.id);
     if (role === 'warehouse' && !damaged) warehouses++;
     if (role === 'lighthouse' && !damaged) lighthouse = true;
+    if (role === 'keep' && !damaged) keep = true;
     const door = chains.door.get(s.id);
     if (s.kind === 'stall') {
       add('stall', s.cells, RATE.stall + stallBonus(chains.goods.get(s.id)), damaged, stallFront(shape, s));
@@ -252,7 +256,7 @@ export function appraise(shape: ShapePlan, dressing: DressingPlan | null, bounty
   }
 
   earners.sort((a, b) => a.anchor - b.anchor || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
-  return { earners, people: peopleOf(shape, ruined), warehouses, lighthouse };
+  return { earners, people: peopleOf(shape, ruined), warehouses, lighthouse, keep };
 }
 
 /** A pier's purse lies at its head: on the deck of its last cell. */

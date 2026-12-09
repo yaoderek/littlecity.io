@@ -88,10 +88,10 @@ export const BUILD_ORDER: readonly Piece[] = [
   { id: 'warehouse', cost: { blocks: 12 }, people: 6, warehouse: true, roles: ['warehouse'], from: 2 },
   { id: 'walls', cost: { wall: 12 }, from: 2 },
   // Town
+  { id: 'keep', cost: { marble: 12 }, roles: ['keep'], from: 3 },
+  { id: 'cannons', cost: { cannon: 2 }, from: 3 },
   { id: 'shipyard', cost: { blocks: 8 }, earner: 'shipyard', from: 3 },
   { id: 'cog', cost: {}, keel: 'cog', from: 3 },
-  { id: 'cannons', cost: { cannon: 2 }, from: 3 },
-  { id: 'keep', cost: { marble: 16 }, roles: ['keep'], from: 3 },
   { id: 'market-cross', cost: { marble: 2, stall: 2 }, props: ['D37.market-cross'], earner: 'stall', from: 3 },
   { id: 'bandstand', cost: { marble: 4, pillar: 4 }, earner: 'bandstand', from: 3 },
   { id: 'warehouse2', cost: { blocks: 12 }, people: 6, warehouse: true, from: 3 },
@@ -523,14 +523,16 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
     if (next >= RAID.fromRank && s.raids.nextAt === Infinity) s.raids.nextAt = firstRaidAt(play);
   }
 
-  // ── raids: the player repels every other one (nothing lost, a prize); from the others six looters'
-  // sacks of the treasury (raids.ts's sums) get away. Purses are left out: the model taps them often. ──
+  // ── raids: the player repels one in two, three in four once a keep and the Town's cannons stand
+  // (nothing lost, a prize); from the others six looters' sacks of the treasury (raids.ts's sums, 10% at
+  // most with the keep) get away. Purses are left out: the model taps them often. ──
   function raid(): void {
     if (s.rank < RAID.fromRank || play < s.raids.nextAt) return;
     const sighted = s.coins;
-    let limit = raidLimit(sighted);
+    const defended = has('keep') && has('cannons');
+    let limit = raidLimit(sighted, has('keep'));
     let taken = 0;
-    const repel = raidCount % 2 === 0;
+    const repel = defended ? raidCount % 4 !== 3 : raidCount % 2 === 0;
     for (let i = 0; i < 6; i++) {
       const sack = sackFromTreasury(sighted, s.coins - taken, limit);
       limit -= sack;

@@ -22,8 +22,8 @@ export function hullAt(rank: Rank): number {
 }
 
 /** The most one raid may take from the treasury: a share of the coins held when it was sighted. */
-export function raidLimit(coins: number): number {
-  return Math.floor(Math.max(0, coins) * RAID.limitShare);
+export function raidLimit(coins: number, keep = false): number {
+  return Math.floor(Math.max(0, coins) * (keep ? RAID.limitShareKeep : RAID.limitShare));
 }
 
 /** A looter's sack from a purse: all of it, if it holds enough to be worth the trip (else 0: he goes elsewhere). */

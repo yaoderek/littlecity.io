@@ -141,6 +141,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   let raidOn = false;
   let raidLimitLeft = 0;
   let raidSighted = 0;
+  /** A raid got away with coins and no keep stands: "A keep would guard your coins" (needs id 'keep-hint'). */
+  let keepHint = false;
   let raidLost = 0;
 
   const listeners = new Map<string, Set<Listener>>();
@@ -716,7 +718,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     begun(): RaidTerms {
       raidOn = true;
       raidLost = 0;
-      raidLimitLeft = raidLimit(s.coins);
+      raidLimitLeft = raidLimit(s.coins, !!appraisal?.keep);
       raidSighted = s.coins;
       s.raids.held = 0;
       emit('history', null);
@@ -767,6 +769,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
           coinsChanged(c, null, 'sack');
         }
       }
+      // Coins got away and nothing guards the treasury: the town asks for a keep (until one stands).
+      if (raidLost > 0 && !appraisal?.keep) keepHint = true;
       if (how !== 'cut' && raidLost === 0) {
         const known = STOCKS.filter((st) => stockKnown(s.rank, st) && st !== 'flag' && st !== 'cannon');
         const prize = repelledPrize(s.seed, s.raids.count, s.rank, known);
@@ -1006,7 +1010,11 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     bank,
     focus,
     snapshot,
-    needs: () => (s.rank >= 5 ? [] : rankNeeds((s.rank + 1) as Rank, rankFacts())),
+    needs: () => {
+      if (keepHint && appraisal?.keep) keepHint = false;
+      const hint: RankNeed[] = keepHint ? [{ id: 'keep-hint', have: 0, want: 1 }] : [];
+      return s.rank >= 5 ? hint : [...rankNeeds((s.rank + 1) as Rank, rankFacts()), ...hint];
+    },
     jobOn: (on) => void (jobActive = on),
     debugRaidNow: () => {
       s.raids.nextAt = play;

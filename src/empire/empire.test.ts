@@ -481,6 +481,25 @@ describe('raids', () => {
     expect(p.empire.purse(e.key)).toBeLessThan(1);
   });
 
+  test('a sound keep guards the treasury: a raid takes at most 10%; without one, a raid that got away asks for a keep', async () => {
+    const { resolveScenario } = await import('@/scenario');
+    const { ENTRIES, guideScenario } = await import('@/guide/entries');
+    const p = play();
+    p.found();
+    p.state.rank = 3;
+    p.empire.pay(1000, 'prize');
+    // No keep: 30%, and a raid that gets away leaves the hint.
+    expect(p.empire.raid.begun().limit).toBe(Math.floor(p.state.coins * 0.3));
+    p.empire.raid.lost(p.empire.raid.take(null));
+    p.empire.raid.ended('looted');
+    expect(p.empire.needs().map((n) => n.id)).toContain('keep-hint');
+    // The almanac's keep, standing sound: 10%, and the hint goes.
+    const keep = resolveScenario(guideScenario(ENTRIES.find((e) => e.id === 'keep')!));
+    p.empire.see({ region: HOME, world: keep.world, shape: keep.shape, dressing: keep.dressing, flagshipHere: false });
+    expect(p.empire.raid.begun().limit).toBe(Math.floor(p.state.coins * 0.1));
+    expect(p.empire.needs().map((n) => n.id)).not.toContain('keep-hint');
+  });
+
   test('a raid with nothing lost is repelled and pays a prize', () => {
     const p = play();
     p.found();
