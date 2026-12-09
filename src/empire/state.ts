@@ -3,6 +3,7 @@
 
 import { hash } from '@/core/rand';
 import { HOME, type EmpireState, type RegionId, type RegionState, type StockCount, type StockId } from './api';
+import { neighbours } from './chart';
 import { LIGHTNING, START_STOCK } from './tuning';
 
 /** The record's version this code writes. A record with a newer `v` is never rewritten (store.ts). */
@@ -63,7 +64,8 @@ export function newEmpireState(seed: number, now: number, id: string): EmpireSta
     regions: {},
     ships: [],
     keels: [],
-    inked: [HOME],
+    // Home and its eight neighbours: the settlers saw them on the way in (the sea does not open onto fog).
+    inked: [HOME, ...neighbours(HOME)].sort((a, b) => a - b),
     requests: { open: [], made: 0, nextAt: 0 },
     raids: { nextAt: Infinity, count: 0, held: 0 },
     built: [],

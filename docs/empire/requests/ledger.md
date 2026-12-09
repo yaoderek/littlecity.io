@@ -77,3 +77,5 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
   (the first house block the player placed) once there is one.
 - **To the session owner:** `empire.debugRaidNow()` (on `EmpireExtras`, debug only, for `&raid=now`): a raid
   is due at once, the three minutes after arriving skipped. The rank must still be Village or more.
+- **Inked at the start:** `newEmpireState` inks home and its eight neighbours. `src/empire/session/map.test.ts`
+  (session's) expected only home; it now expects the nine, marked `EMPIRE-REQUEST(ledger)`.

@@ -13,7 +13,7 @@ import type { CameraPose, EyePose, TownView } from '@/render/api';
 import { islandOf } from '@/terrain/land';
 import { terrainOf } from '@/terrain/terrain';
 import { HOME, REGION, type RegionId, type SeaRegion, type SeaView } from '../api';
-import { makeChart, regionStart } from '../chart';
+import { makeChart, neighbours, regionStart } from '../chart';
 import { freeBuildCopy } from './copy';
 import { bootEmpire, createEmpireSession, REVEAL_S, type EmpireBoot, type SessionDriver } from './index';
 import { around, createRegions, HOLD, PLANS, ringsApart } from './regions';
@@ -105,7 +105,8 @@ describe('the sea in the view', () => {
     const { calls, run } = play(await founded());
     expect(calls.open).toEqual([{ origin: [-12 * REGION, -12 * REGION] }]);
     run(3);
-    expect(calls.inked.at(-1)).toEqual(new Set([HOME]));
+    // EMPIRE-REQUEST(ledger): a new empire starts with home and its eight neighbours inked.
+    expect(calls.inked.at(-1)).toEqual(new Set([HOME, ...neighbours(HOME)]));
     expect(calls.regions.length).toBeGreaterThan(0);
   });
 
