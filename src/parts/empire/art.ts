@@ -369,3 +369,43 @@ export function cardMesh(pic: CardPicture): MeshData {
 export function stockPicture(stock: string): CardPicture {
   return (CARD_PICTURES as readonly string[]).includes(stock) ? (stock as CardPicture) : 'star';
 }
+
+// ──────────────────────────────────────────────────────── purse markers ──
+
+/**
+ * The marker over a purse worth collecting, read from the whole-island view: a big gold coin with a
+ * stamped crown, ringed in white so it stands off any roof, facing +Z (turned to the camera by whoever
+ * draws it), its middle at the origin, about 0.3 across. Drawn on both faces.
+ */
+export function markerMesh(): MeshData {
+  return cached('marker', () => {
+    const b = new MeshBuilder({ ink: 'empire-marker' });
+    b.setPattern(PATTERN.none);
+    const t = 0.012;
+    const ring = ell(0, 0, 0.17, 0.17, 28);
+    // The white halo: a disc with a rim, both faces.
+    b.setInk('halo').setColor(PALETTE.white);
+    b.polygon(ring.map(([x, y]): Vec3 => [x, y, t]));
+    b.polygon([...ring].reverse().map(([x, y]): Vec3 => [x, y, -t]));
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+      const n0: Vec3 = [p[0] / 0.17, p[1] / 0.17, 0], n1: Vec3 = [q[0] / 0.17, q[1] / 0.17, 0];
+      b.quad([p[0], p[1], -t], [q[0], q[1], -t], [q[0], q[1], t], [p[0], p[1], t], { normals: [n0, n1, n1, n0] });
+    }
+    for (const side of [1, -1]) {
+      const z = side * (t + 0.002);
+      const face = (fn: () => void): void => {
+        if (side > 0) fn();
+        else b.at([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1], fn);
+      };
+      face(() => {
+        shape(b, `coin${side}`, E.gold, ell(0, 0, 0.135, 0.135, 26), Math.abs(z));
+        line(b, `rim${side}`, E.goldDark, [...ell(0, 0, 0.105, 0.105, 24), [0.105, 0]], 0.014, Math.abs(z) + L1);
+        // A little crown stamped in the middle.
+        shape(b, `crown${side}`, E.goldDark, [[-0.055, -0.035], [0.055, -0.035], [0.06, 0.03], [0.03, 0.0], [0, 0.045], [-0.03, 0.0], [-0.06, 0.03]], Math.abs(z) + L1);
+        spot(b, `shine${side}`, '#fff3c4', -0.06, 0.06, 0.018, Math.abs(z) + L2);
+      });
+    }
+    return b.build();
+  });
+}

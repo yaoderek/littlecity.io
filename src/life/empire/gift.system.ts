@@ -19,10 +19,11 @@
 
 import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
-import type { EmpireStage, Rank } from '@/empire/api';
+import type { EmpireStage, Rank, StockId } from '@/empire/api';
+import { RANKS } from '@/empire/tuning';
 import { empireOf } from '@/empire/stage';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
-import { cardMesh, crateMesh, lidMesh, type CardPicture } from '@/parts/empire/art';
+import { cardMesh, crateMesh, lidMesh, stockPicture, type CardPicture } from '@/parts/empire/art';
 import { hatMesh } from '@/parts/people/beach';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { EMPIRE_LOOK as E } from '@/style/empire';
@@ -52,19 +53,12 @@ const POP = { actor: 'puff', variant: 'pop' } as const;
 const CRATE_K = 0.75;
 const CARD_M = new Array<number>(16).fill(0);
 
-/**
- * What each rank's gift ship brings, as pictures (design 6.4's table). Show only: the pieces themselves
- * join the stock in the ledger when giftLanded is called.
- * EMPIRE-REQUEST(town): read these from the ledger's rank table (src/empire/rank.ts) once it lands.
- */
-export const GIFT_PICTURES: Record<Rank, CardPicture[]> = {
-  0: ['flag', 'blocks', 'stairs', 'path', 'fence', 'garden', 'tree', 'stall'],
-  1: ['fountain', 'windmill', 'plaza', 'garden', 'blocks'],
-  2: ['blocks', 'wall', 'field', 'star'],
-  3: ['marble', 'pillar', 'cannon', 'blocks', 'star'],
-  4: ['flag', 'marble', 'blocks'],
-  5: ['flag', 'star'],
-};
+/** What a rank's gift ship brings, as the pictures its crates open into (the ledger's rank table). */
+export function giftPictures(rank: Rank): CardPicture[] {
+  const gift = RANKS[rank]?.gift ?? {};
+  const out = (Object.keys(gift) as StockId[]).filter((s) => (gift[s] ?? 0) > 0).map((s) => stockPicture(s));
+  return out.length ? out : ['star'];
+}
 
 type Where = 'deck' | 'boat' | 'air' | 'shore' | 'carried' | 'set' | 'opening' | 'open';
 
@@ -186,7 +180,7 @@ export function squareOf(shape: ShapePlan, dressing: DressingPlan | null): CellK
 }
 
 /** The walk from the shore to the square (along the town's ways when there is one, else straight). */
-function walkBetween(dressing: DressingPlan | null, from: CellKey, to: CellKey, a: Pt, b: Pt): Pt[] {
+export function walkBetween(dressing: DressingPlan | null, from: CellKey, to: CellKey, a: Pt, b: Pt): Pt[] {
   const nav = dressing?.nav;
   const na = nav?.nodeAt.get(from), nb = nav?.nodeAt.get(to);
   if (nav && na !== undefined && nb !== undefined && na !== nb) {
@@ -228,7 +222,7 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
   const berth = findBerth(shape, undefined, reach) ?? findBerth(shape);
   if (!berth) return null;
   const seed = hash(shape.world.seed, 'gift', rank, e.state.rank);
-  const pics = GIFT_PICTURES[rank].slice(0, E.crates);
+  const pics = giftPictures(rank).slice(0, E.crates);
   const line = new Line(berth.way);
   const atBerth = rank === 0;
   const p0 = atBerth ? { x: berth.ship.x, z: berth.ship.z, yaw: berth.ship.yaw } : line.at(0);

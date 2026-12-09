@@ -930,17 +930,28 @@ export class Raid {
   cannonHit(x: number, z: number): boolean {
     const at = this.vesselAt(x, z);
     if (!at) return false;
-    if (this.gold && this.ship && !this.over(0) && Math.hypot(at[0] - this.ship.x, at[1] - this.ship.z) < this.ship.hull.bow + 1) {
+    let best: Vessel | null = null, bd = Infinity;
+    for (const v of this.vessels) {
+      const d = Math.hypot(at[0] - v.x, at[1] - v.z);
+      if (d < bd) {
+        bd = d;
+        best = v;
+      }
+    }
+    return best ? this.hitVessel(best) : false;
+  }
+
+  /** One cannon ball on this vessel: the longship counts it among its hull's hits (Empire), a boat goes a stage worse. */
+  hitVessel(v: Vessel): boolean {
+    if (this.ended || v.hurt >= 3 || v.sink > 0.3) return false;
+    const k = v === this.ship ? 0 : this.boats.indexOf(v) + 1;
+    if (k < 0 || this.over(k)) return false;
+    if (this.gold && v === this.ship) {
       this.goldHits(1);
       return true;
     }
-    for (let k = 1; k <= this.boats.length; k++) {
-      const b = this.boats[k - 1]!;
-      if (this.over(k) || Math.hypot(at[0] - b.x, at[1] - b.z) > 1.5) continue;
-      this.hurt(b, Math.min(3, b.hurt + 1) as 1 | 2 | 3);
-      return true;
-    }
-    return false;
+    this.hurt(v, Math.min(3, v.hurt + 1) as 1 | 2 | 3);
+    return true;
   }
 
   /** Lightning on a vessel: its sail catches, it burns and goes down. */

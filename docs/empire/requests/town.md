@@ -8,11 +8,7 @@ Small changes made outside the town owner's own files, each marked `EMPIRE-REQUE
    behaviour then shows at full strength whatever the time of day and swings round to it instead of
    sweeping. With no target (Free build, always) it is exactly as before.
 
-2. **The gift ship's pictures** (`src/life/empire/gift.system.ts`, `GIFT_PICTURES`): a copy of design
-   6.4's gift table as pictures, show only. When the ledger's `src/empire/rank.ts` lands, read the
-   rank's gifts from it instead (which stocks, so which crates).
-
-3. **Gold sacks carried by raiders** are drawn with the ordinary `'sack'` load (a grain sack) plus a
+2. **Gold sacks carried by raiders** are drawn with the ordinary `'sack'` load (a grain sack) plus a
    glint over it (`src/life/empire/sacks.system.ts`). A proper gold sack in the hands needs a new
    `Load` in `src/parts/people/loads.ts` (shared); not done, to keep Free build's people untouched.
 

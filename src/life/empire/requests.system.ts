@@ -31,7 +31,7 @@ import { raidsOf } from '../raid/raids';
 import type { Board, Chain } from '../town/board';
 import { reaches } from '../town/hands';
 import { flightsOf } from './flights';
-import { squareOf } from './gift.system';
+import { squareOf, walkBetween } from './gift.system';
 import { findBerth } from './harbour';
 import { Porter, type Pt } from './porter';
 import { addTapTargets, emitTownTap, hitSphere, type TapTarget } from './taps';
@@ -80,6 +80,8 @@ interface State {
   pool: MeshPool;
   chain: Chain;
   untap: () => void;
+  /** Settlers walking back to the shore (let go when they get there). */
+  leaving: Porter[];
 }
 
 /** Where a request's resident stands (a walkable cell), or null when the town has nowhere yet. */
@@ -149,7 +151,13 @@ function letGo(st: State, a: Asker): void {
   }
   a.person = null;
   if (a.settler) {
-    a.settler.release();
+    // Back the way he came, to the shore, and aboard (let go there).
+    const berth = st.shape ? findBerth(st.shape) : null;
+    a.settler.still = 'stand';
+    if (berth) {
+      a.settler.walk(walkBetween(st.dressing, a.cell, berth.shoreCell, a.spot, berth.shore).slice(1));
+      st.leaving.push(a.settler);
+    } else a.settler.release();
     a.settler = null;
   }
 }
@@ -206,24 +214,24 @@ function step(st: State, e: EmpireStage, dt: number, seconds: number): void {
       board?.unclaim(a.person);
       a.person = null;
     }
-    if (!a.person && board && !a.seen) {
+    if (!a.person && !a.settler && board && !a.seen) {
       a.person = callResident(board, st.chain, a.cell, taken);
       if (a.person) {
         taken.add(a.person);
-        if (a.settler) {
-          a.settler.release();
-          a.settler = null;
-        }
       }
     }
     if (!a.person && !a.settler && !a.seen) {
+      // Nobody in the town yet: a settler comes up from the shore to stand there.
       a.settler = new Porter(st.stage, hash(a.n, 'settler'), a.n % 3);
-      a.settler.at(a.spot, hash(a.n, 'face') % 7);
+      const berth = st.shape ? findBerth(st.shape) : null;
+      a.settler.at(berth?.shore ?? a.spot, 0);
+      // Along the island's ways where it has them.
+      a.settler.walk(berth ? walkBetween(st.dressing, berth.shoreCell, a.cell, berth.shore, a.spot).slice(1) : [a.spot]);
       a.settler.still = 'look';
     }
     a.settler?.update(dt);
     const who = a.person ?? a.settler;
-    const there = a.person ? a.person.mode === 'linger' && Math.hypot(a.person.x - a.spot.x, a.person.z - a.spot.z) < 1.2 : Boolean(a.settler);
+    const there = a.person ? a.person.mode === 'linger' && Math.hypot(a.person.x - a.spot.x, a.person.z - a.spot.z) < 1.2 : Boolean(a.settler?.arrived);
     // Done: the cheer, the reward out of the bubble, then seen.
     if (req?.done && a.done === 0 && there) {
       a.done = 1e-6;
@@ -261,6 +269,14 @@ function step(st: State, e: EmpireStage, dt: number, seconds: number): void {
     st.pool.draw(a.pic, () => cardMesh(a.pic), facingCamera(p.x, head + bob, p.z, k, M));
   }
   st.pool.end();
+  for (let i = st.leaving.length - 1; i >= 0; i--) {
+    const s = st.leaving[i]!;
+    s.update(dt);
+    if (s.arrived) {
+      s.release();
+      st.leaving.splice(i, 1);
+    }
+  }
 }
 
 function attach(st: State, e: EmpireStage | null): void {
@@ -292,7 +308,7 @@ export default defineSystem<State>({
   id: 'empire.requests',
   order: 42,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, dressing: null, askers: new Map(), dirty: true, pool: new MeshPool(ctx.stage), chain: requestChain(), untap: () => {} };
+    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, dressing: null, askers: new Map(), dirty: true, pool: new MeshPool(ctx.stage), chain: requestChain(), untap: () => {}, leaving: [] };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     states.set(ctx.stage, st);
     return st;
@@ -318,5 +334,7 @@ export default defineSystem<State>({
     attach(st, null);
     st.untap();
     st.pool.release();
+    for (const s of st.leaving) s.release();
+    st.leaving = [];
   },
 });

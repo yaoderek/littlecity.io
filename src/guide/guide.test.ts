@@ -9,11 +9,11 @@ import { describe, expect, test } from 'vitest';
 import type { Role } from '@/core/vocab';
 import { resolveScenario } from '@/scenario';
 import { COLLECTION } from './collection';
-import { ENTRIES, GROUPS, guideScenario, NOT_SPECIAL, provenRoles } from './entries';
+import { EMPIRE_ENTRIES, EMPIRE_GROUPS, ENTRIES, GROUPS, guideScenario, NOT_SPECIAL, provenRoles } from './entries';
 import { contentsOf, holds } from './proof';
 
 describe('every recipe makes its building', () => {
-  const cases = ENTRIES.flatMap((e) => [
+  const cases = [...ENTRIES, ...EMPIRE_ENTRIES].flatMap((e) => [
     [e.id, e, undefined] as const,
     ...(e.also ?? []).map((_, i) => [`${e.id}, other way ${i + 1}`, e, i] as const),
   ]);
@@ -37,6 +37,20 @@ describe('the list', () => {
       expect(e.how.split(/[.!?](\s|$)/).filter((s) => s.trim().length > 1).length).toBeLessThanOrEqual(2);
     }
     expect(ENTRIES[0]!.id).toBe('auto');
+  });
+
+  test('Empire’s pieces are in Empire’s almanac only: Free build’s list, groups and collection never show them', () => {
+    expect(GROUPS.some((g) => g.id === 'empire')).toBe(false);
+    expect(ENTRIES.some((e) => e.group === 'empire')).toBe(false);
+    expect(COLLECTION.some((e) => e.group === 'empire')).toBe(false);
+    const ids = new Set(ENTRIES.map((e) => e.id));
+    for (const e of EMPIRE_ENTRIES) {
+      expect(ids.has(e.id), e.id).toBe(false);
+      expect(EMPIRE_GROUPS.some((g) => g.id === e.group)).toBe(true);
+      expect(e.how.endsWith('.')).toBe(true);
+      expect(e.how.split(/[.!?](\s|$)/).filter((s) => s.trim().length > 1).length).toBeLessThanOrEqual(2);
+    }
+    expect(EMPIRE_ENTRIES.map((e) => e.id)).toEqual(['cannon', 'flag']);
   });
 
   test('every role in the game is either an entry or left out with a reason, never both', () => {
@@ -66,7 +80,7 @@ describe('the list', () => {
     const allListed: Unlisted extends never ? true : Unlisted = true;
     expect(allListed).toBe(true);
 
-    const proven = new Set<string>(provenRoles());
+    const proven = new Set<string>(provenRoles([...ENTRIES, ...EMPIRE_ENTRIES]));
     const left = new Set(Object.keys(NOT_SPECIAL));
     for (const role of ALL) {
       expect(proven.has(role) || left.has(role), `role '${role}' has no entry and no reason to be left out`).toBe(true);
@@ -98,7 +112,7 @@ describe('the pictures', () => {
 
   test('every entry has its picture, small enough to load quickly', () => {
     let total = 0;
-    for (const e of ENTRIES) {
+    for (const e of [...ENTRIES, ...EMPIRE_ENTRIES]) {
       const file = path.join(dir, `${e.id}.webp`);
       expect(fs.existsSync(file), `public/guide/${e.id}.webp is missing: run npm run guide`).toBe(true);
       const size = fs.statSync(file).size;
@@ -116,7 +130,7 @@ describe('the pictures', () => {
 
   test('no picture is left over from an entry that is gone', () => {
     // The Mischief group's Raid has a picture of its own (src/life/testing/raid-picture.mjs).
-    const ids = new Set([...ENTRIES.map((e) => `${e.id}.webp`), 'raid.webp']);
+    const ids = new Set([...ENTRIES.map((e) => `${e.id}.webp`), ...EMPIRE_ENTRIES.map((e) => `${e.id}.webp`), 'raid.webp']);
     expect(files.filter((f) => !ids.has(f))).toEqual([]);
   });
 });
