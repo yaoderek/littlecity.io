@@ -71,7 +71,10 @@ void main(){
   // The island the player is on: a red ring drawn round it by hand, breathing a little.
   {
     vec2 d = hit.xz - uFocus.xy;
-    float r = uFocus.z * (1.0 + 0.04 * sin(uTime * 2.0)) + (n2(vec2(atan(d.y, d.x) * 3.0, 1.0)) - 0.5) * 1.5;
+    // The wobble is noise read round a circle, so it meets itself in the west (noise of the angle jumped there:
+    // a straight cut in the ring).
+    vec2 around = d / max(length(d), 1e-4);
+    float r = uFocus.z * (1.0 + 0.04 * sin(uTime * 2.0)) + (n2(around * 3.0 + 5.0) - 0.5) * 1.5;
     float ring = abs(length(d) - r) / k;
     col = mix(col, uRed, (1.0 - smoothstep(1.0, 2.2, ring)) * 0.85);
   }

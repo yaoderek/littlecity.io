@@ -40,6 +40,8 @@ export interface InputGather {
 
 export function createInputGather(): InputGather {
   const keys = new Set<string>();
+  /** Keys that went down since the last frame: one pressed and let go between two frames still counts once (a quick tap of W set no sail). */
+  const tapped = new Set<string>();
   const thumbs = createThumbs();
   const look = newLook();
   let mouseDown = false;
@@ -60,8 +62,10 @@ export function createInputGather(): InputGather {
     thumbs,
     key(code, down) {
       if (!JOB_KEYS.has(code)) return;
-      if (down) keys.add(code);
-      else keys.delete(code);
+      if (down) {
+        keys.add(code);
+        tapped.add(code);
+      } else keys.delete(code);
       touch = false;
       update();
     },
@@ -100,6 +104,7 @@ export function createInputGather(): InputGather {
     },
     reset() {
       keys.clear();
+      tapped.clear();
       thumbs.reset();
       mouseDown = false;
       mainFinger = null;
@@ -107,7 +112,7 @@ export function createInputGather(): InputGather {
       update();
     },
     take() {
-      const k = (c: string): number => (keys.has(c) ? 1 : 0);
+      const k = (c: string): number => (keys.has(c) || tapped.has(c) ? 1 : 0);
       const clamp = (v: number): number => Math.max(-1, Math.min(1, v));
       const out: FrameInput = {
         held,
@@ -120,6 +125,7 @@ export function createInputGather(): InputGather {
         touch,
       };
       wentDown = cameUp = false;
+      tapped.clear();
       look.dx = look.dy = 0;
       return out;
     },

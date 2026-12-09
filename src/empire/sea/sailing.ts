@@ -33,6 +33,8 @@ export const HELM = {
   crawl: 0.18,
   /** "Sail there" goes this many times faster. */
   auto: 4,
+  /** Columns a second she drops back, stern first, when pinned bow-on with no room to turn. */
+  sternway: 0.8,
   /** The longest step (s): a long frame is cut into steps no longer than this. */
   step: 1 / 30,
 } as const;
@@ -153,6 +155,13 @@ function tick(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid
   const turned = (((boat.heading - steer * rate * dt) % 360) + 360) % 360;
   // She turns only where her hull has room to swing (else her bow or stern would sweep through a dock).
   if (hullFits(solid, kind, boat.pos, turned) || !hullFits(solid, kind, boat.pos, boat.heading)) boat.heading = turned;
+  else if (steer !== 0 && Math.abs(boat.speed) < 0.3) {
+    // Her bow against a shore and no room to swing either way: she drops back a little, stern first, until
+    // she has. (Pinned bow-on, she could neither turn nor sail, and "Sail there" sat there for good.)
+    const [bx, bz] = directionOf(boat.heading);
+    const back = { sx: boat.pos.sx - bx * HELM.sternway * dt, sz: boat.pos.sz - bz * HELM.sternway * dt };
+    if (hullFits(solid, kind, back, boat.heading)) boat.pos = back;
+  }
   // Land ahead caps her speed at what she can still stop in, at her brake, a hull's length off it.
   // Her bow is half her length ahead of her middle: she stops with it clear.
   const bow = HULL[kind][0] / 2 + 0.25;

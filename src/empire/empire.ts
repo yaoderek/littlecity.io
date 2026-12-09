@@ -146,6 +146,22 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
 
   // ── a raid under way ──
   let raidOn = false;
+  /**
+   * Coins in sacks a raid left lying untapped go back to the treasury once the sacks are gone: the page was
+   * closed (they are not saved), the player went to another island, or another raid began. (They were lost:
+   * the next raid set them to nothing, and a reload left them held for ever.)
+   */
+  const returnHeld = (): void => {
+    if (raidOn || !(s.raids.held > 0)) return;
+    const c = Math.floor(s.raids.held);
+    s.raids.held = 0;
+    s.coins += c;
+    coinsChanged(c, null, 'sack');
+  };
+  if (s.raids.held > 0) {
+    s.coins += Math.floor(s.raids.held);
+    s.raids.held = 0;
+  }
   let raidLimitLeft = 0;
   let raidSighted = 0;
   /** A raid got away with coins and no keep stands: "A keep would guard your coins" (needs id 'keep-hint'). */
@@ -526,6 +542,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   // ── seeing the focus region ──
   function see(f: FocusFacts): void {
     if (f.region !== s.at) focus(f.region);
+    const settledBefore = isSettled(s.at);
     const worldChanged = !facts || facts.world !== f.world;
     facts = f;
     if (naturalFor !== s.at) {
@@ -563,6 +580,9 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     checkRank();
     stockChanged();
     emit('earners', null);
+    // What is done is done (design 6.6, 7): the Flag that founded this settlement cannot be undone. Undo
+    // took it down and left home founded with its Flag back in stock, a Flag for nothing.
+    if (!settledBefore && isSettled(s.at)) emit('history', null);
   }
   function usedAny(): boolean {
     for (const st of STOCKS) if ((placed[st] ?? 0) !== (natural[st] ?? 0)) return true;
@@ -752,6 +772,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       return !raidOn && !jobActive && s.rank >= RAID.fromRank && isSettled(s.at) && play >= s.raids.nextAt && play - arrived >= RAID.afterArrival;
     },
     begun(): RaidTerms {
+      returnHeld();
       raidOn = true;
       raidLost = 0;
       raidLimitLeft = raidLimit(s.coins, !!appraisal?.keep);
@@ -966,6 +987,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   function focus(to: RegionId): void {
     if (to === s.at && facts) return;
     bank();
+    if (to !== s.at) returnHeld();
     s.at = to;
     facts = null;
     lastDressing = null;

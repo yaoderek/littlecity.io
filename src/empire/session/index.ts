@@ -35,7 +35,8 @@ import { createAwake } from './awake';
 import { freeBuildCopy } from './copy';
 import { createEmpire, grantRank, newEmpireState, openEmpireStore, readOnly as isReadOnly } from './ledger';
 import { createRegions, regionNow } from './regions';
-import { createSaver } from './saver';
+import { createSaver, type TabLine } from './saver';
+export { pageTabLine } from './saver';
 
 export { empireAsk, type EmpireAsk } from './mode';
 
@@ -174,8 +175,18 @@ export interface SessionHost {
   clock?(): number;
   /** Opens the newest saved empire afresh (main.ts: the page again at ?empire=1). */
   reopen?(): void;
+  /**
+   * The builder's camera is gliding somewhere chosen (Escape back to the whole island): the focus waits for
+   * it to land. Followed mid-glide, a glide across a channel changed the island half way and ended over
+   * the wrong one.
+   */
+  gliding?(): boolean;
   /** The store could not write: the interface says so once. */
   onSaveFail?(): void;
+  /** The line to the page's other tabs (saver.ts pageTabLine): one tab writes an empire at a time. None: never yields. */
+  tabs?: TabLine | null;
+  /** Another tab opened this empire: this one writes no more, and the interface says so. */
+  onTakenOver?(): void;
   /** Keeps a town in My towns (main.ts: the towns' library), for "Copy this island to Free build". */
   keepTown?(world: World, name: string): Promise<boolean>;
 }
@@ -277,7 +288,7 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
     snap.updated = clock();
     return snap;
   };
-  const saver = createSaver({ store: host.boot.store, record, onFail: () => host.onSaveFail?.() });
+  const saver = createSaver({ store: host.boot.store, record, onFail: () => host.onSaveFail?.(), id: empire.state.id, tabs: host.tabs ?? null, onTakenOver: () => host.onTakenOver?.() });
   // Any change the empire reports is saved 500 ms later.
   for (const e of ['coins', 'stock', 'earners', 'requests', 'rank', 'keel', 'focus'] as const) unsubscribe.push(empire.on(e, () => saver.changed()));
 
@@ -327,7 +338,7 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
   let chartHold = false;
   let focusHeldBy: string | null = null;
   const follow = (): void => {
-    if (!sea || !seaOpen || focusHeldBy !== null) return;
+    if (!sea || !seaOpen || focusHeldBy !== null || host.gliding?.()) return;
     if (sea.charting) {
       chartHold = true;
       return;

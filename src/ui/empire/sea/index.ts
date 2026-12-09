@@ -232,7 +232,22 @@ export function startSea(host: SeaUiHost): SeaUi {
     if (ok) track('empire_sailed', { how: 'helm' });
     return ok;
   };
-  wheel.addEventListener('click', () => void takeHelm());
+  // "Sail there": the view follows her until the player looks elsewhere; then she sails on by herself, and a
+  // tap on her (or her wheel) follows her again. (The view was held on her for the whole voyage.)
+  let following = false;
+  /** Where the view was put on her last frame (sea columns): moved from there, the player has looked away. */
+  let followedAt: { sx: number; sz: number } | null = null;
+  const followHer = (): void => {
+    following = true;
+    followedAt = null;
+    voyage.watched = true;
+  };
+  /** She is sailing herself somewhere and the view has left her: a tap on her follows her again. */
+  const unwatched = (): boolean => voyage.course !== null && !following;
+  wheel.addEventListener('click', () => {
+    if (unwatched()) followHer();
+    else void takeHelm();
+  });
   for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) wheel.addEventListener(type, stop);
 
   // Tapping the ship itself takes the helm too: a real tap only (short, still, one finger), never the end of a
@@ -250,12 +265,15 @@ export function startSea(host: SeaUiHost): SeaUi {
     const wasMulti = multi;
     if (downs.size === 0) multi = false;
     if (!d || wasMulti || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || performance.now() - d.at > 600) return;
-    if (frame.active || !voyage.flagshipHere() || session.empire.raid.on) return;
+    if (frame.active || session.empire.raid.on || (!voyage.flagshipHere() && !unwatched())) return;
     const pose = voyage.renderPose();
     if (!pose) return;
     const r = view.canvas.getBoundingClientRect();
     const [sx, sy] = view.worldToScreen([pose.x, SEA_Y + 0.8, pose.z]);
-    if (Math.hypot(e.clientX - r.left - sx, e.clientY - r.top - sy) < (touch ? 34 : 26)) takeHelm();
+    if (Math.hypot(e.clientX - r.left - sx, e.clientY - r.top - sy) < (touch ? 34 : 26)) {
+      if (unwatched()) followHer();
+      else takeHelm();
+    }
   };
   view.canvas.addEventListener('pointerdown', onDown);
   view.canvas.addEventListener('pointerup', onTap);
@@ -375,15 +393,34 @@ export function startSea(host: SeaUiHost): SeaUi {
     if (cardFor === null) return;
     const id = cardFor;
     openCard(null);
-    if (voyage.sailTo(id)) track('empire_sailed', { how: 'course', bounty: session.empire.chart.regions[id]?.bounty ?? '' });
+    if (voyage.sailTo(id)) {
+      followHer();
+      track('empire_sailed', { how: 'course', bounty: session.empire.chart.regions[id]?.bounty ?? '' });
+    }
   });
   for (const b of [goBtn, sailBtnCard]) for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) b.addEventListener(type, stop);
+  // A tap on the chart, a real one (short, still, one finger): the end of a pan, a turn or a pinch over the
+  // chart opened the card of whatever island the pointer lifted over.
+  const chartDowns = new Map<number, { x: number; y: number; at: number }>();
+  let chartMulti = false;
+  const onChartDown = (e: PointerEvent): void => {
+    chartDowns.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now() });
+    if (chartDowns.size > 1) chartMulti = true;
+  };
+  const onChartCancel = (e: PointerEvent): void => void chartDowns.delete(e.pointerId);
   const onChartTap = (e: PointerEvent): void => {
+    const d = chartDowns.get(e.pointerId);
+    chartDowns.delete(e.pointerId);
+    const wasMulti = chartMulti;
+    if (chartDowns.size === 0) chartMulti = false;
     if (!seaView?.charting) return;
+    if (!d || wasMulti || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || performance.now() - d.at > 600) return;
     const r = view.canvas.getBoundingClientRect();
     const p = seaView.pick(e.clientX - r.left, e.clientY - r.top);
     openCard(p && session.empire.state.inked.includes(p.region) ? p.region : null);
   };
+  view.canvas.addEventListener('pointerdown', onChartDown);
+  view.canvas.addEventListener('pointercancel', onChartCancel);
   view.canvas.addEventListener('pointerup', onChartTap);
 
   // ── what the water gave ────────────────────────────────────────────────
@@ -466,10 +503,24 @@ export function startSea(host: SeaUiHost): SeaUi {
     if (tookLeft > 0 && (tookLeft -= real) <= 0) took.hidden = true;
     const pose = voyage.renderPose();
     const free = !frame.active && session.cameraHeldBy === null && (host.fly?.phase ?? 'off') === 'off';
-    // While she sails herself somewhere, the builder's camera keeps her in the middle.
-    if (pose && free && voyage.course !== null) view.setCamera({ target: [pose.x, 0.6, pose.z] });
-    // The wheel over her.
-    const here = pose && free && voyage.flagshipHere() && !session.empire.raid.on && !seaView?.charting;
+    // While she sails herself somewhere and the player is watching, the builder's camera keeps her in the
+    // middle; moved by the player (a drag, a zoom to a point), it lets her go.
+    if (voyage.course === null) following = false;
+    if (pose && free && voyage.course !== null && following && !seaView?.charting) {
+      const c = view.getCamera().target;
+      const now = session.toSea(c[0], c[2]);
+      if (followedAt && Math.hypot(now.sx - followedAt.sx, now.sz - followedAt.sz) > 0.75) {
+        following = false;
+        followedAt = null;
+        voyage.watched = false;
+      } else {
+        view.setCamera({ target: [pose.x, 0.6, pose.z] });
+        const set = view.getCamera().target;
+        followedAt = session.toSea(set[0], set[2]);
+      }
+    } else followedAt = null;
+    // The wheel over her (and over her on a voyage the view has left, to follow her again).
+    const here = pose && free && (voyage.flagshipHere() || unwatched()) && !session.empire.raid.on && !seaView?.charting;
     if (here) {
       const [sx, sy] = view.worldToScreen([pose.x, SEA_Y + 2.6, pose.z]);
       const [wx, wy] = clearSpot(sx, sy);
@@ -484,6 +535,9 @@ export function startSea(host: SeaUiHost): SeaUi {
     fishBtn.hidden = !canFish;
     // Not over the chart: there the player looks at the whole sea, not at her.
     const charting = seaView?.charting === true;
+    // The chart's card belongs to the chart: back down in the builder's view it goes (it stayed, pinned over
+    // whatever the view showed).
+    if (!charting && cardFor !== null) openCard(null);
     fishShore.hidden = !(canFish && free) || charting;
     shoreBtn.hidden = !(l && voyage.boat && voyage.course === null && Math.hypot(l.at.sx - voyage.boat.pos.sx, l.at.sz - voyage.boat.pos.sz) > 1.5) || charting;
     // One island at a time comes out of the mist.
@@ -496,7 +550,11 @@ export function startSea(host: SeaUiHost): SeaUi {
   const ui: SeaUi = {
     voyage,
     helm: takeHelm,
-    sailTo: (region) => voyage.sailTo(region),
+    sailTo: (region) => {
+      const ok = voyage.sailTo(region);
+      if (ok) followHer();
+      return ok;
+    },
     card: (region) => openCard(region),
     dispose() {
       host.fly?.setSea(null);
@@ -506,6 +564,8 @@ export function startSea(host: SeaUiHost): SeaUi {
       view.canvas.removeEventListener('pointercancel', onCancel);
       view.canvas.removeEventListener('pointerup', onTap);
       view.canvas.removeEventListener('pointerup', onChartTap);
+      view.canvas.removeEventListener('pointerdown', onChartDown);
+      view.canvas.removeEventListener('pointercancel', onChartCancel);
       if (frame.active === 'helm') frame.leave();
       painter.dispose();
       voyage.dispose();

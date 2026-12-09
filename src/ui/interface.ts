@@ -159,6 +159,8 @@ export interface Interface {
   dressed(dressing: DressingPlan, shape?: ShapePlan): void;
   /** L57: glides the camera to look at a place (as Escape glides back to the whole island). */
   glideTo(target: readonly [number, number, number], zoom?: number): void;
+  /** The camera is gliding somewhere (Escape's way back to the whole island, glideTo): Empire's focus waits for it to land. */
+  readonly gliding: boolean;
   /** Call once per frame, just before the town is drawn (after dressed(), so the ghost can yield to a dressing). */
   beforeRender(): void;
   /** Call once per frame, after the town has been drawn. */
@@ -1294,13 +1296,17 @@ export function createInterface(host: InterfaceHost): Interface {
       return;
     }
     placingRun = true;
+    let placed: number;
     try {
       // All of it at once: the town is planned and drawn once for the whole run, not once for every piece of
       // it (36 times over for a square of houses six across, which froze the game for a moment). One undo step.
-      handGame.editRun(run.edits);
+      placed = handGame.editRun(run.edits);
     } finally {
       placingRun = false;
     }
+    // Empire: the gate refused all of it (none left): shown as a single piece's refusal is (design 6.1: the
+    // count shakes and its price tag opens). Clicking a square with none left did nothing at all.
+    if (placed === 0 && empireUi) empireUi.showRefusal(x, y);
     if (hoverAt) updateGhost();
   };
 
@@ -2061,6 +2067,9 @@ export function createInterface(host: InterfaceHost): Interface {
       const waiting = dressedWaiters;
       dressedWaiters = [];
       for (const run of waiting) run();
+    },
+    get gliding() {
+      return recentre !== null;
     },
     glideTo(target, zoom) {
       const now = view.getCamera();

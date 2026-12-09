@@ -214,6 +214,9 @@ export function flatPose(pose: CameraPose, turn: number): CameraPose {
  * Where the camera may go with the sea open: over the known sea and a region round it (never off onto
  * bare paper); the widest zoom fits the known sea, or at least far enough out for the flat map.
  */
+/** How far inside the known sea's outer edge the middle of the view stops, columns. */
+export const KNOWN_INSET = 16;
+
 export function knownBounds(origin: readonly [number, number], known: ReadonlySet<RegionId> | null, aspect: number, height = 900): SeaBounds {
   if (!known || known.size === 0) return seaBounds(origin, aspect);
   let gx0 = SEA_REGIONS, gz0 = SEA_REGIONS, gx1 = -1, gz1 = -1;
@@ -230,5 +233,8 @@ export function knownBounds(origin: readonly [number, number], known: ReadonlySe
   const w = (x1 - x0) / 2 + REGION / 2, h = (z1 - z0) / 2 + REGION / 2;
   const fit = Math.min((24 * aspect) / w, 24 / h);
   void height;
-  return { x0, z0, x1, z1, zoomMin: Math.min(fit, flatFull(aspect) * 0.92) };
+  // The middle of the view keeps a third of a region inside the known sea: panned right to its edge, the
+  // screen was three quarters mist (a corner of it, nothing but mist).
+  const inset = KNOWN_INSET;
+  return { x0: x0 + inset, z0: z0 + inset, x1: x1 - inset, z1: z1 - inset, zoomMin: Math.min(fit, flatFull(aspect) * 0.92) };
 }

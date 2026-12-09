@@ -81,4 +81,13 @@ describe('sailing', () => {
     }
     expect(Math.hypot(b.pos.sx - goal.sx, b.pos.sz - goal.sz)).toBeLessThan(8);
   });
+
+  test('pinned bow-on in a slot with no room to swing, she drops back stern first and turns out', () => {
+    // A shore to the north with a notch her bow sits in: no room to swing either way.
+    const slot: Solid = (x, z) => z < 100 || (z < 101.2 && Math.abs(x - 500) > 1);
+    const b = boat({ pos: { sx: 500, sz: 101.9 }, heading: 0, sail: 2 });
+    run(b, 20, 1, slot);
+    expect(Math.abs(((b.heading + 180) % 360) - 180)).toBeGreaterThan(60);
+    expect(b.pos.sz).toBeGreaterThan(101.9);
+  });
 });

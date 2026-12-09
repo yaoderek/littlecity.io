@@ -85,14 +85,20 @@ interface State {
 }
 
 /** Where a request's resident stands (a walkable cell), or null when the town has nowhere yet. */
-export function placeFor(shape: ShapePlan, dressing: DressingPlan | null, e: EmpireStage, r: OpenRequest): CellKey | null {
+/** Columns between two askers at the least, so their bubbles stand clear of each other. */
+const BUBBLE_APART = 2.5;
+
+export function placeFor(shape: ShapePlan, dressing: DressingPlan | null, e: EmpireStage, r: OpenRequest, others: readonly CellKey[] = []): CellKey | null {
   const nav = dressing?.nav;
   const walkable = (c: CellKey): boolean => Boolean(nav?.nodeAt.has(c)) && !shape.kinds.has(c);
   const near = (x: number, z: number, avoid: number): CellKey | null => {
     let best: CellKey | null = null, bd = Infinity;
     for (const n of nav?.nodes ?? []) {
       if (!walkable(n.cell)) continue;
-      const d = Math.hypot(keyX(n.cell) + 0.5 - x, keyZ(n.cell) + 0.5 - z) + (hash(avoid, n.cell) % 100) * 0.004;
+      // Far enough from the other askers that their bubbles do not lie over each other (three settlers on
+      // the pier's next cells had three bubbles in one heap).
+      const crowd = others.some((o) => Math.hypot(keyX(o) - keyX(n.cell), keyZ(o) - keyZ(n.cell)) < BUBBLE_APART) ? 50 : 0;
+      const d = Math.hypot(keyX(n.cell) + 0.5 - x, keyZ(n.cell) + 0.5 - z) + (hash(avoid, n.cell) % 100) * 0.004 + crowd;
       if (d < bd) {
         bd = d;
         best = n.cell;
@@ -174,7 +180,7 @@ function refresh(st: State, e: EmpireStage): void {
   }
   for (const r of open) {
     if (st.askers.has(r.n)) continue;
-    const cell = placeFor(shape, st.dressing, e, r);
+    const cell = placeFor(shape, st.dressing, e, r, [...st.askers.values()].map((a) => a.cell));
     if (cell === null) continue;
     const spot = standAt(shape, cell);
     st.askers.set(r.n, { n: r.n, pic: askPicture(r), cell, spot, person: null, settler: null, done: 0, seen: false, bx: spot.x, by: spot.y + 0.7, bz: spot.z, bk: 1 });

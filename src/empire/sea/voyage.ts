@@ -93,6 +93,11 @@ export interface Voyage {
   steer: number;
   /** The helm's own eyes: her sails are drawn brailed up to the yards' height, so the helmsman sees under them. */
   brailed: boolean;
+  /**
+   * "Sail there" with the player watching her (the view follows her, and the focus with it). False once the
+   * player has looked elsewhere: she sails on by herself and the island under the view stays the focus.
+   */
+  watched: boolean;
   setSail(s: SailSetting): void;
   /** "Sail there" (design 8.3): she sails herself to that island at four times speed. False: she cannot. */
   sailTo(region: RegionId): boolean;
@@ -435,6 +440,7 @@ export function createVoyage(session: VoyageSession): Voyage {
     },
     steer: 0,
     brailed: false,
+    watched: true,
     hintOnce(key, times) {
       const h = (state().hints ??= {});
       if ((h[key] ?? 0) >= times) return false;
@@ -604,7 +610,7 @@ export function createVoyage(session: VoyageSession): Voyage {
         lastRegion = here;
         inkHere();
       }
-      if (atHelm || course !== null) follow();
+      if (atHelm || (course !== null && v.watched)) follow();
     },
     dispose() {
       offFocus();
