@@ -186,8 +186,9 @@ const view = createTownView(canvas, {
 });
 // The empire on the stage before life is made: its systems find it from their first frame.
 if (boot) attachEmpire(view.stage, boot.empire);
-let signals: TownSignals = createSignals(start.world.seed);
-applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
+// In Empire the clock starts from the empire's calendar and nobody holds it (design 9.4).
+let signals: TownSignals = boot ? empireSignals(start.world.seed, { at: boot.empire.state.calendar, winter: boot.empire.region.bounty === 'snow' }) : createSignals(start.world.seed);
+if (!boot) applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
 let life: LifeRuntime = createLife(view.stage, signals);
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
@@ -303,6 +304,13 @@ mischief.connect({
   amend: (edits) => spreading(() => game.amend(edits)),
 });
 
+/** The signals of an empire's region: its clock from the calendar, a Snow island's season held at winter. */
+function empireSignals(seed: number, start: { at: number; winter: boolean }): TownSignals {
+  const s = createSignals(seed, { at: start.at });
+  if (start.winter) s.holdSeason('winter');
+  return s;
+}
+
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */
 function open(next: GameStart): void {
   const holding = signals.holding;
@@ -312,10 +320,15 @@ function open(next: GameStart): void {
   // A new island must not wait out the old one's dressing interval and show its props meanwhile.
   lastDressed = -Infinity;
   pace.reset();
-  signals = createSignals(next.world.seed);
-  signals.hold(holding);
-  if (seasonHolding !== 'run') signals.holdSeason(seasonHolding);
-  if (weatherHolding !== 'auto') signals.holdWeather(weatherHolding);
+  if (session) {
+    // Empire: one calendar for every island, held by nobody.
+    signals = empireSignals(next.world.seed, session.clockStart());
+  } else {
+    signals = createSignals(next.world.seed);
+    signals.hold(holding);
+    if (seasonHolding !== 'run') signals.holdSeason(seasonHolding);
+    if (weatherHolding !== 'auto') signals.holdWeather(weatherHolding);
+  }
   life = createLife(view.stage, signals);
   game.restart(tiered(next));
 }
@@ -533,27 +546,28 @@ ui = createInterface(withEmpire({
     get holding() {
       return signals.holding;
     },
-    hold: (mode) => signals.hold(mode),
+    // In Empire the calendar is the empire's (design 9.4): these do nothing there, and the interface hides them.
+    hold: (mode) => void (session || signals.hold(mode)),
     get phase() {
       return signals.time.phase;
     },
-    glide: (mode) => signals.glideTime(mode),
-    scrub: (phase) => signals.scrubTime(phase),
+    glide: (mode) => void (session || signals.glideTime(mode)),
+    scrub: (phase) => void (session || signals.scrubTime(phase)),
   },
   seasons: {
     get seasonHolding() {
       return signals.seasonHolding;
     },
-    holdSeason: (mode) => signals.holdSeason(mode),
+    holdSeason: (mode) => void (session || signals.holdSeason(mode)),
     get year() {
       return signals.season.year;
     },
-    glideSeason: (mode) => signals.glideSeason(mode),
-    scrubYear: (year) => signals.scrubYear(year),
+    glideSeason: (mode) => void (session || signals.glideSeason(mode)),
+    scrubYear: (year) => void (session || signals.scrubYear(year)),
     get weatherHolding() {
       return signals.weatherHolding;
     },
-    holdWeather: (mode) => signals.holdWeather(mode),
+    holdWeather: (mode) => void (session || signals.holdWeather(mode)),
   },
   renderNow: render,
   homeCamera,

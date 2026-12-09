@@ -95,6 +95,11 @@ export interface SessionDriver extends EmpireSession {
   dispose(): void;
   /** Who holds the builder's camera (holdCamera), or null: the player. */
   readonly cameraHeldBy: string | null;
+  /**
+   * Where the town's clock starts on the focus region (design 9.4): the empire's calendar now, in
+   * seconds, and whether the season is held at winter (a Snow island).
+   */
+  clockStart(): { at: number; winter: boolean };
 }
 
 const regionCorner = (id: RegionId): [number, number] => [(id % SEA_REGIONS) * REGION, Math.floor(id / SEA_REGIONS) * REGION];
@@ -113,6 +118,9 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
   const frames = new Set<(dt: number, real: number) => void>();
   const unsubscribe: (() => void)[] = [];
   let play = empire.state.play;
+  /** The calendar runs with play time (both only while the game is visible): it is this far ahead of it. */
+  const calendarLead = empire.state.calendar - empire.state.play;
+  const calendar = (): number => Math.max(0, play + calendarLead);
   let heldBy: string | null = null;
   let disposed = false;
 
@@ -162,6 +170,9 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
     },
     get cameraHeldBy() {
       return heldBy;
+    },
+    clockStart() {
+      return { at: calendar(), winter: empire.region.bounty === 'snow' };
     },
     save() {
       // Saving (the ledger's store) comes in the next unit.
