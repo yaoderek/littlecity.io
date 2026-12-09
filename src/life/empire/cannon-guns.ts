@@ -48,10 +48,11 @@ const MIST: readonly SpawnSpec[] = [0, 1, 2, 3].map((look) => ({ actor: 'puff', 
 
 /** How fast a gun swings round (radians a second) and rises (for the player's aim). */
 const SLEW = 1.4;
-/** Seconds a gunner is given to reach the gun before another is sent (or it is served from inside). */
-const MUSTER_GIVE_UP = 25;
-/** Seconds before another gunner is sent to a gun whose gunner ran from the raiders. */
-const RETRY_AFTER_FLIGHT = 12;
+/**
+ * A gun laid on a ship has its gunner within ten seconds (design 7, Derek 2026-12-09): one sent who has not
+ * reached it after CREW_WITHIN seconds is replaced by one called out of the door nearest the gun, a few steps off.
+ */
+const CREW_WITHIN = 5;
 
 export interface GunState {
   readonly gun: Gun;
@@ -67,8 +68,10 @@ export interface GunState {
   /** Its gunner, on the way or at the gun; and whether somebody is serving it now. */
   crew: Person | null;
   manned: boolean;
-  /** Seconds since a gunner was last sent (NaN: none sent yet; below 0 after one was chased off). */
+  /** Seconds it has been laid on a ship with nobody at it (NaN: not laid). */
   mustered: number;
+  /** This round of mustering has called somebody out of the nearest door already. */
+  calledOut?: boolean;
   /** The gunner went in at the door of the building the gun stands on, to come out on top (a tower, a keep, a lighthouse). */
   climb: boolean;
   /** The gunner drawn standing on top beside the gun, once they have gone in below. */
@@ -136,6 +139,10 @@ export function gunCap(): number {
 const CREW_CHAIN: Chain = { id: 'cannon', sync() {}, offer: () => null, keeps: () => true };
 
 export class CannonBattery implements Battery {
+  /** The town's crewed shots this stage: fired, seeded to hit, and that hit a hull (the console, the playtest). */
+  readonly tally = { shots: 0, rolled: 0, hits: 0 };
+  /** When (in its `mustered` seconds) a gun next looks for a gunner. */
+  private readonly nextTry = new WeakMap<GunState, number>();
   readonly guns = new Map<CellKey, GunState>();
   onLand: Battery['onLand'] = null;
   private shape: ShapePlan | null = null;
@@ -354,30 +361,116 @@ export class CannonBattery implements Battery {
 
   // ────────────────────────────────────────────────────────────── crew ──
 
-  /** A gunner for a laid gun: the nearest working resident who can walk to the square behind it. */
+  /**
+   * A gun laid on a ship is crewed within CREW_WITHIN seconds (design 7): the resident with the shortest way to
+   * the square behind it runs there (or, for a gun on top of a building, in at its door and up). If nobody has
+   * reached it by then, a resident steps out of the door of the building nearest the gun (not their own home)
+   * and runs to it. Only a gun with no building anywhere to call from fires with nobody at it.
+   */
   private muster(g: GunState, board: Board | null, dt: number): void {
-    if (g.manned && g.crew && this.atGun(g)) return;
-    if (g.manned && !g.crew && !g.unseen) return;
-    if (g.crew && !this.atGun(g) && !this.onTheWay(g)) {
-      // Sent elsewhere (running from raiders): another will come, once they have had time to pass.
-      g.crew = null;
-      g.manned = false;
-      g.mustered = -RETRY_AFTER_FLIGHT;
+    // A gunner standing to it serves it (whatever became of the step that brought them).
+    if (!g.manned && g.crew && this.atGun(g)) {
+      g.manned = true;
+      g.reload = Math.max(g.reload, 1);
     }
-    if (!Number.isNaN(g.mustered)) g.mustered += dt;
-    if (g.crew) {
-      if (g.mustered > MUSTER_GIVE_UP) this.standDown(g);
+    if (g.manned && (g.unseen || (g.crew && this.atGun(g)) || !g.crew)) {
+      g.mustered = 0;
+      g.calledOut = false;
+      this.nextTry.delete(g);
       return;
     }
-    if (!Number.isNaN(g.mustered) && g.mustered < CANNON.muster * 2) return;
-    g.mustered = 0;
+    // Seconds this gun has been laid on a ship with nobody at it.
+    g.mustered = (Number.isNaN(g.mustered) ? 0 : g.mustered) + dt;
+    if (g.crew && !this.atGun(g) && !this.onTheWay(g)) {
+      // Sent elsewhere on the way (running from raiders): another is sent at once.
+      g.crew = null;
+      g.manned = false;
+      g.calledOut = false;
+    }
     if (!board) return;
-    const face = headingTo(g.gun, g.target!.v.x, g.target!.v.z);
-    // Beside the gun, on the same level: walk there.
+    const late = g.mustered > CREW_WITHIN;
+    if (g.crew) {
+      // On the way. Too long: called off, and one is called out of the nearest door instead (once a round);
+      // not one already inside going up to a gun on a roof, or nearly there.
+      const nearly = g.climb || Math.hypot(g.crew.x - g.gun.x, g.crew.z - g.gun.z) < 3;
+      if (!late || g.calledOut || nearly) {
+        if (g.mustered > CREW_WITHIN * 2.5) this.standDown(g);
+        return;
+      }
+      const runner = g.crew;
+      g.crew = null;
+      if ((runner.goal?.errand?.tag ?? '').startsWith('cannon:')) {
+        board.drop(runner);
+        board.crowd.rethink(runner);
+      }
+    }
+    if ((this.nextTry.get(g) ?? 0) > g.mustered) return;
+    this.nextTry.set(g, g.mustered + 1);
+    if (late && !g.calledOut) {
+      g.calledOut = true;
+      if (this.callOut(g, board)) return;
+    }
+    if (!late || g.calledOut) {
+      if (this.send(g, board, this.nearestFree(board, g))) return;
+    }
+    // No building at all to call anybody from, or no way from the town to it: it fires with nobody at it.
+    const st = this.station(g, board);
+    if (late && !g.manned && ((board.nav?.doors.length ?? 0) === 0 || (!st.post && (st.below === undefined || st.door === null)))) {
+      g.manned = true;
+      g.unseen = true;
+      g.reload = Math.max(g.reload, 1);
+    }
+  }
+
+  /** Where a gunner goes for this gun: the square behind it, or (a gun on top of a building) in at its door. */
+  private station(g: GunState, board: Board): { post: { cell: CellKey; spot: { x: number; z: number } } | null; below: StructureId | undefined; door: CellKey | null } {
     const post = this.post(g, board);
-    const near = post ? this.gunner(board, post.cell) : null;
-    if (post && near?.p) {
-      const who = near.p;
+    const below = this.shape?.structureAt.get(g.gun.cell - 4096);
+    const doors = below !== undefined && board.nav ? usableDoors(board.nav, below) : [];
+    const door = doors[0] ? board.nav!.nodes[doors[0].node]!.cell : null;
+    return { post, below, door };
+  }
+
+  /** The resident free to go with the shortest way to the gun's station (by the walk, not as the crow flies). */
+  private nearestFree(board: Board, g: GunState): Person | null {
+    const { post, door } = this.station(g, board);
+    const to = post?.cell ?? door;
+    if (to === null || to === undefined) return null;
+    const cx = keyX(to) + 0.5, cz = keyZ(to) + 0.5;
+    const near: { p: Person; d: number }[] = [];
+    for (const p of board.crowd.people) {
+      if (!this.free(board, p)) continue;
+      const d = Math.hypot(p.x - cx, p.z - cz);
+      if (d < 26) near.push({ p, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    let best: Person | null = null, bw = 60;
+    for (const { p } of near.slice(0, 8)) {
+      const w = board.walk(p.cell, to);
+      if (w < bw) [best, bw] = [p, w];
+    }
+    return best;
+  }
+
+  /** Free to be sent to a gun: a working resident out and about, or at home; not on a raid's errand or another chain's. */
+  private free(board: Board, p: Person): boolean {
+    const home = p.mode === 'home';
+    if (!canWork(p)) return false;
+    // Indoors (sheltering from the raid or at their own fireside): always free to be called to a gun, whatever
+    // plan brought them in.
+    if (home) return board.claimedBy(p)?.id !== 'cannon';
+    if (!p.visible || (p.mode !== 'walk' && p.mode !== 'linger')) return false;
+    const tag = p.goal?.errand?.tag ?? '';
+    if (tag.startsWith('fire:') || tag.startsWith('flee:') || tag.startsWith('chase:') || tag.startsWith('cannon:')) return false;
+    return !board.busy(p);
+  }
+
+  /** Sends `who` to the gun (to its square, or in and up). False if there is no way. */
+  private send(g: GunState, board: Board, who: Person | null): boolean {
+    if (!who) return false;
+    const face = headingTo(g.gun, g.target!.v.x, g.target!.v.z);
+    const { post, below } = this.station(g, board);
+    if (post) {
       this.enlist(g, who, false);
       board.assign(who, {
         chain: CREW_CHAIN,
@@ -391,34 +484,47 @@ export class CannonBattery implements Battery {
         ],
         fail: () => this.lost(g, who),
       });
-      return;
+      return true;
     }
-    // On top of a building (a tower, a keep, a lighthouse): in at its door, and up to the gun.
-    const below = this.shape?.structureAt.get(g.gun.cell - 4096);
-    const doors = below !== undefined && board.nav ? usableDoors(board.nav, below) : [];
-    const door = doors[0] ? board.nav!.nodes[doors[0].node]!.cell : null;
-    const climber = door !== null ? this.gunner(board, door) : null;
-    if (below !== undefined && door !== null && climber?.p) {
-      const who = climber.p;
-      const step = board.stepIn(below, { linger: 1e4, brisk: true, pose: 'stand', tag: 'cannon:climb', done: () => {
-        // Up the stairs inside: on top in a few seconds.
-        g.climb = true;
-        g.reload = Math.max(g.reload, CLIMB_SECONDS + 1);
-        g.up = new TopGunner(this.stage, who, g, CLIMB_SECONDS);
-      } });
-      if (step) {
-        this.enlist(g, who, true);
-        board.assign(who, { chain: CREW_CHAIN, at: 0, steps: [step], fail: () => this.lost(g, who) });
-        return;
-      }
+    if (below === undefined) return false;
+    const step = board.stepIn(below, { linger: 1e4, brisk: true, pose: 'stand', tag: 'cannon:climb', done: () => {
+      // Up the stairs inside: on top in a few seconds.
+      g.climb = true;
+      g.reload = Math.max(g.reload, CLIMB_SECONDS + 1);
+      g.up = new TopGunner(this.stage, who, g, CLIMB_SECONDS);
+    } });
+    if (!step) return false;
+    this.enlist(g, who, true);
+    board.assign(who, { chain: CREW_CHAIN, at: 0, steps: [step], fail: () => this.lost(g, who) });
+    return true;
+  }
+
+  /** Somebody at home steps out of the door nearest the gun (whosever building it is) and runs to it. */
+  private callOut(g: GunState, board: Board): boolean {
+    const nav = board.nav;
+    if (!nav || nav.doors.length === 0) return false;
+    const { post, door: up } = this.station(g, board);
+    const to = post?.cell ?? up;
+    if (to === null || to === undefined) return false;
+    const tx = keyX(to) + 0.5, tz = keyZ(to) + 0.5;
+    const doors = nav.doors
+      .filter((d) => d.node >= 0)
+      .map((d) => ({ d, c: nav.nodes[d.node]!.cell }))
+      .sort((a, b) => Math.hypot(keyX(a.c) + 0.5 - tx, keyZ(a.c) + 0.5 - tz) - Math.hypot(keyX(b.c) + 0.5 - tx, keyZ(b.c) + 0.5 - tz))
+      .slice(0, 6);
+    const at = doors.find((x) => board.walk(x.c, to) < 60);
+    if (!at) return false;
+    // Somebody indoors anywhere in town (sheltering, at home, visiting): out at that door.
+    const inside = board.crowd.people.find((p) => (p.mode === 'home' || p.mode === 'visit') && canWork(p) && board.claimedBy(p)?.id !== 'cannon');
+    if (inside && board.crowd.emerge(inside, at.d)) return this.send(g, board, inside);
+    // Nobody indoors: the nearest grown-up out of doors who is not already at a gun, running or not.
+    let best: Person | null = null, bd = Infinity;
+    for (const p of board.crowd.people) {
+      if (!canWork(p) || !p.visible || (p.goal?.errand?.tag ?? '').startsWith('cannon:') || board.claimedBy(p)?.id === 'cannon') continue;
+      const d = Math.hypot(p.x - g.gun.x, p.z - g.gun.z);
+      if (d < bd && board.walk(p.cell, to) < 60) [best, bd] = [p, d];
     }
-    // Truly no way to it (no square beside it anybody can reach, no door below): it fires with nobody at it.
-    const nobody = (!post || near?.reachable === false) && (door === null || climber?.reachable === false);
-    if (nobody && !g.manned) {
-      g.manned = true;
-      g.unseen = true;
-      g.reload = Math.max(g.reload, CANNON.muster);
-    }
+    return this.send(g, board, best);
   }
 
   private enlist(g: GunState, who: Person, climbing: boolean): void {
@@ -455,36 +561,33 @@ export class CannonBattery implements Battery {
     if (!nav) return null;
     const x = keyX(g.gun.cell), y = keyY(g.gun.cell), z = keyZ(g.gun.cell);
     const bx = -Math.sin(g.gun.rest), bz = Math.cos(g.gun.rest);
-    let best: CellKey | null = null, score = -Infinity, sx = 0, sz = 0;
+    const cands: { c: CellKey; s: number; dx: number; dz: number }[] = [];
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
       const c = key(x + dx, y, z + dz);
-      if (!nav.nodeAt.has(c)) continue;
-      const s = (dx * bx + dz * bz) / Math.hypot(dx, dz);
-      if (s > score) [best, score, sx, sz] = [c, s, dx, dz];
+      if (nav.nodeAt.has(c)) cands.push({ c, s: (dx * bx + dz * bz) / Math.hypot(dx, dz), dx, dz });
     }
-    if (best === null) return null;
-    const cx = keyX(best) + 0.5, cz = keyZ(best) + 0.5;
-    return { cell: best, spot: { x: cx - sx * 0.22, z: cz - sz * 0.22 } };
+    cands.sort((a, b) => b.s - a.s);
+    // The square most nearly behind the gun that the town can walk to (from the door nearest the gun): a square
+    // cut off from the streets (the beach below a cliff) would keep its gunner running for ever.
+    const from = this.nearestDoorCell(board, g.gun.x, g.gun.z);
+    const best = cands.find((k) => from === null || board.walk(from, k.c) < 80);
+    if (!best) return null;
+    const cx = keyX(best.c) + 0.5, cz = keyZ(best.c) + 0.5;
+    return { cell: best.c, spot: { x: cx - best.dx * 0.22, z: cz - best.dz * 0.22 } };
   }
 
-  /** The nearest working resident who can walk to `cell`; `reachable` false when people were near but none could. */
-  private gunner(board: Board, cell: CellKey): { p: Person | null; reachable: boolean } {
-    const cx = keyX(cell) + 0.5, cz = keyZ(cell) + 0.5;
-    const near: { p: Person; d: number }[] = [];
-    for (const p of board.crowd.people) {
-      // Out and about, or at home (they come out of their door and run to the gun).
-      const home = p.mode === 'home';
-      if (!canWork(p) || (!home && !p.visible) || (!home && p.mode !== 'walk' && p.mode !== 'linger')) continue;
-      const tag = p.goal?.errand?.tag ?? '';
-      if (tag.startsWith('fire:') || tag.startsWith('flee:') || tag.startsWith('chase:') || tag.startsWith('cannon:')) continue;
-      // On some chain's errand or held as its hands (a market's trader, a gun's crew already sent): not free.
-      if (board.busy(p)) continue;
-      const d = Math.hypot(p.x - cx, p.z - cz);
-      if (d < 22) near.push({ p, d });
+  /** The doorstep nearest a point (any building's), or null when the town has no doors. */
+  private nearestDoorCell(board: Board, x: number, z: number): CellKey | null {
+    const nav = board.nav;
+    if (!nav) return null;
+    let best: CellKey | null = null, bd = Infinity;
+    for (const d of nav.doors) {
+      if (d.node < 0) continue;
+      const c = nav.nodes[d.node]!.cell;
+      const dd = Math.hypot(keyX(c) + 0.5 - x, keyZ(c) + 0.5 - z);
+      if (dd < bd) [best, bd] = [c, dd];
     }
-    near.sort((a, b) => a.d - b.d);
-    for (const { p } of near.slice(0, 4)) if (board.walk(p.cell, cell) < 60) return { p, reachable: true };
-    return { p: null, reachable: near.length === 0 };
+    return best;
   }
 
   /** The gun's crew stands down: the gunner goes about their day. */
@@ -494,6 +597,8 @@ export class CannonBattery implements Battery {
     g.manned = false;
     g.unseen = false;
     g.mustered = NaN;
+    g.calledOut = false;
+    this.nextTry.delete(g);
     g.up?.down();
     const board = raidsOf(this.stage).board;
     if (p && board && (p.goal?.errand?.tag ?? '').startsWith('cannon:')) {
@@ -620,6 +725,8 @@ export class CannonBattery implements Battery {
     } else {
       const t = g.target!;
       const shot = crewShot(this.seed, g.gun, n);
+      this.tally.shots++;
+      if (shot.hit) this.tally.rolled++;
       const d = distTo(g.gun, t.v.x, t.v.z);
       const ux = Math.sin(g.heading), uz = -Math.cos(g.heading);
       const to: [number, number, number] = shot.hit ? [t.v.x, SEA_Y + 0.35, t.v.z] : [t.v.x + ux * shot.short - uz * shot.wide, SEA_Y, t.v.z + uz * shot.short + ux * shot.wide];
@@ -680,7 +787,11 @@ export class CannonBattery implements Battery {
           break;
         }
       }
-    } else if (b.hit && b.target) hit = hitLongship(b.target.raid, b.target.v) || true;
+    } else if (b.hit && b.target) {
+      const counted = hitLongship(b.target.raid, b.target.v);
+      if (counted) this.tally.hits++;
+      hit = true;
+    }
     const fx = fxOf(this.stage);
     if (hit) {
       sound(this.stage, { type: 'hit', x, y, z });

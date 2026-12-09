@@ -13,7 +13,9 @@ import type { Vessel } from '@/life/raid/vessel';
 /** One cannon ball strikes this vessel of the raid. True when it did anything (it was afloat and not yet broken). */
 export function hitLongship(raid: Raid, v: Vessel): boolean {
   if (raid.ended || v.hurt >= 3 || v.sink > 0.3) return false;
-  if (raid.gold) return raid.cannonHit(v.x, v.z);
+  // On this very hull: not on whatever lies nearest the point (a raid's rowing boat drawn up beside a beached
+  // longship took the longship's hits).
+  if (raid.gold) return raid.hitVessel(v);
   const next = (v.hurt + 1) as 1 | 2 | 3;
   // A blast centred on the hull's middle reaching nothing beyond it: d < 0 only on this hull.
   const on = 0.01, off = -99;

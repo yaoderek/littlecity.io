@@ -151,8 +151,9 @@ test(
 test('in Empire a ball is one hit on the hull (the town owner\'s count by rank); a raid with no gold takes a drawn stage', () => {
   const calls: [number, number][] = [];
   const v = { x: 30, z: 20, hurt: 0, sink: 0 } as unknown as Vessel;
-  const gold = { ended: false, gold: {}, cannonHit: (x: number, z: number) => (calls.push([x, z]), true) } as unknown as Raid;
+  const gold = { ended: false, gold: {}, hitVessel: (on: Vessel) => (calls.push([on.x, on.z]), true) } as unknown as Raid;
   expect(hitLongship(gold, v)).toBe(true);
+  // On that very hull (not whatever lies nearest the point: a rowing boat beside it).
   expect(calls).toEqual([[30, 20]]);
   const sunk = { ...v, hurt: 3 } as Vessel;
   expect(hitLongship(gold, sunk)).toBe(false);
