@@ -75,3 +75,38 @@ game. Animals, birds and fish in katakana.
 | Fish | スプラット、ニシン、サバ、カレイ、タイ、スケトウダラ、ホウボウ、スズキ、アナゴ、タラ、マトウダイ、オヒョウ |
 | Reel in / cast / float | 巻く / 投げる / うき |
 | Mow / scythe / stook | 刈る / 鎌 / 麦わら積み |
+
+## 한국어 (ko)
+
+Sentences in 해요체, buttons as "…하기" or a noun, as the rest of the game.
+Rank lines avoid a particle after `{rank}` ("{rank} 승급 조건:", "{rank} 달성!").
+Every kind of isle is 섬, rocks are 바위.
+
+| English | 한국어 |
+|---|---|
+| Empire / Free build | 제국 / 자유 건설 |
+| Start an empire / Back to your empire | 제국 시작하기 / 내 제국으로 돌아가기 |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | 상륙지, 개척촌, 촌락, 마을, 도시, 수도 |
+| The town asks | 마을의 부탁 |
+| Powers | 능력 |
+| Coins | 코인 |
+| Blocks (the stock) | 블록 |
+| Flag / plant the Flag | 깃발 / 깃발을 꽂다 |
+| Cannon / man the cannon | 대포 / 직접 대포 쏘기 |
+| Raiders / longship | 약탈자 / 롱십 |
+| Gift ship | 선물 배 |
+| Settlers / crates | 정착민 / 상자 |
+| Purse | 돈주머니 |
+| Harbour chest | 항구 금고 |
+| Pier (the fisher's) / quay | 어부의 잔교 / 선창 |
+| Cog / galleon / the slip / lay a keel | 코그선 / 갈레온선 / 선대 / 용골 놓기 |
+| Take the helm / sails furled, half, full | 키 잡기 / 돛 접음, 돛 절반, 돛 활짝 |
+| Away {n} hours | {n}시간 동안 자리 비움 |
+| Skerry | 암초 |
+| Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 숲, 기름진 들판, 풍요로운 어장, 대리석 채석장, 오래된 유적, 일 년 내내 눈, 이국의 항구, 약탈자 소굴 |
+| Island suffixes: Isle/Island/Holm/Key, Rock, Shoals | 섬, 바위, 여울·모래톱 |
+| Great / Little (pairs) | 큰… / 작은… |
+| Home (the first island) | 고향 |
+| Fish | 스프랫, 청어, 고등어, 가자미, 도미, 명태, 성대, 농어, 붕장어, 대구, 달고기, 큰넙치 |
+| Reel in / cast / float | 감다 / 던지다 / 찌 |
+| Mow / scythe / stook | 베다 / 낫 / 낟가리 |
