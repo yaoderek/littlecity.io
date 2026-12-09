@@ -9,10 +9,12 @@
 import { SEA_Y } from '@/core/grid';
 import type { SeaPos } from '../api';
 import { createFishing } from './fishing';
+import { createHarvest } from './harvest';
 import { createJobFrame, type FrameSession, type JobFrame, type JobFrameHost } from './frame';
 
 export type { JobFrame, JobFrameHost } from './frame';
 export type { FishingTarget } from './fishing';
+export type { HarvestTarget } from './harvest';
 
 export interface EmpireJobsHost extends JobFrameHost {
   session: FrameSession & { toRender?(p: SeaPos): [number, number] };
@@ -43,9 +45,11 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
   const fishing = createFishing({ stage: host.view.stage, size, phone, openSea: () => (host.view as { sea?: unknown }).sea !== undefined });
   // (The session opens view.sea whenever an empire is played on a view that has one: CONTRACTS 3.2.)
   frame.register(fishing);
+  const harvest = createHarvest({ stage: host.view.stage, size });
+  frame.register(harvest);
   return {
     frame,
-    debug: () => ({ fishing: fishing.debug(), eye: host.view.getEyeCamera() }),
+    debug: () => ({ fishing: fishing.debug(), harvest: harvest.debug(), eye: host.view.getEyeCamera() }),
     startFishingAt(sea, heading = 0, deck = 0.3) {
       const [x, z] = host.session.toRender?.(sea) ?? [sea.sx, sea.sz];
       // CameraPose.yaw looks along (−sin, −cos); a person's heading along (sin, cos).

@@ -13,6 +13,8 @@ import { crowdOf } from '@/life/doors/table';
 import type { TownView } from '@/render/api';
 import { createEmpireJobs } from '../index';
 import { isFishing } from '../fishing';
+import { harvestHandOf } from '../harvest';
+import { livingTownOf } from '@/life/people/reach';
 import { fakeEmpire } from '../testing';
 import type { FrameSession } from '../frame';
 
@@ -62,6 +64,11 @@ const begin = (): void => {
   if (job === 'fishing') {
     const fisher = crowd?.people.find(isFishing);
     if (fisher && jobs.frame.start('fishing', { at: 'pier', person: fisher })) return;
+  }
+  if (job === 'harvest') {
+    const board = livingTownOf(view.stage)?.town.board;
+    const hand = board && crowd?.people.find((p) => harvestHandOf(board, p) !== null);
+    if (hand && jobs.frame.start('harvest', { person: hand })) return;
   }
   if (job !== 'none') setTimeout(begin, 400);
 };

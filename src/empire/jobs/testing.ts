@@ -1,7 +1,7 @@
 // A stand-in empire for the jobs' tests and the debug address (./dev/play.ts), until the session runs a
 // real one: an EmpireStage that keeps coins, counts jobs done and remembers what was paid.
 
-import { REGION, HOME, type Bounty, type ChartRegion, type EmpireEvents, type EmpireStage, type EmpireState, type JobId, type LumpReason, type StockId } from '../api';
+import { HOME, type Bounty, type ChartRegion, type EmpireEvents, type EmpireStage, type EmpireState, type JobId, type LumpReason, type StockId } from '../api';
 
 export interface FakeEmpire extends EmpireStage {
   paid: { coins: number; why: LumpReason; at: number | null }[];
@@ -91,6 +91,5 @@ export function fakeEmpire(seed = 7, bounty: Bounty = 'island'): FakeEmpire {
       state.calendar = seconds;
     },
   };
-  void REGION;
   return fake;
 }
