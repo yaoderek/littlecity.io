@@ -62,6 +62,35 @@ export function drawFlag(b: MeshBuilder, look: FlagLook): void {
     const top = H - 0.06;
     banner(b, top - FLAG.hoist, FLAG.hoist, FLAG.fly, field, band, wob);
   });
+  if (look.raiders) watchFire(b, wob);
+}
+
+/**
+ * The raiders' watch fire beside their banner: an iron cresset on a tarred post, heaped with coals under a
+ * tall flame (the glow pattern: it lights up at dusk and burns through the night, so the nest shows across the
+ * dark sea). Opposite the banner's fly, so the cloth never hangs in it.
+ */
+function watchFire(b: MeshBuilder, wob: number): void {
+  // Big enough to read from the sea: a post as tall as a person and a half, a wide basket, a tall flame.
+  b.at(translation(-0.26, 0, 0.22), () => {
+    b.with({ color: RAIDERS.staff, pattern: PATTERN.none, ink: 'fire-post' }, () => {
+      b.lathe([[0.04, 0], [0.03, 0.9], [0, 0.9]], { segments: 6 });
+    });
+    b.with({ color: RAIDERS.head, pattern: PATTERN.metal, ink: 'cresset' }, () => {
+      b.at(translation(0, 0.86, 0), () => b.lathe([[0.03, 0], [0.17, 0.07], [0.2, 0.17], [0.18, 0.17]], { segments: 10 }));
+    });
+    b.with({ color: PALETTE.red, pattern: PATTERN.glow, ink: 'coals' }, () => {
+      b.at(translation(0, 1.02, 0), () => b.lathe([[0.18, 0], [0.09, 0.05], [0, 0.07]], { segments: 10 }));
+    });
+    b.with({ color: PALETTE.yellow, pattern: PATTERN.glow, ink: 'coals', sway: 0.6 }, () => {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + wob * 3;
+        const r = i === 0 ? 0 : 0.085;
+        const tall = i === 0 ? 0.5 : 0.26 + ((i * 37 + Math.round(wob * 100)) % 10) * 0.012;
+        b.at(translation(Math.cos(a) * r, 1.05, Math.sin(a) * r), () => b.lathe([[i === 0 ? 0.09 : 0.055, 0], [0, tall]], { segments: 6, capBottom: true }));
+      }
+    });
+  });
 }
 
 /**
