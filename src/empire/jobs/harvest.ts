@@ -27,13 +27,14 @@ import type { FrameInput } from './input';
 import { createMower, SQUARE_PAY, squarePay, standingEdge, stepMower, swingPhase, type Mower } from './mower';
 import { paidThisYear, recordHarvest } from './record';
 import { createJobSound, type JobSound } from './sound';
+import { createNearWheat, STRIP_CAP } from './stalks';
 
 /** Mow a field: the farmhand whose work it is (their field is found from them), or a field by its id. */
 export type HarvestTarget = { person: Person } | { field: string; x: number; z: number };
 
 /** A farmhand's eye: a tall one, so the field's top is seen stretching away over the ears of the wheat. */
 const EYE_HEIGHT = 0.47;
-const PITCH = { least: -70, most: 20, start: -17 } as const;
+const PITCH = { least: -70, most: 20, start: -30 } as const;
 /** Walking pace (squares a second) and the stick's turn (degrees a second, on a touch screen). */
 const WALK = 1.15;
 const TURN = 110;
@@ -94,6 +95,10 @@ interface Critter {
 export interface HarvestHost {
   stage: LifeStage;
   size(): { w: number; h: number };
+  /** A small window (a phone): fewer stalks. */
+  phone?(): boolean;
+  /** The quality governor is at one of its rough levels: the thin stalks, fewer of them. */
+  rough?(): boolean;
 }
 
 export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug(): unknown } {
@@ -113,6 +118,11 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
   let seed = 0;
   let flushes = 0;
   let snath: InstanceHandle | null = null;
+  const wheat = createNearWheat({
+    stage,
+    cap: () => (host.rough?.() ? STRIP_CAP.rough : host.phone?.() ? STRIP_CAP.phone : STRIP_CAP.desktop),
+    thin: () => host.rough?.() === true,
+  });
   let blade: InstanceHandle | null = null;
   const stalks: { h: InstanceHandle; x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; t: number }[] = [];
   const critters: Critter[] = [];
@@ -291,8 +301,8 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     const hands: V3 = [hx, eye.y - 0.17 - s * 0.03, hz];
     // The heel sweeps the mown strip between the mower and the standing edge, its point into the wheat.
     const [kx, kz] = around(angle, 0.0, 0.36);
-    // At the height of the ears (a scythe cuts low, but this is the height it is seen cutting at).
-    const heel: V3 = [kx, ground + 0.21, kz];
+    // Low through the stalks, where a scythe cuts.
+    const heel: V3 = [kx, ground + 0.045, kz];
     snath?.setMatrix(stretch(heel, hands, 0.0075, m));
     // The blade: from the heel out along the way it sweeps (to the left), flat over the stubble.
     // The way the heel moves as the swing goes round to the left: the blade leads, along it.
@@ -503,6 +513,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
         else s.h.setMatrix(fly(s.x, s.y, s.z, s.spin * s.t, s.spin * s.t * 1.3, s.spin * s.t * 0.7, 0.6));
       }
       moveCritters(dt);
+      wheat.update(dt, { x: eye.x, z: eye.z, rightX: Math.cos(eye.yaw * DEG), rightZ: -Math.sin(eye.yaw * DEG) }, field, cells);
       kick = Math.max(0, kick - dt * 4);
       pose();
       drawScythe();
@@ -513,6 +524,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       }
     },
     end() {
+      wheat.dispose(field);
       if (board && field) holdField(board, field, false);
       if (field) for (const h of field.hands) if (h) setAside(stage, h, false);
       if (person) setAside(stage, person, false);
@@ -527,7 +539,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       empire = null;
     },
     debug() {
-      return field && mower ? { field: field.id, eye: { ...eye }, strokes: mower.strokes, mown, standing: standing(field, [...cells]), cut: [...field.cut], reach: inReach(), cells: [...cells] } : null;
+      return field && mower ? { field: field.id, eye: { ...eye }, strokes: mower.strokes, mown, standing: standing(field, [...cells]), cut: [...field.cut], reach: inReach(), cells: [...cells], strips: wheat.drawn } : null;
     },
   };
   return job;

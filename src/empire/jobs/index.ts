@@ -49,7 +49,11 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
   const fishing = createFishing({ stage: host.view.stage, size, phone, openSea: () => (host.view as { sea?: unknown }).sea !== undefined });
   // (The session opens view.sea whenever an empire is played on a view that has one: CONTRACTS 3.2.)
   frame.register(fishing);
-  const harvest = createHarvest({ stage: host.view.stage, size });
+  const rough = (): boolean => {
+    const q = host.view.quality?.();
+    return q !== undefined && q.levels[q.level]?.rough === true;
+  };
+  const harvest = createHarvest({ stage: host.view.stage, size, phone, rough });
   frame.register(harvest);
   // The pieces owner's cannon (started from the hand over a gun in a raid); the helm is registered by the sea.
   frame.register(createCannonJob() as never);
