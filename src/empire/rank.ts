@@ -3,7 +3,7 @@
 
 import type { EarnerKind, EmpireState, Rank, StockId } from './api';
 import { addStock } from './state';
-import { CAPITAL_ISLANDS, LAND_FROM, PIECE_FROM, RANKS, STOCK_FROM } from './tuning';
+import { CAPITAL_ISLANDS, CAPITAL_VILLAGES, LAND_FROM, PIECE_FROM, RANKS, STOCK_FROM } from './tuning';
 
 /** What the rank test reads of the town (the home island's; for Capital, the empire's). */
 export interface RankFacts {
@@ -24,6 +24,15 @@ export interface RankFacts {
   launchedShip: boolean;
   /** A container port anywhere in the empire. */
   port: boolean;
+  /** Settled islands besides home that are villages in their own right (villageOf). */
+  villages?: number;
+  /** A galleon of the player's has been launched. */
+  galleon?: boolean;
+}
+
+/** Whether a region is a village in its own right (Capital, design 6.4): Village's people, a chapel, a shop and a wheat field on it. */
+export function villageOf(people: number, v: { chapel: boolean; shop: boolean; wheat: boolean } | undefined): boolean {
+  return !!v && people >= RANKS[2]!.people && v.chapel && v.shop && v.wheat;
 }
 
 /** One line of what a rank needs, for "The town asks" (the words are the interface's, through t()). */
@@ -56,7 +65,13 @@ export function rankNeeds(rank: Rank, f: RankFacts): RankNeed[] {
         yes('market-cross', !!f.props?.has('D37.market-cross')),
       ];
     case 5:
-      return [people, { id: 'islands', have: f.settled, want: CAPITAL_ISLANDS }, yes('port', f.port)];
+      return [
+        people,
+        { id: 'islands', have: f.settled, want: CAPITAL_ISLANDS },
+        { id: 'colonies-village', have: Math.min(CAPITAL_VILLAGES, f.villages ?? 0), want: CAPITAL_VILLAGES },
+        yes('galleon', !!f.galleon),
+        yes('port', f.port),
+      ];
   }
 }
 

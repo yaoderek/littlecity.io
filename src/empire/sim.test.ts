@@ -21,7 +21,7 @@ function early(r: SimResult): void {
 
 describe('pacing', () => {
   test.each(SEEDS)('three sittings a day, seed %i: Town on day 1, City on day 2–4 in 2.5–5 h, Capital on day 7–14; purses pay most after Town; a trader earns its keel back in 1.5–3 days', (seed) => {
-    const r = simulate(DAILY, { seed, days: 16 });
+    const r = simulate(DAILY, { seed, days: 20 });
     early(r);
     expect(minutes(r, 3), said(r)).toBeLessThanOrEqual(70);
     expect(day(r, 3), said(r)).toBeLessThan(1);

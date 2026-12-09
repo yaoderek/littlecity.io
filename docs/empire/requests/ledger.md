@@ -57,3 +57,11 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
   purse" request asks for half an hour of what that kind earns now. New ids for "The town asks": none.
 - **Events.** `built: { entry, at }` (declared in `empire.ts` by module augmentation): the empire's first of
   an almanac building, for the unlock moment.
+
+## Capital (design 6.4 as corrected): to the interface owner
+
+- Two new ids in `needs()` for Capital: **`colonies-village`** (`have` of `want` 3: settled islands besides
+  home that are villages in their own right: 35 people, a chapel, a shop and a wheat field on that island)
+  and **`galleon`** (0/1: a galleon of the player's launched). They need lines in `needWords`.
+- `RegionState.village?: { chapel, shop, wheat }` (optional, added by the Ledger): what the island held when
+  it was last the focus; `villageOf(people, village)` in `rank.ts` is the test.
