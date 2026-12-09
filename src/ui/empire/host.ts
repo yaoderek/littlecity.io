@@ -8,8 +8,6 @@
 import type { RegionId } from '@/empire/api';
 
 export interface EmpireSessionExtras {
-  /** "Copy this island to Free build" (design 9.2): the focus region into My towns as an ordinary town. Resolves to a line to show. */
-  copyToFreeBuild?(): Promise<string> | string;
   /** Names a settled island (its RegionState.name, design 8.3). */
   rename?(id: RegionId, name: string): void;
 }

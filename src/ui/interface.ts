@@ -573,10 +573,11 @@ export function createInterface(host: InterfaceHost): Interface {
             },
           }
         : {}),
-      ...(d?.copyToFreeBuild
+      ...(d?.copyToFree
         ? {
             copy() {
-              void Promise.resolve(d.copyToFreeBuild!()).then((line) => {
+              track('empire_copied');
+              void d.copyToFree!().then((line) => {
                 if (line) feedback.toast(line);
               });
             },

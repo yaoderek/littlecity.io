@@ -50,7 +50,7 @@
 //   empire_power        {power, coins}: a power used and paid for
 //   empire_keel         {kind: cog | galleon, coins}: a keel laid on a slip
 //   empire_returned     {hours, waiting}: back after 15 minutes or more away (the away line shown)
-//   empire_saved_file, empire_file_opened
+//   empire_saved_file, empire_file_opened, empire_copied (Copy this island to Free build)
 //   empire_job_played   {job, seconds, coins}: a job left (src/empire/jobs)
 //   empire_raid         {how: repelled | looted | sunk | cut, coins_lost}: a raid over (src/life/empire)
 //   empire_sailed, empire_island_found {bounty}, empire_settled {bounty} (src/empire/sea)

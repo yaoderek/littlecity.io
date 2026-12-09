@@ -8,8 +8,7 @@
   opens the address without `empire`. Please give `mode` from main.ts (and read `lc:mode` if you want
   "the last mode used opens next time", design 9.2). `saved` decides "Start an empire" or "Back to
   your empire"; without it the label is "Start an empire" unless an empire was played in this page.
-- **Copy this island to Free build** (design 9.2): the menu row appears once the session has
-  `copyToFreeBuild(): Promise<string> | string` (the line to show). Not in `SessionDriver` yet.
+- **Copy this island to Free build**: done, the menu calls `session.copyToFree()`.
 - **Naming a settled island** (design 8.3): the interface shows one line to name it when the focus
   region becomes settled, and calls `session.rename(id, name)` if the session has it (sets
   `RegionState.name`). Not in `SessionDriver` yet.
