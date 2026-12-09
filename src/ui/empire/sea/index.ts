@@ -217,8 +217,21 @@ export function startSea(host: SeaUiHost): SeaUi {
   wheel.addEventListener('click', () => void takeHelm());
   for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) wheel.addEventListener(type, stop);
 
-  // Tapping the ship itself takes the helm too.
+  // Tapping the ship itself takes the helm too: a real tap only (short, still, one finger), never the end of a
+  // pinch or a drag that happened to lift over her (zooming out near the boathouse took the helm).
+  const downs = new Map<number, { x: number; y: number; at: number }>();
+  let multi = false;
+  const onDown = (e: PointerEvent): void => {
+    downs.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now() });
+    if (downs.size > 1) multi = true;
+  };
+  const onCancel = (e: PointerEvent): void => void downs.delete(e.pointerId);
   const onTap = (e: PointerEvent): void => {
+    const d = downs.get(e.pointerId);
+    downs.delete(e.pointerId);
+    const wasMulti = multi;
+    if (downs.size === 0) multi = false;
+    if (!d || wasMulti || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || performance.now() - d.at > 600) return;
     if (frame.active || !voyage.flagshipHere() || session.empire.raid.on) return;
     const pose = voyage.renderPose();
     if (!pose) return;
@@ -226,7 +239,9 @@ export function startSea(host: SeaUiHost): SeaUi {
     const [sx, sy] = view.worldToScreen([pose.x, SEA_Y + 0.8, pose.z]);
     if (Math.hypot(e.clientX - r.left - sx, e.clientY - r.top - sy) < (touch ? 34 : 26)) takeHelm();
   };
+  view.canvas.addEventListener('pointerdown', onDown);
   view.canvas.addEventListener('pointerup', onTap);
+  view.canvas.addEventListener('pointercancel', onCancel);
 
   const landHere = (): void => {
     const l = voyage.land();
@@ -500,6 +515,8 @@ export function startSea(host: SeaUiHost): SeaUi {
       host.fly?.setSea(null);
       offFrame();
       for (const off of offs) off();
+      view.canvas.removeEventListener('pointerdown', onDown);
+      view.canvas.removeEventListener('pointercancel', onCancel);
       view.canvas.removeEventListener('pointerup', onTap);
       view.canvas.removeEventListener('pointerup', onChartTap);
       if (frame.active === 'helm') frame.leave();
