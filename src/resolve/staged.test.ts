@@ -6,7 +6,7 @@ import type { World } from '@/core/world';
 import { buildScenario, flatTerrain, TownBuilder } from '@/scenario';
 import { findScenario } from '@/scenario/discover';
 import { emptyWorld } from '@/world/world';
-import { resolveShape } from './index';
+import { dressingRules, resolveDressing, resolveShape } from './index';
 import { createStagedResolver, diffShapes } from './staged';
 
 const terrain = flatTerrain(8);
@@ -14,6 +14,27 @@ const start = new TownBuilder(emptyWorld(8), terrain).house(10, 10, { floors: 2,
 const add = (w: World, x: number, z: number): World => new TownBuilder(w, terrain).put('auto', x, z).world;
 
 describe('staged resolve', () => {
+  test('plans already worked out (Empire) are taken as they are; an edit before the first poll resolves as ever', () => {
+    const shape = resolveShape(start, terrain);
+    const ready = { shape, dressing: resolveDressing(shape), rules: dressingRules(shape) };
+    const r = createStagedResolver(terrain, {}, ready);
+    expect(r.shape).toBe(shape);
+    expect(r.update(start)).toBe(shape);
+    const first = r.poll();
+    expect(first?.shape).toBe(shape);
+    expect(first?.dressing).toBe(ready.dressing);
+    expect(r.poll()).toBeNull();
+    const w1 = add(start, 20, 20);
+    expect(r.update(w1).world).toBe(w1);
+    expect(r.poll()?.shape.world).toBe(w1);
+
+    const edited = createStagedResolver(terrain, {}, ready);
+    const s1 = edited.update(w1);
+    const d = edited.poll();
+    expect(d?.shape).toBe(s1);
+    expect(d?.dressing).not.toBe(ready.dressing);
+  });
+
   test('staged resolve drops stale dressing: the newest edit wins, nothing flickers back', () => {
     const r = createStagedResolver(terrain);
     expect(r.shape).toBeNull();

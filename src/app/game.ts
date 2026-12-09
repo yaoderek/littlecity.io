@@ -12,7 +12,7 @@
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
 import type { ResolveOptions } from '@/resolve/index';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import { createStagedResolver, type StagedResolver } from '@/resolve/staged';
+import { createStagedResolver, type ReadyPlans, type StagedResolver } from '@/resolve/staged';
 import { canRedo, canUndo, createHistory, pushHistory, redo, replacePresent, undo, type History } from '@/world/history';
 import { islandOf } from '@/terrain/land';
 import { applyEdit, applyEdits, canApply } from '@/world/world';
@@ -23,6 +23,11 @@ export interface GameStart {
   terrain: Terrain;
   /** Passed to every resolve (a scenario's own rules). */
   resolve?: ResolveOptions;
+  /**
+   * Added by Empire: the world's plans, already worked out with these resolve options (a region of the
+   * sea that was drawn as a neighbour). The game opens on them without resolving again.
+   */
+  plans?: ReadyPlans;
 }
 
 export interface GameEvents {
@@ -219,7 +224,7 @@ export function createGame(start: GameStart, events: GameEvents): Game {
       batch = null;
       sealed = false;
       terrain = next.terrain;
-      resolver = createStagedResolver(terrain, next.resolve ?? {});
+      resolver = createStagedResolver(terrain, next.resolve ?? {}, next.plans);
       history = createHistory(next.world);
       show(next.world, null);
     },
