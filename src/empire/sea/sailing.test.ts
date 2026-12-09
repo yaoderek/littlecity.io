@@ -61,9 +61,9 @@ describe('sailing', () => {
     expect(b.speed).toBeLessThan(0.05);
     expect(b.pos.sz).toBeGreaterThanOrEqual(100 + HELM.hull * 0.6);
     expect(b.pos.sz).toBeLessThan(100 + HELM.hull + 1);
-    run(b, 12, 1, shoreNorth);
-    run(b, 6, 0, shoreNorth);
-    expect(b.speed).toBeGreaterThan(2);
+    const rest = { ...b.pos };
+    run(b, 8, 1, shoreNorth);
+    expect(Math.hypot(b.pos.sx - rest.sx, b.pos.sz - rest.sz)).toBeGreaterThan(3);
   });
 
   test('clearAhead measures open water along her line', () => {

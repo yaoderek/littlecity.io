@@ -104,7 +104,7 @@ export function hullClear(solid: Solid, pos: SeaPos, r = HELM.hull * 0.6): boole
  * Moves her on by `dt` seconds. Returns how much a shore is holding her back (0 free, 1 at rest against
  * it), for the voyage's hints and the autopilot.
  */
-export function stepBoat(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid: Solid, dt: number, opts: { fit: boolean; auto?: boolean } = { fit: true }): number {
+export function stepBoat(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions = { fit: true }): number {
   let held = 0;
   const t = Math.max(0, Math.min(0.25, dt));
   const n = Math.max(1, Math.ceil(t / HELM.step - 1e-9));
@@ -112,17 +112,26 @@ export function stepBoat(boat: Boat, kind: ShipKind, input: HelmInput, wind: Sea
   return held;
 }
 
-function tick(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid: Solid, dt: number, opts: { fit: boolean; auto?: boolean }): number {
+export interface StepOptions {
+  /** She is in waters she is fit for. */
+  fit: boolean;
+  /** "Sail there": four times speed, and she turns four times as fast (the whole voyage runs quicker). */
+  auto?: boolean;
+  /** The most she may make just now (the autopilot slows for a turn at a waypoint). */
+  cap?: number;
+}
+
+function tick(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions): number {
   const top = SHIP_KINDS[kind].speed * (opts.auto ? HELM.auto : 1);
-  const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, SHIP_KINDS[kind].speed));
-  const rate = HELM.minTurn + (HELM.turn - HELM.minTurn) * way;
+  const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, top));
+  const rate = (HELM.minTurn + (HELM.turn - HELM.minTurn) * way) * (opts.auto ? HELM.auto : 1);
   const steer = Math.max(-1, Math.min(1, input.steer));
   boat.heading = (((boat.heading - steer * rate * dt) % 360) + 360) % 360;
   // Land ahead caps her speed at what she can still stop in, at her brake, a hull's length off it.
   const look = HELM.hull + (top * top) / (2 * HELM.brake) + 1;
   const ahead = clearAhead(solid, boat.pos, boat.heading, look);
   const stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - HELM.hull));
-  const goal = targetSpeed(kind, boat, wind, opts.fit, !!opts.auto);
+  const goal = Math.min(targetSpeed(kind, boat, wind, opts.fit, !!opts.auto), opts.cap ?? Infinity);
   const k = 1 - Math.exp(-HELM.accel * (opts.auto ? 2 : 1) * dt);
   boat.speed += (goal - boat.speed) * k;
   // The shore's cap comes on smoothly (she may lose way four times her brake, so she keeps to it).
@@ -132,7 +141,22 @@ function tick(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid
   const [dx, dz] = directionOf(boat.heading);
   const next = { sx: boat.pos.sx + dx * boat.speed * dt, sz: boat.pos.sz + dz * boat.speed * dt };
   if (hullClear(solid, next) || !hullClear(solid, boat.pos)) boat.pos = next;
-  else boat.speed = 0;
+  else {
+    // Her side grazes a shore: she slides along it, her bow swinging off toward the open side, a little
+    // way lost; only head on does she stop.
+    let slid = false;
+    for (const off of [25, -25, 50, -50]) {
+      const [sx, sz] = directionOf(boat.heading + off);
+      const step = { sx: boat.pos.sx + sx * boat.speed * dt, sz: boat.pos.sz + sz * boat.speed * dt };
+      if (!hullClear(solid, step)) continue;
+      boat.pos = step;
+      boat.heading = (((boat.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * dt)) % 360) + 360) % 360;
+      boat.speed *= 1 - Math.min(1, 1.5 * dt);
+      slid = true;
+      break;
+    }
+    if (!slid) boat.speed = 0;
+  }
   return 1 - room;
 }
 
