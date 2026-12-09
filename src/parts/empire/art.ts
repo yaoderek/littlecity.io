@@ -406,7 +406,10 @@ export function markerMesh(): MeshData {
         else b.at([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1], fn);
       };
       face(() => {
+        // Self-lit, so the town's money still shows at night (a lantern's glow).
+        b.setPattern(PATTERN.glow);
         shape(b, `coin${side}`, E.gold, ell(0, 0, 0.135, 0.135, 26), Math.abs(z));
+        b.setPattern(PATTERN.none);
         line(b, `rim${side}`, E.goldDark, [...ell(0, 0, 0.105, 0.105, 24), [0.105, 0]], 0.014, Math.abs(z) + L1);
         // A little crown stamped in the middle.
         shape(b, `crown${side}`, E.goldDark, [[-0.055, -0.035], [0.055, -0.035], [0.06, 0.03], [0.03, 0.0], [0, 0.045], [-0.03, 0.0], [-0.06, 0.03]], Math.abs(z) + L1);
