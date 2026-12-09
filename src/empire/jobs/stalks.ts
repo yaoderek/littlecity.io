@@ -10,7 +10,7 @@
 // leading side first. A cap on strips per device; the rough quality levels get a thinner strip.
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
-import type { Mat4 } from '@/core/mat4';
+import { compose, rotationY, rotationZ, translation, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { WHEAT_ROWS, type WheatState } from '@/gen/floor/gardens';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
@@ -35,41 +35,62 @@ const LIE = 1.42;
 /** What the town draws under the stalks: mown down to stubble. */
 const STUBBLE: WheatState = Object.freeze({ growth: 1, cut: WHEAT_ROWS, from: 0 });
 
-/** A strip of stalks half a square long (x 0 to 0.5) on the line z = 0, rising up +Y. `thin`: the rough levels' version. */
-function stripMesh(variant: number, thin: boolean): MeshData {
+/**
+ * A strip of wheat half a square long (x 0 to 0.5) on the line z = 0, rising up +Y. `thin`: the rough levels'
+ * version. `stalkInk`: the stubble's own ink id (the field's), so the straw draws no seam against it.
+ *
+ * Each tuft is one sheaf of straw (two crossed blades of stalks, narrow at the foot and fanning out under the
+ * ears), not a bundle of separate sticks: up close the eye then meets a few soft outlines, not a hatching of
+ * black lines. Its ears are plump rounded heads nodding over the top, three to a tuft and overlapping, so
+ * they read as wheat and not as spearheads.
+ */
+function stripMesh(variant: number, thin: boolean, stalkInk: number): MeshData {
   const b = new MeshBuilder({ ink: `job-stalks-${variant}${thin ? 't' : ''}` });
   const r = (...k: (string | number)[]): number => rand(9173, 'strip', variant, ...k);
   const straw = mixColor(PALETTE.yellow, PALETTE.dirt, 0.3);
-  const ear = mixColor(PALETTE.yellow, PALETTE.wood, 0.4);
+  const ear = mixColor(PALETTE.yellow, PALETTE.wood, 0.28);
   const tufts = thin ? 2 : 3;
-  const stalks = 2;
-  b.setInk('wheat').setPattern(PATTERN.none);
+  b.setPattern(PATTERN.none).setSway((_x, y) => Math.max(0, y / TALL) * 0.9);
   for (let i = 0; i < tufts; i++) {
     const tx = (i + 0.5) / tufts * 0.5 + (r('tx', i) - 0.5) * 0.06;
-    for (let k = 0; k < stalks; k++) {
-      const lean = (r('lean', i, k) - 0.5) * 0.25;
-      const ang = r('a', i, k) * Math.PI * 2;
-      const h = TALL * (0.86 + r('h', i, k) * 0.24);
-      const bx = tx + Math.cos(ang) * 0.018, bz = Math.sin(ang) * 0.018;
-      const topx = bx + lean * h * 0.5, topz = bz + (r('lz', i, k) - 0.5) * 0.04;
-      // The stalk: a thin three-sided blade from the ground to the ear, swaying more the higher it is.
-      b.setColor(straw).setSway((_x, y) => Math.max(0, y / TALL) * 0.9);
-      const w = thin ? 0.006 : 0.0045;
-      const base: [number, number, number][] = [0, 1, 2].map((j) => [bx + Math.cos(j * 2.094) * w, 0, bz + Math.sin(j * 2.094) * w]);
-      const top: [number, number, number][] = [0, 1, 2].map((j) => [topx + Math.cos(j * 2.094) * w * 0.5, h * 0.8, topz + Math.sin(j * 2.094) * w * 0.5]);
-      for (let j = 0; j < 3; j++) {
-        const n = (j + 1) % 3;
-        b.quad(base[j]!, base[n]!, top[n]!, top[j]!);
-      }
-      // The ear: a little spindle at the top, nodding.
-      b.setColor(ear);
-      const ex = topx, ey = h * 0.8, ez = topz;
-      const ew = thin ? 0.01 : 0.0075;
-      b.at([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ex, ey, ez, 1], () => b.lathe([[0, -0.004], [ew, 0.012], [ew, 0.04], [0, 0.06]], { segments: 4, smooth: false }));
+    const tz = (r('tz', i) - 0.5) * 0.05;
+    const lean = (r('lean', i) - 0.5) * 0.22;
+    const h = TALL * (0.88 + r('h', i) * 0.2);
+    const top = h * 0.8;
+    const turn0 = r('turn', i) * Math.PI;
+    b.setPattern(PATTERN.none);
+    // The sheaf: two blades crossed at right angles, a hair wide at the foot, a hand wide under the ears.
+    b.setInkId(stalkInk).setColor(straw);
+    for (const turn of [turn0, turn0 + Math.PI / 2]) {
+      const cx = Math.cos(turn), cz = Math.sin(turn);
+      const foot = 0.004, spread = thin ? 0.03 : 0.022;
+      const p0: [number, number, number] = [tx - cx * foot, 0, tz - cz * foot];
+      const p1: [number, number, number] = [tx + cx * foot, 0, tz + cz * foot];
+      const q1: [number, number, number] = [tx + lean * top + cx * spread, top, tz + cz * spread];
+      const q0: [number, number, number] = [tx + lean * top - cx * spread, top, tz - cz * spread];
+      b.quad(p0, p1, q1, q0);
+      b.quad(p1, p0, q0, q1);
+    }
+    // The ears: rounded heads over the top of the sheaf, nodding outward, overlapping one another.
+    b.setInkId(EARS_INK).setColor(ear).setPattern(PATTERN.thatch);
+    const heads = thin ? 2 : 3;
+    for (let k = 0; k < heads; k++) {
+      const a = turn0 + (k / heads) * Math.PI * 2 + r('ea', i, k) * 0.6;
+      const off = 0.012 + r('eo', i, k) * 0.01;
+      const ex = tx + lean * top + Math.cos(a) * off, ez = tz + Math.sin(a) * off;
+      const len = thin ? 0.08 : 0.07, w = thin ? 0.012 : 0.0095;
+      // Tipped outward a little (the weight of the grain), round at both ends.
+      const tilt = 0.25 + r('et', i, k) * 0.25;
+      b.at(compose(translation(ex, top - 0.012, ez), rotationY(-a), rotationZ(-tilt)), () =>
+        b.lathe([[0, 0], [w * 0.7, len * 0.12], [w, len * 0.45], [w * 0.75, len * 0.82], [0, len]], { segments: thin ? 4 : 6, smooth: true }),
+      );
     }
   }
   return b.build();
 }
+
+/** One ink for every ear of every strip: ears touching never draw a seam between them. */
+const EARS_INK = new MeshBuilder({ ink: 'job-wheat' }).inkOf('ears');
 
 interface Strip {
   cell: CellKey;
@@ -108,12 +129,15 @@ export function createNearWheat(host: NearWheatHost): NearWheat {
   const strips = new Map<string, Strip>();
   let near = new Set<CellKey>();
   let at = { x: Infinity, z: Infinity };
-  let meshes: { thin: boolean; list: MeshData[] } | null = null;
+  let meshes: { thin: boolean; ink: number; list: MeshData[] } | null = null;
+  /** The ink of the stubble the stalks stand on (the field's, as the harvest chain draws it). */
+  let stalkInk = 0;
+  let inkFor = -1;
   const m: Mat4 = new Array<number>(16).fill(0);
 
   const meshFor = (variant: number): MeshData => {
     const thin = host.thin();
-    if (!meshes || meshes.thin !== thin) meshes = { thin, list: Array.from({ length: VARIANTS }, (_, v) => stripMesh(v, thin)) };
+    if (!meshes || meshes.thin !== thin || meshes.ink !== stalkInk) meshes = { thin, ink: stalkInk, list: Array.from({ length: VARIANTS }, (_, v) => stripMesh(v, thin, stalkInk)) };
     return meshes.list[variant % VARIANTS]!;
   };
 
@@ -163,6 +187,10 @@ export function createNearWheat(host: NearWheatHost): NearWheat {
       return strips.size;
     },
     update(dt, eye, field, cells) {
+      if (field.structure !== inkFor) {
+        inkFor = field.structure;
+        stalkInk = new MeshBuilder({ ink: field.structure }).inkOf('stubble');
+      }
       // The near squares, chosen again once the eye has moved a little (not every step).
       if (Math.hypot(eye.x - at.x, eye.z - at.z) > 0.6) {
         at = { x: eye.x, z: eye.z };

@@ -44,6 +44,9 @@ const REACH = 0.8;
 const CRITTERS = { hares: 1, larks: 3 } as const;
 
 type V3 = [number, number, number];
+/** The mower stays this far (world units) inside the field's outer edge: the points round him that must be field. */
+const MARGIN = 0.08;
+const IN_FIELD: readonly (readonly [number, number])[] = [[0, 0], [MARGIN, 0], [-MARGIN, 0], [0, MARGIN], [0, -MARGIN]];
 const DEG = Math.PI / 180;
 
 /** The harvest chain of a board, if the town runs one. */
@@ -157,6 +160,12 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     const field = columns.get(columnIndex(cx, cz));
     if (field !== undefined) return { y: keyY(field) * CELL_H + FLOOR.gardenLift, walk: true };
     return { y: h * CELL_H, walk: !blocked };
+  };
+
+  /** Inside the field: on one of its squares, with a margin from its outer edge (a field's squares by column). */
+  const inField = (x: number, z: number): boolean => {
+    for (const [dx, dz] of IN_FIELD) if (cellAt(x + dx, z + dz) === null) return false;
+    return true;
   };
 
   /** The field's square under a point, if it is one (by its column: whatever level the field lies at). */
@@ -472,10 +481,11 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
         const wading = here !== null && (field.cut.get(here) ?? 0) < WHEAT_ROWS ? 0.6 : 1;
         const nx = eye.x + (fx * my + rx * mx) * k * wading, nz = eye.z + (fz * my + rz * mx) * k * wading;
         const now = groundAt(eye.x, eye.z);
-        // Along each axis on its own, so a wall is slid along, not stuck to.
+        // Along each axis on its own, so a wall is slid along, not stuck to. The mower keeps to the field: its
+        // squares, and no nearer its outer edge than a step (never out onto the path beside it).
         for (const [x, z] of [[nx, eye.z], [eye.x, nz]] as const) {
           const g = groundAt(x, z);
-          if (g.walk && Math.abs(g.y - now.y) < CELL_H * 0.6) {
+          if (g.walk && (inField(x, z) || !inField(eye.x, eye.z)) && Math.abs(g.y - now.y) < CELL_H * 0.6) {
             eye.x = x;
             eye.z = z;
           }
@@ -485,7 +495,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       } else if (stepBehind) {
         const dx = stepBehind.x - eye.x, dz = stepBehind.z - eye.z, d = Math.hypot(dx, dz);
         const k = Math.min(1, (1.4 * dt) / (d || 1));
-        if (d < 0.01 || !groundAt(eye.x + dx * k, eye.z + dz * k).walk) stepBehind = null;
+        if (d < 0.01 || !groundAt(eye.x + dx * k, eye.z + dz * k).walk || !inField(eye.x + dx * k, eye.z + dz * k)) stepBehind = null;
         else {
           eye.x += dx * k;
           eye.z += dz * k;
