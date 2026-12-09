@@ -46,7 +46,7 @@ const NAMES = ['Gullholm', 'Brackenrise', 'The Saltings', 'Merrow Point', 'Thist
 
 export interface SeaShow {
   /** Before a camera's picture: its eye or the orbit camera, its moment of the reveal; draws until the sea is built. */
-  camera(name: string, signals: SignalsDriver, pose: CameraPose): Promise<void>;
+  camera(name: string, signals: SignalsDriver, pose: CameraPose): Promise<string | null>;
 }
 
 /** Opens the view's sea as the scenario's `sea` field describes. Null when the scenario has none. */
@@ -83,24 +83,27 @@ export async function scenarioSea(view: TownView, built: BuiltScenario): Promise
   }
   regions.sort((a, b) => Math.hypot(...a.offset) - Math.hypot(...b.offset));
   sea.setRegions(regions);
-  if (def.mist) {
-    const mist = new Set(def.mist.map(([dx, dz]) => ax + dx + (az + dz) * SEA_REGIONS));
-    const inked = new Set<RegionId>();
-    for (let id = 0; id < SEA_REGIONS * SEA_REGIONS; id++) if (!mist.has(id)) inked.add(id);
-    sea.setInked(inked);
-  }
+  // Inked: this region and those drawn round it, but for the mist.
+  const mist = new Set((def.mist ?? []).map(([dx, dz]) => ax + dx + (az + dz) * SEA_REGIONS));
+  const inked = new Set<RegionId>([ax + az * SEA_REGIONS, ...regions.map((r) => r.id)].filter((id) => !mist.has(id)));
+  sea.setInked(inked);
   const vessels: Vessel[] = (def.vessels ?? []).map((v, i) => ({ id: i + 1, kind: v.kind, x: v.x, z: v.z, heading: v.heading, sail: v.sail ?? 1, speed: v.speed ?? 0, lit: v.lit }));
   sea.setVessels(vessels);
   const floating: Floating[] = (def.floating ?? []).map((f, i) => ({ id: i + 1, kind: f.kind, x: f.x, z: f.z }));
   sea.setFloating(floating);
   if (def.chart) {
     const bounties: Bounty[] = ['island', 'forest', 'plain', 'shoals', 'marble', 'ruins', 'island', 'port'];
-    const marked = regions.filter((r) => r.plans && r.plans.shape.structures.size > 30);
+    const marked = new Set(regions.filter((r) => r.plans && r.plans.shape.structures.size > 30).map((r) => r.id));
+    let named = 0;
     const picture: ChartPicture = {
       origin,
       regions: [
         { id: ax + az * SEA_REGIONS, bounty: 'island', name: 'Home', yours: true, inked: true },
-        ...marked.map((r, i) => ({ id: r.id, bounty: bounties[i % bounties.length]!, name: NAMES[i % NAMES.length]!, yours: i < 2, inked: true })),
+        ...regions.map((r) => {
+          const big = marked.has(r.id);
+          const i = big ? named++ : 0;
+          return { id: r.id, bounty: bounties[i % bounties.length]!, name: big ? NAMES[i % NAMES.length]! : '', yours: big && i < 2, inked: inked.has(r.id) };
+        }),
       ],
       routes: vessels.filter((v) => v.kind === 'cog' || v.kind === 'galleon' || v.kind === 'trader').map((v) => [[v.x, v.z], [v.x + 90, v.z - 40], [v.x + 150, v.z + 60]] as (readonly [number, number])[]),
     };
@@ -129,6 +132,21 @@ export async function scenarioSea(view: TownView, built: BuiltScenario): Promise
       } else if (def.reveal) sea.open({ origin });
       // Until the shaders are built and every region is drawn as the budget wants.
       for (let i = 0; i < 600 && !(hooks.ready && hooks.settled()); i++) await frame(signals);
+      const move = def.refocus?.[name];
+      if (!move) return null;
+      // The focus moves to a neighbour as the session moves it: refocus, then setTown with that region's plans.
+      const d: [number, number] = [move[0] * REGION, move[1] * REGION];
+      const to = regions.find((r) => r.offset[0] === d[0] && r.offset[1] === d[1] && r.plans);
+      if (!to) return 'refocus: no such region';
+      const from = ax + az * SEA_REGIONS;
+      const t0 = performance.now();
+      sea.refocus(d);
+      view.setTown(to.plans!.shape, to.plans!.dressing);
+      const ms = performance.now() - t0;
+      const stage = sea.stageFor(from);
+      view.setCamera({ ...pose, target: [pose.target[0] - d[0], pose.target[1], pose.target[2] - d[1]] });
+      for (let i = 0; i < 30; i++) await frame(signals);
+      return `focus moved in ${ms.toFixed(1)} ms (adopted: ${view.stats().rebuildMs.toFixed(1)} ms rebuilding), the region left ${stage ? 'is awake' : 'has no stage'}`;
     },
   };
 }
