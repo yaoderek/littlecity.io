@@ -779,10 +779,12 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       }
       // Coins got away and nothing guards the treasury: the town asks for a keep (until one stands).
       if (raidLost > 0 && !appraisal?.keep) keepHint = true;
+      let paid = 0;
       if (how !== 'cut' && raidLost === 0) {
         const known = STOCKS.filter((st) => stockKnown(s.rank, st) && st !== 'flag' && st !== 'cannon');
         const prize = repelledPrize(s.seed, s.raids.count, s.rank, known);
         pay(prize.coins, 'prize', null);
+        paid = prize.coins;
         if (prize.stock) {
           s.owned[prize.stock] += 1;
           stockChanged();
@@ -790,6 +792,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       }
       s.raids.count++;
       s.raids.nextAt = nextRaidAt(s.seed, s.raids.count, play);
+      emit('raid', { how, lost: raidLost, prize: paid });
     },
     get on(): boolean {
       return raidOn;

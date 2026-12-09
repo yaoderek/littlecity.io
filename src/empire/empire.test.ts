@@ -521,8 +521,25 @@ describe('raids', () => {
     p.empire.raid.begun();
     const sack = p.empire.raid.take(null);
     p.empire.raid.recovered(sack, null);
+    const ends: EmpireEvents['raid'][] = [];
+    p.empire.on('raid', (r) => ends.push(r));
     p.empire.raid.ended('repelled');
     expect(p.state.coins).toBe(100 + 40);
+    expect(ends).toEqual([{ how: 'repelled', lost: 0, prize: 40 }]);
+  });
+
+  test("a raid's end says what got away", () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    p.empire.pay(1000, 'prize');
+    p.empire.raid.begun();
+    const sack = p.empire.raid.take(null);
+    const ends: EmpireEvents['raid'][] = [];
+    p.empire.on('raid', (r) => ends.push(r));
+    p.empire.raid.lost(sack);
+    p.empire.raid.ended('looted');
+    expect(ends).toEqual([{ how: 'looted', lost: sack, prize: 0 }]);
   });
 });
 

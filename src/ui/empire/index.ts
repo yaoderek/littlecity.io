@@ -121,8 +121,6 @@ export function createEmpireUi(o: {
       if (c.delta > 0) hud.bump(true);
       // A raid: a sack filled from the treasury, or one tapped and brought back (design 6.6).
       if (c.why === 'raid' || c.why === 'sack') hud.tick(c.delta);
-      if (raid && c.why === 'sack') raid.recovered += c.delta;
-      if (raid && c.why === 'prize') raid.prize += c.delta;
       if (c.why === 'purse' && c.delta > 0) {
         collected += c.delta;
         window.clearTimeout(collectTimer);
@@ -136,6 +134,12 @@ export function createEmpireUi(o: {
       tray?.refresh();
       counts.paint();
       fitRow();
+    }),
+    // A raid's end in one line under the coins (design 6.6): what the raiders got away with, or the prize.
+    stage.on('raid', (r) => {
+      track('empire_raid', { how: r.lost > 0 ? 'looted' : r.how === 'cut' ? 'cut' : 'repelled', coins_lost: r.lost });
+      if (r.lost > 0) hud.line(t({ one: 'Raiders took {n} coin', other: 'Raiders took {n} coins' }, { n: r.lost }), 'loss');
+      else if (r.prize > 0) hud.line(t({ one: 'Raid repelled: a prize of {n} coin', other: 'Raid repelled: a prize of {n} coins' }, { n: r.prize }), 'gain');
     }),
     stage.on('requests', () => asks.refresh()),
     stage.on('earners', () => asks.refresh()),
@@ -230,30 +234,6 @@ export function createEmpireUi(o: {
     fitSafe();
   };
   window.addEventListener('resize', onResize);
-
-  // ── a raid's end, in one line (design 6.6) ──
-  // The ledger keeps what the ship got away with to itself; here it is what left the sacks without coming
-  // back: the coins held in sacks going down by more than the sacks recovered (the rest lie in the town).
-  let raid: { held: number; recovered: number; lost: number; prize: number } | null = null;
-  let raidWas = false;
-  const watchRaid = (): void => {
-    const on = stage.raid.on;
-    const held = stage.state.raids.held;
-    if (on && !raidWas) raid = { held, recovered: 0, lost: 0, prize: 0 };
-    if (raid) {
-      const drop = raid.held - held;
-      if (drop > 0) raid.lost += Math.max(0, drop - raid.recovered);
-      raid.recovered = 0;
-      raid.held = held;
-    }
-    if (!on && raidWas && raid) {
-      track('empire_raid', { how: raid.lost > 0 ? 'looted' : raid.prize > 0 ? 'repelled' : 'cut', coins_lost: raid.lost });
-      if (raid.lost > 0) hud.line(t({ one: 'Raiders took {n} coin', other: 'Raiders took {n} coins' }, { n: raid.lost }), 'loss');
-      else if (raid.prize > 0) hud.line(t({ one: 'Raid repelled: a prize of {n} coin', other: 'Raid repelled: a prize of {n} coins' }, { n: raid.prize }), 'gain');
-      raid = null;
-    }
-    raidWas = on;
-  };
 
   let cratesShown = false;
 
@@ -375,7 +355,7 @@ export function createEmpireUi(o: {
     },
     frame() {
       hud.show();
-      watchRaid();
+      watchSettled();
       // The layout can move without a resize (a line under the coins, the phone's tray): looked at twice a second.
       if (++safeIn >= 30) {
         safeIn = 0;
@@ -387,7 +367,6 @@ export function createEmpireUi(o: {
         cratesShown = crates;
         hud.line(crates ? t('The settlers are carrying their crates ashore') : null, 'hint', true);
       }
-      watchSettled();
       if (!awayShown) {
         awayShown = true;
         const a = away();

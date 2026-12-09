@@ -99,9 +99,10 @@
   color: color-mix(in srgb, var(--lc-ink) 50%, transparent);
 }
 .lc-stock-plus { font-style: normal; font-weight: 900; margin-left: 1px; }
-/* A finger needs more than the pill to hit: the tap area reaches past it (not drawn). */
+/* A finger needs more than the pill to hit: the tap area reaches past it (not drawn), but only outward, up and
+   to the left, never into the button: a tap on the piece itself must take the piece, not open its price tag. */
 @media (pointer: coarse) {
-  .lc-stock[role='button']::before { content: ''; position: absolute; inset: -8px -10px -10px -6px; }
+  .lc-stock[role='button']::before { content: ''; position: absolute; inset: -9px 0 0 -8px; }
 }
 
 /* Phones (src/ui/empire/index.ts fitRow): the row shows whole buttons only, rests on a button's start, and

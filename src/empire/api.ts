@@ -339,6 +339,8 @@ export interface EmpireEvents {
   keel: KeelState;
   /** The focus region changed (after the town was opened on it). */
   focus: RegionId;
+  /** A raid is over: how, the coins its ship got away with, and the prize paid for repelling it (0 if none). */
+  raid: { how: 'repelled' | 'looted' | 'sunk' | 'cut'; lost: number; prize: number };
 }
 
 /**
