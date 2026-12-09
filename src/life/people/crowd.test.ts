@@ -53,6 +53,71 @@ describe('a day in the town', () => {
     for (const p of crowd.people) if (p.mode === 'home') expect(crowd.atHome.get(p.home)).toBeGreaterThan(0);
   });
 
+  test('carried to another crowd (Empire, the focus moving on): everybody where they stood, walking where they were going', () => {
+    const c = clock(town.world.seed, 'day');
+    const a = createCrowd();
+    a.sync(town.shape, town.dressing, c.time);
+    for (let i = 0; i < 20 * 30; i++) a.step(c.tick(1 / 30), c.time);
+    const was = new Map(a.people.map((p) => [p.id, { x: p.x, z: p.z, mode: p.mode, visible: p.visible, goal: p.goal?.kind ?? null }]));
+    const b = createCrowd();
+    b.adopt(a);
+    b.sync(town.shape, town.dressing, c.time);
+    expect(b.people.length).toBe(a.people.length);
+    let walking = 0;
+    for (const p of b.people) {
+      const w = was.get(p.id)!;
+      expect([p.x, p.z, p.visible]).toEqual([w.x, w.z, w.visible]);
+      if (w.mode === 'walk' && w.goal !== 'errand') {
+        expect(p.mode).toBe('walk');
+        walking++;
+      }
+    }
+    expect(walking).toBeGreaterThan(0);
+    expect([...b.atHome.values()].reduce((x, y) => x + y, 0)).toBe(b.people.filter((p) => p.mode === 'home').length);
+    const w = watch(b);
+    for (let i = 0; i < 20 * 30; i++) {
+      b.step(c.tick(1 / 30), c.time);
+      w.check();
+    }
+    expect(w.problems).toEqual([]);
+  });
+
+  test('going home (Empire, a region left on a phone): by day, everybody out walks to their own door and goes in, and stays in', () => {
+    const c = clock(town.world.seed, 'day');
+    const crowd = createCrowd();
+    crowd.sync(town.shape, town.dressing, c.time);
+    const w = watch(crowd);
+    const step = (seconds: number): void => {
+      for (let i = 0; i < seconds * 30; i++) {
+        crowd.step(c.tick(1 / 30), c.time);
+        w.check();
+      }
+    };
+    step(20);
+    expect(crowd.outdoors()).toBeGreaterThan(crowd.people.length * 0.3);
+    const wasHome = new Map(crowd.people.map((p) => [p.id, p.home]));
+    const out0 = crowd.outdoors();
+    crowd.homeward = true;
+    step(20);
+    // Twenty seconds bring most of them in; the far ones of a town this size (the whole island built) are still on their way, hurrying.
+    expect(crowd.outdoors()).toBeLessThan(out0 * 0.5);
+    for (const p of crowd.people) if (p.visible && p.mode !== 'home' && p.mode !== 'gone') expect(p.goal?.kind ?? p.want?.kind).toBe('home');
+    let tookS = 20;
+    while (crowd.outdoors() > 0 && tookS < 60) {
+      step(0.5);
+      tookS += 0.5;
+    }
+    expect(crowd.outdoors()).toBe(0);
+    expect(c.time.isDay).toBe(true);
+    for (const p of crowd.people) if (p.mode === 'home') expect(p.home).toBe(wasHome.get(p.id));
+    step(15);
+    expect(crowd.outdoors()).toBe(0);
+    expect(w.problems).toEqual([]);
+    crowd.homeward = false;
+    step(30);
+    expect(crowd.outdoors()).toBeGreaterThan(0);
+  });
+
   test('at dusk everyone walks home; at night at most a tenth are out (L25)', () => {
     const c = clock(town.world.seed, 'day');
     const crowd = createCrowd();

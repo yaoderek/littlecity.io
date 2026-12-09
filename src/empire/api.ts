@@ -164,7 +164,7 @@ export interface ShipState {
   /** Degrees, as CameraPose.yaw's convention: 0 points north (−z), 90 west (−x). */
   heading: number;
   /** A trader's route (design 8.4): the far quay's region, where it is on the round trip (0 ≤ leg < 1), and when that was true (clock ms). */
-  route?: { to: RegionId; leg: number; t: number };
+  route?: { to: RegionId; leg: number; t: number; /** Voyage: the last call was at a foreign port, so the next call home pays double (design 8.4). */ owed?: boolean };
 }
 /** A ship on a slip (design 8.2). */
 export interface KeelState {
@@ -191,6 +191,8 @@ export interface SavedWorld {
   edges: [number, string][];
   /** [column index, height] */
   land: [number, number][];
+  /** World.terrainGen (absent: 1). Added by the Ledger. */
+  gen?: 1 | 2;
 }
 
 /** What is kept of a region the player has changed or settled. */
@@ -238,6 +240,8 @@ export interface EmpireState {
   keels: KeelState[];
   /** Inked regions (design 8.1). */
   inked: RegionId[];
+  /** Voyage: things on the water already taken (crates, barrels, bottles), as `<region>:<n>` (design 8.3). */
+  taken?: string[];
   requests: { open: OpenRequest[]; made: number; nextAt: number };
   raids: {
     /** Play seconds the next one is due (Infinity before Village). */
@@ -253,6 +257,10 @@ export interface EmpireState {
   lightning: { charges: number; /** Play seconds the next charge returns. */ nextAt: number };
   /** The empire's colour: the palette index of the first house block placed (the flags' banner). */
   colour: number;
+  /** Play seconds when the settlers' Flag went up on home (the town was founded); absent before. Added by the Ledger. */
+  founded?: number;
+  /** The first five requests' progress (design 6.3): Blocks bought and fish landed since each lesson opened. Added by the Ledger. */
+  lessons?: { bought: number; fish: number; docks: number };
 }
 
 // ───────────────────────────────────────── the gate on edits (design 9.3) ──

@@ -8,7 +8,13 @@
 //   ?post=<id>         a Global Village post: the player's own town, then that post's town as a visit
 //   ?scenario=<name>   a scenario (never saved)
 //   ?seed=<n>          a fresh island with that seed (&gen=1 for the first island generator)
+//   ?empire=1          Empire (src/empire/session): the saved empire, or a new one; ?empire=new&seed=<n>
+//                      a fresh one kept in memory (with &rank= &coins= &stock= &play= &raid=now)
 //   otherwise          the autosaved town, or a fresh island
+//
+// Empire is one more of the loose flags below (`mode`): the keeper keeps nothing and the town autosave
+// is off, as on a visit, and the empire's own store saves instead. A share link, a scenario, My towns,
+// a town file, a new island or a Global Village visit leaves it. Nothing of Free build changes otherwise.
 //
 // How sharp the page is drawn governs itself (src/render/quality.ts): it starts at the sharpest the
 // screen allows (a step below, on a big 1x screen) and steps down only while frames are slow or uneven. ?quality=<level> holds a level (0
@@ -34,6 +40,7 @@ import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
+import { crowdOf } from '@/life/doors/table';
 import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
@@ -59,6 +66,11 @@ import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
+import { bootEmpire, createEmpireSession, empireAsk, type SessionDriver } from '@/empire/session';
+import { quietStorage } from '@/empire/session/quiet';
+import { attachEmpire } from '@/empire/stage';
+import { startSea, type SeaUi } from '@/ui/empire/sea';
+import type { InterfaceHost } from '@/ui/interface';
 
 function storage(): Storage | null {
   try {
@@ -95,21 +107,57 @@ const seedParam = params.get('seed');
 // the page's start on a slow phone, for players who never see one (tests/e2e/start.e2e.test.ts).
 let scn: Scenario | undefined = scenarioName ? (await import('@/scenario/discover')).findScenario(scenarioName) : undefined;
 if (scenarioName && !scn) console.warn(`no scenario named '${scenarioName}'`);
+const shared = townFromHash(location.hash);
+
+// Empire (src/empire/session): only by its address until Derek signs it off. A share link or a scenario wins.
+// The last mode used is remembered (lc:mode); once Empire is signed off it opens next time by itself.
+const EMPIRE_OPEN = false;
+const MODE_KEY = 'lc:mode';
+const rememberMode = (m: 'free' | 'empire'): void => {
+  try {
+    storage()?.setItem(MODE_KEY, m);
+  } catch {
+    // not remembered: the address decides next time
+  }
+};
+const lastMode = EMPIRE_OPEN && !scn && !shared?.ok && seedParam === null && storage()?.getItem(MODE_KEY) === 'empire';
+const asked = scn || shared?.ok ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
+/** Empire can be chosen in this page (the address asked for it, or it is signed off). */
+const empireReachable = EMPIRE_OPEN || params.has('empire');
+/** Free build, or an empire being played (`session`). */
+let mode: 'free' | 'empire' = asked ? 'empire' : 'free';
+const boot = asked ? await bootEmpire(asked, Date.now()) : null;
+if (boot) rememberMode('empire');
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
 /** The town on screen, once the game exists (the keeper asks before it does). */
 let gameNow: { readonly world: World; readonly terrain: Terrain } | null = null;
 /** Something of the player's is on the island: more than its starting trees, or reshaped land. */
 const isTown = (w: World): boolean => (w.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(w, gameNow?.world === w ? gameNow.terrain : terrainOf(w));
+/**
+ * In Empire the towns' library is not opened (nor its database made) until the player asks for My towns
+ * (opening one leaves Empire), and the keeper's start writes nothing (design 11). Its later writes all
+ * come from saving or opening a town, which Empire never does.
+ */
+let openLibrary: () => void = () => {};
+const library = new Promise<Awaited<ReturnType<typeof browserLibrary>>>((resolve) => {
+  openLibrary = () => {
+    openLibrary = () => {};
+    resolve(browserLibrary(storage()));
+  };
+}).then((r) => r.library);
+if (mode === 'free') openLibrary();
+let keeperQuiet = mode === 'empire';
+const keeperStorage = mode === 'empire' ? quietStorage(storage(), () => keeperQuiet) : storage();
 const keeper = createKeeper({
-  storage: storage(),
-  library: browserLibrary(storage()).then((r) => r.library),
+  storage: keeperStorage,
+  library,
   worth: isTown,
   onTrouble: () => ui?.feedback.toast(t('My towns could not be written just now. The town you are on is still saved.')),
 });
+keeperQuiet = false;
 
-const saved = scn || seedParam !== null ? null : loadTown(storage());
-const shared = townFromHash(location.hash);
+const saved = scn || seedParam !== null || boot ? null : loadTown(storage());
 /** A shared town opened by someone who has a town of their own: shown, but not saved over theirs until they say so. */
 let visiting = false;
 let start: GameStart;
@@ -118,6 +166,8 @@ if (shared?.ok) {
   start = townOf(shared.world);
   visiting = saved !== null;
   scn = undefined;
+} else if (boot) {
+  start = boot.start;
 } else if (scn) {
   const built = buildScenario(scn);
   start = { world: built.world, terrain: built.terrain, resolve: scenarioResolveOptions(scn) };
@@ -144,8 +194,11 @@ const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
 });
-let signals: TownSignals = createSignals(start.world.seed);
-applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
+// The empire on the stage before life is made: its systems find it from their first frame.
+if (boot) attachEmpire(view.stage, boot.empire);
+// In Empire the clock starts from the empire's calendar and nobody holds it (design 9.4).
+let signals: TownSignals = boot ? empireSignals(start.world.seed, { at: boot.empire.state.calendar, winter: boot.empire.region.bounty === 'snow' }) : createSignals(start.world.seed);
+if (!boot) applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
 let life: LifeRuntime = createLife(view.stage, signals);
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
@@ -161,7 +214,7 @@ const autosave = createAutosave({
   write: (w) => keeper.save(w),
   onFail: () => ui?.feedback.toast(t('This browser will not let the town be saved, so it lasts only until you close the page.')),
 });
-autosave.enabled = !scn && !visiting;
+autosave.enabled = !scn && !visiting && mode === 'free';
 
 /**
  * Frames still to come whose length says nothing of how fast the page is drawn: the town was just
@@ -194,6 +247,10 @@ let forumVisit: {
   closeBanner(): void;
 } | null = null;
 // (Declared here, before the game is made: the game reports a change as it starts.)
+/** The empire being played (Empire), or null (Free build). Made once the game is. */
+let session: SessionDriver | null = null;
+/** Empire's sea runtime (src/ui/empire/sea: the flagship, the helm, landfall, islands found), made once the interface is. */
+let voyage: SeaUi | null = null;
 
 const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
@@ -206,6 +263,7 @@ const game = createGame(tiered(start), {
     view.setTown(shape, null, { spread: fromMischief || (landed !== null ? 'waiting' : false) });
     life.sync({ shape, dressing: null });
     townShown(shape, landed !== null);
+    session?.shown(shape);
     for (const e of landed ? [landed, ...(more ?? [])] : []) {
       if (e.type === 'placeBlock') signals.emit('blockLanded', e.cell);
       if (e.type === 'eraseBlock') signals.emit('blockRemoved', e.cell);
@@ -216,10 +274,35 @@ const game = createGame(tiered(start), {
     ui?.sync();
     keepVisitedTown();
     autosave.schedule();
+    session?.changed();
   },
 });
 
 gameNow = game;
+
+/** Empire's sea runtime over a session (the voyage owner's): on the interface's layer, with its fly mode and HUD. */
+function startVoyage(s: SessionDriver): SeaUi {
+  return startSea({ session: s, view, parent: ui!.el, shape: () => game.shape, fly: ui!.fly, hud: ui!.hud });
+}
+
+/** The session over an empire whose region the game has just opened. */
+function makeSession(b: NonNullable<typeof boot>): SessionDriver {
+  return createEmpireSession({
+    boot: b,
+    view,
+    game,
+    open: (next, between) => open(next, between ? { between } : {}),
+    ...(density !== undefined ? { resolve: { maxTier: density } } : {}),
+    desktop: !isPhone(),
+    keepTown: (world, name) => {
+      openLibrary();
+      return keeper.file(world, name);
+    },
+    reopen: () => location.replace(`${location.pathname}?empire=1`),
+    onSaveFail: () => ui?.feedback.toast(t('This browser will not let the empire be saved, so it lasts only until you close the page.')),
+  });
+}
+session = boot ? makeSession(boot) : null;
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
 // The background piano: the page's, not a town's (it plays on through a new island).
@@ -249,19 +332,37 @@ mischief.connect({
   amend: (edits) => spreading(() => game.amend(edits)),
 });
 
+/** The signals of an empire's region: its clock from the calendar, a Snow island's season held at winter. */
+function empireSignals(seed: number, start: { at: number; winter: boolean }): TownSignals {
+  const s = createSignals(seed, { at: start.at });
+  if (start.winter) s.holdSeason('winter');
+  return s;
+}
+
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */
-function open(next: GameStart): void {
+/**
+ * Empire: `clock`, its calendar for a town opened before its session exists (an empire started in the page);
+ * `between`, run once the old town's life is gone and before the new town is shown (the sea view's refocus).
+ */
+function open(next: GameStart, empire: { clock?: { at: number; winter: boolean }; between?: () => void } = {}): void {
   const holding = signals.holding;
   mischief.detach();
   const { seasonHolding, weatherHolding } = signals;
   life.dispose();
+  empire.between?.();
+  const clock = empire.clock;
   // A new island must not wait out the old one's dressing interval and show its props meanwhile.
   lastDressed = -Infinity;
   pace.reset();
-  signals = createSignals(next.world.seed);
-  signals.hold(holding);
-  if (seasonHolding !== 'run') signals.holdSeason(seasonHolding);
-  if (weatherHolding !== 'auto') signals.holdWeather(weatherHolding);
+  if (session || clock) {
+    // Empire: one calendar for every island, held by nobody.
+    signals = empireSignals(next.world.seed, clock ?? session!.clockStart());
+  } else {
+    signals = createSignals(next.world.seed);
+    signals.hold(holding);
+    if (seasonHolding !== 'run') signals.holdSeason(seasonHolding);
+    if (weatherHolding !== 'auto') signals.holdWeather(weatherHolding);
+  }
   life = createLife(view.stage, signals);
   game.restart(tiered(next));
 }
@@ -282,7 +383,72 @@ function leaving(): void {
 let grownWorld: World | null = null;
 const fileName = (name: string): string => `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'my-town'}.littlecity`;
 
+/**
+ * Empire gives way to Free build (My towns, a town file, a new island, a visit): the empire saved and
+ * taken off the stage; the towns' library opened. The caller opens the town that follows.
+ */
+function leaveEmpire(): void {
+  if (!session) return;
+  voyage?.dispose();
+  voyage = null;
+  session.dispose();
+  session = null;
+  hadEmpire = true;
+  rememberMode('free');
+  mode = 'free';
+  openLibrary();
+}
+
+/** An empire was played in this page (so one is saved). */
+let hadEmpire = boot !== null;
+/** Whether an empire is kept in this browser: looked for once, without opening (or making) its database. */
+let empireSaved = false;
+if (empireReachable && !boot) {
+  try {
+    if (Object.keys(localStorage).some((k) => k.startsWith('lc:empire.'))) empireSaved = true;
+  } catch {
+    // no storage
+  }
+  void globalThis.indexedDB?.databases?.().then(
+    (dbs) => {
+      if (dbs.some((d) => d.name === 'little-city-empire')) empireSaved = true;
+    },
+    () => {},
+  );
+}
+/** Free build → Empire in the same page: the player's town saved, then the saved empire (or a new one) opened. */
+async function enterEmpire(): Promise<void> {
+  if (session) return;
+  const b = await bootEmpire({ kind: 'saved' }, Date.now());
+  if (session) return;
+  ui?.growth.stop();
+  leaving();
+  endForumVisit();
+  scn = undefined;
+  visiting = false;
+  autosave.enabled = false;
+  keeper.current = null;
+  mode = 'empire';
+  rememberMode('empire');
+  attachEmpire(view.stage, b.empire);
+  open(b.start, { clock: { at: b.empire.state.calendar, winter: b.empire.region.bounty === 'snow' } });
+  session = makeSession(b);
+  voyage = startVoyage(session);
+  view.setCamera(homeCamera());
+  history.replaceState(null, '', `${location.pathname}?empire=1`);
+}
+/** Empire → Free build in the same page: the empire saved, then the player's own town (or a fresh island). */
+function enterFree(): void {
+  if (!session) return;
+  const mine = loadTown(storage());
+  leaveSpecialTown();
+  keeper.current = mine ? storage()?.getItem(ID_KEY) || null : null;
+  open(mine ? townOf(mine) : freshIsland(newSeed()));
+  view.setCamera(homeCamera());
+}
+
 function leaveSpecialTown(): void {
+  leaveEmpire();
   endForumVisit();
   scn = undefined;
   visiting = false;
@@ -307,7 +473,12 @@ function visitPost(post: PostTown, then: { back(): void; copied(): void }): stri
   // down whole first (it is what they come back to); one they set growing in a town they were visiting stops.
   if (forumVisit) ui?.growth.stop();
   else ui?.growth.skip(true);
-  const mine = forumVisit?.mine ?? (leaving(), { start: { world: game.world, terrain: game.terrain }, current: keeper.current, autosave: autosave.enabled, visiting, camera: view.getCamera() });
+  // From Empire, the visit leaves it: Back to my town is the player's Free build town.
+  const fromEmpire = session !== null;
+  if (fromEmpire) leaveEmpire();
+  const mine =
+    forumVisit?.mine ??
+    (fromEmpire ? freeTown() : (leaving(), { start: { world: game.world, terrain: game.terrain }, current: keeper.current, autosave: autosave.enabled, visiting, camera: view.getCamera() }));
   endForumVisit();
   visiting = true;
   autosave.enabled = false;
@@ -359,6 +530,11 @@ function backFromVisit(): void {
   visiting = v.mine.visiting;
   autosave.enabled = v.mine.autosave;
 }
+/** The player's own Free build town as it was saved (or a fresh island), to go back to from a visit begun in Empire. */
+function freeTown(): NonNullable<typeof forumVisit>['mine'] {
+  const mine = loadTown(storage());
+  return { start: mine ? townOf(mine) : freshIsland(newSeed()), current: mine ? storage()?.getItem(ID_KEY) || null : null, autosave: true, visiting: false, camera: homeCamera() };
+}
 /**
  * Make a copy: the post's town becomes a new town in My towns, named for its poster, remembering the post
  * (posting it later says what it was built on). From a visit of this post, with what the player built.
@@ -373,6 +549,7 @@ function copyPost(post: PostTown): string | null {
     if (!read.ok) return t('This town needs a newer Little City.');
     ui?.growth.skip(true);
     leaving();
+    leaveEmpire();
     endForumVisit();
     open(townOf(read.world));
     view.setCamera(homeCamera());
@@ -405,10 +582,30 @@ function render(): void {
   view.render(signals);
 }
 
-ui = createInterface({
+/** The interface's two Empire fields (owned by the interface: InterfaceHost.empire, .session), read as they now are. */
+function withEmpire(host: InterfaceHost): InterfaceHost {
+  return Object.defineProperties(host, {
+    empire: { get: () => session?.empire, enumerable: true },
+    session: { get: () => session ?? undefined, enumerable: true },
+  });
+}
+
+ui = createInterface(withEmpire({
   view,
   game,
   visiting: () => visiting,
+  // Switching between Free build and Empire in the page (design 9.2): only where Empire can be reached.
+  ...(empireReachable
+    ? {
+        mode: {
+          get saved() {
+            return empireSaved || hadEmpire || session !== null;
+          },
+          empire: () => void enterEmpire().catch((e) => console.error('empire: could not be opened', e)),
+          free: enterFree,
+        },
+      }
+    : {}),
   language: {
     current: currentLang,
     // The town is saved, the choice remembered, and the page opened again in the new language (the
@@ -420,6 +617,7 @@ ui = createInterface({
         // not remembered: this page still changes
       }
       autosave.flush();
+      session?.hidden();
       const url = new URL(location.href);
       url.searchParams.set('lang', lang);
       if (storage()?.getItem(LANG_KEY) === lang) url.searchParams.delete('lang');
@@ -446,27 +644,28 @@ ui = createInterface({
     get holding() {
       return signals.holding;
     },
-    hold: (mode) => signals.hold(mode),
+    // In Empire the calendar is the empire's (design 9.4): these do nothing there, and the interface hides them.
+    hold: (mode) => void (session || signals.hold(mode)),
     get phase() {
       return signals.time.phase;
     },
-    glide: (mode) => signals.glideTime(mode),
-    scrub: (phase) => signals.scrubTime(phase),
+    glide: (mode) => void (session || signals.glideTime(mode)),
+    scrub: (phase) => void (session || signals.scrubTime(phase)),
   },
   seasons: {
     get seasonHolding() {
       return signals.seasonHolding;
     },
-    holdSeason: (mode) => signals.holdSeason(mode),
+    holdSeason: (mode) => void (session || signals.holdSeason(mode)),
     get year() {
       return signals.season.year;
     },
-    glideSeason: (mode) => signals.glideSeason(mode),
-    scrubYear: (year) => signals.scrubYear(year),
+    glideSeason: (mode) => void (session || signals.glideSeason(mode)),
+    scrubYear: (year) => void (session || signals.scrubYear(year)),
     get weatherHolding() {
       return signals.weatherHolding;
     },
-    holdWeather: (mode) => signals.holdWeather(mode),
+    holdWeather: (mode) => void (session || signals.holdWeather(mode)),
   },
   renderNow: render,
   homeCamera,
@@ -478,7 +677,8 @@ ui = createInterface({
       } catch {
         // a town that cannot be written cannot be posted either
       }
-      return { code, worth: code !== '' && isTown(game.world), from: forumVisit ? null : keeper.from, visiting };
+      // An empire's island is never posted (design 2, non-goals).
+      return { code, worth: mode === 'free' && code !== '' && isTown(game.world), from: forumVisit ? null : keeper.from, visiting };
     },
     picture() {
       // The post's picture and, from the same frame, the small one the feed's cards show (about 15 KB).
@@ -519,6 +719,7 @@ ui = createInterface({
   towns: {
     async list() {
       leaving();
+      openLibrary();
       const towns = await keeper.list();
       return { towns, current: autosave.enabled ? keeper.current : null };
     },
@@ -533,13 +734,15 @@ ui = createInterface({
     rename: (id, name) => keeper.rename(id, name),
     remove: (id) => keeper.remove(id),
     download(id) {
+      openLibrary();
       void keeper.list().then((all) => {
         const town = all.find((t) => t.id === id);
         if (town) download(new Blob([town.code], { type: 'text/plain' }), fileName(town.name));
       });
     },
   },
-});
+}));
+voyage = session ? startVoyage(session) : null;
 if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────
@@ -591,9 +794,14 @@ if (postParam !== null) {
   if (postParam && !scn) ui.forum?.visitLink(postParam);
 }
 
-window.addEventListener('pagehide', () => autosave.flush());
+window.addEventListener('pagehide', () => {
+  autosave.flush();
+  session?.hidden();
+});
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') leaving();
+  if (document.visibilityState !== 'hidden') return;
+  leaving();
+  session?.hidden();
 });
 
 // ── how sharp ────────────────────────────────────────────────────────────
@@ -666,6 +874,7 @@ function frame(now: number): void {
     busyFrames = BUSY_FRAMES;
     view.setDressing(ready.dressing);
     life.sync(ready);
+    session?.dressed(ready);
     view.drawSeen?.();
     ui?.dressed(ready.dressing, ready.shape);
     const t = performance.now();
@@ -690,6 +899,8 @@ function frame(now: number): void {
   mischief.camera = eye ? { yaw: eye.yaw, pitch: -eye.pitch } : { yaw: cam.yaw, pitch: cam.pitch };
   // A frame that dressed the town makes no mischief edit (the two heavy jobs do not share a frame).
   mischief.holdEdits = ready !== null;
+  // Empire's clock and whoever runs on it (the sea, a job), before life.
+  session?.frame(dt, real);
   life.update(dt);
   mischief.flush();
   mischief.holdEdits = false;
@@ -736,7 +947,22 @@ window.__lc = {
   mischief,
   /** The raid (src/life/raid): `raids.summon({ at, kind })`, `raids.current`. */
   raids: raidsOf(view.stage),
+  /** Empire's sea (src/ui/empire/sea): `sea.voyage`, `sea.helm()`, `sea.sailTo(region)`. */
+  get sea() {
+    return voyage;
+  },
   music,
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,
+  /** Empire (src/empire): the Empire being played and its session; null in Free build. */
+  get empire() {
+    return session?.empire ?? null;
+  },
+  get session() {
+    return session;
+  },
+  /** The people of the town on screen (src/life/people/crowd.ts), for browser tests. */
+  people: () => crowdOf(view.stage),
+  /** Free build ⇄ Empire in the page (the interface's switch), for browser tests. */
+  mode: { empire: enterEmpire, free: enterFree, get now() { return mode; } },
 };
