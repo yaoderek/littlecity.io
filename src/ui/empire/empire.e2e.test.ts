@@ -52,8 +52,18 @@ async function grassSpots(page: Page, n: number): Promise<[number, number][]> {
 }
 
 describe('Empire’s interface', () => {
+  test('an empire not yet founded: the Flag alone on the tray, in hand, and a line saying where it goes', async () => {
+    const { page, errors } = await app.open('/?empire=new&seed=7', { width: 1280, height: 800 });
+    await page.waitForFunction('window.__lc && window.__lc.ui && window.__lc.ui.debug().empire');
+    await page.evaluate(frames(5));
+    expect(await page.$$eval('.lc-item[data-item]', (b) => b.map((x) => (x as HTMLElement).dataset.item))).toEqual(['flag']);
+    expect(await js<string>(page, 'window.__lc.ui.debug().item')).toBe('flag');
+    expect(await page.textContent('[data-ui="away"]')).toContain('Flag');
+    expect(errors).toEqual([]);
+  });
+
   test('start, place until the stock runs out, buy, collect', async () => {
-    const { page, errors } = await app.open('/?empire=new&seed=7&stock=3&coins=40', { width: 1280, height: 800 });
+    const { page, errors } = await app.open('/?empire=new&seed=7&rank=1&stock=3&coins=40', { width: 1280, height: 800 });
     await page.waitForFunction('window.__lc && window.__lc.ui && window.__lc.ui.debug().empire');
     await page.evaluate(frames(10));
 
@@ -62,14 +72,14 @@ describe('Empire’s interface', () => {
     const start = await js<number>(page, 'window.__lc.ui.empire.stage.state.coins');
     expect(start).toBeGreaterThanOrEqual(40);
     expect(await coinsShown(page)).toBe(String(start));
-    expect(await page.textContent('[data-ui="rank"]')).toBe('Landing');
+    expect(await page.textContent('[data-ui="rank"]')).toBe('Hamlet');
     expect(await page.isVisible('[data-ui="time"]')).toBe(false);
     await page.click('[data-ui="menu-button"]');
     expect(await page.isVisible('[data-menu="grow"]')).toBe(false);
     expect(await page.isVisible('[data-menu="share"]')).toBe(false);
     expect(await page.textContent('[data-menu="mode"]')).toContain('Free build');
     await page.keyboard.press('Escape');
-    // Only what Landing brings: Tower, Arch and Light wait for Village; Raise waits for Town; no UFO or Raid.
+    // Only what Hamlet has brought: Tower, Arch and Light wait for Village; Raise waits for Town; no UFO or Raid.
     for (const absent of ['tower', 'arch', 'lighthouse']) expect(await page.$(`[data-item="${absent}"]`)).toBeNull();
     expect(await page.textContent('.lc-item[data-item="house"] [data-ui="stock-count"]')).toBe('3');
 
@@ -92,11 +102,12 @@ describe('Empire’s interface', () => {
     expect(await page.isVisible('[data-ui="price-tag"]')).toBe(true);
     expect(await page.$('[data-ui="banner"]')).toBeNull();
 
-    // Buy one: five coins, one more Block, and it goes down.
+    // Buy one: its price, one more Block, and it goes down.
     // (Prizes may have landed meanwhile: a first-built building pays one.)
     const before = await js<number>(page, 'window.__lc.ui.empire.stage.state.coins');
     await page.click('[data-ui="price-tag"] [data-ui="buy-1"]');
-    expect(await coinsShown(page)).toBe(String(before - 5));
+    const price = await js<number>(page, `window.__lc.ui.empire.stage.gate.price('blocks', 1)`);
+    expect(await coinsShown(page)).toBe(String(before - price));
     expect(await left(page)).toBe(1);
     await page.keyboard.press('Escape');
     await page.mouse.click(spots[4]![0], spots[4]![1]);
@@ -106,6 +117,7 @@ describe('Empire’s interface', () => {
 
     // Buy ten with too few coins: refused, nothing taken.
     // (Down to 35 by hand, whatever the start was: fewer than ten Blocks cost.)
+    expect(await js<number>(page, `window.__lc.ui.empire.stage.gate.price('blocks', 10)`)).toBeGreaterThan(35);
     await js(page, `window.__lc.ui.empire.stage.state.coins = 35`);
     await page.evaluate(frames(2));
     await page.click('.lc-item[data-item="house"] [data-ui="stock-count"]');
