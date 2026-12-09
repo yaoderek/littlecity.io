@@ -132,6 +132,13 @@ export interface Interface {
   readonly guide: Guide;
   /** Fly mode (design section 7, "Fly mode"). main.ts calls fly.frame before each frame is drawn. */
   readonly fly: FlyMode;
+  /**
+   * The interface over the town (CONTRACTS 3.5): `hide(true)` puts away everything but the canvas (the
+   * tray, the coin card, the corner buttons, the key hints, the tip jar; passing toasts stay) and the town
+   * takes no clicks or keys of the interface's; `hide(false)` puts it all back. For the job frame and the
+   * helm. An element of theirs placed in the interface's root stays shown with `data-ui-keep`.
+   */
+  readonly hud: { hide(on: boolean): void; readonly hidden: boolean };
   /** Global Village's button (./forum-button.ts); null where there is no forum (no address in the build, a scenario). */
   readonly forum: ForumButton | null;
   /**
@@ -573,10 +580,11 @@ export function createInterface(host: InterfaceHost): Interface {
             },
           }
         : {}),
-      ...(d?.copyToFreeBuild
+      ...(d?.copyToFree
         ? {
             copy() {
-              void Promise.resolve(d.copyToFreeBuild!()).then((line) => {
+              track('empire_copied');
+              void d.copyToFree!().then((line) => {
                 if (line) feedback.toast(line);
               });
             },
@@ -1451,6 +1459,8 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   canvas.addEventListener('pointerdown', onCanvasDown, { capture: true });
 
+  /** The interface is put away (Interface.hud.hide): a job or the helm has the screen. */
+  let hudHidden = false;
   /** Where a painted run's pointer last was. */
   let runAt: [number, number] = [0, 0];
   /** Where the last tap on the town was (Empire: the slip's price tag opens there). */
@@ -1484,7 +1494,7 @@ export function createInterface(host: InterfaceHost): Interface {
   let offTown = empireUi ? listenTown(empireUi) : null;
   const sink: GestureSink = {
     use(x, y) {
-      if (dismissing) return;
+      if (dismissing || hudHidden) return;
       if (growth.active) return growth.skip();
       if (copying) return copyAt(x, y);
       // Empire: a purse, a dropped sack, a resident with a request, an empty slip are tapped before anything
@@ -1530,7 +1540,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (item === 'erase') tutorial.undone();
     },
     erase(x, y) {
-      if (dismissing) return;
+      if (dismissing || hudHidden) return;
       if (growth.active) return growth.skip();
       if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
       const seen = look(x, y);
@@ -1541,20 +1551,24 @@ export function createInterface(host: InterfaceHost): Interface {
       }
     },
     orbit(dx, dy) {
+      if (hudHidden) return;
       recentre = null;
       view.orbit(-dx * INPUT.orbitYaw, dy * INPUT.orbitPitch);
     },
     pan(dx, dy) {
+      if (hudHidden) return;
       recentre = null;
       view.pan(dx, dy);
     },
     zoom(factor, x, y) {
+      if (hudHidden) return;
       recentre = null;
       view.zoomBy(factor, x, y);
       if (hoverAt) ghostPace.want();
     },
     scroll: scrollLength,
     hover(x, y) {
+      if (hudHidden) return;
       hoverAt = { x, y };
       if (handHeld()) canvas.style.cursor = hand.hover(x, y) ? 'grab' : '';
       ghostPace.want();
@@ -1568,12 +1582,12 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     // A land tool held: a drag that starts on the land shapes it; one that starts on the sea turns the view.
     dragPaints(x, y) {
-      if (tray.state.idle || !isLandTool(tray.state.item) || growth.active || dismissing || copying) return false;
+      if (hudHidden || tray.state.idle || !isLandTool(tray.state.item) || growth.active || dismissing || copying) return false;
       const seen = look(x, y);
       return seen !== null && seen.pick.hit !== 'water';
     },
     runStart(x, y) {
-      if (dismissing || growth.active || copying || tray.state.idle || !paintsRuns(tray.state.item)) return false;
+      if (hudHidden || dismissing || growth.active || copying || tray.state.idle || !paintsRuns(tray.state.item)) return false;
       if (isLandTool(tray.state.item)) return strokeStart(x, y);
       const seen = look(x, y);
       if (!seen) return false;
@@ -1601,7 +1615,7 @@ export function createInterface(host: InterfaceHost): Interface {
       return true;
     },
     grab(x, y) {
-      if (dismissing || copying || !handHeld()) return false;
+      if (hudHidden || dismissing || copying || !handHeld()) return false;
       if (!hand.grab(x, y, coarse())) return false;
       canvas.style.cursor = 'grabbing';
       handRun = true;
@@ -1679,6 +1693,7 @@ export function createInterface(host: InterfaceHost): Interface {
   // sliders and the guide close themselves on it and would leave nothing to tell it was open.
   // (While flying, fly mode takes Escape first.)
   const onEscape = (e: KeyboardEvent): void => {
+    if (hudHidden) return;
     if (e.key !== 'Escape' || typing(e) || growth.active || fly.active) return;
     // Global Village open: Escape closes what is innermost there (a dialog, a post, the forum) and nothing else.
     if (forum?.isOpen) {
@@ -1696,6 +1711,7 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   window.addEventListener('keydown', onEscape, true);
   const onKey = (e: KeyboardEvent): void => {
+    if (hudHidden) return;
     if (typing(e) || fly.active || forum?.isOpen) return;
     const key = e.key.toLowerCase();
     // F takes off: what is open closes; a growing town goes on growing; not mid-drag.
@@ -1984,6 +2000,24 @@ export function createInterface(host: InterfaceHost): Interface {
     growth,
     guide,
     fly,
+    hud: {
+      hide(on) {
+        if (on === hudHidden) return;
+        hudHidden = on;
+        if (on) {
+          closeAll();
+          hoverAt = null;
+          shownRun = null;
+          setGhost(null, '');
+          showCount();
+          hand.drop();
+        }
+        root.classList.toggle('lc-hud-hidden', on);
+      },
+      get hidden() {
+        return hudHidden;
+      },
+    },
     forum,
     get empire() {
       return empireUi;

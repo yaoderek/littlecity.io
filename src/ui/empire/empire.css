@@ -64,13 +64,16 @@
   .lc-empire-stats { gap: 11px; padding: 5px 11px; }
 }
 
-/* A stock's count (or a power's cost) on its tray button: a small pill in the button's top-right corner,
-   inside it (the row clips what stands out). Red-edged with a plus when none is left. */
+/* A stock's count (or a power's cost) on its tray button: a small ink-edged pill in the button's top-LEFT
+   corner, inside it (the row clips what stands out). Never red and never round: the red dots of things to
+   try (ui.css .lc-dot) are solid red circles at top-right corners, and the two must never look alike. None
+   left is a quiet grey 0 with a small plus (Blocks running out greys Auto, House and Dock at once, so no
+   alarm colour); the refused button itself says it by its shake and its price tag. */
 .lc-empire .lc-item { position: relative; }
 .lc-stock {
   position: absolute;
   top: 0;
-  right: 0;
+  left: 0;
   display: inline-flex;
   align-items: center;
   gap: 1px;
@@ -92,13 +95,20 @@
 .lc-stock[role='button'] { pointer-events: auto; cursor: pointer; }
 .lc-stock .lc-coin { width: 10px; height: 10px; }
 .lc-stock-empty {
-  border-color: var(--lc-refuse);
-  background: color-mix(in srgb, var(--lc-refuse) 14%, var(--lc-card));
+  border-color: color-mix(in srgb, var(--lc-ink) 32%, transparent);
+  color: color-mix(in srgb, var(--lc-ink) 50%, transparent);
 }
 .lc-stock-plus { font-style: normal; font-weight: 900; margin-left: 1px; }
 /* A finger needs more than the pill to hit: the tap area reaches past it (not drawn). */
 @media (pointer: coarse) {
-  .lc-stock[role='button']::before { content: ''; position: absolute; inset: -8px -6px -10px -10px; }
+  .lc-stock[role='button']::before { content: ''; position: absolute; inset: -8px -10px -10px -6px; }
+}
+
+/* Phones (src/ui/empire/index.ts fitRow): the row shows whole buttons only, rests on a button's start, and
+   fades at its right only while there is more to scroll to, so no count is ever cut or faded at rest. */
+@media (pointer: coarse), (max-width: 640px) {
+  .lc-empire .lc-row { scroll-snap-type: x mandatory; }
+  .lc-empire .lc-row:not(.lc-row-more) { -webkit-mask-image: none; mask-image: none; }
 }
 
 /* The price tag over a button (and the slip's): the swatch pop-up's paper, small. */
