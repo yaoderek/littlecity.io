@@ -22,15 +22,19 @@ import type { Vec3 } from '@/core/mat4';
 import { REGION, SEA_REGIONS, type ChartPicture, type Floating, type RegionId, type SeaView, type Vessel } from '@/empire/api';
 import type { LifeStage, Signals } from '@/life/api';
 import type { ShapePlan } from '@/resolve/plan';
+import type { Terrain } from '@/core/world';
 import { PALETTE } from '@/style/palette';
 import { TERRAIN } from '@/style/terrain';
 import { MeshBuilder } from '@/gen/mesh';
 import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
+import { createChartPainter, type ChartPainter } from './chart';
+import { createFleet, type Fleet } from './fleet';
 import { createSeaPlane, type SeaPlane } from './plane';
 import { BUDGET_DESKTOP, BUDGET_PHONE, chartAmount, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab, seaBounds } from './plan';
 import { RegionDrawing, type FullDrawing, type RegionKit } from './region';
+import { createRegionStage, type RegionStage } from './stage';
 
 /** Which of the page's materials a twin is made from. */
 export type SeaMaterialKind = 'surface' | 'bare' | 'movers' | 'overlay';
@@ -123,7 +127,14 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let parked: { full: FullDrawing; offset: [number, number] } | null = null;
   let inked: ReadonlySet<RegionId> | null = null;
   let chart: ChartPicture | null = null;
+  let chartDirty = false;
+  let painter: { p: ChartPainter; tex: THREE.CanvasTexture } | null = null;
+  /** The grounds of every region the view has been given, for the chart's coastlines. */
+  const terrains = new Map<RegionId, Terrain>();
   let plane: SeaPlane | null = null;
+  let fleet: Fleet | null = null;
+  let vessels: readonly Vessel[] = [];
+  let floating: readonly Floating[] = [];
   let lastTriangles = 0;
   let chartNow = 0;
   let frames = 0;
@@ -183,6 +194,16 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     ground: { height: THREE.WebGLRenderTarget; shade: THREE.WebGLRenderTarget; shadeMaterial: THREE.Material; scene: THREE.Scene; views: THREE.Mesh[] } | null;
   }
   const looks = new Map<RegionDrawing, Look>();
+  /** The awake regions' stages (one, on a desktop: the region left last). */
+  const stages = new Map<RegionDrawing, { rs: RegionStage; pool: PoolMesh }>();
+  const sleep = (r: RegionDrawing): void => {
+    const st = stages.get(r);
+    if (!st) return;
+    st.rs.dispose();
+    stages.delete(r);
+    r.awake = null;
+    kit.drop(st.pool);
+  };
   const poolsOf = new Map<PoolMesh, RegionDrawing>();
 
   const lookOf = (r: RegionDrawing): Look => {
@@ -249,6 +270,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   };
 
   const dropRegion = (r: RegionDrawing): void => {
+    sleep(r);
     r.dispose();
     const look = looks.get(r);
     if (look) {
@@ -334,6 +356,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       const r = adopting;
       adopting = null;
       if (!r) return null;
+      sleep(r);
       const full = r.adoptable(shape);
       if (full) {
         r.give();
@@ -355,10 +378,34 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       const z = host.zoom();
       chartNow = chartAmount(z.zoom, z.aspect);
       u.uChart!.value = chartNow;
+      // The chart is painted the first time it shows, and again whenever it changed.
+      if (chartNow > 0 && chartDirty && chart) {
+        chartDirty = false;
+        if (!painter) {
+          const p = createChartPainter(host.phone);
+          const tex = new THREE.CanvasTexture(p.canvas as HTMLCanvasElement);
+          tex.colorSpace = THREE.NoColorSpace;
+          tex.flipY = false;
+          tex.anisotropy = 8;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          painter = { p, tex };
+          u.tChart!.value = tex;
+        }
+        painter.p.paint(chart, terrains, inked);
+        // A handle for the tools (pictures of the chart itself).
+        (globalThis as { __lcChart?: unknown }).__lcChart = painter.p.canvas;
+        painter.tex.needsUpdate = true;
+      }
       if (frames % 2 === 1) updateWide(signals);
       // The open sea follows the camera.
       plane ??= createSeaPlane(host, made!);
       plane.follow(host.eye() ?? [z.target[0], 0, z.target[2]], host.eye() !== null, z.zoom, z.aspect);
+      if (!fleet) {
+        fleet = createFleet(host);
+        fleet.setVessels(vessels);
+        fleet.setFloating(floating);
+      }
+      fleet.frame(seconds, chartNow, z.zoom);
       // Regions: what the budgets allow, nearest first; then work on them within the time given.
       const asks = [...regions.values()].map((r) => ({ id: r.id, offset: r.input.offset, cost: r.costs(), hidden: inked !== null && !inked.has(r.id) }));
       const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough());
@@ -369,6 +416,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         r.want = plan.get(r.id) ?? null;
         r.step(deadline);
         groundFor(r, r.shown === 'full');
+        stages.get(r)?.rs.frame();
         for (const p of r.pools()) p.sync();
         tris += r.triangles();
       }
@@ -412,6 +460,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         } else p.mesh.visible = (p as PoolMesh & { seaWas?: boolean }).seaWas ?? p.mesh.visible;
       }
       plane?.show(on);
+      fleet?.show(on);
     },
     dress() {
       const { fly, bare } = host.wearing();
@@ -420,6 +469,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         p.overlay.material = materialOf(r, 'overlay', fly);
       }
       plane?.dress(fly);
+      fleet?.dress(fly);
     },
     triangles: () => lastTriangles,
     settled() {
@@ -429,16 +479,19 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     dispose() {
       for (const r of [...regions.values()]) dropRegion(r);
       plane?.dispose();
+      fleet?.dispose();
       if (made) {
         made.wideWind.dispose();
         made.inkedTex.dispose();
         made.chartTex.dispose();
+        painter?.tex.dispose();
       }
     },
   };
 
   const dropRegionDrawing = (r: RegionDrawing): void => {
     if (regions.get(r.id) === r) regions.delete(r.id);
+    sleep(r);
     const look = looks.get(r);
     r.dispose();
     if (look) {
@@ -463,6 +516,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         for (const r of [...regions.values()]) dropRegion(r);
         plane?.dispose();
         plane = null;
+        fleet?.dispose();
+        fleet = null;
         parked = null;
         adopting = null;
         return;
@@ -506,6 +561,10 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       const seen = new Set<RegionId>();
       for (const input of list) {
         seen.add(input.id);
+        if (terrains.get(input.id) !== input.terrain) {
+          terrains.set(input.id, input.terrain);
+          chartDirty = true;
+        }
         let r = regions.get(input.id);
         if (!r) {
           r = new RegionDrawing(kit, input);
@@ -514,13 +573,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
           if (parked && input.plans && input.plans.shape === parked.full.shape) {
             const full = parked.full;
             parked = null;
-            lookOf(r);
-            for (const p of [...full.chunks.values(), full.props]) {
-              poolsOf.set(p, r);
-              if (looks.get(r)!.ground) looks.get(r)!.ground!.scene.add(p.addView(host.heightMaterial));
-            }
-            r.take(full);
-            hooks.dress();
+            adoptParked(r, full);
           }
         } else r.setInput(input);
         place(r);
@@ -531,17 +584,46 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         parked = null;
       }
     },
-    stageFor(_id: RegionId): LifeStage | null {
-      return null;
+    stageFor(id: RegionId): LifeStage | null {
+      if (!isOpen) return null;
+      let r = regions.get(id);
+      // The region just left: its drawing is the one handed over at refocus, not yet named by setRegions.
+      if (!r && parked && parked.full.shape) {
+        const full = parked.full;
+        r = new RegionDrawing(kit, { id, offset: parked.offset, terrain: full.shape.terrain, plans: { shape: full.shape, dressing: full.dressing! }, version: -1 });
+        parked = null;
+        regions.set(id, r);
+        adoptParked(r, full);
+      }
+      if (!r || r.shown !== 'full' || !r.full || !r.full.dressing) return null;
+      const st = stages.get(r);
+      if (st) return st.rs.stage;
+      for (const other of [...stages.keys()]) sleep(other);
+      const pool = kit.pool(r, false);
+      const rs = createRegionStage(r.full, pool, host.slots);
+      stages.set(r, { rs, pool });
+      r.awake = pool;
+      r.full.props.mesh.visible = r.full.props.overlay.visible = false;
+      return rs.stage;
     },
-    setVessels(_vessels: readonly Vessel[]) {},
-    setFloating(_things: readonly Floating[]) {},
+    setVessels(v) {
+      vessels = v;
+      fleet?.setVessels(v);
+    },
+    setFloating(f) {
+      floating = f;
+      fleet?.setFloating(f);
+    },
     setInked(set) {
       inked = set;
+      chartDirty = true;
       if (made) updateInked();
     },
     setChart(c) {
       chart = c;
+      chartDirty = c !== null;
+      if (!c && painter) u.tChart!.value = made!.chartTex;
+      else if (c && painter) u.tChart!.value = painter.tex;
     },
     get charting() {
       return isOpen && chartNow >= 0.5;
@@ -557,6 +639,18 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     },
   };
 
+  /** A region takes over the drawing the focus handed over. */
+  function adoptParked(r: RegionDrawing, full: FullDrawing): void {
+    lookOf(r);
+    for (const p of [...full.chunks.values(), full.props]) {
+      poolsOf.set(p, r);
+      if (looks.get(r)!.ground) looks.get(r)!.ground!.scene.add(p.addView(host.heightMaterial));
+    }
+    r.take(full);
+    place(r);
+    hooks.dress();
+  }
+
   /** The ground's height (levels) at a render-space column, from the terrains the sea holds. */
   const heightAt = (x: number, z: number): number => {
     const r = regionAt(origin, x, z);
@@ -567,7 +661,6 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     return terrain ? terrain.height[lx + lz * REGION]! : 0;
   };
 
-  void chart;
   return view;
 }
 

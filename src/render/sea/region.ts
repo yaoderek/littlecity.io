@@ -170,6 +170,8 @@ export class RegionDrawing {
   groundStale = true;
   /** Set by the sea: the region's own uniforms (offset, grounding, wind). */
   uniforms: Record<string, THREE.IUniform> | null = null;
+  /** While the region is awake (sea/stage.ts): its props and people, drawn in place of the baked props. */
+  awake: PoolMesh | null = null;
 
   constructor(
     readonly kit: RegionKit,
@@ -198,7 +200,17 @@ export class RegionDrawing {
 
   /** New input for the region (its plans or terrain changed, or it moved on the sea). */
   setInput(input: SeaRegion): void {
-    const changed = input.version !== this.input.version || input.terrain !== this.input.terrain || input.plans !== this.input.plans;
+    const same = input.terrain === this.input.terrain && input.plans?.shape === this.input.plans?.shape && input.plans?.dressing === this.input.plans?.dressing;
+    // The same plans under a new number (the focus handed over before its number was known): still drawn.
+    if (same && input.version !== this.input.version) {
+      const was = this.input.version;
+      if (this.groundAt === was) this.groundAt = input.version;
+      if (this.townAt === was) this.townAt = input.version;
+      if (this.job?.version === was) this.job.version = input.version;
+      if (this.boxes?.version === was) this.boxes.version = input.version;
+      if (this.lite?.version === was) this.lite.version = input.version;
+    }
+    const changed = !same;
     this.input = input;
     if (changed) {
       if (this.job?.what !== 'props') this.job = null;
@@ -249,7 +261,7 @@ export class RegionDrawing {
 
   /** Every pool on screen. */
   pools(): PoolMesh[] {
-    if (this.shown === 'full' && this.full) return [...this.full.chunks.values(), this.full.props];
+    if (this.shown === 'full' && this.full) return [...this.full.chunks.values(), this.awake ?? this.full.props];
     if (this.shown === 'masses' && this.full && this.boxes) return [...this.full.chunks.values(), this.boxes.pool];
     if ((this.shown === 'lite' || this.shown === 'outline') && this.lite) return [this.lite.pool];
     return [];

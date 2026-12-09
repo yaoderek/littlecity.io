@@ -49,7 +49,7 @@ try {
         const suffix = [season, weather, time].filter((v) => v !== undefined).map((v) => `-${v}`).join('');
         const file = path.join(outDir, `${s.name}-${s.cameras[c]}${suffix}.png`);
         await page.locator('#town').screenshot({ path: file });
-        console.log(`${path.relative(ROOT, file)}  (${stats.blocks} blocks, ${stats.drawCalls} draw calls, ${stats.triangles} triangles, ${Date.now() - t0} ms)`);
+        console.log(`${path.relative(ROOT, file)}  (${stats.blocks} blocks, ${stats.drawCalls} draw calls, ${stats.triangles} triangles, ${Date.now() - t0} ms)${stats.sea ? `  ${stats.sea}` : ''}`);
       }
     }
   }

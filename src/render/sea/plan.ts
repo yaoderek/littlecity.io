@@ -45,26 +45,36 @@ export interface DetailAsk {
 export function planDetail(asks: readonly DetailAsk[], budget: number, rough: boolean): Map<RegionId, Detail | null> {
   const order = [...asks].sort((a, b) => ringOf(a.offset) - ringOf(b.offset) || Math.hypot(...a.offset) - Math.hypot(...b.offset) || a.id - b.id);
   const out = new Map<RegionId, Detail | null>();
+  // Nearest the most; the real ground (masses) only within reach of a full drawing; lite out to the
+  // outline's rings. The rough levels never draw a region in full.
+  const wantsOf = (ring: number): Detail[] =>
+    ring <= FULL_RINGS ? (rough ? ['masses', 'lite', 'outline'] : ['full', 'masses', 'lite', 'outline']) : ring <= FULL_RINGS + 1 ? ['masses', 'lite', 'outline'] : ring < OUTLINE_FROM ? ['lite', 'outline'] : ['outline'];
+  // First every region at its cheapest, nearest first, so the horizon is never left empty; then what is
+  // left of the budget goes to the nearest, each taking the most it can.
   let spent = 0;
+  const drawn: DetailAsk[] = [];
   for (const a of order) {
     const ring = ringOf(a.offset);
-    if (a.hidden || ring > HORIZON_RINGS) {
+    const least = wantsOf(ring).at(-1)!;
+    if (a.hidden || ring > HORIZON_RINGS || spent + a.cost[least] > budget) {
       out.set(a.id, null);
       continue;
     }
-    // Nearest the most; the real ground (masses) only within reach of a full drawing; lite out to the
-    // outline's rings. The rough levels never draw a region in full.
-    const wants: Detail[] =
-      ring <= FULL_RINGS ? (rough ? ['masses', 'lite', 'outline'] : ['full', 'masses', 'lite', 'outline']) : ring <= FULL_RINGS + 1 ? ['masses', 'lite', 'outline'] : ring < OUTLINE_FROM ? ['lite', 'outline'] : ['outline'];
-    let got: Detail | null = null;
-    for (const w of wants) {
-      if (spent + a.cost[w] <= budget) {
-        got = w;
-        spent += a.cost[w];
+    out.set(a.id, least);
+    spent += a.cost[least];
+    drawn.push(a);
+  }
+  for (const a of drawn) {
+    const least = out.get(a.id)!;
+    for (const w of wantsOf(ringOf(a.offset))) {
+      if (w === least) break;
+      const extra = a.cost[w] - a.cost[least];
+      if (spent + extra <= budget) {
+        out.set(a.id, w);
+        spent += extra;
         break;
       }
     }
-    out.set(a.id, got);
   }
   return out;
 }

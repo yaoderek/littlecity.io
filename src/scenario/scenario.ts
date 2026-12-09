@@ -120,6 +120,8 @@ export interface ScenarioSea {
   /** By camera name: the picture is taken this many seconds into the reveal, of `revealSeconds` in all. */
   reveal?: Record<string, number>;
   revealSeconds?: number;
+  /** By camera name: before the picture the focus moves to the region at this [dx, dz] (the view adopts its drawing; the time it took is printed). Put it last: it stays moved. */
+  refocus?: Record<string, [number, number]>;
 }
 
 export interface Scenario extends ScenarioDef {

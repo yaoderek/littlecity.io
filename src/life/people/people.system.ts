@@ -25,6 +25,7 @@ import { deferLamp, lightLamp } from '../dusk/lamps.system';
 import { easeIn } from '../motion/ease';
 import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
+import { takeCarried } from './carry';
 import { createLivingTown, type LivingTown } from '../town';
 import { seasonOf, weatherOf } from '../season';
 import { restingMesh } from '@/parts/people/loads';
@@ -749,6 +750,9 @@ export default defineSystem<State>({
       },
     });
     const crowd = town.crowd;
+    // EMPIRE-REQUEST(session): the same town's people carried over from another stage (src/life/people/carry.ts).
+    const carried = takeCarried(ctx.stage);
+    if (carried) crowd.adopt(carried);
     const offs = [
       ctx.signals.on('blockLanded', (cell) => {
         crowd.blockLanded(cell);
