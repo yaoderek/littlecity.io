@@ -19,6 +19,24 @@ const entryName = (id: string): string => {
   return e ? t(e.name) : id;
 };
 
+/** The almanac building a rank's need is, when it is one (its how-to line is shown under the need). */
+const NEED_ENTRY: Partial<Record<string, string>> = {
+  chapel: 'chapel',
+  shop: 'shop',
+  'wheat-field': 'wheat-field',
+  inn: 'inn',
+  quay: 'quay',
+  'town-hall': 'town-hall',
+  'keep-or-temple': 'keep',
+  'market-cross': 'market-cross',
+};
+
+/** The almanac's own line on how to get a building (already in every language), or null. */
+export function howOf(entryId: string | null): string | null {
+  const e = entryId ? ENTRIES.find((x) => x.id === entryId) : undefined;
+  return e ? t(e.how) : null;
+}
+
 /** An earner in a few words. */
 export function earnerName(kind: EarnerKind): string {
   const names: Record<EarnerKind, string> = {
@@ -53,7 +71,7 @@ export function requestWords(r: OpenRequest): string {
         stall: t('Set the market stall beside a path'),
         purse: t('Collect the stall’s first purse'),
         buy: t('Buy ten Blocks'),
-        pier: t('Make the pier longer, then try the fisher’s job'),
+        pier: t('Make the pier one dock longer, then tap the hand over its fisher'),
       }[w.id];
     case 'build':
       return t('Build this: {name}', { name: entryName(w.entry) });
@@ -97,8 +115,11 @@ export function createAsks(stage: EmpireStage, opts: { taken?(r: OpenRequest): v
     body,
   ]);
 
-  const need = (done: boolean, text: string): HTMLElement =>
-    el('li', { class: `lc-need${done ? ' lc-need-done' : ''}`, attrs: { 'data-done': String(done) } }, [el('span', { class: 'lc-need-tick', html: done ? icon('tick') : '' }), el('span', { text })]);
+  const need = (done: boolean, text: string, how: string | null): HTMLElement =>
+    el('li', { class: `lc-need${done ? ' lc-need-done' : ''}`, attrs: { 'data-done': String(done) } }, [
+      el('span', { class: 'lc-need-tick', html: done ? icon('tick') : '' }),
+      el('span', {}, [text, ...(how && !done ? [el('small', { class: 'lc-how', text: how })] : [])]),
+    ]);
 
   const draw = (): void => {
     const rank = stage.state.rank;
@@ -110,7 +131,7 @@ export function createAsks(stage: EmpireStage, opts: { taken?(r: OpenRequest): v
       parts.push(
         el('div', { class: 'lc-asks-rank', attrs: { 'data-ui': 'asks-rank' } }, [
           el('p', { text: t('To become a {rank}:', { rank: rankName(next) }) }),
-          el('ul', { class: 'lc-needs' }, needs.map((n) => need(n.have >= n.want, needWords(n)))),
+          el('ul', { class: 'lc-needs' }, needs.map((n) => need(n.have >= n.want, needWords(n), howOf(NEED_ENTRY[n.id] ?? null)))),
           el('p', { class: 'lc-gift-line', text: t('Its gift ship brings:') }),
           rewardRow({ stock: RANKS[next]!.gift }),
         ]),
@@ -133,7 +154,14 @@ export function createAsks(stage: EmpireStage, opts: { taken?(r: OpenRequest): v
             },
           })
         : null;
-      list.append(el('li', { class: `lc-request${r.done ? ' lc-request-done' : ''}`, attrs: { 'data-n': String(r.n) } }, [el('span', { class: 'lc-request-words', text: requestWords(r) }), rewardRow(r.reward), take]));
+      const how = !r.done && r.want.type === 'build' ? howOf(r.want.entry) : null;
+      list.append(
+        el('li', { class: `lc-request${r.done ? ' lc-request-done' : ''}`, attrs: { 'data-n': String(r.n) } }, [
+          el('span', { class: 'lc-request-words' }, [requestWords(r), ...(how ? [el('small', { class: 'lc-how', text: how })] : [])]),
+          rewardRow(r.reward),
+          take,
+        ]),
+      );
     }
     if (open.length > 0) parts.push(list);
     else parts.push(el('p', { class: 'lc-asks-none', text: t('Nothing just now. Keep building!') }));
