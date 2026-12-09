@@ -170,6 +170,19 @@ export function createVoyage(session: VoyageSession): Voyage {
   let courseTo: SeaPos | null = null;
   /** "Sail there"'s way: corners of the channels (always open water), then the island. */
   let waypoints: SeaPos[] = [];
+  /** Where she is being warped to, clear of what was built round her. */
+  let nudgeTo: SeaPos | null = null;
+  /** The nearest place her whole hull fits at this heading, rings outward. */
+  const clearNear = (p: SeaPos, heading: number, kind: ShipState['kind']): SeaPos | null => {
+    for (let r = 0.5; r <= 12; r += 0.5) {
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        const q = { sx: p.sx + Math.cos(a) * r, sz: p.sz + Math.sin(a) * r };
+        if (hullFits(solid, kind, q, heading)) return q;
+      }
+    }
+    return null;
+  };
   /** Seconds "Sail there" has made no way. */
   let stuck = 0;
   let holding = 0;
@@ -573,6 +586,17 @@ export function createVoyage(session: VoyageSession): Voyage {
         boat.sail = 0;
         holding = stepBoat(boat, ship.kind, { steer: 0 }, wind(), solid, dt, { fit });
       }
+      // The town built over where she lies (a quay, a dock run out under her): she is warped to the nearest
+      // water her whole hull fits in, as the harbour's own ships are nudged aside, never left in it.
+      if (!course && !atHelm && boat.speed < 0.05) {
+        if (!hullFits(solid, ship.kind, boat.pos, boat.heading)) nudgeTo ??= clearNear(boat.pos, boat.heading, ship.kind);
+        if (nudgeTo) {
+          const dx = nudgeTo.sx - boat.pos.sx, dz = nudgeTo.sz - boat.pos.sz, d = Math.hypot(dx, dz);
+          const step = Math.min(d, 1.5 * dt);
+          boat.pos = d > 1e-6 ? { sx: boat.pos.sx + (dx / d) * step, sz: boat.pos.sz + (dz / d) * step } : nudgeTo;
+          if (d <= step) nudgeTo = null;
+        }
+      } else nudgeTo = null;
       waterAround(dt);
       writeBack();
       const here = regionAt(boat.pos);
