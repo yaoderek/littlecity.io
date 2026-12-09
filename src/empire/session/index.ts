@@ -53,6 +53,11 @@ export interface EmpireSession {
   onFrame(fn: (dt: number, real: number) => void): () => void;
   /** The builder's camera is the player's again, or held by somebody (a job, the helm, a glide). */
   holdCamera(by: string | null): void;
+  /**
+   * The focus is moved by somebody else for now (fly mode: by its flying eye only, never by the far-off eye of
+   * its dolly zoom), or follows the player again (null).
+   */
+  holdFocus(by: string | null): void;
   save(): void;
 }
 
@@ -317,8 +322,9 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
    * player is back down in the builder's view over a region (no more than two regions across the screen).
    */
   let chartHold = false;
+  let focusHeldBy: string | null = null;
   const follow = (): void => {
-    if (!sea || !seaOpen) return;
+    if (!sea || !seaOpen || focusHeldBy !== null) return;
     if (sea.charting) {
       chartHold = true;
       return;
@@ -411,6 +417,9 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
     },
     holdCamera(by) {
       heldBy = by;
+    },
+    holdFocus(by) {
+      focusHeldBy = by;
     },
     get cameraHeldBy() {
       return heldBy;

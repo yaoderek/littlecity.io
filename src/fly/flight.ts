@@ -25,6 +25,8 @@ export const FLIGHT = {
   /** How far past the map's edge one can fly, and how high over the tallest thing. */
   margin: 8,
   headroom: 10,
+  /** Empire: how far the eye may go into the mist past the known sea (cells), slowing all the way to a stop. */
+  mist: 10,
   /** The longest step, seconds: a frame is cut into equal steps no longer than this. */
   step: 1 / 120,
   /** A frame longer than this (a hitch, a tab coming back) moves the eye this much and no more. */
@@ -46,6 +48,12 @@ export interface FlightState {
    * space. Absent in Free build, where the box is the map's as it always was.
    */
   wide?: { lo: [number, number, number]; hi: [number, number, number] };
+  /**
+   * Empire: how far (cells) a render-space point lies out past the known sea, 0 within it. The eye slows as it
+   * goes deeper into the mist and stops softly FLIGHT.mist cells in; going back out is never held. Absent in
+   * Free build.
+   */
+  mist?: (x: number, z: number) => number;
 }
 
 export interface FlightInput {
@@ -126,6 +134,8 @@ function tick(map: SolidMap, f: FlightState, input: FlightInput, dt: number): vo
     const lo = f.box.lo[a]!, hi = f.box.hi[a]!;
     if (next < lo && next < was) next = Math.max(next, Math.min(was, lo));
     if (next > hi && next > was) next = Math.min(next, Math.max(was, hi));
+    const boxed = next;
+    if (f.mist && a !== 1 && next !== was) next = intoMist(f, f.mist, a, was, next);
     f.eye[a] = next;
     if (!free && !clearAt(map, f.eye)) {
       // Blocked on this axis: as close as it can come, and that part of the speed is gone (it slides).
@@ -138,7 +148,7 @@ function tick(map: SolidMap, f: FlightState, input: FlightInput, dt: number): vo
       }
       f.eye[a] = ok;
       f.vel[a] = 0;
-    } else if (f.eye[a] !== was + v * dt) f.vel[a] = 0;
+    } else if (boxed !== was + v * dt) f.vel[a] = 0;
   }
   // The box narrows as the eye comes in, so once over the map it stays over it.
   const home = f.wide ?? flightBox(map);
@@ -146,4 +156,19 @@ function tick(map: SolidMap, f: FlightState, input: FlightInput, dt: number): vo
     f.box.lo[a] = Math.min(Math.max(f.box.lo[a]!, Math.min(home.lo[a]!, f.eye[a]!)), home.lo[a]!);
     f.box.hi[a] = Math.max(Math.min(f.box.hi[a]!, Math.max(home.hi[a]!, f.eye[a]!)), home.hi[a]!);
   }
+}
+
+/**
+ * The soft wall of mist round the known sea: a move deeper into it is cut by how deep it would end
+ * (to nothing FLIGHT.mist cells in), so the eye slows smoothly to a stop and slides along it. A move
+ * back toward the known sea, or along the wall, is not held.
+ */
+export function intoMist(f: FlightState, mist: (x: number, z: number) => number, axis: number, was: number, next: number): number {
+  const x = axis === 0 ? next : f.eye[0], z = axis === 2 ? next : f.eye[2];
+  const after = mist(x, z);
+  if (after <= 0) return next;
+  const before = mist(axis === 0 ? was : f.eye[0], axis === 2 ? was : f.eye[2]);
+  if (after <= before) return next;
+  const k = Math.max(0, 1 - after / FLIGHT.mist);
+  return was + (next - was) * k;
 }

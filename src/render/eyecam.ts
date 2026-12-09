@@ -109,8 +109,9 @@ export function eyeFrame(pose: EyePose, width: number, height: number, sea = fal
  * ±35 units deep along the view) lands within about 1.3 % of where the orbit camera draws it. The pose is clamped as the view
  * clamps it (setCamera), so this matches what the orbit camera would actually show.
  */
-export function eyeMatchingOrbit(cam: CameraPose, fov: number, width: number, height: number): EyePose {
-  const pose = clampPose(cam, width / Math.max(1, height));
+export function eyeMatchingOrbit(cam: CameraPose, fov: number, width: number, height: number, asGiven = false): EyePose {
+  // (Empire, `asGiven`: the pose is one the view already holds over the open sea, whose bounds are not the map's.)
+  const pose = asGiven ? cam : clampPose(cam, width / Math.max(1, height));
   const f = frameOf(pose, width, height);
   const fv = Math.max(FOV_MIN, Math.min(FOV_MAX, fov));
   const d = f.halfH / Math.tan((fv * DEG) / 2);

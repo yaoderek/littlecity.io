@@ -34,10 +34,11 @@ import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
 import { addShip, skiffDue } from '@/empire/ships';
 import { HOME, type EmpireState, type SeaPos, type ShipKind } from '@/empire/api';
 import { el, isCoarsePointer } from '../../dom';
-import type { FlyMode, FlySea } from '../../fly';
-import { cornerOf, regionAt as seaRegionAt } from '@/empire/chart';
+import type { FlyMode } from '../../fly';
+import { createFlySea } from './fly';
+import { cornerOf } from '@/empire/chart';
 import { inkFromLighthouse } from '@/empire/ships';
-import { CHANNEL, REGION, type Bounty, type ChartPicture, type SeaView } from '@/empire/api';
+import { REGION, type Bounty, type ChartPicture, type SeaView } from '@/empire/api';
 import './sea.css';
 
 export interface SeaUiHost {
@@ -300,39 +301,7 @@ export function startSea(host: SeaUiHost): SeaUi {
   ];
 
   // ── fly mode over the whole inked sea (design 8.5) ──────────────────────
-  let flyAt = session.empire.state.at;
-  const flySea: FlySea = {
-    box() {
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-      for (const id of session.empire.state.inked) {
-        const [x, z] = session.toRender(cornerOf(id));
-        x0 = Math.min(x0, x);
-        z0 = Math.min(z0, z);
-        x1 = Math.max(x1, x + REGION);
-        z1 = Math.max(z1, z + REGION);
-      }
-      return { lo: [x0, SEA_Y + 0.16, z0], hi: [x1, 40, z1] };
-    },
-    follow(eye) {
-      // The focus may have moved by anybody's hand (the session follows the eye too): fly mode shifts by
-      // whatever it moved since the last frame.
-      const was = flyAt;
-      let at = session.empire.state.at;
-      if (at === was) {
-        const p = session.toSea(eye[0], eye[2]);
-        const id = seaRegionAt(p);
-        if (id !== null && id !== at && session.empire.mayLeave()) {
-          const c = cornerOf(id);
-          const lx = p.sx - c.sx, lz = p.sz - c.sz;
-          if (lx >= CHANNEL && lz >= CHANNEL && lx <= REGION - CHANNEL && lz <= REGION - CHANNEL && session.focus(id)) at = session.empire.state.at;
-        }
-      }
-      flyAt = at;
-      if (at === was) return null;
-      const a = cornerOf(was), b = cornerOf(at);
-      return [b.sx - a.sx, b.sz - a.sz];
-    },
-  };
+  const flySea = createFlySea(session, view, host.shape);
   host.fly?.setSea(flySea);
 
   // ── the chart's picture, for the sea view (design 8.3) ──────────────────
@@ -492,12 +461,11 @@ export function startSea(host: SeaUiHost): SeaUi {
       feedChart();
     }
     voyage.frame(dt);
-    if (host.fly?.phase !== 'flying') flyAt = session.empire.state.at;
     const vessels = voyage.vessels();
     painter.draw(vessels, voyage.floating());
     if (tookLeft > 0 && (tookLeft -= real) <= 0) took.hidden = true;
     const pose = voyage.renderPose();
-    const free = !frame.active && session.cameraHeldBy === null;
+    const free = !frame.active && session.cameraHeldBy === null && (host.fly?.phase ?? 'off') === 'off';
     // While she sails herself somewhere, the builder's camera keeps her in the middle.
     if (pose && free && voyage.course !== null) view.setCamera({ target: [pose.x, 0.6, pose.z] });
     // The wheel over her.

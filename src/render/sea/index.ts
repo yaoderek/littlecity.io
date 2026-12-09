@@ -483,7 +483,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       const z = host.zoom();
       // The flat map: 0 the 3D view to 1 the drawn chart, by zoom (plan.ts flatAmount). The old chart on
       // the water (uChart) and the 3D rose are gone: drawn back, the map takes over altogether.
-      flatNow = flatAmount(z.zoom, z.aspect);
+      // (Never under an eye: fly mode, or a job's, sees the 3D world whatever the builder's zoom was.)
+      flatNow = host.eye() ? 0 : flatAmount(z.zoom, z.aspect);
       const fade = flatFade(flatNow);
       chartNow = fade;
       u.uChart!.value = 0;
