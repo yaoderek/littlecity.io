@@ -133,8 +133,8 @@ describe('trading routes', () => {
     const sail = (routeSquares(HOME, other) / 8) * 1000;
     // Half way out: no call yet, the ship is between the islands.
     expect(advanceShips(s, chart, t0 + sail / 2)).toEqual([]);
-    const home = middleOf(HOME);
-    expect(Math.hypot(trader.at.sx - home.sx, trader.at.sz - home.sz)).toBeCloseTo(routeSquares(HOME, other) / 2, 0);
+    // Under way it keeps to the channels: on a line of them, where no land or dock ever is.
+    expect(trader.at.sx % 48 === 0 || trader.at.sz % 48 === 0).toBe(true);
     // Arrives out: one call, at the other island.
     const out = advanceShips(s, chart, t0 + sail + 1);
     expect(out).toHaveLength(1);
@@ -146,6 +146,22 @@ describe('trading routes', () => {
     const paid = chest(s, HOME)!.amount + chest(s, other)!.amount;
     expect(paid).toBeCloseTo(20 * callPay(chart, 'cog', HOME, other));
     expect(traderAt(trader).sailing || trader.route!.leg > 0).toBe(true);
+  });
+
+  test('a trader keeps to the channels the whole way, out and back', () => {
+    const s = fake();
+    withQuay(s, HOME);
+    const other = plainNear(3);
+    withQuay(s, other);
+    addShip(s, 'galleon', HOME, middleOf(HOME), 0);
+    const trader = addShip(s, 'cog', HOME, middleOf(HOME), 0);
+    advanceShips(s, chart, 0);
+    const cycle = cycleSeconds('cog', HOME, other) * 1000;
+    for (let t = 0; t < cycle; t += cycle / 97) {
+      advanceShips(s, chart, t);
+      const p = traderAt(trader).at;
+      expect(Math.abs(p.sx - Math.round(p.sx / 48) * 48) < 1e-6 || Math.abs(p.sz - Math.round(p.sz / 48) * 48) < 1e-6, `${p.sx},${p.sz}`).toBe(true);
+    }
   });
 
   test('a clock gone backwards is no time', () => {

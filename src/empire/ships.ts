@@ -16,8 +16,8 @@
 //
 // Mutates only the EmpireState it is handed (the ledger's own), as the ledger's other sums do.
 
-import { HOME, type Chart, type EmpireState, type PurseState, type RegionId, type SeaPos, type ShipKind, type ShipState, type Waters } from './api';
-import { middleOf, neighbours, regionAt, ringOf } from './chart';
+import { HOME, REGION, type Chart, type EmpireState, type PurseState, type RegionId, type SeaPos, type ShipKind, type ShipState, type Waters } from './api';
+import { cornerOf, middleOf, neighbours, regionAt, ringOf } from './chart';
 import { SHIPS, TRADE } from './tuning';
 
 // ───────────────────────────────────────────────────────────── the ships ──
@@ -190,31 +190,49 @@ function marks(kind: ShipKind, from: RegionId, to: RegionId): [arriveOut: number
   return [sail, sail + load, 2 * sail + load];
 }
 
-/** Where a trader is now on its route (a straight line between the two islands' middles), and its heading. */
+/**
+ * A trader's way between two islands: from the corner of the channels of its own region nearest the other,
+ * along the channels (open water by the chart's promise: no island, skerry, dock or reef is ever there), to
+ * the corner of the other's region nearest it. It lies at those corners while it loads.
+ */
+export function traderWay(from: RegionId, to: RegionId): SeaPos[] {
+  const corners = (id: RegionId): SeaPos[] => {
+    const c = cornerOf(id);
+    return [c, { sx: c.sx + REGION, sz: c.sz }, { sx: c.sx, sz: c.sz + REGION }, { sx: c.sx + REGION, sz: c.sz + REGION }];
+  };
+  const pick = (list: SeaPos[], toward: SeaPos): SeaPos => list.reduce((a, b) => (Math.hypot(b.sx - toward.sx, b.sz - toward.sz) < Math.hypot(a.sx - toward.sx, a.sz - toward.sz) ? b : a));
+  const a = pick(corners(from), middleOf(to));
+  const b = pick(corners(to), a);
+  const way = [a];
+  if (a.sx !== b.sx && a.sz !== b.sz) way.push({ sx: b.sx, sz: a.sz });
+  if (a.sx !== b.sx || a.sz !== b.sz) way.push(b);
+  return way;
+}
+
+/** The point and heading a fraction `f` (0 to 1) along a way. */
+function along(way: SeaPos[], f: number): { at: SeaPos; heading: number } {
+  const lens = [0];
+  for (let i = 1; i < way.length; i++) lens.push(lens[i - 1]! + Math.hypot(way[i]!.sx - way[i - 1]!.sx, way[i]!.sz - way[i - 1]!.sz));
+  const L = lens[lens.length - 1]!;
+  const s = Math.max(0, Math.min(1, f)) * L;
+  let i = 1;
+  while (i < way.length - 1 && lens[i]! < s) i++;
+  const p = way[Math.max(0, i - 1)]!, q = way[Math.min(way.length - 1, i)]!;
+  const k = L > 0 && lens[i]! > lens[i - 1]! ? (s - lens[i - 1]!) / (lens[i]! - lens[i - 1]!) : 0;
+  return { at: { sx: p.sx + (q.sx - p.sx) * k, sz: p.sz + (q.sz - p.sz) * k }, heading: q.sx === p.sx && q.sz === p.sz ? 0 : headingOf(q.sx - p.sx, q.sz - p.sz) };
+}
+
+/** Where a trader is now on its route (along the channels, traderWay), and its heading. */
 export function traderAt(ship: ShipState): { at: SeaPos; heading: number; sailing: boolean } {
   const route = ship.route;
   if (!route) return { at: ship.at, heading: ship.heading, sailing: false };
   const [out, leave, home] = marks(ship.kind, ship.from, route.to);
-  const a = middleOf(ship.from), b = middleOf(route.to);
-  let f: number, toward: SeaPos, sailing = true;
-  if (route.leg < out) {
-    f = route.leg / out;
-    toward = b;
-  } else if (route.leg < leave) {
-    f = 1;
-    toward = b;
-    sailing = false;
-  } else if (route.leg < home) {
-    f = 1 - (route.leg - leave) / (home - leave);
-    toward = a;
-  } else {
-    f = 0;
-    toward = a;
-    sailing = false;
-  }
-  const at = { sx: a.sx + (b.sx - a.sx) * f, sz: a.sz + (b.sz - a.sz) * f };
-  const from = toward === b ? a : b;
-  return { at, heading: headingOf(toward.sx - from.sx, toward.sz - from.sz), sailing };
+  const way = traderWay(ship.from, route.to);
+  const back = [...way].reverse();
+  if (route.leg < out) return { ...along(way, route.leg / out), sailing: true };
+  if (route.leg < leave) return { ...along(way, 1), sailing: false };
+  if (route.leg < home) return { ...along(back, (route.leg - leave) / (home - leave)), sailing: true };
+  return { ...along(back, 1), sailing: false };
 }
 
 /** A heading in CameraPose.yaw's convention (0 north, −z; 90 west, −x) for a direction on the sea. */

@@ -78,9 +78,9 @@ export function targetSpeed(kind: ShipKind, boat: Boat, wind: SeaWind, fit: bool
  * of it (half a column out). A line that starts in something (her hull grazing a shore) is not counted, so
  * she can always be sailed off.
  */
-export function clearAhead(solid: Solid, pos: SeaPos, heading: number, max: number): number {
+export function clearAhead(solid: Solid, pos: SeaPos, heading: number, max: number, halfBeam = 0.5): number {
   const [dx, dz] = directionOf(heading);
-  const px = -dz * 0.5, pz = dx * 0.5;
+  const px = -dz * halfBeam, pz = dx * halfBeam;
   const lines = [0, 1, -1].filter((k) => !solid(pos.sx + px * k, pos.sz + pz * k));
   if (!lines.includes(0)) return max;
   for (let d = 0.25; d <= max; d += Math.max(0.25, d / 40)) {
@@ -90,7 +90,31 @@ export function clearAhead(solid: Solid, pos: SeaPos, heading: number, max: numb
   return max;
 }
 
-/** True when her hull at `pos` touches nothing solid. */
+/**
+ * Her hull's size on the water, columns (length overall, beam): the sea view's own ships (a skiff is the
+ * harbour's sailboat, the cog and galleon the harbour's hulls).
+ */
+export const HULL: Readonly<Record<ShipKind, readonly [length: number, beam: number]>> = {
+  skiff: [0.95, 0.35],
+  cog: [3.9, 1.5],
+  galleon: [5.5, 1.5],
+};
+
+/** Points of her hull's footprint at a pose, taken in a little (the rounded bow and stern): what may not be solid. */
+export function hullPoints(kind: ShipKind, pos: SeaPos, heading: number): [number, number][] {
+  const [L, B] = HULL[kind];
+  const [fx, fz] = directionOf(heading);
+  const out: [number, number][] = [];
+  for (let a = -0.5; a <= 0.5001; a += 0.125) for (const b of [-0.5, 0, 0.5]) out.push([pos.sx + fx * a * L * 0.9 + fz * b * B * 0.85, pos.sz + fz * a * L * 0.9 - fx * b * B * 0.85]);
+  return out;
+}
+
+/** Her whole hull at a pose touches nothing solid. */
+export function hullFits(solid: Solid, kind: ShipKind, pos: SeaPos, heading: number): boolean {
+  return hullPoints(kind, pos, heading).every(([x, z]) => !solid(x, z));
+}
+
+/** True when the water round `pos` (a disc of radius r) touches nothing solid. */
 export function hullClear(solid: Solid, pos: SeaPos, r = HELM.hull * 0.6): boolean {
   if (solid(pos.sx, pos.sz)) return false;
   for (let k = 0; k < 8; k++) {
@@ -126,11 +150,15 @@ function tick(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid
   const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, top));
   const rate = (HELM.minTurn + (HELM.turn - HELM.minTurn) * way) * (opts.auto ? HELM.auto : 1);
   const steer = Math.max(-1, Math.min(1, input.steer));
-  boat.heading = (((boat.heading - steer * rate * dt) % 360) + 360) % 360;
+  const turned = (((boat.heading - steer * rate * dt) % 360) + 360) % 360;
+  // She turns only where her hull has room to swing (else her bow or stern would sweep through a dock).
+  if (hullFits(solid, kind, boat.pos, turned) || !hullFits(solid, kind, boat.pos, boat.heading)) boat.heading = turned;
   // Land ahead caps her speed at what she can still stop in, at her brake, a hull's length off it.
-  const look = HELM.hull + (top * top) / (2 * HELM.brake) + 1;
-  const ahead = clearAhead(solid, boat.pos, boat.heading, look);
-  const stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - HELM.hull));
+  // Her bow is half her length ahead of her middle: she stops with it clear.
+  const bow = HULL[kind][0] / 2 + 0.25;
+  const look = bow + (top * top) / (2 * HELM.brake) + 1;
+  const ahead = clearAhead(solid, boat.pos, boat.heading, look, HULL[kind][1] / 2);
+  const stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - bow));
   const goal = Math.min(targetSpeed(kind, boat, wind, opts.fit, !!opts.auto), opts.cap ?? Infinity);
   const k = 1 - Math.exp(-HELM.accel * (opts.auto ? 2 : 1) * dt);
   boat.speed += (goal - boat.speed) * k;
@@ -140,7 +168,7 @@ function tick(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid
   const room = Math.min(1, stop / Math.max(0.1, top));
   const [dx, dz] = directionOf(boat.heading);
   const next = { sx: boat.pos.sx + dx * boat.speed * dt, sz: boat.pos.sz + dz * boat.speed * dt };
-  if (hullClear(solid, next) || !hullClear(solid, boat.pos)) boat.pos = next;
+  if (hullFits(solid, kind, next, boat.heading) || !hullFits(solid, kind, boat.pos, boat.heading)) boat.pos = next;
   else {
     // Her side grazes a shore: she slides along it, her bow swinging off toward the open side, a little
     // way lost; only head on does she stop.
@@ -148,9 +176,10 @@ function tick(boat: Boat, kind: ShipKind, input: HelmInput, wind: SeaWind, solid
     for (const off of [25, -25, 50, -50]) {
       const [sx, sz] = directionOf(boat.heading + off);
       const step = { sx: boat.pos.sx + sx * boat.speed * dt, sz: boat.pos.sz + sz * boat.speed * dt };
-      if (!hullClear(solid, step)) continue;
+      const turned = (((boat.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * dt)) % 360) + 360) % 360;
+      if (!hullFits(solid, kind, step, turned)) continue;
       boat.pos = step;
-      boat.heading = (((boat.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * dt)) % 360) + 360) % 360;
+      boat.heading = turned;
       boat.speed *= 1 - Math.min(1, 1.5 * dt);
       slid = true;
       break;

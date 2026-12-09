@@ -26,7 +26,7 @@ import { CHANNEL, REGION, type Chart, type EmpireState, type Floating, type Regi
 import { cornerOf, middleOf, neighbours, regionAt, regionLand } from '../chart';
 import { barrelCoins, bottleRegion, crateStock, REACH, TAKEN_BY_SAILING, thingsOf, type SeaThing } from './floating';
 import { directionOf, fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
-import { clearAhead, HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
+import { clearAhead, HELM, HULL, hullFits, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
 
 /** Squares from a landing place (a beach she can anchor off, a free dock) within which Land is offered. */
 export const LAND_REACH = 10;
@@ -239,50 +239,50 @@ export function createVoyage(session: VoyageSession): Voyage {
     const bx = boat.pos.sx - c.sx, bz = boat.pos.sz - c.sz;
     let best = null as Landing | null;
     let bestD = LAND_REACH;
-    const consider = (x: number, z: number, how: 'dock' | 'beach', shoreX: number, shoreZ: number): void => {
-      const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz);
+    const kind = ship?.kind ?? 'cog';
+    const [L, B] = HULL[kind];
+    /** A place she may lie: her middle (region columns, fractional) and heading, her whole hull clear. */
+    const consider = (x: number, z: number, heading: number, how: 'dock' | 'beach', shoreX: number, shoreZ: number): void => {
+      const d = Math.hypot(x - bx, z - bz);
       // A dock is better than a beach at the same distance.
       const score = d - (how === 'dock' ? 4 : 0);
       if (score >= bestD) return;
+      const at = { sx: c.sx + x, sz: c.sz + z };
+      const h = ((heading % 360) + 360) % 360;
+      if (!hullFits(solid, kind, at, h)) return;
       bestD = score;
-      const heading = (Math.atan2(-(shoreX - x), -(shoreZ - z)) * 180) / Math.PI;
-      best = { region: id, at: { sx: c.sx + x + 0.5, sz: c.sz + z + 0.5 }, heading: (heading + 360) % 360, how, shore: { sx: c.sx + shoreX + 0.5, sz: c.sz + shoreZ + 0.5 } };
+      best = { region: id, at, heading: h, how, shore: { sx: c.sx + shoreX + 0.5, sz: c.sz + shoreZ + 0.5 } };
     };
-    // Docks of the region's world: water beside a dock, clear for a hull.
+    const headingOf = (dx: number, dz: number): number => (Math.atan2(-dx, -dz) * 180) / Math.PI;
+    // Docks of the region's world: she lies alongside, parallel to the dock's open side, a hand's breadth off.
     if (world) {
       for (const [cell, b] of world.blocks) {
-        if (b.kind !== 'dock') continue;
+        if (b.kind !== 'dock' || keyY(cell) !== 0) continue;
         const x = keyX(cell), z = keyZ(cell);
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-          const wx = x + dx * 2, wz = z + dz * 2;
-          if (!inColumnBounds(wx, wz) || mask[columnIndex(wx, wz)] || mask[columnIndex(x + dx, z + dz)]) continue;
-          if (!hullFree(c.sx + wx + 0.5, c.sz + wz + 0.5)) continue;
-          consider(wx, wz, 'dock', x, z);
+          if (!inColumnBounds(x + dx, z + dz) || mask[columnIndex(x + dx, z + dz)]) continue;
+          const off = 0.5 + B / 2 + 0.15;
+          for (const side of [1, -1]) consider(x + 0.5 + dx * off, z + 0.5 + dz * off, headingOf(-dz * side, dx * side), 'dock', x, z);
         }
       }
     }
-    // Beaches: sand (or any land at level 1) beside open water; she anchors two columns off.
+    // Beaches: land at level 1 beside open water; she lies bow to the shore, her bow a little off the sand.
     for (let z = CHANNEL; z < REGION - CHANNEL; z++) {
       for (let x = CHANNEL; x < REGION - CHANNEL; x++) {
         const i = columnIndex(x, z);
         if (terrain.height[i] !== 1 || mask[i] !== 1) continue;
         const sand = terrain.material[i] === MAT.sand;
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-          const wx = x + dx * 2, wz = z + dz * 2;
-          if (!inColumnBounds(wx, wz) || !inColumnBounds(x + dx, z + dz) || mask[columnIndex(x + dx, z + dz)] || mask[columnIndex(wx, wz)]) continue;
-          if (!hullFree(c.sx + wx + 0.5, c.sz + wz + 0.5)) continue;
-          if (Math.hypot(wx + 0.5 - bx, wz + 0.5 - bz) - (sand ? 0 : -2) >= bestD) continue;
-          consider(wx, wz, 'beach', x, z);
+          if (!inColumnBounds(x + dx, z + dz) || mask[columnIndex(x + dx, z + dz)]) continue;
+          for (const out of [0.5 + L / 2 + 0.3, 0.5 + L / 2 + 1.3]) {
+            const px = x + 0.5 + dx * out, pz = z + 0.5 + dz * out;
+            if (Math.hypot(px - bx, pz - bz) + (sand ? 0 : 2) >= bestD) continue;
+            consider(px, pz, headingOf(-dx, -dz), 'beach', x, z);
+          }
         }
       }
     }
     return best;
-  };
-  const hullFree = (sx: number, sz: number): boolean => {
-    const r = HELM.hull * 0.6;
-    if (solid(sx, sz)) return false;
-    for (let k = 0; k < 8; k++) if (solid(sx + Math.cos((k * Math.PI) / 4) * r, sz + Math.sin((k * Math.PI) / 4) * r)) return false;
-    return true;
   };
 
   const writeBack = (): void => {
