@@ -20,3 +20,13 @@ describe('the request deck', () => {
     expect(makeRequest(9, 9, ctx({ earners: ['pier'], rates: { pier: 8 } }))).toBeNull();
   });
 });
+
+describe('no twins', () => {
+  test('a new request is not the same as one already open, while there is something else to ask', () => {
+    const want = { type: 'job', job: 'fishing', count: 3, done: 0 } as const;
+    for (let n = 6; n < 30; n++) {
+      const r = makeRequest(n, n, ctx({ jobs: ['fishing'], buildable: ['smithy'], earners: ['stall'], rates: { stall: 30 }, open: [want] }));
+      expect(r?.want.type === 'job' && r.want.job === 'fishing').toBe(false);
+    }
+  });
+});

@@ -27,6 +27,8 @@ export interface DeckContext {
   /** Earner kinds the region has at work, and what they make an hour together. */
   earners: readonly EarnerKind[];
   rates?: Partial<Record<EarnerKind, number>>;
+  /** What the requests already open on the region want (a new one is not the same). */
+  open?: readonly RequestWant[];
 }
 
 /** Stocks a reward may add a few of besides Blocks, in order of preference. */
@@ -65,6 +67,11 @@ export function makeRequest(seed: number, n: number, ctx: DeckContext): OpenRequ
     options.push({ type: 'collect', from, coins, done: 0 });
   }
   if (options.length === 0) return null;
+  // Not the same as one already open ("Land 3 more fish" twice), unless there is nothing else to ask.
+  const same = (a: RequestWant, b: RequestWant): boolean =>
+    a.type === b.type && (a.type !== 'build' || a.entry === (b as typeof a).entry) && (a.type !== 'job' || a.job === (b as typeof a).job) && (a.type !== 'collect' || a.from === (b as typeof a).from);
+  const fresh = options.filter((o) => !(ctx.open ?? []).some((w) => same(o, w)));
+  if (fresh.length > 0 && fresh.length < options.length) options.splice(0, options.length, ...fresh);
   // Build requests are the heart of it: twice as likely as the others.
   const weights = options.map((o) => (o.type === 'build' ? 2 : 1));
   const want = pick(options, weights, seed, 'request', n);

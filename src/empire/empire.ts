@@ -493,7 +493,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     const jobs: JobId[] = [];
     if (kinds.has('pier')) jobs.push('fishing');
     if (kinds.has('wheat-field') && harvestSeason(s.calendar)) jobs.push('harvest');
-    return { rank: s.rank, region: s.at, buildable: buildable(), jobs, earners: [...kinds], rates };
+    const open = s.requests.open.filter((r) => r.region === s.at && !r.done).map((r) => r.want);
+    return { rank: s.rank, region: s.at, buildable: buildable(), jobs, earners: [...kinds], rates, open };
   }
   function buildable(): string[] {
     return buildableEntries(s.rank, contents);
