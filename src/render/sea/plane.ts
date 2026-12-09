@@ -30,7 +30,7 @@ export interface SeaPlane {
 }
 
 /** The sheet's mesh: (2n + 1)² vertices over a square of half-size h round (cx, cz), finest in the middle. */
-export function planeMesh(cx: number, cz: number, h: number, n = 56): ReturnType<MeshBuilder['build']> {
+export function planeMesh(cx: number, cz: number, h: number, n = 80): ReturnType<MeshBuilder['build']> {
   const b = new MeshBuilder({ ink: 'terrain' });
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setInk('sea').setEdge(OPEN);
   const at = (i: number): number => Math.sign(i) * h * (Math.abs(i) / n) ** 1.45;

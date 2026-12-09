@@ -23,6 +23,8 @@ import type { SeaHost } from './index';
 import { barrelMesh, bottleMesh, chartMarkMesh, coilMesh, crateMesh, fogMesh, gullMesh, rockMesh, sackMesh, serpentHeadMesh, shoalMesh, spoutMesh, whaleMesh, wakeMesh } from './models';
 
 const DEG = Math.PI / 180;
+/** Floating things from this id up are the sea's own banks of mist along the edge of the known sea. */
+export const MIST_BANK = 1_000_000;
 
 /** One piece of a ship or a floating thing: a mesh in a slot, at a frame relative to its owner. */
 interface Piece {
@@ -48,7 +50,7 @@ export interface Fleet {
   setVessels(v: readonly Vessel[]): void;
   setFloating(f: readonly Floating[]): void;
   /** Once a frame: poses, the swell, wakes, lanterns; `chart` 0 to 1 turns ships into marks; `zoom` sizes the marks. */
-  frame(seconds: number, chart: number, zoom: number): void;
+  frame(seconds: number, chart: number, zoom: number, misty?: (x: number, z: number) => boolean): void;
   dress(fly: boolean): void;
   show(on: boolean): void;
   dispose(): void;
@@ -211,7 +213,7 @@ export function createFleet(host: SeaHost): Fleet {
     setFloating(f) {
       set(f, false);
     },
-    frame(t, chart, zoom) {
+    frame(t, chart, zoom, misty) {
       if (pendingVessels && host.focusShape()) {
         set(pendingVessels, true);
         pendingVessels = null;
@@ -251,7 +253,9 @@ export function createFleet(host: SeaHost): Fleet {
         const f = pose as Floating;
         const bob = Math.sin(t * 1.4 + seed) * 0.05;
         for (const p of o.pieces) {
-          host.slots.setVisible(p.slot, !marks || f.kind === 'rock' || f.kind === 'fog');
+          // Nothing afloat shows in the mist (a bank of it, id MIST_BANK and up, is the mist itself).
+          const bank = f.id >= MIST_BANK;
+          host.slots.setVisible(p.slot, (!marks || f.kind === 'rock' || f.kind === 'fog') && (bank || !misty?.(f.x, f.z)));
           let m: Mat4;
           switch (p.role) {
             case 'gull': {
@@ -289,8 +293,9 @@ export function createFleet(host: SeaHost): Fleet {
             default:
               m = compose(translation(f.x, SEA_Y + bob, f.z), rotationY(seed), rotationZ(Math.sin(t * 0.9 + seed) * 0.08));
               if (f.kind === 'fog') {
-                m = compose(translation(f.x + Math.sin(t * 0.03 + seed) * 2, SEA_Y, f.z), rotationY(seed));
-                host.slots.setParams(p.slot, 0.62, seed, 1, 0);
+                // A bank of the sea's mist stands tall on the water: from the helm a wall of fog to sail into.
+                m = compose(translation(f.x + Math.sin(t * 0.03 + seed) * 2, SEA_Y - 0.3, f.z), rotationY(seed), bank ? scaling(2.4, 3.2, 2.4) : scaling(1));
+                host.slots.setParams(p.slot, bank ? 0.5 : 0.62, seed, bank ? 0 : 1, 0);
               }
           }
           put(p, m);

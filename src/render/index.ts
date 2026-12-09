@@ -2084,7 +2084,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     },
     rayAt: (x, y) => (lens ? eyeRay(lens, x, y, width, height) : rayAt(frame, x, y, width, height)),
-    zoom: () => ({ zoom: shown.zoom, aspect: aspect(), height, target: shown.target }),
+    zoom: () => ({ zoom: shown.zoom, aspect: aspect(), width, height, target: shown.target }),
     eye: () => (lens ? lens.eye : null),
     opened(on) {
       if (!on) {
