@@ -51,7 +51,8 @@
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
-  text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card), 0 0 10px var(--lc-card);
+  /* A close, solid halo first: over a busy shore (palms, roofs) the soft one alone let them show through the letters. */
+  text-shadow: 0 0 1px var(--lc-card), 0 0 2px var(--lc-card), 0 0 2px var(--lc-card), 0 0 4px var(--lc-card), 0 0 7px var(--lc-card), 0 0 12px var(--lc-card);
   animation: lc-away 6s ease-in-out forwards;
 }
 /* A narrow screen: a long line (the skiff's) wraps under the coins instead of running off the left edge. */
