@@ -13,7 +13,18 @@ export const EMPIRE_LOOK = defineStyle(
     purseMin: 5,
     /** Drawn this much bigger close in (zoom 6 and more) and from the whole-island view (it must read there). */
     near: 1,
-    far: 2.2,
+    far: 3,
+    /**
+     * The marker over a purse worth collecting (a gold coin above head height, drawn like the request
+     * bubbles so it reads from the whole island): its scale close in and from afar, how high over the
+     * purse (world units), the smallest purse that gets one (a full one always does), and the seconds
+     * a glint takes to go round every marker in the town.
+     */
+    markNear: 0.6,
+    markFar: 3.4,
+    markUp: 1.35,
+    markMin: 20,
+    markRound: 3.2,
     /** A full sack hops once every this many seconds (and glints between). */
     hopEvery: 2.6,
     glintEvery: 1.3,
