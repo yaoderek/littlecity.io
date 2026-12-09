@@ -162,6 +162,8 @@ export class RegionDrawing {
   /** The structures and props are in the pools, for this version. */
   private townAt = -1;
   private groundTris = 0;
+  /** What the town (structures, layers, props) cost when last built, and for which version: kept when it is dropped, so the budget does not take it for cheaper and build it again. */
+  private townCost: { version: number; triangles: number } | null = null;
   private boxes: { pool: PoolMesh; version: number; triangles: number } | null = null;
   private lite: { pool: PoolMesh; version: number; pencil: boolean; triangles: number } | null = null;
   /** Work under way. */
@@ -189,7 +191,7 @@ export class RegionDrawing {
     const n = this.input.plans?.shape.structures.size ?? 0;
     const v = this.input.version;
     const ground = this.groundAt === v ? this.groundTris : 62_000;
-    const town = this.townAt === v && this.full ? this.full.triangles - this.groundTris : guessFull(n) - 60_000;
+    const town = this.townAt === v && this.full ? this.full.triangles - this.groundTris : this.townCost?.version === v ? this.townCost.triangles : guessFull(n) - 60_000;
     return {
       full: ground + town,
       masses: ground + (this.boxes?.triangles ?? n * 60),
@@ -355,6 +357,7 @@ export class RegionDrawing {
       if (!this.run(deadline)) return changed;
       this.job = null;
       this.townAt = v;
+      this.townCost = { version: v, triangles: this.full!.triangles - this.groundTris };
     }
     return this.show('full') || changed;
   }

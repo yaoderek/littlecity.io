@@ -110,6 +110,8 @@ export async function scenarioSea(view: TownView, built: BuiltScenario): Promise
     sea.setChart(picture);
   }
   const hooks = sea.hooks;
+  // A handle for the measuring tools (.context/empire-seaview/tools/measure.mjs).
+  (globalThis as { __lcSea?: unknown }).__lcSea = { view, sea, hooks };
   const frame = (signals: SignalsDriver): Promise<void> =>
     new Promise((resolve) => {
       view.render(signals);
@@ -117,6 +119,7 @@ export async function scenarioSea(view: TownView, built: BuiltScenario): Promise
     });
   return {
     async camera(name, signals, pose) {
+      (globalThis as { __lcSignals?: unknown }).__lcSignals = signals;
       // Until the sea's shaders are built the camera keeps to the map: set again once they are.
       for (let i = 0; i < 600 && !hooks.ready; i++) await frame(signals);
       view.setCamera(pose);
