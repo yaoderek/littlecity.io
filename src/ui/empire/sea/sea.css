@@ -146,6 +146,11 @@
   gap: 8px;
   margin-top: 6px;
 }
+/* A piece in hand: the length stepper (and its first-use note over it) stands above the tray's right
+   shoulder; the card goes up clear of them both. */
+.lc-ui:has(.lc-stepper:not([hidden])) .lc-sea-card {
+  bottom: calc(196px + env(safe-area-inset-bottom));
+}
 /* A phone held upright: the top bar's pills sit where the card would; it goes under them. */
 @media (max-width: 560px) {
   .lc-sea-found,
