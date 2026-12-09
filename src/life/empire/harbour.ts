@@ -63,8 +63,10 @@ const HALF = 1.7, BEAM = 0.55;
  * head, else anchored off the pier's head or the beach nearest the town's middle; only shores `reach`
  * allows (one the town's ways join to the square). Null when the island has no shore a ship can reach.
  */
-export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number) => boolean = () => true): Berth | null {
+export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number) => boolean = () => true, avoid: readonly P2[] = []): Berth | null {
   const mid = near ?? townMiddle(shape);
+  // Keeps clear of other ships lying there (a gift ship still at its berth when the next comes).
+  const fits = (x: number, z: number, yaw: number): boolean => hullFits(shape, x, z, yaw, HALF, BEAM) && avoid.every((a) => Math.hypot(a.x - x, a.z - z) > 3.6);
   // Piers: dock cells; a head is a dock with open water on three sides or more. Nearest the middle first.
   const heads: { x: number; z: number; dir: number; d: number }[] = [];
   for (const [c, k] of shape.kinds) {
@@ -94,7 +96,7 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
     for (const side of [1, -1]) {
       const px = -dz * side, pz = dx * side;
       const x = hx + px * 1.08 - dx * 0.4, z = hz + pz * 1.08 - dz * 0.4;
-      if (hullFits(shape, x, z, yaw, HALF, BEAM)) {
+      if (fits(x, z, yaw)) {
         const way = wayIn(shape, x, z);
         if (way) return { ship: { x, z, yaw }, alongside: true, shore, shoreCell, boatTo: { x: hx, z: hz }, way };
       }
@@ -103,7 +105,7 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
     for (let out = 3; out <= 7; out++) {
       const x = hx + dx * out, z = hz + dz * out;
       const ayaw = yaw + Math.PI / 2;
-      if (!hullFits(shape, x, z, ayaw, HALF, BEAM)) continue;
+      if (!fits(x, z, ayaw)) continue;
       const way = wayIn(shape, x, z);
       if (way) return { ship: { x, z, yaw: ayaw }, alongside: false, shore, shoreCell, boatTo: { x: hx + dx * 0.75, z: hz + dz * 0.75 }, way };
     }
@@ -128,7 +130,7 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
     for (let out = 4; out <= 9; out++) {
       const x = bx + dx * out, z = bz + dz * out;
       const yaw = Math.atan2(dx, dz) + Math.PI / 2;
-      if (!hullFits(shape, x, z, yaw, HALF, BEAM)) continue;
+      if (!fits(x, z, yaw)) continue;
       const way = wayIn(shape, x, z);
       if (way) return { ship: { x, z, yaw }, alongside: false, shore: { x: bx, y: CELL_H, z: bz }, shoreCell: key(beach.x, 1, beach.z), boatTo: { x: bx + dx * 0.9, z: bz + dz * 0.9 }, way };
     }

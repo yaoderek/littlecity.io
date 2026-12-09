@@ -206,6 +206,8 @@ interface State {
   gift: Gift | null;
   /** Ranks whose ship is still to come. */
   queue: Rank[];
+  /** Gift ships done with their crates, sailing off while the next one comes in. */
+  leaving: Gift[];
   chain: Chain;
 }
 
@@ -285,7 +287,9 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
     const n = nav?.nodeAt.get(cell);
     return home === undefined || (n !== undefined && nav!.part[n] === nav!.part[home]);
   };
-  const berth = findBerth(shape, undefined, reach) ?? findBerth(shape);
+  // Clear of a gift ship still lying here (it sails off as this one comes in).
+  const avoid = st.leaving.map((o) => ({ x: o.x, z: o.z }));
+  const berth = findBerth(shape, undefined, reach, avoid) ?? findBerth(shape, undefined, () => true, avoid) ?? findBerth(shape);
   if (!berth) return null;
   const seed = hash(shape.world.seed, 'gift', rank, e.state.rank);
   const opened = (e.state as { giftOpened?: StockId[] }).giftOpened ?? [];
@@ -334,7 +338,7 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
   }));
   const path: Pt[] = [];
   // Several carry at once.
-  const nPorters = Math.min(crates.length, capFor(4, 3, 2));
+  const nPorters = Math.min(crates.length, capFor(4, 4, 2));
   const porters = Array.from({ length: nPorters }, (_, i) => new Porter(st.stage, seed, i));
   const g: Gift = {
     rank,
@@ -883,6 +887,8 @@ function attach(st: State, e: EmpireStage | null): void {
   for (const off of st.offs) off();
   st.offs = [];
   if (st.gift) releaseGift(st, st.gift);
+  for (const g of st.leaving) releaseGift(st, g);
+  st.leaving = [];
   st.gift = null;
   st.queue = [];
   st.empire = e;
@@ -899,6 +905,47 @@ function attach(st: State, e: EmpireStage | null): void {
   else if (e.state.rank === 0 && (e.state as { founded?: number }).founded === undefined) st.queue.push(0);
 }
 
+/** One gift ship's frame. True when it is over (sailed out of sight with its crew aboard): let it go. */
+function stepGift(st: State, e: EmpireStage, g: Gift, dt: number, signals: Signals): boolean {
+  g.t += dt;
+  if (g.phase !== 'wait') g.age += dt;
+  if (g.phase === 'wait' && (e.settled || e.state.giftDue === 0) && e.state.founded !== undefined) {
+    g.phase = 'unload';
+    g.t = 0;
+  }
+  moveShip(g, dt, signals);
+  stepFestival(st, g, dt);
+  if (g.phase === 'unload' || g.phase === 'wait') stepUnload(st, g, dt);
+  // The town stays out on the square a good while.
+  if (g.festival && !g.festival.ended && g.phase !== 'sail' && g.phase !== 'swing' && g.festival.age > E.festival) endFestival(st, g);
+  for (const p of g.porters) p.update(dt);
+  const allOpen = stepOpening(st, e, g, dt);
+  if (g.phase === 'unload' && g.crates.every((x) => x.where === 'opening' || x.where === 'open')) {
+    g.phase = 'open';
+    g.t = 0;
+    g.lastOpen = g.age;
+  }
+  if (g.phase === 'open') {
+    stepPorters(st, g);
+    if (!g.berth.alongside && g.boat) stepBoat(st, g, dt, []);
+    if (allOpen && !g.landed) {
+      g.landed = true;
+      foldBunting(st, g);
+      e.giftLanded(g.rank);
+    }
+    if (g.landed && g.porters.every((p) => !p.shown) && g.t > 2) {
+      g.phase = 'leave';
+      g.t = 0;
+      if (g.boat) g.boat.leg = 'aboard';
+    }
+  }
+  if (g.phase === 'leave') {
+    if (g.boat) stepBoat(st, g, dt, []);
+    return g.s <= 0 && Math.hypot(g.x - g.line.pts[0]!.x, g.z - g.line.pts[0]!.z) < 0.5;
+  }
+  return false;
+}
+
 /** The gift ship's progress, for tests and the pictures. */
 export function giftOn(stage: LifeStage): { rank: Rank; phase: string; crates: string[]; age: number; alongside: boolean; inSight: boolean; firstOpen: number | null; lastOpen: number | null; berthAt: number | null } | null {
   const g = gifts.get(stage);
@@ -912,7 +959,7 @@ export default defineSystem<State>({
   id: 'empire.gift',
   order: 41,
   create(ctx) {
-    return { stage: ctx.stage, empire: null, offs: [], shape: null, dressing: null, gift: null, queue: [], chain: giftChain() };
+    return { stage: ctx.stage, empire: null, offs: [], shape: null, dressing: null, gift: null, queue: [], leaving: [], chain: giftChain() };
   },
   sync(st, next) {
     st.shape = next.shape;
@@ -924,6 +971,12 @@ export default defineSystem<State>({
     if (!e) return;
     const c = cards(st);
     c.begin();
+    // A gift whose crates are all open makes way for the next rank's at once (it sails off meanwhile).
+    if (st.gift?.landed && st.queue.length > 0) {
+      st.leaving.push(st.gift);
+      st.gift = null;
+      gifts.delete(ctx.stage);
+    }
     if (!st.gift && st.queue.length > 0 && st.shape && st.dressing) {
       const rank = st.queue[0]!;
       const g = startGift(st, e, rank);
@@ -933,47 +986,16 @@ export default defineSystem<State>({
         gifts.set(ctx.stage, g);
       } else e.giftLanded(rank);
     }
-    const g = st.gift;
-    if (g) {
-      g.t += dt;
-      if (g.phase !== 'wait') g.age += dt;
-      if (g.phase === 'wait' && (e.settled || e.state.giftDue === 0) && (e.state as { founded?: number }).founded !== undefined) {
-        g.phase = 'unload';
-        g.t = 0;
-      }
-      moveShip(g, dt, signals);
-      stepFestival(st, g, dt);
-      if (g.phase === 'unload' || g.phase === 'wait') stepUnload(st, g, dt);
-      // The town stays out on the square a good while (the crates come to them there).
-      if (g.festival && !g.festival.ended && (g.phase === 'unload' || g.phase === 'open') && g.festival.age > E.festival) endFestival(st, g);
-      for (const p of g.porters) p.update(dt);
-      const allOpen = stepOpening(st, e, g, dt);
-      if (g.phase === 'unload' && g.crates.every((x) => x.where === 'opening' || x.where === 'open')) {
-        g.phase = 'open';
-        g.t = 0;
-        g.lastOpen = g.age;
-      }
-      if (g.phase === 'open') {
-        stepPorters(st, g);
-        if (!g.berth.alongside && g.boat) stepBoat(st, g, dt, []);
-        if (allOpen && !g.landed) {
-          g.landed = true;
-          foldBunting(st, g);
-          e.giftLanded(g.rank);
-        }
-        if (g.landed && g.porters.every((p) => !p.shown) && g.t > 2) {
-          g.phase = 'leave';
-          g.t = 0;
-          if (g.boat) g.boat.leg = 'aboard';
-        }
-      }
-      if (g.phase === 'leave') {
-        if (g.boat) stepBoat(st, g, dt, []);
-        if (g.s <= 0 && Math.hypot(g.x - g.line.pts[0]!.x, g.z - g.line.pts[0]!.z) < 0.5) {
-          releaseGift(st, g);
-          st.gift = null;
-          gifts.delete(ctx.stage);
-        }
+    if (st.gift && stepGift(st, e, st.gift, dt, signals)) {
+      releaseGift(st, st.gift);
+      st.gift = null;
+      gifts.delete(ctx.stage);
+    }
+    for (let i = st.leaving.length - 1; i >= 0; i--) {
+      const g = st.leaving[i]!;
+      if (stepGift(st, e, g, dt, signals)) {
+        releaseGift(st, g);
+        st.leaving.splice(i, 1);
       }
     }
     c.end();
