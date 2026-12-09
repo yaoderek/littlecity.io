@@ -15,6 +15,7 @@ import { defineGenerator } from '@/gen/api';
 import { MeshBuilder } from '@/gen/mesh';
 import { flagTopSocketId } from '@/rules/roles/cannon-aim';
 import { drawFlag, poleTop } from './draw';
+import { isRaidersWorld } from './raiders';
 
 /** The flag's frame on the map: the cell's floor centre, turned so the banner (+X) flies broadside to the default view, downwind. */
 export function flagFrame(cell: number, worldSeed: number): Mat4 {
@@ -31,9 +32,10 @@ export default defineGenerator({
   build(s, plan) {
     const anchors: Record<string, Mat4Like> = {};
     const b = new MeshBuilder({ ink: s.id });
+    const raiders = isRaidersWorld(plan.world.seed);
     for (const cell of s.cells) {
       const frame = flagFrame(cell, plan.world.seed);
-      b.at(frame, () => drawFlag(b, { seed: s.seed, color: s.color, wobble: rand(s.seed, 'flag', 'wobble') }));
+      b.at(frame, () => drawFlag(b, { seed: s.seed, color: s.color, wobble: rand(s.seed, 'flag', 'wobble'), raiders }));
       anchors[flagTopSocketId(cell)] = compose(frame, translation(0, poleTop(), 0));
     }
     return { mesh: b.build(), anchors };

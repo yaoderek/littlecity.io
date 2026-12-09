@@ -105,7 +105,7 @@ describe('the sea in the view', () => {
     const { calls, run } = play(await founded());
     expect(calls.open).toEqual([{ origin: [-12 * REGION, -12 * REGION] }]);
     run(3);
-    // EMPIRE-REQUEST(ledger): a new empire starts with home and its eight neighbours inked.
+    // A new empire starts with home and its eight neighbours inked.
     expect(calls.inked.at(-1)).toEqual(new Set([HOME, ...neighbours(HOME)]));
     expect(calls.regions.length).toBeGreaterThan(0);
   });

@@ -7,6 +7,7 @@
 
 import { CHANNEL, REGION, SEA_REGIONS, type Bounty, type ChartPicture, type Floating, type RegionId, type SeaRegion, type Vessel } from '@/empire/api';
 import { columnIndex, SIZE_X, SIZE_Z } from '@/core/grid';
+import { ISLAND_NAMES } from '@/empire/chart';
 import { MAT, type Terrain, type World } from '@/core/world';
 import type { SignalsDriver } from '@/life/api';
 import { resolveDressing, resolveShape } from '@/resolve/index';
@@ -96,11 +97,6 @@ export function islandOf(seed: number, town: number, form?: IslandForm): { terra
   return { terrain, world };
 }
 
-const NAMES = [
-  'Gullholm', 'Brackenrise', 'The Saltings', 'Merrow Point', 'Thistle Isle', 'Copperstrand', 'Holloway', 'Wrenmouth', 'Duncastle', 'Eelbrook',
-  'Farthing Rock', 'Larkspur', 'Cormorant Key', 'Hob Island', 'Lantern Holm', 'Puffin Stack', 'Saltmarsh', 'Kestrel Isle', 'Oysterbed', 'Blackwater',
-  'Fennick', 'Marram', 'Westerholm', 'Pebblecombe', 'Ravensrock', 'Sealsands', 'Whitehaven', 'Bramble Isle', 'Netherby', 'Skerrymore',
-];
 
 export interface SeaShow {
   /** Before a camera's picture: its eye or the orbit camera, its moment of the reveal; draws until the sea is built. */
@@ -156,6 +152,7 @@ export async function scenarioSea(view: TownView, built: BuiltScenario): Promise
     const special: Bounty[] = ['forest', 'plain', 'shoals', 'marble', 'ruins', 'snow', 'port', 'nest'];
     const built = new Set(regions.filter((r) => r.plans && r.plans.shape.structures.size > 30).map((r) => r.id));
     let yours = 0;
+    const named = new Set<string>();
     const picture: ChartPicture = {
       origin,
       regions: [
@@ -165,8 +162,10 @@ export async function scenarioSea(view: TownView, built: BuiltScenario): Promise
           const bounty: Bounty = skerry ? 'skerry' : rand(r.id, 'bounty') < 0.3 ? special[Math.floor(rand(r.id, 'which') * special.length)]! : 'island';
           const mine = built.has(r.id) && yours < 2 && Math.max(Math.abs(r.offset[0]), Math.abs(r.offset[1])) <= REGION;
           if (mine) yours++;
-          // A name of its own: the list, then the list again with a second word.
-          const name = i < NAMES.length ? NAMES[i]! : `${['Little', 'Great', 'North', 'South', 'Outer', 'Old'][Math.floor(i / NAMES.length - 1) % 6]} ${NAMES[i % NAMES.length]!}`;
+          // A whole name from the chart's own lists for its bounty (src/empire/chart.ts), none used twice while the list lasts.
+          const list = ISLAND_NAMES[bounty];
+          const name = list.find((n) => !named.has(n)) ?? list[i % list.length]!;
+          named.add(name);
           return { id: r.id, bounty, name: skerry ? '' : name, yours: mine, inked: inked.has(r.id) };
         }),
       ],

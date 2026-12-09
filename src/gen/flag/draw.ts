@@ -17,7 +17,12 @@ export interface FlagLook {
   color: number;
   /** 0–1 from the seed: the pole's lean and the banner's fold. */
   wobble?: number;
+  /** A raiders' nest's banner (./raiders.ts): red with a black band, on a dark staff with an iron head. */
+  raiders?: boolean;
 }
+
+/** The raiders' colours: a blood red field, a black band, a tarred staff. */
+const RAIDERS = { field: '#c2412f', band: '#2b2523', staff: '#4a3a30', head: '#5c5a58' } as const;
 
 /** The banner's field colour for an empire colour. */
 export function bannerColor(index: number): string {
@@ -37,8 +42,8 @@ const FOOT = 0.14;
 
 export function drawFlag(b: MeshBuilder, look: FlagLook): void {
   const wob = look.wobble ?? 0.5;
-  const field = bannerColor(look.color);
-  const band = bandColor(field);
+  const field = look.raiders ? RAIDERS.field : bannerColor(look.color);
+  const band = look.raiders ? RAIDERS.band : bandColor(field);
   // The foot: two stone steps.
   b.with({ color: PALETTE.stoneShade, pattern: PATTERN.stone, ink: 'foot' }, () => {
     b.boxAt([0, 0, 0], [0.34, 0.07, 0.34], { skip: ['bottom'] });
@@ -47,10 +52,10 @@ export function drawFlag(b: MeshBuilder, look: FlagLook): void {
   const H = FLAG.pole;
   b.at(compose(translation(0, FOOT, 0), rotationZ((wob - 0.5) * 0.02)), () => {
     // The pole, tapering, with a collar at a third of its height (reads as a mast, not a stick).
-    b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: 'pole' }, () => {
+    b.with({ color: look.raiders ? RAIDERS.staff : PALETTE.white, pattern: PATTERN.none, ink: 'pole' }, () => {
       b.lathe([[0.042, 0], [0.034, H * 0.33], [0.046, H * 0.33], [0.046, H * 0.35], [0.032, H * 0.35], [0.022, H]], { segments: 8, capTop: true });
     });
-    b.with({ color: PALETTE.yellow, pattern: PATTERN.none, ink: 'ball' }, () => {
+    b.with({ color: look.raiders ? RAIDERS.head : PALETTE.yellow, pattern: PATTERN.none, ink: 'ball' }, () => {
       b.lathe([[0, H - 0.005], [0.04, H + 0.02], [0.05, H + 0.055], [0.04, H + 0.09], [0, H + 0.11]], { segments: 8 });
     });
     // The banner, from just under the ball.

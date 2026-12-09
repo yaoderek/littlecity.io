@@ -113,7 +113,7 @@ describe('trading routes', () => {
 
   test('calls pay squares ÷ 100 × cargo, half again between different bounties', () => {
     const plain = plainNear(3);
-    // Cargo is the ledger's tuning (SHIPS); EMPIRE-REQUEST(ledger): read here rather than copied, since the ledger retuned it.
+    // Cargo is the ledger's tuning (SHIPS): read here rather than copied, since the ledger retuned it.
     expect(callPay(chart, 'cog', HOME, plain)).toBeCloseTo((routeSquares(HOME, plain) / 100) * SHIPS.cog.cargo);
     const forest = chart.regions.find((r) => r.ring === 1 && r.bounty === 'forest')!.id;
     expect(callPay(chart, 'galleon', HOME, forest)).toBeCloseTo((routeSquares(HOME, forest) / 100) * SHIPS.galleon.cargo * 1.5);

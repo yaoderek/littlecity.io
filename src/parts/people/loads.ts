@@ -45,7 +45,7 @@ import { drawLoot, type Loot } from './loot';
  * L66, a picnic (picnic.ts):
  *   blanket-n       a checked blanket rolled up, on the shoulder
  */
-// EMPIRE-REQUEST(town): 'gold', a sack of gold coins (Little Empire's raiders and tax collector carry it).
+// 'gold', a sack of gold coins (Little Empire's raiders and tax collector carry it).
 export type Load = 'gold' | 'sack' | 'tray' | 'loaf' | 'bucket' | 'fish' | 'fishes' | 'ladder' | 'hod' | 'crate' | 'lantern' | 'basket' | 'washing' | 'sheaf' | 'petals' | 'bouquet' | 'barrel' | 'cart' | 'cart-1' | 'cart-2' | 'cart-3' | 'scythe' | 'trestle' | 'lantern-pole' | 'icecart' | 'cone' | `blanket-${0 | 1 | 2 | 3}` | BeachLoad | Loot | MarketLoad | ShipyardLoad;
 
 /** Market talk: the orchard's apples on their way to the stalls and home, and a jug from a shop. */

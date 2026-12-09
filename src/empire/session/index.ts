@@ -92,13 +92,14 @@ export async function bootEmpire(ask: EmpireAsk, now: number, deps: { store?: Em
       if (ask.rank !== undefined) grantRank(state, ask.rank);
       if (ask.coins !== undefined) state.coins = ask.coins;
       if (ask.stock !== undefined) for (const s of Object.keys(state.owned) as StockId[]) state.owned[s] = ask.stock;
-      if (ask.raid) state.raids.nextAt = state.play;
     }
   }
   const chart = makeChart(state.seed);
   const { unreadable, ...start } = regionNow(chart, state, state.at);
   if (unreadable) readOnly = true;
   const empire = createEmpire({ state, chart });
+  // A raid due at once, the three minutes after arriving skipped (the ledger's debug hook).
+  if (ask.kind === 'new' && ask.raid) empire.debugRaidNow();
   return { empire, chart, start, store: ask.kind === 'new' || readOnly ? null : store, readOnly, savedAt };
 }
 

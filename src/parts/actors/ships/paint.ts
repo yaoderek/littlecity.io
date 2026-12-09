@@ -39,7 +39,7 @@ function liveries(): readonly (readonly [string, string])[] {
 }
 
 /**
- * EMPIRE-REQUEST(town): the gift ship's livery (Little Empire, design 6.4): a look no town ship is ever
+ * The gift ship's livery (Little Empire, design 6.4): a look no town ship is ever
  * given. Gold-and-white striped sails, a gold-and-white pennant, a white hull band: "a ship bringing presents".
  */
 export const GIFT_LOOK = 7777;

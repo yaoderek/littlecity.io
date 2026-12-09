@@ -40,3 +40,9 @@
   not reached during the reveal. Inking home and its eight neighbours at the founding (the orchestrator's
   change) is what makes the reveal end on blue water: the pictures in `.context/empire-seaview/real8/`
   were taken with those nine pushed into `state.inked` before the Flag went in.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- The interface calls `view.sea.setSafeArea` with what its top bar and its tray really cover (src/ui/empire/index.ts `fitSafe`, on resize, on tray changes and twice a second).
+- The picture scenarios' island names come from the chart's own lists (`ISLAND_NAMES`), so no more "Great The Saltings".
+- Home and its eight neighbours are inked by `newEmpireState`; nothing in the committed code forces it any more (the capture scripts under your worktree's .context are yours to drop it from).

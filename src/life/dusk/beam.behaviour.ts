@@ -35,7 +35,7 @@ export function beamYaw(seconds: number, seed: number): number {
 const scratch: Mat4 = new Array<number>(16).fill(0);
 
 function turn(state: { shown: boolean; held?: number }, signals: Signals, ctx: LifeContext, y: number | null): void {
-  // EMPIRE-REQUEST(town): held on a raid's sail (beam-target.ts): full strength, turning to it.
+  // Held on a raid's sail (beam-target.ts): full strength, turning to it.
   const target = beamTargetOf(ctx.stage);
   const level = target ? 1 : beamLevel(signals.time);
   if (level <= 0) {

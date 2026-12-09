@@ -78,3 +78,10 @@
   a change of focus the view has handed the town's drawing to the sea before main.ts disposes the old life,
   so `spawn` throws "no town yet" and life switches the behaviour off. The fly-off is skipped then. The
   better fix is the session's: dispose the old life before `sea.refocus` hands the drawing over.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- main.ts makes the sea with the jobs (`seaFor` in `syncJobs`), on the jobs' frame, with deck fishing.
+- The wheel steps aside from request bubbles (`requestBubbles` from the town).
+- The nest's Flags are red and black (pieces). A bottle from fishing inks through the ledger's `bottleFound()`.
+- Still open: watch fires at the nest (no world fire to draw them with).

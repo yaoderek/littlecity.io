@@ -29,3 +29,9 @@ Each change below is in a file that is not mine, marked `// EMPIRE-REQUEST(piece
 - **Interface:** Empire's tray lists `EMPIRE_KINDS` (from `@/core/kinds`) after `allPieceIds()`;
   `allPieceIds()` stays Free build's. Empire's almanac shows `EMPIRE_GROUPS` / `EMPIRE_ENTRIES` from
   `src/guide/entries.ts` after Free build's groups.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- The jobs are made by main.ts in the real mode; the cannon job starts from a tap on a gun (the town's tap target, and the interface with a power in hand).
+- The ledger's two tests pass on the merged tree.
+- The raiders' nest's Flags are the raiders' banner: red with a black band on a dark staff (src/gen/flag/raiders.ts; the nest's world is marked by src/empire/sea/start.ts).

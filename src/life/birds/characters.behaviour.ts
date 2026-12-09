@@ -366,7 +366,7 @@ export default defineBehaviour({
     if (state.shown && table.towns > 0) {
       const fright = table.latest() ?? undefined;
       const from = state.m[15] === 1 ? state.m : ctx.instance.base;
-      // EMPIRE-REQUEST(voyage): in Empire a change of focus hands the town's drawing to the sea before the
+      // In Empire a change of focus hands the town's drawing to the sea before the
       // life on it is disposed, so the stage has no town to fly off over: the bird just goes with it.
       try {
         flyOff(ctx.stage, LOOK[v] ?? LOOK.sparrow!, from, ctx.seed, fright);

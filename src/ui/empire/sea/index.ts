@@ -12,6 +12,8 @@
 // Sizes and look copy the existing buttons: the jobs' hand button (30 px, 36 on touch) for the wheel,
 // .lc-text-btn for the bar, fly mode's Land corner.
 
+import { requestBubbles } from '@/life/empire/requests.system';
+import { track } from '@/app/analytics';
 import { SEA_Y } from '@/core/grid';
 import { createJobFrame, type JobFrame } from '@/empire/jobs/frame';
 import { helmJob, type HelmTarget } from '@/empire/jobs/helm';
@@ -139,8 +141,8 @@ export function startSea(host: SeaUiHost): SeaUi {
   const helm = helmJob();
   frame.register(helm as never);
   const touch = isCoarsePointer();
-  // EMPIRE-REQUEST(voyage): the town's request bubbles, world points (src/life/empire/requests.system.ts), when it exports them.
-  const bubbles = (): [number, number, number][] => (globalThis as { __lc?: { requestBubbles?: () => [number, number, number][] } }).__lc?.requestBubbles?.() ?? [];
+  /** The town's request bubbles, in render space (src/life/empire/requests.system.ts). */
+  const bubbles = (): [number, number, number][] => requestBubbles(view.stage);
 
   // ── the wheel over the ship ────────────────────────────────────────────
   const wheel = el('button', { class: 'lc-sea-wheel', html: WHEEL_SVG, attrs: { type: 'button', 'aria-label': t('Take the helm'), title: t('Take the helm'), 'data-ui': 'sea-wheel', hidden: '' } });
@@ -193,7 +195,9 @@ export function startSea(host: SeaUiHost): SeaUi {
   const aspect = (): number => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight);
   const takeHelm = (): boolean => {
     if (frame.active || !voyage.flagshipHere()) return false;
-    return frame.start('helm', { voyage, aspect, bar: barApi } satisfies HelmTarget);
+    const ok = frame.start('helm', { voyage, aspect, bar: barApi } satisfies HelmTarget);
+    if (ok) track('empire_sailed', { how: 'helm' });
+    return ok;
   };
   wheel.addEventListener('click', () => void takeHelm());
   for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) wheel.addEventListener(type, stop);
@@ -241,7 +245,10 @@ export function startSea(host: SeaUiHost): SeaUi {
     setTimeout(() => sound('gulls'), 700);
   };
   const offs = [
-    voyage.on('found', (id) => queue.push(id)),
+    voyage.on('found', (id) => {
+      queue.push(id);
+      track('empire_island_found', { bounty: session.empire.chart.regions[id]?.bounty ?? '' });
+    }),
   ];
 
   // ── fly mode over the whole inked sea (design 8.5) ──────────────────────
@@ -351,7 +358,7 @@ export function startSea(host: SeaUiHost): SeaUi {
     if (cardFor === null) return;
     const id = cardFor;
     openCard(null);
-    voyage.sailTo(id);
+    if (voyage.sailTo(id)) track('empire_sailed', { how: 'course', bounty: session.empire.chart.regions[id]?.bounty ?? '' });
   });
   for (const b of [goBtn, sailBtnCard]) for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) b.addEventListener(type, stop);
   const onChartTap = (e: PointerEvent): void => {

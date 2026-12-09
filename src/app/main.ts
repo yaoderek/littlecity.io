@@ -69,9 +69,9 @@ import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 import { bootEmpire, createEmpireSession, empireAsk, type SessionDriver } from '@/empire/session';
 import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
-// EMPIRE-REQUEST(jobs): the jobs over the empire being played (see syncJobs below).
+// The jobs over the empire being played (see syncJobs below).
 import { createEmpireJobs, type EmpireJobs } from '@/empire/jobs';
-import { startSea, type SeaUi } from '@/ui/empire/sea'; // EMPIRE-REQUEST(voyage)
+import { startSea, type SeaUi } from '@/ui/empire/sea';
 import type { InterfaceHost } from '@/ui/interface';
 
 function storage(): Storage | null {
@@ -282,7 +282,7 @@ const game = createGame(tiered(start), {
 
 gameNow = game;
 
-// EMPIRE-REQUEST(jobs): the jobs (src/empire/jobs: the frame, fishing, harvest, the hand buttons) live
+// The jobs (src/empire/jobs: the frame, fishing, harvest, the hand buttons) live
 // as long as the session they belong to: made once there is an interface to put them in, gone with it.
 let jobs: EmpireJobs | null = null;
 let jobsFor: SessionDriver | null = null;
@@ -598,6 +598,8 @@ function withEmpire(host: InterfaceHost): InterfaceHost {
   return Object.defineProperties(host, {
     empire: { get: () => session?.empire, enumerable: true },
     session: { get: () => session ?? undefined, enumerable: true },
+    // The jobs' frame: a cannon tapped in a raid starts its job even with a power in hand.
+    jobs: { get: () => jobs?.frame, enumerable: true },
   });
 }
 
@@ -753,7 +755,7 @@ ui = createInterface(withEmpire({
     },
   },
 }));
-// EMPIRE-REQUEST(voyage): the sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
+// The sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
 // Made with the jobs (syncJobs): the helm is one of them, and fishing from the deck another.
 const seaFor = (s: SessionDriver, j: EmpireJobs): SeaUi =>
   startSea({ session: s, view, parent: ui.el, shape: () => game.shape, fly: ui.fly, hud: ui.hud, frame: j.frame, fishAt: (at, heading) => j.startFishingAt(at, heading, 1.2) });
@@ -973,7 +975,7 @@ window.__lc = {
   get empire() {
     return session?.empire ?? null;
   },
-  // EMPIRE-REQUEST(jobs): the running jobs (frame, startFishingAt, debug), for tests and the voyage owner.
+  // The running jobs (frame, startFishingAt, debug), for tests and the voyage owner.
   get jobs() {
     return jobs;
   },

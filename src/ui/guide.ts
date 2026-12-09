@@ -158,7 +158,7 @@ export function createGuide(host: GuideHost): Guide {
 
   // Mischief (design section 13b): what each of its tools does.
   scroller.append(mischiefGuideSection());
-  // EMPIRE-REQUEST(jobs): a page of Empire's own (the Fish page), put in each time the almanac opens.
+  // A page of Empire's own (the Fish page), put in each time the almanac opens.
   const extra = el('div', { class: 'lc-guide-extra', attrs: { 'data-ui': 'guide-extra' } });
   scroller.append(extra);
 

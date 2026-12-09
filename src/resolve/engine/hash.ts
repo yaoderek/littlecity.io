@@ -8,7 +8,7 @@ import { hashCombine, hashString } from '@/core/rand';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, Support } from '../plan';
 import { structureStyle } from '../structures';
 
-// EMPIRE-REQUEST(pieces): Empire's kinds come after the floors, so every Free build code (and so
+// Empire's kinds come after the floors, so every Free build code (and so
 // every Free build hash) is what it was.
 const KIND_CODE = new Map<string, number>(
   [...ALL_KINDS, 'path', 'plaza', 'garden', 'field', ...EMPIRE_KINDS].map((k, i) => [k, i + 1] as const),

@@ -1,4 +1,4 @@
-// EMPIRE-REQUEST(session): people carried from one stage to another (design 9.5). Owner: Jobs (people).
+// People carried from one stage to another (design 9.5). Owner: Jobs (people).
 //
 // When the focus moves between regions of Empire's sea, a region's life ends on one stage and begins on
 // another (the view's own, or the sea's stage for an awake region). Its people are carried across so

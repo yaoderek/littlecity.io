@@ -271,7 +271,7 @@ export function createKeeper(opts: KeeperOptions): Keeper {
         if (known) return putEntry({ ...known, thumb: dataUrl });
       });
     },
-    // EMPIRE-REQUEST(session): a new entry from outside Free build (design 9.2), through the keeper so its list knows it.
+    // A new entry from outside Free build (design 9.2), through the keeper so its list knows it.
     async file(world, name) {
       let code: string;
       try {

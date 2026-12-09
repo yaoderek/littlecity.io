@@ -49,3 +49,9 @@
   are yours to `track`: `empire_job_played {job, seconds, coins}` (jobs), `empire_raid {how,
   coins_lost}` (town), `empire_sailed`, `empire_island_found {bounty}`, `empire_settled {bounty}`
   (voyage). While an empire is played every event carries `mode: empire`.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- Mode host, rename, copy to Free build: given by main.ts (session). `keep-hint` now has its line ("A keep would guard your coins"); `colonies-village` and `galleon` were already there.
+- The analytics nobody sent are sent now: `empire_raid` and `empire_settled` from src/ui/empire, `empire_sailed` and `empire_island_found` from src/ui/empire/sea.
+- `InterfaceHost.jobs` is given by main.ts (the jobs' frame), so a cannon tapped in a raid starts its job even with a power in hand; the town's own tap target on the gun does the same with nothing in hand.

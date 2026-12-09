@@ -109,3 +109,7 @@
   once an empire database or fallback record is found (looked for without opening it), or an empire
   was played in the page. `lc:mode` is written on every switch; it is read to open Empire by itself
   only once `EMPIRE_OPEN` is true.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- Every request here is done by its owner on the merged tree (welcome card, time controls, saving, calendar, homeward). `&raid=now` now calls the ledger's `debugRaidNow()`.

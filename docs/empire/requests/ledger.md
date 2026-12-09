@@ -87,3 +87,11 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
 - **To the interface owner:** a new `needs()` id, **`keep-hint`** (`have` 0 of `want` 1): a raid got away
   with coins and no keep stands. Show it as one line in "The town asks": "A keep would guard your coins".
   It goes once a sound keep stands.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- `&raid=now` calls `empire.debugRaidNow()` (src/empire/session/index.ts), so the three minutes after arriving are skipped.
+- `keep-hint` has its line in `needWords`.
+- `empire.test.ts`'s two tests broken by the natural pier pass on the merged tree.
+- Retuned at the merge: a cog's cargo is 21 (was 20): the chart of 2026-12-09 made seed 8's route shorter and the trader's payback came to 3.09 days, over the window of 1.5 to 3.
+- Added `bottleFound()` to `EmpireExtras` (the jobs' bottle).

@@ -50,7 +50,7 @@ export function householdOf(s: Pick<Structure, 'cells'>): number {
 /**
  * Everyone the town houses, without the cap on who walks about: the strip's number (src/ui/stats/watch.ts)
  * and Empire's people (src/empire/appraise.ts, which leaves out the houses in `skip`: uninhabitable ones).
- * EMPIRE-REQUEST(ledger): moved here from src/ui/stats/watch.ts so the empire, which may not import from
+ * Moved here from src/ui/stats/watch.ts so the empire, which may not import from
  * src/ui, counts exactly as the strip does.
  */
 export function housedPeople(structures: Iterable<Pick<Structure, 'kind' | 'cells'> & { id?: StructureId }>, skip?: ReadonlySet<StructureId>): number {

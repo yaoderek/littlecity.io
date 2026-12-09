@@ -352,6 +352,19 @@ describe('ranks', () => {
     expect(p.empire.raid.due()).toBe(true);
   });
 
+  test('a bottle fished up inks one island not yet on the chart, near the focus, the same for the same empire', () => {
+    const a = play();
+    const b = play();
+    const before = a.state.inked.length;
+    const to = a.empire.bottleFound();
+    expect(to).not.toBeNull();
+    expect(a.state.inked.length).toBe(before + 1);
+    expect(a.state.inked).toContain(to);
+    expect(a.empire.chart.regions[to!]!.bounty).not.toBe('skerry');
+    expect(b.empire.bottleFound()).toBe(to);
+    expect(a.empire.bottleFound()).not.toBe(to);
+  });
+
   test('the focus island keeps what the village test reads', () => {
     const p = play();
     p.found();

@@ -59,16 +59,16 @@ export interface Field {
   lifted: InstanceHandle | null;
   mesh: InstanceHandle | null;
   drawn: string;
-  // EMPIRE-REQUEST(jobs): the player mows this field themselves (src/empire/jobs/harvest.ts): its hands are
+  // The player mows this field themselves (src/empire/jobs/harvest.ts): its hands are
   // offered nothing and nobody else's scythe moves its rows until they leave.
   player?: boolean;
-  // EMPIRE-REQUEST(jobs): while the player mows, the squares near their eye are drawn by the job (stalks you
+  // While the player mows, the squares near their eye are drawn by the job (stalks you
   // can see fall): here they are drawn as `drawAs` says (stubble), and `drawKey` names that choice.
   drawAs?: ((cell: CellKey) => WheatState | null) | null;
   drawKey?: string;
 }
 
-// EMPIRE-REQUEST(jobs): the harvest job (src/empire/jobs/harvest.ts) mows the field's real cut state.
+// The harvest job (src/empire/jobs/harvest.ts) mows the field's real cut state.
 /** The player takes the field over (on: the farmhands put their work down, nobody else mows it) or gives it back. */
 export function holdField(board: Board, f: Field, on: boolean): void {
   f.player = on;

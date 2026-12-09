@@ -94,7 +94,7 @@ export class RaidGold {
     // The nearest purse with coins in it, that he can walk to.
     let best: { key: string; at: CellKey; d: number } | null = null;
     for (const q of e.purses()) {
-      // EMPIRE-REQUEST(ledger): a looter goes only for a purse worth the trip (raid.take gives 0 for less).
+      // A looter goes only for a purse worth the trip (raid.take gives 0 for less).
       if (!purseWorthLooting(q.amount)) continue;
       const cell = walkableNear(board, q.at);
       if (cell === null) continue;

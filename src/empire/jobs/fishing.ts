@@ -322,7 +322,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       sound?.note(7, 1);
       sound?.note(5, 0.8);
     } else if (kind === 'bottle') {
-      // EMPIRE-REQUEST(jobs): a bottle inks a region somewhere new (design 10): the voyage owner's call.
+      // A bottle inks an island somewhere new (design 10): the empire's bottleFound.
       (e as { bottleFound?(): void }).bottleFound?.();
       detail = t('A message from somewhere far off');
       recordFish(e, kind, 0);

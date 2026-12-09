@@ -74,6 +74,9 @@ export function createEmpireUi(o: {
   feedback: Feedback;
   /** Why not, at the pointer (the interface's refuse, for lines of its own). */
   say(line: string, x: number, y: number): void;
+  /** The canvas and the view's sea (when it has one): the chart's furniture is kept clear of the interface. */
+  canvas?: HTMLCanvasElement;
+  sea?: () => { setSafeArea?(insets: { top: number; right: number; bottom: number; left: number }): void } | undefined;
 }): EmpireUi {
   const { stage, game } = o;
   let tray: Tray | null = null;
@@ -156,6 +159,7 @@ export function createEmpireUi(o: {
     }
     if (settled || !stage.settled) return;
     settled = true;
+    track('empire_settled', { bounty: stage.region.bounty, home: region === HOME });
     // Founded: the crates come ashore (the tray fills as they open), and a House in hand for the first request.
     hud.line(null);
     tray?.refresh();
@@ -197,7 +201,34 @@ export function createEmpireUi(o: {
     }
     markMore();
   };
-  const onResize = (): void => fitRow();
+  // ── the sea's safe area (SeaView.setSafeArea): what the interface covers at the top and the bottom ──
+  let safeWas = '';
+  let safeIn = 0;
+  const fitSafe = (): void => {
+    const sea = o.sea?.();
+    if (!sea?.setSafeArea || !root || !o.canvas) return;
+    const c = o.canvas.getBoundingClientRect();
+    if (c.height <= 0) return;
+    let top = 0;
+    let bottom = 0;
+    const parts = [hud.el, tray?.el, ...root.querySelectorAll<HTMLElement>(':scope > .lc-corner, :scope > .lc-tip, :scope > .lc-keys')];
+    for (const e of parts) {
+      if (!e) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || getComputedStyle(e).visibility === 'hidden') continue;
+      if ((r.top + r.bottom) / 2 < c.top + c.height / 2) top = Math.max(top, r.bottom - c.top);
+      else bottom = Math.max(bottom, c.bottom - r.top);
+    }
+    const insets = { top: Math.round(top) + 8, right: 24, bottom: Math.round(bottom) + 8, left: 24 };
+    const key = `${insets.top},${insets.bottom}`;
+    if (key === safeWas) return;
+    safeWas = key;
+    sea.setSafeArea(insets);
+  };
+  const onResize = (): void => {
+    fitRow();
+    fitSafe();
+  };
   window.addEventListener('resize', onResize);
 
   // ── a raid's end, in one line (design 6.6) ──
@@ -216,6 +247,7 @@ export function createEmpireUi(o: {
       raid.held = held;
     }
     if (!on && raidWas && raid) {
+      track('empire_raid', { how: raid.lost > 0 ? 'looted' : raid.prize > 0 ? 'repelled' : 'cut', coins_lost: raid.lost });
       if (raid.lost > 0) hud.line(t({ one: 'Raiders took {n} coin', other: 'Raiders took {n} coins' }, { n: raid.lost }), 'loss');
       else if (raid.prize > 0) hud.line(t({ one: 'Raid repelled: a prize of {n} coin', other: 'Raid repelled: a prize of {n} coins' }, { n: raid.prize }), 'gain');
       raid = null;
@@ -255,8 +287,12 @@ export function createEmpireUi(o: {
         hud.line(t('Plant your Flag where your town begins'), 'hint', true);
       }
       rowOf()?.addEventListener('scroll', markMore, { passive: true });
-      tray.onChange(() => fitRow());
+      tray.onChange(() => {
+        fitRow();
+        fitSafe();
+      });
       fitRow();
+      fitSafe();
     },
     rename(id = stage.region.id) {
       const s = o.session();
@@ -340,6 +376,11 @@ export function createEmpireUi(o: {
     frame() {
       hud.show();
       watchRaid();
+      // The layout can move without a resize (a line under the coins, the phone's tray): looked at twice a second.
+      if (++safeIn >= 30) {
+        safeIn = 0;
+        fitSafe();
+      }
       // The settlers' crates on their way to the flag: one line says so until they open (the tray is empty till then).
       const crates = stage.settled && stage.state.giftDue === 0;
       if (crates !== cratesShown) {

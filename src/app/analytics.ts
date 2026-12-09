@@ -52,8 +52,10 @@
 //   empire_returned     {hours, waiting}: back after 15 minutes or more away (the away line shown)
 //   empire_saved_file, empire_file_opened, empire_copied (Copy this island to Free build)
 //   empire_job_played   {job, seconds, coins}: a job left (src/empire/jobs)
-//   empire_raid         {how: repelled | looted | sunk | cut, coins_lost}: a raid over (src/life/empire)
-//   empire_sailed, empire_island_found {bounty}, empire_settled {bounty} (src/empire/sea)
+//   empire_raid         {how: repelled | looted | cut, coins_lost}: a raid over (src/ui/empire: a sunk ship that took nothing is repelled)
+//   empire_sailed       {how: helm | course, bounty?}: the helm taken, or Sail there set (src/ui/empire/sea)
+//   empire_island_found {bounty}: an island inked by sailing or a bottle at sea (src/ui/empire/sea)
+//   empire_settled      {bounty, home}: a Flag founded a settlement (src/ui/empire)
 // While an empire is played every event also carries mode: empire (playMode); Free build's events are as they were.
 // Every event carries build, lang (the language the game is shown in, src/i18n), touch, and (for telling slow devices apart) gpu, cores and memory.
 // PostHog adds its own: $pageview, $pageleave, $web_vitals, clicks on the interface (autocapture), and session

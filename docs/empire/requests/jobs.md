@@ -63,3 +63,10 @@
 - **Pieces: the cannon job** is registered with the jobs' frame; during a raid a hand over each gun in
   reach starts it (`cannonTarget`), so no tap code is needed in the town.
 - **Interface: analytics** `empire_job_played {job, seconds, coins}` is sent as each job ends.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- Every change listed above is kept; the marks are gone. The jobs are made once, in main.ts's `syncJobs`, and the sea is made with them (its helm and deck fishing on the same frame).
+- The Fish page and the Your empire group are both in Empire's almanac.
+- A fished bottle now inks an island: the ledger's `empire.bottleFound()` (within four regions of the focus, seeded). Oddities are still not kept in `state.fish`.
+- `Crowd.homeward`: the jobs owner's run home is kept, with the session's shortcut for those out of sight (in a shop, not yet ashore) and the session's `Crowd.adopt`.

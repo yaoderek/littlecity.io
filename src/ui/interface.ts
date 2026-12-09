@@ -375,6 +375,8 @@ export function createInterface(host: InterfaceHost): Interface {
           const r = canvas.getBoundingClientRect();
           feedback.refuse(line, x + r.left, y + r.top);
         },
+        canvas,
+        sea: () => view.sea,
       })
     : null;
   /** The game the player's hand edits: in Empire, through the gate (design 9.3). */

@@ -6,6 +6,7 @@
 // handed in is the empire's own from then on (snapshot() gives a copy to save).
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { rand } from '@/core/rand';
 import { KINDS } from '@/core/kinds';
 import type { Edit } from '@/core/world';
 import { contentsOf, type TownContents } from '@/guide/proof';
@@ -40,7 +41,7 @@ import {
 } from './api';
 import { appraise, type Appraisal, type Appraised } from './appraise';
 import { census, stockOf, usedOf } from './census';
-import { regionNatural } from './chart';
+import { neighbours, regionNatural } from './chart';
 import { saveWorld } from './codec';
 import { advanceShips } from './ships';
 import { bankPurse, newPurse, orphanPurse, purseAmount, purseHours, setPurseRate } from './purse';
@@ -112,6 +113,11 @@ export interface EmpireExtras {
   debugRaidNow(): void;
   /** What is left of every stock (the tray reads one at a time through gate.left). */
   leftAll(): Readonly<Record<StockId, number>>;
+  /**
+   * A bottle fished up (design 10): its message inks an island not yet on the chart, within four regions of
+   * the focus, chosen by the seed and how much is inked. Returns the region, or null when none is left near.
+   */
+  bottleFound(): RegionId | null;
 }
 
 export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire & EmpireExtras {
@@ -238,7 +244,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
             if (!stock) break;
             if (!pieceKnown(s.rank, e.kind, stock)) r = { why: 'rank' };
             else if (!world.blocks.has(e.cell)) r = charge(stock, `b${e.cell}`);
-            // EMPIRE-REQUEST(pieces): a Flag flies the empire's colour (design 7), the colour of the first house.
+            // A Flag flies the empire's colour (design 7), the colour of the first house.
             if (!r && (e.kind as string) === 'flag' && s.colour >= 0) edit = { ...e, color: s.colour };
             break;
           }
@@ -1026,6 +1032,14 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     landFish,
     leftAll: () => leftAll(),
     near,
+    bottleFound: () => {
+      const inked = new Set(s.inked);
+      const near = neighbours(s.at, 4).filter((n) => !inked.has(n) && chart.regions[n]!.bounty !== 'skerry');
+      if (!near.length) return null;
+      const to = near[Math.floor(rand(s.seed, 'bottle', s.inked.length) * near.length)]!;
+      s.inked.push(to);
+      return to;
+    },
   };
   return empire;
 }

@@ -16,7 +16,7 @@ import { hash } from '@/core/rand';
 import type { World } from '@/core/world';
 import { EMPIRE_ENTRIES, ENTRIES as FREE_ENTRIES, guideScenario, type GuideEntry } from '@/guide/entries';
 
-// EMPIRE-REQUEST(pieces): Empire's two entries (Cannon, Flag) are drawn here too and their pictures kept.
+// Empire's two entries (Cannon, Flag) are drawn here too and their pictures kept.
 const ENTRIES: readonly GuideEntry[] = [...FREE_ENTRIES, ...EMPIRE_ENTRIES];
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';

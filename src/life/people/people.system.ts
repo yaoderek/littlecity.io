@@ -750,7 +750,7 @@ export default defineSystem<State>({
       },
     });
     const crowd = town.crowd;
-    // EMPIRE-REQUEST(session): the same town's people carried over from another stage (src/life/people/carry.ts).
+    // The same town's people carried over from another stage (src/life/people/carry.ts).
     const carried = takeCarried(ctx.stage);
     if (carried) crowd.adopt(carried);
     const offs = [

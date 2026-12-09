@@ -2,7 +2,7 @@
 // Copes with there being no town yet (a town still loading).
 
 import type { ShapePlan } from '@/resolve/plan';
-// EMPIRE-REQUEST(ledger): the count lives in people.lib.ts now, shared with Empire's people (design 6.2).
+// The count lives in people.lib.ts now, shared with Empire's people (design 6.2).
 import { housedPeople } from '@/rules/life/people.lib';
 
 export interface StatsView {

@@ -45,6 +45,9 @@ export function needWords(need: RankNeed): string {
       return t('Three colonies that are villages: 35 people, a chapel, a shop and a wheat field each (now {have} of {n})', { n: need.want, have: need.have });
     case 'galleon':
       return t('A galleon launched');
+    case 'keep-hint':
+      // Not a need of the next rank: after a raid got away with coins, while no sound keep stands (design 6.6).
+      return t('A keep would guard your coins');
     default:
       // chapel, town-hall, market-cross: the almanac's own names.
       return entryName(need.id);

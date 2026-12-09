@@ -43,3 +43,9 @@ Small changes made outside the town owner's own files, each marked `EMPIRE-REQUE
 
 - `hitLongship(stage, x, z): boolean` in `src/life/raid/gold.ts`: a cannon ball landing at (x, z);
   one hit on a raid's longship (or a boat) lying there. True when something was hit.
+
+## Settled at the integration (feat/empire, 2026-12-09)
+
+- `&raid=now` skips the wait after arriving (`debugRaidNow`).
+- The interface shows a raid's loss in one line under the coins and sends `empire_raid`.
+- `requestBubbles(stage)` is exported from src/life/empire/requests.system.ts; the sea's wheel steps aside from the bubbles with it.

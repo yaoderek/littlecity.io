@@ -18,6 +18,7 @@
 // the game could have made. Pure and seeded. (Here rather than in src/terrain/empire because a port's
 // town comes from src/townmaker, a later layer than terrain.)
 
+import { markRaidersWorld } from '@/gen/flag/raiders';
 import { columnIndex, DIR4, inColumnBounds, key, SIZE_X, SIZE_Z } from '@/core/grid';
 import { rand, randInt } from '@/core/rand';
 import { MAT, type Edit, type Terrain, type World } from '@/core/world';
@@ -448,6 +449,7 @@ function port(seed: number, t: Terrain): World {
  */
 function nest(seed: number, t: Terrain): World {
   let w = initialWorld(seed, t, 2);
+  markRaidersWorld(w.seed); // its Flags are the raiders' banner, red and black (src/gen/flag/raiders.ts)
   const h = t.height;
   const beach = distanceFrom((i) => h[i] === 1 && t.material[i] === MAT.sand);
   let best = null as { x: number; z: number; h: number } | null;
@@ -496,7 +498,7 @@ function nest(seed: number, t: Terrain): World {
   }
   for (const [x, z] of [[c.x, c.z], [c.x + S - 1, c.z], [c.x, c.z + S - 1], [c.x + S - 1, c.z + S - 1]] as const) {
     for (let k = 0; k < 3; k++) edits.push({ type: 'placeBlock', cell: key(x, hAt(h, x, z) + k, z), kind: 'tower', color: 'auto', from: k ? key(x, hAt(h, x, z) + k - 1, z) : null });
-    // A red banner inside every corner tower (the black band is the pieces owner's to add: docs/empire/requests/voyage.md).
+    // The raiders' banner inside every corner tower.
     const fx = x === c.x ? x + 1 : x - 1, fz = z === c.z ? z + 1 : z - 1;
     edits.push({ type: 'placeBlock', cell: key(fx, hAt(h, fx, fz), fz), kind: 'flag', color: 2, from: null });
   }

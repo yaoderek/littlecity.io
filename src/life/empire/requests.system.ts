@@ -302,6 +302,11 @@ export function askersOn(stage: LifeStage): { n: number; pic: CardPicture; resid
   const st = states.get(stage);
   return st ? [...st.askers.values()].map((a) => ({ n: a.n, pic: a.pic, resident: a.person !== null, seen: a.seen, x: a.bx, z: a.bz, cell: [keyX(a.cell), keyZ(a.cell)] })) : [];
 }
+/** Where the request bubbles stand now, in render space (the sea's wheel steps aside from them). */
+export function requestBubbles(stage: LifeStage): [x: number, y: number, z: number][] {
+  const st = states.get(stage);
+  return st ? [...st.askers.values()].map((a) => [a.bx, a.by + 0.25 * a.bk, a.bz]) : [];
+}
 const states = new WeakMap<LifeStage, State>();
 
 export default defineSystem<State>({
