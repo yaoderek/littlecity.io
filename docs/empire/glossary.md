@@ -146,3 +146,37 @@ earner's own article stays right.
 | Fish | Espadín, Arenque, Caballa, Platija, Besugo, Abadejo, Bejel, Lubina, Congrio, Bacalao, Pez de San Pedro, Fletán |
 | Reel in / cast / float / line | recoger / lanzar / corcho / sedal |
 | Mow / scythe / stook | segar / guadaña / gavilla |
+
+## Português (pt, Brasil)
+
+Brazilian Portuguese with `você`, imperatives as the rest of the game
+("Coloque", "Finque"). The existing "Town" is Cidade, so City is Cidade grande.
+
+| English | Português |
+|---|---|
+| Empire / Free build | Império / Construção livre |
+| Start an empire / Back to your empire | Começar um império / Voltar ao seu império |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Acampamento, Lugarejo, Aldeia, Cidade, Cidade grande, Capital |
+| To become a {rank}: | Para virar {rank}: |
+| The town asks | A cidade pede |
+| Powers | Poderes |
+| Coins | Moedas |
+| Blocks (the stock) | Blocos |
+| Flag / plant the Flag | Bandeira / fincar a Bandeira |
+| Cannon / man the cannon | Canhão / dispare o canhão você mesmo |
+| Raiders / longship / raid | invasores / barco viking / invasão |
+| Gift ship | navio de presentes |
+| Settlers / crates | colonos / caixotes |
+| Purse | bolsa |
+| Harbour chest | cofre do porto |
+| Pier (the fisher's) / quay | píer (de pescador) / cais |
+| Cog / galleon / the slip / lay a keel | coca / galeão / a carreira / assentar a quilha |
+| Take the helm / sails furled, half, full | Assumir o leme / Velas recolhidas, Meia vela, A todo pano |
+| Skerry | rochedo |
+| Bounties | Uma floresta, Uma planície fértil, Baixios ricos, Pedreira de mármore, Ruínas antigas, Neve o ano todo, Um porto estrangeiro, Um ninho de invasores |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Ilha, Ilhota, Ilhéu, Pedra, Baixios, Banco |
+| Great / Little (pairs) | Ilha Grande do … / Ilha Pequena do … |
+| Home (the first island) | Lar |
+| Fish | Espadilha, Arenque, Cavalinha, Solha, Pargo, Escamudo, Cabrinha, Robalo, Congro, Bacalhau, Peixe-galo, Alabote |
+| Reel in / cast / float / line | recolher / arremessar / boia / linha |
+| Mow / scythe / stook | ceifar / foice / feixe |
