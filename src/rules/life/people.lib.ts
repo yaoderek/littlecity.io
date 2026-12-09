@@ -3,7 +3,8 @@
 import { DIR4, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import type { RuleContext } from '@/resolve/engine/api';
 import { usableDoors } from '@/resolve/nav';
-import type { NavDoor, NavGraph, Structure } from '@/resolve/plan';
+import type { NavDoor, NavGraph, Structure, StructureId } from '@/resolve/plan';
+import { PEOPLE } from '@/style/people';
 
 /** The walking graph, or null in a town that has none yet. */
 export function navOf(ctx: RuleContext): NavGraph | null {
@@ -39,4 +40,25 @@ export function toward(from: CellKey, to: CellKey): Dir4 {
     }
   }
   return best;
+}
+
+/** Residents of one house, as L21 houses them: ceil(cells ÷ PEOPLE.cellsPerResident). */
+export function householdOf(s: Pick<Structure, 'cells'>): number {
+  return Math.ceil(s.cells.length / Math.max(1, PEOPLE.cellsPerResident));
+}
+
+/**
+ * Everyone the town houses, without the cap on who walks about: the strip's number (src/ui/stats/watch.ts)
+ * and Empire's people (src/empire/appraise.ts, which leaves out the houses in `skip`: uninhabitable ones).
+ * EMPIRE-REQUEST(ledger): moved here from src/ui/stats/watch.ts so the empire, which may not import from
+ * src/ui, counts exactly as the strip does.
+ */
+export function housedPeople(structures: Iterable<Pick<Structure, 'kind' | 'cells'> & { id?: StructureId }>, skip?: ReadonlySet<StructureId>): number {
+  let total = 0;
+  for (const st of structures) {
+    if (st.kind !== 'house' || st.cells.length === 0) continue;
+    if (skip && st.id !== undefined && skip.has(st.id)) continue;
+    total += householdOf(st);
+  }
+  return total;
 }
