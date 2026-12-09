@@ -1,0 +1,206 @@
+/* Empire's interface (src/ui/empire): sizes and looks copied from what is there (the stats strip, the
+   welcome card, the swatch pop-up, the unlock words); nothing bigger. Only ever drawn in Empire. */
+
+/* Coins, people and the rank where Free build's population number is (src/ui/stats/stats.css). */
+.lc-empire .lc-stats { display: none; }
+.lc-empire-hud {
+  position: absolute;
+  top: calc(60px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.lc-empire-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.lc-empire-stats .lc-stat-glyph .lc-coin { width: 22px; height: 22px; }
+.lc-people {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lc-people:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; border-radius: 8px; }
+.lc-rank {
+  font-size: 13px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--lc-ink) 78%, transparent);
+}
+.lc-coins.lc-bump { animation: lc-coin-bump 0.36s ease-out; }
+@keyframes lc-coin-bump {
+  0%, 100% { scale: 1; }
+  40% { scale: 1.16; }
+}
+/* Time away: one line under the coins, no card; paper behind the letters as the unlock words have. */
+.lc-away {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card), 0 0 10px var(--lc-card);
+  animation: lc-away 6s ease-in-out forwards;
+}
+@keyframes lc-away {
+  0% { opacity: 0; translate: 0 -4px; }
+  6%, 88% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .lc-empire-hud { top: calc(64px + env(safe-area-inset-top)); }
+  .lc-empire-stats { gap: 11px; padding: 5px 11px; }
+}
+
+/* A stock's count (or a power's cost) on its tray button: a small pill in the button's top-right corner,
+   inside it (the row clips what stands out). Red-edged with a plus when none is left. */
+.lc-empire .lc-item { position: relative; }
+.lc-stock {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 17px;
+  height: 16px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 9px 8px 9px 7px / 8px 9px 7px 9px;
+  border: 1.3px solid color-mix(in srgb, var(--lc-ink) 70%, transparent);
+  background: var(--lc-card);
+  color: var(--lc-ink);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  justify-content: center;
+  pointer-events: none;
+}
+.lc-stock[role='button'] { pointer-events: auto; cursor: pointer; }
+.lc-stock .lc-coin { width: 10px; height: 10px; }
+.lc-stock-empty {
+  border-color: var(--lc-refuse);
+  background: color-mix(in srgb, var(--lc-refuse) 14%, var(--lc-card));
+}
+.lc-stock-plus { font-style: normal; font-weight: 900; margin-left: 1px; }
+/* A finger needs more than the pill to hit: the tap area reaches past it (not drawn). */
+@media (pointer: coarse) {
+  .lc-stock[role='button']::before { content: ''; position: absolute; inset: -8px -6px -10px -10px; }
+}
+
+/* The price tag over a button (and the slip's): the swatch pop-up's paper, small. */
+.lc-price-tag {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px 8px;
+  min-width: 128px;
+  box-sizing: border-box;
+}
+.lc-price-tag::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: calc(var(--lc-tag-arrow, 50%) - 6px);
+  width: 10px;
+  height: 10px;
+  background: var(--lc-card);
+  border-right: 1.6px solid var(--lc-ink);
+  border-bottom: 1.6px solid var(--lc-ink);
+  rotate: 45deg;
+}
+.lc-keel-tag { position: fixed; }
+.lc-tag-name { font-size: 11.5px; font-weight: 700; opacity: 0.75; padding: 0 3px; }
+.lc-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 10px;
+  min-height: 32px;
+  white-space: nowrap;
+}
+.lc-buy[aria-disabled='true'] { opacity: 0.5; }
+.lc-buy-cost { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lc-buy-cost .lc-coin { width: 14px; height: 14px; }
+@media (pointer: coarse) {
+  .lc-buy { min-height: 44px; }
+}
+
+/* "The town asks": the welcome card's size and type, under the coins at the top right. */
+.lc-welcome.lc-asks {
+  top: calc(98px + env(safe-area-inset-top));
+  left: auto;
+  right: calc(10px + env(safe-area-inset-right));
+  z-index: 5;
+}
+.lc-asks-body {
+  max-height: calc(100dvh - 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.lc-asks-body p { margin: 4px 0 3px; }
+.lc-needs, .lc-requests { list-style: none; margin: 0; padding: 0; }
+.lc-need { display: flex; align-items: center; gap: 5px; margin: 2px 0; }
+.lc-need-tick { flex: none; width: 15px; height: 15px; border: 1.3px solid color-mix(in srgb, var(--lc-ink) 60%, transparent); border-radius: 4px 3px 4px 3px; box-sizing: border-box; }
+.lc-need-done .lc-need-tick { border-color: var(--lc-ink); background: color-mix(in srgb, var(--lc-pick) 58%, white); }
+.lc-need-done > span:last-child { opacity: 0.6; }
+.lc-gift-line { font-weight: 700; }
+.lc-reward { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.lc-reward-item { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
+.lc-reward-item .lc-icon, .lc-reward-item .lc-coin { width: 20px; height: 20px; }
+.lc-asks-rank { padding-bottom: 7px; margin-bottom: 6px; border-bottom: 1.5px dashed color-mix(in srgb, var(--lc-ink) 35%, transparent); }
+.lc-request { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin: 5px 0; }
+.lc-request-words { flex: 1 1 100%; }
+.lc-request-done .lc-request-words { font-weight: 700; }
+.lc-request .lc-text-btn { padding: 4px 12px; min-height: 30px; }
+.lc-asks-none { opacity: 0.75; }
+@media (max-width: 640px), (pointer: coarse) {
+  .lc-welcome.lc-asks {
+    top: calc(102px + env(safe-area-inset-top));
+    left: auto;
+    max-width: min(300px, calc(100vw - 20px));
+  }
+}
+
+/* The rank's words: the unlock moment's, over the middle of the town and a little larger. */
+.lc-rank-words {
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  cursor: default;
+  z-index: 6;
+}
+.lc-rank-words strong { font-size: 21px; }
+.lc-rank-words span { font-size: 13px; }
+
+/* Naming a settled island: a banner with one line in it. */
+.lc-name-island input {
+  font: inherit;
+  font-size: 13px;
+  width: 150px;
+  padding: 5px 8px;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--lc-ink);
+}
+.lc-welcome-empire { margin-left: 6px; }

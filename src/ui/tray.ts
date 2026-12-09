@@ -52,6 +52,18 @@ export interface Tray {
   /** The colour pop-up or the house-style flyout is open. */
   readonly popupOpen: boolean;
   onChange(fn: (state: Readonly<TrayState>) => void): void;
+  /** Draws the drawers again (Empire: the rank brought new buttons). Absent options: nothing changes. */
+  refresh(): void;
+}
+
+/** Empire's say over the tray (src/ui/empire). Free build passes none, and the tray is as it always was. */
+export interface TrayOptions {
+  /** Whether a button is on the tray at all (Empire: only what the rank has brought). */
+  shows?(id: ItemId): boolean;
+  /** Called for each button as it is drawn (Empire: the stock's count on it). */
+  decorate?(button: HTMLButtonElement, id: ItemId): void;
+  /** A drawer's name instead of its own (Empire: Mischief is Powers). */
+  drawerLabel?(id: DrawerId): string | null;
 }
 
 /** The colours the swatch offers for the selected piece: each kind maps the index onto its own ramp. */
@@ -63,7 +75,7 @@ export function swatchColors(item: ItemId): readonly string[] {
 /** A button's tooltip with its key: "House (2)". */
 const keyTip = (hint: string, key: string): string => (key ? t('{hint} ({key})', { hint, key }) : hint);
 
-export function createTray(start: Partial<TrayState> = {}): Tray {
+export function createTray(start: Partial<TrayState> = {}, opts: TrayOptions = {}): Tray {
   const state: TrayState = { drawer: 'build', item: 'auto', swatch: 'auto', style: RANDOM_STYLE, idle: false, ...start };
   const listeners: ((s: Readonly<TrayState>) => void)[] = [];
   const emit = (): void => listeners.forEach((fn) => fn(state));
@@ -110,12 +122,14 @@ export function createTray(start: Partial<TrayState> = {}): Tray {
     styles.render(state.style, wallIndex);
   };
 
+  /** The buttons of a drawer that are on the tray. */
+  const itemsOf = (drawer: DrawerId): ReturnType<typeof drawerItems> => (opts.shows ? drawerItems(drawer).filter((i) => opts.shows!(i.id)) : drawerItems(drawer));
   const tabButtons = new Map<DrawerId, HTMLButtonElement>();
   const labels = drawerLabels();
   for (const id of DRAWER_IDS) {
     const tab = el('button', {
       class: 'lc-tab',
-      text: labels[id],
+      text: opts.drawerLabel?.(id) ?? labels[id],
       attrs: { type: 'button', role: 'tab', 'data-drawer': id },
       on: { click: () => api.openDrawer(id) },
     });
@@ -144,7 +158,8 @@ export function createTray(start: Partial<TrayState> = {}): Tray {
 
   const renderRow = (): void => {
     row.replaceChildren();
-    drawerItems(state.drawer).forEach((item, index) => {
+    const items = itemsOf(state.drawer);
+    items.forEach((item, index) => {
       const key = index < 9 ? String(index + 1) : index === 9 ? '0' : '';
       const button = iconButton(item.id, item.label, {
         class: 'lc-item',
@@ -156,7 +171,8 @@ export function createTray(start: Partial<TrayState> = {}): Tray {
       });
       // The Land group (Raise, Dig, Level) is set off from the pieces after it.
       if (item.group === 'land') button.classList.add('lc-group-start');
-      if (index > 0 && item.drawer === 'nature' && isLandTool(drawerItems(state.drawer)[index - 1]!.id) && !isLandTool(item.id)) button.classList.add('lc-group-after');
+      if (index > 0 && item.drawer === 'nature' && isLandTool(items[index - 1]!.id) && !isLandTool(item.id)) button.classList.add('lc-group-after');
+      opts.decorate?.(button, item.id);
       row.append(button);
       if (item.id === 'house') styles.attach(button);
     });
@@ -262,7 +278,7 @@ export function createTray(start: Partial<TrayState> = {}): Tray {
       avoid.push(element);
     },
     pickNumber(n) {
-      const items = drawerItems(state.drawer);
+      const items = itemsOf(state.drawer);
       const item = items[n === 0 ? 9 : n - 1];
       if (!item) return false;
       api.select(item.id);
@@ -285,10 +301,19 @@ export function createTray(start: Partial<TrayState> = {}): Tray {
     onChange(fn) {
       listeners.push(fn);
     },
+    refresh() {
+      // A drawer with nothing on it yet has no tab.
+      for (const [id, tab] of tabButtons) tab.toggleAttribute('hidden', itemsOf(id).length === 0);
+      renderRow();
+      renderSelection();
+    },
   };
 
-  renderRow();
-  renderSelection();
+  if (opts.shows) api.refresh();
+  else {
+    renderRow();
+    renderSelection();
+  }
   renderSwatch();
   return api;
 }
