@@ -46,7 +46,7 @@ export interface JobFrame {
   readonly el: HTMLElement;
   /** Called when a job starts (its id) or ends (null): the hand buttons step out of the way. */
   onChange(fn: (active: JobId | null) => void): () => void;
-  /** For tests and pictures: input as if it came from the hands, for the next frame. */
+  /** For tests and pictures: input as if it came from the hands, at the next frame (`held` stays until changed). */
   testInput(input: Partial<FrameInput>): void;
   dispose(): void;
 }
@@ -63,6 +63,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let offFrame: (() => void) | null = null;
   let locked = false;
   let forced: Partial<FrameInput> | null = null;
+  let testHeld = false;
   const gather = createInputGather();
 
   // ── the DOM ────────────────────────────────────────────────────────────
@@ -205,6 +206,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   };
   const letGo = (): void => {
     gather.reset();
+    testHeld = false;
     showStick();
   };
   const onHide = (): void => {
@@ -238,9 +240,18 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     if (!running) return;
     const input = gather.take();
     if (forced) {
-      Object.assign(input, forced);
+      // A test's `held` lasts until it is changed (as a finger's would); the rest is for this frame.
+      if (forced.held !== undefined) {
+        if (forced.held && !testHeld) input.pressed = true;
+        if (!forced.held && testHeld) input.released = true;
+        testHeld = forced.held;
+      }
+      const { held: _held, ...rest } = forced;
+      void _held;
+      Object.assign(input, rest);
       forced = null;
     }
+    if (testHeld) input.held = true;
     if (captionLeft > 0) {
       captionLeft -= real;
       if (captionLeft <= 0) caption.hidden = true;

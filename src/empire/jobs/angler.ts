@@ -122,6 +122,8 @@ export interface AnglerInput {
 export interface AnglerWorld {
   /** Open water at (x, z) (no land, nothing built, no boat). */
   water(x: number, z: number): boolean;
+  /** Past the edge of what is drawn (a town with no open sea round it): a cast falls short of it, at the last water. */
+  edge?(x: number, z: number): boolean;
   /** Where the angler stands (x, z) and the way they look now (bearing). */
   readonly x: number;
   readonly z: number;
@@ -311,6 +313,12 @@ function followHooked(a: Angler, world: AnglerWorld): void {
   s.heading = f.run > 0 ? f.bearing + f.turn * 0.9 : f.bearing + Math.PI;
 }
 
+/** Open water `d` squares from the angler along `bearing` (and not past the edge). */
+function openAt(world: AnglerWorld, bearing: number, d: number): boolean {
+  const x = world.x + Math.sin(bearing) * d, z = world.z + Math.cos(bearing) * d;
+  return world.water(x, z) && !world.edge?.(x, z);
+}
+
 /** Ends what the float was waiting for: the fish coming loses interest. */
 function giveUp(a: Angler): void {
   const s = a.shadows.find((x) => x.id === a.waiting?.shadow);
@@ -357,7 +365,17 @@ export function stepAngler(a: Angler, world: AnglerWorld, input: AnglerInput, dt
     case 'flight': {
       const c = a.cast!;
       if (a.t >= c.flight) {
-        const x = c.x + Math.sin(c.bearing) * c.d, z = c.z + Math.cos(c.bearing) * c.d;
+        let x = c.x + Math.sin(c.bearing) * c.d, z = c.z + Math.cos(c.bearing) * c.d;
+        if (world.edge?.(x, z)) {
+          // Short of the edge of the world: back along the cast to the last open water.
+          let d = c.d;
+          while (d > 1 && (world.edge(x, z) || !world.water(x, z))) {
+            d -= 0.25;
+            x = c.x + Math.sin(c.bearing) * d;
+            z = c.z + Math.cos(c.bearing) * d;
+          }
+          c.d = d;
+        }
         const water = world.water(x, z);
         a.float = { x, z, water };
         setPhase(a, 'wait');
@@ -447,15 +465,21 @@ export function stepAngler(a: Angler, world: AnglerWorld, input: AnglerInput, dt
       const floor = f.runsLeft > 0 ? ANGLE.untired : 0;
       if (f.run > 0) {
         f.run -= dt;
+        const was = f.bearing;
         f.bearing += f.turn * (0.25 + 0.35 * f.power) * dt;
         f.bearing = a.cast ? a.cast.bearing + Math.max(-1.1, Math.min(1.1, wrap(f.bearing - a.cast.bearing))) : f.bearing;
+        // A fish keeps to open water: turned by the shore, a pier or the edge of the world, it runs the other way.
+        if (!openAt(world, f.bearing, f.d + f.pull * dt)) {
+          f.bearing = was;
+          f.turn = -f.turn;
+        }
         if (input.held) {
           // A big fish strains the line faster than a small one.
           f.strain += dt * (0.5 + f.power);
           f.d = Math.max(Math.min(f.d, floor), f.d - reel * 0.1 * dt);
           f.tension = 1;
         } else {
-          f.d += f.pull * dt;
+          if (openAt(world, f.bearing, f.d + f.pull * dt)) f.d += f.pull * dt;
           f.strain = Math.max(0, f.strain - ANGLE.easeInRun * dt);
           f.tension = 0.55;
         }
