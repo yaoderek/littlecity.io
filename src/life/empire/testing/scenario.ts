@@ -17,10 +17,11 @@ import type { Earner, EarnerKind } from '@/empire/api';
 import { defineRule, type Rule } from '@/resolve/engine/api';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { FakeEmpire } from './fake';
+import type { LifeStage } from '@/life/api';
 
 export interface EmpireScenario {
   make(town: { shape: ShapePlan; dressing: DressingPlan }): FakeEmpire;
-  script?(e: FakeEmpire, t: number): void;
+  script?(e: FakeEmpire, t: number, stage: LifeStage): void;
 }
 
 const registry = new Map<string, EmpireScenario>();
