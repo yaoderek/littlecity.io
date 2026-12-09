@@ -66,7 +66,7 @@ import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
-import { bootEmpire, createEmpireSession, empireAsk, type SessionDriver } from '@/empire/session';
+import { bootEmpire, createEmpireSession, empireAsk, pageTabLine, type SessionDriver } from '@/empire/session';
 import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
 // The jobs over the empire being played (see syncJobs below).
@@ -313,6 +313,9 @@ function makeSession(b: NonNullable<typeof boot>): SessionDriver {
     reopen: () => location.replace(`${location.pathname}?empire=1`),
     gliding: () => ui?.gliding === true,
     onSaveFail: () => ui?.feedback.toast(t('This browser will not let the empire be saved, so it lasts only until you close the page.')),
+    // One tab writes an empire at a time: opened in another tab, this one says so and keeps nothing more.
+    tabs: pageTabLine(),
+    onTakenOver: () => ui?.feedback.banner(t('This empire is open in another tab. What you do here is not kept.'), [{ label: t('Open it here'), primary: true, run: () => location.reload() }]),
   });
 }
 session = boot ? makeSession(boot) : null;
