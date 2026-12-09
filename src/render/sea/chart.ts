@@ -244,8 +244,9 @@ export function namedFar(r: ChartPicture['regions'][number]): boolean {
 
 export interface ChartPainter {
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
-  /** The names: r, g the near set's ink and halo, b, a the far set's (shaders/sea.ts tNames). */
+  /** The names, every one (red the letters, green their halo); and the chief ones, large, for the map drawn right back. */
   readonly names: HTMLCanvasElement | OffscreenCanvas;
+  readonly namesFar: HTMLCanvasElement | OffscreenCanvas;
   /** Paints the chart and its names; `plans` the regions' towns where they are known (their signs grow with them). */
   paint(chart: ChartPicture, terrains: ReadonlyMap<RegionId, Terrain>, mask: Float32Array, plans?: ReadonlyMap<RegionId, ShapePlan>): void;
 }
@@ -268,6 +269,7 @@ export function createChartPainter(phone: boolean): ChartPainter & { readonly lo
   return {
     canvas: whole.canvas,
     names: whole.names,
+    namesFar: whole.namesFar,
     local,
     paint(...args) {
       last = args;
@@ -287,7 +289,7 @@ export interface ChartLayer extends ChartPainter {
 }
 
 function chartLayer(size: number, start: ChartWindow | null): ChartLayer {
-  const canvas = canvasOf(size), names = canvasOf(size);
+  const canvas = canvasOf(size), names = canvasOf(size), namesFar = canvasOf(size);
   const g = canvas.getContext('2d') as Ctx;
   let window: ChartWindow | null = start;
   // The layer is drawn as if its canvas were the whole chart at its own resolution (V a side), moved so the
@@ -369,20 +371,23 @@ function chartLayer(size: number, start: ChartWindow | null): ChartLayer {
       }
       return h.getImageData(0, 0, size, size);
     };
-    const near = one(false), far = one(true);
-    const out = new ImageData(size, size);
-    for (let i = 0; i < out.data.length; i += 4) {
-      out.data[i] = near.data[i]!;
-      out.data[i + 1] = Math.max(near.data[i]!, near.data[i + 1]!);
-      out.data[i + 2] = far.data[i]!;
-      out.data[i + 3] = Math.max(far.data[i]!, far.data[i + 1]!);
+    // Two canvases, each opaque (red the letters, green their halo): a canvas keeps its colours premultiplied,
+    // so packing the far set into the alpha channel lost the near set wherever the far one was empty.
+    for (const [far, into] of [[false, names], [true, namesFar]] as const) {
+      const got = one(far);
+      for (let i = 0; i < got.data.length; i += 4) {
+        got.data[i + 1] = Math.max(got.data[i]!, got.data[i + 1]!);
+        got.data[i + 2] = 0;
+        got.data[i + 3] = 255;
+      }
+      (into.getContext('2d') as Ctx).putImageData(got, 0, 0);
     }
-    (names.getContext('2d') as Ctx).putImageData(out, 0, 0);
   };
 
   return {
     canvas,
     names,
+    namesFar,
     get window() {
       return window;
     },

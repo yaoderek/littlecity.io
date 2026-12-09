@@ -21,9 +21,11 @@ precision highp float;
 in vec2 vUv;
 out vec4 oColor;
 uniform sampler2D tChart;
-uniform sampler2D tNames;
+uniform sampler2D tNames;     // every name: red the letters, green their halo
+uniform sampler2D tNamesFar;  // the chief names, large
 uniform sampler2D tLocal;     // the same chart, sharper, over the sea round the focus
 uniform sampler2D tLocalNames;
+uniform sampler2D tLocalNamesFar;
 uniform vec3 uLocal;          // its window: corner (sea columns) and span
 uniform float uFar;
 uniform vec3 uEye;
@@ -51,17 +53,17 @@ void main(){
   vec2 sea = hit.xz - uOrigin;
   vec2 uv = (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0;
   vec4 ch = texture(tChart, clamp(uv, 0.0, 1.0));
-  vec4 nm = texture(tNames, uv);
+  vec2 nm = mix(texture(tNames, uv).rg, texture(tNamesFar, uv).rg, uFar);
   // Close in, the sharper layer, blended in over its outer edge so no seam shows.
   vec2 lv = (sea - uLocal.xy) / uLocal.z;
   float inLocal = smoothstep(0.0, 0.06, min(min(lv.x, lv.y), min(1.0 - lv.x, 1.0 - lv.y)));
   if (inLocal > 0.0) {
     ch = mix(ch, texture(tLocal, lv), inLocal);
-    nm = mix(nm, texture(tLocalNames, lv), inLocal);
+    nm = mix(nm, mix(texture(tLocalNames, lv).rg, texture(tLocalNamesFar, lv).rg, uFar), inLocal);
   }
   vec3 col = mix(uParch, ch.rgb, ch.a);
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) col = uParch;
-  float ink = mix(nm.r, nm.b, uFar), halo = mix(nm.g, nm.a, uFar);
+  float ink = nm.r, halo = nm.g;
   col = mix(col, uParch, halo * 0.7);
   col = mix(col, uInk, ink);
   vec2 px = vUv * uOut;                       // CSS pixels from the bottom left
@@ -138,12 +140,14 @@ const srgb = (hex: string): THREE.Vector3 => {
   return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
-export function createFlatMap(chart: THREE.Texture, names: THREE.Texture, local: THREE.Texture, localNames: THREE.Texture): FlatMap {
+export function createFlatMap(t: { chart: THREE.Texture; names: THREE.Texture; namesFar: THREE.Texture; local: THREE.Texture; localNames: THREE.Texture; localNamesFar: THREE.Texture }): FlatMap {
   const uniforms: Record<string, THREE.IUniform> = {
-    tChart: { value: chart },
-    tNames: { value: names },
-    tLocal: { value: local },
-    tLocalNames: { value: localNames },
+    tChart: { value: t.chart },
+    tNames: { value: t.names },
+    tNamesFar: { value: t.namesFar },
+    tLocal: { value: t.local },
+    tLocalNames: { value: t.localNames },
+    tLocalNamesFar: { value: t.localNamesFar },
     uLocal: { value: new THREE.Vector3(0, 0, 1) },
     uFar: { value: 0 },
     uEye: { value: new THREE.Vector3() },

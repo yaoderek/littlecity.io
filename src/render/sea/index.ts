@@ -151,7 +151,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let inked: ReadonlySet<RegionId> | null = null;
   let chart: ChartPicture | null = null;
   let chartDirty = false;
-  let painter: { p: ReturnType<typeof createChartPainter>; tex: THREE.CanvasTexture; names: THREE.CanvasTexture; local: THREE.CanvasTexture; localNames: THREE.CanvasTexture } | null = null;
+  let painter: { p: ReturnType<typeof createChartPainter>; tex: THREE.CanvasTexture; names: THREE.CanvasTexture; namesFar: THREE.CanvasTexture; local: THREE.CanvasTexture; localNames: THREE.CanvasTexture; localNamesFar: THREE.CanvasTexture } | null = null;
   /** The known sea with its ragged edge (chart.ts inkedMask): the mist on the water and the chart's wash. */
   let mask: Float32Array | null = null;
   /** Where banks of mist stand along the edge of the known sea (sea positions), and those shown now. */
@@ -505,7 +505,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
             tex.minFilter = THREE.LinearMipmapLinearFilter;
             return tex;
           };
-          painter = { p, tex: texOf(p.canvas), names: texOf(p.names), local: texOf(p.local.canvas), localNames: texOf(p.local.names) };
+          painter = { p, tex: texOf(p.canvas), names: texOf(p.names), namesFar: texOf(p.namesFar), local: texOf(p.local.canvas), localNames: texOf(p.local.names), localNamesFar: texOf(p.local.namesFar) };
           u.tChart!.value = painter.tex;
           u.tNames!.value = painter.names;
         }
@@ -524,12 +524,14 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         painter.names.needsUpdate = true;
         painter.local.needsUpdate = true;
         painter.localNames.needsUpdate = true;
+        painter.namesFar.needsUpdate = true;
+        painter.localNamesFar.needsUpdate = true;
         // A handle for the tools (pictures of the chart itself).
         (globalThis as { __lcChart?: unknown }).__lcChart = painter.p.canvas;
         painter.tex.needsUpdate = true;
       }
       if (fade > 0 && painter) {
-        flat ??= createFlatMap(painter.tex, painter.names, painter.local, painter.localNames);
+        flat ??= createFlatMap({ chart: painter.tex, names: painter.names, namesFar: painter.namesFar, local: painter.local, localNames: painter.localNames, localNamesFar: painter.localNamesFar });
         const fu = flat.uniforms;
         const lw = painter.p.local.window!;
         (fu.uLocal!.value as THREE.Vector3).set(lw.x0, lw.z0, lw.span);
@@ -691,6 +693,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         painter?.names.dispose();
         painter?.local.dispose();
         painter?.localNames.dispose();
+        painter?.namesFar.dispose();
+        painter?.localNamesFar.dispose();
       }
     },
   };
