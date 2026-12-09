@@ -96,13 +96,15 @@ export function attachPointer(canvas: HTMLElement, sink: GestureSink): () => voi
 
   /**
    * Empire (a map): the wheel and the pinch only ever zoom, by equal steps (a wheel's notch, or so many
-   * pixels of a trackpad's scroll), about the pointer. Shift + scroll sets a held piece's size instead (a
-   * Mac turns Shift + wheel into a sideways scroll: that counts too).
+   * pixels of a trackpad's scroll), about the pointer. Shift + scroll sets a held piece's size and never
+   * zooms (a Mac turns Shift + wheel into a sideways scroll: that counts too).
    */
   const mapWheel = (e: WheelEvent, pixels: number, x: number, y: number): void => {
     if (e.shiftKey && !e.ctrlKey) {
+      // (Never a zoom: with nothing sizeable held, or nowhere to put it, Shift + scroll does nothing.)
       const side = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaMode === 2 ? e.deltaX * canvas.getBoundingClientRect().width : e.deltaX;
-      if (sink.scroll?.(pixels !== 0 ? pixels : side, e.deltaMode !== 0, x, y)) return;
+      sink.scroll?.(pixels !== 0 ? pixels : side, e.deltaMode !== 0, x, y);
+      return;
     }
     if (pixels === 0) return;
     // Lines or pages: one notch each. Pixels: a mouse's notch is about 100, a trackpad's scroll a few at a time.

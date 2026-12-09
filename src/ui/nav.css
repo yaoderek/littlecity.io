@@ -45,7 +45,8 @@
   visibility: visible;
 }
 .lc-phone .lc-nav-name {
-  top: calc(64px + env(safe-area-inset-top));
+  /* Under the coin card and the line beneath it, clear of the corners. */
+  top: calc(146px + env(safe-area-inset-top));
   max-width: calc(100vw - 40px);
   font-size: 18px;
 }

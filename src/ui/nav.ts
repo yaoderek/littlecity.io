@@ -321,7 +321,8 @@ export function createNav(host: NavHost): Nav {
       const shown = vnav.shown();
       if (flatTurned(shown) > 0.8) return;
       const { width, height } = size();
-      view.setCamera(anchorPose(shown, { ...shown, yaw: shown.yaw - degrees }, x, y, width, height, vnav.drawn));
+      // The world turns with the fingers: turned clockwise on screen, north (at `yaw` clockwise from up) goes round with it.
+      view.setCamera(anchorPose(shown, { ...shown, yaw: shown.yaw + degrees }, x, y, width, height, vnav.drawn));
     },
     orbit(dx, dy) {
       stop();
