@@ -31,13 +31,15 @@ import { raidsOf } from '../raid/raids';
 import type { Vessel } from '../raid/vessel';
 import type { Board, Chain } from '../town/board';
 import { canWork } from '../town/hands';
-import { cannonBallMesh, muzzleFlashMesh } from './cannon-art';
-import { aimedAt, arcAt, clearShot, crewShot, distTo, flightTime, gunsOf, headingTo, inRange, muzzleAt, offHull, type Gun } from './cannon-fire';
+import { aimRingMesh, cannonBallMesh, muzzleFlashMesh } from './cannon-art';
+import { aimedAt, aimedLanding, arcAt, clearShot, crewShot, distTo, flightTime, gunsOf, headingTo, inRange, muzzleAt, offHull, type Gun } from './cannon-fire';
 import { hitLongship } from './cannon-hit';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SMOKE: readonly SpawnSpec[] = [0, 1, 2, 3].map((look) => ({ actor: 'puff', variant: 'smoke', params: { look } }) as const);
 const DUST: SpawnSpec = { actor: 'puff', variant: 'dust' };
+/** The player's own gun: soft see-through smoke, so the view over the barrel is not walled up by drawn puffs. */
+const MIST: readonly SpawnSpec[] = [0, 1, 2, 3].map((look) => ({ actor: 'puff', variant: 'mist', params: { look } }) as const);
 
 /** How fast a gun swings round (radians a second) and rises (for the player's aim). */
 const SLEW = 1.4;
@@ -85,6 +87,8 @@ export interface Battery {
   ships(): { x: number; z: number }[];
   /** Called when a ball comes down: hit (on a ship) or not, where; the job's feel. */
   onLand: ((hit: boolean, x: number, z: number, byPlayer: boolean) => void) | null;
+  /** Where a gun the player holds would put its ball now (the job's aiming ring), or null. */
+  landing(cell: CellKey): { x: number; z: number } | null;
 }
 
 interface Ball {
@@ -132,6 +136,8 @@ export class CannonBattery implements Battery {
   private flashes: { h: InstanceHandle; age: number }[] = [];
   private idleFlashes: InstanceHandle[] = [];
   private live = false;
+  /** The aiming ring of a gun the player holds. */
+  private ring: InstanceHandle | null = null;
   private m: Mat4 = new Array<number>(16).fill(0);
   private p: [number, number, number] = [0, 0, 0];
 
@@ -188,6 +194,13 @@ export class CannonBattery implements Battery {
     if (g) g.held = false;
   }
 
+  landing(cell: CellKey): { x: number; z: number } | null {
+    const g = this.guns.get(cell);
+    if (!g || !g.held) return null;
+    const l = aimedLanding(g.gun, g.heading, g.elevation);
+    return { x: l.x, z: l.z };
+  }
+
   ships(): { x: number; z: number }[] {
     const out: { x: number; z: number }[] = [];
     for (const t of this.targets()) out.push({ x: t.v.x, z: t.v.z });
@@ -216,8 +229,10 @@ export class CannonBattery implements Battery {
     const cap = gunCap();
     for (let i = cap; i < laid.length; i++) laid[i]!.target = null;
 
+    let held: GunState | null = null;
     for (const g of this.guns.values()) {
       if (g.held) {
+        held = g;
         this.pose(g);
         continue;
       }
@@ -239,6 +254,20 @@ export class CannonBattery implements Battery {
     this.stepBalls(dt);
     this.stepSpouts(dt);
     this.stepFlashes(dt);
+    this.drawRing(held);
+  }
+
+  /** The ring on the water where the player's ball would come down (only over the sea). */
+  private drawRing(g: GunState | null): void {
+    const at = g ? this.landing(g.gun.cell) : null;
+    const wet = at !== null && this.groundAt(at.x, at.z) <= SEA_Y + 0.01;
+    if (!at || !wet) {
+      this.ring?.setVisible(false);
+      return;
+    }
+    this.ring ??= this.stage.spawnMesh(aimRingMesh(), HIDDEN);
+    this.ring.setMatrix(place(at.x, SEA_Y + 0.06, at.z, 0, 1, 1, 1, this.m));
+    this.ring.setVisible(true);
   }
 
   dispose(): void {
@@ -250,6 +279,8 @@ export class CannonBattery implements Battery {
     for (const h of this.idleSpouts) h.release();
     for (const f of this.flashes) f.h.release();
     for (const h of this.idleFlashes) h.release();
+    this.ring?.release();
+    this.ring = null;
     this.balls = [];
     this.idleBalls = [];
     this.spouts = [];
@@ -435,7 +466,7 @@ export class CannonBattery implements Battery {
     const [mx, my, mz] = muzzleAt(g.gun, g.heading);
     const lift = byPlayer ? g.elevation : 0.2;
     this.flash(mx, my + Math.sin(lift) * 0.1, mz, g.heading);
-    this.smoke(g, mx, my, mz);
+    this.smoke(g, mx, my, mz, byPlayer);
     let ball: Ball;
     const h = this.idleBalls.pop() ?? this.stage.spawnMesh(cannonBallMesh(), HIDDEN);
     if (byPlayer) {
@@ -526,21 +557,30 @@ export class CannonBattery implements Battery {
     this.flashes.push({ h, age: 0 });
   }
 
-  private smoke(g: GunState, x: number, y: number, z: number): void {
+  /**
+   * The plume: blown out of the muzzle, billowing, rising and drifting off. Seen from afar (a crewed
+   * gun) it is the town's white puffs; behind the player's own gun it is soft see-through smoke that
+   * thins as it clears, thrown further forward so the eye sees through it to the ball.
+   */
+  private smoke(g: GunState, x: number, y: number, z: number, own: boolean): void {
     const fx = fxOf(this.stage);
     const n = Math.max(1, Math.round(CANNON.puffs * (lifeLow() || phoneSized() ? 0.5 : 1)));
     const ux = Math.sin(g.heading), uz = -Math.cos(g.heading);
     const life = CANNON.smokeLife;
     for (let i = 0; i < n; i++) {
       const r = (k: string): number => rand(this.seed, 'cannon-smoke', g.gun.cell, g.shots, i, k);
-      // Blown out of the muzzle, then billowing, rising and drifting off.
-      const out = 0.3 + r('out') * 1.1, side = (r('side') - 0.5) * 0.7, up = 0.25 + r('up') * 0.6;
-      const size = 0.35 + r('size') * 0.35;
-      fx.play(SMOKE[i % SMOKE.length]!, life * (0.7 + r('life') * 0.5), (t, m) => {
-        const e = 1 - (1 - t) * (1 - t) * (1 - t);
-        const s = size * (0.5 + 1.6 * e);
-        place(x + (ux * out - uz * side) * e, y + up * e + t * 0.5, z + (uz * out + ux * side) * e, 0, s, s * 0.9, s, m);
-      }, { smooth: true, delay: i * 0.03 });
+      const out = (own ? 0.8 : 0.3) + r('out') * (own ? 1.8 : 1.1), side = (r('side') - 0.5) * (own ? 1.4 : 0.7), up = 0.25 + r('up') * 0.6;
+      const size = (own ? 0.45 : 0.35) + r('size') * 0.35;
+      fx.play(
+        (own ? MIST : SMOKE)[i % 4]!,
+        life * (0.7 + r('life') * 0.5),
+        (t, m) => {
+          const e = 1 - (1 - t) * (1 - t) * (1 - t);
+          const s = size * (0.5 + 1.6 * e);
+          place(x + (ux * out - uz * side) * e, y + up * e + t * 0.5, z + (uz * out + ux * side) * e, 0, s, s * 0.9, s, m);
+        },
+        own ? { smooth: true, delay: i * 0.03, glow: (t) => 0.85 * (1 - t) * (1 - t) } : { smooth: true, delay: i * 0.03 },
+      );
     }
   }
 

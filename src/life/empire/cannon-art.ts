@@ -30,3 +30,18 @@ export function muzzleFlashMesh(): MeshData {
   smoothBall(b, 0, 0, 0.3, 0.08, 0.08, 0.16, 8, 4);
   return (flash = b.build());
 }
+
+let ring: MeshData | null = null;
+/**
+ * Where the player's ball will come down: a white ring lying on the water, 1.5 across, and a little
+ * white pin standing in it so it still reads when the eye looks along the water at it.
+ */
+export function aimRingMesh(): MeshData {
+  if (ring) return ring;
+  const b = new MeshBuilder({ ink: 'cannon-aim' });
+  b.setColor(PALETTE.foam).setPattern(airborne(PATTERN.none)).setInk('ring');
+  b.lathe([[0.75, 0], [0.56, 0]], { segments: 24 });
+  b.setInk('pin');
+  b.lathe([[0.07, 0], [0.05, 0.22], [0, 0.4]], { segments: 8 });
+  return (ring = b.build());
+}
