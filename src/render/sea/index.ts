@@ -12,14 +12,15 @@
 //   each other region is a RegionDrawing (./region.ts) at a detail chosen within the budgets
 //   (./plan.ts), with its own grounding picture while it is drawn in full
 //   the camera may roam the whole sea and draw back to the chart (camera.ts SeaBounds, plan.ts)
-//   vessels, floating things, the chart and the stages of awake regions are in their own files
+//   vessels, the chart and the stages of awake regions are in their own files; nothing else floats
+//   on the water (a list of floating things handed over is ignored: the sea is kept calm and clean)
 //
 // Render space throughout: the focus region's corner is the origin.
 
 import * as THREE from 'three';
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { REGION, type ChartPicture, type Floating, type RegionId, type SeaView, type Vessel } from '@/empire/api';
+import { REGION, type ChartPicture, type RegionId, type SeaView, type Vessel } from '@/empire/api';
 import type { LifeStage, Signals } from '@/life/api';
 import type { ShapePlan } from '@/resolve/plan';
 import type { Terrain } from '@/core/world';
@@ -31,9 +32,7 @@ import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
 import { createChartPainter, inkedMask, MASK_TEXELS } from './chart';
-import { createFleet, MIST_BANK, type Fleet } from './fleet';
-import { CHART_COLS, CHART_MARGIN } from './chart-space';
-import { rand } from '@/core/rand';
+import { createFleet, type Fleet } from './fleet';
 import { createSeaPlane, type SeaPlane } from './plane';
 import { BUDGET_DESKTOP, BUDGET_PHONE, flatAmount, flatFade, flatPose, flatTurn, knownBounds, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab } from './plan';
 import { createFlatMap, type FlatMap } from './flat';
@@ -154,24 +153,12 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let painter: { p: ReturnType<typeof createChartPainter>; tex: THREE.CanvasTexture; names: THREE.CanvasTexture; namesFar: THREE.CanvasTexture; local: THREE.CanvasTexture; localNames: THREE.CanvasTexture; localNamesFar: THREE.CanvasTexture } | null = null;
   /** The known sea with its ragged edge (chart.ts inkedMask): the mist on the water and the chart's wash. */
   let mask: Float32Array | null = null;
-  /** Where banks of mist stand along the edge of the known sea (sea positions), and those shown now. */
-  let banks: [number, number][] = [];
-  let banksShown = '';
-  let bankFloats: Floating[] = [];
-  /** The known sea's mask at a render-space point: 1 known, 0 deep in the mist. */
-  const knownAt = (x: number, z: number): number => {
-    if (!mask) return 1;
-    const n = MASK_TEXELS;
-    const i = Math.round(((x - origin[0] + CHART_MARGIN) / CHART_COLS) * n - 0.5), j = Math.round(((z - origin[1] + CHART_MARGIN) / CHART_COLS) * n - 0.5);
-    return i < 0 || j < 0 || i >= n || j >= n ? 0 : mask[j * n + i]!;
-  };
   /** The grounds of every region the view has been given, for the chart's coastlines. */
   const terrains = new Map<RegionId, Terrain>();
   let plane: SeaPlane | null = null;
   let fleet: Fleet | null = null;
   let safe = { top: 110, right: 24, bottom: 120, left: 24 };
   let vessels: readonly Vessel[] = [];
-  let floating: readonly Floating[] = [];
   let lastTriangles = 0;
   let chartNow = 0;
   /** The flat map: how far it has taken over (plan.ts flatAmount), and its pass. */
@@ -394,17 +381,6 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   const updateInked = (): void => {
     const m = make();
     mask = inkedMask((id) => !inked || inked.has(id));
-    // Banks of mist along its edge, a few columns into the mist, every twenty columns or so.
-    banks = [];
-    const n = MASK_TEXELS, cols = CHART_COLS / n;
-    for (let j = 1; j < n - 1; j += 2) {
-      for (let i = 1; i < n - 1; i += 2) {
-        const v = mask[j * n + i]!;
-        if (v < 0.2 || v > 0.5 || rand(j, i, 'bank') < 0.45) continue;
-        banks.push([(i + 0.5 + (rand(i, j, 'bx') - 0.5)) * cols - CHART_MARGIN, (j + 0.5 + (rand(i, j, 'bz') - 0.5)) * cols - CHART_MARGIN]);
-      }
-    }
-    banksShown = '';
     // The mist lifts off what was newly inked over a couple of seconds (liftMist), and falls at once.
     if (!shownMask) {
       shownMask = mask.slice();
@@ -569,24 +545,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       if (!fleet) {
         fleet = createFleet(host);
         fleet.setVessels(vessels);
-        fleet.setFloating(floating);
       }
-      // The banks of mist near the camera stand on the water as floating fog (the fleet draws them).
-      if (frames % 20 === 1) {
-        const cx = (host.eye()?.[0] ?? z.target[0]) - origin[0], cz = (host.eye()?.[2] ?? z.target[2]) - origin[1];
-        // Every bank within reach (no "nearest so many": as the camera moved that list changed in the middle
-        // of the picture and banks popped). Whatever is passed to the fleet keeps them (setFloating below).
-        const near = banks.map((b, i) => [i, Math.hypot(b[0] - cx, b[1] - cz)] as const).filter(([, d]) => d < 700);
-        const key = near.map(([i]) => i).join(',');
-        if (key !== banksShown) {
-          banksShown = key;
-          bankFloats = near.map(([i]): Floating => ({ id: MIST_BANK + i, kind: 'fog', x: banks[i]![0] + origin[0], z: banks[i]![1] + origin[1] }));
-          fleet.setFloating([...floating, ...bankFloats]);
-        }
-      }
-      // Hidden: whatever is in the mist, and while the sea is first opening, whatever the water has not reached.
-      const front = ru.y;
-      fleet.frame(seconds, 0, pxPerCol, (x, zz) => knownAt(x, zz) < 0.45 || Math.max(Math.abs(x - 24), Math.abs(zz - 24)) - 24 > front);
+      fleet.frame(seconds, 0, pxPerCol);
       // Regions: what the budgets allow, nearest first; then work on them within the time given.
       const asks = [...regions.values()].map((r) => ({ id: r.id, offset: r.input.offset, cost: r.costs(), hidden: inked !== null && !inked.has(r.id), shown: r.shown }));
       const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough(), flatNow > 0.3);
@@ -754,8 +714,6 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       const [dx, dz] = delta;
       origin = [origin[0] - dx, origin[1] - dz];
       host.shift(-dx, -dz);
-      banksShown = '';
-      bankFloats = bankFloats.map((b) => ({ ...b, x: b.x - dx, z: b.z - dz }));
       chartDirty = true;
       // The region now at the origin is kept aside for setTown to adopt; everything else moves.
       if (adopting) dropRegionDrawing(adopting);
@@ -828,10 +786,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       vessels = v;
       fleet?.setVessels(v);
     },
-    setFloating(f) {
-      // (Called every frame by the voyage: the banks of mist stay as they are.)
-      floating = f;
-      fleet?.setFloating(bankFloats.length ? [...f, ...bankFloats] : f);
+    setFloating() {
+      // Nothing floats on the sea any more (the header): the list is not drawn.
     },
     setInked(set) {
       inked = set;

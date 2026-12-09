@@ -209,20 +209,13 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   // (Nothing stands in a channel; there each region's grounding picture runs out at its own edge, and
   // the two would draw a band where they meet.)
   c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd) * smoothstep(1.5, 2.6, dch));
-  // Regions not inked lie under a bank of sea mist standing on the water: thin at its near edge (the
-  // water still reads under it), thickening as it goes, in slow drifting banks, its edge clouded in pencil.
+  // Regions not inked lie under the sea's mist: one soft, still gradient from the water to the paper,
+  // thin at its near edge and thickening as it goes. Nothing in it moves and it has no edge: no drifting
+  // banks, no pencilled outline (both read as restless clutter on a calm sea).
   {
     float unknown = 1.0 - texture(tInked, (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0).r;
-    float drift = n2(SEA_ROT_A * sea * 0.03 + vec2(uTime * 0.012, 0.0)) * 0.6 + n2(SEA_ROT_B * sea * 0.09 - vec2(0.0, uTime * 0.02)) * 0.4;
-    float dens = smoothstep(0.08, 1.0, unknown + (drift - 0.5) * 0.35);
-    c = mix(c, uMist * vec3(0.96, 0.975, 1.0), clamp(dens * (0.62 + 0.3 * drift), 0.0, 0.88));
-    // The cloud's edge: a pencilled line of bumps where the mist begins.
-    float bumps = 0.05 * abs(sin(dot(sea, vec2(0.21, 0.13)) + 2.0 * n2(sea * 0.05))) + 0.04 * abs(sin(dot(sea, vec2(-0.11, 0.27))));
-    float e = unknown + (drift - 0.5) * 0.18 - bumps;
-    float fwE = max(fwidth(e), 1e-4);
-#ifndef PERSP
-    pen = max(pen, (1.0 - smoothstep(0.6, 1.6, abs(e - 0.2) / fwE)) * 0.4 * (0.55 + 0.45 * n2(sea * 0.4)) * (1.0 - seaChartOn()));
-#endif
+    float dens = smoothstep(0.05, 0.95, unknown);
+    c = mix(c, uMist * vec3(0.96, 0.975, 1.0), dens * 0.9);
   }
   // The water running out over the paper as the sea first opens: a dark wet line at its front, a
   // ruffle of foam just behind it.
