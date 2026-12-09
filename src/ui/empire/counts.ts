@@ -17,6 +17,7 @@ import { icon } from '../icons';
 import { isLandTool, trayItem, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
 import { landKnown, pieceKnown } from '@/empire/rank';
+import { LAND_FROM, PIECE_FROM, POWER_FROM, STOCK_FROM } from '@/empire/tuning';
 import { powerOfItem, stockOfItem } from './stock';
 import './empire.css';
 
@@ -64,6 +65,12 @@ export function createStockTray(host: {
   let tagFor: StockId | null = null;
   let tagOn: HTMLElement | null = null;
   const tag = el('div', { class: 'lc-pop lc-price-tag', attrs: { 'data-ui': 'price-tag', role: 'group', hidden: '' } });
+  /** A press anywhere but the tag (or a count, which opens or closes it itself) closes it: it never sits over the tabs. */
+  const outside = (e: Event): void => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (target && (tag.contains(target) || target.closest('.lc-stock'))) return;
+    api.close();
+  };
 
   /** The stock or power behind a button: what its badge says. */
   const badgeText = (id: ItemId): { text: string; coin: boolean; empty: boolean } | null => {
@@ -164,13 +171,17 @@ export function createStockTray(host: {
     shows(id) {
       // Not the player's yet (an empire's first moment, a new island): the Flag is the one thing to place (design 6.4, 8.3).
       if (!stage.settled) return id === 'flag';
-      if (isLandTool(id)) return landKnown(stage.state.rank);
+      // What a rank brings is on the tray once its crates are open, not before (no row of grey 0s while the
+      // gift ship is still on its way): a button whose rank's gift is still due waits.
+      const due = stage.state.giftDue;
+      const landed = (from: number): boolean => due === null || from < due;
+      if (isLandTool(id)) return landKnown(stage.state.rank) && landed(LAND_FROM);
       const stock = stockOfItem(id);
       // Blocks' buttons come one rank at a time (Tower, Arch and Light at Village): the ledger's pieceKnown.
-      if (stock) return gate.known(stock) && pieceKnown(stage.state.rank, id, stock);
+      if (stock) return id === 'flag' ? gate.known(stock) : gate.known(stock) && pieceKnown(stage.state.rank, id, stock) && landed(PIECE_FROM[id] ?? STOCK_FROM[stock]);
       if (id === 'ufo' || id === 'raid') return false;
       const power = powerOfItem(id);
-      if (power) return gate.power(power).known;
+      if (power) return gate.power(power).known && landed(POWER_FROM[power]);
       return true;
     },
     decorate: (button, id) => paintButton(button, id),
@@ -189,12 +200,14 @@ export function createStockTray(host: {
       fillTag(stock);
       tag.removeAttribute('hidden');
       place();
+      window.addEventListener('pointerdown', outside, true);
     },
     close() {
       if (!tagFor) return false;
       tagFor = null;
       tagOn = null;
       tag.setAttribute('hidden', '');
+      window.removeEventListener('pointerdown', outside, true);
       return true;
     },
     shake(stock) {

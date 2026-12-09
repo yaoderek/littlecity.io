@@ -128,6 +128,8 @@ export function createEmpireUi(o: {
       counts.paint();
     }),
     stage.on('stock', () => {
+      // The settlers' crates have opened: a House in hand, for the first request (homes).
+      if (tray && !tray.state.idle && tray.state.item === 'flag' && stage.gate.left('blocks') > 0 && stage.gate.left('flag') === 0) tray.select('house');
       tray?.refresh();
       counts.paint();
       fitRow();
@@ -154,10 +156,9 @@ export function createEmpireUi(o: {
     }
     if (settled || !stage.settled) return;
     settled = true;
-    // Founded: the whole tray, and a House in hand (the first request is homes).
+    // Founded: the crates come ashore (the tray fills as they open), and a House in hand for the first request.
     hud.line(null);
     tray?.refresh();
-    if (tray?.state.item === 'flag') tray.select('house');
     fitRow();
     // Home is never asked about; a colony's name is written over the town for a moment, and a tap renames it.
     if (region === HOME || !root) return;
@@ -221,6 +222,8 @@ export function createEmpireUi(o: {
     }
     raidWas = on;
   };
+
+  let cratesShown = false;
 
   // Time away (design 6.5): the session's word, or (the stand-in) the record as it was before this visit's first tick.
   const savedAt = stage.state.updated;
@@ -337,6 +340,12 @@ export function createEmpireUi(o: {
     frame() {
       hud.show();
       watchRaid();
+      // The settlers' crates on their way to the flag: one line says so until they open (the tray is empty till then).
+      const crates = stage.settled && stage.state.giftDue === 0;
+      if (crates !== cratesShown) {
+        cratesShown = crates;
+        hud.line(crates ? t('The settlers are carrying their crates ashore') : null, 'hint', true);
+      }
       watchSettled();
       if (!awayShown) {
         awayShown = true;
