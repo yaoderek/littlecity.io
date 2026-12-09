@@ -12,7 +12,8 @@ import { scenarioTown } from '../people/testing';
 import { recordingStage } from '../testing/stage';
 import { createLivingTown } from '../town/index';
 import { flightsOf } from './flights';
-import requests, { askersOn } from './requests.system';
+import { key } from '@/core/grid';
+import requests, { askersOn, lookApart } from './requests.system';
 import { onTownTap, tapAt } from './taps';
 import { fakeEmpire } from './testing/fake';
 import { earnersOf } from './testing/scenario';
@@ -69,5 +70,13 @@ describe('requests in the town', () => {
     step(4);
     expect(e.calls.filter((c) => c[0] === 'requestSeen')).toEqual([['requestSeen', 3]]);
     expect(askersOn(rec.stage).map((a) => a.n).sort()).toEqual([1, 2]);
+  });
+});
+
+describe('askers stand clear of each other as the town is seen', () => {
+  test('two cells on the line of sight are near; the same distance across the screen is not', () => {
+    // (25,25) and (27,27) lie one behind the other from the town's view: their bubbles were one over the other.
+    expect(lookApart(key(25, 1, 25), key(27, 1, 27))).toBeLessThan(2.5);
+    expect(lookApart(key(25, 1, 25), key(27, 1, 23))).toBeGreaterThan(2.5);
   });
 });
