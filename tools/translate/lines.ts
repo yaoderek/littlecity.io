@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { ENTRIES, GROUPS } from '@/guide/entries';
+import { EMPIRE_ENTRIES, EMPIRE_GROUPS, ENTRIES, GROUPS } from '@/guide/entries';
 import { HOUSE_STYLES } from '@/style/houses';
 import { ISLAND_KIND_NAMES } from '@/terrain/kinds';
 import { CHARACTER_NAMES } from '@/townmaker/character';
@@ -37,8 +37,8 @@ function dataLines(): Line[] {
   const add = (key: string | undefined, where: string): void => {
     if (key) out.push({ key, where });
   };
-  for (const g of GROUPS) add(g.title, 'guide GROUPS');
-  for (const e of ENTRIES) {
+  for (const g of [...GROUPS, ...EMPIRE_GROUPS]) add(g.title, 'guide GROUPS');
+  for (const e of [...ENTRIES, ...EMPIRE_ENTRIES]) {
     add(e.name, `guide ${e.id} name`);
     add(e.how, `guide ${e.id} how`);
     add(e.when, `guide ${e.id} when`);
