@@ -80,7 +80,8 @@ export class ShipBody {
   private tmp: Mat4 = new Array<number>(16).fill(0);
   private released = false;
 
-  constructor(private stage: LifeStage, readonly kind: ShipKind, readonly look: number, at: Mat4Like, set = 1) {
+  /** `pennant`: its masthead pennant drawn that many times its rig's length (the Empire's gift ship flies a long one). */
+  constructor(private stage: LifeStage, readonly kind: ShipKind, readonly look: number, at: Mat4Like, set = 1, opts: { pennant?: number } = {}) {
     this.rig = rigOf(kind, look);
     this.hull = stage.spawn({ actor: kind, params: { look } }, at);
     const ship = shipIndex(kind);
@@ -93,7 +94,7 @@ export class ShipBody {
       for (const c of cloth) c.setVisible(false);
       this.sails.push({ yard, cloth, set, want: set, shown: -1 });
     });
-    if (this.rig.pennant) this.pennant = stage.spawn({ actor: 'ship-flag', variant: 'pennant', params: { look, length: this.rig.pennant.length } }, HIDDEN);
+    if (this.rig.pennant) this.pennant = stage.spawn({ actor: 'ship-flag', variant: 'pennant', params: { look, length: this.rig.pennant.length * (opts.pennant ?? 1) } }, HIDDEN);
     if (this.rig.ensign) this.ensign = stage.spawn({ actor: 'ship-flag', variant: 'ensign', params: { look, length: this.rig.ensign.length } }, HIDDEN);
     if (this.rig.oars) this.oars = [1, -1].map((side) => stage.spawn({ actor: 'ship-oars', params: { side, look } }, HIDDEN));
   }

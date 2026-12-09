@@ -39,7 +39,9 @@ import { createRouter } from '../people/route';
 import { trackOf } from '../people/track';
 import { raidsOf } from '../raid/raids';
 import { ShipBody } from '../ships/body';
-import { buntingMesh } from '../town/chains/shipyard-art';
+import { GIFT_LOOK } from '@/parts/actors/ships/paint';
+import { Fest } from './festival';
+import { phoneSized } from '../quality';
 import type { Chain } from '../town/board';
 import { flightsOf } from './flights';
 import { findBerth, Line, townMiddle, type Berth, type P2 } from './harbour';
@@ -50,7 +52,7 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const PUFF = { actor: 'puff', variant: 'dust' } as const;
 const POP = { actor: 'puff', variant: 'pop' } as const;
 /** A crate's size wherever it is: on deck, in the boat, carried, set down. */
-const CRATE_K = 0.75;
+const CRATE_K = 1;
 const CARD_M = new Array<number>(16).fill(0);
 
 /** What a rank's gift ship brings, as the pictures its crates open into (the ledger's rank table). */
@@ -94,11 +96,15 @@ interface Boat {
 }
 
 interface Festival {
-  bunting: InstanceHandle | null;
+  /** The bunting, confetti and hats (festival.ts). */
+  fest: Fest;
   watchers: Person[];
-  hats: { h: InstanceHandle; x: number; y: number; z: number; t: number; spin: number }[];
   next: number;
   ended: boolean;
+  /** Seconds since it began; the next handful of confetti. */
+  age: number;
+  confetti: number;
+  mid: Pt;
 }
 
 interface Gift {
@@ -203,7 +209,7 @@ function cratePlaces(shape: ShapePlan, cell: CellKey, n: number): Pt[] {
   const out: Pt[] = [];
   for (let i = 0; i < n; i++) {
     const row = Math.floor(i / 4), k = i % 4;
-    out.push({ x: cx - 0.6 + k * 0.4, y, z: cz - 0.25 + row * 0.45 });
+    out.push({ x: cx - 0.7 + k * 0.47, y, z: cz - 0.25 + row * 0.5 });
   }
   return out;
 }
@@ -226,7 +232,8 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
   const line = new Line(berth.way);
   const atBerth = rank === 0;
   const p0 = atBerth ? { x: berth.ship.x, z: berth.ship.z, yaw: berth.ship.yaw } : line.at(0);
-  const body = new ShipBody(st.stage, 'cog', seed % 7, place(p0.x, SEA_Y, p0.z, p0.yaw), atBerth ? 0 : 1);
+  // In the gift livery (gold-and-white striped sails) with a long pennant: a ship bringing presents.
+  const body = new ShipBody(st.stage, 'cog', GIFT_LOOK, place(p0.x, SEA_Y, p0.z, p0.yaw), atBerth ? 0 : 1, { pennant: 2.6 });
   const crates: Crate[] = pics.map((pic, i) => ({ pic, where: 'deck', h: st.stage.spawnMesh(crateMesh(), HIDDEN), lid: st.stage.spawnMesh(lidMesh(), HIDDEN), x: 0, y: 0, z: 0, yaw: rand(seed, 'crate', i) * 0.6, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, t: 0, spot: i, open: 0 }));
   const sq = squareOf(shape, st.dressing) ?? berth.shoreCell;
   const spots = cratePlaces(shape, sq, crates.length);
@@ -267,11 +274,9 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
 // ─────────────────────────────────────────────────────────── the festival ──
 
 function startFestival(st: State, g: Gift): Festival {
-  const f: Festival = { bunting: null, watchers: [], hats: [], next: 1, ended: false };
   const shape = st.shape!, board = raidsOf(st.stage).board;
   const mid = g.spots[0]!;
-  f.bunting = st.stage.spawnMesh(buntingMesh(3, 1.6, g.seed), place(mid.x + 0.6, mid.y, mid.z + 0.2, rand(g.seed, 'bunting') * Math.PI));
-  fxOf(st.stage).play(PUFF, 0.5, (t, out) => place(mid.x + 0.6, mid.y + 0.4, mid.z + 0.2, 0, 0.6 + t, 0.6 + t, 0.6 + t, out));
+  const f: Festival = { fest: new Fest(st.stage, shape, mid, g.seed), watchers: [], next: 1, ended: false, age: 0, confetti: 0.3, mid };
   if (!board?.nav) return f;
   const want = capFor(12, 7, 4);
   const cells: CellKey[] = [];
@@ -302,6 +307,16 @@ function stepFestival(st: State, g: Gift, dt: number): void {
   const f = g.festival;
   if (!f) return;
   const board = raidsOf(st.stage).board;
+  f.age += dt;
+  // Confetti thrown up over the roofs from the square, in handfuls, while the town is out.
+  f.confetti -= dt;
+  if (!f.ended && f.confetti <= 0 && !rough()) {
+    f.confetti = 0.55;
+    const live = f.watchers.filter((p) => p.mode === 'linger' && p.visible);
+    const from = live.length ? live[Math.floor(rand(g.seed, 'conf', Math.floor(f.age * 4)) * live.length)]! : null;
+    const at = from ? { x: from.x, y: from.y + PERSON.height, z: from.z } : f.mid;
+    f.fest.confetti(at.x, at.y, at.z, phoneSized() ? 10 : 18);
+  }
   f.next -= dt;
   if (!f.ended && f.next <= 0 && board) {
     f.next = 1.6;
@@ -311,24 +326,14 @@ function stepFestival(st: State, g: Gift, dt: number): void {
       const beat = Math.floor(g.t / 1.6 + rand(p.seed, 'fest-beat') * 3) % 3;
       p.pose = p.child ? 'hop' : beat === 0 ? 'cheer' : beat === 1 ? 'wave' : 'clap';
       p.poseTime = rand(p.seed, 'fest-pt', Math.floor(g.t));
-      if (!rough() && thrown < 2 && !p.child && rand(p.seed, 'fest-hat', Math.floor(g.t)) < 0.3) {
+      if (!rough() && thrown < 3 && !p.child && rand(p.seed, 'fest-hat', Math.floor(f.age)) < 0.4) {
         thrown++;
         const colors = PERSON.hats;
-        f.hats.push({ h: st.stage.spawnMesh(hatMesh(colors[p.look % colors.length]!, '#4b4a55'), place(p.x, p.y + PERSON.height, p.z)), x: p.x, y: p.y + PERSON.height, z: p.z, t: 0, spin: rand(p.seed, 'fest-spin', Math.floor(g.t)) * 8 - 4 });
+        f.fest.hat(st.stage.spawnMesh(hatMesh(colors[p.look % colors.length]!, '#4b4a55'), place(p.x, p.y + PERSON.height, p.z)), p.x, p.y + PERSON.height, p.z, rand(p.seed, 'fest-spin', Math.floor(f.age)) * 8 - 4);
       }
     }
   }
-  for (let i = f.hats.length - 1; i >= 0; i--) {
-    const h = f.hats[i]!;
-    h.t += dt;
-    const k = Math.min(1, h.t / 1.5);
-    // Up and back down into the hand that threw it.
-    h.h.setMatrix(place(h.x, h.y + 4 * 1.1 * k * (1 - k), h.z, h.spin * h.t, 1.6, 1.6, 1.6));
-    if (k >= 1) {
-      h.h.release();
-      f.hats.splice(i, 1);
-    }
-  }
+  f.fest.update(dt);
 }
 
 /** The crowd goes home (the bunting stays up until the crates are open). */
@@ -351,19 +356,18 @@ function endFestival(st: State, g: Gift): void {
   f.watchers = [];
 }
 
-function foldBunting(st: State, g: Gift): void {
-  const f = g.festival;
-  if (!f?.bunting) return;
-  const b = f.bunting.base, x = b[12]!, y = b[13]!, z = b[14]!;
-  fxOf(st.stage).play(PUFF, 0.6, (t, out) => place(x, y + 0.6, z, 0, 1 + t * 1.2, 1 + t * 1.2, 1 + t * 1.2, out));
-  f.bunting.release();
-  f.bunting = null;
+function foldBunting(_st: State, g: Gift): void {
+  g.festival?.fest.fold();
 }
 
 // ─────────────────────────────────────────────────────────────── the ship ──
 
 /** Deck spots for the crates (ship frame), and where a sailor stands at the rail nearest the shore. */
-const DECK: [number, number, number][] = [[-0.2, 0.42, -0.5], [0.2, 0.42, -0.5], [-0.2, 0.42, 0.0], [0.2, 0.42, 0.0], [-0.2, 0.42, 0.5], [0.2, 0.42, 0.5]];
+const DECK: [number, number, number][] = [
+  // Stacked: a bottom layer of six, two on top, the presents piled where everybody can see them.
+  [-0.2, 0.42, -0.42], [0.2, 0.42, -0.42], [-0.2, 0.42, 0.0], [0.2, 0.42, 0.0], [-0.2, 0.42, 0.42], [0.2, 0.42, 0.42],
+  [0, 0.71, -0.2], [0, 0.71, 0.22],
+];
 
 function toWorld(m: readonly number[], p: readonly [number, number, number]): Pt {
   return { x: m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, y: m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, z: m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]! };
@@ -378,7 +382,7 @@ function moveShip(g: Gift, dt: number, signals: Signals): void {
     g.x = q.x;
     g.z = q.z;
     g.yaw = q.yaw;
-    g.body.setAll(left > 2.5 ? 1 : 0);
+    g.body.setAll(left > 2.5 ? 1 : 0.6);
     if (g.s >= g.line.length - 1e-6) {
       g.phase = 'swing';
       g.t = 0;
@@ -389,7 +393,8 @@ function moveShip(g: Gift, dt: number, signals: Signals): void {
     g.yaw += Math.abs(d) <= step ? d : Math.sign(d) * step;
     g.x += (g.berth.ship.x - g.x) * Math.min(1, dt * 1.5);
     g.z += (g.berth.ship.z - g.z) * Math.min(1, dt * 1.5);
-    g.body.setAll(0);
+    // Its striped sails stay half set while it lies here: the gift ship reads as itself from afar.
+    g.body.setAll(0.6);
     if (Math.abs(d) <= step && Math.hypot(g.berth.ship.x - g.x, g.berth.ship.z - g.z) < 0.05) {
       g.phase = 'unload';
       g.t = 0;
@@ -715,7 +720,7 @@ function cards(st: State): Cards {
 function releaseGift(st: State, g: Gift): void {
   endFestival(st, g);
   foldBunting(st, g);
-  for (const h of g.festival?.hats ?? []) h.h.release();
+  g.festival?.fest.release();
   g.body.release();
   g.boat?.h.release();
   for (const p of g.porters) p.release();
@@ -741,6 +746,8 @@ function attach(st: State, e: EmpireStage | null): void {
   // A gift still due when the town opens (a reload before its crates were opened): it comes now.
   const due = e.state.giftDue;
   if (due !== null) st.queue.push(due);
+  // Not founded yet: the settlers' cog lies at the pier, waiting for the Flag.
+  else if (e.state.rank === 0 && (e.state as { founded?: number }).founded === undefined) st.queue.push(0);
 }
 
 /** The gift ship's progress, for tests and the pictures. */
@@ -778,14 +785,15 @@ export default defineSystem<State>({
     const g = st.gift;
     if (g) {
       g.t += dt;
-      if (g.phase === 'wait' && e.settled) {
+      if (g.phase === 'wait' && (e.settled || e.state.giftDue === 0) && (e.state as { founded?: number }).founded !== undefined) {
         g.phase = 'unload';
         g.t = 0;
       }
       moveShip(g, dt, signals);
       stepFestival(st, g, dt);
       if (g.phase === 'unload' || g.phase === 'wait') stepUnload(st, g, dt);
-      if (g.festival && !g.festival.ended && (g.phase === 'unload' || g.phase === 'open') && g.t > 2) endFestival(st, g);
+      // The town stays out on the square a good while (the crates come to them there).
+      if (g.festival && !g.festival.ended && (g.phase === 'unload' || g.phase === 'open') && g.festival.age > E.festival) endFestival(st, g);
       for (const p of g.porters) p.update(dt);
       if (g.phase === 'unload' && g.crates.every((x) => x.where === 'set' || x.where === 'opening' || x.where === 'open')) {
         g.phase = 'open';

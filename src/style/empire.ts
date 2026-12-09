@@ -53,7 +53,7 @@ export const EMPIRE_LOOK = defineStyle(
     signCapLow: 3,
     // ── the gift ship (6.4) ──
     /** The festival on the square before the ship comes: seconds. */
-    festival: 9,
+    festival: 30,
     /** The cog under way and the rowing boat (cells a second). */
     cogSail: 1.6,
     rowBoat: 0.9,
