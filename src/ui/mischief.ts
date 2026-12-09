@@ -141,12 +141,16 @@ export function createMischiefTools(host: {
   }
   const hint = (tool: MischiefToolId): void => {
     if (hinted[tool]) return;
-    if (tool !== 'mend' && host.empire?.()) return;
+    const empire = host.empire?.() === true;
+    if (tool !== 'mend' && empire) return;
     hinted[tool] = true;
-    try {
-      localStorage.setItem(HINTS_KEY, JSON.stringify(hinted));
-    } catch {
-      // No storage: the hint shows once a session.
+    // Empire writes no Free build key: the hint is remembered for this visit only.
+    if (!empire) {
+      try {
+        localStorage.setItem(HINTS_KEY, JSON.stringify(hinted));
+      } catch {
+        // No storage: the hint shows once a session.
+      }
     }
     feedback.toast(tool === 'mend' ? t('Mending a stage at a time; Shift-click mends it at once.') : t('Undo puts it all back.'));
   };

@@ -1247,6 +1247,8 @@ export function createInterface(host: InterfaceHost): Interface {
     stepper.hint(null);
   };
   const rememberLengthHint = (value: string): void => {
+    // Empire writes no Free build key: what it has shown is remembered for this visit only.
+    if (empireUi) return;
     try {
       localStorage.setItem(LENGTH_HINT_KEY, value);
     } catch {
@@ -1837,10 +1839,13 @@ export function createInterface(host: InterfaceHost): Interface {
     if (!state.idle && isLandTool(tray.state.item) && !landHintShown) {
       landHintShown = true;
       feedback.toast(landHint());
-      try {
-        localStorage.setItem(LAND_HINT_KEY, 'seen');
-      } catch {
-        // as above
+      // (Empire writes no Free build key: seen for this visit only.)
+      if (!empireUi) {
+        try {
+          localStorage.setItem(LAND_HINT_KEY, 'seen');
+        } catch {
+          // as above
+        }
       }
     }
     ghostKey = '';

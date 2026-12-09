@@ -3,13 +3,14 @@
 // given to it. Owner: Ledger. Pure.
 
 import type { CellKey, EdgeKey } from '@/core/grid';
-import { ALL_KINDS, EDGE_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
+import { EDGE_KINDS, EVERY_KIND, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import type { Block, Rot, World } from '@/core/world';
 import type { SavedWorld } from './api';
 
 /** Placed kinds this code knows. Cannon and Flag are added to the kind table by their owner; their names are read as they come. */
 function knownKind(name: string): boolean {
-  return name === 'auto' || (ALL_KINDS as readonly string[]).includes(name);
+  // Every kind, Empire's own (Flag, Cannon) among them: a saved Flag must open as a Flag.
+  return name === 'auto' || (EVERY_KIND as readonly string[]).includes(name);
 }
 
 export function saveWorld(world: World): SavedWorld {

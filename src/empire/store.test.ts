@@ -134,6 +134,18 @@ describe('the codec', () => {
     expect(loadWorld(saveWorld(w))).toEqual(w);
   });
 
+  test("Empire's own kinds (Flag, Cannon) come back as themselves, not as Auto blocks", () => {
+    const w: World = {
+      ...emptyWorld(5, 2),
+      nextSeq: 3,
+      blocks: new Map([
+        [key(10, 1, 10), { kind: 'flag' as never, color: 4, rot: 0, seq: 1 }],
+        [key(12, 1, 10), { kind: 'cannon' as never, color: 0, rot: 0, seq: 2 }],
+      ]),
+    };
+    expect(loadWorld(JSON.parse(JSON.stringify(saveWorld(w))))).toEqual(w);
+  });
+
   test('a kind this code does not know opens as an Auto block, never dropped', () => {
     const saved = saveWorld(emptyWorld(1));
     saved.blocks.push([key(5, 1, 5), 'windpump', 0, 0, 4, 0, 0]);
