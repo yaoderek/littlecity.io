@@ -227,6 +227,21 @@ function draw(st: State, seconds: number): void {
   pool.end();
 }
 
+/**
+ * The earner kinds whose purses an open request asks to collect (the lesson "Collect the stall's first purse",
+ * "Collect 40 coins from this: a market stall"): their pouches get a marker however little they hold, so the
+ * player can find the one asked for (a stall's pouch sits on the path side, often behind its awning).
+ */
+export function askedPurses(e: EmpireStage): Set<string> {
+  const out = new Set<string>();
+  for (const r of e.requests()) {
+    if (r.done || r.region !== e.state.at) continue;
+    if (r.want.type === 'lesson' && r.want.id === 'purse') out.add('stall');
+    else if (r.want.type === 'collect') out.add(r.want.from);
+  }
+  return out;
+}
+
 /** Is this purse worth a marker over it (a full one always; a pouch once it holds EMPIRE_LOOK.markMin)? */
 export function marked(d: { full: boolean; amount: number }): boolean {
   return d.full || d.amount >= E.markMin;
@@ -239,7 +254,8 @@ export function marked(d: { full: boolean; amount: number }): boolean {
  * middle of the town, so the eye is led from one to the next. Back after time away they all hop.
  */
 function drawMarkers(st: State, list: readonly Drawn[], seconds: number, cheap: boolean): void {
-  const ms = list.filter(marked);
+  const asked = st.empire ? askedPurses(st.empire) : null;
+  const ms = list.filter((d) => marked(d) || (!d.orphan && asked !== null && asked.has(d.key.split('@')[0]!)));
   if (ms.length === 0) return;
   let cx = 0, cz = 0;
   for (const d of ms) {

@@ -54,6 +54,8 @@ export interface SeaUiHost {
   fishAt?(at: SeaPos, heading: number): boolean;
   /** The interface's way to put itself away while the helm has the screen. */
   hud?: { hide(on: boolean): void };
+  /** Glides the builder's camera to look at a place (the interface's glideTo), and says one line under the coins. */
+  show?(target: readonly [number, number, number], line: string): void;
 }
 
 export interface SeaUi {
@@ -163,10 +165,16 @@ export function startSea(host: SeaUiHost): SeaUi {
   }
   sailBtn.addEventListener('click', () => helm.sail());
   eyesBtn.addEventListener('click', () => helm.eyes());
+  /**
+   * She has been out since she last landed (the helm, or "Sail there"): only then does the builder's view offer
+   * Land. A skiff lying at her boathouse, or a ship at her berth, is not off a shore waiting to land.
+   */
+  let sailed = false;
   landBtn.addEventListener('click', () => {
     // The view becomes the builder's, over the island landed on (design 8.3), not over the one she left.
     const l = voyage.landing();
     if (helm.land() && l) {
+      sailed = false;
       const [x, z] = session.toRender(l.shore);
       view.setCamera({ target: [x, 1, z] });
     }
@@ -223,6 +231,7 @@ export function startSea(host: SeaUiHost): SeaUi {
   const landHere = (): void => {
     const l = voyage.land();
     if (!l) return;
+    sailed = false;
     const [x, z] = session.toRender(l.shore);
     view.setCamera({ target: [x, 1, z] });
   };
@@ -434,6 +443,12 @@ export function startSea(host: SeaUiHost): SeaUi {
           addShip(state, 'skiff', HOME, berth, 0);
           voyage.refresh();
           session.changed();
+          // She arrives once: the view glides to her (on a phone the boathouse is often off the screen) and
+          // one line says what she is for.
+          if (!frame.active && session.cameraHeldBy === null) {
+            const [x, z] = session.toRender(berth);
+            host.show?.([x, 0.6, z], t('A skiff at your boathouse: tap her wheel to sail out and find new islands'));
+          }
         }
       }
       // A lighthouse in a region of yours inks the regions within two of it (design 8.1).
@@ -463,7 +478,8 @@ export function startSea(host: SeaUiHost): SeaUi {
     }
     wheel.hidden = !here;
     // Land from the builder's view: she lies within reach of a shore but not yet at a landing.
-    const l = free && voyage.boat ? voyage.landing() : null;
+    if (voyage.helm || voyage.course !== null) sailed = true;
+    const l = free && sailed && voyage.boat ? voyage.landing() : null;
     const canFish = !!shoal && !!host.fishAt && (voyage.boat?.speed ?? 1) < 0.6;
     fishBtn.hidden = !canFish;
     fishShore.hidden = !(canFish && free);

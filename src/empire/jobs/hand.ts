@@ -54,6 +54,17 @@ interface Offer {
   z: number;
 }
 
+/** Jobs an open request on the island in view asks for (the pier lesson asks for the fisher's): their hands call. */
+export function askedJobs(empire: EmpireStage): Set<JobId> {
+  const out = new Set<JobId>();
+  for (const r of empire.requests()) {
+    if (r.done || r.region !== empire.state.at) continue;
+    if (r.want.type === 'lesson' && r.want.id === 'pier') out.add('fishing');
+    else if (r.want.type === 'job') out.add(r.want.job);
+  }
+  return out;
+}
+
 export function createHandButtons(host: HandsHost): HandButtons {
   const layer = el('div', { class: 'lc-job-hands', attrs: { 'data-ui': 'job-hands' } });
   host.parent.appendChild(layer);
@@ -103,6 +114,7 @@ export function createHandButtons(host: HandsHost): HandButtons {
 
   let tick = 0;
   let shown: Offer[] = [];
+  let asked = new Set<JobId>();
   return {
     frame() {
       const empire = host.empire();
@@ -112,7 +124,10 @@ export function createHandButtons(host: HandsHost): HandButtons {
         return;
       }
       // Who has work to take over: looked for a few times a second; where they are, every frame.
-      if (tick++ % 10 === 0) shown = offers(host.view.stage, empire.raid.on);
+      if (tick++ % 10 === 0) {
+        shown = offers(host.view.stage, empire.raid.on);
+        asked = askedJobs(empire);
+      }
       const r = host.view.canvas.getBoundingClientRect();
       const w = r.width || window.innerWidth, h = r.height || window.innerHeight;
       const placed = shown
@@ -137,6 +152,7 @@ export function createHandButtons(host: HandsHost): HandButtons {
           s.b.title = s.b.getAttribute('aria-label')!;
         }
         s.b.hidden = false;
+        s.b.classList.toggle('lc-job-hand-asked', asked.has(p.o.job));
         s.b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
       });
       for (let i = placed.length; i < buttons.length; i++) {

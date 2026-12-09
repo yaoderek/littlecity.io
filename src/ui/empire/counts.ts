@@ -177,7 +177,7 @@ export function createStockTray(host: {
       const landed = (from: number): boolean => due === null || from < due;
       if (isLandTool(id)) return landKnown(stage.state.rank) && landed(LAND_FROM);
       const stock = stockOfItem(id);
-      // Blocks' buttons come one rank at a time (Tower, Arch and Light at Village): the ledger's pieceKnown.
+      // Blocks' buttons come one rank at a time (Tower at Hamlet, Arch and Light at Village): the ledger's pieceKnown.
       // A gift lands crate by crate: a stock whose crate has opened is on the tray at once.
       const opened = (stage.state.giftOpened ?? []).includes(stock as StockId);
       if (stock) return id === 'flag' ? gate.known(stock) : gate.known(stock) && pieceKnown(stage.state.rank, id, stock) && (landed(PIECE_FROM[id] ?? STOCK_FROM[stock]) || opened);

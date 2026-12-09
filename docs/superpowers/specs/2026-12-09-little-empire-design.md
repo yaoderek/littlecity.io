@@ -303,8 +303,8 @@ and the crates open into the new pieces.
 | Rank | People | The town also has | The gift ship brings |
 |---|---|---|---|
 | Landing | 0 | | Flag 1; Blocks 16 (buttons: Auto, House, Dock), Stairs 2, Path 30, Fence 10, Garden 6, Tree 4, Stall 1. A pier of three docks is already there (natural). |
-| Hamlet | 12 | a staffed stall | Fountain 1, Windmill 1, Plaza 12, Garden 10, Blocks 12. A boathouse now keeps a skiff (gate 2). |
-| Village | 35 | a chapel, a shop, a wheat field | Blocks 30 (new buttons: Tower, Arch, Light), Wall 12, Field 12. Lightning. Raids begin. |
+| Hamlet | 12 | a staffed stall | Fountain 1, Windmill 1, Plaza 12, Garden 10, Blocks 12 (new button: Tower, for Village's chapel). A boathouse now keeps a skiff (gate 2). |
+| Village | 35 | a chapel, a shop, a wheat field | Blocks 30 (new buttons: Arch, Light), Wall 12, Field 12. Lightning. Raids begin. |
 | Town | 80 | an inn, a quay, a town hall | Flag 1 (the first colony), Marble 12, Pillar 8, Cannon 2, Blocks 30. Raise, Dig, Level. Bombs. The tax collector. |
 | City | 160 | a ship launched from your shipyard, a keep or a temple, a market cross | Flag 1, Marble 20, Blocks 40 |
 | Capital | 600 on all islands | four islands settled (home is one), three of them villages in their own right (35 people, a chapel, a shop and a wheat field on that island); a galleon launched; a container port | Flag 2, the Big One |

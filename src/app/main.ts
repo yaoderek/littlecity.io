@@ -758,7 +758,20 @@ ui = createInterface(withEmpire({
 // The sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
 // Made with the jobs (syncJobs): the helm is one of them, and fishing from the deck another.
 const seaFor = (s: SessionDriver, j: EmpireJobs): SeaUi =>
-  startSea({ session: s, view, parent: ui.el, shape: () => game.shape, fly: ui.fly, hud: ui.hud, frame: j.frame, fishAt: (at, heading) => j.startFishingAt(at, heading, 1.2) });
+  startSea({
+    session: s,
+    view,
+    parent: ui.el,
+    shape: () => game.shape,
+    fly: ui.fly,
+    hud: ui.hud,
+    frame: j.frame,
+    fishAt: (at, heading) => j.startFishingAt(at, heading, 1.2),
+    show: (target, line) => {
+      ui.glideTo(target, 1.6);
+      ui.empire?.hud.line(line, 'hint');
+    },
+  });
 if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────

@@ -47,11 +47,18 @@ export function makeRequest(seed: number, n: number, ctx: DeckContext): OpenRequ
     const reward = LESSONS[id].reward;
     return { n, region: ctx.region, want: { type: 'lesson', id }, reward: { coins: reward.coins, stock: { ...reward.stock } }, done: false };
   }
+  // The first request after the lessons asks for a boathouse while the island has none: at Hamlet it keeps
+  // the skiff (design 8.2), and nothing else on screen says that one is wanted.
+  if (n === LESSON_ORDER.length && ctx.buildable.includes('boathouse')) {
+    return { n, region: ctx.region, want: { type: 'build', entry: 'boathouse' }, reward: rewardFor(seed, n, ctx.rank), done: false };
+  }
   const options: RequestWant[] = [];
   const build = ctx.buildable.slice(0, REQUESTS.buildChoices);
   if (build.length > 0) options.push({ type: 'build', entry: pick(build, null, seed, 'request-build', n) });
   for (const job of ctx.jobs) if (job === 'fishing' || job === 'harvest') options.push({ type: 'job', job, count: REQUESTS.jobCount[job], done: 0 });
-  const collectable = ctx.earners.filter((k) => k !== 'shipyard' && k !== 'chest' && (ctx.rates?.[k] ?? 1) > 0);
+  // Only earners that make the asked coins within about `collectHours`: a lone fisher's pier (8 an hour) asked
+  // for 10 coins is more than an hour of waiting.
+  const collectable = ctx.earners.filter((k) => k !== 'shipyard' && k !== 'chest' && (ctx.rates?.[k] ?? Infinity) * REQUESTS.collectHours >= REQUESTS.collectMin);
   if (collectable.length > 0) {
     const from = pick(collectable, null, seed, 'request-from', n);
     const coins = Math.max(REQUESTS.collectMin, Math.round((ctx.rates?.[from] ?? 0) * REQUESTS.collectHours));
