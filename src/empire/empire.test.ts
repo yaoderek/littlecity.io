@@ -568,6 +568,19 @@ describe('powers', () => {
     expect(p.empire.gate.power('torch').charges).toBe(1);
   });
 
+  test('the Flag that founds a settlement clears the undo history: it cannot be undone into a free Flag', () => {
+    const p = play();
+    let cleared = 0;
+    p.empire.on('history', () => cleared++);
+    p.show();
+    expect(cleared).toBe(0);
+    p.found();
+    expect(cleared).toBe(1);
+    // Building on after that clears nothing more.
+    p.hand(house(14, 14));
+    expect(cleared).toBe(1);
+  });
+
   test('a bomb costs coins; using any power clears the undo history', () => {
     const p = play();
     p.found();

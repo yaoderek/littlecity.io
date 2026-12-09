@@ -526,6 +526,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   // ── seeing the focus region ──
   function see(f: FocusFacts): void {
     if (f.region !== s.at) focus(f.region);
+    const settledBefore = isSettled(s.at);
     const worldChanged = !facts || facts.world !== f.world;
     facts = f;
     if (naturalFor !== s.at) {
@@ -563,6 +564,9 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     checkRank();
     stockChanged();
     emit('earners', null);
+    // What is done is done (design 6.6, 7): the Flag that founded this settlement cannot be undone. Undo
+    // took it down and left home founded with its Flag back in stock, a Flag for nothing.
+    if (!settledBefore && isSettled(s.at)) emit('history', null);
   }
   function usedAny(): boolean {
     for (const st of STOCKS) if ((placed[st] ?? 0) !== (natural[st] ?? 0)) return true;
