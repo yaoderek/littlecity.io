@@ -50,7 +50,7 @@ export const EMPIRE_LOOK = defineStyle(
     crateOpen: 0.7,
     pictureShow: 2.4,
     /** Crates a gift ship lands at most (one crate holds one stock; more pieces than this share). */
-    crates: 6,
+    crates: 8,
     // ── requests (6.3) ──
     /** Request bubbles drawn bigger than talk bubbles, so they read as the town's asks. */
     askNear: 1.6,
