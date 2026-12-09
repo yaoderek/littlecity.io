@@ -54,12 +54,13 @@ export default scenario({
       { kind: 'sack', x: 44, z: 30 },
     ],
     eyes: {
-      helm: { eye: [53.5, 1.6, 36], yaw: 20, pitch: -4, fov: 60 },
-      'helm-dusk': { eye: [53.5, 1.6, 36], yaw: 20, pitch: -4, fov: 60 },
+      helm: { eye: [44, 1.5, 47], yaw: 330, pitch: -3, fov: 62 },
+      'helm-dusk': { eye: [44, 1.5, 47], yaw: 330, pitch: -3, fov: 62 },
     },
     chart: true,
     reveal: { 'reveal-start': 0.6, 'reveal-mid': 2.2 },
     revealSeconds: 6,
+    refocus: { 'moved-east': [1, 0] },
   },
   cameras: [
     { name: 'town', yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24] },
@@ -70,7 +71,9 @@ export default scenario({
     { name: 'helm-dusk', yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24], time: 'dusk' },
     { name: 'dusk', yaw: 45, pitch: 30, zoom: 0.6, target: [36, 0, 24], time: 'dusk' },
     { name: 'chart', yaw: 0, pitch: 85, zoom: 0.075, target: [24, 0, 24] },
+    { name: 'chart-near', yaw: 20, pitch: 60, zoom: 0.17, target: [30, 0, 30] },
     { name: 'reveal-start', yaw: 45, pitch: 35, zoom: 1.0, target: [24, 1, 24] },
     { name: 'reveal-mid', yaw: 45, pitch: 35, zoom: 0.8, target: [24, 1, 24] },
+    { name: 'moved-east', yaw: 45, pitch: 35, zoom: 0.9, target: [64, 1, 24] },
   ],
 });

@@ -77,8 +77,9 @@ export interface Voyage {
   readonly flagship: ShipState | null;
   /** The player is at the helm. */
   readonly helm: boolean;
-  /** "Sail there": where she is sailing herself to, or null. */
+  /** "Sail there": where she is sailing herself to, or null; and the way still ahead (sea columns). */
   readonly course: RegionId | null;
+  readonly way: readonly SeaPos[];
   /** How hard a shore holds her (0 free, 1 at rest against it). */
   readonly held: number;
   /** She is outside the waters she is fit for. */
@@ -120,6 +121,31 @@ interface Held {
   mask: Uint8Array;
 }
 
+/**
+ * "Sail there"'s way (design 8.3): out to the nearest corner of the channels of the region she is in, along
+ * the channels (open water by the chart's promise) to the corner of the island's region nearest her, then in
+ * to the island. Straight in when she is already in its region.
+ */
+export function channelRoute(from: SeaPos, to: RegionId): SeaPos[] {
+  const mid = middleOf(to);
+  const r0 = regionAt(from);
+  if (r0 === null || r0 === to) return [mid];
+  const corners = (id: RegionId): SeaPos[] => {
+    const c = cornerOf(id);
+    return [c, { sx: c.sx + REGION, sz: c.sz }, { sx: c.sx, sz: c.sz + REGION }, { sx: c.sx + REGION, sz: c.sz + REGION }];
+  };
+  const dist = (a: SeaPos, b: SeaPos): number => Math.hypot(a.sx - b.sx, a.sz - b.sz);
+  const pick = (list: SeaPos[], score: (p: SeaPos) => number): SeaPos => list.reduce((a, b) => (score(b) < score(a) ? b : a));
+  const c0 = pick(corners(r0), (p) => dist(from, p) + dist(p, mid));
+  const c1 = pick(corners(to), (p) => dist(c0, p) + dist(p, mid) * 0.5);
+  const way: SeaPos[] = [c0];
+  // Along the channels: across, then down (each leg follows one channel).
+  if (c0.sx !== c1.sx && c0.sz !== c1.sz) way.push({ sx: c1.sx, sz: c0.sz });
+  if (c0.sx !== c1.sx || c0.sz !== c1.sz) way.push(c1);
+  way.push(mid);
+  return way;
+}
+
 /** Writes into the empire's state (the ledger's record): see the header. */
 const mutable = (s: Readonly<EmpireState>): EmpireState => s as EmpireState;
 
@@ -138,6 +164,8 @@ export function createVoyage(session: VoyageSession): Voyage {
   let atHelm = false;
   let course: RegionId | null = null;
   let courseTo: SeaPos | null = null;
+  /** "Sail there"'s way: corners of the channels (always open water), then the island. */
+  let waypoints: SeaPos[] = [];
   let holding = 0;
   let unfit = false;
   let lastRegion: RegionId | null = null;
@@ -342,6 +370,9 @@ export function createVoyage(session: VoyageSession): Voyage {
     get course() {
       return course;
     },
+    get way() {
+      return waypoints;
+    },
     get held() {
       return holding;
     },
@@ -354,6 +385,12 @@ export function createVoyage(session: VoyageSession): Voyage {
     },
     takeHelm(on) {
       atHelm = on;
+      // Taking the helm ends "Sail there": she is yours to steer.
+      if (on) {
+        course = null;
+        courseTo = null;
+        waypoints = [];
+      }
       v.steer = 0;
       if (on && boat && boat.sail === 0 && !course) boat.sail = 1;
     },
@@ -367,6 +404,7 @@ export function createVoyage(session: VoyageSession): Voyage {
       course = region;
       // Aim at the island's middle; she stops off its shore, where the Land button is.
       courseTo = middleOf(region);
+      waypoints = channelRoute(boat.pos, region);
       boat.sail = 2;
       return true;
     },
@@ -439,15 +477,20 @@ export function createVoyage(session: VoyageSession): Voyage {
         emit('unfit', unfit);
       }
       if (course !== null && courseTo) {
-        // Taking the helm ends "Sail there" (the helm job clears the course when it starts).
-        const steer = steerToward(boat, courseTo, solid);
-        holding = stepBoat(boat, ship.kind, { steer }, wind(), solid, dt, { fit, auto: true });
+        // Along the channels to the island, slowing at each corner to make the turn.
+        while (waypoints.length > 1 && Math.hypot(waypoints[0]!.sx - boat.pos.sx, waypoints[0]!.sz - boat.pos.sz) < 5) waypoints.shift();
+        const next = waypoints[0] ?? courseTo;
+        const d = Math.hypot(next.sx - boat.pos.sx, next.sz - boat.pos.sz);
+        const cap = waypoints.length > 1 ? 4 + d * 1.2 : Infinity;
+        const steer = steerToward(boat, next, solid);
+        holding = stepBoat(boat, ship.kind, { steer }, wind(), solid, dt, { fit, auto: true, cap });
         const there = regionAt(boat.pos) === course && landing() !== null && (holding > 0.95 || Math.hypot(boat.pos.sx - courseTo.sx, boat.pos.sz - courseTo.sz) < 16);
         if (there) {
           boat.sail = 0;
           boat.speed = Math.min(boat.speed, 2);
           course = null;
           courseTo = null;
+          waypoints = [];
           emit('arrived', true);
         }
       } else if (atHelm) {

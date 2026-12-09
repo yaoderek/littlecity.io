@@ -160,12 +160,14 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   float ring1 = band(sd - 0.1 - 0.035 * sin(uTime * 1.1), rw);
   float ring2 = band(sd - 0.34 - 0.06 * sin(uTime * 1.1 + 1.4), 0.014) * step(0.42, n2p(wxz * 2.5 + uTime * 0.2, 600.0)) * fade(0.12) * (1.0 - inRiver);
   c = mix(c, uFoam, clamp(ring1 * 0.95 + ring2 * 0.7, 0.0, 1.0));
-  // The traders' lanes: a dashed pencil line down the middle of each channel, seen from near enough.
+  // The traders' lanes: a dashed pencil line down the middle of each channel, seen from the builder's view.
+#ifndef PERSP
   {
-    float lane = 1.0 - smoothstep(0.0, max(0.05, 0.9 / PX), abs(dch - 0.0));
-    float dash = step(0.45, fract((rd.x < rd.y ? wxz.y : wxz.x) * 0.5));
-    pen = max(pen, lane * dash * 0.18 * fade(0.5) * (1.0 - inRiver));
+    float lane = 1.0 - smoothstep(0.0, max(0.05, 0.9 / PX), dch);
+    float dash = step(0.6, fract((rd.x < rd.y ? wxz.y : wxz.x) / 3.0));
+    pen = max(pen, lane * dash * 0.16 * fade(0.6) * (1.0 - inRiver));
   }
+#endif
   if (uSeasonOn > 0.5) c = seasonWater(c, sd, riv, pat == 11 && vW.y > uSeaY + 0.05, pen);
   c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd));
   // Regions not inked lie in mist: the water pales into the paper, in slow drifting banks.

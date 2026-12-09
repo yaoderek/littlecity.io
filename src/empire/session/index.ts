@@ -25,6 +25,9 @@ import { gxOf, gzOf, makeChart, regionAt as chartRegionAt, regionNatural } from 
 import { newRegionState } from '../state';
 import { attachEmpire } from '../stage';
 import type { EmpireAsk } from './mode';
+import { crowdOf } from '@/life/doors/table';
+import { carryPeople } from '@/life/people/carry';
+import type { Crowd } from '@/life/people/crowd';
 import { createAwake } from './awake';
 import { freeBuildCopy } from './copy';
 import { createEmpire, grantRank, newEmpireState, openEmpireStore, readOnly as isReadOnly } from './ledger';
@@ -119,8 +122,11 @@ export interface SessionHost {
   view: TownView;
   /** The town being played (src/app/game.ts). */
   game: { readonly world: World; readonly terrain: Terrain; readonly shape: ShapePlan; forget(): void };
-  /** main.ts's open(next): the town becomes this one (signals, life and the game start over on it), on its plans when they are ready. */
-  open(start: { world: World; terrain: Terrain; plans?: ReadyPlans }): void;
+  /**
+   * main.ts's open(next): the town becomes this one (signals, life and the game start over on it), on its
+   * plans when they are ready. `between` runs once the old town's life is gone, before the new one is shown.
+   */
+  open(start: { world: World; terrain: Terrain; plans?: ReadyPlans }, between?: () => void): void;
   /** The resolve options main.ts opens every town with (the density asked for): neighbours are resolved with the same. */
   resolve?: ResolveOptions;
   /** A desktop keeps the region left last awake; a phone does not (design 9.5). Default: true. */
@@ -175,7 +181,7 @@ export interface SessionDriver extends EmpireSession {
   /** Names a region (design 8.3: a settled island): its RegionState.name, saved. An empty name gives back the chart's. */
   rename(id: RegionId, name: string): void;
   /** Numbers for tests and the console: the last change of focus (ms), the regions held, the regions awake, the session's own work last frame (ms). */
-  readonly debug: { focusMs: number; held: number; awake: readonly RegionId[]; frameMs: number; seaOpen: boolean };
+  readonly debug: { focusMs: number; held: number; awake: readonly RegionId[]; frameMs: number; seaOpen: boolean; awakePeople(id: RegionId): Crowd | null };
 }
 
 const cornerXZ = (id: RegionId): [number, number] => [gxOf(id) * REGION, gzOf(id) * REGION];
@@ -189,6 +195,8 @@ export function regionAt(p: SeaPos): RegionId | null {
 export const REVEAL_S = 4;
 /** On a phone, the regions held are worked on every this many frames. */
 const PHONE_STRIDE = 3;
+/** While the regions held are still being made, the view is told of them every this many frames. */
+const FEED_STRIDE = 8;
 
 export function createEmpireSession(host: SessionHost): SessionDriver {
   const { empire, chart } = host.boot;
@@ -215,7 +223,7 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
   /** An empire founded before this session began opens on the sea at once; one founded now plays the reveal. */
   const foundedAtStart = empire.state.founded !== undefined;
   let fedRegions = -1;
-  let fedInked: readonly RegionId[] | null = null;
+  let fedInked = '';
   let frameCount = 0;
   let focusMs = 0;
   let frameMs = 0;
@@ -251,19 +259,24 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
     const [cx, cz] = cornerXZ(empire.state.at);
     sea.open({ origin: [-cx, -cz], ...(reveal ? { reveal: REVEAL_S } : {}) });
     fedRegions = -1;
-    fedInked = null;
+    fedInked = '';
   };
 
-  /** Feeds the view's sea what changed: the regions held, the inked ones. */
-  const feed = (): void => {
+  /**
+   * Feeds the view's sea what changed: the regions held (while they are still being made, every few
+   * frames, not after each one), the inked ones (pushed in place by whoever inks: their count says).
+   */
+  const feed = (busy = false): void => {
     if (!sea || !seaOpen) return;
-    if (regions.version !== fedRegions) {
+    if (regions.version !== fedRegions && (!busy || frameCount % FEED_STRIDE === 0)) {
       fedRegions = regions.version;
       sea.setRegions(regions.sea(empire.state.at));
     }
-    if (empire.state.inked !== fedInked) {
-      fedInked = empire.state.inked;
-      sea.setInked(new Set(empire.state.inked));
+    const inked = empire.state.inked;
+    const key = `${inked.length}|${inked[inked.length - 1] ?? ''}`;
+    if (key !== fedInked) {
+      fedInked = key;
+      sea.setInked(new Set(inked));
     }
   };
 
@@ -296,29 +309,35 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
       const leavingSeed = host.game.world.seed;
       const next = regions.get(id);
       const plans = regions.plansNow(id);
+      // The people: the focus's own go on in the region left; an awake region's come back with the focus.
+      const leavingPeople = crowdOf(view.stage);
+      carryPeople(view.stage, awake.crowd(id));
       empire.bank();
       empire.focus(id);
       const [fx, fz] = cornerXZ(from);
       const [tx, tz] = cornerXZ(id);
       const delta: [number, number] = [tx - fx, tz - fz];
-      if (sea && seaOpen) sea.refocus(delta);
-      else {
-        const c = view.getCamera();
-        view.setCamera({ target: [c.target[0] - delta[0], c.target[1], c.target[2] - delta[1]] });
-      }
-      // Moved there from afar (not by the camera crossing over): the builder's view goes to the region too,
-      // or it would follow the camera straight back.
-      if (!view.getEyeCamera()) {
-        const c = view.getCamera();
-        if (!(c.target[0] >= 0 && c.target[2] >= 0 && c.target[0] < REGION && c.target[2] < REGION)) view.setCamera({ target: [REGION / 2, c.target[1], REGION / 2] });
-      }
       awake.focused(id);
       lastShape = plans?.shape ?? host.game.shape;
       lastDressing = null;
-      host.open({ world: next.world, terrain: next.terrain, ...(plans ? { plans } : {}) });
+      // The old town's life is gone first (what it does as it goes, a bird flying off, still has its town),
+      // then everything moves by the difference and the new town is shown on the drawing the sea held.
+      host.open({ world: next.world, terrain: next.terrain, ...(plans ? { plans } : {}) }, () => {
+        if (sea && seaOpen) sea.refocus(delta);
+        else {
+          const c = view.getCamera();
+          view.setCamera({ target: [c.target[0] - delta[0], c.target[1], c.target[2] - delta[1]] });
+        }
+        // Moved there from afar (not by the camera crossing over): the builder's view goes to the region too,
+        // or it would follow the camera straight back.
+        if (!view.getEyeCamera()) {
+          const c = view.getCamera();
+          if (!(c.target[0] >= 0 && c.target[2] >= 0 && c.target[0] < REGION && c.target[2] < REGION)) view.setCamera({ target: [REGION / 2, c.target[1], REGION / 2] });
+        }
+      });
       lastShape = host.game.shape;
       // The region left stays awake on its own stage (a desktop), or its people go indoors (a phone).
-      awake.left(from, sea && seaOpen ? sea.stageFor(from) : null, leaving, leavingSeed, calendar());
+      awake.left(from, sea && seaOpen ? sea.stageFor(from) : null, leaving, leavingSeed, calendar(), leavingPeople);
       fedRegions = -1;
       feed();
       focusMs = performance.now() - t0;
@@ -399,7 +418,7 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
       return ok ? t('{town} is in My towns now, to build on in Free build.', { town: name }) : t('My towns cannot be written just now.');
     },
     get debug() {
-      return { focusMs, held: regions.size, awake: awake.regions, frameMs, seaOpen };
+      return { focusMs, held: regions.size, awake: awake.regions, frameMs, seaOpen, awakePeople: (id: RegionId) => awake.crowd(id) };
     },
     shown(shape) {
       lastShape = shape;
@@ -419,8 +438,8 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
       if (sea) {
         if (!seaOpen && empire.state.founded !== undefined) openSea(!foundedAtStart);
         // One piece of the neighbours' work a frame at most (fewer on a phone), nearest first.
-        if ((desktop || frameCount % PHONE_STRIDE === 0) && regions.step(empire.state.at)) frameMs = performance.now() - t0;
-        feed();
+        const busy = (desktop || frameCount % PHONE_STRIDE === 0) && regions.step(empire.state.at);
+        feed(busy);
         follow();
       }
       frameCount++;
