@@ -271,6 +271,24 @@ const scenarios = {
   /** 1: down to the ground and into buildings on a built town. */
   async collide() {
     const { page, errors } = await open(TOWN_Q);
+    // A few houses two storeys tall, a tower and a windmill on the island, as a player builds them.
+    const built = await page.evaluate(() => {
+      const lc = window.__lc, t = lc.terrain();
+      let n = 0;
+      const kinds = ['house', 'house', 'tower', 'house', 'windmill', 'house'];
+      for (let z = 14; z < 34 && n < kinds.length; z += 5)
+        for (let x = 14; x < 34 && n < kinds.length; x += 5) {
+          const h = t.height[x + z * 48] ?? 0;
+          if (h <= 0) continue;
+          const kind = kinds[n];
+          let ok = false;
+          for (let y = h; y < h + (kind === 'windmill' ? 1 : 2); y++) ok = lc.edit({ type: 'placeBlock', cell: x | (z << 6) | (y << 12), kind, color: 0, from: null }) || ok;
+          if (ok) n++;
+        }
+      return n;
+    });
+    if (built < 3) fail('collide', `only ${built} buildings could be built to fly into`);
+    await page.waitForTimeout(2500);
     await takeOff(page, 'collide');
     await maxSpeed(page);
     // Straight down, looking down, at full speed.
