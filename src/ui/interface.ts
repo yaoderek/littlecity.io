@@ -11,6 +11,7 @@
 // whether an edit is legal: it asks (game.edit → canApply) and shows the
 // refusal. The view is used only through TownView.
 
+import { fishPage } from '@/empire/jobs/almanac';
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
 import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
@@ -696,7 +697,8 @@ export function createInterface(host: InterfaceHost): Interface {
     // Default: on.
   }
 
-  const guide = createGuide({ shape: () => game.shape, built: () => collector.built });
+  // EMPIRE-REQUEST(jobs): in Empire the almanac ends with the Fish page (src/empire/jobs/almanac.ts).
+  const guide = createGuide({ shape: () => game.shape, built: () => collector.built, extra: () => (host.empire ? fishPage(host.empire) : null) });
 
   // ── the collection and the unlock moment (./unlock.ts) ─────────────────
   const page = address;

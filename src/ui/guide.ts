@@ -34,6 +34,9 @@ export interface GuideHost {
   shape(): ShapePlan;
   /** The entries the player has built by hand, ever (src/ui/unlock.ts). Without it, nothing is stamped. */
   built?(): ReadonlySet<string>;
+  // EMPIRE-REQUEST(jobs): Empire's Fish page (src/empire/jobs/almanac.ts), at the end, read afresh each
+  // time the almanac opens; null (Free build) shows nothing.
+  extra?(): HTMLElement | null;
 }
 
 export interface Guide {
@@ -150,6 +153,9 @@ export function createGuide(host: GuideHost): Guide {
 
   // Mischief (design section 13b): what each of its tools does.
   scroller.append(mischiefGuideSection());
+  // EMPIRE-REQUEST(jobs): a page of Empire's own (the Fish page), put in each time the almanac opens.
+  const extra = el('div', { class: 'lc-guide-extra', attrs: { 'data-ui': 'guide-extra' } });
+  scroller.append(extra);
 
   // ── the ticks ───────────────────────────────────────────────────────────
   let town: TownContents | null = null;
@@ -202,6 +208,8 @@ export function createGuide(host: GuideHost): Guide {
     open() {
       if (api.isOpen) return;
       track('guide_opened');
+      const page = host.extra?.() ?? null;
+      extra.replaceChildren(...(page ? [page] : []));
       panel.removeAttribute('hidden');
       panel.parentElement?.classList.add('lc-guide-open');
       panel.style.translate = '';

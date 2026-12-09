@@ -164,3 +164,10 @@
     bottom: calc(150px + env(safe-area-inset-bottom));
   }
 }
+
+/* The Fish page at the end of the almanac (src/ui/guide.ts, Empire only). */
+.lc-guide-extra:not(:empty) {
+  padding: 14px 16px 22px;
+  border-top: 1.4px dashed var(--lc-ink);
+  margin-top: 8px;
+}
