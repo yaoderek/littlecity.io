@@ -523,18 +523,20 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
     if (next >= RAID.fromRank && s.raids.nextAt === Infinity) s.raids.nextAt = firstRaidAt(play);
   }
 
-  // ── raids: the player repels two in three (cannons, the hand, the town's people); from the others half the sacks are tapped back ──
+  // ── raids: the player repels every other one (nothing lost, a prize); from the others six looters'
+  // sacks of the treasury (raids.ts's sums) get away. Purses are left out: the model taps them often. ──
   function raid(): void {
     if (s.rank < RAID.fromRank || play < s.raids.nextAt) return;
-    let limit = raidLimit(s.coins);
+    const sighted = s.coins;
+    let limit = raidLimit(sighted);
     let taken = 0;
-    const repel = raidCount % 3 !== 2;
-    for (let i = 0; i < 4; i++) {
-      const sack = sackFromTreasury(s.coins - taken, limit);
+    const repel = raidCount % 2 === 0;
+    for (let i = 0; i < 6; i++) {
+      const sack = sackFromTreasury(sighted, s.coins - taken, limit);
       limit -= sack;
       taken += sack;
     }
-    const delta = repel ? repelledPrize(seed, raidCount, s.rank, []).coins : -Math.round(taken / 2);
+    const delta = repel ? repelledPrize(seed, raidCount, s.rank, []).coins : -taken;
     s.coins += delta;
     income.raids! += delta;
     raidCount++;

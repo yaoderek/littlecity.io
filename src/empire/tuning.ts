@@ -15,8 +15,8 @@
 //   Prices: Blocks 5 → 12 (what slows the grinder: every home costs more than the hour it takes to earn
 //     it at the counter); Flag 600 → 20 000, about a day of a City's income for a player who comes
 //     back three times a day (21 500–23 000 a day in the model).
-//   Ships: cog keel 400 → 10 000 and cargo 8 → 20, so a trader on a home-waters route earns its keel
-//     back in 2.0–2.9 days (three sittings a day); galleon keel 1 200 → 80 000 and cargo 20 → 50: the
+//   Ships: cog keel 400 → 8 000 and cargo 8 → 16 (was 10 000 and 20 before raids took real sacks), so a
+//     trader on a home-waters route earns its keel back in 2.1–2.9 days (three sittings a day); galleon keel 1 200 → 80 000 and cargo 20 → 50: the
 //     galleon Capital needs is the week's big purchase.
 //   Ranks: Town 80 → 95 people (so a once-a-day player reaches it on day 2, not in the first sitting).
 //     Capital is the design's corrected rule (600 people on all islands, three colonies villages in their
@@ -24,7 +24,11 @@
 //   Requests (from the first tuning, kept): rewards by rank 30/50/90/100/120/140 coins and 6/8/12/10/10/10
 //     Blocks; a new one 240 s after one is paid; "fill a purse" asks for half an hour of that kind.
 //
-// Times with these numbers, seeds 1–8 (minutes or hours of play; days counted from 1):
+// Raids (third pass): sacks of 4% of the treasury at sighting (15 to 400), purses only from 20 coins; the
+// model players repel every other raid. With these, seeds 1–8: three a day City 2.8–3.8 h (day 2.6–3.5),
+// Capital day 9.5–10.3; once a day City day 6.5–9.5, Capital day 25.5–29.5. A player never away cannot
+// save past ~3 000 coins against a looted raid every ~50 minutes, so never reaches the cog's 8 000.
+// Times before raids took real sacks (minutes or hours of play; days counted from 1):
 //   three a day:  Hamlet 5–5.5 min, Village 16–17, Town 31–35 (day 1), City 3.0–3.6 h (day 3.0–3.3),
 //                 Capital day 8.6–9.3 (11.5–12.5 h of play). After Town, purses (with chests) bring
 //                 6–9× what play does.
@@ -225,12 +229,12 @@ export const RAID = {
   /** Seconds of warning; with a sound lighthouse. */
   warning: 15,
   warningLighthouse: 75,
-  /** A sack from a purse: all of it, to this many. */
-  sackPurseMax: 40,
-  /** A sack from the treasury: this share of coins held, at least, at most. */
-  sackShare: 0.05,
-  sackMin: 10,
-  sackMax: 200,
+  /** A sack from a purse: all of it; a looter goes only for purses holding at least this many coins. */
+  sackPurseMin: 20,
+  /** A sack from the treasury: this share of the coins held when the raid was sighted, at least, at most. */
+  sackShare: 0.04,
+  sackMin: 15,
+  sackMax: 400,
   /** One raid takes at most this share of the coins held when it was sighted (plus purses). */
   limitShare: 0.3,
   /** Hits to sink the longship, by rank (below Village counts as Village). */
@@ -255,7 +259,7 @@ export const LIGHTNING = { charges: 3, /** Play seconds for one charge to come b
 
 export const SHIPS: Record<ShipKind, { speed: number; keel: number; buildMs: number; slip: number; cargo: number }> = {
   skiff: { speed: 5, keel: 0, buildMs: 0, slip: 0, cargo: 0 },
-  cog: { speed: 8, keel: 10000, buildMs: 30 * 60_000, slip: 6, cargo: 20 },
+  cog: { speed: 8, keel: 8000, buildMs: 30 * 60_000, slip: 6, cargo: 16 },
   galleon: { speed: 11, keel: 80000, buildMs: 3 * HOUR_MS, slip: 8, cargo: 50 },
 };
 export const TRADE = {

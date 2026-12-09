@@ -26,15 +26,24 @@ export function raidLimit(coins: number): number {
   return Math.floor(Math.max(0, coins) * RAID.limitShare);
 }
 
-/** A looter's sack from a purse: all of it, to the most a sack holds. */
+/** A looter's sack from a purse: all of it, if it holds enough to be worth the trip (else 0: he goes elsewhere). */
 export function sackFromPurse(amount: number): number {
-  return Math.floor(Math.min(Math.max(0, amount), RAID.sackPurseMax));
+  const a = Math.floor(Math.max(0, amount));
+  return a >= RAID.sackPurseMin ? a : 0;
 }
 
-/** A looter's sack from the treasury, within what the raid has left of its limit, and never more than is held. */
-export function sackFromTreasury(coins: number, limitLeft: number): number {
-  const want = Math.min(RAID.sackMax, Math.max(RAID.sackMin, Math.floor(coins * RAID.sackShare)));
-  return Math.max(0, Math.min(want, Math.floor(limitLeft), Math.floor(coins)));
+/** A purse is worth a looter's trip. */
+export function purseWorthLooting(amount: number): boolean {
+  return amount >= RAID.sackPurseMin;
+}
+
+/**
+ * A looter's sack from the treasury: a share of the coins held when the raid was sighted (at least
+ * sackMin, at most sackMax), within what the raid has left of its limit, and never more than is held now.
+ */
+export function sackFromTreasury(sighted: number, held: number, limitLeft: number): number {
+  const want = Math.min(RAID.sackMax, Math.max(RAID.sackMin, Math.floor(Math.max(0, sighted) * RAID.sackShare)));
+  return Math.max(0, Math.min(want, Math.floor(limitLeft), Math.floor(held)));
 }
 
 /** A repelled raid's prize: coins × the rank's number (Landing as one), and one time in four a piece. */

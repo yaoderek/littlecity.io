@@ -1,7 +1,7 @@
 // A raid for real gold (Little Empire, design 6.6; docs/empire/CONTRACTS.md 3.4). Free build's raids
 // never have one of these: `raid.gold` is null there and nothing in raid.ts changes.
 //
-//   the loot     each looter's trip fills a sack: from the nearest purse with coins in it (he goes to
+//   the loot     each looter's trip fills a sack: from the nearest purse worth it (he goes to
 //                where it lies and grabs it), else from the treasury (he kicks in the town hall's door,
 //                or the biggest house's). `raid.take()` says how much is in it.
 //   the sacks    a sack is a thing in the world. Carried, it glints. Dropped where its raider is beaten,
@@ -19,6 +19,7 @@
 
 import { CELL_H, key, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { EmpireStage, RaidTerms } from '@/empire/api';
+import { purseWorthLooting } from '@/empire/raids';
 import type { LifeStage } from '../api';
 import type { Person } from '../people/crowd';
 import type { Board, PlanStep } from '../town/board';
@@ -93,7 +94,8 @@ export class RaidGold {
     // The nearest purse with coins in it, that he can walk to.
     let best: { key: string; at: CellKey; d: number } | null = null;
     for (const q of e.purses()) {
-      if (q.amount <= 0) continue;
+      // EMPIRE-REQUEST(ledger): a looter goes only for a purse worth the trip (raid.take gives 0 for less).
+      if (!purseWorthLooting(q.amount)) continue;
       const cell = walkableNear(board, q.at);
       if (cell === null) continue;
       const d = board.dist(cell, p.cell);

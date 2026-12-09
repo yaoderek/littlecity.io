@@ -65,3 +65,15 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
   and **`galleon`** (0/1: a galleon of the player's launched). They need lines in `needWords`.
 - `RegionState.village?: { chapel, shop, wheat }` (optional, added by the Ledger): what the island held when
   it was last the focus; `villageOf(people, village)` in `rank.ts` is the test.
+
+## Raids for real (after the first `&raid=now`)
+
+- **To the town owner:** a looter goes only for purses worth the trip. `raid.take(key)` gives 0 for a purse
+  holding under `RAID.sackPurseMin` (20) coins and the whole purse otherwise; `purseWorthLooting(amount)`
+  in `src/empire/raids.ts` is the test. I made the smallest change in `src/life/raid/gold.ts` (the purse
+  loop skips purses not worth it), marked `EMPIRE-REQUEST(ledger)`; take it over as you like.
+  A treasury sack is 4% of the coins held when the raid was sighted (15 to 400), and the raid stops at 30%.
+- **To the pieces owner:** `gate.allows` returns a Flag's `placeBlock` with `color` set to `state.colour`
+  (the first house block the player placed) once there is one.
+- **To the session owner:** `empire.debugRaidNow()` (on `EmpireExtras`, debug only, for `&raid=now`): a raid
+  is due at once, the three minutes after arriving skipped. The rank must still be Village or more.

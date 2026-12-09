@@ -108,6 +108,8 @@ export interface EmpireExtras {
   mow(field: string, coins: number, at?: CellKey | null): number;
   /** A fish landed: recorded in the empire's fish book and paid (halved after ten in one day). Returns the coins paid. */
   landFish(kind: string, cm: number, worth: number, at?: CellKey | null): number;
+  /** DEBUG ONLY (the session's `&raid=now`): a raid is due at once, without the wait after arriving on an island. */
+  debugRaidNow(): void;
   /** What is left of every stock (the tray reads one at a time through gate.left). */
   leftAll(): Readonly<Record<StockId, number>>;
 }
@@ -138,6 +140,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   // ── a raid under way ──
   let raidOn = false;
   let raidLimitLeft = 0;
+  let raidSighted = 0;
   let raidLost = 0;
 
   const listeners = new Map<string, Set<Listener>>();
@@ -287,6 +290,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
         refusal = r;
         break;
       }
+      // A Flag flies the empire's colour (design 7): the colour of the first house block placed.
+      if (edit.type === 'placeBlock' && (edit.kind as string) === 'flag' && s.colour >= 0) edit = { ...edit, color: s.colour };
       out.push(edit);
     }
     if (out.length === 0) return { ok: false, refusal: refusal ?? { why: 'stock', stock: 'blocks' } };
@@ -712,6 +717,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       raidOn = true;
       raidLost = 0;
       raidLimitLeft = raidLimit(s.coins);
+      raidSighted = s.coins;
       s.raids.held = 0;
       emit('history', null);
       return { hull: hullAt(s.rank), warning: appraisal?.lighthouse ? RAID.warningLighthouse : RAID.warning, limit: raidLimitLeft };
@@ -728,7 +734,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
         p.amount -= coins;
         emit('earners', null);
       } else {
-        coins = sackFromTreasury(s.coins, raidLimitLeft);
+        coins = sackFromTreasury(raidSighted, s.coins, raidLimitLeft);
         if (coins <= 0) return 0;
         raidLimitLeft -= coins;
         s.coins -= coins;
@@ -1002,6 +1008,10 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     snapshot,
     needs: () => (s.rank >= 5 ? [] : rankNeeds((s.rank + 1) as Rank, rankFacts())),
     jobOn: (on) => void (jobActive = on),
+    debugRaidNow: () => {
+      s.raids.nextAt = play;
+      arrived = -Infinity;
+    },
     mow,
     landFish,
     leftAll: () => leftAll(),
