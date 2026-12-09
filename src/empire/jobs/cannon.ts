@@ -32,7 +32,8 @@ export function cannonTarget(stage: LifeStage, cell: CellKey): CannonTarget | nu
 }
 
 /** Radians of turn and of rise per CSS pixel dragged; radians a second with keys or the stick. */
-export const AIM = { turnPerPx: 0.0045, risePerPx: 0.003, turnKeys: 1.1, riseKeys: 0.5, minRise: 0.03, maxRise: 0.75 } as const;
+/** minRise below 0: the barrel can be run down, so a longship beached a few squares off is not under the shot (the flattest shot otherwise falls six squares out). */
+export const AIM = { turnPerPx: 0.0045, risePerPx: 0.003, turnKeys: 1.1, riseKeys: 0.5, minRise: -0.3, maxRise: 0.75 } as const;
 
 /** How far behind the gun's middle the eye sits, how far over the muzzle, and to its right. */
 const BACK = 1.5;

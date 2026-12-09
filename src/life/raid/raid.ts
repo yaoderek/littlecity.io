@@ -1235,6 +1235,8 @@ export class Raid {
       if (p.mode === 'walk' && p.walk && p.walk[p.at]!.kind !== 'move') continue;
       for (const q of board.crowd.people) {
         if (q.raider || q.child || !q.visible || q.scuffle || q.leaving || (q.mode !== 'walk' && q.mode !== 'linger')) continue;
+        // A gunner at (or running to) a cannon (Empire only) stays at the gun: it is the town's fight.
+        if ((q.goal?.errand?.tag ?? '').startsWith('cannon:') || board.plans.get(q)?.chain.id === 'cannon') continue;
         const guard = q.work?.job === 'guard';
         // The bold: a guard, or one in five of the rest.
         if (!guard && rand(q.seed, 'bold') > 0.2) continue;

@@ -192,7 +192,8 @@ export class CannonBattery implements Battery {
     const g = this.guns.get(cell);
     if (!g || !g.held) return;
     g.heading = heading;
-    g.elevation = Math.max(0, Math.min(0.8, elevation));
+    // Down to −0.3 (run down at a ship close under the gun) and up to 0.8.
+    g.elevation = Math.max(-0.3, Math.min(0.8, elevation));
   }
 
   fire(cell: CellKey): boolean {
@@ -634,7 +635,10 @@ export class CannonBattery implements Battery {
       let landed = false;
       if (b.aimed) {
         aimedAt(b.gun.gun, b.aimed.heading, b.aimed.elevation, b.t, this.p);
-        if (this.p[1] <= this.groundAt(this.p[0], this.p[2]) || b.t > 6) landed = true;
+        // The gun's own square is not ground to its ball (the muzzle starts inside it: the cannon block,
+        // and the tower or wall it may stand on, would stop every shot at the muzzle).
+        const own = Math.floor(this.p[0]) === keyX(b.gun.gun.cell) && Math.floor(this.p[2]) === keyZ(b.gun.gun.cell);
+        if ((!own && this.p[1] <= this.groundAt(this.p[0], this.p[2])) || this.p[1] < SEA_Y - 0.5 || b.t > 6) landed = true;
       } else {
         const k = Math.min(1, b.t / b.dur);
         // A hit follows its ship as it comes down.
