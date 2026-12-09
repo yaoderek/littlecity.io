@@ -146,3 +146,13 @@
   gap: 8px;
   margin-top: 6px;
 }
+/* A phone held upright: the top bar's pills sit where the card would; it goes under them. */
+@media (max-width: 560px) {
+  .lc-sea-found,
+  .lc-sea-took {
+    top: calc(116px + env(safe-area-inset-top));
+  }
+  .lc-sea-found:not([hidden]) ~ .lc-sea-took {
+    top: calc(176px + env(safe-area-inset-top));
+  }
+}
