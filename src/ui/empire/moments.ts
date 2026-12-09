@@ -1,0 +1,109 @@
+// The interface's part in Empire's moments. Owner: Interface.
+//
+//   the rank        a few words over the town, as the unlock moment's: "Hamlet!", "The gift ship is on its
+//                   way" (the festival on the square and the gift ship are the town owner's)
+//   the keel        a price tag where the empty slip was tapped (design 8.2): lay a cog keel, a galleon keel
+//   a new island    one line to name it, prefilled with the chart's name (design 8.3), at the top
+//
+// None of them is a panel: the words fade by themselves, the tag closes with any other tap.
+
+import type { EmpireStage, Rank } from '@/empire/api';
+import { t } from '@/i18n';
+import { el } from '../dom';
+import { COIN, coins } from './counts';
+import { SHIPS } from '@/empire/tuning';
+import { rankName } from './ranks';
+import './empire.css';
+
+/** How long the rank's words stay, ms (the unlock moment's animation, ui.css lc-unlock). */
+const WORDS_MS = 3400;
+
+/** "Hamlet!" and the line under it, floating over the middle of the town. */
+export function rankWords(layer: HTMLElement, rank: Rank): HTMLElement {
+  const node = el('div', { class: 'lc-unlock lc-rank-words', attrs: { 'data-ui': 'rank-words', 'data-rank': String(rank), role: 'status' } }, [
+    el('strong', { text: t('{rank}!', { rank: rankName(rank) }) }),
+    el('span', { text: t('The gift ship is on its way') }),
+  ]);
+  node.addEventListener('animationend', () => node.remove());
+  window.setTimeout(() => node.remove(), WORDS_MS + 400);
+  layer.append(node);
+  return node;
+}
+
+export interface KeelTag {
+  readonly el: HTMLElement;
+  /** Opens the tag for a shipyard's slip at a point of the page (CSS pixels). */
+  open(yard: string, x: number, y: number): void;
+  close(): boolean;
+  readonly isOpen: boolean;
+}
+
+export function createKeelTag(stage: EmpireStage, opts: { laid?(kind: 'cog' | 'galleon', cost: number): void; short?(): void }): KeelTag {
+  const price = (kind: 'cog' | 'galleon'): number => SHIPS[kind].keel;
+  const tag = el('div', { class: 'lc-pop lc-price-tag lc-keel-tag', attrs: { 'data-ui': 'keel-tag', role: 'group', hidden: '' } });
+  const api: KeelTag = {
+    el: tag,
+    open(yard, x, y) {
+      const row = (kind: 'cog' | 'galleon'): HTMLElement =>
+        el('button', {
+          class: 'lc-text-btn lc-buy',
+          attrs: { type: 'button', 'data-ui': `keel-${kind}`, 'aria-disabled': String(stage.state.coins < price(kind)) },
+          html: `<span>${kind === 'cog' ? t('Lay a cog’s keel') : t('Lay a galleon’s keel')}</span><span class="lc-buy-cost">${COIN}${coins(price(kind))}</span>`,
+          on: {
+            click: (e) => {
+              e.stopPropagation();
+              if (stage.layKeel(yard, kind)) {
+                opts.laid?.(kind, price(kind));
+                api.close();
+                return;
+              }
+              const me = e.currentTarget as HTMLElement;
+              me.classList.remove('lc-shake');
+              void me.offsetWidth;
+              me.classList.add('lc-shake');
+              opts.short?.();
+            },
+          },
+        });
+      tag.replaceChildren(el('div', { class: 'lc-tag-name', text: t('The slip') }), row('cog'), row('galleon'));
+      tag.removeAttribute('hidden');
+      const w = tag.offsetWidth, h = tag.offsetHeight;
+      const left = Math.min(Math.max(6, x - w / 2), window.innerWidth - w - 6);
+      const top = Math.max(6, y - h - 14);
+      tag.style.left = `${Math.round(left)}px`;
+      tag.style.top = `${Math.round(top)}px`;
+      tag.style.setProperty('--lc-tag-arrow', `${Math.round(x - left)}px`);
+    },
+    close() {
+      if (tag.hasAttribute('hidden')) return false;
+      tag.setAttribute('hidden', '');
+      return true;
+    },
+    get isOpen() {
+      return !tag.hasAttribute('hidden');
+    },
+  };
+  return api;
+}
+
+/** One line to name a newly settled island; `named` hears the name (blank: the chart's stays). */
+export function nameIsland(layer: HTMLElement, chartName: string, named: (name: string) => void): HTMLElement {
+  const input = el('input', { attrs: { type: 'text', maxlength: '32', value: t(chartName), 'aria-label': t('Name this island'), 'data-ui': 'island-name' } });
+  const done = (): void => {
+    const name = input.value.trim();
+    node.remove();
+    if (name) named(name);
+  };
+  const node = el('form', { class: 'lc-card lc-banner lc-name-island', attrs: { 'data-ui': 'name-island' } }, [
+    el('span', { text: t('A new island of yours! Name it:') }),
+    input,
+    el('button', { class: 'lc-text-btn lc-primary', text: t('Done'), attrs: { type: 'submit' } }),
+  ]);
+  node.addEventListener('submit', (e) => {
+    e.preventDefault();
+    done();
+  });
+  layer.append(node);
+  input.select();
+  return node;
+}
