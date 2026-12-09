@@ -32,10 +32,20 @@ const NEED_ENTRY: Partial<Record<string, string>> = {
   'market-cross': 'market-cross',
 };
 
+/**
+ * Lines that name the pieces as Empire's tray does, where the almanac's own would mislead: a wheat field is
+ * Garden by a Mill, and Empire's tray has a Pitch beside the Garden that a player asked for "a field" took.
+ */
+const empireHow = (): Partial<Record<string, string>> => ({
+  'wheat-field': t('Lay four or more Garden squares in one patch, within two squares of a Mill.'),
+});
+
 /** The almanac's own line on how to get a building (already in every language), or null. */
 export function howOf(entryId: string | null): string | null {
   const e = entryId ? ENTRIES.find((x) => x.id === entryId) : undefined;
   if (!e) return null;
+  const own = empireHow()[e.id];
+  if (own) return own;
   // Two House blocks put side by side stay two houses (each its own colour): a recipe with a house longer than
   // one block says how to grow one (Derek, 2026-12-09: teach it, do not change the rule).
   return longHouse(e) ? `${t(e.how)} ${wallLine()}` : t(e.how);

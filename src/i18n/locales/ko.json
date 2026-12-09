@@ -1313,5 +1313,8 @@
   "Hill town": "언덕 마을",
   "Garden town": "정원 마을",
   "This empire is open in another tab. What you do here is not kept.": "이 제국은 다른 탭에서 열려 있어요. 여기서 하는 일은 저장되지 않아요.",
-  "Open it here": "여기서 열기"
+  "Open it here": "여기서 열기",
+  "Pitch": "운동장",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "놀이용 운동장: 모양에 따라 경기장이 정해집니다. 밀은 풍차 옆 정원 칸에서 자랍니다.",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "풍차에서 2칸 안에 정원 4칸 이상을 한 덩어리로 놓으세요."
 }

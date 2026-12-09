@@ -29,7 +29,7 @@ export const coins = (n: number): string => (n > -1000 && n < 1000 ? String(Math
 
 /** The name of a stock as the player knows it: Blocks, or its piece's name on the tray. */
 export function stockName(stock: StockId): string {
-  return stock === 'blocks' ? t('Blocks') : trayItem(stock as ItemId).label;
+  return stock === 'blocks' ? t('Blocks') : trayItem(stock as ItemId, true).label;
 }
 
 /** The picture of a stock: the Auto block for Blocks, otherwise its piece's tray icon. */

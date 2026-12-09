@@ -1313,5 +1313,8 @@
   "Hill town": "山丘小镇",
   "Garden town": "花园小镇",
   "This empire is open in another tab. What you do here is not kept.": "这个帝国已在另一个标签页中打开。你在这里做的不会被保存。",
-  "Open it here": "在这里打开"
+  "Open it here": "在这里打开",
+  "Pitch": "运动场",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "玩耍的运动场：形状决定它是什么球场。小麦长在风车旁的花园格子上。",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "在风车两格以内铺花园，至少四格连成一片。"
 }

@@ -1313,5 +1313,8 @@
   "Hill town": "丘の町",
   "Garden town": "庭の町",
   "This empire is open in another tab. What you do here is not kept.": "この帝国は別のタブで開かれています。ここでの操作は保存されません。",
-  "Open it here": "ここで開く"
+  "Open it here": "ここで開く",
+  "Pitch": "運動場",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "遊ぶための運動場：形でどんな競技場になるかが決まります。麦は風車のそばの庭のマスに育ちます。",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "風車から2マス以内に、庭を4マス以上ひとかたまりで置きます。"
 }
