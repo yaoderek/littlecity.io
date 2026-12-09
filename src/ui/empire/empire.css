@@ -112,6 +112,9 @@
   .lc-empire .lc-row:not(.lc-row-more) { -webkit-mask-image: none; mask-image: none; }
 }
 
+/* While a price tag is open, the length note over the stepper steps aside (on a phone they share the row). */
+.lc-empire:has(.lc-price-tag:not([hidden])) .lc-step-hint { visibility: hidden; }
+
 /* The price tag over a button (and the slip's): the swatch pop-up's paper, small. */
 .lc-price-tag {
   position: absolute;

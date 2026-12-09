@@ -397,6 +397,7 @@ export function createInterface(host: InterfaceHost): Interface {
     director: mischiefOf(view.stage),
     root,
     refuse: (reason) => refuse(reason, lastUse.x, lastUse.y),
+    empire: () => empireUi !== null,
   });
   const offMischief = mischiefOf(view.stage).on(() => api.sync());
   // The Hand (./hand.ts): picks up what is under a press, carries it, throws it.
@@ -1522,7 +1523,8 @@ export function createInterface(host: InterfaceHost): Interface {
         const gun = at && at.hit === 'block' && (game.world.blocks.get(at.cell)?.kind as string | undefined) === 'cannon' ? cannonTarget(view.stage, at.cell) : null;
         if (gun && host.jobs.start('cannon', gun)) return;
       }
-      if (empireUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
+      // (The Hand too: a tap that picked nothing up takes the sack or purse under it.)
+      if (empireUi && (tray.state.idle || !isMischiefTool(tray.state.item) || tray.state.item === 'hand')) {
         lastTap = [x, y];
         if (tapAt(view.stage, view.screenToRay(x, y))) return;
       }

@@ -123,6 +123,8 @@ export function createMischiefTools(host: {
   root: HTMLElement;
   /** Why not, at the pointer. */
   refuse(reason: string): void;
+  /** Empire: undo never puts a power's work back (design 6.6), so that hint is not given. */
+  empire?: () => boolean;
 }): MischiefTools {
   const { director, feedback } = host;
   if (!document.getElementById('lc-mischief-style')) {
@@ -139,6 +141,7 @@ export function createMischiefTools(host: {
   }
   const hint = (tool: MischiefToolId): void => {
     if (hinted[tool]) return;
+    if (tool !== 'mend' && host.empire?.()) return;
     hinted[tool] = true;
     try {
       localStorage.setItem(HINTS_KEY, JSON.stringify(hinted));
