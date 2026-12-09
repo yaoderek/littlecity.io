@@ -268,7 +268,8 @@
 
 /* Dusk and night in Empire: the words over the town (a new building, the rank, an island's name) on a paper
    backing, as the day's soft outline is lost on dark ground. */
-.lc-empire.lc-empire-dark .lc-unlock {
+.lc-empire.lc-empire-dark .lc-unlock,
+.lc-empire.lc-empire-dark .lc-away {
   background: color-mix(in srgb, var(--lc-card) 88%, transparent);
   border-radius: 10px 8px 11px 9px / 9px 11px 8px 10px;
   box-shadow: 1px 2px 0 var(--lc-shadow);

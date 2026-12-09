@@ -54,6 +54,8 @@ export interface Drawn {
   /** Its marker's scale and height as last drawn (0: none). */
   mk?: number;
   my?: number;
+  mx?: number;
+  mz?: number;
 }
 
 interface State {
@@ -136,7 +138,7 @@ function targets(st: State): TapTarget[] {
       hit: (o, dir) => {
         const sack = hitSphere(o, dir, { x: d.x, y: d.y + 0.14 * d.k, z: d.z }, E.tapRadius * Math.max(1, d.k));
         // Its marker is tapped as the purse.
-        const mark = d.mk && d.my !== undefined ? hitSphere(o, dir, { x: d.x, y: d.my, z: d.z }, 0.2 * d.mk) : null;
+        const mark = d.mk && d.my !== undefined ? hitSphere(o, dir, { x: d.mx ?? d.x, y: d.my, z: d.mz ?? d.z }, 0.2 * d.mk) : null;
         return sack === null ? mark : mark === null ? sack : Math.min(sack, mark);
       },
       act: () => collectAround(st, e, d.key),
@@ -275,9 +277,13 @@ function drawMarkers(st: State, list: readonly Drawn[], seconds: number, cheap: 
     const k = km * (d.full ? 1 : 0.62);
     d.mk = k;
     const phase = (d.seed % 97) / 97;
-    // Just over its own building's door or counter (the top of the earner's column, the coin's foot at the eaves),
-    // not stories up where it reads as belonging to the house behind.
-    let y = Math.max(d.y + E.markUp * 0.6, topOf(st.shape, d.at) + 0.1) + 0.5 * k + (cheap ? 0 : Math.sin((t + phase * 3) * 2.2) * 0.05 * k);
+    // Just over its own building's door or counter: over the earner's own square next to where the purse sits
+    // (a stall's counter, a shop's front wall), the coin's foot at its eaves, not stories up where it reads as
+    // belonging to the house behind.
+    const own = ownCell(st.shape, d);
+    const mx = own ? (keyX(own) + 0.5) * 0.65 + d.x * 0.35 : d.x;
+    const mz = own ? (keyZ(own) + 0.5) * 0.65 + d.z * 0.35 : d.z;
+    let y = Math.max(d.y + 0.4, topOf(st.shape, own ?? d.at) + 0.1) + 0.5 * k + (cheap ? 0 : Math.sin((t + phase * 3) * 2.2) * 0.05 * k);
     if (st.welcome > 0 && !cheap) {
       // The welcome back: every marker hops, in a ripple round the town.
       const h = ((t * 1.4 + i / order.length) % 1) / 0.45;
@@ -286,16 +292,29 @@ function drawMarkers(st: State, list: readonly Drawn[], seconds: number, cheap: 
     // The glint coming round: the coin turns to catch the light, and a sparkle on its edge.
     const g = cheap ? 1 : (((t / round - i / order.length) % 1) + 1) % 1 / 0.07;
     const turn = g < 1 ? Math.cos(g * Math.PI * 2) : 1;
-    const m = facingCamera(d.x, y, d.z, k, M) as number[];
+    const m = facingCamera(mx, y, mz, k, M) as number[];
     m[0]! *= Math.max(0.15, Math.abs(turn));
     m[1]! *= Math.max(0.15, Math.abs(turn));
     m[2]! *= Math.max(0.15, Math.abs(turn));
     st.pool.draw('marker', markerMesh, m);
-    if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(d.x + 0.1 * k, y + 0.12 * k, d.z, k * (0.6 + 1.2 * arc(g)), M2));
+    if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(mx + 0.1 * k, y + 0.12 * k, mz, k * (0.6 + 1.2 * arc(g)), M2));
     d.my = y;
+    d.mx = mx;
+    d.mz = mz;
   });
 }
 const M2 = new Array<number>(16).fill(0);
+
+/** The earner's own square beside (or at) where its purse sits: of the structure its key's anchor belongs to. */
+function ownCell(shape: ShapePlan | null, d: Drawn): CellKey | null {
+  if (!shape) return null;
+  const anchor = Number(d.key.split('@')[1]);
+  const sid = Number.isFinite(anchor) ? shape.structureAt.get(anchor) : undefined;
+  if (sid === undefined) return null;
+  if (shape.structureAt.get(d.at) === sid) return d.at;
+  for (const n of [d.at + 1, d.at - 1, d.at + 64, d.at - 64]) if (shape.structureAt.get(n) === sid) return n;
+  return anchor;
+}
 
 /** The top of what is built in a cell's column, from the cell up (world units); the cell's floor if nothing is. */
 function topOf(shape: ShapePlan | null, at: CellKey): number {
