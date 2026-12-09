@@ -191,6 +191,8 @@ export interface SavedWorld {
   edges: [number, string][];
   /** [column index, height] */
   land: [number, number][];
+  /** World.terrainGen (absent: 1). Added by the Ledger. */
+  gen?: 1 | 2;
 }
 
 /** What is kept of a region the player has changed or settled. */
@@ -253,6 +255,10 @@ export interface EmpireState {
   lightning: { charges: number; /** Play seconds the next charge returns. */ nextAt: number };
   /** The empire's colour: the palette index of the first house block placed (the flags' banner). */
   colour: number;
+  /** Play seconds when the settlers' Flag went up on home (the town was founded); absent before. Added by the Ledger. */
+  founded?: number;
+  /** The first five requests' progress (design 6.3): Blocks bought and fish landed since each lesson opened. Added by the Ledger. */
+  lessons?: { bought: number; fish: number; docks: number };
 }
 
 // ───────────────────────────────────────── the gate on edits (design 9.3) ──
