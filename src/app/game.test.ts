@@ -118,6 +118,41 @@ describe('the game', () => {
     expect(ready?.shape).toBe(game.shape);
     expect(game.poll()).toBeNull();
   });
+
+  test('forget (Empire: what is done is done) clears undo and redo, and keeps the town', () => {
+    const { game } = setup();
+    game.edit(place(10, 10));
+    game.edit(place(12, 12));
+    game.undo();
+    expect(game.canUndo && game.canRedo).toBe(true);
+    const now = game.world;
+    game.forget();
+    expect(game.canUndo).toBe(false);
+    expect(game.canRedo).toBe(false);
+    expect(game.world).toBe(now);
+    game.edit(place(14, 14));
+    expect(game.undo()).toBe(true);
+    expect(game.world).toBe(now);
+    expect(game.canUndo).toBe(false);
+  });
+
+  test('forget inside a batch: neither ending nor aborting the batch goes back past it', () => {
+    const { game } = setup();
+    game.edit(place(10, 10));
+    game.begin();
+    game.editAll([place(12, 12)]);
+    game.forget();
+    game.editAll([place(14, 14)]);
+    expect(game.abort()).toBe(true);
+    expect(game.world.blocks.has(key(14, 1, 14))).toBe(true);
+    expect(game.canUndo).toBe(false);
+    game.begin();
+    game.editAll([place(16, 16)]);
+    game.forget();
+    game.end();
+    expect(game.world.blocks.has(key(16, 1, 16))).toBe(true);
+    expect(game.canUndo).toBe(false);
+  });
 });
 
 describe('the ghost', () => {

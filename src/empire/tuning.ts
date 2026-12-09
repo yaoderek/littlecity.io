@@ -4,31 +4,32 @@
 // TUNING LOG (what the pacing simulator, src/empire/sim.test.ts, made me change from the design's
 // starting values, and why). Rules are never changed here, only numbers.
 //
-// The model player (sim.ts) plays eight seeds two ways: one long sitting, and three sittings a day
-// (20, 25 and 45 minutes). With the design's starting numbers it reached City in 80 minutes and
-// Capital in 4 hours of play (1.6 days with time away). Two things ran away: purses, because a full
-// town earns ~800 coins an hour and a purse held 2 to 8 hours of it, so every absence paid thousands;
-// and the late goals, which cost a few hundred coins. The windows also say the same play time is
-// needed with and without time away, so an absence can only be worth a little play.
+// Second tuning (2026-12-09, after the design's 6.4 was corrected: coming back must beat grinding).
+// The model player (sim.ts) plays eight seeds as three players: three sittings a day (20, 25, 45
+// minutes), one 30-minute sitting a day, one long sitting never away. It settles a colony with the
+// Town's Flag, sails a trader after the flagship, and taps every island's purses on its visits.
 //
-//   Purses: hours 2 → 0.5, per warehouse 1 → 0.25, most 8 → 3. A purse holds half an hour of its rate.
-//     New purses start half full (0.25 → 0.5) so a new stall's purse shows (5 coins) and pays at once.
-//   Late earners' rates cut to a fifth, early ones kept (the first purses teach the loop): shop 30 → 6,
-//     inn 60 → 12, smithy and watermill 30 → 6, barn and greenhouse 12 → 4, bandstand and theatre
-//     40 → 8, quay 30 → 6, container port 250 → 50. The bonuses the chains give are unchanged, so
-//     an inn the ships supply earns 42, a quay with a shop 80: where goods flow is what pays.
-//   Prices: Blocks 5 → 8; Flag 600 → 20 000 (the third island is the road to Capital).
-//   Ships: a cog's keel 400 → 4 000, a galleon's 1 200 → 12 000 (City's big purchase).
-//   Ranks: City 160 → 280 people; Capital 400 → 800 people on all islands.
-//   Requests: rewards by rank coins 30/50/90/160/280/450 → 30/50/90/100/120/140 and Blocks
-//     6/8/12/16/20/25 → 6/8/12/10/10/10 (late requests were half the income); a new one comes 240 s
-//     after one is paid (was 120); "fill a purse" asks for half an hour of what that kind makes now
-//     (at least 10), not a fixed sum (a pier's 8 an hour made a 20-coin ask take hours).
+//   Purses as the design has them: 2 hours of their rate, +1 per warehouse, to 8; new ones a quarter full.
+//   Earners' rates as the design has them, except the container port 250 → 50 (it comes with City and
+//     paid for Capital by itself).
+//   Prices: Blocks 5 → 12 (what slows the grinder: every home costs more than the hour it takes to earn
+//     it at the counter); Flag 600 → 15 000, about a day of a City's income for a player who comes
+//     back three times a day (17 700–19 100 a day in the model).
+//   Ships: cog keel 400 → 10 000 and cargo 8 → 20; galleon keel 1 200 → 25 000 and cargo 20 → 50, so a
+//     trader on a home-waters route earns its keel back in 2.0–2.9 days (three sittings a day).
+//   Ranks: Town 80 → 95 people (so a once-a-day player reaches it on day 2, not in the first sitting);
+//     Capital 400 → 1 800 people on all islands (with 4 islands and the port, 400 people cost under a
+//     day of a City's income; the Capital weeks have to be paid in homes).
+//   Requests (from the first tuning, kept): rewards by rank 30/50/90/100/120/140 coins and 6/8/12/10/10/10
+//     Blocks; a new one 240 s after one is paid; "fill a purse" asks for half an hour of that kind.
 //
-// Times to each rank with these numbers (minutes of play; with time away also the day), seeds 1–8:
-//   one sitting:   Hamlet 5–6, Village 15–17, Town 29–33, City 217–293 (3.6–4.9 h)
-//   three a day:   Hamlet 5–6, Village 15–17, Town 28–31 (day 0), City 152–196 (day 1.6–2.1),
-//                  Capital 726–857 min of play (day 8.0–9.5)
+// Times with these numbers, seeds 1–8 (minutes or hours of play; days counted from 1):
+//   three a day:  Hamlet 5–5.5 min, Village 16–17, Town 31–35 (day 1), City 3.0–3.6 h (day 3.0–3.3),
+//                 Capital day 8.3–9.0. After Town, purses (with chests) bring 10–15× what play does.
+//   once a day:   Hamlet 5–5.5, Village 16–17, Town 34–37 (day 2.5), City 3.0–3.5 h (day 7.5–8.5),
+//                 Capital day 23.5–24.5. A trader there earns its keel back in 5–7 days (its chest
+//                 holds 8 hours and is emptied once a day).
+//   never away:   Hamlet 5–5.5, Village 16–17, Town 40–56, City 6.3–7.6 h. Purses are a third of its income.
 // Never stuck (no income and no stock) on any seed.
 
 import { SEASON } from '@/style/season';
@@ -39,7 +40,7 @@ import type { EarnerKind, PowerId, Rank, ShipKind, StockCount, StockId } from '.
 
 /** Coins for one of each stock. */
 export const PRICE: Record<StockId, number> = {
-  blocks: 8,
+  blocks: 12,
   stairs: 4,
   path: 1,
   plaza: 2,
@@ -54,7 +55,7 @@ export const PRICE: Record<StockId, number> = {
   pillar: 10,
   windmill: 120,
   cannon: 200,
-  flag: 20000,
+  flag: 15000,
 };
 
 /** The price tag's two choices. */
@@ -65,19 +66,19 @@ export const BUY_SIZES = [1, 10] as const;
 /** Base coins per hour of clock time. */
 export const RATE: Record<EarnerKind, number> = {
   stall: 20,
-  shop: 6,
-  inn: 12,
+  shop: 30,
+  inn: 60,
   windmill: 10,
   'wheat-field': 10,
   pier: 8,
   orchard: 15,
-  smithy: 6,
-  watermill: 6,
-  barn: 4,
-  greenhouse: 4,
-  bandstand: 8,
-  theatre: 8,
-  quay: 6,
+  smithy: 30,
+  watermill: 30,
+  barn: 12,
+  greenhouse: 12,
+  bandstand: 40,
+  theatre: 40,
+  quay: 30,
   port: 50,
   shipyard: 0,
   chest: 0,
@@ -117,11 +118,11 @@ export const MARBLE_CLIFFS_PRICE = 0.5;
 export const PEOPLE_PER_WORKER = 3;
 export const PURSE = {
   /** A purse holds this many hours of its rate, plus `perWarehouse` for each warehouse on the island, to `max`. */
-  hours: 0.5,
-  perWarehouse: 0.25,
-  max: 3,
+  hours: 2,
+  perWarehouse: 1,
+  max: 8,
   /** A new earner's purse starts this full. */
-  start: 0.5,
+  start: 0.25,
   /** Purses with less than this are not drawn. */
   shown: 5,
 };
@@ -173,14 +174,14 @@ export const RANKS: readonly RankRow[] = [
   { name: 'Landing', people: 0, gift: { blocks: 16, stairs: 2, path: 30, fence: 10, garden: 6, tree: 4, stall: 1 } },
   { name: 'Hamlet', people: 12, gift: { fountain: 1, windmill: 1, plaza: 12, garden: 10, blocks: 12 } },
   { name: 'Village', people: 35, gift: { blocks: 30, wall: 12, field: 12 } },
-  { name: 'Town', people: 80, gift: { marble: 12, pillar: 8, cannon: 2, blocks: 30 } },
-  { name: 'City', people: 280, gift: { flag: 1, marble: 20, blocks: 40 } },
-  { name: 'Capital', people: 800, gift: { flag: 2 } },
+  { name: 'Town', people: 95, gift: { flag: 1, marble: 12, pillar: 8, cannon: 2, blocks: 30 } },
+  { name: 'City', people: 160, gift: { flag: 1, marble: 20, blocks: 40 } },
+  { name: 'Capital', people: 1800, gift: { flag: 2 } },
 ];
 /** The stock an empire starts with (the settlers' Flag). */
 export const START_STOCK: StockCount = { flag: 1 };
 /** Islands settled for Capital (home is one). */
-export const CAPITAL_ISLANDS = 3;
+export const CAPITAL_ISLANDS = 4;
 
 /** The rank whose gift ship first brings each stock's button. */
 export const STOCK_FROM: Record<StockId, Rank> = {
@@ -250,8 +251,8 @@ export const LIGHTNING = { charges: 3, /** Play seconds for one charge to come b
 
 export const SHIPS: Record<ShipKind, { speed: number; keel: number; buildMs: number; slip: number; cargo: number }> = {
   skiff: { speed: 5, keel: 0, buildMs: 0, slip: 0, cargo: 0 },
-  cog: { speed: 8, keel: 4000, buildMs: 30 * 60_000, slip: 6, cargo: 8 },
-  galleon: { speed: 11, keel: 12000, buildMs: 3 * HOUR_MS, slip: 8, cargo: 20 },
+  cog: { speed: 8, keel: 10000, buildMs: 30 * 60_000, slip: 6, cargo: 20 },
+  galleon: { speed: 11, keel: 25000, buildMs: 3 * HOUR_MS, slip: 8, cargo: 50 },
 };
 export const TRADE = {
   /** Minutes a trading ship lies at each end. */

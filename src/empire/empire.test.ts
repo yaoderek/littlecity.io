@@ -10,7 +10,7 @@ import { flatTerrain } from '@/scenario';
 import { applyEdits, emptyWorld } from '@/world/world';
 import { HOME, type EmpireEvents } from './api';
 import { census, stockOf } from './census';
-import { makeChart } from './chart';
+import { makeChart, regionNatural } from './chart';
 import { createEmpire, newEmpireState } from './empire';
 import { HOUR_MS, LIGHTNING, PRICE, PURSE, RANKS, REQUESTS, SHIPS } from './tuning';
 
@@ -109,7 +109,8 @@ describe('founding and the gate', () => {
     p.found();
     const run = Array.from({ length: 20 }, (_, i) => house(6 + i, 20));
     const r = p.hand(...run);
-    expect(r.ok && r.edits.length).toBe(16);
+    // What home came with (its landing pier) may be put back for free: the flat test island has none of it standing.
+    expect(r.ok && r.edits.length).toBe(16 + (regionNatural(makeChart(7), HOME).blocks ?? 0));
     expect(p.empire.gate.left('blocks')).toBe(0);
     expect(p.hand(house(6, 22))).toEqual({ ok: false, refusal: { why: 'stock', stock: 'blocks' } });
   });
@@ -121,7 +122,8 @@ describe('founding and the gate', () => {
     const owned = p.state.owned;
     const check = () => {
       const c = census(p.world);
-      for (const st of ['blocks', 'path'] as const) expect(p.empire.gate.left(st)).toBe(owned[st] - (c[st] ?? 0) + (HAS_FLAG && st === ('flag' as never) ? 0 : 0));
+      const natural = regionNatural(makeChart(7), HOME);
+      for (const st of ['blocks', 'path'] as const) expect(p.empire.gate.left(st)).toBe(owned[st] - Math.max(0, (c[st] ?? 0) - (natural[st] ?? 0)));
     };
     check();
     p.hand({ type: 'eraseBlock', cell: key(11, 1, 20) }, { type: 'eraseFloor', cell: key(10, 1, 22) });
@@ -156,9 +158,9 @@ describe('founding and the gate', () => {
     p.found();
     expect(p.empire.gate.price('blocks', 10)).toBe(PRICE.blocks * 10);
     expect(p.empire.gate.buy('blocks', 10)).toBe(false);
-    p.empire.pay(100, 'prize');
+    p.empire.pay(PRICE.blocks * 10 + 5, 'prize');
     expect(p.empire.gate.buy('blocks', 10)).toBe(true);
-    expect(p.state.coins).toBe(100 - PRICE.blocks * 10);
+    expect(p.state.coins).toBe(5);
     expect(p.empire.gate.left('blocks')).toBe(16 + 10);
   });
 });
@@ -194,7 +196,7 @@ describe('purses', () => {
   test('collecting empties the purse into the treasury and says where the coins flew from', () => {
     const p = withStall();
     const e = p.empire.earners().find((x) => x.kind === 'stall')!;
-    p.wait(3_600_000);
+    p.wait(PURSE.hours * HOUR_MS);
     const seen: EmpireEvents['coins'][] = [];
     p.empire.on('coins', (c) => seen.push(c));
     const got = p.empire.collect([e.key]);

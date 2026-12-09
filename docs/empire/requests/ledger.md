@@ -33,10 +33,14 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
 
 ## After the first cut
 
-- **Tuned numbers.** Many numbers in `tuning.ts` moved a long way from the design's starting values (see
-  the log at its top): purses hold half an hour of their rate (was 2 to 8 hours), late earners earn a fifth,
-  Blocks cost 8, a Flag 20 000, a cog's keel 4 000, City needs 280 people and Capital 800. Anyone who copied
-  a design number (a price tag, a sack size, a test) should read it from `tuning.ts`.
+- **Tuned numbers (second tuning, after 6.4 was corrected).** Purses are back to the design (2 h, +1 per
+  warehouse, to 8). Blocks cost 12, a Flag 15 000, a cog's keel 10 000 (cargo 20), a galleon's 25 000
+  (cargo 50), the container port earns 50, Town needs 95 people and Capital 1 800. The Town gift ship brings
+  a Flag and Capital needs four islands, as the design now says. See the log at the top of `tuning.ts`.
+  Anyone who copied a number should read it from `tuning.ts`.
+- `src/empire/ships.test.ts` (voyage's): its pay test read cargo 8 and 20 as literals; it now reads
+  `SHIPS.cog.cargo` and `SHIPS.galleon.cargo`, marked `EMPIRE-REQUEST(ledger)`.
+- `advanceShips` is called from `tick()` (merged `empire/voyage`).
 - `PURSE_HOURS*`/`PURSE_START`/`PURSE_SHOWN` became one object, `PURSE` (`hours`, `perWarehouse`, `max`,
   `start`, `shown`).
 - **Calendar (session).** `tick(now, play)` moves `state.calendar` on by the play delta (under a minute a
@@ -46,8 +50,8 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
   season agree.
 - **focus() cost (session's ask).** A region's natural stock is worked out once per region (cached), and
   `bank()` writes a region's world as plain data only when it changed since the last bank.
-- **Trading ships (voyage).** The hook is in `tick()`, marked `EMPIRE-HOOK(voyage)`: at the merge, import
-  `advanceShips` from `./ships` and call it there. Chest purses (`chest@…`) are left alone by appraisal.
+- **Trading ships (voyage).** `tick()` calls `advanceShips`; chest purses (`chest@…`) are left alone by
+  appraisal and emptied by `collect()`.
 - **Requests.** Build requests now pick among the five smallest almanac buildings the island lacks
   (`buildableEntries`, smallest recipe first); harvest requests come only in the harvest season; a "fill a
   purse" request asks for half an hour of what that kind earns now. New ids for "The town asks": none.

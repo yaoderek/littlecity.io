@@ -160,3 +160,34 @@ describe('events', () => {
     expect(got).toEqual([`a${key(1, 1, 1)}`, `b${key(1, 1, 1)}`, `b${key(2, 1, 1)}`]);
   });
 });
+
+describe('a starting time (Empire: the calendar, design 9.4)', () => {
+  test('without one, a town opens exactly as before', () => {
+    const a = createSignals(42);
+    const b = createSignals(42, undefined);
+    expect(b.time).toEqual(a.time);
+    expect(b.season).toEqual(a.season);
+    for (let i = 0; i < 50; i++) expect(b.advance(0.1)).toBe(a.advance(0.1));
+    expect(b.time).toEqual(a.time);
+    expect(b.season.year).toBe(a.season.year);
+  });
+
+  test('starting at a calendar puts the day and the year where running that long would', () => {
+    const at = 1234.5;
+    const ran = createSignals(9);
+    for (let t = 0; t < at - 1e-9; t += 0.1) ran.advance(Math.min(0.1, at - t));
+    const started = createSignals(9, { at });
+    expect(started.time.phase).toBeCloseTo(ran.time.phase, 6);
+    expect(started.time.part).toBe(ran.time.part);
+    expect(started.season.year).toBeCloseTo(ran.season.year, 6);
+    // Life time starts at 0: only the clock of the day and the year are carried.
+    expect(started.time.seconds).toBe(0);
+  });
+
+  test('a calendar of whole years and days comes round to the usual start', () => {
+    const fresh = createSignals(3);
+    const loop = TIME.day + TIME.dusk + TIME.night + TIME.dawn;
+    const later = createSignals(3, { at: loop * 40 });
+    expect(later.time.phase).toBeCloseTo(fresh.time.phase, 6);
+  });
+});

@@ -39,6 +39,22 @@
 //   forum_unreachable {where: top | new | mine | more | retry | post | link}: no answer from the server (once per opening)
 //   forum_nudge       {action: shown | post | later}: "Nice town! Share it with Global Village?" after ten pieces by hand (once a town)
 //   forum_away        {visits, likes, copies, comments}: "While you were away" shown on opening the game
+// Little Empire (design section 12; src/ui/empire unless said; only ever sent while an empire is played):
+//   empire_started      {from: menu | start-card, back}: Start an empire (or Back to your empire) chosen in Free build
+//   empire_left         {rank}: Free build chosen in Empire's menu
+//   empire_rank         {rank, play_minutes}: a rank reached (1 Hamlet … 5 Capital)
+//   empire_collected    {coins, rank}: coins from purses, the taps within 1.5 s of each other as one
+//   empire_bought       {stock, n, coins, rank}: pieces bought on a price tag
+//   empire_request_done {kind: lesson | build | job | collect, n, rank}: a done request's reward taken
+//   empire_refused      {why: stock | channel | unsettled | no-ship | foreign | keep | rank, stock?}: the gate refused an edit
+//   empire_power        {power, coins}: a power used and paid for
+//   empire_keel         {kind: cog | galleon, coins}: a keel laid on a slip
+//   empire_returned     {hours, waiting}: back after 15 minutes or more away (the away line shown)
+//   empire_saved_file, empire_file_opened, empire_copied (Copy this island to Free build)
+//   empire_job_played   {job, seconds, coins}: a job left (src/empire/jobs)
+//   empire_raid         {how: repelled | looted | sunk | cut, coins_lost}: a raid over (src/life/empire)
+//   empire_sailed, empire_island_found {bounty}, empire_settled {bounty} (src/empire/sea)
+// While an empire is played every event also carries mode: empire (playMode); Free build's events are as they were.
 // Every event carries build, lang (the language the game is shown in, src/i18n), touch, and (for telling slow devices apart) gpu, cores and memory.
 // PostHog adds its own: $pageview, $pageleave, $web_vitals, clicks on the interface (autocapture), and session
 // replays (desktops only, and not slow ones, with the town in them).
@@ -69,6 +85,8 @@ let ph: PostHog | null = null;
 const queue: [string, Props | undefined][] = [];
 const tallies = new Map<string, number>();
 let growing: () => boolean = () => false;
+/** 'empire' while an empire is played (every event says so); null: never set, as Free build always was. */
+let mode: 'free' | 'empire' | null = null;
 
 function storage(): Storage | null {
   try {
@@ -96,6 +114,12 @@ export function track(event: string, props?: Props): void {
 /** Counts something frequent into the next playtime event instead of sending it on its own. */
 export function tally(name: string, n = 1): void {
   if (on) tallies.set(name, (tallies.get(name) ?? 0) + n);
+}
+
+/** The way of playing, carried on every event from now on (called by the interface in Empire, and when it is left). */
+export function playMode(m: 'free' | 'empire'): void {
+  mode = m;
+  ph?.register({ mode: m });
 }
 
 /** Lets the town's changes say whether "grow a town" made them. */
@@ -199,6 +223,7 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
         });
         const nav = navigator as { hardwareConcurrency?: number; deviceMemory?: number };
         posthog.register({ build: BUILD, lang: currentLang(), touch: !desktop, gpu: chip(opts.gpu ?? ''), cores: nav.hardwareConcurrency ?? 0, memory: nav.deviceMemory ?? 0 });
+        if (mode) posthog.register({ mode });
         ph = posthog;
         for (const [event, props] of queue.splice(0)) posthog.capture(event, props);
       })

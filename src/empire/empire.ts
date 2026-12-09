@@ -42,6 +42,7 @@ import { appraise, type Appraisal, type Appraised } from './appraise';
 import { census, stockOf, usedOf } from './census';
 import { regionNatural } from './chart';
 import { saveWorld } from './codec';
+import { advanceShips } from './ships';
 import { bankPurse, newPurse, orphanPurse, purseAmount, purseHours, setPurseRate } from './purse';
 import { landGift, landKnown, nextRank, pieceKnown, rankNeeds, stockKnown, type RankFacts, type RankNeed } from './rank';
 import { firstRaidAt, hullAt, nextRaidAt, raidLimit, repelledPrize, sackFromPurse, sackFromTreasury } from './raids';
@@ -834,10 +835,9 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
         emit('keel', k);
       }
     }
-    // EMPIRE-HOOK(voyage): trading ships. `advanceShips(state, chart, now)` is on branch empire/voyage
-    // (src/empire/ships.ts); at the merge add `import { advanceShips } from './ships';` and here
-    // `advanceShips(s, chart, now);` It pays into the harbour chests, 'chest@<quay anchor>' purses, which
-    // syncPurses() keeps as they are and collect() empties like any purse.
+    // Trading ships (design 8.4; src/empire/ships.ts, Voyage): they sail on and pay into the harbour chests,
+    // 'chest@<quay anchor>' purses, which syncPurses() keeps as they are and collect() empties like any purse.
+    if (s.ships.length) advanceShips(s, chart, now);
   }
 
   function requestSeen(n: number): void {

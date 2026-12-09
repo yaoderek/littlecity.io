@@ -1,0 +1,288 @@
+// Purses in the town (design 6.2): the money each earner has made, waiting where it was made.
+//
+//   nothing      under EMPIRE_LOOK.purseMin coins
+//   a pouch      by the door or on the counter (the earner's `at` cell); it jingles when a sale is seen
+//                there (the `sale` event: a shake and three coins that hop out and back in)
+//   a fat sack   once full: it glints, and hops once in a while (on twos), so a full purse calls you
+//   lying        an orphan purse (its earner is gone) lies tipped on its side on the ground
+//   a sign       "hands wanted" beside every earner nobody works at (no worker for it yet)
+//
+// Tapping a purse (taps.ts) bursts it and every purse within EMPIRE_LOOK.reach squares into coins that
+// fly to the coin count, and empties them into the treasury (`collect`). The purse is not shrunk away:
+// it bursts with a puff into the coins that leave it.
+//
+// Drawn bigger from far off (they must read from the whole-island view). Caps per device, the fullest
+// first; at the rough levels the cheaper form: no glints, no hop, no jingle coins, fewer coins in a burst.
+// Nothing here runs in Free build: everything waits for `empireOf(stage)`.
+
+import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { hash, rand } from '@/core/rand';
+import { empireOf } from '@/empire/stage';
+import type { EmpireStage } from '@/empire/api';
+import { defineSystem, type LifeStage } from '@/life/api';
+import { glintMesh, pouchMesh, sackMesh, signMesh } from '@/parts/empire/art';
+import { coinMesh } from '@/parts/people/talk-art';
+import type { ShapePlan } from '@/resolve/plan';
+import { EMPIRE_LOOK as E } from '@/style/empire';
+import { fxOf } from '../fx/fx';
+import { arc, clamp01 } from '../motion/ease';
+import { fly, place } from '../motion/pose';
+import { onTwos } from '../motion/twos';
+import { flightsOf } from './flights';
+import { addTapTargets, hitSphere, type TapTarget } from './taps';
+import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
+
+const POP = { actor: 'puff', variant: 'pop' } as const;
+
+/** One purse as drawn. */
+export interface Drawn {
+  key: string;
+  at: CellKey;
+  amount: number;
+  full: boolean;
+  orphan: boolean;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** Seconds since its last sale's jingle (Infinity: none). */
+  jingle: number;
+  seed: number;
+  /** Its scale as last drawn (for the tap's reach). */
+  k: number;
+}
+
+interface State {
+  stage: LifeStage;
+  empire: EmpireStage | null;
+  offs: (() => void)[];
+  shape: ShapePlan | null;
+  drawn: Map<string, Drawn>;
+  signs: { key: string; x: number; y: number; z: number }[];
+  dirty: boolean;
+  /** Seconds to the next look at the purses (amounts grow by the second). */
+  again: number;
+  pool: MeshPool;
+  /** Purses burst this frame (taps): collected. */
+  untap: () => void;
+}
+
+/** Where a purse stands in its cell: off to one side of the middle (the way in stays clear). */
+function spotFor(shape: ShapePlan | null, key: string, at: CellKey, orphan: boolean): { x: number; y: number; z: number; yaw: number } {
+  const p = standAt(shape, at);
+  const s = hash(0, key, 'purse-spot');
+  const onCounter = shape?.kinds.get(at) === 'stall';
+  const a = (s % 4) * (Math.PI / 2) + Math.PI / 4;
+  const r = onCounter ? 0.14 : orphan ? 0.15 : 0.3;
+  return { x: p.x + Math.cos(a) * r, y: p.y, z: p.z + Math.sin(a) * r, yaw: rand(s, 'yaw') * Math.PI * 2 };
+}
+
+/** The purses to draw, fullest first, at most `cap`, none under the minimum. Pure (the tests read it). */
+export function choosePurses<T extends { amount: number; key: string }>(all: readonly T[], cap: number, min: number): T[] {
+  return all.filter((p) => p.amount >= min).sort((a, b) => b.amount - a.amount || (a.key < b.key ? -1 : 1)).slice(0, cap);
+}
+
+/** The purses within `reach` squares of a cell (the one tapped among them). Pure. */
+export function purseNeighbours<T extends { at: CellKey }>(all: readonly T[], at: CellKey, reach: number): T[] {
+  const x = keyX(at), z = keyZ(at);
+  return all.filter((p) => Math.hypot(keyX(p.at) - x, keyZ(p.at) - z) <= reach + 1e-6);
+}
+
+const M = new Array<number>(16).fill(0);
+
+function refresh(st: State, e: EmpireStage): void {
+  const seen = new Set<string>();
+  const orphans = new Set<string>();
+  const region = e.state.regions[e.region.id];
+  for (const p of region?.purses ?? []) if (p.orphanAt !== undefined) orphans.add(p.key);
+  for (const p of e.purses()) {
+    seen.add(p.key);
+    let d = st.drawn.get(p.key);
+    const orphan = orphans.has(p.key) || !e.earners().some((x) => x.key === p.key);
+    if (!d || d.at !== p.at || d.orphan !== orphan) {
+      const s = spotFor(st.shape, p.key, p.at, orphan);
+      d = { key: p.key, at: p.at, amount: p.amount, full: p.full, orphan, ...s, jingle: d?.jingle ?? Infinity, seed: hash(0, p.key, 'purse'), k: 1 };
+      st.drawn.set(p.key, d);
+    }
+    d.amount = p.amount;
+    d.full = p.full;
+  }
+  for (const k of [...st.drawn.keys()]) if (!seen.has(k)) st.drawn.delete(k);
+  st.signs = [];
+  for (const er of e.earners()) {
+    if (er.staffed || er.kind === 'chest') continue;
+    const p = standAt(st.shape, er.at);
+    // On the other side of the cell from the purse.
+    const s = hash(0, er.key, 'purse-spot');
+    const a = (s % 4) * (Math.PI / 2) + Math.PI / 4 + Math.PI;
+    st.signs.push({ key: er.key, x: p.x + Math.cos(a) * 0.32, y: p.y, z: p.z + Math.sin(a) * 0.32 });
+  }
+}
+
+/** Taps: every drawn purse. */
+function targets(st: State): TapTarget[] {
+  const e = st.empire;
+  if (!e) return [];
+  const out: TapTarget[] = [];
+  for (const d of st.drawn.values()) {
+    if (d.amount < E.purseMin) continue;
+    out.push({
+      hit: (o, dir) => hitSphere(o, dir, { x: d.x, y: d.y + 0.14 * d.k, z: d.z }, E.tapRadius * Math.max(1, d.k)),
+      act: () => collectAround(st, e, d.key),
+    });
+  }
+  return out;
+}
+
+/** The burst: the tapped purse and its neighbours empty into the treasury, their coins flying to the count. */
+export function collectAround(st: State, e: EmpireStage, key: string): number {
+  const d = st.drawn.get(key);
+  if (!d) return 0;
+  const all = [...st.drawn.values()].filter((p) => p.amount >= E.purseMin);
+  const near = purseNeighbours(all, d.at, E.reach);
+  if (near.length === 0) return 0;
+  const flights = flightsOf(st.stage);
+  const per = capFor(E.burstCoins, E.burstCoinsPhone, E.burstCoinsLow);
+  const fx = fxOf(st.stage);
+  near.forEach((p, i) => {
+    const n = Math.max(1, Math.min(per, Math.round(per * clamp01(p.amount / 60) + 1)));
+    flights.coins(p.x, p.y + 0.15 * p.k, p.z, n, hash(p.seed, 'burst', Math.floor(e.now)), i * 0.05);
+    const k = p.k;
+    fx.play(POP, 0.35, (t, out) => place(p.x, p.y + 0.12 * k, p.z, 0, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, out), { smooth: true });
+    st.drawn.delete(p.key);
+  });
+  return e.collect(near.map((p) => p.key));
+}
+
+/** Draws the purses and signs for this frame. */
+function draw(st: State, seconds: number): void {
+  const pool = st.pool;
+  pool.begin();
+  const cheap = rough();
+  const k = zoomScale(E.near, E.far);
+  const list = choosePurses([...st.drawn.values()], capFor(E.cap, E.capPhone, E.capLow), E.purseMin);
+  for (const d of list) {
+    d.k = k;
+    if (d.orphan) {
+      // Tipped on its side on the ground, its mouth spilling.
+      pool.draw('sack-lying', sackMesh, fly(d.x, d.y + 0.13 * k * 0.9, d.z, d.yaw, Math.PI / 2 - 0.15, 0, k * 0.9, M));
+      continue;
+    }
+    if (d.full) {
+      // A fat sack: it hops once in a while (posed on twos), and glints between.
+      const t = onTwos(seconds + (d.seed % 997) * 0.01, (d.seed % 12) / 12);
+      const ph = cheap ? 1 : (t % E.hopEvery) / 0.42;
+      const up = ph < 1 ? arc(ph) * E.hop * k : 0;
+      const sq = ph < 1 ? 1 - 0.12 * Math.sin(ph * Math.PI * 2) : 1;
+      pool.draw('sack', sackMesh, place(d.x, d.y + up, d.z, d.yaw, k * (2 - sq) * 0.95, k * sq * 0.95, k * (2 - sq) * 0.95, M));
+      if (!cheap) {
+        const g = ((t + 0.6) % E.glintEvery) / 0.3;
+        if (g < 1) {
+          const s = k * (0.4 + 0.8 * arc(g));
+          pool.draw('glint', glintMesh, facingCamera(d.x + 0.09 * k, d.y + up + 0.3 * k, d.z, s, M));
+        }
+      }
+      continue;
+    }
+    // A pouch, a little rounder the more it holds; a shake and hopping coins when a sale is seen.
+    const grow = 0.85 + 0.25 * clamp01(d.amount / 80);
+    let tilt = 0;
+    if (d.jingle < E.jingle) {
+      const u = d.jingle / E.jingle;
+      tilt = Math.sin(onTwos(d.jingle) * 40) * 0.25 * (1 - u);
+      if (!cheap) {
+        for (let i = 0; i < E.jingleCoins; i++) {
+          const cu = clamp01((d.jingle - i * 0.07) / (E.jingle * 0.8));
+          if (cu <= 0 || cu >= 1) continue;
+          const a = d.seed + i * 2.1;
+          const cx = d.x + Math.cos(a) * 0.08 * k * cu, cz = d.z + Math.sin(a) * 0.08 * k * cu;
+          pool.draw('coin', coinMesh, place(cx, d.y + (0.16 + 0.22 * arc(cu)) * k, cz, a + cu * 9, k, k, k, M));
+        }
+      }
+    }
+    pool.draw('pouch', pouchMesh, fly(d.x, d.y, d.z, d.yaw, 0, tilt, k * grow, M));
+  }
+  // Hands wanted, beside the earners nobody works at.
+  const signs = st.signs.slice(0, capFor(E.signCap, E.signCapPhone, E.signCapLow));
+  if (signs.length > 0) {
+    const sk = zoomScale(1, 2.2);
+    const yaw = cameraYawQuarter();
+    for (const s of signs) pool.draw('sign', signMesh, place(s.x, s.y, s.z, yaw, sk, sk, sk, M));
+  }
+  pool.end();
+}
+
+/** The camera's heading to the nearest eighth of a turn: signs face the eye without turning as it creeps. */
+function cameraYawQuarter(): number {
+  const view = (globalThis as { __lc?: { view?: { getCamera?(): { yaw: number } } } }).__lc?.view;
+  const yaw = view?.getCamera?.().yaw ?? 45;
+  return (Math.round(yaw / 45) * 45 * Math.PI) / 180;
+}
+
+function attach(st: State, e: EmpireStage | null): void {
+  for (const off of st.offs) off();
+  st.offs = [];
+  st.empire = e;
+  st.drawn.clear();
+  st.signs = [];
+  st.dirty = true;
+  if (!e) return;
+  st.offs.push(
+    e.on('earners', () => {
+      st.dirty = true;
+    }),
+    e.on('focus', () => {
+      st.drawn.clear();
+      st.dirty = true;
+    }),
+    e.on('sale', (key) => {
+      const d = st.drawn.get(key);
+      if (d) d.jingle = 0;
+    }),
+  );
+}
+
+export default defineSystem<State>({
+  id: 'empire.purses',
+  order: 40,
+  create(ctx) {
+    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, drawn: new Map(), signs: [], dirty: true, again: 0, pool: new MeshPool(ctx.stage), untap: () => {} };
+    st.untap = addTapTargets(ctx.stage, () => targets(st));
+    return st;
+  },
+  sync(st, next) {
+    st.shape = next.shape;
+    // Spots depend on the shape (a stall's counter): placed again.
+    for (const d of st.drawn.values()) Object.assign(d, spotFor(st.shape, d.key, d.at, d.orphan));
+    st.dirty = true;
+  },
+  update(st, dt, signals, ctx) {
+    const e = empireOf(ctx.stage);
+    if (e !== st.empire) attach(st, e);
+    if (!e) {
+      if (st.pool.live > 0) {
+        st.pool.begin();
+        st.pool.end();
+      }
+      return;
+    }
+    st.again -= dt;
+    if (st.dirty || st.again <= 0) {
+      refresh(st, e);
+      st.dirty = false;
+      st.again = 0.5;
+    }
+    for (const d of st.drawn.values()) d.jingle += dt;
+    draw(st, signals.time.seconds);
+    flightsOf(ctx.stage).update(dt, signals.time.seconds);
+  },
+  dispose(st) {
+    attach(st, null);
+    st.untap();
+    st.pool.release();
+    flightsOf(st.stage).release();
+  },
+});
+
+/** For tests: the purse system's state on a stage is not reachable from outside, so tests drive it through taps. */
+export type PurseState = State;

@@ -32,6 +32,7 @@ import { place } from '../motion/pose';
 import { fxOf } from '../fx/fx';
 import { raiderScale } from '../raid/far';
 import { markCensusReady, recordHome } from './home';
+import { isAside, livingTownOf, setLivingTown } from './reach';
 import { carriedMesh, HEAVY, HOLD_OF, holdAnchor, NOT_GROWN } from '@/parts/people/loads';
 import { fineryLook, fineryMesh, isFinery } from '@/parts/people/finery';
 import { beachLook, beachMesh, isBeachWear } from '@/parts/people/beachwear';
@@ -487,7 +488,8 @@ function tumbled(t: NonNullable<Person['tumble']>, scale: number, x: number, y: 
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
-  const visible = p.visible && !p.inCloud && p.fade > (edge ? 0.001 : 0.02);
+  // Empire: somebody whose work the player has taken over is not drawn until the job ends (./reach.ts).
+  const visible = p.visible && !p.inCloud && p.fade > (edge ? 0.001 : 0.02) && !isAside(stage, p);
   if (!visible) {
     if (d.shown && d.handles) for (const h of d.handles) h.setVisible(false);
     d.shown = false;
@@ -762,6 +764,8 @@ export default defineSystem<State>({
     // The debug handle for browser tests and for watching (like the app's window.__lc): the newest crowd.
     (globalThis as { __lcPeople?: Crowd }).__lcPeople = crowd;
     (globalThis as { __lcTown?: LivingTown }).__lcTown = town;
+    // Empire's jobs find the fisher, the field and the time of day through it (./reach.ts).
+    setLivingTown(ctx.stage, town, ctx.signals);
     return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null, bikeArt: createBikeArt(ctx.stage), sea: null };
   },
   sync(state, next, _prev, ctx) {
@@ -875,6 +879,7 @@ export default defineSystem<State>({
   },
   dispose(state, ctx) {
     state.unsubscribe();
+    if (livingTownOf(ctx.stage)?.town === state.town) setLivingTown(ctx.stage, null, null);
     state.town.dispose();
     if (state.art) releaseArt(state.art);
     state.art = null;

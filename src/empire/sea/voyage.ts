@@ -1,0 +1,486 @@
+// The sea as a place to go (design 8.3): the player's flagship on the water, once a frame. Owner: Voyage.
+//
+// Made by createSea (./index.ts) when an empire is played; runs on session.onFrame. It:
+//
+//   - keeps the flagship's boat (where she is, her heading, way and sails) and writes it back to the
+//     empire's ShipState, so the session knows `flagshipHere` and the save keeps her where she lies;
+//   - sails her: from the helm (the helm job sets `steer` and the sail), or by herself toward a point at
+//     four times speed ("Sail there"), or not at all (at anchor);
+//   - stops her gently at land: every region's land as it now stands (the focus region's world with its
+//     docks; other regions as the chart makes them, or as the player left them);
+//   - slows her to a crawl outside the waters she is fit for, and says so;
+//   - inks what she sees (state.inked) and reports islands found, for the moment (a bell, gulls, the name);
+//   - moves the focus to the region she is in once she is past its channel;
+//   - offers landfall within 20 squares of a shore: anchored off the nearest beach, or moored at a free dock;
+//   - hands the view her and the traders as Vessels.
+//
+// The empire's state is the ledger's: the flagship's place, inked regions and new ships are written into
+// it here (docs/empire/requests/voyage.md asks for methods instead).
+
+import { columnIndex, inColumnBounds, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import type { Terrain, World } from '@/core/world';
+import { MAT } from '@/core/world';
+import { sampleWind, windFieldAt } from '@/life/signals';
+import { islandOf } from '@/terrain/land';
+import { CHANNEL, REGION, type Chart, type EmpireState, type Floating, type RegionId, type SeaPos, type ShipState, type StockCount, type StockId, type Vessel } from '../api';
+import { cornerOf, middleOf, neighbours, regionAt, regionLand } from '../chart';
+import { barrelCoins, bottleRegion, crateStock, REACH, TAKEN_BY_SAILING, thingsOf, type SeaThing } from './floating';
+import { fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
+import { HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
+
+/** Squares from a shore within which the Land button appears (design 8.3). */
+export const LAND_REACH = 20;
+
+/** What the voyage needs of the running empire (src/empire/session, EmpireSession). */
+export interface VoyageSession {
+  readonly empire: {
+    readonly state: Readonly<EmpireState>;
+    readonly chart: Chart;
+    mayLeave(): boolean;
+    on(e: 'focus', fn: (id: RegionId) => void): () => void;
+    pay(coins: number, why: 'barrel', at?: null): void;
+  };
+  focus(id: RegionId): boolean;
+  toRender(p: SeaPos): [number, number];
+  toSea(x: number, z: number): SeaPos;
+  region(id: RegionId): { world: World; terrain: Terrain };
+}
+
+export interface Landing {
+  region: RegionId;
+  /** Where she lies once landed (sea columns), and the heading she lies at. */
+  at: SeaPos;
+  heading: number;
+  how: 'dock' | 'beach';
+  /** The land column she lands at (sea columns). */
+  shore: SeaPos;
+}
+
+export interface VoyageEvents {
+  /** Regions inked just now, nearest first. */
+  inked: RegionId[];
+  /** An island (not a skerry) came out of the mist. */
+  found: RegionId;
+  /** She is outside the waters she is fit for (true), or back in them (false). */
+  unfit: boolean;
+  /** "Sail there" arrived (or was given up: false). */
+  arrived: boolean;
+  /** Something on the water was taken: what, and what it gave (coins, pieces, a region inked). */
+  took: { thing: SeaThing; coins?: number; stock?: StockCount; inked?: RegionId | null };
+  /** She lies still by a shoal under gulls: the place to fish from the deck (null: she left it). */
+  shoal: SeaThing | null;
+}
+
+export interface Voyage {
+  /** The flagship's boat, or null with no flagship. */
+  readonly boat: Boat | null;
+  readonly flagship: ShipState | null;
+  /** The player is at the helm. */
+  readonly helm: boolean;
+  /** "Sail there": where she is sailing herself to, or null. */
+  readonly course: RegionId | null;
+  /** How hard a shore holds her (0 free, 1 at rest against it). */
+  readonly held: number;
+  /** She is outside the waters she is fit for. */
+  readonly unfit: boolean;
+  /** The flagship lies in the focus region. */
+  flagshipHere(): boolean;
+  takeHelm(on: boolean): void;
+  /** −1 … 1, read each frame while at the helm. */
+  steer: number;
+  setSail(s: SailSetting): void;
+  /** "Sail there" (design 8.3): she sails herself to that island at four times speed. False: she cannot. */
+  sailTo(region: RegionId): boolean;
+  /** The landing within reach, if any. */
+  landing(): Landing | null;
+  /** Lands: she lies at the landing, the focus moves there. False: nothing in reach. */
+  land(): Landing | null;
+  /** Her place in render space, and her heading. */
+  renderPose(): { x: number; z: number; heading: number } | null;
+  /** The vessels to draw: hers and the traders'. */
+  vessels(): Vessel[];
+  /** What is solid to a hull at a sea column. */
+  solid(sx: number, sz: number): boolean;
+  /** The wind where she is. */
+  wind(): SeaWind;
+  /** Things on the water near the focus region, in render space, not yet taken. */
+  floating(): Floating[];
+  /** The flagship was replaced or given (a new ship joined): pick her up. */
+  refresh(): void;
+  on<E extends keyof VoyageEvents>(e: E, fn: (v: VoyageEvents[E]) => void): () => void;
+  /** Once a frame (session.onFrame). */
+  frame(dt: number): void;
+  dispose(): void;
+}
+
+interface Held {
+  world: World | null;
+  terrain: Terrain;
+  /** 1 where a hull cannot go: land, or a block at the water's level. */
+  mask: Uint8Array;
+}
+
+/** Writes into the empire's state (the ledger's record): see the header. */
+const mutable = (s: Readonly<EmpireState>): EmpireState => s as EmpireState;
+
+export function createVoyage(session: VoyageSession): Voyage {
+  const { empire } = session;
+  const chart = empire.chart;
+  const state = (): EmpireState => mutable(empire.state);
+  const listeners = new Map<string, Set<(v: never) => void>>();
+  const emit = <E extends keyof VoyageEvents>(e: E, v: VoyageEvents[E]): void => {
+    for (const fn of listeners.get(e) ?? []) (fn as (v: VoyageEvents[E]) => void)(v);
+  };
+  const held = new Map<RegionId, Held>();
+
+  let ship: ShipState | null = null;
+  let boat: Boat | null = null;
+  let atHelm = false;
+  let course: RegionId | null = null;
+  let courseTo: SeaPos | null = null;
+  let holding = 0;
+  let unfit = false;
+  let lastRegion: RegionId | null = null;
+  const offFocus = empire.on('focus', (id) => {
+    // The region left may have changed under the player's hand: its mask is made again when next needed.
+    for (const k of [...held.keys()]) if (k !== id && held.get(k)!.world) held.delete(k);
+  });
+
+  const pickUp = (): void => {
+    ship = flagshipOf(state());
+    boat = ship ? { pos: { ...ship.at }, heading: ship.heading, speed: 0, sail: 0 } : null;
+  };
+  pickUp();
+
+  /** A region's hull mask: land (with the player's reshaping) and anything at the water's level. */
+  const maskOf = (id: RegionId): Uint8Array => {
+    const focus = id === empire.state.at;
+    const saved = state().regions[id]?.world;
+    let h = held.get(id);
+    if (focus || saved) {
+      const r = session.region(id);
+      if (h && h.world === r.world) return h.mask;
+      const land = islandOf(r.world, r.terrain);
+      const mask = new Uint8Array(REGION * REGION);
+      for (let i = 0; i < mask.length; i++) mask[i] = land.height[i]! > 0 ? 1 : 0;
+      for (const cell of r.world.blocks.keys()) if (keyY(cell) === 0) mask[columnIndex(keyX(cell), keyZ(cell))] = 1;
+      h = { world: r.world, terrain: land, mask };
+      held.set(id, h);
+      return mask;
+    }
+    if (h) return h.mask;
+    const land = regionLand(chart, id);
+    const mask = new Uint8Array(REGION * REGION);
+    for (let i = 0; i < mask.length; i++) mask[i] = land.height[i]! > 0 ? 1 : 0;
+    held.set(id, { world: null, terrain: land, mask });
+    return mask;
+  };
+
+  const solid = (sx: number, sz: number): boolean => {
+    const id = regionAt({ sx, sz });
+    if (id === null) return true; // the edge of the sea is a shore nobody passes
+    const c = cornerOf(id);
+    const x = Math.floor(sx - c.sx), z = Math.floor(sz - c.sz);
+    if (x < CHANNEL || z < CHANNEL || x >= REGION - CHANNEL || z >= REGION - CHANNEL) return false;
+    return maskOf(id)[columnIndex(x, z)] === 1;
+  };
+
+  const wind = (): SeaWind => {
+    if (!boat) return { dirX: 1, dirZ: 0, strength: 0.5 };
+    const [x, z] = session.toRender(boat.pos);
+    const seed = session.region(empire.state.at).world.seed;
+    const w = sampleWind(windFieldAt(seed, empire.state.calendar), x, z);
+    return { dirX: w.dirX, dirZ: w.dirZ, strength: w.strength };
+  };
+
+  /** The nearest place to land in the region she is in, within reach: a free dock, else a beach. */
+  const landing = (): Landing | null => {
+    if (!boat) return null;
+    const id = regionAt(boat.pos);
+    if (id === null) return null;
+    const c = cornerOf(id);
+    const mask = maskOf(id);
+    const terrain = held.get(id)!.terrain;
+    const world = held.get(id)!.world;
+    const bx = boat.pos.sx - c.sx, bz = boat.pos.sz - c.sz;
+    let best = null as Landing | null;
+    let bestD = LAND_REACH;
+    const consider = (x: number, z: number, how: 'dock' | 'beach', shoreX: number, shoreZ: number): void => {
+      const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz);
+      // A dock is better than a beach at the same distance.
+      const score = d - (how === 'dock' ? 4 : 0);
+      if (score >= bestD) return;
+      bestD = score;
+      const heading = (Math.atan2(-(shoreX - x), -(shoreZ - z)) * 180) / Math.PI;
+      best = { region: id, at: { sx: c.sx + x + 0.5, sz: c.sz + z + 0.5 }, heading: (heading + 360) % 360, how, shore: { sx: c.sx + shoreX + 0.5, sz: c.sz + shoreZ + 0.5 } };
+    };
+    // Docks of the region's world: water beside a dock, clear for a hull.
+    if (world) {
+      for (const [cell, b] of world.blocks) {
+        if (b.kind !== 'dock') continue;
+        const x = keyX(cell), z = keyZ(cell);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const wx = x + dx * 2, wz = z + dz * 2;
+          if (!inColumnBounds(wx, wz) || mask[columnIndex(wx, wz)] || mask[columnIndex(x + dx, z + dz)]) continue;
+          if (!hullFree(c.sx + wx + 0.5, c.sz + wz + 0.5)) continue;
+          consider(wx, wz, 'dock', x, z);
+        }
+      }
+    }
+    // Beaches: sand (or any land at level 1) beside open water; she anchors two columns off.
+    for (let z = CHANNEL; z < REGION - CHANNEL; z++) {
+      for (let x = CHANNEL; x < REGION - CHANNEL; x++) {
+        const i = columnIndex(x, z);
+        if (terrain.height[i] !== 1 || mask[i] !== 1) continue;
+        const sand = terrain.material[i] === MAT.sand;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const wx = x + dx * 2, wz = z + dz * 2;
+          if (!inColumnBounds(wx, wz) || !inColumnBounds(x + dx, z + dz) || mask[columnIndex(x + dx, z + dz)] || mask[columnIndex(wx, wz)]) continue;
+          if (!hullFree(c.sx + wx + 0.5, c.sz + wz + 0.5)) continue;
+          if (Math.hypot(wx + 0.5 - bx, wz + 0.5 - bz) - (sand ? 0 : -2) >= bestD) continue;
+          consider(wx, wz, 'beach', x, z);
+        }
+      }
+    }
+    return best;
+  };
+  const hullFree = (sx: number, sz: number): boolean => {
+    const r = HELM.hull * 0.6;
+    if (solid(sx, sz)) return false;
+    for (let k = 0; k < 8; k++) if (solid(sx + Math.cos((k * Math.PI) / 4) * r, sz + Math.sin((k * Math.PI) / 4) * r)) return false;
+    return true;
+  };
+
+  const writeBack = (): void => {
+    if (!ship || !boat) return;
+    ship.at = { sx: boat.pos.sx, sz: boat.pos.sz };
+    ship.heading = boat.heading;
+  };
+
+  const inkHere = (): void => {
+    if (!ship || !boat) return;
+    const fresh = inkFrom(state(), ship.kind, boat.pos);
+    if (!fresh.length) return;
+    emit('inked', fresh);
+    for (const id of fresh) if (chart.regions[id]!.bounty !== 'skerry') emit('found', id);
+  };
+
+  /** Past the channel of the region she is in: the focus follows her there. */
+  const follow = (): void => {
+    if (!boat) return;
+    const id = regionAt(boat.pos);
+    if (id === null || id === empire.state.at) return;
+    const c = cornerOf(id);
+    const x = boat.pos.sx - c.sx, z = boat.pos.sz - c.sz;
+    if (x < CHANNEL || z < CHANNEL || x > REGION - CHANNEL || z > REGION - CHANNEL) return;
+    if (!empire.mayLeave()) return;
+    session.focus(id);
+  };
+
+  // ── things on the water ──
+  const things = new Map<RegionId, SeaThing[]>();
+  const thingsIn = (id: RegionId): SeaThing[] => {
+    let list = things.get(id);
+    if (!list) {
+      maskOf(id);
+      list = thingsOf(chart, id, held.get(id)?.terrain ?? regionLand(chart, id));
+      things.set(id, list);
+    }
+    return list;
+  };
+  const isTaken = (key: string): boolean => (state().taken ?? []).includes(key);
+  let shoal: SeaThing | null = null;
+  const take = (t: SeaThing): void => {
+    const s = state();
+    (s.taken ??= []).push(t.key);
+    if (t.kind === 'barrel') {
+      const coins = barrelCoins(chart, t);
+      empire.pay(coins, 'barrel', null);
+      emit('took', { thing: t, coins });
+    } else if (t.kind === 'crate') {
+      const stock = crateStock(chart, t);
+      for (const [k, n] of Object.entries(stock) as [StockId, number][]) s.owned[k] = (s.owned[k] ?? 0) + n;
+      emit('took', { thing: t, stock });
+    } else if (t.kind === 'bottle') {
+      const to = bottleRegion(chart, t, new Set(s.inked));
+      if (to !== null) s.inked.push(to);
+      emit('took', { thing: t, inked: to });
+      if (to !== null) emit('found', to);
+    }
+  };
+  /** What lies round her: taken as she sails over it; a rock takes her way; a shoal is offered when she lies still. */
+  const waterAround = (dt: number): void => {
+    if (!boat) return;
+    const here = regionAt(boat.pos);
+    if (here === null) return;
+    let still: SeaThing | null = null;
+    for (const id of [here, ...neighbours(here)]) {
+      for (const t of thingsIn(id)) {
+        const d = Math.hypot(t.at.sx - boat.pos.sx, t.at.sz - boat.pos.sz);
+        if (d > 5) continue;
+        if (TAKEN_BY_SAILING.has(t.kind) && d < REACH && !isTaken(t.key)) take(t);
+        else if (t.kind === 'rock' && d < REACH) boat.speed *= Math.max(0, 1 - 1.6 * dt);
+        else if (t.kind === 'gulls' && d < 5 && boat.speed < 0.6) still = t;
+      }
+    }
+    if (still !== shoal) {
+      shoal = still;
+      emit('shoal', shoal);
+    }
+  };
+
+  const v: Voyage = {
+    get boat() {
+      return boat;
+    },
+    get flagship() {
+      return ship;
+    },
+    get helm() {
+      return atHelm;
+    },
+    get course() {
+      return course;
+    },
+    get held() {
+      return holding;
+    },
+    get unfit() {
+      return unfit;
+    },
+    steer: 0,
+    flagshipHere() {
+      return !!boat && regionAt(boat.pos) === empire.state.at;
+    },
+    takeHelm(on) {
+      atHelm = on;
+      v.steer = 0;
+      if (on && boat && boat.sail === 0 && !course) boat.sail = 1;
+    },
+    setSail(s) {
+      if (boat) boat.sail = s;
+    },
+    sailTo(region) {
+      if (!boat || !ship) return false;
+      if (!state().inked.includes(region)) return false;
+      if (!empire.mayLeave() && region !== empire.state.at) return false;
+      course = region;
+      // Aim at the island's middle; she stops off its shore, where the Land button is.
+      courseTo = middleOf(region);
+      boat.sail = 2;
+      return true;
+    },
+    landing,
+    land() {
+      const l = landing();
+      if (!l || !boat) return null;
+      course = null;
+      courseTo = null;
+      boat.pos = { ...l.at };
+      boat.heading = l.heading;
+      boat.speed = 0;
+      boat.sail = 0;
+      writeBack();
+      if (l.region !== empire.state.at) session.focus(l.region);
+      return l;
+    },
+    renderPose() {
+      if (!boat) return null;
+      const [x, z] = session.toRender(boat.pos);
+      return { x, z, heading: boat.heading };
+    },
+    vessels() {
+      const out: Vessel[] = [];
+      for (const s of state().ships) {
+        const mine = s === ship && boat;
+        const p = mine ? { at: boat!.pos, heading: boat!.heading, sailing: boat!.speed > 0.05 } : traderAt(s);
+        const [x, z] = session.toRender(p.at);
+        const speed = mine ? boat!.speed : p.sailing ? 8 : 0;
+        const sail = mine ? [0, 0.5, 1][boat!.sail]! : p.sailing ? 1 : 0;
+        out.push({ id: s.id, kind: s.kind, x, z, heading: p.heading, sail, speed });
+      }
+      return out;
+    },
+    solid,
+    wind,
+    floating() {
+      const out: Floating[] = [];
+      const at = empire.state.at;
+      let n = 0;
+      for (const id of [at, ...neighbours(at, 2)]) {
+        for (const t of thingsIn(id)) {
+          if (TAKEN_BY_SAILING.has(t.kind) && isTaken(t.key)) continue;
+          const [x, z] = session.toRender(t.at);
+          out.push({ id: ++n, kind: t.kind, x, z });
+        }
+      }
+      return out;
+    },
+    refresh() {
+      const was = ship;
+      pickUp();
+      if (was !== ship) {
+        course = null;
+        atHelm = false;
+      }
+    },
+    on(e, fn) {
+      let set = listeners.get(e);
+      if (!set) listeners.set(e, (set = new Set()));
+      set.add(fn as (v: never) => void);
+      return () => void set!.delete(fn as (v: never) => void);
+    },
+    frame(dt) {
+      if (flagshipOf(state()) !== ship) v.refresh();
+      if (!boat || !ship) return;
+      const fit = fitAt(ship.kind, boat.pos);
+      if (fit === unfit) {
+        unfit = !fit;
+        emit('unfit', unfit);
+      }
+      if (course !== null && courseTo) {
+        // Taking the helm ends "Sail there" (the helm job clears the course when it starts).
+        const steer = steerToward(boat, courseTo, solid);
+        holding = stepBoat(boat, ship.kind, { steer }, wind(), solid, dt, { fit, auto: true });
+        const there = regionAt(boat.pos) === course && landing() !== null && (holding > 0.95 || Math.hypot(boat.pos.sx - courseTo.sx, boat.pos.sz - courseTo.sz) < 16);
+        if (there) {
+          boat.sail = 0;
+          boat.speed = Math.min(boat.speed, 2);
+          course = null;
+          courseTo = null;
+          emit('arrived', true);
+        }
+      } else if (atHelm) {
+        holding = stepBoat(boat, ship.kind, { steer: v.steer }, wind(), solid, dt, { fit });
+      } else if (boat.speed > 0) {
+        // Left to herself she lets go her sheets and drifts to a stop.
+        boat.sail = 0;
+        holding = stepBoat(boat, ship.kind, { steer: 0 }, wind(), solid, dt, { fit });
+      }
+      waterAround(dt);
+      writeBack();
+      const here = regionAt(boat.pos);
+      if (here !== lastRegion) {
+        lastRegion = here;
+        inkHere();
+      }
+      if (atHelm || course !== null) follow();
+    },
+    dispose() {
+      offFocus();
+      listeners.clear();
+      held.clear();
+      things.clear();
+    },
+  };
+  // What she sees where she lies is inked from the start.
+  const first = v.boat;
+  if (first) {
+    lastRegion = regionAt(first.pos);
+    inkHere();
+  }
+  return v;
+}
+
+/** The water's level, for the eye and the painter. */
+export const WATER_Y = SEA_Y;

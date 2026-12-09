@@ -59,6 +59,36 @@ export interface Field {
   lifted: InstanceHandle | null;
   mesh: InstanceHandle | null;
   drawn: string;
+  // EMPIRE-REQUEST(jobs): the player mows this field themselves (src/empire/jobs/harvest.ts): its hands are
+  // offered nothing and nobody else's scythe moves its rows until they leave.
+  player?: boolean;
+}
+
+// EMPIRE-REQUEST(jobs): the harvest job (src/empire/jobs/harvest.ts) mows the field's real cut state.
+/** The player takes the field over (on: the farmhands put their work down, nobody else mows it) or gives it back. */
+export function holdField(board: Board, f: Field, on: boolean): void {
+  f.player = on;
+  if (!on) return;
+  f.mowing.clear();
+  f.going.clear();
+  for (const h of f.hands) if (h && board.claimedBy(h) && board.plans.has(h)) board.drop(h);
+}
+
+/** A swing of the player's scythe in a cell: `rows` more rows fall from the `from` side (kept if already begun). The rows cut now. */
+export function mowRows(f: Field, cell: CellKey, rows: number, from: 0 | 2): number {
+  const had = f.cut.get(cell) ?? 0;
+  if (!f.from.has(cell) || had === 0) f.from.set(cell, from);
+  const now = Math.min(WHEAT_ROWS, had + Math.max(0, rows));
+  f.cut.set(cell, now);
+  return now;
+}
+
+/** The player binds a mown cell's stalks into a stook (three sheaves stood up on the stubble). False when it has one. */
+export function bindStook(board: Board, f: Field, cell: CellKey): boolean {
+  const stook = f.stooks.get(cell);
+  if (!stook || (f.cut.get(cell) ?? 0) < WHEAT_ROWS || board.count(stook, 'sheaf') > 0) return false;
+  for (let i = 0; i < SHEAVES; i++) board.put(stook, 'sheaf');
+  return true;
 }
 
 /** The heap of sheaves by a mill's door (the miller reads it: chains/bread.ts). */
@@ -213,7 +243,7 @@ export function harvestChain(): HarvestChain {
       lastSeason = season;
       for (const f of fields) {
         // Mowing: the rows fall as the scythe swings, away from where the farmhand stands.
-        for (const [p, m] of f.mowing) {
+        for (const [p, m] of f.player ? [] : f.mowing) {
           if (p.mode !== 'linger' || p.goal?.errand?.tag !== 'harvest:cut') {
             f.mowing.delete(p);
             continue;
@@ -257,7 +287,7 @@ export function harvestChain(): HarvestChain {
     },
     offer(p, time, board) {
       const f = fields.find((x) => x.hands.includes(p));
-      if (!f || !time.isDay || !harvestTime(board) || board.weather.rain > 0.4) return null;
+      if (!f || f.player || !time.isDay || !harvestTime(board) || board.weather.rain > 0.4) return null;
       const steps: PlanStep[] = [];
       // A sheaf to the mill first, if a stook has one and the heap has room.
       const heap = f.mill ? millHeap(board, f.mill) : null;

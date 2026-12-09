@@ -44,6 +44,8 @@ export interface WelcomeHost {
   skip?(): void;
   /** Takes the grown town away again: the empty island, as it was. */
   emptyIsland(): void;
+  /** Empire on offer (design 9.2): one more choice on the card, "Start an empire". Absent: none. */
+  empire?: { label: string; start(): void };
 }
 
 export interface Welcome {
@@ -125,6 +127,19 @@ export function maybeWelcome(root: HTMLElement, host: WelcomeHost): Welcome {
           },
         },
       }),
+      host.empire
+        ? el('button', {
+            class: 'lc-text-btn lc-welcome-empire',
+            text: host.empire.label,
+            attrs: { type: 'button', 'data-ui': 'welcome-empire' },
+            on: {
+              click: () => {
+                remove();
+                host.empire!.start();
+              },
+            },
+          })
+        : null,
     ]);
     root.append(card);
     window.addEventListener('pointerdown', outside, true);
