@@ -440,7 +440,7 @@ export function startSea(host: SeaUiHost): SeaUi {
     // While she sails herself somewhere, the builder's camera keeps her in the middle.
     if (pose && free && voyage.course !== null) view.setCamera({ target: [pose.x, 0.6, pose.z] });
     // The wheel over her.
-    const here = pose && free && voyage.flagshipHere() && !session.empire.raid.on;
+    const here = pose && free && voyage.flagshipHere() && !session.empire.raid.on && !seaView?.charting;
     if (here) {
       const [sx, sy] = view.worldToScreen([pose.x, SEA_Y + 2.6, pose.z]);
       const [wx, wy] = clearSpot(sx, sy);
