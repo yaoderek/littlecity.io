@@ -22,6 +22,7 @@
 
 import { SEASON_FRAGMENT, SEASON_VERTEX } from './season';
 import { SEA_FRAGMENT, SEA_VERTEX, SEA_VERTEX_MAIN } from './sea';
+import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
 
 export const NOISE = /* glsl */ `
 float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -445,6 +446,10 @@ void main(){
   // The edge of the map is a wall: what crosses it is cut off there, bow first, and shown again bow first.
 #ifndef SEA
   if (vCut > 0.5 && mapEdge(vW.xz) > 0.0) discard;
+#else
+  // Empire: past its region's edge a ship sails on over the open sea, but into the mist of the sea not yet
+  // known it goes as into a bank of fog (drawn whole, it hung over the mist like a ship in the sky).
+  if (vCut > 0.5 && mapEdge(vW.xz) > 0.0 && texture(tInked, (vW.xz + uOffset.xz - uSea4.xy + ${CHART_MARGIN}.0) / ${CHART_COLS}.0).r < 0.4) discard;
 #endif
   // And the sea is a floor they pass through: nothing that moves on the water is drawn below its surface
   // (the sea is opaque, so this hides nothing that could be seen; but a ship going down, a capsized boat or a
