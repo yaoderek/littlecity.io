@@ -21,7 +21,6 @@ Fixed:
 - **"The settlers are carrying their crates ashore" on screen twice at once** after the Flag (the founding words' second line and the line under the coins). The founding words now say only "Your town is founded!". ce8b8337
 - **On a phone a lone tab ran across the whole tray like a title** (before the Flag: Ground; just after: Ground and Tools). Empire's phone tabs are at most a third of the row. ce8b8337
 - **Request bubbles heaped over the Flag** (open item of round two). `?empire=new&seed=3`, found, wait 25 s: the homes and stall bubbles one over the other on the Flag's pole and banner. Cause: askers were kept 2.5 columns apart on the map, but two cells on the line of sight crowd on screen, and the Flag was not kept clear. Now apartness is measured as the town is seen, and the Flag counts as an asker. 9abc20dd (`lookApart`, tested)
-
 - **Watch on a raid looked at an empty sea for the whole raid.** `?empire=new&seed=7&rank=3&coins=5000&stock=99&raid=now`, 24 houses, Watch on "Raiders off the coast!": the view went out to the longship far off on the open sea and stayed there; she rowed out of the picture, the looters went ashore and 1,525 coins went with no raider in sight. Cause: Watch glides once to the scene's focus, which while sighted is the ship. In Empire it now looks at the raid whole, half way from where she will beach to the town's heart (looters, sacks and the beached ship all in the picture). Free build's Watch is unchanged. `src/life/raid/chain.ts`. 3ac07232
 - **The tap that closed a price tag also built a block.** Tap a count (the tag opens), tap the town to close it: the tag closes and a block is laid there. Desktop and phone. Cause: the tag closed itself on any press, before the interface's own "a press that closes a pop-up builds nothing" saw it open. e1148a7c
 - **Chinese and Japanese how-to lines had a space between their two sentences** ("…です。 家のかべ…"). e1148a7c
@@ -30,7 +29,31 @@ Fixed:
 - **Storage blocked: the empire played on in silence and was lost on closing.** Block `indexedDB` and `localStorage` (reading them throws, as in a browser with site data off), `?empire=1`, found: no line at all. Cause: reading `window.indexedDB` threw before the store's own guard, so the empire booted with no store and nothing to fail. Now the store opens in memory and the saver tells the player once ("This browser will not let the empire be saved…"). Tested (store and saver). 96be6e9b
 - **An empire file edited by hand could lock the player out of Empire for good.** Save to a file, set `"at": 99999`, Open an empire file: the page stopped at a blank screen (`regionLand` of an undefined region), and every `?empire=1` after it too. `"coins": "lots"` opened with "lots" coins. Now `migrate` puts impossible values right (coins, play, rank, focus, ships, keels, stock counts, inked, regions off the chart) and leaves a good record untouched. Tested. d95692c3
 
-Played through and fine: the harvest from its hand button right through (16 squares, coins paid per square, "The whole field is mown."), leaving mid-swing, entering twice inside half a second, losing the window's focus while holding the mouse, the camera back where it was every time; the farmhand comes back with a puff where his work took him.
+Played through and fine:
+
+- The harvest from its hand button right through (Hamlet, a Mill and a 4×4 of Garden; 16 squares, coins per square, "The whole field is mown."), leaving mid-swing, entering twice inside half a second, losing the window's focus while holding the mouse: the camera back where it was every time; the farmhand comes back with a puff where his work took him. At night the field is dark but readable.
+- A raid on a town of 24 buildings from "Watch" to "Raiders took 1,525 coins" (30 % of 5,085, the line right); no fishing or harvest hand is offered while a raid is on, and a raid due waits while a job runs (it comes the moment the player leaves): so a raid never arrives mid-job.
+- Lightning, Bomb and Mallet on the Flag: it stands, the bomb costs its 60 coins. The Hand on a settler standing for a request picks nothing up (the drag pans).
+- Time: 5 minutes away (no line), 9 hours ("Away 9 hours: 4 coins waiting"), 40 days (now in days), the clock set two days back (no line, nothing paid, purses do not run backwards), then on an hour ("Away 1 hour"). Playwright's clock.
+- Empire files: truncated JSON ("This is not an empire file."), coins as text, rank 42, ships null, stock -5, a region "nope": all open, put right.
+- Japanese at 390×844: The town asks, the price tag, the menu, the chart. German phone: founding, tabs.
+
+Still open after round three (not mine, or not fixed, with why):
+
+- **(controls/session owner) On the chart, a click on the island in play with a piece in hand builds there.** `?empire=new&seed=7&rank=3&coins=5000&stock=99&ship=cog`, chart, Dab Isle, Sail there; once there (the Flag in hand), zoom out to the chart and click Dab Isle: the Flag is planted from the map (20,000 coins' worth, and settling clears undo). Seen only when the Flag was taken up on arrival by a change I then backed out; a player who picks the Flag on the chart and clicks an island gets the same. A map click should open the card, never build.
+- **(interface owner) "Nothing in hand: just look around. Pick a piece to build again." when a ship arrives at an island not yet yours** — the piece in hand is put down (round one's 7881dde5) and the once-a-visit idle toast fires as if the player had done it. Taking the Flag up instead fixed the toast but made the map click above plant Flags; backed out. The toast lives in `interface.ts` `tray.onChange`.
+- **A request's reward pieces fly to the coin count, not the tray.** Collect the stall's first purse: a card with a tree on it (the 4 trees) flies with the coins into the coin count. `flights.ts` knows only the coin target; the tray button's place would need a second target from the interface. Small.
+- **A chart name can still be cut by the phone's screen edge** when its island is at the edge of the view ("大漁…" at 390×844, ja): the names are painted on the sea, not placed on the screen, so a pan shows it. Not a bug of the rule; noted.
+- **Raids: the keep, the lighthouse, a tiny and a huge town, on the chart and at the helm, sacks in water / on a roof / at the channel, the powers on the beached longship and the settlers' cog, a cannon, undo after each** — not reached this round (see below).
+
+NOT TRIED in round three (honest list):
+
+- Fishing and the cannon on a 390×844 touch page (no fisher at the pier on a fresh `rank=3` phone town within 90 s), fishing and the cannon in rain and at night, a ship coming alongside mid-job (boats are another owner's).
+- Raids: with a keep, with a lighthouse, tiny and huge towns, while on the chart, at the helm; sacks dropped in water, on a roof, at the channel; Bomb/Mallet/Lightning on the beached longship and the settlers' cog; a cannon struck; undo after each.
+- Changing island mid-placement drag, mid-undo, with The town asks open while "Go there" (asks closed itself when zooming out to the chart: fine), the helm route.
+- Reload mid-placement, mid-raid, mid-voyage, mid-job, during the reveal, with the map showing; storage full (only "refused": the saver's test covers a refusing store).
+- Frame-by-frame: crate opening, gift ship, reveal, rank moment (recorded at night, too dark to judge; "Hamlet" was reached), raid horn, the map's cross-fade. The purse's coins and the reward card were stepped through: no pop or jitter seen.
+- Chinese at any size; 1440×900 in German and Japanese beyond the opening (round two did the openings).
 
 ## Round two (2026-12-09, later)
 
