@@ -31,7 +31,7 @@ import { census } from './census';
 import { makeChart, neighbours } from './chart';
 import { callPay, CHEST_HOURS, cycleSeconds } from './ships';
 import { newPurse, purseAmount, purseHours, setPurseRate, emptyPurse } from './purse';
-import { landGift, rankMet, stockKnown, type RankFacts } from './rank';
+import { landGift, rankMet, stockKnown, villageOf, type RankFacts } from './rank';
 import { nextRaidAt, firstRaidAt, raidLimit, sackFromTreasury, repelledPrize } from './raids';
 import { buildableEntries, makeRequest, type DeckContext } from './requests';
 import { addStock, newEmpireState, STOCKS } from './state';
@@ -55,7 +55,7 @@ interface Piece {
   /** Settles another island. */
   settle?: boolean;
   /** Lays a keel (coins), and the launch follows when it is built. */
-  keel?: 'cog';
+  keel?: 'cog' | 'galleon';
   /** Rank from which the player builds it. */
   from: Rank;
 }
@@ -163,6 +163,10 @@ function colonyPieces(n: number, bounty: Bounty): Piece[] {
   else if (bounty === 'shoals') out.push(c('pier', { cost: { blocks: 3 }, earner: 'pier' }), c('fish-stall', { cost: { stall: 1 }, earner: 'stall' }));
   else out.push(c('shop', { cost: { blocks: 8, path: 4 }, people: 4, earner: 'shop', roles: ['shop'] }));
   out.push(c('inn', { cost: { blocks: 12 }, people: 6, earner: 'inn' }));
+  // A village in its own right (Capital, design 6.4): a shop, a chapel and a wheat field on the island.
+  if (bounty !== 'island') out.push(c('shop', { cost: { blocks: 8, path: 4 }, people: 4, earner: 'shop', roles: ['shop'] }));
+  out.push(c('chapel', { cost: { blocks: 6 }, people: 1, roles: ['chapel'] }));
+  if (bounty !== 'plain') out.push(c('mill', { cost: { windmill: 1, garden: 8 }, earner: 'windmill' }), c('field', { cost: {}, earner: 'wheat-field' }));
   return out;
 }
 
@@ -206,6 +210,11 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
   let traders = 0;
   let traderKeel = -1;
   let traderAt = -1;
+  let galleonKeel = -1;
+  let galleonLaunched = false;
+  let paybackAtGalleon: number | null = null;
+  /** Days of clock time the first trader takes to bring in its keel's price, as it has gone so far. */
+  const tradePayback = (): number | null => (traders > 0 && (income.trade ?? 0) > 0 ? SHIPS.cog.keel / ((income.trade ?? 0) / ((clock - traderAt) / 86_400_000)) : null);
   let raidCount = 0;
   const income: Record<string, number> = { purses: 0, fish: 0, requests: 0, prizes: 0, raids: 0, bought: 0 };
   let townIncome: Record<string, number> | null = null;
@@ -496,7 +505,9 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
       kinds.add(b.piece.earner);
       if ((purses.get(b.key)?.rate ?? 0) > 0) staffed.add(b.piece.earner);
     }
-    return { people: homePeople(), peopleAll: people(), staffed, earners: kinds, roles: roles(), props, settled: islands, launchedShip: shipLaunched, port: has('port') };
+    let villages = 0;
+    for (let i = 1; i < islands; i++) if (villageOf(peopleOn(i), { chapel: hasOn('chapel', i), shop: hasOn('shop', i), wheat: hasOn('field', i) })) villages++;
+    return { people: homePeople(), peopleAll: people(), staffed, earners: kinds, roles: roles(), props, settled: islands, launchedShip: shipLaunched, port: has('port'), villages, galleon: galleonLaunched };
   }
   const homePeople = () => built.filter((b) => b.island === 0).reduce((n, b) => n + (b.piece.people ?? 0), 0);
   function checkRank(): void {
@@ -562,6 +573,17 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
     if (s.rank >= 4 && shipLaunched && traders === 0 && islands > 1 && traderKeel < 0) return { id: 'trader', cost: {}, keel: 'cog', from: 4 };
     // Capital: a Flag to buy, once the gifts' are planted.
     if (s.rank >= 4 && islands < 4) return { id: `settle${islands}`, cost: { flag: 1 }, settle: true, from: 4 };
+    // Each colony a village: Village's people on it.
+    if (s.rank >= 4) {
+      for (let i = 1; i < islands; i++) {
+        if (peopleOn(i) < RANKS[2]!.people) {
+          target = i;
+          return HOME_PIECE(built.length);
+        }
+      }
+    }
+    // The galleon (a yard with a slip of eight): its keel, then the launch.
+    if (s.rank >= 4 && traders > 0 && galleonKeel < 0) return { id: 'galleon', cost: {}, keel: 'galleon', from: 4 };
     if (s.rank === 4 && homePeople() >= RANKS[4]!.people && people() < want) {
       // Capital's people: on the colonies, home is full.
       target = 1 + (built.length % (islands - 1));
@@ -586,6 +608,15 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
     if (keelLaid >= 0 && !shipLaunched && clock - keelLaid >= SHIPS.cog.buildMs) {
       shipLaunched = true;
       say('cog launched');
+      checkRank();
+    }
+    if (galleonKeel >= 0 && !galleonLaunched && clock - galleonKeel >= SHIPS.galleon.buildMs) {
+      // The galleon is the flagship now; the old cog turns trader on the same route.
+      galleonLaunched = true;
+      paybackAtGalleon = tradePayback();
+      traders++;
+      say('galleon launched');
+      restaff();
       checkRank();
     }
     if (traderKeel >= 0 && traders === 0 && clock - traderKeel >= SHIPS.cog.buildMs) {
@@ -626,11 +657,14 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
     }
     if (works.includes('fish')) return fish();
     if (works.includes('mow')) return mow();
-    if (next?.keel && s.coins >= SHIPS.cog.keel) {
+    if (next?.keel && s.coins >= SHIPS[next.keel].keel) {
       // The keel is laid when the coins are there, and builds over clock time.
-      s.coins -= SHIPS.cog.keel;
-      income.keels = (income.keels ?? 0) + SHIPS.cog.keel;
-      if (next.id === 'trader') {
+      s.coins -= SHIPS[next.keel].keel;
+      income.keels = (income.keels ?? 0) + SHIPS[next.keel].keel;
+      if (next.id === 'galleon') {
+        galleonKeel = clock;
+        say('galleon keel laid');
+      } else if (next.id === 'trader') {
         traderKeel = clock;
         say('trader keel laid');
       } else {
@@ -671,7 +705,7 @@ export function simulate(profile: Profile, opts: { seed?: number; days?: number;
     }
   }
   // Trader payback: from its launch, the chest coins it brought, per clock day.
-  const payback = traders > 0 && (income.trade ?? 0) > 0 ? SHIPS.cog.keel / ((income.trade ?? 0) / ((clock - traderAt) / 86_400_000)) : null;
+  const payback = paybackAtGalleon ?? tradePayback();
   say(`end: ${people()} people, ${s.coins} coins, rank ${s.rank}, ${JSON.stringify(income)}; next ${nextPiece()?.id ?? '-'}, earning ${earningRate()}/h`);
   const city = cityAt as { clock: number; coins: number } | null;
   const cityPerDay = city && clock > city.clock ? (totalIn() - city.coins) / ((clock - city.clock) / 86_400_000) : null;

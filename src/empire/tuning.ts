@@ -13,21 +13,23 @@
 //   Earners' rates as the design has them, except the container port 250 → 50 (it comes with City and
 //     paid for Capital by itself).
 //   Prices: Blocks 5 → 12 (what slows the grinder: every home costs more than the hour it takes to earn
-//     it at the counter); Flag 600 → 15 000, about a day of a City's income for a player who comes
-//     back three times a day (17 700–19 100 a day in the model).
-//   Ships: cog keel 400 → 10 000 and cargo 8 → 20; galleon keel 1 200 → 25 000 and cargo 20 → 50, so a
-//     trader on a home-waters route earns its keel back in 2.0–2.9 days (three sittings a day).
-//   Ranks: Town 80 → 95 people (so a once-a-day player reaches it on day 2, not in the first sitting);
-//     Capital 400 → 1 800 people on all islands (with 4 islands and the port, 400 people cost under a
-//     day of a City's income; the Capital weeks have to be paid in homes).
+//     it at the counter); Flag 600 → 20 000, about a day of a City's income for a player who comes
+//     back three times a day (21 500–23 000 a day in the model).
+//   Ships: cog keel 400 → 10 000 and cargo 8 → 20, so a trader on a home-waters route earns its keel
+//     back in 2.0–2.9 days (three sittings a day); galleon keel 1 200 → 80 000 and cargo 20 → 50: the
+//     galleon Capital needs is the week's big purchase.
+//   Ranks: Town 80 → 95 people (so a once-a-day player reaches it on day 2, not in the first sitting).
+//     Capital is the design's corrected rule (600 people on all islands, three colonies villages in their
+//     own right, a galleon, a container port); the model builds each colony to a village.
 //   Requests (from the first tuning, kept): rewards by rank 30/50/90/100/120/140 coins and 6/8/12/10/10/10
 //     Blocks; a new one 240 s after one is paid; "fill a purse" asks for half an hour of that kind.
 //
 // Times with these numbers, seeds 1–8 (minutes or hours of play; days counted from 1):
 //   three a day:  Hamlet 5–5.5 min, Village 16–17, Town 31–35 (day 1), City 3.0–3.6 h (day 3.0–3.3),
-//                 Capital day 8.3–9.0. After Town, purses (with chests) bring 10–15× what play does.
+//                 Capital day 8.6–9.3 (11.5–12.5 h of play). After Town, purses (with chests) bring
+//                 6–9× what play does.
 //   once a day:   Hamlet 5–5.5, Village 16–17, Town 34–37 (day 2.5), City 3.0–3.5 h (day 7.5–8.5),
-//                 Capital day 23.5–24.5. A trader there earns its keel back in 5–7 days (its chest
+//                 Capital day 23.5–25.5 (11–12 h of play). A trader there earns its keel back in 5–7 days (its chest
 //                 holds 8 hours and is emptied once a day).
 //   never away:   Hamlet 5–5.5, Village 16–17, Town 40–56, City 6.3–7.6 h. Purses are a third of its income.
 // Never stuck (no income and no stock) on any seed.
@@ -55,7 +57,7 @@ export const PRICE: Record<StockId, number> = {
   pillar: 10,
   windmill: 120,
   cannon: 200,
-  flag: 15000,
+  flag: 20000,
 };
 
 /** The price tag's two choices. */
@@ -176,12 +178,14 @@ export const RANKS: readonly RankRow[] = [
   { name: 'Village', people: 35, gift: { blocks: 30, wall: 12, field: 12 } },
   { name: 'Town', people: 95, gift: { flag: 1, marble: 12, pillar: 8, cannon: 2, blocks: 30 } },
   { name: 'City', people: 160, gift: { flag: 1, marble: 20, blocks: 40 } },
-  { name: 'Capital', people: 1800, gift: { flag: 2 } },
+  { name: 'Capital', people: 600, gift: { flag: 2 } },
 ];
 /** The stock an empire starts with (the settlers' Flag). */
 export const START_STOCK: StockCount = { flag: 1 };
 /** Islands settled for Capital (home is one). */
 export const CAPITAL_ISLANDS = 4;
+/** Islands besides home that must be villages in their own right for Capital: Village's people, a chapel, a shop and a wheat field on the island. */
+export const CAPITAL_VILLAGES = 3;
 
 /** The rank whose gift ship first brings each stock's button. */
 export const STOCK_FROM: Record<StockId, Rank> = {
@@ -252,7 +256,7 @@ export const LIGHTNING = { charges: 3, /** Play seconds for one charge to come b
 export const SHIPS: Record<ShipKind, { speed: number; keel: number; buildMs: number; slip: number; cargo: number }> = {
   skiff: { speed: 5, keel: 0, buildMs: 0, slip: 0, cargo: 0 },
   cog: { speed: 8, keel: 10000, buildMs: 30 * 60_000, slip: 6, cargo: 20 },
-  galleon: { speed: 11, keel: 25000, buildMs: 3 * HOUR_MS, slip: 8, cargo: 50 },
+  galleon: { speed: 11, keel: 80000, buildMs: 3 * HOUR_MS, slip: 8, cargo: 50 },
 };
 export const TRADE = {
   /** Minutes a trading ship lies at each end. */

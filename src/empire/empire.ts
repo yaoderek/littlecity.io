@@ -44,7 +44,7 @@ import { regionNatural } from './chart';
 import { saveWorld } from './codec';
 import { advanceShips } from './ships';
 import { bankPurse, newPurse, orphanPurse, purseAmount, purseHours, setPurseRate } from './purse';
-import { landGift, landKnown, nextRank, pieceKnown, rankNeeds, stockKnown, type RankFacts, type RankNeed } from './rank';
+import { landGift, landKnown, nextRank, pieceKnown, rankNeeds, stockKnown, villageOf, type RankFacts, type RankNeed } from './rank';
 import { firstRaidAt, hullAt, nextRaidAt, raidLimit, repelledPrize, sackFromPurse, sackFromTreasury } from './raids';
 import { buildableEntries, entryCell, entryHeld, makeRequest, newlyHeld, requestDue, type DeckContext } from './requests';
 import { addStock, copyState, newEmpireState, newRegionState, STOCKS } from './state';
@@ -538,6 +538,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     if (reg) {
       reg.placed = { ...placed };
       reg.people = people;
+      // What Capital's village test reads of this island (design 6.4), kept for when it is not the focus.
+      reg.village = { chapel: contents.roles.has('chapel'), shop: contents.roles.has('shop'), wheat: contents.roles.has('wheat-field') };
     }
     almanac();
     openRequests();
@@ -677,6 +679,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       settled: settledCount(),
       launchedShip: s.ships.some((sh) => sh.kind !== 'skiff'),
       port,
+      villages: Object.values(s.regions).filter((r) => r.id !== HOME && isSettled(r.id) && villageOf(r.id === s.at ? people : r.people, r.village)).length,
+      galleon: s.ships.some((sh) => sh.kind === 'galleon'),
     };
   }
   let homeRoles: ReadonlySet<string> | null = null;

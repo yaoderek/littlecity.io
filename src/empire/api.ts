@@ -211,6 +211,8 @@ export interface RegionState {
   harvested: Record<string, { year: number; squares: number }>;
   /** People, when it was last the focus (Capital counts every region). */
   people: number;
+  /** What it held for Capital's village test when it was last the focus (design 6.4). Added by the Ledger. */
+  village?: { chapel: boolean; shop: boolean; wheat: boolean };
 }
 
 export interface EmpireState {

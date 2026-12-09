@@ -309,6 +309,36 @@ describe('ranks', () => {
     expect(p.empire.needs()[0]).toMatchObject({ id: 'people', want: 35 });
   });
 
+  test('Capital: three colonies that are villages in their own right, a galleon, four islands, the port', async () => {
+    const { grantRank } = await import('./rank');
+    const p = play();
+    p.found();
+    grantRank(p.state, 4);
+    const colony = (id: number, people: number, village: { chapel: boolean; shop: boolean; wheat: boolean }) => {
+      p.state.regions[id] = { id, world: null, natural: {}, placed: { flag: 1 }, purses: [], harvested: {}, people, village };
+    };
+    const all = { chapel: true, shop: true, wheat: true };
+    colony(HOME + 1, 40, all);
+    colony(HOME - 1, 35, all);
+    colony(HOME + 25, 50, { ...all, wheat: false });
+    p.show();
+    const need = (id: string) => p.empire.needs().find((n) => n.id === id)!;
+    expect(need('islands')).toMatchObject({ have: 4, want: 4 });
+    expect(need('colonies-village')).toMatchObject({ have: 2, want: 3 });
+    expect(need('galleon')).toMatchObject({ have: 0, want: 1 });
+    p.state.regions[HOME + 25]!.village!.wheat = true;
+    p.state.ships.push({ id: 9, kind: 'galleon', role: 'flagship', from: HOME, at: { sx: 0, sz: 0 }, heading: 0 });
+    expect(need('colonies-village')).toMatchObject({ have: 3 });
+    expect(need('galleon')).toMatchObject({ have: 1 });
+  });
+
+  test('the focus island keeps what the village test reads', () => {
+    const p = play();
+    p.found();
+    p.hand(house(10, 20));
+    expect(p.state.regions[HOME]!.village).toEqual({ chapel: false, shop: false, wheat: false });
+  });
+
   test('grantRank lands every gift up to a rank once', async () => {
     const { grantRank } = await import('./rank');
     const s = newEmpireState(1, T0, 'g');
