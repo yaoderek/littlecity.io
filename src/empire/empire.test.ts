@@ -470,6 +470,31 @@ describe('raids', () => {
     expect(p.empire.raid.on).toBe(false);
   });
 
+  test('sacks left lying after a repelled raid: tapped, they come back; untapped, the next raid, another island or a reload gives them back', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    p.empire.pay(1000, 'prize');
+    const start = p.state.coins;
+    p.empire.raid.begun();
+    const a = p.empire.raid.take(null), b = p.empire.raid.take(null);
+    p.empire.raid.ended('repelled');
+    const prize = p.state.coins - (start - a - b);
+    expect(p.state.raids.held).toBe(a + b);
+    p.empire.raid.recovered(a, null);
+    expect(p.state.raids.held).toBe(b);
+    // The next raid begins with the last one's sack still untapped: it is the player's again first.
+    p.empire.raid.begun();
+    expect(p.state.coins).toBe(start + prize);
+    expect(p.state.raids.held).toBe(0);
+    const c = p.empire.raid.take(null);
+    p.empire.raid.ended('repelled');
+    // Opened again (the sacks are not saved): back in the treasury.
+    const again = createEmpire({ state: p.empire.snapshot(), chart: makeChart(7) });
+    expect(again.state.raids.held).toBe(0);
+    expect(again.state.coins).toBe(p.state.coins + c);
+  });
+
   test.each([
     // treasury, sack, sacks until the 30% limit, the last sack
     [100, 15, 2, 15],
