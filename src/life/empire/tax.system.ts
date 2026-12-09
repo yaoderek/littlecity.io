@@ -36,6 +36,25 @@ interface State {
   rest: number;
   now: number;
   pool: MeshPool;
+  /** A raider has taken his satchel. */
+  robbed: boolean;
+}
+
+const collectors = new WeakMap<LifeStage, State>();
+
+/** The tax collector out on his round with his satchel, or null (a raider looks for him). */
+export function taxCollectorOn(stage: LifeStage): Person | null {
+  const st = collectors.get(stage);
+  return st?.who && st.who.load === 'gold' && st.who.visible && st.who.mode !== 'gone' ? st.who : null;
+}
+
+/** A raider has taken the tax collector's satchel (gold.ts): he runs home. */
+export function robTaxCollector(stage: LifeStage): void {
+  const st = collectors.get(stage);
+  if (st?.who) {
+    st.who.load = null;
+    st.robbed = true;
+  }
 }
 
 function hallOf(shape: ShapePlan): number | null {
@@ -75,7 +94,7 @@ function release(st: State, board: Board | null): void {
   if (!p || !board) return;
   if (board.plans.get(p)?.chain === st.chain) board.drop(p);
   board.unclaim(p);
-  if (p.load === 'sack') p.load = null;
+  if (p.load === 'gold') p.load = null;
 }
 
 function step(st: State, e: EmpireStage, dt: number, seconds: number): void {
@@ -83,7 +102,23 @@ function step(st: State, e: EmpireStage, dt: number, seconds: number): void {
   const shape = st.shape;
   st.now += dt;
   const hall = shape ? hallOf(shape) : null;
-  if (!board || !shape || hall === null || e.state.rank < TAX_RANK || e.raid.on) {
+  collectors.set(st.stage, st);
+  if (st.robbed) {
+    // Robbed: his satchel gone, he runs home and stays in a while.
+    st.robbed = false;
+    const p = st.who;
+    st.who = null;
+    st.rest = st.now + 60;
+    if (p && board) {
+      p.load = null;
+      const home = board.homeStep(p, { tag: 'empire:tax-robbed', linger: 0.4, brisk: true, load: null });
+      if (home) board.assign(p, { chain: st.chain, at: 0, steps: [home] });
+      board.unclaim(p);
+    }
+    return;
+  }
+  // (He keeps his round through a raid: the raiders can rob him, design 6.2.)
+  if (!board || !shape || hall === null || e.state.rank < TAX_RANK) {
     if (st.who) {
       release(st, board);
       st.rest = st.now + 30;
@@ -101,7 +136,7 @@ function step(st: State, e: EmpireStage, dt: number, seconds: number): void {
     if (!who) return;
     st.who = who;
     board.claim(who, st.chain);
-    who.load = 'sack';
+    who.load = 'gold';
   }
   const p = st.who;
   if (p.mode === 'gone' || p.leaving || p.raider) {
@@ -122,7 +157,7 @@ function step(st: State, e: EmpireStage, dt: number, seconds: number): void {
     }
     st.going = next.key;
     const key = next.key;
-    const at = board.stepAt(next.cell, { pose: 'tend', linger: E.taxWait, load: 'sack', tag: 'empire:tax', done: () => {
+    const at = board.stepAt(next.cell, { pose: 'tend', linger: E.taxWait, load: 'gold', tag: 'empire:tax', done: () => {
       const n = e.purse(key);
       if (n <= 0) return;
       const c = board.centre(next.cell);
@@ -130,7 +165,7 @@ function step(st: State, e: EmpireStage, dt: number, seconds: number): void {
       e.collect([key]);
     } });
     // A step after the wait, so the plan lives through it (the coins fly as he gets there).
-    const after = board.stepAt(next.cell, { linger: 0.2, load: 'sack', tag: 'empire:tax-done' });
+    const after = board.stepAt(next.cell, { linger: 0.2, load: 'gold', tag: 'empire:tax-done' });
     board.assign(p, { chain: st.chain, at: 0, steps: [at, after] });
   }
   // His satchel glints now and then, so he reads as the man with the money.
@@ -146,7 +181,7 @@ export default defineSystem<State>({
   id: 'empire.tax',
   order: 44,
   create(ctx) {
-    return { stage: ctx.stage, shape: null, chain: { id: 'empire-tax', sync() {}, offer: () => null, keeps: () => true }, who: null, going: null, rest: 5, now: 0, pool: new MeshPool(ctx.stage) };
+    return { stage: ctx.stage, shape: null, chain: { id: 'empire-tax', sync() {}, offer: () => null, keeps: () => true }, who: null, going: null, rest: 5, now: 0, pool: new MeshPool(ctx.stage), robbed: false };
   },
   sync(st, next) {
     st.shape = next.shape;

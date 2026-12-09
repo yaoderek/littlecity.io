@@ -1583,7 +1583,7 @@ export class Raid {
       const pile = board.stores.get(this.piles[r.landing]!.key);
       const had = p.load;
       r.carry = this.repelled ? null : (p.load ?? (pile ? board.take(pile) : null));
-      this.gold?.boarded(r, r.landing, !this.repelled && !had && r.carry === 'sack');
+      this.gold?.boarded(r, r.landing, !this.repelled && !had && r.carry === 'gold');
       p.load = null;
       this.boarded.add(p);
       board.unclaim(p);
