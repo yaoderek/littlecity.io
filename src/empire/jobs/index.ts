@@ -8,6 +8,9 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { SeaPos } from '../api';
+import { cannonTarget, createCannonJob } from './cannon';
+import { onCannonTap } from '@/life/empire/cannon-guns';
+import type { Job } from '../api';
 import { createFishing } from './fishing';
 import { createHarvest } from './harvest';
 import { createJobFrame, type FrameSession, type JobFrame, type JobFrameHost } from './frame';
@@ -47,6 +50,12 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
   frame.register(fishing);
   const harvest = createHarvest({ stage: host.view.stage, size });
   frame.register(harvest);
+  // EMPIRE-REQUEST(pieces): the cannon (design 10): tapping a gun during a raid puts the player behind it.
+  frame.register(createCannonJob() as Job<never>);
+  const offCannon = onCannonTap(host.view.stage, (cell) => {
+    const target = cannonTarget(host.view.stage, cell);
+    if (target && !frame.active) frame.start('cannon', target);
+  });
   return {
     frame,
     debug: () => ({ fishing: fishing.debug(), harvest: harvest.debug(), eye: host.view.getEyeCamera() }),
@@ -57,6 +66,7 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
       return frame.start('fishing', { at: 'deck', x, y: SEA_Y + deck, z, heading: h, shoal: true });
     },
     dispose() {
+      offCannon();
       frame.dispose();
     },
   };

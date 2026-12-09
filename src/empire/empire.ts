@@ -232,6 +232,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
             if (!stock) break;
             if (!pieceKnown(s.rank, e.kind, stock)) r = { why: 'rank' };
             else if (!world.blocks.has(e.cell)) r = charge(stock, `b${e.cell}`);
+            // EMPIRE-REQUEST(pieces): a Flag flies the empire's colour (design 7), the colour of the first house.
+            if (!r && (e.kind as string) === 'flag' && s.colour >= 0) edit = { ...e, color: s.colour };
             break;
           }
           case 'placeFloor': {

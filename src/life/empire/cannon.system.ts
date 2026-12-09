@@ -4,14 +4,29 @@
 
 import { empireOf } from '@/empire/stage';
 import type { ShapePlan } from '@/resolve/plan';
-import { defineSystem } from '../api';
+import { defineSystem, type LifeStage } from '../api';
+import { addTapTargets } from './taps';
 import { raidsOf } from '../raid/raids';
 import { batteryFor, dropBattery, type CannonBattery } from './cannon-guns';
 
 interface State {
   battery: CannonBattery | null;
+  /** The guns' tap targets (taps.ts), while the battery is up. */
+  offTap: (() => void) | null;
   /** The newest town (kept so an empire attached after the town opened is picked up at once). */
   shape: ShapePlan | null;
+}
+
+function open(st: State, stage: LifeStage, seed: number): void {
+  const battery = batteryFor(stage, seed);
+  st.battery = battery;
+  st.offTap = addTapTargets(stage, () => battery.tapTargets());
+}
+function close(st: State, stage: LifeStage): void {
+  st.offTap?.();
+  st.offTap = null;
+  dropBattery(stage);
+  st.battery = null;
 }
 
 export default defineSystem<State>({
@@ -19,31 +34,29 @@ export default defineSystem<State>({
   // After the raid (26), so its ships have moved this frame.
   order: 27,
   create() {
-    return { battery: null, shape: null };
+    return { battery: null, shape: null, offTap: null };
   },
   sync(st, next, _prev, ctx) {
     st.shape = next.shape;
     if (!empireOf(ctx.stage)) return;
-    st.battery ??= batteryFor(ctx.stage, ctx.seed);
-    st.battery.sync(next.shape);
+    if (!st.battery) open(st, ctx.stage, ctx.seed);
+    st.battery!.sync(next.shape);
   },
   update(st, dt, _signals, ctx) {
     const empire = empireOf(ctx.stage);
     if (!st.battery) {
       if (!empire || !st.shape) return;
-      st.battery = batteryFor(ctx.stage, ctx.seed);
-      st.battery.sync(st.shape);
+      open(st, ctx.stage, ctx.seed);
+      st.battery!.sync(st.shape);
     }
     if (!empire) {
       // The empire was taken off this stage: everything baked back and let go.
-      dropBattery(ctx.stage);
-      st.battery = null;
+      close(st, ctx.stage);
       return;
     }
-    st.battery.step(dt, raidsOf(ctx.stage).board);
+    st.battery!.step(dt, raidsOf(ctx.stage).board);
   },
   dispose(st, ctx) {
-    if (st.battery) dropBattery(ctx.stage);
-    st.battery = null;
+    if (st.battery) close(st, ctx.stage);
   },
 });

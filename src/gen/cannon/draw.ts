@@ -24,6 +24,32 @@ export interface CannonLook {
   wobble?: number;
   /** Leave out the pile of balls (a gun with no room beside it). */
   noBalls?: boolean;
+  /** Leave out the barrel (the cannon job draws it apart, so it can be raised: drawBarrel). */
+  noBarrel?: boolean;
+}
+
+/**
+ * The barrel alone, in its own frame: the trunnions' axis through the origin, the muzzle toward +Z,
+ * at the gun's real size (drawCannon's scale is outside it). Its ink groups are the gun's own.
+ */
+export function drawBarrel(b: MeshBuilder): void {
+  const L = CANNON.barrel, R = CANNON.bore;
+  const { behind } = barrelSpan();
+  b.with({ color: CANNON.bronze, pattern: PATTERN.metal, ink: 'barrel' }, () => {
+    // The lathe's +Y laid along +Z, starting behind the trunnions.
+    b.at(compose(translation(0, 0, -behind), rotationX(Math.PI / 2)), () => b.lathe(barrelProfile(), { segments: 12 }));
+    // The trunnions: stubs either side resting in the cheeks.
+    b.at(compose(translation(-0.1, 0, 0), rotationZ(-Math.PI / 2)), () => b.lathe([[0.026, 0], [0.026, 0.2]], { segments: 6, capBottom: true, capTop: true }));
+  });
+  // The mouth: a dark disc just inside the muzzle's face, so the bore reads from the front.
+  b.with({ color: PALETTE.ink, pattern: PATTERN.none, ink: 'mouth' }, () => {
+    b.at(compose(translation(0, 0, L - behind), rotationX(Math.PI / 2)), () => b.lathe([[R * 0.55, 0], [0, 0]], { segments: 10 }));
+  });
+}
+
+/** Where the barrel's pivot is in the gun's frame (before drawCannon's scale), and that frame laid at an elevation. */
+export function trunnionAt(): [number, number, number] {
+  return [0, CANNON.trunnionY, TRUNNION_Z];
 }
 
 /** The carriage's paint, by palette index: red first, as gun carriages were. */
@@ -82,7 +108,7 @@ function barrelProfile(): [number, number][] {
 }
 
 export function drawCannon(b: MeshBuilder, look: CannonLook): void {
-  const L = CANNON.barrel, R = CANNON.bore, wr = CANNON.wheel;
+  const wr = CANNON.wheel;
   const wood = carriageColor(look.color);
   const lean = ((look.wobble ?? 0.5) - 0.5) * 0.02;
   b.push(scaling(CANNON.scale));
@@ -134,19 +160,7 @@ export function drawCannon(b: MeshBuilder, look: CannonLook): void {
     wheel(0.155, 1, 'wheel-r');
 
     // ── the gun ──
-    const { behind } = barrelSpan();
-    b.at(barrelFrame(), () => {
-      b.with({ color: CANNON.bronze, pattern: PATTERN.metal, ink: 'barrel' }, () => {
-        // The lathe's +Y laid along +Z, starting behind the trunnions.
-        b.at(compose(translation(0, 0, -behind), rotationX(Math.PI / 2)), () => b.lathe(barrelProfile(), { segments: 12 }));
-        // The trunnions: stubs either side resting in the cheeks.
-        b.at(compose(translation(-0.1, 0, 0), rotationZ(-Math.PI / 2)), () => b.lathe([[0.026, 0], [0.026, 0.2]], { segments: 6, capBottom: true, capTop: true }));
-      });
-      // The mouth: a dark disc just inside the muzzle's face, so the bore reads from the front.
-      b.with({ color: PALETTE.ink, pattern: PATTERN.none, ink: 'mouth' }, () => {
-        b.at(compose(translation(0, 0, L - behind), rotationX(Math.PI / 2)), () => b.lathe([[R * 0.55, 0], [0, 0]], { segments: 10 }));
-      });
-    });
+    if (!look.noBarrel) b.at(barrelFrame(), () => drawBarrel(b));
   });
 
   // ── the balls: a little pyramid on the ground by the right wheel, toward the back ──
