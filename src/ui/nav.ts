@@ -407,7 +407,8 @@ export function createNav(host: NavHost): Nav {
       if (flatTurned(goal) < 0.05 && !gliding) ground = toSea(goal);
       // The view turns about the ground under the middle of the screen: the target slides along the line of
       // sight to it (the picture does not move), while nothing is turning and nothing is held.
-      const settled = !drag && !gliding && turn === 0 && Math.abs(goal.yaw - shown.yaw) < 0.05 && Math.abs(goal.pitch - shown.pitch) < 0.05;
+      // (Not while the helm, a job or fly mode has the screen: their own eyes draw it.)
+      const settled = !host.quiet() && !drag && !gliding && turn === 0 && Math.abs(goal.yaw - shown.yaw) < 0.05 && Math.abs(goal.pitch - shown.pitch) < 0.05;
       if (settled) {
         const hit = view.sea?.pick(width / 2, height / 2);
         const s = host.session();
