@@ -180,7 +180,7 @@ export function squareOf(shape: ShapePlan, dressing: DressingPlan | null): CellK
 }
 
 /** The walk from the shore to the square (along the town's ways when there is one, else straight). */
-function walkBetween(dressing: DressingPlan | null, from: CellKey, to: CellKey, a: Pt, b: Pt): Pt[] {
+export function walkBetween(dressing: DressingPlan | null, from: CellKey, to: CellKey, a: Pt, b: Pt): Pt[] {
   const nav = dressing?.nav;
   const na = nav?.nodeAt.get(from), nb = nav?.nodeAt.get(to);
   if (nav && na !== undefined && nb !== undefined && na !== nb) {
