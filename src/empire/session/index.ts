@@ -15,6 +15,9 @@
 
 import type { Terrain, World } from '@/core/world';
 import { hash } from '@/core/rand';
+import { key } from '@/core/grid';
+import { applyEdits } from '@/world/world';
+import { pierOf } from '../sea/start';
 import type { TownView } from '@/render/api';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { t } from '@/i18n';
@@ -95,12 +98,39 @@ export async function bootEmpire(ask: EmpireAsk, now: number, deps: { store?: Em
     }
   }
   const chart = makeChart(state.seed);
-  const { unreadable, ...start } = regionNow(chart, state, state.at);
+  const { unreadable, ...made } = regionNow(chart, state, state.at);
   if (unreadable) readOnly = true;
+  // `&rank=`: home counts as founded, so its Flag stands, as a real town's does (debug addresses only).
+  const start = ask.kind === 'new' && ask.rank !== undefined && !state.regions[state.at]?.world ? withFlag(made) : made;
   const empire = createEmpire({ state, chart });
   // A raid due at once, the three minutes after arriving skipped (the ledger's debug hook).
   if (ask.kind === 'new' && ask.raid) empire.debugRaidNow();
   return { empire, chart, start, store: ask.kind === 'new' || readOnly ? null : store, readOnly, savedAt };
+}
+
+/**
+ * The home island with the settlers' Flag planted on the first open grass inland of its pier (as a player plants
+ * it): for the `&rank=` debug address, whose town counts as founded. Unchanged when there is no pier or no room.
+ */
+export function withFlag(r: { world: World; terrain: Terrain }): { world: World; terrain: Terrain } {
+  const { world, terrain } = r;
+  if ([...world.blocks.values()].some((b) => b.kind === 'flag')) return r;
+  const pier = pierOf(terrain);
+  if (!pier) return r;
+  const bx = pier.head[0] - pier.dx * 3, bz = pier.head[1] - pier.dz * 3;
+  for (let k = 1; k <= 8; k++) {
+    for (const side of [0, 1, -1, 2, -2]) {
+      const x = bx - pier.dx * k + pier.dz * side, z = bz - pier.dz * k + pier.dx * side;
+      if (x < CHANNEL || z < CHANNEL || x >= REGION - CHANNEL || z >= REGION - CHANNEL) continue;
+      const h = terrain.height[x + z * REGION] ?? 0;
+      if (h <= 0) continue;
+      const cell = key(x, h, z);
+      if (world.blocks.has(cell) || world.floors.has(cell)) continue;
+      const out = applyEdits(world, terrain, [{ type: 'placeBlock', cell, kind: 'flag', color: 0, from: null }]);
+      if (out.applied > 0) return { world: out.world, terrain };
+    }
+  }
+  return r;
 }
 
 /** An empire file's record, or why it cannot be opened (in the player's language). */

@@ -85,6 +85,14 @@ describe('the address', () => {
   });
 });
 
+describe('the debug addresses', () => {
+  test('a town started at a rank has its Flag standing; a new one has none until the player plants it', async () => {
+    const flags = (b: EmpireBoot): number => [...b.start.world.blocks.values()].filter((x) => x.kind === 'flag').length;
+    expect(flags(await bootEmpire({ kind: 'new', seed: 7, rank: 3 }, 1000))).toBe(1);
+    expect(flags(await bootEmpire({ kind: 'new', seed: 5 }, 1000))).toBe(0);
+  });
+});
+
 describe('the session', () => {
   test('puts the empire on the stage, sees the town after every edit, and takes it off when left', async () => {
     const boot = await bootEmpire({ kind: 'new', seed: 3 }, 1000);
