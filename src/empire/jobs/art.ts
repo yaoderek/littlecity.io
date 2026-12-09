@@ -7,8 +7,25 @@
 
 import { PALETTE } from '@/style/palette';
 import { mixColor } from '@/parts/ground/kit';
-import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import type { Mat4 } from '@/core/mat4';
+import { MeshBuilder, PATTERN, transformMesh, type MeshData } from '@/gen/mesh';
+import { translation, type Mat4 } from '@/core/mat4';
+
+/**
+ * Things held in the hands, a hand's length from the eye. The page lets anything that moves dissolve
+ * within arm's length of the flying eye (its origin within about 0.3, src/render/shaders/surface.ts
+ * NEAR_FADE), so nobody walks through the flyer's face. A held thing must not: its mesh is built HELD
+ * units up its own +Y from its origin, and `held(m)` moves the origin back down by as much, so the
+ * thing is drawn where it should be while its origin is far off.
+ */
+export const HELD = 60;
+const holdUp = (mesh: MeshData): MeshData => transformMesh(mesh, translation(0, HELD, 0));
+/** The matrix for a held mesh drawn as `m` would draw the plain one (in place). */
+export function held(m: Mat4): Mat4 {
+  m[12] = m[12]! - m[4]! * HELD;
+  m[13] = m[13]! - m[5]! * HELD;
+  m[14] = m[14]! - m[6]! * HELD;
+  return m;
+}
 
 // ───────────────────────────────────────────────────────── stretched bits ──
 
@@ -29,30 +46,30 @@ let meshes: Record<string, MeshData> | null = null;
 export function jobMeshes(): Record<string, MeshData> {
   if (meshes) return meshes;
   meshes = {
-    rod: stickMesh('job-rod', PALETTE.trunk),
-    grip: stickMesh('job-grip', PALETTE.dirt),
-    line: stickMesh('job-line', PALETTE.ink),
-    lineWarm: stickMesh('job-line', mixColor(PALETTE.ink, PALETTE.red, 0.55)),
-    lineHot: stickMesh('job-line', PALETTE.red),
-    snath: stickMesh('job-snath', PALETTE.wood),
+    rod: holdUp(stickMesh('job-rod', PALETTE.trunk)),
+    grip: holdUp(stickMesh('job-grip', PALETTE.dirt)),
+    line: holdUp(stickMesh('job-line', PALETTE.ink)),
+    lineWarm: holdUp(stickMesh('job-line', mixColor(PALETTE.ink, PALETTE.red, 0.55))),
+    lineHot: holdUp(stickMesh('job-line', PALETTE.red)),
+    snath: holdUp(stickMesh('job-snath', PALETTE.wood)),
     float: floatMesh(),
     shadow: shadowMesh(),
-    blade: bladeMesh(),
+    blade: holdUp(bladeMesh()),
     hareA: hareMesh(false),
     hareB: hareMesh(true),
     larkUp: larkMesh(true),
     larkDown: larkMesh(false),
     stalk: stalkMesh(),
-    boot: bootMesh(),
-    bottle: bottleMesh(),
-    chest: chestMesh(),
+    boot: holdUp(bootMesh()),
+    bottle: holdUp(bottleMesh()),
+    chest: holdUp(chestMesh()),
   };
   return meshes;
 }
 
 /**
- * Writes into `out` the matrix that stretches a stick mesh from a to b, `w` wide. Right-handed (the
- * mesh's faces keep their winding): X across, Y along, Z = X × Y.
+ * Writes into `out` the matrix that stretches a (held) stick mesh from a to b, `w` wide. Right-handed
+ * (the mesh's faces keep their winding): X across, Y along, Z = X × Y.
  */
 export function stretch(a: readonly number[], b: readonly number[], w: number, out: Mat4): Mat4 {
   const yx = b[0]! - a[0]!, yy = b[1]! - a[1]!, yz = b[2]! - a[2]!;
@@ -78,7 +95,7 @@ export function stretch(a: readonly number[], b: readonly number[], w: number, o
   out[4] = yx; out[5] = yy; out[6] = yz; out[7] = 0;
   out[8] = zx; out[9] = zy; out[10] = zz; out[11] = 0;
   out[12] = a[0]!; out[13] = a[1]!; out[14] = a[2]!; out[15] = 1;
-  return out;
+  return held(out);
 }
 
 // ──────────────────────────────────────────────────────────── the fishing ──
@@ -127,7 +144,7 @@ export interface FishLook {
 
 const fishMeshes = new Map<string, MeshData>();
 /**
- * A landed fish, world units, one unit long nose to tail along +Z (nose at +0.5), its middle at the
+ * A landed fish (held: see HELD), world units, one unit long nose to tail along +Z (nose at +0.5), its middle at the
  * origin, hanging from the nose: a body of two colours (back and belly, one ink group), a tail and a fin
  * (another), an eye.
  */
@@ -169,7 +186,7 @@ export function fishMesh(kind: string, look: FishLook): MeshData {
   // The eye.
   b.setInk('eye').setColor(PALETTE.ink);
   b.boxAt([0, deep * 0.25, along * 0.72], [wide * 2.15, 0.024, 0.024]);
-  m = b.build();
+  m = holdUp(b.build());
   fishMeshes.set(kind, m);
   return m;
 }
