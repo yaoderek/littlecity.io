@@ -26,6 +26,7 @@ import type { Terrain } from '@/core/world';
 import { PALETTE } from '@/style/palette';
 import { TERRAIN } from '@/style/terrain';
 import { MeshBuilder } from '@/gen/mesh';
+import type { CameraPose } from '../api';
 import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
@@ -34,10 +35,10 @@ import { createFleet, MIST_BANK, type Fleet } from './fleet';
 import { CHART_COLS, CHART_MARGIN } from './chart-space';
 import { rand } from '@/core/rand';
 import { createSeaPlane, type SeaPlane } from './plane';
-import { BUDGET_DESKTOP, BUDGET_PHONE, chartAmount, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab, seaBounds } from './plan';
+import { BUDGET_DESKTOP, BUDGET_PHONE, flatAmount, flatFade, flatPose, flatTurn, knownBounds, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab } from './plan';
+import { createFlatMap, type FlatMap } from './flat';
 import { RegionDrawing, type FullDrawing, type RegionKit } from './region';
 import { createRegionStage, type RegionStage } from './stage';
-import { ROSE_PX, roseMesh } from './rose';
 
 /** Which of the page's materials a twin is made from. */
 export type SeaMaterialKind = 'surface' | 'bare' | 'movers' | 'overlay';
@@ -74,6 +75,8 @@ export interface SeaHost {
   zoom(): { zoom: number; aspect: number; width: number; height: number; target: readonly [number, number, number] };
   /** The eye's position while the eye draws. */
   eye(): Vec3 | null;
+  /** The orbit camera's frame as drawn (camera.ts frameOf). */
+  frame(): { eye: Vec3; right: Vec3; up: Vec3; forward: Vec3; halfW: number; halfH: number };
   /** The sea was opened (its shaders are built first: the promise says when) or closed. */
   opened(on: boolean): Promise<void>;
 }
@@ -101,6 +104,12 @@ export interface SeaHooks {
   details(): Record<string, number>;
   /** Every region is drawn as the budgets want, grounding and all (pictures and tests wait for it). */
   settled(): boolean;
+  /** The pose drawn for the player's: risen overhead and turned north as the flat map takes over. */
+  drawnPose(pose: CameraPose, aspect: number): CameraPose;
+  /** How far the flat map has taken over at this zoom (0 to 1). */
+  flatAt(zoom: number, aspect: number): number;
+  /** The flat map's pass and how much of the picture it is, or null while it does not show. */
+  flat(): { scene: THREE.Scene; camera: THREE.Camera; fade: number } | null;
   /** Pictures only: plays the reveal again from its start. */
   replayReveal(seconds: number): void;
   dispose(): void;
@@ -160,14 +169,32 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   const terrains = new Map<RegionId, Terrain>();
   let plane: SeaPlane | null = null;
   let fleet: Fleet | null = null;
-  /** The compass rose, on the page (./rose.ts): its pool and slot, made the first time the chart shows. */
-  let rose: { pool: PoolMesh; slot: number; materials: THREE.RawShaderMaterial[] } | null = null;
   let safe = { top: 110, right: 24, bottom: 120, left: 24 };
-  let roseOn = false;
   let vessels: readonly Vessel[] = [];
   let floating: readonly Floating[] = [];
   let lastTriangles = 0;
   let chartNow = 0;
+  /** The flat map: how far it has taken over (plan.ts flatAmount), and its pass. */
+  let flatNow = 0;
+  let flat: FlatMap | null = null;
+  let paintedAt = -1e9;
+  /** A chart for the map when the session has not given one: the known regions, unnamed. */
+  const pictureOf = (): ChartPicture => ({
+    origin,
+    regions: [...(inked ?? [])].map((id) => ({ id, bounty: 'island' as const, name: '', yours: false, inked: true })),
+    routes: [],
+  });
+  /** The ring round the island the player is on: the middle of its land and its reach (render space). */
+  const focusRing = (): [number, number, number] => {
+    const t = host.focusShape()?.terrain;
+    if (!t) return [24, 24, 20];
+    let sx = 0, sz = 0, n = 0, far = 0;
+    for (let z = 0; z < REGION; z++) for (let x = 0; x < REGION; x++) if (t.height[x + z * REGION]! > 0) { sx += x; sz += z; n++; }
+    if (!n) return [24, 24, 12];
+    const cx = sx / n + 0.5, cz = sz / n + 0.5;
+    for (let z = 0; z < REGION; z++) for (let x = 0; x < REGION; x++) if (t.height[x + z * REGION]! > 0) far = Math.max(far, Math.hypot(x + 0.5 - cx, z + 0.5 - cz));
+    return [cx, cz, far + 4];
+  };
   let frames = 0;
 
   // ── made when first opened ───────────────────────────────────────────────
@@ -424,7 +451,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       return isOpen && ready;
     },
     bounds(aspect) {
-      return isOpen ? seaBounds(origin, aspect) : null;
+      return isOpen ? knownBounds(origin, inked, aspect) : null;
     },
     adopt(shape) {
       const r = adopting;
@@ -453,15 +480,19 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       ru.set(revealSlab(s, reveal.total), Math.min(1e6, revealFront(s, reveal.total)), SEA_Y, 0);
       seaUniforms();
       const z = host.zoom();
-      chartNow = chartAmount(z.zoom, z.aspect);
-      u.uChart!.value = chartNow;
-      // Drawn right back only the chart's chief names show, large; closer, every name.
+      // The flat map: 0 the 3D view to 1 the drawn chart, by zoom (plan.ts flatAmount). The old chart on
+      // the water (uChart) and the 3D rose are gone: drawn back, the map takes over altogether.
+      flatNow = flatAmount(z.zoom, z.aspect);
+      const fade = flatFade(flatNow);
+      chartNow = fade;
+      u.uChart!.value = 0;
       const pxPerCol = (z.height * z.zoom) / 48;
       const far = Math.min(1, Math.max(0, (2.4 - pxPerCol) / 1.0));
       u.uFar!.value = far * far * (3 - 2 * far);
-      // The chart is painted the first time it shows, and again whenever it changed.
-      if (chartNow > 0 && chartDirty && chart) {
+      // The chart is painted the first time the map shows, and again when it changed (at most every 1.5 s).
+      if (flatNow > 0 && chartDirty && seconds - paintedAt > 1.5) {
         chartDirty = false;
+        paintedAt = seconds;
         if (!painter) {
           const p = createChartPainter(host.phone);
           const texOf = (c: HTMLCanvasElement | OffscreenCanvas): THREE.CanvasTexture => {
@@ -477,11 +508,48 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
           u.tNames!.value = painter.names;
         }
         if (!mask) updateInked();
-        painter.p.paint(chart, terrains, mask!);
+        const plansNow = new Map<RegionId, ShapePlan>();
+        for (const r of regions.values()) if (r.input.plans) plansNow.set(r.id, r.input.plans.shape);
+        const focus = regionAt(origin, 24, 24);
+        const focusShape = host.focusShape();
+        if (focus && focusShape) {
+          plansNow.set(focus.id, focusShape);
+          terrains.set(focus.id, focusShape.terrain);
+        }
+        painter.p.paint(chart ?? pictureOf(), terrains, mask!, plansNow);
         painter.names.needsUpdate = true;
         // A handle for the tools (pictures of the chart itself).
         (globalThis as { __lcChart?: unknown }).__lcChart = painter.p.canvas;
         painter.tex.needsUpdate = true;
+      }
+      if (fade > 0 && painter) {
+        flat ??= createFlatMap(painter.tex, painter.names);
+        const fu = flat.uniforms;
+        const fr = host.frame();
+        (fu.uEye!.value as THREE.Vector3).set(...fr.eye);
+        (fu.uRight!.value as THREE.Vector3).set(fr.right[0] * fr.halfW, fr.right[1] * fr.halfW, fr.right[2] * fr.halfW);
+        (fu.uUp!.value as THREE.Vector3).set(fr.up[0] * fr.halfH, fr.up[1] * fr.halfH, fr.up[2] * fr.halfH);
+        (fu.uForward!.value as THREE.Vector3).set(...fr.forward);
+        (fu.uOrigin!.value as THREE.Vector2).set(origin[0], origin[1]);
+        fu.uAlpha!.value = fade;
+        fu.uFar!.value = u.uFar!.value;
+        (fu.uOut!.value as THREE.Vector2).set(z.width, z.height);
+        fu.uPxPerCol!.value = pxPerCol;
+        fu.uTime!.value = seconds;
+        const ships = fu.uShips!.value as THREE.Vector4[];
+        for (let i = 0; i < ships.length; i++) {
+          const v = vessels[i];
+          if (v) ships[i]!.set(v.x, v.z, (v.heading * Math.PI) / 180, v.kind === 'longship' || v.kind === 'trader' ? 0 : 1);
+          else ships[i]!.set(0, 0, 0, -1);
+        }
+        (fu.uFocus!.value as THREE.Vector3).set(...focusRing());
+        const R = 54;
+        (fu.uRose!.value as THREE.Vector3).set(safe.left + R * 1.4, safe.bottom + R * 1.4, R);
+      }
+      // Under a map that covers everything nothing of the world is drawn or built.
+      if (fade >= 0.999) {
+        lastTriangles = 0;
+        return;
       }
       if (frames % 2 === 1) updateWide(signals);
       // The open sea follows the camera.
@@ -507,33 +575,10 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
       // Hidden: whatever is in the mist, and while the sea is first opening, whatever the water has not reached.
       const front = ru.y;
-      fleet.frame(seconds, chartNow, (z.height * z.zoom) / 48, (x, zz) => knownAt(x, zz) < 0.45 || Math.max(Math.abs(x - 24), Math.abs(zz - 24)) - 24 > front);
-      // The rose: inside the safe area's lower left corner, the same size on the page at every zoom.
-      if (chartNow > 0.35 && !host.eye()) {
-        if (!rose) {
-          const materials = [host.twin('movers', false), host.twin('overlay', false)];
-          const pool = host.pool(materials[0]!, materials[1]!, false);
-          const slot = host.slots.alloc(true);
-          pool.pool.put('rose', 0, roseMesh(), slot);
-          rose = { pool, slot, materials };
-        }
-        const pxPerCol = (z.height * z.zoom) / 48;
-        const sx = safe.left + ROSE_PX * 1.35, sy = z.height - safe.bottom - ROSE_PX * 1.35;
-        const ray = host.rayAt(sx, sy);
-        const t = (SEA_Y + 0.03 - ray.origin[1]) / Math.min(-1e-4, ray.dir[1]);
-        const s = (ROSE_PX / pxPerCol) * Math.min(1, chartNow * 1.6);
-        host.slots.setMatrix(rose.slot, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, ray.origin[0] + ray.dir[0] * t, SEA_Y + 0.03, ray.origin[2] + ray.dir[2] * t, 1]);
-        host.slots.setVisible(rose.slot, true);
-        rose.pool.sync();
-        roseOn = true;
-      } else if (rose) {
-        host.slots.setVisible(rose.slot, false);
-        rose.pool.mesh.visible = false;
-        roseOn = false;
-      }
+      fleet.frame(seconds, 0, pxPerCol, (x, zz) => knownAt(x, zz) < 0.45 || Math.max(Math.abs(x - 24), Math.abs(zz - 24)) - 24 > front);
       // Regions: what the budgets allow, nearest first; then work on them within the time given.
       const asks = [...regions.values()].map((r) => ({ id: r.id, offset: r.input.offset, cost: r.costs(), hidden: inked !== null && !inked.has(r.id), shown: r.shown }));
-      const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough(), chartNow > 0.3);
+      const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough(), flatNow > 0.3);
       const deadline = performance.now() + budgetMs;
       let tris = 0;
       // The quick drawings first (a far island's few thousand triangles), then the long builds, nearest first.
@@ -588,7 +633,6 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
       plane?.show(on);
       fleet?.show(on);
-      if (rose) rose.pool.mesh.visible = on && roseOn;
     },
     dress() {
       const { fly, bare } = host.wearing();
@@ -608,6 +652,16 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
       return out;
     },
+    drawnPose(pose, aspect) {
+      return isOpen && ready ? flatPose(pose, flatTurn(flatAmount(pose.zoom, aspect))) : pose;
+    },
+    flatAt(zoom, aspect) {
+      return isOpen && ready ? flatAmount(zoom, aspect) : 0;
+    },
+    flat() {
+      const fade = flatFade(flatNow);
+      return flat && fade > 0 ? { scene: flat.scene, camera: flat.camera, fade } : null;
+    },
     replayReveal(total) {
       reveal = { elapsed: 0, total, last: null };
     },
@@ -619,10 +673,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       for (const r of [...regions.values()]) dropRegion(r);
       plane?.dispose();
       fleet?.dispose();
-      if (rose) {
-        rose.pool.dispose();
-        for (const m of rose.materials) m.dispose();
-      }
+      flat?.dispose();
       if (made) {
         made.wideWind.dispose();
         made.inkedTex.dispose();

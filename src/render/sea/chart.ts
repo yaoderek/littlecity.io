@@ -23,6 +23,8 @@ import type { Terrain } from '@/core/world';
 import { HOME, REGION, SEA, SEA_REGIONS, type ChartPicture, type RegionId } from '@/empire/api';
 import { t } from '@/i18n';
 import { PALETTE } from '@/style/palette';
+import { keyX, keyZ } from '@/core/grid';
+import type { ShapePlan } from '@/resolve/plan';
 import { CHART_COLS, CHART_MARGIN } from './chart-space';
 
 /** Pixels the chart is painted at, a side (desktop, phone), and its names and the mask of the known sea. */
@@ -107,6 +109,62 @@ export function inkedMask(inked: (id: RegionId) => boolean, seed = 0x5ea): Float
   return out;
 }
 
+const PARCH = '#eadcbc';
+
+/** A hill as old charts draw one: a rounded hump in ink, its side away from the light hatched. */
+function hill(g: Ctx, x: number, y: number, s: number): void {
+  g.save();
+  g.strokeStyle = rgba(PALETTE.ink, 0.75);
+  g.lineWidth = Math.max(0.8, s * 0.18);
+  g.beginPath();
+  g.moveTo(x - s * 1.3, y + s * 0.5);
+  g.quadraticCurveTo(x - s * 0.2, y - s * 1.4, x + s * 1.3, y + s * 0.5);
+  g.stroke();
+  g.lineWidth = Math.max(0.6, s * 0.1);
+  for (let i = 0; i < 3; i++) {
+    const t = 0.2 + i * 0.22;
+    g.beginPath();
+    g.moveTo(x + s * (t * 1.2), y - s * (0.75 - t * 0.9));
+    g.lineTo(x + s * (t * 1.2 + 0.15), y + s * 0.35);
+    g.stroke();
+  }
+  g.restore();
+}
+
+/** A tree as a chart's little sign: a round crown on a stem. */
+function tree(g: Ctx, x: number, y: number, s: number): void {
+  g.strokeStyle = rgba(PALETTE.ink, 0.8);
+  g.lineWidth = Math.max(0.6, s * 0.12);
+  g.beginPath();
+  g.moveTo(x, y + s * 0.1);
+  g.lineTo(x, y + s * 0.75);
+  g.stroke();
+  g.fillStyle = '#7f9e62';
+  g.beginPath();
+  g.arc(x, y - s * 0.25, s * 0.55, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+}
+
+/** A building as a chart's sign: a little house with a red roof; a tower tall; more storeys, larger. */
+function roof(g: Ctx, x: number, y: number, s: number, kind: string, cells: number): void {
+  const big = Math.min(1.6, 0.8 + cells * 0.08);
+  const w = s * 0.8 * big, h = kind === 'tower' || kind === 'lighthouse' || kind === 'windmill' ? s * 1.5 * big : s * 0.6 * big;
+  g.strokeStyle = PALETTE.ink;
+  g.lineWidth = Math.max(0.6, s * 0.12);
+  g.fillStyle = kind === 'marble' ? '#f2eee4' : '#f4ead2';
+  g.fillRect(x - w / 2, y - h, w, h);
+  g.strokeRect(x - w / 2, y - h, w, h);
+  g.fillStyle = kind === 'lighthouse' ? PALETTE.red : '#b8563f';
+  g.beginPath();
+  g.moveTo(x - w * 0.65, y - h);
+  g.lineTo(x, y - h - w * 0.6);
+  g.lineTo(x + w * 0.65, y - h);
+  g.closePath();
+  g.fill();
+  g.stroke();
+}
+
 /** A sea serpent in ink: humps breaking the water, a crested head, a curling tail (about 230 × 70 at s = 1). */
 function serpent(g: Ctx, cx: number, cy: number, s: number, flip: boolean): void {
   g.save();
@@ -188,8 +246,8 @@ export interface ChartPainter {
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   /** The names: r, g the near set's ink and halo, b, a the far set's (shaders/sea.ts tNames). */
   readonly names: HTMLCanvasElement | OffscreenCanvas;
-  /** Paints the chart and its names. */
-  paint(chart: ChartPicture, terrains: ReadonlyMap<RegionId, Terrain>, mask: Float32Array): void;
+  /** Paints the chart and its names; `plans` the regions' towns where they are known (their signs grow with them). */
+  paint(chart: ChartPicture, terrains: ReadonlyMap<RegionId, Terrain>, mask: Float32Array, plans?: ReadonlyMap<RegionId, ShapePlan>): void;
 }
 
 const canvasOf = (size: number): HTMLCanvasElement | OffscreenCanvas =>
@@ -284,10 +342,52 @@ export function createChartPainter(phone: boolean): ChartPainter {
   return {
     canvas,
     names,
-    paint(chart, terrains, mask) {
+    paint(chart, terrains, mask, plans) {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, size, size);
       const n = MASK_TEXELS;
+      const cell0 = size / n;
+      // ── parchment: an even tone, mottled with old stains, darker toward its edges
+      g.fillStyle = PARCH;
+      g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 60; i++) {
+        const x = rand(1, i, 'stx') * size, y = rand(1, i, 'sty') * size, r = (0.03 + rand(1, i, 'str') * 0.12) * size;
+        const grad = g.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, `rgba(150,120,70,${0.04 + rand(1, i, 'sta') * 0.05})`);
+        grad.addColorStop(1, 'rgba(150,120,70,0)');
+        g.fillStyle = grad;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      {
+        const grad = g.createRadialGradient(size / 2, size / 2, size * 0.42, size / 2, size / 2, size * 0.72);
+        grad.addColorStop(0, 'rgba(120,90,50,0)');
+        grad.addColorStop(1, 'rgba(120,90,50,0.22)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+      }
+      // ── the unknown: parchment under pencilled cloud
+      for (let y = 2; y < n - 2; y += 3) {
+        for (let x = 2; x < n - 2; x += 3) {
+          if ((mask[y * n + x] ?? 0) > 0.15 || rand(x, y, 'cloud') < 0.55) continue;
+          const cx = (x + rand(x, y, 'cx')) * cell0, cy = (y + rand(x, y, 'cy')) * cell0;
+          const puffs = 3 + Math.floor(rand(x, y, 'np') * 3);
+          g.fillStyle = 'rgba(255,252,244,0.5)';
+          g.strokeStyle = rgba(PALETTE.ink, 0.16);
+          g.lineWidth = Math.max(1, k * 0.3);
+          for (let j = 0; j < puffs; j++) {
+            const px2 = cx + (j - puffs / 2) * cell0 * 0.9, py2 = cy - Math.sin((j / Math.max(1, puffs - 1)) * Math.PI) * cell0 * 0.7;
+            const r = cell0 * (0.7 + rand(x, y, j, 'pr') * 0.6);
+            g.beginPath();
+            g.arc(px2, py2, r, Math.PI * 0.95, Math.PI * 2.05);
+            g.fill();
+            g.stroke();
+          }
+          g.beginPath();
+          g.moveTo(cx - (puffs / 2 + 0.6) * cell0 * 0.9, cy + cell0 * 0.2);
+          g.lineTo(cx + (puffs / 2 - 0.4) * cell0 * 0.9, cy + cell0 * 0.2);
+          g.stroke();
+        }
+      }
       // ── the known sea: the mask, as a wash of watercolour, deeper away from its edge
       const wash = canvasOf(n);
       const wg = wash.getContext('2d') as Ctx;
@@ -345,7 +445,40 @@ export function createChartPainter(phone: boolean): ChartPainter {
       fillDiscs(rgba(PALETTE.foam, 0.7), 1.9 * k);
       fillDiscs(PALETTE.ink, 1.2 * k);
       fillDiscs(mixHex(PALETTE.sand, PALETTE.paper, 0.2), 0.98 * k);
-      fillDiscs(mixHex(PALETTE.grass, PALETTE.paper, 0.25), 0.62 * k);
+      fillDiscs(mixHex(PALETTE.grass, PARCH, 0.35), 0.62 * k);
+      // ── signs on the land: hills where the ground stands high, woods where trees stand, a town's roofs
+      for (const [id, cols] of land) {
+        if (cols.length === 0) continue;
+        const gx = id % SEA_REGIONS, gz = Math.floor(id / SEA_REGIONS);
+        const at = (x: number, z: number): [number, number] => [px(gx * REGION + x + 0.5), px(gz * REGION + z + 0.5)];
+        const ter = terrains.get(id);
+        if (ter) {
+          for (const [x, z] of cols) {
+            const h = ter.height[columnIndex(x, z)]!;
+            if (h < 3 || (x + z * 3) % 4 !== 0) continue;
+            let top = true;
+            for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if ((ter.height[columnIndex(Math.min(47, Math.max(0, x + dx!)), Math.min(47, Math.max(0, z + dz!)))] ?? 0) > h) top = false;
+            if (!top) continue;
+            hill(g, ...at(x, z), k * (1.1 + Math.min(1.2, (h - 3) * 0.2)));
+          }
+        }
+        const plan = plans?.get(id);
+        if (!plan) {
+          if (chart.regions.find((r) => r.id === id)?.bounty === 'forest') for (let i = 0; i < cols.length; i += 9) tree(g, ...at(cols[i]![0], cols[i]![1]), k);
+          continue;
+        }
+        let trees = 0, roofs = 0;
+        for (const st of plan.structures.values()) {
+          const c = st.cells[0];
+          if (c === undefined) continue;
+          const [x, y] = at(keyX(c), keyZ(c));
+          if (st.kind === 'tree') {
+            if (trees++ % 2 === 0 && trees < 300) tree(g, x, y, k);
+          } else if (st.kind === 'house' || st.kind === 'tower' || st.kind === 'lighthouse' || st.kind === 'windmill' || st.kind === 'marble' || st.kind === 'stall') {
+            if (roofs++ < 90) roof(g, x, y, k, st.kind, st.cells.length);
+          }
+        }
+      }
       for (const r of chart.regions) {
         if (!r.inked || r.bounty !== 'skerry') continue;
         const gx = r.id % SEA_REGIONS, gz = Math.floor(r.id / SEA_REGIONS);
@@ -411,6 +544,13 @@ export function createChartPainter(phone: boolean): ChartPainter {
       g.lineWidth = Math.max(1, k * 0.25);
       g.strokeRect(px(-8), px(-8), SEA * k + 16 * k, SEA * k + 16 * k);
       const ss = (CHART_MARGIN * k) / 150;
+      // Sea monsters out in the unknown, as far from the known sea as the chart goes.
+      {
+        const far: [number, number][] = [];
+        for (let y = 4; y < n - 4; y += 6) for (let x = 4; x < n - 4; x += 6) if ((mask[y * n + x] ?? 1) < 0.02 && x * cell0 > k * CHART_MARGIN && y * cell0 > k * CHART_MARGIN && x * cell0 < size - k * CHART_MARGIN && y * cell0 < size - k * CHART_MARGIN) far.push([x, y]);
+        const picks = far.filter((_, i) => rand(i, 'beast') < 0.04).slice(0, 4);
+        picks.forEach(([x, y], i) => serpent(g, x * cell0, y * cell0, (CHART_MARGIN * k) / 260, i % 2 === 1));
+      }
       // Halfway down the sides, away from the corners where the interface sits.
       g.save();
       g.translate(px(-CHART_MARGIN * 0.5), px(SEA * 0.42));

@@ -5,6 +5,7 @@
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { CHANNEL, REGION, SEA, SEA_REGIONS, type RegionId } from '@/empire/api';
+import type { CameraPose } from '../api';
 import type { SeaBounds } from '../camera';
 
 /**
@@ -171,4 +172,62 @@ export function revealSlab(s: number, total: number): number {
 export function revealDistance(offset: readonly [number, number]): number {
   const near = (o: number): number => (o > 0 ? o - REGION : o < 0 ? -o - REGION : 0);
   return Math.hypot(Math.max(0, near(offset[0])), Math.max(0, near(offset[1]))) + CHANNEL * 2;
+}
+
+// ── the flat map (Derek, 2026-12-10: "if you zoom out far enough, it almost should turn into like a flat 2D map") ──
+
+/** The zoom at which three regions fit across the screen: the 3D builder's view down to here. */
+export function flatStart(aspect: number): number {
+  return (24 * Math.max(0.2, aspect)) / (REGION * 1.5);
+}
+/** The zoom at which the flat map has fully taken over: about five and a half regions across. */
+export function flatFull(aspect: number): number {
+  return flatStart(aspect) * 0.55;
+}
+/** 0 the 3D view, to 1 the flat map, by zoom: continuous both ways. */
+export function flatAmount(zoom: number, aspect: number): number {
+  const a = flatStart(aspect), b = flatFull(aspect);
+  const t = Math.min(1, Math.max(0, (a - zoom) / (a - b)));
+  return t * t * (3 - 2 * t);
+}
+/** How far the camera has risen to straight overhead and turned north-up: ahead of the cross-fade. */
+export function flatTurn(amount: number): number {
+  const t = Math.min(1, amount / 0.7);
+  return t * t * (3 - 2 * t);
+}
+/** How much of the picture is the drawn map: behind the camera's turn, so the world is seen from above as it fades. */
+export function flatFade(amount: number): number {
+  const t = Math.min(1, Math.max(0, (amount - 0.25) / 0.75));
+  return t * t * (3 - 2 * t);
+}
+
+/** The pose drawn: the player's own, risen toward straight overhead and turned toward north by `turn` (0 to 1). */
+export function flatPose(pose: CameraPose, turn: number): CameraPose {
+  if (turn <= 0) return pose;
+  // The yaw the short way round to 0 (north up).
+  const yaw = ((((pose.yaw % 360) + 540) % 360) - 180) * (1 - turn);
+  return { ...pose, yaw, pitch: pose.pitch + (90 - pose.pitch) * turn };
+}
+
+/**
+ * Where the camera may go with the sea open: over the known sea and a region round it (never off onto
+ * bare paper); the widest zoom fits the known sea, or at least far enough out for the flat map.
+ */
+export function knownBounds(origin: readonly [number, number], known: ReadonlySet<RegionId> | null, aspect: number, height = 900): SeaBounds {
+  if (!known || known.size === 0) return seaBounds(origin, aspect);
+  let gx0 = SEA_REGIONS, gz0 = SEA_REGIONS, gx1 = -1, gz1 = -1;
+  for (const id of known) {
+    const gx = id % SEA_REGIONS, gz = Math.floor(id / SEA_REGIONS);
+    gx0 = Math.min(gx0, gx);
+    gz0 = Math.min(gz0, gz);
+    gx1 = Math.max(gx1, gx);
+    gz1 = Math.max(gz1, gz);
+  }
+  const x0 = origin[0] + gx0 * REGION, z0 = origin[1] + gz0 * REGION;
+  const x1 = origin[0] + (gx1 + 1) * REGION, z1 = origin[1] + (gz1 + 1) * REGION;
+  // Fit the known sea with half a region round it: across (halfW = 24 · aspect / zoom) and up and down.
+  const w = (x1 - x0) / 2 + REGION / 2, h = (z1 - z0) / 2 + REGION / 2;
+  const fit = Math.min((24 * aspect) / w, 24 / h);
+  void height;
+  return { x0, z0, x1, z1, zoomMin: Math.min(fit, flatFull(aspect) * 0.92) };
 }

@@ -817,14 +817,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   /** Empire: half the clip planes' span round the target while the sea is open (camera.ts seaClipReach); 0 while it is not. */
   let seaReach = 0;
+  /** The pose drawn: the player's own, or (Empire, drawn far back) risen overhead and turned north for the flat map. */
+  const drawn = (p: CameraPose): CameraPose => (seaOn() ? seaView!.hooks.drawnPose(p, aspect()) : p);
   const applyCamera = (): void => {
-    frame = frameOf(shown, width, height);
+    frame = frameOf(drawn(shown), width, height);
     camera.left = -frame.halfW;
     camera.right = frame.halfW;
     camera.top = frame.halfH;
     camera.bottom = -frame.halfH;
     if (seaOn()) {
-      seaReach = seaClipReach(shown, width, height);
+      seaReach = seaClipReach(drawn(shown), width, height);
       camera.near = CAMERA_DISTANCE - seaReach;
       camera.far = CAMERA_DISTANCE + seaReach;
     } else if (seaReach !== 0) {
@@ -1578,13 +1580,22 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       applyCamera();
     },
     orbit(dYaw, dPitch) {
+      // (On the flat map turning and tilting do nothing.)
+      if (seaOn() && seaView!.hooks.flatAt(goal.zoom, aspect()) > 0.5) return;
       goal = clampPose({ ...goal, yaw: goal.yaw + dYaw, pitch: goal.pitch + dPitch }, aspect(), seaBox());
     },
     pan(dx, dy) {
-      goal = panPose(goal, dx, dy, width, height, seaBox());
+      if (seaOn()) {
+        // Panned as drawn: on the flat map up the screen is north, whatever the player's own turn.
+        const moved = panPose(drawn(goal), dx, dy, width, height, seaBox());
+        goal = { ...goal, target: moved.target };
+      } else goal = panPose(goal, dx, dy, width, height, seaBox());
     },
     zoomBy(factor, x, y) {
-      goal = zoomPose(goal, factor, width, height, x, y, seaBox());
+      if (seaOn()) {
+        const z = zoomPose(drawn(goal), factor, width, height, x, y, seaBox());
+        goal = clampPose({ ...goal, zoom: z.zoom, target: z.target }, aspect(), seaBox());
+      } else goal = zoomPose(goal, factor, width, height, x, y, seaBox());
     },
     screenToRay(x, y): Ray {
       return rayAt(frame, x, y, width, height);
@@ -1928,6 +1939,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (rebuilt) groundStale = true;
       else if (slots.urgent && groundAge >= 2) groundStale = true;
       else if (slots.moved && groundAge >= GROUND_ITEMS) groundStale = true;
+      // Empire: drawn far enough back the sea is a flat map (sea/flat.ts), laid over the page as it fades
+      // in; once it covers everything the world is not drawn at all.
+      const flatPass = seaOn() && !lens ? seaView!.hooks.flat() : null;
+      const flatOnly = flatPass !== null && flatPass.fade >= 0.999;
+      if (!flatOnly) {
       if (groundStale && LOOK.ground > 0) {
         groundStale = false;
         slots.moved = false;
@@ -2001,6 +2017,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         renderer.render(ghostScene, camera);
         renderer.setRenderTarget(null);
         renderer.render(ghostPostScene, postCamera);
+      }
+      }
+      if (flatPass) {
+        renderer.setRenderTarget(null);
+        renderer.render(flatPass.scene, flatPass.camera);
+        mark('flat');
       }
       drawCalls = renderer.info.render.calls;
       triangles = renderer.info.render.triangles;
@@ -2086,6 +2108,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     rayAt: (x, y) => (lens ? eyeRay(lens, x, y, width, height) : rayAt(frame, x, y, width, height)),
     zoom: () => ({ zoom: shown.zoom, aspect: aspect(), width, height, target: shown.target }),
     eye: () => (lens ? lens.eye : null),
+    frame: () => frame,
     opened(on) {
       if (!on) {
         seaReady = false;
