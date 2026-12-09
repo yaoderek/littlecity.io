@@ -352,10 +352,13 @@ empire.
 - **Warning.** A horn and a sail at the edge of the sea 15 seconds before the
   landing. A sound lighthouse on the island makes it 75 seconds, and its beam
   swings to the ship.
-- **Loot is real.** Each looter's trip takes a sack: the nearest purse that
-  is not empty (all of it, 40 coins at most), otherwise from the treasury
-  (5% of coins held, at least 10, at most 200). One raid takes at most 30% of
-  the coins held when it was sighted, plus purses.
+- **Loot is real.** Each looter's trip takes a sack: the nearest purse
+  holding 20 coins or more (all of it), otherwise from the treasury (4% of
+  the coins held when the raid was sighted, at least 15, at most 400). One
+  raid takes at most 30% of the coins held when it was sighted, plus purses.
+- **A keep guards the treasury.** While a sound keep stands on the island,
+  a raid can take at most 10% of the coins held, not 30%: the strongroom is
+  in the keep. (The Town gift's twelve marble blocks are exactly a keep.)
 - A sack is a thing in the world. A raider who is beaten, thrown, struck or
   blown up drops his sack where he stands; tapping it takes the coins back.
   Sacks reach the landing pile and go aboard at the recall horn; a ship that
