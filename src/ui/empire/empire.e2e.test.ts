@@ -58,7 +58,10 @@ describe('Empire’s interface', () => {
     await page.evaluate(frames(10));
 
     // Started: coins, people and the rank where the population was; no time, season or weather; Empire's menu.
-    expect(await coinsShown(page)).toBe('40');
+    // The coins the empire holds (it may have paid a first-built prize for what the island came with).
+    const start = await js<number>(page, 'window.__lc.ui.empire.stage.state.coins');
+    expect(start).toBeGreaterThanOrEqual(40);
+    expect(await coinsShown(page)).toBe(String(start));
     expect(await page.textContent('[data-ui="rank"]')).toBe('Landing');
     expect(await page.isVisible('[data-ui="time"]')).toBe(false);
     await page.click('[data-ui="menu-button"]');
@@ -90,8 +93,10 @@ describe('Empire’s interface', () => {
     expect(await page.$('[data-ui="banner"]')).toBeNull();
 
     // Buy one: five coins, one more Block, and it goes down.
+    // (Prizes may have landed meanwhile: a first-built building pays one.)
+    const before = await js<number>(page, 'window.__lc.ui.empire.stage.state.coins');
     await page.click('[data-ui="price-tag"] [data-ui="buy-1"]');
-    expect(await coinsShown(page)).toBe('35');
+    expect(await coinsShown(page)).toBe(String(before - 5));
     expect(await left(page)).toBe(1);
     await page.keyboard.press('Escape');
     await page.mouse.click(spots[4]![0], spots[4]![1]);
@@ -100,6 +105,9 @@ describe('Empire’s interface', () => {
     expect(await left(page)).toBe(0);
 
     // Buy ten with too few coins: refused, nothing taken.
+    // (Down to 35 by hand, whatever the start was: fewer than ten Blocks cost.)
+    await js(page, `window.__lc.ui.empire.stage.state.coins = 35`);
+    await page.evaluate(frames(2));
     await page.click('.lc-item[data-item="house"] [data-ui="stock-count"]');
     // (aria-disabled: Playwright would wait for it to be enabled; a player can still press it.)
     await page.click('[data-ui="price-tag"] [data-ui="buy-10"]', { force: true });
