@@ -61,6 +61,8 @@
 }
 @media (pointer: coarse), (max-width: 640px) {
   .lc-empire-hud { top: calc(64px + env(safe-area-inset-top)); }
+  /* Toasts and banners (a raid's "Raiders off the coast!") start under the coins and their line, not over them. */
+  .lc-ui.lc-empire .lc-toasts { top: calc(126px + env(safe-area-inset-top)); }
   .lc-empire-stats { gap: 11px; padding: 5px 11px; }
 }
 
