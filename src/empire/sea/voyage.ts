@@ -26,7 +26,7 @@ import { CHANNEL, REGION, type Chart, type EmpireState, type Floating, type Regi
 import { cornerOf, middleOf, neighbours, regionAt, regionLand } from '../chart';
 import { barrelCoins, bottleRegion, crateStock, REACH, TAKEN_BY_SAILING, thingsOf, type SeaThing } from './floating';
 import { directionOf, fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
-import { clearAhead, HELM, HULL, hullFits, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
+import { clearAhead, HULL, hullFits, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
 
 /** Squares from a landing place (a beach she can anchor off, a free dock) within which Land is offered. */
 export const LAND_REACH = 10;
