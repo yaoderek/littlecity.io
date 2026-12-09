@@ -73,6 +73,25 @@ export interface MenuActions {
   dot?(row: string): boolean;
   /** This row was chosen (its dot, if any, goes for good). */
   tried?(row: string): void;
+  /**
+   * Empire (design 9.2). Absent: the menu is Free build's as it always was. With it, Free build's menu
+   * gains one row at the top (Start an empire, or Back to your empire), and Empire's menu is its own: no
+   * Grow a town, New island, Share link, town files, Raiders or town stats; instead its files, Copy this
+   * island to Free build, and Free build.
+   */
+  empire?: {
+    /** The menu is Empire's. */
+    playing: boolean;
+    /** The row that switches: "Start an empire", "Back to your empire", or (in Empire) "Free build". */
+    switchLabel(): string;
+    switchMode(): void;
+    /** Save empire to a file. Left out when absent. */
+    save?(): void;
+    /** Open an empire file. Left out when absent. */
+    open?(file: File): void;
+    /** Copy this island to Free build. Left out when absent. */
+    copy?(): void;
+  };
 }
 
 export interface Menu {
@@ -82,6 +101,8 @@ export interface Menu {
   readonly el: HTMLElement;
   /** The hidden file chooser behind "Open a town file"; it lives beside the menu, not in it. */
   readonly file: HTMLInputElement;
+  /** The one behind "Open an empire file" (Empire only; never shown). */
+  readonly empireFile: HTMLInputElement;
   readonly isOpen: boolean;
   open(): void;
   close(): void;
@@ -113,6 +134,13 @@ export function createMenu(actions: MenuActions): Menu {
     const chosen = file.files?.[0];
     file.value = '';
     if (chosen) actions.openTownFile(chosen);
+  });
+
+  const empireFile = el('input', { attrs: { type: 'file', accept: '.json,application/json', hidden: '', 'data-ui': 'empire-file' } });
+  empireFile.addEventListener('change', () => {
+    const chosen = empireFile.files?.[0];
+    empireFile.value = '';
+    if (chosen) actions.empire?.open?.(chosen);
   });
 
   /** The choice under way, while its work takes a while. */
@@ -291,7 +319,48 @@ export function createMenu(actions: MenuActions): Menu {
             true,
           )
         : null;
+    const empire = actions.empire;
+    const switchRow = empire ? [item('mode', empire.playing ? 'auto' : 'village', empire.switchLabel(), empire.switchMode), el('div', { class: 'lc-menu-rule' })] : [];
+    const tail = [
+      el('div', { class: 'lc-menu-rule' }),
+      ...(music ? [music] : []),
+      sound,
+      ...(sounds ? [sounds] : []),
+      ...(rebuild ? [rebuild] : []),
+    ];
+    const coffeeRows = (): HTMLElement[] =>
+      isPhone()
+        ? [
+            el('div', { class: 'lc-menu-rule' }),
+            item('coffee', 'coffee', t('Buy me a coffee'), () => {
+              track('coffee_clicked', { from: 'menu' });
+              window.open(COFFEE_URL, '_blank', 'noopener');
+            }),
+            item('github', 'github', t('Open source on GitHub'), () => {
+              track('github_clicked', { from: 'menu' });
+              window.open(GITHUB_URL, '_blank', 'noopener');
+            }),
+          ]
+        : [];
+    if (empire?.playing) {
+      // Empire's own menu (design 9.2, 11).
+      panel.replaceChildren(
+        ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
+        ...switchRow,
+        ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
+        item('postcard', 'postcard', t('Postcard'), actions.postcard),
+        ...(empire.save || empire.open || empire.copy ? [el('div', { class: 'lc-menu-rule' })] : []),
+        ...(empire.save ? [item('empire-save', 'download', t('Save empire to a file'), empire.save)] : []),
+        ...(empire.open ? [item('empire-open', 'open', t('Open an empire file'), () => empireFile.click())] : []),
+        ...(empire.copy ? [item('empire-copy', 'towns', t('Copy this island to Free build'), empire.copy)] : []),
+        ...tail,
+        ...(actions.language ? [el('div', { class: 'lc-menu-rule' }), item('language', 'language', t('Language'), showLanguages, true)] : []),
+        ...coffeeRows(),
+      );
+      return;
+    }
     panel.replaceChildren(
+      ...switchRow,
       ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
       item('grow', 'grow', t('Grow a town'), showGrow, true),
       el('div', { class: 'lc-menu-rule' }),
@@ -432,6 +501,7 @@ export function createMenu(actions: MenuActions): Menu {
     button,
     el: panel,
     file,
+    empireFile,
     get isOpen() {
       return !panel.hasAttribute('hidden');
     },

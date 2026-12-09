@@ -31,18 +31,34 @@ export interface StagedResolver {
   readonly shape: ShapePlan | null;
 }
 
-/** `opts` is passed to every resolve (the app passes a scenario's own rules). */
-export function createStagedResolver(terrain: Terrain, opts: ResolveOptions = {}): StagedResolver {
-  let shape: ShapePlan | null = null;
-  let version = 0;
+/**
+ * Plans already worked out for a world (Empire: a region of the sea, resolved while it was a neighbour):
+ * its shape, its dressing as poll() would give it, and the dressing rules' own plan before ruins.
+ */
+export interface ReadyPlans {
+  shape: ShapePlan;
+  dressing: DressingPlan;
+  rules: DressingPlan;
+}
+
+/**
+ * `opts` is passed to every resolve (the app passes a scenario's own rules). `ready`, when given, is
+ * taken as resolved: update() with its shape's world returns that shape, and the first poll() its
+ * dressing, both without running a rule. Without it, nothing is different.
+ */
+export function createStagedResolver(terrain: Terrain, opts: ResolveOptions = {}, ready?: ReadyPlans): StagedResolver {
+  let shape: ShapePlan | null = ready ? ready.shape : null;
+  let version = ready ? 1 : 0;
   let dressed = 0;
+  /** The ready dressing, given by the first poll() while its shape is still the newest. */
+  let readyDressing: DressingPlan | null = ready ? ready.dressing : null;
   // The last ghost preview: placing the piece that was hovered is the same world again.
   let previewed: ShapePlan | null = null;
   /** A shape made from another by damage alone (reshapeRuins) → the shape whose rules it kept. */
   const bases = new WeakMap<ShapePlan, ShapePlan>();
   const baseOf = (s: ShapePlan): ShapePlan => bases.get(s) ?? s;
   /** The dressing rules' plan and the shape it holds for (with every shape that differs from it only in damage). */
-  let raw: { base: ShapePlan; dressing: DressingPlan } | null = null;
+  let raw: { base: ShapePlan; dressing: DressingPlan } | null = ready ? { base: ready.shape, dressing: ready.rules } : null;
   return {
     update(world) {
       if (shape && shape.world === world) return shape;
@@ -65,6 +81,14 @@ export function createStagedResolver(terrain: Terrain, opts: ResolveOptions = {}
     },
     poll() {
       if (!shape || dressed === version) return null;
+      if (readyDressing) {
+        const dressing = readyDressing;
+        readyDressing = null;
+        if (version === 1) {
+          dressed = version;
+          return { shape, dressing };
+        }
+      }
       const target = shape;
       const v = version;
       // While only damage changes (a fire, the builders after it) the rules' dressing stands: only what the
