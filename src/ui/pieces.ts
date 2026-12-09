@@ -46,7 +46,7 @@ const pieceInfo = (): Partial<Record<PieceId, { label: string; hint: string; dra
   windmill: { label: t('Mill'), hint: t('Windmill'), drawer: 'build', order: 9 },
   // Empire only (pieces owner's kinds): on the Ground drawer, where the Build drawer has no room left for
   // two more (ten at most, so keys 1–9 and 0 reach them all) and like the stall they stand on a walkable top.
-  cannon: { label: t('Cannon'), hint: t('Cannon: fires on raiders’ ships, on a tower, a wall top or the shore'), drawer: 'ground', order: 5 },
+  cannon: { label: t('Cannon'), hint: t("Cannon: fires on raiders' ships, on a tower, a wall top or the shore"), drawer: 'ground', order: 5 },
   flag: { label: t('Flag'), hint: t('Flag: plant it to make an island yours'), drawer: 'ground', order: 6 },
   path: { label: t('Path'), hint: t('Path'), drawer: 'ground', order: 0 },
   plaza: { label: t('Plaza'), hint: t('Plaza'), drawer: 'ground', order: 1 },

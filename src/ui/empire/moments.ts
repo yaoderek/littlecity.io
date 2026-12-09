@@ -49,7 +49,7 @@ export function createKeelTag(stage: EmpireStage, opts: { laid?(kind: 'cog' | 'g
         el('button', {
           class: 'lc-text-btn lc-buy',
           attrs: { type: 'button', 'data-ui': `keel-${kind}`, 'aria-disabled': String(stage.state.coins < price(kind)) },
-          html: `<span>${kind === 'cog' ? t('Lay a cog’s keel') : t('Lay a galleon’s keel')}</span><span class="lc-buy-cost">${COIN}${coins(price(kind))}</span>`,
+          html: `<span>${kind === 'cog' ? t("Lay a cog's keel") : t("Lay a galleon's keel")}</span><span class="lc-buy-cost">${COIN}${coins(price(kind))}</span>`,
           on: {
             click: (e) => {
               e.stopPropagation();
