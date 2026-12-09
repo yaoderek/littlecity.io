@@ -79,7 +79,7 @@ const api = {
     applyCalendar(signals!, opts.season ?? cam.season ?? built.scenario.season ?? 'summer', opts.weather ?? cam.weather ?? built.scenario.weather ?? 'clear', true);
     const steps = Math.round((opts.settle ?? 2) * 30);
     for (let i = 0; i < steps; i++) life!.update(signals!.advance(1 / 30));
-    await (await seaShow)?.camera(cameraName(built.cameras, camera), signals!, cam);
+    const sea = (await (await seaShow)?.camera(cameraName(built.cameras, camera), signals!, cam)) ?? undefined;
     view!.render(signals!);
     // Packed: the first frame waits for its shaders without blocking; so does this.
     while (view!.started?.() === false) {
@@ -89,7 +89,7 @@ const api = {
     await nextFrame();
     view!.render(signals!);
     await nextFrame();
-    return { ...view!.stats(), blocks: built.world.blocks.size };
+    return { ...view!.stats(), blocks: built.world.blocks.size, sea };
   },
 
   /** Frame statistics and one-edit timings for a scenario (npm run bench). */
