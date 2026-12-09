@@ -1,0 +1,156 @@
+// The sea view's decisions, as pure functions (design section 9.5): how much of each region to draw
+// within the budgets, how far the camera may go, when the chart takes over, and what is under a
+// point of the screen. No Three.js, no DOM: tested in Node.
+
+import { CELL_H, SEA_Y } from '@/core/grid';
+import type { Vec3 } from '@/core/mat4';
+import { CHANNEL, REGION, SEA, SEA_REGIONS, type RegionId } from '@/empire/api';
+import type { SeaBounds } from '../camera';
+
+/**
+ * How much of a region is drawn (design 9.5's full, masses and outline, with one more step between):
+ * full; masses (the real ground, plain building masses); lite (square ground and masses, a few
+ * thousand triangles); outline (the ground in pencil).
+ */
+export type Detail = 'full' | 'masses' | 'lite' | 'outline';
+
+/** Triangles for every region but the focus (design 9.5). */
+export const BUDGET_DESKTOP = 1_500_000;
+export const BUDGET_PHONE = 150_000;
+/** Regions within this many rings of the focus are drawn in full; within OUTLINE_FROM − 1, as masses; beyond, an outline. */
+export const FULL_RINGS = 2;
+export const OUTLINE_FROM = 6;
+/** Regions beyond this many rings are not drawn at all (the horizon). */
+export const HORIZON_RINGS = 12;
+
+/** Rings of regions between the focus and a region at this render-space corner (Chebyshev). */
+export function ringOf(offset: readonly [number, number]): number {
+  return Math.max(Math.abs(Math.round(offset[0] / REGION)), Math.abs(Math.round(offset[1] / REGION)));
+}
+
+export interface DetailAsk {
+  id: RegionId;
+  offset: readonly [number, number];
+  /** Triangles each drawing costs (known once built, otherwise a guess). */
+  cost: Record<Detail, number>;
+  /** Not inked: mist, not drawn. */
+  hidden?: boolean;
+}
+
+/**
+ * The detail of each region, nearest first, within `budget` triangles: full within FULL_RINGS (unless
+ * `rough`), masses within OUTLINE_FROM, an outline beyond; a region that does not fit steps down, and
+ * one that fits in no form is not drawn (null).
+ */
+export function planDetail(asks: readonly DetailAsk[], budget: number, rough: boolean): Map<RegionId, Detail | null> {
+  const order = [...asks].sort((a, b) => ringOf(a.offset) - ringOf(b.offset) || Math.hypot(...a.offset) - Math.hypot(...b.offset) || a.id - b.id);
+  const out = new Map<RegionId, Detail | null>();
+  let spent = 0;
+  for (const a of order) {
+    const ring = ringOf(a.offset);
+    if (a.hidden || ring > HORIZON_RINGS) {
+      out.set(a.id, null);
+      continue;
+    }
+    // Nearest the most; the real ground (masses) only within reach of a full drawing; lite out to the
+    // outline's rings. The rough levels never draw a region in full.
+    const wants: Detail[] =
+      ring <= FULL_RINGS ? (rough ? ['masses', 'lite', 'outline'] : ['full', 'masses', 'lite', 'outline']) : ring <= FULL_RINGS + 1 ? ['masses', 'lite', 'outline'] : ring < OUTLINE_FROM ? ['lite', 'outline'] : ['outline'];
+    let got: Detail | null = null;
+    for (const w of wants) {
+      if (spent + a.cost[w] <= budget) {
+        got = w;
+        spent += a.cost[w];
+        break;
+      }
+    }
+    out.set(a.id, got);
+  }
+  return out;
+}
+
+/** A guess at a full drawing's triangles before it is built: the ground, and so much a structure. */
+export function guessFull(structures: number): number {
+  return 60_000 + structures * 1_800;
+}
+
+/** The orbit camera's widest zoom with the sea open: the whole sea across the screen, with paper round it. */
+export function seaZoomMin(aspect: number): number {
+  return (24 * Math.max(0.2, aspect)) / ((SEA / 2) * 1.15);
+}
+
+/** The zoom at which six regions fit across the screen: past it, the chart takes over (design 8.3). */
+export function chartZoom(aspect: number): number {
+  // zoom 1 shows 24 columns either side of the middle, up and down; across, that times the aspect.
+  return (24 * Math.max(0.2, aspect)) / (REGION * 3);
+}
+
+/** 0 the sea, to 1 the chart, by zoom: the paper turns into the chart as the view draws back past six regions. */
+export function chartAmount(zoom: number, aspect: number): number {
+  const z6 = chartZoom(aspect);
+  const t = (z6 * 0.98 - zoom) / (z6 * 0.98 - z6 * 0.62);
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+}
+
+/** Where the orbit camera's target may go with the sea open: over the whole sea, a little past its edge. */
+export function seaBounds(origin: readonly [number, number], aspect: number): SeaBounds {
+  const m = REGION;
+  return { x0: origin[0] - m, z0: origin[1] - m, x1: origin[0] + SEA + m, z1: origin[1] + SEA + m, zoomMin: seaZoomMin(aspect) };
+}
+
+/** The region whose corner is at this render-space offset, given region 0's corner; null off the sea. */
+export function regionAt(origin: readonly [number, number], x: number, z: number): { id: RegionId; gx: number; gz: number } | null {
+  const gx = Math.floor((x - origin[0]) / REGION), gz = Math.floor((z - origin[1]) / REGION);
+  if (gx < 0 || gz < 0 || gx >= SEA_REGIONS || gz >= SEA_REGIONS) return null;
+  return { id: gx + gz * SEA_REGIONS, gx, gz };
+}
+
+/** True in a channel: the outer three columns of a region (CONTRACTS section 4). */
+export function inChannel(localX: number, localZ: number): boolean {
+  return localX < CHANNEL || localZ < CHANNEL || localX >= REGION - CHANNEL || localZ >= REGION - CHANNEL;
+}
+
+/**
+ * What a ray meets first: the ground of a region (its terrain's column tops) or the sea's surface.
+ * `heightAt(x, z)` is the ground's height in levels at a render-space column (0 for water or unknown).
+ * Returns the render-space point, or null if the ray never comes down to the sea.
+ */
+export function rayOnSea(origin: Vec3, dir: Vec3, heightAt: (x: number, z: number) => number, maxLevel = 10): [number, number] | null {
+  if (dir[1] >= -1e-6) return null;
+  // From where the ray comes down through the highest ground there could be, to the sea's surface.
+  const top = maxLevel * CELL_H;
+  const t0 = Math.max(0, (top - origin[1]) / dir[1]);
+  const t1 = (SEA_Y - origin[1]) / dir[1];
+  if (t1 < 0) return null;
+  const run = Math.hypot(dir[0], dir[2]) * (t1 - t0);
+  const steps = Math.min(4000, Math.max(1, Math.ceil(run / 0.2)));
+  for (let i = 0; i <= steps; i++) {
+    const t = t0 + ((t1 - t0) * i) / steps;
+    const x = origin[0] + dir[0] * t, y = origin[1] + dir[1] * t, z = origin[2] + dir[2] * t;
+    const h = heightAt(Math.floor(x), Math.floor(z));
+    if (h > 0 && y <= h * CELL_H) return [x, z];
+  }
+  return [origin[0] + dir[0] * t1, origin[2] + dir[2] * t1];
+}
+
+/** How far the sea has run out past the slab's edge `s` seconds into a reveal of `total` seconds (columns): fast, then slowing. */
+export function revealFront(s: number, total: number): number {
+  if (total <= 0) return Infinity;
+  const t = Math.min(1, Math.max(0, s / total));
+  // Slow at first, over the slab's own edge, then running away to the horizon.
+  return t >= 1 ? Infinity : 700 * t ** 2.2;
+}
+
+/** How much of the slab's sides is left at that moment: gone in the first third of the reveal. */
+export function revealSlab(s: number, total: number): number {
+  if (total <= 0) return 0;
+  const t = Math.min(1, Math.max(0, s / (total * 0.35)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** The distance from the focus slab's edge to the nearest point of a region at this offset: it shows once the sea has run that far. */
+export function revealDistance(offset: readonly [number, number]): number {
+  const near = (o: number): number => (o > 0 ? o - REGION : o < 0 ? -o - REGION : 0);
+  return Math.hypot(Math.max(0, near(offset[0])), Math.max(0, near(offset[1]))) + CHANNEL * 2;
+}
