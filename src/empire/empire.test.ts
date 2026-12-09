@@ -241,6 +241,133 @@ describe('requests', () => {
   });
 });
 
+describe('the almanac in an empire', () => {
+  const tower = (x: number, y: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, y, z), kind: 'tower', color: 1, from: null });
+
+  test('the first chapel the empire builds is recorded, celebrated where it stands and pays a small prize, once', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    p.state.owned.blocks = 100;
+    const built: EmpireEvents['built'][] = [];
+    p.empire.on('built', (b) => built.push(b));
+    p.hand(house(18, 20), house(19, 20), house(20, 20), tower(21, 1, 20), tower(21, 2, 20));
+    // A house beside a short tower is a smithy: that is a first too.
+    expect(built.map((b) => b.entry)).toEqual(['smithy']);
+    built.length = 0;
+    const coins = p.state.coins;
+    p.hand(tower(21, 3, 20));
+    expect(built.map((b) => b.entry).sort()).toEqual(['chapel', 'steeple']);
+    expect(built.find((b) => b.entry === 'chapel')!.at).not.toBeNull();
+    expect(p.state.built).toContain('chapel');
+    expect(p.state.coins).toBeGreaterThan(coins);
+    p.hand(tower(21, 4, 20));
+    expect(built.filter((b) => b.entry === 'chapel').length).toBe(1);
+  });
+
+  test('after the lessons, a build request asks for an almanac building the island lacks, and is done when it holds it', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    p.state.owned.blocks = 100;
+    p.state.requests.made = 5;
+    p.state.requests.open = [];
+    p.show();
+    const reqs = p.empire.requests();
+    expect(reqs.length).toBe(3);
+    const build = reqs.find((r) => r.want.type === 'build');
+    expect(build).toBeDefined();
+    expect(['chapel', 'shop', 'inn', 'town-hall', 'manor', 'barn']).toContain((build!.want as { entry: string }).entry);
+  });
+});
+
+describe('ranks', () => {
+  test('Hamlet: twelve people and a staffed stall; the gift ship is due, and its crates bring the pieces', () => {
+    const p = play();
+    p.found();
+    p.state.owned.blocks = 100;
+    const ranks: number[] = [];
+    p.empire.on('rank', (r) => ranks.push(r));
+    expect(p.empire.needs().map((n) => n.id)).toEqual(['people', 'staffed-stall']);
+    for (let i = 0; i < 6; i++) p.hand(house(8 + i * 4, 20), house(9 + i * 4, 20), house(8 + i * 4, 21), house(9 + i * 4, 21));
+    expect(p.empire.people).toBe(12);
+    expect(ranks).toEqual([]);
+    p.hand(path(20, 30), path(21, 30), stall(21, 31));
+    expect(ranks).toEqual([1]);
+    expect(p.state.rank).toBe(1);
+    expect(p.state.giftDue).toBe(1);
+    expect(p.empire.gate.known('fountain')).toBe(true);
+    const fountains = p.empire.gate.left('fountain');
+    p.empire.giftLanded(1);
+    expect(p.empire.gate.left('fountain')).toBe(fountains + 1);
+    expect(p.empire.needs()[0]).toMatchObject({ id: 'people', want: 35 });
+  });
+
+  test('grantRank lands every gift up to a rank once', async () => {
+    const { grantRank } = await import('./rank');
+    const s = newEmpireState(1, T0, 'g');
+    grantRank(s, 3);
+    let blocks = 0;
+    for (let r = 0; r <= 3; r++) blocks += RANKS[r]!.gift.blocks ?? 0;
+    expect(s.owned.blocks).toBe(blocks);
+    expect(s.rank).toBe(3);
+    grantRank(s, 3);
+    expect(s.owned.blocks).toBe(blocks);
+  });
+});
+
+describe('jobs’ pay', () => {
+  test('a field pays for each of its squares once a year; fish halve after ten in a day', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    p.state.owned.field = 20;
+    p.state.owned.garden = 50;
+    p.state.owned.windmill = 1;
+    expect(p.empire.mow('wheat-field@123', 2)).toBe(0); // no such field: nothing to pay
+    // The harvest scenario's field: a garden beside a windmill is wheat.
+    const edits: Edit[] = [{ type: 'placeBlock', cell: key(19, 1, 16), kind: 'windmill', color: 0, from: null }];
+    for (let x = 21; x <= 25; x++) for (let z = 15; z <= 18; z++) edits.push({ type: 'placeFloor', cell: key(x, 1, z), floor: 'garden' });
+    p.hand(...edits);
+    const f = p.empire.earners().find((e) => e.kind === 'wheat-field')!;
+    expect(f).toBeDefined();
+    let paid = 0;
+    for (let i = 0; i < 25; i++) paid += p.empire.mow(f.key, 2);
+    expect(paid).toBe(20 * 2);
+    for (let i = 0; i < 200; i++) p.wait(1000, 30);
+    expect(p.empire.mow(f.key, 3)).toBe(3);
+    let fish = 0;
+    for (let i = 0; i < 12; i++) fish += p.empire.landFish('perch', 20 + i, 10);
+    expect(fish).toBe(10 * 10 + 2 * 5);
+    expect(p.state.fish.perch).toEqual({ n: 12, best: 31 });
+  });
+});
+
+describe('keels', () => {
+  test('a keel is laid for coins, builds over clock time while away, and its launch makes the flagship', async () => {
+    const { resolveScenario } = await import('@/scenario');
+    const yardScn = (await import('../../scenarios/life/L75.shipyard.scenario')).default;
+    const p = play();
+    p.found();
+    const r = resolveScenario(yardScn);
+    p.empire.see({ region: HOME, world: r.world, shape: r.shape, dressing: r.dressing, flagshipHere: false });
+    const yard = p.empire.earners().find((e) => e.kind === 'shipyard')!;
+    expect(yard).toBeDefined();
+    expect(p.empire.layKeel(yard.key, 'cog')).toBe(false);
+    p.empire.pay(500 - p.state.coins, 'prize');
+    expect(p.empire.layKeel(yard.key, 'cog')).toBe(true);
+    expect(p.state.coins).toBe(100);
+    expect(p.empire.keel(yard.key)).toEqual({ kind: 'cog', progress: 0 });
+    p.wait(15 * 60_000);
+    expect(p.empire.keel(yard.key)!.progress).toBeCloseTo(0.5);
+    p.wait(60 * 60_000);
+    expect(p.empire.keel(yard.key)!.progress).toBe(1);
+    const ship = p.empire.launched(yard.key, { sx: 600, sz: 620 }, 90);
+    expect(ship).toMatchObject({ id: 1, kind: 'cog', role: 'flagship', from: HOME });
+    expect(p.empire.keel(yard.key)).toBe(null);
+  });
+});
+
 describe('raids', () => {
   test('a raid never takes more from the treasury than its limit; cut short, held coins come back', () => {
     const p = play();

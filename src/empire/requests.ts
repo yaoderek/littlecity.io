@@ -1,9 +1,16 @@
 // The request deck (design 6.3): the first five lessons, then build, lend-a-hand and fill-a-purse
 // requests, seeded from the empire seed and the count of requests so far. Owner: Ledger. Pure.
 
+import type { CellKey } from '@/core/grid';
 import { pick, rand } from '@/core/rand';
+import { COLLECTION } from '@/guide/collection';
+import { guideScenario, type GuideEntry } from '@/guide/entries';
+import { holds, type TownContents } from '@/guide/proof';
+import type { ShapePlan } from '@/resolve/plan';
+import { buildScenario } from '@/scenario';
 import type { EarnerKind, EmpireState, JobId, OpenRequest, Rank, RegionId, RequestWant, Reward, StockId } from './api';
-import { stockKnown } from './rank';
+import { stockOf } from './census';
+import { pieceKnown, stockKnown } from './rank';
 import { LESSONS, REQUESTS } from './tuning';
 
 export const LESSON_ORDER = ['homes', 'stall', 'purse', 'buy', 'pier'] as const;
@@ -61,4 +68,55 @@ export function requestDue(state: Readonly<EmpireState>, region: RegionId, play:
 /** A seeded chance for anything else the deck needs. */
 export function deckChance(seed: number, ...parts: (string | number)[]): number {
   return rand(seed, 'deck', ...parts);
+}
+
+// ── the almanac in an empire (design 6.3) ──
+
+const recipes = new Map<string, readonly string[]>();
+/** The tray pieces an almanac entry's recipe places (its placed kinds and floors), worked out once. */
+export function recipePieces(entry: GuideEntry): readonly string[] {
+  let out = recipes.get(entry.id);
+  if (!out) {
+    const world = buildScenario(guideScenario(entry)).world;
+    const pieces = new Set<string>();
+    for (const b of world.blocks.values()) pieces.add(b.kind);
+    for (const f of world.floors.values()) pieces.add(f);
+    for (const e of world.edges.values()) pieces.add(e);
+    out = [...pieces].sort();
+    recipes.set(entry.id, out);
+  }
+  return out;
+}
+
+/** Almanac buildings a region does not hold yet and the rank's pieces can make, in the almanac's order. */
+export function buildableEntries(rank: Rank, town: TownContents | null): string[] {
+  const out: string[] = [];
+  for (const e of COLLECTION) {
+    if (!('role' in e.proof) && !('autoKinds' in e.proof)) continue; // the dressing's proofs are not asked for: the town makes them
+    if (town && holds(e.proof, town) === true) continue;
+    if (recipePieces(e).every((p) => pieceKnown(rank, p, stockOf(p)))) out.push(e.id);
+  }
+  return out;
+}
+
+/** A build request is done: the region holds the entry. */
+export function entryHeld(entryId: string, town: TownContents | null): boolean {
+  const e = COLLECTION.find((x) => x.id === entryId);
+  return !!e && !!town && holds(e.proof, town) === true;
+}
+
+/** Almanac buildings the town holds that the empire has not recorded (its firsts). */
+export function newlyHeld(town: TownContents, built: ReadonlySet<string>): GuideEntry[] {
+  return COLLECTION.filter((e) => !built.has(e.id) && holds(e.proof, town) === true);
+}
+
+/** Where to celebrate an entry: the smallest cell of a structure with its role, or null. */
+export function entryCell(entry: GuideEntry, shape: ShapePlan): CellKey | null {
+  if (!('role' in entry.proof)) return null;
+  for (const [id, r] of shape.roles) {
+    if (r.role !== entry.proof.role) continue;
+    const s = shape.structures.get(id);
+    if (s && s.cells.length > 0) return Math.min(...s.cells);
+  }
+  return null;
 }
