@@ -312,9 +312,27 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
   };
 
   /** Focus follows the player (design 9.5): the point under the eye or the middle of the builder's view, once past a channel's far side. */
+  /**
+   * The chart never moves the focus (Derek, 2026-12-09): once it has shown, the focus stays where it was until the
+   * player is back down in the builder's view over a region (no more than two regions across the screen).
+   */
+  let chartHold = false;
   const follow = (): void => {
-    if (!sea || !seaOpen || sea.charting) return;
+    if (!sea || !seaOpen) return;
+    if (sea.charting) {
+      chartHold = true;
+      return;
+    }
     const eye = view.getEyeCamera();
+    if (chartHold) {
+      if (!eye) {
+        const c = view.canvas;
+        const aspect = c.clientWidth / Math.max(1, c.clientHeight);
+        // Zoom 1 shows 24 columns either side of the middle up and down, times the aspect across (render/sea/plan.ts).
+        if (view.getCamera().zoom < (24 * Math.max(0.2, aspect)) / REGION) return;
+      }
+      chartHold = false;
+    }
     let x: number, z: number;
     if (eye) [x, , z] = eye.eye;
     else [x, , z] = view.getCamera().target;
