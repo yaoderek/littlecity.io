@@ -268,6 +268,12 @@ session = boot
       view,
       game,
       open: (next) => open(next),
+      ...(density !== undefined ? { resolve: { maxTier: density } } : {}),
+      desktop: !isPhone(),
+      keepTown: (world, name) => {
+        openLibrary();
+        return keeper.file(world, name);
+      },
       reopen: () => location.replace(`${location.pathname}?empire=1`),
       onSaveFail: () => ui?.feedback.toast(t('This browser will not let the empire be saved, so it lasts only until you close the page.')),
     })

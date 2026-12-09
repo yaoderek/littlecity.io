@@ -192,3 +192,23 @@ describe('the keeper', () => {
     expect(await again.list()).toHaveLength(2);
   });
 });
+
+describe('filing a town from Empire', () => {
+  test('a copied island is a new entry in My towns; the town on screen and the saved town are untouched', async () => {
+    const mine = encodeTown(town(3, 2));
+    const s = store({ [SAVE_KEY]: mine, [ID_KEY]: 'mine' });
+    const lib = memoryLibrary();
+    const k = createKeeper(opts(s, lib));
+    await k.ready;
+    const before = new Map(s.data);
+    expect(await k.file(town(8, 4), 'The Forest')).toBe(true);
+    const list = await k.list();
+    expect(list.map((e) => e.name)).toContain('The Forest');
+    expect(s.data).toEqual(before);
+    expect(k.current).toBeNull();
+    const failing: TownLibrary = { ...memoryLibrary(), put: async () => Promise.reject(new Error('full')) };
+    const k2 = createKeeper(opts(store(), failing));
+    expect(await k2.file(town(8, 4), 'X')).toBe(false);
+    expect(await k2.list()).toHaveLength(0);
+  });
+});
