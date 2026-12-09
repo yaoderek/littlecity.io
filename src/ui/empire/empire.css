@@ -118,6 +118,9 @@
   .lc-empire .lc-row:not(.lc-row-more) { -webkit-mask-image: none; mask-image: none; }
 }
 
+/* The length note over the stepper never runs off the screen: a long one (German, Japanese on a phone) wraps. */
+.lc-empire .lc-step-hint { white-space: normal; width: max-content; max-width: calc(100vw - 48px); line-height: 1.3; }
+
 /* While a price tag is open, the length note over the stepper steps aside (on a phone they share the row). */
 .lc-empire:has(.lc-price-tag:not([hidden])) .lc-step-hint { visibility: hidden; }
 
