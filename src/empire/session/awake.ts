@@ -93,6 +93,11 @@ export function createAwake(opts: { desktop: boolean; systems?: readonly System[
       const life = createLife(stage, signals, { systems });
       life.sync({ shape: plans.shape, dressing: plans.dressing });
       running.push({ id, life, signals, stage, home: opts.desktop ? -1 : 0 });
+      // A phone: they go home from the first moment (before anybody waiting out of sight steps out).
+      if (!opts.desktop) {
+        const crowd = crowdOf(stage);
+        if (crowd) crowd.homeward = true;
+      }
     },
     focused(id) {
       const keep: Running[] = [];
@@ -104,13 +109,13 @@ export function createAwake(opts: { desktop: boolean; systems?: readonly System[
       if (running.length === 0) return;
       let gone = false;
       for (const r of running) {
+        // (A crowd made only at the life's first frames goes home from then on, before it steps.)
+        const crowd = r.home >= 0 ? crowdOf(r.stage) : null;
+        if (crowd && !crowd.homeward) crowd.homeward = true;
         const step = r.signals.advance(dt);
         r.life.update(step);
         if (r.home < 0) continue;
         r.home += step;
-        // The crowd is made at the life's first frames: from then on it is going home.
-        const crowd = crowdOf(r.stage);
-        if (crowd && !crowd.homeward) crowd.homeward = true;
         if (allIn(r)) gone = true;
       }
       if (gone) {

@@ -2366,6 +2366,20 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if (!on) return;
       for (const p of people) {
         if (p.mode === 'home' || p.mode === 'gone' || p.leaving) continue;
+        // Nobody sees those inside a shop or not yet come ashore: they are home by the time anybody looks.
+        if (!p.visible && (p.mode === 'visit' || p.mode === 'wait') && nav) {
+          const door = homeDoor(p);
+          if (door) {
+            leaveHaunt(p);
+            clearWalk(p);
+            p.inside = null;
+            p.goal = p.want = null;
+            standAt(p, door.node);
+            p.mode = 'home';
+            setHome(p.home, 1);
+            continue;
+          }
+        }
         // Whoever is standing about chooses again at once (home); a walker turns for home at the next step.
         if (p.mode === 'linger' || p.mode === 'visit' || p.mode === 'wait') p.timer = Math.min(p.timer, 0);
         else if (p.mode === 'walk' && p.goal?.kind !== 'home') p.want = homeGoal(p) ?? p.want;
