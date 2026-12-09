@@ -31,8 +31,8 @@ export interface Gun {
 }
 
 /** The muzzle's height over the gun's floor, and how far ahead of the cell's middle it is (as drawn: src/gen/cannon/draw.ts). */
-function muzzleLocal(): [rise: number, ahead: number] {
-  const [, y, z] = positionOf(muzzleFrame());
+function muzzleLocal(elevation?: number): [rise: number, ahead: number] {
+  const [, y, z] = positionOf(muzzleFrame(elevation));
   return [y, z];
 }
 
@@ -52,8 +52,8 @@ export const distTo = (gun: Gun, x: number, z: number): number => Math.hypot(x -
 export const inRange = (gun: Gun, x: number, z: number): boolean => distTo(gun, x, z) <= CANNON.range;
 
 /** The muzzle's place when the gun points along `heading`. */
-export function muzzleAt(gun: Gun, heading: number): [number, number, number] {
-  const [rise, ahead] = muzzleLocal();
+export function muzzleAt(gun: Gun, heading: number, elevation?: number): [number, number, number] {
+  const [rise, ahead] = muzzleLocal(elevation);
   return [gun.x + Math.sin(heading) * ahead, gun.y + rise, gun.z - Math.cos(heading) * ahead];
 }
 
@@ -120,7 +120,7 @@ export const BALL = { speed: 13, gravity: 12 } as const;
  * shots hit where they land"): the muzzle along `heading`, raised `elevation` radians.
  */
 export function aimedLanding(gun: Gun, heading: number, elevation: number): { x: number; z: number; t: number } {
-  const [mx, my, mz] = muzzleAt(gun, heading);
+  const [mx, my, mz] = muzzleAt(gun, heading, elevation);
   const vh = BALL.speed * Math.cos(elevation), vy = BALL.speed * Math.sin(elevation);
   const drop = my - SEA_Y;
   // y(t) = my + vy t − g t² / 2 = SEA_Y.
@@ -130,7 +130,7 @@ export function aimedLanding(gun: Gun, heading: number, elevation: number): { x:
 
 /** Where a player's ball is `t` seconds after leaving the muzzle. */
 export function aimedAt(gun: Gun, heading: number, elevation: number, t: number, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
-  const [mx, my, mz] = muzzleAt(gun, heading);
+  const [mx, my, mz] = muzzleAt(gun, heading, elevation);
   const vh = BALL.speed * Math.cos(elevation), vy = BALL.speed * Math.sin(elevation);
   out[0] = mx + Math.sin(heading) * vh * t;
   out[1] = my + vy * t - (BALL.gravity * t * t) / 2;

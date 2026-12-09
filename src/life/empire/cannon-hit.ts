@@ -1,15 +1,22 @@
 // A cannon ball striking a raid's longship (design 6.6, 7; pieces owner).
 //
-// Design 7: "each hit moves the longship one stage along its existing damage (scorched, burning,
-// broken)"; design 6.6: in Empire the longship takes 4–10 hits to sink, by rank, its three drawn
-// stages spread over them. The hull count is the town owner's (branch empire/town, src/life/raid/):
-// Merged: one hit through the raid's own count (Raid.hitVessel): in Empire the longship's hull counts it,
-// a rowing boat goes a stage worse.
+// In Empire the raid carries its gold (src/life/raid/gold.ts, the town owner's) and the longship
+// counts its hull's hits by rank (4 at Village to 10 at Capital), its three drawn stages spread over
+// them: a ball is one hit, through the town owner's `cannonHit` (the same path as its exported
+// `hitLongship(stage, x, z)`). A raid with no gold (a stand-in empire in tests and pictures) falls
+// back to one drawn stage per hit, through the raid's own damage (src/life/raid/raid.ts hit(): a
+// blast reaching only this hull).
 
 import type { Raid } from '@/life/raid/raid';
 import type { Vessel } from '@/life/raid/vessel';
 
-/** One cannon ball strikes this vessel of the raid: one of the hull's hits (src/life/raid/raid.ts hitVessel). True when it did anything. */
+/** One cannon ball strikes this vessel of the raid. True when it did anything (it was afloat and not yet broken). */
 export function hitLongship(raid: Raid, v: Vessel): boolean {
-  return raid.hitVessel(v);
+  if (raid.ended || v.hurt >= 3 || v.sink > 0.3) return false;
+  if (raid.gold) return raid.cannonHit(v.x, v.z);
+  const next = (v.hurt + 1) as 1 | 2 | 3;
+  // A blast centred on the hull's middle reaching nothing beyond it: d < 0 only on this hull.
+  const on = 0.01, off = -99;
+  raid.hit(v.x, v.z, next >= 3 ? on : off, next >= 2 ? on : off, on);
+  return v.hurt >= next;
 }

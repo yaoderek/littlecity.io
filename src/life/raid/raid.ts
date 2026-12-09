@@ -1307,7 +1307,9 @@ export class Raid {
       if ((this.fled.get(p) ?? -Infinity) > this.age) continue;
       if (p.mode === 'walk' && p.walk && p.walk[p.at]!.kind !== 'move') continue;
       const tag = p.goal?.errand?.tag ?? '';
-      if (tag.startsWith('fire:') || tag.startsWith('flee:') || tag.startsWith('chase:')) continue;
+      // EMPIRE-REQUEST(pieces): a gunner sent to a cannon (Empire only: its plan is the 'cannon' chain's, or
+      // the step under way is 'cannon:…') stands to it.
+      if (tag.startsWith('fire:') || tag.startsWith('flee:') || tag.startsWith('chase:') || tag.startsWith('cannon:') || board.plans.get(p)?.chain.id === 'cannon') continue;
       const d = near(p.x, p.z);
       if (d > RAID.flee) continue;
       this.fled.set(p, this.age + 12);

@@ -10,7 +10,7 @@ const idle: JobInput = { held: false, pressed: false, released: false, dx: 0, dy
 
 /** A battery with one gun at (20, 20) and a ship due east; firing loads it for 3 s. */
 function fakeBattery() {
-  const g: GunState = { gun: { id: 1, cell: CELL, x: 20.5, y: 0.8, z: 20.5, rest: Math.PI }, heading: Math.PI, elevation: 0, reload: 0, shots: 0, held: false, crew: null, manned: false, mustered: NaN, target: null, since: 99 };
+  const g: GunState = { gun: { id: 1, cell: CELL, x: 20.5, y: 0.8, z: 20.5, rest: Math.PI }, heading: Math.PI, elevation: 0, reload: 0, shots: 0, held: false, crew: null, manned: false, mustered: NaN, climb: false, up: null, unseen: false, target: null, since: 99 };
   const log: string[] = [];
   const b: Battery & { on: boolean } = {
     on: true,

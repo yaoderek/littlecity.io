@@ -15,6 +15,8 @@ import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
 import { cannonsOf, type Battery } from '@/life/empire/cannon-guns';
 import { muzzleAt } from '@/life/empire/cannon-fire';
+import { barrelSpan, trunnionAt } from '@/gen/cannon/draw';
+import { CANNON } from '@/style/cannon';
 import type { Job, JobContext, JobInput } from '../api';
 
 export interface CannonTarget {
@@ -32,10 +34,13 @@ export function cannonTarget(stage: LifeStage, cell: CellKey): CannonTarget | nu
 /** Radians of turn and of rise per CSS pixel dragged; radians a second with keys or the stick. */
 export const AIM = { turnPerPx: 0.0045, risePerPx: 0.003, turnKeys: 1.1, riseKeys: 0.5, minRise: 0.03, maxRise: 0.75 } as const;
 
-/** How far behind the gun's middle the eye sits, and how far over the muzzle. */
-const BACK = 1.05;
-const UP = 0.5;
-const SIDE = 0.32;
+/** How far behind the gun's middle the eye sits, how far over the muzzle, and to its right. */
+const BACK = 1.5;
+const UP = 0.7;
+const SIDE = 0.3;
+/** The view's height in degrees, and where the breech sits: this share of the way from the middle to the bottom. */
+const FOV = 54;
+const BREECH = 0.72;
 
 export function createCannonJob(): Job<CannonTarget> {
   let ctx: JobContext | null = null;
@@ -60,20 +65,30 @@ export function createCannonJob(): Job<CannonTarget> {
     // The kick: back and up at once, settling over the run-out.
     const k = kick < 0.06 ? kick / 0.06 : Math.max(0, 1 - (kick - 0.06) / 0.9);
     const ease = k * k * (3 - 2 * k);
-    const back = BACK + 0.28 * ease;
+    // The eye kicks back further than the gun jumps, so the shot is felt.
+    const back = BACK + 0.32 * ease;
     const sx = Math.sin(heading), sz = -Math.cos(heading);
-    const [, my] = muzzleAt(gun, heading);
-    // Over the gunner's right shoulder, so the barrel's length reads, not just its breech.
-    const ex = gun.x - sx * back + -sz * SIDE, ey = my + UP + 0.1 * ease, ez = gun.z - sz * back + sx * SIDE;
-    // Look down at where the ball will land, a little above it so the ship beyond is in view: raising
-    // the gun lifts the eye's gaze with it. While a ball is up, the gaze rises to follow its arc.
+    // Over the gunner's right shoulder and above the gun, so the whole barrel reads, breech to muzzle.
+    const [, my] = muzzleAt(gun, heading, elevation);
+    const ex = gun.x - sx * back + -sz * SIDE, ey = my + UP + 0.12 * ease, ez = gun.z - sz * back + sx * SIDE;
+    // The breech sits low in the frame (BREECH of the way from the middle to the bottom edge), so the barrel
+    // and the top of the carriage run up into the view toward the ship; while a ball is up the gaze lifts a
+    // little after it. The landing ring stays in view however high the gun is laid.
+    const [, ty, tz] = trunnionAt();
+    const { behind } = barrelSpan();
+    const sc = CANNON.scale;
+    const bAhead = (tz - behind * Math.cos(elevation)) * sc + back;
+    const bY = gun.y + (ty - behind * Math.sin(elevation)) * sc;
+    const toBreech = (-Math.atan2(ey - bY, Math.max(0.2, bAhead)) * 180) / Math.PI;
+    const follow = Math.min(1, flying / 0.4) * Math.max(0, 1 - (flying - 0.4) / 1.6);
+    let pitch = toBreech + (FOV / 2) * BREECH + 3 * ease + 4 * follow;
     const land = target!.battery.landing(target!.cell);
     const reach = land ? Math.hypot(land.x - ex, land.z - ez) : 8;
-    const follow = Math.min(1, flying / 0.4) * Math.max(0, 1 - (flying - 0.4) / 1.6);
-    const pitch = (-Math.atan2(ey - SEA_Y, reach) * 180) / Math.PI + 9 + 5 * ease + 5 * follow;
+    const toRing = (-Math.atan2(ey - SEA_Y, reach) * 180) / Math.PI;
+    pitch = Math.max(pitch, toRing - FOV / 2 + 6);
     // Turned in a little, so the line of fire runs up the middle of the view.
     const inward = (Math.atan2(SIDE, reach) * 180) / Math.PI;
-    ctx.eye({ eye: [ex, ey, ez], yaw: (-heading * 180) / Math.PI + inward, pitch, fov: 52 });
+    ctx.eye({ eye: [ex, ey, ez], yaw: (-heading * 180) / Math.PI + inward, pitch, fov: FOV });
   };
 
   return {

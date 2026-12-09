@@ -16,7 +16,9 @@
 // half the smoke at the governor's rough levels. Pure of the clock: time comes from `step`.
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
-import { compose, multiply, rotationY, translation, type Mat4 } from '@/core/mat4';
+import { compose, multiply, rotationX, rotationY, scaling, translation, type Mat4 } from '@/core/mat4';
+import { drawBarrel, drawCannon, trunnionAt } from '@/gen/cannon/draw';
+import { MeshBuilder } from '@/gen/mesh';
 import { rand } from '@/core/rand';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { CANNON } from '@/style/cannon';
@@ -30,7 +32,10 @@ import type { Raid } from '../raid/raid';
 import { raidsOf } from '../raid/raids';
 import type { Vessel } from '../raid/vessel';
 import type { Board, Chain } from '../town/board';
+import { usableDoors } from '@/resolve/nav';
+import { TopGunner, CLIMB_SECONDS } from './cannon-crew';
 import { canWork } from '../town/hands';
+import { hitSphere, type TapTarget } from './taps';
 import { aimRingMesh, cannonBallMesh, muzzleFlashMesh } from './cannon-art';
 import { aimedAt, aimedLanding, arcAt, clearShot, crewShot, distTo, flightTime, gunsOf, headingTo, inRange, muzzleAt, offHull, type Gun } from './cannon-fire';
 import { hitLongship } from './cannon-hit';
@@ -64,6 +69,12 @@ export interface GunState {
   manned: boolean;
   /** Seconds since a gunner was last sent (NaN: none sent yet; below 0 after one was chased off). */
   mustered: number;
+  /** The gunner went in at the door of the building the gun stands on, to come out on top (a tower, a keep, a lighthouse). */
+  climb: boolean;
+  /** The gunner drawn standing on top beside the gun, once they have gone in below. */
+  up: TopGunner | null;
+  /** Firing with nobody to be seen at it (no way to it was found yet): a way is looked for again now and then. */
+  unseen: boolean;
   /** The ship it is laid on, if any. */
   target: { raid: Raid; v: Vessel } | null;
   /** Seconds since it fired (the recoil runs on this). */
@@ -129,6 +140,8 @@ export class CannonBattery implements Battery {
   onLand: Battery['onLand'] = null;
   private shape: ShapePlan | null = null;
   private lifted = new Map<CellKey, { h: InstanceHandle; id: StructureId }>();
+  /** The gun the player holds, drawn apart (carriage and barrel). */
+  private holding = new Map<CellKey, { carriage: InstanceHandle; barrel: InstanceHandle }>();
   private balls: Ball[] = [];
   private idleBalls: InstanceHandle[] = [];
   private spouts: Spout[] = [];
@@ -158,7 +171,7 @@ export class CannonBattery implements Battery {
     for (const gun of gunsOf(shape)) {
       seen.add(gun.cell);
       const was = this.guns.get(gun.cell);
-      this.guns.set(gun.cell, was ? { ...was, gun } : { gun, heading: gun.rest, elevation: 0, reload: 0, shots: 0, held: false, crew: null, manned: false, mustered: NaN, target: null, since: 99 });
+      this.guns.set(gun.cell, was ? { ...was, gun } : { gun, heading: gun.rest, elevation: 0, reload: 0, shots: 0, held: false, crew: null, manned: false, mustered: NaN, climb: false, up: null, unseen: false, target: null, since: 99 });
     }
     for (const [cell, g] of this.guns) {
       if (seen.has(cell)) continue;
@@ -199,6 +212,22 @@ export class CannonBattery implements Battery {
     if (!g || !g.held) return null;
     const l = aimedLanding(g.gun, g.heading, g.elevation);
     return { x: l.x, z: l.z };
+  }
+
+  /** The guns as things to tap (taps.ts), only while a raid's longship is about: a generous ball round each. */
+  tapTargets(): TapTarget[] {
+    if (!this.live) return [];
+    const out: TapTarget[] = [];
+    for (const g of this.guns.values()) {
+      const c = { x: g.gun.x, y: g.gun.y + 0.3, z: g.gun.z };
+      out.push({
+        hit: (o, d) => hitSphere(o, d, c, 0.6),
+        act: () => {
+          for (const fn of tapListeners.get(this.stage) ?? []) fn(g.gun.cell);
+        },
+      });
+    }
+    return out;
   }
 
   ships(): { x: number; z: number }[] {
@@ -254,7 +283,23 @@ export class CannonBattery implements Battery {
     this.stepBalls(dt);
     this.stepSpouts(dt);
     this.stepFlashes(dt);
+    this.stepTop(dt);
     this.drawRing(held);
+  }
+
+  /** The gunners on top of their buildings: up the stairs, standing to the gun, and down again. */
+  private stepTop(dt: number): void {
+    for (const g of this.guns.values()) {
+      if (!g.up) continue;
+      if (g.up.step(dt)) {
+        if (g.up.ready && g.crew && !g.manned) g.manned = true;
+        continue;
+      }
+      // Gone back down: the resident comes out at the door below.
+      g.up.release();
+      g.up = null;
+      g.climb = false;
+    }
   }
 
   /** The ring on the water where the player's ball would come down (only over the sea). */
@@ -271,7 +316,11 @@ export class CannonBattery implements Battery {
   }
 
   dispose(): void {
-    for (const g of this.guns.values()) this.standDown(g);
+    for (const g of this.guns.values()) {
+      this.standDown(g);
+      g.up?.release();
+      g.up = null;
+    }
     this.bakeAll();
     for (const b of this.balls) b.h.release();
     for (const h of this.idleBalls) h.release();
@@ -306,7 +355,8 @@ export class CannonBattery implements Battery {
 
   /** A gunner for a laid gun: the nearest working resident who can walk to the square behind it. */
   private muster(g: GunState, board: Board | null, dt: number): void {
-    if (g.manned && (!g.crew || this.atGun(g))) return;
+    if (g.manned && g.crew && this.atGun(g)) return;
+    if (g.manned && !g.crew && !g.unseen) return;
     if (g.crew && !this.atGun(g) && !this.onTheWay(g)) {
       // Sent elsewhere (running from raiders): another will come, once they have had time to pass.
       g.crew = null;
@@ -320,42 +370,82 @@ export class CannonBattery implements Battery {
     }
     if (!Number.isNaN(g.mustered) && g.mustered < CANNON.muster * 2) return;
     g.mustered = 0;
-    const post = board ? this.post(g, board) : null;
-    if (!board || !post) {
-      // Nobody can walk to it (a tower top, a keep): served from inside, after the time it takes to run up.
-      g.manned = true;
-      g.reload = Math.max(g.reload, CANNON.muster);
+    if (!board) return;
+    const face = headingTo(g.gun, g.target!.v.x, g.target!.v.z);
+    // Beside the gun, on the same level: walk there.
+    const post = this.post(g, board);
+    const near = post ? this.gunner(board, post.cell) : null;
+    if (post && near?.p) {
+      const who = near.p;
+      this.enlist(g, who, false);
+      board.assign(who, {
+        chain: CREW_CHAIN,
+        at: 0,
+        steps: [
+          board.stepAt(post.cell, { spot: post.spot, face: Math.PI - face, pose: 'look', linger: 0, brisk: true, tag: 'cannon:run', done: () => {
+            g.manned = true;
+            g.reload = Math.max(g.reload, 1);
+          } }),
+          board.stepAt(post.cell, { spot: post.spot, face: Math.PI - face, pose: 'ready', linger: 1e4, tag: 'cannon:crew' }),
+        ],
+        fail: () => this.lost(g, who),
+      });
       return;
     }
-    const who = this.gunner(board, post.cell);
-    if (!who) return;
+    // On top of a building (a tower, a keep, a lighthouse): in at its door, and up to the gun.
+    const below = this.shape?.structureAt.get(g.gun.cell - 4096);
+    const doors = below !== undefined && board.nav ? usableDoors(board.nav, below) : [];
+    const door = doors[0] ? board.nav!.nodes[doors[0].node]!.cell : null;
+    const climber = door !== null ? this.gunner(board, door) : null;
+    if (below !== undefined && door !== null && climber?.p) {
+      const who = climber.p;
+      const step = board.stepIn(below, { linger: 1e4, brisk: true, pose: 'stand', tag: 'cannon:climb', done: () => {
+        // Up the stairs inside: on top in a few seconds.
+        g.climb = true;
+        g.reload = Math.max(g.reload, CLIMB_SECONDS + 1);
+        g.up = new TopGunner(this.stage, who, g, CLIMB_SECONDS);
+      } });
+      if (step) {
+        this.enlist(g, who, true);
+        board.assign(who, { chain: CREW_CHAIN, at: 0, steps: [step], fail: () => this.lost(g, who) });
+        return;
+      }
+    }
+    // Truly no way to it (no square beside it anybody can reach, no door below): it fires with nobody at it.
+    const nobody = (!post || near?.reachable === false) && (door === null || climber?.reachable === false);
+    if (nobody && !g.manned) {
+      g.manned = true;
+      g.unseen = true;
+      g.reload = Math.max(g.reload, CANNON.muster);
+    }
+  }
+
+  private enlist(g: GunState, who: Person, climbing: boolean): void {
     g.crew = who;
     g.manned = false;
-    const face = headingTo(g.gun, g.target!.v.x, g.target!.v.z);
-    board.assign(who, {
-      chain: CREW_CHAIN,
-      at: 0,
-      steps: [
-        board.stepAt(post.cell, { spot: post.spot, face: Math.PI - face, pose: 'look', linger: 0, brisk: true, tag: 'cannon:run', done: () => {
-          g.manned = true;
-          g.reload = Math.max(g.reload, 1);
-        } }),
-        board.stepAt(post.cell, { spot: post.spot, face: Math.PI - face, pose: 'ready', linger: 1e4, tag: 'cannon:crew' }),
-      ],
-      fail: () => {
-        if (g.crew === who) {
-          g.crew = null;
-          g.manned = false;
-        }
-      },
-    });
+    g.unseen = false;
+    g.climb = false;
+    void climbing;
+  }
+
+  /** The gunner's plan ended early (sent elsewhere): the gun is unserved. */
+  private lost(g: GunState, who: Person): void {
+    if (g.crew !== who) return;
+    g.crew = null;
+    g.manned = false;
+    g.up?.down();
   }
 
   private atGun(g: GunState): boolean {
-    return g.crew !== null && (g.crew.goal?.errand?.tag ?? '') === 'cannon:crew';
+    if (g.crew === null) return false;
+    const tag = g.crew.goal?.errand?.tag ?? '';
+    return tag === 'cannon:crew' || (tag === 'cannon:climb' && g.climb && g.up !== null && g.up.ready);
   }
+  /** The gunner is still on the gun's errand: its plan is on the board (it may not have set off yet), or they are standing to it. */
   private onTheWay(g: GunState): boolean {
-    return g.crew !== null && (g.crew.goal?.errand?.tag ?? '').startsWith('cannon:');
+    if (g.crew === null) return false;
+    if (raidsOf(this.stage).board?.plans.get(g.crew)?.chain === CREW_CHAIN) return true;
+    return (g.crew.goal?.errand?.tag ?? '').startsWith('cannon:');
   }
 
   /** Where the gunner stands: the walkable square beside the gun most nearly behind it, at the edge nearest the gun. */
@@ -376,19 +466,24 @@ export class CannonBattery implements Battery {
     return { cell: best, spot: { x: cx - sx * 0.22, z: cz - sz * 0.22 } };
   }
 
-  private gunner(board: Board, cell: CellKey): Person | null {
+  /** The nearest working resident who can walk to `cell`; `reachable` false when people were near but none could. */
+  private gunner(board: Board, cell: CellKey): { p: Person | null; reachable: boolean } {
     const cx = keyX(cell) + 0.5, cz = keyZ(cell) + 0.5;
     const near: { p: Person; d: number }[] = [];
     for (const p of board.crowd.people) {
-      if (!canWork(p) || !p.visible || (p.mode !== 'walk' && p.mode !== 'linger')) continue;
+      // Out and about, or at home (they come out of their door and run to the gun).
+      const home = p.mode === 'home';
+      if (!canWork(p) || (!home && !p.visible) || (!home && p.mode !== 'walk' && p.mode !== 'linger')) continue;
       const tag = p.goal?.errand?.tag ?? '';
       if (tag.startsWith('fire:') || tag.startsWith('flee:') || tag.startsWith('chase:') || tag.startsWith('cannon:')) continue;
+      // On some chain's errand or held as its hands (a market's trader, a gun's crew already sent): not free.
+      if (board.busy(p)) continue;
       const d = Math.hypot(p.x - cx, p.z - cz);
       if (d < 22) near.push({ p, d });
     }
     near.sort((a, b) => a.d - b.d);
-    for (const { p } of near.slice(0, 4)) if (board.walk(p.cell, cell) < 60) return p;
-    return null;
+    for (const { p } of near.slice(0, 4)) if (board.walk(p.cell, cell) < 60) return { p, reachable: true };
+    return { p: null, reachable: near.length === 0 };
   }
 
   /** The gun's crew stands down: the gunner goes about their day. */
@@ -396,7 +491,9 @@ export class CannonBattery implements Battery {
     const p = g.crew;
     g.crew = null;
     g.manned = false;
+    g.unseen = false;
     g.mustered = NaN;
+    g.up?.down();
     const board = raidsOf(this.stage).board;
     if (p && board && (p.goal?.errand?.tag ?? '').startsWith('cannon:')) {
       board.drop(p);
@@ -421,6 +518,11 @@ export class CannonBattery implements Battery {
 
   /** Draws the gun turned, and jumping back after a shot and run out again. */
   private pose(g: GunState): void {
+    if (g.held) {
+      this.poseHeld(g);
+      return;
+    }
+    this.unhold(g.gun.cell);
     const turned = Math.abs(Math.atan2(Math.sin(g.heading - g.gun.rest), Math.cos(g.heading - g.gun.rest))) > 1e-3;
     const recoiling = g.since < CANNON.runOut;
     if (!turned && !recoiling && !this.lifted.has(g.gun.cell)) return;
@@ -433,6 +535,47 @@ export class CannonBattery implements Battery {
     const c = g.gun;
     compose(translation(c.x + dx, 0, c.z + dz), rotationY(g.gun.rest - g.heading), translation(-c.x, 0, -c.z)).forEach((v, i) => (this.m[i] = v));
     h.setMatrix(multiply(this.m, h.base));
+  }
+
+  /**
+   * The gun the player holds: the baked gun is hidden and drawn instead as its carriage and its barrel
+   * apart, so the barrel rises and falls with the aim; both turn with it and jump back when it fires.
+   */
+  private poseHeld(g: GunState): void {
+    const baked = this.lift(g);
+    baked?.setVisible(false);
+    let h = this.holding.get(g.gun.cell);
+    if (!h) {
+      const bare = new MeshBuilder({ ink: `held-gun-${g.gun.id}` });
+      drawCannon(bare, { seed: 0, color: this.colourOf(g), noBarrel: true });
+      const barrel = new MeshBuilder({ ink: `held-gun-${g.gun.id}` });
+      drawBarrel(barrel);
+      h = { carriage: this.stage.spawnMesh(bare.build(), HIDDEN), barrel: this.stage.spawnMesh(barrel.build(), HIDDEN) };
+      this.holding.set(g.gun.cell, h);
+    }
+    const k = g.since < 0.08 ? g.since / 0.08 : Math.max(0, 1 - (g.since - 0.08) / (CANNON.runOut - 0.08));
+    const back = CANNON.recoil * (g.since < 0.08 ? k : k * k);
+    const c = g.gun;
+    const frame = compose(translation(c.x - Math.sin(g.heading) * back, c.y, c.z + Math.cos(g.heading) * back), rotationY(Math.PI - g.heading));
+    h.carriage.setMatrix(frame);
+    h.carriage.setVisible(true);
+    const [tx, ty, tz] = trunnionAt();
+    h.barrel.setMatrix(compose(frame, scaling(CANNON.scale), translation(tx, ty, tz), rotationX(-g.elevation)));
+    h.barrel.setVisible(true);
+  }
+
+  /** The player let the gun go: the baked gun is shown again. */
+  private unhold(cell: CellKey): void {
+    const h = this.holding.get(cell);
+    if (!h) return;
+    h.carriage.release();
+    h.barrel.release();
+    this.holding.delete(cell);
+    this.lifted.get(cell)?.h.setVisible(true);
+  }
+
+  private colourOf(g: GunState): number {
+    return this.shape?.structures.get(g.gun.id)?.color ?? 0;
   }
 
   private lift(g: GunState): InstanceHandle | null {
@@ -454,6 +597,7 @@ export class CannonBattery implements Battery {
   }
 
   private bakeAll(): void {
+    for (const cell of [...this.holding.keys()]) this.unhold(cell);
     for (const cell of [...this.lifted.keys()]) this.bake(cell);
   }
 
@@ -463,9 +607,10 @@ export class CannonBattery implements Battery {
     g.reload = byPlayer ? 3 : CANNON.reload;
     g.since = 0;
     const n = g.shots++;
-    const [mx, my, mz] = muzzleAt(g.gun, g.heading);
+    const [mx, my, mz] = muzzleAt(g.gun, g.heading, byPlayer ? g.elevation : undefined);
     const lift = byPlayer ? g.elevation : 0.2;
     this.flash(mx, my + Math.sin(lift) * 0.1, mz, g.heading);
+    sound(this.stage, { type: 'fire', x: mx, y: my, z: mz });
     this.smoke(g, mx, my, mz, byPlayer);
     let ball: Ball;
     const h = this.idleBalls.pop() ?? this.stage.spawnMesh(cannonBallMesh(), HIDDEN);
@@ -522,7 +667,6 @@ export class CannonBattery implements Battery {
   }
 
   private land(b: Ball, x: number, y: number, z: number): void {
-    const raids = raidsOf(this.stage);
     let hit = false;
     if (b.aimed) {
       // The player's ball: on whichever ship it comes down on.
@@ -535,16 +679,17 @@ export class CannonBattery implements Battery {
     } else if (b.hit && b.target) hit = hitLongship(b.target.raid, b.target.v) || true;
     const fx = fxOf(this.stage);
     if (hit) {
-      raids.emit({ type: 'crash', x, z });
+      sound(this.stage, { type: 'hit', x, y, z });
       // Splinters and smoke off the hull.
       for (let i = 0; i < 4; i++) {
         const a = rand(this.seed, 'cannon-hit', b.gun.shots, i) * Math.PI * 2;
         fx.play(i % 2 ? DUST : SMOKE[i]!, 1.1, (t, m) => place(x + Math.cos(a) * t * 0.6, y + 0.2 + t * 0.7, z + Math.sin(a) * t * 0.6, 0, 0.3 + t * 0.4, 0.3 + t * 0.4, 0.3 + t * 0.4, m), { smooth: true });
       }
     } else if (y <= SEA_Y + 0.05) {
-      raids.emit({ type: 'splash', x, z });
+      sound(this.stage, { type: 'splash', x, y, z });
       this.splash(x, z, 0.7);
     } else {
+      sound(this.stage, { type: 'thud', x, y, z });
       fx.play(DUST, 0.8, (t, m) => place(x, y + t * 0.3, z, 0, 0.3 + t * 0.5, 0.3 + t * 0.5, 0.3 + t * 0.5, m), { smooth: true });
     }
     this.onLand?.(hit, x, z, b.aimed !== null);
@@ -622,6 +767,35 @@ export class CannonBattery implements Battery {
     }
     this.flashes.length = kept;
   }
+}
+
+/** What the guns sound like (cannon-sound.system.ts listens): a shot, a ball into the sea, a ball on a hull or on land. */
+export interface CannonSound {
+  type: 'fire' | 'splash' | 'hit' | 'thud';
+  x: number;
+  y: number;
+  z: number;
+}
+const listeners = new WeakMap<LifeStage, Set<(s: CannonSound) => void>>();
+/** Listens to the guns of a stage. Returns the unsubscribe. */
+export function onCannonSound(stage: LifeStage, fn: (s: CannonSound) => void): () => void {
+  let set = listeners.get(stage);
+  if (!set) listeners.set(stage, (set = new Set()));
+  set.add(fn);
+  return () => set.delete(fn);
+}
+function sound(stage: LifeStage, s: CannonSound): void {
+  const set = listeners.get(stage);
+  if (set) for (const fn of set) fn(s);
+}
+
+const tapListeners = new WeakMap<LifeStage, Set<(cell: CellKey) => void>>();
+/** A gun was tapped during a raid (the jobs start the cannon job from it). Returns the unsubscribe. */
+export function onCannonTap(stage: LifeStage, fn: (cell: CellKey) => void): () => void {
+  let set = tapListeners.get(stage);
+  if (!set) tapListeners.set(stage, (set = new Set()));
+  set.add(fn);
+  return () => set.delete(fn);
 }
 
 const batteries = new WeakMap<LifeStage, CannonBattery>();

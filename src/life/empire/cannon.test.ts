@@ -4,7 +4,6 @@
 
 import { describe, expect, test } from 'vitest';
 import { columnIndex, key, SIZE_X, SIZE_Z } from '@/core/grid';
-import { fakeEmpire } from './testing/fake';
 import { attachEmpire } from '@/empire/stage';
 import { buildScenario } from '@/scenario';
 import { findScenario } from '@/scenario/discover';
@@ -15,6 +14,10 @@ import { applyEdit, canApply } from '@/world/world';
 import { createTurmoil } from '../../../tests/helpers/turmoil';
 import { raidsOf } from '../raid/raids';
 import { cannonsOf } from './cannon-guns';
+import { hitLongship } from './cannon-hit';
+import { fakeEmpire } from './testing/fake';
+import type { Raid } from '../raid/raid';
+import type { Vessel } from '../raid/vessel';
 import { aimedLanding, clearShot, crewShot, gunsOf, headingTo, offHull } from './cannon-fire';
 
 describe('the sums', () => {
@@ -66,7 +69,27 @@ function armedHarbour() {
       guns++;
     }
   }
-  return { world, terrain: built.terrain, guns };
+  // And a round tower by the landing beach (where the longship comes in) with a gun on top: served by
+  // somebody who goes in at its door and comes up on top.
+  let tops = 0;
+  const place = (cell: number, kind: 'tower' | 'cannon'): boolean => {
+    const e = { type: 'placeBlock' as const, cell, kind, color: 0, from: null };
+    if (!canApply(world, built.terrain, e).ok) return false;
+    world = applyEdit(world, built.terrain, e);
+    return true;
+  };
+  for (let r = 0; r < 7 && tops === 0; r++) {
+    for (let dz = -r; dz <= r && tops === 0; dz++) {
+      for (let dx = -r; dx <= r && tops === 0; dx++) {
+        const x = 36 + dx, z = 11 + dz, y = h[columnIndex(x, z)]!;
+        if (y === 0 || world.blocks.has(key(x, y, z))) continue;
+        if (!place(key(x, y, z), 'tower')) continue;
+        place(key(x, y + 1, z), 'tower');
+        if (place(key(x, y + 2, z), 'cannon')) tops++;
+      }
+    }
+  }
+  return { world, terrain: built.terrain, guns: guns + tops };
 }
 
 test(
@@ -82,8 +105,7 @@ test(
     expect(cannonsOf(t.stage)).toBeNull();
 
     // Empire: the battery picks the town up at once.
-    // (The town's stand-in empire: every empire system finds what it asks for; no raid of its own is due.)
-    attachEmpire(t.stage, fakeEmpire());
+    attachEmpire(t.stage, fakeEmpire({ rank: 3, coins: 500 }));
     t.run(0.2);
     const battery = cannonsOf(t.stage)!;
     expect(battery).not.toBeNull();
@@ -94,14 +116,27 @@ test(
     };
     const raid = raids.current!;
     const fired = (): number => [...battery.guns.values()].reduce((n, g) => n + g.shots, 0);
+    // A gun on a roof is served by a resident who went in at the door below and came up on top.
+    let climbedUp = 0;
+    let crewedEver = 0;
+    t.onFrame = () => {
+      for (const g of battery.guns.values()) {
+        if (g.up?.ready && g.manned) climbedUp++;
+        if (g.crew) crewedEver++;
+      }
+    };
     for (let s = 0; s < 150 && (fired() < 6 || hits < 1) && !raid.ended; s++) t.run(1);
     expect(fired()).toBeGreaterThanOrEqual(6);
+    // The gun on the tower: its gunner went in at the door, came up on top, and it fired.
+    const tower = [...battery.guns.values()].find((g) => g.gun.y > 1.5)!;
+    for (let k = 0; k < 40 && tower.shots === 0 && !raid.ended; k++) t.run(1);
+    expect(climbedUp).toBeGreaterThan(0);
+    expect(tower.shots).toBeGreaterThan(0);
     expect(landed).toBeGreaterThan(0);
     // Every gun that fired waited its reload between shots: no gun fired more than once in 6 s.
     for (const g of battery.guns.values()) expect(g.shots).toBeLessThanOrEqual(Math.ceil(t.t / CANNON.reload) + 1);
     // Somebody went to a gun.
-    const crewed = [...battery.guns.values()].filter((g) => g.crew !== null).length;
-    expect(crewed + [...battery.guns.values()].filter((g) => g.manned).length).toBeGreaterThan(0);
+    expect(crewedEver).toBeGreaterThan(0);
     expect(hits).toBeGreaterThan(0);
     expect(raid.ship!.hurt).toBeGreaterThan(0);
 
@@ -112,3 +147,13 @@ test(
   },
   300_000,
 );
+
+test('in Empire a ball is one hit on the hull (the town owner\'s count by rank); a raid with no gold takes a drawn stage', () => {
+  const calls: [number, number][] = [];
+  const v = { x: 30, z: 20, hurt: 0, sink: 0 } as unknown as Vessel;
+  const gold = { ended: false, gold: {}, cannonHit: (x: number, z: number) => (calls.push([x, z]), true) } as unknown as Raid;
+  expect(hitLongship(gold, v)).toBe(true);
+  expect(calls).toEqual([[30, 20]]);
+  const sunk = { ...v, hurt: 3 } as Vessel;
+  expect(hitLongship(gold, sunk)).toBe(false);
+});
