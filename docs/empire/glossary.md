@@ -180,3 +180,38 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Fish | Espadilha, Arenque, Cavalinha, Solha, Pargo, Escamudo, Cabrinha, Robalo, Congro, Bacalhau, Peixe-galo, Alabote |
 | Reel in / cast / float / line | recolher / arremessar / boia / linha |
 | Mow / scythe / stook | ceifar / foice / feixe |
+
+## Français (fr)
+
+`tu`, as the rest of the game; a no-break space before `: ! ?`, and `’`.
+Coins are **écus**, never "pièces", which already means the tray's pieces
+("Une caisse de pièces"). The existing "Town" is Ville, so City is Cité.
+
+| English | Français |
+|---|---|
+| Empire / Free build | Empire / Construction libre |
+| Start an empire / Back to your empire | Fonder un empire / Retour à ton empire |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Campement, Hameau, Village, Ville, Cité, Capitale |
+| To become a {rank}: | Pour devenir {rank} : |
+| The town asks | La ville demande |
+| Powers | Pouvoirs |
+| Coins | écus |
+| Blocks (the stock) | Blocs |
+| Flag / plant the Flag | Drapeau / planter le Drapeau |
+| Cannon / man the cannon | Canon / tire au canon toi-même |
+| Raiders / longship / raid | pillards / drakkar / raid |
+| Gift ship | navire de cadeaux |
+| Settlers / crates | colons / caisses |
+| Purse | bourse |
+| Harbour chest | coffre du port |
+| Pier (the fisher's) / quay | jetée (de pêcheur) / quai |
+| Cog / galleon / the slip / lay a keel | cogue / galion / la cale / poser la quille |
+| Take the helm / sails furled, half, full | Prendre la barre / Voiles ferlées, Mi-voile, Toutes voiles |
+| Skerry | écueil |
+| Bounties | Une forêt, Une plaine fertile, Hauts-fonds riches, Carrière de marbre, Vieilles ruines, Neige toute l’année, Un port étranger, Un repaire de pillards |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Île, Îlot, Caye, Rocher, Hauts-fonds, Banc |
+| Great / Little (pairs) | Grande Île … / Petite Île … |
+| Home (the first island) | Chez nous |
+| Fish | Sprat, Hareng, Maquereau, Plie, Daurade, Lieu jaune, Grondin rouge, Bar, Congre, Cabillaud, Saint-pierre, Flétan |
+| Reel in / cast / float / line / strike | remonter / lancer / bouchon / ligne / ferrer |
+| Mow / scythe / stook | faucher / faux / gerbe |
