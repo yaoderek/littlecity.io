@@ -340,13 +340,13 @@ export function createEmpireUi(o: {
     frame() {
       hud.show();
       watchRaid();
+      watchSettled();
       // The settlers' crates on their way to the flag: one line says so until they open (the tray is empty till then).
       const crates = stage.settled && stage.state.giftDue === 0;
       if (crates !== cratesShown) {
         cratesShown = crates;
         hud.line(crates ? t('The settlers are carrying their crates ashore') : null, 'hint', true);
       }
-      watchSettled();
       if (!awayShown) {
         awayShown = true;
         const a = away();
