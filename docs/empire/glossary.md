@@ -215,3 +215,38 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Fish | Sprat, Hareng, Maquereau, Plie, Daurade, Lieu jaune, Grondin rouge, Bar, Congre, Cabillaud, Saint-pierre, Flétan |
 | Reel in / cast / float / line / strike | remonter / lancer / bouchon / ligne / ferrer |
 | Mow / scythe / stook | faucher / faux / gerbe |
+
+## Deutsch (de)
+
+`du`, as the rest of the game. "Reich" is avoided for Empire. The existing
+"Town" is Stadt, so City is Großstadt. Island names are compounds
+(Möweninsel); a holm stays a -holm, a key is a -hallig, a rock a -fels.
+
+| English | Deutsch |
+|---|---|
+| Empire / Free build | Imperium / Freies Bauen |
+| Start an empire / Back to your empire | Ein Imperium gründen / Zurück zu deinem Imperium |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Landeplatz, Weiler, Dorf, Stadt, Großstadt, Hauptstadt |
+| To become a {rank}: | Um {rank} zu werden: |
+| The town asks | Die Stadt wünscht sich |
+| Powers | Kräfte |
+| Coins | Münzen |
+| Blocks (the stock) | Blöcke |
+| Flag / plant the Flag | Flagge / die Flagge setzen |
+| Cannon / man the cannon | Kanone / bedien die Kanone selbst |
+| Raiders / longship / raid | Plünderer / Drachenboot / Überfall |
+| Gift ship | Geschenkschiff |
+| Settlers / crates | Siedler / Kisten |
+| Purse | Geldbeutel |
+| Harbour chest | Hafenkasse |
+| Pier (the fisher's) / quay | Steg (Fischersteg) / Kai |
+| Cog / galleon / the slip / lay a keel | Kogge / Galeone / die Helling / Kiel legen |
+| Take the helm / sails furled, half, full | Ans Steuer / Segel gerefft, Halbe Segel, Volle Segel |
+| Skerry | Schäre |
+| Bounties | Ein Wald, Eine fruchtbare Ebene, Reiche Fischgründe, Marmorbruch, Alte Ruinen, Schnee das ganze Jahr, Ein fremder Hafen, Ein Plündernest |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | -insel, -holm, -hallig, -fels, -gründe, -bank |
+| Great / Little (pairs) | Große … / Kleine … |
+| Home (the first island) | Heimat |
+| Fish | Sprotte, Hering, Makrele, Scholle, Meerbrasse, Pollack, Roter Knurrhahn, Wolfsbarsch, Meeraal, Kabeljau, Petersfisch, Heilbutt |
+| Reel in / cast / float / line / strike | einholen / auswerfen / Pose / Schnur / anschlagen |
+| Mow / scythe / stook | mähen / Sense / Garbe |
