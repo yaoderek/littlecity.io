@@ -42,6 +42,13 @@ export function flyableRegions(state: { at: RegionId; inked: readonly RegionId[]
   return mayLeave ? [...new Set([...state.inked, state.at])] : [state.at];
 }
 
+/** The player's islands: home once founded, and every region with a Flag on it (as the ledger counts them). */
+export function playersIslands(state: { founded?: unknown; regions: Readonly<Record<number, { id: RegionId; placed: { flag?: number } } | undefined>> }): RegionId[] {
+  const out: RegionId[] = state.founded !== undefined ? [HOME] : [];
+  for (const r of Object.values(state.regions)) if (r && r.id !== HOME && (r.placed.flag ?? 0) > 0) out.push(r.id);
+  return out;
+}
+
 /**
  * The column of land in a region nearest a sea position (sea columns, its height in levels), or null if
  * the region has no land above the sea.
@@ -151,7 +158,8 @@ export function createFlySea(session: SessionDriver, view: TownView, shape: () =
       const p = session.toSea(eye[0], eye[2]);
       const id = regionAt(p);
       const s = state();
-      if (id === null || id === s.at || !session.empire.mayLeave()) return;
+      // Only into the known sea: an eye beyond it (the dolly zoom may set it down past the mist) comes back in first.
+      if (id === null || id === s.at || !session.empire.mayLeave() || !flyableRegions(s, true).includes(id)) return;
       const c = cornerOf(id);
       const lx = p.sx - c.sx, lz = p.sz - c.sz;
       // Past the channel's far side, so it cannot flutter.
@@ -167,6 +175,13 @@ export function createFlySea(session: SessionDriver, view: TownView, shape: () =
       const least = flatStart(aspect) * 1.02;
       return cam.zoom < least ? { ...cam, zoom: least } : cam;
     },
+    landed() {
+      // Landed over another region (and perhaps drawn back too far for the focus to follow the camera by itself):
+      // the tray, the coins and everything else are that island's at once.
+      const c = view.getCamera();
+      const id = regionAt(session.toSea(c.target[0], c.target[2]));
+      if (id !== null && id !== state().at && session.empire.mayLeave()) session.focus(id);
+    },
     landing(eye) {
       const s = state();
       const p = session.toSea(eye[0], eye[2]);
@@ -177,7 +192,7 @@ export function createFlySea(session: SessionDriver, view: TownView, shape: () =
       let best = here !== null && flyable.has(here) ? landOf(here) : null;
       if (!best) {
         // Over open sea or mist: the nearest of the player's islands.
-        const yours = may ? Object.keys(s.regions).map(Number).filter((id) => id !== HOME || s.founded !== undefined) : [s.at];
+        const yours = may ? playersIslands(s) : [s.at];
         if (!yours.length) yours.push(s.at);
         const mid = (id: RegionId): number => {
           const c = cornerOf(id);

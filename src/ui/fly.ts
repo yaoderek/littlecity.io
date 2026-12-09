@@ -130,6 +130,8 @@ export interface FlySea {
   takeOff(cam: CameraPose): CameraPose;
   /** Where the builder's view lands when the eye leaves here (render space): over the island under it, or the nearest of the player's. */
   landing(eye: readonly [number, number, number]): [number, number, number];
+  /** The builder's view is back (set to where it landed): the focus becomes the region it is over. */
+  landed(): void;
 }
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -441,6 +443,7 @@ export function createFly(host: FlyHost): FlyMode {
   const finish = (): void => {
     view.setEyeCamera(null);
     if (from) view.setCamera(from);
+    if (sea && seaOn()) sea.landed();
     flight = null;
     out = null;
     clearKeys();
@@ -470,6 +473,18 @@ export function createFly(host: FlyHost): FlyMode {
       from = view.getCamera();
       resync();
       endFov = chooseFov(from);
+      if (sea && seaOn()) {
+        // Drawn far back, the eye the dolly zoom ends at may stand out over the mist (and the flight begin in
+        // it): the builder's view comes in until that eye is over the known sea.
+        for (let i = 0; i < 12; i++) {
+          const e = matching(from, endFov).eye;
+          if (sea.mist(e[0], e[2]) <= 0) break;
+          from = { ...from, zoom: from.zoom * 1.15 };
+          endFov = chooseFov(from);
+        }
+        view.setCamera(from);
+        from = view.getCamera();
+      }
       fov = endFov;
       t = 0;
       clearKeys();
@@ -555,16 +570,9 @@ export function createFly(host: FlyHost): FlyMode {
       }
       if (phase === 'out' && out) {
         t = held ?? Math.min(1, t + dt / OUT_SECONDS);
-        const s = smooth(t);
-        const pose = outPose(s);
-        show(pose);
-        if (t >= 1) return finish();
-        // Empire: gliding over a channel to the island it lands on, the focus goes with it (not in the dolly
-        // zoom after it, whose eye stands far back).
-        if (sea && seaOn() && s < out.share) {
-          sea.follow(pose.eye);
-          resync();
-        }
+        show(outPose(smooth(t)));
+        // (Empire: the focus moves once, when the builder's view is back: sea.landed.)
+        if (t >= 1) finish();
       }
     },
     testKey(code, down) {
