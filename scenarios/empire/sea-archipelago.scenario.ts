@@ -54,8 +54,8 @@ export default scenario({
       { kind: 'sack', x: 44, z: 30 },
     ],
     eyes: {
-      helm: { eye: [53.5, 1.6, 36], yaw: 20, pitch: -4, fov: 60 },
-      'helm-dusk': { eye: [53.5, 1.6, 36], yaw: 20, pitch: -4, fov: 60 },
+      helm: { eye: [44, 1.5, 47], yaw: 330, pitch: -3, fov: 62 },
+      'helm-dusk': { eye: [44, 1.5, 47], yaw: 330, pitch: -3, fov: 62 },
     },
     chart: true,
     reveal: { 'reveal-start': 0.6, 'reveal-mid': 2.2 },

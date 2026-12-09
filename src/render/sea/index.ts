@@ -28,6 +28,7 @@ import { MeshBuilder } from '@/gen/mesh';
 import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
+import { createFleet, type Fleet } from './fleet';
 import { createSeaPlane, type SeaPlane } from './plane';
 import { BUDGET_DESKTOP, BUDGET_PHONE, chartAmount, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab, seaBounds } from './plan';
 import { RegionDrawing, type FullDrawing, type RegionKit } from './region';
@@ -124,6 +125,9 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let inked: ReadonlySet<RegionId> | null = null;
   let chart: ChartPicture | null = null;
   let plane: SeaPlane | null = null;
+  let fleet: Fleet | null = null;
+  let vessels: readonly Vessel[] = [];
+  let floating: readonly Floating[] = [];
   let lastTriangles = 0;
   let chartNow = 0;
   let frames = 0;
@@ -359,6 +363,12 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       // The open sea follows the camera.
       plane ??= createSeaPlane(host, made!);
       plane.follow(host.eye() ?? [z.target[0], 0, z.target[2]], host.eye() !== null, z.zoom, z.aspect);
+      if (!fleet) {
+        fleet = createFleet(host);
+        fleet.setVessels(vessels);
+        fleet.setFloating(floating);
+      }
+      fleet.frame(seconds, chartNow, z.zoom);
       // Regions: what the budgets allow, nearest first; then work on them within the time given.
       const asks = [...regions.values()].map((r) => ({ id: r.id, offset: r.input.offset, cost: r.costs(), hidden: inked !== null && !inked.has(r.id) }));
       const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough());
@@ -412,6 +422,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         } else p.mesh.visible = (p as PoolMesh & { seaWas?: boolean }).seaWas ?? p.mesh.visible;
       }
       plane?.show(on);
+      fleet?.show(on);
     },
     dress() {
       const { fly, bare } = host.wearing();
@@ -420,6 +431,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         p.overlay.material = materialOf(r, 'overlay', fly);
       }
       plane?.dress(fly);
+      fleet?.dress(fly);
     },
     triangles: () => lastTriangles,
     settled() {
@@ -429,6 +441,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     dispose() {
       for (const r of [...regions.values()]) dropRegion(r);
       plane?.dispose();
+      fleet?.dispose();
       if (made) {
         made.wideWind.dispose();
         made.inkedTex.dispose();
@@ -463,6 +476,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         for (const r of [...regions.values()]) dropRegion(r);
         plane?.dispose();
         plane = null;
+        fleet?.dispose();
+        fleet = null;
         parked = null;
         adopting = null;
         return;
@@ -534,8 +549,14 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     stageFor(_id: RegionId): LifeStage | null {
       return null;
     },
-    setVessels(_vessels: readonly Vessel[]) {},
-    setFloating(_things: readonly Floating[]) {},
+    setVessels(v) {
+      vessels = v;
+      fleet?.setVessels(v);
+    },
+    setFloating(f) {
+      floating = f;
+      fleet?.setFloating(f);
+    },
     setInked(set) {
       inked = set;
       if (made) updateInked();
