@@ -114,6 +114,8 @@ try {
           if (!m || rec.hidden || (m[0] === 0 && m[10] === 0 && m[5] === 0)) continue;
           const sc = Math.hypot(m[8], m[9], m[10]) || 1;
           const [L, Bm] = size[rec.kind];
+          // Boats waiting out of sight beyond the map's edge (the town's own traffic between its turns) are not on the water.
+          if (m[12] < -1 || m[14] < -1 || m[12] > 49 || m[14] > 49) continue;
           out.push({ kind: rec.kind, x: m[12], z: m[14], fx: m[8] / sc, fz: m[10] / sc, L: L * sc, B: Bm * sc, land: true });
         }
         for (const raid of lc.raids?.list ?? []) {
@@ -133,8 +135,14 @@ try {
         }
         return out;
       };
+      let focus = lc.empire.state.at;
       const step = () => {
         w.frames++;
+        // A change of focus: the old town's dressing boats are no longer drawn (their handles are not released).
+        if (lc.empire.state.at !== focus) {
+          focus = lc.empire.state.at;
+          for (const [h, rec] of tracked) if (rec.tag === 'dressing') tracked.delete(h);
+        }
         const shape = lc.shape();
         const t = shape.terrain;
         const list = hulls();
