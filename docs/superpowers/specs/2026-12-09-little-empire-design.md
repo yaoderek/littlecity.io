@@ -866,3 +866,357 @@ has said yes to gate 2.
 - Which existing role and socket ids each earner maps to.
 - How regions other than the focus are drawn, within the budgets.
 - The fish: their names, shapes and seasons.
+
+---
+
+# Part two: an empire worth coming back to
+
+Date: 2026-12-09, after Derek's first play. His words: "a reasonable start
+... not great"; "we are lacking in a lot of these mechanics that are really
+fun and engaging"; "you don't want the user to be too involved"; "you build
+your empire either through peace or through war". He asked what makes Hay
+Day addictive and told the orchestrator to decide the mechanics and widen
+the scope. Where part two disagrees with part one, part two wins; the
+sections it replaces are named.
+
+## 16. What makes this kind of game hold, and what we take
+
+| Hook | In Little Empire |
+|---|---|
+| Something is always about to be ready | **Growers** ripen on different clocks, from two minutes to four hours (17.2) |
+| Gathering it feels good | One tap on a ripe bubble: the town's people come out and do the work, and the coins arrive with it |
+| Orders give a reason | **Ships with orders** at the quay, towns that want things, the town's own requests (18) |
+| Chains | The further a harvest travels (field, mill, bakery, stall, ship), the more it pays, and the player watches it travel (17.3) |
+| A drip of new things | Every first of the almanac's 110 buildings pays; ranks; islands; troops (17.5) |
+| Nothing bad while away | Kept. Income waits, crops never spoil, nobody attacks an empty chair |
+| Less chore as you grow | **Automation**: barns, warehouses and the tax collector take the tapping over (17.4) |
+| Surprise | Golden harvests, the morning boat, bottles, wrecks, a travelling fair (19) |
+| A world that answers back | Other towns that grow, trade, befriend or fight (20, 21) |
+
+Not taken: countdown clocks with numbers, storage that is always full,
+anything that spoils, anything sold for money.
+
+## 17. Income (replaces 6.1's opening stock, 6.2's purses and collecting)
+
+### 17.1 Steady earners: no tapping
+
+Stall, shop, inn, smithy, watermill, bandstand, theatre, quay, container
+port, and every colony's earners. Their coins go **straight to the coin
+count**. In the town, a gold coin as big as a door rises from the building
+and flies to the count each time it has earned a round sum (every 10 coins
+at Hamlet, scaling with rank so a busy town is a gentle fountain, never a
+storm: at most one coin a second on screen, six on a phone per ten
+seconds). Purses, purse markers and collecting are gone.
+
+Away: each steady earner goes on earning for the hours its island's
+warehouses allow (2, plus 1 each, to 8). On return, every building that
+earned sends its coins up in one shower, island by island, and the line
+under the count says what came in.
+
+Workers still staff earners, oldest first (6.2).
+
+### 17.2 Growers: a ring, a bubble, a tap
+
+| Grower | Ripens in | The work the player sees | Base pay |
+|---|---|---|---|
+| Fisher's pier | 2 min | the fisher hauls the net in and carries the catch up the pier | 12 |
+| Herb garden, greenhouse | 6 min | a gardener cuts and bundles | 30 |
+| Paddock | 15 min | the sheep are sheared; wool sacks carried off | 70 |
+| Wheat field | 30 min, less per square over four | farmhands mow it, stooks, sheaves to the mill | 12 a square |
+| Orchard | 2 h | pickers on ladders fill the baskets | 400 |
+| Beehives (an orchard of ten trees or more) | 4 h | the beekeeper smokes the hives and takes the comb | 700 |
+
+- Over each grower a **small ring** fills as it ripens (drawn like the
+  request bubbles, scaling with the camera; a thin ink ring, gold fill; no
+  numbers). The grower itself shows its state: shoots, green, gold wheat;
+  blossom, green apples, red apples; a net that sags fuller.
+- Ripe: the ring becomes a **bubble with the thing in it** (a sheaf, an
+  apple, a fish) that bobs. It waits for ever. Nothing spoils.
+- Tap it: the bubble pops, the workers come out and do the work for real
+  (today's harvest, orchard and catch chains), and the pay arrives as the
+  work is done, in coins rising from where it happens. Then it starts
+  ripening again by itself. Tapping needs free workers: one grower a worker
+  at a time, the rest queue with a small hourglass in their bubble.
+- Ripening runs on clock time, on every island, while away.
+- The player may do the work themself (the job, section 10) by tapping the
+  hand instead of the bubble: it then pays half as much again, and the
+  job's own bonuses on top.
+- One time in ten, seeded, a harvest is **golden**: the bubble glints gold
+  before it is tapped, and it pays triple.
+
+### 17.3 Chains multiply
+
+A harvest's pay is multiplied by how far it travels, and it is paid at the
+end of its journey, where the player sees it arrive:
+
+| Wheat | × | Fish | × | Apples, wool, herbs, honey | × |
+|---|---|---|---|---|---|
+| mown, no mill in reach | 1 | landed, nowhere to sell | 1 | gathered, nowhere to sell | 1 |
+| carried to a windmill | 1.5 | to a fish stall or fish shop | 2 | to a stall or shop | 2 |
+| flour to a bakery | 2.5 | to an inn's kitchen as well | 3 | to an inn as well (herbs, honey) | 3 |
+| loaves to a stall or inn | 4 | aboard a ship with an order | 5 | aboard a ship with an order | 5 |
+| aboard a ship with an order | 6 | | | wool to a weaver (a house beside a paddock) then a shop | 4 |
+
+"In reach" is the chains' own reach, as in 6.2. The interface never shows
+the multiplier as a number: The town asks says "Your wheat would be worth
+more milled: a windmill within two squares of the field".
+
+### 17.4 Automation: growing means less tapping
+
+- **Barn** beside a field, paddock or orchard (within six squares): its
+  farmhands harvest those growers by themselves, a minute after they ripen.
+- **Fish shop** (a shop within reach of a pier): the catch comes in by
+  itself.
+- **Warehouse**: longer earning while away (17.1), and one more worker's
+  worth of queue.
+- **Tax collector** (Town rank, a town hall): nothing to do with purses
+  now; while he walks his round every grower in the streets he passes is
+  harvested as he goes by.
+- A grower harvested by automation pays its full chain; only the job bonus
+  needs the player.
+
+So a Hamlet is tapped; a Town mostly runs; the player's taps move to the
+newest colony.
+
+### 17.5 The start, and the drip (replaces 6.4's Landing gift)
+
+- An empire begins with the Flag, and **Blocks 3**. Nothing else. The
+  settlers' cog lies at the natural pier.
+- The lessons, one at a time, each paying at once:
+  1. "A home": place a House. Pays Blocks 4, Path 8, 20 coins.
+  2. "A second family": another. Pays the Stall, 20 coins.
+  3. "Somewhere to sell": the stall by a path. Pays Blocks 6, Garden 6.
+  4. "Something to grow": a herb garden or lengthen the pier. Pays 30 coins.
+  5. "Gather it": tap the ripe bubble. Pays the Fence, Tree 4.
+- **Every first building pays.** The first time an empire makes each
+  almanac building: stars, "New building!", and a prize by the building's
+  size: coins (30 for a row house to 600 for a town hall) and Blocks (2 to
+  12). With 110 buildings this is the main supply of pieces for the first
+  hours, and The town asks always suggests three the player could make now
+  with what they hold, each with its how-to line.
+- Completing an almanac group (all the Houses, all the Bridges…) pays a
+  **monument piece** for the square: a statue, a clock, a great fountain,
+  one per group, to keep. They do nothing but stand there.
+- Rank gift ships bring new KINDS of piece and few blocks (the ledger
+  retunes the table: about a third of part one's counts).
+- Block prices rise gently with how many the empire has bought.
+
+## 18. Orders
+
+### 18.1 Ships with orders
+
+- From Hamlet, with any pier: a merchant ship calls about every eight
+  minutes of play, never two at once on one island. It lies alongside for
+  a day of the town (eight minutes) and shows its **order** as a bubble
+  over the ship: up to three goods with counts as pips (●●○○ loaves,
+  ●○ fish). Goods are bread, flour, fish, apples, wool, herbs, honey, and
+  from a port, crates.
+- While it lies there, each harvest that makes one of its goods is carried
+  to the ship instead (the chain's last row), pips fill, and each pip pays
+  as it is carried aboard. A filled order pays a bonus chest carried down
+  the gangplank: coins, and one time in three a piece the player does not
+  have yet or a monument.
+- It sails at its time whatever was loaded. Nothing is lost. An order is
+  seeded from what the island can make (never a good with no grower there)
+  plus, one time in four, one it cannot (a nudge toward the next building).
+- The existing ships' goods unloading and carters stay: crates landed raise
+  the island's shops and inns for the next hour.
+
+### 18.2 The town's requests
+
+As 6.3, with two more kinds: **a feast** (the town wants three different
+goods delivered to the square within a day of the town; they are eaten at
+a long table and the people count jumps by settlers who heard of it) and
+**a guest** (a notable arrives by ship and wants a building; build it and
+they stay, living in it with a small show of their own: a painter at an
+easel, a clockmaker who gives the clock tower chimes, an admiral who adds
+a cannon to every quay).
+
+## 19. Surprise
+
+- **The morning boat.** The first time the game is opened each real day, a
+  little boat with a striped awning brings one gift (coins, pieces, now
+  and then a monument). No streaks, nothing lost by missing a day.
+- **Golden harvests** (17.2). **Bottles and wrecks** at sea (8.3); a wreck
+  on a reef is a job: dive for its chest.
+- **The travelling fair.** About once in two hours of play a fair ship
+  comes to the biggest island: tents on the square for a day of the town,
+  every stall and inn earns double while it stands, residents ride a
+  carousel.
+- **Market day pays**: while the existing market day runs, stalls earn
+  double and coins rise all over the square.
+- **Weather counts**: rain ripens gardens and fields a third faster; a
+  fair wind speeds trading ships; snow closes the fields and opens the
+  snow day (stalls double).
+
+## 20. Other towns (replaces 8.1's "Foreign port")
+
+### 20.1 Who is out there
+
+Islands are now of four sorts (about, of the islands of a chart): **wild**
+(45%: the bounty islands, nobody there), **abandoned** (15%: a ruined town
+to settle and mend, its old buildings yours as they are mended), **towns**
+(35%) and **raiders' nests** (5%).
+
+A town is grown by the town maker from the chart's seed, with a character
+it embraces (farming village, harbour town, castle town, marble city,
+fishing port, mill town…), a name, a banner colour, and a size by its
+waters (villages near home, cities far out). It is alive like any town
+when it is the focus or awake. Every hour of clock time it may grow a
+little by the town maker's own playback (seen if the player is there).
+
+### 20.2 Standing
+
+Each town has a **standing** toward the player from −100 to +100, shown
+always and only by its banner's field on the map and at its quay: red
+(hostile, −100 to −40), grey (wary, to −10), white (neutral, to +30),
+green (friendly, to +70), gold (ally, above). Most start white; castle
+towns start grey; one town in five starts green; one in eight red.
+
+It moves by what the player does:
+
+| | Standing |
+|---|---|
+| A trading ship of yours calls there | +2 a call |
+| You fill one of THEIR orders (each town always wants two goods it cannot make; your trading ships carry them from the nearest island of yours that makes them) | +6 |
+| A gift ship (tap the town on the map, "Send a gift": 200 coins at Village scale, rising) | +10, once a day of clock time |
+| You sink raiders in their waters, or your troops defend them | +15 |
+| Time, with no quarrel | drifts toward its starting value by 1 a day |
+| You bomb, strike or land troops on them | −60, and −15 with every town friendly to them |
+| You conquer one of their friends | −25 |
+
+Towns have friendships and feuds among themselves (seeded: each town has
+one friend and one rival among its neighbours). Befriending a town's rival
+costs 5 with it; conquering its rival gains 20.
+
+### 20.3 What standing gives
+
+- **Neutral**: land, look round, fish, trade (8.4). No building.
+- **Friendly**: its quay pays your traders half as much again; its ships
+  call at yours with better orders; it warns of raids (the lighthouse
+  warning without a lighthouse).
+- **Ally**: the island **joins your empire**. Its banner takes your
+  colour beside its own, all pieces can be placed there, its earners and
+  growers pay into your count, it counts as settled (for Capital, and a
+  town of 35 people with a chapel, shop and wheat field is a village), and
+  its soldiers come when you are attacked. Its people's own buildings
+  cannot be erased, only built round and onto.
+- **Hostile**: it sends soldiers (21.4), and can be conquered (21.3).
+
+Peace is slower and costs coins and cargo; it loses nothing and makes a
+friend of the town's friend too. War is faster and costs soldiers, damage
+and standing elsewhere.
+
+## 21. War (new)
+
+### 21.1 Buildings, recognised from blocks like every other
+
+| Building | Recipe | Gives |
+|---|---|---|
+| **Barracks** | a house four or more long beside a walled or fenced yard of nine squares or more with nothing in it | a squad of 6 pikemen drills in the yard (today's garrison troop, in your colour); one more squad per four squares of house, to four |
+| **Armoury** | a smithy within three squares of a barracks | its squads carry steel: half as strong again, and shields |
+| **Archery butts** | a playing field one wide and four or more long ending at a wall, beside a barracks | a squad of archers: they shoot before the lines meet, and from walls |
+| **Stables** | a barn beside a paddock, within six squares of a barracks | a troop of riders: they reach a landing first, and chase |
+| **War galley** | a shipyard and a barracks on one island: the slip offers it (a keel for coins) | carries four squads; its own ram and one cannon |
+| A keep, walls, gatehouses, towers, cannons | as now | defence: soldiers on wall tops, gates that shut |
+
+Each is an almanac building with its first-build prize. Training is a
+grower: a ring over the yard, ten minutes a squad, a bubble with a helmet;
+tap it and recruits walk in from the houses and drill; each squad costs
+coins (60 at Town scale) and takes three of the town's workers while it
+stands. A barracks beside a barn of its own (a quartermaster's store)
+musters by itself.
+
+### 21.2 What an army is
+
+Squads are real people the player can see: drilling, standing watch on the
+walls at night, marching to the quay. Strength is squads × arms × how they
+are led (a banner-bearer per three squads; the player along counts as
+one). No unit orders, ever: the player decides WHERE the army goes, the
+people decide how.
+
+### 21.3 Taking a town
+
+- On the map, tap a hostile town (or any town: attacking a neutral or a
+  friend costs standing everywhere, 20.2): **"Send the army"** shows the
+  squads that can sail (those on islands with a ship or galley that reaches
+  it) and their strength against the town's as two rows of little helmets.
+  No numbers.
+- They march to the quay with their banners, board, and sail: a fleet on
+  the map along a dotted line. The voyage takes its real time (minutes),
+  and goes on while away.
+- **It runs without the player.** At the landing the battle is worked out
+  in beats of ten seconds from the two sides' strengths, walls, cannons
+  and seeded chance, and shown for real if anyone is watching: the fleet
+  stands in under the town's guns, boats land the squads, the lines meet
+  in the dust-cloud brawls of today's garrison sally, archers loose from
+  the dunes, a gate is rammed, the keep's banner comes down. Beaten
+  soldiers of either side sit dizzy and are carried off; nobody dies on
+  screen.
+- **Or go along** ("Go with them" on the same card, or tap the fleet at
+  sea): the view sails with the flagship; at the landing every power works
+  (lightning, bombs, the Hand), the player can man the galley's cannon,
+  and from a rank's gift on, lead a charge as a job: the banner-bearer's
+  eyes, the squad follows where the player runs. The player along is worth
+  one extra squad before anything they do.
+- **Won**: the town is the player's as an ally's would be (20.3), its
+  damage mends as any town's does, its people are sullen for a day of
+  clock time (its earners pay half) and its friends are angry. **Lost**:
+  the survivors row back to the ships and sail home; squads mend at their
+  barracks (their ring refills at no cost).
+- A raiders' nest is taken the same way and stops that quarter's raids for
+  good; its beach is a free island after.
+
+### 21.4 When they come for you
+
+- Raiders stay exactly as they are (6.6): thieves, torches, sacks.
+- **Soldiers are a different thing.** A hostile town with an army sends it
+  against the player's nearest island: only while the player is playing,
+  never within twenty minutes of the last attack or raid, and with a
+  warning that fits an army: its sails are on the map from the moment it
+  leaves port, and a watchman rings the bell when it is a region away.
+- They land in ranks under their town's banner, in its colour, with a
+  drummer. They do not loot or burn houses. They go for the gate, the
+  walls and the **Flag**: a squad that stands at the Flag unopposed for
+  sixty seconds hauls it down and runs up their own.
+- An island whose Flag is down is **occupied**: nothing the player built
+  is touched, its earners and growers pay the occupier, the player cannot
+  build there. It is taken back by landing an army on it (21.3), by an
+  ally doing so, or by peace: standing with the occupier raised to white.
+  Home cannot be occupied while it is the player's only island: there the
+  attackers take a tribute (a raid's 30%, 10% with a keep) and sail.
+- Defence is what the player built: squads in barracks turn out, archers
+  on walls, shut gates, cannons, riders, allies' ships. And the player's
+  hand and powers, at their usual price to the player's own town.
+
+### 21.5 The feel
+
+A war must read from the map and from the whole-island view in two
+seconds: banners and colours, ordered columns, drums and horns, a line of
+shields. It must never need a panel: the only war interface is the card on
+the map and the helmets on it.
+
+## 22. Wonders (after the rest)
+
+Five great works, one per empire each: the Great Lighthouse (inks the whole
+sea), the Cathedral, the Colossus at a harbour mouth, the Grand Exchange,
+the Sea Wall. Each is a huge recognised structure the player lays out in
+blocks as a foundation; the town then builds it over days of clock time
+with scaffolding and cranes, fed by coins and by cargoes of marble and
+timber that trading ships bring from quarry and forest islands. Each
+changes the whole empire a little. Capital needs one.
+
+## 23. Building part two
+
+Three stages, each playable when it lands, built by the owners who know
+the code (the same worktrees and rules as section 13):
+
+| Stage | What | Owners |
+|---|---|---|
+| A. A town that hums | 17 (income, growers, chains, automation, the start), 18.1, 19 | ledger (rules, simulator retuned to part one's pacing table), town (rings, bubbles, the work on a tap, coins rising, ships' orders, the fair), interface (the opening, The town asks, the map card), jobs (the new growers' work and their jobs) |
+| B. A world that answers | 20, 18.2 | voyage (the chart's towns, their characters and growth, standing's sums with the ledger, gift ships, towns' orders, the map's banners), session (other people's towns as live regions, building on allies), town (guests, feasts) |
+| C. Peace or war | 21 | a new owner, **war** (`src/empire/war/**`, `src/life/empire/war/**`: squads, fleets, the battle's beats, occupation, soldiers who come for you, going along), pieces (the five war buildings as rules, art and almanac entries, the war galley), ledger (strengths, costs, standing's consequences), interface (the map's "Send the army" card) |
+
+Wonders follow. Every stage keeps the rules of part one: placing a block is
+the interface; it happens in the town, not in a panel; nothing is lost
+while away; Free build does not change.
