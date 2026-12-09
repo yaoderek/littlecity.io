@@ -22,8 +22,9 @@ import type { Terrain, World } from '@/core/world';
 import { MAT } from '@/core/world';
 import { sampleWind, windFieldAt } from '@/life/signals';
 import { islandOf } from '@/terrain/land';
-import { CHANNEL, REGION, type Chart, type EmpireState, type RegionId, type SeaPos, type ShipState, type Vessel } from '../api';
-import { cornerOf, middleOf, regionAt, regionLand } from '../chart';
+import { CHANNEL, REGION, type Chart, type EmpireState, type Floating, type RegionId, type SeaPos, type ShipState, type StockCount, type StockId, type Vessel } from '../api';
+import { cornerOf, middleOf, neighbours, regionAt, regionLand } from '../chart';
+import { barrelCoins, bottleRegion, crateStock, REACH, TAKEN_BY_SAILING, thingsOf, type SeaThing } from './floating';
 import { fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
 import { HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
 
@@ -32,7 +33,13 @@ export const LAND_REACH = 20;
 
 /** What the voyage needs of the running empire (src/empire/session, EmpireSession). */
 export interface VoyageSession {
-  readonly empire: { readonly state: Readonly<EmpireState>; readonly chart: Chart; mayLeave(): boolean; on(e: 'focus', fn: (id: RegionId) => void): () => void };
+  readonly empire: {
+    readonly state: Readonly<EmpireState>;
+    readonly chart: Chart;
+    mayLeave(): boolean;
+    on(e: 'focus', fn: (id: RegionId) => void): () => void;
+    pay(coins: number, why: 'barrel', at?: null): void;
+  };
   focus(id: RegionId): boolean;
   toRender(p: SeaPos): [number, number];
   toSea(x: number, z: number): SeaPos;
@@ -58,6 +65,10 @@ export interface VoyageEvents {
   unfit: boolean;
   /** "Sail there" arrived (or was given up: false). */
   arrived: boolean;
+  /** Something on the water was taken: what, and what it gave (coins, pieces, a region inked). */
+  took: { thing: SeaThing; coins?: number; stock?: StockCount; inked?: RegionId | null };
+  /** She lies still by a shoal under gulls: the place to fish from the deck (null: she left it). */
+  shoal: SeaThing | null;
 }
 
 export interface Voyage {
@@ -92,6 +103,8 @@ export interface Voyage {
   solid(sx: number, sz: number): boolean;
   /** The wind where she is. */
   wind(): SeaWind;
+  /** Things on the water near the focus region, in render space, not yet taken. */
+  floating(): Floating[];
   /** The flagship was replaced or given (a new ship joined): pick her up. */
   refresh(): void;
   on<E extends keyof VoyageEvents>(e: E, fn: (v: VoyageEvents[E]) => void): () => void;
@@ -264,6 +277,58 @@ export function createVoyage(session: VoyageSession): Voyage {
     session.focus(id);
   };
 
+  // ── things on the water ──
+  const things = new Map<RegionId, SeaThing[]>();
+  const thingsIn = (id: RegionId): SeaThing[] => {
+    let list = things.get(id);
+    if (!list) {
+      maskOf(id);
+      list = thingsOf(chart, id, held.get(id)?.terrain ?? regionLand(chart, id));
+      things.set(id, list);
+    }
+    return list;
+  };
+  const isTaken = (key: string): boolean => (state().taken ?? []).includes(key);
+  let shoal: SeaThing | null = null;
+  const take = (t: SeaThing): void => {
+    const s = state();
+    (s.taken ??= []).push(t.key);
+    if (t.kind === 'barrel') {
+      const coins = barrelCoins(chart, t);
+      empire.pay(coins, 'barrel', null);
+      emit('took', { thing: t, coins });
+    } else if (t.kind === 'crate') {
+      const stock = crateStock(chart, t);
+      for (const [k, n] of Object.entries(stock) as [StockId, number][]) s.owned[k] = (s.owned[k] ?? 0) + n;
+      emit('took', { thing: t, stock });
+    } else if (t.kind === 'bottle') {
+      const to = bottleRegion(chart, t, new Set(s.inked));
+      if (to !== null) s.inked.push(to);
+      emit('took', { thing: t, inked: to });
+      if (to !== null) emit('found', to);
+    }
+  };
+  /** What lies round her: taken as she sails over it; a rock takes her way; a shoal is offered when she lies still. */
+  const waterAround = (dt: number): void => {
+    if (!boat) return;
+    const here = regionAt(boat.pos);
+    if (here === null) return;
+    let still: SeaThing | null = null;
+    for (const id of [here, ...neighbours(here)]) {
+      for (const t of thingsIn(id)) {
+        const d = Math.hypot(t.at.sx - boat.pos.sx, t.at.sz - boat.pos.sz);
+        if (d > 5) continue;
+        if (TAKEN_BY_SAILING.has(t.kind) && d < REACH && !isTaken(t.key)) take(t);
+        else if (t.kind === 'rock' && d < REACH) boat.speed *= Math.max(0, 1 - 1.6 * dt);
+        else if (t.kind === 'gulls' && d < 5 && boat.speed < 0.6) still = t;
+      }
+    }
+    if (still !== shoal) {
+      shoal = still;
+      emit('shoal', shoal);
+    }
+  };
+
   const v: Voyage = {
     get boat() {
       return boat;
@@ -338,6 +403,19 @@ export function createVoyage(session: VoyageSession): Voyage {
     },
     solid,
     wind,
+    floating() {
+      const out: Floating[] = [];
+      const at = empire.state.at;
+      let n = 0;
+      for (const id of [at, ...neighbours(at, 2)]) {
+        for (const t of thingsIn(id)) {
+          if (TAKEN_BY_SAILING.has(t.kind) && isTaken(t.key)) continue;
+          const [x, z] = session.toRender(t.at);
+          out.push({ id: ++n, kind: t.kind, x, z });
+        }
+      }
+      return out;
+    },
     refresh() {
       const was = ship;
       pickUp();
@@ -379,6 +457,7 @@ export function createVoyage(session: VoyageSession): Voyage {
         boat.sail = 0;
         holding = stepBoat(boat, ship.kind, { steer: 0 }, wind(), solid, dt, { fit });
       }
+      waterAround(dt);
       writeBack();
       const here = regionAt(boat.pos);
       if (here !== lastRegion) {
@@ -391,6 +470,7 @@ export function createVoyage(session: VoyageSession): Voyage {
       offFocus();
       listeners.clear();
       held.clear();
+      things.clear();
     },
   };
   // What she sees where she lies is inked from the start.

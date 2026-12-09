@@ -30,6 +30,10 @@ import { keyX, keyZ } from '@/core/grid';
 import { addShip, skiffDue } from '@/empire/ships';
 import { HOME, type EmpireState, type SeaPos, type ShipKind } from '@/empire/api';
 import { el, isCoarsePointer } from '../../dom';
+import type { FlyMode, FlySea } from '../../fly';
+import { cornerOf, regionAt as seaRegionAt } from '@/empire/chart';
+import { inkFromLighthouse } from '@/empire/ships';
+import { CHANNEL, REGION, type ChartPicture, type SeaView } from '@/empire/api';
 import './sea.css';
 
 export interface SeaUiHost {
@@ -41,6 +45,8 @@ export interface SeaUiHost {
   frame?: JobFrame;
   /** The focus region's shape plan now (a boathouse on home keeps the skiff). */
   shape(): ShapePlan;
+  /** Fly mode (src/ui/fly.ts): in Empire its box is the inked sea and the focus follows the eye. */
+  fly?: FlyMode;
 }
 
 export interface SeaUi {
@@ -209,6 +215,88 @@ export function startSea(host: SeaUiHost): SeaUi {
     session.empire.on('focus', () => painter.reset()),
   ];
 
+  // ── fly mode over the whole inked sea (design 8.5) ──────────────────────
+  const flySea: FlySea = {
+    box() {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const id of session.empire.state.inked) {
+        const [x, z] = session.toRender(cornerOf(id));
+        x0 = Math.min(x0, x);
+        z0 = Math.min(z0, z);
+        x1 = Math.max(x1, x + REGION);
+        z1 = Math.max(z1, z + REGION);
+      }
+      return { lo: [x0, SEA_Y + 0.16, z0], hi: [x1, 40, z1] };
+    },
+    follow(eye) {
+      const p = session.toSea(eye[0], eye[2]);
+      const id = seaRegionAt(p);
+      const at = session.empire.state.at;
+      if (id === null || id === at || !session.empire.mayLeave()) return null;
+      const c = cornerOf(id);
+      const lx = p.sx - c.sx, lz = p.sz - c.sz;
+      if (lx < CHANNEL || lz < CHANNEL || lx > REGION - CHANNEL || lz > REGION - CHANNEL) return null;
+      const was = cornerOf(at);
+      if (!session.focus(id)) return null;
+      return [c.sx - was.sx, c.sz - was.sz];
+    },
+  };
+  host.fly?.setSea(flySea);
+
+  // ── the chart's picture, for the sea view (design 8.3) ──────────────────
+  const seaView = (view as TownView & { sea?: SeaView }).sea ?? null;
+  const chartPicture = (): ChartPicture => {
+    const s = session.empire.state;
+    const inked = new Set(s.inked);
+    const origin = session.toRender({ sx: 0, sz: 0 });
+    const routes: (readonly [number, number])[][] = [];
+    for (const ship of s.ships) {
+      if (!ship.route) continue;
+      const a = session.toRender(cornerOf(ship.from)), b = session.toRender(cornerOf(ship.route.to));
+      routes.push([[a[0] + REGION / 2, a[1] + REGION / 2], [b[0] + REGION / 2, b[1] + REGION / 2]]);
+    }
+    if (voyage.course !== null && voyage.boat) {
+      const a = session.toRender(voyage.boat.pos), b = session.toRender(cornerOf(voyage.course));
+      routes.push([[a[0], a[1]], [b[0] + REGION / 2, b[1] + REGION / 2]]);
+    }
+    return {
+      origin,
+      regions: session.empire.chart.regions.map((r) => ({
+        id: r.id,
+        bounty: r.bounty,
+        name: s.regions[r.id]?.name ?? t(r.name),
+        yours: !!s.regions[r.id] && (r.id !== HOME || s.founded !== undefined),
+        inked: inked.has(r.id),
+      })),
+      routes,
+    };
+  };
+  let chartFor = '';
+  const feedChart = (): void => {
+    if (!seaView) return;
+    const s = session.empire.state;
+    const key = `${s.at}|${s.inked.length}|${s.ships.map((x) => x.route?.to ?? -1).join(',')}|${voyage.course}`;
+    if (key === chartFor) return;
+    chartFor = key;
+    seaView.setChart(chartPicture());
+    seaView.setInked(new Set(s.inked));
+  };
+
+  // ── what the water gave ────────────────────────────────────────────────
+  const took = el('div', { class: 'lc-card lc-sea-took', attrs: { 'data-ui': 'sea-took', hidden: '' } });
+  layer.appendChild(took);
+  let tookLeft = 0;
+  offs.push(
+    voyage.on('took', (r) => {
+      if (r.inked !== undefined) return; // a bottle's island is the found card's
+      const words = r.coins !== undefined ? t('A barrel: {n} coins', { n: String(r.coins) }) : t('A crate of pieces');
+      took.textContent = words;
+      took.hidden = false;
+      tookLeft = 2.2;
+      sound('gulls');
+    }),
+  );
+
   let skiffCheck = 0;
   const offFrame = session.onFrame((dt, real) => {
     // A boathouse on home at Hamlet keeps a skiff (design 8.2): she is the first flagship.
@@ -222,10 +310,19 @@ export function startSea(host: SeaUiHost): SeaUi {
           session.changed();
         }
       }
+      // A lighthouse in a region of yours inks the regions within two of it (design 8.1).
+      const at = session.empire.state.at;
+      if (session.empire.settled && [...host.shape().roles.values()].some((r) => r.role === 'lighthouse')) {
+        const fresh = inkFromLighthouse(state, at);
+        if (fresh.length) session.changed();
+      }
+      feedChart();
     }
     voyage.frame(dt);
     const vessels = voyage.vessels().filter((v) => Math.abs(v.x - 24) < 150 && Math.abs(v.z - 24) < 150);
     painter.draw(vessels, voyage.wind(), dt);
+    seaView?.setFloating(voyage.floating());
+    if (tookLeft > 0 && (tookLeft -= real) <= 0) took.hidden = true;
     const pose = voyage.renderPose();
     const free = !frame.active && session.cameraHeldBy === null;
     // While she sails herself somewhere, the builder's camera keeps her in the middle.
@@ -253,6 +350,7 @@ export function startSea(host: SeaUiHost): SeaUi {
     helm: takeHelm,
     sailTo: (region) => voyage.sailTo(region),
     dispose() {
+      host.fly?.setSea(null);
       offFrame();
       for (const off of offs) off();
       view.canvas.removeEventListener('pointerup', onTap);

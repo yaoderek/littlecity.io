@@ -3,7 +3,7 @@
 // With the view's sea open (view.sea, src/render/sea) the vessels are handed to it and it draws them,
 // with their wakes, wherever they are. Without it (the sea view not there yet, or a test page) they are
 // drawn here, on the focus region's stage, with the town's own ships: a cog or a galleon as the harbour's
-// ShipBody (sails set and trimmed to the wind), a skiff as the town's sailboat. Either way the ship is
+// ShipBody (sails set and trimmed to the wind), a skiff as a little cog. Either way the ship is
 // never faded or shrunk: it is there while it exists.
 
 import { SEA_Y } from '@/core/grid';
@@ -26,6 +26,9 @@ interface Drawn {
   body: ShipBody | null;
   boat: InstanceHandle | null;
 }
+
+/** Drawn size of each ship against the town's own (a skiff is a small cog). */
+const SCALE: Partial<Record<Vessel['kind'], number>> = { skiff: 0.58 };
 
 /** The hull's yaw (radians, the ship parts' convention: bow along +z) for a heading (0 north). */
 export const hullYaw = (heading: number): number => (heading * Math.PI) / 180 + Math.PI;
@@ -63,20 +66,20 @@ export function createPainter(view: TownView): Painter {
         }
         if (!d) {
           const at = fly(v.x, SEA_Y, v.z, hullYaw(v.heading), 0, 0, 1, m);
-          d = v.kind === 'cog' || v.kind === 'galleon'
-            ? { kind: v.kind, body: new ShipBody(stage, v.kind, 3, at, v.sail), boat: null }
-            : { kind: v.kind, body: null, boat: stage.spawn({ actor: 'sailboat', params: { look: 3 } }, at) };
+          // A skiff is a little one-masted ship: the cog's lines at a little over half the size.
+          d = { kind: v.kind, body: new ShipBody(stage, v.kind === 'galleon' ? 'galleon' : 'cog', 3, at, v.sail), boat: null };
           drawn.set(v.id, d);
         }
         const yaw = hullYaw(v.heading);
         // A little heel to the wind when she sails, and the swell.
-        const hull = fly(v.x, SEA_Y, v.z, yaw, 0, v.speed > 0.2 ? 0.04 * v.sail : 0, 1, m);
+        const scale = SCALE[v.kind] ?? 1;
+        const hull = fly(v.x, SEA_Y, v.z, yaw, 0, v.speed > 0.2 ? 0.04 * v.sail : 0, scale, m);
         if (d.body) {
           const fx = Math.sin(yaw), fz = Math.cos(yaw);
           const sw: ShipWind = { along: wind.dirX * fx + wind.dirZ * fz, lee: wind.dirX * fz - wind.dirZ * fx, strength: wind.strength };
           d.body.setAll(v.sail);
           d.body.trim(dt, sw, 1.4);
-          d.body.pose(hull, Math.atan2(wind.dirX, wind.dirZ));
+          d.body.pose(hull, Math.atan2(wind.dirX, wind.dirZ), scale);
         } else d.boat!.setMatrix(hull);
       }
       for (const [id, d] of drawn) {

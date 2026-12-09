@@ -103,3 +103,18 @@
 @media (prefers-reduced-motion: reduce) {
   .lc-sea-wheel, .lc-sea-pop { animation: none; }
 }
+/* What the water gave: one short line under the found card. */
+.lc-sea-took {
+  position: absolute;
+  left: 50%;
+  top: calc(58px + env(safe-area-inset-top));
+  translate: -50% 0;
+  padding: 5px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lc-sea-found:not([hidden]) ~ .lc-sea-took {
+  top: calc(120px + env(safe-area-inset-top));
+}

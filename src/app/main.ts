@@ -645,7 +645,7 @@ ui = createInterface(withEmpire({
   },
 }));
 // EMPIRE-REQUEST(voyage): the sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
-let sea: SeaUi | null = session ? startSea({ session, view, parent: ui.el, shape: () => game.shape }) : null;
+let sea: SeaUi | null = session ? startSea({ session, view, parent: ui.el, shape: () => game.shape, fly: ui.fly }) : null;
 if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────

@@ -240,6 +240,8 @@ export interface EmpireState {
   keels: KeelState[];
   /** Inked regions (design 8.1). */
   inked: RegionId[];
+  /** Voyage: things on the water already taken (crates, barrels, bottles), as `<region>:<n>` (design 8.3). */
+  taken?: string[];
   requests: { open: OpenRequest[]; made: number; nextAt: number };
   raids: {
     /** Play seconds the next one is due (Infinity before Village). */
