@@ -56,7 +56,7 @@ export function thingsOf(chart: Chart, id: RegionId, land: Terrain): SeaThing[] 
   let n = 0;
   // The Rich shoals: low rocks awash all round the reef, the water working over them.
   if (r.bounty === 'shoals') {
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 18; k++) {
       for (let tries = 0; tries < 12; tries++) {
         const x = randInt(CHANNEL + 2, REGION - CHANNEL - 3, seed, 'awash', k, tries);
         const z = randInt(CHANNEL + 2, REGION - CHANNEL - 3, seed, 'awashZ', k, tries);

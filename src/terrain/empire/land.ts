@@ -175,7 +175,7 @@ function shoals(seed: number, h: Uint8Array, m: Uint8Array): void {
     if (h[i] === 1 && (sea[i]! <= 3 || fbm(seed, 'dune', x, z, 6) > 0.45)) m[i] = MAT.sand;
   }
   // The reef: rocks in the water two to six columns off the shore, in arcs where a slow noise is high,
-  // each one to three columns, some standing two levels, most low; never in the channel, never touching
+  // each a ledge of two to four columns (a lone column draws as a stump), some standing two levels; never in the channel, never touching
   // the land or another rock at a side, so each stands in the water on its own.
   const land = distanceFrom((i) => h[i]! > 0);
   const mine = new Uint8Array(N);
@@ -192,9 +192,9 @@ function shoals(seed: number, h: Uint8Array, m: Uint8Array): void {
   for (let i = 0; i < N; i++) {
     const x = i % SIZE_X, z = (i / SIZE_X) | 0;
     const d = land[i]!;
-    if (d < 2 || d > 6 || fbm(seed, 'reef', x, z, 7) < 0.48 || rand(seed, 'reefRock', i) > 0.09 || !open(x, z, false)) continue;
+    if (d < 2 || d > 6 || fbm(seed, 'reef', x, z, 7) < 0.48 || rand(seed, 'reefRock', i) > 0.035 || !open(x, z, false)) continue;
     mine.fill(0);
-    const size = randInt(1, 3, seed, 'reefSize', i);
+    const size = randInt(2, 4, seed, 'reefSize', i);
     const tall = rand(seed, 'reefTall', i) < 0.3 ? 2 : 1;
     let cx = x, cz = z;
     for (let k = 0; k < size; k++) {
