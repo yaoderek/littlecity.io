@@ -42,6 +42,7 @@ import { appraise, type Appraisal, type Appraised } from './appraise';
 import { census, stockOf, usedOf } from './census';
 import { regionNatural } from './chart';
 import { saveWorld } from './codec';
+import { advanceShips } from './ships';
 import { bankPurse, newPurse, orphanPurse, purseAmount, purseHours, setPurseRate } from './purse';
 import { landGift, landKnown, nextRank, pieceKnown, rankNeeds, stockKnown, type RankFacts, type RankNeed } from './rank';
 import { firstRaidAt, hullAt, nextRaidAt, raidLimit, repelledPrize, sackFromPurse, sackFromTreasury } from './raids';
@@ -801,8 +802,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
         emit('keel', k);
       }
     }
-    // EMPIRE-HOOK(voyage): trading ships. When src/empire/ships.ts exports advanceShips(state, chart, now),
-    // call it here: `advanceShips(s, chart, now);` (it pays into the harbour chests, 'chest@<anchor>' purses).
+    // Trading ships (design 8.4; src/empire/ships.ts, Voyage): they sail on and pay into the harbour chests.
+    if (s.ships.length) advanceShips(s, chart, now);
   }
 
   function requestSeen(n: number): void {

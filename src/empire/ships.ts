@@ -18,6 +18,7 @@
 
 import { HOME, type Chart, type EmpireState, type PurseState, type RegionId, type SeaPos, type ShipKind, type ShipState, type Waters } from './api';
 import { middleOf, neighbours, regionAt, ringOf } from './chart';
+import { SHIPS, TRADE } from './tuning';
 
 // ───────────────────────────────────────────────────────────── the ships ──
 
@@ -34,18 +35,19 @@ export interface ShipKindInfo {
   size: number;
 }
 
+/** Speeds and cargo are the ledger's tuning (src/empire/tuning.ts SHIPS); waters, sight and size are the voyage's. */
 export const SHIP_KINDS: Readonly<Record<ShipKind, ShipKindInfo>> = {
-  skiff: { speed: 5, waters: 'home', sight: 1, cargo: 0, size: 1 },
-  cog: { speed: 8, waters: 'middle', sight: 2, cargo: 8, size: 2 },
-  galleon: { speed: 11, waters: 'far', sight: 3, cargo: 20, size: 3 },
+  skiff: { speed: SHIPS.skiff.speed, waters: 'home', sight: 1, cargo: SHIPS.skiff.cargo, size: 1 },
+  cog: { speed: SHIPS.cog.speed, waters: 'middle', sight: 2, cargo: SHIPS.cog.cargo, size: 2 },
+  galleon: { speed: SHIPS.galleon.speed, waters: 'far', sight: 3, cargo: SHIPS.galleon.cargo, size: 3 },
 };
 
 /** Seconds a trader lies at each end of its route, loading. */
-export const LOADING_S = 300;
+export const LOADING_S = TRADE.layMinutes * 60;
 /** Hours of a chest's routes' pay it can hold. */
-export const CHEST_HOURS = 8;
+export const CHEST_HOURS = TRADE.chestHours;
 /** A call between islands of different bounties pays this much more. */
-export const BOUNTY_BONUS = 1.5;
+export const BOUNTY_BONUS = TRADE.differentBounty;
 /** What the game takes a foreign port's quays to be worth when choosing where a trader goes (coins an hour). */
 export const FOREIGN_QUAY_WORTH = 120;
 
@@ -170,7 +172,7 @@ export function chooseRoute(state: EmpireState, chart: Chart, ship: ShipState): 
 
 /** What one call pays at one of the player's quays (before doubling). */
 export function callPay(chart: Chart, kind: ShipKind, from: RegionId, to: RegionId): number {
-  const base = (routeSquares(from, to) / 100) * SHIP_KINDS[kind].cargo;
+  const base = (routeSquares(from, to) / TRADE.perSquares) * SHIP_KINDS[kind].cargo;
   const differ = chart.regions[from]!.bounty !== chart.regions[to]!.bounty;
   return base * (differ ? BOUNTY_BONUS : 1);
 }
@@ -259,7 +261,7 @@ function chestHourly(state: EmpireState, chart: Chart, region: RegionId): number
     const ends = [s.from, s.route.to].filter((r) => r === region && chart.regions[r]!.bounty !== 'port');
     if (!ends.length) continue;
     // A home call pays double when the far end is a foreign port.
-    const double = chart.regions[s.route.to]!.bounty === 'port' ? 2 : 1;
+    const double = chart.regions[s.route.to]!.bounty === 'port' ? TRADE.afterForeign : 1;
     hourly += (callPay(chart, s.kind, s.from, s.route.to) * double * 3600) / cycleSeconds(s.kind, s.from, s.route.to);
   }
   return hourly;
@@ -317,7 +319,7 @@ function voyage(state: EmpireState, chart: Chart, ship: ShipState, now: number, 
           route.leg = Math.max(0, mark - 1e-9);
           return;
         }
-        coins = Math.min(room, callPay(chart, ship.kind, ship.from, route.to) * (atHome && route.owed ? 2 : 1));
+        coins = Math.min(room, callPay(chart, ship.kind, ship.from, route.to) * (atHome && route.owed ? TRADE.afterForeign : 1));
         chest.amount += coins;
         chest.t = now;
       }
