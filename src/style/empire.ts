@@ -55,8 +55,10 @@ export const EMPIRE_LOOK = defineStyle(
     /** The festival on the square before the ship comes: seconds. */
     festival: 30,
     /** The cog under way and the rowing boat (cells a second). */
-    cogSail: 1.6,
-    rowBoat: 0.9,
+    cogSail: 1.8,
+    rowBoat: 1.6,
+    /** How far out a rank's gift ship starts (cells along its way in): close offshore, in sight, already under way. */
+    giftRun: 16,
     /** Seconds a crate takes to open (the lid jumps, a puff, the picture rises), and how long the picture shows. */
     crateOpen: 0.7,
     pictureShow: 2.4,

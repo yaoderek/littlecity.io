@@ -178,7 +178,9 @@ export function createStockTray(host: {
       if (isLandTool(id)) return landKnown(stage.state.rank) && landed(LAND_FROM);
       const stock = stockOfItem(id);
       // Blocks' buttons come one rank at a time (Tower, Arch and Light at Village): the ledger's pieceKnown.
-      if (stock) return id === 'flag' ? gate.known(stock) : gate.known(stock) && pieceKnown(stage.state.rank, id, stock) && landed(PIECE_FROM[id] ?? STOCK_FROM[stock]);
+      // EMPIRE-REQUEST(town): a gift lands crate by crate: a stock whose crate has opened is on the tray at once.
+      const opened = (stage.state.giftOpened ?? []).includes(stock as StockId);
+      if (stock) return id === 'flag' ? gate.known(stock) : gate.known(stock) && pieceKnown(stage.state.rank, id, stock) && (landed(PIECE_FROM[id] ?? STOCK_FROM[stock]) || opened);
       if (id === 'ufo' || id === 'raid') return false;
       const power = powerOfItem(id);
       if (power) return gate.power(power).known && landed(POWER_FROM[power]);

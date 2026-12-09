@@ -55,17 +55,68 @@ const POP = { actor: 'puff', variant: 'pop' } as const;
 const CRATE_K = 1;
 const CARD_M = new Array<number>(16).fill(0);
 
-/** What a rank's gift ship brings, as the pictures its crates open into (the ledger's rank table). */
-export function giftPictures(rank: Rank): CardPicture[] {
+/**
+ * What a rank's gift ship brings, crate by crate (the ledger's rank table): one crate a stock, Blocks
+ * first, leaving out any already opened (a reload while it was coming ashore).
+ */
+export function giftStocks(rank: Rank, opened: readonly StockId[] = []): StockId[] {
   const gift = RANKS[rank]?.gift ?? {};
-  const out = (Object.keys(gift) as StockId[]).filter((s) => (gift[s] ?? 0) > 0).map((s) => stockPicture(s));
+  const out = (Object.keys(gift) as StockId[]).filter((s) => (gift[s] ?? 0) > 0 && !opened.includes(s));
+  return out.sort((a, b) => (a === 'blocks' ? -1 : b === 'blocks' ? 1 : 0));
+}
+
+/** The gift's pictures, crate by crate. */
+export function giftPictures(rank: Rank): CardPicture[] {
+  const out = giftStocks(rank).map((s) => stockPicture(s));
   return out.length ? out : ['star'];
+}
+
+/**
+ * Where the crates are set down: the nearest clear ground by the pier's foot (or the top of the beach):
+ * walkable cells two steps or more up from the shore, not on a dock, nearest first, one crate a cell.
+ * Pure. Fewer than asked when the island has no room; the rest share the last cells.
+ */
+export function groundNear(shape: ShapePlan, dressing: DressingPlan | null, shore: CellKey, n: number): CellKey[] {
+  const nav = dressing?.nav;
+  const out: CellKey[] = [];
+  if (!nav) return out;
+  const open = (c: CellKey): boolean => nav.nodeAt.has(c) && !shape.kinds.has(c);
+  const seen = new Map<CellKey, number>([[shore, 0]]);
+  const queue: CellKey[] = [shore];
+  while (queue.length && out.length < n) {
+    const c = queue.shift()!;
+    const d = seen.get(c)!;
+    const onDock = shape.kinds.get((c - 4096) as CellKey) === 'dock';
+    if (d >= 2 && !onDock && !shape.floorAt.has(c)) out.push(c);
+    if (d > 14) continue;
+    const x = keyX(c), z = keyZ(c), y = keyY(c);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      for (const dy of [0, 1, -1]) {
+        const nx = x + dx, nz = z + dz, ny = y + dy;
+        if (nx < 0 || nz < 0 || nx > 47 || nz > 47 || ny < 0) continue;
+        const k = (nx | (nz << 6) | (ny << 12)) as CellKey;
+        if (seen.has(k) || !open(k)) continue;
+        seen.set(k, d + 1);
+        queue.push(k);
+        break;
+      }
+    }
+  }
+  // Paths and plazas only when there is no plain ground near.
+  if (out.length < n) {
+    for (const [c, d] of seen) if (d >= 2 && !out.includes(c) && shape.kinds.get((c - 4096) as CellKey) !== 'dock' && out.length < n) out.push(c);
+  }
+  return out;
 }
 
 type Where = 'deck' | 'boat' | 'air' | 'shore' | 'carried' | 'set' | 'opening' | 'open';
 
 interface Crate {
   pic: CardPicture;
+  /** The stock it holds (its pieces join the stock as it opens), or null (a picture only). */
+  stock: StockId | null;
+  /** The walk from the shore to where it is set down. */
+  path: Pt[];
   where: Where;
   h: InstanceHandle | null;
   lid: InstanceHandle | null;
@@ -81,6 +132,8 @@ interface Crate {
   spot: number;
   /** Opening: seconds since it began. */
   open: number;
+  /** In the air: where it lands (the shore, the boat). */
+  into?: Where;
 }
 
 interface Boat {
@@ -90,7 +143,8 @@ interface Boat {
   yaw: number;
   leg: 'side' | 'in' | 'beach' | 'out' | 'aboard';
   t: number;
-  load: Crate | null;
+  /** The crates aboard it this trip (a stack of up to four). */
+  load: Crate[];
   /** The sailors have stepped off. */
   landed: boolean;
 }
@@ -135,6 +189,12 @@ interface Gift {
   nextOpen: number;
   landed: boolean;
   seed: number;
+  /** Seconds since it began (the bounds are measured from here), and when the first crate opened. */
+  age: number;
+  /** When it lay at its berth. */
+  berthAt?: number;
+  firstOpen?: number;
+  lastOpen?: number;
 }
 
 interface State {
@@ -228,18 +288,53 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
   const berth = findBerth(shape, undefined, reach) ?? findBerth(shape);
   if (!berth) return null;
   const seed = hash(shape.world.seed, 'gift', rank, e.state.rank);
-  const pics = giftPictures(rank).slice(0, E.crates);
+  const opened = (e.state as { giftOpened?: StockId[] }).giftOpened ?? [];
+  const stocks = giftStocks(rank, opened).slice(0, E.crates);
+  if (stocks.length === 0) return null;
   const line = new Line(berth.way);
   const atBerth = rank === 0;
-  const p0 = atBerth ? { x: berth.ship.x, z: berth.ship.z, yaw: berth.ship.yaw } : line.at(0);
+  // A rank's ship starts close offshore, already under way, in sight: not from the far edge.
+  const inside = (q: { x: number; z: number }): boolean => q.x > 1 && q.z > 1 && q.x < 47 && q.z < 47;
+  let s0 = Math.max(0, line.length - E.giftRun);
+  for (let s = 0; s < s0; s += 0.5) {
+    if (inside(line.at(s))) {
+      s0 = Math.max(s, s0);
+      break;
+    }
+  }
+  if (!inside(line.at(s0))) for (let s = s0; s < line.length; s += 0.5) if (inside(line.at(s))) {
+    s0 = s;
+    break;
+  }
+  const p0 = atBerth ? { x: berth.ship.x, z: berth.ship.z, yaw: berth.ship.yaw } : line.at(s0);
   // In the gift livery (gold-and-white striped sails) with a long pennant: a ship bringing presents.
   const body = new ShipBody(st.stage, 'cog', GIFT_LOOK, place(p0.x, SEA_Y, p0.z, p0.yaw), atBerth ? 0 : 1, { pennant: 2.6 });
-  const crates: Crate[] = pics.map((pic, i) => ({ pic, where: 'deck', h: st.stage.spawnMesh(crateMesh(), HIDDEN), lid: st.stage.spawnMesh(lidMesh(), HIDDEN), x: 0, y: 0, z: 0, yaw: rand(seed, 'crate', i) * 0.6, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, t: 0, spot: i, open: 0 }));
-  const sq = squareOf(shape, st.dressing) ?? berth.shoreCell;
-  const spots = cratePlaces(shape, sq, crates.length);
-  const middle = spots.reduce((a, p) => ({ x: a.x + p.x / spots.length, y: p.y, z: a.z + p.z / spots.length }), { x: 0, y: 0, z: 0 });
-  const path = walkBetween(st.dressing, berth.shoreCell, sq, berth.shore, middle);
-  const nPorters = rough() ? 1 : crates.length > 4 && capFor(3, 2, 1) > 2 ? 3 : 2;
+  // Set down on the nearest clear ground by the pier's foot (not carried away to a distant square).
+  // Nearest walk first, so Blocks (the first crate) is the first opened.
+  const lenOf = (pts: Pt[]): number => pts.reduce((n, p, i) => (i ? n + Math.hypot(p.x - pts[i - 1]!.x, p.z - pts[i - 1]!.z) : 0), 0);
+  const cells = groundNear(shape, st.dressing, berth.shoreCell, stocks.length)
+    .map((c) => ({ c, d: lenOf(walkBetween(st.dressing, berth.shoreCell, c, berth.shore, { x: keyX(c) + 0.5, y: keyY(c) * CELL_H, z: keyZ(c) + 0.5 })) }))
+    .sort((a, b) => a.d - b.d || a.c - b.c)
+    .map((q) => q.c);
+  const spots: Pt[] = cells.length ? stocks.map((_, i) => {
+    const c = cells[Math.min(i, cells.length - 1)]!;
+    const extra = Math.max(0, i - (cells.length - 1));
+    return { x: keyX(c) + 0.5 + extra * 0.42, y: keyY(c) * CELL_H + (shape.floorAt.has(c) ? 0.02 : 0), z: keyZ(c) + 0.5 };
+  }) : cratePlaces(shape, berth.shoreCell, stocks.length);
+  const crates: Crate[] = stocks.map((stock, i) => ({
+    pic: stockPicture(stock),
+    stock,
+    path: cells.length ? walkBetween(st.dressing, berth.shoreCell, cells[Math.min(i, cells.length - 1)]!, berth.shore, spots[i]!) : [berth.shore, spots[i]!],
+    where: 'deck',
+    h: st.stage.spawnMesh(crateMesh(), HIDDEN),
+    lid: st.stage.spawnMesh(lidMesh(), HIDDEN),
+    x: 0, y: 0, z: 0,
+    yaw: rand(seed, 'crate', i) * 0.6,
+    from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, t: 0, spot: i, open: 0,
+  }));
+  const path: Pt[] = [];
+  // Several carry at once.
+  const nPorters = Math.min(crates.length, capFor(4, 3, 2));
   const porters = Array.from({ length: nPorters }, (_, i) => new Porter(st.stage, seed, i));
   const g: Gift = {
     rank,
@@ -247,7 +342,7 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
     t: 0,
     berth,
     line,
-    s: atBerth ? line.length : 0,
+    s: atBerth ? line.length : s0,
     x: p0.x,
     z: p0.z,
     yaw: p0.yaw,
@@ -266,8 +361,22 @@ function startGift(st: State, e: EmpireStage, rank: Rank): Gift | null {
     nextOpen: 0,
     landed: false,
     seed,
+    age: 0,
   };
   if (!atBerth) g.festival = startFestival(st, g);
+  else {
+    // The settlers' crew are already on the pier with the first crates when the Flag goes up.
+    moveShipNow(g);
+    g.porters.forEach((p, i) => {
+      const at = shoreSpot(g, i);
+      p.at({ x: at.x + 0.18, y: at.y, z: at.z - 0.22 }, Math.atan2(g.spots[0]!.x - at.x, g.spots[0]!.z - at.z));
+      const c = g.crates[i];
+      if (c && g.berth.alongside) {
+        crateAt(c, at.x, at.y, at.z, c.yaw);
+        c.where = 'shore';
+      }
+    });
+  }
   return g;
 }
 
@@ -396,6 +505,7 @@ function moveShip(g: Gift, dt: number, signals: Signals): void {
     // Its striped sails stay half set while it lies here: the gift ship reads as itself from afar.
     g.body.setAll(0.6);
     if (Math.abs(d) <= step && Math.hypot(g.berth.ship.x - g.x, g.berth.ship.z - g.z) < 0.05) {
+      g.berthAt = g.age;
       g.phase = 'unload';
       g.t = 0;
     }
@@ -442,64 +552,76 @@ function crateAt(c: Crate, x: number, y: number, z: number, yaw: number): void {
   c.lid?.setMatrix(place(x, y + 0.28 * CRATE_K, z, yaw, CRATE_K, CRATE_K, CRATE_K));
 }
 
-/** Throws a crate from where it is to a place, on an arc (handed down, lifted into a boat). */
-function toss(c: Crate, to: Pt): void {
+/** Throws a crate from where it is to a place, on an arc (handed down, lifted into a boat, set on the beach). */
+function toss(c: Crate, to: Pt, into: Where): void {
   c.from = { x: c.x, y: c.y, z: c.z };
   c.to = to;
   c.t = 0;
   c.where = 'air';
+  c.into = into;
+}
+
+/** Where the `k`th crate waits on the shore (the pier head, the top of the beach): a little heap. */
+function shoreSpot(g: Gift, k: number): Pt {
+  const sh = g.berth.shore;
+  const a = (k % 4) * (Math.PI / 2) + 0.5, r = k < 4 ? 0.24 : 0.42;
+  return { x: sh.x + Math.cos(a) * r, y: sh.y, z: sh.z + Math.sin(a) * r };
+}
+
+/** Places the ship where it now is (its matrix) without moving it: before the first frame. */
+function moveShipNow(g: Gift): void {
+  fly(g.x, SEA_Y, g.z, g.yaw, 0, 0, 1, g.m);
+  g.body.pose(g.m, 0);
 }
 
 function stepUnload(st: State, g: Gift, dt: number): void {
   const shore = g.berth.shore;
-  const yawShip = g.yaw;
   // Crates on deck ride with the ship.
   g.crates.forEach((c, i) => {
     if (c.where === 'deck') {
       const p = toWorld(g.m, DECK[i % DECK.length]!);
-      crateAt(c, p.x, p.y, p.z, yawShip + c.yaw);
+      crateAt(c, p.x, p.y, p.z, g.yaw + c.yaw);
     }
   });
   // In the air: handed down or lifted, on an arc.
   for (const c of g.crates) {
     if (c.where !== 'air') continue;
-    c.t += dt / 0.9;
+    c.t += dt / 0.6;
     const u = easeInOut(clamp01(c.t));
-    crateAt(c, c.from.x + (c.to.x - c.from.x) * u, c.from.y + (c.to.y - c.from.y) * u + arc(u) * 0.5, c.from.z + (c.to.z - c.from.z) * u, c.yaw + u * 0.8);
+    crateAt(c, c.from.x + (c.to.x - c.from.x) * u, c.from.y + (c.to.y - c.from.y) * u + arc(u) * 0.45, c.from.z + (c.to.z - c.from.z) * u, c.yaw + u * 0.8);
     if (c.t >= 1) {
       fxOf(st.stage).play(PUFF, 0.4, (t, out) => place(c.x, c.y + 0.04, c.z, 0, 0.3 + t * 0.4, 0.3 + t * 0.4, 0.3 + t * 0.4, out));
-      c.where = g.boat && g.boat.load === c ? 'boat' : 'shore';
+      c.where = c.into ?? 'shore';
     }
   }
-  const onShore = g.crates.filter((c) => c.where === 'shore').length;
-  const waiting = g.crates.filter((c) => c.where === 'deck');
   if (g.phase !== 'unload') return;
+  const waiting = g.crates.filter((c) => c.where === 'deck');
   if (g.berth.alongside) {
-    // Handed down onto the pier head, one at a time, while there is room there.
+    // Handed down onto the pier head as fast as there is room for them there.
+    const onShore = g.crates.filter((c) => c.where === 'shore' || (c.where === 'air' && c.into === 'shore')).length;
     g.handT -= dt;
-    if (waiting.length > 0 && onShore < 2 && g.handT <= 0 && !g.crates.some((c) => c.where === 'air')) {
+    if (waiting.length > 0 && onShore < 4 && g.handT <= 0) {
       const c = waiting[0]!;
-      const k = g.crates.filter((x) => x.where === 'shore' || x.where === 'carried' || x.where === 'set').length;
-      toss(c, { x: shore.x + (k % 2 ? 0.22 : -0.22), y: shore.y, z: shore.z + (k % 2 ? -0.15 : 0.15) });
-      g.handT = 1.4;
+      toss(c, shoreSpot(g, g.crates.indexOf(c) % 8), 'shore');
+      g.handT = 0.45;
     }
-    // The sailors step off onto the pier.
+    // The sailors step off onto the pier (the settlers' are there already).
     g.porters.forEach((p, i) => {
       if (!p.shown) {
-        const rail = toWorld(g.m, [0, 0.42, -0.2 + i * 0.35]);
+        const rail = toWorld(g.m, [0, 0.42, -0.2 + i * 0.3]);
         p.at(rail, Math.atan2(shore.x - rail.x, shore.z - rail.z));
-        p.walk([{ x: shore.x + (i - 0.5) * 0.3, y: shore.y, z: shore.z - 0.3 }]);
+        p.walk([{ x: shore.x + (i - 1.5) * 0.25, y: shore.y, z: shore.z - 0.3 }]);
       }
     });
   } else stepBoat(st, g, dt, waiting);
   stepPorters(st, g);
 }
 
-/** The rowing boat: alongside the cog it takes a crate, rows in, sets it on the beach, rows back. */
+/** The rowing boat: alongside the cog it takes a stack of crates, rows in, sets them on the beach, rows back. */
 function stepBoat(st: State, g: Gift, dt: number, waiting: Crate[]): void {
   const side = toWorld(g.m, [0.95, 0, 0]);
   if (!g.boat) {
-    g.boat = { h: st.stage.spawn({ actor: 'rower', params: { look: g.seed % 5 } }, place(side.x, SEA_Y, side.z, g.yaw)), x: side.x, z: side.z, yaw: g.yaw, leg: 'side', t: 0, load: null, landed: false };
+    g.boat = { h: st.stage.spawn({ actor: 'rower', params: { look: g.seed % 5 } }, place(side.x, SEA_Y, side.z, g.yaw)), x: side.x, z: side.z, yaw: g.yaw, leg: 'side', t: 0, load: [], landed: false };
   }
   const b = g.boat, to = g.berth.boatTo;
   const go = (tx: number, tz: number): boolean => {
@@ -516,18 +638,27 @@ function stepBoat(st: State, g: Gift, dt: number, waiting: Crate[]): void {
     return false;
   };
   const bob = Math.sin(onTwos(st.empire!.play) * 2.2 + g.seed) * 0.012;
+  b.t += dt;
   switch (b.leg) {
     case 'side':
       b.x = side.x;
       b.z = side.z;
-      if (!b.load && waiting.length > 0 && !g.crates.some((c) => c.where === 'air')) {
-        b.load = waiting[0]!;
-        toss(b.load, { x: b.x, y: SEA_Y + 0.05, z: b.z });
+      if (g.phase === 'leave') {
+        b.leg = 'aboard';
+        break;
       }
-      if (b.load?.where === 'boat' || (!b.load && waiting.length === 0 && !b.landed)) {
+      // Lifted down into it one after another, a stack of up to four.
+      if (b.load.length < 4 && waiting.length > 0 && b.t > 0.3) {
+        const c = waiting[0]!;
+        b.load.push(c);
+        toss(c, boatSlot(b, b.load.length - 1), 'boat');
+        b.t = 0;
+      }
+      if (b.load.length > 0 && b.load.every((c) => c.where === 'boat') && (b.load.length >= 4 || waiting.length === 0)) {
         b.leg = 'in';
+        b.t = 0;
       }
-      if (g.phase === 'leave') b.leg = 'aboard';
+      if (!b.landed && waiting.length === 0 && b.load.length === 0) b.leg = 'in';
       break;
     case 'in':
       if (go(to.x, to.z)) {
@@ -535,34 +666,51 @@ function stepBoat(st: State, g: Gift, dt: number, waiting: Crate[]): void {
         b.t = 0;
       }
       break;
-    case 'beach':
-      b.t += dt;
+    case 'beach': {
       if (!b.landed) {
         b.landed = true;
         g.porters.forEach((p, i) => {
           p.at({ x: b.x, y: SEA_Y + 0.05, z: b.z }, b.yaw);
-          p.walk([{ x: g.berth.shore.x + (i - 0.5) * 0.35, y: g.berth.shore.y, z: g.berth.shore.z }]);
+          p.walk([{ x: g.berth.shore.x + (i - 1.5) * 0.3, y: g.berth.shore.y, z: g.berth.shore.z }]);
         });
       }
-      if (b.load && b.t > 0.4 && b.load.where === 'boat') {
-        const k = g.crates.filter((x) => x.where === 'shore').length;
-        toss(b.load, { x: g.berth.shore.x + (k % 2 ? 0.25 : -0.25), y: g.berth.shore.y, z: g.berth.shore.z + 0.2 });
+      // Set on the beach one after another.
+      const next = b.load.find((c) => c.where === 'boat');
+      if (next && b.t > 0.3) {
+        toss(next, shoreSpot(g, g.crates.indexOf(next) % 8), 'shore');
+        b.t = 0;
       }
-      if ((!b.load || b.load.where === 'shore') && b.t > 1.2) {
-        b.load = null;
+      if (b.load.every((c) => c.where === 'shore' || c.where === 'carried' || c.where === 'opening' || c.where === 'open') && b.t > 0.4) {
+        b.load = [];
         b.leg = 'out';
       }
       break;
+    }
     case 'out':
-      if (go(side.x, side.z)) b.leg = 'side';
+      if (go(side.x, side.z)) {
+        b.leg = 'side';
+        b.t = 0;
+      }
       break;
     case 'aboard':
       // Back alongside and hoisted in with the crew (it goes with the ship).
       if (go(side.x, side.z)) b.h.setVisible(false);
       break;
   }
-  if (b.load && b.load.where === 'boat') crateAt(b.load, b.x - Math.sin(b.yaw) * 0.12, SEA_Y + 0.05, b.z - Math.cos(b.yaw) * 0.12, b.yaw);
+  b.load.forEach((c, i) => {
+    if (c.where === 'boat') {
+      const p = boatSlot(b, i);
+      crateAt(c, p.x, p.y + bob, p.z, b.yaw);
+    }
+  });
   b.h.setMatrix(fly(b.x, SEA_Y + bob, b.z, b.yaw, 0, bob * 2, 1));
+}
+
+/** Where the `i`th crate of a boat's stack sits (two side by side in the stern, two on them). */
+function boatSlot(b: Boat, i: number): Pt {
+  const back = -0.12, side = (i % 2 ? 1 : -1) * 0.1;
+  const sx = Math.sin(b.yaw), cz = Math.cos(b.yaw);
+  return { x: b.x + sx * back + cz * side, y: SEA_Y + 0.05 + Math.floor(i / 2) * 0.27, z: b.z + cz * back - sx * side };
 }
 
 function stepPorters(st: State, g: Gift): void {
@@ -572,7 +720,7 @@ function stepPorters(st: State, g: Gift): void {
     if (!p.shown || !p.arrived) return;
     switch (job.leg) {
       case 'wait': {
-        const c = g.crates.find((x) => x.where === 'shore');
+        const c = g.crates.find((x) => x.where === 'shore' && !g.jobs.some((j) => j.crate === x));
         if (c) {
           job.crate = c;
           job.leg = 'fetch';
@@ -585,6 +733,7 @@ function stepPorters(st: State, g: Gift): void {
       case 'fetch': {
         const c = job.crate!;
         if (c.where !== 'shore') {
+          job.crate = null;
           job.leg = 'wait';
           break;
         }
@@ -594,21 +743,23 @@ function stepPorters(st: State, g: Gift): void {
         c.lid?.setMatrix(HIDDEN);
         p.still = 'stand';
         const to = g.spots[c.spot]!;
-        p.walk([...g.path.slice(1, -1), { x: to.x - 0.25, y: to.y, z: to.z - 0.25 }]);
+        p.walk([...c.path.slice(1, -1), { x: to.x - 0.3, y: to.y, z: to.z - 0.3 }]);
         job.leg = 'carry';
         break;
       }
       case 'carry': {
+        // Set down, and it opens there and then.
         const c = job.crate!;
         const to = g.spots[c.spot]!;
         c.h = p.item;
         p.item = null;
-        c.where = 'set';
         crateAt(c, to.x, to.y, to.z, c.yaw);
+        c.where = 'opening';
+        c.open = 0;
         fxOf(st.stage).play(PUFF, 0.45, (t, out) => place(to.x, to.y + 0.04, to.z, 0, 0.35 + t * 0.5, 0.35 + t * 0.5, 0.35 + t * 0.5, out));
         job.crate = null;
         job.leg = 'back';
-        p.walk([...[...g.path].reverse().slice(1, -1), { x: shore.x + (i - 0.5) * 0.3, y: shore.y, z: shore.z - 0.25 }]);
+        p.walk([...[...c.path].reverse().slice(1, -1), { x: shore.x + (i - 1.5) * 0.25, y: shore.y, z: shore.z - 0.25 }]);
         break;
       }
       case 'back':
@@ -628,17 +779,13 @@ function stepPorters(st: State, g: Gift): void {
   });
 }
 
-/** The crates at the square open one after another: the lid jumps off, a puff, the picture rises and flies up. */
-function stepOpening(st: State, g: Gift, dt: number): boolean {
+/**
+ * The crates open where they are set down, each in its own time: the lid jumps off, a puff, its pieces
+ * join the stock there and then (`giftCrate`), the picture rises and flies up to the tray. True when
+ * every crate is open and its picture gone.
+ */
+function stepOpening(st: State, e: EmpireStage, g: Gift, dt: number): boolean {
   const k = zoomScale(1.3, 3);
-  g.nextOpen -= dt;
-  const set = g.crates.filter((c) => c.where === 'set');
-  if (set.length > 0 && g.nextOpen <= 0 && g.crates.every((c) => c.where === 'set' || c.where === 'opening' || c.where === 'open')) {
-    const c = set[0]!;
-    c.where = 'opening';
-    c.open = 0;
-    g.nextOpen = 0.9;
-  }
   for (const c of g.crates) {
     if (c.where !== 'opening') continue;
     c.open += dt;
@@ -647,13 +794,15 @@ function stepOpening(st: State, g: Gift, dt: number): boolean {
     const side = (hash(g.seed, 'lid', c.spot) % 2 ? 1 : -1) * 0.32;
     if (c.open < E.crateOpen) c.lid?.setMatrix(fly(c.x + side * lidT, c.y + 0.28 * CRATE_K + arc(lidT) * 0.35, c.z, c.yaw, 0, side * 3 * lidT, CRATE_K));
     if (c.open >= E.crateOpen && c.h) {
-      // The puff: the crate and its lid fold away under it, the picture rises out of it.
+      // The puff: the crate and its lid fold away under it, the picture rises out of it, the pieces are the player's.
       fxOf(st.stage).play(POP, 0.5, (t, out) => place(c.x, c.y + 0.18, c.z, 0, 0.5 + t * 0.9, 0.5 + t * 0.9, 0.5 + t * 0.9, out), { smooth: true });
       fxOf(st.stage).play(PUFF, 0.7, (t, out) => place(c.x, c.y + 0.1, c.z, 0, 0.6 + t * 0.8, 0.6 + t * 0.8, 0.6 + t * 0.8, out));
       c.h.release();
       c.h = null;
       c.lid?.release();
       c.lid = null;
+      if (c.stock) e.giftCrate?.(g.rank, c.stock);
+      g.firstOpen ??= g.age;
     }
     const u = c.open - E.crateOpen;
     if (u >= 0 && u < E.pictureShow) {
@@ -751,9 +900,11 @@ function attach(st: State, e: EmpireStage | null): void {
 }
 
 /** The gift ship's progress, for tests and the pictures. */
-export function giftOn(stage: LifeStage): { rank: Rank; phase: string; crates: string[] } | null {
+export function giftOn(stage: LifeStage): { rank: Rank; phase: string; crates: string[]; age: number; alongside: boolean; inSight: boolean; firstOpen: number | null; lastOpen: number | null; berthAt: number | null } | null {
   const g = gifts.get(stage);
-  return g ? { rank: g.rank, phase: g.phase, crates: g.crates.map((c) => c.where) } : null;
+  if (!g) return null;
+  const inSight = g.x > 0 && g.z > 0 && g.x < 48 && g.z < 48;
+  return { rank: g.rank, phase: g.phase, crates: g.crates.map((c) => c.where), age: g.age, alongside: g.berth.alongside, inSight, firstOpen: g.firstOpen ?? null, lastOpen: g.lastOpen ?? null, berthAt: g.berthAt ?? null };
 }
 const gifts = new WeakMap<LifeStage, Gift>();
 
@@ -785,6 +936,7 @@ export default defineSystem<State>({
     const g = st.gift;
     if (g) {
       g.t += dt;
+      if (g.phase !== 'wait') g.age += dt;
       if (g.phase === 'wait' && (e.settled || e.state.giftDue === 0) && (e.state as { founded?: number }).founded !== undefined) {
         g.phase = 'unload';
         g.t = 0;
@@ -795,14 +947,16 @@ export default defineSystem<State>({
       // The town stays out on the square a good while (the crates come to them there).
       if (g.festival && !g.festival.ended && (g.phase === 'unload' || g.phase === 'open') && g.festival.age > E.festival) endFestival(st, g);
       for (const p of g.porters) p.update(dt);
-      if (g.phase === 'unload' && g.crates.every((x) => x.where === 'set' || x.where === 'opening' || x.where === 'open')) {
+      const allOpen = stepOpening(st, e, g, dt);
+      if (g.phase === 'unload' && g.crates.every((x) => x.where === 'opening' || x.where === 'open')) {
         g.phase = 'open';
         g.t = 0;
+        g.lastOpen = g.age;
       }
       if (g.phase === 'open') {
         stepPorters(st, g);
         if (!g.berth.alongside && g.boat) stepBoat(st, g, dt, []);
-        if (stepOpening(st, g, dt) && !g.landed) {
+        if (allOpen && !g.landed) {
           g.landed = true;
           foldBunting(st, g);
           e.giftLanded(g.rank);
