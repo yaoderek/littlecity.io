@@ -88,7 +88,7 @@ describe('the cannon job', () => {
     expect(hints).toContain('Reloading…');
     g.reload = 0;
     job.step(1 / 60, idle);
-    expect(hints.at(-1)).toBe('Drag to aim, press to fire');
+    expect(hints.at(-1)).toBe('Move the mouse to aim, click to fire');
   });
 
   test('the gun kicks the view back when it fires and it settles again', () => {

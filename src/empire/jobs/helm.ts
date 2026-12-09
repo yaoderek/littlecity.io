@@ -117,7 +117,7 @@ export function helmJob(): HelmJob {
       target.bar?.update({ sail: boat.sail, eyes, land: landing !== null });
       // One line at the bottom: what matters now.
       if (v.unfit) hint(t('Your crew point home: these waters are too rough for this ship'));
-      else if (landing && landHint) hint(t('Land is near'));
+      else if (landing && landHint) hint(t('Land is near: go ashore'));
       else if (boat.sail === 0 && boat.speed < 0.2) hint(t('W sets the sails'));
       else if (v.held > 0.9) hint(t('Land ahead: steer away'));
       else hint(null);

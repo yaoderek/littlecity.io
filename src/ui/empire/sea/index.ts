@@ -155,7 +155,7 @@ export function startSea(host: SeaUiHost): SeaUi {
   // ── the helm's bar (inside the frame's layer, over the town) ─────────────
   const sailBtn = el('button', { class: 'lc-card lc-text-btn', attrs: { type: 'button', 'data-ui': 'sea-sail' } });
   const eyesBtn = el('button', { class: 'lc-card lc-text-btn', attrs: { type: 'button', 'data-ui': 'sea-eyes' } });
-  const landBtn = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Land'), attrs: { type: 'button', 'data-ui': 'sea-land', hidden: '' } });
+  const landBtn = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Go ashore'), attrs: { type: 'button', 'data-ui': 'sea-land', hidden: '' } });
   const fishBtn = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Fish'), attrs: { type: 'button', 'data-ui': 'sea-fish', hidden: '' } });
   const bar = el('div', { class: 'lc-sea-bar', attrs: { hidden: '' } }, [fishBtn, sailBtn, eyesBtn, landBtn]);
   frame.el.appendChild(bar);
@@ -194,7 +194,7 @@ export function startSea(host: SeaUiHost): SeaUi {
   };
 
   // ── Land from the builder's view ───────────────────────────────────────
-  const shoreBtn = el('button', { class: 'lc-card lc-text-btn lc-primary lc-sea-shore', text: t('Land'), attrs: { type: 'button', 'data-ui': 'sea-shore', hidden: '' } });
+  const shoreBtn = el('button', { class: 'lc-card lc-text-btn lc-primary lc-sea-shore', text: t('Go ashore'), attrs: { type: 'button', 'data-ui': 'sea-shore', hidden: '' } });
   layer.appendChild(shoreBtn);
   const fishShore = el('button', { class: 'lc-card lc-text-btn lc-primary lc-sea-fish', text: t('Fish'), attrs: { type: 'button', 'data-ui': 'sea-fish-builder', hidden: '' } });
   layer.appendChild(fishShore);

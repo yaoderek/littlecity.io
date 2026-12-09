@@ -56,7 +56,9 @@ export function createCannonJob(): Job<CannonTarget> {
   const hint = (): void => {
     const g = target?.battery.guns.get(target.cell);
     if (!ctx || !g) return;
-    ctx.hint(g.reload > 0 ? t('Reloading…') : t('Drag to aim, press to fire'));
+    // The words for the device: a finger drags and taps; a mouse aims as it moves (the frame captures it) and clicks.
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    ctx.hint(g.reload > 0 ? t('Reloading…') : touch ? t('Drag to aim, tap to fire') : t('Move the mouse to aim, click to fire'));
   };
 
   const place = (): void => {
