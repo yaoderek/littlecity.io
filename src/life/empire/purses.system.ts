@@ -31,7 +31,7 @@ import { fly, place } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { flightsOf } from './flights';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
-import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
+import { capFor, facingCamera, inJob, MeshPool, rough, standAt, zoomScale } from './view';
 
 const POP = { actor: 'puff', variant: 'pop' } as const;
 
@@ -254,6 +254,8 @@ export function marked(d: { full: boolean; amount: number }): boolean {
  * middle of the town, so the eye is led from one to the next. Back after time away they all hop.
  */
 function drawMarkers(st: State, list: readonly Drawn[], seconds: number, cheap: boolean): void {
+  // In a job's eye the purses themselves are in view: no markers over them.
+  if (inJob()) return;
   const asked = st.empire ? askedPurses(st.empire) : null;
   const ms = list.filter((d) => marked(d) || (!d.orphan && asked !== null && asked.has(d.key.split('@')[0]!)));
   if (ms.length === 0) return;

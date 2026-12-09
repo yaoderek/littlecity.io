@@ -19,9 +19,17 @@ export interface AppView {
 }
 export const appView = (): AppView | undefined => (globalThis as { __lc?: { view?: AppView } }).__lc?.view;
 
-/** 0 close in (zoom 6 and more, fly mode) to 1 from the whole-island view. */
+/** A job has the eye (fishing, the harvest, a cannon, the helm): the player is in the town, close to everything. */
+export function inJob(): boolean {
+  return !!(globalThis as { __lc?: { jobs?: { frame?: { active?: unknown } } } }).__lc?.jobs?.frame?.active;
+}
+
+/** 0 close in (zoom 6 and more, a job's eye) to 1 from the whole-island view; fly mode's eye between. */
 export function farness(): number {
   const view = appView();
+  // A job's eye stands among things: markers and bubbles at their close-in size, not the overview's (a
+  // purse's coin marker drawn for the whole island would wall up the view over a cannon's barrel).
+  if (view?.getEyeCamera?.() && inJob()) return 0;
   if (!view?.getCamera || view.getEyeCamera?.()) return 0.6;
   return Math.max(0, Math.min(1, (6 - view.getCamera().zoom) / (6 - 1.6)));
 }
