@@ -108,10 +108,24 @@ if (scenarioName && !scn) console.warn(`no scenario named '${scenarioName}'`);
 const shared = townFromHash(location.hash);
 
 // Empire (src/empire/session): only by its address until Derek signs it off. A share link or a scenario wins.
-const asked = scn || shared?.ok ? null : empireAsk(params);
+// The last mode used is remembered (lc:mode); once Empire is signed off it opens next time by itself.
+const EMPIRE_OPEN = false;
+const MODE_KEY = 'lc:mode';
+const rememberMode = (m: 'free' | 'empire'): void => {
+  try {
+    storage()?.setItem(MODE_KEY, m);
+  } catch {
+    // not remembered: the address decides next time
+  }
+};
+const lastMode = EMPIRE_OPEN && !scn && !shared?.ok && seedParam === null && storage()?.getItem(MODE_KEY) === 'empire';
+const asked = scn || shared?.ok ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
+/** Empire can be chosen in this page (the address asked for it, or it is signed off). */
+const empireReachable = EMPIRE_OPEN || params.has('empire');
 /** Free build, or an empire being played (`session`). */
 let mode: 'free' | 'empire' = asked ? 'empire' : 'free';
 const boot = asked ? await bootEmpire(asked, Date.now()) : null;
+if (boot) rememberMode('empire');
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
 /** The town on screen, once the game exists (the keeper asks before it does). */
@@ -262,22 +276,24 @@ const game = createGame(tiered(start), {
 
 gameNow = game;
 
-session = boot
-  ? createEmpireSession({
-      boot,
-      view,
-      game,
-      open: (next) => open(next),
-      ...(density !== undefined ? { resolve: { maxTier: density } } : {}),
-      desktop: !isPhone(),
-      keepTown: (world, name) => {
-        openLibrary();
-        return keeper.file(world, name);
-      },
-      reopen: () => location.replace(`${location.pathname}?empire=1`),
-      onSaveFail: () => ui?.feedback.toast(t('This browser will not let the empire be saved, so it lasts only until you close the page.')),
-    })
-  : null;
+/** The session over an empire whose region the game has just opened. */
+function makeSession(b: NonNullable<typeof boot>): SessionDriver {
+  return createEmpireSession({
+    boot: b,
+    view,
+    game,
+    open: (next) => open(next),
+    ...(density !== undefined ? { resolve: { maxTier: density } } : {}),
+    desktop: !isPhone(),
+    keepTown: (world, name) => {
+      openLibrary();
+      return keeper.file(world, name);
+    },
+    reopen: () => location.replace(`${location.pathname}?empire=1`),
+    onSaveFail: () => ui?.feedback.toast(t('This browser will not let the empire be saved, so it lasts only until you close the page.')),
+  });
+}
+session = boot ? makeSession(boot) : null;
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
 // The background piano: the page's, not a town's (it plays on through a new island).
@@ -315,7 +331,8 @@ function empireSignals(seed: number, start: { at: number; winter: boolean }): To
 }
 
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */
-function open(next: GameStart): void {
+/** `clock`: Empire's calendar for a town opened before its session exists (an empire started in the page). */
+function open(next: GameStart, clock?: { at: number; winter: boolean }): void {
   const holding = signals.holding;
   mischief.detach();
   const { seasonHolding, weatherHolding } = signals;
@@ -323,9 +340,9 @@ function open(next: GameStart): void {
   // A new island must not wait out the old one's dressing interval and show its props meanwhile.
   lastDressed = -Infinity;
   pace.reset();
-  if (session) {
+  if (session || clock) {
     // Empire: one calendar for every island, held by nobody.
-    signals = empireSignals(next.world.seed, session.clockStart());
+    signals = empireSignals(next.world.seed, clock ?? session!.clockStart());
   } else {
     signals = createSignals(next.world.seed);
     signals.hold(holding);
@@ -360,8 +377,57 @@ function leaveEmpire(): void {
   if (!session) return;
   session.dispose();
   session = null;
+  hadEmpire = true;
+  rememberMode('free');
   mode = 'free';
   openLibrary();
+}
+
+/** An empire was played in this page (so one is saved). */
+let hadEmpire = boot !== null;
+/** Whether an empire is kept in this browser: looked for once, without opening (or making) its database. */
+let empireSaved = false;
+if (empireReachable && !boot) {
+  try {
+    if (Object.keys(localStorage).some((k) => k.startsWith('lc:empire.'))) empireSaved = true;
+  } catch {
+    // no storage
+  }
+  void globalThis.indexedDB?.databases?.().then(
+    (dbs) => {
+      if (dbs.some((d) => d.name === 'little-city-empire')) empireSaved = true;
+    },
+    () => {},
+  );
+}
+/** Free build → Empire in the same page: the player's town saved, then the saved empire (or a new one) opened. */
+async function enterEmpire(): Promise<void> {
+  if (session) return;
+  const b = await bootEmpire({ kind: 'saved' }, Date.now());
+  if (session) return;
+  ui?.growth.stop();
+  leaving();
+  endForumVisit();
+  scn = undefined;
+  visiting = false;
+  autosave.enabled = false;
+  keeper.current = null;
+  mode = 'empire';
+  rememberMode('empire');
+  attachEmpire(view.stage, b.empire);
+  open(b.start, { at: b.empire.state.calendar, winter: b.empire.region.bounty === 'snow' });
+  session = makeSession(b);
+  view.setCamera(homeCamera());
+  history.replaceState(null, '', `${location.pathname}?empire=1`);
+}
+/** Empire → Free build in the same page: the empire saved, then the player's own town (or a fresh island). */
+function enterFree(): void {
+  if (!session) return;
+  const mine = loadTown(storage());
+  leaveSpecialTown();
+  keeper.current = mine ? storage()?.getItem(ID_KEY) || null : null;
+  open(mine ? townOf(mine) : freshIsland(newSeed()));
+  view.setCamera(homeCamera());
 }
 
 function leaveSpecialTown(): void {
@@ -511,6 +577,18 @@ ui = createInterface(withEmpire({
   view,
   game,
   visiting: () => visiting,
+  // Switching between Free build and Empire in the page (design 9.2): only where Empire can be reached.
+  ...(empireReachable
+    ? {
+        mode: {
+          get saved() {
+            return empireSaved || hadEmpire || session !== null;
+          },
+          empire: () => void enterEmpire().catch((e) => console.error('empire: could not be opened', e)),
+          free: enterFree,
+        },
+      }
+    : {}),
   language: {
     current: currentLang,
     // The town is saved, the choice remembered, and the page opened again in the new language (the
@@ -861,4 +939,6 @@ window.__lc = {
   get session() {
     return session;
   },
+  /** Free build ⇄ Empire in the page (the interface's switch), for browser tests. */
+  mode: { empire: enterEmpire, free: enterFree, get now() { return mode; } },
 };

@@ -87,3 +87,16 @@
     to choose.
   - An errand given up this way does not tell its chain (`errands.failed`): the region sleeps
     straight after, so it did not matter here; if you keep `homeward` for anything longer, it should.
+
+## To the interface owner (2): done from your requests
+
+- `session.rename(id, name)`: sets `RegionState.name` (spaces tidied, 40 characters at most; an empty
+  name gives the chart's name back) and saves.
+- `session.copyToFree()` keeps that name (please call it, not `copyToFreeBuild`); it names the copy
+  with the island's own name when it has one.
+- `InterfaceHost.mode` (your `ModeHost`) is given only where Empire can be reached (the address has
+  `empire`, or once `EMPIRE_OPEN` in main.ts is true at Derek's sign-off). `empire()` and `free()`
+  switch in the page (the player's town saved first, or the empire saved first). `saved` is true
+  once an empire database or fallback record is found (looked for without opening it), or an empire
+  was played in the page. `lc:mode` is written on every switch; it is read to open Empire by itself
+  only once `EMPIRE_OPEN` is true.

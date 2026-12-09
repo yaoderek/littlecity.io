@@ -21,7 +21,8 @@ import { t } from '@/i18n';
 import type { ResolveOptions } from '@/resolve/index';
 import type { ReadyPlans } from '@/resolve/staged';
 import { CHANNEL, REGION, type Chart, type Empire, type EmpireState, type EmpireStore, type RegionId, type SeaPos, type SeaView, type StockId } from '../api';
-import { gxOf, gzOf, makeChart, regionAt as chartRegionAt } from '../chart';
+import { gxOf, gzOf, makeChart, regionAt as chartRegionAt, regionNatural } from '../chart';
+import { newRegionState } from '../state';
 import { attachEmpire } from '../stage';
 import type { EmpireAsk } from './mode';
 import { createAwake } from './awake';
@@ -171,6 +172,8 @@ export interface SessionDriver extends EmpireSession {
    * without its cannons and flags. Resolves to the line to show (through t()).
    */
   copyToFree(): Promise<string>;
+  /** Names a region (design 8.3: a settled island): its RegionState.name, saved. An empty name gives back the chart's. */
+  rename(id: RegionId, name: string): void;
   /** Numbers for tests and the console: the last change of focus (ms), the regions held, the regions awake, the session's own work last frame (ms). */
   readonly debug: { focusMs: number; held: number; awake: readonly RegionId[]; frameMs: number; seaOpen: boolean };
 }
@@ -379,10 +382,19 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
       host.reopen?.();
       return null;
     },
+    rename(id, name) {
+      if (!(id >= 0 && id < chart.regions.length)) return;
+      const clean = name.replace(/\s+/g, ' ').trim().slice(0, 40);
+      const st = empire.state as EmpireState;
+      const entry = (st.regions[id] ??= newRegionState(id, regionNatural(chart, id)));
+      if (clean) entry.name = clean;
+      else delete entry.name;
+      saver.changed();
+    },
     async copyToFree() {
       if (!host.keepTown) return t('My towns cannot be written just now.');
       const world = freeBuildCopy(host.game.world, host.game.terrain);
-      const name = t(empire.region.name);
+      const name = empire.state.regions[empire.state.at]?.name ?? t(empire.region.name);
       const ok = await host.keepTown(world, name).catch(() => false);
       return ok ? t('{town} is in My towns now, to build on in Free build.', { town: name }) : t('My towns cannot be written just now.');
     },
