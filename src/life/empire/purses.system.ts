@@ -65,6 +65,8 @@ interface State {
   pool: MeshPool;
   /** Purses burst this frame (taps): collected. */
   untap: () => void;
+  /** Seconds left of the welcome back (design 6.5): the town opens with its full sacks hopping together. */
+  welcome: number;
 }
 
 /** Where a purse stands in its cell: off to one side of the middle (the way in stays clear). */
@@ -171,7 +173,9 @@ function draw(st: State, seconds: number): void {
     if (d.full) {
       // A fat sack: it hops once in a while (posed on twos), and glints between.
       const t = onTwos(seconds + (d.seed % 997) * 0.01, (d.seed % 12) / 12);
-      const ph = cheap ? 1 : (t % E.hopEvery) / 0.42;
+      // Back after time away: they all hop, quickly, in a ripple, for a few seconds.
+      const every = st.welcome > 0 ? 0.75 : E.hopEvery;
+      const ph = cheap ? 1 : ((t + (st.welcome > 0 ? (d.seed % 5) * 0.12 : 0)) % every) / 0.42;
       const up = ph < 1 ? arc(ph) * E.hop * k : 0;
       const sq = ph < 1 ? 1 - 0.12 * Math.sin(ph * Math.PI * 2) : 1;
       pool.draw('sack', sackMesh, place(d.x, d.y + up, d.z, d.yaw, k * (2 - sq) * 0.95, k * sq * 0.95, k * (2 - sq) * 0.95, M));
@@ -226,7 +230,10 @@ function attach(st: State, e: EmpireStage | null): void {
   st.drawn.clear();
   st.signs = [];
   st.dirty = true;
+  st.welcome = 0;
   if (!e) return;
+  // The town opening (a load, a return): full sacks hop together a while (design 6.5).
+  st.welcome = 4.5;
   st.offs.push(
     e.on('earners', () => {
       st.dirty = true;
@@ -234,6 +241,7 @@ function attach(st: State, e: EmpireStage | null): void {
     e.on('focus', () => {
       st.drawn.clear();
       st.dirty = true;
+      st.welcome = 4.5;
     }),
     e.on('sale', (key) => {
       const d = st.drawn.get(key);
@@ -246,7 +254,7 @@ export default defineSystem<State>({
   id: 'empire.purses',
   order: 40,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, drawn: new Map(), signs: [], dirty: true, again: 0, pool: new MeshPool(ctx.stage), untap: () => {} };
+    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, drawn: new Map(), signs: [], dirty: true, again: 0, pool: new MeshPool(ctx.stage), untap: () => {}, welcome: 0 };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     return st;
   },
@@ -273,6 +281,7 @@ export default defineSystem<State>({
       st.again = 0.5;
     }
     for (const d of st.drawn.values()) d.jingle += dt;
+    st.welcome = Math.max(0, st.welcome - dt);
     draw(st, signals.time.seconds);
     flightsOf(ctx.stage).update(dt, signals.time.seconds);
   },
