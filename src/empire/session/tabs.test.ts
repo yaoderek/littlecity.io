@@ -28,7 +28,8 @@ describe('two tabs on one empire', () => {
   test('the tab opened later writes; the earlier one stops at once, is told, and never writes over it', async () => {
     const store = memoryStore();
     const line = lines();
-    let aHouses = 1, bHouses = 5;
+    let aHouses = 1;
+    const bHouses = 5;
     let told = 0;
     const timers: (() => void)[] = [];
     const later = { setTimer: (fn: () => void) => timers.push(fn), clearTimer: () => {} };
