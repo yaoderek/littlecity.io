@@ -68,6 +68,8 @@ import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 import { bootEmpire, createEmpireSession, empireAsk, type SessionDriver } from '@/empire/session';
 import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
+// EMPIRE-REQUEST(jobs): the jobs over the empire being played (see syncJobs below).
+import { createEmpireJobs, type EmpireJobs } from '@/empire/jobs';
 import type { InterfaceHost } from '@/ui/interface';
 
 function storage(): Storage | null {
@@ -819,7 +821,19 @@ let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
 let last = performance.now();
+// EMPIRE-REQUEST(jobs): the jobs (src/empire/jobs: the frame, fishing, harvest, the hand buttons) live
+// as long as the session they belong to: made once there is an interface to put them in, gone with it.
+let jobs: EmpireJobs | null = null;
+let jobsFor: SessionDriver | null = null;
+function syncJobs(): void {
+  if (jobsFor === session) return;
+  jobs?.dispose();
+  jobs = session && ui ? createEmpireJobs({ view, session, parent: ui.el, hud: ui.hud }) : null;
+  jobsFor = jobs ? session : null;
+}
+
 function frame(now: number): void {
+  syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   frameDrawn(now - last, governor?.level ?? 0);
   if (governor) {
@@ -935,6 +949,10 @@ window.__lc = {
   /** Empire (src/empire): the Empire being played and its session; null in Free build. */
   get empire() {
     return session?.empire ?? null;
+  },
+  // EMPIRE-REQUEST(jobs): the running jobs (frame, startFishingAt, debug), for tests and the voyage owner.
+  get jobs() {
+    return jobs;
   },
   get session() {
     return session;

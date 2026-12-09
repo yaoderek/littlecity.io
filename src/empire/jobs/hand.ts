@@ -1,0 +1,128 @@
+// The hand buttons (design 9.6): a small hand over each resident whose work the player can take over
+// (the fisher at their pier, a farmhand in a ripe field); tapping it starts that job from their eyes.
+//
+// Small, and nothing but the button itself takes a click, so building round it is never in the way. It
+// bobs a little over their head and follows them as they move; seen from the whole island it still
+// says where they are. None while a job runs, while flying, while the interface is put away, or in a
+// raid.
+
+import type { EmpireStage, JobId } from '../api';
+import type { LifeStage } from '@/life/api';
+import type { Person } from '@/life/people/crowd';
+import { crowdOf } from '@/life/doors/table';
+import { livingTownOf } from '@/life/people/reach';
+import type { TownView } from '@/render/api';
+import { t } from '@/i18n';
+import { el } from './dom';
+import { isFishing } from './fishing';
+import type { JobFrame } from './frame';
+import { harvestHandOf } from './harvest';
+
+/** At most this many hands at once (the nearest the middle of the view first). */
+const MOST = 4;
+/** Over the head, world units (a person is 0.42 tall). */
+const ABOVE = 0.62;
+
+/** An open hand, drawn in the game's line. */
+const HAND_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.6a1.4 1.4 0 0 1 2.8 0V11"/><path d="M10.8 10.6V4.2a1.4 1.4 0 0 1 2.8 0v6.6"/><path d="M13.6 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.4"/><path d="M16.4 11.6V8.2a1.4 1.4 0 0 1 2.8 0v5.6c0 4-2.6 6.8-6.4 6.8h-.6c-2.2 0-3.6-.9-4.9-2.6l-2.7-3.7a1.4 1.4 0 0 1 2.1-1.8L8 13.4"/></svg>`;
+
+export interface HandsHost {
+  view: TownView;
+  frame: JobFrame;
+  parent: HTMLElement;
+  empire(): EmpireStage | null;
+  /** The interface is put away (a job, the helm, a glide). */
+  hidden?(): boolean;
+}
+
+export interface HandButtons {
+  /** Once a frame: who has work to take over, and where their hand goes. */
+  frame(): void;
+  dispose(): void;
+}
+
+interface Offer {
+  job: JobId;
+  person: Person;
+}
+
+export function createHandButtons(host: HandsHost): HandButtons {
+  const layer = el('div', { class: 'lc-job-hands', attrs: { 'data-ui': 'job-hands' } });
+  host.parent.appendChild(layer);
+  const buttons: { b: HTMLButtonElement; offer: Offer | null }[] = [];
+  const button = (i: number): { b: HTMLButtonElement; offer: Offer | null } => {
+    let slot = buttons[i];
+    if (slot) return slot;
+    const b = el('button', { class: 'lc-job-hand', attrs: { type: 'button', 'data-ui': 'job-hand', hidden: '' } });
+    b.innerHTML = HAND_SVG;
+    slot = { b, offer: null };
+    const s = slot;
+    // Down and up on the button itself: the town under it never sees the click.
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const o = s.offer;
+      if (!o) return;
+      if (o.job === 'fishing') host.frame.start('fishing', { at: 'pier', person: o.person });
+      else host.frame.start('harvest', { person: o.person });
+    });
+    layer.appendChild(b);
+    buttons.push(slot);
+    return slot;
+  };
+
+  const offers = (stage: LifeStage): Offer[] => {
+    const crowd = crowdOf(stage);
+    const board = livingTownOf(stage)?.town.board ?? null;
+    if (!crowd) return [];
+    const out: Offer[] = [];
+    for (const p of crowd.people) {
+      if (isFishing(p)) out.push({ job: 'fishing', person: p });
+      else if (board && p.goal?.errand?.tag?.startsWith('harvest:') && harvestHandOf(board, p)) out.push({ job: 'harvest', person: p });
+    }
+    return out;
+  };
+
+  let tick = 0;
+  let shown: Offer[] = [];
+  return {
+    frame() {
+      const empire = host.empire();
+      const off = !empire || host.frame.active !== null || host.view.getEyeCamera() !== null || host.hidden?.() === true || empire.raid.on;
+      if (off) {
+        for (const s of buttons) s.b.hidden = true;
+        return;
+      }
+      // Who has work to take over: looked for a few times a second; where they are, every frame.
+      if (tick++ % 10 === 0) shown = offers(host.view.stage);
+      const r = host.view.canvas.getBoundingClientRect();
+      const w = r.width || window.innerWidth, h = r.height || window.innerHeight;
+      const placed = shown
+        .map((o) => {
+          const [x, y] = host.view.worldToScreen([o.person.x, o.person.y + ABOVE, o.person.z]);
+          return { o, x, y, d: Math.hypot(x - w / 2, y - h / 2) };
+        })
+        .filter((p) => p.x > 8 && p.y > 40 && p.x < w - 8 && p.y < h - 8 && p.o.person.visible)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, MOST);
+      placed.forEach((p, i) => {
+        const s = button(i);
+        if (s.offer?.person !== p.o.person || s.offer.job !== p.o.job) {
+          s.offer = p.o;
+          s.b.setAttribute('aria-label', p.o.job === 'fishing' ? t('Fish from the pier yourself') : t('Mow the wheat yourself'));
+          s.b.title = s.b.getAttribute('aria-label')!;
+        }
+        s.b.hidden = false;
+        s.b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+      });
+      for (let i = placed.length; i < buttons.length; i++) {
+        buttons[i]!.b.hidden = true;
+        buttons[i]!.offer = null;
+      }
+    },
+    dispose() {
+      layer.remove();
+      buttons.length = 0;
+    },
+  };
+}

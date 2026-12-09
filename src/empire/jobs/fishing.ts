@@ -374,12 +374,16 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       let heading: number;
       if (target.at === 'pier') {
         const p = target.person;
-        if (!p.visible) return false;
+        if (!isFishing(p)) return false;
         person = p;
-        heading = p.heading;
-        eye.x = p.x + Math.sin(heading) * 0.22;
-        eye.z = p.z + Math.cos(heading) * 0.22;
-        eye.y = p.y + EYE_HEIGHT;
+        // At their fishing spot: where they stand, or (on their way to it) where they are going.
+        const g = p.goal;
+        const going = p.mode !== 'linger' && g?.spot && g.errand && life;
+        const at = going ? { x: g!.spot!.x, z: g!.spot!.z, y: life!.town.board.centre(g!.errand!.cell).y, h: Number.isNaN(g!.face) ? p.heading : g!.face } : { x: p.x, z: p.z, y: p.y, h: p.heading };
+        heading = at.h;
+        eye.x = at.x + Math.sin(heading) * 0.22;
+        eye.z = at.z + Math.cos(heading) * 0.22;
+        eye.y = at.y + EYE_HEIGHT;
         pierCell = p.cell;
         atSea = false;
       } else {
@@ -633,9 +637,9 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
   return job;
 }
 
-/** The fisher of a pier, doing their fishing now (the hand button's test: their errand has this job). */
+/** The fisher of a pier, fishing or on their way to (the hand button's test: their errand has this job). */
 export function isFishing(p: Person): boolean {
-  return p.visible && p.mode === 'linger' && p.goal?.errand?.tag === 'fish:fishing';
+  return p.visible && (p.mode === 'linger' || p.mode === 'walk') && p.goal?.errand?.tag === 'fish:fishing';
 }
 
 /** For the hand button: what kind of fish a pier is good for is not shown; just whether the person fishes. */
