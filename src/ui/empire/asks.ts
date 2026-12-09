@@ -8,7 +8,7 @@ import type { RankNeed } from '@/empire/rank';
 import { RANKS } from '@/empire/tuning';
 import { ENTRIES, guideScenario, type GuideEntry } from '@/guide/entries';
 import { buildScenario } from '@/scenario';
-import { t } from '@/i18n';
+import { currentLang, t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { icon } from '../icons';
 import { coins, COIN, stockIcon, stockName } from './counts';
@@ -48,7 +48,9 @@ export function howOf(entryId: string | null): string | null {
   if (own) return own;
   // Two House blocks put side by side stay two houses (each its own colour): a recipe with a house longer than
   // one block says how to grow one (Derek, 2026-12-09: teach it, do not change the rule).
-  return longHouse(e) ? `${t(e.how)} ${wallLine()}` : t(e.how);
+  // Chinese and Japanese run one sentence into the next without a space.
+  const gap = currentLang() === 'zh' || currentLang() === 'ja' ? '' : ' ';
+  return longHouse(e) ? `${t(e.how)}${gap}${wallLine()}` : t(e.how);
 }
 
 /** "Click (or tap) a house's wall to make it bigger", for the device. */

@@ -69,6 +69,9 @@ export function createStockTray(host: {
   const outside = (e: Event): void => {
     const target = e.target instanceof Element ? e.target : null;
     if (target && (tag.contains(target) || target.closest('.lc-stock'))) return;
+    // A press on the town is the interface's: it closes the tag there and builds nothing with that press (its
+    // `closePopups`). Closed here first, the interface saw nothing open, and the tap that shut the tag built a block.
+    if (target instanceof HTMLCanvasElement) return;
     api.close();
   };
 
