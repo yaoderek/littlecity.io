@@ -9,6 +9,19 @@ two fixes went into files now yours: c981820e (`src/empire/session/index.ts` `fo
 `host.gliding()`; `Interface.gliding`; main.ts passes it) and 7881dde5 (`src/ui/empire/index.ts`: a piece
 whose button is not on the tray is put down). Keep or replace them as your rebuild needs.
 
+## Summary
+
+15 bugs found, 12 fixed, 3 open (+2 open notes for the controls rebuild). By pass: camera 7 (5 fixed, 2 for
+the controls owner), changing island 0 new beyond pass 1's, building 2 fixed, the sea 3 (2 fixed, 1 open),
+raids 0, time and saving 2 (1 fixed, 1 open), languages and sizes 2 (1 fixed, 1 open). Jobs (pass 5) were
+only touched through the helm's keys; fishing and harvest were not played through: still to do.
+
+Open, worst first:
+
+- **Two tabs on one empire: the tab closed last wins, the other's work is lost silently.** `?empire=1`, found; open a second tab at `?empire=1`, place 3 houses there; back in the first tab place 1 house; close the second tab, reload the first: the second tab's 3 houses are there, the first tab's house is gone. Cause: both tabs save the whole record with no lock. Belongs to `src/empire/session/saver.ts` (now off-limits to me): a BroadcastChannel/`localStorage` lease so a second tab opens read-only with a line saying so.
+- **The phone's chart: names overlap the islands below them and run off the screen.** `?empire=new&seed=7&lang=de` at 390×844, found, pinch out to the chart: "Die Fruchtbare Ebene" is written across the top of Kliescheninsel, "Kliescheninsel" across the Forest, "Die Reichen Gründe" cut at the right edge; the compass rose sits under the island card. Seaview's chart labels (`src/render/sea/chart.ts`); picture `worst/10-phone-chart-names-overlap-open.png`.
+- **A ship coming from Sail there holds the builder's camera for the whole voyage.** By design ("the camera keeps her in the middle"), but with no way to look elsewhere until she arrives; before ${S} a beached ship held it for good. For the camera owner to decide.
+
 ## Pass 1: the camera
 
 - **Stuck unable to zoom on an island not yet yours.** Found the town, pan across a channel to a wild island, scroll: nothing zooms. Cause: a stock event there put a House in hand (the "crates opened" rule did not ask whether the island was yours), on no button, and a plain scroll set its run length. Fixed 7881dde5.
@@ -25,3 +38,25 @@ whose button is not on the tray is put down). Keep or replace them as your rebui
 - **Undo took down the Flag that founded the town and gave it back.** Plant the Flag, press ⌘Z: the Flag is gone, home stays founded with its gift, and the Flag is back in stock to plant on another island. Cause: undo is not gated, and Erase's "last Flag stays" rule never saw it. Fixed 2abd2782 (settling clears the undo history, as a raid does).
 - **A square or run with none left does nothing on click.** Hold House, scroll the square up to 4, place it (it runs out at 15 of 16, correct), then click elsewhere: no shake, no price tag. Cause: placeRun never showed a refusal when the gate refused the whole run. Fixed 6577fd1d.
 - Checked, fine: Dock refused in channel columns (0–2, 45–47) with "Too deep to build here"; undo after changing island does nothing (history starts over per island).
+
+## Pass 4: the sea
+
+- **A ship pinned bow-on against a shore stayed there for good, the view held on her.** `?empire=new&seed=7&rank=3&coins=5000&stock=99&ship=cog`, chart, tap the Fertile Plain, Sail there: the cog ran onto Kliescheninsel's south-east shore and sat (speed 0, course set) while the builder's camera stayed locked on her. Cause: neither turn fitted (her bow would sweep the land) and she has no way astern. Fixed 5edc8fdb: pinned with the helm or the autopilot asking to turn, she drops back stern first until she can swing (test in sailing.test.ts).
+- **A quick tap of W at the helm set no sail.** Take the helm, tap W quicker than a frame: the sail stays as it was. Cause: the jobs' input read keys as held once a frame, so a key down and up between two frames was lost. Fixed 62fb5b2b (input.test.ts).
+- Checked, fine: Go ashore on the Forest, Flag planted with the ship there ("A new island of yours"), the colony's tray; Sail there arrives and stops off the island.
+
+## Pass 6: raids and powers
+
+- Checked, fine: `&raid=now` waits while the town has fewer than 14 buildings (a square of houses is one building) and comes once it has; loot is 4% of the coins a trip; lightning on the longship spends a charge and clears undo. "Not now" on the raid banner only hides the banner (the raid goes on): fine, but its words suggest the raid is put off.
+
+## Pass 7: time and saving
+
+- **"Back to your empire" from Free build left Free build's interface over the empire.** `?empire=1`, found, menu → Free build, menu → Back to your empire: the empire's island with Free build's tray (all pieces, no counts, and the gate never asked: free building), the clock, season and weather buttons, Mischief, no coins. Cause: main.ts switched the game to the empire in the page, but the interface builds its Empire parts once, at start. Fixed 9208ab2d: the page is opened again at `?empire=1` (the Free build town saved first).
+- **Two tabs on one empire** (open, above).
+- Checked, fine: reload during the crates coming ashore (they carry on); six hours away faked with the clock ("Away 6 hours: 16 coins waiting"); a founded empire reloads straight onto the sea (no reveal again); Free build after Empire looks as before and writes only its own keys.
+
+## Pass 8: languages and sizes
+
+- **The note over the size stepper ran off the left of a phone.** `lang=de` or `lang=ja` at 390×844, found: "Tippe auf − und +, um ein größeres…" is cut in half at the left edge. Cause: one line, no wrap, pinned to the stepper's right edge. Fixed 12c7d2cb (Empire only: it wraps within the screen).
+- **The phone's chart names** (open, above).
+- Checked, fine: German, Chinese and Japanese openings at 1440×900; 800×500 and 2560×1440 have nothing cut off or off screen.
