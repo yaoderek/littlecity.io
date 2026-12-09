@@ -1340,5 +1340,6 @@
   "Turn north up": "Pôr o norte para cima",
   "Home island": "Voltar ao Lar",
   "home": "lar",
-  "map": "mapa"
+  "map": "mapa",
+  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "Aqui arrastar com o botão direito gira a vista. Para apagar, segure X e clique, ou use Apagar."
 }

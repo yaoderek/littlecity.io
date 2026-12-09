@@ -1321,5 +1321,6 @@
   "Turn north up": "让北朝上",
   "Home island": "回到家园",
   "home": "家园",
-  "map": "地图"
+  "map": "地图",
+  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "在这里，右键拖动是转动视角。要擦除，请按住 X 再点击，或者用擦除。"
 }

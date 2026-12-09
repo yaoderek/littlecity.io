@@ -391,6 +391,8 @@ export function createInterface(host: InterfaceHost): Interface {
     : null;
   /** Empire's way round the sea (./nav.ts), made once the pointer is attached; null in Free build. */
   let nav: Nav | null = null;
+  /** Empire: how erasing goes now has been said (the first right click on the town). */
+  let toldRightClick = false;
   /** The game the player's hand edits: in Empire, through the gate (design 9.3). */
   let handGame: Game = empireUi?.handGame ?? game;
   if (empireUi) playMode('empire');
@@ -1653,6 +1655,12 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     fling(vx, vy) {
       if (!hudHidden) nav?.fling(vx, vy);
+    },
+    // Empire: a right click turns the view there, never erases. Said once a visit, the first time one lands on the town.
+    rightClick(x, y) {
+      if (hudHidden || !nav || toldRightClick || nav.charting || !look(x, y)) return;
+      toldRightClick = true;
+      feedback.toast(t('Here a right drag turns the view. To erase, hold X and click, or use Erase.'));
     },
     hover(x, y) {
       if (hudHidden) return;

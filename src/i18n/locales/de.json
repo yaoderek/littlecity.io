@@ -1340,5 +1340,6 @@
   "Turn north up": "Norden nach oben drehen",
   "Home island": "Zur Heimat",
   "home": "Heimat",
-  "map": "Karte"
+  "map": "Karte",
+  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "Hier dreht Ziehen mit der rechten Maustaste die Ansicht. Zum Radieren X gedrückt halten und klicken, oder Radieren nehmen."
 }

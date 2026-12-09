@@ -1321,5 +1321,6 @@
   "Turn north up": "北を上にする",
   "Home island": "ふるさとへ",
   "home": "ふるさと",
-  "map": "地図"
+  "map": "地図",
+  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "ここでは右ドラッグで見る向きを回します。消すときは、X を押しながらクリックするか、「消す」を使います。"
 }

@@ -92,6 +92,8 @@ export interface GestureSink {
   scheme?(): 'build' | 'map';
   /** Map scheme: two fingers turned by this many degrees (clockwise on screen) about (x, y). */
   twist?(degrees: number, x: number, y: number): void;
+  /** Map scheme: a right click (no drag), which erases nothing here: the interface may say how erasing goes. */
+  rightClick?(x: number, y: number): void;
   /** Map scheme: a pan let go while moving, at this speed (CSS pixels a second): it may glide on. */
   fling?(vx: number, vy: number): void;
   /**
@@ -431,6 +433,7 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
         if (mouseButton === 0) sink.use(startX, startY);
         // A map erases nothing by a right click (the Erase tool, or X + click).
         else if (mouseButton === 2 && !mapMouse) sink.erase(startX, startY);
+        else if (mouseButton === 2) sink.rightClick?.(startX, startY);
       }
       sink.hover(p.x, p.y);
     },

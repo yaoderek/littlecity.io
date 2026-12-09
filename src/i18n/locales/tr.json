@@ -1340,5 +1340,6 @@
   "Turn north up": "Kuzeyi yukarı çevir",
   "Home island": "Yurda dön",
   "home": "yurt",
-  "map": "harita"
+  "map": "harita",
+  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "Burada sağ tuşla sürüklemek görüşü döndürür. Silmek için X'e basılı tutup tıkla ya da Sil'i kullan."
 }
