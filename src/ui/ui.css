@@ -1475,6 +1475,8 @@
   }
   /* The first-visit note sits beside the buttons there: the cup waits until it is closed. */
   .lc-ui:has(.lc-welcome:not(.lc-welcome-mini)) .lc-tip { display: none; }
+  /* So does the banner of a town being visited (it reaches across the cup and the GitHub mark). */
+  .lc-visiting .lc-tip { display: none; }
 }
 /* A phone: in the menu instead (its last row, menu.ts). */
 .lc-phone .lc-tip { display: none; }
