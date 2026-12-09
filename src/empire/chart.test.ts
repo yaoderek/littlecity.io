@@ -5,7 +5,7 @@ import { suits } from '@/terrain/empire/land';
 import { pierOf } from './sea/start';
 import { unpackRuin } from '@/world/damage';
 import { CHANNEL, HOME, SEA_REGIONS, type Bounty, type Chart } from './api';
-import { countStock, gxOf, gzOf, HOME_NAME, ISLAND_NAMES, LAND, makeChart, neighbours, regionNatural, regionStart, ringOf } from './chart';
+import { countStock, gxOf, gzOf, HOME_NAME, ISLAND_NAMES, LAND, makeChart, neighbours, regionLand, regionNatural, regionStart, ringOf } from './chart';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i * 977 - 3);
 const islands = (c: Chart) => c.regions.filter((r) => r.bounty !== 'skerry');
@@ -32,31 +32,54 @@ describe('makeChart', () => {
     for (const seed of SEEDS) {
       const c = makeChart(seed);
       const where = `seed ${seed}`;
-      // About 70 islands, about a third of them special.
+      // About a third of the regions hold an island, about a third of those special.
       const isl = islands(c);
-      expect(isl.length, where).toBeGreaterThanOrEqual(62);
-      expect(isl.length, where).toBeLessThanOrEqual(78);
+      expect(isl.length / c.regions.length, where).toBeGreaterThan(0.29);
+      expect(isl.length / c.regions.length, where).toBeLessThan(0.41);
       const special = isl.filter((r) => r.bounty !== 'island').length / isl.length;
       expect(special, where).toBeGreaterThan(0.24);
       expect(special, where).toBeLessThan(0.45);
-      // Home's neighbours: exactly the Forest, the Rich shoals and the Fertile plain, no two sharing a side.
+      // Home's neighbours: four to six islands, among them the Forest, the Rich shoals and the Fertile plain, no two of those sharing a side.
       const ring1 = c.regions.filter((r) => r.ring === 1 && r.bounty !== 'skerry');
-      expect(ring1.map((r) => r.bounty).sort(), where).toEqual(['forest', 'plain', 'shoals']);
-      for (const a of ring1) for (const b of ring1) if (a !== b) expect(Math.abs(gxOf(a.id) - gxOf(b.id)) + Math.abs(gzOf(a.id) - gzOf(b.id)), where).toBeGreaterThan(1);
-      expect(ring1.map((r) => r.name).sort(), where).toEqual(['The Fertile Plain', 'The Forest', 'The Rich Shoals']);
-      // The middle sea holds a marble cliffs, a foreign port, old ruins and a raiders' nest.
+      expect(ring1.length, where).toBeGreaterThanOrEqual(4);
+      expect(ring1.length, where).toBeLessThanOrEqual(6);
+      const three = ['The Fertile Plain', 'The Forest', 'The Rich Shoals'].map((n) => ring1.find((r) => r.name === n)!);
+      expect(three.map((r) => r?.bounty).sort(), where).toEqual(['forest', 'plain', 'shoals']);
+      for (const a of three) for (const b of three) if (a !== b) expect(Math.abs(gxOf(a.id) - gxOf(b.id)) + Math.abs(gzOf(a.id) - gzOf(b.id)), where).toBeGreaterThan(1);
+      // The middle sea holds a marble quarry, a foreign port, old ruins and a raiders' nest.
       const middle = new Set(c.regions.filter((r) => r.waters === 'middle').map((r) => r.bounty));
       for (const b of ['marble', 'port', 'ruins', 'nest'] as Bounty[]) expect(middle.has(b), `${where}: ${b} in the middle sea`).toBe(true);
       // The nearest nest is in the middle sea: none in home waters.
       const nests = c.regions.filter((r) => r.bounty === 'nest');
       expect(Math.min(...nests.map((r) => r.ring)), where).toBeGreaterThanOrEqual(3);
       expect(Math.min(...nests.map((r) => r.ring)), where).toBeLessThanOrEqual(6);
-      // No two far-sea islands in neighbouring regions.
-      for (const r of isl) {
-        if (r.waters !== 'far') continue;
-        for (const n of neighbours(r.id)) expect(c.regions[n]!.waters === 'far' && c.regions[n]!.bounty !== 'skerry', `${where}: ${r.id} and ${n}`).toBe(false);
-      }
+      // Islands come in archipelagos: most islands have an island for a neighbour.
+      const isIsland = new Set(isl.map((r) => r.id));
+      const together = isl.filter((r) => neighbours(r.id).some((n) => isIsland.has(n))).length / isl.length;
+      expect(together, where).toBeGreaterThan(0.8);
     }
+  });
+
+  test('islands vary in size and sit off the middle, clear of the channels', () => {
+    const c = makeChart(5);
+    const sample = islands(c).filter((r) => r.id !== HOME).slice(0, 60);
+    const sizes: number[] = [];
+    const offsets: number[] = [];
+    for (const r of sample) {
+      const t = regionLand(c, r.id);
+      let n = 0, sx = 0, sz = 0;
+      for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) {
+        const v = t.height[columnIndex(x, z)]!;
+        if (x < CHANNEL || z < CHANNEL || x >= SIZE_X - CHANNEL || z >= SIZE_Z - CHANNEL) expect(v, `${r.id} ${x},${z}`).toBe(0);
+        if (v > 0) { n++; sx += x; sz += z; }
+      }
+      sizes.push(n);
+      if (n) offsets.push(Math.hypot(sx / n - 23.5, sz / n - 23.5));
+    }
+    expect(Math.min(...sizes)).toBeLessThan(200);
+    expect(Math.min(...sizes)).toBeGreaterThan(15);
+    expect(Math.max(...sizes)).toBeGreaterThan(900);
+    expect(offsets.filter((d) => d > 4).length).toBeGreaterThan(sample.length / 3);
   });
 
   test('names are lines of the tables, and each island seed suits its bounty', () => {
@@ -141,11 +164,19 @@ describe('regionStart', () => {
     expect(reef).toBeGreaterThan(8);
   });
 
-  test('marble cliffs: steep rock and white marble crags', () => {
+  test('a marble quarry: benches one level high, cut stone, white faces, loose blocks and ramps', () => {
     const { terrain, world } = regionStart(chart, first('marble'));
     channelsClear(terrain.height);
-    expect(Math.max(...terrain.height)).toBeGreaterThanOrEqual(6);
-    expect([...world.blocks.values()].filter((b) => b.kind === 'marble').length).toBeGreaterThan(40);
+    expect(Math.max(...terrain.height)).toBeGreaterThanOrEqual(3);
+    // No step of more than one level anywhere on the land.
+    const h = terrain.height;
+    for (let z = 1; z < 47; z++) for (let x = 1; x < 47; x++) {
+      const v = h[columnIndex(x, z)]!;
+      if (v > 0 && h[columnIndex(x + 1, z)]! > 0) expect(Math.abs(v - h[columnIndex(x + 1, z)]!)).toBeLessThanOrEqual(1);
+    }
+    const kinds = [...world.blocks.values()].map((b) => b.kind);
+    expect(kinds.filter((k) => k === 'marble').length).toBeGreaterThan(40);
+    expect(kinds.filter((k) => k === 'stairs').length).toBeGreaterThan(1);
   });
 
   test('old ruins: a temple and walls at damage stage 2 and 3', () => {
@@ -158,7 +189,8 @@ describe('regionStart', () => {
 
   test("a raiders' nest: a walled camp of longhouses, blackened, burnt huts round it", () => {
     const { world } = regionStart(chart, first('nest'));
-    const built = [...world.blocks.values()].filter((b) => b.kind !== 'tree');
+    const built = [...world.blocks.values()].filter((b) => b.kind !== 'tree' && b.kind !== 'flag');
+    expect([...world.blocks.values()].filter((b) => b.kind === 'flag').length).toBeGreaterThanOrEqual(2);
     expect(built.filter((b) => b.kind === 'wall').length).toBeGreaterThan(20);
     expect(built.filter((b) => b.kind === 'tower').length).toBe(12);
     expect(built.filter((b) => b.kind === 'house').length).toBeGreaterThanOrEqual(8);

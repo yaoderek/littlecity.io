@@ -309,6 +309,41 @@ export function createVoyage(session: VoyageSession): Voyage {
     session.focus(id);
   };
 
+  // ── the raiders' longships on their beach ──
+  const beached = new Map<RegionId, { at: SeaPos; heading: number }[]>();
+  const longshipsOf = (id: RegionId): { at: SeaPos; heading: number }[] => {
+    let list = beached.get(id);
+    if (list) return list;
+    list = [];
+    const r = session.region(id);
+    const t = r.terrain;
+    const c = cornerOf(id);
+    // The camp: the middle of its walls.
+    let wx = 0, wz = 0, n = 0;
+    for (const [cell, b] of r.world.blocks) if (b.kind === 'wall' || b.kind === 'tower') { wx += keyX(cell); wz += keyZ(cell); n++; }
+    const mx = n ? wx / n : REGION / 2, mz = n ? wz / n : REGION / 2;
+    const spots: { x: number; z: number; d: number; dx: number; dz: number }[] = [];
+    for (let z = CHANNEL + 1; z < REGION - CHANNEL - 1; z++) {
+      for (let x = CHANNEL + 1; x < REGION - CHANNEL - 1; x++) {
+        if (t.height[columnIndex(x, z)] !== 0) continue;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const j = columnIndex(x + dx, z + dz);
+          if (t.height[j] !== 1 || t.material[j] !== MAT.sand) continue;
+          spots.push({ x, z, d: Math.hypot(x - mx, z - mz), dx, dz });
+        }
+      }
+    }
+    spots.sort((a, b) => a.d - b.d);
+    for (const p of spots) {
+      if (list.length >= 3) break;
+      if (list.some((l) => Math.hypot(l.at.sx - (c.sx + p.x), l.at.sz - (c.sz + p.z)) < 3)) continue;
+      // Her bow run up onto the sand.
+      list.push({ at: { sx: c.sx + p.x + 0.5 + p.dx * 0.45, sz: c.sz + p.z + 0.5 + p.dz * 0.45 }, heading: ((Math.atan2(-p.dx, -p.dz) * 180) / Math.PI + 360) % 360 });
+    }
+    beached.set(id, list);
+    return list;
+  };
+
   // ── things on the water ──
   const things = new Map<RegionId, SeaThing[]>();
   const thingsIn = (id: RegionId): SeaThing[] => {
@@ -448,6 +483,15 @@ export function createVoyage(session: VoyageSession): Voyage {
         const set = mine ? [0, 0.5, 1][boat!.sail]! : p.sailing ? 1 : 0;
         const sail = mine && v.brailed ? Math.min(set, 0.12) : set;
         out.push({ id: s.id, kind: s.kind, x, z, heading: p.heading, sail, speed });
+      }
+      // The raiders' longships, drawn up on their nest's beach, near the focus.
+      const at = empire.state.at;
+      for (const id of [at, ...neighbours(at, 2)]) {
+        if (chart.regions[id]!.bounty !== 'nest') continue;
+        longshipsOf(id).forEach((l, k) => {
+          const [x, z] = session.toRender(l.at);
+          out.push({ id: 100000 + id * 4 + k, kind: 'longship', x, z, heading: l.heading, sail: 0, speed: 0 });
+        });
       }
       return out;
     },

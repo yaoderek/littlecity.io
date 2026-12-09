@@ -86,7 +86,7 @@ function bountyWords(b: Bounty): string {
     case 'forest': return t('A forest');
     case 'plain': return t('A fertile plain');
     case 'shoals': return t('Rich shoals');
-    case 'marble': return t('Marble cliffs');
+    case 'marble': return t('Marble quarry');
     case 'ruins': return t('Old ruins');
     case 'snow': return t('Snow all year');
     case 'port': return t('A foreign port');

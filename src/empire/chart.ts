@@ -1,17 +1,21 @@
 // The chart: the giant map as the empire's seed makes it (design 8.1). Owner: Voyage.
 //
-// makeChart(seed) says what every one of the 25 × 25 regions is: about 70 islands, each with a
-// bounty, and a skerry everywhere else. The waters are rings of regions round home: home waters
-// (rings 1 and 2), the middle sea (3 to 6), the far sea (7 to 12). Its promises, checked by
-// chart.test.ts for many seeds:
+// makeChart(seed) says what every one of the 25 × 25 regions is: about a third of them islands, in
+// archipelagos of a handful of neighbouring islands with open sea (skerries only) between them, each
+// island with a bounty and a skerry everywhere else. The waters are rings of regions round home: home
+// waters (rings 1 and 2), the middle sea (3 to 6), the far sea (7 to 12). Its promises, checked by
+// chart.test.ts on 40 seeds:
 //
-//   - of home's eight neighbours exactly three are islands: the Forest, the Rich shoals and the
-//     Fertile plain, no two sharing a side, so all three stand round home when the view
-//     draws back;
-//   - the middle sea always holds a Marble cliffs, a Foreign port, an Old ruins and a Raiders' nest,
-//     and no nest is nearer home than that one (none in home waters);
-//   - no two far-sea islands are in neighbouring regions;
+//   - home's eight neighbours hold four to six islands, among them the Forest, the Rich shoals and the
+//     Fertile plain (no two of those sharing a side): home's archipelago;
+//   - the middle sea always holds a Marble quarry, a Foreign port, Old ruins and a Raiders' nest, and no
+//     nest is nearer home than that one (none in home waters);
+//   - most islands have another island for a neighbour; the far sea's archipelagos are smaller;
 //   - about a third of the islands have a special bounty.
+//
+// Islands vary from an islet to one that fills its region to the channels, and sit off the middle,
+// leaning toward the rest of their archipelago (ChartRegion.land); some regions are two or three islets.
+// So the lattice never shows as rows and columns.
 //
 // Each island's seed is drawn so that the island generator's first roll suits its bounty
 // (src/terrain/empire/land.ts `suits`). regionStart(chart, id) makes its land (src/terrain/empire/land.ts)
@@ -21,7 +25,7 @@
 // chartGen 1: once released, the same seed must give the same chart for ever. Change nothing here that
 // moves an island, a bounty or a seed; add a chartGen 2 instead.
 
-import { hash, rand } from '@/core/rand';
+import { hash, rand, randInt } from '@/core/rand';
 import type { Terrain, World } from '@/core/world';
 import { empireLand, skerryLand, suits, type LandShape, type LandWant } from '@/terrain/empire/land';
 import { bountyWorld } from './sea/start';
@@ -99,7 +103,7 @@ export const ISLAND_NAMES: Record<Bounty, readonly string[]> = {
   forest: ['The Forest', 'Oakholm', 'Pine Isle', 'Greenwood Isle', 'Birch Isle', 'Deepwood', 'Fir Island', 'Elm Isle'],
   plain: ['The Fertile Plain', 'Wheat Isle', 'Golden Isle', 'Barley Isle', 'Meadow Isle', 'Harvest Isle', 'Haystack Isle', 'Oat Isle'],
   shoals: ['The Rich Shoals', 'Herring Bank', 'Cod Shoals', 'Reef Isles', 'Pearl Shoals', 'Sandbar Isles', 'Shrimp Shoals', 'Coral Isles'],
-  marble: ['The Marble Cliffs', 'White Cliffs', 'Chalk Isle', 'Quarry Isle', 'Bright Cliffs', 'Alabaster Isle'],
+  marble: ['The Marble Quarry', 'White Quarry', 'Chalk Isle', 'Quarry Isle', 'Stonecutters Isle', 'Alabaster Isle'],
   ruins: ['The Old Ruins', 'Fallen Temple', 'Broken Isle', 'Ghost Isle', 'Old Stones', 'Ancient Isle'],
   snow: ['Frost Isle', 'Snowcap', 'Winter Isle', 'Ice Isle', 'Cold Harbour', 'White Isle'],
   port: ['The Foreign Port', 'Far Harbour', 'Spice Port', 'Silk Harbour', 'Amber Port', 'Copper Harbour'],
@@ -111,14 +115,18 @@ export const HOME_NAME = 'Home';
 
 // ─────────────────────────────────────────────────────────── the making ──
 
-/** How many islands each water holds beyond the promised ones, and how often one there is special. */
+/** The sea's geography (design 8.1, as the orchestrator revised it 2026-12-09): islands in clusters. */
 const PLAN = {
-  /** Home waters' second ring: islands, and the chance each is special. */
-  ring2: { islands: 5, special: 0.2 },
-  /** The middle sea: islands besides the four promised, and the chance each is special. */
-  middle: { islands: 22, special: 0.22 },
-  /** The far sea. */
-  far: { islands: 36, special: 0.32 },
+  /** About this share of all regions hold an island. */
+  share: 0.35,
+  /** Home's eight neighbours: this many islands (the three promised among them). */
+  homeRing: [4, 6] as [number, number],
+  /** Archipelagos: islands in one, by waters (the far sea's are smaller: lonelier islands far out). */
+  cluster: { home: [4, 9], middle: [5, 10], far: [3, 7] } as Record<Waters, [number, number]>,
+  /** Clusters' middles stand at least this many regions apart (Chebyshev), so open sea lies between. */
+  apart: 3,
+  /** The chance an island beyond the promised ones has a special bounty, by waters. */
+  special: { home: 0.25, middle: 0.3, far: 0.36 } as Record<Waters, number>,
 };
 /** Special bounties drawn for islands beyond the promised ones, by waters (weights). */
 const SPECIALS: Record<Waters, [Bounty, number][]> = {
@@ -138,72 +146,116 @@ function weighted(items: [Bounty, number][], r: number): Bounty {
   return items[items.length - 1]![0];
 }
 
-/** Regions of a ring band, in a seeded order. */
+/** Regions in a seeded order. */
 function shuffled(seed: number, tag: string, ids: RegionId[]): RegionId[] {
   return ids.map((id) => [id, rand(seed, tag, id)] as const).sort((a, b) => a[1] - b[1]).map(([id]) => id);
 }
 
+const chebyshev = (a: RegionId, b: RegionId): number => Math.max(Math.abs(gxOf(a) - gxOf(b)), Math.abs(gzOf(a) - gzOf(b)));
+
 /** The chart of an empire: pure, the same for a seed for ever (chartGen 1). */
 export function makeChart(seed: number): Chart {
   const bounty = new Map<RegionId, Bounty>();
+  /** Which archipelago each island belongs to. */
+  const clusterOf = new Map<RegionId, number>();
   const all: RegionId[] = [];
   for (let id = 0; id < SEA_REGIONS * SEA_REGIONS; id++) all.push(id);
   const ring = (id: RegionId): number => ringOf(id);
+  const free = (id: RegionId): boolean => !bounty.has(id);
   bounty.set(HOME, 'island');
+  clusterOf.set(HOME, 0);
 
-  // Home's eight neighbours, round the ring in order: three islands with a gap of at least one between.
+  // Home's archipelago: the three promised among home's eight neighbours, none two sharing a side, then
+  // one to three more neighbours, then a few in the second ring touching them.
   const round: [number, number][] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
   const gaps = [[2, 2, 4], [2, 4, 2], [4, 2, 2], [2, 3, 3], [3, 2, 3], [3, 3, 2]][Math.floor(rand(seed, 'gaps') * 6)]!;
   const start = Math.floor(rand(seed, 'start') * 8);
   const three: Bounty[] = shuffledBounties(seed, ['forest', 'shoals', 'plain']);
   for (let k = 0, at = start; k < 3; at += gaps[k]!, k++) {
     const [dx, dz] = round[at % 8]!;
-    bounty.set(regionId(MID + dx, MID + dz), three[k]!);
+    const id = regionId(MID + dx, MID + dz);
+    bounty.set(id, three[k]!);
+    clusterOf.set(id, 0);
+  }
+  const homeMore = randInt(PLAN.homeRing[0], PLAN.homeRing[1], seed, 'homeRing') - 3;
+  for (const id of shuffled(seed, 'ring1', all.filter((r) => ring(r) === 1 && free(r))).slice(0, homeMore)) {
+    // Plain islands: the three promised are the only specials beside home.
+    bounty.set(id, 'island');
+    clusterOf.set(id, 0);
+  }
+  const homeOuter = randInt(1, 3, seed, 'homeOuter');
+  for (const id of shuffled(seed, 'ring2', all.filter((r) => ring(r) === 2 && neighbours(r).some((n) => clusterOf.get(n) === 0 && n !== HOME))).slice(0, homeOuter)) {
+    bounty.set(id, rand(seed, 'special', id) < PLAN.special.home ? weighted(SPECIALS.home, rand(seed, 'kind', id)) : 'island');
+    clusterOf.set(id, 0);
   }
 
-  // Home waters' second ring.
-  const ring2 = shuffled(seed, 'ring2', all.filter((id) => ring(id) === 2));
-  for (const id of ring2.slice(0, PLAN.ring2.islands)) bounty.set(id, rand(seed, 'special', id) < PLAN.ring2.special ? weighted(SPECIALS.home, rand(seed, 'kind', id)) : 'island');
+  // Archipelagos over the rest of the sea, their middles apart, each grown from its middle into
+  // neighbouring regions that touch no other archipelago (open sea, skerries only, lies between).
+  const target = Math.round(PLAN.share * all.length);
+  const middles: RegionId[] = [HOME];
+  let next = 1;
+  for (const c of shuffled(seed, 'middles', all.filter((r) => ring(r) >= 3))) {
+    if (bounty.size >= target) break;
+    if (middles.some((m) => chebyshev(m, c) < PLAN.apart)) continue;
+    if (neighbours(c).some((n) => clusterOf.has(n))) continue;
+    const w = watersOfRing(ring(c));
+    const want = randInt(PLAN.cluster[w][0], PLAN.cluster[w][1], seed, 'clusterSize', c);
+    const n = next++;
+    middles.push(c);
+    const members: RegionId[] = [c];
+    clusterOf.set(c, n);
+    bounty.set(c, 'island');
+    for (let tries = 0; members.length < want && tries < want * 12; tries++) {
+      const from = members[Math.floor(rand(seed, 'grow', c, tries) * members.length)]!;
+      const around = neighbours(from).filter((r) => free(r) && ring(r) >= 3 && neighbours(r).every((x) => !clusterOf.has(x) || clusterOf.get(x) === n));
+      if (!around.length) continue;
+      const pickR = around[Math.floor(rand(seed, 'growTo', c, tries) * around.length)]!;
+      members.push(pickR);
+      clusterOf.set(pickR, n);
+      bounty.set(pickR, 'island');
+    }
+  }
 
-  // The middle sea: first the promised four (the nest in the outer two rings of it), then the rest.
-  const middle = shuffled(seed, 'middle', all.filter((id) => ring(id) >= 3 && ring(id) <= 6));
-  const free = (id: RegionId): boolean => !bounty.has(id);
+  // Short of the share still: the archipelagos grow on, a region at a time each in turn, never touching another.
+  for (let pass = 0; bounty.size < target && pass < 40; pass++) {
+    let grew = false;
+    for (let n = 1; n < next && bounty.size < target; n++) {
+      const members = all.filter((r) => clusterOf.get(r) === n);
+      const around = [...new Set(members.flatMap((m) => neighbours(m)))].filter((r) => free(r) && ring(r) >= 3 && neighbours(r).every((x) => !clusterOf.has(x) || clusterOf.get(x) === n));
+      if (!around.length) continue;
+      const r = around[Math.floor(rand(seed, 'more', n, pass) * around.length)]!;
+      clusterOf.set(r, n);
+      bounty.set(r, 'island');
+      grew = true;
+    }
+    if (!grew) break;
+  }
+
+  // The middle sea's promises, on islands already there: a nest in its outer rings (none in home waters
+  // nor nearer), then a port, a marble quarry and old ruins.
+  const middleIslands = shuffled(seed, 'middle', all.filter((r) => ring(r) >= 3 && ring(r) <= 6 && bounty.get(r) === 'island'));
   const promise = (b: Bounty, rings: number[]): void => {
-    const id = middle.find((r) => free(r) && rings.includes(ring(r)) && neighbours(r).every(free));
+    const id = middleIslands.find((r) => bounty.get(r) === 'island' && rings.includes(ring(r)));
     if (id !== undefined) bounty.set(id, b);
   };
   promise('nest', [5, 6]);
   promise('port', [3, 4, 5]);
   promise('marble', [3, 4, 5, 6]);
   promise('ruins', [3, 4, 5, 6]);
-  let placed = 0;
-  for (const id of middle) {
-    if (placed >= PLAN.middle.islands) break;
-    if (!free(id)) continue;
-    const b = rand(seed, 'special', id) < PLAN.middle.special ? weighted(SPECIALS.middle, rand(seed, 'kind', id)) : 'island';
-    bounty.set(id, b);
-    placed++;
+  // The rest: about a third special. Raiders' nests only in the far sea.
+  for (const id of all) {
+    if (bounty.get(id) !== 'island' || ring(id) < 3) continue;
+    const w = watersOfRing(ring(id));
+    if (rand(seed, 'special', id) < PLAN.special[w]) bounty.set(id, weighted(SPECIALS[w], rand(seed, 'kind', id)));
   }
 
-  // The far sea: no two islands in neighbouring regions; a nest there never nearer home than the middle sea's.
-  const far = shuffled(seed, 'far', all.filter((id) => ring(id) >= 7));
-  placed = 0;
-  for (const id of far) {
-    if (placed >= PLAN.far.islands) break;
-    if (neighbours(id).some((n) => ring(n) >= 7 && bounty.has(n))) continue;
-    const b = rand(seed, 'special', id) < PLAN.far.special ? weighted(SPECIALS.far, rand(seed, 'kind', id)) : 'island';
-    bounty.set(id, b);
-    placed++;
-  }
-
-  // Names, each bounty's list in a seeded order; then seeds that suit each bounty.
+  // Names, each bounty's list in a seeded order, nearest home first (the promised names on the promised islands).
   const used = new Map<Bounty, number>();
   const order = new Map<Bounty, string[]>();
   const nameFor = (b: Bounty): string => {
     let list = order.get(b);
     if (!list) {
       const names = ISLAND_NAMES[b];
-      // The first name of a special list is its promised one ("The Forest"): it goes to the nearest.
       const head = b === 'island' || b === 'skerry' ? [] : [names[0]!];
       const rest = names.slice(head.length).map((n) => [n, rand(seed, 'name', b, n)] as const).sort((a, z) => a[1] - z[1]).map(([n]) => n);
       list = [...head, ...rest];
@@ -213,15 +265,44 @@ export function makeChart(seed: number): Chart {
     used.set(b, n + 1);
     return list[n % list.length]!;
   };
-  // Names go nearest home first, so the promised names land on the promised islands.
   const byNearness = [...all].sort((a, b) => ring(a) - ring(b) || rand(seed, 'near', a) - rand(seed, 'near', b));
   const names = new Map<RegionId, string>();
   for (const id of byNearness) names.set(id, id === HOME ? HOME_NAME : nameFor(bounty.get(id) ?? 'skerry'));
 
+  // Where each island sits: its size, its middle leaning toward the rest of its archipelago, islets.
+  const lean = (id: RegionId): [number, number] => {
+    const c = clusterOf.get(id);
+    let sx = 0, sz = 0, n = 0;
+    for (const r of neighbours(id)) {
+      if (clusterOf.get(r) !== c) continue;
+      sx += gxOf(r) - gxOf(id);
+      sz += gzOf(r) - gzOf(id);
+      n++;
+    }
+    const len = Math.hypot(sx, sz);
+    return n && len > 0 ? [sx / len, sz / len] : [0, 0];
+  };
+  const layout = (id: RegionId, b: Bounty): ChartRegion['land'] => {
+    if (id === HOME || b === 'skerry') return undefined;
+    // Specials need room to show what they are; a port room for its town.
+    const lo = b === 'port' ? 0.95 : b === 'island' ? 0.2 : 0.62;
+    const r = rand(seed, 'size', id);
+    const scale = lo + (1.12 - lo) * Math.sqrt(r);
+    const islets = b === 'island' && scale < 0.75 && rand(seed, 'islets', id) < 0.55 ? randInt(2, 3, seed, 'isletN', id) : 1;
+    // The middle may wander as far as the land still clears the channels (the land spans about 34 × scale).
+    const room = Math.max(0, (REGION - 2 * (CHANNEL + 2)) / 2 - (islets > 1 ? 14 : 17) * scale);
+    const [lx, lz] = lean(id);
+    const wx = (rand(seed, 'wx', id) * 2 - 1) * 0.6 + lx * 0.7;
+    const wz = (rand(seed, 'wz', id) * 2 - 1) * 0.6 + lz * 0.7;
+    const clamp = (v: number): number => Math.max(-1, Math.min(1, v));
+    return { cx: REGION / 2 + clamp(wx) * room, cz: REGION / 2 + clamp(wz) * room, scale, islets };
+  };
+
   const regions: ChartRegion[] = all.map((id) => {
     const b = bounty.get(id) ?? 'skerry';
     const base = hash(seed, 'region', id) | 0;
-    return { id, bounty: b, seed: landSeed(b, base, id === HOME), waters: watersOfRing(ring(id)), ring: ring(id), name: names.get(id)! };
+    const land = layout(id, b);
+    return { id, bounty: b, seed: landSeed(b, base, id === HOME), waters: watersOfRing(ring(id)), ring: ring(id), name: names.get(id)!, ...(land ? { land } : {}) };
   });
   return { seed, gen: 1, regions };
 }
@@ -240,7 +321,7 @@ export const LAND: Readonly<Record<Bounty, { want: LandWant; shape: LandShape }>
   ruins: { want: 'rolling', shape: 'as-generated' },
   snow: { want: 'high', shape: 'as-generated' },
   port: { want: 'coast', shape: 'as-generated' },
-  nest: { want: 'rolling', shape: 'as-generated' },
+  nest: { want: 'rolling', shape: 'plain' },
   skerry: { want: 'any', shape: 'as-generated' },
 };
 
@@ -260,7 +341,8 @@ function landSeed(b: Bounty, base: number, home: boolean): number {
 /** A region's land alone, as the chart makes it (cheap: no town is grown). */
 export function regionLand(chart: Chart, id: RegionId): Terrain {
   const region = chart.regions[id]!;
-  return region.bounty === 'skerry' ? skerryLand(region.seed) : empireLand(LAND[region.bounty].shape, region.seed);
+  if (region.bounty === 'skerry') return skerryLand(region.seed);
+  return empireLand(LAND[region.bounty].shape, region.seed, region.land);
 }
 
 /** A region as the chart makes it, before the player has touched it: its land (channels deep water), and its world (trees, a pier, ruins…). */
