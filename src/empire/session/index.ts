@@ -42,8 +42,11 @@ export { empireAsk, type EmpireAsk } from './mode';
 /** The running empire, as everybody else sees it (CONTRACTS 3.2). */
 export interface EmpireSession {
   readonly empire: Empire;
-  /** Moves the focus to another region now. False while empire.mayLeave() is false. */
-  focus(id: RegionId): boolean;
+  /**
+   * Moves the focus to another region now. False while empire.mayLeave() is false, and while somebody else
+   * holds the focus (holdFocus): only `by`, the holder, moves it then.
+   */
+  focus(id: RegionId, by?: string): boolean;
   /** Sea position ⇄ render space (columns from the focus region's corner). */
   toRender(p: SeaPos): [x: number, z: number];
   toSea(x: number, z: number): SeaPos;
@@ -54,8 +57,8 @@ export interface EmpireSession {
   /** The builder's camera is the player's again, or held by somebody (a job, the helm, a glide). */
   holdCamera(by: string | null): void;
   /**
-   * The focus is moved by somebody else for now (fly mode: by its flying eye only, never by the far-off eye of
-   * its dolly zoom), or follows the player again (null).
+   * The focus is moved by `by` alone for now (fly mode: by its flying eye only, never by the far-off eye of its
+   * dolly zoom, nor by a ship sailing herself), or follows the player again (null).
    */
   holdFocus(by: string | null): void;
   save(): void;
@@ -353,9 +356,10 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
 
   const session: SessionDriver = {
     empire,
-    focus(id) {
+    focus(id, by) {
       const from = empire.state.at;
       if (id === from) return true;
+      if (focusHeldBy !== null && by !== focusHeldBy) return false;
       if (id < 0 || id >= chart.regions.length || !empire.mayLeave()) return false;
       const t0 = performance.now();
       // The region left keeps what it is now; the one coming is opened on its plans (worked out now if they are not yet).

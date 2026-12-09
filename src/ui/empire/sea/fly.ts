@@ -21,6 +21,7 @@ import { createSolidMap, type SolidMap } from '@/fly/solid';
 import type { CameraPose, TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import type { ShapePlan } from '@/resolve/plan';
+import { t } from '@/i18n';
 import type { FlySea } from '../../fly';
 
 /** How high over the sea the eye may go (world units): the tallest towers are some 30 up. */
@@ -163,7 +164,7 @@ export function createFlySea(session: SessionDriver, view: TownView, shape: () =
       const c = cornerOf(id);
       const lx = p.sx - c.sx, lz = p.sz - c.sz;
       // Past the channel's far side, so it cannot flutter.
-      if (lx >= CHANNEL && lz >= CHANNEL && lx <= REGION - CHANNEL && lz <= REGION - CHANNEL) session.focus(id);
+      if (lx >= CHANNEL && lz >= CHANNEL && lx <= REGION - CHANNEL && lz <= REGION - CHANNEL) session.focus(id, 'fly');
     },
     phase(p) {
       session.holdFocus(p === 'off' ? null : 'fly');
@@ -175,12 +176,13 @@ export function createFlySea(session: SessionDriver, view: TownView, shape: () =
       const least = flatStart(aspect) * 1.02;
       return cam.zoom < least ? { ...cam, zoom: least } : cam;
     },
+    note: () => (session.empire.mayLeave() ? null : t('Raiders! You stay over this island until the raid is over')),
     landed() {
       // Landed over another region (and perhaps drawn back too far for the focus to follow the camera by itself):
       // the tray, the coins and everything else are that island's at once.
       const c = view.getCamera();
       const id = regionAt(session.toSea(c.target[0], c.target[2]));
-      if (id !== null && id !== state().at && session.empire.mayLeave()) session.focus(id);
+      if (id !== null && id !== state().at && session.empire.mayLeave()) session.focus(id, 'fly');
     },
     landing(eye) {
       const s = state();

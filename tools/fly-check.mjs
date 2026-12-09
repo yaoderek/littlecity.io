@@ -405,14 +405,24 @@ const scenarios = {
       await page.context().close();
     }
     {
-      const { page, errors } = await open(`${HOME_Q}&raid=now`);
-      await page.waitForFunction(() => window.__lc.empire.raid.on, null, { timeout: 30000 }).catch(() => fail('raid', 'no raid began'));
+      const { page, errors } = await open(`${TOWN_Q}&raid=now`);
+      // A raid sighted now (a new town is too small for one to come by itself): the player may not leave it.
+      await page.evaluate(() => {
+        try {
+          window.__lc.raids.summon({ at: null, kind: 'landing' });
+        } catch {
+          // (the picture of one is not needed)
+        }
+        if (window.__lc.empire.mayLeave()) window.__lc.empire.raid.begun();
+      });
+      if (await page.evaluate(() => window.__lc.empire.mayLeave())) fail('raid', 'no raid began');
       const at = await page.evaluate(() => window.__lc.empire.state.at);
       await takeOff(page, 'raid');
       await maxSpeed(page);
       await place(page, 12 * 48 + 24, 6, 12 * 48 + 24, 90, 0);
       const seen = await hold(page, ['KeyW'], 'raid-west', 8000);
       if (seen.some((r) => r.at !== at)) fail('raid', 'the focus left the island in a raid');
+      if (!(await page.evaluate(() => document.querySelector('[data-ui="fly-note"]')?.hidden === false))) fail('raid', 'nothing says why the eye stays over the island');
       await land(page, 'raid');
       errorsOf('raid', errors);
       await page.context().close();

@@ -132,6 +132,8 @@ export interface FlySea {
   landing(eye: readonly [number, number, number]): [number, number, number];
   /** The builder's view is back (set to where it landed): the focus becomes the region it is over. */
   landed(): void;
+  /** A line to show while flying (in a raid: why the eye stays over the island), or null. */
+  note(): string | null;
 }
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -201,6 +203,14 @@ export function createFly(host: FlyHost): FlyMode {
   const stick = el('div', { class: 'lc-fly-stick', attrs: { 'data-ui': 'fly-stick', 'aria-hidden': 'true' } }, [knob]);
   const lookHint = el('div', { class: 'lc-card lc-fly-look', text: said.look, attrs: { 'data-ui': 'fly-look' } });
   const layer = el('div', { class: 'lc-fly', attrs: { 'data-ui': 'fly-layer', hidden: '' } }, touch ? [stick, lookHint, land] : [hint]);
+  /** Empire: the sea's line while flying (made the first time there is one). */
+  let note: HTMLElement | null = null;
+  const showNote = (line: string | null): void => {
+    if (!line && !note) return;
+    note ??= layer.appendChild(el('div', { class: 'lc-card lc-fly-note', attrs: { 'data-ui': 'fly-note' } }));
+    if (note.textContent !== (line ?? '')) note.textContent = line ?? '';
+    note.hidden = !line;
+  };
 
   /** Empire's sea is open: the eye flies over all of it. */
   const seaOn = (): boolean => sea !== null && sea.open();
@@ -463,6 +473,7 @@ export function createFly(host: FlyHost): FlyMode {
       locked = false;
       document.exitPointerLock();
     }
+    showNote(null);
     setPhase('off');
   };
 
@@ -579,6 +590,7 @@ export function createFly(host: FlyHost): FlyMode {
           sea.follow(flight.eye);
           resync();
         }
+        showNote(sea && seaOn() ? sea.note() : null);
         // A phone has no room for a narrow lens (a flight begun zoomed in), and may be turned over.
         if (touch) fov += (lens() - fov) * (1 - Math.exp(-LENS_RATE * Math.min(dt, 0.1)));
         show({ eye: flight.eye, yaw: flight.yaw, pitch: flight.pitch, fov });
@@ -614,7 +626,10 @@ export function createFly(host: FlyHost): FlyMode {
       onLockChange();
     },
     setSea(s) {
+      // (The old sea lets go of the focus; a new one takes it if fly mode is on.)
+      if (sea && phase !== 'off') sea.phase('off');
       sea = s;
+      if (sea && phase !== 'off') sea.phase(phase);
       corner = null;
       resync();
       if (!s && flight) {
