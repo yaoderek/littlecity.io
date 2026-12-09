@@ -229,6 +229,7 @@ export function createEmpireUi(o: {
   };
   // ── the sea's safe area (SeaView.setSafeArea): what the interface covers at the top and the bottom ──
   let safeWas = '';
+  let cardWas = false;
   let safeIn = 0;
   const fitSafe = (): void => {
     const sea = o.sea?.();
@@ -237,7 +238,8 @@ export function createEmpireUi(o: {
     if (c.height <= 0) return;
     let top = 0;
     let bottom = 0;
-    const parts = [hud.el, tray?.el, ...root.querySelectorAll<HTMLElement>(':scope > .lc-corner, :scope > .lc-tip, :scope > .lc-keys')];
+    // (The chart's island card too: the compass rose stood under it on a phone.)
+    const parts = [hud.el, tray?.el, ...root.querySelectorAll<HTMLElement>(':scope > .lc-corner, :scope > .lc-tip, :scope > .lc-keys, .lc-sea-card:not([hidden])')];
     for (const e of parts) {
       if (!e) continue;
       const r = e.getBoundingClientRect();
@@ -378,6 +380,12 @@ export function createEmpireUi(o: {
     frame() {
       hud.show();
       watchSettled();
+      // The chart's card opening or closing moves the compass rose clear of it in the same frame.
+      const card = !!root?.querySelector('.lc-sea-card:not([hidden])');
+      if (card !== cardWas) {
+        cardWas = card;
+        fitSafe();
+      }
       // The layout can move without a resize (a line under the coins, the phone's tray): looked at twice a second.
       if (++safeIn >= 30) {
         safeIn = 0;

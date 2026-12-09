@@ -314,37 +314,79 @@ function chartLayer(size: number, start: ChartWindow | null): ChartLayer {
       h.textAlign = 'center';
       h.textBaseline = 'top';
       const font = Math.round(k * (far ? 12 : 4.6));
-      const items: [string, number, number, boolean, number][] = [];
+      // [name, x, y under the island, yours, rank, y over the island, the island's left and right edges and middle (pixels)]
+      const items: [string, number, number, boolean, number, number, number, number, number][] = [];
+      // Every inked island's land, a box each (pixels): a name is never written across an island.
+      const lands: [number, number, number, number][] = [];
+      for (const r of chart.regions) {
+        const cols = land.get(r.id);
+        if (!r.inked || !cols || !cols.length) continue;
+        const gx = r.id % SEA_REGIONS, gz = Math.floor(r.id / SEA_REGIONS);
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (const [x, z] of cols) {
+          x0 = Math.min(x0, x);
+          z0 = Math.min(z0, z);
+          x1 = Math.max(x1, x + 1);
+          z1 = Math.max(z1, z + 1);
+        }
+        lands.push([px(gx * REGION + x0), px(gz * REGION + z0), px(gx * REGION + x1), px(gz * REGION + z1)]);
+      }
       for (const r of chart.regions) {
         if (!r.inked || !r.name || r.bounty === 'skerry' || (far && !namedFar(r))) continue;
         const gx = r.id % SEA_REGIONS, gz = Math.floor(r.id / SEA_REGIONS);
         const cols = land.get(r.id);
-        let maxZ = 30, sx = 24;
+        let maxZ = 30, minZ = 18, sx = 24, minX = 18, maxX = 30;
         if (cols && cols.length) {
           maxZ = Math.max(...cols.map(([, z]) => z));
+          minZ = Math.min(...cols.map(([, z]) => z));
+          minX = Math.min(...cols.map(([x]) => x));
+          maxX = Math.max(...cols.map(([x]) => x));
           sx = cols.reduce((a, [x]) => a + x, 0) / cols.length;
         }
-        // Under the island, free to run over the channel into the next region.
+        // Under the island (or, where that would cross land or another name, over it).
         const rank = r.yours ? 0 : r.bounty !== 'island' ? 1 : 2;
-        items.push([t(r.name), px(gx * REGION + sx), px(gz * REGION + maxZ + (far ? 3 : 2.4)), r.yours, rank]);
+        items.push([t(r.name), px(gx * REGION + sx), px(gz * REGION + maxZ + (far ? 3 : 2.4)), r.yours, rank, px(gz * REGION + minZ - (far ? 2 : 1.6)), px(gx * REGION + minX - 1.5), px(gx * REGION + maxX + 2.5), px(gz * REGION + (minZ + maxZ) / 2)]);
       }
-      // Most important first; a name that would cross one already lettered is left out.
+      // Most important first. A name never runs wider than about an island and a half (a long one, German on a
+      // phone, is set smaller), never crosses an island or a name already lettered: under its island, else over
+      // it, else left out. (They lay across the islands below them and ran off a phone's screen.)
       items.sort((a, b) => a[4] - b[4]);
       const placed: [number, number, number, number][] = [];
+      const sizes: number[] = [];
+      const widest = REGION * (far ? 1.35 : 0.9) * k;
+      const hits = (b: [number, number, number, number], list: [number, number, number, number][]): boolean => list.some((p) => p[0] < b[2] && b[0] < p[2] && p[1] < b[3] && b[1] < p[3]);
       for (let i = 0; i < items.length; i++) {
-        const [name, x, y, yours] = items[i]!;
+        const [name, x, under, yours, , over, left, right, mid] = items[i]!;
         h.font = `italic ${yours ? 700 : 500} ${font}px Georgia, 'Times New Roman', serif`;
-        const w = h.measureText(name).width + font * (yours ? 1.6 : 0.6);
-        const box: [number, number, number, number] = [x - w / 2, y - font * 0.2, x + w / 2, y + font * 1.35];
-        if (placed.some((p) => p[0] < box[2] && box[0] < p[2] && p[1] < box[3] && box[1] < p[3])) {
+        const full = h.measureText(name).width + font * (yours ? 1.6 : 0.6);
+        const f = full > widest ? Math.max(Math.round(font * 0.6), Math.floor((font * widest) / full)) : font;
+        const w = (full * f) / font;
+        let chosen: [number, number, number, number] | null = null;
+        // Under, over, then beside it to the right (not the left: there, at the known sea's west edge, it ran
+        // off the screen of a phone drawn right back).
+        void left;
+        for (const [cx, y] of [[x, under], [x, over - f * 1.35], [right + w / 2, mid - f * 0.6]] as const) {
+          const box: [number, number, number, number] = [cx - w / 2, y - f * 0.2, cx + w / 2, y + f * 1.35];
+          if (hits(box, placed) || hits(box, lands)) continue;
+          chosen = box;
+          items[i]![1] = cx;
+          items[i]![2] = y;
+          break;
+        }
+        // An island of yours always has its name, under it as ever, whatever it crosses.
+        if (!chosen && yours) chosen = [x - w / 2, under - f * 0.2, x + w / 2, under + f * 1.35];
+        if (!chosen) {
           items.splice(i--, 1);
           continue;
         }
-        placed.push(box);
+        placed.push(chosen);
+        sizes.push(f);
       }
       // The halo first (green), then the letters (red), so a name never loses a letter to its neighbour's halo.
       for (const pass of ['halo', 'ink'] as const) {
-        for (const [name, x, y, yours] of items) {
+        for (let i = 0; i < items.length; i++) {
+          const [name, x, y, yours] = items[i]!;
+          const font = sizes[i]!;
           h.font = `italic ${yours ? 700 : 500} ${font}px Georgia, 'Times New Roman', serif`;
           if (pass === 'halo') {
             h.lineWidth = font * 0.32;
