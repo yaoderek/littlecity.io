@@ -116,6 +116,8 @@
 @media (pointer: coarse), (max-width: 640px) {
   .lc-empire .lc-row { scroll-snap-type: x mandatory; }
   .lc-empire .lc-row:not(.lc-row-more) { -webkit-mask-image: none; mask-image: none; }
+  /* Before the Flag the tray has one drawer, after it two: a lone tab stretched across the whole tray like a title. */
+  .lc-empire .lc-tab { max-width: 34%; }
 }
 
 /* The length note over the stepper never runs off the screen: a long one (German, Japanese on a phone) wraps. */

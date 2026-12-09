@@ -21,9 +21,10 @@ const WORDS_MS = 3400;
 /** "Hamlet!" and the line under it, floating over the middle of the town. */
 export function rankWords(layer: HTMLElement, rank: Rank): HTMLElement {
   const node = el('div', { class: 'lc-unlock lc-rank-words', attrs: { 'data-ui': 'rank-words', 'data-rank': String(rank), role: 'status' } }, [
-    // Landing is the founding: the settlers' cog is already here, and its crew carry the crates ashore.
+    // Landing is the founding: the settlers' cog is already here, and its crew carry the crates ashore. That is
+    // said by the line under the coins until the crates open (index.ts): said here too, it was on screen twice.
     el('strong', { text: rank === 0 ? t('Your town is founded!') : t('{rank}!', { rank: rankName(rank) }) }),
-    el('span', { text: rank === 0 ? t('The settlers are carrying their crates ashore') : t('The gift ship is on its way') }),
+    ...(rank === 0 ? [] : [el('span', { text: t('The gift ship is on its way') })]),
   ]);
   node.addEventListener('animationend', () => node.remove());
   window.setTimeout(() => node.remove(), WORDS_MS + 400);
