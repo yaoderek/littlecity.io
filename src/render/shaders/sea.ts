@@ -169,7 +169,9 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   }
 #endif
   if (uSeasonOn > 0.5) c = seasonWater(c, sd, riv, pat == 11 && vW.y > uSeaY + 0.05, pen);
-  c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd));
+  // (Nothing stands in a channel; there each region's grounding picture runs out at its own edge, and
+  // the two would draw a band where they meet.)
+  c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd) * smoothstep(1.5, 2.6, dch));
   // Regions not inked lie in mist: the water pales into the paper, in slow drifting banks.
   {
     float inked = texture(tInked, sea / 1200.0).r;
