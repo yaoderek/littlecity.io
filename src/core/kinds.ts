@@ -1,4 +1,5 @@
 // FROZEN CONTRACT (Stage 0). Do not edit; see docs/swarm/CONTRACTS.md.
+// Empire (2026-12-09): the pieces owner added `cannon`, `flag` and `empireOnly` (docs/empire/CONTRACTS.md).
 //
 // The one table every kind-specific behaviour reads (design sections 5 to 7).
 
@@ -17,7 +18,9 @@ export type Kind =
   | 'fountain'
   | 'stall'
   | 'fence'
-  | 'wall';
+  | 'wall'
+  | 'cannon'
+  | 'flag'; // Empire's own (empireOnly): never in Free build
 /** What is stored in the save: a kind, or 'auto' ("decide for me"). */
 export type PlacedKind = Kind | 'auto';
 export type FloorKind = 'path' | 'plaza' | 'garden' | 'field';
@@ -55,6 +58,12 @@ export interface KindInfo {
   variedColor: boolean;
   /** Which palette ramp its colour index selects from (src/style/palette.ts). */
   ramp: 'wall' | 'stone' | 'wood' | 'none';
+  /**
+   * A piece of Empire only (design section 7): never on Free build's tray, never in its share code
+   * (whose kind field has no room), never chosen by the town maker or a random edit. Left out of
+   * ALL_KINDS; listed in EMPIRE_KINDS.
+   */
+  empireOnly: boolean;
 }
 
 const base: KindInfo = {
@@ -68,6 +77,7 @@ const base: KindInfo = {
   keepsFloor: false,
   variedColor: false,
   ramp: 'none',
+  empireOnly: false,
 };
 
 export const KINDS: Record<Kind, KindInfo> = {
@@ -85,6 +95,9 @@ export const KINDS: Record<Kind, KindInfo> = {
   stall: { ...base, needsWalkableTop: true, keepsFloor: true },
   fence: { ...base, merge: 'run', needsWalkableTop: true, keepsFloor: true },
   wall: { ...base, merge: 'run', needsWalkableTop: true, keepsFloor: true, ramp: 'stone' },
+  // Empire's two (design 7): each stands alone on a walkable top, like a stall, and keeps the floor under it.
+  cannon: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
+  flag: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
 };
 
 /** The same facts for an unresolved Auto block: solid, a building block, varied colour. */
@@ -94,7 +107,20 @@ export function placedInfo(kind: PlacedKind): KindInfo {
   return kind === 'auto' ? AUTO_INFO : KINDS[kind];
 }
 
-export const ALL_KINDS = Object.keys(KINDS) as Kind[];
+/**
+ * Free build's kinds, in the kind table's order (the fourteen of Stage 0). Everything that walks
+ * this (the tray, the town maker, random edits, the codecs' tests, hashes and codes) sees exactly
+ * what it always saw. Empire's own kinds are EMPIRE_KINDS; EVERY_KIND is both, Empire's last.
+ */
+export const ALL_KINDS = (Object.keys(KINDS) as Kind[]).filter((k) => !KINDS[k].empireOnly);
+/** Empire's own kinds (design 7): Cannon and Flag. */
+export const EMPIRE_KINDS = (Object.keys(KINDS) as Kind[]).filter((k) => KINDS[k].empireOnly);
+/** Every kind: Free build's, then Empire's. Codes made from it keep Free build's codes as they were. */
+export const EVERY_KIND: readonly Kind[] = [...ALL_KINDS, ...EMPIRE_KINDS];
+/** A kind of Empire only (never on Free build's tray or in its share code). */
+export function isEmpireKind(kind: PlacedKind | string): boolean {
+  return kind === 'cannon' || kind === 'flag';
+}
 /** The kinds Auto can become, in Change-tool order (Auto → these → Auto). */
 export const AUTO_KINDS: readonly Kind[] = ['house', 'tower', 'lighthouse', 'arch', 'dock'];
 export const FLOOR_KINDS: readonly FloorKind[] = ['path', 'plaza', 'garden', 'field'];

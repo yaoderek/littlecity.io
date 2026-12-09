@@ -46,6 +46,10 @@ const CATCH: Record<Kind, number> = {
   pillar: 0.02,
   wall: 0.02,
   fountain: 0,
+  // EMPIRE-REQUEST(pieces): Empire's two kinds (never in a Free build town). A cannon's carriage is
+  // oak and smoulders; a Flag never burns or breaks (design 7: an island is settled while one stands).
+  cannon: 0.3,
+  flag: 0,
 };
 /** Kinds that only ever scorch. */
 const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain']);
@@ -188,6 +192,8 @@ export function createMischiefEngine(seed: number): MischiefEngine {
   /** The step each block was last hurt at. */
   const hitAt = new Map<CellKey, number>();
   const worsen = (cell: CellKey, cause: DamageCause, stage: DamageStage, settle = false, fall = 0): boolean => {
+    // EMPIRE-REQUEST(pieces): a Flag takes no damage (design 7). Free build has none.
+    if (kindOf(cell) === 'flag') return false;
     hitAt.set(cell, tick);
     const now = ruinOf(cell);
     const cur = ruinStage(now);

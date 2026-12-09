@@ -9,7 +9,7 @@
 
 import type { CellKey } from '@/core/grid';
 import type { PurseState } from './api';
-import { HOUR_MS, PURSE_HOURS, PURSE_HOURS_MAX, PURSE_HOURS_PER_WAREHOUSE, PURSE_START } from './tuning';
+import { HOUR_MS, PURSE } from './tuning';
 
 /** Coins in a purse at clock time `now`. */
 export function purseAmount(p: Readonly<PurseState>, now: number): number {
@@ -42,13 +42,13 @@ export function emptyPurse(p: PurseState, now: number): number {
 
 /** Hours a purse holds on a region with this many warehouses. */
 export function purseHours(warehouses: number): number {
-  return Math.min(PURSE_HOURS_MAX, PURSE_HOURS + PURSE_HOURS_PER_WAREHOUSE * warehouses);
+  return Math.min(PURSE.max, PURSE.hours + PURSE.perWarehouse * warehouses);
 }
 
 /** A new earner's purse: a quarter full of its full rate's cap, so building one pays at once. */
 export function newPurse(key: string, fullRate: number, rate: number, hours: number, now: number, since: number): PurseState {
   const cap = fullRate * hours;
-  return { key, amount: cap * PURSE_START, t: now, rate, cap, since };
+  return { key, amount: cap * PURSE.start, t: now, rate, cap, since };
 }
 
 /** The purse of an earner that is gone: it stops filling and lies at `at` until collected. */

@@ -44,6 +44,8 @@ const pieceInfo = (): Partial<Record<PieceId, { label: string; hint: string; dra
   pillar: { label: t('Pillar'), hint: t('Pillar'), drawer: 'build', order: 7 },
   stairs: { label: t('Stairs'), hint: t('Stairs'), drawer: 'build', order: 8 },
   windmill: { label: t('Mill'), hint: t('Windmill'), drawer: 'build', order: 9 },
+  cannon: { label: t('Cannon'), hint: t('Cannon: fires on raiders’ ships, on a tower, a wall top or the shore'), drawer: 'build', order: 10 }, // Empire only (pieces owner)
+  flag: { label: t('Flag'), hint: t('Flag: plant it to make an island yours'), drawer: 'build', order: 11 }, // Empire only (pieces owner)
   path: { label: t('Path'), hint: t('Path'), drawer: 'ground', order: 0 },
   plaza: { label: t('Plaza'), hint: t('Plaza'), drawer: 'ground', order: 1 },
   field: { label: t('Field'), hint: t('Playing field: its shape makes the court, and people come to play'), drawer: 'ground', order: 1.5 },

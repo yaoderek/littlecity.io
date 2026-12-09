@@ -304,9 +304,9 @@ and the crates open into the new pieces.
 | Landing | 0 | | Flag 1; Blocks 16 (buttons: Auto, House, Dock), Stairs 2, Path 30, Fence 10, Garden 6, Tree 4, Stall 1. A pier of three docks is already there (natural). |
 | Hamlet | 12 | a staffed stall | Fountain 1, Windmill 1, Plaza 12, Garden 10, Blocks 12. A boathouse now keeps a skiff (gate 2). |
 | Village | 35 | a chapel, a shop, a wheat field | Blocks 30 (new buttons: Tower, Arch, Light), Wall 12, Field 12. Lightning. Raids begin. |
-| Town | 80 | an inn, a quay, a town hall | Marble 12, Pillar 8, Cannon 2, Blocks 30. Raise, Dig, Level. Bombs. The tax collector. |
+| Town | 80 | an inn, a quay, a town hall | Flag 1 (the first colony), Marble 12, Pillar 8, Cannon 2, Blocks 30. Raise, Dig, Level. Bombs. The tax collector. |
 | City | 160 | a ship launched from your shipyard, a keep or a temple, a market cross | Flag 1, Marble 20, Blocks 40 |
-| Capital | 400 on all islands | three islands settled (home is one), a container port | Flag 2, the Big One |
+| Capital | 400 on all islands | four islands settled (home is one), a container port | Flag 2, the Big One |
 
 An empire begins with the player's first act: planting the Flag on the home
 island, with the settlers' cog lying at the pier. That founds the town; the
@@ -317,9 +317,20 @@ Light buttons only add control.)
 The needs of the next rank are always the first lines of "The town asks",
 with pictures of what the gift ship will bring.
 
-Pacing targets, checked by the simulator in section 12: Hamlet in 4–8
-minutes of play, Village by 25, Town by 70, City in 3–5 hours of play spread
-over at least two days of purses, Capital in one to two weeks.
+Pacing targets, checked by the simulator in section 12. **Coming back must
+beat grinding**: from Town rank on, most of a player's coins come from purses
+that filled while they were away, and a player who returns a few times a day
+reaches City in less play than one who sits through it.
+
+| Player | Hamlet | Village | Town | City | Capital |
+|---|---|---|---|---|---|
+| Three sittings a day (20, 25, 45 minutes) | 4–8 min | by 25 min | by 70 min, day 1 | day 2–4, in 2.5–5 h of play | day 7–14 |
+| One sitting a day (30 minutes) | 4–8 min | by 25 min | day 2–3 | day 5–9 | 3–5 weeks |
+| One long sitting, never away | 4–8 min | by 25 min | by 70 min | not before 6 h of play | — |
+
+A purse holds hours of its rate (6.2), never less than two. A trading ship
+earns back its keel in one and a half to three days of clock time. A bought
+Flag costs about a day of a City's income.
 
 ### 6.5 Time away
 
