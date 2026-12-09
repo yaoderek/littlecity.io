@@ -3,7 +3,7 @@ import { CELL_H, SEA_Y } from '@/core/grid';
 import { REGION, SEA_REGIONS } from '@/empire/api';
 import { clampPose, frameOf, seaClipReach, CAMERA_DISTANCE } from '../camera';
 import { eyeFrame, EYE_NEAR, SEA_EYE_FAR } from '../eyecam';
-import { chartAmount, chartZoom, inChannel, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab, ringOf, seaBounds, seaZoomMin, type DetailAsk } from './plan';
+import { chartAmount, chartZoom, inChannel, KNOWN_INSET, knownBounds, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab, ringOf, seaBounds, seaZoomMin, type DetailAsk } from './plan';
 
 const cost = { full: 400_000, masses: 65_000, lite: 3_000, outline: 2_800 };
 const ask = (id: number, dx: number, dz: number, extra: Partial<DetailAsk> = {}): DetailAsk => ({ id, offset: [dx * REGION, dz * REGION], cost, ...extra });
@@ -135,5 +135,22 @@ describe('the sea view: places', () => {
     expect(revealFront(4, 4)).toBe(Infinity);
     expect(revealFront(1, 0)).toBe(Infinity);
     expect(revealDistance([REGION, 0])).toBeLessThan(revealDistance([REGION * 2, REGION]));
+  });
+});
+
+describe('the sea view: how far the builder view pans', () => {
+  test('the middle of the view stays a third of a region inside the known sea, never at its outer corner', () => {
+    const home = 12 * SEA_REGIONS + 12;
+    const known = new Set([home - SEA_REGIONS - 1, home - SEA_REGIONS, home - SEA_REGIONS + 1, home - 1, home, home + 1, home + SEA_REGIONS - 1, home + SEA_REGIONS, home + SEA_REGIONS + 1]);
+    const origin: [number, number] = [-12 * REGION, -12 * REGION];
+    const b = knownBounds(origin, known, 1.6);
+    expect(b.x0).toBe(-REGION + KNOWN_INSET);
+    expect(b.z0).toBe(-REGION + KNOWN_INSET);
+    expect(b.x1).toBe(2 * REGION - KNOWN_INSET);
+    expect(b.z1).toBe(2 * REGION - KNOWN_INSET);
+    // One region known: still a box, round its middle.
+    const one = knownBounds(origin, new Set([home]), 1.6);
+    expect(one.x0).toBeLessThan(one.x1);
+    expect((one.x0 + one.x1) / 2).toBe(REGION / 2);
   });
 });
