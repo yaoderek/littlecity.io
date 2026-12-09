@@ -110,3 +110,39 @@ Every kind of isle is 섬, rocks are 바위.
 | Fish | 스프랫, 청어, 고등어, 가자미, 도미, 명태, 성대, 농어, 붕장어, 대구, 달고기, 큰넙치 |
 | Reel in / cast / float | 감다 / 던지다 / 찌 |
 | Mow / scythe / stook | 베다 / 낫 / 낟가리 |
+
+## Español (es)
+
+Neutral Spanish with `tú`, as the rest of the game. Piece names stay
+capitalised where the English capitalises them (Bloques, Bandera). A request
+for coins from an earner reads "{earner}: recoge {coins} monedas" so the
+earner's own article stays right.
+
+| English | Español |
+|---|---|
+| Empire / Free build | Imperio / Construcción libre |
+| Start an empire / Back to your empire | Empezar un imperio / Volver a tu imperio |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Campamento, Caserío, Aldea, Pueblo, Ciudad, Capital |
+| To become a {rank}: | Para ser {rank}: |
+| The town asks | El pueblo pide |
+| Powers | Poderes |
+| Coins | Monedas |
+| Blocks (the stock) | Bloques |
+| Flag / plant the Flag | Bandera / plantar la Bandera |
+| Cannon / man the cannon | Cañón / dispara el cañón tú mismo |
+| Raiders / longship / raid | saqueadores / barco vikingo / saqueo |
+| Gift ship | barco de regalos |
+| Settlers / crates | colonos / cajas |
+| Purse | bolsa |
+| Harbour chest | cofre del puerto |
+| Pier (the fisher's) / quay | embarcadero (de pescador) / muelle largo |
+| Cog / galleon / the slip / lay a keel | coca / galeón / la grada / poner la quilla |
+| Take the helm / sails furled, half, full | Tomar el timón / Velas recogidas, Media vela, A toda vela |
+| Skerry | escollo |
+| Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | Un bosque, Una llanura fértil, Bajos ricos, Cantera de mármol, Ruinas antiguas, Nieve todo el año, Un puerto extranjero, Un nido de saqueadores |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Isla, Islote, Cayo, Roca, Bajos, Banco |
+| Great / Little (pairs) | Isla … Mayor / Isla … Menor |
+| Home (the first island) | Hogar |
+| Fish | Espadín, Arenque, Caballa, Platija, Besugo, Abadejo, Bejel, Lubina, Congrio, Bacalao, Pez de San Pedro, Fletán |
+| Reel in / cast / float / line | recoger / lanzar / corcho / sedal |
+| Mow / scythe / stook | segar / guadaña / gavilla |
