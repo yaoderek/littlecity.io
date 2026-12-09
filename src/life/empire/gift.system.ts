@@ -347,11 +347,11 @@ function endFestival(st: State, g: Gift): void {
     p.party = false;
     if (!board) continue;
     const plan = board.plans.get(p);
-    // On to the step after the long wait: home.
-    if (plan?.chain === st.chain && plan.at === 0 && plan.steps.length > 1) {
-      plan.at = 1;
-      board.crowd.rethink(p);
-    } else if (plan?.chain === st.chain) board.drop(p);
+    // Cheering on the square (the plan is at its step home): on home now; still on the way: the errand ends.
+    if (plan?.chain === st.chain) {
+      if (plan.at >= 1) board.crowd.rethink(p);
+      else board.drop(p);
+    }
     board.unclaim(p);
   }
   f.watchers = [];
