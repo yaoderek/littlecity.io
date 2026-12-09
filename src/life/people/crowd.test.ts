@@ -69,16 +69,18 @@ describe('a day in the town', () => {
     const wasHome = new Map(crowd.people.map((p) => [p.id, p.home]));
     const out0 = crowd.outdoors();
     crowd.homeward = true;
-    step(20);
-    // Twenty seconds bring most of them in; the far ones of a town this size (the whole island built) are still on their way, hurrying.
-    expect(crowd.outdoors()).toBeLessThan(out0 * 0.5);
+    step(8);
+    // On their way, all of them home, running.
+    expect(crowd.outdoors()).toBeLessThan(out0);
     for (const p of crowd.people) if (p.visible && p.mode !== 'home' && p.mode !== 'gone') expect(p.goal?.kind ?? p.want?.kind).toBe('home');
-    let tookS = 20;
+    // Even the farthest of a town over the whole island are in within about twenty seconds.
+    let tookS = 8;
     while (crowd.outdoors() > 0 && tookS < 60) {
       step(0.5);
       tookS += 0.5;
     }
     expect(crowd.outdoors()).toBe(0);
+    expect(tookS).toBeLessThanOrEqual(22);
     expect(c.time.isDay).toBe(true);
     for (const p of crowd.people) if (p.mode === 'home') expect(p.home).toBe(wasHome.get(p.id));
     step(15);
