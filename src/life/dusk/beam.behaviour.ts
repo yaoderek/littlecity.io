@@ -15,6 +15,7 @@ import { TIME } from '@/style/time';
 import { defineBehaviour, type LifeContext, type Signals, type TimeSignal } from '../api';
 import { place } from '../motion/pose';
 import { partPhases } from '../signals';
+import { beamTargetOf } from './beam-target';
 
 /** How strongly the beam shows, 0–1: up over the first seconds of night, down over the first of dawn. */
 export function beamLevel(time: TimeSignal): number {
@@ -33,8 +34,10 @@ export function beamYaw(seconds: number, seed: number): number {
 
 const scratch: Mat4 = new Array<number>(16).fill(0);
 
-function turn(state: { shown: boolean }, signals: Signals, ctx: LifeContext, y: number | null): void {
-  const level = beamLevel(signals.time);
+function turn(state: { shown: boolean; held?: number }, signals: Signals, ctx: LifeContext, y: number | null): void {
+  // EMPIRE-REQUEST(town): held on a raid's sail (beam-target.ts): full strength, turning to it.
+  const target = beamTargetOf(ctx.stage);
+  const level = target ? 1 : beamLevel(signals.time);
   if (level <= 0) {
     if (state.shown) {
       state.shown = false;
@@ -45,7 +48,16 @@ function turn(state: { shown: boolean }, signals: Signals, ctx: LifeContext, y: 
   // Beam and pool share a seed: the lighthouse's structure, not the actor's own id.
   const seed = hash(ctx.shape.world.seed, 'lighthouse', (ctx.item as Actor).home ?? 0);
   const [x, by, z] = positionOf(ctx.instance.base);
-  place(x, y ?? by, z, beamYaw(signals.time.seconds, seed), 1, 1, 1, scratch);
+  let yaw = beamYaw(signals.time.seconds, seed);
+  if (target) {
+    // Swings round to it from wherever it was, then holds on it.
+    const want = Math.atan2(target.x - x, target.z - z);
+    const from = state.held ?? yaw;
+    const d = Math.atan2(Math.sin(want - from), Math.cos(want - from));
+    yaw = from + Math.sign(d) * Math.min(Math.abs(d), 0.04);
+    state.held = yaw;
+  } else state.held = undefined;
+  place(x, y ?? by, z, yaw, 1, 1, 1, scratch);
   ctx.instance.setMatrix(scratch);
   ctx.instance.setParams(level);
   if (!state.shown) {

@@ -1,0 +1,111 @@
+/* Empire's jobs (src/empire/jobs): the layer over the town while the player does a resident's work, and the
+   hand buttons over residents whose work they can take over. Sizes copy fly mode's (src/ui/ui.css). */
+
+.lc-job {
+  cursor: default;
+}
+/* The way out: top left, as fly mode's Land. */
+.lc-job-leave {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: calc(10px + env(safe-area-inset-left));
+  min-width: 72px;
+  min-height: 40px;
+  font-size: 14px;
+}
+/* One short line at the bottom: what to do now. */
+.lc-job-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  max-width: calc(100% - 40px);
+  padding: 5px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  opacity: 0.88;
+  pointer-events: none;
+  text-align: center;
+}
+/* A catch held up to the eye: its name and length, under the top edge. */
+.lc-job-show {
+  position: absolute;
+  left: 50%;
+  top: calc(14px + env(safe-area-inset-top));
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 16px 7px;
+  border-radius: 12px 10px 13px 9px / 10px 13px 9px 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.lc-job-show b {
+  font-size: 17px;
+  font-weight: 700;
+}
+.lc-job-show span {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.lc-job-pop {
+  animation: lc-job-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes lc-job-pop {
+  from { scale: 0.6; opacity: 0; }
+  to { scale: 1; opacity: 1; }
+}
+
+/* The hand over a resident whose work the player can take over: small, and only itself takes a click. */
+.lc-job-hands {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lc-job-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  margin: -30px 0 0 -15px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 50% 50% 50% 50% / 55% 55% 45% 45%;
+  box-shadow: 1px 2px 0 var(--lc-shadow);
+  color: var(--lc-ink);
+  cursor: pointer;
+  pointer-events: auto;
+  animation: lc-job-bob 1.6s ease-in-out infinite;
+}
+.lc-job-hand svg {
+  width: 19px;
+  height: 19px;
+}
+.lc-job-hand:hover {
+  background: var(--lc-accent-soft, #fff3c8);
+}
+/* A touch screen: a finger's size, all the same drawn small. */
+@media (pointer: coarse) {
+  .lc-job-hand {
+    width: 36px;
+    height: 36px;
+    margin: -36px 0 0 -18px;
+  }
+}
+@keyframes lc-job-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-job-hand, .lc-job-pop { animation: none; }
+}

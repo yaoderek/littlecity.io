@@ -119,12 +119,13 @@ describe('regionStart', () => {
     expect(trees / land(terrain.height)).toBeGreaterThan(0.45);
   });
 
-  test('a fertile plain: low and flat, wheat over a third of it', () => {
+  test('a fertile plain: low and flat, wheat round old windmills over a third of it', () => {
     const { terrain, world } = regionStart(chart, first('plain'));
     channelsClear(terrain.height);
     expect(Math.max(...terrain.height)).toBeLessThanOrEqual(2);
-    const fields = [...world.floors.values()].filter((f) => f === 'field').length;
-    expect(fields / land(terrain.height)).toBeGreaterThan(0.33);
+    const wheat = [...world.floors.values()].filter((f) => f === 'garden').length;
+    expect(wheat / land(terrain.height)).toBeGreaterThan(0.33);
+    expect([...world.blocks.values()].filter((b) => b.kind === 'windmill').length).toBeGreaterThanOrEqual(4);
   });
 
   test('rich shoals: low sand and a reef of rock specks in the water', () => {
@@ -155,11 +156,13 @@ describe('regionStart', () => {
     expect(ruined.filter((b) => unpackRuin(b.ruin).stage === 3).length).toBeGreaterThan(ruined.length / 2);
   });
 
-  test("a raiders' nest: a palisade and longhouses", () => {
+  test("a raiders' nest: a walled camp of longhouses, blackened, burnt huts round it", () => {
     const { world } = regionStart(chart, first('nest'));
-    const kinds = [...world.blocks.values()].map((b) => b.kind);
-    expect(kinds.filter((k) => k === 'fence').length).toBeGreaterThan(20);
-    expect(kinds.filter((k) => k === 'house').length).toBe(6);
+    const built = [...world.blocks.values()].filter((b) => b.kind !== 'tree');
+    expect(built.filter((b) => b.kind === 'wall').length).toBeGreaterThan(20);
+    expect(built.filter((b) => b.kind === 'tower').length).toBe(12);
+    expect(built.filter((b) => b.kind === 'house').length).toBeGreaterThanOrEqual(8);
+    for (const b of built) expect(unpackRuin(b.ruin).stage).toBeGreaterThanOrEqual(1);
   });
 
   test('a foreign port: a grown harbour town', () => {
@@ -172,6 +175,7 @@ describe('regionStart', () => {
   test('countStock counts blocks, floors and edges by stock', () => {
     const { world } = regionStart(chart, first('plain'));
     const n = countStock(world);
-    expect(n.field).toBe([...world.floors.values()].filter((f) => f === 'field').length);
+    expect(n.garden).toBe([...world.floors.values()].filter((f) => f === 'garden').length);
+    expect(n.windmill).toBe([...world.blocks.values()].filter((b) => b.kind === 'windmill').length);
   });
 });

@@ -29,6 +29,10 @@ import { createSallies } from './sally';
 import { raidsOf, type Raids, type Summon } from './raids';
 import { planRaid, raidField } from './site';
 import { raiderScale } from './far';
+import { empireOf } from '@/empire/stage';
+import type { EmpireStage } from '@/empire/api';
+import { RaidGold } from './gold';
+import { setBeamTarget } from '../dusk/beam-target';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
@@ -55,6 +59,10 @@ interface State {
   sallies: ReturnType<typeof createSallies>;
   /** The next raid on its own may come at this many seconds of play. */
   nextAuto: number | null;
+  /** Empire: a lighthouse's beam is held on a raid's sail. */
+  beam: boolean;
+  /** Empire: seconds before a due raid is looked at again (it waits for a quiet moment). */
+  dueWait: number;
 }
 
 /** Which way the camera looks (the app's view), to turn a war cry to it; the default view where there is none. */
@@ -102,7 +110,7 @@ export default defineSystem<State>({
     const own = ownStage(ctx.stage);
     const raids = raidsOf(ctx.stage);
     const d = mischiefOf(ctx.stage);
-    const st: State = { own, stage: ctx.stage, raids, d, off: () => {}, now: 0, pending: [], cries: new Map(), cryMeshes: [], flames: [], smokeAcc: 0, hidden: new Set(), played: 0, nextAuto: null, sallies: createSallies(ctx.stage, own, raids, (e) => raids.emit(e.type === 'horn' ? { type: 'horn', x: e.x, z: e.z, long: e.long ?? false } : { type: e.type, x: e.x, z: e.z })) };
+    const st: State = { own, stage: ctx.stage, raids, d, off: () => {}, now: 0, pending: [], cries: new Map(), cryMeshes: [], flames: [], smokeAcc: 0, hidden: new Set(), played: 0, nextAuto: null, beam: false, dueWait: 0, sallies: createSallies(ctx.stage, own, raids, (e) => raids.emit(e.type === 'horn' ? { type: 'horn', x: e.x, z: e.z, long: e.long ?? false } : { type: e.type, x: e.x, z: e.z })) };
     raids.list = [];
     raids.start = (s: Summon) => start(st, s);
     raids.handles = () => own.live;
@@ -153,7 +161,7 @@ export default defineSystem<State>({
       const p = st.pending[i]!;
       if (st.now < p.at) continue;
       st.pending.splice(i, 1);
-      for (const raid of raids.list) raid.hit(p.x, p.z, BLAST.rubble * p.power * 0.9, BLAST.wreck * p.power, BLAST.shake * p.power);
+      for (const raid of raids.list) raid.hit(p.x, p.z, BLAST.rubble * p.power * 0.9, BLAST.wreck * p.power, BLAST.shake * p.power, true);
     }
     // The garrisons (before the raids are let go: a sally sees its raid end and marches home).
     st.sallies.step(dt, signals.time.seconds);
@@ -173,7 +181,10 @@ export default defineSystem<State>({
         }
         const w = signals.wind(raid.lead.x, raid.lead.z);
         raid.stepSea(dt, signals.time.seconds, w.strength);
+        raid.gold?.watch();
         if (raid.beat === 'done') {
+          // Empire: the outcome, and what became of its gold.
+          raid.gold?.finish('auto', raids.board);
           raid.hideAll();
           for (const [k, h] of st.cries) if (Math.floor(k / 1000) === raid.n) h.setVisible(false);
           st.hidden.add(raid);
@@ -185,14 +196,28 @@ export default defineSystem<State>({
       const drawn = raids.list.filter((r) => !st.hidden.has(r));
       drawCries(st, drawn, signals.time.seconds);
       drawFlames(st, drawn, dt, signals.time.seconds);
+      // Empire, a long warning (a sound lighthouse): the beam swings round to the sail on the horizon.
+      const warned = raids.list.find((r) => r.gold && r.gold.terms.warning > 20 && r.beat === 'sighted');
+      if (warned || st.beam) {
+        st.beam = Boolean(warned);
+        setBeamTarget(ctx.stage, warned ? { x: warned.lead.x, z: warned.lead.z } : null);
+      }
       if (raids.list.length === 0) {
         clearDrawn(st);
         st.d.threats = [];
         st.d.hold('raid', false);
         st.nextAuto = st.played + RAID.every + rand(raids.count, 'raid-every') * RAID.everySpread;
       }
-    } else autoRaid(st, signals.time.isNight);
-    void ctx;
+    } else {
+      if (st.beam) {
+        st.beam = false;
+        setBeamTarget(ctx.stage, null);
+      }
+      const e = empireOf(ctx.stage);
+      // Empire: raids come only when the empire says one is due (never by this town's own timer).
+      if (e) empireRaid(st, e, signals.time.isNight);
+      else autoRaid(st, signals.time.isNight);
+    }
   },
   dispose(st) {
     st.sallies.dispose();
@@ -204,6 +229,52 @@ export default defineSystem<State>({
     st.own.releaseAll();
   },
 });
+
+/**
+ * Empire (design 6.6): a raid comes when the empire says one is due and this town's own rules allow
+ * (never at night, at a wedding, on top of other mischief, in a town of fewer than RAID.worth buildings
+ * or one more than 40% wrecked); a due raid waits. When it comes it is told the empire's terms: the
+ * hull, the warning (the sail holds on the horizon for it) and the limit.
+ */
+function empireRaid(st: State, e: EmpireStage, night: boolean): void {
+  if (!e.raid.due()) return;
+  const raids = st.raids;
+  const board = raids.board, shape = raids.shape;
+  if (!board || !shape || night || st.d.active) return;
+  if (st.dueWait > st.played) return;
+  const on = scenesOf(board).on;
+  if (on.some((s) => s.kind === 'wedding') || on.filter((s) => s.big).length >= 2) {
+    st.dueWait = st.played + 5;
+    return;
+  }
+  const seen = new Set<number>();
+  let buildings = 0, wrecked = 0;
+  for (const [c, k] of shape.kinds) {
+    if (!KINDS[k as keyof typeof KINDS]?.building) continue;
+    const sid = shape.structureAt.get(c);
+    if (sid === undefined || seen.has(sid)) continue;
+    seen.add(sid);
+    buildings++;
+    if (shape.structures.get(sid)?.cells.some((x) => shape.world.blocks.get(x)?.ruin)) wrecked++;
+  }
+  if (buildings < RAID.worth || wrecked > buildings * 0.4) {
+    st.dueWait = st.played + 30;
+    return;
+  }
+  // A longship if any shore takes one (its hull is what the empire's cannons and powers count hits on).
+  let why = start(st, { at: null, auto: true, kind: 'landing' });
+  if (why !== null) why = start(st, { at: null, auto: true });
+  const raid = why === null ? raids.current : null;
+  if (!raid) {
+    st.dueWait = st.played + 30;
+    return;
+  }
+  const terms = e.raid.begun();
+  raid.gold = new RaidGold(e, terms, st.stage, raid);
+  // The sail lies on the horizon for whatever of the warning its own voyage in does not take.
+  const sail = raid.site.voyage.arrive.length / RAID.sail;
+  raid.holdFor = Math.max(0, terms.warning - sail);
+}
 
 function start(st: State, s: Summon): string | null {
   const raids = st.raids;

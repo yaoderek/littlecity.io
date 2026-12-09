@@ -66,6 +66,7 @@ import type { InstanceHandle } from '../api';
 
 const HIDDEN_M = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 import type { Owned } from '../mischief/owned';
+import type { RaidGold } from './gold';
 
 export type Beat = 'sighted' | 'landing' | 'ashore' | 'recall' | 'away' | 'done';
 
@@ -216,6 +217,10 @@ export class Raid {
   ended = false;
   private exitAt = 0;
   private pointed = false;
+  /** Little Empire's raid for real gold (gold.ts): null in Free build, where nothing here changes. */
+  gold: RaidGold | null = null;
+  /** Empire: seconds the sail still lies on the horizon before it comes in (the warning). */
+  holdFor = 0;
 
   constructor(private host: RaidHost, readonly site: RaidSite, readonly seed: number, buildings: number) {
     this.n = ++raidCount;
@@ -394,6 +399,13 @@ export class Raid {
     switch (this.shipState) {
       case 'arrive': {
         const p = site.voyage.arrive;
+        // Empire: the sail lies on the horizon for the rest of the warning, just in sight.
+        if (this.holdFor > 0 && this.s >= Math.min(p.length * 0.2, 4)) {
+          this.holdFor -= dt;
+          v.sail = 1;
+          v.rowing = 0;
+          break;
+        }
         const left = p.length - this.s;
         // Slowing over the last few cells, the sail coming in, the oars taking over.
         const speed = RAID.sail * (0.35 + 0.65 * clamp01(left / 6));
@@ -881,7 +893,7 @@ export class Raid {
   // ─────────────────────────────────────────────────── stopping them ──
 
   /** Hits from the player's mischief (the system tells us): a blast at (x, z) of power `power`, or lightning. */
-  hit(x: number, z: number, r3: number, r2: number, r1: number): void {
+  hit(x: number, z: number, r3: number, r2: number, r1: number, nuke = false): void {
     const hitOne = (v: Vessel): 0 | 1 | 2 | 3 => {
       const sx = Math.sin(v.yaw), cz = Math.cos(v.yaw);
       const along = Math.max(v.hull.stern, Math.min(v.hull.bow, (x - v.x) * sx + (z - v.z) * cz));
@@ -896,18 +908,51 @@ export class Raid {
       // Not yet in from beyond the edge of the map: out of reach.
       if (k === 0 ? this.shipState === 'arrive' && v.edgeCut && this.s < 1 : this.boatState[k - 1] === 'row-in' && this.boatS[k - 1]! < 1) continue;
       const stage = hitOne(v);
+      // Empire: the ship counts hits (a bomb two, the nuke all of them); the boats break as they always do.
+      if (this.gold && k === 0) {
+        if (stage !== 0) this.goldHits(nuke ? this.gold.terms.hull : 2);
+        continue;
+      }
       if (stage !== 0 && stage > v.hurt) this.hurt(v, stage);
     }
+  }
+
+  /** Empire: the longship takes `n` hits; its drawn stage follows the count (gold.ts). */
+  private goldHits(n: number): void {
+    const g = this.gold, v = this.ship;
+    if (!g || !v || v.hurt >= 3) return;
+    g.hits += n;
+    const stage = g.stageFor(g.hits);
+    if (stage !== 0 && stage > v.hurt) this.hurt(v, stage);
+  }
+
+  /** A cannon ball lands at (x, z): one hit on whatever vessel lies there. True when one did. */
+  cannonHit(x: number, z: number): boolean {
+    const at = this.vesselAt(x, z);
+    if (!at) return false;
+    if (this.gold && this.ship && !this.over(0) && Math.hypot(at[0] - this.ship.x, at[1] - this.ship.z) < this.ship.hull.bow + 1) {
+      this.goldHits(1);
+      return true;
+    }
+    for (let k = 1; k <= this.boats.length; k++) {
+      const b = this.boats[k - 1]!;
+      if (this.over(k) || Math.hypot(at[0] - b.x, at[1] - b.z) > 1.5) continue;
+      this.hurt(b, Math.min(3, b.hurt + 1) as 1 | 2 | 3);
+      return true;
+    }
+    return false;
   }
 
   /** Lightning on a vessel: its sail catches, it burns and goes down. */
   strike(x: number, z: number): boolean {
     for (const v of this.vessels) {
-      if (v.hurt >= 2 || v.edgeCut) continue;
+      // (Empire: a burning longship can be struck again; it goes down only at its last hit.)
+      if ((v.hurt >= 2 && !(this.gold && v === this.ship && v.hurt < 3)) || v.edgeCut) continue;
       const sx = Math.sin(v.yaw), cz = Math.cos(v.yaw);
       const along = Math.max(v.hull.stern, Math.min(v.hull.bow, (x - v.x) * sx + (z - v.z) * cz));
       if (Math.hypot(x - (v.x + sx * along), z - (v.z + cz * along)) - v.hull.halfBeam < 0.9) {
-        this.hurt(v, 2);
+        if (this.gold && v === this.ship) this.goldHits(1);
+        else this.hurt(v, 2);
         return true;
       }
     }
@@ -930,11 +975,14 @@ export class Raid {
   readonly fires: { v: Vessel; along: number; side: number }[] = [];
 
   private hurt(v: Vessel, stage: 1 | 2 | 3): void {
+    const was = v.hurt;
     v.hurt = stage;
     v.loseSail();
     v.list = rand(this.seed, 'list', v.x) < 0.5 ? -1 : 1;
-    if (stage >= 2) for (let k = 0; k < 3; k++) this.fires.push({ v, along: v.hull.stern + (v.hull.bow - v.hull.stern) * (0.25 + 0.25 * k), side: (k % 2) * 2 - 1 });
+    if (stage >= 2 && (was < 2 || !this.gold)) for (let k = 0; k < 3; k++) this.fires.push({ v, along: v.hull.stern + (v.hull.bow - v.hull.stern) * (0.25 + 0.25 * k), side: (k % 2) * 2 - 1 });
     if (stage === 1) return;
+    // Empire: burning, the longship sails on; only its last hit sends it down.
+    if (this.gold && v === this.ship && stage < 3) return;
     const i = this.boats.indexOf(v);
     if (i >= 0) {
       this.boatDown(i);
@@ -963,7 +1011,7 @@ export class Raid {
 
   private stepDamage(dt: number): void {
     for (const v of this.vessels) {
-      if (v.hurt === 2) {
+      if (v.hurt === 2 && !(this.gold && v === this.ship)) {
         v.burnt += dt;
         if (v.burnt > 7) v.hurt = 3;
       }
@@ -1397,6 +1445,8 @@ export class Raid {
   /** Driven off: the horn early, all back to the ship, nothing more burnt and nothing carried off. */
   repel(board: Board): void {
     if (this.repelled) return;
+    // Empire: the gold they hold, and the piles, are left lying for the player to pick up.
+    this.gold?.dropAll(board);
     this.repelled = true;
     this.burnTargets = [];
     this.lootTargets = [];
@@ -1520,7 +1570,9 @@ export class Raid {
       // The vessel is still there to go to.
       if (r.vessel === 0 ? this.shipState !== 'beached' : this.boatState[i] !== 'wait') continue;
       const pile = board.stores.get(this.piles[r.landing]!.key);
+      const had = p.load;
       r.carry = this.repelled ? null : (p.load ?? (pile ? board.take(pile) : null));
+      this.gold?.boarded(r, r.landing, !this.repelled && !had && r.carry === 'sack');
       p.load = null;
       this.boarded.add(p);
       board.unclaim(p);
@@ -1626,6 +1678,15 @@ export class Raid {
           return plan(steps);
         }
         t.done = true;
+      }
+    } else if (this.gold) {
+      // Empire: a trip for gold, to a purse or the treasury (gold.ts).
+      const trip = r.trips < RAID.trips ? this.gold.trip(r, p, board, (load) => this.pileStep(board, r, load, () => {
+        r.there = false;
+      })) : null;
+      if (trip) {
+        steps.push(...trip);
+        return plan(steps);
       }
     } else {
       const t = r.trips < RAID.trips ? this.takeTarget(this.lootTargets, r, board, () => true, mine) : null;
@@ -1760,8 +1821,10 @@ export class Raid {
     return board.stepAt(l.cell, { spot: { x: lc.x - l.ox * 0.15 + (rand(this.seed, 'px', r.i, r.trips) - 0.5) * 0.4, z: lc.z - l.oz * 0.15 + (rand(this.seed, 'pz', r.i, r.trips) - 0.5) * 0.4 }, face: Math.atan2(l.ox, l.oz), pose: 'tend', linger: 0.6, load: loot, brisk: true, tag: 'raid:pile', done: (q) => {
       const store = board.stores.get(pile.key);
       if (this.repelled) q.load = null;
-      else if (store && q.load && board.put(store, q.load)) q.load = null;
-      else if (q.load) {
+      else if (store && q.load && board.put(store, q.load)) {
+        q.load = null;
+        this.gold?.piled(r, r.landing, true);
+      } else if (q.load) {
         // The pile is full: it goes aboard with them later.
         r.carry = q.load;
         q.load = null;
@@ -1845,6 +1908,8 @@ export class Raid {
   /** Ends it now, everything put away (undo, a new town, a raid called off). */
   end(board: Board | null): void {
     if (this.ended) return;
+    // Empire: ended before it was over (undo, the town changed, the page went): cut short.
+    this.gold?.finish('cut', board);
     this.ended = true;
     this.beat = 'done';
     for (const r of this.pinned) if (r.person) r.person.inCloud = false;

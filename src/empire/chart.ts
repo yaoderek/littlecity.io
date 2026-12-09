@@ -257,10 +257,16 @@ function landSeed(b: Bounty, base: number, home: boolean): number {
 
 // ───────────────────────────────────────────────────── a region's start ──
 
+/** A region's land alone, as the chart makes it (cheap: no town is grown). */
+export function regionLand(chart: Chart, id: RegionId): Terrain {
+  const region = chart.regions[id]!;
+  return region.bounty === 'skerry' ? skerryLand(region.seed) : empireLand(LAND[region.bounty].shape, region.seed);
+}
+
 /** A region as the chart makes it, before the player has touched it: its land (channels deep water), and its world (trees, a pier, ruins…). */
 export function regionStart(chart: Chart, id: RegionId): { terrain: Terrain; world: World } {
   const region = chart.regions[id]!;
-  const terrain = region.bounty === 'skerry' ? skerryLand(region.seed) : empireLand(LAND[region.bounty].shape, region.seed);
+  const terrain = regionLand(chart, id);
   return { terrain, world: bountyWorld(region.bounty, region.seed, terrain, id === HOME) };
 }
 

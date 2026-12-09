@@ -41,6 +41,11 @@ export interface FlightState {
   scale: number;
   /** The box the eye may move in (it widens to take in where flight began, and narrows as the eye comes in). */
   box: { lo: [number, number, number]; hi: [number, number, number] };
+  /**
+   * Empire (design 8.5): the box the eye keeps to instead of the map's, the whole inked sea in render
+   * space. Absent in Free build, where the box is the map's as it always was.
+   */
+  wide?: { lo: [number, number, number]; hi: [number, number, number] };
 }
 
 export interface FlightInput {
@@ -136,7 +141,7 @@ function tick(map: SolidMap, f: FlightState, input: FlightInput, dt: number): vo
     } else if (f.eye[a] !== was + v * dt) f.vel[a] = 0;
   }
   // The box narrows as the eye comes in, so once over the map it stays over it.
-  const home = flightBox(map);
+  const home = f.wide ?? flightBox(map);
   for (let a = 0; a < 3; a++) {
     f.box.lo[a] = Math.min(Math.max(f.box.lo[a]!, Math.min(home.lo[a]!, f.eye[a]!)), home.lo[a]!);
     f.box.hi[a] = Math.max(Math.min(f.box.hi[a]!, Math.max(home.hi[a]!, f.eye[a]!)), home.hi[a]!);
