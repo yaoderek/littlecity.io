@@ -239,7 +239,10 @@ function survey(): Surveyed[] {
  * Roles the generator does not try to place, and why (asserted absent from
  * the expectation, listed so a new stamp can take them off).
  */
-const NOT_PLACED: Record<string, string> = {};
+const NOT_PLACED: Record<string, string> = {
+  cannon: 'Empire only (an empireOnly kind): Grow a town never places a Cannon',
+  flagstaff: 'Empire only (an empireOnly kind): Grow a town never places a Flag',
+};
 
 describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
   test('every character is rolled somewhere', () => {
