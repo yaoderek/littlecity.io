@@ -305,6 +305,7 @@
   "Three colonies that are villages: 35 people, a chapel, a shop and a wheat field each (now {have} of {n})": "Köy olmuş üç koloni: her birinde 35 kişi, bir şapel, bir dükkân ve bir buğday tarlası (şimdi {n} içinde {have})",
   "A galleon launched": "Denize indirilmiş bir kalyon",
   "A keep would guard your coins": "Bir iç kale altınlarını korurdu",
+  "Raiders! You stay over this island until the raid is over": "Baskın! Baskın bitene kadar bu adanın üzerinde kalırsın",
   "A forest": "Bir orman",
   "A fertile plain": "Verimli bir ova",
   "Rich shoals": "Zengin sığlıklar",
@@ -334,7 +335,6 @@
   "Land": "İn",
   "Drag to look": "Bakmak için sürükle",
   "Esc to land": "İnmek için Esc",
-  "Raiders! You stay over this island until the raid is over": "Baskın! Baskın bitene kadar bu adanın üzerinde kalırsın",
   "W A S D fly · Space up · Shift down · wheel for speed": "W A S D uç · Boşluk yukarı · Shift aşağı · tekerlek hız",
   "Speed ×{speed}": "Hız ×{speed}",
   "{n} people visited your town": {

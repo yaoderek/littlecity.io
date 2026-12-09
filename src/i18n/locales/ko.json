@@ -292,6 +292,7 @@
   "Three colonies that are villages: 35 people, a chapel, a shop and a wheat field each (now {have} of {n})": "촌락이 된 식민지 셋: 각각 35명, 예배당, 가게, 밀밭 (지금 {n}곳 중 {have}곳)",
   "A galleon launched": "갈레온선 진수",
   "A keep would guard your coins": "성채가 있으면 코인을 지킬 수 있어요",
+  "Raiders! You stay over this island until the raid is over": "습격이다! 습격이 끝날 때까지 이 섬 위에 머뭅니다",
   "A forest": "숲",
   "A fertile plain": "기름진 들판",
   "Rich shoals": "풍요로운 어장",
@@ -321,7 +322,6 @@
   "Land": "착륙",
   "Drag to look": "드래그해서 둘러보기",
   "Esc to land": "Esc로 착륙",
-  "Raiders! You stay over this island until the raid is over": "습격이다! 습격이 끝날 때까지 이 섬 위에 머뭅니다",
   "W A S D fly · Space up · Shift down · wheel for speed": "W A S D 비행 · Space 위로 · Shift 아래로 · 휠로 속도",
   "Speed ×{speed}": "속도 ×{speed}",
   "{n} people visited your town": {

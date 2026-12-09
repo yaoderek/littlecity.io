@@ -292,6 +292,7 @@
   "Three colonies that are villages: 35 people, a chapel, a shop and a wheat field each (now {have} of {n})": "三个够得上村庄的殖民地：每个都有 35 人、一座小教堂、一家商店和一块麦田（现在 {have}/{n}）",
   "A galleon launched": "一艘大帆船下水",
   "A keep would guard your coins": "有座主堡就能守住你的金币",
+  "Raiders! You stay over this island until the raid is over": "劫掠来袭！劫掠结束前你只能待在这座岛上空",
   "A forest": "森林",
   "A fertile plain": "肥沃平原",
   "Rich shoals": "富饶渔场",
@@ -321,7 +322,6 @@
   "Land": "降落",
   "Drag to look": "拖动来环顾四周",
   "Esc to land": "按 Esc 降落",
-  "Raiders! You stay over this island until the raid is over": "劫掠来袭！劫掠结束前你只能待在这座岛上空",
   "W A S D fly · Space up · Shift down · wheel for speed": "W A S D 飞行 · 空格上升 · Shift 下降 · 滚轮调速度",
   "Speed ×{speed}": "速度 ×{speed}",
   "{n} people visited your town": {

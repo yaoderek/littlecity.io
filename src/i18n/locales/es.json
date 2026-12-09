@@ -305,6 +305,7 @@
   "Three colonies that are villages: 35 people, a chapel, a shop and a wheat field each (now {have} of {n})": "Tres colonias que sean aldeas: 35 habitantes, una capilla, una tienda y un trigal cada una (ahora {have} de {n})",
   "A galleon launched": "Un galeón botado",
   "A keep would guard your coins": "Una torre del homenaje protegería tus monedas",
+  "Raiders! You stay over this island until the raid is over": "¡Saqueo! Te quedas sobre esta isla hasta que termine",
   "A forest": "Un bosque",
   "A fertile plain": "Una llanura fértil",
   "Rich shoals": "Bajos ricos",
@@ -334,7 +335,6 @@
   "Land": "Aterrizar",
   "Drag to look": "Arrastra para mirar",
   "Esc to land": "Esc para aterrizar",
-  "Raiders! You stay over this island until the raid is over": "¡Saqueo! Te quedas sobre esta isla hasta que termine",
   "W A S D fly · Space up · Shift down · wheel for speed": "W A S D: volar · Espacio: subir · Mayús: bajar · rueda: velocidad",
   "Speed ×{speed}": "Velocidad ×{speed}",
   "{n} people visited your town": {

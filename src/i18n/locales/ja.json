@@ -292,6 +292,7 @@
   "Three colonies that are villages: 35 people, a chapel, a shop and a wheat field each (now {have} of {n})": "村になった植民地を3つ：それぞれ35人、チャペル、お店、麦畑（今は{n}つ中{have}つ）",
   "A galleon launched": "ガレオン船の進水",
   "A keep would guard your coins": "天守があればコインを守れます",
+  "Raiders! You stay over this island until the raid is over": "襲撃だ！ 終わるまでこの島の上から離れられません",
   "A forest": "森",
   "A fertile plain": "肥えた平原",
   "Rich shoals": "豊かな漁場",
@@ -321,7 +322,6 @@
   "Land": "着陸",
   "Drag to look": "ドラッグで見回す",
   "Esc to land": "Escで着陸",
-  "Raiders! You stay over this island until the raid is over": "襲撃だ！ 終わるまでこの島の上から離れられません",
   "W A S D fly · Space up · Shift down · wheel for speed": "W A S Dで飛ぶ・Spaceで上へ・Shiftで下へ・ホイールで速さ",
   "Speed ×{speed}": "速さ×{speed}",
   "{n} people visited your town": {
