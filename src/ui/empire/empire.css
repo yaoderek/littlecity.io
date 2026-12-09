@@ -204,3 +204,6 @@
   color: var(--lc-ink);
 }
 .lc-welcome-empire { margin-left: 6px; }
+
+/* Time, season and weather are the empire's calendar's (design 3): no buttons for them in Empire. */
+.lc-empire .lc-corner-right > :is([data-ui='time'], [data-ui='season'], [data-ui='weather'], [data-ui='sky']) { display: none; }

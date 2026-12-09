@@ -16,9 +16,6 @@ export function stockOfItem(item: ItemId | string): StockId | null {
   return (ONE_EACH as readonly string[]).includes(item) ? (item as StockId) : null;
 }
 
-/** Raise, Dig and Level come with Town rank (design 6.4). */
-export const LAND_RANK = 3;
-
 /** The Mischief tools Empire keeps, as powers (design 6.7): UFO and the Raid tool are not among them. */
 export function powerOfItem(item: ItemId | string): PowerId | null {
   return item === 'hand' || item === 'mallet' || item === 'mend' || item === 'torch' || item === 'bomb' || item === 'nuke' ? item : null;

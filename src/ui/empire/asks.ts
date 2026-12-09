@@ -3,13 +3,15 @@
 // pictures of what its gift ship brings; under them the open requests in words with their rewards. A done
 // request is taken from here too. Owner: Interface.
 
-import type { EarnerKind, EmpireStage, OpenRequest, Reward, StockId } from '@/empire/api';
+import type { EarnerKind, EmpireStage, OpenRequest, Rank, Reward, StockId } from '@/empire/api';
+import type { RankNeed } from '@/empire/rank';
+import { RANKS } from '@/empire/tuning';
 import { ENTRIES } from '@/guide/entries';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { icon } from '../icons';
 import { coins, COIN, stockIcon, stockName } from './counts';
-import { RANK_TABLE, rankName } from './ranks';
+import { needWords, rankName } from './ranks';
 import './empire.css';
 
 const entryName = (id: string): string => {
@@ -20,7 +22,7 @@ const entryName = (id: string): string => {
 /** An earner in a few words. */
 export function earnerName(kind: EarnerKind): string {
   const names: Record<EarnerKind, string> = {
-    stall: t('A market stall with somebody at it'),
+    stall: t('A market stall'),
     shop: t('A shop'),
     inn: t('An inn'),
     windmill: t('A windmill'),
@@ -100,23 +102,17 @@ export function createAsks(stage: EmpireStage, opts: { taken?(r: OpenRequest): v
 
   const draw = (): void => {
     const rank = stage.state.rank;
-    const next = RANK_TABLE[rank + 1];
+    const next = rank < 5 ? ((rank + 1) as Rank) : null;
     const parts: HTMLElement[] = [];
-    if (next) {
-      const earners = stage.earners();
-      const holds = new Set(stage.state.built);
-      const needs: HTMLElement[] = [];
-      needs.push(need(stage.people >= next.people, t('{n} people (now {have})', { n: next.people, have: stage.people })));
-      for (const kind of next.earners) needs.push(need(earners.some((e) => e.kind === kind && e.staffed && !e.damaged), earnerName(kind)));
-      for (const any of next.buildings) needs.push(need(any.some((id) => holds.has(id)), any.map(entryName).join(t(' or '))));
-      if (next.ship) needs.push(need(stage.state.ships.length > 0, t('A ship launched from your shipyard')));
-      if (next.islands) needs.push(need(Object.values(stage.state.regions).filter((r) => r.world !== null).length >= next.islands, t('{n} islands settled', { n: next.islands })));
+    // What the next rank needs is the ledger's (its `needs()`, on the Empire it makes); the words are ours.
+    const needs = (stage as EmpireStage & { needs?(): readonly RankNeed[] }).needs?.() ?? [];
+    if (next !== null && needs.length > 0) {
       parts.push(
         el('div', { class: 'lc-asks-rank', attrs: { 'data-ui': 'asks-rank' } }, [
-          el('p', { text: t('To become a {rank}:', { rank: rankName(next.rank) }) }),
-          el('ul', { class: 'lc-needs' }, needs),
+          el('p', { text: t('To become a {rank}:', { rank: rankName(next) }) }),
+          el('ul', { class: 'lc-needs' }, needs.map((n) => need(n.have >= n.want, needWords(n)))),
           el('p', { class: 'lc-gift-line', text: t('Its gift ship brings:') }),
-          rewardRow({ stock: next.gift }),
+          rewardRow({ stock: RANKS[next]!.gift }),
         ]),
       );
     }

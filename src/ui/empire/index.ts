@@ -20,12 +20,13 @@ import type { Tray } from '../tray';
 import { createAsks, type Asks } from './asks';
 import { createStockTray, type StockTray } from './counts';
 import { gatedGame, refusalLine } from './gate';
-import type { EmpireSession } from './host';
+import type { SessionDriver } from '@/empire/session';
+import type { EmpireSessionExtras } from './host';
 import { createHud, type EmpireHud } from './hud';
 import { createKeelTag, nameIsland, rankWords, type KeelTag } from './moments';
 import { powerOfItem } from './stock';
 
-export type { EmpireSession, ModeHost } from './host';
+export type { EmpireSessionExtras, ModeHost } from './host';
 
 /** Coins collected from purses within this long of each other are one `empire_collected` event, ms. */
 const COLLECT_GAP = 1500;
@@ -62,7 +63,8 @@ export interface EmpireUi {
 
 export function createEmpireUi(o: {
   stage: EmpireStage;
-  session?: EmpireSession | undefined;
+  /** The session's driver (src/empire/session), read as it now is; absent with the stand-in. */
+  session(): (Partial<SessionDriver> & EmpireSessionExtras) | undefined;
   game: Game;
   feedback: Feedback;
   /** Why not, at the pointer (the interface's refuse, for lines of its own). */
@@ -146,12 +148,17 @@ export function createEmpireUi(o: {
     settled = true;
     if (stage.state.regions[region]?.name) return;
     const id = region;
-    nameIsland(o.feedback.el, stage.region.name, (name) => o.session?.rename?.(id, name));
+    nameIsland(o.feedback.el, stage.region.name, (name) => o.session()?.rename?.(id, name));
   };
 
-  // Time away (design 6.5): the record as it was saved, before this visit's first tick.
+  // Time away (design 6.5): the session's word, or (the stand-in) the record as it was before this visit's first tick.
   const savedAt = stage.state.updated;
   let awayShown = false;
+  const away = (): { ms: number; coins: number } | null => {
+    const s = o.session();
+    if (s?.away) return s.away();
+    return { ms: stage.now - savedAt, coins: stage.purses().reduce((sum, p) => sum + p.amount, 0) };
+  };
 
   const api: EmpireUi = {
     stage,
@@ -245,9 +252,10 @@ export function createEmpireUi(o: {
       watchSettled();
       if (!awayShown) {
         awayShown = true;
-        const ms = stage.now - savedAt;
-        const waiting = stage.purses().reduce((s, p) => s + p.amount, 0);
-        if (hud.away(ms, waiting)) track('empire_returned', { hours: Math.round((ms / 3_600_000) * 10) / 10, waiting });
+        const a = away();
+        if (a && hud.away(a.ms, a.coins)) track('empire_returned', { hours: Math.round((a.ms / 3_600_000) * 10) / 10, waiting: a.coins });
+        // Saved by a newer Little City: played, never written (design 11). Said once.
+        if (o.session()?.readOnly) o.feedback.toast(t('This empire was saved by a newer Little City, so it will not be saved here.'));
       }
     },
     debug() {
@@ -260,6 +268,7 @@ export function createEmpireUi(o: {
       flushCollected();
       for (const off of offs) off();
       root?.classList.remove('lc-empire');
+      for (const node of [hud.el, asks.el, keel.el, counts.tag]) node.remove();
     },
   };
   return api;

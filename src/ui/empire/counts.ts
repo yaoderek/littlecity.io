@@ -16,8 +16,8 @@ import { el } from '../dom';
 import { icon } from '../icons';
 import { isLandTool, trayItem, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
-import { buttonRank } from './ranks';
-import { LAND_RANK, powerOfItem, stockOfItem } from './stock';
+import { landKnown, pieceKnown } from '@/empire/rank';
+import { powerOfItem, stockOfItem } from './stock';
 import './empire.css';
 
 /** A coin, drawn in ink like the tray's icons. */
@@ -162,9 +162,10 @@ export function createStockTray(host: {
   const api: StockTray = {
     tag,
     shows(id) {
-      if (isLandTool(id)) return stage.state.rank >= LAND_RANK;
+      if (isLandTool(id)) return landKnown(stage.state.rank);
       const stock = stockOfItem(id);
-      if (stock) return gate.known(stock) && stage.state.rank >= buttonRank(id);
+      // Blocks' buttons come one rank at a time (Tower, Arch and Light at Village): the ledger's pieceKnown.
+      if (stock) return gate.known(stock) && pieceKnown(stage.state.rank, id, stock);
       if (id === 'ufo' || id === 'raid') return false;
       const power = powerOfItem(id);
       if (power) return gate.power(power).known;

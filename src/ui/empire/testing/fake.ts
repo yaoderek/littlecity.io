@@ -1,5 +1,5 @@
-// A small in-memory EmpireStage for the interface's own tests and for `?empire-ui=fake` (to see the
-// interface in a browser before the session and the ledger land). Owner: Interface.
+// A small in-memory EmpireStage for the interface's own unit tests. Owner: Interface. (In a browser the real
+// empire is one address away: ?empire=new&seed=7&rank=1&coins=300, src/empire/session/mode.ts.)
 //
 // It keeps the design's rules where the interface can see them (stock derived from a census of the town,
 // prices, ranks bringing buttons, powers' costs, purses at stalls, three open requests) and nothing else:
@@ -8,13 +8,11 @@
 import { HOME, type Earner, type EmpireEvents, type EmpireGate, type EmpireStage, type EmpireState, type OpenRequest, type PowerId, type Rank, type Refusal, type StockId } from '@/empire/api';
 import { makeChart } from '@/empire/chart';
 import type { Edit, World } from '@/core/world';
-import type { ShapePlan } from '@/resolve/plan';
-import { PEOPLE } from '@/style/people';
-import { RANK_TABLE } from '../ranks';
-import { LAND_RANK, stockOfItem } from '../stock';
+import { landKnown, rankNeeds, stockKnown, type RankNeed } from '@/empire/rank';
+import { POWER_COST, POWER_FROM, PRICE, RANKS, SHIPS } from '@/empire/tuning';
+import { stockOfItem } from '../stock';
 
 const STOCKS: readonly StockId[] = ['blocks', 'stairs', 'windmill', 'marble', 'pillar', 'path', 'plaza', 'garden', 'field', 'fence', 'wall', 'stall', 'tree', 'fountain', 'cannon', 'flag'];
-const PRICES: Record<StockId, number> = { blocks: 5, stairs: 4, path: 1, plaza: 2, garden: 2, field: 2, fence: 1, wall: 2, tree: 2, stall: 25, fountain: 40, marble: 12, pillar: 10, windmill: 120, cannon: 200, flag: 600 };
 
 /** Census of a world by stock (blocks by kind, floors, edges). */
 export function censusOf(world: World): Record<StockId, number> {
@@ -52,13 +50,18 @@ export interface FakeEmpire extends EmpireStage {
   rankUp(): void;
   /** Marks a request done (the town would). */
   finish(n: number): void;
+  /** What the next rank needs (the ledger's extra). */
+  needs(): readonly RankNeed[];
 }
 
 export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
   const chart = makeChart(7);
   const rank: Rank = opts.rank ?? 0;
   const owned = Object.fromEntries(STOCKS.map((s) => [s, 0])) as Record<StockId, number>;
-  for (const row of RANK_TABLE) if (row.rank <= rank) for (const [s, n] of Object.entries(row.gift)) owned[s as StockId] += n!;
+  owned.flag = 1;
+  RANKS.forEach((row, r) => {
+    if (r <= rank) for (const [s, n] of Object.entries(row.gift)) owned[s as StockId] += n!;
+  });
   if (opts.stock !== undefined) for (const s of STOCKS) owned[s] = opts.stock;
   const natural = censusOf(opts.world());
   let now = opts.now ?? 0;
@@ -106,7 +109,7 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
   const RATE = 20;
 
   const left = (stock: StockId, placed = censusOf(opts.world())[stock]): number => owned[stock] - Math.max(0, placed - natural[stock]);
-  const known = (stock: StockId): boolean => RANK_TABLE.some((r) => r.rank <= state.rank && (r.gift[stock] ?? 0) > 0) || owned[stock] > 0;
+  const known = (stock: StockId): boolean => stockKnown(state.rank, stock);
 
   const gate: EmpireGate = {
     allows(edits) {
@@ -148,7 +151,7 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
             first ??= { why: 'stock', stock: stockOfItem(e.kind) ?? 'blocks' };
             break;
           }
-        } else if (e.type === 'land' && state.rank < LAND_RANK) {
+        } else if (e.type === 'land' && !landKnown(state.rank)) {
           first ??= { why: 'rank' };
           break;
         }
@@ -165,9 +168,9 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
     },
     left: (s) => Math.max(0, left(s)),
     known,
-    price: (s, n) => PRICES[s] * n,
+    price: (s, n) => PRICE[s] * n,
     buy(s, n) {
-      const cost = PRICES[s] * n;
+      const cost = PRICE[s] * n;
       if (state.coins < cost) return false;
       state.coins -= cost;
       owned[s] += n;
@@ -176,11 +179,8 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
       return true;
     },
     power(id) {
-      if (id === 'hand' || id === 'mallet') return { known: true, cost: 0 };
-      if (id === 'mend') return { known: true, cost: 2 };
-      if (id === 'torch') return { known: state.rank >= 2, cost: 0, charges: state.lightning.charges };
-      if (id === 'bomb') return { known: state.rank >= 3, cost: 60 };
-      return { known: state.rank >= 5, cost: 2000 };
+      const known = state.rank >= POWER_FROM[id];
+      return id === 'torch' ? { known, cost: 0, charges: state.lightning.charges } : { known, cost: POWER_COST[id] };
     },
     spend(id: PowerId, squares = 1) {
       const p = gate.power(id);
@@ -270,7 +270,7 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
       emit('requests', null);
     },
     giftLanded(r) {
-      for (const [s, n] of Object.entries(RANK_TABLE[r]!.gift)) owned[s as StockId] += n!;
+      for (const [s, n] of Object.entries(RANKS[r]!.gift)) owned[s as StockId] += n!;
       state.giftDue = null;
       emit('stock', null);
     },
@@ -285,7 +285,7 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
     },
     keel: () => null,
     layKeel(_yard, kind) {
-      const cost = kind === 'cog' ? 400 : 1200;
+      const cost = SHIPS[kind].keel;
       if (state.coins < cost) return false;
       state.coins -= cost;
       emit('coins', { delta: -cost, total: state.coins, at: null, why: 'bought' });
@@ -306,6 +306,21 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
       emit('rank', state.rank);
       fake.giftLanded(state.rank);
     },
+    needs() {
+      if (state.rank >= 5) return [];
+      const kinds = new Set(fake.earners().map((e) => e.kind));
+      return rankNeeds((state.rank + 1) as Rank, {
+        people: opts.people(),
+        peopleAll: opts.people(),
+        staffed: kinds,
+        earners: kinds,
+        roles: new Set(state.built),
+        props: null,
+        settled: 1,
+        launchedShip: false,
+        port: false,
+      });
+    },
     finish(n) {
       const r = state.requests.open.find((q: OpenRequest) => q.n === n);
       if (!r) return;
@@ -317,26 +332,3 @@ export function createFakeEmpire(opts: FakeOptions): FakeEmpire {
 }
 
 
-/**
- * The fake behind `?empire-ui=fake` (with `&rank=2&coins=500&stock=9` as the session's addresses have them):
- * the town on screen is its region; people and stalls are read from it.
- */
-export function fakeForGame(game: { readonly world: World; readonly shape: ShapePlan }, address: URLSearchParams): FakeEmpire {
-  const n = (k: string): number | undefined => (address.has(k) && Number.isFinite(Number(address.get(k))) ? Number(address.get(k)) : undefined);
-  const rank = n('rank');
-  const coins = n('coins');
-  const stock = n('stock');
-  return createFakeEmpire({
-    world: () => game.world,
-    people() {
-      let total = 0;
-      for (const st of game.shape.structures.values()) if (st.kind === 'house' && st.cells.length > 0) total += Math.ceil(st.cells.length / Math.max(1, PEOPLE.cellsPerResident));
-      return total;
-    },
-    stalls: () => [...game.world.blocks].filter(([, b]) => b.kind === 'stall').map(([cell]) => cell),
-    ...(rank !== undefined ? { rank: Math.max(0, Math.min(5, Math.round(rank))) as Rank } : {}),
-    ...(coins !== undefined ? { coins } : {}),
-    ...(stock !== undefined ? { stock } : {}),
-    now: Date.now(),
-  });
-}

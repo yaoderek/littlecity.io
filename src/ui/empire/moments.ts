@@ -11,7 +11,8 @@ import type { EmpireStage, Rank } from '@/empire/api';
 import { t } from '@/i18n';
 import { el } from '../dom';
 import { COIN, coins } from './counts';
-import { KEEL_PRICES, rankName } from './ranks';
+import { SHIPS } from '@/empire/tuning';
+import { rankName } from './ranks';
 import './empire.css';
 
 /** How long the rank's words stay, ms (the unlock moment's animation, ui.css lc-unlock). */
@@ -38,6 +39,7 @@ export interface KeelTag {
 }
 
 export function createKeelTag(stage: EmpireStage, opts: { laid?(kind: 'cog' | 'galleon', cost: number): void; short?(): void }): KeelTag {
+  const price = (kind: 'cog' | 'galleon'): number => SHIPS[kind].keel;
   const tag = el('div', { class: 'lc-pop lc-price-tag lc-keel-tag', attrs: { 'data-ui': 'keel-tag', role: 'group', hidden: '' } });
   const api: KeelTag = {
     el: tag,
@@ -45,13 +47,13 @@ export function createKeelTag(stage: EmpireStage, opts: { laid?(kind: 'cog' | 'g
       const row = (kind: 'cog' | 'galleon'): HTMLElement =>
         el('button', {
           class: 'lc-text-btn lc-buy',
-          attrs: { type: 'button', 'data-ui': `keel-${kind}`, 'aria-disabled': String(stage.state.coins < KEEL_PRICES[kind]) },
-          html: `<span>${kind === 'cog' ? t('Lay a cog’s keel') : t('Lay a galleon’s keel')}</span><span class="lc-buy-cost">${COIN}${coins(KEEL_PRICES[kind])}</span>`,
+          attrs: { type: 'button', 'data-ui': `keel-${kind}`, 'aria-disabled': String(stage.state.coins < price(kind)) },
+          html: `<span>${kind === 'cog' ? t('Lay a cog’s keel') : t('Lay a galleon’s keel')}</span><span class="lc-buy-cost">${COIN}${coins(price(kind))}</span>`,
           on: {
             click: (e) => {
               e.stopPropagation();
               if (stage.layKeel(yard, kind)) {
-                opts.laid?.(kind, KEEL_PRICES[kind]);
+                opts.laid?.(kind, price(kind));
                 api.close();
                 return;
               }

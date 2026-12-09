@@ -302,8 +302,12 @@ export function createTray(start: Partial<TrayState> = {}, opts: TrayOptions = {
       listeners.push(fn);
     },
     refresh() {
-      // A drawer with nothing on it yet has no tab.
-      for (const [id, tab] of tabButtons) tab.toggleAttribute('hidden', itemsOf(id).length === 0);
+      // A drawer with nothing on it yet has no tab; its name may be Empire's (Powers) or its own again.
+      for (const [id, tab] of tabButtons) {
+        tab.toggleAttribute('hidden', itemsOf(id).length === 0);
+        const name = opts.drawerLabel?.(id) ?? labels[id];
+        if (tab.firstChild?.nodeType === Node.TEXT_NODE && tab.firstChild.nodeValue !== name) tab.firstChild.nodeValue = name;
+      }
       renderRow();
       renderSelection();
     },

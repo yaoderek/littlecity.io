@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { HOME, type OpenRequest } from '@/empire/api';
 import { requestWords } from './asks';
 import { awayLine } from './hud';
-import { buttonRank, RANK_TABLE, rankName } from './ranks';
+import { needWords, rankName } from './ranks';
 
 const ask = (want: OpenRequest['want']): OpenRequest => ({ n: 1, region: HOME, want, reward: {}, done: false });
 
@@ -27,11 +27,13 @@ describe('requests in words', () => {
 });
 
 describe('the ranks', () => {
-  test('six names, needs rising, the Blocks buttons that wait for Village', () => {
+  test('six names, and each of the ledger’s needs in words', () => {
     expect([0, 1, 2, 3, 4, 5].map((r) => rankName(r as 0))).toEqual(['Landing', 'Hamlet', 'Village', 'Town', 'City', 'Capital']);
-    for (let i = 1; i < RANK_TABLE.length; i++) expect(RANK_TABLE[i]!.people).toBeGreaterThan(RANK_TABLE[i - 1]!.people);
-    expect(buttonRank('house')).toBe(0);
-    expect(buttonRank('tower')).toBe(2);
-    expect(buttonRank('raise')).toBe(3);
+    expect(needWords({ id: 'people', have: 23, want: 35 })).toBe('35 people (now 23)');
+    expect(needWords({ id: 'chapel', have: 0, want: 1 })).toBe('Chapel');
+    expect(needWords({ id: 'keep-or-temple', have: 0, want: 1 })).toBe('Keep or Temple');
+    for (const id of ['staffed-stall', 'shop', 'wheat-field', 'inn', 'quay', 'town-hall', 'ship', 'market-cross', 'islands', 'port', 'people-all']) {
+      expect(needWords({ id, have: 0, want: 1 })).not.toBe(id);
+    }
   });
 });
