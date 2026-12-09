@@ -252,3 +252,17 @@ describe('Free build is left exactly as it was (design 11)', () => {
     });
   }
 });
+
+describe('naming an island', () => {
+  test('rename sets the region its name, is saved, and an empty name gives the chart its own back', async () => {
+    const store = memoryStore();
+    const boot = await bootEmpire({ kind: 'saved' }, 1000, { store });
+    const { session } = play(boot, { now: 1000 });
+    session.rename(HOME + 1, '  The   Green  Isle ');
+    expect(boot.empire.state.regions[HOME + 1]?.name).toBe('The Green Isle');
+    await vi.advanceTimersByTimeAsync(600);
+    expect(store.records.get(boot.empire.state.id)?.regions[HOME + 1]?.name).toBe('The Green Isle');
+    session.rename(HOME + 1, '   ');
+    expect(boot.empire.state.regions[HOME + 1]?.name).toBeUndefined();
+  });
+});

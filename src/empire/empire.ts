@@ -46,7 +46,7 @@ import { advanceShips } from './ships';
 import { bankPurse, newPurse, orphanPurse, purseAmount, purseHours, setPurseRate } from './purse';
 import { landGift, landKnown, nextRank, pieceKnown, rankNeeds, stockKnown, type RankFacts, type RankNeed } from './rank';
 import { firstRaidAt, hullAt, nextRaidAt, raidLimit, repelledPrize, sackFromPurse, sackFromTreasury } from './raids';
-import { makeRequest, requestDue, type DeckContext } from './requests';
+import { buildableEntries, entryCell, entryHeld, makeRequest, newlyHeld, requestDue, type DeckContext } from './requests';
 import { addStock, copyState, newEmpireState, newRegionState, STOCKS } from './state';
 import {
   CALENDAR_DAY,
@@ -67,6 +67,13 @@ import {
 } from './tuning';
 
 export { newEmpireState };
+
+declare module './api' {
+  interface EmpireEvents {
+    /** The empire built an almanac building for the first time (design 6.3): the unlock moment plays there. Added by the Ledger. */
+    built: { entry: string; at: CellKey | null };
+  }
+}
 
 /** The Flag piece exists in the kind table (its owner adds it). Until it does, home counts as founded at the first look. */
 const FLAG_KIND = 'flag' in KINDS;
@@ -440,16 +447,13 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
       if (w.type === 'lesson') done = lessonDone(w.id);
       else if (w.type === 'collect') done = w.done >= w.coins;
       else if (w.type === 'job') done = w.done >= w.count;
-      else if (w.type === 'build') done = !!contents && contents.roles.has(buildRole(w.entry));
+      else if (w.type === 'build') done = entryHeld(w.entry, contents);
       if (done) {
         r.done = true;
         changed = true;
       }
     }
     if (changed) emit('requests', null);
-  }
-  function buildRole(entry: string): string {
-    return BUILD_ROLES.get(entry) ?? entry;
   }
   function deckContext(): DeckContext {
     const kinds = new Set<EarnerKind>();
@@ -460,9 +464,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     return { rank: s.rank, region: s.at, buildable: buildable(), jobs, earners: [...kinds] };
   }
   function buildable(): string[] {
-    const out: string[] = [];
-    for (const [entry, role] of BUILD_ROLES) if (!contents?.roles.has(role)) out.push(entry);
-    return out;
+    return buildableEntries(s.rank, contents);
   }
   /** No request can open on the focus region until a request is seen paid or the focus moves (keeps tick() cheap). */
   let requestsFull = false;
@@ -603,12 +605,23 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   let earnerAtBefore = new Map<string, CellKey>();
 
   // ── almanac firsts (design 6.3) ──
+  /** Entries the focus region held when it was first seen in this session: what it came with is not built. */
+  let heldAtArrival: Set<string> | null = null;
   function almanac(): void {
-    if (!contents || !isSettled(s.at)) return;
-    for (const [entryId, role] of BUILD_ROLES) {
-      if (!contents.roles.has(role) || s.built.includes(entryId)) continue;
-      s.built.push(entryId);
-      pay(FIRST_BUILT_PRIZE, 'first-built', null);
+    if (!contents || !facts || !isSettled(s.at)) return;
+    const built = new Set(s.built);
+    const fresh = newlyHeld(contents, built);
+    if (!heldAtArrival) {
+      heldAtArrival = new Set(fresh.map((e) => e.id));
+      if (s.at === HOME && s.founded === play) heldAtArrival.clear();
+      return;
+    }
+    for (const e of fresh) {
+      if (heldAtArrival.has(e.id)) continue;
+      s.built.push(e.id);
+      const at = entryCell(e, facts.shape);
+      emit('built', { entry: e.id, at });
+      pay(FIRST_BUILT_PRIZE, 'first-built', at);
     }
   }
 
@@ -888,6 +901,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     arrived = play;
     left = null;
     requestsFull = false;
+    heldAtArrival = null;
     emit('focus', to);
   }
   function snapshot(): EmpireState {
@@ -965,10 +979,3 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   };
   return empire;
 }
-
-/** Almanac buildings a request may ask for and the empire records as built: entry id → the role that proves it. */
-const BUILD_ROLES = new Map<string, string>([
-  ['chapel', 'chapel'],
-  ['shop', 'shop'],
-  ['inn', 'inn'],
-]);

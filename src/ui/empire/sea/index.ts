@@ -47,6 +47,8 @@ export interface SeaUiHost {
   shape(): ShapePlan;
   /** Fly mode (src/ui/fly.ts): in Empire its box is the inked sea and the focus follows the eye. */
   fly?: FlyMode;
+  /** The interface's way to put itself away while the helm has the screen. */
+  hud?: { hide(on: boolean): void };
 }
 
 export interface SeaUi {
@@ -130,7 +132,7 @@ export function startSea(host: SeaUiHost): SeaUi {
   const voyage = createVoyage(session);
   const painter = createPainter(view);
   const ownFrame = !host.frame;
-  const frame = host.frame ?? createJobFrame({ view, session, parent: host.parent });
+  const frame = host.frame ?? createJobFrame({ view, session, parent: host.parent, ...(host.hud ? { hud: host.hud } : {}) });
   const helm = helmJob();
   frame.register(helm as never);
   const touch = isCoarsePointer();

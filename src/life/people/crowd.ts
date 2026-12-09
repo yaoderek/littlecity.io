@@ -331,6 +331,15 @@ export interface Crowd {
   readonly bikes: Bikes;
   /** Mischief: a thrown person back on their feet in this node's cell (they stand where they are): they choose again. */
   settle(p: Person, node: number): void;
+  /**
+   * EMPIRE-REQUEST(session): going home. While true, everybody out finishes by walking to their own door
+   * and going in (an errand, a haunt or a job is given up; somebody who came ashore goes on in at the
+   * nearest door as before), and nobody comes out. Empire sets it on a region the player has left on a
+   * phone, before that region sleeps (design 9.5). The clock is not touched.
+   */
+  homeward: boolean;
+  /** How many are out of doors now (walking, standing about, thrown): 0 when everybody is in. */
+  outdoors(): number;
 }
 
 const KIND_WEIGHT: Partial<Record<SocketType, number>> = {
@@ -366,6 +375,8 @@ const runs = (p: Person): boolean => p.child || p.raider === true || (p.brisk &&
 const gait = (p: Person): 'walk' | 'run' | 'panic' => (!runs(p) ? 'walk' : !p.raider && !p.child && (p.goal?.errand?.tag ?? '').startsWith('flee:') && p.rank < 0.6 ? 'panic' : 'run');
 
 export function createCrowd(opts: CrowdOptions = {}): Crowd {
+  /** EMPIRE-REQUEST(session): everybody goes home (Crowd.homeward). */
+  let homeward = false;
   const people: Person[] = [];
   const byId = new Map<string, Person>();
   const atHome = new Map<StructureId, number>();
@@ -735,6 +746,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
+    // EMPIRE-REQUEST(session): going home, and staying there.
+    if (homeward) return fromHome ? null : homeGoal(p);
     // The town's chains first: an errand under way goes on; a new one may be offered.
     const e = opts.errands?.next(p, time);
     if (e) {
@@ -880,7 +893,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     // vanishes in view) until they are home with it (nextGoal sends them there next).
     p.load = goal.errand ? goal.errand.load : p.load;
     p.carrying = p.load !== null || (goal.haunt?.type === 'workplace' && (p.work?.job === 'miller' || p.work?.job === 'baker'));
-    p.brisk = (goal.haunt?.type === 'workplace' && p.work?.job === 'lamplighter') || goal.errand?.brisk === true;
+    // (EMPIRE-REQUEST(session): going home, they hurry.)
+    p.brisk = (goal.haunt?.type === 'workplace' && p.work?.job === 'lamplighter') || goal.errand?.brisk === true || (homeward && goal.kind === 'home');
     bikes.started(p, pieces);
     enterPiece(p);
     return true;
@@ -2291,6 +2305,27 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       p.poseTime = 0;
       p.timer = 0.4 + r(p, 'settle') * 0.6;
       p.trips++;
+    },
+    // EMPIRE-REQUEST(session): Crowd.homeward.
+    get homeward() {
+      return homeward;
+    },
+    set homeward(on) {
+      if (on === homeward) return;
+      homeward = on;
+      if (!on) return;
+      for (const p of people) {
+        if (p.mode === 'home' || p.mode === 'gone' || p.leaving) continue;
+        // Whoever is standing about chooses again at once (home); a walker turns for home at the next step.
+        if (p.mode === 'linger' || p.mode === 'visit' || p.mode === 'wait') p.timer = Math.min(p.timer, 0);
+        else if (p.mode === 'walk' && p.goal?.kind !== 'home') p.want = homeGoal(p) ?? p.want;
+        else if (p.mode === 'walk') p.brisk = true;
+      }
+    },
+    outdoors() {
+      let n = 0;
+      for (const p of people) if (p.visible && p.mode !== 'home' && p.mode !== 'gone') n++;
+      return n;
     },
     rethink(p) {
       if (p.mode === 'home' || p.mode === 'linger' || p.mode === 'visit' || p.mode === 'wait') p.timer = Math.min(p.timer, 0);
