@@ -36,3 +36,15 @@
   interface makes the shared frame, pass it to `startSea` so the helm and fishing share one.
 - The helm's bar lives in `frame.el`; its buttons stop `pointerdown`/`touchstart` from reaching the frame's
   layer (else a click on them would also capture the cursor and count as the job's main press).
+
+## For the sea view
+
+- Vessels: the voyage paints the player's ships itself on the focus region's stage (`src/empire/sea/painter.ts`,
+  the harbour's `ShipBody`) unless `view.sea.drawsVessels` is true. When `setVessels` draws them, add
+  `readonly drawsVessels: true` to the sea view (an optional field of `SeaView`) and the voyage stops painting.
+- `setFloating` gets crates, barrels, bottles, gulls (a shoal), rocks, fog, whales and the odd serpent for the
+  focus region and the regions within two, in render space, every frame.
+- `setChart` is fed `ChartPicture` (yours, inked, names already through `t()`, routes: the traders' and the
+  flagship's "Sail there" course) whenever it changes; `setInked` with it. Tapping the chart uses `pick`.
+- A raiders' nest wants longships drawn up on its beach (a `Floating` or `Vessel` of kind `longship`): the
+  bounty reads from the walled camp alone today.

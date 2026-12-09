@@ -1,7 +1,7 @@
 // The player's ships drawn on the water (design 8.3). Owner: Voyage.
 //
-// With the view's sea open (view.sea, src/render/sea) the vessels are handed to it and it draws them,
-// with their wakes, wherever they are. Without it (the sea view not there yet, or a test page) they are
+// With a view's sea that draws vessels (view.sea with `drawsVessels`, src/render/sea) the vessels are
+// handed to it and it draws them, with their wakes, wherever they are. Without it (the sea view not there yet, or a test page) they are
 // drawn here, on the focus region's stage, with the town's own ships: a cog or a galleon as the harbour's
 // ShipBody (sails set and trimmed to the wind), a skiff as a little cog. Either way the ship is
 // never faded or shrunk: it is there while it exists.
@@ -35,8 +35,8 @@ export const hullYaw = (heading: number): number => (heading * Math.PI) / 180 + 
 
 export function createPainter(view: TownView): Painter {
   // view.sea is the sea view's (src/render/sea): absent until that lands, and on any view without one.
-  const sea = (view as TownView & { sea?: SeaView }).sea;
-  if (sea) {
+  const sea = (view as TownView & { sea?: SeaView & { drawsVessels?: boolean } }).sea;
+  if (sea?.drawsVessels) {
     return {
       draw: (vessels) => sea.setVessels(vessels),
       reset() {},
