@@ -157,3 +157,10 @@
 .lc-fishpage-unknown b {
   opacity: 0.6;
 }
+
+/* A touch screen: the hint stands clear of the stick (bottom left) and the thumb on the right. */
+@media (pointer: coarse) {
+  .lc-job-hint {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+}
