@@ -50,6 +50,7 @@ import { addStock, copyState, newEmpireState, newRegionState, STOCKS } from './s
 import {
   CALENDAR_DAY,
   CALENDAR_YEAR,
+  harvestSeason,
   COLLECT_REACH,
   FIRST_BUILT_PRIZE,
   FISHING,
@@ -456,11 +457,16 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
   }
   function deckContext(): DeckContext {
     const kinds = new Set<EarnerKind>();
-    for (const e of earnerList) if (e.rate > 0) kinds.add(e.kind);
+    const rates: Partial<Record<EarnerKind, number>> = {};
+    for (const e of earnerList) {
+      if (e.rate <= 0 || !e.staffed || e.damaged) continue;
+      kinds.add(e.kind);
+      rates[e.kind] = (rates[e.kind] ?? 0) + e.rate;
+    }
     const jobs: JobId[] = [];
     if (kinds.has('pier')) jobs.push('fishing');
-    if (kinds.has('wheat-field')) jobs.push('harvest');
-    return { rank: s.rank, region: s.at, buildable: buildable(), jobs, earners: [...kinds] };
+    if (kinds.has('wheat-field') && harvestSeason(s.calendar)) jobs.push('harvest');
+    return { rank: s.rank, region: s.at, buildable: buildable(), jobs, earners: [...kinds], rates };
   }
   function buildable(): string[] {
     return buildableEntries(s.rank, contents);
