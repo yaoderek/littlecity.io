@@ -13,6 +13,7 @@
 // the tumblehome), so a ship lying alongside a dock touches it without counting. A raid's longship run up
 // on its beach (and its boats) may touch land: only docks count for them.
 
+/* global setTimeout, requestAnimationFrame */
 import { launchBrowser, openPage } from './lib/browser.mjs';
 import { parseArgs, startServer } from './lib/vite.mjs';
 
@@ -25,7 +26,7 @@ const server = await startServer();
 const browser = await launchBrowser();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const totals = {};
-let failed = false;
+let failed;
 try {
   for (const seed of seeds) {
     const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=${seed}&ship=cog&coins=9999&stock=99`, { width, height });
