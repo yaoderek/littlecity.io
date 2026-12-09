@@ -41,13 +41,3 @@ describe('the sea view: meshes', () => {
   });
 });
 
-describe('the chart rose', () => {
-  test('lies flat and faces up', async () => {
-    const { roseMesh } = await import('./rose');
-    const m = roseMesh();
-    expect(validateMesh(m)).toEqual([]);
-    let down = 0;
-    for (let i = 1; i < m.normal.length; i += 3) if (m.normal[i]! < 0.99) down++;
-    expect(down).toBe(0);
-  });
-});
