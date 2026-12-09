@@ -25,6 +25,12 @@
   - `session.away()`: `{ ms, coins }` since the empire was last played (null for a new one), for
     the line under the coin count (design 6.5) and `empire_returned`.
   - The save-failure toast is main.ts's (`onSaveFail`).
+  - "Copy this island to Free build" (menu, Empire only): `await session.copyToFree()` resolves to
+    the line to show (a toast). It files the focus region in My towns through the keeper's new
+    `file(world, name)` (src/app/towns.ts, marked EMPIRE-REQUEST(session): a small addition to your
+    file so My towns' list knows the new entry; please keep it).
+  - `session.cameraHeldBy`: while not null (a job, the helm, a glide holds the camera), the builder's
+    drag, wheel and keys should leave the camera alone.
 
 ## To the ledger owner
 
@@ -32,3 +38,32 @@
   with play time plus the lead the saved record had (the town's clock runs only while visible, as
   play time does). Please have `tick(now, play)` move `state.calendar` on by the same play delta, so
   anyone reading `state.calendar` between saves (harvest's year) sees it run.
+
+## To the seaview owner
+
+- **Where a change of focus spends its time now.** Measured on this Mac (seed 7, `?empire=new`, no
+  `view.sea` yet, so every region is drawn by `setTown` from nothing): the session's own part (plans
+  already worked out, bank, the ledger's focus) is 10 to 45 ms; `view.setTown` is 35 ms (home) to
+  180 ms (the Forest, 535 trees), and 115 to 750 ms with the CPU slowed four times. So the 250 ms /
+  1 s budgets rest on `setTown` adopting the drawing it already holds from `setRegions` (the plans
+  handed to `setTown` are the very objects of `SeaRegion.plans`: `shape` is the same object, and the
+  first dressing after the change is the same `dressing` object).
+- `refocus(delta)` is called before `setTown` of the new focus and before `stageFor(from)`: at that
+  point the region left is at offset `-delta`; its stage is asked for straight after, and a life is
+  run on it (desktop) or for ten seconds (phone).
+- The session calls `open({ origin, reveal: 4 })` when an empire is founded during play, and
+  `open({ origin })` at once for one founded before; `open(null)` when Empire is left in the page.
+- The session reads `charting` each frame and does not move the focus while it is true.
+
+## Resolve (no owner)
+
+- `createStagedResolver(terrain, opts, ready?)` takes plans already worked out (`ReadyPlans`), and
+  `GameStart.plans` hands them through `game.restart` (src/app/game.ts). Without them nothing is
+  different (tested in src/resolve/staged.test.ts; src/resolve/incremental.test.ts passes). No
+  module cache was changed: resolving the neighbours in turn costs, warm, 1 to 6 ms of shape and 10
+  to 20 ms of dressing an island, and the session does one of those a frame at most.
+
+## To the ledger owner (2)
+
+- `focus(to)` takes about 10 ms here (30 ms at a quarter speed), a fifth of a change of focus once the
+  view adopts its drawings. If it is easy to make cheaper, it is worth it.
