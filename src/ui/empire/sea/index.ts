@@ -409,12 +409,28 @@ export function startSea(host: SeaUiHost): SeaUi {
     if (voyage.sailTo(id)) track('empire_sailed', { how: 'course', bounty: session.empire.chart.regions[id]?.bounty ?? '' });
   });
   for (const b of [goBtn, sailBtnCard]) for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) b.addEventListener(type, stop);
+  // A tap on the chart, a real one (short, still, one finger): the end of a pan, a turn or a pinch over the
+  // chart opened the card of whatever island the pointer lifted over.
+  const chartDowns = new Map<number, { x: number; y: number; at: number }>();
+  let chartMulti = false;
+  const onChartDown = (e: PointerEvent): void => {
+    chartDowns.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now() });
+    if (chartDowns.size > 1) chartMulti = true;
+  };
+  const onChartCancel = (e: PointerEvent): void => void chartDowns.delete(e.pointerId);
   const onChartTap = (e: PointerEvent): void => {
+    const d = chartDowns.get(e.pointerId);
+    chartDowns.delete(e.pointerId);
+    const wasMulti = chartMulti;
+    if (chartDowns.size === 0) chartMulti = false;
     if (!seaView?.charting) return;
+    if (!d || wasMulti || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || performance.now() - d.at > 600) return;
     const r = view.canvas.getBoundingClientRect();
     const p = seaView.pick(e.clientX - r.left, e.clientY - r.top);
     openCard(p && session.empire.state.inked.includes(p.region) ? p.region : null);
   };
+  view.canvas.addEventListener('pointerdown', onChartDown);
+  view.canvas.addEventListener('pointercancel', onChartCancel);
   view.canvas.addEventListener('pointerup', onChartTap);
 
   // ── what the water gave ────────────────────────────────────────────────
@@ -516,6 +532,9 @@ export function startSea(host: SeaUiHost): SeaUi {
     fishBtn.hidden = !canFish;
     // Not over the chart: there the player looks at the whole sea, not at her.
     const charting = seaView?.charting === true;
+    // The chart's card belongs to the chart: back down in the builder's view it goes (it stayed, pinned over
+    // whatever the view showed).
+    if (!charting && cardFor !== null) openCard(null);
     fishShore.hidden = !(canFish && free) || charting;
     shoreBtn.hidden = !(l && voyage.boat && voyage.course === null && Math.hypot(l.at.sx - voyage.boat.pos.sx, l.at.sz - voyage.boat.pos.sz) > 1.5) || charting;
     // One island at a time comes out of the mist.
@@ -538,6 +557,8 @@ export function startSea(host: SeaUiHost): SeaUi {
       view.canvas.removeEventListener('pointercancel', onCancel);
       view.canvas.removeEventListener('pointerup', onTap);
       view.canvas.removeEventListener('pointerup', onChartTap);
+      view.canvas.removeEventListener('pointerdown', onChartDown);
+      view.canvas.removeEventListener('pointercancel', onChartCancel);
       if (frame.active === 'helm') frame.leave();
       painter.dispose();
       voyage.dispose();
