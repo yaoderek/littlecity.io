@@ -7,7 +7,7 @@
 // to give it a picture, add an icon of the same id in ./icons.ts. Without
 // either it lands in the Build drawer with a plain box icon.
 
-import { ALL_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
+import { ALL_KINDS, EMPIRE_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import { t } from '@/i18n';
 
 export type PieceId = PlacedKind | FloorKind;
@@ -44,8 +44,10 @@ const pieceInfo = (): Partial<Record<PieceId, { label: string; hint: string; dra
   pillar: { label: t('Pillar'), hint: t('Pillar'), drawer: 'build', order: 7 },
   stairs: { label: t('Stairs'), hint: t('Stairs'), drawer: 'build', order: 8 },
   windmill: { label: t('Mill'), hint: t('Windmill'), drawer: 'build', order: 9 },
-  cannon: { label: t('Cannon'), hint: t('Cannon: fires on raiders’ ships, on a tower, a wall top or the shore'), drawer: 'build', order: 10 }, // Empire only (pieces owner)
-  flag: { label: t('Flag'), hint: t('Flag: plant it to make an island yours'), drawer: 'build', order: 11 }, // Empire only (pieces owner)
+  // Empire only (pieces owner's kinds): on the Ground drawer, where the Build drawer has no room left for
+  // two more (ten at most, so keys 1–9 and 0 reach them all) and like the stall they stand on a walkable top.
+  cannon: { label: t('Cannon'), hint: t('Cannon: fires on raiders’ ships, on a tower, a wall top or the shore'), drawer: 'ground', order: 5 },
+  flag: { label: t('Flag'), hint: t('Flag: plant it to make an island yours'), drawer: 'ground', order: 6 },
   path: { label: t('Path'), hint: t('Path'), drawer: 'ground', order: 0 },
   plaza: { label: t('Plaza'), hint: t('Plaza'), drawer: 'ground', order: 1 },
   field: { label: t('Field'), hint: t('Playing field: its shape makes the court, and people come to play'), drawer: 'ground', order: 1.5 },
@@ -82,9 +84,9 @@ export const DRAWER_IDS: readonly DrawerId[] = ['build', 'ground', 'nature', 'to
 
 const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Every piece the kind table knows, Auto first. */
-export function allPieceIds(): PieceId[] {
-  return ['auto', ...ALL_KINDS, ...FLOOR_KINDS];
+/** Every piece the kind table knows, Auto first; with `empire`, Empire's own kinds too (Cannon, Flag: never on Free build's tray). */
+export function allPieceIds(empire = false): PieceId[] {
+  return empire ? ['auto', ...ALL_KINDS, ...EMPIRE_KINDS, ...FLOOR_KINDS] : ['auto', ...ALL_KINDS, ...FLOOR_KINDS];
 }
 
 export function isToolId(id: ItemId): id is ToolId {
@@ -115,18 +117,18 @@ export function trayItem(id: ItemId): TrayItem {
   return { id, label: info?.label ?? titleCase(id), hint: info?.hint ?? titleCase(id), drawer: info?.drawer ?? 'build' };
 }
 
-/** The items of one drawer, in tray order. Keys 1–9 and 0 pick them by position. */
-export function drawerItems(drawer: DrawerId): TrayItem[] {
+/** The items of one drawer, in tray order (`empire`: with Empire's own pieces). Keys 1–9 and 0 pick them by position. */
+export function drawerItems(drawer: DrawerId, empire = false): TrayItem[] {
   if (drawer === 'tools') return TOOL_IDS.map(trayItem);
   if (drawer === 'mischief') return MISCHIEF_TOOL_IDS.map(trayItem);
   // The Land group comes first in the Nature drawer.
   const land = drawer === 'nature' ? LAND_IDS.map(trayItem) : [];
-  return land.concat(pieceItems(drawer));
+  return land.concat(pieceItems(drawer, empire));
 }
 
-function pieceItems(drawer: DrawerId): TrayItem[] {
+function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
   const info = pieceInfo();
-  return allPieceIds()
+  return allPieceIds(empire)
     .map((id, index) => ({ item: trayItem(id), order: info[id]?.order ?? 100 + index }))
     .filter(({ item }) => item.drawer === drawer)
     .sort((a, b) => a.order - b.order)

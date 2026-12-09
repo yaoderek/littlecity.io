@@ -23,7 +23,8 @@ import { gatedGame, refusalLine } from './gate';
 import type { SessionDriver } from '@/empire/session';
 import type { EmpireSessionExtras } from './host';
 import { createHud, type EmpireHud } from './hud';
-import { createKeelTag, nameIsland, rankWords, type KeelTag } from './moments';
+import { createKeelTag, islandName, nameIsland, rankWords, type KeelTag } from './moments';
+import { HOME } from '@/empire/api';
 import { powerOfItem } from './stock';
 
 export type { EmpireSessionExtras, ModeHost } from './host';
@@ -50,6 +51,10 @@ export interface EmpireUi {
    * there are no charges left or the coins are not there. `pay` is called once it has done something.
    */
   power(item: MischiefToolId, pick: Pick | null, x: number, y: number): { ok: false } | { ok: true; pay(): void };
+  /** Opens the one-line field to name a settled island (the focus one by default); nothing without the session's rename. */
+  rename(id?: number): void;
+  /** Whether "Rename this island" makes sense now (the focus is the player's and the session can rename). */
+  readonly canRename: boolean;
   /** Closes the price tags and the card; true if any was open. */
   closeAll(): boolean;
   /** The town changed: the counts again (stock is a census of the town). */
@@ -111,6 +116,10 @@ export function createEmpireUi(o: {
     stage.on('coins', (c) => {
       hud.show();
       if (c.delta > 0) hud.bump(true);
+      // A raid: a sack filled from the treasury, or one tapped and brought back (design 6.6).
+      if (c.why === 'raid' || c.why === 'sack') hud.tick(c.delta);
+      if (raid && c.why === 'sack') raid.recovered += c.delta;
+      if (raid && c.why === 'prize') raid.prize += c.delta;
       if (c.why === 'purse' && c.delta > 0) {
         collected += c.delta;
         window.clearTimeout(collectTimer);
@@ -119,6 +128,8 @@ export function createEmpireUi(o: {
       counts.paint();
     }),
     stage.on('stock', () => {
+      // The settlers' crates have opened: a House in hand, for the first request (homes).
+      if (tray && !tray.state.idle && tray.state.item === 'flag' && stage.gate.left('blocks') > 0 && stage.gate.left('flag') === 0) tray.select('house');
       tray?.refresh();
       counts.paint();
       fitRow();
@@ -145,10 +156,17 @@ export function createEmpireUi(o: {
     }
     if (settled || !stage.settled) return;
     settled = true;
-    if (stage.state.regions[region]?.name) return;
+    // Founded: the crates come ashore (the tray fills as they open), and a House in hand for the first request.
+    hud.line(null);
+    tray?.refresh();
+    fitRow();
+    // Home is never asked about; a colony's name is written over the town for a moment, and a tap renames it.
+    if (region === HOME || !root) return;
     const id = region;
-    nameIsland(o.feedback.el, stage.region.name, (name) => o.session()?.rename?.(id, name));
+    islandName(root, islandNameOf(id), () => api.rename(id));
   };
+  /** An island's name: the player's, or the chart's. */
+  const islandNameOf = (id: number): string => stage.state.regions[id]?.name ?? t(stage.chart.regions[id]?.name ?? '');
 
   // ── the phone's tray row: whole buttons only (no count ever cut or faded at rest) ──
   let disposed = false;
@@ -182,6 +200,31 @@ export function createEmpireUi(o: {
   const onResize = (): void => fitRow();
   window.addEventListener('resize', onResize);
 
+  // ── a raid's end, in one line (design 6.6) ──
+  // The ledger keeps what the ship got away with to itself; here it is what left the sacks without coming
+  // back: the coins held in sacks going down by more than the sacks recovered (the rest lie in the town).
+  let raid: { held: number; recovered: number; lost: number; prize: number } | null = null;
+  let raidWas = false;
+  const watchRaid = (): void => {
+    const on = stage.raid.on;
+    const held = stage.state.raids.held;
+    if (on && !raidWas) raid = { held, recovered: 0, lost: 0, prize: 0 };
+    if (raid) {
+      const drop = raid.held - held;
+      if (drop > 0) raid.lost += Math.max(0, drop - raid.recovered);
+      raid.recovered = 0;
+      raid.held = held;
+    }
+    if (!on && raidWas && raid) {
+      if (raid.lost > 0) hud.line(t({ one: 'Raiders took {n} coin', other: 'Raiders took {n} coins' }, { n: raid.lost }), 'loss');
+      else if (raid.prize > 0) hud.line(t({ one: 'Raid repelled: a prize of {n} coin', other: 'Raid repelled: a prize of {n} coins' }, { n: raid.prize }), 'gain');
+      raid = null;
+    }
+    raidWas = on;
+  };
+
+  let cratesShown = false;
+
   // Time away (design 6.5): the session's word, or (the stand-in) the record as it was before this visit's first tick.
   const savedAt = stage.state.updated;
   let awayShown = false;
@@ -206,9 +249,22 @@ export function createEmpireUi(o: {
       root.append(hud.el, asks.el, keel.el);
       tray.refresh();
       hud.show();
+      // Not settled yet: the Flag in hand, and one line saying what it is for, until it is planted.
+      if (!stage.settled) {
+        tray.select('flag');
+        hud.line(t('Plant your Flag where your town begins'), 'hint', true);
+      }
       rowOf()?.addEventListener('scroll', markMore, { passive: true });
       tray.onChange(() => fitRow());
       fitRow();
+    },
+    rename(id = stage.region.id) {
+      const s = o.session();
+      if (!s?.rename) return;
+      nameIsland(o.feedback.el, islandNameOf(id), (name) => s.rename!(id, name));
+    },
+    get canRename() {
+      return stage.settled && typeof o.session()?.rename === 'function';
     },
     showRefusal(x, y) {
       const r = refusal;
@@ -283,6 +339,13 @@ export function createEmpireUi(o: {
     },
     frame() {
       hud.show();
+      watchRaid();
+      // The settlers' crates on their way to the flag: one line says so until they open (the tray is empty till then).
+      const crates = stage.settled && stage.state.giftDue === 0;
+      if (crates !== cratesShown) {
+        cratesShown = crates;
+        hud.line(crates ? t('The settlers are carrying their crates ashore') : null, 'hint', true);
+      }
       watchSettled();
       if (!awayShown) {
         awayShown = true;

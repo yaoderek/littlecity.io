@@ -66,6 +66,8 @@ import { createEmpireUi, type EmpireSessionExtras, type EmpireUi, type ModeHost 
 import type { EmpireSession, SessionDriver } from '@/empire/session';
 import { GATE_REFUSED } from './empire/gate';
 import { onTownTap, setCoinTarget, tapAt } from '@/life/empire/taps';
+import type { JobFrame } from '@/empire/jobs';
+import { cannonTarget } from '@/empire/jobs/cannon';
 
 export interface InterfaceHost {
   view: TownView;
@@ -121,6 +123,11 @@ export interface InterfaceHost {
   session?: EmpireSession;
   /** Switching between Free build and Empire (design 9.2). Without it, by the address and a reload. */
   mode?: ModeHost;
+  /**
+   * Empire's job frame (src/empire/jobs, CONTRACTS 3.5), read as it now is: a tap on a cannon during a raid
+   * starts the cannon job there (design 10). Without it, a cannon is tapped like anything else.
+   */
+  jobs?: { start: JobFrame['start'] };
 }
 
 export interface Interface {
@@ -348,7 +355,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const canvas = view.canvas;
   installTheme();
   // The core names a piece by its kind ('windmill'); the player knows it by its name on the tray ('Mill').
-  setKindNames((kind) => ((allPieceIds() as string[]).includes(kind) ? trayItem(kind as ItemId).label : kind));
+  setKindNames((kind) => ((allPieceIds(true) as string[]).includes(kind) ? trayItem(kind as ItemId).label : kind));
 
   // ── the pieces of the interface ────────────────────────────────────────
   const root = el('div', { class: 'lc-ui', attrs: { 'data-ui': 'root' } });
@@ -374,7 +381,7 @@ export function createInterface(host: InterfaceHost): Interface {
   let handGame: Game = empireUi?.handGame ?? game;
   if (empireUi) playMode('empire');
   /** Empire's say over the tray: emptied when Empire is left, and the tray is Free build's again. */
-  const trayOpts: TrayOptions = empireUi ? { shows: (id) => empireUi?.counts.shows!(id) ?? true, decorate: (b, id) => empireUi?.counts.decorate!(b, id), drawerLabel: (id) => empireUi?.counts.drawerLabel!(id) ?? null } : {};
+  const trayOpts: TrayOptions = empireUi ? { empirePieces: true, shows: (id) => empireUi?.counts.shows!(id) ?? true, decorate: (b, id) => empireUi?.counts.decorate!(b, id), drawerLabel: (id) => empireUi?.counts.drawerLabel!(id) ?? null } : {};
   const tray = createTray({}, trayOpts);
   const markers = createMarkers(view);
   const count = el('div', { class: 'lc-count', attrs: { 'data-ui': 'run-count', 'aria-hidden': 'true', hidden: '' } });
@@ -581,6 +588,7 @@ export function createInterface(host: InterfaceHost): Interface {
             },
           }
         : {}),
+      ...(empireUi?.canRename ? { rename: () => empireUi?.rename() } : {}),
       ...(d?.copyToFree
         ? {
             copy() {
@@ -697,8 +705,13 @@ export function createInterface(host: InterfaceHost): Interface {
     // Default: on.
   }
 
-  // EMPIRE-REQUEST(jobs): in Empire the almanac ends with the Fish page (src/empire/jobs/almanac.ts).
-  const guide = createGuide({ shape: () => game.shape, built: () => collector.built, extra: () => (host.empire ? fishPage(host.empire) : null) });
+  // In Empire the almanac has the Your empire group and ends with the Fish page (src/empire/jobs/almanac.ts).
+  const guide = createGuide({
+    shape: () => game.shape,
+    built: () => collector.built,
+    ...(empireUi ? { empire: true } : {}),
+    extra: () => (host.empire ? fishPage(host.empire) : null),
+  });
 
   // ── the collection and the unlock moment (./unlock.ts) ─────────────────
   const page = address;
@@ -992,7 +1005,7 @@ export function createInterface(host: InterfaceHost): Interface {
     on: { click: () => track('github_clicked', { from: 'corner' }) },
   });
   root.append(el('div', { class: 'lc-tip' }, [github, coffee]));
-  const slots = Math.max(...DRAWER_IDS.map((d) => drawerItems(d).length));
+  const slots = Math.max(...DRAWER_IDS.map((d) => drawerItems(d, empireUi !== null).length));
   tray.el.style.setProperty('--lc-slots', String(slots));
   (host.parent ?? document.body).append(root);
   empireUi?.attach(tray, root);
@@ -1501,6 +1514,12 @@ export function createInterface(host: InterfaceHost): Interface {
       if (copying) return copyAt(x, y);
       // Empire: a purse, a dropped sack, a resident with a request, an empty slip are tapped before anything
       // is placed there (CONTRACTS 3.4); a power in hand acts instead.
+      // A cannon tapped during a raid: the player is behind it (the pieces owner's cannon job).
+      if (empireUi && empireStage?.raid.on && host.jobs) {
+        const at = look(x, y)?.pick;
+        const gun = at && at.hit === 'block' && (game.world.blocks.get(at.cell)?.kind as string | undefined) === 'cannon' ? cannonTarget(view.stage, at.cell) : null;
+        if (gun && host.jobs.start('cannon', gun)) return;
+      }
       if (empireUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
         lastTap = [x, y];
         if (tapAt(view.stage, view.screenToRay(x, y))) return;

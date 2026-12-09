@@ -13,7 +13,7 @@
 // gathered once per change, and only while the guide is open.
 
 import { BUILDING_GROUPS, collectable, progress } from '@/guide/collection';
-import { ENTRIES, GROUPS, type GuideEntry } from '@/guide/entries';
+import { EMPIRE_ENTRIES, EMPIRE_GROUPS, ENTRIES, GROUPS, type GuideEntry } from '@/guide/entries';
 import { mischiefGuideSection } from './mischief';
 import { contentsOf, holds, propsOf, type TownContents } from '@/guide/proof';
 import { track } from '@/app/analytics';
@@ -34,9 +34,13 @@ export interface GuideHost {
   shape(): ShapePlan;
   /** The entries the player has built by hand, ever (src/ui/unlock.ts). Without it, nothing is stamped. */
   built?(): ReadonlySet<string>;
-  // EMPIRE-REQUEST(jobs): Empire's Fish page (src/empire/jobs/almanac.ts), at the end, read afresh each
-  // time the almanac opens; null (Free build) shows nothing.
+  /** Empire's Fish page (src/empire/jobs/almanac.ts), at the end, read afresh each time the almanac opens; null shows nothing. */
   extra?(): HTMLElement | null;
+  /**
+   * Empire: the almanac has the "Your empire" group too (Cannon, Flag: src/guide/entries.ts EMPIRE_ENTRIES).
+   * Its section is shown only while Empire is played (./empire/empire.css). Absent: Free build's almanac.
+   */
+  empire?: boolean;
 }
 
 export interface Guide {
@@ -110,8 +114,9 @@ export function createGuide(host: GuideHost): Guide {
   const counts = new Map<string, HTMLElement>();
   const tick = icon('tick');
   const stamp = icon('stamp');
-  for (const group of GROUPS) {
-    const entries = ENTRIES.filter((e) => e.group === group.id);
+  const allEntries = host.empire ? [...ENTRIES, ...EMPIRE_ENTRIES] : ENTRIES;
+  for (const group of host.empire ? [...GROUPS, ...EMPIRE_GROUPS] : GROUPS) {
+    const entries = allEntries.filter((e) => e.group === group.id);
     if (entries.length === 0) continue;
     const list = el('ul', { class: 'lc-guide-list' });
     for (const entry of entries) {
@@ -185,7 +190,7 @@ export function createGuide(host: GuideHost): Guide {
     const mine = host.built?.() ?? new Set<string>();
     for (const { entry, card } of cards.values()) if (collectable(entry.id)) card.toggleAttribute('data-built', mine.has(entry.id));
     for (const [group, count] of counts) {
-      const all = ENTRIES.filter((e) => e.group === group);
+      const all = allEntries.filter((e) => e.group === group);
       const has = BUILDING_GROUPS.has(group as GuideEntry['group']) ? mine : found;
       const got = all.filter((e) => has.has(e.id)).length;
       count.textContent = got ? t('{got} of {all}', { got, all: all.length }) : '';

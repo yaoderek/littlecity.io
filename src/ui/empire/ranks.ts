@@ -41,6 +41,10 @@ export function needWords(need: RankNeed): string {
       return t('{n} islands settled (now {have})', { n: need.want, have: need.have });
     case 'port':
       return t('A container port');
+    case 'colonies-village':
+      return t('Three colonies that are villages: 35 people, a chapel, a shop and a wheat field each (now {have} of {n})', { n: need.want, have: need.have });
+    case 'galleon':
+      return t('A galleon launched');
     default:
       // chapel, town-hall, market-cross: the almanac's own names.
       return entryName(need.id);

@@ -91,6 +91,8 @@ export interface MenuActions {
     open?(file: File): void;
     /** Copy this island to Free build. Left out when absent. */
     copy?(): void;
+    /** Rename this island. Left out when absent. */
+    rename?(): void;
   };
 }
 
@@ -349,10 +351,11 @@ export function createMenu(actions: MenuActions): Menu {
         ...switchRow,
         ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
         item('postcard', 'postcard', t('Postcard'), actions.postcard),
-        ...(empire.save || empire.open || empire.copy ? [el('div', { class: 'lc-menu-rule' })] : []),
+        ...(empire.save || empire.open || empire.copy || empire.rename ? [el('div', { class: 'lc-menu-rule' })] : []),
         ...(empire.save ? [item('empire-save', 'download', t('Save empire to a file'), empire.save)] : []),
         ...(empire.open ? [item('empire-open', 'open', t('Open an empire file'), () => empireFile.click())] : []),
         ...(empire.copy ? [item('empire-copy', 'towns', t('Copy this island to Free build'), empire.copy)] : []),
+        ...(empire.rename ? [item('empire-rename', 'paint', t('Rename this island'), empire.rename)] : []),
         ...tail,
         ...(actions.language ? [el('div', { class: 'lc-menu-rule' }), item('language', 'language', t('Language'), showLanguages, true)] : []),
         ...coffeeRows(),
