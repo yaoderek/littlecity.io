@@ -165,6 +165,8 @@ export interface Launched {
   retry: number;
   /** Where it was as it came off the ways (origin's height, pitch, distance along the slip). */
   tip?: { y: number; th: number; u: number };
+  /** Empire: the player's ship it became (its id in the empire's ships); the yard draws it lying here until the sea draws it. */
+  empireShip?: number;
 }
 
 export interface ShipyardChain extends Chain {
@@ -934,6 +936,16 @@ export function shipyardChain(): ShipyardChain {
       case 'moored': {
         // No way out: it lies off the slip's end, sails furled, until the town opens one.
         l.body?.setAll(0);
+        if (l.empireShip !== undefined) {
+          // Empire: the player's now; it lies here until the sea draws it, then the yard lets it go.
+          if (drawnBySea(board, l)) {
+            l.body?.release();
+            l.body = null;
+            l.phase = 'gone';
+            return;
+          }
+          break;
+        }
         l.retry -= dt;
         if (l.retry <= 0) {
           l.retry = 15;
@@ -1100,11 +1112,21 @@ export function shipyardChain(): ShipyardChain {
     const at = { sx: (id % SEA_REGIONS) * REGION + l.pose.x, sz: Math.floor(id / SEA_REGIONS) * REGION + l.pose.z };
     // CameraPose's heading: 0 north (−z), 90 west; the hull's yaw points its bow along (sin, cos).
     const heading = ((((l.pose.yaw + Math.PI) * 180) / Math.PI) % 360 + 360) % 360;
-    emp.e.launched(emp.key ?? `shipyard@${l.yard}`, at, heading);
-    l.body?.release();
-    l.body = null;
-    l.phase = 'gone';
+    const ship = emp.e.launched(emp.key ?? `shipyard@${l.yard}`, at, heading);
+    // It lies off the slip, sails furled, drawn here until the sea (the voyage) draws it: never two, never none.
+    l.empireShip = ship.id;
+    l.voyage = null;
+    l.from = { ...l.pose };
+    l.t = 0;
+    l.phase = 'moored';
     return true;
+  };
+
+  /** Empire: is the player's ship drawn by the sea now (the view has a sea, and the empire holds the ship)? Then the yard lets it go. */
+  const drawnBySea = (board: Board, l: Launched): boolean => {
+    const e = board.stage ? empireOf(board.stage) : null;
+    const view = (globalThis as { __lc?: { view?: { sea?: unknown } } }).__lc?.view;
+    return Boolean(e && view?.sea && e.state.ships.some((s) => s.id === l.empireShip));
   };
 
   // ── the yard's day ──────────────────────────────────────────────────────

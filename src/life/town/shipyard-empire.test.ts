@@ -76,8 +76,19 @@ describe('the shipyard in Empire', () => {
     expect(call[1]).toBe(key);
     const at = call[2] as { sx: number; sz: number };
     expect(Number.isFinite(at.sx) && Number.isFinite(at.sz)).toBe(true);
-    // Not sailed off: the yard's fleet has let it go to the empire (never two, never none).
-    expect(yard.fleet.length).toBe(0);
+    // Not sailed off: it lies off the slip, drawn by the yard, until the sea draws the empire's ship.
+    expect(yard.fleet.length).toBe(1);
+    expect(yard.fleet[0]!.phase).toBe('moored');
+    step(20);
+    expect(yard.fleet.length).toBe(1);
+    const g = globalThis as { __lc?: unknown };
+    g.__lc = { view: { sea: {} } };
+    try {
+      step(1);
+      expect(yard.fleet.length).toBe(0);
+    } finally {
+      delete g.__lc;
+    }
     // And the slip lies empty again until the next keel.
     expect(yard.yards[0]!.phase === 'idle' || yard.yards[0]!.phase === 'launched').toBe(true);
   });
