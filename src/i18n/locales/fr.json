@@ -1335,5 +1335,9 @@
   "Open it here": "L’ouvrir ici",
   "Pitch": "Terrain",
   "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Terrain de jeu : sa forme fait le terrain. Le blé pousse sur les cases de Jardin près d’un Moulin.",
-  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Pose quatre cases de Jardin ou plus d’un seul tenant, à deux cases au plus d’un Moulin."
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Pose quatre cases de Jardin ou plus d’un seul tenant, à deux cases au plus d’un Moulin.",
+  "Away {n} days": {
+    "one": "Absent {n} jour",
+    "other": "Absent {n} jours"
+  }
 }

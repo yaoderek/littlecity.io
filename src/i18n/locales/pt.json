@@ -1335,5 +1335,9 @@
   "Open it here": "Abrir aqui",
   "Pitch": "Quadra",
   "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Quadra para jogar: a forma decide que quadra ela é. O trigo cresce em quadrados de Jardim perto de um Moinho.",
-  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Coloque quatro ou mais quadrados de Jardim juntos, a até dois quadrados de um Moinho."
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Coloque quatro ou mais quadrados de Jardim juntos, a até dois quadrados de um Moinho.",
+  "Away {n} days": {
+    "one": "{n} dia fora",
+    "other": "{n} dias fora"
+  }
 }

@@ -16,6 +16,8 @@ describe('the away line', () => {
     expect(awayLine(6 * 3_600_000, 412)).toBe('Away 6 hours: 412 coins waiting');
     expect(awayLine(3_600_000, 1)).toBe('Away 1 hour: 1 coin waiting');
     expect(awayLine(2 * 3_600_000, 0)).toBe('Away 2 hours');
+    expect(awayLine(47 * 3_600_000, 0)).toBe('Away 47 hours');
+    expect(awayLine(40 * 86_400_000, 4)).toBe('Away 40 days: 4 coins waiting');
   });
 });
 

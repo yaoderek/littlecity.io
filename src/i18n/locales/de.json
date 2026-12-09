@@ -1335,5 +1335,9 @@
   "Open it here": "Hier öffnen",
   "Pitch": "Sportplatz",
   "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Sportplatz für Spiele: seine Form bestimmt, was für ein Platz daraus wird. Weizen wächst auf Garten-Kästchen bei einer Mühle.",
-  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Leg vier oder mehr Kästchen Garten an einem Stück, höchstens zwei Kästchen von einer Mühle entfernt."
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Leg vier oder mehr Kästchen Garten an einem Stück, höchstens zwei Kästchen von einer Mühle entfernt.",
+  "Away {n} days": {
+    "one": "{n} Tag weg",
+    "other": "{n} Tage weg"
+  }
 }

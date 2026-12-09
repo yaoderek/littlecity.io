@@ -1316,5 +1316,8 @@
   "Open it here": "在这里打开",
   "Pitch": "运动场",
   "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "玩耍的运动场：形状决定它是什么球场。小麦长在风车旁的花园格子上。",
-  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "在风车两格以内铺花园，至少四格连成一片。"
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "在风车两格以内铺花园，至少四格连成一片。",
+  "Away {n} days": {
+    "other": "离开了 {n} 天"
+  }
 }

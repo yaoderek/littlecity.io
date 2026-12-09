@@ -1335,5 +1335,9 @@
   "Open it here": "Burada aç",
   "Pitch": "Saha",
   "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Oyun sahası: şekli sahanın türünü belirler. Buğday, bir Değirmenin yanındaki Bahçe karelerinde yetişir.",
-  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Bir Değirmene en fazla iki kare uzaklıkta, tek parça halinde en az dört Bahçe karesi döşe."
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Bir Değirmene en fazla iki kare uzaklıkta, tek parça halinde en az dört Bahçe karesi döşe.",
+  "Away {n} days": {
+    "one": "{n} gün uzaktaydın",
+    "other": "{n} gün uzaktaydın"
+  }
 }

@@ -1316,5 +1316,8 @@
   "Open it here": "여기서 열기",
   "Pitch": "운동장",
   "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "놀이용 운동장: 모양에 따라 경기장이 정해집니다. 밀은 풍차 옆 정원 칸에서 자랍니다.",
-  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "풍차에서 2칸 안에 정원 4칸 이상을 한 덩어리로 놓으세요."
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "풍차에서 2칸 안에 정원 4칸 이상을 한 덩어리로 놓으세요.",
+  "Away {n} days": {
+    "other": "{n}일 동안 자리 비움"
+  }
 }

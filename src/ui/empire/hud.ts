@@ -26,10 +26,13 @@ const AWAY_LEAST_MS = 15 * 60_000;
 /** "Away 6 hours: 412 coins waiting" (minutes under an hour). */
 export function awayLine(ms: number, waiting: number): string {
   const hours = ms / 3_600_000;
+  // Two days and more in days ("Away 960 hours" after forty days).
   const away =
     hours < 1
       ? t({ one: 'Away {n} minute', other: 'Away {n} minutes' }, { n: Math.max(1, Math.round(ms / 60_000)) })
-      : t({ one: 'Away {n} hour', other: 'Away {n} hours' }, { n: Math.round(hours) });
+      : hours < 48
+        ? t({ one: 'Away {n} hour', other: 'Away {n} hours' }, { n: Math.round(hours) })
+        : t({ one: 'Away {n} day', other: 'Away {n} days' }, { n: Math.round(hours / 24) });
   return waiting > 0 ? t({ one: '{away}: {n} coin waiting', other: '{away}: {n} coins waiting' }, { away, n: waiting }) : away;
 }
 

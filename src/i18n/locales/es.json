@@ -1335,5 +1335,9 @@
   "Open it here": "Abrirlo aquí",
   "Pitch": "Cancha",
   "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Cancha para jugar: su forma decide qué cancha es. El trigo crece en casillas de Jardín junto a un Molino.",
-  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Coloca cuatro o más casillas de Jardín en un solo grupo, a dos casillas o menos de un Molino."
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Coloca cuatro o más casillas de Jardín en un solo grupo, a dos casillas o menos de un Molino.",
+  "Away {n} days": {
+    "one": "{n} día fuera",
+    "other": "{n} días fuera"
+  }
 }
