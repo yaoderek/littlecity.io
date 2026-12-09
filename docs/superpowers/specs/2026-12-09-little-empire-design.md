@@ -505,7 +505,7 @@ tray in Empire and nowhere in Free build (section 11).
   × sail setting × (0.55 + 0.45 × how far downwind she points). No tacking
   rule, no way to capsize. Land stops the ship gently.
 - **On the water:** crates (a few pieces), barrels (coins), bottles (a
-  chart tile inked somewhere new), shoals marked by circling gulls (stop and
+  region inked somewhere new), shoals marked by circling gulls (stop and
   fish, section 10), rocks that slow, fog banks, whales, the traders' ships,
   and by night the beams of your own lighthouses.
 - **The builder's view** pans freely over the whole inked sea and draws back
@@ -705,7 +705,7 @@ a hand button over them.
 - Landed: the fish swings up into view with its name and length, and goes in
   the basket. Its worth is paid at once, as a lump sum.
 - Twelve fish (worth 3–40 coins) by bounty, season, time of day and rain;
-  three oddities: a boot (nothing), a bottle (inks a chart tile), an old
+  three oddities: a boot (nothing), a bottle (inks a region), an old
   chest (60–150 coins). A "Fish" page in the almanac records each kind.
 - After ten fish in one day of the town the worth halves ("the shoal
   thins").

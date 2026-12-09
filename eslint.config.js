@@ -5,7 +5,7 @@
 //     and src/scenario there is no Math.random, no clock, no DOM. Chance
 //     comes from rand(seed, ...) in src/core/rand.ts.
 //  2. THE LAYERS. core, vocab, i18n ← style ← world, terrain ← resolve, rules, townmaker ←
-//     scenario, guide ← gen, parts ← life, render ← ui, app. A module may import
+//     scenario, guide ← gen, parts ← life, render, empire ← ui, app. A module may import
 //     from its own layer and the ones before it, never from a later one.
 //     (Checked on '@/...' imports: use the alias to import across modules.)
 
@@ -19,7 +19,7 @@ const LAYERS = [
   ['resolve', 'rules', 'townmaker'],
   ['scenario', 'guide'],
   ['gen', 'parts'],
-  ['life', 'render', 'fly'],
+  ['life', 'render', 'fly', 'empire'],
   ['ui', 'app'],
 ];
 
