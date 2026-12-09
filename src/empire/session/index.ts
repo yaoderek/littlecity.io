@@ -166,6 +166,12 @@ export interface SessionHost {
   clock?(): number;
   /** Opens the newest saved empire afresh (main.ts: the page again at ?empire=1). */
   reopen?(): void;
+  /**
+   * The builder's camera is gliding somewhere chosen (Escape back to the whole island): the focus waits for
+   * it to land. Followed mid-glide, a glide across a channel changed the island half way and ended over
+   * the wrong one.
+   */
+  gliding?(): boolean;
   /** The store could not write: the interface says so once. */
   onSaveFail?(): void;
   /** Keeps a town in My towns (main.ts: the towns' library), for "Copy this island to Free build". */
@@ -318,7 +324,7 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
    */
   let chartHold = false;
   const follow = (): void => {
-    if (!sea || !seaOpen) return;
+    if (!sea || !seaOpen || host.gliding?.()) return;
     if (sea.charting) {
       chartHold = true;
       return;

@@ -311,6 +311,7 @@ function makeSession(b: NonNullable<typeof boot>): SessionDriver {
       return keeper.file(world, name);
     },
     reopen: () => location.replace(`${location.pathname}?empire=1`),
+    gliding: () => ui?.gliding === true,
     onSaveFail: () => ui?.feedback.toast(t('This browser will not let the empire be saved, so it lasts only until you close the page.')),
   });
 }

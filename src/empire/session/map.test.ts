@@ -51,7 +51,7 @@ function fakeView() {
   return { view, calls, sea, setEye: (e: EyePose | null) => void (eye = e), look: (x: number, z: number) => void (camera = { ...camera, target: [x, 0, z] }) };
 }
 
-function play(boot: EmpireBoot, opts: { desktop?: boolean } = {}) {
+function play(boot: EmpireBoot, opts: { desktop?: boolean; gliding?: () => boolean } = {}) {
   const fake = fakeView();
   let session: SessionDriver | null = null;
   const game: Game = createGame(boot.start, { show: (s) => session?.shown(s) });
@@ -144,6 +144,20 @@ describe('focus', () => {
     expect(game.world).toBe(session.region(HOME + 1).world);
     // Coming back the same way.
     look(-4, 24);
+    run(1);
+    expect(boot.empire.state.at).toBe(HOME);
+  });
+
+  test('not while the camera glides (Escape back to the whole island): it waits for it to land', async () => {
+    const boot = await founded();
+    let gliding = true;
+    const { look, run } = play(boot, { gliding: () => gliding });
+    run(200);
+    look(REGION + 10, 24); // half way across the next region, mid-glide
+    run(1);
+    expect(boot.empire.state.at).toBe(HOME);
+    look(24, 24); // landed back home
+    gliding = false;
     run(1);
     expect(boot.empire.state.at).toBe(HOME);
   });

@@ -159,6 +159,8 @@ export interface Interface {
   dressed(dressing: DressingPlan, shape?: ShapePlan): void;
   /** L57: glides the camera to look at a place (as Escape glides back to the whole island). */
   glideTo(target: readonly [number, number, number], zoom?: number): void;
+  /** The camera is gliding somewhere (Escape's way back to the whole island, glideTo): Empire's focus waits for it to land. */
+  readonly gliding: boolean;
   /** Call once per frame, just before the town is drawn (after dressed(), so the ghost can yield to a dressing). */
   beforeRender(): void;
   /** Call once per frame, after the town has been drawn. */
@@ -2061,6 +2063,9 @@ export function createInterface(host: InterfaceHost): Interface {
       const waiting = dressedWaiters;
       dressedWaiters = [];
       for (const run of waiting) run();
+    },
+    get gliding() {
+      return recentre !== null;
     },
     glideTo(target, zoom) {
       const now = view.getCamera();
