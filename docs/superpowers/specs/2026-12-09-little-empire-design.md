@@ -352,10 +352,13 @@ empire.
 - **Warning.** A horn and a sail at the edge of the sea 15 seconds before the
   landing. A sound lighthouse on the island makes it 75 seconds, and its beam
   swings to the ship.
-- **Loot is real.** Each looter's trip takes a sack: the nearest purse that
-  is not empty (all of it, 40 coins at most), otherwise from the treasury
-  (5% of coins held, at least 10, at most 200). One raid takes at most 30% of
-  the coins held when it was sighted, plus purses.
+- **Loot is real.** Each looter's trip takes a sack: the nearest purse
+  holding 20 coins or more (all of it), otherwise from the treasury (4% of
+  the coins held when the raid was sighted, at least 15, at most 400). One
+  raid takes at most 30% of the coins held when it was sighted, plus purses.
+- **A keep guards the treasury.** While a sound keep stands on the island,
+  a raid can take at most 10% of the coins held, not 30%: the strongroom is
+  in the keep. (The Town gift's twelve marble blocks are exactly a keep.)
 - A sack is a thing in the world. A raider who is beaten, thrown, struck or
   blown up drops his sack where he stands; tapping it takes the coins back.
   Sacks reach the landing pile and go aboard at the recall horn; a ship that
@@ -445,13 +448,16 @@ tray in Empire and nowhere in Free build (section 11).
   region. Waters are rings of regions round home: **home waters** (rings 1
   and 2: 24 regions), **the middle sea** (rings 3 to 6), **the far sea**
   (rings 7 to 12).
-- About 70 regions hold an **island**; every other region holds a
-  **skerry**: one to four columns of rock or sand with gulls or seals on it.
-  So there is land to plant a flag on everywhere, and the open sea is never
-  empty. Of home's eight neighbours, exactly three hold islands (the Forest,
-  the Rich shoals and the Fertile plain), so they are on screen with the
-  home island as soon as the view draws back. No two far-sea islands are in
-  neighbouring regions.
+- About a third of regions hold an **island**, in clusters: archipelagos of
+  four to nine neighbouring islands with open sea between them, so the sea
+  has geography. Every other region holds a **skerry**: one to four columns
+  of rock or sand with gulls or seals on it. So there is land to plant a
+  flag on everywhere, and the open sea is never empty. Islands vary from an
+  islet to one that fills its region, sit off-centre, and some regions hold
+  two or three islets: seen from above, the lattice must not show. Of home's
+  eight neighbours, four to six hold islands (among them the Forest, the
+  Rich shoals and the Fertile plain), so they are on screen with the home
+  island as soon as the view draws back.
 - **Channels.** The outer three columns of every region are deep water.
   Islands are made to keep clear of them. No piece can be placed there and
   the land tools do nothing there; the ghost shows crossed out and the
