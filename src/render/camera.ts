@@ -39,8 +39,29 @@ export function zoomMin(aspect: number): number {
   return clamp(aspect * 0.62, 0.22, 0.7);
 }
 
+/**
+ * Added by Empire (src/render/sea): while the view's sea is open the camera may leave the map. The
+ * target keeps within this box (render space, columns) and the zoom may go down to `zoomMin`. Absent
+ * (Free build): the map and zoomMin(aspect), as ever.
+ */
+export interface SeaBounds {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  zoomMin: number;
+}
+
 /** A legal pose: pitch 10–85 (never from under the island), zoom and target in range. */
-export function clampPose(p: CameraPose, aspect: number): CameraPose {
+export function clampPose(p: CameraPose, aspect: number, sea?: SeaBounds | null): CameraPose {
+  if (sea) {
+    return {
+      yaw: p.yaw,
+      pitch: clamp(p.pitch, PITCH_MIN, PITCH_MAX),
+      zoom: clamp(p.zoom, sea.zoomMin, ZOOM_MAX),
+      target: [clamp(p.target[0], sea.x0, sea.x1), clamp(p.target[1], 0, SIZE_Y), clamp(p.target[2], sea.z0, sea.z1)],
+    };
+  }
   return {
     yaw: p.yaw,
     pitch: clamp(p.pitch, PITCH_MIN, PITCH_MAX),
@@ -51,6 +72,21 @@ export function clampPose(p: CameraPose, aspect: number): CameraPose {
       clamp(p.target[2], -TARGET_MARGIN, SIZE_Z + TARGET_MARGIN),
     ],
   };
+}
+
+/**
+ * Added by Empire: half the depth the orbit camera's clip planes must span round its target to hold
+ * everything a view over the open sea can show, from the paper under the sea (y −4) to the top of a
+ * tall stack and the clouds (y 66): never less than Free build's 130 (CAMERA_FAR − CAMERA_DISTANCE).
+ */
+export function seaClipReach(pose: CameraPose, width: number, height: number): number {
+  const f = frameOf(pose, width, height);
+  const sp = Math.max(0.05, Math.sin(pose.pitch * DEG)), cp = Math.cos(pose.pitch * DEG);
+  const ty = f.target[1];
+  // Along the view, a point at height y under the screen offset b (up the screen) lies (ty + cp·b − y) / sp from the target.
+  const far = (ty + cp * f.halfH + 4) / sp;
+  const near = (66 - ty + cp * f.halfH) / sp;
+  return Math.max(CAMERA_FAR - CAMERA_DISTANCE, Math.max(far, near) + 8);
 }
 
 /** Everything the projection needs, in world units. */
@@ -117,24 +153,24 @@ function groundOffset(f: CameraFrame, pitchDeg: number, a: number, b: number): [
 }
 
 /** Slides the target along the ground so the picture moves by (dx, dy) CSS pixels. */
-export function panPose(pose: CameraPose, dx: number, dy: number, width: number, height: number): CameraPose {
+export function panPose(pose: CameraPose, dx: number, dy: number, width: number, height: number, sea?: SeaBounds | null): CameraPose {
   const f = frameOf(pose, width, height);
   const perPixel = (f.halfH * 2) / Math.max(1, height);
   const [mx, mz] = groundOffset(f, pose.pitch, -dx * perPixel, dy * perPixel);
-  return clampPose({ ...pose, target: [pose.target[0] + mx, pose.target[1], pose.target[2] + mz] }, width / Math.max(1, height));
+  return clampPose({ ...pose, target: [pose.target[0] + mx, pose.target[1], pose.target[2] + mz] }, width / Math.max(1, height), sea);
 }
 
 /** Multiplies zoom. With (x, y), the ground point under that CSS pixel stays under it. */
-export function zoomPose(pose: CameraPose, factor: number, width: number, height: number, x?: number, y?: number): CameraPose {
+export function zoomPose(pose: CameraPose, factor: number, width: number, height: number, x?: number, y?: number, sea?: SeaBounds | null): CameraPose {
   const aspect = width / Math.max(1, height);
-  const zoom = clamp(pose.zoom * factor, zoomMin(aspect), ZOOM_MAX);
-  if (x === undefined || y === undefined || zoom === pose.zoom) return clampPose({ ...pose, zoom }, aspect);
+  const zoom = clamp(pose.zoom * factor, sea ? sea.zoomMin : zoomMin(aspect), ZOOM_MAX);
+  if (x === undefined || y === undefined || zoom === pose.zoom) return clampPose({ ...pose, zoom }, aspect, sea);
   const f = frameOf(pose, width, height);
   const a = ((x / width) * 2 - 1) * f.halfW;
   const b = (1 - (y / height) * 2) * f.halfH;
   const [gx, gz] = groundOffset(f, pose.pitch, a, b);
   const keep = 1 - pose.zoom / zoom;
-  return clampPose({ ...pose, zoom, target: [pose.target[0] + gx * keep, pose.target[1], pose.target[2] + gz * keep] }, aspect);
+  return clampPose({ ...pose, zoom, target: [pose.target[0] + gx * keep, pose.target[1], pose.target[2] + gz * keep] }, aspect, sea);
 }
 
 /** One damping step of the shown pose toward the goal. `dt` in seconds; 0 or less snaps. */
