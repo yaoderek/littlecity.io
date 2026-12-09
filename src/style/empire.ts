@@ -48,7 +48,7 @@ export const EMPIRE_LOOK = defineStyle(
     rowBoat: 0.9,
     /** Seconds a crate takes to open (the lid jumps, a puff, the picture rises), and how long the picture shows. */
     crateOpen: 0.7,
-    pictureShow: 3.2,
+    pictureShow: 2.4,
     /** Crates a gift ship lands at most (one crate holds one stock; more pieces than this share). */
     crates: 6,
     // ── requests (6.3) ──

@@ -30,3 +30,30 @@ Also exported: `grantRank(state, rank)` in `rank.ts` (the session's `&rank=` add
   people count, moved out of `src/ui/stats/watch.ts` so the empire (which may not import `src/ui`) counts exactly
   as the strip does. Marked `EMPIRE-REQUEST(ledger)`.
 - `src/ui/stats/watch.ts` (interface's): now calls `housedPeople`. Same numbers; its test passes unchanged.
+
+## After the first cut
+
+- **Tuned numbers (second tuning, after 6.4 was corrected).** Purses are back to the design (2 h, +1 per
+  warehouse, to 8). Blocks cost 12, a Flag 15 000, a cog's keel 10 000 (cargo 20), a galleon's 25 000
+  (cargo 50), the container port earns 50, Town needs 95 people and Capital 1 800. The Town gift ship brings
+  a Flag and Capital needs four islands, as the design now says. See the log at the top of `tuning.ts`.
+  Anyone who copied a number should read it from `tuning.ts`.
+- `src/empire/ships.test.ts` (voyage's): its pay test read cargo 8 and 20 as literals; it now reads
+  `SHIPS.cog.cargo` and `SHIPS.galleon.cargo`, marked `EMPIRE-REQUEST(ledger)`.
+- `advanceShips` is called from `tick()` (merged `empire/voyage`).
+- `PURSE_HOURS*`/`PURSE_START`/`PURSE_SHOWN` became one object, `PURSE` (`hours`, `perWarehouse`, `max`,
+  `start`, `shown`).
+- **Calendar (session).** `tick(now, play)` moves `state.calendar` on by the play delta (under a minute a
+  step). Calendar 0 is `CALENDAR_START` (= `SEASON.start`, a new town's second day of summer) in the year;
+  `yearPosition(calendar)` and `harvestSeason(calendar)` are in `tuning.ts`. Please start the town's
+  season clock at `CALENDAR_START + calendar / CALENDAR_YEAR` so the ledger's harvest year and the field's
+  season agree.
+- **focus() cost (session's ask).** A region's natural stock is worked out once per region (cached), and
+  `bank()` writes a region's world as plain data only when it changed since the last bank.
+- **Trading ships (voyage).** `tick()` calls `advanceShips`; chest purses (`chest@…`) are left alone by
+  appraisal and emptied by `collect()`.
+- **Requests.** Build requests now pick among the five smallest almanac buildings the island lacks
+  (`buildableEntries`, smallest recipe first); harvest requests come only in the harvest season; a "fill a
+  purse" request asks for half an hour of what that kind earns now. New ids for "The town asks": none.
+- **Events.** `built: { entry, at }` (declared in `empire.ts` by module augmentation): the empire's first of
+  an almanac building, for the unlock moment.

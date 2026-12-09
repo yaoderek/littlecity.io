@@ -29,10 +29,10 @@ export default defineSystem<State>({
     st.t = 0;
     attachEmpire(ctx.stage, st.fake);
   },
-  update(st, dt) {
+  update(st, dt, _signals, ctx) {
     if (!st.fake || !st.scene) return;
     st.fake.advance(dt);
-    st.scene.script?.(st.fake, st.t);
+    st.scene.script?.(st.fake, st.t, ctx.stage);
     st.t += dt;
   },
   dispose(st, ctx) {

@@ -92,6 +92,36 @@ export interface ScenarioDef {
   expect?(plan: ShapePlan, dressing: DressingPlan, check: Check): void;
   /** What this scenario shows, for the gallery and inspect. */
   about?: string;
+  /**
+   * Added by Empire (seaview): a hand-made sea round this town, so the pictures show the giant map
+   * (src/render/sea/scenario.ts draws it through the view's `sea`). Absent: Free build's slab.
+   */
+  sea?: ScenarioSea;
+}
+
+/** A hand-made sea for pictures (src/render/sea/scenario.ts). Positions are columns from the town's corner. */
+export interface ScenarioSea {
+  /** Where this town's region is on the sea, [gx, gz]. Default [12, 12] (home). */
+  at?: [number, number];
+  /** Other regions: [dx, dz] in regions from this one, the seed of its island, how much of a grown town stands on it (0 to 1). */
+  regions?: { at: [number, number]; seed: number; town?: number }[];
+  /** Every other region within this many rings gets an island of its own seed, bare or lightly built. Default 0. */
+  fill?: number;
+  /** Regions in mist (not inked), [dx, dz]. Default: all inked. */
+  mist?: [number, number][];
+  /** Ships on the sea (src/empire/api.ts Vessel), in columns from this town's corner. */
+  vessels?: { kind: 'skiff' | 'cog' | 'galleon' | 'longship' | 'trader'; x: number; z: number; heading: number; sail?: number; speed?: number; lit?: boolean }[];
+  /** Things afloat (src/empire/api.ts Floating). */
+  floating?: { kind: 'crate' | 'barrel' | 'bottle' | 'sack' | 'gulls' | 'rock' | 'fog' | 'whale' | 'serpent'; x: number; z: number }[];
+  /** By camera name: draw from this eye (the helm's view) instead of the orbit camera. */
+  eyes?: Record<string, { eye: [number, number, number]; yaw: number; pitch: number; fov: number }>;
+  /** Show the chart's names, routes and marks (it shows when a camera is drawn back past six regions). */
+  chart?: boolean;
+  /** By camera name: the picture is taken this many seconds into the reveal, of `revealSeconds` in all. */
+  reveal?: Record<string, number>;
+  revealSeconds?: number;
+  /** By camera name: before the picture the focus moves to the region at this [dx, dz] (the view adopts its drawing; the time it took is printed). Put it last: it stays moved. */
+  refocus?: Record<string, [number, number]>;
 }
 
 export interface Scenario extends ScenarioDef {

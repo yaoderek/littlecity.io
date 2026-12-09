@@ -26,7 +26,7 @@ import { planTown } from '@/townmaker/index';
 import { packRuin } from '@/world/damage';
 import { applyEdit, applyEdits, emptyWorld } from '@/world/world';
 import { inChannel } from '@/terrain/empire/land';
-import { D4, distanceFrom, fbm, hAt, N } from '@/terrain/noise';
+import { components, D4, distanceFrom, fbm, hAt, N } from '@/terrain/noise';
 import { initialWorld } from '@/terrain/terrain';
 
 const xOf = (i: number): number => i % SIZE_X;
@@ -165,26 +165,65 @@ function forest(seed: number, t: Terrain): World {
 
 // ───────────────────────────────────────────────────────────────── plain ──
 
+/**
+ * Wheat in broad strips over the flat grass, each strip ripening round an old windmill (a garden within
+ * two of a windmill is a wheat field: R-G01), and a few lone trees in the hedgerows between.
+ */
 function plain(seed: number, t: Terrain): World {
   const clear = landingClear(t, 3);
-  const edits: Edit[] = [];
-  // Wild wheat in broad strips: a slow noise, banded, over the flat grass.
+  const h = t.height;
   const angle = rand(seed, 'strips') * Math.PI;
   const ca = Math.cos(angle), sa = Math.sin(angle);
+  const mask = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
-    if (!t.height[i] || t.material[i] !== MAT.grass || clear[i]) continue;
+    if (!h[i] || t.material[i] !== MAT.grass || clear[i]) continue;
     const x = xOf(i), z = zOf(i);
-    const band = Math.floor((x * ca + z * sa) / 3.5);
-    if (fbm(seed, 'wheat', x, z, 8) + (rand(seed, 'band', band) - 0.5) * 0.35 < 0.4) continue;
-    edits.push({ type: 'placeFloor', cell: key(x, t.height[i]!, z), floor: 'field' });
+    const band = Math.floor((x * ca + z * sa) / 4);
+    if (fbm(seed, 'wheat', x, z, 8) + (rand(seed, 'band', band) - 0.5) * 0.3 < 0.36) continue;
+    mask[i] = 1;
+  }
+  // Strips are joined pieces of one level; the biggest get a mill at the cell nearest their middle.
+  const comps = components((i) => mask[i] === 1);
+  const sizes = comps.sizes.map((n, c) => [c, n] as const).filter(([, n]) => n >= 8).sort((a, z) => z[1] - a[1]);
+  const keep = new Set(sizes.slice(0, 6).map(([c]) => c));
+  const mills: number[] = [];
+  for (const [c, size] of sizes.slice(0, 6)) {
+    // One mill for every 60 cells of a strip, up to four: each at the cell furthest from the strip's
+    // edge and from the mills already in it.
+    const edge = distanceFrom((i) => comps.label[i] !== c);
+    const mine: number[] = [];
+    for (let k = 0; k < Math.min(4, Math.max(1, Math.round(size / 60))); k++) {
+      let best = -1, bestScore = -Infinity;
+      for (let i = 0; i < N; i++) {
+        if (comps.label[i] !== c || edge[i]! < 2) continue;
+        let near = 99;
+        for (const m of mine) near = Math.min(near, Math.abs(xOf(m) - xOf(i)) + Math.abs(zOf(m) - zOf(i)));
+        const score = Math.min(edge[i]!, 3) + Math.min(near, 12) + rand(seed, 'mill', i) * 0.5;
+        if (score > bestScore) {
+          bestScore = score;
+          best = i;
+        }
+      }
+      if (best < 0) break;
+      mine.push(best);
+    }
+    mills.push(...mine);
+  }
+  const edits: Edit[] = [];
+  for (const m of mills) {
+    edits.push({ type: 'placeBlock', cell: key(xOf(m), h[m]!, zOf(m)), kind: 'windmill', color: 'auto', from: null });
+    edits.push({ type: 'placeBlock', cell: key(xOf(m), h[m]! + 1, zOf(m)), kind: 'windmill', color: 'auto', from: key(xOf(m), h[m]!, zOf(m)) });
+  }
+  const milled = new Set(mills);
+  for (let i = 0; i < N; i++) {
+    if (!mask[i] || milled.has(i) || !keep.has(comps.label[i]!)) continue;
+    edits.push({ type: 'placeFloor', cell: key(xOf(i), h[i]!, zOf(i)), floor: 'garden' });
   }
   let w = put(emptyWorld(seed, 2), t, edits);
-  // A few lone trees in the hedgerows between the strips.
   const trees: Edit[] = [];
   for (let i = 0; i < N; i++) {
-    if (!t.height[i] || t.material[i] !== MAT.grass || clear[i]) continue;
-    if (w.floors.has(key(xOf(i), t.height[i]!, zOf(i)))) continue;
-    if (rand(seed, 'hedge', i) < 0.06) trees.push(tree(t, i));
+    if (!h[i] || t.material[i] !== MAT.grass || clear[i] || mask[i]) continue;
+    if (rand(seed, 'hedge', i) < 0.07) trees.push(tree(t, i));
   }
   w = put(w, t, trees);
   return w;
@@ -192,20 +231,31 @@ function plain(seed: number, t: Terrain): World {
 
 // ──────────────────────────────────────────────────────────────── marble ──
 
+/**
+ * White marble where the cliffs are: each face of two levels or more over lower land is clad in marble
+ * from its foot to its rim, so the faces read white from the sea under their green tops.
+ */
 function marble(seed: number, t: Terrain): World {
   const h = t.height;
-  const edits: Edit[] = [];
+  const tall = new Map<number, number>();
+  const want = (i: number, top: number): void => {
+    // A column of marble from the ground up to (not including) level `top`.
+    tall.set(i, Math.max(tall.get(i) ?? 0, top));
+  };
   for (let i = 0; i < N; i++) {
     if (h[i]! < 2) continue;
     const x = xOf(i), z = zOf(i);
-    let drop = 0;
-    for (const [dx, dz] of D4) drop = Math.max(drop, h[i]! - hAt(h, x + dx, z + dz));
-    // Crags on the cliff tops; outcrops scattered on rock.
-    const rim = drop >= 2;
-    const p = rim ? 0.75 : t.material[i] === MAT.rock ? 0.3 : 0;
-    if (rand(seed, 'crag', i) >= p) continue;
-    const tall = rim ? randInt(1, 3, seed, 'cragH', i) : 1;
-    for (let k = 0; k < tall; k++) edits.push({ type: 'placeBlock', cell: key(x, h[i]! + k, z), kind: 'marble', color: 0, from: k ? key(x, h[i]! + k - 1, z) : null });
+    for (const [dx, dz] of D4) {
+      const n = hAt(h, x + dx, z + dz);
+      if (h[i]! - n < 2) continue;
+      // Lower land below the face: clad the face from there.
+      if (n > 0 && inColumnBounds(x + dx, z + dz)) want(columnIndex(x + dx, z + dz), h[i]!);
+    }
+  }
+  const edits: Edit[] = [];
+  for (const [i, top] of [...tall].sort((a, z) => a[0] - z[0])) {
+    const x = xOf(i), z = zOf(i);
+    for (let y = h[i]!; y < top; y++) edits.push({ type: 'placeBlock', cell: key(x, y, z), kind: 'marble', color: 0, from: y > h[i]! ? key(x, y - 1, z) : null });
   }
   return put(initialWorld(seed, t, 2), t, edits);
 }
@@ -285,16 +335,75 @@ function ruins(seed: number, t: Terrain): World {
     edits.push({ type: 'placeBlock', cell: key(x, y, z), kind: 'wall', color: 0, from: null });
   }
   w = put(w, t, edits);
-  // Everything of the precinct at damage stage 3: a shell, a heap of rubble. Some of it by fire, most of it fallen.
+  w = put(w, t, oldTown(seed, t, w, site.x + W / 2, site.z + D / 2, site));
+  // Everything at damage stage 3: a shell, a heap of rubble. Some of it by fire, most of it fallen.
   const ruin: Edit[] = [];
   for (const [cell, b] of w.blocks) {
     if (b.kind === 'tree') continue;
     const cause = rand(seed, 'cause', cell) < 0.3 ? 'fire' : 'blast';
-    // The temple's pillars stand (stage 2, broken); its roof and the wall are rubble.
-    const stage = b.kind === 'pillar' && rand(seed, 'stands', cell) < 0.6 ? 2 : 3;
+    // The temple's pillars and some walls of the houses still stand (stage 2, broken); the rest is rubble.
+    const stands = b.kind === 'pillar' ? 0.6 : b.kind === 'house' || b.kind === 'tower' ? 0.35 : 0;
+    const stage = rand(seed, 'stands', cell) < stands ? 2 : 3;
     ruin.push({ type: 'setRuin', cell, ruin: packRuin({ stage, cause }) });
   }
   return put(w, t, ruin);
+}
+
+/**
+ * The old town round the precinct, fallen: houses one and two storeys in little rows, a tower or two,
+ * and stretches of the town wall, over the land within fourteen columns of the temple (most of what
+ * the eye sees of the island). Trees grow through it.
+ */
+function oldTown(seed: number, t: Terrain, w: World, cx: number, cz: number, court: { x: number; z: number }): Edit[] {
+  const h = t.height;
+  const edits: Edit[] = [];
+  const taken = new Set<number>();
+  for (const cell of w.blocks.keys()) taken.add(columnIndex(cell & 63, (cell >> 6) & 63));
+  const free = (x: number, z: number): boolean => {
+    if (!inColumnBounds(x, z) || inChannel(x, z)) return false;
+    const i = columnIndex(x, z);
+    return h[i]! > 0 && t.material[i] !== MAT.sand && !taken.has(i) && !(x >= court.x - 1 && x <= court.x + 10 && z >= court.z - 1 && z <= court.z + 8);
+  };
+  // Rows of houses along old streets: every fourth line one way, broken by a noise.
+  const along = rand(seed, 'streets') < 0.5;
+  for (let z = 0; z < SIZE_Z; z++) {
+    for (let x = 0; x < SIZE_X; x++) {
+      const r = Math.hypot(x - cx, z - cz);
+      if (r > 14 || !free(x, z)) continue;
+      const line = along ? z : x;
+      const across = along ? x : z;
+      if (((line % 4) + 4) % 4 !== 1) continue;
+      if (fbm(seed, 'houses', x, z, 5) < 0.42 - (14 - r) * 0.01) continue;
+      if (((across * 7 + line * 3) % 5) === 0) continue; // the gaps between houses
+      const i = columnIndex(x, z);
+      const floors = rand(seed, 'storeys', i) < 0.35 ? 2 : 1;
+      for (let k = 0; k < floors; k++) edits.push({ type: 'placeBlock', cell: key(x, h[i]! + k, z), kind: 'house', color: 'auto', from: k ? key(x, h[i]! + k - 1, z) : null });
+      taken.add(i);
+    }
+  }
+  // Two towers on the edge of the old town.
+  for (let n = 0; n < 2; n++) {
+    for (let tries = 0; tries < 40; tries++) {
+      const a = rand(seed, 'towerA', n, tries) * Math.PI * 2;
+      const x = Math.round(cx + Math.cos(a) * 11), z = Math.round(cz + Math.sin(a) * 11);
+      if (!free(x, z)) continue;
+      const i = columnIndex(x, z);
+      for (let k = 0; k < 3; k++) edits.push({ type: 'placeBlock', cell: key(x, h[i]! + k, z), kind: 'tower', color: 'auto', from: k ? key(x, h[i]! + k - 1, z) : null });
+      taken.add(i);
+      break;
+    }
+  }
+  // Stretches of the town wall on a ring round it.
+  for (let k = 0; k < 120; k++) {
+    const a = (k / 120) * Math.PI * 2;
+    if (fbm(seed, 'townWall', k, 0, 9) < 0.45) continue;
+    const x = Math.round(cx + Math.cos(a) * 15), z = Math.round(cz + Math.sin(a) * 15);
+    if (!free(x, z)) continue;
+    const i = columnIndex(x, z);
+    edits.push({ type: 'placeBlock', cell: key(x, h[i]!, z), kind: 'wall', color: 0, from: null });
+    taken.add(i);
+  }
+  return edits;
 }
 
 // ────────────────────────────────────────────────────────────────── port ──
@@ -306,49 +415,92 @@ function port(seed: number, t: Terrain): World {
 
 // ────────────────────────────────────────────────────────────────── nest ──
 
+/**
+ * The raiders' camp: a walled square of 11 on the low ground nearest a beach, a tower at each corner and
+ * a gate toward the sea, longhouses inside, everything blackened by their own fires (scorched, damage
+ * stage 1); round it the burnt shells of the huts they did not bother to mend. The longships drawn up on
+ * the beach are the sea's (src/empire/sea), not blocks.
+ */
 function nest(seed: number, t: Terrain): World {
   let w = initialWorld(seed, t, 2);
-  // The camp: 9 × 9 of one level, as near a beach as can be found.
   const h = t.height;
   const beach = distanceFrom((i) => h[i] === 1 && t.material[i] === MAT.sand);
-  let best: { x: number; z: number; h: number } | null = null;
+  let best = null as { x: number; z: number; h: number } | null;
   let bestScore = Infinity;
-  const S = 9;
-  for (let z = 0; z + S <= SIZE_Z; z++) {
-    for (let x = 0; x + S <= SIZE_X; x++) {
-      const lv = h[columnIndex(x, z)]!;
-      if (lv < 1 || lv > 2) continue;
-      let ok = true;
-      for (let dz = 0; dz < S && ok; dz++) for (let dx = 0; dx < S && ok; dx++) if (h[columnIndex(x + dx, z + dz)] !== lv) ok = false;
-      if (!ok) continue;
-      const score = beach[columnIndex(x + 4, z + 4)]! + rand(seed, 'camp', x, z);
-      if (score < bestScore) {
-        bestScore = score;
-        best = { x, z, h: lv };
+  let S = 11;
+  for (const size of [11, 9]) {
+    for (let z = 0; z + size <= SIZE_Z; z++) {
+      for (let x = 0; x + size <= SIZE_X; x++) {
+        const lv = h[columnIndex(x, z)]!;
+        if (lv < 1 || lv > 3) continue;
+        let ok = true;
+        for (let dz = 0; dz < size && ok; dz++) for (let dx = 0; dx < size && ok; dx++) if (h[columnIndex(x + dx, z + dz)] !== lv) ok = false;
+        if (!ok) continue;
+        const score = beach[columnIndex(x + (size >> 1), z + (size >> 1))]! + rand(seed, 'camp', x, z);
+        if (score < bestScore) {
+          bestScore = score;
+          best = { x, z, h: lv };
+        }
       }
+    }
+    if (best) {
+      S = size;
+      break;
     }
   }
   if (!best) return w;
   const c = best;
   for (const [cell, b] of w.blocks) {
     const x = cell & 63, z = (cell >> 6) & 63;
-    if (b.kind === 'tree' && x >= c.x - 1 && x <= c.x + S && z >= c.z - 1 && z <= c.z + S) w = applyEdit(w, t, { type: 'eraseBlock', cell });
+    if (b.kind === 'tree' && x >= c.x - 2 && x <= c.x + S + 1 && z >= c.z - 2 && z <= c.z + S + 1) w = applyEdit(w, t, { type: 'eraseBlock', cell });
   }
+  // The gate faces the nearest beach.
+  const mid = S >> 1;
+  const sides: [number, number][] = [[c.x + mid, c.z], [c.x + S - 1, c.z + mid], [c.x + mid, c.z + S - 1], [c.x, c.z + mid]];
+  let gate = 0;
+  for (let k = 1; k < 4; k++) if (beach[columnIndex(sides[k]![0], sides[k]![1])]! < beach[columnIndex(sides[gate]![0], sides[gate]![1])]!) gate = k;
   const edits: Edit[] = [];
-  // The palisade: fence on the ring, a gap for the gate on the side toward the sea.
+  const corner = (x: number, z: number): boolean => (x === c.x || x === c.x + S - 1) && (z === c.z || z === c.z + S - 1);
   for (let k = 0; k < S; k++) {
-    for (const [x, z] of [[c.x + k, c.z], [c.x + k, c.z + S - 1], [c.x, c.z + k], [c.x + S - 1, c.z + k]] as const) {
-      if (k === 4) continue;
-      edits.push({ type: 'placeBlock', cell: key(x, c.h, z), kind: 'fence', color: 0, from: null });
+    const ring: [number, number, number][] = [[c.x + k, c.z, 0], [c.x + S - 1, c.z + k, 1], [c.x + k, c.z + S - 1, 2], [c.x, c.z + k, 3]];
+    for (const [x, z, side] of ring) {
+      if (side === gate && Math.abs(k - mid) <= 0) continue;
+      if (corner(x, z)) continue;
+      edits.push({ type: 'placeBlock', cell: key(x, c.h, z), kind: 'wall', color: 0, from: null });
     }
   }
-  // Two longhouses (dark, three long) and a watchtower three tall at a corner.
-  const dark = 7;
-  for (let k = 0; k < 3; k++) {
-    edits.push({ type: 'placeBlock', cell: key(c.x + 2 + k, c.h, c.z + 2), kind: 'house', color: dark, from: null });
-    edits.push({ type: 'placeBlock', cell: key(c.x + 2 + k, c.h, c.z + 6), kind: 'house', color: dark, from: null });
+  for (const [x, z] of [[c.x, c.z], [c.x + S - 1, c.z], [c.x, c.z + S - 1], [c.x + S - 1, c.z + S - 1]] as const) {
+    for (let k = 0; k < 3; k++) edits.push({ type: 'placeBlock', cell: key(x, c.h + k, z), kind: 'tower', color: 'auto', from: k ? key(x, c.h + k - 1, z) : null });
   }
-  for (let k = 0; k < 3; k++) edits.push({ type: 'placeBlock', cell: key(c.x + 6, c.h + k, c.z + 4), kind: 'tower', color: dark, from: k ? key(c.x + 6, c.h + k - 1, c.z + 4) : null });
+  // Longhouses: rows of four along the inside, two storeys at the hall.
+  const rows = S >= 11 ? [2, 5, 8] : [2, 6];
+  for (const r of rows) {
+    for (let k = 0; k < 4; k++) {
+      const x = c.x + 2 + k + (S >= 11 ? 1 : 0), z = c.z + r;
+      edits.push({ type: 'placeBlock', cell: key(x, c.h, z), kind: 'house', color: 'auto', from: null });
+      if (r === rows[1] && (k === 1 || k === 2)) edits.push({ type: 'placeBlock', cell: key(x, c.h + 1, z), kind: 'house', color: 'auto', from: key(x, c.h, z) });
+    }
+  }
   w = put(w, t, edits);
-  return w;
+  // Burnt huts round the camp.
+  const huts: Edit[] = [];
+  for (let n = 0; n < 28; n++) {
+    const a = rand(seed, 'hutA', n) * Math.PI * 2, r = S / 2 + 2 + rand(seed, 'hutR', n) * 10;
+    const x = Math.round(c.x + mid + Math.cos(a) * r), z = Math.round(c.z + mid + Math.sin(a) * r);
+    if (!inColumnBounds(x, z) || inChannel(x, z) || !h[columnIndex(x, z)] || t.material[columnIndex(x, z)] === MAT.sand) continue;
+    const cell = key(x, h[columnIndex(x, z)]!, z);
+    if (w.blocks.has(cell)) continue;
+    huts.push({ type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null });
+  }
+  w = put(w, t, huts);
+  const camp = (x: number, z: number): boolean => x >= c.x && x < c.x + S && z >= c.z && z < c.z + S;
+  const soot: Edit[] = [];
+  for (const [cell, b] of w.blocks) {
+    if (b.kind === 'tree') continue;
+    const inside = camp(cell & 63, (cell >> 6) & 63);
+    // Inside, the longhouses are charred and half fallen (stage 2), the walls and towers sooted (1).
+    const stage = !inside ? 3 : b.kind === 'house' ? 2 : 1;
+    soot.push({ type: 'setRuin', cell, ruin: packRuin({ stage, cause: 'fire' }) });
+  }
+  return put(w, t, soot);
 }

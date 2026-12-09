@@ -201,6 +201,7 @@ export function encodeTown(w: World): string {
 
 /** Version 5: "LC" 5 | checksum (u32 LE, of everything after it) | seed (i32 LE) | range-coded body. */
 export function encodeRanged(w: World, moreFlags = 0): string {
+  w = withoutEmpireKinds(w);
   const body = encodeBody(w, moreFlags);
   const all = new Uint8Array(11 + body.length);
   all.set([0x4c, 0x43, VERSION_5]);
@@ -210,6 +211,22 @@ export function encodeRanged(w: World, moreFlags = 0): string {
   const sum = checksum(all.subarray(7));
   for (let i = 0; i < 4; i++) all[3 + i] = (sum >>> (8 * i)) & 0xff;
   return toBase64Url(all);
+}
+
+/**
+ * The town with Empire's own blocks (cannons and flags, design 7) left out: the share code has no
+ * kind for them, and an empire is saved by its own codec (src/empire/codec.ts). They are never meant
+ * to reach here; if one does, the town is written without it rather than written damaged. A town
+ * with none (every Free build town) is returned as it is: the same object, the same bytes.
+ */
+export function withoutEmpireKinds(w: World): World {
+  let blocks: Map<CellKey, Block> | null = null;
+  for (const [c, b] of w.blocks) {
+    if (b.kind !== 'cannon' && b.kind !== 'flag') continue;
+    if (!blocks) blocks = new Map(w.blocks);
+    blocks.delete(c);
+  }
+  return blocks ? { ...w, blocks } : w;
 }
 
 /** Has the town a block, floor or edge piece above level 31 (codec5.ts, LOW)? */
@@ -226,6 +243,7 @@ export function isTall(w: World): boolean {
  * (encodeTown writes version 5), and what this makes of one does not open.
  */
 export function encodeDeflated(w: World): string {
+  w = withoutEmpireKinds(w);
   const version = deflatedVersion(w);
   const p = new Writer();
   p.u32(w.seed | 0);

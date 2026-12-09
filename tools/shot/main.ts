@@ -14,12 +14,15 @@ import { buildScenario, cameraName, scenarioResolveOptions, type BuiltScenario, 
 import { findScenario, matchScenarios } from '@/scenario/discover';
 import { benchEdit } from '@/scenario/edits';
 import { applyEdit } from '@/world/world';
+import { scenarioSea, type SeaShow } from '@/render/sea/scenario';
 
 const canvas = document.getElementById('town') as HTMLCanvasElement;
 let view: TownView | null = null;
 let life: LifeRuntime | null = null;
 let signals: TownSignals | null = null;
 let current: BuiltScenario | null = null;
+// Added by Empire (seaview): a scenario's hand-made sea (its `sea` field), opened on the view.
+let seaShow: Promise<SeaShow | null> = Promise.resolve(null);
 
 const nextFrame = (): Promise<number> => new Promise((r) => requestAnimationFrame(r));
 
@@ -51,6 +54,7 @@ function load(name: string): BuiltScenario {
   const dressing = resolveDressing(shape, opts);
   view.setTown(shape, dressing);
   life.sync({ shape, dressing });
+  seaShow = scenarioSea(view, current);
   return current;
 }
 
@@ -75,6 +79,7 @@ const api = {
     applyCalendar(signals!, opts.season ?? cam.season ?? built.scenario.season ?? 'summer', opts.weather ?? cam.weather ?? built.scenario.weather ?? 'clear', true);
     const steps = Math.round((opts.settle ?? 2) * 30);
     for (let i = 0; i < steps; i++) life!.update(signals!.advance(1 / 30));
+    const sea = (await (await seaShow)?.camera(cameraName(built.cameras, camera), signals!, cam)) ?? undefined;
     view!.render(signals!);
     // Packed: the first frame waits for its shaders without blocking; so does this.
     while (view!.started?.() === false) {
@@ -84,7 +89,7 @@ const api = {
     await nextFrame();
     view!.render(signals!);
     await nextFrame();
-    return { ...view!.stats(), blocks: built.world.blocks.size };
+    return { ...view!.stats(), blocks: built.world.blocks.size, sea };
   },
 
   /** Frame statistics and one-edit timings for a scenario (npm run bench). */

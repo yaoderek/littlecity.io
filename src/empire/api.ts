@@ -164,7 +164,7 @@ export interface ShipState {
   /** Degrees, as CameraPose.yaw's convention: 0 points north (−z), 90 west (−x). */
   heading: number;
   /** A trader's route (design 8.4): the far quay's region, where it is on the round trip (0 ≤ leg < 1), and when that was true (clock ms). */
-  route?: { to: RegionId; leg: number; t: number };
+  route?: { to: RegionId; leg: number; t: number; /** Voyage: the last call was at a foreign port, so the next call home pays double (design 8.4). */ owed?: boolean };
 }
 /** A ship on a slip (design 8.2). */
 export interface KeelState {
@@ -240,6 +240,8 @@ export interface EmpireState {
   keels: KeelState[];
   /** Inked regions (design 8.1). */
   inked: RegionId[];
+  /** Voyage: things on the water already taken (crates, barrels, bottles), as `<region>:<n>` (design 8.3). */
+  taken?: string[];
   requests: { open: OpenRequest[]; made: number; nextAt: number };
   raids: {
     /** Play seconds the next one is due (Infinity before Village). */
