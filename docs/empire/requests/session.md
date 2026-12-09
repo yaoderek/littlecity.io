@@ -41,19 +41,28 @@
 
 ## To the seaview owner
 
-- **Where a change of focus spends its time now.** Measured on this Mac (seed 7, `?empire=new`, no
-  `view.sea` yet, so every region is drawn by `setTown` from nothing): the session's own part (plans
-  already worked out, bank, the ledger's focus) is 10 to 45 ms; `view.setTown` is 35 ms (home) to
-  180 ms (the Forest, 535 trees), and 115 to 750 ms with the CPU slowed four times. So the 250 ms /
-  1 s budgets rest on `setTown` adopting the drawing it already holds from `setRegions` (the plans
-  handed to `setTown` are the very objects of `SeaRegion.plans`: `shape` is the same object, and the
-  first dressing after the change is the same `dressing` object).
-- `refocus(delta)` is called before `setTown` of the new focus and before `stageFor(from)`: at that
-  point the region left is at offset `-delta`; its stage is asked for straight after, and a life is
-  run on it (desktop) or for ten seconds (phone).
-- The session calls `open({ origin, reveal: 4 })` when an empire is founded during play, and
-  `open({ origin })` at once for one founded before; `open(null)` when Empire is left in the page.
-- The session reads `charting` each frame and does not move the focus while it is true.
+- **Measured on the real `view.sea`** (seed 7, home's three neighbour islands inked, their drawings
+  built): every change of focus adopts the drawing; `setTown` takes 0.6 to 2.6 ms. A change of focus
+  (the session's whole call) / to the next frame drawn:
+
+  | to | this Mac | CPU slowed 4× |
+  |---|---|---|
+  | a small island (The Fertile Plain), first time | 37 / 72 ms | 161 / 271 ms |
+  | home | 7–9 / 23–45 ms | 27–50 / 81–134 ms |
+  | the Forest (535 trees), first time | 20 / 42 ms | 70 / 204 ms |
+  | the Forest again | 7 / 26 ms | 28 / 74 ms |
+
+  Inside both budgets. A region not inked is mist and has no drawing, so a focus moved onto one
+  draws it from nothing (the session moves there only when the player does: a ship, the eye).
+- `refocus(delta)` is now called after the old focus's life has been disposed and before `setTown`
+  (a life disposing still has its town: the "small-bird … no town yet" error came from birds flying
+  off after `refocus` had parked the focus).
+- Pictures in `.context/empire-session/` (not committed): the reveal (1, 2, 3 s after the Flag), the
+  sea open, home with its three neighbours (zoom 0.5 and 0.3), the chart (zoom 0.12 and 0.05).
+  What I saw, for you to judge: the reveal reads as the slab's pencilled outline fading over a pale
+  mist rather than an edge washing away; the uninked sea around home is a pale, foggy white-blue
+  (correct, but it makes the first minutes look washed out); the chart is lovely; at zoom 0.12 a
+  sea serpent sits under the HUD at the bottom right.
 
 ## Resolve (no owner)
 
