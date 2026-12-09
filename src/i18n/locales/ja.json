@@ -1311,5 +1311,15 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町"
+  "Garden town": "庭の町",
+  "Shift + scroll, or [ and ], to make it taller or shorter": "Shift＋スクロールか、[ と ] で、高くしたり低くしたりできます",
+  "Shift + scroll, or [ and ], to place a bigger or smaller square of them": "Shift＋スクロールか、[ と ] で、まとめて置く四角を大きくしたり小さくしたりできます",
+  "Shift + scroll, or [ and ], to make the brush wider or narrower": "Shift＋スクロールか、[ と ] で、ブラシを広くしたりせまくしたりできます",
+  "Shift + scroll, or [ and ], to make it longer or shorter": "Shift＋スクロールか、[ と ] で、長くしたり短くしたりできます",
+  "Drag the land to shape it. Drag the sea to move the view.": "陸をドラッグすると、形を変えられます。海をドラッグすると、見る場所を動かせます。",
+  "Shift + scroll, [ and ], or − and +": "Shift＋スクロール、[ と ]、または − と ＋",
+  "Turn north up": "北を上にする",
+  "Home island": "ふるさとへ",
+  "home": "ふるさと",
+  "map": "地図"
 }

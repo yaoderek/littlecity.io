@@ -36,7 +36,13 @@ export function attachPointer(canvas: HTMLElement, sink: GestureSink): () => voi
     };
   };
 
+  // A map (Empire): a press that became a drag, or had another finger beside it, ends here. Nothing else
+  // listening on the canvas (the chart's cards, a tap on the ship) hears its lift as a tap.
+  const presses = new Map<number, { x: number; y: number; map: boolean; far: number }>();
+  let others = false;
   on<PointerEvent>(canvas, 'pointerdown', (e) => {
+    presses.set(e.pointerId, { x: e.clientX, y: e.clientY, map: sink.scheme?.() === 'map', far: 0 });
+    if (presses.size > 1) others = true;
     if (e.pointerType === 'mouse') e.preventDefault(); // no text selection, no middle-click scroll
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -45,9 +51,26 @@ export function attachPointer(canvas: HTMLElement, sink: GestureSink): () => voi
     }
     gestures.down(sample(e));
   });
-  on<PointerEvent>(canvas, 'pointermove', (e) => gestures.move(sample(e)));
-  on<PointerEvent>(canvas, 'pointerup', (e) => gestures.up(sample(e)));
-  on<PointerEvent>(canvas, 'pointercancel', (e) => gestures.cancel(sample(e)));
+  on<PointerEvent>(canvas, 'pointermove', (e) => {
+    const press = presses.get(e.pointerId);
+    if (press) press.far = Math.max(press.far, Math.hypot(e.clientX - press.x, e.clientY - press.y));
+    gestures.move(sample(e));
+  });
+  on<PointerEvent>(canvas, 'pointerup', (e) => {
+    gestures.up(sample(e));
+    const press = presses.get(e.pointerId);
+    presses.delete(e.pointerId);
+    const crowded = others;
+    if (presses.size === 0) others = false;
+    if (!press?.map) return;
+    const slop = e.pointerType === 'mouse' ? INPUT.clickSlop : INPUT.tapSlop;
+    if (crowded || Math.max(press.far, Math.hypot(e.clientX - press.x, e.clientY - press.y)) > slop) e.stopImmediatePropagation();
+  });
+  on<PointerEvent>(canvas, 'pointercancel', (e) => {
+    presses.delete(e.pointerId);
+    if (presses.size === 0) others = false;
+    gestures.cancel(sample(e));
+  });
   on<PointerEvent>(canvas, 'pointerleave', (e) => {
     if (e.pointerType === 'mouse') gestures.leave();
   });
@@ -62,6 +85,7 @@ export function attachPointer(canvas: HTMLElement, sink: GestureSink): () => voi
       const r = canvas.getBoundingClientRect();
       const pixels = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * r.height : e.deltaY;
       const x = e.clientX - r.left, y = e.clientY - r.top;
+      if (sink.scheme?.() === 'map') return mapWheel(e, pixels, x, y);
       // A pinch (ctrlKey) and Ctrl or ⌘ + scroll always zoom; a plain scroll may set a held piece's length.
       if (!e.ctrlKey && !e.metaKey && sink.scroll?.(pixels, e.deltaMode !== 0, x, y)) return;
       const rate = e.ctrlKey ? INPUT.pinchZoom : INPUT.wheelZoom;
@@ -69,6 +93,22 @@ export function attachPointer(canvas: HTMLElement, sink: GestureSink): () => voi
     },
     { passive: false },
   );
+
+  /**
+   * Empire (a map): the wheel and the pinch only ever zoom, by equal steps (a wheel's notch, or so many
+   * pixels of a trackpad's scroll), about the pointer. Shift + scroll sets a held piece's size instead (a
+   * Mac turns Shift + wheel into a sideways scroll: that counts too).
+   */
+  const mapWheel = (e: WheelEvent, pixels: number, x: number, y: number): void => {
+    if (e.shiftKey && !e.ctrlKey) {
+      const side = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaMode === 2 ? e.deltaX * canvas.getBoundingClientRect().width : e.deltaX;
+      if (sink.scroll?.(pixels !== 0 ? pixels : side, e.deltaMode !== 0, x, y)) return;
+    }
+    if (pixels === 0) return;
+    // Lines or pages: one notch each. Pixels: a mouse's notch is about 100, a trackpad's scroll a few at a time.
+    const factor = e.ctrlKey ? Math.exp(-pixels * INPUT.pinchZoom) : e.deltaMode !== 0 ? (pixels < 0 ? 1 + INPUT.mapNotch : 1 / (1 + INPUT.mapNotch)) : Math.exp((-pixels * Math.log(1 + INPUT.mapNotch)) / 100);
+    sink.zoom(factor, x, y);
+  };
 
   // Safari on the Mac reports a trackpad pinch as gesture events, not as a wheel.
   let lastScale = 1;

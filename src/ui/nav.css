@@ -1,0 +1,56 @@
+/* Getting round an empire (src/ui/nav.ts): the compass and the home button under the left corner's
+   buttons, and the name of the island under the view. Empire only. Owner: Interface (navigation). */
+
+/* Under the menu and the guide, a row each (as .lc-corner-guide sits under the menu). */
+.lc-nav {
+  top: calc(10px + 2 * (38px + 6px + 3.2px + 7px) + env(safe-area-inset-top));
+}
+.lc-phone .lc-nav {
+  /* The guide is in the menu on a phone: the row under the menu is free. */
+  top: calc(10px + 44px + 6px + 3.2px + 7px + env(safe-area-inset-top));
+}
+.lc-nav-compass .lc-nav-needle {
+  transform-origin: 24px 24px;
+  transform-box: view-box;
+}
+.lc-nav .lc-btn svg {
+  width: 27px;
+  height: 27px;
+  color: var(--lc-ink);
+}
+.lc-hud-hidden .lc-nav,
+.lc-hud-hidden .lc-nav-name {
+  display: none;
+}
+
+.lc-nav-name {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 260px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--lc-ink);
+  text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card), 0 0 10px var(--lc-card);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+.lc-nav-name.lc-nav-name-on {
+  visibility: visible;
+}
+.lc-phone .lc-nav-name {
+  top: calc(64px + env(safe-area-inset-top));
+  max-width: calc(100vw - 40px);
+  font-size: 18px;
+}
+
+/* X held: a click erases. */
+canvas.lc-nav-erasing {
+  cursor: crosshair;
+}

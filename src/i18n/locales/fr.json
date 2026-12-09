@@ -1330,5 +1330,15 @@
   "River town": "Ville fluviale",
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
-  "Garden town": "Ville-jardin"
+  "Garden town": "Ville-jardin",
+  "Shift + scroll, or [ and ], to make it taller or shorter": "Maj + défilement, ou [ et ], pour construire plus haut ou plus bas",
+  "Shift + scroll, or [ and ], to place a bigger or smaller square of them": "Maj + défilement, ou [ et ], pour poser un carré plus grand ou plus petit",
+  "Shift + scroll, or [ and ], to make the brush wider or narrower": "Maj + défilement, ou [ et ], pour élargir ou rétrécir le pinceau",
+  "Shift + scroll, or [ and ], to make it longer or shorter": "Maj + défilement, ou [ et ], pour allonger ou raccourcir",
+  "Drag the land to shape it. Drag the sea to move the view.": "Fais glisser sur la terre pour la façonner. Fais glisser sur la mer pour déplacer la vue.",
+  "Shift + scroll, [ and ], or − and +": "Maj + défilement, [ et ], ou − et +",
+  "Turn north up": "Mettre le nord en haut",
+  "Home island": "Retour chez nous",
+  "home": "chez nous",
+  "map": "carte"
 }

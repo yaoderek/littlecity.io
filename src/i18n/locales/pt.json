@@ -1330,5 +1330,15 @@
   "River town": "Cidade ribeirinha",
   "Farming village": "Vilarejo agrícola",
   "Hill town": "Cidade na colina",
-  "Garden town": "Cidade de jardins"
+  "Garden town": "Cidade de jardins",
+  "Shift + scroll, or [ and ], to make it taller or shorter": "Shift + rolar, ou [ e ], para deixar mais alto ou mais baixo",
+  "Shift + scroll, or [ and ], to place a bigger or smaller square of them": "Shift + rolar, ou [ e ], para colocar um quadrado maior ou menor",
+  "Shift + scroll, or [ and ], to make the brush wider or narrower": "Shift + rolar, ou [ e ], para deixar o pincel mais largo ou mais estreito",
+  "Shift + scroll, or [ and ], to make it longer or shorter": "Shift + rolar, ou [ e ], para deixar mais comprido ou mais curto",
+  "Drag the land to shape it. Drag the sea to move the view.": "Arraste a terra para moldá-la. Arraste o mar para mover a vista.",
+  "Shift + scroll, [ and ], or − and +": "Shift + rolar, [ e ], ou − e +",
+  "Turn north up": "Pôr o norte para cima",
+  "Home island": "Voltar ao Lar",
+  "home": "lar",
+  "map": "mapa"
 }

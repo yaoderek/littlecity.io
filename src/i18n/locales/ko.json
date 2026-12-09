@@ -1311,5 +1311,15 @@
   "River town": "강변 마을",
   "Farming village": "농촌 마을",
   "Hill town": "언덕 마을",
-  "Garden town": "정원 마을"
+  "Garden town": "정원 마을",
+  "Shift + scroll, or [ and ], to make it taller or shorter": "Shift+스크롤이나 [ 와 ]로 높이거나 낮추세요",
+  "Shift + scroll, or [ and ], to place a bigger or smaller square of them": "Shift+스크롤이나 [ 와 ]로 한꺼번에 놓는 네모를 키우거나 줄이세요",
+  "Shift + scroll, or [ and ], to make the brush wider or narrower": "Shift+스크롤이나 [ 와 ]로 브러시를 넓히거나 좁히세요",
+  "Shift + scroll, or [ and ], to make it longer or shorter": "Shift+스크롤이나 [ 와 ]로 늘이거나 줄이세요",
+  "Drag the land to shape it. Drag the sea to move the view.": "땅을 드래그해서 모양을 만드세요. 바다를 드래그하면 시점이 움직여요.",
+  "Shift + scroll, [ and ], or − and +": "Shift+스크롤, [ 와 ], 또는 −와 +",
+  "Turn north up": "북쪽을 위로",
+  "Home island": "고향으로",
+  "home": "고향",
+  "map": "지도"
 }

@@ -1330,5 +1330,15 @@
   "River town": "Nehir kasabası",
   "Farming village": "Çiftçi köyü",
   "Hill town": "Tepe kasabası",
-  "Garden town": "Bahçe kasabası"
+  "Garden town": "Bahçe kasabası",
+  "Shift + scroll, or [ and ], to make it taller or shorter": "Yükseltmek ya da alçaltmak için Shift + kaydır ya da [ ve ] tuşlarına bas",
+  "Shift + scroll, or [ and ], to place a bigger or smaller square of them": "Daha büyük ya da daha küçük bir kare yerleştirmek için Shift + kaydır ya da [ ve ] tuşlarına bas",
+  "Shift + scroll, or [ and ], to make the brush wider or narrower": "Fırçayı genişletmek ya da daraltmak için Shift + kaydır ya da [ ve ] tuşlarına bas",
+  "Shift + scroll, or [ and ], to make it longer or shorter": "Uzatmak ya da kısaltmak için Shift + kaydır ya da [ ve ] tuşlarına bas",
+  "Drag the land to shape it. Drag the sea to move the view.": "Karayı sürükleyip şekillendir. Denizi sürükleyip görüşü kaydır.",
+  "Shift + scroll, [ and ], or − and +": "Shift + kaydır, [ ve ] ya da − ve +",
+  "Turn north up": "Kuzeyi yukarı çevir",
+  "Home island": "Yurda dön",
+  "home": "yurt",
+  "map": "harita"
 }

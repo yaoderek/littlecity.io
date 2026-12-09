@@ -22,6 +22,8 @@ export const INPUT = defineStyle(
     /** Zoom per wheel pixel (exponent), for a plain scroll and for a trackpad pinch. */
     wheelZoom: 0.0015,
     pinchZoom: 0.01,
+    /** Empire: one notch of the wheel (or 100 pixels of a trackpad's scroll) zooms by this much. */
+    mapNotch: 0.12,
     /** Held length (design section 7): a trackpad scroll of this many pixels is one step of length… */
     lengthScroll: 40,
     /** …and one wheel event this big or bigger is a mouse-wheel notch: always exactly one step. */
@@ -39,6 +41,7 @@ export const INPUT = defineStyle(
     orbitPitch: [0.1, 1, 0.05],
     wheelZoom: [0.0002, 0.006, 0.0001],
     pinchZoom: [0.002, 0.03, 0.001],
+    mapNotch: [0.04, 0.3, 0.01],
     lengthScroll: [10, 120, 1],
     wheelNotch: [20, 200, 1],
     maxMarkers: [20, 600, 10],
