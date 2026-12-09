@@ -162,6 +162,8 @@ export function createStockTray(host: {
   const api: StockTray = {
     tag,
     shows(id) {
+      // Not the player's yet (an empire's first moment, a new island): the Flag is the one thing to place (design 6.4, 8.3).
+      if (!stage.settled) return id === 'flag';
       if (isLandTool(id)) return landKnown(stage.state.rank);
       const stock = stockOfItem(id);
       // Blocks' buttons come one rank at a time (Tower, Arch and Light at Village): the ledger's pieceKnown.

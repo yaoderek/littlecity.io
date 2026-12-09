@@ -86,24 +86,65 @@ export function createKeelTag(stage: EmpireStage, opts: { laid?(kind: 'cog' | 'g
   return api;
 }
 
-/** One line to name a newly settled island; `named` hears the name (blank: the chart's stays). */
-export function nameIsland(layer: HTMLElement, chartName: string, named: (name: string) => void): HTMLElement {
-  const input = el('input', { attrs: { type: 'text', maxlength: '32', value: t(chartName), 'aria-label': t('Name this island'), 'data-ui': 'island-name' } });
-  const done = (): void => {
-    const name = input.value.trim();
+/**
+ * The field to name an island: opened only when the player asks (a tap on its name, or "Rename this island"
+ * in the menu). Done names it; Cancel, Escape or a press anywhere else closes it with nothing changed.
+ */
+export function nameIsland(layer: HTMLElement, now: string, named: (name: string) => void): HTMLElement {
+  layer.querySelector('[data-ui="name-island"]')?.remove();
+  const input = el('input', { attrs: { type: 'text', maxlength: '32', value: now, 'aria-label': t('Name this island'), 'data-ui': 'island-name' } });
+  const close = (): void => {
     node.remove();
-    if (name) named(name);
+    window.removeEventListener('pointerdown', outside, true);
+  };
+  const outside = (e: Event): void => {
+    if (!(e.target instanceof Node && node.contains(e.target))) close();
   };
   const node = el('form', { class: 'lc-card lc-banner lc-name-island', attrs: { 'data-ui': 'name-island' } }, [
-    el('span', { text: t('A new island of yours! Name it:') }),
+    el('span', { text: t('Name this island:') }),
     input,
     el('button', { class: 'lc-text-btn lc-primary', text: t('Done'), attrs: { type: 'submit' } }),
+    el('button', { class: 'lc-text-btn', text: t('Cancel'), attrs: { type: 'button', 'data-ui': 'island-name-cancel' }, on: { click: close } }),
   ]);
   node.addEventListener('submit', (e) => {
     e.preventDefault();
-    done();
+    const name = input.value.trim();
+    close();
+    if (name && name !== now) named(name);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    }
   });
   layer.append(node);
+  window.addEventListener('pointerdown', outside, true);
   input.select();
+  return node;
+}
+
+/**
+ * A colony just settled (design 8.3): its name written over the town for a few seconds, the unlock
+ * moment's words, with a small pencil mark. A tap on it opens the field; left alone it fades. Never waits.
+ */
+export function islandName(layer: HTMLElement, name: string, rename: () => void): HTMLElement {
+  const node = el(
+    'button',
+    {
+      class: 'lc-unlock lc-rank-words lc-island-name',
+      attrs: { type: 'button', 'data-ui': 'island-name-words', 'aria-label': t('{name}. Rename this island', { name }) },
+      on: {
+        click: () => {
+          node.remove();
+          rename();
+        },
+      },
+    },
+    [el('strong', {}, [el('span', { text: name }), el('i', { class: 'lc-pencil', text: '✎', attrs: { 'aria-hidden': 'true' } })]), el('span', { text: t('A new island of yours') })],
+  );
+  node.addEventListener('animationend', () => node.remove());
+  window.setTimeout(() => node.remove(), WORDS_MS + 400);
+  layer.append(node);
   return node;
 }

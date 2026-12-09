@@ -23,7 +23,8 @@ import { gatedGame, refusalLine } from './gate';
 import type { SessionDriver } from '@/empire/session';
 import type { EmpireSessionExtras } from './host';
 import { createHud, type EmpireHud } from './hud';
-import { createKeelTag, nameIsland, rankWords, type KeelTag } from './moments';
+import { createKeelTag, islandName, nameIsland, rankWords, type KeelTag } from './moments';
+import { HOME } from '@/empire/api';
 import { powerOfItem } from './stock';
 
 export type { EmpireSessionExtras, ModeHost } from './host';
@@ -50,6 +51,10 @@ export interface EmpireUi {
    * there are no charges left or the coins are not there. `pay` is called once it has done something.
    */
   power(item: MischiefToolId, pick: Pick | null, x: number, y: number): { ok: false } | { ok: true; pay(): void };
+  /** Opens the one-line field to name a settled island (the focus one by default); nothing without the session's rename. */
+  rename(id?: number): void;
+  /** Whether "Rename this island" makes sense now (the focus is the player's and the session can rename). */
+  readonly canRename: boolean;
   /** Closes the price tags and the card; true if any was open. */
   closeAll(): boolean;
   /** The town changed: the counts again (stock is a census of the town). */
@@ -149,10 +154,18 @@ export function createEmpireUi(o: {
     }
     if (settled || !stage.settled) return;
     settled = true;
-    if (stage.state.regions[region]?.name) return;
+    // Founded: the whole tray, and a House in hand (the first request is homes).
+    hud.line(null);
+    tray?.refresh();
+    if (tray?.state.item === 'flag') tray.select('house');
+    fitRow();
+    // Home is never asked about; a colony's name is written over the town for a moment, and a tap renames it.
+    if (region === HOME || !root) return;
     const id = region;
-    nameIsland(o.feedback.el, stage.region.name, (name) => o.session()?.rename?.(id, name));
+    islandName(root, islandNameOf(id), () => api.rename(id));
   };
+  /** An island's name: the player's, or the chart's. */
+  const islandNameOf = (id: number): string => stage.state.regions[id]?.name ?? t(stage.chart.regions[id]?.name ?? '');
 
   // ── the phone's tray row: whole buttons only (no count ever cut or faded at rest) ──
   let disposed = false;
@@ -233,9 +246,22 @@ export function createEmpireUi(o: {
       root.append(hud.el, asks.el, keel.el);
       tray.refresh();
       hud.show();
+      // Not settled yet: the Flag in hand, and one line saying what it is for, until it is planted.
+      if (!stage.settled) {
+        tray.select('flag');
+        hud.line(t('Plant your Flag where your town begins'), 'hint', true);
+      }
       rowOf()?.addEventListener('scroll', markMore, { passive: true });
       tray.onChange(() => fitRow());
       fitRow();
+    },
+    rename(id = stage.region.id) {
+      const s = o.session();
+      if (!s?.rename) return;
+      nameIsland(o.feedback.el, islandNameOf(id), (name) => s.rename!(id, name));
+    },
+    get canRename() {
+      return stage.settled && typeof o.session()?.rename === 'function';
     },
     showRefusal(x, y) {
       const r = refusal;

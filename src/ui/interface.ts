@@ -587,6 +587,7 @@ export function createInterface(host: InterfaceHost): Interface {
             },
           }
         : {}),
+      ...(empireUi?.canRename ? { rename: () => empireUi?.rename() } : {}),
       ...(d?.copyToFree
         ? {
             copy() {

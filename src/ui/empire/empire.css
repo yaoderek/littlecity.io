@@ -243,3 +243,11 @@
 }
 .lc-away[data-tone='loss'] { color: color-mix(in srgb, var(--lc-refuse) 70%, var(--lc-ink)); }
 .lc-away[data-tone='gain'] { color: color-mix(in srgb, #b5860f 70%, var(--lc-ink)); }
+
+/* A line that stays (the first act: plant the Flag) does not fade out. */
+.lc-away.lc-away-stays { animation: lc-away-in 0.4s ease-out both; }
+@keyframes lc-away-in { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
+
+/* A colony's name over the town (design 8.3): the rank words' look, with a pencil mark; a tap renames. */
+.lc-island-name { pointer-events: auto; cursor: pointer; }
+.lc-pencil { font-style: normal; font-size: 0.7em; margin-left: 6px; opacity: 0.6; vertical-align: 0.15em; }

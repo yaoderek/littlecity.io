@@ -43,8 +43,8 @@ export interface EmpireHud {
   bump(gain: boolean): void;
   /** Shows the away line under the coins, if the time away was long enough. True if shown. */
   away(ms: number, waiting: number): boolean;
-  /** One passing line under the coins (a raid's end), as the away line shows. */
-  line(text: string, tone?: 'loss' | 'gain'): void;
+  /** One passing line under the coins (a raid's end), as the away line shows; `stay`: until the next line or `line(null)`. */
+  line(text: string | null, tone?: 'loss' | 'gain' | 'hint', stay?: boolean): void;
   /** A small tick at the coin count: coins taken in a sack (red, −40) or a sack recovered (gold, +40). */
   tick(delta: number): void;
 }
@@ -96,15 +96,17 @@ export function createHud(stage: EmpireStage, opts: { openAsks(): void }): Empir
       api.line(awayLine(ms, waiting));
       return true;
     },
-    line(text, tone) {
+    line(text, tone, stay = false) {
+      window.clearTimeout(awayTimer);
+      if (text === null) return void line.setAttribute('hidden', '');
       line.textContent = text;
       line.dataset.tone = tone ?? '';
       // Again from the start, if one is still showing.
       line.setAttribute('hidden', '');
       void line.offsetWidth;
       line.removeAttribute('hidden');
-      window.clearTimeout(awayTimer);
-      awayTimer = window.setTimeout(() => line.setAttribute('hidden', ''), AWAY_MS);
+      line.classList.toggle('lc-away-stays', stay);
+      if (!stay) awayTimer = window.setTimeout(() => line.setAttribute('hidden', ''), AWAY_MS);
     },
     tick(delta) {
       if (delta === 0) return;
