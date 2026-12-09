@@ -1,0 +1,105 @@
+/* The sea in the interface (src/ui/empire/sea): the wheel over your ship, the helm's bar, Land, an island
+   found. Sizes copy the jobs' hand button and the text buttons (src/empire/jobs/jobs.css, src/ui/ui.css). */
+
+.lc-sea-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+/* The wheel: the jobs' hand button's size and ink, floating over the ship. */
+.lc-sea-wheel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  margin: -30px 0 0 -15px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 50%;
+  box-shadow: 1px 2px 0 var(--lc-shadow);
+  color: var(--lc-ink);
+  cursor: pointer;
+  pointer-events: auto;
+  animation: lc-sea-bob 1.8s ease-in-out infinite;
+}
+.lc-sea-wheel svg {
+  width: 21px;
+  height: 21px;
+}
+.lc-sea-wheel:hover {
+  background: var(--lc-accent-soft, #fff3c8);
+}
+@media (pointer: coarse) {
+  .lc-sea-wheel {
+    width: 36px;
+    height: 36px;
+    margin: -36px 0 0 -18px;
+  }
+}
+@keyframes lc-sea-bob {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  50% { rotate: 12deg; }
+}
+/* The helm's bar: bottom right, out of the way of the stick (bottom left) and the hint (bottom middle). */
+.lc-sea-bar {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+}
+.lc-sea-bar .lc-text-btn {
+  min-width: 96px;
+}
+/* Land from the builder's view: bottom middle, above the tray. */
+.lc-sea-shore {
+  position: absolute;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  pointer-events: auto;
+  min-width: 96px;
+}
+/* An island found: its name, written under the top edge like a job's catch. */
+.lc-sea-found {
+  position: absolute;
+  left: 50%;
+  top: calc(58px + env(safe-area-inset-top));
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 18px 8px;
+  border-radius: 12px 10px 13px 9px / 10px 13px 9px 12px;
+  white-space: nowrap;
+}
+.lc-sea-found span {
+  font-size: 12.5px;
+  opacity: 0.75;
+  letter-spacing: 0.04em;
+}
+.lc-sea-found b {
+  font-size: 19px;
+  font-weight: 700;
+}
+.lc-sea-pop {
+  animation: lc-sea-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes lc-sea-pop {
+  from { scale: 0.6; opacity: 0; }
+  to { scale: 1; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-sea-wheel, .lc-sea-pop { animation: none; }
+}

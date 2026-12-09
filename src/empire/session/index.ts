@@ -225,9 +225,11 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
       if (id === empire.state.at) return true;
       if (!empire.mayLeave()) return false;
       // The giant map (gate 2) makes this cheap and seamless; for now it opens the region outright.
+      // EMPIRE-REQUEST(voyage): the region is read before the focus moves (after it, region(id) is the town being left).
+      const next = session.region(id);
       empire.bank();
       empire.focus(id);
-      host.open(session.region(id));
+      host.open(next);
       return true;
     },
     toRender(p) {

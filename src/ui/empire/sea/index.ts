@@ -1,0 +1,269 @@
+// The sea in the interface (design 8.3): the wheel over your ship, the helm's bar (sails, the eyes,
+// Land), the Land button when she lies off a shore, and the moment an island comes out of the mist.
+// Owner: Voyage. startSea is called by main.ts once an empire session exists (never in Free build).
+//
+//   the wheel    a small round button floating over the flagship whenever she lies in the region in
+//                view and nobody holds the camera: tap it (or tap the ship) to take the helm
+//   the helm     the jobs owner's frame runs the helm job (src/empire/jobs/helm.ts); its bar here holds
+//                the sail button (furled, half, full), the eyes (chase, the helm's own) and Land
+//   Land         also in the builder's view when she has sailed herself to an island ("Sail there")
+//   found        a new island: its name written on a card, a ship's bell, gulls
+//
+// Sizes and look copy the existing buttons: the jobs' hand button (30 px, 36 on touch) for the wheel,
+// .lc-text-btn for the bar, fly mode's Land corner.
+
+import { SEA_Y } from '@/core/grid';
+import { createJobFrame, type JobFrame } from '@/empire/jobs/frame';
+import { helmJob, type HelmTarget } from '@/empire/jobs/helm';
+import type { SessionDriver } from '@/empire/session';
+import { createPainter } from '@/empire/sea/painter';
+import { pierOf } from '@/empire/sea/start';
+import { createVoyage, type Voyage } from '@/empire/sea/voyage';
+import type { RegionId } from '@/empire/api';
+import { t } from '@/i18n';
+import { gullCall, strike } from '@/life/sound/synth';
+import { holdAudio, releaseAudio } from '@/life/sound/context';
+import { soundOn } from '@/life/sound/volume';
+import type { TownView } from '@/render/api';
+import type { ShapePlan } from '@/resolve/plan';
+import { keyX, keyZ } from '@/core/grid';
+import { addShip, skiffDue } from '@/empire/ships';
+import { HOME, type EmpireState, type SeaPos, type ShipKind } from '@/empire/api';
+import { el, isCoarsePointer } from '../../dom';
+import './sea.css';
+
+export interface SeaUiHost {
+  session: SessionDriver;
+  view: TownView;
+  /** The interface's root: the buttons and cards go in it. */
+  parent: HTMLElement;
+  /** The jobs owner's frame, if the interface made one; otherwise the sea makes its own for the helm. */
+  frame?: JobFrame;
+  /** The focus region's shape plan now (a boathouse on home keeps the skiff). */
+  shape(): ShapePlan;
+}
+
+export interface SeaUi {
+  readonly voyage: Voyage;
+  /** Takes the helm (as the wheel does). False: she is not here, or a job is running. */
+  helm(): boolean;
+  /** "Sail there" (design 8.3; the chart's island card calls it). */
+  sailTo(region: RegionId): boolean;
+  dispose(): void;
+}
+
+const WHEEL_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/>${Array.from({ length: 8 }, (_, k) => {
+  const a = (k * Math.PI) / 4;
+  const c = Math.cos(a), s = Math.sin(a);
+  return `<line x1="${(12 + c * 1.6).toFixed(2)}" y1="${(12 + s * 1.6).toFixed(2)}" x2="${(12 + c * 10).toFixed(2)}" y2="${(12 + s * 10).toFixed(2)}"/>`;
+}).join('')}</svg>`;
+
+/** Off the head of home's pier, pointing out to sea. */
+function pierBerth(session: SessionDriver): { at: SeaPos; heading: number } | null {
+  const r = session.region(HOME);
+  const p = pierOf(r.terrain);
+  if (!p) return null;
+  const at = session.toSea(p.head[0] + p.dx * 2 + 0.5, p.head[1] + p.dz * 2 + 0.5);
+  return { at, heading: ((Math.atan2(-p.dx, -p.dz) * 180) / Math.PI + 360) % 360 };
+}
+
+const SAIL_LINES = (): string[] => [t('Sails furled'), t('Half sail'), t('Full sail')];
+
+/** A boathouse on home: the water beside it, where the skiff lies (design 8.2), or null. */
+function boathouseBerth(shape: ShapePlan, session: SessionDriver, voyageSolid: (sx: number, sz: number) => boolean): SeaPos | null {
+  for (const [id, r] of shape.roles) {
+    if (r.role !== 'boathouse') continue;
+    const s = shape.structures.get(id);
+    if (!s) continue;
+    for (const cell of s.cells) {
+      for (const [dx, dz] of [[0, 2], [0, -2], [2, 0], [-2, 0], [0, 3], [0, -3], [3, 0], [-3, 0]] as const) {
+        const p = session.toSea(keyX(cell) + dx + 0.5, keyZ(cell) + dz + 0.5);
+        if (!voyageSolid(p.sx, p.sz)) return p;
+      }
+    }
+  }
+  return null;
+}
+
+/** Writes into the ledger's record (docs/empire/requests/voyage.md asks for a method). */
+const mutable = (s: Readonly<EmpireState>): EmpireState => s as EmpireState;
+
+/** `?empire=new&ship=skiff|cog|galleon`: a fresh empire whose flagship lies off home's pier (tests, pictures). */
+function askedShip(): ShipKind | null {
+  const p = new URLSearchParams(location.search);
+  const ship = p.get('ship');
+  return p.get('empire') === 'new' && (ship === 'skiff' || ship === 'cog' || ship === 'galleon') ? ship : null;
+}
+
+export function startSea(host: SeaUiHost): SeaUi {
+  const { session, view } = host;
+  const state = mutable(session.empire.state);
+  const asked = askedShip();
+  if (asked && !state.ships.length) {
+    const pier = session.empire.state.at === HOME ? pierBerth(session) : null;
+    addShip(state, asked, HOME, pier?.at ?? session.toSea(24, 4), pier?.heading ?? 0);
+  }
+  const voyage = createVoyage(session);
+  const painter = createPainter(view);
+  const ownFrame = !host.frame;
+  const frame = host.frame ?? createJobFrame({ view, session, parent: host.parent });
+  const helm = helmJob();
+  frame.register(helm as never);
+  const touch = isCoarsePointer();
+
+  // ── the wheel over the ship ────────────────────────────────────────────
+  const wheel = el('button', { class: 'lc-sea-wheel', html: WHEEL_SVG, attrs: { type: 'button', 'aria-label': t('Take the helm'), title: t('Take the helm'), 'data-ui': 'sea-wheel', hidden: '' } });
+  const layer = el('div', { class: 'lc-sea-layer' }, [wheel]);
+  host.parent.appendChild(layer);
+  const stop = (e: Event): void => e.stopPropagation();
+
+  // ── the helm's bar (inside the frame's layer, over the town) ─────────────
+  const sailBtn = el('button', { class: 'lc-card lc-text-btn', attrs: { type: 'button', 'data-ui': 'sea-sail' } });
+  const eyesBtn = el('button', { class: 'lc-card lc-text-btn', attrs: { type: 'button', 'data-ui': 'sea-eyes' } });
+  const landBtn = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Land'), attrs: { type: 'button', 'data-ui': 'sea-land', hidden: '' } });
+  const bar = el('div', { class: 'lc-sea-bar', attrs: { hidden: '' } }, [sailBtn, eyesBtn, landBtn]);
+  frame.el.appendChild(bar);
+  for (const b of [sailBtn, eyesBtn, landBtn]) {
+    // The frame's layer takes every press for the job; the bar's are the bar's.
+    for (const type of ['pointerdown', 'touchstart', 'mousedown'] as const) b.addEventListener(type, stop);
+  }
+  sailBtn.addEventListener('click', () => helm.sail());
+  eyesBtn.addEventListener('click', () => helm.eyes());
+  landBtn.addEventListener('click', () => helm.land());
+  const barApi: NonNullable<HelmTarget['bar']> = {
+    show(on) {
+      bar.hidden = !on;
+    },
+    update(s) {
+      const sail = SAIL_LINES()[s.sail]!;
+      if (sailBtn.textContent !== sail) sailBtn.textContent = sail;
+      const eyes = s.eyes === 'chase' ? t('At the wheel') : t('Behind her');
+      if (eyesBtn.textContent !== eyes) eyesBtn.textContent = eyes;
+      landBtn.hidden = !s.land;
+    },
+  };
+
+  // ── Land from the builder's view ───────────────────────────────────────
+  const shoreBtn = el('button', { class: 'lc-card lc-text-btn lc-primary lc-sea-shore', text: t('Land'), attrs: { type: 'button', 'data-ui': 'sea-shore', hidden: '' } });
+  layer.appendChild(shoreBtn);
+  shoreBtn.addEventListener('click', () => landHere());
+
+  // ── an island found ────────────────────────────────────────────────────
+  const found = el('div', { class: 'lc-card lc-sea-found', attrs: { 'data-ui': 'sea-found', hidden: '' } });
+  layer.appendChild(found);
+  let foundLeft = 0;
+  const queue: RegionId[] = [];
+
+  const aspect = (): number => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight);
+  const takeHelm = (): boolean => {
+    if (frame.active || !voyage.flagshipHere()) return false;
+    return frame.start('helm', { voyage, aspect, bar: barApi } satisfies HelmTarget);
+  };
+  wheel.addEventListener('click', () => void takeHelm());
+  for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) wheel.addEventListener(type, stop);
+
+  // Tapping the ship itself takes the helm too.
+  const onTap = (e: PointerEvent): void => {
+    if (frame.active || !voyage.flagshipHere() || session.empire.raid.on) return;
+    const pose = voyage.renderPose();
+    if (!pose) return;
+    const r = view.canvas.getBoundingClientRect();
+    const [sx, sy] = view.worldToScreen([pose.x, SEA_Y + 0.8, pose.z]);
+    if (Math.hypot(e.clientX - r.left - sx, e.clientY - r.top - sy) < (touch ? 34 : 26)) takeHelm();
+  };
+  view.canvas.addEventListener('pointerup', onTap);
+
+  const landHere = (): void => {
+    const l = voyage.land();
+    if (!l) return;
+    const [x, z] = session.toRender(l.shore);
+    view.setCamera({ target: [x, 1, z] });
+  };
+
+  let audio: AudioContext | null = null;
+  const sound = (what: 'bell' | 'gulls'): void => {
+    if (!soundOn()) return;
+    try {
+      audio ??= holdAudio();
+      if (what === 'bell') {
+        strike(audio, audio.destination, 523, 'bell', 0.16);
+        strike(audio, audio.destination, 523, 'bell', 0.12, audio.currentTime + 0.42);
+      } else gullCall(audio, audio.destination, 0.05, 3);
+    } catch {
+      // No sound on this page: the card says it all.
+    }
+  };
+  const showFound = (id: RegionId): void => {
+    const r = session.empire.chart.regions[id]!;
+    found.replaceChildren(el('span', { text: t('Land ho!') }), el('b', { text: t(r.name) }));
+    found.hidden = false;
+    found.classList.remove('lc-sea-pop');
+    void found.offsetWidth;
+    found.classList.add('lc-sea-pop');
+    foundLeft = 4.5;
+    sound('bell');
+    setTimeout(() => sound('gulls'), 700);
+  };
+  const offs = [
+    voyage.on('found', (id) => queue.push(id)),
+    session.empire.on('focus', () => painter.reset()),
+  ];
+
+  let skiffCheck = 0;
+  const offFrame = session.onFrame((dt, real) => {
+    // A boathouse on home at Hamlet keeps a skiff (design 8.2): she is the first flagship.
+    if ((skiffCheck -= real) <= 0) {
+      skiffCheck = 1;
+      if (session.empire.state.at === HOME && skiffDue(session.empire.state, true)) {
+        const berth = boathouseBerth(host.shape(), session, voyage.solid);
+        if (berth) {
+          addShip(state, 'skiff', HOME, berth, 0);
+          voyage.refresh();
+          session.changed();
+        }
+      }
+    }
+    voyage.frame(dt);
+    const vessels = voyage.vessels().filter((v) => Math.abs(v.x - 24) < 150 && Math.abs(v.z - 24) < 150);
+    painter.draw(vessels, voyage.wind(), dt);
+    const pose = voyage.renderPose();
+    const free = !frame.active && session.cameraHeldBy === null;
+    // While she sails herself somewhere, the builder's camera keeps her in the middle.
+    if (pose && free && voyage.course !== null) view.setCamera({ target: [pose.x, 0.6, pose.z] });
+    // The wheel over her.
+    const here = pose && free && voyage.flagshipHere() && !session.empire.raid.on;
+    if (here) {
+      const [sx, sy] = view.worldToScreen([pose.x, SEA_Y + 2.6, pose.z]);
+      wheel.style.left = `${sx.toFixed(1)}px`;
+      wheel.style.top = `${sy.toFixed(1)}px`;
+    }
+    wheel.hidden = !here;
+    // Land from the builder's view: she lies within reach of a shore but not yet at a landing.
+    const l = free && voyage.boat ? voyage.landing() : null;
+    shoreBtn.hidden = !(l && voyage.boat && voyage.course === null && Math.hypot(l.at.sx - voyage.boat.pos.sx, l.at.sz - voyage.boat.pos.sz) > 1.5);
+    // One island at a time comes out of the mist.
+    if (foundLeft > 0) {
+      foundLeft -= real;
+      if (foundLeft <= 0) found.hidden = true;
+    } else if (queue.length) showFound(queue.shift()!);
+  });
+
+  const ui: SeaUi = {
+    voyage,
+    helm: takeHelm,
+    sailTo: (region) => voyage.sailTo(region),
+    dispose() {
+      offFrame();
+      for (const off of offs) off();
+      view.canvas.removeEventListener('pointerup', onTap);
+      if (frame.active === 'helm') frame.leave();
+      painter.dispose();
+      voyage.dispose();
+      layer.remove();
+      bar.remove();
+      if (ownFrame) frame.dispose();
+      if (audio) releaseAudio();
+    },
+  };
+  return ui;
+}

@@ -68,6 +68,7 @@ import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 import { bootEmpire, createEmpireSession, empireAsk, type SessionDriver } from '@/empire/session';
 import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
+import { startSea, type SeaUi } from '@/ui/empire/sea'; // EMPIRE-REQUEST(voyage)
 import type { InterfaceHost } from '@/ui/interface';
 
 function storage(): Storage | null {
@@ -352,6 +353,8 @@ const fileName = (name: string): string => `${name.toLowerCase().replace(/[^a-z0
  */
 function leaveEmpire(): void {
   if (!session) return;
+  sea?.dispose(); // EMPIRE-REQUEST(voyage)
+  sea = null;
   session.dispose();
   session = null;
   mode = 'free';
@@ -641,6 +644,8 @@ ui = createInterface(withEmpire({
     },
   },
 }));
+// EMPIRE-REQUEST(voyage): the sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
+let sea: SeaUi | null = session ? startSea({ session, view, parent: ui.el, shape: () => game.shape }) : null;
 if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────
@@ -845,6 +850,10 @@ window.__lc = {
   mischief,
   /** The raid (src/life/raid): `raids.summon({ at, kind })`, `raids.current`. */
   raids: raidsOf(view.stage),
+  /** Empire's sea (src/ui/empire/sea): `sea.voyage`, `sea.helm()`, `sea.sailTo(region)`. */
+  get sea() {
+    return sea;
+  },
   music,
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,

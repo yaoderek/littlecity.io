@@ -13,3 +13,26 @@
   census": they expect home's natural stock to be empty (the step-0 stand-in chart). The real chart gives
   home its natural pier of three docks (design 6.4, Landing), so `natural.blocks` is 3 and three more Blocks
   can be placed before the count goes down. The tests want updating, not the rule.
+
+## For the session
+
+- `src/empire/session/index.ts` `focus(id)`: it read `session.region(id)` after `empire.focus(id)`, when
+  `state.at` is already `id`, so `region(id)` returned the town being left and the old island was opened
+  again under the new region's name. Fixed in place (marked `EMPIRE-REQUEST(voyage)`): the region is read
+  first.
+- `region(id)` grows a foreign port's whole town each call (`regionStart`); the voyage only needs land and
+  docks, and keeps its own cache, but the sea view's `setRegions` will want a cache here.
+- `region(id)` returns the chart's terrain for a saved region without the player's reshaping
+  (`World.terrainEdits`); the voyage lays them over with `islandOf`.
+
+## For main.ts (session)
+
+- `startSea({ session, view, parent: ui.el, shape })` after the interface is made, and `sea.dispose()` in
+  `leaveEmpire()`, marked `EMPIRE-REQUEST(voyage)`. `window.__lc.sea` for tests.
+
+## For the jobs owner / interface
+
+- The sea makes its own job frame for the helm when it is not handed one (`SeaUiHost.frame`). Once the
+  interface makes the shared frame, pass it to `startSea` so the helm and fishing share one.
+- The helm's bar lives in `frame.el`; its buttons stop `pointerdown`/`touchstart` from reaching the frame's
+  layer (else a click on them would also capture the cursor and count as the job's main press).
