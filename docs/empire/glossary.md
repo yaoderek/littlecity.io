@@ -1,0 +1,293 @@
+# Little Empire: words in each language
+
+What each recurring thing of Empire is called in each of the eight other
+languages, so every line says it the same way. The words Free build already
+had (town, island, block, dock, pier, quay, almanac buildings, Raiders,
+Lightning, Mallet…) are kept as the locale files already have them; this
+lists the new ones and the old ones Empire leans on. Change a word here and in
+every line of `src/i18n/locales/<lang>.json` that uses it, together.
+
+Island names follow one pattern per language: "Isle" and "Island" are the same
+word; "Holm", "Key" and "Rock" get their own (a small isle, a low isle, a
+rock), so names that share a bird or a fish stay apart ("Gull Island",
+"Gull Rock"). The "Great … / Little …" pairs keep the pair. No two islands
+share a name in any language.
+
+## 简体中文 (zh)
+
+| English | 中文 |
+|---|---|
+| Empire / Free build | 帝国 / 自由建造 |
+| Start an empire / Back to your empire | 开创帝国 / 回到你的帝国 |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | 登陆地、小村、村庄、小镇、城市、都城 |
+| The town asks | 小镇的请求 |
+| Powers (the Mischief drawer in Empire) | 神力 |
+| Coins | 金币 |
+| Blocks (the stock) | 方块 |
+| Flag / plant the Flag | 旗帜 / 插旗 |
+| Cannon / man the cannon | 大炮 / 亲自开炮 |
+| Raiders / longship | 海盗 / 长船 |
+| Gift ship | 礼物船 |
+| Settlers / crates | 移民 / 箱子 |
+| Purse | （一袋）钱 |
+| Harbour chest | 港口钱箱 |
+| Pier (the fisher's) / quay | 栈桥 / 长码头 |
+| Cog / galleon / the slip / lay a keel | 柯克船 / 大帆船 / 船台 / 铺龙骨 |
+| Take the helm / sails furled, half, full | 掌舵 / 收帆、半帆、满帆 |
+| Skerry | 礁石 |
+| Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 森林、肥沃平原、富饶渔场、大理石采石场、古老遗迹、终年积雪、异国港口、海盗窝 |
+| Island suffixes: Isle/Island, Holm, Key, Rock | 岛、屿、洲、礁 |
+| Great / Little (pairs) | 大… / 小… |
+| Home (the first island) | 家园 |
+| Fish | 小鲱鱼、鲱鱼、鲭鱼、鲽鱼、鲷鱼、青鳕、红鲂鮄、鲈鱼、康吉鳗、鳕鱼、海鲂、大比目鱼 |
+| Reel in / cast / float | 收线 / 抛竿 / 浮漂 |
+| Mow / scythe / stook | 割麦子 / 镰刀 / 麦垛 |
+
+## 日本語 (ja)
+
+Sentences in です・ます, buttons as short verbs or nouns, as the rest of the
+game. Animals, birds and fish in katakana.
+
+| English | 日本語 |
+|---|---|
+| Empire / Free build | 帝国 / 自由建築 |
+| Start an empire / Back to your empire | 帝国をはじめる / 帝国にもどる |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | 上陸地、集落、村、町、都市、首都 |
+| "{rank}!" | {rank}になりました！ |
+| The town asks | 町のお願い |
+| Powers | パワー |
+| Coins | コイン |
+| Blocks (the stock) | ブロック |
+| Flag / plant the Flag | 旗 / 旗を立てる |
+| Cannon / man the cannon | 大砲 / 自分で大砲をうつ |
+| Raiders / longship | 海賊 / 海賊船 |
+| Gift ship | 贈り物の船 |
+| Settlers / crates | 入植者 / 箱 |
+| Harbour chest | 港の金庫 |
+| Pier (the fisher's) / quay | 漁師の桟橋 / 岸壁 |
+| Cog / galleon / the slip / lay a keel | コグ船 / ガレオン船 / 船台 / 竜骨をすえる |
+| Take the helm / sails furled, half, full | 舵をとる / 帆なし、半帆、満帆 |
+| Skerry | 岩礁 |
+| Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 森、肥えた平原、豊かな漁場、大理石の石切り場、古い遺跡、一年中雪、異国の港、海賊の巣 |
+| Island suffixes: Isle/Island, Holm, Key, Rock | 〜島、〜の小島、〜の洲、〜岩 |
+| Great / Little (pairs) | 大〜 / 小〜 |
+| Home (the first island) | ふるさと |
+| Fish | スプラット、ニシン、サバ、カレイ、タイ、スケトウダラ、ホウボウ、スズキ、アナゴ、タラ、マトウダイ、オヒョウ |
+| Reel in / cast / float | 巻く / 投げる / うき |
+| Mow / scythe / stook | 刈る / 鎌 / 麦わら積み |
+
+## 한국어 (ko)
+
+Sentences in 해요체, buttons as "…하기" or a noun, as the rest of the game.
+Rank lines avoid a particle after `{rank}` ("{rank} 승급 조건:", "{rank} 달성!").
+Every kind of isle is 섬, rocks are 바위.
+
+| English | 한국어 |
+|---|---|
+| Empire / Free build | 제국 / 자유 건설 |
+| Start an empire / Back to your empire | 제국 시작하기 / 내 제국으로 돌아가기 |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | 상륙지, 개척촌, 촌락, 마을, 도시, 수도 |
+| The town asks | 마을의 부탁 |
+| Powers | 능력 |
+| Coins | 코인 |
+| Blocks (the stock) | 블록 |
+| Flag / plant the Flag | 깃발 / 깃발을 꽂다 |
+| Cannon / man the cannon | 대포 / 직접 대포 쏘기 |
+| Raiders / longship | 약탈자 / 롱십 |
+| Gift ship | 선물 배 |
+| Settlers / crates | 정착민 / 상자 |
+| Purse | 돈주머니 |
+| Harbour chest | 항구 금고 |
+| Pier (the fisher's) / quay | 어부의 잔교 / 선창 |
+| Cog / galleon / the slip / lay a keel | 코그선 / 갈레온선 / 선대 / 용골 놓기 |
+| Take the helm / sails furled, half, full | 키 잡기 / 돛 접음, 돛 절반, 돛 활짝 |
+| Away {n} hours | {n}시간 동안 자리 비움 |
+| Skerry | 암초 |
+| Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 숲, 기름진 들판, 풍요로운 어장, 대리석 채석장, 오래된 유적, 일 년 내내 눈, 이국의 항구, 약탈자 소굴 |
+| Island suffixes: Isle/Island/Holm/Key, Rock, Shoals | 섬, 바위, 여울·모래톱 |
+| Great / Little (pairs) | 큰… / 작은… |
+| Home (the first island) | 고향 |
+| Fish | 스프랫, 청어, 고등어, 가자미, 도미, 명태, 성대, 농어, 붕장어, 대구, 달고기, 큰넙치 |
+| Reel in / cast / float | 감다 / 던지다 / 찌 |
+| Mow / scythe / stook | 베다 / 낫 / 낟가리 |
+
+## Español (es)
+
+Neutral Spanish with `tú`, as the rest of the game. Piece names stay
+capitalised where the English capitalises them (Bloques, Bandera). A request
+for coins from an earner reads "{earner}: recoge {coins} monedas" so the
+earner's own article stays right.
+
+| English | Español |
+|---|---|
+| Empire / Free build | Imperio / Construcción libre |
+| Start an empire / Back to your empire | Empezar un imperio / Volver a tu imperio |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Campamento, Caserío, Aldea, Pueblo, Ciudad, Capital |
+| To become a {rank}: | Para ser {rank}: |
+| The town asks | El pueblo pide |
+| Powers | Poderes |
+| Coins | Monedas |
+| Blocks (the stock) | Bloques |
+| Flag / plant the Flag | Bandera / plantar la Bandera |
+| Cannon / man the cannon | Cañón / dispara el cañón tú mismo |
+| Raiders / longship / raid | saqueadores / barco vikingo / saqueo |
+| Gift ship | barco de regalos |
+| Settlers / crates | colonos / cajas |
+| Purse | bolsa |
+| Harbour chest | cofre del puerto |
+| Pier (the fisher's) / quay | embarcadero (de pescador) / muelle largo |
+| Cog / galleon / the slip / lay a keel | coca / galeón / la grada / poner la quilla |
+| Take the helm / sails furled, half, full | Tomar el timón / Velas recogidas, Media vela, A toda vela |
+| Skerry | escollo |
+| Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | Un bosque, Una llanura fértil, Bajos ricos, Cantera de mármol, Ruinas antiguas, Nieve todo el año, Un puerto extranjero, Un nido de saqueadores |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Isla, Islote, Cayo, Roca, Bajos, Banco |
+| Great / Little (pairs) | Isla … Mayor / Isla … Menor |
+| Home (the first island) | Hogar |
+| Fish | Espadín, Arenque, Caballa, Platija, Besugo, Abadejo, Bejel, Lubina, Congrio, Bacalao, Pez de San Pedro, Fletán |
+| Reel in / cast / float / line | recoger / lanzar / corcho / sedal |
+| Mow / scythe / stook | segar / guadaña / gavilla |
+
+## Português (pt, Brasil)
+
+Brazilian Portuguese with `você`, imperatives as the rest of the game
+("Coloque", "Finque"). The existing "Town" is Cidade, so City is Cidade grande.
+
+| English | Português |
+|---|---|
+| Empire / Free build | Império / Construção livre |
+| Start an empire / Back to your empire | Começar um império / Voltar ao seu império |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Acampamento, Lugarejo, Aldeia, Cidade, Cidade grande, Capital |
+| To become a {rank}: | Para virar {rank}: |
+| The town asks | A cidade pede |
+| Powers | Poderes |
+| Coins | Moedas |
+| Blocks (the stock) | Blocos |
+| Flag / plant the Flag | Bandeira / fincar a Bandeira |
+| Cannon / man the cannon | Canhão / dispare o canhão você mesmo |
+| Raiders / longship / raid | invasores / barco viking / invasão |
+| Gift ship | navio de presentes |
+| Settlers / crates | colonos / caixotes |
+| Purse | bolsa |
+| Harbour chest | cofre do porto |
+| Pier (the fisher's) / quay | píer (de pescador) / cais |
+| Cog / galleon / the slip / lay a keel | coca / galeão / a carreira / assentar a quilha |
+| Take the helm / sails furled, half, full | Assumir o leme / Velas recolhidas, Meia vela, A todo pano |
+| Skerry | rochedo |
+| Bounties | Uma floresta, Uma planície fértil, Baixios ricos, Pedreira de mármore, Ruínas antigas, Neve o ano todo, Um porto estrangeiro, Um ninho de invasores |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Ilha, Ilhota, Ilhéu, Pedra, Baixios, Banco |
+| Great / Little (pairs) | Ilha Grande do … / Ilha Pequena do … |
+| Home (the first island) | Lar |
+| Fish | Espadilha, Arenque, Cavalinha, Solha, Pargo, Escamudo, Cabrinha, Robalo, Congro, Bacalhau, Peixe-galo, Alabote |
+| Reel in / cast / float / line | recolher / arremessar / boia / linha |
+| Mow / scythe / stook | ceifar / foice / feixe |
+
+## Français (fr)
+
+`tu`, as the rest of the game; a no-break space before `: ! ?`, and `’`.
+Coins are **écus**, never "pièces", which already means the tray's pieces
+("Une caisse de pièces"). The existing "Town" is Ville, so City is Cité.
+
+| English | Français |
+|---|---|
+| Empire / Free build | Empire / Construction libre |
+| Start an empire / Back to your empire | Fonder un empire / Retour à ton empire |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Campement, Hameau, Village, Ville, Cité, Capitale |
+| To become a {rank}: | Pour devenir {rank} : |
+| The town asks | La ville demande |
+| Powers | Pouvoirs |
+| Coins | écus |
+| Blocks (the stock) | Blocs |
+| Flag / plant the Flag | Drapeau / planter le Drapeau |
+| Cannon / man the cannon | Canon / tire au canon toi-même |
+| Raiders / longship / raid | pillards / drakkar / raid |
+| Gift ship | navire de cadeaux |
+| Settlers / crates | colons / caisses |
+| Purse | bourse |
+| Harbour chest | coffre du port |
+| Pier (the fisher's) / quay | jetée (de pêcheur) / quai |
+| Cog / galleon / the slip / lay a keel | cogue / galion / la cale / poser la quille |
+| Take the helm / sails furled, half, full | Prendre la barre / Voiles ferlées, Mi-voile, Toutes voiles |
+| Skerry | écueil |
+| Bounties | Une forêt, Une plaine fertile, Hauts-fonds riches, Carrière de marbre, Vieilles ruines, Neige toute l’année, Un port étranger, Un repaire de pillards |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Île, Îlot, Caye, Rocher, Hauts-fonds, Banc |
+| Great / Little (pairs) | Grande Île … / Petite Île … |
+| Home (the first island) | Chez nous |
+| Fish | Sprat, Hareng, Maquereau, Plie, Daurade, Lieu jaune, Grondin rouge, Bar, Congre, Cabillaud, Saint-pierre, Flétan |
+| Reel in / cast / float / line / strike | remonter / lancer / bouchon / ligne / ferrer |
+| Mow / scythe / stook | faucher / faux / gerbe |
+
+## Deutsch (de)
+
+`du`, as the rest of the game. "Reich" is avoided for Empire. The existing
+"Town" is Stadt, so City is Großstadt. Island names are compounds
+(Möweninsel); a holm stays a -holm, a key is a -hallig, a rock a -fels.
+
+| English | Deutsch |
+|---|---|
+| Empire / Free build | Imperium / Freies Bauen |
+| Start an empire / Back to your empire | Ein Imperium gründen / Zurück zu deinem Imperium |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Landeplatz, Weiler, Dorf, Stadt, Großstadt, Hauptstadt |
+| To become a {rank}: | Um {rank} zu werden: |
+| The town asks | Die Stadt wünscht sich |
+| Powers | Kräfte |
+| Coins | Münzen |
+| Blocks (the stock) | Blöcke |
+| Flag / plant the Flag | Flagge / die Flagge setzen |
+| Cannon / man the cannon | Kanone / bedien die Kanone selbst |
+| Raiders / longship / raid | Plünderer / Drachenboot / Überfall |
+| Gift ship | Geschenkschiff |
+| Settlers / crates | Siedler / Kisten |
+| Purse | Geldbeutel |
+| Harbour chest | Hafenkasse |
+| Pier (the fisher's) / quay | Steg (Fischersteg) / Kai |
+| Cog / galleon / the slip / lay a keel | Kogge / Galeone / die Helling / Kiel legen |
+| Take the helm / sails furled, half, full | Ans Steuer / Segel gerefft, Halbe Segel, Volle Segel |
+| Skerry | Schäre |
+| Bounties | Ein Wald, Eine fruchtbare Ebene, Reiche Fischgründe, Marmorbruch, Alte Ruinen, Schnee das ganze Jahr, Ein fremder Hafen, Ein Plündernest |
+| Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | -insel, -holm, -hallig, -fels, -gründe, -bank |
+| Great / Little (pairs) | Große … / Kleine … |
+| Home (the first island) | Heimat |
+| Fish | Sprotte, Hering, Makrele, Scholle, Meerbrasse, Pollack, Roter Knurrhahn, Wolfsbarsch, Meeraal, Kabeljau, Petersfisch, Heilbutt |
+| Reel in / cast / float / line / strike | einholen / auswerfen / Pose / Schnur / anschlagen |
+| Mow / scythe / stook | mähen / Sense / Garbe |
+
+## Türkçe (tr)
+
+`sen`, as the rest of the game. No case suffix is glued to a `{placeholder}`
+("{rank} olmak için:", "{rank} oldun!", "{earner}: {coins} altın topla").
+Coins are altın, as Turkish games call them.
+
+| English | Türkçe |
+|---|---|
+| Empire / Free build | İmparatorluk / Serbest inşa |
+| Start an empire / Back to your empire | Bir imparatorluk kur / İmparatorluğuna dön |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Kamp, Mezra, Köy, Kasaba, Şehir, Başkent |
+| The town asks | Kasabanın istekleri |
+| Powers | Güçler |
+| Coins | altın |
+| Blocks (the stock) | Blok |
+| Flag / plant the Flag | Bayrak / bayrak dikmek |
+| Cannon / man the cannon | Top / topu kendin ateşle |
+| Raiders / longship / raid | yağmacılar / uzun gemi / baskın |
+| Gift ship | hediye gemisi |
+| Settlers / crates | yerleşimciler / sandıklar |
+| Purse | kese |
+| Harbour chest | liman sandığı |
+| Pier (the fisher's) / quay | balıkçı iskelesi / rıhtım |
+| Cog / galleon / the slip / lay a keel | koka / kalyon / kızak / omurgayı kızağa koymak |
+| Take the helm / sails furled, half, full | Dümene geç / Yelkenler sarılı, Yarım yelken, Tam yelken |
+| Away {n} hours | {n} saat uzaktaydın |
+| Skerry | kayalık |
+| Bounties | Bir orman, Verimli bir ova, Zengin sığlıklar, Mermer ocağı, Eski yıkıntılar, Bütün yıl kar, Yabancı bir liman, Bir yağmacı yuvası |
+| Island words: Isle/Island, Holm/Key, Rock, Shoals, Bank | Adası, Adacığı, Kayası, Sığlıkları, Kumluğu |
+| Great / Little (pairs) | Büyük … / Küçük … |
+| Home (the first island) | Yurt |
+| Fish | Çaça, Ringa, Uskumru, Pisi balığı, Çipura, Kömür balığı, Kırlangıç balığı, Levrek, Mığrı, Morina, Dülger balığı, Dev pisi |
+| Reel in / cast / float / line | sarmak / atmak / mantar / misina |
+| Mow / scythe / stook | biçmek / tırpan / demet |
+
+## Skiff (all languages)
+
+| zh | ja | ko | es | pt | fr | de | tr |
+|---|---|---|---|---|---|---|---|
+| 小艇 | 小舟 | 작은 배 | esquife | esquife | esquif | Jolle | sandal |
