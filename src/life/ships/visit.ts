@@ -342,8 +342,31 @@ export function harbourOf(stage: LifeStage): Harbour | null {
   return harbours.get(stage) ?? null;
 }
 
+/**
+ * Empire: a point the player is fishing from (a pier's end). No ship comes alongside a berth within reach of it
+ * while it is set; ships already there stay as they are. Never set in Free build.
+ */
+const keepClear = new WeakMap<object, { x: number; z: number }>();
+export function keepBerthsClear(stage: object, at: { x: number; z: number } | null): void {
+  if (at) keepClear.set(stage, at);
+  else keepClear.delete(stage);
+}
+/** Where the big ships lying at or coming to the town's berths are now (Empire's fishing keeps its line off them). */
+const lying = new WeakMap<object, () => { x: number; z: number }[]>();
+export function shipsAt(stage: object): { x: number; z: number }[] {
+  return lying.get(stage)?.() ?? [];
+}
+/** How far (squares) from a berth's face a point keeps its ships away. */
+const CLEAR = 3;
+function nearBerth(b: Berth, p: { x: number; z: number }): boolean {
+  const f = b.face;
+  const t = Math.max(0, Math.min(f.len, (p.x - f.ax) * f.dx + (p.z - f.az) * f.dz));
+  return Math.hypot(p.x - (f.ax + f.dx * t), p.z - (f.az + f.dz * t)) < CLEAR;
+}
+
 export function createHarbour(stage: LifeStage, seed: number): Harbour {
   const ships: Ship[] = [];
+  lying.set(stage, () => ships.filter((s) => s.phase !== 'idle' && s.body).map((s) => ({ x: s.pose.x, z: s.pose.z })));
   const passers: Passer[] = [];
   const barges: Barge[] = [];
   const piles = new Map<string, Pile>();
@@ -1287,6 +1310,11 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         turn.due -= dt;
         const i = order.indexOf(k);
         if (i < 0 || i >= served || turn.due > 0 || started > 0 || berthBusy(k) || !shape) continue;
+        const clear = keepClear.get(stage);
+        if (clear) {
+          const b = ships.find((s) => s.berth.key === k)?.berth;
+          if (b && nearBerth(b, clear)) continue;
+        }
         // L38-F: at most so many cargo ships in town at once (one on a phone).
         const freighters = ships.filter((s) => s.kind === 'freighter' && s.phase !== 'idle').length;
         const fits = ships.filter((s) => s.berth.key === k && !s.orphan && s.phase === 'idle' && (s.kind !== 'freighter' || freighters < Math.round(phone() ? PORT.freightersPhone : PORT.freightersMax)));

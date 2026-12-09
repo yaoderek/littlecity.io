@@ -19,6 +19,7 @@ import { fxOf } from '@/life/fx/fx';
 import { place } from '@/life/motion/pose';
 import type { Person } from '@/life/people/crowd';
 import { livingTownOf, setAside } from '@/life/people/reach';
+import { keepBerthsClear, shipsAt } from '@/life/ships/visit';
 import { seasonOf, weatherOf } from '@/life/season';
 import { eyeFrame, eyeProject } from '@/render/eyecam';
 import type { ShapePlan } from '@/resolve/plan';
@@ -153,9 +154,14 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
    * in front, so the first cast lands in the sea, not on the planks.
    */
   const seaward = (x: number, z: number, h: number): number => {
+    // A ship lying at the pier is no water to cast into: the open side is the other one.
+    const hulls = shipsAt(stage).filter((q) => Math.hypot(q.x - x, q.z - z) < 12);
     const wet = (a: number): number => {
       let n = 0;
-      for (let d = 1.5; d <= 8.5; d += 1) if (water(x + Math.sin(a) * d, z + Math.cos(a) * d)) n++;
+      for (let d = 1.5; d <= 8.5; d += 1) {
+        const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+        if (water(px, pz) && !hulls.some((q) => Math.hypot(q.x - px, q.z - pz) < 2.6)) n++;
+      }
       return n;
     };
     if (wet(h) >= 6) return h;
@@ -431,6 +437,8 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
         const going = p.mode !== 'linger' && g?.spot && g.errand && life;
         const at = going ? { x: g!.spot!.x, z: g!.spot!.z, y: life!.town.board.centre(g!.errand!.cell).y, h: Number.isNaN(g!.face) ? p.heading : g!.face } : { x: p.x, z: p.z, y: p.y, h: p.heading };
         heading = seaward(at.x, at.z, at.h);
+        // No ship comes alongside while the player fishes here.
+        keepBerthsClear(stage, { x: at.x, z: at.z });
         eye.x = at.x + Math.sin(heading) * 0.22;
         eye.z = at.z + Math.cos(heading) * 0.22;
         eye.y = at.y + EYE_HEIGHT;
@@ -542,6 +550,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       }
     },
     end() {
+      keepBerthsClear(stage, null);
       if (person) setAside(stage, person, false);
       for (const q of elbowed) setAside(stage, q, false);
       elbowed.clear();
