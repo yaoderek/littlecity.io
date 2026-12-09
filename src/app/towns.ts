@@ -63,6 +63,11 @@ export interface Keeper {
   thumb(dataUrl: string): void;
   /** Every kept town, the most recently changed first. */
   list(): Promise<TownEntry[]>;
+  /**
+   * Added by Empire ("Copy this island to Free build"): files a town in My towns as a new entry. The town
+   * on screen and the one that opens next visit are not touched. Resolves to whether it was written.
+   */
+  file(world: World, name: string): Promise<boolean>;
   /** Makes a kept town the one on screen; the caller opens the world it returns. */
   open(id: string): OpenResult;
   rename(id: string, name: string): void;
@@ -265,6 +270,25 @@ export function createKeeper(opts: KeeperOptions): Keeper {
         const known = cache.get(id);
         if (known) return putEntry({ ...known, thumb: dataUrl });
       });
+    },
+    // EMPIRE-REQUEST(session): a new entry from outside Free build (design 9.2), through the keeper so its list knows it.
+    async file(world, name) {
+      let code: string;
+      try {
+        code = encodeTown(world);
+      } catch {
+        return false;
+      }
+      const at = now();
+      const entry: TownEntry = { id: newId(), code, name, created: at, updated: at };
+      let ok = false;
+      queue(async () => {
+        await putEntry(entry);
+        ok = true;
+      });
+      await chain;
+      if (!ok) cache.delete(entry.id);
+      return ok;
     },
     async list() {
       await chain;

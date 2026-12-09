@@ -16,6 +16,7 @@ import { EMPIRE_ENTRIES, EMPIRE_GROUPS, ENTRIES, GROUPS } from '@/guide/entries'
 import { HOUSE_STYLES } from '@/style/houses';
 import { ISLAND_KIND_NAMES } from '@/terrain/kinds';
 import { CHARACTER_NAMES } from '@/townmaker/character';
+import { HOME_NAME, ISLAND_NAMES } from '@/empire/chart';
 import type { Plural } from '@/i18n';
 
 export { LANGS } from '@/i18n';
@@ -49,6 +50,9 @@ function dataLines(): Line[] {
   }
   for (const [k, v] of Object.entries(ISLAND_KIND_NAMES)) add(v, `ISLAND_KIND_NAMES.${k}`);
   // The menu shows a kind of town capitalised ("Harbour town": src/ui/menu.ts).
+  // Empire's chart: every region's name before the player gives one (src/empire/chart.ts).
+  add(HOME_NAME, 'chart HOME_NAME');
+  for (const [b, names] of Object.entries(ISLAND_NAMES)) for (const n of names) add(n, `ISLAND_NAMES.${b}`);
   for (const [k, v] of Object.entries(CHARACTER_NAMES)) add(v[0]!.toUpperCase() + v.slice(1), `CHARACTER_NAMES.${k}`);
   return out;
 }
