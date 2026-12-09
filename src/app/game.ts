@@ -88,6 +88,11 @@ export interface Game {
   restart(start: GameStart): void;
   /** Resolves and shows the same world again (style values changed). */
   refresh(): void;
+  /**
+   * Added by Empire: what is done is done (a raid, a power, a paid mend began). The undo history is
+   * cleared; inside a batch, the batch too ends as the history's only step, with nothing to go back to.
+   */
+  forget(): void;
 }
 
 export function createGame(start: GameStart, events: GameEvents): Game {
@@ -98,6 +103,8 @@ export function createGame(start: GameStart, events: GameEvents): Game {
   let shape: ShapePlan;
   /** The world when the open batch began, or null. */
   let batch: World | null = null;
+  /** forget() was called while a batch was open: when it ends, nothing before it can be gone back to. */
+  let sealed = false;
 
   const show = (next: World, landed: Edit | null, more?: readonly Edit[]): void => {
     world = next;
@@ -110,7 +117,11 @@ export function createGame(start: GameStart, events: GameEvents): Game {
   const closeBatch = (): void => {
     if (batch === null) return;
     batch = null;
-    if (world !== history.present) {
+    if (sealed) {
+      sealed = false;
+      history = createHistory(world);
+      events.changed?.();
+    } else if (world !== history.present) {
       history = pushHistory(history, world);
       events.changed?.();
     }
@@ -177,6 +188,10 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     },
     abort() {
       if (batch === null) return false;
+      if (sealed) {
+        closeBatch();
+        return true;
+      }
       const before = batch;
       batch = null;
       if (world !== before) show(before, null);
@@ -202,6 +217,7 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     poll: () => resolver.poll(),
     restart(next) {
       batch = null;
+      sealed = false;
       terrain = next.terrain;
       resolver = createStagedResolver(terrain, next.resolve ?? {});
       history = createHistory(next.world);
@@ -209,6 +225,11 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     },
     refresh() {
       show(world, null);
+    },
+    forget() {
+      if (batch !== null) sealed = true;
+      history = createHistory(world);
+      events.changed?.();
     },
   };
 }
