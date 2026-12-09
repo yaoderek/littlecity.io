@@ -25,8 +25,8 @@ import { islandOf } from '@/terrain/land';
 import { CHANNEL, REGION, type Chart, type EmpireState, type Floating, type RegionId, type SeaPos, type ShipState, type StockCount, type StockId, type Vessel } from '../api';
 import { cornerOf, middleOf, neighbours, regionAt, regionLand } from '../chart';
 import { barrelCoins, bottleRegion, crateStock, REACH, TAKEN_BY_SAILING, thingsOf, type SeaThing } from './floating';
-import { fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
-import { HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
+import { directionOf, fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
+import { clearAhead, HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
 
 /** Squares from a landing place (a beach she can anchor off, a free dock) within which Land is offered. */
 export const LAND_REACH = 10;
@@ -170,6 +170,8 @@ export function createVoyage(session: VoyageSession): Voyage {
   let courseTo: SeaPos | null = null;
   /** "Sail there"'s way: corners of the channels (always open water), then the island. */
   let waypoints: SeaPos[] = [];
+  /** Seconds "Sail there" has made no way. */
+  let stuck = 0;
   let holding = 0;
   let unfit = false;
   let lastRegion: RegionId | null = null;
@@ -540,6 +542,21 @@ export function createVoyage(session: VoyageSession): Voyage {
         const cap = waypoints.length > 1 ? 4 + d * 1.2 : Infinity;
         const steer = steerToward(boat, next, solid);
         holding = stepBoat(boat, ship.kind, { steer }, wind(), solid, dt, { fit, auto: true, cap });
+        // Held against a shore for a while: she backs off to the clearer side and tries again from there.
+        stuck = boat.speed < 0.6 ? stuck + dt : 0;
+        if (stuck > 1.5) {
+          stuck = 0;
+          let best: SeaPos | null = null, bestClear = -1;
+          for (const off of [100, -100, 150, -150, 60, -60]) {
+            const clear = clearAhead(solid, boat.pos, boat.heading + off, 12);
+            if (clear > bestClear) {
+              bestClear = clear;
+              const [dx, dz] = directionOf(boat.heading + off);
+              best = { sx: boat.pos.sx + dx * Math.min(10, clear - 1), sz: boat.pos.sz + dz * Math.min(10, clear - 1) };
+            }
+          }
+          if (best) waypoints.unshift(best);
+        }
         const there = regionAt(boat.pos) === course && landing() !== null && (holding > 0.95 || Math.hypot(boat.pos.sx - courseTo.sx, boat.pos.sz - courseTo.sz) < 16);
         if (there) {
           boat.sail = 0;
