@@ -37,6 +37,8 @@ export type FishingTarget =
   | { at: 'pier'; person: Person }
   | { at: 'deck'; x: number; y: number; z: number; heading: number; shoal?: boolean };
 
+/** Somebody closer than this (world units) to the eye is put out of the way while fishing from a pier. */
+const ELBOW = 1.1;
 /** How far (degrees) a running fish may draw the eye from where it looked when the fish took. */
 const FIGHT_YAW = 14;
 /** The eye above the deck or the pier, world units (a person is 0.42 tall). */
@@ -95,6 +97,9 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: PITCH.start as number, shake: 0 };
   /** Where the eye looked when the fish took (degrees), while a fish is on. */
   let fightYaw: number | null = null;
+  /** Others standing where the eye is (a second angler come to the pier's end): not drawn while the job runs. */
+  const elbowed = new Set<Person>();
+  let elbowAt = 0;
   const look = newLook();
   let clock = 0;
   let seed = 0;
@@ -393,6 +398,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       ctx = c;
       clock = 0;
       fightYaw = null;
+      elbowAt = 0;
       let heading: number;
       if (target.at === 'pier') {
         const p = target.person;
@@ -464,6 +470,18 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       w.waters = watersNow();
       const events = stepAngler(a, w, { held: input.held, pressed: input.pressed, released: input.released, dx: input.dx, dy: input.dy, touch: fi.touch === true }, dt);
       for (const e of events) react(e);
+      // Nobody stands in the eye: anyone come within a step of it (another angler at the pier's end, whose rod and
+      // line would hang across the view) is not drawn until the job ends. Looked at twice a second.
+      if (person && (elbowAt -= dt) <= 0) {
+        elbowAt = 0.5;
+        for (const q of livingTownOf(stage)?.town.board.crowd.people ?? []) {
+          if (q === person || elbowed.has(q) || !q.visible) continue;
+          if (Math.hypot(q.x - eye.x, q.z - eye.z) < ELBOW) {
+            elbowed.add(q);
+            setAside(stage, q, true);
+          }
+        }
+      }
       // The eye shakes a little while a fish runs; and is drawn toward it.
       const f = a.fight;
       eye.shake += ((f && f.run > 0 ? 0.0016 : 0) - eye.shake) * Math.min(1, dt * 8);
@@ -503,6 +521,8 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
     },
     end() {
       if (person) setAside(stage, person, false);
+      for (const q of elbowed) setAside(stage, q, false);
+      elbowed.clear();
       person = null;
       release();
       sound?.dispose();

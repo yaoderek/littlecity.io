@@ -47,7 +47,8 @@ export function createInputGather(): InputGather {
   let held = false;
   let wentDown = false;
   let cameUp = false;
-  let touch = false;
+  // A touch screen's words from the first frame (before any finger is down): "Hold to…", not "Hold the mouse button…".
+  let touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const main = (): boolean => keys.has('Space') || mouseDown || mainFinger !== null;
   const update = (): void => {
     const now = main();
