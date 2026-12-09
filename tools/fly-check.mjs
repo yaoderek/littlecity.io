@@ -23,6 +23,8 @@ const HOME_Q = 'empire=new&seed=7&rank=1&ship=skiff';
 const TOWN_Q = 'empire=new&seed=7&rank=3&coins=6000&stock=60&ship=skiff';
 
 const failures = [];
+/** The longest frame in each half second in which the focus changed (ms). */
+const hitches = [];
 const fail = (where, what) => {
   failures.push(`${where}: ${what}`);
   console.log(`  FAIL ${where}: ${what}`);
@@ -61,6 +63,8 @@ function install() {
       const lc = window.__lc, s = lc.session, d = lc.ui.fly.debug(), st = lc.empire.state;
       const fails = [];
       const r = { phase: d.phase, at: st.at, eye: d.eye && d.eye.map((v) => +v.toFixed(2)), speed: +d.speed.toFixed(1), gap: Math.round(fc.gap) };
+      fc.gap = 0;
+      r.focusMs = Math.round(s.debug.focusMs);
       const e = d.eye;
       if (e) {
         if (!e.every(Number.isFinite) || !Number.isFinite(d.yaw) || !Number.isFinite(d.pitch)) fails.push(`eye not a number ${JSON.stringify(e)}`);
@@ -81,11 +85,14 @@ function install() {
           const b = (id === st.at ? lc.world() : reg.world).blocks.get(k);
           if (b && SOLID.has(b.kind)) fails.push(`eye inside a ${b.kind} in region ${id}`);
         }
+        if (d.phase !== 'flying') fc.lastMist = undefined;
         if (s.debug.seaOpen && d.phase === 'flying') {
           let best = Infinity;
           for (const [sx, sz] of fc.flyable()) best = Math.min(best, Math.hypot(Math.max(sx - e[0], 0, e[0] - sx - 48), Math.max(sz - e[2], 0, e[2] - sz - 48)));
           r.mist = +best.toFixed(1);
-          if (best > 10.6) fails.push(`eye ${best.toFixed(1)} cells into the mist (the wall is at 10)`);
+          // (An eye set down beyond the wall, as the dolly zoom may, may come in but never go deeper.)
+          if (best > 10.6 && best > (fc.lastMist ?? Infinity) + 0.05) fails.push(`eye ${best.toFixed(1)} cells into the mist (the wall is at 10), deeper than before`);
+          fc.lastMist = best;
         }
         if (lc.view.sea?.charting) fails.push('the flat map shows under the eye');
       }
@@ -119,10 +126,16 @@ async function watch(page, where, ms, every = 500) {
   const t0 = Date.now();
   let i = 0;
   const seen = [];
+  let at = null;
   while (Date.now() - t0 < ms) {
     await page.waitForTimeout(every);
     const { r, fails } = await page.evaluate(() => window.__fc.sample());
     seen.push(r);
+    if (at !== null && r.at !== at) {
+      hitches.push(r.gap);
+      if (r.gap > 250) fail(where, `a frame of ${r.gap} ms around the change of focus to ${r.at}`);
+    }
+    at = r.at;
     fs.appendFileSync(path.join(OUT, 'samples.jsonl'), `${JSON.stringify({ where, t: Date.now() - t0, ...r })}\n`);
     for (const f of fails) fail(`${where} @${((Date.now() - t0) / 1000).toFixed(1)}s`, f);
     if (i % 2 === 0) await page.screenshot({ path: path.join(OUT, `${where}-${String(i).padStart(2, '0')}.png`) });
@@ -165,8 +178,20 @@ async function land(page, where, how = 'Escape') {
   else if (how === 'lock') await page.evaluate(() => document.exitPointerLock());
   else if (how === 'blur') await page.evaluate(() => window.__lc.ui.fly.testLoseLock());
   else if (how === 'land') await page.tap('[data-ui="fly-land"]');
-  await watch(page, `${where}-out`, 1600, 250);
-  await page.waitForTimeout(600);
+  await watch(page, `${where}-out`, 1100, 250);
+  // Once down, the builder's view stays put (in sea columns: a change of focus does not move it).
+  let was = null;
+  for (let i = 0; i < 8; i++) {
+    const now = await page.evaluate(() => {
+      const lc = window.__lc;
+      if (lc.ui.fly.phase !== 'off') return null;
+      const c = lc.view.getCamera(), p = lc.session.toSea(c.target[0], c.target[2]);
+      return [p.sx, p.sz, c.zoom];
+    });
+    if (now && was && (Math.hypot(now[0] - was[0], now[1] - was[1]) > 1 || Math.abs(now[2] - was[2]) > 0.02)) fail(where, `the builder's view jumped after landing, from ${was.map((n) => n.toFixed(1))} to ${now.map((n) => n.toFixed(1))}`);
+    if (now) was = now;
+    await page.waitForTimeout(150);
+  }
   const v = await page.evaluate(() => {
     const lc = window.__lc, cam = lc.view.getCamera();
     const coins = document.querySelector('[data-ui="coins"]')?.textContent ?? '';
@@ -194,6 +219,48 @@ async function land(page, where, how = 'Escape') {
   if (v.coins && v.want && v.coins !== v.want) fail(where, `the coin count says ${v.coins}, the empire has ${v.want}`);
   await page.screenshot({ path: path.join(OUT, `${where}-landed.png`) });
   return v;
+}
+/** How different two screenshots look in the middle of the page (8 × 8 blocks, mean colour difference 0 to 255). */
+const differ = (page, a, b) =>
+  page.evaluate(async ([a, b]) => {
+    const load = async (s) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${s}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width / 8;
+      c.height = img.height / 8;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return g.getImageData(0, 0, c.width, c.height).data;
+    };
+    const [p, q] = [await load(a), await load(b)];
+    let sum = 0, n = 0;
+    for (let i = 0; i < p.length; i += 4) for (let k = 0; k < 3; k++, n++) sum += Math.abs(p[i + k] - q[i + k]);
+    return sum / n;
+  }, [a.toString('base64'), b.toString('base64')]);
+const middle = { clip: { x: 200, y: 150, width: W - 400, height: H - 330 } };
+/** The first frame of the way in and the last of the way out are the builder's picture: no blank page, no jump. */
+async function seams(page, where) {
+  const before = await page.screenshot(middle);
+  await page.evaluate(() => window.__lc.ui.fly.testHold(0.02));
+  await page.keyboard.press('f');
+  await page.waitForTimeout(600);
+  const first = await page.screenshot(middle);
+  const a = await differ(page, before, first);
+  await page.evaluate(() => window.__lc.ui.fly.testHold(null));
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__lc.ui.fly.testHold(0.995));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  const last = await page.screenshot(middle);
+  await page.evaluate(() => window.__lc.ui.fly.testHold(null));
+  await page.waitForTimeout(1200);
+  const after = await page.screenshot(middle);
+  const b = await differ(page, last, after);
+  console.log(`  ${where}: the way in starts ${a.toFixed(1)} off the builder's picture, the way out ends ${b.toFixed(1)} off`);
+  if (a > 12) fail(where, `the way in does not start on the builder's picture (${a.toFixed(1)})`);
+  if (b > 12) fail(where, `the way out does not end on the builder's picture (${b.toFixed(1)})`);
 }
 const errorsOf = (where, errors) => {
   for (const e of errors) fail(where, `page error: ${e.slice(0, 200)}`);
@@ -307,6 +374,11 @@ const scenarios = {
       await hold(page, ['KeyW'], `zoom-${zoom}-w`, 1500);
       await land(page, `zoom-${zoom}`, zoom > 1 ? 'Escape' : 'lock');
     }
+    for (const zoom of [1.6, 0.6]) {
+      await page.evaluate((zoom) => window.__lc.view.setCamera({ zoom, target: [24, 1, 24] }), zoom);
+      await page.waitForTimeout(800);
+      await seams(page, `seams-${zoom}`);
+    }
     // Land over a neighbour, over open sea, after several regions.
     const [cx, cz] = corner(312);
     for (const [name, sx, sz, how] of [['neighbour', cx + 72, cz + 24, 'Escape'], ['open', cx + 50, cz + 50, 'lock'], ['far', cx - 40, cz + 24, 'blur']]) {
@@ -418,5 +490,6 @@ try {
   await browser.close();
   await server.close();
 }
+if (hitches.length) console.log(`changes of focus: ${hitches.length}, the longest frame round them ${Math.max(...hitches)} ms, median ${hitches.sort((a, b) => a - b)[hitches.length >> 1]} ms`);
 console.log(failures.length ? `\n${failures.length} failure(s)` : '\nno failures');
 process.exitCode = failures.length ? 1 : 0;

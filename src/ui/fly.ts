@@ -165,6 +165,14 @@ export function createFly(host: FlyHost): FlyMode {
   /** The builder's camera at take-off, and the field of view the dolly zoom ends at. */
   let from: CameraPose | null = null;
   let endFov = FLY_FOV;
+  /** Empire: the zoom the way in starts from, when the flight had to begin closer in than the builder's view (else null). */
+  let startZoom: number | null = null;
+  /** The way in at s (0 to 1, eased): the dolly zoom, and the builder's zoom closing in with it if it must. */
+  const inPose = (s: number): EyePose => {
+    const fovNow = fovBetween(FLAT_FOV, endFov, s);
+    if (startZoom === null || !from) return matching(from!, fovNow);
+    return matching({ ...from, zoom: startZoom * Math.pow(from.zoom / startZoom, s) }, fovNow);
+  };
   let flight: FlightState | null = null;
   let fov = FLY_FOV;
   /** 0 to 1 through the way in or out. */
@@ -429,6 +437,8 @@ export function createFly(host: FlyHost): FlyMode {
   // ── the way in and out ─────────────────────────────────────────────────
   const outPose = (s: number): EyePose => {
     const o = out!;
+    // (Turned back before it was in, with the zoom still closing: the way in, backwards.)
+    if (startZoom !== null && o.share === 0) return inPose(1 - s);
     if (s < o.share) {
       // Back along the clear path to where the dolly zoom ended, turning to face as the builder did.
       const k = o.share > 0 ? s / o.share : 1;
@@ -441,6 +451,8 @@ export function createFly(host: FlyHost): FlyMode {
   };
 
   const finish = (): void => {
+    if (startZoom !== null && from) from = { ...from, zoom: startZoom };
+    startZoom = null;
     view.setEyeCamera(null);
     if (from) view.setCamera(from);
     if (sea && seaOn()) sea.landed();
@@ -473,7 +485,9 @@ export function createFly(host: FlyHost): FlyMode {
       from = view.getCamera();
       resync();
       endFov = chooseFov(from);
+      startZoom = null;
       if (sea && seaOn()) {
+        const took = from.zoom;
         // Drawn far back, the eye the dolly zoom ends at may stand out over the mist (and the flight begin in
         // it): the builder's view comes in until that eye is over the known sea.
         for (let i = 0; i < 12; i++) {
@@ -484,12 +498,13 @@ export function createFly(host: FlyHost): FlyMode {
         }
         view.setCamera(from);
         from = view.getCamera();
+        if (from.zoom !== took) startZoom = took;
       }
       fov = endFov;
       t = 0;
       clearKeys();
       setPhase('in');
-      show(matching(from, FLAT_FOV));
+      show(inPose(0));
       lock();
       return true;
     },
@@ -537,11 +552,12 @@ export function createFly(host: FlyHost): FlyMode {
       resync();
       if (phase === 'in') {
         t = held ?? Math.min(1, t + dt / IN_SECONDS);
-        const pose = matching(from, fovBetween(FLAT_FOV, endFov, smooth(t)));
+        const pose = inPose(smooth(t));
         show(pose);
         if (t >= 1) {
           flight = startFlight(solid(), pose.eye, pose.yaw, pose.pitch, flight?.scale ?? 1);
           fov = endFov;
+          startZoom = null;
           setPhase('flying');
         }
         return;
