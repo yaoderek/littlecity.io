@@ -18,11 +18,11 @@
 // Pure and seeded. Free build never calls any of this: its islands are generateTerrain's, untouched.
 
 import { columnIndex, inColumnBounds, SIZE_X, SIZE_Z } from '@/core/grid';
-import { rand, randInt } from '@/core/rand';
+import { hash, rand, randInt } from '@/core/rand';
 import { MAT, type Terrain } from '@/core/world';
 import { D4, distanceFrom, fbm, hAt, N } from '../noise';
 import { generateTerrain } from '../terrain';
-import { generateIsland2, rollCharacter, type IslandCharacter } from '../terrain2';
+import { generateIsland2, MAT_RIVER, rollCharacter, type IslandCharacter } from '../terrain2';
 
 /** The outer columns of every Empire region that are deep water (CHANNEL in src/empire/api.ts). */
 export const CHANNEL_COLUMNS = 3;
@@ -60,16 +60,82 @@ export function suits(want: LandWant, seed: number): boolean {
   }
 }
 
-/** An island's land: generator 2's island for the seed, finished to a shape, its channels open sea. */
-export function empireLand(shape: LandShape, seed: number): Terrain {
-  const t = generateIsland2(seed, (s) => generateTerrain(s, 1)).terrain;
-  const h = t.height.slice();
-  const m = t.material.slice();
+/** Where an island sits in its region (ChartRegion.land): its middle, its size, how many islets. */
+export interface LandLayout {
+  cx: number;
+  cz: number;
+  scale: number;
+  islets: number;
+}
+
+/**
+ * An island's land: generator 2's island for the seed, sized and set where its layout says (or as the
+ * generator made it, with none), finished to a shape, its channels open sea. Islets are two or three
+ * small islands from seeds drawn from this one, round the layout's middle.
+ */
+export function empireLand(shape: LandShape, seed: number, layout?: LandLayout): Terrain {
+  const base = generateIsland2(seed, (s) => generateTerrain(s, 1)).terrain;
+  let h: Uint8Array, m: Uint8Array;
+  if (!layout) {
+    h = base.height.slice();
+    m = base.material.slice();
+  } else if (layout.islets <= 1) {
+    [h, m] = placed(base, layout.cx, layout.cz, layout.scale);
+  } else {
+    h = new Uint8Array(N);
+    m = new Uint8Array(N);
+    for (let k = 0; k < layout.islets; k++) {
+      const s = hash(seed, 'islet', k) | 0;
+      const isl = k === 0 ? base : generateIsland2(s, (x) => generateTerrain(x, 1)).terrain;
+      const a = rand(seed, 'isletA') * Math.PI * 2 + (k * Math.PI * 2) / layout.islets;
+      const d = k === 0 && layout.islets === 3 ? 0 : 7 + rand(seed, 'isletD', k) * 3;
+      const sc = layout.scale * (0.55 + rand(seed, 'isletS', k) * 0.25);
+      const [hh, mm] = placed(isl, layout.cx + Math.cos(a) * d, layout.cz + Math.sin(a) * d, sc);
+      for (let i = 0; i < N; i++) if (hh[i]! > h[i]!) {
+        h[i] = hh[i]!;
+        m[i] = mm[i]!;
+      }
+    }
+  }
   if (shape === 'plain') flatten(h, m, 2);
   else if (shape === 'shoals') shoals(seed, h, m);
-  else if (shape === 'marble') marble(h, m);
+  else if (shape === 'marble') quarry(h, m);
   clearChannels(h, m);
-  return { seed: t.seed, height: h, material: m };
+  return { seed: base.seed, height: h, material: m };
+}
+
+/**
+ * The generator's island resampled: its land's middle moved to (cx, cz), its size times `scale` (nearest
+ * column), its heights eased down on a small one so an islet is not a needle. Land past the channels'
+ * inner edge (and a column of water inside it) is dropped.
+ */
+function placed(t: Terrain, cx: number, cz: number, scale: number): [Uint8Array, Uint8Array] {
+  let mx = 0, mz = 0, n = 0;
+  for (let i = 0; i < N; i++) {
+    if (!t.height[i]) continue;
+    mx += i % SIZE_X;
+    mz += (i / SIZE_X) | 0;
+    n++;
+  }
+  mx /= Math.max(1, n);
+  mz /= Math.max(1, n);
+  const h = new Uint8Array(N);
+  const m = new Uint8Array(N);
+  const ease = Math.min(1, 0.45 + 0.55 * scale);
+  for (let z = CHANNEL + 1; z < SIZE_Z - CHANNEL - 1; z++) {
+    for (let x = CHANNEL + 1; x < SIZE_X - CHANNEL - 1; x++) {
+      const sx = Math.round(mx + (x + 0.5 - cx) / scale - 0.5), sz = Math.round(mz + (z + 0.5 - cz) / scale - 0.5);
+      if (!inColumnBounds(sx, sz)) continue;
+      const j = columnIndex(sx, sz);
+      const v = t.height[j]!;
+      const i = columnIndex(x, z);
+      m[i] = t.material[j]!;
+      h[i] = v === 0 ? 0 : Math.max(1, Math.round(v * ease));
+    }
+  }
+  // Water is water (a source column of the generator's river stays river).
+  for (let i = 0; i < N; i++) if (!h[i] && m[i] !== MAT_RIVER) m[i] = MAT.water;
+  return [h, m];
 }
 
 // ─────────────────────────────────────────────────────────────── shaping ──
@@ -108,38 +174,63 @@ function shoals(seed: number, h: Uint8Array, m: Uint8Array): void {
     const x = i % SIZE_X, z = (i / SIZE_X) | 0;
     if (h[i] === 1 && (sea[i]! <= 3 || fbm(seed, 'dune', x, z, 6) > 0.45)) m[i] = MAT.sand;
   }
-  // The reef: rock specks in the water two to five columns off the shore, never in the channel.
+  // The reef: rocks in the water two to six columns off the shore, in arcs where a slow noise is high,
+  // each a ledge of two to four columns (a lone column draws as a stump), some standing two levels; never in the channel, never touching
+  // the land or another rock at a side, so each stands in the water on its own.
   const land = distanceFrom((i) => h[i]! > 0);
+  const mine = new Uint8Array(N);
+  const open = (x: number, z: number, self: boolean): boolean => {
+    if (x <= CHANNEL || z <= CHANNEL || x >= SIZE_X - 1 - CHANNEL || z >= SIZE_Z - 1 - CHANNEL) return false;
+    const i = columnIndex(x, z);
+    if (h[i] !== 0 || land[i]! < 2) return false;
+    for (const [dx, dz] of D4) {
+      const v = hAt(h, x + dx, z + dz);
+      if (v > 0 && !(self && mine[columnIndex(x + dx, z + dz)] === 1)) return false;
+    }
+    return true;
+  };
   for (let i = 0; i < N; i++) {
-    if (h[i] !== 0) continue;
     const x = i % SIZE_X, z = (i / SIZE_X) | 0;
-    if (x < CHANNEL + 1 || z < CHANNEL + 1 || x > SIZE_X - 2 - CHANNEL || z > SIZE_Z - 2 - CHANNEL) continue;
     const d = land[i]!;
-    if (d < 2 || d > 5) continue;
-    // In arcs (where a slow noise is high), thinly.
-    if (fbm(seed, 'reef', x, z, 7) < 0.5 || rand(seed, 'reefSpeck', i) > 0.32) continue;
-    // A speck never touches another speck or the land at a side: each stands alone in the water.
-    let touches = false;
-    for (const [dx, dz] of D4) if (hAt(h, x + dx, z + dz) > 0) touches = true;
-    if (touches) continue;
-    h[i] = 1;
-    m[i] = MAT.rock;
+    if (d < 2 || d > 6 || fbm(seed, 'reef', x, z, 7) < 0.48 || rand(seed, 'reefRock', i) > 0.035 || !open(x, z, false)) continue;
+    mine.fill(0);
+    const size = randInt(2, 4, seed, 'reefSize', i);
+    const tall = rand(seed, 'reefTall', i) < 0.3 ? 2 : 1;
+    let cx = x, cz = z;
+    for (let k = 0; k < size; k++) {
+      const j = columnIndex(cx, cz);
+      h[j] = k === 0 ? tall : 1;
+      m[j] = MAT.rock;
+      mine[j] = 1;
+      const [dx, dz] = D4[randInt(0, 3, seed, 'reefStep', i, k)]!;
+      if (!open(cx + dx, cz + dz, true)) break;
+      cx += dx;
+      cz += dz;
+    }
   }
 }
 
-/** Rock on every face of two levels or more and on the heights: cliffs that read from far off. */
-function marble(h: Uint8Array, m: Uint8Array): void {
+/**
+ * An old marble quarry: the hill cut into broad benches, one level each and three columns deep, stepping
+ * down to the shore; every bench cut stone (rock), only the uncut top grass. The cut faces are clad in
+ * white marble and the benches strewn with loose blocks by the starting world (src/empire/sea/start.ts).
+ */
+function quarry(h: Uint8Array, m: Uint8Array): void {
+  const coast = distanceFrom((i) => h[i] === 0);
+  let peak = 0;
+  for (let i = 0; i < N; i++) peak = Math.max(peak, h[i]!);
   let top = 0;
-  for (let i = 0; i < N; i++) top = Math.max(top, h[i]!);
-  const out = m.slice();
   for (let i = 0; i < N; i++) {
-    if (h[i]! < 2) continue;
-    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
-    let drop = 0;
-    for (const [dx, dz] of D4) drop = Math.max(drop, h[i]! - hAt(h, x + dx, z + dz));
-    if (drop >= 2 || h[i]! >= Math.max(4, top - 3)) out[i] = MAT.rock;
+    if (!h[i]) continue;
+    h[i] = Math.max(1, Math.min(peak, 1 + Math.floor((coast[i]! - 1) / 3)));
+    top = Math.max(top, h[i]!);
   }
-  m.set(out);
+  for (let i = 0; i < N; i++) {
+    if (!h[i]) continue;
+    if (h[i]! >= 2 && h[i]! < top) m[i] = MAT.rock;
+    else if (h[i] === top && top >= 3) m[i] = MAT.grass;
+    else if (m[i] === MAT.rock) m[i] = MAT.grass;
+  }
 }
 
 /** A skerry: one to four columns of rock or sand, somewhere well inside the region. */

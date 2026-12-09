@@ -15,7 +15,7 @@
 //   Prices: Blocks 5 → 12 (what slows the grinder: every home costs more than the hour it takes to earn
 //     it at the counter); Flag 600 → 20 000, about a day of a City's income for a player who comes
 //     back three times a day (21 500–23 000 a day in the model).
-//   Ships: cog keel 400 → 10 000 and cargo 8 → 20, so a trader on a home-waters route earns its keel
+//   Ships: cog keel 400 → 10 000 and cargo 8 → 21 (20 until the chart of 2026-12-09 made routes shorter), so a trader on a home-waters route earns its keel
 //     back in 2.1–2.9 days (three sittings a day); galleon keel 1 200 → 80 000 and cargo 20 → 50: the
 //     galleon Capital needs is the week's big purchase.
 //   Ranks: Town 80 → 95 people (so a once-a-day player reaches it on day 2, not in the first sitting).
@@ -264,7 +264,7 @@ export const LIGHTNING = { charges: 3, /** Play seconds for one charge to come b
 
 export const SHIPS: Record<ShipKind, { speed: number; keel: number; buildMs: number; slip: number; cargo: number }> = {
   skiff: { speed: 5, keel: 0, buildMs: 0, slip: 0, cargo: 0 },
-  cog: { speed: 8, keel: 10000, buildMs: 30 * 60_000, slip: 6, cargo: 20 },
+  cog: { speed: 8, keel: 10000, buildMs: 30 * 60_000, slip: 6, cargo: 21 },
   galleon: { speed: 11, keel: 80000, buildMs: 3 * HOUR_MS, slip: 8, cargo: 50 },
 };
 export const TRADE = {

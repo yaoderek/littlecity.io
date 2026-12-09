@@ -47,6 +47,12 @@ export interface ChartRegion {
   ring: number;
   /** A name for it before the player gives one, as a line for t(). */
   name: string;
+  /**
+   * Voyage: how its land sits in the region (src/terrain/empire/land.ts): the land's middle (columns from
+   * the region's corner), its size against the generator's island (1 the generator's own), and how many
+   * islets it is (1: one island). Absent for skerries and for home (home is the generator's island as it is).
+   */
+  land?: { cx: number; cz: number; scale: number; islets: number };
 }
 export interface Chart {
   seed: number;
@@ -244,6 +250,8 @@ export interface EmpireState {
   inked: RegionId[];
   /** Voyage: things on the water already taken (crates, barrels, bottles), as `<region>:<n>` (design 8.3). */
   taken?: string[];
+  /** Voyage: how many times each one-off line has been shown in this empire ("Land is near": three times). */
+  hints?: Record<string, number>;
   requests: { open: OpenRequest[]; made: number; nextAt: number };
   raids: {
     /** Play seconds the next one is due (Infinity before Village). */

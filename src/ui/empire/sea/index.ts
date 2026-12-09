@@ -19,6 +19,7 @@ import type { SessionDriver } from '@/empire/session';
 import { createPainter } from '@/empire/sea/painter';
 import { pierOf } from '@/empire/sea/start';
 import { createVoyage, type Voyage } from '@/empire/sea/voyage';
+import type { SeaThing } from '@/empire/sea/floating';
 import type { RegionId } from '@/empire/api';
 import { t } from '@/i18n';
 import { gullCall, strike } from '@/life/sound/synth';
@@ -26,7 +27,7 @@ import { holdAudio, releaseAudio } from '@/life/sound/context';
 import { soundOn } from '@/life/sound/volume';
 import type { TownView } from '@/render/api';
 import type { ShapePlan } from '@/resolve/plan';
-import { keyX, keyZ } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
 import { addShip, skiffDue } from '@/empire/ships';
 import { HOME, type EmpireState, type SeaPos, type ShipKind } from '@/empire/api';
 import { el, isCoarsePointer } from '../../dom';
@@ -47,6 +48,8 @@ export interface SeaUiHost {
   shape(): ShapePlan;
   /** Fly mode (src/ui/fly.ts): in Empire its box is the inked sea and the focus follows the eye. */
   fly?: FlyMode;
+  /** Fishing from the deck (the jobs owner's startFishingAt): false when it cannot start. */
+  fishAt?(at: SeaPos, heading: number): boolean;
   /** The interface's way to put itself away while the helm has the screen. */
   hud?: { hide(on: boolean): void };
 }
@@ -83,7 +86,7 @@ function bountyWords(b: Bounty): string {
     case 'forest': return t('A forest');
     case 'plain': return t('A fertile plain');
     case 'shoals': return t('Rich shoals');
-    case 'marble': return t('Marble cliffs');
+    case 'marble': return t('Marble quarry');
     case 'ruins': return t('Old ruins');
     case 'snow': return t('Snow all year');
     case 'port': return t('A foreign port');
@@ -136,6 +139,8 @@ export function startSea(host: SeaUiHost): SeaUi {
   const helm = helmJob();
   frame.register(helm as never);
   const touch = isCoarsePointer();
+  // EMPIRE-REQUEST(voyage): the town's request bubbles, world points (src/life/empire/requests.system.ts), when it exports them.
+  const bubbles = (): [number, number, number][] => (globalThis as { __lc?: { requestBubbles?: () => [number, number, number][] } }).__lc?.requestBubbles?.() ?? [];
 
   // ── the wheel over the ship ────────────────────────────────────────────
   const wheel = el('button', { class: 'lc-sea-wheel', html: WHEEL_SVG, attrs: { type: 'button', 'aria-label': t('Take the helm'), title: t('Take the helm'), 'data-ui': 'sea-wheel', hidden: '' } });
@@ -147,15 +152,17 @@ export function startSea(host: SeaUiHost): SeaUi {
   const sailBtn = el('button', { class: 'lc-card lc-text-btn', attrs: { type: 'button', 'data-ui': 'sea-sail' } });
   const eyesBtn = el('button', { class: 'lc-card lc-text-btn', attrs: { type: 'button', 'data-ui': 'sea-eyes' } });
   const landBtn = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Land'), attrs: { type: 'button', 'data-ui': 'sea-land', hidden: '' } });
-  const bar = el('div', { class: 'lc-sea-bar', attrs: { hidden: '' } }, [sailBtn, eyesBtn, landBtn]);
+  const fishBtn = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Fish'), attrs: { type: 'button', 'data-ui': 'sea-fish', hidden: '' } });
+  const bar = el('div', { class: 'lc-sea-bar', attrs: { hidden: '' } }, [fishBtn, sailBtn, eyesBtn, landBtn]);
   frame.el.appendChild(bar);
-  for (const b of [sailBtn, eyesBtn, landBtn]) {
+  for (const b of [sailBtn, eyesBtn, landBtn, fishBtn]) {
     // The frame's layer takes every press for the job; the bar's are the bar's.
     for (const type of ['pointerdown', 'touchstart', 'mousedown'] as const) b.addEventListener(type, stop);
   }
   sailBtn.addEventListener('click', () => helm.sail());
   eyesBtn.addEventListener('click', () => helm.eyes());
   landBtn.addEventListener('click', () => helm.land());
+  fishBtn.addEventListener('click', () => fishHere());
   const barApi: NonNullable<HelmTarget['bar']> = {
     show(on) {
       bar.hidden = !on;
@@ -172,6 +179,9 @@ export function startSea(host: SeaUiHost): SeaUi {
   // ── Land from the builder's view ───────────────────────────────────────
   const shoreBtn = el('button', { class: 'lc-card lc-text-btn lc-primary lc-sea-shore', text: t('Land'), attrs: { type: 'button', 'data-ui': 'sea-shore', hidden: '' } });
   layer.appendChild(shoreBtn);
+  const fishShore = el('button', { class: 'lc-card lc-text-btn lc-primary lc-sea-fish', text: t('Fish'), attrs: { type: 'button', 'data-ui': 'sea-fish-builder', hidden: '' } });
+  layer.appendChild(fishShore);
+  fishShore.addEventListener('click', () => fishHere());
   shoreBtn.addEventListener('click', () => landHere());
 
   // ── an island found ────────────────────────────────────────────────────
@@ -232,7 +242,6 @@ export function startSea(host: SeaUiHost): SeaUi {
   };
   const offs = [
     voyage.on('found', (id) => queue.push(id)),
-    session.empire.on('focus', () => painter.reset()),
   ];
 
   // ── fly mode over the whole inked sea (design 8.5) ──────────────────────
@@ -368,6 +377,38 @@ export function startSea(host: SeaUiHost): SeaUi {
     }),
   );
 
+  /**
+   * Where the wheel goes: over the ship, unless a purse's coins or a request's bubble is there, then a step
+   * to one side or the other, or higher: whichever is clear.
+   */
+  const crowd: [number, number][] = [];
+  let crowdAge = 0;
+  const clearSpot = (sx: number, sy: number): [number, number] => {
+    if ((crowdAge -= 1) <= 0) {
+      crowdAge = 10;
+      crowd.length = 0;
+      for (const p of session.empire.purses()) crowd.push(view.worldToScreen([keyX(p.at) + 0.5, keyY(p.at) * CELL_H + 0.7, keyZ(p.at) + 0.5]));
+      for (const b of bubbles()) crowd.push(view.worldToScreen(b));
+    }
+    const room = touch ? 44 : 36;
+    for (const [dx, dy] of [[0, 0], [-38, 10], [38, 10], [0, -34], [-64, 18], [64, 18]] as const) {
+      const x = sx + dx, y = sy + dy;
+      if (crowd.every(([cx, cy]) => Math.hypot(cx - x, cy - y) > room)) return [x, y];
+    }
+    return [sx, sy - 34];
+  };
+
+  // ── fishing from the deck at a shoal (the jobs owner's fishing) ─────────
+  let shoal: SeaThing | null = null;
+  offs.push(voyage.on('shoal', (s) => (shoal = s)));
+  const fishHere = (): void => {
+    const b = voyage.boat;
+    if (!shoal || !b || !host.fishAt) return;
+    if (frame.active === 'helm') frame.leave();
+    const heading = ((Math.atan2(-(shoal.at.sx - b.pos.sx), -(shoal.at.sz - b.pos.sz)) * 180) / Math.PI + 360) % 360;
+    host.fishAt(b.pos, heading);
+  };
+
   let skiffCheck = 0;
   const offFrame = session.onFrame((dt, real) => {
     // A boathouse on home at Hamlet keeps a skiff (design 8.2): she is the first flagship.
@@ -391,24 +432,27 @@ export function startSea(host: SeaUiHost): SeaUi {
     }
     voyage.frame(dt);
     if (host.fly?.phase !== 'flying') flyAt = session.empire.state.at;
-    const vessels = voyage.vessels().filter((v) => Math.abs(v.x - 24) < 150 && Math.abs(v.z - 24) < 150);
-    painter.draw(vessels, voyage.wind(), dt);
-    seaView?.setFloating(voyage.floating());
+    const vessels = voyage.vessels();
+    painter.draw(vessels, voyage.floating());
     if (tookLeft > 0 && (tookLeft -= real) <= 0) took.hidden = true;
     const pose = voyage.renderPose();
     const free = !frame.active && session.cameraHeldBy === null;
     // While she sails herself somewhere, the builder's camera keeps her in the middle.
     if (pose && free && voyage.course !== null) view.setCamera({ target: [pose.x, 0.6, pose.z] });
     // The wheel over her.
-    const here = pose && free && voyage.flagshipHere() && !session.empire.raid.on;
+    const here = pose && free && voyage.flagshipHere() && !session.empire.raid.on && !seaView?.charting;
     if (here) {
       const [sx, sy] = view.worldToScreen([pose.x, SEA_Y + 2.6, pose.z]);
-      wheel.style.left = `${sx.toFixed(1)}px`;
-      wheel.style.top = `${sy.toFixed(1)}px`;
+      const [wx, wy] = clearSpot(sx, sy);
+      wheel.style.left = `${wx.toFixed(1)}px`;
+      wheel.style.top = `${wy.toFixed(1)}px`;
     }
     wheel.hidden = !here;
     // Land from the builder's view: she lies within reach of a shore but not yet at a landing.
     const l = free && voyage.boat ? voyage.landing() : null;
+    const canFish = !!shoal && !!host.fishAt && (voyage.boat?.speed ?? 1) < 0.6;
+    fishBtn.hidden = !canFish;
+    fishShore.hidden = !(canFish && free);
     shoreBtn.hidden = !(l && voyage.boat && voyage.course === null && Math.hypot(l.at.sx - voyage.boat.pos.sx, l.at.sz - voyage.boat.pos.sz) > 1.5);
     // One island at a time comes out of the mist.
     if (foundLeft > 0) {

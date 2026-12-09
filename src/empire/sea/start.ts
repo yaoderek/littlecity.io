@@ -18,7 +18,7 @@
 // the game could have made. Pure and seeded. (Here rather than in src/terrain/empire because a port's
 // town comes from src/townmaker, a later layer than terrain.)
 
-import { columnIndex, inColumnBounds, key, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, DIR4, inColumnBounds, key, SIZE_X, SIZE_Z } from '@/core/grid';
 import { rand, randInt } from '@/core/rand';
 import { MAT, type Edit, type Terrain, type World } from '@/core/world';
 import type { Bounty } from '../api';
@@ -232,32 +232,56 @@ function plain(seed: number, t: Terrain): World {
 // ──────────────────────────────────────────────────────────────── marble ──
 
 /**
- * White marble where the cliffs are: each face of two levels or more over lower land is clad in marble
- * from its foot to its rim, so the faces read white from the sea under their green tops.
+ * The old marble quarry (land.ts cut the benches, pale cut stone): stretches of fresh-cut face in white
+ * marble, loose blocks lying on the benches, and two ramps of stairs climbing from the shore bench to the
+ * top, where the quarrymen went up.
  */
 function marble(seed: number, t: Terrain): World {
   const h = t.height;
-  const tall = new Map<number, number>();
-  const want = (i: number, top: number): void => {
-    // A column of marble from the ground up to (not including) level `top`.
-    tall.set(i, Math.max(tall.get(i) ?? 0, top));
-  };
+  const clad = new Map<number, number>();
   for (let i = 0; i < N; i++) {
     if (h[i]! < 2) continue;
     const x = xOf(i), z = zOf(i);
     for (const [dx, dz] of D4) {
-      const n = hAt(h, x + dx, z + dz);
-      if (h[i]! - n < 2) continue;
-      // Lower land below the face: clad the face from there.
-      if (n > 0 && inColumnBounds(x + dx, z + dz)) want(columnIndex(x + dx, z + dz), h[i]!);
+      const nx = x + dx, nz = z + dz;
+      const n = hAt(h, nx, nz);
+      if (n === 0 || n >= h[i]! || !inColumnBounds(nx, nz)) continue;
+      const j = columnIndex(nx, nz);
+      clad.set(j, Math.max(clad.get(j) ?? 0, h[i]!));
+    }
+  }
+  // Two ramps: from a bench by the shore, uphill a level at a time, stairs on each lower step.
+  const stairs = new Map<number, number>();
+  const starts = shuffledCells(seed, 'ramp', [...clad.keys()].filter((i) => h[i] === 1));
+  for (const s0 of starts.slice(0, 2)) {
+    let cur = s0;
+    for (let guard = 0; guard < 20; guard++) {
+      const x = xOf(cur), z = zOf(cur);
+      const up = DIR4.findIndex(([dx, dz]) => hAt(h, x + dx, z + dz) === h[cur]! + 1);
+      if (up < 0) break;
+      stairs.set(cur, up);
+      cur = columnIndex(x + DIR4[up]![0], z + DIR4[up]![1]);
     }
   }
   const edits: Edit[] = [];
-  for (const [i, top] of [...tall].sort((a, z) => a[0] - z[0])) {
+  for (const [i, top] of [...clad].sort((a, z) => a[0] - z[0])) {
+    if (stairs.has(i)) continue;
+    // Fresh-cut faces in stretches (where a slow noise says); elsewhere the bench's own pale stone.
+    if (fbm(seed, 'cut', xOf(i), zOf(i), 6) < 0.62) continue;
     const x = xOf(i), z = zOf(i);
     for (let y = h[i]!; y < top; y++) edits.push({ type: 'placeBlock', cell: key(x, y, z), kind: 'marble', color: 0, from: y > h[i]! ? key(x, y - 1, z) : null });
   }
-  return put(initialWorld(seed, t, 2), t, edits);
+  for (const [i, rot] of stairs) edits.push({ type: 'placeBlock', cell: key(xOf(i), h[i]!, zOf(i)), kind: 'stairs', color: 0, from: null, rot: rot as 0 | 1 | 2 | 3 });
+  // Loose blocks on the cut benches.
+  for (let i = 0; i < N; i++) {
+    if (h[i]! < 2 || t.material[i] !== MAT.rock || clad.has(i) || stairs.has(i)) continue;
+    if (rand(seed, 'loose', i) < 0.04) edits.push({ type: 'placeBlock', cell: key(xOf(i), h[i]!, zOf(i)), kind: 'marble', color: 0, from: null });
+  }
+  return put(emptyWorld(seed, 2), t, edits);
+}
+
+function shuffledCells(seed: number, tag: string, cells: number[]): number[] {
+  return cells.map((c) => [c, rand(seed, tag, c)] as const).sort((a, b) => a[1] - b[1]).map(([c]) => c);
 }
 
 // ───────────────────────────────────────────────────────────────── ruins ──
@@ -415,6 +439,7 @@ function port(seed: number, t: Terrain): World {
 
 // ────────────────────────────────────────────────────────────────── nest ──
 
+
 /**
  * The raiders' camp: a walled square of 11 on the low ground nearest a beach, a tower at each corner and
  * a gate toward the sea, longhouses inside, everything blackened by their own fires (scorched, damage
@@ -428,13 +453,13 @@ function nest(seed: number, t: Terrain): World {
   let best = null as { x: number; z: number; h: number } | null;
   let bestScore = Infinity;
   let S = 11;
-  for (const size of [11, 9]) {
+  for (const size of [11, 9, 7]) {
     for (let z = 0; z + size <= SIZE_Z; z++) {
       for (let x = 0; x + size <= SIZE_X; x++) {
         const lv = h[columnIndex(x, z)]!;
         if (lv < 1 || lv > 3) continue;
         let ok = true;
-        for (let dz = 0; dz < size && ok; dz++) for (let dx = 0; dx < size && ok; dx++) if (h[columnIndex(x + dx, z + dz)] !== lv) ok = false;
+        for (let dz = 0; dz < size && ok; dz++) for (let dx = 0; dx < size && ok; dx++) { const v = h[columnIndex(x + dx, z + dz)]!; if (v < 1 || v > 3 || Math.abs(v - lv) > 1) ok = false; }
         if (!ok) continue;
         const score = beach[columnIndex(x + (size >> 1), z + (size >> 1))]! + rand(seed, 'camp', x, z);
         if (score < bestScore) {
@@ -466,19 +491,23 @@ function nest(seed: number, t: Terrain): World {
     for (const [x, z, side] of ring) {
       if (side === gate && Math.abs(k - mid) <= 0) continue;
       if (corner(x, z)) continue;
-      edits.push({ type: 'placeBlock', cell: key(x, c.h, z), kind: 'wall', color: 0, from: null });
+      edits.push({ type: 'placeBlock', cell: key(x, hAt(h, x, z), z), kind: 'wall', color: 0, from: null });
     }
   }
   for (const [x, z] of [[c.x, c.z], [c.x + S - 1, c.z], [c.x, c.z + S - 1], [c.x + S - 1, c.z + S - 1]] as const) {
-    for (let k = 0; k < 3; k++) edits.push({ type: 'placeBlock', cell: key(x, c.h + k, z), kind: 'tower', color: 'auto', from: k ? key(x, c.h + k - 1, z) : null });
+    for (let k = 0; k < 3; k++) edits.push({ type: 'placeBlock', cell: key(x, hAt(h, x, z) + k, z), kind: 'tower', color: 'auto', from: k ? key(x, hAt(h, x, z) + k - 1, z) : null });
+    // A red banner inside every corner tower (the black band is the pieces owner's to add: docs/empire/requests/voyage.md).
+    const fx = x === c.x ? x + 1 : x - 1, fz = z === c.z ? z + 1 : z - 1;
+    edits.push({ type: 'placeBlock', cell: key(fx, hAt(h, fx, fz), fz), kind: 'flag', color: 2, from: null });
   }
   // Longhouses: rows of four along the inside, two storeys at the hall.
   const rows = S >= 11 ? [2, 5, 8] : [2, 6];
   for (const r of rows) {
     for (let k = 0; k < 4; k++) {
       const x = c.x + 2 + k + (S >= 11 ? 1 : 0), z = c.z + r;
-      edits.push({ type: 'placeBlock', cell: key(x, c.h, z), kind: 'house', color: 'auto', from: null });
-      if (r === rows[1] && (k === 1 || k === 2)) edits.push({ type: 'placeBlock', cell: key(x, c.h + 1, z), kind: 'house', color: 'auto', from: key(x, c.h, z) });
+      const y = hAt(h, x, z);
+      edits.push({ type: 'placeBlock', cell: key(x, y, z), kind: 'house', color: 'auto', from: null });
+      if (r === rows[1] && (k === 1 || k === 2)) edits.push({ type: 'placeBlock', cell: key(x, y + 1, z), kind: 'house', color: 'auto', from: key(x, y, z) });
     }
   }
   w = put(w, t, edits);
@@ -496,7 +525,7 @@ function nest(seed: number, t: Terrain): World {
   const camp = (x: number, z: number): boolean => x >= c.x && x < c.x + S && z >= c.z && z < c.z + S;
   const soot: Edit[] = [];
   for (const [cell, b] of w.blocks) {
-    if (b.kind === 'tree') continue;
+    if (b.kind === 'tree' || b.kind === 'flag') continue;
     const inside = camp(cell & 63, (cell >> 6) & 63);
     // Inside, the longhouses are charred and half fallen (stage 2), the walls and towers sooted (1).
     const stage = !inside ? 3 : b.kind === 'house' ? 2 : 1;

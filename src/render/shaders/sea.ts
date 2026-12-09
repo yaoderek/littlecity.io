@@ -16,6 +16,8 @@
 //                            strokes on the swell near the eye, and the chart washed over it all when
 //                            the view draws far back
 
+import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
+
 /** Declarations and helpers for the vertex stage. */
 export const SEA_VERTEX = /* glsl */ `
 #ifdef SEA
@@ -67,8 +69,10 @@ export const SEA_FRAGMENT = /* glsl */ `
 uniform vec4 uOffset;
 uniform vec4 uSea4;       // xy: the render-space corner of region 0; zw: the focus region's corner on the sea, modulo 240
 uniform float uChart;     // 0 the sea, to 1 the chart over it
-uniform sampler2D tChart; // the chart (sRGB): the whole sea, 1200 columns a side
-uniform sampler2D tInked; // one texel a region: 1 inked, 0 mist
+uniform sampler2D tChart; // the chart (sRGB): the whole sea and a margin round it (sea/chart.ts CHART_MARGIN)
+uniform sampler2D tNames; // the chart's names: r, g the near names' ink and halo; b, a the far names'
+uniform float uFar;       // 0 the near names, to 1 the far ones (the view drawn right back)
+uniform sampler2D tInked; // the known sea, with a ragged edge (sea/chart.ts inkedMask): 1 inked, 0 mist
 uniform vec3 uMist;       // the mist's colour (linear): the paper's
 uniform float uIdSalt;    // added to the ink ids of this drawing's land and buildings (not its water), so the pen draws between neighbouring regions
 bool seaPaper = false;    // this fragment is the chart's paper: no ink id of its own
@@ -117,8 +121,9 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   vec2 rq = mod(wxz, 48.0);
   vec2 rd = min(rq, 48.0 - rq);
   float dch = min(rd.x, rd.y);
-  float chan = 1.0 - smoothstep(2.4, 3.6, dch + (n2p(wxz * 0.25, 60.0) - 0.5) * 1.2);
-  c = mix(c, uSeaDeep, chan * 0.38 * (1.0 - inRiver));
+  float chan = 1.0 - smoothstep(2.2, 3.8, dch + (n2p(wxz * 0.25, 60.0) - 0.5) * 1.6 + (n2p(wxz * 0.05, 12.0) - 0.5) * 2.0);
+  // (Fainter drawn back: from far off a deeper band round every region would draw the lattice.)
+  c = mix(c, uSeaDeep, chan * 0.3 * mix(0.35, 1.0, fade(0.35)) * (1.0 - inRiver));
   c = mix(c, uSeaDeep * vec3(0.66, 0.9, 0.76), inRiver * 0.85);
   float sd = vEdge + (n2p(wxz * 2.3 + uTime * 0.05, 552.0) - 0.5) * 0.09;
   float sd2 = vEdge + (n2p(wxz * 0.8 + 4.0, 192.0) - 0.5) * 0.6 + (n2p(wxz * 3.1, 744.0) - 0.5) * 0.1;
@@ -169,17 +174,24 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   }
 #endif
   if (uSeasonOn > 0.5) c = seasonWater(c, sd, riv, pat == 11 && vW.y > uSeaY + 0.05, pen);
-  c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd));
+  // (Nothing stands in a channel; there each region's grounding picture runs out at its own edge, and
+  // the two would draw a band where they meet.)
+  c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd) * smoothstep(1.5, 2.6, dch));
   // Regions not inked lie in mist: the water pales into the paper, in slow drifting banks.
   {
-    float inked = texture(tInked, sea / 1200.0).r;
+    float inked = texture(tInked, (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0).r;
     float bank = 0.75 + 0.25 * n2p(wxz * 0.06 + vec2(uTime * 0.01, 0.0), 14.4);
     c = mix(c, uMist, (1.0 - inked) * bank);
   }
   // The chart: drawn back far enough, the sea is the sheet of paper it was, inked as a sea chart.
   if (uChart > 0.0) {
-    vec4 ch = texture(tChart, sea / 1200.0);
+    vec2 cuv = (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0;
+    vec4 ch = texture(tChart, cuv);
     vec3 paperC = mix(uMist, toLinear(ch.rgb), ch.a);
+    vec4 nm = texture(tNames, cuv);
+    float ink = mix(nm.r, nm.b, uFar), halo = mix(nm.g, nm.a, uFar);
+    paperC = mix(paperC, uMist, halo * 0.75);
+    paperC = mix(paperC, uInk, ink);
     c = mix(c, paperC, uChart);
     pen *= 1.0 - uChart;
     seaPaper = uChart > 0.5;

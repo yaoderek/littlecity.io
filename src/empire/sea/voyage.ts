@@ -25,11 +25,11 @@ import { islandOf } from '@/terrain/land';
 import { CHANNEL, REGION, type Chart, type EmpireState, type Floating, type RegionId, type SeaPos, type ShipState, type StockCount, type StockId, type Vessel } from '../api';
 import { cornerOf, middleOf, neighbours, regionAt, regionLand } from '../chart';
 import { barrelCoins, bottleRegion, crateStock, REACH, TAKEN_BY_SAILING, thingsOf, type SeaThing } from './floating';
-import { fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
-import { HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
+import { directionOf, fitAt, flagshipOf, inkFrom, traderAt } from '../ships';
+import { clearAhead, HELM, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind } from './sailing';
 
-/** Squares from a shore within which the Land button appears (design 8.3). */
-export const LAND_REACH = 20;
+/** Squares from a landing place (a beach she can anchor off, a free dock) within which Land is offered. */
+export const LAND_REACH = 10;
 
 /** What the voyage needs of the running empire (src/empire/session, EmpireSession). */
 export interface VoyageSession {
@@ -86,9 +86,13 @@ export interface Voyage {
   readonly unfit: boolean;
   /** The flagship lies in the focus region. */
   flagshipHere(): boolean;
+  /** A one-off line may be shown: true (and counted) the first `times` times in this empire. */
+  hintOnce(key: string, times: number): boolean;
   takeHelm(on: boolean): void;
   /** −1 … 1, read each frame while at the helm. */
   steer: number;
+  /** The helm's own eyes: her sails are drawn brailed up to the yards' height, so the helmsman sees under them. */
+  brailed: boolean;
   setSail(s: SailSetting): void;
   /** "Sail there" (design 8.3): she sails herself to that island at four times speed. False: she cannot. */
   sailTo(region: RegionId): boolean;
@@ -166,6 +170,8 @@ export function createVoyage(session: VoyageSession): Voyage {
   let courseTo: SeaPos | null = null;
   /** "Sail there"'s way: corners of the channels (always open water), then the island. */
   let waypoints: SeaPos[] = [];
+  /** Seconds "Sail there" has made no way. */
+  let stuck = 0;
   let holding = 0;
   let unfit = false;
   let lastRegion: RegionId | null = null;
@@ -305,6 +311,41 @@ export function createVoyage(session: VoyageSession): Voyage {
     session.focus(id);
   };
 
+  // ── the raiders' longships on their beach ──
+  const beached = new Map<RegionId, { at: SeaPos; heading: number }[]>();
+  const longshipsOf = (id: RegionId): { at: SeaPos; heading: number }[] => {
+    let list = beached.get(id);
+    if (list) return list;
+    list = [];
+    const r = session.region(id);
+    const t = r.terrain;
+    const c = cornerOf(id);
+    // The camp: the middle of its walls.
+    let wx = 0, wz = 0, n = 0;
+    for (const [cell, b] of r.world.blocks) if (b.kind === 'wall' || b.kind === 'tower') { wx += keyX(cell); wz += keyZ(cell); n++; }
+    const mx = n ? wx / n : REGION / 2, mz = n ? wz / n : REGION / 2;
+    const spots: { x: number; z: number; d: number; dx: number; dz: number }[] = [];
+    for (let z = CHANNEL + 1; z < REGION - CHANNEL - 1; z++) {
+      for (let x = CHANNEL + 1; x < REGION - CHANNEL - 1; x++) {
+        if (t.height[columnIndex(x, z)] !== 0) continue;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const j = columnIndex(x + dx, z + dz);
+          if (t.height[j] !== 1 || t.material[j] !== MAT.sand) continue;
+          spots.push({ x, z, d: Math.hypot(x - mx, z - mz), dx, dz });
+        }
+      }
+    }
+    spots.sort((a, b) => a.d - b.d);
+    for (const p of spots) {
+      if (list.length >= 3) break;
+      if (list.some((l) => Math.hypot(l.at.sx - (c.sx + p.x), l.at.sz - (c.sz + p.z)) < 3)) continue;
+      // Her bow run up onto the sand.
+      list.push({ at: { sx: c.sx + p.x + 0.5 + p.dx * 0.45, sz: c.sz + p.z + 0.5 + p.dz * 0.45 }, heading: ((Math.atan2(-p.dx, -p.dz) * 180) / Math.PI + 360) % 360 });
+    }
+    beached.set(id, list);
+    return list;
+  };
+
   // ── things on the water ──
   const things = new Map<RegionId, SeaThing[]>();
   const thingsIn = (id: RegionId): SeaThing[] => {
@@ -380,6 +421,13 @@ export function createVoyage(session: VoyageSession): Voyage {
       return unfit;
     },
     steer: 0,
+    brailed: false,
+    hintOnce(key, times) {
+      const h = (state().hints ??= {});
+      if ((h[key] ?? 0) >= times) return false;
+      h[key] = (h[key] ?? 0) + 1;
+      return true;
+    },
     flagshipHere() {
       return !!boat && regionAt(boat.pos) === empire.state.at;
     },
@@ -434,8 +482,18 @@ export function createVoyage(session: VoyageSession): Voyage {
         const p = mine ? { at: boat!.pos, heading: boat!.heading, sailing: boat!.speed > 0.05 } : traderAt(s);
         const [x, z] = session.toRender(p.at);
         const speed = mine ? boat!.speed : p.sailing ? 8 : 0;
-        const sail = mine ? [0, 0.5, 1][boat!.sail]! : p.sailing ? 1 : 0;
+        const set = mine ? [0, 0.5, 1][boat!.sail]! : p.sailing ? 1 : 0;
+        const sail = mine && v.brailed ? Math.min(set, 0.12) : set;
         out.push({ id: s.id, kind: s.kind, x, z, heading: p.heading, sail, speed });
+      }
+      // The raiders' longships, drawn up on their nest's beach, near the focus.
+      const at = empire.state.at;
+      for (const id of [at, ...neighbours(at, 2)]) {
+        if (chart.regions[id]!.bounty !== 'nest') continue;
+        longshipsOf(id).forEach((l, k) => {
+          const [x, z] = session.toRender(l.at);
+          out.push({ id: 100000 + id * 4 + k, kind: 'longship', x, z, heading: l.heading, sail: 0, speed: 0 });
+        });
       }
       return out;
     },
@@ -444,13 +502,13 @@ export function createVoyage(session: VoyageSession): Voyage {
     floating() {
       const out: Floating[] = [];
       const at = empire.state.at;
-      let n = 0;
       for (const id of [at, ...neighbours(at, 2)]) {
-        for (const t of thingsIn(id)) {
-          if (TAKEN_BY_SAILING.has(t.kind) && isTaken(t.key)) continue;
+        thingsIn(id).forEach((t, n) => {
+          if (TAKEN_BY_SAILING.has(t.kind) && isTaken(t.key)) return;
           const [x, z] = session.toRender(t.at);
-          out.push({ id: ++n, kind: t.kind, x, z });
-        }
+          // Stable while it floats: the view keeps each thing's drawing by its id.
+          out.push({ id: id * 64 + n + 1, kind: t.kind, x, z });
+        });
       }
       return out;
     },
@@ -484,6 +542,21 @@ export function createVoyage(session: VoyageSession): Voyage {
         const cap = waypoints.length > 1 ? 4 + d * 1.2 : Infinity;
         const steer = steerToward(boat, next, solid);
         holding = stepBoat(boat, ship.kind, { steer }, wind(), solid, dt, { fit, auto: true, cap });
+        // Held against a shore for a while: she backs off to the clearer side and tries again from there.
+        stuck = boat.speed < 0.6 ? stuck + dt : 0;
+        if (stuck > 1.5) {
+          stuck = 0;
+          let best: SeaPos | null = null, bestClear = -1;
+          for (const off of [100, -100, 150, -150, 60, -60]) {
+            const clear = clearAhead(solid, boat.pos, boat.heading + off, 12);
+            if (clear > bestClear) {
+              bestClear = clear;
+              const [dx, dz] = directionOf(boat.heading + off);
+              best = { sx: boat.pos.sx + dx * Math.min(10, clear - 1), sz: boat.pos.sz + dz * Math.min(10, clear - 1) };
+            }
+          }
+          if (best) waypoints.unshift(best);
+        }
         const there = regionAt(boat.pos) === course && landing() !== null && (holding > 0.95 || Math.hypot(boat.pos.sx - courseTo.sx, boat.pos.sz - courseTo.sz) < 16);
         if (there) {
           boat.sail = 0;

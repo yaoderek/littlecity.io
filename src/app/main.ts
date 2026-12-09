@@ -71,7 +71,7 @@ import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
 // EMPIRE-REQUEST(jobs): the jobs over the empire being played (see syncJobs below).
 import { createEmpireJobs, type EmpireJobs } from '@/empire/jobs';
-import { startSea, type SeaUi } from '@/ui/empire/sea';
+import { startSea, type SeaUi } from '@/ui/empire/sea'; // EMPIRE-REQUEST(voyage)
 import type { InterfaceHost } from '@/ui/interface';
 
 function storage(): Storage | null {
@@ -286,18 +286,15 @@ gameNow = game;
 // as long as the session they belong to: made once there is an interface to put them in, gone with it.
 let jobs: EmpireJobs | null = null;
 let jobsFor: SessionDriver | null = null;
+// The sea (the voyage owner's) is made with them: the helm is one of the frame's jobs, fishing from the deck another.
 function syncJobs(): void {
   if (jobsFor === session) return;
+  voyage?.dispose(); // the sea goes before the frame its helm is registered with
+  voyage = null;
   jobs?.dispose();
   jobs = session && ui ? createEmpireJobs({ view, session, parent: ui.el, hud: ui.hud, track }) : null;
   jobsFor = jobs ? session : null;
-}
-
-/** Empire's sea runtime over a session (the voyage owner's): on the interface's layer, with its fly mode and HUD. */
-function startVoyage(s: SessionDriver): SeaUi {
-  // EMPIRE-REQUEST(jobs): the helm shares the jobs' frame (one layer, one job at a time).
-  syncJobs();
-  return startSea({ session: s, view, parent: ui!.el, shape: () => game.shape, fly: ui!.fly, hud: ui!.hud, ...(jobs ? { frame: jobs.frame } : {}) });
+  if (jobs && session) voyage = seaFor(session, jobs);
 }
 
 /** The session over an empire whose region the game has just opened. */
@@ -448,7 +445,6 @@ async function enterEmpire(): Promise<void> {
   attachEmpire(view.stage, b.empire);
   open(b.start, { clock: { at: b.empire.state.calendar, winter: b.empire.region.bounty === 'snow' } });
   session = makeSession(b);
-  voyage = startVoyage(session);
   view.setCamera(homeCamera());
   history.replaceState(null, '', `${location.pathname}?empire=1`);
 }
@@ -757,7 +753,10 @@ ui = createInterface(withEmpire({
     },
   },
 }));
-voyage = session ? startVoyage(session) : null;
+// EMPIRE-REQUEST(voyage): the sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
+// Made with the jobs (syncJobs): the helm is one of them, and fishing from the deck another.
+const seaFor = (s: SessionDriver, j: EmpireJobs): SeaUi =>
+  startSea({ session: s, view, parent: ui.el, shape: () => game.shape, fly: ui.fly, hud: ui.hud, frame: j.frame, fishAt: (at, heading) => j.startFishingAt(at, heading, 1.2) });
 if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────

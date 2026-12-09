@@ -24,6 +24,9 @@ interface Item {
   span: number;
   drawn: boolean;
   alive: boolean;
+  /** Life has asked for it: until then an actor is hidden (the smoke and water rings life would hide). */
+  claimed: boolean;
+  shows: boolean;
 }
 
 export interface RegionStage {
@@ -63,8 +66,10 @@ export function createRegionStage(full: FullDrawing, pool: PoolMesh, slots: Slot
     const slot = slots.alloc(actor);
     const base = placed?.frame ?? identity();
     slots.setMatrix(slot, base);
-    slots.setVisible(slot, placed !== null || item.at === null);
-    const it: Item = { slot, base, item, span: placed?.span ?? 0, drawn: false, alive: true };
+    const shows = placed !== null || item.at === null;
+    // A prop shows where it stands; an actor waits for life to claim it.
+    slots.setVisible(slot, shows && !actor);
+    const it: Item = { slot, base, item, span: placed?.span ?? 0, drawn: false, alive: true, claimed: !actor, shows };
     items.set(item.id, it);
     // Props are drawn at once; actors once life shows them (as the view's own stage does).
     if (!actor) draw(item.id, it);
@@ -114,6 +119,10 @@ export function createRegionStage(full: FullDrawing, pool: PoolMesh, slots: Slot
     instance(id) {
       const it = items.get(id);
       if (!it) return null;
+      if (!it.claimed) {
+        it.claimed = true;
+        slots.setVisible(it.slot, it.shows);
+      }
       let h = handles.get(id);
       if (!h) handles.set(id, (h = handle(() => (it.alive ? it.slot : 0), () => it.base, noRelease)));
       return h;

@@ -48,3 +48,33 @@
   flagship's "Sail there" course) whenever it changes; `setInked` with it. Tapping the chart uses `pick`.
 - A raiders' nest wants longships drawn up on its beach (a `Floating` or `Vessel` of kind `longship`): the
   bounty reads from the walled camp alone today.
+
+## For the ledger (2026-12-09, the chart revised)
+
+- Colonies are now nearer and more plentiful: about 35% of regions hold an island, in archipelagos; home's
+  eight neighbours hold four to six islands (the Forest, the Rich shoals and the Fertile plain among them),
+  and a few more of home's archipelago stand in the second ring. The simulator's colonies in home waters
+  can be settled sooner. Islands vary in size (an islet of 20–60 columns of land up to one filling its
+  region), so `natural` and room to build vary with them.
+- The bounty `marble` is shown as "Marble quarry" now (the id is unchanged).
+
+## For the pieces owner
+
+- The raiders' nest plants red Flags (colour 2) inside its corner towers. Please draw a Flag standing in a
+  `nest` region (`empireOf(stage).chart`, or the world of a nest region) as the raiders' banner: red with a
+  black band or a black device, and no white staff, so it reads hostile from afar.
+
+## For the sea view / town
+
+- Watch fires at a raiders' nest: there is no fire a world can hold (a brazier is only a temple's, D22).
+  A `Floating` kind `fire` (a brazier's flame and smoke, lit at night) the voyage could place at the nest's
+  gate and corner towers would finish the look; or a rule for braziers by a nest's gate.
+- The wheel steps aside from purses' coins; it reads request bubbles' world points from
+  `window.__lc.requestBubbles()` if the town exports that (none yet).
+
+## The "small-bird … no town yet" error on a change of focus
+
+- `src/life/birds/characters.behaviour.ts` (marked): a bird's `dispose` flies it off with `stage.spawn`, but on
+  a change of focus the view has handed the town's drawing to the sea before main.ts disposes the old life,
+  so `spawn` throws "no town yet" and life switches the behaviour off. The fly-off is skipped then. The
+  better fix is the session's: dispose the old life before `sea.refocus` hands the drawing over.

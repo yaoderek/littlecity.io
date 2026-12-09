@@ -54,16 +54,31 @@ export function thingsOf(chart: Chart, id: RegionId, land: Terrain): SeaThing[] 
     return false;
   };
   let n = 0;
+  // The Rich shoals: low rocks awash all round the reef, the water working over them.
+  if (r.bounty === 'shoals') {
+    for (let k = 0; k < 18; k++) {
+      for (let tries = 0; tries < 12; tries++) {
+        const x = randInt(CHANNEL + 2, REGION - CHANNEL - 3, seed, 'awash', k, tries);
+        const z = randInt(CHANNEL + 2, REGION - CHANNEL - 3, seed, 'awashZ', k, tries);
+        if (near(x, z, 1) || !near(x, z, 6)) continue;
+        out.push({ key: `${id}:${n++}`, kind: 'rock', at: { sx: c.sx + x + 0.5, sz: c.sz + z + 0.5 } });
+        break;
+      }
+    }
+  }
   for (const [kind, most, chance] of ODDS[r.waters]) {
     // Shoals teem round the Rich shoals.
     const p = kind === 'gulls' && r.bounty === 'shoals' ? 1 : chance;
-    const count = kind === 'gulls' && r.bounty === 'shoals' ? 3 : most;
+    const count = kind === 'gulls' && r.bounty === 'shoals' ? 4 : most;
     for (let k = 0; k < count; k++) {
       if (rand(seed, 'float', kind, k) >= p) continue;
       for (let tries = 0; tries < 12; tries++) {
         const x = randInt(CHANNEL + 2, REGION - CHANNEL - 3, seed, 'fx', kind, k, tries);
         const z = randInt(CHANNEL + 2, REGION - CHANNEL - 3, seed, 'fz', kind, k, tries);
-        if (near(x, z, kind === 'rock' ? 1 : 3)) continue;
+        // A shoal of the Rich shoals lies close in, over the shallows; everything else well off the land.
+        const shallows = kind === 'gulls' && r.bounty === 'shoals';
+        if (near(x, z, kind === 'rock' ? 1 : shallows ? 2 : 3)) continue;
+        if (shallows && !near(x, z, 7)) continue;
         out.push({ key: `${id}:${n++}`, kind, at: { sx: c.sx + x + 0.5, sz: c.sz + z + 0.5 } });
         break;
       }
