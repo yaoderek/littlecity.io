@@ -1,0 +1,339 @@
+// The ledger's Empire as the session, the town and the interface use it: founding, the gate on edits,
+// stock derived from the census, buying, purses over clock time, collecting, raids' sums, powers.
+
+import { describe, expect, test } from 'vitest';
+import { key } from '@/core/grid';
+import { KINDS } from '@/core/kinds';
+import type { Edit, Terrain, World } from '@/core/world';
+import { resolveTown } from '@/resolve';
+import { flatTerrain } from '@/scenario';
+import { applyEdits, emptyWorld } from '@/world/world';
+import { HOME, type EmpireEvents } from './api';
+import { census, stockOf } from './census';
+import { makeChart } from './chart';
+import { createEmpire, newEmpireState } from './empire';
+import { LIGHTNING, PRICE, RANKS } from './tuning';
+
+const HAS_FLAG = 'flag' in KINDS;
+const T0 = 1_800_000_000_000;
+
+const house = (x: number, z: number, y = 1): Edit => ({ type: 'placeBlock', cell: key(x, y, z), kind: 'house', color: 5, from: null });
+const flag = (x: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, 1, z), kind: 'flag' as never, color: 0, from: null });
+const stall = (x: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, 1, z), kind: 'stall', color: 0, from: null });
+const path = (x: number, z: number): Edit => ({ type: 'placeFloor', cell: key(x, 1, z), floor: 'path' });
+
+/** An empire on a flat home island, with a hand that applies what the gate allows and shows the result. */
+function play(seed = 7) {
+  const chart = makeChart(seed);
+  const state = newEmpireState(seed, T0, 'e1');
+  const empire = createEmpire({ state, chart });
+  const terrain: Terrain = flatTerrain(seed);
+  let world: World = emptyWorld(seed);
+  let clock = T0;
+  let seconds = 0;
+  const show = () => {
+    const plan = resolveTown(world, terrain);
+    empire.see({ region: HOME, world, shape: plan.shape, dressing: plan.dressing, flagshipHere: false });
+  };
+  const hand = (...edits: Edit[]) => {
+    const r = empire.gate.allows(edits);
+    if (!r.ok) return r;
+    world = applyEdits(world, terrain, r.edits).world;
+    show();
+    return r;
+  };
+  const wait = (ms: number, playSeconds = 0) => {
+    clock += ms;
+    seconds += playSeconds;
+    empire.tick(clock, seconds);
+  };
+  empire.tick(clock, 0);
+  show();
+  const found = () => {
+    if (HAS_FLAG) hand(flag(10, 10));
+    empire.giftLanded(0);
+  };
+  return { empire, state, hand, wait, show, found, get world() { return world; }, set world(w: World) { world = w; } };
+}
+
+describe('stock', () => {
+  test('every tray piece draws on its stock; the six Blocks kinds share one', () => {
+    for (const k of ['auto', 'house', 'tower', 'lighthouse', 'arch', 'dock']) expect(stockOf(k)).toBe('blocks');
+    expect(stockOf('marble')).toBe('marble');
+    expect(stockOf('path')).toBe('path');
+    expect(stockOf('wall')).toBe('wall');
+    expect(stockOf('cannon')).toBe('cannon');
+    expect(stockOf('flag')).toBe('flag');
+    expect(stockOf('blocks')).toBe(null);
+    expect(stockOf('nonsense')).toBe(null);
+  });
+
+  test('the census counts blocks by placed kind, floors, and edge pieces like fences in squares', () => {
+    const t = flatTerrain(1);
+    const w = applyEdits(emptyWorld(1), t, [house(10, 10), house(11, 10), path(12, 10), { type: 'placeBlock', cell: key(14, 1, 10), kind: 'fence', color: 0, from: null }, { type: 'placeEdge', edge: key(20, 1, 20) * 2, kind: 'fence' }]).world;
+    expect(census(w)).toEqual({ blocks: 2, path: 1, fence: 2 });
+  });
+
+  test('a new empire is at Landing with only the settlers’ Flag', () => {
+    const s = newEmpireState(3, T0, 'x');
+    expect(s.rank).toBe(0);
+    expect(s.owned.flag).toBe(1);
+    expect(s.owned.blocks).toBe(0);
+    expect(s.coins).toBe(0);
+    expect(s.at).toBe(HOME);
+  });
+});
+
+describe('founding and the gate', () => {
+  test('before the Flag only the Flag may be placed; planting it founds the town and the Landing crates bring the pieces', () => {
+    const p = play();
+    const ranks: number[] = [];
+    p.empire.on('rank', (r) => ranks.push(r));
+    if (HAS_FLAG) {
+      expect(p.empire.settled).toBe(false);
+      expect(p.hand(house(10, 10))).toEqual({ ok: false, refusal: { why: 'unsettled' } });
+      p.hand(flag(10, 10));
+      expect(ranks).toEqual([0]);
+    }
+    expect(p.empire.settled).toBe(true);
+    expect(p.state.giftDue).toBe(0);
+    expect(p.empire.gate.left('blocks')).toBe(0);
+    p.empire.giftLanded(0);
+    expect(p.empire.gate.left('blocks')).toBe(RANKS[0]!.gift.blocks);
+    expect(p.empire.gate.left('path')).toBe(30);
+    expect(p.state.giftDue).toBe(null);
+  });
+
+  test('a run places as many as stock allows and stops; with none left it is refused', () => {
+    const p = play();
+    p.found();
+    const run = Array.from({ length: 20 }, (_, i) => house(6 + i, 20));
+    const r = p.hand(...run);
+    expect(r.ok && r.edits.length).toBe(16);
+    expect(p.empire.gate.left('blocks')).toBe(0);
+    expect(p.hand(house(6, 22))).toEqual({ ok: false, refusal: { why: 'stock', stock: 'blocks' } });
+  });
+
+  test('left is always owned less the census, through placing, erasing and putting back', () => {
+    const p = play();
+    p.found();
+    p.hand(house(10, 20), house(11, 20), house(12, 20), path(10, 22), path(11, 22));
+    const owned = p.state.owned;
+    const check = () => {
+      const c = census(p.world);
+      for (const st of ['blocks', 'path'] as const) expect(p.empire.gate.left(st)).toBe(owned[st] - (c[st] ?? 0) + (HAS_FLAG && st === ('flag' as never) ? 0 : 0));
+    };
+    check();
+    p.hand({ type: 'eraseBlock', cell: key(11, 1, 20) }, { type: 'eraseFloor', cell: key(10, 1, 22) });
+    check();
+    // An undo puts the world back as it was: the count follows the world, never a tally.
+    p.world = applyEdits(p.world, flatTerrain(7), [house(11, 20), path(10, 22)]).world;
+    p.show();
+    check();
+  });
+
+  test('nothing is placed in the channels; Change cannot turn a block into another stock’s piece', () => {
+    const p = play();
+    p.found();
+    expect(p.hand(house(1, 20))).toEqual({ ok: false, refusal: { why: 'channel' } });
+    expect(p.hand(house(20, 45))).toEqual({ ok: false, refusal: { why: 'channel' } });
+    p.hand(house(20, 20));
+    expect(p.hand({ type: 'setKind', cell: key(20, 1, 20), kind: 'dock' }).ok).toBe(true);
+    expect(p.empire.gate.allows([{ type: 'setKind', cell: key(20, 1, 20), kind: 'stairs' }]).ok).toBe(false);
+  });
+
+  test('pieces and tools the rank has not brought are refused', () => {
+    const p = play();
+    p.found();
+    expect(p.hand({ type: 'placeBlock', cell: key(20, 1, 20), kind: 'tower', color: 0, from: null })).toEqual({ ok: false, refusal: { why: 'rank' } });
+    expect(p.hand({ type: 'land', up: [20 + 20 * 48], down: [] })).toEqual({ ok: false, refusal: { why: 'rank' } });
+    expect(p.empire.gate.known('marble')).toBe(false);
+    expect(p.empire.gate.known('stall')).toBe(true);
+  });
+
+  test('buying costs the price and adds to the stock; without the coins it does nothing', () => {
+    const p = play();
+    p.found();
+    expect(p.empire.gate.price('blocks', 10)).toBe(PRICE.blocks * 10);
+    expect(p.empire.gate.buy('blocks', 10)).toBe(false);
+    p.empire.pay(100, 'prize');
+    expect(p.empire.gate.buy('blocks', 10)).toBe(true);
+    expect(p.state.coins).toBe(100 - PRICE.blocks * 10);
+    expect(p.empire.gate.left('blocks')).toBe(16 + 10);
+  });
+});
+
+describe('purses', () => {
+  function withStall() {
+    const p = play();
+    p.found();
+    // Homes for workers, and a stall on a path.
+    p.hand(house(10, 20), house(11, 20), house(12, 20), house(10, 21), house(11, 21), house(12, 21));
+    p.hand(path(20, 20), path(21, 20), path(22, 20), stall(21, 21));
+    return p;
+  }
+
+  test('a stall is an earner; staffed, its purse starts a quarter full and fills with clock time to its cap', () => {
+    const p = withStall();
+    const e = p.empire.earners().find((x) => x.kind === 'stall');
+    expect(e).toBeDefined();
+    expect(e!.staffed).toBe(true);
+    const at0 = p.empire.purse(e!.key);
+    expect(at0).toBeCloseTo(e!.rate * 2 * 0.25);
+    p.wait(3_600_000);
+    expect(p.empire.purse(e!.key)).toBeCloseTo(at0 + e!.rate);
+    p.wait(10 * 3_600_000);
+    expect(p.empire.purse(e!.key)).toBeCloseTo(e!.rate * 2);
+    // A clock gone backwards counts as no time passed.
+    p.wait(-5 * 3_600_000);
+    expect(p.empire.purse(e!.key)).toBeCloseTo(e!.rate * 2);
+  });
+
+  test('collecting empties the purse into the treasury and says where the coins flew from', () => {
+    const p = withStall();
+    const e = p.empire.earners().find((x) => x.kind === 'stall')!;
+    p.wait(3_600_000);
+    const seen: EmpireEvents['coins'][] = [];
+    p.empire.on('coins', (c) => seen.push(c));
+    const got = p.empire.collect([e.key]);
+    expect(got).toBe(Math.floor(e.rate * 2 * 0.25 + e.rate));
+    expect(p.state.coins).toBe(got);
+    expect(seen[0]).toMatchObject({ delta: got, why: 'purse' });
+    expect(p.empire.purse(e.key)).toBeLessThan(1);
+  });
+
+  test('an earner with nobody to work it earns nothing', () => {
+    const p = play();
+    p.found();
+    p.hand(path(20, 20), stall(21, 21));
+    const e = p.empire.earners().find((x) => x.kind === 'stall')!;
+    expect(e.staffed).toBe(false);
+    const before = p.empire.purse(e.key);
+    p.wait(3_600_000);
+    expect(p.empire.purse(e.key)).toBe(before);
+  });
+
+  test('an earner that is erased keeps its purse on the ground until it is collected', () => {
+    const p = withStall();
+    const e = p.empire.earners().find((x) => x.kind === 'stall')!;
+    p.wait(3_600_000);
+    p.hand({ type: 'eraseBlock', cell: key(21, 1, 21) });
+    expect(p.empire.earners().some((x) => x.kind === 'stall')).toBe(false);
+    const lying = p.empire.purses().find((x) => x.key === e.key);
+    expect(lying).toBeDefined();
+    expect(p.empire.collect([e.key])).toBeGreaterThan(0);
+    expect(p.empire.purses().some((x) => x.key === e.key)).toBe(false);
+  });
+});
+
+describe('requests', () => {
+  test('the first lesson asks for homes for three families, and pays when seen', () => {
+    const p = play();
+    p.found();
+    const first = p.empire.requests()[0]!;
+    expect(first.want).toEqual({ type: 'lesson', id: 'homes' });
+    p.hand(house(10, 20), house(14, 20), house(18, 20));
+    expect(p.empire.requests()[0]!.done).toBe(true);
+    const coins = p.state.coins;
+    p.empire.requestSeen(first.n);
+    expect(p.state.coins).toBeGreaterThan(coins);
+    expect(p.empire.requests().some((r) => r.n === first.n)).toBe(false);
+  });
+});
+
+describe('raids', () => {
+  test('a raid never takes more from the treasury than its limit; cut short, held coins come back', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    p.empire.pay(1000, 'prize');
+    const terms = p.empire.raid.begun();
+    expect(terms.limit).toBe(300);
+    expect(terms.hull).toBe(4);
+    let taken = 0;
+    for (let i = 0; i < 40; i++) taken += p.empire.raid.take(null);
+    expect(taken).toBe(300);
+    expect(p.state.coins).toBe(700);
+    p.empire.raid.lost(100);
+    p.empire.raid.ended('cut');
+    expect(p.state.coins).toBe(900);
+    expect(p.empire.raid.on).toBe(false);
+  });
+
+  test('a raid with nothing lost is repelled and pays a prize', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    p.empire.pay(100, 'prize');
+    p.empire.raid.begun();
+    const sack = p.empire.raid.take(null);
+    p.empire.raid.recovered(sack, null);
+    p.empire.raid.ended('repelled');
+    expect(p.state.coins).toBe(100 + 40);
+  });
+});
+
+describe('powers', () => {
+  test('lightning has three charges; one comes back every five minutes of play', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 2;
+    expect(p.empire.gate.power('torch')).toEqual({ known: true, cost: 0, charges: 3 });
+    for (let i = 0; i < 3; i++) expect(p.empire.gate.spend('torch')).toBe(true);
+    expect(p.empire.gate.spend('torch')).toBe(false);
+    p.wait(0, LIGHTNING.every + 1);
+    expect(p.empire.gate.power('torch').charges).toBe(1);
+  });
+
+  test('a bomb costs coins; using any power clears the undo history', () => {
+    const p = play();
+    p.found();
+    p.state.rank = 3;
+    let cleared = 0;
+    p.empire.on('history', () => cleared++);
+    expect(p.empire.gate.spend('bomb')).toBe(false);
+    p.empire.pay(100, 'prize');
+    expect(p.empire.gate.spend('bomb')).toBe(true);
+    expect(p.state.coins).toBe(40);
+    expect(p.empire.gate.spend('mallet')).toBe(true);
+    expect(cleared).toBe(2);
+    expect(p.empire.gate.power('nuke').known).toBe(false);
+  });
+});
+
+describe('saving', () => {
+  test('snapshot is a banked copy: changing it does not change the empire', () => {
+    const p = play();
+    p.found();
+    p.hand(house(10, 20));
+    const snap = p.empire.snapshot();
+    expect(snap.regions[HOME]!.world!.blocks.length).toBe(p.world.blocks.size);
+    snap.coins = 999;
+    expect(p.state.coins).toBe(0);
+  });
+});
+
+describe('budgets', () => {
+  test('see() under 2 ms for a 2 000-block town, tick() under 0.05 ms', () => {
+    const p = play();
+    p.found();
+    p.state.owned.blocks = 5000;
+    const edits: Edit[] = [];
+    for (let z = 4; z < 44; z += 2) for (let x = 4; x < 44; x++) for (let y = 1; y <= 3; y++) if (edits.length < 2000) edits.push(house(x, z, y));
+    const terrain = flatTerrain(7);
+    const world = applyEdits(p.world, terrain, edits).world;
+    expect(world.blocks.size).toBeGreaterThanOrEqual(1990);
+    const plan = resolveTown(world, terrain);
+    const facts = { region: HOME, world, shape: plan.shape, dressing: plan.dressing, flagshipHere: false };
+    p.empire.see(facts);
+    const n = 20;
+    let t = performance.now();
+    for (let i = 0; i < n; i++) p.empire.see({ ...facts, world: { ...world } });
+    const seeMs = (performance.now() - t) / n;
+    t = performance.now();
+    for (let i = 0; i < 2000; i++) p.empire.tick(T0 + i * 16, 100 + i * 0.016);
+    const tickMs = (performance.now() - t) / 2000;
+    expect(seeMs).toBeLessThan(2);
+    expect(tickMs).toBeLessThan(0.05);
+  });
+});
