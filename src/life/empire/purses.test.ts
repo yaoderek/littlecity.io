@@ -44,9 +44,9 @@ describe('purses in the town', () => {
     const e = fakeEmpire({ earners: [earner('stall', 10, 10), earner('shop', 20, 20), earner('inn', 30, 30)], purses: { [`stall@${key(10, 1, 10)}`]: EMPIRE_LOOK.purseMin - 1, [`shop@${key(20, 1, 20)}`]: 30, [`inn@${key(30, 1, 30)}`]: 150 } });
     const { step, shown } = run(e);
     step(1);
-    // The pouch, the sack (its glint may be showing too).
-    expect(shown()).toBeGreaterThanOrEqual(2);
-    expect(shown()).toBeLessThanOrEqual(3);
+    // The pouch and the sack, each with its marker coin (a glint may be showing too).
+    expect(shown()).toBeGreaterThanOrEqual(4);
+    expect(shown()).toBeLessThanOrEqual(6);
   });
 
   test('a tap collects the purse and every purse within six squares, and their coins fly', () => {

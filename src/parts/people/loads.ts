@@ -45,7 +45,8 @@ import { drawLoot, type Loot } from './loot';
  * L66, a picnic (picnic.ts):
  *   blanket-n       a checked blanket rolled up, on the shoulder
  */
-export type Load = 'sack' | 'tray' | 'loaf' | 'bucket' | 'fish' | 'fishes' | 'ladder' | 'hod' | 'crate' | 'lantern' | 'basket' | 'washing' | 'sheaf' | 'petals' | 'bouquet' | 'barrel' | 'cart' | 'cart-1' | 'cart-2' | 'cart-3' | 'scythe' | 'trestle' | 'lantern-pole' | 'icecart' | 'cone' | `blanket-${0 | 1 | 2 | 3}` | BeachLoad | Loot | MarketLoad | ShipyardLoad;
+// EMPIRE-REQUEST(town): 'gold', a sack of gold coins (Little Empire's raiders and tax collector carry it).
+export type Load = 'gold' | 'sack' | 'tray' | 'loaf' | 'bucket' | 'fish' | 'fishes' | 'ladder' | 'hod' | 'crate' | 'lantern' | 'basket' | 'washing' | 'sheaf' | 'petals' | 'bouquet' | 'barrel' | 'cart' | 'cart-1' | 'cart-2' | 'cart-3' | 'scythe' | 'trestle' | 'lantern-pole' | 'icecart' | 'cone' | `blanket-${0 | 1 | 2 | 3}` | BeachLoad | Loot | MarketLoad | ShipyardLoad;
 
 /** Market talk: the orchard's apples on their way to the stalls and home, and a jug from a shop. */
 export type MarketLoad = 'apples' | 'apple' | 'jug';
@@ -89,6 +90,14 @@ function drawLoadAt(b: MeshBuilder, kind: Load): void {
   // The raid's loot (loot.ts).
   if (drawLoot(b, kind)) return;
   switch (kind) {
+    case 'gold':
+      // A sack tied at the neck, its frilled mouth full of gold.
+      b.setInk('gold-sack').setColor('#e6d2a0').setPattern(PATTERN.cloth);
+      smoothLathe(b, [[0, 0], [0.058, 0.006], [0.07, 0.05], [0.06, 0.1], [0.03, 0.125], [0.036, 0.135], [0.052, 0.152], [0, 0.145]], { segments: 8, crease: 1.1 });
+      b.setInk('gold-coins').setColor('#f2c23a').setPattern(PATTERN.metal);
+      smoothLathe(b, [[0, 0.138], [0.045, 0.142], [0.025, 0.162], [0, 0.17]], { segments: 8 });
+      b.setPattern(PATTERN.none);
+      break;
     case 'sack':
       b.setInk('sack').setColor('#e3b866').setPattern(PATTERN.cloth);
       smoothLathe(b, [[0, 0], [0.06, 0.006], [0.068, 0.06], [0.055, 0.12], [0.022, 0.15], [0.03, 0.17], [0, 0.17]], { segments: 8, crease: 1.1 });
@@ -321,6 +330,7 @@ const BEACH_HOLD = (kind: BeachLoad): Hold => (kind.startsWith('parasol-open-') 
 export const HOLD_OF: Readonly<Record<Load, Hold>> = {
   ...(Object.fromEntries(BEACH_LOADS.map((k) => [k, BEACH_HOLD(k)])) as Record<BeachLoad, Hold>),
   sack: 'shoulder',
+  gold: 'shoulder',
   crate: 'shoulder',
   sheaf: 'shoulder',
   ladder: 'shoulder',
@@ -367,7 +377,7 @@ export const HOLD_OF: Readonly<Record<Load, Hold>> = {
 /** Loads drawn at their own size whatever the camera's distance (they are big enough, or would swamp their carrier). */
 export const NOT_GROWN: ReadonlySet<Load> = new Set<Load>(['beam', 'icecart', 'cart', 'cart-1', 'cart-2', 'cart-3', ...BEACH_LOADS.filter((k) => k.startsWith('parasol-open-'))]);
 /** Loads heavy enough that their carrier leans into them and walks slower. */
-export const HEAVY: ReadonlySet<Load> = new Set<Load>(['trestle', 'sack', 'crate', 'sheaf', 'hod', 'fish', 'bucket', 'washing', 'ladder', 'barrel', 'cart-2', 'cart-3', 'chest', 'plank', 'beam']);
+export const HEAVY: ReadonlySet<Load> = new Set<Load>(['trestle', 'sack', 'gold', 'crate', 'sheaf', 'hod', 'fish', 'bucket', 'washing', 'ladder', 'barrel', 'cart-2', 'cart-3', 'chest', 'plank', 'beam']);
 
 const rotX = (a: number): Mat4Like => rotationX(a);
 const rotZ = (a: number): Mat4Like => [Math.cos(a), Math.sin(a), 0, 0, -Math.sin(a), Math.cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -391,6 +401,8 @@ const HOLD: Record<Load, Mat4Like> = {
   ...(Object.fromEntries(BEACH_LOADS.map((k) => [k, BEACH_AT(k)])) as Record<BeachLoad, Mat4Like>),
   // Lying fore and aft along the shoulder.
   sack: multiply(translation(0.075, 0.3, -0.14), rotX(Math.PI / 2)),
+  // Slung on the back, mouth up, coins showing over the shoulder.
+  gold: multiply(translation(0.02, 0.22, -0.13), rotX(-0.3)),
   crate: translation(0.07, 0.26, 0),
   sheaf: multiply(translation(0.07, 0.27, -0.12), rotX(Math.PI / 2 - 0.4)),
   ladder: translation(0.1, 0.3, 0.02),

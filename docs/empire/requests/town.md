@@ -8,13 +8,26 @@ Small changes made outside the town owner's own files, each marked `EMPIRE-REQUE
    behaviour then shows at full strength whatever the time of day and swings round to it instead of
    sweeping. With no target (Free build, always) it is exactly as before.
 
-2. **The gift ship's pictures** (`src/life/empire/gift.system.ts`, `GIFT_PICTURES`): a copy of design
-   6.4's gift table as pictures, show only. When the ledger's `src/empire/rank.ts` lands, read the
-   rank's gifts from it instead (which stocks, so which crates).
+2. **`src/parts/people/loads.ts`** (shared): a new load `'gold'`, a sack of gold slung on the back
+   (raiders and the tax collector carry it). Nothing in Free build carries it.
 
-3. **Gold sacks carried by raiders** are drawn with the ordinary `'sack'` load (a grain sack) plus a
-   glint over it (`src/life/empire/sacks.system.ts`). A proper gold sack in the hands needs a new
-   `Load` in `src/parts/people/loads.ts` (shared); not done, to keep Free build's people untouched.
+3. **`src/parts/actors/ships/paint.ts`** (shared): `GIFT_LOOK`, the gift ship's livery (gold-and-white
+   striped sails, gold-and-white pennant). No town ship is ever given that look.
+
+4. **`src/life/empire/cannon-hit.ts`** (the pieces owner's file in my folder): now one hit through
+   `Raid.hitVessel` (the hull count). `src/life/empire/cannon.test.ts` attaches the town's stand-in
+   empire instead of `{}` (an empty object crashed the empire systems).
+
+## For the session owner
+
+- `&raid=now` is not "due at once": the ledger's `raid.due()` still waits `RAID.afterArrival` (three
+  minutes of play) after arriving. A real run had to wait it out.
+
+## For the interface owner
+
+- When a raid's ship gets away, `raid.lost(coins)` is called and `ended('looted')`, but the coin
+  count shows nothing of it (the coins left the count when their sacks were taken). A line under the
+  count ("Raiders got away with 25 coins") would make the loss read.
 
 ## For the interface owner
 

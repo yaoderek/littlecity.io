@@ -113,6 +113,7 @@ export function fakeEmpire(opts: FakeOptions = {}): FakeEmpire {
     fish: {},
     lightning: { charges: 3, nextAt: 0 },
     colour: 0,
+    ...(settled ? { founded: 0 } : {}),
   };
   const emit = <E extends keyof EmpireEvents>(event: E, payload: EmpireEvents[E]): void => {
     for (const fn of listeners.get(event) ?? []) fn(payload);
@@ -314,6 +315,7 @@ export function fakeEmpire(opts: FakeOptions = {}): FakeEmpire {
     },
     setSettled(on) {
       settled = on;
+      if (on) state.founded ??= play;
     },
   };
   return fake;

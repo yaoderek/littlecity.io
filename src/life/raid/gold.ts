@@ -23,6 +23,8 @@ import type { LifeStage } from '../api';
 import type { Person } from '../people/crowd';
 import type { Board, PlanStep } from '../town/board';
 import { raidsOf } from './raids';
+import { reaches } from '../town/hands';
+import { robTaxCollector, taxCollectorOn } from '../empire/tax.system';
 import type { Raid, Raider } from './raid';
 
 /** A sack of gold lying in the world (not in anybody's hands). */
@@ -84,7 +86,7 @@ export class RaidGold {
    * A looter's trip in Empire: the steps to fill a sack, or null (nothing left to take: the treasury is
    * as empty as the raid's limit allows, and no purse has coins).
    */
-  trip(r: Raider, p: Person, board: Board, toPile: (load: 'sack') => PlanStep): PlanStep[] | null {
+  trip(r: Raider, p: Person, board: Board, toPile: (load: 'gold') => PlanStep): PlanStep[] | null {
     const e = this.empire;
     const nav = board.nav;
     if (!nav) return null;
@@ -103,10 +105,25 @@ export class RaidGold {
         const n = e.raid.take(purse);
         if (n > 0) {
           this.carried.set(r, (this.carried.get(r) ?? 0) + n);
-          q.load = 'sack';
+          q.load = 'gold';
         }
       } });
-      return [grab, toPile('sack')];
+      return [grab, toPile('gold')];
+    }
+    // The tax collector on his round, if he is near: his satchel (it is the treasury's money he carries).
+    const tc = taxCollectorOn(this.stage);
+    if (tc && board.dist(tc.cell, p.cell) <= 12 && reaches(board, p, tc.cell)) {
+      const cell = tc.cell;
+      const grab = board.stepAt(cell, { pose: 'kick', linger: 0.6, brisk: true, tag: 'raid:rob', done: (q) => {
+        if (Math.hypot(tc.x - q.x, tc.z - q.z) > 1.6 || tc.load !== 'gold') return;
+        const n = e.raid.take(null);
+        robTaxCollector(this.stage);
+        if (n > 0) {
+          this.carried.set(r, (this.carried.get(r) ?? 0) + n);
+          q.load = 'gold';
+        }
+      } });
+      return [grab, toPile('gold')];
     }
     // The treasury: the town hall, else the biggest house.
     const shape = board.shape;
@@ -128,10 +145,10 @@ export class RaidGold {
       const n = e.raid.take(null);
       if (n > 0) {
         this.carried.set(r, (this.carried.get(r) ?? 0) + n);
-        q.load = 'sack';
+        q.load = 'gold';
       }
     } });
-    return inside ? [kick, inside, toPile('sack')] : null;
+    return inside ? [kick, inside, toPile('gold')] : null;
   }
 
   /** A sack laid on the landing's pile (or, the pile full, kept to go aboard with him). */
@@ -168,7 +185,7 @@ export class RaidGold {
     for (const [r, n] of this.carried) {
       const p = r.person;
       if (p && p.mode !== 'gone') this.seen.set(r, { x: p.x, y: p.y, z: p.z });
-      if (n > 0 && (!p || p.mode === 'gone' || p.load !== 'sack')) this.drop(r);
+      if (n > 0 && (!p || p.mode === 'gone' || p.load !== 'gold')) this.drop(r);
     }
   }
 

@@ -16,7 +16,8 @@ import { hash, rand } from '@/core/rand';
 import type { EmpireStage } from '@/empire/api';
 import { empireOf } from '@/empire/stage';
 import { defineSystem, type LifeStage } from '@/life/api';
-import { glintMesh, sackMesh } from '@/parts/empire/art';
+import { glintMesh, markerMesh, sackMesh } from '@/parts/empire/art';
+import { phoneSized } from '../quality';
 import type { ShapePlan } from '@/resolve/plan';
 import { EMPIRE_LOOK as E } from '@/style/empire';
 import { fxOf } from '../fx/fx';
@@ -118,6 +119,8 @@ function stepSacks(st: State, dt: number, seconds: number): void {
       tip = 1.2 - (s.age / 0.45) * 0.88;
     }
     st.pool.draw('sack', sackMesh, fly(s.x, y + 0.04 * k * Math.sin(tip), s.z, hash(s.id, 'yaw') % 6, tip, 0, k, M));
+    // Its marker, as a purse's: gold lying there to be picked up, findable from the whole island.
+    mark(st, s.x, y + E.markUp, s.z, 0.85, seconds, s.id);
     if (!cheap) {
       const g = ((onTwos(seconds) + (s.id % 7) * 0.3) % E.sackGlint) / 0.3;
       if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(s.x + 0.1 * k, y + 0.3 * k, s.z, k * (0.4 + 0.8 * arc(g)), M));
@@ -125,8 +128,34 @@ function stepSacks(st: State, dt: number, seconds: number): void {
   }
 }
 
-/** A glint in the hands of each raider carrying gold. */
+const MK = new Array<number>(16).fill(0);
+/** A marker coin as the purses have (purses.system.ts), at a size share, bobbing and turning to glint now and then. */
+function mark(st: State, x: number, y: number, z: number, share: number, seconds: number, seed: number): void {
+  const k = zoomScale(E.markNear, E.markFar) * share * (phoneSized() ? 1.4 : 1);
+  const t = onTwos(seconds);
+  const g = rough() ? 1 : ((t + (seed % 13) * 0.29) % 1.6) / 0.12;
+  const turn = g < 1 ? Math.max(0.15, Math.abs(Math.cos(g * Math.PI * 2))) : 1;
+  const m = facingCamera(x, y + Math.sin(t * 2.2 + seed) * 0.05 * k, z, k, MK) as number[];
+  m[0]! *= turn;
+  m[1]! *= turn;
+  m[2]! *= turn;
+  st.pool.draw('marker', markerMesh, m);
+  if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(x + 0.1 * k, y + 0.12 * k, z, k * (0.6 + 1.2 * arc(g)), M));
+}
+
+/** Each raider carrying gold: a marker over him (the town's coins are leaving), and a glint at his back. The landing's pile too. */
 function stepCarried(st: State, seconds: number): void {
+  for (const raid of raidsOf(st.stage).list) {
+    const g = raid.gold;
+    if (!g) continue;
+    for (const [r, coins] of g.carried) {
+      const p = r.person;
+      if (p && p.visible && coins > 0 && p.load === 'gold') mark(st, p.x, p.y + E.markUp * 0.85, p.z, 0.7, seconds, r.i);
+    }
+    raid.site.landings.forEach((l, i) => {
+      if ((g.piles[i]?.length ?? 0) > 0) mark(st, l.x - l.ox * 0.2, l.y + E.markUp * 1.1, l.z - l.oz * 0.2, 1.1, seconds, 99 + i);
+    });
+  }
   if (rough()) return;
   let n = 0;
   const cap = capFor(12, 4, 0);
@@ -135,7 +164,7 @@ function stepCarried(st: State, seconds: number): void {
     if (!g) continue;
     for (const [r, coins] of g.carried) {
       const p = r.person;
-      if (!p || !p.visible || coins <= 0 || p.load !== 'sack' || n >= cap) continue;
+      if (!p || !p.visible || coins <= 0 || p.load !== 'gold' || n >= cap) continue;
       const t = ((onTwos(seconds) + r.i * 0.37) % 0.9) / 0.3;
       if (t >= 1) continue;
       n++;

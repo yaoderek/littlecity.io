@@ -167,27 +167,34 @@ export function signMesh(): MeshData {
 
 // ─────────────────────────────────────────────────────────── the gift ──
 
-/** A gift crate without its lid, 0.36 square and 0.3 tall, standing at the origin. */
+/** A gift crate without its lid, 0.36 square and 0.3 tall, standing at the origin: tied with a red ribbon, a present. */
 export function crateMesh(): MeshData {
   return cached('crate', () => {
     const b = new MeshBuilder({ ink: 'empire-crate' });
     b.setInk('crate').setColor(E.crate).setPattern(PATTERN.planks);
     b.boxAt([0, 0, 0], [0.36, 0.28, 0.36], { skip: ['bottom'] });
-    b.setInk('bands').setColor(E.crateBand).setPattern(PATTERN.none);
-    b.boxAt([0, 0.04, 0], [0.37, 0.04, 0.37], { skip: ['bottom', 'top'] });
-    b.boxAt([0, 0.2, 0], [0.37, 0.04, 0.37], { skip: ['bottom', 'top'] });
+    // The ribbon round it, both ways, standing proud of the boards.
+    b.setInk('ribbon').setColor(PALETTE.red).setPattern(PATTERN.none);
+    b.boxAt([0, 0, 0], [0.07, 0.285, 0.375], { skip: ['bottom'] });
+    b.boxAt([0, 0, 0], [0.375, 0.285, 0.07], { skip: ['bottom'] });
     return b.build();
   });
 }
 
-/** The crate's lid, 0.38 square, its underside at the origin. */
+/** The crate's lid, 0.38 square, its underside at the origin: the ribbon crosses it and ties in a bow. */
 export function lidMesh(): MeshData {
   return cached('lid', () => {
     const b = new MeshBuilder({ ink: 'empire-lid' });
     b.setInk('lid').setColor(E.crate).setPattern(PATTERN.planks);
     b.boxAt([0, 0, 0], [0.38, 0.04, 0.38]);
-    b.setInk('lid-band').setColor(E.crateBand).setPattern(PATTERN.none);
-    b.boxAt([0, 0.04, 0], [0.08, 0.012, 0.38]);
+    b.setInk('lid-ribbon').setColor(PALETTE.red).setPattern(PATTERN.none);
+    b.boxAt([0, 0, 0], [0.07, 0.048, 0.395]);
+    b.boxAt([0, 0, 0], [0.395, 0.048, 0.07]);
+    // The bow: two loops and a knot.
+    b.setInk('bow').setColor(PALETTE.red);
+    for (const sd of [1, -1]) b.at(translation(sd * 0.06, 0.075, 0), () => b.at([0.9, 0.35 * sd, 0, 0, -0.35 * sd, 0.9, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, 1], () => smoothLathe(b, [[0, -0.045], [0.04, -0.02], [0.045, 0.02], [0, 0.045]], { segments: 8 })));
+    b.setInk('knot').setColor(PALETTE.redDark);
+    b.boxAt([0, 0.05, 0], [0.05, 0.05, 0.05]);
     return b.build();
   });
 }
@@ -368,4 +375,104 @@ export function cardMesh(pic: CardPicture): MeshData {
 /** The card's picture for a stock (what a gift crate holds). */
 export function stockPicture(stock: string): CardPicture {
   return (CARD_PICTURES as readonly string[]).includes(stock) ? (stock as CardPicture) : 'star';
+}
+
+// ──────────────────────────────────────────────────────── purse markers ──
+
+/**
+ * The marker over a purse worth collecting, read from the whole-island view: a big gold coin with a
+ * stamped crown, ringed in white so it stands off any roof, facing +Z (turned to the camera by whoever
+ * draws it), its middle at the origin, about 0.3 across. Drawn on both faces.
+ */
+export function markerMesh(): MeshData {
+  return cached('marker', () => {
+    const b = new MeshBuilder({ ink: 'empire-marker' });
+    b.setPattern(PATTERN.none);
+    const t = 0.012;
+    const ring = ell(0, 0, 0.17, 0.17, 28);
+    // The white halo: a disc with a rim, both faces.
+    b.setInk('halo').setColor(PALETTE.white);
+    b.polygon(ring.map(([x, y]): Vec3 => [x, y, t]));
+    b.polygon([...ring].reverse().map(([x, y]): Vec3 => [x, y, -t]));
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+      const n0: Vec3 = [p[0] / 0.17, p[1] / 0.17, 0], n1: Vec3 = [q[0] / 0.17, q[1] / 0.17, 0];
+      b.quad([p[0], p[1], -t], [q[0], q[1], -t], [q[0], q[1], t], [p[0], p[1], t], { normals: [n0, n1, n1, n0] });
+    }
+    for (const side of [1, -1]) {
+      const z = side * (t + 0.002);
+      const face = (fn: () => void): void => {
+        if (side > 0) fn();
+        else b.at([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1], fn);
+      };
+      face(() => {
+        // Self-lit, so the town's money still shows at night (a lantern's glow).
+        b.setPattern(PATTERN.glow);
+        shape(b, `coin${side}`, E.gold, ell(0, 0, 0.135, 0.135, 26), Math.abs(z));
+        b.setPattern(PATTERN.none);
+        line(b, `rim${side}`, E.goldDark, [...ell(0, 0, 0.105, 0.105, 24), [0.105, 0]], 0.014, Math.abs(z) + L1);
+        // A little crown stamped in the middle.
+        shape(b, `crown${side}`, E.goldDark, [[-0.055, -0.035], [0.055, -0.035], [0.06, 0.03], [0.03, 0.0], [0, 0.045], [-0.03, 0.0], [-0.06, 0.03]], Math.abs(z) + L1);
+        spot(b, `shine${side}`, '#fff3c4', -0.06, 0.06, 0.018, Math.abs(z) + L2);
+      });
+    }
+    return b.build();
+  });
+}
+
+// ──────────────────────────────────────────────────────────── the festival ──
+
+const FLAG_COLOURS = (): string[] => [PALETTE.red, PALETTE.yellow, RAMPS.roof[1]!, PALETTE.white, PALETTE.pink, RAMPS.roof[3]!];
+
+/**
+ * A string of bunting `len` long along +z between two poles `high` tall (their feet at y = 0, at z = 0
+ * and z = len): a sagging line with big pennants in the festival colours, made to read from the whole
+ * island. `poles`: 0 none, 1 the first only, 2 both (strings in a row share their poles).
+ */
+export function garlandMesh(len: number, high: number, poles: 0 | 1 | 2 = 2): MeshData {
+  const L = Math.max(1, Math.round(len * 2) / 2);
+  return cached(`garland:${L}:${high}:${poles}`, () => {
+    const b = new MeshBuilder({ ink: `empire-garland-${L}` });
+    b.setPattern(PATTERN.none);
+    if (poles > 0) {
+      b.setInk('poles').setColor(PALETTE.wood).setPattern(PATTERN.planks);
+      for (const z of poles === 2 ? [0, L] : [0]) {
+        b.at(translation(0, 0, z), () => b.lathe([[0.05, 0], [0.04, high], [0.07, high + 0.04], [0, high + 0.1]], { segments: 6, smooth: false }));
+      }
+      b.setPattern(PATTERN.none);
+    }
+    const sag = Math.min(0.6, L * 0.08);
+    const yAt = (z: number): number => high - 0.04 - sag * 4 * (z / L) * (1 - z / L);
+    // The line.
+    b.setInk('line').setColor(RAMPS.wood[7]!);
+    const n = Math.max(4, Math.ceil(L / 0.5));
+    for (let i = 0; i < n; i++) {
+      const z0 = (i / n) * L, z1 = ((i + 1) / n) * L;
+      b.box([-0.012, yAt(z0) - 0.012, z0], [0.012, yAt(z0) + 0.012, z1]);
+    }
+    // Pennants hanging from it, both faces.
+    const colours = FLAG_COLOURS();
+    const step = 0.42;
+    for (let k = 0, z = 0.3; z < L - 0.2; z += step, k++) {
+      const y = yAt(z);
+      b.setInk(`flag${k % 6}`).setColor(colours[k % colours.length]!);
+      const a: Vec3 = [0, y, z - 0.15], c: Vec3 = [0, y, z + 0.15], d: Vec3 = [0, y - 0.36, z];
+      b.tri(a, d, c);
+      b.tri(c, d, a);
+    }
+    return b.build();
+  });
+}
+
+/** A scrap of confetti, 0.09 square, both faces, in one of the festival colours. */
+export function confettiMesh(colour: number): MeshData {
+  const c = FLAG_COLOURS()[colour % 6]!;
+  return cached(`confetti:${colour % 6}`, () => {
+    const b = new MeshBuilder({ ink: `empire-confetti-${colour % 6}` });
+    b.setPattern(PATTERN.none).setInk('bit').setColor(c);
+    const pts: Vec3[] = [[-0.045, -0.045, 0], [0.045, -0.045, 0], [0.045, 0.045, 0], [-0.045, 0.045, 0]];
+    b.polygon(pts);
+    b.polygon([...pts].reverse());
+    return b.build();
+  });
 }

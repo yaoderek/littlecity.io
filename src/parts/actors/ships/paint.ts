@@ -38,8 +38,35 @@ function liveries(): readonly (readonly [string, string])[] {
   ];
 }
 
+/**
+ * EMPIRE-REQUEST(town): the gift ship's livery (Little Empire, design 6.4): a look no town ship is ever
+ * given. Gold-and-white striped sails, a gold-and-white pennant, a white hull band: "a ship bringing presents".
+ */
+export const GIFT_LOOK = 7777;
+
 export function shipPaint(look: number | undefined, kind = 'galleon'): ShipPaint {
   const l = Math.abs(Math.round(look ?? 0));
+  if (l === GIFT_LOOK) {
+    return {
+      bottom: PALETTE.redDark,
+      boot: RAMPS.wood[7]!,
+      hull: RAMPS.wood[3]!,
+      upper: PALETTE.white,
+      wale: PALETTE.yellow,
+      rail: PALETTE.yellow,
+      deck: RAMPS.wood[5]!,
+      bulkhead: PALETTE.white,
+      port: PALETTE.metal,
+      trim: PALETTE.yellow,
+      spar: RAMPS.wood[1]!,
+      rope: RAMPS.wood[7]!,
+      flag: [PALETTE.yellow, PALETTE.white],
+      cloth: PALETTE.white,
+      emblem: '#f2b52a',
+      mark: 2,
+      figurehead: 1,
+    };
+  }
   const r = (what: string): number => rand(l, 'ship-paint', kind, what);
   const all = liveries();
   const [upper, wale] = all[l % all.length]!;

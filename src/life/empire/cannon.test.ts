@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { columnIndex, key, SIZE_X, SIZE_Z } from '@/core/grid';
-import type { EmpireStage } from '@/empire/api';
+import { fakeEmpire } from './testing/fake';
 import { attachEmpire } from '@/empire/stage';
 import { buildScenario } from '@/scenario';
 import { findScenario } from '@/scenario/discover';
@@ -82,7 +82,8 @@ test(
     expect(cannonsOf(t.stage)).toBeNull();
 
     // Empire: the battery picks the town up at once.
-    attachEmpire(t.stage, {} as EmpireStage);
+    // (The town's stand-in empire: every empire system finds what it asks for; no raid of its own is due.)
+    attachEmpire(t.stage, fakeEmpire());
     t.run(0.2);
     const battery = cannonsOf(t.stage)!;
     expect(battery).not.toBeNull();

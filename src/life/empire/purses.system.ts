@@ -20,11 +20,12 @@ import { hash, rand } from '@/core/rand';
 import { empireOf } from '@/empire/stage';
 import type { EmpireStage } from '@/empire/api';
 import { defineSystem, type LifeStage } from '@/life/api';
-import { glintMesh, pouchMesh, sackMesh, signMesh } from '@/parts/empire/art';
+import { glintMesh, markerMesh, pouchMesh, sackMesh, signMesh } from '@/parts/empire/art';
 import { coinMesh } from '@/parts/people/talk-art';
 import type { ShapePlan } from '@/resolve/plan';
 import { EMPIRE_LOOK as E } from '@/style/empire';
 import { fxOf } from '../fx/fx';
+import { phoneSized } from '../quality';
 import { arc, clamp01 } from '../motion/ease';
 import { fly, place } from '../motion/pose';
 import { onTwos } from '../motion/twos';
@@ -50,6 +51,9 @@ export interface Drawn {
   seed: number;
   /** Its scale as last drawn (for the tap's reach). */
   k: number;
+  /** Its marker's scale and height as last drawn (0: none). */
+  mk?: number;
+  my?: number;
 }
 
 interface State {
@@ -65,6 +69,8 @@ interface State {
   pool: MeshPool;
   /** Purses burst this frame (taps): collected. */
   untap: () => void;
+  /** Seconds left of the welcome back (design 6.5): the town opens with its full sacks hopping together. */
+  welcome: number;
 }
 
 /** Where a purse stands in its cell: off to one side of the middle (the way in stays clear). */
@@ -127,7 +133,12 @@ function targets(st: State): TapTarget[] {
   for (const d of st.drawn.values()) {
     if (d.amount < E.purseMin) continue;
     out.push({
-      hit: (o, dir) => hitSphere(o, dir, { x: d.x, y: d.y + 0.14 * d.k, z: d.z }, E.tapRadius * Math.max(1, d.k)),
+      hit: (o, dir) => {
+        const sack = hitSphere(o, dir, { x: d.x, y: d.y + 0.14 * d.k, z: d.z }, E.tapRadius * Math.max(1, d.k));
+        // Its marker is tapped as the purse.
+        const mark = d.mk && d.my !== undefined ? hitSphere(o, dir, { x: d.x, y: d.my, z: d.z }, 0.2 * d.mk) : null;
+        return sack === null ? mark : mark === null ? sack : Math.min(sack, mark);
+      },
       act: () => collectAround(st, e, d.key),
     });
   }
@@ -161,6 +172,7 @@ function draw(st: State, seconds: number): void {
   const cheap = rough();
   const k = zoomScale(E.near, E.far);
   const list = choosePurses([...st.drawn.values()], capFor(E.cap, E.capPhone, E.capLow), E.purseMin);
+  for (const d of st.drawn.values()) d.mk = 0;
   for (const d of list) {
     d.k = k;
     if (d.orphan) {
@@ -171,7 +183,9 @@ function draw(st: State, seconds: number): void {
     if (d.full) {
       // A fat sack: it hops once in a while (posed on twos), and glints between.
       const t = onTwos(seconds + (d.seed % 997) * 0.01, (d.seed % 12) / 12);
-      const ph = cheap ? 1 : (t % E.hopEvery) / 0.42;
+      // Back after time away: they all hop, quickly, in a ripple, for a few seconds.
+      const every = st.welcome > 0 ? 0.75 : E.hopEvery;
+      const ph = cheap ? 1 : ((t + (st.welcome > 0 ? (d.seed % 5) * 0.12 : 0)) % every) / 0.42;
       const up = ph < 1 ? arc(ph) * E.hop * k : 0;
       const sq = ph < 1 ? 1 - 0.12 * Math.sin(ph * Math.PI * 2) : 1;
       pool.draw('sack', sackMesh, place(d.x, d.y + up, d.z, d.yaw, k * (2 - sq) * 0.95, k * sq * 0.95, k * (2 - sq) * 0.95, M));
@@ -202,6 +216,7 @@ function draw(st: State, seconds: number): void {
     }
     pool.draw('pouch', pouchMesh, fly(d.x, d.y, d.z, d.yaw, 0, tilt, k * grow, M));
   }
+  drawMarkers(st, list, seconds, cheap);
   // Hands wanted, beside the earners nobody works at.
   const signs = st.signs.slice(0, capFor(E.signCap, E.signCapPhone, E.signCapLow));
   if (signs.length > 0) {
@@ -211,6 +226,56 @@ function draw(st: State, seconds: number): void {
   }
   pool.end();
 }
+
+/** Is this purse worth a marker over it (a full one always; a pouch once it holds EMPIRE_LOOK.markMin)? */
+export function marked(d: { full: boolean; amount: number }): boolean {
+  return d.full || d.amount >= E.markMin;
+}
+
+/**
+ * The markers: over every purse worth collecting, a gold coin above head height, bobbing, drawn like the
+ * request bubbles (bigger as the camera draws back, so the whole island shows where the money is); a
+ * pouch's is smaller than a full sack's. A glint goes round them in turn, by their bearing from the
+ * middle of the town, so the eye is led from one to the next. Back after time away they all hop.
+ */
+function drawMarkers(st: State, list: readonly Drawn[], seconds: number, cheap: boolean): void {
+  const ms = list.filter(marked);
+  if (ms.length === 0) return;
+  let cx = 0, cz = 0;
+  for (const d of ms) {
+    cx += d.x;
+    cz += d.z;
+  }
+  cx /= ms.length;
+  cz /= ms.length;
+  const order = ms.map((d) => ({ d, a: Math.atan2(d.z - cz, d.x - cx) })).sort((p, q) => p.a - q.a || (p.d.key < q.d.key ? -1 : 1));
+  // A phone's whole island is small on its screen: the coins a size up there.
+  const km = zoomScale(E.markNear, E.markFar) * (phoneSized() ? 1.4 : 1);
+  const t = onTwos(seconds);
+  const round = Math.max(E.markRound, order.length * 0.3);
+  order.forEach(({ d }, i) => {
+    const k = km * (d.full ? 1 : 0.62);
+    d.mk = k;
+    const phase = (d.seed % 97) / 97;
+    let y = d.y + E.markUp * Math.max(1, d.k * 0.6) + (cheap ? 0 : Math.sin((t + phase * 3) * 2.2) * 0.05 * k);
+    if (st.welcome > 0 && !cheap) {
+      // The welcome back: every marker hops, in a ripple round the town.
+      const h = ((t * 1.4 + i / order.length) % 1) / 0.45;
+      if (h < 1) y += arc(h) * 0.35 * k;
+    }
+    // The glint coming round: the coin turns to catch the light, and a sparkle on its edge.
+    const g = cheap ? 1 : (((t / round - i / order.length) % 1) + 1) % 1 / 0.07;
+    const turn = g < 1 ? Math.cos(g * Math.PI * 2) : 1;
+    const m = facingCamera(d.x, y, d.z, k, M) as number[];
+    m[0]! *= Math.max(0.15, Math.abs(turn));
+    m[1]! *= Math.max(0.15, Math.abs(turn));
+    m[2]! *= Math.max(0.15, Math.abs(turn));
+    st.pool.draw('marker', markerMesh, m);
+    if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(d.x + 0.1 * k, y + 0.12 * k, d.z, k * (0.6 + 1.2 * arc(g)), M2));
+    d.my = y;
+  });
+}
+const M2 = new Array<number>(16).fill(0);
 
 /** The camera's heading to the nearest eighth of a turn: signs face the eye without turning as it creeps. */
 function cameraYawQuarter(): number {
@@ -226,7 +291,10 @@ function attach(st: State, e: EmpireStage | null): void {
   st.drawn.clear();
   st.signs = [];
   st.dirty = true;
+  st.welcome = 0;
   if (!e) return;
+  // The town opening (a load, a return): full sacks hop together a while (design 6.5).
+  st.welcome = 4.5;
   st.offs.push(
     e.on('earners', () => {
       st.dirty = true;
@@ -234,6 +302,7 @@ function attach(st: State, e: EmpireStage | null): void {
     e.on('focus', () => {
       st.drawn.clear();
       st.dirty = true;
+      st.welcome = 4.5;
     }),
     e.on('sale', (key) => {
       const d = st.drawn.get(key);
@@ -246,7 +315,7 @@ export default defineSystem<State>({
   id: 'empire.purses',
   order: 40,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, drawn: new Map(), signs: [], dirty: true, again: 0, pool: new MeshPool(ctx.stage), untap: () => {} };
+    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, drawn: new Map(), signs: [], dirty: true, again: 0, pool: new MeshPool(ctx.stage), untap: () => {}, welcome: 0 };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     return st;
   },
@@ -273,6 +342,7 @@ export default defineSystem<State>({
       st.again = 0.5;
     }
     for (const d of st.drawn.values()) d.jingle += dt;
+    st.welcome = Math.max(0, st.welcome - dt);
     draw(st, signals.time.seconds);
     flightsOf(ctx.stage).update(dt, signals.time.seconds);
   },

@@ -65,8 +65,8 @@ const HALF = 1.7, BEAM = 0.55;
  */
 export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number) => boolean = () => true): Berth | null {
   const mid = near ?? townMiddle(shape);
-  // Piers: dock cells; a head is a dock with open water on three sides or more.
-  let best: { x: number; z: number; dir: number; d: number } | null = null;
+  // Piers: dock cells; a head is a dock with open water on three sides or more. Nearest the middle first.
+  const heads: { x: number; z: number; dir: number; d: number }[] = [];
   for (const [c, k] of shape.kinds) {
     if (k !== 'dock' || c >> 12 !== 0) continue;
     const x = c & 63, z = (c >> 6) & 63;
@@ -81,10 +81,10 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
       }
     }
     if (open < 3 || dir < 0 || !reach(key(x, 1, z))) continue;
-    const d = Math.hypot(x + 0.5 - mid.x, z + 0.5 - mid.z);
-    if (!best || d < best.d) best = { x, z, dir, d };
+    heads.push({ x, z, dir, d: Math.hypot(x + 0.5 - mid.x, z + 0.5 - mid.z) });
   }
-  if (best) {
+  heads.sort((a, b) => a.d - b.d || a.x - b.x || a.z - b.z);
+  for (const best of heads.slice(0, 12)) {
     const [dx, dz] = DIR4[best.dir]!;
     const yaw = Math.atan2(dx, dz);
     const hx = best.x + 0.5, hz = best.z + 0.5;
@@ -108,8 +108,8 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
       if (way) return { ship: { x, z, yaw: ayaw }, alongside: false, shore, shoreCell, boatTo: { x: hx + dx * 0.75, z: hz + dz * 0.75 }, way };
     }
   }
-  // A beach: the lowest land beside open water, nearest the middle of the town.
-  let beach: { x: number; z: number; dir: number; d: number } | null = null;
+  // A beach: the lowest land beside open water, nearest the middle of the town first.
+  const beaches: { x: number; z: number; dir: number; d: number }[] = [];
   for (let z = 1; z < SIZE_Z - 1; z++) {
     for (let x = 1; x < SIZE_X - 1; x++) {
       const h = shape.terrain.height[columnIndex(x, z)]!;
@@ -117,20 +117,21 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
       for (let d = 0; d < 4; d++) {
         const [dx, dz] = DIR4[d]!;
         if (!openWater(shape, x + dx, z + dz) || !openWater(shape, x + 2 * dx, z + 2 * dz)) continue;
-        const dd = Math.hypot(x + 0.5 - mid.x, z + 0.5 - mid.z);
-        if (!beach || dd < beach.d) beach = { x, z, dir: d, d: dd };
+        beaches.push({ x, z, dir: d, d: Math.hypot(x + 0.5 - mid.x, z + 0.5 - mid.z) });
       }
     }
   }
-  if (!beach) return null;
-  const [dx, dz] = DIR4[beach.dir]!;
-  const bx = beach.x + 0.5, bz = beach.z + 0.5;
-  for (let out = 4; out <= 9; out++) {
-    const x = bx + dx * out, z = bz + dz * out;
-    const yaw = Math.atan2(dx, dz) + Math.PI / 2;
-    if (!hullFits(shape, x, z, yaw, HALF, BEAM)) continue;
-    const way = wayIn(shape, x, z);
-    if (way) return { ship: { x, z, yaw }, alongside: false, shore: { x: bx, y: CELL_H, z: bz }, shoreCell: key(beach.x, 1, beach.z), boatTo: { x: bx + dx * 0.9, z: bz + dz * 0.9 }, way };
+  beaches.sort((a, b) => a.d - b.d || a.x - b.x || a.z - b.z || a.dir - b.dir);
+  for (const beach of beaches.slice(0, 40)) {
+    const [dx, dz] = DIR4[beach.dir]!;
+    const bx = beach.x + 0.5, bz = beach.z + 0.5;
+    for (let out = 4; out <= 9; out++) {
+      const x = bx + dx * out, z = bz + dz * out;
+      const yaw = Math.atan2(dx, dz) + Math.PI / 2;
+      if (!hullFits(shape, x, z, yaw, HALF, BEAM)) continue;
+      const way = wayIn(shape, x, z);
+      if (way) return { ship: { x, z, yaw }, alongside: false, shore: { x: bx, y: CELL_H, z: bz }, shoreCell: key(beach.x, 1, beach.z), boatTo: { x: bx + dx * 0.9, z: bz + dz * 0.9 }, way };
+    }
   }
   return null;
 }

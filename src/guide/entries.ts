@@ -57,7 +57,7 @@ const SNOW_GUIDE_AT = 105;
 /** Seconds of life before the supper's picture: tables up, lanterns lit, everybody at table. */
 const SUPPER_GUIDE_AT = 85;
 
-export type GuideGroup = 'auto' | 'houses' | 'towers' | 'stone' | 'bridges' | 'waterfront' | 'green' | 'town' | 'play' | 'big-days' | 'seasons' | 'by-water' | 'every-day' | 'evening' | 'after-mischief';
+export type GuideGroup = 'auto' | 'houses' | 'towers' | 'stone' | 'bridges' | 'waterfront' | 'green' | 'town' | 'play' | 'big-days' | 'seasons' | 'by-water' | 'every-day' | 'evening' | 'after-mischief' | 'empire';
 
 export const GROUPS: readonly { id: GuideGroup; title: string }[] = [
   { id: 'auto', title: 'The Auto block' },
@@ -1831,6 +1831,52 @@ const LISTED: readonly GuideEntry[] = [
 
 /** Every entry, in the order the guide shows them: group by group (GROUPS), each group as listed. */
 export const ENTRIES: readonly GuideEntry[] = GROUPS.flatMap((g) => LISTED.filter((e) => e.group === g.id));
+
+// ── Empire's own pieces (design 7; pieces owner) ─────────────────────────
+// Shown only in Empire's almanac (the interface shows EMPIRE_GROUPS and EMPIRE_ENTRIES there). They are
+// kept out of GROUPS, ENTRIES and so COLLECTION, so Free build's almanac and its count of things to
+// build are exactly as they were.
+
+/** Empire's almanac adds this group after Free build's. */
+export const EMPIRE_GROUPS: readonly { id: GuideGroup; title: string }[] = [{ id: 'empire', title: 'Your empire' }];
+
+/** Empire's own pieces, each with its recipe, proved like every other entry (guide.test.ts). */
+export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
+  {
+    id: 'cannon',
+    group: 'empire',
+    name: 'Cannon',
+    how: 'Put a cannon where it can see the sea: on the shore, a tower, a keep or a quay. When raiders sail within twelve squares somebody runs to fire it, and in a raid you can tap it to aim and fire it yourself.',
+    proof: { role: 'cannon' },
+    seed: 7301,
+    ground: seaSouth,
+    build(b) {
+      b.house(18, 17, { floors: 2, color: 3 });
+      b.path(17, 19, 22, 19);
+      b.put('cannon', 18, 20).put('cannon', 20, 20);
+      b.tower(22, 18, { floors: 2 });
+      b.block('cannon', 22, 3, 18);
+    },
+    view: FRONT,
+    pad: 0,
+    frame: [18, 18, 22, 20, 4],
+  },
+  {
+    id: 'flag',
+    group: 'empire',
+    name: 'Flag',
+    how: 'Plant a Flag on an island to make it yours: it flies your colour, the colour of your first house, higher than any roof. Nothing can knock a Flag down, and an island keeps its last one.',
+    proof: { role: 'flagstaff' },
+    seed: 7302,
+    ground: seaSouth,
+    build(b) {
+      b.plaza(19, 17, 21, 19).put('flag', 20, 18, { color: 4 });
+      b.house(16, 16, { floors: 2, color: 4 }).house(23, 16, { floors: 1, color: 1 });
+      b.put('tree', 17, 19).put('tree', 23, 19);
+    },
+    view: FRONT,
+  },
+];
 
 /**
  * The roles the guide leaves out, and why. Every role in the game is either
