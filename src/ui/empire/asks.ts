@@ -6,7 +6,8 @@
 import type { EarnerKind, EmpireStage, OpenRequest, Rank, Reward, StockId } from '@/empire/api';
 import type { RankNeed } from '@/empire/rank';
 import { RANKS } from '@/empire/tuning';
-import { ENTRIES } from '@/guide/entries';
+import { ENTRIES, guideScenario, type GuideEntry } from '@/guide/entries';
+import { buildScenario } from '@/scenario';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { icon } from '../icons';
@@ -34,7 +35,32 @@ const NEED_ENTRY: Partial<Record<string, string>> = {
 /** The almanac's own line on how to get a building (already in every language), or null. */
 export function howOf(entryId: string | null): string | null {
   const e = entryId ? ENTRIES.find((x) => x.id === entryId) : undefined;
-  return e ? t(e.how) : null;
+  if (!e) return null;
+  // Two House blocks put side by side stay two houses (each its own colour): a recipe with a house longer than
+  // one block says how to grow one (Derek, 2026-12-09: teach it, do not change the rule).
+  return longHouse(e) ? `${t(e.how)} ${wallLine()}` : t(e.how);
+}
+
+/** "Click (or tap) a house's wall to make it bigger", for the device. */
+function wallLine(): string {
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  return touch ? t("Tap a house's wall to make it bigger") : t("Click a house's wall to make it bigger");
+}
+
+const longHouses = new Map<string, boolean>();
+/** Whether an almanac entry's recipe has a house of more than one block side by side (worked out once). */
+function longHouse(e: GuideEntry): boolean {
+  let out = longHouses.get(e.id);
+  if (out === undefined) {
+    out = false;
+    const w = buildScenario(guideScenario(e)).world;
+    for (const [cell, b] of w.blocks) {
+      if (b.kind !== 'house') continue;
+      if ([cell + 1, cell + 64].some((n) => w.blocks.get(n)?.kind === 'house')) out = true;
+    }
+    longHouses.set(e.id, out);
+  }
+  return out;
 }
 
 /** An earner in a few words. */
@@ -45,7 +71,7 @@ export function earnerName(kind: EarnerKind): string {
     inn: t('An inn'),
     windmill: t('A windmill'),
     'wheat-field': t('A wheat field'),
-    pier: t('A fisher’s pier'),
+    pier: t("A fisher's pier"),
     orchard: t('An orchard'),
     smithy: t('A smithy'),
     watermill: t('A watermill'),
@@ -69,7 +95,7 @@ export function requestWords(r: OpenRequest): string {
       return {
         homes: t('Homes for three families'),
         stall: t('Set the market stall beside a path'),
-        purse: t('Collect the stall’s first purse'),
+        purse: t("Collect the stall's first purse"),
         buy: t('Buy ten Blocks'),
         pier: t('Make the pier one dock longer, then tap the hand over its fisher'),
       }[w.id];
