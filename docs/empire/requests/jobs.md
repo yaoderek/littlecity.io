@@ -6,6 +6,12 @@
   session, parent: ui.el, hud: ui.hud })` once there is a session and an interface, and disposes it
   when the session goes (leaving Empire in the page). `window.__lc.jobs` is the running jobs. Please
   keep both, or make the jobs in the session yourself with the same host.
+- **`src/app/main.ts` (session), again:** `startVoyage` hands the jobs' frame to `startSea` (the helm and
+  the jobs share one frame), and `createEmpireJobs` is given `track` for `empire_job_played`.
+- **`src/ui/guide.ts`, `src/ui/interface.ts` (interface):** `GuideHost.extra()`: a page put at the end of
+  the almanac each time it opens; in Empire it is the Fish page (`fishPage(host.empire)`).
+- **`src/life/town/chains/harvest.ts` (town):** `Field.drawAs` and `Field.drawKey`: while the player mows,
+  the squares near their eye are drawn by the job as stalks, and the chain draws stubble under them.
 - **`src/life/town/chains/harvest.ts` (town):** `Field.player`, and three exports for the harvest job:
   `holdField(board, field, on)` (the farmhands put their work down and the chain offers that field
   nothing while the player mows it), `mowRows(field, cell, rows, from)` (the player's swing writes the
@@ -48,3 +54,12 @@
 
 - The frame takes `session.holdCamera('job:<id>')` while a job runs and `holdCamera(null)` after, and
   runs each job's step from `session.onFrame`.
+
+## Done from others' requests
+
+- **Session: going home** (`Crowd.homeward`, `outdoors()` in `src/life/people/crowd.ts`): taken over. They
+  now run home (3.4 times their pace: a town over the whole island is all in within about 20 s, checked in
+  `crowd.test.ts`), and an errand given up that way tells its chain.
+- **Pieces: the cannon job** is registered with the jobs' frame; during a raid a hand over each gun in
+  reach starts it (`cannonTarget`), so no tap code is needed in the town.
+- **Interface: analytics** `empire_job_played {job, seconds, coins}` is sent as each job ends.
