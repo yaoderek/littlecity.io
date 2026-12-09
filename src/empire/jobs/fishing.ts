@@ -26,7 +26,8 @@ import { TIME } from '@/style/time';
 import type { EmpireStage, Job, JobContext } from '../api';
 import { ANGLE, createAngler, readyAgain, shadowLength, stepAngler, type Angler, type AnglerEvent, type AnglerWorld } from './angler';
 import { FLOAT_TIE, fishMesh, held, jobMeshes, stretch } from './art';
-import { catchName, chestCoins, isFish, lengthOf, specOf, THINS_AFTER, worthOf, type CatchKind, type FishKind, type Waters } from './catch';
+import { catchName, chestCoins, isFish, lengthOf, specOf, worthOf, type CatchKind, type FishKind, type Waters } from './catch';
+import { FISHING } from '../tuning';
 import type { FrameInput } from './input';
 import { recordFish } from './record';
 import { createJobSound, type JobSound } from './sound';
@@ -59,8 +60,13 @@ const norm = (a: readonly number[]): V3 => {
 };
 const DEG = Math.PI / 180;
 
-/** Fish landed today (a day of the town), per empire: the shoal thins after ten. */
+/** Fish landed today (a day of the town), per empire, where the ledger does not count them: the shoal thins after ten. */
 const today = new Map<string, { day: number; n: number }>();
+
+/** The ledger's own fishing (src/empire/empire.ts): records, pays and thins in one. */
+interface LedgerFishing {
+  landFish?(kind: string, cm: number, worth: number, at?: CellKey | null): number;
+}
 
 export interface FishingHost {
   stage: LifeStage;
@@ -100,6 +106,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
   let ring = 0;
   let tickAt = 0;
   let lastHint = '';
+  let thinSaid = false;
   let note: { text: string; until: number } | null = null;
   const m: Mat4 = new Array<number>(16).fill(0);
   let lastRod: V3[] = [];
@@ -284,18 +291,28 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
     let detail: string;
     if (isFish(kind)) {
       cm = lengthOf(kind, seed, n);
-      const key = e.state.id;
-      const d = day();
-      const c = today.get(key);
-      const count = c && c.day === d ? c.n : 0;
-      today.set(key, { day: d, n: count + 1 });
-      const thinned = count >= THINS_AFTER;
-      const coins = worthOf(kind, cm, thinned);
-      e.pay(coins, 'fish', pierCell);
-      e.jobDone('fishing', 1);
-      recordFish(e, kind, cm);
+      const worth = worthOf(kind, cm, false);
+      const ledger = e as EmpireStage & LedgerFishing;
+      let coins: number;
+      if (ledger.landFish) {
+        // The ledger records it, pays it (halved once the shoal thins) and counts it toward requests.
+        coins = ledger.landFish(kind, cm, worth, pierCell);
+      } else {
+        const key = e.state.id;
+        const d = day();
+        const c = today.get(key);
+        const count = c && c.day === d ? c.n : 0;
+        today.set(key, { day: d, n: count + 1 });
+        coins = worthOf(kind, cm, count >= FISHING.perDay);
+        e.pay(coins, 'fish', pierCell);
+        e.jobDone('fishing', 1);
+        recordFish(e, kind, cm);
+      }
       detail = t('{cm} cm · {coins} coins', { cm, coins });
-      if (count === THINS_AFTER) say(t('The shoal thins: fewer fish here today.'), 3);
+      if (coins < worth && !thinSaid) {
+        thinSaid = true;
+        say(t('The shoal thins: fewer fish here today.'), 3);
+      }
       sound?.note(Math.min(7, 2 + Math.round(specOf(kind).power * 5)), 1);
     } else if (kind === 'chest') {
       const coins = chestCoins(seed, n);
@@ -424,6 +441,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       float.setVisible(false);
       sound = createJobSound(seed);
       lastHint = '';
+      thinSaid = false;
       note = null;
       pose();
       return true;

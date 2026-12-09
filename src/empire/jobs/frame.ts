@@ -64,6 +64,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let locked = false;
   let forced: Partial<FrameInput> | null = null;
   let testHeld = false;
+  /** The empire the running job tells it is under way. */
+  let jobEmpire: EmpireStage | null = null;
   const gather = createInputGather();
 
   // ── the DOM ────────────────────────────────────────────────────────────
@@ -288,6 +290,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         return false;
       }
       host.session.holdCamera(`job:${id}`);
+      // No raid starts and the player cannot leave the region while a job runs (the ledger's).
+      (empire as EmpireStage & { jobOn?(on: boolean): void }).jobOn?.(true);
+      jobEmpire = empire;
       hud(true);
       layer.hidden = false;
       offFrame = host.session.onFrame(frame);
@@ -306,6 +311,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       } finally {
         view.setEyeCamera(null);
         host.session.holdCamera(null);
+        (jobEmpire as (EmpireStage & { jobOn?(on: boolean): void }) | null)?.jobOn?.(false);
+        jobEmpire = null;
         hud(false);
         layer.hidden = true;
         hintLine.hidden = true;

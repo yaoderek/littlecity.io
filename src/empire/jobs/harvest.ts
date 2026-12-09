@@ -24,7 +24,7 @@ import { FLOOR } from '@/style/ground';
 import type { EmpireStage, Job, JobContext } from '../api';
 import { held, jobMeshes, stretch } from './art';
 import type { FrameInput } from './input';
-import { createMower, squarePay, standingEdge, stepMower, swingPhase, type Mower } from './mower';
+import { createMower, SQUARE_PAY, squarePay, standingEdge, stepMower, swingPhase, type Mower } from './mower';
 import { paidThisYear, recordHarvest } from './record';
 import { createJobSound, type JobSound } from './sound';
 
@@ -353,14 +353,24 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     if (before < WHEAT_ROWS && now >= WHEAT_ROWS) {
       // The square is down: paid once a year for each square of the field.
       const fk = fieldKey([...cells]);
-      const coins = squarePay(!rough.has(at.cell), paidThisYear(e, fk), cells.size);
+      const clean = !rough.has(at.cell);
+      const ledger = e as EmpireStage & { mow?(field: string, coins: number, at?: CellKey | null): number };
+      let coins: number;
+      if (ledger.mow) {
+        // The ledger pays it unless the field has paid all its squares this year, and counts it toward requests.
+        coins = ledger.mow(fk, clean ? SQUARE_PAY.clean : SQUARE_PAY.rough, at.cell);
+      } else {
+        coins = squarePay(clean, paidThisYear(e, fk), cells.size);
+        if (coins > 0) {
+          e.pay(coins, 'harvest', at.cell);
+          recordHarvest(e, fk, 1);
+        }
+        e.jobDone('harvest', 1);
+      }
       if (coins > 0) {
-        e.pay(coins, 'harvest', at.cell);
-        recordHarvest(e, fk, 1);
         mown++;
-        sound?.note(coins === 3 ? 6 : 4, 0.8);
+        sound?.note(clean ? 6 : 4, 0.8);
       } else say(t('This field has paid for this year.'), 2.4);
-      e.jobDone('harvest', 1);
       rough.delete(at.cell);
       if (standing(f, [...cells]) === 0) say(t('The whole field is mown.'), 3);
     }

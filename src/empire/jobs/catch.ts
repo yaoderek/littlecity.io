@@ -7,6 +7,7 @@ import { PALETTE } from '@/style/palette';
 import { mixColor } from '@/parts/ground/kit';
 import type { Bounty } from '../api';
 import type { FishLook } from './art';
+import { FISHING } from '../tuning';
 
 export type FishKind = 'sprat' | 'herring' | 'mackerel' | 'plaice' | 'bream' | 'pollock' | 'gurnard' | 'bass' | 'eel' | 'cod' | 'dory' | 'halibut';
 export type Oddity = 'boot' | 'bottle' | 'chest';
@@ -142,18 +143,15 @@ export function lengthOf(kind: FishKind, seed: number, n: number): number {
   return Math.round(lo + (hi - lo) * Math.max(a, b) ** 1.4);
 }
 
-/** Coins for a fish: its kind's worth, a little more for a long one (to 40). Halved once the shoal thins. */
+/** Coins for a fish: its kind's worth, a little more for a long one (3 to 40). Halved once the shoal thins. */
 export function worthOf(kind: FishKind, cm: number, thinned: boolean): number {
   const f = specOf(kind);
   const k = (cm - f.cm[0]) / Math.max(1, f.cm[1] - f.cm[0]);
-  const coins = Math.min(40, Math.round(f.worth * (0.85 + 0.3 * k)));
-  return thinned ? Math.max(1, Math.round(coins / 2)) : coins;
+  const coins = Math.max(FISHING.worthMin, Math.min(FISHING.worthMax, Math.round(f.worth * (0.85 + 0.3 * k))));
+  return thinned ? Math.max(1, Math.round(coins * FISHING.thinned)) : coins;
 }
 
 /** Coins in an old chest (60 to 150). */
 export function chestCoins(seed: number, n: number): number {
-  return 60 + Math.round(rand(seed, 'chest', n) * 90);
+  return FISHING.chestMin + Math.round(rand(seed, 'chest', n) * (FISHING.chestMax - FISHING.chestMin));
 }
-
-/** Fish landed in one day of the town before the shoal thins (design 10). */
-export const THINS_AFTER = 10;
