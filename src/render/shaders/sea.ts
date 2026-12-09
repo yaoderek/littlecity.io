@@ -25,6 +25,7 @@ uniform vec4 uOffset;     // xyz: this drawing's region corner in render space (
 uniform vec4 uWindMap;    // the wind texture this drawing reads: its corner (x, z) and 1 / its size
 uniform vec4 uSlabInk;    // the slab's three ink ids, and its corner radius
 uniform vec4 uReveal;     // x: how much of the slab's sides is left (1 to 0), y: how far the sea has run out past the slab's edge, z: the sea's level
+out float vFront;         // columns behind the front of the water running out (the open sea while it is revealed)
 float seaHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float seaNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(seaHash(i), seaHash(i + vec2(1.0, 0.0)), f.x), mix(seaHash(i + vec2(0.0, 1.0)), seaHash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -37,24 +38,36 @@ float seaNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
  */
 export const SEA_VERTEX_MAIN = /* glsl */ `
 #ifdef SEA
+  vFront = 1e4;
   {
     float id0 = ink.x;
     bool slab = abs(id0 - uSlabInk.x) < 0.5 || abs(id0 - uSlabInk.y) < 0.5 || abs(id0 - uSlabInk.z) < 0.5;
     if (slab) {
-      if (uReveal.x <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      // (Only the focus has a lip to wash away: another region's slab is never drawn.)
+      if (uReveal.x <= 0.0 || uOffset.w >= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
       // The sides shrink up to the waterline as the sea comes in over them.
       p.y = mix(uReveal.z, p.y, uReveal.x);
     }
-    if (uOffset.w < -0.5) {
-      // The open sea: everything past the front of the water as it runs out is drawn back onto the front,
-      // a wandering line like the edge of a wash.
+    // The water as the sea first opens: the open sea, and a region's own water, are drawn only as far as
+    // the front of the water running out; past it every point is drawn back onto the front, a wandering
+    // line like the edge of a wash.
+    float patv = color.a * 255.0;
+    if (patv > 127.5) patv -= 128.0;
+    bool wet = (abs(patv - 11.0) < 0.5 || abs(patv - 40.0) < 0.5) && n.y > 0.9;
+    if (uReveal.y < 1e5 && (uOffset.w < -0.5 || (uOffset.w >= 0.0 && wet))) {
+      vec2 q = p.xz + (uOffset.w >= 0.0 ? uOffset.xz : vec2(0.0));
       float r = uSlabInk.w;
-      vec2 c = clamp(p.xz, vec2(r), vec2(48.0 - r));
-      vec2 away = p.xz - c;
-      float d = length(away) - r;
-      float ang = atan(away.y, away.x + 1e-4);
-      float front = uReveal.y + (seaNoise(vec2(ang * 2.6, 3.0)) - 0.5) * min(9.0, uReveal.y * 0.35) + (seaNoise(vec2(ang * 9.0, 7.0)) - 0.5) * min(2.0, uReveal.y * 0.1);
-      if (d > front) p.xz = c + normalize(away + 1e-6) * (max(front, 0.0) + r);
+      vec2 c = clamp(q, vec2(r), vec2(48.0 - r));
+      vec2 away = q - c;
+      vec2 fromMid = q - vec2(24.0);
+      // The slab's rounded square at first, rounding out into a wide pool as the water runs on.
+      float round = smoothstep(0.0, 60.0, uReveal.y);
+      float d = mix(length(away) - r, length(fromMid) - 24.0, round);
+      vec2 grad = normalize(mix(normalize(away + 1e-6), normalize(fromMid + 1e-6), round));
+      float ang = atan(fromMid.y, fromMid.x + 1e-4);
+      float front = uReveal.y + (seaNoise(vec2(ang * 2.6, 3.0)) - 0.5) * min(16.0, uReveal.y * 0.4) + (seaNoise(vec2(ang * 9.0, 7.0)) - 0.5) * min(3.0, uReveal.y * 0.12);
+      vFront = max(front - d, 0.0);
+      if (d > front) p.xz -= grad * (d - max(front, 0.0));
     } else if (uOffset.w > uReveal.y) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -74,9 +87,23 @@ uniform sampler2D tNames; // the chart's names: r, g the near names' ink and hal
 uniform float uFar;       // 0 the near names, to 1 the far ones (the view drawn right back)
 uniform sampler2D tInked; // the known sea, with a ragged edge (sea/chart.ts inkedMask): 1 inked, 0 mist
 uniform vec3 uMist;       // the mist's colour (linear): the paper's
+in float vFront;
+uniform vec4 uReveal;
+uniform vec4 uSlabInk;
 uniform float uIdSalt;    // added to the ink ids of this drawing's land and buildings (not its water), so the pen draws between neighbouring regions
 bool seaPaper = false;    // this fragment is the chart's paper: no ink id of its own
 bool seaWet = false;      // this fragment is the sea's surface: its ink id is the sea's everywhere
+
+// Turned lattices for the water's blooms and mist, so nothing of them lines up with the columns.
+const mat2 SEA_ROT_A = mat2(0.8, -0.6, 0.6, 0.8);
+const mat2 SEA_ROT_B = mat2(0.28, 0.96, -0.96, 0.28);
+const mat2 SEA_ROT_C = mat2(-0.71, 0.70, -0.70, -0.71);
+float seaChartOn(){ return uChart; }
+/** Watercolour blooms at three sizes on the sea's own positions: 0 to 1, soft. */
+float bloomAt(vec2 sea){
+  vec2 t = vec2(uTime * 0.02, uTime * 0.011);
+  return n2(SEA_ROT_A * sea * 0.022 + t) * 0.5 + n2(SEA_ROT_B * sea * 0.061 + 5.3 - t) * 0.32 + n2(SEA_ROT_C * sea * 0.17 + 2.1) * 0.18;
+}
 
 // Value noise that repeats every P cells of its lattice: the water's marks repeat every 240 columns of
 // the sea, a whole number of regions, so they run on unbroken from region to region whichever region
@@ -115,15 +142,20 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   float inRiver = smoothstep(0.55, 0.95, riv);
   float fan = riv * (1.0 - inRiver);
   vec3 c = uSea;
-  float m = n2p(wxz * 0.3 + vec2(uTime * 0.03, 0.0), 72.0);
-  c = mix(c, uSeaDeep, smoothstep(0.5, 0.8, m) * 0.45);
+  // Watercolour blooms: three sizes of soft patch, each on its own turned lattice, laid on the sea's own
+  // positions (so they neither line up with columns or regions nor move when the focus does).
+  float bloom = bloomAt(sea);
+  c = mix(c, uSeaDeep, smoothstep(0.38, 0.86, bloom) * 0.42);
+  c = mix(c, uShallow, smoothstep(0.62, 0.95, n2(SEA_ROT_B * sea * 0.06 + 11.0 - uTime * vec2(0.004, 0.0))) * 0.16);
   // The channels: the outer three columns of every region, deep water, a shade deeper, the edge wandering.
   vec2 rq = mod(wxz, 48.0);
   vec2 rd = min(rq, 48.0 - rq);
   float dch = min(rd.x, rd.y);
-  float chan = 1.0 - smoothstep(2.2, 3.8, dch + (n2p(wxz * 0.25, 60.0) - 0.5) * 1.6 + (n2p(wxz * 0.05, 12.0) - 0.5) * 2.0);
+  // The channels: deeper toward the middle of each, over a breadth of some ten columns that wanders, so
+  // a player senses deep water between the islands rather than sees a band.
+  float chan = 1.0 - smoothstep(0.0, 11.0, dch + (n2(SEA_ROT_A * sea * 0.03) - 0.5) * 9.0);
   // (Fainter drawn back: from far off a deeper band round every region would draw the lattice.)
-  c = mix(c, uSeaDeep, chan * 0.3 * mix(0.35, 1.0, fade(0.35)) * (1.0 - inRiver));
+  c = mix(c, uSeaDeep, chan * chan * 0.2 * (1.0 - inRiver));
   c = mix(c, uSeaDeep * vec3(0.66, 0.9, 0.76), inRiver * 0.85);
   float sd = vEdge + (n2p(wxz * 2.3 + uTime * 0.05, 552.0) - 0.5) * 0.09;
   float sd2 = vEdge + (n2p(wxz * 0.8 + 4.0, 192.0) - 0.5) * 0.6 + (n2p(wxz * 3.1, 744.0) - 0.5) * 0.1;
@@ -177,11 +209,43 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   // (Nothing stands in a channel; there each region's grounding picture runs out at its own edge, and
   // the two would draw a band where they meet.)
   c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd) * smoothstep(1.5, 2.6, dch));
-  // Regions not inked lie in mist: the water pales into the paper, in slow drifting banks.
+  // Regions not inked lie under a bank of sea mist standing on the water: thin at its near edge (the
+  // water still reads under it), thickening as it goes, in slow drifting banks, its edge clouded in pencil.
   {
-    float inked = texture(tInked, (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0).r;
-    float bank = 0.75 + 0.25 * n2p(wxz * 0.06 + vec2(uTime * 0.01, 0.0), 14.4);
-    c = mix(c, uMist, (1.0 - inked) * bank);
+    float unknown = 1.0 - texture(tInked, (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0).r;
+    float drift = n2(SEA_ROT_A * sea * 0.03 + vec2(uTime * 0.012, 0.0)) * 0.6 + n2(SEA_ROT_B * sea * 0.09 - vec2(0.0, uTime * 0.02)) * 0.4;
+    float dens = smoothstep(0.08, 1.0, unknown + (drift - 0.5) * 0.35);
+    c = mix(c, uMist * vec3(0.96, 0.975, 1.0), clamp(dens * (0.62 + 0.3 * drift), 0.0, 0.88));
+    // The cloud's edge: a pencilled line of bumps where the mist begins.
+    float bumps = 0.05 * abs(sin(dot(sea, vec2(0.21, 0.13)) + 2.0 * n2(sea * 0.05))) + 0.04 * abs(sin(dot(sea, vec2(-0.11, 0.27))));
+    float e = unknown + (drift - 0.5) * 0.18 - bumps;
+    float fwE = max(fwidth(e), 1e-4);
+#ifndef PERSP
+    pen = max(pen, (1.0 - smoothstep(0.6, 1.6, abs(e - 0.2) / fwE)) * 0.4 * (0.55 + 0.45 * n2(sea * 0.4)) * (1.0 - seaChartOn()));
+#endif
+  }
+  // The water running out over the paper as the sea first opens: a dark wet line at its front, a
+  // ruffle of foam just behind it.
+  if (uReveal.y < 1e5 && uOffset.w != -0.25) {
+    // Worked out here, not interpolated: the sea's big far triangles would smear it.
+    vec2 q = vW.xz + (uOffset.w >= 0.0 ? uOffset.xz : vec2(0.0));
+    float r = uSlabInk.w;
+    vec2 away = q - clamp(q, vec2(r), vec2(48.0 - r));
+    vec2 fromMid = q - vec2(24.0);
+    float round = smoothstep(0.0, 60.0, uReveal.y);
+    float d = mix(length(away) - r, length(fromMid) - 24.0, round);
+    float ang = atan(fromMid.y, fromMid.x + 1e-4);
+    float front = uReveal.y + (n2(vec2(ang * 2.6, 3.0)) - 0.5) * min(16.0, uReveal.y * 0.4) + (n2(vec2(ang * 9.0, 7.0)) - 0.5) * min(3.0, uReveal.y * 0.12);
+    float f = front - d + (n2(sea * 0.7) - 0.5) * 0.25;
+    if (f < 0.0) {
+      // Not reached yet: still the paper.
+      seaPaper = true;
+      pen = 0.0;
+      return uMist;
+    }
+    c = mix(c, uSeaDeep * vec3(0.78, 0.86, 0.95), 1.0 - smoothstep(0.15, 0.7, f));
+    c = mix(c, uFoam, (1.0 - smoothstep(0.0, 0.6, abs(f - 1.2))) * 0.75 * (0.6 + 0.4 * n2(sea * 2.1 + uTime)));
+    pen = max(pen, (1.0 - smoothstep(0.0, 0.3, f)) * 0.65);
   }
   // The chart: drawn back far enough, the sea is the sheet of paper it was, inked as a sea chart.
   if (uChart > 0.0) {

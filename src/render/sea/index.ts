@@ -30,11 +30,14 @@ import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
 import { createChartPainter, inkedMask, MASK_TEXELS, type ChartPainter } from './chart';
-import { createFleet, type Fleet } from './fleet';
+import { createFleet, MIST_BANK, type Fleet } from './fleet';
+import { CHART_COLS, CHART_MARGIN } from './chart-space';
+import { rand } from '@/core/rand';
 import { createSeaPlane, type SeaPlane } from './plane';
 import { BUDGET_DESKTOP, BUDGET_PHONE, chartAmount, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab, seaBounds } from './plan';
 import { RegionDrawing, type FullDrawing, type RegionKit } from './region';
 import { createRegionStage, type RegionStage } from './stage';
+import { ROSE_PX, roseMesh } from './rose';
 
 /** Which of the page's materials a twin is made from. */
 export type SeaMaterialKind = 'surface' | 'bare' | 'movers' | 'overlay';
@@ -68,7 +71,7 @@ export interface SeaHost {
   /** The orbit camera's ray under a canvas point, or the eye's while it draws. */
   rayAt(x: number, y: number): { origin: Vec3; dir: Vec3 };
   /** The orbit camera's zoom and the canvas's aspect, as shown now. */
-  zoom(): { zoom: number; aspect: number; height: number; target: readonly [number, number, number] };
+  zoom(): { zoom: number; aspect: number; width: number; height: number; target: readonly [number, number, number] };
   /** The eye's position while the eye draws. */
   eye(): Vec3 | null;
   /** The sea was opened (its shaders are built first: the promise says when) or closed. */
@@ -133,10 +136,24 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let painter: { p: ChartPainter; tex: THREE.CanvasTexture; names: THREE.CanvasTexture } | null = null;
   /** The known sea with its ragged edge (chart.ts inkedMask): the mist on the water and the chart's wash. */
   let mask: Float32Array | null = null;
+  /** Where banks of mist stand along the edge of the known sea (sea positions), and those shown now. */
+  let banks: [number, number][] = [];
+  let banksShown = '';
+  /** The known sea's mask at a render-space point: 1 known, 0 deep in the mist. */
+  const knownAt = (x: number, z: number): number => {
+    if (!mask) return 1;
+    const n = MASK_TEXELS;
+    const i = Math.round(((x - origin[0] + CHART_MARGIN) / CHART_COLS) * n - 0.5), j = Math.round(((z - origin[1] + CHART_MARGIN) / CHART_COLS) * n - 0.5);
+    return i < 0 || j < 0 || i >= n || j >= n ? 0 : mask[j * n + i]!;
+  };
   /** The grounds of every region the view has been given, for the chart's coastlines. */
   const terrains = new Map<RegionId, Terrain>();
   let plane: SeaPlane | null = null;
   let fleet: Fleet | null = null;
+  /** The compass rose, on the page (./rose.ts): its pool and slot, made the first time the chart shows. */
+  let rose: { pool: PoolMesh; slot: number; materials: THREE.RawShaderMaterial[] } | null = null;
+  let safe = { top: 110, right: 24, bottom: 120, left: 24 };
+  let roseOn = false;
   let vessels: readonly Vessel[] = [];
   let floating: readonly Floating[] = [];
   let lastTriangles = 0;
@@ -177,7 +194,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     // The sea's own uniforms, on the page's shared record: the focus's and the open sea's materials read
     // them from there, each region's from a copy with its own offset and grounding.
     Object.assign(u, {
-      uOffset: { value: new THREE.Vector4(0, 0, 0, 0) },
+      // (w −0.25: the focus, always shown and never inked in by the reveal; −1 is the open sea, 0 and up a region.)
+      uOffset: { value: new THREE.Vector4(0, 0, 0, -0.25) },
       uWindMap: { value: new THREE.Vector4(-8, -8, 1 / 64, 0) },
       uSlabInk: { value: new THREE.Vector4(a, b, c, TERRAIN.slabRadius) },
       uReveal: { value: new THREE.Vector4(0, 1e6, SEA_Y, 0) },
@@ -338,6 +356,17 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   const updateInked = (): void => {
     const m = make();
     mask = inkedMask((id) => !inked || inked.has(id));
+    // Banks of mist along its edge, a few columns into the mist, every twenty columns or so.
+    banks = [];
+    const n = MASK_TEXELS, cols = CHART_COLS / n;
+    for (let j = 1; j < n - 1; j += 2) {
+      for (let i = 1; i < n - 1; i += 2) {
+        const v = mask[j * n + i]!;
+        if (v < 0.2 || v > 0.5 || rand(j, i, 'bank') < 0.45) continue;
+        banks.push([(i + 0.5 + (rand(i, j, 'bx') - 0.5)) * cols - CHART_MARGIN, (j + 0.5 + (rand(i, j, 'bz') - 0.5)) * cols - CHART_MARGIN]);
+      }
+    }
+    banksShown = '';
     for (let i = 0; i < mask.length; i++) {
       const v = Math.round(mask[i]! * 255);
       m.inkedData[i * 4] = m.inkedData[i * 4 + 1] = m.inkedData[i * 4 + 2] = v;
@@ -425,7 +454,42 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         fleet.setVessels(vessels);
         fleet.setFloating(floating);
       }
-      fleet.frame(seconds, chartNow, z.zoom);
+      // The banks of mist near the camera stand on the water as floating fog (the fleet draws them).
+      if (frames % 20 === 1) {
+        const cx = (host.eye()?.[0] ?? z.target[0]) - origin[0], cz = (host.eye()?.[2] ?? z.target[2]) - origin[1];
+        const near = banks.map((b, i) => [i, Math.hypot(b[0] - cx, b[1] - cz)] as const).filter(([, d]) => d < 420).sort((a, b) => a[1] - b[1]).slice(0, 70);
+        const key = near.map(([i]) => i).join(',');
+        if (key !== banksShown) {
+          banksShown = key;
+          fleet.setFloating([...floating, ...near.map(([i]): Floating => ({ id: MIST_BANK + i, kind: 'fog', x: banks[i]![0] + origin[0], z: banks[i]![1] + origin[1] }))]);
+        }
+      }
+      // Hidden: whatever is in the mist, and while the sea is first opening, whatever the water has not reached.
+      const front = ru.y;
+      fleet.frame(seconds, chartNow, z.zoom, (x, zz) => knownAt(x, zz) < 0.45 || Math.max(Math.abs(x - 24), Math.abs(zz - 24)) - 24 > front);
+      // The rose: inside the safe area's lower left corner, the same size on the page at every zoom.
+      if (chartNow > 0.35 && !host.eye()) {
+        if (!rose) {
+          const materials = [host.twin('movers', false), host.twin('overlay', false)];
+          const pool = host.pool(materials[0]!, materials[1]!, false);
+          const slot = host.slots.alloc(true);
+          pool.pool.put('rose', 0, roseMesh(), slot);
+          rose = { pool, slot, materials };
+        }
+        const pxPerCol = (z.height * z.zoom) / 48;
+        const sx = safe.left + ROSE_PX * 1.35, sy = z.height - safe.bottom - ROSE_PX * 1.35;
+        const ray = host.rayAt(sx, sy);
+        const t = (SEA_Y + 0.03 - ray.origin[1]) / Math.min(-1e-4, ray.dir[1]);
+        const s = (ROSE_PX / pxPerCol) * Math.min(1, chartNow * 1.6);
+        host.slots.setMatrix(rose.slot, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, ray.origin[0] + ray.dir[0] * t, SEA_Y + 0.03, ray.origin[2] + ray.dir[2] * t, 1]);
+        host.slots.setVisible(rose.slot, true);
+        rose.pool.sync();
+        roseOn = true;
+      } else if (rose) {
+        host.slots.setVisible(rose.slot, false);
+        rose.pool.mesh.visible = false;
+        roseOn = false;
+      }
       // Regions: what the budgets allow, nearest first; then work on them within the time given.
       const asks = [...regions.values()].map((r) => ({ id: r.id, offset: r.input.offset, cost: r.costs(), hidden: inked !== null && !inked.has(r.id), shown: r.shown }));
       const plan = planDetail(asks, host.phone ? BUDGET_PHONE : BUDGET_DESKTOP, host.rough(), chartNow > 0.3);
@@ -483,6 +547,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
       plane?.show(on);
       fleet?.show(on);
+      if (rose) rose.pool.mesh.visible = on && roseOn;
     },
     dress() {
       const { fly, bare } = host.wearing();
@@ -510,6 +575,10 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       for (const r of [...regions.values()]) dropRegion(r);
       plane?.dispose();
       fleet?.dispose();
+      if (rose) {
+        rose.pool.dispose();
+        for (const m of rose.materials) m.dispose();
+      }
       if (made) {
         made.wideWind.dispose();
         made.inkedTex.dispose();
@@ -571,6 +640,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       const [dx, dz] = delta;
       origin = [origin[0] - dx, origin[1] - dz];
       host.shift(-dx, -dz);
+      banksShown = '';
       // The region now at the origin is kept aside for setTown to adopt; everything else moves.
       if (adopting) dropRegionDrawing(adopting);
       adopting = null;
@@ -644,6 +714,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     },
     setFloating(f) {
       floating = f;
+      banksShown = '';
       fleet?.setFloating(f);
     },
     setInked(set) {
@@ -661,6 +732,9 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         u.tChart!.value = painter.tex;
         u.tNames!.value = painter.names;
       }
+    },
+    setSafeArea(insets) {
+      safe = { ...insets };
     },
     get charting() {
       return isOpen && chartNow >= 0.5;

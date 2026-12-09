@@ -533,6 +533,11 @@ export interface SeaView {
   readonly charting: boolean;
   /** The region and local column under a point of the canvas (CSS pixels) on the sea's surface or the land; null off the sea. */
   pick(x: number, y: number): { region: RegionId; x: number; z: number } | null;
+  /**
+   * Added by seaview: how far in from each edge of the canvas (CSS pixels) the interface leaves the picture
+   * clear; the chart's furniture keeps inside it. Default: 110 at the top and 120 at the bottom, 24 at the sides.
+   */
+  setSafeArea?(insets: { top: number; right: number; bottom: number; left: number }): void;
 }
 
 // ───────────────────────────── the Ledger's product and the Session's feed ──

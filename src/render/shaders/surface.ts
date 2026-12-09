@@ -1006,6 +1006,14 @@ void main(){
     col = mix(col, uInk, clamp(pen * uPencil, 0.0, 1.0));
   }
 
+#ifdef SEA
+  // A region the opening sea has just reached inks itself in: pencil first, then its colours.
+  if (uOffset.w >= 0.0 && uReveal.y < 1e5 && !seaWet) {
+    float k = clamp((uReveal.y - uOffset.w) / 34.0, 0.0, 1.0);
+    vec3 pencil = mix(uMist, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * 0.92, 0.22);
+    col = mix(pencil, col, smoothstep(0.3, 1.0, k));
+  }
+#endif
   oColor = vec4(toSrgb(col), glow);
   oId = vec4(normalize(vVN).xy * 0.5 + 0.5, vId);
 #ifdef SEA

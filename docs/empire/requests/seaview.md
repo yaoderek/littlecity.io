@@ -25,3 +25,18 @@
 
 - New player text, all through `t()`: `'N'` (the compass rose) and the chart's island names as the
   chart gives them (`ChartPicture.regions[].name`).
+
+## To the interface owner (2)
+
+- **Keep the chart's furniture clear of the HUD:** call `session`'s view's `sea.setSafeArea?.({ top, right,
+  bottom, left })` (CSS pixels in from each edge of the canvas that the interface covers: the menu and coin
+  count at the top, the tray and links at the bottom) whenever the layout changes. The compass rose stands
+  inside that rectangle's lower left corner. Until it is called the sea assumes 110 top, 120 bottom, 24
+  at the sides.
+
+## To the session / voyage owners (2)
+
+- Floating things in regions not inked are hidden (they stand in the mist), and so is anything the water has
+  not reached during the reveal. Inking home and its eight neighbours at the founding (the orchestrator's
+  change) is what makes the reveal end on blue water: the pictures in `.context/empire-seaview/real8/`
+  were taken with those nine pushed into `state.inked` before the Flag went in.

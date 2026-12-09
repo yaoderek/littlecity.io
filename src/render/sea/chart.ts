@@ -107,64 +107,6 @@ export function inkedMask(inked: (id: RegionId) => boolean, seed = 0x5ea): Float
   return out;
 }
 
-/** A compass rose of sixteen points, inked, with a red heart and a lettered north; and its rhumb lines across the sea. */
-function compassRose(g: Ctx, cx: number, cy: number, r: number, reach: number): void {
-  g.save();
-  g.translate(cx, cy);
-  g.strokeStyle = rgba(PALETTE.ink, 0.16);
-  g.lineWidth = Math.max(1, r * 0.006);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    g.beginPath();
-    g.moveTo(Math.cos(a) * r * 1.02, Math.sin(a) * r * 1.02);
-    g.lineTo(Math.cos(a) * reach, Math.sin(a) * reach);
-    g.stroke();
-  }
-  g.strokeStyle = PALETTE.ink;
-  for (const [rr, w] of [[r, 1], [r * 0.82, 0.6]] as const) {
-    g.beginPath();
-    g.arc(0, 0, rr, 0, Math.PI * 2);
-    g.lineWidth = r * 0.012 * w;
-    g.stroke();
-  }
-  g.lineWidth = r * 0.008;
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * Math.PI * 2;
-    g.beginPath();
-    g.moveTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82);
-    g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    g.stroke();
-  }
-  const point = (a: number, len: number, w: number, dark: boolean, side: number): void => {
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(Math.sin(a) * len, -Math.cos(a) * len);
-    g.lineTo(Math.sin(a + (side * Math.PI) / 2) * w, -Math.cos(a + (side * Math.PI) / 2) * w);
-    g.closePath();
-    g.fillStyle = dark ? PALETTE.ink : PALETTE.paper;
-    g.fill();
-    g.lineWidth = r * 0.01;
-    g.stroke();
-  };
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const len = i % 4 === 0 ? r * 0.98 : i % 2 === 0 ? r * 0.66 : r * 0.42;
-    const w = i % 4 === 0 ? r * 0.12 : r * 0.07;
-    point(a, len, w, true, 1);
-    point(a, len, w, false, -1);
-  }
-  g.fillStyle = PALETTE.red;
-  g.beginPath();
-  g.arc(0, 0, r * 0.05, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = PALETTE.ink;
-  g.font = `italic 600 ${Math.round(r * 0.24)}px Georgia, 'Times New Roman', serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'alphabetic';
-  g.fillText(t('N'), 0, -r * 1.06);
-  g.restore();
-}
-
 /** A sea serpent in ink: humps breaking the water, a crested head, a curling tail (about 230 × 70 at s = 1). */
 function serpent(g: Ctx, cx: number, cy: number, s: number, flip: boolean): void {
   g.save();
@@ -381,9 +323,7 @@ export function createChartPainter(phone: boolean): ChartPainter {
           g.stroke();
         }
       }
-      // ── the compass rose and its rhumb lines (in the sea, toward a corner)
-      const rose: [number, number] = [px(SEA * 0.79), px(SEA * 0.8)];
-      compassRose(g, rose[0], rose[1], REGION * k * 1.1, SEA * k * 0.9);
+      // (The compass rose and its rhumb lines are drawn on the page, clear of the interface: ./rose.ts.)
       // ── islands: shallows, coast in ink, land washed green on a sandy rim; skerries as rock marks
       const land = new Map<RegionId, [number, number][]>();
       for (const r of chart.regions) if (r.inked) land.set(r.id, r.bounty === 'skerry' ? [] : landOf(terrains.get(r.id), r.id * 7919 + 17));
@@ -471,8 +411,17 @@ export function createChartPainter(phone: boolean): ChartPainter {
       g.lineWidth = Math.max(1, k * 0.25);
       g.strokeRect(px(-8), px(-8), SEA * k + 16 * k, SEA * k + 16 * k);
       const ss = (CHART_MARGIN * k) / 150;
-      serpent(g, px(SEA * 0.22), px(-CHART_MARGIN * 0.42), ss, false);
-      serpent(g, px(SEA * 0.7), px(SEA + CHART_MARGIN * 0.62), ss, true);
+      // Halfway down the sides, away from the corners where the interface sits.
+      g.save();
+      g.translate(px(-CHART_MARGIN * 0.5), px(SEA * 0.42));
+      g.rotate(-Math.PI / 2);
+      serpent(g, 0, 0, ss, false);
+      g.restore();
+      g.save();
+      g.translate(px(SEA + CHART_MARGIN * 0.5), px(SEA * 0.6));
+      g.rotate(Math.PI / 2);
+      serpent(g, 0, 0, ss, true);
+      g.restore();
       // The outermost texels stay bare (the chart is read clamped beyond its edge).
       g.clearRect(0, 0, size, 2);
       g.clearRect(0, size - 2, size, 2);

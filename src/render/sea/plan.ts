@@ -155,8 +155,9 @@ export function rayOnSea(origin: Vec3, dir: Vec3, heightAt: (x: number, z: numbe
 export function revealFront(s: number, total: number): number {
   if (total <= 0) return Infinity;
   const t = Math.min(1, Math.max(0, s / total));
-  // Slow at first, over the slab's own edge, then running away to the horizon.
-  return t >= 1 ? Infinity : 700 * t ** 2.2;
+  // Over the slab's edge and out to the neighbours in the first second or so, on to the second ring,
+  // then running away to the horizon.
+  return t >= 1 ? Infinity : 220 * t ** 1.6 + 480 * t ** 5;
 }
 
 /** How much of the slab's sides is left at that moment: gone in the first third of the reveal. */

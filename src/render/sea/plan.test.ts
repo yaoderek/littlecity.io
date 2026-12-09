@@ -131,7 +131,7 @@ describe('the sea view: places', () => {
     expect(revealSlab(0, 4)).toBe(1);
     expect(revealSlab(4, 4)).toBe(0);
     expect(revealFront(0.4, 4)).toBeLessThan(10);
-    expect(revealFront(3, 4)).toBeGreaterThan(300);
+    expect(revealFront(3, 4)).toBeGreaterThan(200);
     expect(revealFront(4, 4)).toBe(Infinity);
     expect(revealFront(1, 0)).toBe(Infinity);
     expect(revealDistance([REGION, 0])).toBeLessThan(revealDistance([REGION * 2, REGION]));
