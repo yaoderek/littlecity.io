@@ -26,7 +26,7 @@ import { attachEmpire } from '../stage';
 import type { EmpireAsk } from './mode';
 import { createAwake } from './awake';
 import { freeBuildCopy } from './copy';
-import { createEmpire, grantRank, newEmpireState, openEmpireStore } from './ledger';
+import { createEmpire, grantRank, newEmpireState, openEmpireStore, readOnly as isReadOnly } from './ledger';
 import { createRegions, regionNow } from './regions';
 import { createSaver } from './saver';
 
@@ -76,7 +76,7 @@ export async function bootEmpire(ask: EmpireAsk, now: number, deps: { store?: Em
     } catch (e) {
       console.error('empire: the store could not be read', e);
     }
-    if (state && state.v > 1) readOnly = true;
+    if (state && isReadOnly(state)) readOnly = true;
   }
   const savedAt = state ? state.updated : null;
   if (!state) {
