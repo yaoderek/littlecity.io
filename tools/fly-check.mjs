@@ -1,4 +1,4 @@
-/* global performance, requestAnimationFrame */
+/* global performance, requestAnimationFrame, Image */
 // Fly mode in Empire, flown hard (design 8.5): every way in, across the sea and out, with real keys and
 // mouse in a headless browser, checked every half second. Prints each failure and a count; exits 1 on any.
 //
