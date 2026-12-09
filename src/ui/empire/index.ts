@@ -129,9 +129,12 @@ export function createEmpireUi(o: {
       counts.paint();
     }),
     stage.on('stock', () => {
-      // The settlers' crates have opened: a House in hand, for the first request (homes).
-      if (tray && !tray.state.idle && tray.state.item === 'flag' && stage.gate.left('blocks') > 0 && stage.gate.left('flag') === 0) tray.select('house');
+      // The settlers' crates have opened: a House in hand, for the first request (homes). Only on an island
+      // that is the player's: on one that is not, the Flag is the one thing to hold, none left or not (a House
+      // held there is on no button, and a plain scroll set its length instead of zooming).
+      if (tray && !tray.state.idle && tray.state.item === 'flag' && stage.settled && stage.gate.left('blocks') > 0 && stage.gate.left('flag') === 0) tray.select('house');
       tray?.refresh();
+      putDownHidden();
       counts.paint();
       fitRow();
     }),
@@ -171,6 +174,7 @@ export function createEmpireUi(o: {
         hud.line(null);
         flagHint = false;
       }
+      putDownHidden();
       counts.paint();
       fitRow();
       return;
@@ -186,6 +190,10 @@ export function createEmpireUi(o: {
     if (region === HOME || !root) return;
     const id = region;
     islandName(root, islandNameOf(id), () => api.rename(id));
+  };
+  /** A piece in hand whose button is not on the tray (it is not on this island's tray) is put down. */
+  const putDownHidden = (): void => {
+    if (tray && !tray.state.idle && counts.shows && !counts.shows(tray.state.item)) tray.setIdle(true);
   };
   /** An island's name: the player's, or the chart's. */
   const islandNameOf = (id: number): string => stage.state.regions[id]?.name ?? t(stage.chart.regions[id]?.name ?? '');
