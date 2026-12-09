@@ -236,6 +236,7 @@ export function startSea(host: SeaUiHost): SeaUi {
   ];
 
   // ── fly mode over the whole inked sea (design 8.5) ──────────────────────
+  let flyAt = session.empire.state.at;
   const flySea: FlySea = {
     box() {
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -249,16 +250,23 @@ export function startSea(host: SeaUiHost): SeaUi {
       return { lo: [x0, SEA_Y + 0.16, z0], hi: [x1, 40, z1] };
     },
     follow(eye) {
-      const p = session.toSea(eye[0], eye[2]);
-      const id = seaRegionAt(p);
-      const at = session.empire.state.at;
-      if (id === null || id === at || !session.empire.mayLeave()) return null;
-      const c = cornerOf(id);
-      const lx = p.sx - c.sx, lz = p.sz - c.sz;
-      if (lx < CHANNEL || lz < CHANNEL || lx > REGION - CHANNEL || lz > REGION - CHANNEL) return null;
-      const was = cornerOf(at);
-      if (!session.focus(id)) return null;
-      return [c.sx - was.sx, c.sz - was.sz];
+      // The focus may have moved by anybody's hand (the session follows the eye too): fly mode shifts by
+      // whatever it moved since the last frame.
+      const was = flyAt;
+      let at = session.empire.state.at;
+      if (at === was) {
+        const p = session.toSea(eye[0], eye[2]);
+        const id = seaRegionAt(p);
+        if (id !== null && id !== at && session.empire.mayLeave()) {
+          const c = cornerOf(id);
+          const lx = p.sx - c.sx, lz = p.sz - c.sz;
+          if (lx >= CHANNEL && lz >= CHANNEL && lx <= REGION - CHANNEL && lz <= REGION - CHANNEL && session.focus(id)) at = session.empire.state.at;
+        }
+      }
+      flyAt = at;
+      if (at === was) return null;
+      const a = cornerOf(was), b = cornerOf(at);
+      return [b.sx - a.sx, b.sz - a.sz];
     },
   };
   host.fly?.setSea(flySea);
@@ -382,6 +390,7 @@ export function startSea(host: SeaUiHost): SeaUi {
       feedChart();
     }
     voyage.frame(dt);
+    if (host.fly?.phase !== 'flying') flyAt = session.empire.state.at;
     const vessels = voyage.vessels().filter((v) => Math.abs(v.x - 24) < 150 && Math.abs(v.z - 24) < 150);
     painter.draw(vessels, voyage.wind(), dt);
     seaView?.setFloating(voyage.floating());
