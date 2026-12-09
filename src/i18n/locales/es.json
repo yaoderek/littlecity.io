@@ -195,6 +195,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "Nivelar lleva el terreno a la altura donde pulsas: arrastra desde ahí por el terreno",
   "some of the ground cannot move: something on it would be in the way": "parte del terreno no se puede mover: algo que hay encima estorbaría",
   "the ground cannot move here": "aquí el terreno no se puede mover",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Coloca cuatro o más casillas de Jardín en un solo grupo, a dos casillas o menos de un Molino.",
   "Tap a house's wall to make it bigger": "Toca la pared de una casa para agrandarla",
   "Click a house's wall to make it bigger": "Haz clic en la pared de una casa para agrandarla",
   "A market stall": "Un puesto de mercado",
@@ -259,6 +260,10 @@
   "Away {n} hours": {
     "one": "{n} hora fuera",
     "other": "{n} horas fuera"
+  },
+  "Away {n} days": {
+    "one": "{n} día fuera",
+    "other": "{n} días fuera"
   },
   "{away}: {n} coins waiting": {
     "one": "{away}: te espera {n} moneda",
@@ -552,6 +557,8 @@
   "Flag: plant it to make an island yours": "Bandera: plántala para que una isla sea tuya",
   "Path": "Camino",
   "Plaza": "Plaza",
+  "Pitch": "Cancha",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Cancha para jugar: su forma decide qué cancha es. El trigo crece en casillas de Jardín junto a un Molino.",
   "Field": "Campo",
   "Playing field: its shape makes the court, and people come to play": "Campo de juego: su forma decide la cancha, y la gente viene a jugar",
   "Fence": "Valla",

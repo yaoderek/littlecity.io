@@ -139,7 +139,14 @@ function newer(a: Row | null, b: Row | null): Row | null {
  * browser that keeps nothing). Never rejects.
  */
 export async function openEmpireStore(deps: { indexedDB?: IDBFactory | null; storage?: Storage | null } = {}): Promise<EmpireStore & { lasting: boolean }> {
-  const idb = deps.indexedDB !== undefined ? deps.indexedDB : typeof indexedDB !== 'undefined' ? indexedDB : null;
+  // Where storage is blocked, merely reading `window.indexedDB` throws (as `localStorage` does): it must not
+  // reject the store (the empire then booted with no store at all, and nothing said it would not be kept).
+  let idb: IDBFactory | null;
+  try {
+    idb = deps.indexedDB !== undefined ? deps.indexedDB : typeof indexedDB !== 'undefined' ? indexedDB : null;
+  } catch {
+    idb = null;
+  }
   let storage: Storage | null;
   try {
     storage = deps.storage !== undefined ? deps.storage : typeof localStorage !== 'undefined' ? localStorage : null;

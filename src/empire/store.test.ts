@@ -8,7 +8,7 @@ import type { World } from '@/core/world';
 import { packRuin } from '@/world/damage';
 import { emptyWorld } from '@/world/world';
 import { loadWorld, saveWorld } from './codec';
-import { newEmpireState, STATE_VERSION } from './state';
+import { migrate, newEmpireState, STATE_VERSION } from './state';
 import { EMPIRE_DB, EMPIRE_DB_STORE, loadPrevious, openEmpireStore, readOnly, storageKey } from './store';
 
 // ── a small IndexedDB: one database, object stores keyed by a keyPath, requests that answer on a microtask ──
@@ -230,6 +230,32 @@ describe('the store', () => {
     expect(b.lasting).toBe(false);
     expect(await b.save(newEmpireState(2, T0, 'd'))).toBe(true);
     expect((await b.load('d'))?.id).toBe('d');
+  });
+
+  test('where merely reading indexedDB throws (storage blocked), the store still opens, in memory', async () => {
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get: () => { throw new Error('SecurityError'); } });
+    try {
+      const s = await openEmpireStore({ storage: null });
+      expect(s.lasting).toBe(false);
+      expect(await s.save(newEmpireState(2, T0, 'e'))).toBe(true);
+    } finally {
+      delete (globalThis as { indexedDB?: unknown }).indexedDB;
+    }
+  });
+
+  test('a hand-edited record opens with its impossible values put right', () => {
+    const good = newEmpireState(3, T0, 'f');
+    const bad = { ...JSON.parse(JSON.stringify(good)), coins: 'lots', at: 99999, ships: null, rank: 42, owned: { ...good.owned, blocks: -5, flag: 'x' }, regions: { ...good.regions, '-4': {}, nope: {} } };
+    const m = migrate(bad)!;
+    expect(m.coins).toBe(good.coins);
+    expect(m.at).toBe(good.at);
+    expect(m.ships).toEqual([]);
+    expect(m.rank).toBe(0);
+    expect(m.owned.blocks).toBe(0);
+    expect(m.owned.flag).toBe(0);
+    expect(Object.keys(m.regions).every((k) => Number(k) >= 0)).toBe(true);
+    // A good record is untouched.
+    expect(migrate(JSON.parse(JSON.stringify(good)))).toEqual({ ...good, raids: { ...good.raids }, lightning: { ...good.lightning } });
   });
 
   test('never writes a Free build key', async () => {

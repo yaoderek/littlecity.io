@@ -6,6 +6,7 @@
 // and keeps the one note ("Raiders off the coast!") while any is on.
 
 import { phrase } from '@/core/phrase';
+import { empireOf } from '@/empire/stage';
 import type { Board, Chain } from '../town/board';
 import type { Load } from '../people/errand';
 import { scenesOf } from '../town/scenes';
@@ -42,7 +43,15 @@ export function raidChain(): Chain {
           kind: 'raid',
           title: first.kind === 'boats' ? phrase('Raiders off the coast! Boats are coming in.') : phrase('Raiders off the coast!'),
           big: true,
-          focus: () => (raids.list.find((r) => !r.ended) ?? first).focus(),
+          focus: () => {
+            const r = raids.list.find((x) => !x.ended) ?? first;
+            // Empire's longship is sighted far out on the open sea: Watch went out to her there and stayed on an
+            // empty sea while the raid was ashore. In Empire it looks at the raid whole, from where she will beach
+            // to the town she is after (Free build's raid comes from close in: it looks at her, as before).
+            if (!board.stage || !empireOf(board.stage)) return r.focus();
+            const l = r.site.landings[0]!, h = r.site.heart;
+            return { x: (l.x + h.x) / 2, y: l.y, z: (l.z + h.z) / 2 };
+          },
           noteworthy: () => true,
           gathering: () => raids.list.some((r) => !r.ended && r.beat !== 'done'),
           urgent: true,

@@ -49,6 +49,16 @@ const MARGIN = 0.08;
 const IN_FIELD: readonly (readonly [number, number])[] = [[0, 0], [MARGIN, 0], [-MARGIN, 0], [0, MARGIN], [0, -MARGIN]];
 const DEG = Math.PI / 180;
 
+/**
+ * A step from `from` toward (nx, nz), along each axis on its own so a wall is slid along: x first, then z from
+ * where x left it. (Both tried from the old place, an accepted z put x back: a mower could only walk across
+ * the field where its end stopped him.)
+ */
+export function slide(from: { x: number; z: number }, nx: number, nz: number, ok: (x: number, z: number) => boolean): { x: number; z: number } {
+  const x = ok(nx, from.z) ? nx : from.x;
+  return { x, z: ok(x, nz) ? nz : from.z };
+}
+
 /** The harvest chain of a board, if the town runs one. */
 export function harvestOf(board: Board): HarvestChain | null {
   return (board.chains.find((c) => c.id === 'harvest') as HarvestChain | undefined) ?? null;
@@ -120,6 +130,8 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
   let columns = new Map<number, CellKey>();
   /** Squares with a stroke in them that was not clean. */
   const rough = new Set<CellKey>();
+  /** Squares the player mowed down this time and has not bound: bound when they leave, so their stalks never vanish. */
+  const unbound = new Set<CellKey>();
   let seed = 0;
   let flushes = 0;
   let snath: InstanceHandle | null = null;
@@ -373,6 +385,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     const [, fz] = forward();
     if (now < WHEAT_ROWS && Math.abs(fz) > 0.7 && Math.abs(cz - eye.z) > 0.42) stepBehind = { x: eye.x, z: cz - Math.sign(cz - eye.z) * 0.36 };
     if (before < WHEAT_ROWS && now >= WHEAT_ROWS) {
+      unbound.add(at.cell);
       // The square is down: paid once a year for each square of the field.
       const fk = fieldKey([...cells]);
       const clean = !rough.has(at.cell);
@@ -444,6 +457,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       flushes = 0;
       mown = 0;
       rough.clear();
+      unbound.clear();
       mower = createMower();
       holdField(board, field, true);
       for (const h of field.hands) if (h) setAside(stage, h, true);
@@ -483,13 +497,13 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
         const now = groundAt(eye.x, eye.z);
         // Along each axis on its own, so a wall is slid along, not stuck to. The mower keeps to the field: its
         // squares, and no nearer its outer edge than a step (never out onto the path beside it).
-        for (const [x, z] of [[nx, eye.z], [eye.x, nz]] as const) {
+        const was = { x: eye.x, z: eye.z };
+        const to = slide(was, nx, nz, (x, z) => {
           const g = groundAt(x, z);
-          if (g.walk && (inField(x, z) || !inField(eye.x, eye.z)) && Math.abs(g.y - now.y) < CELL_H * 0.6) {
-            eye.x = x;
-            eye.z = z;
-          }
-        }
+          return g.walk && (inField(x, z) || !inField(was.x, was.z)) && Math.abs(g.y - now.y) < CELL_H * 0.6;
+        });
+        eye.x = to.x;
+        eye.z = to.z;
         eye.y += (groundAt(eye.x, eye.z).y + EYE_HEIGHT - eye.y) * Math.min(1, dt * 10);
         eye.bob = Math.abs(Math.sin(mower.clock * 7)) * 0.006;
       } else if (stepBehind) {
@@ -508,6 +522,7 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
       if (go && !mower.swing && !inReach()) {
         const c = toBind();
         if (c !== null && board && bindStook(board, field, c)) {
+          unbound.delete(c);
           sound?.thump(1);
           go = false;
         }
@@ -540,6 +555,10 @@ export function createHarvest(host: HarvestHost): Job<HarvestTarget> & { debug()
     },
     end() {
       wheat.dispose(field);
+      // The stalks left lying stand up as stooks on the stubble (the farmhands bind what the player left): drawn
+      // by the job while it ran, they would otherwise be gone from the town's picture the moment it ends.
+      if (board && field) for (const c of unbound) bindStook(board, field, c);
+      unbound.clear();
       if (board && field) holdField(board, field, false);
       if (field) for (const h of field.hands) if (h) setAside(stage, h, false);
       if (person) setAside(stage, person, false);

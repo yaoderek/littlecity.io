@@ -190,6 +190,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "평평하게 도구는 누른 곳의 높이로 땅을 맞춰요. 거기서부터 땅 위로 드래그하세요",
   "some of the ground cannot move: something on it would be in the way": "땅 일부는 움직일 수 없어요. 그 위에 있는 것이 방해돼요",
   "the ground cannot move here": "여기서는 땅을 움직일 수 없어요",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "풍차에서 2칸 안에 정원 4칸 이상을 한 덩어리로 놓으세요.",
   "Tap a house's wall to make it bigger": "집의 벽을 탭하면 집을 넓힐 수 있어요",
   "Click a house's wall to make it bigger": "집의 벽을 클릭하면 집을 넓힐 수 있어요",
   "A market stall": "장터 노점",
@@ -249,6 +250,9 @@
   },
   "Away {n} hours": {
     "other": "{n}시간 동안 자리 비움"
+  },
+  "Away {n} days": {
+    "other": "{n}일 동안 자리 비움"
   },
   "{away}: {n} coins waiting": {
     "other": "{away}: {n}코인이 기다려요"
@@ -536,6 +540,8 @@
   "Flag: plant it to make an island yours": "깃발: 꽂으면 섬이 내 것이 돼요",
   "Path": "길",
   "Plaza": "광장",
+  "Pitch": "운동장",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "놀이용 운동장: 모양에 따라 경기장이 정해집니다. 밀은 풍차 옆 정원 칸에서 자랍니다.",
   "Field": "운동장",
   "Playing field: its shape makes the court, and people come to play": "운동장: 모양에 따라 경기장이 정해지고, 사람들이 놀러 와요",
   "Fence": "울타리",

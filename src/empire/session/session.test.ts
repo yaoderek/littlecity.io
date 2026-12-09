@@ -217,6 +217,20 @@ describe('the saver', () => {
     expect(failed).toHaveBeenCalledOnce();
     expect(saver.failed).toBe(true);
   });
+
+  test('a store that keeps nothing past the page (storage blocked) is reported once too', async () => {
+    const { openEmpireStore } = await import('../store');
+    const memory = await openEmpireStore({ indexedDB: null, storage: null });
+    const failed = vi.fn();
+    const boot = await bootEmpire({ kind: 'new', seed: 1 }, 0);
+    const saver = createSaver({ store: memory, record: () => boot.empire.snapshot(), onFail: failed });
+    saver.changed();
+    saver.flush();
+    saver.changed();
+    saver.flush();
+    await saver.settled();
+    expect(failed).toHaveBeenCalledOnce();
+  });
 });
 
 describe('Free build is left exactly as it was (design 11)', () => {

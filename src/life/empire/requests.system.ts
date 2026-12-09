@@ -88,16 +88,28 @@ interface State {
 /** Columns between two askers at the least, so their bubbles stand clear of each other. */
 const BUBBLE_APART = 2.5;
 
+/**
+ * How far apart two cells look from the town's own view (yaw 45, pitch 35): across the screen a column is a
+ * column, but along the line of sight cells crowd into each other (two askers 2.8 columns apart on that line
+ * had their bubbles one over the other, and over the Flag's banner).
+ */
+export function lookApart(a: CellKey, b: CellKey): number {
+  const dx = keyX(a) - keyX(b), dz = keyZ(a) - keyZ(b);
+  return Math.hypot((dx - dz) * Math.SQRT1_2, (dx + dz) * Math.SQRT1_2 * Math.sin((35 * Math.PI) / 180));
+}
+
 export function placeFor(shape: ShapePlan, dressing: DressingPlan | null, e: EmpireStage, r: OpenRequest, others: readonly CellKey[] = []): CellKey | null {
   const nav = dressing?.nav;
   const walkable = (c: CellKey): boolean => Boolean(nav?.nodeAt.has(c)) && !shape.kinds.has(c);
+  // The Flag's banner is kept clear as another asker's bubble is.
+  const clear = [...others, ...[...shape.kinds].filter(([, k]) => (k as string) === 'flag').map(([c]) => c)];
   const near = (x: number, z: number, avoid: number): CellKey | null => {
     let best: CellKey | null = null, bd = Infinity;
     for (const n of nav?.nodes ?? []) {
       if (!walkable(n.cell)) continue;
       // Far enough from the other askers that their bubbles do not lie over each other (three settlers on
       // the pier's next cells had three bubbles in one heap).
-      const crowd = others.some((o) => Math.hypot(keyX(o) - keyX(n.cell), keyZ(o) - keyZ(n.cell)) < BUBBLE_APART) ? 50 : 0;
+      const crowd = clear.some((o) => lookApart(o, n.cell) < BUBBLE_APART) ? 50 : 0;
       const d = Math.hypot(keyX(n.cell) + 0.5 - x, keyZ(n.cell) + 0.5 - z) + (hash(avoid, n.cell) % 100) * 0.004 + crowd;
       if (d < bd) {
         bd = d;

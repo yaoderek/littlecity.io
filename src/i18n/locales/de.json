@@ -195,6 +195,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "Ebnen bringt den Boden auf die Höhe, wo du drückst: zieh von dort aus über den Boden",
   "some of the ground cannot move: something on it would be in the way": "ein Teil des Bodens kann sich nicht bewegen: etwas darauf wäre im Weg",
   "the ground cannot move here": "der Boden kann sich hier nicht bewegen",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Leg vier oder mehr Kästchen Garten an einem Stück, höchstens zwei Kästchen von einer Mühle entfernt.",
   "Tap a house's wall to make it bigger": "Tippe auf die Wand eines Hauses, um es zu vergrößern",
   "Click a house's wall to make it bigger": "Klicke auf die Wand eines Hauses, um es zu vergrößern",
   "A market stall": "Ein Marktstand",
@@ -259,6 +260,10 @@
   "Away {n} hours": {
     "one": "{n} Stunde weg",
     "other": "{n} Stunden weg"
+  },
+  "Away {n} days": {
+    "one": "{n} Tag weg",
+    "other": "{n} Tage weg"
   },
   "{away}: {n} coins waiting": {
     "one": "{away}: {n} Münze wartet",
@@ -552,6 +557,8 @@
   "Flag: plant it to make an island yours": "Flagge: setz sie, damit eine Insel dir gehört",
   "Path": "Weg",
   "Plaza": "Platz",
+  "Pitch": "Sportplatz",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Sportplatz für Spiele: seine Form bestimmt, was für ein Platz daraus wird. Weizen wächst auf Garten-Kästchen bei einer Mühle.",
   "Field": "Spielfeld",
   "Playing field: its shape makes the court, and people come to play": "Spielfeld: seine Form bestimmt, was für ein Sportplatz daraus wird, und Leute kommen zum Spielen",
   "Fence": "Zaun",

@@ -195,6 +195,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "Düzle, toprağı bastığın yerin yüksekliğine getirir: oradan toprağın üstünde sürükle",
   "some of the ground cannot move: something on it would be in the way": "toprağın bir kısmı oynatılamıyor: üstündeki bir şey engel olur",
   "the ground cannot move here": "toprak burada oynatılamıyor",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Bir Değirmene en fazla iki kare uzaklıkta, tek parça halinde en az dört Bahçe karesi döşe.",
   "Tap a house's wall to make it bigger": "Bir evi büyütmek için duvarına dokun",
   "Click a house's wall to make it bigger": "Bir evi büyütmek için duvarına tıkla",
   "A market stall": "Bir pazar tezgâhı",
@@ -259,6 +260,10 @@
   "Away {n} hours": {
     "one": "{n} saat uzaktaydın",
     "other": "{n} saat uzaktaydın"
+  },
+  "Away {n} days": {
+    "one": "{n} gün uzaktaydın",
+    "other": "{n} gün uzaktaydın"
   },
   "{away}: {n} coins waiting": {
     "one": "{away}: {n} altın bekliyor",
@@ -552,6 +557,8 @@
   "Flag: plant it to make an island yours": "Bayrak: bir adayı senin yapmak için dik",
   "Path": "Yol",
   "Plaza": "Meydan",
+  "Pitch": "Saha",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Oyun sahası: şekli sahanın türünü belirler. Buğday, bir Değirmenin yanındaki Bahçe karelerinde yetişir.",
   "Field": "Saha",
   "Playing field: its shape makes the court, and people come to play": "Oyun sahası: şekli hangi saha olacağını belirler, insanlar da oynamaya gelir",
   "Fence": "Çit",

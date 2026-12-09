@@ -29,7 +29,7 @@ export const coins = (n: number): string => (n > -1000 && n < 1000 ? String(Math
 
 /** The name of a stock as the player knows it: Blocks, or its piece's name on the tray. */
 export function stockName(stock: StockId): string {
-  return stock === 'blocks' ? t('Blocks') : trayItem(stock as ItemId).label;
+  return stock === 'blocks' ? t('Blocks') : trayItem(stock as ItemId, true).label;
 }
 
 /** The picture of a stock: the Auto block for Blocks, otherwise its piece's tray icon. */
@@ -69,6 +69,9 @@ export function createStockTray(host: {
   const outside = (e: Event): void => {
     const target = e.target instanceof Element ? e.target : null;
     if (target && (tag.contains(target) || target.closest('.lc-stock'))) return;
+    // A press on the town is the interface's: it closes the tag there and builds nothing with that press (its
+    // `closePopups`). Closed here first, the interface saw nothing open, and the tap that shut the tag built a block.
+    if (target instanceof HTMLCanvasElement) return;
     api.close();
   };
 

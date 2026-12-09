@@ -33,7 +33,7 @@ export interface TrayItem {
   group?: 'land';
 }
 
-const pieceInfo = (): Partial<Record<PieceId, { label: string; hint: string; drawer: DrawerId; order: number }>> => ({
+const pieceInfo = (empire = false): Partial<Record<PieceId, { label: string; hint: string; drawer: DrawerId; order: number }>> => ({
   auto: { label: t('Auto'), hint: t('Decides for itself what to be'), drawer: 'build', order: 0 },
   house: { label: t('House'), hint: t('House'), drawer: 'build', order: 1 },
   tower: { label: t('Tower'), hint: t('Tower'), drawer: 'build', order: 2 },
@@ -50,7 +50,11 @@ const pieceInfo = (): Partial<Record<PieceId, { label: string; hint: string; dra
   flag: { label: t('Flag'), hint: t('Flag: plant it to make an island yours'), drawer: 'ground', order: 6 },
   path: { label: t('Path'), hint: t('Path'), drawer: 'ground', order: 0 },
   plaza: { label: t('Plaza'), hint: t('Plaza'), drawer: 'ground', order: 1 },
-  field: { label: t('Field'), hint: t('Playing field: its shape makes the court, and people come to play'), drawer: 'ground', order: 1.5 },
+  // Empire asks for "a wheat field", and wheat grows on Garden by a Mill: a button called Field beside it sent
+  // players to lay a sports ground. In Empire it is called what it makes.
+  field: empire
+    ? { label: t('Pitch'), hint: t('Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.'), drawer: 'ground', order: 1.5 }
+    : { label: t('Field'), hint: t('Playing field: its shape makes the court, and people come to play'), drawer: 'ground', order: 1.5 },
   fence: { label: t('Fence'), hint: t('Fence: the middle of a square, or along its edge'), drawer: 'ground', order: 2 },
   wall: { label: t('Wall'), hint: t('Low wall: the middle of a square, or along its edge'), drawer: 'ground', order: 3 },
   stall: { label: t('Stall'), hint: t('Market stall'), drawer: 'ground', order: 4 },
@@ -110,26 +114,27 @@ export function paintsRuns(id: ItemId): boolean {
   return isFloorPiece(id) || isEdgePiece(id) || id === 'marble' || isLandTool(id);
 }
 
-export function trayItem(id: ItemId): TrayItem {
+/** One tray item; `empire`: as Empire's tray names it. */
+export function trayItem(id: ItemId, empire = false): TrayItem {
   if (isToolId(id)) return { id, drawer: isMischiefTool(id) ? 'mischief' : 'tools', ...toolInfo()[id] };
   if (isLandTool(id)) return { id, drawer: 'nature', ...landInfo()[id], ...(id === 'raise' ? { group: 'land' as const } : {}) };
-  const info = pieceInfo()[id];
+  const info = pieceInfo(empire)[id];
   return { id, label: info?.label ?? titleCase(id), hint: info?.hint ?? titleCase(id), drawer: info?.drawer ?? 'build' };
 }
 
 /** The items of one drawer, in tray order (`empire`: with Empire's own pieces). Keys 1–9 and 0 pick them by position. */
 export function drawerItems(drawer: DrawerId, empire = false): TrayItem[] {
-  if (drawer === 'tools') return TOOL_IDS.map(trayItem);
-  if (drawer === 'mischief') return MISCHIEF_TOOL_IDS.map(trayItem);
+  if (drawer === 'tools') return TOOL_IDS.map((id) => trayItem(id));
+  if (drawer === 'mischief') return MISCHIEF_TOOL_IDS.map((id) => trayItem(id));
   // The Land group comes first in the Nature drawer.
-  const land = drawer === 'nature' ? LAND_IDS.map(trayItem) : [];
+  const land = drawer === 'nature' ? LAND_IDS.map((id) => trayItem(id)) : [];
   return land.concat(pieceItems(drawer, empire));
 }
 
 function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
-  const info = pieceInfo();
+  const info = pieceInfo(empire);
   return allPieceIds(empire)
-    .map((id, index) => ({ item: trayItem(id), order: info[id]?.order ?? 100 + index }))
+    .map((id, index) => ({ item: trayItem(id, empire), order: info[id]?.order ?? 100 + index }))
     .filter(({ item }) => item.drawer === drawer)
     .sort((a, b) => a.order - b.order)
     .map(({ item }) => item);

@@ -195,6 +195,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "Nivelar põe o terreno na altura do ponto onde você aperta: arraste dali por cima do terreno",
   "some of the ground cannot move: something on it would be in the way": "parte do terreno não pode se mexer: algo em cima dele atrapalharia",
   "the ground cannot move here": "o terreno não pode se mexer aqui",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Coloque quatro ou mais quadrados de Jardim juntos, a até dois quadrados de um Moinho.",
   "Tap a house's wall to make it bigger": "Toque na parede de uma casa para aumentá-la",
   "Click a house's wall to make it bigger": "Clique na parede de uma casa para aumentá-la",
   "A market stall": "Uma barraca de feira",
@@ -259,6 +260,10 @@
   "Away {n} hours": {
     "one": "{n} hora fora",
     "other": "{n} horas fora"
+  },
+  "Away {n} days": {
+    "one": "{n} dia fora",
+    "other": "{n} dias fora"
   },
   "{away}: {n} coins waiting": {
     "one": "{away}: {n} moeda esperando",
@@ -552,6 +557,8 @@
   "Flag: plant it to make an island yours": "Bandeira: finque para uma ilha ser sua",
   "Path": "Caminho",
   "Plaza": "Praça",
+  "Pitch": "Quadra",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Quadra para jogar: a forma decide que quadra ela é. O trigo cresce em quadrados de Jardim perto de um Moinho.",
   "Field": "Campo",
   "Playing field: its shape makes the court, and people come to play": "Campo de jogo: o formato dele define a quadra, e as pessoas vêm jogar",
   "Fence": "Cerca",

@@ -139,7 +139,9 @@ export function createSaver(opts: SaverOptions): Saver {
     const store = opts.store;
     chain = chain
       .then(() => store)
-      .then((s) => s.save(record))
+      // A store that keeps nothing past the page (storage blocked: only memory was left) is a failed write too:
+      // the player is told once, as when a write is refused (it used to play on in silence and lose it all).
+      .then((s) => s.save(record).then((ok) => ok && (s as EmpireStore & { lasting?: boolean }).lasting !== false))
       .then((ok) => {
         if (ok || failed) return;
         failed = true;

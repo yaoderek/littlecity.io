@@ -190,6 +190,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "「ならす」は、押した場所の高さに地面をそろえます。そこから地面の上をドラッグしてください",
   "some of the ground cannot move: something on it would be in the way": "動かせない地面があります。上にあるものがじゃまになります",
   "the ground cannot move here": "ここの地面は動かせません",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "風車から2マス以内に、庭を4マス以上ひとかたまりで置きます。",
   "Tap a house's wall to make it bigger": "家のかべをタップすると、家を大きくできます",
   "Click a house's wall to make it bigger": "家のかべをクリックすると、家を大きくできます",
   "A market stall": "市場の屋台",
@@ -249,6 +250,9 @@
   },
   "Away {n} hours": {
     "other": "{n}時間ぶり"
+  },
+  "Away {n} days": {
+    "other": "{n}日ぶり"
   },
   "{away}: {n} coins waiting": {
     "other": "{away}：{n}コインがたまっています"
@@ -536,6 +540,8 @@
   "Flag: plant it to make an island yours": "旗：立てると島が自分のものになります",
   "Path": "道",
   "Plaza": "広場",
+  "Pitch": "運動場",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "遊ぶための運動場：形でどんな競技場になるかが決まります。麦は風車のそばの庭のマスに育ちます。",
   "Field": "運動場",
   "Playing field: its shape makes the court, and people come to play": "運動場：形でコートが決まり、人が遊びに来ます",
   "Fence": "フェンス",

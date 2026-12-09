@@ -195,6 +195,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "Niveler met le sol à la hauteur où tu appuies : fais glisser de là sur le sol",
   "some of the ground cannot move: something on it would be in the way": "une partie du sol ne peut pas bouger : quelque chose dessus gênerait",
   "the ground cannot move here": "le sol ne peut pas bouger ici",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "Pose quatre cases de Jardin ou plus d’un seul tenant, à deux cases au plus d’un Moulin.",
   "Tap a house's wall to make it bigger": "Touche le mur d’une maison pour l’agrandir",
   "Click a house's wall to make it bigger": "Clique sur le mur d’une maison pour l’agrandir",
   "A market stall": "Un étal de marché",
@@ -259,6 +260,10 @@
   "Away {n} hours": {
     "one": "Absent {n} heure",
     "other": "Absent {n} heures"
+  },
+  "Away {n} days": {
+    "one": "Absent {n} jour",
+    "other": "Absent {n} jours"
   },
   "{away}: {n} coins waiting": {
     "one": "{away} : {n} écu t’attend",
@@ -552,6 +557,8 @@
   "Flag: plant it to make an island yours": "Drapeau : plante-le pour qu’une île soit à toi",
   "Path": "Chemin",
   "Plaza": "Place",
+  "Pitch": "Terrain",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "Terrain de jeu : sa forme fait le terrain. Le blé pousse sur les cases de Jardin près d’un Moulin.",
   "Field": "Terrain",
   "Playing field: its shape makes the court, and people come to play": "Terrain de jeu : sa forme décide du terrain, et les gens viennent jouer",
   "Fence": "Clôture",

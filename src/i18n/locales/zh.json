@@ -190,6 +190,7 @@
   "Level brings the ground to the height where you press: drag from there across the ground": "整平会让地面和你按下的地方一样高：从那里拖过地面",
   "some of the ground cannot move: something on it would be in the way": "有些地面动不了：上面的东西会挡住",
   "the ground cannot move here": "这里的地面不能动",
+  "Lay four or more Garden squares in one patch, within two squares of a Mill.": "在风车两格以内铺花园，至少四格连成一片。",
   "Tap a house's wall to make it bigger": "轻点房子的墙，就能把它扩大",
   "Click a house's wall to make it bigger": "点击房子的墙，就能把它扩大",
   "A market stall": "集市摊位",
@@ -249,6 +250,9 @@
   },
   "Away {n} hours": {
     "other": "离开了 {n} 小时"
+  },
+  "Away {n} days": {
+    "other": "离开了 {n} 天"
   },
   "{away}: {n} coins waiting": {
     "other": "{away}：{n} 金币等你来收"
@@ -536,6 +540,8 @@
   "Flag: plant it to make an island yours": "旗帜：插下它，岛就归你了",
   "Path": "小路",
   "Plaza": "广场",
+  "Pitch": "运动场",
+  "Pitch for games: its shape makes the court. Wheat grows on Garden squares by a Mill.": "玩耍的运动场：形状决定它是什么球场。小麦长在风车旁的花园格子上。",
   "Field": "运动场",
   "Playing field: its shape makes the court, and people come to play": "运动场：形状决定是什么球场，人们会来玩",
   "Fence": "篱笆",
