@@ -2,7 +2,7 @@
 // older code. Owner: Ledger. Pure: no clock (time comes in as arguments), no storage.
 
 import { hash } from '@/core/rand';
-import { HOME, type EmpireState, type RegionId, type RegionState, type StockCount, type StockId } from './api';
+import { HOME, SEA_REGIONS, type EmpireState, type RegionId, type RegionState, type StockCount, type StockId } from './api';
 import { neighbours } from './chart';
 import { LIGHTNING, START_STOCK } from './tuning';
 
@@ -109,9 +109,37 @@ export function migrate(raw: unknown): EmpireState | null {
   for (const [k, reg] of Object.entries(r.regions ?? {})) {
     if (!reg || typeof reg !== 'object') continue;
     const id = Number(k);
+    if (!seaRegion(id)) continue;
     out.regions[id] = { ...newRegionState(id, {}), ...(reg as RegionState), id };
   }
+  sane(out, base);
   return out;
+}
+
+const seaRegion = (id: unknown): id is RegionId => Number.isInteger(id) && (id as number) >= 0 && (id as number) < SEA_REGIONS * SEA_REGIONS;
+
+/**
+ * A hand-edited record's values put right where they cannot be what they say: coins as "lots", a stock of -5,
+ * rank 42, the focus on a region off the chart, ships as null. Each such one takes its starting value. (An
+ * edited file with `at` off the chart stopped the page from opening at all, every time, from then on.)
+ */
+function sane(out: EmpireState, base: EmpireState): void {
+  const o = out as unknown as Record<string, unknown>;
+  const b = base as unknown as Record<string, unknown>;
+  const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  for (const k of ['coins', 'play', 'calendar', 'created', 'updated'] as const) if (!count(o[k])) o[k] = b[k];
+  if (!(Number.isInteger(out.rank) && out.rank >= 0 && out.rank <= 5)) out.rank = base.rank;
+  if (!seaRegion(out.at)) out.at = base.at;
+  if (typeof out.name !== 'string') out.name = base.name;
+  if (typeof out.colour !== 'number' || !Number.isFinite(out.colour)) out.colour = base.colour;
+  if (out.giftDue !== null && !(Number.isInteger(out.giftDue) && out.giftDue >= 0 && out.giftDue <= 5)) out.giftDue = base.giftDue;
+  for (const k of ['ships', 'keels', 'built'] as const) if (!Array.isArray(o[k])) o[k] = b[k];
+  out.inked = Array.isArray(out.inked) ? out.inked.filter(seaRegion) : base.inked;
+  if (!out.inked.includes(out.at)) out.inked.push(out.at);
+  if (!out.fish || typeof out.fish !== 'object') out.fish = base.fish;
+  for (const s of Object.keys(out.owned) as StockId[]) out.owned[s] = count(out.owned[s]) ? Math.floor(out.owned[s]) : 0;
+  if (!Array.isArray(out.requests.open)) out.requests = base.requests;
+  if (!count(out.lightning.charges)) out.lightning.charges = base.lightning.charges;
 }
 
 /** A deep copy that is safe to keep (JSON-shaped; Infinity survives). */
