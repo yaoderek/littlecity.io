@@ -49,3 +49,35 @@
   are yours to `track`: `empire_job_played {job, seconds, coins}` (jobs), `empire_raid {how,
   coins_lost}` (town), `empire_sailed`, `empire_island_found {bounty}`, `empire_settled {bounty}`
   (voyage). While an empire is played every event carries `mode: empire`.
+
+## The first ten minutes, played by hand (2026-12-09, `?empire=new&seed=7`, 1440×900 and 390×844)
+
+Fixed on my side: the opening tray (now the Flag alone, in hand, with "Plant your Flag where your town
+begins"); founding said "Landing! The gift ship is on its way" (now "Your town is founded!", and a line
+while the settlers carry the crates); a rank's buttons showed as grey 0s before its crates opened (now
+they come with the crates); the price tag stayed over the drawer tabs (now any press elsewhere closes
+it); on a phone a tap on a piece opened its price tag instead (the count's tap area reached over the
+button); a colony's naming card waited on screen (now its name floats for a moment and a tap renames).
+
+For others:
+
+- **Town: the settlers' crates are slow.** From the Flag going up to the first crate opening took about
+  170 s on a desktop and 230 s on a phone, with nothing to place meanwhile (every stock is 0 until they
+  open). Two porters walk the crates one at a time from the pier to the Flag. Suggest the first crate
+  opening within ~15 s of the Flag (more porters, crates thrown ashore, or the Blocks crate first).
+- **Town: Hamlet's gift ship** had not been seen 15 s after Hamlet was reached (its pieces wait for it,
+  and now so do their buttons). Please check it comes in promptly.
+- **Session / jobs: no job frame on the page.** main.ts on the merged branches makes no
+  `createEmpireJobs`, so lesson 5 ("make the pier longer, then try the fisher's job") cannot be finished
+  and the cannon tap has nothing to start. When the frame is made, pass it as `InterfaceHost.jobs`
+  (`{ start }`) and the cannon tap works (`cannonTarget` + `jobs.start('cannon', target)`); register the
+  pieces owner's `createCannonJob()` with it. (Merging `empire/jobs` into this branch conflicts in
+  `src/life/people/crowd.ts`, not my file, so I left it.)
+- **Ledger: a raid's end as an event.** The interface works out what the raiders got away with from
+  `state.raids.held` going down by more than the sacks recovered; an event `raid: { how, lost, prize }`
+  at `ended()` would say it exactly.
+- **Ledger: requests come at once.** After a done request is taken, the next lesson is open at once
+  (design 6.3: "after two minutes of play"). Fine for the lessons, I think; say if it is meant.
+- **Voyage / sea view:** a colony's name floats where the rank's words do (a quarter down the screen,
+  centred). If "Land ho!" stands elsewhere, call `ui.empire.rename(id)` from your own spot instead, and
+  from a tap on an island's name on the chart.
