@@ -85,3 +85,13 @@
 - The wheel steps aside from request bubbles (`requestBubbles` from the town).
 - The nest's Flags are red and black (pieces). A bottle from fishing inks through the ledger's `bottleFound()`.
 - Still open: watch fires at the nest (no world fire to draw them with).
+
+## Ships through docks (2026-12-09): what is left after the voyage's fixes
+
+`tools/ships-overlap.mjs` (seeds 3, 5, 7, 11) still counts, in files that are not the voyage's:
+- the town's small boats (`src/life/boats`: rowboats, fishing boats, sailboats): rowboats moored inside a dock
+  cell, stacks of boats waiting at one spot near the map's edge (now in plain view: in Empire the edge is
+  open sea), and sailboats' lanes crossing moored boats and the freighter's berth;
+- the raid's longship (`src/life/raid`): its way in crosses docks (it plans on the terrain, not the blocks);
+- the town's visiting ships (`src/life/ships/visit.ts`) and the boats do not know the player's flagship is
+  there: they sail through her where she lies.

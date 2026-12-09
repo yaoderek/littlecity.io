@@ -21,6 +21,7 @@ import type { SessionDriver } from '@/empire/session';
 import { createPainter } from '@/empire/sea/painter';
 import { pierOf } from '@/empire/sea/start';
 import { createVoyage, type Voyage } from '@/empire/sea/voyage';
+import { hullFits } from '@/empire/sea/sailing';
 import type { SeaThing } from '@/empire/sea/floating';
 import type { RegionId } from '@/empire/api';
 import { t } from '@/i18n';
@@ -137,6 +138,22 @@ export function startSea(host: SeaUiHost): SeaUi {
     addShip(state, asked, HOME, pier?.at ?? session.toSea(24, 4), pier?.heading ?? 0);
   }
   const voyage = createVoyage(session);
+  // The test address's flagship lies well off the pier (the settlers' cog comes alongside it), clear all round.
+  if (asked && voyage.boat && voyage.flagship) {
+    const b = voyage.boat;
+    const from = { ...b.pos };
+    find: for (let r = 6; r <= 16; r++) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const p = { sx: from.sx + Math.cos(a) * r, sz: from.sz + Math.sin(a) * r };
+        if (hullFits(voyage.solid, voyage.flagship.kind, p, b.heading) && hullFits(voyage.solid, voyage.flagship.kind, p, (b.heading + 90) % 360)) {
+          b.pos = p;
+          voyage.flagship.at = { ...p };
+          break find;
+        }
+      }
+    }
+  }
   const painter = createPainter(view);
   const ownFrame = !host.frame;
   const frame = host.frame ?? createJobFrame({ view, session, parent: host.parent, ...(host.hud ? { hud: host.hud } : {}) });

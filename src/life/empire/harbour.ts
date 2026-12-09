@@ -24,6 +24,11 @@ export interface Berth {
   boatTo: P2;
   /** The way in, from beyond the edge of the map to the ship's place (its last point). */
   way: P2[];
+  /**
+   * How far along `way` its last run begins: from there to the berth it sails straight, already at the
+   * heading it lies at, so it never swings beside a pier; leaving, it backs out that run before it turns.
+   */
+  run: number;
 }
 
 /** A column of open water (no land, no block standing in it). */
@@ -55,8 +60,42 @@ export function townMiddle(shape: ShapePlan): P2 {
   return n ? { x: x / n, z: z / n } : { x: SIZE_X / 2, z: SIZE_Z / 2 };
 }
 
-/** A cog's half length and half beam, for the fits. */
-const HALF = 1.7, BEAM = 0.55;
+/** A cog's half length and half beam (the hull as drawn: 3.9 by 1.5), for the fits. */
+const HALF = 1.95, BEAM = 0.75;
+
+/**
+ * The way to a berth (x, z, lying at yaw): a straight last run of three to nine columns at the heading it
+ * will lie at (or the opposite: it may lie either way), from a place with room to turn about, and before
+ * that a way in from the edge with room for the hull all along. Every pose along it is checked. Null when
+ * no way is clear.
+ */
+function approach(shape: ShapePlan, x: number, z: number, yaw: number, fits: (x: number, z: number, yaw: number) => boolean): { yaw: number; way: P2[]; run: number } | null {
+  for (const flip of [0, Math.PI]) {
+    const y = yaw + flip;
+    const fx = Math.sin(y), fz = Math.cos(y);
+    if (!fits(x, z, y)) continue;
+    for (let d = 3; d <= 9; d++) {
+      const px = x - fx * d, pz = z - fz * d;
+      // Room at its head to turn about (it comes in from any side and leaves the other way).
+      if (![0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4].every((a) => fits(px, pz, y + a))) continue;
+      let straight = true;
+      for (let k = 0; k <= d && straight; k += 0.3) straight = fits(px + fx * k, pz + fz * k, y);
+      if (!straight) continue;
+      const w = wayIn(shape, px, pz);
+      if (!w) continue;
+      const line = new Line(w);
+      let clear = true;
+      for (let s = 0; s < line.length - 0.5 && clear; s += 0.3) {
+        const q = line.at(s);
+        if (q.x < 0 || q.z < 0 || q.x > SIZE_X || q.z > SIZE_Z) continue;
+        clear = hullFits(shape, q.x, q.z, q.yaw, HALF * 0.9, BEAM * 0.85);
+      }
+      if (!clear) continue;
+      return { yaw: y, way: [...w, { x, z }], run: line.length };
+    }
+  }
+  return null;
+}
 
 /**
  * The berth for a gift ship: alongside the pier nearest the town's middle when a cog fits beside its
@@ -95,19 +134,15 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
     // Alongside: the hull beside the pier's head, bow out to sea, on whichever side has room.
     for (const side of [1, -1]) {
       const px = -dz * side, pz = dx * side;
-      const x = hx + px * 1.08 - dx * 0.4, z = hz + pz * 1.08 - dz * 0.4;
-      if (fits(x, z, yaw)) {
-        const way = wayIn(shape, x, z);
-        if (way) return { ship: { x, z, yaw }, alongside: true, shore, shoreCell, boatTo: { x: hx, z: hz }, way };
-      }
+      const x = hx + px * (0.5 + BEAM + 0.08) - dx * 0.4, z = hz + pz * (0.5 + BEAM + 0.08) - dz * 0.4;
+      const a = approach(shape, x, z, yaw, fits);
+      if (a) return { ship: { x, z, yaw: a.yaw }, alongside: true, shore, shoreCell, boatTo: { x: hx, z: hz }, way: a.way, run: a.run };
     }
     // Anchored off its head: the boat comes in to the head's side.
     for (let out = 3; out <= 7; out++) {
       const x = hx + dx * out, z = hz + dz * out;
-      const ayaw = yaw + Math.PI / 2;
-      if (!fits(x, z, ayaw)) continue;
-      const way = wayIn(shape, x, z);
-      if (way) return { ship: { x, z, yaw: ayaw }, alongside: false, shore, shoreCell, boatTo: { x: hx + dx * 0.75, z: hz + dz * 0.75 }, way };
+      const a = approach(shape, x, z, yaw + Math.PI / 2, fits);
+      if (a) return { ship: { x, z, yaw: a.yaw }, alongside: false, shore, shoreCell, boatTo: { x: hx + dx * 0.75, z: hz + dz * 0.75 }, way: a.way, run: a.run };
     }
   }
   // A beach: the lowest land beside open water, nearest the middle of the town first.
@@ -129,10 +164,8 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
     const bx = beach.x + 0.5, bz = beach.z + 0.5;
     for (let out = 4; out <= 9; out++) {
       const x = bx + dx * out, z = bz + dz * out;
-      const yaw = Math.atan2(dx, dz) + Math.PI / 2;
-      if (!fits(x, z, yaw)) continue;
-      const way = wayIn(shape, x, z);
-      if (way) return { ship: { x, z, yaw }, alongside: false, shore: { x: bx, y: CELL_H, z: bz }, shoreCell: key(beach.x, 1, beach.z), boatTo: { x: bx + dx * 0.9, z: bz + dz * 0.9 }, way };
+      const a = approach(shape, x, z, Math.atan2(dx, dz) + Math.PI / 2, fits);
+      if (a) return { ship: { x, z, yaw: a.yaw }, alongside: false, shore: { x: bx, y: CELL_H, z: bz }, shoreCell: key(beach.x, 1, beach.z), boatTo: { x: bx + dx * 0.9, z: bz + dz * 0.9 }, way: a.way, run: a.run };
     }
   }
   return null;
@@ -140,12 +173,13 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
 
 /**
  * The way in to a place on the water from beyond the edge of the map, through open water with room
- * for a hull (a search over columns, preferring water with water all round). Null when there is none.
+ * for a hull (a search over columns: two columns of water all round preferred, one allowed at a cost,
+ * a column with land or a dock beside it never, but at the very start). Null when there is none.
  */
 export function wayIn(shape: ShapePlan, x: number, z: number): P2[] | null {
   const W = SIZE_X, H = SIZE_Z, n = W * H;
-  const roomy = (cx: number, cz: number): boolean => {
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!openWater(shape, cx + a, cz + b)) return false;
+  const room = (cx: number, cz: number, r: number): boolean => {
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (!openWater(shape, cx + a, cz + b)) return false;
     return true;
   };
   const sx = Math.max(0, Math.min(W - 1, Math.floor(x))), sz = Math.max(0, Math.min(H - 1, Math.floor(z)));
@@ -173,7 +207,10 @@ export function wayIn(shape: ShapePlan, x: number, z: number): P2[] | null {
       if (nx < 0 || nz < 0 || nx >= W || nz >= H || !openWater(shape, nx, nz)) continue;
       if (dx && dz && (!openWater(shape, cx + dx, cz) || !openWater(shape, cx, cz + dz))) continue;
       const k = nx + nz * W;
-      const step = (dx && dz ? 1.414 : 1) * (roomy(nx, nz) ? 1 : 4);
+      // A hull is 1.5 wide and swings at the turns: two columns of water all round, or one at a high cost; never less.
+      const wide = room(nx, nz, 2), roomy = wide || room(nx, nz, 1);
+      if (!roomy && Math.hypot(nx - sx, nz - sz) > 1.5) continue;
+      const step = (dx && dz ? 1.414 : 1) * (wide ? 1 : roomy ? 6 : 12);
       if (cost[c]! + step < cost[k]!) {
         if (cost[k] === Infinity) open.push(k);
         cost[k] = cost[c]! + step;

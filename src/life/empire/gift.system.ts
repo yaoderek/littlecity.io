@@ -514,20 +514,33 @@ function moveShip(g: Gift, dt: number, signals: Signals): void {
       g.t = 0;
     }
   } else if (g.phase === 'leave') {
-    // First it swings about where it lies (as a ship warps off), then out the way it came, beyond the edge.
-    const out = g.line.at(g.s).yaw + Math.PI;
-    const d = angleDelta(g.yaw, out);
-    if (Math.abs(d) > 0.02 && g.s >= g.line.length - 1e-6) {
-      const step = 0.45 * dt;
-      g.yaw += Math.abs(d) <= step ? d : Math.sign(d) * step;
-      g.body.setAll(0.4);
-    } else {
-      g.s = Math.max(0, g.s - E.cogSail * (0.4 + 0.6 * clamp01((g.line.length - g.s) / 6)) * dt);
+    // Voyage (EMPIRE-REQUEST(voyage), harbour.ts `run`): first it warps astern, straight out along its last
+    // run at the heading it lay at (a hull swung about beside a pier sweeps through it); at the run's head,
+    // where there is room, it turns about; then out the way it came, beyond the edge.
+    const run = Math.min(g.berth.run, g.line.length);
+    if (g.s > run + 1e-6) {
+      g.s = Math.max(run, g.s - E.cogSail * 0.35 * dt);
       const q = g.line.at(g.s);
-      g.x += (q.x - g.x) * Math.min(1, dt * 4);
-      g.z += (q.z - g.z) * Math.min(1, dt * 4);
-      g.yaw += angleDelta(g.yaw, q.yaw + Math.PI) * Math.min(1, dt * 2);
-      g.body.setAll(1);
+      g.x = q.x;
+      g.z = q.z;
+      g.yaw += angleDelta(g.yaw, g.berth.ship.yaw) * Math.min(1, dt * 3);
+      g.body.setAll(0);
+    } else {
+      const out = g.line.at(Math.max(0, g.s - 0.6)).yaw + Math.PI;
+      const d = angleDelta(g.yaw, out);
+      if (Math.abs(d) > 0.02 && g.s >= run - 1e-6) {
+        const step = 0.45 * dt;
+        g.yaw += Math.abs(d) <= step ? d : Math.sign(d) * step;
+        g.body.setAll(0.4);
+        if (Math.abs(d) <= step) g.s = run - 1e-3;
+      } else {
+        g.s = Math.max(0, g.s - E.cogSail * (0.4 + 0.6 * clamp01((g.line.length - g.s) / 6)) * dt);
+        const q = g.line.at(g.s);
+        g.x = q.x;
+        g.z = q.z;
+        g.yaw += angleDelta(g.yaw, q.yaw + Math.PI) * Math.min(1, dt * 3);
+        g.body.setAll(1);
+      }
     }
   }
   // The hull: swell on twos, everything placed every frame.
