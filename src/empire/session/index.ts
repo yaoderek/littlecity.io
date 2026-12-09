@@ -18,11 +18,16 @@ import { hash } from '@/core/rand';
 import type { TownView } from '@/render/api';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { t } from '@/i18n';
-import { REGION, SEA_REGIONS, type Chart, type Empire, type EmpireState, type EmpireStore, type RegionId, type SeaPos, type StockId } from '../api';
-import { makeChart, regionStart } from '../chart';
+import type { ResolveOptions } from '@/resolve/index';
+import type { ReadyPlans } from '@/resolve/staged';
+import { CHANNEL, REGION, type Chart, type Empire, type EmpireState, type EmpireStore, type RegionId, type SeaPos, type SeaView, type StockId } from '../api';
+import { gxOf, gzOf, makeChart, regionAt as chartRegionAt } from '../chart';
 import { attachEmpire } from '../stage';
 import type { EmpireAsk } from './mode';
-import { createEmpire, grantRank, loadWorld, newEmpireState, openEmpireStore } from './ledger';
+import { createAwake } from './awake';
+import { freeBuildCopy } from './copy';
+import { createEmpire, grantRank, newEmpireState, openEmpireStore, readOnly as isReadOnly } from './ledger';
+import { createRegions, regionNow } from './regions';
 import { createSaver } from './saver';
 
 export { empireAsk, type EmpireAsk } from './mode';
@@ -58,20 +63,6 @@ export interface EmpireBoot {
   readonly savedAt: number | null;
 }
 
-/** A region as it now stands: its saved world over the chart's land, or as the chart makes it. */
-export function regionNow(chart: Chart, state: EmpireState, id: RegionId): { world: World; terrain: Terrain; unreadable?: true } {
-  const made = regionStart(chart, id);
-  const saved = state.regions[id]?.world;
-  if (!saved) return made;
-  try {
-    return { world: loadWorld(saved), terrain: made.terrain };
-  } catch (e) {
-    // Never lose what was built: shown as the chart makes it, and the record is never written again.
-    console.error(`empire: region ${id} could not be read`, e);
-    return { ...made, unreadable: true };
-  }
-}
-
 /** The empire the address asks for, ready to open: the saved one (the most recently played), or a new one. */
 export async function bootEmpire(ask: EmpireAsk, now: number, deps: { store?: EmpireStore | Promise<EmpireStore> } = {}): Promise<EmpireBoot> {
   let state: EmpireState | null = null;
@@ -85,7 +76,7 @@ export async function bootEmpire(ask: EmpireAsk, now: number, deps: { store?: Em
     } catch (e) {
       console.error('empire: the store could not be read', e);
     }
-    if (state && state.v > 1) readOnly = true;
+    if (state && isReadOnly(state)) readOnly = true;
   }
   const savedAt = state ? state.updated : null;
   if (!state) {
@@ -127,17 +118,23 @@ export interface SessionHost {
   view: TownView;
   /** The town being played (src/app/game.ts). */
   game: { readonly world: World; readonly terrain: Terrain; readonly shape: ShapePlan; forget(): void };
-  /** main.ts's open(next): the town becomes this one (signals, life and the game start over on it). */
-  open(start: { world: World; terrain: Terrain }): void;
+  /** main.ts's open(next): the town becomes this one (signals, life and the game start over on it), on its plans when they are ready. */
+  open(start: { world: World; terrain: Terrain; plans?: ReadyPlans }): void;
+  /** The resolve options main.ts opens every town with (the density asked for): neighbours are resolved with the same. */
+  resolve?: ResolveOptions;
+  /** A desktop keeps the region left last awake; a phone does not (design 9.5). Default: true. */
+  desktop?: boolean;
   /** Clock ms (Date.now). */
   clock?(): number;
   /** Opens the newest saved empire afresh (main.ts: the page again at ?empire=1). */
   reopen?(): void;
   /** The store could not write: the interface says so once. */
   onSaveFail?(): void;
+  /** Keeps a town in My towns (main.ts: the towns' library), for "Copy this island to Free build". */
+  keepTown?(world: World, name: string): Promise<boolean>;
 }
 
-/** The session, with what only main.ts calls. */
+/** The session, with what only main.ts and the interface call. */
 export interface SessionDriver extends EmpireSession {
   /** The town was shown again: opened, or edited (its dressing is still to come). */
   shown(shape: ShapePlan): void;
@@ -169,21 +166,34 @@ export interface SessionDriver extends EmpireSession {
    * `host.reopen()` opens it; otherwise the reason, in the player's language.
    */
   openFile(text: string): Promise<string | null>;
+  /**
+   * "Copy this island to Free build" (design 9.2): the focus region as an ordinary town in My towns,
+   * without its cannons and flags. Resolves to the line to show (through t()).
+   */
+  copyToFree(): Promise<string>;
+  /** Numbers for tests and the console: the last change of focus (ms), the regions held, the regions awake, the session's own work last frame (ms). */
+  readonly debug: { focusMs: number; held: number; awake: readonly RegionId[]; frameMs: number; seaOpen: boolean };
 }
 
-const regionCorner = (id: RegionId): [number, number] => [(id % SEA_REGIONS) * REGION, Math.floor(id / SEA_REGIONS) * REGION];
+const cornerXZ = (id: RegionId): [number, number] => [gxOf(id) * REGION, gzOf(id) * REGION];
 
 /** Whether a sea position lies in a region (channels included). */
 export function regionAt(p: SeaPos): RegionId | null {
-  const gx = Math.floor(p.sx / REGION);
-  const gz = Math.floor(p.sz / REGION);
-  if (gx < 0 || gz < 0 || gx >= SEA_REGIONS || gz >= SEA_REGIONS) return null;
-  return gx + gz * SEA_REGIONS;
+  return chartRegionAt(p);
 }
 
+/** Seconds the slab's edge takes to wash away when an empire is founded (design 8.1). */
+export const REVEAL_S = 4;
+/** On a phone, the regions held are worked on every this many frames. */
+const PHONE_STRIDE = 3;
+
 export function createEmpireSession(host: SessionHost): SessionDriver {
-  const { empire } = host.boot;
+  const { empire, chart } = host.boot;
   const clock = host.clock ?? (() => Date.now());
+  const desktop = host.desktop ?? true;
+  const view = host.view;
+  /** The view's sea (render/sea), when it has one: absent until the seaview owner's view is merged. */
+  const sea: SeaView | null = (view as TownView & { sea?: SeaView }).sea ?? null;
   const frames = new Set<(dt: number, real: number) => void>();
   const unsubscribe: (() => void)[] = [];
   let play = empire.state.play;
@@ -193,8 +203,21 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
   let heldBy: string | null = null;
   let disposed = false;
   const startedAt = clock();
+  const regions = createRegions({ chart, state: () => empire.state, ...(host.resolve ? { resolve: host.resolve } : {}) });
+  const awake = createAwake({ desktop });
+  /** The focus region's newest plans, as the game showed them. */
+  let lastShape: ShapePlan = host.game.shape;
+  let lastDressing: DressingPlan | null = null;
+  let seaOpen = false;
+  /** An empire founded before this session began opens on the sea at once; one founded now plays the reveal. */
+  const foundedAtStart = empire.state.founded !== undefined;
+  let fedRegions = -1;
+  let fedInked: readonly RegionId[] | null = null;
+  let frameCount = 0;
+  let focusMs = 0;
+  let frameMs = 0;
 
-  attachEmpire(host.view.stage, empire);
+  attachEmpire(view.stage, empire);
 
   const record = (): EmpireState => {
     empire.bank();
@@ -219,29 +242,97 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
   // What is done is done (design 6.6): a raid, a power or a paid mend clears the undo history.
   unsubscribe.push(empire.on('history', () => host.game.forget()));
 
+  const openSea = (reveal: boolean): void => {
+    if (!sea || seaOpen) return;
+    seaOpen = true;
+    const [cx, cz] = cornerXZ(empire.state.at);
+    sea.open({ origin: [-cx, -cz], ...(reveal ? { reveal: REVEAL_S } : {}) });
+    fedRegions = -1;
+    fedInked = null;
+  };
+
+  /** Feeds the view's sea what changed: the regions held, the inked ones. */
+  const feed = (): void => {
+    if (!sea || !seaOpen) return;
+    if (regions.version !== fedRegions) {
+      fedRegions = regions.version;
+      sea.setRegions(regions.sea(empire.state.at));
+    }
+    if (empire.state.inked !== fedInked) {
+      fedInked = empire.state.inked;
+      sea.setInked(new Set(empire.state.inked));
+    }
+  };
+
+  /** Focus follows the player (design 9.5): the point under the eye or the middle of the builder's view, once past a channel's far side. */
+  const follow = (): void => {
+    if (!sea || !seaOpen || sea.charting) return;
+    const eye = view.getEyeCamera();
+    let x: number, z: number;
+    if (eye) [x, , z] = eye.eye;
+    else [x, , z] = view.getCamera().target;
+    if (x >= 0 && z >= 0 && x < REGION && z < REGION) return;
+    const p = session.toSea(x, z);
+    const to = regionAt(p);
+    if (to === null) return;
+    const lx = p.sx - gxOf(to) * REGION, lz = p.sz - gzOf(to) * REGION;
+    if (lx < CHANNEL || lz < CHANNEL || lx >= REGION - CHANNEL || lz >= REGION - CHANNEL) return;
+    session.focus(to);
+  };
+
   const session: SessionDriver = {
     empire,
     focus(id) {
-      if (id === empire.state.at) return true;
-      if (!empire.mayLeave()) return false;
-      // The giant map (gate 2) makes this cheap and seamless; for now it opens the region outright.
+      const from = empire.state.at;
+      if (id === from) return true;
+      if (id < 0 || id >= chart.regions.length || !empire.mayLeave()) return false;
+      const t0 = performance.now();
+      // The region left keeps what it is now; the one coming is opened on its plans (worked out now if they are not yet).
+      regions.keep(from, host.game.world, { shape: lastShape, dressing: lastDressing });
+      const leaving = lastDressing ? { shape: lastShape, dressing: lastDressing } : null;
+      const leavingSeed = host.game.world.seed;
+      const next = regions.get(id);
+      const plans = regions.plansNow(id);
       empire.bank();
       empire.focus(id);
-      host.open(session.region(id));
+      const [fx, fz] = cornerXZ(from);
+      const [tx, tz] = cornerXZ(id);
+      const delta: [number, number] = [tx - fx, tz - fz];
+      if (sea && seaOpen) sea.refocus(delta);
+      else {
+        const c = view.getCamera();
+        view.setCamera({ target: [c.target[0] - delta[0], c.target[1], c.target[2] - delta[1]] });
+      }
+      // Moved there from afar (not by the camera crossing over): the builder's view goes to the region too,
+      // or it would follow the camera straight back.
+      if (!view.getEyeCamera()) {
+        const c = view.getCamera();
+        if (!(c.target[0] >= 0 && c.target[2] >= 0 && c.target[0] < REGION && c.target[2] < REGION)) view.setCamera({ target: [REGION / 2, c.target[1], REGION / 2] });
+      }
+      awake.focused(id);
+      lastShape = plans?.shape ?? host.game.shape;
+      lastDressing = null;
+      host.open({ world: next.world, terrain: next.terrain, ...(plans ? { plans } : {}) });
+      lastShape = host.game.shape;
+      // The region left stays awake on its own stage (a desktop), or its people go indoors (a phone).
+      awake.left(from, sea && seaOpen ? sea.stageFor(from) : null, leaving, leavingSeed, calendar());
+      fedRegions = -1;
+      feed();
+      focusMs = performance.now() - t0;
       return true;
     },
     toRender(p) {
-      const [cx, cz] = regionCorner(empire.state.at);
+      const [cx, cz] = cornerXZ(empire.state.at);
       return [p.sx - cx, p.sz - cz];
     },
     toSea(x, z) {
-      const [cx, cz] = regionCorner(empire.state.at);
+      const [cx, cz] = cornerXZ(empire.state.at);
       return { sx: x + cx, sz: z + cz };
     },
     region(id) {
-      if (id === empire.state.at) return { world: host.game.world, terrain: host.game.terrain, plans: null };
-      const now = regionNow(host.boot.chart, empire.state, id);
-      return { world: now.world, terrain: now.terrain, plans: null };
+      if (id === empire.state.at) return { world: host.game.world, terrain: host.game.terrain, plans: lastDressing ? { shape: lastShape, dressing: lastDressing } : null };
+      const r = regions.get(id);
+      return { world: r.world, terrain: r.terrain, plans: r.plans ? { shape: r.plans.shape, dressing: r.plans.dressing } : null };
     },
     onFrame(fn) {
       frames.add(fn);
@@ -288,16 +379,41 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
       host.reopen?.();
       return null;
     },
+    async copyToFree() {
+      if (!host.keepTown) return t('My towns cannot be written just now.');
+      const world = freeBuildCopy(host.game.world, host.game.terrain);
+      const name = t(empire.region.name);
+      const ok = await host.keepTown(world, name).catch(() => false);
+      return ok ? t('{town} is in My towns now, to build on in Free build.', { town: name }) : t('My towns cannot be written just now.');
+    },
+    get debug() {
+      return { focusMs, held: regions.size, awake: awake.regions, frameMs, seaOpen };
+    },
     shown(shape) {
+      lastShape = shape;
+      lastDressing = null;
       see(shape, null);
     },
     dressed(ready) {
+      lastShape = ready.shape;
+      lastDressing = ready.dressing;
       see(ready.shape, ready.dressing);
     },
     frame(dt, real) {
       if (disposed) return;
+      const t0 = performance.now();
       play += dt;
       empire.tick(clock(), play);
+      if (sea) {
+        if (!seaOpen && empire.state.founded !== undefined) openSea(!foundedAtStart);
+        // One piece of the neighbours' work a frame at most (fewer on a phone), nearest first.
+        if ((desktop || frameCount % PHONE_STRIDE === 0) && regions.step(empire.state.at)) frameMs = performance.now() - t0;
+        feed();
+        follow();
+      }
+      frameCount++;
+      awake.frame(dt);
+      frameMs = performance.now() - t0;
       for (const fn of [...frames]) fn(dt, real);
     },
     hidden() {
@@ -309,10 +425,13 @@ export function createEmpireSession(host: SessionHost): SessionDriver {
       disposed = true;
       for (const off of unsubscribe) off();
       frames.clear();
-      attachEmpire(host.view.stage, null);
+      awake.dispose();
+      if (sea && seaOpen) sea.open(null);
+      attachEmpire(view.stage, null);
     },
   };
   empire.tick(clock(), play);
   see(host.game.shape, null);
+  if (foundedAtStart) openSea(false);
   return session;
 }
