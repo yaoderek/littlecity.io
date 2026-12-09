@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { HOME, type EmpireState, type PurseState, type RegionId } from './api';
 import { makeChart, middleOf, neighbours, ringOf } from './chart';
 import { addShip, advanceShips, callPay, CHEST_HOURS, chooseRoute, cycleSeconds, directionOf, fitFor, flagshipOf, headingOf, inkFrom, LOADING_S, routeSquares, SHIP_KINDS, skiffDue, traderAt } from './ships';
+import { SHIPS } from './tuning';
 
 const chart = makeChart(5);
 const HOUR = 3_600_000;
@@ -112,9 +113,10 @@ describe('trading routes', () => {
 
   test('calls pay squares ÷ 100 × cargo, half again between different bounties', () => {
     const plain = plainNear(3);
-    expect(callPay(chart, 'cog', HOME, plain)).toBeCloseTo((routeSquares(HOME, plain) / 100) * 8);
+    // Cargo is the ledger's tuning (SHIPS); EMPIRE-REQUEST(ledger): read here rather than copied, since the ledger retuned it.
+    expect(callPay(chart, 'cog', HOME, plain)).toBeCloseTo((routeSquares(HOME, plain) / 100) * SHIPS.cog.cargo);
     const forest = chart.regions.find((r) => r.ring === 1 && r.bounty === 'forest')!.id;
-    expect(callPay(chart, 'galleon', HOME, forest)).toBeCloseTo((routeSquares(HOME, forest) / 100) * 20 * 1.5);
+    expect(callPay(chart, 'galleon', HOME, forest)).toBeCloseTo((routeSquares(HOME, forest) / 100) * SHIPS.galleon.cargo * 1.5);
   });
 
   test('a voyage over clock time pays each call into the chests; time away counts', () => {

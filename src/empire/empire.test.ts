@@ -10,9 +10,9 @@ import { flatTerrain } from '@/scenario';
 import { applyEdits, emptyWorld } from '@/world/world';
 import { HOME, type EmpireEvents } from './api';
 import { census, stockOf } from './census';
-import { makeChart } from './chart';
+import { makeChart, regionNatural } from './chart';
 import { createEmpire, newEmpireState } from './empire';
-import { LIGHTNING, PRICE, RANKS } from './tuning';
+import { HOUR_MS, LIGHTNING, PRICE, PURSE, RANKS, REQUESTS, SHIPS } from './tuning';
 
 const HAS_FLAG = 'flag' in KINDS;
 const T0 = 1_800_000_000_000;
@@ -109,7 +109,8 @@ describe('founding and the gate', () => {
     p.found();
     const run = Array.from({ length: 20 }, (_, i) => house(6 + i, 20));
     const r = p.hand(...run);
-    expect(r.ok && r.edits.length).toBe(16);
+    // What home came with (its landing pier) may be put back for free: the flat test island has none of it standing.
+    expect(r.ok && r.edits.length).toBe(16 + (regionNatural(makeChart(7), HOME).blocks ?? 0));
     expect(p.empire.gate.left('blocks')).toBe(0);
     expect(p.hand(house(6, 22))).toEqual({ ok: false, refusal: { why: 'stock', stock: 'blocks' } });
   });
@@ -121,7 +122,8 @@ describe('founding and the gate', () => {
     const owned = p.state.owned;
     const check = () => {
       const c = census(p.world);
-      for (const st of ['blocks', 'path'] as const) expect(p.empire.gate.left(st)).toBe(owned[st] - (c[st] ?? 0) + (HAS_FLAG && st === ('flag' as never) ? 0 : 0));
+      const natural = regionNatural(makeChart(7), HOME);
+      for (const st of ['blocks', 'path'] as const) expect(p.empire.gate.left(st)).toBe(owned[st] - Math.max(0, (c[st] ?? 0) - (natural[st] ?? 0)));
     };
     check();
     p.hand({ type: 'eraseBlock', cell: key(11, 1, 20) }, { type: 'eraseFloor', cell: key(10, 1, 22) });
@@ -156,9 +158,9 @@ describe('founding and the gate', () => {
     p.found();
     expect(p.empire.gate.price('blocks', 10)).toBe(PRICE.blocks * 10);
     expect(p.empire.gate.buy('blocks', 10)).toBe(false);
-    p.empire.pay(100, 'prize');
+    p.empire.pay(PRICE.blocks * 10 + 5, 'prize');
     expect(p.empire.gate.buy('blocks', 10)).toBe(true);
-    expect(p.state.coins).toBe(100 - PRICE.blocks * 10);
+    expect(p.state.coins).toBe(5);
     expect(p.empire.gate.left('blocks')).toBe(16 + 10);
   });
 });
@@ -173,30 +175,32 @@ describe('purses', () => {
     return p;
   }
 
-  test('a stall is an earner; staffed, its purse starts a quarter full and fills with clock time to its cap', () => {
+  test('a stall is an earner; staffed, its purse starts part full and fills with clock time to its cap', () => {
     const p = withStall();
     const e = p.empire.earners().find((x) => x.kind === 'stall');
     expect(e).toBeDefined();
     expect(e!.staffed).toBe(true);
+    const cap = e!.rate * PURSE.hours;
     const at0 = p.empire.purse(e!.key);
-    expect(at0).toBeCloseTo(e!.rate * 2 * 0.25);
-    p.wait(3_600_000);
-    expect(p.empire.purse(e!.key)).toBeCloseTo(at0 + e!.rate);
-    p.wait(10 * 3_600_000);
-    expect(p.empire.purse(e!.key)).toBeCloseTo(e!.rate * 2);
+    expect(at0).toBeCloseTo(cap * PURSE.start);
+    const quarter = PURSE.hours / 4;
+    p.wait(HOUR_MS * quarter);
+    expect(p.empire.purse(e!.key)).toBeCloseTo(Math.min(cap, at0 + e!.rate * quarter));
+    p.wait(10 * HOUR_MS);
+    expect(p.empire.purse(e!.key)).toBeCloseTo(cap);
     // A clock gone backwards counts as no time passed.
-    p.wait(-5 * 3_600_000);
-    expect(p.empire.purse(e!.key)).toBeCloseTo(e!.rate * 2);
+    p.wait(-5 * HOUR_MS);
+    expect(p.empire.purse(e!.key)).toBeCloseTo(cap);
   });
 
   test('collecting empties the purse into the treasury and says where the coins flew from', () => {
     const p = withStall();
     const e = p.empire.earners().find((x) => x.kind === 'stall')!;
-    p.wait(3_600_000);
+    p.wait(PURSE.hours * HOUR_MS);
     const seen: EmpireEvents['coins'][] = [];
     p.empire.on('coins', (c) => seen.push(c));
     const got = p.empire.collect([e.key]);
-    expect(got).toBe(Math.floor(e.rate * 2 * 0.25 + e.rate));
+    expect(got).toBe(Math.floor(e.rate * PURSE.hours));
     expect(p.state.coins).toBe(got);
     expect(seen[0]).toMatchObject({ delta: got, why: 'purse' });
     expect(p.empire.purse(e.key)).toBeLessThan(1);
@@ -265,7 +269,7 @@ describe('the almanac in an empire', () => {
     expect(built.filter((b) => b.entry === 'chapel').length).toBe(1);
   });
 
-  test('after the lessons, a build request asks for an almanac building the island lacks, and is done when it holds it', () => {
+  test('after the lessons, a build request asks for an almanac building the island lacks', async () => {
     const p = play();
     p.found();
     p.state.rank = 2;
@@ -277,7 +281,9 @@ describe('the almanac in an empire', () => {
     expect(reqs.length).toBe(3);
     const build = reqs.find((r) => r.want.type === 'build');
     expect(build).toBeDefined();
-    expect(['chapel', 'shop', 'inn', 'town-hall', 'manor', 'barn']).toContain((build!.want as { entry: string }).entry);
+    // One of the few smallest the island lacks and the rank's pieces can make.
+    const { buildableEntries } = await import('./requests');
+    expect(buildableEntries(2, null).slice(0, REQUESTS.buildChoices)).toContain((build!.want as { entry: string }).entry);
   });
 });
 
@@ -354,7 +360,7 @@ describe('keels', () => {
     const yard = p.empire.earners().find((e) => e.kind === 'shipyard')!;
     expect(yard).toBeDefined();
     expect(p.empire.layKeel(yard.key, 'cog')).toBe(false);
-    p.empire.pay(500 - p.state.coins, 'prize');
+    p.empire.pay(SHIPS.cog.keel + 100 - p.state.coins, 'prize');
     expect(p.empire.layKeel(yard.key, 'cog')).toBe(true);
     expect(p.state.coins).toBe(100);
     expect(p.empire.keel(yard.key)).toEqual({ kind: 'cog', progress: 0 });
