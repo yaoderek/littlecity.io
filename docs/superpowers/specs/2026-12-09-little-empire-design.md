@@ -1,6 +1,7 @@
 # Little Empire — design
 
-Date: 2026-12-09. Status: awaiting Derek's approval.
+Date: 2026-12-09. Status: approved by Derek 2026-12-09, with one change: Empire
+plays on one giant map (sections 4, 8 and 9.5 rewritten for it).
 Base: `site/main` at `dc6db118` (yaoderek/littlecity.io). Branch: `feat/empire`.
 Working name: **Little Empire**; the mode is called **Empire** on screen and
 `empire` in code. Today's game is called **Free build** on screen wherever the
@@ -57,7 +58,10 @@ things). What makes it its own:
   anything.
 - Combat you command (armies, unit orders). Defence is the town's own people,
   the pieces you place, and your hand.
-- One giant map. Each island stays a 48 × 48 town (section 9 says why).
+- Empire towns on Global Village, share links to an empire, or any other
+  compatibility between an empire's save and Free build's (Derek: "don't
+  worry about making it compatible").
+- Building across the deep channels between regions (section 8.1).
 
 **Anti-goals**
 
@@ -85,6 +89,9 @@ Derek decided (2026-12-09):
 5. Mini-games, first-person: fishing, farming, "stuff like this".
 6. Viking raids take your gold. A burnt town costs you. The mischief tools
    are for defence, and they still damage your own town.
+7a. (After reading this design:) Empire has **the giant map**: one big
+   continuous world, not islands loaded one at a time. Its saves need not be
+   compatible with Free build or Global Village. Cannons: yes.
 7. The world gets much bigger in Empire: a shipyard builds boats, you pilot a
    ship, discover and colonise other islands, and fly round all of them.
 8. No tech tree. The town advances as it grows; more complex buildings and
@@ -99,9 +106,10 @@ My calls (not confirmed by Derek; each is reversible):
 - **Raids only while playing**, never offline; a raid takes at most 30% of
   the coins you hold.
 - **Stock is shared across the whole empire**, and so is the treasury.
-- **Islands are separate 48 × 48 towns** on one sea, not one big grid.
-- **Two new pieces:** Cannon and Flag. Both also appear in Free build, once
-  Derek has signed Empire off.
+- **The giant map is a lattice of regions** (section 4): one continuous sea
+  to the player, 48 × 48 worlds to the engine, with deep channels between.
+- **Two new pieces:** Cannon and Flag, in Empire only for now (Free build's
+  share code has no room for two more kinds; nothing of Free build changes).
 - **One empire calendar.** Time of day and season are the empire's, saved,
   the same on every island; the player's hold and scrub controls for time,
   season and weather are absent in Empire.
@@ -117,18 +125,31 @@ My calls (not confirmed by Derek; each is reversible):
 
 | | Approach | Trade-off |
 |---|---|---|
-| 1 | **A layer over the toy.** Coins, piece counts and unlock thresholds on the existing single island. | Small and quick. It is "a thing tacked on top": no sea, nothing to do but collect, which Derek called boring. |
-| 2 | **One giant world.** Make the grid several hundred cells wide and put every island on it. | One seamless map. The grid is 48 wide in 82 files, cell keys pack six bits an axis, the share codec depends on it, and the `swarm/big-islands` trial measured 43 ms of shape work and 109 ms of dressing per edit at only 96 wide. Risks every saved town. |
-| 3 | **An archipelago of towns.** Each island is an ordinary 48 × 48 town with today's code and codec. A new sea layer places them on a chart; one island is live at a time and the rest are drawn as still models; a new `src/empire/` holds the economy, saved beside the towns. | The whole game Derek described, with the sandbox's engine untouched. Needs real renderer work (open sea, far islands, swapping the live island) and a careful save. |
+| 1 | **A layer over the toy.** Coins, piece counts and unlock thresholds on the existing single island. | Small and quick. "A thing tacked on top": no sea, nothing to do but collect. Derek called it boring. |
+| 2 | **Separate islands, one loaded at a time.** Each island a town; the others shown as still models; a loading swap between them. | Engine untouched. Not a giant map: Derek turned it down. |
+| 3 | **One giant grid.** The grid itself 1 200 columns square. | The purest form. The grid is 48 wide in 82 files; cell keys pack six bits an axis; every edit works the whole town out again (the `swarm/big-islands` trial: 43 ms of shape and 109 ms of dressing per edit at only 96 wide); ship routes search every column. Months, and it risks Free build. |
+| 4 | **One giant map as a lattice of regions.** The sea is one coordinate space, 25 × 25 regions of 48 × 48 columns. Each region is an ordinary world to the engine; the renderer draws all regions in view side by side on one unbroken sea; the region under the player is fully alive and its neighbours come alive as the player moves, with no loading. | To the player: one map, pan, sail and fly anywhere. The one limit is that nothing is built in the deep channels between regions (six columns of water where the ships sail). An edit costs what it costs in Free build, however big the empire. Needs the renderer to draw many regions, and the app to hold several. |
 
-**Chosen: 3**, built so that the one-island loop (which is approach 1 done
-properly) is playable first and the sea arrives on top of it.
+**Chosen: 4.** It is the giant map Derek asked for, and the only form of it
+that stays fast on a phone and can be built now. Since an empire's save is
+its own, regions are saved by a new codec with kinds by name, so new pieces
+never run out of room. The one-island loop is playable first (gate 1) and
+the sea arrives on top of it (gate 2).
 
 ## 5. Glossary
 
 - **Empire**: one saved game of this mode: a sea, its islands, coins, stock.
-- **Island**: a 48 × 48 town world at a place on the chart. **Home**: the
-  first one. **Live island**: the one the player is on, fully simulated.
+- **The sea**: the giant map, 1 200 columns square. **Sea position**: a
+  column of it, `(sx, sz)`.
+- **Region**: one of its 25 × 25 squares of 48 × 48 columns; to the engine,
+  one ordinary world. Every region has some land: an island, or a skerry.
+- **Channel**: the outer three columns of every region: deep water, never
+  land, never built on. Two neighbours' channels make six columns.
+- **Island**: the land of a region. **Home**: the first one.
+- **Focus region** (the "live island" of sections 6 and 10): the region the
+  player is over. **Awake**: simulated with people (the focus, and on a
+  desktop the one before it). **Asleep**: drawn in full, nobody about.
+- **Yours / settled**: a region with one of your Flags standing in it.
 - **Piece**: a tray item that places something (the 14 kinds, Auto, the four
   floors, and the two new kinds). **Stock**: how many of each piece the
   player has left to place.
@@ -381,10 +402,8 @@ fountains matter. Section 14 lists storms as a later idea.
 
 ## 7. New pieces
 
-Both are new kinds in the kind table. The share code's kind field is four
-bits and fifteen of its sixteen values are taken, so they come with a new
-code version (section 11). Both appear in Free build as well, but only once
-Empire is signed off; until then they are behind `?empire=1` too.
+Both are new kinds in the kind table, marked `empireOnly`: they are on the
+tray in Empire and nowhere in Free build (section 11).
 
 - **Cannon.** Needs a walkable top, like a stall. Not solid, merges with
   nothing. Drawn as a small bronze gun on a wooden carriage, turned toward
@@ -393,31 +412,50 @@ Empire is signed off; until then they are behind `?empire=1` too.
   fire (no solid block between at the gun's height), a resident runs to it
   and fires every 6 seconds: smoke, a ball in an arc, a splash or a hit. Each
   hit moves the longship one stage along its existing damage (scorched,
-  burning, broken). Aim is seeded: 35% of shots hit. In Free build it fires
-  at raids the same way.
+  burning, broken). Aim is seeded: 35% of shots hit. 
 - **Flag.** Needs a walkable top. A tall pole with a long banner in the
   empire's colour (the colour of the first house block the player placed).
   Placed on an island that is not settled, it founds a settlement there
   (8.3). An island is settled while a Flag stands on it: Erase refuses the
   last Flag of an island, and a Flag takes no damage. So each island uses up
-  one Flag for good. Further Flags on a settled island are flagpoles. In
-  Free build it is a flagpole.
+  one Flag for good. Further Flags on a settled island are flagpoles.
 
 ## 8. The sea
 
-### 8.1 The chart
+### 8.1 The giant map
 
+- **Starting an empire is the reveal.** It begins on what looks like the
+  game's ordinary island on its slab of paper. As the settlers' flag goes
+  up, the slab's edge washes away, the sea runs out to the horizon, and
+  neighbouring islands stand there in pencil.
 - Made from the empire seed by `makeChart(seed)`, pure and versioned
   (`chartGen: 1` is frozen once released, like the island generators).
-- A square sea 2 400 squares on a side, home at its middle. 22–26 islands,
-  none nearer than 180 to another, in three waters by distance from home:
-  **home waters** (within 350; exactly 3 islands), **the middle sea** (within
-  800; 7–9), **the far sea** (the rest).
-- Each island has a seed, the second terrain generator, and a **bounty**,
-  which must read at a glance from the sea:
+- The sea is 25 × 25 regions (1 200 columns square). Home is the middle
+  region. Waters are rings of regions round home: **home waters** (rings 1
+  and 2: 24 regions), **the middle sea** (rings 3 to 6), **the far sea**
+  (rings 7 to 12).
+- About 70 regions hold an **island**; every other region holds a
+  **skerry**: one to four columns of rock or sand with gulls or seals on it.
+  So there is land to plant a flag on everywhere, and the open sea is never
+  empty. Of home's eight neighbours, exactly three hold islands (the Forest,
+  the Rich shoals and the Fertile plain), so they are on screen with the
+  home island as soon as the view draws back. No two far-sea islands are in
+  neighbouring regions.
+- **Channels.** The outer three columns of every region are deep water.
+  Islands are made to keep clear of them. No piece can be placed there and
+  the land tools do nothing there; the ghost shows crossed out and the
+  water is drawn a shade deeper, with the trading ships' lanes along it.
+- **Your own island.** In a region of yours, Raise works on open water
+  (from Town rank), so a skerry with a flag on it can be built up into an
+  island of the player's own shape.
+- Each island has a seed and a **bounty**, which must read at a glance from
+  the sea. Its land is made by the second island generator and then shaped
+  to its bounty (`regionTerrain(chart, id)`, pure; the engine is handed the
+  terrain, as a scenario's is today):
 
   | Bounty | Looks like | Gives a settlement |
   |---|---|---|
+  | Plain island (most) | an ordinary island | nothing special |
   | Forest | trees on two thirds of the land | orchards and barns earn double |
   | Fertile plain | broad and flat, golden grass | wheat fields and windmills earn double |
   | Rich shoals | low sand, reefs, fish shadows all round | fisher's piers earn double; rare fish |
@@ -425,15 +463,16 @@ Empire is signed off; until then they are behind `?empire=1` too.
   | Old ruins | a ruined temple and broken walls already standing (damage stage 3) | mending them is free; a chest in the ruin |
   | Snow | winter all year | its own events (snow day, carols) every day |
   | Foreign port | a grown town already there (the town maker) | cannot be built on; trading there pays (8.4) |
-  | Raiders' nest | a palisade, longships on the beach | raids on islands within 500 come from here (section 14) |
+  | Raiders' nest | a palisade, longships on the beach | raids on regions within eight come from here (section 14) |
 
-  Home waters always hold one Forest, one Rich shoals and one Fertile plain.
-  The middle sea always holds a Marble cliffs, a Foreign port and the nearest
-  Raiders' nest.
-- The chart is **inked** in tiles of 32 squares. A tile is inked when the
-  player's own boat comes within its sight (skiff 96, cog 160, galleon 224),
-  or within 128 of a settled island's sound lighthouse. Islands in tiles not
-  inked are not drawn anywhere.
+  The middle sea always holds a Marble cliffs, a Foreign port, an Old ruins
+  and the nearest Raiders' nest. About a third of islands have a special
+  bounty.
+- **Inking.** A region is inked once the player's own boat has been within
+  its sight of it (skiff: the regions touching its own; cog: two regions
+  away; galleon: three), or it is within two regions of a sound lighthouse
+  in a region of yours. Regions not inked are not drawn anywhere: on the
+  chart they are bare paper, on the water they are mist.
 
 ### 8.2 Your ships
 
@@ -469,23 +508,28 @@ Empire is signed off; until then they are behind `?empire=1` too.
   chart tile inked somewhere new), shoals marked by circling gulls (stop and
   fish, section 10), rocks that slow, fog banks, whales, the traders' ships,
   and by night the beams of your own lighthouses.
-- **The chart view.** Zooming the builder's camera out past the island keeps
-  going: the island shrinks to a small model on the paper, and the paper is
-  the chart. Inked sea is washed blue with coastlines and names; the rest is
+- **The builder's view** pans freely over the whole inked sea and draws back
+  until six regions fit across the screen, every island in view drawn in
+  full. Whichever region is under the middle of the view is the focus: its
+  tray, its people, its requests.
+- **The chart view.** Drawing back further keeps going: the islands shrink
+  to small models on the paper, and the paper is the chart. Inked sea is washed blue with coastlines and names; the rest is
   bare paper with a compass rose and a sea serpent or two. Your ships are
   small marks moving along dotted lines. Tapping an island:
-  - one of yours: "Go there" takes the view there at once (no ship needed;
-    this is "flying round the empire"), and it becomes the live island;
+  - one of yours: "Go there" glides the view there (no ship needed; this is
+    "flying round the empire");
   - any other inked island: "Sail there" sets the flagship on a course it
     sails by itself at four times speed; the player may take the helm at any
     moment.
 - **Landfall.** Within 20 squares of an island's shore the Land button
-  appears. The ship anchors off the nearest beach or moors at a free dock,
-  the island becomes live and inks itself in.
-- **Settling.** On an island with no settlement the player can look round,
+  appears. The ship anchors off the nearest beach or moors at a free dock
+  and the view becomes the builder's, over that island. There is no loading:
+  the island was already there.
+- **Settling.** In a region that is not yours the player can look round,
   fish, and place only the Flag. The Flag founds the settlement: the island
-  is named, joins the empire, and all pieces can be placed. Foreign ports and
-  a standing raiders' nest cannot be settled.
+  is named, joins the empire, and all pieces can be placed. The Flag can be
+  planted only in a region the flagship is lying in. Foreign ports and a
+  standing raiders' nest cannot be settled.
 - Every island keeps its own purses, earners and requests. Rank, stock and
   treasury belong to the empire.
 
@@ -508,9 +552,8 @@ Empire is signed off; until then they are behind `?empire=1` too.
 
 ### 8.5 Flying round
 
-Fly mode works on the live island as today. Its box grows to the whole inked
-sea at heights above 14 squares; flying within 60 squares of another of your
-islands makes that one live (the same swap as landfall).
+Fly mode's box is the whole inked sea. The eye flies from island to island
+with nothing to wait for; the focus follows it.
 
 ## 9. How it is built
 
@@ -530,12 +573,16 @@ src/empire/            pure logic; no DOM, no three.js, no Date.now() inside
   ships.ts             the player's ships, keels, routes, voyages
   store.ts             saving (section 11)
   sim.ts               the pacing simulator's model player
-src/empire/town/       the empire in the living town (life systems)
+  codec.ts             a region's world as plain data, kinds by name
+  api.ts               the frozen contracts (docs/empire/CONTRACTS.md)
+src/empire/session/    the running empire: regions held, focus, awake and
+                       asleep, the calendar, the gate on edits, saving
+src/life/empire/       the empire in the living town (life systems)
 src/empire/jobs/       the job frame and each job
-src/empire/sea/        sailing, landfall, the swap of the live island
+src/empire/sea/        sailing, landfall, settling, trading ships
 src/ui/empire/         the coin count, tray counts and price tags, "The town
                        asks", the start choice, the wheel and Land buttons
-src/render/            open sea, far islands, the chart view (additive API)
+src/render/sea/        the open sea, regions side by side, the chart view
 ```
 
 Every function in `src/empire/*.ts` takes `now` (clock ms) and `play`
@@ -545,7 +592,7 @@ Every function in `src/empire/*.ts` takes `now` (clock ms) and `play`
 
 - `main.ts` gains one value, `mode: 'free' | 'empire'`, beside its loose
   flags. In Empire the keeper is null and the town autosave is off, exactly
-  as when visiting a shared town, so `little-city.town.v1`, `.town.id`,
+  as when visiting a shared town (the focus region is that one town), so `little-city.town.v1`, `.town.id`,
   `.town.previous` and the towns library are never written. The empire store
   saves instead.
 - Starting: the start card and the menu each gain one choice, "Start an
@@ -554,8 +601,8 @@ Every function in `src/empire/*.ts` takes `now` (clock ms) and `play`
 - Until Derek signs off, Empire is reachable only with `?empire=1`.
 - A share link opened during Empire leaves Empire for the visit, as My towns
   does.
-- "Copy this island to Free build" in the menu puts the live island into My
-  towns as an ordinary town. Nothing goes the other way.
+- "Copy this island to Free build" in the menu puts the focus region into My
+  towns as an ordinary town, on a generated island reshaped to match. Nothing goes the other way.
 
 ### 9.3 The gate on edits
 
@@ -582,32 +629,54 @@ mending and the game's own gifts do not pass through it.
   and does not sail the launched ship off the map.
 - Market talk reports each sale (which earner) for the jingle only.
 
-### 9.5 The sea in the renderer
+### 9.5 The giant map in the engine
 
-Today the view draws one town at the origin; beyond its rounded slab is
-paper (builder's view) or a painted sea that fades at 70–100 units (fly).
-Empire needs, as additive API on the view:
+Today the app holds one world, one game and one life, and the view draws one
+town at the origin on a slab of paper.
 
-- `setSea('slab' | 'open')`. Open: the slab's sides are not drawn and the
-  sea's wash runs to the horizon in both cameras, with ink wave strokes near
-  the eye and a wake behind the player's ship.
-- `setFarIslands(list)`: each entry is an island id, an offset in squares
-  from the live island, and its world. The view bakes each into one still
-  model (terrain, building masses and roofs, trees; no props, no people, no
-  wind) and draws it at its offset, paler with distance, as a pencilled
-  outline beyond 600 squares. Budget for all far islands together: 150 000
-  triangles on desktop, 40 000 on phones (terrain and roof masses only).
-- The builder's camera may zoom out to show 2 400 squares; past the point
-  where the island is 120 pixels wide the paper shows the chart (8.3).
-- The eye's far plane, the fly box and the ground-shade map are measured
-  from the camera, not the map's middle, when the sea is open.
-- **The swap.** The live island is always at the origin. Making another
-  island live means: bank the old one's purses, encode it, bake it as a far
-  island, open the new world through the existing `open(next)` path, and
-  re-express every sea position relative to the new origin. It runs under
-  the "inking in" drawing and must finish in under 1.5 seconds on Derek's
-  Mac and 4 seconds on a mid phone.
-- In Free build `setSea` is never called and nothing changes: the gate
+- **Regions held.** The session keeps a small record for each region in
+  range: its terrain, its world, and its shape and dressing plans (worked
+  out by the ordinary resolver, one region a frame at most, nearest first,
+  and kept until its world changes).
+- **The focus region** is the one the game, the interface and mischief work
+  on, through today's single path (`open(next)`), which is made cheap: the
+  view already holds the region's drawing and adopts it, the plans are
+  already worked out. Changing focus must take under 250 ms on Derek's Mac
+  and 1 s on a mid phone, with no loading drawing; people arrive with the
+  dressing, as they do after any edit.
+- **Focus follows the player**: the region under the middle of the builder's
+  view, or under the ship, or under the eye, changing when that point has
+  crossed a channel's far side (so it cannot flutter).
+- **Render space.** The focus region's corner is always the origin, so every
+  existing rule, generator and behaviour runs unchanged. A sea position is
+  drawn at `sea − focus corner`. On a change of focus the session shifts the
+  camera and every sea thing by the difference in the same frame.
+- **The view** gains `view.sea` (additive; absent in Free build):
+  - open sea: no slab sides or paper shadow, one sea surface to the
+    horizon in both cameras, deeper along the channels, ink wave strokes
+    near the eye, wakes behind vessels;
+  - other regions: each drawn at its offset from its own plans, in full
+    (terrain, buildings, props, trees in the wind) when it is within two
+    regions of the focus, as terrain and plain building masses further off,
+    as a pencilled outline on the horizon beyond five regions. Budgets for
+    everything but the focus region: 1.5 million triangles on a desktop,
+    150 000 on a phone (nearest regions get the detail);
+  - each drawn region has its own stage for life, so an awake region other
+    than the focus keeps its people;
+  - vessels, floating things and sea marks at sea positions;
+  - the chart: what the paper shows when the builder's camera has drawn
+    back past six regions across;
+  - the eye's far plane, the fly box, the ground-shade map and the ships'
+    edge cut are measured from the camera, not the map's middle.
+- **Awake and asleep.** The focus region is awake. On a desktop the region
+  focused before it stays awake too (its life runs without mischief; nothing
+  there burns or is raided), so people do not vanish when the view crosses a
+  channel. On a phone only the focus is awake; when focus leaves a region
+  its people are given ten seconds to walk indoors first.
+- Ships that call by themselves (today's harbour traffic) no longer leave
+  through "the edge of the map": they sail on along their course until they
+  are two regions away and out of sight.
+- In Free build `view.sea` is never opened and nothing changes: the gate
   includes a pixel comparison of three existing scenarios.
 
 ### 9.6 Jobs
@@ -673,25 +742,22 @@ Never losing a town applies to empires and is checked by tests.
   localStorage under `lc:empire.<id>`.
 - One record per empire: `{ v: 1, id, name, seed, chartGen, created, updated,
   play, calendar, coins, owned, rank, at, islands, ships, inked, requests,
-  raids, built, fish, lightning }`. An island entry holds `{ code, natural,
-  placed, purses, rates, harvested }` (`placed` and `rates` are as they were
-  when the player last left it; the live island's are computed) where `code`
-  is the island's ordinary share code
-  from `encodeTown` (null for an island never touched: it is made from its
-  seed). So every island can be read by every later version, and by Free
-  build.
+  raids, built, fish, lightning }`. A region entry (only for regions the player has changed or settled)
+  holds `{ world, natural, placed, purses, rates, harvested }` (`placed` and
+  `rates` as they were when the player last left it; the focus region's are
+  computed). `world` is the region's world from `src/empire/codec.ts`: plain
+  data with its own version, kinds and floors by name (so new pieces never
+  run out of room), the land edits, and each block's colour, turn, style and
+  damage. It is not the share code. A region with no entry is made from the
+  chart.
 - Written 500 ms after any change, and on `visibilitychange`. Before each
   write the previous record is kept under `<id>.prev`. A record whose `v` is
   newer than the code is opened read-only with a notice, never rewritten.
 - "Save empire to a file" and "Open an empire file" in the menu: the record
   as JSON.
-- New kinds: a new code version, 6, with a five-bit kind field, used only
-  for a town that holds a Cannon or a Flag (the encoder already picks the
-  lowest version that can say a town). Every town without them encodes
-  exactly as today, and every existing code decodes byte for byte as before;
-  the test corpus of real old codes is extended, not changed. The forum
-  server's decoder learns version 6 and is deployed before any client that
-  can make one.
+- New kinds: `cannon` and `flag` join the kind table marked `empireOnly`.
+  Free build's tray leaves them out and its share codec is not changed at
+  all; "Copy this island to Free build" leaves cannons and flags behind.
 - Empire reads but never writes: `little-city.town.*`, `little-city.towns.v1`,
   `lc:almanac.built`.
 
@@ -714,7 +780,7 @@ Never losing a town applies to empires and is checked by tests.
 - Free build unchanged: three existing scenarios compared pixel for pixel,
   and the bench within 3%.
 - Budgets: empire logic under 0.3 ms a frame; `appraise` under 2 ms for a
-  2 000-block town; the swap as in 9.5; no steady allocation in jobs.
+  2 000-block town; a change of focus as in 9.5; no steady allocation in jobs.
 - Languages: every new line through `t()`, all nine languages in the same
   change (`tools/translate/lines.test.ts` enforces it).
 - Analytics, in the existing pattern: `empire_started`, `empire_rank`,
@@ -724,38 +790,39 @@ Never losing a town applies to empires and is checked by tests.
 
 ## 13. Building it
 
-Seven owners, each with a whole domain, on Opus 5.5, each in its own
-worktree and branch off `feat/empire`. No owner starts further agents; each
-commits after every unit of work and runs only its own tests. The
-orchestrator (this chat) writes the contracts, merges, runs the full gate on
-GitHub Actions and looks at every picture.
+Eight owners, each with a whole domain, on Opus 5.5, each in its own
+worktree and branch (`empire/<owner>`) off `feat/empire`. No owner starts
+further agents; each commits after every unit of work and runs only its own
+tests. The orchestrator (this chat) writes the contracts, merges, runs the
+full gate on GitHub Actions and looks at every picture.
 
-At most two owners may have a browser open at once: every headless run goes
-through one shared turn-taking script (`tools/gpu-turn.sh`, a two-slot lock)
-so the swarm cannot take Derek's graphics card.
+Derek's Mac is shared: every headless browser run goes through
+`tools/turn.sh gpu …` (two at a time), every typecheck or test run through
+`tools/turn.sh heavy …` (three at a time).
 
-**Step 0, orchestrator.** `docs/empire/CONTRACTS.md`: the Empire record, the
-`EmpireStage` interface, the view's new API, the job interface, with stubs
-that compile. The `?empire=1` switch.
+**Step 0, orchestrator.** `docs/empire/CONTRACTS.md` and `src/empire/api.ts`
+(types that compile): the Empire record, the stage the living town sees, the
+view's sea, the job interface, the gate on edits; `docs/empire/HOW-TO-WORK.md`.
 
-**Gate 1: a town that pays** (one island; no sea). It plays from Landing
+**Gate 1: a town that pays** (one region; no sea). It plays from Landing
 to Town rank. The skiff, laying a keel and the launch are gate 2, so City
-cannot be reached until then; the step 0 contracts cover both gates.
+cannot be reached until then; the contracts cover both gates.
 
 | Owner | Owns |
 |---|---|
-| Ledger | `src/empire/*.ts` except chart and ships: state, census, appraisal, purses, ranks, requests, raid sums, the store, the simulator |
-| Town | `src/empire/town/`: purses and sacks in the world, hands-wanted signs, request bubbles, the landing and gift ships, the tax collector, the raid hooks, the shipyard hook |
-| Interface | `src/ui/empire/`, the mode switch, tray counts and price tags, "The town asks", the rank moment, nine languages, analytics |
+| Ledger | `src/empire/*.ts` except chart and ships: state, census, appraisal, purses, ranks, requests, raid sums, the codec, the store, the simulator |
+| Session | `src/empire/session/` and `src/app/main.ts`: the mode, the running empire, the calendar, the gate on edits, the stage handed to life, saving; then the regions held, focus, awake and asleep |
+| Town | `src/life/empire/`: purses and sacks in the world, hands-wanted signs, request bubbles, the landing and gift ships, the tax collector, the raid hooks, the shipyard hook |
+| Interface | `src/ui/empire/`, the start choice, tray counts and price tags, "The town asks", the rank moment, nine languages for everyone's lines, analytics |
 | Jobs | the job frame, fishing, harvest |
-| Pieces | the Cannon and Flag kinds end to end (kind table, codec, art, tray, almanac entries), the cannon's firing and its job |
+| Pieces | the Cannon and Flag kinds end to end (kind table, art, tray, almanac entries), the cannon's firing and its job |
 
 **Gate 2: the sea** (started at the same time as gate 1; merged after it).
 
 | Owner | Owns |
 |---|---|
-| Sea view | section 9.5: open sea, far islands, the chart view, the swap in the view |
-| Voyage | `chart.ts`, `ships.ts`, `src/empire/sea/`: bounties and their islands, the skiff and the shipyard's ships, the helm, landfall, settling, trading ships, flying between islands |
+| Sea view | `src/render/`: `view.sea` of section 9.5: the open sea, regions side by side, vessels, the chart view |
+| Voyage | `chart.ts`, `ships.ts`, `src/empire/sea/`: the chart and its islands' land, the skiff and the shipyard's ships, the helm, landfall, settling, trading ships, flying across the sea |
 
 Derek tries each gate on a preview. Nothing is offered to players until he
 has said yes to gate 2.
@@ -779,5 +846,5 @@ has said yes to gate 2.
 - The look of purses, sacks, the gift ship's crates, the cannon, the flag,
   the chart's ink, within `docs/swarm/ART.md`.
 - Which existing role and socket ids each earner maps to.
-- How far islands are baked and drawn, within the budgets.
+- How regions other than the focus are drawn, within the budgets.
 - The fish: their names, shapes and seasons.
