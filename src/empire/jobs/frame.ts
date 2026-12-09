@@ -33,6 +33,8 @@ export interface JobFrameHost {
   hud?: { hide(on: boolean): void };
   /** The empire; by default the one attached to the view's stage. */
   empire?: EmpireStage;
+  /** Analytics (src/app/analytics.ts `track`, a later layer): `empire_job_played {job, seconds, coins}` as each job ends. */
+  track?(event: string, props: Record<string, string | number>): void;
 }
 
 export interface JobFrame {
@@ -66,6 +68,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let testHeld = false;
   /** The empire the running job tells it is under way. */
   let jobEmpire: EmpireStage | null = null;
+  /** What the running job has earned so far, and since when (performance.now), for analytics. */
+  let played = { since: 0, coins: 0, off: (): void => undefined };
   const gather = createInputGather();
 
   // ── the DOM ────────────────────────────────────────────────────────────
@@ -74,7 +78,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const stick = el('div', { class: 'lc-fly-stick', attrs: { 'data-ui': 'job-stick', 'aria-hidden': 'true' } }, [knob]);
   const hintLine = el('div', { class: 'lc-card lc-job-hint', attrs: { 'data-ui': 'job-hint', hidden: '' } });
   const caption = el('div', { class: 'lc-card lc-job-show', attrs: { 'data-ui': 'job-show', hidden: '' } });
-  const layer = el('div', { class: 'lc-fly lc-job', attrs: { 'data-ui': 'job-layer', hidden: '' } }, touch ? [stick, hintLine, caption, leaveButton] : [hintLine, caption, leaveButton]);
+  const layer = el('div', { class: 'lc-fly lc-job', attrs: { 'data-ui': 'job-layer', 'data-ui-keep': '', hidden: '' } }, touch ? [stick, hintLine, caption, leaveButton] : [hintLine, caption, leaveButton]);
   host.parent.appendChild(layer);
   let captionLeft = 0;
 
@@ -293,6 +297,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       // No raid starts and the player cannot leave the region while a job runs (the ledger's).
       (empire as EmpireStage & { jobOn?(on: boolean): void }).jobOn?.(true);
       jobEmpire = empire;
+      const off = empire.on('coins', (c) => {
+        if (c.delta > 0 && (c.why === 'fish' || c.why === 'harvest' || c.why === 'chest')) played.coins += c.delta;
+      });
+      played = { since: performance.now(), coins: 0, off };
       hud(true);
       layer.hidden = false;
       offFrame = host.session.onFrame(frame);
@@ -313,6 +321,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         host.session.holdCamera(null);
         (jobEmpire as (EmpireStage & { jobOn?(on: boolean): void }) | null)?.jobOn?.(false);
         jobEmpire = null;
+        played.off();
+        host.track?.('empire_job_played', { job: job.id, seconds: Math.round((performance.now() - played.since) / 1000), coins: played.coins });
         hud(false);
         layer.hidden = true;
         hintLine.hidden = true;

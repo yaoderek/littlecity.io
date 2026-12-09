@@ -3,8 +3,8 @@
 //
 // Small, and nothing but the button itself takes a click, so building round it is never in the way. It
 // bobs a little over their head and follows them as they move; seen from the whole island it still
-// says where they are. None while a job runs, while flying, while the interface is put away, or in a
-// raid.
+// says where they are. During a raid the only hands are over the cannons a longship is in reach of
+// (the pieces owner's cannon job). None while a job runs, while flying, or while the interface is put away.
 
 import type { EmpireStage, JobId } from '../api';
 import type { LifeStage } from '@/life/api';
@@ -17,6 +17,9 @@ import { el } from './dom';
 import { isFishing } from './fishing';
 import type { JobFrame } from './frame';
 import { harvestHandOf } from './harvest';
+import { cannonTarget } from './cannon';
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { cannonsOf } from '@/life/empire/cannon-guns';
 
 /** At most this many hands at once (the nearest the middle of the view first). */
 const MOST = 4;
@@ -43,7 +46,12 @@ export interface HandButtons {
 
 interface Offer {
   job: JobId;
-  person: Person;
+  /** Whose work it is (fishing, harvest), or the gun's cell (cannon). */
+  person: Person | null;
+  cell?: CellKey;
+  x: number;
+  y: number;
+  z: number;
 }
 
 export function createHandButtons(host: HandsHost): HandButtons {
@@ -63,22 +71,32 @@ export function createHandButtons(host: HandsHost): HandButtons {
       e.stopPropagation();
       const o = s.offer;
       if (!o) return;
-      if (o.job === 'fishing') host.frame.start('fishing', { at: 'pier', person: o.person });
-      else host.frame.start('harvest', { person: o.person });
+      if (o.job === 'fishing' && o.person) host.frame.start('fishing', { at: 'pier', person: o.person });
+      else if (o.job === 'harvest' && o.person) host.frame.start('harvest', { person: o.person });
+      else if (o.job === 'cannon' && o.cell !== undefined) {
+        const target = cannonTarget(host.view.stage, o.cell);
+        if (target) host.frame.start('cannon', target);
+      }
     });
     layer.appendChild(b);
     buttons.push(slot);
     return slot;
   };
 
-  const offers = (stage: LifeStage): Offer[] => {
+  const offers = (stage: LifeStage, raid: boolean): Offer[] => {
+    const out: Offer[] = [];
+    if (raid) {
+      // A raid: the guns that can be manned.
+      const battery = cannonsOf(stage);
+      if (battery?.raidOn) for (const cell of battery.guns.keys()) out.push({ job: 'cannon', person: null, cell, x: keyX(cell) + 0.5, y: keyY(cell) * CELL_H, z: keyZ(cell) + 0.5 });
+      return out;
+    }
     const crowd = crowdOf(stage);
     const board = livingTownOf(stage)?.town.board ?? null;
     if (!crowd) return [];
-    const out: Offer[] = [];
     for (const p of crowd.people) {
-      if (isFishing(p)) out.push({ job: 'fishing', person: p });
-      else if (board && p.goal?.errand?.tag?.startsWith('harvest:') && harvestHandOf(board, p)) out.push({ job: 'harvest', person: p });
+      if (isFishing(p)) out.push({ job: 'fishing', person: p, x: p.x, y: p.y, z: p.z });
+      else if (board && p.goal?.errand?.tag?.startsWith('harvest:') && harvestHandOf(board, p)) out.push({ job: 'harvest', person: p, x: p.x, y: p.y, z: p.z });
     }
     return out;
   };
@@ -88,28 +106,34 @@ export function createHandButtons(host: HandsHost): HandButtons {
   return {
     frame() {
       const empire = host.empire();
-      const off = !empire || host.frame.active !== null || host.view.getEyeCamera() !== null || host.hidden?.() === true || empire.raid.on;
+      const off = !empire || host.frame.active !== null || host.view.getEyeCamera() !== null || host.hidden?.() === true;
       if (off) {
         for (const s of buttons) s.b.hidden = true;
         return;
       }
       // Who has work to take over: looked for a few times a second; where they are, every frame.
-      if (tick++ % 10 === 0) shown = offers(host.view.stage);
+      if (tick++ % 10 === 0) shown = offers(host.view.stage, empire.raid.on);
       const r = host.view.canvas.getBoundingClientRect();
       const w = r.width || window.innerWidth, h = r.height || window.innerHeight;
       const placed = shown
         .map((o) => {
-          const [x, y] = host.view.worldToScreen([o.person.x, o.person.y + ABOVE, o.person.z]);
+          // Where a person is now (they move); a gun stays put.
+          if (o.person) {
+            o.x = o.person.x;
+            o.y = o.person.y;
+            o.z = o.person.z;
+          }
+          const [x, y] = host.view.worldToScreen([o.x, o.y + ABOVE, o.z]);
           return { o, x, y, d: Math.hypot(x - w / 2, y - h / 2) };
         })
-        .filter((p) => p.x > 8 && p.y > 40 && p.x < w - 8 && p.y < h - 8 && p.o.person.visible)
+        .filter((p) => p.x > 8 && p.y > 40 && p.x < w - 8 && p.y < h - 8 && (p.o.person?.visible ?? true))
         .sort((a, b) => a.d - b.d)
         .slice(0, MOST);
       placed.forEach((p, i) => {
         const s = button(i);
-        if (s.offer?.person !== p.o.person || s.offer.job !== p.o.job) {
+        if (s.offer?.person !== p.o.person || s.offer.job !== p.o.job || s.offer.cell !== p.o.cell) {
           s.offer = p.o;
-          s.b.setAttribute('aria-label', p.o.job === 'fishing' ? t('Fish from the pier yourself') : t('Mow the wheat yourself'));
+          s.b.setAttribute('aria-label', p.o.job === 'fishing' ? t('Fish from the pier yourself') : p.o.job === 'harvest' ? t('Mow the wheat yourself') : t('Man the cannon'));
           s.b.title = s.b.getAttribute('aria-label')!;
         }
         s.b.hidden = false;

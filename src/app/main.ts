@@ -281,9 +281,22 @@ const game = createGame(tiered(start), {
 
 gameNow = game;
 
+// EMPIRE-REQUEST(jobs): the jobs (src/empire/jobs: the frame, fishing, harvest, the hand buttons) live
+// as long as the session they belong to: made once there is an interface to put them in, gone with it.
+let jobs: EmpireJobs | null = null;
+let jobsFor: SessionDriver | null = null;
+function syncJobs(): void {
+  if (jobsFor === session) return;
+  jobs?.dispose();
+  jobs = session && ui ? createEmpireJobs({ view, session, parent: ui.el, hud: ui.hud, track }) : null;
+  jobsFor = jobs ? session : null;
+}
+
 /** Empire's sea runtime over a session (the voyage owner's): on the interface's layer, with its fly mode and HUD. */
 function startVoyage(s: SessionDriver): SeaUi {
-  return startSea({ session: s, view, parent: ui!.el, shape: () => game.shape, fly: ui!.fly, hud: ui!.hud });
+  // EMPIRE-REQUEST(jobs): the helm shares the jobs' frame (one layer, one job at a time).
+  syncJobs();
+  return startSea({ session: s, view, parent: ui!.el, shape: () => game.shape, fly: ui!.fly, hud: ui!.hud, ...(jobs ? { frame: jobs.frame } : {}) });
 }
 
 /** The session over an empire whose region the game has just opened. */
@@ -833,17 +846,6 @@ let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
 let last = performance.now();
-// EMPIRE-REQUEST(jobs): the jobs (src/empire/jobs: the frame, fishing, harvest, the hand buttons) live
-// as long as the session they belong to: made once there is an interface to put them in, gone with it.
-let jobs: EmpireJobs | null = null;
-let jobsFor: SessionDriver | null = null;
-function syncJobs(): void {
-  if (jobsFor === session) return;
-  jobs?.dispose();
-  jobs = session && ui ? createEmpireJobs({ view, session, parent: ui.el, hud: ui.hud }) : null;
-  jobsFor = jobs ? session : null;
-}
-
 function frame(now: number): void {
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));

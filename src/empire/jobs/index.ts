@@ -10,6 +10,7 @@ import { SEA_Y } from '@/core/grid';
 import type { SeaPos } from '../api';
 import { createFishing } from './fishing';
 import { createHarvest } from './harvest';
+import { createCannonJob } from './cannon';
 import { createJobFrame, type FrameSession, type JobFrame, type JobFrameHost } from './frame';
 import { createHandButtons } from './hand';
 import { empireOf } from '../stage';
@@ -50,6 +51,8 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
   frame.register(fishing);
   const harvest = createHarvest({ stage: host.view.stage, size });
   frame.register(harvest);
+  // The pieces owner's cannon (started from the hand over a gun in a raid); the helm is registered by the sea.
+  frame.register(createCannonJob() as never);
   const hands = createHandButtons({
     view: host.view,
     frame,
