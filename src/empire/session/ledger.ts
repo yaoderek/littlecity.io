@@ -1,20 +1,17 @@
 // The ledger's functions the session uses (docs/empire/CONTRACTS.md 3.1), in one place. Owner: Session.
 //
-// STAND-INS until empire/ledger is merged: then this file re-exports src/empire/empire.ts
-// (newEmpireState, createEmpire), store.ts (openEmpireStore) and codec.ts (loadWorld), and
-// stand-in.ts goes.
+// The store is a STAND-IN (in memory, for the page's life) until the ledger's src/empire/store.ts is
+// merged; then openEmpireStore is re-exported from there.
 
-import type { World } from '@/core/world';
-import type { EmpireStore, SavedWorld } from '../api';
+import type { EmpireStore } from '../api';
 import { memoryStore } from './saver';
 
-export { createStandInEmpire as createEmpire, standInState as newEmpireState } from './stand-in';
+export { createEmpire, newEmpireState } from '../empire';
+export { loadWorld } from '../codec';
+export { grantRank } from '../rank';
 
 let shared: EmpireStore | null = null;
-/** The empires' own store (the stand-in keeps them in memory for the page's life). */
+/** The empires' own store. */
 export async function openEmpireStore(): Promise<EmpireStore> {
   return (shared ??= memoryStore());
 }
-
-/** A region's saved world as a World; null while the codec is not here (the region opens as the chart makes it). */
-export const loadWorld: ((saved: SavedWorld) => World) | null = null;

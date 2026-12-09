@@ -22,7 +22,7 @@ import { REGION, SEA_REGIONS, type Chart, type Empire, type EmpireState, type Em
 import { makeChart, regionStart } from '../chart';
 import { attachEmpire } from '../stage';
 import type { EmpireAsk } from './mode';
-import { createEmpire, loadWorld, newEmpireState, openEmpireStore } from './ledger';
+import { createEmpire, grantRank, loadWorld, newEmpireState, openEmpireStore } from './ledger';
 import { createSaver } from './saver';
 
 export { empireAsk, type EmpireAsk } from './mode';
@@ -62,7 +62,7 @@ export interface EmpireBoot {
 export function regionNow(chart: Chart, state: EmpireState, id: RegionId): { world: World; terrain: Terrain; unreadable?: true } {
   const made = regionStart(chart, id);
   const saved = state.regions[id]?.world;
-  if (!saved || !loadWorld) return made;
+  if (!saved) return made;
   try {
     return { world: loadWorld(saved), terrain: made.terrain };
   } catch (e) {
@@ -93,10 +93,10 @@ export async function bootEmpire(ask: EmpireAsk, now: number, deps: { store?: Em
     const id = ask.kind === 'new' ? `new-${seed}` : `e${(hash(now | 0, 'empire', 'id') >>> 0).toString(36)}`;
     state = newEmpireState(seed, now, id);
     if (ask.kind === 'new') {
-      if (ask.rank !== undefined) state.rank = ask.rank;
+      if (ask.play !== undefined) state.play = state.calendar = ask.play;
+      if (ask.rank !== undefined) grantRank(state, ask.rank);
       if (ask.coins !== undefined) state.coins = ask.coins;
       if (ask.stock !== undefined) for (const s of Object.keys(state.owned) as StockId[]) state.owned[s] = ask.stock;
-      if (ask.play !== undefined) state.play = state.calendar = ask.play;
       if (ask.raid) state.raids.nextAt = state.play;
     }
   }

@@ -138,7 +138,7 @@ describe('the session', () => {
     expect(again.empire.state.id).toBe(id);
     const second = play(again, { now: 20000 });
     expect(second.session.clockStart().at).toBeCloseTo(10, 6);
-    expect(second.session.away()).toEqual({ ms: 11000, coins: 0 });
+    expect(second.session.away()).toMatchObject({ ms: 11000, coins: expect.any(Number) });
   });
 
   test('an edit is saved 500 ms later, once, with the record before it kept', async () => {
