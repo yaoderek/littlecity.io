@@ -2,7 +2,8 @@
 // Copes with there being no town yet (a town still loading).
 
 import type { ShapePlan } from '@/resolve/plan';
-import { PEOPLE } from '@/style/people';
+// EMPIRE-REQUEST(ledger): the count lives in people.lib.ts now, shared with Empire's people (design 6.2).
+import { housedPeople } from '@/rules/life/people.lib';
 
 export interface StatsView {
   population: number | null;
@@ -28,11 +29,7 @@ export function createStatsWatch(opts: StatsWatchOptions = {}) {
     if (!shape) return null;
     if (shape.structures !== censusOf) {
       censusOf = shape.structures;
-      total = 0;
-      for (const st of shape.structures.values()) {
-        if (st.kind !== 'house' || st.cells.length === 0) continue;
-        total += Math.ceil(st.cells.length / Math.max(1, PEOPLE.cellsPerResident));
-      }
+      total = housedPeople(shape.structures.values());
     }
     return total;
   }

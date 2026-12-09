@@ -3,6 +3,7 @@
 // move". Everything that animates reads these; nothing else reads a clock.
 //
 //   const signals = createSignals(world.seed);
+//   const signals = createSignals(world.seed, { at: 5000 });   // Empire: the clock and the year from its calendar
 //   const dt = signals.advance(elapsedSeconds);   // clamped to TIME.maxStep
 //   signals.time.part                              // 'day' | 'dusk' | 'night' | 'dawn'
 //   signals.wind(x, z)                             // { dirX, dirZ, strength }
@@ -24,7 +25,8 @@ import { rand } from '@/core/rand';
 import { TIME } from '@/style/time';
 import { WIND } from '@/style/wind';
 import type { DayPart, SignalEvent, SignalEvents, SignalsDriver, TimeHold, TimeSignal, Wind } from './api';
-import { createCalendar, wrapDelta, type SeasonControls, type SeasonSignal, type WeatherSignal } from './season';
+import { SEASON } from '@/style/season';
+import { createCalendar, wrapDelta, yearSeconds, type SeasonControls, type SeasonSignal, type WeatherSignal } from './season';
 
 /** The interface's eased time of day (Seasons): nothing it sets switches at once. */
 export interface TimeGlide {
@@ -138,7 +140,16 @@ export function sampleWind(field: WindField, x: number, z: number): Wind {
   return { dirX: field.dirX, dirZ: field.dirZ, strength: Math.min(1.2, strength) };
 }
 
-export function createSignals(seed: number): TownSignals {
+/** Where the clock starts. Absent: as every town opens, at the start of the day on the second day of summer. */
+export interface SignalsStart {
+  /**
+   * Seconds of a calendar (Empire's, design 9.4): the time of day and the year are where that many
+   * seconds of a running clock from the usual start put them. Life time (`time.seconds`) starts at 0.
+   */
+  at: number;
+}
+
+export function createSignals(seed: number, start?: SignalsStart): TownSignals {
   let phase = 0;
   let seconds = 0;
   let holding: TimeHold = 'run';
@@ -147,6 +158,12 @@ export function createSignals(seed: number): TownSignals {
   const listeners = new Map<SignalEvent, Set<(payload: never) => void>>();
   const calendar = createCalendar(seed);
   const controls = calendar.controls(() => seconds, () => time);
+  if (start) {
+    const at = Number.isFinite(start.at) ? Math.max(0, start.at) : 0;
+    phase = (at / loopSeconds()) % 1;
+    time = timeAt(phase, seconds);
+    controls.setYear(SEASON.start + at / yearSeconds());
+  }
   /** Where a glide or a scrub is taking the time of day, how quickly, and whether it may go back. */
   let goal: number | null = null;
   let ease = 0.45;

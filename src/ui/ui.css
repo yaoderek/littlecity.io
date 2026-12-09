@@ -1301,6 +1301,11 @@
   0%, 100% { scale: 1; rotate: 0deg; }
   50% { scale: 0.72; rotate: 14deg; }
 }
+/* ── put away for a job or the helm (Interface.hud.hide) ──────────────── */
+.lc-ui.lc-hud-hidden > *:not(.lc-toasts):not([data-ui-keep]),
+.lc-ui.lc-hud-hidden .lc-banner {
+  display: none !important;
+}
 /* ── fly mode (src/ui/fly.ts) ──────────────────────────────────────────── */
 /* Look only: everything for building goes; toasts stay, banners wait until the eye lands. */
 .lc-ui.lc-flying > *:not(.lc-fly):not(.lc-toasts),
