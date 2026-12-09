@@ -408,7 +408,7 @@ export interface EmpireStage {
   /** The launch has been played: the ship is the player's from here. */
   launched(yard: string, at: SeaPos, heading: number): ShipState;
 
-  /** Whether the player may leave the focus region just now (false during a raid or a job). */
+  /** Whether the player may leave the focus region just now (false during a raid, design 6.6; a job such as the helm does not hold them). */
   mayLeave(): boolean;
 }
 

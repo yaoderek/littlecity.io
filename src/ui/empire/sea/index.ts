@@ -163,7 +163,14 @@ export function startSea(host: SeaUiHost): SeaUi {
   }
   sailBtn.addEventListener('click', () => helm.sail());
   eyesBtn.addEventListener('click', () => helm.eyes());
-  landBtn.addEventListener('click', () => helm.land());
+  landBtn.addEventListener('click', () => {
+    // The view becomes the builder's, over the island landed on (design 8.3), not over the one she left.
+    const l = voyage.landing();
+    if (helm.land() && l) {
+      const [x, z] = session.toRender(l.shore);
+      view.setCamera({ target: [x, 1, z] });
+    }
+  });
   fishBtn.addEventListener('click', () => fishHere());
   const barApi: NonNullable<HelmTarget['bar']> = {
     show(on) {

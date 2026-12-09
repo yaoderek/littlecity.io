@@ -103,7 +103,7 @@ type Listener = (payload: unknown) => void;
 export interface EmpireExtras {
   /** What the next rank needs, for "The town asks" (the first lines, design 6.4). Empty at Capital. */
   needs(): readonly RankNeed[];
-  /** A job's frame says a job is under way (no raid starts, the player may not leave). */
+  /** A job's frame says a job is under way (no raid starts). */
   jobOn(on: boolean): void;
   /** One square of a wheat field mown: pays `coins` unless the field has paid all its squares this year. Returns the coins paid. */
   mow(field: string, coins: number, at?: CellKey | null): number;
@@ -1015,7 +1015,8 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     keel,
     layKeel,
     launched,
-    mayLeave: () => !raidOn && !jobActive,
+    // Only a raid holds the player on the island (design 6.6); the helm is a job, and leaving is what it is for.
+    mayLeave: () => !raidOn,
     tick,
     see,
     bank,

@@ -155,10 +155,24 @@ export function createEmpireUi(o: {
   // A region that has become the player's: one line to name it (design 8.3).
   let settled = stage.settled;
   let region = stage.region.id;
+  /** The line asking for a Flag on an island not yet the player's is up. */
+  let flagHint = false;
   const watchSettled = (): void => {
     if (stage.region.id !== region) {
       region = stage.region.id;
       settled = stage.settled;
+      // Another island: its own tray. One not yet the player's: the Flag in hand, the one thing to place there (design 8.3).
+      tray?.refresh();
+      if (!settled && tray) {
+        tray.select('flag');
+        hud.line(t('Plant a Flag to make this island yours'), 'hint', true);
+        flagHint = true;
+      } else if (flagHint) {
+        hud.line(null);
+        flagHint = false;
+      }
+      counts.paint();
+      fitRow();
       return;
     }
     if (settled || !stage.settled) return;
