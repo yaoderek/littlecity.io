@@ -150,7 +150,8 @@ export function whaleMesh(): MeshData {
       for (const s of [1, -1]) {
         const tip = [s * 1.15, 0.55, -0.35] as const;
         b.tri([0, 0.0, 0.2], tip, [0, 0.12, -0.15]);
-        b.tri([0, 0.0, 0.2], [0, 0.12, -0.15], tip);
+        // The underside, a hair below (two faces in one place would fight).
+        b.tri([0, -0.012, 0.2], [0, 0.108, -0.15], [tip[0], tip[1] - 0.012, tip[2]]);
       }
       b.lathe([[0.18, -0.6], [0.1, 0.2], [0, 0.25]], { segments: 7 });
     });
