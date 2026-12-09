@@ -101,6 +101,8 @@ export interface SeaHooks {
   details(): Record<string, number>;
   /** Every region is drawn as the budgets want, grounding and all (pictures and tests wait for it). */
   settled(): boolean;
+  /** Pictures only: plays the reveal again from its start. */
+  replayReveal(seconds: number): void;
   dispose(): void;
 }
 
@@ -124,7 +126,14 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let ready = false;
   /** Render-space corner of region 0. */
   let origin: [number, number] = [0, 0];
-  let reveal: { seconds: number; total: number; started: number | null } = { seconds: 0, total: 0, started: null };
+  /**
+   * The reveal (design 8.1): played once, when the empire is founded, and never again in this view. Its
+   * time is counted frame by frame (the town's clock starts again on a change of island: measured against
+   * it, a reveal began again whenever the focus moved). `played` once it has run, or once the sea opened
+   * without one.
+   */
+  let reveal: { elapsed: number; total: number; last: number | null } = { elapsed: 0, total: 0, last: null };
+  let revealPlayed = false;
   const regions = new Map<RegionId, RegionDrawing>();
   /** The drawing of the region the focus is moving to (refocus), kept for setTown to adopt. */
   let adopting: RegionDrawing | null = null;
@@ -367,12 +376,37 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
     }
     banksShown = '';
-    for (let i = 0; i < mask.length; i++) {
-      const v = Math.round(mask[i]! * 255);
+    // The mist lifts off what was newly inked over a couple of seconds (liftMist), and falls at once.
+    if (!shownMask) {
+      shownMask = mask.slice();
+      uploadMask();
+    } else lifting = true;
+    void m;
+  };
+  /** The mask as drawn: it follows `mask`, the mist lifting slowly. */
+  let shownMask: Float32Array | null = null;
+  let lifting = false;
+  const uploadMask = (): void => {
+    const m = make();
+    for (let i = 0; i < shownMask!.length; i++) {
+      const v = Math.round(shownMask![i]! * 255);
       m.inkedData[i * 4] = m.inkedData[i * 4 + 1] = m.inkedData[i * 4 + 2] = v;
       m.inkedData[i * 4 + 3] = 255;
     }
     m.inkedTex.needsUpdate = true;
+  };
+  const liftMist = (dt: number): void => {
+    if (!lifting || !mask || !shownMask) return;
+    let moving = false;
+    const step = dt * 0.45;
+    for (let i = 0; i < mask.length; i++) {
+      const to = mask[i]!, at = shownMask[i]!;
+      if (to === at) continue;
+      shownMask[i] = to < at ? to : Math.min(to, at + step);
+      if (shownMask[i] !== to) moving = true;
+    }
+    lifting = moving;
+    uploadMask();
   };
 
   const seaUniforms = (): void => {
@@ -409,8 +443,11 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       if (!isOpen) return;
       frames++;
       // The reveal: the sea runs out from the slab's edge over its seconds.
-      if (reveal.started === null) reveal.started = seconds;
-      const s = seconds - reveal.started;
+      if (reveal.last !== null) reveal.elapsed += Math.min(0.1, Math.max(0, seconds - reveal.last));
+      reveal.last = seconds;
+      const s = reveal.elapsed;
+      liftMist(Math.min(0.1, Math.max(0, seconds - (reveal.last ?? seconds))) || 1 / 60);
+      if (reveal.total > 0 && s >= reveal.total) reveal.total = 0;
       const ru = u.uReveal!.value as THREE.Vector4;
       ru.set(revealSlab(s, reveal.total), Math.min(1e6, revealFront(s, reveal.total)), SEA_Y, 0);
       seaUniforms();
@@ -567,6 +604,9 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
       return out;
     },
+    replayReveal(total) {
+      reveal = { elapsed: 0, total, last: null };
+    },
     settled() {
       for (const r of regions.values()) if (!r.settled() || (r.shown === 'full' && r.groundStale)) return false;
       return true;
@@ -625,7 +665,11 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       }
       make();
       origin = [sea.origin[0], sea.origin[1]];
-      reveal = { seconds: 0, total: sea.reveal ?? 0, started: null };
+      // A reveal is played only when the sea first opens in this view; asked for again it is ignored.
+      if (!isOpen) {
+        reveal = { elapsed: 0, total: revealPlayed ? 0 : (sea.reveal ?? 0), last: null };
+        revealPlayed = true;
+      }
       if (!isOpen) {
         isOpen = true;
         updateInked();

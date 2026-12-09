@@ -191,12 +191,12 @@ export async function scenarioSea(view: TownView, built: BuiltScenario): Promise
       view.setEyeCamera(eye ? { eye: eye.eye, yaw: eye.yaw, pitch: eye.pitch, fov: eye.fov } : null);
       const at = def.reveal?.[name];
       if (at !== undefined) {
-        sea.open({ origin, reveal: def.revealSeconds ?? 4 });
+        hooks.replayReveal(def.revealSeconds ?? 4);
         for (let s = 0; s < at; s += 1 / 30) {
           signals.advance(1 / 30);
           view.render(signals);
         }
-      } else if (def.reveal) sea.open({ origin });
+      } else if (def.reveal) hooks.replayReveal(0);
       // Until the shaders are built and every region is drawn as the budget wants.
       for (let i = 0; i < 900 && (i < 3 || !(hooks.ready && hooks.settled())); i++) await frame(signals);
       const move = def.refocus?.[name];
