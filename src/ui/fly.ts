@@ -534,7 +534,9 @@ export function createFly(host: FlyHost): FlyMode {
           // Empire: the builder's view lands over the island under the eye (or the nearest of the player's),
           // not back where the flight began, perhaps regions away.
           const target = sea.landing(now.eye);
-          from = sea.takeOff({ ...from, target });
+          // (Set now, unseen behind the eye, so the pose glided to is the one the view keeps: within its bounds.)
+          view.setCamera(sea.takeOff({ ...from, target }));
+          from = view.getCamera();
           endFov = chooseFov(from);
         }
         const end = matching(from, endFov);

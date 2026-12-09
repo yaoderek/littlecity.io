@@ -258,6 +258,9 @@ async function seams(page, where) {
   await page.waitForTimeout(1200);
   const after = await page.screenshot(middle);
   const b = await differ(page, last, after);
+  fs.writeFileSync(path.join(OUT, `${where}-first.png`), first);
+  fs.writeFileSync(path.join(OUT, `${where}-last.png`), last);
+  fs.writeFileSync(path.join(OUT, `${where}-after.png`), after);
   console.log(`  ${where}: the way in starts ${a.toFixed(1)} off the builder's picture, the way out ends ${b.toFixed(1)} off`);
   if (a > 12) fail(where, `the way in does not start on the builder's picture (${a.toFixed(1)})`);
   if (b > 12) fail(where, `the way out does not end on the builder's picture (${b.toFixed(1)})`);
