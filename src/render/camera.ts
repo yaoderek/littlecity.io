@@ -52,12 +52,20 @@ export interface SeaBounds {
   zoomMin: number;
 }
 
+/**
+ * Empire's lowest pitch over the open sea. At Free build's 10° the view grazes the ground: a hill or a
+ * tower in front stands across everything behind it, the land between is a sliver and the far regions
+ * a smear at the top of the screen ("noclip from weird POVs"). From 24° the ground is always read as
+ * ground, and turning still shows the sides of things.
+ */
+export const SEA_PITCH_MIN = 24;
+
 /** A legal pose: pitch 10–85 (never from under the island), zoom and target in range. */
 export function clampPose(p: CameraPose, aspect: number, sea?: SeaBounds | null): CameraPose {
   if (sea) {
     return {
       yaw: p.yaw,
-      pitch: clamp(p.pitch, PITCH_MIN, PITCH_MAX),
+      pitch: clamp(p.pitch, SEA_PITCH_MIN, PITCH_MAX),
       zoom: clamp(p.zoom, sea.zoomMin, ZOOM_MAX),
       target: [clamp(p.target[0], sea.x0, sea.x1), clamp(p.target[1], 0, SIZE_Y), clamp(p.target[2], sea.z0, sea.z1)],
     };
@@ -86,7 +94,9 @@ export function seaClipReach(pose: CameraPose, width: number, height: number): n
   // Along the view, a point at height y under the screen offset b (up the screen) lies (ty + cp·b − y) / sp from the target.
   const far = (ty + cp * f.halfH + 4) / sp;
   const near = (66 - ty + cp * f.halfH) / sp;
-  return Math.max(CAMERA_FAR - CAMERA_DISTANCE, Math.max(far, near) + 8);
+  // (`__lcClipWide`: the clip check's stand-in for planes far wider than needed, tools/nav-check.mjs.)
+  const wide = (globalThis as { __lcClipWide?: number }).__lcClipWide ?? 1;
+  return Math.max(CAMERA_FAR - CAMERA_DISTANCE, Math.max(far, near) + 8) * wide;
 }
 
 /** Everything the projection needs, in world units. */
@@ -152,12 +162,17 @@ function groundOffset(f: CameraFrame, pitchDeg: number, a: number, b: number): [
   return [f.right[0] * a + (f.up[0] / len) * b * stretch, f.right[2] * a + (f.up[2] / len) * b * stretch];
 }
 
-/** Slides the target along the ground so the picture moves by (dx, dy) CSS pixels. */
-export function panPose(pose: CameraPose, dx: number, dy: number, width: number, height: number, sea?: SeaBounds | null): CameraPose {
+/** The target slid along the ground so the picture moves by (dx, dy) CSS pixels, unclamped. */
+function slide(pose: CameraPose, dx: number, dy: number, width: number, height: number): CameraPose {
   const f = frameOf(pose, width, height);
   const perPixel = (f.halfH * 2) / Math.max(1, height);
   const [mx, mz] = groundOffset(f, pose.pitch, -dx * perPixel, dy * perPixel);
-  return clampPose({ ...pose, target: [pose.target[0] + mx, pose.target[1], pose.target[2] + mz] }, width / Math.max(1, height), sea);
+  return { ...pose, target: [pose.target[0] + mx, pose.target[1], pose.target[2] + mz] };
+}
+
+/** Slides the target along the ground so the picture moves by (dx, dy) CSS pixels. */
+export function panPose(pose: CameraPose, dx: number, dy: number, width: number, height: number, sea?: SeaBounds | null): CameraPose {
+  return clampPose(slide(pose, dx, dy, width, height), width / Math.max(1, height), sea);
 }
 
 /** Multiplies zoom. With (x, y), the ground point under that CSS pixel stays under it. */
@@ -227,4 +242,85 @@ export function fitTops(pose: CameraPose, tops: readonly Vec3[], width: number, 
 /** Screen pixels per world unit (CSS pixels). */
 export function pixelsPerUnit(pose: CameraPose, height: number): number {
   return (height * pose.zoom) / SIZE_Z;
+}
+
+// ── Empire: the camera moved as a map (src/ui/nav.ts) ──────────────────────
+//
+// The orbit camera is orthographic, so moving its target along the line of sight changes nothing in the
+// picture: only the point it turns about and the depth the clip planes are centred on. And sliding the
+// target along the ground moves every point of the picture by the same amount, whatever its height, so a
+// drag or a zoom about the cursor is exact for a hilltop as for the sea.
+
+/** The point at world height `planeY` under a CSS pixel; null when the view looks along that plane. */
+export function groundAt(f: CameraFrame, x: number, y: number, width: number, height: number, planeY: number): Vec3 | null {
+  const r = rayAt(f, x, y, width, height);
+  if (r.dir[1] > -1e-4) return null;
+  const t = (planeY - r.origin[1]) / r.dir[1];
+  return [r.origin[0] + r.dir[0] * t, planeY, r.origin[2] + r.dir[2] * t];
+}
+
+/**
+ * `after` moved along the ground so the ground under (x, y) in the picture drawn for `before` is under
+ * (x, y) again in the picture drawn for `after`: a zoom or a turn about the cursor, through the flat map's
+ * rise and turn as well (`drawn` maps the player's pose to the pose drawn; the target is the same in both).
+ * Unclamped.
+ */
+export function anchorPose(before: CameraPose, after: CameraPose, x: number, y: number, width: number, height: number, drawn: (p: CameraPose) => CameraPose = (p) => p): CameraPose {
+  const f0 = frameOf(drawn(before), width, height);
+  const p = groundAt(f0, x, y, width, height, f0.target[1]);
+  if (!p) return after;
+  const shown = drawn(after);
+  const [px, py] = project(frameOf(shown, width, height), p, width, height);
+  return { ...after, target: slide(shown, x - px, y - py, width, height).target };
+}
+
+/** Slides by (dx, dy) CSS pixels as drawn (`drawn`, as in anchorPose): the target of the player's pose, unclamped. */
+export function slidePose(pose: CameraPose, dx: number, dy: number, width: number, height: number, drawn: (p: CameraPose) => CameraPose = (p) => p): CameraPose {
+  return { ...pose, target: slide(drawn(pose), dx, dy, width, height).target };
+}
+
+/**
+ * The target slid along the line of sight (of `drawnPose`, the pose drawn) until it is `levels` high: the
+ * same picture, turning about the ground in the middle of the screen. Unclamped.
+ */
+export function liftPose(pose: CameraPose, levels: number, drawnPose: CameraPose = pose): CameraPose {
+  const f = frameOf(drawnPose, 1, 1);
+  if (f.forward[1] > -1e-3) return pose;
+  const s = ((levels - pose.target[1]) * CELL_H) / f.forward[1];
+  return { ...pose, target: [pose.target[0] + f.forward[0] * s, levels, pose.target[2] + f.forward[2] * s] };
+}
+
+/** A glide from one pose to another: how long it takes, and the pose `k` (0 to 1, eased) of the way. */
+export interface Glide {
+  seconds: number;
+  at(k: number): CameraPose;
+}
+
+/**
+ * A glide that draws back on the way when the two places are far apart, so both ends are on screen
+ * at the middle of it and the trip reads as a trip; longer for longer trips, never more than two seconds.
+ * The yaw goes the shorter way round.
+ */
+export function glide(from: CameraPose, to: CameraPose, aspect: number): Glide {
+  const d = Math.hypot(to.target[0] - from.target[0], to.target[2] - from.target[2]);
+  const halfW = (z: number): number => (SIZE_Z / 2 / z) * Math.max(0.5, aspect);
+  // Zoom at which both ends fit across the screen, with a margin.
+  const fit = (SIZE_Z / 2) * Math.max(0.5, aspect) / Math.max(1e-6, d * 0.65);
+  const l0 = Math.log(from.zoom), l1 = Math.log(to.zoom);
+  const dip = Math.max(0, (l0 + l1) / 2 - Math.log(fit));
+  const seconds = clamp(0.7 + 0.35 * Math.log2(1 + d / (2 * halfW(Math.max(from.zoom, to.zoom)))), 0.7, 2);
+  const yaw1 = from.yaw + ((((to.yaw - from.yaw + 180) % 360) + 360) % 360) - 180;
+  return {
+    seconds,
+    at(k) {
+      const e = k * k * k * (k * (k * 6 - 15) + 10);
+      const mix = (a: number, b: number): number => a + (b - a) * e;
+      return {
+        yaw: mix(from.yaw, yaw1),
+        pitch: mix(from.pitch, to.pitch),
+        zoom: Math.exp(mix(l0, l1) - dip * 4 * e * (1 - e)),
+        target: [mix(from.target[0], to.target[0]), mix(from.target[1], to.target[1]), mix(from.target[2], to.target[2])],
+      };
+    },
+  };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CELL_H, key, SIZE_X, SIZE_Y, SIZE_Z } from '@/core/grid';
 import type { CameraPose } from './api';
-import { CAMERA_FAR, CAMERA_NEAR, clampPose, columnTops, easePose, fitTops, frameOf, panPose, PITCH_MAX, PITCH_MIN, pixelsPerUnit, project, rayAt, zoomMin, ZOOM_MAX, zoomPose } from './camera';
+import { anchorPose, CAMERA_FAR, CAMERA_NEAR, clampPose, columnTops, easePose, fitTops, frameOf, glide, groundAt, liftPose, panPose, PITCH_MAX, PITCH_MIN, pixelsPerUnit, project, rayAt, SEA_PITCH_MIN, slidePose, zoomMin, ZOOM_MAX, zoomPose } from './camera';
 
 const W = 1280, H = 800;
 const pose: CameraPose = { yaw: 45, pitch: 35, zoom: 2, target: [24, 1, 24] };
@@ -148,5 +148,82 @@ describe('camera', () => {
     expect(shown).toEqual(goal);
     // A zero step (time did not advance) snaps rather than stalling for ever.
     expect(easePose(pose, goal, 0)).toEqual(goal);
+  });
+});
+
+describe('camera: Empire, moved as a map', () => {
+  const sea = { x0: -600, z0: -600, x1: 600, z1: 600, zoomMin: 0.05 };
+  /** A stand-in for the flat map's drawn pose: rising and turning north as the zoom falls below 1. */
+  const drawn = (p: CameraPose): CameraPose => {
+    const k = Math.min(1, Math.max(0, (1 - p.zoom) / 0.6));
+    return { ...p, yaw: p.yaw * (1 - k), pitch: p.pitch + (90 - p.pitch) * k };
+  };
+
+  test('over the open sea the pitch never goes below SEA_PITCH_MIN', () => {
+    expect(clampPose({ ...pose, pitch: 5 }, 1.6, sea).pitch).toBe(SEA_PITCH_MIN);
+    expect(clampPose({ ...pose, pitch: 5 }, 1.6).pitch).toBe(PITCH_MIN);
+  });
+
+  test('a slide moves every point of the picture by the same pixels, whatever its height', () => {
+    const p = { ...pose, target: [30, 2, 10] as [number, number, number] };
+    const after = slidePose(p, 37, -21, W, H);
+    for (const pt of [[30, 0, 10], [12, 30, -4], [50, 6, 40]] as [number, number, number][]) {
+      const [x0, y0] = project(frameOf(p, W, H), pt, W, H);
+      const [x1, y1] = project(frameOf(after, W, H), pt, W, H);
+      expect(x1 - x0).toBeCloseTo(37, 6);
+      expect(y1 - y0).toBeCloseTo(-21, 6);
+    }
+  });
+
+  test('zooming about the cursor keeps the ground under it, through the flat map turning in', () => {
+    for (const [z0, z1] of [[2, 3], [1.2, 0.5], [0.5, 0.3], [0.3, 1.4]]) {
+      const before = { ...pose, zoom: z0 };
+      const after = anchorPose(before, { ...before, zoom: z1 }, 1000, 220, W, H, drawn);
+      const f0 = frameOf(drawn(before), W, H);
+      const ground = groundAt(f0, 1000, 220, W, H, f0.target[1])!;
+      const [x, y] = project(frameOf(drawn(after), W, H), ground, W, H);
+      expect(x).toBeCloseTo(1000, 5);
+      expect(y).toBeCloseTo(220, 5);
+    }
+  });
+
+  test('turning about a point of the screen keeps the ground under it', () => {
+    const after = anchorPose(pose, { ...pose, yaw: pose.yaw + 30 }, 300, 600, W, H);
+    const f0 = frameOf(pose, W, H);
+    const ground = groundAt(f0, 300, 600, W, H, f0.target[1])!;
+    const [x, y] = project(frameOf(after, W, H), ground, W, H);
+    expect(x).toBeCloseTo(300, 5);
+    expect(y).toBeCloseTo(600, 5);
+  });
+
+  test('lifting the target to the ground changes nothing in the picture', () => {
+    for (const p of [pose, { ...pose, pitch: 24, yaw: 200 }, { ...pose, pitch: 85 }]) {
+      const lifted = liftPose(p, 5);
+      expect(lifted.target[1]).toBeCloseTo(5, 9);
+      for (const pt of [[24, 0, 24], [0, 20, 48], [40, 3, 5]] as [number, number, number][]) {
+        const a = project(frameOf(p, W, H), pt, W, H), b = project(frameOf(lifted, W, H), pt, W, H);
+        expect(b[0]).toBeCloseTo(a[0], 6);
+        expect(b[1]).toBeCloseTo(a[1], 6);
+      }
+    }
+  });
+
+  test('a glide starts and ends at its poses, goes the short way round, and draws back on a long trip', () => {
+    const from: CameraPose = { yaw: 350, pitch: 35, zoom: 1.6, target: [24, 1, 24] };
+    const to: CameraPose = { yaw: 20, pitch: 40, zoom: 1.6, target: [24 + 480, 1, 24] };
+    const g = glide(from, to, 1.6);
+    expect(g.at(0)).toEqual(from);
+    const end = g.at(1);
+    expect(((end.yaw % 360) + 360) % 360).toBeCloseTo(20, 6);
+    expect(end.zoom).toBeCloseTo(1.6, 9);
+    expect(end.target[0]).toBeCloseTo(504, 9);
+    // The short way: through 0, never back through 180.
+    for (let k = 0; k <= 1; k += 0.1) expect(Math.abs(g.at(k).yaw - 365)).toBeLessThanOrEqual(15.0001);
+    expect(g.at(0.5).zoom).toBeLessThan(0.4);
+    expect(g.seconds).toBeGreaterThan(1);
+    expect(g.seconds).toBeLessThanOrEqual(2);
+    // A short hop does not draw back.
+    const hop = glide(from, { ...from, target: [30, 1, 24] }, 1.6);
+    expect(hop.at(0.5).zoom).toBeCloseTo(1.6, 6);
   });
 });
