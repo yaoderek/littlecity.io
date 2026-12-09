@@ -1296,7 +1296,7 @@ export function createInterface(host: InterfaceHost): Interface {
       return;
     }
     placingRun = true;
-    let placed = 0;
+    let placed: number;
     try {
       // All of it at once: the town is planned and drawn once for the whole run, not once for every piece of
       // it (36 times over for a square of houses six across, which froze the game for a moment). One undo step.
