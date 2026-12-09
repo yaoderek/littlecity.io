@@ -40,6 +40,7 @@ import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
+import { crowdOf } from '@/life/doors/table';
 import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
@@ -290,7 +291,7 @@ function makeSession(b: NonNullable<typeof boot>): SessionDriver {
     boot: b,
     view,
     game,
-    open: (next) => open(next),
+    open: (next, between) => open(next, between ? { between } : {}),
     ...(density !== undefined ? { resolve: { maxTier: density } } : {}),
     desktop: !isPhone(),
     keepTown: (world, name) => {
@@ -339,12 +340,17 @@ function empireSignals(seed: number, start: { at: number; winter: boolean }): To
 }
 
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */
-/** `clock`: Empire's calendar for a town opened before its session exists (an empire started in the page). */
-function open(next: GameStart, clock?: { at: number; winter: boolean }): void {
+/**
+ * Empire: `clock`, its calendar for a town opened before its session exists (an empire started in the page);
+ * `between`, run once the old town's life is gone and before the new town is shown (the sea view's refocus).
+ */
+function open(next: GameStart, empire: { clock?: { at: number; winter: boolean }; between?: () => void } = {}): void {
   const holding = signals.holding;
   mischief.detach();
   const { seasonHolding, weatherHolding } = signals;
   life.dispose();
+  empire.between?.();
+  const clock = empire.clock;
   // A new island must not wait out the old one's dressing interval and show its props meanwhile.
   lastDressed = -Infinity;
   pace.reset();
@@ -425,7 +431,7 @@ async function enterEmpire(): Promise<void> {
   mode = 'empire';
   rememberMode('empire');
   attachEmpire(view.stage, b.empire);
-  open(b.start, { at: b.empire.state.calendar, winter: b.empire.region.bounty === 'snow' });
+  open(b.start, { clock: { at: b.empire.state.calendar, winter: b.empire.region.bounty === 'snow' } });
   session = makeSession(b);
   voyage = startVoyage(session);
   view.setCamera(homeCamera());
@@ -955,6 +961,8 @@ window.__lc = {
   get session() {
     return session;
   },
+  /** The people of the town on screen (src/life/people/crowd.ts), for browser tests. */
+  people: () => crowdOf(view.stage),
   /** Free build ⇄ Empire in the page (the interface's switch), for browser tests. */
   mode: { empire: enterEmpire, free: enterFree, get now() { return mode; } },
 };

@@ -340,6 +340,14 @@ export interface Crowd {
   homeward: boolean;
   /** How many are out of doors now (walking, standing about, thrown): 0 when everybody is in. */
   outdoors(): number;
+  /**
+   * EMPIRE-REQUEST(session): the same town's people, carried over from another crowd (a region whose life
+   * moves to another stage as the focus changes, design 9.5): before this crowd's first sync, it takes
+   * `from`'s residents as they are, where they stand and walking where they were going, so nobody watching
+   * sees them jump. The first sync then keeps them as it keeps people across any change of the town. An
+   * errand under way is given up (the chains here never gave it); raiders and those leaving are not taken.
+   */
+  adopt(from: Crowd): void;
 }
 
 const KIND_WEIGHT: Partial<Record<SocketType, number>> = {
@@ -377,6 +385,10 @@ const gait = (p: Person): 'walk' | 'run' | 'panic' => (!runs(p) ? 'walk' : !p.ra
 export function createCrowd(opts: CrowdOptions = {}): Crowd {
   /** EMPIRE-REQUEST(session): everybody goes home (Crowd.homeward). */
   let homeward = false;
+  /** EMPIRE-REQUEST(session): the walking graph of the crowd people were adopted from (Crowd.adopt), for the first sync. */
+  let adoptedNav: NavGraph | null = null;
+  /** EMPIRE-REQUEST(session): adopted people not in view (waiting unseen): they stay unseen through the first sync. */
+  let adoptedHidden: Person[] = [];
   const people: Person[] = [];
   const byId = new Map<string, Person>();
   const atHome = new Map<StructureId, number>();
@@ -1865,7 +1877,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if (!dressing) return;
       now = time;
       const first = nav === null;
-      const old = nav;
+      // (EMPIRE-REQUEST(session): adopted people are carried from the graph they walked on.)
+      const old = nav ?? adoptedNav;
+      adoptedNav = null;
       seed = shape.world.seed;
       shapeNow = shape;
       const oldTerrain = terrain;
@@ -1990,6 +2004,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           else if (wasGoal.haunt && hauntById.has(wasGoal.haunt.id)) p.want = hauntGoal(p, hauntById.get(wasGoal.haunt.id)!);
         }
       }
+
+      // (EMPIRE-REQUEST(session): adopted, they were out of sight, and stay so; the first sync only moved them onto its graph.)
+      for (const p of adoptedHidden) if (p.mode === 'wait') p.visible = false;
+      adoptedHidden = [];
 
       // Newcomers.
       let order = 0;
@@ -2305,6 +2323,38 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       p.poseTime = 0;
       p.timer = 0.4 + r(p, 'settle') * 0.6;
       p.trips++;
+    },
+    // EMPIRE-REQUEST(session): Crowd.adopt.
+    adopt(from) {
+      if (nav !== null || from === crowd) return;
+      adoptedNav = from.nav;
+      for (const p of from.people) {
+        if (p.mode === 'gone' || p.raider || p.leaving || byId.has(p.id)) continue;
+        p.held = -1;
+        p.queued = false;
+        p.scuffle = null;
+        p.inCloud = false;
+        p.work = null;
+        p.want = null;
+        if (p.goal?.errand) {
+          // The errand's chain is the other crowd's: they stop where they are and choose again.
+          p.goal = null;
+          p.walk = null;
+          p.at = 0;
+          p.t = 0;
+          if (p.mode === 'walk' || p.mode === 'linger') {
+            p.mode = 'wait';
+            p.pose = 'stand';
+            p.seat = -1;
+            p.timer = 0;
+          }
+        }
+        if (!p.visible) adoptedHidden.push(p);
+        people.push(p);
+        byId.set(p.id, p);
+        if (p.mode === 'home') setHome(p.home, 1);
+        events.added?.(p);
+      }
     },
     // EMPIRE-REQUEST(session): Crowd.homeward.
     get homeward() {

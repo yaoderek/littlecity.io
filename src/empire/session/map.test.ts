@@ -55,7 +55,7 @@ function play(boot: EmpireBoot, opts: { desktop?: boolean } = {}) {
   const fake = fakeView();
   let session: SessionDriver | null = null;
   const game: Game = createGame(boot.start, { show: (s) => session?.shown(s) });
-  session = createEmpireSession({ boot, view: fake.view, game, open: (next) => game.restart(next), clock: () => 1000, ...opts });
+  session = createEmpireSession({ boot, view: fake.view, game, open: (next, between) => (between?.(), game.restart(next)), clock: () => 1000, ...opts });
   const run = (frames: number): void => {
     for (let i = 0; i < frames; i++) {
       session!.frame(0.1, 0.1);

@@ -44,7 +44,7 @@ function play(boot: EmpireBoot, clock: { now: number }) {
     show: (shape) => session?.shown(shape),
     changed: () => session?.changed(),
   });
-  session = createEmpireSession({ boot, view, game, open: (next) => game.restart(next), clock: () => clock.now });
+  session = createEmpireSession({ boot, view, game, open: (next, between) => (between?.(), game.restart(next)), clock: () => clock.now });
   return { session, game, stage };
 }
 
@@ -183,7 +183,7 @@ describe('the session', () => {
     const stage = {} as LifeStage;
     let session: SessionDriver | null = null;
     const game = createGame(boot.start, { show: (s) => session?.shown(s) });
-    session = createEmpireSession({ boot, view: { stage } as unknown as TownView, game, open: (n) => game.restart(n), clock: () => 3000, reopen: reopened });
+    session = createEmpireSession({ boot, view: { stage } as unknown as TownView, game, open: (n, between) => (between?.(), game.restart(n)), clock: () => 3000, reopen: reopened });
     const { name, blob } = session.file();
     expect(name).toMatch(/\.littleempire\.json$/);
     const text = await blob.text();

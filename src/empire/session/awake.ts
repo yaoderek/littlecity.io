@@ -2,7 +2,8 @@
 //
 // The focus region is awake: main.ts's own life runs it. When the focus moves on, the region it left
 // keeps a life of its own on the stage the view draws it with (`view.sea.stageFor(id)`), so the people
-// there do not vanish as the view crosses a channel:
+// there do not vanish as the view crosses a channel. Its people are carried from one life to the next
+// (src/life/people/carry.ts), both ways, so nobody watching sees them jump:
 //
 //   - on a desktop it stays awake until another region is left or the player comes back to it; its
 //     life runs without mischief, raids, the garrison, sounds or the game's notes (nothing there burns
@@ -21,6 +22,8 @@ import { createLife, type Life } from '@/life/runtime';
 import { createSignals, type TownSignals } from '@/life/signals';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { crowdOf } from '@/life/doors/table';
+import { carryPeople } from '@/life/people/carry';
+import type { Crowd } from '@/life/people/crowd';
 import type { RegionId } from '../api';
 
 /** Seconds a phone keeps a region left behind awake at least (its people turning for home), and at most. */
@@ -37,7 +40,9 @@ export function awakeSystems(all: readonly System[] = allSystems()): System[] {
 
 export interface Awake {
   /** The focus left this region: keep it awake on its stage (null: the view is not drawing it, so it sleeps). */
-  left(id: RegionId, stage: LifeStage | null, plans: { shape: ShapePlan; dressing: DressingPlan } | null, seed: number, calendar: number): void;
+  left(id: RegionId, stage: LifeStage | null, plans: { shape: ShapePlan; dressing: DressingPlan } | null, seed: number, calendar: number, people?: Crowd | null): void;
+  /** The crowd of an awake region (to carry its people back to the focus), or null. */
+  crowd(id: RegionId): Crowd | null;
   /** The focus came to this region: main.ts's life runs it now. */
   focused(id: RegionId): void;
   /** Once a frame, with the town's clamped step. */
@@ -77,12 +82,14 @@ export function createAwake(opts: { desktop: boolean; systems?: readonly System[
   };
 
   return {
-    left(id, stage, plans, seed, calendar) {
+    left(id, stage, plans, seed, calendar, people = null) {
       // One region awake besides the focus: the one left last.
       for (const r of running) sleep(r);
       running = [];
       if (!stage || !plans) return;
       const signals = createSignals(seed, { at: calendar });
+      // Its people carried over from the life that ran it as the focus: nobody jumps.
+      carryPeople(stage, people);
       const life = createLife(stage, signals, { systems });
       life.sync({ shape: plans.shape, dressing: plans.dressing });
       running.push({ id, life, signals, stage, home: opts.desktop ? -1 : 0 });
@@ -111,6 +118,10 @@ export function createAwake(opts: { desktop: boolean; systems?: readonly System[
         for (const r of asleep) sleep(r);
         running = running.filter((r) => !asleep.includes(r));
       }
+    },
+    crowd(id) {
+      const r = running.find((x) => x.id === id);
+      return r ? crowdOf(r.stage) : null;
     },
     get regions() {
       return running.map((r) => r.id);
