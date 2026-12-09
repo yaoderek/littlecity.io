@@ -15,6 +15,16 @@
   `glide`, `scrub`, `holdSeason`, `glideSeason`, `scrubYear`, `holdWeather`) does nothing. Please
   leave the time-of-day, season and weather buttons (and their keys) off the bar while `host.empire`
   is there. The readers (`holding`, `phase`, `year`, `seasonHolding`, `weatherHolding`) stay true.
+- **Saving, for your menu and the coin count** (`InterfaceHost.session` is the session's driver, a
+  superset of `EmpireSession`; cast to `SessionDriver` from `@/empire/session`):
+  - "Save empire to a file": `const { name, blob } = session.file()`, then download it.
+  - "Open an empire file": `await session.openFile(text)`: null when it worked (the page then opens
+    it), else the reason to show (already through `t()`).
+  - `session.readOnly`: the record was written by a newer Little City; say once that it will not
+    be saved.
+  - `session.away()`: `{ ms, coins }` since the empire was last played (null for a new one), for
+    the line under the coin count (design 6.5) and `empire_returned`.
+  - The save-failure toast is main.ts's (`onSaveFail`).
 
 ## To the ledger owner
 

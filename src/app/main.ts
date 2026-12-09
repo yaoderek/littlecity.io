@@ -66,6 +66,7 @@ import { dismissLoader } from './loader';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 import { bootEmpire, createEmpireSession, empireAsk, type SessionDriver } from '@/empire/session';
+import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
 import type { InterfaceHost } from '@/ui/interface';
 
@@ -131,14 +132,7 @@ const library = new Promise<Awaited<ReturnType<typeof browserLibrary>>>((resolve
 }).then((r) => r.library);
 if (mode === 'free') openLibrary();
 let keeperQuiet = mode === 'empire';
-const keeperStorage = ((s: Storage | null) =>
-  s && keeperQuiet
-    ? {
-        getItem: (k: string) => s.getItem(k),
-        setItem: (k: string, v: string) => void (keeperQuiet || s.setItem(k, v)),
-        removeItem: (k: string) => void (keeperQuiet || s.removeItem(k)),
-      }
-    : s)(storage());
+const keeperStorage = mode === 'empire' ? quietStorage(storage(), () => keeperQuiet) : storage();
 const keeper = createKeeper({
   storage: keeperStorage,
   library,
@@ -262,6 +256,7 @@ const game = createGame(tiered(start), {
     ui?.sync();
     keepVisitedTown();
     autosave.schedule();
+    session?.changed();
   },
 });
 
@@ -273,6 +268,8 @@ session = boot
       view,
       game,
       open: (next) => open(next),
+      reopen: () => location.replace(`${location.pathname}?empire=1`),
+      onSaveFail: () => ui?.feedback.toast(t('This browser will not let the empire be saved, so it lasts only until you close the page.')),
     })
   : null;
 
