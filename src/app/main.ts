@@ -68,7 +68,7 @@ import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 import { bootEmpire, createEmpireSession, empireAsk, type SessionDriver } from '@/empire/session';
 import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
-import { startSea, type SeaUi } from '@/ui/empire/sea'; // EMPIRE-REQUEST(voyage)
+import { startSea, type SeaUi } from '@/ui/empire/sea';
 import type { InterfaceHost } from '@/ui/interface';
 
 function storage(): Storage | null {
@@ -248,8 +248,8 @@ let forumVisit: {
 // (Declared here, before the game is made: the game reports a change as it starts.)
 /** The empire being played (Empire), or null (Free build). Made once the game is. */
 let session: SessionDriver | null = null;
-/** Empire's sea (src/ui/empire/sea), made with the interface. EMPIRE-REQUEST(voyage) */
-let sea: SeaUi | null = null;
+/** Empire's sea runtime (src/ui/empire/sea: the flagship, the helm, landfall, islands found), made once the interface is. */
+let voyage: SeaUi | null = null;
 
 const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
@@ -278,6 +278,11 @@ const game = createGame(tiered(start), {
 });
 
 gameNow = game;
+
+/** Empire's sea runtime over a session (the voyage owner's): on the interface's layer, with its fly mode and HUD. */
+function startVoyage(s: SessionDriver): SeaUi {
+  return startSea({ session: s, view, parent: ui!.el, shape: () => game.shape, fly: ui!.fly, hud: ui!.hud });
+}
 
 /** The session over an empire whose region the game has just opened. */
 function makeSession(b: NonNullable<typeof boot>): SessionDriver {
@@ -378,8 +383,8 @@ const fileName = (name: string): string => `${name.toLowerCase().replace(/[^a-z0
  */
 function leaveEmpire(): void {
   if (!session) return;
-  sea?.dispose(); // EMPIRE-REQUEST(voyage)
-  sea = null;
+  voyage?.dispose();
+  voyage = null;
   session.dispose();
   session = null;
   hadEmpire = true;
@@ -422,7 +427,7 @@ async function enterEmpire(): Promise<void> {
   attachEmpire(view.stage, b.empire);
   open(b.start, { at: b.empire.state.calendar, winter: b.empire.region.bounty === 'snow' });
   session = makeSession(b);
-  sea = seaFor(session); // EMPIRE-REQUEST(voyage)
+  voyage = startVoyage(session);
   view.setCamera(homeCamera());
   history.replaceState(null, '', `${location.pathname}?empire=1`);
 }
@@ -731,9 +736,7 @@ ui = createInterface(withEmpire({
     },
   },
 }));
-// EMPIRE-REQUEST(voyage): the sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
-const seaFor = (s: SessionDriver): SeaUi => startSea({ session: s, view, parent: ui.el, shape: () => game.shape, fly: ui.fly, hud: ui.hud });
-sea = session ? seaFor(session) : null;
+voyage = session ? startVoyage(session) : null;
 if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────
@@ -940,7 +943,7 @@ window.__lc = {
   raids: raidsOf(view.stage),
   /** Empire's sea (src/ui/empire/sea): `sea.voyage`, `sea.helm()`, `sea.sailTo(region)`. */
   get sea() {
-    return sea;
+    return voyage;
   },
   music,
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */

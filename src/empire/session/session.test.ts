@@ -266,3 +266,11 @@ describe('naming an island', () => {
     expect(boot.empire.state.regions[HOME + 1]?.name).toBeUndefined();
   });
 });
+
+describe('the calendar and the town agree', () => {
+  test("the town's season starts where the ledger's year says (harvest pay and the field's season)", async () => {
+    const { createSignals } = await import('@/life/signals');
+    const { yearPosition } = await import('../tuning');
+    for (const at of [0, 1234, 5760 * 0.7, 5760 * 3 + 999]) expect(createSignals(5, { at }).season.year).toBeCloseTo(yearPosition(at), 9);
+  });
+});
