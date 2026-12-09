@@ -21,6 +21,7 @@
 // line to docs/swarm/ART.md.
 
 import { SEASON_FRAGMENT, SEASON_VERTEX } from './season';
+import { SEA_FRAGMENT, SEA_VERTEX, SEA_VERTEX_MAIN } from './sea';
 
 export const NOISE = /* glsl */ `
 float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -76,6 +77,7 @@ flat out float vTie;
 #endif
 
 ${SEASON_VERTEX}
+${SEA_VERTEX}
 ${COLOR}
 
 void main(){
@@ -94,6 +96,7 @@ void main(){
     p = vec3(dot(r0.xyz, position) + r0.w, dot(r1.xyz, position) + r1.w, dot(r2.xyz, position) + r2.w);
     n = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
   }
+${SEA_VERTEX_MAIN}
   float pat = color.a * 255.0;
   // The AIRBORNE bit (src/gen/airborne.ts) only matters to the grounding picture.
   bool aloft = pat > 127.5;
@@ -125,7 +128,11 @@ void main(){
   // Seasons: a festival bulb (edge 207, src/gen/foliage.ts) never draws smaller than a couple of pixels.
 #ifdef PERSP
   // (Fly mode: the scale of the page at the bulb's own distance from the eye.)
+#ifdef SEA
+  float bulbCss = uFocal / max(dot(p + uOffset.xyz - uZOrigin, uZAxis), 1e-3);
+#else
   float bulbCss = uFocal / max(dot(p - uZOrigin, uZAxis), 1e-3);
+#endif
 #else
   float bulbCss = uBulbCss;
 #endif
@@ -133,7 +140,11 @@ void main(){
   // Wind: the same field every behaviour samples, so a gust crosses baked trees and moving flags together.
   float sway = max(normal.w, 0.0);
   if (sway > 0.0) {
+#ifdef SEA
+    vec2 w = (textureLod(uWind, (p.xz + uOffset.xz - uWindMap.xy) * uWindMap.z, 0.0).rg * 2.0 - 1.0) * 1.25;
+#else
     vec2 w = (textureLod(uWind, (p.xz + 8.0) / 64.0, 0.0).rg * 2.0 - 1.0) * 1.25;
+#endif
     float st = length(w);
     // A fixed rate: a rate that followed the strength would spin the phase (uTime is large) and make
     // everything shiver as a gust arrived, instead of leaning into it.
@@ -152,6 +163,10 @@ void main(){
   vPat = pat;
   float id = ink.x;
   vId = vec2(floor(id / 256.0), mod(id, 256.0)) / 255.0;
+#ifdef SEA
+  // (vW stays in the region's own space; the drawing is put at its place on the sea here.)
+  p += uOffset.xyz;
+#endif
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef PERSP
   vLin = dot(p - uZOrigin, uZAxis);
@@ -395,6 +410,7 @@ float mapEdge(vec2 p) {
   vec2 q = abs(p - vec2(24.0)) - vec2(24.0 - uSlab);
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uSlab;
 }
+${SEA_FRAGMENT}
 
 void main(){
 #ifdef PERSP
@@ -412,8 +428,13 @@ void main(){
   // flyer's face. They go over a few centimetres (a quick stipple as they cross the line, never a
   // standing one). uZOrigin is the eye; vOrigin the thing's own origin.
   {
-    float away = length(vOrigin.xz - uZOrigin.xz);
-    float keep = smoothstep(0.27, 0.31, away) + step(0.9, abs(vOrigin.y + 0.25 - uZOrigin.y));
+#ifdef SEA
+    vec3 origin = vOrigin + uOffset.xyz;
+#else
+    vec3 origin = vOrigin;
+#endif
+    float away = length(origin.xz - uZOrigin.xz);
+    float keep = smoothstep(0.27, 0.31, away) + step(0.9, abs(origin.y + 0.25 - uZOrigin.y));
     vec2 q = floor(gl_FragCoord.xy);
     float dither = fract(dot(q, vec2(0.7548777, 0.5698403)));
     if (keep < 1.0 && dither > keep) discard;
@@ -422,7 +443,9 @@ void main(){
 #endif
 #if defined(EDGECUT)
   // The edge of the map is a wall: what crosses it is cut off there, bow first, and shown again bow first.
+#ifndef SEA
   if (vCut > 0.5 && mapEdge(vW.xz) > 0.0) discard;
+#endif
   // And the sea is a floor they pass through: nothing that moves on the water is drawn below its surface
   // (the sea is opaque, so this hides nothing that could be seen; but a ship going down, a capsized boat or a
   // wreck sinking near the slab's edge would otherwise show through it and hang under the map).
@@ -605,6 +628,12 @@ void main(){
 #endif
 
   if ((pat == 11 || pat == 40) && top) {
+#ifdef SEA
+    hatchable = 0.0;
+    col = seaWater(n, pat, pen);
+    col = mix(col, uInk, clamp(pen * uPencil, 0.0, 1.0));
+  } else if (false) {
+#endif
     // ── water: flat colour, deeper patches, a pale shallow band, little wave marks, foam at the shore.
     //    Pattern 40 is river water (src/gen/terrain): the vertex colour carries how much river it is (r,
     //    0 out at sea to 1 in the channel) and the way it flows (g, b), not a colour.
@@ -979,6 +1008,10 @@ void main(){
 
   oColor = vec4(toSrgb(col), glow);
   oId = vec4(normalize(vVN).xy * 0.5 + 0.5, vId);
+#ifdef SEA
+  if (seaPaper) oId = vec4(0.5, 0.5, 0.0, 0.0);
+  else if (!seaWet) oId.w = fract(oId.w + uIdSalt);
+#endif
 #endif
 }
 `;

@@ -53,7 +53,13 @@ export interface EyeFrame {
   flat: number;
 }
 
-export function eyeFrame(pose: EyePose, width: number, height: number): EyeFrame {
+/**
+ * Added by Empire: over the open sea there is no map's centre to keep to. The near plane stays at arm's
+ * length and the far plane is this many units from the eye, whichever way it looks.
+ */
+export const SEA_EYE_FAR = 1600;
+
+export function eyeFrame(pose: EyePose, width: number, height: number, sea = false): EyeFrame {
   const yaw = pose.yaw * DEG;
   const pitch = Math.max(-89, Math.min(89, pose.pitch)) * DEG;
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -78,8 +84,8 @@ export function eyeFrame(pose: EyePose, width: number, height: number): EyeFrame
     forward,
     tanX,
     tanY,
-    near: Math.max(EYE_NEAR, (toMid - EYE_REACH) / corner),
-    far: toMid + EYE_REACH,
+    near: sea ? EYE_NEAR : Math.max(EYE_NEAR, (toMid - EYE_REACH) / corner),
+    far: sea ? SEA_EYE_FAR : toMid + EYE_REACH,
     focal: height / 2 / tanY,
     flat: t * t * (3 - 2 * t),
   };
