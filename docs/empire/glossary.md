@@ -285,3 +285,9 @@ Coins are altın, as Turkish games call them.
 | Fish | Çaça, Ringa, Uskumru, Pisi balığı, Çipura, Kömür balığı, Kırlangıç balığı, Levrek, Mığrı, Morina, Dülger balığı, Dev pisi |
 | Reel in / cast / float / line | sarmak / atmak / mantar / misina |
 | Mow / scythe / stook | biçmek / tırpan / demet |
+
+## Skiff (all languages)
+
+| zh | ja | ko | es | pt | fr | de | tr |
+|---|---|---|---|---|---|---|---|
+| 小艇 | 小舟 | 작은 배 | esquife | esquife | esquif | Jolle | sandal |
