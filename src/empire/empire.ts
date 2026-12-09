@@ -64,6 +64,7 @@ import {
   POWER_FROM,
   PRICE,
   RAID,
+  RANKS,
   REQUESTS,
   SHIPS,
 } from './tuning';
@@ -717,6 +718,17 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     stockChanged();
     checkRank();
   }
+  // A gift lands crate by crate (design 6.4: the player builds while the rest come
+  // ashore). One crate's stock joins `owned` now and is recorded in `giftOpened`; landGift gives only the rest.
+  function giftCrate(rank: Rank, stock: StockId): void {
+    if (s.giftDue !== rank) return;
+    const opened = (s.giftOpened ??= []);
+    const n = RANKS[rank]?.gift[stock] ?? 0;
+    if (n <= 0 || opened.includes(stock)) return;
+    opened.push(stock);
+    s.owned[stock] += n;
+    stockChanged();
+  }
 
   // ── raids ──
   const raid = {
@@ -1011,6 +1023,7 @@ export function createEmpire(opts: { state: EmpireState; chart: Chart }): Empire
     jobDone,
     requestSeen,
     giftLanded,
+    giftCrate,
     raid,
     keel,
     layKeel,

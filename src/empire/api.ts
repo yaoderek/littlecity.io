@@ -240,6 +240,8 @@ export interface EmpireState {
   rank: Rank;
   /** A rank reached whose gift ship has not yet landed its crates. */
   giftDue: Rank | null;
+  /** The stocks of the due gift whose crates have opened already (their pieces given); absent when none. Added by the town owner. */
+  giftOpened?: StockId[];
   /** The focus region. */
   at: RegionId;
   /** Only regions with something to keep. */
@@ -382,8 +384,14 @@ export interface EmpireStage {
   jobDone(job: JobId, count: number): void;
   /** The player has seen a done request paid. */
   requestSeen(n: number): void;
-  /** The gift ship's crates are open: the rank's pieces join the stock. */
+  /** The gift ship's crates are open: the rank's pieces join the stock (any not yet given crate by crate). */
   giftLanded(rank: Rank): void;
+  /**
+   * One crate of a rank's gift has opened: that stock's pieces join the stock now (design 6.4: the player
+   * builds while the rest come ashore). Added by the town owner (optional: a stage without it lands the
+   * whole gift at giftLanded).
+   */
+  giftCrate?(rank: Rank, stock: StockId): void;
 
   readonly raid: {
     /** A raid is due now (the raid system then starts one as its own rules allow, and calls begun). */

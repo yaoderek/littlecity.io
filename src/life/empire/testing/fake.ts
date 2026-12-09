@@ -217,6 +217,9 @@ export function fakeEmpire(opts: FakeOptions = {}): FakeEmpire {
       sync();
       emit('requests', null);
     },
+    giftCrate(rank, stock) {
+      calls.push(['giftCrate', rank, stock, play]);
+    },
     giftLanded(rank) {
       calls.push(['giftLanded', rank]);
       if (state.giftDue === rank) state.giftDue = null;

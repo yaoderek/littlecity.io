@@ -104,7 +104,12 @@ export function landKnown(rank: Rank): boolean {
 
 /** The gift ship's crates open: the rank's pieces join `owned`. */
 export function landGift(state: EmpireState, rank: Rank): void {
-  addStock(state.owned, RANKS[rank]!.gift);
+  // The crates already opened one by one (giftCrate) are not given twice.
+  const opened = state.giftOpened ?? [];
+  const gift = { ...RANKS[rank]!.gift };
+  for (const s of opened) delete gift[s];
+  addStock(state.owned, gift);
+  delete state.giftOpened;
 }
 
 /**

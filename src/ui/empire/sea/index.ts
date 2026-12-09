@@ -12,7 +12,7 @@
 // Sizes and look copy the existing buttons: the jobs' hand button (30 px, 36 on touch) for the wheel,
 // .lc-text-btn for the bar, fly mode's Land corner.
 
-import { requestBubbles } from '@/life/empire/requests.system';
+import { requestSpots } from '@/life/empire/requests.system';
 import { track } from '@/app/analytics';
 import { SEA_Y } from '@/core/grid';
 import { createJobFrame, type JobFrame } from '@/empire/jobs/frame';
@@ -142,7 +142,7 @@ export function startSea(host: SeaUiHost): SeaUi {
   frame.register(helm as never);
   const touch = isCoarsePointer();
   /** The town's request bubbles, in render space (src/life/empire/requests.system.ts). */
-  const bubbles = (): [number, number, number][] => requestBubbles(view.stage);
+  const bubbles = (): [number, number, number][] => requestSpots(view.stage).map((b) => [b.x, b.y, b.z]);
 
   // ── the wheel over the ship ────────────────────────────────────────────
   const wheel = el('button', { class: 'lc-sea-wheel', html: WHEEL_SVG, attrs: { type: 'button', 'aria-label': t('Take the helm'), title: t('Take the helm'), 'data-ui': 'sea-wheel', hidden: '' } });

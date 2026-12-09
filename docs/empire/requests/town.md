@@ -44,8 +44,22 @@ Small changes made outside the town owner's own files, each marked `EMPIRE-REQUE
 - `hitLongship(stage, x, z): boolean` in `src/life/raid/gold.ts`: a cannon ball landing at (x, z);
   one hit on a raid's longship (or a boat) lying there. True when something was hit.
 
+## The gift crate by crate (2026-12-09, after the first real play)
+
+5. **`src/empire/api.ts`** (frozen, optional additions): `EmpireStage.giftCrate?(rank, stock)` and
+   `EmpireState.giftOpened?: StockId[]`.
+6. **`src/empire/empire.ts`, `src/empire/rank.ts`** (the ledger's): `giftCrate` gives one crate's stock
+   at once and records it; `landGift` (at `giftLanded`, and `grantRank`) gives only the crates not yet
+   opened.
+7. **`src/ui/empire/counts.ts`** (the interface's): a stock whose crate has opened is on the tray at once
+   while the rest of its rank's gift is still coming ashore.
+
+For the voyage owner: `requestSpots(stage)` in `src/life/empire/requests.system.ts` gives where the
+request bubbles are (world middle and radius), to keep the wheel clear of them.
+
 ## Settled at the integration (feat/empire, 2026-12-09)
 
 - `&raid=now` skips the wait after arriving (`debugRaidNow`).
 - The interface shows a raid's loss in one line under the coins and sends `empire_raid`.
-- `requestBubbles(stage)` is exported from src/life/empire/requests.system.ts; the sea's wheel steps aside from the bubbles with it.
+- The sea's wheel steps aside from the request bubbles with the town's `requestSpots(stage)`.
+- The crate-by-crate marks (counts.ts, rank.ts, empire.ts) are settled: kept as they are.

@@ -302,12 +302,17 @@ export function askersOn(stage: LifeStage): { n: number; pic: CardPicture; resid
   const st = states.get(stage);
   return st ? [...st.askers.values()].map((a) => ({ n: a.n, pic: a.pic, resident: a.person !== null, seen: a.seen, x: a.bx, z: a.bz, cell: [keyX(a.cell), keyZ(a.cell)] })) : [];
 }
-/** Where the request bubbles stand now, in render space (the sea's wheel steps aside from them). */
-export function requestBubbles(stage: LifeStage): [x: number, y: number, z: number][] {
-  const st = states.get(stage);
-  return st ? [...st.askers.values()].map((a) => [a.bx, a.by + 0.25 * a.bk, a.bz]) : [];
-}
 const states = new WeakMap<LifeStage, State>();
+
+/**
+ * Where the request bubbles are now (world): the middle of each bubble and its radius as drawn, for
+ * anything that must keep clear of them on the screen (the voyage's wheel button). Empty in Free build.
+ */
+export function requestSpots(stage: LifeStage): { n: number; x: number; y: number; z: number; r: number }[] {
+  const st = states.get(stage);
+  if (!st?.empire) return [];
+  return [...st.askers.values()].filter((a) => !a.seen).map((a) => ({ n: a.n, x: a.bx, y: a.by + 0.25 * a.bk, z: a.bz, r: 0.2 * a.bk }));
+}
 
 export default defineSystem<State>({
   id: 'empire.requests',
