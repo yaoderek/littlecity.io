@@ -93,23 +93,174 @@ export function inChannelAt(p: SeaPos): boolean {
  */
 export const ISLAND_NAMES: Record<Bounty, readonly string[]> = {
   island: [
-    'Gull Island', 'Long Isle', 'Hollow Isle', 'Saltholm', 'Windward Isle', 'Little Haven', 'Greystone', 'Heron Isle', 'Middle Isle',
-    'Puffin Isle', 'Cormorant Isle', 'Shell Island', 'Lantern Isle', 'Brightwater', 'Kelp Island', 'Tern Isle', 'Mussel Isle',
-    'Driftwood Isle', 'Sandy Isle', 'Crab Island', 'Bramble Isle', 'Calm Isle', 'Westholm', 'Eastholm', 'Northholm', 'Southholm',
-    'Anchor Isle', 'Otter Isle', 'Lark Island', 'Fair Isle', 'Moss Isle', 'Pebble Isle', 'Curlew Isle', 'Teal Island',
-    'Rope Isle', 'Fog Isle', 'Morning Isle', 'Evening Isle', 'Wren Isle', 'Clover Isle', 'Stony Isle', 'Fern Isle',
-    'Starfish Isle', 'Whistle Isle', 'Bell Isle', 'Lonely Isle', 'Mackerel Isle', 'Sorrel Isle',
+    'Gull Island',
+    'Brackenrise',
+    'Saltholm',
+    'Merrow Isle',
+    'Copperstrand',
+    'Holloway',
+    'Wrenmouth',
+    'Eelbrook',
+    'Larkspur',
+    'Cormorant Holm',
+    'Hob Key',
+    'Lantern Isle',
+    'Kestrel Island',
+    'Oysterbed',
+    'Blackwater',
+    'Heron Isle',
+    'Puffin Island',
+    'Tern Isle',
+    'Curlew Holm',
+    'Otter Key',
+    'Mussel Isle',
+    'Kelp Island',
+    'Driftwood Isle',
+    'Bramble Island',
+    'Clover Isle',
+    'Sorrel Holm',
+    'Fern Key',
+    'Moss Isle',
+    'Pebble Island',
+    'Shell Isle',
+    'Starfish Island',
+    'Whistle Isle',
+    'Bell Holm',
+    'Rope Key',
+    'Anchor Isle',
+    'Calm Island',
+    'Fair Isle',
+    'Teal Island',
+    'Wren Isle',
+    'Lark Holm',
+    'Mackerel Key',
+    'Plover Isle',
+    'Sandpiper Island',
+    'Gannet Isle',
+    'Shearwater Island',
+    'Guillemot Isle',
+    'Fulmar Holm',
+    'Petrel Key',
+    'Dunlin Isle',
+    'Redshank Island',
+    'Godwit Isle',
+    'Avocet Island',
+    'Osprey Isle',
+    'Merlin Holm',
+    'Corncrake Key',
+    'Linnet Isle',
+    'Siskin Island',
+    'Bunting Isle',
+    'Thrift Island',
+    'Samphire Isle',
+    'Sea Lavender Holm',
+    'Bladderwrack Key',
+    'Limpet Isle',
+    'Whelk Island',
+    'Cockle Isle',
+    'Razorshell Island',
+    'Barnacle Isle',
+    'Periwinkle Holm',
+    'Scallop Key',
+    'Lobster Isle',
+    'Crab Island',
+    'Shrimp Isle',
+    'Prawn Island',
+    'Herring Isle',
+    'Pilchard Holm',
+    'Bream Key',
+    'Pollock Isle',
+    'Haddock Island',
+    'Sprat Isle',
+    'Gurnard Island',
+    'Wrasse Isle',
+    'Conger Holm',
+    'Ling Key',
+    'Turbot Isle',
+    'Brill Island',
+    'Dab Isle',
+    'Plaice Island',
+    'Sole Isle',
+    'Mullet Holm',
+    'Bass Key',
+    'Garfish Isle',
+    'Sandeel Island',
+    'Oarweed Isle',
+    'Wrack Island',
+    'Lugworm Isle',
+    'Rockpool',
+    'Tidewater',
+    'Spindrift',
+    'Foam Holm',
+    'Breaker Key',
+    'Swell Isle',
+    'Squall Island',
+    'Gale Isle',
+    'Mistral Island',
+    'Drizzle Isle',
+    'Haze Holm',
+    'Dawn Key',
+    'Dusk Isle',
+    'Noon Island',
+    'Beacon Isle',
+    'Compass Island',
+    'Sextant Isle',
+    'Bowline Holm',
+    'Capstan Key',
+    'Halyard Isle',
+    'Bosun Island',
+    'Mainstay Isle',
+    'Topsail Island',
+    'Spritsail Isle',
+    'Jib Holm',
+    'Keel Key',
+    'Rudder Isle',
+    'Tiller Island',
+    'Oar Isle',
+    'Paddle Island',
+    'Coracle Isle',
+    'Lugger Holm',
+    'Smack Key',
+    'Ketch Isle',
+    'Yawl Island',
+    'Pinnace Isle',
+    'Shallop Island',
+    'Hoy Isle',
+    'Barque Holm',
   ],
-  forest: ['The Forest', 'Oakholm', 'Pine Isle', 'Greenwood Isle', 'Birch Isle', 'Deepwood', 'Fir Island', 'Elm Isle'],
-  plain: ['The Fertile Plain', 'Wheat Isle', 'Golden Isle', 'Barley Isle', 'Meadow Isle', 'Harvest Isle', 'Haystack Isle', 'Oat Isle'],
-  shoals: ['The Rich Shoals', 'Herring Bank', 'Cod Shoals', 'Reef Isles', 'Pearl Shoals', 'Sandbar Isles', 'Shrimp Shoals', 'Coral Isles'],
-  marble: ['The Marble Quarry', 'White Quarry', 'Chalk Isle', 'Quarry Isle', 'Stonecutters Isle', 'Alabaster Isle'],
-  ruins: ['The Old Ruins', 'Fallen Temple', 'Broken Isle', 'Ghost Isle', 'Old Stones', 'Ancient Isle'],
-  snow: ['Frost Isle', 'Snowcap', 'Winter Isle', 'Ice Isle', 'Cold Harbour', 'White Isle'],
-  port: ['The Foreign Port', 'Far Harbour', 'Spice Port', 'Silk Harbour', 'Amber Port', 'Copper Harbour'],
-  nest: ["The Raiders' Nest", 'Wolf Isle', 'Black Isle', 'Skull Rock', 'Raven Isle', 'Dragon Isle', 'Axe Isle', 'Grim Isle'],
-  skerry: ['Seal Rock', 'Gull Rock', 'The Stack', 'Black Rock', 'Lone Rock', 'Shag Rock', 'Bird Rock', 'Sand Spit', 'Cockle Bank', 'The Needle', 'Whale Rock', 'Little Rock'],
+  forest: ['The Forest', 'Oakholm', 'Pine Isle', 'Greenwood Isle', 'Birch Isle', 'Deepwood', 'Fir Island', 'Elm Isle', 'Ashgrove', 'Beechwood Isle', 'Yew Island', 'Larchholm', 'Hornbeam Isle', 'Wildwood'],
+  plain: ['The Fertile Plain', 'Wheat Isle', 'Golden Isle', 'Barley Isle', 'Meadow Isle', 'Harvest Isle', 'Haystack Isle', 'Oat Isle', 'Cornfield Isle', 'Sheaf Island', 'Millholm', 'Rye Island', 'Threshing Isle', 'Granary Isle'],
+  shoals: ['The Rich Shoals', 'Herring Bank', 'Cod Shoals', 'Reef Isles', 'Pearl Shoals', 'Sandbar Isles', 'Shrimp Shoals', 'Coral Isles', 'Shoal Water', 'Netmenders Isles', 'Silverfin Shoals', 'Mackerel Banks', 'Tunny Shoals', 'Seine Isles'],
+  marble: ['The Marble Quarry', 'White Quarry', 'Chalk Isle', 'Quarry Isle', 'Stonecutters Isle', 'Alabaster Isle', 'Masons Isle', 'Chisel Island', 'Whitestone', 'Pale Isle', 'Lime Island', 'Cutstone Isle'],
+  ruins: ['The Old Ruins', 'Fallen Temple', 'Broken Isle', 'Ghost Isle', 'Old Stones', 'Ancient Isle', 'Forgotten Isle', 'Pillar Isle', 'Ashen Isle', 'Tumbledown', 'Sunken Court', 'Lost Isle'],
+  snow: ['Frost Isle', 'Snowcap', 'Winter Isle', 'Ice Isle', 'Cold Harbour', 'White Isle', 'Rime Island', 'Hailstone', 'Glacier Isle', 'Sleet Isle', 'Northlight', 'Icehaven'],
+  port: ['The Foreign Port', 'Far Harbour', 'Spice Port', 'Silk Harbour', 'Amber Port', 'Copper Harbour', 'Saffron Port', 'Indigo Harbour', 'Cinnamon Port', 'Pepper Harbour', 'Ivory Port', 'Jade Harbour'],
+  nest: ["The Raiders' Nest", 'Wolf Isle', 'Black Isle', 'Skull Rock', 'Raven Isle', 'Dragon Isle', 'Axe Isle', 'Grim Isle', 'Dread Isle', 'Blood Bay', 'Spear Isle', 'Howling Isle'],
+  skerry: ['Seal Rock', 'Gull Rock', 'The Stack', 'Black Rock', 'Lone Rock', 'Shag Rock', 'Bird Rock', 'Sand Spit', 'Cockle Bank', 'The Needle', 'Whale Rock', 'Little Rock', 'The Carr', 'Grey Stone', 'The Brandies', 'Scar Rock', 'The Mew Stone', 'Old Man Rock', 'The Pinnacle', 'Barrel Rock', 'Cow Rock', 'The Anvil', 'Horse Rock', 'Kittiwake Rock', 'The Chimney', 'Tooth Rock', 'The Saddle', 'Hen Rock', 'Bishop Rock', 'The Washer', 'Weed Rock', 'Shingle Bank', 'Bass Rock', 'The Gannets', 'Puffin Rock', 'The Boar'],
 };
+/** Pairs of islands that stand side by side in one archipelago, the bigger named Great and the smaller Little: whole lines for t(). */
+export const ISLAND_PAIRS: readonly (readonly [great: string, little: string])[] = [
+    ['Great Skua Isle', 'Little Skua Isle'],
+    ['Great Hare Isle', 'Little Hare Isle'],
+    ['Great Ram Isle', 'Little Ram Isle'],
+    ['Great Mew Isle', 'Little Mew Isle'],
+    ['Great Tarn Isle', 'Little Tarn Isle'],
+    ['Great Ness Isle', 'Little Ness Isle'],
+    ['Great Brock Isle', 'Little Brock Isle'],
+    ['Great Corrie Isle', 'Little Corrie Isle'],
+    ['Great Cairn Isle', 'Little Cairn Isle'],
+    ['Great Thorn Isle', 'Little Thorn Isle'],
+    ['Great Rowan Isle', 'Little Rowan Isle'],
+    ['Great Alder Isle', 'Little Alder Isle'],
+    ['Great Hazel Isle', 'Little Hazel Isle'],
+    ['Great Holly Isle', 'Little Holly Isle'],
+    ['Great Juniper Isle', 'Little Juniper Isle'],
+    ['Great Heather Isle', 'Little Heather Isle'],
+    ['Great Gorse Isle', 'Little Gorse Isle'],
+    ['Great Broom Isle', 'Little Broom Isle'],
+    ['Great Kittle Isle', 'Little Kittle Isle'],
+    ['Great Linn Isle', 'Little Linn Isle'],
+];
 /** Home's name until the player gives it one. */
 export const HOME_NAME = 'Home';
 
@@ -249,26 +400,6 @@ export function makeChart(seed: number): Chart {
     if (rand(seed, 'special', id) < PLAN.special[w]) bounty.set(id, weighted(SPECIALS[w], rand(seed, 'kind', id)));
   }
 
-  // Names, each bounty's list in a seeded order, nearest home first (the promised names on the promised islands).
-  const used = new Map<Bounty, number>();
-  const order = new Map<Bounty, string[]>();
-  const nameFor = (b: Bounty): string => {
-    let list = order.get(b);
-    if (!list) {
-      const names = ISLAND_NAMES[b];
-      const head = b === 'island' || b === 'skerry' ? [] : [names[0]!];
-      const rest = names.slice(head.length).map((n) => [n, rand(seed, 'name', b, n)] as const).sort((a, z) => a[1] - z[1]).map(([n]) => n);
-      list = [...head, ...rest];
-      order.set(b, list);
-    }
-    const n = used.get(b) ?? 0;
-    used.set(b, n + 1);
-    return list[n % list.length]!;
-  };
-  const byNearness = [...all].sort((a, b) => ring(a) - ring(b) || rand(seed, 'near', a) - rand(seed, 'near', b));
-  const names = new Map<RegionId, string>();
-  for (const id of byNearness) names.set(id, id === HOME ? HOME_NAME : nameFor(bounty.get(id) ?? 'skerry'));
-
   // Where each island sits: its size, its middle leaning toward the rest of its archipelago, islets.
   const lean = (id: RegionId): [number, number] => {
     const c = clusterOf.get(id);
@@ -302,9 +433,60 @@ export function makeChart(seed: number): Chart {
     const b = bounty.get(id) ?? 'skerry';
     const base = hash(seed, 'region', id) | 0;
     const land = layout(id, b);
-    return { id, bounty: b, seed: landSeed(b, base, id === HOME), waters: watersOfRing(ring(id)), ring: ring(id), name: names.get(id)!, ...(land ? { land } : {}) };
+    return { id, bounty: b, seed: landSeed(b, base, id === HOME), waters: watersOfRing(ring(id)), ring: ring(id), name: '', ...(land ? { land } : {}) };
   });
+  nameRegions(seed, regions, clusterOf);
   return { seed, gen: 1, regions };
+}
+
+/**
+ * Every region's name (whole lines of ISLAND_NAMES and ISLAND_PAIRS, never assembled), nearest home first so
+ * the promised names fall on the promised islands. No two islands share a name until a list runs out, and
+ * then never within three regions of each other; two plain neighbours in one archipelago are now and then a
+ * Great and a Little; skerries never share a name with one within two regions.
+ */
+function nameRegions(seed: number, regions: ChartRegion[], clusterOf: ReadonlyMap<RegionId, number>): void {
+  const order = new Map<Bounty, string[]>();
+  const listOf = (b: Bounty): string[] => {
+    let list = order.get(b);
+    if (!list) {
+      const names = ISLAND_NAMES[b];
+      const head = b === 'island' || b === 'skerry' ? [] : [names[0]!];
+      const rest = names.slice(head.length).map((n) => [n, rand(seed, 'name', b, n)] as const).sort((a, z) => a[1] - z[1]).map(([n]) => n);
+      list = [...head, ...rest];
+      order.set(b, list);
+    }
+    return list;
+  };
+  const used = new Set<string>();
+  const near = (id: RegionId, name: string, reach: number): boolean => neighbours(id, reach).some((n) => regions[n]!.name === name);
+  const pairs = ISLAND_PAIRS.map((p) => [p, rand(seed, 'pair', p[0])] as const).sort((a, z) => a[1] - z[1]).map(([p]) => p);
+  const byNearness = regions.map((r) => r.id).sort((a, b) => ringOf(a) - ringOf(b) || rand(seed, 'near', a) - rand(seed, 'near', b));
+  for (const id of byNearness) {
+    const r = regions[id]!;
+    if (r.name) continue;
+    if (id === HOME) {
+      r.name = HOME_NAME;
+      continue;
+    }
+    // A Great and a Little: this plain island and an unnamed plain neighbour of its archipelago.
+    if (r.bounty === 'island' && pairs.length && rand(seed, 'pairs', id) < 0.3) {
+      const mate = neighbours(id).find((n) => regions[n]!.bounty === 'island' && !regions[n]!.name && n !== HOME && clusterOf.get(n) === clusterOf.get(id));
+      if (mate !== undefined) {
+        const [great, little] = pairs.shift()!;
+        const big = (r.land?.scale ?? 1) >= (regions[mate]!.land?.scale ?? 1);
+        r.name = big ? great : little;
+        regions[mate]!.name = big ? little : great;
+        continue;
+      }
+    }
+    const list = listOf(r.bounty);
+    const reach = r.bounty === 'skerry' ? 2 : 3;
+    const fresh = list.find((n) => !used.has(n) && !near(id, n, reach));
+    const name = fresh ?? list.find((n) => !near(id, n, reach)) ?? list[Math.floor(rand(seed, 'anyName', id) * list.length)]!;
+    r.name = name;
+    if (r.bounty !== 'skerry') used.add(name);
+  }
 }
 
 function shuffledBounties(seed: number, list: Bounty[]): Bounty[] {

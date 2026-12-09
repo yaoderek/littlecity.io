@@ -5,7 +5,7 @@ import { suits } from '@/terrain/empire/land';
 import { pierOf } from './sea/start';
 import { unpackRuin } from '@/world/damage';
 import { CHANNEL, HOME, SEA_REGIONS, type Bounty, type Chart } from './api';
-import { countStock, gxOf, gzOf, HOME_NAME, ISLAND_NAMES, LAND, makeChart, neighbours, regionLand, regionNatural, regionStart, ringOf } from './chart';
+import { countStock, gxOf, gzOf, HOME_NAME, ISLAND_NAMES, ISLAND_PAIRS, LAND, makeChart, neighbours, regionLand, regionNatural, regionStart, ringOf } from './chart';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i * 977 - 3);
 const islands = (c: Chart) => c.regions.filter((r) => r.bounty !== 'skerry');
@@ -82,11 +82,25 @@ describe('makeChart', () => {
     expect(offsets.filter((d) => d > 4).length).toBeGreaterThan(sample.length / 3);
   });
 
+  test('no two islands near each other share a name; pairs stand side by side', () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const c = makeChart(seed);
+      const isl = islands(c);
+      for (const r of isl) for (const n of neighbours(r.id, 3)) if (c.regions[n]!.bounty !== 'skerry') expect(c.regions[n]!.name, `seed ${seed} ${r.id} ${n}`).not.toBe(r.name);
+      for (const [great, little] of ISLAND_PAIRS) {
+        const g = isl.find((r) => r.name === great), l = isl.find((r) => r.name === little);
+        if (g || l) expect(g && l && neighbours(g.id).includes(l.id), `seed ${seed} ${great}`).toBe(true);
+      }
+      // Nothing starts with a prefix before an article.
+      for (const r of c.regions) expect(r.name).not.toMatch(/^(Great|Little|North|South|Outer|Old) The /);
+    }
+  });
+
   test('names are lines of the tables, and each island seed suits its bounty', () => {
     const c = makeChart(11);
     for (const r of c.regions) {
       if (r.id === HOME) continue;
-      expect(ISLAND_NAMES[r.bounty]).toContain(r.name);
+      expect([...ISLAND_NAMES[r.bounty], ...ISLAND_PAIRS.flat()]).toContain(r.name);
       expect(suits(LAND[r.bounty].want, r.seed), `${r.id} ${r.bounty}`).toBe(true);
     }
   });
