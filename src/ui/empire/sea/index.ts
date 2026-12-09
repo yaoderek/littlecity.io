@@ -33,7 +33,7 @@ import { el, isCoarsePointer } from '../../dom';
 import type { FlyMode, FlySea } from '../../fly';
 import { cornerOf, regionAt as seaRegionAt } from '@/empire/chart';
 import { inkFromLighthouse } from '@/empire/ships';
-import { CHANNEL, REGION, type ChartPicture, type SeaView } from '@/empire/api';
+import { CHANNEL, REGION, type Bounty, type ChartPicture, type SeaView } from '@/empire/api';
 import './sea.css';
 
 export interface SeaUiHost {
@@ -55,6 +55,8 @@ export interface SeaUi {
   helm(): boolean;
   /** "Sail there" (design 8.3; the chart's island card calls it). */
   sailTo(region: RegionId): boolean;
+  /** Opens the chart's island card for a region (null closes it): what a tap on the chart does. */
+  card(region: RegionId | null): void;
   dispose(): void;
 }
 
@@ -71,6 +73,22 @@ function pierBerth(session: SessionDriver): { at: SeaPos; heading: number } | nu
   if (!p) return null;
   const at = session.toSea(p.head[0] + p.dx * 2 + 0.5, p.head[1] + p.dz * 2 + 0.5);
   return { at, heading: ((Math.atan2(-p.dx, -p.dz) * 180) / Math.PI + 360) % 360 };
+}
+
+/** What a bounty is called on the chart's island card (literal lines, so the languages tool finds them). */
+function bountyWords(b: Bounty): string {
+  switch (b) {
+    case 'forest': return t('A forest');
+    case 'plain': return t('A fertile plain');
+    case 'shoals': return t('Rich shoals');
+    case 'marble': return t('Marble cliffs');
+    case 'ruins': return t('Old ruins');
+    case 'snow': return t('Snow all year');
+    case 'port': return t('A foreign port');
+    case 'nest': return t("A raiders' nest");
+    case 'skerry': return t('A skerry');
+    case 'island': return t('An island');
+  }
 }
 
 const SAIL_LINES = (): string[] => [t('Sails furled'), t('Half sail'), t('Full sail')];
@@ -282,6 +300,49 @@ export function startSea(host: SeaUiHost): SeaUi {
     seaView.setInked(new Set(s.inked));
   };
 
+  // ── the chart's island card: Go there, Sail there (design 8.3) ──────────
+  const cardName = el('b');
+  const cardWhat = el('span');
+  const goBtn = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Go there'), attrs: { type: 'button', 'data-ui': 'sea-go' } });
+  const sailBtnCard = el('button', { class: 'lc-card lc-text-btn lc-primary', text: t('Sail there'), attrs: { type: 'button', 'data-ui': 'sea-sail-there' } });
+  const card = el('div', { class: 'lc-card lc-sea-card', attrs: { 'data-ui': 'sea-card', hidden: '' } }, [cardName, cardWhat, el('div', { class: 'lc-sea-card-row' }, [goBtn, sailBtnCard])]);
+  layer.appendChild(card);
+  let cardFor: RegionId | null = null;
+  const openCard = (id: RegionId | null): void => {
+    cardFor = id;
+    card.hidden = id === null;
+    if (id === null) return;
+    const s = session.empire.state;
+    const r = session.empire.chart.regions[id]!;
+    cardName.textContent = s.regions[id]?.name ?? t(r.name);
+    cardWhat.textContent = bountyWords(r.bounty);
+    const yours = !!s.regions[id] && (id !== HOME || s.founded !== undefined);
+    goBtn.hidden = !yours || id === s.at;
+    sailBtnCard.hidden = !voyage.flagship || id === s.at && voyage.flagshipHere();
+  };
+  goBtn.addEventListener('click', () => {
+    if (cardFor === null) return;
+    const id = cardFor;
+    openCard(null);
+    // "Flying round the empire": the view goes there, no ship needed.
+    if (!session.focus(id)) return;
+    view.setCamera({ target: [REGION / 2, 1, REGION / 2], zoom: 1.4 });
+  });
+  sailBtnCard.addEventListener('click', () => {
+    if (cardFor === null) return;
+    const id = cardFor;
+    openCard(null);
+    voyage.sailTo(id);
+  });
+  for (const b of [goBtn, sailBtnCard]) for (const type of ['pointerdown', 'mousedown', 'touchstart'] as const) b.addEventListener(type, stop);
+  const onChartTap = (e: PointerEvent): void => {
+    if (!seaView?.charting) return;
+    const r = view.canvas.getBoundingClientRect();
+    const p = seaView.pick(e.clientX - r.left, e.clientY - r.top);
+    openCard(p && session.empire.state.inked.includes(p.region) ? p.region : null);
+  };
+  view.canvas.addEventListener('pointerup', onChartTap);
+
   // ── what the water gave ────────────────────────────────────────────────
   const took = el('div', { class: 'lc-card lc-sea-took', attrs: { 'data-ui': 'sea-took', hidden: '' } });
   layer.appendChild(took);
@@ -349,11 +410,13 @@ export function startSea(host: SeaUiHost): SeaUi {
     voyage,
     helm: takeHelm,
     sailTo: (region) => voyage.sailTo(region),
+    card: (region) => openCard(region),
     dispose() {
       host.fly?.setSea(null);
       offFrame();
       for (const off of offs) off();
       view.canvas.removeEventListener('pointerup', onTap);
+      view.canvas.removeEventListener('pointerup', onChartTap);
       if (frame.active === 'helm') frame.leave();
       painter.dispose();
       voyage.dispose();

@@ -118,3 +118,31 @@
 .lc-sea-found:not([hidden]) ~ .lc-sea-took {
   top: calc(120px + env(safe-area-inset-top));
 }
+/* The chart's island card: its name, its bounty, Go there or Sail there. Bottom middle, above the tray. */
+.lc-sea-card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 16px 10px;
+  border-radius: 12px 10px 13px 9px / 10px 13px 9px 12px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.lc-sea-card b {
+  font-size: 17px;
+  font-weight: 700;
+}
+.lc-sea-card span {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.lc-sea-card-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
