@@ -176,9 +176,10 @@ export function revealDistance(offset: readonly [number, number]): number {
 
 // ── the flat map (Derek, 2026-12-10: "if you zoom out far enough, it almost should turn into like a flat 2D map") ──
 
-/** The zoom at which three regions fit across the screen: the 3D builder's view down to here. */
+/** The zoom at which three regions fit across the screen's longer side: the 3D builder's view down to here. */
 export function flatStart(aspect: number): number {
-  return (24 * Math.max(0.2, aspect)) / (REGION * 1.5);
+  // Across the longer side: on a phone held upright, three regions up and down.
+  return (24 * Math.max(1, aspect)) / (REGION * 1.5);
 }
 /** The zoom at which the flat map has fully taken over: about five and a half regions across. */
 export function flatFull(aspect: number): number {

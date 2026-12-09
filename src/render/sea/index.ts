@@ -30,7 +30,7 @@ import type { CameraPose } from '../api';
 import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
-import { createChartPainter, inkedMask, MASK_TEXELS, type ChartPainter } from './chart';
+import { createChartPainter, inkedMask, MASK_TEXELS } from './chart';
 import { createFleet, MIST_BANK, type Fleet } from './fleet';
 import { CHART_COLS, CHART_MARGIN } from './chart-space';
 import { rand } from '@/core/rand';
@@ -151,7 +151,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let inked: ReadonlySet<RegionId> | null = null;
   let chart: ChartPicture | null = null;
   let chartDirty = false;
-  let painter: { p: ChartPainter; tex: THREE.CanvasTexture; names: THREE.CanvasTexture } | null = null;
+  let painter: { p: ReturnType<typeof createChartPainter>; tex: THREE.CanvasTexture; names: THREE.CanvasTexture; local: THREE.CanvasTexture; localNames: THREE.CanvasTexture } | null = null;
   /** The known sea with its ragged edge (chart.ts inkedMask): the mist on the water and the chart's wash. */
   let mask: Float32Array | null = null;
   /** Where banks of mist stand along the edge of the known sea (sea positions), and those shown now. */
@@ -193,7 +193,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     if (!n) return [24, 24, 12];
     const cx = sx / n + 0.5, cz = sz / n + 0.5;
     for (let z = 0; z < REGION; z++) for (let x = 0; x < REGION; x++) if (t.height[x + z * REGION]! > 0) far = Math.max(far, Math.hypot(x + 0.5 - cx, z + 0.5 - cz));
-    return [cx, cz, far + 4];
+    // Wide enough to take in the island's name, lettered under it.
+    return [cx, cz + 3, far + 9];
   };
   let frames = 0;
 
@@ -487,7 +488,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       chartNow = fade;
       u.uChart!.value = 0;
       const pxPerCol = (z.height * z.zoom) / 48;
-      const far = Math.min(1, Math.max(0, (2.4 - pxPerCol) / 1.0));
+      // (A narrow change-over: two sets of names half over each other read as a smudge.)
+      const far = Math.min(1, Math.max(0, (2.5 - pxPerCol) / 0.25));
       u.uFar!.value = far * far * (3 - 2 * far);
       // The chart is painted the first time the map shows, and again when it changed (at most every 1.5 s).
       if (flatNow > 0 && chartDirty && seconds - paintedAt > 1.5) {
@@ -503,7 +505,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
             tex.minFilter = THREE.LinearMipmapLinearFilter;
             return tex;
           };
-          painter = { p, tex: texOf(p.canvas), names: texOf(p.names) };
+          painter = { p, tex: texOf(p.canvas), names: texOf(p.names), local: texOf(p.local.canvas), localNames: texOf(p.local.names) };
           u.tChart!.value = painter.tex;
           u.tNames!.value = painter.names;
         }
@@ -516,15 +518,21 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
           plansNow.set(focus.id, focusShape);
           terrains.set(focus.id, focusShape.terrain);
         }
+        // The sharp layer covers the focus region and three regions round it.
+        painter.p.local.window = { x0: -origin[0] - REGION * 3, z0: -origin[1] - REGION * 3, span: REGION * 7 };
         painter.p.paint(chart ?? pictureOf(), terrains, mask!, plansNow);
         painter.names.needsUpdate = true;
+        painter.local.needsUpdate = true;
+        painter.localNames.needsUpdate = true;
         // A handle for the tools (pictures of the chart itself).
         (globalThis as { __lcChart?: unknown }).__lcChart = painter.p.canvas;
         painter.tex.needsUpdate = true;
       }
       if (fade > 0 && painter) {
-        flat ??= createFlatMap(painter.tex, painter.names);
+        flat ??= createFlatMap(painter.tex, painter.names, painter.local, painter.localNames);
         const fu = flat.uniforms;
+        const lw = painter.p.local.window!;
+        (fu.uLocal!.value as THREE.Vector3).set(lw.x0, lw.z0, lw.span);
         const fr = host.frame();
         (fu.uEye!.value as THREE.Vector3).set(...fr.eye);
         (fu.uRight!.value as THREE.Vector3).set(fr.right[0] * fr.halfW, fr.right[1] * fr.halfW, fr.right[2] * fr.halfW);
@@ -681,6 +689,8 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
         made.noNames.dispose();
         painter?.tex.dispose();
         painter?.names.dispose();
+        painter?.local.dispose();
+        painter?.localNames.dispose();
       }
     },
   };
@@ -741,6 +751,7 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
       host.shift(-dx, -dz);
       banksShown = '';
       bankFloats = bankFloats.map((b) => ({ ...b, x: b.x - dx, z: b.z - dz }));
+      chartDirty = true;
       // The region now at the origin is kept aside for setTown to adopt; everything else moves.
       if (adopting) dropRegionDrawing(adopting);
       adopting = null;

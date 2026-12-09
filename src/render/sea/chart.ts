@@ -253,13 +253,53 @@ export interface ChartPainter {
 const canvasOf = (size: number): HTMLCanvasElement | OffscreenCanvas =>
   typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(size, size) : Object.assign(document.createElement('canvas'), { width: size, height: size });
 
-export function createChartPainter(phone: boolean): ChartPainter {
-  const size = chartSize(phone);
+/** A window of the sea a chart layer covers: its corner (sea columns) and how many columns it spans. */
+export interface ChartWindow {
+  x0: number;
+  z0: number;
+  span: number;
+}
+
+/** The chart, whole, and a sharper layer over the sea round the focus (the flat map close in). */
+export function createChartPainter(phone: boolean): ChartPainter & { readonly local: ChartLayer; paintLocal(w: ChartWindow): void } {
+  const whole = chartLayer(chartSize(phone), null);
+  const local = chartLayer(phone ? 1536 : 2048, { x0: 0, z0: 0, span: REGION * 7 });
+  let last: Parameters<ChartPainter['paint']> | null = null;
+  return {
+    canvas: whole.canvas,
+    names: whole.names,
+    local,
+    paint(...args) {
+      last = args;
+      whole.paint(...args);
+      local.paint(...args);
+    },
+    paintLocal(w) {
+      local.window = w;
+      if (last) local.paint(...last);
+    },
+  };
+}
+
+export interface ChartLayer extends ChartPainter {
+  /** The window it covers (null: the whole chart, its margin and all). */
+  window: ChartWindow | null;
+}
+
+function chartLayer(size: number, start: ChartWindow | null): ChartLayer {
   const canvas = canvasOf(size), names = canvasOf(size);
   const g = canvas.getContext('2d') as Ctx;
-  const k = size / CHART_COLS;
+  let window: ChartWindow | null = start;
+  // The layer is drawn as if its canvas were the whole chart at its own resolution (V a side), moved so the
+  // window lies on the canvas: every mark keeps its size in columns, whatever the layer.
+  let V = size, k = size / CHART_COLS;
   /** Chart pixels of a sea position (columns). */
   const px = (sea: number): number => (sea + CHART_MARGIN) * k;
+  const place = (c: Ctx): void => {
+    V = window ? (size * CHART_COLS) / window.span : size;
+    k = V / CHART_COLS;
+    c.setTransform(1, 0, 0, 1, window ? -px(window.x0) : 0, window ? -px(window.z0) : 0);
+  };
 
   const paintNames = (chart: ChartPicture, land: Map<RegionId, [number, number][]>): void => {
     // Two sets in two channel pairs of one canvas: each drawn white on black alone, then packed.
@@ -268,9 +308,10 @@ export function createChartPainter(phone: boolean): ChartPainter {
       const h = c.getContext('2d') as Ctx;
       h.fillStyle = '#000';
       h.fillRect(0, 0, size, size);
+      place(h);
       h.textAlign = 'center';
       h.textBaseline = 'top';
-      const font = Math.round(k * (far ? 15 : 4.6));
+      const font = Math.round(k * (far ? 12 : 4.6));
       const items: [string, number, number, boolean, number][] = [];
       for (const r of chart.regions) {
         if (!r.inked || !r.name || r.bounty === 'skerry' || (far && !namedFar(r))) continue;
@@ -342,16 +383,23 @@ export function createChartPainter(phone: boolean): ChartPainter {
   return {
     canvas,
     names,
+    get window() {
+      return window;
+    },
+    set window(w) {
+      window = w;
+    },
     paint(chart, terrains, mask, plans) {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, size, size);
+      place(g);
       const n = MASK_TEXELS;
-      const cell0 = size / n;
+      const cell0 = V / n;
       // ── parchment: an even tone, mottled with old stains, darker toward its edges
       g.fillStyle = PARCH;
-      g.fillRect(0, 0, size, size);
+      g.fillRect(0, 0, V, V);
       for (let i = 0; i < 60; i++) {
-        const x = rand(1, i, 'stx') * size, y = rand(1, i, 'sty') * size, r = (0.03 + rand(1, i, 'str') * 0.12) * size;
+        const x = rand(1, i, 'stx') * V, y = rand(1, i, 'sty') * V, r = (0.03 + rand(1, i, 'str') * 0.12) * V;
         const grad = g.createRadialGradient(x, y, 0, x, y, r);
         grad.addColorStop(0, `rgba(150,120,70,${0.04 + rand(1, i, 'sta') * 0.05})`);
         grad.addColorStop(1, 'rgba(150,120,70,0)');
@@ -359,16 +407,16 @@ export function createChartPainter(phone: boolean): ChartPainter {
         g.fillRect(x - r, y - r, r * 2, r * 2);
       }
       {
-        const grad = g.createRadialGradient(size / 2, size / 2, size * 0.42, size / 2, size / 2, size * 0.72);
+        const grad = g.createRadialGradient(V / 2, V / 2, V * 0.42, V / 2, V / 2, V * 0.72);
         grad.addColorStop(0, 'rgba(120,90,50,0)');
         grad.addColorStop(1, 'rgba(120,90,50,0.22)');
         g.fillStyle = grad;
-        g.fillRect(0, 0, size, size);
+        g.fillRect(0, 0, V, V);
       }
       // ── the unknown: parchment under pencilled cloud
       for (let y = 2; y < n - 2; y += 3) {
         for (let x = 2; x < n - 2; x += 3) {
-          if ((mask[y * n + x] ?? 0) > 0.15 || rand(x, y, 'cloud') < 0.55) continue;
+          if ((mask[y * n + x] ?? 0) > 0.15 || rand(x, y, 'cloud') < 0.78) continue;
           const cx = (x + rand(x, y, 'cx')) * cell0, cy = (y + rand(x, y, 'cy')) * cell0;
           const puffs = 3 + Math.floor(rand(x, y, 'np') * 3);
           g.fillStyle = 'rgba(255,252,244,0.5)';
@@ -402,11 +450,11 @@ export function createChartPainter(phone: boolean): ChartPainter {
       wg.putImageData(img, 0, 0);
       g.imageSmoothingEnabled = true;
       g.imageSmoothingQuality = 'high';
-      g.drawImage(wash, 0, 0, size, size);
+      g.drawImage(wash, 0, 0, V, V);
       // Cloud along the edge in pencil: scallops on the paper side, where the wash runs out.
       g.strokeStyle = rgba(PALETTE.ink, 0.28);
       g.lineWidth = Math.max(1, k * 0.35);
-      const cell = size / n;
+      const cell = V / n;
       for (let y = 1; y < n - 1; y++) {
         for (let x = 1; x < n - 1; x++) {
           const m = mask[y * n + x]!;
@@ -547,7 +595,7 @@ export function createChartPainter(phone: boolean): ChartPainter {
       // Sea monsters out in the unknown, as far from the known sea as the chart goes.
       {
         const far: [number, number][] = [];
-        for (let y = 4; y < n - 4; y += 6) for (let x = 4; x < n - 4; x += 6) if ((mask[y * n + x] ?? 1) < 0.02 && x * cell0 > k * CHART_MARGIN && y * cell0 > k * CHART_MARGIN && x * cell0 < size - k * CHART_MARGIN && y * cell0 < size - k * CHART_MARGIN) far.push([x, y]);
+        for (let y = 4; y < n - 4; y += 6) for (let x = 4; x < n - 4; x += 6) if ((mask[y * n + x] ?? 1) < 0.02 && x * cell0 > k * CHART_MARGIN && y * cell0 > k * CHART_MARGIN && x * cell0 < V - k * CHART_MARGIN && y * cell0 < V - k * CHART_MARGIN) far.push([x, y]);
         const picks = far.filter((_, i) => rand(i, 'beast') < 0.04).slice(0, 4);
         picks.forEach(([x, y], i) => serpent(g, x * cell0, y * cell0, (CHART_MARGIN * k) / 260, i % 2 === 1));
       }
@@ -563,10 +611,13 @@ export function createChartPainter(phone: boolean): ChartPainter {
       serpent(g, 0, 0, ss, true);
       g.restore();
       // The outermost texels stay bare (the chart is read clamped beyond its edge).
-      g.clearRect(0, 0, size, 2);
-      g.clearRect(0, size - 2, size, 2);
-      g.clearRect(0, 0, 2, size);
-      g.clearRect(size - 2, 0, 2, size);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      if (!window) {
+        g.clearRect(0, 0, size, 2);
+        g.clearRect(0, size - 2, size, 2);
+        g.clearRect(0, 0, 2, size);
+        g.clearRect(size - 2, 0, 2, size);
+      }
       paintNames(chart, land);
     },
   };
