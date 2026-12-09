@@ -250,3 +250,38 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Fish | Sprotte, Hering, Makrele, Scholle, Meerbrasse, Pollack, Roter Knurrhahn, Wolfsbarsch, Meeraal, Kabeljau, Petersfisch, Heilbutt |
 | Reel in / cast / float / line / strike | einholen / auswerfen / Pose / Schnur / anschlagen |
 | Mow / scythe / stook | mähen / Sense / Garbe |
+
+## Türkçe (tr)
+
+`sen`, as the rest of the game. No case suffix is glued to a `{placeholder}`
+("{rank} olmak için:", "{rank} oldun!", "{earner}: {coins} altın topla").
+Coins are altın, as Turkish games call them.
+
+| English | Türkçe |
+|---|---|
+| Empire / Free build | İmparatorluk / Serbest inşa |
+| Start an empire / Back to your empire | Bir imparatorluk kur / İmparatorluğuna dön |
+| Ranks: Landing, Hamlet, Village, Town, City, Capital | Kamp, Mezra, Köy, Kasaba, Şehir, Başkent |
+| The town asks | Kasabanın istekleri |
+| Powers | Güçler |
+| Coins | altın |
+| Blocks (the stock) | Blok |
+| Flag / plant the Flag | Bayrak / bayrak dikmek |
+| Cannon / man the cannon | Top / topu kendin ateşle |
+| Raiders / longship / raid | yağmacılar / uzun gemi / baskın |
+| Gift ship | hediye gemisi |
+| Settlers / crates | yerleşimciler / sandıklar |
+| Purse | kese |
+| Harbour chest | liman sandığı |
+| Pier (the fisher's) / quay | balıkçı iskelesi / rıhtım |
+| Cog / galleon / the slip / lay a keel | koka / kalyon / kızak / omurgayı kızağa koymak |
+| Take the helm / sails furled, half, full | Dümene geç / Yelkenler sarılı, Yarım yelken, Tam yelken |
+| Away {n} hours | {n} saat uzaktaydın |
+| Skerry | kayalık |
+| Bounties | Bir orman, Verimli bir ova, Zengin sığlıklar, Mermer ocağı, Eski yıkıntılar, Bütün yıl kar, Yabancı bir liman, Bir yağmacı yuvası |
+| Island words: Isle/Island, Holm/Key, Rock, Shoals, Bank | Adası, Adacığı, Kayası, Sığlıkları, Kumluğu |
+| Great / Little (pairs) | Büyük … / Küçük … |
+| Home (the first island) | Yurt |
+| Fish | Çaça, Ringa, Uskumru, Pisi balığı, Çipura, Kömür balığı, Kırlangıç balığı, Levrek, Mığrı, Morina, Dülger balığı, Dev pisi |
+| Reel in / cast / float / line | sarmak / atmak / mantar / misina |
+| Mow / scythe / stook | biçmek / tırpan / demet |
