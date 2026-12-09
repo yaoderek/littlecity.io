@@ -232,6 +232,17 @@ describe('the store', () => {
     expect((await b.load('d'))?.id).toBe('d');
   });
 
+  test('where merely reading indexedDB throws (storage blocked), the store still opens, in memory', async () => {
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get: () => { throw new Error('SecurityError'); } });
+    try {
+      const s = await openEmpireStore({ storage: null });
+      expect(s.lasting).toBe(false);
+      expect(await s.save(newEmpireState(2, T0, 'e'))).toBe(true);
+    } finally {
+      delete (globalThis as { indexedDB?: unknown }).indexedDB;
+    }
+  });
+
   test('never writes a Free build key', async () => {
     const storage = fakeStorage();
     storage.setItem('little-city.town.v1', 'TOWN');
