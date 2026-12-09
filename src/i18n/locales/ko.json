@@ -208,7 +208,7 @@
   "Set the market stall beside a path": "장터 노점을 길가에 놓기",
   "Collect the stall’s first purse": "노점의 첫 돈주머니 걷기",
   "Buy ten Blocks": "블록 10개 사기",
-  "Make the pier longer, then try the fisher’s job": "잔교를 늘리고 어부 일을 해 보기",
+  "Make the pier one dock longer, then tap the hand over its fisher": "잔교를 부두 한 칸만큼 늘리고, 어부 위의 손을 누르세요",
   "Build this: {name}": "이것 짓기: {name}",
   "Land {n} more fish": {
     "other": "물고기 {n}마리 더 낚기"
@@ -309,6 +309,7 @@
   "Sail there": "배로 가기",
   "A barrel: {n} coins": "통: {n}코인",
   "A crate of pieces": "조각 상자",
+  "A skiff at your boathouse: tap her wheel to sail out and find new islands": "보트 창고에 작은 배가 있어요. 키를 눌러 새 섬을 찾아 떠나 보세요",
   "That file could not be read.": "그 파일을 읽을 수 없었어요.",
   "Fly (F)": "비행 (F)",
   "Fly": "비행",

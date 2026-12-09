@@ -213,7 +213,7 @@
   "Set the market stall beside a path": "Pon el puesto de mercado junto a un camino",
   "Collect the stall’s first purse": "Recoge la primera bolsa del puesto",
   "Buy ten Blocks": "Compra diez Bloques",
-  "Make the pier longer, then try the fisher’s job": "Alarga el embarcadero y prueba el oficio de pescador",
+  "Make the pier one dock longer, then tap the hand over its fisher": "Alarga el embarcadero un muelle más y toca la mano sobre su pescador",
   "Build this: {name}": "Construye esto: {name}",
   "Land {n} more fish": {
     "one": "Pesca {n} pez más",
@@ -322,6 +322,7 @@
   "Sail there": "Navegar allí",
   "A barrel: {n} coins": "Un barril: {n} monedas",
   "A crate of pieces": "Una caja de piezas",
+  "A skiff at your boathouse: tap her wheel to sail out and find new islands": "Un esquife en tu casa de botes: toca su timón para zarpar y descubrir nuevas islas",
   "That file could not be read.": "No se pudo leer ese archivo.",
   "Fly (F)": "Volar (F)",
   "Fly": "Volar",

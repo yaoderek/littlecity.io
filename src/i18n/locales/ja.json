@@ -208,7 +208,7 @@
   "Set the market stall beside a path": "市場の屋台を道ぞいに置く",
   "Collect the stall’s first purse": "屋台のはじめての売り上げを集める",
   "Buy ten Blocks": "ブロックを10個買う",
-  "Make the pier longer, then try the fisher’s job": "桟橋をのばして、漁師の仕事をやってみる",
+  "Make the pier one dock longer, then tap the hand over its fisher": "桟橋を1つのばして、漁師の上の手をタップしよう",
   "Build this: {name}": "これを建てる：{name}",
   "Land {n} more fish": {
     "other": "魚をあと{n}匹釣る"
@@ -309,6 +309,7 @@
   "Sail there": "船で行く",
   "A barrel: {n} coins": "たる：{n}コイン",
   "A crate of pieces": "ピースの入った木箱",
+  "A skiff at your boathouse: tap her wheel to sail out and find new islands": "ボート小屋に小舟があります。舵輪をタップして、新しい島を探しに出かけよう",
   "That file could not be read.": "そのファイルは読み取れませんでした。",
   "Fly (F)": "飛ぶ（F）",
   "Fly": "飛ぶ",

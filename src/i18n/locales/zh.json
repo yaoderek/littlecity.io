@@ -208,7 +208,7 @@
   "Set the market stall beside a path": "把集市摊位摆在小路旁",
   "Collect the stall’s first purse": "收下摊位的第一袋钱",
   "Buy ten Blocks": "买十个方块",
-  "Make the pier longer, then try the fisher’s job": "把栈桥加长，再试试渔夫的活儿",
+  "Make the pier one dock longer, then tap the hand over its fisher": "把栈桥加长一个码头，再点渔夫头上的手",
   "Build this: {name}": "建造：{name}",
   "Land {n} more fish": {
     "other": "再钓 {n} 条鱼"
@@ -309,6 +309,7 @@
   "Sail there": "开船去",
   "A barrel: {n} coins": "一只木桶：{n} 金币",
   "A crate of pieces": "一箱部件",
+  "A skiff at your boathouse: tap her wheel to sail out and find new islands": "你的船屋里有一艘小艇：点它的舵轮，出海去找新岛",
   "That file could not be read.": "读不了那个文件。",
   "Fly (F)": "飞行（F）",
   "Fly": "飞行",

@@ -213,7 +213,7 @@
   "Set the market stall beside a path": "Pazar tezgâhını bir yolun yanına koy",
   "Collect the stall’s first purse": "Tezgâhın ilk kesesini topla",
   "Buy ten Blocks": "On Blok satın al",
-  "Make the pier longer, then try the fisher’s job": "İskeleyi uzat, sonra balıkçının işini dene",
+  "Make the pier one dock longer, then tap the hand over its fisher": "İskeleyi bir iskele boyu uzat, sonra balıkçısının üstündeki ele dokun",
   "Build this: {name}": "Bunu yap: {name}",
   "Land {n} more fish": {
     "one": "{n} balık daha tut",
@@ -322,6 +322,7 @@
   "Sail there": "Oraya yelken aç",
   "A barrel: {n} coins": "Bir fıçı: {n} altın",
   "A crate of pieces": "Bir sandık parça",
+  "A skiff at your boathouse: tap her wheel to sail out and find new islands": "Kayıkhanende bir sandal var: yeni adalar bulmak için dümenine dokun ve açıl",
   "That file could not be read.": "O dosya okunamadı.",
   "Fly (F)": "Uç (F)",
   "Fly": "Uç",
