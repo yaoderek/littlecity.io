@@ -282,8 +282,9 @@ changes. Rates are coins per hour of clock time.
     beside a tower three tall"). Done when `holds(proof, town)` is true.
   - **Lend a hand**: do a job ("Three fish for the inn").
   - **Fill a purse**: collect so many coins from a named kind of earner.
-- Rewards are pieces and coins, sized by rank. A new request replaces a done
-  one after two minutes of play. Which request comes next is seeded from the
+- Rewards are pieces and coins, sized by rank. The first five follow each other at
+  once; after them a new request replaces a done one four minutes of play
+  later. Which request comes next is seeded from the
   empire seed and the count of requests so far.
 - The first time an empire builds an almanac building, the existing unlock
   moment plays (stars, "New building!") and pays a small prize. The record is
