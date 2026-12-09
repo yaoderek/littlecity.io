@@ -265,3 +265,12 @@
 /* A colony's name over the town (design 8.3): the rank words' look, with a pencil mark; a tap renames. */
 .lc-island-name { pointer-events: auto; cursor: pointer; }
 .lc-pencil { font-style: normal; font-size: 0.7em; margin-left: 6px; opacity: 0.6; vertical-align: 0.15em; }
+
+/* Dusk and night in Empire: the words over the town (a new building, the rank, an island's name) on a paper
+   backing, as the day's soft outline is lost on dark ground. */
+.lc-empire.lc-empire-dark .lc-unlock {
+  background: color-mix(in srgb, var(--lc-card) 88%, transparent);
+  border-radius: 10px 8px 11px 9px / 9px 11px 8px 10px;
+  box-shadow: 1px 2px 0 var(--lc-shadow);
+  padding: 3px 10px 4px;
+}

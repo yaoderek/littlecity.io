@@ -374,6 +374,10 @@ export function createEmpireUi(o: {
       if (++safeIn >= 30) {
         safeIn = 0;
         fitSafe();
+        // Dusk and night: the words over the town get a paper backing (empire.css), since the day's soft outline
+        // is lost on dark ground. Read from the app's signals as the life systems read the view (window.__lc).
+        const time = (globalThis as { __lc?: { signals?: { time?: { isNight?: boolean; isDusk?: boolean } } } }).__lc?.signals?.time;
+        root?.classList.toggle('lc-empire-dark', !!(time?.isNight || time?.isDusk));
       }
       // The settlers' crates on their way to the flag: one line says so until they open (the tray is empty till then).
       const crates = stage.settled && stage.state.giftDue === 0;
@@ -398,7 +402,7 @@ export function createEmpireUi(o: {
       window.clearTimeout(collectTimer);
       flushCollected();
       for (const off of offs) off();
-      root?.classList.remove('lc-empire');
+      root?.classList.remove('lc-empire', 'lc-empire-dark');
       for (const node of [hud.el, asks.el, keel.el, counts.tag]) node.remove();
       disposed = true;
       window.removeEventListener('resize', onResize);
