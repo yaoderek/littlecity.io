@@ -4,8 +4,9 @@
 // `frame(dt)` once a frame and `dispose()` with the empire. It:
 //
 //   - tells the rules where the forts are (`setNations`, at once);
-//   - watches for the player coming near: from chapter 6, the first time the player's light or an explored swath
-//     lies within NOTICE_REACH of a nation's waters, the rules' `notice(id)`; if it is news, the moment plays
+//   - watches for the player coming near: from chapter 6 (and FIRST_LOOK seconds after the empire opens), the first
+//     time the player's light or an explored swath lies within NOTICE_REACH of a nation's waters, the rules'
+//     `notice(id)`; if it is news, the moment plays
 //     once: a horn across the water, their watchfires flare, the harbour's sails stir (./nations.system.ts);
 //   - plays an assault: on the rules' `assault` event, its longships cast off from their berths and sail a way
 //     over open water from their harbour's mouth to a point well inside the raid's plan box round the town,
@@ -38,6 +39,11 @@ export const NOTICE_CHAPTER = 6;
 export const HAND_OVER = 32;
 /** Their ships keep this much open water round them on their way (columns to the nearest land). */
 const WAY_CLEAR = 3;
+/**
+ * Seconds after the empire opens before a nation looks for the player: a game reopened with the player already near
+ * them (chapter 6 begun while away, or a town met by their waters) has the moment once the player is looking.
+ */
+export const FIRST_LOOK = 10;
 /** Their ships part the cloud only within this of the view's middle. */
 const LAMP_NEAR = 70;
 
@@ -221,7 +227,7 @@ export function startNations(host: NationsHost): Nations {
   for (const s of states) if (s.beaten) show.beatenAt.set(s.id, Infinity);
 
   let maskVersion = -1;
-  let lookIn = 0;
+  let lookIn = FIRST_LOOK;
   let marksKey = '';
   const frame = (dt: number): void => {
     readIn -= dt;

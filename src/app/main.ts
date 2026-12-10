@@ -68,6 +68,7 @@ import { startTowns, type Towns } from '@/life/lights/towns/start';
 import { startShips, type Ships } from '@/life/lights/ships/start';
 // Nations (Stage 5a, marked): the Red Sails alive, noticing, their assaults sailed to the raid (src/life/lights/nations).
 import { startNations, type Nations } from '@/life/lights/nations/start';
+import { nationsLife } from '@/life/lights/nations/nations.system';
 import { lightsRaidsOf, treasuryOf } from '@/life/lights/raid/raid.system';
 import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
 import { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
@@ -1254,6 +1255,15 @@ window.__lc = {
         return !!tw && !!sea?.sail({ id: tw.id, kind: 'shoal', x: tw.berth.x, z: tw.berth.z, landmass: tw.landmass });
       },
     };
+  },
+  /**
+   * Nations (Stage 5a): the Red Sails (src/life/lights/nations): `world` (their part of the world), `state()` (the
+   * rules' `nations()`), `life()` (what is drawn), `marks()` (the map's), `moment()` (plays the noticed moment again).
+   */
+  get nations() {
+    const n = nations, run = lightsRun, plan = lightsBoot?.plan;
+    if (!n || !run || !plan) return null;
+    return { world: plan.nations, state: () => run.empire.nations(), life: () => nationsLife(view.stage), marks: () => n.marks(), fleets: () => n.show.fleets.length, moment: () => n.moment() };
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),

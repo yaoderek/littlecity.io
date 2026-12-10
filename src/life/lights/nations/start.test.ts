@@ -10,7 +10,7 @@ import type { AssaultHooks, LightsRaids, RaidEvent } from '@/life/lights/raid/ra
 import { generateEmpireWorld } from '@/world/big/empire-world';
 import { NOTICE_REACH } from '@/world/big/nations';
 import { play } from '@/empire/lights/testing';
-import { assaultWay, HAND_OVER, startNations } from './start';
+import { assaultWay, FIRST_LOOK, HAND_OVER, startNations } from './start';
 
 afterAll(() => setMapSize(48));
 
@@ -53,7 +53,7 @@ describe('the Red Sails notice the player', () => {
   test('far off: not noticed; within reach of their waters in chapter 6: noticed once, the moment plays', () => {
     const { e, n, explore } = opened(6);
     explore(plan.landing.fire.x, plan.landing.fire.z, 10);
-    n.frame(0.6);
+    n.frame(FIRST_LOOK + 0.1);
     expect(e.nations()[0]!.noticed).toBe(false);
     // An explored swath just inside the notice reach of their waters' edge.
     const a = Math.atan2(plan.landing.z - rs.waters.z, plan.landing.x - rs.waters.x);
@@ -73,8 +73,18 @@ describe('the Red Sails notice the player', () => {
   test('before chapter 6 they do not notice, however near', () => {
     const { e, n, explore } = opened(5);
     explore(rs.x, rs.z, 6);
-    n.frame(0.6);
+    n.frame(FIRST_LOOK + 0.1);
     expect(e.nations()[0]!.noticed).toBe(false);
+  });
+
+  test('a game opened already near them: noticed only once the page has been open a while', () => {
+    const { e, n, explore } = opened(6);
+    explore(rs.x, rs.z, 6);
+    n.frame(FIRST_LOOK - 1);
+    expect(e.nations()[0]!.noticed).toBe(false);
+    n.frame(1.1);
+    expect(e.nations()[0]!.noticed).toBe(true);
+    expect(n.show.moment.has('red-sails')).toBe(true);
   });
 
   test('the fort is on the map once its ground is explored, with its name', () => {

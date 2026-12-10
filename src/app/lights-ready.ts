@@ -37,10 +37,11 @@ import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
 import { chainsScene, CHAINS_SCENE } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
+import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | ShipSceneId;
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | ShipSceneId | NationSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -64,6 +65,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a staffed producer, so both her deals can be done.' },
   { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
+  ...NATION_SCENES, // Nations (Stage 5a): ./ready/nations.ts
 ];
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
@@ -281,6 +283,8 @@ export class Stage {
     e.setFinds(this.g.plan.finds);
     // (Stage 3: the world's survivor towns, as the shell gives them at boot.)
     e.setTowns(this.g.plan.towns ?? []);
+    // (Nations, Stage 5a: the forts, as the shell gives them at boot.)
+    e.setNations((this.g.plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z })));
     return e;
   }
 
@@ -421,6 +425,8 @@ export interface Ready {
   look: { x: number; z: number; zoom: number; on?: 'boat' };
   /** Done once the town is drawn: the flag's planting. */
   then?: { flag: CellKey };
+  /** (Nations, Stage 5a) Done so many seconds after the page is up: the camera moved. */
+  after?: readonly After[];
   /** The town's pieces by id (columns), for the tests. */
   at: ReadonlyMap<string, [number, number][]>;
 }
@@ -668,6 +674,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   let look: Ready['look'];
   let then: Ready['then'];
   let shipClock: ((snapshot: Record<string, unknown>, now: number, clock: number) => void) | undefined;
+  let after: readonly After[] | undefined;
   switch (id) {
     case 'night': {
       night(st);
@@ -734,6 +741,15 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       look = { ...(gun ? { x: gun.x + 0.5, z: gun.z + 0.5 } : pierOf(st)), zoom: 2 };
       break;
     }
+    // Nations (Stage 5a, marked): their coast, noticed, an assault (./ready/nations.ts).
+    case 'redsails':
+    case 'noticed':
+    case 'assault': {
+      const made = nationScene(id, st, state);
+      look = made.look;
+      after = made.after;
+      break;
+    }
     // Ships (Stage 4, marked): the shipyard, the launch, a route (./ready/ships.ts).
     case 'shipyard':
     case 'launch':
@@ -755,7 +771,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   state.jobs = st.jobs;
   state.sky = { phase: phaseAt(st.play), year: FIRST_YEAR };
   const boot: LightsBoot = { world: st.b.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state, say, keeps: false, fresh: false, shelf: null };
-  return { boot, look, ...(then ? { then } : {}), at: st.at };
+  return { boot, look, ...(then ? { then } : {}), ...(after ? { after } : {}), at: st.at };
 }
 
 // ── the shell's door: bootLights calls this for ?empire=new&ready=… and ?empire=scenes ───────────────
@@ -785,7 +801,12 @@ interface Handle {
   lights: unknown;
   ui: unknown;
   sea: { boat(): { x: number; z: number } | null } | null;
-  view: { setCamera(p: { zoom?: number; target?: readonly [number, number, number] }): void; stage: unknown };
+  view: {
+    setCamera(p: { zoom?: number; target?: readonly [number, number, number] }): void;
+    stage: unknown;
+    getCamera(): { yaw: number; pitch: number; zoom: number; target: readonly [number, number, number] };
+    nav?: { aim(p: { yaw: number; pitch: number; zoom: number; target: readonly [number, number, number] }): void };
+  };
   edit(e: { type: 'placeBlock'; cell: CellKey; kind: 'flag'; color: 'auto'; from: null }): boolean;
 }
 
@@ -802,6 +823,14 @@ function whenUp(r: Ready): void {
       const b = r.look.on === 'boat' ? lc.sea?.boat() : null;
       const at = b ?? r.look;
       lc.view.setCamera({ zoom: r.look.zoom, target: [at.x, 1, at.z] });
+      // (Nations, Stage 5a: what the scene does a few seconds in.)
+      for (const a of r.after ?? []) {
+        setTimeout(() => {
+          // Eased there (the map's change runs its course), never a cut.
+          if (lc.view.nav) lc.view.nav.aim({ ...lc.view.getCamera(), zoom: a.camera.zoom, target: [a.camera.x, 1, a.camera.z] });
+          else lc.view.setCamera({ zoom: a.camera.zoom, target: [a.camera.x, 1, a.camera.z] });
+        }, a.at * 1000);
+      }
       if (!r.then) return;
       // The flag waits for the town to be drawn (people about), as a player would plant it.
       setTimeout(() => lc.edit({ type: 'placeBlock', cell: r.then!.flag, kind: 'flag', color: 'auto', from: null }), 2500);

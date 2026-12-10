@@ -280,8 +280,10 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
   nation.outposts = outposts;
 
   // Their waters: round the fort's land and the outposts.
-  const pts = [{ x: land.box[0], z: land.box[1] }, { x: land.box[2], z: land.box[3] }, { x: land.box[0], z: land.box[3] }, { x: land.box[2], z: land.box[1] }, ...outposts];
-  const wr = Math.max(...pts.map((p) => Math.hypot(p.x - nation.x, p.z - nation.z)));
+  let wr = 0;
+  const [bx0, bz0, bx1, bz1] = land.box;
+  for (let z = bz0; z < bz1; z++) for (let x = bx0; x < bx1; x++) if (o.owner[at(x, z)] === land.id && height[at(x, z)]! > 0) wr = Math.max(wr, Math.hypot(x - nation.x, z - nation.z));
+  for (const p of [...outposts, ...nation.berths, nation.mouth]) wr = Math.max(wr, Math.hypot(p.x - nation.x, p.z - nation.z));
   nation.waters = { x: nation.x, z: nation.z, r: Math.ceil(wr + WATERS_PAST) };
 
   // ── their pieces ──
