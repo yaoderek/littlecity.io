@@ -1,0 +1,161 @@
+// Little Empire, "The lights went out": the rules' interface (docs/lights/CONTRACTS.md, Stage 1). Owner: Rules.
+//
+// One `Empire` per world being played. It is pure: no DOM, no three.js, no clock, no storage. Time comes in
+// through `tick(now, play)`, the town through `see(world, shape, dressing, mask)`, the player's acts through
+// the verbs below; it answers with numbers the interface shows and events the town plays. Every number it
+// uses is in `src/empire/lights/tuning.ts`, with a line on why.
+//
+// Changes from the contract's sketch (each said in docs/lights/requests/rules.md):
+//   - `night` added: the first night of chapter 1, 0 until the first house stands, then 0 → 1 as it passes.
+//   - `specials()` entries carry `held` (bought and not yet placed) and `from` is gone: only this chapter's
+//     pieces and earlier ones are listed.
+//   - `allows` answers with the longest affordable prefix of the edits (a dragged fence stops where the
+//     blocks run out); it refuses only when not even the first costly edit can be paid.
+//   - `tick(now, play)`: `play` is the seconds the game has been played in all (on screen and running),
+//     counted by the shell and never going back; `now` is clock ms. Gold moves with `play`; clock time that
+//     `play` did not cover is time away (section 7.2).
+//   - `setRaided()` added (later stages): safety counts from the first raid.
+
+import type { CellKey } from '@/core/grid';
+import type { Edit, World } from '@/core/world';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import type { LightMask } from './light';
+
+export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
+export const WANTS: readonly Want[] = ['food', 'green', 'fun', 'pride', 'safety'];
+
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'flag' | 'monument';
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'flag', 'monument'];
+
+/** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
+export type ProducerKind =
+  | 'stall'
+  | 'shop'
+  | 'inn'
+  | 'bakery'
+  | 'pier'
+  | 'windmill'
+  | 'wheat-field'
+  | 'orchard'
+  | 'paddock'
+  | 'herb-garden'
+  | 'hives'
+  | 'barn'
+  | 'smithy'
+  | 'watermill'
+  | 'greenhouse'
+  | 'bandstand'
+  | 'theatre'
+  | 'quay'
+  | 'port';
+
+export interface Producer {
+  /** Stable while the building stands: `kind@anchor` (the anchor is its smallest cell). */
+  key: string;
+  kind: ProducerKind;
+  /** Where its gold rises: outside its door, a stall's counter, a pier's head. */
+  at: CellKey;
+  /** Gold per second now, chains and happiness included; 0 when unstaffed. */
+  rate: number;
+  staffed: boolean;
+}
+
+/** A grower's ripe bonus: a bubble bobs over `at` until it is gathered. `golden`: worth more (a full chain). */
+export interface Ripe {
+  key: string;
+  at: CellKey;
+  kind: ProducerKind;
+  golden: boolean;
+}
+
+/** People of the town going to gather a ripe bonus: they walk `stops` in order; the pay arrives at the last. */
+export interface Gathering {
+  id: number;
+  key: string;
+  kind: ProducerKind;
+  gold: number;
+  stops: readonly CellKey[];
+}
+
+export interface EmpireEvents {
+  /** A coin rises from a building: `gold` is a round sum, already counted in `gold`. */
+  earned: { at: CellKey; gold: number };
+  /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' };
+  /** The first of an almanac building: stars, its name, the prize (already counted). */
+  discovered: { entry: string; at: CellKey; gold: number; blocks: number };
+  /** A boat brings `n` people (already counted). */
+  settlers: { n: number };
+  /** A chapter's goal was met; `n` is the new chapter. */
+  chapter: { n: number };
+  /** A grower's bonus has ripened. */
+  ripe: { key: string };
+  /** Back after time away: what the town made meanwhile (already counted), biggest first. */
+  away: { hours: number; gold: number; by: readonly { at: CellKey; gold: number }[] };
+  /** Anything the HUD shows may have changed. */
+  changed: null;
+}
+
+/** A chapter's goal as The town asks shows it: one line, and how far along it is. */
+export interface Goal {
+  /** English, made with `phrase()`: the interface shows it through `say()`. */
+  line: string;
+  done: number;
+  of: number;
+}
+
+export interface Empire {
+  // ── read by the interface and the town ──
+  readonly gold: number;
+  /** Gold per second, from the producers at work now. */
+  readonly rate: number;
+  readonly blocks: number;
+  readonly people: number;
+  /** How many the town's sound houses hold (one person per two house blocks). */
+  readonly homes: number;
+  /** 0–100. */
+  readonly happiness: number;
+  /** How well each want is met, 0–1; null while the town is too small to feel it. */
+  readonly wants: Readonly<Record<Want, number | null>>;
+  readonly lowestWant: Want | null;
+  readonly chapter: number;
+  readonly goal: Goal;
+  /** Chapter 1's first night: 0 until the first house stands, then rising to 1 as it passes; 1 after. */
+  readonly night: number;
+  producers(): readonly Producer[];
+  ripe(): readonly Ripe[];
+  /** Three almanac buildings that could be made now with what the player holds, not yet made; cheapest first. */
+  suggestions(): readonly { entry: string }[];
+  /** The special pieces on the tray now: price in gold of the next one, and how many are held unplaced. */
+  specials(): readonly { piece: SpecialPiece; price: number; held: number }[];
+  /** The gold price of `n` more blocks now. */
+  blockPrice(n: number): number;
+  on<E extends keyof EmpireEvents>(e: E, fn: (p: EmpireEvents[E]) => void): () => void;
+
+  // ── done by the player, through the interface or the town ──
+  /**
+   * May these edits be made with what is held? Answers the longest affordable prefix (fences and walls
+   * cost a block per three squares, structural pieces one each, ground and greenery nothing, special pieces
+   * one held each). `why` says what ran out when not even the first costly edit can be paid. Mist is not
+   * asked here (the Light owner's `mayBuild`). Nothing is spent until the edits are seen in `see()`.
+   */
+  allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' };
+  buyBlocks(n: number): boolean;
+  buySpecial(piece: SpecialPiece): boolean;
+  /** Gather a ripe bonus: a tap, a job (half as much again), or a barn (by itself). */
+  gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null;
+  /** The town reports each stop a gathering reaches; the pay arrives at the last. */
+  carried(id: number, stop: number): void;
+  /** A mini-game was played: `quality` 0–1. Pays gold (fishing) or blocks (felling), tapering after a few goes in a day. */
+  jobPaid(job: string, quality: number, at: CellKey): { gold: number; blocks: number };
+  /** A raid has reached this empire (later stages): safety counts from now on. */
+  setRaided(): void;
+
+  // ── fed by the shell ──
+  see(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
+  tick(now: number, play: number): void;
+  /** Plain data, saved with the world; `createEmpire(seed, snapshot, now)` restores it. */
+  snapshot(): unknown;
+}
+
+export { createEmpire } from './lights/empire';

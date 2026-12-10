@@ -1,0 +1,420 @@
+// The empire's rules (design 7): createEmpire() returns the `Empire` of src/empire/lights-api.ts that the
+// town, the interface and the shell use. Owner: Rules.
+//
+// Pure: it never reads the clock, the DOM or storage. Time comes in through tick(now, play), the town
+// through see(); what it holds is plain data, given out by snapshot() and taken back by createEmpire().
+
+import type { CellKey, EdgeKey } from '@/core/grid';
+import type { Edit, World } from '@/core/world';
+import { phrase } from '@/core/phrase';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { ruinedStructures } from '@/resolve/ruins';
+import type { LightMask } from '../light';
+import { SPECIAL_PIECES, WANTS, type Empire, type EmpireEvents, type Goal, type Producer, type SpecialPiece, type Want } from '../lights-api';
+import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
+import { findProducers, homesOf, type Found } from './gold';
+import {
+  BLOCK_PRICE,
+  BOAT_EVERY,
+  BOAT_MAX,
+  COIN_SECONDS,
+  COIN_SUMS,
+  FIRST_NIGHT,
+  FIRST_SETTLERS,
+  HAPPY_TO_ARRIVE,
+  JOB,
+  MAX_TICK,
+  PEOPLE_PER_WORKER,
+  SPECIAL,
+  START_HAPPINESS,
+  WRECK_BLOCKS,
+} from './tuning';
+
+/** What is saved (version 1). Plain data: numbers, strings, arrays, records. */
+export interface LightsState {
+  v: 1;
+  seed: number;
+  gold: number;
+  /** Blocks come in from the wreck, discoveries, felling, salvage and purchase: their sum. */
+  blocksIn: number;
+  /** Costs written off (ruins erased): blocks, squares, specials. */
+  lost: { blocks: number; squares: number; specials: Partial<Record<SpecialPiece, number>> };
+  /** Specials bought or given, in all. */
+  owned: Partial<Record<SpecialPiece, number>>;
+  /** How many of each were bought (prices rise with it); blocks bought. */
+  bought: { blocks: number; specials: Partial<Record<SpecialPiece, number>> };
+  /** The world's next placing order when the empire first saw it (null: not seen yet); and its natural edges. */
+  baseSeq: number | null;
+  naturalEdges: EdgeKey[];
+  people: number;
+  chapter: number;
+  /** Seconds of play in all. */
+  played: number;
+  /** The clock (ms) at the last tick. */
+  now: number;
+  /** Seconds of play when the first house stood (null: not yet). */
+  houseAt: number | null;
+  nextBoat: number;
+  /** Gold each producer has made that has not yet risen as a coin, by key. */
+  made: Record<string, number>;
+  /** Almanac entries made (discovery paid). */
+  discovered: string[];
+  raided: boolean;
+}
+
+export function newState(seed: number, now: number): LightsState {
+  return {
+    v: 1,
+    seed,
+    gold: 0,
+    blocksIn: WRECK_BLOCKS,
+    lost: { blocks: 0, squares: 0, specials: {} },
+    owned: {},
+    bought: { blocks: 0, specials: {} },
+    baseSeq: null,
+    naturalEdges: [],
+    people: 0,
+    chapter: 1,
+    played: 0,
+    now,
+    houseAt: null,
+    nextBoat: 0,
+    made: {},
+    discovered: [],
+    raided: false,
+  };
+}
+
+const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+const counts = (x: unknown): Partial<Record<SpecialPiece, number>> => {
+  const out: Partial<Record<SpecialPiece, number>> = {};
+  if (x && typeof x === 'object') for (const p of SPECIAL_PIECES) if (num((x as Record<string, unknown>)[p], 0) > 0) out[p] = num((x as Record<string, unknown>)[p], 0);
+  return out;
+};
+
+/** A saved state read back; anything missing or broken takes its new value (never throws). */
+export function readState(saved: unknown, seed: number, now: number): LightsState {
+  const s = newState(seed, now);
+  if (!saved || typeof saved !== 'object' || (saved as { v?: unknown }).v !== 1) return s;
+  const o = saved as Partial<Record<keyof LightsState, unknown>>;
+  const lost = (o.lost ?? {}) as Record<string, unknown>;
+  const bought = (o.bought ?? {}) as Record<string, unknown>;
+  s.seed = num(o.seed, seed);
+  s.gold = Math.max(0, num(o.gold, 0));
+  s.blocksIn = num(o.blocksIn, WRECK_BLOCKS);
+  s.lost = { blocks: num(lost.blocks, 0), squares: num(lost.squares, 0), specials: counts(lost.specials) };
+  s.owned = counts(o.owned);
+  s.bought = { blocks: num(bought.blocks, 0), specials: counts(bought.specials) };
+  s.baseSeq = o.baseSeq === null ? null : num(o.baseSeq, 0);
+  s.naturalEdges = Array.isArray(o.naturalEdges) ? o.naturalEdges.filter((e): e is number => typeof e === 'number') : [];
+  s.people = Math.max(0, Math.floor(num(o.people, 0)));
+  s.chapter = Math.max(1, Math.floor(num(o.chapter, 1)));
+  s.played = Math.max(0, num(o.played, 0));
+  s.now = num(o.now, now);
+  s.houseAt = o.houseAt === null || o.houseAt === undefined ? null : num(o.houseAt, 0);
+  s.nextBoat = num(o.nextBoat, 0);
+  s.made = {};
+  if (o.made && typeof o.made === 'object') for (const [k, v] of Object.entries(o.made)) if (num(v, -1) >= 0) s.made[k] = v as number;
+  s.discovered = Array.isArray(o.discovered) ? o.discovered.filter((e): e is string => typeof e === 'string') : [];
+  s.raided = o.raided === true;
+  return s;
+}
+
+/** Happiness multiplies what the town makes: ×0.6 at 0, ×1 at 50, ×1.5 at 100 (design 7.4). */
+export function happinessFactor(h: number): number {
+  const c = Math.max(0, Math.min(100, h));
+  return c <= 50 ? 0.6 + (0.4 * c) / 50 : 1 + (0.5 * (c - 50)) / 50;
+}
+
+/** The round sum a producer's coin is: the smallest of COIN_SUMS at least COIN_SECONDS of its rate. */
+export function coinOf(rate: number): number {
+  const want = rate * COIN_SECONDS;
+  for (const c of COIN_SUMS) if (c >= want) return c;
+  return COIN_SUMS[COIN_SUMS.length - 1]!;
+}
+
+const CHAPTER_LINES = {
+  1: phrase('Get a roof up and a fire lit before dark'),
+  2: phrase('Settle twelve people, get a stall earning and raise the flag'),
+  3: phrase('Repair the boat and relight a dead beacon'),
+} as const;
+
+type Listener = (p: unknown) => void;
+
+export function createEmpire(seed: number, saved: unknown | null, now: number): Empire {
+  const s = readState(saved, seed, now);
+  const listeners = new Map<keyof EmpireEvents, Set<Listener>>();
+  const emit = <E extends keyof EmpireEvents>(e: E, p: EmpireEvents[E]): void => {
+    const set = listeners.get(e);
+    if (set) for (const fn of [...set]) fn(p);
+  };
+
+  // What the last see() found.
+  let world: World | null = null;
+  let spent: Spent | null = null;
+  let found: Found[] = [];
+  let homes = 0;
+  let flags = 0;
+  let natural = new Set<EdgeKey>(s.naturalEdges);
+  // Staffing and rates, worked out again whenever people, producers or happiness change.
+  let list: Producer[] = [];
+  let rate = 0;
+  const happiness = START_HAPPINESS;
+  const wants: Record<Want, number | null> = { food: null, green: null, fun: null, pride: null, safety: null };
+  // Time: `play` counts only by its differences; the first tick of a session anchors it.
+  let lastPlay: number | null = null;
+
+  function restaff(): void {
+    const workers = Math.ceil(s.people / PEOPLE_PER_WORKER);
+    const f = happinessFactor(happiness);
+    rate = 0;
+    list = found.map((p, i) => {
+      const staffed = i < workers;
+      const r = staffed ? p.base * f : 0;
+      rate += r;
+      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed };
+    });
+  }
+
+  function blocksLeft(): number {
+    if (!spent) return s.blocksIn - s.lost.blocks - squaresToBlocks(s.lost.squares);
+    return s.blocksIn - spent.blocks - s.lost.blocks - squaresToBlocks(spent.squares + s.lost.squares);
+  }
+  function held(p: SpecialPiece): number {
+    return (s.owned[p] ?? 0) - (spent?.specials[p] ?? 0) - (s.lost.specials[p] ?? 0);
+  }
+
+  function goal(): Goal {
+    if (s.chapter === 1) return { line: CHAPTER_LINES[1], done: (homes > 0 || s.houseAt !== null ? 1 : 0) + (nightPassed() ? 1 : 0), of: 2 };
+    if (s.chapter === 2) {
+      const stall = list.some((p) => p.kind === 'stall' && p.staffed);
+      return { line: CHAPTER_LINES[2], done: (s.people >= FIRST_SETTLERS ? 1 : 0) + (stall ? 1 : 0) + (flags > 0 ? 1 : 0), of: 3 };
+    }
+    return { line: CHAPTER_LINES[3], done: 0, of: 2 };
+  }
+  function nightPassed(): boolean {
+    return s.houseAt !== null && s.played - s.houseAt >= FIRST_NIGHT;
+  }
+  function checkChapter(): void {
+    for (;;) {
+      const g = goal();
+      if (s.chapter >= 3 || g.done < g.of) return;
+      s.chapter++;
+      if (s.chapter === 2) s.owned.flag = (s.owned.flag ?? 0) + 1; // the home flag, given (design 4: "The flag goes up")
+      emit('chapter', { n: s.chapter });
+      emit('changed', null);
+    }
+  }
+
+  function specialPrice(p: SpecialPiece): number {
+    return Math.round(SPECIAL[p].price * SPECIAL[p].growth ** (s.bought.specials[p] ?? 0));
+  }
+  function blockPrice(n: number): number {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += BLOCK_PRICE.first * BLOCK_PRICE.growth ** (s.bought.blocks + i);
+    return Math.ceil(sum - 1e-9);
+  }
+
+  function see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
+    if (s.baseSeq === null) {
+      s.baseSeq = w.nextSeq;
+      s.naturalEdges = edgesOf(w);
+      natural = new Set(s.naturalEdges);
+    }
+    const now = spentIn(w, s.baseSeq, natural);
+    // A ruin of the player's that is gone now was erased: its cost is written off, not given back.
+    if (spent)
+      for (const [cell, c] of spent.ruins) {
+        if (w.blocks.has(cell)) continue;
+        writeOff(c);
+      }
+    spent = now;
+    world = w;
+    const ruined = ruinedStructures(shape);
+    found = findProducers(shape, dressing, mask, ruined);
+    homes = homesOf(shape, mask, ruined);
+    flags = 0;
+    for (const b of w.blocks.values()) if (b.kind === 'flag' && !b.ruin) flags++;
+    if (s.people > homes) s.people = homes;
+    if (homes > 0 && s.houseAt === null) s.houseAt = s.played;
+    restaff();
+    checkChapter();
+    emit('changed', null);
+  }
+  function writeOff(c: Cost): void {
+    s.lost.blocks += c.blocks;
+    s.lost.squares += c.squares;
+    if (c.special) s.lost.specials[c.special] = (s.lost.specials[c.special] ?? 0) + 1;
+  }
+
+  function tick(clock: number, play: number): void {
+    const dt = lastPlay === null ? 0 : Math.max(0, Math.min(MAX_TICK, play - lastPlay));
+    lastPlay = play;
+    s.now = clock;
+    if (dt <= 0) return;
+    s.played += dt;
+    let changed = false;
+    for (const p of list) {
+      if (!p.staffed || p.rate <= 0) continue;
+      const m = (s.made[p.key] ?? 0) + p.rate * dt;
+      const coin = coinOf(p.rate);
+      if (m >= coin) {
+        const n = Math.floor(m / coin);
+        s.gold += n * coin;
+        s.made[p.key] = m - n * coin;
+        emit('earned', { at: p.at, gold: n * coin });
+        changed = true;
+      } else s.made[p.key] = m;
+    }
+    if (s.played >= s.nextBoat && s.people < homes && (s.people < FIRST_SETTLERS || happiness >= HAPPY_TO_ARRIVE)) {
+      const n = Math.min(BOAT_MAX, homes - s.people);
+      s.people += n;
+      s.nextBoat = s.played + BOAT_EVERY;
+      restaff();
+      emit('settlers', { n });
+      changed = true;
+    }
+    if (s.chapter === 1) {
+      const before = s.chapter;
+      checkChapter();
+      if (s.chapter !== before) changed = true;
+    }
+    if (changed) emit('changed', null);
+  }
+
+  function allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' } {
+    let blocks = 0;
+    let squares = 0;
+    const specials: Partial<Record<SpecialPiece, number>> = {};
+    const base = spent ? spent.squares + s.lost.squares : s.lost.squares;
+    for (let i = 0; i < edits.length; i++) {
+      const c = editCost(world, edits[i]!);
+      if (c.special) {
+        const n = (specials[c.special] ?? 0) + 1;
+        if (n > held(c.special)) return i > 0 ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'special' };
+        specials[c.special] = n;
+      }
+      const b = blocks + c.blocks;
+      const q = squares + c.squares;
+      const extra = b + squaresToBlocks(base + q) - squaresToBlocks(base);
+      if ((c.blocks > 0 || c.squares > 0) && extra > blocksLeft()) return i > 0 ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'blocks' };
+      blocks = b;
+      squares = q;
+    }
+    return { ok: true, edits };
+  }
+
+  function addBlocks(n: number, at: CellKey | null, why: EmpireEvents['blocks']['why']): void {
+    if (n <= 0) return;
+    s.blocksIn += n;
+    emit('blocks', { at, n, why });
+    emit('changed', null);
+  }
+
+  const empire: Empire = {
+    get gold() {
+      return Math.floor(s.gold);
+    },
+    get rate() {
+      return rate;
+    },
+    get blocks() {
+      return blocksLeft();
+    },
+    get people() {
+      return s.people;
+    },
+    get homes() {
+      return homes;
+    },
+    get happiness() {
+      return happiness;
+    },
+    get wants() {
+      return wants;
+    },
+    get lowestWant() {
+      let low: Want | null = null;
+      for (const w of WANTS) {
+        const v = wants[w];
+        if (v !== null && (low === null || v < wants[low]!)) low = w;
+      }
+      return low;
+    },
+    get chapter() {
+      return s.chapter;
+    },
+    get goal() {
+      return goal();
+    },
+    get night() {
+      if (s.chapter > 1) return 1;
+      if (s.houseAt === null) return 0;
+      return Math.min(1, (s.played - s.houseAt) / FIRST_NIGHT);
+    },
+    producers: () => list,
+    ripe: () => [],
+    suggestions: () => [],
+    specials() {
+      const out: { piece: SpecialPiece; price: number; held: number }[] = [];
+      for (const p of SPECIAL_PIECES) {
+        const h = held(p);
+        if (SPECIAL[p].chapter <= s.chapter || h > 0) out.push({ piece: p, price: specialPrice(p), held: Math.max(0, h) });
+      }
+      return out;
+    },
+    blockPrice,
+    on(e, fn) {
+      let set = listeners.get(e);
+      if (!set) listeners.set(e, (set = new Set()));
+      set.add(fn as Listener);
+      return () => void set.delete(fn as Listener);
+    },
+    allows,
+    buyBlocks(n) {
+      if (!(n >= 1)) return false;
+      n = Math.floor(n);
+      const price = blockPrice(n);
+      if (price > s.gold) return false;
+      s.gold -= price;
+      s.bought.blocks += n;
+      addBlocks(n, null, 'bought');
+      return true;
+    },
+    buySpecial(p) {
+      if (SPECIAL[p].chapter > s.chapter) return false;
+      const price = specialPrice(p);
+      if (price > s.gold) return false;
+      s.gold -= price;
+      s.owned[p] = (s.owned[p] ?? 0) + 1;
+      s.bought.specials[p] = (s.bought.specials[p] ?? 0) + 1;
+      emit('changed', null);
+      return true;
+    },
+    gather: () => null,
+    carried: () => undefined,
+    jobPaid(job, quality, at) {
+      const q = Math.max(0, Math.min(1, quality));
+      if (job === 'fishing') {
+        const gold = Math.round(JOB.fishGold * (0.5 + q));
+        s.gold += gold;
+        emit('earned', { at, gold });
+        emit('changed', null);
+        return { gold, blocks: 0 };
+      }
+      if (job === 'felling') {
+        const blocks = Math.max(1, Math.round(JOB.fellBlocks * q));
+        addBlocks(blocks, at, 'felling');
+        return { gold: 0, blocks };
+      }
+      return { gold: 0, blocks: 0 };
+    },
+    setRaided() {
+      s.raided = true;
+    },
+    see,
+    tick,
+    snapshot: () => structuredClone(s),
+  };
+  return empire;
+}
