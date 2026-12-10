@@ -3,7 +3,9 @@
 // the list promises. When one fails, the scene no longer shows what its card says: mend the scene.
 
 import { afterAll, describe, expect, test } from 'vitest';
-import { setMapSize } from '@/core/grid';
+import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
+import { landingFor } from '@/life/lights/towns/landing';
+import { traderWay } from '@/world/big/towns';
 import type { Empire } from '@/empire/lights-api';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
@@ -17,7 +19,7 @@ afterAll(() => {
 
 const NOW = 1_800_000_000_000;
 
-function open(boot: LightsBoot): { e: Empire; frames(seconds: number): void } {
+function open(boot: LightsBoot): { e: Empire; frames(seconds: number): void; seen(x: number, z: number): boolean } {
   let clock = NOW + 300;
   const shape = resolveShape(boot.world, boot.terrain);
   const run = runLights(boot, boot.world, shape, () => {}, () => clock);
@@ -33,7 +35,7 @@ function open(boot: LightsBoot): { e: Empire; frames(seconds: number): void } {
     }
   };
   frames(0.5);
-  return { e: run.empire, frames };
+  return { e: run.empire, frames, seen: (x, z) => run.field.seen(x, z) };
 }
 
 const scene = (id: SceneId): LightsBoot => readyBoot(new URLSearchParams(`empire=new&ready=${id}`), NOW, []);
@@ -70,7 +72,7 @@ describe('the ships’ prepared scenes', () => {
 
   test('route: one cog plying to a friendly town, a second idle at the quay with another friendly town to send her to', () => {
     const boot = scene('route');
-    const { e } = open(boot);
+    const { e, seen } = open(boot);
     const cogs = e.ships().filter((s) => s.kind === 'cog');
     expect(cogs.length).toBe(2);
     const plying = cogs.find((s) => s.state === 'route');
@@ -81,6 +83,21 @@ describe('the ships’ prepared scenes', () => {
     const free = e.towns().filter((x) => x.stance === 'friendly' && x.met && x.id !== plying!.route);
     expect(free.length).toBeGreaterThan(0);
     expect(e.producers().some((p) => p.key === `ship@${plying!.id}`)).toBe(true);
+    // Her whole route is already open water (explored, saved in the seen mask): from the quay to their pier.
+    const plan = boot.plan;
+    const size = plan.size;
+    const atSea = new Set<number>();
+    const docks = new Set<number>();
+    for (const [c, b] of boot.world.blocks) {
+      if (keyY(c) !== 0) continue;
+      atSea.add(keyX(c) + keyZ(c) * size);
+      if (b.kind === 'dock' && !plan.towns.some((o) => Math.hypot(keyX(c) - o.x, keyZ(c) - o.z) <= 14)) docks.add(keyX(c) + keyZ(c) * size);
+    }
+    const q = landingFor(plan, boot.terrain.height, atSea, () => true, docks)!;
+    const berth = plan.towns.find((x) => x.id === plying!.route)!.berth;
+    const way = traderWay(boot.terrain.height, size, atSea, q.open, Math.floor(berth.x) + Math.floor(berth.z) * size)!;
+    expect(way.length).toBeGreaterThan(20);
+    expect(way.filter((c) => !seen(c % size, Math.floor(c / size)))).toEqual([]);
     // Calm: no raid opens the scene (the last one was seen off just before).
     expect(e.raiding).toBeNull();
     expect(e.raidDue === null || e.raidDue > 300).toBe(true);

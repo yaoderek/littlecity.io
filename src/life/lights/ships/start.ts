@@ -21,11 +21,11 @@ import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import type { HelmTarget } from '@/empire/jobs/helm';
 import { headingOf, type SeaWind } from '@/empire/voyage/sailing';
-import { createVoyage, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
+import { createVoyage, sweep, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { raidsOf } from '@/life/raid/raids';
-import { anchorOf, onSlip, type ShipyardChain } from '@/life/town/chains/shipyard';
+import { anchorOf, launchedOn, onSlip, type ShipyardChain } from '@/life/town/chains/shipyard';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { traderWay } from '@/world/big/towns';
 import { addTapTargets, hitSphere } from '../taps';
@@ -61,6 +61,18 @@ export interface ShipsHost {
   openShip?(id: number): void;
   /** The interface is put away, or a job has the view. */
   busy(): boolean;
+  /** The visiting trader's cog while she is under way (the Towns owner's), or null. */
+  trader?(): { x: number; z: number } | null;
+}
+
+/** Columns either side of a ship's track that she explores for good, and her live clearing's reach. */
+export const SHIP_SIGHT = 8;
+/** At most this many ships besides the boat have a live clearing (the view's own limit). */
+export const LAMPS = 3;
+
+/** The ships to give a live clearing: under way, the nearest the view's middle first, at most LAMPS. */
+export function nearestLamps<T extends { x: number; z: number }>(ships: readonly T[], cx: number, cz: number, n = LAMPS): T[] {
+  return [...ships].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)).slice(0, n);
 }
 
 export interface Ships {
@@ -149,6 +161,44 @@ export function startShips(host: ShipsHost): Ships {
     kept.skiff = { id: skiff.id, x: b.x, z: b.z, heading: b.heading };
     host.keep();
   };
+  // ── ships under way part the cloud: their tracks explored for good, a live clearing round the nearest three ──
+  const tracks = new Map<string, { x: number; z: number }>();
+  let exploredAt = 0;
+  let lampsKey = '';
+  const partCloud = (dt: number): void => {
+    const movers: { id: string; x: number; z: number; heading?: number }[] = [];
+    for (const s of fleetOf(view.stage)) {
+      const helmed = s.kind === 'skiff' && skiff?.id === s.id && Math.abs(skiff.voyage.boat.speed) > 0.05;
+      if (s.doing === 'lying' && !helmed) continue;
+      movers.push({ id: `s${s.id}`, x: s.x, z: s.z, heading: headingOf(Math.sin(s.yaw), Math.cos(s.yaw)) });
+    }
+    // Down the ways and coming to rest (the yard's own drawing until she is handed over).
+    for (const l of launchedOn(view.stage)) if (l.ship >= 0 && l.phase !== 'gone') movers.push({ id: `l${l.ship}`, x: l.pose.x, z: l.pose.z, heading: headingOf(Math.sin(l.pose.yaw), Math.cos(l.pose.yaw)) });
+    const tr = host.trader?.();
+    if (tr) movers.push({ id: 'trader', x: tr.x, z: tr.z });
+    const v0 = host.field.version;
+    for (const m of movers) {
+      const was = tracks.get(m.id) ?? null;
+      if (was && Math.hypot(m.x - was.x, m.z - was.z) < 1) continue;
+      sweep(host.field, was, m, SHIP_SIGHT);
+      tracks.set(m.id, { x: m.x, z: m.z });
+    }
+    for (const id of [...tracks.keys()]) if (!movers.some((m) => m.id === id)) tracks.delete(id);
+    // Kept with the empire's seen mask (as the boat's track is), every few seconds while it grows.
+    exploredAt += dt;
+    if (host.field.version !== v0 && exploredAt > 3) {
+      exploredAt = 0;
+      host.keep();
+    }
+    const [cx, , cz] = view.getCamera().target;
+    const near = nearestLamps(movers.filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }));
+    const key = near.map((m) => `${m.x.toFixed(2)},${m.z.toFixed(2)}`).join('|');
+    if (key !== lampsKey) {
+      lampsKey = key;
+      view.setLamps?.(near);
+    }
+  };
+
   const offJob = host.jobs.frame.onChange((a) => {
     if (a === null) keepSkiff();
   });
@@ -275,6 +325,7 @@ export function startShips(host: ShipsHost): Ships {
       const r = view.canvas.getBoundingClientRect();
       onMap = cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       drawMap(!host.busy() && onMap);
+      partCloud(dt);
     },
     helm(id) {
       if (!skiff || skiff.id !== id) return false;
@@ -296,6 +347,7 @@ export function startShips(host: ShipsHost): Ships {
     dispose() {
       offTaps();
       offJob();
+      view.setLamps?.([]);
       if (skiff && host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       keepSkiff();
       setYardHooks(view.stage, null);

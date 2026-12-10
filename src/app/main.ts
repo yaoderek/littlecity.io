@@ -67,7 +67,7 @@ import { startTowns, type Towns } from '@/life/lights/towns/start';
 // Ships owner (Stage 4, marked): the shipyards, their card and the player's ships.
 import { startShips, type Ships } from '@/life/lights/ships/start';
 import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
-import { drawnTrader } from '@/life/lights/towns/towns.system';
+import { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
 import { TOWN_COLOURS } from '@/parts/lights/towns';
 import type { TownsSource } from '@/ui/lights/towns';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
@@ -441,6 +441,11 @@ function syncJobs(): void {
     openYard: (k) => opening(() => shipyardUi?.openYard(k)),
     openShip: (id) => opening(() => shipyardUi?.openShip(id)),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
+    // (The visiting trader's cog parts the cloud too, from her first call: the Towns owner's drawing of her.)
+    trader: () => {
+      const b = townsLife(view.stage)?.boat;
+      return b && (b.state === 'out' || b.state === 'back') ? b : null;
+    },
   });
   // ── end Ships owner ──
 }

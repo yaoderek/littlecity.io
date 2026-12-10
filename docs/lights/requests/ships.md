@@ -74,3 +74,17 @@ Pictures: `.context/ships/shipyard-*.png`, `launch-*.png`, `route-*.png`, `shipy
 - The far town's pier: she lies there and loads, nothing carried (it is seldom in view).
 - A ship's mark on the map is drawn, not tappable.
 - A galleon's route is the cog's code, not looked at.
+
+## Ships part the cloud (branch `lights/4-ships-b`)
+
+Every ship of the player's under way (a cog or galleon on her route, one just launched sliding and coming in
+alongside, the skiff at the helm) and the visiting trader's cog (from the shell, her place from `townsLife().boat`
+while she is out or back: no change in the Towns owner's files) explore their tracks for good: the Voyage owner's
+`sweep` from her last place to the new one, `look(x, z, 8)` (`SHIP_SIGHT`), into the seen mask saved with the empire
+(`keep()` every few seconds while it grows). The three nearest the view's middle (within 140 columns) get the view's
+live clearing (`view.setLamps`, reach 8). `look` only marks seen: nothing the player may build on grows, and the
+rules read the land mask (`own.test.ts` and `src/app` green). `ready=route`: the plying cog's whole route is explored
+before the scene opens (tested: every column of her way seen). Launch: in Empire she is handed over at 3.5 s afloat
+(7 in Free build) and parts the cloud as she slides, so she never rests in it. Pictures:
+`.context/ships/route-out-35s.png` (a cog on her route, the town's view), `route-map.png` (her road of open water to
+Penmarsh), `launch-18s.png`, `launch-36s.png`.
