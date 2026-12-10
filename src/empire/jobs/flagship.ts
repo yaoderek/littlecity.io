@@ -280,7 +280,7 @@ export function flagshipJob(): FlagshipJob {
       const line = said > 0 ? shown
         : prize ? t('She has struck: press E to take her as a prize')
         : target.inReach?.() === 'relight' ? t('Relight their beacon: press E')
-        : target.line?.() ?? (sea.begun && !sea.result && time < 14 ? t('Click the water to fire the guns that bear. Lead a moving ship.') : null);
+        : target.line?.() ?? (sea.begun && !sea.result && sea.time < 16 ? t('Click the water to fire the guns that bear. Lead a moving ship.') : null);
       ctx.hint(line ?? helmHint);
     },
     end() {

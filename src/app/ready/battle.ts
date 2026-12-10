@@ -23,7 +23,10 @@
 import { keyX, keyZ } from '@/core/grid';
 import type { NationId } from '@/empire/lights-api';
 import { ASSAULT } from '@/empire/lights/tuning';
+import { sweep } from '@/empire/voyage/voyage';
 import { standInFort } from '@/life/lights/battle/fort';
+import { courseTo } from '@/life/lights/battle/passage';
+import { pierOf } from '../lights-ready';
 import type { Ready, Scene, Stage } from '../lights-ready';
 import { chapter5 } from './ships';
 
@@ -83,6 +86,11 @@ export function fleetReady(st: Stage): { ships: number[]; fort: ReturnType<typeo
   return { ships, fort };
 }
 
+/** Where the fleet lies at home: the pier (the quay its cogs were left at). */
+function quayOf(st: Stage): { x: number; z: number } {
+  return pierOf(st);
+}
+
 /** Makes a fights' scene on the Stage; answers the camera and what moves the ships' clock with the save's. */
 export function battleScene(id: BattleSceneId, st: Stage, state: Record<string, unknown>): { look: Ready['look']; clock: (snapshot: Record<string, unknown>, now: number, clock: number) => void } {
   const { fort, ships } = fleetReady(st);
@@ -97,6 +105,14 @@ export function battleScene(id: BattleSceneId, st: Stage, state: Record<string, 
   const atYard = yard ? { x: keyX(yard.at) + 0.5, z: keyZ(yard.at) + 0.5 } : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
   if (id === 'fleet' || !fort) return { look: { ...atYard, zoom: 2.2 }, clock };
   st.e.sendFleet(NATION);
+  // The way there seen, as the fleet sailed it (its sweep: the flagship's sight either side).
+  const course = courseTo(st.g.terrain.height, st.g.plan.size, quayOf(st), fort.anchorage);
+  let last: { x: number; z: number } | null = null;
+  for (const p of course ?? []) {
+    sweep(st.field, last, p, 14);
+    last = p;
+  }
+  st.look();
   if (id === 'seafight') return { look: { x: fort.harbour.x, z: fort.harbour.z, zoom: 1.6 }, clock };
   const n = st.e.battleBegun(NATION);
   st.e.battleOver(NATION, { theirsLost: n, oursLost: [], won: true });

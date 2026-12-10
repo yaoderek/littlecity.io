@@ -22,7 +22,7 @@ import type { EmpireJobs } from '@/empire/jobs';
 import { flagshipJob, type FlagshipJob, type FlagshipTarget } from '@/empire/jobs/flagship';
 import type { Job } from '@/empire/jobs/types';
 import type { SeaWind, Solid } from '@/empire/voyage/sailing';
-import { solidOf } from '@/empire/voyage/voyage';
+import { sweep, solidOf } from '@/empire/voyage/voyage';
 import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import type { WorldPlan } from '@/world/big/empire-world';
@@ -58,6 +58,10 @@ export interface BattleHost {
   tell(line: string): void;
   /** The interface is put away (a glide, a job). */
   hidden(): boolean;
+  /** The light field: the flagship explores her way for good, as the boat does. */
+  field?: { look(x: number, z: number, radius?: number): boolean };
+  /** Something kept changed (the explored mask grew): save soon. */
+  keep?(): void;
   /** The Nations owner's fort, when they give one (else the stand-in). */
   fort?(nation: NationId): FortSite | null;
   /** The record's state: a prepared scene leaves `battle: { ready }` there (taken once, never saved back). */
@@ -144,6 +148,8 @@ export function startBattle(host: BattleHost): Battle {
   const ready = (host.state?.battle as { ready?: string } | undefined)?.ready ?? null;
   if (host.state) delete host.state.battle;
   let helmAsked = ready === 'seafight';
+  let swept: { x: number; z: number } | null = null;
+  let keepIn = 10;
   const begun = x as Expedition | null;
   if (ready === 'seafight') begun?.sailOn(10 * 2.6);
   if (ready === 'relight') begun?.land?.prepare('relight');
@@ -350,6 +356,21 @@ export function startBattle(host: BattleHost): Battle {
         }
       }
       home.step(dt);
+      // The flagship explores her way for good (the boat's sight; the others part the cloud as the Ships owner's
+      // ships under way do), and a jump ("Sail on") is swept along the course between.
+      const fl0 = seaNow()?.flagship ?? null;
+      if (fl0 && host.field) {
+        const p = { x: fl0.boat.x, z: fl0.boat.z };
+        if (!swept || Math.hypot(p.x - swept.x, p.z - swept.z) >= 1.5) {
+          sweep(host.field, swept && Math.hypot(p.x - swept.x, p.z - swept.z) < 80 ? swept : null, p, 14);
+          swept = p;
+          keepIn -= 1;
+          if (keepIn <= 0) {
+            keepIn = 10;
+            host.keep?.();
+          }
+        }
+      } else swept = null;
       if (helmAsked && host.jobs.frame.active === null && !host.hidden()) helmAsked = !takeHelm();
       // The bubbles: none while a job runs (the helm's pill is the frame's), at map zoom, or with the interface away.
       const busy = host.jobs.frame.active !== null || view.getEyeCamera() !== null || host.hidden();

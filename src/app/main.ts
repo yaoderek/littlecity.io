@@ -473,6 +473,8 @@ function syncJobs(): void {
     tell: (line) => toast.toast(line),
     hidden: () => hud.hidden === true,
     state: boot.state,
+    field: run.field,
+    keep: () => run.keep(),
   });
   // ── end Battle ──
 }

@@ -154,7 +154,8 @@ export function fleetOf(stage: LifeStage): FleetShip[] {
       z: d.z,
       yaw: d.yaw,
       top: d.top,
-      doing: d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
+      // (Battle, Stage 5a, marked: at sea with the fleet she is under way: she parts the cloud as a plying ship does.)
+      doing: d.battled ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
       town: d.town,
       line: d.route?.points ?? null,
     });
