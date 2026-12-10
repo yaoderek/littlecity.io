@@ -349,10 +349,30 @@ const inMap = (x: number, z: number): boolean => inScan(x, z);
 
 /** Dijkstra from the column holding `from` over columns where a disc of radius r fits. */
 export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
+  const sx = Math.floor(from[0]), sz = Math.floor(from[1]);
+  // (Perf, Lights: the graph is a function of the field, the column it starts from, r and the scan box. A ship
+  // leaving the same berth again on the same sea gets the same one: kept, not searched for again.)
+  const box = `${SIZE_X},${SIZE_Z},${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
+  const kept = graphs.findIndex((k) => k.field === field && k.sx === sx && k.sz === sz && k.r === r && k.box === box);
+  if (kept >= 0) {
+    const [k] = graphs.splice(kept, 1);
+    graphs.unshift(k!);
+    return k!.g;
+  }
+  const g = searchFrom(field, sx, sz, r);
+  graphs.unshift({ field, sx, sz, r, box, g });
+  if (graphs.length > GRAPHS) graphs.pop();
+  return g;
+}
+
+/** Graphs searched lately, newest first (read only: routeTo reads them). */
+const graphs: { field: SeaField; sx: number; sz: number; r: number; box: string; g: Graph }[] = [];
+const GRAPHS = 4;
+
+function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
   const n = SIZE_X * SIZE_Z;
   const cost = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
-  const sx = Math.floor(from[0]), sz = Math.floor(from[1]);
   const g: Graph = { field, r, cost, prev };
   if (!inMap(sx, sz)) return g;
   // (Perf, Lights: each column's room is read once, not once for each of its eight neighbours, and the queue
