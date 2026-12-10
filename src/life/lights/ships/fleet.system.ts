@@ -21,6 +21,9 @@ import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { lifeFocus } from '@/life/focus';
 import { easeInOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
+/** A frame for where a vessel stands without her bob, heel or sway (bubbles and cards over her stand still: Derek, 2026-12-09). */
+const STEADY: number[] = new Array<number>(16).fill(0);
+
 import { raidsOf } from '@/life/raid/raids';
 import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
@@ -388,7 +391,9 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   fly(d.x, SEA_Y + d.swell.heave * calm, d.z, d.yaw, d.swell.pitch * calm - way * 0.02, d.swell.roll * calm + heel, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   const mast = d.body.rig.masts[0];
-  const top = mulInto(st.m3, d.m, place(0, mast ? mast.head + 0.3 : 3, 0, 0, 1, 1, 1, st.m2));
+  // (Over her mast without the swell: the card over her follows her, never her bob or heel.)
+  fly(d.x, SEA_Y, d.z, d.yaw, 0, 0, d.scale, STEADY);
+  const top = mulInto(st.m3, STEADY, place(0, mast ? mast.head + 0.3 : 3, 0, 0, 1, 1, 1, st.m2));
   d.top = { x: top[12]!, y: top[13]!, z: top[14]! };
   // Wake: rings behind her as she makes way.
   const moved = Math.hypot(d.x - d.lastX, d.z - d.lastZ);

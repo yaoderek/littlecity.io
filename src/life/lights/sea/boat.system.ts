@@ -28,6 +28,9 @@ import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { swellAt, wakeRing } from '@/life/boats/afloat';
 import { mulInto, fly, place } from '@/life/motion/pose';
+/** A frame for where a vessel stands without her bob, heel or sway (bubbles and cards over her stand still: Derek, 2026-12-09). */
+const STEADY: number[] = new Array<number>(16).fill(0);
+
 import { wreckMesh } from '@/parts/lights/landfall';
 import type { ShapePlan } from '@/resolve/plan';
 import { HELM } from '@/empire/voyage/sailing';
@@ -450,7 +453,9 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   st.lantern!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
   const windYaw = Math.atan2(w.dirX, w.dirZ) + Math.sin(seconds * 7.3) * 0.12 * Math.min(1, w.strength) + Math.sin(seconds * 3.1) * 0.05;
   st.pennant!.setMatrix(show.brailed ? HIDDEN : place(hx, hy + 0.12, hz, windYaw, 1, 1, 0.6 + 0.5 * Math.min(1.2, w.strength), st.m2));
-  st.drawn = { x: hx, y: hy + 0.5, z: hz };
+  // (The wheel and relight bubbles over her masthead, without the swell: they follow her, never her bob or heel.)
+  const still = mulInto(st.m3, fly(x, SEA_Y - 0.03, z, yaw, 0, 0, 1, STEADY), place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
+  st.drawn = { x: still[12]!, y: still[13]! + 0.5, z: still[14]! };
   // The helmsman at the tiller while she is sailed, comes in, is launched or waits for a rower.
   const aboard = v.helm || v.launching || v.mooring !== null || v.relighting !== null || st.errand !== null;
   if (aboard && st.helmsman) {

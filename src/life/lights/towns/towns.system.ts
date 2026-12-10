@@ -27,6 +27,9 @@ import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { lifeFocus } from '@/life/focus';
 import { easeIn, easeInOut, easeOut, clamp01 } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
+/** A frame for where a vessel stands without her bob, heel or sway (bubbles and cards over her stand still: Derek, 2026-12-09). */
+const STEADY: number[] = new Array<number>(16).fill(0);
+
 import { ShipBody } from '@/life/ships/body';
 import type { Person } from '@/life/people/crowd';
 import { raidsOf } from '@/life/raid/raids';
@@ -315,7 +318,9 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
   fly(at.x, SEA_Y + st.swell.heave * 0.6, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02, st.swell.roll * 0.5 + heel, SHIP_SCALE, st.m);
   ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SHIP_SCALE);
-  const top = mulInto(st.m3, st.m, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m2));
+  // Over her mast where she lies, without the swell: the bubble and her card stand still while she sways.
+  fly(at.x, SEA_Y, at.z, st.yaw, 0, 0, SHIP_SCALE, STEADY);
+  const top = mulInto(st.m3, STEADY, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m2));
   st.drawn = { x: top[12]!, y: top[13]!, z: top[14]! };
   // Crates on her deck, amidships.
   const want2 = Math.min(6, tr.deck);
