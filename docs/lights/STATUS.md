@@ -49,3 +49,48 @@ Trunk `lights/main` at 16984e83. Contract: `docs/lights/CONTRACTS.md`, Stage 1.
 | Jobs | `lights/1-jobs` | building |
 
 Gate 1 needs: the four joined; the lattice code removed; the art director on what Stage 1 drew; then Derek plays landfall to the flag.
+
+**Joined (2026-12-09, Stage 1)** on `lights/main` (worktree `wt-lights`), every branch at its final head:
+`lights/1-rules` f4ca823f, `lights/1-interface` d0a3f107, `lights/1-town` e3203b19, `lights/1-jobs` 3a50858b,
+and the art director's `lights/0-look-fix` 0e2e8766. Conflicts only in `src/app/main.ts`, `src/app/lights.ts`
+and the eight locale files (both sides kept).
+
+Wired at the join: the interface reaches the new town directly (`src/ui/lights/town.ts` imports
+`src/life/lights/{taps,empire}.ts`); a discovery's name is written by the building in the unlock words' look
+(`src/ui/lights/names.ts`, from `labelsOn`); chapter 1's sky follows the Empire (`skyFor` in
+`src/app/lights.ts`: dusk held until the first house, night through the Empire's first night, a glide to dawn,
+then the day runs), and the fire is lit at nightfall (the town's night no longer counts dusk); the jobs pay
+through the real Empire, their felled trees are saved beside it (`state.jobs` in the empire's record); a
+settler fishes from the jobs' rocks by day once the first house stands (`Landing.rock`); undo and redo ask
+`allows` (`editsToReach` in `src/ui/lights/gate.ts`; `Game.peek`); the three goal lines, "Discovered!" and a
+reworded mist refusal in all nine languages; a Gold row in `docs/empire/glossary.md`.
+
+Seam bugs fixed: the Rules' discovery prices built the almanac's scenarios through the light's gate and on
+the 256 map, so the first house threw inside `see()` and stopped the page's frame loop (now built with
+`withoutBuildGate` and on the 48 map); the opening's browser test still counted 8 wreck blocks.
+
+The lattice removed (175 files, about 28,900 lines): `src/empire/session` 11, `src/empire/sea` 8,
+`src/empire/*.ts` 24 (api, state, empire, chart, ships, rank, raids, purse, census, codec, store, appraise,
+requests, sim, tuning, stage, flag-colour and their tests), `src/life/empire` 24, `src/ui/empire` 18,
+`src/render/sea` 13 (kept: `plan.ts` cut to the flat map's zooms, `chart-space.ts`), `src/fly/{across,space}`
+3, `scenarios/empire` 21 (kept: `pieces/`), the lattice-bound unregistered jobs 6 (helm, harvest, record,
+almanac's fish page, testing), the lattice's tests in `src/life/raid` and `src/life/town` 2,
+`tests/e2e/empire-save`, `tools/ships-overlap.mjs`. Moved: the cannon's crew, guns and fire to
+`src/life/cannon/`; the jobs' fishing numbers to `src/empire/jobs/tuning.ts`. The raid's gold
+(`src/life/raid/gold.ts`) stays dormant with its own small `RaidEmpire` type for Stage 3. Free build's
+Empire switch is now the address alone (`?empire=1`).
+
+Checks: typecheck and lint clean across `src tools scenarios tests`; unit tests of everything touched pass
+(about 700 in 90 files, by folder); `tools/translate/lines.test.ts` passes, `npm run translate` 0 missing,
+0 stale (450 retired lines removed per language); `tools/digest.mjs` identical before and after for every
+Free build scenario and island (only the deleted empire scenarios gone); e2e `start`, `interface` and
+`src/ui/lights/lights.e2e.test.ts` pass. Smoke run (`.context/lights-gate1/smoke.mjs`, 1440×900, 21 s): dusk
+at the landing, a House spends a block (and is a discovery), night falls and the fire is lit, the count
+appears after the night, chapter 2 begins, a stall bought and placed earns 0.3/s and its coin rises; no page
+errors. Pictures: `.context/lights-gate1/1-opening-dusk.png` … `4-stall-coin-rising.png`.
+
+Open for Gate 1: the wreck and the settlers are hard to see at the opening's zoom; the opening "dusk" reads
+much like day; the first boat brings one settler and the next comes only once a home stands empty (by
+design); the jobs and away earnings were not played in the smoke run; any throw inside the Empire's `see()`
+or `tick()` still stops the frame loop (no guard in the shell); the key hints at the bottom left lose their
+words at night.
