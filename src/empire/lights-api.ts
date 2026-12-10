@@ -14,6 +14,7 @@
 //   - `tick(now, play)`: `play` is the seconds the game has been played in all (on screen and running),
 //     counted by the shell and never going back; `now` is clock ms. Gold moves with `play`; clock time that
 //     `play` did not cover is time away (section 7.2).
+//   - `boatDue` added: when the next settlers' boat lands (the town shows it coming).
 //   - `setRaided()` added (later stages): safety counts from the first raid.
 
 import type { CellKey } from '@/core/grid';
@@ -135,6 +136,8 @@ export interface Empire {
   readonly lowestWant: Want | null;
   readonly chapter: number;
   readonly goal: Goal;
+  /** Seconds of play until the next settlers' boat lands (the town may show its sail coming), or null when none is coming. */
+  readonly boatDue: number | null;
   /** Chapter 1's first night: 0 until the first house stands, then rising to 1 as it passes; 1 after. */
   readonly night: number;
   producers(): readonly Producer[];

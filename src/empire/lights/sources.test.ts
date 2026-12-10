@@ -42,10 +42,12 @@ describe('felling and fishing', () => {
 
 describe('buying', () => {
   test('blocks cost more the more are bought', () => {
-    const e = createEmpire(1, null, 0);
+    let e = createEmpire(1, null, 0);
     expect(e.blockPrice(1)).toBe(BLOCK_PRICE.first);
     expect(e.buyBlocks(1)).toBe(false); // no gold
-    for (let i = 0; i < 40; i++) e.jobPaid('fishing', 1, at);
+    const rich = createEmpire(1, { ...(e.snapshot() as object), gold: 5000 }, 0);
+    void rich;
+    e = rich;
     const p1 = e.blockPrice(1);
     const p5 = e.blockPrice(5);
     expect(p5).toBeGreaterThanOrEqual(5 * p1);

@@ -3,8 +3,11 @@
 
 import type { ProducerKind, SpecialPiece } from '../lights-api';
 
-/** Landfall (design 7.1): the wreck gives 8 blocks: a first house of four and something beside it. */
-export const WRECK_BLOCKS = 8;
+/**
+ * Landfall: the wreck's timbers. The design says 8; at 8 the model player's opening ran under 7 minutes, so 6:
+ * a first house of four and two over (the coordinator allowed this lever, 2026-12-09).
+ */
+export const WRECK_BLOCKS = 6;
 
 /** A new town's happiness (design 7.4). */
 export const START_HAPPINESS = 50;
@@ -14,8 +17,8 @@ export const FENCE_SQUARES_PER_BLOCK = 3;
 
 /** Special pieces: the gold price of the first one, and how much dearer each next one is (design 7.1, 6). */
 export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chapter: number }> = {
-  // A stall is the first thing gold buys: the early discoveries' gold and a few fish (sim: bought at ~4 min).
-  stall: { price: 60, growth: 1.25, chapter: 2 },
+  // A stall is the first thing gold buys: the early discoveries' gold and a few fish (sim: bought at ~2.6 min).
+  stall: { price: 50, growth: 1.25, chapter: 2 },
   // The fountain and windmill join it: a little dearer each, for green, water and the bread chain.
   fountain: { price: 60, growth: 1.25, chapter: 2 },
   windmill: { price: 90, growth: 1.3, chapter: 2 },
@@ -28,42 +31,46 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
 };
 
 /**
- * Discovery (design 7.5): the first of each almanac building pays blocks by its size, one per three pieces
- * of its recipe, from 2 to 12; and gold, so much a block. One per two made blocks so plentiful that the
- * model player never needed a tree felled; one per three keeps felling in the opening (sim).
+ * Discovery (design 7.5): the first of each almanac building pays blocks by its size, so many for each block
+ * its recipe takes, from 2 to 12; and gold, so much a block. Counting every piece (trees and paths too) made
+ * a street of trees a mint of blocks and the opening three minutes long (sim).
  */
 export const PRIZE_BLOCKS_MIN = 2;
 export const PRIZE_BLOCKS_MAX = 12;
-export const PRIZE_SIZE_PER_BLOCK = 3;
+export const PRIZE_PER_BLOCK_SPENT = 0.5;
 export const PRIZE_GOLD_PER_BLOCK = 4;
 
-/** Blocks bought with gold (design 7.1): the first costs about a catch of fish; each bought makes the next 3% dearer. */
-export const BLOCK_PRICE = { first: 6, growth: 1.03 };
+/**
+ * Blocks bought with gold (design 7.1): the first costs about a minute of a young town's gold, each bought 10%
+ * dearer: buying and felling side by side set the pace of homes after the first two (sim: flag at 7.6 to 8.6).
+ */
+export const BLOCK_PRICE = { first: 55, growth: 1.1 };
 
 /**
- * Gold per second of each producer staffed, before chains and happiness (design 7.2). A stall at 0.5/s is
- * a coin of 2 every four seconds: visibly alive in the first minutes; the inn and shop a little more.
+ * Gold per second of each producer staffed, before chains and happiness (design 7.2). A stall at 0.3/s is
+ * a coin of 2 every seven seconds: visibly alive; the inn and shop a little more. (At 0.5 the gold came so
+ * fast that blocks bought with it ended the opening in five minutes.)
  */
 export const RATE: Record<ProducerKind, number> = {
-  stall: 0.5,
-  shop: 0.6,
-  inn: 0.8,
-  bakery: 0.6, // a shop that bakes: a shop's rate, and it sells what reaches it like any shop
-  pier: 0.3,
-  windmill: 0.3,
-  'wheat-field': 0.15,
-  orchard: 0.25,
-  paddock: 0.25,
-  'herb-garden': 0.2,
-  hives: 0.2,
-  barn: 0.1,
-  smithy: 0.2,
-  watermill: 0.3,
-  greenhouse: 0.2,
-  bandstand: 0.1,
-  theatre: 0.2,
-  quay: 0.6,
-  port: 1.2,
+  stall: 0.3,
+  shop: 0.36,
+  inn: 0.48,
+  bakery: 0.36, // a shop that bakes: a shop's rate, and it sells what reaches it like any shop
+  pier: 0.18,
+  windmill: 0.18,
+  'wheat-field': 0.09,
+  orchard: 0.15,
+  paddock: 0.15,
+  'herb-garden': 0.12,
+  hives: 0.12,
+  barn: 0.06,
+  smithy: 0.12,
+  watermill: 0.18,
+  greenhouse: 0.12,
+  bandstand: 0.06,
+  theatre: 0.12,
+  quay: 0.36,
+  port: 0.72,
 };
 
 /**
@@ -72,8 +79,8 @@ export const RATE: Record<ProducerKind, number> = {
  * more (they come from the sea).
  */
 export const GOOD_VALUE = { grain: 1, flour: 1.5, loaves: 4, fish: 2, apples: 1.5, wool: 1.5, herbs: 1.5, honey: 1.5, ship: 3 } as const;
-/** Gold per second one chain unit adds to the building it reaches: loaves at a stall nearly double it. */
-export const CHAIN_UNIT = 0.1;
+/** Gold per second one chain unit adds to the building it reaches: loaves at a stall nearly double it (4 × 0.06 = 0.24 on 0.3). */
+export const CHAIN_UNIT = 0.06;
 /** A link is worth its full bonus within this many steps' walk (design 7.2)… */
 export const LINK_FULL = 12;
 /** …falling to nothing at this many. */
@@ -83,8 +90,8 @@ export const LINK_TAKERS = 3;
 
 /** Ripe bonuses (design 7.2): a staffed grower ripens one in this many seconds of play… */
 export const RIPEN = 60;
-/** …worth this many seconds of its rate (at least RIPE_MIN): a tap is worth a minute's work of it, and more. */
-export const RIPE_SECONDS = 45;
+/** …worth this many seconds of its rate (at least RIPE_MIN): half a minute's work of it for a tap. */
+export const RIPE_SECONDS = 30;
 export const RIPE_MIN = 5;
 /** A golden bubble (its good carried in full) is worth this much more; a job's gathering half as much again (design 9). */
 export const RIPE_GOLDEN = 1.5;
@@ -103,14 +110,14 @@ export const COIN_SECONDS = 4;
 export const COIN_SUMS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000] as const;
 
 /**
- * People (design 7.3): a boat comes every this many seconds of play while homes are empty (faster as
- * happiness multiplies, ×1.5 at 100)… The settlers are the opening's clock: at 170 s and two a boat the
- * model player's twelve are in and the flag up at 12.3 minutes (the target is 10 to 20); at 100 s it was
- * 7.3, at 150 s 10.9 (too near the floor).
+ * People (design 7.3): the first boat lands this many seconds of play after homes first stand empty…
+ * (Settlers are not the opening's clock: the pace of chapter 2 is how fast the player builds homes and earns.)
  */
-export const BOAT_EVERY = 170;
-/** …bringing at most this many. */
-export const BOAT_MAX = 2;
+export const FIRST_BOAT = 15;
+/** …then one every this many while homes stay empty (faster as happiness multiplies the town's work, ×1.5 at 100)… */
+export const BOAT_EVERY = 50;
+/** …each bringing as many as there are empty homes, up to this many: twelve in three boats, about two minutes. */
+export const BOAT_MAX = 4;
 /** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
@@ -131,13 +138,13 @@ export const FIRST_NIGHT = 90;
 
 /**
  * Mini-games (design 9). Fishing: a catch of 3 to 8 gold by its quality (a few seconds of a stall: worth it
- * before the stall, a bonus after). Felling: a block or two by its quality, never none (never stuck, Review
+ * before the stall, a bonus after). Felling: a block (two for a perfect swing), never none (never stuck, Review
  * Focus 3). Each pays in full for the first FULL_GOES in a town day, then TAPER as much again each go after,
  * never under 1 (a town day is ten minutes: the opening's fishing is not tapered away).
  */
 export const JOB = {
   fishGold: 5,
-  fellBlocks: 1.5,
+  fellBlocks: 1,
   fullGoes: 5,
   taper: 0.6,
 };

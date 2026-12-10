@@ -13,7 +13,7 @@ import { createEmpire } from '../lights-api';
 import { findLinks, shareOf } from './chains';
 import { play, played, town } from './testing';
 import { findProducers } from './gold';
-import { BARN_REACH, BOAT_EVERY, CHAIN_UNIT, GOOD_VALUE, LINK_FULL, LINK_NONE, RATE, RIPE_BY_JOB, RIPEN } from './tuning';
+import { BARN_REACH, BOAT_EVERY, FIRST_BOAT, CHAIN_UNIT, GOOD_VALUE, LINK_FULL, LINK_NONE, RATE, RIPE_BY_JOB, RIPEN } from './tuning';
 
 function entry(id: string) {
   return resolveScenario(guideScenario(ENTRIES.find((x) => x.id === id)!));
@@ -151,7 +151,7 @@ describe('ripe bonuses', () => {
     const ripened: string[] = [];
     e.on('ripe', (p) => ripened.push(p.key));
     played(orchard, e);
-    const at = play(e, RIPEN + 5);
+    const at = play(e, RIPEN + FIRST_BOAT + 5);
     expect(ripened.length).toBe(1);
     const r = e.ripe()[0]!;
     expect(r.kind).toBe('orchard');

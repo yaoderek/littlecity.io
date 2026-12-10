@@ -6,15 +6,14 @@ import type { Edit } from '@/core/world';
 import { createEmpire } from '../lights-api';
 import { coinOf, happinessFactor } from './empire';
 import { play, played, town } from './testing';
-import { BOAT_EVERY, COIN_SUMS, FIRST_NIGHT, RATE, SPECIAL, WRECK_BLOCKS } from './tuning';
+import { BOAT_EVERY, BOAT_MAX, COIN_SUMS, FIRST_BOAT, FIRST_NIGHT, RATE, SPECIAL, WRECK_BLOCKS } from './tuning';
 
 const placeHouse = (x: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, 1, z), kind: 'house', color: 0, from: null });
 
 describe('landfall', () => {
-  test('the wreck gives 8 blocks; no gold, nobody yet, happiness 50, chapter 1', () => {
+  test("the wreck's blocks; no gold, nobody yet, happiness 50, chapter 1", () => {
     const e = createEmpire(1, null, 0);
     expect(e.blocks).toBe(WRECK_BLOCKS);
-    expect(e.blocks).toBe(8);
     expect(e.gold).toBe(0);
     expect(e.people).toBe(0);
     expect(e.happiness).toBe(50);
@@ -25,12 +24,12 @@ describe('landfall', () => {
 });
 
 describe('what pieces cost (allows)', () => {
-  test('one block per structural piece: eight pass, the ninth is cut off', () => {
+  test('one block per structural piece: as many pass as there are blocks, the next is cut off', () => {
     const e = createEmpire(1, null, 0);
-    const nine = Array.from({ length: 9 }, (_, i) => placeHouse(10 + i, 10));
-    const r = e.allows(nine);
+    const more = Array.from({ length: WRECK_BLOCKS + 1 }, (_, i) => placeHouse(10 + i, 10));
+    const r = e.allows(more);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.edits.length).toBe(8);
+    if (r.ok) expect(r.edits.length).toBe(WRECK_BLOCKS);
   });
 
   test('ground and greenery are free', () => {
@@ -47,7 +46,7 @@ describe('what pieces cost (allows)', () => {
     const { e } = played(() => {});
     const fence = Array.from({ length: 30 }, (_, i): Edit => ({ type: 'placeEdge', edge: edgeKey(5 + i, 1, 5, 'S'), kind: 'fence' }));
     const r = e.allows(fence);
-    expect(r.ok && r.edits.length).toBe(24); // 8 blocks × 3
+    expect(r.ok && r.edits.length).toBe(WRECK_BLOCKS * 3);
   });
 
   test('a special piece only when bought; refused with why "special"', () => {
@@ -57,7 +56,7 @@ describe('what pieces cost (allows)', () => {
   });
 
   test('with no blocks left a house is refused with why "blocks"', () => {
-    const { e } = played((b) => b.house(10, 10, { w: 4, d: 2 }));
+    const { e } = played((b) => b.house(10, 10, { w: WRECK_BLOCKS / 2, d: 2 }));
     expect(e.blocks).toBe(0);
     expect(e.allows([placeHouse(20, 20)])).toEqual({ ok: false, why: 'blocks' });
   });
@@ -68,15 +67,15 @@ describe('spending is read from the world', () => {
     const e = createEmpire(1, null, 0);
     const before = town((b) => b.house(30, 30, { w: 3, d: 3, floors: 3 })); // 27 blocks already there
     e.see(before.world, before.shape, before.dressing, null);
-    expect(e.blocks).toBe(8);
+    expect(e.blocks).toBe(WRECK_BLOCKS);
     const after = town((b) => {
       b.house(30, 30, { w: 3, d: 3, floors: 3 });
       b.house(10, 10, { w: 2, d: 2 });
     });
     e.see(after.world, after.shape, after.dressing, null);
-    expect(e.blocks).toBe(4);
+    expect(e.blocks).toBe(WRECK_BLOCKS - 4);
     e.see(before.world, before.shape, before.dressing, null);
-    expect(e.blocks).toBe(8);
+    expect(e.blocks).toBe(WRECK_BLOCKS);
   });
 });
 
@@ -95,7 +94,7 @@ describe('gold', () => {
     // Nobody lives here yet: nobody works it.
     expect(stall!.staffed).toBe(false);
     expect(e.rate).toBe(0);
-    const at = play(e, 2);
+    const at = play(e, FIRST_BOAT + 2);
     expect(e.people).toBeGreaterThan(0);
     expect(e.producers().find((p) => p.kind === 'stall')!.staffed).toBe(true);
     expect(e.rate).toBeCloseTo(RATE.stall * happinessFactor(50));
@@ -133,16 +132,26 @@ describe('gold', () => {
 });
 
 describe('people', () => {
-  test('come by boat while homes are empty, a few at a time', () => {
+  test('the first boat lands soon after homes stand empty, then one every so often, as many as there is room for, up to 4', () => {
     const e = createEmpire(1, null, 0);
-    const boats: number[] = [];
-    e.on('settlers', (p) => boats.push(p.n));
-    played((b) => b.house(10, 10, { w: 4, d: 2 }), e); // 8 blocks: 4 people
-    expect(e.homes).toBe(4);
-    play(e, BOAT_EVERY * 3);
-    expect(e.people).toBe(4);
-    expect(boats.every((n) => n >= 1 && n <= 3)).toBe(true);
-    expect(boats.length).toBe(2);
+    const boats: { n: number; at: number }[] = [];
+    let t = 0;
+    e.on('settlers', (p) => boats.push({ n: p.n, at: t }));
+    played((b) => b.house(10, 10, { w: 4, d: 2, floors: 2 }), e); // 16 blocks: 8 people
+    expect(e.homes).toBe(8);
+    expect(e.boatDue).toBe(FIRST_BOAT);
+    e.tick(0, 0);
+    for (let i = 1; i <= 16 * BOAT_EVERY; i++) {
+      t = i * 0.25;
+      e.tick(i * 250, t);
+    }
+    expect(e.people).toBe(8);
+    expect(boats.map((b) => b.n)).toEqual([BOAT_MAX, 8 - BOAT_MAX]);
+    expect(boats[0]!.at).toBeCloseTo(FIRST_BOAT, 0);
+    // The second waits its turn (faster when the town is happy: never sooner than two thirds of BOAT_EVERY).
+    expect(boats[1]!.at - boats[0]!.at).toBeGreaterThanOrEqual((BOAT_EVERY * 2) / 3 - 0.5);
+    expect(boats[1]!.at - boats[0]!.at).toBeLessThanOrEqual(BOAT_EVERY / 0.6 + 0.5);
+    expect(e.boatDue).toBeNull();
   });
 });
 

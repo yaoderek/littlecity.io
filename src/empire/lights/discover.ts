@@ -14,7 +14,7 @@ import { buildScenario } from '@/scenario';
 import type { LightMask } from '../light';
 import type { SpecialPiece } from '../lights-api';
 import { blockCost, squaresToBlocks } from './blocks';
-import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_SIZE_PER_BLOCK } from './tuning';
+import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from './tuning';
 
 /** What an entry's own recipe costs to make, and its size (pieces of every kind). */
 export interface Recipe {
@@ -41,9 +41,12 @@ export function recipeOf(entry: GuideEntry): Recipe {
   return r;
 }
 
-/** The prize for discovering an entry: blocks by its size (2 to 12) and gold by the blocks. */
+/**
+ * The prize for discovering an entry: blocks by its size (2 to 12) and gold by the blocks. Its size is what
+ * it takes to make, in blocks: a row of trees (free) pays the least, so greenery is never a mint of blocks.
+ */
 export function prizeOf(entry: GuideEntry): { blocks: number; gold: number } {
-  const blocks = Math.max(PRIZE_BLOCKS_MIN, Math.min(PRIZE_BLOCKS_MAX, Math.round(recipeOf(entry).size / PRIZE_SIZE_PER_BLOCK)));
+  const blocks = Math.max(PRIZE_BLOCKS_MIN, Math.min(PRIZE_BLOCKS_MAX, Math.round(recipeOf(entry).blocks * PRIZE_PER_BLOCK_SPENT)));
   return { blocks, gold: blocks * PRIZE_GOLD_PER_BLOCK };
 }
 

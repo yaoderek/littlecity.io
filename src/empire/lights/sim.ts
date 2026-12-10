@@ -6,25 +6,29 @@
 //    build order is a real town, resolved with its dressing by the game's own resolver, so producers,
 //    chains, homes, discoveries and wants are what the game would find. Saving and restoring between
 //    sittings goes through snapshot() and createEmpire().
-//  - MODELLED: the player. It builds a fixed order (a first house; a street of trees; homes; a stall;
-//    homes for twelve; the flag), each piece in BUILD_SECONDS; buys a special piece as soon as it can; when
+//  - MODELLED: the player. It has a list of steps (a first house; a street of trees; a stall; an
+//    orchard; homes for twelve; the flag) and builds the first, in order, it can afford, each piece in BUILD_SECONDS; buys a special piece as soon as it can; when
 //    short of blocks it fells a tree (or buys blocks when it has gold to spare), when short of gold it
 //    fishes, and while waiting (the night, settlers) it fishes; a go at a mini-game takes JOB_SECONDS
 //    and goes as well as its seed says. It taps every ripe bubble.
 //  - Three players: three sittings a day (10 minutes each, then away until the next); one 30-minute
 //    sitting a day; never away.
 
-import { key, type CellKey } from '@/core/grid';
+import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { Edit } from '@/core/world';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire } from '../lights-api';
+import { ENTRIES } from '@/guide/entries';
+import { recipeOf } from './discover';
 import { town } from './testing';
 
-/** Seconds of play a model player takes to place one piece. */
-export const BUILD_SECONDS = 1.5;
+/** Seconds of play a model player takes to place one piece (choosing the spot, turning the view): 1.5 was a machine's pace. */
+export const BUILD_SECONDS = 3;
 /** Seconds of play one go at a mini-game takes, walking there included. */
 export const JOB_SECONDS = 30;
+/** Gold the model player keeps back when buying blocks. */
+export const GOLD_KEPT = 10;
 
 export type PlayerKind = 'sittings' | 'daily' | 'always';
 export const PLAYERS: Record<PlayerKind, { sitting: number; gap: number }> = {
@@ -37,50 +41,74 @@ export const PLAYERS: Record<PlayerKind, { sitting: number; gap: number }> = {
 function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
   const ox = 8 + (variant % 4) * 4;
   const oz = 8 + (Math.floor(variant / 4) % 3) * 4;
+  // Compact (10 by 12 columns): it must fit the landing's lit cove (a fire of reach 10) as it grows.
   const steps: ((b: TownBuilder) => void)[] = [
     (b) => void b.house(ox, oz, { w: 2, d: 2 }), // the first roof: 4 blocks, 2 people
     (b) => {
       // A street with trees along it: free, and green for the homes.
-      b.path(ox, oz + 4, ox + 14, oz + 4);
-      for (let x = ox; x <= ox + 12; x += 2) b.put('tree', x, oz + 6);
+      b.path(ox, oz + 3, ox + 9, oz + 3);
+      for (let x = ox; x <= ox + 8; x += 2) b.put('tree', x, oz + 5);
     },
-    (b) => void b.house(ox + 6, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people
-    (b) => void b.house(ox + 10, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people
-    (b) => void b.put('stall', ox + 4, oz + 3), // the stall
-    (b) => void b.house(ox + 14, oz, { w: 2, d: 2 }), // 4 blocks, 2 people: homes for twelve
-    (b) => void b.put('flag', ox + 2, oz + 3), // the flag
+    (b) => void b.put('stall', ox + 3, oz + 2), // the stall, as soon as chapter 2 brings it
+    (b) => {
+      // An orchard behind the street (free trees: a grower, ripe bubbles, and a find).
+      for (let x = ox + 1; x <= ox + 5; x += 2) for (let z = oz + 8; z <= oz + 10; z += 2) b.put('tree', x, z);
+    },
+    (b) => void b.house(ox + 4, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people
+    (b) => void b.house(ox + 7, oz + 8, { w: 2, d: 2 }), // 4 blocks, 2 people
+    (b) => void b.house(ox + 7, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people: homes for twelve
+    (b) => void b.put('flag', ox + 1, oz + 2), // the flag
   ];
   return steps;
 }
 
-interface Stage {
-  t: ReturnType<typeof town>;
-  /** The edits from the stage before. */
-  edits: Edit[];
-  special: 'stall' | 'flag' | null;
-}
-const stagesCache = new Map<number, Stage[]>();
-/** The resolved towns of a build order, each with the edits that make it from the one before. */
-function stagesOf(variant: number): Stage[] {
-  let out = stagesCache.get(variant);
-  if (out) return out;
-  const order = buildOrder(variant);
-  out = [{ t: town(() => {}, variant + 1), edits: [], special: null }];
-  for (let i = 1; i <= order.length; i++) {
-    const t = town((b) => order.slice(0, i).forEach((f) => f(b)), variant + 1);
-    const prev = out[i - 1]!.t.world;
-    const edits: Edit[] = [];
-    let special: Stage['special'] = null;
-    for (const [cell, b] of t.world.blocks) {
-      if (prev.blocks.has(cell)) continue;
-      edits.push({ type: 'placeBlock', cell, kind: b.kind, color: b.color, from: null });
-      if (b.kind === 'stall' || b.kind === 'flag') special = b.kind;
-    }
-    for (const [cell, f] of t.world.floors) if (!prev.floors.has(cell)) edits.push({ type: 'placeFloor', cell, floor: f });
-    for (const [edge, k] of t.world.edges) if (!prev.edges.has(edge)) edits.push({ type: 'placeEdge', edge, kind: k });
-    out.push({ t, edits, special });
+/** The town with the steps in `mask` built (bit i: step i of the build order), resolved once and kept. */
+const towns = new Map<string, ReturnType<typeof town>>();
+function townOf(variant: number, mask: number): ReturnType<typeof town> {
+  const k = `${variant}:${mask}`;
+  let t = towns.get(k);
+  if (!t) {
+    const order = buildOrder(variant);
+    towns.set(k, (t = town((b) => order.forEach((f, i) => mask & (1 << i) && f(b)), variant + 1)));
   }
-  stagesCache.set(variant, out);
+  return t;
+}
+/** The edits that build step `i` on the town of `mask`, and the special piece it needs. */
+function stepOf(variant: number, mask: number, i: number): { edits: Edit[]; special: 'stall' | 'flag' | null } {
+  const prev = townOf(variant, mask).world;
+  const t = townOf(variant, mask | (1 << i)).world;
+  const edits: Edit[] = [];
+  let special: 'stall' | 'flag' | null = null;
+  for (const [cell, b] of t.blocks) {
+    if (prev.blocks.has(cell)) continue;
+    edits.push({ type: 'placeBlock', cell, kind: b.kind, color: b.color, from: null });
+    if (b.kind === 'stall' || b.kind === 'flag') special = b.kind;
+  }
+  for (const [cell, f] of t.floors) if (!prev.floors.has(cell)) edits.push({ type: 'placeFloor', cell, floor: f });
+  for (const [edge, k] of t.edges) if (!prev.edges.has(edge)) edits.push({ type: 'placeEdge', edge, kind: k });
+  return { edits, special };
+}
+
+/**
+ * The model player's town as columns relative to its first house's corner, step by step (for checking
+ * there is room for it on the real landing), and whether each step is a house (a small light).
+ */
+export function footprint(): { cols: [number, number][]; house: boolean }[] {
+  const out: { cols: [number, number][]; house: boolean }[] = [];
+  const n = buildOrder(0).length;
+  let mask = 0;
+  for (let i = 0; i < n; i++) {
+    const { edits } = stepOf(0, mask, i);
+    const cols = new Map<string, [number, number]>();
+    let house = false;
+    for (const e of edits) {
+      if (e.type !== 'placeBlock' && e.type !== 'placeFloor') continue;
+      cols.set(`${keyX(e.cell)},${keyZ(e.cell)}`, [keyX(e.cell) - 8, keyZ(e.cell) - 8]);
+      if (e.type === 'placeBlock' && e.kind === 'house') house = true;
+    }
+    out.push({ cols: [...cols.values()], house });
+    mask |= 1 << i;
+  }
   return out;
 }
 
@@ -96,6 +124,11 @@ export interface SimResult {
   gold: number;
   /** Times the player stood with no blocks and no gold, and a felling paid every time. */
   broke: number;
+  /** The steps in the order they were built. */
+  order: number[];
+  /** The longest stretch (seconds) of only passing the time with no boat on its way; seconds when nothing suggested could be made. */
+  longestIdle: number;
+  unmakeable: number;
   brokeFelled: number;
   /** At the flag: an hour away's gold, and five minutes of active play's. */
   awayHour: number;
@@ -105,13 +138,18 @@ export interface SimResult {
 /** Plays one model player from landfall until the flag goes up (or `capMinutes` of play). */
 /** `log`, if given, gets a line for each thing the player did (for reading a run). */
 export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: string[]): SimResult {
-  const stages = stagesOf(seed % 12);
+  const variant = seed % 12;
+  const steps = buildOrder(variant).length;
   const player = PLAYERS[kind];
   let now = 1_000_000;
   let play = 0;
   let e: Empire = createEmpire(seed, null, now);
-  let stage = 0;
-  const see = (k: number) => e.see(stages[k]!.t.world, stages[k]!.t.shape, stages[k]!.t.dressing, null);
+  let built = 0;
+  const order: number[] = [];
+  const see = (mask: number) => {
+    const t = townOf(variant, mask);
+    e.see(t.world, t.shape, t.dressing, null);
+  };
   see(0);
   const at: CellKey = key(10, 1, 10);
   let busy = 0;
@@ -125,10 +163,16 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let brokeFelled = 0;
   const quality = () => 0.3 + 0.7 * rand(seed, 'quality', goes++);
   const say = (what: string) => log?.push(`${(play / 60).toFixed(2)} min: ${what} (blocks ${e.blocks}, gold ${e.gold}, people ${e.people}/${e.homes}, rate ${e.rate.toFixed(2)})`);
-  const startJob = (j: 'fishing' | 'felling') => {
-    say(j);
+  // Waiting: a job taken up only to pass the time (everything built, or the next piece not yet on the tray).
+  let waiting = false;
+  let idleRun = 0;
+  let longestIdle = 0;
+  let unmakeable = 0;
+  const startJob = (j: 'fishing' | 'felling', toPassTime = false) => {
+    say(toPassTime ? `${j}, waiting` : j);
     job = j;
     busy = JOB_SECONDS;
+    waiting = toPassTime;
   };
 
   e.tick(now, play);
@@ -138,7 +182,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       const snap = JSON.parse(JSON.stringify(e.snapshot())) as unknown;
       now += player.gap * 1000;
       e = createEmpire(seed, snap, now);
-      see(stage);
+      see(built);
       e.tick(now, play);
       sittings++;
       inSitting = 0;
@@ -150,6 +194,9 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     inSitting += 1;
     e.tick(now, play);
     if (chapter2 === null && e.chapter >= 2) chapter2 = play / 60;
+    // Nothing to do: only passing the time, and no boat on its way.
+    if (busy > 0 && waiting && e.boatDue === null) longestIdle = Math.max(longestIdle, ++idleRun);
+    else idleRun = 0;
     if (e.chapter >= 3) {
       flag = play / 60;
       break;
@@ -167,6 +214,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       broke++;
       const before = e.blocks;
       busy = JOB_SECONDS;
+      waiting = false;
       if (e.jobPaid('felling', quality(), at).blocks >= 1 && e.blocks > before) brokeFelled++;
       continue;
     }
@@ -174,41 +222,50 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       const g = e.gather(r.key, 'tap');
       if (g) e.carried(g.id, g.stops.length - 1);
     }
-    const next = stages[stage + 1];
-    if (!next) {
-      startJob('fishing'); // all built: waiting on settlers
-      continue;
-    }
-    if (next.special) {
-      const tray = e.specials().find((s) => s.piece === next.special);
-      if (!tray || tray.held < 1) {
-        if (tray && e.gold >= tray.price && e.buySpecial(next.special)) {
-          say(`bought a ${next.special}`);
+    // The town asks always has something the player can make with what it holds.
+    if (!e.suggestions().some((x) => recipeOf(ENTRIES.find((en) => en.id === x.entry)!).blocks <= e.blocks)) unmakeable++;
+    // The first step, in order, that can be built now; else what the first one on the tray lacks.
+    let lack: { why: 'blocks' | 'gold'; edits: Edit[] } | null = null;
+    let did = false;
+    for (let i = 0; i < steps && !did; i++) {
+      if (built & (1 << i)) continue;
+      const step = stepOf(variant, built, i);
+      if (step.special) {
+        const tray = e.specials().find((x) => x.piece === step.special);
+        if (!tray) continue; // not on the tray yet
+        if (tray.held < 1) {
+          if (e.gold >= tray.price && e.buySpecial(step.special)) {
+            say(`bought a ${step.special}`);
+            did = true;
+          } else lack ??= { why: 'gold', edits: step.edits };
           continue;
         }
-        startJob('fishing');
-        continue;
       }
+      const r = e.allows(step.edits);
+      if (r.ok && r.edits.length === step.edits.length) {
+        built |= 1 << i;
+        order.push(i);
+        see(built);
+        say(`built step ${i + 1}`);
+        busy = Math.ceil(step.edits.length * BUILD_SECONDS);
+        waiting = false;
+        job = null;
+        did = true;
+      } else lack ??= { why: 'blocks', edits: step.edits };
     }
-    const r = e.allows(next.edits);
-    if (r.ok && r.edits.length === next.edits.length) {
-      stage++;
-      see(stage);
-      say(`built stage ${stage}`);
-      busy = Math.ceil(next.edits.length * BUILD_SECONDS);
-      continue;
-    }
-    const why = r.ok ? 'blocks' : r.why;
-    if (why === 'blocks') {
-      const short = next.edits.filter((x) => x.type === 'placeBlock').length - e.blocks;
-      if (short > 0 && e.gold >= e.blockPrice(short) + 30 && e.buyBlocks(short)) {
-        say(`bought ${short} blocks`);
+    if (did) continue;
+    if (lack?.why === 'blocks') {
+      // Buys what it can of the shortfall, keeping a little gold back; fells for the rest.
+      const short = lack.edits.filter((x) => x.type === 'placeBlock').length - e.blocks;
+      let n = 0;
+      while (n < short && e.blockPrice(n + 1) <= e.gold - GOLD_KEPT) n++;
+      if (n > 0 && e.buyBlocks(n)) {
+        say(`bought ${n} blocks`);
         continue;
       }
       startJob('felling');
-      continue;
-    }
-    startJob('fishing');
+    } else if (lack?.why === 'gold') startJob('fishing');
+    else startJob('fishing', true); // all built, or the rest not yet on the tray: passing the time
   }
   // At the flag: an hour away against five minutes of active play.
   let awayHour = 0;
@@ -217,10 +274,11 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     const snap = JSON.parse(JSON.stringify(e.snapshot())) as unknown;
     const back = createEmpire(seed, snap, now + 3600_000);
     back.on('away', (p) => (awayHour = p.gold));
-    back.see(stages[stage]!.t.world, stages[stage]!.t.shape, stages[stage]!.t.dressing, null);
+    const last = townOf(variant, built);
+    back.see(last.world, last.shape, last.dressing, null);
     back.tick(now + 3600_000, 0);
     const active = createEmpire(seed, snap, now);
-    active.see(stages[stage]!.t.world, stages[stage]!.t.shape, stages[stage]!.t.dressing, null);
+    active.see(last.world, last.shape, last.dressing, null);
     const g0 = active.gold;
     active.tick(now, 0);
     for (let s = 1; s <= 300; s++) {
@@ -233,7 +291,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
 /** Every kind of player on `seeds` seeds. */
@@ -250,13 +308,13 @@ export function pacingTable(results: readonly SimResult[]): string {
     return s[Math.floor(s.length / 2)]!;
   };
   const f = (x: number) => x.toFixed(1);
-  const lines = ['| Player | Chapter 2 begins (min) | Flag raised (min) | Sittings | People | Rate at the flag (/s) | An hour away vs 5 min active (gold) |', '|---|---|---|---|---|---|---|'];
+  const lines = ['| Player | Chapter 2 begins (min) | Flag raised (min) | Longest wait (s) | Sittings | People | Rate at the flag (/s) | An hour away vs 5 min active (gold) |', '|---|---|---|---|---|---|---|---|'];
   for (const kind of Object.keys(PLAYERS) as PlayerKind[]) {
     const rs = results.filter((r) => r.kind === kind);
     const c2 = rs.map((r) => r.chapter2 ?? Infinity);
     const fl = rs.map((r) => r.flag ?? Infinity);
     lines.push(
-      `| ${kind} | ${f(Math.min(...c2))} / ${f(med(c2))} / ${f(Math.max(...c2))} | ${f(Math.min(...fl))} / ${f(med(fl))} / ${f(Math.max(...fl))} | ${med(rs.map((r) => r.sittings))} | ${med(rs.map((r) => r.people))} | ${med(rs.map((r) => r.rate)).toFixed(2)} | ${Math.round(med(rs.map((r) => r.awayHour)))} vs ${Math.round(med(rs.map((r) => r.activeFive)))} |`,
+      `| ${kind} | ${f(Math.min(...c2))} / ${f(med(c2))} / ${f(Math.max(...c2))} | ${f(Math.min(...fl))} / ${f(med(fl))} / ${f(Math.max(...fl))} | ${Math.max(...rs.map((r) => r.longestIdle))} | ${med(rs.map((r) => r.sittings))} | ${med(rs.map((r) => r.people))} | ${med(rs.map((r) => r.rate)).toFixed(2)} | ${Math.round(med(rs.map((r) => r.awayHour)))} vs ${Math.round(med(rs.map((r) => r.activeFive)))} |`,
     );
   }
   return lines.join('\n');

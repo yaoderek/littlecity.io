@@ -31,6 +31,7 @@ import {
   RIPE_SECONDS,
   RIPEN,
   BOAT_MAX,
+  FIRST_BOAT,
   COIN_SECONDS,
   COIN_SUMS,
   FIRST_NIGHT,
@@ -70,7 +71,9 @@ export interface LightsState {
   now: number;
   /** Seconds of play when the first house stood (null: not yet). */
   houseAt: number | null;
-  nextBoat: number;
+  /** Seconds of play when the last boat landed, and since when homes have stood empty (null: none). */
+  lastBoat: number | null;
+  emptySince: number | null;
   /** Gold each producer has made that has not yet risen as a coin, by key. */
   made: Record<string, number>;
   /** Almanac entries made (discovery paid). */
@@ -102,7 +105,8 @@ export function newState(seed: number, now: number): LightsState {
     played: 0,
     now,
     houseAt: null,
-    nextBoat: 0,
+    lastBoat: null,
+    emptySince: null,
     made: {},
     discovered: [],
     raided: false,
@@ -141,7 +145,8 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.played = Math.max(0, num(o.played, 0));
   s.now = num(o.now, now);
   s.houseAt = o.houseAt === null || o.houseAt === undefined ? null : num(o.houseAt, 0);
-  s.nextBoat = num(o.nextBoat, 0);
+  s.lastBoat = o.lastBoat === null || o.lastBoat === undefined ? null : num(o.lastBoat, 0);
+  s.emptySince = o.emptySince === null || o.emptySince === undefined ? null : num(o.emptySince, 0);
   s.made = {};
   if (o.made && typeof o.made === 'object') for (const [k, v] of Object.entries(o.made)) if (num(v, -1) >= 0) s.made[k] = v as number;
   s.discovered = Array.isArray(o.discovered) ? o.discovered.filter((e): e is string => typeof e === 'string') : [];
@@ -442,19 +447,36 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       } else s.made[p.key] = m;
     }
     if (ripen(dt)) changed = true;
-    if (s.played >= s.nextBoat && s.people < homes && (s.people < FIRST_SETTLERS || happiness >= HAPPY_TO_ARRIVE)) {
-      const n = Math.min(BOAT_MAX, homes - s.people);
-      s.people += n;
-      // Happiness sets how fast they come (design 7.4): as much faster as it multiplies the town's work.
-      s.nextBoat = s.played + BOAT_EVERY / happinessFactor(happiness);
-      restaff();
-      emit('settlers', { n });
-      changed = true;
+    const due = boatDue();
+    if (due === null) s.emptySince = null;
+    else {
+      if (s.emptySince === null) s.emptySince = s.played;
+      if (due <= 0) {
+        const room = s.people < FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE ? FIRST_SETTLERS - s.people : Infinity;
+        const n = Math.min(BOAT_MAX, homes - s.people, room);
+        s.people += n;
+        s.lastBoat = s.played;
+        restaff();
+        emit('settlers', { n });
+        changed = true;
+      }
     }
     const before = s.chapter;
     checkChapter();
     if (s.chapter !== before) changed = true;
     if (changed) emit('changed', null);
+  }
+
+  /**
+   * Seconds of play until the next boat lands, or null when none is coming: a boat comes FIRST_BOAT after
+   * homes first stand empty, then one every BOAT_EVERY (faster as happiness multiplies the town's work,
+   * design 7.4) while they stay empty; past the first twelve, only at HAPPY_TO_ARRIVE or more.
+   */
+  function boatDue(): number | null {
+    if (s.people >= homes || (s.people >= FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE)) return null;
+    const since = s.emptySince ?? s.played;
+    const at = Math.max(since + FIRST_BOAT, s.lastBoat === null ? -Infinity : s.lastBoat + BOAT_EVERY / happinessFactor(happiness));
+    return Math.max(0, at - s.played);
   }
 
   function payAway(): void {
@@ -525,6 +547,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     },
     get goal() {
       return goal();
+    },
+    get boatDue() {
+      return boatDue();
     },
     get night() {
       if (s.chapter > 1) return 1;
