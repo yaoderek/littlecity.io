@@ -1429,6 +1429,13 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return bigNow.map((b) => ({ kind: b.kind, at: b.at, left: Math.max(0, b.from + b.lasts - off) }));
     },
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
+    // ── Stage 4 (stubs: the rules behind them follow) ──
+    ships: () => [],
+    yards: () => [],
+    buildShip: () => false,
+    sendTrader: () => false,
+    recall: () => false,
+    homeTowns: () => [],
     // ── Stage 3 ──
     setTowns(list_) {
       townList = [...list_];

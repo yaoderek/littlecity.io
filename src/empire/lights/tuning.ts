@@ -79,7 +79,9 @@ export const RATE: Record<ProducerKind, number> = {
   quay: 0.36,
   port: 0.72,
   fisher: 0, // a rock fisher earns through the stall it feeds (fish, +0.12/s: FISHER_LINK), not by itself
-  route: 0.5, // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
+  route: 0.5,
+  sawpit: 0, // blocks, not gold (SAWPIT)
+  quarry: 0, // blocks, not gold (QUARRY) // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
 };
 
 /**
@@ -312,6 +314,9 @@ export const BIG = {
 
 /** Pencil on the ground (Round A, proposal 8): the pencilled building made within 300 s of play, within 3 columns of the pencil: its prize ×1.5 (rounded up). */
 export const PENCIL = { within: 300, reach: 3, bonus: 1.5 } as const;
+
+/** Chapter 5's goal (design 4): 80 people, happiness 60, a shipyard, a ship launched. */
+export const CH5 = { people: 80, happiness: 60 } as const;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
