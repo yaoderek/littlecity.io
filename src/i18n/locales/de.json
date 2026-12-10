@@ -951,5 +951,19 @@
   "Salvage": "Bergen",
   "Relight: {gold} gold": "Neu entzünden: {gold} Gold",
   "Sail the boat beside it to relight it.": "Leg mit dem Boot daneben an, um es neu zu entzünden.",
+  "Throw a block on": "Einen Block hineinwerfen",
+  "Throw a block on the fire: it burns bright all night": "Wirf einen Block ins Feuer: Es brennt die ganze Nacht hell",
+  "Build up the fire for {gold} gold: its light reaches further": "Mach das Feuer für {gold} Gold größer: Sein Licht reicht weiter",
+  "The fire held through the night: +{n} blocks": {
+    "one": "Das Feuer hat die Nacht durchgehalten: +{n} Block",
+    "other": "Das Feuer hat die Nacht durchgehalten: +{n} Blöcke"
+  },
+  "The fire is burning low: tap a spar on the sand": "Das Feuer wird schwach: Tippe auf ein Rundholz im Sand",
+  "Keep the fire in: tap a spar on the sand to throw it on": "Halte das Feuer am Brennen: Tippe auf ein Rundholz im Sand, um es hineinzuwerfen",
+  "The fire is burning low: tap it to throw a block on": "Das Feuer wird schwach: Tippe es an, um einen Block hineinzuwerfen",
+  "The roof is up. Night is coming: see it through by the fire": "Das Dach steht. Die Nacht kommt: Überstehe sie am Feuer",
+  "Morning: get a roof up": "Morgen: Bau ein Dach",
+  "Get a roof up by the fire before morning": "Bau vor dem Morgen ein Dach beim Feuer",
+  "Throw this spar on the fire": "Wirf dieses Rundholz ins Feuer",
   "Hands wanted": "Hilfe gesucht"
 }

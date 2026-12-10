@@ -947,5 +947,18 @@
   "Salvage": "Kurtar",
   "Relight: {gold} gold": "Yeniden yak: {gold} altın",
   "Sail the boat beside it to relight it.": "Yeniden yakmak için tekneyi yanına yanaştır.",
+  "Throw a block on": "Bir blok at",
+  "Throw a block on the fire: it burns bright all night": "Ateşe bir blok at: bütün gece parlak yanar",
+  "Build up the fire for {gold} gold: its light reaches further": "{gold} altına ateşi büyüt: ışığı daha uzağa ulaşır",
+  "The fire held through the night: +{n} blocks": {
+    "other": "Ateş bütün gece dayandı: +{n} blok"
+  },
+  "The fire is burning low: tap a spar on the sand": "Ateş sönüyor: kumdaki bir direğe dokun",
+  "Keep the fire in: tap a spar on the sand to throw it on": "Ateşi söndürme: kumdaki bir direğe dokunup ateşe at",
+  "The fire is burning low: tap it to throw a block on": "Ateş sönüyor: bir blok atmak için ateşe dokun",
+  "The roof is up. Night is coming: see it through by the fire": "Çatı kuruldu. Gece geliyor: ateşin başında geçir",
+  "Morning: get a roof up": "Sabah oldu: bir çatı kur",
+  "Get a roof up by the fire before morning": "Sabaha kadar ateşin yanına bir çatı kur",
+  "Throw this spar on the fire": "Bu direği ateşe at",
   "Hands wanted": "Eleman aranıyor"
 }

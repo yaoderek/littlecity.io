@@ -75,9 +75,10 @@ describe('the goal line never goes stale (art-1 fix 10)', () => {
     people,
     producers: () => producers,
   });
-  test('chapter 1: the roof and the fire, then the night\'s own line the moment the house is up', () => {
+  test('chapter 1: the roof and the fire, then the evening and the night as the sky brings them', () => {
     expect(goalWords(facts(1, 0, 0, [], 'Get a roof up and a fire lit before dark'))).toBe('Get a roof up and a fire lit before dark');
-    expect(goalWords(facts(1, 1, 4, [], 'Get a roof up and a fire lit before dark'))).toBe('Keep the fire in till morning');
+    expect(goalWords(facts(1, 1, 4, [], 'Get a roof up and a fire lit before dark'))).toBe('The roof is up. Night is coming: see it through by the fire');
+    expect(goalWords({ ...facts(1, 1, 4), night: 0.5, spars: 0 })).toBe('Keep the fire in till morning');
   });
   test('chapter 2: what is left, and only that', () => {
     expect(goalWords(facts(2, 0, 5))).toBe('7 more people, get a stall earning and raise the flag');
@@ -90,5 +91,32 @@ describe('the goal line never goes stale (art-1 fix 10)', () => {
   });
   test('later chapters say the goal as the rules do', () => {
     expect(goalWords(facts(3, 0, 20, [], 'Repair the boat and relight a dead beacon'))).toBe('Repair the boat and relight a dead beacon');
+  });
+});
+
+describe('Round A (Shore): the first night says what to do; mend 13', () => {
+  const night = (over: Record<string, unknown>) =>
+    goalWords({ chapter: 1, goal: { line: 'x', done: 1, of: 2 }, people: 3, producers: () => [], night: 0.4, glow: 1, spars: 5, blocks: 0, ...over } as never);
+  test('the spars on the sand, then the fire burning low, then a block to throw on', () => {
+    expect(night({})).toBe('Keep the fire in: tap a spar on the sand to throw it on');
+    expect(night({ glow: 0.6 })).toBe('The fire is burning low: tap a spar on the sand');
+    expect(night({ glow: 0.6, spars: 0, blocks: 2 })).toBe('The fire is burning low: tap it to throw a block on');
+    expect(night({ glow: 1, spars: 0, blocks: 2 })).toBe('Keep the fire in till morning');
+    // Before the night falls: the chapter's own goal; then the roof up, night coming.
+    expect(night({ night: 0, goal: { line: 'Get a roof up and a fire lit before dark', done: 0, of: 2 } })).toBe('Get a roof up and a fire lit before dark');
+    expect(night({ night: 0 })).toBe('The roof is up. Night is coming: see it through by the fire');
+    // Night and no roof yet: the roof first, unless the fire is low.
+    expect(night({ goal: { line: 'x', done: 0, of: 2 } })).toBe('Get a roof up by the fire before morning');
+    expect(night({ goal: { line: 'x', done: 0, of: 2 }, glow: 0.5 })).toBe('The fire is burning low: tap a spar on the sand');
+    // The morning come and still no roof.
+    expect(night({ night: 1, goal: { line: 'x', done: 0, of: 2 } })).toBe('Morning: get a roof up');
+  });
+  test('a chapter goal is shown only once it can be played in this build', async () => {
+    const { chapterPlayable } = await import('./words');
+    expect(chapterPlayable(2, { finds: false })).toBe(true);
+    expect(chapterPlayable(3, { finds: false })).toBe(false);
+    expect(chapterPlayable(3, { finds: true })).toBe(true);
+    expect(chapterPlayable(4, { finds: true })).toBe(false);
+    expect(chapterPlayable(4, { finds: true, ready: 4 })).toBe(true);
   });
 });

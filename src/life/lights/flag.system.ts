@@ -10,7 +10,7 @@
 //
 // Caps: people gathered 24 (12 on a phone, 6 at the rough levels); hats thrown, as many.
 
-import { inColumnBounds, key as keyAt, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, inColumnBounds, key as keyAt, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { compose, rotationZ, translation, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
@@ -227,10 +227,20 @@ function step(st: State, dt: number): void {
 const states = new WeakMap<LifeStage, State>();
 
 /** The flag's moment as the town plays it (tests). */
-export function flagOn(stage: LifeStage): { phase: string | null; people: number; hats: number; raised: number; bannerY: number | null } | null {
+export function flagOn(stage: LifeStage): {
+  phase: string | null;
+  people: number;
+  hats: number;
+  raised: number;
+  bannerY: number | null;
+  /** The flag being raised (Round A, mend 11: the view eases to it): its structure, column, level and the banner's top (world y). */
+  at: { sid: StructureId; x: number; z: number; level: number; top: number } | null;
+} | null {
   const st = states.get(stage);
   if (!st) return null;
-  return { phase: st.now?.phase ?? null, people: st.now?.people.length ?? 0, hats: st.pool.live, raised: st.raised, bannerY: null };
+  const c = st.now;
+  const at = c ? { sid: c.sid, x: keyX(c.cell) + 0.5, z: keyZ(c.cell) + 0.5, level: keyY(c.cell), top: keyY(c.cell) * CELL_H + bannerTop() } : null;
+  return { phase: c?.phase ?? null, people: c?.people.length ?? 0, hats: st.pool.live, raised: st.raised, bannerY: null, at };
 }
 
 export default defineSystem<State>({

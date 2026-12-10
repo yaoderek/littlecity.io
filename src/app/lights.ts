@@ -17,6 +17,9 @@
 // dressing, with the light mask; ticked every frame with the clock and the seconds played (`state.play`).
 
 import { hash } from '@/core/rand';
+import { partPhases } from '@/life/signals';
+import { TIME } from '@/style/time';
+import { SEASON } from '@/style/season';
 import { createEmpireJobs, type EmpireJobs, type JobsEmpire } from '@/empire/jobs';
 import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
@@ -146,6 +149,8 @@ export interface LightsRun {
   readonly lights: readonly Light[];
   /** The world or its plans changed: light it again, show the Empire, and save soon. */
   update(world: World, shape: ShapePlan): void;
+  /** Shore (Round A): the landing's fire was built up: its new great light takes the old one's place. */
+  fireFed(light: Light): void;
   /** The town's dressing arrived: the Empire sees it (what has been made, the almanac's buildings). */
   dressed(world: World, shape: ShapePlan, dressing: DressingPlan): void;
   /** Once a frame: the Empire's clock. `real`: seconds since the last frame (the seconds played). */
@@ -159,12 +164,18 @@ export interface LightsRun {
 /** Lights the empire, gates the player's edits by the light, and keeps it saved. */
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
-  const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
+  const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
+  // ── Shore (Round A, Build up the fire): the fire's reach is the rules' (its level is saved with them). ──
+  const fireReach = (): number => {
+    const r = (empire as Partial<Pick<Empire, 'fire'>>).fire?.reach;
+    return typeof r === 'number' && r > 0 ? r : FIRE_REACH;
+  };
+  const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: fireReach() }];
+  // ── end Shore ──
   let lights = lightsOf(world, shape, great);
   const field = maskOf(boot.plan.size, lights, boot.seen);
   setBuildGate((e) => mayBuild(field, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
-  const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
   let dressing: DressingPlan | null = null;
   /**
    * The rules never stop the game: a fault inside them is reported once (the console) and that call is
@@ -186,6 +197,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   let lastWrite = now();
   empire.on('changed', () => (changedSince = true));
   let current = world;
+  let currentShape = shape;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let takenOver = false;
   const tab = String(hash(now() | 0, 'tab', Math.floor(now() * 1000) % 1e9) >>> 0);
@@ -223,13 +235,27 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     empire,
     update(w, s) {
       current = w;
+      currentShape = s;
       lights = lightsOf(w, s, great);
       field.setLights(lights);
       guarded('look after an edit', () => empire.see(w, s, dressing, field));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
+    fireFed(light) {
+      // ── Shore (Round A): the fire's light, kept at the landing's own place under its own id. ──
+      const i = great.findIndex((l) => l.id === 'fire');
+      const next: Light = { ...light, id: 'fire', x: fire.x, z: fire.z, great: true };
+      if (i >= 0) great[i] = next;
+      else great.unshift(next);
+      lights = lightsOf(current, currentShape, great);
+      field.setLights(lights);
+      guarded('look after the fire', () => empire.see(current, currentShape, dressing, field));
+      if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
+      // ── end Shore ──
+    },
     dressed(w, s, d) {
       dressing = d;
+      currentShape = s;
       guarded('look at the dressing', () => empire.see(w, s, d, field));
     },
     frame(real) {
@@ -250,19 +276,35 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   };
 }
 
+// ── Shore (Round A, Derek 2026-12-09): the sky is never moved by the player ─────────────────────────
+// The day, the seasons and the weather run by themselves in every chapter (src/life/signals.ts). Nothing
+// here holds or glides them: the shell only sets where they start, and tells the Empire where they are.
+
+/** A new empire's first evening: this many seconds of afternoon before dusk begins. */
+export const FIRST_EVENING = 30;
+/** A new empire's year: late summer (0.6 of the way through it), so autumn's colours come within about ten minutes. */
+export const FIRST_YEAR = 0.25 + 0.6 * 0.25;
+
 /**
- * Chapter 1's sky (design 4: "landfall at dusk; a house and a fire; night passes"): dusk is held until the
- * first house stands, night is held through the Empire's first night (the town lights the fire as it
- * falls), then the sky glides on to dawn and, once there, the day runs on its own. An empire opened past
- * its first night runs as ever. `was`: what was asked last (null at first); `part`: the sky's part now.
+ * Where the sky starts: a new empire half a minute before dusk, late in summer; a saved one where its sky
+ * was (`state.sky`, kept by the shell); an old save without one in mid-morning of its year's second day.
  */
-export function skyFor(e: { readonly night: number }, was: SkyAsk | null, part: string): SkyAsk {
-  if (e.night <= 0) return 'dusk';
-  if (e.night < 1) return 'night';
-  if (was === 'night' || (was === 'dawn' && part !== 'dawn')) return 'dawn';
-  return 'run';
+export function skyStart(boot: Pick<LightsBoot, 'fresh' | 'state'>): { phase: number; year: number } {
+  const p = partPhases();
+  const loop = TIME.day + TIME.dusk + TIME.night + TIME.dawn;
+  if (boot.fresh) return { phase: p.dusk.start - FIRST_EVENING / loop, year: FIRST_YEAR };
+  const sky = boot.state.sky as { phase?: unknown; year?: unknown } | undefined;
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1;
+  if (sky && ok(sky.phase) && ok(sky.year)) return { phase: sky.phase, year: sky.year };
+  return { phase: p.day.start + (p.day.end - p.day.start) * 0.35, year: SEASON.start };
 }
-export type SkyAsk = 'dusk' | 'night' | 'dawn' | 'run';
+
+/** The part of the day at a phase of the loop, and how far through it (0–1): what the Empire is told each frame. */
+export function skyNow(phase: number): { part: 'day' | 'dusk' | 'night' | 'dawn'; progress: number } {
+  const p = partPhases();
+  const part = (['day', 'dusk', 'night', 'dawn'] as const).find((k) => phase < p[k].end) ?? 'dawn';
+  return { part, progress: Math.max(0, Math.min(1, (phase - p[part].start) / (p[part].end - p[part].start))) };
+}
 
 // ── Jobs owner (Stage 1): the mini-games over the empire being played ───────────────────────────────
 /**

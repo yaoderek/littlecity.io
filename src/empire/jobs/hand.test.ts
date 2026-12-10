@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Person } from '@/life/people/crowd';
-import { chooseHands, stepAside, type HandsNow, type Offer, type Placed } from './hand';
+import { chooseHands, offersOf, stepAside, type HandsNow, type Offer, type Placed } from './hand';
 
 const fisher = { x: 1, z: 1 } as unknown as Person;
 const at = (o: Offer, d: number): Placed => ({ o, x: 500 + d, y: 400, d });
@@ -53,5 +53,27 @@ describe('the hands step aside', () => {
 
   test('hides when there is no room above', () => {
     expect(stepAside(100, 30, 18, 20, [{ left: 0, right: 400, top: 0, bottom: 60 }])).toBeNull();
+  });
+});
+
+describe('mend 2: the settler fishing from the landing rocks has his hand', () => {
+  const rock = { x: 3, z: 3, heading: 0 };
+  test('offered over him (he is not one of the crowd), once, in place of the bare rock', () => {
+    const offers = offersOf({ people: [], shape: null, rock, rockFisher: { x: 3.5, y: 0.4, z: 3.6, fishing: true } });
+    expect(offers).toHaveLength(1);
+    expect(offers[0]!.settler).toBeDefined();
+    expect(offers[0]!.rock).toBe(rock);
+    expect([offers[0]!.x, offers[0]!.z]).toEqual([3.5, 3.6]);
+  });
+
+  test('a fisher off his rock, or none: only the bare rock, which shows no hand', () => {
+    expect(offersOf({ people: [], shape: null, rock, rockFisher: { x: 9, y: 0, z: 9, fishing: true } }).map((o) => o.settler)).toEqual([undefined]);
+    expect(offersOf({ people: [], shape: null, rock, rockFisher: null }).map((o) => o.settler)).toEqual([undefined]);
+  });
+
+  test('his hand shows from the first morning, as a person fishing does', () => {
+    const [o] = offersOf({ people: [], shape: null, rock, rockFisher: { x: 3.5, y: 0.4, z: 3.5, fishing: true } });
+    expect(chooseHands(now({ onScreen: [at(o!, 50), at(tree(4), 90)] })).map((p) => p.o.job)).toEqual(['fishing', 'felling']);
+    expect(chooseHands(now({ chapter: 1, onScreen: [at(o!, 50)] }))).toEqual([]);
   });
 });

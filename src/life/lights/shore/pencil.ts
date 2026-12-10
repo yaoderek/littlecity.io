@@ -1,0 +1,114 @@
+// Pencil on the ground (discovery-a proposal 8). Owner: Shore. Pure, but for the recipe's footprint (built
+// once per entry from the almanac's own recipe town) and a registry the interface reads.
+//
+// After each discovery the town marks ONE next building on the ground beside what was just built: a still
+// pencil outline of its footprint, its little picture over it (src/ui/lights/pencil.ts). Chosen: the first of
+// The town asks' suggestions (the cheapest the Blocks held can pay for). It fades by itself after five
+// minutes of play, or once that building is discovered. Built inside it within the five minutes, its prize is
+// half as much again: the rules' (asked of the Rules owner: `Empire.pencil`, docs/lights/requests/shore.md).
+
+import { keyX, keyZ, MAP_DEFAULT, setMapSize, SIZE_X } from '@/core/grid';
+import { EMPIRE_ENTRIES, ENTRIES, guideScenario } from '@/guide/entries';
+import type { LifeStage } from '@/life/api';
+import { buildScenario } from '@/scenario';
+
+/** Seconds of play an outline stays (and the prize bonus holds). */
+export const PENCIL_FOR = 300;
+/** The largest outline drawn, columns a side (a bigger recipe is drawn at this). */
+const MOST = 6;
+
+/** An outline on the ground: columns x0..x1, z0..z1 (inclusive), for an almanac entry. */
+export interface Pencil {
+  entry: string;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  /** The ground's height there (world units), for the outline and the picture. */
+  y: number;
+}
+
+const feet = new Map<string, { w: number; d: number } | null>();
+
+/** The footprint of an entry's recipe (columns wide and deep), from the almanac's own recipe town; null if none. */
+export function footprintOf(entry: string): { w: number; d: number } | null {
+  if (feet.has(entry)) return feet.get(entry)!;
+  const e = [...ENTRIES, ...EMPIRE_ENTRIES].find((x) => x.id === entry);
+  let out: { w: number; d: number } | null = null;
+  if (e) {
+    const was = SIZE_X;
+    try {
+      setMapSize(MAP_DEFAULT);
+      const world = buildScenario(guideScenario(e)).world;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const c of [...world.blocks.keys(), ...world.floors.keys()]) {
+        x0 = Math.min(x0, keyX(c));
+        x1 = Math.max(x1, keyX(c));
+        z0 = Math.min(z0, keyZ(c));
+        z1 = Math.max(z1, keyZ(c));
+      }
+      if (x1 >= x0) out = { w: Math.min(MOST, x1 - x0 + 1), d: Math.min(MOST, z1 - z0 + 1) };
+    } catch {
+      out = null;
+    } finally {
+      setMapSize(was);
+    }
+  }
+  feet.set(entry, out);
+  return out;
+}
+
+/**
+ * Where a w × d outline goes beside (x, z): the nearest rectangle (either way round) a column or more away,
+ * every column of it free to build on (`free`), on ground within one level (`height`). Null if none within 8.
+ */
+export function placeBeside(x: number, z: number, w: number, d: number, free: (x: number, z: number) => boolean, height: (x: number, z: number) => number): { x0: number; z0: number; x1: number; z1: number } | null {
+  let best: { x0: number; z0: number; x1: number; z1: number; s: number } | null = null;
+  for (const [a, b] of w === d ? [[w, d]] : [[w, d], [d, w]]) {
+    for (let r = 1; r <= 8; r++) {
+      for (let oz = -r - b + 1; oz <= r; oz++) {
+        for (let ox = -r - a + 1; ox <= r; ox++) {
+          const x0 = x + ox, z0 = z + oz, x1 = x0 + a - 1, z1 = z0 + b - 1;
+          // Not on the building itself, and on the ring r away.
+          if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;
+          const gap = Math.max(x0 - x, x - x1, z0 - z, z - z1);
+          if (gap !== r) continue;
+          let ok = true, lo = Infinity, hi = -Infinity;
+          for (let cz = z0; cz <= z1 && ok; cz++)
+            for (let cx = x0; cx <= x1 && ok; cx++) {
+              if (!free(cx, cz)) ok = false;
+              const h = height(cx, cz);
+              lo = Math.min(lo, h);
+              hi = Math.max(hi, h);
+            }
+          if (!ok || hi - lo > 1) continue;
+          const s = r * 10 + Math.hypot(x0 + a / 2 - x, z0 + b / 2 - z);
+          if (!best || s < best.s) best = { x0, z0, x1, z1, s };
+        }
+      }
+      if (best) break;
+    }
+  }
+  const b = best as { x0: number; z0: number; x1: number; z1: number } | null;
+  return b ? { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 } : null;
+}
+
+/** How strongly the outline is drawn `age` seconds of play after it was made: in over a second, out over the last ten. */
+export function pencilStrength(age: number): number {
+  if (age < 0 || age >= PENCIL_FOR) return 0;
+  return Math.min(1, age / 1, (PENCIL_FOR - age) / 10);
+}
+
+// ── where the interface reads it ────────────────────────────────────────
+
+const shown = new WeakMap<LifeStage, () => (Pencil & { strength: number }) | null>();
+
+export function setPencilSource(stage: LifeStage, at: (() => (Pencil & { strength: number }) | null) | null): void {
+  if (at) shown.set(stage, at);
+  else shown.delete(stage);
+}
+
+/** The outline on the ground now (with how strongly it is drawn), or null. */
+export function pencilOn(stage: LifeStage): (Pencil & { strength: number }) | null {
+  return shown.get(stage)?.() ?? null;
+}

@@ -1,8 +1,9 @@
 // The hand buttons (design 9): a small hand over someone doing work the player can take over, or over a
 // thing that offers it; tapping it starts that job from their own eyes. Owner: Jobs.
 //
-//   fishing   over anybody fishing (a pier's fisher, the settler on the rocks at the landing), and over
-//             the rocks at the landing themselves while nobody fishes there (./rocks.ts)
+//   fishing   over anybody fishing (a pier's fisher, the landing's own settler on its rocks: Round A mend 2,
+//             src/life/lights/shore/fisher.ts), and over the rocks at the landing themselves while nobody
+//             fishes there (./rocks.ts)
 //   felling   over any tree inside the player's light that is standing (not felled and growing back)
 //
 // An invitation, not clutter (art-1 fix 4): a small paper bubble in the game's ink with a hand in it, its
@@ -18,6 +19,7 @@ import type { Person } from '@/life/people/crowd';
 import { crowdOf } from '@/life/doors/table';
 import type { TownView } from '@/render/api';
 import type { ShapePlan } from '@/resolve/plan';
+import { rockFisherOf, type RockFisher } from '@/life/lights/shore/fisher';
 import { flatStart } from '@/render/sea/plan';
 import { el } from './dom';
 import type { Felled } from './felled';
@@ -42,7 +44,7 @@ const AT_ROCK = 2;
 
 /** An open hand, drawn in the game's line. */
 /** A paper bubble with its tail down, an open hand in it: all in the game's ink (the town's request bubbles' look). */
-const HAND_SVG =
+export const HAND_SVG =
   `<svg viewBox="0 0 24 26" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">` +
   `<path class="lc-job-hand-paper" d="M7 2.2h10.2c3 0 4.8 1.9 4.8 4.8v6.4c0 2.9-1.8 4.8-4.8 4.8h-2.6L12 23.6l-2.4-5.4H7c-3 0-4.8-1.9-4.8-4.8V7c0-2.9 1.8-4.8 4.8-4.8z" stroke="currentColor" stroke-width="1.5"/>` +
   `<g transform="translate(5.3 3.4) scale(0.56)" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 13V5.6a1.4 1.4 0 0 1 2.8 0V11"/><path d="M10.8 10.6V4.2a1.4 1.4 0 0 1 2.8 0v6.6"/><path d="M13.6 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.4"/><path d="M16.4 11.6V8.2a1.4 1.4 0 0 1 2.8 0v5.6c0 4-2.6 6.8-6.4 6.8h-.6c-2.2 0-3.6-.9-4.9-2.6l-2.7-3.7a1.4 1.4 0 0 1 2.1-1.8L8 13.4"/></g></svg>`;
@@ -84,6 +86,8 @@ export interface Offer {
   rock?: ShoreRock;
   /** A tree worth felling (not a bush: it pays). */
   worth?: boolean;
+  /** The landing's own settler fishing from the rocks (not one of the crowd's people): his hand follows him. */
+  settler?: RockFisher;
   x: number;
   y: number;
   z: number;
@@ -97,6 +101,8 @@ export function offersOf(o: {
   rock?: ShoreRock | null;
   felled?: Felled | null;
   groundAt?: (x: number, z: number) => number;
+  /** The landing's settler fishing from its rocks (src/life/lights/shore/fisher.ts), or null. */
+  rockFisher?: RockFisher | null;
 }): Offer[] {
   const out: Offer[] = [];
   const lit = (x: number, z: number): boolean => !o.clear || o.clear(Math.floor(x), Math.floor(z));
@@ -106,6 +112,12 @@ export function offersOf(o: {
     const atRock = o.rock && Math.hypot(p.x - (o.rock.x + 0.5), p.z - (o.rock.z + 0.5)) <= AT_ROCK ? o.rock : undefined;
     out.push({ job: 'fishing', person: p, ...(atRock ? { rock: atRock } : {}), x: p.x, y: p.y, z: p.z });
     if (atRock) rockTaken = true;
+  }
+  // (Mend 2: the landing's own settler on the rocks is not one of the crowd's people; his hand is offered too.)
+  const f = o.rockFisher;
+  if (o.rock && !rockTaken && f && Math.hypot(f.x - (o.rock.x + 0.5), f.z - (o.rock.z + 0.5)) <= AT_ROCK && lit(f.x, f.z)) {
+    out.push({ job: 'fishing', person: null, rock: o.rock, settler: f, x: f.x, y: f.y, z: f.z });
+    rockTaken = true;
   }
   if (o.rock && !rockTaken && lit(o.rock.x, o.rock.z)) {
     const x = o.rock.x + 0.5, z = o.rock.z + 0.5;
@@ -152,7 +164,7 @@ export function chooseHands(n: HandsNow): Placed[] {
   if (n.away || (n.chapter !== undefined && n.chapter < 2) || n.zoom < n.mapZoom) return [];
   const near = [...n.onScreen].sort((a, b) => a.d - b.d);
   const out: Placed[] = [];
-  const fisher = near.find((p) => p.o.job === 'fishing' && p.o.person !== null);
+  const fisher = near.find((p) => p.o.job === 'fishing' && (p.o.person !== null || p.o.settler !== undefined));
   if (fisher) out.push(fisher);
   const trees = near.filter((p) => p.o.job === 'felling' && p.o.worth !== false);
   const best = trees[0];
@@ -242,7 +254,7 @@ export function createHandButtons(host: HandsHost): HandButtons {
   let tick = 0;
   let shown: Offer[] = [];
   let keep: Offer | null = null;
-  const all = (): Offer[] => offersOf({ people: crowdOf(host.view.stage)?.people ?? [], shape: host.shape(), clear: host.clear, rock: host.rock?.() ?? null, felled: host.felled?.() ?? null, groundAt });
+  const all = (): Offer[] => offersOf({ people: crowdOf(host.view.stage)?.people ?? [], shape: host.shape(), clear: host.clear, rock: host.rock?.() ?? null, felled: host.felled?.() ?? null, groundAt, rockFisher: rockFisherOf(host.view.stage) });
   const hideAll = (): void => {
     for (const s of buttons) {
       s.b.hidden = true;
@@ -270,8 +282,16 @@ export function createHandButtons(host: HandsHost): HandButtons {
           o.x = o.person.x;
           o.y = o.person.y;
           o.z = o.person.z;
+        } else if (o.settler) {
+          // The landing's fisher: still on his rock with his line out (else his hand goes until he is back).
+          const f = rockFisherOf(host.view.stage);
+          if (!f) continue;
+          o.settler = f;
+          o.x = f.x;
+          o.y = f.y;
+          o.z = f.z;
         }
-        const [x, y] = host.view.worldToScreen([o.x, o.y + (o.person ? ABOVE : 0), o.z]);
+        const [x, y] = host.view.worldToScreen([o.x, o.y + (o.person || o.settler ? ABOVE : 0), o.z]);
         if (x > 8 && y > 40 && x < w - 8 && y < h - 8) onScreen.push({ o, x, y, d: Math.hypot(x - w / 2, y - h / 2) });
       }
       const placed = chooseHands({ onScreen, chapter: e?.chapter, zoom, mapZoom, away, keep });
@@ -287,7 +307,7 @@ export function createHandButtons(host: HandsHost): HandButtons {
         if (y === null) continue;
         n++;
         boxes.push({ left: p.x - size / 2, right: p.x + size / 2, top: y - tall, bottom: y });
-        if (s.offer?.person !== p.o.person || s.offer?.job !== p.o.job || s.offer?.cell !== p.o.cell) {
+        if (s.offer?.person !== p.o.person || s.offer?.job !== p.o.job || s.offer?.cell !== p.o.cell || !s.offer?.settler !== !p.o.settler) {
           const label = p.o.job === 'felling' ? t('Fell this tree yourself') : t('Fish from here yourself');
           s.b.setAttribute('aria-label', label);
           s.b.title = label;
