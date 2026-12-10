@@ -115,7 +115,8 @@ export function bridgeScene(st: Stage, town: (st: Stage) => unknown): { spot: Br
     for (const [x, z] of [[mid[0] + uz, mid[1] - ux], [mid[0] + ux, mid[1] + uz]] as Col[]) {
       const was = st.b.world;
       try {
-        st.b.put('tree', x, z);
+        // (The builder's own terrain is the generated one: the tree goes on the raised ground's top.)
+        st.b.block('tree', x, heightAt(st, x, z), z);
       } catch {
         st.b.world = was;
       }

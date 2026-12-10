@@ -73,6 +73,8 @@ describe('ready=bridge', () => {
     const o = open('bridge');
     const islet = isletOf(o);
     expect(islet.length, 'the islet was raised').toBe(5);
+    const tree = (x: number, z: number): boolean => o.world().blocks.get(key(x, 1, z))?.kind === 'tree';
+    expect(islet.filter(([x, z]) => tree(x, z)), 'two trees on it').toHaveLength(2);
     expect(islet.every(([x, z]) => !o.run.landClear(x, z)), 'under the cloud').toBe(true);
     expect(o.e.gold).toBe(300);
     expect(o.e.blocks).toBe(20);
@@ -123,7 +125,7 @@ describe('ready=bridge', () => {
     // Laid again, a house built on the islet, and taken up once more: the house keeps its own light (any house
     // within 45 of a great light does), so the land round it stays the player's; it is cut off on foot.
     for (const [x, z] of span) expect(o.edit(arch(x, z))).toBe(true);
-    const [hx, hz] = near[0]!;
+    const [hx, hz] = near.find(([x, z]) => !tree(x, z)) ?? islet.find(([x, z]) => !tree(x, z))!;
     expect(o.edit({ type: 'placeBlock', cell: key(hx, o.height(hx, hz), hz), kind: 'house', color: 'auto', from: null })).toBe(true);
     for (const [x, z] of [...span].reverse()) expect(o.edit(erase(x, z))).toBe(true);
     expect(o.run.landClear(hx, hz), 'the house on the islet keeps its light').toBe(true);

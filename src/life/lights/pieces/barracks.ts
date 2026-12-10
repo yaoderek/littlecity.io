@@ -2,7 +2,7 @@
 // are (from the shape plan, the role R-K04 gave and its yard, src/rules/roles/barracks.lib.ts), and where each man
 // of a squad stands at a moment of the drill. ./barracks.system.ts walks and draws them.
 //
-// The drill: the squad in two ranks along the house, facing it; then right face, a few paces along the yard in
+// The drill: the squad in two ranks along the house (one, when four or fewer drill), facing it; then right face, a few paces along the yard in
 // step, halt, about turn, back past the middle to the far end, halt, about turn, back to the middle, left face,
 // and stand. Over and over, a round about every half minute. Nobody turns on the spot in a jump: every turn
 // takes a moment, and everybody steps off together (one stride for the squad).
@@ -81,9 +81,13 @@ export const DRILL_PACE = 0.55;
 /** Seconds standing to attention, turning, halting. */
 const STAND = 4, TURN = 0.45, HALT = 0.6, ABOUT = 0.6;
 
-/** Where man `i` of `n` stands in the ranks (two ranks, the front nearer the house): along u and out along v from the middle. */
+/** Men in a rank: four or fewer stand in one, more in two. */
+const perRank = (n: number): number => (n <= 4 ? n : Math.ceil(n / 2));
+
+/** Where man `i` of `n` stands in the ranks (two ranks, the front nearer the house; one of four or fewer): along u and out along v from the middle. */
 export function rankSlot(i: number, n: number): { along: number; out: number } {
-  const per = Math.ceil(n / 2);
+  if (n <= 4) return { along: (i - (n - 1) / 2) * FILE, out: 0 };
+  const per = perRank(n);
   const rank = i < per ? 0 : 1;
   const k = rank === 0 ? i : i - per;
   const inRank = rank === 0 ? per : n - per;
@@ -92,7 +96,7 @@ export function rankSlot(i: number, n: number): { along: number; out: number } {
 
 /** How far the squad marches each way from the middle, for a drill ground of `length` squares and `n` men. */
 export function reachOf(length: number, n: number): number {
-  const per = Math.ceil(n / 2);
+  const per = perRank(n);
   return Math.max(0, (length - (per - 1) * FILE) / 2 - 0.45);
 }
 
