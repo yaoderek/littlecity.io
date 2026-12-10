@@ -96,3 +96,9 @@ or `tick()` still stops the frame loop (no guard in the shell); the key hints at
 words at night.
 
 **Derek pinged for Gate 1 (2026-12-09, about 18:40)** on `:5198` (`/?empire=new&seed=7`), trunk at 5bbe264a (a guard added so a fault inside the rules can never stop the game). The art director is scoring Stage 1 in parallel (`docs/lights/art-1.md`). Known before he plays: the opening's wreck and settlers are small; dusk reads like day; fishing and felling, away earnings, the flag ceremony and a discovery's name were not seen in the join's smoke run; no sound has been heard by any agent.
+
+**Art director on Stage 1 (`docs/lights/art-1.md`): redo, five lines below 4.** Two fixers ran and are merged (trunk 31ff1ff8; typecheck and lint clean; 452 tests in ui, app, empire, the town and translations pass):
+- Town: the wreck reads as a boat aground with a closer opening view; a real dusk and a five-second nightfall with the fire lit; flying coins and cards keep their colour; homes lit at night; the fire's smoke; "Discovered!" on a paper tag. A house's heavy frame is down from about 80 ms to about 35 ms (target 20). Open: a 160 ms freeze on the page's first click (the browser starting audio); trees under the mist still sway.
+- Interface and hands: at most two small ink hands, none before morning or on the map; a glide into and out of the mini-games; special pieces at the end of Build with prices under them; The town asks as one small card; a goal line that keeps up; nothing of the tray on the map; the phone layout. Open: the axe is still a dark block; fishing on seed 7 looks down a channel; hands do not hide during the flag ceremony.
+
+Gate 1 still waits on Derek. The preview on `:5198` stopped at its two-hour limit.
