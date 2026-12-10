@@ -18,7 +18,7 @@ import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { packRuin } from '@/world/damage';
 import type { Edit } from '@/core/world';
-import type { TownBuilder } from '@/scenario/builder';
+import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type Find, type Town } from '../lights-api';
 import { ENTRIES } from '@/guide/entries';
 import { recipeOf } from './discover';
@@ -60,6 +60,8 @@ export const SPAR_EVERY = 20;
 const SIM_FIRE = { x: 12, z: 12 };
 /** Gold the model keeps when building up the fire (the stall and blocks come first). */
 export const FIRE_KEPT = 40;
+/** A cog's price (the model lays one down as soon as it can). */
+const SHIPS_PRICE_COG = 600;
 /** Gold the model player keeps back when buying blocks. */
 export const GOLD_KEPT = 10;
 
@@ -72,8 +74,9 @@ export const PLAYERS: Record<PlayerKind, { sitting: number; gap: number }> = {
 
 /** The model player's build order, laid out by the seed (where the town stands on the clearing). */
 function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
-  const ox = 8 + (variant % 4) * 4;
-  const oz = 8 + (Math.floor(variant / 4) % 3) * 4;
+  const v = variant % 100;
+  const ox = 8 + (v % 4) * 4;
+  const oz = 8 + (Math.floor(v / 4) % 3) * 4;
   // Compact (10 by 12 columns): it must fit the landing's lit cove (a fire of reach 10) as it grows.
   const steps: ((b: TownBuilder) => void)[] = [
     (b) => void b.house(ox, oz, { w: 2, d: 2 }), // the first roof: 4 blocks, 2 people
@@ -92,6 +95,44 @@ function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
     (b) => void b.house(ox + 7, oz, { w: 2, d: 2, floors: 2 }), // 8 blocks, 4 people: homes for twelve
     (b) => void b.put('flag', ox + 1, oz + 2), // the flag
   ];
+  // Chapter 5 (variants of 100 and more: the sea to the south, from z = 36): homes for eighty, green and fun
+  // and pride and walls for their happiness, and a shipyard.
+  if (variant >= 100) {
+    const row = (z: number, from: number) => (b: TownBuilder) => {
+      for (let i = from; i < from + 3; i++) b.house(4 + i * 4, z, { w: 2, d: 2, floors: 2, color: i % 8 });
+    };
+    steps.push(
+      (b) => {
+        // A second stall by the orchard, and a lane paved from the orchard to it: the first handcart.
+        b.path(ox, oz + 7, ox + 8, oz + 7);
+        b.put('stall', ox + 7, oz + 6);
+      },
+      row(22, 0),
+      row(22, 3),
+      (b) => {
+        for (let x = 4; x <= 39; x += 2) b.put('tree', x, 25);
+      },
+      (b) => {
+        // The shipyard: a warehouse, a lane to the shore, docks three wide and six long.
+        b.house(21, 32, { w: 3, d: 2, floors: 2, color: 7 });
+        b.path(19, 34, 29, 34);
+        for (let x = 24; x <= 26; x++) for (let z = 36; z <= 41; z++) b.block('dock', x, 0, z);
+      },
+      row(22, 6),
+      (b) => {
+        // Kickabout greens for the new rows (each serves the 20 nearest).
+        for (const x of [4, 9, 14]) {
+          b.floor('field', x, 30, x + 2, 30);
+          b.floor('field', x, 31, x, 32);
+        }
+      },
+      row(27, 0),
+      row(27, 3),
+      (b) => void b.house(30, 30, { w: 3, color: 5 }).tower(33, 30, { floors: 4 }), // a chapel
+      row(27, 6),
+      (b) => void b.fenceAround(36, 30, 42, 33, 'wall'),
+    );
+  }
   return steps;
 }
 
@@ -102,10 +143,17 @@ function townOf(variant: number, mask: number): ReturnType<typeof town> {
   let t = towns.get(k);
   if (!t) {
     const order = buildOrder(variant);
-    towns.set(k, (t = town((b) => order.forEach((f, i) => mask & (1 << i) && f(b)), variant + 1)));
+    towns.set(k, (t = town((b) => order.forEach((f, i) => mask & (1 << i) && f(b)), (variant % 100) + 1, terrainOf(variant))));
   }
   return t;
 }
+/** The ground: the plain flat island, or (chapter 5's variants) with the sea to the south from z = 36, for a shipyard. */
+function terrainOf(variant: number): 'flat' | ((t: TerrainBuilder) => void) {
+  return variant >= 100 ? (t) => void t.flat(1).water(4, 36, 43, 43) : 'flat';
+}
+/** The chapter a step of the build order waits for (chapter 5's steps). */
+const stepChapter = (i: number): number => (i >= 8 ? 5 : 0);
+
 /** The town of `mask` with its first house burnt out (a raid's work). */
 const burntTowns = new Map<string, ReturnType<typeof town>>();
 function ruinedTownOf(variant: number, mask: number): ReturnType<typeof town> {
@@ -113,12 +161,12 @@ function ruinedTownOf(variant: number, mask: number): ReturnType<typeof town> {
   let t = burntTowns.get(k);
   if (!t) {
     const order = buildOrder(variant);
-    const ox = 8 + (variant % 4) * 4;
-    const oz = 8 + (Math.floor(variant / 4) % 3) * 4;
+    const ox = 8 + ((variant % 100) % 4) * 4;
+    const oz = 8 + (Math.floor((variant % 100) / 4) % 3) * 4;
     t = town((b) => {
       order.forEach((f, i) => mask & (1 << i) && f(b));
       for (let dx = 0; dx < 2; dx++) for (let dz = 0; dz < 2; dz++) b.edit({ type: 'setRuin', cell: key(ox + dx, 1, oz + dz), ruin: packRuin({ stage: 3, cause: 'fire' }) });
-    }, variant + 1);
+    }, (variant % 100) + 1, terrainOf(variant));
     burntTowns.set(k, t);
   }
   return t;
@@ -184,6 +232,16 @@ export interface SimResult {
   dealAt: number | null;
   raidAt: number | null;
   ch4At: number | null;
+  /** Chapter 5 (with `upTo` 5): minutes of play at each milestone; an 8-hour return at chapter 5's start: its gold, and the chapter after it. */
+  links0At: number | null;
+  cartAt: number | null;
+  yardAt: number | null;
+  launchAt: number | null;
+  routeAt: number | null;
+  people80At: number | null;
+  ch5At: number | null;
+  away8: number;
+  away8Chapter: number;
   /** The steps in the order they were built. */
   order: number[];
   /** The first fifteen minutes: how many of them had something done in them; when the stall was bought, the first spar fed, the fire first built up; spars fed. */
@@ -207,9 +265,10 @@ export interface SimResult {
  * trading with the first town each call, a raid on a town without a cannon burning its first house, mended. `log`, if given, gets a line
  * for each thing the player did (for reading a run).
  */
-export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: string[], upTo: 2 | 3 | 4 = 2): SimResult {
+export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: string[], upTo: 2 | 3 | 4 | 5 = 2): SimResult {
   const chapter3 = upTo >= 3;
-  const variant = seed % 12;
+  // Chapter 5 is played on its own ground (the sea to the south) with four layouts.
+  const variant = upTo >= 5 ? 100 + (seed % 4) : seed % 12;
   const steps = buildOrder(variant).length;
   const player = PLAYERS[kind];
   let now = 1_000_000;
@@ -287,12 +346,21 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
 
   lookUp();
     e.tick(now, play);
-  const done = () => (upTo === 4 ? ch4At !== null : chapter3 ? lighthouseAt !== null : flag !== null);
+  const done = () => (upTo === 5 ? ch5At !== null : upTo === 4 ? ch4At !== null : chapter3 ? lighthouseAt !== null : flag !== null);
   // Chapter 4: the trader, crates being carried, the raid under way, the mend owed.
   let traderAt: number | null = null;
   let dealAt: number | null = null;
   let raidAt: number | null = null;
   let ch4At: number | null = null;
+  // Chapter 5: the first link at work, the first handcart, the shipyard, the first ship launched, the first route, 80 people, chapter 5 done.
+  let links0At: number | null = null;
+  let cartAt: number | null = null;
+  let yardAt: number | null = null;
+  let launchAt: number | null = null;
+  let routeAt: number | null = null;
+  let people80At: number | null = null;
+  let ch5At: number | null = null;
+  let ch5Snap: { snap: unknown; now: number; built: number } | null = null;
   let crates: { id: number; last: number; at: number }[] = [];
   let raidOn: { id: number; endsAt: number } | null = null;
   let mendOwed = false;
@@ -359,9 +427,24 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       if (upTo === 3) break;
     }
     if (upTo >= 4 && e.chapter >= 4) {
-      if (e.chapter >= 5) {
+      if (e.chapter >= 5 && ch4At === null) {
         ch4At = play / 60;
         say('chapter 4 done');
+        if (upTo === 4) break;
+        ch5Snap = { snap: JSON.parse(JSON.stringify(e.snapshot())) as unknown, now, built };
+      }
+      // Chapter 5's milestones.
+      if (upTo >= 5) {
+        if (links0At === null && e.links().length > 0) links0At = play / 60;
+        if (cartAt === null && e.links().some((l) => l.cart)) cartAt = play / 60;
+        if (yardAt === null && e.yards().length > 0) yardAt = play / 60;
+        if (launchAt === null && e.ships().some((x) => x.state !== 'building')) launchAt = play / 60;
+        if (routeAt === null && e.ships().some((x) => x.state === 'route')) routeAt = play / 60;
+        if (people80At === null && e.people >= 80) people80At = play / 60;
+      }
+      if (e.chapter >= 6) {
+        ch5At = play / 60;
+        say('chapter 5 done');
         break;
       }
       e.touched(play); // the model is at the game all through its sittings
@@ -460,10 +543,24 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         startJob('felling');
         continue;
       }
-      startJob('fishing'); // trading, saving, a load of fish for the trader
-      continue;
+      if (!(upTo >= 5 && e.chapter >= 5)) {
+        startJob('fishing'); // trading, saving, a load of fish for the trader
+        continue;
+      }
+      // Chapter 5: a cog on the slip as soon as there is a shipyard and the gold; once launched, a route.
+      const yard = e.yards()[0];
+      if (yard && e.ships().length === 0 && e.gold >= SHIPS_PRICE_COG + GOLD_KEPT && e.buildShip(yard.key, 'cog')) {
+        say('a cog on the slip');
+        continue;
+      }
+      const idle = e.ships().find((x) => x.state === 'idle');
+      const friend = e.towns().find((t) => t.stance === 'friendly');
+      if (idle && friend && e.sendTrader(idle.id, friend.id)) {
+        say('a cog on her route');
+        continue;
+      }
     }
-    if (e.chapter >= 3 && chapter3) {
+    if (e.chapter >= 3 && chapter3 && !(upTo >= 5 && e.chapter >= 5)) {
       if (!e.boat.repaired) {
         if (e.repairBoat()) {
           boatAt = play / 60;
@@ -527,7 +624,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     let lack: { why: 'blocks' | 'gold'; edits: Edit[] } | null = null;
     let did = false;
     for (let i = 0; i < steps && !did; i++) {
-      if (built & (1 << i)) continue;
+      if (built & (1 << i) || stepChapter(i) > e.chapter) continue;
       const step = stepOf(variant, built, i);
       if (step.special) {
         const tray = e.specials().find((x) => x.piece === step.special);
@@ -568,6 +665,19 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     } else if (lack?.why === 'gold') startJob('fishing');
     else startJob('fishing', true); // all built, or the rest not yet on the tray: passing the time
   }
+  // Coming back after 8 hours at chapter 5's start: what it buys, and whether it finishes the chapter (it must not).
+  let away8 = 0;
+  let away8Chapter = 0;
+  if (ch5Snap) {
+    const back = createEmpire(seed, ch5Snap.snap, ch5Snap.now + 8 * 3600_000);
+    back.on('away', (p) => (away8 = p.gold));
+    const t5 = townOf(variant, ch5Snap.built);
+    back.setTowns(SIM_TOWNS);
+    back.see(t5.world, t5.shape, t5.dressing, null);
+    back.tick(ch5Snap.now + 8 * 3600_000, 0);
+    back.tick(ch5Snap.now + 8 * 3600_000 + 1000, 1);
+    away8Chapter = back.chapter;
+  }
   // At the flag: an hour away against five minutes of active play.
   let awayHour = 0;
   let activeFive = 0;
@@ -592,13 +702,13 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, sparAt, fireAt, sparsFed, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, order, longestIdle, unmakeable, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, sparAt, fireAt, sparsFed, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, links0At, cartAt, yardAt, launchAt, routeAt, people80At, ch5At, away8, away8Chapter, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
 /** Every kind of player on `seeds` seeds, through chapter `upTo`'s end (2: the flag). */
-export function simulateAll(seeds = 20, upTo: 2 | 3 | 4 = 2): SimResult[] {
+export function simulateAll(seeds = 20, upTo: 2 | 3 | 4 | 5 = 2): SimResult[] {
   const out: SimResult[] = [];
-  for (const kind of Object.keys(PLAYERS) as PlayerKind[]) for (let s = 1; s <= seeds; s++) out.push(simulate(s, kind, upTo === 2 ? 60 : 120, undefined, upTo));
+  for (const kind of Object.keys(PLAYERS) as PlayerKind[]) for (let s = 1; s <= seeds; s++) out.push(simulate(s, kind, upTo === 2 ? 60 : upTo === 5 ? 200 : 120, undefined, upTo));
   return out;
 }
 

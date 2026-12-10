@@ -79,7 +79,9 @@ export const RATE: Record<ProducerKind, number> = {
   quay: 0.36,
   port: 0.72,
   fisher: 0, // a rock fisher earns through the stall it feeds (fish, +0.12/s: FISHER_LINK), not by itself
-  route: 0.5, // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
+  route: 0.5,
+  sawpit: 0, // blocks, not gold (SAWPIT)
+  quarry: 0, // blocks, not gold (QUARRY) // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
 };
 
 /**
@@ -90,9 +92,17 @@ export const RATE: Record<ProducerKind, number> = {
 export const GOOD_VALUE = { grain: 1, flour: 1.5, loaves: 4, fish: 2, apples: 1.5, wool: 1.5, herbs: 1.5, honey: 1.5, ship: 3 } as const;
 /** Gold per second one chain unit adds to the building it reaches: loaves at a stall nearly double it (4 × 0.06 = 0.24 on 0.3). */
 export const CHAIN_UNIT = 0.06;
-/** A link is worth its full bonus within this many steps' walk (design 7.2)… */
+/**
+ * Chains by carrying (Stage 4, "Sacks at the door"): a source makes a load every 40 s; one carrier's round
+ * trip is 2 × steps ÷ 0.8 + 6 s; a walk that is path or plaza all the way goes by handcart, three loads a trip;
+ * a link's share is loads carried over loads made, at most 1: full to 12 steps on foot (as before), 0.6 at 24,
+ * 0.38 at 40; by handcart full to about 45. A seller sells a load every 30 s; more than that waits at its counter.
+ * Takers are looked for out to 60 steps.
+ */
+export const CARRY = { loadEvery: 40, speed: 0.8, turn: 6, cartLoads: 3, sellEvery: 30, reach: 60, stack: 6 } as const;
+/** (Kept for the tests and the first build's words: the walk within which a link on foot is full.) */
 export const LINK_FULL = 12;
-/** …falling to nothing at this many. */
+/** A walk past which a link on foot carries less than two fifths of what is made. */
 export const LINK_NONE = 40;
 /** A source feeds at most this many takers, nearest first (as the bread chain sells in three places). */
 export const LINK_TAKERS = 3;
@@ -141,6 +151,8 @@ export const BOAT_EVERY = 50;
 export const BOAT_MAX = 4;
 /** Round A, proposal 7(a): a boat's sail shows this many seconds before she lands (and she lands within the light). */
 export const BOAT_SIGHTED = 12;
+/** Past the first twelve, the time between boats grows by one BOAT_EVERY for every this many people more (Stage 4). */
+export const BOAT_GROWTH = 11;
 /** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
@@ -312,6 +324,27 @@ export const BIG = {
 
 /** Pencil on the ground (Round A, proposal 8): the pencilled building made within 300 s of play, within 3 columns of the pencil: its prize ×1.5 (rounded up). */
 export const PENCIL = { within: 300, reach: 3, bonus: 1.5 } as const;
+
+/** Chapter 5's goal (design 4): 80 people, happiness 60, a shipyard, a ship launched. */
+export const CH5 = { people: 80, happiness: 60 } as const;
+
+/**
+ * The shipyard (design 12; Stage 4): what a slip builds, its price in gold, minutes on the slip (clock time, also
+ * while away) and the slipway it needs. A skiff for scouting; a cog for trade (six slipways); a galleon (eight).
+ */
+export const SHIPS = {
+  skiff: { price: 150, minutes: 2, slip: 0, trades: false },
+  cog: { price: 600, minutes: 4, slip: 6, trades: true },
+  galleon: { price: 2500, minutes: 12, slip: 8, trades: true },
+} as const;
+export const SHIP_KINDS = ['skiff', 'cog', 'galleon'] as const;
+/** A ship on a route to a friendly town: about two good stalls (1.2 gold/s) at standing 50, growing with standing (2.4 at 100). */
+export const SHIP_ROUTE = { rate: 1.2 } as const;
+/** A staffed sawpit or quarry cuts a block every 60 s of play: they matter, but never replace discovery and trade. */
+export const BLOCK_WORKS = { every: 60 } as const;
+
+/** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
+export const FLAG_TOWN = { apart: 40 } as const;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;

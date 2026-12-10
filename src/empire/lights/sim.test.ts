@@ -87,3 +87,37 @@ describe('pacing, chapter 4', () => {
     for (const r of ch4) expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
   });
 });
+
+describe('pacing, chapter 5', () => {
+  let ch5: SimResult[] = [];
+  beforeAll(() => {
+    ch5 = simulateAll(20, 5);
+  }, 900_000);
+
+  test('chapter 5 takes 40 to 70 minutes of play; the shipyard, a ship launched, a route and 80 people on the way', () => {
+    for (const r of ch5) {
+      const who = `${r.kind} seed ${r.seed}`;
+      expect(r.ch5At, who).not.toBeNull();
+      expect(r.ch5At! - r.ch4At!, who).toBeGreaterThanOrEqual(40);
+      expect(r.ch5At! - r.ch4At!, who).toBeLessThanOrEqual(70);
+      expect(r.yardAt, who).not.toBeNull();
+      expect(r.launchAt!, who).toBeLessThanOrEqual(r.ch5At!);
+      expect(r.routeAt, who).not.toBeNull();
+      expect(r.cartAt, who).not.toBeNull();
+    }
+  });
+
+  test('never stuck, never only waiting', () => {
+    for (const r of ch5) {
+      expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
+      expect(r.longestIdle, `${r.kind} seed ${r.seed}`).toBeLessThanOrEqual(30);
+    }
+  });
+
+  test('coming back after 8 hours is worth it and does not finish the chapter by itself', () => {
+    for (const r of ch5) {
+      expect(r.away8, `${r.kind} seed ${r.seed}`).toBeGreaterThan(5000);
+      expect(r.away8Chapter, `${r.kind} seed ${r.seed}`).toBe(5);
+    }
+  });
+});
