@@ -37,7 +37,7 @@
   names and cards only, not from 3D bubbles). The axe's shape (report fix 6) is unchanged. Opening zoom and the
   wreck are the town fixer's; `main.ts` homeCamera's phone line was changed here, so expect a small merge there.
 
-**Done** (rules merged at `09a42acb`, the first cut)
+**Done, the first cut** (rules merged at `09a42acb`; where the art-1 fix pass above says otherwise, it holds)
 1. Wiring (`src/app/lights.ts`, `src/app/main.ts`): `createEmpire(seed, state.empire, now)`; `see` after
    every edit (from the game's `changed`, so the next `allows` knows of it) and at every dressing, with
    the light field; `tick(now, play)` every frame (`state.play`, seconds played, kept); `snapshot()` saved
