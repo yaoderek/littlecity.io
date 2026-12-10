@@ -52,7 +52,7 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
-import { bootLights, runLights, skyNow, skyStart, startLightsJobs, type LightsBoot, type LightsRun } from './lights';
+import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
 import { findsFromPlan } from '@/life/lights/finds/finds';
@@ -321,6 +321,8 @@ function followSky(run: LightsRun): void {
 let jobs: EmpireJobs | null = null;
 /** Shore (Round A): the flag's moment (src/ui/lights/flag-moment.ts). */
 let flagMoment: FlagMoment | null = null;
+/** Defence owner: the gun job's bubbles and the raids' dev handle (null outside Empire). */
+let defence: LightsDefence | null = null;
 function syncJobs(): void {
   if (jobs || !lightsBoot || !lightsRun || !ui) return;
   // The real Empire pays; the jobs' own state (felled trees regrowing) is kept beside it in what is saved
@@ -344,6 +346,8 @@ function syncJobs(): void {
     blockPrice: (n) => run.empire.blockPrice(n),
   };
   jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
+  // Defence owner: manning a gun in a raid (src/app/lights.ts, startLightsDefence).
+  defence = startLightsDefence({ view, jobs, parent: ui.el, hud: ui.hud });
 }
 // ── end Jobs owner ──
 
@@ -892,6 +896,7 @@ function frame(now: number): void {
   flagMoment?.frame();
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
+  defence?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -985,6 +990,10 @@ window.__lc = {
   // The running jobs (frame, startFishingAt, debug), for tests.
   get jobs() {
     return jobs;
+  },
+  /** Defence owner: `raid()` plays a raid as the rules would, `man(cell)` takes a gun, `mendQuote(cell)` (src/app/lights.ts). */
+  get defence() {
+    return defence;
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),

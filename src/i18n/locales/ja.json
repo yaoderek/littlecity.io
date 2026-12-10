@@ -949,5 +949,14 @@
   "The roof is up. Night is coming: see it through by the fire": "屋根ができた。夜が来る：火のそばで夜を越そう",
   "Morning: get a roof up": "朝です：屋根を建てよう",
   "Get a roof up by the fire before morning": "朝までに火のそばに屋根を建てよう",
-  "Throw this spar on the fire": "この木材を火にくべる"
+  "Throw this spar on the fire": "この木材を火にくべる",
+  "Sunk!": "撃沈！",
+  "Short": "手前に落ちた",
+  "Over": "奥に落ちた",
+  "Wide": "横にそれた",
+  "Man this gun yourself": "自分で大砲をうつ",
+  "No lightning held: buy a strike first": "雷がありません：まず買ってください",
+  "No bomb held: buy one first": "爆弾がありません：まず買ってください",
+  "No Big One held: buy it first": "核爆弾がありません：まず買ってください",
+  "Not enough blocks or gold to mend this: {gold} gold": "修理するにはブロックもゴールドも足りません：{gold} ゴールド"
 }

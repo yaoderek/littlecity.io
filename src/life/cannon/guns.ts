@@ -17,7 +17,7 @@
 // At most CANNON.gunsPhone / gunsLaptop / gunsDesktop guns fire at once (the nearest to a ship);
 // half the smoke at the governor's rough levels. Pure of the clock: time comes from `step`.
 
-import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationX, rotationY, scaling, translation, type Mat4 } from '@/core/mat4';
 import { drawBarrel, drawCannon, trunnionAt } from '@/gen/cannon/draw';
 import { MeshBuilder } from '@/gen/mesh';
@@ -772,8 +772,8 @@ export class CannonBattery implements Battery {
   private groundAt(x: number, z: number): number {
     const s = this.shape;
     const cx = Math.floor(x), cz = Math.floor(z);
-    if (!s || cx < 0 || cz < 0 || cx >= 48 || cz >= 48) return SEA_Y;
-    const h = s.terrain.height[cx + cz * 48]!;
+    if (!s || cx < 0 || cz < 0 || cx >= SIZE_X || cz >= SIZE_Z) return SEA_Y;
+    const h = s.terrain.height[cx + cz * SIZE_X]!;
     let top = h > 0 ? h * CELL_H : SEA_Y;
     for (let y = h; y < h + 12; y++) if (s.kinds.has(key(cx, y, cz))) top = (y + 1) * CELL_H;
     return top;

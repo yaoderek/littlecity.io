@@ -964,5 +964,14 @@
   "The roof is up. Night is coming: see it through by the fire": "El techo está puesto. Llega la noche: pásala junto al fuego",
   "Morning: get a roof up": "Amanece: levanta un techo",
   "Get a roof up by the fire before morning": "Levanta un techo junto al fuego antes del amanecer",
-  "Throw this spar on the fire": "Echa este palo al fuego"
+  "Throw this spar on the fire": "Echa este palo al fuego",
+  "Sunk!": "¡Hundido!",
+  "Short": "Corto",
+  "Over": "Largo",
+  "Wide": "Desviado",
+  "Man this gun yourself": "Dispara el cañón tú mismo",
+  "No lightning held: buy a strike first": "No tienes rayos: compra uno primero",
+  "No bomb held: buy one first": "No tienes bombas: compra una primero",
+  "No Big One held: buy it first": "No tienes la atómica: cómprala primero",
+  "Not enough blocks or gold to mend this: {gold} gold": "No hay bloques ni oro suficientes para reparar esto: {gold} de oro"
 }

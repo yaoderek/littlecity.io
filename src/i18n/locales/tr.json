@@ -959,5 +959,14 @@
   "The roof is up. Night is coming: see it through by the fire": "Çatı kuruldu. Gece geliyor: ateşin başında geçir",
   "Morning: get a roof up": "Sabah oldu: bir çatı kur",
   "Get a roof up by the fire before morning": "Sabaha kadar ateşin yanına bir çatı kur",
-  "Throw this spar on the fire": "Bu direği ateşe at"
+  "Throw this spar on the fire": "Bu direği ateşe at",
+  "Sunk!": "Batırdın!",
+  "Short": "Kısa düştü",
+  "Over": "Uzun düştü",
+  "Wide": "Iskaladı",
+  "Man this gun yourself": "Topu kendin ateşle",
+  "No lightning held: buy a strike first": "Yıldırımın yok: önce bir tane satın al",
+  "No bomb held: buy one first": "Bomban yok: önce bir tane satın al",
+  "No Big One held: buy it first": "Nükleerin yok: önce satın al",
+  "Not enough blocks or gold to mend this: {gold} gold": "Bunu onarmaya blok da altın da yetmiyor: {gold} altın"
 }

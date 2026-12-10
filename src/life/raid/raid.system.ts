@@ -235,8 +235,9 @@ function start(st: State, s: Summon): string | null {
   // Clear of the harbour's ships and of the other raids' (where they are, and where they lie on the beach).
   const extra = [...harbourColumns(st.own.stage), ...raidColumns(raids.list)];
   const avoid = raids.list.flatMap((r) => r.site.landings.map((l) => ({ x: l.x, z: l.z })));
-  const site = planRaid(shape, dressing.nav, seed, { ...(s.kind ? { kind: s.kind } : {}), near: s.at, extra, avoid });
-  if (!site) return 'no ship can reach a shore near the town';
+  const planned = planRaid(shape, dressing.nav, seed, { ...(s.kind ? { kind: s.kind } : {}), ...(s.reachable ? { reachable: true } : {}), near: s.at, extra, avoid });
+  if (!planned) return 'no ship can reach a shore near the town';
+  const site = s.route ? s.route(planned) : planned;
   // A ceiling on raiders alive at once (every click brings another party): past it, a token crew.
   let alive = 0;
   for (const r of raids.list) for (const x of r.raiders) if (x.where !== 'lost') alive++;
@@ -255,7 +256,7 @@ function start(st: State, s: Summon): string | null {
       others: () => raids.list.filter((r) => r !== raid).flatMap((r) => r.vessels.map((v) => ({ n: r.n, v }))),
       claimed: raids.claimed,
       looted: raids.looted,
-      most,
+      most: s.band ? Math.max(1, Math.min(most, s.band)) : most,
     },
     site,
     seed,
@@ -263,6 +264,7 @@ function start(st: State, s: Summon): string | null {
   );
   const field = raidField(shape, harbourColumns(st.own.stage));
   raid.field = (x, z) => field.at(x, z);
+  s.made?.(raid);
   raids.list.push(raid);
   raids.count++;
   raids.lastAt = st.now;
