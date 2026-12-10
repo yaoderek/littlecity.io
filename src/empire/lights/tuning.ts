@@ -57,7 +57,7 @@ export const BLOCK_PRICE = { first: 55, growth: 1.1 };
  * fast that blocks bought with it ended the opening in five minutes.)
  */
 export const RATE: Record<ProducerKind, number> = {
-  stall: 0.3,
+  stall: 0.45, // Round A, mend 7: the piece chapter 2 makes you buy is its best earner for its price
   shop: 0.36,
   inn: 0.48,
   bakery: 0.36, // a shop that bakes: a shop's rate, and it sells what reaches it like any shop
@@ -108,6 +108,9 @@ export const BARN_REACH = 12;
 /** A gathering whose last stop is never reported is paid anyway after this many seconds of play. */
 export const GATHER_TIMEOUT = 90;
 
+/** Round A, mend 7: a shop, inn or bakery on a plaza with a stall earns half as much again. */
+export const MARKET_BONUS = 1.5;
+
 /** One worker per this many people, oldest building first (design 7.2); the first person works at once (ceil). */
 export const PEOPLE_PER_WORKER = 3;
 
@@ -131,6 +134,9 @@ export const HAPPY_TO_ARRIVE = 40;
 
 /** Wants (design 7.4) begin to count at these many people (safety: from the first raid). */
 export const WANT_FROM = { food: 6, green: 12, fun: 20, pride: 30 } as const;
+/** Round A, mend 6: a playing field, bandstand, theatre or inn serves the 20 people of the homes nearest it, within 30 columns. */
+export const FUN_SERVES = 20;
+export const FUN_REACH = 30;
 /** Green counts near homes: within this many columns of a house. */
 export const GREEN_NEAR = 6;
 /** Green things (a tree, a garden square, two squares of park) wanted per 20 people: a row of trees and a garden. */
