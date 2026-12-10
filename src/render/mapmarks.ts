@@ -53,7 +53,7 @@ export interface LaidMark {
 /** Pixels: finds closer than this on the screen merge into one mark with a count. */
 export const MERGE = 20;
 /** Pixels: the size marks are drawn at (the boat a little smaller, the star smaller still). */
-export const MARK_PX = 24;
+export const MARK_PX = 30;
 /** Pixels from a mark's point that a tap reaches it (a target 40 pixels across: a finger's). */
 export const HIT_PX = 20;
 
@@ -423,7 +423,7 @@ export function createMapMarks(): MapMarksDraw {
       (material.uniforms.uView!.value as THREE.Vector2).set(width, height);
       for (const m of laidNow) {
         const i = ARTS.indexOf(m.art);
-        const size = m.art === 'goal' ? 18 : m.art === 'boat' ? 24 : MARK_PX + 2;
+        const size = m.art === 'goal' ? 20 : m.art === 'boat' ? 28 : MARK_PX;
         const [fx, fy] = anchorOf(m.art);
         const a = alpha * (m.faint ? 0.5 : 1);
         const ax = (i % 16) * CELL, ay = Math.floor(i / 16) * CELL;
