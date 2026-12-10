@@ -1,0 +1,538 @@
+// The survivor towns of chapter 4 as they are seen (design 10; CONTRACTS Stage 3). Owner: Towns.
+//
+//   smoke     from the moment chapter 4 begins until the town is met, a thin column of smoke stands over the
+//             mist where the town is: soft puffs (the chimneys' own mist, drawn over the light's mist) leaving
+//             its roofs one after another, rising, leaning with the wind and thinning away. Once met it is not
+//             fed any more: the last puffs rise and are gone
+//   banner    on the pier's land end, a pole; once met its banner runs up, in the colour of where the player
+//             stands (grey wary, white neutral, green friendly; red and gold later), turned downwind. When
+//             the stance changes the old banner is hauled down and the new one run up after it
+//   her boat  the trader's cog (the base game's merchant cog), on her route from her town's pier to the
+//             player's shore and back, her sails set as she goes and furled when she lies; riding the swell,
+//             rings of wake behind her. Crates on her deck: her blocks for sale, the player's goods bought
+//   loading   a bought load: the player's people come out, take up a crate each at the producer and carry it
+//             to her (the rules told at each stop: the gold comes at the last); with nobody to carry, the
+//             crates go along all the same
+//   ashore    blocks sold: two of her crew carry the crates ashore to the pile by the fire; each one set
+//             down, the Blocks cards fly from it; then they go back aboard
+//
+// Caps: one boat; smoke puffs 9 a town (5 on a phone, 4 at the rough levels); hands per load 2 (1 rough);
+// two crew. Out of view costs nothing: the boat at home and far from the view is not posed, the banners are
+// posed only when they change.
+
+import { CELL_H, key as keyOf, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import type { Mat4 } from '@/core/mat4';
+import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
+import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
+import { lifeFocus } from '@/life/focus';
+import { easeIn, easeInOut, easeOut, clamp01 } from '@/life/motion/ease';
+import { fly, mulInto, place } from '@/life/motion/pose';
+import { ShipBody } from '@/life/ships/body';
+import type { Person } from '@/life/people/crowd';
+import { raidsOf } from '@/life/raid/raids';
+import type { Board, PlanStep } from '@/life/town/board';
+import { reaches } from '@/life/town/hands';
+import { BANNER_TOP, crateMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { SHIPS } from '@/style/ships';
+import { riseTo, coinUpAt } from '../gold.system';
+import { groundY, Paths } from '../paths';
+import { capFor, rough } from '../view';
+import { Walker } from '../walker';
+import { LoadPlay } from './loading';
+import { townsOf, type LoadToCarry, type TownsShow } from './show';
+
+const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+
+// ── smoke ──
+/** Seconds a puff takes from the roofs to gone; how high it rises (world units); its size at the start and end. */
+const PUFF_LIFE = 11;
+const PUFF_RISE = 13;
+const PUFF_SIZE: readonly [number, number] = [0.9, 3.2];
+/** The column's opacity at its fullest. */
+const SMOKE_THICK = 0.62;
+
+// ── banner ──
+/** The banner and its pole are drawn this much bigger than the home Flag's (it reads from the sea). */
+const BANNER_SCALE = 1.3;
+/** Seconds to haul a banner down, and to run one up. */
+const HAUL_DOWN = 1.1;
+const RUN_UP = 1.6;
+
+// ── her boat ──
+/** She lies with her bow this far short of the shore column (world units). */
+export const BOW_OFF = 1.6;
+/** Her cog is drawn a little smaller than the base game's merchant cog: a survivor town's trader, not a merchant fleet's. */
+const SHIP_SCALE = 0.8;
+/** Beyond this from the view's middle, at home, she is not posed. */
+const FAR = 70;
+
+interface Puff {
+  h: InstanceHandle;
+  age: number;
+  on: boolean;
+  ox: number;
+  oz: number;
+  turn: number;
+  seed: number;
+}
+interface Smoke {
+  puffs: Puff[];
+  feeding: boolean;
+  next: number;
+}
+interface Banner {
+  pole: InstanceHandle;
+  /** The banner flying (or being run up), and the one being hauled down. */
+  up: { band: BannerBand; h: InstanceHandle; t: number } | null;
+  down: { h: InstanceHandle; t: number } | null;
+  yaw: number;
+  drawnYaw: number;
+  /** The last band asked for. */
+  band: BannerBand | null;
+}
+interface Carry {
+  play: LoadPlay;
+  hands: Person[];
+  /** Crates in hand on the way (drawn by the people themselves). */
+}
+interface Crew {
+  w: Walker;
+  task: 'aboard' | 'out' | 'back';
+  crate: boolean;
+}
+
+interface State {
+  stage: LifeStage;
+  shape: ShapePlan | null;
+  paths: Paths;
+  show: TownsShow | null;
+  smoke: Map<string, Smoke>;
+  banners: Map<string, Banner>;
+  ship: ShipBody | null;
+  swell: Swell;
+  yaw: number;
+  lastX: number;
+  lastZ: number;
+  wake: number;
+  /** The top of her mast where she is drawn (the bubble over her), or null. */
+  drawn: { x: number; y: number; z: number } | null;
+  deck: InstanceHandle[];
+  carrying: Carry[];
+  crew: Crew[];
+  /** Crates of blocks still to carry ashore. */
+  ashore: number;
+  chain: { id: string; sync(): void; offer: () => null; keeps: () => boolean };
+  m: Mat4;
+  m2: Mat4;
+  m3: Mat4;
+  /** Tests: loads finished, crates set down by the fire. */
+  carried: number;
+  landed: number;
+}
+
+const states = new WeakMap<LifeStage, State>();
+
+/** Where her mast top is drawn (the bubble over her), or null. */
+export function drawnTrader(stage: LifeStage): { x: number; y: number; z: number } | null {
+  return states.get(stage)?.drawn ?? null;
+}
+
+/** What the towns' life is doing (tests and the pictures). */
+export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; state: string } | null; carrying: number; carried: number; crew: number; landed: number } | null {
+  const st = states.get(stage);
+  if (!st) return null;
+  const boat = st.show?.trader;
+  let puffs = 0;
+  for (const s of st.smoke.values()) puffs += s.puffs.filter((p) => p.on).length;
+  const banners: Record<string, BannerBand | null> = {};
+  for (const [id, b] of st.banners) banners[id] = b.up?.band ?? null;
+  const at = boat ? boat.route.at(Math.min(boat.route.length - BOW_OFF, boat.boat.p * (boat.route.length - BOW_OFF))) : null;
+  return { puffs, banners, boat: boat && at ? { x: at.x, z: at.z, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
+}
+
+// ───────────────────────────────────────────────────────────────── smoke ──
+
+function stepSmoke(st: State, show: TownsShow, dt: number, signals: Signals): void {
+  const max = capFor(9, 5, 4);
+  for (const t of show.towns) {
+    const want = show.smoke(t.id);
+    let s = st.smoke.get(t.id);
+    if (!s && !want) continue;
+    if (!s) {
+      s = { puffs: [], feeding: true, next: 0 };
+      st.smoke.set(t.id, s);
+    }
+    s.feeding = want;
+    // A new puff leaves the roofs every PUFF_LIFE / max seconds while it is fed.
+    s.next -= dt;
+    if (s.feeding && s.next <= 0) {
+      s.next = PUFF_LIFE / max;
+      let p = s.puffs.find((q) => !q.on);
+      if (!p && s.puffs.length < max) {
+        p = { h: st.stage.spawnMesh(townSmokeMesh(s.puffs.length), HIDDEN), age: 0, on: false, ox: 0, oz: 0, turn: s.puffs.length * 2.4, seed: (s.puffs.length * 0.37) % 1 };
+        s.puffs.push(p);
+      }
+      if (p) {
+        p.on = true;
+        p.age = 0;
+        p.ox = p.oz = 0;
+        p.h.setVisible(true);
+      }
+    }
+    const base = groundY(st.shape, t.x, t.z) + 1.6;
+    let live = 0;
+    for (const p of s.puffs) {
+      if (!p.on) continue;
+      p.age += dt / PUFF_LIFE;
+      if (p.age >= 1) {
+        p.on = false;
+        p.h.setVisible(false);
+        continue;
+      }
+      live++;
+      const a = p.age;
+      const w = signals.wind(t.x + p.ox, t.z + p.oz);
+      // It leans off with the wind as it rises, and wanders a little across it.
+      const carry = 0.55 * w.strength * dt * (0.3 + 0.7 * easeOut(clamp01(a * 2)));
+      const wander = Math.sin(a * 4 + p.turn) * 0.04 * dt;
+      p.ox += w.dirX * carry - w.dirZ * wander;
+      p.oz += w.dirZ * carry + w.dirX * wander;
+      const size = PUFF_SIZE[0] + (PUFF_SIZE[1] - PUFF_SIZE[0]) * easeOut(a);
+      place(t.x + p.ox, base + PUFF_RISE * easeOut(a) * 0.9 + a * PUFF_RISE * 0.1, t.z + p.oz, p.turn + a * 0.6, size * 1.05, size * 0.8, size * 1.05, st.m);
+      p.h.setMatrix(st.m);
+      // In softly as it leaves the roofs, out slowly as it spreads.
+      const op = easeOut(clamp01(a / 0.1)) * (1 - easeIn(clamp01((a - 0.35) / 0.65)));
+      p.h.setParams(SMOKE_THICK * op, p.seed);
+    }
+    if (!s.feeding && live === 0) {
+      for (const p of s.puffs) p.h.release();
+      st.smoke.delete(t.id);
+    }
+  }
+}
+
+// ──────────────────────────────────────────────────────────────── banners ──
+
+function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): void {
+  for (const t of show.towns) {
+    let b = st.banners.get(t.id);
+    if (!b) {
+      const pole = st.stage.spawnMesh(townPoleMesh(), place(t.banner.x, t.banner.y, t.banner.z, 0, BANNER_SCALE, BANNER_SCALE, BANNER_SCALE, st.m));
+      b = { pole, up: null, down: null, yaw: 0, drawnYaw: NaN, band: null };
+      st.banners.set(t.id, b);
+    }
+    const band = show.banner(t.id);
+    // A change of stance: the flying banner is hauled down, the new one run up after it.
+    if (band !== b.band) {
+      b.band = band;
+      if (b.up) {
+        b.down?.h.release();
+        b.down = { h: b.up.h, t: 0 };
+        b.up = null;
+      }
+      if (band) b.up = { band, h: st.stage.spawnMesh(townBannerMesh(band, show.own(t.id)), HIDDEN), t: 0 };
+    }
+    const moving = (b.up && b.up.t < HAUL_DOWN + RUN_UP) || b.down !== null;
+    // Turned downwind (slowly, and only when the wind has turned a little).
+    const w = signals.wind(t.banner.x, t.banner.z);
+    const want = Math.atan2(w.dirZ, w.dirX) * -1;
+    let d = want - b.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    b.yaw += d * Math.min(1, dt * 0.6);
+    const turned = Math.abs(b.yaw - b.drawnYaw) > 0.03 || Number.isNaN(b.drawnYaw);
+    if (!moving && !turned) continue;
+    b.drawnYaw = b.yaw;
+    const top = t.banner.y + (POLE_FOOT + BANNER_TOP) * BANNER_SCALE;
+    const K = BANNER_SCALE;
+    if (b.down) {
+      b.down.t += dt;
+      const k = clamp01(b.down.t / HAUL_DOWN);
+      if (k >= 1) {
+        b.down.h.release();
+        b.down = null;
+      } else {
+        // Hauled down the pole, and gone in at its foot (scaled away over the last part).
+        const y = top - (BANNER_TOP - 0.5) * K * easeInOut(k);
+        const s = (k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2) * K;
+        b.down.h.setMatrix(place(t.banner.x, y, t.banner.z, b.yaw, s, s, s, st.m));
+      }
+    }
+    if (b.up) {
+      b.up.t += dt;
+      // Run up after the old one is down (at once if there was none).
+      const wait = b.down ? HAUL_DOWN * 0.7 : 0;
+      const k = clamp01((b.up.t - wait) / RUN_UP);
+      const s = (k < 0.15 ? k / 0.15 : 1) * K;
+      const y = top - (BANNER_TOP - 0.5) * K * (1 - easeOut(k));
+      b.up.h.setMatrix(k <= 0 ? HIDDEN : place(t.banner.x, y, t.banner.z, b.yaw, s, s, s, st.m));
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────── her boat ──
+
+function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): void {
+  const tr = show.trader;
+  if (!tr) {
+    st.drawn = null;
+    return;
+  }
+  const route = tr.route;
+  const L = Math.max(0.5, route.length - BOW_OFF);
+  const s = tr.boat.p * L;
+  const at = route.at(s);
+  const back = tr.boat.speed < -0.01 || tr.boat.state === 'back';
+  // Out of view and lying at home: not posed (it costs nothing).
+  const f = lifeFocus();
+  if (st.ship && tr.boat.state === 'home' && f && Math.hypot(f.x - at.x, f.z - at.z) > FAR && !Number.isNaN(st.yaw)) {
+    st.drawn = null;
+    return;
+  }
+  if (!st.ship) {
+    st.ship = new ShipBody(st.stage, 'cog', 3, HIDDEN, 0);
+    st.yaw = at.yaw;
+    st.lastX = at.x;
+    st.lastZ = at.z;
+  }
+  const ship = st.ship;
+  // Her heading: along the way, about when she goes home; turned smoothly.
+  const want = back ? at.yaw + Math.PI : at.yaw;
+  let d = want - st.yaw;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  st.yaw += d * Math.min(1, dt * (Math.abs(tr.boat.speed) > 0.2 ? 1.6 : 0.6));
+  const way = Math.min(1, Math.abs(tr.boat.speed) / 2);
+  const w = signals.wind(at.x, at.z);
+  const sin = Math.sin(st.yaw), cos = Math.cos(st.yaw);
+  ship.setAll(tr.boat.state === 'out' || tr.boat.state === 'back' ? 1 : 0);
+  ship.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, SHIPS.sailTime);
+  swellAt(signals.time.seconds, 0.37, (ship.rig.bow - ship.rig.stern) * 0.35, w.strength * (1 + way), st.swell);
+  const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
+  fly(at.x, SEA_Y + st.swell.heave * 0.6, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02, st.swell.roll * 0.5 + heel, SHIP_SCALE, st.m);
+  ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SHIP_SCALE);
+  const top = mulInto(st.m3, st.m, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m2));
+  st.drawn = { x: top[12]!, y: top[13]!, z: top[14]! };
+  // Crates on her deck, amidships.
+  const want2 = Math.min(6, tr.deck);
+  while (st.deck.length < want2) st.deck.push(st.stage.spawnMesh(crateMesh(), HIDDEN));
+  while (st.deck.length > want2) st.deck.pop()!.release();
+  const hull = ship.rig.hull;
+  st.deck.forEach((h, i) => {
+    const tt = 0.38 + (i % 3) * 0.1;
+    const y = hull.deck(tt) + Math.floor(i / 3) * 0.26;
+    const x = ((i % 2) - 0.5) * 0.36;
+    h.setMatrix(mulInto(st.m3, st.m, place(x, y, hull.z(tt, y), 0.1 * i, 1, 1, 1, st.m2)));
+  });
+  // Wake: rings behind her as she makes way.
+  const moved = Math.hypot(at.x - st.lastX, at.z - st.lastZ);
+  st.lastX = at.x;
+  st.lastZ = at.z;
+  if (!rough() && Math.abs(tr.boat.speed) > 0.3) {
+    st.wake += moved;
+    if (st.wake >= 1.2 * capFor(1, 2, 2)) {
+      st.wake = 0;
+      wakeRing(st.stage, at.x - sin * 2, at.z - cos * 2, 0.4 + way * 0.3, 2.8 + way, 2.4);
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────── loads and blocks ──
+
+/** Walkable cells to stand at for a cell: itself, then beside it, nearest first (as ripe.system's). */
+function standCells(board: Board, c: CellKey): CellKey[] {
+  const nav = board.nav;
+  if (!nav) return [];
+  const ok = (k: CellKey): boolean => nav.nodeAt.has(k) && !board.shape?.kinds.has(k);
+  const out: CellKey[] = [];
+  if (ok(c)) out.push(c);
+  const x = keyX(c), z = keyZ(c), y = keyY(c);
+  for (let r = 1; r <= 3; r++) {
+    for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]] as const) {
+      for (const dy of [0, 1, -1]) {
+        if (y + dy < 0) continue;
+        const k = keyOf(x + dx, y + dy, z + dz);
+        if (ok(k) && !out.includes(k)) out.push(k);
+      }
+    }
+  }
+  return out;
+}
+
+/** Who can be called to carry: a grown-up out and about or at home, not held by a chain of their own. */
+function handy(board: Board, p: Person): boolean {
+  if (p.child || p.raider || p.shutIn || p.leaving || p.mode === 'gone' || p.scuffle) return false;
+  if (!(p.visible || p.mode === 'home') || board.claimedBy(p) !== null) return false;
+  const plan = board.plans.get(p);
+  return !plan || (!plan.chain.id.startsWith('lights') && plan.chain.id !== 'raid' && plan.chain.id !== 'wedding');
+}
+
+/** The shore column she lies off, as a cell on the ground. */
+function shoreCell(st: State, show: TownsShow): CellKey {
+  const s = show.trader!.shore;
+  const y = Math.round(groundY(st.shape, s.x, s.z) / CELL_H);
+  return keyOf(Math.floor(s.x), y, Math.floor(s.z));
+}
+
+function startLoad(st: State, show: TownsShow, l: LoadToCarry): void {
+  const tr = show.trader!;
+  const play = new LoadPlay(l.g, { x: keyX(l.from) + 0.5, z: keyZ(l.from) + 0.5 }, tr.shore, (id, stop) => show.carried(id, stop));
+  const carry: Carry = { play, hands: [] };
+  st.carrying.push(carry);
+  const board = raidsOf(st.stage).board;
+  if (!board?.nav) return;
+  const free = board.crowd.people.filter((p) => handy(board, p));
+  const c0 = board.centre(l.from);
+  free.sort((a, b) => Math.hypot(a.x - c0.x, a.z - c0.z) - Math.hypot(b.x - c0.x, b.z - c0.z) || a.index - b.index);
+  const near = free.slice(0, 10);
+  const pick = standCells(board, l.from).find((k) => near.some((p) => reaches(board, p, k))) ?? null;
+  if (pick === null) return;
+  const hands = near.filter((p) => reaches(board, p, pick)).slice(0, rough() ? 1 : Math.min(2, Math.max(1, l.g.crew ?? 2)));
+  const shore = shoreCell(st, show);
+  hands.forEach((p, i) => {
+    const drop = standCells(board, shore).find((k) => reaches(board, p, k)) ?? null;
+    const steps: PlanStep[] = [];
+    steps.push(board.stepAt(pick, { pose: 'tend', linger: 1.2, load: null, brisk: true, tag: 'lights:load', done: () => void (i === 0 && play.reached(0)) }));
+    if (drop !== null)
+      steps.push(board.stepAt(drop, { load: 'crate', linger: 0.8, pose: 'tend', brisk: true, tag: 'lights:aboard', done: (q) => {
+        q.load = null;
+        play.crateAboard();
+        tr.deck++;
+        if (i === 0 && !play.done) {
+          play.reached(1);
+          coinUpAt(st.stage, shore, Math.min(6, 1 + Math.round(l.g.gold / 40)));
+        }
+      } }));
+    const home = board.homeStep(p, { tag: 'lights:load-home', linger: 0.3, load: null });
+    if (home) steps.push(home);
+    board.claim(p, st.chain);
+    board.assign(p, { chain: st.chain, at: 0, steps, fail: () => void (i === 0 && play.finish()) });
+  });
+  carry.hands = hands;
+}
+
+function stepLoads(st: State, show: TownsShow, dt: number): void {
+  // A load waits for her to be in (crates go aboard her, not into the sea).
+  while (show.loads.length && show.trader && show.trader.boat.state === 'moored') startLoad(st, show, show.loads.shift()!);
+  const board = raidsOf(st.stage).board;
+  for (const c of [...st.carrying]) {
+    const going = c.hands.some((p) => board?.plans.get(p)?.chain === st.chain && p.mode !== 'gone');
+    const alone = c.hands.length === 0;
+    const was = c.play.done;
+    c.play.step(dt, alone);
+    if (alone && c.play.done && !was && show.trader) {
+      show.trader.deck++;
+      coinUpAt(st.stage, shoreCell(st, show), Math.min(6, 1 + Math.round(c.play.g.gold / 40)));
+    }
+    // The hands are home (or were called away): anything not told is told now.
+    if (!alone && !going && !c.play.done) c.play.finish();
+    if (c.play.done && (!going || alone)) {
+      for (const p of c.hands) board?.unclaim(p);
+      st.carrying.splice(st.carrying.indexOf(c), 1);
+      st.carried++;
+    }
+  }
+}
+
+/** Her crew carry the crates of blocks sold ashore to the pile by the fire, one each a trip. */
+function stepCrew(st: State, show: TownsShow, dt: number): void {
+  const tr = show.trader;
+  for (const lot of show.sold.splice(0)) st.ashore += Math.max(1, Math.min(4, Math.ceil(lot.blocks / 5)));
+  if (!tr || tr.boat.state !== 'moored') {
+    // Cast off: anyone ashore is already aboard (she does not leave before they are back: the rules give her 120 s).
+    for (const c of st.crew) c.w.release();
+    st.crew = [];
+    return;
+  }
+  const at = tr.route.at(Math.max(0, tr.route.length - BOW_OFF));
+  const bow = { x: at.x + Math.sin(at.yaw) * 1.1, z: at.z + Math.cos(at.yaw) * 1.1 };
+  const land = tr.shore;
+  const pile = show.pile;
+  // Two crew come up on deck at her bow when there is something to carry.
+  while (st.ashore > 0 && st.crew.length < 2) {
+    const w = new Walker(st.stage, 0x7a0de, st.crew.length + 11);
+    w.at({ x: bow.x, y: SEA_Y + 0.55, z: bow.z }, at.yaw);
+    w.pace = 1.05;
+    st.crew.push({ w, task: 'aboard', crate: false });
+  }
+  for (const c of st.crew) {
+    if (c.task === 'aboard' && c.w.arrived) {
+      if (st.ashore <= 0) continue;
+      st.ashore--;
+      c.crate = true;
+      c.w.load = 'crate';
+      c.task = 'out';
+      const spot = { x: pile.x + (st.crew.indexOf(c) - 0.5) * 0.7, z: pile.z + 0.6 };
+      c.w.walk([{ x: land.x, y: groundY(st.shape, land.x, land.z), z: land.z }, ...st.paths.way(land, spot)]);
+    } else if (c.task === 'out' && c.w.arrived) {
+      // Set down by the fire: the Blocks cards fly from it.
+      c.crate = false;
+      c.w.load = null;
+      c.task = 'back';
+      st.landed++;
+      if (tr.deck > 0) tr.deck--;
+      riseTo(st.stage, c.w.x, c.w.y + 0.4, c.w.z, 2, { card: 'blocks', big: 1.1, up: 1.2, spread: 0.4 });
+      show.landed?.(1);
+      c.w.walk([...st.paths.way({ x: c.w.x, z: c.w.z }, land), { x: bow.x, y: SEA_Y + 0.55, z: bow.z }]);
+    } else if (c.task === 'back' && c.w.arrived) c.task = 'aboard';
+    c.w.update(dt);
+  }
+  // All carried: the crew go below (stand on deck until she casts off).
+}
+
+// ───────────────────────────────────────────────────────────────── system ──
+
+function release(st: State): void {
+  for (const s of st.smoke.values()) for (const p of s.puffs) p.h.release();
+  st.smoke.clear();
+  for (const b of st.banners.values()) {
+    b.pole.release();
+    b.up?.h.release();
+    b.down?.h.release();
+  }
+  st.banners.clear();
+  st.ship?.release();
+  st.ship = null;
+  for (const h of st.deck) h.release();
+  st.deck = [];
+  for (const c of st.crew) c.w.release();
+  st.crew = [];
+  for (const c of st.carrying) c.play.finish();
+  st.carrying = [];
+  st.drawn = null;
+}
+
+export default defineSystem<State>({
+  id: 'lights.towns',
+  order: 43,
+  create(ctx) {
+    const st: State = {
+      stage: ctx.stage, shape: null, paths: new Paths(), show: null, smoke: new Map(), banners: new Map(), ship: null,
+      swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, deck: [], carrying: [], crew: [], ashore: 0,
+      chain: { id: 'lights-trade', sync() {}, offer: () => null, keeps: () => true },
+      m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), carried: 0, landed: 0,
+    };
+    states.set(ctx.stage, st);
+    return st;
+  },
+  sync(st, next: { shape: ShapePlan; dressing: DressingPlan | null }) {
+    st.shape = next.shape;
+    st.paths.sync(next.shape, next.dressing);
+  },
+  update(st, dt, signals, ctx) {
+    const show = townsOf(ctx.stage);
+    if (show !== st.show) {
+      release(st);
+      st.show = show;
+    }
+    if (!show) return;
+    stepSmoke(st, show, dt, signals);
+    stepBanners(st, show, dt, signals);
+    stepBoat(st, show, dt, signals);
+    stepLoads(st, show, dt);
+    stepCrew(st, show, dt);
+  },
+  dispose(st) {
+    release(st);
+    states.delete(st.stage);
+  },
+});

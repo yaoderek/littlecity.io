@@ -15,7 +15,8 @@
 //   shoal × 1–2    open water just off the seaway
 //   fragment       a chart fragment in a bottle, early on the way; it shows a far shape (the first
 //                  survivor town's landmass) on the map
-//   ruin × 2–3     a few broken buildings of the old empire (real blocks at damage stage 3) on the nearest
+//   ruin × 2–3     a few broken buildings of the old empire (real marble and pillar blocks, blasted: damage
+//                  stage 3, a pillar or two standing half-broken at 2) on the nearest
 //                  wild landmasses, near enough their shore to be seen from the sea
 //   islets         a wreck or a shoal beside each islet of the wilds inside the skiff's band
 //
@@ -260,7 +261,10 @@ export function placeFinds(o: FindsInput): FindsOut {
   if (start < 0) throw new Error('finds: no open water off the cove');
 
   // ── the beacon: a headland of the nearest wild landmass ──
-  const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet);
+  // (Towns, Stage 3: a survivor town's island is theirs: no beacon, ruin or wreck of the player's on or by it.)
+  const townsAt = o.lands.flatMap((l) => l.holds.filter((h) => h.kind === 'survivor-town'));
+  const byTown = (p: { x: number; z: number }): boolean => townsAt.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 15);
+  const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet && !l.holds.some((h) => h.kind === 'survivor-town'));
   // The wild landmasses by the water between them and home, nearest first (the generator's `next` among
   // the nearest when it ties).
   const gapTo = new Map<number, number>();
@@ -363,8 +367,10 @@ export function placeFinds(o: FindsInput): FindsOut {
   let wrecks = 0;
   for (const target of [0.4, 0.75]) {
     let made = false;
-    for (let t = 0; t < 40 && !made; t++) {
-      const f = target + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.015;
+    // (Towns: kept off a survivor town's island if there is room, else anywhere on the way.)
+    for (let t = 0; t < 80 && !made; t++) {
+      const spare = t >= 40;
+      const f = target + (t % 2 ? 1 : -1) * Math.ceil((t % 40) / 2) * 0.015;
       if (f < 0.12 || f > 0.92) continue;
       const { p, dir } = along(f);
       for (const side of rand(seed, 'reef-side', target, t) < 0.5 ? [1, -1] : [-1, 1]) {
@@ -374,7 +380,7 @@ export function placeFinds(o: FindsInput): FindsOut {
           const rc = { x: Math.round(p.x + nx * off), z: Math.round(p.z + nz * off) };
           const rcC = rc.x + rc.z * size;
           // Open water, well off land and the map's edge, not seen at the start, apart from other finds.
-          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || !farFromTaken(rc, 14)) continue;
+          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || !farFromTaken(rc, 14) || (!spare && byTown(rc))) continue;
           // The reef: its middle and one to three rock columns beside it.
           const reef = [rc];
           const n = randInt(1, 3, seed, 'reef-n', target, t);
@@ -418,7 +424,7 @@ export function placeFinds(o: FindsInput): FindsOut {
         for (const off of offs) {
           const q = { x: Math.round(p.x - dir.z * side * off), z: Math.round(p.z + dir.x * side * off) };
           const c = q.x + q.z * size;
-          if (height[c] !== 0 || dl[c]! < 3 || edge(q.x, q.z) < o.margin || !unseenAtStart(q.x, q.z) || !farFromTaken(q, 10)) continue;
+          if (height[c] !== 0 || dl[c]! < 3 || edge(q.x, q.z) < o.margin || !unseenAtStart(q.x, q.z) || !farFromTaken(q, 10) || byTown(q)) continue;
           return q;
         }
       }
@@ -444,8 +450,12 @@ export function placeFinds(o: FindsInput): FindsOut {
   // ── ruins: a few broken buildings on the nearest wild landmasses, near their shore ──
   let seq = o.nextSeq;
   const free = (x: number, z: number, land: number): boolean => owner[x + z * size] === land && height[x + z * size]! > 0 && material[x + z * size] === MAT.grass;
-  /** Lays a building's blocks (house or tower) on flat grass at damage stage 3. Null if it does not fit. */
-  const lay = (x0: number, z0: number, w: number, d: number, levels: number, kind: 'house' | 'tower', land: number, tag: string): CellKey[] | null => {
+  /**
+   * Lays a building's blocks on flat grass, broken: the old empire's stone (marble and pillars) blasted and
+   * fallen in, never burnt (a burnt house reads as the player's own); the hut a wooden house fallen in.
+   * Each column stands to its own broken height (at least one level). Null if it does not fit.
+   */
+  const lay = (x0: number, z0: number, w: number, d: number, levels: number, kind: 'house' | 'marble' | 'pillar', land: number, tag: string): CellKey[] | null => {
     const h = height[x0 + z0 * size]!;
     for (let z = z0 - 1; z <= z0 + d; z++) for (let x = x0 - 1; x <= x0 + w; x++) {
       const inside = x >= x0 && x < x0 + w && z >= z0 && z < z0 + d;
@@ -454,21 +464,28 @@ export function placeFinds(o: FindsInput): FindsOut {
       if (o.blocks.has(key(x, height[x + z * size]!, z))) return null;
     }
     const cells: CellKey[] = [];
-    for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) for (let y = 0; y < levels; y++) {
-      const k = key(x, h + y, z);
-      cells.push(k);
-      o.blocks.set(k, { kind, color: randInt(0, 7, seed, tag, 'c'), rot: 0, seq: seq++, ruin: packRuin({ stage: 3, cause: rand(seed, tag, 'cause', x, z) < 0.6 ? 'fire' : 'blast' }) });
+    for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) {
+      const stands = levels > 1 ? 1 + Math.floor(rand(seed, tag, 'lv', x, z) * levels) : 1;
+      for (let y = 0; y < stands; y++) {
+        const k = key(x, h + y, z);
+        cells.push(k);
+        // Pillars here and there still stand half-broken (stage 2); the rest is rubble and shells (3).
+        const stage = kind === 'pillar' && rand(seed, tag, 'st', x, z) < 0.5 ? 2 : 3;
+        o.blocks.set(k, { kind, color: kind === 'house' ? randInt(0, 7, seed, tag, 'c') : 0, rot: 0, seq: seq++, ruin: packRuin({ stage, cause: 'blast' }) });
+      }
     }
     return cells;
   };
   /** A site of two or three broken buildings round (x, z); its blocks, or null. */
   const site = (x: number, z: number, land: number, tag: string, small: boolean): CellKey[] | null => {
-    const plan: [number, number, number, number, number, 'house' | 'tower'][] = small
+    // A hall of the old empire, a colonnade beside it, and a fallen outbuilding.
+    const plan: [number, number, number, number, number, 'house' | 'marble' | 'pillar'][] = small
       ? [[0, 0, 2, 1, 1, 'house']]
       : [
-          [0, 0, 2, 2, 2, 'house'],
-          [3, 0, 1, 1, 3, 'tower'],
-          [0, 3, 2, 1, 1, 'house'],
+          [0, 0, 2, 2, 2, 'marble'],
+          [3, 0, 1, 1, 3, 'pillar'],
+          [3, 2, 1, 1, 2, 'pillar'],
+          [0, 3, 2, 1, 1, 'marble'],
         ];
     const cells: CellKey[] = [];
     for (const [dx, dz, w, d, lv, kind] of plan) {
@@ -520,7 +537,7 @@ export function placeFinds(o: FindsInput): FindsOut {
   for (const l of o.lands) {
     if (!l.islet || l.band !== 'wilds') continue;
     const h = l.holds.find((x) => x.kind === 'wreck' || x.kind === 'shoal');
-    if (!h || o.share(h.x, h.z) > SKIFF_BAND - 0.02 || height[h.x + h.z * size] !== 0) continue;
+    if (!h || o.share(h.x, h.z) > SKIFF_BAND - 0.02 || height[h.x + h.z * size] !== 0 || byTown(h)) continue;
     finds.push({ id: `islet-${l.id}`, kind: h.kind as 'wreck' | 'shoal', x: h.x, z: h.z, landmass: l.id });
   }
 

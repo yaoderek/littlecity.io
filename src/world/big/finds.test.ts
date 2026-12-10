@@ -1,5 +1,7 @@
 // Chapter 3's finds in the world (design 4, 5, 8; CONTRACTS Stage 2), on 20 seeds: where a player sailing
 // the coast comes upon them, none inside the home light, the beacon within a skiff's reach.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { FIRE_REACH, LAND_SIGHT, BOAT_SIGHT } from '@/empire/light';
@@ -92,7 +94,8 @@ describe('chapter 3’s finds', () => {
     for (const r of of('ruin')) {
       expect(r.cells?.length, r.id).toBeGreaterThan(0);
       for (const c of r.cells ?? []) {
-        expect(ruinStage(world.blocks.get(c)?.ruin), r.id).toBe(3);
+        expect(ruinStage(world.blocks.get(c)?.ruin), r.id).toBeGreaterThanOrEqual(r.id === 'hut' || world.blocks.get(c)?.kind !== 'pillar' ? 3 : 2);
+        if (r.id !== 'hut') expect(['marble', 'pillar']).toContain(world.blocks.get(c)?.kind);
         expect(keyY(c)).toBeGreaterThanOrEqual(terrain.height[at(keyX(c), keyZ(c))]!);
       }
       if (r.id === 'hut') continue;
@@ -105,9 +108,10 @@ describe('chapter 3’s finds', () => {
       for (const q of wk.reef!) expect(terrain.height[at(q.x, q.z)]).toBe(1);
       expect(Math.min(...wk.reef!.map((q) => Math.hypot(q.x - wk.x, q.z - wk.z)))).toBeLessThanOrEqual(2);
     }
-    // The fragment shows a far shape.
+    // The fragment shows a far shape: the first survivor town's island (Towns, Stage 3: within a skiff's reach).
     const frag = of('fragment')[0]!;
     expect(frag.shows).toBeDefined();
-    expect(share(frag.shows!.x, frag.shows!.z)).toBeGreaterThan(SKIFF_BAND);
+    expect(frag.shows!.landmass).toBe(plan.towns[0]!.landmass);
+    expect(share(frag.shows!.x, frag.shows!.z)).toBeGreaterThan(0.2);
   });
 });

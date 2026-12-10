@@ -2,6 +2,7 @@
 // of blocks, a town's banner. Drawn like the tray's icons and the count's coin: ink lines, a little flat
 // colour, 24 × 24. Owner: Interface.
 
+import { BAND_CLOTH } from '@/parts/lights/towns';
 import type { Good, Stance } from './api';
 
 const INK = 'stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
@@ -24,7 +25,7 @@ export function goodPicture(g: Good | 'blocks', cls = 'lc-good'): string {
 }
 
 /** The banner's field for each stance (the Towns owner's cloth, src/parts/lights/towns.ts `BAND_CLOTH`). */
-export const STANCE_CLOTH: Readonly<Record<Stance, string>> = { wary: '#8e8a84', neutral: '#fdfaf3', friendly: '#4f9f5a' };
+export const STANCE_CLOTH: Readonly<Record<Stance, string>> = { wary: BAND_CLOTH.wary, neutral: BAND_CLOTH.neutral, friendly: BAND_CLOTH.friendly };
 
 /** A town's banner, small: its own colour at the hoist, the field in its stance's colour, swallow-tailed as the one on its pier. */
 export function bannerPicture(own: string, stance: Stance): string {

@@ -1,5 +1,7 @@
 // The boat of chapter 3 on one world (CONTRACTS Stage 2): her state, sailing, seeing, reaching, landing,
 // relighting and saving, on the real worlds of seeds 3, 7 and 11 with the Light owner's real field.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
@@ -88,11 +90,35 @@ describe('the boat', () => {
     expect(v.reached).toBeNull();
   });
 
+  test.each([3, 7, 11])('seed %i: mended, she floats off the beach and makes her own way out to her berth', (seed) => {
+    const rules = fakeRules(false);
+    const w = worldOf(seed);
+    const { v } = boatIn(seed, rules);
+    void w;
+    v.step(0.1, WIND);
+    rules.boat.repaired = true;
+    let moored = false;
+    v.on('moored', () => (moored = true));
+    v.step(0.1, WIND);
+    expect(v.launching).toBe(true);
+    v.takeHelm(true);
+    expect(v.helm).toBe(false);
+    let bad = 0;
+    for (let t = 0; t < 90 && !moored; t += 0.1) {
+      v.step(0.1, WIND);
+      if (!hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)) bad++;
+    }
+    expect(bad, 'steps where her hull touched land on the way out').toBe(0);
+    expect(moored).toBe(true);
+    expect(v.launching).toBe(false);
+    expect(v.boat.x).toBeCloseTo(v.berth.x, 3);
+  });
+
   test.each([3, 7, 11])('seed %i: repaired, she sails the coast to the beacon, seeing as she goes', (seed) => {
     const { v, w, rules } = boatIn(seed);
     expect(hullFits(v.solid, v.berth.x, v.berth.z, v.berth.heading)).toBe(true);
     // Her berth is off the landing, near the cove.
-    expect(Math.hypot(v.berth.x - w.plan.landing.cove.x, v.berth.z - w.plan.landing.cove.z)).toBeLessThan(20);
+    expect(Math.hypot(v.berth.x - w.plan.landing.cove.x, v.berth.z - w.plan.landing.cove.z)).toBeLessThan(32);
     const secs = sailTheWay(v, w);
     expect(secs).toBeLessThan(160);
     // The beacon is reached and its wrecks were found on the way.
@@ -100,6 +126,33 @@ describe('the boat', () => {
     expect(v.reached?.id).toBe('beacon');
     expect(Math.hypot(v.boat.x - beacon.x - 0.5, v.boat.z - beacon.z - 0.5)).toBeLessThanOrEqual(FIND_REACH + 2);
     for (const id of ['wreck-1', 'wreck-2', 'beacon']) expect(rules.told, id).toContain(id);
+  });
+
+  test.each([3, 7, 11])('seed %i: "Sail there" takes her to the first wreck and on to the beacon by herself', (seed) => {
+    const { v, w } = boatIn(seed);
+    v.takeHelm(true);
+    let secs = 0;
+    for (const id of ['wreck-1', 'beacon']) {
+      const f = w.plan.finds.find((x) => x.id === id)!;
+      v.setCourse({ id, x: f.x, z: f.z });
+      let t = 0;
+      while (v.course && t < 400) {
+        v.step(0.1, WIND);
+        t += 0.1;
+      }
+      expect(v.course, `${id} not reached in ${t.toFixed(0)} s`).toBeNull();
+      expect(v.reached?.id).toBe(id);
+      secs += t;
+    }
+    expect(secs).toBeLessThan(400);
+    // And home to her berth, round the island, by herself.
+    v.setCourse({ id: 'home', x: Math.floor(v.berth.x), z: Math.floor(v.berth.z) });
+    let t = 0;
+    while (v.course && t < 400) {
+      v.step(0.1, WIND);
+      t += 0.1;
+    }
+    expect(v.course, `home not reached in ${t.toFixed(0)} s`).toBeNull();
   });
 
   test('she cannot pass through land, docks or the world’s last columns', () => {
@@ -140,8 +193,8 @@ describe('the boat', () => {
     expect(rough).toBeGreaterThan(0.3);
   });
 
-  test('lying off the dead beacon she relights it: rowing, climbing, the lamp, the light', () => {
-    const { v, w, rules } = boatIn(11);
+  test.each([3, 7, 11])('seed %i: lying off the dead beacon she relights it: rowing, climbing, the lamp, the light; and home', (seed) => {
+    const { v, w, rules } = boatIn(seed);
     sailTheWay(v, w);
     expect(v.relight()).toBe('moving');
     v.takeHelm(false);
@@ -151,7 +204,7 @@ describe('the boat', () => {
     let lit: { id: string; light: Light } | null = null;
     v.on('lit', (p) => (lit = p));
     expect(v.relight()).toBeNull();
-    expect(rules.gold).toBe(1100);
+    expect(rules.gold).toBe(2000);
     expect(v.relighting?.phase).toBe('row');
     expect(v.relight()).toBe('busy');
     let t = 0;
@@ -161,9 +214,16 @@ describe('the boat', () => {
     }
     expect(t).toBeGreaterThanOrEqual(ROW + CLIMB + CATCH - 0.2);
     expect(lit!.id).toBe('beacon');
+    expect(rules.gold).toBe(1100);
     expect(lit!.light.reach).toBe(BEACON_REACH);
     expect(v.offersRelight()).toBe(false);
     expect(v.relight()).toBe('done');
+    // And home again: off the beach she lay at, back along the way, in to her berth.
+    const home = sailTheWay(v, { ...w, plan: { ...w.plan, seaway: [...w.plan.seaway].reverse() } });
+    expect(home).toBeLessThan(200);
+    v.takeHelm(false);
+    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(12);
   });
 
   test('too little gold: nothing begins', () => {

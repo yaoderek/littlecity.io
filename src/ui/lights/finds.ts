@@ -40,7 +40,7 @@ export interface FindsSource {
 /** Seconds a find's name stays written. */
 export const NAME_FOR = 3;
 /** The map's pins are drawn here (true) until the map's own renderer draws the marks it is handed. */
-export const PINS_IN_DOM = true;
+export const PINS_IN_DOM = false;
 
 export interface FindsUi {
   readonly el: HTMLElement;

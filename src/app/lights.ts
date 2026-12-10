@@ -30,10 +30,12 @@ import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
+import { FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
+// Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { EMPIRE_SIZE, generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
@@ -117,7 +119,18 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   };
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
-    return fresh(seed, false, null);
+    const boot = fresh(seed, false, null);
+    // Voyage (Stage 2, marked): a throwaway opened at a later chapter for looking at it (`&chapter=3`):
+    // the night passed, blocks and gold enough for the boat and a beacon.
+    const ch = Number(params.get('chapter'));
+    if (ch >= 2) {
+      boot.state.empire = { v: 1, seed, chapter: Math.floor(ch), gold: 2000, blocksIn: 60, houseAt: 0, people: 0 };
+      boot.fresh = false;
+      // Towns (Stage 3, marked): `&chapter=4` opens it with the boat repaired and the dead beacon relit.
+      const beacon = boot.plan.finds.find((f) => f.kind === 'beacon');
+      if (ch >= 4 && beacon) Object.assign(boot.state.empire as Record<string, unknown>, { boatRepaired: true, seen: ['beacon'], relit: [{ id: beacon.id, x: beacon.x, z: beacon.z }] });
+    }
+    return boot;
   }
   const shelf = await open();
   const newSeed = hash(now | 0, 'empire') | 0;
@@ -164,7 +177,28 @@ export interface LightsRun {
   flush(): void;
   /** The tab that wrote last; true once another tab has taken this empire over. */
   readonly takenOver: boolean;
+  /** Voyage (Stage 2): a great light the town did not build (a relit beacon) joins the field; its light spreads. */
+  addGreat(light: Light): void;
+  /** Voyage (Stage 2): something kept in `boot.state` changed (the boat moved): write within SAVE_EVERY. */
+  keep(): void;
+  /**
+   * Voyage (Stage 2): the boat's lamp, a small disc of light round her (BOAT_LAMP) so what she is beside
+   * shows in colour; null while she is wrecked. It is seen by, never built on: `landClear` leaves it out.
+   */
+  setBoat(at: { x: number; z: number } | null): void;
+  /** Clear by a light of the land's own (not only by the boat's lamp): what may be built, mended, worked. */
+  landClear(x: number, z: number): boolean;
+  /** The mask the rules and the build gate read (the field, the boat's lamp left out). */
+  readonly landMask: LightMask;
+  /**
+   * Towns (Stage 3): the survivor towns whose own light is in the field (seen once: always clear after). Their
+   * light is theirs: `landMask` leaves it out and says `theirs` there.
+   */
+  readonly townsLit: ReadonlySet<string>;
 }
+
+/** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
+export const BOAT_LAMP = 4.5;
 
 /** Lights the empire, gates the player's edits by the light, and keeps it saved. */
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
@@ -177,9 +211,34 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   };
   const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: fireReach() }];
   // ── end Shore ──
-  let lights = lightsOf(world, shape, great);
+  // Towns (Stage 3, marked): a survivor town's buildings light nothing of the player's (lightsOf leaves them
+  // out); its own light joins the field once the town has been seen.
+  const towns = boot.plan.towns ?? [];
+  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, towns);
+  let lights = lightsNow(world, shape);
   const field = maskOf(boot.plan.size, lights, boot.seen);
-  setBuildGate((e) => mayBuild(field, e));
+  // Voyage (Stage 2, marked): the boat's lamp shows what she is beside in colour, but clears nothing to
+  // build on, mend or work: the rules and the gate read the field with it left out.
+  let boat: Light | null = null;
+  const boatOnly = (x: number, z: number): boolean => boat !== null && Math.hypot(x - boat.x, z - boat.z) <= boat.reach && field.ownLightsAt(x, z) === 1;
+  // (Towns, Stage 3: a column only a survivor town's light reaches is not the player's either.)
+  const landClear = (x: number, z: number): boolean => field.ownLightsAt(x, z) > 0 && !boatOnly(x, z);
+  const landMask: LightMask = {
+    get size() {
+      return field.size;
+    },
+    clear: landClear,
+    seen: (x, z) => field.seen(x, z),
+    mendable: (x, z) => field.mendable(x, z),
+    theirs: (x, z) => field.theirs(x, z),
+    get version() {
+      return field.version;
+    },
+    get bytes() {
+      return field.bytes;
+    },
+  };
+  setBuildGate((e) => mayBuild(landMask, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   let dressing: DressingPlan | null = null;
   /**
@@ -196,13 +255,47 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       faulted = true;
     }
   };
-  guarded('first look', () => empire.see(world, shape, null, field));
+  // Voyage (Stage 2, marked): the world's finds to the rules (never saved: the world gives them back), and
+  // the beacons relit before, lit again.
+  guarded('finds', () => empire.setFinds(boot.plan.finds));
+  let shapeNow = shape;
+  let current = world;
+  const addGreat = (l: Light): void => {
+    if (great.some((g) => g.id === l.id)) return;
+    great.push(l);
+    lights = lightsNow(current, shapeNow);
+    field.setLights(lights);
+  };
+  for (const l of empire.lights()) addGreat(l);
+  // A beacon relit (from the boat's bubble or the find's card): its light joins the field as the lamp catches.
+  empire.on('relit', (p) => addGreat(p.light));
+  const setBoat = (at: { x: number; z: number } | null): void => {
+    if (!at && !boat) return;
+    if (at && boat && Math.hypot(at.x - boat.x, at.z - boat.z) < 1) return;
+    const i = great.findIndex((g) => g.id === 'boat');
+    if (i >= 0) great.splice(i, 1);
+    boat = at ? { id: 'boat', x: at.x, z: at.z, great: true, reach: BOAT_LAMP } : null;
+    if (boat) great.push(boat);
+    lights = lightsNow(current, shapeNow);
+    field.setLights(lights);
+  };
+  // Towns (Stage 3, marked): the world's survivor towns to the rules (never saved: the world gives them back;
+  // standing, met and the trader's clock are kept by id), and the light of each one seen before.
+  guarded('towns', () => empire.setTowns(towns));
+  const townsLit = new Set<string>();
+  const lightTowns = (): void => {
+    for (const t of towns) {
+      if (townsLit.has(t.id) || !field.seen(Math.round(t.x), Math.round(t.z))) continue;
+      townsLit.add(t.id);
+      addGreat(townLight(t));
+    }
+  };
+  lightTowns();
+  guarded('first look', () => empire.see(world, shape, null, landMask));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
   let lastWrite = now();
   empire.on('changed', () => (changedSince = true));
-  let current = world;
-  let currentShape = shape;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let takenOver = false;
   const tab = String(hash(now() | 0, 'tab', Math.floor(now() * 1000) % 1e9) >>> 0);
@@ -245,10 +338,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     empire,
     update(w, s) {
       current = w;
-      currentShape = s;
-      lights = lightsOf(w, s, great);
+      shapeNow = s;
+      lights = lightsNow(w, s);
       field.setLights(lights);
-      guarded('look after an edit', () => empire.see(w, s, dressing, field));
+      guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
     fireFed(light) {
@@ -257,19 +350,21 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       const next: Light = { ...light, id: 'fire', x: fire.x, z: fire.z, great: true };
       if (i >= 0) great[i] = next;
       else great.unshift(next);
-      lights = lightsOf(current, currentShape, great);
+      lights = lightsNow(current, shapeNow);
       field.setLights(lights);
-      guarded('look after the fire', () => empire.see(current, currentShape, dressing, field));
+      guarded('look after the fire', () => empire.see(current, shapeNow, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
       // ── end Shore ──
     },
     dressed(w, s, d) {
       dressing = d;
-      currentShape = s;
-      guarded('look at the dressing', () => empire.see(w, s, d, field));
+      shapeNow = s;
+      guarded('look at the dressing', () => empire.see(w, s, d, landMask));
     },
     frame(real) {
       play += Math.max(0, Math.min(0.25, real));
+      // Towns (Stage 3): a town seen (by the boat, or from clear land) stands in its own light from now on.
+      if (townsLit.size < towns.length) lightTowns();
       guarded('tick', () => empire.tick(now(), play));
       if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
     },
@@ -280,9 +375,17 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     get takenOver() {
       return takenOver;
     },
-    get lights() {
-      return lights;
+    addGreat,
+    keep() {
+      changedSince = true;
     },
+    get lights() {
+      return boat ? lights.filter((l) => l !== boat) : lights;
+    },
+    setBoat,
+    landClear,
+    landMask,
+    townsLit,
   };
 }
 
@@ -341,7 +444,7 @@ export function startLightsJobs(o: {
     empire: o.empire,
     shape: o.shape,
     seed: () => o.boot.world.seed,
-    clear: (x, z) => o.run.field.clear(x, z),
+    clear: (x, z) => o.run.landClear(x, z),
     rock: () => rock,
     ...(o.track ? { track: o.track } : {}),
   });

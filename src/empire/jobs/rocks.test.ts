@@ -1,3 +1,5 @@
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { describe, expect, it } from 'vitest';
 import { MAT, type Terrain } from '@/core/world';
 import { catchQuality, chances, type Waters } from './catch';
