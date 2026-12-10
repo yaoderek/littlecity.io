@@ -30,7 +30,8 @@ export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) 
     const W = layer.clientWidth || window.innerWidth;
     const H = layer.clientHeight || window.innerHeight;
     const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8));
-    const top = Math.min(Math.max(8, y - h - 40 - row * (h + 6)), Math.max(8, H - h - 8));
+    // Clear of the discovery's ring of stars over the building.
+    const top = Math.min(Math.max(8, y - h - 58 - row * (h + 6)), Math.max(8, H - h - 8));
     node.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
   return {

@@ -153,17 +153,20 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
     const hulls = shipsAt(stage).filter((q) => Math.hypot(q.x - x, q.z - z) < 12);
     const wet = (a: number): number => {
       let n = 0;
-      for (let d = 1.5; d <= 8.5; d += 1) {
+      // Out to twelve squares: a stream or a narrow cove with a bank beyond is not open water.
+      for (let d = 1.5; d <= 12.5; d += 1) {
         const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
         if (water(px, pz) && !hulls.some((q) => Math.hypot(q.x - px, q.z - pz) < 2.6)) n++;
       }
       return n;
     };
-    if (wet(h) >= 6) return h;
-    let best = h, most = wet(h);
-    for (let k = 1; k <= 8; k++) {
-      for (const a of [h + (k * Math.PI) / 8, h - (k * Math.PI) / 8]) {
-        const n = wet(a);
+    // Open water in front and to either side of it (a bank or a cliff close at one side is no view).
+    const open = (a: number): number => wet(a) + 0.5 * (wet(a - 0.4) + wet(a + 0.4));
+    if (open(h) >= 20) return h;
+    let best = h, most = open(h);
+    for (let k = 1; k <= 16; k++) {
+      for (const a of [h + (k * Math.PI) / 16, h - (k * Math.PI) / 16]) {
+        const n = open(a);
         if (n > most) [best, most] = [a, n];
       }
     }
@@ -421,8 +424,9 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
         const cx = Math.floor(target.x), cz = Math.floor(target.z);
         const top = groundY(cx + 0.5, cz + 0.5);
         heading = seaward(cx + 0.5, cz + 0.5, target.heading);
-        eye.x = cx + 0.5 + Math.sin(heading) * 0.3;
-        eye.z = cz + 0.5 + Math.cos(heading) * 0.3;
+        // At the very edge of the rock, clear of what stands beside it.
+        eye.x = cx + 0.5 + Math.sin(heading) * 0.42;
+        eye.z = cz + 0.5 + Math.cos(heading) * 0.42;
         eye.y = top + EYE_HEIGHT;
         pierCell = key(cx, Math.max(0, Math.round(top / CELL_H)), cz);
         atSea = false;

@@ -908,5 +908,25 @@
   "River town": "Cidade ribeirinha",
   "Farming village": "Vilarejo agrícola",
   "Hill town": "Cidade na colina",
-  "Garden town": "Cidade de jardins"
+  "Garden town": "Cidade de jardins",
+  "Keep the fire in till morning": "Mantenha o fogo aceso até de manhã",
+  "{n} more people, get a stall earning and raise the flag": {
+    "one": "Mais {n} pessoa, faça uma barraca render e hasteie a Bandeira",
+    "other": "Mais {n} pessoas, faça uma barraca render e hasteie a Bandeira"
+  },
+  "{n} more people, and get a stall earning": {
+    "one": "Mais {n} pessoa, e faça uma barraca render",
+    "other": "Mais {n} pessoas, e faça uma barraca render"
+  },
+  "{n} more people, and raise the flag": {
+    "one": "Mais {n} pessoa, e hasteie a Bandeira",
+    "other": "Mais {n} pessoas, e hasteie a Bandeira"
+  },
+  "{n} more people to settle": {
+    "one": "Falta assentar {n} pessoa",
+    "other": "Faltam assentar {n} pessoas"
+  },
+  "Get a stall earning and raise the flag": "Faça uma barraca render e hasteie a Bandeira",
+  "Get a stall earning": "Faça uma barraca render",
+  "Raise the flag": "Hasteie a Bandeira"
 }

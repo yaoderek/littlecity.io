@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { faceOf, goldRows, goldText, kindName, onTray, rateNumber, wantLine, entryOf } from './words';
+import { faceOf, goalWords, goldRows, goldText, kindName, onTray, rateNumber, wantLine, entryOf } from './words';
 import type { Producer } from './api';
 
 const p = (kind: string, rate: number, staffed = true): Producer => ({ key: `${kind}@${rate}`, kind: kind as Producer['kind'], at: 0, rate, staffed });
@@ -64,5 +64,31 @@ describe('the tray', () => {
   });
   test('the face', () => {
     expect([faceOf(80), faceOf(50), faceOf(20)]).toEqual(['glad', 'plain', 'sad']);
+  });
+});
+
+describe('the goal line never goes stale (art-1 fix 10)', () => {
+  const stall = p('stall', 1.2);
+  const facts = (chapter: number, done: number, people: number, producers: Producer[] = [], line = 'Settle twelve people, get a stall earning and raise the flag') => ({
+    chapter,
+    goal: { line, done, of: chapter === 1 ? 2 : 3 },
+    people,
+    producers: () => producers,
+  });
+  test('chapter 1: the roof and the fire, then the night\'s own line the moment the house is up', () => {
+    expect(goalWords(facts(1, 0, 0, [], 'Get a roof up and a fire lit before dark'))).toBe('Get a roof up and a fire lit before dark');
+    expect(goalWords(facts(1, 1, 4, [], 'Get a roof up and a fire lit before dark'))).toBe('Keep the fire in till morning');
+  });
+  test('chapter 2: what is left, and only that', () => {
+    expect(goalWords(facts(2, 0, 5))).toBe('7 more people, get a stall earning and raise the flag');
+    expect(goalWords(facts(2, 1, 5, [stall]))).toBe('7 more people, and raise the flag');
+    expect(goalWords(facts(2, 1, 11, [], ''))).toMatch(/^1 more person, and get a stall earning$/);
+    expect(goalWords(facts(2, 1, 12))).toBe('Get a stall earning and raise the flag');
+    expect(goalWords(facts(2, 2, 12, [stall]))).toBe('Raise the flag');
+    expect(goalWords(facts(2, 2, 12, [p('stall', 1, false)]))).toBe('Get a stall earning');
+    expect(goalWords(facts(2, 2, 9, [stall]))).toBe('3 more people to settle');
+  });
+  test('later chapters say the goal as the rules do', () => {
+    expect(goalWords(facts(3, 0, 20, [], 'Repair the boat and relight a dead beacon'))).toBe('Repair the boat and relight a dead beacon');
   });
 });

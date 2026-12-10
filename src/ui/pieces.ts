@@ -33,7 +33,20 @@ export interface TrayItem {
   group?: 'land';
 }
 
-const pieceInfo = (empire = false): Partial<Record<PieceId, { label: string; hint: string; drawer: DrawerId; order: number }>> => ({
+/** Empire: the special pieces bought with gold, in one group at the end of the Build drawer, in the order they arrive (art-1 fix 8). */
+export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'flag', 'monument'] as PieceId[];
+
+const pieceInfo = (empire = false): Partial<Record<PieceId, { label: string; hint: string; drawer: DrawerId; order: number }>> => {
+  const info = freeInfo(empire);
+  if (!empire) return info;
+  EMPIRE_SPECIALS.forEach((id, i) => {
+    const was = info[id];
+    if (was) info[id] = { ...was, drawer: 'build', order: 100 + i };
+  });
+  return info;
+};
+
+const freeInfo = (empire: boolean): Partial<Record<PieceId, { label: string; hint: string; drawer: DrawerId; order: number }>> => ({
   auto: { label: t('Auto'), hint: t('Decides for itself what to be'), drawer: 'build', order: 0 },
   house: { label: t('House'), hint: t('House'), drawer: 'build', order: 1 },
   tower: { label: t('Tower'), hint: t('Tower'), drawer: 'build', order: 2 },

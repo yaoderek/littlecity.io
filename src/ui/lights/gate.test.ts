@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Game } from '@/app/game';
 import type { Edit, EditResult, World } from '@/core/world';
 import type { Empire, SpecialPiece } from './api';
-import { editsToReach, lightsGame, LIGHTS_REFUSED, type LightsRefusal } from './gate';
+import { editsToReach, lightsGame, LIGHTS_REFUSED, refusedByMist, type LightsRefusal } from './gate';
 
 /** A game that takes everything but what `no` refuses, and remembers what it was given. */
 function fakeGame(no: (e: Edit) => string | null = () => null) {
@@ -107,6 +107,18 @@ describe('the hand through the Empire', () => {
     const { game } = fakeGame(() => 'The mist is too thick to build here: build nearer first, every house lights the land around it.');
     const hand = lightsGame(game, () => empire, () => {});
     expect(hand.edit(house(1))).toEqual({ ok: false, reason: 'The mist is too thick to build here: build nearer first, every house lights the land around it.' });
+  });
+
+  test('the preview knows a refusal was the mist\'s (no wire cube over the mist: art-1 fix 13)', () => {
+    const { empire } = fakeEmpire({ blocks: 3, gold: 0 });
+    const misty = lightsGame(fakeGame(() => 'The mist is too thick to build here: build nearer first, every house lights the land around it.').game, () => empire, () => {});
+    expect(misty.can(house(1)).ok).toBe(false);
+    expect(refusedByMist()).toBe(true);
+    const water = lightsGame(fakeGame(() => 'not on the water').game, () => empire, () => {});
+    water.can(house(1));
+    expect(refusedByMist()).toBe(false);
+    lightsGame(fakeGame().game, () => empire, () => {}).can(house(1));
+    expect(refusedByMist()).toBe(false);
   });
 
   test('a special piece is bought as it is placed; without the gold it is refused and nothing is spent', () => {

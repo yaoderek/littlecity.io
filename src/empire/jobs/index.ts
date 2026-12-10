@@ -115,6 +115,9 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
       if (cell === null) woods.refresh();
     },
   });
+  // The worker's eye drawn once ahead of time (its shaders built while the page is idle), so the glide
+  // down to it does not open on a stalled or blank frame.
+  const prep = window.setTimeout(() => void host.view.prepareEye?.(), 4000);
   frame.register(fishing as Job<never>);
   frame.register(felling as Job<never>);
   const hands = createHandButtons({
@@ -145,6 +148,7 @@ export function createEmpireJobs(host: EmpireJobsHost): EmpireJobs {
       return frame.start('fishing', { at: 'deck', x: sea.sx, y: SEA_Y + deck, z: sea.sz, heading: h, shoal: true });
     },
     dispose() {
+      window.clearTimeout(prep);
       hands.dispose();
       frame.dispose();
       woods.dispose();

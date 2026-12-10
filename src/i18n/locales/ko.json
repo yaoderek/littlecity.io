@@ -898,5 +898,21 @@
   "River town": "강변 마을",
   "Farming village": "농촌 마을",
   "Hill town": "언덕 마을",
-  "Garden town": "정원 마을"
+  "Garden town": "정원 마을",
+  "Keep the fire in till morning": "아침까지 불을 꺼뜨리지 마세요",
+  "{n} more people, get a stall earning and raise the flag": {
+    "other": "{n}명 더, 노점으로 돈을 벌고, 깃발을 올리세요"
+  },
+  "{n} more people, and get a stall earning": {
+    "other": "{n}명 더, 그리고 노점으로 돈을 버세요"
+  },
+  "{n} more people, and raise the flag": {
+    "other": "{n}명 더, 그리고 깃발을 올리세요"
+  },
+  "{n} more people to settle": {
+    "other": "{n}명 더 정착시키세요"
+  },
+  "Get a stall earning and raise the flag": "노점으로 돈을 벌고, 깃발을 올리세요",
+  "Get a stall earning": "노점으로 돈을 버세요",
+  "Raise the flag": "깃발을 올리세요"
 }

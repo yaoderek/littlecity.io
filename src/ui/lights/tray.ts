@@ -1,5 +1,7 @@
 // The tray in Empire (design 7.1, 13): one Blocks count, shown once at the tray's start; ground and greenery
-// free; the special pieces of this chapter, each with its price in gold on its button; the Mischief drawer
+// free; the special pieces of this chapter together at the end of the Build drawer after a pencilled divider,
+// in the order they arrive, each with its price in gold under its picture where the name would be (in ink,
+// or dimmed with the price in the refusal colour when it cannot be bought; art-1 fix 8); the Mischief drawer
 // gone. Tapping the Blocks count opens a small tag to buy more with gold. Owner: Interface.
 //
 //   ┌──────────────┐
@@ -7,15 +9,15 @@
 //   │ Buy 1    ●10 │     the tag, over the count
 //   │ Buy 10  ●105 │
 //   └╲╱────────────┘
-//   ┌──────┬────────────────────────────────┬────────┐
-//   │  8   ┊ Auto House Tower …  ●40 Stall  ┊ Colour │
-//   │Blocks┊                                ┊        │
+//   ┌──────┬──────────────────────────────────────┬────────┐
+//   │  8   ┊ Auto House Tower … ┊ [stall] [mill]  ┊ Colour │
+//   │Blocks┊                    ┊  ●40     ●120   ┊        │
 //
 // Nothing here decides anything: counts, prices and buying are the Empire's.
 
 import { t } from '@/i18n';
 import { el } from '../dom';
-import type { DrawerId, ItemId } from '../pieces';
+import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
 import type { Empire, SpecialPiece } from './api';
 import { COIN } from './count';
@@ -40,6 +42,8 @@ export interface LightsTray extends TrayOptions {
   readonly isOpen: boolean;
   /** Puts the count and the tag on the tray. */
   attach(trayEl: HTMLElement): void;
+  /** The most buttons any drawer shows now (the tray is as wide as its fullest drawer). */
+  slots(): number;
   /** True once after the chapter's specials changed (the caller draws the tray again). */
   specialsChanged(): boolean;
   /** What is on it (tests, the console). */
@@ -60,6 +64,8 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
           e.stopPropagation();
           if (api.isOpen) api.close();
           else api.openTag();
+          // A click or tap leaves no focus ring on it (the keyboard's still does).
+          if (e.detail > 0) count.blur();
         },
       },
     },
@@ -106,12 +112,19 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
   const paintButton = (button: HTMLElement, id: ItemId): void => {
     const offer = offerOf(id);
     let pill = button.querySelector<HTMLElement>(':scope > .lc-price');
-    if (offer === null) return void pill?.remove();
+    if (offer === null) {
+      button.classList.remove('lc-priced', 'lc-price-short');
+      return void pill?.remove();
+    }
     if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
     const html = offer.held > 0 ? `<span>×${offer.held}</span>` : `${COIN}<span>${goldText(offer.price)}</span>`;
     if (pill.innerHTML !== html) pill.innerHTML = html;
-    pill.classList.toggle('lc-price-short', offer.held === 0 && empire().gold < offer.price);
+    const short = offer.held === 0 && empire().gold < offer.price;
+    button.classList.add('lc-priced');
+    button.classList.toggle('lc-price-short', short);
   };
+  /** The first special piece on the tray now: the divider goes before it. */
+  const firstSpecial = (): ItemId | null => EMPIRE_SPECIALS.find((id) => onTray(id, empire().specials())) ?? null;
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
 
@@ -128,7 +141,10 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
     tag,
     empirePieces: true,
     shows: (id) => onTray(id, empire().specials()),
-    decorate: (button, id) => paintButton(button, id),
+    decorate(button, id) {
+      paintButton(button, id);
+      if (id === firstSpecial()) button.classList.add('lc-group-after', 'lc-specials-start');
+    },
     drawerLabel: (_id: DrawerId) => null,
     attach(t0) {
       trayEl = t0;
@@ -164,6 +180,10 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
     },
     get isOpen() {
       return !tag.hidden;
+    },
+    slots() {
+      const shows = (id: ItemId): boolean => onTray(id, empire().specials());
+      return Math.max(1, ...DRAWER_IDS.map((d) => drawerItems(d, true).filter((i) => shows(i.id)).length));
     },
     specialsChanged() {
       const k = JSON.stringify(empire().specials());

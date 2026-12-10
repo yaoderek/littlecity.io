@@ -18,6 +18,8 @@ import { lightsGame, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
 import { flyTargets, townTap, type Ray } from './town';
 import type { Vec3 } from '@/core/mat4';
+import type { CameraPose } from '@/render/api';
+import { flatStart } from '@/render/sea/plan';
 import { createLightsTray, type LightsTray } from './tray';
 import { goldText } from './words';
 
@@ -28,8 +30,10 @@ export interface LightsHost {
   readonly opening: boolean;
 }
 
-/** The card peeks out by itself this long when the goal changes, ms. */
-const PEEK_MS = 9000;
+/** The goal line peeks out under the count this long when the goal moves on, ms (the card never opens by itself). */
+const PEEK_MS = 6000;
+/** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
+const MAP_ZOOM = 0.5;
 
 export interface LightsUi {
   readonly count: Count;
@@ -59,7 +63,7 @@ export function createLightsUi(o: {
   /** A short line by the pointer (the interface's refusal words). */
   say(line: string, x: number, y: number): void;
   /** The town on screen: where a discovery's name is written (./names.ts). */
-  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number] };
+  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; getCamera?(): CameraPose; readonly canvas?: HTMLCanvasElement };
 }): LightsUi {
   const empire = (): Empire => o.host.empire;
   let tray: Tray | null = null;
@@ -77,7 +81,6 @@ export function createLightsUi(o: {
     tray?.closePopups();
   };
   const toggle = (c: Card): void => {
-    peekUntil = 0;
     if (c.isOpen) return void c.close();
     only(c);
     c.open();
@@ -107,14 +110,31 @@ export function createLightsUi(o: {
     }),
   );
 
-  // The town asks peeks out by itself when the goal changes, and goes again unless the player is reading it.
+  // When the goal moves on (a part of it met, a new chapter), its line peeks out under the count for a few
+  // seconds; The town asks never opens by itself over the town.
   let goalWas = '';
-  let peekUntil = 0;
-  let reading = false;
-  asks.el.addEventListener('pointerenter', () => (reading = true));
-  asks.el.addEventListener('pointerleave', () => (reading = false));
-  asks.el.addEventListener('pointerdown', () => (peekUntil = 0));
+  const goalKey = (): string => `${empire().chapter}|${empire().goal.done}`;
   let refreshIn = 0;
+  /** The view is a map (far out, or the flat chart): the tray, the hands and the extras step back. */
+  let mapped = false;
+  const isMap = (): boolean => {
+    const cam = view?.getCamera?.();
+    if (!cam) return false;
+    const r = view?.canvas?.getBoundingClientRect();
+    const aspect = r && r.height > 0 ? r.width / r.height : window.innerWidth / Math.max(1, window.innerHeight);
+    return cam.zoom < Math.max(MAP_ZOOM, flatStart(aspect));
+  };
+
+  /** The tray is as wide as the fullest drawer shows now (a chapter's specials widen Build). */
+  const fitTray = (): void => tray?.el.style.setProperty('--lc-slots', String(lightsTray.slots()));
+  /** New special pieces arrived: the Build drawer's row scrolls to them if they are out of sight (a phone). */
+  const showSpecials = (): void => {
+    const first = tray?.el.querySelector<HTMLElement>('.lc-specials-start');
+    const row = first?.parentElement;
+    if (!first || !row || row.scrollWidth <= row.clientWidth) return;
+    const left = first.offsetLeft - row.offsetLeft - 12;
+    if (left > row.scrollLeft + row.clientWidth - first.offsetWidth || left < row.scrollLeft) row.scrollTo({ left, behavior: 'smooth' });
+  };
 
   const api: LightsUi = {
     count,
@@ -129,9 +149,12 @@ export function createLightsUi(o: {
       r.append(count.el, gold.el, asks.el);
       if (names) r.append(names.el);
       lightsTray.attach(t0.el);
+      fitTray();
       t0.refresh();
       lightsTray.paint();
-      goalWas = empire().goal.line;
+      goalWas = goalKey();
+      // Back in an empire past its opening: the goal is said once as it opens.
+      if (empire().chapter > 1) count.peek(PEEK_MS);
       // The opening (design 4, chapter 1): a House in hand, the goal where the count will be.
       if (o.host.opening) t0.select('house');
       const onCanvas = (p: readonly [number, number]): [number, number] => {
@@ -175,20 +198,23 @@ export function createLightsUi(o: {
     frame() {
       count.show();
       names?.frame();
-      const e = empire();
-      if (e.goal.line !== goalWas) {
-        goalWas = e.goal.line;
-        if (!asks.isOpen && !gold.isOpen) {
-          only(asks);
-          asks.open();
-          peekUntil = performance.now() + PEEK_MS;
-        }
+      const key = goalKey();
+      if (key !== goalWas) {
+        goalWas = key;
+        count.peek(PEEK_MS);
       }
-      if (peekUntil > 0 && performance.now() > peekUntil && !reading) {
-        peekUntil = 0;
-        asks.close();
+      const map = isMap();
+      if (map !== mapped) {
+        mapped = map;
+        count.mapped(map);
+        root?.classList.toggle('lc-lights-map', map);
+        if (map) lightsTray.close();
       }
-      if (lightsTray.specialsChanged()) tray?.refresh();
+      if (lightsTray.specialsChanged()) {
+        fitTray();
+        tray?.refresh();
+        showSpecials();
+      }
       if (dirty) {
         dirty = false;
         lightsTray.paint();
@@ -206,7 +232,7 @@ export function createLightsUi(o: {
       flyTargets(null, null);
       names?.dispose();
       lightsTray.close();
-      root?.classList.remove('lc-lights');
+      root?.classList.remove('lc-lights', 'lc-lights-map');
       for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();
     },
   };

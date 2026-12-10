@@ -625,7 +625,9 @@ void main(){
   if (gl_FragCoord.z > texture(tDepth, gl_FragCoord.xy / uCanvas).x + 0.00003) discard;
   vec2 spx = vec2(dot(vW, uCamRight), dot(vW, uCamUp)) * CSS;
   vec4 fill;
-  if (vParams.z > 1.5) {            // an illegal target
+  if (vParams.z > 2.5) {            // Empire: a cell the mist refuses, while pressed: a soft tint
+    fill = vec4(uRed, 0.3);
+  } else if (vParams.z > 1.5) {     // an illegal target
     fill = vec4(uRed, 0.88);
   } else if (vParams.z > 0.5) {     // an Auto neighbour that would change: a travelling glint
     float g = smoothstep(0.7, 1.0, sin((spx.x + spx.y) * 0.07 - uTime * 5.0));

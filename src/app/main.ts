@@ -320,7 +320,21 @@ function syncJobs(): void {
   const state = lightsBoot.state;
   const kept = (state.jobs && typeof state.jobs === 'object' ? state.jobs : (state.jobs = {})) as Record<string, unknown>;
   const run = lightsRun;
-  const jobsEmpire: JobsEmpire = { jobPaid: (job, q, at) => run.empire.jobPaid(job, q, at), kept: () => kept };
+  const jobsEmpire: JobsEmpire = {
+    jobPaid: (job, q, at) => run.empire.jobPaid(job, q, at),
+    kept: () => kept,
+    // The hands wait for chapter 2's first morning, and felling's calls when there are no blocks and no gold.
+    get chapter() {
+      return run.empire.chapter;
+    },
+    get gold() {
+      return run.empire.gold;
+    },
+    get blocks() {
+      return run.empire.blocks;
+    },
+    blockPrice: (n) => run.empire.blockPrice(n),
+  };
   jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
 }
 // ── end Jobs owner ──
@@ -517,7 +531,9 @@ function homeCamera(): CameraPose {
       ? { ...opening, zoom: 1.6, target: [land.x0 + 24, 1, land.z0 + 24] as [number, number, number] }
       : opening;
   // A phone held upright: pull back so the island's width fits the screen.
-  const home = window.innerWidth < window.innerHeight ? { ...c, zoom: Math.max(0.7, c.zoom * Math.min(1, (window.innerWidth / window.innerHeight) * 1.05)) } : c;
+  // Empire (art-1 fix 15): the lit clearing round the fire, some 31 columns across, fits the width.
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const home = aspect < 1 ? { ...c, zoom: fire ? Math.min(c.zoom, 1.55 * aspect) : Math.max(0.7, c.zoom * Math.min(1, aspect * 1.05)) } : c;
   // A town taller than the old 32 storeys: drawn back and lifted until its tops are in the picture too.
   return isTall(game.world) ? fitTops(home, columnTops(game.world.blocks.keys()), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
 }
@@ -532,7 +548,7 @@ function render(): void {
 const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), () => Date.now());
 // The town plays it (src/life/lights): the Empire, where the wreck lies and the rocks a settler fishes from.
-if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire) });
+if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire, lightsBoot.plan.landing.cove) });
 
 ui = createInterface({
   view,

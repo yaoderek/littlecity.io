@@ -1,9 +1,10 @@
 // What the Empire's interface says and how it writes numbers (design 7, 13). Pure: no DOM. Owner: Interface.
 
 import { ENTRIES, EMPIRE_ENTRIES } from '@/guide/entries';
-import { locale, num, t } from '@/i18n';
+import { FIRST_SETTLERS } from '@/empire/lights/tuning';
+import { locale, num, say, t } from '@/i18n';
 import type { ItemId } from '../pieces';
-import type { Producer, SpecialPiece, Want } from './api';
+import type { Empire, Producer, SpecialPiece, Want } from './api';
 
 // ── numbers ──────────────────────────────────────────────────────────────
 
@@ -79,6 +80,46 @@ export function kindName(kind: string): string {
   if (named) return named;
   const entry = [...ENTRIES, ...EMPIRE_ENTRIES].find((e) => e.id === kind);
   return entry ? t(entry.name) : kind;
+}
+
+// ── the goal line ────────────────────────────────────────────────────────
+
+/** What the goal line is written from: the chapter, its goal, the people, the producers. */
+export type GoalFacts = Pick<Empire, 'chapter' | 'goal' | 'people' | 'producers'>;
+
+/**
+ * The goal line, never stale (art-1 fix 10): the chapter's own goal until something of it is met, then what
+ * is left. Chapter 1: the roof and the fire before dark, then (the house up, night falling) the night's own
+ * line. Chapter 2: what is still to do of twelve people, a stall earning and the flag ("7 more people, and
+ * raise the flag"). Later chapters: the goal as the rules say it.
+ */
+export function goalWords(e: GoalFacts): string {
+  const g = e.goal;
+  if (e.chapter <= 1) return g.done >= 1 ? t('Keep the fire in till morning') : say(g.line);
+  if (e.chapter !== 2) return say(g.line);
+  const n = Math.max(0, FIRST_SETTLERS - e.people);
+  const stall = e.producers().some((p) => p.kind === 'stall' && p.staffed && p.rate > 0);
+  // The flag is what is left of the count once the people and the stall are taken off it.
+  const flag = g.done - (n === 0 ? 1 : 0) - (stall ? 1 : 0) > 0;
+  const key = `${n > 0 ? 'p' : ''}${stall ? '' : 's'}${flag ? '' : 'f'}`;
+  switch (key) {
+    case 'psf':
+      return t({ one: '{n} more person, get a stall earning and raise the flag', other: '{n} more people, get a stall earning and raise the flag' }, { n });
+    case 'ps':
+      return t({ one: '{n} more person, and get a stall earning', other: '{n} more people, and get a stall earning' }, { n });
+    case 'pf':
+      return t({ one: '{n} more person, and raise the flag', other: '{n} more people, and raise the flag' }, { n });
+    case 'p':
+      return t({ one: '{n} more person to settle', other: '{n} more people to settle' }, { n });
+    case 'sf':
+      return t('Get a stall earning and raise the flag');
+    case 's':
+      return t('Get a stall earning');
+    case 'f':
+      return t('Raise the flag');
+    default:
+      return say(g.line);
+  }
 }
 
 // ── The town asks ────────────────────────────────────────────────────────

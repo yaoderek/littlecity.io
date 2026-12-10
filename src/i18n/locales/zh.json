@@ -898,5 +898,21 @@
   "River town": "河边小镇",
   "Farming village": "农家小村",
   "Hill town": "山丘小镇",
-  "Garden town": "花园小镇"
+  "Garden town": "花园小镇",
+  "Keep the fire in till morning": "让火一直烧到天亮",
+  "{n} more people, get a stall earning and raise the flag": {
+    "other": "再来{n}个人，让摊位赚钱，升起旗帜"
+  },
+  "{n} more people, and get a stall earning": {
+    "other": "再来{n}个人，再让摊位赚钱"
+  },
+  "{n} more people, and raise the flag": {
+    "other": "再来{n}个人，再升起旗帜"
+  },
+  "{n} more people to settle": {
+    "other": "还要安顿{n}个人"
+  },
+  "Get a stall earning and raise the flag": "让摊位赚钱，升起旗帜",
+  "Get a stall earning": "让摊位赚钱",
+  "Raise the flag": "升起旗帜"
 }

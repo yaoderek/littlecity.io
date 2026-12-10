@@ -2,7 +2,42 @@
 
 ## Running note
 
-**Done** (rules merged at `09a42acb`, the first cut)
+**Art-1 fix pass** (branch `lights/1-fix-ui`, 2026-12-09; pictures in `.context/fix-ui/`, `fixNN-*.png`)
+- Fix 4 hands (`src/empire/jobs/hand.ts` `chooseHands`, `stepAside`, tested in `hand.test.ts`): at most two, the
+  fisher (a person fishing; never the rock alone or open water) and the tree in the light worth felling (not a
+  bush) nearest the middle of the view, kept while about as near. None before chapter 2, at zoom < 0.5 or once
+  the flat map starts, while a job or glide runs. A small paper bubble in ink (18×20, 70% until the pointer is
+  near), tail on the fisher's head or the crown; steps up past the cards, tray, corners and discovery names;
+  breathes softly when blocks are 0 and gold is under one block's price. The shell now gives the jobs the
+  chapter, gold, blocks and blockPrice (`src/app/main.ts`).
+- Fix 6 (`src/empire/jobs/glide.ts`, `frame.ts`): a 1.0 s glide in (dolly from the builder's picture, then down
+  onto the spot looking at a point sliding to the job's) and 0.9 s out, input held off until down; the eye is
+  prepared 4 s after start. Felling stands 0.8 back at eye 0.27, pitch −10 (trunk, notch and axe; the crown at
+  the top); the crash is seen from 1.7 to the side and 0.8 up; dust is small puffs that thin. Fishing faces
+  the most open water ahead and to both sides, from the rock's very edge; the rock is never within 5 of the
+  cove (the wreck's hull filled the view).
+- Fix 8 (`src/ui/pieces.ts` `EMPIRE_SPECIALS`, `lights/tray.ts`): specials at the end of Build after a dashed
+  divider; the price replaces the name under the picture (name in the tooltip); short of gold: dimmed, price in
+  `--lc-refuse`. The tray's width follows the fullest drawer now; a phone's row scrolls to new specials.
+- Fix 9 (`lights/cards.ts`): The town asks = goal + bar, three 44×33 pictures (hover or tap names one, with its
+  how-to line), the lowest want. Never opens by itself; the goal line peeks under the count for 6 s when the
+  chapter or the goal's done count changes (and once on opening a saved empire past chapter 1).
+- Fix 10 (`lights/words.ts` `goalWords`, tested): chapter 1 says the night's own line once the house is up;
+  chapter 2 says what is left ("7 more people, and raise the flag", seven forms); later chapters as the rules say.
+- Fix 12: on the flat map (zoom < max(0.5, flatStart)) the tray, key hints, corner links, hands and the count's
+  goal and passing lines step back (`lc-lights-map`); the count stays.
+- Fix 13: over the mist no wire cube on hover (`refusedByMist` in `gate.ts`); while pressed a soft red tile
+  (`Ghost.refuseSoft`, ghost kind 3 in the shader at alpha 0.3); the pointer's line on the click.
+- Fix 15: the phone home view fits ~31 columns across (`main.ts` homeCamera, Empire only); the goal line
+  balances its two lines; The town asks clears the top-left buttons. 390×844 and 360×740 checked.
+- Fix 16 (the interface's part) and fix 14: no tip jar or GitHub mark on Empire's screen (in Empire's menu on
+  every screen instead); key hints on a faint paper strip; "Discovered!" on a paper tag 58 px above the
+  building; the size hint once a visit; no focus ring on the Blocks count after a click.
+- Not done here: a flag ceremony does not hide the hands (no signal from the town; the bubble steps aside from
+  names and cards only, not from 3D bubbles). The axe's shape (report fix 6) is unchanged. Opening zoom and the
+  wreck are the town fixer's; `main.ts` homeCamera's phone line was changed here, so expect a small merge there.
+
+**Done, the first cut** (rules merged at `09a42acb`; where the art-1 fix pass above says otherwise, it holds)
 1. Wiring (`src/app/lights.ts`, `src/app/main.ts`): `createEmpire(seed, state.empire, now)`; `see` after
    every edit (from the game's `changed`, so the next `allows` knows of it) and at every dressing, with
    the light field; `tick(now, play)` every frame (`state.play`, seconds played, kept); `snapshot()` saved

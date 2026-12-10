@@ -2,19 +2,20 @@
 // count at the top right. One at a time. Owner: Interface.
 //
 //   The gold card                              The town asks
-//   ┌──────────────────────────┐               ┌──────────────────────────────┐
-//   │ Where the gold comes from│               │ The town asks             ✕  │
-//   │ Fisher's pier     +2.0/s │               │ 12 people, a stall earning…  │
-//   │ Market stall ×2   +1.6/s │               │ ▓▓▓▓▓░░░░░  5 of 12          │
-//   │ Inn: no one to work it   │               │ [pic] Chapel: how to make it │ ×3
-//   └──────────────────────────┘               │ Your people want somewhere…  │
-//                                              └──────────────────────────────┘
+//   ┌──────────────────────────┐               ┌──────────────────────────┐
+//   │ Where the gold comes from│               │ The town asks          ✕ │
+//   │ Fisher's pier     +2.0/s │               │ 7 more people, and raise │
+//   │ Market stall ×2   +1.6/s │               │ ▓▓▓▓▓▓░░░░░  1 of 3      │
+//   │ Inn: no one to work it   │               │ [pic] [pic] [pic]        │
+//   └──────────────────────────┘               │ Chapel: how to make it   │  (the one hovered or tapped)
+//                                              │ Your people want green…  │
+//                                              └──────────────────────────┘
 
-import { say, t } from '@/i18n';
+import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { pictureUrl } from '../guide';
 import type { Empire } from './api';
-import { entryOf, goldRows, kindName, rateText, wantLine } from './words';
+import { entryOf, goalWords, goldRows, kindName, rateText, wantLine } from './words';
 import './lights.css';
 
 export interface Card {
@@ -81,11 +82,18 @@ export function createGoldCard(empire: () => Empire): Card {
   });
 }
 
-/** The chapter's goal, three things to discover, the lowest want (design 4, 7.4, 7.5). */
+/**
+ * The chapter's goal, three things to discover, the lowest want (design 4, 7.4, 7.5): one small card, the
+ * welcome card's size (art-1 fix 9). The goal and its bar; the three as a row of small pictures, the name
+ * and how-to line of the one hovered or tapped under them; the want in one line. It opens only when asked.
+ */
 export function createAsks(empire: () => Empire): Card {
-  return card('town-asks', t('The town asks'), (body) => {
+  /** The picture whose how-to line shows (hovered or tapped), kept across redraws. */
+  let picked: string | null = null;
+  let api: Card | null = null;
+  const made = card('town-asks', t('The town asks'), (body) => {
     const e = empire();
-    const goal = el('div', { class: 'lc-asks-goal', attrs: { 'data-ui': 'asks-goal' } }, [el('p', { text: say(e.goal.line) })]);
+    const goal = el('div', { class: 'lc-asks-goal', attrs: { 'data-ui': 'asks-goal' } }, [el('p', { text: goalWords(e) })]);
     if (e.goal.of > 1) {
       const share = Math.max(0, Math.min(1, e.goal.done / e.goal.of));
       goal.append(
@@ -102,16 +110,37 @@ export function createAsks(empire: () => Empire): Card {
       .filter((x) => x !== null)
       .slice(0, 3);
     if (ideas.length > 0) {
-      const list = el('ul', { class: 'lc-asks-ideas', attrs: { 'data-ui': 'asks-ideas' } });
+      if (!ideas.some((i) => i.id === picked)) picked = null;
+      const pick = (id: string | null): void => {
+        picked = id;
+        api?.refresh();
+      };
+      const row = el('div', { class: 'lc-asks-ideas', attrs: { 'data-ui': 'asks-ideas', role: 'list' } });
       for (const i of ideas)
-        list.append(
-          el('li', { attrs: { 'data-entry': i.id } }, [
-            el('img', { attrs: { src: pictureUrl(i.id), alt: '', width: '48', height: '36', loading: 'lazy', decoding: 'async', draggable: 'false' } }),
-            el('span', {}, [el('b', { text: i.name }), el('span', { text: i.how })]),
-          ]),
+        row.append(
+          el(
+            'button',
+            {
+              class: `lc-asks-idea${i.id === picked ? ' lc-asks-picked' : ''}`,
+              attrs: { type: 'button', role: 'listitem', 'data-entry': i.id, title: i.name, 'aria-label': i.name, 'aria-pressed': String(i.id === picked) },
+              on: {
+                pointerenter: (ev) => {
+                  if ((ev as PointerEvent).pointerType === 'mouse') pick(i.id);
+                },
+                click: () => pick(picked === i.id && !matchMedia('(hover: hover)').matches ? null : i.id),
+              },
+            },
+            [el('img', { attrs: { src: pictureUrl(i.id), alt: '', width: '44', height: '33', loading: 'lazy', decoding: 'async', draggable: 'false' } })],
+          ),
         );
-      body.append(el('div', {}, [el('p', { class: 'lc-asks-head', text: t('To discover') }), list]));
+      const chosen = ideas.find((i) => i.id === picked);
+      const how = chosen
+        ? el('p', { class: 'lc-asks-how', attrs: { 'data-ui': 'asks-how' } }, [el('b', { text: chosen.name }), el('span', { text: chosen.how })])
+        : el('p', { class: 'lc-asks-how lc-asks-head', attrs: { 'data-ui': 'asks-how' }, text: t('To discover') });
+      body.append(el('div', {}, [row, how]));
     }
     if (e.lowestWant) body.append(el('p', { class: 'lc-asks-want', attrs: { 'data-ui': 'asks-want' }, text: wantLine(e.lowestWant) }));
   });
+  api = made;
+  return made;
 }
