@@ -23,6 +23,7 @@ import type { CameraPose } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
+import { createPencilPicture } from './pencil';
 import type { Light } from '@/empire/light';
 import type { FireEmpire } from '@/life/lights/shore/fire';
 import { chapterPlayable, goldText } from './words';
@@ -104,6 +105,9 @@ export function createLightsUi(o: {
         track,
       })
     : null;
+
+  // Round A (Shore): pencil on the ground's little picture (./pencil.ts).
+  const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p)) : null;
 
   const gold = createGoldCard(empire);
   const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
@@ -193,6 +197,7 @@ export function createLightsUi(o: {
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (fire) r.append(fire.el);
+      if (pencil) r.append(pencil.el);
       lightsTray.attach(t0.el);
       fitTray();
       t0.refresh();
@@ -261,6 +266,7 @@ export function createLightsUi(o: {
         }
       }
       fire?.frame();
+      pencil?.frame(map);
       finds?.frame(map);
       if (lightsTray.specialsChanged()) {
         fitTray();
@@ -285,6 +291,7 @@ export function createLightsUi(o: {
       names?.dispose();
       finds?.dispose();
       fire?.dispose();
+      pencil?.dispose();
       lightsTray.close();
       root?.classList.remove('lc-lights', 'lc-lights-map');
       for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();

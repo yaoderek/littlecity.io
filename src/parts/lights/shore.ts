@@ -6,6 +6,8 @@
 //   chest      a sailor's sea chest: a box with a rounded lid, iron bands and a rope handle at each end
 //   cat        the ship's cat, sitting up (`catMesh(false)`) or on its way (`catMesh(true)`: long and low,
 //              tail up), a little bigger than the town's cats so it reads from the clearing
+//   pencil     a still pencil outline of a footprint on the ground, w × d columns, in broken graphite
+//              strokes a little in from the columns' edges (drawn as mist, so the town fades it in and out)
 //   far light  a point of fire far out in the mist: a bright four-pointed star round a small flame,
 //              self-lit (drawn over the mist by the town, as a coin flying to the count is)
 //
@@ -16,6 +18,8 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
 import { ball } from '@/parts/actors/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
+import { MIST } from '@/gen/airborne';
+import { rand } from '@/core/rand';
 import { cached } from './art';
 import { LIGHTS_LOOK as E } from './look';
 
@@ -108,6 +112,43 @@ export function farLightMesh(): MeshData {
     star(0.14, 0.07, 0.004, '#ffc24a', 'far-glow');
     b.setColor('#ff9a3c').setInk('far-flame');
     b.at(rotationZ(0), () => b.polygon([[0, -0.06, 0.008], [0.045, -0.02, 0.008], [0.025, 0.04, 0.008], [0, 0.09, 0.008], [-0.025, 0.04, 0.008], [-0.045, -0.02, 0.008]]));
+    return b.build();
+  });
+}
+
+/** Graphite, a little warm: the pencil the almanac is drawn in. */
+const GRAPHITE = '#5b5550';
+
+/**
+ * A pencil outline of a w × d footprint on the ground, its corner at the origin and spanning +X and +Z:
+ * strokes along each side a little in from the edge, broken now and then, overrunning at the corners as a
+ * hand-drawn rectangle does. Its strength is its opacity (setParams), as smoke's is.
+ */
+export function pencilMesh(w: number, d: number): MeshData {
+  return cached(`lights-pencil-${w}x${d}`, () => {
+    const b = new MeshBuilder({ ink: 'lights-pencil' });
+    b.setColor(GRAPHITE).setPattern(MIST).setInk('pencil');
+    const inset = 0.12, y = 0.025, t = 0.045;
+    const side = (ax: number, az: number, bx: number, bz: number, k: number): void => {
+      const len = Math.hypot(bx - ax, bz - az);
+      const ux = (bx - ax) / len, uz = (bz - az) / len;
+      // Strokes of about a column, with a small gap between some.
+      let s0 = -0.1;
+      let i = 0;
+      while (s0 < len + 0.1) {
+        const s1 = Math.min(len + 0.12, s0 + 0.7 + rand(w * 31 + d, 'stroke', k, i) * 0.6);
+        const wob = (rand(w, d, 'wob', k, i) - 0.5) * 0.03;
+        const x0 = ax + ux * s0, z0 = az + uz * s0, x1 = ax + ux * s1, z1 = az + uz * s1;
+        const mx = (x0 + x1) / 2 - uz * wob, mz = (z0 + z1) / 2 + ux * wob;
+        b.at([ux, 0, uz, 0, 0, 1, 0, 0, -uz, 0, ux, 0, mx, y, mz, 1], () => b.boxAt([0, 0, 0], [s1 - s0, 0.006, t]));
+        s0 = s1 + (rand(w, d, 'gap', k, i) < 0.35 ? 0.12 : 0.02);
+        i++;
+      }
+    };
+    side(inset, inset, w - inset, inset, 0);
+    side(w - inset, inset, w - inset, d - inset, 1);
+    side(w - inset, d - inset, inset, d - inset, 2);
+    side(inset, d - inset, inset, inset, 3);
     return b.build();
   });
 }

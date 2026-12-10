@@ -366,3 +366,18 @@
 .lc-fire-pill.lc-shake { animation: lc-shake 0.34s ease-in-out; }
 /* Mend 6: below twenty people the happiness is only its face. */
 .lc-lights-count .lc-stat-n[hidden] { display: none; }
+
+/* ── pencil on the ground (src/ui/lights/pencil.ts): the almanac's small picture over the outline ── */
+.lc-pencil-pic {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px;
+  border: 1.3px solid color-mix(in srgb, var(--lc-ink) 45%, transparent);
+  border-radius: 6px 5px 6px 5px;
+  background: var(--lc-card);
+  pointer-events: none;
+  transition: opacity 0.3s linear;
+}
+.lc-pencil-pic[hidden] { display: none; }
+.lc-pencil-pic img { display: block; width: 44px; height: 33px; object-fit: cover; filter: grayscale(0.35); }
