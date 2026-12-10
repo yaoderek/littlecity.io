@@ -222,6 +222,12 @@ export interface TownView {
    * (no border, nothing owned, nothing on the map but her own mark), and her mark on the map.
    */
   setLamp?(at: { x: number; z: number; heading?: number } | null): void;
+  /**
+   * Other ships parting the cloud as they go (the player's cogs on their routes, a visiting trader's cog): each
+   * a clearing of `reach` columns (8 if not said) round it, every frame; at most three beside the boat.
+   * Marking their tracks explored is the caller's (the light field).
+   */
+  setLamps?(ships: readonly { x: number; z: number; heading?: number; reach?: number }[]): void;
   /** The find whose mark on the map is under (x, y) CSS pixels, or null (nothing there, or the map not shown). */
   markAt?(x: number, y: number): string | null;
 

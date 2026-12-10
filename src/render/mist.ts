@@ -21,10 +21,16 @@
 /** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
 export const SEEN_SOFT = 2;
 /** How much of the mist still lies over explored ground, by day and at night (unexplored is 1). */
-export const VEIL_DAY = 0.3;
+export const VEIL_DAY = 0.22;
+/**
+ * How much cloud lies over explored open water (Derek, 2026-12-09: "ships still don't part the fog at all"):
+ * none to speak of. The veil tells the player's land from land that is not theirs; water needs no telling, so
+ * her track is a road of bright open sea through the cloud.
+ */
+export const VEIL_WATER = 0.035;
 export const VEIL_NIGHT = 0.4;
 /** Seconds newly explored ground takes to come out of the mist. */
-export const SEEN_EASE = 0.5;
+export const SEEN_EASE = 0.4;
 /** Steps of the edge's distance a column (in r, about 128). */
 export const EDGE_SCALE = 16;
 /**
@@ -88,11 +94,12 @@ function wobble(x: number, z: number): number {
  * (so the world's square never shows as a ruled line). Past the edge the shaders draw mist as deep as it gets.
  */
 export const EDGE_MIST = 1.5;
-export const EDGE_SOFT = 8;
+export const EDGE_SOFT = 2.5;
 /** How much light the world's edge lets through at (x, z) (column middles): 0 at the edge, 1 well inside. */
 export function edgeOpen(size: number, x: number, z: number): number {
   const d = Math.min(x, z, size - x, size - z);
-  const w = (wobble(x * 0.11, z * 0.11) - 0.5) * 5 + (wobble(x * 0.31 + 17, z * 0.31) - 0.5) * 2;
+  // (The band forced under cloud is the last five columns or so: sailing near the edge still opens water.)
+  const w = (wobble(x * 0.11, z * 0.11) - 0.5) * 1.6 + (wobble(x * 0.31 + 17, z * 0.31) - 0.5) * 0.8;
   const t = Math.min(1, Math.max(0, (d + w - EDGE_MIST) / EDGE_SOFT));
   return t * t * (3 - 2 * t);
 }
@@ -286,14 +293,15 @@ export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: 
  * clearing): `seen` the field's explored value there (0 to 1), `edge` the distance from the build border
  * (edgeAt), `drift` the bank's irregularity (-0.15 to 0.15).
  */
-export function mistCoverOf(seen: number, edge: number, night: number, drift = 0): number {
+export function mistCoverOf(seen: number, edge: number, night: number, drift = 0, water = 0): number {
   const sm = (a: number, b: number, v: number): number => {
     const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
   const s = sm(0.1, 0.9, seen + drift * Math.min(1, seen * 5));
-  const cover = 1 + (VEIL_DAY + (VEIL_NIGHT - VEIL_DAY) * night - 1) * s;
-  const lip = sm(0.1, 0.5, edge) * (1 - sm(1.0, 1.9, edge));
+  const veil = VEIL_DAY + (VEIL_NIGHT - VEIL_DAY) * night;
+  const cover = 1 + (veil + (VEIL_WATER - veil) * water - 1) * s;
+  const lip = sm(0.1, 0.5, edge) * (1 - sm(1.0, 1.9, edge)) * (1 - 0.75 * water);
   return cover + (Math.max(cover, 0.55) - cover) * lip;
 }
 
@@ -411,9 +419,10 @@ export const MIST_FRONT = 3;
 export const SPREAD_GREAT = 2.5;
 /** Seconds the landing's fire takes to spread when it is fed (a light may say its own: `spread`). */
 export const SPREAD_FIRE = 3;
-/** The boat's lamp: how far it reaches (columns) and how clear its pool is (lit land is 1). */
-export const LAMP_REACH = 4.5;
-export const LAMP_CLEAR = 0.7;
+/** A ship's clearing: how far it reaches (columns): the boat's whole sight, so the cloud parts round her as she goes. */
+export const LAMP_REACH = 16;
+/** Ships whose clearings the view draws at once (the boat, cogs on their routes, a visiting trader's cog). */
+export const MAX_LAMPS = 4;
 export const SPREAD_SMALL = 0.5;
 
 /**
@@ -507,17 +516,11 @@ uniform sampler2D tMistOld;  // ... as it was before the light last changed
 uniform vec2 uMistSize;      // the world's size in columns, and one over it
 uniform vec4 uMistReveal;    // the light's front: its lamp (x, z, columns), its radius, and 1 growing, -1 closing, 0 still
 uniform float uMistTime;     // seconds: the edge's outline drifts, slowly
-uniform vec4 uMistLamp;      // the boat's lamp: x, z (columns), reach, how clear (0: none)
+uniform vec4 uMistLamps[${MAX_LAMPS}]; // ships parting the cloud: x, z (columns), reach, 1 if there
 uniform vec4 uMistSky;       // the weather on it: the wind's carry of the banks (x, z, columns), fog, rain
 uniform vec3 uCloudLit;      // the cloud's sunlit tops, its shaded undersides, its rim (render/cloud.ts)
 uniform vec3 uCloudShade;
 uniform vec4 uCloudRim;
-// The boat's lamp: a soft pool of clearer mist round her (her reach, falling off over its last two columns),
-// no border, nothing owned: it is not in the field.
-float mistLamp(vec2 xz){
-  if (uMistLamp.w <= 0.0) return 0.0;
-  return uMistLamp.w * (1.0 - smoothstep(uMistLamp.z - 2.0, uMistLamp.z, length(xz - uMistLamp.xy)));
-}
 // Columns from the border of the clear land at the last point mistAt read (negative inside, the drift in it).
 float gMistEdge;
 float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
@@ -537,17 +540,31 @@ float mistBillow(vec2 xz){
   float n = mistN(q) * 0.6 + mistN(q * 2.1 + 5.3) * 0.3 + mistN(q * 4.3 - 2.1) * 0.1;
   return clamp((n - 0.5) * 2.4, -1.0, 1.0);
 }
+// Ships part the cloud round them as they go (setLamps): within a ship's reach the ground counts as explored
+// now, every frame, its bank billowed like the rest; no border, nothing owned. 0 to 1.
+float mistLampSeen(vec2 xz){
+  float s = 0.0;
+  for (int i = 0; i < ${MAX_LAMPS}; i++) {
+    vec4 L = uMistLamps[i];
+    if (L.w < 0.5) continue;
+    float d = length(xz - L.xy) + mistBillow(xz * 1.3 + 4.0) * 1.3;
+    s = max(s, 1.0 - smoothstep(L.z - 3.0, L.z, d));
+  }
+  return s;
+}
 // A spreading light's front, where it is now: a faint brightening along the bank as it rolls back.
 float gMistGlint;
 // How much mist lies over a point (call after mistAt, which sets gMistEdge): 1 over the unexplored, a thin
-// veil over explored ground (its bank about two columns, irregular, drifting), a denser lip of veil in the
-// first column outside the build border so the border reads at a glance. The light's own clearing is the
-// caller's (1 - lit).
-float mistCover(vec2 xz, float seen, float night){
+// veil over explored land, next to nothing over explored open water (water: 0 to 1), a denser lip of veil in
+// the first column outside the build border so the border reads at a glance. \`lamps\`: the ships' clearings
+// (mistLampSeen, or 0). The light's own clearing is the caller's (1 - lit).
+float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   float s = smoothstep(0.1, 0.9, seen + mistBillow(xz * 0.8 + 11.0) * 0.15 * min(1.0, seen * 5.0));
-  // (Fog thickens the veil.)
-  float cover = mix(1.0, mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night) + 0.22 * uMistSky.z, s);
-  float lip = smoothstep(0.1, 0.5, gMistEdge) * (1.0 - smoothstep(1.0, 1.9, gMistEdge));
+  s = max(s, lamps);
+  // (Fog thickens the veil, over land and water.)
+  float veil = mix(mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), ${VEIL_WATER.toFixed(2)}, water) + 0.22 * uMistSky.z;
+  float cover = mix(1.0, veil, s);
+  float lip = smoothstep(0.1, 0.5, gMistEdge) * (1.0 - smoothstep(1.0, 1.9, gMistEdge)) * (1.0 - 0.75 * water);
   return mix(cover, max(cover, 0.55), lip);
 }
 // The mist's colour (Derek, 2026-12-09: cosy, "MORE cast"; Sky's clouds): warm luminous cloud, its colours

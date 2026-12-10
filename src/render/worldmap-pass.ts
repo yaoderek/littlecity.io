@@ -77,7 +77,9 @@ void main(){
   // Explored: the land and sea in their own colours, muted, under the same thin veil as the 3D view's, so the
   // map fills in as she sails; the unexplored under the whole mist. (The boat's lamp is not on the map.)
   vec3 under = mc;
-  float fogged = (1.0 - lit) * mistCover(p, seen, night);
+  // (Explored water all but clear: her track plain on the map; the ships' live clearings are not drawn here.)
+  float water = 1.0 - smoothstep(${COAST_AT.toFixed(2)} - 0.08, ${COAST_AT.toFixed(2)} + 0.02, tm.a);
+  float fogged = (1.0 - lit) * mistCover(p, seen, night, water, 0.0);
   float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge);
   under = mix(under, uLampCol * vec3(0.8, 0.74, 0.62), rim * rim * 0.32 * night);
   land = mix(land, vec3(dot(land, LUM)), 0.12 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
@@ -94,7 +96,7 @@ void main(){
 
 /** The page's uniforms the map shares (the same objects, so it is graded and misted as the page is). */
 export type MapShared = Record<
-  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistTime' | 'uMistLamp' | 'uMistSky' | 'uCloudLit' | 'uCloudShade' | 'uCloudRim' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
+  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistTime' | 'uMistLamps' | 'uMistSky' | 'uCloudLit' | 'uCloudShade' | 'uCloudRim' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
   THREE.IUniform
 >;
 

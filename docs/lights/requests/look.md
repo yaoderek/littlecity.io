@@ -1,5 +1,15 @@
 # Look — running note
 
+## Ships part the cloud (`20438aa1`, 2026-12-10)
+
+Explored water `VEIL_WATER` 0.035 (water: the point at the sea's level in the composite, `tm.a` below the coast
+on the map), moonlit at night; explored land `VEIL_DAY` 0.22 / `VEIL_NIGHT` 0.40. Ships' clearings
+`uMistLamps[4]` (`mistLampSeen`, billowed): the boat `LAMP_REACH` 16, `view.setLamps([{ x, z, heading, reach }])`
+for up to three more (reach 8 by default); `setLamp` keeps the boat. `SEEN_EASE` 0.4. World edge band: `EDGE_SOFT`
+2.5 and a smaller wobble (fully open about 5 columns in). Pictures `.context/map2/part-a`, `-b`, `-c` (`part.mjs`);
+`view.mistDebug(x, z)` reads the explored channel. Found on the way: the boat's track is only marked explored when
+she sails in real time (stepping `voyage.step` quickly leaves gaps): Voyage's to look at.
+
 ## Weather over the cloud; the cloud follows the year (2026-12-09)
 
 - **Rain and snow fell only over the island's 48 columns** (`shaders/weather.ts` kept particles to 0..49; also the

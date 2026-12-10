@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { blendField, maskChange, mistCoverOf, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
+import { blendField, maskChange, mistCoverOf, VEIL_WATER, EDGE_MIST, EDGE_SOFT, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
 
 describe('the mist field', () => {
   const size = 96;
@@ -51,7 +51,7 @@ describe('the world never ends where it can be seen', () => {
   });
 
   test('the bank along the edge wanders (it is no ruled line)', () => {
-    const at = [...Array(60).keys()].map((i) => edgeOpen(256, 20 + i * 3.7, 5.5));
+    const at = [...Array(60).keys()].map((i) => edgeOpen(256, 20 + i * 3.7, 2.8));
     expect(Math.max(...at) - Math.min(...at)).toBeGreaterThan(0.2);
     expect(edgeOpen(256, 128, 128)).toBe(1);
   });
@@ -235,7 +235,7 @@ describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats s
         }
       }
     }
-    expect(VEIL_DAY).toBeGreaterThanOrEqual(0.25);
+    expect(VEIL_DAY).toBeGreaterThanOrEqual(0.18);
     expect(VEIL_DAY).toBeLessThanOrEqual(0.3);
   });
 
@@ -271,5 +271,28 @@ describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats s
     const patched = f.slice();
     seenPatch(size, more, patched, ch.rect);
     expect(patched).toEqual(mistField(size, more));
+  });
+});
+
+describe('ships part the cloud (Derek, 2026-12-09: "ships still don\'t part the fog at all")', () => {
+  test('explored open water lies under 5% of cloud at most, by day and night; explored land keeps its veil', () => {
+    for (const night of [0, 1]) {
+      for (const drift of [-0.15, 0.15]) {
+        expect(mistCoverOf(1, 5, night, drift, 1)).toBeLessThanOrEqual(0.05);
+        expect(mistCoverOf(1, 5, night, drift, 0)).toBeGreaterThanOrEqual((night ? VEIL_NIGHT : VEIL_DAY) - 1e-9);
+        // (Unexplored water stays under the whole cloud.)
+        expect(mistCoverOf(0, 8, night, drift, 1)).toBe(1);
+      }
+    }
+    expect(VEIL_WATER).toBeLessThanOrEqual(0.05);
+  });
+
+  test('the band forced under cloud at the world\'s edge is the last five columns or so', () => {
+    const size = 256;
+    let worst = 0;
+    for (let i = 20; i < size - 20; i += 3) worst = Math.max(worst, ...[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].filter((d) => edgeOpen(size, i + 0.5, d) < 0.99));
+    expect(worst).toBeLessThanOrEqual(6.5);
+    expect(edgeOpen(size, 100.5, 0.5)).toBe(0);
+    expect(EDGE_MIST + EDGE_SOFT).toBeLessThan(5);
   });
 });
