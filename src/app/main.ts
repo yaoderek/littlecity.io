@@ -362,7 +362,9 @@ function syncJobs(): void {
     wreck: layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
     world: () => game.world,
     wind: (x, z) => signals.wind(x, z),
-    setBoat: (at) => run.setBoat(at),
+    // (Look, art-2 fix 4: the boat's lamp is the view's own soft pool round her, moving with her every frame,
+    // and her mark on the map; it is no longer a light in the field, so it draws no border and owns nothing.)
+    setBoat: (at) => view.setLamp?.(at && { ...at, heading: sea?.voyage.boat.heading ?? 0 }),
     keep: () => run.keep(),
     tell: (line) => toast.toast(line),
     hidden: () => hud.hidden === true,
@@ -940,7 +942,7 @@ function frame(now: number): void {
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [] });
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [] });
   }
   if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;

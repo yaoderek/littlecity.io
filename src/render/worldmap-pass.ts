@@ -10,7 +10,7 @@ import { SEA_Y } from '@/core/grid';
 import { MIST_GLSL } from './mist';
 import { screenVertex } from './shaders/composite';
 import { NOISE } from './shaders/surface';
-import { chartPainter, MAP_SCALE, MAX_MARKS, type ChartMark, type WorldMapInput } from './worldmap';
+import { chartPainter, chartWorld, COAST_AT, dirtyRect, MAP_SCALE, type ChartWorld, type WorldMapInput } from './worldmap';
 
 const fragment = /* glsl */ `
 precision highp float;
@@ -36,7 +36,6 @@ uniform float uPaperAmt;
 ${MIST_GLSL}
 uniform vec3 uMistCol;
 uniform vec3 uLampCol;
-uniform vec4 uMarks[${MAX_MARKS}];  // x, z (columns), kind (0 home, 1 a great light, 2 the goal, 3 a find), 1 if used
 ${NOISE}
 const vec3 LUM = vec3(0.299, 0.587, 0.114);
 vec3 grade(vec3 c){
@@ -45,18 +44,21 @@ vec3 grade(vec3 c){
   g *= uTint;
   return mix(vec3(dot(g, LUM)), g, uSat) + uLift;
 }
-// A line d pixels from its middle, w pixels wide: 0 to 1.
-float ink(float d, float w){ return 1.0 - smoothstep(0.5 * w, 0.5 * w + 1.0, abs(d)); }
-// Inside a shape whose signed distance (pixels) is d: 0 to 1, a pixel soft.
-float fillOf(float d){ return 1.0 - smoothstep(-0.5, 0.5, d); }
-float box(vec2 q, vec2 h){ vec2 d = abs(q) - h; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
 void main(){
   vec2 ndc = vUv * 2.0 - 1.0;
   vec3 p3 = uEye + uRight * ndc.x + uUp * ndc.y;
   vec3 hit = p3 + uForward * ((${SEA_Y.toFixed(4)} - p3.y) / min(uForward.y, -1e-4));
   vec2 p = hit.xz;
   float px = 1.0 / max(uCss, 1e-3);   // columns a CSS pixel
-  vec3 raw = texture(tMap, clamp(p / uSize, 0.0, 1.0)).rgb;
+  vec4 tm = texture(tMap, clamp(p / uSize, 0.0, 1.0));
+  vec3 raw = tm.rgb;
+  // The coast, inked as the 3D land's outline is: one even line about a pixel and a half wide at any zoom,
+  // along the smoothed land's edge (alpha), wavering a little as a pen does.
+  {
+    float wob = (n2(p * 1.3 + 5.0) - 0.5) * 0.05 + (n2(p * 4.1) - 0.5) * 0.02;
+    float cd = abs(tm.a - ${COAST_AT.toFixed(2)} - wob) / max(fwidth(tm.a), 1e-4);
+    raw = mix(raw, uInk, (1.0 - smoothstep(0.45, 1.25, cd)) * 0.9);
+  }
   // By night the land under the light stays readable: graded as the page is, but kept nearer its own colours.
   vec3 land = mix(grade(raw), raw * vec3(0.66, 0.7, 0.86), 0.6 * clamp(uGlow, 0.0, 1.0));
 
@@ -89,52 +91,6 @@ void main(){
   float lip = smoothstep(0.15, 0.55, gMistEdge) * (1.0 - smoothstep(0.7, 1.8, gMistEdge));
   col = mix(col, col * mix(0.93, 0.86, night), lip * fogged);
 
-  // The marks, sized in screen pixels: home a little house, each great light a lit lamp, each find seen a
-  // pin, the far goal a faint star (over the mist: it is told of, not seen).
-  for (int i = 0; i < ${MAX_MARKS}; i++) {
-    vec4 mk = uMarks[i];
-    if (mk.w < 0.5) continue;
-    vec2 q = (p - mk.xy) / px;     // CSS pixels from the mark, y down the screen (north up)
-    if (dot(q, q) > 900.0) continue;
-    if (mk.z < 0.5) {
-      // home: walls and a roof, warm, outlined in ink, a door
-      float body = box(q - vec2(0.0, 3.0), vec2(5.0, 4.0));
-      float roof = max((abs(q.x) * 9.0 - 7.5 * (q.y + 10.0)) / 11.7, max(-10.0 - q.y, q.y + 1.0));
-      float d = min(body, roof);
-      col = mix(col, uInk, fillOf(d - 1.4));
-      col = mix(col, vec3(0.95, 0.66, 0.33), fillOf(d));
-      col = mix(col, vec3(0.84, 0.42, 0.3), fillOf(roof));
-      col = mix(col, uInk * 1.2, fillOf(box(q - vec2(0.0, 5.0), vec2(1.3, 2.0))));
-    } else if (mk.z < 1.5) {
-      // a great light: a warm glow round a little lamp (a cap, a lit glass, a base)
-      float d = length(q - vec2(0.0, -1.0));
-      col += uLampCol * vec3(1.0, 0.85, 0.55) * exp(-d * d / mix(70.0, 180.0, night)) * mix(0.33, 0.7, night);
-      float glass = box(q - vec2(0.0, -0.5), vec2(3.2, 3.6));
-      vec2 c = q - vec2(0.0, -6.0);
-      float cap = max(abs(c.x) * 0.8 + c.y * 0.6 - 2.6, -c.y - 1.6);
-      float base = box(q - vec2(0.0, 4.6), vec2(4.2, 1.2));
-      float all_ = min(min(glass, cap), base);
-      col = mix(col, uInk, fillOf(all_ - 1.3));
-      col = mix(col, uInk * 1.15, fillOf(min(cap, base)));
-      col = mix(col, vec3(1.0, 0.86, 0.45), fillOf(glass));
-    } else if (mk.z < 2.5) {
-      // the goal: a faint four-point star
-      float d = length(q);
-      float star = min(abs(q.x), abs(q.y)) * 1.0 - 2.2 * (1.0 - d / 10.0);
-      float a = fillOf(star) * step(d, 10.0);
-      col = mix(col, mix(uInk, vec3(1.0, 0.9, 0.66), 0.85 * night), max(a * 0.5, ink(d - 5.5, 1.0) * 0.3) * mix(1.0, 1.3, night));
-    } else if (mistAt(mk.xy).g > 0.5) {
-      // a find (where it has been seen): a pin, its point on the place
-      vec2 h = q - vec2(0.0, -11.0);
-      float head = length(h) - 4.6;
-      float stem = max(abs(q.x) - 2.4 * clamp(-q.y / 8.0, 0.0, 1.0), max(q.y, -q.y - 9.0));
-      float d = min(head, stem);
-      col = mix(col, uInk, fillOf(d - 1.3));
-      col = mix(col, vec3(0.86, 0.34, 0.25), fillOf(d));
-      col = mix(col, vec3(1.0, 0.97, 0.9), fillOf(length(h - vec2(-1.0, -1.0)) - 1.5));
-    }
-  }
-
   // The paper's tooth (as the page has it), its mottle on the ground in the mist so it slides with the map.
   vec2 fc = gl_FragCoord.xy;
   float speck = h1(floor(fc)) - 0.5;
@@ -154,24 +110,28 @@ export interface WorldMapPass {
   readonly scene: THREE.Scene;
   readonly camera: THREE.Camera;
   readonly uniforms: Record<string, THREE.IUniform>;
-  /** Starts painting the land again (it or what stands on it changed); the old one shows until it is done. */
+  /**
+   * The land or what stands on it changed: painted again where it changed (all of it the first time); the
+   * old picture shows until it is done.
+   */
   begin(input: WorldMapInput): void;
-  /** The marks (they change at once). */
-  mark(list: readonly ChartMark[]): void;
-  /** Paints a few more rows (a few milliseconds); true while there is more to do. */
+  /** Paints a few more rows (about 2 ms); true while there is more to do. */
   step(rows?: number): boolean;
   /** A map exists to show (finishes the one under way at once if there is none yet). */
   ready(): void;
   dispose(): void;
 }
 
-/** Rows of the map painted a frame: about 2 ms on a laptop, the whole map (1536 rows) in about a second. */
-const ROWS_A_FRAME = 24;
+/** Rows of the map painted a frame: about 2 ms on a laptop; the whole map (2048 rows) in about two seconds. */
+const ROWS_A_FRAME = 16;
 
 export function createWorldMapPass(shared: MapShared): WorldMapPass {
   let tex: THREE.DataTexture | null = null;
-  let job: { painter: ReturnType<typeof chartPainter>; size: number } | null = null;
-  const marks = Array.from({ length: MAX_MARKS }, () => new THREE.Vector4());
+  let world: ChartWorld | null = null;
+  let job: { painter: ReturnType<typeof chartPainter>; size: number; full: boolean; input: WorldMapInput } | null = null;
+  /** What the picture last finished shows. */
+  let done: WorldMapInput | null = null;
+  let buffer: Uint8ClampedArray | null = null;
   const uniforms: Record<string, THREE.IUniform> = {
     ...shared,
     tMap: { value: null },
@@ -181,7 +141,6 @@ export function createWorldMapPass(shared: MapShared): WorldMapPass {
     uUp: { value: new THREE.Vector3() },
     uForward: { value: new THREE.Vector3(0, -1, 0) },
     uAlpha: { value: 0 },
-    uMarks: { value: marks },
   };
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -198,17 +157,23 @@ export function createWorldMapPass(shared: MapShared): WorldMapPass {
   mesh.frustumCulled = false;
   const scene = new THREE.Scene().add(mesh);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const upload = (px: Uint8ClampedArray, size: number): void => {
+  /** Uploads what was painted: all of it, or (a change) only its rows' spans. */
+  const upload = (px: Uint8ClampedArray, size: number, rect: [number, number, number, number] | null): void => {
     const w = size * MAP_SCALE;
     if (!tex || tex.image.width !== w) {
       tex?.dispose();
-      tex = new THREE.DataTexture(new Uint8Array(w * w * 4), w, w, THREE.RGBAFormat, THREE.UnsignedByteType);
+      tex = new THREE.DataTexture(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), w, w, THREE.RGBAFormat, THREE.UnsignedByteType);
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.generateMipmaps = true;
       tex.anisotropy = 4;
+      rect = null;
     }
-    (tex.image.data as Uint8Array).set(px);
+    tex.clearUpdateRanges();
+    if (rect) {
+      const S = MAP_SCALE;
+      for (let y = rect[1] * S; y < rect[3] * S; y++) tex.addUpdateRange((y * w + rect[0] * S) * 4, (rect[2] - rect[0]) * S * 4);
+    }
     tex.needsUpdate = true;
     uniforms.tMap!.value = tex;
     uniforms.uSize!.value = size;
@@ -216,7 +181,8 @@ export function createWorldMapPass(shared: MapShared): WorldMapPass {
   const step = (rows = ROWS_A_FRAME): boolean => {
     if (!job) return false;
     if (!job.painter.step(rows)) return true;
-    upload(job.painter.out, job.size);
+    upload(job.painter.out, job.size, job.full ? null : job.painter.rect);
+    done = job.input;
     job = null;
     return false;
   };
@@ -225,14 +191,17 @@ export function createWorldMapPass(shared: MapShared): WorldMapPass {
     camera,
     uniforms,
     begin(input) {
-      job = { painter: chartPainter(input), size: input.size };
-    },
-    mark(list) {
-      marks.forEach((v, i) => {
-        const k = list[i];
-        if (k) v.set(k.x, k.z, k.kind === 'home' ? 0 : k.kind === 'great' ? 1 : k.kind === 'goal' ? 2 : 3, 1);
-        else v.set(0, 0, 0, 0);
-      });
+      // Painted again from what was last finished: only where anything differs since (all of it the first
+      // time, or when the world's size changed).
+      const rect = done && buffer && done.size === input.size ? dirtyRect(done, input) : null;
+      world = chartWorld(input, world);
+      if (done && buffer && done.size === input.size && !rect) {
+        job = null;
+        return;
+      }
+      const W = input.size * MAP_SCALE;
+      if (!buffer || buffer.length !== W * W * 4) buffer = new Uint8ClampedArray(W * W * 4);
+      job = { painter: chartPainter(world, buffer, rect ?? undefined), size: input.size, full: !rect, input };
     },
     step,
     ready() {
@@ -245,4 +214,3 @@ export function createWorldMapPass(shared: MapShared): WorldMapPass {
     },
   };
 }
-

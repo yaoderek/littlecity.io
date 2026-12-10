@@ -28,6 +28,7 @@ import { holdAudio } from '@/life/sound/context';
 import { strike } from '@/life/sound/synth';
 import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
 import { el, iconButton } from '../dom';
+import { MAP_MARK_EVENT } from '../nav';
 import type { Empire } from './api';
 import { goldText } from './words';
 import '@/life/lights/sea/sea.css';
@@ -58,7 +59,7 @@ export interface FindsUi {
   /** Once a frame: `map` is whether the view is the map now. */
   frame(map: boolean): void;
   /** The marks for the map (one per found find), and a key that changes when they do. */
-  marks(): { key: string; list: readonly FindMark[] };
+  marks(): { key: string; list: readonly (FindMark & { name: string; done: boolean })[] };
   /** Opens a find's card (a tap in the town or on its mark). */
   open(id: string): void;
   close(): boolean;
@@ -278,6 +279,10 @@ export function createFindsUi(o: {
       pillNodes.delete(id);
     }
   };
+  // (Look, art-2 fix 1: a click or tap on a find's mark on the map, drawn by the view, opens its card.)
+  const onMark = (ev: Event): void => api.open((ev as CustomEvent<{ id: string }>).detail.id);
+  window.addEventListener(MAP_MARK_EVENT, onMark);
+  offs.push(() => window.removeEventListener(MAP_MARK_EVENT, onMark));
 
   // ── its card ──────────────────────────────────────────────────────────
   let open: string | null = null;
@@ -403,8 +408,9 @@ export function createFindsUi(o: {
       }
     },
     marks() {
-      const list2 = marksOf(host);
-      return { key: list2.map((m) => `${m.id}:${m.kind}`).join('|'), list: list2 };
+      // (Look, art-2 fix 1: with its name, written beside its mark, and whether it is done.)
+      const list2 = marksOf(host).map((m) => ({ ...m, name: findName(byId(m.id)!, m.kind === 'beacon-lit'), done: rules.status(m.id).done }));
+      return { key: list2.map((m) => `${m.id}:${m.kind}:${m.done ? 1 : 0}`).join('|'), list: list2 };
     },
     open(id) {
       const f = byId(id);

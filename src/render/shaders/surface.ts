@@ -616,7 +616,7 @@ void main(){
 #ifdef LIGHT_MIST
   // The Lights: what is drawn over the finished page (smoke, beams, spray) is gone into the mist with the rest.
   {
-    oColor *= mistAt(vW.xz).r;
+    oColor *= max(mistAt(vW.xz).r, mistLamp(vW.xz));
   }
 #endif
 #elif defined(GHOST)

@@ -77,7 +77,9 @@ import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
-import { chartMarks, coverOf } from './worldmap';
+import { coverOf } from './worldmap';
+import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
+import { LAMP_CLEAR, LAMP_REACH } from './mist';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
@@ -313,6 +315,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistSize: { value: new THREE.Vector2(1, 1) },
     uMistReveal: { value: new THREE.Vector4() },
     uMistTime: { value: 0 },
+    uMistLamp: { value: new THREE.Vector4() },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -541,6 +544,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     ...mistUniforms,
     uMistCol: { value: ((v) => (setSrgb(v, PALETTE.paper), v.multiply(new THREE.Vector3(0.88, 0.895, 0.915))))(v3().value) },
     uLampCol: { value: new THREE.Vector3(1.0, 0.86, 0.6) },
+    uMistSnow: { value: 0 },
     // fly mode only (the PERSP variants)
     uFocal: { value: 1 },
     uInkW: { value: new THREE.Vector4() },
@@ -571,6 +575,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let mistVersion = -1;
   let mistMask: MistMask | null = null;
   let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean } | null = null;
+  /** The map's marks (mapmarks.ts): drawn over it, what the mask asks for and the boat. */
+  let mapMarks: MapMarksDraw | null = null;
+  let markList: MapMark[] = [];
+  /** The boat's lamp (setLamp): where she is now. */
+  let lamp: Lamp | null = null;
   const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
@@ -1613,6 +1622,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     quality() {
       return { level, levels: levels.map((q) => ({ ...q })) };
     },
+    setLamp(at) {
+      lamp = at ? { x: at.x, z: at.z, heading: at.heading ?? 0 } : null;
+      const u = mistUniforms.uMistLamp.value;
+      if (lamp) u.set(lamp.x, lamp.z, LAMP_REACH, LAMP_CLEAR);
+      else u.set(0, 0, 0, 0);
+    },
+    markAt(x, y) {
+      if (!mapMarks || !worldMapOn() || flatFade(mapSw.k) < 0.5) return null;
+      return mapMarks.at(x, y);
+    },
     setMist(mask) {
       const was = mistTex !== null;
       mistMask = mask;
@@ -1889,6 +1908,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       cu.uHalo.value = LOOK.halo * (1 + 0.7 * sf.snow[0] + festive * (0.6 + 1.6 * (1 - closeness)));
       cu.uFestive.value = festive;
       cu.uFog.value = sf.fog;
+      cu.uMistSnow.value = mistTex ? Math.min(1, Math.max(0, sf.snow[0] ?? 0)) : 0;
       if (sf.fog > 0) {
         const paper = paperOf(sf);
         cu.uFogCol.value.set(paper[0] * grade.tint[0] + grade.lift[0], paper[1] * grade.tint[1] + grade.lift[1], paper[2] * grade.tint[2] + grade.lift[2]);
@@ -2015,7 +2035,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // The land is painted again only when it or what stands on it changed; the marks follow the mask.
         if (wm.shape !== shape) {
           wm.shape = shape;
-          wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover: coverOf(mistMask.size, shape.kinds, shape.world.floors) });
+          const { cover, tone } = coverOf(mistMask.size, shape.kinds, shape.world.floors, shape.structureAt as ReadonlyMap<number, string | number>);
+          wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone });
           if (!wm.compiled) {
             wm.compiled = true;
             void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
@@ -2023,7 +2044,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         }
         if (wm.painted !== mistVersion) {
           wm.painted = mistVersion;
-          wm.pass.mark(chartMarks(mistMask));
+          markList = marksOfMask(mistMask);
         }
         wm.pass.step();
       }
@@ -2039,6 +2060,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           (u.uForward!.value as THREE.Vector3).set(...frame.forward);
           u.uAlpha!.value = fade;
           flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
+          // The marks and the boat, laid on the screen this frame.
+          const marks = mapMarks ??= createMapMarks();
+          const list = lamp ? [...markList, { id: 'boat', x: lamp.x, z: lamp.z, art: 'boat' as const, heading: lamp.heading ?? 0 }] : markList;
+          const f = frame;
+          marks.update(list, (x, z) => project(f, [x, SEA_Y, z], width, height), width, height, fade);
         }
       }
       const flatOnly = flatPass !== null && flatPass.fade >= 0.999;
@@ -2118,6 +2144,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (flatPass) {
         renderer.setRenderTarget(null);
         renderer.render(flatPass.scene, flatPass.camera);
+        if (mapMarks) renderer.render(mapMarks.scene, mapMarks.camera);
         mark('flat');
       }
       drawCalls = renderer.info.render.calls;
@@ -2175,6 +2202,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   }
   // The same over the game's own frames (tools/perf.mjs): on with true; false returns the milliseconds
   // summed per pass, with how many times each pass ran (`<pass>#`) and the frames (`frames#`).
+  // The map's marks as laid last (tools: CSS pixels, ids).
+  (view as TownView & { mapMarks(): readonly { id: string; x: number; y: number; art: string; count: number }[] }).mapMarks = () => mapMarks?.laid() ?? [];
+  // (Tools: how many shader programs exist, to see a compile on the way back from the map.)
+  (view as TownView & { glPrograms(): number }).glPrograms = () => renderer.info.programs?.length ?? 0;
   (view as TownView & { profileLive(on: boolean): Record<string, number> | null }).profileLive = (on) => {
     const got = profile;
     profile = on ? {} : null;
