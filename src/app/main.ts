@@ -55,6 +55,8 @@ import { setLifeFocus } from '@/life/focus';
 import { bootLights, runLights, skyFor, startLightsJobs, type LightsBoot, type LightsRun, type SkyAsk } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import { layBeach, openingFocus } from '@/life/lights/beach';
+import { NIGHTFALL } from '@/life/lights/landfall.system';
+import { DUSK_PEAK } from '@/render/grade';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
@@ -299,6 +301,10 @@ function followSky(e: { readonly night: number }): void {
   if (want === skyWas) return;
   skyWas = want;
   if (want === 'run') signals.hold('run');
+  // Dusk held where its warm light is strongest; night comes on over five seconds, eased (art-1 fix 2),
+  // while a settler is seen to light the fire (src/life/lights/landfall.system.ts).
+  else if (want === 'dusk') signals.glideTime('dusk', { at: DUSK_PEAK });
+  else if (want === 'night') signals.glideTime('night', { at: 0.2, seconds: NIGHTFALL });
   else signals.glideTime(want);
 }
 

@@ -95,7 +95,12 @@ interface Settler {
   carried: boolean;
   /** Stays out to fish from the rocks by day (the jobs' hand sits over them). */
   fisher?: boolean;
+  /** Lays the fire by day and lights it as night falls (art-1 fix 2: it is seen to be lit within nightfall). */
+  keeper?: boolean;
 }
+
+/** Seconds night takes to fall on the first house (the shell's sky glide, src/app/main.ts followSky). */
+export const NIGHTFALL = 5;
 
 interface State {
   stage: LifeStage;
@@ -203,7 +208,15 @@ function setUp(st: State, e: TownEmpire): void {
     w.at(p, w.heading);
     w.face(st.beach.wreck.x, st.beach.wreck.z);
     w.still = i % 3 === 1 ? 'look' : i % 3 === 2 ? 'chat' : 'stand';
-    st.settlers.push({ w, plan: [], going: false, wait: 0, home: false, carried: false });
+    // The last of them is at the fire's place laying sticks; the rest stand by the wreck.
+    const keeper = i === n - 1;
+    if (keeper) {
+      const k = keeperSpot(st.beach);
+      w.at({ ...k, y: groundY(shape, k.x, k.z) + 0.02 }, w.heading);
+      w.face(st.beach.fire.x, st.beach.fire.z);
+      w.still = 'tend';
+    }
+    st.settlers.push({ w, plan: [], going: false, wait: 0, home: false, carried: keeper, keeper });
   }
 }
 
@@ -251,6 +264,13 @@ function fishSpot(r: { x: number; z: number }): P2 {
   return { x: r.x + 0.5, z: r.z + 0.5 };
 }
 
+/** Where the fire's keeper kneels to lay and light it: beside the stones, on the wreck's side. */
+function keeperSpot(b: Beach): P2 {
+  const dx = b.wreck.x - b.fire.x, dz = b.wreck.z - b.fire.z;
+  const l = Math.hypot(dx, dz) || 1;
+  return { x: b.fire.x + (dx / l) * 0.55, z: b.fire.z + (dz / l) * 0.55 };
+}
+
 /** What the settlers are standing about for: a house up or not, night or day, a block owed or not. */
 function moment(st: State): string {
   return `${st.house?.id ?? ''}|${nightNow(st)}|${st.pile.filter((h) => h).length > st.want}|${st.night}`;
@@ -262,6 +282,16 @@ function think(st: State, s: Settler, i: number): void {
   const n = st.settlers.length;
   const house = st.house;
   // A block was spent: a timber or crate carried from the pile to where it went.
+  const night = nightNow(st);
+  // The keeper: lays the fire by day; as night falls, lights it (a stick from the pile, a moment's work).
+  if (s.keeper && !st.lit) {
+    const k = keeperSpot(beach), f = beach.fire;
+    if (night && !st.lighting) {
+      st.lighting = true;
+      s.plan.push({ go: k, face: f, pose: 'tend', load: 'plank', wait: 0.9 }, { load: null, act: () => (st.lit = true), wait: 0.5 });
+    } else if (!night) s.plan.push({ go: k, face: f, pose: 'tend', wait: 3, idle: moment(st) });
+    if (s.plan.length) return;
+  }
   const owed = st.pile.filter((h) => h).length - st.want - st.settlers.filter((q) => q.plan.some((p) => p.act && (p as { pick?: boolean }).pick)).length;
   if (owed > 0) {
     const k = st.pile.map((h, j) => (h ? j : -1)).filter((j) => j >= 0).pop()!;
@@ -288,9 +318,8 @@ function think(st: State, s: Settler, i: number): void {
     );
     return;
   }
-  const night = nightNow(st);
-  // Night falls: a settler goes to light the fire; everybody comes and sits round it.
-  if (night && !st.lit && !st.lighting) {
+  // Night falls: a settler goes to light the fire (the keeper, if there is one); everybody comes and sits round it.
+  if (night && !st.lit && !st.lighting && !st.settlers.some((q) => q.keeper && !q.home)) {
     st.lighting = true;
     const f = beach.fire;
     s.plan.push({ go: { x: f.x + 0.6, z: f.z + 0.2 }, face: f, pose: 'tend', wait: 1.6, load: 'plank' }, { load: null, act: () => (st.lit = true), wait: 0.6 });

@@ -34,9 +34,19 @@ export interface TimeGlide {
    * Holds a part of the day (or lets the cycle run) and eases there over a second or two. A long way
    * is swept forward through the hours in between, quickly, rather than cross-faded.
    */
-  glideTime(mode: TimeHold): void;
+  glideTime(mode: TimeHold, how?: GlideHow): void;
   /** Follows a slider's thumb: eases quickly to this phase and holds the part it falls in. */
   scrubTime(phase: number): void;
+}
+
+/**
+ * Lights (art-1 fix 2): how a glide goes, where asked. `at`: where inside the part it comes to rest (0 to 1;
+ * the middle if absent). `seconds`: it takes exactly this long, eased in and out, rather than closing in
+ * quickly. Free build never asks either.
+ */
+export interface GlideHow {
+  at?: number;
+  seconds?: number;
 }
 
 /** The signals driver with the season and weather (src/life/season.ts), their controls, and the eased time. */
@@ -169,6 +179,8 @@ export function createSignals(seed: number, start?: SignalsStart): TownSignals {
   let goal: number | null = null;
   let ease = 0.45;
   let back = false;
+  /** A glide of a fixed length (GlideHow.seconds): from where, how far, how long, how far along. */
+  let timed: { from: number; by: number; seconds: number; t: number } | null = null;
 
   return {
     get time() {
@@ -200,7 +212,12 @@ export function createSignals(seed: number, start?: SignalsStart): TownSignals {
       // Review Focus 4: a sleeping tab or a frame that takes seconds never jumps time.
       const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), TIME.maxStep);
       seconds += step;
-      if (goal !== null) {
+      if (timed) {
+        timed.t = Math.min(timed.seconds, timed.t + step);
+        const u = timed.t / timed.seconds;
+        phase = (((timed.from + timed.by * u * u * (3 - 2 * u)) % 1) + 1) % 1;
+        if (timed.t >= timed.seconds) timed = null;
+      } else if (goal !== null) {
         let d = wrapDelta(phase, goal);
         // A glide runs the clock forward through the hours between (it never runs the sun backwards a
         // long way); a scrub follows the thumb either way.
@@ -219,6 +236,7 @@ export function createSignals(seed: number, start?: SignalsStart): TownSignals {
     },
     hold(mode) {
       goal = null;
+      timed = null;
       holding = mode;
       if (mode !== 'run') phase = partPhases()[mode].mid;
       time = timeAt(phase, seconds);
@@ -228,16 +246,26 @@ export function createSignals(seed: number, start?: SignalsStart): TownSignals {
     },
     setPhase(p) {
       goal = null;
+      timed = null;
       phase = ((p % 1) + 1) % 1;
       time = timeAt(phase, seconds);
     },
-    glideTime(mode) {
+    glideTime(mode, how) {
       holding = mode;
-      goal = mode === 'run' ? null : partPhases()[mode].mid;
+      timed = null;
+      const span = mode === 'run' ? null : partPhases()[mode];
+      goal = span ? (how?.at === undefined ? span.mid : span.start + (span.end - span.start) * Math.min(0.999, Math.max(0, how.at))) : null;
       ease = 0.45;
       back = false;
+      if (goal !== null && how?.seconds) {
+        let by = wrapDelta(phase, goal);
+        if (by < -0.04) by += 1;
+        timed = { from: phase, by, seconds: Math.max(0.05, how.seconds), t: 0 };
+        goal = null;
+      }
     },
     scrubTime(p) {
+      timed = null;
       goal = ((p % 1) + 1) % 1;
       ease = 0.12;
       back = true;

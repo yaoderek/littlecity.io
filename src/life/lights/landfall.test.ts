@@ -11,7 +11,7 @@ import { emptyWorld } from '@/world/world';
 import { createSignals } from '@/life/signals';
 import type { TimeHold } from '@/life/api';
 import { recordingStage } from '../testing/stage';
-import landfall, { landfallOn, PILE } from './landfall.system';
+import landfall, { landfallOn, NIGHTFALL, PILE } from './landfall.system';
 import { setLanding } from './empire';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
@@ -65,11 +65,27 @@ describe('landfall', () => {
     expect(v.beach!.wreck.z).toBeLessThan(6);
     expect(v.pile).toBe(PILE);
     expect(v.settlers.length).toBe(4);
-    for (const s of v.settlers) {
+    // All by the wreck but one, who lays the fire.
+    const [keeper, ...rest] = [...v.settlers].reverse();
+    for (const s of rest) {
       expect(s.shown).toBe(true);
       expect(Math.hypot(s.x - v.beach!.wreck.x, s.z - v.beach!.wreck.z)).toBeLessThan(4);
     }
+    expect(Math.hypot(keeper!.x - v.beach!.fire.x, keeper!.z - v.beach!.fire.z)).toBeLessThan(1);
     expect(v.lit).toBe(false);
+  });
+
+  test('night falling on the first house: the fire is seen lit within the nightfall', () => {
+    const e = fakeEmpire({ blocks: 8, people: 4, chapter: 1 });
+    const { step, view, hold } = run(e);
+    hold('dusk');
+    step(2);
+    expect(view().lit).toBe(false);
+    e.night = 0.01;
+    step(NIGHTFALL * 0.6);
+    expect(view().lit).toBe(true);
+    step(NIGHTFALL);
+    expect(view().fire).toBeGreaterThan(0.9);
   });
 
   test('a block spent is carried off the pile by a settler; nothing leaves the pile otherwise', () => {

@@ -191,3 +191,33 @@ describe('a starting time (Empire: the calendar, design 9.4)', () => {
     expect(later.time.phase).toBeCloseTo(fresh.time.phase, 6);
   });
 });
+
+describe('a glide of a set length (Lights: nightfall)', () => {
+  test('dusk held where asked; night comes over exactly the seconds asked, eased, never a jump', () => {
+    const s = createSignals(1);
+    const dusk = partPhases().dusk;
+    s.glideTime('dusk', { at: 0.42 });
+    for (let i = 0; i < 200; i++) s.advance(1 / 30);
+    expect(s.time.phase).toBeCloseTo(dusk.start + (dusk.end - dusk.start) * 0.42, 3);
+    s.glideTime('night', { at: 0.2, seconds: 5 });
+    const lights: number[] = [];
+    let last = s.time.phase;
+    let biggest = 0;
+    for (let i = 0; i < 150; i++) {
+      s.advance(1 / 30);
+      lights.push(s.time.light);
+      biggest = Math.max(biggest, s.time.phase - last);
+      last = s.time.phase;
+    }
+    // Still dusk two seconds in; night at five.
+    expect(lights[59]!).toBeGreaterThan(0.05);
+    expect(s.time.part).toBe('night');
+    const night = partPhases().night;
+    expect(s.time.phase).toBeCloseTo(night.start + (night.end - night.start) * 0.2, 4);
+    // No frame moves the clock by more than a twentieth of the way.
+    expect(biggest).toBeLessThan((s.time.phase - (dusk.start + (dusk.end - dusk.start) * 0.42)) / 20);
+    // Held there.
+    s.advance(1);
+    expect(s.time.part).toBe('night');
+  });
+});

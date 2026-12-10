@@ -589,6 +589,9 @@ void main(){
     float ml = dot(mc0, LUM);
     float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
     vec3 mc = mix(mc0, vec3(ml * 1.04) * vec3(0.985, 0.99, 1.02) + (mc0 - vec3(ml)) * 0.15, dusk);
+    // (Lights, art-1 fix 2: toward the top of the picture the dusk mist takes the evening's pink, as a
+    // sky would; it stays cool and grey where it meets the land.)
+    mc = mix(mc, mc0 * vec3(1.03, 0.95, 0.96), dusk * smoothstep(0.3, 1.0, vUv.y) * 0.75);
     mc = mix(mc, vec3(ml * 0.52) * vec3(0.95, 0.97, 1.05), night);
     // A still mottle laid on the world, so the ground is felt sliding under the mist as the view moves.
     // Its finer octave fades out before it is a pixel or two across (it never sparkles far out).

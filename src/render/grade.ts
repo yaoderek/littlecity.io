@@ -83,7 +83,7 @@ const blend = (a: Key, b: Key, t: number): Key => ({
 });
 
 /** Where the peach of dusk and the pink of dawn peak inside their stretch (0–1). */
-const DUSK_PEAK = 0.42;
+export const DUSK_PEAK = 0.42;
 const DAWN_PEAK = 0.6;
 
 /** The grade for a moment of the dusk cycle. */
