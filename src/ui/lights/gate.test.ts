@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Game } from '@/app/game';
-import type { Edit, EditResult } from '@/core/world';
+import type { Edit, EditResult, World } from '@/core/world';
 import type { Empire, SpecialPiece } from './api';
-import { lightsGame, LIGHTS_REFUSED, type LightsRefusal } from './gate';
+import { editsToReach, lightsGame, LIGHTS_REFUSED, type LightsRefusal } from './gate';
 
 /** A game that takes everything but what `no` refuses, and remembers what it was given. */
 function fakeGame(no: (e: Edit) => string | null = () => null) {
@@ -128,5 +128,44 @@ describe('the hand through the Empire', () => {
     expect(refusals).toEqual([{ why: 'special', piece: 'stall' }]);
     expect(poor.empire.gold).toBe(10);
     expect(b.done).toEqual([]);
+  });
+});
+
+describe('undo and redo through the Empire', () => {
+  const world = (cells: number[]): World =>
+    ({ version: 1, seed: 1, nextSeq: 1, blocks: new Map(cells.map((c) => [c, { kind: 'house', color: 0, rot: 0, seq: 1 }])), floors: new Map(), edges: new Map() }) as unknown as World;
+  const travelling = (now: World, before: World) => {
+    let at = now;
+    const game = {
+      get world() {
+        return at;
+      },
+      peek: (way: 'undo' | 'redo') => (way === 'undo' ? before : null),
+      undo: () => ((at = before), true),
+      redo: () => false,
+    } as unknown as Game;
+    return { game, at: () => at };
+  };
+
+  test('an undone erase that would put back a house the blocks no longer cover is refused', () => {
+    const { empire } = fakeEmpire({ blocks: 0, gold: 0 });
+    const g = travelling(world([]), world([5]));
+    const refusals: LightsRefusal[] = [];
+    expect(lightsGame(g.game, () => empire, (r) => refusals.push(r)).undo()).toBe(false);
+    expect(g.at().blocks.size).toBe(0);
+    expect(refusals).toEqual([{ why: 'blocks' }]);
+  });
+
+  test('with a block in hand it goes through; undoing a placement (taking a house away) is always allowed', () => {
+    const paid = travelling(world([]), world([5]));
+    expect(lightsGame(paid.game, () => fakeEmpire({ blocks: 1, gold: 0 }).empire, () => {}).undo()).toBe(true);
+    expect(paid.at().blocks.size).toBe(1);
+    const away = travelling(world([5]), world([]));
+    expect(lightsGame(away.game, () => fakeEmpire({ blocks: 0, gold: 0 }).empire, () => {}).undo()).toBe(true);
+  });
+
+  test('editsToReach lists what is new or changed', () => {
+    expect(editsToReach(world([1]), world([1, 2])).map((e) => e.type)).toEqual(['placeBlock']);
+    expect(editsToReach(world([1, 2]), world([1]))).toEqual([]);
   });
 });

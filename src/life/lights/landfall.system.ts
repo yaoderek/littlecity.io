@@ -143,6 +143,8 @@ interface Settler {
   home: boolean;
   /** Took a bundle to the house. */
   carried: boolean;
+  /** Stays out to fish from the rocks by day (the jobs' hand sits over them). */
+  fisher?: boolean;
 }
 
 interface State {
@@ -178,6 +180,8 @@ interface State {
   off: () => void;
   /** The chapter when the empire was first seen (a saved empire past chapter 1 has no settlers). */
   opened: number;
+  /** The rocks the fisher fishes from, or null. */
+  rock: { x: number; z: number; heading: number } | null;
 }
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -212,6 +216,7 @@ function setUp(st: State, e: TownEmpire): void {
   st.beach = layBeach(shape, landing, st.seed);
   st.house = firstHouse(shape, st.dressing?.nav ?? null, st.beach.fire);
   st.opened = e.chapter;
+  st.rock = landing.rock ?? null;
   st.wreck = st.stage.spawnMesh(wreckMesh(), HIDDEN);
   const w = st.beach.wreck;
   st.wreck.setMatrix(fly(w.x, w.y, w.z, w.yaw, w.pitch, w.roll, 1, M));
@@ -223,6 +228,13 @@ function setUp(st: State, e: TownEmpire): void {
     st.night = true;
     st.done = true;
     st.want = 0;
+    // One settler still fishes from the rocks by day.
+    if (st.rock) {
+      const w = new Walker(st.stage, st.seed, 0, false);
+      const at = fishSpot(st.rock);
+      w.at({ ...at, y: groundY(shape, at.x, at.z) }, w.heading);
+      st.settlers.push({ w, plan: [], going: false, wait: 0, home: false, carried: true, fisher: true });
+    }
     return;
   }
   st.want = Math.min(PILE, Math.max(0, Math.floor(e.blocks)));
@@ -275,6 +287,11 @@ function fireSpot(st: State, i: number, n: number): { at: P2; pose: PoseName } {
   return { at: { x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r }, pose: i % 2 === 0 ? 'sit' : i % 3 === 1 ? 'chat' : 'stand' };
 }
 
+/** Where the fisher stands on the rocks: the column's middle (the jobs' fishing starts from the same place). */
+function fishSpot(r: { x: number; z: number }): P2 {
+  return { x: r.x + 0.5, z: r.z + 0.5 };
+}
+
 /** What the settlers are standing about for: a house up or not, night or day, a block owed or not. */
 function moment(st: State): string {
   return `${st.house?.id ?? ''}|${nightNow(st)}|${st.pile.filter((h) => h).length > st.want}|${st.night}`;
@@ -325,6 +342,16 @@ function think(st: State, s: Settler, i: number): void {
     if (Math.hypot(s.w.x - spot.at.x, s.w.z - spot.at.z) > 0.15 || s.w.still !== spot.pose) s.plan.push({ go: spot.at, face: beach.fire, pose: spot.pose, wait: 2 });
     else s.plan.push({ wait: 1, idle: moment(st) });
     if (st.lit) st.night = true;
+    return;
+  }
+  // By day once a roof is up, the first settler fishes from the rocks (chapter 2's "fish from the rocks").
+  if ((s.fisher || (i === 0 && st.night && house)) && st.rock) {
+    s.fisher = true;
+    const r = st.rock;
+    const at = fishSpot(r);
+    const out = { x: at.x + Math.sin(r.heading) * 3, z: at.z + Math.cos(r.heading) * 3 };
+    if (Math.hypot(s.w.x - at.x, s.w.z - at.z) > 0.3 || s.w.still !== 'fish') s.plan.push({ go: at, face: out, pose: 'fish', wait: 4, idle: moment(st) });
+    else s.plan.push({ wait: 6, idle: moment(st) });
     return;
   }
   // Morning after the night at the fire, with a roof up: in they go.
@@ -406,7 +433,7 @@ function step(st: State, dt: number): void {
     s.w.update(dt);
     i++;
   }
-  if (!st.done && st.settlers.length > 0 && st.settlers.every((s) => s.home)) st.done = true;
+  if (!st.done && st.settlers.length > 0 && st.settlers.every((s) => s.home || s.fisher)) st.done = true;
   drawFire(st, dt);
 }
 
@@ -449,7 +476,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, smoke: 0, off: () => {}, opened: 0 };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, smoke: 0, off: () => {}, opened: 0, rock: null };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();

@@ -91,6 +91,8 @@ export interface Game {
   readonly canRedo: boolean;
   undo(): boolean;
   redo(): boolean;
+  /** The world an undo or a redo would go to now, or null (none, or a batch is open). Changes nothing. */
+  peek?(way: 'undo' | 'redo'): World | null;
   /** A what-if shape for the ghost preview. Changes nothing. */
   preview(world: World): ShapePlan;
   /** Once per frame: the dressing for the newest world when it is ready, else null. */
@@ -224,6 +226,7 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     },
     undo: () => batch === null && canUndo(history) && step(undo(history)),
     redo: () => batch === null && canRedo(history) && step(redo(history)),
+    peek: (way) => (batch !== null ? null : way === 'undo' ? (history.past[history.past.length - 1] ?? null) : (history.future[0] ?? null)),
     preview: (w) => resolver.preview(w),
     poll: () => resolver.poll(),
     restart(next) {

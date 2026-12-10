@@ -23,6 +23,7 @@ share a name in any language.
 | The town asks | 小镇的请求 |
 | Powers (the Mischief drawer in Empire) | 神力 |
 | Coins | 金币 |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | 金币 |
 | Blocks (the stock) | 方块 |
 | Flag / plant the Flag | 旗帜 / 插旗 |
 | Cannon / man the cannon | 大炮 / 亲自开炮 |
@@ -57,6 +58,7 @@ game. Animals, birds and fish in katakana.
 | The town asks | 町のお願い |
 | Powers | パワー |
 | Coins | コイン |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | ゴールド |
 | Blocks (the stock) | ブロック |
 | Flag / plant the Flag | 旗 / 旗を立てる |
 | Cannon / man the cannon | 大砲 / 自分で大砲をうつ |
@@ -90,6 +92,7 @@ Every kind of isle is 섬, rocks are 바위.
 | The town asks | 마을의 부탁 |
 | Powers | 능력 |
 | Coins | 코인 |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | 골드 |
 | Blocks (the stock) | 블록 |
 | Flag / plant the Flag | 깃발 / 깃발을 꽂다 |
 | Cannon / man the cannon | 대포 / 직접 대포 쏘기 |
@@ -127,6 +130,7 @@ earner's own article stays right.
 | The town asks | El pueblo pide |
 | Powers | Poderes |
 | Coins | Monedas |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | oro |
 | Blocks (the stock) | Bloques |
 | Flag / plant the Flag | Bandera / plantar la Bandera |
 | Cannon / man the cannon | Cañón / dispara el cañón tú mismo |
@@ -161,6 +165,7 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | The town asks | A cidade pede |
 | Powers | Poderes |
 | Coins | Moedas |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | ouro |
 | Blocks (the stock) | Blocos |
 | Flag / plant the Flag | Bandeira / fincar a Bandeira |
 | Cannon / man the cannon | Canhão / dispare o canhão você mesmo |
@@ -196,6 +201,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | The town asks | La ville demande |
 | Powers | Pouvoirs |
 | Coins | écus |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | or |
 | Blocks (the stock) | Blocs |
 | Flag / plant the Flag | Drapeau / planter le Drapeau |
 | Cannon / man the cannon | Canon / tire au canon toi-même |
@@ -231,6 +237,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | The town asks | Die Stadt wünscht sich |
 | Powers | Kräfte |
 | Coins | Münzen |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | Gold |
 | Blocks (the stock) | Blöcke |
 | Flag / plant the Flag | Flagge / die Flagge setzen |
 | Cannon / man the cannon | Kanone / bedien die Kanone selbst |
@@ -265,6 +272,7 @@ Coins are altın, as Turkish games call them.
 | The town asks | Kasabanın istekleri |
 | Powers | Güçler |
 | Coins | altın |
+| Gold (The lights went out: the count, "{gold} gold", the gold card) | altın |
 | Blocks (the stock) | Blok |
 | Flag / plant the Flag | Bayrak / bayrak dikmek |
 | Cannon / man the cannon | Top / topu kendin ateşle |

@@ -409,6 +409,7 @@ export function createInterface(host: InterfaceHost): Interface {
     ? createLightsUi({
         host: host.lights,
         game,
+        view,
         say: (line, x, y) => {
           const r = canvas.getBoundingClientRect();
           feedback.refuse(line, x + r.left, y + r.top);
@@ -455,7 +456,17 @@ export function createInterface(host: InterfaceHost): Interface {
   const undoNow = (): void => {
     tally('undo');
     // In Empire what is done is done: undo reaches the player's own building only (design 6.6).
-    if (!(empireUi ? false : mischief.undo()) && game.undo()) tutorial.undone();
+    if (!(empireUi ? false : mischief.undo()) && handGame.undo()) tutorial.undone();
+    else refusedTravel();
+  };
+  /** Empire on the one world: an undo or redo the Blocks no longer pay for was refused; say so by the tray. */
+  const refusedTravel = (): void => {
+    if (!lightsUi) return;
+    const r = canvas.getBoundingClientRect();
+    lightsUi.showRefusal(r.width / 2, r.height - 140);
+  };
+  const redoNow = (): void => {
+    if (!handGame.redo()) refusedTravel();
   };
 
   // ── grow a town (design section 15a) ───────────────────────────────────
@@ -1094,7 +1105,7 @@ export function createInterface(host: InterfaceHost): Interface {
   weatherButton.addEventListener('click', () => openSlider(weatherSlider, weatherButton));
   showSeasons();
   undoButton.addEventListener('click', undoNow);
-  redoButton.addEventListener('click', () => game.redo());
+  redoButton.addEventListener('click', () => redoNow());
 
   // ── acting on the town ─────────────────────────────────────────────────
   const tool = (): ToolState => ({
@@ -1868,11 +1879,11 @@ export function createInterface(host: InterfaceHost): Interface {
     if (e.metaKey || e.ctrlKey) {
       if (key === 'z') {
         e.preventDefault();
-        if (e.shiftKey) game.redo();
+        if (e.shiftKey) redoNow();
         else undoNow();
       } else if (key === 'y') {
         e.preventDefault();
-        game.redo();
+        redoNow();
       }
       return;
     }

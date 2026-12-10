@@ -15,7 +15,9 @@ import type { Empire } from './api';
 import { createAsks, createGoldCard, type Card } from './cards';
 import { createCount, type Count } from './count';
 import { lightsGame, type LightsRefusal } from './gate';
+import { createDiscoveryNames, type DiscoveryNames } from './names';
 import { flyTargets, townTap, type Ray } from './town';
+import type { Vec3 } from '@/core/mat4';
 import { createLightsTray, type LightsTray } from './tray';
 import { goldText } from './words';
 
@@ -56,12 +58,16 @@ export function createLightsUi(o: {
   game: Game;
   /** A short line by the pointer (the interface's refusal words). */
   say(line: string, x: number, y: number): void;
+  /** The town on screen: where a discovery's name is written (./names.ts). */
+  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number] };
 }): LightsUi {
   const empire = (): Empire => o.host.empire;
   let tray: Tray | null = null;
   let root: HTMLElement | null = null;
   let refusal: LightsRefusal | null = null;
   const offs: (() => void)[] = [];
+  const view = o.view;
+  const names: DiscoveryNames | null = view ? createDiscoveryNames(view.stage, (p) => view.worldToScreen(p)) : null;
 
   const gold = createGoldCard(empire);
   const asks = createAsks(empire);
@@ -121,6 +127,7 @@ export function createLightsUi(o: {
       root = r;
       r.classList.add('lc-lights');
       r.append(count.el, gold.el, asks.el);
+      if (names) r.append(names.el);
       lightsTray.attach(t0.el);
       t0.refresh();
       lightsTray.paint();
@@ -167,6 +174,7 @@ export function createLightsUi(o: {
     },
     frame() {
       count.show();
+      names?.frame();
       const e = empire();
       if (e.goal.line !== goalWas) {
         goalWas = e.goal.line;
@@ -196,6 +204,7 @@ export function createLightsUi(o: {
     dispose() {
       for (const off of offs) off();
       flyTargets(null, null);
+      names?.dispose();
       lightsTray.close();
       root?.classList.remove('lc-lights');
       for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();

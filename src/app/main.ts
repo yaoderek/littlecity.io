@@ -55,6 +55,7 @@ import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { bootLights, runLights, startLightsJobs, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
+import { shoreRock } from '@/empire/jobs/rocks';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -76,7 +77,7 @@ import { bootEmpire, createEmpireSession, empireAsk, pageTabLine, type SessionDr
 import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
 // The jobs over the empire being played (see syncJobs below).
-import type { EmpireJobs } from '@/empire/jobs';
+import type { EmpireJobs, JobsEmpire } from '@/empire/jobs';
 import { startSea, type SeaUi } from '@/ui/empire/sea';
 import type { InterfaceHost } from '@/ui/interface';
 
@@ -343,7 +344,13 @@ gameNow = game;
 let jobs: EmpireJobs | null = null;
 function syncJobs(): void {
   if (jobs || !lightsBoot || !lightsRun || !ui) return;
-  jobs = startLightsJobs({ boot: lightsBoot, run: lightsRun, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => lightsRun!.empire, track });
+  // The real Empire pays; the jobs' own state (felled trees regrowing) is kept beside it in what is saved
+  // with the world (the record's state.jobs), so a reload keeps stumps and saplings.
+  const state = lightsBoot.state;
+  const kept = (state.jobs && typeof state.jobs === 'object' ? state.jobs : (state.jobs = {})) as Record<string, unknown>;
+  const run = lightsRun;
+  const jobsEmpire: JobsEmpire = { jobPaid: (job, q, at) => run.empire.jobPaid(job, q, at), kept: () => kept };
+  jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
   // (The first Empire build's sea is never made on one world: retired.)
   if (session) voyage = seaFor(session, jobs);
 }
@@ -672,7 +679,7 @@ const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), () => Date.now());
 // The town plays it (src/life/lights): the Empire, and where the wreck lies. (Not through src/empire/stage.ts
 // yet: the retired lattice systems read whatever is attached there as the old EmpireStage.)
-if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, lightsBoot.plan.landing);
+if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire) });
 
 ui = createInterface(withEmpire({
   view,

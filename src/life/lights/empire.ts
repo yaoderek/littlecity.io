@@ -43,13 +43,15 @@ export function empireOf(stage: LifeStage): TownEmpire | null {
 export interface Landing {
   fire: { x: number; z: number };
   cove: { x: number; z: number };
+  /** The rocks a settler fishes from by day (the jobs' shoreRock; heading as a person's, 0 along +z). */
+  rock?: { x: number; z: number; heading: number } | null;
 }
 
 const landings = new WeakMap<LifeStage, Landing>();
 
 /** The shell says where the landing is (src/app: `setLanding(view.stage, boot.plan.landing)`). */
 export function setLanding(stage: LifeStage, landing: Landing | null): void {
-  if (landing) landings.set(stage, { fire: { ...landing.fire }, cove: { ...landing.cove } });
+  if (landing) landings.set(stage, { fire: { ...landing.fire }, cove: { ...landing.cove }, rock: landing.rock ? { ...landing.rock } : null });
   else landings.delete(stage);
 }
 

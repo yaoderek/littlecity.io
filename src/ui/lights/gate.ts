@@ -7,7 +7,8 @@
 // Empire reads what was spent from the world it is shown next), so the ghost asks it too.
 
 import type { Game } from '@/app/game';
-import type { Edit, EditResult } from '@/core/world';
+import { keyY } from '@/core/grid';
+import type { Edit, EditResult, World } from '@/core/world';
 import type { Empire, SpecialPiece } from './api';
 import { SPECIAL } from './words';
 
@@ -15,6 +16,24 @@ import { SPECIAL } from './words';
 export const LIGHTS_REFUSED = 'lights gate';
 
 export type LightsRefusal = { why: 'blocks' } | { why: 'special'; piece: SpecialPiece | null };
+
+/**
+ * What going from `now` to `to` puts into the town, as edits the Empire can price: every block that is new
+ * or of another kind, every fence or wall that is new. (Floors and what is taken away cost nothing.)
+ */
+export function editsToReach(now: World, to: World): Edit[] {
+  const out: Edit[] = [];
+  // Lower cells first: a block's price can depend on the one under it.
+  const cells = [...to.blocks.keys()].sort((a, b) => keyY(a) - keyY(b));
+  for (const cell of cells) {
+    const b = to.blocks.get(cell)!;
+    const was = now.blocks.get(cell);
+    if (!was) out.push({ type: 'placeBlock', cell, kind: b.kind, color: 'auto', from: null });
+    else if (was.kind !== b.kind) out.push({ type: 'setKind', cell, kind: b.kind });
+  }
+  for (const [edge, kind] of to.edges) if (!now.edges.has(edge)) out.push({ type: 'placeEdge', edge, kind });
+  return out;
+}
 
 /** The special piece an edit places, if any. */
 const specialOf = (e: Edit): SpecialPiece | null => (e.type === 'placeBlock' && SPECIAL.has(e.kind) ? (e.kind as SpecialPiece) : null);
@@ -40,7 +59,24 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
     // A run may be cut to what the Blocks pay for; what is allowed is paid for, and placed.
     return answer.edits.length > 0 ? answer.edits : null;
   };
+  /** Undo and redo put back what the Blocks (and the held pieces) still pay for, or nothing at all. */
+  const travel = (way: 'undo' | 'redo'): boolean => {
+    const to = game.peek?.(way);
+    if (to) {
+      const edits = editsToReach(game.world, to);
+      if (edits.length > 0) {
+        const answer = empire().allows(edits);
+        if (!answer.ok || answer.edits.length < edits.length) {
+          refused(!answer.ok && answer.why === 'special' ? { why: 'special', piece: edits.map(specialOf).find((p) => p !== null) ?? null } : { why: 'blocks' });
+          return false;
+        }
+      }
+    }
+    return way === 'undo' ? game.undo() : game.redo();
+  };
   return Object.create(game, {
+    undo: { value: () => travel('undo') },
+    redo: { value: () => travel('redo') },
     can: {
       value(e: Edit): EditResult {
         const v = game.can(e);
