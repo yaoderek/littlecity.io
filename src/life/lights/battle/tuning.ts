@@ -16,6 +16,8 @@ export const SEA = {
   sortie: 14,
   /** Their second wave comes out this many seconds after the first (sooner if the first is beaten). */
   wave: 60,
+  /** Seconds a longship of theirs out of touch with every ship of ours (well beyond the guns) keeps on before she rows home. */
+  giveUp: 30,
   /** Degrees either way a longship weaves under the guns. */
   weave: 28,
 } as const;
@@ -69,7 +71,7 @@ export const STATION = { inner: 7, outer: 13, spacing: 8, engage: 28 } as const;
 export const PRIZE = { reach: 5 } as const;
 
 /** The fight ends after this many seconds whatever stands (never stuck: their last ships row home). */
-export const SEA_LONGEST = 420;
+export const SEA_LONGEST = 300;
 
 /** A swimmer's pace (columns a second); how long the crew of a ship that founders is seen swimming at most. */
 export const SWIM = { pace: 0.7, longest: 30 } as const;

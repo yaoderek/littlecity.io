@@ -25,7 +25,7 @@ import { CLOSE, FIRE, GUN, HULL_HITS, PRIZE, RELOAD, SEA, SEA_LONGEST, STATION }
 export type Side = 'ours' | 'theirs';
 export type HullKind = 'cog' | 'galleon' | 'longship';
 export type Board = 'port' | 'starboard';
-export type HullState = 'fighting' | 'struck' | 'prize' | 'taken' | 'sinking' | 'sunk';
+export type HullState = 'fighting' | 'struck' | 'prize' | 'taken' | 'sinking' | 'sunk' | 'fled';
 
 export interface Hull {
   /** The rules' ship id for the player's; −1, −2… for theirs. */
@@ -62,6 +62,10 @@ export interface Hull {
    * shoots at her; a hit is passed on (`hit`), and her place is set from outside each frame.
    */
   puppet?: { hit(): void };
+  /** Her way round the land to whatever she makes for (when the straight line is blocked), and its age. */
+  way?: { pts: { x: number; z: number }[]; tx: number; tz: number; age: number };
+  /** Seconds she (theirs) has been out of touch with every ship of ours: long enough, she gives up and rows home. */
+  apart?: number;
 }
 
 export interface Ball {
@@ -94,6 +98,7 @@ export type FightEvent =
   | { type: 'prize'; hull: number }
   | { type: 'sinking'; hull: number; x: number; z: number; crew: number }
   | { type: 'wave'; n: number }
+  | { type: 'fled'; hull: number }
   | { type: 'over'; won: boolean };
 
 /** What firing at a point did, or why it did not. */
@@ -242,6 +247,8 @@ export function stationOf(trail: readonly { x: number; z: number }[], slot: numb
 export interface FightSetup {
   solid: Solid;
   seed: number;
+  /** A way over open water round the land (points), for a ship whose straight line is blocked; optional. */
+  route?(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number }[] | null;
   /** The player's ships (the flagship first): kind, rules id, where, squads aboard. */
   ours: readonly { id: number; kind: 'cog' | 'galleon'; x: number; z: number; heading: number; squads: number }[];
 }
@@ -434,6 +441,11 @@ export class SeaFight {
   private think(h: Hull, helm: { steer: number; throttle: number } | null, dt: number): void {
     const b = h.boat;
     if (h.puppet) return;
+    if (h.state === 'fled' && this.home) {
+      b.throttle = SEA.rowing;
+      h.steer = steerFor(b, this.around(h, this.home.x, this.home.z, headingOf(this.home.x - b.x, this.home.z - b.z), dt));
+      return;
+    }
     if (h.state !== 'fighting' || h.grapple) {
       b.throttle = 0;
       h.steer = 0;
@@ -472,8 +484,14 @@ export class SeaFight {
       const d = Math.hypot(target.boat.x - b.x, target.boat.z - b.z);
       // Under the guns they weave a little, so a ball must be laid with care; close in, straight for her side.
       const weave = d > 5 && d < GUN.far ? SEA.weave * Math.sin(this.time * 0.9 + h.id * 1.7) : 0;
-      h.steer = steerFor(b, d < 5 ? want : clearHeading(solid, b, want + weave));
+      h.steer = steerFor(b, d < 5 ? want : this.around(h, target.boat.x, target.boat.z, want + weave, dt));
       b.throttle = SEA.rowing * (d < 3 ? 0.6 : 1);
+      // Out of touch long enough (none of ours within reach of a gun for a while), she gives up and rows home.
+      h.apart = d > GUN.far + 14 ? (h.apart ?? 0) + dt : 0;
+      if (h.apart > SEA.giveUp) {
+        h.state = 'fled';
+        this.events.push({ type: 'fled', hull: h.id });
+      }
       return;
     }
     // The player's ships: fight the nearest within reach; else keep station (the flagship: her course).
@@ -482,7 +500,7 @@ export class SeaFight {
     const df = foe ? Math.hypot(foe.boat.x - b.x, foe.boat.z - b.z) : Infinity;
     if (foe && df < STATION.engage) {
       h.target = foe.id;
-      h.steer = steerFor(b, clearHeading(solid, b, engageHeading(b, foe.boat)));
+      h.steer = steerFor(b, df > STATION.outer + 6 ? this.around(h, foe.boat.x, foe.boat.z, engageHeading(b, foe.boat), dt) : clearHeading(solid, b, engageHeading(b, foe.boat)));
       b.throttle = h === flag ? 1 : SEA.escort;
       // Fire when a gun bears on where she will be.
       const [vx, vz] = velocity(foe.boat);
@@ -516,6 +534,29 @@ export class SeaFight {
     const fs = Math.max(0, flag.boat.speed) / HELM.top;
     b.throttle = Math.max(0, Math.min(1, d < 1.5 ? fs * 0.9 : fs + (d - 1.5) / 6));
     h.steer = d < 1 ? steerFor(b, flag.boat.heading) : steerFor(b, clearHeading(solid, b, headingOf(at.x - b.x, at.z - b.z), 5));
+  }
+
+  /**
+   * The heading toward (tx, tz) round the land: `want` when the water is open that way; else along a way over
+   * open water (worked out again every few seconds, or when the point has moved on).
+   */
+  private around(h: Hull, tx: number, tz: number, want: number, dt: number): number {
+    const b = h.boat;
+    const d = Math.hypot(tx - b.x, tz - b.z);
+    const direct = headingOf(tx - b.x, tz - b.z);
+    if (!this.setup.route || clearAhead(this.setup.solid, b.x, b.z, direct, Math.min(d, 18)) >= Math.min(d, 18) - 0.5) {
+      h.way = undefined;
+      return clearHeading(this.setup.solid, b, want);
+    }
+    const w = h.way;
+    if (w) w.age += dt;
+    if (!w || w.age > 4 || Math.hypot(w.tx - tx, w.tz - tz) > 8) {
+      h.way = { pts: this.setup.route({ x: b.x, z: b.z }, { x: tx, z: tz }) ?? [], tx, tz, age: 0 };
+    }
+    const pts = h.way!.pts;
+    while (pts.length > 1 && Math.hypot(pts[0]!.x - b.x, pts[0]!.z - b.z) < 3) pts.shift();
+    const next = pts[0];
+    return clearHeading(this.setup.solid, b, next ? headingOf(next.x - b.x, next.z - b.z) : want);
   }
 
   /** Her place in the line now (the ships still fighting, in their order). */
@@ -734,7 +775,7 @@ export class SeaFight {
     const lost = (h: Hull): boolean => h.state === 'sinking' || h.state === 'sunk' || h.state === 'taken';
     this.result = {
       won,
-      theirsLost: this.hulls.filter((h) => h.side === 'theirs' && h.state !== 'fighting').length,
+      theirsLost: this.hulls.filter((h) => h.side === 'theirs' && h.state !== 'fighting' && h.state !== 'fled').length,
       oursLost: this.hulls.filter((h) => h.side === 'ours' && lost(h)).map((h) => h.id),
       // (Struck ships left at the end are taken by the fleet: prizes too.)
       prizes: this.hulls.filter((h) => h.state === 'prize' || h.state === 'struck').length,

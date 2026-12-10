@@ -111,7 +111,7 @@ export class Expedition {
         return o;
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
-    this.sea = new SeaFight({ solid: host.solid, seed, ours });
+    this.sea = new SeaFight({ solid: host.solid, seed, ours, route: (a, b) => courseTo(host.height, host.size, a, b, 2, 4) });
     this.sea.home = fort.harbour;
     const flag = this.sea.flagship;
     this.from = flag ? { x: flag.boat.x, z: flag.boat.z } : g;
