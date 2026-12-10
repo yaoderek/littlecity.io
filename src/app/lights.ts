@@ -166,7 +166,21 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
   let dressing: DressingPlan | null = null;
-  empire.see(world, shape, null, field);
+  /**
+   * The rules never stop the game: a fault inside them is reported once (the console) and that call is
+   * skipped, so the town goes on being drawn and built while the count stands still. (A throw from see()
+   * inside the frame loop once froze the whole game at the first house.)
+   */
+  let faulted = false;
+  const guarded = (what: string, run: () => void): void => {
+    try {
+      run();
+    } catch (error) {
+      if (!faulted) console.error(`lights: the empire's ${what} failed`, error);
+      faulted = true;
+    }
+  };
+  guarded('first look', () => empire.see(world, shape, null, field));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
   let lastWrite = now();
@@ -211,16 +225,16 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       current = w;
       lights = lightsOf(w, s, great);
       field.setLights(lights);
-      empire.see(w, s, dressing, field);
+      guarded('look after an edit', () => empire.see(w, s, dressing, field));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
     dressed(w, s, d) {
       dressing = d;
-      empire.see(w, s, d, field);
+      guarded('look at the dressing', () => empire.see(w, s, d, field));
     },
     frame(real) {
       play += Math.max(0, Math.min(0.25, real));
-      empire.tick(now(), play);
+      guarded('tick', () => empire.tick(now(), play));
       if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
     },
     flush() {
