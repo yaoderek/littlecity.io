@@ -241,3 +241,18 @@
    the corner links step back while it shows, and come back on zooming in ── */
 .lc-lights :is(.lc-tray, .lc-keys, .lc-tip) { transition: opacity 0.25s ease, visibility 0.25s; }
 .lc-lights.lc-lights-map :is(.lc-tray, .lc-keys, .lc-tip, .lc-job-hands) { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* ── art-1 fix 16, the interface's part ── */
+/* Empire's screen is as quiet as the plain block game's: no tip jar or GitHub mark in the corner (they stay in the menu). */
+.lc-lights .lc-tip { display: none; }
+/* The key hints keep their words at night: paper behind the letters. */
+.lc-lights .lc-keys { opacity: 0.62; text-shadow: 0 0 2px var(--lc-card), 0 0 5px var(--lc-card), 0 0 9px var(--lc-card); }
+/* "Discovered!" readable at night (art-1 fix 14): ink on a small paper tag. */
+.lc-lights .lc-unlocks .lc-unlock {
+  padding: 3px 10px 4px;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 10px 8px 11px 8px / 8px 11px 8px 10px;
+  background: var(--lc-card);
+  box-shadow: 1px 2px 0 var(--lc-shadow);
+}
+.lc-lights .lc-unlocks .lc-unlock span { color: var(--lc-ink); }

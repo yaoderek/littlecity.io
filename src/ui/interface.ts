@@ -1208,6 +1208,8 @@ export function createInterface(host: InterfaceHost): Interface {
   } catch {
     // No storage: the note shows a few times per visit.
   }
+  // Empire remembers nothing it shows, so it says it once a visit at most, not three times (art-1 fix 16).
+  if (lightsUi) lengthHintsLeft = Math.min(1, lengthHintsLeft);
   let lengthHintTimer = 0;
   let lengthHintFor: ItemId | null = null;
   const hideLengthHint = (): void => {

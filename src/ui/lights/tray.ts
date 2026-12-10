@@ -64,6 +64,8 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
           e.stopPropagation();
           if (api.isOpen) api.close();
           else api.openTag();
+          // A click or tap leaves no focus ring on it (the keyboard's still does).
+          if (e.detail > 0) count.blur();
         },
       },
     },
