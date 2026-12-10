@@ -137,6 +137,8 @@ export const FIRST_BOAT = 15;
 export const BOAT_EVERY = 50;
 /** …each bringing as many as there are empty homes, up to this many: twelve in three boats, about two minutes. */
 export const BOAT_MAX = 4;
+/** Round A, proposal 7(a): a boat's sail shows this many seconds before she lands (and she lands within the light). */
+export const BOAT_SIGHTED = 12;
 /** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
@@ -257,6 +259,54 @@ export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
  * Each bought makes the next 15% dearer.
  */
 export const POWER = { lightning: 60, bomb: 400, 'big-one': 5000, growth: 1.15 } as const;
+
+/**
+ * Build up the fire (Round A, proposal 1): the landing's fire, fed with gold, reaches further: 60 gold for
+ * reach 13, 160 for 16, 360 for 19 (a Lighthouse, 22, stays the next step). Gold → light → land → homes.
+ */
+export const FIRE_LEVELS = [
+  { price: 60, reach: 13 },
+  { price: 160, reach: 16 },
+  { price: 360, reach: 19 },
+] as const;
+
+/**
+ * Show them once (Round A, proposal 11): a job done by hand teaches the settler watching. Woodcutter after
+ * three trees felled (fells a tree in the light within 12 columns of home every 120 s: +1 block); rock fisher
+ * after three fish (carries to the nearest stall within 40 steps: +0.12 gold/s there, the stall's first good);
+ * gatherer after five bubbles tapped (picks plump bubbles within 12 columns). Each is one of the town's workers.
+ * Afterwards the job by hand pays double for its first five goes of a town day.
+ */
+export const TAUGHT = {
+  after: { woodcutter: 3, fisher: 3, gatherer: 5 },
+  woodcutterEvery: 120,
+  woodcutterBlocks: 1,
+  fisherRate: 0.12,
+  reach: 12,
+  doubleGoes: 5,
+} as const;
+
+/**
+ * Big days pay (Round A, proposal 4), each on the play clock, so the rules and the town agree; the offsets are
+ * seconds into a town day (one loop of the sky: 0 is 30 s before dusk; dawn ends at 240, the day runs to 480).
+ * Market day: a plaza of 9 squares or more with two stalls, every third town day, its first 200 s of daylight:
+ * every stall, shop and inn on it earns x2. A show (bandstand or theatre): 60 s each day: fun met for the rest
+ * of that day. A wedding (a chapel, and a plaza in the town): 60 s each day; at its end a couple fill an empty
+ * home at once, and happiness is +5 until the next town day. A harvest supper: the evening (dusk) after a
+ * wheat field's bubble is gathered: food counts double the next town day.
+ */
+export const BIG = {
+  market: { from: 240, lasts: 200 },
+  marketEvery: 3,
+  marketStalls: 2,
+  marketPlaza: 9,
+  marketMultiplier: 2,
+  show: { from: 300, lasts: 60 },
+  wedding: { from: 380, lasts: 60 },
+  weddingPeople: 2,
+  weddingHappiness: 5,
+  supper: { from: 30, lasts: 60 },
+} as const;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
