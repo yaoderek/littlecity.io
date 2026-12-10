@@ -1,4 +1,56 @@
-# Look (Stage 0) — running note
+# Look — running note
+
+## Art director's fix pass on Stage 0 (branch `lights/0-look-fix`, 2026-12-09)
+
+Pictures: `.context/look-fix/` (fix1-world-edge, fix1-fly-edge, fix2-spread-day/-night, fix3-12-map,
+fix4-night, fix6-edge-day-2x, fix9-dusk, fix10-night-seen-land). Scripts there: `look.mjs` (one short look:
+home, low, spread, map, mkey), `prof.mjs` (profiles placing a lighthouse and the first M), `dock.js`.
+
+Done (art-0's numbers):
+- 1 the world's edge: `mist.ts edgeOpen` keeps the last ~1.5 columns always under mist and lets it thin
+  over 8 more along a wandering bank; past the edge `mistAt` gives zero (mist as deep as it gets). No slab
+  side, no ruled line, no bare paper or starry wedge, in the builder's view, fly mode or the map.
+  NOTE for the Engine: land within ~10 columns of the world's edge never clears fully.
+- 2 the light spreads: the view keeps the field before and after a change (`tMistOld`, `tMist`) and the
+  shaders blend them behind a round front from the lamp that changed (`revealOf`, `frontAt`, `MIST_GLSL`):
+  1.5 s for a great light, 0.5 s a small one, eased out; a loss closes in toward the lamp. A change
+  mid-spread starts from where it had got to (`blendField`). Needs `lights` in `setMist` (now passed by
+  `src/app/main.ts` from `LightsRun.lights`, a getter added in `src/app/lights.ts`).
+- 3 the map: a ruled double border graduated every 10 columns, a compass rose and a 50-column scale bar in
+  the corner away from home and the goal, the unknown as cloud with pencilled billows and hatching, marks
+  at a size in pixels (home a little house, each great light a sun, the capital a faint star with a dotted
+  bearing from home). The camera keeps the world on screen far out (`camera.ts clampPose`, one world only):
+  at the widest view the whole world is framed, the landing in its corner.
+- 4 night: the mist is near-neutral and about half its day lightness (#303135 against lit sea #29335e);
+  the rim is lamp-yellow, strongest at the edge, gone in a few columns.
+- 6 (art-0's "5, your half") the light's edge by day: one faint broken pencil line at the half-way of the
+  gradient (a pixel wide at any zoom, still), plus a faint warm wash just past it.
+- 7 the mist's mottle is the world's (3x stronger, fading before it aliases) and the paper's mottling in
+  the mist pans with the ground (`fw`). Still when the camera is still.
+- 9 dusk mist a cool grey (#9f9899, was #ab9f99). 10 seen land at night keeps the day's relation (no dark
+  boxes). 11 the chart is painted 48 rows a frame whenever the mask changes and its shader compiled ahead.
+  12 the chart at night under a night tint. 13 outlines fade ahead of the colour in the mist. 15 the
+  refused ghost does not show over the unknown; Empire's moon moved clear of the people strip.
+- 14: a visiting ship waits past the world's edge, now under full mist: its hull is not seen at all. What
+  still blinks at night near a quay is two moored rowing boats bobbing (life's, real motion).
+
+The two freezes:
+- Lighthouse: not reproduced at 293 ms here (58 to 79 ms, the same as placing a fence: the town's own
+  rebuild). The mist's share was the field (7 ms, now ~4 with a faster blur) on the placing frame; the
+  chart's repaint is now spread over frames.
+- First M: the chart (1024 x 1024) was painted in one frame when the map first faded in (~120 ms here)
+  plus the chart shader's first compile; gone. What is left at the key press is the sound's first
+  gesture making its AudioContext (88 + 18 ms here, src/sound: not mine; it happens on any first key).
+
+Numbers: nav-check 40 of 40; fly-check no failures; sea-flicker (`lookfix-ship-night`, seed 7 at night,
+1x sharp) sea and mist blinking 0 to 61 ppm still, 181 to 337 pans, 5397 slow zoom; with a quay and boats
+moored, 31 to 110 ppm except close and wide (1522, 993: two bobbing rowing boats). Free build: 25
+`everything*` pictures identical pixel for pixel before and after.
+
+Next: the home pointer at the screen's edge when the clearing is off screen (fix 7's second half: the
+Interface's, asked in its requests); the landing's fire (Town, fix 5); fix 8 is a world number (orchestrator).
+
+## Stage 0 (earlier)
 
 Branch `empire/calm` (merged `feat/empire` and `empire/oneworld`). Owns `src/render/**`.
 
