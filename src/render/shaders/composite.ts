@@ -614,7 +614,7 @@ void main(){
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
-    fogged = (1.0 - lit) * low * (1.0 - step(0.996, glow));
+    fogged = (1.0 - max(lit, mistLamp(wp.xz))) * low * (1.0 - step(0.996, glow));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
     // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
     // warm thing in a dark world.

@@ -229,12 +229,21 @@ export interface MistLight {
   z: number;
   great?: boolean;
   id?: string;
+  /** How far it reaches (columns): a light whose reach changed (the fire fed) spreads again from its lamp. */
+  reach?: number;
+  /** Seconds its light takes to spread (a hint: the fire fed, 3 s); otherwise by its kind. */
+  spread?: number;
 }
 
 /** Columns over which the moving front of a spreading light is soft. */
 export const MIST_FRONT = 3;
 /** Seconds a great light takes to spread to its full reach, and a small one (art-0 fix 2). */
-export const SPREAD_GREAT = 1.5;
+export const SPREAD_GREAT = 2.5;
+/** Seconds the landing's fire takes to spread when it is fed (a light may say its own: `spread`). */
+export const SPREAD_FIRE = 3;
+/** The boat's lamp: how far it reaches (columns) and how clear its pool is (lit land is 1). */
+export const LAMP_REACH = 4.5;
+export const LAMP_CLEAR = 0.7;
 export const SPREAD_SMALL = 0.5;
 
 /**
@@ -249,7 +258,7 @@ export interface Reveal {
   seconds: number;
 }
 
-const lightKey = (l: MistLight): string => l.id ?? `${l.x},${l.z},${l.great ? 1 : 0}`;
+const lightKey = (l: MistLight): string => `${l.id ?? `${l.x},${l.z},${l.great ? 1 : 0}`}@${l.reach ?? ''}`;
 
 /**
  * What changed between two masks, and where it spreads from: a light added (great before small) is
@@ -289,7 +298,8 @@ export function revealOf(
   // The soft field reaches a few columns past the clear ones.
   const reach = far + 2 * CLEAR_SOFT + 1;
   const great = lamp ? !!lamp.great : reach > 12;
-  return { x, z, reach, grow, seconds: great ? SPREAD_GREAT : SPREAD_SMALL };
+  const seconds = lamp?.spread ?? (lamp?.id === 'fire' ? SPREAD_FIRE : great ? SPREAD_GREAT : SPREAD_SMALL);
+  return { x, z, reach, grow, seconds };
 }
 
 /** The front's radius `t` seconds into a reveal (eased out: quick at first, settling), and whether it is done. */
@@ -327,6 +337,13 @@ uniform sampler2D tMistOld;  // ... as it was before the light last changed
 uniform vec2 uMistSize;      // the world's size in columns, and one over it
 uniform vec4 uMistReveal;    // the light's front: its lamp (x, z, columns), its radius, and 1 growing, -1 closing, 0 still
 uniform float uMistTime;     // seconds: the edge's outline drifts, slowly
+uniform vec4 uMistLamp;      // the boat's lamp: x, z (columns), reach, how clear (0: none)
+// The boat's lamp: a soft pool of clearer mist round her (her reach, falling off over its last two columns),
+// no border, nothing owned: it is not in the field.
+float mistLamp(vec2 xz){
+  if (uMistLamp.w <= 0.0) return 0.0;
+  return uMistLamp.w * (1.0 - smoothstep(uMistLamp.z - 2.0, uMistLamp.z, length(xz - uMistLamp.xy)));
+}
 // Columns from the border of the clear land at the last point mistAt read (negative inside, the drift in it).
 float gMistEdge;
 float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }

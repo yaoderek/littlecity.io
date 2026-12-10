@@ -26,9 +26,7 @@ export interface MistMask {
    * Finds (Stage 2): a mark per find the player has found, for the map's pins (src/life/lights/finds/finds.ts
    * `FindMark`): its column and kind. Drawn by the interface as pins over the map until the map draws them.
    */
-  marks?: readonly { id: string; x: number; z: number; kind: 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' }[];
-  /** The finds (columns): each shows on the map as a pin once the ground under it has been seen. */
-  finds?: readonly { x: number; z: number }[];
+  marks?: readonly { id: string; x: number; z: number; kind: 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber'; name?: string; done?: boolean }[];
 }
 
 export interface CameraPose {
@@ -207,6 +205,14 @@ export interface TownView {
    * on the map.
    */
   setMist?(mask: MistMask | null): void;
+  /**
+   * The Lights (Voyage): the lamp the boat carries, where she is now and her heading (degrees, 0 north,
+   * growing to the west), or null while she is wrecked. Every frame: a soft clearing of the mist round her
+   * (no border, nothing owned, nothing on the map but her own mark), and her mark on the map.
+   */
+  setLamp?(at: { x: number; z: number; heading?: number } | null): void;
+  /** The find whose mark on the map is under (x, y) CSS pixels, or null (nothing there, or the map not shown). */
+  markAt?(x: number, y: number): string | null;
 
   /** Match the canvas's CSS size. Call on window resize. */
   resize(width: number, height: number): void;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { blendField, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
+import { blendField, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
 
 describe('the mist field', () => {
   const size = 96;
@@ -87,7 +87,7 @@ describe('the light spreads', () => {
     const a = frontAt(r, 0.25).radius, b = frontAt(r, 0.5).radius - a, c = frontAt(r, 0.75).radius - frontAt(r, 0.5).radius;
     expect(b).toBeLessThan(a);
     expect(c).toBeLessThan(b);
-    expect(frontAt(r, 1.6).done).toBe(true);
+    expect(frontAt(r, r.seconds + 0.1).done).toBe(true);
     expect(revealOf(size, before, before)).toBeNull();
   });
 
@@ -190,5 +190,18 @@ describe('the mist\'s edge is the border (Derek, 2026-12-09)', () => {
       }
     }
     expect(wrong).toBe(0);
+  });
+});
+
+describe('a light fed to a wider reach spreads again', () => {
+  test('the landing\'s fire fed: from the fire, over three seconds; a hint on a light wins', () => {
+    const size = 96;
+    const small = standInMask(size, 48, 48, 8).bytes, big = standInMask(size, 48, 48, 12).bytes;
+    const before = [{ id: 'fire', x: 47, z: 47, great: true, reach: 8 }];
+    const after = [{ id: 'fire', x: 47, z: 47, great: true, reach: 12 }];
+    const r = revealOf(size, small, big, before, after)!;
+    expect(r).toMatchObject({ x: 47.5, z: 47.5, grow: true, seconds: SPREAD_FIRE });
+    const hinted = revealOf(size, small, big, before, [{ ...after[0]!, spread: 4 }])!;
+    expect(hinted.seconds).toBe(4);
   });
 });

@@ -1,21 +1,30 @@
 // The one world's map (The Lights, design sections 8 and 13): drawn far enough back, the world gives way to
-// itself seen from straight above, north up, edge to edge: a strategy game's map, not a sheet of paper.
-// Pure: the land is worked out here as bytes (tested in Node); ./worldmap-pass.ts draws it on screen with
-// the same mist over it as the 3D view's, so pushing the light outward visibly opens the map.
+// itself seen from straight above, north up, edge to edge, drawn as the game draws it (art-2 fix 1). Pure:
+// the land is worked out here as bytes (tested in Node); ./worldmap-pass.ts draws it on screen with the
+// same mist over it as the 3D view's, and ./mapmarks.ts the marks and the boat over that.
 //
-//   the land     the game's own colours: grass a step lighter on each terrace, sand, rock, the sea paler
-//                along the coast and deeper out; the coast inked; hills as soft contour steps; woods as
-//                clustered treetops; rivers and ponds as the sea; the player's buildings as small roofs,
-//                paths and fields in their own colours
-//   the mist     not here: the pass lays it from the mist's own field (./mist.ts), so the land is painted
-//                whole and only painted again when the land or what stands on it changes
-//   marks        home, each great light, each find seen, the far goal: drawn by the pass (chartMarks)
+//   coasts      smoothed from the square columns (a cubic B-spline of land and sea, so corners round off
+//               by about half a column and a stair of columns becomes a wavering shore, as the 3D land's
+//               outline is drawn); the smoothed value is kept in alpha so the pass inks the coast one even,
+//               wobbling line about a pixel and a half wide at any zoom
+//   the sea     the game's shallow tone along the shore with a thread of foam, deeper out; rivers and
+//               ponds the shallow tone
+//   hills       each terrace a step toward grassHigh, a soft ink line at its lip and a band of cliff
+//               earth on its south and east faces (the faces the 3D view shows)
+//   woods       treetops as the game's crowns: a round leaf blob a tree, lit from the north-west, shaded
+//               south-east, outlined in ink, a shadow on the grass
+//   buildings   a small drawn roof a building column in its building's own roof colour, eaves over the
+//               walls, the ridge across, the south slope in shade, outlined where the building ends
+//
+// Painted once whole and then only where the land or what stands on it changed (`dirtyRect`).
 
 import { keyX, keyZ } from '@/core/grid';
 import { PALETTE, RAMPS } from '@/style/palette';
 
 /** Pixels of the map a column. */
-export const MAP_SCALE = 6;
+export const MAP_SCALE = 8;
+/** Where the smoothed land (alpha / 255) is land: a little under a half, so a lone rock stays a rock. */
+export const COAST_AT = 0.42;
 
 type RGB = readonly [number, number, number];
 const hex = (h: string): RGB => {
@@ -30,27 +39,50 @@ export const COVER = { none: 0, tree: 1, roof: 2, path: 3, field: 4 } as const;
 /** Kinds drawn as a roof from above (walls, fences, docks and stairs are left to the ground). */
 const ROOFED = new Set(['house', 'tower', 'lighthouse', 'arch', 'marble', 'pillar', 'windmill', 'fountain', 'stall', 'cannon', 'flag']);
 
-/** What stands on each column (COVER), from the town's resolved kinds (cell → kind) and its floors (cell → floor kind). */
-export function coverOf(size: number, kinds: ReadonlyMap<number, string>, floors: ReadonlyMap<number, string>): Uint8Array {
-  const out = new Uint8Array(size * size);
+/** A string's hash, 0 to 2^32. */
+function strHash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * What stands on each column (COVER) and, under a roof, which of the roof colours its building has: from the
+ * town's resolved kinds (cell → kind), its floors (cell → floor kind) and which structure a cell is part of.
+ */
+export function coverOf(
+  size: number,
+  kinds: ReadonlyMap<number, string>,
+  floors: ReadonlyMap<number, string>,
+  structureAt?: ReadonlyMap<number, string | number>,
+): { cover: Uint8Array; tone: Uint8Array } {
+  const cover = new Uint8Array(size * size), tone = new Uint8Array(size * size);
   // (A roof over a tree over a path or a field: the topmost thing seen from above.)
   const rank = [0, 2, 3, 1, 1];
-  const put = (cell: number, k: number): void => {
+  const put = (cell: number, k: number): number => {
     const x = keyX(cell), z = keyZ(cell);
-    if (x < 0 || z < 0 || x >= size || z >= size) return;
+    if (x < 0 || z < 0 || x >= size || z >= size) return -1;
     const i = x + z * size;
-    if (rank[k]! >= rank[out[i]!]!) out[i] = k;
+    if (rank[k]! >= rank[cover[i]!]!) {
+      cover[i] = k;
+      return i;
+    }
+    return -1;
   };
   for (const [cell, f] of floors) put(cell, f === 'path' || f === 'plaza' ? COVER.path : COVER.field);
   for (const [cell, kind] of kinds) {
     if (kind === 'tree') put(cell, COVER.tree);
-    else if (ROOFED.has(kind)) put(cell, COVER.roof);
+    else if (ROOFED.has(kind)) {
+      const i = put(cell, COVER.roof);
+      const sid = structureAt?.get(cell);
+      if (i >= 0) tone[i] = (sid === undefined ? strHash(`${keyX(cell)},${keyZ(cell)}`) : strHash(String(sid))) % RAMPS.roof.length;
+    }
   }
-  return out;
+  return { cover, tone };
 }
 
 /** Top materials (src/core/world.ts MAT, and generator 2's river). */
-const SAND = 1, ROCK = 3, RIVER = 4;
+const SAND = 1, ROCK = 3;
 
 export interface WorldMapInput {
   size: number;
@@ -60,34 +92,8 @@ export interface WorldMapInput {
   material?: ArrayLike<number>;
   /** What stands on each column (COVER), row-major; absent: nothing. */
   cover?: ArrayLike<number>;
-}
-
-/** A mark on the map (drawn by the pass at a size in pixels): home, a great light, a find, the far goal. */
-export interface ChartMark {
-  x: number;
-  z: number;
-  kind: 'home' | 'great' | 'find' | 'goal';
-}
-export const MAX_MARKS = 24;
-
-/**
- * The marks: home (the landing's fire), each other great light, each find and the goal, at most MAX_MARKS
- * (home and the goal kept whatever else is dropped). A find shows only where it has been seen (the pass).
- */
-export function chartMarks(input: {
-  lights?: readonly { x: number; z: number; great?: boolean; id?: string }[];
-  goal?: { x: number; z: number };
-  finds?: readonly { x: number; z: number }[];
-}): ChartMark[] {
-  const out: ChartMark[] = [];
-  for (const l of input.lights ?? []) {
-    if (l.id === 'fire') out.unshift({ x: l.x + 0.5, z: l.z + 0.5, kind: 'home' });
-    else if (l.great) out.push({ x: l.x + 0.5, z: l.z + 0.5, kind: 'great' });
-  }
-  for (const f of input.finds ?? []) out.push({ x: f.x + 0.5, z: f.z + 0.5, kind: 'find' });
-  if (input.goal) out.push({ x: input.goal.x + 0.5, z: input.goal.z + 0.5, kind: 'goal' });
-  if (out.length > MAX_MARKS) return [...out.slice(0, MAX_MARKS - 1), out[out.length - 1]!];
-  return out;
+  /** Under a roof, its building's roof colour (an index into RAMPS.roof). */
+  tone?: ArrayLike<number>;
 }
 
 /** A column's hash, 0 to 1. */
@@ -125,66 +131,52 @@ const C = {
   grassHigh: hex(PALETTE.grassHigh),
   sand: hex(PALETTE.sand),
   rock: hex(PALETTE.rock),
+  cliff: hex(PALETTE.dirtDark),
   sea: hex(PALETTE.sea),
   seaDeep: hex(PALETTE.seaDeep),
   shallow: hex(PALETTE.shallow),
+  foam: hex(PALETTE.foam),
   leaf: hex(PALETTE.leaf),
   leafDark: hex(PALETTE.leafDark),
+  leafLight: hex('#b8de92'),
   path: hex(PALETTE.path),
   garden: hex(PALETTE.garden),
   roofs: RAMPS.roof.map(hex),
 };
 
-/**
- * Paints the map a few rows at a time (so it is ready before it is asked for and never costs one frame
- * much): RGBA, (size × MAP_SCALE) a side, row-major from the north-west corner, opaque.
- */
-export function chartPainter(input: WorldMapInput): { readonly out: Uint8ClampedArray; step(rows: number): boolean } {
-  const { size, height } = input;
-  const S = MAP_SCALE, W = size * S;
-  const out = new Uint8ClampedArray(W * W * 4);
-  const N = size * size;
-  const mat = input.material, cover = input.cover;
-  const land = new Float32Array(N), deep = new Float32Array(N);
-  for (let i = 0; i < N; i++) land[i] = height[i]! > 0 ? 1 : 0;
-  // How far out to sea: the land blurred wide (1 at the shore, 0 well out).
-  deep.set(land);
-  blur(deep, size, 4);
-  const col = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? -1 : x + z * size);
-  const at = (f: ArrayLike<number>, x: number, z: number, out = 0): number => {
-    const i = col(x, z);
-    return i < 0 ? out : f[i]!;
-  };
-  const sm = (t: number): number => t * t * (3 - 2 * t);
-  /** The slope of the last field smoothed (per pixel of the map), across and down. */
-  let gX = 0, gZ = 0;
-  /** A field (per column) between column middles, bilinear (a diagonal coast is a straight line, not a stair); its slope in gX, gZ. */
-  const smooth = (f: (x: number, z: number) => number, x: number, z: number): number => {
-    const fx = x - 0.5, fz = z - 0.5, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
-    const a = f(x0, z0), b = f(x0 + 1, z0), c = f(x0, z0 + 1), d = f(x0 + 1, z0 + 1);
-    const k = a - b - c + d;
-    gX = (b - a + k * tz) / S;
-    gZ = (c - a + k * tx) / S;
-    return a + (b - a) * tx + (c - a) * tz + k * tx * tz;
-  };
-  const landF = (x: number, z: number): number => at(land, x, z);
-  // (Height over the sea, the sea counted as the shore's level so contours do not crowd the coast.)
-  const hF = (x: number, z: number): number => Math.max(1, at(height, x, z, 0));
-  const coverAt = (x: number, z: number): number => (cover ? at(cover, x, z) : 0);
-  const coverF = (k: number) => (x: number, z: number): number => (coverAt(x, z) === k ? 1 : 0);
-  const pathF = coverF(COVER.path), fieldF = coverF(COVER.field);
-  // What is near each column (its own and the eight round it), so a pixel of open sea or plain grass asks
-  // for nothing it cannot have: 1 the coast, 2 a change of height, 4 a roof, 8 a path, 16 a field, 32 a tree.
-  const near = new Uint8Array(N);
-  for (let z = 0; z < size; z++) {
-    for (let x = 0; x < size; x++) {
+/** Cubic B-spline weights for t in [0, 1): the four columns round a point. */
+function bspline(t: number, w: number[]): void {
+  const t2 = t * t, t3 = t2 * t;
+  w[0] = (1 - 3 * t + 3 * t2 - t3) / 6;
+  w[1] = (4 - 6 * t2 + 3 * t3) / 6;
+  w[2] = (1 + 3 * t + 3 * t2 - 3 * t3) / 6;
+  w[3] = t3 / 6;
+}
+
+/** The world prepared once for painting (what is near each column, how deep the sea is). */
+export interface ChartWorld {
+  readonly input: WorldMapInput;
+  readonly near: Uint8Array;
+  readonly deep: Float32Array;
+}
+
+/** What is near each column (its own and the eight round it): 1 the coast, 2 a change of height, 4 a roof, 8 a path, 16 a field, 32 a tree. */
+function nearOf(input: WorldMapInput, near: Uint8Array, x0 = 0, z0 = 0, x1 = input.size, z1 = input.size): void {
+  const { size, height, cover } = input;
+  for (let z = Math.max(0, z0); z < Math.min(size, z1); z++) {
+    for (let x = Math.max(0, x0); x < Math.min(size, x1); x++) {
       let f = 0;
-      const l0 = land[x + z * size]!, h0 = height[x + z * size]!;
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const i = col(x + dx, z + dz);
-          if (i < 0) continue;
-          if (land[i] !== l0) f |= 1;
+      const l0 = height[x + z * size]! > 0, h0 = height[x + z * size]!;
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx, zz = z + dz;
+          if (xx < 0 || zz < 0 || xx >= size || zz >= size) {
+            if (l0) f |= 1;
+            continue;
+          }
+          const i = xx + zz * size;
+          if (height[i]! > 0 !== l0) f |= 1;
+          if (Math.abs(dx) > 1 || Math.abs(dz) > 1) continue;
           if (height[i] !== h0 && height[i]! > 0 && h0 > 0) f |= 2;
           const k = cover ? cover[i]! : 0;
           if (k === COVER.roof) f |= 4;
@@ -196,102 +188,207 @@ export function chartPainter(input: WorldMapInput): { readonly out: Uint8Clamped
       near[x + z * size] = f;
     }
   }
-  /** Distance (in pixels of the map) to where a smoothed field crosses `level`, from its value and its slope. */
-  const iso = (f: (x: number, z: number) => number, x: number, z: number, level: number): number => {
-    const v = smooth(f, x, z);
-    return Math.abs(v - level) / Math.max(1e-4, Math.hypot(gX, gZ));
+}
+
+/** Prepares a world for painting. `was` (the world painted before, same land) keeps its sea depth. */
+export function chartWorld(input: WorldMapInput, was?: ChartWorld | null): ChartWorld {
+  const { size, height } = input;
+  const near = new Uint8Array(size * size);
+  nearOf(input, near);
+  let deep: Float32Array;
+  if (was && was.input.size === size && was.input.height === height) deep = was.deep;
+  else {
+    deep = new Float32Array(size * size);
+    for (let i = 0; i < size * size; i++) deep[i] = height[i]! > 0 ? 1 : 0;
+    blur(deep, size, 4);
+  }
+  return { input, near, deep };
+}
+
+/** The columns (x0, z0 to x1, z1, end exclusive) where two worlds differ, with a margin for what reaches across; null if none. */
+export function dirtyRect(a: WorldMapInput, b: WorldMapInput, margin = 3): [number, number, number, number] | null {
+  if (a.size !== b.size) return [0, 0, b.size, b.size];
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const differs = (p?: ArrayLike<number>, q?: ArrayLike<number>, i = 0): boolean => (p === q ? false : (p?.[i] ?? 0) !== (q?.[i] ?? 0));
+  const all = a.height !== b.height || a.material !== b.material;
+  for (let i = 0; i < b.size * b.size; i++) {
+    if (!(differs(a.cover, b.cover, i) || differs(a.tone, b.tone, i) || (all && (differs(a.height, b.height, i) || differs(a.material, b.material, i))))) continue;
+    const x = i % b.size, z = (i - x) / b.size;
+    x0 = Math.min(x0, x);
+    z0 = Math.min(z0, z);
+    x1 = Math.max(x1, x + 1);
+    z1 = Math.max(z1, z + 1);
+  }
+  if (x0 === Infinity) return null;
+  return [Math.max(0, x0 - margin), Math.max(0, z0 - margin), Math.min(b.size, x1 + margin), Math.min(b.size, z1 + margin)];
+}
+
+/**
+ * Paints the map a few rows at a time into `out` (RGBA, (size × MAP_SCALE) a side, row-major from the
+ * north-west corner; alpha the smoothed land for the coast's ink), within `rect` (columns) or all of it.
+ * `step` returns true once done; `rows()` the pixel rows painted so far (for the texture's update ranges).
+ */
+export function chartPainter(
+  world: ChartWorld,
+  out?: Uint8ClampedArray,
+  rect?: [number, number, number, number],
+): { readonly out: Uint8ClampedArray; readonly rect: [number, number, number, number]; step(rows: number): boolean } {
+  const { input, near, deep } = world;
+  const { size, height } = input;
+  const S = MAP_SCALE, W = size * S;
+  const px = out ?? new Uint8ClampedArray(W * W * 4);
+  const r = rect ?? [0, 0, size, size];
+  const mat = input.material, cover = input.cover, tone = input.tone;
+  const land = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 0 : height[x + z * size]! > 0 ? 1 : 0);
+  const hgt = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 1 : Math.max(1, height[x + z * size]!));
+  const coverAt = (x: number, z: number): number => (cover && x >= 0 && z >= 0 && x < size && z < size ? cover[x + z * size]! : 0);
+  const wx = [0, 0, 0, 0], wz = [0, 0, 0, 0];
+  /** The land smoothed by a cubic B-spline through column middles: 0 sea, 1 land. */
+  const smoothLand = (x: number, z: number): number => {
+    const fx = x - 0.5, fz = z - 0.5, ix = Math.floor(fx), iz = Math.floor(fz);
+    bspline(fx - ix, wx);
+    bspline(fz - iz, wz);
+    let v = 0;
+    for (let j = 0; j < 4; j++) {
+      let row = 0;
+      for (let i = 0; i < 4; i++) row += wx[i]! * land(ix - 1 + i, iz - 1 + j);
+      v += wz[j]! * row;
+    }
+    return v;
   };
-  let row = 0;
+  /** Height between column middles (bilinear), and its slope (per column) in gX, gZ. */
+  let gX = 0, gZ = 0;
+  const smoothH = (x: number, z: number): number => {
+    const fx = x - 0.5, fz = z - 0.5, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
+    const a = hgt(x0, z0), b = hgt(x0 + 1, z0), c = hgt(x0, z0 + 1), d = hgt(x0 + 1, z0 + 1);
+    const k = a - b - c + d;
+    gX = b - a + k * tz;
+    gZ = c - a + k * tx;
+    return a + (b - a) * tx + (c - a) * tz + k * tx * tz;
+  };
+  const sm = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  let row = r[1] * S;
+  const end = r[3] * S;
   return {
-    out,
+    out: px,
+    rect: r,
     step(rows) {
-      const end = Math.min(W, row + rows);
-      for (let py = row; py < end; py++) {
-        for (let pxi = 0; pxi < W; pxi++) {
+      const stop = Math.min(end, row + rows);
+      for (let py = row; py < stop; py++) {
+        for (let pxi = r[0] * S; pxi < r[2] * S; pxi++) {
           const x = (pxi + 0.5) / S, z = (py + 0.5) / S;
           const cx = Math.floor(x), cz = Math.floor(z), here = cx + cz * size;
           const o = (py * W + pxi) * 4;
           const nb = near[here]!;
-          const v = nb & 1 ? smooth(landF, x, z) : land[here]!;
-          const isLand = v > 0.5;
+          const v = nb & 1 ? smoothLand(x, z) : land(cx, cz);
           let c: [number, number, number];
-          if (isLand) {
+          if (v >= COAST_AT) {
             // Terraces: each a step lighter, read at the smoothed height so they follow the contours.
-            const hs = nb & 2 ? smooth(hF, x, z) : Math.max(1, height[here]!);
-            const step = Math.max(0, Math.round(hs) - 1);
-            c = mix(C.grass, C.grassHigh, Math.min(1, step * 0.22));
+            const hs = nb & 2 ? smoothH(x, z) : hgt(cx, cz);
+            const level = Math.max(0, Math.round(hs) - 1);
+            c = mix(C.grass, C.grassHigh, Math.min(1, level * 0.24));
             const m = mat ? mat[here]! : 2;
-            if (m === SAND) c = mix(C.sand, c, 0.12);
-            else if (m === ROCK) c = mix(c, C.rock, 0.75);
-            // Hills: a soft ink line at each step.
-            if (nb & 2 && hs > 1.5) {
-              // (hs was smoothed just above: its slope is still in gX, gZ.)
-              const fl = Math.floor(hs), g = Math.max(1e-4, Math.hypot(gX, gZ));
-              const d = Math.min(Math.abs(hs - fl - 0.5), Math.abs(hs - fl + 0.5)) / g;
-              c = mix(c, C.ink, 0.28 * (1 - sm(Math.min(1, Math.max(0, d - 0.3) / 0.9))));
+            if (m === SAND) c = mix(C.sand, c, 0.1);
+            else if (m === ROCK) c = mix(c, C.rock, 0.7);
+            if (nb & 2 && hs > 1.05) {
+              // The lip of a terrace: where the height crosses a half-step. Below it, on the south and east
+              // (the slope runs up to the north or the west), a band of cliff earth; along it, a soft ink line.
+              const fl = Math.floor(hs - 0.5) + 0.5;
+              const lip = hs - fl < fl + 1 - hs ? fl : fl + 1;
+              const g = Math.max(1e-4, Math.hypot(gX, gZ));
+              const d = Math.abs(hs - lip) / g;
+              // (Higher to the west or the north: this is an east or south face.)
+              const faces = gX < -0.05 || gZ < -0.05;
+              if (hs < lip && faces && d < 0.26) c = mix(c, C.cliff, 0.85);
+              c = mix(c, C.ink, 0.4 * (1 - sm((d * S - 0.4) / 1.0)));
             }
-            // Paths and plazas, fields and gardens.
-            if (nb & 16 && smooth(fieldF, x, z) > 0.5) c = mix(C.garden, c, 0.25);
-            if (nb & 8 && smooth(pathF, x, z) > 0.5) c = mix(C.path, c, 0.1);
+            if (nb & 16) {
+              const fv = coverAt(cx, cz) === COVER.field;
+              if (fv) c = mix(c, C.garden, 0.75);
+            }
+            if (nb & 8 && coverAt(cx, cz) === COVER.path) {
+              const u = x - cx, w = z - cz;
+              const l = coverAt(cx - 1, cz) === COVER.path ? 0 : 0.18, rr = coverAt(cx + 1, cz) === COVER.path ? 1 : 0.82;
+              const t = coverAt(cx, cz - 1) === COVER.path ? 0 : 0.18, b = coverAt(cx, cz + 1) === COVER.path ? 1 : 0.82;
+              if (u > l && u < rr && w > t && w < b) c = mix(c, C.path, 0.9);
+            }
           } else {
-            // The sea: pale along the coast, deeper out; rivers and ponds (water among land) pale too.
+            // The sea: deeper out; along the shore the game's shallow tone, and a thread of foam at the edge.
             const d = deep[here]!;
-            const river = mat?.[here] === RIVER;
-            c = d > 0.45 || river ? mix(C.sea, C.shallow, 0.55) : mix(C.seaDeep, C.sea, Math.min(1, d / 0.45));
+            c = mix(C.seaDeep, C.sea, Math.min(1, d / 0.35));
+            if (nb & 1) {
+              c = mix(c, C.shallow, sm((v - 0.04) / 0.22) * 0.85);
+              c = mix(c, C.foam, sm((v - (COAST_AT - 0.07)) / 0.05) * 0.8);
+            } else if (land(cx, cz) === 0 && d > 0.5) c = mix(c, C.shallow, 0.6);
           }
-          // Woods: treetops, a disc a tree, shaded to the south-east, outlined where the wood ends.
-          let td = 9;
-          let tdx = 0, tdz = 0;
-          if (nb & 32) for (let dz = -1; dz <= 1; dz++) {
-            for (let dx = -1; dx <= 1; dx++) {
-              const tx = cx + dx, tz = cz + dz;
-              if (coverAt(tx, tz) !== COVER.tree) continue;
-              const ox = tx + 0.35 + hash(tx, tz) * 0.3, oz = tz + 0.35 + hash(tz, tx + 7) * 0.3;
-              const r = 0.52 + hash(tx + 3, tz) * 0.14;
-              const dd = Math.hypot(x - ox, z - oz) / r;
-              if (dd < td) {
-                td = dd;
-                tdx = (x - ox) / r;
-                tdz = (z - oz) / r;
+          // Woods: a crown a tree, round, lit from the north-west, shaded south-east, outlined, a shadow.
+          if (nb & 32) {
+            let td = 9, tdx = 0, tdz = 0, sd = 9;
+            for (let dz = -1; dz <= 1; dz++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                const tx = cx + dx, tz = cz + dz;
+                if (coverAt(tx, tz) !== COVER.tree) continue;
+                const ox = tx + 0.4 + hash(tx, tz) * 0.2, oz = tz + 0.4 + hash(tz, tx + 7) * 0.2;
+                const rad = 0.5 + hash(tx + 3, tz) * 0.12;
+                const dd = Math.hypot(x - ox, z - oz) / rad;
+                if (dd < td) {
+                  td = dd;
+                  tdx = (x - ox) / rad;
+                  tdz = (z - oz) / rad;
+                }
+                sd = Math.min(sd, Math.hypot(x - ox - 0.18, z - oz - 0.2) / rad);
               }
             }
-          }
-          if (td < 1) {
-            const shade = Math.max(0, (tdx + tdz) * 0.7);
-            c = mix(C.leaf, C.leafDark, Math.min(1, 0.25 + shade * 0.8));
-          }
-          if (td < 1 && td > 1 - 1.2 / (S * 0.6)) c = mix(c, C.ink, 0.55);
-          // Buildings: small roofs, outlined in ink where the block of them ends, the south half shaded.
-          // Buildings: a small pitched roof a column (seen from above: the ridge across, the south slope in
-          // shade), joined to the next where a building goes on, outlined in ink where it ends.
-          if (nb & 4 && coverAt(cx, cz) === COVER.roof) {
-            const u = x - cx, w = z - cz, m = 0.1;
-            const roofAt = (dx: number, dz: number): boolean => coverAt(cx + dx, cz + dz) === COVER.roof;
-            const l = roofAt(-1, 0) ? -1 : m, r = roofAt(1, 0) ? 2 : 1 - m, t = roofAt(0, -1) ? -1 : m, b = roofAt(0, 1) ? 2 : 1 - m;
-            const d = Math.min(u - l, r - u, w - t, b - w) * S;
-            if (d > 0) {
-              c = mix(C.roofs[Math.floor(hash(cx, cz) * C.roofs.length) % C.roofs.length]!, C.ink, w > 0.5 ? 0.18 : 0);
-              if (Math.abs(w - 0.5) * S < 0.45) c = mix(c, C.ink, 0.4);
-              if (d < 1.1) c = mix(c, C.ink, 0.85);
+            if (td >= 1 && sd < 1 && v >= COAST_AT) c = mix(c, C.ink, 0.16);
+            if (td < 1) {
+              const lightness = -(tdx + tdz) * 0.7;
+              c = lightness > 0.25 ? mix(C.leaf, C.leafLight, Math.min(1, (lightness - 0.25) * 1.6)) : mix(C.leaf, C.leafDark, Math.min(1, (0.25 - lightness) * 0.9));
+              if (td > 1 - 1.1 / (S * 0.55)) c = mix(c, C.ink, 0.7);
             }
           }
-          // The coast, inked: an even line about a pixel and a half wide.
-          if (nb & 1 && iso(landF, x, z, 0.5) < 0.75) c = mix(c, C.ink, 0.7);
-          out[o] = c[0];
-          out[o + 1] = c[1];
-          out[o + 2] = c[2];
-          out[o + 3] = 255;
+          // Buildings: a small pitched roof a building column, in its building's colour, joined to the next
+          // column of the same building, eaves a little over the walls, outlined in ink where it ends.
+          if (nb & 4) {
+            const roofAt = (dx: number, dz: number): boolean => coverAt(cx + dx, cz + dz) === COVER.roof;
+            // (The eaves: a pixel or so past the column, so a one-column house reads as a roof, not a dot.)
+            let best = -9, bx = 0, bz = 0;
+            for (let dz = -1; dz <= 1; dz++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                if (!roofAt(dx, dz)) continue;
+                const kx = cx + dx, kz = cz + dz, e = 0.14;
+                const l = roofAt(dx - 1, dz) ? kx - 1 : kx - e, rr = roofAt(dx + 1, dz) ? kx + 2 : kx + 1 + e;
+                const t = roofAt(dx, dz - 1) ? kz - 1 : kz - e, b = roofAt(dx, dz + 1) ? kz + 2 : kz + 1 + e;
+                const d = Math.min(x - l, rr - x, z - t, b - z);
+                if (d > best) {
+                  best = d;
+                  bx = kx;
+                  bz = kz;
+                }
+              }
+            }
+            if (best > 0) {
+              const ti = tone ? tone[bx + bz * size]! : Math.floor(hash(bx, bz) * C.roofs.length);
+              const w = z - bz;
+              c = mix(C.roofs[ti % C.roofs.length]!, C.ink, w > 0.5 ? 0.2 : 0);
+              if (Math.abs(w - 0.5) * S < 0.55) c = mix(c, C.ink, 0.45);
+              if (best * S < 1.1) c = mix(c, C.ink, 0.85);
+            }
+          }
+          px[o] = c[0];
+          px[o + 1] = c[1];
+          px[o + 2] = c[2];
+          px[o + 3] = Math.round(Math.min(1, Math.max(0, v)) * 255);
         }
       }
-      row = end;
-      return row >= W;
+      row = stop;
+      return row >= end;
     },
   };
 }
 
 /** The map as RGBA bytes, (size × MAP_SCALE) a side, row-major from the north-west corner, all at once. */
 export function worldMapPixels(input: WorldMapInput): Uint8ClampedArray {
-  const p = chartPainter(input);
+  const p = chartPainter(chartWorld(input));
   p.step(input.size * MAP_SCALE);
   return p.out;
 }

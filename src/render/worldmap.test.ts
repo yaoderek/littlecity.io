@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
-import { chartMarks, chartPainter, COVER, coverOf, MAP_SCALE, worldMapPixels } from './worldmap';
+import { chartPainter, chartWorld, COAST_AT, COVER, coverOf, dirtyRect, MAP_SCALE, worldMapPixels } from './worldmap';
 
 describe('the map of the one world', () => {
   // A 64 world: an island round (20, 32) two high with a hill three higher, a river across it, a wood, a
@@ -30,8 +30,10 @@ describe('the map of the one world', () => {
     return [px[o]!, px[o + 1]!, px[o + 2]!];
   };
 
-  test('the whole world is painted, opaque: the mist is laid by the pass', () => {
-    for (let o = 3; o < px.length; o += 4 * 97) expect(px[o]).toBe(255);
+  test('alpha holds the smoothed land (for the coast\'s ink): all land well inside, none well out to sea', () => {
+    const a = (x: number, z: number): number => px[(Math.floor(z * MAP_SCALE) * W + Math.floor(x * MAP_SCALE)) * 4 + 3]!;
+    expect(a(21.5, 36.5)).toBe(255);
+    expect(a(3.5, 3.5)).toBe(0);
   });
 
   test('land is green, the sea blue and deeper away from the coast', () => {
@@ -66,11 +68,37 @@ describe('the map of the one world', () => {
   });
 
   test('painted a few rows at a time, the map is the same as painted at once', () => {
-    const p = chartPainter({ size, height, material, cover });
+    const p = chartPainter(chartWorld({ size, height, material, cover }));
     let frames = 0;
     while (!p.step(16)) frames++;
     expect(frames).toBe(W / 16 - 1);
     expect(p.out).toEqual(px);
+  });
+
+  test('a change is painted again only round where it is, and comes out as a whole repaint would', () => {
+    const a = { size, height, material, cover };
+    const cover2 = cover.slice();
+    cover2[40 + 30 * size] = COVER.roof;
+    const b = { size, height, material, cover: cover2 };
+    const r = dirtyRect(a, b)!;
+    expect(r).toEqual([37, 27, 44, 34]);
+    expect(dirtyRect(a, { ...a, cover: cover.slice() })).toBeNull();
+    const out = new Uint8ClampedArray(px);
+    const p = chartPainter(chartWorld(b), out, r);
+    while (!p.step(64));
+    expect(out).toEqual(worldMapPixels(b));
+  });
+
+  test('the coast is smoothed off the square columns: a corner is rounded, a stair is no stair', () => {
+    // Alpha holds the smoothed land: at a square corner of land (the island's top-right is round, but any
+    // convex corner), the pixel at the very corner is sea.
+    const h = new Uint8Array(size * size);
+    for (let z = 20; z < 40; z++) for (let x = 20; x < 40; x++) h[x + z * size] = 1;
+    const q = worldMapPixels({ size, height: h });
+    const a = (x: number, z: number): number => q[(Math.floor(z * MAP_SCALE) * W + Math.floor(x * MAP_SCALE)) * 4 + 3]! / 255;
+    expect(a(30, 20.2)).toBeGreaterThan(COAST_AT);
+    expect(a(20.1, 20.1)).toBeLessThan(COAST_AT);
+    expect(a(30, 19.6)).toBeLessThan(COAST_AT);
   });
 
   test('what stands on a column: a roof over a tree over a path', () => {
@@ -84,20 +112,11 @@ describe('the map of the one world', () => {
       [key(5, 1, 5), 'path'],
       [key(7, 1, 7), 'field'],
     ]);
-    const c = coverOf(16, kinds, floors);
+    const { cover: c, tone } = coverOf(16, kinds, floors, new Map([[key(3, 2, 4), 'house@1']]));
     expect(c[3 + 4 * 16]).toBe(COVER.roof);
     expect(c[5 + 5 * 16]).toBe(COVER.tree);
     expect(c[6 + 6 * 16]).toBe(COVER.none);
     expect(c[7 + 7 * 16]).toBe(COVER.field);
-  });
-
-  test('home, each great light, each find and the goal are marked; small lights are not', () => {
-    const marks = chartMarks({
-      lights: [{ x: 30, z: 30, great: false, id: 'house@1' }, { x: 40, z: 10, great: true, id: 'lh@2' }, { x: 20, z: 32, great: true, id: 'fire' }],
-      finds: [{ x: 5, z: 6 }],
-      goal: { x: 60, z: 60 },
-    });
-    expect(marks.map((m) => m.kind)).toEqual(['home', 'great', 'find', 'goal']);
-    expect(marks[0]).toMatchObject({ x: 20.5, z: 32.5 });
+    expect(tone[3 + 4 * 16]).toBeLessThan(5);
   });
 });
