@@ -52,7 +52,7 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
-import { bootLights, runLights, startLightsJobs, type LightsRun } from './lights';
+import { bootLights, runLights, skyFor, startLightsJobs, type LightsRun, type SkyAsk } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
@@ -289,6 +289,17 @@ const game = createGame(tiered(start), {
 });
 
 gameNow = game;
+
+// Empire: chapter 1's sky follows the Empire (src/app/lights.ts skyFor): dusk until the first house, night
+// through the first night, then a glide to dawn, after which the day runs on its own.
+let skyWas: SkyAsk | null = null;
+function followSky(e: { readonly night: number }): void {
+  const want = skyFor(e, skyWas, signals.time.part);
+  if (want === skyWas) return;
+  skyWas = want;
+  if (want === 'run') signals.hold('run');
+  else signals.glideTime(want);
+}
 
 // ── Jobs owner (Stage 1, marked) ──
 // The jobs (src/empire/jobs: the frame, fishing from the rocks and a pier, felling, the hand buttons, the
@@ -814,6 +825,7 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null;
   // Empire's clock, before life.
   lightsRun?.frame(real);
+  if (lightsRun) followSky(lightsRun.empire);
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);

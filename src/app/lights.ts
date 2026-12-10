@@ -236,6 +236,20 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   };
 }
 
+/**
+ * Chapter 1's sky (design 4: "landfall at dusk; a house and a fire; night passes"): dusk is held until the
+ * first house stands, night is held through the Empire's first night (the town lights the fire as it
+ * falls), then the sky glides on to dawn and, once there, the day runs on its own. An empire opened past
+ * its first night runs as ever. `was`: what was asked last (null at first); `part`: the sky's part now.
+ */
+export function skyFor(e: { readonly night: number }, was: SkyAsk | null, part: string): SkyAsk {
+  if (e.night <= 0) return 'dusk';
+  if (e.night < 1) return 'night';
+  if (was === 'night' || (was === 'dawn' && part !== 'dawn')) return 'dawn';
+  return 'run';
+}
+export type SkyAsk = 'dusk' | 'night' | 'dawn' | 'run';
+
 // ── Jobs owner (Stage 1): the mini-games over the empire being played ───────────────────────────────
 /**
  * Fishing from the rocks and a pier, and felling any tree in the light (src/empire/jobs), with their hand

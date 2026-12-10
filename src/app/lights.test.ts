@@ -5,7 +5,7 @@ import { setMapSize } from '@/core/grid';
 import { resolveShape } from '@/resolve/index';
 import { RECORD_VERSION } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
-import { bootLights, runLights, type Shelf } from './lights';
+import { bootLights, runLights, skyFor, type Shelf } from './lights';
 
 afterAll(() => {
   setBuildGate(null);
@@ -67,5 +67,17 @@ describe('the Empire shell', () => {
     await settle();
     expect(first.takenOver).toBe(true);
     expect(told.length).toBe(1);
+  });
+});
+
+describe("chapter 1's sky", () => {
+  test('dusk until the first house, night through the first night, a glide to dawn, then the day runs', () => {
+    expect(skyFor({ night: 0 }, null, 'dusk')).toBe('dusk');
+    expect(skyFor({ night: 0.4 }, 'dusk', 'dusk')).toBe('night');
+    expect(skyFor({ night: 1 }, 'night', 'night')).toBe('dawn');
+    expect(skyFor({ night: 1 }, 'dawn', 'night')).toBe('dawn');
+    expect(skyFor({ night: 1 }, 'dawn', 'dawn')).toBe('run');
+    // An empire opened past its first night runs as ever.
+    expect(skyFor({ night: 1 }, null, 'day')).toBe('run');
   });
 });

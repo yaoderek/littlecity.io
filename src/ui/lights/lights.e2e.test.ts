@@ -1,6 +1,6 @@
 // Empire on the one world, in a real browser (design 4, 7.1, 13; CONTRACTS Stage 1): a new empire opens at
-// dusk with the goal in the count's place, no welcome card and no tutorial hand, a House in hand and 8
-// Blocks; a real click (a tap on a phone) on the lit land places the first house and spends its block.
+// dusk with the goal in the count's place, no welcome card and no tutorial hand, a House in hand and the
+// wreck's 6 Blocks (src/empire/lights/tuning.ts WRECK_BLOCKS); a real click (a tap on a phone) on the lit land places the first house and spends its block.
 
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -48,7 +48,7 @@ describe('Empire on the one world: the opening', () => {
       // The opening: the goal where the count will be, nothing of Free build's start.
       const start = await lights(page);
       expect(start.goal).toBeTruthy();
-      expect(start.blocks).toBe('8');
+      expect(start.blocks).toBe('6');
       expect(await page.isVisible('[data-ui="goal-line"]')).toBe(true);
       expect(await page.isVisible('[data-ui="count"]')).toBe(false);
       expect(await page.evaluate('window.__lc.ui.debug().item')).toBe('house');
@@ -69,8 +69,8 @@ describe('Empire on the one world: the opening', () => {
       else await page.mouse.click(spot![0], spot![1]);
       await page.evaluate(frames(10));
       expect(await houses()).toBe(before + 1);
-      expect((await lights(page)).blocks).toBe('7');
-      expect(await page.textContent('[data-ui="blocks"]')).toBe('7');
+      expect((await lights(page)).blocks).toBe('5');
+      expect(await page.textContent('[data-ui="blocks"]')).toBe('5');
       expect(errors).toEqual([]);
     });
   }
