@@ -52,6 +52,7 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
+import { startBarracksBubble, type BarracksBubble } from './barracks-dev';
 import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
@@ -339,6 +340,8 @@ let jobs: EmpireJobs | null = null;
 let flagMoment: FlagMoment | null = null;
 /** Defence owner: the gun job's bubbles and the raids' dev handle (null outside Empire). */
 let defence: LightsDefence | null = null;
+/** Pieces (Stage 5a): the barracks' bubble (`window.__lc.barracks.train()`). */
+let barracksBubble: BarracksBubble | null = null;
 function syncJobs(): void {
   if (jobs || !lightsBoot || !lightsRun || !ui) return;
   // The real Empire pays; the jobs' own state (felled trees regrowing) is kept beside it in what is saved
@@ -364,6 +367,8 @@ function syncJobs(): void {
   jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
   // Defence owner: manning a gun in a raid (src/app/lights.ts, startLightsDefence).
   defence = startLightsDefence({ view, jobs, parent: ui.el, hud: ui.hud });
+  // Pieces (Stage 5a, marked): the barracks' plain bubble and dev handle, until the Interface owner's menu.
+  barracksBubble = startBarracksBubble({ view, parent: ui.el, empire: () => run.empire, hidden: () => ui?.hud.hidden === true || jobs?.frame.active != null });
   // ── Voyage owner (Stage 2, marked): the boat, the helm, the bubbles and the finds' names (src/life/lights/sea) ──
   const boot = lightsBoot;
   const hud = ui.hud;
@@ -1095,6 +1100,7 @@ function frame(now: number): void {
   // Battle (Stage 5a, marked): the expedition and the home waters' fight on real time.
   battle?.frame(Math.min(0.1, real));
   defence?.frame();
+  barracksBubble?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -1216,6 +1222,10 @@ window.__lc = {
   /** Defence owner: `raid()` plays a raid as the rules would, `man(cell)` takes a gun, `mendQuote(cell)` (src/app/lights.ts). */
   get defence() {
     return defence;
+  },
+  /** Pieces (Stage 5a): `barracks.train()` trains a squad at the first barracks that can; `barracks.state()`. */
+  get barracks() {
+    return barracksBubble;
   },
   /** Voyage (Stage 2): the boat, the helm (`sea.takeHelm()`), for tests and pictures. */
   get sea() {

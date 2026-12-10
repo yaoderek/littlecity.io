@@ -21,7 +21,7 @@
 /** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
 export const SEEN_SOFT = 2;
 /** How much of the mist still lies over explored ground, by day and at night (unexplored is 1). */
-export const VEIL_DAY = 0.22;
+export const VEIL_DAY = 0.32;
 /**
  * How much cloud lies over explored open water (Derek, 2026-12-09: "ships still don't part the fog at all"):
  * none to speak of. The veil tells the player's land from land that is not theirs; water needs no telling, so
@@ -306,8 +306,8 @@ export function mistCoverOf(seen: number, edge: number, night: number, drift = 0
   const s = sm(0.1, 0.9, seen + drift * Math.min(1, seen * 5));
   const veil = VEIL_DAY + (VEIL_NIGHT - VEIL_DAY) * night;
   const cover = 1 + (veil + (VEIL_WATER - veil) * water - 1) * s;
-  const lip = sm(0.1, 0.5, edge) * (1 - sm(1.0, 1.9, edge)) * (1 - 0.75 * water);
-  return cover + (Math.max(cover, 0.55) - cover) * lip;
+  void edge;
+  return cover;
 }
 
 /** Three passes of a box blur of radius `r` over a w × h field, in place (the edge column stands for past it). */
@@ -569,8 +569,9 @@ float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   // (Fog thickens the veil, over land and water.)
   float veil = mix(mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), ${VEIL_WATER.toFixed(2)}, water) + 0.22 * uMistSky.z;
   float cover = mix(1.0, veil, s);
-  float lip = smoothstep(0.1, 0.5, gMistEdge) * (1.0 - smoothstep(1.0, 1.9, gMistEdge)) * (1.0 - 0.75 * water);
-  return mix(cover, max(cover, 0.55), lip);
+  // (No denser lip at the border any more, art-3 fix 15: it read as a pale ring lying on the player's grass.
+  // The border is where full colour meets the veil, the cloud's rim along it.)
+  return cover;
 }
 // The mist's colour (Derek, 2026-12-09: cosy, "MORE cast"; Sky's clouds): warm luminous cloud, its colours
 // following the day (render/cloud.ts, uCloud*): billows from their shaded undersides to their sunlit tops

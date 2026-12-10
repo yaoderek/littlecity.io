@@ -13,7 +13,7 @@
 // The clear set is always exactly the union of the discs of the lights that are on: it does not depend on
 // the order lights came and went, so a lost light restored restores exactly the land it lit.
 
-import { edgeCells, keyX, keyZ, NO_CELL, type CellKey } from '@/core/grid';
+import { columnIndex, edgeCells, inColumnBounds, keyX, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { KINDS, isFloorKind } from '@/core/kinds';
 import type { Role } from '@/core/vocab';
 import { phrase } from '@/core/phrase';
@@ -43,6 +43,12 @@ export const greatLighthouseReach = (size: number): number => 0.6 * size;
  * light"). Its town is built within it (src/world/big/towns.ts holds the two equal).
  */
 export const TOWN_REACH = 12;
+/**
+ * Stage 5a (Pieces): a bridge square's own light. Every square of a bridge (an Arch, or Path or Plaza, over
+ * water) is a small light of this reach, tethered as a house's is: a span lights its own way across, the next
+ * square can always be laid, and it lights a little of the far shore (the first house there lights more).
+ */
+export const BRIDGE_REACH = 3;
 /** The boat sees this far. */
 export const BOAT_SIGHT = 14;
 /** Clear land lets the player see this far into the mist. */
@@ -412,7 +418,32 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
     if (lighthouse) out.push({ id: `lh:${s.id}`, x, z, great: true, reach: LIGHTHOUSE_REACH, ...(ruined.has(s.id) ? { asleep: true } : {}) });
     else if (!ruined.has(s.id)) out.push({ id: `s:${s.id}`, x, z, great: false, reach: SMALL_REACH });
   }
+  for (const [x, z] of bridgeColumns(world, shape)) if (!(towns.length && theirs(x, z))) out.push({ id: `br:${x},${z}`, x, z, great: false, reach: BRIDGE_REACH });
   return out;
+}
+
+/**
+ * Stage 5a (Pieces): the columns of the town's bridges, as the rules count them (src/empire/lights/empire.ts,
+ * `setWater`): an Arch standing over water (the base game's bridge, R-A01), or Path or Plaza laid over water (on
+ * an arch's deck or a pier), on a column whose ground is the sea (the terrain as the plans have it, so land
+ * raised or lowered counts as it now is). An arch half-destroyed or worse carries nothing. Ascending x | z << 10.
+ */
+export function bridgeColumns(world: World, shape: ShapePlan): [number, number][] {
+  const t = shape.terrain;
+  if (!t) return [];
+  const water = (x: number, z: number): boolean => inColumnBounds(x, z) && t.height[columnIndex(x, z)] === 0;
+  const cols = new Map<number, [number, number]>();
+  for (const [c, b] of world.blocks) {
+    if (b.kind !== 'arch' || (b.ruin && ruinStage(b.ruin) >= 2)) continue;
+    const x = keyX(c), z = keyZ(c);
+    if (water(x, z)) cols.set(x | (z << 10), [x, z]);
+  }
+  for (const [c, f] of world.floors) {
+    if (f !== 'path' && f !== 'plaza') continue;
+    const x = keyX(c), z = keyZ(c);
+    if (water(x, z)) cols.set(x | (z << 10), [x, z]);
+  }
+  return [...cols.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]);
 }
 
 /**
@@ -492,4 +523,14 @@ export function mayBuild(mask: LightMask, edit: Edit): EditResult {
 /** Towns (Stage 3): a survivor town's own light (theirs: see `Light.town`). */
 export function townLight(t: { id: string; x: number; z: number }): Light {
   return { id: `town:${t.id}`, x: t.x, z: t.z, great: true, reach: TOWN_REACH, town: t.id };
+}
+
+/**
+ * Stage 5a (Pieces): a survivor town's light once the town has joined the player (the rules' `joined`): the same
+ * light, its `town` flag dropped, so its clearing is the player's land and it tethers the player's small lights.
+ */
+export function allyLight(l: Light, joined: boolean): Light {
+  if (!joined || l.town === undefined) return l;
+  const { town: _town, ...rest } = l;
+  return rest;
 }
