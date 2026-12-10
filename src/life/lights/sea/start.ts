@@ -34,6 +34,7 @@ import { drawnBoat, repairing, rowerOut, torchAt } from './boat.system';
 import { findsOn, findTop, tapBubble } from '../finds/finds.system';
 import { tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
+import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { useSea, type SeaShow, type WreckPose } from './show';
 import './sea.css';
 
@@ -143,33 +144,8 @@ export function startSea(host: SeaHost): Sea {
   };
 
   // ── at the helm: clicks act, E does the nearest thing in reach ──
-  /** The ray through a point of the canvas from a perspective eye (the helm draws through one, not the orbit camera). */
-  const eyeBasis = (eye: EyePose): { f: number[]; r: number[]; u: number[]; th: number; tv: number } => {
-    const y = (eye.yaw * Math.PI) / 180, p = (eye.pitch * Math.PI) / 180;
-    const f = [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
-    const r = [Math.cos(y), 0, -Math.sin(y)];
-    const u = [r[1]! * f[2]! - r[2]! * f[1]!, r[2]! * f[0]! - r[0]! * f[2]!, r[0]! * f[1]! - r[1]! * f[0]!];
-    const tv = Math.tan((eye.fov * Math.PI) / 360);
-    const aspect = view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight);
-    return { f, r, u, tv, th: tv * aspect };
-  };
-  const eyeRay = (x: number, y: number, eye: EyePose): Ray => {
-    const b = eyeBasis(eye);
-    const nx = (2 * x) / Math.max(1, view.canvas.clientWidth) - 1, ny = 1 - (2 * y) / Math.max(1, view.canvas.clientHeight);
-    const d = [0, 1, 2].map((i) => b.f[i]! + b.r[i]! * nx * b.th + b.u[i]! * ny * b.tv);
-    const l = Math.hypot(d[0]!, d[1]!, d[2]!);
-    return { origin: [eye.eye[0], eye.eye[1], eye.eye[2]], dir: [d[0]! / l, d[1]! / l, d[2]! / l] };
-  };
-  /** A world point on the canvas as seen through a perspective eye (CSS pixels), or null behind it. */
-  const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => {
-    const b = eyeBasis(eye);
-    const d = [p.x - eye.eye[0], p.y - eye.eye[1], p.z - eye.eye[2]];
-    const z = d[0]! * b.f[0]! + d[1]! * b.f[1]! + d[2]! * b.f[2]!;
-    if (z <= 0.1) return null;
-    const x = (d[0]! * b.r[0]! + d[1]! * b.r[1]! + d[2]! * b.r[2]!) / (z * b.th);
-    const y = (d[0]! * b.u[0]! + d[1]! * b.u[1]! + d[2]! * b.u[2]!) / (z * b.tv);
-    return [((x + 1) / 2) * view.canvas.clientWidth, ((1 - y) / 2) * view.canvas.clientHeight];
-  };
+  const W = (): number => view.canvas.clientWidth, H = (): number => view.canvas.clientHeight;
+  const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => projectEye(eye, [p.x, p.y, p.z], W(), H());
   /**
    * The thing in reach to do now: the dead beacon's relight, or a find's own pill (the Finds owner's: a wreck's
    * salvage, the bottle, a lit ruin's mend), as the town's view would offer it.
@@ -201,7 +177,19 @@ export function startSea(host: SeaHost): Sea {
     void point;
   };
   const helmClick = (x: number, y: number, eye: EyePose): void => {
-    // The action's own pill, if the click is on it (it is drawn over the helm's view).
+    // A pill or a button of the interface's under the point (the finds' salvage and mend pills, a card's
+    // buttons): it is under the job's layer, so it is clicked here.
+    const r = view.canvas.getBoundingClientRect();
+    for (const el of document.elementsFromPoint(r.left + x, r.top + y)) {
+      if (el.closest('.lc-job')) continue;
+      const b = el.closest('button');
+      if (b && !b.closest('[data-ui="sea"]')) {
+        b.click();
+        return;
+      }
+      if (el === view.canvas) break;
+    }
+    // The relight pill, if the click is on it.
     const a = actionNow();
     if (a) {
       const s = eyeToScreen(a.at, eye);
@@ -210,7 +198,7 @@ export function startSea(host: SeaHost): Sea {
         return;
       }
     }
-    const ray = eyeRay(x, y, eye);
+    const ray: Ray = eyeRay(eye, x, y, W(), H());
     if (townTap(view.stage, ray)) return;
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
     const k = d[1]! < -1e-4 ? (0.5 * CELL_H - o[1]!) / d[1]! : -1;
@@ -300,6 +288,9 @@ export function startSea(host: SeaHost): Sea {
   // At the helm, the thing in reach: one pill over it, pulsing once as it comes in reach.
   const actB = bubble('sea-act', HAND_SVG, () => void doAction(actionNow()));
   let actWas: string | null = null;
+  const ring = document.createElement('div');
+  ring.className = 'lc-sea-ring';
+  layer.appendChild(ring);
   const fill = (b: Bubble, text: string | null): void => {
     const k = `${b.key}|${text ?? ''}`;
     if (b.el.dataset.k === k) return;
@@ -386,7 +377,20 @@ export function startSea(host: SeaHost): Sea {
       // The helm's pill: over the find, as the helm's eye sees it.
       const eye = view.getEyeCamera();
       const act = host.jobs.frame.active === 'helm' && eye ? actionNow() : null;
-      if (act && eye) {
+      // (A wreck's, the bottle's and a ruin's pills are the Finds owner's, drawn through the helm's eye too:
+      // here only the relight's pill, and for the others a ring that pulses once as they come in reach.)
+      if (act && eye && act.kind === 'bubble') {
+        actB.el.hidden = true;
+        if (actWas !== act.id) {
+          const sp = eyeToScreen(act.at, eye);
+          if (sp) {
+            ring.style.transform = `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)`;
+            ring.classList.remove('lc-sea-ring-on');
+            void ring.offsetWidth;
+            ring.classList.add('lc-sea-ring-on');
+          }
+        }
+      } else if (act && eye) {
         fill(actB, act.label);
         const sp = eyeToScreen(act.at, eye);
         if (sp) {
