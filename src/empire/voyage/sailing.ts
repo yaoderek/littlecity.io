@@ -4,7 +4,7 @@
 //   steer      −1 to 1 (A/D, a drag, the stick): she turns, quicker the faster she goes, never not at all,
 //              so a becalmed boat can still be pointed away from a shore
 //   sail       three settings, furled, half, full: speed = top × setting × (0.4 + 0.6 × how far downwind she
-//              points): running before the wind 1.8 columns a second, across it 1.3, into it 0.7. The wind is
+//              points): running before the wind 1.6 columns a second, across it 1.1, into it 0.65. The wind is
 //              shown (a pennant, streaks on the water: ./boat.system.ts), so the course is a choice. No
 //              tacking rule, no capsizing
 //   way        she gathers way and loses it over a couple of seconds, not at once
@@ -23,7 +23,7 @@ export const SAIL_SET: readonly number[] = [0, 0.5, 1];
 
 export const HELM = {
   /** Columns a second at full sail dead before the wind. A first voyage to the beacon is 80 to 130 columns. */
-  top: 1.8,
+  top: 1.6,
   /** Degrees a second at full way, and the least turn, when barely moving. */
   turn: 34,
   minTurn: 20,
@@ -172,6 +172,25 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     if (hullFits(solid, bxp, bzp, boat.heading)) {
       boat.x = bxp;
       boat.z = bzp;
+    } else {
+      // Wedged (bow and stern both against something): she is eased off whichever way lets her turn (stern
+      // first, a little further each try), so she can never be pinned for good.
+      let freed = false;
+      for (const step of [0.04, 0.1, 0.2, 0.35]) {
+        for (let k = 0; k < 16 && !freed; k++) {
+          const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const px = boat.x + (bx * ca - bz * sa) * step, pz = boat.z + (bz * ca + bx * sa) * step;
+          if (hullFits(solid, px, pz, turned)) {
+            // Eased there over a few frames, not jumped.
+            boat.x += (px - boat.x) * Math.min(1, dt * 6);
+            boat.z += (pz - boat.z) * Math.min(1, dt * 6);
+            if (hullFits(solid, boat.x, boat.z, turned)) boat.heading = turned;
+            freed = true;
+          }
+        }
+        if (freed) break;
+      }
     }
   }
   // Land ahead caps her speed at what she can still stop in, at her brake, a little off it.

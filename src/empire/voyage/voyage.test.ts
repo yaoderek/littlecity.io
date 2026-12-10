@@ -177,9 +177,9 @@ describe('the boat', () => {
     const run = targetSpeed({ x: 0, z: 0, heading: 270, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
     const reach = targetSpeed({ x: 0, z: 0, heading: 0, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
     const beat = targetSpeed({ x: 0, z: 0, heading: 90, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
-    expect(run).toBeCloseTo(1.8, 1);
-    expect(reach).toBeCloseTo(1.26, 1);
-    expect(beat).toBeCloseTo(0.72, 1);
+    expect(run).toBeCloseTo(1.6, 1);
+    expect(reach).toBeCloseTo(1.12, 1);
+    expect(beat).toBeCloseTo(0.64, 1);
   });
 
   test('she cannot pass through land, docks or the world’s last columns', () => {
