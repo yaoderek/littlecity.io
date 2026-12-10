@@ -48,8 +48,8 @@ import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
 import { rigOf, type ShipKind } from '@/parts/actors/ships/rig';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
-import { findBerths, hullSize, planningField, SEA_MARGIN, type Berth } from '@/rules/life/berths.fact';
-import { hullClear, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
+import { findBerths, hullSize, planningField, planningMask, SEA_MARGIN, type Berth } from '@/rules/life/berths.fact';
+import { hullClear, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, sameBytes, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
 import { RAMPS } from '@/style/palette';
 import { PORT } from '@/style/port';
 import { SHIPS } from '@/style/ships';
@@ -379,6 +379,9 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
   let shape: ShapePlan | null = null;
   let opened = false;
   const fields = new Map<string, SeaField>();
+  /** The sea the ships were last checked against (planningField with no berth's own water left open), and the berths. */
+  let lastSea: Uint8Array | null = null;
+  let lastBerths = '';
   const news = newsOf(stage);
   let small: { x: number; z: number }[] = [];
   /** Seconds since the night ended (0 at dusk and night). */
@@ -1144,8 +1147,19 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     sync(nextShape, _dressing, calls) {
       const changed = nextShape !== shape;
       shape = nextShape;
-      if (changed) fields.clear();
       const berths = findBerths(nextShape.facts);
+      // (Perf, Lights: what a ship plans and checks against is the sea's obstacles, the small boats' moorings
+      // and the berths. A house placed ashore changes none of them: the fields stand, and the ships are not
+      // checked again. On a 256 world that check cost about 5 ms an edit.)
+      let seaSame = false;
+      if (changed) {
+        const sea = planningMask(nextShape.facts, null);
+        const berthKey = berths.map((b) => `${b.key}/${b.cells}/${b.level}/${b.port ?? ''}`).join(';');
+        seaSame = lastSea !== null && berthKey === lastBerths && sameBytes(lastSea, sea);
+        lastSea = sea;
+        lastBerths = berthKey;
+        if (!seaSame) fields.clear();
+      }
       const seen = new Set<string>();
       for (const c of calls) {
         const p = c.call.params ?? {};
@@ -1237,6 +1251,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       }
       if (!changed) return;
       checkPiles(nextShape);
+      if (seaSame) return;
       // ── the town changed: check every ship under it ──
       for (const ship of ships) {
         if (ship.phase === 'idle' || !ship.body) continue;

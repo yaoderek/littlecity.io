@@ -65,11 +65,26 @@ export function obstacleColumns(terrain: Terrain, kinds: ReadonlyMap<CellKey, Ki
 const recent: { hash: number; key: Uint8Array; field: SeaField }[] = [];
 const RECENT = 4;
 
+/** Two masks hold the same bytes (four at a time where both are aligned to it). */
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let i = 0;
+  if (a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
+    const n = a.length >> 2;
+    const wa = new Uint32Array(a.buffer, a.byteOffset, n), wb = new Uint32Array(b.buffer, b.byteOffset, n);
+    for (let k = 0; k < n; k++) if (wa[k] !== wb[k]) return false;
+    i = n << 2;
+  }
+  for (; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /** The field for a mask, worked out once per shape of shore: nearly every resolve asks again with the same columns. */
 export function seaField(blocked: Uint8Array): SeaField {
   let hash = 2166136261;
   for (let i = 0; i < blocked.length; i++) hash = Math.imul(hash ^ blocked[i]!, 16777619);
-  const at = recent.findIndex((r) => r.hash === hash && r.key.length === blocked.length && r.key.every((b, i) => b === blocked[i]));
+  // (Perf, Lights: compared four bytes at a time, without a call per byte: a 256 world's mask is 65,536.)
+  const at = recent.findIndex((r) => r.hash === hash && sameBytes(r.key, blocked));
   if (at >= 0) {
     const [hit] = recent.splice(at, 1);
     recent.unshift(hit!);

@@ -266,6 +266,11 @@ function berthsOf(f: Facts): Berth[] {
  * may use (L17), except the berth's own (they keep out of it).
  */
 export function planningField(f: Facts, berth: Berth | null, extra: Iterable<number> = []): SeaField {
+  return seaField(planningMask(f, berth, extra));
+}
+
+/** The obstacle columns of planningField (1 = blocked), without the field worked out from them. */
+export function planningMask(f: Facts, berth: Berth | null, extra: Iterable<number> = []): Uint8Array {
   const blocked = obstacleColumns(f.terrain, f.kinds);
   const own = new Set(berth?.water ?? []);
   if (f.shapeReady) {
@@ -279,7 +284,7 @@ export function planningField(f: Facts, berth: Berth | null, extra: Iterable<num
     }
   }
   for (const i of extra) blocked[i] = 1;
-  return seaField(blocked);
+  return blocked;
 }
 
 /** Margin a ship keeps from everything out at sea. */
