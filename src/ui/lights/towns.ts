@@ -292,14 +292,19 @@ export function createTownsUi(o: {
     const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
     // Beside it on the right, or on its left when the right has no room.
-    let left = x + off;
-    if (left + w > W - 10) left = x - off - w;
-    left = Math.min(Math.max(10, left), W - w - 10);
     // Never over the tray (or where it would be): kept 10 px above its top.
     const tray = root.parentElement?.querySelector('.lc-tray')?.getBoundingClientRect();
     const base = root.getBoundingClientRect();
     const floor = tray && tray.height > 0 ? Math.min(H - 110, tray.top - base.top - 10) : H - 110;
-    const top = Math.min(Math.max(98, y - h / 2), floor - h);
+    let left: number, top: number;
+    if (x + off + w <= W - 10 || x - off - w >= 10) {
+      left = x + off + w <= W - 10 ? x + off : x - off - w;
+      top = Math.min(Math.max(98, y - h / 2), floor - h);
+    } else {
+      // No room on either side (a phone): under it, or over it when there is no room under.
+      left = Math.min(Math.max(10, x - w / 2), W - w - 10);
+      top = y + off + h <= floor ? y + off : Math.max(98, y - off - h);
+    }
     card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
 
