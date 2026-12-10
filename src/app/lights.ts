@@ -110,6 +110,9 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     const g = generateEmpireWorld(seed);
     return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps, shelf, fresh: true };
   };
+  // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
+  // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them.
+  if ((asked === 'new' && params.has('ready')) || asked === 'scenes') return (await import('./lights-ready')).readyBoot(params, now, say);
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
     const boot = fresh(seed, false, null);

@@ -1,0 +1,717 @@
+// Prepared scenes (dev only): a throwaway empire that opens already set up at a mechanic, so it can be
+// tried in ten seconds instead of played to for ten minutes. Owner: whoever adds a mechanic adds a scene.
+//
+//   ?empire=new&ready=<scene>[&seed=N][&at=day|dusk|night|dawn][&season=…][&weather=…]
+//   ?empire=scenes   the list of scenes, each a link
+//
+// Reached only from bootLights (src/app/lights.ts, one marked call, a dynamic import: Free build never
+// loads this file). Every scene is made the honest way, so it is a true game state that plays on from
+// there: real block edits on the generated world (the scenario builder's TownBuilder: canApply/applyEdit,
+// with the light's own build gate on), the rules' real calls (see, tick with the sky, feedSpar, buySpecial,
+// feedFire, gather, jobPaid, found, repairBoat), the rules' snapshot written as the shell writes it, and
+// the sky set through `state.sky` (the shell's own start). The few numbers written straight into the
+// snapshot are named where they are written (WRITTEN): the gold and blocks in hand, and the save's clock.
+//
+// Adding a scene: one entry in SCENES (its name, what is seen in its first ten seconds, how it is made),
+// and a test in lights-ready.test.ts that builds it headlessly and checks what it promises.
+
+import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
+import type { World } from '@/core/world';
+import { felledOf } from '@/empire/jobs/felled';
+import { shoreRock } from '@/empire/jobs/rocks';
+import { lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
+import { createEmpire, type Empire, type ProducerKind } from '@/empire/lights-api';
+import { FIRST_DARK, skyAt } from '@/empire/lights/sky';
+import { FIND_REACH } from '@/world/big/finds';
+import { hullFits } from '@/empire/voyage/sailing';
+import { berthOf, solidOf } from '@/empire/voyage/voyage';
+import { layBeach } from '@/life/lights/beach';
+import { partPhases } from '@/life/signals';
+import { resolveDressing, resolveShape } from '@/resolve/index';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { TownBuilder } from '@/scenario/builder';
+import { TIME } from '@/style/time';
+import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
+import { setBuildGate } from '@/world/world';
+import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
+
+// ── the list ─────────────────────────────────────────────────────────────────────────────────────────
+
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader';
+
+export interface Scene {
+  id: SceneId;
+  name: string;
+  /** What is seen in the first ten seconds (one line, the list's). */
+  sees: string;
+  /** Not made yet: why, and what fills it in (the list shows it greyed). */
+  stub?: string;
+}
+
+/** Every scene, in the order the list shows them. A new owner adds a scene here (and its maker below). */
+export const SCENES: readonly Scene[] = [
+  { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, the hand on one: keep the fire in.' },
+  { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, a shut shop with Hands wanted, a settlers’ sail coming, a tree and a fish from teaching.' },
+  { id: 'flag', name: 'The flag goes up', sees: 'The same town; the home flag is planted on the plaza and the town gathers to raise it.' },
+  { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
+  { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
+  { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
+  {
+    id: 'raid',
+    name: 'A raid (not joined yet)',
+    sees: 'Not joined yet: the raid’s drawing and the survivor towns are on other branches.',
+    stub: 'Stage 3: needs the towns in the world plan (setTowns) and the raid’s drawing joined.',
+  },
+  {
+    id: 'trader',
+    name: 'A trader at the shore (not joined yet)',
+    sees: 'Not joined yet: the survivor towns and their traders are on other branches.',
+    stub: 'Stage 3: needs the towns in the world plan (setTowns) and the trader’s drawing joined.',
+  },
+];
+
+// ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
+
+type PieceKind = 'house' | 'plaza' | 'garden' | 'path' | 'stall' | 'fountain' | 'windmill' | 'tree' | 'dock' | 'flag';
+interface Piece {
+  id: string;
+  kind: PieceKind;
+  /** Columns (seed 7's, absolute). */
+  cols: readonly (readonly [number, number])[];
+  floors?: number;
+  color?: number;
+  /** When it is built: the first house (chapter 1), the town (chapter 2's dawn), the last house (at the open). */
+  phase: 'first' | 'town' | 'last' | 'flag';
+  /** A piece the scene cannot do without (the fit weighs it). */
+  key?: boolean;
+}
+
+const FIRE7 = { x: 72, z: 93 };
+const rect = (x0: number, z0: number, x1: number, z1: number): [number, number][] => {
+  const out: [number, number][] = [];
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) out.push([x, z]);
+  return out;
+};
+
+/**
+ * The town, as a player would lay it on the terrace round the fire and the flat land east of it: a street
+ * south of the fire, a market plaza with two stalls and a fountain, two shops opening onto it, cottages in two
+ * rows, a windmill with its wheat field and an orchard on the low ground, a pier off the west beach, trees.
+ * Houses keep a column apart so each stays its own house.
+ */
+const TOWN: readonly Piece[] = [
+  // Chapter 1: the first roof, across the street from the fire.
+  { id: 'h1', kind: 'house', cols: rect(68, 96, 69, 97), floors: 1, color: 2, phase: 'first', key: true },
+  // Streets and the lane.
+  { id: 'street', kind: 'path', cols: rect(65, 95, 88, 95), phase: 'town' },
+  { id: 'street-b', kind: 'path', cols: rect(73, 96, 73, 102), phase: 'town' },
+  { id: 'lane', kind: 'path', cols: rect(66, 99, 72, 99), phase: 'town' },
+  { id: 'to-pier', kind: 'path', cols: rect(60, 95, 64, 95), phase: 'town' },
+  // The market.
+  { id: 'plaza', kind: 'plaza', cols: rect(74, 96, 77, 99), phase: 'town', key: true },
+  { id: 'stall-1', kind: 'stall', cols: [[74, 96]], phase: 'town', key: true },
+  { id: 'stall-2', kind: 'stall', cols: [[77, 96]], phase: 'town', key: true },
+  { id: 'fountain', kind: 'fountain', cols: [[76, 99]], phase: 'town' },
+  { id: 'shop-1', kind: 'house', cols: rect(74, 100, 75, 100), floors: 2, color: 5, phase: 'town', key: true },
+  { id: 'shop-2', kind: 'house', cols: rect(78, 97, 78, 98), floors: 2, color: 1, phase: 'town', key: true },
+  // Cottages.
+  { id: 'h2', kind: 'house', cols: rect(65, 96, 66, 97), floors: 2, color: 6, phase: 'town', key: true },
+  { id: 'h3', kind: 'house', cols: rect(71, 96, 72, 97), floors: 1, color: 4, phase: 'town', key: true },
+  { id: 'h4', kind: 'house', cols: rect(68, 100, 69, 101), floors: 2, color: 0, phase: 'town', key: true },
+  { id: 'h5', kind: 'house', cols: rect(71, 100, 72, 101), floors: 1, color: 3, phase: 'town', key: true },
+  { id: 'h6', kind: 'house', cols: rect(82, 91, 83, 92), floors: 1, color: 7, phase: 'town', key: true },
+  { id: 'h7', kind: 'house', cols: rect(85, 91, 86, 92), floors: 1, color: 2, phase: 'town', key: true },
+  // The mill and its wheat, the orchard.
+  { id: 'mill', kind: 'windmill', cols: [[84, 97]], floors: 2, phase: 'town', key: true },
+  { id: 'field', kind: 'garden', cols: rect(80, 96, 83, 98), phase: 'town', key: true },
+  ...[79, 81, 83].flatMap((x) => [101, 103].map((z): Piece => ({ id: `orchard-${x}-${z}`, kind: 'tree', cols: [[x, z]], phase: 'town', key: true }))),
+  // The pier off the west beach, and its fisher's cottage.
+  ...[57, 58, 59].map((x): Piece => ({ id: `pier-${x}`, kind: 'dock', cols: [[x, 96]], phase: 'town' })),
+  { id: 'cottage', kind: 'house', cols: rect(62, 96, 63, 97), floors: 1, color: 6, phase: 'town' },
+  // Trees in the yards and along the street (two of them felled by hand before the scene opens).
+  { id: 'tree-a', kind: 'tree', cols: [[67, 98]], phase: 'town' },
+  { id: 'tree-b', kind: 'tree', cols: [[70, 98]], phase: 'town' },
+  { id: 'tree-c', kind: 'tree', cols: [[79, 94]], phase: 'town' },
+  { id: 'tree-d', kind: 'tree', cols: [[87, 94]], phase: 'town' },
+  { id: 'tree-e', kind: 'tree', cols: [[76, 102]], phase: 'town' },
+  { id: 'tree-f', kind: 'tree', cols: [[66, 101]], phase: 'town' },
+  // The last house: built as the scene opens and left empty, beside a producer nobody works at; the first that
+  // opens a shut one in a dry run is built (the others are not).
+  { id: 'last-orchard', kind: 'house', cols: rect(84, 100, 85, 101), floors: 2, color: 4, phase: 'last' },
+  { id: 'last-south', kind: 'house', cols: rect(74, 102, 75, 103), floors: 2, color: 0, phase: 'last' },
+  { id: 'last-east', kind: 'house', cols: rect(86, 96, 87, 97), floors: 2, color: 3, phase: 'last' },
+  // The home flag (chapter 2's goal), on the plaza.
+  { id: 'flag', kind: 'flag', cols: [[75, 98]], phase: 'flag' },
+];
+
+/** The trees felled by hand before the scene opens (one more of each job teaches its trade). */
+const FELLED = ['tree-e', 'tree-f'];
+
+/** A turn of the plan: rotation (quarter turns), mirror, offset, applied to fire-relative columns. */
+interface Turn {
+  r: number;
+  m: boolean;
+  ox: number;
+  oz: number;
+}
+const place = (t: Turn, fire: { x: number; z: number }, [x, z]: readonly [number, number]): [number, number] => {
+  let dx = x - FIRE7.x;
+  let dz = z - FIRE7.z;
+  if (t.m) dx = -dx;
+  for (let i = 0; i < t.r; i++) [dx, dz] = [-dz, dx];
+  return [fire.x + dx + t.ox, fire.z + dz + t.oz];
+};
+
+interface Ground {
+  height: Uint8Array;
+  blocked: (x: number, z: number) => boolean;
+  size: number;
+}
+const heightOf = (g: Ground, x: number, z: number): number => (x < 0 || z < 0 || x >= g.size || z >= g.size ? 0 : g.height[x + z * g.size]!);
+
+/** Does a piece fit at these columns? Buildings and floors on one level of land, docks on open water off it. */
+function fits(g: Ground, p: Piece, cols: readonly (readonly [number, number])[]): boolean {
+  // A path goes where it can (round a tree, short of the fire).
+  if (p.kind === 'path') return pathCols(g, [...cols] as [number, number][]).length * 2 >= cols.length && cols.length > 0;
+  if (p.kind === 'dock') return cols.every(([x, z]) => heightOf(g, x, z) === 0 && !g.blocked(x, z));
+  const h = heightOf(g, cols[0]![0], cols[0]![1]);
+  if (h === 0) return false;
+  for (const [x, z] of cols) {
+    if (g.blocked(x, z)) return false;
+    const hz = heightOf(g, x, z);
+    if (hz === 0) return false;
+    if (p.kind !== 'tree' && hz !== h) return false;
+  }
+  return true;
+}
+
+const pathCols = (g: Ground, cols: [number, number][]): [number, number][] => cols.filter(([x, z]) => heightOf(g, x, z) > 0 && !g.blocked(x, z));
+
+/** The turn of the plan that fits the landing best (seed 7: as drawn). */
+function bestTurn(g: Ground, fire: { x: number; z: number }): Turn {
+  let best: Turn = { r: 0, m: false, ox: 0, oz: 0 };
+  let bestScore = -Infinity;
+  for (let r = 0; r < 4; r++)
+    for (const m of [false, true])
+      for (const oz of [0, -1, 1, -2, 2])
+        for (const ox of [0, -1, 1, -2, 2]) {
+          const t = { r, m, ox, oz };
+          let score = -(Math.abs(ox) + Math.abs(oz)) * 0.01;
+          for (const p of TOWN) if (fits(g, p, p.cols.map((c) => place(t, fire, c)))) score += p.key ? 10 : 1;
+          if (score > bestScore + 1e-9) {
+            bestScore = score;
+            best = t;
+          }
+        }
+  return best;
+}
+
+// ── the stage: a world being built and an empire playing it, headless ─────────────────────────────────
+
+/** The sky's phase `played` seconds into a game that began as a new empire does (FIRST_EVENING before dusk). */
+export function phaseAt(played: number): number {
+  const loop = TIME.day + TIME.dusk + TIME.night + TIME.dawn;
+  const p = partPhases();
+  return (((p.dusk.start - FIRST_EVENING / loop + played / loop) % 1) + 1) % 1;
+}
+
+/** Where `&at=` puts the sky: a good moment of each part. */
+export function phaseOfPart(part: string): number | null {
+  const p = partPhases();
+  const at: Record<string, [keyof typeof p, number]> = { day: ['day', 0.3], dusk: ['dusk', 0.5], night: ['night', 0.4], dawn: ['dawn', 0.6] };
+  const a = at[part];
+  if (!a) return null;
+  const r = p[a[0]];
+  return r.start + (r.end - r.start) * a[1];
+}
+
+interface Plans {
+  world: World;
+  shape: ShapePlan;
+  dressing: DressingPlan;
+}
+
+class Stage {
+  readonly g: EmpireWorld;
+  readonly seed: number;
+  readonly fire: { x: number; z: number };
+  readonly b: TownBuilder;
+  readonly seen: Uint8Array;
+  readonly field: LightField;
+  readonly great: Light[];
+  e: Empire;
+  play = 0;
+  clock = 0;
+  readonly jobs: Record<string, unknown> = {};
+  /** Where each piece of the plan was put (columns), for the scenes. */
+  readonly at = new Map<string, [number, number][]>();
+  /** What the empire last saw. */
+  plans: Plans | null = null;
+  private readonly turn: Turn;
+  private readonly ground: Ground;
+
+  constructor(seed: number) {
+    this.seed = seed;
+    this.g = generateEmpireWorld(seed);
+    this.fire = this.g.plan.landing.fire;
+    this.b = new TownBuilder(this.g.world, this.g.terrain, 'lights-ready');
+    this.seen = new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE);
+    this.great = [{ id: 'fire', x: this.fire.x, z: this.fire.z, great: true, reach: 10 }];
+    this.field = maskOf(EMPIRE_SIZE, this.great, this.seen);
+    // What the town must leave alone: the fire's ring, the beach the wreck and its cargo lie on.
+    const beach = layBeach(this.g.terrain, this.g.plan.landing, seed);
+    const keepOff: { x: number; z: number; r: number }[] = [
+      { x: this.fire.x + 0.5, z: this.fire.z + 0.5, r: 2 },
+      { x: beach.wreck.x, z: beach.wreck.z, r: 3 },
+      ...[...beach.pile.map((p) => p.at), ...beach.strewn.map((p) => p.at), ...beach.stand].map((p) => ({ x: p.x, z: p.z, r: 1.2 })),
+    ];
+    const world = this.g.world;
+    const taken = new Set<number>();
+    for (const c of world.blocks.keys()) taken.add(keyX(c) + keyZ(c) * EMPIRE_SIZE);
+    this.ground = {
+      height: this.g.terrain.height,
+      size: EMPIRE_SIZE,
+      blocked: (x, z) => taken.has(x + z * EMPIRE_SIZE) || keepOff.some((k) => Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z) < k.r),
+    };
+    this.turn = bestTurn(this.ground, this.fire);
+    this.e = this.fresh(null);
+    this.look();
+  }
+
+  private fresh(snapshot: unknown): Empire {
+    const e = createEmpire(this.seed, snapshot, this.clock);
+    e.setFire(this.fire.x, this.fire.z);
+    e.setFinds(this.g.plan.finds);
+    return e;
+  }
+
+  /** The world as it stands now, worked out (the same resolve the game runs), and shown to the empire with the light. */
+  look(): Plans {
+    const world = this.b.world;
+    if (!this.plans || this.plans.world !== world) {
+      const shape = resolveShape(world, this.g.terrain);
+      this.plans = { world, shape, dressing: resolveDressing(shape) };
+    }
+    const { shape, dressing } = this.plans;
+    this.field.setLights(lightsOf(world, shape, this.great));
+    this.e.see(world, shape, dressing, this.field);
+    return this.plans;
+  }
+
+  /** Plays `seconds`, a quarter second at a time, the sky reported as the shell reports it. */
+  tick(seconds: number, each?: () => void): void {
+    const end = this.play + seconds;
+    while (this.play < end - 1e-9) {
+      this.play += 0.25;
+      this.clock += 250;
+      const k = skyAt(this.play);
+      this.e.sky(k.part, k.progress);
+      this.e.tick(this.clock, this.play);
+      each?.();
+    }
+  }
+  tickTo(played: number, each?: () => void): void {
+    if (played > this.play) this.tick(played - this.play, each);
+  }
+
+  /**
+   * WRITTEN: gold and blocks put straight into the rules' snapshot (what a player would have earned and bought
+   * between the pieces; buying 80 blocks one at a time at the rules' rising price is not a thing a player does).
+   */
+  grant(o: { gold?: number; blocks?: number; setGold?: number; setBlocks?: number }): void {
+    const s = this.e.snapshot() as { gold: number; blocksIn: number };
+    if (o.gold) s.gold += o.gold;
+    if (o.blocks) s.blocksIn += o.blocks;
+    if (o.setGold !== undefined) s.gold = o.setGold;
+    if (o.setBlocks !== undefined) s.blocksIn += o.setBlocks - this.e.blocks;
+    this.e = this.fresh(s);
+    this.look();
+  }
+
+  /** Builds the fire up a level (the rules' price), its new light in the fire's place. */
+  feedFire(): boolean {
+    const l = this.e.feedFire();
+    if (!l) return false;
+    this.great[0] = { ...l, id: 'fire', x: this.fire.x, z: this.fire.z, great: true };
+    this.look();
+    return true;
+  }
+
+  /** The columns of a piece on this landing. */
+  colsOf(p: Piece): [number, number][] {
+    const cols = p.cols.map((c) => place(this.turn, this.fire, c));
+    return p.kind === 'path' ? pathCols(this.ground, cols) : cols;
+  }
+
+  /** Builds pieces by real edits, the light's gate on: nearest the fire first, again until nothing more goes up. */
+  build(pieces: readonly Piece[], b: TownBuilder = this.b): string[] {
+    const left = pieces.filter((p) => fits(this.ground, p, this.colsOf(p)));
+    left.sort((a, c) => this.far(a) - this.far(c));
+    const built: string[] = [];
+    setBuildGate((edit) => mayBuild(this.field, edit));
+    try {
+      for (let more = true; more && left.length; ) {
+        more = false;
+        for (let i = 0; i < left.length; i++) {
+          const p = left[i]!;
+          const was = b.world;
+          try {
+            this.put(b, p);
+          } catch {
+            b.world = was;
+            continue;
+          }
+          built.push(p.id);
+          this.at.set(p.id, this.colsOf(p));
+          left.splice(i--, 1);
+          more = true;
+          // A building's own light opens the land beside it for the next.
+          if (b === this.b && p.kind === 'house') this.relight();
+        }
+      }
+    } finally {
+      setBuildGate(null);
+    }
+    return built;
+  }
+  private far(p: Piece): number {
+    const [x, z] = this.colsOf(p)[0]!;
+    return Math.hypot(x - this.fire.x, z - this.fire.z);
+  }
+  private relight(): void {
+    const world = this.b.world;
+    const shape = resolveShape(world, this.g.terrain);
+    this.field.setLights(lightsOf(world, shape, this.great));
+  }
+  private put(b: TownBuilder, p: Piece): void {
+    const cols = this.colsOf(p);
+    for (const [x, z] of cols) {
+      switch (p.kind) {
+        case 'house':
+          for (let f = 0, y = b.onTerrain(x, z); f < (p.floors ?? 1); f++) b.block('house', x, y + f, z, { color: p.color ?? 'auto' });
+          break;
+        case 'plaza':
+        case 'garden':
+        case 'path':
+          b.floor(p.kind, x, z);
+          break;
+        case 'dock':
+          b.block('dock', x, 0, z);
+          break;
+        case 'windmill':
+          for (let f = 0; f < (p.floors ?? 1); f++) b.put('windmill', x, z);
+          break;
+        default:
+          b.put(p.kind, x, z);
+      }
+    }
+  }
+
+  /** A producer of a kind, and whether its bubble is ripe. */
+  ripeOf(kind: ProducerKind): string | null {
+    return this.e.ripe().find((r) => r.kind === kind)?.key ?? null;
+  }
+}
+
+// ── the scenes ───────────────────────────────────────────────────────────────────────────────────────
+
+/** What a scene hands the shell: the boot, and where the camera looks once the page is up. */
+export interface Ready {
+  boot: LightsBoot;
+  /** The camera, once the page is up (grid units). */
+  look: { x: number; z: number; zoom: number; on?: 'boat' };
+  /** Done once the town is drawn: the flag's planting. */
+  then?: { flag: CellKey };
+  /** The town's pieces by id (columns), for the tests. */
+  at: ReadonlyMap<string, [number, number][]>;
+}
+
+/** Seconds of play when the chapter 2 town opens: the third town day's late dawn, the market 8 s off. */
+export const TOWN_OPENS = 3 * 480 + 232;
+
+/** The first night: one house, played to the moment the night falls (the spars are offered from then). */
+function night(st: Stage): void {
+  st.build(TOWN.filter((p) => p.phase === 'first'));
+  st.look();
+  st.tickTo(FIRST_DARK + 1);
+}
+
+/** Chapter 2's town, up to the moment it opens. */
+function town(st: Stage): { last: string | null } {
+  night(st);
+  // The first night: a spar on the fire every 20 s, all five; dawn passes, chapter 2.
+  for (const at of [95, 115, 135, 155, 175]) {
+    st.tickTo(at);
+    st.e.feedSpar();
+  }
+  st.tickTo(200);
+  // What the player earned and bought meanwhile (WRITTEN, see grant), then the specials bought and the fire built up.
+  st.grant({ gold: 1200, blocks: 120 });
+  for (const p of ['stall', 'stall', 'windmill', 'fountain'] as const) st.e.buySpecial(p);
+  st.feedFire();
+  st.feedFire();
+  st.build(TOWN.filter((p) => p.phase === 'town'));
+  st.look();
+  // Play on to the third town day, a bubble tapped now and then so they hang at different sizes.
+  st.tickTo(TOWN_OPENS - 420);
+  const orchard = st.ripeOf('orchard');
+  if (orchard) st.e.gather(orchard, 'tap');
+  st.tickTo(TOWN_OPENS - 140);
+  const wheat = st.ripeOf('wheat-field');
+  if (wheat) st.e.gather(wheat, 'tap');
+  // Two fish from the rock and two trees felled by hand: one more of each teaches the trade.
+  st.tickTo(TOWN_OPENS - 50);
+  const g = st.g;
+  const rock = shoreRock(g.terrain, g.plan.size, g.plan.landing.fire, g.plan.landing.cove);
+  if (rock) {
+    const at = key(rock.x, g.terrain.height[columnIndex(rock.x, rock.z)]!, rock.z);
+    st.e.jobPaid('fishing', 0.8, at);
+    st.tick(12);
+    st.e.jobPaid('fishing', 0.7, at);
+  }
+  st.tickTo(TOWN_OPENS - 20);
+  const felled = felledOf(st.jobs);
+  for (const id of FELLED) {
+    const c = st.at.get(id)?.[0];
+    if (!c) continue;
+    const cell = key(c[0], st.b.onTerrain(c[0], c[1]) - 1, c[1]);
+    if (st.b.world.blocks.get(cell)?.kind !== 'tree') continue;
+    st.e.jobPaid('felling', 0.8, cell);
+    felled.fell(cell, st.clock);
+    st.tick(6);
+  }
+  st.tickTo(TOWN_OPENS);
+  // The last house, empty, beside a producer nobody works at: the next boat's settler opens it.
+  const last = chooseLast(st);
+  if (last) st.build(TOWN.filter((p) => p.id === last));
+  st.look();
+  return { last };
+}
+
+/** The first lot for the last house whose settlers open a shut producer (tried on a copy of the rules). */
+function chooseLast(st: Stage): string | null {
+  const lots = TOWN.filter((p) => p.phase === 'last');
+  const shut = new Set(st.e.producers().filter((p) => p.worker === null && p.kind !== 'route').map((p) => p.key));
+  if (shut.size === 0) return lots[0]?.id ?? null;
+  const snap = st.e.snapshot();
+  for (const lot of lots) {
+    const b = new TownBuilder(st.b.world, st.g.terrain, 'lights-ready');
+    if (st.build([lot], b).length === 0) continue;
+    const e = createEmpire(st.seed, structuredClone(snap), st.clock);
+    e.setFire(st.fire.x, st.fire.z);
+    e.setFinds(st.g.plan.finds);
+    const shape = resolveShape(b.world, st.g.terrain);
+    const dressing = resolveDressing(shape);
+    const field = maskOf(EMPIRE_SIZE, lightsOf(b.world, shape, st.great), new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE));
+    e.see(b.world, shape, dressing, field);
+    let play = st.play;
+    let clock = st.clock;
+    for (let i = 0; i < 4 * 30; i++) {
+      play += 0.25;
+      clock += 250;
+      const k = skyAt(play);
+      e.sky(k.part, k.progress);
+      e.tick(clock, play);
+    }
+    const cols = st.colsOf(lot);
+    const near = (c: CellKey): boolean => cols.some(([x, z]) => Math.abs(keyX(c) - x) + Math.abs(keyZ(c) - z) <= 2);
+    if (e.producers().some((p) => shut.has(p.key) && p.worker !== null && p.worker !== undefined && near(p.worker))) return lot.id;
+  }
+  return lots[0]?.id ?? null;
+}
+
+/** Chapter 3 from the town: the flag raised (a real edit), the boat repaired, a wreck found. */
+function chapter3(st: Stage): void {
+  town(st);
+  st.build(TOWN.filter((p) => p.phase === 'flag'));
+  st.look();
+  // Blocks for the boat's repair (WRITTEN: what the player gathered), then the rules' own repair.
+  st.grant({ blocks: 20 });
+  st.e.repairBoat();
+  st.tickTo(TOWN_OPENS + 80);
+  const wreck = nearestFind(st, 'wreck');
+  if (wreck) {
+    st.field.look(wreck.x, wreck.z);
+    st.e.found(wreck.id);
+  }
+  st.look();
+}
+
+function nearestFind(st: Stage, kind: string) {
+  const f = st.fire;
+  return [...st.g.plan.finds].filter((x) => x.kind === kind).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0] ?? null;
+}
+
+/** Where the boat lies off the beacon: still water within reach of it where her hull fits, nearest the land. */
+function offBeacon(st: Stage): { x: number; z: number; heading: number } | null {
+  const beacon = nearestFind(st, 'beacon');
+  if (!beacon) return null;
+  const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
+  let best: { x: number; z: number; heading: number; d: number } | null = null;
+  for (let r = 2; r <= FIND_REACH - 0.5; r += 0.5)
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      const x = beacon.x + 0.5 + Math.cos(a) * r;
+      const z = beacon.z + 0.5 + Math.sin(a) * r;
+      for (let h = 0; h < 360; h += 30) {
+        if (!hullFits(solid, x, z, h)) continue;
+        if (!best || r < best.d) best = { x, z, heading: h, d: r };
+      }
+    }
+  return best && { x: best.x, z: best.z, heading: best.heading };
+}
+
+/** Builds a scene's boot. `now` is the page's clock (ms). */
+export function readyScene(id: SceneId, seed: number, now: number, say: string[] = []): Ready {
+  const st = new Stage(seed);
+  const state: Record<string, unknown> = {};
+  const centre = (ids: string[]): { x: number; z: number } => {
+    const cols = ids.flatMap((i) => st.at.get(i) ?? []);
+    if (!cols.length) return { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
+    return { x: cols.reduce((a, c) => a + c[0], 0) / cols.length + 0.5, z: cols.reduce((a, c) => a + c[1], 0) / cols.length + 0.5 };
+  };
+  let look: Ready['look'];
+  let then: Ready['then'];
+  switch (id) {
+    case 'night': {
+      night(st);
+      const beach = layBeach(st.g.terrain, st.g.plan.landing, seed);
+      look = { x: (beach.fire.x + beach.wreck.x) / 2, z: (beach.fire.z + beach.wreck.z) / 2 + 1, zoom: 2.7 };
+      break;
+    }
+    case 'town':
+    case 'flag':
+    case 'away': {
+      town(st);
+      const c = centre(['plaza', 'h1', 'mill', 'shop-2']);
+      look = { ...c, zoom: 2 };
+      st.grant({ setGold: 400, setBlocks: 12 });
+      if (id === 'flag') {
+        const f = st.colsOf(TOWN.find((p) => p.id === 'flag')!)[0]!;
+        then = { flag: key(f[0], st.b.floorLevel(f[0], f[1]), f[1]) };
+        look = { x: f[0] + 0.5, z: f[1] + 0.5, zoom: 3 };
+      }
+      break;
+    }
+    case 'voyage':
+    case 'beacon': {
+      chapter3(st);
+      st.grant({ setGold: 1200, setBlocks: 12 });
+      look = { x: st.fire.x, z: st.fire.z, zoom: 2.4, on: 'boat' };
+      if (id === 'beacon') {
+        const at = offBeacon(st);
+        if (at) {
+          state.voyage = at;
+          // What she saw on her way there (the land's light and her own look), and the finds the rules were told.
+          for (const p of st.g.plan.seaway) st.field.look(p.x, p.z);
+          st.field.look(at.x, at.z);
+          for (const f of st.g.plan.finds) if (st.field.seen(f.x, f.z)) st.e.found(f.id);
+          look = { x: at.x, z: at.z, zoom: 2.6, on: 'boat' };
+        }
+      } else {
+        const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
+        const berth = berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
+        look = { x: berth.x, z: berth.z, zoom: 2.4, on: 'boat' };
+      }
+      break;
+    }
+    default:
+      throw new Error(`no scene '${id}'`);
+  }
+  // The save's clock (WRITTEN): the moment the page opens; two hours earlier for the return.
+  const snapshot = st.e.snapshot() as Record<string, unknown>;
+  snapshot.now = id === 'away' ? now - 2 * 3600 * 1000 : now;
+  state.empire = snapshot;
+  state.play = st.play;
+  state.jobs = st.jobs;
+  state.sky = { phase: phaseAt(st.play), year: FIRST_YEAR };
+  const boot: LightsBoot = { world: st.b.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state, say, keeps: false, fresh: false, shelf: null };
+  return { boot, look, ...(then ? { then } : {}), at: st.at };
+}
+
+// ── the shell's door: bootLights calls this for ?empire=new&ready=… and ?empire=scenes ───────────────
+
+/** A scene's boot for the address (and, in a page, the camera and the flag once it is up); the list for `scenes`. */
+export function readyBoot(params: URLSearchParams, now: number, say: string[]): LightsBoot {
+  const asked = params.get('empire');
+  const name = params.get('ready') as SceneId | null;
+  const scene = SCENES.find((s) => s.id === name && !s.stub);
+  const seed = params.has('seed') ? Number(params.get('seed')) | 0 : 7;
+  if (asked === 'scenes' || !scene) {
+    if (asked !== 'scenes') say.push(`No prepared scene '${name}': see ?empire=scenes`);
+    const g = generateEmpireWorld(seed);
+    if (typeof document !== 'undefined') showList();
+    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps: false, fresh: false, shelf: null };
+  }
+  const r = readyScene(scene.id, seed, now, say);
+  const at = params.get('at');
+  const phase = at ? phaseOfPart(at) : null;
+  if (phase !== null) (r.boot.state.sky as { phase: number }).phase = phase;
+  if (typeof window !== 'undefined') whenUp(r);
+  return r.boot;
+}
+
+/** The debug handle main.ts sets once the page is up (only what is used here). */
+interface Handle {
+  lights: unknown;
+  ui: unknown;
+  sea: { boat(): { x: number; z: number } | null } | null;
+  view: { setCamera(p: { zoom?: number; target?: readonly [number, number, number] }): void; stage: unknown };
+  edit(e: { type: 'placeBlock'; cell: CellKey; kind: 'flag'; color: 'auto'; from: null }): boolean;
+}
+
+/** Once the page is up: the camera on the thing to look at; the flag planted once the town is drawn. */
+function whenUp(r: Ready): void {
+  const started = performance.now();
+  let looked = false;
+  const step = (): void => {
+    const lc = (window as { __lc?: Handle }).__lc;
+    if (performance.now() - started > 60_000) return;
+    if (!lc || !lc.lights || !lc.ui || (r.look.on === 'boat' && !lc.sea?.boat())) return void requestAnimationFrame(step);
+    if (!looked) {
+      looked = true;
+      const b = r.look.on === 'boat' ? lc.sea?.boat() : null;
+      const at = b ?? r.look;
+      lc.view.setCamera({ zoom: r.look.zoom, target: [at.x, 1, at.z] });
+      if (!r.then) return;
+      // The flag waits for the town to be drawn (people about), as a player would plant it.
+      setTimeout(() => lc.edit({ type: 'placeBlock', cell: r.then!.flag, kind: 'flag', color: 'auto', from: null }), 2500);
+      return;
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+// ── ?empire=scenes: one plain paper card, the welcome card's sizes ───────────────────────────────────
+
+function showList(): void {
+  const style = document.createElement('style');
+  style.textContent = `
+.lc-ready-list { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 50; box-sizing: border-box;
+  width: 264px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 10px 13px 11px; pointer-events: auto;
+  font: 600 12px/1.2 var(--lc-font, system-ui); color: var(--lc-ink, #3a2f2a);
+  background: var(--lc-card, #fdfaf3); border: 1.6px solid var(--lc-ink, #3a2f2a);
+  border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px; box-shadow: 1.5px 2.5px 0 var(--lc-shadow, rgba(58,47,42,.17)); }
+.lc-ready-list strong { display: block; font-size: 14.5px; font-weight: 700; margin-bottom: 3px; }
+.lc-ready-list p { margin: 0 0 9px; font-size: 13px; line-height: 1.35; }
+.lc-ready-list a { color: inherit; font-size: 13.5px; font-weight: 700; }
+.lc-ready-list .lc-ready-stub { opacity: 0.55; }
+.lc-ready-list .lc-ready-stub a { pointer-events: none; text-decoration: none; }`;
+  document.head.append(style);
+  const card = document.createElement('div');
+  card.className = 'lc-ready-list';
+  card.setAttribute('data-ui', 'ready-list');
+  const title = document.createElement('strong');
+  title.textContent = 'Prepared scenes';
+  card.append(title);
+  for (const s of SCENES) {
+    const p = document.createElement('p');
+    if (s.stub) p.className = 'lc-ready-stub';
+    const a = document.createElement('a');
+    a.href = `?empire=new&ready=${s.id}`;
+    a.textContent = s.name;
+    p.append(a, document.createElement('br'), document.createTextNode(s.stub ?? s.sees));
+    card.append(p);
+  }
+  document.body.append(card);
+}
