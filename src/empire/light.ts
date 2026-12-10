@@ -384,7 +384,7 @@ export function maskOf(size: number, lights: readonly Light[], seen: Uint8Array)
 // ─────────────────────────────────────────────────────── the gate on edits ──
 
 /** What the player reads when they try to build over mist (the game's refusal ghost shows it). */
-export const MIST_REFUSAL = phrase('The mist is too thick to build here: bring a light closer.');
+export const MIST_REFUSAL = phrase('The mist is too thick to build here: build nearer first, every house lights the land around it.');
 
 const YES: EditResult = { ok: true };
 const MISTY: EditResult = { ok: false, reason: MIST_REFUSAL };

@@ -104,9 +104,9 @@ describe('the hand through the Empire', () => {
 
   test('the game’s own rules (the mist) are asked first', () => {
     const { empire } = fakeEmpire({ blocks: 3, gold: 0 });
-    const { game } = fakeGame(() => 'The mist is too thick to build here: bring a light closer.');
+    const { game } = fakeGame(() => 'The mist is too thick to build here: build nearer first, every house lights the land around it.');
     const hand = lightsGame(game, () => empire, () => {});
-    expect(hand.edit(house(1))).toEqual({ ok: false, reason: 'The mist is too thick to build here: bring a light closer.' });
+    expect(hand.edit(house(1))).toEqual({ ok: false, reason: 'The mist is too thick to build here: build nearer first, every house lights the land around it.' });
   });
 
   test('a special piece is bought as it is placed; without the gold it is refused and nothing is spent', () => {
