@@ -9,7 +9,7 @@
 //   spear rack   a timber rack standing against the wall beside the main door, five spears leaning in it
 //   back door    a plank door in the house's wall over the yard, ledged and braced, a stone step before it
 //   squad banner a small banner the squad's front man carries: a pole a little over a person's height
-//   spear        a soldier's spear in the right fist (arm frame, as the people's tools)
+//                (the squads' spears and torches are the people's own pike and torch: src/parts/people/extras.ts)
 //
 // Lifted from the first Empire build's war art (empire/pieces: war.part.ts), at the town's own scale: a person
 // 0.46 tall, a storey 0.8, nothing drawn bigger than life. Frames: the props as K11 places them (a floor slot;
@@ -162,17 +162,6 @@ export function drawBackDoor(b: MeshBuilder): void {
   b.with({ color: PALETTE.stoneShade, pattern: PATTERN.stone, ink: 'door-step' }, () => b.box([-w - 0.03, 0, WALL], [w + 0.03, 0.04, WALL + 0.14], { skip: ['bottom'] }));
 }
 
-/** A soldier's spear in the right fist (arm frame: the hand at the arm's end, down −Y; the shaft upright, +Y up). */
-export function spearMesh(): MeshData {
-  return cached('barracks:spear', () => {
-    const b = new MeshBuilder({ ink: 'spear' });
-    // The fist holds it a third of the way up: the butt near the ground, the head well over the helmet.
-    b.with({ color: PALETTE.trunk, pattern: PATTERN.none, ink: 'spear-shaft' }, () => b.at(translation(0, -0.42, 0.02), () => b.lathe([[0.008, 0], [0.007, 0.6]], { segments: 4, capTop: true, capBottom: true })));
-    b.with({ color: BARRACKS.iron, pattern: PATTERN.metal, ink: 'spear-head' }, () => b.at(translation(0, 0.18, 0.02), () => b.lathe([[0.015, 0], [0.003, 0.075]], { segments: 4, capBottom: true })));
-    return b.build();
-  });
-}
-
 /** The squad's small banner on its pole (standing at the origin, the cloth toward +X). */
 export function squadBannerMesh(colour: number): MeshData {
   return cached(`barracks:squad-banner:${colour}`, () => {
@@ -222,5 +211,3 @@ export function drawBarracksProp(b: MeshBuilder, variant: string | undefined, co
   }
 }
 
-/** (Kept for the look script: every fixed piece side by side.) */
-export const BARRACKS_VARIANTS = ['ground', 'target', 'banner', 'shields', 'spear-rack', 'back-door'] as const;
