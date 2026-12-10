@@ -37,6 +37,10 @@ export interface DistrictSpec {
   own: Int32Array;
 }
 
+/** The last partition worked out, kept while the land and built columns are the same. */
+let lastSolid: Uint8Array | null = null;
+let lastParts: { list: DistrictSpec[]; owner: Int32Array } | null = null;
+
 /** The districts of a world on its (reshaped) island, and which district owns each column (−1: none). */
 export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner: Int32Array } {
   const n = SIZE_X * SIZE_Z;
@@ -48,6 +52,17 @@ export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner
   for (const c of w.blocks.keys()) mark(c);
   for (const c of w.floors.keys()) mark(c);
   for (const e of w.edges.keys()) mark(e >> 1);
+  if (lastSolid && lastParts && lastSolid.length === n) {
+    let same = true;
+    for (let i = 0; i < n && same; i++) same = lastSolid[i] === solid[i];
+    if (same) return lastParts;
+  }
+  lastSolid = solid;
+  return (lastParts = partition(solid));
+}
+
+function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array } {
+  const n = SIZE_X * SIZE_Z;
   const owner = new Int32Array(n).fill(-1);
   const queue = new Int32Array(n);
   let parts = 0;

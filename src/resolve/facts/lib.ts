@@ -167,10 +167,11 @@ export function columnDistance(isSource: (x: number, z: number) => boolean): Col
         queue.push(j);
       }
     };
-    if (x > 0) visit(i - 1);
-    if (x < SIZE_X - 1) visit(i + 1);
-    if (z > 0) visit(i - SIZE_X);
-    if (z < SIZE_Z - 1) visit(i + SIZE_X);
+    // Within the scan box (the whole map, or one district of a big world).
+    if (x > SCAN_X0) visit(i - 1);
+    if (x < SCAN_X1 - 1) visit(i + 1);
+    if (z > SCAN_Z0) visit(i - SIZE_X);
+    if (z < SCAN_Z1 - 1) visit(i + SIZE_X);
   }
   return { grid, at: (x, z) => (inColumnBounds(x, z) ? grid[columnIndex(x, z)]! : NONE) };
 }
