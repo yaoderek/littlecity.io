@@ -22,11 +22,16 @@ describe('budgets', () => {
     const empty = town(() => {});
     e.see(empty.world, empty.shape, empty.dressing, null);
     e.see(big.world, big.shape, big.dressing, null); // the first look pays the almanac's recipes once
-    const runs = 10;
-    const t0 = performance.now();
-    for (let i = 0; i < runs; i++) e.see(big.world, big.shape, big.dressing, null);
-    const ms = (performance.now() - t0) / runs;
-    expect(ms).toBeLessThan(3);
+    for (let i = 0; i < 3; i++) e.see(big.world, big.shape, big.dressing, null); // warm
+    // The median of single runs: the Mac is shared, and one run stalled by another's work is not the rules' cost.
+    const times: number[] = [];
+    for (let i = 0; i < 15; i++) {
+      const t0 = performance.now();
+      e.see(big.world, big.shape, big.dressing, null);
+      times.push(performance.now() - t0);
+    }
+    times.sort((a, b) => a - b);
+    expect(times[7]!).toBeLessThan(3);
   });
 
   test('tick() takes under 0.05 ms', () => {
