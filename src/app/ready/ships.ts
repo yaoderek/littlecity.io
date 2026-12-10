@@ -1,0 +1,192 @@
+// Prepared scenes of Stage 4's ships (docs/lights/HOW-TO-WORK.md, "Prepared scenes"). Owner: Ships.
+//
+//   shipyard  chapter 5: the town of `ready=town` played on through chapter 4 (the raid scene's way: her deals, a
+//             gift, the raid seen off and reported as the defence reports it), a shipyard built on the shore by
+//             real edits (a dock three wide running six out, a warehouse at its land end for the timber); 1,500
+//             gold; nothing on the slip. The camera on the slip: tap it and build.
+//   launch    the same, a cog paid for (the rules' `buildShip`) and played on until ten seconds from her launch
+//   route     the same, a second survivor town met and made friendly by gifts over two town days; two cogs built
+//             and launched one after the other; the first sent to the second town (`sendTrader`) and plying; the
+//             second idle at the quay; the first town friendly with no route: send her there
+//
+// Reached from src/app/lights-ready.ts (one marked line in SCENES and one in readyScene). Made the honest way: the
+// Stage's builder with the light's gate on, the rules' own calls. WRITTEN (named where written): gold in hand; the
+// ships' clock moved with the save's (their `startedAt` is clock ms; the save's clock is set to the page's); where
+// the idle cog lies (`state.ships.lying`, the shell's own save of where she was left).
+
+import { columnIndex, key, keyX, keyZ } from '@/core/grid';
+import { mayBuild } from '@/empire/light';
+import { setBuildGate } from '@/world/world';
+import type { Ready, Scene, Stage } from '../lights-ready';
+import { raidFrom } from '../lights-ready';
+
+export type ShipSceneId = 'shipyard' | 'launch' | 'route';
+
+export const SHIP_SCENES: readonly (Scene & { id: ShipSceneId })[] = [
+  { id: 'shipyard', name: 'The shipyard', sees: 'Chapter 5: the town with a shipyard on the shore, nothing on the slip, 1,500 gold: tap the slip and build a ship.' },
+  { id: 'launch', name: 'A launch', sees: 'A cog finished on the slip, the yard’s people by her: in ten seconds she slides down the ways with a splash and lies off the yard.' },
+  { id: 'route', name: 'A cog’s route', sees: 'One cog setting out on her route to a friendly town (a dotted line on the map); a second lying idle at the quay: tap her and send her to the other.' },
+];
+
+/** Where the shipyard was built: its dock's land end and the way out to sea (columns), the warehouse's cells. */
+export interface YardSite {
+  /** The middle of the slip's land end, and the way out to sea. */
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  n: number;
+}
+
+const DIRS: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/**
+ * A shipyard by real edits on the landing's shore, nearest the fire: a dock 3 wide running `n` out from the shore
+ * (its land end against level land, open water along its sides and past its end), and a warehouse of two storeys
+ * (3 × 2) a column back from its land end. Tried at each fitting place in turn until the rules see a shipyard.
+ */
+export function buildYard(st: Stage, n = 6): YardSite | null {
+  const size = st.g.plan.size;
+  const H = (x: number, z: number): number => (x < 1 || z < 1 || x >= size - 1 || z >= size - 1 ? -1 : (st.g.terrain.height[columnIndex(x, z)] ?? -1));
+  const taken = (x: number, z: number): boolean => {
+    for (let y = 0; y <= 6; y++) if (st.b.world.blocks.has(key(x, y, z))) return true;
+    return false;
+  };
+  const sites: (YardSite & { d: number; level: number })[] = [];
+  const f = st.fire;
+  for (let z = f.z - 26; z <= f.z + 26; z++)
+    for (let x = f.x - 26; x <= f.x + 26; x++)
+      for (const [dx, dz] of DIRS) {
+        // (x, z): the middle of the land end; across: (-dz, dx).
+        const ax = -dz, az = dx;
+        let ok = true;
+        let level = -1;
+        for (let k = -1; k <= 1 && ok; k++) {
+          const lx = x + ax * k - dx, lz = z + az * k - dz;
+          const h = H(lx, lz);
+          if (h <= 0 || (level >= 0 && h !== level)) ok = false;
+          level = h;
+        }
+        for (let i = 0; i < n + 2 && ok; i++)
+          for (let k = -2; k <= 2 && ok; k++) {
+            const cx = x + dx * i + ax * k, cz = z + dz * i + az * k;
+            // The dock (|k| ≤ 1, i < n) on clear water, and water beside it and past its end.
+            if (Math.abs(k) === 2 && i === 0) continue;
+            if (H(cx, cz) !== 0 || taken(cx, cz)) ok = false;
+            // The dock itself within the light (the mist's gate refuses it otherwise).
+            if (ok && Math.abs(k) <= 1 && i < n && !st.field.clear(cx, cz)) ok = false;
+          }
+        // The warehouse: 3 × 2 on the same level, one column back from the land end.
+        for (let b = 2; b <= 3 && ok; b++)
+          for (let k = -1; k <= 1 && ok; k++) {
+            const hx = x - dx * b + ax * k, hz = z - dz * b + az * k;
+            if (H(hx, hz) !== level || taken(hx, hz)) ok = false;
+          }
+        if (ok) sites.push({ x, z, dx, dz, n, d: Math.hypot(x - f.x, z - f.z), level });
+      }
+  sites.sort((a, b) => a.d - b.d);
+  setBuildGate((edit) => mayBuild(st.field, edit));
+  try {
+    for (const s of sites.slice(0, 12)) {
+      const was = st.b.world;
+      const ax = -s.dz, az = s.dx;
+      try {
+        for (let i = 0; i < n; i++) for (let k = -1; k <= 1; k++) st.b.block('dock', s.x + s.dx * i + ax * k, 0, s.z + s.dz * i + az * k);
+        for (let b = 2; b <= 3; b++)
+          for (let k = -1; k <= 1; k++) for (let fl = 0; fl < 2; fl++) st.b.block('house', s.x - s.dx * b + ax * k, s.level + fl, s.z - s.dz * b + az * k, { color: 7 });
+      } catch {
+        st.b.world = was;
+        continue;
+      }
+      st.look();
+      if (st.e.yards().length > 0) return { x: s.x, z: s.z, dx: s.dx, dz: s.dz, n };
+      st.b.world = was;
+      st.look();
+    }
+  } finally {
+    setBuildGate(null);
+  }
+  return null;
+}
+
+/** Chapter 5 from the raid scene: the raid seen off (reported as the defence reports it), the yard built. */
+export function chapter5(st: Stage): YardSite | null {
+  raidFrom(st, 4);
+  for (let i = 0; i < 4 * 60 && st.e.raiding === null; i++) st.tick(0.25);
+  const id = st.e.raiding;
+  if (id !== null) st.e.raidOver(id, { repelled: true, burnt: 0, stolen: false });
+  st.tick(1);
+  // WRITTEN: what the town earned meanwhile (the yard's warehouse is two storeys of blocks; the fire built up to
+  // its top, its light out over the water the yard is built on).
+  st.grant({ blocks: 40, gold: 400 });
+  st.feedFire();
+  const site = buildYard(st);
+  st.look();
+  st.tick(1);
+  return site;
+}
+
+/** The middle of the slip (where the camera looks), from its site. */
+function slipMiddle(s: YardSite): { x: number; z: number } {
+  return { x: s.x + 0.5 + s.dx * s.n * 0.5, z: s.z + 0.5 + s.dz * s.n * 0.5 };
+}
+
+/** Plays on until the ship on the slip is launched (the rules' clock). */
+function launchOn(st: Stage, yard: string): number | null {
+  const was = new Set(st.e.ships().map((s) => s.id));
+  if (!st.e.buildShip(yard, 'cog')) return null;
+  const id = st.e.ships().find((s) => !was.has(s.id))!.id;
+  for (let i = 0; i < 4 * 400 && st.e.ships().find((s) => s.id === id)?.state === 'building'; i++) st.tick(0.25);
+  return id;
+}
+
+/** A second survivor town met and made friendly: seen (as the boat would see it), then gifts over two town days. */
+function befriend(st: Stage, i: number): string | null {
+  const t = st.g.plan.towns?.[i];
+  if (!t) return null;
+  st.field.look(Math.round(t.x), Math.round(t.z));
+  st.e.meet(t.id);
+  for (let day = 0; day < 4 && st.e.towns().find((x) => x.id === t.id)!.stance !== 'friendly'; day++) {
+    // WRITTEN: the gold given (the town's earnings over the day).
+    st.grant({ gold: 250 });
+    st.e.gift(t.id, 250);
+    st.tick(480);
+  }
+  return st.e.towns().find((x) => x.id === t.id)?.stance === 'friendly' ? t.id : null;
+}
+
+/** Makes a ships' scene on the Stage; answers the camera and what moves the ships' clock with the save's. */
+export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unknown>): { look: Ready['look']; clock?: (snapshot: Record<string, unknown>, now: number, clock: number) => void } {
+  const site = chapter5(st);
+  const yard = st.e.yards()[0];
+  const mid = site ? slipMiddle(site) : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
+  // WRITTEN (all three): the ships' `startedAt` is the rules' clock (ms); the save's clock becomes the page's.
+  const clock = (snapshot: Record<string, unknown>, now: number, at: number): void => {
+    const ships = snapshot.ships as { startedAt: number }[] | undefined;
+    for (const s of ships ?? []) s.startedAt += now - at;
+  };
+  if (id === 'shipyard' || !yard) {
+    st.grant({ setGold: 1500 });
+    return { look: { ...mid, zoom: 3.2 }, clock };
+  }
+  if (id === 'launch') {
+    st.grant({ setGold: 700 });
+    st.e.buildShip(yard.key, 'cog');
+    // Ten seconds from her launch (a cog is four minutes on the slip).
+    st.tick(4 * 60 - 10);
+    st.grant({ setGold: 400 });
+    return { look: { ...mid, zoom: 3.4 }, clock };
+  }
+  // route: a second friendly town, two cogs, one sent.
+  const other = befriend(st, 1);
+  st.grant({ setGold: 1300 });
+  const a = launchOn(st, yard.key);
+  const b = launchOn(st, yard.key);
+  if (a !== null && other) st.e.sendTrader(a, other);
+  st.tick(2);
+  st.grant({ setGold: 600 });
+  if (b !== null) state.ships = { lying: { [b]: 'quay' } };
+  const pier = st.e.producers().find((p) => p.kind === 'pier');
+  const at = pier ? { x: keyX(pier.at) + 0.5, z: keyZ(pier.at) + 0.5 } : mid;
+  return { look: { ...at, zoom: 2.4 }, clock };
+}

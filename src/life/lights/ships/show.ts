@@ -7,19 +7,19 @@ import type { LifeStage } from '@/life/api';
 import type { Landing } from '../towns/landing';
 import type { Director } from './director';
 
-/** Where a boat at the helm is (the voyage's boat: columns, heading in degrees as the helm's, way, sail 0–2). */
+/** Where a boat at the helm is (the voyage's boat: columns, heading in degrees as the helm's, way; throttle −1 … 1). */
 export interface HelmBoat {
   x: number;
   z: number;
   heading: number;
   speed: number;
-  sail: number;
+  throttle: number;
 }
 
 export interface ShipsShow {
   /** The rules' ships and the yard's hand-overs (refreshed by the shell once a frame). */
   director: Director;
-  /** Is this ship (a friendly town's id) on a route: where its pier is, or null (not a town of the world). */
+  /** A survivor town's pier, where a ship on its route lies (columns), or null (not a town of the world). */
   berthOf(town: string): { x: number; z: number } | null;
   /** The player's quay her crates come ashore at (the towns' trader's landing), or null: none she can reach. */
   quay(): Landing | null;

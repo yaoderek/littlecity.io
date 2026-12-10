@@ -278,7 +278,8 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay'): 
   }
   const q = show.quay();
   if (q) {
-    const k = [...st.ships.values()].filter((o) => o !== d && o.at === 'quay' && o.moor && !o.ply).length;
+    // (Slot 0 is the route's berth at the quay: the idle lie further out.)
+    const k = [...st.ships.values()].filter((o) => o !== d && o.at === 'quay' && o.moor && !o.ply).length + 1;
     d.moor = quayMooring(q, show.size, d.kind, k);
     d.at = 'quay';
     d.slot = k;
@@ -289,6 +290,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const show = st.show!;
   // ── the model: her route, or where she lies ──
   if (rules.state === 'route' && rules.route && (!d.ply || d.town !== rules.route)) {
+    // Opened already on her route (never drawn yet): she starts from the quay.
+    if (d.m[15] !== 1 && !d.glide) d.at = 'quay';
     d.retry -= dt;
     if (d.retry <= 0) {
       const r = makeRoute(show, rules.route, d.ply ? null : { x: d.x, z: d.z, yaw: d.yaw });
@@ -308,14 +311,13 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     const unloading = d.crew.some((c) => c.task !== 'aboard');
     d.ply.step(dt, rules.state === 'route', unloading);
     if (d.ply.state === 'idle' && rules.state !== 'route') {
-      // Home and idle: she lies where she came in.
-      d.moor = { x: d.x, z: d.z, yaw: d.yaw };
-      d.at = 'quay';
+      // Home and idle: she makes her way from where she came in to lie at the quay, clear of the route's berth.
       d.ply = null;
       d.route = null;
       d.town = null;
-      show.lying[d.id] = 'quay';
-      show.keep();
+      d.moor = null;
+      settle(st, d, rules.yard, 'quay');
+      if (d.moor) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
     }
   } else if (!d.moor && !d.glide) settle(st, d, rules.yard, show.lying[d.id] ?? 'yard');
   else if (d.glide && !d.moor) settle(st, d, rules.yard, 'yard');
@@ -326,7 +328,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   let sailing = false;
   if (helm) {
     want = { x: helm.x, z: helm.z, yaw: (helm.heading * Math.PI) / 180 + Math.PI };
-    sailing = helm.sail > 0;
+    sailing = Math.abs(helm.speed) > 0.15 || helm.throttle !== 0;
     d.speed = helm.speed;
   } else if (d.ply) {
     want = plyPose(d);

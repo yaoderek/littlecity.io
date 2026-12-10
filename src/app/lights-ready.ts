@@ -34,10 +34,11 @@ import { TIME } from '@/style/time';
 import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
+import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader';
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | ShipSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -58,6 +59,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
   { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a staffed producer, so both her deals can be done.' },
   { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
+  ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
 ];
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
@@ -221,7 +223,8 @@ interface Plans {
   dressing: DressingPlan;
 }
 
-class Stage {
+/** (Exported for the scenes of ./ready/.) */
+export class Stage {
   readonly g: EmpireWorld;
   readonly seed: number;
   readonly fire: { x: number; z: number };
@@ -581,7 +584,7 @@ function chapter4(st: Stage, due = 9): void {
 }
 
 /** Where the player's pier stands (her mooring), else the fire. */
-function pierOf(st: Stage): { x: number; z: number } {
+export function pierOf(st: Stage): { x: number; z: number } {
   const pier = st.e.producers().find((p) => p.kind === 'pier');
   return pier ? { x: keyX(pier.at) + 0.5, z: keyZ(pier.at) + 0.5 } : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
 }
@@ -591,7 +594,7 @@ function pierOf(st: Stage): { x: number; z: number } {
  * town, so it is friendly and warns; a Cannon bought and set by the shore; one Lightning bought; played on,
  * touched as a player touches, until the raid sets out within `due` seconds.
  */
-function raidFrom(st: Stage, due = 8): { x: number; z: number } | null {
+export function raidFrom(st: Stage, due = 8): { x: number; z: number } | null {
   chapter4(st, 3);
   // WRITTEN: the gold for her blocks, the gift and the Cannon (what the town earns over these minutes, given
   // before she lands: the rules' snapshot is made again by a grant).
@@ -660,6 +663,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   };
   let look: Ready['look'];
   let then: Ready['then'];
+  let shipClock: ((snapshot: Record<string, unknown>, now: number, clock: number) => void) | undefined;
   switch (id) {
     case 'night': {
       night(st);
@@ -717,12 +721,22 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       look = { ...(gun ? { x: gun.x + 0.5, z: gun.z + 0.5 } : pierOf(st)), zoom: 2 };
       break;
     }
+    // Ships (Stage 4, marked): the shipyard, the launch, a route (./ready/ships.ts).
+    case 'shipyard':
+    case 'launch':
+    case 'route': {
+      const made = shipScene(id, st, state);
+      look = made.look;
+      shipClock = made.clock;
+      break;
+    }
     default:
       throw new Error(`no scene '${id}'`);
   }
   // The save's clock (WRITTEN): the moment the page opens; two hours earlier for the return.
   const snapshot = st.e.snapshot() as Record<string, unknown>;
   snapshot.now = id === 'away' ? now - 2 * 3600 * 1000 : now;
+  shipClock?.(snapshot, now, st.clock);
   state.empire = snapshot;
   state.play = st.play;
   state.jobs = st.jobs;
