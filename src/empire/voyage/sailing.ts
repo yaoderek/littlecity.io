@@ -3,11 +3,10 @@
 //
 //   steer      −1 to 1 (A/D, a drag, the stick): she turns, quicker the faster she goes, never not at all,
 //              so a becalmed boat can still be pointed away from a shore
-//   sail       three settings, furled, half, full: speed = top × setting × (0.4 + 0.6 × how far downwind she
-//              points): running before the wind 1.6 columns a second, across it 1.1, into it 0.65. The wind is
-//              shown (a pennant, streaks on the water: ./boat.system.ts), so the course is a choice. No
-//              tacking rule, no capsizing
-//   way        she gathers way and loses it over a couple of seconds, not at once
+//   throttle   −1 to 1 (W and S, the stick up and down): W held, she gathers way to full speed in about a
+//              second; let go, she glides down to a stop over about two; S slows her, stops her, then backs
+//              her gently. No sail to trim: the sail fills and furls by itself with her way (a look). The
+//              wind changes her speed only a little (./boat.system.ts shows it: a pennant, streaks)
 //   land       looked for ahead with her real hull: she slows as a shore nears and comes to rest a little
 //              off it, gently; nothing is ever hit hard. A dock (a block at the water's level) is a shore,
 //              and so are the world's last columns. Turned away, she sails on; grazing, she slides along
@@ -17,18 +16,19 @@
 // Positions are world columns (x, z: a column's middle is +0.5); headings are CameraPose.yaw's degrees
 // (0 looks toward −z, 90 toward −x).
 
-/** Her settings: furled, half, full. */
-export type SailSetting = 0 | 1 | 2;
-export const SAIL_SET: readonly number[] = [0, 0.5, 1];
-
 export const HELM = {
   /** Columns a second at full sail dead before the wind. A first voyage to the beacon is 80 to 130 columns. */
   top: 1.6,
   /** Degrees a second at full way, and the least turn, when barely moving. */
   turn: 34,
   minTurn: 20,
-  /** How quickly she gathers or loses way (1/s). */
-  accel: 0.55,
+  /** How quickly she gathers way with W held (1/s: about a second to full), glides down when let go (about
+   * two to a stop), and loses way with S. */
+  accel: 3,
+  glide: 1.6,
+  slow: 2.6,
+  /** Backing with S held: this share of her top speed. */
+  back: 0.3,
   /** How hard she can lose way before a shore (columns/s²): she sees it in time to stop at this. */
   brake: 1.4,
   /** Columns a second she drops back, stern first, when pinned bow-on with no room to turn. */
@@ -49,9 +49,10 @@ export interface Boat {
   x: number;
   z: number;
   heading: number;
-  /** Columns a second, now. */
+  /** Columns a second, now (negative: backing). */
   speed: number;
-  sail: SailSetting;
+  /** −1 … 1: forward (W), nothing, back (S). */
+  throttle: number;
 }
 
 /** The wind where she is: the way it blows toward, and how hard (0–1.2). */
@@ -89,9 +90,11 @@ export function windFactor(heading: number, wind: SeaWind): number {
   return 0.4 + 0.6 * downwindOf(heading, wind);
 }
 
-/** The speed she makes for, by sail and wind (and the rough sea). */
+/** The speed she makes for, by the throttle and the wind (and the rough sea); negative backing. */
 export function targetSpeed(boat: Boat, wind: SeaWind, rough = 0): number {
-  return HELM.top * SAIL_SET[boat.sail]! * windFactor(boat.heading, wind) * (1 - 0.8 * Math.min(1, rough));
+  const th = Math.max(-1, Math.min(1, boat.throttle));
+  if (th < 0) return -HELM.top * HELM.back * -th;
+  return HELM.top * th * windFactor(boat.heading, wind) * (1 - 0.8 * Math.min(1, rough));
 }
 
 /** Points of her hull's footprint at a pose: what may not be solid. */
@@ -198,11 +201,16 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const look = bow + (top * top) / (2 * HELM.brake) + 1;
   const ahead = clearAhead(solid, boat.x, boat.z, boat.heading, look);
   const stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - bow));
+  // Astern too, for backing.
+  const astern = clearAhead(solid, boat.x, boat.z, boat.heading + 180, bow + 3);
+  const stopBack = Math.sqrt(2 * HELM.brake * Math.max(0, astern - bow));
   const goal = targetSpeed(boat, wind, rough);
-  const k = 1 - Math.exp(-HELM.accel * dt);
+  const rateIn = boat.throttle > 0 && goal >= boat.speed ? HELM.accel : boat.throttle < 0 ? HELM.slow : HELM.glide;
+  const k = 1 - Math.exp(-rateIn * dt);
   boat.speed += (goal - boat.speed) * k;
   if (boat.speed > stop) boat.speed = Math.max(stop, boat.speed - HELM.brake * 4 * dt);
-  if (boat.speed < 0.01 && goal === 0) boat.speed = 0;
+  if (boat.speed < -stopBack) boat.speed = Math.min(-stopBack, boat.speed + HELM.brake * 4 * dt);
+  if (Math.abs(boat.speed) < 0.01 && goal === 0) boat.speed = 0;
   const room = Math.min(1, stop / top);
   const [dx, dz] = directionOf(boat.heading);
   const nx = boat.x + dx * boat.speed * dt, nz = boat.z + dz * boat.speed * dt;

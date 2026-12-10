@@ -81,10 +81,6 @@
   "Land ahead: steer away": "前に陸がある。舵を切って",
   "The dead beacon: leave the helm here to relight it": "消えたのろし。ここで舵を離すと、もう一度ともせる",
   "She sails there by herself: steer to take her yourself": "船はひとりでそこへ向かう。舵を切れば自分で操れる",
-  "Push the stick up to set the sail": "スティックを上に倒して帆を張る",
-  "W sets the sail, A and D steer": "Wで帆を張り、AとDで舵を切る",
-  "The stick steers; push it up or down for more or less sail": "スティックで舵を切る。上や下に倒すと帆を増やしたり減らしたりできる",
-  "A and D steer, W and S set the sail. Space: the view from the bow": "AとDで舵、WとSで帆。スペース：へさきからのながめ",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "霧が濃すぎて、ここには建てられません。まず近くに建てましょう。家はどれも周りの土地を照らします。",
   "Get a roof up and a fire lit before dark": "暗くなる前に屋根を上げ、火をおこそう",
   "Settle twelve people, get a stall earning and raise the flag": "12人を住まわせ、屋台で稼ぎ、旗を揚げよう",
@@ -971,5 +967,7 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町"
+  "Garden town": "庭の町",
+  "W and S: forward and back. A and D: steer.": "WとS：前進と後退。AとD：舵。",
+  "The stick: up forward, down back, sideways to steer.": "スティック：上で前進、下で後退、左右で舵。"
 }

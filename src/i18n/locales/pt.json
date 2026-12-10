@@ -82,10 +82,6 @@
   "Land ahead: steer away": "Terra à frente: vire o leme",
   "The dead beacon: leave the helm here to relight it": "O farol de fogo apagado: deixe o leme aqui para reacendê-lo",
   "She sails there by herself: steer to take her yourself": "Ele navega até lá sozinho: vire o leme para conduzi-lo você",
-  "Push the stick up to set the sail": "Empurre a alavanca para cima para içar a vela",
-  "W sets the sail, A and D steer": "W iça a vela, A e D viram",
-  "The stick steers; push it up or down for more or less sail": "A alavanca vira; empurre para cima ou para baixo para mais ou menos vela",
-  "A and D steer, W and S set the sail. Space: the view from the bow": "A e D viram, W e S ajustam a vela. Espaço: a vista da proa",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "A névoa está densa demais para construir aqui: construa mais perto primeiro, cada casa ilumina a terra ao redor.",
   "Get a roof up and a fire lit before dark": "Levante um telhado e acenda uma fogueira antes de escurecer",
   "Settle twelve people, get a stall earning and raise the flag": "Assente doze pessoas, faça uma barraca render e hasteie a Bandeira",
@@ -986,5 +982,7 @@
   "River town": "Cidade ribeirinha",
   "Farming village": "Vilarejo agrícola",
   "Hill town": "Cidade na colina",
-  "Garden town": "Cidade de jardins"
+  "Garden town": "Cidade de jardins",
+  "W and S: forward and back. A and D: steer.": "W e S: para a frente e para trás. A e D: virar.",
+  "The stick: up forward, down back, sideways to steer.": "A alavanca: para cima avança, para baixo recua, para os lados vira."
 }

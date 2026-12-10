@@ -82,10 +82,6 @@
   "Land ahead: steer away": "Land voraus: dreh ab",
   "The dead beacon: leave the helm here to relight it": "Das erloschene Leuchtfeuer: verlass hier das Steuer, um es neu zu entzünden",
   "She sails there by herself: steer to take her yourself": "Es segelt von selbst hin: steuere, um es selbst zu führen",
-  "Push the stick up to set the sail": "Drück den Stick nach oben, um das Segel zu setzen",
-  "W sets the sail, A and D steer": "W setzt das Segel, A und D steuern",
-  "The stick steers; push it up or down for more or less sail": "Der Stick steuert; nach oben oder unten für mehr oder weniger Segel",
-  "A and D steer, W and S set the sail. Space: the view from the bow": "A und D steuern, W und S setzen das Segel. Leertaste: der Blick vom Bug",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "Der Nebel ist zu dicht, um hier zu bauen: Bau erst näher heran, jedes Haus erhellt das Land um sich.",
   "Get a roof up and a fire lit before dark": "Bring vor Einbruch der Dunkelheit ein Dach hoch und ein Feuer in Gang",
   "Settle twelve people, get a stall earning and raise the flag": "Siedle zwölf Leute an, bring einen Stand zum Verdienen und hiss die Flagge",
@@ -986,5 +982,7 @@
   "River town": "Flussstadt",
   "Farming village": "Bauerndorf",
   "Hill town": "Bergstadt",
-  "Garden town": "Gartenstadt"
+  "Garden town": "Gartenstadt",
+  "W and S: forward and back. A and D: steer.": "W und S: vor und zurück. A und D: steuern.",
+  "The stick: up forward, down back, sideways to steer.": "Der Stick: nach oben vorwärts, nach unten zurück, zur Seite steuern."
 }

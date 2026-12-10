@@ -3,7 +3,8 @@
 //
 //   steer       A/D or the arrows, the stick sideways on a phone, or the mouse dragged with its button held
 //               (8 pixels before it counts). A plain click does nothing; moving the mouse does nothing
-//   sail        W raises one setting, S lowers one (furled, half, full); the stick pushed up or pulled down
+//   go          W (or up, or the stick pushed up) held: forward; S (down): slow, stop, then back gently.
+//               Nothing held: she glides to a stop. No sail to set: it fills and furls by itself
 //   the eyes    a chase view, above and behind her a little to port, looking at the water 6 columns ahead of
 //               her bow, so where she is going is seen beside her. Space (the key only) is the bow's eyes:
 //               low over the stem-head, the sail not drawn, and back
@@ -18,7 +19,6 @@
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { t } from '@/i18n';
-import type { SailSetting } from '@/empire/voyage/sailing';
 import { HELM, headingOf } from '@/empire/voyage/sailing';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { Job, JobContext, JobInput } from './types';
@@ -64,7 +64,6 @@ export function helmJob(): HelmJob {
   let target: HelmTarget | null = null;
   let eyes: 'chase' | 'helm' = 'chase';
   let camYaw = 0;
-  let lastY = 0;
   let hinted = '';
   let time = 0;
   let pull = 0;
@@ -102,7 +101,6 @@ export function helmJob(): HelmJob {
       target = tg;
       eyes = 'chase';
       camYaw = v.boat.heading;
-      lastY = 0;
       hinted = '';
       time = 0;
       pull = 0;
@@ -128,10 +126,8 @@ export function helmJob(): HelmJob {
       if (input.held) dragged += Math.abs(input.dx);
       const drag = input.held && dragged >= DRAG ? input.dx * 0.03 : 0;
       v.steer = Math.max(-1, Math.min(1, input.moveX + drag));
-      // Sails: one notch on each push of W or S (or the stick past half way).
-      const y = input.moveY > 0.6 ? 1 : input.moveY < -0.6 ? -1 : 0;
-      if (y !== lastY && y !== 0) v.setSail(Math.max(0, Math.min(2, boat.sail + y)) as SailSetting);
-      lastY = y;
+      // W forward, S back (the stick up and down): held, not notched.
+      v.throttle = Math.max(-1, Math.min(1, input.moveY));
       if (input.space) job.eyes();
       // The camera swings round after her, a moment late.
       const d = ((((boat.heading - camYaw) % 360) + 540) % 360) - 180;
@@ -177,11 +173,10 @@ export function helmJob(): HelmJob {
       const reached = v.reached;
       if (v.rough > 0.05) hint(t('The sea is too rough out here: she turns back'));
       else if (tookBack > 0) hint(t('You have the helm'));
-      else if (v.held > 0.9 && boat.sail > 0 && boat.speed > 0.2) hint(t('Land ahead: steer away'));
+      else if (v.held > 0.9 && v.throttle > 0 && boat.speed > 0.2) hint(t('Land ahead: steer away'));
       else if (reached?.kind === 'beacon' && !v.isLit(reached.id)) hint(t('The dead beacon: leave the helm here to relight it'));
       else if (v.course) hint(t('She sails there by herself: steer to take her yourself'));
-      else if (boat.sail === 0 && boat.speed < 0.2) hint(target.touch ? t('Push the stick up to set the sail') : t('W sets the sail, A and D steer'));
-      else if (time < 8) hint(target.touch ? t('The stick steers; push it up or down for more or less sail') : t('A and D steer, W and S set the sail. Space: the view from the bow'));
+      else if (time < 10 || Math.abs(boat.speed) < 0.15) hint(target.touch ? t('The stick: up forward, down back, sideways to steer.') : t('W and S: forward and back. A and D: steer.'));
       else hint(null);
     },
     end() {
