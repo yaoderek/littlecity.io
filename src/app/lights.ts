@@ -281,7 +281,7 @@ export function startLightsJobs(o: {
   empire(): JobsEmpire | null;
   track?(event: string, props: Record<string, string | number>): void;
 }): EmpireJobs {
-  const rock = shoreRock(o.boot.terrain, o.boot.plan.size, o.boot.plan.landing.fire);
+  const rock = shoreRock(o.boot.terrain, o.boot.plan.size, o.boot.plan.landing.fire, o.boot.plan.landing.cove);
   return createEmpireJobs({
     view: o.view,
     parent: o.parent,

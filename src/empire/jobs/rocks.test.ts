@@ -37,8 +37,10 @@ describe('the rocks at the landing', () => {
   it('every generated landing has rocks to fish from near its fire', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const { terrain, plan } = generateEmpireWorld(seed);
-      const r = shoreRock(terrain, plan.size, plan.landing.fire);
+      const r = shoreRock(terrain, plan.size, plan.landing.fire, plan.landing.cove);
       expect(r, `seed ${seed}`).not.toBeNull();
+      // Clear of the cove where the wreck lies (art-1 fix 6: the fishing view faces open water, not the hull).
+      expect(Math.hypot(r!.x - plan.landing.cove.x, r!.z - plan.landing.cove.z)).toBeGreaterThanOrEqual(5);
       expect(Math.hypot(r!.x - plan.landing.fire.x, r!.z - plan.landing.fire.z)).toBeLessThanOrEqual(16);
     }
   });
