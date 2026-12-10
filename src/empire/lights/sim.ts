@@ -18,7 +18,7 @@ import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { Edit } from '@/core/world';
 import type { TownBuilder } from '@/scenario/builder';
-import { createEmpire, type Empire } from '../lights-api';
+import { createEmpire, type Empire, type Find } from '../lights-api';
 import { ENTRIES } from '@/guide/entries';
 import { recipeOf } from './discover';
 import { town } from './testing';
@@ -27,6 +27,17 @@ import { town } from './testing';
 export const BUILD_SECONDS = 3;
 /** Seconds of play one go at a mini-game takes, walking there included. */
 export const JOB_SECONDS = 30;
+/** Chapter 3's voyage, in seconds of play at the helm: out to the wreck (it is seen on the way), the dive, on to
+ * the beacon's headland and the landing, and home. The finds lie about 30 to 60 columns out (design 5's
+ * wilds band); a skiff sails a column in about two seconds. */
+export const SAIL = { toWreck: 60, dive: 40, toBeacon: 90, land: 20, home: 90 };
+/** Seconds to repair the boat once paid for. */
+export const BOAT_SECONDS = 20;
+/** The finds the model player sails to (ids only matter to the rules). */
+const SIM_FINDS: Find[] = [
+  { id: 'wreck', kind: 'wreck', x: 100, z: 100, landmass: -1 },
+  { id: 'beacon', kind: 'beacon', x: 130, z: 120, landmass: 1 },
+];
 /** Gold the model player keeps back when buying blocks. */
 export const GOLD_KEPT = 10;
 
@@ -124,6 +135,11 @@ export interface SimResult {
   gold: number;
   /** Times the player stood with no blocks and no gold, and a felling paid every time. */
   broke: number;
+  /** Chapter 3 (with `chapter3`): minutes of play when the boat was repaired, the wreck salvaged, the beacon relit, a Lighthouse affordable. */
+  boatAt: number | null;
+  wreckAt: number | null;
+  relitAt: number | null;
+  lighthouseAt: number | null;
   /** The steps in the order they were built. */
   order: number[];
   /** The longest stretch (seconds) of only passing the time with no boat on its way; seconds when nothing suggested could be made. */
@@ -135,15 +151,19 @@ export interface SimResult {
   activeFive: number;
 }
 
-/** Plays one model player from landfall until the flag goes up (or `capMinutes` of play). */
-/** `log`, if given, gets a line for each thing the player did (for reading a run). */
-export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: string[]): SimResult {
+/**
+ * Plays one model player from landfall until the flag goes up (or `capMinutes` of play); with `chapter3`, on
+ * through chapter 3 until the beacon is relit and a Lighthouse could be bought. `log`, if given, gets a line
+ * for each thing the player did (for reading a run).
+ */
+export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: string[], chapter3 = false): SimResult {
   const variant = seed % 12;
   const steps = buildOrder(variant).length;
   const player = PLAYERS[kind];
   let now = 1_000_000;
   let play = 0;
   let e: Empire = createEmpire(seed, null, now);
+  e.setFinds(SIM_FINDS);
   let built = 0;
   const order: number[] = [];
   const see = (mask: number) => {
@@ -157,6 +177,14 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let goes = 0;
   let chapter2: number | null = null;
   let flag: number | null = null;
+  // Chapter 3: what is done when the current busy stretch ends; where the boat is; when each thing happened.
+  let then: (() => void) | null = null;
+  let trip: 'home' | 'out' | 'salvaged' = 'home';
+  let boatAt: number | null = null;
+  let wreckAt: number | null = null;
+  let relitAt: number | null = null;
+  let lighthouseAt: number | null = null;
+  let flagSnap: { snap: unknown; now: number; built: number } | null = null;
   let sittings = 1;
   let inSitting = 0;
   let broke = 0;
@@ -176,18 +204,22 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   };
 
   e.tick(now, play);
-  while (play < capMinutes * 60 && flag === null) {
+  const done = () => (chapter3 ? lighthouseAt !== null : flag !== null);
+  while (play < capMinutes * 60 && !done()) {
     // A sitting ends: save, go away, come back.
     if (inSitting >= player.sitting) {
       const snap = JSON.parse(JSON.stringify(e.snapshot())) as unknown;
       now += player.gap * 1000;
       e = createEmpire(seed, snap, now);
+      e.setFinds(SIM_FINDS);
       see(built);
       e.tick(now, play);
       sittings++;
       inSitting = 0;
       busy = 0;
       job = null;
+      then = null;
+      if (trip === 'out') trip = 'home'; // a voyage left mid-way starts again from home
     }
     play += 1;
     now += 1000;
@@ -197,8 +229,14 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     // Nothing to do: only passing the time, and no boat on its way.
     if (busy > 0 && waiting && e.boatDue === null) longestIdle = Math.max(longestIdle, ++idleRun);
     else idleRun = 0;
-    if (e.chapter >= 3) {
+    if (e.chapter >= 3 && flag === null) {
       flag = play / 60;
+      flagSnap = { snap: JSON.parse(JSON.stringify(e.snapshot())) as unknown, now, built };
+      if (!chapter3) break;
+    }
+    if (relitAt !== null && lighthouseAt === null && e.gold >= (e.specials().find((x) => x.piece === 'lighthouse')?.price ?? Infinity)) {
+      lighthouseAt = play / 60;
+      say('a Lighthouse is affordable');
       break;
     }
     if (busy > 0) {
@@ -206,6 +244,11 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       if (busy === 0 && job) {
         e.jobPaid(job, quality(), at);
         job = null;
+      }
+      if (busy === 0 && then) {
+        const f = then;
+        then = null;
+        f();
       }
       continue;
     }
@@ -224,6 +267,66 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     // The town asks always has something the player can make with what it holds.
     if (!e.suggestions().some((x) => recipeOf(ENTRIES.find((en) => en.id === x.entry)!).blocks <= e.blocks)) unmakeable++;
+    if (e.chapter >= 3 && chapter3) {
+      if (!e.boat.repaired) {
+        if (e.repairBoat()) {
+          boatAt = play / 60;
+          say('repaired the boat');
+          busy = BOAT_SECONDS;
+          continue;
+        }
+        const short = e.boat.cost - e.blocks;
+        let n = 0;
+        while (n < short && e.blockPrice(n + 1) <= e.gold - GOLD_KEPT) n++;
+        if (n > 0 && e.buyBlocks(n)) {
+          say(`bought ${n} blocks`);
+          continue;
+        }
+        startJob('felling');
+        continue;
+      }
+      if (relitAt === null && trip === 'home') {
+        // Out to the wreck: seen on the way, dived on.
+        say('sailing to the wreck');
+        trip = 'out';
+        busy = SAIL.toWreck + SAIL.dive;
+        waiting = false;
+        then = () => {
+          e.found('wreck');
+          e.salvage('wreck');
+          wreckAt = play / 60;
+          trip = 'salvaged';
+          say('salvaged the wreck');
+        };
+        continue;
+      }
+      if (relitAt === null && (trip as string) === 'salvaged') {
+        // On to the beacon when the gold will be there on arrival; else home to fish meanwhile.
+        if (e.gold + e.rate * SAIL.toBeacon >= e.beaconPrice) {
+          say('sailing to the beacon');
+          busy = SAIL.toBeacon + SAIL.land;
+          waiting = false;
+          then = () => {
+            e.found('beacon');
+            if (e.relight('beacon')) {
+              relitAt = play / 60;
+              say('relit the beacon');
+            }
+            trip = 'home';
+            busy = SAIL.home;
+          };
+          continue;
+        }
+        startJob('fishing');
+        continue;
+      }
+      if (relitAt === null) {
+        startJob('fishing');
+        continue;
+      }
+      startJob('fishing'); // saving for the Lighthouse
+      continue;
+    }
     // The first step, in order, that can be built now; else what the first one on the tray lacks.
     let lack: { why: 'blocks' | 'gold'; edits: Edit[] } | null = null;
     let did = false;
@@ -270,8 +373,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   // At the flag: an hour away against five minutes of active play.
   let awayHour = 0;
   let activeFive = 0;
-  if (flag !== null) {
-    const snap = JSON.parse(JSON.stringify(e.snapshot())) as unknown;
+  if (flagSnap) {
+    const { snap, now, built } = flagSnap;
     const back = createEmpire(seed, snap, now + 3600_000);
     back.on('away', (p) => (awayHour = p.gold));
     const last = townOf(variant, built);
@@ -291,13 +394,13 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, order, longestIdle, unmakeable, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, boatAt, wreckAt, relitAt, lighthouseAt, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
-/** Every kind of player on `seeds` seeds. */
-export function simulateAll(seeds = 20): SimResult[] {
+/** Every kind of player on `seeds` seeds (through chapter 3 with `chapter3`). */
+export function simulateAll(seeds = 20, chapter3 = false): SimResult[] {
   const out: SimResult[] = [];
-  for (const kind of Object.keys(PLAYERS) as PlayerKind[]) for (let s = 1; s <= seeds; s++) out.push(simulate(s, kind));
+  for (const kind of Object.keys(PLAYERS) as PlayerKind[]) for (let s = 1; s <= seeds; s++) out.push(simulate(s, kind, chapter3 ? 90 : 60, undefined, chapter3));
   return out;
 }
 
@@ -316,6 +419,17 @@ export function pacingTable(results: readonly SimResult[]): string {
     lines.push(
       `| ${kind} | ${f(Math.min(...c2))} / ${f(med(c2))} / ${f(Math.max(...c2))} | ${f(Math.min(...fl))} / ${f(med(fl))} / ${f(Math.max(...fl))} | ${Math.max(...rs.map((r) => r.longestIdle))} | ${med(rs.map((r) => r.sittings))} | ${med(rs.map((r) => r.people))} | ${med(rs.map((r) => r.rate)).toFixed(2)} | ${Math.round(med(rs.map((r) => r.awayHour)))} vs ${Math.round(med(rs.map((r) => r.activeFive)))} |`,
     );
+  }
+  if (results.some((r) => r.relitAt !== null)) {
+    lines.push('', '| Player | Boat repaired (min) | Wreck salvaged | Beacon relit | A Lighthouse affordable |', '|---|---|---|---|---|');
+    for (const kind of Object.keys(PLAYERS) as PlayerKind[]) {
+      const rs = results.filter((r) => r.kind === kind);
+      const col = (pick: (r: SimResult) => number | null) => {
+        const xs = rs.map((r) => pick(r) ?? Infinity);
+        return `${f(Math.min(...xs))} / ${f(med(xs))} / ${f(Math.max(...xs))}`;
+      };
+      lines.push(`| ${kind} | ${col((r) => r.boatAt)} | ${col((r) => r.wreckAt)} | ${col((r) => r.relitAt)} | ${col((r) => r.lighthouseAt)} |`);
+    }
   }
   return lines.join('\n');
 }

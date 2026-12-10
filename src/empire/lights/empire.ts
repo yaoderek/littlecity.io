@@ -4,12 +4,12 @@
 // Pure: it never reads the clock, the DOM or storage. Time comes in through tick(now, play), the town
 // through see(); what it holds is plain data, given out by snapshot() and taken back by createEmpire().
 
-import { keyX, keyZ, type CellKey, type EdgeKey } from '@/core/grid';
+import { key, keyX, keyZ, type CellKey, type EdgeKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
-import type { LightMask } from '../light';
-import { SPECIAL_PIECES, type ChainLink, type Empire, type EmpireEvents, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { BEACON_REACH, type Light, type LightMask } from '../light';
+import { SPECIAL_PIECES, type ChainLink, type Empire, type EmpireEvents, type Find, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
@@ -20,6 +20,9 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  BEACON,
+  BOAT_REPAIR,
+  SALVAGE,
   BLOCK_PRICE,
   BOAT_EVERY,
   CHAIN_UNIT,
@@ -85,6 +88,12 @@ export interface LightsState {
   /** Gatherings under way: paid at their last stop, or when `due` (seconds of play) comes. */
   carrying: { id: number; gold: number; at: CellKey; last: number; due: number }[];
   nextGathering: number;
+  /** Chapter 3: the boat repaired; finds seen, salvaged, relit (with their column, for their light), mended. */
+  boatRepaired: boolean;
+  seen: string[];
+  salvaged: string[];
+  relit: { id: string; x: number; z: number }[];
+  mended: { id: string; x: number; z: number }[];
   /** The mini-games played this town day, for their taper. */
   jobs: { day: number; goes: Record<string, number> };
 }
@@ -115,6 +124,11 @@ export function newState(seed: number, now: number): LightsState {
     carrying: [],
     nextGathering: 1,
     jobs: { day: 0, goes: {} },
+    boatRepaired: false,
+    seen: [],
+    salvaged: [],
+    relit: [],
+    mended: [],
   };
 }
 
@@ -158,6 +172,14 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   const jobs = (o.jobs ?? {}) as { day?: unknown; goes?: unknown };
   s.jobs = { day: num(jobs.day, 0), goes: {} };
   if (jobs.goes && typeof jobs.goes === 'object') for (const [k, v] of Object.entries(jobs.goes)) if (num(v, -1) >= 0) s.jobs.goes[k] = v as number;
+  s.boatRepaired = o.boatRepaired === true;
+  const ids = (x: unknown) => (Array.isArray(x) ? x.filter((e): e is string => typeof e === 'string') : []);
+  const cols = (x: unknown) =>
+    Array.isArray(x) ? (x as Record<string, unknown>[]).filter((e) => e && typeof e.id === 'string').map((e) => ({ id: e.id as string, x: num(e.x, 0), z: num(e.z, 0) })) : [];
+  s.seen = ids(o.seen);
+  s.salvaged = ids(o.salvaged);
+  s.relit = cols(o.relit);
+  s.mended = cols(o.mended);
   s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));
   return s;
 }
@@ -174,6 +196,9 @@ export function coinOf(rate: number): number {
   for (const c of COIN_SUMS) if (c >= want) return c;
   return COIN_SUMS[COIN_SUMS.length - 1]!;
 }
+
+/** A relit beacon's great light (design 6: reach 16). */
+const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: BEACON_REACH });
 
 /** Growers ripen bonuses (design 7.2). */
 const GROWERS = new Set<ProducerKind>(['wheat-field', 'orchard', 'paddock', 'herb-garden', 'hives']);
@@ -193,6 +218,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let spent: Spent | null = null;
   let found: Found[] = [];
   let homes = 0;
+  let homesAll = 0;
+  let lastMask: LightMask | null = null;
+  const findsById = new Map<string, Find>();
   let flags = 0;
   let natural = new Set<EdgeKey>(s.naturalEdges);
   // Staffing and rates, worked out again whenever people, producers or happiness change.
@@ -213,8 +241,12 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let warehouses = 0;
   let seen = false;
 
+  /** People counted: those whose homes stand on clear land (a lost light's people sleep with its land). */
+  function awake(): number {
+    return Math.min(s.people, homes);
+  }
   function restaff(): void {
-    const workers = Math.ceil(s.people / PEOPLE_PER_WORKER);
+    const workers = Math.ceil(awake() / PEOPLE_PER_WORKER);
     const staffed = new Set<string>();
     for (let i = 0; i < found.length && i < workers; i++) staffed.add(found[i]!.key);
     const at = new Map<string, CellKey>(found.map((p) => [p.key, p.at]));
@@ -236,7 +268,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const foods = new Set<string>();
     for (const l of links) if ((FOODS as readonly string[]).includes(l.good)) foods.add(l.good);
     const market = found.some((p) => staffed.has(p.key) && (p.kind === 'stall' || p.kind === 'inn'));
-    wants = wantsOf(counts, s.people, foods.size + (market ? 1 : 0), s.raided);
+    wants = wantsOf(counts, awake(), foods.size + (market ? 1 : 0), s.raided);
     happiness = happinessOf(wants, START_HAPPINESS);
     const f = happinessFactor(happiness);
     for (const l of links) l.rate *= f;
@@ -261,6 +293,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const x = keyX(p.at), z = keyZ(p.at);
     for (const b of list) if (b.kind === 'barn' && b.staffed && (keyX(b.at) - x) ** 2 + (keyZ(b.at) - z) ** 2 <= BARN_REACH * BARN_REACH) return b;
     return null;
+  }
+  function payGold(gold: number, at: CellKey): void {
+    pay(gold, at);
   }
   function pay(gold: number, at: CellKey): void {
     if (gold <= 0) return;
@@ -330,9 +365,11 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     return goalOf(s.chapter, {
       houseBuilt: homes > 0 || s.houseAt !== null,
       nightPassed: nightPassed(),
-      people: s.people,
+      people: awake(),
       stallEarning: list.some((p) => p.kind === 'stall' && p.staffed && p.rate > 0),
       flags,
+      boatRepaired: s.boatRepaired,
+      beaconsRelit: s.relit.length,
     });
   }
   function nightPassed(): boolean {
@@ -375,16 +412,20 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     world = w;
     const ruined = ruinedStructures(shape);
     counts = countWants(shape, mask, ruined);
-    found = findProducers(shape, dressing, mask, ruined);
+    // Every producer, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
+    const all = findProducers(shape, dressing, null, ruined);
+    found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
     allLinks = findLinks(found, dressing?.nav ?? null);
     if (dressing) {
       // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
-      const keys = new Set(found.map((p) => p.key));
+      const keys = new Set(all.map((p) => p.key));
       for (const k of Object.keys(s.made)) if (!keys.has(k)) delete s.made[k];
       for (const k of Object.keys(s.grow)) if (!keys.has(k)) delete s.grow[k];
       s.ripe = s.ripe.filter((k) => keys.has(k));
     }
     homes = homesOf(shape, mask, ruined);
+    homesAll = homesOf(shape, null, ruined);
+    lastMask = mask;
     flags = 0;
     for (const b of w.blocks.values()) if (b.kind === 'flag' && !b.ruin) flags++;
     halls = 0;
@@ -396,7 +437,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     }
     seen = true;
     discover(shape, dressing, mask);
-    if (s.people > homes) s.people = homes;
+    // People leave only when their homes are gone; under mist they sleep and are not counted (`awake`).
+    if (s.people > homesAll) s.people = homesAll;
     if (homes > 0 && s.houseAt === null) s.houseAt = s.played;
     restaff();
     checkChapter();
@@ -404,7 +446,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   }
   function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
     const made = new Set(s.discovered);
-    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0), made)) {
+    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, s.mended), made)) {
       const prize = prizeOf(entry);
       s.discovered.push(entry.id);
       s.blocksIn += prize.blocks;
@@ -453,7 +495,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (s.emptySince === null) s.emptySince = s.played;
       if (due <= 0) {
         const room = s.people < FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE ? FIRST_SETTLERS - s.people : Infinity;
-        const n = Math.min(BOAT_MAX, homes - s.people, room);
+        const n = Math.min(BOAT_MAX, homes - awake(), room);
         s.people += n;
         s.lastBoat = s.played;
         restaff();
@@ -473,10 +515,18 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
    * design 7.4) while they stay empty; past the first twelve, only at HAPPY_TO_ARRIVE or more.
    */
   function boatDue(): number | null {
-    if (s.people >= homes || (s.people >= FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE)) return null;
+    if (awake() >= homes || (s.people >= FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE)) return null;
     const since = s.emptySince ?? s.played;
     const at = Math.max(since + FIRST_BOAT, s.lastBoat === null ? -Infinity : s.lastBoat + BOAT_EVERY / happinessFactor(happiness));
     return Math.max(0, at - s.played);
+  }
+
+  function beaconPrice(): number {
+    return Math.round(BEACON.price * BEACON.growth ** s.relit.length);
+  }
+  function afterFind(): void {
+    checkChapter();
+    emit('changed', null);
   }
 
   function payAway(): void {
@@ -528,7 +578,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return blocksLeft();
     },
     get people() {
-      return s.people;
+      return awake();
     },
     get homes() {
       return homes;
@@ -625,6 +675,69 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const blocks = Math.max(1, Math.round(JOB.fellBlocks * (0.5 + q) * taper));
       addBlocks(blocks, at, 'felling');
       return { gold: 0, blocks };
+    },
+    get boat() {
+      return { repaired: s.boatRepaired, cost: BOAT_REPAIR };
+    },
+    get beaconPrice() {
+      return beaconPrice();
+    },
+    lights() {
+      return s.relit.map((r) => beaconLight(r.id, r.x, r.z));
+    },
+    finds() {
+      return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
+    },
+    repairBoat() {
+      if (s.boatRepaired || s.chapter < 3 || blocksLeft() < BOAT_REPAIR) return false;
+      s.boatRepaired = true;
+      s.lost.blocks += BOAT_REPAIR; // spent outside the world
+      afterFind();
+      return true;
+    },
+    setFinds(list) {
+      findsById.clear();
+      for (const f of list) findsById.set(f.id, f);
+    },
+    found(id) {
+      const f = findsById.get(id);
+      if (!f || s.seen.includes(id)) return false;
+      s.seen.push(id);
+      emit('found', { id, kind: f.kind, x: f.x, z: f.z });
+      emit('changed', null);
+      return true;
+    },
+    salvage(id) {
+      const f = findsById.get(id);
+      if (!f || !s.seen.includes(id) || s.salvaged.includes(id)) return null;
+      const pay = SALVAGE[f.kind as keyof typeof SALVAGE];
+      if (!pay) return null;
+      s.salvaged.push(id);
+      const at = key(f.x, 0, f.z);
+      if (pay.gold > 0) payGold(pay.gold, at);
+      if (pay.blocks > 0) addBlocks(pay.blocks, at, 'salvage');
+      emit('changed', null);
+      return { blocks: pay.blocks, gold: pay.gold };
+    },
+    relight(id) {
+      const f = findsById.get(id);
+      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || s.relit.some((r) => r.id === id)) return null;
+      const price = beaconPrice();
+      if (s.gold < price) return null;
+      s.gold -= price;
+      s.relit.push({ id, x: f.x, z: f.z });
+      const light = beaconLight(id, f.x, f.z);
+      emit('relit', { id, light });
+      afterFind();
+      return light;
+    },
+    mend(id) {
+      const f = findsById.get(id);
+      if (!f || f.kind !== 'ruin' || s.mended.some((r) => r.id === id)) return false;
+      if (lastMask && !lastMask.clear(f.x, f.z)) return false;
+      s.mended.push({ id, x: f.x, z: f.z });
+      emit('changed', null);
+      return true;
     },
     setRaided() {
       if (s.raided) return;

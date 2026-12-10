@@ -34,3 +34,29 @@ describe('pacing, chapters 1 and 2', () => {
     for (const r of results) expect(r.awayHour, `${r.kind} seed ${r.seed}`).toBeGreaterThan(r.activeFive);
   });
 });
+
+describe('pacing, chapter 3', () => {
+  let ch3: SimResult[] = [];
+  beforeAll(() => {
+    ch3 = simulateAll(20, true);
+  }, 300_000);
+
+  test('the boat repaired, a wreck salvaged and the beacon relit by 20 to 25 minutes of play (sooner with a sitting away)', () => {
+    for (const r of ch3) {
+      const who = `${r.kind} seed ${r.seed}`;
+      expect(r.boatAt, who).not.toBeNull();
+      expect(r.wreckAt, who).not.toBeNull();
+      expect(r.relitAt, who).not.toBeNull();
+      expect(r.relitAt!, who).toBeLessThanOrEqual(25);
+      if (r.kind !== 'sittings') expect(r.relitAt!, who).toBeGreaterThanOrEqual(20);
+    }
+  });
+
+  test('a Lighthouse is affordable within five minutes of the beacon', () => {
+    for (const r of ch3) expect(r.lighthouseAt! - r.relitAt!, `${r.kind} seed ${r.seed}`).toBeLessThanOrEqual(5);
+  });
+
+  test('never stuck through chapter 3', () => {
+    for (const r of ch3) expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
+  });
+});
