@@ -6,6 +6,7 @@ import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { FIRE_REACH, LAND_SIGHT, TOWN_REACH as LIGHT_TOWN_REACH } from '@/empire/light';
+import { setBuildGate } from '@/world/world';
 import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from './empire-world';
 import { distanceToLand, seaPath, SKIFF_BAND } from './finds';
 import { FIRST_TOWN_SHARE, TOWN_HOUSES, TOWN_REACH, traderWay } from './towns';
@@ -93,6 +94,16 @@ describe('the survivor towns', () => {
     const edge = (x: number, z: number): number => Math.min(x, z, n - 1 - x, n - 1 - z);
     const sea = (c: number): boolean => terrain.height[c] === 0 && !atSea.has(c) && edge(c % n, Math.floor(c / n)) >= 8 && share(c % n, Math.floor(c / n)) <= SKIFF_BAND - 0.02;
     expect(seaPath(n, dl, sea, start.x + start.z * n, (c) => Math.hypot((c % n) - t.berth.x, Math.floor(c / n) - t.berth.z) <= 4)).not.toBeNull();
+  });
+
+  test('a world made while an empire runs (its light gating edits) grows the same towns', () => {
+    setBuildGate(() => ({ ok: false, reason: 'mist' }));
+    try {
+      const again = generateEmpireWorld(3);
+      expect(again.plan.towns.map((t) => [t.id, t.x, t.z, t.cells])).toEqual(worldOf(3).plan.towns.map((t) => [t.id, t.x, t.z, t.cells]));
+    } finally {
+      setBuildGate(null);
+    }
   });
 
   test('the bottle’s chart shows the first town', () => {

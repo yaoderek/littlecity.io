@@ -209,7 +209,11 @@ export function startTowns(host: TownsHost): Towns {
     const sell = p.deals.find((d): d is Extract<Deal, { kind: 'sell-blocks' }> => d.kind === 'sell-blocks');
     show.trader.deck = sell ? Math.max(1, Math.min(4, Math.ceil(sell.blocks / 5))) : 0;
   });
-  const offLeft = empire.on('traderLeft', () => (readIn = 0));
+  const offLeft = empire.on('traderLeft', () => {
+    readIn = 0;
+    // A load bought and never taken up before she went: told in full at once (the gold is not lost).
+    for (const l of show.loads.splice(0)) l.g.stops.forEach((_, i) => empire.carried(l.g.id, i));
+  });
 
   // ── the bubble over her ──
   const layer = document.createElement('div');
