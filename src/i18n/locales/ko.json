@@ -86,10 +86,6 @@
   "Land ahead: steer away": "앞에 땅이 있어요: 키를 돌리세요",
   "The dead beacon: leave the helm here to relight it": "꺼진 봉화: 여기서 키를 놓으면 다시 불을 붙일 수 있어요",
   "She sails there by herself: steer to take her yourself": "배가 알아서 그리로 가요: 키를 돌리면 직접 몰아요",
-  "Push the stick up to set the sail": "스틱을 위로 밀어 돛을 펴세요",
-  "W sets the sail, A and D steer": "W로 돛을 펴고, A와 D로 키를 돌려요",
-  "The stick steers; push it up or down for more or less sail": "스틱으로 키를 돌려요. 위아래로 밀면 돛을 더 펴거나 접어요",
-  "A and D steer, W and S set the sail. Space: the view from the bow": "A와 D로 키, W와 S로 돛. 스페이스: 뱃머리에서 보기",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "안개가 너무 짙어서 여기에는 지을 수 없어요. 먼저 가까이에 지으세요. 집마다 주변 땅을 밝혀 줘요.",
   "This is their town.": "여기는 그들의 마을이에요.",
   "Get a roof up and a fire lit before dark": "어두워지기 전에 지붕을 올리고 불을 피우세요",
@@ -1033,5 +1029,7 @@
   "River town": "강변 마을",
   "Farming village": "농촌 마을",
   "Hill town": "언덕 마을",
-  "Garden town": "정원 마을"
+  "Garden town": "정원 마을",
+  "W and S: forward and back. A and D: steer.": "W와 S: 앞으로, 뒤로. A와 D: 키.",
+  "The stick: up forward, down back, sideways to steer.": "스틱: 위로 밀면 앞으로, 아래로 당기면 뒤로, 옆으로 키."
 }
