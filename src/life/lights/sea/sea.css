@@ -147,3 +147,23 @@
   35% { scale: 1.15; opacity: 1; }
   100% { scale: 1; opacity: 0.9; box-shadow: 0 0 0 14px rgba(255, 179, 71, 0); }
 }
+/* At the helm: a ring over a thing as it comes in reach, once. */
+.lc-sea-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 179, 71, 0.9);
+  opacity: 0;
+  pointer-events: none;
+}
+.lc-sea-ring-on {
+  animation: lc-sea-ring 1.1s ease-out 1;
+}
+@keyframes lc-sea-ring {
+  0% { scale: 0.4; opacity: 0.95; }
+  100% { scale: 1.8; opacity: 0; }
+}

@@ -8,6 +8,8 @@
 
 import type { Game } from '@/app/game';
 import { track } from '@/app/analytics';
+// Voyage (Stage 2, marked): the finds' pills and names placed through the helm's eye while it draws.
+import { seenOnScreen } from '@/life/lights/sea/eye';
 import type { LifeStage } from '@/life/api';
 import { t } from '@/i18n';
 import type { Tray } from '../tray';
@@ -113,7 +115,7 @@ export function createLightsUi(o: {
   const view = o.view;
   const names: DiscoveryNames | null = view ? createDiscoveryNames(view.stage, (p) => view.worldToScreen(p)) : null;
 
-  const finds: FindsUi | null = view && o.host.finds ? createFindsUi({ stage: view.stage, empire, source: o.host.finds, worldToScreen: (p) => view.worldToScreen(p), say: o.say }) : null;
+  const finds: FindsUi | null = view && o.host.finds ? createFindsUi({ stage: view.stage, empire, source: o.host.finds, worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]), say: o.say }) : null;
 
   // Round A (Shore): the landing's fire, tapped: one small pill on it (./fire.ts).
   const fire: FirePill | null = view
