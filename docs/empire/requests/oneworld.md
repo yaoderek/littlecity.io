@@ -72,8 +72,15 @@ same town alone on its island: 13 / 28 ms (`npm run bench`). Free build: `npm ru
 after this branch the same within noise (Node shape 12.8 / 12.3 ms, browser shape 10.7 / 9.5, dressing
 18.3 / 16.7, 14 draw calls and 585,621 triangles both, 59.5 fps both).
 
-**Next**: the frame where a dressing lands (133 ms desk, 400 ms phone), the page's heap, then life
-following the camera and far land drawn cheaply if the numbers call for them.
+6. Life follows the view (`src/life/focus.ts`): on a big map the walkers (the cap) are the residents of
+   the homes nearest the middle of the view, chosen again when the view moves on 32+ columns.
+7. The ships' sea field on a big map is worked out a tile at a time as ships ask (`lazySeaField`, same
+   numbers: `src/rules/life/sea-field.test.ts`): the frame where a dressing lands 133 → 100 ms (desk).
+
+**Open** (by what a player feels): the frame where a dressing lands is still ~100 ms on desk (the
+whole-world dressing handed to life and the view: crowd re-routing, `waterMask` and lane fields over the
+whole sea, troop patrols); the page's heap is 1.0–1.4 GB (`tools/oneworld-look.mjs --heap` samples it;
+not yet read); big worlds are not saved (codec still 48).
 
 ## Not yet sized (known)
 - Saves and share codes still assume 48 (`src/world/save.ts` limits, land section indices). A big world
