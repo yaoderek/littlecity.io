@@ -64,7 +64,7 @@ import { paperOf, seasonFrame, seasonGrade } from './season';
 import { hazy } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
-import { blendField, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
+import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
@@ -580,7 +580,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let mistEase: [number, number, number, number] | null = null;
   /** The mask changed in what is explored only (nothing became clear or stopped being), and no light is spreading. */
   const seenOnly = (mask: MistMask): boolean => {
-    if (!mistNow || mistNow.bytes.length !== mask.bytes.length || spread) return false;
+    // (Also while a light spreads: what is explored never waits for a front. It once did, and the boat's whole
+    // track stayed under cloud on the map and behind her while a light spread somewhere.)
+    if (!mistNow || mistNow.bytes.length !== mask.bytes.length) return false;
     const ch = maskChange(mask.size, mistNow.bytes, mask.bytes);
     return ch !== null && !ch.clear;
   };
@@ -1739,6 +1741,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           mistOld = data;
         }
         mistOld ??= data;
+        // What is explored is always the newest, in both fields: only the light's edge waits for its front.
+        if (mistOld !== data) exploredInto(mistOld, data);
         mistNow = { field: data, bytes: mask.bytes.slice(), lights: lights.map((l) => ({ ...l })) };
         if (!mistTex || mistTex.image.width !== mask.size) {
           mistTex?.dispose();

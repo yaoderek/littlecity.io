@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { blendField, maskChange, mistCoverOf, VEIL_WATER, EDGE_MIST, EDGE_SOFT, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
+import { blendField, exploredInto, maskChange, mistCoverOf, VEIL_WATER, EDGE_MIST, EDGE_SOFT, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
 
 describe('the mist field', () => {
   const size = 96;
@@ -294,5 +294,27 @@ describe('ships part the cloud (Derek, 2026-12-09: "ships still don\'t part the 
     expect(worst).toBeLessThanOrEqual(6.5);
     expect(edgeOpen(size, 100.5, 0.5)).toBe(0);
     expect(EDGE_MIST + EDGE_SOFT).toBeLessThan(5);
+  });
+});
+
+describe('what a ship explored shows at once, even while a light spreads (the map once kept her track under cloud)', () => {
+  test('the field before a spread takes the newest explored channel; its light\'s edge stays the old one', () => {
+    const size = 64;
+    const a = new Uint8Array(size * size), b = new Uint8Array(size * size);
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) if (Math.hypot(x - 20, z - 32) < 6) a[z * size + x] = b[z * size + x] = 2;
+    // The light grows (a spread begins from the old field) and, meanwhile, a boat explores a swath to the east.
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) if (Math.hypot(x - 20, z - 32) < 9) b[z * size + x] = 2;
+    const sailed = b.slice();
+    for (let z = 28; z < 37; z++) for (let x = 30; x < 60; x++) if (sailed[z * size + x] === 0) sailed[z * size + x] = 1;
+    const old = mistField(size, a), now = mistField(size, sailed);
+    const i = (x: number, z: number): number => (z * size + x) * 4;
+    expect(old[i(45, 32) + 1]).toBe(0);
+    exploredInto(old, now);
+    // Out on her swath the old field (shown outside the front) now holds it explored, at once.
+    expect(old[i(45, 32) + 1]).toBe(now[i(45, 32) + 1]);
+    expect(old[i(45, 32) + 1]).toBeGreaterThan(200);
+    // The light's edge in the old field is untouched: only its front moves it.
+    expect(old[i(28, 32)]).toBe(mistField(size, a)[i(28, 32)]);
+    expect(old[i(28, 32) + 3]).toBe(mistField(size, a)[i(28, 32) + 3]);
   });
 });

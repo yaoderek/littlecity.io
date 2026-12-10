@@ -273,6 +273,11 @@ export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, ch
   return [x0, z0, x1, z1];
 }
 
+/** The explored channel (g) of `from` copied into `into` (fields of one size): what is explored never waits for a light's front. */
+export function exploredInto(into: Uint8Array, from: Uint8Array): void {
+  for (let i = 1; i < into.length; i += 4) into[i] = from[i]!;
+}
+
 /** The columns where two masks differ (end exclusive), and whether any of them changed being clear; null if none. */
 export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: [number, number, number, number]; clear: boolean } | null {
   let x0 = size, z0 = size, x1 = -1, z1 = -1, clear = false;
@@ -593,7 +598,10 @@ vec4 mistAt(vec2 xz){
     vec4 o = texture(tMistOld, cuv);
     float dOld = mistRound(tMistOld, xz);
     float share = uMistReveal.w > 0.0 ? 1.0 - k : k;
+    // (Only the light's edge waits for its front: what is explored is always the newest.)
+    float gNow = m.g;
     m = mix(o, m, share);
+    m.g = gNow;
     d = mix(dOld, d, share);
     // (The bank rolls back eased; along it a faint brightening while it moves.)
     gMistGlint = step(0.0, uMistReveal.w) * (1.0 - smoothstep(0.0, 3.0, abs(r - uMistReveal.z + 1.0)));
