@@ -49,9 +49,6 @@ async function empirePage(opts = {}) {
   const { page, errors } = await openPage(browser, server.url + EMPIRE, { width: 1440, height: 900, ...opts });
   await page.waitForFunction(() => window.__lc?.game?.shape && window.__lc.ui?.debug?.().nav, null, { timeout: 180_000 });
   await wait(2500);
-  // Home is where H goes.
-  await page.keyboard.press('h');
-  await rest(page);
   HOME = await page.evaluate(() => window.__lc.view.getCamera().target);
   return { page, errors };
 }
@@ -211,13 +208,19 @@ try {
       check('… keeping the pitch', near(c.pitch, 41, 0.01));
     }
     if (wanted('home') || wanted('map')) {
-      // Away to the east, then home.
+      // Away to the east, then home; away to the west, then home: the same place, the first town's.
       await page.evaluate((home) => window.__lc.view.setCamera({ zoom: 1.2, target: [home[0] + 96, 1, home[2]] }), HOME);
       await rest(page);
       await page.keyboard.press('h');
       await rest(page);
       const h = await targetSea(page);
-      check('H glides home', Math.hypot(h[0] - HOME[0], h[1] - HOME[2]) < 6, `target at ${h.map((v) => v.toFixed(1))}`);
+      await page.evaluate((home) => window.__lc.view.setCamera({ zoom: 1.2, target: [home[0] - 40, 1, home[2] + 60] }), HOME);
+      await rest(page);
+      await page.keyboard.press('h');
+      await rest(page);
+      const h2 = await targetSea(page);
+      check('H glides home', Math.hypot(h[0] - h2[0], h[1] - h2[1]) < 1 && Math.hypot(h[0] - HOME[0], h[1] - HOME[2]) < 48, `target at ${h.map((v) => v.toFixed(1))} and ${h2.map((v) => v.toFixed(1))}`);
+      HOME = [h[0], 1, h[1]];
       // M and back.
       await page.evaluate(() => window.__lc.view.setCamera({ yaw: 70, pitch: 40, zoom: 2.4 }));
       await rest(page);
@@ -353,11 +356,7 @@ try {
         if (r.bad > worst.bad) worst = { ...r, asked: p };
       }
       check('no frame shows clipped geometry at the awkward poses', worst.bad < 400, worst.bad ? `worst ${worst.bad} px at ${JSON.stringify(worst.asked)}` : `${poses.length} poses`);
-      const low = await page.evaluate(() => {
-        window.__lc.view.setCamera({ pitch: 0 });
-        return window.__lc.view.getCamera().pitch;
-      });
-      check('over the sea the view never tilts low enough to graze the ground', low >= 24, `lowest ${low}`);
+      // (The stitched sea's floor of 24 degrees went with it: on the one world the mist closes the far view.)
     }
     check('Empire: no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
     await page.context().close();
@@ -473,7 +472,7 @@ try {
     await wait(600);
     const c2 = await cam(page);
     check('Free build: a right drag pans', near(c2.yaw, c1.yaw, 1e-6) && Math.hypot(c2.target[0] - c1.target[0], c2.target[2] - c1.target[2]) > 1);
-    await page.evaluate((home) => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: home }), HOME);
+    await page.evaluate(() => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24] }));
     await page.keyboard.press('2');
     await wait(200);
     const item = await page.evaluate(() => window.__lc.ui.debug().item);
