@@ -137,6 +137,30 @@ try {
   console.log(`  the ghost (game.preview while hovering): median ${med(ghost).toFixed(1)} ms, worst ${max(ghost).toFixed(1)} ms over ${ghost.length}`);
   console.log(`  the longest frame in 0.8 s after it: median ${med(editRes.after).toFixed(1)} ms, worst ${max(editRes.after).toFixed(1)} ms`);
 
+  // --heap: what the page holds after loading, by where it was allocated (a sampling heap profile over a reload).
+  if (flags.heap) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.startSampling', { samplingInterval: 65536 });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__lc?.game?.shape, null, { timeout: 180000 });
+    await page.waitForTimeout(4000);
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { profile } = await cdp.send('HeapProfiler.stopSampling');
+    const by = new Map();
+    let total = 0;
+    const walk = (n) => {
+      const cf = n.callFrame;
+      const k = `${cf.functionName || '(anon)'} ${(cf.url.split('/src/')[1] ?? cf.url.split('/').pop()).split('?')[0]}:${cf.lineNumber + 1}`;
+      by.set(k, (by.get(k) ?? 0) + n.selfSize);
+      total += n.selfSize;
+      for (const c of n.children) walk(c);
+    };
+    walk(profile.head);
+    console.log(`  heap held after load: ${(total / 1e6).toFixed(0)} MB sampled; by allocation site:`);
+    for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 20)) console.log(`    ${(v / 1e6).toFixed(1).padStart(7)} MB  ${k}`);
+  }
+
   // --profile: where one edit's time goes, the edit and the 0.8 s after it (self time by function).
   if (flags.profile) {
     const cdp = await page.context().newCDPSession(page);
