@@ -1,4 +1,5 @@
 {
+  "Train a squad": "Entrenar una escuadra",
   "This browser will not let the empire be saved, so it lasts only until you close the page.": "Este navegador no deja guardar el imperio, así que solo dura hasta que cierres la página.",
   "This empire was saved by a newer Little City, so it will not be saved here.": "Este imperio se guardó con un Little City más nuevo, así que aquí no se guardará.",
   "Your empire could not be opened. It is kept safe, and a new one has begun.": "No se pudo abrir tu imperio. Está guardado a salvo y ha empezado uno nuevo.",
@@ -178,6 +179,8 @@
   "No towns yet. Post the first one.": "Aún no hay pueblos. Publica el primero.",
   "Fetching more…": "Cargando más…",
   "Frame your town. The picture is taken in {n}…": "Encuadra tu pueblo. La foto se toma en {n}…",
+  "The Red Sails’ fort": "El fuerte de las Velas Rojas",
+  "The squad marches out to meet the raiders!": "¡La escuadra sale a enfrentarse a los saqueadores!",
   "No lightning held: buy a strike first": "No tienes rayos: compra uno primero",
   "No bomb held: buy one first": "No tienes bombas: compra una primero",
   "No Big One held: buy it first": "No tienes la atómica: cómprala primero",
@@ -1049,6 +1052,8 @@
   "Lay two squares of Path beside a small house at the edge of the woods, joined to no other path, on an island with your Flag. While someone works there, its sawyers cut you a block every minute.": "Pon dos casillas de Camino junto a una casa pequeña al borde del bosque, sin unirlas a ningún otro camino, en una isla con tu Bandera. Mientras alguien trabaje allí, sus aserradores te cortan un bloque cada minuto.",
   "Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path, on an island with your Flag. While someone works there, its quarrymen cut you a block every minute.": "Pon dos casillas de Camino junto a una casa pequeña al pie de una pared de roca de dos niveles, sin unirlas a ningún otro camino, en una isla con tu Bandera. Mientras alguien trabaje allí, sus canteros te cortan un bloque cada minuto.",
   "Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.": "Pon un Monumento en una plaza o un prado donde el pueblo lo vea: una columna de mármol sobre sus escalones y, arriba, una figura que sostiene una lámpara que arde toda la noche.",
+  "Barracks": "Cuartel",
+  "Build a House one square wide and three or more long, and fence a yard of bare ground along its whole length, two squares deep, on an island with your Flag. Your squads are trained there, and drill in its yard.": "Construye una Casa de una casilla de ancho y tres o más de largo, y cerca a lo largo de toda ella un patio de tierra desnuda de dos casillas de fondo, en una isla con tu Bandera. Allí se entrenan tus escuadras, y hacen la instrucción en su patio.",
   "Harbour": "Puerto",
   "Blue roof, boarded walls, a glazed door": "Tejado azul, paredes de tablas, una puerta con cristal",
   "Thatch": "Paja",
@@ -1072,9 +1077,5 @@
   "River town": "Pueblo de río",
   "Farming village": "Aldea de granjas",
   "Hill town": "Pueblo de colina",
-  "Garden town": "Pueblo de jardines",
-  "Barracks": "Cuartel",
-  "Build a House one square wide and three or more long, and fence a yard of bare ground along its whole length, two squares deep, on an island with your Flag. Your squads are trained there, and drill in its yard.": "Construye una Casa de una casilla de ancho y tres o más de largo, y cerca a lo largo de toda ella un patio de tierra desnuda de dos casillas de fondo, en una isla con tu Bandera. Allí se entrenan tus escuadras, y hacen la instrucción en su patio.",
-  "The squad marches out to meet the raiders!": "¡La escuadra sale a enfrentarse a los saqueadores!",
-  "Train a squad": "Entrenar una escuadra"
+  "Garden town": "Pueblo de jardines"
 }

@@ -59,7 +59,8 @@ describe('the empire world', () => {
     expect(plan.landing.stream.length).toBeGreaterThanOrEqual(6);
     for (const c of plan.landing.stream) expect(terrain.height[c]).toBe(0);
     expect(world.blocks.size).toBeGreaterThanOrEqual(30);
-    const inTown = (c: number): boolean => plan.towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 13);
+    // (Nations, Stage 5a: the Red Sails' fort and harbour are pieces of theirs, sound, as a town's are.)
+    const inTown = (c: number): boolean => plan.towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 13) || plan.nations.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 22);
     for (const [c, b] of world.blocks) {
       // Trees, the old empire's ruins (damage stage 3) and the survivor towns (Stage 3, ./towns.test.ts).
       if (b.kind !== 'tree' && !inTown(c)) expect(ruinStage(b.ruin), b.kind).toBeGreaterThanOrEqual(2);
@@ -78,7 +79,8 @@ describe('the empire world', () => {
     for (const k of ['ruins', 'dead-beacon'] as const) expect(kinds('wilds').has(k), `${k} in ${[...kinds('wilds')].join(',')} on ${lands.filter((l) => l.band === 'wilds').length}`).toBe(true);
     expect(plan.finds.filter((f) => f.kind === 'wreck').length).toBeGreaterThanOrEqual(2);
     expect(lands.filter((l) => l.holds.some((h) => h.kind === 'survivor-town' && !h.nation)).length).toBeGreaterThanOrEqual(2);
-    expect(of('red-sails').every((l) => l.holds.some((h) => h.kind === 'fort' && h.nation === 'red-sails'))).toBe(true);
+    // (Nations, Stage 5a: the Red Sails hold one fort, on one landmass of their band's broken coast.)
+    expect(lands.filter((l) => l.holds.some((h) => h.kind === 'fort' && h.nation === 'red-sails')).map((l) => l.id)).toEqual([plan.nations[0]!.landmass]);
     expect(of('grey-court').every((l) => l.holds.some((h) => h.kind === 'fort' && h.nation === 'grey-court'))).toBe(true);
     expect(lands.filter((l) => l.islet).length).toBeGreaterThanOrEqual(3);
     // Landmasses near enough to bridge.

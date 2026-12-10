@@ -1,4 +1,5 @@
 {
+  "Train a squad": "训练一支小队",
   "This browser will not let the empire be saved, so it lasts only until you close the page.": "这个浏览器不让保存帝国，所以它只能留到你关掉页面为止。",
   "This empire was saved by a newer Little City, so it will not be saved here.": "这个帝国是更新版的 Little City 存的，所以这里不会保存它。",
   "Your empire could not be opened. It is kept safe, and a new one has begun.": "无法打开你的帝国。它已妥善保存，一个新的帝国已经开始。",
@@ -174,6 +175,8 @@
   "No towns yet. Post the first one.": "还没有小镇。来发布第一座吧。",
   "Fetching more…": "正在取出更多……",
   "Frame your town. The picture is taken in {n}…": "摆好你的小镇。{n} 秒后拍照……",
+  "The Red Sails’ fort": "红帆的堡垒",
+  "The squad marches out to meet the raiders!": "小队出发迎战海盗！",
   "No lightning held: buy a strike first": "没有闪电了：先买一道",
   "No bomb held: buy one first": "没有炸弹了：先买一颗",
   "No Big One held: buy it first": "没有核弹：先买一颗",
@@ -1030,6 +1033,8 @@
   "Lay two squares of Path beside a small house at the edge of the woods, joined to no other path, on an island with your Flag. While someone works there, its sawyers cut you a block every minute.": "在插着你的旗帜的岛上，在树林边的一座小房子旁铺两格小路，不与别的小路相连。只要有人在那里干活，锯木工每分钟就为你锯出一个方块。",
   "Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path, on an island with your Flag. While someone works there, its quarrymen cut you a block every minute.": "在插着你的旗帜的岛上，在两层高的岩壁脚下的一座小房子旁铺两格小路，不与别的小路相连。只要有人在那里干活，采石工每分钟就为你凿出一个方块。",
   "Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.": "把纪念碑放在全镇都看得见的广场或草地上：台阶上立着一根大理石柱，柱顶的人像高举一盏整夜不灭的灯。",
+  "Barracks": "兵营",
+  "Build a House one square wide and three or more long, and fence a yard of bare ground along its whole length, two squares deep, on an island with your Flag. Your squads are trained there, and drill in its yard.": "在插着你的旗帜的岛上，建一座一格宽、三格或更长的房子，再沿着它整条长边用篱笆围出一块两格深的空地院子。你的小队在那里受训，并在院子里操练。",
   "Harbour": "港口",
   "Blue roof, boarded walls, a glazed door": "蓝屋顶，木板墙，一扇玻璃门",
   "Thatch": "茅草",
@@ -1053,9 +1058,5 @@
   "River town": "河边小镇",
   "Farming village": "农家小村",
   "Hill town": "山丘小镇",
-  "Garden town": "花园小镇",
-  "Barracks": "兵营",
-  "Build a House one square wide and three or more long, and fence a yard of bare ground along its whole length, two squares deep, on an island with your Flag. Your squads are trained there, and drill in its yard.": "在插着你的旗帜的岛上，建一座一格宽、三格或更长的房子，再沿着它整条长边用篱笆围出一块两格深的空地院子。你的小队在那里受训，并在院子里操练。",
-  "The squad marches out to meet the raiders!": "小队出发迎战海盗！",
-  "Train a squad": "训练一支小队"
+  "Garden town": "花园小镇"
 }

@@ -46,6 +46,8 @@ export class Vessel {
   stroke = 0;
   /** Going astern (backing water): the stroke runs the other way. */
   astern = false;
+  /** (Nations, Stage 5a) Lying in harbour, her oars shipped upright as when beached (0 out, 1 shipped). */
+  shipped = 0;
   /** Loot heaped amidships (pieces). */
   heap = 0;
   /** Mischief: 0 whole, 1 scorched (sail torn), 2 burning, 3 broken; how far gone down (0–1); listing which way. */
@@ -219,7 +221,7 @@ export class Vessel {
     const phase = this.astern ? 1 - this.stroke : this.stroke;
     const [dipRow, sweep] = oarStroke(phase, 1);
     const r = clamp01(this.rowing);
-    const tossed = easeInOut(clamp01(this.beach * 1.4 - 0.4));
+    const tossed = easeInOut(clamp01(Math.max(this.beach * 1.4 - 0.4, this.shipped)));
     const dip = (0.15 + (dipRow - 0.15) * r) * (1 - tossed) - 1.3 * tossed;
     const sw = sweep * r * 0.8;
     this.oarsH.forEach((h, i) => {

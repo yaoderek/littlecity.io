@@ -301,6 +301,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // Towns (Stage 3, marked): the world's survivor towns to the rules (never saved: the world gives them back;
   // standing, met and the trader's clock are kept by id), and the light of each one seen before.
   guarded('towns', () => empire.setTowns(towns));
+  // Nations (Stage 5a, marked): the forts to the rules (never saved: the world gives them back); a fort taken in
+  // this sitting: its great light joins the field as its beacon catches (src/life/lights/nations draws the flare).
+  guarded('nations', () => empire.setNations((boot.plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z }))));
+  empire.on('beaten', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));
   // (Pieces, Stage 5a: the towns that joined before this was opened are the player's from the start.)
   guarded('allies', joinedNow);
   if (joined.size) {

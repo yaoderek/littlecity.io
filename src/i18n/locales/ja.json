@@ -1,4 +1,5 @@
 {
+  "Train a squad": "部隊を訓練する",
   "This browser will not let the empire be saved, so it lasts only until you close the page.": "このブラウザでは帝国を保存できません。ページを閉じるまでしか残りません。",
   "This empire was saved by a newer Little City, so it will not be saved here.": "この帝国は新しいLittle Cityで保存されたので、ここでは保存されません。",
   "Your empire could not be opened. It is kept safe, and a new one has begun.": "あなたの帝国を開けませんでした。安全に保管してあり、新しい帝国が始まりました。",
@@ -174,6 +175,8 @@
   "No towns yet. Post the first one.": "まだ町がありません。最初の町を投稿しましょう。",
   "Fetching more…": "さらに読みこんでいます…",
   "Frame your town. The picture is taken in {n}…": "町をうまく写してください。{n}秒後に撮ります…",
+  "The Red Sails’ fort": "赤い帆の砦",
+  "The squad marches out to meet the raiders!": "部隊が海賊を迎え撃ちに出撃！",
   "No lightning held: buy a strike first": "雷がありません：まず買ってください",
   "No bomb held: buy one first": "爆弾がありません：まず買ってください",
   "No Big One held: buy it first": "核爆弾がありません：まず買ってください",
@@ -1030,6 +1033,8 @@
   "Lay two squares of Path beside a small house at the edge of the woods, joined to no other path, on an island with your Flag. While someone works there, its sawyers cut you a block every minute.": "あなたの旗が立つ島で、森のはずれの小さな家のとなりに、ほかの道とつながらない道を2マス敷きます。だれかが働いているあいだ、木挽きたちが1分ごとにブロックを1つ切り出してくれます。",
   "Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path, on an island with your Flag. While someone works there, its quarrymen cut you a block every minute.": "あなたの旗が立つ島で、高さ2段の岩壁のふもとにある小さな家のとなりに、ほかの道とつながらない道を2マス敷きます。だれかが働いているあいだ、石工たちが1分ごとにブロックを1つ切り出してくれます。",
   "Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.": "町から見える広場か芝生に記念碑を置きます。段の上に大理石の柱が立ち、てっぺんでは像がひと晩じゅう燃えるランプをかかげています。",
+  "Barracks": "兵舎",
+  "Build a House one square wide and three or more long, and fence a yard of bare ground along its whole length, two squares deep, on an island with your Flag. Your squads are trained there, and drill in its yard.": "あなたの旗が立つ島で、幅1マス・長さ3マス以上の家を建て、その長い辺にそって、何も置かない地面の庭を奥行き2マス分、柵で囲みます。そこであなたの部隊が訓練され、庭で教練をします。",
   "Harbour": "港",
   "Blue roof, boarded walls, a glazed door": "青い屋根、板張りの壁、ガラスの戸",
   "Thatch": "わらぶき",
@@ -1053,9 +1058,5 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町",
-  "Barracks": "兵舎",
-  "Build a House one square wide and three or more long, and fence a yard of bare ground along its whole length, two squares deep, on an island with your Flag. Your squads are trained there, and drill in its yard.": "あなたの旗が立つ島で、幅1マス・長さ3マス以上の家を建て、その長い辺にそって、何も置かない地面の庭を奥行き2マス分、柵で囲みます。そこであなたの部隊が訓練され、庭で教練をします。",
-  "The squad marches out to meet the raiders!": "部隊が海賊を迎え撃ちに出撃！",
-  "Train a squad": "部隊を訓練する"
+  "Garden town": "庭の町"
 }

@@ -49,7 +49,7 @@ import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
-import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
+import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { startBarracksBubble, type BarracksBubble } from './barracks-dev';
@@ -67,6 +67,10 @@ import { startSea, type Sea } from '@/life/lights/sea/start';
 import { startTowns, type Towns } from '@/life/lights/towns/start';
 // Ships owner (Stage 4, marked): the shipyards, their card and the player's ships.
 import { startShips, type Ships } from '@/life/lights/ships/start';
+// Nations (Stage 5a, marked): the Red Sails alive, noticing, their assaults sailed to the raid (src/life/lights/nations).
+import { startNations, type Nations } from '@/life/lights/nations/start';
+import { nationsLife } from '@/life/lights/nations/nations.system';
+import { lightsRaidsOf, treasuryOf } from '@/life/lights/raid/raid.system';
 import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
 import { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
 import { seenOnScreen } from '@/life/lights/sea/eye';
@@ -413,6 +417,29 @@ function syncJobs(): void {
     openTrader: () => ui?.lights?.openTrader(),
   });
   // ── end Towns owner ──
+  // ── Nations (Stage 5a, marked): the Red Sails' fort, harbour and outposts alive; noticing; their assaults ──
+  nations = startNations({
+    stage: view.stage,
+    plan: boot.plan,
+    height: boot.terrain.height,
+    empire: run.empire,
+    mask: () => ({ bytes: run.field.bytes, version: run.field.version, size: run.field.size }),
+    seen: (x, z) => run.field.seen(x, z),
+    raids: () => lightsRaidsOf(view.stage),
+    treasury: () => {
+      const c = treasuryOf(run.empire, game.shape);
+      return c === null ? null : { x: keyX(c), z: keyZ(c) };
+    },
+    centre: () => {
+      const [x, , z] = view.getCamera().target;
+      return { x, z };
+    },
+    colour: () => {
+      for (const b of game.world.blocks.values()) if (b.kind === 'flag') return b.color;
+      return 0;
+    },
+  });
+  // ── end Nations ──
   // ── Ships owner (Stage 4, marked): the shipyards' card, the hull on the slip, the player's ships (src/life/lights/ships) ──
   const lightsUi = ui.lights;
   shipyardUi = lightsUi
@@ -459,11 +486,17 @@ function syncJobs(): void {
       const b = townsLife(view.stage)?.boat;
       return b && (b.state === 'out' || b.state === 'back') ? b : null;
     },
+    // (Nations, Stage 5a, marked: an assault's longships part the cloud near the view, exploring nothing.)
+    others: () => nations?.lamps() ?? [],
   });
   // ── end Ships owner ──
 }
 let sea: Sea | null = null;
 let towns: Towns | null = null;
+// Nations (Stage 5a, marked).
+let nations: Nations | null = null;
+/** Nations (Stage 5a): the forts and sails the map was last handed. */
+let nationsKey = '';
 // Ships owner (Stage 4, marked).
 let ships: Ships | null = null;
 let shipyardUi: ShipyardUi | null = null;
@@ -1071,6 +1104,8 @@ function frame(now: number): void {
   sea?.frame(Math.min(0.1, real));
   // Towns owner (Stage 3, marked): the towns met, the trader's boat by the rules' word.
   towns?.frame(Math.min(0.1, real));
+  // Nations (Stage 5a, marked): noticing, the moment, their assaults under way.
+  nations?.frame(Math.min(0.1, real));
   // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
   ships?.frame(Math.min(0.1, real));
   shipyardUi?.frame(ships?.onMap ?? false);
@@ -1089,15 +1124,16 @@ function frame(now: number): void {
   // (Interface, Stage 3, marked: the survivor towns and a raid's longship on the map, handed when they change.)
   const mapTowns = lightsRun ? (ui?.lights?.mapTowns() ?? null) : null;
   const townsKeyNow = mapTowns ? `${mapTowns.towns.map((x) => `${x.id}${x.met ? '+' : '-'}`).join(',')}|${mapTowns.raid ? `${mapTowns.raid.x},${mapTowns.raid.z}` : ''}` : '';
-  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey) || townsKeyNow !== mapTownsKey)) {
+  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey) || townsKeyNow !== mapTownsKey || (nations && nations.marksKey !== nationsKey))) {
     mistVersion = lightsRun.field.version;
+    nationsKey = nations?.marksKey ?? '';
     mapTownsKey = townsKeyNow;
     marksKey = findMarks?.key ?? '';
     smokeKey = towns?.smokeKey ?? '';
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}) });
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}), ...(nations?.marks() ?? {}) });
   }
   if (oneWorld || lightsBoot) {
     const cam = view.getCamera();
@@ -1229,6 +1265,15 @@ window.__lc = {
         return !!tw && !!sea?.sail({ id: tw.id, kind: 'shoal', x: tw.berth.x, z: tw.berth.z, landmass: tw.landmass });
       },
     };
+  },
+  /**
+   * Nations (Stage 5a): the Red Sails (src/life/lights/nations): `world` (their part of the world), `state()` (the
+   * rules' `nations()`), `life()` (what is drawn), `marks()` (the map's), `moment()` (plays the noticed moment again).
+   */
+  get nations() {
+    const n = nations, run = lightsRun, plan = lightsBoot?.plan;
+    if (!n || !run || !plan) return null;
+    return { world: plan.nations, home: plan.landing.fire, state: () => run.empire.nations(), life: () => nationsLife(view.stage), marks: () => n.marks(), fleets: () => n.show.fleets.length, moment: () => n.moment() };
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),
