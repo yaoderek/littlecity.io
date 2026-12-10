@@ -107,7 +107,8 @@ function step(st: State, dt: number, seconds: number): void {
     const k = zoomScale(1.2, 3.2);
     if (!p.named && p.age >= 0.3) {
       p.named = true;
-      st.labels.push({ entry: p.d.entry, x: p.x + 0.4 * p.size, y: p.y + 0.8, z: p.z, age: 0, life: NAME_FOR });
+      // Above the ring of stars (it turns at 0.9 to 1.4 over the top), never among them (art-1 fix 14).
+      st.labels.push({ entry: p.d.entry, x: p.x, y: p.y + 1.4 + 0.9 * zoomScale(1, 1.8), z: p.z, age: 0, life: NAME_FOR });
     }
     if (!p.blocks && p.age >= 1) {
       p.blocks = true;

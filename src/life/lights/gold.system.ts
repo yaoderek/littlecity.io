@@ -72,6 +72,13 @@ interface State {
   launched: number;
 }
 
+/**
+ * An instance's params.w that marks a token flying to the interface (art-1 fix 3): the renderer draws it
+ * self-lit and over the mist (src/render/shaders/surface.ts, composite.ts), so it keeps its colours and its
+ * size all the way to the count, by day and at night.
+ */
+export const TOKEN = 2;
+
 const M = new Array<number>(16).fill(0);
 const M2 = new Array<number>(16).fill(0);
 
@@ -116,6 +123,11 @@ function shower(st: State, list: readonly { at: CellKey; gold: number }[]): void
   });
 }
 
+/** A place on the screen, or null where there is none (a hidden element reports the corner, 0, 0). */
+function shown(at: readonly [number, number] | null): readonly [number, number] | null {
+  return at && (at[0] > 2 || at[1] > 2) ? at : null;
+}
+
 /** The world point under a place on the screen, as far along the eye's ray as the thing is, a little nearer. */
 function target(on: readonly [number, number] | null, fallback: (w: number) => [number, number], x: number, y: number, z: number): [number, number, number] {
   const view = appView();
@@ -130,7 +142,10 @@ function target(on: readonly [number, number] | null, fallback: (w: number) => [
 function draw(st: State, dt: number): void {
   st.pool.begin();
   const k0 = zoomScale(1.8, 4.6) * (phoneSized() ? 1.3 : 1);
-  const coinTo = coinTargetNow(), blocksTo = blocksTargetNow();
+  // Before the gold count exists (chapter 1: the interface's count is hidden, and a hidden thing's place is
+  // the screen's corner), gold flies to where the Blocks count is, never to a corner (art-1 fix 3).
+  const blocksTo = shown(blocksTargetNow());
+  const coinTo = shown(coinTargetNow()) ?? blocksTo;
   let kept = 0;
   for (const f of st.flying) {
     f.age += dt;
@@ -157,12 +172,12 @@ function draw(st: State, dt: number): void {
     }
     const k = k0 * f.big;
     if (f.star) {
-      st.pool.draw('star', starMesh, facingCamera(x, y, z, k, M));
+      st.pool.draw('star', starMesh, facingCamera(x, y, z, k, M)).setParams(1, 0, 0, TOKEN);
       continue;
     }
     if (f.card) {
       const pic = f.card;
-      st.pool.draw(`card:${pic}`, (): MeshData => cardMesh(pic), facingCamera(x, y - 0.25 * k, z, k * 1.2, M));
+      st.pool.draw(`card:${pic}`, (): MeshData => cardMesh(pic), facingCamera(x, y - 0.25 * k, z, k * 1.2, M)).setParams(1, 0, 0, TOKEN);
       continue;
     }
     const turn = rough() ? 1 : Math.cos(f.age * 6 + f.seed);
@@ -171,8 +186,8 @@ function draw(st: State, dt: number): void {
     m[0]! *= w;
     m[1]! *= w;
     m[2]! *= w;
-    st.pool.draw('coin', markerMesh, m);
-    if (!rough() && turn > 0.92) st.pool.draw('glint', glintMesh, facingCamera(x + 0.12 * k, y + 0.12 * k, z, k * 0.9, M2));
+    st.pool.draw('coin', markerMesh, m).setParams(1, 0, 0, TOKEN);
+    if (!rough() && turn > 0.92) st.pool.draw('glint', glintMesh, facingCamera(x + 0.12 * k, y + 0.12 * k, z, k * 0.9, M2)).setParams(1, 0, 0, TOKEN);
   }
   st.flying.length = kept;
   st.pool.end();

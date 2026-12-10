@@ -1030,6 +1030,9 @@ void main(){
     col = mix(pencil, col, smoothstep(0.3, 1.0, k));
   }
 #endif
+  // Lights (art-1 fix 3): a token flying to the interface (its instance's params.w = 2: a coin, a card, a
+  // star) is self-lit, full: it keeps its own colours by night, and the mist never covers it (composite).
+  if (vParams.w > 1.5) glow = 1.0;
   oColor = vec4(toSrgb(col), glow);
   oId = vec4(normalize(vVN).xy * 0.5 + 0.5, vId);
 #ifdef SEA
