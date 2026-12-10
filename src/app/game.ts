@@ -10,9 +10,15 @@
 // made between begin() and end(): a Shift-drag run undoes as one.
 
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
-import type { ResolveOptions } from '@/resolve/index';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createStagedResolver, type ReadyPlans, type StagedResolver } from '@/resolve/staged';
+import { createDistrictResolver } from '@/resolve/districts';
+import { MAP_DEFAULT, SIZE_X } from '@/core/grid';
+import type { ResolveOptions } from '@/resolve/index';
+
+/** One world: a map wider than the island is resolved district by district (src/resolve/districts.ts). */
+const resolverFor = (t: Terrain, opts: ResolveOptions, plans?: ReadyPlans): StagedResolver =>
+  SIZE_X > MAP_DEFAULT ? createDistrictResolver(t, opts) : createStagedResolver(t, opts, plans);
 import { canRedo, canUndo, createHistory, pushHistory, redo, replacePresent, undo, type History } from '@/world/history';
 import { islandOf } from '@/terrain/land';
 import { applyEdit, applyEdits, canApply } from '@/world/world';
@@ -102,7 +108,7 @@ export interface Game {
 
 export function createGame(start: GameStart, events: GameEvents): Game {
   let terrain = start.terrain;
-  let resolver: StagedResolver = createStagedResolver(terrain, start.resolve ?? {});
+  let resolver: StagedResolver = resolverFor(terrain, start.resolve ?? {});
   let history: History = createHistory(start.world);
   let world = start.world;
   let shape: ShapePlan;
@@ -224,7 +230,7 @@ export function createGame(start: GameStart, events: GameEvents): Game {
       batch = null;
       sealed = false;
       terrain = next.terrain;
-      resolver = createStagedResolver(terrain, next.resolve ?? {}, next.plans);
+      resolver = resolverFor(terrain, next.resolve ?? {}, next.plans);
       history = createHistory(next.world);
       show(next.world, null);
     },

@@ -2,6 +2,7 @@
 import { key, keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { createStagedResolver } from '@/resolve/staged';
+import { createDistrictResolver, districtsOf } from '@/resolve/districts';
 import { generateOneWorld } from '@/townmaker/oneworld';
 import { applyEdit, canApply } from '@/world/world';
 
@@ -11,7 +12,8 @@ export function main(size = 256, towns = 4, n = 20): void {
   let t0 = performance.now();
   const ow = generateOneWorld(5, size, towns);
   console.log(`generate ${(performance.now() - t0).toFixed(0)} ms: ${ow.lands.length} lands, ${ow.world.blocks.size} blocks`);
-  const r = createStagedResolver(ow.terrain);
+  const r = process.env.WHOLE ? createStagedResolver(ow.terrain) : createDistrictResolver(ow.terrain);
+  console.log('districts', districtsOf(ow.world, ow.terrain).list.map((d) => d.box.join(',')).join(' | '));
   t0 = performance.now();
   let shape = r.update(ow.world);
   const t1 = performance.now();
