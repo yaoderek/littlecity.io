@@ -508,6 +508,7 @@ uniform vec2 uMistSize;      // the world's size in columns, and one over it
 uniform vec4 uMistReveal;    // the light's front: its lamp (x, z, columns), its radius, and 1 growing, -1 closing, 0 still
 uniform float uMistTime;     // seconds: the edge's outline drifts, slowly
 uniform vec4 uMistLamp;      // the boat's lamp: x, z (columns), reach, how clear (0: none)
+uniform vec4 uMistSky;       // the weather on it: the wind's carry of the banks (x, z, columns), fog, rain
 uniform vec3 uCloudLit;      // the cloud's sunlit tops, its shaded undersides, its rim (render/cloud.ts)
 uniform vec3 uCloudShade;
 uniform vec4 uCloudRim;
@@ -532,7 +533,7 @@ ${[0, 1, 2, 3, 4, 5].map((k) => `  s += mistFar(t, xz + vec2(${(Math.cos((k * Ma
 }
 // Soft overlapping lobes, drifting very slowly: the outline of cloud resting against the land (about -1 to 1).
 float mistBillow(vec2 xz){
-  vec2 q = xz * 0.42 + vec2(uMistTime * 0.012, -uMistTime * 0.008);
+  vec2 q = (xz - uMistSky.xy) * 0.42 + vec2(uMistTime * 0.012, -uMistTime * 0.008);
   float n = mistN(q) * 0.6 + mistN(q * 2.1 + 5.3) * 0.3 + mistN(q * 4.3 - 2.1) * 0.1;
   return clamp((n - 0.5) * 2.4, -1.0, 1.0);
 }
@@ -544,7 +545,8 @@ float gMistGlint;
 // caller's (1 - lit).
 float mistCover(vec2 xz, float seen, float night){
   float s = smoothstep(0.1, 0.9, seen + mistBillow(xz * 0.8 + 11.0) * 0.15 * min(1.0, seen * 5.0));
-  float cover = mix(1.0, mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), s);
+  // (Fog thickens the veil.)
+  float cover = mix(1.0, mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night) + 0.22 * uMistSky.z, s);
   float lip = smoothstep(0.1, 0.5, gMistEdge) * (1.0 - smoothstep(1.0, 1.9, gMistEdge));
   return mix(cover, max(cover, 0.55), lip);
 }
@@ -582,7 +584,9 @@ vec4 mistAt(vec2 xz){
   vec2 outside = max(-mu, mu - 1.0);
   if (max(outside.x, outside.y) > 0.0) { m = vec4(0.0); d = 8.0; }
   gMistEdge = d + mistBillow(xz) * ${EDGE_WOBBLE.toFixed(3)};
-  m.r = 1.0 - smoothstep(${EDGE_IN.toFixed(2)}, ${EDGE_OUT.toFixed(2)}, gMistEdge);
+  // (Fog softens the border further, about its middle, so the half-way stays where it was.)
+  float fogW = 0.45 * uMistSky.z;
+  m.r = 1.0 - smoothstep(${EDGE_IN.toFixed(2)} - fogW, ${EDGE_OUT.toFixed(2)} + fogW, gMistEdge);
   return m;
 }
 `;

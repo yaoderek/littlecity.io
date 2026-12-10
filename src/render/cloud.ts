@@ -10,13 +10,17 @@
 //
 //   day     cream #fbf1e3 over lavender #d8d6ea, a warm white rim
 //   dusk    gold-peach #f6d0aa over rose-mauve #c7a2bb (the sky's gold and pink)
-//   night   moonlit blue-violet #58609a over deep #343a6e: calm, dreamy, never black
+//   night   moonlit blue-violet #454c80 over deep #2a2f5a: calm, dreamy, never black, a step under the lit town
 //   dawn    pale rose #f6dad2 over soft lilac #c6bfdc, a gold rim
 //
 // They sit with the page: the cream is the paper's (#f2ede3) lit; the lavender is the sea's blue (#a7d1f0)
 // gone toward the evening; the night's violet is the night grade's own blue, lifted so the cloud glows a
 // step above the dark sea. The keys ease into each other exactly where the page's grade does (grade.ts).
-// Settled snow makes it cooler and whiter; only a storm may make it brood (a greyer blue).
+// Settled snow makes it cooler and whiter; rain darkens and cools it a little; only a storm may make it
+// brood (a greyer blue), and the lightning lights it. Each season lays a gentle cast of its own over the
+// time of day (Derek, 2026-12-09: "the mist should follow the seasons, the night, the day"): spring fresh and
+// rosy, summer warm cream (the keys as they are), autumn amber and gold, winter cool white-blue, the
+// festival's lamplight warm along the banks by the town.
 
 import type { TimeSignal } from '@/life/api';
 import { partPhases } from '@/life/signals';
@@ -39,11 +43,21 @@ const key = (lit: string, shade: string, rim: string, strength: number): Cloud =
 export const CLOUD = {
   day: key('#fbf1e3', '#d8d6ea', '#fff4e0', 0.55),
   dusk: key('#f6d0aa', '#c7a2bb', '#ffd79a', 0.6),
-  night: key('#58609a', '#343a6e', '#7d86c4', 0.35),
+  night: key('#454c80', '#2a2f5a', '#6c75b4', 0.35),
   dawn: key('#f6dad2', '#c6bfdc', '#ffe1b8', 0.5),
 };
+/** Each season's cast: what it multiplies the lit tops, the undersides and the rim by (summer: nothing). */
+const SEASON_CAST = {
+  spring: { lit: [1.0, 0.975, 0.985], shade: [1.02, 0.98, 1.0], rim: [1.0, 0.95, 0.96] },
+  autumn: { lit: [1.0, 0.95, 0.84], shade: [1.03, 0.97, 0.88], rim: [1.0, 0.93, 0.78] },
+  winter: { lit: [0.97, 0.99, 1.03], shade: [0.95, 0.98, 1.05], rim: [0.97, 0.99, 1.03] },
+};
+/** The festival's lamplight on the banks by the town (the rim's colour, and how much more it shows). */
+const FESTIVAL_RIM: [number, number, number] = [1.0, 0.8, 0.5];
+/** Rain: the cloud a little darker and cooler. */
+const RAIN = key('#d9dbe4', '#aeb3c8', '#e6e8f0', 0.25);
 /** Settled snow: whiter and cooler. A storm: the one time it broods. */
-const SNOW = key('#f6f8fb', '#dde3ee', '#ffffff', 0.4);
+const SNOW = key('#edf1f8', '#ccd5e6', '#ffffff', 0.4);
 const STORM = key('#b3b6c6', '#7f8599', '#c9ccd8', 0.15);
 
 const DAWN_PEAK = 0.6;
@@ -58,7 +72,21 @@ const blend = (a: Cloud, b: Cloud, t: number): Cloud => ({ lit: mix3(a.lit, b.li
  * The cloud's colours for a moment of the day (as the page's grade moves through it), with the weather:
  * `snow` settled snow 0 to 1, `storm` 0 to 1 (rain under an overcast sky).
  */
-export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snow = 0, storm = 0): Cloud {
+/** The weather and the year as the cloud answers them (all 0 to 1). */
+export interface CloudSky {
+  snow?: number;
+  storm?: number;
+  rain?: number;
+  flash?: number;
+  spring?: number;
+  autumn?: number;
+  winter?: number;
+  festival?: number;
+}
+
+export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: number | CloudSky = 0, stormArg = 0): Cloud {
+  const sky: CloudSky = typeof snowOrSky === 'number' ? { snow: snowOrSky, storm: stormArg } : snowOrSky;
+  const snow = sky.snow ?? 0, storm = sky.storm ?? 0;
   const span = partPhases()[time.part];
   const within = Math.min(1, Math.max(0, (time.phase - span.start) / (span.end - span.start)));
   const k = CLOUD;
@@ -69,7 +97,29 @@ export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snow = 0, stor
   else c = within < DAWN_PEAK ? blend(k.night, k.dawn, smooth(within / DAWN_PEAK)) : blend(k.dawn, k.day, smooth((within - DAWN_PEAK) / (1 - DAWN_PEAK)));
   // (Snow whitens the day's cloud; at night it only cools it a little.)
   const light = (c.lit[0] + c.lit[1] + c.lit[2]) / 3;
-  if (snow > 0) c = blend(c, SNOW, Math.min(1, snow) * 0.6 * smooth((light - 0.3) / 0.4));
+  // (Snow-white land and the cloud must not merge: the cloud stays a cool blue a step under the snow.)
+  if (snow > 0) c = blend(c, SNOW, Math.min(1, snow) * 0.55 * smooth((light - 0.3) / 0.4));
+  if ((sky.rain ?? 0) > 0) c = blend(c, RAIN, Math.min(1, sky.rain!) * 0.45 * smooth((light - 0.3) / 0.4));
   if (storm > 0) c = blend(c, STORM, Math.min(1, storm) * 0.7 * smooth((light - 0.25) / 0.4));
+  // At night rain and a storm deepen it instead (the day's greys would lighten it).
+  const dark = 1 - smooth((light - 0.25) / 0.4);
+  const deepen = 1 - dark * (0.28 * Math.min(1, storm) + 0.12 * Math.min(1, sky.rain ?? 0));
+  if (deepen < 1) c = { lit: c.lit.map((v) => v * deepen) as Rgb, shade: c.shade.map((v) => v * deepen) as Rgb, rim: c.rim };
+  // The year's cast, gently, by day and by night alike.
+  for (const s of ['spring', 'autumn', 'winter'] as const) {
+    const w = Math.min(1, Math.max(0, sky[s] ?? 0));
+    if (w <= 0) continue;
+    const k = SEASON_CAST[s];
+    const by = (v: number[], m: number[]): number[] => v.map((x, i) => x * (1 + (m[i]! - 1) * w));
+    c = { lit: by(c.lit, k.lit) as Rgb, shade: by(c.shade, k.shade) as Rgb, rim: [...by(c.rim.slice(0, 3), k.rim), c.rim[3]] as Cloud['rim'] };
+  }
+  const fest = Math.min(1, Math.max(0, sky.festival ?? 0));
+  if (fest > 0) c = { ...c, rim: [...mix3(c.rim.slice(0, 3), FESTIVAL_RIM, 0.6 * fest), Math.min(1, c.rim[3] + 0.3 * fest)] as Cloud['rim'] };
+  // The lightning lights the cloud for its moment.
+  const flash = Math.min(1, Math.max(0, sky.flash ?? 0));
+  if (flash > 0) {
+    const up = (v: number[]): number[] => v.map((x, i) => x + ([0.85, 0.88, 1][i]! - x) * flash * 0.7);
+    c = { lit: up(c.lit) as Rgb, shade: up(c.shade) as Rgb, rim: c.rim };
+  }
   return c;
 }

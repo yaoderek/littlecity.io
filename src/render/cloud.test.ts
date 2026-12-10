@@ -50,4 +50,19 @@ describe('the cloud\'s colours through the day (Derek: cosy, "MORE cast", never 
     expect(light(storm.lit)).toBeLessThan(light(plain.lit) - 0.12);
     expect(CLOUD.day.lit).not.toEqual(CLOUD.night.lit);
   });
+
+  test('the year: spring rosier, autumn amber, winter cooler, the festival\'s rim warm; rain darker; lightning lights it', () => {
+    const t = at('day', 0.4);
+    const plain = cloudAt(t, {});
+    const spring = cloudAt(t, { spring: 1 }), autumn = cloudAt(t, { autumn: 1 }), winter = cloudAt(t, { winter: 1 }), fest = cloudAt(t, { winter: 1, festival: 1 });
+    expect(spring.lit[0] - spring.lit[1]).toBeGreaterThan(plain.lit[0] - plain.lit[1]);
+    expect(autumn.lit[0] - autumn.lit[2]).toBeGreaterThan(plain.lit[0] - plain.lit[2] + 0.1);
+    expect(winter.lit[2] - winter.lit[0]).toBeGreaterThan(plain.lit[2] - plain.lit[0]);
+    expect(fest.rim[0] - fest.rim[2]).toBeGreaterThan(winter.rim[0] - winter.rim[2] + 0.2);
+    expect(light(cloudAt(t, { rain: 1 }).lit)).toBeLessThan(light(plain.lit) - 0.03);
+    const night = at('night', 0.5);
+    expect(light(cloudAt(night, { flash: 1 }).lit)).toBeGreaterThan(light(cloudAt(night, {}).lit) + 0.3);
+    // (Still never grey.)
+    for (const c of [spring, autumn, winter, fest]) expect(cast(c.lit) + cast(c.shade)).toBeGreaterThan(0.08);
+  });
 });

@@ -317,6 +317,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistReveal: { value: new THREE.Vector4() },
     uMistTime: { value: 0 },
     uMistLamp: { value: new THREE.Vector4() },
+    // The weather on the cloud: how far the wind has carried its banks (x, z), the fog, the rain.
+    uMistSky: { value: new THREE.Vector4() },
     // The cloud's colours through the day (render/cloud.ts), set each frame while a mist is drawn.
     uCloudLit: { value: new THREE.Vector3(0.98, 0.95, 0.89) },
     uCloudShade: { value: new THREE.Vector3(0.85, 0.84, 0.92) },
@@ -613,6 +615,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The map's marks (mapmarks.ts): drawn over it, what the mask asks for and the boat. */
   let mapMarks: MapMarksDraw | null = null;
   let markList: MapMark[] = [];
+  /** Columns the wind has carried the cloud's banks (uMistSky). */
+  const mistDrift: [number, number] = [0, 0];
   /** The boat's lamp (setLamp): where she is now. */
   let lamp: Lamp | null = null;
   const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
@@ -1964,11 +1968,29 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       cu.uFog.value = sf.fog;
       cu.uMistSnow.value = mistTex ? Math.min(1, Math.max(0, sf.snow[0] ?? 0)) : 0;
       if (mistTex) {
+        // The cloud answers the weather and the year (render/cloud.ts): its colours, its banks carried faster
+        // by the wind (and faster still in rain), the fog thickening its veil and softening its border.
         const w = weatherOf(signals);
-        const c = cloudAt(signals.time, sf.snow[0] ?? 0, Math.min(1, (w?.rain ?? 0) * 1.3) * (w?.cloud ?? 0));
+        const [spring, , autumn, winter] = sf.season;
+        const c = cloudAt(signals.time, {
+          snow: sf.snow[0] ?? 0,
+          storm: Math.min(1, w.rain * 1.3) * w.cloud,
+          rain: w.rain,
+          flash: sf.flash,
+          spring,
+          autumn,
+          winter,
+          festival: seasonOf(signals).festival,
+        });
         mistUniforms.uCloudLit.value.set(...c.lit);
         mistUniforms.uCloudShade.value.set(...c.shade);
         mistUniforms.uCloudRim.value.set(...c.rim);
+        const [tx, , tz] = frame.target;
+        const wind = signals.wind(tx, tz);
+        const carry = Math.max(0, dt) * (0.06 + 0.5 * wind.strength * (1 + w.rain + w.gust));
+        mistDrift[0] += wind.dirX * carry;
+        mistDrift[1] += wind.dirZ * carry;
+        mistUniforms.uMistSky.value.set(mistDrift[0], mistDrift[1], Math.min(1, w.fog), Math.min(1, w.rain));
       }
       if (sf.fog > 0) {
         const paper = paperOf(sf);
@@ -2188,7 +2210,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const at = lens ? lens.eye : frame.target;
         const w = signals.wind(at[0], at[2]);
         const eye = lens ? { eye: { at: lens.eye, forward: lens.forward } } : {};
-        if (precip.update({ pixelRatio, frame, rain: weather.rain, snow: weather.snow, wind: w, grade, night: grade.glow, seconds, dt: Math.max(0, dt), ...eye })) {
+        if (precip.update({ pixelRatio, frame, rain: weather.rain, snow: weather.snow, wind: w, grade, night: grade.glow, seconds, dt: Math.max(0, dt), ...eye, ...(mistTex ? { bold: 1 } : {}), ...(SIZE_X > MAP_DEFAULT ? { world: SIZE_X } : {}) })) {
           if (reversed) depthBuffer.setReversed(true);
           renderer.render(precip.scene, eyeCamera);
           if (reversed) depthBuffer.setReversed(false);
@@ -2275,6 +2297,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   (view as TownView & { mapMarks(): readonly { id: string; x: number; y: number; art: string; count: number }[] }).mapMarks = () => mapMarks?.laid() ?? [];
   // (Tools: how many shader programs exist, to see a compile on the way back from the map.)
   (view as TownView & { glPrograms(): number }).glPrograms = () => renderer.info.programs?.length ?? 0;
+  // (Tools: how many raindrops and flakes were drawn last frame.)
+  (view as TownView & { precipShown(): number }).precipShown = () => precip.shown;
   (view as TownView & { profileLive(on: boolean): Record<string, number> | null }).profileLive = (on) => {
     const got = profile;
     profile = on ? {} : null;
