@@ -29,8 +29,13 @@ export const TETHER = 45;
 export const LIGHTHOUSE_REACH = 22;
 /** A relit old beacon's reach. */
 export const BEACON_REACH = 16;
-/** The landing's fire (the design gives no number: the size of the landing's clearing, design 5's first band). */
-export const FIRE_REACH = 16;
+/**
+ * The landing's fire (the design gives no number): the clearing by the cove where the boat ran aground,
+ * room for about ten houses and no more, so the rest of the home landmass (about 65 across) is misted
+ * and every house opens more of it. The world is shaped for it (SHAPED_FOR in
+ * src/world/big/empire-world.ts; its test holds the two equal).
+ */
+export const FIRE_REACH = 10;
 /** The Great Lighthouse lights everything within 60% of the map. */
 export const greatLighthouseReach = (size: number): number => 0.6 * size;
 /** The boat sees this far. */

@@ -1,11 +1,22 @@
 // The world of "The lights went out" (design section 5; docs/lights/CONTRACTS.md, the world). Owner: Engine.
 //
-// One big map (EMPIRE_SIZE a side). The landing is near one corner: a small island with a cove, a
-// stream running into it, woods, and the clearing where the fire is lit. The ruined capital with the
-// Great Lighthouse is near the opposite corner. Between them, landmasses and islets, each in a BAND by
-// how far it lies along the way from the landing to the capital (its "share": 0 at the landing, 1 at
-// the capital), and each band holds what the design says it holds. Every landmass is an island from the
-// island generator (generator 2, made on its own 48 map), drawn at its own size and stamped onto the sea.
+// One big map (EMPIRE_SIZE a side), open sea running to every edge. The HOME landmass (the landing) lies
+// toward one corner but well in from the edges: an island about 60 to 70 columns across with a cove cut
+// into its outer shore where the boat ran aground, the fire lit at the cove's head, a stream running on
+// inland from it, wooded shores, a stand of good timber and a ruined hut. The fire lights only the cove
+// and the clearing beside it (FIRE_REACH, 10): the rest of the home landmass is under mist, so from the
+// first house on every building opens more of it; and all of it lies within the fire's tether (TETHER
+// 45 + SMALL_REACH 5) so a town can grow across it before the first Lighthouse. Just past its far side,
+// close enough to be seen in pencil from its far shore, is the first island of the wilds.
+//
+// The ruined capital with the Great Lighthouse is toward the opposite corner. Between them, landmasses
+// and islets, each in a BAND by how far it lies along the way from the home landmass's shore to the
+// capital (its "share": 0 on the home landmass, 1 at the capital), and each band holds what the design
+// says it holds. Every landmass is an island from the island generator (generator 2, made on its own 48
+// map), drawn at its own size (the home landmass smoothly enlarged) and stamped onto the sea.
+//
+// Margins (columns from every edge of the map): everything of the first two bands (the home landmass,
+// the wilds and what they hold) MARGIN_HOME; the capital MARGIN_CAPITAL; any land at all MARGIN_LAND.
 //
 // Pure and seeded. `plan` is plain data later stages read: the landing and its fire, every landmass with
 // its band and what it holds (finds, towns and forts are placeholders here: a kind and a column), and
@@ -15,9 +26,20 @@ import { key, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid'
 import { hash, rand, randInt, randRange } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { generateTerrain } from '@/terrain/terrain';
+import { MAT_RIVER } from '@/terrain/terrain2';
 
 /** The empire's map, columns a side. */
 export const EMPIRE_SIZE = 256;
+/** Columns kept from every edge of the map: the first two bands, the capital, any land at all. */
+export const MARGIN_HOME = 48;
+export const MARGIN_CAPITAL = 40;
+export const MARGIN_LAND = 12;
+/**
+ * The light numbers the home landmass is shaped for (src/empire/light.ts owns them; the world may not
+ * import it, so they are repeated here and the world's test holds them equal): the fire's reach, how far
+ * from a great light a small light still shines, and a small light's reach.
+ */
+export const SHAPED_FOR = { fireReach: 10, tether: 45, smallReach: 5 } as const;
 
 export type Band = 'landing' | 'wilds' | 'survivors' | 'red-sails' | 'iron-fleet' | 'grey-court' | 'capital';
 /** Each band's share of the way across, from (inclusive) to (exclusive; the capital's to 1 and beyond). */
@@ -34,7 +56,21 @@ export function bandOf(share: number): Band {
   return BANDS.find((b) => share < b.to)!.band;
 }
 
-export type HoldingKind = 'fire' | 'wreck' | 'ruins' | 'dead-beacon' | 'shoal' | 'woods' | 'river' | 'survivor-town' | 'fort' | 'capital' | 'great-lighthouse';
+export type HoldingKind =
+  | 'fire'
+  | 'wreck'
+  | 'ruins'
+  | 'dead-beacon'
+  | 'shoal'
+  | 'woods'
+  | 'river'
+  | 'survivor-town'
+  | 'fort'
+  | 'capital'
+  | 'great-lighthouse'
+  /** The home landmass's first-hour finds, in its misted part: a stand of good timber, a ruined hut. */
+  | 'good-timber'
+  | 'ruined-hut';
 export interface Holding {
   kind: HoldingKind;
   x: number;
@@ -48,7 +84,7 @@ export interface Holding {
 export interface PlanLand {
   id: number;
   band: Band;
-  /** Its middle's share of the way from the landing to the capital. */
+  /** Its middle's share of the way from the home landmass to the capital. */
   share: number;
   /** The middle of its land (columns). */
   x: number;
@@ -64,8 +100,20 @@ export interface PlanLand {
 
 export interface WorldPlan {
   size: number;
-  /** The landing: the middle of its island, the fire's column, the cove's mouth, the stream's columns. */
-  landing: { land: number; x: number; z: number; fire: { x: number; z: number }; cove: { x: number; z: number }; stream: number[] };
+  /**
+   * The landing: the middle of the home landmass, the fire's column, the cove's head (water, where the
+   * boat ran aground), the stream's columns, and the first hour's finds in the misted part (a stand of
+   * good timber, a ruined hut: also in the landmass's `holds`).
+   */
+  landing: {
+    land: number;
+    x: number;
+    z: number;
+    fire: { x: number; z: number };
+    cove: { x: number; z: number };
+    stream: number[];
+    finds: Holding[];
+  };
   /** The ruined capital's middle (the Great Lighthouse stands there). */
   capital: { land: number; x: number; z: number };
   lands: PlanLand[];
@@ -114,14 +162,82 @@ function islandFor(seed: number): Island {
   });
 }
 
-/** Water kept between two landmasses' boxes (near enough to bridge), and from the map's edge. */
+/** An island drawn at a scale: its own w × d grid of heights and materials, and its land's box in it. */
+interface Drawn {
+  w: number;
+  d: number;
+  height: Uint8Array;
+  material: Uint8Array;
+  /** Its land's box in its own grid: x0 ≤ x < x1. */
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  area: number;
+}
+
+/**
+ * Draws an island at `scale`. Smaller or the same: each column takes its nearest island column. Larger:
+ * smoothly, so the coast runs in clean lines instead of scale-sized steps: a column is land where the
+ * land around its point (weighted between the four nearest island columns) is half or more, at the
+ * weighted height of that land and the material of its nearest land column; rivers stay rivers.
+ */
+function drawIsland(isl: Island, scale: number): Drawn {
+  const N = MAP_DEFAULT;
+  const sw = isl.bx1 - isl.bx0 + 1, sd = isl.bz1 - isl.bz0 + 1;
+  const w = Math.ceil(sw * scale), d = Math.ceil(sd * scale);
+  const height = new Uint8Array(w * d), material = new Uint8Array(w * d);
+  const hAt = (x: number, z: number): number => (x < 0 || z < 0 || x >= sw || z >= sd ? 0 : isl.terrain.height[isl.bx0 + x + (isl.bz0 + z) * N]!);
+  const mAt = (x: number, z: number): number => (x < 0 || z < 0 || x >= sw || z >= sd ? MAT.water : isl.terrain.material[isl.bx0 + x + (isl.bz0 + z) * N]!);
+  let x0 = w, z0 = d, x1 = 0, z1 = 0, area = 0;
+  for (let tz = 0; tz < d; tz++) {
+    for (let tx = 0; tx < w; tx++) {
+      let h = 0, m: number;
+      if (scale <= 1) {
+        const ix = Math.floor(tx / scale), iz = Math.floor(tz / scale);
+        h = hAt(ix, iz);
+        m = mAt(ix, iz);
+      } else {
+        const u = (tx + 0.5) / scale - 0.5, v = (tz + 0.5) / scale - 0.5;
+        const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
+        let land = 0, hs = 0, best = -1, wetBest = -1;
+        let bestM: number = MAT.water, wetM: number = MAT.water;
+        for (const [di, dj, wt] of [[0, 0, (1 - fu) * (1 - fv)], [1, 0, fu * (1 - fv)], [0, 1, (1 - fu) * fv], [1, 1, fu * fv]] as const) {
+          const ch = hAt(i0 + di, j0 + dj);
+          if (ch > 0) {
+            land += wt;
+            hs += wt * ch;
+            if (wt > best) [best, bestM] = [wt, mAt(i0 + di, j0 + dj)];
+          } else if (wt > wetBest) [wetBest, wetM] = [wt, mAt(i0 + di, j0 + dj)];
+        }
+        if (land >= 0.5) {
+          h = Math.max(1, Math.round(hs / land));
+          m = bestM;
+        } else m = wetM;
+      }
+      const c = tx + tz * w;
+      height[c] = h;
+      material[c] = h > 0 ? m : m === MAT_RIVER ? MAT_RIVER : MAT.water;
+      if (h === 0) continue;
+      area++;
+      x0 = Math.min(x0, tx);
+      z0 = Math.min(z0, tz);
+      x1 = Math.max(x1, tx + 1);
+      z1 = Math.max(z1, tz + 1);
+    }
+  }
+  return { w, d, height, material, x0, z0, x1, z1, area };
+}
+
+/** Water kept between two landmasses' land (columns, at the narrowest). */
 const GAP = 4;
-const EDGE = 4;
 /** Landmasses wanted in each band past the landing (the capital is one more), and islets in the wilds. */
 const WANT: Partial<Record<Band, [number, number]>> = { wilds: [4, 5], survivors: [3, 4], 'red-sails': [2, 3], 'iron-fleet': [2, 3], 'grey-court': [2, 3] };
 const ISLETS: [number, number] = [5, 8];
 /** Water columns at most this far apart count as near enough to bridge. */
 const BRIDGE = 12;
+/** The home landmass's size across (columns, its longer side), before its cove is cut. */
+const HOME_ACROSS: [number, number] = [62, 72];
 
 /**
  * The designed world for a seed. The map is opened at EMPIRE_SIZE while it is made and left open at
@@ -132,111 +248,207 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
   const owner = new Int32Array(size * size).fill(-1);
-  const boxes: [number, number, number, number][] = [];
+  /** How many landmasses' land lies within GAP of each column (a new one keeps off those). */
+  const crowd = new Uint16Array(size * size);
   const lands: PlanLand[] = [];
-  // The landing near one corner, the capital near the opposite one.
-  const L = { x: 22, z: 22 }, C = { x: size - 30, z: size - 30 };
-  const D = Math.hypot(C.x - L.x, C.z - L.z);
-  const shareOf = (x: number, z: number): number => Math.hypot(x - L.x, z - L.z) / D;
+  /** Each landmass's land columns, and its rivers' columns, by id. */
+  const cols: number[][] = [];
+  const riverCols: number[][] = [];
+  const islands = new Map<number, Island>();
+  const island = (s: number): Island => {
+    let i = islands.get(s);
+    if (!i) islands.set(s, (i = islandFor(s)));
+    return i;
+  };
 
-  /** Stamps an island at scale `scale` with its land's middle at (cx, cz), if its box keeps clear of the rest. */
-  const stamp = (islandSeed: number, scale: number, cx: number, cz: number, islet: boolean): PlanLand | null => {
-    const isl = islandFor(islandSeed);
-    if (isl.bx1 < 0) return null;
-    const w = Math.ceil((isl.bx1 - isl.bx0 + 1) * scale), d = Math.ceil((isl.bz1 - isl.bz0 + 1) * scale);
-    const lx = Math.round(cx - w / 2), lz = Math.round(cz - d / 2);
-    if (lx < EDGE || lz < EDGE || lx + w > size - EDGE || lz + d > size - EDGE) return null;
-    if (boxes.some(([a, b, c, e]) => lx < c + GAP && lx + w + GAP > a && lz < e + GAP && lz + d + GAP > b)) return null;
-    const id = lands.length;
-    let area = 0, sx = 0, sz = 0;
-    let bx0 = size, bz0 = size, bx1 = 0, bz1 = 0;
-    for (let tz = lz; tz < lz + d; tz++) {
-      for (let tx = lx; tx < lx + w; tx++) {
-        const ix = isl.bx0 + Math.floor((tx - lx) / scale), iz = isl.bz0 + Math.floor((tz - lz) / scale);
-        if (ix > isl.bx1 || iz > isl.bz1) continue;
-        const h = isl.terrain.height[ix + iz * MAP_DEFAULT]!;
-        if (h === 0) continue;
-        const c = tx + tz * size;
-        height[c] = h;
-        material[c] = isl.terrain.material[ix + iz * MAP_DEFAULT]!;
-        owner[c] = id;
-        area++;
-        sx += tx;
-        sz += tz;
-        bx0 = Math.min(bx0, tx);
-        bz0 = Math.min(bz0, tz);
-        bx1 = Math.max(bx1, tx + 1);
-        bz1 = Math.max(bz1, tz + 1);
+  const crowdAround = (list: number[], delta: 1 | -1): void => {
+    for (const c of list) {
+      const x = c % size, z = (c - x) / size;
+      for (let dz = -GAP; dz <= GAP; dz++) {
+        const zz = z + dz;
+        if (zz < 0 || zz >= size) continue;
+        for (let dx = -GAP; dx <= GAP; dx++) {
+          const xx = x + dx;
+          if (xx >= 0 && xx < size) crowd[xx + zz * size] += delta;
+        }
       }
     }
-    if (area === 0) return null;
-    boxes.push([lx, lz, lx + w, lz + d]);
-    const mx = Math.round(sx / area), mz = Math.round(sz / area);
-    const share = shareOf(mx, mz);
-    const land: PlanLand = { id, band: bandOf(share), share, x: mx, z: mz, box: [bx0, bz0, bx1, bz1], area, islet, holds: [] };
+  };
+
+  /**
+   * Stamps a drawn island with its land's middle near (cx, cz), if all its land keeps `margin` from every
+   * edge and GAP from every other landmass's land. Its band and share are set by the caller.
+   */
+  const stamp = (dr: Drawn, cx: number, cz: number, margin: number, islet: boolean): PlanLand | null => {
+    const lx = Math.round(cx - (dr.x0 + dr.x1) / 2), lz = Math.round(cz - (dr.z0 + dr.z1) / 2);
+    if (lx + dr.x0 < margin || lz + dr.z0 < margin || lx + dr.x1 > size - margin || lz + dr.z1 > size - margin) return null;
+    const mine: number[] = [];
+    for (let z = dr.z0; z < dr.z1; z++) {
+      for (let x = dr.x0; x < dr.x1; x++) {
+        if (dr.height[x + z * dr.w] === 0) continue;
+        const c = lx + x + (lz + z) * size;
+        if (crowd[c]! > 0) return null;
+        mine.push(c);
+      }
+    }
+    if (mine.length === 0) return null;
+    const id = lands.length;
+    let sx = 0, sz = 0;
+    let bx0 = size, bz0 = size, bx1 = 0, bz1 = 0;
+    for (const c of mine) {
+      const x = c % size, z = (c - x) / size;
+      const s = x - lx + (z - lz) * dr.w;
+      height[c] = dr.height[s]!;
+      material[c] = dr.material[s]!;
+      owner[c] = id;
+      sx += x;
+      sz += z;
+      bx0 = Math.min(bx0, x);
+      bz0 = Math.min(bz0, z);
+      bx1 = Math.max(bx1, x + 1);
+      bz1 = Math.max(bz1, z + 1);
+    }
+    // Rivers inside its box are its own water.
+    const rivers: number[] = [];
+    for (let z = dr.z0; z < dr.z1; z++) {
+      for (let x = dr.x0; x < dr.x1; x++) {
+        const s = x + z * dr.w, c = lx + x + (lz + z) * size;
+        if (dr.height[s] === 0 && dr.material[s] === MAT_RIVER && owner[c] === -1 && height[c] === 0) {
+          material[c] = MAT_RIVER;
+          rivers.push(c);
+        }
+      }
+    }
+    crowdAround(mine, 1);
+    cols.push(mine);
+    riverCols.push(rivers);
+    const area = mine.length;
+    const land: PlanLand = { id, band: 'landing', share: 0, x: Math.round(sx / area), z: Math.round(sz / area), box: [bx0, bz0, bx1, bz1], area, islet, holds: [] };
     lands.push(land);
     return land;
   };
-
   const unstamp = (land: PlanLand): void => {
-    for (let i = 0; i < owner.length; i++) {
-      if (owner[i] !== land.id) continue;
-      owner[i] = -1;
-      height[i] = 0;
-      material[i] = MAT.water;
+    const box = land.box;
+    for (let z = box[1]; z < box[3]; z++) {
+      for (let x = box[0]; x < box[2]; x++) {
+        const i = x + z * size;
+        if (owner[i] !== land.id) continue;
+        owner[i] = -1;
+        height[i] = 0;
+        material[i] = MAT.water;
+      }
     }
+    for (const c of riverCols.pop()!) material[c] = MAT.water;
+    crowdAround(cols.pop()!, -1);
     lands.pop();
-    boxes.pop();
   };
-  // The landing: a small island, its middle at L.
-  let landing: PlanLand | null = null;
-  for (let k = 0; !landing && k < 40; k++) {
-    landing = stamp(hash(seed, 'landing', k) | 0, randRange(0.5, 0.6, seed, 'landing-scale', k), L.x, L.z, false);
-    // Room for a cove, a stream and woods round the fire.
-    if (landing && landing.area < 260) {
-      unstamp(landing);
-      landing = null;
+
+  // The home landmass: an island drawn 62 to 72 across, its land MARGIN_HOME from the edges (and two
+  // more, so a find in the water beside it is too), its cove facing the near corner.
+  let home: PlanLand | null = null;
+  let shaped: Landing | null = null;
+  for (let k = 0; !shaped && k < 60; k++) {
+    const isl = island(hash(seed, 'landing', k) | 0);
+    if (isl.bx1 < 0) continue;
+    const across = Math.max(isl.bx1 - isl.bx0, isl.bz1 - isl.bz0) + 1;
+    const dr = drawIsland(isl, randRange(HOME_ACROSS[0], HOME_ACROSS[1], seed, 'landing-across', k) / across);
+    if (!inOnePiece(dr)) continue;
+    const m = MARGIN_HOME + 2;
+    home = stamp(dr, m + (dr.x1 - dr.x0) / 2 + randInt(0, 3, seed, 'lx', k), m + (dr.z1 - dr.z0) / 2 + randInt(0, 3, seed, 'lz', k), m, false);
+    if (!home) continue;
+    shaped = shapeLanding(hash(seed, 'shape', k), home, height, material, owner, size);
+    if (!shaped) unstamp(home);
+  }
+  const lp = home!;
+  const landingPlan = shaped!;
+  // The cove and the stream took some of its land.
+  cols[lp.id] = cols[lp.id]!.filter((c) => height[c]! > 0);
+  lp.area = cols[lp.id]!.length;
+  const M = { x: lp.x, z: lp.z };
+  /** The home landmass's own radius: the way across begins at its shore. */
+  const R0 = Math.sqrt(lp.area / Math.PI);
+
+  // The capital, toward the far corner, MARGIN_CAPITAL from the edges.
+  let capital: PlanLand | null = null;
+  for (let k = 0; !capital && k < 40; k++) {
+    const dr = drawIsland(island(hash(seed, 'capital', k) | 0), 0.95);
+    const half = Math.max(dr.x1 - dr.x0, dr.z1 - dr.z0) / 2;
+    const at = size - MARGIN_CAPITAL - half - 1;
+    capital = stamp(dr, at - randInt(0, 4, seed, 'cx', k), at - randInt(0, 4, seed, 'cz', k), MARGIN_CAPITAL, false);
+  }
+  const cp = capital!;
+  const D = Math.hypot(cp.x - M.x, cp.z - M.z);
+  const shareOf = (x: number, z: number): number => Math.max(0, Math.hypot(x - M.x, z - M.z) - R0) / (D - R0);
+  const settle = (land: PlanLand): void => {
+    land.share = shareOf(land.x, land.z);
+    land.band = bandOf(land.share);
+  };
+  settle(cp);
+  lp.share = 0;
+  lp.band = 'landing';
+
+  const marginOf = (band: Band): number => (band === 'landing' || band === 'wilds' ? MARGIN_HOME + 2 : MARGIN_LAND);
+  /** Stamps an island aimed at (x, z) and keeps it only if its middle falls in `band`. */
+  const tryLand = (band: Band, islandSeed: number, scale: number, x: number, z: number, islet: boolean): PlanLand | null => {
+    // Cheap refusals before an island is made: the aim off the map's margin, or on another's land.
+    const m = marginOf(band);
+    const r = 12 * scale;
+    if (x - r < m || z - r < m || x + r >= size - m || z + r >= size - m) return null;
+    for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]] as const) {
+      if (crowd[Math.round(x + dx * 0.8) + Math.round(z + dz * 0.8) * size]! > 0) return null;
+    }
+    const land = stamp(drawIsland(island(islandSeed), scale), x, z, m, islet);
+    if (!land) return null;
+    settle(land);
+    // A drawn island's middle can fall a little outside the band it was aimed at: keep it only inside.
+    if (land.band !== band) {
+      unstamp(land);
+      return null;
+    }
+    return land;
+  };
+
+  // The next thing to reach: an island of the wilds just past the home landmass's far side, near enough
+  // (BRIDGE) to be seen in pencil from its far shore once a house stands there.
+  const toward = Math.atan2(cp.z - M.z, cp.x - M.x);
+  let next: PlanLand | null = null;
+  for (let k = 0; !next && k < 24; k++) {
+    const a = toward + randRange(-0.5, 0.5, seed, 'next-a', k);
+    const scale = randRange(0.45, 0.65, seed, 'next-k', k);
+    for (let r = R0 + 6; !next && r < R0 + 40; r += 2) {
+      const land = tryLand('wilds', hash(seed, 'next', k) | 0, scale, M.x + Math.cos(a) * r, M.z + Math.sin(a) * r, false);
+      if (!land) continue;
+      if (gapBetween(cols[lp.id]!, cols[land.id]!, size, BRIDGE) <= BRIDGE) next = land;
+      else {
+        unstamp(land);
+        break;
+      }
     }
   }
-  // The capital, near the far corner.
-  let capital: PlanLand | null = null;
-  for (let k = 0; !capital && k < 40; k++) capital = stamp(hash(seed, 'capital', k) | 0, 0.95, C.x + randInt(-3, 3, seed, 'cx', k), C.z + randInt(-3, 3, seed, 'cz', k), false);
-  // The bands between: positions at a share inside each band, at an angle into the map.
+
+  // The bands between: positions at a share inside each band, at an angle into the map (a little past
+  // square to either side: the margins refuse what would come too near an edge).
   const place = (band: Band, n: number, scale: [number, number], islet: boolean, tag: string): void => {
     const b = BANDS.find((x) => x.band === band)!;
     for (let i = 0, made = 0; made < n && i < n * 60; i++) {
       const s = randRange(b.from + 0.015, Math.min(b.to, 1) - 0.015, seed, tag, 's', i);
-      const a = randRange(0.08, Math.PI / 2 - 0.08, seed, tag, 'a', i);
-      const x = L.x + Math.cos(a) * s * D, z = L.z + Math.sin(a) * s * D;
-      const land = stamp(hash(seed, tag, i) | 0, randRange(scale[0], scale[1], seed, tag, 'k', i), x, z, islet);
-      if (!land) continue;
-      // A drawn island's middle can fall a little outside the band it was aimed at: keep it only inside.
-      if (land.band !== band) {
-        unstamp(land);
-        continue;
-      }
-      made++;
+      const a = randRange(-0.45, Math.PI / 2 + 0.45, seed, tag, 'a', i);
+      const r = R0 + s * (D - R0);
+      if (tryLand(band, hash(seed, tag, i) | 0, randRange(scale[0], scale[1], seed, tag, 'k', i), M.x + Math.cos(a) * r, M.z + Math.sin(a) * r, islet)) made++;
     }
   };
   for (const band of ['wilds', 'survivors', 'red-sails', 'iron-fleet', 'grey-court'] as const) {
     const [lo, hi] = WANT[band]!;
-    place(band, randInt(lo, hi, seed, 'want', band), band === 'wilds' ? [0.45, 0.8] : [0.55, 0.9], false, band);
+    place(band, randInt(lo, hi, seed, 'want', band) - (band === 'wilds' && next ? 1 : 0), band === 'wilds' ? [0.45, 0.8] : [0.55, 0.9], false, band);
   }
   const islets = randInt(ISLETS[0], ISLETS[1], seed, 'islets');
   place('wilds', Math.ceil(islets / 2), [0.2, 0.3], true, 'islet');
   place('survivors', Math.floor(islets / 2), [0.2, 0.3], true, 'islet-far');
 
-  // The landing's cove, stream, woods and fire.
-  const lp = landing!;
-  const landingPlan = shapeLanding(seed, lp, height, material, owner, size);
   const terrain: Terrain = { seed, height, material };
 
   // What each landmass holds (placeholders: a kind and a column).
-  const landCols = (land: PlanLand): number[] => {
-    const out: number[] = [];
-    for (let z = land.box[1]; z < land.box[3]; z++) for (let x = land.box[0]; x < land.box[2]; x++) if (owner[x + z * size] === land.id && height[x + z * size]! > 0) out.push(x + z * size);
-    return out;
-  };
+  const landCols = (land: PlanLand): number[] => cols[land.id]!.filter((c) => height[c]! > 0);
   const waterBeside = (land: PlanLand, k: number): { x: number; z: number } => {
     const shore = landCols(land).filter((c) => [c - 1, c + 1, c - size, c + size].some((n) => height[n] === 0));
     const c = shore[Math.floor(rand(seed, 'shore', land.id, k) * shore.length)] ?? land.x + land.z * size;
@@ -244,8 +456,8 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     return { x: n % size, z: Math.floor(n / size) };
   };
   const onLand = (land: PlanLand, k: number): { x: number; z: number } => {
-    const cols = landCols(land);
-    const c = cols[Math.floor(rand(seed, 'on', land.id, k) * cols.length)]!;
+    const cs = landCols(land);
+    const c = cs[Math.floor(rand(seed, 'on', land.id, k) * cs.length)]!;
     return { x: c % size, z: Math.floor(c / size) };
   };
   const nationOf: Partial<Record<Band, Holding['nation']>> = { 'red-sails': 'red-sails', 'iron-fleet': 'iron-fleet', 'grey-court': 'grey-court' };
@@ -253,10 +465,12 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
   for (const land of lands) {
     const h = land.holds;
     if (land === lp) {
-      h.push({ kind: 'fire', ...landingPlan.fire }, { kind: 'woods', ...landingPlan.woods }, { kind: 'river', ...landingPlan.cove });
+      h.push({ kind: 'fire', ...landingPlan.fire }, { kind: 'river', ...landingPlan.cove });
+      for (const w of landingPlan.woods) h.push({ kind: 'woods', ...w });
+      h.push(...landingPlan.finds);
       continue;
     }
-    if (land === capital) {
+    if (land === cp) {
       h.push({ kind: 'capital', x: land.x, z: land.z }, { kind: 'great-lighthouse', x: land.x, z: land.z });
       continue;
     }
@@ -287,20 +501,12 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     for (let b = a + 1; b < lands.length; b++) {
       const A = lands[a]!, B = lands[b]!;
       if (A.box[0] - BRIDGE > B.box[2] || B.box[0] - BRIDGE > A.box[2] || A.box[1] - BRIDGE > B.box[3] || B.box[1] - BRIDGE > A.box[3]) continue;
-      let best = Infinity;
-      const bCols = landCols(B);
-      for (const c of landCols(A)) {
-        const x = c % size, z = Math.floor(c / size);
-        for (const d of bCols) {
-          const g = Math.max(Math.abs((d % size) - x), Math.abs(Math.floor(d / size) - z)) - 1;
-          if (g < best) best = g;
-        }
-      }
-      if (best <= BRIDGE) near.push([a, b, best]);
+      const g = gapBetween(landCols(A), landCols(B), size, BRIDGE);
+      if (g <= BRIDGE) near.push([a, b, g]);
     }
   }
 
-  // The landing's woods are the only pieces at the start.
+  // The home landmass's woods are the only pieces at the start.
   const blocks = new Map<CellKey, Block>();
   let seq = 1;
   for (const c of landingPlan.trees) blocks.set(key(c % size, height[c]!, Math.floor(c / size)), { kind: 'tree', color: 0, rot: 0, seq: seq++ });
@@ -311,101 +517,275 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     terrain,
     plan: {
       size,
-      landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream },
-      capital: { land: capital!.id, x: capital!.x, z: capital!.z },
+      landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds },
+      capital: { land: cp.id, x: cp.x, z: cp.z },
       lands,
       near,
     },
   };
 }
 
+/** The drawn island's land is one piece (an archipelago would leave the home landmass in bits). */
+function inOnePiece(dr: Drawn): boolean {
+  const seen = new Uint8Array(dr.w * dr.d);
+  const start = dr.height.findIndex((h) => h > 0);
+  if (start < 0) return false;
+  const stack = [start];
+  seen[start] = 1;
+  let n = 0;
+  while (stack.length) {
+    const c = stack.pop()!;
+    n++;
+    const x = c % dr.w;
+    for (const m of [x > 0 ? c - 1 : -1, x < dr.w - 1 ? c + 1 : -1, c - dr.w, c + dr.w]) {
+      if (m < 0 || m >= seen.length || seen[m] || dr.height[m] === 0) continue;
+      seen[m] = 1;
+      stack.push(m);
+    }
+  }
+  return n >= dr.area * 0.97;
+}
+
 /**
- * The landing island's cove (water cut into its shore on the side facing the open map), the stream
- * running into it from the middle, the woods inland and the fire's clearing beside the cove.
+ * The narrowest water between two sets of land columns (Chebyshev, columns of water between), or
+ * more than `upTo` when they are further apart than that.
  */
-function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material: Uint8Array, owner: Int32Array, size: number): {
+function gapBetween(a: number[], b: number[], size: number, upTo: number): number {
+  if (a.length > b.length) [a, b] = [b, a];
+  const inA = new Set(a), inB = new Set(b);
+  let best = upTo + 1;
+  // Only a's shore columns can be nearest; look round each within the best gap found so far.
+  for (const c of a) {
+    if (inA.has(c - 1) && inA.has(c + 1) && inA.has(c - size) && inA.has(c + size)) continue;
+    const x = c % size, z = (c - x) / size;
+    for (let r = 1; r <= best; r++) {
+      let hit = false;
+      for (let dz = -r; dz <= r && !hit; dz++) {
+        const ring = Math.abs(dz) === r;
+        for (let dx = -r; dx <= r; dx += ring ? 1 : 2 * r) {
+          const xx = x + dx, zz = z + dz;
+          if (xx >= 0 && zz >= 0 && xx < size && zz < size && inB.has(xx + zz * size)) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) {
+        best = Math.min(best, r - 1);
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+interface Landing {
   fire: { x: number; z: number };
   cove: { x: number; z: number };
-  woods: { x: number; z: number };
+  woods: { x: number; z: number }[];
+  finds: Holding[];
   stream: number[];
   trees: number[];
-} {
+}
+
+/**
+ * The home landmass's cove (an inlet cut into its outer shore, toward the near corner, deep enough that
+ * the fire at its head is within the tether of every column of the land), the fire beside the cove's
+ * head, the stream running on inland from it, the woods (one on the shore, others inland, a few trees
+ * at the clearing's edge to cut) and the first hour's finds in the misted part. Null if this island
+ * cannot be shaped so (the caller tries another).
+ */
+function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material: Uint8Array, owner: Int32Array, size: number): Landing | null {
+  const { fireReach, tether, smallReach } = SHAPED_FOR;
   const own = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && owner[x + z * size] === land.id && height[x + z * size]! > 0;
-  // The cove: on the shore facing the open map (toward the far corner), cut three columns square.
-  let ox = land.x, oz = land.z, nearest = Infinity;
-  let cove = { x: land.x, z: land.z }, far = -Infinity;
-  for (let z = land.box[1]; z < land.box[3]; z++) {
-    for (let x = land.box[0]; x < land.box[2]; x++) {
-      if (!own(x, z)) continue;
-      const d = Math.hypot(x - land.x, z - land.z);
-      if (d < nearest) [nearest, ox, oz] = [d, x, z];
-      const shore = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => height[x + a! + (z + b!) * size] === 0);
-      if (shore && x + z > far) [far, cove] = [x + z, { x, z }];
-    }
-  }
-  const wet = (x: number, z: number): void => {
-    if (x < 0 || z < 0 || x >= size || z >= size) return;
-    height[x + z * size] = 0;
-    material[x + z * size] = MAT.water;
-  };
-  // The stream: from the cove in toward the middle, over the land, up to seven columns.
-  const len = Math.hypot(ox - cove.x, oz - cove.z) || 1;
-  const run = (dx: number, dz: number): number[] => {
+  const [bx0, bz0, bx1, bz1] = land.box;
+  const landCols = (): number[] => {
     const out: number[] = [];
-    // (It may cross a river's water on the way in: it joins it.)
-    for (let k = 2; k <= 9 && out.length < 7; k++) {
-      const x = Math.round(cove.x + dx * k), z = Math.round(cove.z + dz * k);
-      if (x < 0 || z < 0 || x >= size || z >= size || (owner[x + z * size] !== land.id && height[x + z * size] !== 0)) break;
-      if (own(x, z) && !out.includes(x + z * size)) out.push(x + z * size);
-    }
+    for (let z = bz0; z < bz1; z++) for (let x = bx0; x < bx1; x++) if (own(x, z)) out.push(x + z * size);
     return out;
   };
-  // Toward the middle; if that is too short, whichever way inland is longest.
-  let [dx, dz] = [(ox - cove.x) / len, (oz - cove.z) / len];
-  let stream = run(dx, dz);
-  for (const [wx, wz] of [[-1, 0], [0, -1], [-Math.SQRT1_2, -Math.SQRT1_2], [1, 0], [0, 1]] as const) {
-    if (stream.length >= 3) break;
-    const r = run(wx, wz);
-    if (r.length > stream.length) [stream, dx, dz] = [r, wx, wz];
+  const all = landCols();
+  const farthest = (x: number, z: number): number => {
+    let f = 0;
+    for (const c of all) f = Math.max(f, (c % size - x) ** 2 + (Math.floor(c / size) - z) ** 2);
+    return Math.sqrt(f);
+  };
+  // The outer shore, facing the near corner or either side of it: the last land along a line from the
+  // middle. Deep enough that a town can grow from the fire across the whole landmass, and no deeper:
+  // of the ways in, the one that needs the shallowest cove (the nearer the corner, the better).
+  const limit = tether + smallReach - 3;
+  const turn0 = randRange(-0.15, 0.15, seed, 'cove-a');
+  let out = { x: 0, z: 0 }, S = { x: 0, z: 0 }, depth = -1, shore = -1;
+  for (const off of [0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1]) {
+    const a = (5 * Math.PI) / 4 + turn0 + off;
+    const o = { x: Math.cos(a), z: Math.sin(a) };
+    let sh = -1;
+    for (let t = 0; t < 60; t += 0.5) if (own(Math.round(land.x + o.x * t), Math.round(land.z + o.z * t))) sh = t;
+    if (sh < 14) continue;
+    const s = { x: land.x + o.x * sh, z: land.z + o.z * sh };
+    for (let d = 8; d <= Math.min(depth < 0 ? 24 : depth - 3, sh - 8); d++) {
+      if (farthest(s.x - o.x * d, s.z - o.z * d) <= limit - 1) {
+        [out, S, depth, shore] = [o, s, d, sh];
+        break;
+      }
+    }
   }
-  for (let z = cove.z - 1; z <= cove.z + 1; z++) for (let x = cove.x - 1; x <= cove.x + 1; x++) wet(x, z);
-  for (const c of stream) wet(c % size, Math.floor(c / size));
+  if (depth < 0 || shore < 0) return null;
+  const head = { x: S.x - out.x * depth, z: S.z - out.z * depth };
+  // The cove: five columns wide at its mouth, three at its round head.
+  const wet = (c: number, mat: number): void => {
+    height[c] = 0;
+    material[c] = mat;
+  };
+  const coveCols: number[] = [];
+  for (let z = bz0 - 3; z < bz1 + 3; z++) {
+    for (let x = bx0 - 3; x < bx1 + 3; x++) {
+      if (!own(x, z)) continue;
+      const rx = x - S.x, rz = z - S.z;
+      const along = -(rx * out.x + rz * out.z), across = Math.abs(rx * out.z - rz * out.x);
+      const inCove = (along >= -3 && along <= depth && across <= 2.5 - (1.1 * Math.max(0, along)) / depth) || Math.hypot(x - head.x, z - head.z) <= 1.5;
+      if (inCove) coveCols.push(x + z * size);
+    }
+  }
+  for (const c of coveCols) wet(c, MAT.water);
+  // The stream: from the cove's head on inland, wandering a little, one column wide, 12 to 18 long.
+  const stream: number[] = [];
+  let px = head.x, pz = head.z, hx = -out.x, hz = -out.z;
+  let cx = Math.round(px), cz = Math.round(pz);
+  const want = randInt(12, 18, seed, 'stream');
+  for (let i = 0; stream.length < want && i < 40; i++) {
+    const turn = randRange(-0.35, 0.35, seed, 'bend', i);
+    const nx = hx * Math.cos(turn) - hz * Math.sin(turn), nz = hx * Math.sin(turn) + hz * Math.cos(turn);
+    // Keep heading inland: lean back toward the cove's line.
+    [hx, hz] = [(nx + -out.x * 0.5) / 1.5, (nz + -out.z * 0.5) / 1.5];
+    const l = Math.hypot(hx, hz);
+    [hx, hz] = [hx / l, hz / l];
+    px += hx;
+    pz += hz;
+    let stop = false;
+    while (!stop && (cx !== Math.round(px) || cz !== Math.round(pz))) {
+      if (Math.abs(Math.round(px) - cx) >= Math.abs(Math.round(pz) - cz)) cx += Math.sign(Math.round(px) - cx);
+      else cz += Math.sign(Math.round(pz) - cz);
+      const c = cx + cz * size;
+      if (stream.includes(c) || coveCols.includes(c)) continue;
+      // Never through to the sea on the far side: stop where land would no longer surround it.
+      let shoreNear = false;
+      for (let dz = -3; dz <= 3 && !shoreNear; dz++) for (let dx = -3; dx <= 3; dx++) if (!own(cx + dx, cz + dz) && !stream.includes(cx + dx + (cz + dz) * size) && !coveCols.includes(cx + dx + (cz + dz) * size)) shoreNear = true;
+      if (!own(cx, cz) || shoreNear) stop = true;
+      else stream.push(c);
+    }
+    if (stop) break;
+  }
+  if (stream.length < 6) return null;
+  for (const c of stream) wet(c, MAT_RIVER);
   // Sand where land meets the new water at the lowest level.
-  for (let z = land.box[1]; z < land.box[3]; z++) {
-    for (let x = land.box[0]; x < land.box[2]; x++) {
+  for (let z = bz0; z < bz1; z++) {
+    for (let x = bx0; x < bx1; x++) {
       const c = x + z * size;
       if (!own(x, z) || height[c] !== 1) continue;
       if ([c - 1, c + 1, c - size, c + size].some((n) => height[n] === 0)) material[c] = MAT.sand;
     }
   }
-  // The fire: the grass column nearest the cove that is not by the water.
-  const grass = (x: number, z: number): boolean => own(x, z) && material[x + z * size] === MAT.grass && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => height[x + a! + (z + b!) * size]! > 0);
-  let fire = { x: land.x, z: land.z }, best = Infinity;
-  for (let z = land.box[1]; z < land.box[3]; z++) {
-    for (let x = land.box[0]; x < land.box[2]; x++) {
-      if (!grass(x, z)) continue;
-      const d = Math.hypot(x - cove.x, z - cove.z);
-      if (d < best && d >= 3) {
-        best = d;
-        fire = { x, z };
-      }
+  // The fire: on grass beside the cove's head, with land all round it.
+  const dry = (x: number, z: number): boolean => {
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!own(x + dx, z + dz)) return false;
+    return true;
+  };
+  const grass = (x: number, z: number): boolean => own(x, z) && material[x + z * size] === MAT.grass;
+  let fire: { x: number; z: number } | null = null;
+  let best = Infinity;
+  for (let z = Math.floor(head.z) - 6; z <= head.z + 6; z++) {
+    for (let x = Math.floor(head.x) - 6; x <= head.x + 6; x++) {
+      if (!grass(x, z) || !dry(x, z)) continue;
+      const d = Math.hypot(x - head.x, z - head.z);
+      if (d >= 2.5 && d < best) [best, fire] = [d, { x, z }];
     }
   }
-  // The woods: a clump on grass well away from the fire, on the far side of the middle.
-  const woods = { x: Math.round(ox + dx * 4), z: Math.round(oz + dz * 4) };
+  if (!fire) return null;
+  const F = fire;
+  const dist = (x: number, z: number): number => Math.hypot(x - F.x, z - F.z);
+  const left = landCols();
+  // Every column of the land is within the tether's reach of the fire; the fire lights only a small
+  // part of it (the cove and its clearing).
+  if (farthest(F.x, F.z) > limit) return null;
+  const lit = left.filter((c) => dist(c % size, Math.floor(c / size)) <= fireReach).length;
+  if (lit > left.length * 0.15 || lit < 120) return null;
+
+  // The first hour's finds, in the misted part and within the tether: good timber nearer, the ruined
+  // hut further and elsewhere.
+  const misted = left.filter((c) => {
+    const x = c % size, z = Math.floor(c / size);
+    return grass(x, z) && dry(x, z);
+  });
+  const pick = (tag: string, lo: number, hi: number, apart: { x: number; z: number }[]): { x: number; z: number } | null => {
+    const cands = misted.filter((c) => {
+      const x = c % size, z = Math.floor(c / size), d = dist(x, z);
+      return d >= lo && d <= hi && apart.every((p) => Math.hypot(x - p.x, z - p.z) >= 14);
+    });
+    if (cands.length === 0) return null;
+    const c = cands[Math.floor(rand(seed, tag) * cands.length)]!;
+    return { x: c % size, z: Math.floor(c / size) };
+  };
+  const timber = pick('timber', fireReach + 6, fireReach + 16, []);
+  const hut = timber && pick('hut', fireReach + 14, tether - 8, [timber]);
+  if (!timber || !hut) return null;
+
+  // Trees: never on the stream, the fire or the hut's column; a dense stand at the timber; woods on the
+  // shore and inland, away from the clearing; and a few at the clearing's edge to cut.
   const trees: number[] = [];
-  const want = randInt(14, 20, seed, 'woods');
-  for (let i = 0; i < 400 && trees.length < want; i++) {
-    const x = woods.x + randInt(-5, 5, seed, 'tx', i), z = woods.z + randInt(-5, 5, seed, 'tz', i);
+  const taken = new Set<number>([hut.x + hut.z * size]);
+  const plant = (x: number, z: number): boolean => {
     const c = x + z * size;
-    if (!grass(x, z) || Math.hypot(x - fire.x, z - fire.z) < 4 || trees.includes(c) || stream.includes(c)) continue;
+    if (!own(x, z) || taken.has(c) || dist(x, z) < 3) return false;
+    taken.add(c);
     trees.push(c);
+    return true;
+  };
+  const clump = (cx: number, cz: number, r: number, n: number, tag: string, keepOut: number): void => {
+    for (let i = 0, made = 0; made < n && i < n * 30; i++) {
+      const x = cx + randInt(-r, r, seed, tag, 'x', i), z = cz + randInt(-r, r, seed, tag, 'z', i);
+      if (Math.hypot(x - cx, z - cz) > r + 0.5 || dist(x, z) < keepOut) continue;
+      if (plant(x, z)) made++;
+    }
+  };
+  clump(timber.x, timber.z, 2, 9, 'timber', fireReach + 1);
+  const woods: { x: number; z: number }[] = [];
+  const shoreCols = misted.filter((c) => [c - 2, c + 2, c - 2 * size, c + 2 * size].some((n) => height[n] === 0 && material[n] !== MAT_RIVER));
+  const spots: [string, number[], number, number][] = [
+    ['shore-woods', shoreCols, fireReach + 4, tether],
+    ['inland-woods', misted, fireReach + 10, tether],
+    ['far-woods', misted, fireReach + 20, tether + 5],
+  ];
+  for (const [tag, from, lo, hi] of spots) {
+    const cands = from.filter((c) => {
+      const x = c % size, z = Math.floor(c / size), d = dist(x, z);
+      return d >= lo && d <= hi && [timber, hut, ...woods].every((p) => Math.hypot(x - p.x, z - p.z) >= 10);
+    });
+    if (cands.length === 0) continue;
+    const c = cands[Math.floor(rand(seed, tag) * cands.length)]!;
+    const w = { x: c % size, z: Math.floor(c / size) };
+    woods.push(w);
+    clump(w.x, w.z, 4, randInt(12, 18, seed, tag, 'n'), tag, fireReach + 2);
   }
-  // Too little grass there: anywhere on the island's grass away from the fire.
-  for (let i = 0; i < 2000 && trees.length < 12; i++) {
-    const x = land.box[0] + randInt(0, land.box[2] - land.box[0] - 1, seed, 'ux', i), z = land.box[1] + randInt(0, land.box[3] - land.box[1] - 1, seed, 'uz', i);
-    const c = x + z * size;
-    if (grass(x, z) && Math.hypot(x - fire.x, z - fire.z) >= 4 && !trees.includes(c)) trees.push(c);
+  if (woods.length < 2) return null;
+  // A few at the clearing's edge.
+  const rim = left.filter((c) => {
+    const d = dist(c % size, Math.floor(c / size));
+    return d >= fireReach - 2 && d <= fireReach;
+  });
+  for (let i = 0, made = 0; made < 4 && i < 60 && rim.length; i++) {
+    const c = rim[Math.floor(rand(seed, 'rim', i) * rim.length)]!;
+    if (plant(c % size, Math.floor(c / size))) made++;
   }
-  return { fire, cove, woods, stream, trees };
+  return {
+    fire: F,
+    cove: { x: Math.round(head.x), z: Math.round(head.z) },
+    woods,
+    finds: [
+      { kind: 'good-timber', ...timber },
+      { kind: 'ruined-hut', ...hut },
+    ],
+    stream,
+    trees,
+  };
 }

@@ -1,40 +1,70 @@
-// The world of the design (section 5): the bands' promises, on 20 seeds.
+// The world of the design (section 5): the bands' promises, the margins and the landing's shape, on 20
+// seeds.
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
-import { BANDS, bandOf, EMPIRE_SIZE, generateEmpireWorld, type Band } from './empire-world';
+import { FIRE_REACH, maskOf, SMALL_REACH, TETHER, type Light } from '@/empire/light';
+import { BANDS, bandOf, EMPIRE_SIZE, generateEmpireWorld, MARGIN_CAPITAL, MARGIN_HOME, MARGIN_LAND, SHAPED_FOR, type Band, type EmpireWorld } from './empire-world';
 
 afterAll(() => setMapSize(48));
 
+const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+const made = new Map<number, EmpireWorld>();
+const worldOf = (seed: number): EmpireWorld => {
+  if (!made.has(seed)) made.set(seed, generateEmpireWorld(seed));
+  return made.get(seed)!;
+};
+const n = EMPIRE_SIZE;
+const at = (x: number, z: number): number => x + z * n;
+const fireOf = (w: EmpireWorld): Light => ({ id: 'fire', x: w.plan.landing.fire.x, z: w.plan.landing.fire.z, great: true, reach: FIRE_REACH });
+/** Columns of the home landmass (its land after the cove and stream were cut): the land joined to the fire's column. */
+const homeCols = (w: EmpireWorld): number[] => {
+  const h = w.terrain.height;
+  const start = at(w.plan.landing.fire.x, w.plan.landing.fire.z);
+  const seen = new Set([start]);
+  const stack = [start];
+  while (stack.length) {
+    const c = stack.pop()!;
+    for (const m of [c - 1, c + 1, c - n, c + n]) {
+      if (h[m]! === 0 || seen.has(m)) continue;
+      seen.add(m);
+      stack.push(m);
+    }
+  }
+  return [...seen];
+};
+const edgeDistance = (x: number, z: number): number => Math.min(x, z, n - 1 - x, n - 1 - z);
+
 describe('the empire world', () => {
-  const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+  test('the light numbers it is shaped for are the light’s own', () => {
+    expect(SHAPED_FOR).toEqual({ fireReach: FIRE_REACH, tether: TETHER, smallReach: SMALL_REACH });
+  });
+
   test.each(seeds)('seed %i keeps the bands’ promises', (seed) => {
-    const { world, terrain, plan } = generateEmpireWorld(seed);
-    const n = EMPIRE_SIZE;
+    const { world, terrain, plan } = worldOf(seed);
     expect(plan.size).toBe(n);
     expect(terrain.height.length).toBe(n * n);
     const lands = plan.lands;
     // Every landmass is in the band its distance puts it in.
     for (const l of lands) expect(l.band).toBe(bandOf(l.share));
-    // The landing: near a corner, in the first band, with its fire on dry grass, a cove and a stream of water, and woods.
+    // The landing: the first band, with its fire on dry grass, a cove and a stream of water, and woods.
     const landing = lands[plan.landing.land]!;
     expect(landing.band).toBe('landing');
-    expect(Math.hypot(plan.landing.x, plan.landing.z)).toBeLessThan(45);
-    const at = (x: number, z: number): number => x + z * n;
     expect(terrain.height[at(plan.landing.fire.x, plan.landing.fire.z)]).toBeGreaterThan(0);
     expect(terrain.material[at(plan.landing.fire.x, plan.landing.fire.z)]).toBe(MAT.grass);
     expect(terrain.height[at(plan.landing.cove.x, plan.landing.cove.z)]).toBe(0);
-    expect(plan.landing.stream.length).toBeGreaterThanOrEqual(2);
+    expect(plan.landing.stream.length).toBeGreaterThanOrEqual(6);
     for (const c of plan.landing.stream) expect(terrain.height[c]).toBe(0);
-    expect(world.blocks.size).toBeGreaterThanOrEqual(12);
+    expect(world.blocks.size).toBeGreaterThanOrEqual(30);
     for (const [c, b] of world.blocks) {
       expect(b.kind).toBe('tree');
       expect(terrain.height[at(keyX(c), keyZ(c))]).toBeGreaterThan(0);
     }
-    // The capital near the far corner, with the Great Lighthouse.
+    // The capital toward the far corner, with the Great Lighthouse.
     const capital = lands[plan.capital.land]!;
     expect(capital.band).toBe('capital');
-    expect(Math.hypot(n - plan.capital.x, n - plan.capital.z)).toBeLessThan(60);
+    expect(plan.capital.x).toBeGreaterThan(n / 2);
+    expect(plan.capital.z).toBeGreaterThan(n / 2);
     expect(capital.holds.some((h) => h.kind === 'great-lighthouse')).toBe(true);
     // Every band between has land, and holds what the design says.
     const of = (b: Band) => lands.filter((l) => l.band === b && !l.islet);
@@ -45,7 +75,7 @@ describe('the empire world', () => {
     expect(of('red-sails').every((l) => l.holds.some((h) => h.kind === 'fort' && h.nation === 'red-sails'))).toBe(true);
     expect(of('grey-court').every((l) => l.holds.some((h) => h.kind === 'fort' && h.nation === 'grey-court'))).toBe(true);
     expect(lands.filter((l) => l.islet).length).toBeGreaterThanOrEqual(3);
-    // Landmasses near enough to bridge, some of them within reach of the landing's first bands.
+    // Landmasses near enough to bridge.
     expect(plan.near.length).toBeGreaterThanOrEqual(1);
     for (const [a, b, gap] of plan.near) {
       expect(gap).toBeGreaterThanOrEqual(1);
@@ -57,13 +87,86 @@ describe('the empire world', () => {
       for (const h of l.holds) {
         const wet = terrain.height[at(h.x, h.z)] === 0;
         if (h.kind === 'wreck' || h.kind === 'shoal') expect(wet, `${h.kind} on ${l.id}`).toBe(true);
-        if (h.kind === 'fort' || h.kind === 'survivor-town' || h.kind === 'ruins' || h.kind === 'dead-beacon') expect(wet, `${h.kind} on ${l.id}`).toBe(false);
+        if (['fort', 'survivor-town', 'ruins', 'dead-beacon', 'good-timber', 'ruined-hut'].includes(h.kind)) expect(wet, `${h.kind} on ${l.id}`).toBe(false);
       }
     }
   });
+
+  test.each(seeds)('seed %i: the landing is 48 in', (seed) => {
+    const { terrain, plan } = worldOf(seed);
+    const { fire } = plan.landing;
+    expect(edgeDistance(fire.x, fire.z)).toBeGreaterThanOrEqual(MARGIN_HOME);
+    // Everything of the first two bands, land and finds, as far in; the capital 40 in.
+    for (const l of plan.lands) {
+      const m = l.band === 'landing' || l.band === 'wilds' ? MARGIN_HOME : l.band === 'capital' ? MARGIN_CAPITAL : MARGIN_LAND;
+      expect(edgeDistance(l.box[0], l.box[1]), `${l.band} ${l.id}`).toBeGreaterThanOrEqual(m);
+      expect(edgeDistance(l.box[2] - 1, l.box[3] - 1), `${l.band} ${l.id}`).toBeGreaterThanOrEqual(m);
+      for (const h of l.holds) expect(edgeDistance(h.x, h.z), `${h.kind} of ${l.band}`).toBeGreaterThanOrEqual(m);
+    }
+    // No land at all within 12 of an edge: open sea runs to every edge.
+    for (let i = 0; i < n * n; i++) if (terrain.height[i]! > 0) expect(edgeDistance(i % n, Math.floor(i / n))).toBeGreaterThanOrEqual(MARGIN_LAND);
+  });
+
+  test.each(seeds)('seed %i: the fire lights only the cove', (seed) => {
+    const w = worldOf(seed);
+    const { plan } = w;
+    const home = plan.lands[plan.landing.land]!;
+    // The home landmass is 60 to 80 across (its longer side; a little less for a long narrow one).
+    expect(Math.max(home.box[2] - home.box[0], home.box[3] - home.box[1])).toBeGreaterThanOrEqual(58);
+    expect(Math.max(home.box[2] - home.box[0], home.box[3] - home.box[1])).toBeLessThanOrEqual(80);
+    const land = homeCols(w);
+    const mask = maskOf(n, [fireOf(w)], new Uint8Array(n * n));
+    const lit = land.filter((c) => mask.clear(c % n, Math.floor(c / n)));
+    // The cove's head and a clearing with room for about ten houses, and no more than a sixth of the land.
+    expect(mask.clear(plan.landing.cove.x, plan.landing.cove.z)).toBe(true);
+    expect(lit.length).toBeGreaterThanOrEqual(120);
+    expect(lit.length).toBeLessThanOrEqual(land.length * 0.15);
+    // A town can grow from the fire across the whole landmass: every column within a tethered house's light.
+    const { fire } = plan.landing;
+    for (const c of land) expect(Math.hypot((c % n) - fire.x, Math.floor(c / n) - fire.z)).toBeLessThanOrEqual(TETHER + SMALL_REACH);
+    // The first hour's finds lie in the misted part, within the tether.
+    const finds = plan.landing.finds;
+    expect(finds.map((f) => f.kind).sort()).toEqual(['good-timber', 'ruined-hut']);
+    for (const f of finds) {
+      expect(home.holds).toContainEqual(f);
+      expect(mask.clear(f.x, f.z), f.kind).toBe(false);
+      expect(Math.hypot(f.x - fire.x, f.z - fire.z)).toBeLessThanOrEqual(TETHER);
+    }
+    // Past the far side, the next thing to reach: an island of the wilds near enough to bridge (and so
+    // seen in pencil from a house on the far shore: its light, 5, and the land's sight, 8).
+    const next = plan.near.filter(([a, b]) => a === home.id || b === home.id).map(([a, b]) => plan.lands[a === home.id ? b : a]!);
+    expect(next.some((l) => l.band === 'wilds')).toBe(true);
+  });
+
+  test.each(seeds)('seed %i: the first house beyond the cove reveals land, not sea', (seed) => {
+    const w = worldOf(seed);
+    const { plan, terrain } = w;
+    const fire = fireOf(w);
+    const mask = maskOf(n, [fire], new Uint8Array(n * n));
+    // The house: on lit land at the clearing's inland edge (toward the landmass's middle).
+    const inland = Math.atan2(plan.landing.z - fire.z, plan.landing.x - fire.x);
+    let house: [number, number] | null = null;
+    let best = -Infinity;
+    for (const c of homeCols(w)) {
+      const x = c % n, z = Math.floor(c / n), d = Math.hypot(x - fire.x, z - fire.z);
+      if (!mask.clear(x, z) || d < FIRE_REACH - 1.5) continue;
+      const lean = Math.cos(Math.atan2(z - fire.z, x - fire.x) - inland);
+      if (lean > best) [best, house] = [lean, [x, z]];
+    }
+    expect(house).not.toBeNull();
+    const before = new Set<number>();
+    for (let i = 0; i < n * n; i++) if (terrain.height[i]! > 0 && mask.clear(i % n, Math.floor(i / n))) before.add(i);
+    mask.setLights([fire, { id: 'house', x: house![0], z: house![1], great: false, reach: SMALL_REACH }]);
+    let land = 0;
+    for (let i = 0; i < n * n; i++) if (terrain.height[i]! > 0 && mask.clear(i % n, Math.floor(i / n)) && !before.has(i)) land++;
+    expect(land).toBeGreaterThanOrEqual(12);
+  });
+
   test('the same seed makes the same world', () => {
     const a = generateEmpireWorld(9), b = generateEmpireWorld(9);
     expect(Buffer.from(a.terrain.height).equals(Buffer.from(b.terrain.height))).toBe(true);
+    expect(Buffer.from(a.terrain.material).equals(Buffer.from(b.terrain.material))).toBe(true);
     expect(JSON.stringify(a.plan)).toBe(JSON.stringify(b.plan));
+    expect([...a.world.blocks.keys()]).toEqual([...b.world.blocks.keys()]);
   });
 });
