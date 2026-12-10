@@ -444,6 +444,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let list: Producer[] = [];
   let byKey = new Map<string, Producer>();
   let allLinks: Link[] = [];
+  /** The links last found, and what they were found from (see's look). */
+  let linksOf: { nav: DressingPlan['nav'] | null; key: string; links: Link[] } | null = null;
   let links: ChainLink[] = [];
   let rate = 0;
   let happiness = START_HAPPINESS;
@@ -831,7 +833,12 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     // Every producer of the player's, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
     const all = findProducers(shape, dressing, null, ruined).filter((p) => own.owns(p.structure !== null ? (shape.structures.get(p.structure)?.cells ?? p.cells) : p.cells));
     found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
-    allLinks = findLinks(found, dressing?.nav ?? null);
+    // (Perf: the same producers on the same walking graph have the same links; the look after an edit, before
+    // its dressing, reads the graph the last dressing made.)
+    const linkNav = dressing?.nav ?? null;
+    const linkKey = found.map((p) => `${p.key}|${p.kind}|${p.structure}|${p.cells.join(',')}`).join(';');
+    if (!linksOf || linksOf.nav !== linkNav || linksOf.key !== linkKey) linksOf = { nav: linkNav, key: linkKey, links: findLinks(found, linkNav) };
+    allLinks = linksOf.links;
     if (dressing) {
       // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
       const keys = new Set(all.map((p) => p.key));
