@@ -158,7 +158,8 @@
 .lc-asks-how b { display: block; }
 .lc-asks-want { font-style: italic; }
 @media (max-width: 640px), (pointer: coarse) {
-  .lc-welcome.lc-lights-card { top: calc(104px + env(safe-area-inset-top)); left: auto; }
+  /* Clear of the compass and home buttons at the top left (art-1 fix 15). */
+  .lc-welcome.lc-lights-card { top: calc(104px + env(safe-area-inset-top)); left: auto; width: min(264px, calc(100vw - 122px)); }
 }
 
 /* ── the tray: one Blocks count on the card's corner, prices on the special pieces ── */
