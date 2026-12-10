@@ -2,9 +2,11 @@
 // Lighthouse on the tray; the goal and the chapter into 4; all of it saved.
 
 import { describe, expect, test } from 'vitest';
+import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type Empire, type EmpireEvents, type Find } from '../lights-api';
 import { BEACON_REACH } from '../light';
 import { goalOf } from './chapters';
+import { town } from './testing';
 import { BEACON, BOAT_REPAIR, SALVAGE, SPECIAL } from './tuning';
 
 const FINDS: Find[] = [
@@ -152,5 +154,22 @@ describe('saved', () => {
     expect(back.salvage('w1')).toBeNull();
     expect(back.found('w1')).toBe(false);
     expect(back.chapter).toBe(4);
+  });
+});
+
+describe('a mended ruin', () => {
+  test("its buildings become the player's: the first of their kind pays its discovery prize", () => {
+    const shop = ENTRIES.find((x) => x.id === 'shop')!;
+    // The world holds a shop the empire did not build (as a ruin's building stands, once repaired).
+    const t = town((b) => shop.build(b));
+    const e = createEmpire(1, null, 0);
+    e.setFinds([{ id: 'r', kind: 'ruin', x: 19, z: 19, landmass: 0 }]);
+    const got: string[] = [];
+    e.on('discovered', (p) => got.push(p.entry));
+    e.see(t.world, t.shape, t.dressing, null);
+    expect(got).not.toContain('shop');
+    expect(e.mend('r')).toBe(true);
+    e.see(t.world, t.shape, t.dressing, null);
+    expect(got).toContain('shop');
   });
 });
