@@ -15,6 +15,8 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { drawHull, spar, stick, thwart } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { PALETTE, RAMPS } from '@/style/palette';
+import { MIST } from '@/gen/airborne';
+import { ball } from '@/parts/actors/kit';
 import { cached } from './art';
 import { LIGHTS_LOOK as E } from './look';
 
@@ -124,6 +126,22 @@ export function dragMesh(): MeshData {
       const w0 = 0.09 * (1 - z0 * 0.6), w1 = 0.09 * (1 - z1 * 0.6);
       b.quad([-w0, 0, z0], [-w1, 0, z1], [w1, 0, z1], [w0, 0, z0], { normals: n });
     }
+    return b.build();
+  });
+}
+
+/**
+ * A puff of the fire's smoke, about 1 across (radius 0.5) at the origin: the chimneys' soft mist puff
+ * (src/parts/actors/kit.ts mistPuff: no outline, thinning at its rim), a little darker, as wood smoke is.
+ */
+export function smokePuffMesh(look: number): MeshData {
+  const k = Math.abs(Math.round(look)) % 3;
+  return cached(`lights-smoke-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'lights-smoke' });
+    const a = k * 2.1 + 0.4;
+    b.setColor(E.smoke).setPattern(MIST).setInk('mist');
+    ball(b, 0, 0, 0, 0.42, 0.36, 0.42, 9, 5);
+    ball(b, Math.cos(a) * 0.24, 0.09, Math.sin(a) * 0.24, 0.27, 0.24, 0.27, 7, 4);
     return b.build();
   });
 }

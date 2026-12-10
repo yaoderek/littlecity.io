@@ -22,13 +22,15 @@ import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { PoseName } from '@/parts/people/pose';
 import { restingMesh } from '@/parts/people/loads';
-import { debrisMesh, dragMesh, hearthMesh, wreckMesh } from '@/parts/lights/landfall';
+import { debrisMesh, dragMesh, hearthMesh, smokePuffMesh, wreckMesh } from '@/parts/lights/landfall';
 import { layBeach as lay, PILE, type Beach } from './beach';
 import type { DressingPlan, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { firelightMesh, flameMesh } from '../mischief/meshes';
 import { fly, place } from '../motion/pose';
-import { onTwos } from '../motion/twos';
+import { onTwos, Twos } from '../motion/twos';
+import { easeOut } from '../motion/ease';
+import { puffOpacity } from '../wind/smoke.behaviour';
 import type { Load } from '../people/errand';
 import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type Landing, type TownEmpire } from './empire';
@@ -99,6 +101,9 @@ interface Settler {
   keeper?: boolean;
 }
 
+/** The fire's plume: puffs in the air at once, and the seconds each lives. */
+const SMOKE_PUFFS = 4, SMOKE_LIFE = 4.2;
+
 /** Seconds night takes to fall on the first house (the shell's sky glide, src/app/main.ts followSky). */
 export const NIGHTFALL = 5;
 
@@ -133,7 +138,9 @@ interface State {
   /** A night has been spent at the fire; the settlers have gone home. */
   night: boolean;
   done: boolean;
-  smoke: number;
+  /** The fire's smoke: a plume of soft puffs, posed on twos. */
+  puffs: { h: InstanceHandle; age: number; ox: number; oz: number; turn: number }[];
+  twos: Twos;
   off: () => void;
   /** The chapter when the empire was first seen (a saved empire past chapter 1 has no settlers). */
   opened: number;
@@ -362,7 +369,8 @@ function drawFire(st: State, dt: number): void {
   const level = st.fire;
   const view = appView()?.getCamera?.();
   const yaw = view ? (view.yaw * Math.PI) / 180 : Math.PI / 4;
-  const drawing = Math.floor(onTwos(st.signals.time.seconds) * 12);
+  // A new drawing of the flame six times a second (art-1 fix 16: twelve was restless).
+  const drawing = Math.floor(onTwos(st.signals.time.seconds) * 6);
   const shown = level > 0.02;
   const planes = rough() ? 1 : 2;
   while (st.flames.length < planes * 3) st.flames.push(st.stage.spawnMesh(flameMesh(st.flames.length % 3), HIDDEN));
@@ -385,15 +393,34 @@ function drawFire(st: State, dt: number): void {
     const r = 1.4 + 0.4 * level;
     st.glow.setMatrix(level > 0.05 ? place(f.x, f.y - 0.1, f.z, 0, r, r * 0.8, r, M) : HIDDEN);
     st.glow.setParams((0.01 + 0.16 * dark * dark) * level);
-    // A thread of smoke: a puff every second or so, rising and drifting with the wind.
-    st.smoke -= dt;
-    if (st.lit && st.smoke <= 0) {
-      st.smoke = night ? 1.6 : 0.9;
-      const wind = st.signals.wind(f.x, f.z);
-      fxOf(st.stage).play({ actor: 'puff', variant: 'smoke' }, 3.2, (t, m) => {
-        const k = 0.18 + t * 0.5;
-        place(f.x + wind.dirX * t * 1.2, f.y + 0.5 + t * 2.2, f.z + wind.dirZ * t * 1.2, t, k, k, k, m);
-      });
+    // Its smoke (art-1 fix 7): the chimneys' plume, a shade darker. Soft puffs of mist that leave the flame
+    // one after another, rise nearly straight, lean a little with the wind, swell and thin away within two
+    // columns. Posed on twos, as every puff is.
+    const step = st.twos.tick(dt);
+    if (st.puffs.length === 0) {
+      for (let i = 0; i < SMOKE_PUFFS; i++) st.puffs.push({ h: st.stage.spawnMesh(smokePuffMesh(i), HIDDEN), age: i / SMOKE_PUFFS, ox: 0, oz: 0, turn: rand(st.seed, 'smoke', i) * 6.28 });
+    }
+    if (step === 0) return;
+    const thick = st.lit ? (night ? 0.5 : 0.62) * Math.min(1, level * 2) : 0;
+    for (const p of st.puffs) {
+      p.age += step / SMOKE_LIFE;
+      if (p.age >= 1) {
+        p.age %= 1;
+        p.ox = p.oz = 0;
+      }
+      const a = p.age;
+      if (thick <= 0.01) {
+        p.h.setMatrix(HIDDEN);
+        continue;
+      }
+      const wind = st.signals.wind(f.x + p.ox, f.z + p.oz);
+      const carry = 0.22 * wind.strength * step * easeOut(Math.min(1, a * 2));
+      p.ox += wind.dirX * carry;
+      p.oz += wind.dirZ * carry;
+      const sz = 0.2 * (1 + 2.2 * easeOut(a));
+      place(f.x + p.ox, f.y + 0.75 + 1.5 * easeOut(a), f.z + p.oz, p.turn + a * 0.8, sz * 1.1, sz * 0.85, sz * 1.1, M);
+      p.h.setMatrix(M);
+      p.h.setParams(thick * puffOpacity(a), p.turn);
     }
   }
 }
@@ -432,6 +459,8 @@ function clear(st: State): void {
   st.pile = [];
   for (const h of st.flames) h.release();
   st.flames = [];
+  for (const p of st.puffs) p.h.release();
+  st.puffs = [];
   st.glow?.release();
   st.glow = null;
   st.wreck?.release();
@@ -466,7 +495,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, smoke: 0, off: () => {}, opened: 0, rock: null };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
