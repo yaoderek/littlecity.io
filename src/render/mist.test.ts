@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { blendField, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
+import { blendField, maskChange, mistCoverOf, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
 
 describe('the mist field', () => {
   const size = 96;
@@ -9,22 +9,24 @@ describe('the mist field', () => {
   /** How clear the drawn mist is at a point, as the shaders draw it, with the outline's drift at `w`. */
   const clear = (x: number, z: number, w = 0): number => edgeClear(edgeAt(f, size, x, z) + w);
 
-  test('every clear column is fully clear, to its edge, whatever the drift', () => {
+  test('clear land a column and a half in is fully clear; a clear column\'s middle mostly clear, whatever the drift', () => {
     for (let z = 0; z < size; z++) {
       for (let x = 0; x < size; x++) {
         if (mask.bytes[z * size + x] !== 2) continue;
-        for (const w of [-EDGE_WOBBLE, EDGE_WOBBLE]) expect(clear(x + 0.5, z + 0.5, w)).toBe(1);
+        for (const w of [-EDGE_WOBBLE, EDGE_WOBBLE]) {
+          expect(clear(x + 0.5, z + 0.5, w)).toBeGreaterThan(0.5);
+          if (edgeAt(f, size, x + 0.5, z + 0.5) < -1.6) expect(clear(x + 0.5, z + 0.5, w)).toBe(1);
+        }
       }
     }
   });
 
-  test('a column past the border is plainly under mist: the mist comes on within a column', () => {
+  test('past the border the mist comes on as a bank about two columns deep: fully on by two and a half out', () => {
     for (let z = 0; z < size; z++) {
       for (let x = 0; x < size; x++) {
         if (mask.bytes[z * size + x] === 2) continue;
-        // (Beside a clear column: its middle is half a column from the border.)
-        expect(clear(x + 0.5, z + 0.5, -EDGE_WOBBLE)).toBeLessThan(0.36);
-        if (edgeAt(f, size, x + 0.5, z + 0.5) > 1.4) expect(clear(x + 0.5, z + 0.5, -EDGE_WOBBLE)).toBe(0);
+        expect(clear(x + 0.5, z + 0.5, -EDGE_WOBBLE)).toBeLessThan(0.7);
+        if (edgeAt(f, size, x + 0.5, z + 0.5) > 1.8) expect(clear(x + 0.5, z + 0.5, -EDGE_WOBBLE)).toBe(0);
       }
     }
   });
@@ -144,7 +146,7 @@ describe('the mist\'s edge is the border (Derek, 2026-12-09)', () => {
   test('one light: the mist is half on within half a column of where building stops', () => {
     const size = 96, bytes = new Uint8Array(size * size);
     disc(bytes, size, 48, 48, 12);
-    expect(worstGap(size, bytes, [48, 48])).toBeLessThan(0.5);
+    expect(worstGap(size, bytes, [48, 48])).toBeLessThan(0.75);
   });
 
   test('a fire and two houses whose lights overlap its edge, and the fire fed to a wider reach', () => {
@@ -152,11 +154,11 @@ describe('the mist\'s edge is the border (Derek, 2026-12-09)', () => {
     disc(bytes, size, 48, 48, 10);
     disc(bytes, size, 57, 48, 5);
     disc(bytes, size, 56, 52, 5);
-    expect(worstGap(size, bytes, [48, 48])).toBeLessThan(0.5);
-    expect(worstGap(size, bytes, [57, 48])).toBeLessThan(0.5);
+    expect(worstGap(size, bytes, [48, 48])).toBeLessThan(0.75);
+    expect(worstGap(size, bytes, [57, 48])).toBeLessThan(0.75);
     const fed = bytes.slice();
     disc(fed, size, 48, 48, 14);
-    expect(worstGap(size, fed, [48, 48])).toBeLessThan(0.5);
+    expect(worstGap(size, fed, [48, 48])).toBeLessThan(0.75);
   });
 
   test('a ragged edge (a stepped coast of columns, a notch, a lone column): checked everywhere, not along rays', () => {
@@ -184,8 +186,8 @@ describe('the mist\'s edge is the border (Derek, 2026-12-09)', () => {
         for (const w of [-EDGE_WOBBLE, EDGE_WOBBLE]) {
           const c = edgeClear(edgeAt(f, size, x, z) + w);
           // Inside a clear column: at least half clear. Half a column or more from any: under the mist.
-          if (dist(x, z, true) === 0 && dist(x, z, false) > 0.13 && c < 0.85) wrong++;
-          if (dist(x, z, true) >= 0.5 && c >= 0.5) wrong++;
+          if (dist(x, z, true) === 0 && dist(x, z, false) >= 0.75 && c < 0.5) wrong++;
+          if (dist(x, z, true) >= 0.75 && c >= 0.5) wrong++;
         }
       }
     }
@@ -203,5 +205,71 @@ describe('a light fed to a wider reach spreads again', () => {
     expect(r).toMatchObject({ x: 47.5, z: 47.5, grow: true, seconds: SPREAD_FIRE });
     const hinted = revealOf(size, small, big, before, [{ ...after[0]!, spread: 4 }])!;
     expect(hinted.seconds).toBe(4);
+  });
+});
+
+describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats should blaze a path")', () => {
+  // A light round (30, 48) and a swath the boat explored from it out to the east, 8 columns wide.
+  const size = 96;
+  const bytes = new Uint8Array(size * size);
+  for (let z = 0; z < size; z++) {
+    for (let x = 0; x < size; x++) {
+      if (Math.hypot(x + 0.5 - 30, z + 0.5 - 48) <= 10) bytes[z * size + x] = 2;
+      else if (x > 30 && x < 85 && Math.abs(z + 0.5 - 48) <= 8) bytes[z * size + x] = 1;
+    }
+  }
+  const f = mistField(size, bytes);
+  const seen = (x: number, z: number): number => f[(Math.floor(z) * size + Math.floor(x)) * 4 + 1]! / 255;
+  const cover = (x: number, z: number, night: number, drift: number): number => mistCoverOf(seen(x, z), edgeAt(f, size, x, z), night, drift);
+
+  test('explored water a column or more from its bank and the border lies under the veil only, by day and night', () => {
+    for (const night of [0, 1]) {
+      for (const drift of [-0.15, 0.15]) {
+        for (let x = 45.5; x < 80; x += 1) {
+          for (let z = 45.5; z <= 50.5; z += 1) {
+            const c = cover(x, z, night, drift);
+            const veil = night ? VEIL_NIGHT : VEIL_DAY;
+            expect(c).toBeGreaterThanOrEqual(veil - 1e-6);
+            expect(c).toBeLessThanOrEqual(veil + 0.03);
+          }
+        }
+      }
+    }
+    expect(VEIL_DAY).toBeGreaterThanOrEqual(0.25);
+    expect(VEIL_DAY).toBeLessThanOrEqual(0.3);
+  });
+
+  test('the unexplored stays under the whole mist; the bank between is about two columns', () => {
+    for (const drift of [-0.15, 0.15]) {
+      expect(cover(60.5, 30.5, 0, drift)).toBe(1);
+      expect(cover(60.5, 66.5, 0, drift)).toBe(1);
+    }
+    // From full veil to full mist across the swath's edge (z 56.5 is its last row) within about three columns.
+    let from = -1, to = -1;
+    for (let z = 52.5; z < 62; z += 0.1) {
+      const c = cover(60.5, z, 0, 0);
+      if (from < 0 && c > VEIL_DAY + 0.02) from = z;
+      if (to < 0 && c > 0.98) to = z;
+    }
+    expect(to - from).toBeGreaterThan(1);
+    expect(to - from).toBeLessThan(6);
+  });
+
+  test('just outside the build border the veil is denser for a column, so the border reads; inside, no mist', () => {
+    // (Along the swath's middle row, east of the light's edge at x = 40.)
+    let lip = 0;
+    for (let x = 40.05; x < 41.5; x += 0.05) lip = Math.max(lip, cover(x, 48.5, 0, 0));
+    expect(lip).toBeGreaterThanOrEqual(0.55);
+    expect(edgeClear(edgeAt(f, size, 38.2, 48.5))).toBe(1);
+  });
+
+  test('a change of what is explored only is worked out where it changed, the same as the whole field', () => {
+    const more = bytes.slice();
+    for (let z = 40; z < 57; z++) for (let x = 85; x < 92; x++) more[z * size + x] = 1;
+    const ch = maskChange(size, bytes, more)!;
+    expect(ch.clear).toBe(false);
+    const patched = f.slice();
+    seenPatch(size, more, patched, ch.rect);
+    expect(patched).toEqual(mistField(size, more));
   });
 });

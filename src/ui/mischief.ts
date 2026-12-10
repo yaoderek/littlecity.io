@@ -182,6 +182,12 @@ export function createMischiefTools(host: {
   };
 
   const blockOf = (pick: Pick | null): CellKey | null => (pick && pick.hit === 'block' ? pick.cell : null);
+  /** Empire (src/life/lights/raid): a power is spent, or a mend paid for, before it acts; else refused with why. Free build has no gate. */
+  const paid = (tool: 'torch' | 'bomb' | 'nuke' | 'mend', cell: CellKey | null): boolean => {
+    const why = director.gate?.(tool, cell) ?? null;
+    if (why !== null) host.refuse(why);
+    return why === null;
+  };
 
   return {
     use(tool, pick, { shift }) {
@@ -202,6 +208,7 @@ export function createMischiefTools(host: {
         // On whatever was clicked: a roof, the ground, the sea.
         const p = pick.point;
         const y = pick.hit === 'water' ? p[1] : pick.hit === 'block' && pick.normal[1] > 0 ? (keyY(pick.cell) + 1) * CELL_H : p[1];
+        if (!paid(tool, null)) return false;
         if (tool === 'nuke') director.dropNuke([p[0], y, p[2]]);
         else director.dropBomb([p[0], y, p[2]]);
         hint(tool);
@@ -223,8 +230,15 @@ export function createMischiefTools(host: {
       if (tool === 'torch' && cell === null && pick) {
         const v = director.vesselAt(pick.point[0], pick.point[2]);
         if (v) {
+          if (!paid(tool, null)) return false;
           director.strikeVessel([v[0], pick.point[1] + 0.9, v[1]]);
           hint(tool);
+          return true;
+        }
+        // Empire: a bought bolt comes down where it is sent (a raider in the street, the shore) and throws whoever is beside it.
+        if (director.gate) {
+          if (!paid(tool, null)) return false;
+          director.strikeVessel(pick.point);
           return true;
         }
       }
@@ -236,12 +250,16 @@ export function createMischiefTools(host: {
       if (tool === 'torch') {
         // Lightning (the tool's id is still `torch`): a storm cloud gathers and the bolt sets it alight. On
         // what will not burn the bolt strikes all the same and only flashes.
+        if (!paid(tool, cell)) return false;
         ok = director.strike(cell, pick!.point);
+        // Empire: the bolt was bought, and it comes down whether or not what it strikes catches.
+        if (!ok && director.gate) return true;
         if (!ok) host.refuse(phrase("that won't catch", {}));
       } else if (tool === 'mallet') {
         ok = director.knock(cell);
         if (!ok) host.refuse(phrase('there is nothing left to knock down', {}));
       } else {
+        if (!paid(tool, cell)) return false;
         ok = director.mend(cell, shift);
         if (!ok) host.refuse(phrase('that is not damaged', {}));
       }

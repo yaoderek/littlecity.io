@@ -68,17 +68,13 @@ try {
     await page.click('[data-ui="sea-helm"]');
     await wait(2500);
     await page.keyboard.down('KeyW');
-    await wait(150);
-    await page.keyboard.up('KeyW');
-    await page.keyboard.down('KeyW');
-    await wait(150);
-    await page.keyboard.up('KeyW');
     await wait(4000);
     await shot('helm-chase-under-way');
     await page.keyboard.down('KeyA');
     await wait(2200);
     await shot('helm-chase-turning');
     await page.keyboard.up('KeyA');
+    await page.keyboard.up('KeyW');
     await page.keyboard.press('Space');
     await wait(1500);
     await shot('helm-own-eyes');

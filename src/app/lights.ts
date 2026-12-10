@@ -21,14 +21,21 @@ import { partPhases } from '@/life/signals';
 import { TIME } from '@/style/time';
 import { SEASON } from '@/style/season';
 import { createEmpireJobs, type EmpireJobs, type JobsEmpire } from '@/empire/jobs';
+import { createGunBubbles, createGunJob } from '@/empire/jobs/gun';
+import type { EmpireEvents } from '@/empire/lights-api';
+import { onCannonTap } from '@/life/cannon/guns';
+import { lightsRaidsOf } from '@/life/lights/raid/raid.system';
+import { mendQuote } from '@/life/lights/raid/defence.system';
 import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField, type LightMask } from '@/empire/light';
+import { FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
+// Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { EMPIRE_SIZE, generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
@@ -122,6 +129,12 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     if (ch >= 2) {
       boot.state.empire = { v: 1, seed, chapter: Math.floor(ch), gold: 2000, blocksIn: 60, houseAt: 0, people: 0 };
       boot.fresh = false;
+      // Towns (Stage 3, marked): `&chapter=4` opens it with the boat repaired and the dead beacon relit.
+      const beacon = boot.plan.finds.find((f) => f.kind === 'beacon');
+      if (ch >= 4 && beacon) Object.assign(boot.state.empire as Record<string, unknown>, { boatRepaired: true, seen: ['beacon'], relit: [{ id: beacon.id, x: beacon.x, z: beacon.z }] });
+      // (The world's own pieces are free: the rules take what stands now as the world's when they first see
+      // it, as for a new empire. Without this the survivor towns' pieces were counted as the player's spending.)
+      (boot.state.empire as Record<string, unknown>).baseSeq = null;
     }
     return boot;
   }
@@ -168,6 +181,8 @@ export interface LightsRun {
   frame(real: number): void;
   /** Write now (the page is being hidden or closed). */
   flush(): void;
+  /** The empire is put away (the page left for good): its input listeners go. */
+  dispose(): void;
   /** The tab that wrote last; true once another tab has taken this empire over. */
   readonly takenOver: boolean;
   /** Voyage (Stage 2): a great light the town did not build (a relit beacon) joins the field; its light spreads. */
@@ -183,6 +198,11 @@ export interface LightsRun {
   landClear(x: number, z: number): boolean;
   /** The mask the rules and the build gate read (the field, the boat's lamp left out). */
   readonly landMask: LightMask;
+  /**
+   * Towns (Stage 3): the survivor towns whose own light is in the field (seen once: always clear after). Their
+   * light is theirs: `landMask` leaves it out and says `theirs` there.
+   */
+  readonly townsLit: ReadonlySet<string>;
 }
 
 /** Voyage (Stage 2): ms from a beacon's relighting to its light going out over the shore (the lamp burning first). */
@@ -203,13 +223,18 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   };
   const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: fireReach() }];
   // ── end Shore ──
-  let lights = lightsOf(world, shape, great);
+  // Towns (Stage 3, marked): a survivor town's buildings light nothing of the player's (lightsOf leaves them
+  // out); its own light joins the field once the town has been seen.
+  const towns = boot.plan.towns ?? [];
+  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, towns);
+  let lights = lightsNow(world, shape);
   const field = maskOf(boot.plan.size, lights, boot.seen);
   // Voyage (Stage 2, marked): the boat's lamp shows what she is beside in colour, but clears nothing to
   // build on, mend or work: the rules and the gate read the field with it left out.
   let boat: Light | null = null;
-  const boatOnly = (x: number, z: number): boolean => boat !== null && Math.hypot(x - boat.x, z - boat.z) <= boat.reach && field.lightsAt(x, z) === 1;
-  const landClear = (x: number, z: number): boolean => field.clear(x, z) && !boatOnly(x, z);
+  const boatOnly = (x: number, z: number): boolean => boat !== null && Math.hypot(x - boat.x, z - boat.z) <= boat.reach && field.ownLightsAt(x, z) === 1;
+  // (Towns, Stage 3: a column only a survivor town's light reaches is not the player's either.)
+  const landClear = (x: number, z: number): boolean => field.ownLightsAt(x, z) > 0 && !boatOnly(x, z);
   const landMask: LightMask = {
     get size() {
       return field.size;
@@ -217,6 +242,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     clear: landClear,
     seen: (x, z) => field.seen(x, z),
     mendable: (x, z) => field.mendable(x, z),
+    theirs: (x, z) => field.theirs(x, z),
     get version() {
       return field.version;
     },
@@ -249,7 +275,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const addGreat = (l: Light): void => {
     if (great.some((g) => g.id === l.id)) return;
     great.push(l);
-    lights = lightsOf(current, shapeNow, great);
+    lights = lightsNow(current, shapeNow);
     field.setLights(lights);
   };
   for (const l of empire.lights()) addGreat(l);
@@ -263,9 +289,21 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     if (i >= 0) great.splice(i, 1);
     boat = at ? { id: 'boat', x: at.x, z: at.z, great: true, reach: BOAT_LAMP } : null;
     if (boat) great.push(boat);
-    lights = lightsOf(current, shapeNow, great);
+    lights = lightsNow(current, shapeNow);
     field.setLights(lights);
   };
+  // Towns (Stage 3, marked): the world's survivor towns to the rules (never saved: the world gives them back;
+  // standing, met and the trader's clock are kept by id), and the light of each one seen before.
+  guarded('towns', () => empire.setTowns(towns));
+  const townsLit = new Set<string>();
+  const lightTowns = (): void => {
+    for (const t of towns) {
+      if (townsLit.has(t.id) || !field.seen(Math.round(t.x), Math.round(t.z))) continue;
+      townsLit.add(t.id);
+      addGreat(townLight(t));
+    }
+  };
+  lightTowns();
   guarded('first look', () => empire.see(world, shape, null, landMask));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
@@ -299,6 +337,12 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       if (!(await shelf.put(rec))) tell(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     })();
   };
+  // ── Defence owner (Stage 3): raids set out only in a game being played (the rules' touched) ──
+  // Any input (a key, a press, the wheel) reports the seconds played so far: an idle game is never attacked.
+  const touch = (): void => guarded('touch', () => empire.touched(play));
+  const TOUCHED_BY = ['pointerdown', 'keydown', 'wheel'] as const;
+  for (const type of TOUCHED_BY) globalThis.addEventListener?.(type, touch, { passive: true, capture: true });
+  // ── end Defence owner ──
   // A new empire is written at once.
   if (boot.keeps) write();
   for (const line of boot.say) tell(line);
@@ -309,7 +353,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     update(w, s) {
       current = w;
       shapeNow = s;
-      lights = lightsOf(w, s, great);
+      lights = lightsNow(w, s);
       field.setLights(lights);
       guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
@@ -320,7 +364,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       const next: Light = { ...light, id: 'fire', x: fire.x, z: fire.z, great: true };
       if (i >= 0) great[i] = next;
       else great.unshift(next);
-      lights = lightsOf(current, shapeNow, great);
+      lights = lightsNow(current, shapeNow);
       field.setLights(lights);
       guarded('look after the fire', () => empire.see(current, shapeNow, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
@@ -333,8 +377,14 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     },
     frame(real) {
       play += Math.max(0, Math.min(0.25, real));
+      // Towns (Stage 3): a town seen (by the boat, or from clear land) stands in its own light from now on.
+      if (townsLit.size < towns.length) lightTowns();
       guarded('tick', () => empire.tick(now(), play));
       if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
+    },
+    dispose() {
+      // (Interface, Stage 3 join: the Defence owner's `touched` listeners, taken off with the empire.)
+      for (const type of TOUCHED_BY) globalThis.removeEventListener?.(type, touch, { capture: true });
     },
     flush() {
       if (timer) clearTimeout(timer);
@@ -353,6 +403,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     setBoat,
     landClear,
     landMask,
+    townsLit,
   };
 }
 
@@ -416,3 +467,37 @@ export function startLightsJobs(o: {
     ...(o.track ? { track: o.track } : {}),
   });
 }
+
+// ── Defence owner (Stage 3): manning a gun, and the raids' dev handle ───────────────────────────────
+/**
+ * The gun job (src/empire/jobs/gun.ts) registered with the jobs' frame, the bubbles over the town's guns in
+ * a raid (and a tap on a gun itself) to man one, and the handles for the console and the browser checks:
+ * `raid(e)` plays a raid as the rules' event would (never reported to the rules), `mendQuote(cell)` is
+ * Mend's price at a building (Interface shows it at the cursor). `frame()` once a frame, after the jobs.
+ */
+export interface LightsDefence {
+  frame(): void;
+  /** Mans the gun at `cell` (false: no raid, or a job runs). */
+  man(cell: number): boolean;
+  raid(e?: Partial<EmpireEvents['raid']>): void;
+  mendQuote(cell: number): ReturnType<typeof mendQuote>;
+  dispose(): void;
+}
+
+export function startLightsDefence(o: { view: TownView; jobs: EmpireJobs; parent: HTMLElement; hud?: { readonly hidden?: boolean } }): LightsDefence {
+  const stage = o.view.stage;
+  o.jobs.frame.register(createGunJob() as never);
+  const bubbles = createGunBubbles({ view: o.view, frame: o.jobs.frame, parent: o.parent, hidden: () => o.hud?.hidden === true, onTap: (fn) => onCannonTap(stage, fn) });
+  let devId = -1;
+  return {
+    frame: () => bubbles.frame(),
+    man: (cell) => bubbles.man(cell),
+    raid(e = {}) {
+      const c = o.view.getCamera().target;
+      lightsRaidsOf(stage)?.play({ id: devId--, ships: 1, raiders: 4, from: { x: c[0]! - 30, z: c[2]! - 30 }, warned: true, landsIn: 25, ...e });
+    },
+    mendQuote: (cell) => mendQuote(stage, cell),
+    dispose: () => bubbles.dispose(),
+  };
+}
+// ── end Defence owner ──

@@ -1,5 +1,12 @@
 # Rules: running note
 
+**Only the player's own things count** (fix, `src/empire/lights/own.ts`): an entry, producer, home, a want's
+material, a chain, a shipyard, a Flag counts only when it is the player's (a piece of it placed after the
+empire first saw the world, or ground only, or a ruin the player mended, or a town the player's Flag was dropped
+on: within 12 columns) and stands on land `mask.clear` says is the player's. A thing of the dressing (a prop, an
+actor, a socket) counts only where it can be placed, on the player's land, within 2 columns of the player's own.
+A fresh game on seed 7's world with its three towns discovers nothing and owns nothing (`own.test.ts`).
+
 ## Stage 4 (chapter 5, "The town works"), on `lights/3-rules`
 
 **Done** (153 tests in `src/empire/lights/`): `Stage 4: the rules' first cut` (`8065c6ec`), then chains by

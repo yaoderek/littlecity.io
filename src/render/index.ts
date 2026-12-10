@@ -64,7 +64,7 @@ import { paperOf, seasonFrame, seasonGrade } from './season';
 import { hazy } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
-import { blendField, frontAt, mistField, revealOf, type MistLight, type Reveal } from './mist';
+import { blendField, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
@@ -569,12 +569,42 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let mistTex: THREE.DataTexture | null = null;
   /** The field as it was before the light last changed, and the change spreading over it (art-0 fix 2). */
   let mistOldTex: THREE.DataTexture | null = null;
+  /** Where the picture's explored channel is still easing to the field's (columns, end exclusive). */
+  let mistEase: [number, number, number, number] | null = null;
+  /** The mask changed in what is explored only (nothing became clear or stopped being), and no light is spreading. */
+  const seenOnly = (mask: MistMask): boolean => {
+    if (!mistNow || mistNow.bytes.length !== mask.bytes.length || spread) return false;
+    const ch = maskChange(mask.size, mistNow.bytes, mask.bytes);
+    return ch !== null && !ch.clear;
+  };
+  /** One frame of newly explored ground coming out of the mist: the shown g steps toward the field's. */
+  const stepMistEase = (dt: number): void => {
+    if (!mistEase || !mistTex || !mistNow) return;
+    const shown = mistTex.image.data as Uint8Array, want = mistNow.field, n = mistTex.image.width;
+    const step = Math.max(1, Math.round((255 * Math.min(0.1, dt)) / SEEN_EASE));
+    const [x0, z0, x1, z1] = mistEase;
+    let left = false;
+    mistTex.clearUpdateRanges();
+    for (let z = z0; z < z1; z++) {
+      let moved = false;
+      for (let x = x0; x < x1; x++) {
+        const o = (z * n + x) * 4 + 1, d = want[o]! - shown[o]!;
+        if (d === 0) continue;
+        shown[o] += Math.max(-step, Math.min(step, d));
+        moved = true;
+        if (shown[o] !== want[o]) left = true;
+      }
+      if (moved) mistTex.addUpdateRange((z * n + x0) * 4, (x1 - x0) * 4);
+    }
+    mistTex.needsUpdate = true;
+    if (!left) mistEase = null;
+  };
   let mistNow: { field: Uint8Array; bytes: Uint8Array; lights: readonly MistLight[] } | null = null;
   let mistOld: Uint8Array | null = null;
   let spread: { r: Reveal; from: number } | null = null;
   let mistVersion = -1;
   let mistMask: MistMask | null = null;
-  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean } | null = null;
+  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean; marked?: MistMask | null; due?: ShapePlan | null; dueAt?: number } | null = null;
   /** The map's marks (mapmarks.ts): drawn over it, what the mask asks for and the boat. */
   let mapMarks: MapMarksDraw | null = null;
   let markList: MapMark[] = [];
@@ -1644,8 +1674,25 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistVersion = -1;
         mistUniforms.tMist.value = mistUniforms.tMistOld.value = null;
         mistUniforms.uMistReveal.value.set(0, 0, 0, 0);
+      } else if (mistTex && mistNow && mistTex.image.width === mask.size && mask.version !== mistVersion && seenOnly(mask)) {
+        // Only what is explored changed (the boat sailing on): the field's g is worked out again where it
+        // changed, and the picture eases to it there over SEEN_EASE (mistEase, each frame), uploading only
+        // those rows.
+        const ch = maskChange(mask.size, mistNow.bytes, mask.bytes)!;
+        const field = mistNow.field;
+        const rect = seenPatch(mask.size, mask.bytes, field, ch.rect);
+        if (mistOld && mistOld !== field) seenPatch(mask.size, mask.bytes, mistOld, ch.rect);
+        if (mistOld && mistOld !== field && mistOldTex) {
+          (mistOldTex.image.data as Uint8Array).set(mistOld);
+          mistOldTex.needsUpdate = true;
+        }
+        mistNow = { field, bytes: mask.bytes.slice(), lights: (mask.lights ?? []).map((l) => ({ ...l })) };
+        mistEase = mistEase ? [Math.min(mistEase[0], rect[0]), Math.min(mistEase[1], rect[1]), Math.max(mistEase[2], rect[2]), Math.max(mistEase[3], rect[3])] : rect;
+        mistVersion = mask.version;
       } else if (!mistTex || mistTex.image.width !== mask.size || mask.version !== mistVersion) {
-        const data = mistField(mask.size, mask.bytes);
+        mistEase = null;
+        // (Towns, Stage 3: made again only round what changed since the last mask, when there was one.)
+        const data = mistNow && mistNow.bytes.length === mask.bytes.length && mistNow.field.length === mask.size * mask.size * 4 ? mistFieldPatch(mask.size, mask.bytes, mistNow.bytes, mistNow.field) : mistField(mask.size, mask.bytes);
         const lights = mask.lights ?? [];
         const sized = (d: Uint8Array): THREE.DataTexture => {
           const tex = new THREE.DataTexture(d, mask.size, mask.size, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -1678,6 +1725,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           mistOldTex = sized(mistOld.slice());
         } else {
           (mistTex.image.data as Uint8Array).set(data);
+          mistTex.clearUpdateRanges();
           mistTex.needsUpdate = true;
           (mistOldTex!.image.data as Uint8Array).set(mistOld);
           mistOldTex!.needsUpdate = true;
@@ -1767,6 +1815,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       lastSeconds = seconds;
       groundMotion.tick(seconds);
       mistUniforms.uMistTime.value = seconds;
+      stepMistEase(dt);
       // The Lights: the light's front, spreading from its lamp (or the mist closing in), until it is done.
       if (spread) {
         const f = frontAt(spread.r, seconds - spread.from);
@@ -2028,12 +2077,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             uCss: compositeUniforms.uCss,
             uInk: compositeUniforms.uInk,
             uPaperAmt: compositeUniforms.uPaperAmt,
-          }),
+          }, (t) => renderer.initTexture(t)),
           painted: -1,
           shape: null,
         });
         // The land is painted again only when it or what stands on it changed; the marks follow the mask.
-        if (wm.shape !== shape) {
+        // (Towns, Stage 3: not in the frame of an edit: once building has paused a moment, or at once when the
+        // map is asked for. A house placed is felt in its own frame.)
+        if (wm.shape !== shape && wm.due !== shape) {
+          wm.due = shape;
+          wm.dueAt = performance.now();
+        }
+        if (wm.shape !== shape && (wm.shape === null || flatFade(mapSw.k) > 0 || performance.now() - (wm.dueAt ?? 0) > 700)) {
           wm.shape = shape;
           const { cover, tone } = coverOf(mistMask.size, shape.kinds, shape.world.floors, shape.structureAt as ReadonlyMap<number, string | number>);
           wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover, tone });
@@ -2042,8 +2097,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
           }
         }
-        if (wm.painted !== mistVersion) {
+        // (Towns, Stage 3: the marks follow the mask handed, too: a town's smoke comes and goes with the chapter.)
+        if (wm.painted !== mistVersion || wm.marked !== mistMask) {
           wm.painted = mistVersion;
+          wm.marked = mistMask;
           markList = marksOfMask(mistMask);
         }
         wm.pass.step();

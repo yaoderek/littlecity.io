@@ -4,8 +4,6 @@
 //   wanted board   a small board on a post by a shut building's door: Hands wanted (a hand painted on
 //                  it, beckoning; the words are the interface's, over it, through t())
 //   stall cover    a canvas sheet tied down over a shut stall's counter, the goods under it
-//   rim            the gold rim of a heavy ripe bubble: a ring round the card (src/parts/lights/art.ts)
-//   seeds          what bursts out of a bursting bubble: a ring of little gold beads round the card
 //   log pile       the woodcutter's logs stacked by the landing's fire, one to six
 //
 // Every mesh is built once and cached (art.ts's cache). Faces +Z unless said.
@@ -15,7 +13,6 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stroke } from '@/parts/people/balloon';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { cached, CARD } from './art';
-import { LIGHTS_LOOK as E } from './look';
 
 type P2 = readonly [number, number];
 
@@ -124,31 +121,33 @@ export function stallCoverMesh(halfWidth: number, counter: number): MeshData {
   });
 }
 
-/** The gold rim of a heavy bubble: a ring just outside the card's edge (its tail's tip at the origin, like the card), both faces. */
-export function rimMesh(): MeshData {
-  return cached('bubble-rim', () => {
-    const b = new MeshBuilder({ ink: 'lights-rim' });
-    b.setPattern(PATTERN.glow).setInk('rim').setColor(E.gold);
+/**
+ * A bubble's pop (Derek: "it's just a bubble": not a puff of smoke): the bubble's outline breaking into eight
+ * short ink dashes flying out from where it hung, with three small drops of its white. Three poses on twos:
+ * just burst, flying, nearly gone. Centred like the card (its tail's tip at the origin), both faces.
+ */
+export function popMesh(pose: 0 | 1 | 2): MeshData {
+  return cached(`bubble-pop:${pose}`, () => {
+    const b = new MeshBuilder({ ink: 'lights-pop' });
     const { rx, ry, cy } = CARD;
-    const ring = ell(0, cy, rx + 0.022, ry + 0.022, 40);
-    for (const z of [0.002, -0.002]) stroke(b, [...ring, ring[0]!], 0.026, z);
-    b.setPattern(PATTERN.none).setInk('rim-dark').setColor(E.goldDark);
-    for (const z of [0.004, -0.004]) stroke(b, [...ell(0, cy, rx + 0.034, ry + 0.034, 40), [rx + 0.034, cy]], 0.006, z);
-    return b.build();
-  });
-}
-
-/** Seeds bursting out of a bursting bubble: eight gold beads in a ring round the card, both faces. */
-export function seedsMesh(): MeshData {
-  return cached('bubble-seeds', () => {
-    const b = new MeshBuilder({ ink: 'lights-seeds' });
-    b.setPattern(PATTERN.glow).setInk('seed').setColor(PALETTE.yellow);
-    const { rx, ry, cy } = CARD;
+    const out = [1.02, 1.3, 1.55][pose]!, len = [0.07, 0.085, 0.04][pose]!, thick = [0.014, 0.011, 0.007][pose]!;
+    b.setPattern(PATTERN.none).setInk('pop').setColor(PALETTE.ink);
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.2;
-      const x = Math.cos(a) * (rx + 0.075), y = cy + Math.sin(a) * (ry + 0.07);
-      const r = i % 2 ? 0.016 : 0.022;
-      for (const z of [0.002, -0.002]) flat(b, `seed${i}${z}`, PALETTE.yellow, ell(x, y, r, r, 10), z);
+      const a = (i / 8) * Math.PI * 2 + 0.39;
+      const c = Math.cos(a), sn = Math.sin(a);
+      const r0x = rx * out, r0y = ry * out;
+      const p0: P2 = [c * r0x, cy + sn * r0y];
+      const p1: P2 = [c * (r0x + len), cy + sn * (r0y + len)];
+      for (const z of [0.003, -0.003]) stroke(b, [p0, p1], thick, z);
+    }
+    if (pose < 2) {
+      const dr = [0.022, 0.014][pose]!;
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 1.2;
+        const d = [0.55, 1.15][pose]!;
+        const x = Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d - (pose ? 0.03 : 0);
+        for (const z of [0.002, -0.002]) flat(b, `drop${i}${z}`, PALETTE.white, ell(x, y, dr, dr * 1.25, 10), z);
+      }
     }
     return b.build();
   });
@@ -180,3 +179,20 @@ export function logPileMesh(n: number): MeshData {
   });
 }
 
+
+/**
+ * The woodcutter's axe, the size of the town's people (a person is about 0.5 tall): its hands at the
+ * origin, the hickory haft up +Y, the iron head at its top facing +Z.
+ */
+export function axeMesh(): MeshData {
+  return cached('wood-axe', () => {
+    const b = new MeshBuilder({ ink: 'lights-axe' });
+    b.setInk('haft').setColor(RAMPS.wood[5]!).setPattern(PATTERN.none);
+    b.box([-0.008, -0.02, -0.008], [0.008, 0.2, 0.008]);
+    b.setInk('head').setColor('#8f939e').setPattern(PATTERN.none);
+    b.box([-0.007, 0.16, -0.012], [0.007, 0.205, 0.05]);
+    b.setInk('edge').setColor('#d9dce3');
+    b.box([-0.006, 0.152, 0.044], [0.006, 0.212, 0.056]);
+    return b.build();
+  });
+}

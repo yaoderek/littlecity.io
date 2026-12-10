@@ -1,12 +1,14 @@
 // The boat of chapter 3 on one world (CONTRACTS Stage 2): her state, sailing, seeing, reaching, landing,
 // relighting and saving, on the real worlds of seeds 3, 7 and 11 with the Light owner's real field.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH, SKIFF_BAND } from '@/world/big/finds';
-import { hullFits, hullPoints, steerToward, targetSpeed } from './sailing';
-import { CATCH, CLIMB, createVoyage, ROW, shareFn, type Voyage, type VoyageRules } from './voyage';
+import { HELM, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
+import { CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, shareFn, sweep, type Voyage, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -56,7 +58,7 @@ function sailTheWay(v: Voyage, w: EmpireWorld, upTo = 600): number {
   const way = w.plan.seaway;
   const end = way[way.length - 1]!;
   v.takeHelm(true);
-  v.setSail(2);
+  v.throttle = 1;
   let t = 0;
   for (; t < upTo; t += 0.1) {
     const b = v.boat;
@@ -80,7 +82,7 @@ describe('the boat', () => {
     const { v, field } = boatIn(3, fakeRules(false));
     const before = field.version;
     v.takeHelm(true);
-    v.setSail(2);
+    v.throttle = 1;
     for (let i = 0; i < 50; i++) v.step(0.1, WIND);
     expect(v.helm).toBe(false);
     expect(v.boat.speed).toBe(0);
@@ -150,7 +152,7 @@ describe('the boat', () => {
       v.step(0.1, WIND);
       t += 0.1;
     }
-    expect(v.course, `home not reached in ${t.toFixed(0)} s: at ${v.boat.x.toFixed(1)},${v.boat.z.toFixed(1)} speed ${v.boat.speed.toFixed(2)} sail ${v.boat.sail} berth ${v.berth.x.toFixed(1)},${v.berth.z.toFixed(1)} held ${v.held.toFixed(2)}`).toBeNull();
+    expect(v.course, `home not reached in ${t.toFixed(0)} s: at ${v.boat.x.toFixed(1)},${v.boat.z.toFixed(1)} speed ${v.boat.speed.toFixed(2)} berth ${v.berth.x.toFixed(1)},${v.berth.z.toFixed(1)} held ${v.held.toFixed(2)}`).toBeNull();
   });
 
   test.each([3, 7, 11])('seed %i: beside a wreck she lies off it, never through it, and stays there when the helm is left', (seed) => {
@@ -163,7 +165,7 @@ describe('the boat', () => {
       for (const [px, pz] of hullPoints(v.boat.x, v.boat.z, v.boat.heading)) expect(Math.hypot(px - f.x - 0.5, pz - f.z - 0.5)).toBeGreaterThan(1.5);
     }
     expect(v.course).toBeNull();
-    expect(v.boat.sail).toBe(0);
+    expect(v.boat.throttle).toBe(0);
     expect(v.reached?.id).toBe('wreck-1');
     v.takeHelm(false);
     expect(v.mooring).toBeNull();
@@ -173,20 +175,99 @@ describe('the boat', () => {
     expect(v.reached?.id).toBe('wreck-1');
   });
 
-  test('the wind pays: running before it is fast, beating into it slow', () => {
-    const run = targetSpeed({ x: 0, z: 0, heading: 270, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
-    const reach = targetSpeed({ x: 0, z: 0, heading: 0, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
-    const beat = targetSpeed({ x: 0, z: 0, heading: 90, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
-    expect(run).toBeCloseTo(1.6, 1);
-    expect(reach).toBeCloseTo(1.12, 1);
-    expect(beat).toBeCloseTo(0.64, 1);
+  test('W and S: forward and back; A and D: steer, also while stopped', () => {
+    const solid = () => false;
+    const calm = { dirX: 1, dirZ: 0, strength: 0 };
+    const b = { x: 100, z: 100, heading: 0, speed: 0, throttle: 1 };
+    let t = 0;
+    while (b.speed < 0.9 * targetSpeed(b, calm) && t < 5) {
+      stepBoat(b, 0, calm, solid, 0.05);
+      t += 0.05;
+    }
+    expect(t).toBeLessThanOrEqual(1.1);
+    // Let go: she glides to a stop over about two seconds.
+    b.throttle = 0;
+    t = 0;
+    while (b.speed > 0.05 && t < 6) {
+      stepBoat(b, 0, calm, solid, 0.05);
+      t += 0.05;
+    }
+    expect(t).toBeGreaterThan(1.2);
+    expect(t).toBeLessThan(3.2);
+    // S: she backs, gently.
+    b.throttle = -1;
+    for (let i = 0; i < 60; i++) stepBoat(b, 0, calm, solid, 0.05);
+    expect(b.speed).toBeLessThan(0);
+    expect(b.speed).toBeGreaterThan(-HELM.top * 0.35);
+    // Stopped, A still turns her.
+    b.throttle = 0;
+    for (let i = 0; i < 80; i++) stepBoat(b, 0, calm, solid, 0.05);
+    const h = b.heading;
+    for (let i = 0; i < 20; i++) stepBoat(b, -1, calm, solid, 0.05);
+    expect(Math.abs(turnFrom(h, b.heading))).toBeGreaterThan(10);
+  });
+
+  test('a straight run of 60 columns leaves no unexplored column within 14 of her track, however long the frames', () => {
+    const n = 256;
+    for (const stepLen of [0.1, 0.43, 0.75, 1.3, 2.9]) {
+      const field = maskOf(n, [], new Uint8Array(n * n));
+      const a = { x: 60.3, z: 100.7 }, b = { x: 60.3 + 60 * Math.cos(0.4), z: 100.7 + 60 * Math.sin(0.4) };
+      let last: { x: number; z: number } | null = null;
+      // As the voyage does: a look each time she has moved LOOK_STEP, swept from the last.
+      for (let s = 0; s <= 60; s += stepLen) {
+        const p = { x: a.x + (b.x - a.x) * (s / 60), z: a.z + (b.z - a.z) * (s / 60) };
+        if (!last || Math.hypot(p.x - last.x, p.z - last.z) >= LOOK_STEP) {
+          sweep(field, last, p);
+          last = p;
+        }
+      }
+      sweep(field, last, b);
+      const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz;
+      for (let z = 70; z < 160; z++)
+        for (let x = 40; x < 140; x++) {
+          const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
+          if (Math.hypot(x - a.x - dx * u, z - a.z - dz * u) <= 14) expect(field.seen(x, z), `${x},${z} at step ${stepLen}`).toBe(true);
+        }
+    }
+  });
+
+  test('the explored swath follows her whole voyage and is kept', () => {
+    const { v, w, field } = boatIn(7);
+    const track: { x: number; z: number }[] = [];
+    v.takeHelm(true);
+    v.throttle = 1;
+    const way = w.plan.seaway;
+    const end = way[way.length - 1]!;
+    for (let t = 0; t < 120; t += 0.1) {
+      const b = v.boat;
+      if (Math.hypot(b.x - end.x - 0.5, b.z - end.z - 0.5) < 1.5) break;
+      let k = 0, bd = Infinity;
+      way.forEach((p, i) => {
+        const d = Math.hypot(p.x + 0.5 - b.x, p.z + 0.5 - b.z);
+        if (d < bd) [bd, k] = [d, i];
+      });
+      const aim = way[Math.min(way.length - 1, k + 2)]!;
+      v.steer = steerToward(b as never, aim.x + 0.5, aim.z + 0.5, v.solid);
+      v.step(0.25, WIND);
+      track.push({ x: b.x, z: b.z });
+    }
+    for (const p of track) for (const [dx, dz] of [[14, 0], [-14, 0], [0, 14], [0, -14], [9, 9], [-9, -9]] as const) expect(field.seen(Math.floor(p.x + dx), Math.floor(p.z + dz))).toBe(true);
+  });
+
+  test('the wind never slows her; a following wind adds 15%', () => {
+    const run = targetSpeed({ x: 0, z: 0, heading: 270, speed: 0, throttle: 1 }, { dirX: 1, dirZ: 0, strength: 0.7 });
+    const reach = targetSpeed({ x: 0, z: 0, heading: 0, speed: 0, throttle: 1 }, { dirX: 1, dirZ: 0, strength: 0.7 });
+    const beat = targetSpeed({ x: 0, z: 0, heading: 90, speed: 0, throttle: 1 }, { dirX: 1, dirZ: 0, strength: 0.7 });
+    expect(run).toBeCloseTo(2.6 * 1.15, 1);
+    expect(reach).toBeCloseTo(2.6, 1);
+    expect(beat).toBeCloseTo(2.6, 1);
   });
 
   test('she cannot pass through land, docks or the world’s last columns', () => {
     const { v, w } = boatIn(7);
     // Straight at the home landmass's middle, full sail, for a long while.
     v.takeHelm(true);
-    v.setSail(2);
+    v.throttle = 1;
     const mid = { x: w.plan.landing.x, z: w.plan.landing.z };
     for (let t = 0; t < 60; t += 0.1) {
       v.steer = steerToward(v.boat as never, mid.x, mid.z, () => false);
@@ -267,7 +348,7 @@ describe('the boat', () => {
     const { v, w } = boatIn(3);
     // A little way out from her berth, then left: she comes back in to lie at it.
     v.takeHelm(true);
-    v.setSail(2);
+    v.throttle = 1;
     for (let i = 0; i < 30; i++) v.step(0.1, WIND);
     v.takeHelm(false);
     expect(v.mooring).not.toBeNull();

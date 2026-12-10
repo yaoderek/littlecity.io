@@ -224,7 +224,7 @@ export function createTray(start: Partial<TrayState> = {}, opts: TrayOptions = {
   const renderSelection = (): void => {
     for (const [id, tab] of tabButtons) {
       tab.setAttribute('aria-selected', String(id === state.drawer));
-      tab.classList.toggle('lc-tab-holds', id === drawerOf(state.item) && id !== state.drawer);
+      tab.classList.toggle('lc-tab-holds', id === drawerOf(state.item, opts.empirePieces === true) && id !== state.drawer);
     }
     for (const button of row.querySelectorAll<HTMLElement>('[data-item]')) {
       button.setAttribute('aria-pressed', String(button.dataset.item === state.item && !state.idle));
@@ -248,7 +248,7 @@ export function createTray(start: Partial<TrayState> = {}, opts: TrayOptions = {
       emit();
     },
     select(item) {
-      const drawer = drawerOf(item);
+      const drawer = drawerOf(item, opts.empirePieces === true);
       const drawerChanged = drawer !== state.drawer;
       state.idle = false;
       state.item = item;
@@ -290,7 +290,7 @@ export function createTray(start: Partial<TrayState> = {}, opts: TrayOptions = {
       return true;
     },
     shake() {
-      const target = row.querySelector<HTMLElement>('[aria-pressed="true"]') ?? tabButtons.get(drawerOf(state.item))!;
+      const target = row.querySelector<HTMLElement>('[aria-pressed="true"]') ?? tabButtons.get(drawerOf(state.item, opts.empirePieces === true))!;
       target.classList.remove('lc-shake');
       void target.offsetWidth; // restart the animation
       target.classList.add('lc-shake');

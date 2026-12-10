@@ -38,6 +38,11 @@ export const BEACON_REACH = 16;
 export const FIRE_REACH = 10;
 /** The Great Lighthouse lights everything within 60% of the map. */
 export const greatLighthouseReach = (size: number): number => 0.6 * size;
+/**
+ * Towns (Stage 3): a survivor town's own light, round its middle (design 10: "each in a small clearing of its own
+ * light"). Its town is built within it (src/world/big/towns.ts holds the two equal).
+ */
+export const TOWN_REACH = 12;
 /** The boat sees this far. */
 export const BOAT_SIGHT = 14;
 /** Clear land lets the player see this far into the mist. */
@@ -55,6 +60,13 @@ export interface Light {
    * column may be mended through the mist (`mendable`), or nobody could ever relight it.
    */
   asleep?: boolean;
+  /**
+   * Towns (Stage 3): a survivor town's own light (the town's id). It clears the mist over that town, but it is
+   * theirs, not the player's: it tethers none of the player's small lights, nothing may be built under it
+   * ("This is their town."), and nothing of the player's counts there. Stage 5's ally: the light without this
+   * flag is the player's (an ally's light joins the player's by dropping it).
+   */
+  town?: string;
 }
 
 export interface LightMask {
@@ -66,6 +78,11 @@ export interface LightMask {
   seen(x: number, z: number): boolean;
   /** A sleeping great light stands here: it may be repaired though the mist is on it. */
   mendable(x: number, z: number): boolean;
+  /**
+   * Towns (Stage 3): a survivor town's own light reaches this column: it is theirs (never built on, never the
+   * player's). Absent: no towns.
+   */
+  theirs?(x: number, z: number): boolean;
   /** Changes whenever either answer may have: the view redraws the mist only then. */
   readonly version: number;
   /** Row-major bytes for the view to upload: 0 unknown, 1 seen, 2 clear; size × size. */
@@ -76,7 +93,7 @@ const UNKNOWN = 0;
 const SEEN = 1;
 const CLEAR = 2;
 
-const same = (a: Light, b: Light): boolean => a.x === b.x && a.z === b.z && a.great === b.great && a.reach === b.reach && !!a.asleep === !!b.asleep;
+const same = (a: Light, b: Light): boolean => a.x === b.x && a.z === b.z && a.great === b.great && a.reach === b.reach && !!a.asleep === !!b.asleep && a.town === b.town;
 const within = (a: Light, b: Light, d: number): boolean => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= d * d;
 
 /** Calls `fn(index)` for every column of a size × size map within `r` of (x, z). */
@@ -146,6 +163,8 @@ export class LightField implements LightMask {
   private readonly seenAt: Uint8Array;
   /** How many lights that are on reach each column. */
   private readonly count: Uint16Array;
+  /** Towns (Stage 3): how many survivor towns' lights reach each column (also in `count`). */
+  private readonly foreign: Uint16Array;
   private readonly greats = new Map<string, Light>();
   /** Small lights, and whether each is on (tethered to a great light that is awake). */
   private readonly smalls = new Map<string, { light: Light; on: boolean }>();
@@ -159,6 +178,7 @@ export class LightField implements LightMask {
     this.size = size;
     this.seenAt = seen;
     this.count = new Uint16Array(size * size);
+    this.foreign = new Uint16Array(size * size);
     this.bytes = new Uint8Array(size * size);
     for (let i = 0; i < seen.length; i++) this.bytes[i] = seen[i] ? SEEN : UNKNOWN;
   }
@@ -183,6 +203,16 @@ export class LightField implements LightMask {
     const i = this.index(x, z);
     return i >= 0 ? this.count[i]! : 0;
   }
+  /** Towns (Stage 3): a survivor town's light reaches this column (it is theirs). */
+  theirs(x: number, z: number): boolean {
+    const i = this.index(x, z);
+    return i >= 0 && this.foreign[i]! > 0;
+  }
+  /** Towns (Stage 3): how many of the player's own lights reach this column (a town's light left out). */
+  ownLightsAt(x: number, z: number): number {
+    const i = this.index(x, z);
+    return i >= 0 ? this.count[i]! - this.foreign[i]! : 0;
+  }
   mendable(x: number, z: number): boolean {
     const i = this.index(x, z);
     return i >= 0 && this.embers.has(i);
@@ -197,8 +227,10 @@ export class LightField implements LightMask {
 
   /** Adds (+1) or takes away (−1) one light's disc; on adding, sees round it. */
   private stamp(l: Light, delta: 1 | -1, see: boolean): void {
-    const { size, count, bytes } = this;
+    const { size, count, bytes, foreign } = this;
+    const theirs = l.town !== undefined;
     eachInDisc(size, l.x, l.z, l.reach, (i) => {
+      if (theirs) foreign[i] += delta;
       if (delta > 0) {
         if (count[i]++ === 0) {
           bytes[i] = CLEAR;
@@ -228,7 +260,7 @@ export class LightField implements LightMask {
   }
 
   private tethered(s: Light, without?: Light): boolean {
-    for (const g of this.greats.values()) if (g !== without && !g.asleep && within(s, g, TETHER)) return true;
+    for (const g of this.greats.values()) if (g !== without && !g.asleep && g.town === undefined && within(s, g, TETHER)) return true;
     return false;
   }
 
@@ -242,7 +274,9 @@ export class LightField implements LightMask {
         return;
       }
       this.stamp(l, 1, see);
-      for (const s of this.smalls.values())
+      // (A survivor town's light is theirs: it tethers none of the player's small lights.)
+      if (l.town === undefined)
+        for (const s of this.smalls.values())
         if (!s.on && within(s.light, l, TETHER)) {
           s.on = true;
           this.stamp(s.light, 1, see);
@@ -266,7 +300,8 @@ export class LightField implements LightMask {
         return;
       }
       this.stamp(l, -1, false);
-      for (const s of this.smalls.values())
+      if (l.town === undefined)
+        for (const s of this.smalls.values())
         if (s.on && within(s.light, l, TETHER) && !this.tethered(s.light)) {
           s.on = false;
           this.stamp(s.light, -1, false);
@@ -305,6 +340,7 @@ export class LightField implements LightMask {
     this.smalls.clear();
     this.embers.clear();
     this.count.fill(0);
+    this.foreign.fill(0);
     for (let i = 0; i < this.bytes.length; i++) this.bytes[i] = this.seenAt[i] ? SEEN : UNKNOWN;
     for (const l of lights) if (l.great) this.add(l, false);
     for (const l of lights) if (!l.great) this.add(l, false);
@@ -340,8 +376,11 @@ const NOT_A_BUILDING: ReadonlySet<Role> = new Set<Role>(['grand-steps', 'quay-wa
  * building is a small light (reach 5). A structure with a block half-destroyed or worse gives no light,
  * except that a burnt Lighthouse stays as a sleeping great light (it lights nothing; it can be mended).
  */
-export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]): Light[] {
+export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[], towns: readonly { x: number; z: number }[] = []): Light[] {
   const out: Light[] = [...great];
+  // Towns (Stage 3): a survivor town's buildings are theirs: they light nothing of the player's (its own light
+  // is the town's, given in `great`).
+  const theirs = (x: number, z: number): boolean => towns.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 <= (TOWN_REACH + 0.5) ** 2);
   const ruined = new Set<StructureId>();
   for (const [cell, b] of world.blocks) {
     if (!b.ruin || ruinStage(b.ruin) < 2) continue;
@@ -369,6 +408,7 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
     if (cols.size === 0) continue;
     const x = sx / cols.size;
     const z = sz / cols.size;
+    if (towns.length && theirs(x, z)) continue;
     if (lighthouse) out.push({ id: `lh:${s.id}`, x, z, great: true, reach: LIGHTHOUSE_REACH, ...(ruined.has(s.id) ? { asleep: true } : {}) });
     else if (!ruined.has(s.id)) out.push({ id: `s:${s.id}`, x, z, great: false, reach: SMALL_REACH });
   }
@@ -391,8 +431,12 @@ export function maskOf(size: number, lights: readonly Light[], seen: Uint8Array)
 /** What the player reads when they try to build over mist (the game's refusal ghost shows it). */
 export const MIST_REFUSAL = phrase('The mist is too thick to build here: build nearer first, every house lights the land around it.');
 
+/** Towns (Stage 3): what the player reads when they try to build in a survivor town's clearing. */
+export const THEIRS_REFUSAL = phrase('This is their town.');
+
 const YES: EditResult = { ok: true };
 const MISTY: EditResult = { ok: false, reason: MIST_REFUSAL };
+const THEIRS: EditResult = { ok: false, reason: THEIRS_REFUSAL };
 
 /**
  * May the player make this edit, as far as light goes? Placing, erasing, every tool and shaping the land
@@ -402,6 +446,23 @@ const MISTY: EditResult = { ok: false, reason: MIST_REFUSAL };
  */
 export function mayBuild(mask: LightMask, edit: Edit): EditResult {
   const at = (c: CellKey): boolean => c === NO_CELL || mask.clear(keyX(c), keyZ(c));
+  // Towns (Stage 3): nothing of the player's in a survivor town's clearing, misted or not.
+  if (mask.theirs && edit.type !== 'setRuin') {
+    const of = (c: CellKey): boolean => c !== NO_CELL && mask.theirs!(keyX(c), keyZ(c));
+    switch (edit.type) {
+      case 'placeEdge':
+      case 'eraseEdge':
+        if (edgeCells(edit.edge).some(of)) return THEIRS;
+        break;
+      case 'land': {
+        const n = mask.size;
+        for (const i of [...edit.up, ...edit.down]) if (mask.theirs(i % n, Math.floor(i / n))) return THEIRS;
+        break;
+      }
+      default:
+        if ('cell' in edit && of(edit.cell)) return THEIRS;
+    }
+  }
   switch (edit.type) {
     case 'setRuin':
       return YES;
@@ -426,4 +487,9 @@ export function mayBuild(mask: LightMask, edit: Edit): EditResult {
     default:
       return YES;
   }
+}
+
+/** Towns (Stage 3): a survivor town's own light (theirs: see `Light.town`). */
+export function townLight(t: { id: string; x: number; z: number }): Light {
+  return { id: `town:${t.id}`, x: t.x, z: t.z, great: true, reach: TOWN_REACH, town: t.id };
 }

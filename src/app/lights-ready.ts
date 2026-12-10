@@ -35,10 +35,11 @@ import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from '@/world/big/
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
+import { chainsScene, CHAINS_SCENE } from './ready/work';
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'works';
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works';
 
 export interface Scene {
   id: SceneId;
@@ -56,20 +57,11 @@ export const SCENES: readonly Scene[] = [
   { id: 'flag', name: 'The flag goes up', sees: 'The same town; the home flag is planted on the plaza and the town gathers to raise it.' },
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
   { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
+  CHAINS_SCENE,
   WORKS_SCENE,
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
-  {
-    id: 'raid',
-    name: 'A raid (not joined yet)',
-    sees: 'Not joined yet: the raid’s drawing and the survivor towns are on other branches.',
-    stub: 'Stage 3: needs the towns in the world plan (setTowns) and the raid’s drawing joined.',
-  },
-  {
-    id: 'trader',
-    name: 'A trader at the shore (not joined yet)',
-    sees: 'Not joined yet: the survivor towns and their traders are on other branches.',
-    stub: 'Stage 3: needs the towns in the world plan (setTowns) and the trader’s drawing joined.',
-  },
+  { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a staffed producer, so both her deals can be done.' },
+  { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
 ];
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
@@ -284,6 +276,8 @@ export class Stage {
     const e = createEmpire(this.seed, snapshot, this.clock);
     e.setFire(this.fire.x, this.fire.z);
     e.setFinds(this.g.plan.finds);
+    // (Stage 3: the world's survivor towns, as the shell gives them at boot.)
+    e.setTowns(this.g.plan.towns ?? []);
     return e;
   }
 
@@ -295,7 +289,7 @@ export class Stage {
       this.plans = { world, shape, dressing: resolveDressing(shape) };
     }
     const { shape, dressing } = this.plans;
-    this.field.setLights(lightsOf(world, shape, this.great));
+    this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
     this.e.see(world, shape, dressing, this.field);
     return this.plans;
   }
@@ -383,7 +377,7 @@ export class Stage {
   private relight(): void {
     const world = this.b.world;
     const shape = resolveShape(world, this.g.terrain);
-    this.field.setLights(lightsOf(world, shape, this.great));
+    this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
   }
   private put(b: TownBuilder, p: Piece): void {
     const cols = this.colsOf(p);
@@ -502,9 +496,10 @@ function chooseLast(st: Stage): string | null {
     const e = createEmpire(st.seed, structuredClone(snap), st.clock);
     e.setFire(st.fire.x, st.fire.z);
     e.setFinds(st.g.plan.finds);
+    e.setTowns(st.g.plan.towns ?? []);
     const shape = resolveShape(b.world, st.g.terrain);
     const dressing = resolveDressing(shape);
-    const field = maskOf(EMPIRE_SIZE, lightsOf(b.world, shape, st.great), new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE));
+    const field = maskOf(EMPIRE_SIZE, lightsOf(b.world, shape, st.great, st.g.plan.towns ?? []), new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE));
     e.see(b.world, shape, dressing, field);
     let play = st.play;
     let clock = st.clock;
@@ -563,6 +558,101 @@ function offBeacon(st: Stage): { x: number; z: number; heading: number } | null 
   return best && { x: best.x, z: best.z, heading: best.heading };
 }
 
+/**
+ * Chapter 4 from chapter 3 (Stage 3): the dead beacon seen and relit (the rules' own relight, its light in
+ * the field), so chapter 3's goal is met; the first survivor town seen and met; played on until her trader is
+ * due within `due` seconds. WRITTEN: the beacon's price (what the wreck's salvage and the town earn meanwhile).
+ */
+function chapter4(st: Stage, due = 9): void {
+  chapter3(st);
+  const beacon = nearestFind(st, 'beacon');
+  if (beacon) {
+    st.field.look(beacon.x, beacon.z);
+    st.e.found(beacon.id);
+    st.grant({ gold: st.e.beaconPrice });
+    const light = st.e.relight(beacon.id);
+    if (light) st.great.push(light);
+  }
+  st.look();
+  st.tick(1);
+  const first = st.g.plan.towns?.[0];
+  if (first) {
+    st.field.look(Math.round(first.x), Math.round(first.z));
+    st.e.meet(first.id);
+  }
+  for (let i = 0; i < 4 * 120 && (st.e.towns()[0]?.visitDue ?? 0) > due; i++) st.tick(0.25);
+  st.look();
+}
+
+/** Where the player's pier stands (her mooring), else the fire. */
+function pierOf(st: Stage): { x: number; z: number } {
+  const pier = st.e.producers().find((p) => p.kind === 'pier');
+  return pier ? { x: keyX(pier.at) + 0.5, z: keyZ(pier.at) + 0.5 } : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
+}
+
+/**
+ * The raid scene from the trader's: her two deals done when she lands (the load carried aboard), a gift to the
+ * town, so it is friendly and warns; a Cannon bought and set by the shore; one Lightning bought; played on,
+ * touched as a player touches, until the raid sets out within `due` seconds.
+ */
+function raidFrom(st: Stage, due = 8): { x: number; z: number } | null {
+  chapter4(st, 3);
+  // WRITTEN: the gold for her blocks, the gift and the Cannon (what the town earns over these minutes, given
+  // before she lands: the rules' snapshot is made again by a grant).
+  st.grant({ gold: 600 + 250 + 400 });
+  for (let i = 0; i < 4 * 30 && !st.e.traderHere(); i++) st.tick(0.25);
+  const here = st.e.traderHere();
+  if (here) {
+    here.deals.forEach((_d, i) => {
+      const r = st.e.deal(here.town, i);
+      if (r.ok && r.gathering) r.gathering.stops.forEach((_c, k) => st.e.carried(r.gathering!.id, k));
+    });
+    st.e.gift(here.town, 250);
+  }
+  // The Cannon (chapter 4's special piece): bought, then set on the shore nearest the fire, by a real edit.
+  const gun = st.e.buySpecial('cannon') ? cannonSpot(st) : null;
+  st.look();
+  for (let i = 0; i < 4 * 900; i++) {
+    const d = st.e.raidDue;
+    if (d !== null && d <= due) break;
+    if (i % 40 === 0) st.e.touched(st.play);
+    st.tick(0.25);
+  }
+  st.e.touched(st.play);
+  st.look();
+  return gun;
+}
+
+/** Puts the bought Cannon on land beside the water nearest the fire, inside the light (a real edit, the gate on). */
+function cannonSpot(st: Stage): { x: number; z: number } | null {
+  const h = (x: number, z: number): number => st.g.terrain.height[columnIndex(x, z)] ?? 0;
+  const cands: [number, number, number][] = [];
+  for (let dz = -12; dz <= 12; dz++)
+    for (let dx = -12; dx <= 12; dx++) {
+      const x = st.fire.x + dx, z = st.fire.z + dz;
+      if (h(x, z) === 0 || !st.field.clear(x, z) || st.b.world.blocks.has(key(x, st.b.onTerrain(x, z), z))) continue;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => h(x + a!, z + b!) === 0)) continue;
+      if (Math.hypot(dx, dz) < 3) continue;
+      cands.push([Math.hypot(dx, dz), x, z]);
+    }
+  cands.sort((a, b) => a[0] - b[0]);
+  setBuildGate((edit) => mayBuild(st.field, edit));
+  try {
+    for (const [, x, z] of cands) {
+      const was = st.b.world;
+      try {
+        st.b.put('cannon', x, z);
+        return { x, z };
+      } catch {
+        st.b.world = was;
+      }
+    }
+  } finally {
+    setBuildGate(null);
+  }
+  return null;
+}
+
 /** Builds a scene's boot. `now` is the page's clock (ms). */
 export function readyScene(id: SceneId, seed: number, now: number, say: string[] = []): Ready {
   const st = new Stage(seed);
@@ -619,6 +709,25 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     }
     case 'works': {
       look = worksScene(st, town).look;
+      break;
+    }
+    case 'chains': {
+      const r = chainsScene(st, night);
+      look = r.look;
+      break;
+    }
+    case 'trader': {
+      chapter4(st);
+      st.grant({ setGold: 600, setBlocks: 12 });
+      look = { ...pierOf(st), zoom: 2.2 };
+      break;
+    }
+    case 'raid': {
+      const gun = raidFrom(st);
+      st.grant({ setGold: 300 + st.e.powers().find((p) => p.power === 'lightning')!.price, setBlocks: 12 });
+      st.e.buyPower('lightning');
+      st.e.touched(st.play);
+      look = { ...(gun ? { x: gun.x + 0.5, z: gun.z + 0.5 } : pierOf(st)), zoom: 2 };
       break;
     }
     default:

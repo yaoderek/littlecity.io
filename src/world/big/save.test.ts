@@ -1,5 +1,7 @@
 // One world's save (plan Review Focus 4): a record comes back as the world it was; a damaged one opens
 // repaired (its bad pieces dropped) or is refused; a newer one is refused.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { key, setMapSize } from '@/core/grid';
 import { generateEmpireWorld } from './empire-world';

@@ -60,7 +60,7 @@ export function placeCells(shape: ShapePlan, p: Producer): { structure: Structur
 }
 
 /** The side of a building `at` stands on: the direction from its cells to `at` (a column beside it, at any level: a stoop), or null. */
-function outOf(cells: readonly CellKey[], at: CellKey): Dir4 | null {
+export function outOf(cells: readonly CellKey[], at: CellKey): Dir4 | null {
   const cols = new Set(cells.map((c) => `${keyX(c)},${keyZ(c)}`));
   for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
     const [dx, dz] = DIR4[d]!;
@@ -127,8 +127,17 @@ export function vetoesOf(places: readonly ShutPlace[]): Vetoes {
   return { structures, cells };
 }
 
-/** A plan would show work at a shut place: a work chain's step at or beside one, or anybody's step in at a shut building's door. */
+/**
+ * The base town's own carrying legs (the miller's sacks, the baker's trays to the stall, apples and the catch
+ * to market): in Empire the chains' links are carried by the rules' measure (work/carry.system.ts), so these
+ * are not offered (two carriers on one link would say the wrong thing about it). Work at the source (the
+ * baker baking, the fisher fishing, the pickers) and the buyers stay.
+ */
+export const CARRIED_LEGS: ReadonlySet<string> = new Set(['bread:sack', 'bread:lift', 'bread:grain', 'bread:fill', 'bread:deliver', 'apples:lift', 'apples:deliver', 'fish:deliver']);
+
+/** A plan would show work at a shut place, or carry a link the Empire carries itself. */
 export function planShut(v: Vetoes, chain: string, steps: readonly StepLike[]): boolean {
+  if (steps.some((s) => s.tag !== undefined && CARRIED_LEGS.has(s.tag))) return true;
   const work = WORK_CHAINS.has(chain);
   for (const s of steps) {
     if (s.door && v.structures.has(s.door.structure)) return true;
