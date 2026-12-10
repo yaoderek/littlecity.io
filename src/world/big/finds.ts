@@ -1,0 +1,531 @@
+// The finds of chapter 3, "Into the mist" (design 4, 5, 8; docs/lights/CONTRACTS.md, Stage 2). Owner: Voyage.
+//
+// Placed by the world's generator (./empire-world.ts) once the land is made, so a player who takes the
+// repaired boat out along the coast comes upon them in order:
+//
+//   timber, hut    the home landmass's first-hour finds (the World owner's placeholders): the hut is now
+//                  a real ruin (a small house at damage stage 3)
+//   seaway         the way a boat goes from the cove to the dead beacon: open water at least SEAWAY_CLEAR
+//                  columns off any land, inside the skiff's band, hugging the coast (cheapest where the
+//                  land is 3 to 8 columns off). Not a rail: the player steers; finds lie within sight of it
+//   beacon         a dead beacon on a headland of the nearest other landmass: a dry column with water on
+//                  most sides, a place to lie off it within REACH, inside the skiff's band
+//   wreck × 2      on reefs (a few rock columns stamped into the sea) a little off the seaway, at about
+//                  two fifths and three quarters of the way
+//   shoal × 1–2    open water just off the seaway
+//   fragment       a chart fragment in a bottle, early on the way; it shows a far shape (the first
+//                  survivor town's landmass) on the map
+//   ruin × 2–3     a few broken buildings of the old empire (real blocks at damage stage 3) on the nearest
+//                  wild landmasses, near enough their shore to be seen from the sea
+//   islets         a wreck or a shoal beside each islet of the wilds inside the skiff's band
+//
+// None lies inside the home light, and none in the sea is seen from the start: they are found by sailing.
+// Pure and seeded.
+
+import { key, type CellKey } from '@/core/grid';
+import { rand, randInt } from '@/core/rand';
+import { MAT, type Block } from '@/core/world';
+import { packRuin } from '@/world/damage';
+
+export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment';
+
+export interface Find {
+  /** Stable for the seed: 'timber', 'hut', 'beacon', 'wreck-1', 'ruin-3', 'shoal-1', 'fragment', 'islet-12'… */
+  id: string;
+  kind: FindKind;
+  /** Its column (water for a wreck, a shoal or a bottle; land for the rest). */
+  x: number;
+  z: number;
+  /** The landmass it is on or beside (WorldPlan.lands' id; the nearest one for a find at sea). */
+  landmass: number;
+  /** A ruin's blocks (real pieces at damage stage 3, in the world). */
+  cells?: CellKey[];
+  /** A chart fragment: the far shape it shows on the map (a landmass's middle) and that landmass. */
+  shows?: { x: number; z: number; landmass: number };
+  /** A wreck: the reef's rock columns. */
+  reef?: { x: number; z: number }[];
+}
+
+/** A boat acts on a find (dives, lands, relights) with her middle within this many columns of it. */
+export const FIND_REACH = 6;
+/** The seaway keeps at least this many columns of water between it and any land. */
+export const SEAWAY_CLEAR = 3;
+/** The skiff turns back where the wilds band ends (design 8: "a skiff turns back past the 30% band"). */
+export const SKIFF_BAND = 0.3;
+/** The beacon lies a little inside it, so she is not turning back as she reaches it. */
+const BEACON_BAND = 0.26;
+
+export interface FindsInput {
+  seed: number;
+  size: number;
+  height: Uint8Array;
+  material: Uint8Array;
+  /** Which landmass each column of land belongs to (−1: none). */
+  owner: Int32Array;
+  lands: readonly { id: number; band: string; islet: boolean; x: number; z: number; area: number; holds: readonly { kind: string; x: number; z: number }[] }[];
+  home: number;
+  /** The wild landmass nearest home (the beacon's), or null to pick the nearest by water. */
+  next: number | null;
+  fire: { x: number; z: number };
+  cove: { x: number; z: number };
+  /** The share of the way across at a point (0 at the home landmass's shore, 1 at the capital). */
+  share(x: number, z: number): number;
+  /** The first hour's finds on the home landmass (the World owner's). */
+  timber: { x: number; z: number };
+  hut: { x: number; z: number };
+  /** Columns from the map's edge a find (and a reef) keeps. */
+  margin: number;
+  /** The home light's reach (nothing found inside it). */
+  fireReach: number;
+  /** The pieces of the world: ruins are added. */
+  blocks: Map<CellKey, Block>;
+  nextSeq: number;
+}
+
+export interface FindsOut {
+  finds: Find[];
+  /** The way from the cove to the beacon, every few columns. */
+  seaway: { x: number; z: number }[];
+  nextSeq: number;
+}
+
+/** Chebyshev distance from every column to the nearest land, up to `cap`. */
+export function distanceToLand(height: Uint8Array, size: number, cap = 40): Uint8Array {
+  const d = new Uint8Array(size * size).fill(cap);
+  const q: number[] = [];
+  for (let i = 0; i < size * size; i++) if (height[i]! > 0) {
+    d[i] = 0;
+    q.push(i);
+  }
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h]!;
+    const x = c % size, z = (c - x) / size;
+    const nd = d[c]! + 1;
+    if (nd >= cap) continue;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, zz = z + dz;
+      if (xx < 0 || zz < 0 || xx >= size || zz >= size) continue;
+      const m = xx + zz * size;
+      if (d[m]! > nd) {
+        d[m] = nd;
+        q.push(m);
+      }
+    }
+  }
+  return d;
+}
+
+/** Chebyshev distance from every column to the nearest water, up to `cap` (0 on water). */
+export function distanceToWater(height: Uint8Array, size: number, cap = 40): Uint8Array {
+  const wet = new Uint8Array(height.length);
+  for (let i = 0; i < height.length; i++) wet[i] = height[i] === 0 ? 1 : 0;
+  return distanceToLand(wet, size, cap);
+}
+
+/** A small binary heap of [cost, index]. */
+class Heap {
+  private c: number[] = [];
+  private i: number[] = [];
+  get size(): number {
+    return this.c.length;
+  }
+  push(cost: number, idx: number): void {
+    const c = this.c, i = this.i;
+    c.push(cost);
+    i.push(idx);
+    let k = c.length - 1;
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (c[p]! <= c[k]!) break;
+      [c[p], c[k]] = [c[k]!, c[p]!];
+      [i[p], i[k]] = [i[k]!, i[p]!];
+      k = p;
+    }
+  }
+  pop(): [number, number] {
+    const c = this.c, i = this.i;
+    const top: [number, number] = [c[0]!, i[0]!];
+    const lc = c.pop()!, li = i.pop()!;
+    if (c.length) {
+      c[0] = lc;
+      i[0] = li;
+      let k = 0;
+      for (;;) {
+        const l = 2 * k + 1, r = l + 1;
+        let m = k;
+        if (l < c.length && c[l]! < c[m]!) m = l;
+        if (r < c.length && c[r]! < c[m]!) m = r;
+        if (m === k) break;
+        [c[m], c[k]] = [c[k]!, c[m]!];
+        [i[m], i[k]] = [i[k]!, i[m]!];
+        k = m;
+      }
+    }
+    return top;
+  }
+}
+
+/**
+ * The cheapest way over open water from `from` to any column `goal` says yes to, through columns `open`
+ * says yes to; stepping where the land is 3 to 8 columns off is cheapest (a coast-hugging way). Columns
+ * from the start, or null.
+ */
+export function seaPath(size: number, dl: Uint8Array, open: (i: number) => boolean, from: number, goal: (i: number) => boolean): number[] | null {
+  const cost = new Float64Array(size * size).fill(Infinity);
+  const prev = new Int32Array(size * size).fill(-1);
+  const h = new Heap();
+  cost[from] = 0;
+  h.push(0, from);
+  while (h.size) {
+    const [c0, c] = h.pop();
+    if (c0 > cost[c]!) continue;
+    if (goal(c)) {
+      const out: number[] = [];
+      for (let k = c; k >= 0; k = prev[k]!) out.push(k);
+      return out.reverse();
+    }
+    const x = c % size, z = (c - x) / size;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const xx = x + dx, zz = z + dz;
+      if (xx < 0 || zz < 0 || xx >= size || zz >= size) continue;
+      const m = xx + zz * size;
+      if (!open(m)) continue;
+      const far = dl[m]!;
+      const step = (dx && dz ? Math.SQRT2 : 1) * (far > 8 ? 1 + (far - 8) * 0.12 : 1);
+      const nc = c0 + step;
+      if (nc < cost[m]!) {
+        cost[m] = nc;
+        prev[m] = c;
+        h.push(nc, m);
+      }
+    }
+  }
+  return null;
+}
+
+/** Places chapter 3's finds (see the header). Adds reefs to the terrain and ruins to the blocks. */
+export function placeFinds(o: FindsInput): FindsOut {
+  const { seed, size, height, material, owner } = o;
+  const xz = (c: number): { x: number; z: number } => ({ x: c % size, z: Math.floor(c / size) });
+  const dist = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
+  const edge = (x: number, z: number): number => Math.min(x, z, size - 1 - x, size - 1 - z);
+  /** Not seen from the start: past the fire's light and the land's sight round it. */
+  const unseenAtStart = (x: number, z: number): boolean => Math.hypot(x - o.fire.x, z - o.fire.z) > o.fireReach + 8 + 2;
+  let dl = distanceToLand(height, size);
+  const inBand = (c: number, band: number): boolean => {
+    const p = xz(c);
+    return o.share(p.x, p.z) <= band;
+  };
+  const sea = (c: number): boolean => {
+    const p = xz(c);
+    return height[c] === 0 && dl[c]! >= SEAWAY_CLEAR && edge(p.x, p.z) >= 8 && inBand(c, SKIFF_BAND - 0.01);
+  };
+  /** The nearest landmass to a column (by its land's middle; land columns say their own). */
+  const nearestLand = (x: number, z: number): number => {
+    const own = owner[x + z * size]!;
+    if (own >= 0) return own;
+    let best = o.home, bd = Infinity;
+    for (let r = 1; r <= 30; r++) {
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const xx = x + dx, zz = z + dz;
+        if (xx < 0 || zz < 0 || xx >= size || zz >= size) continue;
+        const w = owner[xx + zz * size]!;
+        if (w >= 0 && Math.hypot(dx, dz) < bd) [bd, best] = [Math.hypot(dx, dz), w];
+      }
+      if (bd < Infinity) break;
+    }
+    return best;
+  };
+
+  // ── the start of the seaway: open water nearest the cove ──
+  const coveC = o.cove.x + o.cove.z * size;
+  let start = -1;
+  {
+    const seen = new Uint8Array(size * size);
+    const q = [coveC];
+    seen[coveC] = 1;
+    for (let h = 0; h < q.length && start < 0; h++) {
+      const c = q[h]!;
+      if (sea(c)) start = c;
+      const x = c % size;
+      for (const m of [x > 0 ? c - 1 : -1, x < size - 1 ? c + 1 : -1, c - size, c + size]) {
+        if (m < 0 || m >= size * size || seen[m] || height[m]! > 0) continue;
+        seen[m] = 1;
+        q.push(m);
+      }
+    }
+  }
+  if (start < 0) throw new Error('finds: no open water off the cove');
+
+  // ── the beacon: a headland of the nearest wild landmass ──
+  const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet);
+  // The wild landmasses by the water between them and home, nearest first (the generator's `next` among
+  // the nearest when it ties).
+  const gapTo = new Map<number, number>();
+  {
+    const dh = new Uint8Array(size * size).fill(255);
+    const q: number[] = [];
+    for (let i = 0; i < size * size; i++) if (owner[i] === o.home && height[i]! > 0) {
+      dh[i] = 0;
+      q.push(i);
+    }
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h]!;
+      const x = c % size, z = (c - x) / size;
+      const nd = dh[c]! + 1;
+      if (nd > 60) continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, zz = z + dz;
+        if (xx < 0 || zz < 0 || xx >= size || zz >= size) continue;
+        const m = xx + zz * size;
+        if (dh[m]! <= nd) continue;
+        const w = owner[m]!;
+        if (w >= 0 && w !== o.home && height[m]! > 0) {
+          if (!gapTo.has(w)) gapTo.set(w, nd - 1);
+          continue;
+        }
+        if (height[m]! > 0) continue;
+        dh[m] = nd;
+        q.push(m);
+      }
+    }
+  }
+  const byGap = wild.slice().sort((a, b) => (gapTo.get(a.id) ?? 999) - (gapTo.get(b.id) ?? 999) || (a.id === o.next ? -1 : b.id === o.next ? 1 : 0));
+  /** Columns from which a boat may lie off a land column: open sea within FIND_REACH − 1 of it. */
+  const lieOff = (x: number, z: number): number[] => {
+    const out: number[] = [];
+    const r = FIND_REACH - 1;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      const xx = x + dx, zz = z + dz;
+      if (xx < 0 || zz < 0 || xx >= size || zz >= size || Math.hypot(dx, dz) > r) continue;
+      if (sea(xx + zz * size)) out.push(xx + zz * size);
+    }
+    return out;
+  };
+  // Every column the seaway may reach from the start.
+  const reach = new Uint8Array(size * size);
+  {
+    const q = [start];
+    reach[start] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h]!;
+      const x = c % size;
+      for (const m of [x > 0 ? c - 1 : -1, x < size - 1 ? c + 1 : -1, c - size, c + size]) {
+        if (m < 0 || m >= size * size || reach[m] || !sea(m)) continue;
+        reach[m] = 1;
+        q.push(m);
+      }
+    }
+  }
+  let nextId = -1;
+  const dryStand = (x: number, z: number): boolean => {
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (owner[x + dx + (z + dz) * size] !== nextId || height[x + dx + (z + dz) * size] === 0) return false;
+    return true;
+  };
+  let beacon: { x: number; z: number; score: number } | null = null;
+  for (const cand of byGap) {
+  if (beacon) break;
+  nextId = cand.id;
+  for (let c = 0; c < size * size; c++) {
+    if (owner[c] !== nextId || height[c] === 0) continue;
+    const { x, z } = xz(c);
+    if (!dryStand(x, z) || o.share(x, z) > BEACON_BAND || !unseenAtStart(x, z)) continue;
+    // A headland: water on most sides within 4.
+    let wet = 0, all = 0;
+    for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
+      if (Math.hypot(dx, dz) > 4.2) continue;
+      all++;
+      if (height[x + dx + (z + dz) * size] === 0) wet++;
+    }
+    const ways = lieOff(x, z).filter((m) => reach[m]);
+    if (ways.length < 3) continue;
+    const score = wet / all + rand(seed, 'beacon', c) * 0.04;
+    if (!beacon || score > beacon.score) beacon = { x, z, score };
+  }
+  }
+  if (!beacon) throw new Error('finds: no headland for the beacon');
+  const B = beacon;
+  const ends = new Set(lieOff(B.x, B.z).filter((m) => reach[m]));
+  const path = seaPath(size, dl, sea, start, (i) => ends.has(i))!;
+
+  // ── wrecks on reefs along the way ──
+  const finds: Find[] = [];
+  const taken: { x: number; z: number }[] = [B];
+  const farFromTaken = (p: { x: number; z: number }, d: number): boolean => taken.every((q) => dist(p, q) >= d);
+  const along = (f: number): { p: { x: number; z: number }; dir: { x: number; z: number } } => {
+    const k = Math.max(2, Math.min(path.length - 3, Math.round(f * (path.length - 1))));
+    const a = xz(path[k - 2]!), b = xz(path[k + 2]!);
+    const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { p: xz(path[k]!), dir: { x: (b.x - a.x) / l, z: (b.z - a.z) / l } };
+  };
+  let wrecks = 0;
+  for (const target of [0.4, 0.75]) {
+    let made = false;
+    for (let t = 0; t < 40 && !made; t++) {
+      const f = target + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.015;
+      if (f < 0.12 || f > 0.92) continue;
+      const { p, dir } = along(f);
+      for (const side of rand(seed, 'reef-side', target, t) < 0.5 ? [1, -1] : [-1, 1]) {
+        if (made) break;
+        const nx = -dir.z * side, nz = dir.x * side;
+        for (const off of [7, 8, 6, 9]) {
+          const rc = { x: Math.round(p.x + nx * off), z: Math.round(p.z + nz * off) };
+          const rcC = rc.x + rc.z * size;
+          // Open water, well off land and the map's edge, not seen at the start, apart from other finds.
+          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || !farFromTaken(rc, 14)) continue;
+          // The reef: its middle and one to three rock columns beside it.
+          const reef = [rc];
+          const n = randInt(1, 3, seed, 'reef-n', target, t);
+          const steps = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]] as const;
+          for (let k = 0; reef.length < n + 1 && k < steps.length; k++) {
+            const [dx, dz] = steps[(k + randInt(0, 5, seed, 'reef-k', target, t)) % steps.length]!;
+            const q = { x: rc.x + dx, z: rc.z + dz };
+            // Only seaward of the reef's middle or beside it: the way stays clear.
+            if ((q.x - p.x) * nx + (q.z - p.z) * nz < off - 0.5) continue;
+            reef.push(q);
+          }
+          // The wreck: in the water on the way's side of the reef.
+          const w = { x: Math.round(rc.x - nx * 1.6), z: Math.round(rc.z - nz * 1.6) };
+          if (height[w.x + w.z * size] !== 0 || reef.some((q) => q.x === w.x && q.z === w.z)) continue;
+          for (const q of reef) {
+            height[q.x + q.z * size] = 1;
+            material[q.x + q.z * size] = MAT.rock;
+          }
+          wrecks++;
+          finds.push({ id: `wreck-${wrecks}`, kind: 'wreck', x: w.x, z: w.z, landmass: nearestLand(w.x, w.z), reef });
+          taken.push(w);
+          made = true;
+          break;
+        }
+      }
+    }
+  }
+  if (wrecks < 2) throw new Error('finds: no room for the wrecks');
+  dl = distanceToLand(height, size);
+
+  // ── the beacon itself ──
+  finds.push({ id: 'beacon', kind: 'beacon', x: B.x, z: B.z, landmass: nextId });
+
+  // ── shoals and the bottle, just off the way ──
+  const offWay = (f: number, tag: string, offs: readonly number[]): { x: number; z: number } | null => {
+    for (let t = 0; t < 30; t++) {
+      const ff = f + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.02;
+      if (ff < 0.08 || ff > 0.95) continue;
+      const { p, dir } = along(ff);
+      for (const side of rand(seed, tag, t) < 0.5 ? [1, -1] : [-1, 1]) {
+        for (const off of offs) {
+          const q = { x: Math.round(p.x - dir.z * side * off), z: Math.round(p.z + dir.x * side * off) };
+          const c = q.x + q.z * size;
+          if (height[c] !== 0 || dl[c]! < 3 || edge(q.x, q.z) < o.margin || !unseenAtStart(q.x, q.z) || !farFromTaken(q, 10)) continue;
+          return q;
+        }
+      }
+    }
+    return null;
+  };
+  const shoals = randInt(1, 2, seed, 'shoals');
+  for (let k = 0; k < shoals; k++) {
+    const q = offWay(k === 0 ? 0.55 : 0.25, `shoal-${k}`, [3, 4, 2, 5]);
+    if (!q) continue;
+    finds.push({ id: `shoal-${k + 1}`, kind: 'shoal', x: q.x, z: q.z, landmass: nearestLand(q.x, q.z) });
+    taken.push(q);
+  }
+  const bottle = offWay(0.15, 'bottle', [2, 3, 1, 4]) ?? offWay(0.5, 'bottle-2', [2, 3, 1, 4, 5]);
+  if (bottle) {
+    // It shows the first survivor town's landmass (else the nearest land past the wilds).
+    const far = o.lands.filter((l) => l.band === 'survivors' && !l.islet);
+    const town = far.find((l) => l.holds.some((h) => h.kind === 'survivor-town')) ?? far[0] ?? o.lands.filter((l) => l.band !== 'landing' && l.band !== 'wilds')[0];
+    finds.push({ id: 'fragment', kind: 'fragment', x: bottle.x, z: bottle.z, landmass: nearestLand(bottle.x, bottle.z), ...(town ? { shows: { x: town.x, z: town.z, landmass: town.id } } : {}) });
+    taken.push(bottle);
+  }
+
+  // ── ruins: a few broken buildings on the nearest wild landmasses, near their shore ──
+  let seq = o.nextSeq;
+  const free = (x: number, z: number, land: number): boolean => owner[x + z * size] === land && height[x + z * size]! > 0 && material[x + z * size] === MAT.grass;
+  /** Lays a building's blocks (house or tower) on flat grass at damage stage 3. Null if it does not fit. */
+  const lay = (x0: number, z0: number, w: number, d: number, levels: number, kind: 'house' | 'tower', land: number, tag: string): CellKey[] | null => {
+    const h = height[x0 + z0 * size]!;
+    for (let z = z0 - 1; z <= z0 + d; z++) for (let x = x0 - 1; x <= x0 + w; x++) {
+      const inside = x >= x0 && x < x0 + w && z >= z0 && z < z0 + d;
+      if (inside && (!free(x, z, land) || height[x + z * size] !== h)) return null;
+      // A column of ground round it, nothing standing there.
+      if (o.blocks.has(key(x, height[x + z * size]!, z))) return null;
+    }
+    const cells: CellKey[] = [];
+    for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) for (let y = 0; y < levels; y++) {
+      const k = key(x, h + y, z);
+      cells.push(k);
+      o.blocks.set(k, { kind, color: randInt(0, 7, seed, tag, 'c'), rot: 0, seq: seq++, ruin: packRuin({ stage: 3, cause: rand(seed, tag, 'cause', x, z) < 0.6 ? 'fire' : 'blast' }) });
+    }
+    return cells;
+  };
+  /** A site of two or three broken buildings round (x, z); its blocks, or null. */
+  const site = (x: number, z: number, land: number, tag: string, small: boolean): CellKey[] | null => {
+    const plan: [number, number, number, number, number, 'house' | 'tower'][] = small
+      ? [[0, 0, 2, 1, 1, 'house']]
+      : [
+          [0, 0, 2, 2, 2, 'house'],
+          [3, 0, 1, 1, 3, 'tower'],
+          [0, 3, 2, 1, 1, 'house'],
+        ];
+    const cells: CellKey[] = [];
+    for (const [dx, dz, w, d, lv, kind] of plan) {
+      const got = lay(x + dx, z + dz, w, d, lv, kind, land, `${tag}-${dx}-${dz}`);
+      if (got) cells.push(...got);
+      else if (cells.length === 0) return null;
+    }
+    return cells.length ? cells : null;
+  };
+  // The hut (the World owner's placeholder): a small ruined house where it stands, or beside it.
+  {
+    let done = false;
+    for (let r = 0; r <= 3 && !done; r++) {
+      for (let dz = -r; dz <= r && !done; dz++) for (let dx = -r; dx <= r && !done; dx++) {
+        const cells = site(o.hut.x + dx, o.hut.z + dz, o.home, 'hut', true);
+        if (cells) {
+          finds.push({ id: 'hut', kind: 'ruin', x: o.hut.x, z: o.hut.z, landmass: o.home, cells });
+          done = true;
+        }
+      }
+    }
+    if (!done) finds.push({ id: 'hut', kind: 'ruin', x: o.hut.x, z: o.hut.z, landmass: o.home });
+  }
+  finds.push({ id: 'timber', kind: 'timber', x: o.timber.x, z: o.timber.z, landmass: o.home });
+  const dw = distanceToWater(height, size);
+  const ruinLands = [o.lands[nextId]!, ...wild.filter((l) => l.id !== nextId).sort((a, b) => dist(a, B) - dist(b, B))].filter((l) => o.share(l.x, l.z) < SKIFF_BAND).slice(0, 3);
+  let ruins = 0;
+  for (const land of ruinLands) {
+    // Near its shore (seen from the sea within 14) on the side facing home, apart from the beacon.
+    const cands: { x: number; z: number; s: number }[] = [];
+    for (let c = 0; c < size * size; c++) {
+      if (owner[c] !== land.id || material[c] !== MAT.grass) continue;
+      const p = xz(c);
+      const fromSea = dw[c]!;
+      if (fromSea < 2 || fromSea > 7 || dist(p, B) < 9 || edge(p.x, p.z) < o.margin + 4 || !unseenAtStart(p.x, p.z)) continue;
+      cands.push({ ...p, s: dist(p, o.lands[o.home]!) + rand(seed, 'ruin-at', c) * 20 });
+    }
+    cands.sort((a, b) => a.s - b.s);
+    for (const p of cands.slice(0, 60)) {
+      const cells = site(p.x, p.z, land.id, `ruin-${land.id}`, false);
+      if (!cells) continue;
+      ruins++;
+      finds.push({ id: `ruin-${ruins}`, kind: 'ruin', x: p.x, z: p.z, landmass: land.id, cells });
+      break;
+    }
+  }
+
+  // ── a wreck or a shoal by each islet of the wilds inside the skiff's band ──
+  for (const l of o.lands) {
+    if (!l.islet || l.band !== 'wilds') continue;
+    const h = l.holds.find((x) => x.kind === 'wreck' || x.kind === 'shoal');
+    if (!h || o.share(h.x, h.z) > SKIFF_BAND - 0.02 || height[h.x + h.z * size] !== 0) continue;
+    finds.push({ id: `islet-${l.id}`, kind: h.kind as 'wreck' | 'shoal', x: h.x, z: h.z, landmass: l.id });
+  }
+
+  const seaway: { x: number; z: number }[] = [];
+  for (let k = 0; k < path.length; k += 4) seaway.push(xz(path[k]!));
+  seaway.push(xz(path[path.length - 1]!));
+  return { finds, seaway, nextSeq: seq };
+}
