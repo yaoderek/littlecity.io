@@ -200,3 +200,21 @@ describe('saved', () => {
     expect(back.raidOver(raids[0]!.id, { repelled: true, burnt: 0, stolen: false })).toMatchObject({ seenOff: true });
   });
 });
+
+describe('raidEnded', () => {
+  test('emitted once when a raid\'s loss is taken, and when an unreported raid is closed', () => {
+    const { e, t } = afterFirstDeal(1000);
+    const ended: EmpireEvents['raidEnded'][] = [];
+    const raids: EmpireEvents['raid'][] = [];
+    e.on('raidEnded', (p) => ended.push(p));
+    e.on('raid', (p) => raids.push(p));
+    let u = playTouched(e, RAID.afterFirstDeal + 5, t);
+    const loss = e.raidOver(raids[0]!.id, { repelled: false, burnt: 1, stolen: true })!;
+    e.raidOver(raids[0]!.id, { repelled: false, burnt: 1, stolen: true });
+    expect(ended).toEqual([{ id: raids[0]!.id, repelled: false, burnt: 1, gold: loss.stolen }]);
+    u = playTouched(e, RAID.every + 5, u);
+    expect(raids.length).toBe(2);
+    play(e, RAID.staleAfter + 5, u);
+    expect(ended[1]).toEqual({ id: raids[1]!.id, repelled: true, burnt: 0, gold: 0 });
+  });
+});

@@ -184,6 +184,8 @@ export type Power = 'lightning' | 'bomb' | 'big-one';
 export type EarnedWhy = 'rate' | 'gather' | 'job' | 'salvage' | 'deal' | 'spar' | 'away' | 'discovery';
 
 export interface EmpireEvents {
+  /** A raid's loss was taken (`raidOver`, or a raid never reported closed by the rules): `gold` carried off. */
+  raidEnded: { id: number; repelled: boolean; burnt: number; gold: number };
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
   /** A town's trader has landed with her two deals. */

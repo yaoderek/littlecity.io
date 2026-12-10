@@ -991,6 +991,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     else r.owed = true;
     r.under = null;
     r.nextAt = s.played + RAID.every;
+    emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
     checkChapter();
     emit('changed', null);
     return { stolen, burnt, seenOff };
