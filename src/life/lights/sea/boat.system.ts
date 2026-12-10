@@ -114,9 +114,14 @@ export function drawnBoat(stage: LifeStage): { x: number; y: number; z: number }
 export function torchAt(stage: LifeStage): { x: number; y: number; z: number } | null {
   return states.get(stage)?.torch ?? null;
 }
+/** The relighting settler is still out (rowing back, or ashore): the wheel waits for him. */
+export function rowerOut(stage: LifeStage): boolean {
+  return (states.get(stage)?.errand ?? null) !== null;
+}
 /** The repair as drawn (for tests and the shell's camera): seconds into it, or null. */
 export function repairing(stage: LifeStage): number | null {
-  return states.get(stage)?.repair ?? null;
+  const r = states.get(stage)?.repair ?? null;
+  return r !== null && r < REPAIR.aboard ? r : null;
 }
 
 function ensure(st: State): void {

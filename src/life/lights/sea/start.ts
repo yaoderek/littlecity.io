@@ -30,7 +30,7 @@ import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import type { Find } from '@/world/big/finds';
-import { drawnBoat, torchAt } from './boat.system';
+import { drawnBoat, repairing, rowerOut, torchAt } from './boat.system';
 import { useSea, type SeaShow, type WreckPose } from './show';
 import './sea.css';
 
@@ -135,17 +135,17 @@ export function startSea(host: SeaHost): Sea {
     touch,
   };
   // The view eased to a point and zoom (the repair, the relight), over `seconds`: never a jump.
-  let glide: { from: { x: number; z: number; zoom: number }; to: { x: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
-  const easeView = (x: number, z: number, zoom: number, seconds: number): void => {
+  let glide: { from: { x: number; y: number; z: number; zoom: number }; to: { x: number; y: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
+  const easeView = (x: number, z: number, zoom: number, seconds: number, y = 0.5): void => {
     const c = view.getCamera();
-    glide = { from: { x: c.target[0], z: c.target[2], zoom: c.zoom }, to: { x, z, zoom }, t: 0, seconds };
+    glide = { from: { x: c.target[0], y: c.target[1], z: c.target[2], zoom: c.zoom }, to: { x, y, z, zoom }, t: 0, seconds };
   };
   const stepView = (dt: number): void => {
     if (!glide || host.jobs.frame.active !== null) return;
     glide.t = Math.min(1, glide.t + dt / glide.seconds);
     const k = glide.t * glide.t * (3 - 2 * glide.t);
     const g = glide;
-    view.setCamera({ target: [g.from.x + (g.to.x - g.from.x) * k, 0.5, g.from.z + (g.to.z - g.from.z) * k], zoom: g.from.zoom + (g.to.zoom - g.from.zoom) * k });
+    view.setCamera({ target: [g.from.x + (g.to.x - g.from.x) * k, g.from.y + (g.to.y - g.from.y) * k, g.from.z + (g.to.z - g.from.z) * k], zoom: g.from.zoom + (g.to.zoom - g.from.zoom) * k });
     if (glide.t >= 1) glide = null;
   };
   /** Columns a screen's height shows at zoom 1 (the 48-column island). */
@@ -198,7 +198,9 @@ export function startSea(host: SeaHost): Sea {
       const r = voyage.relighting;
       if (r) {
         const d = Math.max(4, Math.hypot(r.lamp.x - voyage.boat.x, r.lamp.z - voyage.boat.z));
-        easeView((r.lamp.x + voyage.boat.x) / 2, (r.lamp.z + voyage.boat.z) / 2, Math.max(1, Math.min(4, 500 / d / (view.canvas.clientHeight / 48))), 0.8);
+        // Looking a little up the tower, so its lamp is in the picture with her.
+        const lampLevel = (host.height[Math.floor(r.lamp.x) + Math.floor(r.lamp.z) * plan.size] ?? 1) + 2.5;
+        easeView((r.lamp.x + voyage.boat.x) / 2, (r.lamp.z + voyage.boat.z) / 2, Math.max(1, Math.min(2, 500 / d / (view.canvas.clientHeight / 48))), 0.8, lampLevel / 2);
       }
       return;
     }
@@ -289,7 +291,7 @@ export function startSea(host: SeaHost): Sea {
       place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3);
       const top = drawnBoat(view.stage);
       fill(wheelB, null);
-      const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching;
+      const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
       place(wheelB, top, !away && lying && !relight);
       fill(relightB, t('Relight · {gold} gold', { gold: empire.beaconPrice }));
