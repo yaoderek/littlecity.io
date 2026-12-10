@@ -11,13 +11,18 @@
 // where storage is blocked the player is told the empire lasts only until the page closes.
 //
 // Imports nothing from the first Empire build's lattice (src/empire/session, src/render/sea, fly/across).
+//
+// The Empire's rules (CONTRACTS Stage 1; wiring owned by Interface): made here from the record's state
+// (`state.empire`, its snapshot) and kept with the world; shown the world after every edit and at every
+// dressing, with the light mask; ticked every frame with the clock and the seconds played (`state.play`).
 
 import { hash } from '@/core/rand';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
 import { t } from '@/i18n';
-import type { ShapePlan } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { createEmpire, type Empire } from '@/ui/lights/api';
 import { EMPIRE_SIZE, generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
@@ -28,6 +33,8 @@ const ID = 'main';
 const TAB_CHANNEL = 'little-city-lights-tabs';
 /** A change is written this long after the last one (ms). */
 const SAVE_DELAY = 1000;
+/** Gold rises by itself: the empire is written at least this often while it changes (ms). */
+const SAVE_EVERY = 15_000;
 
 /** Where records are kept. Every call resolves; nothing here throws. */
 export interface Shelf {
@@ -83,6 +90,8 @@ export interface LightsBoot {
   say: string[];
   /** Saved as it changes: false for a throwaway, an unreadable or newer record, or blocked storage. */
   keeps: boolean;
+  /** A new empire, never opened before: the opening plays (design 4, chapter 1). */
+  fresh: boolean;
   shelf: Shelf | null;
 }
 
@@ -93,7 +102,7 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   const say: string[] = [];
   const fresh = (seed: number, keeps: boolean, shelf: Shelf | null): LightsBoot => {
     const g = generateEmpireWorld(seed);
-    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps, shelf };
+    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps, shelf, fresh: true };
   };
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
@@ -121,15 +130,21 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     return fresh(newSeed, true, shelf);
   }
   const g = generateEmpireWorld(read.world.seed);
-  return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf };
+  return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf, fresh: false };
 }
 
 export interface LightsRun {
   readonly field: LightField;
   /** The lights the resolver does not know of: the landing's fire (relit beacons and the Great Lighthouse later). */
   readonly great: readonly Light[];
-  /** The world or its plans changed: light it again, and save soon. */
+  /** The Empire's rules being played. */
+  readonly empire: Empire;
+  /** The world or its plans changed: light it again, show the Empire, and save soon. */
   update(world: World, shape: ShapePlan): void;
+  /** The town's dressing arrived: the Empire sees it (what has been made, the almanac's buildings). */
+  dressed(world: World, shape: ShapePlan, dressing: DressingPlan): void;
+  /** Once a frame: the Empire's clock. `real`: seconds since the last frame (the seconds played). */
+  frame(real: number): void;
   /** Write now (the page is being hidden or closed). */
   flush(): void;
   /** The tab that wrote last; true once another tab has taken this empire over. */
@@ -142,6 +157,14 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
   const field = maskOf(boot.plan.size, lightsOf(world, shape, great), boot.seen);
   setBuildGate((e) => mayBuild(field, e));
+  let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
+  const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
+  let dressing: DressingPlan | null = null;
+  empire.see(world, shape, null, field);
+  /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
+  let changedSince = false;
+  let lastWrite = now();
+  empire.on('changed', () => (changedSince = true));
   let current = world;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let takenOver = false;
@@ -160,6 +183,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     timer = null;
     const shelf = boot.shelf;
     if (!boot.keeps || takenOver || !shelf) return;
+    boot.state.empire = empire.snapshot();
+    boot.state.play = play;
+    changedSince = false;
+    lastWrite = now();
     const rec = toRecord(ID, current, boot.plan.size, boot.seen, boot.state, now());
     void (async () => {
       const before = await shelf.get(ID);
@@ -173,10 +200,21 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   return {
     field,
     great,
+    empire,
     update(w, s) {
       current = w;
       field.setLights(lightsOf(w, s, great));
+      empire.see(w, s, dressing, field);
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
+    },
+    dressed(w, s, d) {
+      dressing = d;
+      empire.see(w, s, d, field);
+    },
+    frame(real) {
+      play += Math.max(0, Math.min(0.25, real));
+      empire.tick(now(), play);
+      if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
     },
     flush() {
       if (timer) clearTimeout(timer);

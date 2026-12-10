@@ -1,0 +1,225 @@
+/* Empire's interface, "The lights went out" (src/ui/lights). Sizes and looks copied from what is there (the
+   stats strip, the welcome card, the swatch pop-up); nothing bigger. Only ever drawn in Empire (.lc-lights). */
+
+/* Free build's numbers, clock, season and weather are not Empire's: the count and the empire's own day are. */
+.lc-lights .lc-stats { display: none; }
+.lc-lights .lc-corner-right > :is([data-ui='time'], [data-ui='season'], [data-ui='weather'], [data-ui='sky']) { display: none; }
+
+/* ── the count: where the population number is (src/ui/stats/stats.css) ── */
+.lc-lights-hud {
+  position: absolute;
+  top: calc(60px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.lc-lights-count {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.lc-lights-count[hidden], .lc-lights-goal[hidden] { display: none; }
+.lc-lights-count .lc-stat-glyph .lc-coin { width: 22px; height: 22px; }
+.lc-gold, .lc-town, .lc-lights-goal {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lc-gold, .lc-town { display: inline-flex; align-items: center; gap: 6px; }
+.lc-town { gap: 14px; }
+.lc-gold:focus-visible, .lc-town:focus-visible, .lc-lights-goal:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; border-radius: 8px; }
+/* The rate: the smaller style beside the gold. */
+.lc-rate {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--lc-ink) 72%, transparent);
+}
+.lc-gold.lc-bump .lc-coin { animation: lc-coin-bump 0.36s ease-out; }
+@keyframes lc-coin-bump {
+  0%, 100% { scale: 1; }
+  40% { scale: 1.16; }
+}
+/* Chapter 1: one line, the goal, in the count's place (a card the stats strip's size). */
+.lc-lights-goal.lc-card {
+  border: 1.6px solid var(--lc-ink);
+  background: var(--lc-card);
+  padding: 6px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: min(320px, calc(100vw - 120px));
+  text-align: right;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+/* A passing line under the count: no card, paper behind the letters. */
+.lc-lights-line {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card), 0 0 10px var(--lc-card);
+  animation: lc-lights-line 6s ease-in-out forwards;
+}
+.lc-lights-line.lc-line-stays { animation: none; }
+.lc-lights-line[hidden] { display: none; }
+@keyframes lc-lights-line {
+  0% { opacity: 0; translate: 0 -4px; }
+  6%, 88% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .lc-lights-hud { top: calc(64px + env(safe-area-inset-top)); }
+  .lc-lights-count { gap: 11px; padding: 5px 11px; }
+  /* Clear of the compass and home buttons at the top left. */
+  .lc-lights-goal.lc-card { max-width: calc(100vw - 140px); font-size: 13.5px; padding: 6px 12px; }
+  .lc-town { gap: 11px; }
+  .lc-lights-line { white-space: normal; max-width: calc(100vw - 28px); text-align: right; line-height: 1.3; }
+  .lc-ui.lc-lights .lc-toasts { top: calc(126px + env(safe-area-inset-top)); }
+}
+
+/* ── the two cards: the welcome card's size and type, under the count ── */
+/* (Empire's one world is opened as a visit is, which hides the welcome card: these are not it.) */
+.lc-ui.lc-lights .lc-welcome.lc-lights-card:not([hidden]) { display: block; }
+.lc-welcome.lc-lights-card {
+  top: calc(98px + env(safe-area-inset-top));
+  left: auto;
+  right: calc(10px + env(safe-area-inset-right));
+  z-index: 5;
+}
+.lc-lights-card[hidden] { display: none; }
+.lc-lights-card-body {
+  max-height: calc(100dvh - 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.lc-lights-card-body p { margin: 2px 0 3px; }
+/* Each part after the first is set off by a pencilled rule. */
+.lc-lights-card-body > * + * { margin-top: 6px; padding-top: 6px; border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 35%, transparent); }
+.lc-lights-none { opacity: 0.75; }
+.lc-gold-rows { list-style: none; margin: 0; padding: 0; }
+.lc-gold-rows li { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0; }
+.lc-gold-idle { opacity: 0.6; font-style: italic; }
+.lc-goal-progress { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+.lc-goal-bar {
+  flex: 1;
+  height: 7px;
+  border: 1.3px solid color-mix(in srgb, var(--lc-ink) 70%, transparent);
+  border-radius: 5px 4px 5px 4px;
+  overflow: hidden;
+}
+.lc-goal-bar > i { display: block; height: 100%; background: #f2c14e; }
+.lc-asks-head { font-weight: 700; }
+.lc-asks-ideas { list-style: none; margin: 0; padding: 0; }
+.lc-asks-ideas li { display: flex; align-items: flex-start; gap: 8px; margin: 5px 0; }
+.lc-asks-ideas b { display: block; }
+.lc-asks-ideas img {
+  flex: none;
+  width: 48px;
+  height: 36px;
+  object-fit: cover;
+  border: 1.3px solid color-mix(in srgb, var(--lc-ink) 60%, transparent);
+  border-radius: 6px 5px 6px 5px;
+}
+.lc-asks-want { font-style: italic; }
+@media (max-width: 640px), (pointer: coarse) {
+  .lc-welcome.lc-lights-card { top: calc(104px + env(safe-area-inset-top)); left: auto; }
+}
+
+/* ── the tray: one Blocks count on the card's corner, prices on the special pieces ── */
+.lc-lights .lc-tray-card { position: relative; }
+.lc-lights .lc-item { position: relative; }
+.lc-blocks-side {
+  padding-left: 0;
+  padding-right: 6px;
+  border-left: none;
+  border-right: 1.5px dashed color-mix(in srgb, var(--lc-ink) 35%, transparent);
+}
+.lc-blocks {
+  width: var(--lc-item);
+  height: 56px;
+}
+.lc-blocks-n {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  font-size: 19px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.lc-blocks-empty .lc-blocks-n { color: color-mix(in srgb, var(--lc-ink) 45%, transparent); }
+.lc-blocks.lc-bump .lc-blocks-n { animation: lc-coin-bump 0.36s ease-out; }
+@media (max-width: 640px), (pointer: coarse) {
+  .lc-blocks { height: 62px; width: 52px; }
+}
+/* A special piece's price: a small ink-edged pill in the button's top-left corner (as the counts were). */
+.lc-price {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 16px;
+  box-sizing: border-box;
+  padding: 0 4px 0 2px;
+  border-radius: 9px 8px 9px 7px / 8px 9px 7px 9px;
+  border: 1.3px solid color-mix(in srgb, var(--lc-ink) 70%, transparent);
+  background: var(--lc-card);
+  color: var(--lc-ink);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.lc-price .lc-coin { width: 11px; height: 11px; }
+.lc-price-short { color: color-mix(in srgb, var(--lc-ink) 50%, transparent); border-color: color-mix(in srgb, var(--lc-ink) 32%, transparent); }
+
+/* The Blocks tag over the count: the swatch pop-up's paper, small. */
+.lc-blocks-tag {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  bottom: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px 8px;
+  min-width: 128px;
+  box-sizing: border-box;
+}
+.lc-blocks-tag[hidden] { display: none; }
+.lc-tag-name { font-size: 11.5px; font-weight: 700; opacity: 0.75; padding: 0 3px; }
+.lc-blocks-tag .lc-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 10px;
+  min-height: 32px;
+  white-space: nowrap;
+}
+.lc-blocks-tag .lc-buy[aria-disabled='true'] { opacity: 0.5; }
+.lc-buy-cost { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lc-buy-cost .lc-coin { width: 14px; height: 14px; }
+@media (pointer: coarse) {
+  .lc-blocks-tag .lc-buy { min-height: 44px; }
+}
