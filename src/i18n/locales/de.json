@@ -948,5 +948,22 @@
   "Sail there": "Hinsegeln",
   "Salvage": "Bergen",
   "Relight: {gold} gold": "Neu entzünden: {gold} Gold",
-  "Sail the boat beside it to relight it.": "Leg mit dem Boot daneben an, um es neu zu entzünden."
+  "Sail the boat beside it to relight it.": "Leg mit dem Boot daneben an, um es neu zu entzünden.",
+  "The sea is too rough out here: she turns back": "Die See ist hier zu rau: das Boot kehrt um",
+  "Land ahead: steer away": "Land voraus: dreh ab",
+  "The dead beacon: leave the helm here to relight it": "Das erloschene Leuchtfeuer: verlass hier das Steuer, um es neu zu entzünden",
+  "She sails there by herself: steer to take her yourself": "Es segelt von selbst hin: steuere, um es selbst zu führen",
+  "Push the stick up to set the sail": "Drück den Stick nach oben, um das Segel zu setzen",
+  "W sets the sail, A and D steer": "W setzt das Segel, A und D steuern",
+  "The stick steers; push it up or down for more or less sail": "Der Stick steuert; nach oben oder unten für mehr oder weniger Segel",
+  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A und D steuern, W und S setzen das Segel. Leertaste: die Augen des Steuermanns",
+  "Trade with a survivor town, and see off a raid or mend after it": "Treib Handel mit einem Dorf von Überlebenden, und wehr einen Überfall ab oder repariere danach",
+  "A shoal": "Fischgründe",
+  "A bottle with a chart in it": "Eine Flasche mit einer Seekarte",
+  "Repairing the boat takes {n} blocks": "Das Boot zu reparieren kostet {n} Blöcke",
+  "Take the helm": "Ans Steuer",
+  "Relighting the beacon takes {gold} gold": "Das Leuchtfeuer neu zu entzünden kostet {gold} Gold",
+  "Let her lie still first": "Lass das Boot erst still liegen",
+  "Repair the boat · {n} blocks": "Boot reparieren · {n} Blöcke",
+  "Relight · {gold} gold": "Neu entzünden · {gold} Gold"
 }

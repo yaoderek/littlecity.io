@@ -944,5 +944,22 @@
   "Sail there": "Oraya yelken aç",
   "Salvage": "Kurtar",
   "Relight: {gold} gold": "Yeniden yak: {gold} altın",
-  "Sail the boat beside it to relight it.": "Yeniden yakmak için tekneyi yanına yanaştır."
+  "Sail the boat beside it to relight it.": "Yeniden yakmak için tekneyi yanına yanaştır.",
+  "The sea is too rough out here: she turns back": "Burada deniz çok dalgalı: tekne geri dönüyor",
+  "Land ahead: steer away": "Önde kara var: dümen kır",
+  "The dead beacon: leave the helm here to relight it": "Sönmüş işaret ateşi: yeniden yakmak için dümeni burada bırak",
+  "She sails there by herself: steer to take her yourself": "Tekne oraya kendi gidiyor: kendin sürmek için dümeni çevir",
+  "Push the stick up to set the sail": "Yelkeni açmak için kolu yukarı it",
+  "W sets the sail, A and D steer": "W yelkeni açar, A ve D dümen kırar",
+  "The stick steers; push it up or down for more or less sail": "Kol dümeni çevirir; daha çok ya da daha az yelken için yukarı ya da aşağı it",
+  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A ve D dümen, W ve S yelken. Boşluk: dümencinin gözü",
+  "Trade with a survivor town, and see off a raid or mend after it": "Hayatta kalanların bir kasabasıyla ticaret yap, bir baskını püskürt ya da sonra onar",
+  "A shoal": "Sığlıklar",
+  "A bottle with a chart in it": "İçinde harita olan bir şişe",
+  "Repairing the boat takes {n} blocks": "Tekneyi onarmak {n} blok tutar",
+  "Take the helm": "Dümene geç",
+  "Relighting the beacon takes {gold} gold": "İşaret ateşini yeniden yakmak {gold} altın tutar",
+  "Let her lie still first": "Önce tekneyi durdur",
+  "Repair the boat · {n} blocks": "Tekneyi onar · {n} blok",
+  "Relight · {gold} gold": "Yeniden yak · {gold} altın"
 }

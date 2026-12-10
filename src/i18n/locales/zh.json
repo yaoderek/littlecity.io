@@ -934,5 +934,22 @@
   "Sail there": "开船过去",
   "Salvage": "打捞",
   "Relight: {gold} gold": "重新点燃：{gold} 金币",
-  "Sail the boat beside it to relight it.": "把船停到它旁边才能重新点燃。"
+  "Sail the boat beside it to relight it.": "把船停到它旁边才能重新点燃。",
+  "The sea is too rough out here: she turns back": "这里海浪太大：船掉头回去了",
+  "Land ahead: steer away": "前方有陆地：快转舵",
+  "The dead beacon: leave the helm here to relight it": "熄灭的烽火台：在这里离开船舵，就能重新点燃它",
+  "She sails there by herself: steer to take her yourself": "船会自己开过去：转舵就由你来掌舵",
+  "Push the stick up to set the sail": "把摇杆往上推来扬帆",
+  "W sets the sail, A and D steer": "W 扬帆，A 和 D 转舵",
+  "The stick steers; push it up or down for more or less sail": "摇杆转舵；往上推或往下拉，多扬帆或少扬帆",
+  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A 和 D 转舵，W 和 S 调帆。空格：舵手自己的视角",
+  "Trade with a survivor town, and see off a raid or mend after it": "和一座幸存者小镇做一次交易，并击退一次海盗袭击或在袭击后修好",
+  "A shoal": "一片渔场",
+  "A bottle with a chart in it": "一个装着海图的瓶子",
+  "Repairing the boat takes {n} blocks": "修好船需要 {n} 个方块",
+  "Take the helm": "掌舵",
+  "Relighting the beacon takes {gold} gold": "重新点燃烽火台需要 {gold} 金币",
+  "Let her lie still first": "先让船停稳",
+  "Repair the boat · {n} blocks": "修好船 · {n} 个方块",
+  "Relight · {gold} gold": "重新点燃 · {gold} 金币"
 }

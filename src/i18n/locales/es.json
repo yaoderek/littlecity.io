@@ -948,5 +948,22 @@
   "Sail there": "Navegar hasta allí",
   "Salvage": "Rescatar",
   "Relight: {gold} gold": "Volver a encender: {gold} de oro",
-  "Sail the boat beside it to relight it.": "Lleva el barco a su lado para volver a encenderla."
+  "Sail the boat beside it to relight it.": "Lleva el barco a su lado para volver a encenderla.",
+  "The sea is too rough out here: she turns back": "Aquí el mar está demasiado bravo: el barco da la vuelta",
+  "Land ahead: steer away": "Tierra delante: vira",
+  "The dead beacon: leave the helm here to relight it": "La almenara apagada: deja el timón aquí para volver a encenderla",
+  "She sails there by herself: steer to take her yourself": "Navega allí sola: gira el timón para llevarla tú",
+  "Push the stick up to set the sail": "Empuja la palanca hacia arriba para izar la vela",
+  "W sets the sail, A and D steer": "W iza la vela, A y D giran",
+  "The stick steers; push it up or down for more or less sail": "La palanca gira; empújala arriba o abajo para más o menos vela",
+  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A y D giran, W y S ajustan la vela. Espacio: los ojos del timonel",
+  "Trade with a survivor town, and see off a raid or mend after it": "Comercia con un pueblo superviviente y rechaza un asalto o repara después",
+  "A shoal": "Unos bajos",
+  "A bottle with a chart in it": "Una botella con una carta náutica",
+  "Repairing the boat takes {n} blocks": "Reparar el barco cuesta {n} bloques",
+  "Take the helm": "Tomar el timón",
+  "Relighting the beacon takes {gold} gold": "Volver a encender la almenara cuesta {gold} de oro",
+  "Let her lie still first": "Primero deja el barco quieto",
+  "Repair the boat · {n} blocks": "Reparar el barco · {n} bloques",
+  "Relight · {gold} gold": "Volver a encender · {gold} de oro"
 }

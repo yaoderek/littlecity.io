@@ -948,5 +948,22 @@
   "Sail there": "Navegar até lá",
   "Salvage": "Resgatar",
   "Relight: {gold} gold": "Reacender: {gold} de ouro",
-  "Sail the boat beside it to relight it.": "Leve o barco até o lado dele para reacender."
+  "Sail the boat beside it to relight it.": "Leve o barco até o lado dele para reacender.",
+  "The sea is too rough out here: she turns back": "Aqui o mar está bravo demais: o barco dá meia-volta",
+  "Land ahead: steer away": "Terra à frente: vire o leme",
+  "The dead beacon: leave the helm here to relight it": "O farol de fogo apagado: deixe o leme aqui para reacendê-lo",
+  "She sails there by herself: steer to take her yourself": "Ele navega até lá sozinho: vire o leme para conduzi-lo você",
+  "Push the stick up to set the sail": "Empurre a alavanca para cima para içar a vela",
+  "W sets the sail, A and D steer": "W iça a vela, A e D viram",
+  "The stick steers; push it up or down for more or less sail": "A alavanca vira; empurre para cima ou para baixo para mais ou menos vela",
+  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A e D viram, W e S ajustam a vela. Espaço: os olhos do timoneiro",
+  "Trade with a survivor town, and see off a raid or mend after it": "Negocie com uma vila sobrevivente e rechace um ataque ou conserte depois",
+  "A shoal": "Uns baixios",
+  "A bottle with a chart in it": "Uma garrafa com uma carta náutica",
+  "Repairing the boat takes {n} blocks": "Consertar o barco custa {n} blocos",
+  "Take the helm": "Assumir o leme",
+  "Relighting the beacon takes {gold} gold": "Reacender o farol de fogo custa {gold} de ouro",
+  "Let her lie still first": "Primeiro deixe o barco parado",
+  "Repair the boat · {n} blocks": "Consertar o barco · {n} blocos",
+  "Relight · {gold} gold": "Reacender · {gold} de ouro"
 }

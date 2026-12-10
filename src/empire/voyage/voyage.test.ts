@@ -143,6 +143,14 @@ describe('the boat', () => {
       secs += t;
     }
     expect(secs).toBeLessThan(400);
+    // And home to her berth, round the island, by herself.
+    v.setCourse({ id: 'home', x: Math.floor(v.berth.x), z: Math.floor(v.berth.z) });
+    let t = 0;
+    while (v.course && t < 400) {
+      v.step(0.1, WIND);
+      t += 0.1;
+    }
+    expect(v.course, `home not reached in ${t.toFixed(0)} s`).toBeNull();
   });
 
   test('she cannot pass through land, docks or the world’s last columns', () => {

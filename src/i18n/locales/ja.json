@@ -934,5 +934,22 @@
   "Sail there": "そこへ行く",
   "Salvage": "引き揚げる",
   "Relight: {gold} gold": "ともす：{gold}ゴールド",
-  "Sail the boat beside it to relight it.": "ともすには船を横につけましょう。"
+  "Sail the boat beside it to relight it.": "ともすには船を横につけましょう。",
+  "The sea is too rough out here: she turns back": "ここは波が荒すぎる。船は引き返す",
+  "Land ahead: steer away": "前に陸がある。舵を切って",
+  "The dead beacon: leave the helm here to relight it": "消えたのろし。ここで舵を離すと、もう一度ともせる",
+  "She sails there by herself: steer to take her yourself": "船はひとりでそこへ向かう。舵を切れば自分で操れる",
+  "Push the stick up to set the sail": "スティックを上に倒して帆を張る",
+  "W sets the sail, A and D steer": "Wで帆を張り、AとDで舵を切る",
+  "The stick steers; push it up or down for more or less sail": "スティックで舵を切る。上や下に倒すと帆を増やしたり減らしたりできる",
+  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "AとDで舵、WとSで帆。スペース：舵取りの目",
+  "Trade with a survivor town, and see off a raid or mend after it": "生き残りの町と取り引きし、海賊の襲撃を退けるか、襲われたあとを直そう",
+  "A shoal": "豊かな漁場",
+  "A bottle with a chart in it": "海図の入ったびん",
+  "Repairing the boat takes {n} blocks": "船を直すには{n}ブロックいる",
+  "Take the helm": "舵をとる",
+  "Relighting the beacon takes {gold} gold": "のろしをともし直すには{gold}金貨いる",
+  "Let her lie still first": "まず船を止めて",
+  "Repair the boat · {n} blocks": "船を直す・{n}ブロック",
+  "Relight · {gold} gold": "ともし直す・{gold}金貨"
 }

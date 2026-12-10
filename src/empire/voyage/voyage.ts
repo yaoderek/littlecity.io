@@ -239,6 +239,9 @@ export function createVoyage(host: VoyageHost): Voyage {
   const told = new Set<string>(rules.finds().seen);
   let wasRepaired = rules.boat.repaired;
   let course: { id: string; x: number; z: number } | null = null;
+  /** "Sail there"'s way over the water (points every few columns), and the next one aimed at. */
+  let way: { x: number; z: number }[] = [];
+  let wayAt = 0;
   let launching: { path: { x: number; z: number }[]; lens: number[]; s: number; wait: number } | null = null;
   /** Afloat beside where the wreck lay: the nearest place her hull fits. */
   const floatSpot = (): { x: number; z: number; heading: number } => {
@@ -439,7 +442,22 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     setCourse(c) {
       course = c;
-      if (c && boat.sail === 0) boat.sail = 1;
+      way = [];
+      wayAt = 0;
+      if (!c) return;
+      if (boat.sail === 0) boat.sail = 1;
+      // Her way there over open water (round the land, not at it), to within reach of it.
+      const dl = distanceToLand(mask, size, 4);
+      const a = Math.floor(boat.x) + Math.floor(boat.z) * size;
+      const near = (i: number): boolean => Math.hypot((i % size) + 0.5 - c.x - 0.5, Math.floor(i / size) + 0.5 - c.z - 0.5) <= FIND_REACH - 1.5;
+      for (const clear of [3, 2]) {
+        const p = seaPath(size, dl, (i) => (dl[i]! >= clear && roughAt((i % size) + 0.5, Math.floor(i / size) + 0.5) < 0.5) || i === a, a, near);
+        if (!p) continue;
+        for (let k = 3; k < p.length; k += 3) way.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
+        const last = p[p.length - 1]!;
+        way.push({ x: (last % size) + 0.5, z: Math.floor(last / size) + 0.5 });
+        break;
+      }
     },
     steer: 0,
     setSail(s) {
@@ -512,7 +530,11 @@ export function createVoyage(host: VoyageHost): Voyage {
           if (course && helm) {
             // The helm taken in hand (a firm push) ends the course; reached, it is done.
             if (Math.abs(v.steer) > 0.3 || Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < FIND_REACH - 1) course = null;
-            else steer = steerToward(boat, course.x + 0.5, course.z + 0.5, solid);
+            else {
+              while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) wayAt++;
+              const aim = way[wayAt] ?? { x: course.x + 0.5, z: course.z + 0.5 };
+              steer = steerToward(boat, aim.x, aim.z, solid);
+            }
           }
           held = stepBoat(boat, steer, wind, solid, t, { rough: roughAt, home });
           rough = roughAt(boat.x, boat.z);

@@ -934,5 +934,22 @@
   "Sail there": "거기로 항해",
   "Salvage": "건지기",
   "Relight: {gold} gold": "다시 불 붙이기: {gold} 골드",
-  "Sail the boat beside it to relight it.": "다시 불을 붙이려면 배를 옆에 대세요."
+  "Sail the boat beside it to relight it.": "다시 불을 붙이려면 배를 옆에 대세요.",
+  "The sea is too rough out here: she turns back": "이 바다는 너무 거칠어요: 배가 돌아가요",
+  "Land ahead: steer away": "앞에 땅이 있어요: 키를 돌리세요",
+  "The dead beacon: leave the helm here to relight it": "꺼진 봉화: 여기서 키를 놓으면 다시 불을 붙일 수 있어요",
+  "She sails there by herself: steer to take her yourself": "배가 알아서 그리로 가요: 키를 돌리면 직접 몰아요",
+  "Push the stick up to set the sail": "스틱을 위로 밀어 돛을 펴세요",
+  "W sets the sail, A and D steer": "W로 돛을 펴고, A와 D로 키를 돌려요",
+  "The stick steers; push it up or down for more or less sail": "스틱으로 키를 돌려요. 위아래로 밀면 돛을 더 펴거나 접어요",
+  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A와 D로 키, W와 S로 돛. 스페이스: 키잡이의 눈",
+  "Trade with a survivor town, and see off a raid or mend after it": "생존자 마을과 거래하고, 약탈자의 습격을 막아내거나 습격 뒤에 고치세요",
+  "A shoal": "어장",
+  "A bottle with a chart in it": "해도가 든 병",
+  "Repairing the boat takes {n} blocks": "배를 고치려면 블록 {n}개가 필요해요",
+  "Take the helm": "키 잡기",
+  "Relighting the beacon takes {gold} gold": "봉화에 다시 불을 붙이려면 {gold}골드가 필요해요",
+  "Let her lie still first": "먼저 배를 멈추세요",
+  "Repair the boat · {n} blocks": "배 고치기 · 블록 {n}개",
+  "Relight · {gold} gold": "다시 불 붙이기 · {gold}골드"
 }
