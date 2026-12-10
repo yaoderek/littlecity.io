@@ -211,6 +211,8 @@ export const SALVAGE = {
   timber: { blocks: 12, gold: 0 },
   fragment: { blocks: 0, gold: 40 },
 } as const;
+/** A survivor town the player's Flag was dropped on (its clearing's reach, 12) becomes the player's: an ally. */
+export const ALLY_REACH = 12;
 /** A mended ruin's buildings count as the player's within this many columns of its find. */
 export const MEND_NEAR = 6;
 

@@ -14,7 +14,7 @@ const yardTown = () => resolveScenario(guideScenario(ENTRIES.find((e) => e.id ==
 describe('the shipyard', () => {
   test("lists the slip's ships with prices; a cog builds on clock time, also while away, and is launched", () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, gold: 5000, chapter: 5 }, 0);
+    const e = createEmpire(1, { ...base, gold: 5000, chapter: 5, baseSeq: 1 }, 0);
     const t = yardTown();
     e.see(t.world, t.shape, t.dressing, null);
     e.tick(0, 0);
@@ -42,7 +42,7 @@ describe('the shipyard', () => {
   test('a cog on a route to a friendly town pays about two good stalls, growing with standing; one route per town; recalled', () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const ship = { id: 1, kind: 'cog', state: 'idle', startedAt: 0, yard: 'y', route: null };
-    const e = createEmpire(1, { ...base, chapter: 5, ships: [ship, { ...ship, id: 2 }], towns: { hale: { met: true, standing: 50, giftDay: 0, given: 0 } } }, 0);
+    const e = createEmpire(1, { ...base, chapter: 5, baseSeq: 1, ships: [ship, { ...ship, id: 2 }], towns: { hale: { met: true, standing: 50, giftDay: 0, given: 0 } } }, 0);
     e.setTowns(TOWNS);
     const t = town((b) => b.house(10, 10, { w: 2, d: 2 }));
     e.see(t.world, t.shape, t.dressing, null);
