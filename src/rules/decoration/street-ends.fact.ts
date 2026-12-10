@@ -7,7 +7,7 @@
 // (the fords fact: the way on across the stream). DRESSING.benchView of them get
 // the bench; the roll is seeded by the cell alone.
 
-import { DIR4, keyX, keyY, keyZ, opposite, type CellKey, type Dir4 } from '@/core/grid';
+import { DIR4, keyX, keyY, keyZ, opposite, type CellKey, type Dir4, key } from '@/core/grid';
 import { defineFact } from '@/resolve/facts/api';
 import { edgeBetween } from '@/resolve/facts/lib';
 import { streets } from '@/resolve/facts/streets.fact';
@@ -35,7 +35,7 @@ export const streetEnds = defineFact<StreetEnds>('streetEnds', (f) => {
       // Water or a drop ahead, and nothing built in the way (a dock, a bridge, a stair down).
       if (ahead >= keyY(end) || edgeBetween(f, end, dir)) continue;
       let built = false;
-      for (let y = ahead; y <= keyY(end); y++) if (f.kinds.has(x | (z << 6) | (y << 12))) built = true;
+      for (let y = ahead; y <= keyY(end); y++) if (f.kinds.has(key(x, y, z))) built = true;
       if (built || !lucky(f.seed, 'D03.benches', end, 'view', DRESSING.benchView)) continue;
       views.set(end, dir);
     }

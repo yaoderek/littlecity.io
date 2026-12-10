@@ -42,7 +42,7 @@
 // Reads the finished shape (door features), so it serves dressing-stage
 // rules only.
 
-import { keyY, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { keyY, neighbor, NO_CELL, type CellKey, type Dir4, key, keyX, keyZ } from '@/core/grid';
 import { defineFact } from '@/resolve/facts/api';
 import { facades } from '@/resolve/facts/facades.fact';
 import { plazas } from '@/resolve/facts/plazas.fact';
@@ -159,7 +159,7 @@ const COURT_MAX = 16;
 
 /** At least two cells across both ways: a court, not a strip behind a row of houses. */
 function wide(cells: readonly CellKey[]): boolean {
-  const xs = new Set(cells.map((c) => c & 63)), zs = new Set(cells.map((c) => (c >> 6) & 63));
+  const xs = new Set(cells.map((c) => keyX(c))), zs = new Set(cells.map((c) => keyZ(c)));
   return xs.size >= 2 && zs.size >= 2;
 }
 
@@ -192,7 +192,7 @@ export const landUse = defineFact<LandUses>('landUse', (f) => {
     const flank = (d: Dir4): boolean => {
       const n = neighbor(g.cell, d);
       if (n === NO_CELL || edgeBetween(f, g.cell, d)) return false;
-      if (f.kinds.has(n) || heightAt(f, n & 63, (n >> 6) & 63) !== keyY(g.cell)) return false;
+      if (f.kinds.has(n) || heightAt(f, keyX(n), keyZ(n)) !== keyY(g.cell)) return false;
       const other = byCell.get(n);
       if (other && other.use === 'front-garden' && other.garden.dir === g.dir) return d === 1 || d === 2;
       return true;
@@ -337,11 +337,11 @@ export const landUse = defineFact<LandUses>('landUse', (f) => {
     // cells that lie in some 3 × 3 of the patch. What is left is open space.
     const inPatch = new Set(cells);
     const block = (x0: number, z0: number): boolean => {
-      for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) if (!inPatch.has(cells[0]! - (cells[0]! & 63) - (((cells[0]! >> 6) & 63) << 6) + (x0 + dx) + ((z0 + dz) << 6))) return false;
+      for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) if (!inPatch.has(key(x0 + dx, keyY(cells[0]!), z0 + dz))) return false;
       return true;
     };
     const kept = cells.filter((c) => {
-      const x = c & 63, z = (c >> 6) & 63;
+      const x = keyX(c), z = keyZ(c);
       for (let oz = -2; oz <= 0; oz++) for (let ox = -2; ox <= 0; ox++) if (block(x + ox, z + oz)) return true;
       return false;
     });
@@ -355,19 +355,19 @@ export const landUse = defineFact<LandUses>('landUse', (f) => {
     let bx0 = 99, bx1 = -1, bz0 = 99, bz1 = -1;
     for (const h of houses) {
       for (const c of f.structures.get(h)?.cells ?? []) {
-        bx0 = Math.min(bx0, c & 63);
-        bx1 = Math.max(bx1, c & 63);
-        bz0 = Math.min(bz0, (c >> 6) & 63);
-        bz1 = Math.max(bz1, (c >> 6) & 63);
+        bx0 = Math.min(bx0, keyX(c));
+        bx1 = Math.max(bx1, keyX(c));
+        bz0 = Math.min(bz0, keyZ(c));
+        bz1 = Math.max(bz1, keyZ(c));
       }
     }
-    const inside = cells.filter((c) => (c & 63) >= bx0 - 1 && (c & 63) <= bx1 + 1 && ((c >> 6) & 63) >= bz0 - 1 && ((c >> 6) & 63) <= bz1 + 1);
+    const inside = cells.filter((c) => keyX(c) >= bx0 - 1 && keyX(c) <= bx1 + 1 && keyZ(c) >= bz0 - 1 && keyZ(c) <= bz1 + 1);
     cells.length = 0;
     cells.push(...inside);
     if (cells.length < GREEN_MIN) continue;
     const street = cells.some((c) => [0, 1, 2, 3].some((d) => f.world.floors.get(neighbor(c, d as Dir4)) === 'path'));
     if (!street) continue;
-    const col = (c: CellKey): [number, number] => [c & 63, (c >> 6) & 63];
+    const col = (c: CellKey): [number, number] => [keyX(c), keyZ(c)];
     if (squares.some((q) => cells.some((c) => Math.abs(col(q)[0] - col(c)[0]) + Math.abs(col(q)[1] - col(c)[1]) <= 4))) continue;
     cells.sort((a, b) => a - b);
     const green: Green = { cells, houses: [...houses].sort((a, b) => a - b) };
@@ -389,7 +389,7 @@ export const landUse = defineFact<LandUses>('landUse', (f) => {
         if (!row) rows.set(d, (row = new Map()));
         let along = row.get(id);
         if (!along) row.set(id, (along = new Set()));
-        along.add(d === 0 || d === 2 ? c & 63 : (c >> 6) & 63);
+        along.add(d === 0 || d === 2 ? keyX(c) : keyZ(c));
       }
     }
     let best: [Dir4, Map<StructureId, Set<number>>] | null = null;

@@ -5,7 +5,7 @@
 // `blockLanded` event, so floors, edge pieces, the Change tool, paint, undo
 // and redo all get their answer too.
 
-import { CELL_H, keyX, keyY, keyZ, unedge, type CellKey, type EdgeKey } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, unedge, type CellKey, type EdgeKey, SIZE_X } from '@/core/grid';
 import type { World } from '@/core/world';
 import { FLOOR_ID_BASE, type ShapePlan, type Structure, type StructureId } from '@/resolve/plan';
 
@@ -81,7 +81,7 @@ export function diffTowns(prev: ShapePlan, next: ShapePlan): EditDiff {
   for (const c of d.floorsLifted) add(cellCentre(c));
   for (const e of d.edgesPlaced) add(edgeCentre(e));
   for (const e of d.edgesErased) add(edgeCentre(e));
-  for (const [i, dy] of d.ground) add([(i % 48) + 0.5, (next.terrain.height[i]! + (dy > 0 ? 0 : 0.5)) * CELL_H, Math.floor(i / 48) + 0.5]);
+  for (const [i, dy] of d.ground) add([(i % SIZE_X) + 0.5, (next.terrain.height[i]! + (dy > 0 ? 0 : 0.5)) * CELL_H, Math.floor(i / SIZE_X) + 0.5]);
   d.centre = [x / n, y / n, z / n];
   return d;
 }
@@ -94,7 +94,7 @@ function carriedByGround(prev: ShapePlan, next: ShapePlan, d: EditDiff): void {
   const ha = prev.terrain.height, hb = next.terrain.height;
   for (let i = 0; i < ha.length; i++) if (ha[i] !== hb[i]) d.ground.set(i, hb[i]! > ha[i]! ? 1 : -1);
   if (d.ground.size === 0) return;
-  const dyOf = (c: CellKey): number => d.ground.get(keyX(c) + keyZ(c) * 48) ?? 0;
+  const dyOf = (c: CellKey): number => d.ground.get(keyX(c) + keyZ(c) * SIZE_X) ?? 0;
   const step = 1 << 12;
   const a = prev.world, b = next.world;
   const placed = new Set(d.placed);

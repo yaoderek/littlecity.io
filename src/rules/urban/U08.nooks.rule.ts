@@ -53,7 +53,7 @@ export default defineRule<Placed>({
     const maybe = new Set<CellKey>();
     for (const [c, k] of facts.kinds) {
       if (k === 'stairs' || steps.has(c)) for (const d of DIRS) maybe.add(neighbor(c, d));
-      if (occ.flags[c]! & SOLID) for (const dy of [1, 2]) if (keyY(c) - dy >= 1) maybe.add(c - dy * (1 << 12));
+      if (occ.flags[c - occ.base]! & SOLID) for (const dy of [1, 2]) if (keyY(c) - dy >= 1) maybe.add(c - dy * (1 << 12));
     }
     const base = hash(seed, RULE, 'pattern');
     const out: Candidate<Placed>[] = [];
@@ -65,17 +65,17 @@ export default defineRule<Placed>({
       if (x < 1 || z < 1 || x > SIZE_X - 2 || z > SIZE_Z - 2) continue;
       // A stairs block shuts a side in as a wall does (it is not a solid block, so ask for it by name).
       const isStair = (n: CellKey): boolean => occ.kindAt(n) === 'stairs' || steps.has(n);
-      const solidSides = DIRS.filter((d) => (occ.flags[neighbor(c, d)]! & SOLID) !== 0 || isStair(neighbor(c, d)));
+      const solidSides = DIRS.filter((d) => (occ.flags[neighbor(c, d) - occ.base]! & SOLID) !== 0 || isStair(neighbor(c, d)));
       const stairSide = DIRS.some((d) => isStair(neighbor(c, d)));
       let covered = false;
-      for (const dy of [1, 2]) if (y + dy < SIZE_Y && occ.flags[key(x, y + dy, z)]! & SOLID) covered = true;
+      for (const dy of [1, 2]) if (y + dy < SIZE_Y && occ.flags[key(x, y + dy, z) - occ.base]! & SOLID) covered = true;
       if (!stairSide && !covered) continue;
       if (solidSides.length + (covered ? 1 : 0) < 2) continue;
       if (!lucky(seed, RULE, c, 'nook', DRESSING.nook)) continue;
       // A wall to stand a fountain against: a solid side that is a block, not a stair and not a bank.
       const wall = solidSides.find((d) => {
         const n = neighbor(c, d);
-        return occ.kindAt(n) !== undefined && occ.kindAt(n) !== 'stairs' && !(occ.flags[n]! & TERRAIN);
+        return occ.kindAt(n) !== undefined && occ.kindAt(n) !== 'stairs' && !(occ.flags[n - occ.base]! & TERRAIN);
       });
       // A street or square to face a kiosk at.
       const front = DIRS.find((d) => {

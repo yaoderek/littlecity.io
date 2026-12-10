@@ -40,7 +40,7 @@ function mills(g: Grower): [number, number][] {
   for (const [c, b] of g.world.blocks) {
     if (b.kind !== 'windmill' || seen.has(c & 4095)) continue;
     seen.add(c & 4095);
-    out.push([c & 63, (c >> 6) & 63]);
+    out.push([keyX(c), keyZ(c)]);
   }
   return out;
 }

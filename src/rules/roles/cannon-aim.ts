@@ -5,7 +5,7 @@
 // (+x), 8 south (+z), 12 west (−x). As a heading in radians, θ = aim · π / 8, and the muzzle points
 // along (sin θ, −cos θ) on the map.
 
-import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import type { Tag } from '@/core/vocab';
 import type { Terrain } from '@/core/world';
 
@@ -40,7 +40,7 @@ export function seaAim(terrain: Terrain, cell: CellKey, blocked: (x: number, z: 
   const cx = keyX(cell), cz = keyZ(cell);
   const open = (x: number, z: number): boolean => terrain.height[columnIndex(x, z)] === 0 && !blocked(x, z);
   let best = Infinity;
-  for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) if (open(x, z)) best = Math.min(best, Math.hypot(x - cx, z - cz));
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (open(x, z)) best = Math.min(best, Math.hypot(x - cx, z - cz));
   if (best === Infinity) return 8;
   const reach = best + 3;
   let sx = 0, sz = 0;

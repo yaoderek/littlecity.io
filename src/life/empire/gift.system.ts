@@ -17,7 +17,7 @@
 // Caps: one gift ship at a time (a second rank waits for the first). Two sailors, three at most on a
 // desktop with many crates; at the rough levels no hats, no confetti and one sailor.
 
-import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey, key } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import type { EmpireStage, Rank, StockId } from '@/empire/api';
 import { RANKS } from '@/empire/tuning';
@@ -94,7 +94,7 @@ export function groundNear(shape: ShapePlan, dressing: DressingPlan | null, shor
       for (const dy of [0, 1, -1]) {
         const nx = x + dx, nz = z + dz, ny = y + dy;
         if (nx < 0 || nz < 0 || nx > 47 || nz > 47 || ny < 0) continue;
-        const k = (nx | (nz << 6) | (ny << 12)) as CellKey;
+        const k = key(nx, ny, nz) as CellKey;
         if (seen.has(k) || !open(k)) continue;
         seen.set(k, d + 1);
         queue.push(k);

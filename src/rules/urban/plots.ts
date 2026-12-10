@@ -33,7 +33,7 @@ export function plotOf(f: Facts, cells: readonly CellKey[], seed: number): Plot 
     if (n === NO_CELL) return 'other';
     const k = occ.kindAt(n);
     if (k === 'fence' || k === 'wall') return 'fence';
-    if (k && occ.flags[n]! & BULKY) return 'wall';
+    if (k && occ.flags[n - occ.base]! & BULKY) return 'wall';
     const floor = f.world.floors.get(n);
     if (!k && (floor === 'path' || floor === 'plaza')) return 'street';
     return 'other';

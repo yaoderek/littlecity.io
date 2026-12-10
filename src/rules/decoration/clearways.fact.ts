@@ -211,7 +211,7 @@ export const clearways = defineFact<Clearways>('clearways', (f) => {
       const sides: readonly Dir4[] = pos === 'c' ? [] : (cornerSides(pos) ?? [DIR4_NAMES.indexOf(pos as 'n') as Dir4]);
       return sides.some((d) => {
         const n = neighbor(cell, d);
-        return n !== NO_CELL && (occ.flags[n]! & BULKY) !== 0 && occ.kind[n] !== 0;
+        return n !== NO_CELL && (occ.flags[n - occ.base]! & BULKY) !== 0 && occ.kind[n - occ.base] !== 0;
       });
     },
     doorFronts,

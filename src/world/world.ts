@@ -6,24 +6,7 @@
 // ask the same questions.
 
 import { phrase, type Vars } from '@/core/phrase';
-import {
-  above,
-  below,
-  columnIndex,
-  edgeCells,
-  edgeOf,
-  inBounds,
-  inColumnBounds,
-  keyX,
-  keyY,
-  keyZ,
-  neighbor,
-  NO_CELL,
-  SIZE_Y,
-  type CellKey,
-  type Dir4,
-  type EdgeKey,
-} from '@/core/grid';
+import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X } from '@/core/grid';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
@@ -42,13 +25,13 @@ export function emptyWorld(seed: number, terrainGen: 1 | 2 = 1): World {
 
 // ───────────────────────────────────────────────────────── questions ──
 
-/** A valid cell key inside the 48 × 64 × 48 grid (SIZE_X × SIZE_Y × SIZE_Z). */
+/** A valid cell key inside the grid of the map open now (SIZE_X × SIZE_Y × SIZE_Z). */
 export function cellInGrid(cell: unknown): cell is CellKey {
   return (
     typeof cell === 'number' &&
     Number.isInteger(cell) &&
     cell >= 0 &&
-    cell < SIZE_Y << 12 &&
+    cell < KEY_LIMIT &&
     inBounds(keyX(cell), keyY(cell), keyZ(cell))
   );
 }
@@ -151,6 +134,54 @@ const CHANGEABLE = new Set<PlacedKind>(['auto', ...AUTO_KINDS]);
 
 /** Refused, and why: a plain English line (the player reads it in their language through src/i18n `say()`), a piece by `{kind}`. */
 const no = (line: string, vars?: Vars): EditResult => ({ ok: false, reason: vars ? phrase(line, vars) : line });
+
+// ───────────────────────────────────────────────────── locked land ──
+// One world (docs/empire/requests/oneworld.md): the big map is split into territories, and the player
+// may build only on the ones open to them. Set for the world open now, as the map's size is; absent
+// (Free build, every island) nothing is locked.
+
+/** Which territory each column belongs to (column index; 0: none, never locked) and which are open. */
+export interface LandGate {
+  of: Uint8Array;
+  open: Set<number>;
+}
+let gate: LandGate | null = null;
+/** Opens a world's territories (null: nothing locked). */
+export function setLandGate(g: LandGate | null): void {
+  gate = g;
+}
+export function landGate(): LandGate | null {
+  return gate;
+}
+/** The refusal for a piece on locked land. */
+export const LOCKED_LAND = 'that land is not yours yet';
+/** The column (x, z) is in a territory not open to the player. */
+export function lockedAt(x: number, z: number): boolean {
+  if (!gate || !inColumnBounds(x, z)) return false;
+  const id = gate.of[columnIndex(x, z)]!;
+  return id !== 0 && !gate.open.has(id);
+}
+const lockedCell = (c: CellKey): boolean => c !== NO_CELL && lockedAt(keyX(c), keyZ(c));
+/** The player's edit touches locked land (damage and repairs, the town's own doing, never do). */
+function touchesLocked(e: Edit): boolean {
+  switch (e.type) {
+    case 'placeBlock':
+    case 'placeFloor':
+    case 'eraseBlock':
+    case 'eraseFloor':
+    case 'setKind':
+    case 'setRot':
+    case 'paint':
+      return lockedCell(e.cell);
+    case 'placeEdge':
+    case 'eraseEdge':
+      return edgeCells(e.edge).some(lockedCell);
+    case 'land':
+      return [...e.up, ...e.down].some((i) => typeof i === 'number' && lockedAt(i % SIZE_X, Math.floor(i / SIZE_X)));
+    default:
+      return false;
+  }
+}
 const yes: EditResult = { ok: true };
 
 function canPlaceBlockKind(w: World, t: Terrain, cell: CellKey, kind: PlacedKind): EditResult {
@@ -183,6 +214,7 @@ export function canApply(w: World, t: Terrain, e: Edit): EditResult {
 
 function verdict(w: World, t: Terrain, e: Edit): EditResult {
   if (!e || typeof e !== 'object') return no('that edit could not be read');
+  if (gate && touchesLocked(e)) return no(LOCKED_LAND);
   switch (e.type) {
     case 'placeBlock': {
       if (!cellInGrid(e.cell)) return no('outside the map');

@@ -1,0 +1,339 @@
+// One world (docs/empire/requests/oneworld.md): a big map resolved as independent DISTRICTS, so an edit
+// costs what it costs on an island however much is built elsewhere. Owner: Logic.
+//
+// A district is a landmass with what is built on and round it: land and built columns closer than
+// JOIN columns to each other belong together (a bridge or a pier joins two), and each district owns
+// the water nearest to it up to REACH columns out. Each district is resolved on its own, as a town of
+// its own: its world holds only its own pieces, its terrain only its own land (the rest is open sea),
+// and the rules see a scan box round it (@/core/grid withScanBox) as the map, its edge as where ships
+// come from. Ids and seeds come from block seqs and cell keys, which are the same on the big map
+// whatever the partition. A district whose pieces and land did not change keeps its plans; the plans
+// are then joined into one plan for the whole world (the walking graphs with their indices moved on).
+//
+// Same interface as the staged resolver (./staged.ts); the game uses this one on maps wider than the
+// island (Free build's 48 island never comes here).
+
+import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, withScanBox, type CellKey, type EdgeKey } from '@/core/grid';
+import { hashCombine } from '@/core/rand';
+import { MAT, type Block, type Terrain, type World } from '@/core/world';
+import type { EdgeKind, FloorKind } from '@/core/kinds';
+import { islandOf } from '@/terrain/land';
+import type { ResolveOptions } from './engine/api';
+import { createFacts } from './facts/api';
+import { dressingRules, resolveShape } from './index';
+import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Structure, StructureId } from './plan';
+import { withoutRuinedDressing } from './ruins';
+import type { StagedResolver } from './staged';
+
+/** Land or built columns this close (Chebyshev) are one district. */
+export const DISTRICT_JOIN = 4;
+/** Water a district owns round its land and pieces (steps), the nearest district's where two meet. */
+export const DISTRICT_REACH = 8;
+
+export interface DistrictSpec {
+  /** The scan box: columns x0 ≤ x < x1, z0 ≤ z < z1. */
+  box: [number, number, number, number];
+  /** The columns it owns (column indices, ascending). */
+  own: Int32Array;
+}
+
+/** The last partition worked out, kept while the land and built columns are the same. */
+let lastSolid: Uint8Array | null = null;
+let lastParts: { list: DistrictSpec[]; owner: Int32Array } | null = null;
+
+/** The districts of a world on its (reshaped) island, and which district owns each column (−1: none). */
+export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner: Int32Array } {
+  const n = SIZE_X * SIZE_Z;
+  const solid = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (t.height[i]! > 0) solid[i] = 1;
+  const mark = (c: CellKey): void => {
+    solid[columnIndex(keyX(c), keyZ(c))] = 1;
+  };
+  for (const c of w.blocks.keys()) mark(c);
+  for (const c of w.floors.keys()) mark(c);
+  for (const e of w.edges.keys()) mark(e >> 1);
+  if (lastSolid && lastParts && lastSolid.length === n) {
+    let same = true;
+    for (let i = 0; i < n && same; i++) same = lastSolid[i] === solid[i];
+    if (same) return lastParts;
+  }
+  lastSolid = solid;
+  return (lastParts = partition(solid));
+}
+
+function partition(solid: Uint8Array): { list: DistrictSpec[]; owner: Int32Array } {
+  const n = SIZE_X * SIZE_Z;
+  const owner = new Int32Array(n).fill(-1);
+  const queue = new Int32Array(n);
+  let parts = 0;
+  // Solid columns within JOIN of each other: one district.
+  for (let s = 0; s < n; s++) {
+    if (!solid[s] || owner[s] !== -1) continue;
+    let head = 0, tail = 0;
+    owner[s] = parts;
+    queue[tail++] = s;
+    while (head < tail) {
+      const c = queue[head++]!;
+      const x = c % SIZE_X, z = (c / SIZE_X) | 0;
+      for (let dz = -DISTRICT_JOIN; dz <= DISTRICT_JOIN; dz++) {
+        const nz = z + dz;
+        if (nz < 0 || nz >= SIZE_Z) continue;
+        for (let dx = -DISTRICT_JOIN; dx <= DISTRICT_JOIN; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= SIZE_X) continue;
+          const m = nx + nz * SIZE_X;
+          if (!solid[m] || owner[m] !== -1) continue;
+          owner[m] = parts;
+          queue[tail++] = m;
+        }
+      }
+    }
+    parts++;
+  }
+  // The water round each, nearest first, REACH steps out.
+  const dist = new Uint8Array(n);
+  let head = 0, tail = 0;
+  for (let i = 0; i < n; i++) if (owner[i] !== -1) queue[tail++] = i;
+  while (head < tail) {
+    const c = queue[head++]!;
+    if (dist[c]! >= DISTRICT_REACH) continue;
+    const x = c % SIZE_X, z = (c / SIZE_X) | 0;
+    for (const m of [x > 0 ? c - 1 : -1, x < SIZE_X - 1 ? c + 1 : -1, z > 0 ? c - SIZE_X : -1, z < SIZE_Z - 1 ? c + SIZE_X : -1]) {
+      if (m < 0 || owner[m] !== -1) continue;
+      owner[m] = owner[c]!;
+      dist[m] = dist[c]! + 1;
+      queue[tail++] = m;
+    }
+  }
+  const counts = new Int32Array(parts);
+  const box = Array.from({ length: parts }, () => [Infinity, Infinity, -Infinity, -Infinity]);
+  for (let i = 0; i < n; i++) {
+    const p = owner[i]!;
+    if (p < 0) continue;
+    counts[p]!++;
+    const x = i % SIZE_X, z = (i / SIZE_X) | 0, b = box[p]!;
+    if (x < b[0]!) b[0] = x;
+    if (z < b[1]!) b[1] = z;
+    if (x + 1 > b[2]!) b[2] = x + 1;
+    if (z + 1 > b[3]!) b[3] = z + 1;
+  }
+  const own = Array.from({ length: parts }, (_, p) => new Int32Array(counts[p]!));
+  const fill = new Int32Array(parts);
+  for (let i = 0; i < n; i++) {
+    const p = owner[i]!;
+    if (p >= 0) own[p]![fill[p]!++] = i;
+  }
+  return { list: own.map((cols, p) => ({ box: box[p] as [number, number, number, number], own: cols })), owner };
+}
+
+/** A district resolved: its world and terrain, and its plans once made. */
+interface Part {
+  key: string;
+  spec: DistrictSpec;
+  world: World;
+  terrain: Terrain;
+  /** The island terrain it was clipped from. */
+  from: Terrain;
+  shape: ShapePlan;
+  dressing: DressingPlan | null;
+}
+
+const sameCols = (a: Int32Array, b: Int32Array): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+
+/** Same pieces (the seq counter aside: it moves with every edit anywhere). */
+function samePieces(a: World, b: World): boolean {
+  if (a.blocks.size !== b.blocks.size || a.floors.size !== b.floors.size || a.edges.size !== b.edges.size) return false;
+  for (const [c, x] of a.blocks) if (b.blocks.get(c) !== x) return false;
+  for (const [c, k] of a.floors) if (b.floors.get(c) !== k) return false;
+  for (const [e, k] of a.edges) if (b.edges.get(e) !== k) return false;
+  return true;
+}
+
+export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {}): StagedResolver {
+  /** The resolved districts, by key (box and size). */
+  let parts = new Map<string, Part>();
+  let shape: ShapePlan | null = null;
+  let order: Part[] = [];
+  let version = 0;
+  let dressed = 0;
+  /** Districts resolved for the ghost, kept so placing the previewed piece costs nothing more. */
+  let previewParts: Part[] = [];
+
+  /** The districts of a world, each with its shape (resolved now when it changed). */
+  const partsFor = (world: World, keep: Map<string, Part>, extra: readonly Part[]): Part[] => {
+    const island = islandOf(world, base);
+    const { list, owner } = districtsOf(world, island);
+    const blocks = list.map(() => new Map<CellKey, Block>());
+    const floors = list.map(() => new Map<CellKey, FloorKind>());
+    const edges = list.map(() => new Map<EdgeKey, EdgeKind>());
+    const ownerOf = (c: CellKey): number => owner[columnIndex(keyX(c), keyZ(c))]!;
+    for (const [c, b] of world.blocks) blocks[ownerOf(c)]?.set(c, b);
+    for (const [c, f] of world.floors) floors[ownerOf(c)]?.set(c, f);
+    for (const [e, k] of world.edges) edges[ownerOf(e >> 1)]?.set(e, k);
+    return list.map((spec, p) => {
+      const key = `${spec.box.join(',')}:${spec.own.length}`;
+      const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: blocks[p]!, floors: floors[p]!, edges: edges[p]!, ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
+      for (const old of [keep.get(key), ...extra.filter((x) => x.key === key)]) {
+        if (old && old.from === island && sameCols(old.spec.own, spec.own) && samePieces(old.world, sub)) return old;
+      }
+      const prior = keep.get(key);
+      const terrain = prior && prior.from === island && sameCols(prior.spec.own, spec.own) ? prior.terrain : clip(island, spec.own);
+      const [x0, z0, x1, z1] = spec.box;
+      const s = withScanBox(x0, z0, x1, z1, () => resolveShape(sub, terrain, opts));
+      return { key, spec, world: sub, terrain, from: island, shape: s, dressing: null };
+    });
+  };
+
+  const commit = (world: World, next: Part[]): ShapePlan => {
+    // A structure unchanged keeps its object (./staged.ts keepUnchanged), so the renderer and life skip it.
+    const prev = shape;
+    order = next;
+    parts = new Map(next.map((p) => [p.key, p]));
+    shape = joinShapes(world, islandOf(world, base), next.map((p) => p.shape));
+    if (prev) {
+      const map = shape.structures as Map<StructureId, Structure>;
+      for (const [id, s] of map) {
+        const old = prev.structures.get(id);
+        if (old && old !== s && old.hash === s.hash) map.set(id, old);
+      }
+    }
+    version++;
+    return shape;
+  };
+
+  return {
+    update(world) {
+      if (shape && shape.world === world) return shape;
+      const next = partsFor(world, parts, previewParts);
+      previewParts = [];
+      return commit(world, next);
+    },
+    poll() {
+      if (!shape || dressed === version) return null;
+      for (const p of order) {
+        if (p.dressing) continue;
+        const [x0, z0, x1, z1] = p.spec.box;
+        p.dressing = withScanBox(x0, z0, x1, z1, () => withoutRuinedDressing(p.shape, dressingRules(p.shape, opts)));
+      }
+      dressed = version;
+      return { shape, dressing: joinDressings(order.map((p) => p.dressing!)) };
+    },
+    preview(world) {
+      previewParts = partsFor(world, parts, []);
+      return joinShapes(world, islandOf(world, base), previewParts.map((p) => p.shape));
+    },
+    get shape() {
+      return shape;
+    },
+  };
+}
+
+/** The island with only these columns' land: everything else open sea. */
+function clip(t: Terrain, own: Int32Array): Terrain {
+  const height = new Uint8Array(t.height.length);
+  const material = new Uint8Array(t.material.length).fill(MAT.water);
+  for (const i of own) {
+    height[i] = t.height[i]!;
+    material[i] = t.material[i]!;
+  }
+  return { seed: t.seed, height, material };
+}
+
+function unionInto<K, V>(into: Map<K, V>, from: ReadonlyMap<K, V>): void {
+  for (const [k, v] of from) into.set(k, v);
+}
+
+/** One plan for the whole world from its districts' plans. */
+export function joinShapes(world: World, terrain: Terrain, shapes: readonly ShapePlan[]): ShapePlan {
+  if (shapes.length === 1 && shapes[0]!.world === world) return shapes[0]!;
+  const kinds = new Map(), structures = new Map(), structureAt = new Map(), floorAt = new Map(), edgeAt = new Map();
+  const roles = new Map(), tags = new Map(), featuresByStructure = new Map(), socketsByOwner = new Map(), claims = new Map();
+  const supports = [], features = [], sockets = [], trace = [];
+  let hash = 0x6a09e667;
+  for (const s of shapes) {
+    unionInto(kinds, s.kinds);
+    unionInto(structures, s.structures);
+    unionInto(structureAt, s.structureAt);
+    unionInto(floorAt, s.floorAt);
+    unionInto(edgeAt, s.edgeAt);
+    unionInto(roles, s.roles);
+    unionInto(tags, s.tags);
+    unionInto(featuresByStructure, s.featuresByStructure);
+    unionInto(socketsByOwner, s.socketsByOwner);
+    unionInto(claims, s.claims);
+    supports.push(...s.supports);
+    features.push(...s.features);
+    sockets.push(...s.sockets);
+    trace.push(...s.trace);
+    hash = hashCombine(hash, s.hash);
+  }
+  const facts = createFacts({ world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports });
+  const plan: ShapePlan = { world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports, facts, roles, tags, features, featuresByStructure, sockets, socketsByOwner, claims, trace, hash };
+  facts.attachShape(plan);
+  return plan;
+}
+
+/** One dressing for the whole world: the districts' props, actors and walking graphs side by side. */
+export function joinDressings(ds: readonly DressingPlan[]): DressingPlan {
+  if (ds.length === 1) return ds[0]!;
+  const props = [], actors = [], sockets = [], trace = [];
+  const claims = new Map();
+  let hash = 0x3c6ef372;
+  for (const d of ds) {
+    props.push(...d.props);
+    actors.push(...d.actors);
+    sockets.push(...d.sockets);
+    trace.push(...d.trace);
+    unionInto(claims, d.claims);
+    hash = hashCombine(hash, d.hash);
+  }
+  return { props, actors, sockets, trace, claims, hash, nav: joinNavs(ds.map((d) => d.nav)) };
+}
+
+/** Walking graphs side by side: every index of the second moved past the first's. */
+export function joinNavs(gs: readonly NavGraph[]): NavGraph {
+  let nNodes = 0, nLinks = 0, nAdj = 0, nParts = 0;
+  for (const g of gs) {
+    nNodes += g.nodes.length;
+    nLinks += g.links.length;
+    nAdj += g.linkOf.length;
+    nParts += g.partFloors.length;
+  }
+  const nodes = [], links: NavLink[] = [], doors = [], runs: NavRun[] = [];
+  const nodeAt = new Map<CellKey, number>();
+  const doorsOf = new Map<StructureId, readonly number[]>();
+  const linkStart = new Int32Array(nNodes + 1), linkOf = new Int32Array(nAdj), part = new Int32Array(nNodes), partFloors = new Int32Array(nParts), runOf = new Int32Array(nLinks);
+  let on = 0, ol = 0, od = 0, or = 0, oa = 0, op = 0;
+  for (const g of gs) {
+    nodes.push(...g.nodes);
+    for (const l of g.links) {
+      const m: NavLink = { ...l, a: l.a + on, b: l.b + on };
+      if (l.doorA !== undefined) m.doorA = l.doorA + od;
+      if (l.doorB !== undefined) m.doorB = l.doorB + od;
+      links.push(m);
+    }
+    for (const [c, i] of g.nodeAt) nodeAt.set(c, i + on);
+    for (let i = 0; i < g.nodes.length; i++) {
+      linkStart[on + i] = g.linkStart[i]! + oa;
+      part[on + i] = g.part[i]! + op;
+    }
+    for (let i = 0; i < g.linkOf.length; i++) linkOf[oa + i] = g.linkOf[i]! + ol;
+    for (const d of g.doors) doors.push(d.node >= 0 ? { ...d, node: d.node + on } : d);
+    for (const [s, list] of g.doorsOf) doorsOf.set(s, list.map((i) => i + od));
+    partFloors.set(g.partFloors, op);
+    for (const r of g.runs) runs.push({ id: r.id + or, links: r.links.map((i) => i + ol), ends: r.ends.map((i) => i + on) });
+    for (let i = 0; i < g.runOf.length; i++) runOf[ol + i] = g.runOf[i]! < 0 ? -1 : g.runOf[i]! + or;
+    on += g.nodes.length;
+    ol += g.links.length;
+    od += g.doors.length;
+    or += g.runs.length;
+    oa += g.linkOf.length;
+    op += g.partFloors.length;
+  }
+  linkStart[nNodes] = nAdj;
+  return { nodes, links, nodeAt, linkStart, linkOf, doors, doorsOf, part, partFloors, runs, runOf };
+}

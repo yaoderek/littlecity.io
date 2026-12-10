@@ -56,7 +56,7 @@ export default defineRule<Festive>({
         let faces = 0;
         for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
           const n = neighbor(c, d);
-          if (n === NO_CELL || !occ.kind[n]) faces |= 1 << d;
+          if (n === NO_CELL || !occ.kind[n - occ.base]) faces |= 1 << d;
         }
         if (faces) out.push({ anchor: c, structure: s.id, key: 'eave', data: { kind: 'eave', cell: c, faces } });
       }
@@ -79,7 +79,7 @@ export default defineRule<Festive>({
           const wa = neighbor(c, a), wb = neighbor(c, b);
           if (wa === NO_CELL || wb === NO_CELL || !isHouse(wa) || !isHouse(wb)) continue;
           // Strung at the upper storey where both houses have one, else at the eaves of the lower.
-          const up = isHouse(wa + LEVEL) && isHouse(wb + LEVEL) && !occ.kind[c + LEVEL] ? LEVEL : 0;
+          const up = isHouse(wa + LEVEL) && isHouse(wb + LEVEL) && !occ.kind[c + LEVEL - occ.base] ? LEVEL : 0;
           out.push({ anchor: c, key: `st${seg.axis}`, data: { kind: 'street', from: wa + up, to: wb + up, dir: b, claim: airSlot(wa + up, b) } });
         }
       }
@@ -117,11 +117,11 @@ export default defineRule<Festive>({
       for (const p of dressing?.props ?? []) if ('cell' in p.at) taken.add(p.at.cell);
       let best: CellKey = NO_CELL, bestD = Infinity;
       for (const c of main.cells) {
-        if (occ.kind[c]) continue;
+        if (occ.kind[c - occ.base]) continue;
         // Keep the corner's other three cells free too, so the tree stands in the open.
         const x = keyX(c), z = keyZ(c), y = keyY(c);
         const around = [key(x - 1, y, z), key(x, y, z - 1), key(x - 1, y, z - 1)];
-        if (around.some((n) => !main!.cells.includes(n) || occ.kind[n] || taken.has(n)) || taken.has(c)) continue;
+        if (around.some((n) => !main!.cells.includes(n) || occ.kind[n - occ.base] || taken.has(n)) || taken.has(c)) continue;
         const d = Math.hypot(x - sx, z - sz);
         if (d < bestD) {
           bestD = d;

@@ -47,7 +47,7 @@ export default defineRule<Lantern>({
       for (const d of [sides[start]!, sides[1 - start]!]) {
         const wall = neighbor(mid, d);
         if (wall === NO_CELL || occ.kindAt(wall) !== 'house') continue;
-        out.push({ anchor: mid, structure: occ.structure[wall], key: alley.axis, data: { wall, dir: opposite(d) } });
+        out.push({ anchor: mid, structure: occ.structure[wall - occ.base], key: alley.axis, data: { wall, dir: opposite(d) } });
         break;
       }
     }

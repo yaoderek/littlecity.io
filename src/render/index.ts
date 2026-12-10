@@ -24,7 +24,7 @@
 // (light beams, the ghost preview).
 
 import * as THREE from 'three';
-import { allChunks, CELL_H, CHUNK, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
+import { allChunks, CELL_H, CHUNK, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
 import type { PartOutput } from '@/gen/api';
@@ -65,7 +65,7 @@ import { createPrecip } from './precip';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
-import { GROUND_MAP, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
+import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns } from '@/gen/terrain/terrain.gen';
@@ -271,7 +271,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // Grounding: the town's heights from straight above, and the shade baked from them (shaders/ground.ts).
   // A soft shade: phones bake it smaller whatever their level.
-  const groundSize = phone || halfInk ? 512 : 1024;
+  // As many texels a column on any map as the 48 island has, up to a 4096 picture (2048 on a phone).
+  const groundSize = Math.min(phone || halfInk ? 2048 : 4096, Math.ceil(((phone || halfInk ? 512 : 1024) * groundMap().size) / 52 / 64) * 64);
   const heightRT = new THREE.WebGLRenderTarget(groundSize, groundSize, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
   heightRT.depthTexture = new THREE.DepthTexture(groundSize, groundSize, THREE.UnsignedIntType);
   // The shade is soft, so it is baked at half the size: a quarter of the work each time it is redrawn.
@@ -336,8 +337,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uFlowerC: v3(),
     tHeight: { value: heightRT.depthTexture as THREE.Texture },
     tShade: { value: shadeRT.texture as THREE.Texture },
-    uMap: { value: new THREE.Vector4(GROUND_MAP.x0, GROUND_MAP.z0, 1 / GROUND_MAP.size, GROUND_MAP.top) },
-    uMapRange: { value: GROUND_MAP.range },
+    uMap: { value: new THREE.Vector4(groundMap().x0, groundMap().z0, 1 / groundMap().size, groundMap().top) },
+    uMapRange: { value: groundMap().range },
+    uMapHalf: { value: SIZE_X / 2 },
     uGround: { value: 0 },
     uSlope: { value: 1.25 },
     uCast: { value: 0.5 },
@@ -690,7 +692,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const unpackScene = unpackMaterial ? new THREE.Scene().add(screenMesh(unpackMaterial)) : null;
   // The height pass ignores this camera's matrices (its shader maps the map square itself), but
   // Three.js still culls against it, so it looks straight down at the whole map from above.
-  const mapCamera = new THREE.OrthographicCamera(-40, 40, 40, -40, 1, 120);
+  const mapReach = Math.max(40, Math.max(SIZE_X, SIZE_Z) / 2 + 16);
+  const mapCamera = new THREE.OrthographicCamera(-mapReach, mapReach, mapReach, -mapReach, 1, 120);
   mapCamera.position.set(SIZE_X / 2, 80, SIZE_Z / 2);
   mapCamera.up.set(0, 0, -1);
   mapCamera.lookAt(SIZE_X / 2, 0, SIZE_Z / 2);
@@ -828,7 +831,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     camera.right = frame.halfW;
     camera.top = frame.halfH;
     camera.bottom = -frame.halfH;
-    if (seaOn()) {
+    // One world: on a map wider than the island the clip planes follow the view, as over Empire's sea.
+    if (seaOn() || SIZE_X > MAP_DEFAULT) {
       seaReach = seaClipReach(drawn(shown), width, height);
       camera.near = CAMERA_DISTANCE - seaReach;
       camera.far = CAMERA_DISTANCE + seaReach;

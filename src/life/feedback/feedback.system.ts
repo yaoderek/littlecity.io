@@ -21,7 +21,7 @@
 //
 // Props fixed to a bouncing structure move with it (carry.ts).
 
-import { cellFloorCenter, CELL_H, SEA_Y, type CellKey } from '@/core/grid';
+import { cellFloorCenter, CELL_H, SEA_Y, type CellKey, keyX, keyZ, SIZE_X, SIZE_Z } from '@/core/grid';
 import { identity, positionOf, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { registriesFor } from '@/render/registries';
@@ -475,7 +475,7 @@ function groundMoved(state: State, ctx: SystemContext, prev: ShapePlan, next: Sh
     busy.add(s.id);
     const act = start(state, ctx, next, 'ride', s, footOf(s), FEEDBACK.landTime * 1.25);
     if (act) {
-      act.dy = d.ground.get((c & 63) + ((c >> 6) & 63) * 48) ?? 1;
+      act.dy = d.ground.get(keyX(c) + keyZ(c) * SIZE_X) ?? 1;
       act.dusted = true;
       poseAct(act);
     }
@@ -486,7 +486,7 @@ function groundMoved(state: State, ctx: SystemContext, prev: ShapePlan, next: Sh
   for (const [i, dy] of d.ground) {
     if (n++ > 24) break;
     if (most < 1 && rand(ctx.seed, 'ground', state.n, i) > most) continue;
-    const x = (i % 48) + 0.5, z = Math.floor(i / 48) + 0.5;
+    const x = (i % SIZE_X) + 0.5, z = Math.floor(i / SIZE_X) + 0.5;
     const was = prev.terrain.height[i]!, now = next.terrain.height[i]!;
     if (now === 0 && was > 0) {
       // Water rushes in from the side where it already was (a dug channel fills from its open end).
@@ -510,15 +510,15 @@ function waterSide(prev: ShapePlan, next: ShapePlan, i: number): [number, number
   const queue = [i];
   for (let k = 0; k < queue.length && k < 64; k++) {
     const c = queue[k]!;
-    const cx = c % 48, cz = Math.floor(c / 48);
+    const cx = c % SIZE_X, cz = Math.floor(c / SIZE_X);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const nx = cx + dx, nz = cz + dz;
-      if (nx < 0 || nz < 0 || nx >= 48 || nz >= 48) continue;
-      const j = nx + nz * 48;
+      if (nx < 0 || nz < 0 || nx >= SIZE_X || nz >= SIZE_Z) continue;
+      const j = nx + nz * SIZE_X;
       if (first.has(j) || next.terrain.height[j] !== 0) continue;
       const step = c === i ? j : first.get(c)!;
       if (prev.terrain.height[j] === 0) {
-        const sx = (step % 48) - (i % 48), sz = Math.floor(step / 48) - Math.floor(i / 48);
+        const sx = (step % SIZE_X) - (i % SIZE_X), sz = Math.floor(step / SIZE_X) - Math.floor(i / SIZE_X);
         return [-sx, -sz, depth.get(c)! * 0.045];
       }
       first.set(j, step);

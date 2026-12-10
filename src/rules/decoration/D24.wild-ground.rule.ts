@@ -22,7 +22,7 @@
 // Reads: wildGrass, leftovers, landUse, distToStructure, distToFloor, shelteredWater,
 // terrain heights and materials, clearways. Claims: the floor slot of each.
 
-import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
+import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { MAT } from '@/core/world';
 import { defineRule, slot, type Candidate } from '@/resolve/engine/api';
@@ -91,8 +91,8 @@ export default defineRule<Wild>({
     }
 
     // Boulders at cliff feet, and finds on sand.
-    for (let z = 0; z < SIZE_Z; z++) {
-      for (let x = 0; x < SIZE_X; x++) {
+    for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+      for (let x = SCAN_X0; x < SCAN_X1; x++) {
         const h = t.height[columnIndex(x, z)]!;
         if (h < 1) continue;
         const c = key(x, h, z);
@@ -114,13 +114,13 @@ export default defineRule<Wild>({
     // Reeds and lily pads in sheltered water.
     const claimed = facts.shape.claims;
     const water = shelteredWater(facts);
-    // The sea: water joined to the map's edge. Everything else is a pond.
+    // The sea: water joined to the map's edge (a district's, in one world: the scan box). Everything else is a pond.
     const sea = new Uint8Array(SIZE_X * SIZE_Z);
     const stack: number[] = [];
     const wet = (x: number, z: number): boolean => t.height[columnIndex(x, z)] === 0;
-    for (let z = 0; z < SIZE_Z; z++) {
-      for (let x = 0; x < SIZE_X; x++) {
-        if ((x === 0 || z === 0 || x === SIZE_X - 1 || z === SIZE_Z - 1) && wet(x, z)) {
+    for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+      for (let x = SCAN_X0; x < SCAN_X1; x++) {
+        if ((x === SCAN_X0 || z === SCAN_Z0 || x === SCAN_X1 - 1 || z === SCAN_Z1 - 1) && wet(x, z)) {
           sea[columnIndex(x, z)] = 1;
           stack.push(columnIndex(x, z));
         }
@@ -131,13 +131,13 @@ export default defineRule<Wild>({
       const x = i % SIZE_X, z = (i / SIZE_X) | 0;
       for (const [dx, dz] of DIR4) {
         const nx = x + dx!, nz = z + dz!;
-        if (nx < 0 || nz < 0 || nx >= SIZE_X || nz >= SIZE_Z || !wet(nx, nz) || sea[columnIndex(nx, nz)]) continue;
+        if (!inScan(nx, nz) || !wet(nx, nz) || sea[columnIndex(nx, nz)]) continue;
         sea[columnIndex(nx, nz)] = 1;
         stack.push(columnIndex(nx, nz));
       }
     }
     const wetCells: CellKey[] = [];
-    for (let z = 1; z < SIZE_Z - 1; z++) for (let x = 1; x < SIZE_X - 1; x++) if (wet(x, z) && (!sea[columnIndex(x, z)] || water.has(key(x, 0, z)))) wetCells.push(key(x, 0, z));
+    for (let z = Math.max(1, SCAN_Z0); z < Math.min(SIZE_Z - 1, SCAN_Z1); z++) for (let x = Math.max(1, SCAN_X0); x < Math.min(SIZE_X - 1, SCAN_X1); x++) if (wet(x, z) && (!sea[columnIndex(x, z)] || water.has(key(x, 0, z)))) wetCells.push(key(x, 0, z));
     for (const c of wetCells) {
       const x = keyX(c), z = keyZ(c);
       if (keyY(c) !== 0) continue;

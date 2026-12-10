@@ -24,7 +24,7 @@
 //      to lie a little off; the mooring lines take it the last stretch. A
 //      departure glides on ahead and turns away to another edge.
 
-import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan, MAP_DEFAULT } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
 import { TERRAIN } from '@/style/terrain';
@@ -33,7 +33,13 @@ export type Pt = readonly [number, number];
 
 /** Samples per column of the distance field. */
 const FINE = 2;
-const NX = SIZE_X * FINE + 1, NZ = SIZE_Z * FINE + 1;
+/** The fine grid's size, for the map open now (set by fine()). */
+let NX = 0,
+  NZ = 0;
+const fine = (): void => {
+  NX = SIZE_X * FINE + 1;
+  NZ = SIZE_Z * FINE + 1;
+};
 /** Distances are worked out this far; anything further is "far". */
 const REACH = 6;
 
@@ -78,10 +84,17 @@ export function seaField(blocked: Uint8Array): SeaField {
 }
 
 export function seaFieldUncached(blocked: Uint8Array): SeaField {
+  fine();
+  return SIZE_X > MAP_DEFAULT ? lazySeaField(blocked) : eagerSeaField(blocked);
+}
+
+/** The whole field at once (the island's way; exported for the test that the lazy one matches it). */
+export function eagerSeaField(blocked: Uint8Array): SeaField {
+  fine();
   const dist = new Float32Array(NX * NZ).fill(REACH);
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && blocked[columnIndex(x, z)] === 1;
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       if (!is(x, z)) continue;
       let edge = false;
       for (let dz = -1; dz <= 1 && !edge; dz++) {
@@ -121,6 +134,69 @@ export function seaFieldUncached(blocked: Uint8Array): SeaField {
       const tx = fx - i, tz = fz - j;
       const a = dist[i + j * NX]!, b = dist[i + 1 + j * NX]!, c = dist[i + (j + 1) * NX]!, d = dist[i + 1 + (j + 1) * NX]!;
       // Bilinear reading can overstate the distance a little between samples round a corner: take a bit off.
+      return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz - 0.04;
+    },
+  };
+}
+
+/** Columns a side of the tiles a big map's sea field is worked out in, as ships first ask about them. */
+const TILE = 16;
+
+/**
+ * One world: the same field on a big map, worked out a tile at a time when something first reads it
+ * (a ship plans across the water near its own harbour, not the whole sea). Every sample is the least
+ * distance to any obstacle column, so working it out by tiles gives the very same numbers.
+ */
+export function lazySeaField(blocked: Uint8Array): SeaField {
+  fine();
+  const nx = NX, nz = NZ;
+  const dist = new Float32Array(nx * nz).fill(REACH);
+  const tilesX = Math.ceil(SIZE_X / TILE), tilesZ = Math.ceil(SIZE_Z / TILE);
+  const done = new Uint8Array(tilesX * tilesZ);
+  const x0s = SCAN_X0, z0s = SCAN_Z0, x1s = SCAN_X1, z1s = SCAN_Z1;
+  const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && blocked[columnIndex(x, z)] === 1;
+  const tile = (tx: number, tz: number): void => {
+    if (tx < 0 || tz < 0 || tx >= tilesX || tz >= tilesZ || done[tx + tz * tilesX]) return;
+    done[tx + tz * tilesX] = 1;
+    // The samples this tile owns, and the obstacle columns that can reach them.
+    const si0 = tx * TILE * FINE, si1 = Math.min(nx - 1, (tx + 1) * TILE * FINE - 1 + (tx === tilesX - 1 ? 1 : 0));
+    const sj0 = tz * TILE * FINE, sj1 = Math.min(nz - 1, (tz + 1) * TILE * FINE - 1 + (tz === tilesZ - 1 ? 1 : 0));
+    const cx0 = Math.max(x0s, tx * TILE - REACH - 1), cx1 = Math.min(x1s, (tx + 1) * TILE + REACH + 1);
+    const cz0 = Math.max(z0s, tz * TILE - REACH - 1), cz1 = Math.min(z1s, (tz + 1) * TILE + REACH + 1);
+    for (let z = cz0; z < cz1; z++) {
+      for (let x = cx0; x < cx1; x++) {
+        if (!is(x, z)) continue;
+        let edge = false;
+        for (let dz = -1; dz <= 1 && !edge; dz++) for (let dx = -1; dx <= 1; dx++) if (!is(x + dx, z + dz) && x + dx >= 0 && z + dz >= 0 && x + dx < SIZE_X && z + dz < SIZE_Z) edge = true;
+        const reach = edge ? REACH : 0;
+        const i0 = Math.max(si0, Math.floor((x - reach) * FINE)), i1 = Math.min(si1, Math.ceil((x + 1 + reach) * FINE));
+        const j0 = Math.max(sj0, Math.floor((z - reach) * FINE)), j1 = Math.min(sj1, Math.ceil((z + 1 + reach) * FINE));
+        for (let j = j0; j <= j1; j++) {
+          const pz = j / FINE;
+          const ez = pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0;
+          for (let i = i0; i <= i1; i++) {
+            const px = i / FINE;
+            const ex = px < x ? x - px : px > x + 1 ? px - x - 1 : 0;
+            const d = edge ? Math.hypot(ex, ez) : 0;
+            if (d < dist[i + j * nx]!) dist[i + j * nx] = d;
+          }
+        }
+      }
+    }
+  };
+  const need = (i: number, j: number): void => tile(Math.min(tilesX - 1, Math.floor(i / FINE / TILE)), Math.min(tilesZ - 1, Math.floor(j / FINE / TILE)));
+  return {
+    blocked,
+    dist,
+    at(x, z) {
+      const fx = Math.min(nx - 1.001, Math.max(0, x * FINE)), fz = Math.min(nz - 1.001, Math.max(0, z * FINE));
+      const i = Math.floor(fx), j = Math.floor(fz);
+      need(i, j);
+      need(i + 1, j);
+      need(i, j + 1);
+      need(i + 1, j + 1);
+      const tx = fx - i, tz = fz - j;
+      const a = dist[i + j * nx]!, b = dist[i + 1 + j * nx]!, c = dist[i + (j + 1) * nx]!, d = dist[i + 1 + (j + 1) * nx]!;
       return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz - 0.04;
     },
   };
@@ -254,7 +330,7 @@ export interface Graph {
   prev: Int32Array;
 }
 
-const inMap = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z;
+const inMap = (x: number, z: number): boolean => inScan(x, z);
 
 /** Dijkstra from the column holding `from` over columns where a disc of radius r fits. */
 export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
@@ -361,11 +437,12 @@ export interface EdgePoint {
 export function edgePoints(field: SeaField, inset: number, r: number): EdgePoint[] {
   const out: EdgePoint[] = [];
   const keep = Math.ceil(TERRAIN.slabRadius + r + 1);
-  for (let v = keep; v <= SIZE_X - keep; v += 2) {
-    out.push({ x: v, z: inset, yaw: 0, side: 0 });
-    out.push({ x: SIZE_X - inset, z: v, yaw: -Math.PI / 2, side: 1 });
-    out.push({ x: v, z: SIZE_Z - inset, yaw: Math.PI, side: 2 });
-    out.push({ x: inset, z: v, yaw: Math.PI / 2, side: 3 });
+  // The map's edge, or a district's (src/resolve/districts.ts): the scan box's.
+  for (let v = keep; v <= SCAN_X1 - SCAN_X0 - keep; v += 2) {
+    out.push({ x: SCAN_X0 + v, z: SCAN_Z0 + inset, yaw: 0, side: 0 });
+    out.push({ x: SCAN_X1 - inset, z: SCAN_Z0 + v, yaw: -Math.PI / 2, side: 1 });
+    out.push({ x: SCAN_X0 + v, z: SCAN_Z1 - inset, yaw: Math.PI, side: 2 });
+    out.push({ x: SCAN_X0 + inset, z: SCAN_Z0 + v, yaw: Math.PI / 2, side: 3 });
   }
   return out.filter((p) => field.at(p.x, p.z) >= r + 0.3);
 }
@@ -398,7 +475,9 @@ export const beyond = (h: HullSize): number => h.bow - h.stern + 2.5;
 /** Signed distance from the map's edge (the slab's rounded square): negative inside. The renderer's wall is the same. */
 export function mapEdge(x: number, z: number): number {
   const R = TERRAIN.slabRadius;
-  const qx = Math.abs(x - SIZE_X / 2) - (SIZE_X / 2 - R), qz = Math.abs(z - SIZE_Z / 2) - (SIZE_Z / 2 - R);
+  // The map's edge, or a district's while one is resolved (the scan box).
+  const hx = (SCAN_X1 - SCAN_X0) / 2, hz = (SCAN_Z1 - SCAN_Z0) / 2;
+  const qx = Math.abs(x - SCAN_X0 - hx) - (hx - R), qz = Math.abs(z - SCAN_Z0 - hz) - (hz - R);
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - R;
 }
 

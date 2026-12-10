@@ -73,6 +73,8 @@ import { cannonTarget } from '@/empire/jobs/cannon';
 export interface InterfaceHost {
   view: TownView;
   game: Game;
+  /** One world (docs/empire/requests/oneworld.md): the camera moves as a map, as in Empire (./nav.ts). */
+  mapControls?: boolean;
   /**
    * The town on screen is somebody else's, being looked at (a share link, a Global Village visit): the
    * tutorial hand and the first visit's note keep out of it. Absent: never.
@@ -1541,7 +1543,7 @@ export function createInterface(host: InterfaceHost): Interface {
   // Made with the Empire interface and gone with it: while it is there the pointer is read as a map
   // (./gestures.ts 'map'), and the moves, keys, compass and names are its own. Free build never has one.
   const makeNav = (): Nav | null =>
-    empireUi && view.nav
+    (empireUi || host.mapControls) && view.nav
       ? createNav({
           view,
           canvas,

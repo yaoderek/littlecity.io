@@ -6,12 +6,12 @@
 // keeps clear, and prefers to join existing streets rather than run beside
 // them.
 
-import { columnIndex, type Dir4, inBounds, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import { COLUMNS as N } from '@/core/grid';
+import { columnIndex, type Dir4, inBounds, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, type CellKey } from '@/core/grid';
 import { AUTO } from '@/style/auto';
 import { CLAIM, type Grower } from './grower';
 import { D4 } from './site';
 
-const N = SIZE_X * SIZE_Z;
 
 /** A street lies on the terrain top of this column (or a plaza does). */
 export function onNetwork(g: Grower, x: number, z: number): boolean {

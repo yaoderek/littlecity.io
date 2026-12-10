@@ -25,13 +25,14 @@
 // sockets (L22, L25, L32), `arrival` and `way-out` sockets (L27),
 // `queue-point` sockets (L24).
 
-import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
+import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4, MAP_DEFAULT } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
 import { usableDoors } from '@/resolve/nav';
-import type { DressingPlan, NavDoor, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
+import type { Actor, DressingPlan, NavDoor, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
+import { lifeFocus } from '../focus';
 import { AVOID, PEOPLE, PERSON } from '@/style/people';
 import { DOORS } from '@/style/animation';
 import { createDoors, type DoorTable } from './doors';
@@ -1919,7 +1920,18 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       // Those who can never leave their house (resident/indoors) are kept, at home, and are not counted.
       const wanted = new Map<string, { home: StructureId; index: number; look: number; child: boolean; indoors: boolean }>();
       let walkers = 0;
-      for (const a of dressing.actors) {
+      // One world: the walkers are the residents of the homes nearest the middle of the view (../focus.ts).
+      const focus = SIZE_X > MAP_DEFAULT ? lifeFocus() : null;
+      let residents: readonly Actor[] = dressing.actors;
+      if (focus) {
+        const far = (a: Actor): number => {
+          const s = a.home === undefined ? undefined : shape.structures.get(a.home);
+          const c = s?.cells[0];
+          return c === undefined ? Infinity : Math.hypot(keyX(c) - focus.x, keyZ(c) - focus.z);
+        };
+        residents = dressing.actors.filter((a) => a.type === 'resident').map((a) => [far(a), a] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+      }
+      for (const a of residents) {
         if (a.type !== 'resident' || a.home === undefined) continue;
         if (a.variant !== 'indoors' && walkers++ >= cap) continue;
         const params = (a.params ?? {}) as { index?: number; look?: number };

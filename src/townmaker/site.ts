@@ -2,10 +2,10 @@
 // is and how far, the hill and its top, flat ground, the coast, coves and
 // points. Pure arithmetic over the 48 × 48 height map.
 
+import { COLUMNS as N } from '@/core/grid';
 import { columnIndex, inColumnBounds, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT, type Terrain } from '@/core/world';
 
-const N = SIZE_X * SIZE_Z;
 export const D4: readonly (readonly [number, number])[] = [
   [0, -1],
   [1, 0],

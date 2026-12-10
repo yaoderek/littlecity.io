@@ -1,7 +1,7 @@
 // Courtyards: up to 16 connected empty ground cells fully enclosed by blocks,
 // walls or cliffs (design section 10).
 
-import { keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey } from '@/core/grid';
+import { keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { KINDS } from '@/core/kinds';
 import { FACTS } from '@/style/facts';
 import { defineFact, type Facts } from './api';
@@ -53,8 +53,8 @@ export const courtyards = defineFact<Courtyards>('courtyards', (f) => {
   const byCell = new Map<CellKey, Courtyard>();
   const seen = new Set<CellKey>();
   const max = FACTS.courtyardMax;
-  for (let i = 0; i < 48 * 48; i++) {
-    const start = groundCell(f, i % 48, (i / 48) | 0);
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) {
+    const start = groundCell(f, x, z);
     if (start === NO_CELL || seen.has(start) || !yardCell(f, start)) continue;
     // Flood the whole component (so it is visited once), noting whether it leaks.
     const cells: CellKey[] = [];

@@ -716,7 +716,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       const mid = (ship.hull.stern + ship.hull.bow) / 2;
       const mx = ship.pose.x + Math.sin(ship.pose.yaw) * mid, mz = ship.pose.z + Math.cos(ship.pose.yaw) * mid;
       const cx = Math.floor(mx), cz = Math.floor(mz);
-      const onLand = !!shape && cx >= 0 && cz >= 0 && cx < 48 && cz < 48 && shape.terrain.height[columnIndex(cx, cz)]! > 0;
+      const onLand = !!shape && cx >= 0 && cz >= 0 && cx < SIZE_X && cz < SIZE_Z && shape.terrain.height[columnIndex(cx, cz)]! > 0;
       if (!onLand) {
         // Down in the water with a great splash: it sails on, out to sea from here.
         setPhase(ship, 'stranded');
@@ -730,7 +730,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     // Over on its side on the land, where it came down.
     const mid = (ship.hull.stern + ship.hull.bow) / 2;
     const mx = ship.pose.x + Math.sin(ship.pose.yaw) * mid, mz = ship.pose.z + Math.cos(ship.pose.yaw) * mid;
-    const cx = Math.max(0, Math.min(47, Math.floor(mx))), cz = Math.max(0, Math.min(47, Math.floor(mz)));
+    const cx = Math.max(0, Math.min(SIZE_X - 1, Math.floor(mx))), cz = Math.max(0, Math.min(SIZE_Z - 1, Math.floor(mz)));
     const ground = (shape?.terrain.height[columnIndex(cx, cz)] ?? 0) * CELL_H;
     fly(ship.pose.x, ground + ship.hull.halfBeam * 0.6, ship.pose.z, ship.pose.yaw, 0, 1.2, 1, ship.m);
     body.setCut(false);

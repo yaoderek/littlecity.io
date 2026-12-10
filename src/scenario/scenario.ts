@@ -13,7 +13,7 @@
 // Files are discovered by glob: scenarios/**/*.scenario.ts, default export.
 // The name must be unique and is the stem of the screenshot files.
 
-import { SIZE_X, SIZE_Z } from '@/core/grid';
+import { SIZE_X, SIZE_Z, keyX, keyY, keyZ } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import type { ResolveOptions, Rule } from '@/resolve/engine/api';
 import { allRules } from '@/resolve/engine/discover';
@@ -205,7 +205,7 @@ export function checkScenario(s: Scenario): ResolvedScenario {
 export function frameCamera(world: World): CameraSpec {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y1 = 0;
   const see = (k: number): void => {
-    const x = k & 63, z = (k >> 6) & 63, y = k >> 12;
+    const x = keyX(k), z = keyZ(k), y = keyY(k);
     x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1);
     z0 = Math.min(z0, z); z1 = Math.max(z1, z + 1);
     y1 = Math.max(y1, y + 1);

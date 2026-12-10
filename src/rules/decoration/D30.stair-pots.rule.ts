@@ -35,7 +35,7 @@ export default defineRule<{ cell: CellKey; rot: Dir4; side: number; steps: numbe
       // The prop's +X (side 1) is toward (rot + 3) % 4; side −1 toward (rot + 1) % 4.
       const solidAt = (d: Dir4): boolean => {
         const nb = neighbor(cell, d);
-        return nb !== NO_CELL && (occ.flags[nb]! & (SOLID | TERRAIN)) !== 0 && occ.kindAt(nb) !== 'stairs';
+        return nb !== NO_CELL && (occ.flags[nb - occ.base]! & (SOLID | TERRAIN)) !== 0 && occ.kindAt(nb) !== 'stairs';
       };
       const plus = solidAt(((rot + 3) % 4) as Dir4), minus = solidAt(((rot + 1) % 4) as Dir4);
       if (plus === minus) continue; // open on both sides, or a cutting between two walls

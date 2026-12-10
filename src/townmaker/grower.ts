@@ -306,20 +306,19 @@ export class Grower {
   }
 }
 
-const W1 = SIZE_X + 1;
 
 /** A summed-area table: t[(z + 1) * 49 + (x + 1)] = sum of value over columns ≤ x, ≤ z. */
 function sat<T extends Int32Array | Float64Array>(value: (x: number, z: number) => number, Type: new (n: number) => T): T {
-  const t = new Type(W1 * (SIZE_Z + 1));
+  const t = new Type((SIZE_X + 1) * (SIZE_Z + 1));
   for (let z = 0; z < SIZE_Z; z++) {
     let row = 0;
     for (let x = 0; x < SIZE_X; x++) {
       row += value(x, z);
-      t[(z + 1) * W1 + x + 1] = t[z * W1 + x + 1]! + row;
+      t[(z + 1) * (SIZE_X + 1) + x + 1] = t[z * (SIZE_X + 1) + x + 1]! + row;
     }
   }
   return t;
 }
 function query(t: Int32Array | Float64Array, x0: number, z0: number, x1: number, z1: number): number {
-  return t[(z1 + 1) * W1 + x1 + 1]! - t[z0 * W1 + x1 + 1]! - t[(z1 + 1) * W1 + x0]! + t[z0 * W1 + x0]!;
+  return t[(z1 + 1) * (SIZE_X + 1) + x1 + 1]! - t[z0 * (SIZE_X + 1) + x1 + 1]! - t[(z1 + 1) * (SIZE_X + 1) + x0]! + t[z0 * (SIZE_X + 1) + x0]!;
 }

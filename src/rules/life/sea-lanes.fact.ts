@@ -22,7 +22,7 @@
 //
 // A lane is a closed line either way; boats all sail it the same way round.
 
-import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
 import { defineFact } from '@/resolve/facts/api';
@@ -53,16 +53,23 @@ export interface SeaLane {
 const BEARINGS = 96;
 /** Samples per column of the distance field. */
 const FINE = 2;
-const NX = SIZE_X * FINE + 1, NZ = SIZE_Z * FINE + 1;
+/** The fine grid's size, for the map open now (set by fine()). */
+let NX = 0,
+  NZ = 0;
+const fine = (): void => {
+  NX = SIZE_X * FINE + 1;
+  NZ = SIZE_Z * FINE + 1;
+};
 /** Reading the field between samples can be this far out: the lane keeps that much extra room. */
 const MARGIN = 0.16;
 
 /** How far every half-column grid point is from the nearest obstacle column (capped a little beyond what a lane needs). */
 function distanceField(obstacle: Uint8Array, reach: number): Float32Array {
+  fine();
   const field = new Float32Array(NX * NZ).fill(reach);
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && obstacle[columnIndex(x, z)] === 1;
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       if (!is(x, z)) continue;
       // Only an obstacle with sea beside it can be the nearest one to a point at sea. A column whose
       // eight neighbours are all obstacles (or off the map on that side with obstacles round it) is not.
@@ -100,6 +107,7 @@ function distanceField(obstacle: Uint8Array, reach: number): Float32Array {
 }
 
 function sample(field: Float32Array, x: number, z: number): number {
+  fine();
   const fx = Math.min(NX - 1.001, Math.max(0, x * FINE)), fz = Math.min(NZ - 1.001, Math.max(0, z * FINE));
   const i = Math.floor(fx), j = Math.floor(fz);
   const tx = fx - i, tz = fz - j;
@@ -175,8 +183,8 @@ function laneFrom(kind: 'loop' | 'shuttle', points: [number, number][], width: n
 export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>): SeaLane {
   const obstacle = new Uint8Array(SIZE_X * SIZE_Z);
   let cx = 0, cz = 0, land = 0;
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       if (terrain.height[columnIndex(x, z)]! > 0) {
         obstacle[columnIndex(x, z)] = 1;
         cx += x + 0.5;
@@ -187,8 +195,8 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>)
   }
   for (const cell of kinds.keys()) obstacle[columnIndex(keyX(cell), keyZ(cell))] = 1;
   if (land === 0) {
-    cx = SIZE_X / 2;
-    cz = SIZE_Z / 2;
+    cx = (SCAN_X0 + SCAN_X1) / 2;
+    cz = (SCAN_Z0 + SCAN_Z1) / 2;
   } else {
     cx /= land;
     cz /= land;
@@ -309,8 +317,8 @@ export function obstacleDistance(terrain: Terrain, kinds: ReadonlyMap<CellKey, K
   const blocked = new Set<number>();
   for (const cell of kinds.keys()) blocked.add(columnIndex(keyX(cell), keyZ(cell)));
   let best = Infinity;
-  for (let cz = 0; cz < SIZE_Z; cz++) {
-    for (let cx = 0; cx < SIZE_X; cx++) {
+  for (let cz = SCAN_Z0; cz < SCAN_Z1; cz++) {
+    for (let cx = SCAN_X0; cx < SCAN_X1; cx++) {
       if (terrain.height[columnIndex(cx, cz)] === 0 && !blocked.has(columnIndex(cx, cz))) continue;
       const ex = x < cx ? cx - x : x > cx + 1 ? x - cx - 1 : 0;
       const ez = z < cz ? cz - z : z > cz + 1 ? z - cz - 1 : 0;

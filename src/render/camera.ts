@@ -6,7 +6,7 @@
 // The camera is orthographic. It looks at `target` from the direction given
 // by yaw and pitch; zoom 1 fits the 48-column map in the view's height.
 
-import { CELL_H, SIZE_X, SIZE_Y, SIZE_Z } from '@/core/grid';
+import { CELL_H, MAP_DEFAULT, SIZE_X, SIZE_Y, SIZE_Z, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from './api';
 
@@ -36,7 +36,15 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * diagonal) fits whichever way the view is turned, on any aspect ratio.
  */
 export function zoomMin(aspect: number): number {
-  return clamp(aspect * 0.62, 0.22, 0.7);
+  return clamp(aspect * 0.62, 0.22, 0.7) / mapScale();
+}
+/**
+ * One world: the map's size over the 48 columns zoom is measured against (1 on the island, 5.33 on a
+ * 256 world). Zoom always means "48 columns fit the view's height", so the same zoom shows the same
+ * detail on any map; only the widest view goes further out.
+ */
+export function mapScale(): number {
+  return Math.max(SIZE_X, SIZE_Z) / MAP_DEFAULT;
 }
 
 /**
@@ -121,7 +129,7 @@ export function frameOf(pose: CameraPose, width: number, height: number): Camera
   // From the target toward the camera.
   const back: Vec3 = [cp * sy, sp, cp * cy];
   const target: Vec3 = [pose.target[0], pose.target[1] * CELL_H, pose.target[2]];
-  const halfH = SIZE_Z / 2 / pose.zoom;
+  const halfH = MAP_DEFAULT / 2 / pose.zoom;
   return {
     target,
     right: [cy, 0, -sy],
@@ -213,10 +221,10 @@ export function samePose(a: CameraPose, b: CameraPose): boolean {
 export function columnTops(cells: Iterable<number>): Vec3[] {
   const high = new Map<number, number>();
   for (const c of cells) {
-    const col = c & 0xfff, y = c >> 12;
+    const col = key(keyX(c), 0, keyZ(c)), y = keyY(c);
     if ((high.get(col) ?? -1) < y) high.set(col, y);
   }
-  return [...high].map(([col, y]): Vec3 => [(col & 63) + 0.5, (y + 1) * CELL_H + ROOF, (col >> 6) + 0.5]);
+  return [...high].map(([col, y]): Vec3 => [keyX(col) + 0.5, (y + 1) * CELL_H + ROOF, keyZ(col) + 0.5]);
 }
 /** About the tallest roof over a top storey (a spire), world units. */
 const ROOF = 1.5;
@@ -233,15 +241,15 @@ export function fitTops(pose: CameraPose, tops: readonly Vec3[], width: number, 
   for (const p of tops) hi = Math.max(hi, dot([p[0] - f.target[0], p[1] - f.target[1], p[2] - f.target[2]], f.up));
   if (hi + margin <= f.halfH) return pose;
   const aspect = width / Math.max(1, height);
-  const zoom = Math.max(zoomMin(aspect), SIZE_Z / (hi + margin + f.halfH));
+  const zoom = Math.max(zoomMin(aspect), MAP_DEFAULT / (hi + margin + f.halfH));
   // The middle of the picture moves up the screen to keep the tops in; lifting the target by Δ moves it by Δ cos(pitch).
-  const centre = hi + margin - SIZE_Z / 2 / zoom;
+  const centre = hi + margin - MAP_DEFAULT / 2 / zoom;
   return clampPose({ ...pose, zoom, target: [pose.target[0], pose.target[1] + centre / f.up[1] / CELL_H, pose.target[2]] }, aspect);
 }
 
 /** Screen pixels per world unit (CSS pixels). */
 export function pixelsPerUnit(pose: CameraPose, height: number): number {
-  return (height * pose.zoom) / SIZE_Z;
+  return (height * pose.zoom) / MAP_DEFAULT;
 }
 
 // ── Empire: the camera moved as a map (src/ui/nav.ts) ──────────────────────
@@ -303,9 +311,9 @@ export interface Glide {
  */
 export function glide(from: CameraPose, to: CameraPose, aspect: number): Glide {
   const d = Math.hypot(to.target[0] - from.target[0], to.target[2] - from.target[2]);
-  const halfW = (z: number): number => (SIZE_Z / 2 / z) * Math.max(0.5, aspect);
+  const halfW = (z: number): number => (MAP_DEFAULT / 2 / z) * Math.max(0.5, aspect);
   // Zoom at which both ends fit across the screen, with a margin.
-  const fit = (SIZE_Z / 2) * Math.max(0.5, aspect) / Math.max(1e-6, d * 0.65);
+  const fit = (MAP_DEFAULT / 2) * Math.max(0.5, aspect) / Math.max(1e-6, d * 0.65);
   const l0 = Math.log(from.zoom), l1 = Math.log(to.zoom);
   const dip = Math.max(0, (l0 + l1) / 2 - Math.log(fit));
   const seconds = clamp(0.7 + 0.35 * Math.log2(1 + d / (2 * halfW(Math.max(from.zoom, to.zoom)))), 0.7, 2);

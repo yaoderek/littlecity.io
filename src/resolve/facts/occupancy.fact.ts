@@ -1,7 +1,9 @@
 // Dense per-cell arrays for fast lookups in hot loops (facades, alleys and
-// any rule that scans many cells). Indexed directly by CellKey.
+// any rule that scans many cells). Indexed by CellKey − base: base is 0 and
+// the arrays span every key on the island; in one district of a big world
+// (src/resolve/districts.ts) they span only the keys of its scan box.
 
-import { columnIndex, key, SIZE_X, SIZE_Z, SIZE_Y } from '@/core/grid';
+import { columnIndex, key, KEY_LIMIT, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, SIZE_X, SIZE_Y } from '@/core/grid';
 import { EVERY_KIND, KINDS, type FloorKind, type Kind } from '@/core/kinds';
 import { defineFact } from './api';
 
@@ -20,6 +22,8 @@ export interface Occupancy {
   floor: Uint8Array;
   /** Block structure id per cell, or −1. */
   structure: Int32Array;
+  /** Subtract from a cell key to index the arrays (0 on a map up to 64 wide). */
+  base: number;
   kindAt(cell: number): Kind | undefined;
 }
 
@@ -27,26 +31,31 @@ export const SOLID = 1;
 export const TERRAIN = 2;
 export const BULKY = 4;
 
-const SIZE = SIZE_Y << 12;
 
 export const occupancy = defineFact<Occupancy>('occupancy', (f) => {
-  const kind = new Uint8Array(SIZE);
-  const flags = new Uint8Array(SIZE);
-  const floor = new Uint8Array(SIZE);
-  const structure = new Int32Array(SIZE).fill(-1);
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  // The keys of the scan box: all of them on a map up to 64 wide.
+  const whole = SIZE_X <= 64;
+  const base = whole ? 0 : key(SCAN_X0, 0, SCAN_Z0);
+  const size = whole ? KEY_LIMIT : key(SCAN_X1 - 1, SIZE_Y - 1, SCAN_Z1 - 1) + 1 - base;
+  const kind = new Uint8Array(size);
+  const flags = new Uint8Array(size);
+  const floor = new Uint8Array(size);
+  const structure = new Int32Array(size).fill(-1);
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       const h = f.terrain.height[columnIndex(x, z)]!;
-      for (let y = 0; y < h; y++) flags[key(x, y, z)] = SOLID | TERRAIN;
+      for (let y = 0; y < h; y++) flags[key(x, y, z) - base] = SOLID | TERRAIN;
     }
   }
   const codes = new Map(EVERY_KIND.map((k, i) => [k, i + 1] as const));
   for (const [c, k] of f.kinds) {
-    kind[c] = codes.get(k)!;
+    const i = c - base;
+    if (i < 0 || i >= size) continue;
+    kind[i] = codes.get(k)!;
     const info = KINDS[k];
-    flags[c] = (info.solid ? SOLID : 0) | (info.solid || info.building ? BULKY : 0);
-    structure[c] = f.structureAt.get(c) ?? -1;
+    flags[i] = (info.solid ? SOLID : 0) | (info.solid || info.building ? BULKY : 0);
+    structure[i] = f.structureAt.get(c) ?? -1;
   }
-  for (const [c, k] of f.world.floors) floor[c] = FLOOR_CODES.indexOf(k);
-  return { kind, flags, floor, structure, kindAt: (c) => (c >= 0 && kind[c] ? EVERY_KIND[kind[c]! - 1] : undefined) };
+  for (const [c, k] of f.world.floors) if (c - base >= 0 && c - base < size) floor[c - base] = FLOOR_CODES.indexOf(k);
+  return { kind, flags, floor, structure, base, kindAt: (c) => (c >= 0 && kind[c - base] ? EVERY_KIND[kind[c - base]! - 1] : undefined) };
 });

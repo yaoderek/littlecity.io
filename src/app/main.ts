@@ -47,9 +47,13 @@ import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { createGovernor, deviceLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
-import type { ShapePlan } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
+import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
+import { setLandGate, type LandGate } from '@/world/world';
+import { setLifeFocus } from '@/life/focus';
+import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
@@ -84,9 +88,21 @@ function storage(): Storage | null {
 
 /** A new island: the newest generator (design section 6), unless the URL asks for the first (tests pin it). */
 function freshIsland(seed: number, pinned?: TerrainGen): GameStart {
+  // One world's debug address holds one big map for the page: a new island is the plain game, opened anew.
+  if (oneWorld) {
+    location.href = location.pathname;
+    throw new Error('one world: leaving for a new island');
+  }
   const gen: TerrainGen = pinned ?? (new URLSearchParams(location.search).get('gen') === '1' ? 1 : NEW_ISLAND_GEN);
   const terrain = generateTerrain(seed, gen);
   return { terrain, world: initialWorld(seed, terrain, gen) };
+}
+/** The stress world's towns: the bench scenario built on its own 48 island, N times. */
+async function denseStamps(n: number): Promise<Stamp[]> {
+  const s = (await import('@/scenario/discover')).findScenario('bench-2000');
+  if (!s) return [];
+  const built = withMapSize(MAP_DEFAULT, () => buildScenario(s));
+  return Array.from({ length: n }, () => ({ world: built.world, terrain: built.terrain }));
 }
 /** A saved or shared town: on the island its own generator made (World.terrainGen; absent = 1). */
 const townOf = (world: World): GameStart => ({ world, terrain: terrainOf(world) });
@@ -110,6 +126,12 @@ const seedParam = params.get('seed');
 let scn: Scenario | undefined = scenarioName ? (await import('@/scenario/discover')).findScenario(scenarioName) : undefined;
 if (scenarioName && !scn) console.warn(`no scenario named '${scenarioName}'`);
 const shared = townFromHash(location.hash);
+// One world (docs/empire/requests/oneworld.md), a debug address until Empire moves onto it:
+// ?size=256&seed=5&towns=4 opens a big map of several landmasses with towns grown on `towns` of them.
+// Nothing of it is saved, and the player's own town is never written over.
+const sizeParam = Number(params.get('size'));
+const oneWorldSize = !scenarioName && !shared?.ok && Number.isInteger(sizeParam) && sizeParam > MAP_DEFAULT && sizeParam <= MAP_MAX ? sizeParam : 0;
+let oneWorld: OneWorld | null = null;
 
 // Empire (src/empire/session): only by its address until Derek signs it off. A share link or a scenario wins.
 // The last mode used is remembered (lc:mode); once Empire is signed off it opens next time by itself.
@@ -123,7 +145,7 @@ const rememberMode = (m: 'free' | 'empire'): void => {
   }
 };
 const lastMode = EMPIRE_OPEN && !scn && !shared?.ok && seedParam === null && storage()?.getItem(MODE_KEY) === 'empire';
-const asked = scn || shared?.ok ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
+const asked = scn || shared?.ok || oneWorldSize ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
 /** Empire can be chosen in this page (the address asked for it, or it is signed off). */
 const empireReachable = EMPIRE_OPEN || params.has('empire');
 /** Free build, or an empire being played (`session`). */
@@ -135,7 +157,7 @@ if (boot) rememberMode('empire');
 /** The town on screen, once the game exists (the keeper asks before it does). */
 let gameNow: { readonly world: World; readonly terrain: Terrain } | null = null;
 /** Something of the player's is on the island: more than its starting trees, or reshaped land. */
-const isTown = (w: World): boolean => (w.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(w, gameNow?.world === w ? gameNow.terrain : terrainOf(w));
+const isTown = (w: World): boolean => !oneWorld && (w.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(w, gameNow?.world === w ? gameNow.terrain : terrainOf(w));
 /**
  * In Empire the towns' library is not opened (nor its database made) until the player asks for My towns
  * (opening one leaves Empire), and the keeper's start writes nothing (design 11). Its later writes all
@@ -159,7 +181,7 @@ const keeper = createKeeper({
 });
 keeperQuiet = false;
 
-const saved = scn || seedParam !== null || boot ? null : loadTown(storage());
+const saved = scn || seedParam !== null || boot || oneWorldSize ? null : loadTown(storage());
 /** A shared town opened by someone who has a town of their own: shown, but not saved over theirs until they say so. */
 let visiting = false;
 let start: GameStart;
@@ -168,6 +190,29 @@ if (shared?.ok) {
   start = townOf(shared.world);
   visiting = saved !== null;
   scn = undefined;
+} else if (oneWorldSize) {
+  setMapSize(oneWorldSize);
+  const towns = Math.max(0, Math.min(12, Number(params.get('towns') ?? 4) | 0));
+  // ?dense=N: the 2,118-block bench town on the first N landmasses instead (the stress world).
+  const dense = Math.max(0, Math.min(8, Number(params.get('dense') ?? 0) | 0));
+  const stamps = dense ? await denseStamps(dense) : [];
+  oneWorld = generateOneWorld(seedParam !== null ? Number(seedParam) | 0 : 5, oneWorldSize, towns, stamps);
+  start = { world: oneWorld.world, terrain: oneWorld.terrain };
+  visiting = true;
+  // Locked land: only the first landmass's territory is open; U opens the one under the middle of the view.
+  const gate: LandGate = { of: oneWorld.territories, open: new Set([1]) };
+  setLandGate(gate);
+  window.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'u' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const tg = e.target as HTMLElement | null;
+    if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+    const [x, , z] = view.getCamera().target;
+    const id = gate.of[Math.floor(x) + Math.floor(z) * oneWorldSize] ?? 0;
+    if (id === 0) return;
+    if (gate.open.has(id)) return void ui?.feedback.toast(t('This land is already yours.'));
+    gate.open.add(id);
+    ui?.feedback.toast(t('This land is yours now: build on it.'));
+  });
 } else if (boot) {
   start = boot.start;
 } else if (scn) {
@@ -585,7 +630,9 @@ resize();
 const opening = view.getCamera();
 /** The whole-island view a new island opens on (Escape with nothing open glides back to it). */
 function homeCamera(): CameraPose {
-  const c = opening;
+  // One world: the whole-island view over the first landmass (its 48 square, as an island opens).
+  const land = oneWorld?.lands[0];
+  const c = land ? { ...opening, zoom: 1.6, target: [land.x0 + 24, 1, land.z0 + 24] as [number, number, number] } : opening;
   // A phone held upright: pull back so the island's width fits the screen.
   const home = window.innerWidth < window.innerHeight ? { ...c, zoom: Math.max(0.7, c.zoom * Math.min(1, (window.innerWidth / window.innerHeight) * 1.05)) } : c;
   // A town taller than the old 32 storeys: drawn back and lifted until its tops are in the picture too.
@@ -610,6 +657,8 @@ function withEmpire(host: InterfaceHost): InterfaceHost {
 ui = createInterface(withEmpire({
   view,
   game,
+  // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
+  ...(oneWorld ? { mapControls: true } : {}),
   visiting: () => visiting,
   // Switching between Free build and Empire in the page (design 9.2): only where Empire can be reached.
   ...(empireReachable
@@ -881,6 +930,11 @@ let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
 let last = performance.now();
+/** One world: the plans life last took, and where the view was then. */
+let lastReady: { shape: ShapePlan; dressing: DressingPlan } | null = null;
+let syncedAt: readonly number[] = [0, 0, 0];
+/** [life ms, render ms] of the last frames (tools/oneworld-look.mjs). */
+const costs: [number, number][] = [];
 function frame(now: number): void {
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -919,6 +973,8 @@ function frame(now: number): void {
     busyFrames = BUSY_FRAMES;
     view.setDressing(ready.dressing);
     life.sync(ready);
+    lastReady = ready;
+    if (oneWorld) syncedAt = view.getCamera().target;
     session?.dressed(ready);
     view.drawSeen?.();
     ui?.dressed(ready.dressing, ready.shape);
@@ -946,11 +1002,27 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null;
   // Empire's clock and whoever runs on it (the sea, a job), before life.
   session?.frame(dt, real);
+  // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
+  // once the view has moved on by more than a town's width, they are chosen again (those far off go
+  // home through their doors, those near step out of theirs).
+  if (oneWorld) {
+    const [fx, , fz] = view.getCamera().target;
+    setLifeFocus(fx, fz);
+    if (lastReady && !ready && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
+      syncedAt = [fx, 0, fz];
+      life.sync({ shape: game.shape, dressing: lastReady.dressing });
+    }
+  }
+  const lifeAt = performance.now();
   life.update(dt);
+  const renderAt = performance.now();
   mischief.flush();
   mischief.holdEdits = false;
   ui?.beforeRender();
   render();
+  // The last frames' costs, for the tools (window.__lc.costs): life, and drawing.
+  costs.push([renderAt - lifeAt, performance.now() - renderAt]);
+  if (costs.length > 240) costs.shift();
   spreadWork = view.spreadMs?.() ?? 0;
   // The loading drawing goes when the dressed town is on screen (on Windows the view may still be waiting for its shaders).
   if (ready) loaderDue = true;
@@ -1010,6 +1082,8 @@ window.__lc = {
   get session() {
     return session;
   },
+  /** [life ms, render ms] for each of the last 240 frames. */
+  costs: () => costs.slice(),
   /** The people of the town on screen (src/life/people/crowd.ts), for browser tests. */
   people: () => crowdOf(view.stage),
   /** Free build ⇄ Empire in the page (the interface's switch), for browser tests. */

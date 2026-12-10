@@ -1,6 +1,6 @@
 // Waterfront: where you can stand beside open water.
 
-import { columnIndex, DIR4, key, keyX, keyZ, SIZE_X, SIZE_Y, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
+import { columnIndex, DIR4, key, keyX, keyZ, SIZE_Y, type CellKey, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { defineFact } from './api';
 import { DIRS, openWater, standable } from './lib';
 
@@ -23,8 +23,8 @@ export const waterfront = defineFact<Waterfront>('waterfront', (f) => {
     const wet = DIRS.filter((d) => openWater(f, x + DIR4[d]![0], z + DIR4[d]![1]));
     if (wet.length) sides.set(cell, wet);
   };
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       const h = f.terrain.height[columnIndex(x, z)]!;
       if (h > 0 && h < SIZE_Y) consider(key(x, h, z));
       else if (h === 0 && f.kinds.get(key(x, 0, z)) === 'dock') consider(key(x, 1, z));
