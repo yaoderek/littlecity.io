@@ -61,6 +61,7 @@ import { NIGHTFALL } from '@/life/lights/landfall.system';
 import { DUSK_PEAK } from '@/render/grade';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { startSea, type Sea } from '@/life/lights/sea/start';
+import { startTowns, type Towns } from '@/life/lights/towns/start';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -141,6 +142,8 @@ let litWorld: World | null = null;
 let mistVersion = -1;
 /** The finds' marks last handed to the view with the mist (Finds). */
 let marksKey = '';
+// Towns owner (Stage 3): the unmet towns' smoke the map was last handed.
+let smokeKey = '';
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
 const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now());
 
@@ -364,8 +367,29 @@ function syncJobs(): void {
     hidden: () => hud.hidden === true,
   });
   // ── end Voyage owner ──
+  // ── Towns owner (Stage 3, marked): the survivor towns, their smoke and banners, the trader's boat (src/life/lights/towns) ──
+  const seaNow = sea;
+  towns = startTowns({
+    view,
+    parent: ui.el,
+    plan: boot.plan,
+    height: boot.terrain.height,
+    empire: run.empire,
+    seen: (x, z) => run.field.seen(x, z),
+    landClear: (x, z) => run.landClear(x, z),
+    world: () => game.world,
+    tell: (line) => toast.toast(line),
+    busy: () => hud.hidden === true || jobs?.frame.active != null,
+    announce: (line) => {
+      if (jobs?.frame.active !== 'helm') return false;
+      seaNow.helm.announce(line);
+      return true;
+    },
+  });
+  // ── end Towns owner ──
 }
 let sea: Sea | null = null;
+let towns: Towns | null = null;
 // ── end Jobs owner ──
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
@@ -909,6 +933,8 @@ function frame(now: number): void {
   jobs?.step(dt, real);
   // Voyage owner (Stage 2, marked): the boat sails on real time (the town's clock may be held).
   sea?.frame(Math.min(0.1, real));
+  // Towns owner (Stage 3, marked): the towns met, the trader's boat by the rules' word.
+  towns?.frame(Math.min(0.1, real));
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -919,13 +945,14 @@ function frame(now: number): void {
   }
   // (Finds: the finds' marks go to the map with the mist, and the mist is handed again when they change.)
   const findMarks = ui?.lights?.finds?.marks() ?? null;
-  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey))) {
+  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey))) {
     mistVersion = lightsRun.field.version;
     marksKey = findMarks?.key ?? '';
+    smokeKey = towns?.smokeKey ?? '';
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [] });
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [] });
   }
   if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;
@@ -1006,6 +1033,26 @@ window.__lc = {
   /** Voyage (Stage 2): the boat, the helm (`sea.takeHelm()`), for tests and pictures. */
   get sea() {
     return sea;
+  },
+  /**
+   * Towns (Stage 3): the survivor towns and the trader (src/life/lights/towns/start.ts), until the Interface
+   * owner's cards: `towns.list` (the world's towns), `towns.state()` (the rules' `towns()`), `towns.here()` (her
+   * call), `towns.deal(i)` (does a deal and plays it), `towns.sail(id)` (the helm, her course set for a town's pier).
+   */
+  get towns() {
+    const t = towns, run = lightsRun, plan = lightsBoot?.plan;
+    if (!t || !run || !plan) return null;
+    return {
+      list: plan.towns,
+      state: () => run.empire.towns(),
+      here: () => run.empire.traderHere(),
+      deal: (i: number) => t.deal(i),
+      boat: () => t.show.trader && { state: t.show.trader.boat.state, p: t.show.trader.boat.p, length: t.show.trader.route.length },
+      sail: (id: string) => {
+        const tw = plan.towns.find((x) => x.id === id);
+        return !!tw && !!sea?.sail({ id: tw.id, kind: 'shoal', x: tw.berth.x, z: tw.berth.z, landmass: tw.landmass });
+      },
+    };
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),

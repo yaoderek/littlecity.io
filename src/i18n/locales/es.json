@@ -967,5 +967,8 @@
   "Relighting the beacon takes {gold} gold": "Volver a encender la almenara cuesta {gold} de oro",
   "Let her lie still first": "Primero deja el barco quieto",
   "Repair the boat · {n} blocks": "Reparar el barco · {n} bloques",
-  "Relight · {gold} gold": "Volver a encender · {gold} de oro"
+  "Relight · {gold} gold": "Volver a encender · {gold} de oro",
+  "This is their town.": "Este es su pueblo.",
+  "A town of survivors: {name}": "Un pueblo de supervivientes: {name}",
+  "Trade": "Comerciar"
 }

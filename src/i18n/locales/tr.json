@@ -963,5 +963,8 @@
   "Relighting the beacon takes {gold} gold": "İşaret ateşini yeniden yakmak {gold} altın tutar",
   "Let her lie still first": "Önce tekneyi durdur",
   "Repair the boat · {n} blocks": "Tekneyi onar · {n} blok",
-  "Relight · {gold} gold": "Yeniden yak · {gold} altın"
+  "Relight · {gold} gold": "Yeniden yak · {gold} altın",
+  "This is their town.": "Burası onların kasabası.",
+  "A town of survivors: {name}": "Hayatta kalanların kasabası: {name}",
+  "Trade": "Ticaret"
 }

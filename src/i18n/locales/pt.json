@@ -967,5 +967,8 @@
   "Relighting the beacon takes {gold} gold": "Reacender o farol de fogo custa {gold} de ouro",
   "Let her lie still first": "Primeiro deixe o barco parado",
   "Repair the boat · {n} blocks": "Consertar o barco · {n} blocos",
-  "Relight · {gold} gold": "Reacender · {gold} de ouro"
+  "Relight · {gold} gold": "Reacender · {gold} de ouro",
+  "This is their town.": "Esta é a cidade deles.",
+  "A town of survivors: {name}": "Uma cidade de sobreviventes: {name}",
+  "Trade": "Negociar"
 }

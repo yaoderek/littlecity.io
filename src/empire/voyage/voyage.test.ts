@@ -1,5 +1,7 @@
 // The boat of chapter 3 on one world (CONTRACTS Stage 2): her state, sailing, seeing, reaching, landing,
 // relighting and saving, on the real worlds of seeds 3, 7 and 11 with the Light owner's real field.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';

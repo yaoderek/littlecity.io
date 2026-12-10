@@ -18,13 +18,30 @@
 
 import { CELL_H, key, keyX, keyY, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { hash, rand, randRange } from '@/core/rand';
-import { MAT, type Block, type Terrain } from '@/core/world';
-import type { Good } from '@/empire/lights-api';
-import type { Character } from '@/townmaker/character';
-import { planTown } from '@/townmaker/index';
+import { MAT, type Block, type Edit, type Terrain } from '@/core/world';
 import { initialWorld } from '@/terrain/terrain';
 import { applyEdits } from '@/world/world';
 import { distanceToLand, seaPath, SKIFF_BAND } from './finds';
+
+/** A good a town makes or wants (the rules' `Good`: src/empire/lights-api.ts; the world may not import it). */
+export type Good = 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey';
+/** The town maker's characters (src/townmaker/character.ts). */
+export type Character = 'harbour' | 'marble' | 'castle' | 'market' | 'river' | 'farming' | 'hill' | 'gardens';
+
+/**
+ * The base game's town maker (src/townmaker `planTown`): the edits of a whole town on a 48 island and its
+ * character. The world may not import it (it is a later layer), so it is handed in: `setTownGrower`, done by
+ * src/life/lights/towns/grow.ts (imported by the shell, src/app/lights.ts, and by the tests that make worlds).
+ */
+export type TownGrower = (terrain: Terrain, seed: number) => { edits: readonly Edit[]; character: string };
+let grower: TownGrower | null = null;
+export function setTownGrower(g: TownGrower | null): void {
+  grower = g;
+}
+export function townGrower(): TownGrower {
+  if (!grower) throw new Error('the empire world grows its towns with the town maker: import @/life/lights/towns/grow first');
+  return grower;
+}
 
 /** A town's own light reaches this far from its middle (src/empire/light.ts TOWN_REACH; the test holds them equal). */
 export const TOWN_REACH = 12;
@@ -192,9 +209,10 @@ function growOn(dr: DrawnLand, seed: number): { terrain: Terrain; world: ReturnT
   const was = SIZE_X;
   setMapSize(N);
   try {
-    const plan = planTown(terrain, seed);
+    const plan = townGrower()(terrain, seed);
     const world = applyEdits(initialWorld(seed, terrain, 2), terrain, plan.edits).world;
-    return { terrain, world, ax, az, character: plan.character };
+    const character = (MAKES as Record<string, unknown>)[plan.character] ? (plan.character as Character) : 'market';
+    return { terrain, world, ax, az, character };
   } finally {
     setMapSize(was);
   }

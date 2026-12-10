@@ -1,5 +1,7 @@
 // Chapter 3's finds in the world (design 4, 5, 8; CONTRACTS Stage 2), on 20 seeds: where a player sailing
 // the coast comes upon them, none inside the home light, the beacon within a skiff's reach.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { FIRE_REACH, LAND_SIGHT, BOAT_SIGHT } from '@/empire/light';

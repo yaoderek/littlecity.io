@@ -953,5 +953,8 @@
   "Relighting the beacon takes {gold} gold": "のろしをともし直すには{gold}金貨いる",
   "Let her lie still first": "まず船を止めて",
   "Repair the boat · {n} blocks": "船を直す・{n}ブロック",
-  "Relight · {gold} gold": "ともし直す・{gold}金貨"
+  "Relight · {gold} gold": "ともし直す・{gold}金貨",
+  "This is their town.": "ここは彼らの町です。",
+  "A town of survivors: {name}": "生き残った人々の町：{name}",
+  "Trade": "取引"
 }

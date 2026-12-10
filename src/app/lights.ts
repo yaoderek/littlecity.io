@@ -26,6 +26,8 @@ import { FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type Lig
 import { t } from '@/i18n';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
+// Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { EMPIRE_SIZE, generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
@@ -116,6 +118,9 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     if (ch >= 2) {
       boot.state.empire = { v: 1, seed, chapter: Math.floor(ch), gold: 2000, blocksIn: 60, houseAt: 0, people: 0 };
       boot.fresh = false;
+      // Towns (Stage 3, marked): `&chapter=4` opens it with the boat repaired and the dead beacon relit.
+      const beacon = boot.plan.finds.find((f) => f.kind === 'beacon');
+      if (ch >= 4 && beacon) Object.assign(boot.state.empire as Record<string, unknown>, { boatRepaired: true, seen: ['beacon'], relit: [{ id: beacon.id, x: beacon.x, z: beacon.z }] });
     }
     return boot;
   }

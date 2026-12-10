@@ -953,5 +953,8 @@
   "Relighting the beacon takes {gold} gold": "重新点燃烽火台需要 {gold} 金币",
   "Let her lie still first": "先让船停稳",
   "Repair the boat · {n} blocks": "修好船 · {n} 个方块",
-  "Relight · {gold} gold": "重新点燃 · {gold} 金币"
+  "Relight · {gold} gold": "重新点燃 · {gold} 金币",
+  "This is their town.": "这是他们的小镇。",
+  "A town of survivors: {name}": "幸存者的小镇：{name}",
+  "Trade": "交易"
 }

@@ -953,5 +953,8 @@
   "Relighting the beacon takes {gold} gold": "봉화에 다시 불을 붙이려면 {gold}골드가 필요해요",
   "Let her lie still first": "먼저 배를 멈추세요",
   "Repair the boat · {n} blocks": "배 고치기 · 블록 {n}개",
-  "Relight · {gold} gold": "다시 불 붙이기 · {gold}골드"
+  "Relight · {gold} gold": "다시 불 붙이기 · {gold}골드",
+  "This is their town.": "여기는 그들의 마을이에요.",
+  "A town of survivors: {name}": "생존자들의 마을: {name}",
+  "Trade": "거래"
 }

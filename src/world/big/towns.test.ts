@@ -1,6 +1,8 @@
 // Chapter 4's survivor towns in the world (design 5, 10; CONTRACTS Stage 3), on 20 seeds: each on an island of
 // its own with a whole town grown on it, the first within a skiff's reach, none seen from the home light at the
 // start nor on a find, each with a berth from which a boat sails over open water to the player's cove.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { FIRE_REACH, LAND_SIGHT, TOWN_REACH as LIGHT_TOWN_REACH } from '@/empire/light';
