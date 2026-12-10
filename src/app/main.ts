@@ -61,6 +61,7 @@ import { NIGHTFALL } from '@/life/lights/landfall.system';
 import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 import { setClearLand } from '@/life/lights/shore/clear';
+import { createFlagMoment, type FlagMoment } from '@/ui/lights/flag-moment';
 import { DUSK_PEAK } from '@/render/grade';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
@@ -320,6 +321,8 @@ function followSky(e: { readonly night: number }): void {
 // felled trees) live as long as the empire on one world: made once there is an interface to put them in
 // (src/app/lights.ts, startLightsJobs), stepped once a frame (the frame loop below).
 let jobs: EmpireJobs | null = null;
+/** Shore (Round A): the flag's moment (src/ui/lights/flag-moment.ts). */
+let flagMoment: FlagMoment | null = null;
 function syncJobs(): void {
   if (jobs || !lightsBoot || !lightsRun || !ui) return;
   // The real Empire pays; the jobs' own state (felled trees regrowing) is kept beside it in what is saved
@@ -883,6 +886,12 @@ function frame(now: number): void {
   // Empire's clock, before life.
   lightsRun?.frame(real);
   if (lightsRun) followSky(lightsRun.empire);
+  // Shore (Round A, mend 11, marked): the flag's moment: the view eases to it once, the interface put away while it runs up.
+  if (lightsRun && ui && view.nav && !flagMoment) {
+    const nav = view.nav;
+    flagMoment = createFlagMoment({ stage: view.stage, getCamera: () => view.getCamera(), aim: (p) => nav.aim(p), hud: ui.hud, blocks: () => game.world.blocks.keys() });
+  }
+  flagMoment?.frame();
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
