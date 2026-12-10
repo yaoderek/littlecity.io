@@ -37,10 +37,11 @@ import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
 import { chainsScene, CHAINS_SCENE } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
+import { BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Battle (Stage 5a): the fleet, the sea fight, the landing, the relight
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | ShipSceneId;
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | ShipSceneId | BattleSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -64,6 +65,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a staffed producer, so both her deals can be done.' },
   { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
+  ...BATTLE_SCENES, // Battle (Stage 5a): ./ready/battle.ts
 ];
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
@@ -739,6 +741,16 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     case 'launch':
     case 'route': {
       const made = shipScene(id, st, state);
+      look = made.look;
+      shipClock = made.clock;
+      break;
+    }
+    // Battle (Stage 5a, marked): the fleet, the sea fight, the landing, the relight (./ready/battle.ts).
+    case 'fleet':
+    case 'seafight':
+    case 'landing':
+    case 'relight': {
+      const made = battleScene(id, st, state);
       look = made.look;
       shipClock = made.clock;
       break;

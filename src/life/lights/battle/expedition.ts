@@ -114,12 +114,12 @@ export class Expedition {
     } else this.events.push({ type: 'sailed', seconds: this.voyage });
   }
 
-  /** "Sail on": the voyage passes at once, to just short of their ships coming out. */
-  sailOn(): boolean {
+  /** "Sail on": the voyage passes at once, to just short of their ships coming out (`short` columns short). */
+  sailOn(short = 3): boolean {
     if (this.phase !== 'sail' || this.sea.begun) return false;
     const f = this.sea.flagship;
     if (!f) return false;
-    this.place(sailOn({ x: f.boat.x, z: f.boat.z }, this.sea.course, this.fort.harbour, SEA.sighted, 3));
+    this.place(sailOn({ x: f.boat.x, z: f.boat.z }, this.sea.course, this.fort.harbour, SEA.sighted, short));
     this.t = Math.max(this.t, 3);
     return true;
   }

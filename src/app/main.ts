@@ -66,6 +66,9 @@ import { startSea, type Sea } from '@/life/lights/sea/start';
 import { startTowns, type Towns } from '@/life/lights/towns/start';
 // Ships owner (Stage 4, marked): the shipyards, their card and the player's ships.
 import { startShips, type Ships } from '@/life/lights/ships/start';
+// Battle (Stage 5a, marked): the fleet at sea, the sea fight, the landing, the flagship's helm.
+import { startBattle, type Battle } from '@/life/lights/battle/start';
+import { battleHandle } from '@/life/lights/battle/dev';
 import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
 import { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
 import { seenOnScreen } from '@/life/lights/sea/eye';
@@ -456,8 +459,26 @@ function syncJobs(): void {
     },
   });
   // ── end Ships owner ──
+  // ── Battle (Stage 5a, marked): the fleet sails, the sea fight at the flagship's helm, the landing (src/life/lights/battle) ──
+  battle = startBattle({
+    view,
+    parent: ui.el,
+    plan: boot.plan,
+    height: boot.terrain.height,
+    empire: run.empire,
+    jobs,
+    world: () => game.world,
+    wind: (x, z) => signals.wind(x, z),
+    addGreat: (l) => run.addGreat(l),
+    tell: (line) => toast.toast(line),
+    hidden: () => hud.hidden === true,
+    state: boot.state,
+  });
+  // ── end Battle ──
 }
 let sea: Sea | null = null;
+// Battle (Stage 5a, marked).
+let battle: Battle | null = null;
 let towns: Towns | null = null;
 // Ships owner (Stage 4, marked).
 let ships: Ships | null = null;
@@ -1069,6 +1090,8 @@ function frame(now: number): void {
   // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
   ships?.frame(Math.min(0.1, real));
   shipyardUi?.frame(ships?.onMap ?? false);
+  // Battle (Stage 5a, marked): the expedition and the home waters' fight on real time.
+  battle?.frame(Math.min(0.1, real));
   defence?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
@@ -1204,6 +1227,10 @@ window.__lc = {
   /** Ships (Stage 4): the yards' orders and the ships afloat (src/life/lights/ships/start.ts), and the shipyard's card. */
   get ships() {
     return ships && { ships, card: shipyardUi };
+  },
+  /** Battle (Stage 5a): start each phase until the Interface owner's card has "Send the fleet" (src/life/lights/battle/dev.ts). */
+  get battle() {
+    return battle && lightsRun ? battleHandle(battle, lightsRun.empire, view) : null;
   },
   get towns() {
     const t = towns, run = lightsRun, plan = lightsBoot?.plan;

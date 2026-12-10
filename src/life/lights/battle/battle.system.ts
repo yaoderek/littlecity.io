@@ -490,9 +490,10 @@ function drawAshore(st: State, show: BattleShow, land: LandFight, dt: number): v
       continue;
     }
     fig.setVisible(f.doing !== 'in');
-    const pose = f.doing === 'boat' || f.doing === 'down' ? 'sit' : f.doing === 'march' || f.doing === 'back' ? 'walk' : f.doing === 'climb' ? 'walk' : f.side === 'ours' && land.phase === 'gate' && f === land.fighters[1] ? 'hammer' : land.phase === 'relight' || land.phase === 'lit' ? 'cheer' : 'stand';
+    const up = f.doing !== 'climb' ? 0 : land.phase === 'climb' ? Math.min(1, land.t / LAND.climb) : land.phase === 'relight' || land.phase === 'lit' ? 1 : 0;
+    const pose = f.doing === 'boat' || f.doing === 'down' ? 'sit' : f.doing === 'march' || f.doing === 'back' ? 'walk' : f.doing === 'climb' ? (up < 1 ? 'walk' : land.phase === 'lit' ? 'cheer' : 'stand') : f.side === 'ours' && land.phase === 'gate' && f === land.fighters[1] ? 'hammer' : land.phase === 'relight' || land.phase === 'lit' ? 'cheer' : 'stand';
     let yy = y;
-    if (f.doing === 'climb') yy = y + Math.min(1, land.t / LAND.climb) * (BEACON.bowl - 0.4);
+    if (f.doing === 'climb') yy = y + up * (BEACON.bowl - 0.4);
     if (fig instanceof Trooper) fig.draw({ x: f.x, y: yy, z: f.z, heading, pose, phase: f.t * 1.4 }, f.banner && f.doing !== 'down' ? { tool: null, banner: colour } : { tool: f.doing === 'down' ? null : 'pike', tilt: land.phase === 'storm' && f.doing === 'march' ? 1.2 : 0 });
     else fig.pose(f.x, yy, f.z, heading, pose, f.t * 1.4, { gear: f.doing !== 'down', grow: false });
     // The beaten: a few stars round the head for a while.

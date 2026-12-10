@@ -162,6 +162,41 @@ export class LandFight {
     this.events.push({ type: 'gate-open', x: this.fort.gate.x, z: this.fort.gate.z });
   }
 
+  /**
+   * Laid out as it stands at a later moment (a prepared scene): `relight`, the gate open, the garrison sitting
+   * beaten about it, the squads before the gate, the banner-bearer up at the dark beacon.
+   */
+  prepare(phase: 'relight'): void {
+    const g = this.fort.gate;
+    this.gateOpen = true;
+    this.broken = 1;
+    let i = 0, k = 0;
+    for (const f of this.fighters) {
+      if (f.side === 'theirs') {
+        const a = (k++ / 8) * Math.PI * 2;
+        f.x = g.x - this.out.x * 1.2 + Math.cos(a) * 1.6;
+        f.z = g.z - this.out.z * 1.2 + Math.sin(a) * 1.6;
+        f.doing = 'down';
+        f.t = 10;
+      } else {
+        const p = this.inColumn(i++, g.x + this.out.x * 1.6, g.z + this.out.z * 1.6);
+        f.x = p.x;
+        f.z = p.z;
+        f.heading = headingOf(-this.out.x, -this.out.z);
+        f.doing = 'stand';
+      }
+    }
+    this.extra.theirs = 0;
+    const bearer = this.fighters.find((f) => f.side === 'ours' && f.banner);
+    if (bearer) {
+      bearer.x = this.fort.beacon.x + this.out.x * 0.6;
+      bearer.z = this.fort.beacon.z + this.out.z * 0.6;
+      bearer.doing = 'climb';
+    }
+    this.phase = phase;
+    this.t = LAND.climb;
+  }
+
   /** "Relight": the soldier at the beacon lights it. */
   relight(): boolean {
     if (this.phase !== 'relight') return false;
