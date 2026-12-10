@@ -307,6 +307,27 @@ export function tapRipe(stage: LifeStage, key: string): boolean {
 }
 const ripeCell = new Map<number, CellKey>();
 
+/**
+ * The town's own gatherer (Round A, Show them once: work/apprentice.system.ts) has reached a ripe bubble
+ * and picked it: popped, and gathered by herself (`gather(key, 'auto')`: the pay rises where it grows; no
+ * hands are called, she carries it). False if it is no longer ripe.
+ */
+export function pickRipe(stage: LifeStage, key: string): boolean {
+  const st = states.get(stage);
+  const e = st?.empire;
+  if (!st || !e) return false;
+  const r = st.list.find((q) => q.key === key);
+  if (!r) return false;
+  const b = bubbleAt(st.shape, r);
+  fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.4 + t, 0.4 + t, 0.4 + t, out), { smooth: true });
+  const g = e.gather(key, 'auto');
+  if (!g) return false;
+  st.list = st.list.filter((q) => q.key !== key);
+  st.drawnAt.delete(key);
+  st.again = 0;
+  return true;
+}
+
 function step(st: State, dt: number): void {
   const e = st.empire!;
   const board = raidsOf(st.stage).board;
