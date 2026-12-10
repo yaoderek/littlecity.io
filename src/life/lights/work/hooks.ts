@@ -19,6 +19,7 @@ import type { CellKey } from '@/core/grid';
 export interface StepLike {
   readonly cell: CellKey;
   readonly door: { readonly structure: number } | null;
+  readonly tag?: string;
 }
 
 export interface ShutHooks {
@@ -70,3 +71,6 @@ export function setMillsStill(stage: object, still: ((structure: number) => bool
 export function millStill(stage: object, structure: number): boolean {
   return mills.get(stage)?.(structure) ?? false;
 }
+
+/** A switch for measuring (the look scripts' cost run): with `off` true the work's own systems draw nothing and walk nobody. */
+export const workSwitch = { off: false };

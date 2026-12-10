@@ -126,3 +126,4 @@ test('a bubble gathered by itself (a barn, the taught gatherer) pops where it hu
   expect(on().bubbles).toEqual([]);
   expect(on().popped).toBe(1);
 });
+

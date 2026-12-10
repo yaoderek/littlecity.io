@@ -34,10 +34,11 @@ import { TIME } from '@/style/time';
 import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
+import { chainsScene, CHAINS_SCENE } from './ready/work';
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader';
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains';
 
 export interface Scene {
   id: SceneId;
@@ -55,6 +56,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'flag', name: 'The flag goes up', sees: 'The same town; the home flag is planted on the plaza and the town gathers to raise it.' },
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
   { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
+  CHAINS_SCENE,
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
   { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a staffed producer, so both her deals can be done.' },
   { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
@@ -62,8 +64,8 @@ export const SCENES: readonly Scene[] = [
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
 
-type PieceKind = 'house' | 'plaza' | 'garden' | 'path' | 'stall' | 'fountain' | 'windmill' | 'tree' | 'dock' | 'flag';
-interface Piece {
+export type PieceKind = 'house' | 'plaza' | 'garden' | 'path' | 'stall' | 'fountain' | 'windmill' | 'tree' | 'dock' | 'flag';
+export interface Piece {
   id: string;
   kind: PieceKind;
   /** Columns (seed 7's, absolute). */
@@ -221,7 +223,7 @@ interface Plans {
   dressing: DressingPlan;
 }
 
-class Stage {
+export class Stage {
   readonly g: EmpireWorld;
   readonly seed: number;
   readonly fire: { x: number; z: number };
@@ -268,7 +270,7 @@ class Stage {
     this.look();
   }
 
-  private fresh(snapshot: unknown): Empire {
+  fresh(snapshot: unknown): Empire {
     const e = createEmpire(this.seed, snapshot, this.clock);
     e.setFire(this.fire.x, this.fire.z);
     e.setFinds(this.g.plan.finds);
@@ -422,14 +424,14 @@ export interface Ready {
 export const TOWN_OPENS = 3 * 480 + 232;
 
 /** The first night: one house, played to the moment the night falls (the spars are offered from then). */
-function night(st: Stage): void {
+export function night(st: Stage): void {
   st.build(TOWN.filter((p) => p.phase === 'first'));
   st.look();
   st.tickTo(FIRST_DARK + 1);
 }
 
 /** Chapter 2's town, up to the moment it opens. */
-function town(st: Stage): { last: string | null } {
+export function town(st: Stage): { last: string | null } {
   night(st);
   // The first night: a spar on the fire every 20 s, all five; dawn passes, chapter 2.
   for (const at of [95, 115, 135, 155, 175]) {
@@ -701,6 +703,11 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
         const berth = berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
         look = { x: berth.x, z: berth.z, zoom: 2.4, on: 'boat' };
       }
+      break;
+    }
+    case 'chains': {
+      const r = chainsScene(st, night);
+      look = r.look;
       break;
     }
     case 'trader': {
