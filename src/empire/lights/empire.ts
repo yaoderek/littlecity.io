@@ -10,11 +10,12 @@ import { phrase } from '@/core/phrase';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import type { LightMask } from '../light';
-import { SPECIAL_PIECES, WANTS, type ChainLink, type Empire, type EmpireEvents, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, type ChainLink, type Empire, type EmpireEvents, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { entryAt, newlyMade, playerContents, prizeOf, suggest } from './discover';
 import { findProducers, homesOf, type Found } from './gold';
+import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
 import {
   BARN_REACH,
   BLOCK_PRICE,
@@ -32,6 +33,7 @@ import {
   COIN_SUMS,
   FIRST_NIGHT,
   FIRST_SETTLERS,
+  FOODS,
   HAPPY_TO_ARRIVE,
   JOB,
   MAX_TICK,
@@ -191,14 +193,14 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let allLinks: Link[] = [];
   let links: ChainLink[] = [];
   let rate = 0;
-  const happiness = START_HAPPINESS;
-  const wants: Record<Want, number | null> = { food: null, green: null, fun: null, pride: null, safety: null };
+  let happiness = START_HAPPINESS;
+  let wants: Record<Want, number | null> = { food: null, green: null, fun: null, pride: null, safety: null };
+  let counts: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0 };
   // Time: `play` counts only by its differences; the first tick of a session anchors it.
   let lastPlay: number | null = null;
 
   function restaff(): void {
     const workers = Math.ceil(s.people / PEOPLE_PER_WORKER);
-    const f = happinessFactor(happiness);
     const staffed = new Set<string>();
     for (let i = 0; i < found.length && i < workers; i++) staffed.add(found[i]!.key);
     const at = new Map<string, CellKey>(found.map((p) => [p.key, p.at]));
@@ -214,8 +216,16 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const worth = CHAIN_UNIT * GOOD_VALUE[l.good] * l.share * fed;
       if (worth <= 0) continue;
       bonus.set(l.to, (bonus.get(l.to) ?? 0) + worth);
-      links.push({ from: l.from, to: l.to, fromAt: at.get(l.from)!, toAt: at.get(l.to)!, good: l.good, steps: l.steps, share: l.share, rate: worth * f });
+      links.push({ from: l.from, to: l.to, fromAt: at.get(l.from)!, toAt: at.get(l.to)!, good: l.good, steps: l.steps, share: l.share, rate: worth });
     }
+    // The wants, now that what reaches where is known; then happiness multiplies every producer.
+    const foods = new Set<string>();
+    for (const l of links) if ((FOODS as readonly string[]).includes(l.good)) foods.add(l.good);
+    const market = found.some((p) => staffed.has(p.key) && (p.kind === 'stall' || p.kind === 'inn'));
+    wants = wantsOf(counts, s.people, foods.size + (market ? 1 : 0), s.raided);
+    happiness = happinessOf(wants, START_HAPPINESS);
+    const f = happinessFactor(happiness);
+    for (const l of links) l.rate *= f;
     rate = 0;
     list = found.map((p) => {
       const on = staffed.has(p.key);
@@ -349,6 +359,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     spent = now;
     world = w;
     const ruined = ruinedStructures(shape);
+    counts = countWants(shape, mask, ruined);
     found = findProducers(shape, dressing, mask, ruined);
     allLinks = findLinks(found, dressing?.nav ?? null);
     if (dressing) {
@@ -409,7 +420,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     if (s.played >= s.nextBoat && s.people < homes && (s.people < FIRST_SETTLERS || happiness >= HAPPY_TO_ARRIVE)) {
       const n = Math.min(BOAT_MAX, homes - s.people);
       s.people += n;
-      s.nextBoat = s.played + BOAT_EVERY;
+      // Happiness sets how fast they come (design 7.4): as much faster as it multiplies the town's work.
+      s.nextBoat = s.played + BOAT_EVERY / happinessFactor(happiness);
       restaff();
       emit('settlers', { n });
       changed = true;
@@ -474,12 +486,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return wants;
     },
     get lowestWant() {
-      let low: Want | null = null;
-      for (const w of WANTS) {
-        const v = wants[w];
-        if (v !== null && (low === null || v < wants[low]!)) low = w;
-      }
-      return low;
+      return lowestOf(wants);
     },
     get chapter() {
       return s.chapter;
@@ -561,7 +568,10 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return { gold: 0, blocks: 0 };
     },
     setRaided() {
+      if (s.raided) return;
       s.raided = true;
+      restaff();
+      emit('changed', null);
     },
     see,
     tick,

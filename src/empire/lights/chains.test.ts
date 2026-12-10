@@ -115,7 +115,7 @@ describe('chains', () => {
       const e = createEmpire(1, null, 0);
       played((b) => {
         build(b);
-        b.house(30, 30, { w: 4, d: 2 }).house(36, 30, { w: 4, d: 2 }); // 8 people: 3 workers
+        b.house(30, 30, { w: 4, d: 2 }); // 4 people: 2 workers, and too few to feel a want
       }, e);
       play(e, 90);
       return e.rate;
@@ -130,7 +130,7 @@ describe('chains', () => {
     const e = createEmpire(1, null, 0);
     played((b) => {
       orchardAndShop(15)(b);
-      b.house(30, 30, { w: 4, d: 2 }).house(36, 30, { w: 4, d: 2 });
+      b.house(30, 30, { w: 4, d: 2 });
     }, e);
     play(e, 90);
     const l = e.links().find((x) => x.good === 'apples')!;

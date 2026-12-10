@@ -108,6 +108,17 @@ export const BOAT_MAX = 3;
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
 
+/** Wants (design 7.4) begin to count at these many people (safety: from the first raid). */
+export const WANT_FROM = { food: 6, green: 12, fun: 20, pride: 30 } as const;
+/** Green counts near homes: within this many columns of a house. */
+export const GREEN_NEAR = 6;
+/** Green things (a tree, a garden square, two squares of park) wanted per 20 people: a row of trees and a garden. */
+export const GREEN_PER_20 = 8;
+/** Wall squares that guard as much as one cannon. */
+export const WALL_SQUARES_PER_GUARD = 10;
+/** Goods that are food (for the food want). */
+export const FOODS = ['loaves', 'fish', 'apples', 'honey', 'herbs'] as const;
+
 /** Chapter 1's first night lasts this many seconds of play after the first house stands (design 4). */
 export const FIRST_NIGHT = 45;
 
