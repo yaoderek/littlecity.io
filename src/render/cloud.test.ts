@@ -1,0 +1,53 @@
+import { describe, expect, test } from 'vitest';
+import { partPhases } from '@/life/signals';
+import { CLOUD, cloudAt } from './cloud';
+
+const at = (part: 'day' | 'dusk' | 'night' | 'dawn', within: number): { part: typeof part; phase: number } => {
+  const s = partPhases()[part];
+  return { part, phase: s.start + (s.end - s.start) * within };
+};
+const cast = (c: readonly number[]): number => Math.max(c[0]!, c[1]!, c[2]!) - Math.min(c[0]!, c[1]!, c[2]!);
+const light = (c: readonly number[]): number => (c[0]! + c[1]! + c[2]!) / 3;
+
+describe('the cloud\'s colours through the day (Derek: cosy, "MORE cast", never grey)', () => {
+  test('by day: warm tops (red above blue), cool undersides (blue above red), both light', () => {
+    const c = cloudAt(at('day', 0.4));
+    expect(c.lit[0]).toBeGreaterThan(c.lit[2]);
+    expect(c.shade[2]).toBeGreaterThan(c.shade[0]);
+    expect(light(c.lit)).toBeGreaterThan(0.9);
+    expect(light(c.shade)).toBeGreaterThan(0.8);
+  });
+
+  test('never a neutral grey at any time of day', () => {
+    for (const part of ['day', 'dusk', 'night', 'dawn'] as const) {
+      for (const w of [0, 0.3, 0.6, 0.95]) {
+        const c = cloudAt(at(part, w));
+        expect(cast(c.lit) + cast(c.shade)).toBeGreaterThan(0.08);
+      }
+    }
+  });
+
+  test('night is a blue-violet, dark but not a void; dusk takes gold and pink; dawn rose', () => {
+    const n = cloudAt(at('night', 0.5));
+    expect(n.lit[2]).toBeGreaterThan(n.lit[0] + 0.15);
+    expect(light(n.shade)).toBeGreaterThan(0.2);
+    const d = cloudAt(at('dusk', 0.42));
+    expect(d.lit[0]).toBeGreaterThan(d.lit[2] + 0.2);
+    const r = cloudAt(at('dawn', 0.6));
+    expect(r.lit[0]).toBeGreaterThan(r.lit[2]);
+  });
+
+  test('it eases between the times of day (no jump at a part\'s edge)', () => {
+    const endDay = cloudAt(at('day', 0.9999)), startDusk = cloudAt(at('dusk', 0));
+    for (let i = 0; i < 3; i++) expect(Math.abs(endDay.lit[i]! - startDusk.lit[i]!)).toBeLessThan(0.01);
+    const endNight = cloudAt(at('night', 0.9999)), startDawn = cloudAt(at('dawn', 0));
+    for (let i = 0; i < 3; i++) expect(Math.abs(endNight.lit[i]! - startDawn.lit[i]!)).toBeLessThan(0.01);
+  });
+
+  test('snow whitens and cools the day\'s cloud; only a storm greys it', () => {
+    const plain = cloudAt(at('day', 0.4)), snow = cloudAt(at('day', 0.4), 1), storm = cloudAt(at('day', 0.4), 0, 1);
+    expect(snow.lit[2]).toBeGreaterThan(plain.lit[2]);
+    expect(light(storm.lit)).toBeLessThan(light(plain.lit) - 0.12);
+    expect(CLOUD.day.lit).not.toEqual(CLOUD.night.lit);
+  });
+});

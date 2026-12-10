@@ -1,5 +1,15 @@
 # Look — running note
 
+## Warm cloud, not grey (`fdf4dcf3`, 2026-12-09)
+
+Derek: the grey "was kind of aggressive and scary ... I wanted MORE cast"; reference Sky. `render/cloud.ts cloudAt`
+gives the cloud's lit, shade and rim colours for the time of day (eased where the page's grade eases), whitened
+by snow, greyed only by a storm (rain × cover); the view sets `uCloudLit/uCloudShade/uCloudRim` each frame;
+`MIST_GLSL mistTone(mott)` replaces `mistGrey`. Day #fbf1e3 / #d8d6ea, dusk #f6d0aa / #c7a2bb, night #58609a /
+#343a6e, dawn #f6dad2 / #c6bfdc. `VEIL_DAY` 0.30. Unexplored hints its land as ±4% of the cloud's own tone. The
+banks (`mistRound`, `mistBillow`) and their tests unchanged. Pictures `.context/map2/warm-a`, `warm-b` (beside
+`grey-a`). 16.7 ms median at the landing and the helm; Free build 25 pictures identical; nav-check map 7 of 7.
+
 ## Explored ground and the grey, cloudy mist (branch `lights/1-map`, 2026-12-09, after the Stage 3 join)
 
 Commits `b7327b6c` "Look: explored land and sea show through" and `61fce637` "Look: true grey mist, banks of
