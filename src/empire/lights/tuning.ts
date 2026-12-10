@@ -73,6 +73,7 @@ export const RATE: Record<ProducerKind, number> = {
   theatre: 0.12,
   quay: 0.36,
   port: 0.72,
+  fisher: 0, // a rock fisher earns through the stall it feeds (fish, +0.12/s: FISHER_LINK), not by itself
   route: 0.5, // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
 };
 

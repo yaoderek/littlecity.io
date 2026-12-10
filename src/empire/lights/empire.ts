@@ -9,7 +9,7 @@ import { rand } from '@/core/rand';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
-import { BEACON_REACH, type Light, type LightMask } from '../light';
+import { BEACON_REACH, FIRE_REACH, type Light, type LightMask } from '../light';
 import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EmpireEvents, type Find, type Gathering, type Power, type Town, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
@@ -953,6 +953,22 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       emit('changed', null);
       return true;
     },
+    // ── Round A (stubs: the rules behind them follow) ──
+    get fire() {
+      return { level: 0, reach: FIRE_REACH, price: null };
+    },
+    feedFire: () => null,
+    get glow() {
+      return 1;
+    },
+    get spars() {
+      return 0;
+    },
+    feedSpar: () => null,
+    feedBlock: () => false,
+    apprentices: () => [],
+    bigDays: () => [],
+    stumps: () => [],
     // ── Stage 3 ──
     setTowns(list_) {
       townList = [...list_];
