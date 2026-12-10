@@ -227,15 +227,17 @@ export interface NavNode {
   entry?: Dir4;
 }
 
-export type NavVia = 'walk' | 'stairs' | 'steps' | 'gate' | 'interior';
+export type NavVia = 'walk' | 'stairs' | 'steps' | 'gate' | 'interior' | 'hop' | 'ladder';
 
 export interface NavLink {
-  /** Indices into NavGraph.nodes. Links are two-way. For 'stairs' and 'steps', `a` is the lower end. */
+  /** Indices into NavGraph.nodes. Links are two-way. For 'stairs', 'steps', 'hop' and 'ladder', `a` is the lower end. */
   a: number;
   b: number;
   /**
    * 'walk' side by side; 'stairs' from a stairs cell to the cell at its
-   * head; 'steps' carved terrain steps (J17); 'gate' through a fence gate
+   * head; 'steps' carved terrain steps (J17); 'hop' a one-level step in the
+   * bare ground, hopped; 'ladder' a step of two or more levels, climbed on a
+   * ladder put up against the face; 'gate' through a fence gate
    * or wall opening (J20); 'interior' through a building between two of
    * its doors or its roof hatch (the person is hidden for `seconds`).
    */

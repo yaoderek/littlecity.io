@@ -10,6 +10,7 @@ import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TerrainBuilder, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
 import type { Terrain } from '@/core/world';
+import { NAV } from '@/style/people';
 import { connected, otherEnd, usableDoors } from './nav';
 import type { NavGraph, NavLink, ShapePlan } from './plan';
 
@@ -258,16 +259,25 @@ describe('going up', () => {
     expect(cut.nav.partFloors[cut.nav.part[door.node]!]).toBe(0);
   });
 
-  test('a one-level step in the ground is crossed only where a path carved steps (J17)', () => {
+  test('a one-level step in the ground is carved steps where a path has them (J17), else a dear hop', () => {
     const terrain = hill((t) => t.rect(20, 4, 43, 43, 2));
     const bare = town(() => {}, terrain);
-    expect(bare.link(bare.at(19, 1, 20), bare.at(20, 2, 20))).toBeUndefined();
-    expect(connected(bare.nav, bare.at(19, 1, 20), bare.at(20, 2, 20))).toBe(false);
+    expect(bare.link(bare.at(19, 1, 20), bare.at(20, 2, 20))).toMatchObject({ via: 'hop', a: bare.at(19, 1, 20), cost: NAV.hop });
+    expect(connected(bare.nav, bare.at(19, 1, 20), bare.at(20, 2, 20))).toBe(true);
     const carved = town((b) => b.path(17, 20, 23, 20), terrain);
     const low = carved.at(19, 1, 20), high = carved.at(20, 2, 20);
     expect(carved.link(low, high)).toMatchObject({ via: 'steps', a: low, b: high });
-    expect(carved.link(carved.at(19, 1, 21), carved.at(20, 2, 21))).toBeUndefined();
+    expect(carved.link(carved.at(19, 1, 21), carved.at(20, 2, 21))).toMatchObject({ via: 'hop' });
     expect(connected(carved.nav, carved.at(10, 1, 10), carved.at(30, 2, 30))).toBe(true);
+  });
+
+  test('a face of two to NAV.ladderMax levels is a ladder (dearer by the level); a higher one is no way at all', () => {
+    const terrain = hill((t) => t.rect(20, 4, 30, 43, 4).rect(31, 4, 43, 43, 4 + NAV.ladderMax));
+    const t = town(() => {}, terrain);
+    expect(t.link(t.at(19, 1, 20), t.at(20, 4, 20))).toMatchObject({ via: 'ladder', a: t.at(19, 1, 20), cost: NAV.ladder + 3 * NAV.ladderLevel });
+    expect(t.link(t.at(30, 4, 20), t.at(31, 4 + NAV.ladderMax, 20))).toMatchObject({ via: 'ladder' });
+    const cliff = town(() => {}, hill((h) => h.rect(20, 4, 43, 43, 2 + NAV.ladderMax)));
+    expect(connected(cliff.nav, cliff.at(19, 1, 20), cliff.at(20, 2 + NAV.ladderMax, 20))).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'vitest';
 import type { Town, TownState } from './api';
-import { warnerOf } from './raid';
+import { lossOf, warnerOf } from './raid';
 import { raidEndLine, raidLine } from './words';
 
 const town = (id: string, name: string): Town => ({ id, name, x: 0, z: 0, landmass: 1, seed: 1, makes: 'wool', wants: 'fish' });
@@ -26,5 +26,12 @@ describe('when it is over', () => {
     expect(raidEndLine({ stolen: 12, burnt: 0, seenOff: true })).toBe('Seen off, but they took 12 gold.');
     expect(raidEndLine({ stolen: 40, burnt: 2, seenOff: false })).toBe('They burnt 2 buildings and took 40 gold. Mend them: Tools, Mend.');
     expect(raidEndLine({ stolen: 0, burnt: 1, seenOff: false })).toBe('They burnt 1 building. Mend it: Tools, Mend.');
+  });
+});
+
+describe("the rules' raidEnded", () => {
+  test('read as the end line reads it: seen off when nothing burnt', () => {
+    expect(lossOf({ id: 3, repelled: true, burnt: 0, gold: 0 })).toEqual({ stolen: 0, burnt: 0, seenOff: true });
+    expect(raidEndLine(lossOf({ id: 3, repelled: false, burnt: 2, gold: 40 }))).toBe('They burnt 2 buildings and took 40 gold. Mend them: Tools, Mend.');
   });
 });

@@ -105,7 +105,7 @@ export function patrolOf(nav: NavGraph, castle: Castle): Track | null {
       if (u === b) break;
       for (let k = nav.linkStart[u]!; k < nav.linkStart[u + 1]!; k++) {
         const li = nav.linkOf[k]!, l = nav.links[li]!;
-        if (l.via === 'interior') continue;
+        if (l.via === 'interior' || l.via === 'hop' || l.via === 'ladder') continue; // a column marches; it neither hops nor climbs
         const v = l.a === u ? l.b : l.a;
         if (from[v] !== -2 || !inRing(v)) continue;
         from[v] = u;
@@ -200,7 +200,7 @@ export function createTroop(nav: NavGraph, castle: Castle, track: Track, time: T
       let link = -1;
       for (let i = nav.linkStart[a]!; i < nav.linkStart[a + 1]!; i++) {
         const l = nav.links[nav.linkOf[i]!]!;
-        if (l.via !== 'interior' && ((l.a === a && l.b === b) || (l.b === a && l.a === b))) link = nav.linkOf[i]!;
+        if (l.via !== 'interior' && l.via !== 'hop' && l.via !== 'ladder' && ((l.a === a && l.b === b) || (l.b === a && l.a === b))) link = nav.linkOf[i]!;
       }
       if (link < 0) break;
       nodes.push(b);

@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Deal, Town, TownState } from './api';
 import { bannerPicture, goodPicture, STANCE_CLOTH } from './goods';
-import { chartPick, metTownNear } from './towns';
+import { metTownNear } from './towns';
 import { dealButton, dealLine, goodName, pipsOf, stanceWord, traderWhen } from './words';
 
 const town = (id: string, x: number, z: number): Town => ({ id, name: id === 'a' ? 'Thornwick' : 'Ashby', x, z, landmass: 1, seed: 7, makes: 'wool', wants: 'fish' });
@@ -53,19 +53,7 @@ describe("a town's card", () => {
 
 describe('what a tap is on', () => {
   const list = [town('a', 100, 100), town('b', 200, 40)];
-  // A plain projection: a column is 2 px, the map's corner at the canvas's.
-  const project = (x: number, z: number, columns: number) => ({ sx: (x + 0.5) * 2, sy: (z + 0.5) * 2, r: columns * 2 });
-  test('on the map: a met town opens its card, inside its light or near its middle', () => {
-    const states = [state('a', true), state('b', false)];
-    expect(chartPick({ list, states, smoke: [], project }, 201, 201)).toEqual({ town: 'a' });
-    expect(chartPick({ list, states, smoke: [], project }, 201 + 22, 201)).toEqual({ town: 'a' });
-    expect(chartPick({ list, states, smoke: [], project }, 201 + 40, 201)).toBeNull();
-  });
-  test("on the map: an unmet town's smoke only says a line; an unmet town opens nothing", () => {
-    const states = [state('a', false), state('b', false)];
-    expect(chartPick({ list, states, smoke: [{ x: 200, z: 40 }], project }, 401, 81)).toEqual({ smoke: true });
-    expect(chartPick({ list, states, smoke: [], project }, 201, 201)).toBeNull();
-  });
+  // (On the map the view draws and taps the towns' marks: src/render/mapmarks.test.ts.)
   test('in the world: a met town within ten columns of the tap', () => {
     const states = [state('a', true), state('b', true)];
     expect(metTownNear(list, states, 104, 96)).toBe('a');

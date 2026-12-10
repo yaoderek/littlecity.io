@@ -113,7 +113,7 @@ function step(st: State, dt: number, seconds: number): void {
     if (!p.blocks && p.age >= 1) {
       p.blocks = true;
       const n = Math.min(Math.max(0, Math.round(p.d.blocks)), capFor(8, 6, 4));
-      if (n) riseTo(st.stage, p.x, p.y + 0.3, p.z, n, { card: 'blocks', big: 1.2, up: 1.2, spread: 0.5 });
+      if (n) riseTo(st.stage, p.x, p.y + 0.3, p.z, n, { card: 'blocks', big: 1, up: 1.2, spread: 0.45 });
     }
     // The ring of stars: bursts out over the building, turns, and at 1.3 s goes up after the gold.
     const ring = Math.min(1, easeOut(p.age / 0.7));
@@ -127,7 +127,7 @@ function step(st: State, dt: number, seconds: number): void {
     if (!p.gold && p.age >= 1.3) {
       p.gold = true;
       const coins = Math.min(capFor(6, 5, 3), 2 + Math.floor(Math.max(0, p.d.gold) / 50));
-      if (p.d.gold > 0) riseTo(st.stage, p.x, p.y + 0.6, p.z, coins, { big: 1.5, up: 1.4, spread: 0.6 });
+      if (p.d.gold > 0) riseTo(st.stage, p.x, p.y + 0.6, p.z, coins, { big: 1, up: 1.4, spread: 0.45 });
       for (const s of stars) riseTo(st.stage, s.x, s.y, s.z, 1, { star: true, big: 0.8, up: 0.3, delay: 0.2 });
       st.now = null;
       st.gap = APART;

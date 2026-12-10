@@ -42,6 +42,7 @@ import { partPhases } from '../../signals';
 import { type Board, type Chain, type Plan, type PlanStep, type Post } from '../board';
 import { canWork, homeCell, reaches, unbusy } from '../hands';
 import { scenesOf, type Scene } from '../scenes';
+import { bigDaysOf } from '../../lights/work/hooks'; // Lights, Round A: big days on the rules' clock (Free build never sets it)
 
 export type SupperPhase = 'none' | 'setup' | 'supper' | 'pack';
 type Role = 'table' | 'lamps' | 'guest';
@@ -420,6 +421,12 @@ export function supperChain(): SupperChain {
       lastPhase = time.phase;
       if (time.isNight || time.isDawn) today = false;
       if (phase === 'none') {
+        // Lights: in Empire the harvest supper comes when the rules' big day says, in any season (null in Free build).
+        const days = bigDaysOf(board.crowd);
+        if (days) {
+          if (posts.length > 0 && board.weather.rain < 0.2 && scenesOf(board).may('supper') && days.take('supper') && begin(board)) today = true;
+          return;
+        }
         const autumn = board.season.weights.autumn >= SUPPER.autumn && board.weather.rain < 0.05 && board.weather.snow <= 0;
         if (!autumn || posts.length === 0) return;
         let due: boolean;
@@ -462,7 +469,9 @@ export function supperChain(): SupperChain {
           toasted = true;
           toasts++;
         }
-        if (t > SUPPER.supper) {
+        // Lights: in Empire, once the rules' supper is over (and the toast drunk) they pack up (null in Free build).
+        const over = bigDaysOf(board.crowd)?.on('supper') === false && board.now - seatedAt > SUPPER.toast + 4;
+        if (t > SUPPER.supper || over) {
           phase = 'pack';
           t = 0;
           // Each takes up what they brought: the dish, the table, the lanterns.

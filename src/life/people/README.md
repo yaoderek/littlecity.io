@@ -13,7 +13,9 @@ drawn. Owner: People (Stage 3). Catalogue L21–L28, L32; design section 13.
 | `crowd.ts` | The simulation: every person's mode, goal and position. No drawing, no clock of its own. |
 | `people.system.ts` | Runs the crowd and draws it through the `LifeStage`. The only file that touches the stage. |
 | `home.ts` | Who is at home, for the window lights; the `residentHome` and `lampReached` events. |
-| `testing.ts` | A watcher for tests: fails if anyone leaves the graph, walks backwards or gets stuck. |
+| `testing.ts` | A watcher for tests: fails if anyone leaves the graph, walks backwards, gets stuck or is in the ground. |
+| `footing.ts` | Over steps in the ground: the footing invariant every drawer applies, the hop and ladder geometry, the ladders put up. |
+| `ladders.system.ts` | Draws the ladders put up (`src/parts/people/ladder.ts`). |
 | `src/parts/people/person.ts`, `pose.ts` | The drawn person (five rigid pieces) and its poses. |
 | `src/rules/life/L2*.rule.ts`, `L32*` | What the plan says: residents, haunts, queue points, landings, ways out, stoops. |
 | `src/style/people.ts` | Every number: `nav` (costs), `people` (crowd), `person` (drawing and motion). |
@@ -51,6 +53,18 @@ if the Animation owner's file says otherwise for shared things, that wins.
   At the shore: they climb up out of the water, or walk off into it
   (`edgeX/edgeZ`). Only with no water or edge anywhere do they still shrink
   out of sight.
+- **Nobody passes through the ground** (the owner's request, 2026-12-09). A
+  step of one level in bare ground with no carved steps is a `hop` link of
+  the graph, two to six levels a `ladder` link (both dear: `NAV.hop`,
+  `NAV.ladder`, so a reasonable way round comes first). `walk.ts` makes the
+  hop a short jump arc (`footing.ts` `jumpY`, about a third of a second, a
+  squash on landing) and the ladder a climb facing the face; the ladder is
+  drawn by `ladders.system.ts` from the moment a walk that uses it sets out,
+  and stays while the step is there. Wherever a person is drawn (here and in
+  `src/life/lights/walker.ts`) their place goes through `footing()`: feet on
+  or above the land under them, body clear of any higher column. `stepLine`
+  does the same hops and ladders for a plain line of points. Columns of
+  soldiers, horses, bikes and the wedding keep off hops and ladders.
 - **People are solid** (the owner's request). Each walker looks at the
   nearest person in its way and makes one decision: oncoming, both keep
   right; slower ahead, overtake on the outside if there is room, else fall

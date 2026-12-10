@@ -19,6 +19,11 @@
   stalls, shops and inns earn ×2 (draw the double coins from them).
 - `stumps()`: trees felled and not grown back (6 minutes of play); a stump cannot be felled.
 
+**Added after the join** (Interface and the town): event `raidEnded { id, repelled, burnt, gold }` when a raid's
+loss is taken (by `raidOver`, or when the rules close a raid never reported); `pencil({ entry, at } | null)`:
+the pencilled suggestion and where (one at a time, not saved); its building discovered within 300 s of play with
+its anchor within 3 columns pays its prize ×1.5, rounded up.
+
 **What Shore calls / reads**
 - At boot: `setFire(x, z)` (the plan's landing fire), `setFinds`, `setTowns`; add `lights()` to the great lights
   (it now holds the built-up fire, id `'fire'`, in place of the shell's own fire light, and relit beacons).

@@ -42,7 +42,9 @@ export const CATCH = 1.6;
 /** Coming in to lie at a beach or dock, seconds. */
 export const MOOR = 2.2;
 /** Seconds afloat beside the beach before she makes her way out, and her pace out (columns a second). */
-export const LAUNCH_WAIT = 3.5;
+export const LAUNCH_WAIT = 5.4;
+/** Columns round a wreck's column her hull keeps off (its drawn hull is about 4.4 long, on its reef). */
+export const WRECK_KEEP = 2.3;
 export const LAUNCH_PACE = 1.1;
 /** She lies still enough to relight from below this speed (columns a second). */
 export const STILL = 0.45;
@@ -88,6 +90,10 @@ export interface Relighting {
 export interface VoyageEvents {
   /** The lamp caught: the shell adds the light to the field (and it spreads from the beacon). */
   lit: { id: string; light: Light };
+  /** "Sail there" arrived: her sail is down beside the find. */
+  arrived: { id: string };
+  /** The player took the helm back from "Sail there" (a steering key, a drag, the stick). */
+  helm: null;
   /** The rules would not relight it when the settler reached the lamp (too little gold by then). */
   refused: { id: string };
   /** She came to rest at a mooring (the helm left near a shore). */
@@ -133,6 +139,8 @@ export interface Voyage {
   relight(): 'far' | 'moving' | 'gold' | 'done' | 'busy' | null;
   /** May this beacon be relit from here now (the bubble shows)? */
   offersRelight(): boolean;
+  /** A beacon already burning. */
+  isLit(id: string): boolean;
   /** The world changed (a dock built): what is solid is worked out again. */
   world(blocksAtSea: Iterable<number>): void;
   on<E extends keyof VoyageEvents>(e: E, fn: (p: VoyageEvents[E]) => void): () => void;
@@ -154,7 +162,7 @@ export interface VoyageHost {
   rules: VoyageRules;
   saved?: unknown;
   /** Where the wreck lay (the town's beach.ts): her berth is the water nearest it. Else the cove. */
-  wreck?: { x: number; z: number } | null;
+  wreck?: { x: number; z: number; yaw?: number } | null;
 }
 
 /** The share of the way across at a point, as the world's generator measures it. */
@@ -166,10 +174,18 @@ export function shareFn(plan: WorldPlan): (x: number, z: number) => number {
 }
 
 /** What a hull may not touch: land, a block at the water's level, the world's last columns. */
-export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number>): { solid: Solid; mask: Uint8Array } {
+export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number>, keepOff: readonly { x: number; z: number }[] = []): { solid: Solid; mask: Uint8Array } {
   const mask = new Uint8Array(size * size);
   for (let i = 0; i < mask.length; i++) mask[i] = height[i]! > 0 ? 1 : 0;
   for (const c of atSea) if (c >= 0 && c < mask.length) mask[c] = 1;
+  // A wreck's drawn hull and its rocks, with room to keep off (she lies beside it, never through it).
+  for (const k of keepOff) {
+    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+      const x = k.x + dx, z = k.z + dz;
+      if (x < 0 || z < 0 || x >= size || z >= size || Math.hypot(dx, dz) > WRECK_KEEP) continue;
+      mask[x + z * size] = 1;
+    }
+  }
   const solid: Solid = (x, z) => {
     const cx = Math.floor(x), cz = Math.floor(z);
     if (cx < EDGE || cz < EDGE || cx >= size - EDGE || cz >= size - EDGE) return true;
@@ -180,13 +196,20 @@ export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number
 
 /**
  * Her berth off the landing: the open water nearest the wreck (else the cove) where she has room to swing
- * right round (out of the narrow cove), bow to the longest open water, so she can sail straight off.
+ * right round and open water over 120° or more (out of the narrow cove), bow to the longest open water, so
+ * she can sail straight off.
  */
 export function berthOf(plan: WorldPlan, solid: Solid, near: { x: number; z: number } | null): Mooring {
   const from = near ?? { x: plan.landing.cove.x + 0.5, z: plan.landing.cove.z + 0.5 };
   const swings = (x: number, z: number): boolean => {
     for (let h = 0; h < 360; h += 30) if (!hullFits(solid, x, z, h)) return false;
-    return true;
+    // And open water over an arc of 120° or more (not a canal between two banks: seen from the home view).
+    let run = 0, best = 0;
+    for (let k = 0; k < 32; k++) {
+      run = clearAhead(solid, x, z, (k % 16) * 22.5, 8) >= 8 ? run + 1 : 0;
+      best = Math.max(best, Math.min(run, 16));
+    }
+    return best >= 6;
   };
   for (let r = 1; r <= 40; r += 0.5) {
     let best: Mooring | null = null, bestScore = -Infinity;
@@ -208,7 +231,8 @@ export function berthOf(plan: WorldPlan, solid: Solid, near: { x: number; z: num
 export function createVoyage(host: VoyageHost): Voyage {
   const { plan, field, rules } = host;
   const size = plan.size;
-  let { solid, mask } = solidOf(size, host.height, host.atSea);
+  const wrecks = plan.finds.filter((f) => f.kind === 'wreck');
+  let { solid, mask } = solidOf(size, host.height, host.atSea, wrecks);
   const share = shareFn(plan);
   const home = { x: plan.landing.x + 0.5, z: plan.landing.z + 0.5 };
   const roughAt = (x: number, z: number): number => Math.max(0, Math.min(1, (share(x, z) - (SKIFF_BAND - ROUGH_FROM)) / ROUGH_FROM));
@@ -246,6 +270,12 @@ export function createVoyage(host: VoyageHost): Voyage {
   /** Afloat beside where the wreck lay: the nearest place her hull fits. */
   const floatSpot = (): { x: number; z: number; heading: number } => {
     const w = host.wreck ?? berth;
+    // Pushed stern first straight down the sand: she floats on her own line, never turned on the beach.
+    if (host.wreck?.yaw !== undefined) {
+      const h = ((((host.wreck.yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
+      const [fx, fz] = directionOf(h);
+      for (let d = 0.5; d <= 9; d += 0.25) if (hullFits(solid, w.x - fx * d, w.z - fz * d, h)) return { x: w.x - fx * d, z: w.z - fz * d, heading: h };
+    }
     for (let r = 0.5; r <= 10; r += 0.5) {
       for (let k = 0; k < 24; k++) {
         const a = (k / 24) * Math.PI * 2;
@@ -474,10 +504,14 @@ export function createVoyage(host: VoyageHost): Voyage {
       // Leaving her: sheets let go; near a shore she comes in to lie there.
       boat.sail = 0;
       v.steer = 0;
-      const l = landing();
+      // Beside a find she lies where she is (its chest or its lamp is offered); near a shore she comes in.
+      const l = reachedNow() ? null : landing();
       if (l) mooring = { ...l, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
     },
     landing,
+    isLit(id) {
+      return rules.finds().relit.includes(id);
+    },
     offersRelight() {
       const f = reachedNow();
       return !!f && f.kind === 'beacon' && rules.boat.repaired && !helm && !relighting && !rules.finds().relit.includes(f.id) && field.seen(f.x, f.z);
@@ -495,7 +529,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     world(atSea) {
       host.atSea = [...atSea];
-      ({ solid, mask } = solidOf(size, host.height, host.atSea));
+      ({ solid, mask } = solidOf(size, host.height, host.atSea, wrecks));
       // (A dock built under a launch's way: she is carried on along it; the dock is drawn over her.)
       v.solid = solid;
     },
@@ -529,7 +563,16 @@ export function createVoyage(host: VoyageHost): Voyage {
           let steer = helm ? v.steer : 0;
           if (course && helm) {
             // The helm taken in hand (a firm push) ends the course; reached, it is done.
-            if (Math.abs(v.steer) > 0.3 || Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < FIND_REACH - 1) course = null;
+            if (Math.abs(v.steer) > 0.3) {
+              course = null;
+              emit('helm', null);
+            } else if (Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < FIND_REACH - 2 || (wayAt >= way.length - 1 && (reachedNow()?.id === course.id || (way.length > 0 && Math.hypot(way[way.length - 1]!.x - boat.x, way[way.length - 1]!.z - boat.z) < 1.8)))) {
+              // Arrived: her sail comes down and she lies beside it.
+              const id = course.id;
+              course = null;
+              boat.sail = 0;
+              emit('arrived', { id });
+            }
             else {
               while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) wayAt++;
               const aim = way[wayAt] ?? { x: course.x + 0.5, z: course.z + 0.5 };

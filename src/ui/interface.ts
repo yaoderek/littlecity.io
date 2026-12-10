@@ -1495,7 +1495,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (growth.active) return growth.skip();
       if (copying) return copyAt(x, y);
       // Empire: a click on the flat map is the chart's (its card), never the town's hidden under it.
-      if (nav?.charting) return void lightsUi?.chartTap(x, y);
+      if (nav?.charting) return;
       // Empire: X held, a click erases (what a right click did in Free build), whatever is in hand.
       if (nav?.erasing) {
         const seen = look(x, y);

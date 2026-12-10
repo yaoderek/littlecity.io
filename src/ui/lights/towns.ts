@@ -47,40 +47,8 @@ export interface TownsSource {
 
 /** The gift a town's card gives. */
 export const GIFT = 50;
-/** On the map, a tap this near a town's middle (px) is on it, or its own light's edge if that is further. */
-const TAP_PX = 30;
 /** In the town, a tap this near a met town's middle (columns) opens its card. */
 const TAP_COLUMNS = 10;
-
-/**
- * What a tap on the flat map at canvas pixels (x, y) is on: a met town (within TAP_PX of its middle, or inside
- * its own light as drawn), else an unmet town's smoke (within TAP_PX), else nothing. `project` gives a column's
- * place on the canvas and how many pixels `columns` columns are there.
- */
-export function chartPick(
-  o: {
-    list: readonly Town[];
-    states: readonly TownState[];
-    smoke: readonly { x: number; z: number }[];
-    project(x: number, z: number, columns: number): { sx: number; sy: number; r: number };
-  },
-  x: number,
-  y: number,
-): { town: string } | { smoke: true } | null {
-  let best: { id: string; d: number } | null = null;
-  for (const town of o.list) {
-    if (!o.states.find((s) => s.id === town.id)?.met) continue;
-    const p = o.project(town.x, town.z, 12);
-    const d = Math.hypot(p.sx - x, p.sy - y);
-    if (d <= Math.max(TAP_PX, p.r) && (!best || d < best.d)) best = { id: town.id, d };
-  }
-  if (best) return { town: best.id };
-  for (const s of o.smoke) {
-    const p = o.project(s.x, s.z, 0);
-    if (Math.hypot(p.sx - x, p.sy - y) <= TAP_PX) return { smoke: true };
-  }
-  return null;
-}
 
 /** The met town whose middle is within TAP_COLUMNS of a tap in the world at (x, z), or null. */
 export function metTownNear(list: readonly Town[], states: readonly TownState[], x: number, z: number): string | null {
@@ -101,8 +69,11 @@ export interface TownsUi {
   openTrader(): boolean;
   /** Opens a met town's card. False: no such town, or not met. */
   openTown(id: string): boolean;
-  /** A tap on the flat map at canvas pixels: a met town opens its card; an unmet town's smoke says its line. */
-  chartTap(x: number, y: number): boolean;
+  /**
+   * A mark on the map was tapped (src/ui/nav.ts `MAP_MARK_EVENT`; the view draws them, src/render/mapmarks.ts):
+   * `town:<id>` opens a met town's card, `smoke:<id>` says its line by the mark. True if it was a town's.
+   */
+  markTapped(id: string): boolean;
   /** A tap in the town that landed at (x, z) columns: a met town there opens its card. */
   tapAt(x: number, z: number): boolean;
   close(): boolean;
@@ -340,13 +311,13 @@ export function createTownsUi(o: {
       show(id);
       return true;
     },
-    chartTap(x, y) {
-      const states = o.empire().towns();
-      const smoke = o.source.smoke?.() ?? (o.empire().chapter >= 4 ? o.source.list.filter((tw) => !states.find((s) => s.id === tw.id)?.met) : []);
-      const hit = chartPick({ list: o.source.list, states, smoke, project: onScreen }, x, y);
-      if (!hit) return false;
-      if ('town' in hit) return api.openTown(hit.town);
-      o.say(t('Smoke. Someone lives there.'), x, y);
+    markTapped(mark) {
+      const [kind, id] = mark.split(':') as [string, string | undefined];
+      const town = id ? townOf(id) : undefined;
+      if (!town || (kind !== 'town' && kind !== 'smoke')) return false;
+      if (kind === 'town') return api.openTown(town.id);
+      const p = onScreen(town.x, town.z, 0);
+      o.say(t('Smoke. Someone lives there.'), p.sx, p.sy - 24);
       return true;
     },
     tapAt(x, z) {

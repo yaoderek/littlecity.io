@@ -50,6 +50,7 @@ import type { Finery } from '@/parts/people/finery';
 import type { BeachWear } from '@/parts/people/beachwear';
 import type { Barbarian } from '@/parts/people/barbarian';
 import { buildWalk, doorDirs, nodeCentre, nodeHeight, pieceAt, type DoorPlace, type Piece, type Point } from './walk';
+import { shutHooksOf } from '../lights/work/hooks'; // Lights, Round A: Hands wanted (Free build never sets it)
 
 export type Mode = 'home' | 'walk' | 'linger' | 'visit' | 'hop' | 'wait' | 'gone' | 'thrown';
 
@@ -755,6 +756,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const workGoal = (p: Person, time: TimeSignal): Goal | null => {
     const w = p.work;
     if (!w || !nav || p.node < 0 || w.stations.length === 0) return null;
+    // Lights: a shut workplace (Hands wanted) has nobody at work in it (Empire only; null in Free build).
+    if (shutHooksOf(crowd)?.job(w.structure, w.stations[0]!.cell)) return null;
     const to = (i: number): Goal | null => {
       const h = w.stations[i]!;
       if (nav!.part[h.node] !== nav!.part[p.node]) return null;
@@ -1073,7 +1076,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   /** How far aside a walker may step on this piece now: none in a doorway or a single-file stretch, little by clutter, and less and less toward where the walk ends or narrows. */
   const asideRoom = (p: Person, piece: Piece): number => {
-    if (piece.kind !== 'move' || !nav) return 0;
+    // Over a step (a hop, a ladder): on the line.
+    if (piece.kind !== 'move' || !nav || piece.act !== undefined) return 0;
     const node = nav.nodes[piece.node]!;
     const inRun = (link: number): boolean => link >= 0 && nav!.runOf[link]! >= 0;
     const prev = p.walk![p.at - 1];
@@ -1082,10 +1086,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     // By a door the leaf swings out over the side of the cell: little room there.
     let room = node.clutter ? AVOID.roomCluttered : AVOID.room;
     const next = p.walk![p.at + 1];
-    const narrows = !next || next.kind !== 'move' || inRun(piece.link);
+    const narrows = !next || next.kind !== 'move' || next.act !== undefined || inRun(piece.link);
     // Queued at the mouth of a single-file stretch, they stand aside to let the others out.
     if (narrows && !p.queued) room *= Math.min(1, ((1 - p.t) * piece.length) / AVOID.settle);
-    if ((prev && prev.kind !== 'move') || (prev && inRun(prev.link))) room *= Math.min(1, (p.t * piece.length) / AVOID.settle);
+    if ((prev && prev.kind !== 'move') || (prev && prev.act !== undefined) || (prev && inRun(prev.link))) room *= Math.min(1, (p.t * piece.length) / AVOID.settle);
     return room;
   };
   /** Moves a walker aside from their line by `dodge`, eased toward `dodgeTo`, and keeps them in their cell. */
@@ -2159,7 +2163,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             const t = Math.min(1, h.t);
             p.x = h.x0 + (h.x1 - h.x0) * t;
             p.z = h.z0 + (h.z1 - h.z0) * t;
-            p.y = h.y0 + (h.y1 - h.y0) * t + Math.sin(t * Math.PI) * PEOPLE.hopHeight;
+            // Up or down onto ground close by: high enough over the way to clear a step between (footing.ts).
+            p.y = h.y0 + (h.y1 - h.y0) * t + Math.sin(t * Math.PI) * (PEOPLE.hopHeight + Math.abs(h.y1 - h.y0) * 0.6);
             if (t >= 1) {
               p.hop = null;
               p.mode = 'wait';

@@ -13,8 +13,10 @@ import { buildPerson, lookOf, PIECES, rigOf, type Look, type Rig } from '@/parts
 import { poseOf, rigMatrices, type PoseName } from '@/parts/people/pose';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import type { Load } from '../people/errand';
+import { CLIMB_PACE, footing, groundOf, HOP_PACE, ladderOf, laddersOf, squashOf, stepAct, stepLine, type Foot, type StepKind } from '../people/footing';
 import { zoomScale } from './view';
 
+const foot: Foot = { x: 0, y: 0, z: 0 };
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Walking pace, columns a second (a little slower carrying something heavy). */
 export const PACE = 0.8;
@@ -23,6 +25,8 @@ export interface Pt {
   x: number;
   y: number;
   z: number;
+  /** How the way to this point is gone over, if not walked (src/life/people/footing.ts): a hop, a ladder. */
+  act?: StepKind;
 }
 
 export class Walker {
@@ -36,6 +40,10 @@ export class Walker {
   private time = 0;
   private line: Pt[] = [];
   private lens: number[] = [0];
+  /** How each piece of the line is gone over: walked, hopped ('leap'), or climbed up or down a ladder. */
+  private acts: (StepKind | null)[] = [null];
+  private act: StepKind | null = null;
+  private landAt = -1;
   private s = 0;
   private loadHandle: { kind: Load; h: InstanceHandle } | null = null;
   x = 0;
@@ -65,6 +73,8 @@ export class Walker {
   at(p: Pt, heading: number): void {
     this.line = [p];
     this.lens = [0];
+    this.acts = [null];
+    this.act = null;
     this.s = 0;
     this.x = p.x;
     this.y = p.y;
@@ -75,11 +85,31 @@ export class Walker {
 
   /** Sets off along a line of points from where he stands. */
   walk(points: readonly Pt[]): void {
-    this.line = [{ x: this.x, y: this.y, z: this.z }, ...points];
+    // Every step in the land on the way is hopped or climbed (footing.ts), whoever drew the line.
+    const ground = groundOf(this.stage);
+    const here = { x: this.x, y: this.y, z: this.z };
+    this.line = [here, ...stepLine(ground, here, points)];
     this.lens = [0];
+    this.acts = [null];
     for (let i = 1; i < this.line.length; i++) {
       const a = this.line[i - 1]!, b = this.line[i]!;
-      this.lens.push(this.lens[i - 1]! + Math.hypot(b.x - a.x, b.z - a.z) + Math.abs(b.y - a.y) * 0.5);
+      const xz = Math.hypot(b.x - a.x, b.z - a.z), dy = b.y - a.y;
+      const act = stepAct(a, b);
+      this.acts.push(act);
+      // A climb takes its height at climbing pace; a hop is quick; else the ground's length, a rise a little more.
+      const len = act === 'climb' || act === 'down' ? Math.abs(dy) / CLIMB_PACE : act === 'hop' ? xz / HOP_PACE : xz + Math.abs(dy) * 0.5;
+      this.lens.push(this.lens[i - 1]! + len);
+    }
+    // Each ladder on the way goes up as he sets out, so it stands there before he reaches it.
+    for (let i = 1; i < this.line.length; i++) {
+      const act = this.acts[i];
+      if (act !== 'climb' && act !== 'down') continue;
+      let j = i;
+      while (j + 1 < this.line.length && this.acts[j + 1] === act) j++;
+      const a = this.line[i - 1]!, b = this.line[j]!;
+      const [lo, hi] = act === 'climb' ? [a, b] : [b, a];
+      laddersOf(this.stage).note(ladderOf(lo.x, lo.z, hi.x, hi.z, lo.y, hi.y));
+      i = j;
     }
     this.s = 0;
   }
@@ -116,28 +146,47 @@ export class Walker {
       this.x = a.x + (b.x - a.x) * k;
       this.y = a.y + (b.y - a.y) * k;
       this.z = a.z + (b.z - a.z) * k;
-      if (Math.hypot(b.x - a.x, b.z - a.z) > 1e-4) this.heading = Math.atan2(b.x - a.x, b.z - a.z);
+      const act = this.acts[i] ?? null;
+      if (this.act === 'hop' && act !== 'hop') this.landAt = this.time;
+      this.act = act;
+      // Down a ladder he faces it.
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 1e-4) this.heading = Math.atan2(b.x - a.x, b.z - a.z) + (act === 'down' ? Math.PI : 0);
+    } else {
+      if (this.act === 'hop') this.landAt = this.time;
+      this.act = null;
     }
-    this.draw(moving ? (this.pace > PACE * 1.3 ? 'run' : 'walk') : this.still);
+    const act = this.act;
+    this.draw(act === 'hop' ? 'leap' : act ? 'climb' : moving ? (this.pace > PACE * 1.3 ? 'run' : 'walk') : this.still);
   }
 
   private draw(name: PoseName): void {
-    const walking = name === 'walk' || name === 'run';
+    const walking = name === 'walk' || name === 'run' || name === 'climb';
     const pose = poseOf(name, walking ? this.stride : this.time * 0.5);
     const load = this.load;
     applyHold(pose, this.rig, { tool: null, load, hold: load ? HOLD_OF[load] : null, anchor: load ? holdAnchor(load) : null });
     if (load && walking && HEAVY.has(load)) pose.lean += 0.14;
     rigMatrices(this.look, pose, this.local, 0, this.rig);
-    const sc = this.look.scale, c = Math.cos(this.heading) * sc, sn = Math.sin(this.heading) * sc;
+    // THE INVARIANT (footing.ts): feet on or above the land under him, his body clear of any higher column.
+    let px = this.x, py = this.y + this.lift, pz = this.z;
+    const ground = groundOf(this.stage);
+    if (ground && footing(ground, px, py, pz, foot)) {
+      px = foot.x;
+      py = foot.y;
+      pz = foot.z;
+    }
+    // A hop lands with a squash (lower and, keeping bulk, wider).
+    const squash = this.landAt >= 0 ? squashOf(this.time - this.landAt) : 1;
+    const wide = squash === 1 ? 1 : 1 + (1 - squash) * 0.55;
+    const sc = this.look.scale, c = Math.cos(this.heading) * sc * wide, sn = Math.sin(this.heading) * sc * wide;
     const m = this.world;
     for (let i = 0; i < 5; i++) {
       const k = i * 16;
       for (let col = 0; col < 4; col++) {
         const o = k + col * 4;
         const lx = this.local[o]!, ly = this.local[o + 1]!, lz = this.local[o + 2]!;
-        m[o] = c * lx + sn * lz + (col === 3 ? this.x : 0);
-        m[o + 1] = sc * ly + (col === 3 ? this.y + this.lift : 0);
-        m[o + 2] = -sn * lx + c * lz + (col === 3 ? this.z : 0);
+        m[o] = c * lx + sn * lz + (col === 3 ? px : 0);
+        m[o + 1] = sc * squash * ly + (col === 3 ? py : 0);
+        m[o + 2] = -sn * lx + c * lz + (col === 3 ? pz : 0);
         m[o + 3] = col === 3 ? 1 : 0;
       }
       this.pieces[i]!.setMatrix(m.subarray(k, k + 16));

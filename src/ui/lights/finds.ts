@@ -1,7 +1,13 @@
 // The finds of chapter 3 as the interface shows them (design 4, 8, 13; CONTRACTS Stage 2). Owner: Finds.
 //
-//   Found!       when the rules say a find was first seen (the Empire's `found` event): a ship's bell, and
-//                its name written where it is on a paper tag for three seconds ("Found!" over the name)
+//   Found!       when the rules say a find was first seen (the Empire's `found` event), once there is something
+//                drawn there: a ship's bell, and the town's paper tag ("Found!" over its name) standing beside the
+//                find with a short ink leader to it for three seconds, from the town's view or the helm (kept
+//                over the canvas, so no sail or hull covers it); a find off the screen gets its tag at the
+//                screen's edge on its bearing. Several at once come one at a time, 0.6 s apart
+//   its bubble   a wreck's or a bottle's salvage, a ruin's mend: the sea's own paper pill (30 px, its picture in
+//                ink, dimmed with the scene at night), over the wreck or at the ruin's foot
+//   lit          a beacon's fire flaring up (the town's `lit`): the bell
 //   its mark     a pin on the map per kind (a wreck, ruins, a dead beacon, a burning one, the timber),
 //                sized in screen pixels, shown while the view is the map; tapping one opens its card.
 //                The same marks are handed to the view (`marks()`, src/app/main.ts gives them to
@@ -16,14 +22,17 @@
 import type { Vec3 } from '@/core/mat4';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
-import { findTop, tapBubble } from '@/life/lights/finds/finds.system';
+import { findBubbles, findDrawn, findTop, tapBubble } from '@/life/lights/finds/finds.system';
 import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFinds, type Find, type FindMark, type FindsHost, type MarkKind } from '@/life/lights/finds/finds';
 import { holdAudio } from '@/life/sound/context';
 import { strike } from '@/life/sound/synth';
 import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
 import { el, iconButton } from '../dom';
+import { MAP_MARK_EVENT } from '../nav';
 import type { Empire } from './api';
 import { goldText } from './words';
+import '@/life/lights/sea/sea.css';
+import './finds.css';
 
 /** What the shell hands the interface of the finds (src/app/main.ts). */
 export interface FindsSource {
@@ -37,8 +46,11 @@ export interface FindsSource {
   sail?(find: Find): void;
 }
 
-/** Seconds a find's name stays written. */
+/** Seconds a find's name stays written, and between two names coming at once. */
 export const NAME_FOR = 3;
+export const NAME_GAP = 0.6;
+/** How far (CSS px) a find's tag stands from the find, up and to the side, its leader joining them. */
+const TAG_OFF = { x: 42, y: -64 } as const;
 /** The map's pins are drawn here (true) until the map's own renderer draws the marks it is handed. */
 export const PINS_IN_DOM = false;
 
@@ -47,7 +59,7 @@ export interface FindsUi {
   /** Once a frame: `map` is whether the view is the map now. */
   frame(map: boolean): void;
   /** The marks for the map (one per found find), and a key that changes when they do. */
-  marks(): { key: string; list: readonly FindMark[] };
+  marks(): { key: string; list: readonly (FindMark & { name: string; done: boolean })[] };
   /** Opens a find's card (a tap in the town or on its mark). */
   open(id: string): void;
   close(): boolean;
@@ -66,6 +78,10 @@ export function findName(f: Find, done: boolean): string {
       return done ? t('A beacon, burning again') : t('A dead beacon');
     case 'timber':
       return t('Good timber');
+    case 'shoal':
+      return t('A shoal');
+    case 'fragment':
+      return t('A bottle with a chart in it');
     default:
       return '';
   }
@@ -83,6 +99,10 @@ export function findLine(f: Find, done: boolean): string {
       return done ? t('Its light keeps this shore clear of mist.') : t("One of the old empire's lights, long dark.");
     case 'timber':
       return t('Tall old firs: felling them pays more.');
+    case 'shoal':
+      return t('Fish gather over the bar here.');
+    case 'fragment':
+      return t('Someone threw a chart into the sea.');
     default:
       return '';
   }
@@ -99,6 +119,18 @@ function pinSvg(kind: MarkKind): string {
     timber: `<path d="M12 2 L6 11 L9 11 L5 17 L19 17 L15 11 L18 11 Z" fill="#3d6b48" ${ink}/><path d="M12 17 L12 22" ${ink}/>`,
   };
   return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${art[kind]}</svg>`;
+}
+
+/** The bubbles' pictures, in ink (the sea's pills: 18 × 18, stroked). */
+const BUBBLE_ICON: Record<'salvage' | 'mend', string> = {
+  salvage: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v10H3z"/><path d="M3 10q0-5 9-5t9 5"/><path d="M11 12h2v3h-2z"/></svg>',
+  mend: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11l6-5 6 5v10"/><path d="M8 21v-5h4v5"/><path d="M15 6l5-3 1 2-5 3"/><path d="M17 7l-2 4"/></svg>',
+};
+
+/** The interface's card opener for the find of `id` (the map's marks call it: Look). */
+let opener: ((id: string) => void) | null = null;
+export function openFind(id: string): void {
+  opener?.(id);
 }
 
 /** The ship's bell: two strokes, as a ship's bell is struck. Off when the player turned sound off. */
@@ -141,32 +173,116 @@ export function createFindsUi(o: {
   useFinds(o.stage, host);
   const byId = (id: string): Find | undefined => list.find((f) => f.id === id);
 
-  const root = el('div', { class: 'lc-finds', attrs: { 'data-ui': 'finds' } });
+  // (Kept when the helm puts the interface away: the names and the bubbles belong at sea too.)
+  const root = el('div', { class: 'lc-finds', attrs: { 'data-ui': 'finds', 'data-ui-keep': '' } });
   const names = el('div', { class: 'lc-unlocks lc-find-names' });
   const pins = el('div', { class: 'lc-find-pins', attrs: { 'data-ui': 'find-pins' } });
-  root.append(pins, names);
+  const pills = el('div', { class: 'lc-find-pills' });
+  root.append(pins, pills, names);
 
   // ── Found! ─────────────────────────────────────────────────────────────
-  const writing: { id: string; node: HTMLElement; age: number }[] = [];
+  /** Names waiting to be written (found, maybe not drawn yet), oldest first, and how long each has waited. */
+  const waiting: { id: string; wait: number }[] = [];
+  const writing: { id: string; node: HTMLElement; leader: HTMLElement; age: number }[] = [];
+  let gap = 0;
   let last = performance.now();
   const offs: (() => void)[] = [];
   offs.push(
     e.on('found', (p) => {
-      const f = byId(p.id);
-      if (!f) return;
-      const name = findName(f, rules.status(f.id).done);
-      if (!name) return;
-      ringBell();
-      const node = el('div', { class: 'lc-unlock lc-find-name', attrs: { 'data-ui': 'find-name', 'data-find': f.id } }, [el('strong', { text: t('Found!') }), el('span', { text: name })]);
-      node.style.animationDuration = `${NAME_FOR}s`;
-      names.append(node);
-      writing.push({ id: f.id, node, age: 0 });
-      pinsKey = '';
+      if (byId(p.id) && !waiting.some((w) => w.id === p.id)) waiting.push({ id: p.id, wait: 0 });
     }),
     onFinds(o.stage, (ev) => {
       if (ev.type === 'tapped') api.open(ev.find.id);
+      else if (ev.type === 'lit') ringBell();
     }),
   );
+  /** The next name, once its find is drawn (named only when there is something to see; given up after 4 s). */
+  const nextName = (dt: number): void => {
+    gap -= dt;
+    for (const w of waiting) w.wait += dt;
+    while (waiting.length && waiting[0]!.wait > 4 && !findDrawn(o.stage, waiting[0]!.id)) waiting.shift();
+    if (gap > 0) return;
+    const i = waiting.findIndex((w) => findDrawn(o.stage, w.id));
+    if (i < 0) return;
+    const f = byId(waiting.splice(i, 1)[0]!.id)!;
+    const name = findName(f, rules.status(f.id).done);
+    if (!name) return;
+    ringBell();
+    gap = NAME_GAP;
+    const node = el('div', { class: 'lc-unlock lc-find-name', attrs: { 'data-ui': 'find-name', 'data-find': f.id } }, [el('strong', { text: t('Found!') }), el('span', { text: name })]);
+    const leader = el('div', { class: 'lc-find-leader' });
+    node.style.animationDuration = leader.style.animationDuration = `${NAME_FOR}s`;
+    names.append(leader, node);
+    writing.push({ id: f.id, node, leader, age: 0 });
+    pinsKey = '';
+  };
+  /** Writes a name beside its find (or at the screen's edge on its bearing), its leader joining them. */
+  const placeName = (w: (typeof writing)[number], row: number): void => {
+    const f = byId(w.id)!;
+    const top = findTop(o.stage, f.id) ?? { x: f.x + 0.5, y: 1.5, z: f.z + 0.5 };
+    let [x, y] = o.worldToScreen([top.x, top.y, top.z]);
+    const W = names.clientWidth || window.innerWidth, H = names.clientHeight || window.innerHeight;
+    const nw = w.node.offsetWidth || 110, nh = w.node.offsetHeight || 40;
+    // Off the screen: on the screen's edge, on the line from the middle toward it; no leader.
+    const m = 12, cx = W / 2, cy = H / 2;
+    const off = !(x >= m && x <= W - m && y >= m && y <= H - m);
+    if (off) {
+      const dx = x - cx, dy = y - cy;
+      const k = Math.min((W / 2 - nw / 2 - m) / Math.max(1e-6, Math.abs(dx)), (H / 2 - nh / 2 - 100) / Math.max(1e-6, Math.abs(dy)));
+      x = cx + dx * k;
+      y = cy + dy * k;
+    }
+    // Up and to the side of the find, on whichever side has room; stacked a row up if two are near.
+    const side = x + TAG_OFF.x + nw + 8 > W ? -1 : 1;
+    const tx = off ? x - nw / 2 : side > 0 ? x + TAG_OFF.x : x - TAG_OFF.x - nw;
+    const ty = off ? y - nh / 2 : y + TAG_OFF.y - nh / 2 - row * (nh + 6);
+    const left = Math.min(Math.max(8, tx), Math.max(8, W - nw - 8));
+    const topPx = Math.min(Math.max(96, ty), Math.max(96, H - nh - 120));
+    w.node.style.transform = `translate(${left.toFixed(0)}px, ${topPx.toFixed(0)}px)`;
+    w.leader.hidden = off;
+    if (!off) {
+      const ex = side > 0 ? left : left + nw, ey = topPx + nh - 4;
+      const len = Math.hypot(ex - x, ey - y);
+      w.leader.style.width = `${Math.max(0, len - 6).toFixed(1)}px`;
+      w.leader.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${Math.atan2(ey - y, ex - x).toFixed(4)}rad) translateX(6px)`;
+    }
+  };
+
+  // ── its bubbles: the sea's paper pills ─────────────────────────────────
+  const pillNodes = new Map<string, HTMLButtonElement>();
+  const drawPills = (): void => {
+    const live = findBubbles(o.stage);
+    const seen = new Set<string>();
+    for (const b of live) {
+      seen.add(b.id);
+      let n = pillNodes.get(b.id);
+      if (!n || n.dataset.kind !== b.kind) {
+        n?.remove();
+        n = el('button', { class: 'lc-sea-bubble lc-sea-icon-only lc-sea-pop lc-find-pill', attrs: { type: 'button', 'data-ui': 'find-bubble', 'data-find': b.id, 'data-kind': b.kind, 'aria-label': b.kind === 'mend' ? t('Mend') : t('Salvage') } });
+        n.innerHTML = BUBBLE_ICON[b.kind];
+        const id = b.id;
+        n.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          tapBubble(o.stage, id);
+        });
+        pills.append(n);
+        pillNodes.set(b.id, n);
+      }
+      const [x, y] = o.worldToScreen([b.x, b.y, b.z]);
+      n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      // Dimmed with the scene at night, never the brightest thing on the island.
+      n.style.filter = b.dark > 0.05 ? `brightness(${(1 - 0.38 * b.dark).toFixed(2)})` : '';
+    }
+    for (const [id, n] of pillNodes) {
+      if (seen.has(id)) continue;
+      n.remove();
+      pillNodes.delete(id);
+    }
+  };
+  // (Look, art-2 fix 1: a click or tap on a find's mark on the map, drawn by the view, opens its card.)
+  const onMark = (ev: Event): void => api.open((ev as CustomEvent<{ id: string }>).detail.id);
+  window.addEventListener(MAP_MARK_EVENT, onMark);
+  offs.push(() => window.removeEventListener(MAP_MARK_EVENT, onMark));
 
   // ── its card ──────────────────────────────────────────────────────────
   let open: string | null = null;
@@ -196,7 +312,7 @@ export function createFindsUi(o: {
     if (acts.length) {
       const row = el('div', { class: 'lc-find-acts' });
       for (const a of acts) {
-        const label = a.kind === 'sail' ? t('Sail there') : a.kind === 'salvage' ? t('Salvage') : a.kind === 'mend' ? t('Mend') : t('Relight: {gold} gold', { gold: goldText(a.price) });
+        const label = a.kind === 'sail' ? t('Sail there') : a.kind === 'salvage' ? (f.kind === 'fragment' ? t('Pick it up') : t('Salvage')) : a.kind === 'mend' ? t('Mend') : t('Relight: {gold} gold', { gold: goldText(a.price) });
         const ready = a.kind !== 'relight' || by;
         const b = el('button', { class: `lc-text-btn${a.kind === 'sail' && acts.length > 1 ? '' : ' lc-primary'}`, text: label, attrs: { type: 'button', 'data-act': a.kind, ...(ready ? {} : { 'aria-disabled': 'true' }) } });
         b.addEventListener('click', (ev) => act(f, a.kind, ev));
@@ -256,25 +372,25 @@ export function createFindsUi(o: {
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      // Names, beside their finds, for three seconds.
+      // Names, beside their finds, for three seconds, one at a time.
+      nextName(dt);
       for (let i = writing.length - 1; i >= 0; i--) {
         const w = writing[i]!;
         w.age += dt;
         if (w.age >= NAME_FOR) {
           w.node.remove();
+          w.leader.remove();
           writing.splice(i, 1);
-          continue;
         }
+      }
+      // (A name whose find is near an earlier one's stands a row higher, so the two never overlap.)
+      const at = writing.map((w) => {
         const f = byId(w.id)!;
         const top = findTop(o.stage, f.id) ?? { x: f.x + 0.5, y: 1.5, z: f.z + 0.5 };
-        const [x, y] = o.worldToScreen([top.x, top.y, top.z]);
-        const nw = w.node.offsetWidth, nh = w.node.offsetHeight;
-        const W = names.clientWidth || window.innerWidth, H = names.clientHeight || window.innerHeight;
-        const left = Math.min(Math.max(8, x - nw / 2), Math.max(8, W - nw - 8));
-        // (Kept below the count and the goal line at the top.)
-        const top2 = Math.min(Math.max(104, y - nh - 14 - i * (nh + 6)), Math.max(104, H - nh - 120));
-        w.node.style.transform = `translate(${left.toFixed(0)}px, ${top2.toFixed(0)}px)`;
-      }
+        return o.worldToScreen([top.x, top.y, top.z]);
+      });
+      writing.forEach((w, i) => placeName(w, at.slice(0, i).filter((p) => Math.hypot(p[0] - at[i]![0], p[1] - at[i]![1]) < 160).length));
+      drawPills();
       // The pins, on the map only.
       pins.hidden = !map || !PINS_IN_DOM;
       if (!pins.hidden) {
@@ -292,8 +408,9 @@ export function createFindsUi(o: {
       }
     },
     marks() {
-      const list2 = marksOf(host);
-      return { key: list2.map((m) => `${m.id}:${m.kind}`).join('|'), list: list2 };
+      // (Look, art-2 fix 1: with its name, written beside its mark, and whether it is done.)
+      const list2 = marksOf(host).map((m) => ({ ...m, name: findName(byId(m.id)!, m.kind === 'beacon-lit'), done: rules.status(m.id).done }));
+      return { key: list2.map((m) => `${m.id}:${m.kind}:${m.done ? 1 : 0}`).join('|'), list: list2 };
     },
     open(id) {
       const f = byId(id);
@@ -313,9 +430,11 @@ export function createFindsUi(o: {
     debug: () => ({ card: open, names: writing.map((w) => w.id), pins: pinNodes.size }),
     dispose() {
       for (const off of offs) off();
+      if (opener === api.open) opener = null;
       useFinds(o.stage, null);
       root.remove();
     },
   };
+  opener = api.open;
   return api;
 }

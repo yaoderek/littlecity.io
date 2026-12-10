@@ -33,6 +33,8 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createMendCursor } from './mend';
+import { createWantedWords } from './wanted';
+import { MAP_MARK_EVENT } from '../nav';
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H } from '@/core/grid';
 
@@ -71,8 +73,11 @@ export interface LightsUi {
   readonly raid: RaidUi | null;
   /** Stage 3: the bubble over the moored trader was tapped (the Towns owner's `openTrader`). */
   openTrader(): void;
-  /** Stage 3: a click on the flat map (canvas pixels): a town's card, or an unmet town's smoke. True if taken. */
-  chartTap(x: number, y: number): boolean;
+  /**
+   * Stage 3: what the map draws of chapter 4 (the shell hands it to `view.setMist`): the survivor towns (met:
+   * banner and name; not: smoke) and where a raid under way came from.
+   */
+  mapTowns(): { towns: readonly { id: string; x: number; z: number; name: string; met: boolean }[]; raid: { x: number; z: number } | null };
   /** Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. */
   hover(x: number | null, y?: number): void;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
@@ -128,7 +133,7 @@ export function createLightsUi(o: {
     : null;
 
   // Round A (Shore): pencil on the ground's little picture (./pencil.ts).
-  const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p)) : null;
+  const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p)) : null;
   // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
   const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
 
@@ -144,9 +149,19 @@ export function createLightsUi(o: {
           track,
         })
       : null;
-  const raid: RaidUi | null = view
-    ? createRaidUi({ empire, towns: () => o.host.towns?.list ?? [], line: (text) => count.line(text), worldToScreen: (p) => view.worldToScreen(p) })
-    : null;
+  const raid: RaidUi | null = createRaidUi({ empire, towns: () => o.host.towns?.list ?? [], line: (text) => count.line(text) });
+  // Work (Round A): "Hands wanted" over the boards by shut buildings.
+  const wanted = view ? createWantedWords(view.stage, (p) => view.worldToScreen(p)) : null;
+  // A town's mark (or its smoke) tapped on the map: its card, or its line.
+  const onMark = (ev: Event): void => {
+    const id = (ev as CustomEvent<{ id?: string }>).detail?.id;
+    if (!id || !towns) return;
+    only(asks);
+    asks.close();
+    towns.markTapped(id);
+  };
+  window.addEventListener(MAP_MARK_EVENT, onMark);
+  offs.push(() => window.removeEventListener(MAP_MARK_EVENT, onMark));
   const mend = view && o.cellAt ? createMendCursor((x, y) => {
     const cell = o.cellAt!(x, y);
     return cell === null ? null : mendQuote(view.stage, cell);
@@ -252,11 +267,17 @@ export function createLightsUi(o: {
       asks.close();
       towns.openTrader();
     },
-    chartTap(x, y) {
-      if (!towns) return false;
-      only(asks);
-      asks.close();
-      return towns.chartTap(x, y);
+    mapTowns() {
+      const states = empire().towns();
+      const smoke = o.host.towns?.smoke?.();
+      const list = (o.host.towns?.list ?? []).flatMap((tw) => {
+        const met = !!states.find((s) => s.id === tw.id)?.met;
+        // (An unmet town shows only where its smoke is told of: the Towns owner's `smoke()`, chapter 4 on.)
+        if (!met && smoke && !smoke.some((p) => Math.hypot(p.x - tw.x, p.z - tw.z) < 3)) return [];
+        if (!met && !smoke && empire().chapter < 4) return [];
+        return [{ id: tw.id, x: tw.x, z: tw.z, name: tw.name, met }];
+      });
+      return { towns: list, raid: raid?.from() ?? null };
     },
     hover(x, y) {
       mend?.at(x, y);
@@ -268,7 +289,7 @@ export function createLightsUi(o: {
       r.append(count.el, gold.el, asks.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
-      if (raid) r.append(raid.el);
+      if (wanted) r.append(wanted.el);
       if (towns) r.append(towns.el);
       if (mend) r.append(mend.el);
       if (fire) r.append(fire.el);
@@ -357,7 +378,7 @@ export function createLightsUi(o: {
       }
       fire?.frame();
       towns?.frame(map);
-      raid?.frame(map);
+      wanted?.frame(map);
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
       // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).
@@ -394,6 +415,7 @@ export function createLightsUi(o: {
       finds?.dispose();
       towns?.dispose();
       raid?.dispose();
+      wanted?.dispose();
       mend?.el.remove();
       fire?.dispose();
       pencil?.dispose();

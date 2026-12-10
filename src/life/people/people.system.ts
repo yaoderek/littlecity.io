@@ -34,6 +34,8 @@ import { fxOf } from '../fx/fx';
 import { raiderScale } from '../raid/far';
 import { markCensusReady, recordHome } from './home';
 import { isAside, livingTownOf, setLivingTown } from './reach';
+import { footing, groundOf, laddersOf, setGround, squashOf, type Foot } from './footing';
+import type { Piece } from './walk';
 import { carriedMesh, HEAVY, HOLD_OF, holdAnchor, NOT_GROWN } from '@/parts/people/loads';
 import { fineryLook, fineryMesh, isFinery } from '@/parts/people/finery';
 import { beachLook, beachMesh, isBeachWear } from '@/parts/people/beachwear';
@@ -230,6 +232,10 @@ interface Drawn {
   edgeX?: number;
   edgeZ?: number;
   edgeStride?: boolean;
+  /** Over steps (footing.ts): the walk whose ladders were put up, and when the feet last came down off a hop. */
+  stepWalk?: readonly Piece[] | null;
+  hopping?: boolean;
+  landAt?: number;
 }
 
 /**
@@ -268,6 +274,9 @@ let flyTick = -1;
 
 /** Seasons: what the sky is doing, read once a frame in update (draw() has no signals). */
 const sky = { rain: 0, cold: 0 };
+/** The clock as the people are drawn (a landing's squash). */
+let drawSeconds = 0;
+const foot: Foot = { x: 0, y: 0, z: 0 };
 /** The town's bikes, for the riders' poses (set in update; draw() has no state). */
 let bikesNow: Bikes | null = null;
 
@@ -531,8 +540,18 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.shown = false;
   }
   const tumble = p.tumble ?? null;
-  const name = p.react ?? p.pose;
-  const walking = !tumble?.pose && (name === 'walk' || name === 'run' || name === 'panic');
+  // Over a step in the ground (footing.ts): a hop, or up or down a ladder. The ladders of a walk go up as
+  // it is set out on, so they stand there before anybody reaches them.
+  const steps = p.mode === 'walk' && p.walk ? p.walk : null;
+  if (steps && d.stepWalk !== steps) {
+    d.stepWalk = steps;
+    for (const piece of steps) if (piece.ladder) laddersOf(stage).note(piece.ladder);
+  }
+  const act = steps && !tumble ? steps[p.at]?.act : undefined;
+  if (d.hopping && act !== 'hop') d.landAt = drawSeconds;
+  d.hopping = act === 'hop';
+  const name = act === 'hop' ? 'leap' : act ? 'climb' : (p.react ?? p.pose);
+  const walking = !tumble?.pose && (name === 'walk' || name === 'run' || name === 'panic' || name === 'climb');
   // On a bike (bike-art.ts): seated and pedalling, or wheeling it with a hand on the grip; a small load in its basket.
   const onBike = !tumble && bikesNow ? bikePose(p, bikesNow, d.rig, walking, d.look.scale) : null;
   const basket = onBike !== null && inBasket(p.load);
@@ -571,26 +590,37 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   const away = edge ? 1 - p.fade : 0;
   // Down below the water (SEA_Y) by the end, head and all: a step out, then the drop.
   const depth = Math.max(0.5, p.y - SEA_Y + DESIGN_HEIGHT * scale + 0.05);
-  const px = p.x + p.edgeX * away + (p.drawX ?? 0) + (d.edgeX ?? 0), pz = p.z + p.edgeZ * away + (p.drawZ ?? 0) + (d.edgeZ ?? 0);
+  let px = p.x + p.edgeX * away + (p.drawX ?? 0) + (d.edgeX ?? 0), pz = p.z + p.edgeZ * away + (p.drawZ ?? 0) + (d.edgeZ ?? 0);
   // The drop comes over the last part of the way: off a dock's end at once, down a beach into the shallows.
   const len = Math.hypot(p.edgeX, p.edgeZ);
   const from = len > 1 ? 0.62 : 0.15;
-  const py = p.y + p.lift - depth * easeIn(Math.max(0, Math.min(1, (away - from) / (0.92 - from))));
+  let py = p.y + p.lift - depth * easeIn(Math.max(0, Math.min(1, (away - from) / (0.92 - from))));
+  // THE INVARIANT (footing.ts): feet on or above the land under them, the body clear of any higher column.
+  const ground = groundOf(stage);
+  if (ground && footing(ground, px, py, pz, foot)) {
+    px = foot.x;
+    py = foot.y;
+    pz = foot.z;
+  }
+  // Coming down a ladder they face it; a hop lands with a squash.
+  const heading = act === 'down' ? p.heading + Math.PI : p.heading;
+  const squash = d.landAt !== undefined ? squashOf(drawSeconds - d.landAt) : 1;
   rigMatrices(d.look, pose, local, tumble ? tumble.drop : sitting ? sitDrop(d.rig, p.seat / scale) : 0, d.rig);
   if (longTool) local.set(longTool, 80);
   // Leaning into a turn with the bike.
   if (onBike) rollFigure(local, onBike.roll, longTool ? 6 : 5);
   if (tumble?.rot) tumbled(tumble, scale, p.x, p.y, p.z, longTool ? 6 : 5);
   else {
-    // world = T(x, y, z) · Ry(heading) · S(scale) · local
-    const c = Math.cos(p.heading) * scale, s = Math.sin(p.heading) * scale;
+    // world = T(x, y, z) · Ry(heading) · S(scale) · local (a landing squashes it: lower and, keeping bulk, wider)
+    const wide = squash === 1 ? 1 : 1 + (1 - squash) * 0.55;
+    const c = Math.cos(heading) * scale * wide, s = Math.sin(heading) * scale * wide;
     for (let i = 0; i < (longTool ? 6 : 5); i++) {
       const k = i * 16;
       for (let col = 0; col < 4; col++) {
         const o = k + col * 4;
         const lx = local[o]!, ly = local[o + 1]!, lz = local[o + 2]!;
         world[o] = c * lx + s * lz + (col === 3 ? px : 0);
-        world[o + 1] = scale * ly + (col === 3 ? py : 0);
+        world[o + 1] = scale * squash * ly + (col === 3 ? py : 0);
         world[o + 2] = -s * lx + c * lz + (col === 3 ? pz : 0);
         world[o + 3] = col === 3 ? 1 : 0;
       }
@@ -773,6 +803,8 @@ export default defineSystem<State>({
     return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null, bikeArt: createBikeArt(ctx.stage), sea: null };
   },
   sync(state, next, _prev, ctx) {
+    setGround(ctx.stage, next.shape.facts.terrain.height);
+    laddersOf(ctx.stage).prune(next.shape.facts.terrain.height);
     state.sea = { height: next.shape.facts.terrain.height, kinds: next.shape.facts.kinds, boats: next.dressing ? boatsOf(next.dressing, ctx.stage) : (state.sea?.boats ?? []) };
     if (!next.dressing) {
       // Just after an edit: the town's chains take the new shape now (L54 reads what landed).
@@ -829,6 +861,7 @@ export default defineSystem<State>({
       return;
     }
     state.tick = tick;
+    drawSeconds = signals.time.seconds;
     // The bikes first: where each is, and the riders' pedals and lean for their poses.
     state.bikeArt.draw(state.crowd.bikes, state.crowd.nav, signals.time.seconds, lowestQuality(), state.fresh);
     bikesNow = state.crowd.bikes;

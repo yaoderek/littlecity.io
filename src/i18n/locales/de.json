@@ -1047,5 +1047,11 @@
   "River town": "Flussstadt",
   "Farming village": "Bauerndorf",
   "Hill town": "Bergstadt",
-  "Garden town": "Gartenstadt"
+  "Garden town": "Gartenstadt",
+  "You have the helm": "Du hast das Steuer",
+  "A and D steer, W and S set the sail. Space: the view from the bow": "A und D steuern, W und S setzen das Segel. Leertaste: der Blick vom Bug",
+  "Hands wanted": "Hilfe gesucht",
+  "Fish gather over the bar here.": "Über der Sandbank sammeln sich Fische.",
+  "Someone threw a chart into the sea.": "Jemand hat eine Karte ins Meer geworfen.",
+  "Pick it up": "Aufheben"
 }

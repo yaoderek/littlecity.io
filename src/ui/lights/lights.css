@@ -462,3 +462,18 @@
 
 /* A passing line under the count never shows through a card standing there (the gold card, The town asks). */
 .lc-ui.lc-lights:has(.lc-gold-card:not([hidden]), .lc-town-asks:not([hidden]), .lc-trade-card:not([hidden]):not(.lc-trade-card-beside)) .lc-lights-line { visibility: hidden; }
+
+/* "Hands wanted" over the boards by shut buildings (src/ui/lights/wanted.ts): ink lettering on the passing
+   lines' paper glow, small; never takes a click. */
+.lc-wanted { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lc-wanted-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--lc-ink);
+  text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card);
+}
+.lc-lights-map .lc-wanted { display: none; }

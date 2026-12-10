@@ -1,4 +1,38 @@
-# Finds (Stage 2) — running note
+# Finds — running note
+
+## Art-2 fix pass (2026-12-09, branch `lights/2-finds`, merged `lights/main` at 4a514e90)
+
+Pictures: before `.context/lights-2-finds/*.png`, after `.context/lights-2-finds/fix/*.png` (worktree), from
+`tools/turn.sh gpu node src/life/lights/finds/testing/look.mjs --out .context/lights-2-finds/fix [--only …]`.
+16 tests (`src/life/lights/finds/finds.test.ts`, `src/ui/lights/finds.test.ts`).
+
+| Fix | State | What |
+|---|---|---|
+| 3 lit beacon | done | Catching (`lampSize`, tested): 0.4 s nothing, a spark (glint), the fire grows to 1.5× by 2.2 s, settles by 2.5 s; at the peak the stone warms (`beaconMesh(true)`: #6b5a4c under the gallery, a red pennant on the finial), the two gulls on its gallery go up, `tellFinds('lit')` → the interface rings the bell. Burning: a glowing core in the cage and flame drawings turned to the eye (8 a second, steady at rough) standing well over the cap, a thin smoke, the keeper's fire. Night: a warm pool round its foot and a warm beam (#ffe2a0, 35%, 12 long, own mesh) faded out while it points within 30–45° of the eye. |
+| 3/8 the moment | done | "Found!" (the town's paper tag) beside the find, up and to one side, with a short ink leader to it, for 3 s; queued one at a time 0.6 s apart, each with the bell; only once the find is drawn (given up after 4 s otherwise); off screen: at the screen's edge on its bearing, no leader; kept at the helm (`data-ui-keep`). The pencil drawn at full ink for those 3 s is NOT done (the mist is the Look owner's). |
+| 7 nothing to see | done | Shoal: a soft darker wash (MIST, never inked), broken foam dashes on its bar, fish shadows circling (6/4/2), a fish leaping every 3–5 s with a splash puff (not at rough), two gulls wheeling (2/1/0). Bottle: green corked, a chart inside, bobbing and turning, a glint every 2 s; "Pick it up" (pill or card, boat within reach) → `salvage`, it rises out of the water toward the boat. Both named, belled and carded ("A shoal", "A bottle with a chart in it"). Map pins for them: not in the marks' kinds (Look's `MistMask.marks` type). |
+| 10 reefs | part | My reef: the game's own weathered stones (`mound`, as boulders), dark wet #5b5a5e, weed, foam. The voyage's reef columns (`find.reef`) each get a heap of broken wet rock on top and weed, stones and foam round the foot. The pale drums' sides and the tall lone sea stacks are terrain: Voyage (generator heights). |
+| 12 bubbles | done | No more 3D card discs: the sea's own paper pill (`lc-sea-bubble lc-sea-icon-only`, 30 px, chest or trowel-and-house in ink), dimmed at night (brightness down to 0.62). The mend pill stands at the ruin's foot. Taps: a ruin on its own stones and props, the beacon on its tower (spheres along it), so the one behind never opens. |
+| 17 | done (mine) | Crates are separate meshes on her deck, lifted down one by one in short arcs into the rowing boat (tested: never all at once). The beacon's plinth fits its column (drawn at 0.72 width). |
+
+Also: the ruins are now kept from the town's mending even before the finds host is given (any ruin in an
+empire waits until the finds are known), and with no gap when the host changes (it was mending them in a test).
+
+**Not done / open**
+- Seen in the last picture only, not fixed: the wreck's salvage pill drew about 1.5 columns up-left of the
+  hull (`fix/wreck-2-colour-bubble.png`), while the ruin's and the bottle's pills sat right. Its anchor is the
+  hull's own point (`lay.hull`, the same the hull mesh is drawn at); not reproduced within the four runs allowed.
+- The find's pencil at full ink for its 3 s (fix 8): needs the mist (Look).
+- Pins for shoals and bottles on the map: `marks` kinds are Look's.
+- Fix 10's sea stacks and the drums' sides: the generator (Voyage).
+
+New lines (all nine languages): "A bottle with a chart in it", "Fish gather over the bar here.", "Someone threw a
+chart into the sea.", "Pick it up" ("A shoal" existed). New file `src/ui/lights/finds.css` (my CSS, kept out of
+`lights.css`). Entry point for the map's marks: `openFind(id)` exported from `src/ui/lights/finds.ts`.
+
+---
+
+# Finds (Stage 2) — running note (kept)
 
 Branch `lights/2-finds` (worktree `wt-lights-2-finds`), merged `lights/2-rules` (978a0fd3) and `lights/2-voyage`
 (af0f95b3). Pictures: `.context/lights-2-finds/*.png` in the worktree, from

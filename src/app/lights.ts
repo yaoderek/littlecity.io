@@ -117,6 +117,9 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     const g = generateEmpireWorld(seed);
     return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps, shelf, fresh: true };
   };
+  // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
+  // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them.
+  if ((asked === 'new' && params.has('ready')) || asked === 'scenes') return (await import('./lights-ready')).readyBoot(params, now, say);
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
     const boot = fresh(seed, false, null);
@@ -175,6 +178,8 @@ export interface LightsRun {
   frame(real: number): void;
   /** Write now (the page is being hidden or closed). */
   flush(): void;
+  /** The empire is put away (the page left for good): its input listeners go. */
+  dispose(): void;
   /** The tab that wrote last; true once another tab has taken this empire over. */
   readonly takenOver: boolean;
   /** Voyage (Stage 2): a great light the town did not build (a relit beacon) joins the field; its light spreads. */
@@ -197,6 +202,8 @@ export interface LightsRun {
   readonly townsLit: ReadonlySet<string>;
 }
 
+/** Voyage (Stage 2): ms from a beacon's relighting to its light going out over the shore (the lamp burning first). */
+export const RELIT_SPREAD_MS = 1300;
 /** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
 export const BOAT_LAMP = 4.5;
 
@@ -204,6 +211,8 @@ export const BOAT_LAMP = 4.5;
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
   const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
+  // The rules must know where the fire stands, or it can never be built up (feedFire answers null).
+  empire.setFire(fire.x, fire.z);
   // ── Shore (Round A, Build up the fire): the fire's reach is the rules' (its level is saved with them). ──
   const fireReach = (): number => {
     const r = (empire as Partial<Pick<Empire, 'fire'>>).fire?.reach;
@@ -267,8 +276,9 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     field.setLights(lights);
   };
   for (const l of empire.lights()) addGreat(l);
-  // A beacon relit (from the boat's bubble or the find's card): its light joins the field as the lamp catches.
-  empire.on('relit', (p) => addGreat(p.light));
+  // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
+  // burning (the Finds owner's lamp: a spark, a flare, then settled), never before. Saved at once by the rules.
+  empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));
   const setBoat = (at: { x: number; z: number } | null): void => {
     if (!at && !boat) return;
     if (at && boat && Math.hypot(at.x - boat.x, at.z - boat.z) < 1) return;
@@ -327,7 +337,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // ── Defence owner (Stage 3): raids set out only in a game being played (the rules' touched) ──
   // Any input (a key, a press, the wheel) reports the seconds played so far: an idle game is never attacked.
   const touch = (): void => guarded('touch', () => empire.touched(play));
-  for (const type of ['pointerdown', 'keydown', 'wheel'] as const) globalThis.addEventListener?.(type, touch, { passive: true, capture: true });
+  const TOUCHED_BY = ['pointerdown', 'keydown', 'wheel'] as const;
+  for (const type of TOUCHED_BY) globalThis.addEventListener?.(type, touch, { passive: true, capture: true });
   // ── end Defence owner ──
   // A new empire is written at once.
   if (boot.keeps) write();
@@ -367,6 +378,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       if (townsLit.size < towns.length) lightTowns();
       guarded('tick', () => empire.tick(now(), play));
       if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
+    },
+    dispose() {
+      // (Interface, Stage 3 join: the Defence owner's `touched` listeners, taken off with the empire.)
+      for (const type of TOUCHED_BY) globalThis.removeEventListener?.(type, touch, { capture: true });
     },
     flush() {
       if (timer) clearTimeout(timer);

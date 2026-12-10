@@ -126,7 +126,7 @@ export type Bubble = 'salvage' | 'mend' | null;
  */
 export function bubbleOf(f: Find, s: FindStatus, mist: number, boat: { x: number; z: number } | null): Bubble {
   if (!s.found || s.done) return null;
-  if (f.kind === 'wreck') return boat && near(boat, f, BY_BOAT) ? 'salvage' : null;
+  if (f.kind === 'wreck' || f.kind === 'fragment') return boat && near(boat, f, BY_BOAT) ? 'salvage' : null;
   if (f.kind === 'ruin') return mist >= 2 ? 'mend' : null;
   return null;
 }
@@ -139,10 +139,10 @@ export type Action =
 
 /** What a find's card offers now (nothing for a find that is done; "Sail there" only if the boat can). */
 export function actionsOf(f: Find, s: FindStatus, mist: number, boat: { x: number; z: number } | null, price: number, canSail: boolean): Action[] {
-  if (s.done || f.kind === 'timber' || f.kind === 'shoal' || f.kind === 'fragment') return [];
+  if (s.done || f.kind === 'timber' || f.kind === 'shoal') return [];
   const by = !!boat && near(boat, f, BY_BOAT);
   const sail: Action[] = canSail && boat && !by && f.kind !== 'ruin' ? [{ kind: 'sail' }] : [];
-  if (f.kind === 'wreck') return by ? [{ kind: 'salvage' }] : sail;
+  if (f.kind === 'wreck' || f.kind === 'fragment') return by ? [{ kind: 'salvage' }] : sail;
   if (f.kind === 'beacon') return by ? [{ kind: 'relight', price }] : [...sail, { kind: 'relight', price }];
   // A ruin: mended once a light reaches it.
   return mist >= 2 ? [{ kind: 'mend' }] : [];
@@ -202,7 +202,7 @@ export function memoryRules(o: {
     },
     salvage(id) {
       const f = byId(id);
-      if (!f || done.has(id) || (f.kind !== 'wreck' && f.kind !== 'timber')) return null;
+      if (!f || done.has(id) || (f.kind !== 'wreck' && f.kind !== 'timber' && f.kind !== 'fragment')) return null;
       done.add(id);
       found.add(id);
       return o.pay ? o.pay(f) : { gold: 120, blocks: 10 };
@@ -254,8 +254,8 @@ export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'r
 
 // ─────────────────────────────────────────────────── what the town says ──
 
-/** Something the finds did, for the interface (the bell and the name, a card to open). */
-export type FindsEvent = { type: 'found'; find: Find } | { type: 'tapped'; find: Find };
+/** Something the finds did, for the interface (a card to open; a beacon's fire flaring up: the bell). */
+export type FindsEvent = { type: 'found'; find: Find } | { type: 'tapped'; find: Find } | { type: 'lit'; find: Find };
 
 const listeners = new WeakMap<LifeStage, Set<(e: FindsEvent) => void>>();
 

@@ -28,13 +28,17 @@
 //             foot of a flight is a plain 'walk' link from the cell on its
 //             low side;
 //   steps     the two path cells either side of carved terrain steps (J17);
+//   hop       two bare ground cells side by side one terrain level apart with
+//             no carved steps between: hopped up or down (NAV.hop, dear, so
+//             a reasonable way round comes first);
+//   ladder    the same two to NAV.ladderMax levels apart: a ladder is put up
+//             against the face where people use it (dearer still);
 //   interior  every pair of doors of one building, and the hatch of its roof
 //             terrace: through the building, 1 second per storey, hidden.
 //
-// A one-level step in the ground with no carved steps is not linked, nor is
-// anything else the list above does not name.
+// Nothing else the list above does not name is linked.
 
-import { above, below, columnIndex, E, edgeOf, key, keyY, neighbor, NO_CELL, opposite, S, SIZE_Y, type CellKey, type Dir4, type EdgeKey, keyX, keyZ, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import { above, below, columnIndex, DIR4, E, inColumnBounds, edgeOf, key, keyY, neighbor, NO_CELL, opposite, S, SIZE_Y, type CellKey, type Dir4, type EdgeKey, keyX, keyZ, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import { MAT } from '@/core/world';
 import { NAV } from '@/style/people';
@@ -330,6 +334,31 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
     if (i < 0 || j < 0) continue;
     if (!opens(nodes[i]!, s.dir) || !opens(nodes[j]!, opposite(s.dir))) continue;
     links.push({ a: i, b: j, via: 'steps', cost: NAV.steps });
+  }
+
+  // ── hops and ladders: a step in the bare ground with no carved steps ──
+  // Both ends are ground tops (no stairs, gate, arch or bandstand), nothing cuts the side between, and the
+  // face is bare terrain, so a ladder against it stands on open ground and never in a building or water.
+  const ground = (n: NavNode): boolean =>
+    n.rot === undefined && n.passage === undefined && n.pavilion === undefined && keyY(n.cell) === heightAt(n.cell) && kinds.get(n.cell) === undefined;
+  const stepped = new Set<number>();
+  for (const l of links) if (l.via === 'steps') stepped.add(l.a * nodes.length + l.b);
+  const cut = (c: CellKey, d: Dir4): boolean => edgeBetween(c, d) === 2 || propEdges.get(edgeOf(c, d)) === 2;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i]!;
+    if (!ground(n)) continue;
+    const y = keyY(n.cell), x = keyX(n.cell), z = keyZ(n.cell);
+    for (const d of [0, 1, 2, 3] as const) {
+      const nx = x + DIR4[d]![0], nz = z + DIR4[d]![1];
+      if (!inColumnBounds(nx, nz)) continue;
+      const h = terrain.height[columnIndex(nx, nz)]!;
+      const levels = h - y;
+      if (levels < 1 || levels > NAV.ladderMax) continue;
+      const j = at(key(nx, h, nz));
+      if (j < 0 || !ground(nodes[j]!) || stepped.has(i * nodes.length + j)) continue;
+      if (!opens(n, d) || !opens(nodes[j]!, opposite(d)) || cut(n.cell, d) || cut(nodes[j]!.cell, opposite(d))) continue;
+      links.push(levels === 1 ? { a: i, b: j, via: 'hop', cost: NAV.hop } : { a: i, b: j, via: 'ladder', cost: NAV.ladder + NAV.ladderLevel * levels });
+    }
   }
 
   // ── doors, hatches and the way through a building ─────────────────────

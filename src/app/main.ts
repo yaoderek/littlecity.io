@@ -149,6 +149,8 @@ let mistVersion = -1;
 let marksKey = '';
 // Towns owner (Stage 3): the unmet towns' smoke the map was last handed.
 let smokeKey = '';
+/** Interface (Stage 3): the towns and raid last handed to the map. */
+let mapTownsKey = '';
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
 const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now());
 
@@ -372,7 +374,9 @@ function syncJobs(): void {
     wreck: layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
     world: () => game.world,
     wind: (x, z) => signals.wind(x, z),
-    setBoat: (at) => run.setBoat(at),
+    // (Look, art-2 fix 4: the boat's lamp is the view's own soft pool round her, moving with her every frame,
+    // and her mark on the map; it is no longer a light in the field, so it draws no border and owns nothing.)
+    setBoat: (at) => view.setLamp?.(at && { ...at, heading: sea?.voyage.boat.heading ?? 0 }),
     keep: () => run.keep(),
     tell: (line) => toast.toast(line),
     hidden: () => hud.hidden === true,
@@ -850,9 +854,11 @@ if (postParam !== null) {
   if (postParam && !scn) ui.forum?.visitLink(postParam);
 }
 
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (e) => {
   autosave.flush();
   lightsRun?.flush();
+  // (Interface, Stage 3 join: the page left for good, not kept for back: the empire is put away.)
+  if (!e.persisted) lightsRun?.dispose();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden') return;
@@ -989,14 +995,18 @@ function frame(now: number): void {
   }
   // (Finds: the finds' marks go to the map with the mist, and the mist is handed again when they change.)
   const findMarks = ui?.lights?.finds?.marks() ?? null;
-  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey))) {
+  // (Interface, Stage 3, marked: the survivor towns and a raid's longship on the map, handed when they change.)
+  const mapTowns = lightsRun ? (ui?.lights?.mapTowns() ?? null) : null;
+  const townsKeyNow = mapTowns ? `${mapTowns.towns.map((x) => `${x.id}${x.met ? '+' : '-'}`).join(',')}|${mapTowns.raid ? `${mapTowns.raid.x},${mapTowns.raid.z}` : ''}` : '';
+  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey) || townsKeyNow !== mapTownsKey)) {
     mistVersion = lightsRun.field.version;
+    mapTownsKey = townsKeyNow;
     marksKey = findMarks?.key ?? '';
     smokeKey = towns?.smokeKey ?? '';
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [] });
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}) });
   }
   if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;

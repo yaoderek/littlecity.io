@@ -1,5 +1,41 @@
 # Voyage (Stage 2) — running note
 
+## Art-2 fix pass (2026-12-09, after merging trunk with Round A)
+
+Pictures: `.context/lights-2-voyage/hand-seed7/` (the repair strip `001`–`016`, a first voyage sailed by held keys
+in real time `018`–`043`, arrival `044`, the relight strip `046`–`067`), `.context/lights-2-voyage/seed3-*.png` and
+`seed7-*.png` (the set pieces, "Sail there", lying beside the wreck, the beacon held in view, the spread after
+the lamp). Tools: `src/life/lights/sea/testing/hand.mjs` (keys held, real time), `look.mjs` (fast).
+
+| Fix | State |
+|---|---|
+| 6 input | done: the mouse steers only dragged 8 px with its button held; a click does nothing; Space alone (a key: `JobInput.space`, marked in `src/empire/jobs/{types,input}.ts`) is the bow's view; "Sail there" ends only on a steering key, the stick or a drag, and says "You have the helm" |
+| 5 lying | done: a wreck's hull and rocks are solid with keep-off (`WRECK_KEEP` 2.3); left within a find's reach she stays (no mooring to a beach); "Sail there" plans its way round the land, ends within reach with the sail down; tested on 3 seeds |
+| 17 hints | done: the relight hint only for an unlit beacon; "Land ahead" only while she makes way under sail |
+| 2, 13 the eye | done (my part): chase eye up 3.6, back 8.5, 1.4 to port, looking 3 columns ahead of the bow; rises over land between it and her; near a beacon it draws back and up to hold her and the lamp. The sky over the mist and the sea's reach are the Look owner's |
+| 2 the yard | done: yard and sail braced 25° to the wind's side |
+| 9 the bow's eyes | done: an eye over the stem-head, the sail not drawn; the last tweak (stem smaller) is not looked at |
+| 3 repair | done: three settlers walk down, mend (hammers), the mast; they push her stern first straight down the sand (1.5 s), a ring, a settle; then one steps aboard and she makes her way out; she never turns on the sand. The view eases to the wreck only if it is small or off the middle |
+| 3 relight | done (my part): the view eases to hold boat and lamp; the dinghy lowered from her side; the settler carries a lantern on a pole and a warm DOM point (10 px) that never shrinks; he goes in at the tower's foot; the rules' price and the Finds owner's lamp at the top of the climb; the light spreads 1.3 s after (`RELIT_SPREAD_MS` in the shell); the wheel waits until he is back aboard. Gold is still taken at the lamp, not on the press (the rules' `relight` lights the lamp at once) |
+| 4 lantern | done: a lit lantern at the masthead. The lamp's ring and pool are the Look owner's |
+| wind | done: a red pennant streams downwind; faint streaks drift with the wind; speed 0.4 + 0.6 × downwind (1.6 before the wind, 1.1 across, 0.65 into it); slowest turn 20°/s |
+| 14 cloth | done: one canvas tone, two pencil seams, the red band, belly 0.15. Some light-grey rectangles still show on the cloth's lit side in the pictures (the renderer's shading, not the mesh) |
+| 15 wake | done: a V of short strokes off the bow and a trail astern, sinking away in 2 s; no rings |
+| 16 cove | done: her berth needs open water over 120° and room to swing; the launch path brings her out |
+| 17 two wrecks | done (small change in `src/world/big/finds.ts`): an islet's wreck or shoal is not placed within 12 of another find |
+| a pinned boat | found and fixed: bow and stern against land she could not turn; now she is eased off the way that lets her turn |
+
+First voyage steered (test helmsman along the seaway, 8 wind bearings): seed 3 69–108 s → now ~85–120 s at 1.6;
+seed 7 53–102 → ~60–115; seed 11 89–143 → ~100–160. By held keys in real time on seed 7: 74 s cove to beacon with a
+fair wind. **How it feels** (seed 7, keys held): the coast slides by, wrecks and ruins come out of the mist every
+10–15 s; the pennant and streaks make the wind readable and turning across it costs speed, so the choice of
+course is real but small; still no reason to trim the sail. Open water is quicker and less dull, but the top
+half of the screen by day is still mist (the Look owner's sky).
+
+Not done: fix 7's rough sea (wave marks, pitching, darker mist), the 20 blocks flying to the hull, hammer
+puffs and planks going on one at a time, the chapter line and "Found!" tags held back after the spread
+(the interface's and the Finds owner's), the slits lighting in the tower (Finds).
+
 Branch `lights/2-voyage` (worktree `wt-lights-2-voyage`), merged `lights/2-rules`, `lights/2-finds` and
 `lights/main`. Pictures: `.context/lights-2-voyage/seed<N>-*.png` in the worktree, from
 `tools/turn.sh gpu node src/life/lights/sea/testing/look.mjs --seed 3,7,11` (the real app, 1440×900,

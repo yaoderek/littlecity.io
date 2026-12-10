@@ -2,7 +2,9 @@
 // first Empire build's growers.system.ts (branch empire/town).
 //
 //   ripe       a bubble bobs over each `ripe()` grower with the thing in it (a sheaf, an apple, a fish),
-//              big enough to read from the whole clearing; a golden one is gold and glints. It waits
+//              big enough to read from the whole clearing; a golden one is gold and glints. It waits,
+//              and swells as it waits (Round A, `Ripe.size`): plain, plump, heavy with a gold rim,
+//              bursting (gold seeds round it); it grows to each size over a second, never pops
 //   a tap      (`tapAt`, taps.ts: the interface asks the town first for any click) pops it with a puff and
 //              asks the empire to gather it: `gather(key, 'tap')`
 //   the work   the town's people come out (the residents, through the town's own chains: the board) and
@@ -13,7 +15,10 @@
 //   nobody     a town with nobody free to go (or a test without a board): the goods are taken along the
 //              stops at a walk's pace all the same, and the pay rises at the end
 //
-// Caps: hands per gathering 2 (1 at the rough levels); gatherings under way at once 3 (2 on a phone, 1 at
+// A big one is picked by more hands (`Gathering.crew`, 1 to 4) and goes home heaped: a wheat field's in a
+// handcart, piled higher for a bursting one.
+//
+// Caps: hands per gathering 4 (3 on a phone, 1 at the rough levels); gatherings under way at once 3 (2 on a phone, 1 at
 // the rough levels: the rest wait for hands, their bubble showing an hourglass); at the rough levels no
 // glints and no bob.
 
@@ -21,7 +26,9 @@ import { inColumnBounds, key as keyOf, keyX, keyY, keyZ, type CellKey } from '@/
 import { hash } from '@/core/rand';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
-import { cardMesh, glintMesh, type CardPicture } from '@/parts/lights/art';
+import { compose, rotationZ, translation } from '@/core/mat4';
+import { CARD, cardMesh, glintMesh, type CardPicture } from '@/parts/lights/art';
+import { rimMesh, seedsMesh } from '@/parts/lights/work';
 import type { PoseName } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
@@ -35,7 +42,7 @@ import { raidsOf } from '../raid/raids';
 import type { Board, Chain, PlanStep } from '../town/board';
 import { reaches } from '../town/hands';
 import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire } from './empire';
-import { coinUpAt, riseTo } from './gold.system';
+import { riseTo } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
 
@@ -51,6 +58,25 @@ export const GROWN: Partial<Record<ProducerKind, { pic: CardPicture; load: Load;
 };
 const PLAIN = { pic: 'coins' as CardPicture, load: 'sack' as Load, tool: null, pose: 'tend' as PoseName, hands: 1 };
 const grown = (kind: ProducerKind): NonNullable<(typeof GROWN)[ProducerKind]> => GROWN[kind] ?? PLAIN;
+
+/** How big a bubble is drawn at each size (plain, plump, heavy, bursting), against the plain one: a little, the gold rim and the seeds tell the size. */
+export const SIZE_SCALE = [1, 1.12, 1.25, 1.38] as const;
+/** Seconds a bubble takes to grow to its next size. */
+export const SWELL = 1;
+
+/** A bubble's size (0 plain … 3 bursting); a grower's ripe bonus without one (before Round A) is plain. */
+export const sizeOf = (r: Ripe): 0 | 1 | 2 | 3 => r.size ?? 0;
+
+/** How many go to pick a gathering: the rules' crew (1–4), within the device's cap. */
+export function crewOf(g: Gathering, fallback: number, cap: number): number {
+  return Math.max(1, Math.min(cap, Math.round(g.crew ?? fallback)));
+}
+
+/** What a gathering's hands carry home: a big wheat harvest goes in a handcart (heaped for a bursting one); else the grower's own load. */
+export function heapOf(kind: ProducerKind, crew: number, i: number, plain: Load): Load {
+  if (i === 0 && crew >= 3 && (kind === 'wheat-field' || kind === 'paddock')) return crew >= 4 ? 'cart-3' : 'cart-2';
+  return plain;
+}
 
 /** Seconds before any pay past which a first coin rises as the work begins. */
 export const FIRST_COIN_AFTER = 10;
@@ -85,6 +111,10 @@ interface State {
   untap: () => void;
   again: number;
   drawnAt: Map<string, { x: number; y: number; z: number; r: number }>;
+  /** Each bubble's size and its drawn scale (gliding to the size's). */
+  sizes: Map<string, { size: 0 | 1 | 2 | 3; scale: number }>;
+  /** Bubbles gathered by themselves and popped (tests). */
+  popped: number;
   /** Gatherings paid (tests). */
   paid: number;
   firsts: number;
@@ -164,8 +194,7 @@ function finish(st: State, pl: Playing): void {
   }
   pl.done = true;
   st.paid++;
-  const end = n ? pl.g.stops[n - 1]! : pl.at;
-  coinUpAt(st.stage, end, Math.min(6, 1 + Math.round(pl.g.gold / 40)));
+  // Its pay rises from the rules' `earned` (why 'gather') at the end (gold.system.ts), never twice.
 }
 
 /** Seconds from the start to the pay, roughly: the walk to the grower, the work, the stops, a pause at each. */
@@ -198,12 +227,12 @@ function play(st: State, g: Gathering, board: Board | null): boolean {
     const free = board.crowd.people.filter((p) => handy(board, p));
     const c0 = board.centre(cells[0] ?? at);
     free.sort((a, b) => Math.hypot(a.x - c0.x, a.z - c0.z) - Math.hypot(b.x - c0.x, b.z - c0.z) || a.index - b.index);
-    const near = free.slice(0, 10);
+    const near = free.slice(0, 12);
     for (const c of [...cells, at]) {
       first = standCells(board, c).find((k) => near.some((p) => reaches(board, p, k))) ?? null;
       if (first !== null) break;
     }
-    if (first !== null) hands = near.filter((p) => reaches(board, p, first!)).slice(0, rough() ? 1 : crew.hands);
+    if (first !== null) hands = near.filter((p) => reaches(board, p, first!)).slice(0, rough() ? 1 : crewOf(g, crew.hands, capFor(4, 3, 1)));
   }
   pl.wait = estimate(board, hands, g, at);
   st.playing.set(g.id, pl);
@@ -227,12 +256,12 @@ function play(st: State, g: Gathering, board: Board | null): boolean {
     if (steps.length === 0) steps.push(board.stepAt(first!, { pose: crew.pose, linger: 2, load: crew.tool, tag: 'lights:grow', done: () => void startedWork(st, pl) }));
     // The first hand tells the empire at each stop; the others go along carrying.
     if (g.stops.length === 0) {
-      steps.push(board.stepAt(first!, { load: crew.load, linger: 0.5, pose: 'tend', tag: 'lights:gathered', done: () => void (i === 0 && finish(st, pl)) }));
+      steps.push(board.stepAt(first!, { load: heapOf(g.kind, hands.length, i, crew.load), linger: 0.5, pose: 'tend', tag: 'lights:gathered', done: () => void (i === 0 && finish(st, pl)) }));
     } else {
       g.stops.forEach((stop, k) => {
         const here = standCells(board, stop).find((c) => reaches(board, p, c)) ?? stop;
         const last = k === g.stops.length - 1;
-        steps.push(board.stepAt(here, { load: crew.load, linger: 0.7, pose: 'tend', brisk: true, tag: 'lights:chain', done: (q) => {
+        steps.push(board.stepAt(here, { load: heapOf(g.kind, hands.length, i, crew.load), linger: 0.7, pose: 'tend', brisk: true, tag: 'lights:chain', done: (q) => {
           if (i === 0) tell(k);
           if (last) q.load = null;
         } }));
@@ -286,7 +315,15 @@ function step(st: State, dt: number): void {
   if (st.again <= 0) {
     st.again = 0.5;
     const busy = new Set([...st.playing.values()].filter((p) => !p.done).map((p) => p.g.key));
+    const was = st.list;
     st.list = e.ripe().filter((r) => !busy.has(r.key) && !st.waiting.some((g) => g.key === r.key));
+    // Gathered by itself (a barn, the taught gatherer): it pops where it hung, never just goes.
+    for (const r of was) {
+      if (st.list.some((q) => q.key === r.key) || busy.has(r.key)) continue;
+      const b = bubbleAt(st.shape, r);
+      fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.4 + t, 0.4 + t, 0.4 + t, out), { smooth: true });
+      st.popped++;
+    }
   }
   // Gatherings waiting for hands start as hands allow.
   const cap = capFor(3, 2, 1);
@@ -326,26 +363,49 @@ function step(st: State, dt: number): void {
   }
 }
 
-function draw(st: State, seconds: number): void {
+/** Each bubble's drawn scale glides to its size's (SIZE_SCALE) over SWELL seconds: it swells, never pops. */
+export function swell(now: number, size: 0 | 1 | 2 | 3, dt: number): number {
+  const to = SIZE_SCALE[size];
+  const step = ((SIZE_SCALE[1] - SIZE_SCALE[0]) / SWELL) * dt;
+  return now < to ? Math.min(to, now + step) : Math.max(to, now - step);
+}
+
+function draw(st: State, seconds: number, dt: number): void {
   st.pool.begin();
   st.drawnAt.clear();
-  const k = zoomScale(1.3, 4.2) * (phoneSized() ? 1.25 : 1);
+  const k0 = zoomScale(1.3, 4.2) * (phoneSized() ? 1.25 : 1);
   const cheap = rough();
   const queued = new Set(st.waiting.map((g) => g.key));
-  const list = [...st.list, ...st.waiting.map((g) => ({ key: g.key, at: ripeCell.get(g.id) ?? 0, kind: g.kind, golden: false }))];
+  const list: Ripe[] = [...st.list, ...st.waiting.map((g) => ({ key: g.key, at: ripeCell.get(g.id) ?? 0, kind: g.kind, golden: false, size: st.sizes.get(g.key)?.size ?? 0 }))];
+  const seen = new Set<string>();
   for (const r of list) {
+    seen.add(r.key);
+    const size = sizeOf(r);
+    let sz = st.sizes.get(r.key);
+    if (!sz) st.sizes.set(r.key, (sz = { scale: SIZE_SCALE[size], size }));
+    sz.size = size;
+    sz.scale = swell(sz.scale, size, dt);
+    const k = k0 * sz.scale;
     const p = bubbleAt(st.shape, r);
-    const bob = cheap ? 0 : Math.sin((onTwos(seconds) + (hash(0, r.key, 'bob') % 10) * 0.1) * 2.4) * 0.05 * k;
+    const bob = cheap ? 0 : Math.sin((onTwos(seconds) + (hash(0, r.key, 'bob') % 10) * 0.1) * 2.4) * 0.05 * k0;
     const wait = queued.has(r.key);
     const pic: CardPicture = wait ? 'hourglass' : grown(r.kind).pic;
     const golden = r.golden && !wait;
-    st.pool.draw(`card:${pic}:${golden}`, (): MeshData => cardMesh(pic, golden), facingCamera(p.x, p.y + bob - 0.25 * k, p.z, k * 1.3, M));
+    const m = facingCamera(p.x, p.y + bob - 0.25 * k0, p.z, k * 1.3, M);
+    st.pool.draw(`card:${pic}:${golden}`, (): MeshData => cardMesh(pic, golden), m);
+    // Heavy: a gold rim round it; bursting: gold seeds about it too, turning slowly (posed on twos).
+    if (size >= 2 && !wait) st.pool.draw('rim', rimMesh, m);
+    if (size >= 3 && !wait) {
+      const turn = cheap ? 0 : onTwos(seconds, hash(0, r.key, 'seeds') % 100 / 100) * 0.5;
+      st.pool.draw('seeds', seedsMesh, compose(m, translation(0, CARD.cy, 0), rotationZ(turn), translation(0, -CARD.cy, 0)));
+    }
     if (!wait) st.drawnAt.set(r.key, { x: p.x, y: p.y + 0.05 * k, z: p.z, r: 0.3 * k });
     if (golden && !cheap) {
       const g = ((onTwos(seconds) + (hash(0, r.key) % 7) * 0.2) % 1.1) / 0.3;
-      if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(p.x + 0.18 * k, p.y + 0.25 * k + bob, p.z, k * (0.6 + 1.2 * arc(g)), M2));
+      if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(p.x + 0.18 * k, p.y + 0.25 * k + bob, p.z, k0 * (0.6 + 1.2 * arc(g)), M2));
     }
   }
+  for (const key of st.sizes.keys()) if (!seen.has(key)) st.sizes.delete(key);
   st.pool.end();
 }
 
@@ -358,16 +418,16 @@ function targets(st: State): TapTarget[] {
 const states = new WeakMap<LifeStage, State>();
 
 /** The bubbles and gatherings as the town draws them (tests, the pictures). */
-export function ripeOn(stage: LifeStage): { bubbles: readonly string[]; waiting: number; playing: number; paid: number; firsts: number; hands: number } | null {
+export function ripeOn(stage: LifeStage): { bubbles: readonly string[]; popped: number; scales: Readonly<Record<string, number>>; waiting: number; playing: number; paid: number; firsts: number; hands: number } | null {
   const st = states.get(stage);
-  return st ? { bubbles: [...st.drawnAt.keys()], waiting: st.waiting.length, playing: [...st.playing.values()].filter((p) => !p.done).length, paid: st.paid, firsts: st.firsts, hands: [...st.playing.values()].reduce((n, p) => n + p.hands.length, 0) } : null;
+  return st ? { bubbles: [...st.drawnAt.keys()], popped: st.popped, scales: Object.fromEntries([...st.sizes].map(([k, v]) => [k, v.scale])), waiting: st.waiting.length, playing: [...st.playing.values()].filter((p) => !p.done).length, paid: st.paid, firsts: st.firsts, hands: [...st.playing.values()].reduce((n, p) => n + p.hands.length, 0) } : null;
 }
 
 export default defineSystem<State>({
   id: 'lights.ripe',
   order: 42,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, shape: null, list: [], waiting: [], playing: new Map(), pool: new MeshPool(ctx.stage), chain: { id: 'lights-gather', sync() {}, offer: () => null, keeps: () => true }, untap: () => {}, again: 0, drawnAt: new Map(), paid: 0, firsts: 0 };
+    const st: State = { stage: ctx.stage, empire: null, shape: null, list: [], waiting: [], playing: new Map(), pool: new MeshPool(ctx.stage), chain: { id: 'lights-gather', sync() {}, offer: () => null, keeps: () => true }, untap: () => {}, again: 0, drawnAt: new Map(), sizes: new Map(), popped: 0, paid: 0, firsts: 0 };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     states.set(ctx.stage, st);
     return st;
@@ -392,7 +452,7 @@ export default defineSystem<State>({
       return;
     }
     step(st, dt);
-    draw(st, signals.time.seconds);
+    draw(st, signals.time.seconds, dt);
   },
   dispose(st) {
     st.untap();

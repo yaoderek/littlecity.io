@@ -1,5 +1,41 @@
 # Look — running note
 
+## art-2 fix pass on the map, and the border (branch `lights/1-map`, 2026-12-09)
+
+Pictures in `.context/map2/` (before/, after/, a1/ (helm by day, tap card), border-before/, border-after/,
+free-after/); scripts there: `run.mjs` (chapter 3, seed 7: boat out, finds found; map, tap, m, prof, helm,
+phone), `border.mjs` (two houses at the fire's edge, day and night).
+
+- **The border (Derek):** no pencil ring round any light. `mist.ts mistField` now carries each column's clear
+  bit (alpha) and its signed distance to the border of the clear columns (r, about 128, 16 steps a column).
+  `MIST_GLSL mistAt` measures exactly to the clear columns' squares within a column of the border
+  (`mistNear`, nine texel fetches) and sets `gMistEdge`; r comes back as clearness: 1 inside up to the
+  border, the mist on over 0.6 of a column outside (`EDGE_IN`/`EDGE_OUT`), the outline drifting by up to
+  `EDGE_WOBBLE` 0.12 (`uMistTime`). A wash's lip just outside (composite and map); the warm rim outside only.
+  Tests: along rays and over a ragged edge everywhere, half-way within half a column of the border, with
+  overlapping lights and the fire fed.
+- **The map's land** (`worldmap.ts`, 8 px a column): coasts a cubic B-spline of land (corners round, alpha
+  keeps it; the pass inks one wavering 1.5 px line at any zoom), shallow tone and foam, terraces with cliff
+  earth south and east and an ink lip, crowns, a roof a building column in its structure's roof colour
+  (`coverOf(..., structureAt)` gives `tone`). Repainted only in the changed rectangle (`dirtyRect`, update
+  ranges on the texture), 16 rows a frame.
+- **Marks** (`mapmarks.ts`): Canvas2D atlas, quads in pixels over the map: home, a light, wreck, ruin, dead and
+  lit beacon, fir, the goal's warm star, the boat turned to her heading (`view.setLamp`); find names beside
+  (the mask's `marks[].name`, from `src/ui/lights/finds.ts marks()`); finds within 20 px merge with a count; a
+  picked-clean wreck faint. `view.markAt(x, y)`; `src/ui/nav.ts` sends a tap as `lc-map-mark` and
+  `finds.ts` opens the card ("Sail there" checked by a real click).
+- **The boat's lamp** is no longer a light in the field (main.ts `setBoat` → `view.setLamp`): a soft pool
+  (`uMistLamp`, reach 4.5, 70%) moving with her every frame, no border, nothing on the map but her mark.
+- M glides (0.7 s, eased) and the change runs as the zoom passes the line: no jump; the way back draws the
+  world first at the closer zoom: frame gaps all 15–20 ms measured. A fed fire spreads over 3 s
+  (`SPREAD_FIRE`, or a light's own `spread`); great lights 2.5 s. A pale sky over the mist by day at sea
+  (PERSP); in winter the mist a step cooler than the snow.
+- Checks: nav-check --only map 7 of 7; fly-check fromMap no failures; Free build 25 `everything*` pictures
+  byte-identical to the pre-change base.
+
+Not done: hover names (names always show); shoals and bottles have no marks (Finds draws them first); the
+first full paint of the map (2 s at 16 rows a frame) blocks once if the map is asked for in the first seconds.
+
 ## The far-zoom map reworked (branch `lights/1-map`, 2026-12-09)
 
 Derek: "I don't like that it's enclosed border, it doesn't feel like a video game" and "the transition ...

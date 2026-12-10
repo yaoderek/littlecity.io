@@ -319,3 +319,62 @@ its number below 20 people (5); *Proposal 8, Pencil on the ground* last, if ther
 
 Not in this round: Sacks at the door (Stage 4), The tide gives back, The morning boat (Stage 4's discovery
 round), Who's aboard (b) and (c), and the two mini-games redone (Timber!, The net): waiting on Derek.
+
+**Round A, added 2026-12-09 from Derek's play:**
+- *Coins.* Every coin is 0.71× its Stage 1 size. Steady income raises no coin (the count ticks); coins only for
+  one-time pay. `earned` carries `why`. Proposal 14 and market-day double coins are cancelled.
+- *The sky is never scripted.* Time of day, seasons and weather run by themselves from the first frame in
+  every chapter (the base game's signals). A new game opens 30 s before dusk, clear, late in summer. The
+  shell feeds the rules `sky(part, progress)`; the first night is the sky's first night (105 s); chapter 1
+  ends when a house stands and the first dawn has come, in either order. Owners: Shore (shell, landing),
+  Rules.
+
+# Stage 4 — Chapter 5: The town works
+
+Trunk `lights/main`. Owners: branch `lights/4-<owner>`, worktree `wt-lights-4-<owner>`. The Rules owner starts
+first; the others start from the trunk once Stage 3 is joined. Gate 4: a town that hums: goods flowing, the rate
+climbing, the player's hands free. Every owner leaves a prepared scene (`docs/lights/HOW-TO-WORK.md`).
+
+Standing notes from Derek that bind this stage: steady income is silent (no coin, no repeating reward effect);
+the town itself shows what earns; nothing new is drawn bigger than what exists; the sky, seasons and weather
+are never scripted; a preview opens prepared.
+
+| Owner | Owns |
+|---|---|
+| Rules | `src/empire/lights/**`, `src/empire/lights-api.ts`: chains by carrying; the sawpit and quarry; ships and the shipyard's menu; trade routes; a second town by Flag; chapter 5's goal |
+| Work | `src/life/lights/work/**` and the town systems it owns: every chain seen end to end; loads waiting where they jam; handcarts; sawyers and quarrymen; every producer's shut and open look |
+| Ships | new `src/life/lights/ships/**`, `src/ui/lights/shipyard.ts`: the shipyard's menu, a ship built on the slip where it can be watched, the launch, cogs plying their routes on the sea and on the map |
+| Pieces | the sawpit and the quarry as recognised buildings of Empire (rules and parts), the Flag and Monument special pieces' art; never recognised in Free build |
+
+Where they meet:
+
+- **Chains by carrying** (discovery A, "Sacks at the door"; Rules). A link's share is loads carried over loads
+  made: a source makes a load every 40 s; a carrier's round trip is 2 × steps ÷ 0.8 + 6 s; a walk that is path
+  or plaza all the way goes by handcart, three loads a trip; a seller sells a load per 30 s and the rest wait.
+  Still worked out from the plan (the same while away). `ChainLink` gains `cart: boolean`, `made`, `carried`
+  (loads a minute) and `Producer` gains `waiting` (0–6 loads stacked at its door, or at a seller's counter).
+  The numbers must keep a compact town near what it earns today and make a sprawling one visibly worse.
+- **Every producer of design 7.2** earning and chaining as its table says, each with a shut look (Work).
+  **Sawpit** (beside trees) and **quarry** (on rock) make blocks slowly, not gold: `blocks` event with why
+  `sawpit` / `quarry` at the building; their look and recognition are the Pieces owner's, Empire only.
+- **Seen** (Work): sacks and baskets carried along each working link; a handcart on a paved one; up to six
+  loads stacked where they wait; a bare counter where nothing arrives; sawyers at the pit and a growing stack
+  of planks; quarrymen and cut stone. No coins for any of it.
+- **The shipyard** (Rules, Ships): the base game's shipyard, recognised as now. `ships()` lists the player's
+  ships `{ id, kind: 'skiff' | 'cog' | 'galleon', state: 'building' | 'idle' | 'route', progress, route }`;
+  `yards()` the shipyards and what each can build with prices in gold; `buildShip(yard, kind)` pays and starts
+  it; building runs on clock time, also while away (a cog 4 minutes, a galleon 12); event `launched`.
+  `sendTrader(ship, town)` puts an idle cog on a route to a friendly town: a `route` producer at the player's
+  quay or pier whose rate grows with the town's standing; `recall(ship)`. Tapping a shipyard opens its small
+  menu (Ships, in the manner of the trader's card); the hull grows on the slip plank by plank and is launched
+  down it; the cog is seen sailing her route and is marked on the map.
+- **A second town by Flag** (Rules): the Flag special piece, planted on lit land more than 40 columns from
+  any flag, founds a town: people and happiness are counted per town (the HUD shows the empire's), workers
+  staff only their own town's producers, boats land settlers at the town with empty homes. The landing is the
+  first town.
+- **Time away** grows from 2 hours to 8 with a town hall and warehouses (Rules: say which recognised
+  buildings count).
+- **Chapter 5's goal**: 80 people, happiness 60, a shipyard, a ship launched (four parts). Then chapter 6's
+  line appears and nothing else of chapter 6 exists yet. Pacing: chapter 5 takes 40–70 minutes of play over
+  two or three sittings; never stuck; time away must be worth coming back for.
+- **Not in this stage**: the mini-games (waiting on Derek); warships and soldiers (Stage 5).

@@ -193,6 +193,7 @@ uniform float uFogY;       // the waterline
 ${MIST_GLSL}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
+uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
 #endif    // Seasons: festival lights up; halos take each light's own colour
 #ifdef PERSP
 // Fly mode. uEye is the eye, uRight and uUp are the screen's right and up times the tangent of the
@@ -593,6 +594,9 @@ void main(){
     // sky would; it stays cool and grey where it meets the land.)
     mc = mix(mc, mc0 * vec3(1.03, 0.95, 0.96), dusk * smoothstep(0.3, 1.0, vUv.y) * 0.75);
     mc = mix(mc, vec3(ml * 0.52) * vec3(0.95, 0.97, 1.05), night);
+    // (In winter the snow lies on the clear land only: under the mist the ground is the mist's, and the mist
+    // a step cooler and darker than the snow, so the light's edge does not vanish into white.)
+    mc *= mix(vec3(1.0), vec3(0.86, 0.88, 0.93), uMistSnow * (1.0 - night));
     // A still mottle laid on the world, so the ground is felt sliding under the mist as the view moves.
     // Its finer octave fades out before it is a pixel or two across (it never sparkles far out).
 #ifdef PERSP
@@ -607,30 +611,39 @@ void main(){
     mc *= 1.0 + (0.14 * (mott - 0.5) + 0.05 * fine) * far_;
     // Seen: the page's tones as graphite on the grey. At night the same relation as by day: outlines and a
     // light tone, no filled dark faces.
-    float lum = dot(g, LUM);
+    float lum = mix(dot(g, LUM), ml, uMistSnow * 0.6);
     float rel = smoothstep(0.1, 0.85, lum / max(ml * 1.02, 1e-3));
     vec3 pencil = mc * mix(mix(0.74, 0.96, night), mix(1.04, 1.16, night), rel);
     vec3 under = mix(mc, pencil, seen);
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
-    fogged = (1.0 - lit) * low * (1.0 - step(0.996, glow));
+    fogged = (1.0 - max(lit, mistLamp(wp.xz))) * low * (1.0 - step(0.996, glow));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
     // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
     // warm thing in a dark world.
-    float rim = smoothstep(0.0, 0.5, lit) * low;
+    // (Read outside the border from its distance, so the clear land inside is never tinted.)
+    float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * step(0.0, gMistEdge) * low;
     vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
     vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
     under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
     g = mix(g, under, fogged);
+#ifdef PERSP
+    // By day from the water there is a sky over the mist, as dusk and night have (art-2 fix 2): the day's
+    // pale blue at 60% at the top, grading down into the mist's grey at the horizon.
+    {
+      float day = (1.0 - night) * (1.0 - dusk);
+      vec3 skyDay = vec3(0.79, 0.87, 0.95) * uTint + uLift;
+      g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
+    }
+#endif
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
     // so nothing stands in ink on ground already gone to pencil).
     e *= mix(1.0, 0.35 * seen, pow(fogged, 0.6));
-    // The edge of the empire, drawn: one faint, broken pencil line along the light's half-way, still
-    // and following its true shape (a pixel wide at any zoom).
-    float iso = 1.0 - smoothstep(0.6, 1.6, abs(lit - 0.5) / max(fwidth(lit), 1e-4));
-    float dash = smoothstep(0.42, 0.62, n2(wp.xz * 0.3 + 11.0)) * (0.6 + 0.4 * n2(wp.xz * 1.7));
-    e = max(e, iso * dash * low * mix(0.24, 0.12, night));
+    // The edge of the empire is the mist's own edge (no line drawn: Derek, 2026-12-09): a wash's lip, the
+    // mist a little denser just past the border, as pigment gathers where a wash dries.
+    float lip = smoothstep(0.15, 0.55, gMistEdge) * (1.0 - smoothstep(0.7, 1.8, gMistEdge)) * low;
+    g = mix(g, g * mix(0.93, 0.86, night), lip * fogged);
     mistGrain = fogged;
   }
 #endif
