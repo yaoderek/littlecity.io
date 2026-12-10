@@ -14,6 +14,7 @@ import { recordingStage } from '../testing/stage';
 import landfall, { landfallOn, NIGHTFALL, PILE } from './landfall.system';
 import { setLanding } from './empire';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
+import { rockFisherOf } from './shore/fisher';
 
 const LANDING = { fire: { x: 20, z: 10 }, cove: { x: 20, z: 3 } };
 
@@ -140,5 +141,25 @@ describe('landfall', () => {
     expect(view().settlers.length).toBe(0);
     expect(view().pile).toBe(0);
     expect(view().lit).toBe(true);
+  });
+
+  test('mend 2: the settler fishing from the rocks is told to the hands, and put aside while the player fishes there', () => {
+    const e = fakeEmpire({ blocks: 30, chapter: 2 });
+    const { step, rec } = run(e);
+    setLanding(rec.stage, { ...LANDING, rock: { x: 23, z: 6, heading: Math.PI } });
+    step(3);
+    const f = rockFisherOf(rec.stage);
+    expect(f).not.toBeNull();
+    expect(Math.hypot(f!.x - 23.5, f!.z - 6.5)).toBeLessThan(0.31);
+    const g = globalThis as { __lc?: unknown };
+    g.__lc = { jobs: { frame: { active: 'fishing' } } };
+    try {
+      step(0.2);
+      expect(rockFisherOf(rec.stage)).toBeNull();
+    } finally {
+      delete g.__lc;
+    }
+    step(0.2);
+    expect(rockFisherOf(rec.stage)).not.toBeNull();
   });
 });

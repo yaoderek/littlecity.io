@@ -35,7 +35,8 @@ import type { Load } from '../people/errand';
 import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type Landing, type TownEmpire } from './empire';
 import { groundY, isLand, Paths, type P2 } from './paths';
-import { appView, capFor, rough } from './view';
+import { setRockFisher } from './shore/fisher';
+import { appView, capFor, inJob, rough } from './view';
 import { Walker, type Pt } from './walker';
 
 export { PILE, type Beach } from './beach';
@@ -99,6 +100,8 @@ interface Settler {
   fisher?: boolean;
   /** Lays the fire by day and lights it as night falls (art-1 fix 2: it is seen to be lit within nightfall). */
   keeper?: boolean;
+  /** Put aside while the player fishes from his rock in his place (the eye stands where he stood). */
+  aside?: boolean;
 }
 
 /** The fire's plume: puffs in the air at once, and the seconds each lives. */
@@ -360,6 +363,13 @@ function think(st: State, s: Settler, i: number): void {
   else s.plan.push({ pose: rand(st.seed, 'idle', i, Math.floor(st.signals.time.seconds / 5)) < 0.5 ? 'chat' : 'stand', wait: 5, idle: moment(st) });
 }
 
+/** The fisher is on his rock with his line out (his hand may show over him). */
+function fishing(st: State, s: Settler): boolean {
+  if (!s.fisher || !st.rock || !s.w.shown || s.w.still !== 'fish' || !s.w.arrived) return false;
+  const at = fishSpot(st.rock);
+  return Math.hypot(s.w.x - at.x, s.w.z - at.z) <= 0.3;
+}
+
 function drawFire(st: State, dt: number): void {
   const f = st.beach!.fire;
   const night = nightNow(st);
@@ -441,6 +451,21 @@ function step(st: State, dt: number): void {
       s.going = false;
       s.w.walk([]);
     }
+    // The player fishes from the rocks in the fisher's place: he is not drawn till the job is over.
+    if (s.fisher && st.rock) {
+      if (inJob() && !s.aside && fishing(st, s)) {
+        s.aside = true;
+        s.w.hide();
+      } else if (s.aside && !inJob()) {
+        s.aside = false;
+        const at = fishSpot(st.rock);
+        s.w.at({ ...at, y: groundY(st.shape, at.x, at.z) }, s.w.heading);
+      }
+      if (s.aside) {
+        i++;
+        continue;
+      }
+    }
     if (!s.home) {
       if (s.plan.length === 0) think(st, s, i);
       run(st, s, dt);
@@ -500,6 +525,11 @@ export default defineSystem<State>({
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
     });
+    // Mend 2: the hands find the settler fishing from the rocks (he is not one of the crowd's people).
+    setRockFisher(ctx.stage, () => {
+      const s = st.settlers.find((q) => q.fisher && !q.aside);
+      return s && fishing(st, s) ? { x: s.w.x, y: s.w.y, z: s.w.z, fishing: true } : null;
+    });
     states.set(ctx.stage, st);
     return st;
   },
@@ -521,6 +551,7 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.off();
+    setRockFisher(st.stage, null);
     clear(st);
     states.delete(st.stage);
   },
