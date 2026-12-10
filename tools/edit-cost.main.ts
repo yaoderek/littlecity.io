@@ -9,6 +9,8 @@
 //   dressed   the shell's `dressed`: the rules' see() with the dressing
 //   mist      the view's mist field made again round what changed (mistFieldPatch, revealOf)
 //
+// Timed on this thread's CPU clock where Node has one (24 here and on the gate), so a busy machine does not
+// move the numbers much; the page runs the same code about a third faster than Node does here.
 // Life's sync and the drawing need the page (.context/perf/edit.mjs); these are the parts that can be timed
 // here. Returns the medians and the worst of each part over the edits.
 
@@ -33,6 +35,19 @@ export interface SceneCost {
 }
 
 const NOW = 1_800_000_000_000;
+
+const thread = (process as { threadCpuUsage?: () => { user: number; system: number } }).threadCpuUsage?.bind(process);
+/**
+ * Milliseconds on this thread's CPU clock (process.threadCpuUsage): the work, without the turns other jobs on a
+ * shared machine take meanwhile (tests/helpers/cost.ts). Wall time where Node has no thread clock.
+ */
+const clockMs = (): number => {
+  if (!thread) return performance.now();
+  const u = thread();
+  return (u.user + u.system) / 1000;
+};
+/** True when the parts are timed on this thread's CPU clock. */
+export const cpuClock = thread !== undefined;
 
 /** Called once the warm-up edits are done, and after the last edit (a profiler, tools/edit-cost.mjs --prof). */
 export interface Hooks {
@@ -90,16 +105,16 @@ export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}):
     const e = next();
     if (!e) break;
     if (i === warm) hooks.start?.(scene);
-    const t0 = performance.now();
+    const t0 = clockMs();
     const ok = game.edit(e).ok;
-    const t1 = performance.now();
+    const t1 = clockMs();
     if (!ok) throw new Error('the edit was refused');
     run.update(game.world, game.shape);
-    const t2 = performance.now();
+    const t2 = clockMs();
     const ready = game.poll();
-    const t3 = performance.now();
+    const t3 = clockMs();
     if (ready) run.dressed(game.world, ready.shape, ready.dressing);
-    const t4 = performance.now();
+    const t4 = clockMs();
     const f = run.field;
     if (f.version >= 0) {
       const bytes = f.bytes;
@@ -108,7 +123,7 @@ export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}):
       mistBytes = bytes.slice();
       mistLights = run.lights.map((l) => ({ ...l }));
     }
-    const t5 = performance.now();
+    const t5 = clockMs();
     clock += 700;
     run.frame(0.016);
     if (i < warm) continue;
@@ -133,7 +148,7 @@ export function main(scenes: readonly string[], edits: number, log: (line: strin
   for (const s of scenes) {
     const r = measure(s, edits, 3, hooks);
     out.push(r);
-    log(`${s} (${r.edits} houses by the landing): median / worst ms`);
+    log(`${s} (${r.edits} houses by the landing): median / worst ms${cpuClock ? ' of CPU' : ''}`);
     for (const p of PARTS) log(`  ${p.padEnd(8)} ${median(r.ms[p]).toFixed(2).padStart(7)} / ${Math.max(...r.ms[p]).toFixed(2)}`);
     log(`  ${'all'.padEnd(8)} ${median(r.total).toFixed(2).padStart(7)} / ${Math.max(...r.total).toFixed(2)}`);
   }
