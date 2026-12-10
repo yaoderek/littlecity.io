@@ -21,7 +21,10 @@ export interface SceneNote {
   dispose(): void;
 }
 
-export function sceneNote(ui: Interface, now: () => number = () => performance.now() / 1000): SceneNote {
+/** Empire (src/ui/lights/raid.ts): the raid is told in one line at the top instead of a note with Watch. */
+export const NOTED_IN_EMPIRE: ReadonlySet<string> = new Set([...NOTED].filter((k) => k !== 'raid'));
+
+export function sceneNote(ui: Interface, now: () => number = () => performance.now() / 1000, noted: ReadonlySet<string> = NOTED): SceneNote {
   /** Scenes already noted (or passed over), by their number. */
   const seen = new Set<number>();
   let showing: Scene | null = null;
@@ -38,7 +41,7 @@ export function sceneNote(ui: Interface, now: () => number = () => performance.n
         showing = null;
       }
       // An urgent scene (the raid) takes the place of a note showing for another.
-      const urgent = on.find((s) => s.urgent && NOTED.has(s.kind) && !seen.has(s.n) && s.title && s.noteworthy());
+      const urgent = on.find((s) => s.urgent && noted.has(s.kind) && !seen.has(s.n) && s.title && s.noteworthy());
       if (urgent && showing && !showing.urgent) {
         close?.();
         close = null;
@@ -48,7 +51,7 @@ export function sceneNote(ui: Interface, now: () => number = () => performance.n
       for (const s of urgent ? [urgent] : on) {
         // Only the really big events get a note: a raid, a wedding, a ship launched (NOTED). A beach day, a picnic, a
         // snowball fight are there to be come upon, not announced (Derek, 2026-11-21).
-        if (!NOTED.has(s.kind)) continue;
+        if (!noted.has(s.kind)) continue;
         if (seen.has(s.n) || !s.title || !s.noteworthy()) continue;
         seen.add(s.n);
         if (!s.urgent && now() - last < SCENES.noteGap) continue;

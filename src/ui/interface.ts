@@ -367,6 +367,11 @@ export function createInterface(host: InterfaceHost): Interface {
           const r = canvas.getBoundingClientRect();
           feedback.refuse(line, x + r.left, y + r.top);
         },
+        // (Stage 3: the building under the pointer, for Mend's price at the cursor.)
+        cellAt: (x, y) => {
+          const p = look(x, y)?.pick;
+          return p && p.hit === 'block' ? p.cell : null;
+        },
       })
     : null;
   /** Empire's way round the sea (./nav.ts), made once the pointer is attached; null in Free build. */
@@ -640,15 +645,20 @@ export function createInterface(host: InterfaceHost): Interface {
     dot: (row) => (row === 'grow' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),
     tried: (row) => void (row === 'grow' && dots.used('grow')),
     ...(host.stats ? { stats: () => host.stats!.on, setStats: (on: boolean) => host.stats!.set(on) } : {}),
-    rebuild: () => mischiefOf(view.stage).rebuild,
-    setRebuild(on) {
-      mischiefOf(view.stage).rebuild = on;
-      try {
-        localStorage.setItem(REBUILD_KEY, on ? 'on' : 'off');
-      } catch {
-        // No storage: the choice lasts until the page closes.
-      }
-    },
+    // In Empire nothing rebuilds by itself and Mend is paid for (src/life/lights/raid): no Rebuild switch.
+    ...(lightsUi
+      ? {}
+      : {
+          rebuild: () => mischiefOf(view.stage).rebuild,
+          setRebuild(on: boolean) {
+            mischiefOf(view.stage).rebuild = on;
+            try {
+              localStorage.setItem(REBUILD_KEY, on ? 'on' : 'off');
+            } catch {
+              // No storage: the choice lasts until the page closes.
+            }
+          },
+        }),
   });
   try {
     // Raiders come on their own only once the player has switched them on in the menu (off by default since
@@ -1576,10 +1586,12 @@ export function createInterface(host: InterfaceHost): Interface {
       // (Over the flat map nothing is aimed at: the island under it is hidden.)
       if (nav?.charting) return sink.hoverEnd();
       hoverAt = { x, y };
+      lightsUi?.hover(x, y);
       if (handHeld()) canvas.style.cursor = hand.hover(x, y) ? 'grab' : '';
       ghostPace.want();
     },
     hoverEnd() {
+      lightsUi?.hover(null);
       hand.hoverEnd();
       hoverAt = null;
       shownRun = null;

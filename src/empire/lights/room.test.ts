@@ -2,6 +2,8 @@
 // lighting 5 more round it): the simulator's town fits there, built in the order the model player builds
 // it, every piece on land that is clear when it is placed.
 
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';

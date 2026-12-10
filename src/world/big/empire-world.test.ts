@@ -1,5 +1,7 @@
 // The world of the design (section 5): the bands' promises, the margins and the landing's shape, on 20
 // seeds.
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
@@ -57,10 +59,11 @@ describe('the empire world', () => {
     expect(plan.landing.stream.length).toBeGreaterThanOrEqual(6);
     for (const c of plan.landing.stream) expect(terrain.height[c]).toBe(0);
     expect(world.blocks.size).toBeGreaterThanOrEqual(30);
+    const inTown = (c: number): boolean => plan.towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 13);
     for (const [c, b] of world.blocks) {
-      // Trees, and the old empire's ruins (damage stage 3).
-      if (b.kind !== 'tree') expect(ruinStage(b.ruin), b.kind).toBeGreaterThanOrEqual(2);
-      expect(terrain.height[at(keyX(c), keyZ(c))]).toBeGreaterThan(0);
+      // Trees, the old empire's ruins (damage stage 3) and the survivor towns (Stage 3, ./towns.test.ts).
+      if (b.kind !== 'tree' && !inTown(c)) expect(ruinStage(b.ruin), b.kind).toBeGreaterThanOrEqual(2);
+      if (!inTown(c)) expect(terrain.height[at(keyX(c), keyZ(c))]).toBeGreaterThan(0);
     }
     // The capital toward the far corner, with the Great Lighthouse.
     const capital = lands[plan.capital.land]!;

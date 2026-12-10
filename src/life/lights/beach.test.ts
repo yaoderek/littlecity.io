@@ -1,6 +1,8 @@
 // The landing's beach (beach.ts) on real empire worlds: the wreck lies whole on the lowest land beside the
 // water, clear of any bank, a few columns from the fire; its things lie between it and the fire.
 
+// Towns (Stage 3): the empire world grows its survivor towns with the town maker, handed over here.
+import '@/life/lights/towns/grow';
 import { describe, expect, test } from 'vitest';
 import { columnIndex, setMapSize } from '@/core/grid';
 import { EMPIRE_SIZE, generateEmpireWorld } from '@/world/big/empire-world';
