@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { headingOf } from '@/empire/voyage/sailing';
 import { bearing, boardOf, engageHeading, leadPoint, SeaFight, stationOf, steerFor, velocity, within, type FightSetup } from './fight';
-import { HULL_HITS, RELOAD } from './tuning';
+import { HULL_HITS, RELOAD, STATION } from './tuning';
 
 const WIND = { dirX: 1, dirZ: 0, strength: 0.4 };
 /** Open sea, 200 columns square. */
@@ -99,9 +99,9 @@ describe('the fleet’s simple tactics', () => {
 
   test('station astern: on the flagship’s track, a ship’s length or so apart', () => {
     const trail = Array.from({ length: 20 }, (_, i) => ({ x: i, z: 0 })); // she sailed toward +x
-    expect(stationOf(trail, 0)).toEqual({ x: 19, z: 0 });
-    expect(stationOf(trail, 1)).toEqual({ x: 13, z: 0 });
-    expect(stationOf(trail, 2)).toEqual({ x: 7, z: 0 });
+    expect(stationOf(trail, 0, 6)).toEqual({ x: 19, z: 0 });
+    expect(stationOf(trail, 1, 6)).toEqual({ x: 13, z: 0 });
+    expect(stationOf(trail, 2, 6)).toEqual({ x: 7, z: 0 });
   });
 
   test('the line follows the flagship on her course and keeps its order', () => {
@@ -112,7 +112,7 @@ describe('the fleet’s simple tactics', () => {
     expect(a!.boat.z).toBeLessThan(80);
     expect(b!.boat.z).toBeGreaterThan(a!.boat.z);
     expect(c!.boat.z).toBeGreaterThan(b!.boat.z);
-    expect(Math.hypot(b!.boat.x - a!.boat.x, b!.boat.z - a!.boat.z)).toBeLessThan(12);
+    expect(Math.hypot(b!.boat.x - a!.boat.x, b!.boat.z - a!.boat.z)).toBeLessThan(STATION.spacing * 2);
   });
 });
 
@@ -167,7 +167,7 @@ describe('a whole sea fight', () => {
       expect(r.oursLost).toBe(0);
       expect(r.overs).toBe(1);
       // (A bot's hand: a player's first fights run longer, two to four minutes.)
-      expect(r.seconds).toBeGreaterThan(45);
+      expect(r.seconds).toBeGreaterThan(40);
       expect(r.seconds).toBeLessThan(240);
     }
   });

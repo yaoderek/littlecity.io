@@ -63,7 +63,7 @@ export const FIRE = { oneIn: 4, every: 7, lasts: 15 } as const;
 export const CLOSE = { alongside: 2.6, torches: 1.4, grapple: 2.6, board: 7, alone: 20, strikeHits: 2, drawOff: 8 } as const;
 
 /** The player's ships keep this range from their target, put her abeam, and fall out of line this far apart. */
-export const STATION = { inner: 7, outer: 13, spacing: 6, engage: 28 } as const;
+export const STATION = { inner: 7, outer: 13, spacing: 8, engage: 28 } as const;
 
 /** A struck ship taken as a prize: E within this many columns of her. */
 export const PRIZE = { reach: 5 } as const;
