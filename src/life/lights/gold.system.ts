@@ -6,10 +6,13 @@
 // never a storm: at most one coin a second on screen (six in ten seconds on a phone); coins waiting
 // their turn from one building are merged into one.
 //
-// Round A: a coin says what sold (work/coins.ts): it carries the small picture of the good that fed the
-// seller (grey pencil where that link runs below its full share), a chain's coin is 1.3 times the plain
-// one, and while the market is on a stall's, shop's or inn's is twice the size. On return from time away
-// (`away`) each roof gives up its coins in turn over five seconds, the biggest earner first (mend 10).
+// Round A (Derek, 2026-12-09): steady income raises no coin at all: the gold count and the gold a second
+// simply tick, and a working building is read from the town itself (open shutters, turning sails, people
+// carrying). A coin rises only for one-time pay: a gathered bubble's pay, a job's, salvage, a trader's
+// deal, a spar's barrel (the `earned` events that are not `why: 'rate'`; before the rules give `why`, any
+// `earned` at a producer's coin place is taken as steady), a discovery's prize, and the return from time
+// away, when each roof gives up its coins in turn over five seconds, the biggest earner first (mend 10).
+// Every coin is drawn at COIN_SIZE of the first build's (1/1.4).
 //
 // Other things fly to the counts the same way (`riseTo`): the pay of a gathering, a discovery's gold
 // and blocks (block cards fly to the tray's Blocks count, `setBlocksTarget`). They are not queued.
@@ -21,9 +24,7 @@ import { type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
-import { compose, translation } from '@/core/mat4';
 import { cardMesh, glintMesh, markerMesh, starMesh, type CardPicture } from '@/parts/lights/art';
-import { pencilMesh } from '@/parts/lights/work';
 import type { ShapePlan } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { arc, easeIn, easeOut } from '../motion/ease';
@@ -32,8 +33,7 @@ import { phoneSized } from '../quality';
 import { empireOf, type TownEmpire } from './empire';
 import { blocksTargetNow, coinTargetNow } from './taps';
 import { appView, capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
-import { coinLook, returnShower } from './work/coins';
-import { reads } from './work/reads';
+import { returnShower } from './work/coins';
 
 /** Coins allowed to set off: one a second on a desktop, six in ten seconds on a phone. */
 export const COIN_RATE = { desktop: 1, phone: 0.6 } as const;
@@ -41,6 +41,14 @@ export const COIN_RATE = { desktop: 1, phone: 0.6 } as const;
 export const RISE = 0.9, FLY = 1.1;
 /** Seconds the return's shower takes, roof by roof (mend 10). */
 export const SHOWER_OVER = 5;
+/** Every coin's size against the first build's (Derek: they were about 1.4 times too big). */
+export const COIN_SIZE = 1 / 1.4;
+
+/** Whether an `earned` is steady income (no coin): the rules' `why: 'rate'`, or, before they give `why`, any pay at a producer's coin place. */
+export function steady(p: { at: CellKey; why?: string }, producers: () => readonly { at: CellKey }[]): boolean {
+  if (p.why !== undefined) return p.why === 'rate';
+  return producers().some((q) => q.at === p.at);
+}
 
 interface Waiting {
   at: CellKey;
@@ -66,9 +74,6 @@ interface Flying {
   /** How high it rises before it flies. */
   up: number;
   big: number;
-  /** A coin's good (work/coins.ts): its picture, in grey pencil or not. */
-  pic: CardPicture | null;
-  pencil: boolean;
 }
 
 interface State {
@@ -114,9 +119,7 @@ function earned(st: State, at: CellKey, gold: number): void {
 }
 
 function launch(st: State, w: Waiting): void {
-  const e = st.empire ? reads(st.empire) : null;
-  const look = e ? coinLook(w.at, e.producers(), e.links?.() ?? [], e.bigDays?.() ?? []) : { pic: null, pencil: false, big: 1 };
-  st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: look.big, pic: look.pic, pencil: look.pencil });
+  st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
   st.launched++;
   const k = zoomScale(1, 2);
   fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(w.x, w.y, w.z, 0, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, out), { smooth: true });
@@ -129,7 +132,7 @@ function shower(st: State, list: readonly { at: CellKey; gold: number }[]): void
     for (let j = 0; j < r.n; j++) {
       const a = (hash(r.at, j, 'shower') % 628) / 100;
       const spread = r.n > 1 ? 0.35 : 0;
-      st.flying.push({ ...p, age: -(r.start + j * 0.14), seed: ++st.seq, ox: Math.cos(a) * spread, oz: Math.sin(a) * spread, card: null, star: false, to: 'gold', up: 1.7, big: r.big, pic: null, pencil: false });
+      st.flying.push({ ...p, age: -(r.start + j * 0.14), seed: ++st.seq, ox: Math.cos(a) * spread, oz: Math.sin(a) * spread, card: null, star: false, to: 'gold', up: 1.7, big: r.big });
       st.launched++;
     }
   }
@@ -193,19 +196,14 @@ function draw(st: State, dt: number): void {
       continue;
     }
     const turn = rough() ? 1 : Math.cos(f.age * 6 + f.seed);
-    const m = facingCamera(x, y, z, k, M) as number[];
+    const kc = k * COIN_SIZE;
+    const m = facingCamera(x, y, z, kc, M) as number[];
     const w = Math.max(0.12, Math.abs(turn));
     m[0]! *= w;
     m[1]! *= w;
     m[2]! *= w;
     st.pool.draw('coin', markerMesh, m).setParams(1, 0, 0, TOKEN);
-    if (f.pic) {
-      // The good it sold: a small card held up at the coin's shoulder (it does not turn with the coin).
-      const pic = f.pic;
-      const holder = compose(facingCamera(x, y, z, k, M2), translation(0.15, 0.02, 0.02), [0.72, 0, 0, 0, 0, 0.72, 0, 0, 0, 0, 0.72, 0, 0, 0, 0, 1]);
-      st.pool.draw(`sold:${pic}:${f.pencil}`, (): MeshData => (f.pencil ? pencilMesh(`card:${pic}`, cardMesh(pic)) : cardMesh(pic)), holder).setParams(1, 0, 0, TOKEN);
-    }
-    if (!rough() && turn > 0.92) st.pool.draw('glint', glintMesh, facingCamera(x + 0.12 * k, y + 0.12 * k, z, k * 0.9, M2)).setParams(1, 0, 0, TOKEN);
+    if (!rough() && turn > 0.92) st.pool.draw('glint', glintMesh, facingCamera(x + 0.12 * kc, y + 0.12 * kc, z, kc * 0.9, M2)).setParams(1, 0, 0, TOKEN);
   }
   st.flying.length = kept;
   st.pool.end();
@@ -218,7 +216,7 @@ function attach(st: State, e: TownEmpire | null): void {
   st.waiting = [];
   if (!e) return;
   st.offs.push(
-    e.on('earned', (p) => earned(st, p.at, p.gold)),
+    e.on('earned', (p) => void (!steady(p as { at: CellKey; why?: string }, () => e.producers()) && earned(st, p.at, p.gold))),
     e.on('away', (p) => shower(st, p.by)),
   );
 }
@@ -242,7 +240,7 @@ export function riseTo(stage: LifeStage, x: number, y: number, z: number, n: num
   for (let i = 0; i < n; i++) {
     const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.6;
     const r = n > 1 ? (opts.spread ?? 0.35) * (opts.big ?? 1) : 0;
-    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, star: !!opts.star, to: opts.card ? 'blocks' : 'gold', up: opts.up ?? 1.7, big: opts.big ?? 1, pic: null, pencil: false });
+    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, star: !!opts.star, to: opts.card ? 'blocks' : 'gold', up: opts.up ?? 1.7, big: opts.big ?? 1 });
     st.launched++;
   }
 }

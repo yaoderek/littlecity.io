@@ -41,7 +41,7 @@ function flat(b: MeshBuilder, ink: string, colour: string, pts: readonly P2[], z
 }
 
 /** Board sizes: the board's half width and height, its middle's height over the ground. */
-export const WANTED = { hw: 0.15, hh: 0.105, cy: 0.5 } as const;
+export const WANTED = { hw: 0.19, hh: 0.135, cy: 0.52 } as const;
 
 /**
  * Hands wanted: a whitewashed board on a stake, standing on the ground at the origin, the board facing +Z
@@ -67,20 +67,21 @@ export function wantedBoardMesh(): MeshData {
       face(() => {
         const zz = side > 0 ? z : 0.041;
         flat(b, `paint${side}`, PALETTE.white, [[-hw, cy - hh], [hw, cy - hh], [hw, cy + hh], [-hw, cy + hh]], zz);
-        // The hand: a palm, four fingers up, the thumb out to the side.
-        const hx = -0.035, hy = cy - 0.03;
+        // The hand, big and bold: a palm, four fingers up and spread a little, the thumb out to the side.
+        const hx = -0.05, hy = cy - 0.045;
         const ink = PALETTE.redDark;
-        flat(b, `palm${side}`, ink, ell(hx, hy, 0.034, 0.03, 14), zz + 0.002);
+        flat(b, `palm${side}`, ink, ell(hx, hy, 0.058, 0.05, 18), zz + 0.002);
         for (let i = 0; i < 4; i++) {
-          const fx = hx - 0.024 + i * 0.016;
-          const top = hy + 0.062 - Math.abs(i - 1.5) * 0.008;
-          flat(b, `finger${side}${i}`, ink, [[fx - 0.006, hy + 0.01], [fx + 0.006, hy + 0.01], [fx + 0.006, top], [fx, top + 0.006], [fx - 0.006, top]], zz + 0.002);
+          const fx = hx - 0.042 + i * 0.028;
+          const lean = (i - 1.5) * 0.008;
+          const top = hy + 0.112 - Math.abs(i - 1.5) * 0.014;
+          flat(b, `finger${side}${i}`, ink, [[fx - 0.011, hy + 0.02], [fx + 0.011, hy + 0.02], [fx + 0.011 + lean, top], [fx + lean, top + 0.01], [fx - 0.011 + lean, top]], zz + 0.002);
         }
-        flat(b, `thumb${side}`, ink, [[hx + 0.024, hy - 0.006], [hx + 0.034, hy + 0.004], [hx + 0.058, hy + 0.03], [hx + 0.05, hy + 0.036], [hx + 0.024, hy + 0.014]], zz + 0.002);
-        // A little hammer beside it.
+        flat(b, `thumb${side}`, ink, [[hx + 0.04, hy - 0.012], [hx + 0.056, hy + 0.002], [hx + 0.092, hy + 0.04], [hx + 0.08, hy + 0.052], [hx + 0.04, hy + 0.02]], zz + 0.002);
+        // A little hammer beside it: work to be had here.
         b.setInk(`hammer${side}`).setColor(PALETTE.ink);
-        stroke(b, [[0.07, cy - 0.065], [0.1, cy + 0.035]], 0.012, zz + 0.002);
-        flat(b, `head${side}`, PALETTE.ink, [[0.075, cy + 0.03], [0.125, cy + 0.045], [0.12, cy + 0.065], [0.07, cy + 0.05]], zz + 0.002);
+        stroke(b, [[0.1, cy - 0.095], [0.13, cy + 0.04]], 0.016, zz + 0.002);
+        flat(b, `head${side}`, PALETTE.ink, [[0.1, cy + 0.035], [0.165, cy + 0.052], [0.158, cy + 0.08], [0.094, cy + 0.062]], zz + 0.002);
       });
     }
     return b.build();
@@ -177,21 +178,3 @@ export function logPileMesh(n: number): MeshData {
   });
 }
 
-/**
- * The same mesh drawn in grey pencil: every colour taken to a light grey of its own lightness (the white
- * card stays paper). For a good carried less than its full share (a coin's picture, coins.ts).
- */
-export function pencilMesh(name: string, m: MeshData): MeshData {
-  return cached(`pencil:${name}`, () => {
-    const color = new Uint8Array(m.color.length);
-    for (let i = 0; i < m.color.length; i += 3) {
-      const l = 0.299 * m.color[i]! + 0.587 * m.color[i + 1]! + 0.114 * m.color[i + 2]!;
-      // Pencil on paper: darks to a soft graphite, lights to the paper's own.
-      const g = Math.round(120 + (l / 255) * 118);
-      color[i] = g;
-      color[i + 1] = g;
-      color[i + 2] = Math.min(255, g + 4);
-    }
-    return { ...m, color };
-  });
-}
