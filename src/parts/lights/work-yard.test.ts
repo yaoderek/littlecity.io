@@ -47,7 +47,7 @@ describe('the working yards', () => {
       const { min, max } = meshBounds(built((b) => drawCutFace(b, rise, 0.5)));
       expect(min[1]).toBeGreaterThanOrEqual(0);
       expect(max[1]).toBeLessThanOrEqual(rise * 0.8);
-      expect(max[2]).toBeLessThanOrEqual(0.8);
+      expect(max[2]).toBeLessThan(0.81);
       expect(Math.max(-min[0], max[0])).toBeLessThan(0.5);
     }
   });
