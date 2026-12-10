@@ -200,6 +200,7 @@ function clearingTree(edit: Edit & { type: 'placeBlock' }, pick: Pick, ctx: Acti
   const tree = below(edit.cell);
   if (ctx.world.blocks.get(tree)?.kind !== 'tree') return null;
   const place: Edit = { ...edit, cell: tree, from: ctx.world.blocks.has(below(tree)) ? below(tree) : null };
+  if (!canApply(ctx.world, ctx.terrain, { type: 'eraseBlock', cell: tree }).ok) return null;
   if (edit.kind === 'stairs') place.rot = stairsRot(tree, pick.point, { ...ctx, world: applyEdit(ctx.world, ctx.terrain, { type: 'eraseBlock', cell: tree }) });
   const steps = treeSwap(ctx.world, ctx.terrain, place);
   return steps ? { tries: [steps[0]!], at: tree, steps } : null;
@@ -212,6 +213,8 @@ function clearingTree(edit: Edit & { type: 'placeBlock' }, pick: Pick, ctx: Acti
 export function treeSwap(w: World, t: Terrain, place: Edit & { type: 'placeBlock' }): Edit[] | null {
   if (place.kind === 'tree' || w.blocks.get(place.cell)?.kind !== 'tree') return null;
   const erase: Edit = { type: 'eraseBlock', cell: place.cell };
+  // (A tree that may not be felled, on land not open to the player, is no swap: asking threw, every frame.)
+  if (!canApply(w, t, erase).ok) return null;
   return canApply(applyEdit(w, t, erase), t, place).ok ? [erase, place] : null;
 }
 

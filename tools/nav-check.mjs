@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// Getting round an empire (src/ui/nav.ts), checked with the real pointer, wheel, keys and fingers.
-// Plays the real game in Empire and in Free build and asserts what must be true:
+// Getting round the one world (src/ui/nav.ts), checked with the real pointer, wheel, keys and fingers.
+// Plays the one world under its mist (?size=256&seed=5&towns=4&mist=1, Empire's map controls) and Free
+// build, and asserts what must be true:
 //
 //   the wheel with a piece held zooms (12% a notch) and never changes its size; Shift + scroll does
 //   a drag pans exactly (the ground under the pointer stays under it) and places nothing, also when it
 //     starts on a building; a click still places; a right click erases nothing; X + click erases
 //   W A S D pan, Q and E turn smoothly (no steps, no snapping); the compass turns north up
-//   H glides home; M goes to the map and back to exactly where the view was; Esc goes to the island
-//     under the view; a double-click on an island on the map glides down to it; zooming in from the map
-//     lands on what the pointer is over
-//   the view cannot leave the known sea, however far it is dragged, flung or zoomed out
+//   H glides home; M goes to the flat map and back to exactly where the view was; zooming in from the
+//     map lands on what the pointer is over
+//   the view cannot leave the world, however far it is dragged, flung or zoomed out
+//   (the stitched sea's cases, Esc to the island under the view and a double-click on an island on the
+//   chart, went with the lattice)
 //   no frame shows clipped geometry at a list of awkward poses (each pose drawn with the clip planes as
 //     they are and far wider: anything the planes cut differs)
 //   touch on a 390 × 844 page: one finger pans and places nothing, a tap places, a long press erases
@@ -27,7 +29,7 @@ import { parseArgs, startServer } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
 const only = flags.only ? String(flags.only) : null;
-const EMPIRE = '/?empire=new&seed=7&rank=3&coins=6000&stock=60&ship=cog';
+const EMPIRE = `/?${flags.q ?? 'size=256&seed=5&towns=4&mist=1'}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -40,19 +42,28 @@ const wanted = (name) => !only || name.includes(only);
 const server = await startServer();
 const browser = await launchBrowser();
 
-/** Opens Empire and waits for the sea. */
+/** Where the view first looks (the first town): home. */
+let HOME = [24, 1, 24];
+/** Opens the one world and waits for its first town and the map controls. */
 async function empirePage(opts = {}) {
   const { page, errors } = await openPage(browser, server.url + EMPIRE, { width: 1440, height: 900, ...opts });
-  await page.waitForFunction(() => window.__lc?.session?.debug?.seaOpen && window.__lc.view.sea?.pick(10, 10) !== undefined, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.__lc?.game?.shape && window.__lc.ui?.debug?.().nav, null, { timeout: 180_000 });
   await wait(2500);
+  // Home is where H goes.
+  await page.keyboard.press('h');
+  await rest(page);
+  HOME = await page.evaluate(() => window.__lc.view.getCamera().target);
   return { page, errors };
 }
 
-// In the page: the sea position (columns) under a canvas point, the camera, and waiting for it to come to rest.
+// In the page: the point of the sea's level (columns) under a canvas point, the camera, and waiting for it to come to rest.
 const seaAt = (page, x, y) =>
   page.evaluate(([x, y]) => {
-    const p = window.__lc.view.sea.pick(x, y);
-    return p ? [(p.region % 25) * 48 + p.x, Math.floor(p.region / 25) * 48 + p.z] : null;
+    const r = window.__lc.view.screenToRay(x, y);
+    const o = r.origin, d = r.dir;
+    if (Math.abs(d[1]) < 1e-6) return null;
+    const t = -o[1] / d[1];
+    return [o[0] + d[0] * t, o[2] + d[2] * t];
   }, [x, y]);
 const cam = (page) => page.evaluate(() => window.__lc.view.getCamera());
 const nav = (page) => page.evaluate(() => window.__lc.ui.debug().nav);
@@ -69,11 +80,11 @@ async function rest(page) {
   );
   await wait(120);
 }
-/** The sea position of the camera's target (columns). */
+/** The camera's target (columns). */
 const targetSea = (page) =>
   page.evaluate(() => {
-    const lc = window.__lc, t = lc.view.getCamera().target, p = lc.session.toSea(t[0], t[2]);
-    return [p.sx, p.sz];
+    const t = window.__lc.view.getCamera().target;
+    return [t[0], t[2]];
   });
 /** A slow, real drag with the mouse, held still at the end so it does not glide on. */
 async function drag(page, x0, y0, x1, y1, button = 'left', steps = 20) {
@@ -91,7 +102,7 @@ try {
   // ── Empire, mouse and keys ────────────────────────────────────────────
   {
     const { page, errors } = await empirePage();
-    await page.evaluate(() => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24] }));
+    await page.evaluate((home) => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: home }), HOME);
     await rest(page);
     await page.keyboard.press('2'); // House
     await page.keyboard.press(']');
@@ -113,7 +124,7 @@ try {
       await page.keyboard.up('Shift');
       await wait(300);
       check('Shift + scroll sets the size and does not zoom', (await length(page)) === 4 && near((await cam(page)).zoom, z1, 1e-6), `length ${await length(page)}`);
-      await page.evaluate(() => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24] }));
+      await page.evaluate((home) => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: home }), HOME);
       await page.keyboard.press('[');
       await page.keyboard.press('[');
       await page.keyboard.press('[');
@@ -199,22 +210,22 @@ try {
       check('the compass turns north up and keeps the pitch', near((((c.yaw % 360) + 360) % 360) % 360, 0, 0.01) || near((((c.yaw % 360) + 360) % 360), 360, 0.01), `yaw ${c.yaw.toFixed(2)}, pitch ${c.pitch}`);
       check('… keeping the pitch', near(c.pitch, 41, 0.01));
     }
-    if (wanted('home') || wanted('map') || wanted('escape')) {
+    if (wanted('home') || wanted('map')) {
       // Away to the east, then home.
-      await page.evaluate(() => window.__lc.view.setCamera({ zoom: 1.2, target: [24 + 96, 1, 24] }));
+      await page.evaluate((home) => window.__lc.view.setCamera({ zoom: 1.2, target: [home[0] + 96, 1, home[2]] }), HOME);
       await rest(page);
       await page.keyboard.press('h');
       await rest(page);
       const h = await targetSea(page);
-      check('H glides home', Math.hypot(h[0] - (12 * 48 + 24), h[1] - (12 * 48 + 24)) < 6, `target at ${h.map((v) => v.toFixed(1))}`);
+      check('H glides home', Math.hypot(h[0] - HOME[0], h[1] - HOME[2]) < 6, `target at ${h.map((v) => v.toFixed(1))}`);
       // M and back.
       await page.evaluate(() => window.__lc.view.setCamera({ yaw: 70, pitch: 40, zoom: 2.4 }));
       await rest(page);
       const before = await cam(page), beforeSea = await targetSea(page);
       await page.keyboard.press('m');
       await rest(page);
-      const charting = await page.evaluate(() => window.__lc.view.sea.charting);
-      check('M goes to the flat map', charting);
+      const charting = await page.evaluate(() => window.__lc.view.getCamera().zoom < 0.3);
+      check('M goes to the flat map', charting, `zoom ${(await cam(page)).zoom.toFixed(3)}`);
       await page.keyboard.press('m');
       await rest(page);
       const after = await cam(page), afterSea = await targetSea(page);
@@ -223,28 +234,17 @@ try {
         near(after.zoom, before.zoom, 1e-3) && near(after.yaw, before.yaw, 0.01) && near(after.pitch, before.pitch, 0.01) && Math.hypot(afterSea[0] - beforeSea[0], afterSea[1] - beforeSea[1]) < 0.6,
         `zoom ${after.zoom.toFixed(3)}/${before.zoom.toFixed(3)}, ${Math.hypot(afterSea[0] - beforeSea[0], afterSea[1] - beforeSea[1]).toFixed(2)} columns`,
       );
-      // Escape over a neighbour: its whole-island view, not home's.
-      await page.evaluate(() => window.__lc.view.setCamera({ zoom: 2, target: [24 + 48 + 10, 1, 24 + 6] }));
-      await rest(page);
-      await page.keyboard.press('Escape');
-      await rest(page);
-      const e = await targetSea(page);
-      check('Esc goes to the island under the view', Math.hypot(e[0] - (13 * 48 + 24), e[1] - (12 * 48 + 24)) < 6, `target at ${e.map((v) => v.toFixed(1))}`);
     }
     if (wanted('map')) {
-      // Zooming in from the map lands on what the pointer is over; a double-click on an island glides down to it.
+      // Zooming in from the map lands on what the pointer is over.
       await page.keyboard.press('h');
       await rest(page);
       await page.keyboard.press('m');
       await rest(page);
-      const spot = await page.evaluate(() => {
-        // The middle of a neighbour island, on screen.
-        const lc = window.__lc, ids = lc.session.empire.state.inked.filter((id) => id !== 312 && lc.session.empire.chart.regions[id].bounty !== 'skerry');
-        const id = ids[0];
-        const [x, z] = lc.session.toRender({ sx: (id % 25) * 48 + 24, sz: Math.floor(id / 25) * 48 + 24 });
-        const [sx, sy] = lc.view.worldToScreen([x, 0.4, z]);
-        return { id, sx, sy };
-      });
+      const spot = await page.evaluate((home) => {
+        const [sx, sy] = window.__lc.view.worldToScreen([home[0] + 30, 0, home[2] + 10]);
+        return { sx, sy };
+      }, HOME);
       const under0 = await seaAt(page, spot.sx, spot.sy);
       await page.mouse.move(spot.sx, spot.sy);
       for (let i = 0; i < 22; i++) {
@@ -253,30 +253,15 @@ try {
       }
       await rest(page);
       const under1 = await seaAt(page, spot.sx, spot.sy);
-      const charted = await page.evaluate(() => window.__lc.view.sea.charting);
+      const charted = await page.evaluate(() => window.__lc.view.getCamera().zoom < 0.3);
       const drift = under0 && under1 ? Math.hypot(under0[0] - under1[0], under0[1] - under1[1]) : 99;
       check('zooming in from the map lands on what the pointer is over', !charted && drift < 1.5, `${drift.toFixed(2)} columns off, ${charted ? 'still the map' : 'down in 3D'}`);
-      await page.keyboard.press('m');
-      await rest(page);
-      const spot2 = await page.evaluate((id) => {
-        const lc = window.__lc;
-        const [x, z] = lc.session.toRender({ sx: (id % 25) * 48 + 24, sz: Math.floor(id / 25) * 48 + 24 });
-        const [sx, sy] = lc.view.worldToScreen([x, 0.4, z]);
-        return { sx, sy };
-      }, spot.id);
-      await page.mouse.dblclick(spot2.sx, spot2.sy);
-      await rest(page);
-      await wait(600);
-      const focus = await page.evaluate(() => ({ at: window.__lc.session.empire.state.at, charting: window.__lc.view.sea.charting }));
-      const where = await targetSea(page);
-      check('a double-click on an island on the map glides down to it', !focus.charting && Math.hypot(where[0] - ((spot.id % 25) * 48 + 24), where[1] - (Math.floor(spot.id / 25) * 48 + 24)) < 8, `target ${where.map((v) => v.toFixed(0))}, focus ${focus.at}`);
     }
     if (wanted('sea')) {
-      // However far it goes: inside the known sea, and H brings it back.
+      // However far it goes: over the world (and a margin round it), and H brings it back.
       const box = await page.evaluate(() => {
-        const ids = window.__lc.session.empire.state.inked;
-        const gx = ids.map((i) => i % 25), gz = ids.map((i) => Math.floor(i / 25));
-        return [Math.min(...gx) * 48 - 48, Math.min(...gz) * 48 - 48, (Math.max(...gx) + 2) * 48, (Math.max(...gz) + 2) * 48];
+        const n = Math.round(Math.sqrt(window.__lc.terrain().height.length));
+        return [-48, -48, n + 48, n + 48];
       });
       let inside = true;
       for (const key of ['d', 's', 'a', 'w']) {
@@ -308,26 +293,29 @@ try {
       await rest(page);
       t = await targetSea(page);
       inside &&= t[0] >= box[0] && t[0] <= box[2] && t[1] >= box[1] && t[1] <= box[3];
-      check('the view cannot leave the known sea', inside, `target ${t.map((v) => v.toFixed(0))} in ${box}`);
+      check('the view cannot leave the world', inside, `target ${t.map((v) => v.toFixed(0))} in ${box}`);
       await page.keyboard.press('h');
       await rest(page);
       const h = await targetSea(page);
-      check('… and H brings it back from anywhere', Math.hypot(h[0] - (12 * 48 + 24), h[1] - (12 * 48 + 24)) < 6);
+      check('… and H brings it back from anywhere', Math.hypot(h[0] - HOME[0], h[1] - HOME[2]) < 6);
     }
     if (wanted('clip')) {
       // A tall town, then awkward poses: low over the land, close in against the towers, far off over other regions.
-      await page.evaluate(() => {
-        const lc = window.__lc;
-        for (const [x, z] of [[20, 20], [24, 26], [30, 22], [18, 30], [28, 30]]) {
-          const base = lc.terrain().height[x + z * 48];
-          for (let y = base; y < base + 52 && y < 64; y++) lc.edit({ type: 'placeBlock', cell: x | (z << 6) | (y << 12), kind: 'tower', color: 'auto', from: null });
+      await page.evaluate(async (home) => {
+        const lc = window.__lc, { key } = await import('/src/core/grid.ts');
+        const n = Math.round(Math.sqrt(lc.terrain().height.length));
+        for (const [dx, dz] of [[-4, -4], [0, 2], [6, -2], [-6, 6], [4, 6]]) {
+          const x = Math.round(home[0]) + dx, z = Math.round(home[2]) + dz;
+          const base = lc.terrain().height[x + z * n];
+          for (let y = base; y < base + 52 && y < 64; y++) lc.edit({ type: 'placeBlock', cell: key(x, y, z), kind: 'tower', color: 'auto', from: null });
         }
-      });
+      }, HOME);
       await wait(3000);
       const poses = [];
-      for (const pitch of [0, 24, 35, 60, 85]) for (const zoom of [0.3, 1, 3, 14]) for (const yaw of [45, 225]) poses.push({ pitch, zoom, yaw, target: [24, 1, 24] });
-      for (const t of [[10, 3, 40], [24, 6, 24], [40, 0, 8]]) poses.push({ pitch: 24, zoom: 9, yaw: 300, target: t });
-      poses.push({ pitch: 24, zoom: 0.8, yaw: 10, target: [24 + 40, 1, 24 + 20] }, { pitch: 24, zoom: 1, yaw: 200, target: [-20, 1, 30] });
+      const [hx, , hz] = HOME;
+      for (const pitch of [0, 24, 35, 60, 85]) for (const zoom of [0.6, 1, 3, 14]) for (const yaw of [45, 225]) poses.push({ pitch, zoom, yaw, target: [hx, 1, hz] });
+      for (const t of [[hx - 14, 3, hz + 16], [hx, 6, hz], [hx + 16, 0, hz - 16]]) poses.push({ pitch: 24, zoom: 9, yaw: 300, target: t });
+      poses.push({ pitch: 24, zoom: 0.8, yaw: 10, target: [hx + 40, 1, hz + 20] }, { pitch: 24, zoom: 1, yaw: 200, target: [hx - 44, 1, hz + 6] });
       let worst = { bad: 0 };
       for (const p of poses) {
         const r = await page.evaluate(async (pose) => {
@@ -389,7 +377,7 @@ try {
       await wait(150);
       await touch('touchEnd', []);
     };
-    await page.evaluate(() => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.4, target: [24, 1, 24] }));
+    await page.evaluate((home) => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.4, target: home }), HOME);
     await rest(page);
     await page.evaluate(() => window.__lc.ui.tray.pickNumber?.(2));
     await wait(200);
@@ -485,7 +473,7 @@ try {
     await wait(600);
     const c2 = await cam(page);
     check('Free build: a right drag pans', near(c2.yaw, c1.yaw, 1e-6) && Math.hypot(c2.target[0] - c1.target[0], c2.target[2] - c1.target[2]) > 1);
-    await page.evaluate(() => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: [24, 1, 24] }));
+    await page.evaluate((home) => window.__lc.view.setCamera({ yaw: 45, pitch: 35, zoom: 1.6, target: home }), HOME);
     await page.keyboard.press('2');
     await wait(200);
     const item = await page.evaluate(() => window.__lc.ui.debug().item);
