@@ -51,7 +51,7 @@ export interface HelmJob extends Job<HelmTarget> {
 /** The chase eye: back along her line, up over the water, to port (world units); it looks this far ahead of her bow. */
 export const CHASE = { back: 8.5, up: 3.6, port: 1.4, ahead: 3, fov: 54 } as const;
 /** The bow's eye: abaft the stem, up, its pitch and lens. */
-export const BOW_EYE = { abaft: 0.75, up: 1.0, pitch: -7, fov: 62 } as const;
+export const BOW_EYE = { abaft: 0.5, up: 1.1, pitch: -4, fov: 62 } as const;
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
 /** The eye rises at most this much over land between it and her. */
