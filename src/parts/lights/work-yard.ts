@@ -87,8 +87,8 @@ export function drawLog(b: MeshBuilder, x: number, y: number, z0: number, z1: nu
 /** One trestle across the pit at z: two splayed legs each side, a cap beam the log rests on. */
 function trestle(b: MeshBuilder, z: number, top: number): void {
   for (const s of [-1, 1]) {
-    stick(b, [s * 0.2, 0, z - 0.06], [s * 0.07, top, z], 0.034);
-    stick(b, [s * 0.2, 0, z + 0.06], [s * 0.07, top, z], 0.034);
+    stick(b, [s * 0.2, 0.017, z - 0.06], [s * 0.07, top, z], 0.034);
+    stick(b, [s * 0.2, 0.017, z + 0.06], [s * 0.07, top, z], 0.034);
   }
   b.box([-0.12, top - 0.04, z - 0.035], [0.12, top, z + 0.035]);
 }
@@ -130,7 +130,7 @@ export function drawSawShed(b: MeshBuilder, seed: number): void {
   b.with({ color: YARD.shingle, pattern: PATTERN.shingles, ink: 'shed-roof' }, () => {
     for (const s of [-1, 1]) {
       b.at(compose(translation((s * ox) / 2, (eaveY + R) / 2, (z0 + z1) / 2), rotationZ(-s * ang)), () =>
-        b.box([-len / 2 - 0.02, -0.02, (z0 - z1) / 2 - 0.08], [len / 2 + 0.01, 0.02, (z1 - z0) / 2 + 0.08]),
+        b.box([-len / 2 - 0.02, -0.02, (z0 - z1) / 2 - 0.06], [len / 2 + 0.01, 0.02, (z1 - z0) / 2 + 0.06]),
       );
     }
   });
@@ -151,26 +151,21 @@ export function drawSawShed(b: MeshBuilder, seed: number): void {
 /** The rock cut back in squared benches against the face (+Z, at z = 0.5), `rise` levels high, the shear-legs over it. */
 export function drawCutFace(b: MeshBuilder, rise: number, seed: number): void {
   const H = Math.max(2, Math.min(4, rise)) * CELL_H - 0.03;
-  const benches: [number, number, number][] = [
-    // [front z, bottom y, top y]
-    [0.15, 0, H * 0.34],
-    [0.28, H * 0.34, H * 0.68],
-    [0.39, H * 0.68, H],
+  // The benches stepped back into the rock, each a little narrower and set off to one side, so the cut reads as
+  // worked stone and not a wall: [x from, x to, front z, bottom y, top y].
+  const benches: [number, number, number, number, number][] = [
+    [-0.47, 0.47, 0.14, 0, H * 0.34],
+    [-0.47, 0.38, 0.28, H * 0.34, H * 0.68],
+    [-0.3, 0.47, 0.4, H * 0.68, H],
   ];
   b.with({ color: YARD.cut, pattern: PATTERN.stone, ink: 'cut-face' }, () => {
-    for (const [z, y0, y1] of benches) b.box([-0.47, y0, z], [0.47, y1, 0.5], { skip: ['bottom', 'n'] });
+    for (const [x0, x1, z, y0, y1] of benches) b.box([x0, y0, z], [x1, y1, 0.5], { skip: ['bottom', 'n'] });
   });
-  // Wedge marks: short dark lines down each bench's face, and a row of wedge holes along its top edge.
-  b.with({ color: YARD.cutShade, pattern: PATTERN.none, ink: 'wedge-marks' }, () => {
-    benches.forEach(([z, y0, y1], i) => {
-      for (let k = 0; k < 4; k++) {
-        const x = -0.36 + k * 0.24 + (((seed * (i + 3) * 7.3 + k * 1.7) % 1) - 0.5) * 0.06;
-        b.box([x - 0.006, y0 + (y1 - y0) * 0.25, z - 0.004], [x + 0.006, y1 - 0.02, z]);
-      }
-    });
+  // Blocks cut and left standing on the benches, waiting for the shear-legs.
+  b.with({ color: YARD.cutShade, pattern: PATTERN.stone, ink: 'half-block' }, () => {
+    b.box([0.12, H * 0.34, 0.16], [0.34, H * 0.34 + 0.1, 0.27], { skip: ['bottom'] });
+    b.box([-0.4, H * 0.68, 0.29], [-0.22, H * 0.68 + 0.08, 0.38], { skip: ['bottom'] });
   });
-  // A block half cut out of the lowest bench, standing proud of it.
-  b.with({ color: YARD.cut, pattern: PATTERN.stone, ink: 'half-block' }, () => b.box([0.12, H * 0.34, 0.17], [0.34, H * 0.34 + 0.1, 0.27], { skip: ['bottom'] }));
   // Chips and dust at the foot.
   b.with({ color: YARD.dust, pattern: PATTERN.sand, ink: 'chips-dust' }, () => {
     dustPatch(b, 0.05, 0.05, 0.32, 0.08, seed);
@@ -185,8 +180,8 @@ export function drawCutFace(b: MeshBuilder, rise: number, seed: number): void {
   // the rope down to a stone in its sling.
   const top: Vec3 = [0, 1.02, 0.08];
   b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'shear-legs' }, () => {
-    stick(b, [-0.36, 0, -0.3], top, 0.036);
-    stick(b, [0.36, 0, -0.3], top, 0.036);
+    stick(b, [-0.36, 0.018, -0.3], top, 0.036);
+    stick(b, [0.36, 0.018, -0.3], top, 0.036);
   });
   b.with({ color: PALETTE.metal, pattern: PATTERN.none, ink: 'tackle' }, () => {
     b.box([-0.025, top[1] - 0.09, top[2] - 0.02], [0.025, top[1] - 0.02, top[2] + 0.02]);
@@ -194,7 +189,7 @@ export function drawCutFace(b: MeshBuilder, rise: number, seed: number): void {
   b.with({ color: '#d9c7a0', pattern: PATTERN.none, ink: 'rope' }, () => {
     stick(b, [0, top[1] - 0.09, top[2]], [0, 0.52, top[2]], 0.011);
     // The guy rope back to a peg in the yard.
-    stick(b, top, [0, 0, -0.48], 0.009);
+    stick(b, top, [0, 0.005, -0.46], 0.009);
   });
   b.with({ color: YARD.cut, pattern: PATTERN.stone, ink: 'hung-stone' }, () => b.box([-0.08, 0.38, top[2] - 0.07], [0.08, 0.52, top[2] + 0.07]));
 }

@@ -15,6 +15,7 @@
 // Where the landing has no wood by a free lot, the scene plants one (trees are free: a player would too).
 
 import { columnIndex, key, keyX, keyZ } from '@/core/grid';
+import { layBeach } from '@/life/lights/beach';
 import { islandOf } from '@/terrain/land';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import type { Stage } from '../lights-ready';
@@ -54,10 +55,26 @@ const rect = (x0: number, z0: number, x1: number, z1: number): Col[] => {
 const heightAt = (st: Stage, x: number, z: number): number =>
   x < 0 || z < 0 || x >= EMPIRE_SIZE || z >= EMPIRE_SIZE ? 0 : islandOf(st.b.world, st.g.terrain).height[columnIndex(x, z)]!;
 
-/** Nothing on the column (no block, no floor), its ground at `h`, lit, off the fire's ring. */
+/** What the yards keep off, as the town does (Stage): the wreck and the cargo and spars on the landing's beach. */
+const beachOf = new WeakMap<Stage, { x: number; z: number; r: number }[]>();
+function keepOff(st: Stage): { x: number; z: number; r: number }[] {
+  let k = beachOf.get(st);
+  if (!k) {
+    const beach = layBeach(st.g.terrain, st.g.plan.landing, st.seed);
+    k = [
+      { x: beach.wreck.x, z: beach.wreck.z, r: 4.5 },
+      ...[...beach.pile.map((p) => p.at), ...beach.strewn.map((p) => p.at), ...beach.stand].map((p) => ({ x: p.x, z: p.z, r: 2 })),
+    ];
+    beachOf.set(st, k);
+  }
+  return k;
+}
+
+/** Nothing on the column (no block, no floor), its ground at `h`, lit, off the fire's ring and the beach's wreck. */
 function bare(st: Stage, x: number, z: number, h: number): boolean {
   if (h <= 0 || heightAt(st, x, z) !== h || st.b.onTerrain(x, z) !== h || !st.field.clear(x, z)) return false;
   if (Math.hypot(x - st.fire.x, z - st.fire.z) < 3.5) return false;
+  if (keepOff(st).some((k) => Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z) < k.r)) return false;
   return !st.b.world.floors.has(key(x, h, z));
 }
 
