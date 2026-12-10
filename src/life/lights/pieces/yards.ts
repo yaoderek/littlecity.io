@@ -23,7 +23,12 @@ export interface YardPlace {
   at: YardFrame;
   /** A quarry: the square under the rock, +Z toward it. */
   face?: YardFrame;
+  /** A sawpit: the trees of its wood (within WOOD_REACH + 1 of the shed), nearest first, where logs are fetched. */
+  wood: { x: number; y: number; z: number }[];
 }
+
+/** How far a sawpit's wood reaches from its shed (R-K02's: three columns of the yard). */
+const WOOD = 3;
 
 /** The most stacked in a yard: six layers of planks, six squared stones. */
 export const STACK_MOST = 6;
@@ -57,12 +62,22 @@ export function yardsOf(shape: ShapePlan): YardPlace[] {
       if (!st || st.cells.length === 0) continue;
       let anchor = Infinity;
       for (const c of st.cells) if (c < anchor) anchor = c;
-      out.set(s.structure, { key: `${role}@${anchor}`, kind: role, structure: s.structure, at: frameOf(s.cell, s.dir) });
+      out.set(s.structure, { key: `${role}@${anchor}`, kind: role, structure: s.structure, at: frameOf(s.cell, s.dir), wood: [] });
     }
   }
   for (const [id, f] of faces) {
     const y = out.get(id);
     if (y) y.face = f;
+  }
+  const saws = [...out.values()].filter((y) => y.kind === 'sawpit');
+  if (saws.length) {
+    for (const t of shape.structures.values()) {
+      if (t.kind !== 'tree' || t.cells.length === 0) continue;
+      const c = t.cells[0]!;
+      const p = { x: keyX(c) + 0.5, y: keyY(c) * CELL_H, z: keyZ(c) + 0.5 };
+      for (const y of saws) if (Math.max(Math.abs(p.x - y.at.x), Math.abs(p.z - y.at.z)) <= WOOD + 1) y.wood.push(p);
+    }
+    for (const y of saws) y.wood.sort((a, b) => Math.hypot(a.x - y.at.x, a.z - y.at.z) - Math.hypot(b.x - y.at.x, b.z - y.at.z) || a.x - b.x || a.z - b.z);
   }
   return [...out.values()];
 }

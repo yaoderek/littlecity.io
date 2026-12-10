@@ -10,6 +10,7 @@
 //   stone cart   a short wooden rail run toward the face on its sleepers, a stone sledge on it with a squared
 //                block, chips and dust
 //   planks       the sawn planks racked under the shed: n layers of two (0–6), on two bearers
+//   logs         the logs carried in from the wood, waiting under the shed for the saw (0–2)
 //   stones       the squared blocks stacked by size beside the rail: n (0–6), the big ones under
 //   pit saw      the long two-man saw: a blade with the top-sawyer's tiller and the pit-man's box handle,
 //                standing on its lower end (+Y up the blade, the teeth toward +Z)
@@ -55,6 +56,8 @@ export const LOG = { z0: -0.32, z1: 1.08, cut0: -0.18, cut1: 0.5 } as const;
 export const RACK = { x: 0.25, z0: 0.72, z1: 1.36 } as const;
 /** The stone stack on the rail's square: its middle (x, z). */
 export const STACK = { x: -0.3, z: 0.02 } as const;
+/** Where the logs carried in wait under the shed, opposite the plank rack: x, and z from–to. */
+export const LOGS = { x: -0.27, z0: 0.6, z1: 0.98 } as const;
 
 /** A low soft heap (sawdust) of radius r and height h sitting at (x, y, z). */
 function heap(b: MeshBuilder, x: number, y: number, z: number, r: number, h: number): void {
@@ -230,6 +233,18 @@ export function planksMesh(n: number): MeshData {
         for (const x of [-0.042, 0.042]) b.box([x - 0.038, y, z0 + shift], [x + 0.038, y + 0.022, z1 - 0.02 + shift]);
       }
     });
+    return b.build();
+  });
+}
+
+/** The logs carried in and waiting for the saw: `n` (0–2) lying along the shed, one on the other. */
+export function logsMesh(n: number): MeshData {
+  const k = Math.max(0, Math.min(2, Math.round(n)));
+  return cached(`work-yard-logs-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'work-yard-logs' });
+    const r = 0.048;
+    if (k >= 1) drawLog(b, 0.0, r, LOGS.z0, LOGS.z1, r);
+    if (k >= 2) drawLog(b, 0.0, r * 2.7, LOGS.z0 + 0.03, LOGS.z1 - 0.02, r * 0.92);
     return b.build();
   });
 }

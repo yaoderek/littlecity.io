@@ -6,6 +6,8 @@
 //                       second), the pair working back along the log as the cut goes, a minute a cut
 //   a quarry, staffed   a quarryman at the face swinging his pick, another kneeling by the stack driving
 //                       wedges into a block
+//   the wood            now and then (a log a cut) a hand goes out to the sawpit's wood, trims a felled log
+//                       with his axe, shoulders it and carries it in to where the logs wait under the shed
 //   either, shut        nobody there, the saw leant against a trestle (the Work owner's Hands wanted board
 //                       says why, src/life/lights/work/shut.system.ts)
 //   the stock           planks racked under the shed, squared stones stacked by size beside the rail: one more
@@ -23,7 +25,7 @@ import { compose, rotationX, rotationY, translation } from '@/core/mat4';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { toolMesh } from '@/parts/people/extras';
 import { poseOf, type Pose } from '@/parts/people/pose';
-import { LOG, pickMesh, pitSawMesh, planksMesh, RACK, SAW, STACK, stonesMesh } from '@/parts/lights/work-yard';
+import { LOG, LOGS, logsMesh, pickMesh, pitSawMesh, planksMesh, RACK, SAW, STACK, stonesMesh } from '@/parts/lights/work-yard';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { place } from '../../motion/pose';
 import { empireOf, type TownEmpire } from '../empire';
@@ -49,11 +51,21 @@ interface Hand {
   phase: 'in' | 'out' | 'up' | 'work' | 'down' | 'home';
   t: number;
 }
+/** A sawpit's log carrier: out of the door to the wood, trims a felled log there, shoulders it, brings it in. */
+interface Carrier {
+  walker: Walker;
+  phase: 'in' | 'out' | 'trim' | 'back' | 'home';
+  t: number;
+  trips: number;
+}
 interface Crew {
   place: YardPlace;
   door: { x: number; y: number; z: number } | null;
   hands: Hand[];
   staffed: boolean;
+  carrier: Carrier | null;
+  /** Logs waiting under the shed (0–2): one more as each is carried in, one fewer at each cut. */
+  logs: number;
 }
 
 interface State {
@@ -104,13 +116,82 @@ function crewOf(st: State, place: YardPlace, i: number): Crew {
     const tool = role === 'pick' ? pickMesh() : role === 'split' ? toolMesh('hammer') : null;
     return { role, fig: new Figure(st.stage, seed, k, tool), walker: new Walker(st.stage, seed, k), phase: 'in', t: 0 };
   });
-  return { place, door: null, hands, staffed: false };
+  const carrier = place.kind === 'sawpit' ? { walker: new Walker(st.stage, st.seed + 104729 * (i + 1), 2), phase: 'in' as const, t: 20, trips: 0 } : null;
+  return { place, door: null, hands, staffed: false, carrier, logs: 1 };
 }
 
 function release(c: Crew): void {
   for (const h of c.hands) {
     h.fig.release();
     h.walker.release();
+  }
+  c.carrier?.walker.release();
+}
+
+/** Seconds between the carrier's trips (a log a cut, from the wood a few steps off). */
+const CARRY_EVERY = 45;
+/** Seconds trimming the felled log before it is shouldered. */
+const TRIM = 3;
+
+/** The carrier's round, while the pit is worked: a log fetched from the wood whenever fewer than two wait. */
+function stepCarrier(st: State, c: Crew, dt: number): void {
+  const k = c.carrier;
+  if (!k) return;
+  const w = k.walker;
+  k.t += dt;
+  const working = c.staffed && c.hands.every((h) => h.phase === 'work');
+  switch (k.phase) {
+    case 'in': {
+      const tree = c.place.wood[k.trips % Math.max(1, Math.min(3, c.place.wood.length))];
+      if (!working || !c.door || !tree || c.logs >= 2 || k.t < CARRY_EVERY) return;
+      // To the foot of a tree of the wood, on the side toward the yard.
+      const dx = c.place.at.x - tree.x, dz = c.place.at.z - tree.z, d = Math.hypot(dx, dz) || 1;
+      w.at(c.door, 0);
+      w.walk(st.paths.way(c.door, { x: tree.x + (dx / d) * 0.45, z: tree.z + (dz / d) * 0.45 }));
+      w.load = null;
+      k.phase = 'out';
+      k.t = 0;
+      k.trips++;
+      break;
+    }
+    case 'out':
+      w.update(dt);
+      if (w.arrived) {
+        k.phase = 'trim';
+        k.t = 0;
+        w.still = 'hammer';
+      }
+      break;
+    case 'trim':
+      w.update(dt);
+      if (k.t >= TRIM) {
+        // Shouldered, and in to the shed's side where the logs wait.
+        w.still = 'stand';
+        w.load = 'beam';
+        const drop = onMap(c.place.at, LOGS.x - 0.24, 0, (LOGS.z0 + LOGS.z1) / 2);
+        w.walk(st.paths.way({ x: w.x, z: w.z }, drop));
+        k.phase = 'back';
+        k.t = 0;
+      }
+      break;
+    case 'back':
+      w.update(dt);
+      if (w.arrived) {
+        w.load = null;
+        c.logs = Math.min(2, c.logs + 1);
+        if (c.door) w.walk(st.paths.way({ x: w.x, z: w.z }, c.door));
+        k.phase = 'home';
+        k.t = 0;
+      }
+      break;
+    case 'home':
+      w.update(dt);
+      if (w.arrived || !c.door) {
+        w.hide();
+        k.phase = 'in';
+        k.t = 0;
+      }
+      break;
   }
 }
 
@@ -295,6 +376,8 @@ function draw(st: State): void {
     if (place.kind === 'sawpit') {
       const rack = onMap(f, RACK.x, 0, 0);
       st.pool.draw(`planks:${n}`, () => planksMesh(n), place3(rack, f.yaw));
+      const logs = c?.logs ?? 1;
+      if (logs > 0) st.pool.draw(`logs:${logs}`, () => logsMesh(logs), place3(onMap(f, LOGS.x, 0, 0), f.yaw));
       const sawing = !!c && c.hands.some((h) => h.phase === 'work' && h.role === 'top') && c.hands.some((h) => h.phase === 'work' && h.role === 'pit');
       if (sawing) {
         const z = cutZ(st.stock.progress(place.key, st.clock));
@@ -331,6 +414,9 @@ function attach(st: State, e: TownEmpire | null): void {
       const p = e.producers().find((x) => x.kind === b.why && x.at === b.at);
       const key = p?.key ?? st.places.find((y) => y.kind === b.why)?.key;
       if (key) for (let i = 0; i < Math.max(1, b.n); i++) st.stock.cut(key, st.clock);
+      // A sawpit's cut took a waiting log onto the trestles.
+      const c = key ? st.crews.get(key) : undefined;
+      if (c && c.place.kind === 'sawpit') c.logs = Math.max(0, c.logs - 1);
     }),
   );
 }
@@ -338,7 +424,7 @@ function attach(st: State, e: TownEmpire | null): void {
 const states = new WeakMap<LifeStage, State>();
 
 /** The yards as the town shows them (tests, the pictures). */
-export function yardsOn(stage: LifeStage): { yards: readonly { key: string; kind: string; stock: number; crew: readonly { role: string; phase: string }[] }[] } | null {
+export function yardsOn(stage: LifeStage): { yards: readonly { key: string; kind: string; stock: number; logs: number; carrier: string | null; crew: readonly { role: string; phase: string }[] }[] } | null {
   const st = states.get(stage);
   if (!st) return null;
   return {
@@ -346,6 +432,8 @@ export function yardsOn(stage: LifeStage): { yards: readonly { key: string; kind
       key: p.key,
       kind: p.kind,
       stock: st.stock.stacks.get(p.key) ?? 0,
+      logs: st.crews.get(p.key)?.logs ?? 0,
+      carrier: st.crews.get(p.key)?.carrier?.phase ?? null,
       crew: (st.crews.get(p.key)?.hands ?? []).map((h) => ({ role: h.role, phase: h.phase })),
     })),
   };
@@ -388,7 +476,10 @@ export default defineSystem<State>({
       st.again = READ_EVERY;
       read(st);
     }
-    for (const c of st.crews.values()) stepCrew(st, c, dt);
+    for (const c of st.crews.values()) {
+      stepCrew(st, c, dt);
+      stepCarrier(st, c, dt);
+    }
     draw(st);
   },
   dispose(st) {
