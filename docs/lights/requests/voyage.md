@@ -45,13 +45,14 @@ climbs, the lamp catches, the light spreads over that shore.
 
 ## Numbers
 
-| Seed | Beacon from the fire | Seaway | Sail, cove → beacon (test helmsman, wind 0.8) | "Sail there" via wreck-1 (look, wind 0.7) | Home |
+| Seed | Beacon from the fire | Seaway (cove → beacon) | Steered along the seaway (test, wind 0.8) | "Sail there" via wreck-1, real app (wind 0.7) | Home by "Sail there" |
 |---|---|---|---|---|---|
-| 3 | 51 columns | 99 | ~85 s at 1.9; ~110 s at 1.5 | 53 + 107 = 160 s | see the look log |
-| 7 | 59 | 81 | ~57 s at 1.9; ~75 s at 1.5 | 38 + 78 = 116 s | 173 s |
-| 11 | 65 | 132 | ~85 s at 1.9; ~110 s at 1.5 | (look log) | |
+| 3 | 51 columns | 99 columns | ~110 s | 53 + 125 = 178 s | 179 s |
+| 7 | 59 | 81 | ~75 s | 38 + 78 = 116 s | 173 s |
+| 11 | 65 | 132 | ~110 s | 92 + 110 = 202 s | 222 s |
 
-The rules' pacing model assumed 60 s to the wreck and 90 s on to the beacon: these are near it.
+"Sail there" goes the planned way over open water (≥ 3 off land) and sails half before it is set full, so it is
+slower than a player who sets full sail and cuts close. The rules' pacing model assumed 60 s to the wreck and 90 s on to the beacon: these are near it.
 
 ## Changed outside my folders (all marked "Voyage (Stage 2)")
 
