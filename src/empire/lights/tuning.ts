@@ -213,6 +213,8 @@ export const SALVAGE = {
 } as const;
 /** A survivor town the player's Flag was dropped on (its clearing's reach, 12) becomes the player's: an ally. */
 export const ALLY_REACH = 12;
+/** The good timber's stand: its trees within this many columns of the find (the woodcutter leaves them to salvage). */
+export const TIMBER_STAND = 4;
 /** A mended ruin's buildings count as the player's within this many columns of its find. */
 export const MEND_NEAR = 6;
 

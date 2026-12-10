@@ -280,3 +280,22 @@ describe('pencil on the ground', () => {
     ).toBe(plain.blocks);
   });
 });
+
+describe("the woodcutter leaves what is not his", () => {
+  test("never an orchard's tree, nor the good timber's", () => {
+    const e = createEmpire(1, null, 0);
+    e.setFinds([{ id: 't', kind: 'timber', x: 30, z: 12, landmass: 0 }]);
+    const cut: EmpireEvents['blocks'][] = [];
+    e.on('blocks', (p) => p.why === 'woodcutter' && cut.push(p));
+    played((b) => {
+      b.house(20, 10, { w: 2, d: 2 });
+      for (let x = 14; x <= 18; x += 2) for (let z = 10; z <= 12; z += 2) b.put('tree', x, z); // an orchard by the house
+      for (let x = 28; x <= 32; x += 2) b.put('tree', x, 12); // the good timber
+    }, e);
+    let t = play(e, FIRST_BOAT + 2);
+    for (let i = 0; i < 3; i++) e.jobPaid('felling', 0.5, key(40, 1, 40 - i));
+    t = play(e, TAUGHT.woodcutterEvery * 3, t);
+    expect(cut).toEqual([]); // nothing else in reach: he cuts nothing
+    void t;
+  });
+});

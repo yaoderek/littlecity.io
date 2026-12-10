@@ -27,6 +27,7 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  TIMBER_STAND,
   BLOCK_WORKS,
   SHIP_KINDS,
   SHIP_ROUTE,
@@ -903,8 +904,17 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const anchor = Math.min(...st.cells);
       yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slips.get(id) ?? 0 });
     }
+    // Trees the woodcutter may fell: in the light, not part of a producer (an orchard's trees) and not a find's
+    // good timber (that is salvage's).
+    const working = new Set<CellKey>();
+    for (const p of all) for (const c of p.cells) working.add(c);
+    const timber = [...findsById.values()].filter((f) => f.kind === 'timber');
     trees = [];
-    for (const [cell, b] of w.blocks) if (b.kind === 'tree' && !b.ruin && (!mask || mask.clear(keyX(cell), keyZ(cell)))) trees.push(cell);
+    for (const [cell, b] of w.blocks) {
+      if (b.kind !== 'tree' || b.ruin || working.has(cell) || (mask && !mask.clear(keyX(cell), keyZ(cell)))) continue;
+      if (timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2)) continue;
+      trees.push(cell);
+    }
     walks = findWalks(found, homeList, dressing?.nav ?? null);
     lastMask = mask;
     flags = flagCells.filter((c) => own.clear(c)).length;
