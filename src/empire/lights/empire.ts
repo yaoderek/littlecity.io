@@ -1651,7 +1651,33 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return bigNow.map((b) => ({ kind: b.kind, at: b.at, left: Math.max(0, b.from + b.lasts - off) }));
     },
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
-    // ── Stage 4 (stubs: the rules behind them follow) ──
+    // ── Stage 5a (stubs: the rules behind them follow) ──
+    setWater: () => undefined,
+    bridgePrice: () => 0,
+    askToJoin: () => false,
+    barracks: () => [],
+    train: () => false,
+    squads: () => [],
+    fleet: () => [],
+    setFleet: () => false,
+    get flagship() {
+      return null;
+    },
+    setFlagship: () => false,
+    board: () => false,
+    nations: () => [],
+    notice: () => false,
+    get assaultDue() {
+      return null;
+    },
+    assaultOver: () => null,
+    sendFleet: () => false,
+    battleBegun: () => 0,
+    battleOver: () => false,
+    landing: () => false,
+    fortTaken: () => null,
+    fortLost: () => false,
+    // ── Stage 4 ──
     ships() {
       return s.ships.map((sh) => ({ id: sh.id, kind: sh.kind, state: sh.state, progress: shipProgress(sh), route: sh.route, yard: sh.yard }));
     },

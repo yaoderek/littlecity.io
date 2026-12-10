@@ -105,7 +105,7 @@ describe("chapter 5's goal", () => {
     const f = { houseBuilt: true, nightPassed: true, people: 0, stallEarning: true, flags: 1, boatRepaired: true, beaconsRelit: 1 };
     expect(goalOf(5, f)).toMatchObject({ done: 0, of: 4 });
     expect(goalOf(5, { ...f, people: CH5.people, happiness: CH5.happiness, shipyard: true, launched: true })).toMatchObject({ done: 4, of: 4 });
-    expect(goalOf(6, f).line).toMatch(/three nations/);
+    expect(goalOf(6, f).line).toMatch(/Red Sails/);
     void played;
   });
 });
