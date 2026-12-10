@@ -100,4 +100,10 @@ describe('the map of the one world', () => {
     expect(marks.map((m) => m.kind)).toEqual(['home', 'great', 'find', 'goal']);
     expect(marks[0]).toMatchObject({ x: 20.5, z: 32.5 });
   });
+
+  test('Towns: a survivor town’s own light is not a lamp of the player’s; an unmet town’s smoke is marked', () => {
+    const marks = chartMarks({ lights: [{ x: 20, z: 32, great: true, id: 'fire' }, { x: 90, z: 90, great: true, id: 'town:town-1' }], smoke: [{ x: 120, z: 40 }] });
+    expect(marks.map((m) => m.kind)).toEqual(['home', 'smoke']);
+    expect(marks[1]).toMatchObject({ x: 120.5, z: 40.5 });
+  });
 });

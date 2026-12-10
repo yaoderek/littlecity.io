@@ -9,7 +9,7 @@
 //                paths and fields in their own colours
 //   the mist     not here: the pass lays it from the mist's own field (./mist.ts), so the land is painted
 //                whole and only painted again when the land or what stands on it changes
-//   marks        home, each great light, each find seen, the far goal: drawn by the pass (chartMarks)
+//   marks        home, each great light, each find seen, the far goal, a town's smoke: drawn by the pass (chartMarks)
 
 import { keyX, keyZ } from '@/core/grid';
 import { PALETTE, RAMPS } from '@/style/palette';
@@ -66,7 +66,7 @@ export interface WorldMapInput {
 export interface ChartMark {
   x: number;
   z: number;
-  kind: 'home' | 'great' | 'find' | 'goal';
+  kind: 'home' | 'great' | 'find' | 'goal' | 'smoke';
 }
 export const MAX_MARKS = 24;
 
@@ -78,13 +78,17 @@ export function chartMarks(input: {
   lights?: readonly { x: number; z: number; great?: boolean; id?: string }[];
   goal?: { x: number; z: number };
   finds?: readonly { x: number; z: number }[];
+  smoke?: readonly { x: number; z: number }[];
 }): ChartMark[] {
   const out: ChartMark[] = [];
   for (const l of input.lights ?? []) {
+    // (Towns, Stage 3: a survivor town's own light is theirs, not a lamp of the player's: its roofs show.)
+    if (l.id?.startsWith('town:')) continue;
     if (l.id === 'fire') out.unshift({ x: l.x + 0.5, z: l.z + 0.5, kind: 'home' });
     else if (l.great) out.push({ x: l.x + 0.5, z: l.z + 0.5, kind: 'great' });
   }
   for (const f of input.finds ?? []) out.push({ x: f.x + 0.5, z: f.z + 0.5, kind: 'find' });
+  for (const f of input.smoke ?? []) out.push({ x: f.x + 0.5, z: f.z + 0.5, kind: 'smoke' });
   if (input.goal) out.push({ x: input.goal.x + 0.5, z: input.goal.z + 0.5, kind: 'goal' });
   if (out.length > MAX_MARKS) return [...out.slice(0, MAX_MARKS - 1), out[out.length - 1]!];
   return out;

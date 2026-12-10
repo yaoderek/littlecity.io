@@ -36,7 +36,7 @@ uniform float uPaperAmt;
 ${MIST_GLSL}
 uniform vec3 uMistCol;
 uniform vec3 uLampCol;
-uniform vec4 uMarks[${MAX_MARKS}];  // x, z (columns), kind (0 home, 1 a great light, 2 the goal, 3 a find), 1 if used
+uniform vec4 uMarks[${MAX_MARKS}];  // x, z (columns), kind (0 home, 1 a great light, 2 the goal, 3 a find, 4 a town's smoke), 1 if used
 ${NOISE}
 const vec3 LUM = vec3(0.299, 0.587, 0.114);
 vec3 grade(vec3 c){
@@ -124,6 +124,14 @@ void main(){
       float star = min(abs(q.x), abs(q.y)) * 1.0 - 2.2 * (1.0 - d / 10.0);
       float a = fillOf(star) * step(d, 10.0);
       col = mix(col, mix(uInk, vec3(1.0, 0.9, 0.66), 0.85 * night), max(a * 0.5, ink(d - 5.5, 1.0) * 0.3) * mix(1.0, 1.3, night));
+    } else if (mk.z > 3.5) {
+      // a survivor town's smoke (Towns, Stage 3): a thin wisp rising and leaning off, faint pencil over the mist
+      float t = clamp(-q.y / 20.0, 0.0, 1.0);
+      float cx = sin(t * 3.4) * 2.2 * t + t * t * 5.0;
+      float w = mix(1.1, 3.4, t);
+      float d = abs(q.x - cx) - w;
+      float a = fillOf(d) * step(-20.0, q.y) * step(q.y, 1.5) * (1.0 - t * 0.7);
+      col = mix(col, mix(uInk, mc * 0.62, 0.55), a * 0.38);
     } else if (mistAt(mk.xy).g > 0.5) {
       // a find (where it has been seen): a pin, its point on the place
       vec2 h = q - vec2(0.0, -11.0);
@@ -231,7 +239,7 @@ export function createWorldMapPass(shared: MapShared): WorldMapPass {
     mark(list) {
       marks.forEach((v, i) => {
         const k = list[i];
-        if (k) v.set(k.x, k.z, k.kind === 'home' ? 0 : k.kind === 'great' ? 1 : k.kind === 'goal' ? 2 : 3, 1);
+        if (k) v.set(k.x, k.z, k.kind === 'home' ? 0 : k.kind === 'great' ? 1 : k.kind === 'goal' ? 2 : k.kind === 'smoke' ? 4 : 3, 1);
         else v.set(0, 0, 0, 0);
       });
     },

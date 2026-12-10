@@ -22,7 +22,7 @@ import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField, type LightMask } from '@/empire/light';
+import { FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
@@ -175,6 +175,11 @@ export interface LightsRun {
   landClear(x: number, z: number): boolean;
   /** The mask the rules and the build gate read (the field, the boat's lamp left out). */
   readonly landMask: LightMask;
+  /**
+   * Towns (Stage 3): the survivor towns whose own light is in the field (seen once: always clear after). Their
+   * light is theirs: `landMask` leaves it out and says `theirs` there.
+   */
+  readonly townsLit: ReadonlySet<string>;
 }
 
 /** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
@@ -184,13 +189,18 @@ export const BOAT_LAMP = 4.5;
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
   const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
-  let lights = lightsOf(world, shape, great);
+  // Towns (Stage 3, marked): a survivor town's buildings light nothing of the player's (lightsOf leaves them
+  // out); its own light joins the field once the town has been seen.
+  const towns = boot.plan.towns ?? [];
+  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, towns);
+  let lights = lightsNow(world, shape);
   const field = maskOf(boot.plan.size, lights, boot.seen);
   // Voyage (Stage 2, marked): the boat's lamp shows what she is beside in colour, but clears nothing to
   // build on, mend or work: the rules and the gate read the field with it left out.
   let boat: Light | null = null;
-  const boatOnly = (x: number, z: number): boolean => boat !== null && Math.hypot(x - boat.x, z - boat.z) <= boat.reach && field.lightsAt(x, z) === 1;
-  const landClear = (x: number, z: number): boolean => field.clear(x, z) && !boatOnly(x, z);
+  const boatOnly = (x: number, z: number): boolean => boat !== null && Math.hypot(x - boat.x, z - boat.z) <= boat.reach && field.ownLightsAt(x, z) === 1;
+  // (Towns, Stage 3: a column only a survivor town's light reaches is not the player's either.)
+  const landClear = (x: number, z: number): boolean => field.ownLightsAt(x, z) > 0 && !boatOnly(x, z);
   const landMask: LightMask = {
     get size() {
       return field.size;
@@ -198,6 +208,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     clear: landClear,
     seen: (x, z) => field.seen(x, z),
     mendable: (x, z) => field.mendable(x, z),
+    theirs: (x, z) => field.theirs(x, z),
     get version() {
       return field.version;
     },
@@ -231,7 +242,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const addGreat = (l: Light): void => {
     if (great.some((g) => g.id === l.id)) return;
     great.push(l);
-    lights = lightsOf(current, shapeNow, great);
+    lights = lightsNow(current, shapeNow);
     field.setLights(lights);
   };
   for (const l of empire.lights()) addGreat(l);
@@ -244,9 +255,21 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     if (i >= 0) great.splice(i, 1);
     boat = at ? { id: 'boat', x: at.x, z: at.z, great: true, reach: BOAT_LAMP } : null;
     if (boat) great.push(boat);
-    lights = lightsOf(current, shapeNow, great);
+    lights = lightsNow(current, shapeNow);
     field.setLights(lights);
   };
+  // Towns (Stage 3, marked): the world's survivor towns to the rules (never saved: the world gives them back;
+  // standing, met and the trader's clock are kept by id), and the light of each one seen before.
+  guarded('towns', () => empire.setTowns(towns));
+  const townsLit = new Set<string>();
+  const lightTowns = (): void => {
+    for (const t of towns) {
+      if (townsLit.has(t.id) || !field.seen(Math.round(t.x), Math.round(t.z))) continue;
+      townsLit.add(t.id);
+      addGreat(townLight(t));
+    }
+  };
+  lightTowns();
   guarded('first look', () => empire.see(world, shape, null, landMask));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
@@ -290,7 +313,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     update(w, s) {
       current = w;
       shapeNow = s;
-      lights = lightsOf(w, s, great);
+      lights = lightsNow(w, s);
       field.setLights(lights);
       guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
@@ -301,6 +324,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     },
     frame(real) {
       play += Math.max(0, Math.min(0.25, real));
+      // Towns (Stage 3): a town seen (by the boat, or from clear land) stands in its own light from now on.
+      if (townsLit.size < towns.length) lightTowns();
       guarded('tick', () => empire.tick(now(), play));
       if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
     },
@@ -321,6 +346,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     setBoat,
     landClear,
     landMask,
+    townsLit,
   };
 }
 

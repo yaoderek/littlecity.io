@@ -569,7 +569,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let spread: { r: Reveal; from: number } | null = null;
   let mistVersion = -1;
   let mistMask: MistMask | null = null;
-  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean } | null = null;
+  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean; marked?: MistMask | null } | null = null;
   const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
@@ -2019,8 +2019,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
           }
         }
-        if (wm.painted !== mistVersion) {
+        // (Towns, Stage 3: the marks follow the mask handed, too: a town's smoke comes and goes with the chapter.)
+        if (wm.painted !== mistVersion || wm.marked !== mistMask) {
           wm.painted = mistVersion;
+          wm.marked = mistMask;
           wm.pass.mark(chartMarks(mistMask));
         }
         wm.pass.step();
