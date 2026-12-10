@@ -169,6 +169,10 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
       shown = 0;
       const { frame } = input;
       let cx: number, cz: number, tiles: number;
+      // (The Lights, art-3 fix 7: over the cloud the rain falls across the whole picture at every zoom: the
+      // tiles grow to cover the camera's footprint rather than leaving its corners dry. Free build: as ever.)
+      const bold = input.bold ?? 0;
+      let tile = TILE;
       if (input.eye) {
         // Fly mode: as many tiles as there may be, round the ground ahead of the eye (where its view
         // meets the ground, or 20 units on), the square kept over the map (on a desktop it covers the
@@ -177,7 +181,8 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         const fl = Math.hypot(f[0], f[2]) || 1;
         const ahead = f[1] < -0.05 ? (at[1] / -f[1]) * fl : 20;
         tiles = maxTiles;
-        const half = (tiles * TILE) / 2;
+        if (bold > 0) tile = TILE * 2.2;
+        const half = (tiles * tile) / 2;
         const W = input.world ?? 48;
         const keep = (v: number): number => (2 * half >= W + 2 ? W / 2 : Math.min(W + 1 - half, Math.max(half - 1, v)));
         cx = keep(at[0] + (f[0] / fl) * ahead);
@@ -192,9 +197,11 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         const reach = Math.max(frame.halfW, frame.halfH / pitch) + lean * 0.5 + TILE;
         cx = frame.target[0] - (fx / fl) * lean * 0.5;
         cz = frame.target[2] - (fz / fl) * lean * 0.5;
-        tiles = Math.min(maxTiles, Math.ceil((2 * reach) / TILE) + 1);
+        const need = Math.ceil((2 * reach) / TILE) + 1;
+        tiles = Math.min(maxTiles, need);
+        if (bold > 0 && need > maxTiles) tile = (TILE * need) / maxTiles;
       }
-      const bx = Math.floor(cx / TILE - tiles / 2), bz = Math.floor(cz / TILE - tiles / 2);
+      const bx = Math.floor(cx / tile - tiles / 2), bz = Math.floor(cz / tile - tiles / 2);
       const cap = phone ? WEATHER.capPhone : WEATHER.capDesktop;
       const [rw, gw, bw] = input.grade.tint, [lr, lg, lb] = input.grade.lift;
       const graded = (c: readonly number[]): [number, number, number] => [c[0]! * rw + lr, c[1]! * gw + lg, c[2]! * bw + lb];
@@ -208,7 +215,7 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         any = true;
         const n = tiles * tiles * PER;
         // From the first few drops to a downpour: how many fall follows the amount from nothing.
-        const want = Math.min(cap, n) * Math.min(1, amount * 1.25);
+        const want = Math.min(cap, n) * Math.min(1, amount * 1.25) * (kind === 'snow' ? 1 - 0.5 * bold : 1);
         const keep = Math.min(1, want / n);
         shown += Math.round(n * keep);
         // The wind carries what falls (snow much less hurriedly); followed smoothly, so a gust does
@@ -221,18 +228,19 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         d[1]! += (goal[1]! - d[1]!) * follow;
         const u = p.u;
         u.uBase.value.set(bx, bz);
+        u.uTile.value = tile;
         u.uTiles.value = tiles;
         u.uKeep.value = keep;
         u.uTime.value = input.seconds;
         u.uDrift.value.set(d[0]!, d[1]!);
         u.uView.value.copy(shared.uCanvas.value);
         if (input.pixelRatio !== undefined) u.uPR.value = input.pixelRatio;
-        const bold = input.bold ?? 0;
         u.uAmount.value = Math.min(1, 0.6 + amount * 0.5 + 0.1 * bold);
-        u.uRainInk.value = WEATHER.rainInk * (1 - 0.35 * input.night) * (1 + 0.15 * bold);
-        u.uFlakeInk.value = WEATHER.flakeInk * (1 + 0.2 * bold);
+        // (Over the cloud, art-3: strokes at 60% of the page's ink; flakes small, with no ring, half as many.)
+        u.uRainInk.value = WEATHER.rainInk * (1 - 0.35 * input.night) * (1 - 0.4 * bold);
+        u.uFlakeInk.value = WEATHER.flakeInk * (1 - bold);
         u.uLen.value = 0.85 * (1 + 0.1 * bold);
-        u.uWide.value = 1 + 0.2 * bold;
+        u.uWide.value = kind === 'snow' ? 1 - 0.3 * bold : 1 + 0.2 * bold;
         u.uWorld.value = input.world ?? 48;
         // Graphite by day; at night, pale strokes and flakes against the dark page.
         const tint = [rw, gw, bw];
