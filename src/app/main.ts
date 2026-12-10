@@ -47,11 +47,12 @@ import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { createGovernor, deviceLevel, startLevel } from '@/render/quality';
 import { createPace } from './pace';
-import type { ShapePlan } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate, type LandGate } from '@/world/world';
+import { setLifeFocus } from '@/life/focus';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -929,6 +930,9 @@ let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
 let last = performance.now();
+/** One world: the plans life last took, and where the view was then. */
+let lastReady: { shape: ShapePlan; dressing: DressingPlan } | null = null;
+let syncedAt: readonly number[] = [0, 0, 0];
 /** [life ms, render ms] of the last frames (tools/oneworld-look.mjs). */
 const costs: [number, number][] = [];
 function frame(now: number): void {
@@ -969,6 +973,8 @@ function frame(now: number): void {
     busyFrames = BUSY_FRAMES;
     view.setDressing(ready.dressing);
     life.sync(ready);
+    lastReady = ready;
+    if (oneWorld) syncedAt = view.getCamera().target;
     session?.dressed(ready);
     view.drawSeen?.();
     ui?.dressed(ready.dressing, ready.shape);
@@ -996,6 +1002,17 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null;
   // Empire's clock and whoever runs on it (the sea, a job), before life.
   session?.frame(dt, real);
+  // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
+  // once the view has moved on by more than a town's width, they are chosen again (those far off go
+  // home through their doors, those near step out of theirs).
+  if (oneWorld) {
+    const [fx, , fz] = view.getCamera().target;
+    setLifeFocus(fx, fz);
+    if (lastReady && !ready && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
+      syncedAt = [fx, 0, fz];
+      life.sync({ shape: game.shape, dressing: lastReady.dressing });
+    }
+  }
   const lifeAt = performance.now();
   life.update(dt);
   const renderAt = performance.now();
