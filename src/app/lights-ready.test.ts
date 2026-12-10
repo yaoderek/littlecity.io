@@ -43,11 +43,11 @@ function open(boot: LightsBoot): { run: LightsRun; e: Empire; frames(seconds: nu
 const scene = (id: SceneId, q = '') => readyBoot(new URLSearchParams(`empire=new&ready=${id}${q}`), NOW, []);
 
 describe('prepared scenes', () => {
-  test('the list: every scene once, raid and trader stubbed as not joined yet', () => {
+  test('the list: every scene once, none stubbed; an unknown one says where the list is', () => {
     expect(new Set(SCENES.map((s) => s.id)).size).toBe(SCENES.length);
-    expect(SCENES.filter((s) => s.stub).map((s) => s.id)).toEqual(['raid', 'trader']);
+    expect(SCENES.filter((s) => s.stub).map((s) => s.id)).toEqual([]);
     const say: string[] = [];
-    const b = readyBoot(new URLSearchParams('empire=new&ready=raid'), NOW, say);
+    const b = readyBoot(new URLSearchParams('empire=new&ready=nothing'), NOW, say);
     expect(b.keeps).toBe(false);
     expect(say[0]).toContain('scenes');
   });
@@ -186,5 +186,45 @@ describe('prepared scenes', () => {
       expect(Math.hypot(x - fire.x, z - fire.z), id).toBeLessThan(20);
     }
     expect(r.at.size).toBeGreaterThan(30);
+  });
+
+  test('trader: chapter 4, the town met, her trader in within 10 s with two deals, both of which can be done', () => {
+    const boot = scene('trader');
+    const { e, frames } = open(boot);
+    const first = boot.plan.towns[0]!;
+    expect(e.chapter).toBe(4);
+    expect(e.towns()[0]).toMatchObject({ id: first.id, met: true });
+    expect(e.gold).toBeGreaterThanOrEqual(600);
+    const due = e.towns()[0]!.visitDue;
+    expect(due).not.toBeNull();
+    expect(due!).toBeLessThanOrEqual(10);
+    frames(due! + 0.5);
+    const here = e.traderHere();
+    expect(here?.town).toBe(first.id);
+    // The load is a staffed producer's (not fish caught by hand), and both deals go through.
+    const load = here!.deals.find((d) => d.kind === 'buy-load')!;
+    expect(load.kind === 'buy-load' && load.producer, JSON.stringify(here!.deals)).toBeTruthy();
+    expect(e.deal(here!.town, 0).ok).toBe(true);
+    expect(e.deal(here!.town, 1).ok).toBe(true);
+  });
+
+  test('raid: chapter 4, the town friendly, a Cannon placed, one Lightning, 300 gold; warned sails within 10 s', () => {
+    const r = readyScene('raid', 7, NOW);
+    const { e, frames } = open(r.boot);
+    expect(e.chapter).toBe(4);
+    expect(e.towns()[0]?.stance).toBe('friendly');
+    expect(e.gold).toBeGreaterThanOrEqual(300);
+    expect(e.powers().find((p) => p.power === 'lightning')?.held).toBe(1);
+    // The Cannon stands in the town (placed, not held).
+    expect([...r.boot.world.blocks.values()].some((b) => b.kind === 'cannon')).toBe(true);
+    expect(e.raidDue).not.toBeNull();
+    expect(e.raidDue!).toBeLessThanOrEqual(10);
+    let raid: { warned: boolean; raiders: number } | null = null;
+    e.on('raid', (p) => (raid = p));
+    e.touched(r.boot.state.play as number);
+    frames(e.raidDue! + 1);
+    expect(raid).not.toBeNull();
+    expect(raid!.warned).toBe(true);
+    expect(raid!.raiders).toBeLessThanOrEqual(4);
   });
 });
