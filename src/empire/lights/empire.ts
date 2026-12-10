@@ -25,7 +25,6 @@ import {
   AWAY_MIN,
   BARN_REACH,
   BIG,
-  PEOPLE_PER_WORKER as PER_WORKER,
   TAUGHT,
   WORK_REACH,
   FIRE_LEVELS,
@@ -414,7 +413,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   }
   function restaff(): void {
     // Hands wanted: each worker takes the shut producer nearest their door by walk (Round A, proposal 3).
-    const doorOf = staff(found, homeList, walks, awake(), taughtWorkers());
+    // The taught trades (woodcutter, fisher, gatherer) are hands added: they never take a worker from a building.
+    const doorOf = staff(found, homeList, walks, awake());
     const staffed = new Set<string>(doorOf.keys());
     const at = new Map<string, CellKey>(found.map((p) => [p.key, p.at]));
     // What arrives where: a made good (loaves) is worth only as much as its own input (flour) reaches its maker.
@@ -1004,10 +1004,6 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   }
 
   // ── Round A: hands that teach (filled in with item 9) ──
-  /** The town's workers who keep a taught trade (each is one of the one-per-three). */
-  function taughtWorkers(): number {
-    return Math.min(Math.ceil(awake() / PER_WORKER), (s.taught.woodcutter ? 1 : 0) + (s.taught.fisher ? 1 : 0) + (s.taught.gatherer ? 1 : 0));
-  }
   /** Once a trade is taught, that job by hand pays double for its first five goes of a town day (hands add). */
   function handBonus(trade: Trade, goes: number): number {
     return s.taught[trade] && goes <= TAUGHT.doubleGoes ? 2 : 1;

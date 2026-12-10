@@ -41,14 +41,14 @@ describe('pacing, chapter 3', () => {
     ch3 = simulateAll(20, 3);
   }, 300_000);
 
-  test('the boat repaired, a wreck salvaged and the beacon relit by 20 to 25 minutes of play (sooner with a sitting away)', () => {
+  test('the boat repaired, a wreck salvaged and the beacon relit by 14 to 24 minutes of play (sooner with a sitting away)', () => {
     for (const r of ch3) {
       const who = `${r.kind} seed ${r.seed}`;
       expect(r.boatAt, who).not.toBeNull();
       expect(r.wreckAt, who).not.toBeNull();
       expect(r.relitAt, who).not.toBeNull();
-      expect(r.relitAt!, who).toBeLessThanOrEqual(25);
-      if (r.kind !== 'sittings') expect(r.relitAt!, who).toBeGreaterThanOrEqual(20);
+      expect(r.relitAt!, who).toBeLessThanOrEqual(24);
+      if (r.kind !== 'sittings') expect(r.relitAt!, who).toBeGreaterThanOrEqual(14);
     }
   });
 
@@ -77,6 +77,10 @@ describe('pacing, chapter 4', () => {
       expect(r.ch4At! - r.relitAt!, who).toBeGreaterThanOrEqual(12);
       expect(r.ch4At! - r.relitAt!, who).toBeLessThanOrEqual(20);
     }
+  });
+
+  test('the first fifteen minutes have something done in every minute (Round A: the night, the gold, the sag)', () => {
+    for (const r of ch4) expect(r.activeMinutes, `${r.kind} seed ${r.seed}`).toBe(15);
   });
 
   test('never stuck through chapter 4 (a town with no cannon mends what the raid burnt)', () => {
