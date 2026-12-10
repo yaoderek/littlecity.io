@@ -5,7 +5,8 @@
 # That address shares its browser storage with the old forwarding page (yaoderek.github.io/littlecity/),
 # where players' towns may still be waiting to be carried over. So the preview is given storage of its
 # own: a small script at the top of every page prefixes every localStorage key and IndexedDB name with
-# "dev:", and it can never read or write a live town. It also: has no CNAME, posts to no forum, sends no
+# "dev:", and it can never read or write a live town. The front page opens Empire itself, the saved empire or a
+# new one from landfall (?empire=1); ?restart=1 forgets the saved empire and starts again; ?free=1 opens Free build. It also: has no CNAME, posts to no forum, sends no
 # analytics, and tells search engines to stay out.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,7 +20,7 @@ rm -rf "$out"
 rm -f "$out/CNAME" "$out/sitemap.xml"
 printf 'User-agent: *\nDisallow: /\n' > "$out/robots.txt"
 touch "$out/.nojekyll"
-shim='<meta name="robots" content="noindex,nofollow"><script>(function(){var P="dev:",S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;S.getItem=function(k){return g.call(this,P+k)};S.setItem=function(k,v){return s.call(this,P+k,v)};S.removeItem=function(k){return r.call(this,P+k)};var F=IDBFactory.prototype,o=F.open,d=F.deleteDatabase;F.open=function(n,v){return v===undefined?o.call(this,P+n):o.call(this,P+n,v)};F.deleteDatabase=function(n){return d.call(this,P+n)};})();</script>'
+shim='<meta name="robots" content="noindex,nofollow"><script>(function(){var P="dev:",S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;S.getItem=function(k){return g.call(this,P+k)};S.setItem=function(k,v){return s.call(this,P+k,v)};S.removeItem=function(k){return r.call(this,P+k)};var F=IDBFactory.prototype,o=F.open,d=F.deleteDatabase;F.open=function(n,v){return v===undefined?o.call(this,P+n):o.call(this,P+n,v)};F.deleteDatabase=function(n){return d.call(this,P+n)};if(/\/littlecity-dev\/(index\.html)?$/.test(location.pathname)){var q=new URLSearchParams(location.search),go=function(){location.replace(location.pathname+"?empire=1")};if(q.has("restart")){var x=indexedDB.deleteDatabase("little-city-lights");x.onsuccess=x.onerror=x.onblocked=go;}else if(!q.has("empire")&&!q.has("free")){go();}}})();</script>'
 find "$out" -name '*.html' -print0 | while IFS= read -r -d '' f; do
   SHIM="$shim" perl -0pi -e 's/<head([^>]*)>/"<head$1>".$ENV{SHIM}/e' "$f"
 done
