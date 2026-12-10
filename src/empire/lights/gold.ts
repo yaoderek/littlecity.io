@@ -16,6 +16,7 @@
 //   Herb garden    role 'herb-garden'
 //   Hives          a beehive (D18, U18), one producer each
 //   Quay           each berth a big ship calls at (L38, L39, L40's 'ship-call' actors), three at most
+//   Sawpit, quarry roles 'sawpit', 'quarry' (Stage 4, the Pieces owner's recognised buildings, Empire only)
 //   Smithy …       roles 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port'
 //
 // A producer stands on clear land and is sound, or it is not a producer now (a ruin earns nothing; land
@@ -61,6 +62,9 @@ const BY_ROLE: Partial<Record<string, ProducerKind>> = {
   port: 'port',
   'wheat-field': 'wheat-field',
   'herb-garden': 'herb-garden',
+  // Stage 4: recognised by the Pieces owner (Empire only): blocks, not gold.
+  sawpit: 'sawpit',
+  quarry: 'quarry',
 };
 
 /** The big ships' call rules (not L38-F, the freighter: that is the container port's). */

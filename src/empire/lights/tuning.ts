@@ -326,6 +326,24 @@ export const PENCIL = { within: 300, reach: 3, bonus: 1.5 } as const;
 /** Chapter 5's goal (design 4): 80 people, happiness 60, a shipyard, a ship launched. */
 export const CH5 = { people: 80, happiness: 60 } as const;
 
+/**
+ * The shipyard (design 12; Stage 4): what a slip builds, its price in gold, minutes on the slip (clock time, also
+ * while away) and the slipway it needs. A skiff for scouting; a cog for trade (six slipways); a galleon (eight).
+ */
+export const SHIPS = {
+  skiff: { price: 150, minutes: 2, slip: 0, trades: false },
+  cog: { price: 600, minutes: 4, slip: 6, trades: true },
+  galleon: { price: 2500, minutes: 12, slip: 8, trades: true },
+} as const;
+export const SHIP_KINDS = ['skiff', 'cog', 'galleon'] as const;
+/** A ship on a route to a friendly town: about two good stalls (1.2 gold/s) at standing 50, growing with standing (2.4 at 100). */
+export const SHIP_ROUTE = { rate: 1.2 } as const;
+/** A staffed sawpit or quarry cuts a block every 60 s of play: they matter, but never replace discovery and trade. */
+export const BLOCK_WORKS = { every: 60 } as const;
+
+/** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
+export const FLAG_TOWN = { apart: 40 } as const;
+
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
 export const AWAY_PER_TOWN_HALL = 2;

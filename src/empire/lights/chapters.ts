@@ -8,8 +8,8 @@ import { SPECIAL_PIECES } from '../lights-api';
 import { CH5, FIRST_SETTLERS } from './tuning';
 import { SPECIAL } from './tuning';
 
-/** The last chapter these rules can tell the end of (Stage 3: chapters 1 to 4; 5 is only named). */
-export const LAST_RULED = 4;
+/** The last chapter these rules can tell the end of (Stage 4: chapters 1 to 5; 6 is only named). */
+export const LAST_RULED = 5;
 
 /** What the goals are judged on. */
 export interface ChapterFacts {

@@ -33,8 +33,9 @@ export interface WantCounts {
 }
 
 /** Counts the town's green, fun, pride and safety on clear land. */
-export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: ReadonlySet<StructureId>): WantCounts {
-  const lit = (x: number, z: number) => !mask || mask.clear(x, z);
+export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: ReadonlySet<StructureId>, inTown?: (x: number, z: number) => boolean): WantCounts {
+  // On clear land, and (Stage 4, a second town by Flag) in the town being counted.
+  const lit = (x: number, z: number) => (!mask || mask.clear(x, z)) && (!inTown || inTown(x, z));
   const out: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0, homeCap: 0 };
   const funAt: { x: number; z: number; left: number }[] = [];
   // Columns near homes.
@@ -42,7 +43,7 @@ export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: Rea
   const R = GREEN_NEAR;
   const houseCols = new Set<number>();
   for (const s of shape.structures.values()) {
-    if (s.kind !== 'house' || ruined.has(s.id)) continue;
+    if (s.kind !== 'house' || ruined.has(s.id) || s.cells.length === 0 || !lit(keyX(s.cells[0]!), keyZ(s.cells[0]!))) continue;
     for (const c of s.cells) houseCols.add(keyX(c) | (keyZ(c) << 10));
   }
   for (const col of houseCols) {
@@ -60,7 +61,7 @@ export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: Rea
     else if (b.kind === 'flag' && !b.ruin) out.pride++;
   }
   for (const [cell, f] of shape.world.floors) if (f === 'garden' && isNear(keyX(cell), keyZ(cell)) && lit(keyX(cell), keyZ(cell))) out.green++;
-  for (const f of landUse(shape.facts).fields) if (f.kind === 'park') out.green += Math.ceil(f.cells.length / 2);
+  for (const f of landUse(shape.facts).fields) if (f.kind === 'park' && f.cells.length > 0 && lit(keyX(f.cells[0]!), keyZ(f.cells[0]!))) out.green += Math.ceil(f.cells.length / 2);
   for (const e of shape.world.edges.values()) if (e === 'wall') wallSquares++;
   out.guards += wallSquares / WALL_SQUARES_PER_GUARD;
   for (const [id, r] of shape.roles) {

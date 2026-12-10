@@ -11,7 +11,7 @@ import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { BEACON_REACH, FIRE_REACH, type Light, type LightMask } from '../light';
-import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type BigDayKind, type Power, type SparGrant, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, WANTS, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type BigDayKind, type Power, type ShipKind, type SparGrant, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
@@ -25,6 +25,11 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  BLOCK_WORKS,
+  SHIP_KINDS,
+  SHIP_ROUTE,
+  SHIPS,
+  FLAG_TOWN,
   CARRY,
   PENCIL,
   BIG,
@@ -127,6 +132,11 @@ export interface LightsState {
     grants: number;
     survivorOwed: boolean;
   };
+  /** Stage 4: the player's ships (building on clock time from `startedAt`), a ship ever launched, the blocks the sawpits and quarries are cutting. */
+  ships: { id: number; kind: ShipKind; state: 'building' | 'idle' | 'route'; startedAt: number; yard: string; route: string | null }[];
+  nextShip: number;
+  launchedEver: boolean;
+  cut: Record<string, number>;
   /** Round A: big days: which began (kind@day), and their effects' days. */
   big: { begun: string[]; showDay: number | null; weddingDay: number | null; supperDay: number | null; supperFeeds: number | null; harvestDay: number | null };
   /** Round A: goes done by hand toward each trade, and the trades taught (the learner's home; the woodcutter's next tree). */
@@ -191,6 +201,10 @@ export function newState(seed: number, now: number): LightsState {
     relit: [],
     mended: [],
     night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
+    ships: [],
+    nextShip: 1,
+    launchedEver: false,
+    cut: {},
     big: { begun: [], showDay: null, weddingDay: null, supperDay: null, supperFeeds: null, harvestDay: null },
     hands: {},
     taught: {},
@@ -284,6 +298,16 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
     const t = rec(o.taught)[tr];
     if (t && typeof rec(t).home === 'number') s.taught[tr] = { home: rec(t).home as number, next: num(rec(t).next, 0) };
   }
+  // Stage 4 (absent in older saves: the defaults stand).
+  if (Array.isArray(o.ships))
+    for (const x of o.ships as Record<string, unknown>[]) {
+      if (!x || !SHIP_KINDS.includes(x.kind as ShipKind)) continue;
+      const state = x.state === 'building' || x.state === 'route' ? x.state : 'idle';
+      s.ships.push({ id: num(x.id, 0), kind: x.kind as ShipKind, state, startedAt: num(x.startedAt, 0), yard: typeof x.yard === 'string' ? x.yard : '', route: typeof x.route === 'string' ? x.route : null });
+    }
+  s.nextShip = Math.max(1, num(o.nextShip, 1), ...s.ships.map((x) => x.id + 1));
+  s.launchedEver = o.launchedEver === true;
+  for (const [k, v] of Object.entries(rec(o.cut))) if (num(v, -1) >= 0) s.cut[k] = v as number;
   const bg = rec(o.big);
   const dayOf = (x: unknown) => (typeof x === 'number' ? x : null);
   s.big = {
@@ -379,6 +403,15 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let homes = 0;
   let homesAll = 0;
   let homeList: Home[] = [];
+  /** Stage 4: the shipyards standing. */
+  let yardList: { key: string; at: CellKey; slip: number }[] = [];
+  /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's wants, people, happiness. */
+  let homeTownsAt: { id: string; x: number; z: number; flag: CellKey }[] = [];
+  let houseTown = new Map<number, number>();
+  let producerTown = new Map<string, number>();
+  let countsIn: WantCounts[] = [];
+  let townHappy: number[] = [];
+  let townPeople: number[] = [];
   /** Loads waiting at each producer's door or counter (Stage 4). */
   let waiting = new Map<string, number>();
   /** Big days on now, and the plaza whose market is on. */
@@ -424,7 +457,22 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   function restaff(): void {
     // Hands wanted: each worker takes the shut producer nearest their door by walk (Round A, proposal 3).
     // The taught trades (woodcutter, fisher, gatherer) are hands added: they never take a worker from a building.
-    const doorOf = staff(found, homeList, walks, awake());
+    // Stage 4: each of the player's own towns staffs only its own producers, with its own people (homes fill in
+    // the order they were built, so the boats land at the town with empty homes).
+    const n = Math.max(1, homeTownsAt.length);
+    const peopleIn = new Array<number>(n).fill(0);
+    let left = awake();
+    for (const h of homeList) {
+      const k = Math.min(left, h.cap);
+      peopleIn[houseTown.get(h.id) ?? 0]! += k;
+      left -= k;
+    }
+    const doorOf = new Map<string, CellKey>();
+    for (let t = 0; t < n; t++) {
+      const fs = found.filter((p) => (producerTown.get(p.key) ?? 0) === t);
+      const hs = homeList.filter((h) => (houseTown.get(h.id) ?? 0) === t);
+      for (const [k, d] of staff(fs, hs, walks, peopleIn[t]!)) doorOf.set(k, d);
+    }
     const staffed = new Set<string>(doorOf.keys());
     const at = new Map<string, CellKey>(found.map((p) => [p.key, p.at]));
     const kindOf = new Map<string, ProducerKind>(found.map((p) => [p.key, p.kind]));
@@ -470,24 +518,46 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
         links.push({ from: FISHER_KEY, to: best.key, fromAt: fisher.home, toAt: best.at, good: 'fish', steps: bd, share: 1, rate: TAUGHT.fisherRate });
       }
     }
-    // The wants, now that what reaches where is known; then happiness multiplies every producer.
-    const foods = new Set<string>();
-    for (const l of links) if ((FOODS as readonly string[]).includes(l.good)) foods.add(l.good);
-    const market = found.some((p) => staffed.has(p.key) && (p.kind === 'stall' || p.kind === 'inn'));
-    // Big days: a harvest supper doubles the food the next town day; a show meets fun for the rest of its day;
-    // a wedding lifts happiness until the next town day (Round A, proposal 4).
+    // The wants of each town, now that what reaches where is known; then each town's happiness multiplies its
+    // producers. The empire's happiness is the average over its people (design 7.3).
     const today = Math.floor(s.played / TOWN_DAY);
-    const kinds = foods.size + (market ? 1 : 0);
-    wants = wantsOf(counts, awake(), s.big.supperFeeds === today ? kinds * 2 : kinds, s.raided);
-    if (s.big.showDay === today && wants.fun !== null) wants.fun = 1;
-    happiness = Math.min(100, happinessOf(wants, START_HAPPINESS) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
+    const happyIn = new Array<number>(n).fill(START_HAPPINESS);
+    const wantsIn: Record<Want, number | null>[] = [];
+    for (let t = 0; t < n; t++) {
+      const foods = new Set<string>();
+      for (const l of links) if ((FOODS as readonly string[]).includes(l.good) && (producerTown.get(l.to) ?? 0) === t) foods.add(l.good);
+      const market = found.some((p) => staffed.has(p.key) && (producerTown.get(p.key) ?? 0) === t && (p.kind === 'stall' || p.kind === 'inn'));
+      // Big days: a harvest supper doubles the food the next town day; a show meets fun for the rest of its day;
+      // a wedding lifts happiness until the next town day (Round A, proposal 4).
+      const kinds = foods.size + (market ? 1 : 0);
+      const w = wantsOf(countsIn[t] ?? counts, peopleIn[t]!, s.big.supperFeeds === today ? kinds * 2 : kinds, s.raided);
+      if (s.big.showDay === today && w.fun !== null) w.fun = 1;
+      wantsIn.push(w);
+      happyIn[t] = Math.min(100, happinessOf(w, START_HAPPINESS) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
+    }
+    const all = peopleIn.reduce((a, b) => a + b, 0);
+    happiness = all > 0 ? Math.round(peopleIn.reduce((a, p, t) => a + p * happyIn[t]!, 0) / all) : happyIn[0]!;
+    wants = { food: null, green: null, fun: null, pride: null, safety: null };
+    for (const want of WANTS) {
+      let sum = 0;
+      let weight = 0;
+      wantsIn.forEach((w, t) => {
+        if (w[want] === null) return;
+        sum += w[want]! * Math.max(1, peopleIn[t]!);
+        weight += Math.max(1, peopleIn[t]!);
+      });
+      wants[want] = weight > 0 ? sum / weight : null;
+    }
+    townHappy = happyIn;
+    townPeople = peopleIn;
+    const factorOf = (key: string) => happinessFactor(happyIn[producerTown.get(key) ?? 0]!);
     const f = happinessFactor(happiness);
-    for (const l of links) l.rate *= f;
+    for (const l of links) l.rate *= factorOf(l.to);
     rate = 0;
     list = found.map((p) => {
       const on = staffed.has(p.key);
       const marketDay = bigOn.market !== undefined && p.plaza === bigOn.market && (p.kind === 'stall' || p.kind === 'shop' || p.kind === 'inn' || p.kind === 'bakery');
-      const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * f * (marketDay ? BIG.marketMultiplier : 1) : 0;
+      const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * factorOf(p.key) * (marketDay ? BIG.marketMultiplier : 1) : 0;
       rate += r;
       return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null, waiting: on ? (waiting.get(p.key) ?? 0) : 0 };
     });
@@ -498,6 +568,13 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const r = RATE.route * f;
       rate += r;
       list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+    }
+    // A ship of the player's on a route to a friendly town (Stage 4): about two good stalls, growing with standing.
+    for (const sh of s.ships) {
+      if (sh.state !== 'route' || sh.route === null || shore === null) continue;
+      const r = SHIP_ROUTE.rate * (townOf(sh.route).standing / STANDING.friendly) * f;
+      rate += r;
+      list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
     }
     // The rock fisher is a worker of the town, earning through the stall she feeds.
     if (s.taught.fisher) list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true, worker: s.taught.fisher.home });
@@ -633,6 +710,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       stallEarning: list.some((p) => p.kind === 'stall' && p.staffed && p.rate > 0),
       flags,
       boatRepaired: s.boatRepaired,
+      happiness,
+      shipyard: yardList.length > 0,
+      launched: s.launchedEver,
       beaconsRelit: s.relit.length,
       traded: s.traded,
       raidAnswered: s.raid.answered,
@@ -744,10 +824,47 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && (!mask || mask.clear(keyX(st.cells[0]!), keyZ(st.cells[0]!))),
     );
     homeList = homesFor(awakeHouses, dressing?.nav ?? null);
+    // Stage 4: the player's own towns: the landing, and each Flag planted more than FLAG_TOWN.apart columns from
+    // every town before it. A building belongs to the town whose anchor is nearest.
+    const landing = s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : null;
+    const flagCells = [...w.blocks].filter(([, b]) => b.kind === 'flag' && !b.ruin && b.seq >= (s.baseSeq ?? 0)).sort((a, b) => a[1].seq - b[1].seq).map(([c]) => c);
+    const firstHouse = awakeHouses[0]?.cells[0];
+    const anchor0 = landing ?? (flagCells[0] !== undefined ? { x: keyX(flagCells[0]), z: keyZ(flagCells[0]) } : firstHouse !== undefined ? { x: keyX(firstHouse), z: keyZ(firstHouse) } : { x: 0, z: 0 });
+    homeTownsAt = [{ id: 'landing', x: anchor0.x, z: anchor0.z, flag: flagCells[0] ?? key(anchor0.x, 0, anchor0.z) }];
+    for (const c of flagCells) {
+      const x = keyX(c), z = keyZ(c);
+      if (homeTownsAt.every((t) => (t.x - x) ** 2 + (t.z - z) ** 2 > FLAG_TOWN.apart ** 2)) homeTownsAt.push({ id: `flag@${c}`, x, z, flag: c });
+    }
+    const nearestTown = (x: number, z: number) => {
+      let best = 0;
+      let bd = Infinity;
+      homeTownsAt.forEach((t, i) => {
+        const d = (t.x - x) ** 2 + (t.z - z) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      });
+      return best;
+    };
+    houseTown = new Map(awakeHouses.map((h) => [h.id, nearestTown(keyX(h.cells[0]!), keyZ(h.cells[0]!))]));
+    producerTown = new Map(found.map((p) => [p.key, nearestTown(keyX(p.anchor), keyZ(p.anchor))]));
+    countsIn = homeTownsAt.length > 1 ? homeTownsAt.map((_, i) => ({ ...countWants(shape, mask, ruined, (x, z) => nearestTown(x, z) === i), ruins: 0 })) : [];
     plazaSize = new Map();
     for (const st of shape.structures.values()) if (st.kind === 'plaza') plazaSize.set(st.id, st.cells.length);
     chapelAt = null;
     for (const [id, r] of shape.roles) if (r.role === 'chapel' && !ruined.has(id)) chapelAt ??= shape.structures.get(id)?.cells[0] ?? null;
+    // Shipyards (the base game's, recognised as now) and their slips: slipway features.
+    const slips = new Map<number, number>();
+    for (const ft of shape.features) if (ft.type === 'slipway') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
+    yardList = [];
+    for (const [id, r] of shape.roles) {
+      if (r.role !== 'shipyard' || ruined.has(id)) continue;
+      const st = shape.structures.get(id);
+      if (!st || st.cells.length === 0 || (mask && !mask.clear(keyX(st.cells[0]!), keyZ(st.cells[0]!)))) continue;
+      const anchor = Math.min(...st.cells);
+      yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slips.get(id) ?? 0 });
+    }
     trees = [];
     for (const [cell, b] of w.blocks) if (b.kind === 'tree' && !b.ruin && (!mask || mask.clear(keyX(cell), keyZ(cell)))) trees.push(cell);
     walks = findWalks(found, homeList, dressing?.nav ?? null);
@@ -839,6 +956,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     lastNow = clock;
     s.now = clock;
     if (awaySeconds >= AWAY_MIN && seen) payAway();
+    if (seen && s.ships.length > 0 && shipTick()) emit('changed', null);
     if (dt <= 0) return;
     s.played += dt;
     let changed = false;
@@ -857,6 +975,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     if (ripen(dt)) changed = true;
     if (woodcutter()) changed = true;
     if (bigTick()) changed = true;
+    if (cutTick(dt)) changed = true;
     if (s.night.survivorOwed && awake() < homes) {
       s.night.survivorOwed = false;
       s.people++;
@@ -1161,6 +1280,40 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     return moved;
   }
 
+  // ── Stage 4: ships, sawpits and quarries ──
+  function shipProgress(sh: LightsState['ships'][number]): number {
+    if (sh.state !== 'building') return 1;
+    return Math.max(0, Math.min(1, (s.now - sh.startedAt) / (SHIPS[sh.kind].minutes * 60_000)));
+  }
+  /** Ships on the slip build on clock time, also while away: launched when done. */
+  function shipTick(): boolean {
+    let changed = false;
+    for (const sh of s.ships) {
+      if (sh.state !== 'building' || shipProgress(sh) < 1) continue;
+      sh.state = 'idle';
+      s.launchedEver = true;
+      emit('launched', { ship: sh.id, kind: sh.kind, yard: sh.yard, at: yardList.find((y) => y.key === sh.yard)?.at ?? 0 });
+      changed = true;
+    }
+    if (changed) checkChapter();
+    return changed;
+  }
+  /** A staffed sawpit or quarry cuts a block every BLOCK_WORKS.every seconds of play. */
+  function cutTick(dt: number): boolean {
+    let changed = false;
+    for (const p of list) {
+      if ((p.kind !== 'sawpit' && p.kind !== 'quarry') || !p.staffed) continue;
+      let t = (s.cut[p.key] ?? 0) + dt;
+      while (t >= BLOCK_WORKS.every) {
+        t -= BLOCK_WORKS.every;
+        addBlocks(1, p.at, p.kind);
+        changed = true;
+      }
+      s.cut[p.key] = t;
+    }
+    return changed;
+  }
+
   function payAway(): void {
     const hours = awayHours(halls, warehouses);
     // Ripe bubbles go on swelling while away, up to the away limit.
@@ -1447,12 +1600,59 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     },
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
     // ── Stage 4 (stubs: the rules behind them follow) ──
-    ships: () => [],
-    yards: () => [],
-    buildShip: () => false,
-    sendTrader: () => false,
-    recall: () => false,
-    homeTowns: () => [],
+    ships() {
+      return s.ships.map((sh) => ({ id: sh.id, kind: sh.kind, state: sh.state, progress: shipProgress(sh), route: sh.route, yard: sh.yard }));
+    },
+    yards() {
+      return yardList.map((y) => {
+        const on = s.ships.find((sh) => sh.yard === y.key && sh.state === 'building');
+        return {
+          key: y.key,
+          at: y.at,
+          slip: y.slip,
+          building: on ? on.id : null,
+          offers: SHIP_KINDS.map((kind) => ({ kind, price: SHIPS[kind].price, minutes: SHIPS[kind].minutes, can: !on && y.slip >= SHIPS[kind].slip && s.gold >= SHIPS[kind].price })),
+        };
+      });
+    },
+    buildShip(yard, kind) {
+      const y = yardList.find((x) => x.key === yard);
+      const spec = SHIPS[kind];
+      if (!y || !spec || y.slip < spec.slip || s.gold < spec.price || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
+      s.gold -= spec.price;
+      s.ships.push({ id: s.nextShip++, kind, state: 'building', startedAt: s.now, yard, route: null });
+      emit('changed', null);
+      return true;
+    },
+    sendTrader(ship, town) {
+      const sh = s.ships.find((x) => x.id === ship);
+      if (!sh || sh.state !== 'idle' || !SHIPS[sh.kind].trades) return false;
+      if (!townList.some((t) => t.id === town) || stanceOf(townOf(town).standing) !== 'friendly') return false;
+      if (s.ships.some((x) => x.route === town && x.state === 'route')) return false; // one route per town
+      sh.state = 'route';
+      sh.route = town;
+      restaff();
+      emit('changed', null);
+      return true;
+    },
+    recall(ship) {
+      const sh = s.ships.find((x) => x.id === ship);
+      if (!sh || sh.state !== 'route') return false;
+      sh.state = 'idle';
+      sh.route = null;
+      restaff();
+      emit('changed', null);
+      return true;
+    },
+    homeTowns() {
+      return homeTownsAt.map((t, i) => ({
+        id: t.id,
+        flag: t.flag,
+        people: townPeople[i] ?? 0,
+        homes: homeList.filter((h) => (houseTown.get(h.id) ?? 0) === i).reduce((a, h) => a + h.cap, 0),
+        happiness: townHappy[i] ?? START_HAPPINESS,
+      }));
+    },
     // ── Stage 3 ──
     setTowns(list_) {
       townList = [...list_];
