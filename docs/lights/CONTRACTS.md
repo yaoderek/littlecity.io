@@ -253,3 +253,69 @@ Where they meet:
   mooring; crates carried aboard; the banner changing colour; sails out of the mist with a bell; raiders
   ashore with torches; a gun firing and a longship sinking; a burnt house standing as a ruin until Mend is
   paid; a bought lightning strike on a raider.
+
+# Round A — what discovery round A changes (chapters 1 and 2)
+
+From `docs/lights/discovery-a.md` (read it: each item below names its proposal or mend there, and the report's
+rule stands unless changed here). Three owners; branches `lights/a-<owner>`, worktrees `wt-lights-a-<owner>`,
+cut from `lights/a-base` (trunk + Stage 2's finds + Stage 3's rules).
+
+| Owner | Owns |
+|---|---|
+| Rules | `src/empire/lights/**`, `src/empire/lights-api.ts` (on `lights/3-rules`, as before) |
+| Work | `src/life/lights/gold.system.ts`, `ripe.system.ts`, `mood.system.ts`, `discovery.system.ts`, new `src/life/lights/work/**`: everything seen of producers, workers, bubbles, coins and big days |
+| Shore | `src/life/lights/landfall.system.ts`, `settlers.system.ts`, `flag.system.ts`, `beach.ts`, new `src/life/lights/shore/**`, the hands and jobs in `src/empire/jobs/**`, `src/ui/lights/**`: the landing, its fire, the first night, the boats, the flag, the tray and cards |
+
+**Rules** (interface first, as one commit `Round A: the rules' first cut`):
+
+1. *Mend 1.* A discovery's prize is priced from what the player's own building cost in blocks; a thing made
+   only of free ground pays the least prize (2 blocks, 8 gold).
+2. *Mend 3.* No taper on jobs. Felling pays 2 blocks (3 for a perfect go); a felled tree is gone until it
+   grows back (6 minutes of play). Fishing pays 4–12 gold by the catch, the first fish of a town day 10 at
+   least. The world is the limit.
+3. *Proposal 3, Hands wanted.* Staffing by walk: each worker lives in a house and takes the unstaffed producer
+   with the shortest walk from their own door (dearest on a tie, never past 40 steps). `Producer.worker` is
+   that door, or null: shut.
+4. *Mend 5.* The price of a bought block eases back one step for each minute of play without buying, never
+   below the first price.
+5. *Mend 6.* A green or a playing field serves the 20 people nearest it, not the town. (Interface shows only
+   the face, no number, below 20 people.)
+6. *Mend 7.* A shop or inn on a plaza with a stall earns half as much again; the Stall is the best earner for
+   its price in chapter 2.
+7. *Proposal 10, Swelling bubbles.* As written; `Ripe.size` 0–3 (plain, plump, heavy, bursting); a barn
+   gathers at plump; `Gathering.crew` 1–4 by size.
+8. *Proposal 1, Build up the fire.* `fire: { level, reach, price }` (price null at the top); `feedFire()`
+   pays and answers the landing's new great `Light`: 60, 160, 360 gold for reach 13, 16, 19. Saved. (The same
+   verb on a relit beacon comes later: leave the seam.)
+9. *Proposal 11, Show them once.* As written: woodcutter after three trees felled by hand (+1 block per 120 s
+   at a tree in the light near their home: event `blocks` with why `woodcutter`), rock fisher after three
+   fish (a `fisher` producer feeding the nearest stall within 40 steps, +0.12/s), gatherer after five bubbles
+   tapped (gathers plump bubbles within 12 columns). Each is one of the town's workers. Event
+   `taught { trade, home }`. After it, that job by hand pays double for its first five goes of a town day.
+10. *Proposal 5, Keep the fire in.* As written: `night` stays 90 s; `glow` 1 → 0.2 in three steps of 30 s;
+    `spars` (5 at landfall); `feedSpar()` makes the fire bright and answers the next of the five grants (a
+    barrel +10 gold; a fourth survivor; a sea chest +2 blocks; the far light that answers; the ship's cat);
+    `feedBlock()` burns one block: bright all night. Never to embers: +2 blocks at dawn (event `fireHeld`).
+11. *Proposal 4, Big days pay.* As written, on the play clock: event `bigDay { kind: 'market' | 'wedding' |
+    'show' | 'supper', at, lasts }` and `bigDays()` for what is on now; the multipliers are the rules'.
+12. *Proposal 7(a).* `people` goes up when the settlers step ashore: event `boat { n, landsIn: 12 }` when the
+    sail should show, then `settlers` as now when she lands.
+
+**Work** (seen in the town): shut buildings and the "Hands wanted" board, a new worker walking from her door to
+the nearest shut building and its shutters opening, nobody drawn working where the rules say unstaffed
+(3); bubbles in four sizes and pickers by `crew` (7); the woodcutter's round, the rock fisher carrying to the
+stall, the gatherer (9); the town's market day, wedding, show and harvest supper started by the rules'
+`bigDay` and double-size coins from the stalls while the market is on (11); *Proposal 14, Coins say what
+sold*; *Mend 10*: on return each roof gives up its coins in turn over five seconds.
+
+**Shore**: *Mend 2*: the hand over the settler fishing from the landing's rocks; the fire in four sizes, a
+tap on it showing its price, the mist drawing back as it is fed (8); the first night: the fire burning down,
+five spars to tap, a settler carrying each to the fire, the five small scenes at the edge of the light (10);
+the skiff's sail showing 12 s out, landing in the light on the beach nearest the newest empty home, each
+settler counted as they step onto the sand (12); *Mend 11*: the view eases to the flag once, the build ghost
+and the hands are put away while the banner runs up, and it is planted where roofs do not hide it; *Mend 12*:
+a click on a ripe grower's ground gathers, whatever piece is in hand; *Mend 13*; the happiness face without
+its number below 20 people (5); *Proposal 8, Pencil on the ground* last, if there is time.
+
+Not in this round: Sacks at the door (Stage 4), The tide gives back, The morning boat (Stage 4's discovery
+round), Who's aboard (b) and (c), and the two mini-games redone (Timber!, The net): waiting on Derek.
