@@ -1,9 +1,11 @@
 {
+  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Este navegador não deixa salvar o império, então ele só dura até você fechar a página.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "Este império foi salvo por um Little City mais novo, então não será salvo aqui.",
+  "Your empire could not be opened. It is kept safe, and a new one has begun.": "Não foi possível abrir o teu império. Está guardado em segurança e começou um novo.",
+  "This empire is open in another tab. What you do here is not kept.": "Este império está aberto em outra aba. O que você fizer aqui não é guardado.",
   "Little City: A hand-drawn city builder in your browser": "Little City: jogo de construir cidades, desenhado à mão",
   "My towns could not be written just now. The town you are on is still saved.": "Não foi possível gravar Minhas cidades agora. A cidade em que você está continua salva.",
   "This browser will not let the town be saved, so it lasts only until you close the page.": "Este navegador não deixa salvar a cidade, então ela só dura até você fechar a página.",
-  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Este navegador não deixa salvar o império, então ele só dura até você fechar a página.",
-  "This empire is open in another tab. What you do here is not kept.": "Este império está aberto em outra aba. O que você fizer aqui não é guardado.",
   "Open it here": "Abrir aqui",
   "This town needs a newer Little City.": "Esta cidade precisa de uma versão mais nova do Little City.",
   "This is {name}'s town.": "Esta é a cidade de {name}.",
@@ -94,6 +96,7 @@
   "Land is near: go ashore": "Terra por perto: desembarque",
   "W sets the sails": "W abre as velas",
   "Land ahead: steer away": "Terra à frente: desvie",
+  "The mist is too thick to build here: bring a light closer.": "A névoa está densa demais para construir aqui: traga uma luz para mais perto.",
   "This is not an empire file.": "Este não é um arquivo de império.",
   "This empire needs a newer Little City.": "Este império precisa de um Little City mais novo.",
   "Empires cannot be kept in this browser.": "Este navegador não consegue guardar impérios.",
@@ -284,7 +287,6 @@
   "No lightning left: it comes back in a while": "Sem raios: eles voltam daqui a pouco",
   "Not enough coins": "Moedas insuficientes",
   "The settlers are carrying their crates ashore": "Os colonos estão levando seus caixotes para a terra",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "Este império foi salvo por um Little City mais novo, então não será salvo aqui.",
   "Your town is founded!": "Sua cidade foi fundada!",
   "{rank}!": "{rank}!",
   "The gift ship is on its way": "O navio de presentes está a caminho",
@@ -462,7 +464,6 @@
   "Season: the year is turning": "Estação: o ano vai passando",
   "Weather: comes and goes": "Clima: vai e vem",
   "Shift + scroll, [ and ], or − and +": "Shift + rolar, [ e ], ou − e +",
-  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "Aqui arrastar com o botão direito gira a vista. Para apagar, segure X e clique, ou use Apagar.",
   "This town is too big for a link, so here it is as a file.": "Esta cidade é grande demais para um link, então aqui está ela como arquivo.",
   "Link copied. Anyone who opens it gets a copy of this town.": "Link copiado. Quem abrir recebe uma cópia desta cidade.",
   "Copy this link to share your town:": "Copie este link para compartilhar sua cidade:",
@@ -1351,7 +1352,5 @@
   "River town": "Cidade ribeirinha",
   "Farming village": "Vilarejo agrícola",
   "Hill town": "Cidade na colina",
-  "Garden town": "Cidade de jardins",
-  "The mist is too thick to build here: bring a light closer.": "A névoa está densa demais para construir aqui: traga uma luz para mais perto.",
-  "Your empire could not be opened. It is kept safe, and a new one has begun.": "Não foi possível abrir o teu império. Está guardado em segurança e começou um novo."
+  "Garden town": "Cidade de jardins"
 }

@@ -4,7 +4,7 @@
 //
 //   the wheel with a piece held zooms (12% a notch) and never changes its size; Shift + scroll does
 //   a drag pans exactly (the ground under the pointer stays under it) and places nothing, also when it
-//     starts on a building; a click still places; a right click erases nothing; X + click erases
+//     starts on a building; a click still places; a right click erases, a right drag does not; X + click erases
 //   W A S D pan, Q and E turn smoothly (no steps, no snapping); the compass turns north up
 //   H glides home; M goes to the map and back to exactly where the view was; Esc goes to the island
 //     under the view; a double-click on an island on the map glides down to it; zooming in from the map
@@ -139,7 +139,15 @@ try {
       await rest(page);
       await page.mouse.click(720, 440, { button: 'right' });
       await wait(400);
-      check('a right click erases nothing', (await blocks(page)) === n1);
+      check('a right click erases what is under it', (await blocks(page)) === n1 - 1);
+      // A right DRAG over a building turns the view and erases nothing.
+      const n2 = await blocks(page);
+      await page.mouse.move(720, 440);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.move(760, 446, { steps: 6 });
+      await page.mouse.up({ button: 'right' });
+      await wait(300);
+      check('a right drag erases nothing', (await blocks(page)) === n2);
       await page.keyboard.down('x');
       await page.mouse.click(720, 440);
       await page.keyboard.up('x');

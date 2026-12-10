@@ -1,9 +1,11 @@
 {
+  "This browser will not let the empire be saved, so it lasts only until you close the page.": "这个浏览器不让保存帝国，所以它只能留到你关掉页面为止。",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "这个帝国是更新版的 Little City 存的，所以这里不会保存它。",
+  "Your empire could not be opened. It is kept safe, and a new one has begun.": "无法打开你的帝国。它已妥善保存，一个新的帝国已经开始。",
+  "This empire is open in another tab. What you do here is not kept.": "这个帝国已在另一个标签页中打开。你在这里做的不会被保存。",
   "Little City: A hand-drawn city builder in your browser": "Little City：浏览器里的手绘城市建造游戏",
   "My towns could not be written just now. The town you are on is still saved.": "刚才没能写入“我的小镇”。你现在这座小镇仍然保存着。",
   "This browser will not let the town be saved, so it lasts only until you close the page.": "这个浏览器不让保存小镇，所以它只能保留到你关闭页面为止。",
-  "This browser will not let the empire be saved, so it lasts only until you close the page.": "这个浏览器不让保存帝国，所以它只能留到你关掉页面为止。",
-  "This empire is open in another tab. What you do here is not kept.": "这个帝国已在另一个标签页中打开。你在这里做的不会被保存。",
   "Open it here": "在这里打开",
   "This town needs a newer Little City.": "这座小镇需要更新版本的 Little City 才能打开。",
   "This is {name}'s town.": "这是{name}的小镇。",
@@ -92,6 +94,7 @@
   "Land is near: go ashore": "陆地近了：上岸吧",
   "W sets the sails": "按 W 扬帆",
   "Land ahead: steer away": "前面是陆地：快转舵",
+  "The mist is too thick to build here: bring a light closer.": "这里雾太浓，无法建造：把光带近一些。",
   "This is not an empire file.": "这不是帝国文件。",
   "This empire needs a newer Little City.": "这个帝国需要更新版的 Little City。",
   "Empires cannot be kept in this browser.": "这个浏览器里存不了帝国。",
@@ -270,7 +273,6 @@
   "No lightning left: it comes back in a while": "闪电用完了：过一会儿会回来",
   "Not enough coins": "金币不够",
   "The settlers are carrying their crates ashore": "移民们正把箱子搬上岸",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "这个帝国是更新版的 Little City 存的，所以这里不会保存它。",
   "Your town is founded!": "你的小镇建立了！",
   "{rank}!": "{rank}！",
   "The gift ship is on its way": "礼物船正在路上",
@@ -445,7 +447,6 @@
   "Season: the year is turning": "季节：四季轮转",
   "Weather: comes and goes": "天气：变来变去",
   "Shift + scroll, [ and ], or − and +": "按住 Shift 滚动滚轮、按 [ 和 ]，或按 − 和 +",
-  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "在这里，右键拖动是转动视角。要擦除，请按住 X 再点击，或者用擦除。",
   "This town is too big for a link, so here it is as a file.": "这座小镇太大，放不进链接，所以把它存成了文件。",
   "Link copied. Anyone who opens it gets a copy of this town.": "链接已复制。谁打开它，都会得到这座小镇的一份副本。",
   "Copy this link to share your town:": "复制这个链接来分享你的小镇：",
@@ -1331,7 +1332,5 @@
   "River town": "河边小镇",
   "Farming village": "农家小村",
   "Hill town": "山丘小镇",
-  "Garden town": "花园小镇",
-  "The mist is too thick to build here: bring a light closer.": "这里雾太浓，无法建造：把光带近一些。",
-  "Your empire could not be opened. It is kept safe, and a new one has begun.": "无法打开你的帝国。它已妥善保存，一个新的帝国已经开始。"
+  "Garden town": "花园小镇"
 }

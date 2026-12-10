@@ -1,9 +1,11 @@
 {
+  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Ce navigateur ne permet pas d’enregistrer l’empire : il ne durera que jusqu’à ce que tu fermes la page.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "Cet empire a été enregistré par une version plus récente de Little City, il ne sera donc pas enregistré ici.",
+  "Your empire could not be opened. It is kept safe, and a new one has begun.": "Ton empire n’a pas pu être ouvert. Il est gardé en sûreté, et un nouveau a commencé.",
+  "This empire is open in another tab. What you do here is not kept.": "Cet empire est ouvert dans un autre onglet. Ce que tu fais ici n’est pas gardé.",
   "Little City: A hand-drawn city builder in your browser": "Little City : un city builder dessiné à la main, sur navigateur",
   "My towns could not be written just now. The town you are on is still saved.": "Impossible d’enregistrer Mes villes pour l’instant. La ville où tu es reste sauvegardée.",
   "This browser will not let the town be saved, so it lasts only until you close the page.": "Ce navigateur ne permet pas de sauvegarder la ville : elle ne dure que jusqu’à ce que tu fermes la page.",
-  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Ce navigateur ne permet pas d’enregistrer l’empire : il ne durera que jusqu’à ce que tu fermes la page.",
-  "This empire is open in another tab. What you do here is not kept.": "Cet empire est ouvert dans un autre onglet. Ce que tu fais ici n’est pas gardé.",
   "Open it here": "L’ouvrir ici",
   "This town needs a newer Little City.": "Cette ville a besoin d’une version plus récente de Little City.",
   "This is {name}'s town.": "C’est la ville de {name}.",
@@ -94,6 +96,7 @@
   "Land is near: go ashore": "La terre est proche : débarque",
   "W sets the sails": "W pour hisser les voiles",
   "Land ahead: steer away": "Terre droit devant : vire de bord",
+  "The mist is too thick to build here: bring a light closer.": "La brume est trop épaisse pour construire ici : approche une lumière.",
   "This is not an empire file.": "Ce n’est pas un fichier d’empire.",
   "This empire needs a newer Little City.": "Cet empire a besoin d’une version plus récente de Little City.",
   "Empires cannot be kept in this browser.": "Ce navigateur ne peut pas garder d’empires.",
@@ -284,7 +287,6 @@
   "No lightning left: it comes back in a while": "Plus de foudre : elle revient dans un moment",
   "Not enough coins": "Pas assez d’écus",
   "The settlers are carrying their crates ashore": "Les colons portent leurs caisses à terre",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "Cet empire a été enregistré par une version plus récente de Little City, il ne sera donc pas enregistré ici.",
   "Your town is founded!": "Ta ville est fondée !",
   "{rank}!": "{rank} !",
   "The gift ship is on its way": "Le navire de cadeaux arrive",
@@ -462,7 +464,6 @@
   "Season: the year is turning": "Saison : l’année suit son cours",
   "Weather: comes and goes": "Météo : ça va, ça vient",
   "Shift + scroll, [ and ], or − and +": "Maj + défilement, [ et ], ou − et +",
-  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "Ici, glisser avec le bouton droit tourne la vue. Pour effacer, maintiens X et clique, ou utilise Effacer.",
   "This town is too big for a link, so here it is as a file.": "Cette ville est trop grande pour un lien, alors la voici en fichier.",
   "Link copied. Anyone who opens it gets a copy of this town.": "Lien copié. Quiconque l’ouvre reçoit une copie de cette ville.",
   "Copy this link to share your town:": "Copie ce lien pour partager ta ville :",
@@ -1351,7 +1352,5 @@
   "River town": "Ville fluviale",
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
-  "Garden town": "Ville-jardin",
-  "The mist is too thick to build here: bring a light closer.": "La brume est trop épaisse pour construire ici : approche une lumière.",
-  "Your empire could not be opened. It is kept safe, and a new one has begun.": "Ton empire n’a pas pu être ouvert. Il est gardé en sûreté, et un nouveau a commencé."
+  "Garden town": "Ville-jardin"
 }

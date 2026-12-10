@@ -1,9 +1,11 @@
 {
+  "This browser will not let the empire be saved, so it lasts only until you close the page.": "이 브라우저에서는 제국을 저장할 수 없어서, 페이지를 닫으면 사라져요.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "더 새로운 Little City로 저장된 제국이라, 여기서는 저장하지 않아요.",
+  "Your empire could not be opened. It is kept safe, and a new one has begun.": "제국을 열 수 없었습니다. 안전하게 보관되어 있으며, 새 제국이 시작되었습니다.",
+  "This empire is open in another tab. What you do here is not kept.": "이 제국은 다른 탭에서 열려 있어요. 여기서 하는 일은 저장되지 않아요.",
   "Little City: A hand-drawn city builder in your browser": "Little City: 브라우저에서 즐기는 손그림 도시 건설 게임",
   "My towns could not be written just now. The town you are on is still saved.": "지금은 내 마을 목록을 저장하지 못했어요. 지금 보고 있는 마을은 그대로 저장되어 있어요.",
   "This browser will not let the town be saved, so it lasts only until you close the page.": "이 브라우저에서는 마을을 저장할 수 없어서, 페이지를 닫으면 마을이 사라져요.",
-  "This browser will not let the empire be saved, so it lasts only until you close the page.": "이 브라우저에서는 제국을 저장할 수 없어서, 페이지를 닫으면 사라져요.",
-  "This empire is open in another tab. What you do here is not kept.": "이 제국은 다른 탭에서 열려 있어요. 여기서 하는 일은 저장되지 않아요.",
   "Open it here": "여기서 열기",
   "This town needs a newer Little City.": "이 마을을 열려면 더 새로운 Little City가 필요해요.",
   "This is {name}'s town.": "{name}의 마을이에요.",
@@ -92,6 +94,7 @@
   "Land is near: go ashore": "땅이 가까워요: 상륙하세요",
   "W sets the sails": "W로 돛을 펴요",
   "Land ahead: steer away": "앞에 땅이 있어요. 방향을 트세요",
+  "The mist is too thick to build here: bring a light closer.": "안개가 너무 짙어서 여기에는 지을 수 없어요. 빛을 더 가까이 가져오세요.",
   "This is not an empire file.": "제국 파일이 아니에요.",
   "This empire needs a newer Little City.": "이 제국을 열려면 더 새로운 Little City가 필요해요.",
   "Empires cannot be kept in this browser.": "이 브라우저에는 제국을 저장할 수 없어요.",
@@ -270,7 +273,6 @@
   "No lightning left: it comes back in a while": "번개가 없어요. 조금 있으면 다시 생겨요",
   "Not enough coins": "코인이 모자라요",
   "The settlers are carrying their crates ashore": "정착민들이 상자를 뭍으로 나르고 있어요",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "더 새로운 Little City로 저장된 제국이라, 여기서는 저장하지 않아요.",
   "Your town is founded!": "마을을 세웠어요!",
   "{rank}!": "{rank} 달성!",
   "The gift ship is on its way": "선물 배가 오고 있어요",
@@ -445,7 +447,6 @@
   "Season: the year is turning": "계절: 한 해가 흐르는 중",
   "Weather: comes and goes": "날씨: 저절로 바뀌는 중",
   "Shift + scroll, [ and ], or − and +": "Shift+스크롤, [ 와 ], 또는 −와 +",
-  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "여기서는 오른쪽 드래그로 시점을 돌려요. 지우려면 X를 누른 채 클릭하거나 지우기를 쓰세요.",
   "This town is too big for a link, so here it is as a file.": "이 마을은 링크에 담기엔 너무 커서 파일로 드려요.",
   "Link copied. Anyone who opens it gets a copy of this town.": "링크를 복사했어요. 이 링크를 여는 사람은 누구나 이 마을의 복사본을 받아요.",
   "Copy this link to share your town:": "이 링크를 복사해서 마을을 공유하세요:",
@@ -1331,7 +1332,5 @@
   "River town": "강변 마을",
   "Farming village": "농촌 마을",
   "Hill town": "언덕 마을",
-  "Garden town": "정원 마을",
-  "The mist is too thick to build here: bring a light closer.": "안개가 너무 짙어서 여기에는 지을 수 없어요. 빛을 더 가까이 가져오세요.",
-  "Your empire could not be opened. It is kept safe, and a new one has begun.": "제국을 열 수 없었습니다. 안전하게 보관되어 있으며, 새 제국이 시작되었습니다."
+  "Garden town": "정원 마을"
 }

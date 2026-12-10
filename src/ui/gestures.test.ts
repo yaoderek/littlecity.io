@@ -287,13 +287,14 @@ describe('Empire: the pointer read as a map', () => {
     expect(acts()).toEqual(['pan 10,0', 'pan 20,-10', 'pan -30,10']);
   });
 
-  test('a right drag turns and tilts; a right click erases nothing', () => {
+  test('a right drag turns and tilts and erases nothing; a right click erases', () => {
     g.down(mouse(100, 100, 2));
     g.move(mouse(120, 105, 2));
     g.up(mouse(120, 105, 2));
+    expect(acts()).toEqual(['orbit 20,5']);
     g.down(mouse(50, 50, 2));
     g.up(mouse(50, 50, 2));
-    expect(acts()).toEqual(['orbit 20,5']);
+    expect(acts()).toEqual(['orbit 20,5', 'erase 50,50']);
   });
 
   test('a middle drag pans too', () => {

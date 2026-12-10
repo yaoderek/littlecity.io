@@ -1,9 +1,11 @@
 {
+  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Bu tarayıcı imparatorluğun kaydedilmesine izin vermiyor, yani sayfayı kapatana kadar sürer.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "Bu imparatorluk daha yeni bir Little City ile kaydedilmiş, bu yüzden burada kaydedilmeyecek.",
+  "Your empire could not be opened. It is kept safe, and a new one has begun.": "İmparatorluğun açılamadı. Güvenle saklanıyor ve yenisi başladı.",
+  "This empire is open in another tab. What you do here is not kept.": "Bu imparatorluk başka bir sekmede açık. Burada yaptıkların kaydedilmez.",
   "Little City: A hand-drawn city builder in your browser": "Little City: Tarayıcında elle çizilmiş bir şehir kurma oyunu",
   "My towns could not be written just now. The town you are on is still saved.": "Kasabalarım şu an kaydedilemedi. Açık olan kasaban yine de kayıtlı.",
   "This browser will not let the town be saved, so it lasts only until you close the page.": "Bu tarayıcı kasabanın kaydedilmesine izin vermiyor; kasaba ancak sayfayı kapatana kadar kalır.",
-  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Bu tarayıcı imparatorluğun kaydedilmesine izin vermiyor, yani sayfayı kapatana kadar sürer.",
-  "This empire is open in another tab. What you do here is not kept.": "Bu imparatorluk başka bir sekmede açık. Burada yaptıkların kaydedilmez.",
   "Open it here": "Burada aç",
   "This town needs a newer Little City.": "Bu kasaba için daha yeni bir Little City gerekiyor.",
   "This is {name}'s town.": "Bu kasaba {name} adlı oyuncunun.",
@@ -94,6 +96,7 @@
   "Land is near: go ashore": "Kara yakın: karaya çık",
   "W sets the sails": "W yelkenleri açar",
   "Land ahead: steer away": "Önde kara var: dümen kır",
+  "The mist is too thick to build here: bring a light closer.": "Sis burada inşa etmek için fazla yoğun: bir ışığı daha yakına getir.",
   "This is not an empire file.": "Bu bir imparatorluk dosyası değil.",
   "This empire needs a newer Little City.": "Bu imparatorluk için daha yeni bir Little City gerekiyor.",
   "Empires cannot be kept in this browser.": "Bu tarayıcıda imparatorluk saklanamıyor.",
@@ -284,7 +287,6 @@
   "No lightning left: it comes back in a while": "Yıldırım kalmadı: biraz sonra geri gelir",
   "Not enough coins": "Yeterince altın yok",
   "The settlers are carrying their crates ashore": "Yerleşimciler sandıklarını karaya taşıyor",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "Bu imparatorluk daha yeni bir Little City ile kaydedilmiş, bu yüzden burada kaydedilmeyecek.",
   "Your town is founded!": "Kasaban kuruldu!",
   "{rank}!": "{rank} oldun!",
   "The gift ship is on its way": "Hediye gemisi yolda",
@@ -462,7 +464,6 @@
   "Season: the year is turning": "Mevsim: yıl dönüyor",
   "Weather: comes and goes": "Hava: gelip geçiyor",
   "Shift + scroll, [ and ], or − and +": "Shift + kaydır, [ ve ] ya da − ve +",
-  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "Burada sağ tuşla sürüklemek görüşü döndürür. Silmek için X'e basılı tutup tıkla ya da Sil'i kullan.",
   "This town is too big for a link, so here it is as a file.": "Bu kasaba bir bağlantıya sığmayacak kadar büyük, o yüzden işte dosya olarak.",
   "Link copied. Anyone who opens it gets a copy of this town.": "Bağlantı kopyalandı. Onu açan herkes bu kasabanın bir kopyasını alır.",
   "Copy this link to share your town:": "Kasabanı paylaşmak için bu bağlantıyı kopyala:",
@@ -1351,7 +1352,5 @@
   "River town": "Nehir kasabası",
   "Farming village": "Çiftçi köyü",
   "Hill town": "Tepe kasabası",
-  "Garden town": "Bahçe kasabası",
-  "The mist is too thick to build here: bring a light closer.": "Sis burada inşa etmek için fazla yoğun: bir ışığı daha yakına getir.",
-  "Your empire could not be opened. It is kept safe, and a new one has begun.": "İmparatorluğun açılamadı. Güvenle saklanıyor ve yenisi başladı."
+  "Garden town": "Bahçe kasabası"
 }

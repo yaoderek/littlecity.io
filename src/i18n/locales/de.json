@@ -1,9 +1,11 @@
 {
+  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Dieser Browser lässt das Imperium nicht speichern, es bleibt also nur, bis du die Seite schließt.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "Dieses Imperium wurde von einem neueren Little City gespeichert, darum wird es hier nicht gespeichert.",
+  "Your empire could not be opened. It is kept safe, and a new one has begun.": "Dein Reich ließ sich nicht öffnen. Es ist sicher aufbewahrt, und ein neues hat begonnen.",
+  "This empire is open in another tab. What you do here is not kept.": "Dieses Imperium ist in einem anderen Tab geöffnet. Was du hier tust, wird nicht gespeichert.",
   "Little City: A hand-drawn city builder in your browser": "Little City: Ein handgezeichnetes Städtebau-Spiel im Browser",
   "My towns could not be written just now. The town you are on is still saved.": "„Meine Städte“ konnte gerade nicht gespeichert werden. Die Stadt, in der du bist, ist weiterhin gespeichert.",
   "This browser will not let the town be saved, so it lasts only until you close the page.": "Dieser Browser lässt die Stadt nicht speichern, also bleibt sie nur, bis du die Seite schließt.",
-  "This browser will not let the empire be saved, so it lasts only until you close the page.": "Dieser Browser lässt das Imperium nicht speichern, es bleibt also nur, bis du die Seite schließt.",
-  "This empire is open in another tab. What you do here is not kept.": "Dieses Imperium ist in einem anderen Tab geöffnet. Was du hier tust, wird nicht gespeichert.",
   "Open it here": "Hier öffnen",
   "This town needs a newer Little City.": "Für diese Stadt braucht es ein neueres Little City.",
   "This is {name}'s town.": "Das ist die Stadt von {name}.",
@@ -94,6 +96,7 @@
   "Land is near: go ashore": "Land in der Nähe: geh an Land",
   "W sets the sails": "W setzt die Segel",
   "Land ahead: steer away": "Land voraus: abdrehen",
+  "The mist is too thick to build here: bring a light closer.": "Der Nebel ist zu dicht, um hier zu bauen: Bring ein Licht näher heran.",
   "This is not an empire file.": "Das ist keine Imperium-Datei.",
   "This empire needs a newer Little City.": "Dieses Imperium braucht ein neueres Little City.",
   "Empires cannot be kept in this browser.": "In diesem Browser lassen sich keine Imperien speichern.",
@@ -284,7 +287,6 @@
   "No lightning left: it comes back in a while": "Kein Blitz mehr: er kommt bald wieder",
   "Not enough coins": "Nicht genug Münzen",
   "The settlers are carrying their crates ashore": "Die Siedler tragen ihre Kisten an Land",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "Dieses Imperium wurde von einem neueren Little City gespeichert, darum wird es hier nicht gespeichert.",
   "Your town is founded!": "Deine Stadt ist gegründet!",
   "{rank}!": "{rank}!",
   "The gift ship is on its way": "Das Geschenkschiff ist unterwegs",
@@ -462,7 +464,6 @@
   "Season: the year is turning": "Jahreszeit: das Jahr nimmt seinen Lauf",
   "Weather: comes and goes": "Wetter: kommt und geht",
   "Shift + scroll, [ and ], or − and +": "Umschalt + Scrollen, [ und ] oder − und +",
-  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "Hier dreht Ziehen mit der rechten Maustaste die Ansicht. Zum Radieren X gedrückt halten und klicken, oder Radieren nehmen.",
   "This town is too big for a link, so here it is as a file.": "Diese Stadt ist zu groß für einen Link, darum kommt sie hier als Datei.",
   "Link copied. Anyone who opens it gets a copy of this town.": "Link kopiert. Wer ihn öffnet, bekommt eine Kopie dieser Stadt.",
   "Copy this link to share your town:": "Kopiere diesen Link, um deine Stadt zu teilen:",
@@ -1351,7 +1352,5 @@
   "River town": "Flussstadt",
   "Farming village": "Bauerndorf",
   "Hill town": "Bergstadt",
-  "Garden town": "Gartenstadt",
-  "The mist is too thick to build here: bring a light closer.": "Der Nebel ist zu dicht, um hier zu bauen: Bring ein Licht näher heran.",
-  "Your empire could not be opened. It is kept safe, and a new one has begun.": "Dein Reich ließ sich nicht öffnen. Es ist sicher aufbewahrt, und ein neues hat begonnen."
+  "Garden town": "Gartenstadt"
 }

@@ -1,9 +1,11 @@
 {
+  "This browser will not let the empire be saved, so it lasts only until you close the page.": "このブラウザでは帝国を保存できません。ページを閉じるまでしか残りません。",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "この帝国は新しいLittle Cityで保存されたので、ここでは保存されません。",
+  "Your empire could not be opened. It is kept safe, and a new one has begun.": "あなたの帝国を開けませんでした。安全に保管してあり、新しい帝国が始まりました。",
+  "This empire is open in another tab. What you do here is not kept.": "この帝国は別のタブで開かれています。ここでの操作は保存されません。",
   "Little City: A hand-drawn city builder in your browser": "Little City：ブラウザで遊べる手描きの街づくりゲーム",
   "My towns could not be written just now. The town you are on is still saved.": "いま「わたしの町」に書きこめませんでした。今の町はちゃんと保存されています。",
   "This browser will not let the town be saved, so it lasts only until you close the page.": "このブラウザでは町を保存できないので、ページを閉じるまでしか残りません。",
-  "This browser will not let the empire be saved, so it lasts only until you close the page.": "このブラウザでは帝国を保存できません。ページを閉じるまでしか残りません。",
-  "This empire is open in another tab. What you do here is not kept.": "この帝国は別のタブで開かれています。ここでの操作は保存されません。",
   "Open it here": "ここで開く",
   "This town needs a newer Little City.": "この町を開くには、新しいLittle Cityが必要です。",
   "This is {name}'s town.": "これは{name}さんの町です。",
@@ -92,6 +94,7 @@
   "Land is near: go ashore": "陸が近いです。上陸しましょう",
   "W sets the sails": "Wで帆を張る",
   "Land ahead: steer away": "前方に陸：かじを切って",
+  "The mist is too thick to build here: bring a light closer.": "霧が濃すぎて、ここには建てられません。明かりを近づけてください。",
   "This is not an empire file.": "これは帝国のファイルではありません。",
   "This empire needs a newer Little City.": "この帝国には新しいLittle Cityが必要です。",
   "Empires cannot be kept in this browser.": "このブラウザでは帝国を保存できません。",
@@ -270,7 +273,6 @@
   "No lightning left: it comes back in a while": "雷がありません：しばらくするともどります",
   "Not enough coins": "コインが足りません",
   "The settlers are carrying their crates ashore": "入植者たちが箱を岸に運んでいます",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "この帝国は新しいLittle Cityで保存されたので、ここでは保存されません。",
   "Your town is founded!": "町ができました！",
   "{rank}!": "{rank}になりました！",
   "The gift ship is on its way": "贈り物の船がこちらに向かっています",
@@ -445,7 +447,6 @@
   "Season: the year is turning": "季節：一年がめぐっています",
   "Weather: comes and goes": "天気：移り変わります",
   "Shift + scroll, [ and ], or − and +": "Shift＋スクロール、[ と ]、または − と ＋",
-  "Here a right drag turns the view. To erase, hold X and click, or use Erase.": "ここでは右ドラッグで見る向きを回します。消すときは、X を押しながらクリックするか、「消す」を使います。",
   "This town is too big for a link, so here it is as a file.": "この町はリンクにするには大きすぎるので、ファイルにしました。",
   "Link copied. Anyone who opens it gets a copy of this town.": "リンクをコピーしました。開いた人はだれでも、この町のコピーをもらえます。",
   "Copy this link to share your town:": "このリンクをコピーして、町を共有してください：",
@@ -1331,7 +1332,5 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町",
-  "The mist is too thick to build here: bring a light closer.": "霧が濃すぎて、ここには建てられません。明かりを近づけてください。",
-  "Your empire could not be opened. It is kept safe, and a new one has begun.": "あなたの帝国を開けませんでした。安全に保管してあり、新しい帝国が始まりました。"
+  "Garden town": "庭の町"
 }

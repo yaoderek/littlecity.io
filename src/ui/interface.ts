@@ -396,7 +396,6 @@ export function createInterface(host: InterfaceHost): Interface {
   /** Empire's way round the sea (./nav.ts), made once the pointer is attached; null in Free build. */
   let nav: Nav | null = null;
   /** Empire: how erasing goes now has been said (the first right click on the town). */
-  let toldRightClick = false;
   /** The game the player's hand edits: in Empire, through the gate (design 9.3). */
   let handGame: Game = empireUi?.handGame ?? game;
   if (empireUi) playMode('empire');
@@ -1624,8 +1623,9 @@ export function createInterface(host: InterfaceHost): Interface {
       if (item === 'erase') tutorial.undone();
     },
     erase(x, y) {
-      // (Empire erases by the Erase tool or X + click only: never by a right click or a long press.)
-      if (dismissing || hudHidden || nav) return;
+      // Empire too: a right click (no drag) erases what is under it; a right drag turns the view and never
+      // reaches here. Over the flat map nothing is aimed at, so nothing is erased.
+      if (dismissing || hudHidden || nav?.charting) return;
       if (growth.active) return growth.skip();
       if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
       const seen = look(x, y);
@@ -1663,12 +1663,6 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     fling(vx, vy) {
       if (!hudHidden) nav?.fling(vx, vy);
-    },
-    // Empire: a right click turns the view there, never erases. Said once a visit, the first time one lands on the town.
-    rightClick(x, y) {
-      if (hudHidden || !nav || toldRightClick || nav.charting || !look(x, y)) return;
-      toldRightClick = true;
-      feedback.toast(t('Here a right drag turns the view. To erase, hold X and click, or use Erase.'));
     },
     hover(x, y) {
       if (hudHidden) return;

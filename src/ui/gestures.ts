@@ -21,7 +21,7 @@
 //
 //   Action          Mouse / trackpad                 Touch
 //   use the tool    click (within 5 px)              tap (within 10 px, 250 ms)
-//   erase           (the Erase tool, or X + click)   (the Erase tool)
+//   erase           right click (no drag), the Erase tool, or X + click   (the Erase tool)
 //   pan             left drag, middle drag; glides   one-finger drag; glides on when let go
 //                   on when let go
 //   turn and tilt   right drag                       two fingers twisted; two fingers dragged up or down
@@ -87,13 +87,11 @@ export interface GestureSink {
   dragging?(on: boolean): void;
   /**
    * Added by Empire: how the pointer is read, asked at each press. 'map': a left drag pans, a right drag
-   * turns and tilts, nothing erases, two fingers pinch, twist and tilt. Absent or 'build': as ever.
+   * turns and tilts, a right click (no drag) erases, a long press erases nothing, two fingers pinch, twist and tilt. Absent or 'build': as ever.
    */
   scheme?(): 'build' | 'map';
   /** Map scheme: two fingers turned by this many degrees (clockwise on screen) about (x, y). */
   twist?(degrees: number, x: number, y: number): void;
-  /** Map scheme: a right click (no drag), which erases nothing here: the interface may say how erasing goes. */
-  rightClick?(x: number, y: number): void;
   /** Map scheme: a pan let go while moving, at this speed (CSS pixels a second): it may glide on. */
   fling?(vx: number, vy: number): void;
   /**
@@ -431,9 +429,9 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
       mouseEnd();
       if (clicked) {
         if (mouseButton === 0) sink.use(startX, startY);
-        // A map erases nothing by a right click (the Erase tool, or X + click).
-        else if (mouseButton === 2 && !mapMouse) sink.erase(startX, startY);
-        else if (mouseButton === 2) sink.rightClick?.(startX, startY);
+        // A right click (no drag) erases, on a map too (Derek, 2026-12-09: "a single right click ... I still like
+        // that mechanic"); a right DRAG turns the map and erases nothing.
+        else if (mouseButton === 2) sink.erase(startX, startY);
       }
       sink.hover(p.x, p.y);
     },
