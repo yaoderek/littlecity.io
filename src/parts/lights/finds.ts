@@ -4,7 +4,7 @@
 //   wreck       a ship lost on the reef, broken in two: the after part of her hull heeled on the rocks,
 //               planks sprung, her ribs standing bare where the fore part was, the keel running on into
 //               the water; a mast stump with a cocked yard and a torn sail in rags; crates and a barrel
-//               still on her deck. `clean`: picked clean (no sail, no cargo: bare ribs and the hull)
+//               still on her deck. `clean`: picked clean (her cargo gone; the rest as it was)
 //   crate       one crate of her cargo (carried off in the rowing boat)
 //   ivy         a curtain of ivy hanging down a wall, about 0.5 wide and 0.7 tall, flat against +Z
 //   moss        low cushions of moss on the ground
@@ -109,7 +109,7 @@ export function reefWreckMesh(clean: boolean): MeshData {
       // The after part: a hull whose "transom" is the clean break, wide as the beam.
       const spec = { ...fishingBoatSpec(), length: 0.72, transom: 0.96, transomRake: -0.05, sternRise: 0.0 };
       const hull = drawHull(b, spec, { bottom: PALETTE.redDark, topsides: F.bleached, strake: RAMPS.roof[1]!, rail: RAMPS.wood[5]!, inside: E.hullDark, sole: RAMPS.wood[3]! });
-      const z0 = hull.z(0, spec.sheer ?? 0);
+      const z0 = hull.z(0, hull.sheer(0));
       const deckY = spec.sole;
       const sheer0 = hull.sheer(0), half0 = hull.outer(0, sheer0 * 0.5);
       // Her ribs standing bare where the fore part was: pairs of bent frames, lower and leaning as they
@@ -123,7 +123,7 @@ export function reefWreckMesh(clean: boolean): MeshData {
           const w = half0 * (0.95 - i * 0.06);
           const lean = (rnd(i, 3) - 0.5) * 0.04;
           for (const side of [-1, 1]) {
-            if (clean ? false : i === 4 && side === 1) continue; // one already gone
+            if (i === 4 && side === 1) continue; // one already gone
             const foot: Vec3 = [side * w * 0.35, -0.05, zz];
             const knee: Vec3 = [side * w, top * 0.45, zz + lean];
             const head: Vec3 = [side * w * (0.9 + 0.1 * rnd(i, side)), top + 0.02 * rnd(i, 5), zz + lean * 2];
@@ -150,7 +150,7 @@ export function reefWreckMesh(clean: boolean): MeshData {
         spar(b, 0, mz, deckY, top, 0.022, 0.018);
         stick(b, [0, top - 0.005, mz], [0.012, top + 0.04, mz + 0.006], 0.012);
       });
-      if (!clean) {
+      {
         // The yard still lashed to the stump, cocked, and the sail hanging from it in rags.
         const ya: Vec3 = [-0.24, top - 0.12, mz + 0.022], yb: Vec3 = [0.22, top - 0.03, mz + 0.022];
         b.with({ color: RAMPS.wood[5]!, ink: 'yard' }, () => stick(b, ya, yb, 0.015));
@@ -167,6 +167,8 @@ export function reefWreckMesh(clean: boolean): MeshData {
             b.quad(c, lo1, lo0, a);
           }
         });
+      }
+      if (!clean) {
         // Her cargo still aboard: crates and a barrel on the deck.
         b.with({ color: E.crate, ink: 'cargo', pattern: PATTERN.planks }, () => {
           b.at(compose(translation(0.05, deckY, hull.z(0.35, deckY)), rotationY(0.3)), () => b.boxAt([0, 0, 0], [0.1, 0.08, 0.1]));
@@ -174,9 +176,6 @@ export function reefWreckMesh(clean: boolean): MeshData {
           b.at(compose(translation(0.02, deckY + 0.08, hull.z(0.33, deckY)), rotationY(0.9)), () => b.boxAt([0, 0, 0], [0.07, 0.06, 0.07]));
         });
         b.with({ color: E.crateBand, ink: 'barrel' }, () => b.at(translation(-0.05, deckY, hull.z(0.8, deckY)), () => b.lathe([[0.035, 0], [0.042, 0.03], [0.042, 0.06], [0.035, 0.085], [0, 0.085]], { segments: 8 })));
-      } else {
-        // Picked clean: only the broken yard lying across the deck.
-        b.with({ color: RAMPS.wood[5]!, ink: 'yard' }, () => stick(b, [-0.12, deckY + 0.02, mz - 0.1], [0.2, deckY + 0.04, mz - 0.26], 0.015));
       }
     });
     return b.build();
@@ -251,19 +250,6 @@ export function fallenColumnMesh(): MeshData {
     b.setColor(F.moss).setPattern(PATTERN.grass).setInk('moss');
     ball(b, -0.3, 0.32, 0, 0.14, 0.04, 0.1, 6, 3);
     ball(b, 0.45, 0.33, 0.2, 0.1, 0.035, 0.08, 6, 3);
-    return b.build();
-  });
-}
-
-/** A carved stone standing upright: a weathered slab 0.6 wide and 0.95 tall with a sun cut into its face (+Z). */
-export function steleMesh(): MeshData {
-  return cached('finds-stele', () => {
-    const b = new MeshBuilder({ ink: 'finds-stele' });
-    b.setColor(F.oldShade).setPattern(PATTERN.stone).setInk('slab');
-    b.at(rotationZ(0.06), () => {
-      b.extrude([[-0.3, 0], [0.3, 0], [0.28, 0.82], [0.12, 0.95], [-0.16, 0.93], [-0.29, 0.8]].map(([x, y]) => [x, y] as const), -0.08, 0.08);
-    });
-    // extrude runs in XZ; lay the outline up into XY: rebuild as a standing slab instead.
     return b.build();
   });
 }

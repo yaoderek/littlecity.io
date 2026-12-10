@@ -5,7 +5,7 @@
 // The list is the world plan's (`WorldPlan.finds`, the Voyage owner's); until that lands it is made here
 // from the plan's holdings (`findsFromPlan`). What has become of each (found, salvaged, relit, mended) is
 // the rules' (`Empire.found / salvage / relight / mend`, the Rules owner's); until those land a small
-// memory stands in (`memoryRules`), kept for the session only.
+// memory stands in for tests (`memoryRules`); the game reads the real ones through `rulesOfEmpire`.
 //
 // The shell (src/ui/lights/finds.ts, from the interface's host) gives the town a `FindsHost` with
 // `useFinds(stage, host)`; every finds system begins `const host = findsOf(stage); if (!host) return;`,
@@ -15,19 +15,10 @@
 // offers (`actionsOf`), which mark it has on the map (`markOf`).
 
 import type { Light } from '@/empire/light';
+import type { Empire, Find, FindKind } from '@/empire/lights-api';
 import type { LifeStage } from '@/life/api';
 
-export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment';
-
-/** One find, as the world plan places it (CONTRACTS Stage 2: `WorldPlan.finds`). */
-export interface Find {
-  id: string;
-  kind: FindKind;
-  /** Its column: a wreck's is the water by the reef, a beacon's the headland, a ruin's the middle of its buildings. */
-  x: number;
-  z: number;
-  landmass: number;
-}
+export type { Find, FindKind } from '@/empire/lights-api';
 
 /** What has become of a find, as the rules keep it. */
 export interface FindStatus {
@@ -194,7 +185,7 @@ export function memoryRules(o: {
   price?: (f: Find) => number;
   finds: () => readonly Find[];
   purse?: { gold(): number; spend(n: number): boolean };
-} ): FindsRules {
+}): FindsRules {
   const found = new Set<string>(), done = new Set<string>();
   const byId = (id: string): Find | undefined => o.finds().find((f) => f.id === id);
   const price = (id: string): number => {
@@ -231,6 +222,32 @@ export function memoryRules(o: {
       return true;
     },
     relightPrice: price,
+  };
+}
+
+/** The rules' finds as the real `Empire` keeps them (src/empire/lights-api.ts, Stage 2). */
+export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'relight' | 'mend' | 'beaconPrice'>): FindsRules {
+  // (Only ever added to: the lists' lengths say when to read them again.)
+  let last = '';
+  let seen = new Set<string>(), done = new Set<string>();
+  const sets = (): void => {
+    const now = e.finds();
+    const k = `${now.seen.length}|${now.salvaged.length}|${now.relit.length}|${now.mended.length}`;
+    if (k === last) return;
+    last = k;
+    seen = new Set(now.seen);
+    done = new Set([...now.salvaged, ...now.relit, ...now.mended]);
+  };
+  return {
+    status(id) {
+      sets();
+      return { found: seen.has(id) || done.has(id), done: done.has(id) };
+    },
+    found: (id) => e.found(id),
+    salvage: (id) => e.salvage(id),
+    relight: (id) => e.relight(id),
+    mend: (id) => e.mend(id),
+    relightPrice: () => e.beaconPrice,
   };
 }
 
