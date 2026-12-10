@@ -9,6 +9,8 @@ declare module '@/core/vocab' {
     'quarry': 'house';
     // R-K02: a small house with a yard of path at the edge of the woods: it saws timber.
     'sawpit': 'house';
+    // R-K03: every Monument (the Empire's special piece) is a monument.
+    'monument': 'monument';
   }
   interface SocketVocab {
     // R-K01, R-K02: the yard's first cell, `dir` along the yard toward its second cell (the shed's, the

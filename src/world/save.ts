@@ -90,7 +90,7 @@
 
 import { phrase } from '@/core/phrase';
 import { inBounds, key, keyX, keyY, keyZ, NO_CELL, edgeCells, type CellKey, type EdgeKey } from '@/core/grid';
-import { EDGE_KINDS, FLOOR_KINDS, PALETTE_SIZE, type EdgeKind, type FloorKind } from '@/core/kinds';
+import { EDGE_KINDS, FLOOR_KINDS, isEmpireKind, PALETTE_SIZE, type EdgeKind, type FloorKind } from '@/core/kinds';
 import type { Block, Rot, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { LAND_MAX, landEditable } from '@/terrain/land';
@@ -214,7 +214,7 @@ export function encodeRanged(w: World, moreFlags = 0): string {
 }
 
 /**
- * The town with Empire's own blocks (cannons and flags, design 7) left out: the share code has no
+ * The town with Empire's own blocks (cannons, flags and monuments, design 7) left out: the share code has no
  * kind for them, and an empire is saved by its own codec (src/empire/codec.ts). They are never meant
  * to reach here; if one does, the town is written without it rather than written damaged. A town
  * with none (every Free build town) is returned as it is: the same object, the same bytes.
@@ -222,7 +222,7 @@ export function encodeRanged(w: World, moreFlags = 0): string {
 export function withoutEmpireKinds(w: World): World {
   let blocks: Map<CellKey, Block> | null = null;
   for (const [c, b] of w.blocks) {
-    if (b.kind !== 'cannon' && b.kind !== 'flag') continue;
+    if (!isEmpireKind(b.kind)) continue;
     if (!blocks) blocks = new Map(w.blocks);
     blocks.delete(c);
   }

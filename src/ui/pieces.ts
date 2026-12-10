@@ -61,6 +61,8 @@ const freeInfo = (empire: boolean): Partial<Record<PieceId, { label: string; hin
   // two more (ten at most, so keys 1–9 and 0 reach them all) and like the stall they stand on a walkable top.
   cannon: { label: t('Cannon'), hint: t("Cannon: fires on raiders' ships, on a tower, a wall top or the shore"), drawer: 'ground', order: 5 },
   flag: { label: t('Flag'), hint: t('Flag: plant it to make an island yours'), drawer: 'ground', order: 6 },
+  // Stage 4 (pieces owner): Empire only, like the Flag.
+  monument: { label: t('Monument'), hint: t('Monument: a marble column with a lamp held high, for the town to be proud of'), drawer: 'ground', order: 6.5 },
   path: { label: t('Path'), hint: t('Path'), drawer: 'ground', order: 0 },
   plaza: { label: t('Plaza'), hint: t('Plaza'), drawer: 'ground', order: 1 },
   // Empire asks for "a wheat field", and wheat grows on Garden by a Mill: a button called Field beside it sent

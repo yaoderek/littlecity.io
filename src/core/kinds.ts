@@ -1,5 +1,6 @@
 // FROZEN CONTRACT (Stage 0). Do not edit; see docs/swarm/CONTRACTS.md.
-// Empire (2026-12-09): the pieces owner added `cannon`, `flag` and `empireOnly` (docs/empire/CONTRACTS.md).
+// Empire (2026-12-09): the pieces owner added `cannon`, `flag` and `empireOnly` (docs/empire/CONTRACTS.md),
+// and in Stage 4 of the Lights `monument` (docs/lights/requests/pieces.md), last, so every code stays.
 //
 // The one table every kind-specific behaviour reads (design sections 5 to 7).
 
@@ -20,7 +21,8 @@ export type Kind =
   | 'fence'
   | 'wall'
   | 'cannon'
-  | 'flag'; // Empire's own (empireOnly): never in Free build
+  | 'flag' // Empire's own (empireOnly): never in Free build
+  | 'monument'; // Empire's own (Stage 4, pieces owner): never in Free build
 /** What is stored in the save: a kind, or 'auto' ("decide for me"). */
 export type PlacedKind = Kind | 'auto';
 export type FloorKind = 'path' | 'plaza' | 'garden' | 'field';
@@ -98,6 +100,8 @@ export const KINDS: Record<Kind, KindInfo> = {
   // Empire's two (design 7): each stands alone on a walkable top, like a stall, and keeps the floor under it.
   cannon: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
   flag: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
+  // Stage 4 (pieces owner): the Monument, a marble column on a stepped plinth, alone on a walkable top like the Flag.
+  monument: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
 };
 
 /** The same facts for an unresolved Auto block: solid, a building block, varied colour. */
@@ -113,13 +117,13 @@ export function placedInfo(kind: PlacedKind): KindInfo {
  * what it always saw. Empire's own kinds are EMPIRE_KINDS; EVERY_KIND is both, Empire's last.
  */
 export const ALL_KINDS = (Object.keys(KINDS) as Kind[]).filter((k) => !KINDS[k].empireOnly);
-/** Empire's own kinds (design 7): Cannon and Flag. */
+/** Empire's own kinds (design 7): Cannon, Flag and Monument. */
 export const EMPIRE_KINDS = (Object.keys(KINDS) as Kind[]).filter((k) => KINDS[k].empireOnly);
 /** Every kind: Free build's, then Empire's. Codes made from it keep Free build's codes as they were. */
 export const EVERY_KIND: readonly Kind[] = [...ALL_KINDS, ...EMPIRE_KINDS];
 /** A kind of Empire only (never on Free build's tray or in its share code). */
 export function isEmpireKind(kind: PlacedKind | string): boolean {
-  return kind === 'cannon' || kind === 'flag';
+  return kind === 'cannon' || kind === 'flag' || kind === 'monument';
 }
 /** The kinds Auto can become, in Change-tool order (Auto → these → Auto). */
 export const AUTO_KINDS: readonly Kind[] = ['house', 'tower', 'lighthouse', 'arch', 'dock'];

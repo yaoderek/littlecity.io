@@ -1913,6 +1913,21 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     view: FRONT,
     frame: [16, 14, 21, 18, 4],
   },
+  {
+    id: 'monument',
+    group: 'empire',
+    name: 'Monument',
+    how: 'Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.',
+    proof: { role: 'monument' },
+    seed: 7305,
+    ground: seaSouth,
+    build(b) {
+      b.plaza(18, 16, 22, 19).put('monument', 20, 17);
+      b.house(16, 14, { floors: 2, color: 1 }).house(23, 14, { floors: 2, color: 6 });
+      b.put('tree', 17, 19).put('tree', 23, 19);
+    },
+    view: FRONT,
+  },
 ];
 
 /**
