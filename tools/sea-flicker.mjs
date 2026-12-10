@@ -58,7 +58,7 @@ for (const ratio of ratios) {
     for (const [name, zoom] of [['close', 5], ['near', 2], ['two', 1], ['three', 0.56]]) cases.push({ name: `still-${name}-${at}`, kind: 'still', ratio, level, pose: { zoom, target: T } });
     cases.push({ name: `pan-near-${at}`, kind: 'pan', ratio, level, pose: { zoom: 2, target: T }, px: 2 });
     cases.push({ name: `pan-three-${at}`, kind: 'pan', ratio, level, pose: { zoom: 0.7, target: T }, px: 2 });
-    cases.push({ name: `zoom-in-${at}`, kind: 'zoom', ratio, level, pose: { zoom: 1.2, target: T }, rate: 1.0025 });
+    cases.push({ name: `zoom-in-${at}`, kind: 'zoom', ratio, level, pose: { zoom: 1.2, target: T }, rate: 1.0006 });
   }
 }
 let wanted = cases;
@@ -241,14 +241,18 @@ try {
   for (const ratio of ratios) {
     const mine = wanted.filter((c) => c.ratio === ratio);
     if (!mine.length) continue;
-    const w = `&weather=${weather}&settle=1`;
-    const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&rank=3&coins=6000&stock=60&ship=cog${w}`, { width: WIDTH, height: HEIGHT, scale: ratio });
+    const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&rank=3&coins=6000&stock=60&ship=cog`, { width: WIDTH, height: HEIGHT, scale: ratio });
     await page.waitForFunction(() => window.__lc?.session?.debug?.seaOpen && window.__lc.view.sea, null, { timeout: 120_000 });
     await wait(2500);
-    await page.evaluate((time) => {
-      window.__lc.signals.hold?.(time);
+    // (Empire ignores the URL's weather: the empire's own clock and weather run. Both are held here.)
+    const held = { time, weather };
+    await page.evaluate(({ time, weather }) => {
+      const s = window.__lc.signals;
+      s.hold(time);
+      s.holdWeather(weather);
+      s.settleWeather();
       window.__lc.view.setCamera({ yaw: 45, pitch: 35 });
-    }, time);
+    }, held);
     let level = null;
     for (const c of mine) {
       if (c.level !== level) {

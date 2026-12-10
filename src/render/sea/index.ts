@@ -31,7 +31,7 @@ import type { CameraPose } from '../api';
 import type { SeaBounds } from '../camera';
 import type { PoolMesh } from '../poolmesh';
 import type { SlotTable } from '../slots';
-import { createChartPainter, inkedMask, MASK_TEXELS } from './chart';
+import { createChartPainter, inkedMask, MASK_TEXELS, mistField } from './chart';
 import { createFleet, type Fleet } from './fleet';
 import { createSeaPlane, type SeaPlane } from './plane';
 import { BUDGET_DESKTOP, BUDGET_PHONE, flatAmount, flatFade, flatPose, flatTurn, knownBounds, planDetail, rayOnSea, regionAt, revealDistance, revealFront, revealSlab } from './plan';
@@ -151,8 +151,10 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   let chart: ChartPicture | null = null;
   let chartDirty = false;
   let painter: { p: ReturnType<typeof createChartPainter>; tex: THREE.CanvasTexture; names: THREE.CanvasTexture; namesFar: THREE.CanvasTexture; local: THREE.CanvasTexture; localNames: THREE.CanvasTexture; localNamesFar: THREE.CanvasTexture } | null = null;
-  /** The known sea with its ragged edge (chart.ts inkedMask): the mist on the water and the chart's wash. */
+  /** The known sea with its ragged edge (chart.ts inkedMask): the chart's wash. */
   let mask: Float32Array | null = null;
+  /** The mist on the water (chart.ts mistField): clear over every inked region, thickening past them. */
+  let mist: Float32Array | null = null;
   /** The grounds of every region the view has been given, for the chart's coastlines. */
   const terrains = new Map<RegionId, Terrain>();
   let plane: SeaPlane | null = null;
@@ -381,14 +383,15 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
   const updateInked = (): void => {
     const m = make();
     mask = inkedMask((id) => !inked || inked.has(id));
+    mist = mistField((id) => !inked || inked.has(id));
     // The mist lifts off what was newly inked over a couple of seconds (liftMist), and falls at once.
     if (!shownMask) {
-      shownMask = mask.slice();
+      shownMask = mist.slice();
       uploadMask();
     } else lifting = true;
     void m;
   };
-  /** The mask as drawn: it follows `mask`, the mist lifting slowly. */
+  /** The mist as drawn: it follows `mist`, lifting slowly. */
   let shownMask: Float32Array | null = null;
   let lifting = false;
   const uploadMask = (): void => {
@@ -401,11 +404,11 @@ export function createSea(host: SeaHost): SeaView & { hooks: SeaHooks } {
     m.inkedTex.needsUpdate = true;
   };
   const liftMist = (dt: number): void => {
-    if (!lifting || !mask || !shownMask) return;
+    if (!lifting || !mist || !shownMask) return;
     let moving = false;
     const step = dt * 0.45;
-    for (let i = 0; i < mask.length; i++) {
-      const to = mask[i]!, at = shownMask[i]!;
+    for (let i = 0; i < mist.length; i++) {
+      const to = mist[i]!, at = shownMask[i]!;
       if (to === at) continue;
       shownMask[i] = to < at ? to : Math.min(to, at + step);
       if (shownMask[i] !== to) moving = true;
