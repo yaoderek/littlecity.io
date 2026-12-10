@@ -11,6 +11,7 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { bandColor, bannerColor } from '@/gen/flag/draw';
 import { FLAG } from '@/style/flag';
 import { PALETTE } from '@/style/palette';
+import { cached } from './art';
 
 /** The foot's height: the pole (and the banner's frame) stand on it. */
 export const FOOT = 0.14;
@@ -82,4 +83,19 @@ function banner(b: MeshBuilder, y0: number, hoist: number, fly: number, field: s
     }
   }
   b.setSway(0);
+}
+
+/**
+ * A hat thrown up at the flag's top (art-1 fix 16: the scuffle's dark hat read as a black lump in the air):
+ * straw with a red band, its brim wide, about 0.2 across, standing at the origin.
+ */
+export function cheerHatMesh(): MeshData {
+  return cached('lights-cheer-hat', () => {
+    const b = new MeshBuilder({ ink: 'lights-cheer-hat' });
+    b.setInk('straw').setColor(PALETTE.yellow).setPattern(PATTERN.thatch);
+    b.lathe([[0, 0], [0.1, 0], [0.1, 0.012], [0.055, 0.018], [0.052, 0.07], [0.042, 0.085], [0, 0.088]], { segments: 14 });
+    b.setInk('band').setColor(PALETTE.red).setPattern(PATTERN.none);
+    b.lathe([[0.055, 0.02], [0.054, 0.036]], { segments: 14 });
+    return b.build();
+  });
 }

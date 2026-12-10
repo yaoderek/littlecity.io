@@ -15,8 +15,7 @@ import { compose, rotationZ, translation, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { flagFrame } from '@/gen/flag/flag.gen';
-import { bannerTop, flagBannerMesh, flagPoleMesh, FOOT, poleLean } from '@/parts/lights/flag';
-import { popMesh } from '@/parts/people/scuffle-art';
+import { bannerTop, cheerHatMesh, flagBannerMesh, flagPoleMesh, FOOT, poleLean } from '@/parts/lights/flag';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { arc, easeInOut } from '../motion/ease';
 import { place } from '../motion/pose';
@@ -42,7 +41,8 @@ interface Ceremony {
   phase: 'gather' | 'raise' | 'cheer';
   age: number;
   people: Person[];
-  hats: { p: Person; delay: number; spin: number }[];
+  /** Thrown from where each stood as the banner reached the top (not wherever they walk off to). */
+  hats: { x: number; y: number; z: number; delay: number; spin: number }[];
 }
 
 interface State {
@@ -135,7 +135,7 @@ function cheer(st: State, c: Ceremony): void {
     const home = board.homeStep(p, { tag: 'lights:flag-home', linger: 0.3, load: null });
     if (home) steps.push(home);
     board.assign(p, { chain: st.chain, at: 0, steps, fail: () => board.unclaim(p) });
-    c.hats.push({ p, delay: rand(st.seed, 'hat', i) * 0.5, spin: rand(st.seed, 'spin', i) * 6 });
+    c.hats.push({ x: p.x, y: p.y, z: p.z, delay: rand(st.seed, 'hat', i) * 0.5, spin: rand(st.seed, 'spin', i) * 6 });
   });
 }
 
@@ -178,7 +178,10 @@ function step(st: State, dt: number): void {
   c.age += dt;
   // Held hidden every frame: the landing bounce shares the lifted slot.
   if (c.phase !== 'cheer') c.lift?.setVisible(false);
-  if (c.phase === 'gather' && (c.age >= GATHER_MOST || (c.age > 1 && allThere(st, c)))) {
+  // Those who come out of their doors meanwhile join (art-1 fix 16: in a small town the banner once went up
+  // with nobody there); it is not run up before anybody has come, unless nobody comes at all.
+  if (c.phase === 'gather' && Math.floor(c.age / 1.5) !== Math.floor((c.age - dt) / 1.5)) gather(st, c);
+  if (c.phase === 'gather' && (c.age >= GATHER_MOST || (c.age > 1 && (c.people.length > 0 || !raidsOf(st.stage).board?.nav) && allThere(st, c)))) {
     c.phase = 'raise';
     c.age = 0;
   }
@@ -208,8 +211,8 @@ function step(st: State, dt: number): void {
     for (const h of c.hats) {
       const t = (c.age - h.delay) / 1.5;
       if (t < 0 || t >= 1) continue;
-      const head = h.p.y + 0.5;
-      st.pool.draw('hat', () => popMesh('hat'), place(h.p.x, head + arc(t) * 1.6, h.p.z, h.spin + t * 9, k, k, k, M));
+      const head = h.y + 0.5;
+      st.pool.draw('hat', cheerHatMesh, place(h.x, head + arc(t) * 1.6, h.z, h.spin + t * 9, k, k, k, M));
     }
     if (c.age >= CHEER + 1) {
       const board = raidsOf(st.stage).board;
