@@ -167,3 +167,23 @@ blocks and gold; gold rising from buildings with the rate beside the count;
 people and the happiness face; The town asks naming the goal, three things to
 discover and the lowest want; 12 people, a stall earning and the flag raised
 ends chapter 2. Away for an hour: the gold showers in on return.
+
+---
+
+# Stage 2 — Chapter 3: Into the mist
+
+Trunk `lights/main`. Owners: branch `lights/2-<owner>`, worktree `wt-lights-2-<owner>`.
+
+| Owner | Owns |
+|---|---|
+| Rules | `src/empire/lights/**`, `src/empire/lights-api.ts`: chapter 3's goal and what it brings; the Lighthouse as a bought great light with a rising price; what each find pays; mending ruins; a lost light |
+| Voyage | `src/world/big/**` (the finds in the generator and the `WorldPlan`), `src/empire/voyage/**` (pure: the boat's state, sailing, seeing, landing, relighting), `src/life/lights/sea/**` (the boat and what is seen at sea), the helm in `src/empire/jobs/helm.ts` |
+| Finds | `src/life/lights/finds/**`, `src/parts/lights/**` (wrecks, ruins, dead and relit beacons, the good timber, as drawn and tapped), `src/ui/lights/**` (the map's marks, a find's small card, the bell and the name) |
+
+Where they meet:
+
+- **`WorldPlan.finds`** (Voyage, in the generator): each find `{ id, kind: 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment', x, z, landmass }`, placed by band (design 5, 8): a dead beacon on a headland of the landmass nearest home within a skiff's reach; two wrecks on reefs between; ruins on the first wild landmasses; the home landmass's good timber and ruined hut.
+- **The boat** (Voyage): the settlers' boat lies wrecked until chapter 3 begins; repairing it costs blocks (Rules: `repairBoat()`), after which the player can take the helm from a wheel bubble over it. On one world the boat's position is plain world columns. As she sails, `field.look(x, z)` marks what she sees. She cannot pass through land or docks. Leaving the helm leaves her where she is; `H` still goes home.
+- **Finds, to the rules** (`Empire`, additions by the Rules owner): `found(id)` when first seen (the bell, the map mark); `salvage(id)` for a wreck or the timber (pays blocks and gold once); `relight(id)` for a dead beacon reached by the boat (costs gold; returns the great `Light` the shell adds to the field); `mend(id)` for a ruin once it is lit (free; the building becomes the player's and counts as a discovery of its kind).
+- **The Lighthouse** (Rules): on the tray from chapter 3 as a special piece; a great light of reach 22 once built (the Light owner's `lightsOf` already treats it so); its price rises with each one bought.
+- **Chapter 3's goal**: the boat repaired and a dead beacon relit. Then chapter 4's goal line appears and nothing else of chapter 4 exists yet.
