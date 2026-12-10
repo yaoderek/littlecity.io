@@ -92,9 +92,17 @@ export const RATE: Record<ProducerKind, number> = {
 export const GOOD_VALUE = { grain: 1, flour: 1.5, loaves: 4, fish: 2, apples: 1.5, wool: 1.5, herbs: 1.5, honey: 1.5, ship: 3 } as const;
 /** Gold per second one chain unit adds to the building it reaches: loaves at a stall nearly double it (4 × 0.06 = 0.24 on 0.3). */
 export const CHAIN_UNIT = 0.06;
-/** A link is worth its full bonus within this many steps' walk (design 7.2)… */
+/**
+ * Chains by carrying (Stage 4, "Sacks at the door"): a source makes a load every 40 s; one carrier's round
+ * trip is 2 × steps ÷ 0.8 + 6 s; a walk that is path or plaza all the way goes by handcart, three loads a trip;
+ * a link's share is loads carried over loads made, at most 1: full to 12 steps on foot (as before), 0.6 at 24,
+ * 0.38 at 40; by handcart full to about 45. A seller sells a load every 30 s; more than that waits at its counter.
+ * Takers are looked for out to 60 steps.
+ */
+export const CARRY = { loadEvery: 40, speed: 0.8, turn: 6, cartLoads: 3, sellEvery: 30, reach: 60, stack: 6 } as const;
+/** (Kept for the tests and the first build's words: the walk within which a link on foot is full.) */
 export const LINK_FULL = 12;
-/** …falling to nothing at this many. */
+/** A walk past which a link on foot carries less than two fifths of what is made. */
 export const LINK_NONE = 40;
 /** A source feeds at most this many takers, nearest first (as the bread chain sells in three places). */
 export const LINK_TAKERS = 3;

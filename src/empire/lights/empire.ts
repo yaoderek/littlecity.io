@@ -25,6 +25,7 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  CARRY,
   PENCIL,
   BIG,
   TAUGHT,
@@ -349,6 +350,9 @@ export function coinOf(rate: number): number {
 /** A relit beacon's great light (design 6: reach 16). */
 const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: BEACON_REACH });
 
+/** The producers that sell what reaches them (a load every CARRY.sellEvery seconds). */
+const SELLERS = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
+
 /** The rock fisher's key among the producers. */
 const FISHER_KEY = 'fisher@taught';
 
@@ -375,6 +379,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let homes = 0;
   let homesAll = 0;
   let homeList: Home[] = [];
+  /** Loads waiting at each producer's door or counter (Stage 4). */
+  let waiting = new Map<string, number>();
   /** Big days on now, and the plaza whose market is on. */
   let bigNow: { kind: BigDayKind; at: CellKey; from: number; lasts: number }[] = [];
   let bigOn: { market?: number } = {};
@@ -421,19 +427,30 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const doorOf = staff(found, homeList, walks, awake());
     const staffed = new Set<string>(doorOf.keys());
     const at = new Map<string, CellKey>(found.map((p) => [p.key, p.at]));
+    const kindOf = new Map<string, ProducerKind>(found.map((p) => [p.key, p.kind]));
     // What arrives where: a made good (loaves) is worth only as much as its own input (flour) reaches its maker.
     const input = new Map<string, number>();
     for (const l of allLinks) if (staffed.has(l.from) && staffed.has(l.to)) input.set(`${l.to}|${l.good}`, Math.max(input.get(`${l.to}|${l.good}`) ?? 0, l.share));
     const bonus = new Map<string, number>();
     links = [];
-    for (const l of allLinks) {
-      if (!staffed.has(l.from) || !staffed.has(l.to)) continue;
+    // A seller sells a load every CARRY.sellEvery seconds: what else arrives waits at its counter (Stage 4).
+    const working = allLinks.filter((l) => staffed.has(l.from) && staffed.has(l.to));
+    const arriving = new Map<string, number>();
+    for (const l of working) if (SELLERS.has(kindOf.get(l.to)!)) arriving.set(l.to, (arriving.get(l.to) ?? 0) + l.carried);
+    const sells = 60 / CARRY.sellEvery;
+    waiting = new Map();
+    for (const [k, a] of arriving) if (a > sells) waiting.set(k, Math.min(CARRY.stack, Math.round((CARRY.stack * (a - sells)) / a)));
+    for (const l of working) {
+      const sold = SELLERS.has(kindOf.get(l.to)!) ? Math.min(1, sells / Math.max(sells, arriving.get(l.to) ?? 0)) : 1;
+      const share = l.share * sold;
+      // Loads made and not carried stack at the source's door.
+      if (l.share < 1) waiting.set(l.from, Math.max(waiting.get(l.from) ?? 0, Math.min(CARRY.stack, Math.round(CARRY.stack * (1 - l.share)))));
       const from = MADE_FROM[l.good];
       const fed = from ? (input.get(`${l.from}|${from}`) ?? 0) : 1;
-      const worth = CHAIN_UNIT * GOOD_VALUE[l.good] * l.share * fed;
+      const worth = CHAIN_UNIT * GOOD_VALUE[l.good] * share * fed;
       if (worth <= 0) continue;
       bonus.set(l.to, (bonus.get(l.to) ?? 0) + worth);
-      links.push({ from: l.from, to: l.to, fromAt: at.get(l.from)!, toAt: at.get(l.to)!, good: l.good, steps: l.steps, share: l.share, rate: worth });
+      links.push({ from: l.from, to: l.to, fromAt: at.get(l.from)!, toAt: at.get(l.to)!, good: l.good, steps: l.steps, share, rate: worth, cart: l.cart, made: l.made, carried: l.carried * sold });
     }
     // A taught rock fisher carries the catch to the nearest staffed stall within WORK_REACH steps (proposal 11).
     const fisher = s.taught.fisher;
@@ -472,7 +489,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const marketDay = bigOn.market !== undefined && p.plaza === bigOn.market && (p.kind === 'stall' || p.kind === 'shop' || p.kind === 'inn' || p.kind === 'bakery');
       const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * f * (marketDay ? BIG.marketMultiplier : 1) : 0;
       rate += r;
-      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null };
+      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null, waiting: on ? (waiting.get(p.key) ?? 0) : 0 };
     });
     // A friendly town's route pays a steady rate (no workers of the player's: her crew sails it).
     const shore = landingAt();

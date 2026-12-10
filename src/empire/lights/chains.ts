@@ -10,15 +10,16 @@
 //   herbs   herb garden → shop, inn, stall  honey   hives → shop, inn, stall
 //   ship    quay, port → shop, inn, stall
 //
-// LAYOUT COUNTS: a link is worth its full bonus when the walk along the town's walking graph between the
-// two buildings is LINK_FULL steps or less, falling evenly to nothing at LINK_NONE. A walk is counted in
+// LAYOUT COUNTS (Stage 4, carrying): a link's share is the loads carried over the loads made (CARRY in
+// tuning.ts): full to 12 steps on foot, 0.6 at 24, 0.38 at 40; a walk paved all the way goes by handcart, full
+// to about 45; a seller sells a load every 30 s and what else arrives waits (the empire applies that). A walk is counted in
 // steps from any place a person stands at one building (outside a door; else beside it) to any at the other.
 
 import { above, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { NavGraph } from '@/resolve/plan';
 import type { ChainLink, ProducerKind } from '../lights-api';
 import type { Found } from './gold';
-import { GOOD_VALUE, LINK_FULL, LINK_NONE, LINK_TAKERS } from './tuning';
+import { CARRY, GOOD_VALUE, LINK_TAKERS } from './tuning';
 
 export type Good = ChainLink['good'];
 
@@ -43,17 +44,27 @@ export interface Link {
   from: string;
   to: string;
   good: Good;
-  /** Steps walked between the two (LINK_NONE or more is never a link). */
+  /** Steps walked between the two (CARRY.reach or more is never a link). */
   steps: number;
-  /** How much of its bonus the walk allows: 1 at LINK_FULL steps or less, 0 at LINK_NONE. */
+  /** Loads carried over loads made, at most 1 (before the seller's own limit). */
   share: number;
+  /** The walk is path or plaza all the way: carried by handcart. */
+  cart: boolean;
+  /** Loads a minute made, and carried. */
+  made: number;
+  carried: number;
 }
 
-/** How much of a link's bonus a walk of `steps` allows. */
-export function shareOf(steps: number): number {
-  if (steps <= LINK_FULL) return 1;
-  if (steps >= LINK_NONE) return 0;
-  return (LINK_NONE - steps) / (LINK_NONE - LINK_FULL);
+/** Loads a minute a source makes. */
+export const MADE = 60 / CARRY.loadEvery;
+/** Loads a minute one carrier takes over a walk of `steps` (three times as many by handcart). */
+export function carriedOver(steps: number, cart = false): number {
+  const trip = (2 * steps) / CARRY.speed + CARRY.turn;
+  return (60 / trip) * (cart ? CARRY.cartLoads : 1);
+}
+/** How much of what is made a walk of `steps` carries (at most all of it). */
+export function shareOf(steps: number, cart = false): number {
+  return Math.min(1, carriedOver(steps, cart) / MADE);
 }
 
 /** The walking-graph nodes a person stands on to reach a producer: outside its doors, else beside it. */
@@ -83,6 +94,7 @@ export function placesOf(p: Pick<Found, 'structure' | 'cells'>, nav: NavGraph): 
 let seenAt = new Int32Array(0);
 let depth = new Int32Array(0);
 let queue = new Int32Array(0);
+let pavedTo = new Uint8Array(0);
 let stamp = 0;
 
 /** Every link of a town (whether or not its ends are staffed). `nav` null: no links (no dressing yet). */
@@ -93,8 +105,13 @@ export function findLinks(found: readonly Found[], nav: NavGraph | null): Link[]
     seenAt = new Int32Array(n);
     depth = new Int32Array(n);
     queue = new Int32Array(n);
+    pavedTo = new Uint8Array(n);
     stamp = 0;
   }
+  const paved = (node: number) => {
+    const sf = nav.nodes[node]!.surface;
+    return sf === 'path' || sf === 'plaza';
+  };
   const places = new Map<string, number[]>();
   const placesFor = (p: Found) => {
     let v = places.get(p.key);
@@ -116,42 +133,80 @@ export function findLinks(found: readonly Found[], nav: NavGraph | null): Link[]
     if (!makes) continue;
     const starts = placesFor(src);
     if (starts.length === 0) continue;
-    // A walk out from the source, at most LINK_NONE − 1 steps, nearest first.
+    // A walk out from the source, at most CARRY.reach − 1 steps, nearest first; whether the way found is paved all along.
     stamp++;
     let head = 0;
     let tail = 0;
-    for (const s of starts) {
+    for (const s of [...starts].sort((a, b) => (paved(b) ? 1 : 0) - (paved(a) ? 1 : 0))) {
       if (seenAt[s] === stamp) continue;
       seenAt[s] = stamp;
       depth[s] = 0;
+      pavedTo[s] = paved(s) ? 1 : 0;
       queue[tail++] = s;
     }
-    const reached = new Map<string, { p: Found; steps: number }>();
+    const reached = new Map<string, { p: Found; steps: number; cart: boolean }>();
     while (head < tail) {
       const node = queue[head++]!;
       const d = depth[node]!;
       for (const t of takersAt.get(node) ?? []) {
         if (t.key === src.key || !makes.to.includes(t.kind) || reached.has(t.key)) continue;
-        reached.set(t.key, { p: t, steps: d });
+        reached.set(t.key, { p: t, steps: d, cart: pavedTo[node] === 1 });
       }
-      if (d + 1 >= LINK_NONE) continue;
+      if (d + 1 >= CARRY.reach) continue;
       for (let i = nav.linkStart[node]!; i < nav.linkStart[node + 1]!; i++) {
         const l = nav.links[nav.linkOf[i]!]!;
         const o = l.a === node ? l.b : l.a;
-        if (seenAt[o] === stamp) continue;
+        if (seenAt[o] === stamp) {
+          // Another shortest way in: paved if any of them is.
+          if (depth[o] === d + 1 && pavedTo[node] === 1 && paved(o)) pavedTo[o] = 1;
+          continue;
+        }
+        seenAt[o] = stamp;
+        depth[o] = d + 1;
+        pavedTo[o] = pavedTo[node] === 1 && paved(o) ? 1 : 0;
+        queue[tail++] = o;
+      }
+    }
+    // A second walk on paths and plazas only: a handcart's way, if there is one, may be a little longer.
+    const byCart = new Map<string, number>();
+    stamp++;
+    head = 0;
+    tail = 0;
+    for (const s0 of starts) {
+      if (!paved(s0) || seenAt[s0] === stamp) continue;
+      seenAt[s0] = stamp;
+      depth[s0] = 0;
+      queue[tail++] = s0;
+    }
+    while (head < tail) {
+      const node = queue[head++]!;
+      const d = depth[node]!;
+      for (const t of takersAt.get(node) ?? []) if (reached.has(t.key) && !byCart.has(t.key)) byCart.set(t.key, d);
+      if (d + 1 >= CARRY.reach) continue;
+      for (let i = nav.linkStart[node]!; i < nav.linkStart[node + 1]!; i++) {
+        const l = nav.links[nav.linkOf[i]!]!;
+        const o = l.a === node ? l.b : l.a;
+        if (seenAt[o] === stamp || !paved(o)) continue;
         seenAt[o] = stamp;
         depth[o] = d + 1;
         queue[tail++] = o;
       }
     }
+    for (const r of reached.values()) {
+      const c = byCart.get(r.p.key);
+      if (c !== undefined && !r.cart && shareOf(c, true) > shareOf(r.steps)) {
+        r.steps = c;
+        r.cart = true;
+      }
+    }
     // The nearest takers (insertion order is nearest first).
     let fed = 0;
-    for (const { p, steps } of reached.values()) {
+    for (const { p, steps, cart } of reached.values()) {
       if (fed >= LINK_TAKERS) break;
       fed++;
       const k = `${p.key}|${makes.good}`;
       const was = best.get(k);
-      if (!was || steps < was.steps || (steps === was.steps && src.key < was.from)) best.set(k, { from: src.key, to: p.key, good: makes.good, steps, share: shareOf(steps) });
+      if (!was || steps < was.steps || (steps === was.steps && src.key < was.from)) best.set(k, { from: src.key, to: p.key, good: makes.good, steps, cart, share: shareOf(steps, cart), made: MADE, carried: Math.min(MADE, carriedOver(steps, cart)) });
     }
   }
   return [...best.values()].sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : a.good < b.good ? -1 : a.good > b.good ? 1 : 0));

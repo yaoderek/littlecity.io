@@ -77,11 +77,30 @@ describe('staffing', () => {
 });
 
 describe('chains', () => {
-  test("a link's share: full within 12 steps, nothing at 40, even between", () => {
+  test("a link's share is loads carried over loads made: full to 12 steps on foot, 0.6 at 24, 0.38 at 40; by handcart full to about 45", () => {
     expect(shareOf(0)).toBe(1);
     expect(shareOf(LINK_FULL)).toBe(1);
-    expect(shareOf(LINK_NONE)).toBe(0);
-    expect(shareOf(26)).toBeCloseTo(0.5);
+    expect(shareOf(24)).toBeCloseTo(0.6, 1);
+    expect(shareOf(LINK_NONE)).toBeCloseTo(0.38, 2);
+    expect(shareOf(45, true)).toBeCloseTo(1, 1);
+    expect(shareOf(60, true)).toBeLessThan(1);
+  });
+
+  test('paving a long link repairs it: the same orchard and shop, the way on grass, then path all the way', () => {
+    const far = (paved: boolean) => (b: TownBuilder) => {
+      for (let x = 6; x <= 10; x += 2) for (let z = 8; z <= 10; z += 2) b.put('tree', x, z);
+      b.house(36, 9, { w: 2, color: 6 });
+      b.plaza(35, 10, 38, 11);
+      if (paved) b.path(6, 11, 34, 11);
+    };
+    const linkOf = (r: ReturnType<typeof town>) => findLinks(findProducers(r.shape, r.dressing, null), r.dressing.nav).find((l) => l.good === 'apples')!;
+    const grass = linkOf(town(far(false)));
+    const path = linkOf(town(far(true)));
+    expect(grass.cart).toBe(false);
+    expect(path.cart).toBe(true);
+    expect(grass.share).toBeLessThan(0.7);
+    expect(path.share).toBeGreaterThan(grass.share);
+    expect(path.share).toBe(1);
   });
 
   test('a good is worth more the further its chain carries it: grain 1, flour 1.5, loaves 4', () => {
