@@ -33,6 +33,7 @@ import { drawHull, hullShape, spar, stick } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { ball, flatRing } from '@/parts/actors/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
+import { airborne, MIST } from '@/gen/airborne';
 import { cached } from './art';
 import { LIGHTS_LOOK as E } from './look';
 
@@ -544,27 +545,34 @@ export function beaconBeamMesh(): MeshData {
 
 // ─────────────────────────────────────────────── a shoal, and a bottle ──
 
-/** A shoal: a patch of darker water about 3 columns across lying on the sea (y = 0), a pale bar of breaking foam. */
+/**
+ * A shoal: a wash of darker water about 3 columns across lying on the sea (y = 0), deeper in its middle, and
+ * broken dashes of foam where the swell breaks over its bar. MIST: soft, translucent, never inked (the
+ * instance's param a is its strength).
+ */
 export function shoalMesh(): MeshData {
   return cached('finds-shoal', () => {
     const b = new MeshBuilder({ ink: 'finds-shoal' });
     const up: Vec3 = [0, 1, 0];
-    const n = 20;
-    const rim = (i: number): number => 1.5 * (0.85 + 0.15 * Math.sin(i * 2.3) + 0.06 * Math.cos(i * 5.1));
-    b.setColor(F.shoal).setPattern(PATTERN.none).setInk('shoal');
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, c = ((i + 1) / n) * Math.PI * 2;
-      b.tri([0, 0.006, 0], [Math.cos(c) * rim(i + 1), 0.006, -Math.sin(c) * rim(i + 1)], [Math.cos(a) * rim(i), 0.006, -Math.sin(a) * rim(i)], { normals: [up, up, up] });
+    const n = 24;
+    const rim = (i: number, k: number): number => k * (0.85 + 0.12 * Math.sin(i * 2.3) + 0.06 * Math.cos(i * 5.1));
+    const disc = (k: number, y: number, ox: number, oz: number): void => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, c = ((i + 1) / n) * Math.PI * 2;
+        // Counter-clockwise seen from above.
+        b.tri([ox, y, oz], [ox + Math.cos(a) * rim(i, k), y, oz - Math.sin(a) * rim(i, k)], [ox + Math.cos(c) * rim(i + 1, k), y, oz - Math.sin(c) * rim(i + 1, k)], { normals: [up, up, up] });
+      }
+    };
+    b.setColor(F.shoalDeep).setPattern(MIST).setInk('shoal');
+    disc(1.5, 0.03, 0, 0);
+    disc(0.8, 0.035, 0.2, 0.1);
+    // Foam on the bar: short broken dashes along one side.
+    b.setColor(F.foam).setInk('bar');
+    for (let i = 0; i < 6; i++) {
+      const a0 = 0.35 + i * 0.32, a1 = a0 + 0.18 + 0.06 * rnd(i, 70);
+      const r = 1.15 + 0.1 * rnd(i, 71);
+      b.at(translation(0, 0.04, 0), () => flatRing(b, 0, r, r + 0.09, 3, a0, a1));
     }
-    b.setColor(F.shoalDeep).setInk('shoal-deep');
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, c = ((i + 1) / n) * Math.PI * 2;
-      const r0 = rim(i) * 0.55, r1 = rim(i + 1) * 0.55;
-      b.tri([0.2, 0.01, 0.1], [0.2 + Math.cos(c) * r1, 0.01, 0.1 - Math.sin(c) * r1], [0.2 + Math.cos(a) * r0, 0.01, 0.1 - Math.sin(a) * r0], { normals: [up, up, up] });
-    }
-    // The bar where the swell breaks over it: foam along one side.
-    b.setColor(F.foam).setPattern(PATTERN.foam).setInk('bar');
-    b.at(translation(0, 0.014, 0), () => flatRing(b, 0, 1.05, 1.3, 10, 0.3, 2.1));
     return b.build();
   });
 }
@@ -574,7 +582,7 @@ export function fishShadowMesh(): MeshData {
   return cached('finds-fish-shadow', () => {
     const b = new MeshBuilder({ ink: 'finds-fish-shadow' });
     const up: Vec3 = [0, 1, 0];
-    b.setColor(F.fishShadow).setPattern(PATTERN.none).setInk('shadow');
+    b.setColor(F.fishShadow).setPattern(MIST).setInk('shadow');
     const pts: Vec3[] = [[0, 0, 0.16], [0.05, 0, 0.04], [0.04, 0, -0.08], [0.07, 0, -0.15], [-0.07, 0, -0.15], [-0.04, 0, -0.08], [-0.05, 0, 0.04]];
     for (let i = 1; i + 1 < pts.length; i++) b.tri(pts[0]!, pts[i + 1]!, pts[i]!, { normals: [up, up, up] });
     return b.build();
@@ -598,7 +606,7 @@ export function flyingGullMesh(beat: number): MeshData {
   const k = beat ? 1 : 0;
   return cached(`finds-gull-fly-${k}`, () => {
     const b = new MeshBuilder({ ink: 'finds-gull-fly' });
-    b.setColor(PALETTE.white).setPattern(PATTERN.none).setInk('body');
+    b.setColor(PALETTE.white).setPattern(airborne(PATTERN.none)).setInk('body');
     ball(b, 0, 0, 0, 0.035, 0.035, 0.1, 7, 4);
     b.setColor('#c9ccd3').setInk('wings');
     const lift = k ? -0.04 : 0.09;

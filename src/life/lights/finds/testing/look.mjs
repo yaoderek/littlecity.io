@@ -17,7 +17,7 @@ import { parseArgs, ROOT, startServer } from '../../../../../tools/lib/vite.mjs'
 const { flags } = parseArgs(process.argv.slice(2));
 const seed = Number(flags.seed ?? 7);
 const only = flags.only ? new Set(String(flags.only).split(',')) : null;
-const outDir = path.resolve(ROOT, '.context/lights-2-finds');
+const outDir = path.resolve(ROOT, flags.out ?? '.context/lights-2-finds');
 const FRAME = 1000 / 60;
 
 const server = await startServer();
@@ -180,17 +180,47 @@ try {
   if (want('beacon') && beacon) {
     await act((f) => {
       window.__lc.signals.hold('day');
-      window.__f.look(f.x, f.z, 3.2, 2);
+      window.__f.look(f.x, f.z, 3.4, 4.5);
       window.__f.open(f.x, f.z, 10, 2);
     }, beacon);
     await play(1500);
     await shot('beacon-1-dead-day');
+    await act((f) => window.__f.forced.add(f.id), beacon);
+    await play(800);
+    await shot('beacon-2-spark');
+    await play(900);
+    await shot('beacon-3-growing');
+    await play(700);
+    await shot('beacon-4-flare-gulls-up');
+    await play(2500);
+    await shot('beacon-5-lit-day');
+    await act(() => window.__lc.signals.hold('night'));
+    await play(3000);
+    await act((f) => window.__f.look(f.x, f.z, 2.4, 3.5), beacon);
+    await play(1500);
+    await shot('beacon-6-lit-night');
+  }
+
+  const shoal = first('shoal');
+  if (want('shoal') && shoal) {
     await act((f) => {
-      window.__f.forced.add(f.id);
-      window.__lc.signals.hold('night');
-    }, beacon);
-    await play(4000);
-    await shot('beacon-2-lit-night');
+      window.__lc.signals.hold('day');
+      window.__f.look(f.x, f.z, 4.4, 0.6);
+      window.__f.open(f.x, f.z, 7, 2);
+    }, shoal);
+    await play(2400);
+    await shot('shoal-1');
+  }
+  const bottle = first('fragment');
+  if (want('shoal') && bottle) {
+    await act((f) => {
+      window.__f.look(f.x, f.z, 5, 0.6);
+      window.__f.open(f.x, f.z, 7, 2);
+      window.__f.boat.at = { x: f.x + 3, z: f.z + 1 };
+    }, bottle);
+    await play(2000);
+    await shot('bottle-1-with-pill');
+    await act((f) => window.__f.boat.at = null, bottle);
   }
 
   const timber = first('timber');

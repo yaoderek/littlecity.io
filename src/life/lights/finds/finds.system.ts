@@ -251,7 +251,7 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     d.taps = [{ x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 1.2, z: f.z + 0.5, r: 2 }];
   } else if (f.kind === 'shoal') {
     const x = f.x + 0.5, z = f.z + 0.5;
-    add(shoalMesh(), place(x, SEA_Y, z, rand(st.seed, 'shoal', f.id) * 6.28, 1, 1, 1, M));
+    add(shoalMesh(), place(x, SEA_Y, z, rand(st.seed, 'shoal', f.id) * 6.28, 1, 1, 1, M)).setParams(0.55);
     const sh: Shoal = { shadows: [], jumper: null, next: 2 + rand(st.seed, 'jump', f.id) * 2, jump: -1, gulls: [] };
     for (let i = 0; i < capFor(6, 4, 2); i++) sh.shadows.push({ h: stage.spawnMesh(fishShadowMesh(), HIDDEN), r: 0.35 + 0.7 * rand(st.seed, f.id, 'r', i), speed: (0.35 + 0.3 * rand(st.seed, f.id, 's', i)) * (i % 2 ? 1 : -1), phase: rand(st.seed, f.id, 'p', i) * 6.28 });
     for (let i = 0; i < capFor(2, 1, 0); i++) {
@@ -351,6 +351,9 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
   }
   const { fire, spark } = lampSize(b.t === Infinity ? 99 : b.t);
   const bowl = p.y + BEACON.bowl;
+  // Flames are flat drawings: turned to the eye.
+  const cam = appView()?.getCamera?.();
+  const eye = cam ? (cam.yaw * Math.PI) / 180 : Math.PI / 4;
   if (spark > 0.01) {
     b.spark ??= st.stage.spawnMesh(glintMesh(), HIDDEN);
     b.spark.setMatrix(place(p.x, bowl + 0.12, p.z, seconds * 2, 2.4 * spark, 2.4 * spark, 2.4 * spark, M));
@@ -359,7 +362,7 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
   // second at the sharp levels: a fire; steady at the rough ones).
   if (fire <= 0.01) b.lamp.setMatrix(HIDDEN);
   else {
-    b.lamp.setMatrix(place(p.x, bowl - 0.02, p.z, seconds * 0.2, 1.3 * fire, 1.1 * fire, 1.3 * fire, M));
+    b.lamp.setMatrix(place(p.x, bowl - 0.02, p.z, seconds * 0.2, 0.75 * fire, 0.7 * fire, 0.75 * fire, M));
     b.lamp.setParams(1);
   }
   while (b.flames.length < 3) b.flames.push(st.stage.spawnMesh(flameMesh(b.flames.length), HIDDEN));
@@ -370,8 +373,8 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
       h.setMatrix(HIDDEN);
       continue;
     }
-    const tall = 1.25 * fire * (0.9 + 0.2 * rand(drawing, 'beacon-flame'));
-    h.setMatrix(place(p.x, bowl, p.z, b.seed % 6 + k, 0.85 * fire, tall, 0.85 * fire, M));
+    const tall = 0.95 * fire * (0.9 + 0.2 * rand(drawing, 'beacon-flame'));
+    h.setMatrix(place(p.x, bowl - 0.03, p.z, eye, 0.62 * fire, tall, 0.62 * fire, M));
     h.setParams(1);
   }
   const burning = Math.min(1, fire);
@@ -394,8 +397,6 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
   const night = beamLevel(st.signals.time) * burning;
   if (night > 0.01) {
     const yaw = beamYaw(seconds * 0.6, b.seed);
-    const cam = appView()?.getCamera?.();
-    const eye = cam ? (cam.yaw * Math.PI) / 180 : Math.PI / 4;
     const off = Math.abs(Math.atan2(Math.sin(yaw - eye), Math.cos(yaw - eye)));
     const away = Math.max(0, Math.min(1, (off - BEAM_AWAY.gone) / (BEAM_AWAY.full - BEAM_AWAY.gone)));
     b.beam ??= st.stage.spawnMesh(beaconBeamMesh(), HIDDEN);
@@ -403,7 +404,7 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
     b.beam.setParams(0.35 * night * away);
     if (!rough()) {
       b.pool ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
-      b.pool.setMatrix(place(p.x, p.y - 0.1, p.z, 0, 5, 1.2, 5, M));
+      b.pool.setMatrix(place(p.x, p.y - 0.1, p.z, 0, 3.2, 1.2, 3.2, M));
       b.pool.setParams(0.1 * night);
     }
   } else {
@@ -421,7 +422,7 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
       h.setMatrix(HIDDEN);
       continue;
     }
-    h.setMatrix(place(f.x, f.y + 0.06, f.z, b.seed % 6, 0.55 * burning, 0.75 * burning * (0.9 + 0.2 * rand(six, 'keeper')), 0.55 * burning, M));
+    h.setMatrix(place(f.x, f.y + 0.06, f.z, eye, 0.55 * burning, 0.75 * burning * (0.9 + 0.2 * rand(six, 'keeper')), 0.55 * burning, M));
     h.setParams(1);
   }
   if (!rough()) {
@@ -438,7 +439,8 @@ function drawShoal(st: State, d: Drawn, dt: number): void {
   const t = st.signals.time.seconds;
   for (const s of sh.shadows) {
     const a = s.phase + t * s.speed;
-    s.h.setMatrix(place(x + Math.cos(a) * s.r, SEA_Y + 0.016, z + Math.sin(a) * s.r, -a + (s.speed > 0 ? 0 : Math.PI), 1.3, 1, 1.3, M));
+    s.h.setMatrix(place(x + Math.cos(a) * s.r, SEA_Y + 0.045, z + Math.sin(a) * s.r, -a + (s.speed > 0 ? 0 : Math.PI), 1.3, 1, 1.3, M));
+    s.h.setParams(0.5);
   }
   // A fish leaping every 3 to 5 seconds.
   if (!rough()) {
