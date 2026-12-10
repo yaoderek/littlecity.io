@@ -355,40 +355,64 @@ export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
   const sx = Math.floor(from[0]), sz = Math.floor(from[1]);
   const g: Graph = { field, r, cost, prev };
   if (!inMap(sx, sz)) return g;
-  const ok = (x: number, z: number): boolean => inMap(x, z) && field.at(x + 0.5, z + 0.5) >= r;
+  // (Perf, Lights: each column's room is read once, not once for each of its eight neighbours, and the queue
+  // is kept in typed arrays. The same order of settling as before: least cost first, then least column, a
+  // total order, so the same graph. A ship leaving on a 256 world searched the whole sea: a 230 ms frame.)
+  const room = new Float64Array(n).fill(NaN);
+  const roomAt = (x: number, z: number): number => {
+    const i = columnIndex(x, z);
+    let v = room[i]!;
+    if (v !== v) room[i] = v = field.at(x + 0.5, z + 0.5);
+    return v;
+  };
+  const ok = (x: number, z: number): boolean => inMap(x, z) && roomAt(x, z) >= r;
   const start = columnIndex(sx, sz);
   cost[start] = 0;
-  const heap: [number, number][] = [[0, start]];
-  const less = (a: [number, number], b: [number, number]): boolean => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  let hd = new Float64Array(1024), hi = new Int32Array(1024);
+  let size = 0;
+  const less = (a: number, b: number): boolean => hd[a]! < hd[b]! || (hd[a] === hd[b] && hi[a]! < hi[b]!);
+  const swap = (a: number, b: number): void => {
+    const d = hd[a]!, i = hi[a]!;
+    hd[a] = hd[b]!;
+    hi[a] = hi[b]!;
+    hd[b] = d;
+    hi[b] = i;
+  };
   const push = (d: number, i: number): void => {
-    heap.push([d, i]);
-    for (let k = heap.length - 1; k > 0; ) {
+    if (size === hd.length) {
+      const nd = new Float64Array(size * 2), ni = new Int32Array(size * 2);
+      nd.set(hd);
+      ni.set(hi);
+      hd = nd;
+      hi = ni;
+    }
+    hd[size] = d;
+    hi[size] = i;
+    for (let k = size++; k > 0; ) {
       const p = (k - 1) >> 1;
-      if (!less(heap[k]!, heap[p]!)) break;
-      [heap[p], heap[k]] = [heap[k]!, heap[p]!];
+      if (!less(k, p)) break;
+      swap(k, p);
       k = p;
     }
   };
-  const pop = (): [number, number] => {
-    const top = heap[0]!;
-    const last = heap.pop()!;
-    if (heap.length) {
-      heap[0] = last;
-      for (let k = 0; ; ) {
-        const l = 2 * k + 1, rr = l + 1;
-        let s = k;
-        if (l < heap.length && less(heap[l]!, heap[s]!)) s = l;
-        if (rr < heap.length && less(heap[rr]!, heap[s]!)) s = rr;
-        if (s === k) break;
-        [heap[s], heap[k]] = [heap[k]!, heap[s]!];
-        k = s;
-      }
+  /** Takes the least off the queue into slot `size` (read hd[size], hi[size] after). */
+  const pop = (): void => {
+    swap(0, --size);
+    for (let k = 0; ; ) {
+      const l = 2 * k + 1, rr = l + 1;
+      let s = k;
+      if (l < size && less(l, s)) s = l;
+      if (rr < size && less(rr, s)) s = rr;
+      if (s === k) break;
+      swap(k, s);
+      k = s;
     }
-    return top;
   };
+  push(0, start);
   const done = new Uint8Array(n);
-  while (heap.length) {
-    const [d, i] = pop();
+  while (size > 0) {
+    pop();
+    const d = hd[size]!, i = hi[size]!;
     if (done[i]) continue;
     done[i] = 1;
     const x = i % SIZE_X, z = (i - x) / SIZE_X;
@@ -400,8 +424,7 @@ export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
         if (dx !== 0 && dz !== 0 && (!ok(x + dx, z) || !ok(x, z + dz))) continue;
         const j = columnIndex(ax, az);
         // Dearer where the water is tight: ships keep to the middle of a channel and well off the land.
-        const room = field.at(ax + 0.5, az + 0.5);
-        const nd = d + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * (1 + 1.5 * Math.max(0, r + 1.5 - room));
+        const nd = d + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * (1 + 1.5 * Math.max(0, r + 1.5 - roomAt(ax, az)));
         if (nd < cost[j]!) {
           cost[j] = nd;
           prev[j] = i;
