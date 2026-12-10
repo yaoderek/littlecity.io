@@ -128,6 +128,8 @@ export interface LightsRun {
   readonly field: LightField;
   /** The lights the resolver does not know of: the landing's fire (relit beacons and the Great Lighthouse later). */
   readonly great: readonly Light[];
+  /** Every light that is on now (the fire, lighthouses, houses…), for the view's mist and map. Look. */
+  readonly lights: readonly Light[];
   /** The world or its plans changed: light it again, and save soon. */
   update(world: World, shape: ShapePlan): void;
   /** Write now (the page is being hidden or closed). */
@@ -140,7 +142,8 @@ export interface LightsRun {
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
   const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
-  const field = maskOf(boot.plan.size, lightsOf(world, shape, great), boot.seen);
+  let lights = lightsOf(world, shape, great);
+  const field = maskOf(boot.plan.size, lights, boot.seen);
   setBuildGate((e) => mayBuild(field, e));
   let current = world;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -175,7 +178,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     great,
     update(w, s) {
       current = w;
-      field.setLights(lightsOf(w, s, great));
+      lights = lightsOf(w, s, great);
+      field.setLights(lights);
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
     flush() {
@@ -184,6 +188,9 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     },
     get takenOver() {
       return takenOver;
+    },
+    get lights() {
+      return lights;
     },
   };
 }

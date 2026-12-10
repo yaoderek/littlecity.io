@@ -25,6 +25,8 @@ export const CAMERA_NEAR = CAMERA_DISTANCE - 130;
 export const CAMERA_FAR = CAMERA_DISTANCE + 130;
 /** The target may leave the map by this many columns, so the slab's edge can be centred. */
 const TARGET_MARGIN = 3;
+/** One world: columns of the margin round the world that a far view may show past its edge. */
+const FRAME_MARGIN = 22;
 /** Higher is snappier. The shown pose covers 1 − e^(−RATE × dt) of the gap each frame. */
 const EASE_RATE = 14;
 
@@ -78,15 +80,22 @@ export function clampPose(p: CameraPose, aspect: number, sea?: SeaBounds | null)
       target: [clamp(p.target[0], sea.x0, sea.x1), clamp(p.target[1], 0, SIZE_Y), clamp(p.target[2], sea.z0, sea.z1)],
     };
   }
+  const zoom = clamp(p.zoom, zoomMin(aspect), ZOOM_MAX);
+  // One world: drawn far out, the view keeps the world on screen like a chart on a table (art-0 fix 3):
+  // the target may go no nearer an edge than the view's half-width less a margin, so at the widest view
+  // the whole world is framed, the landing where it really is. (The island's 48 columns: as ever.)
+  const along = (v: number, size: number): number => {
+    const loose = clamp(v, -TARGET_MARGIN, size + TARGET_MARGIN);
+    if (mapScale() <= 1) return loose;
+    const half = (MAP_DEFAULT / 2 / zoom) * Math.min(1, aspect);
+    const lo = half - FRAME_MARGIN, hi = size - half + FRAME_MARGIN;
+    return lo > hi ? size / 2 : clamp(loose, lo, hi);
+  };
   return {
     yaw: p.yaw,
     pitch: clamp(p.pitch, PITCH_MIN, PITCH_MAX),
-    zoom: clamp(p.zoom, zoomMin(aspect), ZOOM_MAX),
-    target: [
-      clamp(p.target[0], -TARGET_MARGIN, SIZE_X + TARGET_MARGIN),
-      clamp(p.target[1], 0, SIZE_Y),
-      clamp(p.target[2], -TARGET_MARGIN, SIZE_Z + TARGET_MARGIN),
-    ],
+    zoom,
+    target: [along(p.target[0], SIZE_X), clamp(p.target[1], 0, SIZE_Y), along(p.target[2], SIZE_Z)],
   };
 }
 

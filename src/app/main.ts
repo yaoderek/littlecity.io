@@ -1021,7 +1021,10 @@ function frame(now: number): void {
   }
   if (lightsRun && lightsRun.field.version !== mistVersion) {
     mistVersion = lightsRun.field.version;
-    (view as { setMist?(m: { size: number; bytes: Uint8Array; version: number } | null): void }).setMist?.(lightsRun.field);
+    // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
+    // is where the Great Lighthouse is hinted on it.)
+    const f = lightsRun.field;
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital });
   }
   if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;

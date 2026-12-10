@@ -16,6 +16,8 @@
 //   tools/turn.sh gpu node tools/sea-flicker.mjs [--label before] [--only still-near] [--frames 90]
 //                                               [--ratios 1,2] [--levels sharp,rough] [--time day]
 //                                               [--weather rain] [--q "size=256&seed=5&towns=4&mist=1"] [--check]
+//                                               [--js "<code run in the page first>"] [--ship]
+// --ship looks at the first big ship lying at or coming to a berth (a visiting ship's hull).
 //
 // Levels (src/render/quality.ts): sharp (the first: super-sampled twice at 1x), ss15 (super-sampled
 // one and a half times, where a big 1x screen starts), half (the half-resolution ink), rough (the
@@ -56,6 +58,7 @@ const LIMIT = { still: 300, pan: 2500, zoom: 10000 };
 const q = String(flags.q ?? 'size=256&seed=5&towns=4&mist=1');
 // The camera's target: the view's own first middle (the first town), or --target x,z.
 const T = flags.target ? String(flags.target).split(',').map(Number) : null;
+let T2 = null;
 const cases = [];
 for (const ratio of ratios) {
   for (const level of levels) {
@@ -270,8 +273,24 @@ try {
     const { page, errors } = await openPage(browser, `${server.url}/?${q}`, { width: WIDTH, height: HEIGHT, scale: ratio });
     await page.waitForFunction(() => window.__lc?.game?.shape && window.__lc.view, null, { timeout: 180_000 });
     await wait(3000);
+    // --js: code run in the page first (place a lighthouse, call a ship…).
+    if (flags.js) await page.evaluate(String(flags.js));
+    // --ship: look at a big ship lying at or coming to a berth (the first there is, waiting up to a minute).
+    if (flags.ship) {
+      const at = await page.evaluate(async () => {
+        const { shipsAt } = await import('/src/life/ships/visit.ts');
+        for (let i = 0; i < 120; i++) {
+          const s = shipsAt(window.__lc.view.stage);
+          if (s.length) return [s[0].x, s[0].z];
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        return null;
+      });
+      console.log(at ? `a ship at ${at.map((v) => v.toFixed(1)).join(', ')}` : 'no ship came');
+      if (at) T2 = at;
+    }
     // The sea by the first town: 22 columns off the view's first middle, the way with the most open water.
-    const home = T ? [T[0], 0, T[1]] : await page.evaluate(() => {
+    const home = T2 ? [T2[0], 0, T2[1]] : T ? [T[0], 0, T[1]] : await page.evaluate(() => {
       const [cx, , cz] = window.__lc.view.getCamera().target;
       const h = window.__lc.terrain().height, n = Math.round(Math.sqrt(h.length));
       let best = [cx, 0, cz], most = -1;

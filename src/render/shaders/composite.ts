@@ -25,6 +25,7 @@
 // it survives at any brightness.
 
 import { COLOR, NOISE } from './surface';
+import { MIST_GLSL } from '../mist';
 
 /** A triangle that covers the screen. */
 export const screenVertex = /* glsl */ `
@@ -189,8 +190,7 @@ uniform vec3 uFogCol;      // its colour, graded (the paper's)
 uniform float uFogY;       // the waterline
 #ifdef LIGHT_MIST
 // The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
-uniform sampler2D tMist;
-uniform vec2 uMistSize;    // the world's size in columns, and one over it
+${MIST_GLSL}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 #endif    // Seasons: festival lights up; halos take each light's own colour
@@ -394,6 +394,15 @@ void main(){
   float pencil = clamp(e * 1.15, 0.0, 1.0) * (0.55 + 0.45 * n2(fw * 0.13 + 5.0 + t));
   vec3 lead = mix(uInk, uTint * 0.7, 0.28);
   oColor = vec4(mix(wash * c0.a, lead, pencil), 1.0 - (1.0 - c0.a) * (1.0 - pencil));
+#if defined(LIGHT_MIST) && !defined(PERSP)
+  // The Lights: over the unknown there is nothing to hang a ghost on (seen or lit ground keeps it).
+  {
+    vec2 ndcG = vUv * 2.0 - 1.0;
+    vec3 wpG = uEye + uRight * ndcG.x + uUp * ndcG.y + uForward * (uNear + texture(tDepth, vUv).x * uDepthRange);
+    vec4 mg = mistAt(wpG.xz);
+    oColor *= smoothstep(0.05, 0.6, max(mg.r, mg.g));
+  }
+#endif
 #else
   vec4 c0 = texture(tColor, vUv);
   vec4 sid = texture(tId, vUv);
@@ -479,6 +488,9 @@ void main(){
     g = mix(g, uStar, star * step(0.82, r) * twinkle * uStars * bg);
     // L10: the moon, a pale disc with a pencilled rim, high on the page's right, on bare paper only.
     vec2 mc = vec2(uOut.x / uPR - 120.0, uOut.y / uPR - 110.0);
+#ifdef LIGHT_MIST
+    mc = vec2(uOut.x / uPR - 160.0, uOut.y / uPR - 175.0);   // (Empire: clear of the people strip under the top bar)
+#endif
     float md = length(fc - mc);
     float moon = 1.0 - smoothstep(26.0, 27.5, md);
     float bite = 1.0 - smoothstep(24.0, 25.5, length(fc - mc - vec2(11.0, 6.0)));
@@ -549,7 +561,7 @@ void main(){
   // pixel's ray meets the sea), so it stays put on the world as the view moves. What has been seen shows
   // through it in pencil: its tones as graphite on the grey, its outlines faint. Where the light ends the
   // mist is lit warm, like the edge of lamplight.
-  float fogged = 0.0;
+  float fogged = 0.0, mistGrain = 0.0;
   {
     vec2 ndcM = vUv * 2.0 - 1.0;
     float dd = texture(tDepth, vUv).x;
@@ -564,34 +576,55 @@ void main(){
     if (bg > 0.5) wp = o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4));
     float upM = -1.0;
 #endif
-    vec2 muv = wp.xz * uMistSize.y;
-    // Past the world's edge the field runs on from it and dies away over a dozen columns (cut off at the
-    // edge, the lamplight's glow near it ended in a ruled line).
-    vec2 outside = max(-muv, muv - 1.0) * uMistSize.x;
-    vec4 m = texture(tMist, clamp(muv, 0.0, 1.0)) * (1.0 - smoothstep(0.0, 12.0, max(outside.x, outside.y)));
-    float lit = m.r, seen = m.g, spill = m.b;
-    // (The world's edge itself is never seen: the island's slab sides there are no part of the world.)
-    vec2 inner = min(muv, 1.0 - muv) * uMistSize.x;
+    // (Past the world's edge, mist as deep as it gets: mistAt gives nothing there, and within a few
+    // columns of the edge no light clears it, along a bank that wanders: the edge is never seen.)
+    vec4 m = mistAt(wp.xz);
+    float lit = m.r, seen = m.g;
+    vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
     seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
-    // The grey, graded with the page (and darker than the lit land at night: the light is where the
-    // lamps are); a very faint, still mottle laid on the world so it is not flat.
-    vec3 mc = (uMistCol * uTint + uLift) * (1.0 - 0.42 * uGlow);
-    float mott = n2(wp.xz * 0.045) * 0.6 + n2(wp.xz * 0.013 + 7.0) * 0.4;
-    mc *= 0.975 + 0.05 * mott;
-    // Seen: the page's tones as graphite on the grey.
+    // The grey, graded with the page. By dusk it stays a cool grey (a little of the dusk's pink kept), and
+    // by night it is the darkest, least coloured tone in the picture: the light is where the lamps are.
+    float night = clamp(uGlow, 0.0, 1.0);
+    vec3 mc0 = uMistCol * uTint + uLift;
+    float ml = dot(mc0, LUM);
+    float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
+    vec3 mc = mix(mc0, vec3(ml * 1.04) * vec3(0.985, 0.99, 1.02) + (mc0 - vec3(ml)) * 0.15, dusk);
+    mc = mix(mc, vec3(ml * 0.52) * vec3(0.95, 0.97, 1.05), night);
+    // A still mottle laid on the world, so the ground is felt sliding under the mist as the view moves.
+    // Its finer octave fades out before it is a pixel or two across (it never sparkles far out).
+#ifdef PERSP
+    float cpp = length(fwidth(wp.xz));
+#else
+    float cpp = 1.0 / max(uCss, 1e-3);
+#endif
+    float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
+    float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
+    mc *= 0.93 + 0.14 * mott + 0.05 * fine;
+    // Seen: the page's tones as graphite on the grey. At night the same relation as by day: outlines and a
+    // light tone, no filled dark faces.
     float lum = dot(g, LUM);
-    vec3 pencil = mc * mix(0.74, 1.04, smoothstep(0.1, 0.85, lum / max(dot(mc, LUM), 1e-3)));
+    float rel = smoothstep(0.1, 0.85, lum / max(ml * 1.02, 1e-3));
+    vec3 pencil = mc * mix(mix(0.74, 0.96, night), mix(1.04, 1.16, night), rel);
     vec3 under = mix(mc, pencil, seen);
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     fogged = (1.0 - lit) * low;
-    // The lamplight: the light's warmth spilling out into the mist past its edge and dying away, a
-    // soft glow like the edge of a lamp's pool; stronger at night.
-    vec3 lamp = mix(uLampCol * uTint + uLift, uLampCol * 0.85, uGlow * 0.8);
-    float warm = spill * (1.0 - lit) * low;
-    under = mix(under, mix(under, lamp, 0.55) * (1.0 + 0.12 * uGlow), warm * (0.32 + 0.4 * uGlow));
+    // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
+    // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
+    // warm thing in a dark world.
+    float rim = smoothstep(0.0, 0.5, lit) * low;
+    vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
+    vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
+    under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
     g = mix(g, under, fogged);
-    // Outlines: faint pencil over seen ground, none in the unknown.
-    e *= mix(1.0, 0.35 * seen, fogged);
+    // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
+    // so nothing stands in ink on ground already gone to pencil).
+    e *= mix(1.0, 0.35 * seen, pow(fogged, 0.6));
+    // The edge of the empire, drawn: one faint, broken pencil line along the light's half-way, still
+    // and following its true shape (a pixel wide at any zoom).
+    float iso = 1.0 - smoothstep(0.6, 1.6, abs(lit - 0.5) / max(fwidth(lit), 1e-4));
+    float dash = smoothstep(0.42, 0.62, n2(wp.xz * 0.3 + 11.0)) * (0.6 + 0.4 * n2(wp.xz * 1.7));
+    e = max(e, iso * dash * low * mix(0.24, 0.12, night));
+    mistGrain = fogged;
   }
 #endif
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);
@@ -604,6 +637,10 @@ void main(){
   float speck = h1(floor(fc)) - 0.5;
   float fibre = n2(vec2(fc.x * 0.08 + fc.y * 0.03, fc.y * 0.9 - fc.x * 0.25)) - 0.5;
   float mott = (n2(fc * 0.011) - 0.5) + 0.6 * (n2(fc * 0.032 + 5.0) - 0.5);
+#ifdef LIGHT_MIST
+  // (In the mist the paper's mottling is the world's: it slides with the ground as the view pans.)
+  mott = mix(mott, (n2(fw * 0.011) - 0.5) + 0.6 * (n2(fw * 0.032 + 5.0) - 0.5), mistGrain);
+#endif
   float fleck = step(0.9965, h1(floor(fc * 0.5) + 3.1));
   float grain = speck * 0.05 + fibre * 0.04 + mott * 0.05 - fleck * 0.06;
   float page = 0.4 + 0.6 * dot(uTint, vec3(0.3333));     // darker paper shows less tooth
