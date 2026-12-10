@@ -936,5 +936,14 @@
   "Sail there": "そこへ行く",
   "Salvage": "引き揚げる",
   "Relight: {gold} gold": "ともす：{gold}ゴールド",
-  "Sail the boat beside it to relight it.": "ともすには船を横につけましょう。"
+  "Sail the boat beside it to relight it.": "ともすには船を横につけましょう。",
+  "Throw a block on": "ブロックをくべる",
+  "Throw a block on the fire: it burns bright all night": "火にブロックをくべよう：ひと晩じゅう明るく燃えます",
+  "Build up the fire for {gold} gold: its light reaches further": "{gold}ゴールドで火を大きくする：光がもっと遠くまで届きます",
+  "The fire held through the night: +{n} blocks": {
+    "other": "火はひと晩もちこたえた：ブロック+{n}"
+  },
+  "The fire is burning low: tap a spar on the sand": "火が弱まっています：砂浜の木材をタップ",
+  "Keep the fire in: tap a spar on the sand to throw it on": "火を絶やさないで：砂浜の木材をタップしてくべよう",
+  "The fire is burning low: tap it to throw a block on": "火が弱まっています：火をタップしてブロックをくべよう"
 }

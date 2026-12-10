@@ -936,5 +936,14 @@
   "Sail there": "거기로 항해",
   "Salvage": "건지기",
   "Relight: {gold} gold": "다시 불 붙이기: {gold} 골드",
-  "Sail the boat beside it to relight it.": "다시 불을 붙이려면 배를 옆에 대세요."
+  "Sail the boat beside it to relight it.": "다시 불을 붙이려면 배를 옆에 대세요.",
+  "Throw a block on": "블록 던져 넣기",
+  "Throw a block on the fire: it burns bright all night": "불에 블록을 던져 넣으세요: 밤새 환하게 타요",
+  "Build up the fire for {gold} gold: its light reaches further": "{gold} 골드로 불을 키우세요: 불빛이 더 멀리 닿아요",
+  "The fire held through the night: +{n} blocks": {
+    "other": "불이 밤새 버텼어요: 블록 +{n}"
+  },
+  "The fire is burning low: tap a spar on the sand": "불이 약해지고 있어요: 모래 위의 나무 기둥을 탭하세요",
+  "Keep the fire in: tap a spar on the sand to throw it on": "불을 지키세요: 모래 위의 나무 기둥을 탭해 던져 넣으세요",
+  "The fire is burning low: tap it to throw a block on": "불이 약해지고 있어요: 불을 탭해 블록을 던져 넣으세요"
 }

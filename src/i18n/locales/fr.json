@@ -950,5 +950,15 @@
   "Sail there": "Y naviguer",
   "Salvage": "Récupérer",
   "Relight: {gold} gold": "Rallumer : {gold} or",
-  "Sail the boat beside it to relight it.": "Amène le bateau à côté pour le rallumer."
+  "Sail the boat beside it to relight it.": "Amène le bateau à côté pour le rallumer.",
+  "Throw a block on": "Jeter un bloc",
+  "Throw a block on the fire: it burns bright all night": "Jette un bloc au feu : il brûlera fort toute la nuit",
+  "Build up the fire for {gold} gold: its light reaches further": "Agrandis le feu pour {gold} d’or : sa lumière porte plus loin",
+  "The fire held through the night: +{n} blocks": {
+    "one": "Le feu a tenu toute la nuit : +{n} bloc",
+    "other": "Le feu a tenu toute la nuit : +{n} blocs"
+  },
+  "The fire is burning low: tap a spar on the sand": "Le feu baisse : touche un espar sur le sable",
+  "Keep the fire in: tap a spar on the sand to throw it on": "Garde le feu : touche un espar sur le sable pour l’y jeter",
+  "The fire is burning low: tap it to throw a block on": "Le feu baisse : touche-le pour y jeter un bloc"
 }
