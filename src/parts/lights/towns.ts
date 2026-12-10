@@ -98,18 +98,16 @@ export function crateMesh(): MeshData {
 }
 
 /** Woodsmoke over the mist: darker than the mist's grey, a little warm. */
-export const TOWN_SMOKE = '#77706a';
+export const TOWN_SMOKE = '#867f78';
 
-/** A puff of a town's smoke (four looks), about 1 across, its middle at the origin. */
+/** A puff of a town's smoke (four looks, a little different in shape), about 1 across, its middle at the origin. */
 export function townSmokeMesh(look: number): MeshData {
   const k = ((look % 4) + 4) % 4;
   return cached(`towns-smoke-${k}`, () => {
     const b = new MeshBuilder({ ink: 'towns-smoke' });
-    const a = k * 1.9 + 0.3;
     b.setColor(TOWN_SMOKE).setPattern(MIST).setInk('mist');
-    ball(b, 0, 0, 0, 0.5, 0.42, 0.5, 9, 5);
-    ball(b, Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.3, 0.32, 0.28, 0.32, 7, 4);
-    ball(b, -Math.cos(a) * 0.22, -0.06, -Math.sin(a) * 0.22, 0.28, 0.24, 0.28, 7, 4);
+    // One round soft puff (overlapping washes of several would show their rims as crescents).
+    ball(b, 0, 0, 0, 0.5, 0.44 + k * 0.02, 0.5 - k * 0.015, 16, 10);
     return b.build();
   });
 }

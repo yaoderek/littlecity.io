@@ -128,10 +128,11 @@ void main(){
       // a survivor town's smoke (Towns, Stage 3): a thin wisp rising and leaning off, faint pencil over the mist
       float t = clamp(-q.y / 26.0, 0.0, 1.0);
       float cx = sin(t * 3.4) * 2.4 * t + t * t * 6.0;
-      float w = mix(1.4, 4.6, t);
+      float w = mix(2.2, 6.5, t);
       float d = abs(q.x - cx) - w;
-      float a = fillOf(d) * step(-26.0, q.y) * step(q.y, 1.5) * (1.0 - t * 0.6);
-      col = mix(col, mix(uInk, mc * 0.55, 0.5), a * 0.55);
+      // Soft-edged (a wash, not a stroke), fading out as it rises.
+      float a = (1.0 - smoothstep(-2.5, 1.5, d)) * smoothstep(-27.0, -20.0, q.y) * smoothstep(2.5, -1.0, q.y) * (1.0 - t * 0.55);
+      col = mix(col, mix(uInk, mc * 0.55, 0.45), a * 0.5);
     } else if (mistAt(mk.xy).g > 0.5) {
       // a find (where it has been seen): a pin, its point on the place
       vec2 h = q - vec2(0.0, -11.0);
