@@ -187,3 +187,69 @@ Where they meet:
 - **Finds, to the rules** (`Empire`, additions by the Rules owner): `found(id)` when first seen (the bell, the map mark); `salvage(id)` for a wreck or the timber (pays blocks and gold once); `relight(id)` for a dead beacon reached by the boat (costs gold; returns the great `Light` the shell adds to the field); `mend(id)` for a ruin once it is lit (free; the building becomes the player's and counts as a discovery of its kind).
 - **The Lighthouse** (Rules): on the tray from chapter 3 as a special piece; a great light of reach 22 once built (the Light owner's `lightsOf` already treats it so); its price rises with each one bought.
 - **Chapter 3's goal**: the boat repaired and a dead beacon relit. Then chapter 4's goal line appears and nothing else of chapter 4 exists yet.
+
+# Stage 3 — Chapter 4: Not alone
+
+Trunk `lights/main`. Owners: branch `lights/3-<owner>`, worktree `wt-lights-3-<owner>`. The Rules owner starts
+first (from `lights/2-rules`, before Stage 2's join); the others start from the joined trunk.
+
+| Owner | Owns |
+|---|---|
+| Rules | `src/empire/lights/**`, `src/empire/lights-api.ts`: towns' standing and what trade pays; the trader's calls and deals; when raiders come and what a raid costs; Mend's price; the Cannon piece; powers bought and counted; chapter 4's goal |
+| Towns | `src/world/big/**` (survivor towns in the generator and the `WorldPlan`), `src/life/lights/towns/**` (the town alive in its own clearing, its banner, its trader's boat sailing, mooring and loading), the clearing that is theirs in `src/empire/light.ts` |
+| Defence | `src/life/lights/raid/**` (raiders out of the mist, using the base game's `src/life/raid/**`, `src/life/cannon/**` and `src/life/mischief/**`), no rebuilding by itself in Empire, Mend paid for, the Cannon and its crew, manning a gun (`src/empire/jobs/gun.ts`), powers spent, the fire brigade |
+| Interface | `src/ui/lights/**`: the trader's card, a town's card on the map (banner, standing, gift), the Powers drawer with counts and prices, Mend's price at the cursor, the raid's warning, chapter 4's goal line |
+
+Where they meet:
+
+- **`WorldPlan.towns`** (Towns, in the generator): each `{ id, name, x, z, landmass, seed, makes: Good, wants: Good }`
+  (`Good` is a `ChainLink['good']` other than `ship`). The first lies within a skiff's reach of home (the 25–30%
+  band), on a landmass of its own, with a landing a boat can reach; two more lie further out for later stages.
+  A town is grown by the base game's town maker from its `seed`, about 30–60 house blocks, with a pier.
+- **Their clearing** (Towns, in `src/empire/light.ts`): a town stands in a clearing of its own light (reach 12)
+  that is always clear of mist once the player has seen it, and is **not** the player's: `mayBuild` refuses
+  there with "This is their town." Nothing of the player's counts there. (An ally's light joins the player's in
+  Stage 5; leave the seam: one flag on the light.)
+- **Towns, to the rules** (`Empire`, additions by the Rules owner):
+  - `setTowns(towns)` once at boot (not saved, like finds); `towns()` gives each
+    `{ id, met, standing, stance: 'wary' | 'neutral' | 'friendly', route, visitDue }`; standing is 0–100 and
+    starts at 30 (neutral from 25, friendly from 50).
+  - `meet(id)`: the player's boat or light first reaches the town (event `met`), +5 standing.
+  - **The trader's boat.** Once chapter 4 has begun (a beacon relit), the first town's boat sets out for the
+    player's shore whether or not it has been met: `visitDue` counts play seconds down (first call 45 s), event
+    `trader { town, deals }` when she lands; she waits 120 s of play, then leaves (event `traderLeft`), and comes
+    again every 4 minutes of play. Each call brings **two deals** drawn from the town's seed:
+    *they sell* blocks (a lot of 10–20 at about 60% of `blockPrice`) and *they buy* a load of what the player's
+    town makes (a staffed producer of a kind they want: fish from a pier, loaves from a bakery, and so on; if the
+    town has none, a load of fish the player catches by hand: one fishing job). `deal(town, index)` does one:
+    for a bought load it answers with a `Gathering` (people carry crates from the producer to the trader's
+    boat; the gold arrives when the last crate is aboard). Each deal done: +8 standing, event `traded`.
+  - `gift(id, gold)`: +1 standing per 25 gold, at most +10 a day.
+  - **Friendly** (standing 50): a route opens by itself: the town's trader now pays a steady rate while she
+    sails (a `Producer` of kind `route`, its coin rising at the player's pier or landing), and the town warns of
+    raids (below).
+- **Raiders** (Rules decide when and how big; Defence plays it):
+  - `raidDue`: play seconds until the next raid, or null. The first comes 90 s of play after the first deal
+    (so chapter 4's goal reads in order); after that at most one in 12 minutes of play. **Only while playing**:
+    the shell reports `touched(play)` on any input; a raid sets out only if the game was touched in the last
+    120 s of play; an idle game is never attacked; a raid under way plays out (Review Focus 1).
+  - Event `raid { id, ships, raiders, from: { x, z }, warned }` when the sails leave the mist (60 s from shore
+    if a friendly town warned, 25 s if not): 1–3 longships, one raider per 8 people (2–12).
+  - Defence reports the end: `raidOver(id, { repelled, burnt, stolen })`; the rules take the stolen gold (the
+    raiders carry off at most 10% of the treasury, 150 at most; the first raid 40 at most), count the ruins and
+    answer what was lost. A raid counts as **seen off** when no building burnt out.
+  - **Nothing rebuilds by itself in Empire.** A ruin earns nothing, houses nobody and weighs on the safety
+    want. `mendPrice(squares)` gives `{ blocks, gold }` (one block per three damaged squares, or gold at 80% of
+    those blocks' price); `payMend(squares, with)` pays. Defence turns the base game's rebuilding off in Empire
+    and makes Mend ask first; Interface shows the price at the cursor.
+  - **The Cannon** joins the tray in chapter 4 (a special piece with a rising price). The base game's crews
+    fire it at raiders' ships by themselves; the player may man it (a gun job: aim, press to fire).
+  - **Powers**: `powers()` gives `{ power: 'lightning' | 'bomb' | 'big-one', price, held }`; `buyPower(power)`;
+    `usePower(power)` spends one held (false if none). The Hand and the Mallet stay free. A power dropped on
+    the player's own town does what it does.
+- **Chapter 4's goal**: a trade made with a survivor town, and a raid seen off or mended after (two parts).
+  Then chapter 5's goal line appears and nothing else of chapter 5 exists yet.
+- **What the player must see** (Gate 3): smoke on the horizon before the town is met; her boat coming in and
+  mooring; crates carried aboard; the banner changing colour; sails out of the mist with a bell; raiders
+  ashore with torches; a gun firing and a longship sinking; a burnt house standing as a ruin until Mend is
+  paid; a bought lightning strike on a raider.
