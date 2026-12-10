@@ -49,7 +49,9 @@ export function sparSpots(wreck: { x: number; z: number; yaw: number }, fire: P2
   const out: { x: number; z: number; yaw: number }[] = [];
   for (const [along, across, turn] of offs) {
     if (out.length >= n) break;
-    const x = wreck.x + ax * along + cx * across, z = wreck.z + az * along + cz * across;
+    // A third of the way from where they fell toward the fire: dragged up the sand, within a short run of it.
+    const x0 = wreck.x + ax * along + cx * across, z0 = wreck.z + az * along + cz * across;
+    const x = x0 + (fire.x - x0) * 0.3, z = z0 + (fire.z - z0) * 0.3;
     if (!land(x, z) || Math.hypot(x - fire.x, z - fire.z) < 1.4) continue;
     if (out.some((p) => Math.hypot(p.x - x, p.z - z) < 0.8)) continue;
     out.push({ x, z, yaw: wreck.yaw + turn });
@@ -140,4 +142,23 @@ export function nearestBeacon(finds: readonly { kind: string; x: number; z: numb
     }
   }
   return best;
+}
+
+// ── the spars, as the interface's hand finds them ───────────────────────
+
+export interface SparsSource {
+  /** The spars lying on the sand that may be tapped now (the first night), with their place. */
+  list(): readonly { i: number; x: number; y: number; z: number }[];
+  /** As a tap on spar i: the nearest settler free fetches it. */
+  tap(i: number): boolean;
+  /** Where the fire is (the hand goes over the spar nearest it). */
+  fire(): P2 | null;
+}
+const sparSources = new WeakMap<LifeStage, SparsSource>();
+export function setSparsSource(stage: LifeStage, src: SparsSource | null): void {
+  if (src) sparSources.set(stage, src);
+  else sparSources.delete(stage);
+}
+export function sparsOf(stage: LifeStage): SparsSource | null {
+  return sparSources.get(stage) ?? null;
 }

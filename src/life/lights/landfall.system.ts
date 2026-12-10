@@ -39,8 +39,9 @@ import { empireOf, landingOf, type Landing, type TownEmpire } from './empire';
 import { groundY, isLand, Paths, type P2 } from './paths';
 import { setRockFisher } from './shore/fisher';
 import { fireTapped, firstNight, flameStrength, setFirePoint, type FireEmpire } from './shore/fire';
-import { bearingOf, FAR_LIGHT, farBeaconOf, farLightAt, farLightStrength, mistPoint, sparSpots, tidePoint } from './shore/night';
+import { setSparsSource, bearingOf, FAR_LIGHT, FAR_PAST, farBeaconOf, farLightAt, farLightStrength, mistPoint, sparSpots, tidePoint } from './shore/night';
 import { catMesh, chestMesh, farLightMesh, sparMesh } from '@/parts/lights/shore';
+import { glintMesh } from '@/parts/lights/art';
 import { riseTo, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { appView, capFor, facingCamera, inJob, rough } from './view';
@@ -127,6 +128,7 @@ interface Spar {
 interface Washed {
   kind: 'barrel' | 'chest';
   h: InstanceHandle;
+  glint?: InstanceHandle;
   from: P2;
   at: Pt;
   t: number;
@@ -195,6 +197,7 @@ interface State {
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
+const M2 = new Array<number>(16).fill(0);
 
 /** The first house near the fire, its door's outside and the threshold, or null. */
 export function firstHouse(shape: ShapePlan, nav: NavGraph | null, fire: P2): { id: StructureId; outside: Pt; door: Pt } | null {
@@ -580,7 +583,10 @@ function clear(st: State): void {
   for (const sp of st.spars) sp.h?.release();
   st.spars = [];
   st.sparsLaid = false;
-  for (const w of st.washed) w.h.release();
+  for (const w of st.washed) {
+    w.h.release();
+    w.glint?.release();
+  }
   st.washed = [];
   for (const h of st.kept) h.release();
   st.kept = [];
@@ -711,6 +717,7 @@ function wash(st: State, s: Settler, kind: 'barrel' | 'chest'): void {
       if (w.kind === 'barrel') riseTo(st.stage, at.x, at.y + 0.35, at.z, 3);
       else riseTo(st.stage, at.x, at.y + 0.35, at.z, 2, { card: 'blocks' });
       w.h.release();
+      w.glint?.release();
       st.washed = st.washed.filter((q) => q !== w);
       s.w.load = w.kind === 'barrel' ? 'barrel' : 'crate';
     } },
@@ -739,9 +746,18 @@ function survivor(st: State): void {
 function farLight(st: State): void {
   const beach = st.beach!, f = beach.fire;
   const beacon = farBeaconOf(st.stage) ?? landingOf(st.stage)?.cove ?? beach.wreck;
-  const p = farLightAt(f, beacon, reachOf(st));
+  // Out in the mist toward the beacon, as far as the view still shows it (it is no use answering off the picture).
+  const view = appView();
+  const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
+  let p = farLightAt(f, beacon, reachOf(st));
+  const y = f.y + 1.8;
+  for (let past = FAR_PAST; past >= -2; past -= 1) {
+    p = farLightAt(f, beacon, reachOf(st) + past - FAR_PAST);
+    const at = view?.worldToScreen?.([p.x, y, p.z]);
+    if (!at || !w || (at[0] > 60 && at[0] < w - 60 && at[1] > 90 && at[1] < h - 140)) break;
+  }
   st.far?.h?.release();
-  st.far = { x: p.x, y: f.y + 1.1, z: p.z, t: 0, h: null };
+  st.far = { x: p.x, y, z: p.z, t: 0, h: null };
   for (const s of st.settlers) if (!s.busy && !s.home && !s.aside) {
     // Off whatever they were standing about for: they turn to it (think's night branch).
     if (s.plan[0]?.idle !== undefined || s.plan.length === 0) {
@@ -789,6 +805,10 @@ function drawNight(st: State, dt: number): void {
     const afloat = 1 - u;
     const y = w.at.y * u + (SEA_Y + Math.sin(onTwos(t) * 2.2) * 0.02) * afloat;
     w.h.setMatrix(place(x, Math.max(y, SEA_Y - 0.05), z, bearingOf(w.from, w.at) + Math.sin(onTwos(t) * 1.4) * 0.12 * afloat, 1, 1, 1, M));
+    // A steady glint over it, self-lit: something has come in out of the dark (it is found at night).
+    w.glint ??= st.stage.spawnMesh(glintMesh(), HIDDEN);
+    w.glint.setMatrix(facingCamera(x, Math.max(y, SEA_Y) + 0.42, z, 1.6 * Math.min(1, w.t / 1.5), M2));
+    w.glint.setParams(1, 0, 0, TOKEN);
   }
   if (st.far) {
     st.far.t += dt;
@@ -884,6 +904,12 @@ export default defineSystem<State>({
       const f = st.beach.fire, size = fireStage(st.level);
       return { x: f.x, y: f.y + size.flameY + 0.55 * size.flame, z: f.z };
     });
+    // Round A: the interface's hand over a spar (the first night: they are hard to find in the dark).
+    setSparsSource(ctx.stage, {
+      list: () => (st.empire && firstNight(st.empire) ? st.spars.map((sp, i) => ({ i, ...sp.at, ok: !sp.taken && !!sp.h })).filter((q) => q.ok) : []),
+      tap: (i) => tapSpar(st, i),
+      fire: () => st.beach?.fire ?? null,
+    });
     // Mend 2: the hands find the settler fishing from the rocks (he is not one of the crowd's people).
     setRockFisher(ctx.stage, () => {
       const s = st.settlers.find((q) => q.fisher && !q.aside);
@@ -920,6 +946,7 @@ export default defineSystem<State>({
     st.off();
     setRockFisher(st.stage, null);
     setFirePoint(st.stage, null);
+    setSparsSource(st.stage, null);
     st.untap();
     st.offEmpire();
     clear(st);
