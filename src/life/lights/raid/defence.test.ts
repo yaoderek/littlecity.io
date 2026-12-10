@@ -11,6 +11,7 @@ import { RAID } from '@/style/raid';
 import { ruinMending, ruinStage } from '@/world/damage';
 import { createTurmoil, type Turmoil } from '../../../../tests/helpers/turmoil';
 import { raidsOf } from '../../raid/raids';
+import { throwerOf } from '../../mischief/thrown.system';
 import { useEmpire } from '../empire';
 import { fakeEmpire } from '../testing/fake';
 import type { DefenceEmpire, Power } from './empire';
@@ -152,6 +153,14 @@ describe('raiders out of the mist', () => {
     for (let s = 0; s < 30 && first.shipState === 'arrive' && first.holdFor > 0; s++) t.run(1);
     for (let k = 0; k < 3; k++) first.hitVessel(first.ship!);
     expect(first.ship!.hurt).toBe(3);
+    // A raider ashore thrown by the Hand is out of the raid: up again, he runs for the sea.
+    const other = list[1]!;
+    for (let s = 0; s < 120 && !other.raiders.some((r) => r.where === 'ashore' && r.person && !r.routed); s++) t.run(1);
+    const thrown = other.raiders.find((r) => r.where === 'ashore' && r.person && !r.routed)!;
+    expect(thrown).toBeDefined();
+    expect(throwerOf(t.stage)!.fling(thrown.person!, 1.5, 3, 0)).toBe(true);
+    for (let s = 0; s < 30 && !thrown.routed; s++) t.run(1);
+    expect(thrown.routed).toBe(true);
     for (let s = 0; s < 400 && raidsOf(t.stage).list.length > 0; s++) t.run(1);
     expect(raidsOf(t.stage).list.length).toBe(0);
     const told = e.calls.filter((c) => c[0] === 'raidOver');
