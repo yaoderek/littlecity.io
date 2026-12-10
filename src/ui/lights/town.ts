@@ -9,7 +9,7 @@
 
 import type { LifeStage } from '@/life/api';
 import { setLanding, useEmpire, type Landing } from '@/life/lights/empire';
-import { setBlocksTarget, setCoinTarget, tapAt, type Ray } from '@/life/lights/taps';
+import { setAlmanacTarget, setBlocksTarget, setCoinTarget, tapAt, type Ray } from '@/life/lights/taps';
 import type { Empire } from './api';
 
 export type { Ray };
@@ -21,9 +21,11 @@ export function townTap(stage: LifeStage, ray: Ray): boolean {
 }
 
 /** Tells the town where the count's coin and the Blocks count are on the canvas (null: the interface is gone). */
-export function flyTargets(coin: Target, blocks: Target): void {
+export function flyTargets(coin: Target, blocks: Target, almanac: Target = null): void {
   setCoinTarget(coin);
   setBlocksTarget(blocks);
+  // (A discovery's stars fly to the almanac's button: a discovery is a new page there.)
+  setAlmanacTarget(almanac);
 }
 
 /** Gives the town the Empire and the landing (null: taken away). */

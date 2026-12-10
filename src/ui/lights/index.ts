@@ -35,7 +35,7 @@ import { createRaidUi, type RaidUi } from './raid';
 import { createMendCursor } from './mend';
 import { createWantedWords } from './wanted';
 import { createShownBlocks, type Cards } from './blocks-shown';
-import { blockCardsNow, onBlockCards } from '@/life/lights/gold.system';
+import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H } from '@/core/grid';
@@ -333,7 +333,23 @@ export function createLightsUi(o: {
           const r = lightsTray.count.getBoundingClientRect();
           return onCanvas([r.left + r.width / 2, r.top + r.height / 2]);
         },
+        () => {
+          const b = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
+          const q = b?.getBoundingClientRect();
+          return q && q.width > 0 ? onCanvas([q.left + q.width / 2, q.top + q.height / 2]) : null;
+        },
       );
+      // The almanac's button bumps as a discovery's stars land on it.
+      if (view)
+        offs.push(
+          onStarsLanded(view.stage, () => {
+            const b = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
+            if (!b) return;
+            b.classList.remove('lc-bump');
+            void b.offsetWidth;
+            b.classList.add('lc-bump');
+          }),
+        );
       count.show();
     },
     showRefusal(x, y) {

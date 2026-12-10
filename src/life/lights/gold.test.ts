@@ -7,7 +7,7 @@ import { key } from '@/core/grid';
 import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
-import gold, { blockCardsNow, COIN_SIZE, expectBlockCards, FLY, goldOn, onBlockCards, RISE, riseTo, steady } from './gold.system';
+import gold, { blockCardsNow, COIN_SIZE, expectBlockCards, FLY, goldOn, onBlockCards, onStarsLanded, RISE, riseTo, steady } from './gold.system';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
 function run(e: FakeEmpire | null) {
@@ -123,5 +123,19 @@ describe('steady income raises no coin (Derek, 2026-12-09)', () => {
     expectBlockCards(rec.stage, 'trader', 0);
     expect(blockCardsNow(rec.stage)).toEqual({ flying: 0, expected: 0 });
     off();
+  });
+
+  test("a discovery's stars land at the almanac's button, never at the gold or the Blocks count", () => {
+    const e = fakeEmpire();
+    const { step, rec } = run(e);
+    step(0.1);
+    let stars = 0;
+    let cards = 0;
+    const offs = [onStarsLanded(rec.stage, (n) => (stars += n)), onBlockCards(rec.stage, (p) => (cards += p.landed))];
+    riseTo(rec.stage, 5, 1, 5, 4, { star: true });
+    step(RISE + FLY + 0.6);
+    expect(stars).toBe(4);
+    expect(cards).toBe(0);
+    for (const off of offs) off();
   });
 });
