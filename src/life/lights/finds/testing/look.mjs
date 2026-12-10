@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window */
+/* global process, console, window, document */
 // One short look at the finds (src/life/lights/finds, src/ui/lights/finds.ts) in the real app at 1440×900
 // with its clock taken over: `?empire=new&seed=N`, the real rules, the finds of the world's plan. The mist
 // over each find is opened (pencil or colour) by handing the view a mask of our own, the boat stands in
