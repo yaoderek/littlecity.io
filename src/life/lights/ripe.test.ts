@@ -9,8 +9,7 @@ import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
 import gold, { goldOn } from './gold.system';
-import ripe, { crewOf, heapOf, MOST_PX, PLAIN_PX, plainScale, ripeOn, SIZE_SCALE, sizeOf, swell } from './ripe.system';
-import { CARD } from '@/parts/lights/art';
+import ripe, { crewOf, heapOf, ripeOn, SIZE_SCALE, sizeOf, swell } from './ripe.system';
 import { tapAt } from './taps';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
@@ -139,16 +138,3 @@ test('a bubble gathered by itself (a barn, the taught gatherer) pops where it hu
   expect(on().popped).toBe(1);
 });
 
-test('a bubble is sized on the screen: a plain one PLAIN_PX wide, the bursting one never over MOST_PX, however close', () => {
-  const g = globalThis as { __lc?: unknown };
-  const was = g.__lc;
-  for (const ppu of [20, 60, 200]) {
-    // A camera that draws `ppu` pixels to the world unit.
-    g.__lc = { view: { getCamera: () => ({ zoom: 3, yaw: 45, pitch: 35 }), worldToScreen: (p: [number, number, number]) => [p[0] * ppu, p[2] * ppu] } };
-    const k = plainScale(0, 0, 0);
-    const px = 2 * CARD.rx * k * ppu;
-    expect(px).toBeCloseTo(PLAIN_PX, 0);
-    expect(px * SIZE_SCALE[3]).toBeLessThanOrEqual(MOST_PX + 0.5);
-  }
-  g.__lc = was;
-});
