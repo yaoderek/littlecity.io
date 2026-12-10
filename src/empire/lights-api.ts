@@ -15,12 +15,14 @@
 //     counted by the shell and never going back; `now` is clock ms. Gold moves with `play`; clock time that
 //     `play` did not cover is time away (section 7.2).
 //   - `boatDue` added: when the next settlers' boat lands (the town shows it coming).
+//   - Stage 2 (chapter 3): `boat`, `repairBoat()`; finds: `setFinds()`, `found()`, `salvage()`, `relight()`,
+//     `mend()`, `lights()`; the events `found` and `relit`.
 //   - `setRaided()` added (later stages): safety counts from the first raid.
 
 import type { CellKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import type { LightMask } from './light';
+import type { Light, LightMask } from './light';
 
 export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
 export const WANTS: readonly Want[] = ['food', 'green', 'fun', 'pride', 'safety'];
@@ -93,7 +95,24 @@ export interface Gathering {
   stops: readonly CellKey[];
 }
 
+/**
+ * A find of the world (design 8): placed by the generator (`WorldPlan.finds`, the Voyage owner's) and handed to
+ * the empire with `setFinds` once the world is made (it is not saved with the empire: the world gives it back).
+ */
+export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment';
+export interface Find {
+  id: string;
+  kind: FindKind;
+  x: number;
+  z: number;
+  landmass: number;
+}
+
 export interface EmpireEvents {
+  /** A find was seen for the first time: the bell, its name, its mark on the map. */
+  found: { id: string; kind: FindKind; x: number; z: number };
+  /** A dead beacon was relit: the shell adds `light` to the light field. */
+  relit: { id: string; light: Light };
   /** A coin rises from a building: `gold` is a round sum, already counted in `gold`. */
   earned: { at: CellKey; gold: number };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
@@ -140,6 +159,14 @@ export interface Empire {
   readonly boatDue: number | null;
   /** Chapter 1's first night: 0 until the first house stands, then rising to 1 as it passes; 1 after. */
   readonly night: number;
+  /** The settlers' boat: wrecked until repaired (chapter 3), and what repairing her costs in blocks. */
+  readonly boat: { repaired: boolean; cost: number };
+  /** The gold a dead beacon's relighting costs now. */
+  readonly beaconPrice: number;
+  /** The great lights the empire has made (relit beacons): the shell adds them to the light field at boot. */
+  lights(): readonly Light[];
+  /** What has become of each find so far: seen, salvaged, relit, mended (by id). */
+  finds(): { seen: readonly string[]; salvaged: readonly string[]; relit: readonly string[]; mended: readonly string[] };
   producers(): readonly Producer[];
   /** The chains' links at work now (both ends staffed): what the town shows carried, from one building to the next. */
   links(): readonly ChainLink[];
@@ -168,6 +195,24 @@ export interface Empire {
   carried(id: number, stop: number): void;
   /** A mini-game was played: `quality` 0–1. Pays gold (fishing) or blocks (felling), tapering after a few goes in a day. */
   jobPaid(job: string, quality: number, at: CellKey): { gold: number; blocks: number };
+  /** Repair the boat (from chapter 3) for `boat.cost` blocks. False: not yet, already done, or too few blocks. */
+  repairBoat(): boolean;
+  /** The world's finds (`WorldPlan.finds`), once at boot. Finds already seen or used are kept by id in the snapshot. */
+  setFinds(finds: readonly Find[]): void;
+  /** A find is seen (the boat or the land came near it). True the first time (and the `found` event). */
+  found(id: string): boolean;
+  /** Salvage a wreck, the good timber or a chart fragment, once it has been seen: blocks and gold, once. Null: not salvageable now. */
+  salvage(id: string): { blocks: number; gold: number } | null;
+  /**
+   * Relight a dead beacon the boat has reached (the boat repaired, the beacon seen): costs `beaconPrice` gold.
+   * Returns its great light (reach 16) for the shell to add to the light field, and kept in `lights()`; null if not.
+   */
+  relight(id: string): Light | null;
+  /**
+   * Mend a ruin once its land is lit: free. Its buildings become the player's, so the first of each kind pays
+   * its discovery prize (the `discovered` event at the next `see`, once the shell has applied the repairs). False if not lit or not a ruin.
+   */
+  mend(id: string): boolean;
   /** A raid has reached this empire (later stages): safety counts from now on. */
   setRaided(): void;
 

@@ -151,6 +151,19 @@ export const JOB = {
 /** A town day, in seconds of play (the tapers start afresh each day). */
 export const TOWN_DAY = 600;
 
+/** Chapter 3 (design 4, 8): repairing the settlers' boat costs this many blocks (a house and a half's worth). */
+export const BOAT_REPAIR = 12;
+/** A dead beacon relit: gold, dearer for each relit before it. */
+export const BEACON = { price: 300, growth: 1.5 };
+/** What salvage pays, once (design 8): a wreck's chest, the good timber's stand, a chart fragment's bottle. */
+export const SALVAGE = {
+  wreck: { blocks: 10, gold: 80 },
+  timber: { blocks: 12, gold: 0 },
+  fragment: { blocks: 0, gold: 40 },
+} as const;
+/** A mended ruin's buildings count as the player's within this many columns of its find. */
+export const MEND_NEAR = 6;
+
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
 export const AWAY_PER_TOWN_HALL = 2;
