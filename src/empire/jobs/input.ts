@@ -123,6 +123,8 @@ export function createInputGather(): InputGather {
         moveX: clamp(k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + thumbs.stick.x),
         moveY: clamp(k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + thumbs.stick.y),
         touch,
+        // Voyage (Stage 2, marked): Space by itself, for the helm's eyes.
+        space: tapped.has('Space'),
       };
       wentDown = cameUp = false;
       tapped.clear();

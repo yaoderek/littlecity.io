@@ -42,6 +42,8 @@ export interface JobInput {
   /** Walk, steer or step aside: −1 to 1 each (WASD, arrows, or the left stick). */
   moveX: number;
   moveY: number;
+  /** Voyage (Stage 2, marked): Space went down this frame (a key, not a click or a tap: the helm's eyes). */
+  space?: boolean;
 }
 
 export interface JobContext {

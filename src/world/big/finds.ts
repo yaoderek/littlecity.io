@@ -533,6 +533,8 @@ export function placeFinds(o: FindsInput): FindsOut {
     if (!l.islet || l.band !== 'wilds') continue;
     const h = l.holds.find((x) => x.kind === 'wreck' || x.kind === 'shoal');
     if (!h || o.share(h.x, h.z) > SKIFF_BAND - 0.02 || height[h.x + h.z * size] !== 0) continue;
+    // Not beside another find (two wrecks five columns apart read as one muddle).
+    if (finds.some((f) => Math.hypot(f.x - h.x, f.z - h.z) < 12)) continue;
     finds.push({ id: `islet-${l.id}`, kind: h.kind as 'wreck' | 'shoal', x: h.x, z: h.z, landmass: l.id });
   }
 

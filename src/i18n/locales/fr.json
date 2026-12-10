@@ -84,7 +84,6 @@
   "Push the stick up to set the sail": "Pousse le stick vers le haut pour hisser la voile",
   "W sets the sail, A and D steer": "W hisse la voile, A et D virent",
   "The stick steers; push it up or down for more or less sail": "Le stick tient la barre ; pousse-le en haut ou en bas pour plus ou moins de voile",
-  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A et D tiennent la barre, W et S règlent la voile. Espace : les yeux du barreur",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "La brume est trop épaisse pour construire ici : construis d’abord plus près, chaque maison éclaire la terre autour d’elle.",
   "Get a roof up and a fire lit before dark": "Dresse un toit et allume un feu avant la nuit",
   "Settle twelve people, get a stall earning and raise the flag": "Installe douze personnes, fais rapporter un étal et hisse le Drapeau",
@@ -981,5 +980,7 @@
   "River town": "Ville fluviale",
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
-  "Garden town": "Ville-jardin"
+  "Garden town": "Ville-jardin",
+  "You have the helm": "Tu as la barre",
+  "A and D steer, W and S set the sail. Space: the view from the bow": "A et D tiennent la barre, W et S règlent la voile. Espace : la vue depuis la proue"
 }

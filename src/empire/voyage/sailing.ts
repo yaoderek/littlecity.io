@@ -3,8 +3,10 @@
 //
 //   steer      −1 to 1 (A/D, a drag, the stick): she turns, quicker the faster she goes, never not at all,
 //              so a becalmed boat can still be pointed away from a shore
-//   sail       three settings, furled, half, full: speed = top × setting × (0.55 + 0.45 × how far downwind
-//              she points). No tacking rule, no capsizing
+//   sail       three settings, furled, half, full: speed = top × setting × (0.4 + 0.6 × how far downwind she
+//              points): running before the wind 1.8 columns a second, across it 1.3, into it 0.7. The wind is
+//              shown (a pennant, streaks on the water: ./boat.system.ts), so the course is a choice. No
+//              tacking rule, no capsizing
 //   way        she gathers way and loses it over a couple of seconds, not at once
 //   land       looked for ahead with her real hull: she slows as a shore nears and comes to rest a little
 //              off it, gently; nothing is ever hit hard. A dock (a block at the water's level) is a shore,
@@ -21,10 +23,10 @@ export const SAIL_SET: readonly number[] = [0, 0.5, 1];
 
 export const HELM = {
   /** Columns a second at full sail dead before the wind. A first voyage to the beacon is 80 to 130 columns. */
-  top: 1.5,
+  top: 1.8,
   /** Degrees a second at full way, and the least turn, when barely moving. */
   turn: 34,
-  minTurn: 12,
+  minTurn: 20,
   /** How quickly she gathers or loses way (1/s). */
   accel: 0.55,
   /** How hard she can lose way before a shore (columns/s²): she sees it in time to stop at this. */
@@ -76,12 +78,15 @@ export function turnFrom(from: number, to: number): number {
   return ((((to - from) % 360) + 540) % 360) - 180;
 }
 
-/** 0.55 into the wind … 1 dead before it. */
-export function windFactor(heading: number, wind: SeaWind): number {
+/** How far downwind she points: 0 dead into the wind, 0.5 across it, 1 dead before it. */
+export function downwindOf(heading: number, wind: SeaWind): number {
   const [dx, dz] = directionOf(heading);
   const len = Math.hypot(wind.dirX, wind.dirZ) || 1;
-  const downwind = (1 + (dx * wind.dirX + dz * wind.dirZ) / len) / 2;
-  return 0.55 + 0.45 * downwind;
+  return (1 + (dx * wind.dirX + dz * wind.dirZ) / len) / 2;
+}
+/** 0.4 into the wind … 1 dead before it. */
+export function windFactor(heading: number, wind: SeaWind): number {
+  return 0.4 + 0.6 * downwindOf(heading, wind);
 }
 
 /** The speed she makes for, by sail and wind (and the rough sea). */

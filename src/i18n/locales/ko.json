@@ -83,7 +83,6 @@
   "Push the stick up to set the sail": "스틱을 위로 밀어 돛을 펴세요",
   "W sets the sail, A and D steer": "W로 돛을 펴고, A와 D로 키를 돌려요",
   "The stick steers; push it up or down for more or less sail": "스틱으로 키를 돌려요. 위아래로 밀면 돛을 더 펴거나 접어요",
-  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A와 D로 키, W와 S로 돛. 스페이스: 키잡이의 눈",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "안개가 너무 짙어서 여기에는 지을 수 없어요. 먼저 가까이에 지으세요. 집마다 주변 땅을 밝혀 줘요.",
   "Get a roof up and a fire lit before dark": "어두워지기 전에 지붕을 올리고 불을 피우세요",
   "Settle twelve people, get a stall earning and raise the flag": "열두 명을 정착시키고, 노점으로 돈을 벌고, 깃발을 올리세요",
@@ -966,5 +965,7 @@
   "River town": "강변 마을",
   "Farming village": "농촌 마을",
   "Hill town": "언덕 마을",
-  "Garden town": "정원 마을"
+  "Garden town": "정원 마을",
+  "You have the helm": "이제 당신이 키를 잡았어요",
+  "A and D steer, W and S set the sail. Space: the view from the bow": "A와 D로 키, W와 S로 돛. 스페이스: 뱃머리에서 보기"
 }

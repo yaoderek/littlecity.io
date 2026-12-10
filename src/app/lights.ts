@@ -182,6 +182,8 @@ export interface LightsRun {
   readonly landMask: LightMask;
 }
 
+/** Voyage (Stage 2): ms from a beacon's relighting to its light going out over the shore (the lamp burning first). */
+export const RELIT_SPREAD_MS = 1300;
 /** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
 export const BOAT_LAMP = 4.5;
 
@@ -246,8 +248,9 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     field.setLights(lights);
   };
   for (const l of empire.lights()) addGreat(l);
-  // A beacon relit (from the boat's bubble or the find's card): its light joins the field as the lamp catches.
-  empire.on('relit', (p) => addGreat(p.light));
+  // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
+  // burning (the Finds owner's lamp: a spark, a flare, then settled), never before. Saved at once by the rules.
+  empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));
   const setBoat = (at: { x: number; z: number } | null): void => {
     if (!at && !boat) return;
     if (at && boat && Math.hypot(at.x - boat.x, at.z - boat.z) < 1) return;

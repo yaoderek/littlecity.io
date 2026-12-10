@@ -84,7 +84,6 @@
   "Push the stick up to set the sail": "Yelkeni açmak için kolu yukarı it",
   "W sets the sail, A and D steer": "W yelkeni açar, A ve D dümen kırar",
   "The stick steers; push it up or down for more or less sail": "Kol dümeni çevirir; daha çok ya da daha az yelken için yukarı ya da aşağı it",
-  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A ve D dümen, W ve S yelken. Boşluk: dümencinin gözü",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "Sis burada inşa etmek için fazla yoğun: önce daha yakına inşa et, her ev çevresindeki toprağı aydınlatır.",
   "Get a roof up and a fire lit before dark": "Hava kararmadan bir çatı kur ve bir ateş yak",
   "Settle twelve people, get a stall earning and raise the flag": "On iki kişiyi yerleştir, bir tezgâhı kazandır ve bayrağı göndere çek",
@@ -976,5 +975,7 @@
   "River town": "Nehir kasabası",
   "Farming village": "Çiftçi köyü",
   "Hill town": "Tepe kasabası",
-  "Garden town": "Bahçe kasabası"
+  "Garden town": "Bahçe kasabası",
+  "You have the helm": "Dümen sende",
+  "A and D steer, W and S set the sail. Space: the view from the bow": "A ve D dümen, W ve S yelken. Boşluk: pruvadan bakış"
 }

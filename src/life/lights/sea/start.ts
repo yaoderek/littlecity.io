@@ -30,7 +30,7 @@ import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import type { Find } from '@/world/big/finds';
-import { drawnBoat } from './boat.system';
+import { drawnBoat, torchAt } from './boat.system';
 import { useSea, type SeaShow, type WreckPose } from './show';
 import './sea.css';
 
@@ -130,8 +130,26 @@ export function startSea(host: SeaHost): Sea {
     aspect: () => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight),
     follow: (x: number, z: number) => view.setCamera({ target: [x, 0.5, z] }),
     brail: (on: boolean) => (show.brailed = on),
+    ground: (x: number, z: number) => (x >= 0 && z >= 0 && x < plan.size && z < plan.size ? (host.height[x + z * plan.size] ?? 0) : 0),
+    find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
     touch,
   };
+  // The view eased to a point and zoom (the repair, the relight), over `seconds`: never a jump.
+  let glide: { from: { x: number; z: number; zoom: number }; to: { x: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
+  const easeView = (x: number, z: number, zoom: number, seconds: number): void => {
+    const c = view.getCamera();
+    glide = { from: { x: c.target[0], z: c.target[2], zoom: c.zoom }, to: { x, z, zoom }, t: 0, seconds };
+  };
+  const stepView = (dt: number): void => {
+    if (!glide || host.jobs.frame.active !== null) return;
+    glide.t = Math.min(1, glide.t + dt / glide.seconds);
+    const k = glide.t * glide.t * (3 - 2 * glide.t);
+    const g = glide;
+    view.setCamera({ target: [g.from.x + (g.to.x - g.from.x) * k, 0.5, g.from.z + (g.to.z - g.from.z) * k], zoom: g.from.zoom + (g.to.zoom - g.from.zoom) * k });
+    if (glide.t >= 1) glide = null;
+  };
+  /** Columns a screen's height shows at zoom 1 (the 48-column island). */
+  const pxPerColumn = (zoom: number): number => (view.canvas.clientHeight / 48) * zoom;
   const takeHelm = (): boolean => host.jobs.frame.start('helm', helmTarget);
 
   // ── the layer: bubbles and names ──
@@ -160,7 +178,13 @@ export function startSea(host: SeaHost): Sea {
     b.classList.add('lc-sea-no');
   };
   const repairB = bubble('sea-repair', HAMMER_SVG, (b) => {
-    if (empire.repairBoat()) return;
+    if (empire.repairBoat()) {
+      // The repair is watched: the view comes to the wreck if it is small or off the middle.
+      const w = host.wreck;
+      const c = view.getCamera();
+      if (w && (pxPerColumn(c.zoom) * 3.2 < 120 || Math.hypot(c.target[0] - w.x, c.target[2] - w.z) > 6)) easeView(w.x, w.z, Math.max(c.zoom, 120 / 3.2 / (view.canvas.clientHeight / 48)), 0.6);
+      return;
+    }
     no(b);
     host.tell(t('Repairing the boat takes {n} blocks', { n: empire.boat.cost }));
   });
@@ -169,11 +193,24 @@ export function startSea(host: SeaHost): Sea {
   wheelB.el.setAttribute('aria-label', t('Take the helm'));
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
     const why = voyage.relight();
-    if (why === null) return;
+    if (why === null) {
+      // Boat and lamp held in view together, about 500 pixels apart.
+      const r = voyage.relighting;
+      if (r) {
+        const d = Math.max(4, Math.hypot(r.lamp.x - voyage.boat.x, r.lamp.z - voyage.boat.z));
+        easeView((r.lamp.x + voyage.boat.x) / 2, (r.lamp.z + voyage.boat.z) / 2, Math.max(1, Math.min(4, 500 / d / (view.canvas.clientHeight / 48))), 0.8);
+      }
+      return;
+    }
     no(b);
     if (why === 'gold') host.tell(t('Relighting the beacon takes {gold} gold', { gold: empire.beaconPrice }));
     else if (why === 'moving') host.tell(t('Let her lie still first'));
   });
+  // The relighting settler's lantern: a warm point that never shrinks under 10 pixels, so he is followed.
+  const torch = document.createElement('div');
+  torch.className = 'lc-sea-torch';
+  torch.hidden = true;
+  layer.appendChild(torch);
   const fill = (b: Bubble, text: string | null): void => {
     const k = `${b.key}|${text ?? ''}`;
     if (b.el.dataset.k === k) return;
@@ -237,6 +274,7 @@ export function startSea(host: SeaHost): Sea {
       }
       const b = voyage.boat;
       voyage.step(dt, host.wind(b.x, b.z));
+      stepView(dt);
       since += dt;
       if (since > 2 && (Math.hypot(b.x - savedAt.x, b.z - savedAt.z) > 1 || Math.abs(b.heading - savedAt.h) > 10)) {
         since = 0;
@@ -256,6 +294,12 @@ export function startSea(host: SeaHost): Sea {
       place(wheelB, top, !away && lying && !relight);
       fill(relightB, t('Relight · {gold} gold', { gold: empire.beaconPrice }));
       place(relightB, top, !away && lying && relight);
+      const tp = torchAt(view.stage);
+      if (tp && host.jobs.frame.active === null && !view.getEyeCamera()) {
+        const [x, y] = view.worldToScreen([tp.x, tp.y, tp.z]);
+        torch.hidden = false;
+        torch.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      } else torch.hidden = true;
       // The boat's lamp where she lies.
       host.setBoat(voyage.repaired ? { x: b.x, z: b.z } : null);
     },

@@ -84,7 +84,6 @@
   "Push the stick up to set the sail": "Empuja la palanca hacia arriba para izar la vela",
   "W sets the sail, A and D steer": "W iza la vela, A y D giran",
   "The stick steers; push it up or down for more or less sail": "La palanca gira; empújala arriba o abajo para más o menos vela",
-  "A and D steer, W and S set the sail. Space: the helm’s own eyes": "A y D giran, W y S ajustan la vela. Espacio: los ojos del timonel",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "La niebla es demasiado espesa para construir aquí: construye antes más cerca, cada casa ilumina la tierra a su alrededor.",
   "Get a roof up and a fire lit before dark": "Levanta un tejado y enciende un fuego antes de que oscurezca",
   "Settle twelve people, get a stall earning and raise the flag": "Asienta a doce personas, haz que un puesto dé dinero e iza la Bandera",
@@ -981,5 +980,7 @@
   "River town": "Pueblo de río",
   "Farming village": "Aldea de granjas",
   "Hill town": "Pueblo de colina",
-  "Garden town": "Pueblo de jardines"
+  "Garden town": "Pueblo de jardines",
+  "You have the helm": "Tienes el timón",
+  "A and D steer, W and S set the sail. Space: the view from the bow": "A y D giran, W y S ajustan la vela. Espacio: la vista desde la proa"
 }
