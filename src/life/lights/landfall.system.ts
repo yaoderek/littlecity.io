@@ -183,6 +183,7 @@ interface State {
   untap: () => void;
   /** Round A, the first night: the spars on the sand, what washed in, what was set down by the fire, the far light, the cat. */
   spars: Spar[];
+  sparsLaid: boolean;
   washed: Washed[];
   kept: InstanceHandle[];
   far: { x: number; y: number; z: number; t: number; h: InstanceHandle | null } | null;
@@ -250,15 +251,7 @@ function setUp(st: State, e: TownEmpire): void {
     }
     return;
   }
-  // Round A: the wreck's spars on the sand, for the first night's fire (as many as the rules still count).
-  const sparsLeft = Math.max(0, Math.floor((e as FireEmpire).spars ?? 0));
-  if (sparsLeft > 0) {
-    const spots = sparSpots(st.beach.wreck, st.beach.fire, (x, z) => isLand(shape, x, z));
-    spots.slice(0, sparsLeft).forEach((p, i) => {
-      const at = { x: p.x, y: groundY(shape, p.x, p.z), z: p.z };
-      st.spars.push({ at, yaw: p.yaw, look: i, h: st.stage.spawnMesh(sparMesh(i), place(at.x, at.y, at.z, p.yaw, 1, 1, 1, M)), taken: false });
-    });
-  }
+  layOutSpars(st);
   st.want = Math.min(PILE, Math.max(0, Math.floor(e.blocks)));
   st.pile = st.beach.pile.map((p, i) => (i < st.want ? st.stage.spawnMesh(restingMesh(p.load), place(p.at.x, p.at.y, p.at.z, p.yaw, 1, 1, 1, M)) : null));
   const n = Math.min(capFor(5, 4, 3), Math.max(3, Math.round(e.people || 4)));
@@ -578,6 +571,7 @@ function clear(st: State): void {
   st.level = 0;
   for (const sp of st.spars) sp.h?.release();
   st.spars = [];
+  st.sparsLaid = false;
   for (const w of st.washed) w.h.release();
   st.washed = [];
   for (const h of st.kept) h.release();
@@ -604,6 +598,20 @@ function tapTargets(st: State): TapTarget[] {
 }
 
 // ── Round A: Keep the fire in (the first night) ─────────────────────────
+
+/** The wreck's spars on the sand for the first night's fire, as many as the rules count (once, in chapter 1). */
+function layOutSpars(st: State): void {
+  const e = st.empire as FireEmpire | null, shape = st.shape;
+  if (st.sparsLaid || !e || !shape || !st.beach || e.chapter > 1) return;
+  const left = Math.max(0, Math.floor(e.spars ?? 0));
+  if (left === 0) return;
+  st.sparsLaid = true;
+  const spots = sparSpots(st.beach.wreck, st.beach.fire, (x, z) => isLand(shape, x, z));
+  spots.slice(0, left).forEach((p, i) => {
+    const at = { x: p.x, y: groundY(shape, p.x, p.z), z: p.z };
+    st.spars.push({ at, yaw: p.yaw, look: i, h: st.stage.spawnMesh(sparMesh(i), place(at.x, at.y, at.z, p.yaw, 1, 1, 1, M)), taken: false });
+  });
+}
 
 /** Where a settler stands to throw something on the fire: beside it, on his own side. */
 function throwSpot(st: State, s: Settler): P2 {
@@ -750,6 +758,8 @@ function shipsCat(st: State): void {
 /** The night's things, once a frame: spars the rules no longer count put away, things washing in, the far light, the cat. */
 function drawNight(st: State, dt: number): void {
   const e = st.empire as FireEmpire | null;
+  // (Laid as soon as the rules count them: a rules version that gives them at nightfall still has them drawn.)
+  if (!st.sparsLaid) layOutSpars(st);
   // As many spars on the sand as the rules count (a spar thrown on some other way is gone from the sand).
   const count = Math.max(0, Math.floor(e?.spars ?? 0));
   let lying = st.spars.filter((sp) => sp.h && !sp.taken).length;
@@ -854,7 +864,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], washed: [], kept: [], far: null, cat: null, offEmpire: () => {} };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, washed: [], kept: [], far: null, cat: null, offEmpire: () => {} };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();

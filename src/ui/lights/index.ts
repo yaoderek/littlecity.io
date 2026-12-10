@@ -139,11 +139,16 @@ export function createLightsUi(o: {
       dirty = true;
       if (b.n > 0) lightsTray.bump();
     }),
-    empire().on('earned', () => count.bump(true)),
+    // Steady income only ticks the number (Derek 2026-12-09); the coin bumps for one-time pay alone.
+    empire().on('discovered', (d) => d.gold > 0 && count.bump(true)),
+    empire().on('traded', () => count.bump(true)),
     // Round A (Keep the fire in): the first night's fire never fell to embers.
     empire().on('fireHeld', (p) => count.line(t({ one: 'The fire held through the night: +{n} block', other: 'The fire held through the night: +{n} blocks' }, { n: p.blocks }))),
     empire().on('away', (a) => {
-      if (a.gold > 0) count.line(t('While you were away: {gold} gold came in', { gold: goldText(a.gold) }));
+      if (a.gold > 0) {
+        count.line(t('While you were away: {gold} gold came in', { gold: goldText(a.gold) }));
+        count.bump(true);
+      }
     }),
   );
 

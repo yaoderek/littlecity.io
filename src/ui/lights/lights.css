@@ -5,6 +5,7 @@
 .lc-lights .lc-stats { display: none; }
 .lc-lights .lc-corner-right > :is([data-ui='time'], [data-ui='season'], [data-ui='weather'], [data-ui='sky']) { display: none; }
 
+/* (Coins: 0.71 of their first size, Derek 2026-12-09: "slightly too big, like 1.4x".) */
 /* ── the count: where the population number is (src/ui/stats/stats.css) ── */
 .lc-lights-hud {
   position: absolute;
@@ -26,7 +27,7 @@
   pointer-events: auto;
 }
 .lc-lights-count[hidden], .lc-lights-goal[hidden] { display: none; }
-.lc-lights-count .lc-stat-glyph .lc-coin { width: 22px; height: 22px; }
+.lc-lights-count .lc-stat-glyph .lc-coin { width: 16px; height: 16px; }
 .lc-gold, .lc-town, .lc-lights-goal {
   appearance: none;
   -webkit-appearance: none;
@@ -205,7 +206,7 @@
   white-space: nowrap;
   pointer-events: none;
 }
-.lc-price .lc-coin { width: 12px; height: 12px; flex: none; }
+.lc-price .lc-coin { width: 9px; height: 9px; flex: none; }
 .lc-item.lc-price-short > .lc-btn-icon { opacity: 0.42; }
 .lc-item.lc-price-short > .lc-price { color: var(--lc-refuse); }
 .lc-item.lc-price-short > .lc-price .lc-coin { opacity: 0.6; }
@@ -236,7 +237,7 @@
 }
 .lc-blocks-tag .lc-buy[aria-disabled='true'] { opacity: 0.5; }
 .lc-buy-cost { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.lc-buy-cost .lc-coin { width: 14px; height: 14px; }
+.lc-buy-cost .lc-coin { width: 10px; height: 10px; }
 @media (pointer: coarse) {
   .lc-blocks-tag .lc-buy { min-height: 44px; }
 }
@@ -356,7 +357,8 @@
   position: absolute;
   inset: -8px -6px;
 }
-.lc-fire-pill .lc-coin, .lc-fire-pill .lc-fire-block { width: 12px; height: 12px; flex: none; }
+.lc-fire-pill .lc-coin { width: 9px; height: 9px; flex: none; }
+.lc-fire-pill .lc-fire-block { width: 12px; height: 12px; flex: none; }
 .lc-fire-pill.lc-price-short { color: var(--lc-refuse); }
 .lc-fire-pill.lc-price-short .lc-coin { opacity: 0.6; }
 .lc-fire-pill:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
