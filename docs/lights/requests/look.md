@@ -1,5 +1,27 @@
 # Look — running note
 
+## Explored ground and the grey, cloudy mist (branch `lights/1-map`, 2026-12-09, after the Stage 3 join)
+
+Commits `b7327b6c` "Look: explored land and sea show through" and `61fce637` "Look: true grey mist, banks of
+cloud". Pictures in `.context/map2/`: explore-before/ (trunk), explore-after/ (the veil), grey-a/ (the grey and
+the banks); `explore.mjs` there (seed 7, chapter 3: two houses at the fire's edge, the boat ~55 columns out of the
+cove, 3D, map, helm, day/dusk/night, frame times).
+
+- Three states: clear (full colour), explored (`g`, the field's seen) under a veil of `VEIL_DAY` 0.27 /
+  `VEIL_NIGHT` 0.40 of the mist with colours muted 30%, unexplored the whole mist (`MIST_GLSL mistCover`, JS
+  `mistCoverOf`). A seen-only mask change is patched where it changed (`seenPatch`, `maskChange`) and eased in over
+  `SEEN_EASE` 0.5 s with texture update ranges (index `stepMistEase`); other changes go through the Stage 3
+  `mistFieldPatch`.
+- The mist's grey is neutral (`mistGrey`: lightness of the graded mist × 0.95, half at night, billows ±8%, the
+  bank lit from above: underside −6%, top +5%; `gMistGlint` +7% along a spreading front). The warm rim is night
+  only (firelight, 0.32). The border: `mistRound` (the far SDF averaged over a hexagon `EDGE_ROUND` 1.1), the mist
+  on from `EDGE_IN` −0.75 to `EDGE_OUT` 0.95, `mistBillow` lobes ±`EDGE_WOBBLE` 0.22; tests hold the half-way
+  within 0.75 of a column of the clear cells. The near-exact `mistNear` (texelFetch) is gone. `SEEN_SOFT` is 2.
+- Numbers: 16.7 ms median at the landing and at the helm, before and after (p95 17.4–17.9). nav-check --only map
+  7 of 7. Free build 25 `everything*` pictures byte-identical.
+- Not done: the cloud "parting ahead of her" is the 0.5 s ease of newly seen ground plus her lamp's pool, no more;
+  the night rim still reads as a soft warm halo round the whole territory.
+
 ## art-2 fix pass on the map, and the border (branch `lights/1-map`, 2026-12-09)
 
 Pictures in `.context/map2/` (before/, after/, a1/ (helm by day, tap card), border-before/, border-after/,
