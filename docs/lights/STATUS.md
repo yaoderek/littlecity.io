@@ -21,3 +21,14 @@ worktree); `:5199` the old stitched build (retired).
 
 Gate 0 needs: the three owners' rows done, joined on `lights/main`; the art
 director's scores on the mist, the sea, the map and the light's edge; then Derek.
+
+**Joined (2026-12-09, 17:15)** on `lights/main` (worktree `wt-lights`): `empire/oneworld` (with `lights/0-light`) + `empire/calm`, no conflicts. Typecheck clean; 138 tests pass (light, the big world, districts, app, translations); a smoke run of `/?empire=new&seed=7` shows the landing lit in the mist, no page errors.
+
+| Owner | State | Notes |
+|---|---|---|
+| Light | done | 28 tests; full mask 1.5 ms, an edit 0.03 ms |
+| Engine | done except the boat (left to Stage 2) | an edit 16 ms in the page on a full 256 world; Free build's digest identical; open: a 100 ms frame when an edit's decoration lands, memory about 1 GB, 3 s load |
+| Look | mist and flat map in; still to report | flicker check on the one world, nav and fly checks retargeted, frame times |
+| Art director | scoring | report to `docs/lights/art-0.md` |
+
+**Derek pinged for Gate 0** with the preview on `:5198` (`/?empire=new&seed=7`).
