@@ -203,7 +203,8 @@ function stepSmoke(st: State, show: TownsShow, dt: number, signals: Signals): vo
       p.h.setMatrix(st.m);
       // In softly as it leaves the roofs, out slowly as it spreads.
       const op = easeOut(clamp01(a / 0.1)) * (1 - easeIn(clamp01((a - 0.35) / 0.65)));
-      p.h.setParams(SMOKE_THICK * op, p.seed);
+      // (Param c −1: told of over the mist, not gone into it: src/render/shaders/surface.ts.)
+      p.h.setParams(SMOKE_THICK * op, p.seed, -1);
     }
     if (!s.feeding && live === 0) {
       for (const p of s.puffs) p.h.release();
