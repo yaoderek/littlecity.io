@@ -21,6 +21,6 @@ export function returnShower(by: readonly { at: CellKey; gold: number }[], over:
     const n = Math.max(1, Math.min(left - (list.length - 1 - i), Math.round((q.gold / total) * coins)));
     left -= n;
     // The biggest earners' coins are drawn a little bigger.
-    return { at: q.at, start: i * gap, n: Math.max(1, n), big: 1 + 0.4 * Math.sqrt(q.gold / list[0]!.gold) };
+    return { at: q.at, start: i * gap, n: Math.max(1, n), big: 1 + 0.15 * Math.sqrt(q.gold / list[0]!.gold) };
   });
 }

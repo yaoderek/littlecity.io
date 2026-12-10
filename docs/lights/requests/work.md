@@ -1,0 +1,54 @@
+# Work: running note (Round A, branch `lights/a-work`)
+
+**Done** (tests in `src/life/lights/work/`, `ripe.test.ts`, `gold.test.ts`; 70 in `src/life/lights`):
+
+1. **Shut means shut** (`work/shut.ts`, `work/shut.system.ts`): a producer with `worker === null` (or, for an
+   old fake, `!staffed`; never a route, rock fisher or quay) shows its shutters closed (its own windows; mood
+   leaves them alone), a stall has a canvas sheet tied over its counter, a windmill's sails run down and stand
+   still, and a "Hands wanted" board stands by its door (a field's, orchard's or pier's at its corner).
+   Nobody works there: the crowd sends no job worker (`crowd.ts` workGoal) and the board offers no work or
+   trade plan at or beside it (`board.ts` host.next). When `worker` turns from null to a door, she walks from
+   that door to the board, takes it up (as a plank), the shutters swing open, the sheet rolls back, she goes
+   in at its door. A place losing its worker while watched shuts again (board popped up with a puff).
+2. **Bubbles in four sizes** (`ripe.system.ts`): `Ripe.size` 0–3 drawn ×1, 1.22, 1.42, 1.62, a gold rim
+   from heavy, gold seeds turning slowly round a bursting one; a change swells over a second (never a jump).
+   `Gathering.crew` hands (cap 4 / 3 phone / 1 rough); a crew of 3 or 4 carries a wheat or paddock harvest in
+   a handcart (`cart-2`, `cart-3`).
+3. **Coins**: per Derek (2026-12-09) proposal 14 and the market's double coins are **cancelled**. Steady
+   income raises no coin; one-time pay does; every coin is 1/1.4 of its old size (`gold.system.ts`,
+   `COIN_SIZE`, `steady()`).
+4. **Apprentices** (`work/apprentice.ts`, `work/apprentice.system.ts`): on `taught` (and from
+   `apprentices()` at load) the woodcutter sets off in time to be chopping at the nearest standing tree to her
+   home when her `blocks`/`woodcutter` comes; the Blocks card flies from the tree, a puff of leaves, she
+   carries the timber to a log pile by the landing's fire (grows to six) and goes home. The rock fisher
+   fishes beside the landing's own fisher and every 40 s carries her catch to the stall her link feeds (else
+   the nearest within 40 steps). The gatherer walks to the nearest plump-or-bigger bubble within 12 columns of
+   home and picks it (`pickRipe` → `gather(key, 'auto')`), carrying the basket home.
+5. **Big days** (`work/bigdays.system.ts`, seams in the chains): with Empire's clock set, the market is open
+   only while a `market` big day is on, the band plays while a `show` is, and a wedding or harvest supper
+   (any season) starts once on its `bigDay` event. Free build keeps every scene's own clock.
+6. **The return** (mend 10, `work/coins.ts` `returnShower`): each roof gives up its coins in turn over five
+   seconds, biggest first, at the smaller coin size.
+
+**Seams in base files** (all no-ops unless Empire sets them, through `src/life/lights/work/hooks.ts`):
+`src/life/town/board.ts` (host.next skips a shut plan), `src/life/people/crowd.ts` (workGoal),
+`src/life/wind/sails.behaviour.ts` (a still mill's target speed 0), `src/life/town/chains/market-day.ts`,
+`wedding.ts`, `places.ts` (show), `supper.ts`.
+
+**For the join (orchestrator)**
+- The interface should write `t('Hands wanted')` over each board from `wantedOn(stage)`
+  (`work/shut.system.ts`), close in only. The line is translated in all nine languages.
+- Rules: `earned` needs `why` (`'rate'` for steady income). Until then any `earned` at a producer's coin
+  place is taken as steady, which also hides the coin of a barn's auto-gather and the gatherer's pick.
+- Rules: the gatherer's pick is the town's call (`gather(key, 'auto')` when she reaches it); the rules should
+  not also gather her bubbles by themselves.
+- Rules: `bigDays()`, `apprentices()`, `stumps()` are stubs on `lights/3-rules` at 2b95ee87; the town reads
+  them as they come.
+
+**Not done / known**
+- No one-time flourish when a market day starts (Derek: allowed, "small"); the traders walking in with crates
+  are the start, not handcarts.
+- The woodcutter shows the chop with the `hammer` pose (there is no axe load) and does not draw the fall;
+  the stump is the Jobs owner's drawing.
+- Supper and wedding take their own length; only market and show follow `lasts`.
+- Pictures: `.context/work/shots/` (look script `.context/work/look-work.mjs`), not committed.

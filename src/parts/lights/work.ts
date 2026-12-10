@@ -54,7 +54,8 @@ export function wantedBoardMesh(): MeshData {
     const { hw, hh, cy } = WANTED;
     // The stake, and the board on it.
     b.setInk('stake').setColor(RAMPS.wood[3]!).setPattern(PATTERN.planks);
-    b.box([-0.018, 0, -0.018], [0.018, cy + hh * 0.6, 0.018]);
+    // It stops under the board (the board is nailed to its top), so it never crosses the picture from behind.
+    b.box([-0.018, 0, 0.012], [0.018, cy - hh, 0.048]);
     b.setInk('board').setColor(RAMPS.wood[5]!).setPattern(PATTERN.planks);
     b.box([-hw - 0.012, cy - hh - 0.012, 0.02], [hw + 0.012, cy + hh + 0.012, 0.04]);
     b.setPattern(PATTERN.none);
