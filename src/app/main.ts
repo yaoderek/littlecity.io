@@ -1136,6 +1136,10 @@ window.__lc = {
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,
   /** Empire on the one world (src/app/lights.ts): the Empire's rules being played; null elsewhere. */
+  /** Dev: the light field (what is clear, what is explored). */
+  get field() {
+    return lightsRun?.field ?? null;
+  },
   get lights() {
     return lightsRun?.empire ?? null;
   },
