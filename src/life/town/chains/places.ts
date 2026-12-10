@@ -27,6 +27,7 @@ import { canWork, homeCell, keepHand, reaches, standAt } from '../hands';
 import { harvestTime } from './harvest';
 import { converse, type Picture, type Want } from '../talk';
 import { fillBasket } from './apples';
+import { bigDaysOf } from '../../lights/work/hooks'; // Lights, Round A: big days on the rules' clock (Free build never sets it)
 
 /** A cycle in life time: where in it we are (0 ≤ t < len) and which one it is. */
 function cycle(now: number, len: number, offset: number): { t: number; n: number } {
@@ -180,6 +181,9 @@ export function showChain(): ShowChain {
   const showOn = (board: Board, id: number): { on: boolean; left: number } => {
     const at = struck.get(id);
     if (at !== undefined && board.now - at < PLACES.show) return { on: true, left: PLACES.show - (board.now - at) };
+    // Lights: in Empire the band plays while the rules' show is on (null in Free build).
+    const days = bigDaysOf(board.crowd);
+    if (days) return { on: days.on('show'), left: days.left('show') };
     const { t } = cycle(board.now, PLACES.showCycle, id * 13.1);
     return { on: t < PLACES.show, left: PLACES.show - t };
   };
