@@ -94,3 +94,5 @@ much like day; the first boat brings one settler and the next comes only once a 
 design); the jobs and away earnings were not played in the smoke run; any throw inside the Empire's `see()`
 or `tick()` still stops the frame loop (no guard in the shell); the key hints at the bottom left lose their
 words at night.
+
+**Derek pinged for Gate 1 (2026-12-09, about 18:40)** on `:5198` (`/?empire=new&seed=7`), trunk at 5bbe264a (a guard added so a fault inside the rules can never stop the game). The art director is scoring Stage 1 in parallel (`docs/lights/art-1.md`). Known before he plays: the opening's wreck and settlers are small; dusk reads like day; fishing and felling, away earnings, the flag ceremony and a discovery's name were not seen in the join's smoke run; no sound has been heard by any agent.
