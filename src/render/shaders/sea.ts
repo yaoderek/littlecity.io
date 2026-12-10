@@ -85,7 +85,7 @@ uniform float uChart;     // 0 the sea, to 1 the chart over it
 uniform sampler2D tChart; // the chart (sRGB): the whole sea and a margin round it (sea/chart.ts CHART_MARGIN)
 uniform sampler2D tNames; // the chart's names: r, g the near names' ink and halo; b, a the far names'
 uniform float uFar;       // 0 the near names, to 1 the far ones (the view drawn right back)
-uniform sampler2D tInked; // the known sea, with a ragged edge (sea/chart.ts inkedMask): 1 inked, 0 mist
+uniform sampler2D tInked; // the mist on the water (sea/chart.ts mistField): 1 over the inked regions, falling to 0 past them
 uniform vec3 uMist;       // the mist's colour (linear): the paper's
 in float vFront;
 uniform vec4 uReveal;
@@ -197,32 +197,18 @@ vec3 seaWater(vec3 n, int pat, inout float pen){
   float ring1 = band(sd - 0.1 - 0.035 * sin(uTime * 1.1), rw);
   float ring2 = band(sd - 0.34 - 0.06 * sin(uTime * 1.1 + 1.4), 0.014) * step(0.42, n2p(wxz * 2.5 + uTime * 0.2, 600.0)) * fade(0.12) * (1.0 - inRiver);
   c = mix(c, uFoam, clamp(ring1 * 0.95 + ring2 * 0.7, 0.0, 1.0));
-  // The traders' lanes: a dashed pencil line down the middle of each channel, seen from the builder's view.
-#ifndef PERSP
-  {
-    float lane = 1.0 - smoothstep(0.0, max(0.05, 0.9 / PX), dch);
-    float dash = step(0.6, fract((rd.x < rd.y ? wxz.y : wxz.x) / 3.0));
-    pen = max(pen, lane * dash * 0.16 * fade(0.6) * (1.0 - inRiver));
-  }
-#endif
+  // (No pencilled lane down the channels: it ran exactly where two regions meet, a line ruled across
+  // the sea at every region's edge.)
   if (uSeasonOn > 0.5) c = seasonWater(c, sd, riv, pat == 11 && vW.y > uSeaY + 0.05, pen);
   // (Nothing stands in a channel; there each region's grounding picture runs out at its own edge, and
   // the two would draw a band where they meet.)
   c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd) * smoothstep(1.5, 2.6, dch));
-  // Regions not inked lie under a bank of sea mist standing on the water: thin at its near edge (the
-  // water still reads under it), thickening as it goes, in slow drifting banks, its edge clouded in pencil.
+  // Regions not inked lie under the sea's mist: one soft, still gradient from the water to the paper,
+  // thin at its near edge and thickening as it goes. Nothing in it moves and it has no edge: no drifting
+  // banks, no pencilled outline (both read as restless clutter on a calm sea).
   {
-    float unknown = 1.0 - texture(tInked, (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0).r;
-    float drift = n2(SEA_ROT_A * sea * 0.03 + vec2(uTime * 0.012, 0.0)) * 0.6 + n2(SEA_ROT_B * sea * 0.09 - vec2(0.0, uTime * 0.02)) * 0.4;
-    float dens = smoothstep(0.08, 1.0, unknown + (drift - 0.5) * 0.35);
-    c = mix(c, uMist * vec3(0.96, 0.975, 1.0), clamp(dens * (0.62 + 0.3 * drift), 0.0, 0.88));
-    // The cloud's edge: a pencilled line of bumps where the mist begins.
-    float bumps = 0.05 * abs(sin(dot(sea, vec2(0.21, 0.13)) + 2.0 * n2(sea * 0.05))) + 0.04 * abs(sin(dot(sea, vec2(-0.11, 0.27))));
-    float e = unknown + (drift - 0.5) * 0.18 - bumps;
-    float fwE = max(fwidth(e), 1e-4);
-#ifndef PERSP
-    pen = max(pen, (1.0 - smoothstep(0.6, 1.6, abs(e - 0.2) / fwE)) * 0.4 * (0.55 + 0.45 * n2(sea * 0.4)) * (1.0 - seaChartOn()));
-#endif
+    float dens = 1.0 - texture(tInked, (sea + ${CHART_MARGIN}.0) / ${CHART_COLS}.0).r;
+    c = mix(c, uMist * vec3(0.96, 0.975, 1.0), dens * 0.92);
   }
   // The water running out over the paper as the sea first opens: a dark wet line at its front, a
   // ruffle of foam just behind it.

@@ -2,14 +2,14 @@ import { describe, expect, test } from 'vitest';
 import { findDuplicateFaces, validateMesh } from '@/gen/checks';
 import { generateTerrain } from '@/terrain/terrain';
 import { massesMesh, trianglesOf } from './masses';
-import { barrelMesh, bottleMesh, chartMarkMesh, coilMesh, crateMesh, fogMesh, gullMesh, rockMesh, sackMesh, serpentHeadMesh, shoalMesh, spoutMesh, wakeMesh, whaleMesh } from './models';
+import { chartMarkMesh, wakeMesh } from './models';
 import { planeMesh } from './plane';
 import { quarters } from './region';
 import { allChunks } from '@/core/grid';
 
 describe('the sea view: meshes', () => {
-  test('the floating things are sound meshes in their budgets', () => {
-    const all = { crate: crateMesh(), barrel: barrelMesh(), bottle: bottleMesh(), sack: sackMesh(), rock: rockMesh(), shoal: shoalMesh(), gull: gullMesh(), fog: fogMesh(), whale: whaleMesh(), spout: spoutMesh(), coil: coilMesh(), head: serpentHeadMesh(), wake: wakeMesh(0.6), mark: chartMarkMesh(true) };
+  test('the wake and the chart mark are sound meshes in their budgets', () => {
+    const all = { wake: wakeMesh(0.6), mark: chartMarkMesh(true) };
     for (const [name, m] of Object.entries(all)) {
       expect(validateMesh(m), name).toEqual([]);
       expect(findDuplicateFaces(m), name).toBe(0);

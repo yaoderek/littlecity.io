@@ -57,6 +57,38 @@ function noise(seed: number, x: number, y: number, f: number): number {
   return top + (bot - top) * s(fy);
 }
 
+/** Columns over which the mist on the water thickens from the edge of the known sea to the paper. */
+export const MIST_DEPTH = 40;
+
+/**
+ * The mist on the water in the 3D view, MASK_TEXELS a side over the chart: 1 over every inked region
+ * (exactly: nothing of an island the player knows is ever under mist, half drawn), falling to 0 outside
+ * them over about MIST_DEPTH columns, how far wandering a little so it is no square. The regions not
+ * inked are not drawn at all; this is the one soft, still gradient that stands for them.
+ */
+export function mistField(inked: (id: RegionId) => boolean, seed = 0x5ea): Float32Array {
+  const n = MASK_TEXELS, cols = CHART_COLS / n;
+  const squares: [number, number][] = [];
+  for (let gz = 0; gz < SEA_REGIONS; gz++) for (let gx = 0; gx < SEA_REGIONS; gx++) if (inked(gx + gz * SEA_REGIONS)) squares.push([gx * REGION, gz * REGION]);
+  const out = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const sx = (i + 0.5) * cols - CHART_MARGIN, sz = (j + 0.5) * cols - CHART_MARGIN;
+      let d = Infinity;
+      for (const [x0, z0] of squares) {
+        const dx = Math.max(x0 - sx, 0, sx - (x0 + REGION)), dz = Math.max(z0 - sz, 0, sz - (z0 + REGION));
+        d = Math.min(d, Math.hypot(dx, dz));
+      }
+      // (A texel's middle is half a texel in from what it stands for: the edge itself is known.)
+      d = Math.max(0, d - cols * 0.75);
+      const reach = MIST_DEPTH * (0.75 + 0.5 * noise(seed, sx, sz, 1 / 70));
+      const e = Math.min(1, d / reach);
+      out[j * n + i] = 1 - e * e * (3 - 2 * e);
+    }
+  }
+  return out;
+}
+
 /**
  * The known sea, soft: 1 over inked regions, 0 over the rest, with an edge that wanders a region's
  * width in and out (two octaves of noise against a blurred square-by-square map), MASK_TEXELS a side

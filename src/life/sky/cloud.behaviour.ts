@@ -7,9 +7,13 @@
 // upwind. The actor is the first lobe; it spawns the rest.
 //
 // All travel, all smooth: a cloud has no poses.
+//
+// Not in Empire: there the paper round the map is the open sea, and clouds drifting low over the water
+// read as clutter on it (Derek, 2026-12-09: "the clouds are flickering"). They are not shown there.
 
 import { SIZE_X, SIZE_Z } from '@/core/grid';
 import { compose, scaling, translation, type Mat4 } from '@/core/mat4';
+import { empireOf } from '@/empire/stage';
 import { defineBehaviour, type InstanceHandle } from '../api';
 import { CLOUDS } from '@/rules/life/L31.sky.rule';
 
@@ -33,6 +37,8 @@ interface State {
   radius: number;
   n: number;
   m: Mat4;
+  /** Hidden in Empire. */
+  hidden?: boolean;
 }
 
 export default defineBehaviour({
@@ -53,6 +59,15 @@ export default defineBehaviour({
     return { lobes, x: SIZE_X / 2 + along, z: SIZE_Z / 2 + across, y: 9 + 3 * ctx.rand('y'), radius: long * 1.15, n: 0, m: new Array<number>(16).fill(0) };
   },
   update(state, dt, signals, ctx) {
+    if (empireOf(ctx.stage)) {
+      if (!state.hidden) for (const l of state.lobes) l.handle.setVisible(false);
+      state.hidden = true;
+      return;
+    }
+    if (state.hidden) {
+      state.hidden = false;
+      for (const l of state.lobes) l.handle.setVisible(true);
+    }
     const wind = signals.wind(state.x, state.z);
     const v = (DRIFT + DRIFT_WIND * wind.strength) * dt;
     state.x += wind.dirX * v;

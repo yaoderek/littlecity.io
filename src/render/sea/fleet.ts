@@ -1,6 +1,7 @@
-// What sails and floats on the open sea (design 8.3, 9.5): the player's skiff, cog and galleon, the
-// traders and the raiders' longship, at sea positions, with wakes and lanterns; and the floating
-// things. The ships are the game's own parts (src/parts/actors/ships, boats, src/parts/raid): hull,
+// What sails on the open sea (design 8.3, 9.5): the player's skiff, cog and galleon, the traders and
+// the raiders' longship, at sea positions, with wakes and lanterns. Nothing else is drawn on the water:
+// the floating things (crates, barrels, rocks, fog banks, gulls, whales, serpents) are gone, and a list
+// of them handed over is ignored, so the sea stays calm and clean. The ships are the game's own parts (src/parts/actors/ships, boats, src/parts/raid): hull,
 // sails and yards as the harbour draws them. Each piece has a slot, so the fleet moves them every
 // frame without touching a vertex; they ride the swell a little.
 //
@@ -10,7 +11,7 @@
 import type * as THREE from 'three';
 import { SEA_Y } from '@/core/grid';
 import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Mat4, type Mat4Like } from '@/core/mat4';
-import type { Floating, Vessel } from '@/empire/api';
+import type { Vessel } from '@/empire/api';
 import type { MeshData } from '@/gen/mesh';
 import type { Actor } from '@/resolve/plan';
 import { sailboatRig } from '@/parts/actors/boats/rig';
@@ -20,13 +21,11 @@ import { LONGSHIP, longshipMesh, longshipSailMesh, longshipYardMesh, oarBankMesh
 import type { PoolMesh } from '../poolmesh';
 import { registriesFor } from '../registries';
 import type { SeaHost } from './index';
-import { barrelMesh, bottleMesh, chartMarkMesh, coilMesh, crateMesh, fogMesh, gullMesh, rockMesh, sackMesh, serpentHeadMesh, shoalMesh, spoutMesh, whaleMesh, wakeMesh } from './models';
+import { chartMarkMesh, wakeMesh } from './models';
 
 const DEG = Math.PI / 180;
-/** Floating things from this id up are the sea's own banks of mist along the edge of the known sea. */
-export const MIST_BANK = 1_000_000;
 
-/** One piece of a ship or a floating thing: a mesh in a slot, at a frame relative to its owner. */
+/** One piece of a ship: a mesh in a slot, at a frame relative to its owner. */
 interface Piece {
   key: string;
   slot: number;
@@ -36,22 +35,17 @@ interface Piece {
   cloth?: boolean;
   wake?: boolean;
   mark?: boolean;
-  /** Animated by its owner's kind (gulls, the whale's spout, the serpent's coils). */
-  role?: string;
-  index?: number;
 }
 interface Owner {
   pieces: Piece[];
-  pose: Vessel | Floating;
-  ship: boolean;
+  pose: Vessel;
 }
 
 export interface Fleet {
   setVessels(v: readonly Vessel[]): void;
-  setFloating(f: readonly Floating[]): void;
   /** Once a frame: poses, the swell, wakes, lanterns; `chart` 0 to 1 turns ships into marks; `zoom` sizes the marks. */
-  /** `pxPerCol`: CSS pixels a column of the sea spans on screen now (tiny things are not drawn below a few). */
-  frame(seconds: number, chart: number, pxPerCol: number, misty?: (x: number, z: number) => boolean): void;
+  /** `pxPerCol`: CSS pixels a column of the sea spans on screen now. */
+  frame(seconds: number, chart: number, pxPerCol: number): void;
   dress(fly: boolean): void;
   show(on: boolean): void;
   dispose(): void;
@@ -146,36 +140,10 @@ export function createFleet(host: SeaHost): Fleet {
     return true;
   };
 
-  /** The pieces of a floating thing. */
-  const buildFloat = (o: Owner, f: Floating): void => {
-    const id = `f${f.id}`;
-    const I = translation(0, 0, 0);
-    switch (f.kind) {
-      case 'crate': add(o, `${id}`, own('crate', crateMesh), I); break;
-      case 'barrel': add(o, `${id}`, own('barrel', barrelMesh), I); break;
-      case 'bottle': add(o, `${id}`, own('bottle', bottleMesh), I); break;
-      case 'sack': add(o, `${id}`, own('sack', sackMesh), I); break;
-      case 'rock': add(o, `${id}`, own('rock', rockMesh), I); break;
-      case 'fog': add(o, `${id}`, own('fog', fogMesh), I); break;
-      case 'gulls':
-        add(o, `${id}:shoal`, own('shoal', shoalMesh), I);
-        for (let i = 0; i < 6; i++) add(o, `${id}:gull${i}`, own('gull', gullMesh), I, { role: 'gull', index: i });
-        break;
-      case 'whale':
-        add(o, `${id}`, own('whale', whaleMesh), I, { role: 'whale' });
-        add(o, `${id}:spout`, own('spout', spoutMesh), I, { role: 'spout' });
-        break;
-      case 'serpent':
-        add(o, `${id}:head`, own('serpent-head', serpentHeadMesh), I, { role: 'head' });
-        for (let i = 0; i < 3; i++) add(o, `${id}:coil${i}`, own('coil', coilMesh), I, { role: 'coil', index: i });
-        break;
-    }
-  };
-
-  const set = (list: readonly (Vessel | Floating)[], ship: boolean): void => {
+  const set = (list: readonly Vessel[]): void => {
     const seen = new Set<string>();
     for (const t of list) {
-      const k = `${ship ? 'v' : 'f'}${t.id}`;
+      const k = `v${t.id}`;
       seen.add(k);
       let o = owners.get(k);
       const kind = o?.pose.kind;
@@ -185,14 +153,14 @@ export function createFleet(host: SeaHost): Fleet {
         o = undefined;
       }
       if (!o) {
-        o = { pieces: [], pose: t, ship };
-        if (ship ? build(o, t as Vessel) : (buildFloat(o, t as Floating), true)) owners.set(k, o);
+        o = { pieces: [], pose: t };
+        if (build(o, t)) owners.set(k, o);
         else drop(o);
       }
       o.pose = t;
     }
     for (const [k, o] of owners) {
-      if (o.ship === ship && !seen.has(k)) {
+      if (!seen.has(k)) {
         drop(o);
         owners.delete(k);
       }
@@ -207,104 +175,43 @@ export function createFleet(host: SeaHost): Fleet {
     setVessels(v) {
       pendingVessels = v;
       if (host.focusShape()) {
-        set(v, true);
+        set(v);
         pendingVessels = null;
       }
     },
-    setFloating(f) {
-      set(f, false);
-    },
-    frame(t, chart, pxPerCol, misty) {
+    frame(t, chart, pxPerCol) {
       const zoom = (pxPerCol * 48) / 900;
-      // Below a couple of pixels a column, a barrel or a rock is a speck whose outline crawls as the view moves.
-      const specks = pxPerCol < 2.6;
       if (pendingVessels && host.focusShape()) {
-        set(pendingVessels, true);
+        set(pendingVessels);
         pendingVessels = null;
       }
       const marks = chart > 0.5;
       // A mark is about 26 CSS pixels long whatever the zoom (zoom 1 is 800 px for 48 columns, give or take).
       const markScale = Math.max(1, 0.9 / Math.max(0.02, zoom));
       for (const o of owners.values()) {
-        const pose = o.pose;
-        const seed = pose.id * 1.37;
-        if (o.ship) {
-          const v = pose as Vessel;
-          const heave = Math.sin(t * 1.1 + seed) * 0.04;
-          const roll = Math.sin(t * 0.8 + seed * 2) * 0.035 * (0.4 + 0.6 * v.sail);
-          const pitch = Math.sin(t * 0.95 + seed * 3) * 0.018;
-          const base = compose(translation(v.x, SEA_Y + heave, v.z), rotationY(v.heading * DEG + Math.PI), rotationZ(roll), rotationX(pitch));
-          const flat = compose(translation(v.x, SEA_Y, v.z), rotationY(v.heading * DEG + Math.PI));
-          for (const p of o.pieces) {
-            if (p.mark) {
-              host.slots.setVisible(p.slot, marks);
-              if (marks) put(p, compose(translation(v.x, SEA_Y + 0.3, v.z), rotationY(v.heading * DEG + Math.PI), scaling(markScale)));
-              continue;
-            }
-            host.slots.setVisible(p.slot, !marks && (!p.cloth || v.sail > 0.04) && (!p.wake || v.speed > 0.2));
-            if (marks) continue;
-            if (p.wake) {
-              // Longer the faster she goes; it lies flat on the water.
-              put(p, compose(flat, translation(0, 0, -0.6), scaling(1, 1, Math.min(14, 1.2 + v.speed * 1.1))));
-              continue;
-            }
-            // A sail's cloth hangs from its yard: squashed up toward it as it is furled.
-            put(p, p.cloth ? compose(base, p.local, scaling(1, Math.max(0.05, v.sail), 1)) : compose(base, p.local));
-            host.slots.setParams(p.slot, v.lit === false ? 0 : 1);
-          }
-          continue;
-        }
-        const f = pose as Floating;
-        // A gentle heave only, no roll: its ring of foam (a hair over the water) must never dip under it.
-        const still = f.kind === 'rock' || f.kind === 'gulls' || f.kind === 'fog';
-        const bob = still ? 0 : Math.sin(t * 1.4 + seed) * 0.02;
+        const v = o.pose;
+        const seed = v.id * 1.37;
+        const heave = Math.sin(t * 1.1 + seed) * 0.04;
+        const roll = Math.sin(t * 0.8 + seed * 2) * 0.035 * (0.4 + 0.6 * v.sail);
+        const pitch = Math.sin(t * 0.95 + seed * 3) * 0.018;
+        const base = compose(translation(v.x, SEA_Y + heave, v.z), rotationY(v.heading * DEG + Math.PI), rotationZ(roll), rotationX(pitch));
+        const flat = compose(translation(v.x, SEA_Y, v.z), rotationY(v.heading * DEG + Math.PI));
         for (const p of o.pieces) {
-          // Nothing afloat shows in the mist (a bank of it, id MIST_BANK and up, is the mist itself).
-          const bank = f.id >= MIST_BANK;
-          host.slots.setVisible(p.slot, !marks && (bank || (!specks && !misty?.(f.x, f.z))));
-          let m: Mat4;
-          switch (p.role) {
-            case 'gull': {
-              const a = t * 0.55 + (p.index! / 6) * Math.PI * 2;
-              const r = 2.2 + (p.index! % 2) * 0.9;
-              const y = 2.6 + Math.sin(t * 1.3 + p.index!) * 0.35 + (p.index! % 3) * 0.4;
-              m = compose(translation(f.x + Math.cos(a) * r, y, f.z + Math.sin(a) * r), rotationY(-a), rotationZ(0.35 + Math.sin(t * 6 + p.index!) * 0.15));
-              break;
-            }
-            case 'whale':
-            case 'spout': {
-              // Up for a breath, down again: a cycle of sixteen seconds, the spout at the top of it.
-              const c = ((t + seed * 5) % 16) / 16;
-              const up = Math.sin(Math.min(1, c / 0.6) * Math.PI);
-              const y = SEA_Y - 0.9 + up * 1.15;
-              const yaw = seed * 0.7 + t * 0.02;
-              if (p.role === 'spout') {
-                host.slots.setVisible(p.slot, !marks && c > 0.2 && c < 0.42);
-                host.slots.setParams(p.slot, 0.55 * Math.sin(((c - 0.2) / 0.22) * Math.PI));
-                m = compose(translation(f.x, y + 0.3, f.z), rotationY(yaw), translation(0, 0, 1.4));
-              } else m = compose(translation(f.x, y, f.z), rotationY(yaw));
-              break;
-            }
-            case 'coil':
-            case 'head': {
-              // Three coils and the head along a slow wave, swimming round in a wide circle.
-              const k = p.role === 'head' ? -1 : p.index!;
-              const along = (k + 1) * 1.7;
-              const a = t * 0.05 + seed - along / 9;
-              const cx = f.x + Math.cos(a) * 9, cz = f.z + Math.sin(a) * 9;
-              const rise = p.role === 'head' ? 0 : Math.sin(t * 1.6 - k * 1.3) * 0.25;
-              m = compose(translation(cx, SEA_Y - 0.1 + rise, cz), rotationY(-a));
-              break;
-            }
-            default:
-              m = compose(translation(f.x, SEA_Y + bob, f.z), rotationY(seed));
-              if (f.kind === 'fog') {
-                // A bank of the sea's mist stands tall on the water: from the helm a wall of fog to sail into.
-                m = compose(translation(f.x + Math.sin(t * 0.03 + seed) * 2, SEA_Y - 0.3, f.z), rotationY(seed), bank ? scaling(2.4, 3.2, 2.4) : scaling(1));
-                host.slots.setParams(p.slot, bank ? 0.5 : 0.62, seed, bank ? 0 : 1, 0);
-              }
+          if (p.mark) {
+            host.slots.setVisible(p.slot, marks);
+            if (marks) put(p, compose(translation(v.x, SEA_Y + 0.3, v.z), rotationY(v.heading * DEG + Math.PI), scaling(markScale)));
+            continue;
           }
-          put(p, m);
+          host.slots.setVisible(p.slot, !marks && (!p.cloth || v.sail > 0.04) && (!p.wake || v.speed > 0.2));
+          if (marks) continue;
+          if (p.wake) {
+            // Longer the faster she goes; it lies flat on the water.
+            put(p, compose(flat, translation(0, 0, -0.6), scaling(1, 1, Math.min(14, 1.2 + v.speed * 1.1))));
+            continue;
+          }
+          // A sail's cloth hangs from its yard: squashed up toward it as it is furled.
+          put(p, p.cloth ? compose(base, p.local, scaling(1, Math.max(0.05, v.sail), 1)) : compose(base, p.local));
+          host.slots.setParams(p.slot, v.lit === false ? 0 : 1);
         }
       }
       pool.sync();

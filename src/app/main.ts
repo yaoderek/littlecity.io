@@ -1059,6 +1059,12 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// The Lights, until the Light owner's mask exists: ?size=256&mist=1 lays the mist over the one world with a
+// stand-in light (clear within 30 columns of the view's first middle), for looking at it.
+if (oneWorldSize && params.has('mist')) {
+  const [mx, , mz] = view.getCamera().target;
+  void import('@/render/mist').then(({ standInMask }) => view.setMist?.(standInMask(oneWorldSize, mx, mz, 30)));
+}
 
 declare global {
   interface Window {
