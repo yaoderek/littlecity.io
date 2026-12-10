@@ -1086,8 +1086,12 @@ export function createInterface(host: InterfaceHost): Interface {
     ghostKey = key;
     // Empire, over the mist (art-1 fix 13): no red wire cube hangs where the pointer rests; while the player
     // presses, a soft red tint on the cell (the pointer's line says why).
-    misted = lightsUi && next?.refuse !== undefined && next.show.length === 0 && refusedByMist() ? next : null;
-    if (misted) next = pressing ? { ...misted, refuseSoft: true } : null;
+    if (lightsUi) {
+      // (A press ends the hover: the tint stays until the press is let go.)
+      if (next === null && pressing && misted) return;
+      misted = next?.refuse !== undefined && next.show.length === 0 && refusedByMist() ? next : null;
+      if (misted) next = pressing ? { ...misted, refuseSoft: true } : null;
+    }
     if (next === null && ghost === null) return;
     ghost = next;
     view.setGhost(next);

@@ -135,7 +135,7 @@ export function createAsks(empire: () => Empire): Card {
         );
       const chosen = ideas.find((i) => i.id === picked);
       const how = chosen
-        ? el('p', { class: 'lc-asks-how', attrs: { 'data-ui': 'asks-how' } }, [el('b', { text: chosen.name }), el('span', { text: ` ${chosen.how}` })])
+        ? el('p', { class: 'lc-asks-how', attrs: { 'data-ui': 'asks-how' } }, [el('b', { text: chosen.name }), el('span', { text: chosen.how })])
         : el('p', { class: 'lc-asks-how lc-asks-head', attrs: { 'data-ui': 'asks-how' }, text: t('To discover') });
       body.append(el('div', {}, [row, how]));
     }

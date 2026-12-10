@@ -1471,7 +1471,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             }
           }
         }
-        add(b.build(), ghostSlot(2));
+        add(b.build(), ghostSlot(ghost.refuseSoft ? 3 : 2));
       }
     },
 
