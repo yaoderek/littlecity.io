@@ -80,9 +80,11 @@ try {
     for (let i = 0; i < t.height.length && spots.length < 400; i += 7) {
       const x = i % size, z = Math.floor(i / size);
       if (t.height[i] < 1 || t.material[i] !== 2 || cols.has(i)) continue;
-      // beside a built column
+      // beside a built column, on land open to the player
       if (!(cols.has(i + 1) || cols.has(i - 1) || cols.has(i + size) || cols.has(i - size))) continue;
-      spots.push(key(x, t.height[i], z));
+      const cell = key(x, t.height[i], z);
+      if (!g.can({ type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null }).ok) continue;
+      spots.push(cell);
     }
     const times = [];
     const after = [];
@@ -116,7 +118,7 @@ try {
     const lc = window.__lc, g = lc.game, t = lc.terrain(), size = Math.round(Math.sqrt(t.height.length));
     const key = (x, y, z) => (x & 63) | ((z & 63) << 6) | (y << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
     const times = [];
-    for (let i = 0, n = 0; i < t.height.length && n < 40; i += 97) {
+    for (let i = 0, n = 0; i < t.height.length && n < 40; i += 13) {
       if (t.height[i] < 1 || t.material[i] !== 2) continue;
       const cell = key(i % size, t.height[i], Math.floor(i / size));
       const e = { type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null };
