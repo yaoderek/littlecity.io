@@ -21,6 +21,8 @@
 // view moves through `view.nav`.
 //
 // Beside the moves: a compass in the top-left corner (north on it; a click turns north up) and a home button.
+// On the map a click or a tap on a find's mark (the view's `markAt`) is handed to the interface as the
+// window event MAP_MARK_EVENT ({ id }): src/ui/lights/finds.ts opens the find's card.
 
 import type { CameraPose, TownView } from '@/render/api';
 import { anchorPose, glide as makeGlide, slidePose, type Glide } from '@/render/camera';
@@ -103,6 +105,12 @@ const PAN_KEYS: Record<string, [number, number]> = {
 
 const COMPASS_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17.5" fill="none" stroke="currentColor" stroke-width="2.2"/><g class="lc-nav-needle"><path d="M24 7.5 L29.2 24 L18.8 24 Z" fill="#d2573e" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 40.5 L29.2 24 L18.8 24 Z" fill="#fffaf0" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><text x="24" y="6.4" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" stroke="none">N</text></g></svg>`;
 const HOME_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9.6 23.4 L24.2 10.6 L38.6 23.2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 21 L13.8 37.6 L34.4 37.4 L34.2 20.8" fill="#f6dcae" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M21 37.4 L21.2 29.2 L27 29.2 L27.2 37.4" fill="#c4704a" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+
+/** The window event a click or tap on a find's mark on the map sends: `detail: { id }`. */
+export const MAP_MARK_EVENT = 'lc-map-mark';
+/** A press that moved less than this (pixels) in less than this (ms) is a tap, not a drag. */
+const TAP_PX = 8;
+const TAP_MS = 650;
 
 const typing = (e: KeyboardEvent): boolean => {
   const target = e.target as HTMLElement | null;
@@ -220,6 +228,37 @@ export function createNav(host: NavHost): Nav {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', letGo);
 
+  // ── a tap on a mark on the map ─────────────────────────────────────────
+  let press: { x: number; y: number; t: number; id: number } | null = null;
+  const local = (e: PointerEvent): [number, number] => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const onPress = (e: PointerEvent): void => {
+    press = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
+  };
+  const onRelease = (e: PointerEvent): void => {
+    const p = press;
+    press = null;
+    if (!p || p.id !== e.pointerId || host.quiet() || !mapped()) return;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_PX || performance.now() - p.t > TAP_MS) return;
+    const [x, y] = local(e);
+    const id = view.markAt?.(x, y) ?? null;
+    if (id) window.dispatchEvent(new CustomEvent(MAP_MARK_EVENT, { detail: { id } }));
+  };
+  let pointing = false;
+  const onHover = (e: PointerEvent): void => {
+    if (e.pointerType !== 'mouse') return;
+    const over = mapped() && e.buttons === 0 && !!view.markAt?.(...local(e));
+    if (over !== pointing) {
+      pointing = over;
+      canvas.style.cursor = over ? 'pointer' : '';
+    }
+  };
+  canvas.addEventListener('pointerdown', onPress);
+  canvas.addEventListener('pointerup', onRelease);
+  canvas.addEventListener('pointermove', onHover);
+
   // ── the compass, home, the island's name ─────────────────────────────────
   const compass = el('button', {
     class: 'lc-btn lc-round lc-nav-compass',
@@ -298,14 +337,14 @@ export function createNav(host: NavHost): Nav {
       // The same change as the wheel's: the zoom goes to the map's (or back to where the view was) and the
       // view turns over in the change's fixed time, about the middle of the screen.
       const now = view.getCamera();
-      gliding = null;
       fling = null;
       queued = null;
       vnav.hold(null);
+      // (art-2 fix 11: the zoom glides, eased at both ends, never a jump; the change runs as it passes the line.)
       if (!vnav.map().on) {
         ground = toSea(now);
-        vnav.aim({ ...now, zoom: Math.min(now.zoom, mapZoom(aspect())) });
-      } else if (ground) vnav.aim(toRender(ground));
+        glideTo({ ...now, zoom: Math.min(now.zoom, mapZoom(aspect())) });
+      } else if (ground) glideTo(toRender(ground));
     },
     frame() {
       const now = performance.now();
@@ -369,6 +408,9 @@ export function createNav(host: NavHost): Nav {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', letGo);
+      canvas.removeEventListener('pointerdown', onPress);
+      canvas.removeEventListener('pointerup', onRelease);
+      canvas.removeEventListener('pointermove', onHover);
       canvas.classList.remove('lc-nav-erasing');
       card.remove();
     },

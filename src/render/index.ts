@@ -544,6 +544,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     ...mistUniforms,
     uMistCol: { value: ((v) => (setSrgb(v, PALETTE.paper), v.multiply(new THREE.Vector3(0.88, 0.895, 0.915))))(v3().value) },
     uLampCol: { value: new THREE.Vector3(1.0, 0.86, 0.6) },
+    uMistSnow: { value: 0 },
     // fly mode only (the PERSP variants)
     uFocal: { value: 1 },
     uInkW: { value: new THREE.Vector4() },
@@ -1907,6 +1908,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       cu.uHalo.value = LOOK.halo * (1 + 0.7 * sf.snow[0] + festive * (0.6 + 1.6 * (1 - closeness)));
       cu.uFestive.value = festive;
       cu.uFog.value = sf.fog;
+      cu.uMistSnow.value = mistTex ? Math.min(1, Math.max(0, sf.snow[0] ?? 0)) : 0;
       if (sf.fog > 0) {
         const paper = paperOf(sf);
         cu.uFogCol.value.set(paper[0] * grade.tint[0] + grade.lift[0], paper[1] * grade.tint[1] + grade.lift[1], paper[2] * grade.tint[2] + grade.lift[2]);
@@ -2202,6 +2204,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // summed per pass, with how many times each pass ran (`<pass>#`) and the frames (`frames#`).
   // The map's marks as laid last (tools: CSS pixels, ids).
   (view as TownView & { mapMarks(): readonly { id: string; x: number; y: number; art: string; count: number }[] }).mapMarks = () => mapMarks?.laid() ?? [];
+  // (Tools: how many shader programs exist, to see a compile on the way back from the map.)
+  (view as TownView & { glPrograms(): number }).glPrograms = () => renderer.info.programs?.length ?? 0;
   (view as TownView & { profileLive(on: boolean): Record<string, number> | null }).profileLive = (on) => {
     const got = profile;
     profile = on ? {} : null;

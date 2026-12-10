@@ -357,6 +357,8 @@ export function createMapMarks(): MapMarksDraw {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('alpha', new THREE.BufferAttribute(alp, 1));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  // (Positions are two numbers, in pixels: three's own bounding sphere would read a third.)
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms: { tAtlas: { value: tex }, uView: { value: new THREE.Vector2(1, 1) } },
@@ -386,6 +388,8 @@ export function createMapMarks(): MapMarksDraw {
     depthTest: false,
     depthWrite: false,
     premultipliedAlpha: false,
+    // (Laid in pixels with y down the screen, the quads wind the other way round: both sides are drawn.)
+    side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
