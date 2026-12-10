@@ -8,7 +8,7 @@
 
 import { compose, rotationZ, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { bandColor, bannerColor } from '@/gen/flag/draw';
+import { bandColor, bannerColor, drawFlagGround } from '@/gen/flag/draw';
 import { FLAG } from '@/style/flag';
 import { PALETTE } from '@/style/palette';
 import { cached } from './art';
@@ -24,7 +24,7 @@ export function bannerTop(): number {
 /** The pole's lean, as the Flag draws it. */
 export const poleLean = (wobble: number): number => (wobble - 0.5) * 0.02;
 
-/** The Flag's stone foot and its white pole with the gold ball, without the banner. */
+/** The Flag's stone foot, the bench and notice board by it, and its white pole with the gold ball, without the banner. */
 export function flagPoleMesh(wobble: number): MeshData {
   const b = new MeshBuilder({ ink: 'lights-flag-pole' });
   const wob = wobble;
@@ -32,6 +32,8 @@ export function flagPoleMesh(wobble: number): MeshData {
     b.boxAt([0, 0, 0], [0.34, 0.07, 0.34], { skip: ['bottom'] });
     b.boxAt([0, 0.07, 0], [0.2, 0.07, 0.2], { skip: ['bottom'] });
   });
+  // The bench and the notice board round its foot (Stage 4), as the Flag draws them.
+  drawFlagGround(b);
   const H = FLAG.pole;
   b.at(compose(translation(0, FOOT, 0), rotationZ(poleLean(wob))), () => {
     b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: 'pole' }, () => {
