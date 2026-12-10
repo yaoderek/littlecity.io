@@ -73,7 +73,7 @@ const STEP = { far: 0.75, for: 0.45 };
 /** A finger's sideways swipe this far (CSS pixels) while the tree leans is a step aside. */
 const SWIPE = 36;
 /** The crash, framed: the eye backs off to the side of the fallen trunk's middle, this far and this high, over this long (seconds). */
-const CRASH = { off: 1.15, up: 0.55, for: 0.9 } as const;
+const CRASH = { off: 1.7, up: 0.8, for: 0.9 } as const;
 /** Seconds after the crash before the job ends by itself (the timbers have gone by then). */
 const AFTER = 4.6;
 /** How long each timber takes to rise off the trunk and fly up out of sight, and the gap between them. */
@@ -476,10 +476,12 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
         const crown: V3 = [tr.x + fallDir[0] * h * 0.72, tr.y + 0.12, tr.z + fallDir[1] * h * 0.72];
         leavesOff(crown, 40, 1.1);
         birdsUp(crown);
-        for (let i = 0; i < 4; i++) {
-          const d = 0.15 + i * h * 0.22;
-          const x = tr.x + fallDir[0] * d, z = tr.z + fallDir[1] * d;
-          fxOf(stage).play({ actor: 'puff', variant: 'dust' }, 0.9, (k, mm) => place(x, tr.y + 0.03 + k * 0.12, z, 0, 0.6 + k * 0.9, 0.6 + k * 0.9, 0.6 + k * 0.9, mm), { delay: i * 0.05, smooth: true });
+        // Dust along the trunk: small soft puffs that swell a little, rise and thin away (never boulders the size of the crown).
+        for (let i = 0; i < 6; i++) {
+          const d = 0.12 + i * h * 0.15;
+          const x = tr.x + fallDir[0] * d + (r('dust', i, 0) - 0.5) * 0.08, z = tr.z + fallDir[1] * d + (r('dust', i, 1) - 0.5) * 0.08;
+          const size = (k: number): number => (0.12 + 0.2 * k) * (1 - k * k);
+          fxOf(stage).play({ actor: 'puff', variant: 'dust' }, 1.1, (k, mm) => place(x, tr.y + 0.03 + k * 0.22, z, 0, size(k), size(k), size(k), mm), { delay: i * 0.04, smooth: true });
         }
         // The pay, as the empire gives it.
         paid = empire!.jobPaid('felling', fellQuality(a), tr.cell);

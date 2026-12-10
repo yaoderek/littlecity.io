@@ -160,11 +160,13 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       }
       return n;
     };
-    if (wet(h) >= 10) return h;
-    let best = h, most = wet(h);
-    for (let k = 1; k <= 8; k++) {
-      for (const a of [h + (k * Math.PI) / 8, h - (k * Math.PI) / 8]) {
-        const n = wet(a);
+    // Open water in front and to either side of it (a bank or a cliff close at one side is no view).
+    const open = (a: number): number => wet(a) + 0.5 * (wet(a - 0.4) + wet(a + 0.4));
+    if (open(h) >= 20) return h;
+    let best = h, most = open(h);
+    for (let k = 1; k <= 16; k++) {
+      for (const a of [h + (k * Math.PI) / 16, h - (k * Math.PI) / 16]) {
+        const n = open(a);
         if (n > most) [best, most] = [a, n];
       }
     }
@@ -422,8 +424,9 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
         const cx = Math.floor(target.x), cz = Math.floor(target.z);
         const top = groundY(cx + 0.5, cz + 0.5);
         heading = seaward(cx + 0.5, cz + 0.5, target.heading);
-        eye.x = cx + 0.5 + Math.sin(heading) * 0.3;
-        eye.z = cz + 0.5 + Math.cos(heading) * 0.3;
+        // At the very edge of the rock, clear of what stands beside it.
+        eye.x = cx + 0.5 + Math.sin(heading) * 0.42;
+        eye.z = cz + 0.5 + Math.cos(heading) * 0.42;
         eye.y = top + EYE_HEIGHT;
         pierCell = key(cx, Math.max(0, Math.round(top / CELL_H)), cz);
         atSea = false;

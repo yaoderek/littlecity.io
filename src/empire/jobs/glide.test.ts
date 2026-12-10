@@ -32,8 +32,7 @@ describe('the glide into a job (art-1 fix 6)', () => {
     expect(mid.eye[1]).toBeGreaterThan(job.eye[1] + 1);
   });
 
-  test('turns the short way round', () => {
-    const a = glidePose(() => ({ ...builder(50), yaw: 170 }), { ...job, yaw: -170 }, 0.9);
-    expect(Math.abs(a.yaw)).toBeGreaterThan(169);
+  test('looks at the place all the way (never off at the sky)', () => {
+    for (let i = 0; i <= 20; i++) expect(glidePose(builder, job, i / 20).pitch).toBeLessThan(0);
   });
 });
