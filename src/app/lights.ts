@@ -226,7 +226,13 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // Towns (Stage 3, marked): a survivor town's buildings light nothing of the player's (lightsOf leaves them
   // out); its own light joins the field once the town has been seen.
   const towns = boot.plan.towns ?? [];
-  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, towns);
+  // Nations (Stage 5a, marked): a nation's fort and harbour light nothing of the player's until it is beaten (their
+  // pieces are theirs, as a town's are: the fort's middle and its harbour's shore kept out as a town's clearing is).
+  const nationsHeld = (): { x: number; z: number }[] => {
+    const beaten = new Set((empire.nations?.() ?? []).filter((n) => n.beaten).map((n) => n.id));
+    return (boot.plan.nations ?? []).filter((n) => !beaten.has(n.id)).flatMap((n) => [{ x: n.x, z: n.z }, ...n.piers.slice(0, 1).map((p) => ({ x: p.x - p.dx, z: p.z - p.dz }))]);
+  };
+  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, [...towns, ...nationsHeld()]);
   let lights = lightsNow(world, shape);
   const field = maskOf(boot.plan.size, lights, boot.seen);
   // Voyage (Stage 2, marked): the boat's lamp shows what she is beside in colour, but clears nothing to
@@ -295,6 +301,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // Towns (Stage 3, marked): the world's survivor towns to the rules (never saved: the world gives them back;
   // standing, met and the trader's clock are kept by id), and the light of each one seen before.
   guarded('towns', () => empire.setTowns(towns));
+  // Nations (Stage 5a, marked): the forts to the rules (never saved: the world gives them back); a fort taken in
+  // this sitting: its great light joins the field as its beacon catches (src/life/lights/nations draws the flare).
+  guarded('nations', () => empire.setNations((boot.plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z }))));
+  empire.on('beaten', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));
   const townsLit = new Set<string>();
   const lightTowns = (): void => {
     for (const t of towns) {

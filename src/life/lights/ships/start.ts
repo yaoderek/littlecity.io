@@ -63,6 +63,11 @@ export interface ShipsHost {
   busy(): boolean;
   /** The visiting trader's cog while she is under way (the Towns owner's), or null. */
   trader?(): { x: number; z: number } | null;
+  /**
+   * Nations (Stage 5a, marked): other people's ships under way (a nation's longships on an assault): they part the
+   * cloud round them as any ship does while near the view, but explore nothing for the player.
+   */
+  others?(): readonly { x: number; z: number; heading?: number }[];
 }
 
 /** Columns either side of a ship's track that she explores for good, and her live clearing's reach. */
@@ -177,6 +182,8 @@ export function startShips(host: ShipsHost): Ships {
     const tr = host.trader?.();
     if (tr) movers.push({ id: 'trader', x: tr.x, z: tr.z });
     const v0 = host.field.version;
+    // (Nations, Stage 5a: their ships part the cloud while near, never sweep the player's explored ground.)
+    const theirs = (host.others?.() ?? []).map((m, i) => ({ id: `n${i}`, ...m }));
     for (const m of movers) {
       const was = tracks.get(m.id) ?? null;
       if (was && Math.hypot(m.x - was.x, m.z - was.z) < 1) continue;
@@ -191,7 +198,7 @@ export function startShips(host: ShipsHost): Ships {
       host.keep();
     }
     const [cx, , cz] = view.getCamera().target;
-    const near = nearestLamps(movers.filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }));
+    const near = nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }));
     const key = near.map((m) => `${m.x.toFixed(2)},${m.z.toFixed(2)}`).join('|');
     if (key !== lampsKey) {
       lampsKey = key;

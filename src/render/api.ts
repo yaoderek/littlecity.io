@@ -38,6 +38,12 @@ export interface MistMask {
   towns?: readonly { id: string; x: number; z: number; name: string; met: boolean }[];
   /** Stage 3 (Interface): where a raid under way comes from (a longship on the map), or null. */
   raid?: { x: number; z: number } | null;
+  /**
+   * Stage 5a (Nations): a nation's fort once its ground is explored, drawn with its name (tapped: `fort:<id>`), and
+   * an assault's sail under way (where its lead is, turned to its heading: degrees, 0 north, growing to the west).
+   */
+  forts?: readonly { id: string; x: number; z: number; name: string; beaten: boolean }[];
+  sails?: readonly { x: number; z: number; heading: number }[];
 }
 
 export interface CameraPose {

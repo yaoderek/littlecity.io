@@ -31,6 +31,7 @@ import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinUninhabitable } from '@/world/damage';
 import { defenceOf, type DefenceEmpire } from './empire';
 import { RaidLedger, reportOf, type Outcome, type RaidReport } from './ledger';
+export type { RaidReport } from './ledger';
 import { outOfTheMist } from './voyage';
 import { clearLandOf } from '../shore/clear';
 
@@ -59,6 +60,13 @@ const OWN_SHORE = 3;
 export interface LightsRaids {
   /** Plays a raid as the rules' event would (a dev handle; an id the rules do not know is never reported to them). */
   play(e: RaidEvent): void;
+  /**
+   * Nations (Stage 5a, marked): a nation's assault, sailed by the Nations owner from their harbour to `e.from` (inside
+   * the plan box round the town), played from there as a raid (up to five ships). Its end goes to `hooks.over`
+   * (the shell's `assaultOver`), never to `raidOver`; `hooks.made` hears each ship as it comes under way here (the
+   * Nations owner's own longship at `e.from` is let go then); nothing made at all: `over` at once, nothing lost.
+   */
+  assault(e: RaidEvent, hooks: AssaultHooks): void;
   /** The rules raids under way here. */
   readonly under: number[];
   /** What was reported, newest last (for tests and the console). */
@@ -78,9 +86,17 @@ interface State {
   before: Map<number, Set<StructureId>>;
   /** Raids played from the dev handle (never reported to the rules). */
   dev: Set<number>;
+  /** Nations (Stage 5a): assaults under way here, by their id here (the rules' assault id, negated). */
+  assaults: Map<number, AssaultHooks>;
   /** People of a band who are (or were just) off their feet. */
   knocked: WeakSet<Person>;
   reports: { id: number; report: RaidReport }[];
+}
+
+/** Nations (Stage 5a): what the Nations owner hears of an assault played here. */
+export interface AssaultHooks {
+  made?(k: number): void;
+  over(r: RaidReport): void;
 }
 
 const handles = new WeakMap<LifeStage, LightsRaids>();
@@ -140,6 +156,13 @@ function report(st: State, id: number, outcomes: readonly Outcome[]): void {
   const r = reportOf(outcomes, burnt);
   st.reports.push({ id, report: r });
   if (st.dev.delete(id)) return;
+  // (Nations, Stage 5a: an assault's end is the nation's, `assaultOver`, through its hooks.)
+  const a = st.assaults.get(id);
+  if (a) {
+    st.assaults.delete(id);
+    a.over(r);
+    return;
+  }
   st.empire?.raidOver(id, r);
 }
 
@@ -233,6 +256,7 @@ function sendNext(st: State, f: Fleet): boolean {
   const ship = made[0];
   if (ship) {
     f.made.push(ship);
+    st.assaults.get(e.id)?.made?.(k);
     // A friendly town sent word: the bell, as the first sail leaves the mist.
     if (f.made.length === 1 && e.warned) {
       const l = ship.site.landings[0]!;
@@ -271,7 +295,7 @@ function knockedOut(st: State): void {
   }
 }
 
-const fleet = (e: RaidEvent, dev: boolean): Fleet => ({ e, dev, waited: 0, ships: Math.max(1, Math.min(3, Math.floor(e.ships))), k: 0, made: [], treasury: null, centre: e.from, field: null });
+const fleet = (e: RaidEvent, dev: boolean, most = 3): Fleet => ({ e, dev, waited: 0, ships: Math.max(1, Math.min(most, Math.floor(e.ships))), k: 0, made: [], treasury: null, centre: e.from, field: null });
 
 function attach(st: State, e: DefenceEmpire | null): void {
   if (e === st.empire) return;
@@ -285,6 +309,12 @@ function attach(st: State, e: DefenceEmpire | null): void {
   st.off = e.on('raid', (ev) => st.waiting.push(fleet(ev, false)));
   handles.set(st.stage, {
     play: (ev) => st.waiting.push(fleet(ev, true)),
+    // (Nations, Stage 5a: an assault's id is kept apart from the raids' by its sign.)
+    assault: (ev, hooks) => {
+      const id = -Math.abs(ev.id);
+      st.assaults.set(id, hooks);
+      st.waiting.push(fleet({ ...ev, id }, false, 5));
+    },
     get under() {
       return st.ledger.under;
     },
@@ -299,7 +329,7 @@ export default defineSystem<State>({
   // After the raid (26) and its guns (27): its ships have moved this frame.
   order: 28,
   create(ctx) {
-    return { stage: ctx.stage, empire: null, off: () => {}, ledger: new RaidLedger(), waiting: [], ours: new WeakMap(), before: new Map(), dev: new Set(), knocked: new WeakSet(), reports: [] };
+    return { stage: ctx.stage, empire: null, off: () => {}, ledger: new RaidLedger(), waiting: [], ours: new WeakMap(), before: new Map(), dev: new Set(), assaults: new Map(), knocked: new WeakSet(), reports: [] };
   },
   update(st, dt, _signals, ctx) {
     attach(st, defenceOf(ctx.stage));

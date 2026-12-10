@@ -32,7 +32,7 @@ import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
 import { usableDoors } from '@/resolve/nav';
 import type { Actor, DressingPlan, NavDoor, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
-import { asleepAt, lifeFocus } from '../focus';
+import { asleepAt, keptInAt, lifeFocus } from '../focus';
 import { AVOID, PEOPLE, PERSON } from '@/style/people';
 import { DOORS } from '@/style/animation';
 import { createDoors, type DoorTable } from './doors';
@@ -1947,7 +1947,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         // while nobody sees it. They step out of their doors when the view comes near and the crowd is chosen again.)
         residents = residents.filter((a) => {
           const c = a.home === undefined ? undefined : shape.structures.get(a.home)?.cells[0];
-          return c === undefined || !asleepAt(keyX(c), keyZ(c));
+          // (Nations, Stage 5a: a nation's huts keep their people in until it is beaten.)
+          return c === undefined || (!asleepAt(keyX(c), keyZ(c)) && !keptInAt(keyX(c), keyZ(c)));
         });
       }
       for (const a of residents) {

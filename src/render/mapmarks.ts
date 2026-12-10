@@ -14,12 +14,14 @@
 import * as THREE from 'three';
 
 /** What a mark is drawn as. */
-export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders';
-const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders'];
-/** Marks that can be tapped (the finds', and Stage 3's survivor towns and their smoke). */
-const TAPPABLE = new Set<MarkArt>(['wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke']);
-/** Tappable marks that never merge with the finds (a town is always itself). */
-const ALONE = new Set<MarkArt>(['town', 'smoke']);
+// (Nations, Stage 5a: 'fort' a nation's fort once explored, 'fort-taken' one the player took; 'sails' an assault's
+// red sail under way, seen from above and turned to its heading as the boat's.)
+export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders' | 'fort' | 'fort-taken' | 'sails';
+const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'sails'];
+/** Marks that can be tapped (the finds', and Stage 3's survivor towns and their smoke; Stage 5a's forts). */
+const TAPPABLE = new Set<MarkArt>(['wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'fort', 'fort-taken']);
+/** Tappable marks that never merge with the finds (a town is always itself, a fort too). */
+const ALONE = new Set<MarkArt>(['town', 'smoke', 'fort', 'fort-taken']);
 
 export interface MapMark {
   id: string;
@@ -87,7 +89,7 @@ export function layMarks(marks: readonly MapMark[], toScreen: (x: number, z: num
     finds.push(laid);
   }
   // Drawn in this order: the goal and the lights under the finds, home and the boat on top.
-  const order: Record<MarkArt, number> = { goal: 0, smoke: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, town: 2, home: 3, raiders: 4, boat: 4 };
+  const order: Record<MarkArt, number> = { goal: 0, smoke: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, town: 2, fort: 2, 'fort-taken': 2, home: 3, raiders: 4, sails: 4, boat: 4 };
   return [...out, ...finds].sort((a, b) => order[a.art] - order[b.art]);
 }
 
@@ -284,6 +286,54 @@ function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
       g.fillRect(9.8, 10, 12.6, 2);
       g.fillRect(10, 13.5, 12.2, 2);
       break;
+    case 'fort':
+    case 'fort-taken': {
+      // Stage 5a: a palisade of pointed stakes round a dark beacon (lit once taken), their striped banner over it
+      // (the player's gold one once taken)
+      if (art === 'fort-taken') halo(16, 8, 7, 'rgba(255, 196, 96, 0.75)');
+      poly([[13.5, 20], [14.5, 8.5], [17.5, 8.5], [18.5, 20]], art === 'fort-taken' ? '#e6dcc4' : '#8f8a80', 1.2);
+      poly([[13.2, 8.6], [18.8, 8.6], [18.2, 6.4], [13.8, 6.4]], art === 'fort-taken' ? '#e6dcc4' : '#8f8a80', 1.1);
+      if (art === 'fort-taken') {
+        g.fillStyle = '#ffb347';
+        g.beginPath();
+        g.arc(16, 5.2, 1.8, 0, Math.PI * 2);
+        g.fill();
+      }
+      for (let i = 0; i < 8; i++) {
+        const x = 4 + i * 3.1;
+        poly([[x, 25], [x, 18.5], [x + 1.4, 16.5], [x + 2.8, 18.5], [x + 2.8, 25]], i % 2 ? '#b78a5e' : '#a07650', 1.1);
+      }
+      g.beginPath();
+      g.moveTo(26.5, 17);
+      g.lineTo(26.5, 3);
+      line(1.4);
+      g.stroke();
+      if (art === 'fort-taken') poly([[27, 3.5], [31.5, 3.5], [30, 5.8], [31.5, 8], [27, 8]], '#f0bd3c', 1.2);
+      else {
+        poly([[27, 3.5], [31.5, 3.5], [31.5, 9], [27, 9]], '#f3ead6', 1.2);
+        g.fillStyle = '#c8362f';
+        g.fillRect(27.2, 3.7, 4.1, 1.6);
+        g.fillRect(27.2, 6.8, 4.1, 1.6);
+      }
+      break;
+    }
+    case 'sails':
+      // Stage 5a: an assault under way, seen from above, bow up: a long narrow hull and her red-striped sail across it
+      poly([[16, 3], [19, 10], [19, 23], [16, 28], [13, 23], [13, 10]], '#6e4c34');
+      g.save();
+      g.beginPath();
+      g.rect(8.5, 12, 15, 5.5);
+      g.clip();
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = i % 2 ? '#f3ead6' : '#c8362f';
+        g.fillRect(8.5 + i * 3, 12, 3, 5.5);
+      }
+      g.restore();
+      g.beginPath();
+      g.rect(8.5, 12, 15, 5.5);
+      line(1.3);
+      g.stroke();
+      break;
     case 'boat':
       // seen from above, bow up: her hull, the yard and her striped sail across it
       poly([[16, 4], [20.5, 12], [20, 25], [12, 25], [11.5, 12]], '#a2744f');
@@ -305,7 +355,7 @@ function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
 }
 
 /** Where each kind's drawing is in the atlas (pixels), and its point within the drawing (fractions). */
-const anchorOf = (art: MarkArt): [number, number] => (art === 'goal' || art === 'boat' ? [0.5, 0.5] : [0.5, 23 / 32]);
+const anchorOf = (art: MarkArt): [number, number] => (art === 'goal' || art === 'boat' || art === 'sails' ? [0.5, 0.5] : [0.5, 23 / 32]);
 
 export interface MapMarksDraw {
   readonly scene: THREE.Scene;
@@ -460,11 +510,11 @@ export function createMapMarks(): MapMarksDraw {
       (material.uniforms.uView!.value as THREE.Vector2).set(width, height);
       for (const m of laidNow) {
         const i = ARTS.indexOf(m.art);
-        const size = m.art === 'goal' ? 20 : m.art === 'boat' ? 28 : MARK_PX;
+        const size = m.art === 'goal' ? 20 : m.art === 'boat' ? 28 : m.art === 'sails' ? 24 : MARK_PX;
         const [fx, fy] = anchorOf(m.art);
         const a = alpha * (m.faint ? 0.5 : 1);
         const ax = (i % 16) * CELL, ay = Math.floor(i / 16) * CELL;
-        if (m.art === 'boat') {
+        if (m.art === 'boat' || m.art === 'sails') {
           // Turned to her heading: bow up is north; the heading grows to the west (anticlockwise).
           const r = (-m.heading * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r), h = size / 2;
           const corner = (dx: number, dy: number): [number, number] => [m.x + dx * cs - dy * sn, m.y + dx * sn + dy * cs];
@@ -511,6 +561,8 @@ export function marksOfMask(mask: {
   marks?: readonly { id: string; x: number; z: number; kind: string; name?: string; done?: boolean }[];
   towns?: readonly { id: string; x: number; z: number; name: string; met: boolean }[];
   raid?: { x: number; z: number } | null;
+  forts?: readonly { id: string; x: number; z: number; name: string; beaten: boolean }[];
+  sails?: readonly { x: number; z: number; heading: number }[];
 }): MapMark[] {
   const out: MapMark[] = [];
   const finds = mask.marks ?? [];
@@ -529,6 +581,9 @@ export function marksOfMask(mask: {
   // Stage 3: a met town as its banner, its name beside it; one not yet met as its smoke (no name: not known yet).
   for (const t of mask.towns ?? []) out.push(t.met ? { id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, art: 'town', name: t.name } : { id: `smoke:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, art: 'smoke' });
   if (mask.raid) out.push({ id: 'raiders', x: mask.raid.x + 0.5, z: mask.raid.z + 0.5, art: 'raiders' });
+  // Stage 5a (Nations): a fort once explored, its name beside it (tapped: `fort:<id>`); an assault's sail under way.
+  for (const f of mask.forts ?? []) out.push({ id: `fort:${f.id}`, x: f.x + 0.5, z: f.z + 0.5, art: f.beaten ? 'fort-taken' : 'fort', name: f.name });
+  (mask.sails ?? []).forEach((s, i) => out.push({ id: `sails:${i}`, x: s.x + 0.5, z: s.z + 0.5, art: 'sails', heading: s.heading }));
   if (mask.goal) out.push({ id: 'goal', x: mask.goal.x + 0.5, z: mask.goal.z + 0.5, art: 'goal' });
   return out;
 }
