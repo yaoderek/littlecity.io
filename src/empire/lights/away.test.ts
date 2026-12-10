@@ -1,0 +1,100 @@
+// Away (design 7.2): producers go on earning for up to 2 hours, lengthened by a town hall and warehouses to
+// 8; the `away` event with a sum per building; a hidden tab is time away too; a pause is not.
+
+import { describe, expect, test } from 'vitest';
+import { ENTRIES } from '@/guide/entries';
+import type { TownBuilder } from '@/scenario/builder';
+import { createEmpire, type EmpireEvents } from '../lights-api';
+import { awayHours } from './away';
+import { play, played, town } from './testing';
+import { AWAY_MAX_HOURS } from './tuning';
+
+const HOUR = 3600_000;
+const stalls = (b: TownBuilder) => {
+  b.house(10, 10, { w: 4, d: 2 });
+  b.put('stall', 20, 14).put('stall', 26, 14);
+};
+
+/** An empire with a working town, saved at clock `now`. */
+function working(build = stalls) {
+  const e = createEmpire(1, null, 0);
+  const { t } = played(build, e);
+  const at = play(e, 60);
+  return { e, t, at };
+}
+
+describe('away', () => {
+  test('back after an hour: each building has earned its rate for the hour, biggest first', () => {
+    const { e, t, at } = working();
+    const rate = e.rate;
+    const snap = JSON.parse(JSON.stringify(e.snapshot()));
+    const r = createEmpire(1, snap, at.now + HOUR);
+    const got: EmpireEvents['away'][] = [];
+    r.on('away', (p) => got.push(p));
+    r.tick(at.now + HOUR, 0); // before the town is seen: nothing yet
+    expect(got).toEqual([]);
+    r.see(t.world, t.shape, t.dressing, null);
+    r.tick(at.now + HOUR + 16, 0.016);
+    expect(got.length).toBe(1);
+    expect(got[0]!.hours).toBeCloseTo(1, 2);
+    expect(got[0]!.gold).toBeGreaterThanOrEqual(Math.floor(rate * 3600) - 2);
+    expect(got[0]!.gold).toBeLessThanOrEqual(Math.ceil(rate * 3600));
+    expect(got[0]!.by.length).toBe(2);
+    expect(got[0]!.by[0]!.gold).toBeGreaterThanOrEqual(got[0]!.by[1]!.gold);
+    expect(r.gold).toBe(e.gold + got[0]!.gold);
+  });
+
+  test('earnings stop at 2 hours; a town hall makes it 4, each warehouse one more, to 8 at most', () => {
+    expect(awayHours(0, 0)).toBe(2);
+    expect(awayHours(1, 0)).toBe(4);
+    expect(awayHours(2, 0)).toBe(4);
+    expect(awayHours(1, 3)).toBe(7);
+    expect(awayHours(1, 30)).toBe(AWAY_MAX_HOURS);
+    const { e, t, at } = working();
+    const r = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), at.now + 24 * HOUR);
+    let hours = 0;
+    r.on('away', (p) => (hours = p.hours));
+    r.see(t.world, t.shape, t.dressing, null);
+    r.tick(at.now + 24 * HOUR, 0);
+    expect(hours).toBe(2);
+    const withHall = working((b) => {
+      stalls(b);
+      ENTRIES.find((x) => x.id === 'town-hall')!.build(b);
+    });
+    const r2 = createEmpire(1, JSON.parse(JSON.stringify(withHall.e.snapshot())), withHall.at.now + 24 * HOUR);
+    r2.on('away', (p) => (hours = p.hours));
+    r2.see(withHall.t.world, withHall.t.shape, withHall.t.dressing, null);
+    r2.tick(withHall.at.now + 24 * HOUR, 0);
+    expect(hours).toBe(4);
+  });
+
+  test('a hidden tab is time away; a pause of seconds is not', () => {
+    const { e, at } = working();
+    let paid = 0;
+    e.on('away', (p) => (paid += p.gold));
+    e.tick(at.now + 30_000, at.play); // 30 s with the play stopped: a pause
+    expect(paid).toBe(0);
+    e.tick(at.now + 30_000 + 1800_000, at.play); // half an hour hidden
+    expect(paid).toBeGreaterThan(0);
+    expect(paid).toBeCloseTo(e.rate * 1800, -1);
+  });
+
+  test('nothing else moves while away: no settlers, nothing ripens', () => {
+    const e = createEmpire(1, null, 0);
+    const orchard = (b: TownBuilder) => {
+      for (let x = 10; x <= 14; x += 2) for (let z = 10; z <= 12; z += 2) b.put('tree', x, z);
+      b.house(20, 20, { w: 4, d: 2 });
+    };
+    played(orchard, e);
+    const at = play(e, 1);
+    const people = e.people;
+    const snap = JSON.parse(JSON.stringify(e.snapshot()));
+    const r = createEmpire(1, snap, at.now + HOUR);
+    const t = town(orchard);
+    r.see(t.world, t.shape, t.dressing, null);
+    r.tick(at.now + HOUR, 0);
+    r.tick(at.now + HOUR + 16, 0.016);
+    expect(r.people).toBe(people);
+    expect(r.ripe().length).toBe(0);
+  });
+});

@@ -12,11 +12,13 @@ import type { LightMask } from '../light';
 import { SPECIAL_PIECES, type ChainLink, type Empire, type EmpireEvents, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
+import { awayEarnings, awayHours } from './away';
 import { GIFTS, goalOf, LAST_RULED } from './chapters';
 import { entryAt, newlyMade, playerContents, prizeOf, suggest } from './discover';
 import { findProducers, homesOf, type Found } from './gold';
 import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
 import {
+  AWAY_MIN,
   BARN_REACH,
   BLOCK_PRICE,
   BOAT_EVERY,
@@ -192,6 +194,12 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let counts: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0 };
   // Time: `play` counts only by its differences; the first tick of a session anchors it.
   let lastPlay: number | null = null;
+  let lastNow: number | null = null;
+  // Time away not yet paid (seconds): paid once the town has been seen.
+  let awaySeconds = saved && s.now < now ? (now - s.now) / 1000 : 0;
+  let halls = 0;
+  let warehouses = 0;
+  let seen = false;
 
   function restaff(): void {
     const workers = Math.ceil(s.people / PEOPLE_PER_WORKER);
@@ -367,6 +375,14 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     homes = homesOf(shape, mask, ruined);
     flags = 0;
     for (const b of w.blocks.values()) if (b.kind === 'flag' && !b.ruin) flags++;
+    halls = 0;
+    warehouses = 0;
+    for (const [id, r] of shape.roles) {
+      if (ruined.has(id)) continue;
+      if (r.role === 'town-hall') halls++;
+      else if (r.role === 'warehouse') warehouses++;
+    }
+    seen = true;
     discover(shape, dressing, mask);
     if (s.people > homes) s.people = homes;
     if (homes > 0 && s.houseAt === null) s.houseAt = s.played;
@@ -394,8 +410,15 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
 
   function tick(clock: number, play: number): void {
     const dt = lastPlay === null ? 0 : Math.max(0, Math.min(MAX_TICK, play - lastPlay));
+    // Clock time the play did not cover is time away (a hidden tab); a blink of it is only a pause.
+    if (lastNow !== null) {
+      const gap = (clock - lastNow) / 1000 - dt;
+      if (gap >= AWAY_MIN) awaySeconds += gap;
+    }
     lastPlay = play;
+    lastNow = clock;
     s.now = clock;
+    if (awaySeconds >= AWAY_MIN && seen) payAway();
     if (dt <= 0) return;
     s.played += dt;
     let changed = false;
@@ -425,6 +448,15 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     checkChapter();
     if (s.chapter !== before) changed = true;
     if (changed) emit('changed', null);
+  }
+
+  function payAway(): void {
+    const a = awayEarnings(list, awaySeconds, awayHours(halls, warehouses));
+    awaySeconds = 0;
+    if (a.gold <= 0) return;
+    s.gold += a.gold;
+    emit('away', a);
+    emit('changed', null);
   }
 
   function allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' } {

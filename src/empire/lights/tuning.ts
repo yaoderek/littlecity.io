@@ -128,5 +128,13 @@ export const JOB = {
   fellBlocks: 2,
 };
 
+/** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
+export const AWAY_BASE_HOURS = 2;
+export const AWAY_PER_TOWN_HALL = 2;
+export const AWAY_PER_WAREHOUSE = 1;
+export const AWAY_MAX_HOURS = 8;
+/** Less than this many seconds away is a pause, not time away (no shower of coins for a blink). */
+export const AWAY_MIN = 60;
+
 /** A tick longer than this (seconds of play) is a hitch, not play: counted only up to it. */
 export const MAX_TICK = 5;
