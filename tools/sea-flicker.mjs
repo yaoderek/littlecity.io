@@ -1,29 +1,32 @@
 #!/usr/bin/env node
 /* global requestAnimationFrame, performance, setTimeout, Buffer */
-// Does the sea flicker in Empire, with the clock running? Plays the real mode in real time and reads
-// back every frame the page draws, 90 in a row, while the camera holds perfectly still (four zooms,
-// from close to three regions across) and while it pans and zooms slowly. Per pixel it counts the
-// times the change between frames turns back on itself (up, down, up: A B A B), which smooth movement
-// (water that flows, a ship sailing) does not do and a flicker does. A slow pan is moved a whole number
-// of device pixels a frame and each frame compared with the last shifted by as much, so anything that
-// crawls, pops or blinks as the view moves shows the same way.
+// Does the one world flicker, with the clock running? Plays the page in real time and reads back every
+// frame it draws, 90 in a row, while the camera holds perfectly still (four zooms, close to wide) and
+// while it pans and zooms slowly. Per pixel it counts blinks: a pixel that goes A B A B over four frames
+// in a row (back exactly where it was two frames before, by a clear step each frame), which nothing that
+// moves smoothly does (a sail crossing a pixel goes A B C, not A B A B) and a flicker, a z-fight, a
+// popping line or a strobing pattern does. A slow pan is moved a whole number of device pixels a frame
+// and every frame compared with the last ones shifted by as much, so anything that crawls, pops or
+// blinks as the view moves shows the same way. It also counts reversals (the change turning back on
+// itself four times or more in the window), shown in the heat map in red: that includes real movement
+// (people walking, a flag), so it is for looking, not for passing.
 //
 // (An earlier check froze the game's clock and compared frames: what flickers in real time, it never saw.)
 //
 //   tools/turn.sh gpu node tools/sea-flicker.mjs [--label before] [--only still-near] [--frames 90]
 //                                               [--ratios 1,2] [--levels sharp,rough] [--time day]
-//                                               [--weather rain] [--check]
+//                                               [--weather rain] [--q "size=256&seed=5&towns=4&mist=1"] [--check]
 //
 // Levels (src/render/quality.ts): sharp (the first: super-sampled twice at 1x), ss15 (super-sampled
 // one and a half times, where a big 1x screen starts), half (the half-resolution ink), rough (the
 // first of the rough levels, fewer pixels than the screen).
 //
-// Writes, under .context/empire-calm/<label>/: a heat map per case (the frame dimmed, every pixel that
-// flickered in red, brighter the more it did), a strip of eight consecutive crops of the worst spot at
-// 4x, the first frame, and scores.json. --check fails (exit 1) when a case is over its threshold.
+// Writes, under .context/empire-calm/<label>/: a heat map per case (the frame dimmed; red where the
+// change kept reversing, blue where a pixel blinked), a strip of eight consecutive crops of the worst
+// spot at 4x, the first frame, and scores.json. --check fails (exit 1) when a case is over its threshold.
 //
-// The score: per mille of the picture's pixels whose change reversed at least REVERSALS times in the
-// window by at least STEP levels of brightness each way.
+// The score: pixels a million that blinked at least once (A B A B, each step at least STEP levels of
+// brightness, the returns within SAME).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,23 +44,20 @@ const weather = String(flags.weather ?? 'clear');
 const outDir = path.join(ROOT, '.context/empire-calm', label);
 const WIDTH = 1440, HEIGHT = 900;
 /** Levels of brightness (of 255) a change must have to count; a pixel flickers at this many reversals. */
-const STEP = 10, REVERSALS = 4;
-/**
- * Thresholds per case kind, per mille of the picture flickering. Set from the runs of 2026-12-09
- * (.context/empire-calm/before and after): the old build was far over every one.
- */
-const LIMIT = { still: 0.5, pan: 1.5, zoom: 3 };
-
-// The home island in the middle of the picture, the sea between it and its neighbours round it.
-const T = [24 + 20, 0, 24 + 12];
+const STEP = 10, SAME = 3, REVERSALS = 4;
+/** Thresholds per case kind, blinking pixels a million (see the running note, docs/lights/requests/look.md). */
+const LIMIT = { still: 20, pan: 20, zoom: 20 };
+const q = String(flags.q ?? 'size=256&seed=5&towns=4&mist=1');
+// The camera's target: the view's own first middle (the first town), or --target x,z.
+const T = flags.target ? String(flags.target).split(',').map(Number) : null;
 const cases = [];
 for (const ratio of ratios) {
   for (const level of levels) {
     if (level === 'ss15' && ratio !== 1) continue;
     const at = `${ratio}x-${level}`;
-    for (const [name, zoom] of [['close', 5], ['near', 2], ['two', 1], ['three', 0.56]]) cases.push({ name: `still-${name}-${at}`, kind: 'still', ratio, level, pose: { zoom, target: T } });
+    for (const [name, zoom] of [['close', 5], ['near', 2], ['two', 1], ['wide', 0.5]]) cases.push({ name: `still-${name}-${at}`, kind: 'still', ratio, level, pose: { zoom, target: T } });
     cases.push({ name: `pan-near-${at}`, kind: 'pan', ratio, level, pose: { zoom: 2, target: T }, px: 2 });
-    cases.push({ name: `pan-three-${at}`, kind: 'pan', ratio, level, pose: { zoom: 0.7, target: T }, px: 2 });
+    cases.push({ name: `pan-wide-${at}`, kind: 'pan', ratio, level, pose: { zoom: 0.7, target: T }, px: 2 });
     cases.push({ name: `zoom-in-${at}`, kind: 'zoom', ratio, level, pose: { zoom: 1.2, target: T }, rate: 1.0006 });
   }
 }
@@ -71,15 +71,16 @@ fs.mkdirSync(outDir, { recursive: true });
 /** In the page: reads `n` consecutive frames as the game draws them and keeps the statistics. */
 async function capture(page, c, n, crop) {
   return page.evaluate(
-    async ({ c, n, crop, STEP, REVERSALS }) => {
+    async ({ c, n, crop, STEP, SAME, REVERSALS }) => {
       const lc = window.__lc;
       const canvas = lc.view.canvas;
       const gl = canvas.getContext('webgl2');
       const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
       const N = W * H;
       const rgba = new Uint8Array(N * 4);
-      const cur = new Int16Array(N), prev = new Int16Array(N);
-      const sign = new Int8Array(N), rev = new Uint8Array(N), moved = new Uint8Array(N);
+      // This frame and the three before it, each kept lined up with this frame's pixels (-1: not seen).
+      let cur = new Int16Array(N), p1 = new Int16Array(N).fill(-1), p2 = new Int16Array(N).fill(-1), p3 = new Int16Array(N).fill(-1);
+      const sign = new Int8Array(N), rev = new Uint8Array(N), moved = new Uint8Array(N), blink = new Uint8Array(N);
       let first = null;
       const crops = [];
       const cam = lc.view.getCamera();
@@ -112,40 +113,46 @@ async function capture(page, c, n, crop) {
             }
             crops.push(out);
           }
-          if (k > 0) {
+          {
             // A pan: this frame's pixel x shows what was at x + shift last frame (the picture moved by
             // -shift). Each pixel's history moves with the picture first, so it follows the same point.
             const sh = shift;
             if (sh !== 0) {
-              for (const arr of [sign, rev, moved]) {
+              for (const arr of [sign, rev, moved, blink, p1, p2, p3]) {
+                const blank = arr === p1 || arr === p2 || arr === p3 ? -1 : 0;
                 for (let y = 0; y < H; y++) {
                   const row = y * W;
                   if (sh > 0) {
                     arr.copyWithin(row, row + sh, row + W);
-                    arr.fill(0, row + W - sh, row + W);
+                    arr.fill(blank, row + W - sh, row + W);
                   } else {
                     arr.copyWithin(row - sh, row, row + W + sh);
-                    arr.fill(0, row, row - sh);
+                    arr.fill(blank, row, row - sh);
                   }
                 }
               }
             }
-            for (let y = 0; y < H; y++) {
-              const row = y * W;
-              for (let x = 0; x < W; x++) {
-                const i = row + x, j = x + sh;
-                if (j < 0 || j >= W) continue;
-                const d = cur[i] - prev[row + j];
-                if (d >= STEP || d <= -STEP) {
-                  const s = d > 0 ? 1 : -1;
-                  if (moved[i] < 255) moved[i]++;
-                  if (sign[i] !== 0 && sign[i] !== s && rev[i] < 255) rev[i]++;
-                  sign[i] = s;
-                }
+            for (let i = 0; i < N; i++) {
+              const a = p1[i];
+              if (a < 0) continue;
+              const d = cur[i] - a;
+              if (d >= STEP || d <= -STEP) {
+                const s = d > 0 ? 1 : -1;
+                if (moved[i] < 255) moved[i]++;
+                if (sign[i] !== 0 && sign[i] !== s && rev[i] < 255) rev[i]++;
+                sign[i] = s;
+                // A B A B: back where it was two frames ago, and the frame before was where three were.
+                const b = p2[i], c3 = p3[i];
+                if (b >= 0 && c3 >= 0 && Math.abs(cur[i] - b) <= SAME && Math.abs(a - c3) <= SAME && Math.abs(a - b) >= STEP && blink[i] < 255) blink[i]++;
               }
             }
           }
-          prev.set(cur);
+          // The history moves on: the oldest array is reused for the next frame.
+          const old = p3;
+          p3 = p2;
+          p2 = p1;
+          p1 = cur;
+          cur = old;
           k++;
           if (k >= n) return done();
           // The camera for the next frame.
@@ -160,16 +167,17 @@ async function capture(page, c, n, crop) {
         };
         requestAnimationFrame(step);
       });
-      let flick = 0, moving = 0, hot = { v: -1, x: 0, y: 0 };
+      let flick = 0, moving = 0, blinked = 0, hot = { v: -1, x: 0, y: 0 };
       for (let i = 0; i < N; i++) {
         if (rev[i] >= REVERSALS) flick++;
         if (moved[i] > 0) moving++;
+        if (blink[i] > 0) blinked++;
       }
-      // The worst spot: the block (a tenth of the picture's height, square) with the most reversals.
+      // The worst spot: the block (a tenth of the picture's height, square) with the most blinks, then reversals.
       const B = Math.max(24, Math.round(H / 10));
       for (let by = 0; by + B <= H; by += B / 2) for (let bx = 0; bx + B <= W; bx += B / 2) {
         let s = 0;
-        for (let y = by; y < by + B; y += 2) for (let x = bx; x < bx + B; x += 2) s += rev[y * W + x];
+        for (let y = by; y < by + B; y += 2) for (let x = bx; x < bx + B; x += 2) s += rev[y * W + x] + 50 * blink[y * W + x];
         if (s > hot.v) hot = { v: s, x: bx, y: H - by - B, w: B, h: B };
       }
       // The heat map: the first frame dimmed, every flickering pixel red (brighter the more), yellow past 10.
@@ -188,7 +196,8 @@ async function capture(page, c, n, crop) {
           const r = rev[s];
           const g = (first[s * 4] * 77 + first[s * 4 + 1] * 150 + first[s * 4 + 2] * 29) >> 8;
           const dim = 40 + g * 0.45;
-          if (r >= REVERSALS) { d[o] = 255; d[o + 1] = r >= 10 ? 230 : 40; d[o + 2] = 30; }
+          if (blink[s] > 0) { d[o] = 40; d[o + 1] = 140; d[o + 2] = 255; }
+          else if (r >= REVERSALS) { d[o] = 255; d[o + 1] = r >= 10 ? 230 : 40; d[o + 2] = 30; }
           else if (r >= 2) { d[o] = dim + 70; d[o + 1] = dim; d[o + 2] = dim; }
           else { d[o] = dim; d[o + 1] = dim; d[o + 2] = dim; }
           d[o + 3] = 255;
@@ -221,6 +230,7 @@ async function capture(page, c, n, crop) {
       return {
         W, H,
         perMille: (flick / N) * 1000,
+        blinkPpm: (blinked / N) * 1e6,
         moving: (moving / N) * 1000,
         hot,
         frameMs: gaps[gaps.length >> 1],
@@ -229,7 +239,7 @@ async function capture(page, c, n, crop) {
         strip,
       };
     },
-    { c, n, crop, STEP, REVERSALS },
+    { c, n, crop, STEP, SAME, REVERSALS },
   );
 }
 
@@ -241,10 +251,27 @@ try {
   for (const ratio of ratios) {
     const mine = wanted.filter((c) => c.ratio === ratio);
     if (!mine.length) continue;
-    const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&rank=3&coins=6000&stock=60&ship=cog`, { width: WIDTH, height: HEIGHT, scale: ratio });
-    await page.waitForFunction(() => window.__lc?.session?.debug?.seaOpen && window.__lc.view.sea, null, { timeout: 120_000 });
-    await wait(2500);
-    // (Empire ignores the URL's weather: the empire's own clock and weather run. Both are held here.)
+    const { page, errors } = await openPage(browser, `${server.url}/?${q}`, { width: WIDTH, height: HEIGHT, scale: ratio });
+    await page.waitForFunction(() => window.__lc?.game?.shape && window.__lc.view, null, { timeout: 180_000 });
+    await wait(3000);
+    // The sea by the first town: 22 columns off the view's first middle, the way with the most open water.
+    const home = T ? [T[0], 0, T[1]] : await page.evaluate(() => {
+      const [cx, , cz] = window.__lc.view.getCamera().target;
+      const h = window.__lc.terrain().height, n = Math.round(Math.sqrt(h.length));
+      let best = [cx, 0, cz], most = -1;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2, x = cx + Math.cos(a) * 22, z = cz + Math.sin(a) * 22;
+        let wet = 0;
+        for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+          const xx = Math.floor(x + dx), zz = Math.floor(z + dz);
+          if (xx >= 0 && zz >= 0 && xx < n && zz < n && h[xx + zz * n] === 0) wet++;
+        }
+        if (wet > most) [most, best] = [wet, [x, 0, z]];
+      }
+      return best;
+    });
+    console.log(`looking at ${home.map((v) => v.toFixed(1)).join(', ')}`);
+    // (An empire ignores the URL's weather: its own clock and weather run. Both are held here.)
     const held = { time, weather };
     await page.evaluate(({ time, weather }) => {
       const s = window.__lc.signals;
@@ -253,6 +280,7 @@ try {
       s.settleWeather();
       window.__lc.view.setCamera({ yaw: 45, pitch: 35 });
     }, held);
+    const paperAmt = await page.evaluate(async () => (await import('/src/style/look.ts')).LOOK.paper);
     let level = null;
     for (const c of mine) {
       if (c.level !== level) {
@@ -267,23 +295,25 @@ try {
         console.log(`level ${level}: ${JSON.stringify(got)}`);
         await wait(1000);
       }
-      await page.evaluate((pose) => window.__lc.view.setCamera(pose), c.pose);
-      // Every region drawn as the budgets want, before any frame is read.
-      await page.waitForFunction(() => window.__lc.view.sea.hooks?.settled?.() ?? true, null, { timeout: 60_000 }).catch(() => {});
-      await wait(1500);
+      await page.evaluate((pose) => window.__lc.view.setCamera(pose), { ...c.pose, target: home });
+      await wait(2000);
+      // While panning, the paper's tooth (fixed to the screen, as the page is) is held off: the pan's
+      // comparison follows the world, and the tooth standing still under it would read as a flicker.
+      if (c.kind === 'pan') await page.evaluate(async () => ((await import('/src/style/look.ts')).LOOK.paper = 0));
       const a = await capture(page, c, frames, null);
       // Again, for eight consecutive frames of the worst spot, a quarter of a block across.
       const side = Math.max(32, Math.round(a.hot.w / 2));
       const crop = { x: a.hot.x + Math.round((a.hot.w - side) / 2), y: a.hot.y + Math.round((a.hot.h - side) / 2), w: side, h: side };
       const b = await capture(page, c, 8, crop);
+      if (c.kind === 'pan') await page.evaluate(async (v) => ((await import('/src/style/look.ts')).LOOK.paper = v), paperAmt);
       save(path.join(outDir, `${c.name}-heat.png`), a.heat);
       save(path.join(outDir, `${c.name}-frame.png`), a.shot);
       if (b.strip) save(path.join(outDir, `${c.name}-strip.png`), b.strip);
       const limit = LIMIT[c.kind];
-      const ok = a.perMille <= limit;
+      const ok = a.blinkPpm <= limit;
       if (!ok) failed = true;
-      rows.push({ name: c.name, kind: c.kind, level: c.level, ratio: c.ratio, perMille: +a.perMille.toFixed(3), limit, ok, moving: +a.moving.toFixed(1), frameMs: +a.frameMs.toFixed(1), hot: a.hot, size: [a.W, a.H] });
-      console.log(`${c.name.padEnd(26)} flicker ${a.perMille.toFixed(3).padStart(8)} ‰ (limit ${limit})  ${ok ? 'ok  ' : 'FAIL'}  changing ${a.moving.toFixed(0).padStart(4)} ‰  frame ${a.frameMs.toFixed(1)} ms  worst at ${a.hot.x},${a.hot.y}`);
+      rows.push({ name: c.name, kind: c.kind, level: c.level, ratio: c.ratio, blinkPpm: Math.round(a.blinkPpm), limit, ok, reversingPerMille: +a.perMille.toFixed(3), moving: +a.moving.toFixed(1), frameMs: +a.frameMs.toFixed(1), hot: a.hot, size: [a.W, a.H] });
+      console.log(`${c.name.padEnd(26)} blinking ${String(Math.round(a.blinkPpm)).padStart(6)} ppm (limit ${limit})  ${ok ? 'ok  ' : 'FAIL'}  reversing ${a.perMille.toFixed(2).padStart(6)} ‰  changing ${a.moving.toFixed(0).padStart(4)} ‰  frame ${a.frameMs.toFixed(1)} ms  worst at ${a.hot.x},${a.hot.y}`);
     }
     if (errors.length) console.log(`page errors: ${errors.slice(0, 3).join(' | ')}`);
     await page.context().close();

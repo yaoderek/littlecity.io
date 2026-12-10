@@ -62,6 +62,7 @@ import { paperOf, seasonFrame, seasonGrade } from './season';
 import { hazy } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
+import { mistField } from './mist';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
@@ -302,7 +303,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // ── materials ────────────────────────────────────────────────────────────
   const v3 = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
+  /** The Lights: the mist's field, shared by the composite and the over-the-page pass (setMist). */
+  const mistUniforms = { tMist: { value: null as THREE.Texture | null }, uMistSize: { value: new THREE.Vector2(1, 1) } };
   const surfaceUniforms = {
+    ...mistUniforms,
     uSlots: { value: slotTex as THREE.Texture },
     uWind: { value: windTex as THREE.Texture },
     uTime: { value: 0 },
@@ -524,6 +528,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uFog: { value: 0 },
     uFogCol: v3(),
     uFogY: { value: SEA_Y },
+    // The Lights: the mist (LIGHT_MIST only, while setMist has a mask)
+    ...mistUniforms,
+    uMistCol: { value: ((v) => (setSrgb(v, PALETTE.paper), v.multiply(new THREE.Vector3(0.88, 0.895, 0.915))))(v3().value) },
+    uLampCol: { value: new THREE.Vector3(1.0, 0.86, 0.6) },
     // fly mode only (the PERSP variants)
     uFocal: { value: 1 },
     uInkW: { value: new THREE.Vector4() },
@@ -544,7 +552,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       depthTest: false,
       depthWrite: false,
     });
-  const compositeDefines = (): Record<string, number> => (halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {});
+  /** The Lights: a mist is drawn (setMist has a mask). Free build never has one: its composite is as ever. */
+  let mistTex: THREE.DataTexture | null = null;
+  let mistVersion = -1;
+  const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
   const inkUniforms = { ...compositeUniforms, uOut: { value: new THREE.Vector2(1, 1) }, uPR: { value: 1 } };
@@ -1689,6 +1700,44 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     quality() {
       return { level, levels: levels.map((q) => ({ ...q })) };
+    },
+    setMist(mask) {
+      const was = mistTex !== null;
+      if (!mask) {
+        mistTex?.dispose();
+        mistTex = null;
+        mistVersion = -1;
+        mistUniforms.tMist.value = null;
+      } else if (!mistTex || mistTex.image.width !== mask.size || mask.version !== mistVersion) {
+        const data = mistField(mask.size, mask.bytes);
+        if (!mistTex || mistTex.image.width !== mask.size) {
+          mistTex?.dispose();
+          mistTex = new THREE.DataTexture(data, mask.size, mask.size, THREE.RGBAFormat, THREE.UnsignedByteType);
+          mistTex.minFilter = mistTex.magFilter = THREE.LinearFilter;
+          mistTex.wrapS = mistTex.wrapT = THREE.ClampToEdgeWrapping;
+        } else (mistTex.image.data as Uint8Array).set(data);
+        mistTex.needsUpdate = true;
+        mistVersion = mask.version;
+        mistUniforms.tMist.value = mistTex;
+        mistUniforms.uMistSize.value.set(mask.size, 1 / mask.size);
+      }
+      if (was !== (mistTex !== null)) {
+        compositeMaterial.defines = compositeDefines();
+        compositeMaterial.needsUpdate = true;
+        const od = { ...overlayMaterial.defines };
+        if (mistTex) od.LIGHT_MIST = 1;
+        else delete od.LIGHT_MIST;
+        overlayMaterial.defines = od;
+        overlayMaterial.needsUpdate = true;
+        if (persp) {
+          persp.overlay.defines = { ...od, PERSP: 1, ...(revz ? { REVZ: 1 } : {}) };
+          persp.overlay.needsUpdate = true;
+        }
+        if (persp) {
+          persp.composite.defines = { ...compositeMaterial.defines, PERSP: 1, ...(revz ? { REVZ: 1 } : {}) };
+          persp.composite.needsUpdate = true;
+        }
+      }
     },
     setQuality(next) {
       const to = Math.max(0, Math.min(levels.length - 1, Math.round(next)));

@@ -186,7 +186,14 @@ uniform float uHalo;
 uniform float uFestive;
 uniform float uFog;        // Seasons: mist, 0 to 1 (lying low, by the water)
 uniform vec3 uFogCol;      // its colour, graded (the paper's)
-uniform float uFogY;       // the waterline    // Seasons: festival lights up; halos take each light's own colour
+uniform float uFogY;       // the waterline
+#ifdef LIGHT_MIST
+// The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
+uniform sampler2D tMist;
+uniform vec2 uMistSize;    // the world's size in columns, and one over it
+uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
+uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
+#endif    // Seasons: festival lights up; halos take each light's own colour
 #ifdef PERSP
 // Fly mode. uEye is the eye, uRight and uUp are the screen's right and up times the tangent of the
 // half field of view, so a pixel's ray is uForward + uRight * ndc.x + uUp * ndc.y. linZ() turns a
@@ -536,6 +543,57 @@ void main(){
     e *= 1.0 - k;
   }
 #endif
+#ifdef LIGHT_MIST
+  // The Lights: everything no light reaches lies under one still, soft grey, over land and sea alike and
+  // past the world's edge. Read at the world point under the pixel (where nothing was drawn, where the
+  // pixel's ray meets the sea), so it stays put on the world as the view moves. What has been seen shows
+  // through it in pencil: its tones as graphite on the grey, its outlines faint. Where the light ends the
+  // mist is lit warm, like the edge of lamplight.
+  float fogged = 0.0;
+  {
+    vec2 ndcM = vUv * 2.0 - 1.0;
+    float dd = texture(tDepth, vUv).x;
+#ifdef PERSP
+    vec3 rayM = uForward + uRight * ndcM.x + uUp * ndcM.y;
+    vec3 wp = uEye + rayM * linZ(dd);
+    float upM = rayM.y / length(rayM);
+    if (bg > 0.5) wp = rayM.y < -1e-4 ? uEye + rayM * ((uFogY - uEye.y) / rayM.y) : vec3(-1e5);
+#else
+    vec3 o = uEye + uRight * ndcM.x + uUp * ndcM.y;
+    vec3 wp = o + uForward * (uNear + dd * uDepthRange);
+    if (bg > 0.5) wp = o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4));
+    float upM = -1.0;
+#endif
+    vec2 muv = wp.xz * uMistSize.y;
+    // Past the world's edge the field runs on from it and dies away over a dozen columns (cut off at the
+    // edge, the lamplight's glow near it ended in a ruled line).
+    vec2 outside = max(-muv, muv - 1.0) * uMistSize.x;
+    vec4 m = texture(tMist, clamp(muv, 0.0, 1.0)) * (1.0 - smoothstep(0.0, 12.0, max(outside.x, outside.y)));
+    float lit = m.r, seen = m.g, spill = m.b;
+    // (The world's edge itself is never seen: the island's slab sides there are no part of the world.)
+    vec2 inner = min(muv, 1.0 - muv) * uMistSize.x;
+    seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
+    // The grey, graded with the page (and darker than the lit land at night: the light is where the
+    // lamps are); a very faint, still mottle laid on the world so it is not flat.
+    vec3 mc = (uMistCol * uTint + uLift) * (1.0 - 0.42 * uGlow);
+    float mott = n2(wp.xz * 0.045) * 0.6 + n2(wp.xz * 0.013 + 7.0) * 0.4;
+    mc *= 0.975 + 0.05 * mott;
+    // Seen: the page's tones as graphite on the grey.
+    float lum = dot(g, LUM);
+    vec3 pencil = mc * mix(0.74, 1.04, smoothstep(0.1, 0.85, lum / max(dot(mc, LUM), 1e-3)));
+    vec3 under = mix(mc, pencil, seen);
+    float low = 1.0 - smoothstep(0.02, 0.3, upM);
+    fogged = (1.0 - lit) * low;
+    // The lamplight: the light's warmth spilling out into the mist past its edge and dying away, a
+    // soft glow like the edge of a lamp's pool; stronger at night.
+    vec3 lamp = mix(uLampCol * uTint + uLift, uLampCol * 0.85, uGlow * 0.8);
+    float warm = spill * (1.0 - lit) * low;
+    under = mix(under, mix(under, lamp, 0.55) * (1.0 + 0.12 * uGlow), warm * (0.32 + 0.4 * uGlow));
+    g = mix(g, under, fogged);
+    // Outlines: faint pencil over seen ground, none in the unknown.
+    e *= mix(1.0, 0.35 * seen, fogged);
+  }
+#endif
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);
   dens *= 1.0 - 0.55 * clamp(mist, 0.0, 1.0);
   // Seasons: a small light glowing is not swallowed by its own outline.
@@ -549,6 +607,10 @@ void main(){
   float fleck = step(0.9965, h1(floor(fc * 0.5) + 3.1));
   float grain = speck * 0.05 + fibre * 0.04 + mott * 0.05 - fleck * 0.06;
   float page = 0.4 + 0.6 * dot(uTint, vec3(0.3333));     // darker paper shows less tooth
+#ifdef LIGHT_MIST
+  // (The mist takes the paper's tooth whatever is under it: no edge where the world's sea ends.)
+  bg = max(bg, fogged);
+#endif
   g += uPaperAmt * grain * mix(0.36, 1.0, bg) * page * (1.0 - glow);
   oColor = vec4(g, 1.0);
 #endif

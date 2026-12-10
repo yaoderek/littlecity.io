@@ -218,6 +218,10 @@ uniform vec3 uZOrigin;    // the eye
 uniform vec3 uLight;
 uniform float uSlab;      // the slab's corner radius: the map's edge is a rounded square
 uniform float uMapHalf;   // half the map's width (24 on the island; one world)
+#ifdef LIGHT_MIST
+uniform sampler2D tMist;  // The Lights: the mist (render/mist.ts), over-the-page passes only
+uniform vec2 uMistSize;
+#endif
 uniform float uTime;
 uniform float uPx;        // device pixels per world unit in the render target
 uniform float uCss;       // CSS pixels per world unit
@@ -609,6 +613,14 @@ void main(){
     float a = pow(clamp(1.0 - vEdge, 0.0, 1.0), 1.4) * (0.10 + 0.42 * uGlow) * max(vParams.x, 0.0) * side;
     oColor = vec4(uStar * a, 0.0);
   }
+#ifdef LIGHT_MIST
+  // The Lights: what is drawn over the finished page (smoke, beams, spray) is gone into the mist with the rest.
+  {
+    vec2 mu = vW.xz * uMistSize.y;
+    vec2 outside = max(-mu, mu - 1.0) * uMistSize.x;
+    oColor *= texture(tMist, clamp(mu, 0.0, 1.0)).r * (1.0 - smoothstep(0.0, 12.0, max(outside.x, outside.y)));
+  }
+#endif
 #elif defined(GHOST)
   // The ghost preview, into a buffer of its own (colour with its opacity, and normal + ink id), which
   // the ghost composite then outlines in pencil. Anything hidden behind the finished drawing is left out.
