@@ -32,6 +32,7 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { drawHull, hullShape, spar, stick } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { ball, flatRing } from '@/parts/actors/kit';
+import { mound } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { airborne, MIST } from '@/gen/airborne';
 import { cached } from './art';
@@ -83,14 +84,10 @@ const rnd = (i: number, k: number): number => {
   return s - Math.floor(s);
 };
 
-/** A broken rock: a few flat-faceted lumps, sharp-edged, leaning (the game's rock drawing, not a drum). */
+/** A broken rock: the game's own weathered stone (a lopsided low mound, src/parts/ground/kit.ts), two leaning together. */
 function stone(b: MeshBuilder, x: number, y: number, z: number, r: number, h: number, seed: number): void {
-  b.at(compose(translation(x, y, z), rotationY(seed * 2.1), rotationZ((rnd(seed, 2) - 0.5) * 0.35)), () => {
-    const n = 5 + (seed % 2);
-    b.lathe([[r, -0.06], [r * (0.9 + 0.15 * rnd(seed, 3)), h * 0.45], [r * (0.45 + 0.2 * rnd(seed, 4)), h], [r * 0.12, h * (1.05 + 0.2 * rnd(seed, 5))], [0, h * 1.02]], { segments: n, smooth: false });
-    b.at(compose(translation(r * 0.55, 0, r * 0.25), rotationY(0.8)), () =>
-      b.lathe([[r * 0.55, -0.06], [r * 0.5, h * 0.5], [r * 0.2, h * 0.72], [0, h * 0.7]], { segments: 4, smooth: false }));
-  });
+  mound(b, x, y, z, r * (0.9 + 0.3 * rnd(seed, 1)), h * 1.2, r * (0.75 + 0.3 * rnd(seed, 2)), { seg: 6, rings: 2, twist: rnd(seed, 3) * 3 });
+  mound(b, x + r * 0.55, y, z + r * 0.3, r * 0.55, h * 0.8, r * 0.5, { seg: 6, rings: 2, twist: rnd(seed, 4) * 3 });
 }
 
 /** Weed on wet rock at the waterline: short dark strands lying out on the water round a point. */

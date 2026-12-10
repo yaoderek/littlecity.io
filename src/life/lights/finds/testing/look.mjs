@@ -128,6 +128,10 @@ try {
     await play(1200);
     await act((f) => (window.__f.boat.at = { x: f.x + 2, z: f.z + 2 }), wreck);
     await play(800);
+    console.log('pills', await act(async () => {
+      const { findBubbles } = await import('/src/life/lights/finds/finds.system.ts');
+      return JSON.stringify({ bubbles: findBubbles(window.__lc.view.stage), dom: document.querySelectorAll('[data-ui=find-bubble]').length, kept: !!document.querySelector('.lc-finds') });
+    }));
     await shot('wreck-2-colour-bubble');
     await act(async (f) => {
       const { tapBubble } = await import('/src/life/lights/finds/finds.system.ts');
