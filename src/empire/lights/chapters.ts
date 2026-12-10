@@ -8,8 +8,8 @@ import { SPECIAL_PIECES } from '../lights-api';
 import { FIRST_SETTLERS } from './tuning';
 import { SPECIAL } from './tuning';
 
-/** The last chapter these rules can tell the end of (Stage 2: chapters 1 to 3; 4 is only named). */
-export const LAST_RULED = 3;
+/** The last chapter these rules can tell the end of (Stage 3: chapters 1 to 4; 5 is only named). */
+export const LAST_RULED = 4;
 
 /** What the goals are judged on. */
 export interface ChapterFacts {
@@ -25,6 +25,9 @@ export interface ChapterFacts {
   /** Chapter 3: the boat repaired, dead beacons relit. */
   boatRepaired: boolean;
   beaconsRelit: number;
+  /** Chapter 4: a deal done with a survivor town; a raid seen off, or its ruins all mended. */
+  traded?: boolean;
+  raidAnswered?: boolean;
 }
 
 const LINES: Record<number, string> = {
@@ -32,6 +35,7 @@ const LINES: Record<number, string> = {
   2: phrase('Settle twelve people, get a stall earning and raise the flag'),
   3: phrase('Repair the boat and relight a dead beacon'),
   4: phrase('Trade with a survivor town, and see off a raid or mend after it'),
+  5: phrase('Grow to 80 people, make them happy, and launch a ship from a shipyard'),
 };
 
 /** The goal of `chapter` as The town asks shows it. */
@@ -39,7 +43,8 @@ export function goalOf(chapter: number, f: ChapterFacts): Goal {
   if (chapter === 1) return { line: LINES[1]!, done: (f.houseBuilt ? 1 : 0) + (f.nightPassed ? 1 : 0), of: 2 };
   if (chapter === 2) return { line: LINES[2]!, done: (f.people >= FIRST_SETTLERS ? 1 : 0) + (f.stallEarning ? 1 : 0) + (f.flags > 0 ? 1 : 0), of: 3 };
   if (chapter === 3) return { line: LINES[3]!, done: (f.boatRepaired ? 1 : 0) + (f.beaconsRelit > 0 ? 1 : 0), of: 2 };
-  return { line: LINES[4]!, done: 0, of: 2 };
+  if (chapter === 4) return { line: LINES[4]!, done: (f.traded ? 1 : 0) + (f.raidAnswered ? 1 : 0), of: 2 };
+  return { line: LINES[5]!, done: 0, of: 4 };
 }
 
 /** The special pieces that join the tray when `chapter` begins (Stall, Windmill and Fountain in 2; …). */
