@@ -4,8 +4,6 @@
 //   wanted board   a small board on a post by a shut building's door: Hands wanted (a hand painted on
 //                  it, beckoning; the words are the interface's, over it, through t())
 //   stall cover    a canvas sheet tied down over a shut stall's counter, the goods under it
-//   rim            the gold rim of a heavy ripe bubble: a ring round the card (src/parts/lights/art.ts)
-//   seeds          what bursts out of a bursting bubble: a ring of little gold beads round the card
 //   log pile       the woodcutter's logs stacked by the landing's fire, one to six
 //
 // Every mesh is built once and cached (art.ts's cache). Faces +Z unless said.
@@ -15,7 +13,6 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stroke } from '@/parts/people/balloon';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { cached, CARD } from './art';
-import { LIGHTS_LOOK as E } from './look';
 
 type P2 = readonly [number, number];
 
@@ -119,36 +116,6 @@ export function stallCoverMesh(halfWidth: number, counter: number): MeshData {
       b.quad([x - 0.008, counter + 0.022, back - 0.002], [x - 0.008, top + 0.004, ridgeZ], [x + 0.008, top + 0.004, ridgeZ], [x + 0.008, counter + 0.022, back - 0.002]);
       b.quad([x + 0.008, counter + 0.042, front + 0.002], [x + 0.008, top + 0.004, ridgeZ], [x - 0.008, top + 0.004, ridgeZ], [x - 0.008, counter + 0.042, front + 0.002]);
       b.box([x - 0.008, low, front + 0.012], [x + 0.008, counter + 0.04, front + 0.02]);
-    }
-    return b.build();
-  });
-}
-
-/** The gold rim of a heavy bubble: a ring just outside the card's edge (its tail's tip at the origin, like the card), both faces. */
-export function rimMesh(): MeshData {
-  return cached('bubble-rim', () => {
-    const b = new MeshBuilder({ ink: 'lights-rim' });
-    b.setPattern(PATTERN.glow).setInk('rim').setColor(E.gold);
-    const { rx, ry, cy } = CARD;
-    const ring = ell(0, cy, rx + 0.022, ry + 0.022, 40);
-    for (const z of [0.002, -0.002]) stroke(b, [...ring, ring[0]!], 0.026, z);
-    b.setPattern(PATTERN.none).setInk('rim-dark').setColor(E.goldDark);
-    for (const z of [0.004, -0.004]) stroke(b, [...ell(0, cy, rx + 0.034, ry + 0.034, 40), [rx + 0.034, cy]], 0.006, z);
-    return b.build();
-  });
-}
-
-/** Seeds bursting out of a bursting bubble: eight gold beads in a ring round the card, both faces. */
-export function seedsMesh(): MeshData {
-  return cached('bubble-seeds', () => {
-    const b = new MeshBuilder({ ink: 'lights-seeds' });
-    b.setPattern(PATTERN.glow).setInk('seed').setColor(PALETTE.yellow);
-    const { rx, ry, cy } = CARD;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.2;
-      const x = Math.cos(a) * (rx + 0.075), y = cy + Math.sin(a) * (ry + 0.07);
-      const r = i % 2 ? 0.016 : 0.022;
-      for (const z of [0.002, -0.002]) flat(b, `seed${i}${z}`, PALETTE.yellow, ell(x, y, r, r, 10), z);
     }
     return b.build();
   });
