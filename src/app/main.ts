@@ -54,6 +54,8 @@ import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { bootLights, runLights, skyFor, startLightsJobs, type LightsBoot, type LightsRun, type SkyAsk } from './lights';
 import { townPlays } from '@/ui/lights/town';
+import type { FindsSource } from '@/ui/lights/finds';
+import { findsFromPlan } from '@/life/lights/finds/finds';
 import { layBeach, openingFocus } from '@/life/lights/beach';
 import { NIGHTFALL } from '@/life/lights/landfall.system';
 import { DUSK_PEAK } from '@/render/grade';
@@ -137,6 +139,8 @@ let oneWorld: OneWorld | null = null;
 let lightsRun: LightsRun | null = null;
 let litWorld: World | null = null;
 let mistVersion = -1;
+/** The finds' marks last handed to the view with the mist (Finds). */
+let marksKey = '';
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
 const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now());
 
@@ -534,6 +538,17 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 const opening = view.getCamera();
+/** Empire, chapter 3: the finds as the interface reads them (src/ui/lights/finds.ts): the world's list and the mist. */
+function findsSource(boot: LightsBoot, run: LightsRun): FindsSource {
+  return {
+    list: findsFromPlan(boot.plan),
+    mist(x, z) {
+      const f = run.field;
+      return x >= 0 && z >= 0 && x < f.size && z < f.size ? (f.bytes[x + z * f.size] ?? 0) : 0;
+    },
+  };
+}
+
 /** Empire: where the wreck, its cargo and the fire lie (src/life/lights/beach.ts, as the town lays them). */
 let landfallAt: { x: number; z: number } | null = null;
 function landfallFocus(boot: LightsBoot): { x: number; z: number } {
@@ -578,7 +593,7 @@ if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lights
 ui = createInterface({
   view,
   game,
-  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh } } : {}),
+  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,
@@ -897,12 +912,15 @@ function frame(now: number): void {
     litWorld = game.world;
     lightsRun.update(game.world, game.shape);
   }
-  if (lightsRun && lightsRun.field.version !== mistVersion) {
+  // (Finds: the finds' marks go to the map with the mist, and the mist is handed again when they change.)
+  const findMarks = ui?.lights?.finds?.marks() ?? null;
+  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey))) {
     mistVersion = lightsRun.field.version;
+    marksKey = findMarks?.key ?? '';
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital });
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [] });
   }
   if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;

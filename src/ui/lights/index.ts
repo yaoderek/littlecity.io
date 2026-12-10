@@ -16,6 +16,7 @@ import { createAsks, createGoldCard, type Card } from './cards';
 import { createCount, type Count } from './count';
 import { lightsGame, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
+import { createFindsUi, type FindsSource, type FindsUi } from './finds';
 import { flyTargets, townTap, type Ray } from './town';
 import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from '@/render/api';
@@ -28,6 +29,8 @@ export interface LightsHost {
   readonly empire: Empire;
   /** A new empire, opened for the first time: a House in hand, the goal said (design 4, chapter 1). */
   readonly opening: boolean;
+  /** Chapter 3's finds (./finds.ts): the world's list, the mist, the boat. Absent: none drawn. */
+  readonly finds?: FindsSource;
 }
 
 /** The goal line peeks out under the count this long when the goal moves on, ms (the card never opens by itself). */
@@ -42,6 +45,8 @@ export interface LightsUi {
   readonly asks: Card;
   /** The game the player's hand edits through (the game's rules, then the Empire). */
   readonly handGame: Game;
+  /** Chapter 3's finds: their names, map pins and cards (null without a view or a list). */
+  readonly finds: FindsUi | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
   showRefusal(x: number, y: number): boolean;
@@ -73,10 +78,13 @@ export function createLightsUi(o: {
   const view = o.view;
   const names: DiscoveryNames | null = view ? createDiscoveryNames(view.stage, (p) => view.worldToScreen(p)) : null;
 
+  const finds: FindsUi | null = view && o.host.finds ? createFindsUi({ stage: view.stage, empire, source: o.host.finds, worldToScreen: (p) => view.worldToScreen(p), say: o.say }) : null;
+
   const gold = createGoldCard(empire);
   const asks = createAsks(empire);
   const only = (c: Card): void => {
     for (const other of [gold, asks]) if (other !== c) other.close();
+    finds?.close();
     lightsTray.close();
     tray?.closePopups();
   };
@@ -142,12 +150,14 @@ export function createLightsUi(o: {
     gold,
     asks,
     handGame,
+    finds,
     attach(t0, r, canvas) {
       tray = t0;
       root = r;
       r.classList.add('lc-lights');
       r.append(count.el, gold.el, asks.el);
       if (names) r.append(names.el);
+      if (finds) r.append(finds.el);
       lightsTray.attach(t0.el);
       fitTray();
       t0.refresh();
@@ -190,7 +200,8 @@ export function createLightsUi(o: {
     closeAll() {
       const a = gold.close();
       const b = asks.close();
-      return lightsTray.close() || a || b;
+      const c = finds?.close() ?? false;
+      return lightsTray.close() || a || b || c;
     },
     changed() {
       dirty = true;
@@ -210,6 +221,7 @@ export function createLightsUi(o: {
         root?.classList.toggle('lc-lights-map', map);
         if (map) lightsTray.close();
       }
+      finds?.frame(map);
       if (lightsTray.specialsChanged()) {
         fitTray();
         tray?.refresh();
@@ -231,6 +243,7 @@ export function createLightsUi(o: {
       for (const off of offs) off();
       flyTargets(null, null);
       names?.dispose();
+      finds?.dispose();
       lightsTray.close();
       root?.classList.remove('lc-lights', 'lc-lights-map');
       for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();
