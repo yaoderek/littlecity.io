@@ -99,14 +99,17 @@ const LOW = 0.9;
 export function goalWords(e: GoalFacts): string {
   const g = e.goal;
   if (e.chapter <= 1) {
-    if (g.done < 1) return say(g.line);
-    // Through the first night (Round A, Keep the fire in): what to do, never a line that asks for nothing.
-    const night = (e.night ?? 0) > 0 && (e.night ?? 0) < 1;
-    if (night) {
-      const low = (e.glow ?? 1) < LOW;
-      if ((e.spars ?? 0) > 0) return low ? t('The fire is burning low: tap a spar on the sand') : t('Keep the fire in: tap a spar on the sand to throw it on');
-      if (low && (e.blocks ?? 0) >= 1) return t('The fire is burning low: tap it to throw a block on');
-    }
+    // The first evening and night as the sky brings them (it runs by itself): a roof before dark; the fire
+    // kept in through the night; the morning. Never a line that asks for nothing.
+    const roof = g.done >= 1;
+    const n = e.night ?? 0;
+    if (n <= 0) return roof ? t('The roof is up. Night is coming: see it through by the fire') : say(g.line);
+    if (n >= 1) return roof ? t('Keep the fire in till morning') : t('Morning: get a roof up');
+    const low = (e.glow ?? 1) < LOW;
+    if (low && (e.spars ?? 0) > 0) return t('The fire is burning low: tap a spar on the sand');
+    if (low && (e.blocks ?? 0) >= 1) return t('The fire is burning low: tap it to throw a block on');
+    if (!roof) return t('Get a roof up by the fire before morning');
+    if ((e.spars ?? 0) > 0) return t('Keep the fire in: tap a spar on the sand to throw it on');
     return t('Keep the fire in till morning');
   }
   if (e.chapter !== 2) return say(g.line);

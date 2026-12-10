@@ -960,5 +960,8 @@
   },
   "The fire is burning low: tap a spar on the sand": "Le feu baisse : touche un espar sur le sable",
   "Keep the fire in: tap a spar on the sand to throw it on": "Garde le feu : touche un espar sur le sable pour l’y jeter",
-  "The fire is burning low: tap it to throw a block on": "Le feu baisse : touche-le pour y jeter un bloc"
+  "The fire is burning low: tap it to throw a block on": "Le feu baisse : touche-le pour y jeter un bloc",
+  "The roof is up. Night is coming: see it through by the fire": "Le toit est posé. La nuit arrive : passe-la près du feu",
+  "Morning: get a roof up": "Le matin : monte un toit",
+  "Get a roof up by the fire before morning": "Monte un toit près du feu avant le matin"
 }

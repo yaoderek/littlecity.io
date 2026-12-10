@@ -20,6 +20,7 @@
 import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
+import { partPhases } from '@/life/signals';
 import type { PoseName } from '@/parts/people/pose';
 import { restingMesh } from '@/parts/people/loads';
 import { debrisMesh, dragMesh, smokePuffMesh, wreckMesh } from '@/parts/lights/landfall';
@@ -273,9 +274,16 @@ function setUp(st: State, e: TownEmpire): void {
   }
 }
 
-// (Night, not dusk: a new empire opens at dusk and holds it until the first house stands; the fire is lit
-// as the night falls after it, Empire.night passing.)
-const isNight = (s: Signals): boolean => s.time.part === 'night';
+// The sky runs by itself (Derek 2026-12-09): the survivors light the fire as dusk deepens, house or no house,
+// and sit round it through the real night.
+const isNight = (s: Signals): boolean => {
+  if (s.time.part === 'night') return true;
+  if (s.time.part !== 'dusk') return false;
+  const p = partPhases().dusk;
+  return (s.time.phase - p.start) / (p.end - p.start) > DUSK_LIGHTING;
+};
+/** How far through dusk the fire is lit (its warm light strongest a little after). */
+export const DUSK_LIGHTING = 0.5;
 /** Night at the landing: the sky says so, or chapter 1's first night (Empire.night) is passing. */
 const nightNow = (st: State): boolean => isNight(st.signals) || (!!st.empire && st.empire.chapter === 1 && st.empire.night > 0 && st.empire.night < 1);
 

@@ -41,7 +41,7 @@ import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { crowdOf } from '@/life/doors/table';
 import { applyCalendar } from '@/life/season';
-import { createSignals, partPhases, type TownSignals } from '@/life/signals';
+import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { createGovernor, deviceLevel, startLevel } from '@/render/quality';
@@ -52,17 +52,15 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
-import { bootLights, runLights, skyFor, startLightsJobs, type LightsBoot, type LightsRun, type SkyAsk } from './lights';
+import { bootLights, runLights, skyNow, skyStart, startLightsJobs, type LightsBoot, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
 import { findsFromPlan } from '@/life/lights/finds/finds';
 import { layBeach, openingFocus } from '@/life/lights/beach';
-import { NIGHTFALL } from '@/life/lights/landfall.system';
 import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 import { setClearLand } from '@/life/lights/shore/clear';
 import { createFlagMoment, type FlagMoment } from '@/ui/lights/flag-moment';
-import { DUSK_PEAK } from '@/render/grade';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
@@ -219,8 +217,15 @@ const view = createTownView(canvas, {
 });
 let signals: TownSignals = createSignals(start.world.seed);
 applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
-// Empire on the one world, a new one: the boat comes in at dusk (design 4, chapter 1).
-if (lightsBoot?.fresh) signals.setPhase(partPhases().dusk.mid);
+// ── Shore (Round A, Derek 2026-12-09): in Empire the sky is never moved by anything the player does. The
+// day, the seasons and the weather run from the first frame (src/app/lights.ts skyStart): a new empire opens
+// late in the afternoon of a late-summer day, half a minute before dusk, in clear weather; a saved one where
+// its sky was (old saves: mid-morning). The URL's ?season= and ?weather= still hold them for scripts. ──
+if (lightsBoot) {
+  const sky = skyStart(lightsBoot);
+  signals.setPhase(sky.phase);
+  if (!params.has('season') && !params.has('time')) signals.setYear(sky.year);
+}
 let life: LifeRuntime = createLife(view.stage, signals);
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
@@ -301,19 +306,12 @@ const game = createGame(tiered(start), {
 
 gameNow = game;
 
-// Empire: chapter 1's sky follows the Empire (src/app/lights.ts skyFor): dusk until the first house, night
-// through the first night, then a glide to dawn, after which the day runs on its own.
-let skyWas: SkyAsk | null = null;
-function followSky(e: { readonly night: number }): void {
-  const want = skyFor(e, skyWas, signals.time.part);
-  if (want === skyWas) return;
-  skyWas = want;
-  if (want === 'run') signals.hold('run');
-  // Dusk held where its warm light is strongest; night comes on over five seconds, eased (art-1 fix 2),
-  // while a settler is seen to light the fire (src/life/lights/landfall.system.ts).
-  else if (want === 'dusk') signals.glideTime('dusk', { at: DUSK_PEAK });
-  else if (want === 'night') signals.glideTime('night', { at: 0.2, seconds: NIGHTFALL });
-  else signals.glideTime(want);
+// Shore (Round A): the sky runs by itself; the Empire is told where it is (its first night is the sky's), and
+// the empire's save keeps it (src/app/lights.ts skyNow).
+function followSky(run: LightsRun): void {
+  const sky = skyNow(signals.time.phase);
+  (run.empire as { sky?(part: string, progress: number): void }).sky?.(sky.part, sky.progress);
+  if (lightsBoot) lightsBoot.state.sky = { phase: signals.time.phase, year: signals.season.year };
 }
 
 // ── Jobs owner (Stage 1, marked) ──
@@ -884,8 +882,8 @@ function frame(now: number): void {
   // A frame that dressed the town makes no mischief edit (the two heavy jobs do not share a frame).
   mischief.holdEdits = ready !== null;
   // Empire's clock, before life.
+  if (lightsRun) followSky(lightsRun);
   lightsRun?.frame(real);
-  if (lightsRun) followSky(lightsRun.empire);
   // Shore (Round A, mend 11, marked): the flag's moment: the view eases to it once, the interface put away while it runs up.
   if (lightsRun && ui && view.nav && !flagMoment) {
     const nav = view.nav;

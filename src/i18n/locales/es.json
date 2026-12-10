@@ -960,5 +960,8 @@
   },
   "The fire is burning low: tap a spar on the sand": "El fuego se apaga: toca un palo de la arena",
   "Keep the fire in: tap a spar on the sand to throw it on": "Mantén el fuego: toca un palo de la arena para echarlo",
-  "The fire is burning low: tap it to throw a block on": "El fuego se apaga: tócalo para echarle un bloque"
+  "The fire is burning low: tap it to throw a block on": "El fuego se apaga: tócalo para echarle un bloque",
+  "The roof is up. Night is coming: see it through by the fire": "El techo está puesto. Llega la noche: pásala junto al fuego",
+  "Morning: get a roof up": "Amanece: levanta un techo",
+  "Get a roof up by the fire before morning": "Levanta un techo junto al fuego antes del amanecer"
 }

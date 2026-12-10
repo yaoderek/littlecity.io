@@ -955,5 +955,8 @@
   },
   "The fire is burning low: tap a spar on the sand": "Ateş sönüyor: kumdaki bir direğe dokun",
   "Keep the fire in: tap a spar on the sand to throw it on": "Ateşi söndürme: kumdaki bir direğe dokunup ateşe at",
-  "The fire is burning low: tap it to throw a block on": "Ateş sönüyor: bir blok atmak için ateşe dokun"
+  "The fire is burning low: tap it to throw a block on": "Ateş sönüyor: bir blok atmak için ateşe dokun",
+  "The roof is up. Night is coming: see it through by the fire": "Çatı kuruldu. Gece geliyor: ateşin başında geçir",
+  "Morning: get a roof up": "Sabah oldu: bir çatı kur",
+  "Get a roof up by the fire before morning": "Sabaha kadar ateşin yanına bir çatı kur"
 }

@@ -5,7 +5,7 @@ import { setMapSize } from '@/core/grid';
 import { resolveShape } from '@/resolve/index';
 import { RECORD_VERSION } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
-import { bootLights, runLights, skyFor, type Shelf } from './lights';
+import { bootLights, runLights, skyNow, skyStart, type Shelf } from './lights';
 
 afterAll(() => {
   setBuildGate(null);
@@ -84,14 +84,22 @@ describe('the Empire shell', () => {
   });
 });
 
-describe("chapter 1's sky", () => {
-  test('dusk until the first house, night through the first night, a glide to dawn, then the day runs', () => {
-    expect(skyFor({ night: 0 }, null, 'dusk')).toBe('dusk');
-    expect(skyFor({ night: 0.4 }, 'dusk', 'dusk')).toBe('night');
-    expect(skyFor({ night: 1 }, 'night', 'night')).toBe('dawn');
-    expect(skyFor({ night: 1 }, 'dawn', 'night')).toBe('dawn');
-    expect(skyFor({ night: 1 }, 'dawn', 'dawn')).toBe('run');
-    // An empire opened past its first night runs as ever.
-    expect(skyFor({ night: 1 }, null, 'day')).toBe('run');
+describe('the sky runs by itself (Derek 2026-12-09)', () => {
+  test('a new empire opens half a minute before dusk, late in summer; a saved one where its sky was; an old save in mid-morning', () => {
+    const loop = 270 + 60 + 105 + 45;
+    const fresh = skyStart({ fresh: true, state: {} });
+    const at = skyNow(fresh.phase);
+    expect(at.part).toBe('day');
+    expect(skyNow(fresh.phase + 30.5 / loop).part).toBe('dusk');
+    expect(fresh.year).toBeCloseTo(0.4);
+    expect(skyStart({ fresh: false, state: { sky: { phase: 0.7, year: 0.9 } } })).toEqual({ phase: 0.7, year: 0.9 });
+    const old = skyStart({ fresh: false, state: {} });
+    expect(skyNow(old.phase).part).toBe('day');
+    expect(skyStart({ fresh: false, state: { sky: { phase: 'x' } } })).toEqual(old);
+  });
+  test('the Empire is told the part of the day and how far through it', () => {
+    const dusk = skyNow(skyStart({ fresh: true, state: {} }).phase + (30 + 45) / (270 + 60 + 105 + 45));
+    expect(dusk.part).toBe('dusk');
+    expect(dusk.progress).toBeCloseTo(0.75, 1);
   });
 });

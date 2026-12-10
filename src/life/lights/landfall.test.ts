@@ -225,4 +225,17 @@ describe('landfall', () => {
     step(10);
     expect(view().settlers.every((q) => !q.busy && q.load === null)).toBe(true);
   });
+
+  test('the sky runs by itself: the survivors light the fire as dusk deepens, with no house up', async () => {
+    const { partPhases } = await import('@/life/signals');
+    const e = fakeEmpire({ blocks: 8, people: 4, chapter: 1 });
+    const { step, view, signals } = run(e);
+    const d = partPhases().dusk;
+    signals.setPhase(d.start + (d.end - d.start) * 0.3);
+    step(3);
+    expect(view().lit).toBe(false);
+    signals.setPhase(d.start + (d.end - d.start) * 0.7);
+    for (let i = 0; i < 40 && !view().lit; i++) step(0.5);
+    expect(view().lit).toBe(true);
+  });
 });
