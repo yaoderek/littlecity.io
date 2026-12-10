@@ -276,6 +276,12 @@ export interface Empire {
    * `lights()` includes it, so a restored game gets it back at boot.
    */
   feedFire(): Light | null;
+  /**
+   * The suggestion the town has pencilled on the ground and where (null clears it; one at a time; not saved).
+   * The player's first building of that entry, discovered within 300 s of play with its anchor within 3 columns
+   * of `at`, pays its discovery prize ×1.5 (rounded up).
+   */
+  pencil(p: { entry: string; at: CellKey } | null): void;
   /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
   setFire(x: number, z: number): void;
   /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */
