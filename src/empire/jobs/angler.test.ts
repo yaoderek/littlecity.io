@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ANGLE, castDistance, createAngler, stepAngler, type Angler, type AnglerEvent, type AnglerInput, type AnglerWorld } from './angler';
 import { chances, FISH, lengthOf, pickCatch, worthOf, type Waters } from './catch';
 
-const waters: Waters = { bounty: 'island', atSea: false, season: 'summer', part: 'day', rain: 0 };
+const waters: Waters = { atSea: false, season: 'summer', part: 'day', rain: 0 };
 /** A pier at the origin looking along +z over open water (everything with z > 0.5). */
 const world: AnglerWorld = { x: 0, z: 0, bearing: 0, waters, water: (_x, z) => z > 0.5 };
 const idle: AnglerInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, touch: false };
@@ -71,6 +71,15 @@ describe('the wait and the bite', () => {
       nibbled += ev.slice(0, bite).filter((e) => e.type === 'nibble').length;
     }
     expect(nibbled).toBeGreaterThan(0);
+  });
+  it('never waits longer than 9 seconds for a bite, even for a fish swimming up from far off', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      // No fish about: the one that takes it comes from far.
+      const a = createAngler(seed, world, 0);
+      cast(a, 1.5);
+      expect(a.waiting!.biteAt).toBeLessThanOrEqual(ANGLE.waitMost);
+      expect(run(a, ANGLE.waitMost + 0.1).some((e) => e.type === 'bite')).toBe(true);
+    }
   });
   it('a float landed by a fish halves the wait, and that fish is the one that bites', () => {
     const a = createAngler(5, world, 0);
@@ -164,7 +173,7 @@ describe('the catch', () => {
   it('the shoals fish only off a Rich shoals island or at sea; night fish only at night', () => {
     const kinds = (w: Waters): string[] => chances(w).map((c) => c.kind);
     expect(kinds(waters)).not.toContain('halibut');
-    expect(kinds({ ...waters, bounty: 'shoals' })).toContain('halibut');
+    expect(kinds({ ...waters, atSea: true })).toContain('halibut');
     expect(kinds({ ...waters, atSea: true })).toContain('dory');
     expect(kinds(waters)).not.toContain('eel');
     expect(kinds({ ...waters, part: 'night' })).toContain('eel');

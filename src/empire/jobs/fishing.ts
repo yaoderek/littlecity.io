@@ -1,6 +1,7 @@
-// Fishing (design 10): the fisher's work from the fisher's own eyes, on a pier, or from a ship's deck at a
-// shoal at sea. The rules are ./angler.ts; this file draws them through the stage, plays their sounds,
-// pays for the catch and keeps the record.
+// Fishing (design 9): from the rocks at the landing (a settler fishing from the shore, chapter 2's first
+// act), from a pier in the fisher's own eyes, or from a boat's deck at a shoal. The rules are ./angler.ts;
+// this file draws them through the stage, plays their sounds, and pays each catch through the empire's
+// `jobPaid('fishing', quality, at)` (the quality is the fish's worth; what comes back is shown as it is).
 //
 // No meters: the rod bends with the pull on the line and shakes in a run, the line darkens to red as it
 // strains (and sings higher), the float bobs, dips at a nibble and goes under at the bite. The fish are
@@ -23,19 +24,20 @@ import { keepBerthsClear, shipsAt } from '@/life/ships/visit';
 import { seasonOf, weatherOf } from '@/life/season';
 import { eyeFrame, eyeProject } from '@/render/eyecam';
 import type { ShapePlan } from '@/resolve/plan';
-import { TIME } from '@/style/time';
-import type { EmpireStage, Job, JobContext } from '../api';
+import type { Job, JobContext, JobsEmpire } from './types';
 import { ANGLE, createAngler, readyAgain, shadowLength, stepAngler, type Angler, type AnglerEvent, type AnglerWorld } from './angler';
 import { FLOAT_TIE, fishMesh, held, jobMeshes, stretch } from './art';
-import { catchName, chestCoins, isFish, lengthOf, specOf, worthOf, type CatchKind, type FishKind, type Waters } from './catch';
-import { FISHING } from '../tuning';
+import { catchName, catchQuality, isFish, lengthOf, specOf, worthOf, type CatchKind, type FishKind, type Waters } from './catch';
 import type { FrameInput } from './input';
-import { recordFish } from './record';
 import { createJobSound, type JobSound } from './sound';
 
-/** Where to fish from: the fisher at their pier, or a ship's deck (render space; `heading` as a person's, 0 along +z). */
+/**
+ * Where to fish from (`heading` as a person's, 0 along +z): the fisher at their pier; a column of shore rock
+ * (whoever fishes there now, if anyone, steps aside); or a boat's deck (world units).
+ */
 export type FishingTarget =
   | { at: 'pier'; person: Person }
+  | { at: 'rocks'; x: number; z: number; heading: number; person?: Person | null }
   | { at: 'deck'; x: number; y: number; z: number; heading: number; shoal?: boolean };
 
 /** Somebody closer than this (world units) to the eye is put out of the way while fishing from a pier. */
@@ -55,7 +57,6 @@ const SHADOWS = { desktop: 5, phone: 3 } as const;
 /** Seconds a catch is held up to look at before it goes in the basket, and the drop. */
 const SHOW_FOR = 2.4;
 const DROP_FOR = 0.35;
-const DAY_SECONDS = TIME.day + TIME.dusk + TIME.night + TIME.dawn;
 
 type V3 = [number, number, number];
 const add = (a: readonly number[], b: readonly number[], k = 1): V3 => [a[0]! + b[0]! * k, a[1]! + b[1]! * k, a[2]! + b[2]! * k];
@@ -65,34 +66,29 @@ const norm = (a: readonly number[]): V3 => {
 };
 const DEG = Math.PI / 180;
 
-/** Fish landed today (a day of the town), per empire, where the ledger does not count them: the shoal thins after ten. */
-const today = new Map<string, { day: number; n: number }>();
-
-/** The ledger's own fishing (src/empire/empire.ts): records, pays and thins in one. */
-interface LedgerFishing {
-  landFish?(kind: string, cm: number, worth: number, at?: CellKey | null): number;
-}
-
 export interface FishingHost {
   stage: LifeStage;
   /** A small window (a phone): fewer fish in the water. */
   phone?(): boolean;
   /** The canvas's size in CSS pixels (for the lens). */
   size(): { w: number; h: number };
-  /** The view draws the open sea round the town (view.sea is open): casts may go off the map. */
+  /** The view draws the open sea round the town: casts may go off the map. */
   openSea?(): boolean;
+  /** The world's seed (where the fish are, how long they are). */
+  seed(): number;
 }
 
 export function createFishing(host: FishingHost): Job<FishingTarget> & { debug(): unknown } {
   const { stage } = host;
   let ctx: JobContext | null = null;
-  let empire: EmpireStage | null = null;
+  let empire: JobsEmpire | null = null;
   let person: Person | null = null;
   let angler: Angler | null = null;
   let world: (AnglerWorld & { x: number; z: number; bearing: number; waters: Waters }) | null = null;
   let sound: JobSound | null = null;
   let signals: Signals | null = null;
   let shape: ShapePlan | null = null;
+  /** The cell the catch is paid at: the pier's, the rock's, or none (a deck). */
   let pierCell: CellKey | null = null;
   let atSea = false;
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: PITCH.start as number, shake: 0 };
@@ -116,7 +112,6 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
   let ring = 0;
   let tickAt = 0;
   let lastHint = '';
-  let thinSaid = false;
   let note: { text: string; until: number } | null = null;
   const m: Mat4 = new Array<number>(16).fill(0);
   let lastRod: V3[] = [];
@@ -187,7 +182,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
   const watersNow = (): Waters => {
     const s = signals ? seasonOf(signals).season : 'summer';
     const part = signals?.time.part ?? 'day';
-    return { bounty: empire?.region.bounty ?? 'island', atSea, season: s, part, rain: signals ? weatherOf(signals).rain : 0 };
+    return { atSea, season: s, part, rain: signals ? weatherOf(signals).rain : 0 };
   };
 
   const release = (): void => {
@@ -316,57 +311,33 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
     }
   };
 
-  const day = (): number => {
-    const cal = empire?.state.calendar ?? 0;
-    return Math.floor((cal > 0 ? cal : (signals?.time.seconds ?? 0)) / DAY_SECONDS);
+  /** Pays a catch of this quality where it was landed (a deck at sea: the eye's column); returns the gold. */
+  const pay = (quality: number): number => {
+    const at = pierCell ?? key(Math.floor(eye.x), 0, Math.floor(eye.z));
+    return empire!.jobPaid('fishing', quality, at).gold;
   };
 
   const landed = (kind: CatchKind): void => {
-    const e = empire!;
     const n = angler!.n++;
     let cm = 0;
     let detail: string;
     if (isFish(kind)) {
       cm = lengthOf(kind, seed, n);
-      const worth = worthOf(kind, cm, false);
-      const ledger = e as EmpireStage & LedgerFishing;
-      let coins: number;
-      if (ledger.landFish) {
-        // The ledger records it, pays it (halved once the shoal thins) and counts it toward requests.
-        coins = ledger.landFish(kind, cm, worth, pierCell);
-      } else {
-        const key = e.state.id;
-        const d = day();
-        const c = today.get(key);
-        const count = c && c.day === d ? c.n : 0;
-        today.set(key, { day: d, n: count + 1 });
-        coins = worthOf(kind, cm, count >= FISHING.perDay);
-        e.pay(coins, 'fish', pierCell);
-        e.jobDone('fishing', 1);
-        recordFish(e, kind, cm);
-      }
-      detail = t('{cm} cm · {coins} coins', { cm, coins });
-      if (coins < worth && !thinSaid) {
-        thinSaid = true;
-        say(t('The shoal thins: fewer fish here today.'), 3);
-      }
+      // What the empire paid, as it is (less after a few goes in a town day: the rules' taper).
+      const gold = pay(catchQuality(worthOf(kind, cm, false)));
+      detail = gold > 0 ? t('{cm} cm · {gold} gold', { cm, gold }) : t('{cm} cm · nothing more for it today', { cm });
       sound?.note(Math.min(7, 2 + Math.round(specOf(kind).power * 5)), 1);
     } else if (kind === 'chest') {
-      const coins = chestCoins(seed, n);
-      e.pay(coins, 'chest', pierCell);
-      detail = t('{coins} coins inside', { coins });
-      recordFish(e, kind, 0);
+      const gold = pay(1);
+      detail = gold > 0 ? t('{gold} gold inside', { gold }) : t('Empty');
       sound?.note(7, 1);
       sound?.note(5, 0.8);
     } else if (kind === 'bottle') {
-      // A bottle inks an island somewhere new (design 10): the empire's bottleFound.
-      (e as { bottleFound?(): void }).bottleFound?.();
+      // A chart fragment (design 8) once the map has them; for now a find to hold up.
       detail = t('A message from somewhere far off');
-      recordFish(e, kind, 0);
       sound?.note(4, 0.8);
     } else {
       detail = t('Not worth a coin');
-      recordFish(e, kind, 0);
       sound?.thump(0.8);
     }
     ctx?.show({ title: catchName(kind), detail }, SHOW_FOR);
@@ -444,6 +415,17 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
         eye.y = at.y + EYE_HEIGHT;
         pierCell = p.cell;
         atSea = false;
+      } else if (target.at === 'rocks') {
+        // On the shore rock, at its seaward edge, looking out over the most water.
+        person = target.person ?? null;
+        const cx = Math.floor(target.x), cz = Math.floor(target.z);
+        const top = groundY(cx + 0.5, cz + 0.5);
+        heading = seaward(cx + 0.5, cz + 0.5, target.heading);
+        eye.x = cx + 0.5 + Math.sin(heading) * 0.3;
+        eye.z = cz + 0.5 + Math.cos(heading) * 0.3;
+        eye.y = top + EYE_HEIGHT;
+        pierCell = key(cx, Math.max(0, Math.round(top / CELL_H)), cz);
+        atSea = false;
       } else {
         person = null;
         heading = target.heading;
@@ -456,7 +438,7 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       eye.yaw = (heading / DEG + 180 + 540) % 360 - 180;
       eye.pitch = PITCH.start;
       eye.shake = 0;
-      seed = (empire.state.seed ^ Math.floor(eye.x * 131 + eye.z * 977)) | 0;
+      seed = (host.seed() ^ Math.floor(eye.x * 131 + eye.z * 977)) | 0;
       const bearing = (): number => (eye.yaw + 180) * DEG;
       world = {
         get x() {
@@ -482,7 +464,6 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
       float.setVisible(false);
       sound = createJobSound(seed);
       lastHint = '';
-      thinSaid = false;
       note = null;
       pose();
       return true;

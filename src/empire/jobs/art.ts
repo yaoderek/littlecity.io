@@ -1,5 +1,5 @@
 // What the jobs draw (docs/swarm/ART.md): the rod and its line, the fish, the scythe, the hares and larks,
-// the things a line brings up besides fish. Flat palette colours and ink groups only; the page does the
+// the things a line brings up besides fish; the axe, the notch, chips, leaves, the stump and sawn timbers. Flat palette colours and ink groups only; the page does the
 // rest. Every mesh is made once and drawn through the stage (spawnMesh) with a matrix a frame.
 //
 // Scale: a person is 0.42 tall, so one unit is about four metres. Things held in the player's hands are
@@ -63,6 +63,13 @@ export function jobMeshes(): Record<string, MeshData> {
     boot: holdUp(bootMesh()),
     bottle: holdUp(bottleMesh()),
     chest: holdUp(chestMesh()),
+    axe: holdUp(axeMesh()),
+    notch: notchMesh(),
+    chip: chipMesh(),
+    leaf: leafMesh(PALETTE.leaf),
+    leafDark: leafMesh(PALETTE.leafDark),
+    stump: stumpMesh(),
+    timber: timberMesh(),
   };
   return meshes;
 }
@@ -287,5 +294,121 @@ function stalkMesh(): MeshData {
   b.box([-0.003, 0, -0.003], [0.003, 0.06, 0.003]);
   b.setInk('ear').setColor(mixColor(PALETTE.yellow, PALETTE.wood, 0.5));
   b.box([-0.006, 0.05, -0.005], [0.006, 0.078, 0.005]);
+  return b.build();
+}
+
+// ──────────────────────────────────────────────────────────── the felling ──
+
+/**
+ * A felling axe (held: see HELD), its hands at the origin: a hickory haft up +Y, and at its top an iron
+ * head whose edge faces +Z (the way it is swung into the wood), the poll behind.
+ */
+function axeMesh(): MeshData {
+  const b = new MeshBuilder({ ink: 'job-axe' });
+  b.setInk('haft').setColor(mixColor(PALETTE.wood, PALETTE.dirt, 0.35)).setPattern(PATTERN.none);
+  // A haft that swells a little at the knob and at the head.
+  b.boxAt([0, -0.012, 0], [0.016, 0.02, 0.018]);
+  b.boxAt([0, 0, 0], [0.012, 0.25, 0.014]);
+  b.setInk('grip').setColor(mixColor(PALETTE.trunk, PALETTE.ink, 0.15));
+  b.boxAt([0, 0.004, 0], [0.0135, 0.05, 0.0155]);
+  // The head: its profile in the plane of the swing (forward z, up y), thin across (x).
+  const side: Mat4 = [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1];
+  b.setInk('head').setColor(PALETTE.metal).setPattern(PATTERN.metal);
+  b.at(side, () =>
+    b.extrude(
+      [
+        [-0.026, 0.214],
+        [0.028, 0.218],
+        [0.07, 0.19],
+        [0.082, 0.229],
+        [0.07, 0.268],
+        [0.028, 0.242],
+        [-0.026, 0.246],
+      ],
+      -0.011,
+      0.011,
+    ),
+  );
+  // The bright ground edge.
+  b.setInk('edge').setColor(mixColor(PALETTE.metal, PALETTE.white, 0.6));
+  b.at(side, () =>
+    b.extrude(
+      [
+        [0.07, 0.19],
+        [0.084, 0.229],
+        [0.07, 0.268],
+        [0.064, 0.262],
+        [0.075, 0.229],
+        [0.064, 0.196],
+      ],
+      -0.006,
+      0.006,
+    ),
+  );
+  return b.build();
+}
+
+/**
+ * The notch in a trunk, a unit high and a unit round, to be scaled to the trunk: a band laid round the
+ * near side of a cylinder of radius 1 about +Y (the trunk), centred on +Z (the cutter's side): the pale
+ * fresh-cut upper face over a dark under face, widest in the middle. Origin at the notch's hinge line.
+ */
+function notchMesh(): MeshData {
+  const b = new MeshBuilder({ ink: 'job-notch' });
+  const at = (a: number, y: number): [number, number, number] => [Math.sin(a), y, Math.cos(a)];
+  const N = 8;
+  const span = (Math.PI / 180) * 48;
+  for (let i = 0; i < N; i++) {
+    const a0 = -span + (2 * span * i) / N, a1 = -span + (2 * span * (i + 1)) / N;
+    // Deep in the middle, coming to nothing at the sides.
+    const h0 = Math.cos((a0 / span) * (Math.PI / 2)) ** 0.6, h1 = Math.cos((a1 / span) * (Math.PI / 2)) ** 0.6;
+    b.setInk('cut').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.45)).setPattern(PATTERN.none);
+    b.quad(at(a0, 0), at(a1, 0), at(a1, h1), at(a0, h0));
+    b.setInk('shade').setColor(mixColor(PALETTE.trunk, PALETTE.ink, 0.55));
+    b.quad(at(a0, -0.28 * h0), at(a1, -0.28 * h1), at(a1, 0), at(a0, 0));
+  }
+  return b.build();
+}
+
+/** A chip of fresh wood knocked out by the axe. */
+function chipMesh(): MeshData {
+  const b = new MeshBuilder({ ink: 'job-chip' });
+  b.setInk('chip').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.4)).setPattern(PATTERN.none);
+  b.boxAt([0, 0, 0], [0.022, 0.006, 0.012]);
+  return b.build();
+}
+
+/** A leaf blown off a falling crown: a small flat diamond, both faces. */
+function leafMesh(colour: string): MeshData {
+  const b = new MeshBuilder({ ink: 'job-leaf' });
+  b.setInk('leaf').setColor(colour).setPattern(PATTERN.none);
+  const p: [number, number, number][] = [[0, 0, 0.018], [0.01, 0, 0], [0, 0, -0.018], [-0.01, 0, 0]];
+  b.quad(p[0]!, p[1]!, p[2]!, p[3]!);
+  b.quad(p[3]!, p[2]!, p[1]!, p[0]!);
+  return b.build();
+}
+
+/** A tree's stump, a unit across at its foot: bark round it, the pale sawn top with its rings, and a splinter of the hinge. */
+function stumpMesh(): MeshData {
+  const b = new MeshBuilder({ ink: 'job-stump' });
+  b.setInk('bark').setColor(PALETTE.trunk).setPattern(PATTERN.bark);
+  b.lathe([[0.62, 0], [0.55, 0.3], [0.5, 0.9], [0, 0.9]], { segments: 10 });
+  b.setInk('top').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.35)).setPattern(PATTERN.none);
+  b.lathe([[0.5, 0.9], [0.3, 0.93], [0, 0.94]], { segments: 10 });
+  b.setInk('ring').setColor(mixColor(PALETTE.wood, PALETTE.trunk, 0.5));
+  b.lathe([[0.27, 0.935], [0.2, 0.945], [0, 0.95]], { segments: 10 });
+  b.setInk('splinter').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.2));
+  b.boxAt([0.08, 0.9, -0.12], [0.22, 0.18, 0.08]);
+  return b.build();
+}
+
+/** A sawn timber (one block of the stock): a squared beam, pale end grain, ink-edged. Origin at its middle. */
+function timberMesh(): MeshData {
+  const b = new MeshBuilder({ ink: 'job-timber' });
+  b.setInk('beam').setColor(PALETTE.wood).setPattern(PATTERN.planks);
+  b.boxAt([0, -0.025, 0], [0.05, 0.05, 0.2]);
+  b.setInk('ends').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.45)).setPattern(PATTERN.none);
+  b.boxAt([0, -0.0245, 0.1], [0.049, 0.049, 0.004]);
+  b.boxAt([0, -0.0245, -0.104], [0.049, 0.049, 0.004]);
   return b.build();
 }

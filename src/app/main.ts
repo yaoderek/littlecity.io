@@ -53,7 +53,7 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
-import { bootLights, runLights, type LightsRun } from './lights';
+import { bootLights, runLights, startLightsJobs, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
@@ -76,7 +76,7 @@ import { bootEmpire, createEmpireSession, empireAsk, pageTabLine, type SessionDr
 import { quietStorage } from '@/empire/session/quiet';
 import { attachEmpire } from '@/empire/stage';
 // The jobs over the empire being played (see syncJobs below).
-import { createEmpireJobs, type EmpireJobs } from '@/empire/jobs';
+import type { EmpireJobs } from '@/empire/jobs';
 import { startSea, type SeaUi } from '@/ui/empire/sea';
 import type { InterfaceHost } from '@/ui/interface';
 
@@ -336,20 +336,18 @@ const game = createGame(tiered(start), {
 
 gameNow = game;
 
-// The jobs (src/empire/jobs: the frame, fishing, harvest, the hand buttons) live
-// as long as the session they belong to: made once there is an interface to put them in, gone with it.
+// ── Jobs owner (Stage 1, marked) ──
+// The jobs (src/empire/jobs: the frame, fishing from the rocks and a pier, felling, the hand buttons, the
+// felled trees) live as long as the empire on one world: made once there is an interface to put them in
+// (src/app/lights.ts, startLightsJobs), stepped once a frame (the frame loop below).
 let jobs: EmpireJobs | null = null;
-let jobsFor: SessionDriver | null = null;
-// The sea (the voyage owner's) is made with them: the helm is one of the frame's jobs, fishing from the deck another.
 function syncJobs(): void {
-  if (jobsFor === session) return;
-  voyage?.dispose(); // the sea goes before the frame its helm is registered with
-  voyage = null;
-  jobs?.dispose();
-  jobs = session && ui ? createEmpireJobs({ view, session, parent: ui.el, hud: ui.hud, track }) : null;
-  jobsFor = jobs ? session : null;
-  if (jobs && session) voyage = seaFor(session, jobs);
+  if (jobs || !lightsBoot || !lightsRun || !ui) return;
+  jobs = startLightsJobs({ boot: lightsBoot, run: lightsRun, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => lightsRun!.empire, track });
+  // (The first Empire build's sea is never made on one world: retired.)
+  if (session) voyage = seaFor(session, jobs);
 }
+// ── end Jobs owner ──
 
 /** The session over an empire whose region the game has just opened. */
 function makeSession(b: NonNullable<typeof boot>): SessionDriver {
@@ -1030,6 +1028,8 @@ function frame(now: number): void {
   // Empire's clock and whoever runs on it (the sea, a job), before life.
   session?.frame(dt, real);
   lightsRun?.frame(real);
+  // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
+  jobs?.step(dt, real);
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).

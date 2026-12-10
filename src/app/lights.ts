@@ -17,6 +17,9 @@
 // dressing, with the light mask; ticked every frame with the clock and the seconds played (`state.play`).
 
 import { hash } from '@/core/rand';
+import { createEmpireJobs, type EmpireJobs, type JobsEmpire } from '@/empire/jobs';
+import { shoreRock } from '@/empire/jobs/rocks';
+import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
@@ -224,4 +227,35 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       return takenOver;
     },
   };
+}
+
+// ── Jobs owner (Stage 1): the mini-games over the empire being played ───────────────────────────────
+/**
+ * Fishing from the rocks and a pier, and felling any tree in the light (src/empire/jobs), with their hand
+ * buttons and the felled trees drawn in the town. Made once there is an interface to put them in;
+ * `step(dt, real)` once a frame; `dispose()` with the empire. `empire` is the Rules owner's Empire once the
+ * shell makes one (a stand-in from src/empire/jobs/standin.ts until then).
+ */
+export function startLightsJobs(o: {
+  boot: LightsBoot;
+  run: LightsRun;
+  view: TownView;
+  parent: HTMLElement;
+  hud?: { hide(on: boolean): void; readonly hidden?: boolean };
+  shape(): ShapePlan;
+  empire(): JobsEmpire | null;
+  track?(event: string, props: Record<string, string | number>): void;
+}): EmpireJobs {
+  const rock = shoreRock(o.boot.terrain, o.boot.plan.size, o.boot.plan.landing.fire);
+  return createEmpireJobs({
+    view: o.view,
+    parent: o.parent,
+    ...(o.hud ? { hud: o.hud } : {}),
+    empire: o.empire,
+    shape: o.shape,
+    seed: () => o.boot.world.seed,
+    clear: (x, z) => o.run.field.clear(x, z),
+    rock: () => rock,
+    ...(o.track ? { track: o.track } : {}),
+  });
 }

@@ -4,8 +4,9 @@
 //
 //   ready   hold the button: the rod swings back. Let go: the float flies 2 to 9 squares (0.3 to 1.5
 //           seconds of hold) the way the eye looks.
-//   wait    the float sits 3 to 9 seconds, half that when it landed within a square of a fish's
-//           shape; the fish that will take it swims up. Nibbles dip the float: pulling then scares the
+//   wait    the float sits 3 to 9 seconds (never longer, even while a fish swims up from far off),
+//           half that when it landed within a square of a fish's shape; the fish that will take it
+//           swims up. Nibbles dip the float: pulling then scares the
 //           fish off. Holding at any other time reels the float back in to cast again.
 //   bite    the float goes under with a splash: press within 0.7 seconds, or it is gone.
 //   fight   hold to reel. The fish runs two to five times; reeling through a run strains the line,
@@ -288,8 +289,8 @@ function schedule(a: Angler, world: AnglerWorld): void {
         }
         s.mode = 'come';
         shadow = s.id;
-        // Time enough to swim there at a fish's pace.
-        wait = Math.max(wait, Math.hypot(s.x - f.x, s.z - f.z) / 1.4 + 1.2);
+        // Time enough to swim there at a fish's pace, but never past the longest wait (the fish hurries).
+        wait = Math.min(ANGLE.waitMost, Math.max(wait, Math.hypot(s.x - f.x, s.z - f.z) / 1.4 + 1.2));
       }
     }
   }

@@ -48,8 +48,8 @@ export function speciesOf(seed: number, role: string | undefined): TreeRole {
   return role !== undefined && role in DRAW ? (role as TreeRole) : mixedSpecies(rngOf(seed)('species'));
 }
 
-/** Where a plant stands off its cell's centre, and its size. */
-function standing(seed: number, species: TreeRole): { jx: number; jz: number; scale: number } {
+/** Where a plant stands off its cell's centre, and its size. (Exported for the felling job, src/empire/jobs/woods.ts.) */
+export function standing(seed: number, species: TreeRole): { jx: number; jz: number; scale: number } {
   const r = rngOf(seed);
   // A planter stands square on its cell; everything else wanders a little.
   const loose = species === 'planter-tree' ? 0 : TREE.jitter;
