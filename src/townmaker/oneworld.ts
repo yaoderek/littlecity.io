@@ -68,9 +68,15 @@ interface Island {
   bz1: number;
 }
 
-function islandFor(seed: number): Island {
+/** A ready-made 48 town to stand on a landmass instead of a generated one (a scenario: the stress world). */
+export interface Stamp {
+  world: World;
+  terrain: Terrain;
+}
+
+function islandFor(seed: number, stamp?: Stamp): Island {
   return withMapSize(MAP_DEFAULT, () => {
-    const t = generateTerrain(seed, 2);
+    const t = stamp?.terrain ?? generateTerrain(seed, 2);
     let bx0 = 99, bz0 = 99, bx1 = -1, bz1 = -1;
     for (let z = 0; z < MAP_DEFAULT; z++) {
       for (let x = 0; x < MAP_DEFAULT; x++) {
@@ -89,7 +95,7 @@ function islandFor(seed: number): Island {
  * The big world for a seed: `size` columns a side (the map must be open at that size), 8–12 landmasses
  * (fewer if they do not fit), towns grown on the first `towns` of them.
  */
-export function generateOneWorld(seed: number, size: number, towns = 0): OneWorld {
+export function generateOneWorld(seed: number, size: number, towns = 0, stamps: readonly Stamp[] = []): OneWorld {
   if (SIZE_X !== size) throw new Error(`generateOneWorld: open the ${size} map first (setMapSize)`);
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size); // MAT.water is 0
@@ -98,10 +104,10 @@ export function generateOneWorld(seed: number, size: number, towns = 0): OneWorl
   const boxes: [number, number, number, number][] = [];
   for (let i = 0, tries = 0; lands.length < want && tries < want * 6; tries++, i++) {
     const islandSeed = hash(seed, 'land', i) | 0;
-    const isl = islandFor(islandSeed);
+    const isl = islandFor(islandSeed, stamps[lands.length]);
     if (isl.bx1 < 0) continue;
     // Town islands as generated (the town maker sized them); the rest smaller or larger.
-    const scale = lands.length < towns ? 1 : Math.round(randRange(0.55, 1.45, seed, 'scale', i) * 20) / 20;
+    const scale = lands.length < Math.max(towns, stamps.length) ? 1 : Math.round(randRange(0.55, 1.45, seed, 'scale', i) * 20) / 20;
     const w = Math.ceil((isl.bx1 - isl.bx0 + 1) * scale), d = Math.ceil((isl.bz1 - isl.bz0 + 1) * scale);
     let placed: [number, number] | null = null;
     for (let k = 0; k < 300 && !placed; k++) {
@@ -140,8 +146,10 @@ export function generateOneWorld(seed: number, size: number, towns = 0): OneWorl
   const edges = new Map<EdgeKey, EdgeKind>();
   let seq = 1;
   for (const land of lands) {
-    const grow = land.id < towns && land.scale === 1;
+    const stamp = stamps[land.id];
+    const grow = (land.id < towns || !!stamp) && land.scale === 1;
     const small = withMapSize(MAP_DEFAULT, () => {
+      if (stamp) return { world: stamp.world, levelled: null as Map<number, number> | null };
       const isl = islandFor(land.islandSeed);
       const start = initialWorld(land.islandSeed, isl.terrain, 2);
       if (!grow) return { world: start, levelled: null as Map<number, number> | null };

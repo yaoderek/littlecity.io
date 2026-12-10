@@ -3,14 +3,24 @@ import { key, keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { createStagedResolver } from '@/resolve/staged';
 import { createDistrictResolver, districtsOf } from '@/resolve/districts';
-import { generateOneWorld } from '@/townmaker/oneworld';
+import { generateOneWorld, withMapSize, type Stamp } from '@/townmaker/oneworld';
+import { buildScenario } from '@/scenario';
+import { findScenario } from '@/scenario/discover';
+
+/** DENSE=n: the bench town on the first n landmasses (the stress world). */
+const stamps = (): Stamp[] => {
+  const n = Number(process.env.DENSE ?? 0);
+  if (!n) return [];
+  const built = withMapSize(48, () => buildScenario(findScenario('bench-2000')!));
+  return Array.from({ length: n }, () => ({ world: built.world, terrain: built.terrain }));
+};
 import { applyEdit, canApply } from '@/world/world';
 
 const med = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
 export function main(size = 256, towns = 4, n = 20): void {
   setMapSize(size);
   let t0 = performance.now();
-  const ow = generateOneWorld(5, size, towns);
+  const ow = generateOneWorld(5, size, towns, stamps());
   console.log(`generate ${(performance.now() - t0).toFixed(0)} ms: ${ow.lands.length} lands, ${ow.world.blocks.size} blocks`);
   const r = process.env.WHOLE ? createStagedResolver(ow.terrain) : createDistrictResolver(ow.terrain);
   console.log('districts', districtsOf(ow.world, ow.terrain).list.map((d) => d.box.join(',')).join(' | '));
@@ -50,7 +60,7 @@ export function main(size = 256, towns = 4, n = 20): void {
 export function memory(size = 256, towns = 4): void {
   const gc = (globalThis as { gc?: () => void }).gc;
   setMapSize(size);
-  const ow = generateOneWorld(5, size, towns);
+  const ow = generateOneWorld(5, size, towns, stamps());
   gc?.();
   const m0 = process.memoryUsage();
   const r = process.env.WHOLE ? createStagedResolver(ow.terrain) : createDistrictResolver(ow.terrain);

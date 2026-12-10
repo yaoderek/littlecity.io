@@ -52,7 +52,7 @@ import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario }
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate, type LandGate } from '@/world/world';
-import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
+import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
@@ -95,6 +95,13 @@ function freshIsland(seed: number, pinned?: TerrainGen): GameStart {
   const gen: TerrainGen = pinned ?? (new URLSearchParams(location.search).get('gen') === '1' ? 1 : NEW_ISLAND_GEN);
   const terrain = generateTerrain(seed, gen);
   return { terrain, world: initialWorld(seed, terrain, gen) };
+}
+/** The stress world's towns: the bench scenario built on its own 48 island, N times. */
+async function denseStamps(n: number): Promise<Stamp[]> {
+  const s = (await import('@/scenario/discover')).findScenario('bench-2000');
+  if (!s) return [];
+  const built = withMapSize(MAP_DEFAULT, () => buildScenario(s));
+  return Array.from({ length: n }, () => ({ world: built.world, terrain: built.terrain }));
 }
 /** A saved or shared town: on the island its own generator made (World.terrainGen; absent = 1). */
 const townOf = (world: World): GameStart => ({ world, terrain: terrainOf(world) });
@@ -185,7 +192,10 @@ if (shared?.ok) {
 } else if (oneWorldSize) {
   setMapSize(oneWorldSize);
   const towns = Math.max(0, Math.min(12, Number(params.get('towns') ?? 4) | 0));
-  oneWorld = generateOneWorld(seedParam !== null ? Number(seedParam) | 0 : 5, oneWorldSize, towns);
+  // ?dense=N: the 2,118-block bench town on the first N landmasses instead (the stress world).
+  const dense = Math.max(0, Math.min(8, Number(params.get('dense') ?? 0) | 0));
+  const stamps = dense ? await denseStamps(dense) : [];
+  oneWorld = generateOneWorld(seedParam !== null ? Number(seedParam) | 0 : 5, oneWorldSize, towns, stamps);
   start = { world: oneWorld.world, terrain: oneWorld.terrain };
   visiting = true;
   // Locked land: only the first landmass's territory is open; U opens the one under the middle of the view.
