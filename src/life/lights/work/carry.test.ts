@@ -147,4 +147,19 @@ describe('carriers in the town', () => {
     step(4);
     expect(on().stacks['windmill@1']).toBe(1);
   });
+
+  test('two towns: each link carried between its own two doors, nothing crossing between the towns', () => {
+    const far = { from: 'mill@9', to: 'bakery@9', fromAt: key(26, 1, 40), toAt: key(30, 1, 40) };
+    const { step, on } = run([link(), link(far)]);
+    let crossed = false;
+    for (let i = 0; i < 90; i++) {
+      step(1);
+      for (const c of on().carriers) {
+        const home = c.link.startsWith('mill@9') ? { z: 40 } : { z: 20 };
+        if (Math.abs(c.z - (home.z + 0.5)) > 6) crossed = true;
+      }
+    }
+    expect(on().carriers.length).toBe(2);
+    expect(crossed).toBe(false);
+  });
 });

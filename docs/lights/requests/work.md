@@ -1,4 +1,52 @@
-# Work: running note (Round A, branch `lights/a-work`)
+# Work: running note
+
+## Stage 4 (chapter 5, "The town works"), branch `lights/4-work`
+
+**Done**
+- **Every working link carried** (`src/life/lights/work/carry.ts`, `carry.system.ts`): one carrier per link with
+  `carried` > 0, the link's good in her arms (grain and flour sacks, a tray of loaves, a basket of apples, the
+  catch, a fleece, herbs, honey), door to door along the walking graph and back, off again every 60 ÷ `carried`
+  s (a cart's three loads every 180 ÷ `carried`), at once if the trip took longer. On a `cart` link she pushes a
+  handcart of three loads out and the empty one back; idle, the cart stands by the source's door. Her link
+  stopped (or asleep), she walks home in at the source's door. In Empire the base town's own carrying legs
+  (`bread:sack`, `bread:deliver`, `apples:deliver`, `fish:deliver`…) are not offered (`CARRIED_LEGS`, ./shut.ts),
+  so a link is never carried twice; work at the source (baking, fishing, picking) stays.
+- **Loads waiting**: `Producer.waiting` (0–6) heaped against the wall by a source's door (its own good) or at a
+  seller's counter (what reaches it), three, two, one; one load more or less every 0.7 s with a dust puff.
+- **Somebody at work** (`workers.system.ts`) at each staffed paddock, herb garden, hives, barn, watermill,
+  greenhouse, quay, port and inn (the base town already shows the others), from her own door, two poses in
+  turn, home when it shuts. Hands wanted boards stand at every shut producer of any kind (sawpit and quarry
+  included, by their structure).
+- **The woodcutter**: an axe swung on twos while she chops (on her shoulder walking), her tree lifted and falling
+  away from her, lying, taken up as timber with a puff, a stump (the jobs' mesh), then a sapling growing back as
+  the rules' `stumps()` count it, and the tree as it was.
+- **Per town**: carriers walk only the rules' links (never between towns unless linked); workers come from their
+  own producer's worker door (test: two towns' links, nothing crossing).
+- **Prepared scene** `?empire=new&ready=chains` (`src/app/ready/work.ts`, registered in `lights-ready.ts`, test
+  `src/app/ready/work.test.ts`).
+- Bubbles: the trunk's size (77553efb) kept as is.
+
+**Cost** (seed 7, `ready=chains`: 52 people, 12 links, 12 carriers): the work's four systems headless 0.05 ms a
+frame, 0.20 ms per edit at worst (the shared walking graph's router made again; one router for all of the
+work's walkers, `work/paths.ts`). In the browser (1440×900, M-series GPU) life per frame over 200 frames: 0.66 ms
+mean, 1.0 ms p95 with the work on; 0.88 / 1.6 with it off (the difference is noise: the work's share is under
+the measurement's). Caps: carriers 16 / 8 / 4, workers 12 / 6 / 2, all asleep past 48 columns from the view.
+
+**Scene, what it shows** (honest about what it does not): chapter 5 by the fire, 52 people; the bread chain
+whole (wheat field → windmill → bakery → stall and shops), sacks walking from the mill, handcarts on the
+square's short links; crates waiting at the stall (3) beside the empty squares of its plaza with a second
+Stall held; an orchard on the far side with its shop down a lane with five gaps (paving them turns its links
+to handcarts: tested). Not as asked: the orchard's apples also go to the bakery side (the lit land is too small
+on seed 7 for a 26-step lane with no other seller nearer), and there are 52 people, not 40 (the bread side's
+producers need their workers).
+
+**Not done**: a bare counter where nothing arrives (the stall's goods are in its baked mesh); the stall's stack
+can be hidden behind houses south of it; no 80-person measurement (52 was the scene); the woodcutter's round
+and the fall not seen in a browser yet (tests only).
+
+---
+
+## Round A (branch `lights/a-work`)
 
 **Latest (after the real rules, 8b03d2e4+, and `lights/a-shore` merged):** coins only for `earned` whose
 `why` is not `'rate'` (and the discoveries', the return's); the gathering's coin is the rules' `earned`
