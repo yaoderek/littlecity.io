@@ -326,3 +326,68 @@ describe('seeing', () => {
     expect(edit).toBeLessThan(0.5);
   });
 });
+
+// ─────────────────────────────────────────────────────────── a lost light ──
+
+describe('a lost light (Review Focus 2)', () => {
+  const town = (lighthouseRuin?: number) =>
+    fakeShape([
+      { id: 1, kind: 'lighthouse', cols: [[60, 20]], ...(lighthouseRuin ? { ruin: lighthouseRuin } : {}) },
+      { id: 2, kind: 'house', cols: [[90, 20], [91, 20]] }, // 30.5 from the lighthouse, 80.5 from the fire
+      { id: 3, kind: 'house', cols: [[30, 20]] }, // 20 from the fire: lit either way
+    ]);
+  const fire = great('fire', 10, 20, FIRE_REACH);
+
+  test('a lost light sleeps its land and wakes it whole', () => {
+    const size = 128;
+    const lit = town();
+    const m = maskOf(size, lightsOf(lit.world, lit.shape, [fire]), blank(size));
+    const whole = m.bytes.slice();
+    expect(m.clear(60, 20) && m.clear(95, 20) && m.clear(30, 20)).toBe(true);
+
+    // Burnt: its land and the house it tethered go under mist; the fire's land does not.
+    const burnt = town(packRuin({ stage: 3 }));
+    const v = m.version;
+    expect(m.setLights(lightsOf(burnt.world, burnt.shape, [fire]))).toBe(true);
+    expect(m.version).not.toBe(v);
+    expect(m.clear(60, 20) || m.clear(95, 20) || m.clear(90, 20)).toBe(false);
+    expect(m.clear(30, 20) && m.clear(10, 20)).toBe(true);
+    // Seen never goes back: what was clear shows through the mist.
+    for (let i = 0; i < whole.length; i++) expect(m.bytes[i] === 0).toBe(whole[i] === 0);
+    expect(m.bytes[60 + 20 * size]).toBe(1);
+    // The burnt lighthouse can be mended through the mist; nothing round it can be built.
+    expect(m.mendable(60, 20)).toBe(true);
+    expect(m.mendable(61, 20)).toBe(false);
+
+    // Mended: exactly the same land, clear again.
+    expect(m.setLights(lightsOf(lit.world, lit.shape, [fire]))).toBe(true);
+    expect([...m.bytes]).toEqual([...whole]);
+    expect(m.mendable(60, 20)).toBe(false);
+  });
+
+  test('removing a great light un-clears only what it alone lit; another great light keeps its huts', () => {
+    const size = 128;
+    const lights = [great('a', 20, 20), great('b', 70, 20), small('h', 45, 20), small('far', 100, 20)];
+    const m = maskOf(size, lights, blank(size));
+    expect(m.clear(45, 20) && m.clear(100, 20)).toBe(true);
+    m.setLights(lights.filter((l) => l.id !== 'b'));
+    expect(m.clear(45, 20)).toBe(true); // 25 from a
+    expect(m.clear(70, 20) || m.clear(100, 20)).toBe(false);
+    m.setLights(lights);
+    expect([...m.bytes]).toEqual([...maskOf(size, lights, blank(size)).bytes]);
+  });
+
+  test('losing a great light in a 400-light world is still cheap', () => {
+    const lights = townLights(256, 400, 1);
+    const m = maskOf(256, lights, blank(256));
+    const without = lights.filter((l) => l.id !== 'g0');
+    let b = Infinity;
+    for (let i = 0; i < 20; i++) {
+      const t0 = performance.now();
+      m.setLights(i % 2 ? lights : without);
+      b = Math.min(b, performance.now() - t0);
+    }
+    console.log(`light mask, 256 map, 400 lights: a great light lost or relit ${b.toFixed(3)} ms`);
+    expect(b).toBeLessThan(2);
+  });
+});
