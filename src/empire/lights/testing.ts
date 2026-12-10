@@ -4,6 +4,7 @@
 import { resolveScenario, scenario } from '@/scenario';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type Town } from '../lights-api';
+import { skyAt } from './sky';
 
 /** A town on flat land, resolved with its dressing. */
 export function town(build: (b: TownBuilder) => void, seed = 1) {
@@ -17,13 +18,19 @@ export function played(build: (b: TownBuilder) => void, e: Empire = createEmpire
   e.see(t.world, t.shape, t.dressing, null);
   return { e, t };
 }
-/** Plays `seconds` of the game in steps of a quarter second. */
+/** Plays `seconds` of the game in steps of a quarter second, the sky reported as the shell would (`from.play` is seconds into a new game). */
 export function play(e: Empire, seconds: number, from = { play: 0, now: 0 }): { play: number; now: number } {
   let { play: p, now } = from;
+  const look = () => {
+    const k = skyAt(p);
+    e.sky(k.part, k.progress);
+  };
+  look();
   e.tick(now, p);
   for (let i = 0; i < seconds * 4; i++) {
     p += 0.25;
     now += 250;
+    look();
     e.tick(now, p);
   }
   return { play: p, now };

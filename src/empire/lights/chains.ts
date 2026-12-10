@@ -57,7 +57,7 @@ export function shareOf(steps: number): number {
 }
 
 /** The walking-graph nodes a person stands on to reach a producer: outside its doors, else beside it. */
-function placesOf(p: Found, nav: NavGraph): number[] {
+export function placesOf(p: Pick<Found, 'structure' | 'cells'>, nav: NavGraph): number[] {
   const out = new Set<number>();
   if (p.structure !== null) for (const i of nav.doorsOf.get(p.structure) ?? []) if (nav.doors[i]!.node >= 0) out.add(nav.doors[i]!.node);
   if (out.size > 0) return [...out];

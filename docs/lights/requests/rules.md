@@ -1,5 +1,22 @@
 # Rules: running note
 
+## Round A (on `lights/3-rules`)
+
+- **The first night is the sky's** (for Shore): call `sky(part, progress)` every tick, before `tick`. `night` is
+  the first real night's progress (0 before it falls, 0 → 1 through it, 1 from its dawn). Chapter 1 ends when a
+  house stands and the first dawn has come, in either order. `glow` falls 1 → 0.6 → 0.2 by thirds of the
+  night since the fire was last made bright; `spars`, `feedSpar()` (only in the night), `feedBlock()`;
+  `fireHeld` at its dawn if it never fell to embers. A town day is now one loop of the sky, 480 s of play
+  (`TOWN_DAY`). A save from before (past chapter 1, or inside the old timed night) opens with the night passed.
+  The loop the simulator and tests report is in `src/empire/lights/sky.ts` (30 s before dusk, dusk 60, night
+  105, dawn 45, day 270). Pacing with this and mends 1, 3 and 5 alone (no spars fed, before the retune): chapter 2
+  at its dawn, 3.3 min; the stall at 3.5; the flag at 5.0–5.5 (retuned at the end of Round A).
+
+- **`earned.why`** (for Work, Derek's note: coins only for one-time things): `'rate'` is a producer's steady
+  income (still sent in round sums as it accrues; draw nothing for it); one-time pay is `'gather'` (a bubble, a
+  barn), `'job'` (a mini-game), `'salvage'`, `'deal'` (a trader's load or a hand-caught load), `'spar'` (the
+  first night's barrel). Time away and discoveries keep their own events (`away`, `discovered`).
+
 ## Stage 3 (chapter 4, "Not alone"), branch `lights/3-rules`
 
 **Done** (122 tests in `src/empire/lights/`): `Stage 3: the rules' first cut` (the interface, stubs); then the

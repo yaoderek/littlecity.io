@@ -1,38 +1,41 @@
-// Blocks' and gold's other sources (design 7.1, 9): felling and fishing with their taper; blocks and
+// Blocks' and gold's other sources (design 7.1, 9): felling and fishing (no taper; stumps grow back); blocks and
 // special pieces bought with gold at prices that rise.
 
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { play, played } from './testing';
-import { BLOCK_PRICE, FIRST_NIGHT, JOB, SPECIAL, TOWN_DAY, WRECK_BLOCKS } from './tuning';
+import { BLOCK_PRICE, JOB, SPECIAL, TOWN_DAY, WRECK_BLOCKS } from './tuning';
+import { FIRST_DAWN } from './sky';
 
 const at = key(10, 1, 10);
 
 describe('felling and fishing', () => {
-  test('felling pays a block or two by how well it went, never none', () => {
+  test('felling pays 2 blocks, 3 for a near-perfect go; the tree is a stump until it grows back', () => {
     const e = createEmpire(1, null, 0);
     const got: EmpireEvents['blocks'][] = [];
     e.on('blocks', (p) => got.push(p));
-    expect(e.jobPaid('felling', 0, at).blocks).toBe(1);
-    const best = e.jobPaid('felling', 1, at).blocks;
-    expect(best).toBe(Math.round(JOB.fellBlocks * 1.5));
-    expect(best).toBeGreaterThan(1);
-    expect(e.blocks).toBe(WRECK_BLOCKS + 1 + best);
+    expect(e.jobPaid('felling', 0, at).blocks).toBe(JOB.fellBlocks);
+    expect(e.jobPaid('felling', 1, at).blocks).toBe(0); // a stump
+    expect(e.stumps()).toEqual([{ at, back: JOB.regrow }]);
+    expect(e.jobPaid('felling', 1, key(12, 1, 10)).blocks).toBe(JOB.fellPerfect);
+    expect(e.blocks).toBe(WRECK_BLOCKS + JOB.fellBlocks + JOB.fellPerfect);
     expect(got.map((g) => g.why)).toEqual(['felling', 'felling']);
+    play(e, JOB.regrow + 1);
+    expect(e.stumps().some((t) => t.at === at)).toBe(false);
+    expect(e.jobPaid('felling', 0, at).blocks).toBe(JOB.fellBlocks);
   });
 
-  test('after five goes in a town day each pays less, never under 1; the next day pays in full again', () => {
+  test('no taper: the world is the limit. Fishing pays 4 to 12 by the catch, the first fish of a town day 10 at least', () => {
     const e = createEmpire(1, null, 0);
-    const paid = Array.from({ length: 12 }, () => e.jobPaid('fishing', 1, at).gold);
-    expect(paid.slice(0, JOB.fullGoes).every((g) => g === paid[0])).toBe(true);
-    expect(paid[JOB.fullGoes]!).toBeLessThan(paid[0]!);
-    for (let i = JOB.fullGoes; i < paid.length - 1; i++) expect(paid[i + 1]!).toBeLessThanOrEqual(paid[i]!);
-    expect(Math.min(...paid)).toBeGreaterThanOrEqual(1);
-    const fell = Array.from({ length: 30 }, () => e.jobPaid('felling', 0, at).blocks);
-    expect(Math.min(...fell)).toBe(1);
+    expect(e.jobPaid('fishing', 0, at).gold).toBe(JOB.firstFish);
+    const paid = Array.from({ length: 12 }, () => e.jobPaid('fishing', 0, at).gold);
+    expect(paid.every((g) => g === JOB.fishMin)).toBe(true);
+    expect(e.jobPaid('fishing', 1, at).gold).toBe(JOB.fishMax);
+    const trees = Array.from({ length: 30 }, (_, i) => e.jobPaid('felling', 0, key(5 + (i % 30), 1, 20)).blocks);
+    expect(trees.every((b) => b === JOB.fellBlocks)).toBe(true);
     play(e, TOWN_DAY + 1);
-    expect(e.jobPaid('fishing', 1, at).gold).toBe(paid[0]);
+    expect(e.jobPaid('fishing', 0, at).gold).toBe(JOB.firstFish);
   });
 
   test('a job it does not know pays nothing', () => {
@@ -61,11 +64,26 @@ describe('buying', () => {
   test('each special bought makes the next dearer', () => {
     const e = createEmpire(1, null, 0);
     played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
-    play(e, FIRST_NIGHT + 1);
+    play(e, FIRST_DAWN + 1);
     for (let i = 0; i < 200; i++) e.jobPaid('fishing', 1, at);
     const price = () => e.specials().find((s) => s.piece === 'stall')!.price;
     expect(price()).toBe(SPECIAL.stall.price);
     expect(e.buySpecial('stall')).toBe(true);
     expect(price()).toBeGreaterThan(SPECIAL.stall.price);
+  });
+});
+
+describe("what the town shows of gold coming in", () => {
+  test("steady income is 'rate' (no coin drawn); one-time pay says what it was", () => {
+    const e = createEmpire(1, null, 0);
+    const whys = new Set<string | undefined>();
+    e.on('earned', (p) => whys.add(p.why));
+    played((b) => {
+      b.house(10, 10, { w: 2, d: 2 });
+      b.put('stall', 14, 10);
+    }, e);
+    play(e, 120);
+    e.jobPaid('fishing', 1, at);
+    expect([...whys].sort()).toEqual(['job', 'rate']);
   });
 });

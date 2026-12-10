@@ -161,7 +161,7 @@ describe('ruins and Mend', () => {
     expect(e.blocks).toBeLessThanOrEqual(0);
     expect(e.payMend(3, 'blocks')).toBe(false);
     expect(e.payMend(3, 'gold')).toBe(false);
-    while (e.blocks < 1) e.jobPaid('felling', 0.5, 0);
+    for (let i = 0; e.blocks < 1 && i < 100; i++) e.jobPaid('felling', 0.5, key(2 + (i % 40), 1, 40 + Math.floor(i / 40)));
     expect(e.payMend(3, 'blocks')).toBe(true);
   });
 });
