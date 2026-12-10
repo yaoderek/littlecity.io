@@ -5,8 +5,8 @@ import { describe, expect, test } from 'vitest';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire } from '../lights-api';
 import { happinessFactor } from './empire';
-import { happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
-import { play, played } from './testing';
+import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
+import { play, played, town } from './testing';
 import { ENTRIES } from '@/guide/entries';
 import { BOAT_EVERY, FIRST_SETTLERS, HAPPY_TO_ARRIVE, RATE, WANT_FROM } from './tuning';
 
@@ -107,5 +107,13 @@ describe('the multiplier', () => {
     const f = happinessFactor(u.happiness);
     expect(u.happiness).toBeLessThan(50);
     for (const p of u.producers()) if (p.staffed) expect(p.rate).toBeCloseTo(RATE[p.kind] * f, 6);
+  });
+});
+
+describe('pride', () => {
+  test('a Monument counts toward pride', () => {
+    const plain = countWants(town((b) => b.house(10, 10, { w: 4, d: 2 })).shape, null, new Set());
+    const proud = countWants(town((b) => b.house(10, 10, { w: 4, d: 2 }).put('monument', 20, 20)).shape, null, new Set());
+    expect(proud.pride).toBe(plain.pride + 1);
   });
 });

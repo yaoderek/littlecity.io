@@ -121,3 +121,29 @@ describe('pacing, chapter 5', () => {
     }
   });
 });
+
+describe('pacing, chapter 6 (first half)', () => {
+  let ch6: SimResult[] = [];
+  beforeAll(() => {
+    ch6 = simulateAll(20, 6);
+  }, 900_000);
+
+  test('the Red Sails beaten 50 to 90 minutes of play after chapter 5, by a few cogs with cannon and two squads, after an assault beaten off', () => {
+    for (const r of ch6) {
+      const who = `${r.kind} seed ${r.seed}`;
+      expect(r.redAt, who).not.toBeNull();
+      expect(r.redAt! - r.ch5At!, who).toBeGreaterThanOrEqual(50);
+      expect(r.redAt! - r.ch5At!, who).toBeLessThanOrEqual(90);
+      expect(r.fleetMade, who).toBe('3 cogs, 2 squads');
+      expect(r.assaults, who).toBeGreaterThanOrEqual(1);
+      expect(r.squadAt, who).not.toBeNull();
+    }
+  });
+
+  test('never stuck; time away worth coming back for', () => {
+    for (const r of ch6) {
+      expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
+      expect(r.away8ch6, `${r.kind} seed ${r.seed}`).toBeGreaterThan(10_000);
+    }
+  });
+});

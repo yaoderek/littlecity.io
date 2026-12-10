@@ -1,5 +1,75 @@
 # Rules: running note
 
+## Stage 5a (chapter 6, first half: Across the water, and the Red Sails), on `lights/3-rules`
+
+**Done** (170 tests in `src/empire/lights/`): three debts (a slip counts the way only: `717e7e10`; the woodcutter
+spares orchards and the good timber: `a56d5367`; a Monument counts toward pride: `5b3ab0ac`); `Stage 5a: the
+rules' first cut` (`d1a64ff9`); the rules (`war.ts`, in `empire.ts`); the simulator through this half.
+
+**Interface additions**: `allows` may answer `why: 'gold'` (a bridge too long for the gold); `setWater(isWater)`,
+`bridgePrice(edits)`; `TownState.canJoin / joined`, `askToJoin(town)`, event `joined`; `Barracks`, `barracks()`,
+`train(barracks)`, `Squad`, `squads()`, event `trained`, `board(squad, ship)`; `Ship.guns / carries / aboard /
+inFleet`, `fleet()`, `setFleet(ship, on)`, `flagship`, `setFlagship(ship)`; `NationId`, `Nation`,
+`setNations(forts)`, `nations()`, `notice(nation)`, `assaultDue`, event `assault`, `assaultOver(id, r)`;
+`expedition()`, `sendFleet(nation)`, event `fleetSailed`, `battleBegun(nation)` (event `battle`), `BattleResult`,
+`battleOver(nation, r)`, `landing(nation)` (event `landed`), `fortTaken(nation)` (the great `Light`, id
+`fort:<nation>`, reach 60; event `beaten`), `fortLost(nation)` (event `fortLost`); chapter 6's goal (a bridge, a
+squad, the Red Sails beaten) with its line "Build a bridge, train a squad, and beat the Red Sails" (nine languages).
+
+**What the light module must give** (Light/Engine): a bridge carries the player's light across as land does
+(`mask.clear` over the bridge squares and the island beyond, as `lightsOf` treats land); a joined town's light
+the player's (drop `Light.town` on `joined`); a beaten fort's light (`lights()` holds it, id `fort:<nation>`).
+
+**What Nations calls**: `setNations([{ id: 'red-sails', x, z }])` at boot (the fort's column); `notice('red-sails')`
+when the player's light or an explored swath comes within 40 columns of their waters; draw their fort from
+`nations()` (`strength` ships, `garrison`, `weakenedFor`), their sails on the map from the `assault` event (its
+`from` is the fort).
+
+**What Battle calls**: `fleet()`, `flagship`, `ships()` (`guns`, `aboard`); on "Send the fleet" the shell calls
+`sendFleet(nation)` (event `fleetSailed`); when their ships come out `battleBegun(nation)` (answers how many); at
+the end `battleOver(nation, { theirsLost, oursLost: [ship ids], won })` once (lost ships take their squads); then
+`landing(nation)` (event `landed`, with the garrison); at the beacon `fortTaken(nation)` → the `Light` (add it to
+the field), or `fortLost(nation)`. `expedition()` says where an expedition stands after a reload. Defence: an
+assault ends with `assaultOver(id, { repelled, burnt, stolen })` once, as `raidOver`; squads at home are `ready`.
+
+**What Interface calls**: a barracks' menu from `barracks()` (`price`, `people`, `training`, `can`), `train(key)`;
+ships' orders: `setFleet`, `setFlagship`, `board`; a fort's card: `nations()`, "Send the fleet" → `sendFleet`; a
+town's card: "Ask them to join" when `canJoin` → `askToJoin`; Path/Plaza/Arch over water: `bridgePrice(edits)`
+at the cursor, `allows` refusing with `'gold'`. Pieces: the role `barracks` on the recognised building.
+
+**Calls I took**
+- **The fort is weakened before it falls**: full strength five longships and twenty soldiers; weakened (an
+  assault beaten off, for thirty minutes) four and sixteen. "A few cogs with cannon and two squads" (three cogs,
+  the flagship's gun doubled at the helm; two squads of eight) beat the weakened fort, literally (`war.test.ts`);
+  a galleon (twelve guns, three squads) beats it at full strength. So the player sits through an assault first.
+- **Squads 4,000 gold** (eight people, two minutes): at 300 the war cost nothing to a chapter-5 town.
+- **Galleon 12,000** (was 2,500): it wins the sea alone and carries three squads.
+- **Assaults**: the first 25 minutes after notice (they gather), then one in twenty minutes, only while played;
+  3–5 longships by the town's own defence; a beaten one weakens the fort. Fort ships sunk are rebuilt one per
+  10 minutes. A lost expedition costs the ships lost (and squads aboard them) or the squads ashore; nothing else.
+- **Bridges**: the rules need `setWater`; a span's squares past six cost 40 gold each, taken when seen and given
+  back when taken up; `allows` refuses with `'gold'` when the gold is short.
+- **The ally**: standing 80 and friendly (its route running) for ten minutes of play; joined, its buildings are the
+  player's (within 12 columns of it) and it is a home town of its own.
+- **Squads leave their homes** (people −8; the homes take settlers again).
+
+**Pacing, chapter 6's first half** (20 seeds each; minutes of play, min / median / max; the model explores for
+twenty minutes with its trading cog before the Red Sails notice it, trains two squads, lays down two more cogs,
+beats an assault off and strikes while their fort is weak)
+
+| Player | Ch.6 begins | Noticed | First assault | First squad | Fleet ready | Sailed | Red Sails beaten | This half took |
+|---|---|---|---|---|---|---|---|---|
+| 3 × 10 min a day | 69.4 / 69.4 / 69.7 | 89.4 / 89.4 / 89.7 | 114.4 / 114.4 / 114.7 | 72.0 | 116.8 | 116.8 | 122.0 | 52.3 / 52.7 / 52.7 |
+| 30 min a day | 74.8 / 75.3 / 75.5 | 94.8 / 95.3 / 95.5 | 119.8 / 120.3 / 120.5 | 78.0 / 78.5 / 78.5 | 122.1 / 122.6 / 125.2 | 122.1 / 122.6 / 125.2 | 127.1 / 127.6 / 130.2 | 52.1 / 52.3 / 55.4 |
+| never away | 74.8 / 75.3 / 75.5 | 94.8 / 95.3 / 95.5 | 119.8 / 120.3 / 120.5 | 77.9 / 78.5 / 78.9 | 121.8 / 122.3 / 122.8 | 121.8 / 122.3 / 122.8 | 126.8 / 127.3 / 127.8 | 52.0 / 52.1 / 52.3 |
+
+The fleet each time: three cogs and two squads. One assault sat through before the expedition. Never stuck.
+Coming back after 8 hours at this half's start: 57,734 gold (a town with a town hall and warehouses: the full
+8 hours), enough for the whole war chest: the sittings player's chest is bought by its time away. The model
+waits up to five minutes with everything bought for the first assault (it could grow the town meanwhile).
+
+---
+
 **Only the player's own things count** (fix, `src/empire/lights/own.ts`): an entry, producer, home, a want's
 material, a chain, a shipyard, a Flag counts only when it is the player's (a piece of it placed after the
 empire first saw the world, or ground only, or a ruin the player mended, or a town the player's Flag was dropped

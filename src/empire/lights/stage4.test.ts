@@ -20,7 +20,8 @@ describe('the shipyard', () => {
     e.tick(0, 0);
     const [yard] = e.yards();
     expect(yard).toBeDefined();
-    expect(yard!.slip).toBeGreaterThanOrEqual(SHIPS.cog.slip);
+    expect(yard!.slip).toBe(SHIPS.cog.slip); // the way itself: six (not the two side decks)
+    expect(yard!.offers.find((o) => o.kind === 'galleon')!.can).toBe(false);
     expect(yard!.offers.find((o) => o.kind === 'cog')).toMatchObject({ price: SHIPS.cog.price, minutes: SHIPS.cog.minutes, can: true });
     const gold = e.gold;
     expect(e.buildShip(yard!.key, 'cog')).toBe(true);
@@ -104,7 +105,7 @@ describe("chapter 5's goal", () => {
     const f = { houseBuilt: true, nightPassed: true, people: 0, stallEarning: true, flags: 1, boatRepaired: true, beaconsRelit: 1 };
     expect(goalOf(5, f)).toMatchObject({ done: 0, of: 4 });
     expect(goalOf(5, { ...f, people: CH5.people, happiness: CH5.happiness, shipyard: true, launched: true })).toMatchObject({ done: 4, of: 4 });
-    expect(goalOf(6, f).line).toMatch(/three nations/);
+    expect(goalOf(6, f).line).toMatch(/Red Sails/);
     void played;
   });
 });

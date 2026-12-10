@@ -111,6 +111,57 @@ export interface Ship {
   route: string | null;
   /** The shipyard she was built at (its key). */
   yard: string;
+  /** Stage 5a: her guns (a cog one, a galleon six a side), the squads she can carry, and those aboard. */
+  guns?: number;
+  carries?: number;
+  aboard?: readonly number[];
+  /** Stage 5a: sailing with the flagship. */
+  inFleet?: boolean;
+}
+
+/** Stage 5a: a barracks of the player's (Pieces: a long House beside a fenced yard) and its menu. */
+export interface Barracks {
+  key: string;
+  at: CellKey;
+  /** The home town it stands in. */
+  town: string;
+  /** A squad's price in gold and the people it takes from that town. */
+  price: number;
+  people: number;
+  /** A squad in training here (its id, 0–1), or null. */
+  training: { squad: number; progress: number } | null;
+  can: boolean;
+}
+/** Stage 5a: a squad of soldiers. */
+export interface Squad {
+  id: number;
+  barracks: string;
+  town: string;
+  state: 'training' | 'ready' | 'aboard' | 'ashore';
+  /** The ship carrying her, when aboard. */
+  ship: number | null;
+}
+/** Stage 5a: a hostile nation (design 11.2). The first is the Red Sails. */
+export type NationId = 'red-sails' | 'iron-fleet' | 'grey-court';
+export interface Nation {
+  id: NationId;
+  /** It has noticed the player (its waters came within reach of the player's light or an explored swath). */
+  noticed: boolean;
+  /** Its fort's ships and garrison (soldiers) now. */
+  strength: number;
+  garrison: number;
+  /** Seconds of play its fort stays weakened after a beaten assault (0: not weakened). */
+  weakenedFor: number;
+  beaten: boolean;
+}
+/** Stage 5a: an expedition's sea fight, as Battle reports it. */
+export interface BattleResult {
+  /** Their ships sunk, set afire or struck. */
+  theirsLost: number;
+  /** The player's ships lost (ids). */
+  oursLost: readonly number[];
+  /** The player's side held the sea: the landing may go ahead. */
+  won: boolean;
 }
 /** Stage 4: a shipyard of the player's and what its slip can build, with prices in gold and minutes to build. */
 export interface Yard {
@@ -193,6 +244,9 @@ export interface TownState {
   met: boolean;
   /** 0–100; starts at 30. */
   standing: number;
+  /** Stage 5a: it may be asked to join (standing 80, and a route run ten minutes of play); it has joined. */
+  canJoin?: boolean;
+  joined?: boolean;
   stance: Stance;
   /** A friendly town's trader sails a route and pays a steady rate (a `route` producer). */
   route: boolean;
@@ -255,6 +309,20 @@ export interface EmpireEvents {
   blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' | 'sawpit' | 'quarry' };
   /** Stage 4: a ship slides down the slip. */
   launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
+  /** Stage 5a: a survivor town joined the empire: its light is the player's now (drop the `Light.town` flag). */
+  joined: { town: string };
+  /** Stage 5a: a squad is trained and drills in its barracks' yard. */
+  trained: { squad: number; barracks: string };
+  /** Stage 5a: a nation's assault: its sails leave its waters (on the map at once), landing in `landsIn` seconds of play. */
+  assault: { id: number; nation: NationId; ships: number; raiders: number; from: { x: number; z: number }; landsIn: number };
+  /** Stage 5a: the expedition: the fleet sails; their ships come out; the sea fight is over; the squads are ashore. */
+  fleetSailed: { nation: NationId; ships: readonly number[]; squads: readonly number[] };
+  battle: { nation: NationId; ships: number };
+  landed: { nation: NationId; squads: readonly number[]; garrison: number };
+  /** Stage 5a: the landing failed: the squads ashore are lost, the survivors sail home. */
+  fortLost: { nation: NationId; squads: readonly number[] };
+  /** Stage 5a: a nation beaten: its fort's beacon relit (the great light of reach 60). */
+  beaten: { nation: NationId; light: Light };
   /** The first of an almanac building: stars, its name, the prize (already counted). */
   discovered: { entry: string; at: CellKey; gold: number; blocks: number };
   /** A boat brings `n` people (already counted). */
@@ -341,6 +409,49 @@ export interface Empire {
   recall(ship: number): boolean;
   /** The player's own towns (not the survivor towns of `towns()`): the landing first. */
   homeTowns(): readonly HomeTown[];
+
+  // ── Stage 5a: across the water, and the Red Sails ──
+  /** Where the sea is (the world's terrain), once at boot: Path, Plaza or Arch laid over water is a bridge. */
+  setWater(isWater: (x: number, z: number) => boolean): void;
+  /** Gold the bridge squares of these edits would cost (free up to six squares in a span, gold beyond). */
+  bridgePrice(edits: readonly Edit[]): number;
+  /** Ask a survivor town to join (standing 80, a route run ten minutes of play): event `joined`. */
+  askToJoin(town: string): boolean;
+  barracks(): readonly Barracks[];
+  /** Pay for a squad and take its people; trained after two minutes of clock time (event `trained`). */
+  train(barracks: string): boolean;
+  squads(): readonly Squad[];
+  /** The ships sailing with the flagship. */
+  fleet(): readonly number[];
+  setFleet(ship: number, on: boolean): boolean;
+  /** The ship the player steers (any ship of the player's), or null. */
+  readonly flagship: number | null;
+  setFlagship(ship: number | null): boolean;
+  /** Put a ready squad aboard a ship of the fleet (a cog carries one, a galleon three); null takes her off. */
+  board(squad: number, ship: number | null): boolean;
+  /** The nations' forts (`WorldPlan`, the Nations owner's), once at boot (not saved: the world gives them back). */
+  setNations(forts: readonly { id: NationId; x: number; z: number }[]): void;
+  nations(): readonly Nation[];
+  /** The shell: a nation's waters came within 40 columns of the player's light or an explored swath. */
+  notice(nation: NationId): boolean;
+  /** Seconds of play until the next assault sets out (only while the game is played), or null. */
+  readonly assaultDue: number | null;
+  /** Defence reports an assault's end once (as `raidOver`): the loss is taken; a beaten assault weakens their fort. */
+  assaultOver(id: number, r: { repelled: boolean; burnt: number; stolen: boolean }): RaidLoss | null;
+  /** The expedition under way (it survives a save: Battle takes it up where it was), or null. */
+  expedition(): { nation: NationId; ships: readonly number[]; squads: readonly number[]; phase: 'sailing' | 'battle' | 'landing' } | null;
+  /** "Send the fleet": the fleet (flagship and those with her, squads aboard) sails for the nation's fort. */
+  sendFleet(nation: NationId): boolean;
+  /** Battle: their ships come out (event `battle`). */
+  battleBegun(nation: NationId): number;
+  /** Battle reports the sea fight once: ships lost on each side. */
+  battleOver(nation: NationId, r: BattleResult): boolean;
+  /** Battle: the squads are put ashore (event `landed`). */
+  landing(nation: NationId): boolean;
+  /** The squads reached the fort's beacon: relight it. Answers the great light (reach 60) for the shell. */
+  fortTaken(nation: NationId): Light | null;
+  /** The landing failed: the squads ashore are lost; the survivors sail home. */
+  fortLost(nation: NationId): boolean;
   /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
   setFire(x: number, z: number): void;
   /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */
@@ -378,7 +489,7 @@ export interface Empire {
    * one held each). `why` says what ran out when not even the first costly edit can be paid. Mist is not
    * asked here (the Light owner's `mayBuild`). Nothing is spent until the edits are seen in `see()`.
    */
-  allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' };
+  allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' };
   buyBlocks(n: number): boolean;
   buySpecial(piece: SpecialPiece): boolean;
   /** Gather a ripe bonus: a tap, a job (half as much again), or a barn (by itself). */

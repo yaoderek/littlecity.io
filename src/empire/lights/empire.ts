@@ -11,7 +11,7 @@ import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { BEACON_REACH, FIRE_REACH, type Light, type LightMask } from '../light';
-import { SPECIAL_PIECES, WANTS, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type BigDayKind, type Power, type ShipKind, type SparGrant, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, WANTS, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type BigDayKind, type NationId, type Power, type ShipKind, type SparGrant, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
@@ -19,6 +19,7 @@ import { GIFTS, goalOf, LAST_RULED } from './chapters';
 import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
 import { findProducers, type Found } from './gold';
 import { raidSize, stolenFrom } from './raids';
+import { assaultSize, fortNow } from './war';
 import { findWalks, homesFor, staff, type Home, type Walks } from './staff';
 import { ownerOf, type Owner } from './own';
 import { householdOf } from '@/rules/life/people.lib';
@@ -27,6 +28,15 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  ASSAULT,
+  BRIDGE,
+  FORT_REACH,
+  FORT_REBUILD,
+  FORTS,
+  JOIN,
+  SHIP_WAR,
+  SQUAD,
+  TIMBER_STAND,
   BLOCK_WORKS,
   SHIP_KINDS,
   SHIP_ROUTE,
@@ -136,7 +146,16 @@ export interface LightsState {
     survivorOwed: boolean;
   };
   /** Stage 4: the player's ships (building on clock time from `startedAt`), a ship ever launched, the blocks the sawpits and quarries are cutting. */
-  ships: { id: number; kind: ShipKind; state: 'building' | 'idle' | 'route'; startedAt: number; yard: string; route: string | null }[];
+  ships: { id: number; kind: ShipKind; state: 'building' | 'idle' | 'route'; startedAt: number; yard: string; route: string | null; inFleet?: boolean }[];
+  /** Stage 5a: squads; the flagship; bridges' gold taken and whether one was ever built; the nations; the expedition under way; forts taken. */
+  squads: { id: number; barracks: string; town: string; state: 'training' | 'ready' | 'aboard' | 'ashore'; ship: number | null; startedAt: number }[];
+  nextSquad: number;
+  flagship: number | null;
+  bridgeCharged: number;
+  bridgeBuilt: boolean;
+  nations: Partial<Record<NationId, { noticed: boolean; nextAt: number | null; count: number; under: { id: number; startedAt: number } | null; weakUntil: number; lost: number; rebuiltAt: number; beaten: boolean }>>;
+  expedition: { nation: NationId; ships: number[]; squads: number[]; phase: 'sailing' | 'battle' | 'landing' } | null;
+  forts: { id: NationId; x: number; z: number }[];
   nextShip: number;
   launchedEver: boolean;
   cut: Record<string, number>;
@@ -156,7 +175,7 @@ export interface LightsState {
   /** When the bought blocks' price last eased (or a block was bought): seconds of play. */
   eased: number;
   /** Stage 3: each town's standing, met, and the gifts given this town day. */
-  towns: Record<string, { met: boolean; standing: number; giftDay: number; given: number }>;
+  towns: Record<string, { met: boolean; standing: number; giftDay: number; given: number; joined?: boolean; friendlySince?: number }>;
   /** The first town's trader: when she next lands (seconds of play), her calls so far, and her call now. */
   trader: { nextAt: number | null; calls: number; here: { town: string; deals: Deal[]; leavesAt: number } | null; fish: { town: string; index: number } | null };
   /** A deal has been done (chapter 4's first part). */
@@ -206,6 +225,14 @@ export function newState(seed: number, now: number): LightsState {
     night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
     ships: [],
     nextShip: 1,
+    squads: [],
+    nextSquad: 1,
+    flagship: null,
+    bridgeCharged: 0,
+    bridgeBuilt: false,
+    nations: {},
+    expedition: null,
+    forts: [],
     launchedEver: false,
     cut: {},
     big: { begun: [], showDay: null, weddingDay: null, supperDay: null, supperFeeds: null, harvestDay: null },
@@ -310,6 +337,40 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
     }
   s.nextShip = Math.max(1, num(o.nextShip, 1), ...s.ships.map((x) => x.id + 1));
   s.launchedEver = o.launchedEver === true;
+  // Stage 5a (absent in older saves: the defaults stand).
+  for (const [i, x] of (Array.isArray(o.ships) ? (o.ships as Record<string, unknown>[]) : []).entries()) if (s.ships[i] && x?.inFleet === true) s.ships[i]!.inFleet = true;
+  if (Array.isArray(o.squads))
+    for (const q of o.squads as Record<string, unknown>[]) {
+      if (!q || typeof q.barracks !== 'string') continue;
+      const state = q.state === 'training' || q.state === 'aboard' || q.state === 'ashore' ? q.state : 'ready';
+      s.squads.push({ id: num(q.id, 0), barracks: q.barracks, town: typeof q.town === 'string' ? q.town : 'landing', state, ship: typeof q.ship === 'number' ? q.ship : null, startedAt: num(q.startedAt, 0) });
+    }
+  s.nextSquad = Math.max(1, num(o.nextSquad, 1), ...s.squads.map((q) => q.id + 1));
+  s.flagship = typeof o.flagship === 'number' ? o.flagship : null;
+  s.bridgeCharged = Math.max(0, num(o.bridgeCharged, 0));
+  s.bridgeBuilt = o.bridgeBuilt === true;
+  for (const id of NATION_IDS) {
+    const n = rec(rec(o.nations)[id]);
+    if (n.noticed !== true && n.beaten !== true) continue;
+    const u = n.under ? rec(n.under) : null;
+    s.nations[id] = {
+      noticed: n.noticed === true,
+      nextAt: n.nextAt === null || n.nextAt === undefined ? null : num(n.nextAt, 0),
+      count: Math.max(0, num(n.count, 0)),
+      under: u ? { id: num(u.id, 0), startedAt: num(u.startedAt, 0) } : null,
+      weakUntil: num(n.weakUntil, 0),
+      lost: Math.max(0, num(n.lost, 0)),
+      rebuiltAt: num(n.rebuiltAt, 0),
+      beaten: n.beaten === true,
+    };
+  }
+  const ex = o.expedition ? rec(o.expedition) : null;
+  if (ex && NATION_IDS.includes(ex.nation as NationId)) {
+    const nums = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is number => typeof v === 'number') : []);
+    const phase = ex.phase === 'battle' || ex.phase === 'landing' ? ex.phase : 'sailing';
+    s.expedition = { nation: ex.nation as NationId, ships: nums(ex.ships), squads: nums(ex.squads), phase };
+  }
+  if (Array.isArray(o.forts)) for (const f of o.forts as Record<string, unknown>[]) if (f && NATION_IDS.includes(f.id as NationId)) s.forts.push({ id: f.id as NationId, x: num(f.x, 0), z: num(f.z, 0) });
   for (const [k, v] of Object.entries(rec(o.cut))) if (num(v, -1) >= 0) s.cut[k] = v as number;
   const bg = rec(o.big);
   const dayOf = (x: unknown) => (typeof x === 'number' ? x : null);
@@ -329,7 +390,14 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   // Stage 3 (absent in older saves: the defaults stand).
   for (const [id, t] of Object.entries(rec(o.towns))) {
     const v = rec(t);
-    s.towns[id] = { met: v.met === true, standing: Math.max(0, Math.min(100, num(v.standing, STANDING.start))), giftDay: num(v.giftDay, 0), given: num(v.given, 0) };
+    s.towns[id] = {
+      met: v.met === true,
+      standing: Math.max(0, Math.min(100, num(v.standing, STANDING.start))),
+      giftDay: num(v.giftDay, 0),
+      given: num(v.given, 0),
+      ...(v.joined === true ? { joined: true } : {}),
+      ...(typeof v.friendlySince === 'number' ? { friendlySince: v.friendlySince } : {}),
+    };
   }
   const tr = rec(o.trader);
   const here = tr.here ? rec(tr.here) : null;
@@ -377,6 +445,9 @@ export function coinOf(rate: number): number {
 /** A relit beacon's great light (design 6: reach 16). */
 const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: BEACON_REACH });
 
+/** The nations, in the order the player meets them. */
+const NATION_IDS: readonly NationId[] = ['red-sails', 'iron-fleet', 'grey-court'];
+
 /** The producers that sell what reaches them (a load every CARRY.sellEvery seconds). */
 const SELLERS = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
 
@@ -406,6 +477,10 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let homes = 0;
   let homesAll = 0;
   let homeList: Home[] = [];
+  /** Stage 5a: where the sea is; the bridges' squares (columns); the barracks; the nations' forts. */
+  let isWater: ((x: number, z: number) => boolean) | null = null;
+  let bridgeSquares = new Set<number>();
+  let barracksList: { key: string; at: CellKey; town: string }[] = [];
   /** What is the player's (the last look's). */
   let owner: Owner | null = null;
   let ownerWorld: World | null = null;
@@ -721,6 +796,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       flags,
       boatRepaired: s.boatRepaired,
       happiness,
+      bridge: s.bridgeBuilt,
+      squad: s.squads.some((q) => q.state !== 'training'),
+      redSails: !!s.nations['red-sails']?.beaten,
       shipyard: yardList.length > 0,
       launched: s.launchedEver,
       beaconsRelit: s.relit.length,
@@ -821,9 +899,13 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     for (const [c, b] of w.blocks) if (b.kind === 'flag' && !b.ruin && b.seq >= (s.baseSeq ?? 0)) playerFlags.push([c, b.seq]);
     const flagCells = playerFlags.sort((a, b) => a[1] - b[1]).map(([c]) => c);
     // The same world, light and mends: the same owner (its readings of the dressing are kept).
-    const ownKey = `${s.baseSeq}|${mask?.version ?? -1}|${s.mended.length}|${flagCells.join(',')}`;
+    const joinedAt = [
+      ...townList.filter((t) => townOf(t.id).joined).map((t) => ({ x: t.x, z: t.z })),
+      ...s.forts.filter((f) => s.nations[f.id]?.beaten).map((f) => ({ x: f.x, z: f.z })),
+    ];
+    const ownKey = `${s.baseSeq}|${mask?.version ?? -1}|${s.mended.length}|${flagCells.join(',')}|${joinedAt.map((p) => `${p.x},${p.z}`).join(';')}`;
     if (!owner || ownerWorld !== w || ownerMask !== mask || ownerKey !== ownKey) {
-      owner = ownerOf(w, mask, s.baseSeq ?? 0, s.mended, flagCells);
+      owner = ownerOf(w, mask, s.baseSeq ?? 0, s.mended, flagCells, joinedAt);
       ownerWorld = w;
       ownerMask = mask;
       ownerKey = ownKey;
@@ -866,6 +948,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const firstHouse = awakeHouses[0]?.cells[0];
     const anchor0 = landing ?? (flagCells[0] !== undefined ? { x: keyX(flagCells[0]), z: keyZ(flagCells[0]) } : firstHouse !== undefined ? { x: keyX(firstHouse), z: keyZ(firstHouse) } : { x: 0, z: 0 });
     homeTownsAt = [{ id: 'landing', x: anchor0.x, z: anchor0.z, flag: flagCells[0] ?? key(anchor0.x, 0, anchor0.z) }];
+    for (const t of townList)
+      if (townOf(t.id).joined && homeTownsAt.every((h) => (h.x - t.x) ** 2 + (h.z - t.z) ** 2 > FLAG_TOWN.apart ** 2))
+        homeTownsAt.push({ id: `ally@${t.id}`, x: t.x, z: t.z, flag: key(t.x, 0, t.z) });
     for (const c of flagCells) {
       const x = keyX(c), z = keyZ(c);
       if (homeTownsAt.every((t) => (t.x - x) ** 2 + (t.z - z) ** 2 > FLAG_TOWN.apart ** 2)) homeTownsAt.push({ id: `flag@${c}`, x, z, flag: c });
@@ -892,9 +977,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const st = shape.structures.get(id);
       if (r.role === 'chapel' && !ruined.has(id) && st && own.mine(st.cells)) chapelAt ??= st.cells[0] ?? null;
     }
-    // Shipyards (the base game's, recognised as now) and their slips: slipway features.
+    // Shipyards (the base game's, recognised as now) and their slips: the way itself (not the side decks).
     const slips = new Map<number, number>();
-    for (const ft of shape.features) if (ft.type === 'slipway') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
+    for (const ft of shape.features) if (ft.type === 'slipway' && ft.variant === 'way') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
     yardList = [];
     for (const [id, r] of shape.roles) {
       if (r.role !== 'shipyard' || ruined.has(id)) continue;
@@ -903,8 +988,40 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const anchor = Math.min(...st.cells);
       yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slips.get(id) ?? 0 });
     }
+    // Stage 5a: barracks (the Pieces owner's recognised building, role `barracks`) and the town each stands in.
+    barracksList = [];
+    for (const [id, r] of shape.roles) {
+      if ((r.role as string) !== 'barracks' || ruined.has(id)) continue;
+      const st = shape.structures.get(id);
+      if (!st || !own.mine(st.cells)) continue;
+      const anchor = Math.min(...st.cells);
+      barracksList.push({ key: `barracks@${anchor}`, at: anchor, town: homeTownsAt[nearestTown(keyX(anchor), keyZ(anchor))]?.id ?? 'landing' });
+    }
+    // Bridges: the player's Path, Plaza or Arch over water; a span's squares past six cost gold, taken (or given
+    // back) as they are seen.
+    bridgeSquares = new Set();
+    if (isWater) {
+      const water = isWater;
+      for (const [c, f] of w.floors) if ((f === 'path' || f === 'plaza') && water(keyX(c), keyZ(c)) && own.mine([c])) bridgeSquares.add(colOf(c));
+      for (const [c, b] of w.blocks) if (b.kind === 'arch' && water(keyX(c), keyZ(c)) && b.seq >= (s.baseSeq ?? 0)) bridgeSquares.add(colOf(c));
+    }
+    if (bridgeSquares.size > 0) s.bridgeBuilt = true;
+    const owed = bridgeGold(bridgeSquares);
+    if (owed !== s.bridgeCharged) {
+      s.gold = Math.max(0, s.gold - (owed - s.bridgeCharged));
+      s.bridgeCharged = owed;
+    }
+    // Trees the woodcutter may fell: in the light, not part of a producer (an orchard's trees) and not a find's
+    // good timber (that is salvage's).
+    const working = new Set<CellKey>();
+    for (const p of all) for (const c of p.cells) working.add(c);
+    const timber = [...findsById.values()].filter((f) => f.kind === 'timber');
     trees = [];
-    for (const [cell, b] of w.blocks) if (b.kind === 'tree' && !b.ruin && (!mask || mask.clear(keyX(cell), keyZ(cell)))) trees.push(cell);
+    for (const [cell, b] of w.blocks) {
+      if (b.kind !== 'tree' || b.ruin || working.has(cell) || (mask && !mask.clear(keyX(cell), keyZ(cell)))) continue;
+      if (timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2)) continue;
+      trees.push(cell);
+    }
     walks = findWalks(found, homeList, dressing?.nav ?? null);
     lastMask = mask;
     flags = flagCells.filter((c) => own.clear(c)).length;
@@ -1010,6 +1127,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     if (woodcutter()) changed = true;
     if (bigTick()) changed = true;
     if (cutTick(dt)) changed = true;
+    if (warTick()) changed = true;
     if (s.night.survivorOwed && awake() < homes) {
       s.night.survivorOwed = false;
       s.people++;
@@ -1112,6 +1230,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const t = townOf(id);
     const was = stanceOf(t.standing);
     t.standing = Math.max(0, Math.min(100, t.standing + n));
+    if (stanceOf(t.standing) === 'friendly') t.friendlySince ??= s.played;
     if (stanceOf(t.standing) !== was) restaff();
   }
   /** Where trade lands on the player's shore: a pier's head, else the first producer's spot, else the first home's. */
@@ -1322,6 +1441,135 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     return moved;
   }
 
+  // ── Stage 5a: bridges, an ally, squads, the fleet, the nations ──
+  const colOf = (c: CellKey) => keyX(c) | (keyZ(c) << 10);
+  /** The gold a set of bridge squares owes: each 4-connected span's squares past the free six. */
+  function bridgeGold(sq: ReadonlySet<number>): number {
+    const seen = new Set<number>();
+    let gold = 0;
+    for (const start of sq) {
+      if (seen.has(start)) continue;
+      let size = 0;
+      const stack = [start];
+      seen.add(start);
+      while (stack.length) {
+        const c = stack.pop()!;
+        size++;
+        for (const d of [1, -1, 1 << 10, -(1 << 10)]) {
+          const n = c + d;
+          if (sq.has(n) && !seen.has(n)) {
+            seen.add(n);
+            stack.push(n);
+          }
+        }
+      }
+      gold += Math.max(0, size - BRIDGE.free) * BRIDGE.gold;
+    }
+    return gold;
+  }
+  /** What the bridge squares of these edits would add to what is owed. */
+  function bridgeExtra(edits: readonly Edit[]): number {
+    if (!isWater) return 0;
+    const after = new Set(bridgeSquares);
+    for (const e of edits) {
+      const c = e.type === 'placeFloor' && (e.floor === 'path' || e.floor === 'plaza') ? e.cell : e.type === 'placeBlock' && e.kind === 'arch' ? e.cell : null;
+      if (c !== null && isWater(keyX(c), keyZ(c))) after.add(colOf(c));
+    }
+    return bridgeGold(after) - bridgeGold(bridgeSquares);
+  }
+  /** A town may be asked to join: standing 80, friendly (its route running) for ten minutes of play. */
+  function canJoin(id: string): boolean {
+    const t = townOf(id);
+    return !t.joined && t.standing >= JOIN.standing && t.friendlySince !== undefined && s.played - t.friendlySince >= JOIN.routeFor;
+  }
+  function fortLight(f: { id: NationId; x: number; z: number }): Light {
+    return { id: `fort:${f.id}`, x: f.x, z: f.z, great: true, reach: FORT_REACH };
+  }
+  function nation(id: NationId) {
+    let n = s.nations[id];
+    if (!n) s.nations[id] = n = { noticed: false, nextAt: null, count: 0, under: null, weakUntil: 0, lost: 0, rebuiltAt: 0, beaten: false };
+    return n;
+  }
+  function fortOf(id: NationId) {
+    const n = nation(id);
+    return fortNow(id, n.lost, n.weakUntil > s.played);
+  }
+  /** Squads trained on clock time; nations' assaults only while the game is played; their fleets rebuilt. */
+  function warTick(): boolean {
+    let changed = false;
+    for (const q of s.squads)
+      if (q.state === 'training' && s.now - q.startedAt >= SQUAD.minutes * 60_000) {
+        q.state = 'ready';
+        emit('trained', { squad: q.id, barracks: q.barracks });
+        changed = true;
+      }
+    if (changed) checkChapter();
+    for (const id of NATION_IDS) {
+      const n = s.nations[id];
+      if (!n || !n.noticed || n.beaten) continue;
+      if (n.lost > 0 && s.played - n.rebuiltAt >= FORT_REBUILD) {
+        n.lost--;
+        n.rebuiltAt = s.played;
+      }
+      if (n.under) {
+        if (s.played - n.under.startedAt >= ASSAULT.staleAfter) closeAssault(id, { repelled: true, burnt: 0, stolen: false });
+        continue;
+      }
+      if (n.nextAt === null || s.played < n.nextAt) continue;
+      // Only while playing: an idle game is never attacked (Review Focus 1).
+      if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) continue;
+      const cannons = world ? [...world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && b.seq >= (s.baseSeq ?? 0)).length : 0;
+      const home = s.squads.filter((q) => q.state === 'ready').length;
+      const size = assaultSize(id, cannons, home);
+      const aid = s.raid.nextId++;
+      n.under = { id: aid, startedAt: s.played };
+      n.count++;
+      n.nextAt = null;
+      if (!s.raided) {
+        s.raided = true;
+        restaff();
+      }
+      const fort = s.forts.find((f) => f.id === id);
+      emit('assault', { id: aid, nation: id, ...size, from: fort ? { x: fort.x, z: fort.z } : raidFrom(aid), landsIn: ASSAULT.lead });
+      changed = true;
+    }
+    return changed;
+  }
+  function closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }) {
+    const n = nation(id);
+    const under = n.under!;
+    const stolen = rep.stolen ? stolenFrom(s.gold, false) : 0;
+    s.gold -= stolen;
+    const burnt = Math.max(0, Math.floor(rep.burnt));
+    if (burnt > 0) s.raid.owed = true;
+    n.under = null;
+    n.nextAt = s.played + ASSAULT.every;
+    // A beaten assault weakens their fort for thirty minutes.
+    if (rep.repelled) n.weakUntil = s.played + ASSAULT.weakenFor;
+    emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
+    emit('changed', null);
+    return { stolen, burnt, seenOff: burnt === 0 };
+  }
+  /** The expedition comes home: its squads land again as ready, its ships back to idle. */
+  function endExpedition(): void {
+    const ex = s.expedition;
+    if (!ex) return;
+    for (const q of s.squads) if (ex.squads.includes(q.id) && q.state !== 'training') q.state = q.ship !== null ? 'aboard' : 'ready';
+    s.expedition = null;
+  }
+  /** Ships and the squads aboard them are lost; nothing else (never stuck: gold, blocks and the town stand). */
+  function loseShips(ids: readonly number[]): void {
+    const lost = new Set(ids);
+    s.ships = s.ships.filter((sh) => !lost.has(sh.id));
+    s.squads = s.squads.filter((q) => !(q.ship !== null && lost.has(q.ship)));
+    if (s.flagship !== null && lost.has(s.flagship)) s.flagship = null;
+    if (s.expedition) {
+      s.expedition.ships = s.expedition.ships.filter((x) => !lost.has(x));
+      s.expedition.squads = s.expedition.squads.filter((x) => s.squads.some((q) => q.id === x));
+    }
+    restaff();
+  }
+
   // ── Stage 4: ships, sawpits and quarries ──
   function shipProgress(sh: LightsState['ships'][number]): number {
     if (sh.state !== 'building') return 1;
@@ -1371,7 +1619,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     emit('changed', null);
   }
 
-  function allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' } {
+  function allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' } {
     let blocks = 0;
     let squares = 0;
     const specials: Partial<Record<SpecialPiece, number>> = {};
@@ -1390,6 +1638,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       blocks = b;
       squares = q;
     }
+    // Bridges past six squares in a span cost gold (Stage 5a).
+    if (bridgeExtra(edits) > s.gold) return { ok: false, why: 'gold' };
     return { ok: true, edits };
   }
 
@@ -1536,7 +1786,11 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     },
     lights() {
       const fire = s.fire.level > 0 ? fireLight() : null;
-      return [...(fire ? [fire] : []), ...s.relit.map((r) => beaconLight(r.id, r.x, r.z))];
+      return [
+        ...(fire ? [fire] : []),
+        ...s.relit.map((r) => beaconLight(r.id, r.x, r.z)),
+        ...s.forts.filter((f) => s.nations[f.id]?.beaten).map(fortLight),
+      ];
     },
     finds() {
       return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
@@ -1641,9 +1895,222 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return bigNow.map((b) => ({ kind: b.kind, at: b.at, left: Math.max(0, b.from + b.lasts - off) }));
     },
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
-    // ── Stage 4 (stubs: the rules behind them follow) ──
+    // ── Stage 5a ──
+    setWater(fn) {
+      isWater = fn;
+    },
+    bridgePrice: (edits) => bridgeExtra(edits),
+    askToJoin(id) {
+      const t = townList.find((x) => x.id === id);
+      if (!t || !canJoin(id)) return false;
+      townOf(id).joined = true;
+      emit('joined', { town: id });
+      owner = null; // its buildings are the player's at the next look
+      emit('changed', null);
+      return true;
+    },
+    barracks() {
+      return barracksList.map((b) => {
+        const on = s.squads.find((q) => q.barracks === b.key && q.state === 'training');
+        const t = homeTownsAt.findIndex((h) => h.id === b.town);
+        return {
+          key: b.key,
+          at: b.at,
+          town: b.town,
+          price: SQUAD.price,
+          people: SQUAD.people,
+          training: on ? { squad: on.id, progress: Math.min(1, (s.now - on.startedAt) / (SQUAD.minutes * 60_000)) } : null,
+          can: !on && s.gold >= SQUAD.price && (townPeople[Math.max(0, t)] ?? 0) >= SQUAD.people,
+        };
+      });
+    },
+    train(key_) {
+      const b = barracksList.find((x) => x.key === key_);
+      if (!b || s.squads.some((q) => q.barracks === key_ && q.state === 'training') || s.gold < SQUAD.price) return false;
+      const t = Math.max(0, homeTownsAt.findIndex((h) => h.id === b.town));
+      if ((townPeople[t] ?? 0) < SQUAD.people || s.people < SQUAD.people) return false;
+      s.gold -= SQUAD.price;
+      s.people -= SQUAD.people; // they leave their homes for the barracks: the homes take settlers again
+      s.squads.push({ id: s.nextSquad++, barracks: key_, town: b.town, state: 'training', ship: null, startedAt: s.now });
+      restaff();
+      emit('changed', null);
+      return true;
+    },
+    squads() {
+      return s.squads.map((q) => ({ id: q.id, barracks: q.barracks, town: q.town, state: q.state, ship: q.ship }));
+    },
+    fleet: () => s.ships.filter((sh) => sh.inFleet).map((sh) => sh.id),
+    setFleet(ship, on) {
+      const sh = s.ships.find((x) => x.id === ship);
+      if (!sh || sh.state === 'building' || s.expedition) return false;
+      if (on && sh.state === 'route') {
+        sh.state = 'idle';
+        sh.route = null;
+        restaff();
+      }
+      sh.inFleet = on;
+      emit('changed', null);
+      return true;
+    },
+    get flagship() {
+      return s.flagship;
+    },
+    setFlagship(ship) {
+      if (s.expedition) return false;
+      if (ship === null) s.flagship = null;
+      else {
+        const sh = s.ships.find((x) => x.id === ship);
+        if (!sh || sh.state === 'building') return false;
+        s.flagship = ship;
+        sh.inFleet = true;
+        if (sh.state === 'route') {
+          sh.state = 'idle';
+          sh.route = null;
+          restaff();
+        }
+      }
+      emit('changed', null);
+      return true;
+    },
+    board(squad, ship) {
+      const q = s.squads.find((x) => x.id === squad);
+      if (!q || q.state === 'training' || q.state === 'ashore' || s.expedition) return false;
+      if (ship === null) {
+        q.ship = null;
+        q.state = 'ready';
+        return true;
+      }
+      const sh = s.ships.find((x) => x.id === ship);
+      if (!sh || sh.state === 'building') return false;
+      if (s.squads.filter((x) => x.ship === ship).length >= SHIP_WAR.carries[sh.kind]) return false;
+      q.ship = ship;
+      q.state = 'aboard';
+      emit('changed', null);
+      return true;
+    },
+    setNations(list) {
+      s.forts = list.map((f) => ({ id: f.id, x: f.x, z: f.z }));
+    },
+    nations() {
+      return NATION_IDS.filter((id) => s.nations[id] || s.forts.some((f) => f.id === id)).map((id) => {
+        const n = nation(id);
+        const f = fortOf(id);
+        return { id, noticed: n.noticed, strength: n.beaten ? 0 : f.ships, garrison: n.beaten ? 0 : f.garrison, weakenedFor: Math.max(0, n.weakUntil - s.played), beaten: n.beaten };
+      });
+    },
+    notice(id) {
+      const n = nation(id);
+      if (n.noticed || n.beaten) return false;
+      n.noticed = true;
+      n.nextAt = s.played + ASSAULT.first;
+      emit('changed', null);
+      return true;
+    },
+    get assaultDue() {
+      let best: number | null = null;
+      for (const id of NATION_IDS) {
+        const n = s.nations[id];
+        if (!n || !n.noticed || n.beaten || n.under || n.nextAt === null) continue;
+        const d = Math.max(0, n.nextAt - s.played);
+        if (best === null || d < best) best = d;
+      }
+      return best;
+    },
+    assaultOver(id, r) {
+      for (const nid of NATION_IDS) if (s.nations[nid]?.under?.id === id) return closeAssault(nid, r);
+      return null;
+    },
+    expedition() {
+      const ex = s.expedition;
+      return ex ? { nation: ex.nation, ships: [...ex.ships], squads: [...ex.squads], phase: ex.phase } : null;
+    },
+    sendFleet(id) {
+      const n = nation(id);
+      if (!n.noticed || n.beaten || s.expedition || s.flagship === null) return false;
+      const ships = s.ships.filter((sh) => sh.inFleet && sh.state !== 'building').map((sh) => sh.id);
+      if (!ships.includes(s.flagship)) ships.push(s.flagship);
+      const flag = s.ships.find((sh) => sh.id === s.flagship);
+      if (!flag || SHIP_WAR.guns[flag.kind] === 0) return false; // the flagship must be able to fight
+      const squads = s.squads.filter((q) => q.ship !== null && ships.includes(q.ship) && q.state === 'aboard').map((q) => q.id);
+      for (const sh of s.ships) if (ships.includes(sh.id) && sh.state === 'route') {
+        sh.state = 'idle';
+        sh.route = null;
+      }
+      s.expedition = { nation: id, ships, squads, phase: 'sailing' };
+      restaff();
+      emit('fleetSailed', { nation: id, ships, squads });
+      emit('changed', null);
+      return true;
+    },
+    battleBegun(id) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id || ex.phase !== 'sailing') return 0;
+      ex.phase = 'battle';
+      const ships = fortOf(id).ships;
+      emit('battle', { nation: id, ships });
+      return ships;
+    },
+    battleOver(id, r) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id || ex.phase !== 'battle') return false;
+      const n = nation(id);
+      n.lost = Math.min(FORTS[id].ships, n.lost + Math.max(0, r.theirsLost));
+      n.rebuiltAt = s.played;
+      loseShips(r.oursLost.filter((x) => ex.ships.includes(x)));
+      if (!r.won || ex.squads.length === 0) endExpedition();
+      else ex.phase = 'landing';
+      emit('changed', null);
+      return true;
+    },
+    landing(id) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id || ex.phase !== 'landing') return false;
+      for (const q of s.squads) if (ex.squads.includes(q.id)) q.state = 'ashore';
+      emit('landed', { nation: id, squads: ex.squads, garrison: fortOf(id).garrison });
+      return true;
+    },
+    fortTaken(id) {
+      const ex = s.expedition;
+      const fort = s.forts.find((f) => f.id === id);
+      if (!ex || ex.nation !== id || ex.phase !== 'landing' || !fort) return null;
+      const n = nation(id);
+      n.beaten = true;
+      n.under = null;
+      n.nextAt = null;
+      for (const q of s.squads) if (ex.squads.includes(q.id)) q.state = q.ship !== null ? 'aboard' : 'ready';
+      s.expedition = null;
+      const light = fortLight(fort);
+      emit('beaten', { nation: id, light });
+      owner = null;
+      checkChapter();
+      emit('changed', null);
+      return light;
+    },
+    fortLost(id) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id) return false;
+      const ashore = s.squads.filter((q) => ex.squads.includes(q.id) && q.state === 'ashore').map((q) => q.id);
+      s.squads = s.squads.filter((q) => !ashore.includes(q.id));
+      emit('fortLost', { nation: id, squads: ashore });
+      s.expedition = null;
+      restaff();
+      emit('changed', null);
+      return true;
+    },
+    // ── Stage 4 ──
     ships() {
-      return s.ships.map((sh) => ({ id: sh.id, kind: sh.kind, state: sh.state, progress: shipProgress(sh), route: sh.route, yard: sh.yard }));
+      return s.ships.map((sh) => ({
+        id: sh.id,
+        kind: sh.kind,
+        state: sh.state,
+        progress: shipProgress(sh),
+        route: sh.route,
+        yard: sh.yard,
+        guns: SHIP_WAR.guns[sh.kind],
+        carries: SHIP_WAR.carries[sh.kind],
+        aboard: s.squads.filter((q) => q.ship === sh.id).map((q) => q.id),
+        inFleet: !!sh.inFleet,
+      }));
     },
     yards() {
       return yardList.map((y) => {
@@ -1704,9 +2171,10 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     towns(): TownState[] {
       return townList.map((t, i) => {
         const st = townOf(t.id);
+        const extra = { canJoin: canJoin(t.id), joined: !!st.joined };
         const tr = s.trader;
         const due = i === 0 && s.chapter >= 4 && !tr.here ? Math.max(0, (tr.nextAt ?? s.played + TRADE.firstCall) - s.played) : null;
-        return { id: t.id, met: st.met, standing: st.standing, stance: stanceOf(st.standing), route: stanceOf(st.standing) === 'friendly', visitDue: due };
+        return { id: t.id, met: st.met, standing: st.standing, stance: stanceOf(st.standing), route: stanceOf(st.standing) === 'friendly', visitDue: due, ...extra };
       });
     },
     meet(id) {
