@@ -27,6 +27,9 @@ import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { lifeFocus } from '@/life/focus';
 import { easeIn, easeInOut, easeOut, clamp01 } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
+/** A frame for where a vessel stands without her bob, heel or sway (bubbles and cards over her stand still: Derek, 2026-12-09). */
+const STEADY: number[] = new Array<number>(16).fill(0);
+
 import { ShipBody } from '@/life/ships/body';
 import type { Person } from '@/life/people/crowd';
 import { raidsOf } from '@/life/raid/raids';
@@ -35,7 +38,7 @@ import { reaches } from '@/life/town/hands';
 import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
-import { riseTo, coinUpAt } from '../gold.system';
+import { coinUpAt } from '../gold.system';
 import { groundY, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker } from '../walker';
@@ -315,7 +318,9 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
   fly(at.x, SEA_Y + st.swell.heave * 0.6, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02, st.swell.roll * 0.5 + heel, SHIP_SCALE, st.m);
   ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SHIP_SCALE);
-  const top = mulInto(st.m3, st.m, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m2));
+  // Over her mast where she lies, without the swell: the bubble and her card stand still while she sways.
+  fly(at.x, SEA_Y, at.z, st.yaw, 0, 0, SHIP_SCALE, STEADY);
+  const top = mulInto(st.m3, STEADY, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m2));
   st.drawn = { x: top[12]!, y: top[13]!, z: top[14]! };
   // Crates on her deck, amidships.
   const want2 = Math.min(6, tr.deck);
@@ -520,13 +525,12 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
         c.w.walk([top, down, ...st.paths.way(down, spot)]);
       } else if (c.w.left <= 0.01) c.w.at(on, st.yaw);
     } else if (c.task === 'out' && c.w.arrived) {
-      // Set down by the fire: the Blocks cards fly from it.
+      // Set down by the fire (their cards flew to the Blocks tile when they were paid for: start.ts).
       c.crate = false;
       c.w.load = null;
       c.task = 'back';
       st.landed++;
       if (tr.deck > 0) tr.deck--;
-      riseTo(st.stage, c.w.x, c.w.y + 0.4, c.w.z, 2, { card: 'blocks', big: 1.1, up: 1.2, spread: 0.4 });
       show.landed?.(1);
       const p = spots[i % spots.length]!;
       c.w.walk([...st.paths.way({ x: c.w.x, z: c.w.z }, down), down, top, onHull(st, [p[0], p[1], p[2]])]);

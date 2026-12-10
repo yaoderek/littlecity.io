@@ -34,6 +34,8 @@ import { createTownsUi, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createMendCursor } from './mend';
 import { createWantedWords } from './wanted';
+import { createShownBlocks, type Cards } from './blocks-shown';
+import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H } from '@/core/grid';
@@ -186,8 +188,24 @@ export function createLightsUi(o: {
     c.open();
   };
   const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(asks), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  // The Blocks tile rises as the cards land (Derek): ./blocks-shown.ts, told by the town's flights.
+  const shownBlocks = createShownBlocks(empire().blocks, performance.now());
+  const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
+  if (view)
+    offs.push(
+      onBlockCards(view.stage, (p) => {
+        if (shownBlocks.landed(p.landed, empire().blocks, performance.now(), p)) {
+          lightsTray.bump();
+          dirty = true;
+        }
+      }),
+    );
   const lightsTray = createLightsTray(empire, {
-    bought: (n, cost) => track('empire_bought', { stock: 'blocks', n, coins: cost }),
+    shownBlocks: () => (view ? shownBlocks.shown : empire().blocks),
+    bought: (n, cost) => {
+      shownBlocks.catchUp(empire().blocks);
+      track('empire_bought', { stock: 'blocks', n, coins: cost });
+    },
     boughtPower: (power, cost) => track('empire_bought', { stock: power, n: 1, coins: cost }),
     short: (x, y) => {
       count.bump(false);
@@ -207,9 +225,10 @@ export function createLightsUi(o: {
   let dirty = true;
   offs.push(
     empire().on('changed', () => (dirty = true)),
+    // (Blocks won bump the tile as their cards land; without a town on screen, at once.)
     empire().on('blocks', (b) => {
       dirty = true;
-      if (b.n > 0) lightsTray.bump();
+      if (b.n > 0 && !view) lightsTray.bump();
     }),
     // Steady income only ticks the number (Derek 2026-12-09); the coin bumps for one-time pay alone.
     empire().on('discovered', (d) => d.gold > 0 && count.bump(true)),
@@ -314,7 +333,23 @@ export function createLightsUi(o: {
           const r = lightsTray.count.getBoundingClientRect();
           return onCanvas([r.left + r.width / 2, r.top + r.height / 2]);
         },
+        () => {
+          const b = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
+          const q = b?.getBoundingClientRect();
+          return q && q.width > 0 ? onCanvas([q.left + q.width / 2, q.top + q.height / 2]) : null;
+        },
       );
+      // The almanac's button bumps as a discovery's stars land on it.
+      if (view)
+        offs.push(
+          onStarsLanded(view.stage, () => {
+            const b = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
+            if (!b) return;
+            b.classList.remove('lc-bump');
+            void b.offsetWidth;
+            b.classList.add('lc-bump');
+          }),
+        );
       count.show();
     },
     showRefusal(x, y) {
@@ -396,6 +431,7 @@ export function createLightsUi(o: {
         tray?.refresh();
         showSpecials();
       }
+      if (shownBlocks.update(empire().blocks, performance.now(), cardsNow())) dirty = true;
       if (dirty) {
         dirty = false;
         lightsTray.paint();

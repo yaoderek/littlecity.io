@@ -109,3 +109,18 @@ export function setBlocksTarget(fn: (() => readonly [x: number, y: number] | nul
 export function blocksTargetNow(): readonly [number, number] | null {
   return blocksTarget?.() ?? null;
 }
+
+let almanacTarget: (() => readonly [x: number, y: number] | null) | null = null;
+
+/**
+ * The interface says where the almanac's button is on the screen (CSS pixels): a discovery's stars fly to it
+ * (a discovery is a new page in the almanac; Derek, 2026-12-09: "I don't know what stars are").
+ */
+export function setAlmanacTarget(fn: (() => readonly [x: number, y: number] | null) | null): void {
+  almanacTarget = fn;
+}
+
+/** Where a discovery's stars fly to on the screen now, or null. */
+export function almanacTargetNow(): readonly [number, number] | null {
+  return almanacTarget?.() ?? null;
+}

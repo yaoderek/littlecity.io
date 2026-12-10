@@ -59,6 +59,8 @@ export function createLightsTray(
     boughtPower?(power: Power, gold: number): void;
     /** Stage 3: a power could not be bought: not enough gold (at the pointer). */
     short?(x: number, y: number): void;
+    /** The number the Blocks tile shows (it rises as the cards land: ./blocks-shown.ts); default the rules' count. */
+    shownBlocks?(): number;
   } = {},
 ): LightsTray {
   let trayEl: HTMLElement | null = null;
@@ -209,9 +211,10 @@ export function createLightsTray(
     },
     paint() {
       const e = empire();
-      const n = goldText(e.blocks);
+      const has = opts.shownBlocks?.() ?? e.blocks;
+      const n = goldText(has);
       if (countN.textContent !== n) countN.textContent = n;
-      count.classList.toggle('lc-blocks-empty', e.blocks <= 0);
+      count.classList.toggle('lc-blocks-empty', has <= 0);
       for (const b of trayEl?.querySelectorAll<HTMLElement>('.lc-item[data-item]') ?? []) paintButton(b, b.dataset.item as ItemId);
       if (!tag.hidden) fillTag();
     },

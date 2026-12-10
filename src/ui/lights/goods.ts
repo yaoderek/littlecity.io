@@ -4,10 +4,11 @@
 
 import { BAND_CLOTH } from '@/parts/lights/towns';
 import type { Good, Stance } from './api';
+import { blockIcon } from './block-icon';
 
 const INK = 'stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
 
-const ART: Record<Good | 'blocks', string> = {
+const ART: Record<Good, string> = {
   grain: `<path d="M12 21V8" fill="none" ${INK}/><path d="M12 9c-2-1-3-3-3-5 2 1 3 3 3 5zM12 9c2-1 3-3 3-5-2 1-3 3-3 5zM12 13c-2-1-3-3-3-5 2 1 3 3 3 5zM12 13c2-1 3-3 3-5-2 1-3 3-3 5zM12 17c-2-1-3-3-3-5 2 1 3 3 3 5zM12 17c2-1 3-3 3-5-2 1-3 3-3 5z" fill="#e2b75a" ${INK}/>`,
   flour: `<path d="M7 8c0-2 2-3 5-3s5 1 5 3l1 11c0 1-2 2-6 2s-6-1-6-2z" fill="#efe7d6" ${INK}/><path d="M8 8c2 1 6 1 8 0" fill="none" ${INK}/><path d="M10 14h4" fill="none" ${INK}/>`,
   loaves: `<path d="M3.5 15c0-4 4-7 8.5-7s8.5 3 8.5 7c0 2-1 3-3 3H6.5c-2 0-3-1-3-3z" fill="#d49a52" ${INK}/><path d="M8 11l1.5 2.5M12 10.5v3M16 11l-1.5 2.5" fill="none" ${INK}/>`,
@@ -16,11 +17,11 @@ const ART: Record<Good | 'blocks', string> = {
   wool: `<circle cx="12" cy="13" r="7" fill="#f1ece0" ${INK}/><path d="M6 11c3 1 9 1 12-1M5.5 14.5c4 1.5 9 1.5 13-.5M8 18.5c2-4 5-9 9-11" fill="none" ${INK}/>`,
   herbs: `<path d="M12 21V10M12 14l-4-3M12 12l4-4" fill="none" ${INK}/><path d="M8 11c-3 0-4-2-4-4 3 0 4 2 4 4zM16 8c0-3 2-4 4-4 0 3-2 4-4 4zM12 10c-1.5-1.5-1.5-4 0-6 1.5 2 1.5 4.5 0 6z" fill="#6a9a52" ${INK}/>`,
   honey: `<path d="M6 10h12l-1 9c0 1-2 2-5 2s-5-1-5-2z" fill="#e8b23c" ${INK}/><path d="M5 10c0-2 3-3 7-3s7 1 7 3" fill="#c99a4a" ${INK}/><path d="M9 14c1 1 5 1 6 0" fill="none" ${INK}/>`,
-  blocks: `<path d="M8 6.5l4-2.2 4 2.2v4.4l-4 2.2-4-2.2z" fill="#e8c48e" ${INK}/><path d="M3.5 13.5l4-2.2 4 2.2v4.4l-4 2.2-4-2.2zM12.5 13.5l4-2.2 4 2.2v4.4l-4 2.2-4-2.2z" fill="#e8c48e" ${INK}/><path d="M8 6.5l4 2.2 4-2.2M12 8.7v4.4M3.5 13.5l4 2.2 4-2.2M7.5 15.7v4.4M12.5 13.5l4 2.2 4-2.2M16.5 15.7v4.4" fill="none" ${INK}/>`,
 };
 
-/** A good's picture (or a lot of blocks), 24 × 24, for a card's row. */
+/** A good's picture (or a lot of blocks: the game's block stack, ./block-icon.ts), 24 × 24, for a card's row. */
 export function goodPicture(g: Good | 'blocks', cls = 'lc-good'): string {
+  if (g === 'blocks') return blockIcon(cls);
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ART[g]}</svg>`;
 }
 

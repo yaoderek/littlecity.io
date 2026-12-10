@@ -2,8 +2,8 @@
 //
 //   the trader's card   a tap on the bubble over her boat (the Towns owner's, `openTrader`): whose trader
 //                       she is (the town's name and banner), her two deals as two rows (a picture, a line,
-//                       one button; a deal done shows as done), and how long she stays as a small mark
-//                       draining away. Closing it leaves her bubble.
+//                       one button; a deal done shows as done). No timer: she casts off when her time is
+//                       up and the card goes with her (Derek, 2026-12-09). Closing it leaves her bubble.
 //   a town's card       a tap on a met town (in the world, or on the map): its name and banner, its stance in
 //                       a word and its standing as five pips, what it makes and wants (two small pictures),
 //                       when its trader next comes, "Give 50 gold" and "Sail there".
@@ -18,11 +18,9 @@
 //   │     [Buy 15 blocks: 400…]│
 //   │ [🐟] Catch it yourself    │
 //   │     [Sell a load of fish…│
-//   │ ▔▔▔▔▔▔▔▔▔░░░░░░          │   how long she stays, draining
 //   └──────────────────────────┘
 
 import type { Vec3 } from '@/core/mat4';
-import { TRADE } from '@/empire/lights/tuning';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import type { Deal, Empire, Town, TownState } from './api';
@@ -79,7 +77,7 @@ export interface TownsUi {
   close(): boolean;
   /** Once a frame. */
   frame(map: boolean): void;
-  debug(): { open: string | null; deals: string[]; stay: number | null };
+  debug(): { open: string | null; deals: string[] };
   dispose(): void;
 }
 
@@ -114,9 +112,6 @@ export function createTownsUi(o: {
   /** Hand-caught loads agreed with this call of hers (by deal index): waiting for the player's catch. */
   let fishing = new Set<number>();
   let fishingCall = '';
-  /** The draining mark while her card is open. */
-  let stay: HTMLElement | null = null;
-  let stayShown = -1;
 
   const shake = (b: HTMLElement): void => {
     b.classList.remove('lc-shake');
@@ -175,19 +170,7 @@ export function createTownsUi(o: {
     key = k;
     card.dataset.town = here.town;
     title.replaceChildren(el('span', { class: 'lc-town-flag', html: bannerPicture(o.source.colour(here.town), s?.stance ?? 'neutral') }), el('span', { text: t("{town}'s trader", { town: town?.name ?? '' }) }));
-    stay = el('span', { class: 'lc-trader-stay', attrs: { 'data-ui': 'trader-stay', role: 'presentation' } }, [el('i')]);
-    stayShown = -1;
-    body.replaceChildren(...here.deals.map((d, i) => traderRow(d, i)), el('div', { class: 'lc-trader-leaves' }, [stay]));
-    drain(here.leaves);
-  };
-  /** How long she stays: the mark's width, eased between whole steps (never a ticking number). */
-  const drain = (leaves: number): void => {
-    if (!stay) return;
-    const share = Math.max(0, Math.min(1, leaves / TRADE.waits));
-    const step = Math.round(share * 200);
-    if (step === stayShown) return;
-    stayShown = step;
-    (stay.firstChild as HTMLElement).style.width = `${(share * 100).toFixed(1)}%`;
+    body.replaceChildren(...here.deals.map((d, i) => traderRow(d, i)));
   };
 
   // ── a town's card ────────────────────────────────────────────────────
@@ -330,7 +313,6 @@ export function createTownsUi(o: {
     close() {
       if (!open) return false;
       open = null;
-      stay = null;
       card.hidden = true;
       return true;
     },
@@ -341,16 +323,13 @@ export function createTownsUi(o: {
         const here = o.empire().traderHere();
         if (!here) return void api.close();
         fillTrader();
-        drain(here.leaves);
       } else fillTown(open);
       if (open) place();
     },
     debug() {
-      const here = o.empire().traderHere();
       return {
         open,
         deals: open === 'trader' ? [...card.querySelectorAll('.lc-deal')].map((d) => d.textContent ?? '') : [],
-        stay: here ? Math.round((here.leaves / TRADE.waits) * 100) / 100 : null,
       };
     },
     dispose() {

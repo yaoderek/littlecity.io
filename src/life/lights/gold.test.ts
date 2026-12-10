@@ -7,7 +7,7 @@ import { key } from '@/core/grid';
 import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
-import gold, { COIN_SIZE, FLY, goldOn, RISE, riseTo, steady } from './gold.system';
+import gold, { blockCardsNow, COIN_SIZE, expectBlockCards, FLY, goldOn, onBlockCards, onStarsLanded, RISE, riseTo, steady } from './gold.system';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
 function run(e: FakeEmpire | null) {
@@ -102,5 +102,40 @@ describe('steady income raises no coin (Derek, 2026-12-09)', () => {
     expect(steady({ at: 5 }, () => [{ at: 5 }])).toBe(true);
     expect(steady({ at: 5, why: 'deal' }, () => [{ at: 5 }])).toBe(false);
     expect(COIN_SIZE).toBeCloseTo(1 / 1.4);
+  });
+
+  test('blocks: each card says when it lands at the Blocks count, and what is still flying or still to come', () => {
+    const e = fakeEmpire();
+    const { step, rec } = run(e);
+    step(0.1);
+    const heard: { landed: number; flying: number; expected: number }[] = [];
+    const off = onBlockCards(rec.stage, (p) => heard.push({ ...p }));
+    expectBlockCards(rec.stage, 'trader', 2);
+    riseTo(rec.stage, 5, 1, 5, 3, { card: 'blocks' });
+    riseTo(rec.stage, 5, 1, 5, 2);
+    expect(blockCardsNow(rec.stage)).toEqual({ flying: 3, expected: 2 });
+    step(0.5);
+    expect(heard).toEqual([]);
+    step(RISE + FLY + 0.5);
+    // Three cards landed (the coins are not the Blocks count's), in one frame or several, and nothing more is flying.
+    expect(heard.reduce((n, h) => n + h.landed, 0)).toBe(3);
+    expect(heard[heard.length - 1]).toMatchObject({ flying: 0, expected: 2 });
+    expectBlockCards(rec.stage, 'trader', 0);
+    expect(blockCardsNow(rec.stage)).toEqual({ flying: 0, expected: 0 });
+    off();
+  });
+
+  test("a discovery's stars land at the almanac's button, never at the gold or the Blocks count", () => {
+    const e = fakeEmpire();
+    const { step, rec } = run(e);
+    step(0.1);
+    let stars = 0;
+    let cards = 0;
+    const offs = [onStarsLanded(rec.stage, (n) => (stars += n)), onBlockCards(rec.stage, (p) => (cards += p.landed))];
+    riseTo(rec.stage, 5, 1, 5, 4, { star: true });
+    step(RISE + FLY + 0.6);
+    expect(stars).toBe(4);
+    expect(cards).toBe(0);
+    for (const off of offs) off();
   });
 });

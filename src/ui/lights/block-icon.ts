@@ -1,0 +1,11 @@
+// The block: the game's building block as the interface draws it (Derek, 2026-12-09: "redo that house icon"):
+// a small neat stack of three squared blocks, plaster faces with a timber post, in ink, the coin's quality and
+// size beside it. Used on the trader's card, the fire's and Mend's pills, anywhere a price is in blocks. The
+// card that flies to the Blocks tile is the same stack (src/parts/lights/art.ts, 'blocks'). Owner: Interface.
+
+const ART = '<path d="M2.8 13.0 L7.4 10.7 L12.0 13.0 L7.4 15.3Z" fill="#f6ecd4"/><path d="M2.8 13.0 L7.4 15.3 L7.4 19.9 L2.8 17.6Z" fill="#e7d4ad"/><path d="M7.4 15.3 L12.0 13.0 L12.0 17.6 L7.4 19.9Z" fill="#c99d66"/><path d="M5.1 14.2 L5.1 18.7 M9.7 14.2 L9.7 18.7" fill="none" stroke="#8a5f34" stroke-width="0.9" stroke-linecap="round"/><path d="M2.8 13.0 L7.4 10.7 L12.0 13.0 L7.4 15.3Z M2.8 13.0 L7.4 15.3 L7.4 19.9 L2.8 17.6Z M7.4 15.3 L12.0 13.0 L12.0 17.6 L7.4 19.9Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M12.0 13.0 L16.6 10.7 L21.2 13.0 L16.6 15.3Z" fill="#f6ecd4"/><path d="M12.0 13.0 L16.6 15.3 L16.6 19.9 L12.0 17.6Z" fill="#e7d4ad"/><path d="M16.6 15.3 L21.2 13.0 L21.2 17.6 L16.6 19.9Z" fill="#c99d66"/><path d="M14.3 14.2 L14.3 18.7 M18.9 14.2 L18.9 18.7" fill="none" stroke="#8a5f34" stroke-width="0.9" stroke-linecap="round"/><path d="M12.0 13.0 L16.6 10.7 L21.2 13.0 L16.6 15.3Z M12.0 13.0 L16.6 15.3 L16.6 19.9 L12.0 17.6Z M16.6 15.3 L21.2 13.0 L21.2 17.6 L16.6 19.9Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M7.4 8.4 L12.0 6.1 L16.6 8.4 L12.0 10.7Z" fill="#f6ecd4"/><path d="M7.4 8.4 L12.0 10.7 L12.0 15.3 L7.4 13.0Z" fill="#e7d4ad"/><path d="M12.0 10.7 L16.6 8.4 L16.6 13.0 L12.0 15.3Z" fill="#c99d66"/><path d="M9.7 9.5 L9.7 14.2 M14.3 9.5 L14.3 14.2" fill="none" stroke="#8a5f34" stroke-width="0.9" stroke-linecap="round"/><path d="M7.4 8.4 L12.0 6.1 L16.6 8.4 L12.0 10.7Z M7.4 8.4 L12.0 10.7 L12.0 15.3 L7.4 13.0Z M12.0 10.7 L16.6 8.4 L16.6 13.0 L12.0 15.3Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/>';
+
+/** The block stack, 24 × 24, its class `cls` (sized by the CSS where it is used). */
+export function blockIcon(cls = 'lc-block-icon'): string {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ART}</svg>`;
+}

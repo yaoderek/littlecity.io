@@ -100,13 +100,33 @@ function house(b: MeshBuilder, x: number, y: number, k: number, z: number, ink: 
   shape(b, `${ink}-door`, PALETTE.redDark, rect(x - 0.015 * k, y - 0.06 * k, x + 0.015 * k, y - 0.015 * k), z + L1);
 }
 
+/** One squared block seen from above a corner: its top, its two sides (plaster, and timber in the shade), a post on each side. */
+function blockCube(b: MeshBuilder, cx: number, cy: number, w: number, z: number, ink: string): void {
+  const h = w, t = cy + h / 2, u = cy - h / 2;
+  shape(b, `${ink}-top`, '#f6ecd4', [[cx - w, t], [cx, t + w / 2], [cx + w, t], [cx, t - w / 2]], z);
+  shape(b, `${ink}-left`, '#e7d4ad', [[cx - w, t], [cx, t - w / 2], [cx, u - w / 2], [cx - w, u]], z);
+  shape(b, `${ink}-right`, '#c99d66', [[cx, t - w / 2], [cx + w, t], [cx + w, u], [cx, u - w / 2]], z);
+  line(b, `${ink}-posts`, '#8a5f34', [[cx - w / 2, t - w / 4], [cx - w / 2, u - w / 4]], w * 0.16, z + L1);
+  line(b, `${ink}-posts2`, '#8a5f34', [[cx + w / 2, t - w / 4], [cx + w / 2, u - w / 4]], w * 0.16, z + L1);
+}
+
+/** The block stack: two blocks side by side and one on them, about 0.16 across round (0, 0). */
+function blockStack(b: MeshBuilder, z: number): void {
+  const w = 0.04;
+  // (Each a step nearer than the one before, its posts included: nothing fights for the same depth.)
+  blockCube(b, -w, -0.03, w, z, 'b1');
+  blockCube(b, w, -0.03, w, z + 3 * L1, 'b2');
+  blockCube(b, 0, -0.03 + w, w, z + 6 * L1, 'b3');
+}
+
 /** One picture, about 0.2 across round (0, 0), facing +Z at depth z. */
 function drawCard(b: MeshBuilder, pic: CardPicture, z: number): void {
   const stone = RAMPS.stone[1]!, roof = RAMPS.roof[0]!, wall = RAMPS.wall[0]!;
   switch (pic) {
     case 'blocks':
-      house(b, -0.035, -0.01, 0.9, z, 'h1', RAMPS.wall[4]!, RAMPS.roof[1]!);
-      house(b, 0.04, 0.0, 1.05, z + L2, 'h2', wall, roof);
+      // The game's building block, not a house (Derek, 2026-12-09): a neat stack of three squared blocks, plaster
+      // faces with a timber post, the same as the interface's (src/ui/lights/block-icon.ts).
+      blockStack(b, z);
       break;
     case 'build':
       house(b, -0.02, 0.0, 1.2, z, 'h', wall, roof);

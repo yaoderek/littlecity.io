@@ -1,5 +1,27 @@
 # Interface: running note
 
+## Derek's trader fixes (branch `lights/3-interface-b`, from the trunk with Stage 4)
+
+- **Still cards and bubbles over boats**: the trader's Trade bubble and card, the boat's wheel and relight
+  bubbles and a ship's card are anchored to her masthead in a frame without the swell (`STEADY` in
+  `towns.system.ts`, `sea/boat.system.ts`, `ships/fleet.system.ts`): they follow where she lies, never her bob,
+  heel or sway. Measured: 0 px of movement over 3 s with the camera still. Finds' bubbles and the guns' were
+  already on fixed points.
+- **No timer on the trader's card**; the shipyard's build bar stays.
+- **The Blocks tile**: it showed the rules' count the moment blocks were won, then stood still while the cards
+  flew in (her crates' cards came 20 s later, as the crew set each down), so it read as "not going up". Now
+  `gold.system` reports each block card landing (`onBlockCards`, `blockCardsNow`, `expectBlockCards`), the tile
+  shows `blocks-shown.ts`'s number (rises with each landing; equal to the rules' within 2 s when nothing flies;
+  bought at its own tag at once; spending at once), and her blocks' cards fly from her deck when paid for.
+- **The block picture**: a neat stack of three plaster-and-timber blocks (`block-icon.ts`, and the flying card
+  in `src/parts/lights/art.ts`), in place of the two little houses.
+- **Stars** at a discovery fly to the almanac's button (`setAlmanacTarget`), which bumps as they land.
+- **A scene's opening**: the loading drawing goes with the town's first frame in Empire (it waited for the
+  dressing, ~9 s in a scene); a find the rules count as found in the first 4 s is not announced (it was found
+  before; its tag was pinned at the screen's edge). Checked: loader gone at 0.5 s, no Found! tag in 10 s
+  (`ready=voyage`); her 18 blocks: tile 12 until her cards land at about 2 s, then 15, then 30.
+
+
 ## Stage 3 join (on `lights/3-interface`, for the trunk to fast-forward)
 
 Merged `lights/main` (01133702…0131d1d1) then `lights/3-towns` (0d64ecdc). Resolved:

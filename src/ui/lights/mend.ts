@@ -9,6 +9,7 @@
 //   ↖  │ ▦ 3 blocks│
 //      └─────────┘
 
+import { blockIcon } from './block-icon';
 import { t } from '@/i18n';
 import type { MendQuote } from '@/life/lights/raid/pay';
 import { el } from '../dom';
@@ -16,7 +17,7 @@ import { COIN } from './count';
 import { goldText } from './words';
 
 /** A block, in ink (the fire pill's). */
-const BLOCK = `<svg class="lc-fire-block" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5 20 8v8.4L12 21l-8-4.6V8z" fill="#e8c48e" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 8l8 4.5L20 8M12 12.5V21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const BLOCK = blockIcon('lc-fire-block');
 
 /** The pill's words for a quote, and whether it cannot be paid; null: no pill (nothing to pay). */
 export function mendPill(q: MendQuote | null): { blocks: boolean; text: string; short: boolean } | null {

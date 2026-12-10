@@ -403,7 +403,6 @@
 .lc-deal-done { font-weight: 700; font-size: 12.5px; }
 .lc-deal-is-done .lc-deal-done::before { content: '✓ '; }
 /* How long she stays: a thin mark draining away, eased (never a ticking number). */
-.lc-lights-card-body > .lc-trader-leaves { border-top: none; padding-top: 0; }
 .lc-trader-stay {
   display: block;
   height: 4px;
@@ -477,3 +476,6 @@
   text-shadow: 0 0 3px var(--lc-card), 0 0 6px var(--lc-card);
 }
 .lc-lights-map .lc-wanted { display: none; }
+
+/* The almanac's button takes a discovery's stars: a small bump as they land (src/ui/lights/index.ts). */
+.lc-lights [data-ui='guide-button'].lc-bump { animation: lc-coin-bump 0.36s ease-out; }

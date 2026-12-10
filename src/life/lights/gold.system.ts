@@ -31,7 +31,7 @@ import { arc, easeIn, easeOut } from '../motion/ease';
 import { place } from '../motion/pose';
 import { phoneSized } from '../quality';
 import { empireOf, type TownEmpire } from './empire';
-import { blocksTargetNow, coinTargetNow } from './taps';
+import { almanacTargetNow, blocksTargetNow, coinTargetNow } from './taps';
 import { appView, capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
 import { returnShower } from './work/coins';
 
@@ -69,8 +69,8 @@ interface Flying {
   /** A coin, a gold star, or a picture card. */
   card: CardPicture | null;
   star: boolean;
-  /** The count it flies into. */
-  to: 'gold' | 'blocks';
+  /** The count it flies into (a discovery's stars: the almanac's button). */
+  to: 'gold' | 'blocks' | 'almanac';
   /** How high it rises before it flies. */
   up: number;
   big: number;
@@ -161,11 +161,16 @@ function draw(st: State, dt: number): void {
   // the screen's corner), gold flies to where the Blocks count is, never to a corner (art-1 fix 3).
   const blocksTo = shown(blocksTargetNow());
   const coinTo = shown(coinTargetNow()) ?? blocksTo;
+  const almanacTo = shown(almanacTargetNow()) ?? coinTo;
   let kept = 0;
+  let cards = 0;
+  let stars = 0;
   for (const f of st.flying) {
     f.age += dt;
     if (f.age >= RISE + FLY) {
       st.arrived++;
+      if (f.to === 'blocks') cards++;
+      if (f.to === 'almanac') stars++;
       continue;
     }
     st.flying[kept++] = f;
@@ -180,7 +185,7 @@ function draw(st: State, dt: number): void {
     } else {
       const u = easeIn((f.age - RISE) / FLY);
       const sx = f.x + f.ox, sy = f.y + f.up, sz = f.z + f.oz;
-      const [tx, ty, tz] = f.to === 'blocks' ? target(blocksTo, (w) => [w / 2, 860], sx, sy, sz) : target(coinTo, (w) => [w - 140, 36], sx, sy, sz);
+      const [tx, ty, tz] = f.to === 'blocks' ? target(blocksTo, (w) => [w / 2, 860], sx, sy, sz) : f.to === 'almanac' ? target(almanacTo, () => [33, 87], sx, sy, sz) : target(coinTo, (w) => [w - 140, 36], sx, sy, sz);
       x = sx + (tx - sx) * u;
       y = sy + (ty - sy) * u;
       z = sz + (tz - sz) * u;
@@ -207,6 +212,53 @@ function draw(st: State, dt: number): void {
   }
   st.flying.length = kept;
   st.pool.end();
+  // (The Blocks count rises as each card lands: the interface hears it here.)
+  if (cards > 0) {
+    const now = blockCardsNow(st.stage);
+    for (const fn of listeners.get(st.stage) ?? []) fn({ landed: cards, ...now });
+  }
+  if (stars > 0) for (const fn of starListeners.get(st.stage) ?? []) fn(stars);
+}
+
+const starListeners = new WeakMap<LifeStage, Set<(n: number) => void>>();
+/** Hears a discovery's stars land at the almanac's button (how many this frame): it bumps. */
+export function onStarsLanded(stage: LifeStage, fn: (n: number) => void): () => void {
+  let s = starListeners.get(stage);
+  if (!s) starListeners.set(stage, (s = new Set()));
+  s.add(fn);
+  return () => s.delete(fn);
+}
+
+// ── the Blocks count's cards (Derek, 2026-12-09: the count must rise as the cards land) ──
+
+const expected = new WeakMap<LifeStage, Map<string, number>>();
+const listeners = new WeakMap<LifeStage, Set<(p: { landed: number; flying: number; expected: number }) => void>>();
+
+/**
+ * A system that will fly block cards later for blocks the rules have already counted says how many are still
+ * to come (the trader's crates not yet carried ashore: two cards a crate); 0 when none. By its own name.
+ */
+export function expectBlockCards(stage: LifeStage, from: string, cards: number): void {
+  let m = expected.get(stage);
+  if (!m) expected.set(stage, (m = new Map()));
+  if (cards > 0) m.set(from, cards);
+  else m.delete(from);
+}
+
+/** Block cards flying to the count now, and those still to come. */
+export function blockCardsNow(stage: LifeStage): { flying: number; expected: number } {
+  const st = states.get(stage);
+  let n = 0;
+  for (const v of expected.get(stage)?.values() ?? []) n += v;
+  return { flying: st ? st.flying.filter((f) => f.to === 'blocks').length : 0, expected: n };
+}
+
+/** Hears block cards land at the Blocks count (how many this frame, and what is still flying or to come). */
+export function onBlockCards(stage: LifeStage, fn: (p: { landed: number; flying: number; expected: number }) => void): () => void {
+  let s = listeners.get(stage);
+  if (!s) listeners.set(stage, (s = new Set()));
+  s.add(fn);
+  return () => s.delete(fn);
 }
 
 function attach(st: State, e: TownEmpire | null): void {
@@ -240,7 +292,7 @@ export function riseTo(stage: LifeStage, x: number, y: number, z: number, n: num
   for (let i = 0; i < n; i++) {
     const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.6;
     const r = n > 1 ? (opts.spread ?? 0.35) * (opts.big ?? 1) : 0;
-    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, star: !!opts.star, to: opts.card ? 'blocks' : 'gold', up: opts.up ?? 1.7, big: opts.big ?? 1 });
+    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, star: !!opts.star, to: opts.card ? 'blocks' : opts.star ? 'almanac' : 'gold', up: opts.up ?? 1.7, big: opts.big ?? 1 });
     st.launched++;
   }
 }

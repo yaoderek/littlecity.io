@@ -1077,7 +1077,9 @@ function frame(now: number): void {
   if (costs.length > 240) costs.shift();
   spreadWork = view.spreadMs?.() ?? 0;
   // The loading drawing goes when the dressed town is on screen (on Windows the view may still be waiting for its shaders).
-  if (ready) loaderDue = true;
+  // (Empire: the town is on screen from its first frame, its dressing coming in after: the drawing goes then, not
+  // seconds later over a town already shown; the scenes showed it faint for about nine seconds.)
+  if (ready || lightsBoot) loaderDue = true;
   if (loaderDue && view.started?.() !== false) {
     loaderDue = false;
     dismissLoader();
