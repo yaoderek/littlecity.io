@@ -8,7 +8,8 @@
 //     starts on a building; a click still places; a right click erases, a right drag does not; X + click erases
 //   W A S D pan, Q and E turn smoothly (no steps, no snapping); the compass turns north up
 //   H glides home; M goes to the flat map and back to exactly where the view was; zooming in from the
-//     map lands on what the pointer is over
+//     map lands on what the pointer is over; the change to the map takes the same time for a slow wheel
+//     and a fast one, and a wheel jittering at the line does not flutter it
 //   the view cannot leave the world, however far it is dragged, flung or zoomed out
 //   (the stitched sea's cases, Esc to the island under the view and a double-click on an island on the
 //   chart, went with the lattice)
@@ -70,7 +71,7 @@ async function rest(page) {
   await page.waitForFunction(
     () => {
       const lc = window.__lc, a = lc.view.getCamera(), b = lc.view.nav.shown(), n = lc.ui.debug().nav;
-      return !n.gliding && !n.flinging && Math.abs(Math.log(a.zoom / b.zoom)) < 1e-3 && Math.abs(a.yaw - b.yaw) < 0.05 && Math.abs(a.pitch - b.pitch) < 0.05 && Math.hypot(a.target[0] - b.target[0], a.target[2] - b.target[2]) < 0.01;
+      return !n.gliding && !n.flinging && !lc.view.nav.map().moving && Math.abs(Math.log(a.zoom / b.zoom)) < 1e-3 && Math.abs(a.yaw - b.yaw) < 0.05 && Math.abs(a.pitch - b.pitch) < 0.05 && Math.hypot(a.target[0] - b.target[0], a.target[2] - b.target[2]) < 0.01;
     },
     null,
     { timeout: 10_000 },
@@ -235,8 +236,8 @@ try {
       const before = await cam(page), beforeSea = await targetSea(page);
       await page.keyboard.press('m');
       await rest(page);
-      const charting = await page.evaluate(() => window.__lc.view.getCamera().zoom < 0.3);
-      check('M goes to the flat map', charting, `zoom ${(await cam(page)).zoom.toFixed(3)}`);
+      const charting = await page.evaluate(() => window.__lc.view.nav.map());
+      check('M goes to the flat map', charting.on && charting.k === 1, `zoom ${(await cam(page)).zoom.toFixed(3)}`);
       await page.keyboard.press('m');
       await rest(page);
       const after = await cam(page), afterSea = await targetSea(page);
@@ -264,9 +265,78 @@ try {
       }
       await rest(page);
       const under1 = await seaAt(page, spot.sx, spot.sy);
-      const charted = await page.evaluate(() => window.__lc.view.getCamera().zoom < 0.3);
+      const charted = await page.evaluate(() => window.__lc.view.nav.map().on);
       const drift = under0 && under1 ? Math.hypot(under0[0] - under1[0], under0[1] - under1[1]) : 99;
       check('zooming in from the map lands on what the pointer is over', !charted && drift < 1.5, `${drift.toFixed(2)} columns off, ${charted ? 'still the map' : 'down in 3D'}`);
+    }
+    if (wanted('map')) {
+      // The change to the map takes the same time however fast the wheel turns, and a wheel jittering
+      // about the line does not flutter it.
+      const watch = () =>
+        page.evaluate(
+          () =>
+            new Promise((done) => {
+              const n = window.__lc.view.nav, t0 = performance.now();
+              let from = null, starts = 0, was = n.map();
+              const step = () => {
+                const s = n.map(), now = performance.now();
+                if (s.moving && (!was.moving || s.on !== was.on)) starts++;
+                if (from === null && s.k > 0 && s.on) from = now;
+                was = s;
+                if (now - t0 > 2600) return done({ seconds: -1, starts, end: s });
+                if (from !== null && s.on && s.k >= 1) return done({ seconds: (now - from) / 1000, starts, end: s });
+                requestAnimationFrame(step);
+              };
+              requestAnimationFrame(step);
+            }),
+        );
+      const took = [];
+      for (const gap of [10, 160]) {
+        await page.keyboard.press('h');
+        await rest(page);
+        await page.evaluate(() => window.__lc.view.setCamera({ zoom: 0.62 }));
+        await rest(page);
+        await page.mouse.move(720, 450);
+        const w = watch();
+        for (let i = 0; i < 6; i++) {
+          await page.mouse.wheel(0, 100);
+          await wait(gap);
+        }
+        took.push((await w).seconds);
+        await rest(page);
+      }
+      check('the change to the map takes the same time for a fast wheel and a slow one', took.every((s) => s > 0.45 && s < 0.85) && Math.abs(took[0] - took[1]) < 0.15, took.map((s) => `${s.toFixed(2)} s`).join(', '));
+      // Jitter: a notch out, a notch in, about the line the map comes in at, for two seconds.
+      await page.evaluate(() => window.__lc.view.setCamera({ zoom: 0.62 }));
+      await rest(page);
+      const line = await page.evaluate(() => {
+        const c = window.__lc.view.canvas;
+        return (24 * Math.max(1, c.clientWidth / c.clientHeight)) / 72 / 1.25;
+      });
+      await page.evaluate((z) => window.__lc.view.setCamera({ zoom: z * 1.02 }), line);
+      await rest(page);
+      const jw = page.evaluate(
+        () =>
+          new Promise((done) => {
+            const n = window.__lc.view.nav, t0 = performance.now();
+            let starts = 0, was = n.map();
+            const step = () => {
+              const s = n.map();
+              if (s.moving && (!was.moving || s.on !== was.on)) starts++;
+              was = s;
+              if (performance.now() - t0 > 2200) return done(starts);
+              requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+          }),
+      );
+      for (let i = 0; i < 20; i++) {
+        await page.mouse.wheel(0, i % 2 ? -100 : 100);
+        await wait(90);
+      }
+      const starts = await jw;
+      check('a wheel jittering about the line does not flutter the map', starts <= 1, `${starts} changes started`);
+      await rest(page);
     }
     if (wanted('sea')) {
       // However far it goes: over the world (and a margin round it), and H brings it back.

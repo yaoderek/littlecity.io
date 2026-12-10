@@ -147,6 +147,7 @@ async function land(page, where, fromMap = false) {
       target: cam.target,
       zoom: cam.zoom,
       least: window.__fc.flatStart(),
+      mapOn: lc.view.nav?.map?.().on ?? null,
       inWorld: cam.target[0] >= -48 && cam.target[2] >= -48 && cam.target[0] <= n + 48 && cam.target[2] <= n + 48,
       flying: document.querySelector('.lc-flying') !== null,
     };
@@ -155,6 +156,8 @@ async function land(page, where, fromMap = false) {
   if (!v.inWorld) fail(where, `the builder's view landed off the world (target ${v.target.map((n) => n.toFixed(1))})`);
   // (Taken off from the flat map, it lands back where it was: the map.)
   if (!fromMap && v.zoom < v.least * 0.99) fail(where, `landed drawn back over the flat map (zoom ${v.zoom.toFixed(2)})`);
+  // (The map is what the landing pose asks for: back on the map from the map, down in 3D otherwise.)
+  if (v.mapOn !== null && v.mapOn !== fromMap) fail(where, `landed ${v.mapOn ? 'on the map' : 'in the 3D view'} (zoom ${v.zoom.toFixed(2)})`);
   if (v.flying) fail(where, 'the tray is still put away');
   await page.screenshot({ path: path.join(OUT, `${where}-landed.png`) });
   return v;
