@@ -134,6 +134,101 @@ try {
       await play(9000);
       await shot('walking to the homes; the skiff going back');
     },
+    async rest() {
+      // A little street by the fire: a path with houses both sides, a wheat field at its end.
+      const town = await act(async () => {
+        const lc = window.__lc, grid = window.__grid, f = window.__landing.fire;
+        const h = lc.terrain().height, H = (x, z) => h[grid.columnIndex(x, z)];
+        let at = null;
+        for (let r = 2; r <= 30 && !at; r++) for (let dz = -r; dz <= r && !at; dz++) for (let dx = -r; dx <= r && !at; dx++) {
+          const x0 = f.x + dx, z0 = f.z + dz, y = H(x0, z0);
+          if (!(y > 0)) continue;
+          let ok = true;
+          for (let z = z0 - 1; z <= z0 + 1 && ok; z++) for (let x = x0; x <= x0 + 9 && ok; x++) ok = H(x, z) === y && !(Math.abs(x - f.x) <= 1 && Math.abs(z - f.z) <= 1);
+          if (ok) at = [x0, z0, y];
+        }
+        if (!at) throw new Error('no flat ground for the street');
+        const [x0, z0, y] = at;
+        const houses = [], path = [], field = [];
+        for (let x = x0; x <= x0 + 6; x++) {
+          lc.edit({ type: 'placeFloor', cell: grid.key(x, y, z0), floor: 'path' });
+          path.push(grid.key(x, y, z0));
+        }
+        for (const x of [x0, x0 + 2, x0 + 4, x0 + 6]) for (const dz of [-1, 1]) {
+          const c = grid.key(x, y, z0 + dz);
+          if (lc.edit({ type: 'placeBlock', cell: c, kind: 'house', color: 'auto', from: null })) houses.push(c);
+        }
+        for (let x = x0 + 8; x <= x0 + 9; x++) for (let z = z0 - 1; z <= z0 + 1; z++) {
+          const c = grid.key(x, y, z);
+          lc.edit({ type: 'placeFloor', cell: c, floor: 'field' });
+          field.push(c);
+        }
+        lc.view.setCamera({ zoom: 3.2, target: [x0 + 4.5, y * 0.8, z0 + 0.5] });
+        lc.signals.hold('day');
+        window.__fake.chapter = 2;
+        window.__fake.people = 12;
+        return { houses, path, field, x0, z0, y };
+      });
+      await play(6000);
+      // Ripe: a wheat field and a golden orchard-like bubble over a house.
+      await act((t) => {
+        const e = window.__fake;
+        e.list.ripe = [
+          { key: 'wheat-field@1', at: t.field[4], kind: 'wheat-field', golden: false },
+          { key: 'pier@2', at: t.houses[2], kind: 'pier', golden: true },
+        ];
+      }, town);
+      await play(1200);
+      await shot('ripe bubbles: wheat, and a golden one');
+      await act(async (t) => {
+        const { tapRipe } = await import('/src/life/lights/ripe.system.ts');
+        const e = window.__fake;
+        const gather = e.gather;
+        e.gather = (key, by) => {
+          const g = gather(key, by);
+          return g ? { ...g, stops: [t.path[0], t.path[6]] } : g;
+        };
+        tapRipe(window.__lc.view.stage, 'wheat-field@1');
+      }, town);
+      await play(9000);
+      await shot('the town comes out to gather the wheat');
+      // Discovery.
+      await act((t) => window.__fake.emit('discovered', { entry: 'windmill', at: t.houses[3], gold: 150, blocks: 6 }), town);
+      await play(700);
+      await shot('discovery: stars over it');
+      await play(1000);
+      await shot('discovery: blocks and gold flying to the counts');
+      await play(4000);
+      // The flag.
+      await act((t) => {
+        const lc = window.__lc, grid = window.__grid;
+        const c = grid.key(t.x0 + 3, t.y, t.z0 + 2);
+        window.__flagOk = lc.edit({ type: 'placeBlock', cell: c, kind: 'flag', color: 'auto', from: null });
+      }, town);
+      await play(3000);
+      console.log('flag:', JSON.stringify(await act(async () => {
+        const { flagOn } = await import('/src/life/lights/flag.system.ts');
+        const { raidsOf } = await import('/src/life/raid/raids.ts');
+        const st = window.__lc.view.stage;
+        const b = raidsOf(st).board;
+        const people = b ? b.crowd.people : [];
+        return { on: flagOn(st), board: !!b, people: people.length, modes: people.map((p) => `${p.mode}:${p.visible}:${b.claimedBy(p)?.id ?? '-'}:${b.plans.get(p)?.chain.id ?? '-'}`).slice(0, 12) };
+      })));
+      await shot('the town gathers at the bare pole');
+      await play(9000);
+      await shot('the banner running up');
+      await play(4500);
+      await shot('hats in the air');
+      await play(6000);
+      // The mood.
+      await act(() => (window.__fake.happiness = 85));
+      await play(3500);
+      await shot('a happy town: bunting across the street');
+      await act(() => (window.__fake.happiness = 20));
+      await play(7000);
+      await shot('an unhappy town: shutters shut, people hurrying');
+      console.log('flag placed:', await act(() => window.__flagOk));
+    },
     async landfall() {
       await act(() => window.__lc.signals.hold('day'));
       await play(1500);
