@@ -49,8 +49,8 @@ const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const PUFF_LIFE = 13;
 const PUFF_RISE = 14;
 const PUFF_SIZE: readonly [number, number] = [1.3, 3.6];
-/** A puff's opacity at its fullest: low, so the puffs overlap into one soft column. */
-const SMOKE_THICK = 0.3;
+/** A shell's opacity at its fullest (a puff is three): low, so the puffs overlap into one soft column. */
+const SMOKE_THICK = 0.12;
 
 // ── banner ──
 /** The banner and its pole are drawn this much bigger than the home Flag's (it reads from the sea). */
@@ -202,7 +202,8 @@ function stepSmoke(st: State, show: TownsShow, dt: number, signals: Signals): vo
       p.ox += w.dirX * carry - w.dirZ * wander;
       p.oz += w.dirZ * carry + w.dirX * wander;
       const size = PUFF_SIZE[0] + (PUFF_SIZE[1] - PUFF_SIZE[0]) * easeOut(a);
-      place(t.x + p.ox, base + PUFF_RISE * easeOut(a) * 0.9 + a * PUFF_RISE * 0.1, t.z + p.oz, p.turn + a * 0.6, size * 1.05, size * 0.8, size * 1.05, st.m);
+      // Rising evenly (each puff a little above the last, always overlapping it), round, swelling as it goes.
+      place(t.x + p.ox, base + PUFF_RISE * (0.25 * easeOut(a) + 0.75 * a), t.z + p.oz, p.turn + a * 0.6, size, size * 0.95, size, st.m);
       p.h.setMatrix(st.m);
       // In softly as it leaves the roofs, out slowly as it spreads.
       const op = easeOut(clamp01(a / 0.1)) * (1 - easeIn(clamp01((a - 0.35) / 0.65)));
