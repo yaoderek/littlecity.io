@@ -157,7 +157,8 @@ export function startSea(host: SeaUiHost): SeaUi {
   }
   const painter = createPainter(view);
   const ownFrame = !host.frame;
-  const frame = host.frame ?? createJobFrame({ view, session, parent: host.parent, ...(host.hud ? { hud: host.hud } : {}) });
+  // (Retired with the lattice build; on one world the jobs' frame is always given. Jobs owner, Stage 1.)
+  const frame = host.frame ?? createJobFrame({ view, empire: () => null, parent: host.parent, ...(host.hud ? { hud: host.hud } : {}) });
   const helm = helmJob();
   frame.register(helm as never);
   const touch = isCoarsePointer();

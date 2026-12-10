@@ -1,11 +1,10 @@
-// What a line brings up (design 10, Fishing): twelve fish and three oddities, by the island's bounty,
-// the season, the time of day and the rain. Pure: chance is rand(seed, …).
+// What a line brings up (design 9, Fishing): twelve fish and three oddities, by the season, the time of
+// day and the rain (and, from a boat over a shoal, the rare ones). Pure: chance is rand(seed, …).
 
 import { rand } from '@/core/rand';
 import { t } from '@/i18n';
 import { PALETTE } from '@/style/palette';
 import { mixColor } from '@/parts/ground/kit';
-import type { Bounty } from '../api';
 import type { FishLook } from './art';
 import { FISHING } from '../tuning';
 
@@ -28,7 +27,7 @@ export interface FishSpec {
   parts?: readonly Part[];
   /** Comes more readily (×) in the rain. */
   rain?: number;
-  /** Only off a Rich shoals island or at a shoal at sea. */
+  /** Only at a shoal at sea (from a boat). */
   shoals?: true;
   /** How hard it fights, 0 to 1: its runs, their pull and length. */
   power: number;
@@ -97,8 +96,7 @@ export function catchName(kind: CatchKind): string {
 
 /** Where and when the line is in the water. */
 export interface Waters {
-  bounty: Bounty;
-  /** At a shoal at sea (fishing from a ship's deck). */
+  /** At a shoal at sea (fishing from a boat's deck). */
   atSea: boolean;
   season: Season;
   part: Part;
@@ -108,7 +106,7 @@ export interface Waters {
 
 /** How readily each catch comes here and now (0: never). */
 export function chances(w: Waters): { kind: CatchKind; weight: number }[] {
-  const shoals = w.bounty === 'shoals' || w.atSea;
+  const shoals = w.atSea;
   const out: { kind: CatchKind; weight: number }[] = [];
   for (const f of FISH) {
     if (f.shoals && !shoals) continue;
@@ -116,7 +114,7 @@ export function chances(w: Waters): { kind: CatchKind; weight: number }[] {
     if (f.parts && !f.parts.includes(w.part)) continue;
     let weight = f.weight;
     if (f.rain && w.rain > 0.3) weight *= f.rain;
-    // Rich shoals: the bigger fish come more readily, and the rare ones are there at all.
+    // A shoal: the bigger fish come more readily, and the rare ones are there at all.
     if (shoals && f.worth >= 10) weight *= 1.8;
     out.push({ kind: f.kind, weight });
   }
@@ -149,6 +147,11 @@ export function worthOf(kind: FishKind, cm: number, thinned: boolean): number {
   const k = (cm - f.cm[0]) / Math.max(1, f.cm[1] - f.cm[0]);
   const coins = Math.max(FISHING.worthMin, Math.min(FISHING.worthMax, Math.round(f.worth * (0.85 + 0.3 * k))));
   return thinned ? Math.max(1, Math.round(coins * FISHING.thinned)) : coins;
+}
+
+/** A catch's quality for the empire's pay (jobPaid), 0 to 1: its worth between the least and the most a fish is worth. */
+export function catchQuality(worth: number): number {
+  return Math.max(0, Math.min(1, (worth - FISHING.worthMin) / (FISHING.worthMax - FISHING.worthMin)));
 }
 
 /** Coins in an old chest (60 to 150). */

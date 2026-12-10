@@ -1,39 +1,32 @@
-// The job frame (design 9.6, CONTRACTS 3.5): doing a resident's work from their own eyes. Owner: Jobs.
+// The job frame (design 9; docs/lights/CONTRACTS.md, Stage 1): doing a person's work from their own
+// eyes. Owner: Jobs.
 //
 // One job at a time. While it runs the frame owns the eye (view.setEyeCamera: the fly mode's
-// perspective camera), holds the builder's camera for it (session.holdCamera), hides the tray and the
-// rest of the interface (hud.hide, or the fly mode's own class on the interface's root), and lays a
+// perspective camera), hides the tray and the rest of the interface (hud.hide, or the fly mode's own
+// class on the interface's root), and lays a
 // layer over the town that takes every click, key and finger and turns them into one JobInput a frame
 // (./input.ts). One Leave button in the corner, and Escape (or the browser letting the captured cursor
 // go, which it does on Escape), ends it; the job can end itself through ctx.leave().
 //
-// Jobs are registered by their owners: fishing and harvest here (./fishing.ts, ./harvest.ts), the cannon
-// (./cannon.ts, Pieces) and the helm (./helm.ts, Voyage). Nothing here knows any of them.
+// The shell calls `step(dt, real)` once a frame (the town's step and real time). Jobs are registered by
+// ./index.ts (fishing, felling); nothing here knows any of them.
 
 import type { TownView } from '@/render/api';
-import { empireOf } from '@/empire/stage';
 import { t } from '@/i18n';
 import { el, isCoarsePointer } from './dom';
-import type { EmpireStage, Job, JobContext, JobId } from '../api';
+import type { Job, JobContext, JobId, JobsEmpire } from './types';
 import { createInputGather, JOB_KEYS, type FrameInput } from './input';
 import './jobs.css';
 
-/** The part of the running empire (src/empire/session, EmpireSession) the frame uses. */
-export interface FrameSession {
-  onFrame(fn: (dt: number, real: number) => void): () => void;
-  holdCamera(by: string | null): void;
-}
-
 export interface JobFrameHost {
   view: TownView;
-  session: FrameSession;
   /** Where the layer goes: the interface's root. */
   parent: HTMLElement;
   /** Hides the tray and the rest of the interface while a job runs (the interface's). Without it the frame hides them itself. */
   hud?: { hide(on: boolean): void };
-  /** The empire; by default the one attached to the view's stage. */
-  empire?: EmpireStage;
-  /** Analytics (src/app/analytics.ts `track`, a later layer): `empire_job_played {job, seconds, coins}` as each job ends. */
+  /** The empire being played, or null (no job starts). */
+  empire(): JobsEmpire | null;
+  /** Analytics (src/app/analytics.ts `track`): `empire_job_played {job, seconds, gold, blocks}` as each job ends. */
   track?(event: string, props: Record<string, string | number>): void;
 }
 
@@ -44,6 +37,8 @@ export interface JobFrame {
   readonly active: JobId | null;
   /** Ends the job running now (as Leave does). */
   leave(): void;
+  /** Once a frame, from the shell: the town's step and the real time that passed (seconds). */
+  step(dt: number, real: number): void;
   /** The layer over the town (while a job runs). */
   readonly el: HTMLElement;
   /** Called when a job starts (its id) or ends (null): the hand buttons step out of the way. */
@@ -62,14 +57,11 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const jobs = new Map<JobId, Job<unknown>>();
   const listeners = new Set<(active: JobId | null) => void>();
   let running: Job<unknown> | null = null;
-  let offFrame: (() => void) | null = null;
   let locked = false;
   let forced: Partial<FrameInput> | null = null;
   let testHeld = false;
-  /** The empire the running job tells it is under way. */
-  let jobEmpire: EmpireStage | null = null;
   /** What the running job has earned so far, and since when (performance.now), for analytics. */
-  let played = { since: 0, coins: 0, off: (): void => undefined };
+  let played = { since: 0, gold: 0, blocks: 0 };
   const gather = createInputGather();
 
   // ── the DOM ────────────────────────────────────────────────────────────
@@ -224,8 +216,18 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   document.addEventListener('visibilitychange', onHide);
 
   // ── what a job is given ────────────────────────────────────────────────
-  const context = (empire: EmpireStage): JobContext => ({
-    empire,
+  // The job's empire, its pay counted as it goes (for analytics).
+  const counted = (empire: JobsEmpire): JobsEmpire => ({
+    jobPaid(job, quality, at) {
+      const paid = empire.jobPaid(job, quality, at);
+      played.gold += paid.gold;
+      played.blocks += paid.blocks;
+      return paid;
+    },
+    ...(empire.kept ? { kept: (owner: 'jobs') => empire.kept!(owner) } : {}),
+  });
+  const context = (empire: JobsEmpire): JobContext => ({
+    empire: counted(empire),
     eye: (pose) => view.setEyeCamera(pose),
     hint(text) {
       hintLine.textContent = text ?? '';
@@ -275,13 +277,14 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     get active() {
       return running?.id ?? null;
     },
+    step: (dt, real) => frame(dt, real),
     register(job) {
       jobs.set(job.id, job as Job<unknown>);
     },
     start(id, target) {
       if (running) return false;
       const job = jobs.get(id);
-      const empire = host.empire ?? empireOf(view.stage);
+      const empire = host.empire();
       if (!job || !empire) return false;
       letGo();
       hintLine.hidden = true;
@@ -293,17 +296,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         view.setEyeCamera(null);
         return false;
       }
-      host.session.holdCamera(`job:${id}`);
-      // No raid starts and the player cannot leave the region while a job runs (the ledger's).
-      (empire as EmpireStage & { jobOn?(on: boolean): void }).jobOn?.(true);
-      jobEmpire = empire;
-      const off = empire.on('coins', (c) => {
-        if (c.delta > 0 && (c.why === 'fish' || c.why === 'harvest' || c.why === 'chest')) played.coins += c.delta;
-      });
-      played = { since: performance.now(), coins: 0, off };
+      played = { since: performance.now(), gold: 0, blocks: 0 };
       hud(true);
       layer.hidden = false;
-      offFrame = host.session.onFrame(frame);
       lock();
       tell(id);
       return true;
@@ -312,17 +307,11 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       const job = running;
       if (!job) return;
       running = null;
-      offFrame?.();
-      offFrame = null;
       try {
         job.end();
       } finally {
         view.setEyeCamera(null);
-        host.session.holdCamera(null);
-        (jobEmpire as (EmpireStage & { jobOn?(on: boolean): void }) | null)?.jobOn?.(false);
-        jobEmpire = null;
-        played.off();
-        host.track?.('empire_job_played', { job: job.id, seconds: Math.round((performance.now() - played.since) / 1000), coins: played.coins });
+        host.track?.('empire_job_played', { job: job.id, seconds: Math.round((performance.now() - played.since) / 1000), gold: played.gold, blocks: played.blocks });
         hud(false);
         layer.hidden = true;
         hintLine.hidden = true;

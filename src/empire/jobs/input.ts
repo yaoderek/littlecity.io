@@ -1,5 +1,5 @@
 // A job's hands (design 9.6): keys, the mouse and fingers, turned into the same few inputs once a
-// frame (JobInput, src/empire/api.ts). Pure: src/empire/jobs/frame.ts feeds it the browser's events.
+// frame (JobInput, ./types.ts). Pure: src/empire/jobs/frame.ts feeds it the browser's events.
 //
 //   the main button   Space, the mouse's left button, or a finger anywhere but the stick: held, and
 //                     whether it went down or came up since the last frame (a tap that is down and up
@@ -10,7 +10,7 @@
 
 import { addLook, newLook } from '@/fly/look';
 import { createThumbs, type Thumbs } from '@/fly/thumbs';
-import type { JobInput } from '../api';
+import type { JobInput } from './types';
 
 /** JobInput as this frame makes it: plus whether the hands are fingers (a job may read a drag differently). */
 export interface FrameInput extends JobInput {
