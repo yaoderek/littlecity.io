@@ -924,5 +924,14 @@
   },
   "Get a stall earning and raise the flag": "Bir tezgâhı kazandır ve bayrağı göndere çek",
   "Get a stall earning": "Bir tezgâhı kazandır",
-  "Raise the flag": "Bayrağı göndere çek"
+  "Raise the flag": "Bayrağı göndere çek",
+  "Sunk!": "Batırdın!",
+  "Short": "Kısa düştü",
+  "Over": "Uzun düştü",
+  "Wide": "Iskaladı",
+  "Man this gun yourself": "Topu kendin ateşle",
+  "No lightning held: buy a strike first": "Yıldırımın yok: önce bir tane satın al",
+  "No bomb held: buy one first": "Bomban yok: önce bir tane satın al",
+  "No Big One held: buy it first": "Nükleerin yok: önce satın al",
+  "Not enough blocks or gold to mend this: {gold} gold": "Bunu onarmaya blok da altın da yetmiyor: {gold} altın"
 }

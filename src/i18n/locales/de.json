@@ -928,5 +928,14 @@
   },
   "Get a stall earning and raise the flag": "Bring einen Stand zum Verdienen und hiss die Flagge",
   "Get a stall earning": "Bring einen Stand zum Verdienen",
-  "Raise the flag": "Hiss die Flagge"
+  "Raise the flag": "Hiss die Flagge",
+  "Sunk!": "Versenkt!",
+  "Short": "Zu kurz",
+  "Over": "Zu weit",
+  "Wide": "Daneben",
+  "Man this gun yourself": "Bedien die Kanone selbst",
+  "No lightning held: buy a strike first": "Kein Blitz übrig: kauf erst einen",
+  "No bomb held: buy one first": "Keine Bombe übrig: kauf erst eine",
+  "No Big One held: buy it first": "Keine Atombombe übrig: kauf erst eine",
+  "Not enough blocks or gold to mend this: {gold} gold": "Nicht genug Blöcke oder Gold zum Flicken: {gold} Gold"
 }

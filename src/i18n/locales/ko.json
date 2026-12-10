@@ -914,5 +914,14 @@
   },
   "Get a stall earning and raise the flag": "노점으로 돈을 벌고, 깃발을 올리세요",
   "Get a stall earning": "노점으로 돈을 버세요",
-  "Raise the flag": "깃발을 올리세요"
+  "Raise the flag": "깃발을 올리세요",
+  "Sunk!": "격침!",
+  "Short": "짧았어요",
+  "Over": "넘어갔어요",
+  "Wide": "빗나갔어요",
+  "Man this gun yourself": "직접 대포 쏘기",
+  "No lightning held: buy a strike first": "번개가 없어요: 먼저 사세요",
+  "No bomb held: buy one first": "폭탄이 없어요: 먼저 사세요",
+  "No Big One held: buy it first": "핵폭탄이 없어요: 먼저 사세요",
+  "Not enough blocks or gold to mend this: {gold} gold": "수리할 블록도 골드도 부족해요: {gold} 골드"
 }

@@ -928,5 +928,14 @@
   },
   "Get a stall earning and raise the flag": "Fais rapporter un étal et hisse le Drapeau",
   "Get a stall earning": "Fais rapporter un étal",
-  "Raise the flag": "Hisse le Drapeau"
+  "Raise the flag": "Hisse le Drapeau",
+  "Sunk!": "Coulé !",
+  "Short": "Trop court",
+  "Over": "Trop long",
+  "Wide": "À côté",
+  "Man this gun yourself": "Tire au canon toi-même",
+  "No lightning held: buy a strike first": "Pas de foudre en réserve : achètes-en d’abord",
+  "No bomb held: buy one first": "Pas de bombe en réserve : achètes-en une d’abord",
+  "No Big One held: buy it first": "Pas de bombe A en réserve : achète-la d’abord",
+  "Not enough blocks or gold to mend this: {gold} gold": "Pas assez de blocs ni d’or pour réparer ceci : {gold} or"
 }

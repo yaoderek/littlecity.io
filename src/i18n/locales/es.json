@@ -928,5 +928,14 @@
   },
   "Get a stall earning and raise the flag": "Haz que un puesto dé dinero e iza la Bandera",
   "Get a stall earning": "Haz que un puesto dé dinero",
-  "Raise the flag": "Iza la Bandera"
+  "Raise the flag": "Iza la Bandera",
+  "Sunk!": "¡Hundido!",
+  "Short": "Corto",
+  "Over": "Largo",
+  "Wide": "Desviado",
+  "Man this gun yourself": "Dispara el cañón tú mismo",
+  "No lightning held: buy a strike first": "No tienes rayos: compra uno primero",
+  "No bomb held: buy one first": "No tienes bombas: compra una primero",
+  "No Big One held: buy it first": "No tienes la atómica: cómprala primero",
+  "Not enough blocks or gold to mend this: {gold} gold": "No hay bloques ni oro suficientes para reparar esto: {gold} de oro"
 }

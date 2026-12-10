@@ -928,5 +928,14 @@
   },
   "Get a stall earning and raise the flag": "Faça uma barraca render e hasteie a Bandeira",
   "Get a stall earning": "Faça uma barraca render",
-  "Raise the flag": "Hasteie a Bandeira"
+  "Raise the flag": "Hasteie a Bandeira",
+  "Sunk!": "Afundou!",
+  "Short": "Curto",
+  "Over": "Longo",
+  "Wide": "Desviado",
+  "Man this gun yourself": "Dispare o canhão você mesmo",
+  "No lightning held: buy a strike first": "Você não tem raios: compre um primeiro",
+  "No bomb held: buy one first": "Você não tem bombas: compre uma primeiro",
+  "No Big One held: buy it first": "Você não tem a nuclear: compre-a primeiro",
+  "Not enough blocks or gold to mend this: {gold} gold": "Blocos e ouro insuficientes para reparar isto: {gold} de ouro"
 }

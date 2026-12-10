@@ -914,5 +914,14 @@
   },
   "Get a stall earning and raise the flag": "让摊位赚钱，升起旗帜",
   "Get a stall earning": "让摊位赚钱",
-  "Raise the flag": "升起旗帜"
+  "Raise the flag": "升起旗帜",
+  "Sunk!": "击沉了！",
+  "Short": "打近了",
+  "Over": "打远了",
+  "Wide": "打偏了",
+  "Man this gun yourself": "亲自开这门炮",
+  "No lightning held: buy a strike first": "没有闪电了：先买一道",
+  "No bomb held: buy one first": "没有炸弹了：先买一颗",
+  "No Big One held: buy it first": "没有核弹：先买一颗",
+  "Not enough blocks or gold to mend this: {gold} gold": "方块和金币都不够修补这里：要 {gold} 金币"
 }
