@@ -1,0 +1,322 @@
+// Light and mist (lights design section 6). Owner: Light. Pure: no DOM, no three.js, no clock.
+//
+// Light is territory. A GREAT light (the landing's fire, a Lighthouse, a relit beacon, the Great
+// Lighthouse) clears every column within its reach. A SMALL light (a building people live or work in)
+// clears 5 columns round it, but only while it stands within 45 columns of a great light: a town spreads
+// freely round each great light, and getting further takes another one. A column is CLEAR when a light
+// reaches it (only clear land is built on), SEEN once the boat came within 14 or clear land within 8
+// (its shape shows through the mist), and seen never goes back.
+//
+// Distances are Euclidean, in columns, from the light's point (a footprint's middle, so it may be a half
+// column) to a column's own (x, z). The mask keeps, for every column, how many lights reach it, so adding
+// or removing one light touches only its own disc (and, for a great light, the small lights it tethers).
+// The clear set is always exactly the union of the discs of the lights that are on: it does not depend on
+// the order lights came and went, so a lost light restored restores exactly the land it lit.
+
+/** How far a small light reaches. */
+export const SMALL_REACH = 5;
+/** A small light shines only within this many columns of a great light. */
+export const TETHER = 45;
+/** A placed Lighthouse's reach. */
+export const LIGHTHOUSE_REACH = 22;
+/** A relit old beacon's reach. */
+export const BEACON_REACH = 16;
+/** The landing's fire (the design gives no number: the size of the landing's clearing, design 5's first band). */
+export const FIRE_REACH = 16;
+/** The Great Lighthouse lights everything within 60% of the map. */
+export const greatLighthouseReach = (size: number): number => 0.6 * size;
+/** The boat sees this far. */
+export const BOAT_SIGHT = 14;
+/** Clear land lets the player see this far into the mist. */
+export const LAND_SIGHT = 8;
+
+export interface Light {
+  x: number;
+  z: number;
+  great: boolean;
+  reach: number;
+  /** Unique and stable across edits ('s:<structure>' for a building, 'lh:<structure>' for a Lighthouse). */
+  id: string;
+  /**
+   * A great light that is out (a burnt Lighthouse): it lights nothing and tethers nothing, but its own
+   * column may be mended through the mist (`mendable`), or nobody could ever relight it.
+   */
+  asleep?: boolean;
+}
+
+export interface LightMask {
+  /** The map's size in columns (the mask is size × size). */
+  readonly size: number;
+  /** A light reaches this column: it may be built on. */
+  clear(x: number, z: number): boolean;
+  /** Seen once (by the boat, or within 8 of clear land): its shape shows through the mist. */
+  seen(x: number, z: number): boolean;
+  /** A sleeping great light stands here: it may be repaired though the mist is on it. */
+  mendable(x: number, z: number): boolean;
+  /** Changes whenever either answer may have: the view redraws the mist only then. */
+  readonly version: number;
+  /** Row-major bytes for the view to upload: 0 unknown, 1 seen, 2 clear; size × size. */
+  readonly bytes: Uint8Array;
+}
+
+const UNKNOWN = 0;
+const SEEN = 1;
+const CLEAR = 2;
+
+const same = (a: Light, b: Light): boolean => a.x === b.x && a.z === b.z && a.great === b.great && a.reach === b.reach && !!a.asleep === !!b.asleep;
+const within = (a: Light, b: Light, d: number): boolean => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= d * d;
+
+/** Calls `fn(index)` for every column of a size × size map within `r` of (x, z). */
+function eachInDisc(size: number, x: number, z: number, r: number, fn: (i: number) => void): void {
+  if (!(r >= 0)) return;
+  const z0 = Math.max(0, Math.ceil(z - r));
+  const z1 = Math.min(size - 1, Math.floor(z + r));
+  for (let cz = z0; cz <= z1; cz++) {
+    const w = Math.sqrt(r * r - (cz - z) * (cz - z));
+    const x0 = Math.max(0, Math.ceil(x - w));
+    const x1 = Math.min(size - 1, Math.floor(x + w));
+    const row = cz * size;
+    for (let cx = x0; cx <= x1; cx++) fn(row + cx);
+  }
+}
+
+/**
+ * Marks seen every column within `radius` of (x, z) (the boat: BOAT_SIGHT). Any non-zero byte counts as
+ * seen and is left alone, so this may be run on a mask's `bytes` too. Returns how many became seen.
+ */
+export function seeFrom(seen: Uint8Array, size: number, x: number, z: number, radius: number): number {
+  let n = 0;
+  eachInDisc(size, x, z, radius, (i) => {
+    if (seen[i] === UNKNOWN) {
+      seen[i] = SEEN;
+      n++;
+    }
+  });
+  return n;
+}
+
+/** Calls `fn(x, z)` for every clear column with a side neighbour that is not clear (or the map's edge). */
+function eachEdgeColumn(size: number, isClear: (x: number, z: number) => boolean, fn: (x: number, z: number) => void): void {
+  for (let z = 0; z < size; z++)
+    for (let x = 0; x < size; x++) {
+      if (!isClear(x, z)) continue;
+      if (x > 0 && z > 0 && x < size - 1 && z < size - 1 && isClear(x - 1, z) && isClear(x + 1, z) && isClear(x, z - 1) && isClear(x, z + 1)) continue;
+      fn(x, z);
+    }
+}
+
+/**
+ * Marks seen everything within LAND_SIGHT of clear land (and the clear land itself). The nearest clear
+ * column to any column is on the clear land's edge, so only edge columns are looked round. Returns how
+ * many became seen.
+ */
+export function seeNear(seen: Uint8Array, mask: LightMask): number {
+  let n = 0;
+  eachEdgeColumn(
+    mask.size,
+    (x, z) => mask.clear(x, z),
+    (x, z) => (n += seeFrom(seen, mask.size, x, z, LAND_SIGHT)),
+  );
+  for (let i = 0; i < mask.size * mask.size; i++)
+    if (seen[i] === UNKNOWN && mask.bytes[i] === CLEAR) {
+      seen[i] = SEEN;
+      n++;
+    }
+  return n;
+}
+
+/** The clear and seen masks of one world, kept up to date as its lights change. */
+export class LightField implements LightMask {
+  readonly size: number;
+  readonly bytes: Uint8Array;
+  /** The caller's seen array (1 = seen), written in place: it is what is saved. */
+  private readonly seenAt: Uint8Array;
+  /** How many lights that are on reach each column. */
+  private readonly count: Uint16Array;
+  private readonly greats = new Map<string, Light>();
+  /** Small lights, and whether each is on (tethered to a great light that is awake). */
+  private readonly smalls = new Map<string, { light: Light; on: boolean }>();
+  /** Column index → how many sleeping great lights stand there. */
+  private readonly embers = new Map<number, number>();
+  private v = 1;
+  private changed = false;
+
+  constructor(size: number, seen: Uint8Array) {
+    if (seen.length !== size * size) throw new Error(`a ${size} map's seen mask has ${size * size} columns, not ${seen.length}`);
+    this.size = size;
+    this.seenAt = seen;
+    this.count = new Uint16Array(size * size);
+    this.bytes = new Uint8Array(size * size);
+    for (let i = 0; i < seen.length; i++) this.bytes[i] = seen[i] ? SEEN : UNKNOWN;
+  }
+
+  get version(): number {
+    return this.v;
+  }
+
+  private index(x: number, z: number): number {
+    return x >= 0 && z >= 0 && x < this.size && z < this.size && Number.isInteger(x) && Number.isInteger(z) ? x + z * this.size : -1;
+  }
+  clear(x: number, z: number): boolean {
+    const i = this.index(x, z);
+    return i >= 0 && this.count[i]! > 0;
+  }
+  seen(x: number, z: number): boolean {
+    const i = this.index(x, z);
+    return i >= 0 && this.seenAt[i] !== 0;
+  }
+  mendable(x: number, z: number): boolean {
+    const i = this.index(x, z);
+    return i >= 0 && this.embers.has(i);
+  }
+
+  private markSeen(i: number): void {
+    if (this.seenAt[i] !== 0) return;
+    this.seenAt[i] = SEEN;
+    if (this.bytes[i] === UNKNOWN) this.bytes[i] = SEEN;
+    this.changed = true;
+  }
+
+  /** Adds (+1) or takes away (−1) one light's disc; on adding, sees round it. */
+  private stamp(l: Light, delta: 1 | -1, see: boolean): void {
+    const { size, count, bytes } = this;
+    eachInDisc(size, l.x, l.z, l.reach, (i) => {
+      if (delta > 0) {
+        if (count[i]++ === 0) {
+          bytes[i] = CLEAR;
+          this.changed = true;
+        }
+      } else if (--count[i] === 0) {
+        // Clear land was always seen: it goes back to mist, its shape still showing.
+        bytes[i] = SEEN;
+        this.changed = true;
+      }
+    });
+    if (delta > 0 && see) this.seeRoundDisc(l);
+  }
+
+  /** Sees within LAND_SIGHT of one light's disc: round its edge columns, and the disc itself. */
+  private seeRoundDisc(l: Light): void {
+    const { size } = this;
+    const r2 = l.reach * l.reach;
+    const inDisc = (x: number, z: number): boolean => (x - l.x) ** 2 + (z - l.z) ** 2 <= r2;
+    eachInDisc(size, l.x, l.z, l.reach, (i) => {
+      this.markSeen(i);
+      const x = i % size;
+      const z = (i - x) / size;
+      if (inDisc(x - 1, z) && inDisc(x + 1, z) && inDisc(x, z - 1) && inDisc(x, z + 1)) return;
+      eachInDisc(size, x, z, LAND_SIGHT, (j) => this.markSeen(j));
+    });
+  }
+
+  private tethered(s: Light, without?: Light): boolean {
+    for (const g of this.greats.values()) if (g !== without && !g.asleep && within(s, g, TETHER)) return true;
+    return false;
+  }
+
+  private add(l: Light, see: boolean): void {
+    if (l.great) {
+      this.greats.set(l.id, l);
+      if (l.asleep) {
+        const i = this.index(Math.round(l.x), Math.round(l.z));
+        if (i >= 0) this.embers.set(i, (this.embers.get(i) ?? 0) + 1);
+        this.changed = true;
+        return;
+      }
+      this.stamp(l, 1, see);
+      for (const s of this.smalls.values())
+        if (!s.on && within(s.light, l, TETHER)) {
+          s.on = true;
+          this.stamp(s.light, 1, see);
+        }
+    } else {
+      const on = this.tethered(l);
+      this.smalls.set(l.id, { light: l, on });
+      if (on) this.stamp(l, 1, see);
+    }
+  }
+
+  private remove(l: Light): void {
+    if (l.great) {
+      this.greats.delete(l.id);
+      if (l.asleep) {
+        const i = this.index(Math.round(l.x), Math.round(l.z));
+        const n = this.embers.get(i) ?? 0;
+        if (n <= 1) this.embers.delete(i);
+        else this.embers.set(i, n - 1);
+        this.changed = true;
+        return;
+      }
+      this.stamp(l, -1, false);
+      for (const s of this.smalls.values())
+        if (s.on && within(s.light, l, TETHER) && !this.tethered(s.light)) {
+          s.on = false;
+          this.stamp(s.light, -1, false);
+        }
+    } else {
+      const s = this.smalls.get(l.id);
+      this.smalls.delete(l.id);
+      if (s?.on) this.stamp(l, -1, false);
+    }
+  }
+
+  private held(id: string): Light | undefined {
+    return this.greats.get(id) ?? this.smalls.get(id)?.light;
+  }
+
+  /**
+   * Makes the lights these: those gone are taken away, those new are added, those moved or changed are
+   * both. Only the discs of the lights that changed are touched. True if any answer changed.
+   */
+  setLights(lights: readonly Light[]): boolean {
+    this.changed = false;
+    const next = new Map<string, Light>();
+    for (const l of lights) next.set(l.id, l);
+    const gone: Light[] = [];
+    for (const l of this.greats.values()) if (!next.has(l.id) || !same(l, next.get(l.id)!)) gone.push(l);
+    for (const s of this.smalls.values()) if (!next.has(s.light.id) || !same(s.light, next.get(s.light.id)!)) gone.push(s.light);
+    for (const l of gone) this.remove(l);
+    for (const l of next.values()) if (!this.held(l.id)) this.add(l, true);
+    if (this.changed) this.v++;
+    return this.changed;
+  }
+
+  /** Everything from scratch (on load): lights stamped, then everything within sight of clear land seen. */
+  rebuild(lights: readonly Light[]): void {
+    this.greats.clear();
+    this.smalls.clear();
+    this.embers.clear();
+    this.count.fill(0);
+    for (let i = 0; i < this.bytes.length; i++) this.bytes[i] = this.seenAt[i] ? SEEN : UNKNOWN;
+    for (const l of lights) if (l.great) this.add(l, false);
+    for (const l of lights) if (!l.great) this.add(l, false);
+    // Seeing round the whole clear land at once: its edge is shorter than every disc's edge together.
+    const { size, count } = this;
+    eachEdgeColumn(
+      size,
+      (x, z) => count[x + z * size]! > 0,
+      (x, z) => eachInDisc(size, x, z, LAND_SIGHT, (j) => this.markSeen(j)),
+    );
+    for (let i = 0; i < count.length; i++) if (count[i]! > 0) this.markSeen(i);
+    this.v++;
+  }
+
+  /** The boat (or anything that only looks) at (x, z): marks seen within `radius`. True if any became seen. */
+  look(x: number, z: number, radius = BOAT_SIGHT): boolean {
+    this.changed = false;
+    eachInDisc(this.size, x, z, radius, (i) => this.markSeen(i));
+    if (this.changed) this.v++;
+    return this.changed;
+  }
+}
+
+/**
+ * The masks of a size × size world lit by these lights, from scratch. `seen` (size × size, 1 = seen) is
+ * the world's own record and is written in place as more is seen: keep it, save it, pass it back.
+ * Afterwards call `setLights` on the result after every edit.
+ */
+export function maskOf(size: number, lights: readonly Light[], seen: Uint8Array): LightField {
+  const f = new LightField(size, seen);
+  f.rebuild(lights);
+  return f;
+}
