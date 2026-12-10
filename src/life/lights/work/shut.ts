@@ -82,9 +82,11 @@ export function boardSpot(kind: ProducerKind, cells: readonly CellKey[], at: Cel
     const back = kind === 'stall' ? -0.18 : -0.26;
     return { x: x - dz * side + dx * back, y, z: z + dx * side + dz * back, yaw: HEADING(out) + 0.35 };
   }
-  // A field, an orchard, a pier: on its first cell's corner, facing the default view (from +x +z).
+  // A field, an orchard, a pier: on the ground just off its first cell (its smallest x and z), never on the
+  // crop, facing the default view (from +x +z); a pier's on its deck.
   void cells;
-  return { x: x + 0.3, y: kind === 'pier' ? y + 0.02 : y, z: z + 0.3, yaw: Math.PI / 4 };
+  if (kind === 'pier') return { x: x + 0.3, y: y + 0.02, z: z + 0.3, yaw: Math.PI / 4 };
+  return { x: x - 0.5 - 0.22, y, z: z + 0.1, yaw: Math.PI / 4 };
 }
 
 /** Every shut place of the town, in the producers' order. */

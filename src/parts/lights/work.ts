@@ -99,8 +99,9 @@ export function stallCoverMesh(halfWidth: number, counter: number): MeshData {
   return cached(`stall-cover:${w}:${counter}`, () => {
     const b = new MeshBuilder({ ink: 'lights-stall-cover' });
     const x0 = -w + 0.02, x1 = w - 0.02;
-    const back = -0.12, front = 0.29, top = counter + 0.17, low = counter - 0.07;
-    b.setInk('canvas').setColor('#e8dcc0').setPattern(PATTERN.none);
+    const back = -0.14, front = 0.3, top = counter + 0.25, low = counter - 0.08;
+    // Undyed canvas, a shade darker than an awning's white so the two never read as one.
+    b.setInk('canvas').setColor('#d8c69c').setPattern(PATTERN.none);
     // A low ridge along the counter: the back and front slopes, the hanging front, and the two ends.
     const ridgeZ = 0.06;
     b.quad([x0, counter + 0.02, back], [x0, top, ridgeZ], [x1, top, ridgeZ], [x1, counter + 0.02, back]);
