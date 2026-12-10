@@ -359,7 +359,8 @@ function drawAxe(st: State, h: Hand, seconds: number): void {
     // Up behind the head, then through to the trunk: a stroke about every 0.8 s.
     const u = (onTwos(seconds, 0.3) % 0.8) / 0.8;
     const swing = u < 0.6 ? -1.5 + u * 0.5 : -1.2 + ((u - 0.6) / 0.4) * 2.1;
-    m = compose(place(w.x + fx * 0.1, w.y + 0.3, w.z + fz * 0.1, w.heading), rotationX(swing));
+    // In her right hand, out to her side so it is seen past her from behind too.
+    m = compose(place(w.x + fx * 0.08 - fz * 0.09, w.y + 0.3, w.z + fz * 0.08 + fx * 0.09, w.heading), rotationX(swing));
   } else m = compose(place(w.x - fx * 0.02, w.y + 0.36, w.z - fz * 0.02, w.heading), rotationX(-2.3));
   st.pool.draw('axe', axeMesh, m);
 }
