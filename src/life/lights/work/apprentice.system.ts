@@ -27,7 +27,8 @@ import { place } from '../../motion/pose';
 import type { Load } from '../../people/errand';
 import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { riseTo } from '../gold.system';
-import { groundY, Paths, type P2 } from '../paths';
+import { groundY, type P2, type Paths } from '../paths';
+import { pathsOf, syncPaths } from './paths';
 import { GROWN } from '../ripe.system';
 import { MeshPool, rough } from '../view';
 import { PACE, Walker } from '../walker';
@@ -330,13 +331,13 @@ export default defineSystem<State>({
   id: 'lights.work.apprentices',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, seed: ctx.seed, empire: null, offs: [], shape: null, paths: new Paths(), hands: [], logs: 0, pool: new MeshPool(ctx.stage), again: 0, felled: 0, carried: 0, picked: 0, sold: 0 };
+    const st: State = { stage: ctx.stage, seed: ctx.seed, empire: null, offs: [], shape: null, paths: pathsOf(ctx.stage), hands: [], logs: 0, pool: new MeshPool(ctx.stage), again: 0, felled: 0, carried: 0, picked: 0, sold: 0 };
     states.set(ctx.stage, st);
     return st;
   },
   sync(st, next: { shape: ShapePlan; dressing: DressingPlan | null }) {
     st.shape = next.shape;
-    st.paths.sync(next.shape, next.dressing);
+    syncPaths(st.stage, next.shape, next.dressing);
   },
   update(st, dt, _signals, ctx) {
     const empire = empireOf(ctx.stage);

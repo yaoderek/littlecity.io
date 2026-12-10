@@ -19,6 +19,7 @@ import type { CellKey } from '@/core/grid';
 export interface StepLike {
   readonly cell: CellKey;
   readonly door: { readonly structure: number } | null;
+  readonly tag?: string;
 }
 
 export interface ShutHooks {
