@@ -30,7 +30,7 @@
 //
 // window.__lc is the debug handle browser tests and the console use.
 
-import { sceneNote, type SceneNote } from './scene-note';
+import { NOTED_IN_EMPIRE, sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash } from '@/core/rand';
@@ -581,7 +581,8 @@ ui = createInterface({
   view,
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
-  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l) } } : {}),
+  // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows.)
+  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 4 } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,
@@ -942,7 +943,8 @@ function frame(now: number): void {
   }
   ui?.frame();
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).
-  if (ui) (note ??= sceneNote(ui)).update(view.stage);
+  // (Interface, Stage 3, marked: in Empire the raid is the interface's one line at the top, not a note.)
+  if (ui) (note ??= sceneNote(ui, undefined, lightsBoot ? NOTED_IN_EMPIRE : undefined)).update(view.stage);
   // The strip at the top right: how many live here.
   if (ui && statsOn && !lightsBoot) {
     const v = statsWatch.update(performance.now());

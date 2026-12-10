@@ -27,8 +27,14 @@ import { createPencilPicture } from './pencil';
 import { createSparHand } from './spar-hand';
 import type { Light } from '@/empire/light';
 import type { FireEmpire } from '@/life/lights/shore/fire';
-import { chapterPlayable, goldText } from './words';
+import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
 import { aboardOn } from '@/life/lights/settlers.system';
+import { mendQuote } from '@/life/lights/raid/defence.system';
+import { createTownsUi, type TownsSource, type TownsUi } from './towns';
+import { createRaidUi, type RaidUi } from './raid';
+import { createMendCursor } from './mend';
+import type { Ray as ViewRay } from '@/render/api';
+import { CELL_H } from '@/core/grid';
 
 export interface LightsHost {
   /** The Empire being played. */
@@ -41,6 +47,8 @@ export interface LightsHost {
   fireFed?(light: Light): void;
   /** Mend 13: the last chapter this build can play (chapter 3 also whenever `finds` is given). Default 2. */
   readonly chaptersReady?: number;
+  /** Stage 3: the world's survivor towns (./towns.ts): the trader's card, a town's card. Absent: none shown. */
+  readonly towns?: TownsSource;
 }
 
 /** The goal line peeks out under the count this long when the goal moves on, ms (the card never opens by itself). */
@@ -57,6 +65,16 @@ export interface LightsUi {
   readonly handGame: Game;
   /** Chapter 3's finds: their names, map pins and cards (null without a view or a list). */
   readonly finds: FindsUi | null;
+  /** Stage 3: the trader's card and the towns' cards (null without a view or towns). */
+  readonly towns: TownsUi | null;
+  /** Stage 3: the raid's lines and its mark on the map (null without a view). */
+  readonly raid: RaidUi | null;
+  /** Stage 3: the bubble over the moored trader was tapped (the Towns owner's `openTrader`). */
+  openTrader(): void;
+  /** Stage 3: a click on the flat map (canvas pixels): a town's card, or an unmet town's smoke. True if taken. */
+  chartTap(x: number, y: number): boolean;
+  /** Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. */
+  hover(x: number | null, y?: number): void;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
   showRefusal(x: number, y: number): boolean;
@@ -79,6 +97,8 @@ export function createLightsUi(o: {
   say(line: string, x: number, y: number): void;
   /** The town on screen: where a discovery's name is written (./names.ts). */
   view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; getCamera?(): CameraPose; readonly canvas?: HTMLCanvasElement };
+  /** Stage 3: the building's cell under canvas pixels (x, y), or null: Mend's price at the cursor. */
+  cellAt?(x: number, y: number): number | null;
 }): LightsUi {
   const empire = (): Empire => o.host.empire;
   let tray: Tray | null = null;
@@ -112,12 +132,35 @@ export function createLightsUi(o: {
   // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
   const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
 
+  // Stage 3: the survivor towns' cards (./towns.ts), the raid's lines (./raid.ts), Mend's price (./mend.ts).
+  const towns: TownsUi | null =
+    view && o.host.towns
+      ? createTownsUi({
+          empire,
+          source: o.host.towns,
+          worldToScreen: (p) => view.worldToScreen(p),
+          say: o.say,
+          short: () => count.bump(false),
+          track,
+        })
+      : null;
+  const raid: RaidUi | null = view
+    ? createRaidUi({ empire, towns: () => o.host.towns?.list ?? [], line: (text) => count.line(text), worldToScreen: (p) => view.worldToScreen(p) })
+    : null;
+  const mend = view && o.cellAt ? createMendCursor((x, y) => {
+    const cell = o.cellAt!(x, y);
+    return cell === null ? null : mendQuote(view.stage, cell);
+  }) : null;
+  /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
+  const heldWas = new Map<string, number>();
+
   const gold = createGoldCard(empire);
   const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
   const asks = createAsks(empire, playable);
   const only = (c: Card): void => {
     for (const other of [gold, asks]) if (other !== c) other.close();
     finds?.close();
+    towns?.close();
     fire?.close();
     lightsTray.close();
     tray?.closePopups();
@@ -130,6 +173,13 @@ export function createLightsUi(o: {
   const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(asks), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
   const lightsTray = createLightsTray(empire, {
     bought: (n, cost) => track('empire_bought', { stock: 'blocks', n, coins: cost }),
+    boughtPower: (power, cost) => track('empire_bought', { stock: power, n: 1, coins: cost }),
+    short: (x, y) => {
+      count.bump(false);
+      const c = view?.canvas?.getBoundingClientRect();
+      o.say(t('Not enough gold'), x - (c?.left ?? 0), y - (c?.top ?? 0));
+      track('empire_refused', { why: 'power' });
+    },
     opened: () => {
       gold.close();
       asks.close();
@@ -193,6 +243,24 @@ export function createLightsUi(o: {
     asks,
     handGame,
     finds,
+    towns,
+    raid,
+    openTrader() {
+      if (!towns) return;
+      if (towns.open === 'trader') return void towns.close();
+      only(asks);
+      asks.close();
+      towns.openTrader();
+    },
+    chartTap(x, y) {
+      if (!towns) return false;
+      only(asks);
+      asks.close();
+      return towns.chartTap(x, y);
+    },
+    hover(x, y) {
+      mend?.at(x, y);
+    },
     attach(t0, r, canvas) {
       tray = t0;
       root = r;
@@ -200,6 +268,9 @@ export function createLightsUi(o: {
       r.append(count.el, gold.el, asks.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
+      if (raid) r.append(raid.el);
+      if (towns) r.append(towns.el);
+      if (mend) r.append(mend.el);
       if (fire) r.append(fire.el);
       if (pencil) r.append(pencil.el);
       if (sparHand) r.append(sparHand.el);
@@ -241,13 +312,27 @@ export function createLightsUi(o: {
       track('empire_refused', { why: r.why });
       return true;
     },
-    tap: (stage, ray) => townTap(stage, ray),
+    tap(stage, ray) {
+      if (townTap(stage, ray)) return true;
+      // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
+      if (!towns) return false;
+      const r = ray as ViewRay;
+      const dy = r.dir[1];
+      if (!(dy < -1e-3)) return false;
+      const k = (CELL_H - r.origin[1]) / dy;
+      if (!(k > 0)) return false;
+      if (!towns.tapAt(r.origin[0] + r.dir[0] * k, r.origin[2] + r.dir[2] * k)) return false;
+      only(asks);
+      asks.close();
+      return true;
+    },
     closeAll() {
       const a = gold.close();
       const b = asks.close();
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
-      return lightsTray.close() || a || b || c || f;
+      const w = towns?.close() ?? false;
+      return lightsTray.close() || a || b || c || f || w;
     },
     changed() {
       dirty = true;
@@ -271,6 +356,17 @@ export function createLightsUi(o: {
         }
       }
       fire?.frame();
+      towns?.frame(map);
+      raid?.frame(map);
+      // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
+      mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
+      // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).
+      for (const p of empire().powers()) {
+        const was = heldWas.get(p.power);
+        heldWas.set(p.power, p.held);
+        if (was === undefined || was <= 0 || p.held > 0 || !tray || tray.state.idle) continue;
+        if (POWER_OF_TOOL[tray.state.item] === p.power) tray.setIdle(true);
+      }
       pencil?.frame(map);
       sparHand?.frame(map);
       finds?.frame(map);
@@ -296,6 +392,9 @@ export function createLightsUi(o: {
       flyTargets(null, null);
       names?.dispose();
       finds?.dispose();
+      towns?.dispose();
+      raid?.dispose();
+      mend?.el.remove();
       fire?.dispose();
       pencil?.dispose();
       sparHand?.dispose();

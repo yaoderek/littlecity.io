@@ -4,7 +4,7 @@ import { ENTRIES, EMPIRE_ENTRIES } from '@/guide/entries';
 import { FIRST_SETTLERS } from '@/empire/lights/tuning';
 import { locale, num, say, t } from '@/i18n';
 import type { ItemId } from '../pieces';
-import type { Empire, Producer, SpecialPiece, Want } from './api';
+import type { Deal, Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance, Want } from './api';
 
 // ── numbers ──────────────────────────────────────────────────────────────
 
@@ -112,6 +112,7 @@ export function goalWords(e: GoalFacts): string {
     if ((e.spars ?? 0) > 0) return t('Keep the fire in: tap a spar on the sand to throw it on');
     return t('Keep the fire in till morning');
   }
+  if (e.chapter === 4) return g.done >= 1 ? t('See off a raid, or mend after it') : say(g.line);
   if (e.chapter !== 2) return say(g.line);
   const n = Math.max(0, FIRST_SETTLERS - e.people);
   const stall = e.producers().some((p) => p.kind === 'stall' && p.staffed && p.rate > 0);
@@ -169,13 +170,20 @@ export const STRUCTURAL: ReadonlySet<string> = new Set(['auto', 'house', 'tower'
 /** The pieces bought with gold one at a time (design 7.1). */
 export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'flag', 'monument']);
 
+/** Stage 3: the chapter from which the Tools drawer holds the Hand, the Mallet, Mend and the powers. */
+export const TOOLS_FROM = 4;
+/** Stage 3: the tray's tools that spend a power (the Lightning tool's id is still `torch`). */
+export const POWER_OF_TOOL: Readonly<Partial<Record<ItemId, Power>>> = { torch: 'lightning', bomb: 'bomb', nuke: 'big-one' };
+
 /**
  * Whether a button is on Empire's tray: structural pieces, ground and greenery, the land tools and the
- * tools always; a special piece only once its chapter has put it there; never the Mischief drawer.
+ * tools always; a special piece only once its chapter has put it there; from chapter 4 the Hand, the
+ * Mallet, Mend and the powers in Tools; never the Raid or the UFO.
  */
-export function onTray(id: ItemId, specials: readonly { piece: SpecialPiece }[]): boolean {
+export function onTray(id: ItemId, specials: readonly { piece: SpecialPiece }[], chapter = 0): boolean {
   if (SPECIAL.has(id)) return specials.some((s) => s.piece === id);
-  return !['torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'].includes(id);
+  if (['torch', 'bomb', 'nuke', 'mallet', 'hand', 'mend'].includes(id)) return chapter >= TOOLS_FROM;
+  return !['raid', 'ufo'].includes(id);
 }
 
 /** Mend 6: below this many people the happiness is only its face (the number means little in a small town). */
@@ -193,3 +201,82 @@ export function chapterPlayable(n: number, o: { finds: boolean; ready?: number }
 
 /** Happiness as a face: 'glad' from 60, 'plain' from 40, 'sad' below. */
 export const faceOf = (happiness: number): 'glad' | 'plain' | 'sad' => (happiness >= 60 ? 'glad' : happiness >= 40 ? 'plain' : 'sad');
+
+// ── Stage 3: towns, the trader, raids ────────────────────────────────────
+
+/** Chapter 4's goal in its two parts, as The town asks ticks them: a trade, then a raid seen off or mended after. */
+export function chapterFourParts(done: number): { line: string; done: boolean }[] {
+  // (The first raid comes only after the first deal, so the first part met is always the trade.)
+  return [
+    { line: t('Trade with a survivor town'), done: done >= 1 },
+    { line: t('See off a raid, or mend after it'), done: done >= 2 },
+  ];
+}
+
+/** Where the player stands with a town, in a word. */
+export function stanceWord(s: Stance): string {
+  return s === 'friendly' ? t('friendly') : s === 'neutral' ? t('neutral') : t('wary');
+}
+
+/** Standing (0–100) as five pips: how many are filled. */
+export const pipsOf = (standing: number): number => Math.max(0, Math.min(5, Math.round(standing / 20)));
+
+/** A good by name (lower case: it sits inside a line). */
+export function goodName(g: Good): string {
+  switch (g) {
+    case 'grain':
+      return t('grain');
+    case 'flour':
+      return t('flour');
+    case 'loaves':
+      return t('bread');
+    case 'fish':
+      return t('fish');
+    case 'apples':
+      return t('apples');
+    case 'wool':
+      return t('wool');
+    case 'herbs':
+      return t('herbs');
+    case 'honey':
+      return t('honey');
+  }
+}
+
+/** A deal's button: "Buy 15 blocks: 400 gold", "Sell a load of fish: 120 gold". */
+export function dealButton(d: Deal): string {
+  return d.kind === 'sell-blocks'
+    ? t('Buy {n} blocks: {gold} gold', { n: d.blocks, gold: goldText(d.price) })
+    : t('Sell a load of {good}: {gold} gold', { good: goodName(d.good), gold: goldText(d.gold) });
+}
+
+/** A deal's line: what a block costs from her, or where a load comes from ("Catch it yourself" for a hand-caught load). */
+export function dealLine(d: Deal): string {
+  if (d.kind === 'sell-blocks') return t('{gold} gold a block', { gold: goldText(d.price / Math.max(1, d.blocks)) });
+  if (d.producer === null) return t('Catch it yourself');
+  return t('From your {place}', { place: kindName(d.producer.split('@')[0] ?? '') });
+}
+
+/** When a town's trader next comes, in plain words (never a ticking number), or null when none is coming. */
+export function traderWhen(due: number | null, here: boolean): string | null {
+  if (here) return t('Her trader is at your shore now');
+  if (due === null) return null;
+  if (due < 60) return t('Her trader is nearly here');
+  const n = Math.ceil(due / 60);
+  return t({ one: 'Her trader comes in about {n} minute', other: 'Her trader comes in about {n} minutes' }, { n });
+}
+
+/** The line at the top when sails leave the mist: who warned, if anyone. */
+export function raidLine(warnedBy: string | null): string {
+  return warnedBy ? t('{town} warns: raiders are coming.', { town: warnedBy }) : t('Sails in the mist! Raiders are coming.');
+}
+
+/** The line when a raid is over: seen off, or what it burnt and took. */
+export function raidEndLine(loss: RaidLoss): string {
+  const gold = goldText(loss.stolen);
+  if (loss.seenOff) return loss.stolen > 0 ? t('Seen off, but they took {gold} gold.', { gold }) : t('Seen off.');
+  const n = loss.burnt;
+  return loss.stolen > 0
+    ? t({ one: 'They burnt {n} building and took {gold} gold. Mend it: Tools, Mend.', other: 'They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.' }, { n, gold })
+    : t({ one: 'They burnt {n} building. Mend it: Tools, Mend.', other: 'They burnt {n} buildings. Mend them: Tools, Mend.' }, { n });
+}
