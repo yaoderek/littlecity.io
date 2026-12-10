@@ -78,6 +78,7 @@ import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { coverOf } from './worldmap';
+import { cloudAt } from './cloud';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_CLEAR, LAMP_REACH } from './mist';
 
@@ -316,6 +317,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistReveal: { value: new THREE.Vector4() },
     uMistTime: { value: 0 },
     uMistLamp: { value: new THREE.Vector4() },
+    // The cloud's colours through the day (render/cloud.ts), set each frame while a mist is drawn.
+    uCloudLit: { value: new THREE.Vector3(0.98, 0.95, 0.89) },
+    uCloudShade: { value: new THREE.Vector3(0.85, 0.84, 0.92) },
+    uCloudRim: { value: new THREE.Vector4(1, 0.96, 0.88, 0.55) },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -1958,6 +1963,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       cu.uFestive.value = festive;
       cu.uFog.value = sf.fog;
       cu.uMistSnow.value = mistTex ? Math.min(1, Math.max(0, sf.snow[0] ?? 0)) : 0;
+      if (mistTex) {
+        const w = weatherOf(signals);
+        const c = cloudAt(signals.time, sf.snow[0] ?? 0, Math.min(1, (w?.rain ?? 0) * 1.3) * (w?.cloud ?? 0));
+        mistUniforms.uCloudLit.value.set(...c.lit);
+        mistUniforms.uCloudShade.value.set(...c.shade);
+        mistUniforms.uCloudRim.value.set(...c.rim);
+      }
       if (sf.fog > 0) {
         const paper = paperOf(sf);
         cu.uFogCol.value.set(paper[0] * grade.tint[0] + grade.lift[0], paper[1] * grade.tint[1] + grade.lift[1], paper[2] * grade.tint[2] + grade.lift[2]);

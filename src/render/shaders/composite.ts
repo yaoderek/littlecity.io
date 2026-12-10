@@ -583,9 +583,9 @@ void main(){
     float lit = m.r, seen = m.g;
     vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
     seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
-    // The grey (Derek, 2026-12-09: "grayscaled out, the true gray, with no colour"): neutral, from the graded
-    // mist's lightness, a soft mid-light grey by day and a deep one at night, with billows lighter and darker
-    // laid on the world (still when the camera is still); the bank at the light's edge lit from above.
+    // Warm cloud (Derek, 2026-12-09: cosy, never grey; Sky's clouds), its colours following the day
+    // (render/cloud.ts), billows laid on the world (still when the camera is still); the bank at the light's
+    // edge lit from above.
     float night = clamp(uGlow, 0.0, 1.0);
     vec3 mc0 = uMistCol * uTint + uLift;
     float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
@@ -598,13 +598,14 @@ void main(){
     float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
     // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
     float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
-    vec3 mc = mistGrey(mc0, night, 0.5 + (mott - 0.5 + 0.35 * fine) * far_);
-    // (In winter the snow lies on the clear land only: the mist a step darker than the snow, still grey.)
-    mc *= 1.0 - 0.12 * uMistSnow * (1.0 - night);
+    vec3 mc = mistTone(0.5 + (mott - 0.5 + 0.35 * fine) * far_);
     // Explored ground (Derek, 2026-12-09: "boats should blaze a path outwards"): the mist lifted to a thin
     // veil, so the sea, the coasts and what stands there show in their own colours, a little paler and
     // cooler; the unexplored under the whole mist; the boat's lamp the clearest spot round her.
-    vec3 under = mc;
+    // (Under the whole cloud what lies there is only hinted: its tones as soft variations of the cloud's own
+    // colour, pale shapes through cloud; no lines.)
+    float rel = smoothstep(0.15, 0.9, dot(g, LUM) / max(dot(mc, LUM), 1e-3));
+    vec3 under = mc * mix(0.95, 1.035, rel);
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
@@ -618,7 +619,7 @@ void main(){
     vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
     under = mix(under, lampNight, rim * rim * 0.32 * night);
     // Explored land under the veil: its own colours, muted.
-    g = mix(g, vec3(dot(g, LUM)), 0.3 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
+    g = mix(g, vec3(dot(g, LUM)), 0.12 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
     g = mix(g, under, fogged);
 #ifdef PERSP
     // By day from the water there is a sky over the mist, as dusk and night have (art-2 fix 2): the day's

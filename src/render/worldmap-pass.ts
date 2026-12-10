@@ -72,15 +72,15 @@ void main(){
   vec3 mc0 = uMistCol * uTint + uLift;
   float mott = n2(p * 0.045) * 0.55 + n2(p * 0.013 + 7.0) * 0.45;
   float fine = (n2(p * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, px * 0.19));
-  // The same true grey and the same banks of cloud as the 3D view's (mist.ts mistGrey, mistCover).
-  vec3 mc = mistGrey(mc0, night, mott + 0.35 * fine);
+  // The same warm cloud and the same banks as the 3D view's (mist.ts mistTone, mistCover).
+  vec3 mc = mistTone(mott + 0.35 * fine);
   // Explored: the land and sea in their own colours, muted, under the same thin veil as the 3D view's, so the
   // map fills in as she sails; the unexplored under the whole mist. (The boat's lamp is not on the map.)
   vec3 under = mc;
   float fogged = (1.0 - lit) * mistCover(p, seen, night);
   float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge);
   under = mix(under, uLampCol * vec3(0.8, 0.74, 0.62), rim * rim * 0.32 * night);
-  land = mix(land, vec3(dot(land, LUM)), 0.3 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
+  land = mix(land, vec3(dot(land, LUM)), 0.12 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
   vec3 col = mix(land, under, fogged);
 
   // The paper's tooth (as the page has it), its mottle on the ground in the mist so it slides with the map.
@@ -94,7 +94,7 @@ void main(){
 
 /** The page's uniforms the map shares (the same objects, so it is graded and misted as the page is). */
 export type MapShared = Record<
-  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistTime' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
+  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistTime' | 'uMistLamp' | 'uCloudLit' | 'uCloudShade' | 'uCloudRim' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
   THREE.IUniform
 >;
 

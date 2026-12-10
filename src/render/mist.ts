@@ -21,7 +21,7 @@
 /** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
 export const SEEN_SOFT = 2;
 /** How much of the mist still lies over explored ground, by day and at night (unexplored is 1). */
-export const VEIL_DAY = 0.27;
+export const VEIL_DAY = 0.3;
 export const VEIL_NIGHT = 0.4;
 /** Seconds newly explored ground takes to come out of the mist. */
 export const SEEN_EASE = 0.5;
@@ -508,6 +508,9 @@ uniform vec2 uMistSize;      // the world's size in columns, and one over it
 uniform vec4 uMistReveal;    // the light's front: its lamp (x, z, columns), its radius, and 1 growing, -1 closing, 0 still
 uniform float uMistTime;     // seconds: the edge's outline drifts, slowly
 uniform vec4 uMistLamp;      // the boat's lamp: x, z (columns), reach, how clear (0: none)
+uniform vec3 uCloudLit;      // the cloud's sunlit tops, its shaded undersides, its rim (render/cloud.ts)
+uniform vec3 uCloudShade;
+uniform vec4 uCloudRim;
 // The boat's lamp: a soft pool of clearer mist round her (her reach, falling off over its last two columns),
 // no border, nothing owned: it is not in the field.
 float mistLamp(vec2 xz){
@@ -545,20 +548,19 @@ float mistCover(vec2 xz, float seen, float night){
   float lip = smoothstep(0.1, 0.5, gMistEdge) * (1.0 - smoothstep(1.0, 1.9, gMistEdge));
   return mix(cover, max(cover, 0.55), lip);
 }
-// The mist's grey (Derek: "the true gray, with no colour"): neutral, from the graded mist's lightness; a soft
-// mid-light grey by day, a deep neutral grey at night; billows lighter and darker (mott, about 0 to 1); near
-// the light's edge the bank lit softly from above (a paler top, a darker underside toward the land); a faint
-// brightening along a spreading light's front. Call after mistAt.
-vec3 mistGrey(vec3 graded, float night, float mott){
-  float l = dot(graded, vec3(0.299, 0.587, 0.114)) * 0.95;
-  l = mix(l, l * 0.5, night);
-  l *= 1.0 + 0.17 * (mott - 0.5);
+// The mist's colour (Derek, 2026-12-09: cosy, "MORE cast"; Sky's clouds): warm luminous cloud, its colours
+// following the day (render/cloud.ts, uCloud*): billows from their shaded undersides to their sunlit tops
+// (mott, about 0 to 1), near the light's edge the bank lit from above (its top bright with a sun-warmed rim,
+// its underside toward the land in the shade colour), a faint brightening along a spreading light's front.
+// Call after mistAt.
+vec3 mistTone(float mott){
   float d = gMistEdge;
   float under = (1.0 - smoothstep(0.2, 1.3, d)) * smoothstep(-0.6, 0.3, d);
-  float top = smoothstep(1.1, 2.0, d) * (1.0 - smoothstep(2.4, 3.8, d));
-  l *= 1.0 - 0.06 * under + 0.05 * top * (1.0 - 0.5 * night);
-  l += gMistGlint * 0.07 * (1.0 - 0.4 * night);
-  return vec3(l);
+  float top = smoothstep(1.0, 1.9, d) * (1.0 - smoothstep(2.4, 4.0, d));
+  float lift = clamp(0.62 + (mott - 0.5) * 1.2 + 0.25 * top - 0.4 * under, 0.0, 1.0);
+  vec3 c = mix(uCloudShade, uCloudLit, lift);
+  c = mix(c, uCloudRim.rgb, uCloudRim.a * top * smoothstep(0.45, 0.75, mott + 0.2));
+  return c + gMistGlint * 0.06;
 }
 vec4 mistAt(vec2 xz){
   vec2 mu = xz * uMistSize.y;
