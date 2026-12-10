@@ -67,6 +67,7 @@ import type { Board, Chain, Plan, PlanStep, Post } from '../board';
 import { canWork, homeCell, reaches, unbusy } from '../hands';
 import { scenesOf, type Scene } from '../scenes';
 import { createPetals, type Petals } from './petals';
+import { yardHooksOf, type YardHooks } from '../../lights/ships/hooks'; // Lights, Stage 4: in Empire the yard builds only what the player paid for (Free build never sets it)
 import { beamMesh, bottleMesh, buntingMesh, chipMesh, stagingMesh } from './shipyard-art';
 
 export type YardPhase = 'idle' | 'keel' | 'frames' | 'planks' | 'paint' | 'ready' | 'gather' | 'launched';
@@ -98,8 +99,12 @@ export interface YardGeo {
 export interface Yard {
   readonly key: number;
   readonly dock: number;
-  readonly kind: YardKind;
+  /** The drawing of the ship on the slip (Empire: the one ordered; Free build: the slip's own). */
+  kind: YardKind;
   readonly geo: YardGeo;
+  /** Lights (Stage 4): the hull's scale (a skiff is a small cog) and the rules' ship on the slip; 1 and −1 in Free build. */
+  scale: number;
+  ship: number;
   shed: Post | null;
   phase: YardPhase;
   /** Seconds in this phase (building phases count only while work goes on). */
@@ -139,6 +144,10 @@ export interface Launched {
   readonly yard: number;
   readonly kind: YardKind;
   readonly look: number;
+  /** Lights (Stage 4): her scale, the rules' ship id, and her yard's anchor; 1, −1 and −1 in Free build. */
+  readonly scale: number;
+  readonly ship: number;
+  readonly anchor: number;
   phase: FloatPhase;
   t: number;
   geo: YardGeo;
@@ -214,19 +223,24 @@ export function onSlip(g: YardGeo, x: number, u: number): { x: number; z: number
 }
 
 /** Where a hull of this kind sits on the slip at rest: its origin's distance along the slip, and its ends' extents (from the origin). */
-export function hullOnSlip(kind: YardKind): { u0: number; fwd: number; aft: number } {
+export function hullOnSlip(kind: YardKind, scale = 1): { u0: number; fwd: number; aft: number } {
   const h = rigOf(kind, 0).hull;
-  const fwd = h.z(1, -h.keel(1));
-  const aft = -h.z(0, -h.keel(0));
+  const fwd = h.z(1, -h.keel(1)) * scale;
+  const aft = -h.z(0, -h.keel(0)) * scale;
   return { u0: 0.34 + fwd, fwd, aft };
 }
 
 /** The pose of a hull whose origin is `u` along the slip, sitting on the ways. */
-export function slipPose(g: YardGeo, kind: YardKind, u: number, out: Mat4): Mat4 {
+export function slipPose(g: YardGeo, kind: YardKind, u: number, out: Mat4, scale = 1): Mat4 {
   const th = Math.atan((SHIPYARD.wayHead - SHIPYARD.wayFoot) / g.n);
-  const y = slipTop(Math.min(u, g.n), g.n) - cradleFoot(kind) * Math.cos(th);
+  const y = slipTop(Math.min(u, g.n), g.n) - cradleFoot(kind) * scale * Math.cos(th);
   const p = onSlip(g, 0, u);
-  return fly(p.x, y, p.z, g.yaw + Math.PI, th, 0, 1, out);
+  return fly(p.x, y, p.z, g.yaw + Math.PI, th, 0, scale, out);
+}
+
+/** A hull's size drawn at a scale (Lights, Stage 4: a skiff is a small cog; 1 in Free build). */
+function scaledSize(h: HullSize, scale: number): HullSize {
+  return scale === 1 ? h : { stern: h.stern * scale, bow: h.bow * scale, halfBeam: h.halfBeam * scale };
 }
 
 /** Seconds a launched ship spends getting from the slip to afloat, at most (tests). */
@@ -266,13 +280,13 @@ export function shipyardChain(): ShipyardChain {
     y.hull = null;
     if (!board.stage || step < 0) return;
     const m: Mat4 = new Array<number>(16).fill(0);
-    slipPose(y.geo, y.kind, hullOnSlip(y.kind).u0, m);
+    slipPose(y.geo, y.kind, hullOnSlip(y.kind, y.scale).u0, m, y.scale);
     y.hull = board.stage.spawnMesh(stageMesh(y.kind, y.look, step), m);
   };
 
   /** Where on the hull to puff, in the world: along it at `k` (0 bow, 1 stern), at deck height. */
   const onHull = (y: Yard, k: number, up = 0.5): { x: number; y: number; z: number } => {
-    const h = hullOnSlip(y.kind);
+    const h = hullOnSlip(y.kind, y.scale);
     const u = h.u0 - h.fwd + (h.fwd + h.aft) * k;
     const p = onSlip(y.geo, 0, u);
     return { x: p.x, y: slipTop(u, y.geo.n) + up, z: p.z };
@@ -294,24 +308,25 @@ export function shipyardChain(): ShipyardChain {
     }
   };
 
-  const setPhase = (board: Board, y: Yard, p: YardPhase): void => {
+  const setPhase = (board: Board, y: Yard, p: YardPhase, quiet = false): void => {
     y.phase = p;
     y.t = 0;
     y.go = -1;
     if (p === 'keel') {
-      y.look = Math.floor(rand(board.seed, 'yard-look', y.key, y.built) * 1000);
+      // (Lights: an ordered ship keeps the look the order gave her.)
+      if (y.ship < 0) y.look = Math.floor(rand(board.seed, 'yard-look', y.key, y.built) * 1000);
       show(board, y, 0);
       const c = onHull(y, 0.5, 0);
-      puff(board, c.x, c.y, c.z, 1.2);
+      if (!quiet) puff(board, c.x, c.y, c.z, 1.2);
     }
     if (p === 'planks' && board.stage && !y.staging) {
-      const h = hullOnSlip(y.kind);
+      const h = hullOnSlip(y.kind, y.scale);
       const rig = rigOf(y.kind, 0);
-      const top = slipTop(h.u0, y.geo.n) + rig.spec.draft + rig.spec.rail(0.5) * 0.85;
-      y.staging = board.stage.spawnMesh(stagingMesh({ u0: h.u0 - h.fwd + 0.2, u1: h.u0 + h.aft - 0.2, half: rig.halfBeam, walk: top - 0.42, top }), place(y.geo.ox, 0, y.geo.oz, y.geo.yaw));
+      const top = slipTop(h.u0, y.geo.n) + (rig.spec.draft + rig.spec.rail(0.5) * 0.85) * y.scale;
+      y.staging = board.stage.spawnMesh(stagingMesh({ u0: h.u0 - h.fwd + 0.2, u1: h.u0 + h.aft - 0.2, half: rig.halfBeam * y.scale, walk: top - 0.42, top }), place(y.geo.ox, 0, y.geo.oz, y.geo.yaw));
       for (const k of [0.2, 0.5, 0.8]) {
         const c = onHull(y, k, 0);
-        puff(board, c.x, c.y, c.z, 0.9);
+        if (!quiet) puff(board, c.x, c.y, c.z, 0.9);
       }
     }
   };
@@ -360,7 +375,7 @@ export function shipyardChain(): ShipyardChain {
 
   /** The cells along the hull, nearest its middle first. */
   const alongHull = (y: Yard): number[] => {
-    const h = hullOnSlip(y.kind);
+    const h = hullOnSlip(y.kind, y.scale);
     const a = Math.max(0, Math.floor(h.u0 - h.fwd)), b = Math.min(y.geo.n - 1, Math.floor(h.u0 + h.aft));
     const mid = (a + b) / 2;
     const out: number[] = [];
@@ -389,7 +404,7 @@ export function shipyardChain(): ShipyardChain {
 
   // ── the keel timber, carried by two ────────────────────────────────────
   const beamLen = (y: Yard): number => {
-    const h = hullOnSlip(y.kind);
+    const h = hullOnSlip(y.kind, y.scale);
     return Math.min(h.fwd + h.aft - 0.3, 3.4);
   };
 
@@ -428,7 +443,7 @@ export function shipyardChain(): ShipyardChain {
   const beamTrack = (board: Board, y: Yard, from: CellKey): Track | null => {
     const nav = board.nav, router = board.crowd.router;
     if (!nav || !router) return null;
-    const h = hullOnSlip(y.kind);
+    const h = hullOnSlip(y.kind, y.scale);
     const end = Math.min(y.geo.n - 1, Math.floor(h.u0 + h.aft - 0.4));
     const a = nav.nodeAt.get(from);
     if (a === undefined) return null;
@@ -467,7 +482,7 @@ export function shipyardChain(): ShipyardChain {
   };
 
   const keelMatrix = (y: Yard, out: Mat4): Mat4 => {
-    const h = hullOnSlip(y.kind);
+    const h = hullOnSlip(y.kind, y.scale);
     const u = h.u0 + (h.aft - h.fwd) / 2;
     const th = Math.atan((SHIPYARD.wayHead - SHIPYARD.wayFoot) / y.geo.n);
     const p = onSlip(y.geo, 0, u);
@@ -552,7 +567,7 @@ export function shipyardChain(): ShipyardChain {
       bm.laid = 0;
       for (const p of [a, b]) {
         p.pose = 'tend';
-        const c = onSlip(y.geo, 0, Math.max(0, Math.min(y.geo.n, hullOnSlip(y.kind).u0)));
+        const c = onSlip(y.geo, 0, Math.max(0, Math.min(y.geo.n, hullOnSlip(y.kind, y.scale).u0)));
         p.heading = Math.atan2(c.x - p.x, c.z - p.z);
       }
     }
@@ -592,11 +607,12 @@ export function shipyardChain(): ShipyardChain {
     return out.sort((a, b) => a.rank - b.rank);
   };
 
-  const gather = (board: Board, y: Yard): void => {
+  const gather = (board: Board, y: Yard, small = false): void => {
     const spots = watchSpots(board, y);
     const people = board.crowd.people.filter((p) => !p.shutIn && !p.leaving && p.mode !== 'gone' && !p.raider).length;
     const most = phone() ? SHIPYARD.crowdPhone : SHIPYARD.crowd;
-    const want = Math.min(spots.length, Math.max(Math.min(15, people), Math.min(Math.round(most), Math.round(people * SHIPYARD.crowdShare))));
+    // (Lights: in Empire the yard's own hands and a few from nearby, no more: one small flourish.)
+    const want = small ? Math.min(spots.length, y.hands.length + EMPIRE_WATCHERS) : Math.min(spots.length, Math.max(Math.min(15, people), Math.min(Math.round(most), Math.round(people * SHIPYARD.crowdShare))));
     const near = y.geo.slip[0]!;
     // The yard's own hands first (they are there), then whoever is nearest and free.
     const pool = [
@@ -608,7 +624,7 @@ export function shipyardChain(): ShipyardChain {
     y.watchers = [];
     // The one who names the ship: a grown-up in their finery, at the bow.
     const sponsorAt = board.nav?.nodeAt.has(y.geo.head) ? y.geo.head : y.geo.left[0]!;
-    const sp = pool.find((p) => canWork(p) && !y.hands.includes(p) && homeCell(board, p) !== null) ?? null;
+    const sp = small ? null : (pool.find((p) => canWork(p) && !y.hands.includes(p) && homeCell(board, p) !== null) ?? null);
     if (sp) {
       const dress = board.homeStep(sp, { tag: 'shipyard:dress', linger: 1.2, done: (q) => void ((q.costume = 'guest'), (q.party = true)) });
       const bow = onSlip(y.geo, 0.18, -0.32);
@@ -692,6 +708,9 @@ export function shipyardChain(): ShipyardChain {
       yard: y.key,
       kind: y.kind,
       look: y.look,
+      scale: y.scale,
+      ship: y.ship,
+      anchor: anchorOf(y.geo),
       phase: 'slide',
       t: 0,
       geo: g,
@@ -702,7 +721,7 @@ export function shipyardChain(): ShipyardChain {
       pose: { x: 0, z: 0, yaw: 0 },
       from: { x: 0, z: 0, yaw: 0 },
       voyage: null,
-      size: hullSize(y.kind),
+      size: scaledSize(hullSize(y.kind), y.scale),
       speed: 0,
       swell: { heave: 0, roll: 0, pitch: 0 },
       m: new Array<number>(16).fill(0),
@@ -720,17 +739,17 @@ export function shipyardChain(): ShipyardChain {
 
   /** The slide: s along the ways from where it was built; returns the hull's pose (and whether it is afloat). */
   const slide = (l: Launched): { sA: number; sB: number; rest: number } => {
-    const h = hullOnSlip(l.kind);
+    const h = hullOnSlip(l.kind, l.scale);
     // The stern reaches the lip of the slip; the hull comes off the ways (its bow nearly at the lip).
     const sA = Math.max(0.2, l.geo.n - (h.u0 + h.aft));
     const sB = sA + h.aft + h.fwd * 0.85;
     // At rest its bow (bowsprit and all) lies well clear of the end of the ways: room to turn.
-    const rest = l.geo.n + SHIPYARD.wayRun + 0.8 + Math.max(rigOf(l.kind, 0).bow, l.size.bow) - h.u0;
+    const rest = l.geo.n + SHIPYARD.wayRun + 0.8 + Math.max(rigOf(l.kind, 0).bow * l.scale, l.size.bow) - h.u0;
     return { sA, sB, rest: Math.max(rest, sB + 1) };
   };
 
   const settledPose = (l: Launched): Pose => {
-    const h = hullOnSlip(l.kind);
+    const h = hullOnSlip(l.kind, l.scale);
     const p = onSlip(l.geo, 0, h.u0 + l.s);
     return { x: p.x, z: p.z, yaw: l.geo.yaw + Math.PI };
   };
@@ -780,7 +799,7 @@ export function shipyardChain(): ShipyardChain {
     l.t += dt;
     const stage = board.stage;
     const { sA, sB, rest } = slide(l);
-    const h = hullOnSlip(l.kind);
+    const h = hullOnSlip(l.kind, l.scale);
     if (l.phase === 'slide') {
       // Down the ways (slowly, then faster); past their end it tips about the lip of the slip, stern down
       // into the sea (as deep as the water lets it: it floats), and comes off the end afloat.
@@ -790,11 +809,11 @@ export function shipyardChain(): ShipyardChain {
       l.v += a * dt;
       l.s += l.v * dt;
       const u = h.u0 + l.s;
-      if (l.s <= sA) slipPose(l.geo, l.kind, u, l.m);
+      if (l.s <= sA) slipPose(l.geo, l.kind, u, l.m, l.scale);
       else {
         // zc: where the lip is along the keel (hull frame, + toward the bow).
         const zc = u - n;
-        const yk = cradleFoot(l.kind);
+        const yk = cradleFoot(l.kind) * l.scale;
         const lip = slipTop(n, n);
         const tip = th0 + (0.3 - th0) * smoothstep(zc / h.fwd);
         const buoy = Math.asin(Math.min(1, Math.max(0, (lip - (SEA_Y - 0.2)) / Math.max(0.1, zc + h.aft))));
@@ -802,7 +821,7 @@ export function shipyardChain(): ShipyardChain {
         const u0 = n + zc * Math.cos(th) - yk * Math.sin(th);
         const y0 = lip - zc * Math.sin(th) - yk * Math.cos(th);
         const p = onSlip(l.geo, 0, u0);
-        fly(p.x, y0, p.z, l.geo.yaw + Math.PI, th, 0, 1, l.m);
+        fly(p.x, y0, p.z, l.geo.yaw + Math.PI, th, 0, l.scale, l.m);
         l.tip = { y: y0, th, u: u0 };
         // The stern hits the water: a great splash, and spray along the hull as it goes in.
         const sternY = lip - (zc + h.aft) * Math.sin(th);
@@ -854,10 +873,17 @@ export function shipyardChain(): ShipyardChain {
       const y = SEA_Y + (y1 - SEA_Y) * Math.exp(-3.2 * tf) - 0.11 * Math.sin(Math.min(Math.PI, tf * 2.2)) * Math.exp(-0.6 * tf);
       const pitch = th1 * Math.exp(-1.3 * tf) * Math.cos(2.4 * tf);
       const roll = 0.06 * Math.exp(-0.7 * tf) * Math.sin(2.1 * tf);
-      fly(l.pose.x, y, l.pose.z, l.pose.yaw, pitch, roll, 1, l.m);
+      fly(l.pose.x, y, l.pose.z, l.pose.yaw, pitch, roll, l.scale, l.m);
       l.body?.trim(dt, { lee: 0, along: 0, strength: AIR.strength }, SHIPS.sailTime);
-      l.body?.pose(l.m, Math.atan2(AIR.dirX, AIR.dirZ));
+      l.body?.pose(l.m, Math.atan2(AIR.dirX, AIR.dirZ), l.scale);
       if (l.t > 7 && rest - l.s < 0.02) {
+        // Lights (Stage 4): in Empire she is the player's now, handed over where she lies with her drawing.
+        const hooks = yardHooksOf(board.stage);
+        if (hooks && l.ship >= 0 && hooks.afloat({ ship: l.ship, yard: l.anchor, x: l.pose.x, z: l.pose.z, yaw: l.pose.yaw, body: l.body, m: [...l.m] })) {
+          l.body = null;
+          l.phase = 'gone';
+          return;
+        }
         plan(board, l);
         l.from = { ...l.pose };
         l.t = 0;
@@ -937,10 +963,10 @@ export function shipyardChain(): ShipyardChain {
     const wind = { lee: AIR.dirX * cos - AIR.dirZ * sin, along: AIR.dirX * sin + AIR.dirZ * cos, strength: AIR.strength };
     l.body.trim(dt, wind, SHIPS.sailTime);
     const calm = l.phase === 'moored' ? 0.35 : 0.6;
-    fly(l.pose.x, SEA_Y + l.swell.heave * calm, l.pose.z, l.pose.yaw, l.swell.pitch * calm * 0.6, l.swell.roll * calm * 0.6, 1, l.m);
+    fly(l.pose.x, SEA_Y + l.swell.heave * calm, l.pose.z, l.pose.yaw, l.swell.pitch * calm * 0.6, l.swell.roll * calm * 0.6, l.scale, l.m);
     const reach = Math.max(mapEdge(l.pose.x + sin * (l.size.bow + 1.5), l.pose.z + cos * (l.size.bow + 1.5)), mapEdge(l.pose.x + sin * l.size.stern, l.pose.z + cos * l.size.stern));
     l.body.setCut(reach > -2.5);
-    l.body.pose(l.m, Math.atan2(AIR.dirX, AIR.dirZ));
+    l.body.pose(l.m, Math.atan2(AIR.dirX, AIR.dirZ), l.scale);
     const moved = Math.hypot(l.pose.x - before.x, l.pose.z - before.z);
     l.wake += moved;
     if (stage && l.wake > 1.1) {
@@ -996,10 +1022,10 @@ export function shipyardChain(): ShipyardChain {
     if (!h) return;
     h.release();
     y[what] = null;
-    const hl = hullOnSlip(y.kind);
+    const hl = hullOnSlip(y.kind, y.scale);
     for (const side of [-1, 1]) {
       for (const k of [0.15, 0.5, 0.85]) {
-        const p = onSlip(y.geo, side * (what === 'bunting' ? 1.4 : rigOf(y.kind, 0).halfBeam + 0.16), what === 'bunting' ? y.geo.n * k : hl.u0 - hl.fwd + (hl.fwd + hl.aft) * k);
+        const p = onSlip(y.geo, side * (what === 'bunting' ? 1.4 : rigOf(y.kind, 0).halfBeam * y.scale + 0.16), what === 'bunting' ? y.geo.n * k : hl.u0 - hl.fwd + (hl.fwd + hl.aft) * k);
         puff(board, p.x, CELL_H + 0.3, p.z, 1);
       }
     }
@@ -1023,6 +1049,157 @@ export function shipyardChain(): ShipyardChain {
     return false;
   };
 
+  // ── Lights (Stage 4): a yard building to the player's order ─────────────
+  /** Lays the keel at once (no carrying): a build opened past its keel, or one the carriers did not reach. */
+  const layKeel = (board: Board, y: Yard, quiet: boolean): void => {
+    y.beam?.h?.release();
+    for (const p of y.beam?.carriers ?? []) {
+      if (p.load === 'beam') p.load = null;
+      const plan = board.plans.get(p);
+      if (plan?.chain !== chain) continue;
+      plan.steps.length = plan.at;
+      p.timer = Math.min(p.timer, 0.5);
+    }
+    y.beam = null;
+    if (y.step < 1) show(board, y, 1);
+    const c = onHull(y, 0.5, 0);
+    if (!quiet) puff(board, c.x, c.y, c.z, 1.3);
+  };
+
+  /**
+   * Empire: nothing is laid down until the player pays; the hull shows the stage the rules' progress has reached
+   * (also after time away: opened at that stage, quietly); the hands work by day; launched on the rules' word,
+   * with the yard's own people and a few from nearby looking on.
+   */
+  const stepOrdered = (dt: number, time: TimeSignal, board: Board, y: Yard, hooks: YardHooks): void => {
+    const anchor = anchorOf(y.geo);
+    const order = hooks.order(anchor);
+    const night = time.isNight;
+    switch (y.phase) {
+      case 'idle': {
+        const lying = fleet.some((l) => l.yard === y.key && (l.phase === 'slide' || l.phase === 'afloat'));
+        if (!order || lying) break;
+        y.kind = order.hull;
+        y.scale = order.scale;
+        y.ship = order.ship;
+        y.look = order.look;
+        const want = order.launch ? null : phaseAtProgress(order.progress);
+        const early = want !== null && want.phase === 'keel' && want.t < SHIPYARD.keel * 0.6;
+        setPhase(board, y, 'keel', !early);
+        if (early && !night) {
+          // Two of them fetch the keel timber.
+          pickHands(board, y);
+          y.beam = { h: null, carriers: y.hands.slice(0, 2), track: null, s: 0, laid: -1, from: null };
+          for (const p of y.beam.carriers) {
+            const bp = beamPlan(board, y, p);
+            reassigning = true;
+            if (bp) board.assign(p, bp);
+            reassigning = false;
+          }
+        } else {
+          layKeel(board, y, true);
+          // On to the rules' stage in this same frame (never a frame of a bare keel first).
+          stepOrdered(0, time, board, y, hooks);
+        }
+        break;
+      }
+      case 'keel':
+      case 'frames':
+      case 'planks':
+      case 'paint': {
+        if (!order || order.ship !== y.ship) {
+          // No longer on the rules' slip (it cannot be: a ship once paid for is built): taken down, nothing vanishes.
+          tearDown(board, y, false);
+          break;
+        }
+        const want = order.launch ? { phase: 'paint' as const, t: phaseSeconds('paint') } : phaseAtProgress(order.progress);
+        // Behind the rules (opened after time away, or a big step): on to their stage at once, quietly.
+        const jump = BUILD_PHASES.indexOf(want.phase) - BUILD_PHASES.indexOf(y.phase as (typeof BUILD_PHASES)[number]);
+        for (let i = 0; i < jump; i++) {
+          if (y.phase === 'keel') layKeel(board, y, true);
+          const at = steps(y);
+          if (at.count) show(board, y, at.from + at.count - 1);
+          setPhase(board, y, BUILD_PHASES[BUILD_PHASES.indexOf(y.phase as (typeof BUILD_PHASES)[number]) + 1]!, true);
+        }
+        y.t = y.phase === want.phase ? Math.max(y.t, want.t) : y.t;
+        if (night) {
+          // The hands go home at night (the build goes on by the rules' clock all the same).
+          if (y.hands.length && !y.beam?.track) {
+            letGo(board, y.hands, true);
+            y.hands = [];
+            if (y.beam && y.beam.laid < 0) layKeel(board, y, true);
+          }
+        } else if (!y.hands.length) pickHands(board, y);
+        if (y.phase === 'keel') {
+          stepBeam(dt, board, y);
+          const coming = !!y.beam && y.beam.carriers.length === 2 && y.beam.carriers.every((p) => board.plans.get(p)?.chain === chain);
+          if (y.step < 1 && (y.t >= SHIPYARD.keel * 0.85 || !coming)) layKeel(board, y, false);
+        } else {
+          const { from, count } = steps(y);
+          const k = Math.min(count, Math.floor((y.t / phaseSeconds(y.phase)) * count) + 1);
+          const target = from + k - 1;
+          if (target > y.step) {
+            const big = jump > 0 || target - y.step > 2;
+            show(board, y, target);
+            const c = onHull(y, rand(board.seed, 'yard-puff', target, y.key), y.phase === 'frames' ? 0.3 : 0.5);
+            if (!big) puff(board, c.x, c.y, c.z, 0.7);
+          }
+        }
+        if (order.launch) {
+          if (y.phase === 'keel') layKeel(board, y, true);
+          show(board, y, buildSteps(y.kind).length - 1);
+          setPhase(board, y, 'ready');
+        }
+        stepChips(board, y);
+        break;
+      }
+      case 'ready': {
+        if (!order) {
+          setPhase(board, y, 'idle');
+          break;
+        }
+        if (!order.launch) break;
+        // The rules have launched her: the yard's people and a few from nearby; the staging comes down, the
+        // wedges are knocked out, and she goes.
+        setPhase(board, y, 'gather');
+        y.go = 0;
+        gather(board, y, true);
+        break;
+      }
+      case 'gather': {
+        y.t += dt;
+        y.go += dt;
+        if (y.go >= EMPIRE_LAUNCH.staging && y.staging) {
+          foldAway(board, y, 'staging');
+          for (const p of [...y.hands, ...y.watchers].slice(0, 4)) if (watching(board, p) || y.hands.includes(p)) p.pose = 'hammer';
+        }
+        if (y.go >= EMPIRE_LAUNCH.slide) {
+          const ship = y.ship;
+          launch(board, y);
+          setPhase(board, y, 'launched');
+          react(board, y, 'look');
+          hooks.sliding?.(anchor, ship);
+        }
+        break;
+      }
+      case 'launched': {
+        y.t += dt;
+        const l = fleet.find((f) => f.yard === y.key);
+        // A cheer from the splash on, a hat or two in the air (once); then they clap and go back to their day.
+        if (l && l.splashed && y.t < 12 && !y.watchers.some((p) => p.pose === 'cheer' || p.pose === 'hop')) react(board, y, 'cheer', y.hats.length || y.t > 6 ? 0 : 2);
+        if (y.t > 14 && y.t < 14 + dt * 1.5) react(board, y, 'clap');
+        if (!l || l.phase === 'gone' || y.t > 45) {
+          letGo(board, [...y.watchers, ...y.hands]);
+          y.watchers = [];
+          y.hands = [];
+          y.ship = -1;
+          setPhase(board, y, 'idle');
+        }
+        break;
+      }
+    }
+  };
+
   // ── the yard's day ──────────────────────────────────────────────────────
   const stepYard = (dt: number, time: TimeSignal, board: Board, y: Yard): void => {
     if (y.tear) {
@@ -1039,6 +1216,13 @@ export function shipyardChain(): ShipyardChain {
         tearDown(board, y, true);
         return;
       }
+    }
+    // Lights (Stage 4): in Empire the yard builds only what the player paid for, at the rules' pace.
+    const hooks = yardHooksOf(board.stage);
+    if (hooks) {
+      stepOrdered(dt, time, board, y, hooks);
+      stepHats(dt, y);
+      return;
     }
     const night = time.isNight;
     switch (y.phase) {
@@ -1219,7 +1403,7 @@ export function shipyardChain(): ShipyardChain {
       return;
     }
     // Held up (2 s), swung (0.5 s) against the stem, broken.
-    const stem = onSlip(y.geo, 0, hullOnSlip(y.kind).u0 - hullOnSlip(y.kind).fwd + 0.15);
+    const stem = onSlip(y.geo, 0, hullOnSlip(y.kind, y.scale).u0 - hullOnSlip(y.kind, y.scale).fwd + 0.15);
     const stemY = slipTop(0.3, y.geo.n) + 0.55;
     const hand = { x: sp.x, y: sp.y + PERSON.height * 0.95, z: sp.z };
     if (b.t < 2) {
@@ -1285,6 +1469,8 @@ export function shipyardChain(): ShipyardChain {
       dock: post.structure ?? -1,
       kind,
       geo: geoOf(post, n),
+      scale: 1,
+      ship: -1,
       shed: null,
       phase: 'idle',
       t: 0,
@@ -1439,6 +1625,29 @@ const smoothstep = (v: number): number => {
   const x = v < 0 ? 0 : v > 1 ? 1 : v;
   return x * x * (3 - 2 * x);
 };
+
+/** Lights (Stage 4): the yard's dock's smallest cell at the water's level (the rules' `yard.at`). */
+export function anchorOf(g: YardGeo): CellKey {
+  let best = Infinity;
+  for (const c of [...g.slip, ...g.left, ...g.right]) best = Math.min(best, key(keyX(c), 0, keyZ(c)));
+  return best;
+}
+
+/** Lights (Stage 4): the building phase a build `progress` (0–1) has reached, and seconds into it as the yard counts them. */
+export function phaseAtProgress(progress: number): { phase: (typeof BUILD_PHASES)[number]; t: number } {
+  const total = BUILD_PHASES.reduce((n, p) => n + phaseSeconds(p), 0);
+  let at = Math.max(0, Math.min(1, progress)) * total;
+  for (const p of BUILD_PHASES) {
+    const s = phaseSeconds(p);
+    if (at < s || p === 'paint') return { phase: p, t: Math.min(s, at) };
+    at -= s;
+  }
+  return { phase: 'paint', t: phaseSeconds('paint') };
+}
+
+/** Lights (Stage 4): people who come to watch from nearby besides the yard's hands; seconds from the rules' word to the staging coming down, and to the slide. */
+const EMPIRE_WATCHERS = 6;
+const EMPIRE_LAUNCH = { staging: 1, slide: 3.2 } as const;
 
 function dirOf(g: YardGeo): number {
   return g.sx === 0 ? (g.sz > 0 ? 2 : 0) : g.sx > 0 ? 1 : 3;
