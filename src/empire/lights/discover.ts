@@ -14,7 +14,7 @@ import { buildScenario } from '@/scenario';
 import type { LightMask } from '../light';
 import type { SpecialPiece } from '../lights-api';
 import { blockCost, squaresToBlocks } from './blocks';
-import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from './tuning';
+import { MEND_NEAR, PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from './tuning';
 
 /** What an entry's own recipe costs to make, and its size (pieces of every kind). */
 export interface Recipe {
@@ -65,11 +65,23 @@ const lit = (mask: LightMask | null, c: CellKey): boolean => !mask || mask.clear
 let propsFor: { dressing: DressingPlan; mask: LightMask | null; version: number; props: Set<string> } | null = null;
 
 /** What the player's own town contains, for the almanac's proofs. */
-export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, baseSeq: number): TownContents {
+export function playerContents(
+  shape: ShapePlan,
+  dressing: DressingPlan | null,
+  mask: LightMask | null,
+  baseSeq: number,
+  mended: readonly { x: number; z: number }[] = [],
+): TownContents {
   const roles = new Set<string>();
+  // A mended ruin's buildings are the player's (design 8: "each kind mended counts as discovered").
+  const nearMended = (c: CellKey) => mended.some((m) => (keyX(c) - m.x) ** 2 + (keyZ(c) - m.z) ** 2 <= MEND_NEAR * MEND_NEAR);
   for (const [id, r] of shape.roles) {
     const s = shape.structures.get(id);
     if (!s || s.cells.length === 0 || !lit(mask, s.cells[0]!)) continue;
+    if (mended.length > 0 && s.cells.some(nearMended)) {
+      roles.add(r.role);
+      continue;
+    }
     let mine = true;
     for (const c of s.cells) {
       const b = shape.world.blocks.get(c);

@@ -131,6 +131,11 @@ export class Director {
   pump: PumpCart | null = null;
   /** The town mends its own damage when things are quiet (the menu's Rebuild switch). */
   rebuild = true;
+  /**
+   * Lights: buildings the town leaves as they are, never mending them by itself (the old empire's ruins
+   * until the player mends them: src/life/lights/finds). Free build never sets it.
+   */
+  keep: (sid: StructureId) => boolean = () => false;
   /** Where the reader looks from (degrees; the app sets it each frame): flames are drawn turned toward them. */
   camera = { yaw: 45, pitch: 35 };
 
@@ -430,7 +435,7 @@ export class Director {
     for (const [cell, b] of shape.world.blocks) {
       if (!b.ruin) continue;
       const sid = shape.structureAt.get(cell);
-      if (sid === undefined || burning.has(sid)) continue;
+      if (sid === undefined || burning.has(sid) || this.keep(sid)) continue;
       let l = bySid.get(sid);
       if (!l) bySid.set(sid, (l = []));
       l.push(cell);

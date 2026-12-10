@@ -54,10 +54,13 @@ import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { bootLights, runLights, skyFor, startLightsJobs, type LightsBoot, type LightsRun, type SkyAsk } from './lights';
 import { townPlays } from '@/ui/lights/town';
+import type { FindsSource } from '@/ui/lights/finds';
+import { findsFromPlan } from '@/life/lights/finds/finds';
 import { layBeach, openingFocus } from '@/life/lights/beach';
 import { NIGHTFALL } from '@/life/lights/landfall.system';
 import { DUSK_PEAK } from '@/render/grade';
 import { shoreRock } from '@/empire/jobs/rocks';
+import { startSea, type Sea } from '@/life/lights/sea/start';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -136,6 +139,8 @@ let oneWorld: OneWorld | null = null;
 let lightsRun: LightsRun | null = null;
 let litWorld: World | null = null;
 let mistVersion = -1;
+/** The finds' marks last handed to the view with the mist (Finds). */
+let marksKey = '';
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
 const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now());
 
@@ -336,7 +341,31 @@ function syncJobs(): void {
     blockPrice: (n) => run.empire.blockPrice(n),
   };
   jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
+  // ── Voyage owner (Stage 2, marked): the boat, the helm, the bubbles and the finds' names (src/life/lights/sea) ──
+  const boot = lightsBoot;
+  const hud = ui.hud;
+  const toast = ui.feedback;
+  sea = startSea({
+    view,
+    parent: ui.el,
+    plan: boot.plan,
+    height: boot.terrain.height,
+    material: boot.terrain.material,
+    state: boot.state,
+    empire: run.empire,
+    field: run.field,
+    jobs,
+    wreck: layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
+    world: () => game.world,
+    wind: (x, z) => signals.wind(x, z),
+    setBoat: (at) => run.setBoat(at),
+    keep: () => run.keep(),
+    tell: (line) => toast.toast(line),
+    hidden: () => hud.hidden === true,
+  });
+  // ── end Voyage owner ──
 }
+let sea: Sea | null = null;
 // ── end Jobs owner ──
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
@@ -509,6 +538,22 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 const opening = view.getCamera();
+/** Empire, chapter 3: the finds as the interface reads them (src/ui/lights/finds.ts): the world's list and the mist. */
+function findsSource(boot: LightsBoot, run: LightsRun): FindsSource {
+  return {
+    list: findsFromPlan(boot.plan),
+    mist(x, z) {
+      const f = run.field;
+      const b = x >= 0 && z >= 0 && x < f.size && z < f.size ? (f.bytes[x + z * f.size] ?? 0) : 0;
+      // Voyage (Stage 2, marked): the boat's lamp shows things in colour but makes nothing workable.
+      return b === 2 && !run.landClear(x, z) ? 1 : b;
+    },
+    // Voyage (Stage 2, marked): where the boat lies, and "Sail there".
+    boat: () => sea?.boat() ?? null,
+    sail: (f) => void sea?.sail(f),
+  };
+}
+
 /** Empire: where the wreck, its cargo and the fire lie (src/life/lights/beach.ts, as the town lays them). */
 let landfallAt: { x: number; z: number } | null = null;
 function landfallFocus(boot: LightsBoot): { x: number; z: number } {
@@ -553,7 +598,7 @@ if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lights
 ui = createInterface({
   view,
   game,
-  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh } } : {}),
+  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,
@@ -862,6 +907,8 @@ function frame(now: number): void {
   if (lightsRun) followSky(lightsRun.empire);
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
+  // Voyage owner (Stage 2, marked): the boat sails on real time (the town's clock may be held).
+  sea?.frame(Math.min(0.1, real));
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -870,12 +917,15 @@ function frame(now: number): void {
     litWorld = game.world;
     lightsRun.update(game.world, game.shape);
   }
-  if (lightsRun && lightsRun.field.version !== mistVersion) {
+  // (Finds: the finds' marks go to the map with the mist, and the mist is handed again when they change.)
+  const findMarks = ui?.lights?.finds?.marks() ?? null;
+  if (lightsRun && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey))) {
     mistVersion = lightsRun.field.version;
+    marksKey = findMarks?.key ?? '';
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital });
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [] });
   }
   if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;
@@ -952,6 +1002,10 @@ window.__lc = {
   // The running jobs (frame, startFishingAt, debug), for tests.
   get jobs() {
     return jobs;
+  },
+  /** Voyage (Stage 2): the boat, the helm (`sea.takeHelm()`), for tests and pictures. */
+  get sea() {
+    return sea;
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),

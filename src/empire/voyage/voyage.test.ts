@@ -1,0 +1,275 @@
+// The boat of chapter 3 on one world (CONTRACTS Stage 2): her state, sailing, seeing, reaching, landing,
+// relighting and saving, on the real worlds of seeds 3, 7 and 11 with the Light owner's real field.
+import { afterAll, describe, expect, test } from 'vitest';
+import { setMapSize } from '@/core/grid';
+import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
+import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
+import { FIND_REACH, SKIFF_BAND } from '@/world/big/finds';
+import { hullFits, steerToward } from './sailing';
+import { CATCH, CLIMB, createVoyage, ROW, shareFn, type Voyage, type VoyageRules } from './voyage';
+
+afterAll(() => setMapSize(48));
+
+const worlds = new Map<number, EmpireWorld>();
+const worldOf = (seed: number): EmpireWorld => {
+  if (!worlds.has(seed)) worlds.set(seed, generateEmpireWorld(seed));
+  return worlds.get(seed)!;
+};
+
+/** A stand-in for the Rules owner's Empire: the boat, the finds, the beacon's price. */
+function fakeRules(repaired = true, gold = 2000): VoyageRules & { told: string[]; relit: string[]; gold: number } {
+  const r = {
+    chapter: 3,
+    gold,
+    boat: { repaired, cost: 20 },
+    beaconPrice: 900,
+    told: [] as string[],
+    relit: [] as string[],
+    found(id: string) {
+      if (r.told.includes(id)) return false;
+      r.told.push(id);
+      return true;
+    },
+    relight(id: string): Light | null {
+      if (r.gold < 900 || r.relit.includes(id)) return null;
+      r.gold -= 900;
+      r.relit.push(id);
+      return { id: `beacon:${id}`, x: 0, z: 0, great: true, reach: BEACON_REACH };
+    },
+    finds: () => ({ seen: r.told, relit: r.relit }),
+  };
+  return r;
+}
+
+function boatIn(seed: number, rules = fakeRules(), saved?: unknown): { v: Voyage; w: EmpireWorld; field: ReturnType<typeof maskOf>; rules: typeof rules } {
+  const w = worldOf(seed);
+  const fire = w.plan.landing.fire;
+  const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
+  const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved });
+  return { v, w, field, rules };
+}
+
+const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
+
+/** A helmsman along the seaway to its end: seconds taken (or Infinity), never through anything solid. */
+function sailTheWay(v: Voyage, w: EmpireWorld, upTo = 600): number {
+  const way = w.plan.seaway;
+  const end = way[way.length - 1]!;
+  v.takeHelm(true);
+  v.setSail(2);
+  let t = 0;
+  for (; t < upTo; t += 0.1) {
+    const b = v.boat;
+    if (Math.hypot(b.x - end.x - 0.5, b.z - end.z - 0.5) < 1.2) return t;
+    // Aim at the way a little ahead of where she is.
+    let k = 0, bd = Infinity;
+    way.forEach((p, i) => {
+      const d = Math.hypot(p.x + 0.5 - b.x, p.z + 0.5 - b.z);
+      if (d < bd) [bd, k] = [d, i];
+    });
+    const aim = way[Math.min(way.length - 1, k + 2)]!;
+    v.steer = steerToward(b as never, aim.x + 0.5, aim.z + 0.5, v.solid);
+    v.step(0.1, WIND);
+    expect(hullFits(v.solid, b.x, b.z, b.heading), `t ${t.toFixed(1)}`).toBe(true);
+  }
+  return Infinity;
+}
+
+describe('the boat', () => {
+  test('wrecked, she lies still and sees nothing', () => {
+    const { v, field } = boatIn(3, fakeRules(false));
+    const before = field.version;
+    v.takeHelm(true);
+    v.setSail(2);
+    for (let i = 0; i < 50; i++) v.step(0.1, WIND);
+    expect(v.helm).toBe(false);
+    expect(v.boat.speed).toBe(0);
+    expect(field.version).toBe(before);
+    expect(v.reached).toBeNull();
+  });
+
+  test.each([3, 7, 11])('seed %i: mended, she floats off the beach and makes her own way out to her berth', (seed) => {
+    const rules = fakeRules(false);
+    const w = worldOf(seed);
+    const { v } = boatIn(seed, rules);
+    void w;
+    v.step(0.1, WIND);
+    rules.boat.repaired = true;
+    let moored = false;
+    v.on('moored', () => (moored = true));
+    v.step(0.1, WIND);
+    expect(v.launching).toBe(true);
+    v.takeHelm(true);
+    expect(v.helm).toBe(false);
+    let bad = 0;
+    for (let t = 0; t < 90 && !moored; t += 0.1) {
+      v.step(0.1, WIND);
+      if (!hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)) bad++;
+    }
+    expect(bad, 'steps where her hull touched land on the way out').toBe(0);
+    expect(moored).toBe(true);
+    expect(v.launching).toBe(false);
+    expect(v.boat.x).toBeCloseTo(v.berth.x, 3);
+  });
+
+  test.each([3, 7, 11])('seed %i: repaired, she sails the coast to the beacon, seeing as she goes', (seed) => {
+    const { v, w, rules } = boatIn(seed);
+    expect(hullFits(v.solid, v.berth.x, v.berth.z, v.berth.heading)).toBe(true);
+    // Her berth is off the landing, near the cove.
+    expect(Math.hypot(v.berth.x - w.plan.landing.cove.x, v.berth.z - w.plan.landing.cove.z)).toBeLessThan(32);
+    const secs = sailTheWay(v, w);
+    expect(secs).toBeLessThan(160);
+    // The beacon is reached and its wrecks were found on the way.
+    const beacon = w.plan.finds.find((f) => f.kind === 'beacon')!;
+    expect(v.reached?.id).toBe('beacon');
+    expect(Math.hypot(v.boat.x - beacon.x - 0.5, v.boat.z - beacon.z - 0.5)).toBeLessThanOrEqual(FIND_REACH + 2);
+    for (const id of ['wreck-1', 'wreck-2', 'beacon']) expect(rules.told, id).toContain(id);
+  });
+
+  test.each([3, 7, 11])('seed %i: "Sail there" takes her to the first wreck and on to the beacon by herself', (seed) => {
+    const { v, w } = boatIn(seed);
+    v.takeHelm(true);
+    let secs = 0;
+    for (const id of ['wreck-1', 'beacon']) {
+      const f = w.plan.finds.find((x) => x.id === id)!;
+      v.setCourse({ id, x: f.x, z: f.z });
+      let t = 0;
+      while (v.course && t < 400) {
+        v.step(0.1, WIND);
+        t += 0.1;
+      }
+      expect(v.course, `${id} not reached in ${t.toFixed(0)} s`).toBeNull();
+      expect(v.reached?.id).toBe(id);
+      secs += t;
+    }
+    expect(secs).toBeLessThan(400);
+    // And home to her berth, round the island, by herself.
+    v.setCourse({ id: 'home', x: Math.floor(v.berth.x), z: Math.floor(v.berth.z) });
+    let t = 0;
+    while (v.course && t < 400) {
+      v.step(0.1, WIND);
+      t += 0.1;
+    }
+    expect(v.course, `home not reached in ${t.toFixed(0)} s`).toBeNull();
+  });
+
+  test('she cannot pass through land, docks or the world’s last columns', () => {
+    const { v, w } = boatIn(7);
+    // Straight at the home landmass's middle, full sail, for a long while.
+    v.takeHelm(true);
+    v.setSail(2);
+    const mid = { x: w.plan.landing.x, z: w.plan.landing.z };
+    for (let t = 0; t < 60; t += 0.1) {
+      v.steer = steerToward(v.boat as never, mid.x, mid.z, () => false);
+      v.step(0.1, WIND);
+      expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
+    }
+    expect(v.boat.speed).toBeLessThan(0.6);
+    // A dock across her bow stops her the same.
+    const b = v.boat;
+    v.world([Math.floor(b.x) + Math.floor(b.z) * w.plan.size]);
+    expect(v.solid(b.x, b.z)).toBe(true);
+    // The world's edge is a shore.
+    expect(v.solid(1, 128)).toBe(true);
+    expect(v.solid(255, 128)).toBe(true);
+  });
+
+  test.each([3, 7, 11])('seed %i: the skiff turns back gently where the 30% band ends', (seed) => {
+    const { v, w } = boatIn(seed);
+    const share = shareFn(w.plan);
+    // Out along the seaway to the beacon, then straight on out toward the capital at full sail.
+    sailTheWay(v, w);
+    const cap = w.plan.capital;
+    let most = 0, rough = 0;
+    for (let t = 0; t < 240; t += 0.1) {
+      v.steer = steerToward(v.boat as never, cap.x, cap.z, v.solid);
+      v.step(0.1, WIND);
+      most = Math.max(most, share(v.boat.x, v.boat.z));
+      rough = Math.max(rough, v.rough);
+    }
+    expect(most).toBeLessThanOrEqual(SKIFF_BAND + 0.005);
+    expect(rough).toBeGreaterThan(0.3);
+  });
+
+  test.each([3, 7, 11])('seed %i: lying off the dead beacon she relights it: rowing, climbing, the lamp, the light; and home', (seed) => {
+    const { v, w, rules } = boatIn(seed);
+    sailTheWay(v, w);
+    expect(v.relight()).toBe('moving');
+    v.takeHelm(false);
+    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
+    expect(v.boat.speed).toBeLessThan(0.45);
+    expect(v.offersRelight()).toBe(true);
+    let lit: { id: string; light: Light } | null = null;
+    v.on('lit', (p) => (lit = p));
+    expect(v.relight()).toBeNull();
+    expect(rules.gold).toBe(2000);
+    expect(v.relighting?.phase).toBe('row');
+    expect(v.relight()).toBe('busy');
+    let t = 0;
+    while (!lit && t < 20) {
+      v.step(0.1, WIND);
+      t += 0.1;
+    }
+    expect(t).toBeGreaterThanOrEqual(ROW + CLIMB + CATCH - 0.2);
+    expect(lit!.id).toBe('beacon');
+    expect(rules.gold).toBe(1100);
+    expect(lit!.light.reach).toBe(BEACON_REACH);
+    expect(v.offersRelight()).toBe(false);
+    expect(v.relight()).toBe('done');
+    // And home again: off the beach she lay at, back along the way, in to her berth.
+    const home = sailTheWay(v, { ...w, plan: { ...w.plan, seaway: [...w.plan.seaway].reverse() } });
+    expect(home).toBeLessThan(200);
+    v.takeHelm(false);
+    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(12);
+  });
+
+  test('too little gold: nothing begins', () => {
+    const { v, w, rules } = boatIn(3, fakeRules(true, 100));
+    sailTheWay(v, w);
+    v.takeHelm(false);
+    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
+    expect(v.relight()).toBe('gold');
+    expect(v.relighting).toBeNull();
+    expect(rules.relit).toEqual([]);
+  });
+
+  test('leaving the helm near a shore she comes in to lie there; far out she stays where she is', () => {
+    const { v, w } = boatIn(3);
+    // A little way out from her berth, then left: she comes back in to lie at it.
+    v.takeHelm(true);
+    v.setSail(2);
+    for (let i = 0; i < 30; i++) v.step(0.1, WIND);
+    v.takeHelm(false);
+    expect(v.mooring).not.toBeNull();
+    let moored = false;
+    v.on('moored', () => (moored = true));
+    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    expect(moored).toBe(true);
+    expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
+    // Far out on the seaway, mid-way: left where she is.
+    const { v: v2, w: w2 } = boatIn(3);
+    void w;
+    sailTheWay(v2, { ...w2, plan: { ...w2.plan, seaway: w2.plan.seaway.slice(0, Math.floor(w2.plan.seaway.length / 2)) } });
+    const at = { x: v2.boat.x, z: v2.boat.z };
+    v2.takeHelm(false);
+    if (!v2.mooring) {
+      for (let i = 0; i < 40; i++) v2.step(0.1, WIND);
+      expect(Math.hypot(v2.boat.x - at.x, v2.boat.z - at.z)).toBeLessThan(4);
+    }
+  });
+
+  test('saved with the empire: she lies where she was left', () => {
+    const { v, w } = boatIn(7);
+    sailTheWay(v, { ...w, plan: { ...w.plan, seaway: w.plan.seaway.slice(0, 8) } });
+    v.takeHelm(false);
+    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    const s = JSON.parse(JSON.stringify(v.snapshot()));
+    const { v: back } = boatIn(7, fakeRules(), s);
+    expect(back.boat.x).toBeCloseTo(v.boat.x, 1);
+    expect(back.boat.z).toBeCloseTo(v.boat.z, 1);
+    // A broken record: back at her berth.
+    const { v: fresh } = boatIn(7, fakeRules(), { x: 'nope' });
+    expect(fresh.boat.x).toBe(fresh.berth.x);
+  });
+});

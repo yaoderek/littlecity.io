@@ -1,4 +1,54 @@
-# Rules (Stage 1): running note
+# Rules: running note
+
+## Stage 2 (chapter 3, "Into the mist"), branch `lights/2-rules`
+
+**Done** (97 tests in `src/empire/lights/`):
+1. `Stage 2: the rules' first cut`: the boat, the finds, the Lighthouse, chapter 3's goal and the chapter into 4.
+2. A lost light (Review Focus 2, `lostlight.test.ts`): a burnt Lighthouse's land sleeps; its homes, people and
+   producers leave the counts (no gold, no boats to a dark shore) and come back whole when it is mended, through
+   a save too. People leave only when their homes are gone, never because of mist.
+3. The simulator plays on through chapter 3; tuned.
+4. A mended ruin's buildings become the player's and pay their discovery prize.
+
+**For the other owners**
+- After `createEmpire`, the shell calls `setFinds(plan.finds)` (the finds are not saved: the world gives them
+  back) and adds `empire.lights()` (relit beacons, saved) to its great lights; on the `relit` event it adds the
+  light it carries. A Lighthouse built is the Light owner's `lightsOf` as before.
+- Voyage: `found(id)` when a find is first seen; `relight(id)` when the boat lands at a seen dead beacon (needs
+  the boat repaired and `beaconPrice` gold; null otherwise, nothing spent); `boat.repaired` gates the helm.
+- Finds: `salvage(id)` from a wreck's, the timber's or a fragment's card (seen first; pays once: `blocks` and
+  `earned` events at the find's column, y 0); `mend(id)` on a ruin whose column is clear, then apply the
+  `repair` edits to its blocks; the next `see` pays the discovery of each kind not yet found (within
+  `MEND_NEAR` 6 columns of the find).
+
+**Interface additions** (in `lights-api.ts`): `Find`, `FindKind`; `boat: { repaired, cost }`, `beaconPrice`,
+`lights()`, `finds()`; `repairBoat()`, `setFinds()`, `found()`, `salvage()`, `relight()`, `mend()`; events
+`found { id, kind, x, z }` and `relit { id, light }`. Chapter 3's goal "Repair the boat and relight a dead
+beacon" (2 parts); chapter 4's line "Trade with a survivor town, and see off a raid or mend after it" (0 of 2,
+nothing of chapter 4 behind it).
+
+**Pacing, chapter 3** (20 seeds each, minutes of play, min / median / max; flag at 7.6 / 7.6 / 8.6)
+
+| Player | Boat repaired | Wreck salvaged | Beacon relit | A Lighthouse affordable |
+|---|---|---|---|---|
+| sittings (3 × 10 min a day) | 10.0 / 10.0 / 10.0 | 12.1 / 12.1 / 12.1 | 13.9 / 13.9 / 13.9 | 13.9 / 13.9 / 13.9 |
+| daily (30 min a day) | 12.5 / 12.5 / 14.6 | 14.5 / 14.5 / 16.6 | 20.5 / 20.5 / 23.6 | 24.1 / 24.3 / 27.2 |
+| always | 12.5 / 12.5 / 14.6 | 14.5 / 14.5 / 16.6 | 20.5 / 20.5 / 23.6 | 24.1 / 24.3 / 27.2 |
+
+The sittings player's first break comes at 10 minutes, and its away gold (2 hours of a flagged town) pays for
+the beacon and the Lighthouse at once: coming back is rewarded, as the design wants. Never stuck on every run.
+The model sails 60 s to the wreck, dives 40 s, sails 90 s to the beacon and lands 20 s (a skiff at about 2 s
+a column, finds 30 to 60 columns out); it waits at home fishing until the gold will be there on arrival
+(about three minutes, the one slack stretch). It does not grow the town after the flag: a player who does
+earns faster and gets there sooner.
+
+**Numbers** (tuning.ts): boat repair 20 blocks; a beacon 900 gold, ×1.5 for each after; the Lighthouse 450,
+×1.8 each; salvage: a wreck 10 blocks and 80 gold, the good timber 12 blocks, a chart fragment 40 gold; a
+mended ruin counts within 6 columns.
+
+---
+
+# Stage 1 running note (kept)
 
 **Done** (branch `lights/1-rules`, all eight units and the orchestrator's two changes, 83 tests in
 `src/empire/lights/`):

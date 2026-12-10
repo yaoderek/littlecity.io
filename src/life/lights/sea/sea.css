@@ -1,0 +1,127 @@
+/* The boat's bubbles and the names of finds (src/life/lights/sea/start.ts). Owner: Voyage.
+   The hand buttons' paper-bubble look (src/empire/jobs/jobs.css), with a word and a price where there is one. */
+.lc-sea {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lc-sea-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  translate: -50% -100%;
+  margin-top: -8px;
+  padding: 3px 9px 3px 5px;
+  min-height: 26px;
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--lc-ink);
+  background: var(--lc-card);
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 9px;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0.9;
+  transition: opacity 0.25s ease;
+}
+.lc-sea-bubble.lc-sea-icon-only {
+  padding: 3px;
+}
+/* The bubble's tail, on what it is about. */
+.lc-sea-bubble::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 9px;
+  height: 9px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: inherit;
+  border-right: 1.5px solid var(--lc-ink);
+  border-bottom: 1.5px solid var(--lc-ink);
+}
+/* A finger's reach round it. */
+.lc-sea-bubble::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.lc-sea-bubble:hover, .lc-sea-bubble:focus-visible {
+  opacity: 1;
+  background: var(--lc-accent-soft, #fff3c8);
+}
+.lc-sea-bubble svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lc-sea-bubble b {
+  font-weight: 600;
+}
+.lc-sea-pop {
+  animation: lc-sea-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes lc-sea-pop {
+  from { scale: 0.6; opacity: 0; }
+  to { scale: 1; opacity: 0.9; }
+}
+.lc-sea-no {
+  animation: lc-sea-no 0.4s ease-in-out;
+}
+@keyframes lc-sea-no {
+  0%, 100% { translate: -50% -100%; }
+  25% { translate: calc(-50% - 4px) -100%; }
+  75% { translate: calc(-50% + 4px) -100%; }
+}
+/* A find's name, over it for a few seconds as the bell rings. */
+.lc-sea-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  margin-top: -14px;
+  padding: 3px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--lc-ink);
+  background: var(--lc-card);
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 4px;
+  pointer-events: none;
+  animation: lc-sea-name 4s ease-out forwards;
+}
+@keyframes lc-sea-name {
+  0% { opacity: 0; margin-top: -4px; }
+  10% { opacity: 1; margin-top: -14px; }
+  80% { opacity: 1; margin-top: -18px; }
+  100% { opacity: 0; margin-top: -24px; }
+}
+@media (pointer: coarse) {
+  .lc-sea-bubble {
+    font-size: 14px;
+    min-height: 30px;
+  }
+  .lc-sea-bubble::after {
+    inset: -12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-sea-pop, .lc-sea-no { animation: none; }
+}

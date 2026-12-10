@@ -518,6 +518,9 @@ export default defineSystem<State>({
     if (!empire || !st.shape) return;
     if (!st.beach) setUp(st, empire);
     step(st, dt);
+    // Voyage (Stage 2, marked): once the boat is repaired she is drawn afloat (src/life/lights/sea), launched
+    // from where the wreck lay: the wreck is put away in the same frame.
+    if ((empire as { boat?: { repaired: boolean } }).boat?.repaired) st.wreck?.setVisible(false);
   },
   dispose(st) {
     st.off();

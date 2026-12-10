@@ -22,6 +22,11 @@ export interface MistMask {
   version: number;
   lights?: readonly { x: number; z: number; great?: boolean; id?: string }[];
   goal?: { x: number; z: number };
+  /**
+   * Finds (Stage 2): a mark per find the player has found, for the map's pins (src/life/lights/finds/finds.ts
+   * `FindMark`): its column and kind. Drawn by the interface as pins over the map until the map draws them.
+   */
+  marks?: readonly { id: string; x: number; z: number; kind: 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' }[];
   /** The finds (columns): each shows on the map as a pin once the ground under it has been seen. */
   finds?: readonly { x: number; z: number }[];
 }

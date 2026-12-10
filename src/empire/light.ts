@@ -178,6 +178,11 @@ export class LightField implements LightMask {
     const i = this.index(x, z);
     return i >= 0 && this.seenAt[i] !== 0;
   }
+  /** How many lights that are on reach this column (Voyage, Stage 2: a column only the boat's lamp reaches). */
+  lightsAt(x: number, z: number): number {
+    const i = this.index(x, z);
+    return i >= 0 ? this.count[i]! : 0;
+  }
   mendable(x: number, z: number): boolean {
     const i = this.index(x, z);
     return i >= 0 && this.embers.has(i);
