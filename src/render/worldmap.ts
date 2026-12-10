@@ -5,7 +5,8 @@
 //   clear land and sea   in colour: grass, sand along the shore, hills a shade deeper, the sea washed blue,
 //                        coasts inked
 //   seen                 in pencil on parchment: the coast in graphite, land hatched lightly
-//   unknown              parchment under soft cloud, nothing of what is under it
+//   unknown              parchment under soft cloud, nothing of what is under it (left open here: alpha 0;
+//                        the pass draws it, the same inside the world and past its edge)
 //   the player's lights  a small warm sun at each (lit lamps on the chart)
 //
 // The three states blend over the mist's own soft field (./mist.ts), so the chart's edges are the mist's.
@@ -22,6 +23,8 @@ const hex = (h: string): RGB => {
 };
 const PARCH = hex('#efe4cc');
 const CLOUD = hex('#d9d3c6');
+/** The unknown's parchment and cloud (the pass draws it, worldmap-pass.ts). */
+export const MAP_PARCH = PARCH, MAP_CLOUD = CLOUD;
 const GRAPHITE = hex('#6d6a66');
 const INK = hex('#3b3631');
 const SEA = hex('#a7d1f0');
@@ -92,7 +95,9 @@ export function worldMapPixels(input: WorldMapInput): Uint8ClampedArray {
       // where that is over a half, the coast inked along the half.
       const v = landAt(x, z);
       const land = v > 0.5;
-      const coast = Math.abs(v - 0.5) < 0.13;
+      const gx = landAt(x + 0.5 / S, z) - landAt(x - 0.5 / S, z), gz = landAt(x, z + 0.5 / S) - landAt(x, z - 0.5 / S);
+      // (Distance to the half-way line in pixels: the coast an even line about a pixel and a half wide.)
+      const coast = Math.abs(v - 0.5) / Math.max(1e-3, Math.hypot(gx, gz)) < 0.8;
       const shore = land && v < 0.85;
       // In colour.
       let colour: [number, number, number];
@@ -103,16 +108,14 @@ export function worldMapPixels(input: WorldMapInput): Uint8ClampedArray {
       let pencil = mix(PARCH, CLOUD, 0.25);
       if (land && (px + py) % 5 === 0) pencil = mix(pencil, GRAPHITE, 0.35);
       if (coast) pencil = mix(pencil, GRAPHITE, 0.7);
-      // Unknown: parchment under soft cloud.
-      const cloud = noise(x * 0.05, z * 0.05) * 0.6 + noise(x * 0.17 + 9, z * 0.17) * 0.4;
-      const unknown = mix(PARCH, CLOUD, 0.35 + 0.45 * cloud);
+      // Unknown: left open (alpha 0); the pass lays parchment under cloud there, the same past the edge.
       const [clear, seen] = at(x, z);
-      const c = mix(mix(unknown, pencil, seen), colour, clear);
+      const c = mix(pencil, colour, clear);
       const o = (py * W + px) * 4;
       out[o] = c[0];
       out[o + 1] = c[1];
       out[o + 2] = c[2];
-      out[o + 3] = 255;
+      out[o + 3] = Math.round(Math.max(clear, seen) * 255);
     }
   }
   // The lights: a small warm sun with a red rim, bigger for a great light.
@@ -134,6 +137,7 @@ export function worldMapPixels(input: WorldMapInput): Uint8ClampedArray {
           out[o] = c[0];
           out[o + 1] = c[1];
           out[o + 2] = c[2];
+          out[o + 3] = 255;
         }
       }
     }

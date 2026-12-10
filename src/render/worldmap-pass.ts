@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { SEA_Y } from '@/core/grid';
 import { screenVertex } from './shaders/composite';
 import { NOISE } from './shaders/surface';
-import { MAP_SCALE, worldMapPixels, type WorldMapInput } from './worldmap';
+import { MAP_CLOUD, MAP_PARCH, MAP_SCALE, worldMapPixels, type WorldMapInput } from './worldmap';
 
 const fragment = /* glsl */ `
 precision highp float;
@@ -27,12 +27,13 @@ void main(){
   vec3 p = uEye + uRight * ndc.x + uUp * ndc.y;
   vec3 hit = p + uForward * ((${SEA_Y.toFixed(4)} - p.y) / min(uForward.y, -1e-4));
   vec2 uv = hit.xz / uSize;
-  vec3 col = texture(tMap, clamp(uv, 0.0, 1.0)).rgb;
-  // Past the edge: the same parchment under cloud as the unknown inside it, so no edge shows.
+  vec4 m = texture(tMap, clamp(uv, 0.0, 1.0));
+  // The unknown, inside the world and past its edge alike: parchment under soft cloud.
   vec2 out_ = max(-uv, uv - 1.0) * uSize;
+  m.a *= 1.0 - smoothstep(0.0, 3.0, max(out_.x, out_.y));
   float cloud = n2(hit.xz * 0.05) * 0.6 + n2(hit.xz * 0.17 + vec2(9.0, 0.0)) * 0.4;
   vec3 far = mix(uParch, uCloud, 0.35 + 0.45 * cloud);
-  col = mix(col, far, smoothstep(0.0, 3.0, max(out_.x, out_.y)));
+  vec3 col = mix(far, m.rgb, m.a);
   // The paper's tooth.
   vec2 fc = gl_FragCoord.xy;
   col += (h1(floor(fc)) - 0.5) * 0.035 + (n2(fc * 0.011) - 0.5) * 0.04;
@@ -59,8 +60,8 @@ export function createWorldMapPass(): WorldMapPass {
     uUp: { value: new THREE.Vector3() },
     uForward: { value: new THREE.Vector3(0, -1, 0) },
     uAlpha: { value: 0 },
-    uParch: { value: new THREE.Vector3(0xef / 255, 0xe4 / 255, 0xcc / 255) },
-    uCloud: { value: new THREE.Vector3(0xd9 / 255, 0xd3 / 255, 0xc6 / 255) },
+    uParch: { value: new THREE.Vector3(...MAP_PARCH.map((c) => c / 255)) },
+    uCloud: { value: new THREE.Vector3(...MAP_CLOUD.map((c) => c / 255)) },
   };
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,

@@ -32,9 +32,11 @@ describe('the flat map of the one world', () => {
     expect(sat(rgb(48.5, 32.5))).toBeLessThan(40);
   });
 
-  test('the unknown is parchment and cloud, the same over land and sea', () => {
-    expect(sat(rgb(5.5, 5.5))).toBeLessThan(40);
-    expect(sat(rgb(60.5, 60.5))).toBeLessThan(40);
+  test('the unknown is left open for the pass to cloud over, land and sea alike', () => {
+    const alpha = (x: number, z: number): number => px[(Math.floor(z * MAP_SCALE) * W + Math.floor(x * MAP_SCALE)) * 4 + 3]!;
+    expect(alpha(5.5, 5.5)).toBe(0);
+    expect(alpha(60.5, 60.5)).toBe(0);
+    expect(alpha(48.5, 32.5)).toBe(255);
   });
 
   test('a light is marked warm', () => {
