@@ -79,6 +79,7 @@ export function createRaidUi(o: {
       if (mark.hidden === show) mark.hidden = !show;
       if (!show) return;
       const [x, y] = o.worldToScreen([from!.x + 0.5, 0, from!.z + 0.5]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return void (mark.hidden = true);
       const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
       // Kept on the screen's edge when they come from beyond it.
       const cx = Math.min(Math.max(16, x), W - 16), cy = Math.min(Math.max(16, y), H - 16);

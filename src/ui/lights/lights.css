@@ -385,19 +385,18 @@
 /* ── Stage 3 (chapter 4, Not alone) ────────────────────────────────────── */
 /* The trader's card and a town's card (src/ui/lights/towns.ts): the welcome card's size and type, beside her
    boat or the town (the finds' card's placing); under the count when there is nothing to stand beside. */
-.lc-towns { position: absolute; inset: 0; pointer-events: none; }
-.lc-ui.lc-lights .lc-welcome.lc-town-card:not([hidden]) { display: block; }
-.lc-welcome.lc-town-card.lc-town-card-beside { top: 0; left: 0; right: auto; }
+.lc-survivors { position: absolute; inset: 0; pointer-events: none; }
+.lc-ui.lc-lights .lc-welcome.lc-trade-card:not([hidden]) { display: block; }
+.lc-welcome.lc-trade-card.lc-trade-card-beside { top: 0; left: 0; right: auto; }
 .lc-town-title { display: flex; align-items: center; gap: 6px; }
 .lc-town-flag { display: inline-flex; flex: none; line-height: 0; }
 .lc-town-banner { width: 21px; height: 15px; }
-.lc-deal { display: flex; gap: 8px; align-items: flex-start; }
 .lc-deal-pic { display: inline-flex; flex: none; line-height: 0; }
 .lc-good { width: 22px; height: 22px; }
-.lc-deal-words { flex: 1; min-width: 0; }
-.lc-lights-card-body .lc-deal-words p { margin: 0 0 3px; }
+.lc-lights-card-body .lc-deal-words p { margin: 0 0 4px; }
+.lc-lights-card-body .lc-deal-head { display: flex; align-items: center; gap: 7px; }
 .lc-deal-line { font-size: 12.5px; opacity: 0.8; }
-.lc-deal-btn { white-space: normal; text-align: left; }
+.lc-deal-btn { display: block; width: 100%; white-space: normal; text-align: center; }
 .lc-deal-btn[aria-disabled='true'] { opacity: 0.55; }
 .lc-deal-is-done .lc-deal-pic { opacity: 0.5; }
 .lc-deal-done { font-weight: 700; font-size: 12.5px; }
@@ -419,7 +418,7 @@
 .lc-town-goods { display: flex; gap: 16px; }
 .lc-town-good { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
 .lc-town-when { font-style: italic; opacity: 0.8; }
-.lc-town-card .lc-find-acts .lc-text-btn[aria-disabled='true'] { opacity: 0.55; }
+.lc-trade-card .lc-find-acts .lc-text-btn[aria-disabled='true'] { opacity: 0.55; }
 
 /* Chapter 4's two parts in The town asks, each ticked as it is met. */
 .lc-goal-parts { list-style: none; margin: 2px 0 0; padding: 0; }
@@ -459,3 +458,6 @@
 .lc-raid { overflow: hidden; }
 .lc-raid-mark { pointer-events: none; border-color: #8a2f22; }
 .lc-raid-mark[hidden] { display: none; }
+
+/* A passing line under the count never shows through a card standing there (the gold card, The town asks). */
+.lc-ui.lc-lights:has(.lc-gold-card:not([hidden]), .lc-town-asks:not([hidden]), .lc-trade-card:not([hidden]):not(.lc-trade-card-beside)) .lc-lights-line { visibility: hidden; }

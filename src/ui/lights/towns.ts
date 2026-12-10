@@ -126,10 +126,10 @@ export function createTownsUi(o: {
   const townOf = (id: string): Town | undefined => o.source.list.find((x) => x.id === id);
   const stateOf = (id: string): TownState | undefined => o.empire().towns().find((s) => s.id === id);
 
-  const root = el('div', { class: 'lc-towns', attrs: { 'data-ui': 'towns-ui' } });
+  const root = el('div', { class: 'lc-survivors', attrs: { 'data-ui': 'towns-ui' } });
   const title = el('strong', { class: 'lc-town-title' });
   const body = el('div', { class: 'lc-lights-card-body' });
-  const card = el('div', { class: 'lc-card lc-welcome lc-lights-card lc-town-card', attrs: { 'data-ui': 'town-card', role: 'dialog', hidden: '' } }, [
+  const card = el('div', { class: 'lc-card lc-welcome lc-lights-card lc-trade-card', attrs: { 'data-ui': 'town-card', role: 'dialog', hidden: '' } }, [
     title,
     body,
     iconButton('close', t('Close'), { class: 'lc-welcome-close', on: { click: () => api.close() } }),
@@ -155,16 +155,17 @@ export function createTownsUi(o: {
   const callKey = (town: string, deals: readonly Deal[]): string => `${town}|${deals.map((d) => d.kind + (d.kind === 'sell-blocks' ? d.blocks : d.good)).join(',')}`;
   const traderRow = (d: Deal, i: number): HTMLElement => {
     const pic = el('span', { class: 'lc-deal-pic', html: goodPicture(d.kind === 'sell-blocks' ? 'blocks' : d.good) });
-    const words = el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-line', text: dealLine(d) })]);
+    // Its picture and line on one row, its button (or what became of it) the card's width under them.
+    const words = el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-deal-line', text: dealLine(d) })])]);
     const waiting = fishing.has(i) && !d.done;
     if (d.done) words.append(el('p', { class: 'lc-deal-done', attrs: { 'data-ui': 'deal-done' }, text: d.kind === 'sell-blocks' ? t('Bought') : t('Sold') }));
     else if (waiting) words.append(el('p', { class: 'lc-deal-done', attrs: { 'data-ui': 'deal-waiting' }, text: t('Go fishing while she is here: the catch is hers') }));
     else {
-      const b = el('button', { class: 'lc-text-btn lc-primary lc-deal-btn', text: dealButton(d), attrs: { type: 'button', 'data-ui': `deal-${i}`, ...(d.kind === 'sell-blocks' && o.empire().gold < d.price ? { 'aria-disabled': 'true' } : {}) } });
+      const b = el('button', { class: 'lc-text-btn lc-deal-btn', text: dealButton(d), attrs: { type: 'button', 'data-ui': `deal-${i}`, ...(d.kind === 'sell-blocks' && o.empire().gold < d.price ? { 'aria-disabled': 'true' } : {}) } });
       b.addEventListener('click', (ev) => doDeal(i, b, ev));
       words.append(b);
     }
-    return el('div', { class: `lc-deal${d.done ? ' lc-deal-is-done' : ''}`, attrs: { 'data-deal': String(i) } }, [pic, words]);
+    return el('div', { class: `lc-deal${d.done ? ' lc-deal-is-done' : ''}`, attrs: { 'data-deal': String(i) } }, [words]);
   };
   const doDeal = (i: number, b: HTMLElement, ev: MouseEvent): void => {
     const here = o.empire().traderHere();
@@ -279,19 +280,26 @@ export function createTownsUi(o: {
     const at = anchor();
     if (!at) {
       // Nowhere to stand beside: where the other small cards are, under the count.
-      card.classList.remove('lc-town-card-beside');
+      card.classList.remove('lc-trade-card-beside');
       card.style.transform = '';
       return;
     }
-    card.classList.add('lc-town-card-beside');
+    card.classList.add('lc-trade-card-beside');
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
+    // Clear of what it is about: her bubble (about 40 px either side of her mast), or the town's own light.
+    const town = open === 'trader' ? undefined : townOf(open!);
+    const off = town ? Math.max(28, onScreen(town.x, town.z, 12).r + 8) : 56;
     const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
     // Beside it on the right, or on its left when the right has no room.
-    let left = x + 28;
-    if (left + w > W - 10) left = x - 28 - w;
+    let left = x + off;
+    if (left + w > W - 10) left = x - off - w;
     left = Math.min(Math.max(10, left), W - w - 10);
-    const top = Math.min(Math.max(98, y - h / 2), H - h - 110);
+    // Never over the tray (or where it would be): kept 10 px above its top.
+    const tray = root.parentElement?.querySelector('.lc-tray')?.getBoundingClientRect();
+    const base = root.getBoundingClientRect();
+    const floor = tray && tray.height > 0 ? Math.min(H - 110, tray.top - base.top - 10) : H - 110;
+    const top = Math.min(Math.max(98, y - h / 2), floor - h);
     card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
 
