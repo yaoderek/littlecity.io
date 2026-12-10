@@ -106,9 +106,10 @@ describe('chapter 3’s finds', () => {
       for (const q of wk.reef!) expect(terrain.height[at(q.x, q.z)]).toBe(1);
       expect(Math.min(...wk.reef!.map((q) => Math.hypot(q.x - wk.x, q.z - wk.z)))).toBeLessThanOrEqual(2);
     }
-    // The fragment shows a far shape.
+    // The fragment shows a far shape: the first survivor town's island (Towns, Stage 3: within a skiff's reach).
     const frag = of('fragment')[0]!;
     expect(frag.shows).toBeDefined();
-    expect(share(frag.shows!.x, frag.shows!.z)).toBeGreaterThan(SKIFF_BAND);
+    expect(frag.shows!.landmass).toBe(plan.towns[0]!.landmass);
+    expect(share(frag.shows!.x, frag.shows!.z)).toBeGreaterThan(0.2);
   });
 });
