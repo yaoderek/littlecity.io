@@ -4,8 +4,12 @@
 // On each `earned` event a gold coin as big as a door rises from the building, turns over, and flies
 // up into the gold count (its place on the screen from `setCoinTarget`, taps.ts). A gentle fountain,
 // never a storm: at most one coin a second on screen (six in ten seconds on a phone); coins waiting
-// their turn from one building are merged into one. On return from time away (`away`) every building
-// that earned sends its coins up in one shower (capped).
+// their turn from one building are merged into one.
+//
+// Round A: a coin says what sold (work/coins.ts): it carries the small picture of the good that fed the
+// seller (grey pencil where that link runs below its full share), a chain's coin is 1.3 times the plain
+// one, and while the market is on a stall's, shop's or inn's is twice the size. On return from time away
+// (`away`) each roof gives up its coins in turn over five seconds, the biggest earner first (mend 10).
 //
 // Other things fly to the counts the same way (`riseTo`): the pay of a gathering, a discovery's gold
 // and blocks (block cards fly to the tray's Blocks count, `setBlocksTarget`). They are not queued.
@@ -17,7 +21,9 @@ import { type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
+import { compose, translation } from '@/core/mat4';
 import { cardMesh, glintMesh, markerMesh, starMesh, type CardPicture } from '@/parts/lights/art';
+import { pencilMesh } from '@/parts/lights/work';
 import type { ShapePlan } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { arc, easeIn, easeOut } from '../motion/ease';
@@ -26,11 +32,15 @@ import { phoneSized } from '../quality';
 import { empireOf, type TownEmpire } from './empire';
 import { blocksTargetNow, coinTargetNow } from './taps';
 import { appView, capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
+import { coinLook, returnShower } from './work/coins';
+import { reads } from './work/reads';
 
 /** Coins allowed to set off: one a second on a desktop, six in ten seconds on a phone. */
 export const COIN_RATE = { desktop: 1, phone: 0.6 } as const;
 /** Seconds a coin rises, then flies to the count. */
 export const RISE = 0.9, FLY = 1.1;
+/** Seconds the return's shower takes, roof by roof (mend 10). */
+export const SHOWER_OVER = 5;
 
 interface Waiting {
   at: CellKey;
@@ -56,6 +66,9 @@ interface Flying {
   /** How high it rises before it flies. */
   up: number;
   big: number;
+  /** A coin's good (work/coins.ts): its picture, in grey pencil or not. */
+  pic: CardPicture | null;
+  pencil: boolean;
 }
 
 interface State {
@@ -100,27 +113,26 @@ function earned(st: State, at: CellKey, gold: number): void {
   if (st.waiting.length > 12) st.waiting.splice(0, st.waiting.length - 12);
 }
 
-function launch(st: State, w: { x: number; y: number; z: number }): void {
-  st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
+function launch(st: State, w: Waiting): void {
+  const e = st.empire ? reads(st.empire) : null;
+  const look = e ? coinLook(w.at, e.producers(), e.links?.() ?? [], e.bigDays?.() ?? []) : { pic: null, pencil: false, big: 1 };
+  st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: look.big, pic: look.pic, pencil: look.pencil });
   st.launched++;
   const k = zoomScale(1, 2);
   fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(w.x, w.y, w.z, 0, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, out), { smooth: true });
 }
 
-/** The shower on return: every building's coins up at once, a few each, capped. */
+/** The return (mend 10): each roof gives up its coins in turn over five seconds, the biggest earner first, capped. */
 function shower(st: State, list: readonly { at: CellKey; gold: number }[]): void {
-  const most = capFor(30, 14, 8);
-  const total = list.reduce((s, q) => s + q.gold, 0) || 1;
-  let n = 0;
-  list.forEach((q, i) => {
-    const p = fromCell(st.shape, q.at);
-    const k = Math.max(1, Math.round((q.gold / total) * most));
-    for (let j = 0; j < k && n < most; j++, n++) {
-      const a = (hash(i, j, 'shower') % 628) / 100;
-      st.flying.push({ ...p, age: -(n * 0.08), seed: ++st.seq, ox: Math.cos(a) * 0.5, oz: Math.sin(a) * 0.5, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
+  for (const r of returnShower(list, SHOWER_OVER, capFor(12, 8, 5), capFor(30, 14, 8))) {
+    const p = fromCell(st.shape, r.at);
+    for (let j = 0; j < r.n; j++) {
+      const a = (hash(r.at, j, 'shower') % 628) / 100;
+      const spread = r.n > 1 ? 0.35 : 0;
+      st.flying.push({ ...p, age: -(r.start + j * 0.14), seed: ++st.seq, ox: Math.cos(a) * spread, oz: Math.sin(a) * spread, card: null, star: false, to: 'gold', up: 1.7, big: r.big, pic: null, pencil: false });
       st.launched++;
     }
-  });
+  }
 }
 
 /** A place on the screen, or null where there is none (a hidden element reports the corner, 0, 0). */
@@ -187,6 +199,12 @@ function draw(st: State, dt: number): void {
     m[1]! *= w;
     m[2]! *= w;
     st.pool.draw('coin', markerMesh, m).setParams(1, 0, 0, TOKEN);
+    if (f.pic) {
+      // The good it sold: a small card held up at the coin's shoulder (it does not turn with the coin).
+      const pic = f.pic;
+      const holder = compose(facingCamera(x, y, z, k, M2), translation(0.15, 0.02, 0.02), [0.72, 0, 0, 0, 0, 0.72, 0, 0, 0, 0, 0.72, 0, 0, 0, 0, 1]);
+      st.pool.draw(`sold:${pic}:${f.pencil}`, (): MeshData => (f.pencil ? pencilMesh(`card:${pic}`, cardMesh(pic)) : cardMesh(pic)), holder).setParams(1, 0, 0, TOKEN);
+    }
     if (!rough() && turn > 0.92) st.pool.draw('glint', glintMesh, facingCamera(x + 0.12 * k, y + 0.12 * k, z, k * 0.9, M2)).setParams(1, 0, 0, TOKEN);
   }
   st.flying.length = kept;
@@ -224,7 +242,7 @@ export function riseTo(stage: LifeStage, x: number, y: number, z: number, n: num
   for (let i = 0; i < n; i++) {
     const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.6;
     const r = n > 1 ? (opts.spread ?? 0.35) * (opts.big ?? 1) : 0;
-    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, star: !!opts.star, to: opts.card ? 'blocks' : 'gold', up: opts.up ?? 1.7, big: opts.big ?? 1 });
+    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, star: !!opts.star, to: opts.card ? 'blocks' : 'gold', up: opts.up ?? 1.7, big: opts.big ?? 1, pic: null, pencil: false });
     st.launched++;
   }
 }
