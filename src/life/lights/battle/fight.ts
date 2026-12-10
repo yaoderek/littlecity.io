@@ -57,6 +57,11 @@ export interface Hull {
   slot: number;
   /** The one she is fighting now (an id), if any. */
   target: number | null;
+  /**
+   * A ship moved and drawn by someone else (an assault's longship: the Defence owner's raid): the fight only
+   * shoots at her; a hit is passed on (`hit`), and her place is set from outside each frame.
+   */
+  puppet?: { hit(): void };
 }
 
 export interface Ball {
@@ -326,6 +331,15 @@ export class SeaFight {
     }
   }
 
+  /** A ship of theirs moved and drawn by someone else (see `Hull.puppet`): returns her hull, to be placed each frame. */
+  addPuppet(id: number, x: number, z: number, heading: number, puppet: { hit(): void }): Hull {
+    const h = this.hull(id, 'theirs', 'longship', x, z, heading, 0, 0);
+    h.puppet = puppet;
+    this.hulls.push(h);
+    if (this.time < 0) this.time = 0;
+    return h;
+  }
+
   /** Their ships yet to come out. */
   get waiting(): number {
     return this.reserve?.n ?? 0;
@@ -419,6 +433,7 @@ export class SeaFight {
   /** Each ship's steer and throttle: the player's, the course, station, or the fight. */
   private think(h: Hull, helm: { steer: number; throttle: number } | null, dt: number): void {
     const b = h.boat;
+    if (h.puppet) return;
     if (h.state !== 'fighting' || h.grapple) {
       b.throttle = 0;
       h.steer = 0;
@@ -526,6 +541,7 @@ export class SeaFight {
 
   private move(h: Hull, wind: SeaWind, dt: number): void {
     const b = h.boat;
+    if (h.puppet) return;
     if (h.state === 'sinking') {
       h.sink = Math.min(1, h.sink + dt / 6);
       b.speed *= 1 - Math.min(1, dt * 1.5);
@@ -543,7 +559,7 @@ export class SeaFight {
   /** Alongside: torches, the grapple, the boarders; hurt and alone, a longship strikes. */
   private close(dt: number): void {
     for (const h of this.hulls) {
-      if (h.side !== 'theirs' || h.state !== 'fighting') continue;
+      if (h.side !== 'theirs' || h.state !== 'fighting' || h.puppet) continue;
       if (h.grapple) {
         const o = this.get(h.grapple.with);
         if (!o || o.state !== 'fighting') {
@@ -599,7 +615,7 @@ export class SeaFight {
     }
     // Hurt and alone: a longship strikes her colours.
     for (const h of this.hulls) {
-      if (h.side !== 'theirs' || h.state !== 'fighting' || h.grapple || h.hits < CLOSE.strikeHits || this.waiting > 0) continue;
+      if (h.side !== 'theirs' || h.state !== 'fighting' || h.grapple || h.puppet || h.hits < CLOSE.strikeHits || this.waiting > 0) continue;
       const friend = this.hulls.some((o) => o !== h && o.side === 'theirs' && o.state === 'fighting' && Math.hypot(o.boat.x - h.boat.x, o.boat.z - h.boat.z) < CLOSE.alone);
       if (friend) continue;
       h.state = 'struck';
@@ -684,6 +700,13 @@ export class SeaFight {
   }
 
   private harm(h: Hull, x: number, z: number, byPlayer: boolean, ball: boolean): void {
+    if (h.puppet) {
+      // Her hull is counted by whoever draws her (the raid: three hits and she sinks).
+      h.puppet.hit();
+      h.hits++;
+      this.events.push({ type: 'hit', hull: h.id, x, z, byPlayer, sunk: false });
+      return;
+    }
     h.hits++;
     const sunk = h.hits >= HULL_HITS[h.kind];
     this.events.push({ type: 'hit', hull: h.id, x, z, byPlayer, sunk });
