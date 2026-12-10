@@ -137,6 +137,8 @@ export const FIRST_BOAT = 15;
 export const BOAT_EVERY = 50;
 /** …each bringing as many as there are empty homes, up to this many: twelve in three boats, about two minutes. */
 export const BOAT_MAX = 4;
+/** Round A, proposal 7(a): a boat's sail shows this many seconds before she lands (and she lands within the light). */
+export const BOAT_SIGHTED = 12;
 /** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
@@ -257,6 +259,16 @@ export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
  * Each bought makes the next 15% dearer.
  */
 export const POWER = { lightning: 60, bomb: 400, 'big-one': 5000, growth: 1.15 } as const;
+
+/**
+ * Build up the fire (Round A, proposal 1): the landing's fire, fed with gold, reaches further: 60 gold for
+ * reach 13, 160 for 16, 360 for 19 (a Lighthouse, 22, stays the next step). Gold → light → land → homes.
+ */
+export const FIRE_LEVELS = [
+  { price: 60, reach: 13 },
+  { price: 160, reach: 16 },
+  { price: 360, reach: 19 },
+] as const;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;

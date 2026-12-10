@@ -7,7 +7,7 @@ import { createEmpire, type EmpireEvents } from '../lights-api';
 import { findProducers } from './gold';
 import { countWants, wantsOf } from './happiness';
 import { play, played, town } from './testing';
-import { BLOCK_EASE, BLOCK_PRICE, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
+import { BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
@@ -107,5 +107,43 @@ describe('proposal 10: swelling bubbles', () => {
     back.tick(t.now + 3600_000, 0);
     back.tick(t.now + 3600_000 + 16, 0.016);
     expect(back.ripe()[0]!.size).toBe(3);
+  });
+});
+
+describe('proposal 1: build up the fire', () => {
+  test('60, 160, 360 gold for reach 13, 16, 19; each answers the landing\'s great light; kept in lights() after a restore', () => {
+    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, gold: 1000 }, 0);
+    expect(e.fire).toEqual({ level: 0, reach: 10, price: FIRE_LEVELS[0].price });
+    expect(e.feedFire()).toBeNull(); // where the fire stands is not known yet
+    e.setFire(40, 50);
+    expect(e.feedFire()).toEqual({ id: 'fire', x: 40, z: 50, great: true, reach: 13 });
+    expect(e.feedFire()!.reach).toBe(16);
+    expect(e.feedFire()!.reach).toBe(19);
+    expect(e.fire).toEqual({ level: 3, reach: 19, price: null });
+    expect(e.feedFire()).toBeNull();
+    expect(e.gold).toBe(1000 - 60 - 160 - 360);
+    const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0);
+    expect(back.lights()).toContainEqual({ id: 'fire', x: 40, z: 50, great: true, reach: 19 });
+    const poor = createEmpire(1, { ...base, gold: 59 }, 0);
+    poor.setFire(40, 50);
+    expect(poor.feedFire()).toBeNull();
+  });
+});
+
+describe('proposal 7(a): the sail shows before she lands', () => {
+  test('the boat event 12 s out with who is aboard; people go up only when they step ashore', () => {
+    const e = createEmpire(1, null, 0);
+    const log: string[] = [];
+    e.on('boat', (p) => log.push(`sail ${p.n} in ${Math.round(p.landsIn)}`));
+    e.on('settlers', (p) => log.push(`ashore ${p.n}`));
+    played((b) => b.house(10, 10, { w: 4, d: 2 }), e);
+    let t = play(e, FIRST_BOAT - BOAT_SIGHTED + 1);
+    expect(log).toEqual([`sail 4 in ${BOAT_SIGHTED}`]);
+    expect(e.people).toBe(0);
+    t = play(e, BOAT_SIGHTED, t);
+    expect(log).toEqual([`sail 4 in ${BOAT_SIGHTED}`, 'ashore 4']);
+    expect(e.people).toBe(4);
+    void t;
   });
 });

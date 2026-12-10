@@ -268,8 +268,14 @@ export interface Empire {
   // ── Round A ──
   /** The landing's fire: its level (0 the wreck's fire, up to 3), its reach, and the next level's price (null at the top). */
   readonly fire: { level: number; reach: number; price: number | null };
-  /** Build up the fire: pays the price and answers the landing's new great light (the shell replaces the fire's light with it); null if not. */
+  /**
+   * Build up the fire: pays the price and answers the landing's new great light, id `'fire'` (the shell puts it
+   * in place of the fire's own light); null if not (no gold, at the top, or `setFire` never called). Once fed,
+   * `lights()` includes it, so a restored game gets it back at boot.
+   */
   feedFire(): Light | null;
+  /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
+  setFire(x: number, z: number): void;
   /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */
   readonly glow: number;
   /** Spars from the wreck left on the sand for the first night's fire (5 at landfall). */

@@ -24,6 +24,7 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  FIRE_LEVELS,
   SWELL,
   MEND,
   POWER,
@@ -46,6 +47,7 @@ import {
   RIPEN,
   BOAT_MAX,
   FIRST_BOAT,
+  BOAT_SIGHTED,
   COIN_SECONDS,
   COIN_SUMS,
   FIRE_NIGHT,
@@ -119,6 +121,10 @@ export interface LightsState {
     grants: number;
     survivorOwed: boolean;
   };
+  /** Round A: a settlers' boat whose sail has shown: how many aboard, and when she lands (seconds of play). */
+  sail: { n: number; landsAt: number } | null;
+  /** Round A: the landing's fire: how far it has been built up, and where it stands. */
+  fire: { level: number; x: number | null; z: number | null };
   /** Round A: how long each ripe bubble has waited (play, and time away). */
   swell: Record<string, { play: number; away: number }>;
   /** Round A: trees felled by hand or by a woodcutter, and when each grows back (seconds of play). */
@@ -174,6 +180,8 @@ export function newState(seed: number, now: number): LightsState {
     relit: [],
     mended: [],
     night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
+    sail: null,
+    fire: { level: 0, x: null, z: null },
     swell: {},
     stumps: [],
     eased: 0,
@@ -256,6 +264,10 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   } else if (s.chapter > 1 || s.houseAt !== null) s.night = { ...s.night, first: 'done', spars: 0 };
   s.stumps = Array.isArray(o.stumps) ? (o.stumps as Record<string, unknown>[]).filter((t) => t && typeof t.at === 'number').map((t) => ({ at: t.at as number, back: num(t.back, 0) })) : [];
   s.eased = num(o.eased, s.played);
+  const sl = o.sail ? rec(o.sail) : null;
+  s.sail = sl ? { n: Math.max(0, num(sl.n, 0)), landsAt: num(sl.landsAt, 0) } : null;
+  const fr = rec(o.fire);
+  s.fire = { level: Math.max(0, Math.min(FIRE_LEVELS.length, Math.floor(num(fr.level, 0)))), x: typeof fr.x === 'number' ? fr.x : null, z: typeof fr.z === 'number' ? fr.z : null };
   for (const [k, v] of Object.entries(rec(o.swell))) s.swell[k] = { play: num(rec(v).play, 0), away: num(rec(v).away, 0) };
   // Stage 3 (absent in older saves: the defaults stand).
   for (const [id, t] of Object.entries(rec(o.towns))) {
@@ -729,17 +741,31 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     if (traderTick()) changed = true;
     if (raidTick()) changed = true;
     const due = boatDue();
-    if (due === null) s.emptySince = null;
+    const room = () => Math.min(BOAT_MAX, homes - awake(), s.people < FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE ? FIRST_SETTLERS - s.people : Infinity);
+    if (s.sail) {
+      // A boat on her way lands when due; the count goes up as they step ashore (Round A, proposal 7a).
+      if (s.played >= s.sail.landsAt) {
+        const n = Math.max(0, Math.min(s.sail.n, homes - awake()));
+        s.sail = null;
+        s.lastBoat = s.played;
+        if (n > 0) {
+          s.people += n;
+          restaff();
+          emit('settlers', { n });
+        }
+        changed = true;
+      }
+    } else if (due === null) s.emptySince = null;
     else {
       if (s.emptySince === null) s.emptySince = s.played;
-      if (due <= 0) {
-        const room = s.people < FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE ? FIRST_SETTLERS - s.people : Infinity;
-        const n = Math.min(BOAT_MAX, homes - awake(), room);
-        s.people += n;
-        s.lastBoat = s.played;
-        restaff();
-        emit('settlers', { n });
-        changed = true;
+      // Her sail shows at the edge of the light BOAT_SIGHTED seconds before she lands.
+      if (due <= BOAT_SIGHTED) {
+        const n = room();
+        if (n > 0) {
+          s.sail = { n, landsAt: s.played + due };
+          emit('boat', { n, landsIn: due });
+          changed = true;
+        }
       }
     }
     const before = s.chapter;
@@ -754,12 +780,21 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
    * design 7.4) while they stay empty; past the first twelve, only at HAPPY_TO_ARRIVE or more.
    */
   function boatDue(): number | null {
+    if (s.sail) return Math.max(0, s.sail.landsAt - s.played);
     if (awake() >= homes || (s.people >= FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE)) return null;
     const since = s.emptySince ?? s.played;
     const at = Math.max(since + FIRST_BOAT, s.lastBoat === null ? -Infinity : s.lastBoat + BOAT_EVERY / happinessFactor(happiness));
     return Math.max(0, at - s.played);
   }
 
+  function fireReach(): number {
+    return s.fire.level > 0 ? FIRE_LEVELS[s.fire.level - 1]!.reach : FIRE_REACH;
+  }
+  /** The landing's fire as a great light, once it is known where it stands. */
+  function fireLight(): Light | null {
+    if (s.fire.x === null || s.fire.z === null) return null;
+    return { id: 'fire', x: s.fire.x, z: s.fire.z, great: true, reach: fireReach() };
+  }
   function beaconPrice(): number {
     return Math.round(BEACON.price * BEACON.growth ** s.relit.length);
   }
@@ -1068,7 +1103,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return beaconPrice();
     },
     lights() {
-      return s.relit.map((r) => beaconLight(r.id, r.x, r.z));
+      const fire = s.fire.level > 0 ? fireLight() : null;
+      return [...(fire ? [fire] : []), ...s.relit.map((r) => beaconLight(r.id, r.x, r.z))];
     },
     finds() {
       return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
@@ -1126,9 +1162,21 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     },
     // ── Round A (stubs: the rules behind them follow) ──
     get fire() {
-      return { level: 0, reach: FIRE_REACH, price: null };
+      const next = FIRE_LEVELS[s.fire.level];
+      return { level: s.fire.level, reach: fireReach(), price: next ? next.price : null };
     },
-    feedFire: () => null,
+    feedFire() {
+      const next = FIRE_LEVELS[s.fire.level];
+      if (!next || s.fire.x === null || s.fire.z === null || s.gold < next.price) return null;
+      s.gold -= next.price;
+      s.fire.level++;
+      emit('changed', null);
+      return fireLight()!;
+    },
+    setFire(x, z) {
+      s.fire.x = x;
+      s.fire.z = z;
+    },
     get glow() {
       return glow();
     },
