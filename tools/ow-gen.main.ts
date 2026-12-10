@@ -15,9 +15,9 @@ export function main(size = 256, towns = 4, n = 20): void {
   const r = process.env.WHOLE ? createStagedResolver(ow.terrain) : createDistrictResolver(ow.terrain);
   console.log('districts', districtsOf(ow.world, ow.terrain).list.map((d) => d.box.join(',')).join(' | '));
   t0 = performance.now();
-  let shape = r.update(ow.world);
+  const shape = r.update(ow.world);
   const t1 = performance.now();
-  let d = r.poll()!;
+  const d = r.poll()!;
   const t2 = performance.now();
   console.log(`first shape ${(t1 - t0).toFixed(0)} ms (${shape.structures.size} structures), first dressing ${(t2 - t1).toFixed(0)} ms (${d.dressing.props.length} props, ${d.dressing.actors.length} actors, nav ${d.dressing.nav.nodes.length} nodes)`);
   // Edits beside the first town.
@@ -36,10 +36,10 @@ export function main(size = 256, towns = 4, n = 20): void {
     if (!canApply(w, ow.terrain, e).ok) continue;
     const w2 = applyEdit(w, ow.terrain, e);
     let a = performance.now();
-    shape = r.update(w2);
+    r.update(w2);
     sh.push(performance.now() - a);
     a = performance.now();
-    d = r.poll()!;
+    r.poll();
     dr.push(performance.now() - a);
     w = w2;
   }
