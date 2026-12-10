@@ -430,3 +430,26 @@ export function starMesh(): MeshData {
     return b.build();
   });
 }
+
+// ─────────────────────────────────────────────────────────────── the mood ──
+
+/**
+ * One shutter: a board of planks with a Z brace, 0.15 wide and 0.4 tall, hinged on its left edge at the
+ * origin (it covers x 0 → 0.15, y 0 → 0.4), facing +Z, both faces. Closed, two of them meet over a window.
+ */
+export function shutterMesh(): MeshData {
+  return cached('shutter', () => {
+    const b = new MeshBuilder({ ink: 'lights-shutter' });
+    b.setInk('board').setColor(RAMPS.wood[4]!).setPattern(PATTERN.planks);
+    b.box([0.004, 0, -0.012], [0.15, 0.4, 0.012]);
+    b.setInk('brace').setColor(RAMPS.wood[6]!).setPattern(PATTERN.none);
+    for (const z of [0.014, -0.014]) {
+      b.box([0.01, 0.06, z - 0.004], [0.145, 0.09, z + 0.004]);
+      b.box([0.01, 0.31, z - 0.004], [0.145, 0.34, z + 0.004]);
+      // The diagonal, as a thin quad from low hinge-side to high far-side.
+      b.quad([0.02, 0.09, z], [0.14, 0.31, z], [0.12, 0.31, z], [0.02, 0.12, z]);
+      b.quad([0.02, 0.12, z], [0.12, 0.31, z], [0.14, 0.31, z], [0.02, 0.09, z]);
+    }
+    return b.build();
+  });
+}

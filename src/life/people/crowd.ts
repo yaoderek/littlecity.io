@@ -348,6 +348,13 @@ export interface Crowd {
    * that region sleeps. The clock is not touched.
    */
   homeward: boolean;
+  /**
+   * Lights (Town owner, src/life/lights/mood.system.ts): how the town's mood shows in its people. `pace`
+   * multiplies everyone's walking speed (a happy town strolls, an unhappy one hurries), `linger` how long
+   * they stay where they stop (a happy town stops to talk, an unhappy one does not linger). 1 and 1 (as
+   * Free build always has them) change nothing.
+   */
+  readonly mood: { pace: number; linger: number };
   /** How many are out of doors now (walking, standing about, thrown): 0 when everybody is in. */
   outdoors(): number;
   /**
@@ -400,6 +407,8 @@ const gait = (p: Person): 'walk' | 'run' | 'panic' => (!runs(p) ? 'walk' : !p.ra
 export function createCrowd(opts: CrowdOptions = {}): Crowd {
   /** Everybody goes home (Crowd.homeward): Empire, before a region sleeps. */
   let homeward = false;
+  // Lights (Town owner): the town's mood, 1 and 1 unless an empire's mood system sets it (Crowd.mood).
+  const mood = { pace: 1, linger: 1 };
   /** The walking graph of the crowd people were adopted from (Crowd.adopt), for the first sync. */
   let adoptedNav: NavGraph | null = null;
   /** Adopted people not in view (waiting unseen): they stay unseen through the first sync. */
@@ -500,7 +509,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const hauntGoal = (p: Person, h: Haunt): Goal => {
     const c = nodeCentre(nav!, h.node);
-    const linger = PEOPLE.lingerMin + r(p, 'linger') * (PEOPLE.lingerMax - PEOPLE.lingerMin);
+    const linger = (PEOPLE.lingerMin + r(p, 'linger') * (PEOPLE.lingerMax - PEOPLE.lingerMin)) * mood.linger; // Lights: Crowd.mood
     const g: Goal = { kind: 'haunt', node: h.node, haunt: h, door: null, spot: null, face: NaN, pose: 'stand', linger, seat: -1 };
     const facing = (reach: number): void => {
       if (h.dir === undefined) return;
@@ -1209,7 +1218,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       }
       if (piece.kind === 'hide') rate = 1 / Math.max(0.05, piece.seconds);
       else {
-        const speed = p.speed * bike * piece.pace * (piece.kind === 'door' ? 1 : p.slow) * (p.homeRun ? HOME_RUN : p.brisk ? PEOPLE.lampPace : 1) * (p.load !== null && HEAVY.has(p.load) ? PEOPLE.laden : 1);
+        const speed = p.speed * bike * piece.pace * (piece.kind === 'door' ? 1 : p.slow) * (p.homeRun ? HOME_RUN : p.brisk ? PEOPLE.lampPace : 1) * (p.load !== null && HEAVY.has(p.load) ? PEOPLE.laden : 1) * mood.pace; // Lights: Crowd.mood
         rate = speed / piece.length;
         if (piece.kind === 'move' && !mayEnter(p, piece)) {
           limit = WAIT_AT;
@@ -2386,6 +2395,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     get homeward() {
       return homeward;
     },
+    mood,
     set homeward(on) {
       if (on === homeward) return;
       homeward = on;
