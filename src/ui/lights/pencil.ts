@@ -33,9 +33,19 @@ export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) =
         pic.dataset.entry = entry;
       }
       const [x, y] = worldToScreen([(p.x0 + p.x1 + 1) / 2, p.y + 0.35, (p.z0 + p.z1 + 1) / 2]);
+      // Never bigger than the outline it stands for: drawn smaller from far off, and not at all once the
+      // outline is a speck (the picture would cover the town).
+      const a = worldToScreen([p.x0, p.y, p.z0]), b = worldToScreen([p.x1 + 1, p.y, p.z1 + 1]);
+      const wide = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const k = Math.min(1, wide / 60);
+      if (k < 0.45) {
+        pic.hidden = true;
+        return;
+      }
       pic.hidden = false;
       pic.style.opacity = String(Math.round(p.strength * 100) / 100);
-      pic.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+      pic.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
+      pic.style.transformOrigin = '50% 100%';
     },
     dispose() {
       pic.remove();
