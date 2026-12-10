@@ -25,6 +25,7 @@ import { carryOf } from '../feedback/carry';
 import { easeInOut } from '../motion/ease';
 import { empireOf, type TownEmpire } from './empire';
 import { capFor, MeshPool } from './view';
+import { shutNow } from './work/shut.system';
 
 export type Mood = 'happy' | 'plain' | 'unhappy';
 
@@ -180,7 +181,10 @@ function step(st: State, dt: number): void {
       st.pool.draw(`garland:${len}`, () => garlandMesh(len, 0, 0), place3(b.ax, b.y, b.az, yaw));
     }
   }
+  // A building shut for want of hands has its shutters drawn by the work (work/shut.system.ts), never twice.
+  const shut = shutNow(st.stage);
   for (const s of st.shutters.values()) {
+    if (shut.has(s.structure)) continue;
     if (s.at !== s.to) {
       if (s.delay > 0) s.delay -= dt;
       else s.at = s.to > s.at ? Math.min(s.to, s.at + dt / 0.7) : Math.max(s.to, s.at - dt / 0.7);

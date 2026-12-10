@@ -50,6 +50,7 @@ import type { Finery } from '@/parts/people/finery';
 import type { BeachWear } from '@/parts/people/beachwear';
 import type { Barbarian } from '@/parts/people/barbarian';
 import { buildWalk, doorDirs, nodeCentre, nodeHeight, pieceAt, type DoorPlace, type Piece, type Point } from './walk';
+import { shutHooksOf } from '../lights/work/hooks'; // Lights, Round A: Hands wanted (Free build never sets it)
 
 export type Mode = 'home' | 'walk' | 'linger' | 'visit' | 'hop' | 'wait' | 'gone' | 'thrown';
 
@@ -755,6 +756,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const workGoal = (p: Person, time: TimeSignal): Goal | null => {
     const w = p.work;
     if (!w || !nav || p.node < 0 || w.stations.length === 0) return null;
+    // Lights: a shut workplace (Hands wanted) has nobody at work in it (Empire only; null in Free build).
+    if (shutHooksOf(crowd)?.job(w.structure, w.stations[0]!.cell)) return null;
     const to = (i: number): Goal | null => {
       const h = w.stations[i]!;
       if (nav!.part[h.node] !== nav!.part[p.node]) return null;
