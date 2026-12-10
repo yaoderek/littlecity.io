@@ -6,7 +6,7 @@
 //   green    trees, gardens and parks near homes (within GREEN_NEAR columns of a house), GREEN_PER_20 per 20
 //   fun      playing fields, bandstand, theatre, inn: each serves the 20 people of the homes nearest it
 //            (Round A, mend 6), within FUN_REACH columns; the want is the share of homes served
-//   pride    chapel, temple, clock tower, steeple, campanile, town hall, monuments, the flag: one per 20
+//   pride    chapel, temple, clock tower, steeple, campanile, town hall, monuments (the Monument piece), the flag: one per 20
 //   safety   walls (a square counts a tenth), cannons, a keep (two), and no ruins standing: one per 20
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
@@ -76,11 +76,11 @@ export function countWants(
   for (const [cell, b] of shape.world.blocks) {
     const x = keyX(cell), z = keyZ(cell);
     if (!lit(x, z)) continue;
-    if ((b.kind === 'tree' || b.kind === 'wall' || b.kind === 'cannon' || b.kind === 'flag') && !owns([cell])) continue;
+    if ((b.kind === 'tree' || b.kind === 'wall' || b.kind === 'cannon' || b.kind === 'flag' || b.kind === 'monument') && !owns([cell])) continue;
     if (b.kind === 'tree' && !b.ruin && isNear(x, z)) out.green++;
     else if (b.kind === 'wall') wallSquares++;
     else if (b.kind === 'cannon' && !b.ruin) out.guards++;
-    else if (b.kind === 'flag' && !b.ruin) out.pride++;
+    else if ((b.kind === 'flag' || b.kind === 'monument') && !b.ruin) out.pride++;
   }
   for (const [cell, f] of shape.world.floors) if (f === 'garden' && isNear(keyX(cell), keyZ(cell)) && lit(keyX(cell), keyZ(cell))) out.green++;
   for (const f of landUse(shape.facts).fields) if (f.kind === 'park' && f.cells.length > 0 && lit(keyX(f.cells[0]!), keyZ(f.cells[0]!))) out.green += Math.ceil(f.cells.length / 2);
