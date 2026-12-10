@@ -1,0 +1,128 @@
+// Landfall (landfall.system.ts) against a fake empire on a recording stage: the wreck, its pile and its
+// settlers; a block spent is carried off the pile; the first house gets their bundles; the fire is lit
+// as night falls and they sit round it; in the morning they go in. Nothing in Free build.
+
+import { describe, expect, test } from 'vitest';
+import { key } from '@/core/grid';
+import { attachEmpire } from '@/empire/stage';
+import { resolveDressing, resolveShape } from '@/resolve/index';
+import { flatTerrain, TownBuilder } from '@/scenario';
+import { emptyWorld } from '@/world/world';
+import { createSignals } from '@/life/signals';
+import type { TimeHold } from '@/life/api';
+import { recordingStage } from '../testing/stage';
+import landfall, { landfallOn, PILE } from './landfall.system';
+import { setLanding } from './empire';
+import { fakeEmpire, type FakeEmpire } from './testing/fake';
+
+const LANDING = { fire: { x: 20, z: 10 }, cove: { x: 20, z: 3 } };
+
+function town(build?: (b: TownBuilder) => void) {
+  const terrain = flatTerrain(3);
+  const b = new TownBuilder(emptyWorld(3), terrain);
+  for (const [x, z] of [[10, 20], [11, 22], [12, 19], [9, 23]] as const) b.put('tree', x, z);
+  build?.(b);
+  const shape = resolveShape(b.world, terrain);
+  return { shape, dressing: resolveDressing(shape) };
+}
+
+function run(e: FakeEmpire | null, t = town()) {
+  const rec = recordingStage(t);
+  const signals = createSignals(1);
+  signals.hold('dusk');
+  const ctx = { stage: rec.stage, signals, seed: 1 };
+  setLanding(rec.stage, LANDING);
+  const st = landfall.create(ctx);
+  landfall.sync!(st, t, null, ctx);
+  if (e) attachEmpire(rec.stage, e as never);
+  const step = (seconds: number): void => {
+    for (let i = 0; i < seconds * 20; i++) landfall.update(st, signals.advance(1 / 20), signals, ctx);
+  };
+  const hold = (h: TimeHold): void => signals.hold(h);
+  const resync = (next: ReturnType<typeof town>): void => {
+    rec.setTown(next.shape, next.dressing);
+    landfall.sync!(st, next, t, ctx);
+  };
+  return { rec, step, hold, resync, signals, view: () => landfallOn(rec.stage)! };
+}
+
+describe('landfall', () => {
+  test('Free build: nothing is drawn', () => {
+    const { rec, step } = run(null);
+    step(1);
+    expect(rec.spawned.length).toBe(0);
+  });
+
+  test('the wreck lies on the shore by the cove, its 8 blocks beside it, settlers standing by', () => {
+    const e = fakeEmpire({ blocks: 8, people: 4, chapter: 1 });
+    const { step, view, hold } = run(e);
+    hold('day');
+    step(0.5);
+    const v = view();
+    expect(v.beach).not.toBeNull();
+    // Aground where the cove's water meets the land, between the cove and the fire.
+    expect(v.beach!.wreck.z).toBeGreaterThan(3);
+    expect(v.beach!.wreck.z).toBeLessThan(6);
+    expect(v.pile).toBe(PILE);
+    expect(v.settlers.length).toBe(4);
+    for (const s of v.settlers) {
+      expect(s.shown).toBe(true);
+      expect(Math.hypot(s.x - v.beach!.wreck.x, s.z - v.beach!.wreck.z)).toBeLessThan(4);
+    }
+    expect(v.lit).toBe(false);
+  });
+
+  test('a block spent is carried off the pile by a settler; nothing leaves the pile otherwise', () => {
+    const e = fakeEmpire({ blocks: 8, people: 4, chapter: 1 });
+    const { step, view, hold, signals } = run(e);
+    hold('day');
+    step(1);
+    e.blocks = 7;
+    signals.emit('blockLanded', key(24, 1, 12));
+    step(0.2);
+    expect(view().pile).toBe(8);
+    for (let i = 0; i < 60 && view().pile === 8; i++) step(0.5);
+    expect(view().pile).toBe(7);
+    // Somebody has it in their hands, on the way to where the block went.
+    const carried = view().settlers.some((s) => s.load === 'plank' || s.load === 'crate');
+    expect(carried).toBe(true);
+    step(40);
+    expect(view().pile).toBe(7);
+    expect(view().settlers.every((s) => s.load === null)).toBe(true);
+  });
+
+  test('the first house: bundles carried to it; at nightfall the fire is lit and they sit round it; in the morning they go in', () => {
+    const e = fakeEmpire({ blocks: 8, people: 3, chapter: 1 });
+    const { step, view, hold, resync } = run(e);
+    hold('day');
+    step(1);
+    resync(town((b) => b.house(24, 10)));
+    step(2);
+    expect(view().settlers.some((s) => s.load === 'sack')).toBe(true);
+    step(60);
+    expect(view().settlers.every((s) => s.load === null)).toBe(true);
+    hold('night');
+    for (let i = 0; i < 80 && !view().lit; i++) step(0.5);
+    expect(view().lit).toBe(true);
+    step(40);
+    const v = view();
+    expect(v.fire).toBeGreaterThan(0.9);
+    for (const s of v.settlers) expect(Math.hypot(s.x - 20.5, s.z - 10.5)).toBeLessThan(1.4);
+    expect(v.settlers.some((s) => s.pose === 'sit')).toBe(true);
+    hold('day');
+    step(80);
+    expect(view().done).toBe(true);
+    expect(view().settlers.every((s) => s.home && !s.shown)).toBe(true);
+    // By day the fire burns low, but it never goes out.
+    expect(view().fire).toBeGreaterThan(0.2);
+  });
+
+  test('a saved empire past chapter 1: the wreck and the lit fire, nobody on the beach', () => {
+    const e = fakeEmpire({ blocks: 30, chapter: 2 });
+    const { step, view } = run(e);
+    step(0.5);
+    expect(view().settlers.length).toBe(0);
+    expect(view().pile).toBe(0);
+    expect(view().lit).toBe(true);
+  });
+});
