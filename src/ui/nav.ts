@@ -11,6 +11,8 @@
 //                                              up or down together)
 //   wheel, pinch: zoom about the pointer,    pinch                              H, Home: glide home
 //     equal steps, into and out of the map                                      M: the map, and back again
+//     (the change to the map and back takes the same time however fast the wheel turns: src/render/sea/plan.ts;
+//     a scroll while it runs waits for it, then is applied)
 //   click: use the tool (X + click: erase)   tap: use the tool                  Esc: the opening view
 //                                                                               [ ]: the held piece's size
 //
@@ -22,7 +24,7 @@
 
 import type { CameraPose, TownView } from '@/render/api';
 import { anchorPose, glide as makeGlide, slidePose, type Glide } from '@/render/camera';
-import { flatFull } from '@/render/sea/plan';
+import { mapEnter, mapZoom } from '@/render/sea/plan';
 import { t } from '@/i18n';
 import { el } from './dom';
 import './nav.css';
@@ -130,7 +132,7 @@ export function createNav(host: NavHost): Nav {
     const path = makeGlide(toRender(g.from), toRender(g.to), aspect());
     g.t = Math.min(1, g.t + Math.min(0.1, (now - g.at) / 1000) / path.seconds);
     g.at = now;
-    view.setCamera(path.at(g.t));
+    vnav.put(path.at(g.t));
     if (g.t >= 1) gliding = null;
   };
   const stop = (): void => {
@@ -141,11 +143,13 @@ export function createNav(host: NavHost): Nav {
   // ── the pointer's moves ─────────────────────────────────────────────────
   let drag = false;
   let fling: { vx: number; vy: number } | null = null;
-  /** The view is turning toward the flat map past this much: no turning, and a click is the chart's. */
-  const flatTurned = (p: CameraPose): number => {
-    const d = vnav.drawn(p);
-    return p.pitch >= 89.9 ? 1 : (d.pitch - p.pitch) / (90 - p.pitch);
+  /** The map shows, or is coming or going: no turning, and a click is the map's. */
+  const mapped = (): boolean => {
+    const s = vnav.map();
+    return s.on || s.k > 0;
   };
+  /** Scrolls made while the change to or from the map runs: applied, about the last pointer, when it is done. */
+  let queued: { factor: number; x: number; y: number } | null = null;
   const panBy = (dx: number, dy: number): void => {
     const { width, height } = size();
     const shown = vnav.shown();
@@ -157,7 +161,9 @@ export function createNav(host: NavHost): Nav {
     const { width, height } = size();
     const from = now ? vnav.shown() : view.getCamera();
     const want = { ...from, zoom: from.zoom * factor };
-    const put = (p: CameraPose): void => (now ? view.setCamera(p) : vnav.aim(p));
+    const put = (p: CameraPose): void => (now ? vnav.put(p) : vnav.aim(p));
+    // (If this starts the change to or from the map, the ground under the pointer stays under it.)
+    vnav.hold(x, y);
     put(anchorPose(from, want, x, y, width, height, vnav.drawn));
     // Held at the widest or the closest: anchored again at the zoom it was held to, so the point stays put.
     const held = view.getCamera().zoom;
@@ -248,15 +254,19 @@ export function createNav(host: NavHost): Nav {
     zoom(factor, x, y) {
       stop();
       fling = null;
+      if (vnav.map().moving) {
+        queued = { factor: (queued?.factor ?? 1) * factor, x, y };
+        return;
+      }
       zoomAbout(factor, x, y, drag);
     },
     twist(degrees, x, y) {
       stop();
       const shown = vnav.shown();
-      if (flatTurned(shown) > 0.8) return;
+      if (mapped()) return;
       const { width, height } = size();
       // The world turns with the fingers: turned clockwise on screen, north (at `yaw` clockwise from up) goes round with it.
-      view.setCamera(anchorPose(shown, { ...shown, yaw: shown.yaw + degrees }, x, y, width, height, vnav.drawn));
+      vnav.put(anchorPose(shown, { ...shown, yaw: shown.yaw + degrees }, x, y, width, height, vnav.drawn));
     },
     orbit(dx, dy) {
       stop();
@@ -273,7 +283,7 @@ export function createNav(host: NavHost): Nav {
       return erasing;
     },
     get charting() {
-      return false;
+      return mapped();
     },
     reset() {
       const to = host.homeCamera();
@@ -285,11 +295,17 @@ export function createNav(host: NavHost): Nav {
       if (to) glideTo(to);
     },
     map() {
+      // The same change as the wheel's: the zoom goes to the map's (or back to where the view was) and the
+      // view turns over in the change's fixed time, about the middle of the screen.
       const now = view.getCamera();
-      if (flatTurned(now) < 0.5) {
+      gliding = null;
+      fling = null;
+      queued = null;
+      vnav.hold(null);
+      if (!vnav.map().on) {
         ground = toSea(now);
-        glideTo({ ...now, zoom: flatFull(aspect()) * 0.7 });
-      } else if (ground) glideTo(toRender(ground));
+        vnav.aim({ ...now, zoom: Math.min(now.zoom, mapZoom(aspect())) });
+      } else if (ground) vnav.aim(toRender(ground));
     },
     frame() {
       const now = performance.now();
@@ -302,6 +318,12 @@ export function createNav(host: NavHost): Nav {
         fling = null;
       }
       stepGlide(now);
+      // Scrolls that waited for the change: applied now it is done.
+      if (queued && !vnav.map().moving) {
+        const q = queued;
+        queued = null;
+        zoomAbout(q.factor, q.x, q.y, drag);
+      }
       // Held keys: eased up to speed and down again, the pan scaled to the screen (so to the zoom).
       let kx = 0, ky = 0, kt = 0;
       for (const k of held) {
@@ -333,7 +355,8 @@ export function createNav(host: NavHost): Nav {
       const goal = view.getCamera();
       const shown = vnav.shown();
       // Down in the 3D view: M comes back here.
-      if (flatTurned(goal) < 0.05 && !gliding) ground = toSea(goal);
+      const sw = vnav.map();
+      if (!sw.on && sw.k === 0 && !gliding && goal.zoom >= mapEnter(aspect())) ground = toSea(goal);
       // The compass: north on screen, as drawn (the flat map turns north up).
       const angle = Math.round(vnav.drawn(shown).yaw * 10) / 10;
       if (angle !== compassAngle) {

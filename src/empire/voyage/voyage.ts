@@ -16,16 +16,16 @@
 //   launched    the moment she is repaired she floats off the beach where the wreck lay (LAUNCH_WAIT s for
 //               the town to draw her going down the sand) and makes her own way out of the cove to her
 //               berth, where she has room to swing
-//   relighting  lying off a dead beacon she has reached: the rules take the price (`relight(id)`), a
-//               settler rows ashore (ROW s), climbs to the lamp (CLIMB s), the lamp catches (CATCH s) and
-//               the `lit` event carries the great light for the shell to add to the field
+//   relighting  lying off a dead beacon she has reached (with the gold for it): a settler rows ashore (ROW
+//               s), climbs to the lamp (CLIMB s); there the rules take the price (`relight(id)`, whose
+//               `relit` event the shell adds to the light field) and the lamp catches (CATCH s, `lit`)
 //
 // No clock and no chance: time comes in through `step(dt, …)`.
 
 import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { distanceToLand, FIND_REACH, seaPath, SKIFF_BAND, type Find } from '@/world/big/finds';
-import { clearAhead, directionOf, headingOf, hullFits, HULL, stepBoat, type Boat, type SailSetting, type SeaWind, type Solid } from './sailing';
+import { clearAhead, directionOf, headingOf, hullFits, HULL, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
@@ -81,12 +81,15 @@ export interface Relighting {
   from: { x: number; z: number };
   shore: { x: number; z: number };
   lamp: { x: number; z: number };
-  light: Light;
+  /** The beacon's light, once the lamp has caught (the rules' `relight`). */
+  light: Light | null;
 }
 
 export interface VoyageEvents {
   /** The lamp caught: the shell adds the light to the field (and it spreads from the beacon). */
   lit: { id: string; light: Light };
+  /** The rules would not relight it when the settler reached the lamp (too little gold by then). */
+  refused: { id: string };
   /** She came to rest at a mooring (the helm left near a shore). */
   moored: Mooring;
 }
@@ -119,6 +122,9 @@ export interface Voyage {
   readonly launching: boolean;
   /** −1 … 1, the helm's. */
   steer: number;
+  /** "Sail there" (a find's card): she steers herself toward it while the helm is left alone. */
+  readonly course: { id: string; x: number; z: number } | null;
+  setCourse(c: { id: string; x: number; z: number } | null): void;
   setSail(s: SailSetting): void;
   takeHelm(on: boolean): void;
   /** The beach or dock she would lie at if the helm were left now. */
@@ -232,6 +238,7 @@ export function createVoyage(host: VoyageHost): Voyage {
   let mooring: (Mooring & { from: { x: number; z: number; heading: number }; t: number }) | null = null;
   const told = new Set<string>(rules.finds().seen);
   let wasRepaired = rules.boat.repaired;
+  let course: { id: string; x: number; z: number } | null = null;
   let launching: { path: { x: number; z: number }[]; lens: number[]; s: number; wait: number } | null = null;
   /** Afloat beside where the wreck lay: the nearest place her hull fits. */
   const floatSpot = (): { x: number; z: number; heading: number } => {
@@ -427,6 +434,13 @@ export function createVoyage(host: VoyageHost): Voyage {
     get launching() {
       return launching !== null;
     },
+    get course() {
+      return course;
+    },
+    setCourse(c) {
+      course = c;
+      if (c && boat.sail === 0) boat.sail = 1;
+    },
     steer: 0,
     setSail(s) {
       boat.sail = s;
@@ -438,6 +452,7 @@ export function createVoyage(host: VoyageHost): Voyage {
         mooring = null;
         return;
       }
+      course = null;
       // Leaving her: sheets let go; near a shore she comes in to lie there.
       boat.sail = 0;
       v.steer = 0;
@@ -456,10 +471,8 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (rules.finds().relit.includes(f.id)) return 'done';
       if (Math.abs(boat.speed) > STILL || mooring || launching) return 'moving';
       if (rules.gold < rules.beaconPrice) return 'gold';
-      const light = rules.relight(f.id);
-      if (!light) return 'gold';
       const [fx, fz] = directionOf(boat.heading);
-      relighting = { id: f.id, phase: 'row', t: 0, from: { x: boat.x + fz * 0.9, z: boat.z - fx * 0.9 }, shore: shoreFor(f), lamp: { x: f.x + 0.5, z: f.z + 0.5 }, light };
+      relighting = { id: f.id, phase: 'row', t: 0, from: { x: boat.x + fz * 0.9, z: boat.z - fx * 0.9 }, shore: shoreFor(f), lamp: { x: f.x + 0.5, z: f.z + 0.5 }, light: null };
       return null;
     },
     world(atSea) {
@@ -495,7 +508,13 @@ export function createVoyage(host: VoyageHost): Voyage {
             emit('moored', m);
           }
         } else {
-          held = stepBoat(boat, helm ? v.steer : 0, wind, solid, t, { rough: roughAt, home });
+          let steer = helm ? v.steer : 0;
+          if (course && helm) {
+            // The helm taken in hand (a firm push) ends the course; reached, it is done.
+            if (Math.abs(v.steer) > 0.3 || Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < FIND_REACH - 1) course = null;
+            else steer = steerToward(boat, course.x + 0.5, course.z + 0.5, solid);
+          }
+          held = stepBoat(boat, steer, wind, solid, t, { rough: roughAt, home });
           rough = roughAt(boat.x, boat.z);
         }
       }
@@ -506,10 +525,18 @@ export function createVoyage(host: VoyageHost): Voyage {
         if (r.t >= len) {
           r.t -= len;
           if (r.phase === 'row') r.phase = 'climb';
-          else if (r.phase === 'climb') r.phase = 'catch';
-          else {
+          else if (r.phase === 'climb') {
+            // At the lamp: the rules take the price now and the lamp catches (their `relit` event: the
+            // light joins the field and spreads from it). Refused (the gold spent meanwhile): back aboard.
+            r.light = rules.relight(r.id);
+            if (r.light) r.phase = 'catch';
+            else {
+              relighting = null;
+              emit('refused', { id: r.id });
+            }
+          } else {
             relighting = null;
-            emit('lit', { id: r.id, light: r.light });
+            emit('lit', { id: r.id, light: r.light! });
           }
         }
       }

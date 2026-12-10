@@ -208,7 +208,6 @@ uniform sampler2D tMist;     // The Lights: the mist's field (render/mist.ts): r
 uniform sampler2D tMistOld;  // ... as it was before the light last changed
 uniform vec2 uMistSize;      // the world's size in columns, and one over it
 uniform vec4 uMistReveal;    // the light's front: its lamp (x, z, columns), its radius, and 1 growing, -1 closing, 0 still
-uniform vec4 uMistPocket;    // Voyage: the boat's pocket (x, z, radius; radius 0: none), drawn in colour
 vec4 mistAt(vec2 xz){
   vec2 mu = xz * uMistSize.y;
   vec2 cuv = clamp(mu, 0.0, 1.0);
@@ -216,10 +215,6 @@ vec4 mistAt(vec2 xz){
   if (uMistReveal.w != 0.0) {
     float k = smoothstep(uMistReveal.z - ${MIST_FRONT.toFixed(1)}, uMistReveal.z, length(xz - uMistReveal.xy));
     m = mix(texture(tMistOld, cuv), m, uMistReveal.w > 0.0 ? 1.0 - k : k);
-  }
-  if (uMistPocket.z > 0.0) {
-    float p = 1.0 - smoothstep(uMistPocket.z * 0.35, uMistPocket.z, length(xz - uMistPocket.xy));
-    m.rg = max(m.rg, vec2(p));
   }
   vec2 outside = max(-mu, mu - 1.0);
   return max(outside.x, outside.y) > 0.0 ? vec4(0.0) : m;

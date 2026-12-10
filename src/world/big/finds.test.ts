@@ -92,7 +92,8 @@ describe('chapter 3’s finds', () => {
     for (const r of of('ruin')) {
       expect(r.cells?.length, r.id).toBeGreaterThan(0);
       for (const c of r.cells ?? []) {
-        expect(ruinStage(world.blocks.get(c)?.ruin), r.id).toBe(3);
+        expect(ruinStage(world.blocks.get(c)?.ruin), r.id).toBeGreaterThanOrEqual(r.id === 'hut' || world.blocks.get(c)?.kind !== 'pillar' ? 3 : 2);
+        if (r.id !== 'hut') expect(['marble', 'pillar']).toContain(world.blocks.get(c)?.kind);
         expect(keyY(c)).toBeGreaterThanOrEqual(terrain.height[at(keyX(c), keyZ(c))]!);
       }
       if (r.id === 'hut') continue;

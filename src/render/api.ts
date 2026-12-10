@@ -27,6 +27,8 @@ export interface MistMask {
    * `FindMark`): its column and kind. Drawn by the interface as pins over the map until the map draws them.
    */
   marks?: readonly { id: string; x: number; z: number; kind: 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' }[];
+  /** The finds (columns): each shows on the map as a pin once the ground under it has been seen. */
+  finds?: readonly { x: number; z: number }[];
 }
 
 export interface CameraPose {
@@ -205,12 +207,6 @@ export interface TownView {
    * on the map.
    */
   setMist?(mask: MistMask | null): void;
-  /**
-   * Voyage (Stage 2): the mist drawn thin round the player's boat as she sails (a soft pocket `r` columns
-   * across its middle at (x, z), in colour), so she and the water round her are seen; the light mask is not
-   * changed (the boat clears nothing). Null: none.
-   */
-  setMistPocket?(p: { x: number; z: number; r: number } | null): void;
 
   /** Match the canvas's CSS size. Call on window resize. */
   resize(width: number, height: number): void;
@@ -228,8 +224,21 @@ export interface TownView {
 export interface ViewNav {
   /** The player's pose as shown this frame (the goal is getCamera()). */
   shown(): CameraPose;
-  /** The pose drawn for a pose of the player's: risen overhead and turned north as the flat map takes over (the pose itself while the sea is closed). */
+  /** The pose drawn for a pose of the player's: risen overhead and turned north as the map takes over (the pose itself in the 3D view). */
   drawn(pose: CameraPose): CameraPose;
+  /** Sets the goal and the shown pose at once (a glide's step): unlike setCamera it is not a cut, so the map's change runs its course. */
+  put(pose: CameraPose): void;
+  /**
+   * The change between the 3D view and the map (src/render/sea/plan.ts): heading for the map or not, how far
+   * it has got (0 the 3D view, 1 the map), and whether it is under way.
+   */
+  map(): { on: boolean; k: number; moving: boolean };
+  /**
+   * The pointer a zoom was made about (CSS pixels), or null: if the change to or from the map starts within a
+   * moment of it, the ground under that point is kept under it all the way through.
+   */
+  hold(x: number, y: number): void;
+  hold(none: null): void;
   /** Sets the goal only: the shown pose eases to it (values are clamped). */
   aim(pose: CameraPose): void;
   /** Moves the goal's target and the shown pose's by the same amount (columns, levels, columns): a pan that does not lag. Clamped. */

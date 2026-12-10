@@ -15,7 +15,8 @@
 //   shoal × 1–2    open water just off the seaway
 //   fragment       a chart fragment in a bottle, early on the way; it shows a far shape (the first
 //                  survivor town's landmass) on the map
-//   ruin × 2–3     a few broken buildings of the old empire (real blocks at damage stage 3) on the nearest
+//   ruin × 2–3     a few broken buildings of the old empire (real marble and pillar blocks, blasted: damage
+//                  stage 3, a pillar or two standing half-broken at 2) on the nearest
 //                  wild landmasses, near enough their shore to be seen from the sea
 //   islets         a wreck or a shoal beside each islet of the wilds inside the skiff's band
 //
@@ -444,8 +445,12 @@ export function placeFinds(o: FindsInput): FindsOut {
   // ── ruins: a few broken buildings on the nearest wild landmasses, near their shore ──
   let seq = o.nextSeq;
   const free = (x: number, z: number, land: number): boolean => owner[x + z * size] === land && height[x + z * size]! > 0 && material[x + z * size] === MAT.grass;
-  /** Lays a building's blocks (house or tower) on flat grass at damage stage 3. Null if it does not fit. */
-  const lay = (x0: number, z0: number, w: number, d: number, levels: number, kind: 'house' | 'tower', land: number, tag: string): CellKey[] | null => {
+  /**
+   * Lays a building's blocks on flat grass, broken: the old empire's stone (marble and pillars) blasted and
+   * fallen in, never burnt (a burnt house reads as the player's own); the hut a wooden house fallen in.
+   * Each column stands to its own broken height (at least one level). Null if it does not fit.
+   */
+  const lay = (x0: number, z0: number, w: number, d: number, levels: number, kind: 'house' | 'marble' | 'pillar', land: number, tag: string): CellKey[] | null => {
     const h = height[x0 + z0 * size]!;
     for (let z = z0 - 1; z <= z0 + d; z++) for (let x = x0 - 1; x <= x0 + w; x++) {
       const inside = x >= x0 && x < x0 + w && z >= z0 && z < z0 + d;
@@ -454,21 +459,28 @@ export function placeFinds(o: FindsInput): FindsOut {
       if (o.blocks.has(key(x, height[x + z * size]!, z))) return null;
     }
     const cells: CellKey[] = [];
-    for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) for (let y = 0; y < levels; y++) {
-      const k = key(x, h + y, z);
-      cells.push(k);
-      o.blocks.set(k, { kind, color: randInt(0, 7, seed, tag, 'c'), rot: 0, seq: seq++, ruin: packRuin({ stage: 3, cause: rand(seed, tag, 'cause', x, z) < 0.6 ? 'fire' : 'blast' }) });
+    for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) {
+      const stands = levels > 1 ? 1 + Math.floor(rand(seed, tag, 'lv', x, z) * levels) : 1;
+      for (let y = 0; y < stands; y++) {
+        const k = key(x, h + y, z);
+        cells.push(k);
+        // Pillars here and there still stand half-broken (stage 2); the rest is rubble and shells (3).
+        const stage = kind === 'pillar' && rand(seed, tag, 'st', x, z) < 0.5 ? 2 : 3;
+        o.blocks.set(k, { kind, color: kind === 'house' ? randInt(0, 7, seed, tag, 'c') : 0, rot: 0, seq: seq++, ruin: packRuin({ stage, cause: 'blast' }) });
+      }
     }
     return cells;
   };
   /** A site of two or three broken buildings round (x, z); its blocks, or null. */
   const site = (x: number, z: number, land: number, tag: string, small: boolean): CellKey[] | null => {
-    const plan: [number, number, number, number, number, 'house' | 'tower'][] = small
+    // A hall of the old empire, a colonnade beside it, and a fallen outbuilding.
+    const plan: [number, number, number, number, number, 'house' | 'marble' | 'pillar'][] = small
       ? [[0, 0, 2, 1, 1, 'house']]
       : [
-          [0, 0, 2, 2, 2, 'house'],
-          [3, 0, 1, 1, 3, 'tower'],
-          [0, 3, 2, 1, 1, 'house'],
+          [0, 0, 2, 2, 2, 'marble'],
+          [3, 0, 1, 1, 3, 'pillar'],
+          [3, 2, 1, 1, 2, 'pillar'],
+          [0, 3, 2, 1, 1, 'marble'],
         ];
     const cells: CellKey[] = [];
     for (const [dx, dz, w, d, lv, kind] of plan) {

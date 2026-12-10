@@ -84,66 +84,69 @@ try {
     await shot('helm-own-eyes');
     await page.keyboard.press('Space');
     await wait(500);
-    // The helmsman in the page: along the seaway to its end, quickly (several steps a frame).
-    const sail = async (to, label, cap = 400) => {
-      return page.evaluate(
-        async ([to, cap]) => {
-          const lc = window.__lc;
-          const s = lc.sea;
-          const v = s.voyage;
-          const { steerToward } = await import('/src/empire/voyage/sailing.ts');
-          let simulated = 0;
-          const way = to;
-          for (let f = 0; f < 4000 && simulated < cap; f++) {
-            const b = v.boat;
-            const end = way[way.length - 1];
-            if (Math.hypot(b.x - end.x - 0.5, b.z - end.z - 0.5) < 1.5) break;
-            let k = 0, bd = Infinity;
-            way.forEach((p, i) => {
-              const d = Math.hypot(p.x + 0.5 - b.x, p.z + 0.5 - b.z);
-              if (d < bd) [bd, k] = [d, i];
-            });
-            const aim = way[Math.min(way.length - 1, k + 2)];
-            const steer = steerToward(b, aim.x + 0.5, aim.z + 0.5, v.solid);
-            for (let i = 0; i < 6; i++) {
-              lc.jobs.frame.testInput({ moveX: steer });
-              v.steer = steer;
-              v.step(0.1, { dirX: 1, dirZ: 0, strength: 0.7 });
-              simulated += 0.1;
-            }
-            await new Promise((r) => requestAnimationFrame(() => r(null)));
+    // "Sail there" (the find's card's own call), the boat's rule stepped quickly in the page.
+    const sailTo = async (id, label) => {
+      const [secs, ok] = await page.evaluate(async (id) => {
+        const lc = window.__lc;
+        const s = lc.sea;
+        const v = s.voyage;
+        const { generateEmpireWorld } = await import('/src/world/big/empire-world.ts');
+        const plan = generateEmpireWorld(lc.world().seed).plan;
+        const f = id === 'home' ? { id, kind: 'wreck', x: Math.floor(v.berth.x), z: Math.floor(v.berth.z), landmass: 0 } : plan.finds.find((x) => x.id === id);
+        s.sail(f);
+        let t = 0;
+        for (let k = 0; k < 3000 && v.course && t < 500; k++) {
+          for (let i = 0; i < 6 && v.course; i++) {
+            v.step(0.1, { dirX: 1, dirZ: 0, strength: 0.7 });
+            t += 0.1;
           }
-          const b = v.boat, end = way[way.length - 1];
-          return [simulated, Math.hypot(b.x - end.x - 0.5, b.z - end.z - 0.5)];
-        },
-        [to, cap],
-      ).then(([secs, left]) => {
-        console.log(`   ${label}: ${secs.toFixed(0)} s of sailing (${left.toFixed(1)} columns short)`);
-        return secs;
-      });
+          await new Promise((r) => requestAnimationFrame(() => r(null)));
+        }
+        return [t, !v.course];
+      }, id);
+      console.log(`   ${label}: ${secs.toFixed(0)} s of sailing${ok ? '' : ' (NOT REACHED)'}`);
+      return secs;
     };
-    const plan = await page.evaluate(async (seed) => {
-      const { generateEmpireWorld } = await import('/src/world/big/empire-world.ts');
-      const p = generateEmpireWorld(seed).plan;
-      return { seaway: p.seaway, finds: p.finds };
-    }, seed);
-    const way = plan.seaway;
-    const wreck = plan.finds.find((f) => f.id === 'wreck-1');
-    // Half way: past the first wreck.
-    let k = 0, bd = Infinity;
-    way.forEach((p, i) => {
-      const d = Math.hypot(p.x - wreck.x, p.z - wreck.z);
-      if (d < bd) [bd, k] = [d, i];
-    });
-    const out1 = await sail(way.slice(0, k + 1), 'to the first wreck');
+    const leave = async () => {
+      await page.click('[data-ui="job-leave"]');
+      await wait(3500);
+    };
+    /** A real click on a find's bubble in the town (the Finds owner's: drawn in the world, tapped through the town). */
+    const tapFind = async (id) => {
+      const at = await page.evaluate(async (id) => {
+        const lc = window.__lc;
+        const { findTop } = await import('/src/life/lights/finds/finds.system.ts');
+        const p = findTop(lc.view.stage, id);
+        return p ? lc.view.worldToScreen([p.x, p.y + 0.3, p.z]) : null;
+      }, id);
+      if (at) await page.mouse.click(at[0], at[1]);
+      return at;
+    };
+    const look = async (zoom = 2.2) => {
+      await page.evaluate((zoom) => {
+        const b = window.__lc.sea.voyage.boat;
+        window.__lc.view.setCamera({ target: [b.x, 0.5, b.z], zoom });
+      }, zoom);
+      await wait(1200);
+    };
+    const out1 = await sailTo('wreck-1', 'to the first wreck');
     await wait(1200);
     await shot('wreck-found-at-helm');
-    const out2 = await sail(way, 'on to the beacon');
+    await leave();
+    await look();
+    await shot('beside-the-wreck');
+    const tapped = await tapFind('wreck-1');
+    await wait(12000);
+    await shot('salvaged');
+    console.log('   salvage bubble', tapped ? 'tapped' : 'not found', JSON.stringify(await page.evaluate(() => window.__lc.lights.finds().salvaged)));
+    await page.click('[data-ui="sea-helm"]');
+    await wait(2500);
+    const out2 = await sailTo('beacon', 'on to the beacon');
     await wait(1500);
     await shot('beacon-reached-at-helm');
-    console.log(`   seed ${seed}: cove to beacon ${(out1 + out2).toFixed(0)} s at this wind`);
-    await page.click('[data-ui="job-leave"]');
-    await wait(3500);
+    console.log(`   seed ${seed}: cove to beacon ${(out1 + out2).toFixed(0)} s of sailing at this wind`);
+    await leave();
+    await look();
     await shot('lying-off-the-beacon');
     await page.click('[data-ui="sea-relight"]').catch(() => console.log('   no relight bubble'));
     await wait(1800);
@@ -154,20 +157,16 @@ try {
     await shot('lamp-catches');
     await wait(1500);
     await shot('light-spreads');
-    await page.evaluate(() => {
-      const lc = window.__lc;
-      const b = lc.sea.voyage.boat;
-      lc.view.setCamera({ zoom: 1.2, target: [b.x, 0.5, b.z] });
-    });
-    await wait(2500);
+    await look(1.2);
+    await wait(1500);
     await shot('the-shore-is-clear');
-    // Home: back along the seaway, and in to her berth.
     await page.click('[data-ui="sea-helm"]');
     await wait(2500);
-    const back = await sail([...way].reverse(), 'home');
+    const back = await sailTo('home', 'home');
     console.log(`   seed ${seed}: beacon to home ${back.toFixed(0)} s`);
-    await page.click('[data-ui="job-leave"]');
-    await wait(4000);
+    await leave();
+    await wait(1000);
+    await look(1.8);
     await shot('home-at-berth');
     const st = await page.evaluate(() => ({ goal: window.__lc.lights.goal, chapter: window.__lc.lights.chapter, finds: window.__lc.lights.finds() }));
     console.log('   ', JSON.stringify(st));

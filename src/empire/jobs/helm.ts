@@ -115,6 +115,7 @@ export function helmJob(): HelmJob {
       if (v.rough > 0.05) hint(t('The sea is too rough out here: she turns back'));
       else if (v.held > 0.9 && boat.sail > 0) hint(t('Land ahead: steer away'));
       else if (reached?.kind === 'beacon') hint(t('The dead beacon: leave the helm here to relight it'));
+      else if (v.course) hint(t('She sails there by herself: steer to take her yourself'));
       else if (boat.sail === 0 && boat.speed < 0.2) hint(target.touch ? t('Push the stick up to set the sail') : t('W sets the sail, A and D steer'));
       else if (time < 8) hint(target.touch ? t('The stick steers; push it up or down for more or less sail') : t('A and D steer, W and S set the sail. Space: the helm’s own eyes'));
       else hint(null);

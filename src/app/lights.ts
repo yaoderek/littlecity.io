@@ -22,7 +22,7 @@ import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
+import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
@@ -166,7 +166,19 @@ export interface LightsRun {
   addGreat(light: Light): void;
   /** Voyage (Stage 2): something kept in `boot.state` changed (the boat moved): write within SAVE_EVERY. */
   keep(): void;
+  /**
+   * Voyage (Stage 2): the boat's lamp, a small disc of light round her (BOAT_LAMP) so what she is beside
+   * shows in colour; null while she is wrecked. It is seen by, never built on: `landClear` leaves it out.
+   */
+  setBoat(at: { x: number; z: number } | null): void;
+  /** Clear by a light of the land's own (not only by the boat's lamp): what may be built, mended, worked. */
+  landClear(x: number, z: number): boolean;
+  /** The mask the rules and the build gate read (the field, the boat's lamp left out). */
+  readonly landMask: LightMask;
 }
+
+/** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
+export const BOAT_LAMP = 4.5;
 
 /** Lights the empire, gates the player's edits by the light, and keeps it saved. */
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
@@ -174,7 +186,26 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
   let lights = lightsOf(world, shape, great);
   const field = maskOf(boot.plan.size, lights, boot.seen);
-  setBuildGate((e) => mayBuild(field, e));
+  // Voyage (Stage 2, marked): the boat's lamp shows what she is beside in colour, but clears nothing to
+  // build on, mend or work: the rules and the gate read the field with it left out.
+  let boat: Light | null = null;
+  const boatOnly = (x: number, z: number): boolean => boat !== null && Math.hypot(x - boat.x, z - boat.z) <= boat.reach && field.lightsAt(x, z) === 1;
+  const landClear = (x: number, z: number): boolean => field.clear(x, z) && !boatOnly(x, z);
+  const landMask: LightMask = {
+    get size() {
+      return field.size;
+    },
+    clear: landClear,
+    seen: (x, z) => field.seen(x, z),
+    mendable: (x, z) => field.mendable(x, z),
+    get version() {
+      return field.version;
+    },
+    get bytes() {
+      return field.bytes;
+    },
+  };
+  setBuildGate((e) => mayBuild(landMask, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
   let dressing: DressingPlan | null = null;
@@ -204,7 +235,19 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     field.setLights(lights);
   };
   for (const l of empire.lights()) addGreat(l);
-  guarded('first look', () => empire.see(world, shape, null, field));
+  // A beacon relit (from the boat's bubble or the find's card): its light joins the field as the lamp catches.
+  empire.on('relit', (p) => addGreat(p.light));
+  const setBoat = (at: { x: number; z: number } | null): void => {
+    if (!at && !boat) return;
+    if (at && boat && Math.hypot(at.x - boat.x, at.z - boat.z) < 1) return;
+    const i = great.findIndex((g) => g.id === 'boat');
+    if (i >= 0) great.splice(i, 1);
+    boat = at ? { id: 'boat', x: at.x, z: at.z, great: true, reach: BOAT_LAMP } : null;
+    if (boat) great.push(boat);
+    lights = lightsOf(current, shapeNow, great);
+    field.setLights(lights);
+  };
+  guarded('first look', () => empire.see(world, shape, null, landMask));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
   let lastWrite = now();
@@ -249,12 +292,12 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       shapeNow = s;
       lights = lightsOf(w, s, great);
       field.setLights(lights);
-      guarded('look after an edit', () => empire.see(w, s, dressing, field));
+      guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
     dressed(w, s, d) {
       dressing = d;
-      guarded('look at the dressing', () => empire.see(w, s, d, field));
+      guarded('look at the dressing', () => empire.see(w, s, d, landMask));
     },
     frame(real) {
       play += Math.max(0, Math.min(0.25, real));
@@ -273,8 +316,11 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       changedSince = true;
     },
     get lights() {
-      return lights;
+      return boat ? lights.filter((l) => l !== boat) : lights;
     },
+    setBoat,
+    landClear,
+    landMask,
   };
 }
 
@@ -317,7 +363,7 @@ export function startLightsJobs(o: {
     empire: o.empire,
     shape: o.shape,
     seed: () => o.boot.world.seed,
-    clear: (x, z) => o.run.field.clear(x, z),
+    clear: (x, z) => o.run.landClear(x, z),
     rock: () => rock,
     ...(o.track ? { track: o.track } : {}),
   });

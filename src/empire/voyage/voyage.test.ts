@@ -126,6 +126,25 @@ describe('the boat', () => {
     for (const id of ['wreck-1', 'wreck-2', 'beacon']) expect(rules.told, id).toContain(id);
   });
 
+  test.each([3, 7, 11])('seed %i: "Sail there" takes her to the first wreck and on to the beacon by herself', (seed) => {
+    const { v, w } = boatIn(seed);
+    v.takeHelm(true);
+    let secs = 0;
+    for (const id of ['wreck-1', 'beacon']) {
+      const f = w.plan.finds.find((x) => x.id === id)!;
+      v.setCourse({ id, x: f.x, z: f.z });
+      let t = 0;
+      while (v.course && t < 400) {
+        v.step(0.1, WIND);
+        t += 0.1;
+      }
+      expect(v.course, `${id} not reached in ${t.toFixed(0)} s`).toBeNull();
+      expect(v.reached?.id).toBe(id);
+      secs += t;
+    }
+    expect(secs).toBeLessThan(400);
+  });
+
   test('she cannot pass through land, docks or the world’s last columns', () => {
     const { v, w } = boatIn(7);
     // Straight at the home landmass's middle, full sail, for a long while.
@@ -175,7 +194,7 @@ describe('the boat', () => {
     let lit: { id: string; light: Light } | null = null;
     v.on('lit', (p) => (lit = p));
     expect(v.relight()).toBeNull();
-    expect(rules.gold).toBe(1100);
+    expect(rules.gold).toBe(2000);
     expect(v.relighting?.phase).toBe('row');
     expect(v.relight()).toBe('busy');
     let t = 0;
@@ -185,6 +204,7 @@ describe('the boat', () => {
     }
     expect(t).toBeGreaterThanOrEqual(ROW + CLIMB + CATCH - 0.2);
     expect(lit!.id).toBe('beacon');
+    expect(rules.gold).toBe(1100);
     expect(lit!.light.reach).toBe(BEACON_REACH);
     expect(v.offersRelight()).toBe(false);
     expect(v.relight()).toBe('done');

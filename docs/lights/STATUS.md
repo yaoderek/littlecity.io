@@ -102,3 +102,23 @@ words at night.
 - Interface and hands: at most two small ink hands, none before morning or on the map; a glide into and out of the mini-games; special pieces at the end of Build with prices under them; The town asks as one small card; a goal line that keeps up; nothing of the tray on the map; the phone layout. Open: the axe is still a dark block; fishing on seed 7 looks down a channel; hands do not hide during the flag ceremony.
 
 Gate 1 still waits on Derek. The preview on `:5198` stopped at its two-hour limit.
+
+**Gate 1 passed (2026-12-09, about 19:45).** Derek: "it looks reasonably good. I think it's fine." His notes: the mini-games are poor but can be cleaned up by later agents; he does not like the map ("enclosed border ... doesn't feel like a video game, it feels like some weird thing I'm looking at"); the change between the 3D view and the map should take the same time every time (hysteresis and a fixed duration, not tied to scroll speed). And: keep the swarm going continuously, do not stop at gates.
+
+So from here gates are pings, not stops: the next stage starts as soon as the one before is joined, and Derek's notes are folded in as they come.
+
+## Stage 2 — Chapter 3: Into the mist (started 2026-12-09, about 19:50)
+
+| Owner | Branch | State |
+|---|---|---|
+| Rules | `lights/2-rules` | building (first cut awaited by the other two) |
+| Voyage | `lights/2-voyage` | building: finds in the world, the boat, the helm, seeing, relighting |
+| Finds | `lights/2-finds` | building: wrecks, ruins, beacons as drawn and tapped; map marks; a find's card |
+| Map rework | `lights/1-map` | building: a game's world map with no frame; a timed transition with hysteresis |
+
+Parked for a later pass: the mini-games' quality (felling's axe and views, fishing), sound heard by nobody, the first-click audio freeze, a house's 35 ms frame.
+
+- Stage 2 rules done on `lights/2-rules` (978a0fd3): boat repair 20 blocks, beacon 900 gold, Lighthouse 450; a lost light sleeps its land and wakes it whole; chapter 3 paces at beacon relit 14–24 min of play. Voyage and Finds told to merge it.
+- Stage 3 contract written (chapter 4: survivor town and its trader's deals, raiders only while playing, no rebuilding by itself, Mend paid, Cannon, powers bought). Stage 3's Rules owner started early on `lights/3-rules`; Towns, Defence and Interface start when Stage 2 joins.
+- Discovery round A: one explorer playing chapters 1 and 2, writing `docs/lights/discovery-a.md`.
+- Map rework merged (2f11088d): frameless map under the same mist, 0.6 s change with a two-notch band; pins for finds wait for the join. Stage 3 rules done on `lights/3-rules` (da666ebe); Defence owner started on `lights/3-defence`.

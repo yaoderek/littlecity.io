@@ -1,5 +1,42 @@
 # Look — running note
 
+## The far-zoom map reworked (branch `lights/1-map`, 2026-12-09)
+
+Derek: "I don't like that it's enclosed border, it doesn't feel like a video game" and "the transition ...
+varies on speed". Pictures in `.context/map/` (before/, after/, grown/ a grown world under the stand-in
+mist, free-before/ free-after/); `look.mjs` there is the one short look (map, strip, fps, phone, finds).
+
+Done:
+- The map is the world from straight above, edge to edge: no border, rose, scale bar or parchment margin
+  (the rose and `roseAt` are gone; the HUD compass stays). `worldmap.ts` paints the land whole in the
+  game's palette (terraces a step toward `grassHigh`, contour lines at each step, sand, rock, the sea pale
+  at the coast and deeper out, rivers, treetops, a pitched roof a building column, paths, fields), 6 px a
+  column, 24 rows a frame (about 2 ms), and only when the shape changes (`coverOf(shape.kinds, floors)`).
+  `worldmap-pass.ts` lays the 3D view's own mist over it (the same field and its spreading front, grey,
+  mottle, lamplight rim and broken edge line, seen land faint in graphite; past the edge, mist), graded
+  with the page's uniforms (shared objects). Marks in screen pixels: home a house, each great light a lit
+  lamp, each find a pin once seen (`MistMask.finds`, new), the goal a faint star (warm by night).
+- The change is timed (`sea/plan.ts`: `stepMap`, `snapMap`, `MAP_SECONDS` 0.6, `MAP_BAND` 1.25): the map
+  comes in below `mapEnter` = flatStart / 1.25 (1440x900: zoom 0.427, about 180 columns across) and goes
+  out above `mapLeave` = flatStart (0.533, 144 columns: the interface's own line for stepping back).
+  Under way it ignores the zoom; the turn (pitch to 90, north up) leads the cross-fade as before. A cut
+  (`setCamera`) snaps it; glides and pinches use the new `view.nav.put` (not a cut). `view.nav.map()`
+  tells its state; `view.nav.hold(x, y)` keeps the ground under the pointer through a change a zoom
+  started. `src/ui/nav.ts`: scrolls during a change are queued and applied when it ends; M aims at
+  `mapZoom` (enter × 0.5) or back to where the view was, and runs the same change; `charting` is true
+  while the map shows or is coming or going.
+- Tests: `sea/plan.test.ts` (band, fixed time slow or fast, no restart mid-way, jitter at either line,
+  frame rate), `worldmap.test.ts`. nav-check 42 of 42 (new: same time fast/slow wheel 0.58 s / 0.59 s, no
+  flutter under a jittering wheel); fly-check no failures (now asserts landing on the map from the map).
+- Numbers: 60 fps on the map (16.7 ms median, 18.1 p95, one draw call); Free build 79 pictures
+  (everything*, grown-town-1*, grown-harbour*) identical byte for byte.
+
+Next / not happy with:
+- The Engine should pass the finds in `setMist` (`finds: [{ x, z }]`, src/app/main.ts); until then no pins.
+- Coasts follow the world's square columns (bilinear, so diagonals are cut straight, but long stairs show).
+- One-column houses are small squares at the widest zoom; towns' banners, ships, nations' colours: later.
+- Repainting after every placed block costs ~2 ms a frame for a second; could wait until the map is near.
+
 ## Art director's fix pass on Stage 0 (branch `lights/0-look-fix`, 2026-12-09)
 
 Pictures: `.context/look-fix/` (fix1-world-edge, fix1-fly-edge, fix2-spread-day/-night, fix3-12-map,

@@ -10,14 +10,15 @@
 //   - shows the bubbles (paper bubbles in ink, like the hand buttons): "Repair the boat" with its price
 //     over the wreck in chapter 3; a ship's wheel over the mended boat (take the helm); "Relight" with its
 //     price over her when she lies off a dead beacon. None at map zoom, while a job runs or flying;
-//   - rings a ship's bell and shows the find's name over it when a find is first seen (the rules' `found`
-//     event; at the helm, the frame's caption says it). The Finds owner's card and map mark come from
-//     the same event;
-//   - hands the shell each relit beacon's light as its lamp catches (`lit`).
+//   - at the helm, holds up the name of each find as it is first seen (the frame's caption; out of the helm
+//     the Finds owner rings the bell and writes "Found!" over it, from the rules' same `found` event);
+//   - keeps the boat's lamp on the light field where she lies (`setBoat`: what she is beside shows in
+//     colour; the shell leaves it out of what may be built);
+//   - gives the finds' card where she lies (`boat()`) and "Sail there" (`sail(find)`: the helm, her course
+//     set toward it; she steers herself until the player steers).
 
-import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ } from '@/core/grid';
+import { keyX, keyY, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
-import type { Light } from '@/empire/light';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmJob } from '@/empire/jobs/helm';
@@ -25,9 +26,6 @@ import type { Job } from '@/empire/jobs/types';
 import { createVoyage, type Voyage } from '@/empire/voyage/voyage';
 import type { SeaWind } from '@/empire/voyage/sailing';
 import { t } from '@/i18n';
-import { holdAudio, releaseAudio } from '@/life/sound/context';
-import { strike } from '@/life/sound/synth';
-import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
@@ -36,9 +34,6 @@ import { drawnBoat } from './boat.system';
 import { useSea, type SeaShow, type WreckPose } from './show';
 import './sea.css';
 
-/** The pocket of colour round the boat in the mist, columns: lying, and sailed. */
-const POCKET = 4.5;
-const POCKET_HELM = 6.5;
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
 const MAP_ZOOM = 0.5;
 
@@ -58,8 +53,8 @@ export interface SeaHost {
   wreck: WreckPose | null;
   world(): World;
   wind(x: number, z: number): SeaWind;
-  /** A relit beacon's lamp caught: add its light to the field. */
-  addLight(light: Light): void;
+  /** The boat's lamp on the light field (null: none, while she is wrecked). */
+  setBoat(at: { x: number; z: number } | null): void;
   /** The boat moved: save the empire soon. */
   keep(): void;
   /** One short line to the player (the interface's toast). */
@@ -74,6 +69,10 @@ export interface Sea {
   frame(dt: number): void;
   /** Takes the helm (as the wheel bubble does). */
   takeHelm(): boolean;
+  /** Where she lies (world columns), or null while she is wrecked: the finds' card. */
+  boat(): { x: number; z: number } | null;
+  /** "Sail there": the helm, her course set toward the find. */
+  sail(find: Find): boolean;
   dispose(): void;
 }
 
@@ -134,27 +133,6 @@ export function startSea(host: SeaHost): Sea {
     touch,
   };
   const takeHelm = (): boolean => host.jobs.frame.start('helm', helmTarget);
-
-  // ── the bell ──
-  let ac: AudioContext | null = null;
-  let out: GainNode | null = null;
-  const bell = (): void => {
-    if (!soundOn() || typeof AudioContext === 'undefined') return;
-    try {
-      if (!ac) {
-        ac = holdAudio();
-        out = ac.createGain();
-        out.gain.value = 0.5 * readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT);
-        out.connect(ac.destination);
-      }
-      if (ac.state === 'suspended') void ac.resume();
-      // A ship's bell: two strokes.
-      strike(ac, out!, 830, 'bell', 0.5);
-      strike(ac, out!, 830, 'bell', 0.42, ac.currentTime + 0.42);
-    } catch {
-      // No sound here: the name still shows.
-    }
-  };
 
   // ── the layer: bubbles and names ──
   const layer = document.createElement('div');
@@ -227,27 +205,12 @@ export function startSea(host: SeaHost): Sea {
     }
     b.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
-  // Names of finds as they come out of the mist.
-  const names: { el: HTMLElement; x: number; y: number; z: number; left: number }[] = [];
-  const groundAt = (x: number, z: number): number => {
-    const cx = Math.floor(x), cz = Math.floor(z);
-    return inColumnBounds(cx, cz) ? (host.height[columnIndex(cx, cz)] ?? 0) * CELL_H : 0;
-  };
+  // At the helm the frame's caption holds up each find's name as it comes out of the mist.
   const offFound = empire.on('found', (f) => {
-    bell();
-    const name = findName(f);
-    if (host.jobs.frame.active === 'helm') helm.announce(name);
-    const el = document.createElement('div');
-    el.className = 'lc-sea-name';
-    el.dataset.ui = 'sea-name';
-    el.textContent = name;
-    layer.appendChild(el);
-    names.push({ el, x: f.x + 0.5, y: Math.max(groundAt(f.x + 0.5, f.z + 0.5), 0.5 * CELL_H) + 1.2, z: f.z + 0.5, left: 4 });
+    if (host.jobs.frame.active === 'helm') helm.announce(findName(f));
   });
-  const offLit = voyage.on('lit', (p) => {
-    host.addLight(p.light);
-    keepNow();
-  });
+  const offLit = voyage.on('lit', () => keepNow());
+  const offRefused = voyage.on('refused', () => host.tell(t('Relighting the beacon takes {gold} gold', { gold: empire.beaconPrice })));
 
   // ── saving ──
   let savedAt = { x: voyage.boat.x, z: voyage.boat.z, h: voyage.boat.heading };
@@ -257,7 +220,6 @@ export function startSea(host: SeaHost): Sea {
     host.keep();
   };
   let since = 0;
-  let pocket = 0;
   const offMoored = voyage.on('moored', () => keepNow());
   const offJob = host.jobs.frame.onChange((a) => {
     if (a === null) keepNow();
@@ -288,45 +250,31 @@ export function startSea(host: SeaHost): Sea {
       fill(repairB, t('Repair the boat · {n} blocks', { n: empire.boat.cost }));
       place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3);
       const top = drawnBoat(view.stage);
-      // The mist peels back round her (a pocket of colour in the view; the light is not changed). It opens
-      // a little wider while she is sailed.
-      pocket += ((voyage.repaired && top ? (voyage.helm ? POCKET_HELM : POCKET) : 0) - pocket) * Math.min(1, dt * 1.5);
-      if (top && pocket > 0.05) view.setMistPocket?.({ x: top.x, z: top.z, r: pocket });
-      else if (pocket <= 0.05) view.setMistPocket?.(null);
       fill(wheelB, null);
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching;
       const relight = voyage.offersRelight();
       place(wheelB, top, !away && lying && !relight);
       fill(relightB, t('Relight · {gold} gold', { gold: empire.beaconPrice }));
       place(relightB, top, !away && lying && relight);
-      // The names drift up and go.
-      for (let i = names.length - 1; i >= 0; i--) {
-        const n = names[i]!;
-        n.left -= dt;
-        if (n.left <= 0) {
-          n.el.remove();
-          names.splice(i, 1);
-          continue;
-        }
-        const [x, y] = view.worldToScreen([n.x, n.y, n.z]);
-        n.el.hidden = away;
-        n.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-      }
+      // The boat's lamp where she lies.
+      host.setBoat(voyage.repaired ? { x: b.x, z: b.z } : null);
+    },
+    boat: () => (voyage.repaired ? { x: voyage.boat.x, z: voyage.boat.z } : null),
+    sail(find) {
+      if (!voyage.repaired) return false;
+      if (host.jobs.frame.active !== 'helm' && !takeHelm()) return false;
+      voyage.setCourse({ id: find.id, x: find.x, z: find.z });
+      return true;
     },
     dispose() {
       offFound();
       offLit();
+      offRefused();
       offMoored();
       offJob();
       if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       useSea(view.stage, null);
-      view.setMistPocket?.(null);
       layer.remove();
-      if (ac) {
-        out?.disconnect();
-        releaseAudio();
-        ac = null;
-      }
     },
   };
 }

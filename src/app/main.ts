@@ -358,7 +358,7 @@ function syncJobs(): void {
     wreck: layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
     world: () => game.world,
     wind: (x, z) => signals.wind(x, z),
-    addLight: (l) => run.addGreat(l),
+    setBoat: (at) => run.setBoat(at),
     keep: () => run.keep(),
     tell: (line) => toast.toast(line),
     hidden: () => hud.hidden === true,
@@ -544,8 +544,13 @@ function findsSource(boot: LightsBoot, run: LightsRun): FindsSource {
     list: findsFromPlan(boot.plan),
     mist(x, z) {
       const f = run.field;
-      return x >= 0 && z >= 0 && x < f.size && z < f.size ? (f.bytes[x + z * f.size] ?? 0) : 0;
+      const b = x >= 0 && z >= 0 && x < f.size && z < f.size ? (f.bytes[x + z * f.size] ?? 0) : 0;
+      // Voyage (Stage 2, marked): the boat's lamp shows things in colour but makes nothing workable.
+      return b === 2 && !run.landClear(x, z) ? 1 : b;
     },
+    // Voyage (Stage 2, marked): where the boat lies, and "Sail there".
+    boat: () => sea?.boat() ?? null,
+    sail: (f) => void sea?.sail(f),
   };
 }
 
@@ -920,7 +925,7 @@ function frame(now: number): void {
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [] });
+    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [] });
   }
   if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;

@@ -8,17 +8,14 @@
 //   under way  her bow lifts with her way, she heels to leeward with the wind on her sail and leans out of a
 //              turn; rings of wake spread behind her stern and off her bow
 //   helmsman   a settler sits at the tiller while she is sailed, comes in or lies off a beacon
-//   relighting a settler rows ashore in the dinghy, walks up to the lamp, and the flame catches there (a
-//              tall flare that settles: the Finds owner's relit beacon burns on); then walks back and rows
-//              back aboard
+//   relighting a settler rows ashore in the dinghy and walks up to the lamp; it catches (the Finds owner's
+//              beacon draws its fire from the rules' relit); then walks back down and rows back aboard
 //
 // Caps: one boat; wake rings one every WAKE columns (twice as far apart on a phone, none at the rough levels).
 
 import { SEA_Y } from '@/core/grid';
-import { hash } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { swellAt, wakeRing } from '@/life/boats/afloat';
-import { flameMesh } from '@/life/mischief/meshes';
 import { mulInto, fly, place } from '@/life/motion/pose';
 import type { ShapePlan } from '@/resolve/plan';
 import { HELM } from '@/empire/voyage/sailing';
@@ -46,7 +43,6 @@ interface State {
   sail: InstanceHandle | null;
   furl: InstanceHandle | null;
   dinghy: InstanceHandle | null;
-  flame: InstanceHandle[];
   helmsman: Walker | null;
   rower: Walker | null;
   /** The sail as drawn: 0 furled … 1 full. */
@@ -62,7 +58,7 @@ interface State {
   turnRate: number;
   speedWas: number;
   /** The rower's errand: the relight going on, then the way back. */
-  errand: { r: Relighting; back: number | null; flare: number } | null;
+  errand: { r: Relighting; back: number | null } | null;
   /** Where she is drawn (for the bubbles over her). */
   drawn: { x: number; y: number; z: number } | null;
   m: number[];
@@ -89,11 +85,9 @@ function ensure(st: State): void {
 
 function release(st: State): void {
   for (const h of [st.hull, st.sail, st.furl, st.dinghy]) h?.release();
-  for (const f of st.flame) f.release();
   st.helmsman?.release();
   st.rower?.release();
   st.hull = st.sail = st.furl = st.dinghy = null;
-  st.flame = [];
   st.helmsman = st.rower = null;
   st.errand = null;
   st.drawn = null;
@@ -116,7 +110,7 @@ function stepErrand(st: State, dt: number, seconds: number): void {
   const show = st.show!;
   const v = show.voyage;
   const now = v.relighting;
-  if (now && (!st.errand || st.errand.r.id !== now.id)) st.errand = { r: { ...now }, back: null, flare: 0 };
+  if (now && (!st.errand || st.errand.r.id !== now.id)) st.errand = { r: { ...now }, back: null };
   const e = st.errand;
   if (!e) return;
   if (now) e.r = { ...now };
@@ -156,13 +150,11 @@ function stepErrand(st: State, dt: number, seconds: number): void {
       if (r.phase === 'catch') {
         rower.still = 'stand';
         rower.face(r.lamp.x, r.lamp.z);
-        e.flare = Math.min(1, r.t / 1.6);
       }
       rower.update(dt);
     }
   } else {
     e.back += dt;
-    e.flare = Math.max(0, 1 - e.back / 2.5) * 0.6 + 0.4 * Math.max(0, 1 - e.back / 6);
     if (e.back < BACK_WALK) {
       beached();
       if (e.back - dt <= 0) {
@@ -175,23 +167,11 @@ function stepErrand(st: State, dt: number, seconds: number): void {
       st.dinghy = null;
       rower.release();
       st.rower = null;
-      for (const f of st.flame) f.release();
-      st.flame = [];
       st.errand = null;
       return;
     }
     rower.update(dt);
   }
-  // The flame at the lamp: a tall flare as it catches, settling (the beacon's own drawing burns on).
-  if (e.flare > 0.01) {
-    while (st.flame.length < 3) st.flame.push(st.stage.spawnMesh(flameMesh(st.flame.length), HIDDEN));
-    const gy = groundY(st.shape, r.lamp.x, r.lamp.z);
-    const draw = Math.floor(seconds * 6);
-    st.flame.forEach((f, k) => {
-      const tall = (0.5 + 1.1 * e.flare) * (0.85 + 0.3 * ((hash(draw, k) >>> 0) / 4294967296));
-      f.setMatrix(place(r.lamp.x, gy + 1.9, r.lamp.z, (k * Math.PI) / 3 + draw * 0.4, 0.6 * (0.6 + e.flare * 0.6), tall, 0.6 * (0.6 + e.flare * 0.6), st.m2));
-    });
-  } else for (const f of st.flame) f.setMatrix(HIDDEN);
 }
 
 function draw(st: State, dt: number, seconds: number, wind: { dirX: number; dirZ: number; strength: number }): void {
@@ -282,7 +262,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, furl: null, dinghy: null, flame: [], helmsman: null, rower: null,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, furl: null, dinghy: null, helmsman: null, rower: null,
       set: 0, was: null, launch: null, wake: 0, bowWake: 0, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
