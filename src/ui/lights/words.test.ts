@@ -61,6 +61,7 @@ describe('the tray', () => {
     expect(onTray('stall', [{ piece: 'stall' }])).toBe(true);
     expect(onTray('torch', [])).toBe(false);
     expect(onTray('hand', [])).toBe(false);
+    expect(onTray('hand', [], 4)).toBe(true);
   });
   test('the face', () => {
     expect([faceOf(80), faceOf(50), faceOf(20)]).toEqual(['glad', 'plain', 'sad']);
@@ -118,5 +119,17 @@ describe('Round A (Shore): the first night says what to do; mend 13', () => {
     expect(chapterPlayable(3, { finds: true })).toBe(true);
     expect(chapterPlayable(4, { finds: true })).toBe(false);
     expect(chapterPlayable(4, { finds: true, ready: 4 })).toBe(true);
+  });
+});
+
+describe("Stage 3: chapter 4's goal", () => {
+  const facts = (done: number) => ({ chapter: 4, goal: { line: 'Trade with a survivor town, and see off a raid or mend after it', done, of: 2 }, people: 30, producers: () => [] });
+  test('the rules\' line until the trade is made, then what is left', async () => {
+    const { chapterFourParts } = await import('./words');
+    expect(goalWords(facts(0))).toBe('Trade with a survivor town, and see off a raid or mend after it');
+    expect(goalWords(facts(1))).toBe('See off a raid, or mend after it');
+    expect(chapterFourParts(0).map((p) => p.done)).toEqual([false, false]);
+    expect(chapterFourParts(1).map((p) => p.done)).toEqual([true, false]);
+    expect(chapterFourParts(2).map((p) => p.line)).toEqual(['Trade with a survivor town', 'See off a raid, or mend after it']);
   });
 });

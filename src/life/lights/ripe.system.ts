@@ -26,14 +26,11 @@ import { inColumnBounds, key as keyOf, keyX, keyY, keyZ, type CellKey } from '@/
 import { hash } from '@/core/rand';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
-import { compose, rotationZ, translation } from '@/core/mat4';
-import { CARD, cardMesh, glintMesh, type CardPicture } from '@/parts/lights/art';
-import { rimMesh, seedsMesh } from '@/parts/lights/work';
+import { cardMesh, glintMesh, type CardPicture } from '@/parts/lights/art';
+import { popMesh } from '@/parts/lights/work';
 import type { PoseName } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
-import { fxOf } from '../fx/fx';
 import { arc } from '../motion/ease';
-import { place } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import type { Person } from '../people/crowd';
 import type { Load } from '../people/errand';
@@ -59,8 +56,10 @@ export const GROWN: Partial<Record<ProducerKind, { pic: CardPicture; load: Load;
 const PLAIN = { pic: 'coins' as CardPicture, load: 'sack' as Load, tool: null, pose: 'tend' as PoseName, hands: 1 };
 const grown = (kind: ProducerKind): NonNullable<(typeof GROWN)[ProducerKind]> => GROWN[kind] ?? PLAIN;
 
-/** How big a bubble is drawn at each size (plain, plump, heavy, bursting), against the plain one: a little, the gold rim and the seeds tell the size. */
-export const SIZE_SCALE = [1, 1.12, 1.25, 1.38] as const;
+/** Every bubble is drawn the same size whatever it holds (Derek: "I don't know why the bubbles are different sizes"): what it is worth still grows as it waits (the rules). */
+export const SIZE_SCALE = [1, 1, 1, 1] as const;
+/** Seconds a bubble's pop plays (its outline bursting into dashes). */
+export const POP = 0.3;
 /** Seconds a bubble takes to grow to its next size. */
 export const SWELL = 1;
 
@@ -115,6 +114,8 @@ interface State {
   sizes: Map<string, { size: 0 | 1 | 2 | 3; scale: number }>;
   /** Bubbles gathered by themselves and popped (tests). */
   popped: number;
+  /** Pops playing: where a bubble hung, and how long ago it burst. */
+  pops: { x: number; y: number; z: number; age: number }[];
   /** Gatherings paid (tests). */
   paid: number;
   firsts: number;
@@ -295,7 +296,7 @@ export function tapRipe(stage: LifeStage, key: string): boolean {
   const r = st.list.find((q) => q.key === key);
   if (!r) return false;
   const b = bubbleAt(st.shape, r);
-  fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.4 + t, 0.4 + t, 0.4 + t, out), { smooth: true });
+  st.pops.push({ x: b.x, y: b.y, z: b.z, age: 0 });
   const g = e.gather(key, 'tap');
   if (!g) return false;
   st.list = st.list.filter((q) => q.key !== key);
@@ -321,7 +322,7 @@ function step(st: State, dt: number): void {
     for (const r of was) {
       if (st.list.some((q) => q.key === r.key) || busy.has(r.key)) continue;
       const b = bubbleAt(st.shape, r);
-      fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.4 + t, 0.4 + t, 0.4 + t, out), { smooth: true });
+      st.pops.push({ x: b.x, y: b.y, z: b.z, age: 0 });
       st.popped++;
     }
   }
@@ -390,15 +391,10 @@ function draw(st: State, seconds: number, dt: number): void {
     const bob = cheap ? 0 : Math.sin((onTwos(seconds) + (hash(0, r.key, 'bob') % 10) * 0.1) * 2.4) * 0.05 * k0;
     const wait = queued.has(r.key);
     const pic: CardPicture = wait ? 'hourglass' : grown(r.kind).pic;
-    const golden = r.golden && !wait;
+    // One bubble, one look (Derek: "I don't know why it's a yellow bubble and a white bubble"): never gold.
+    const golden = false;
     const m = facingCamera(p.x, p.y + bob - 0.25 * k0, p.z, k * 1.3, M);
     st.pool.draw(`card:${pic}:${golden}`, (): MeshData => cardMesh(pic, golden), m);
-    // Heavy: a gold rim round it; bursting: gold seeds about it too, turning slowly (posed on twos).
-    if (size >= 2 && !wait) st.pool.draw('rim', rimMesh, m);
-    if (size >= 3 && !wait) {
-      const turn = cheap ? 0 : onTwos(seconds, hash(0, r.key, 'seeds') % 100 / 100) * 0.5;
-      st.pool.draw('seeds', seedsMesh, compose(m, translation(0, CARD.cy, 0), rotationZ(turn), translation(0, -CARD.cy, 0)));
-    }
     if (!wait) st.drawnAt.set(r.key, { x: p.x, y: p.y + 0.05 * k, z: p.z, r: 0.3 * k });
     if (golden && !cheap) {
       const g = ((onTwos(seconds) + (hash(0, r.key) % 7) * 0.2) % 1.1) / 0.3;
@@ -406,6 +402,16 @@ function draw(st: State, seconds: number, dt: number): void {
     }
   }
   for (const key of st.sizes.keys()) if (!seen.has(key)) st.sizes.delete(key);
+  // A bubble's pop: its outline breaks into dashes flying out, three poses over POP seconds.
+  let kept = 0;
+  for (const q of st.pops) {
+    q.age += dt;
+    if (q.age >= POP) continue;
+    st.pops[kept++] = q;
+    const pose = q.age < POP * 0.28 ? 0 : q.age < POP * 0.66 ? 1 : 2;
+    st.pool.draw(`pop:${pose}`, (): MeshData => popMesh(pose), facingCamera(q.x, q.y - 0.25 * k0, q.z, k0 * 1.3, M));
+  }
+  st.pops.length = kept;
   st.pool.end();
 }
 
@@ -427,7 +433,7 @@ export default defineSystem<State>({
   id: 'lights.ripe',
   order: 42,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, shape: null, list: [], waiting: [], playing: new Map(), pool: new MeshPool(ctx.stage), chain: { id: 'lights-gather', sync() {}, offer: () => null, keeps: () => true }, untap: () => {}, again: 0, drawnAt: new Map(), sizes: new Map(), popped: 0, paid: 0, firsts: 0 };
+    const st: State = { stage: ctx.stage, empire: null, shape: null, list: [], waiting: [], playing: new Map(), pool: new MeshPool(ctx.stage), chain: { id: 'lights-gather', sync() {}, offer: () => null, keeps: () => true }, untap: () => {}, again: 0, drawnAt: new Map(), sizes: new Map(), popped: 0, pops: [], paid: 0, firsts: 0 };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     states.set(ctx.stage, st);
     return st;

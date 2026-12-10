@@ -85,27 +85,16 @@ describe('ripe bubbles and gathering', () => {
 });
 
 describe('swelling bubbles (Round A)', () => {
-  test('four sizes, each bigger; a size change swells over a second, never a jump', () => {
-    expect(SIZE_SCALE[1]).toBeGreaterThan(SIZE_SCALE[0]);
-    expect(SIZE_SCALE[2]).toBeGreaterThan(SIZE_SCALE[1]);
-    expect(SIZE_SCALE[3]).toBeGreaterThan(SIZE_SCALE[2]);
-    const r = { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard' as const, golden: false, size: 0 as 0 | 1 | 2 | 3 };
+  test('one bubble, one size, whatever it holds', () => {
+    expect(new Set(SIZE_SCALE).size).toBe(1);
+    const r = { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard' as const, golden: true, size: 0 as 0 | 1 | 2 | 3 };
     const e = fakeEmpire({ ripe: [r] });
     const { step, on } = run(e);
     step(0.6);
-    expect(on().scales['orchard@2']).toBeCloseTo(SIZE_SCALE[0]);
-    e.list.ripe = [{ ...r, size: 2 }];
-    let last = on().scales['orchard@2']!;
-    let biggestJump = 0;
-    for (let i = 0; i < 60; i++) {
-      step(0.05);
-      const now = on().scales['orchard@2']!;
-      biggestJump = Math.max(biggestJump, now - last);
-      last = now;
-    }
-    expect(last).toBeCloseTo(SIZE_SCALE[2]);
-    // At most a twentieth of a second's swelling each frame.
-    expect(biggestJump).toBeLessThanOrEqual((SIZE_SCALE[1] - SIZE_SCALE[0]) * 0.06);
+    const first = on().scales['orchard@2']!;
+    e.list.ripe = [{ ...r, size: 3 }];
+    for (let i = 0; i < 40; i++) step(0.05);
+    expect(on().scales['orchard@2']).toBeCloseTo(first);
   });
 
   test('a bubble without a size (a fake from before Round A) is plain', () => {

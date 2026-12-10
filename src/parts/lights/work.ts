@@ -154,6 +154,38 @@ export function seedsMesh(): MeshData {
   });
 }
 
+/**
+ * A bubble's pop (Derek: "it's just a bubble": not a puff of smoke): the bubble's outline breaking into eight
+ * short ink dashes flying out from where it hung, with three small drops of its white. Three poses on twos:
+ * just burst, flying, nearly gone. Centred like the card (its tail's tip at the origin), both faces.
+ */
+export function popMesh(pose: 0 | 1 | 2): MeshData {
+  return cached(`bubble-pop:${pose}`, () => {
+    const b = new MeshBuilder({ ink: 'lights-pop' });
+    const { rx, ry, cy } = CARD;
+    const out = [1.02, 1.3, 1.55][pose]!, len = [0.07, 0.085, 0.04][pose]!, thick = [0.014, 0.011, 0.007][pose]!;
+    b.setPattern(PATTERN.none).setInk('pop').setColor(PALETTE.ink);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.39;
+      const c = Math.cos(a), sn = Math.sin(a);
+      const r0x = rx * out, r0y = ry * out;
+      const p0: P2 = [c * r0x, cy + sn * r0y];
+      const p1: P2 = [c * (r0x + len), cy + sn * (r0y + len)];
+      for (const z of [0.003, -0.003]) stroke(b, [p0, p1], thick, z);
+    }
+    if (pose < 2) {
+      const dr = [0.022, 0.014][pose]!;
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 1.2;
+        const d = [0.55, 1.15][pose]!;
+        const x = Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d - (pose ? 0.03 : 0);
+        for (const z of [0.002, -0.002]) flat(b, `drop${i}${z}`, PALETTE.white, ell(x, y, dr, dr * 1.25, 10), z);
+      }
+    }
+    return b.build();
+  });
+}
+
 /** Logs stacked by the fire: `n` (1–6) lengths of trunk lying along X, a bottom row of three, then two, then one. */
 export function logPileMesh(n: number): MeshData {
   const k = Math.max(1, Math.min(6, Math.round(n)));

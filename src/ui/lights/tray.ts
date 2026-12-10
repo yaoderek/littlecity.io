@@ -19,9 +19,9 @@ import { t } from '@/i18n';
 import { el } from '../dom';
 import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
-import type { Empire, SpecialPiece } from './api';
+import type { Empire, Power, SpecialPiece } from './api';
 import { COIN } from './count';
-import { goldText, onTray, SPECIAL } from './words';
+import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
 import './lights.css';
 
 export interface LightsTray extends TrayOptions {
@@ -50,7 +50,17 @@ export interface LightsTray extends TrayOptions {
   debug(): { blocks: string; prices: Record<string, string>; tag: boolean };
 }
 
-export function createLightsTray(empire: () => Empire, opts: { bought?(n: number, gold: number): void; opened?(): void } = {}): LightsTray {
+export function createLightsTray(
+  empire: () => Empire,
+  opts: {
+    bought?(n: number, gold: number): void;
+    opened?(): void;
+    /** Stage 3: a power was bought from the tray (a tap on it with none held). */
+    boughtPower?(power: Power, gold: number): void;
+    /** Stage 3: a power could not be bought: not enough gold (at the pointer). */
+    short?(x: number, y: number): void;
+  } = {},
+): LightsTray {
   let trayEl: HTMLElement | null = null;
   const countN = el('span', { class: 'lc-blocks-n', attrs: { 'data-ui': 'blocks' } });
   const count = el(
@@ -107,11 +117,30 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
     tag.replaceChildren(el('div', { class: 'lc-tag-name', text: t('Blocks') }), row(1), row(10));
   };
 
-  const offerOf = (id: ItemId): { price: number; held: number } | null => (SPECIAL.has(id) ? (empire().specials().find((s) => s.piece === id) ?? null) : null);
-  /** A special piece's button: its price in gold, or (one bought and not yet placed) how many are held. */
+  const powerOf = (id: ItemId): Power | null => POWER_OF_TOOL[id] ?? null;
+  const offerOf = (id: ItemId): { price: number; held: number } | null => {
+    if (SPECIAL.has(id)) return empire().specials().find((s) => s.piece === id) ?? null;
+    const power = powerOf(id);
+    return power ? (empire().powers().find((p) => p.power === power) ?? null) : null;
+  };
+  /**
+   * A special piece's button: its price in gold, or (one bought and not yet placed) how many are held. A
+   * power's (Stage 3): its price in the same place while none is held; held, its name again and the count as
+   * a small badge on its corner.
+   */
   const paintButton = (button: HTMLElement, id: ItemId): void => {
     const offer = offerOf(id);
     let pill = button.querySelector<HTMLElement>(':scope > .lc-price');
+    let badge = button.querySelector<HTMLElement>(':scope > .lc-held');
+    if (powerOf(id) && offer && offer.held > 0) {
+      button.classList.remove('lc-priced', 'lc-price-short');
+      pill?.remove();
+      if (!badge) button.append((badge = el('span', { class: 'lc-held', attrs: { 'data-ui': 'held' } })));
+      const n = String(offer.held);
+      if (badge.textContent !== n) badge.textContent = n;
+      return;
+    }
+    badge?.remove();
     if (offer === null) {
       button.classList.remove('lc-priced', 'lc-price-short');
       return void pill?.remove();
@@ -127,6 +156,8 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
   const firstSpecial = (): ItemId | null => EMPIRE_SPECIALS.find((id) => onTray(id, empire().specials())) ?? null;
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
+  /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;
@@ -140,9 +171,32 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
     side,
     tag,
     empirePieces: true,
-    shows: (id) => onTray(id, empire().specials()),
+    shows: (id) => onTray(id, empire().specials(), empire().chapter),
     decorate(button, id) {
       paintButton(button, id);
+      // Stage 3: a power with none held is bought by the tap that picks it up (then it is in hand); short of
+      // gold, its price shakes and nothing is picked up.
+      const power = powerOf(id);
+      if (power)
+        button.addEventListener(
+          'click',
+          (ev) => {
+            const offer = offerOf(id);
+            if (!offer || offer.held > 0) return;
+            const held = button.getAttribute('aria-pressed') === 'true';
+            if (!empire().buyPower(power)) {
+              ev.stopImmediatePropagation();
+              restart(button.querySelector(':scope > .lc-price'), 'lc-shake');
+              opts.short?.(ev.clientX, ev.clientY);
+              return;
+            }
+            opts.boughtPower?.(power, offer.price);
+            paintButton(button, id);
+            // Already in hand: it stays there (the tray's own click would put it down).
+            if (held) ev.stopImmediatePropagation();
+          },
+          { capture: true },
+        );
       if (id === firstSpecial()) button.classList.add('lc-group-after', 'lc-specials-start');
     },
     drawerLabel: (_id: DrawerId) => null,
@@ -150,7 +204,7 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
       trayEl = t0;
       t0.querySelector('.lc-tray-card')?.prepend(side);
       t0.append(tag);
-      specialsKey = JSON.stringify(empire().specials());
+      specialsKey = keyNow();
       api.paint();
     },
     paint() {
@@ -182,11 +236,11 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
       return !tag.hidden;
     },
     slots() {
-      const shows = (id: ItemId): boolean => onTray(id, empire().specials());
+      const shows = (id: ItemId): boolean => onTray(id, empire().specials(), empire().chapter);
       return Math.max(1, ...DRAWER_IDS.map((d) => drawerItems(d, true).filter((i) => shows(i.id)).length));
     },
     specialsChanged() {
-      const k = JSON.stringify(empire().specials());
+      const k = keyNow();
       if (k === specialsKey) return false;
       specialsKey = k;
       return true;

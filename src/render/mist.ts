@@ -223,6 +223,102 @@ export function mistField(size: number, bytes: Uint8Array): Uint8Array {
   return out;
 }
 
+/** Three passes of a box blur of radius `r` over a w × h field, in place (the edge column stands for past it). */
+function blurRect(f: Float32Array, w: number, h: number, r: number): void {
+  if (r <= 0) return;
+  const n = 2 * r + 1;
+  const most = Math.max(w, h);
+  const line = new Float32Array(most), tmp = new Float32Array(most);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let axis = 0; axis < 2; axis++) {
+      const len = axis === 0 ? w : h, lines = axis === 0 ? h : w, step = axis === 0 ? 1 : w;
+      for (let l = 0; l < lines; l++) {
+        const base = axis === 0 ? l * w : l;
+        for (let i = 0; i < len; i++) line[i] = f[base + i * step]!;
+        let acc = 0;
+        for (let i = -r; i <= r; i++) acc += line[i < 0 ? 0 : i >= len ? len - 1 : i]!;
+        for (let i = 0; i < len; i++) {
+          tmp[i] = acc / n;
+          const a = i + r + 1, d = i - r;
+          acc += line[a >= len ? len - 1 : a]! - line[d < 0 ? 0 : d]!;
+        }
+        for (let i = 0; i < len; i++) f[base + i * step] = tmp[i]!;
+      }
+    }
+  }
+}
+
+/** Columns past which the light's edge is held at its limit (edgeDistance's cap): a change reaches no further. */
+const EDGE_REACH = Math.ceil(127 / EDGE_SCALE + 1) + 1;
+/** How far a change of the mask reaches into the field (columns): the edge's cap, and the blurs' three passes. */
+const REACH = Math.max(EDGE_REACH, 3 * Math.max(GLOW_SOFT, SEEN_SOFT)) + 1;
+
+/**
+ * The field after a change of the mask, made again only round what changed (Towns, Stage 3: a house placed
+ * changes a few columns of a 256 world): the same bytes as `mistField(size, bytes)`. Reads the field and mask
+ * before; writes neither. (Stage 3 join: the field's r is now the light's edge, edgeDistance, and a its clear
+ * columns, as the trunk's mistField has them.)
+ */
+export function mistFieldPatch(size: number, bytes: Uint8Array, before: Uint8Array, field: Uint8Array): Uint8Array {
+  let x0 = size, z0 = size, x1 = -1, z1 = -1;
+  for (let i = 0; i < size * size; i++) {
+    if (bytes[i] === before[i]) continue;
+    const x = i % size, z = (i - x) / size;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const out = field.slice();
+  if (x1 < 0) return out;
+  // Worked in a window twice the reach round the change; written only within the reach, where it is exact.
+  const wx0 = Math.max(0, x0 - 2 * REACH), wz0 = Math.max(0, z0 - 2 * REACH), wx1 = Math.min(size - 1, x1 + 2 * REACH), wz1 = Math.min(size - 1, z1 + 2 * REACH);
+  const w = wx1 - wx0 + 1, h = wz1 - wz0 + 1;
+  const clearOf = new Uint8Array(w * h), glow = new Float32Array(w * h), seen = new Float32Array(w * h);
+  for (let z = 0; z < h; z++) {
+    for (let x = 0; x < w; x++) {
+      const gx = x + wx0, gz = z + wz0;
+      const b = bytes[gz * size + gx] ?? 0;
+      if (b >= 1) seen[z * w + x] = 1;
+      if (b >= 2 && edgeOpen(size, gx + 0.5, gz + 0.5) >= 0.5) {
+        clearOf[z * w + x] = 1;
+        glow[z * w + x] = 1;
+      }
+    }
+  }
+  blurRect(glow, w, h, GLOW_SOFT);
+  blurRect(seen, w, h, SEEN_SOFT);
+  const lim = 127 / EDGE_SCALE;
+  const rx0 = Math.max(0, x0 - REACH), rz0 = Math.max(0, z0 - REACH), rx1 = Math.min(size - 1, x1 + REACH), rz1 = Math.min(size - 1, z1 + REACH);
+  const R = Math.ceil(lim + 1);
+  for (let z = rz0; z <= rz1; z++) {
+    for (let x = rx0; x <= rx1; x++) {
+      const j = (z - wz0) * w + (x - wx0), i = z * size + x;
+      const open = edgeOpen(size, x + 0.5, z + 0.5);
+      const c = clearOf[j]!;
+      // The light's edge as edgeDistance has it: the distance to the nearest column of the other kind,
+      // capped (exact within the cap: the window holds every column that near).
+      let best = lim + 1;
+      for (let dz = -R; dz <= R; dz++) {
+        const zz = z + dz - wz0;
+        if (zz < 0 || zz >= h) continue;
+        for (let dx = -R; dx <= R; dx++) {
+          const xx = x + dx - wx0;
+          if (xx < 0 || xx >= w || clearOf[zz * w + xx] === c) continue;
+          const d = Math.hypot(dx, dz);
+          if (d < best) best = d;
+        }
+      }
+      const edge = Math.max(-lim, Math.min(lim, c ? -(best - 0.5) : best - 0.5));
+      out[i * 4] = Math.max(0, Math.min(255, Math.round(128 + edge * EDGE_SCALE)));
+      out[i * 4 + 1] = Math.round(Math.max(c, seen[j]! * open) * 255);
+      out[i * 4 + 2] = Math.round(Math.min(1, glow[j]! * 2) * open * 255);
+      out[i * 4 + 3] = c ? 255 : 0;
+    }
+  }
+  return out;
+}
+
 /** A light as the view is told of it (render/api.ts setMist): where it stands and whether it is great. */
 export interface MistLight {
   x: number;
