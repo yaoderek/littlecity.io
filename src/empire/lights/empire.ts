@@ -6,6 +6,7 @@
 
 import { key, keyX, keyZ, type CellKey, type EdgeKey } from '@/core/grid';
 import { rand } from '@/core/rand';
+import { COLLECTION } from '@/guide/collection';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
@@ -24,6 +25,7 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  PENCIL,
   BIG,
   TAUGHT,
   WORK_REACH,
@@ -385,6 +387,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let lastMask: LightMask | null = null;
   const findsById = new Map<string, Find>();
   let townList: Town[] = [];
+  /** The suggestion the town has pencilled on the ground, where, and since when (not saved). */
+  let pencilled: { entry: string; at: CellKey; since: number } | null = null;
   /** The first house's cell (where trade lands when there is no producer yet). */
   let firstHome: CellKey | null = null;
   let flags = 0;
@@ -763,14 +767,43 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const made = new Set(s.discovered);
     for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, s.mended), made)) {
       // Priced from what the player's own building cost (a thing of free ground pays the least).
-      const prize = prizeFor(madeCost(entry, shape, dressing, s.baseSeq ?? 0));
+      let prize = prizeFor(madeCost(entry, shape, dressing, s.baseSeq ?? 0));
+      let at = entryAt(entry, shape, dressing) ?? found[0]?.at ?? 0;
+      // Built inside the town's pencil within its time: the prize is half as much again (Round A, proposal 8).
+      const pen = pencilled;
+      if (pen && pen.entry === entry.id) {
+        const near = nearestHolding(entry.id, shape, pen.at) ?? at;
+        const d = Math.hypot(keyX(near) - keyX(pen.at), keyZ(near) - keyZ(pen.at));
+        if (s.played - pen.since <= PENCIL.within && d <= PENCIL.reach) {
+          prize = { blocks: Math.ceil(prize.blocks * PENCIL.bonus), gold: Math.ceil(prize.gold * PENCIL.bonus) };
+          at = near;
+        }
+        pencilled = null;
+      }
       s.discovered.push(entry.id);
       s.blocksIn += prize.blocks;
       s.gold += prize.gold;
-      const at = entryAt(entry, shape, dressing) ?? found[0]?.at ?? 0;
       emit('discovered', { entry: entry.id, at, gold: prize.gold, blocks: prize.blocks });
       emit('blocks', { at, n: prize.blocks, why: 'discovery' });
     }
+  }
+  /** The cell of the structure holding a role entry nearest `to` (null for an entry the dressing proves). */
+  function nearestHolding(entry: string, shape: ShapePlan, to: CellKey): CellKey | null {
+    const e = COLLECTION.find((x) => x.id === entry);
+    if (!e || !('role' in e.proof)) return null;
+    let best: CellKey | null = null;
+    let bd = Infinity;
+    for (const [id, r] of shape.roles) {
+      if (r.role !== e.proof.role) continue;
+      for (const c of shape.structures.get(id)?.cells ?? []) {
+        const d = (keyX(c) - keyX(to)) ** 2 + (keyZ(c) - keyZ(to)) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = c;
+        }
+      }
+    }
+    return best;
   }
   function writeOff(c: Cost): void {
     s.lost.blocks += c.blocks;
@@ -991,6 +1024,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     else r.owed = true;
     r.under = null;
     r.nextAt = s.played + RAID.every;
+    emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
     checkChapter();
     emit('changed', null);
     return { stolen, burnt, seenOff };
@@ -1358,6 +1392,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       s.fire.level++;
       emit('changed', null);
       return fireLight()!;
+    },
+    pencil(p) {
+      pencilled = p ? { entry: p.entry, at: p.at, since: s.played } : null;
     },
     setFire(x, z) {
       s.fire.x = x;

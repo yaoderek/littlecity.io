@@ -8,7 +8,7 @@ import { createEmpire, type EmpireEvents } from '../lights-api';
 import { findProducers } from './gold';
 import { countWants, wantsOf } from './happiness';
 import { play, played, town } from './testing';
-import { BIG, BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
+import { BIG, PENCIL, BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
@@ -248,5 +248,35 @@ describe('proposal 4: big days pay', () => {
     const before = e.people;
     play(e, BIG.wedding.lasts + 1, t);
     expect(e.people).toBeGreaterThanOrEqual(Math.min(e.homes, before + BIG.weddingPeople) - 4);
+  });
+});
+
+describe('pencil on the ground', () => {
+  const shopPrize = (pen: ((e: ReturnType<typeof createEmpire>) => void) | null, wait = 0) => {
+    const e = createEmpire(1, null, 0);
+    const empty = town(() => {});
+    e.see(empty.world, empty.shape, empty.dressing, null);
+    pen?.(e);
+    if (wait) play(e, wait);
+    const t = town((b) => entry('shop').build(b), entry('shop').seed);
+    let got: EmpireEvents['discovered'] | null = null;
+    e.on('discovered', (p) => p.entry === 'shop' && (got = p));
+    e.see(t.world, t.shape, t.dressing, null);
+    return got as EmpireEvents['discovered'] | null;
+  };
+
+  test('built inside the pencil within 300 s: the prize ×1.5, rounded up; too far, too late or cleared: as usual', () => {
+    const plain = shopPrize(null)!;
+    const pencilled = shopPrize((e) => e.pencil({ entry: 'shop', at: key(19, 1, 19) }))!;
+    expect(pencilled.blocks).toBe(Math.ceil(plain.blocks * PENCIL.bonus));
+    expect(pencilled.gold).toBe(Math.ceil(plain.gold * PENCIL.bonus));
+    expect(shopPrize((e) => e.pencil({ entry: 'shop', at: key(30, 1, 30) }))!.blocks).toBe(plain.blocks);
+    expect(shopPrize((e) => e.pencil({ entry: 'shop', at: key(19, 1, 19) }), PENCIL.within + 5)!.blocks).toBe(plain.blocks);
+    expect(
+      shopPrize((e) => {
+        e.pencil({ entry: 'shop', at: key(19, 1, 19) });
+        e.pencil(null);
+      })!.blocks,
+    ).toBe(plain.blocks);
   });
 });

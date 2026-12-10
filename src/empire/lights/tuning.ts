@@ -310,6 +310,9 @@ export const BIG = {
   supper: { from: 30, lasts: 60 },
 } as const;
 
+/** Pencil on the ground (Round A, proposal 8): the pencilled building made within 300 s of play, within 3 columns of the pencil: its prize ×1.5 (rounded up). */
+export const PENCIL = { within: 300, reach: 3, bonus: 1.5 } as const;
+
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
 export const AWAY_PER_TOWN_HALL = 2;
