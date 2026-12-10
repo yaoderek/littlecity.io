@@ -20,7 +20,7 @@ export interface Landing {
 
 /**
  * Where her route ends at the player's shore. A pier of the player's (a dock at the sea's level on lit water)
- * whose side she can reach from the open sea: she comes in along it and lies beside its head. Else the landing
+ * with water beside its head she can reach from the open sea: she lies there, her plank on its deck. Else the landing
  * beach: water touching the player's lit land nearest the fire, with room round it, her bow to the sand.
  */
 export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean, docks: ReadonlySet<number> = new Set()): Landing | null {
@@ -43,22 +43,24 @@ export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>,
   }
   const fire = plan.landing.fire;
   const free = (c: number): boolean => c >= 0 && c < size * size && height[c] === 0 && !atSea.has(c);
-  // A pier: a dock of the player's at the sea's level, lit, with water beside its head and open water along it.
+  // A pier: a dock of the player's at the sea's level, lit, with water beside its head she can reach.
   let pier: (Landing & { d: number }) | null = null;
   for (const c of docks) {
     const x = c % size, z = Math.floor(c / size);
     if (!landClear(x, z) || Math.hypot(x - fire.x, z - fire.z) > 40) continue;
-    // Its run: toward the next dock (the land end); the head has one dock neighbour.
+    // Its head: one neighbour toward the land (a dock or the shore).
     const along = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([ox, oz]) => docks.has(x + ox + (z + oz) * size) || height[x + ox + (z + oz) * size]! > 0);
     if (along.length !== 1) continue;
     const [lx, lz] = along[0]!;
-    for (const [sx, sz] of [[lz, lx], [-lz, -lx]] as const) {
+    // Beside the head (either side), else off its end; from the open sea she reaches.
+    for (const [sx, sz, end] of [[lz, lx, 0], [-lz, -lx, 0], [-lx, -lz, 1]] as const) {
       const w = x + sx + (z + sz) * size;
-      // Beside the head, and three columns out along the pier's side the open sea.
-      const a = x + sx - lx * 3 + (z + sz - lz * 3) * size;
-      if (!free(w) || !reach[a]) continue;
-      const d = Math.hypot(x - fire.x, z - fire.z);
-      if (!pier || d < pier.d) pier = { open: a, water: w, shore: { x: x + 0.5, y: CELL_H, z: z + 0.5 }, pier: true, d };
+      if (!free(w)) continue;
+      let open = reach[w] ? w : -1;
+      if (open < 0) for (const m of [w - 1, w + 1, w - size, w + size, w - size - 1, w - size + 1, w + size - 1, w + size + 1]) if (m >= 0 && m < size * size && reach[m]) open = m;
+      if (open < 0) continue;
+      const d = Math.hypot(x - fire.x, z - fire.z) + end * 2;
+      if (!pier || d < pier.d) pier = { open, water: w, shore: { x: x + 0.5, y: CELL_H, z: z + 0.5 }, pier: true, d };
     }
   }
   if (pier) return { open: pier.open, water: pier.water, shore: pier.shore, pier: true };

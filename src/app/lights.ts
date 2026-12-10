@@ -121,9 +121,9 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
       // Towns (Stage 3, marked): `&chapter=4` opens it with the boat repaired and the dead beacon relit.
       const beacon = boot.plan.finds.find((f) => f.kind === 'beacon');
       if (ch >= 4 && beacon) Object.assign(boot.state.empire as Record<string, unknown>, { boatRepaired: true, seen: ['beacon'], relit: [{ id: beacon.id, x: beacon.x, z: beacon.z }] });
-      // (And `&people=N`: settlers already landed, to staff what the look builds.)
-      const people = Number(params.get('people'));
-      if (people > 0) (boot.state.empire as Record<string, unknown>).people = Math.min(60, Math.floor(people));
+      // (The world's own pieces are free: the rules take what stands now as the world's when they first see
+      // it, as for a new empire. Without this the survivor towns' pieces were counted as the player's spending.)
+      (boot.state.empire as Record<string, unknown>).baseSeq = null;
     }
     return boot;
   }
