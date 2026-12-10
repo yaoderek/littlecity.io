@@ -42,7 +42,7 @@ import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { crowdOf } from '@/life/doors/table';
 import { applyCalendar } from '@/life/season';
-import { createSignals, type TownSignals } from '@/life/signals';
+import { createSignals, partPhases, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { createGovernor, deviceLevel, startLevel } from '@/render/quality';
@@ -246,6 +246,8 @@ if (boot) attachEmpire(view.stage, boot.empire);
 // In Empire the clock starts from the empire's calendar and nobody holds it (design 9.4).
 let signals: TownSignals = boot ? empireSignals(start.world.seed, { at: boot.empire.state.calendar, winter: boot.empire.region.bounty === 'snow' }) : createSignals(start.world.seed);
 if (!boot) applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
+// Empire on the one world, a new one: the boat comes in at dusk (design 4, chapter 1).
+if (lightsBoot?.fresh) signals.setPhase(partPhases().dusk.mid);
 let life: LifeRuntime = createLife(view.stage, signals);
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
@@ -659,9 +661,15 @@ function withEmpire(host: InterfaceHost): InterfaceHost {
   });
 }
 
+// Empire on one world: the light over the land, the gate on edits, the Empire's rules, the empire kept
+// (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
+const toldEarly: string[] = [];
+if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), () => Date.now());
+
 ui = createInterface(withEmpire({
   view,
   game,
+  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,
@@ -824,8 +832,7 @@ ui = createInterface(withEmpire({
     },
   },
 }));
-// Empire on one world: the light over the land, the gate on edits, the empire kept (src/app/lights.ts).
-if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => ui?.feedback.toast(line), () => Date.now());
+for (const line of toldEarly) ui.feedback.toast(line);
 // The sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
 // Made with the jobs (syncJobs): the helm is one of them, and fishing from the deck another.
 const seaFor = (s: SessionDriver, j: EmpireJobs): SeaUi =>
@@ -985,6 +992,7 @@ function frame(now: number): void {
     lastReady = ready;
     if (oneWorld || lightsBoot) syncedAt = view.getCamera().target;
     session?.dressed(ready);
+    lightsRun?.dressed(game.world, ready.shape, ready.dressing);
     view.drawSeen?.();
     ui?.dressed(ready.dressing, ready.shape);
     const t = performance.now();
@@ -1011,6 +1019,7 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null;
   // Empire's clock and whoever runs on it (the sea, a job), before life.
   session?.frame(dt, real);
+  lightsRun?.frame(real);
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -1052,7 +1061,7 @@ function frame(now: number): void {
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).
   if (ui) (note ??= sceneNote(ui)).update(view.stage);
   // The strip at the top right: how many live here.
-  if (ui && statsOn) {
+  if (ui && statsOn && !lightsBoot) {
     const v = statsWatch.update(performance.now());
     if (v) (statsStrip ??= createStatsStrip(ui.el)).show(v);
   }
@@ -1098,6 +1107,10 @@ window.__lc = {
   /** Empire (src/empire): the Empire being played and its session; null in Free build. */
   get empire() {
     return session?.empire ?? null;
+  },
+  /** Empire on the one world (src/app/lights.ts): the Empire's rules being played; null elsewhere. */
+  get lights() {
+    return lightsRun?.empire ?? null;
   },
   // The running jobs (frame, startFishingAt, debug), for tests and the voyage owner.
   get jobs() {

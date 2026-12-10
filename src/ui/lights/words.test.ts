@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'vitest';
+import { faceOf, goldRows, goldText, kindName, onTray, rateNumber, wantLine, entryOf } from './words';
+import type { Producer } from './api';
+
+const p = (kind: string, rate: number, staffed = true): Producer => ({ key: `${kind}@${rate}`, kind, at: 0, rate, staffed });
+
+describe('the count writes gold the way the language does', () => {
+  test('grouped under 100,000, short above', () => {
+    expect(goldText(0, 'en-GB')).toBe('0');
+    expect(goldText(999.9, 'en-GB')).toBe('999');
+    expect(goldText(1240, 'en-GB')).toBe('1,240');
+    expect(goldText(12480, 'en-GB')).toBe('12,480');
+    expect(goldText(248_300, 'en-GB')).toBe('248.3K');
+    expect(goldText(3_140_000, 'en-GB')).toBe('3.1M');
+  });
+  test('in other languages, their own short forms', () => {
+    expect(goldText(12480, 'de-DE')).toBe('12.480');
+    expect(goldText(3_140_000, 'ja-JP')).toBe('314万');
+    expect(goldText(248_300, 'fr-FR')).toMatch(/^248,3\sk$/);
+  });
+  test('the rate: one decimal under ten, whole above', () => {
+    expect(rateNumber(3.24, 'en-GB')).toBe('3.2');
+    expect(rateNumber(0, 'en-GB')).toBe('0.0');
+    expect(rateNumber(18.4, 'en-GB')).toBe('18');
+    expect(rateNumber(3.24, 'de-DE')).toBe('3,2');
+  });
+});
+
+describe('the gold card', () => {
+  test('one row a kind, biggest first, idle ones counted apart', () => {
+    const rows = goldRows([p('stall', 0.8), p('pier', 2), p('stall', 0.8), p('inn', 1, false)]);
+    expect(rows.map((r) => [r.kind, r.n, Math.round(r.rate * 10) / 10, r.idle])).toEqual([
+      ['pier', 1, 2, 0],
+      ['stall', 2, 1.6, 0],
+      ['inn', 0, 0, 1],
+    ]);
+  });
+  test('every kind of the design has a name; the almanac names the rest', () => {
+    for (const k of ['stall', 'shop', 'inn', 'pier', 'windmill', 'wheat', 'bakery', 'sawpit']) expect(kindName(k)).not.toBe(k);
+    expect(kindName('chapel')).toBe('Chapel');
+  });
+});
+
+describe('The town asks', () => {
+  test('every want has a line that says what would raise it', () => {
+    for (const w of ['food', 'green', 'fun', 'pride', 'safety'] as const) expect(wantLine(w)).toMatch(/: /);
+    expect(wantLine('fun')).toBe('Your people want somewhere to play: a playing field near the homes');
+  });
+  test('a suggestion is the almanac’s entry', () => {
+    expect(entryOf('chapel')?.name).toBe('Chapel');
+    expect(entryOf('no-such-thing')).toBeNull();
+  });
+});
+
+describe('the tray', () => {
+  test('specials only once their chapter brings them; never the Mischief drawer', () => {
+    expect(onTray('house', [])).toBe(true);
+    expect(onTray('path', [])).toBe(true);
+    expect(onTray('erase', [])).toBe(true);
+    expect(onTray('stall', [])).toBe(false);
+    expect(onTray('stall', [{ piece: 'stall' }])).toBe(true);
+    expect(onTray('torch', [])).toBe(false);
+    expect(onTray('hand', [])).toBe(false);
+  });
+  test('the face', () => {
+    expect([faceOf(80), faceOf(50), faceOf(20)]).toEqual(['glad', 'plain', 'sad']);
+  });
+});
