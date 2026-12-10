@@ -111,6 +111,9 @@ export const GATHER_TIMEOUT = 90;
 /** Round A, mend 7: a shop, inn or bakery on a plaza with a stall earns half as much again. */
 export const MARKET_BONUS = 1.5;
 
+/** Round A, proposal 3: a worker walks this many steps at most from their door to their work (as a chain's link). */
+export const WORK_REACH = 40;
+
 /** One worker per this many people, oldest building first (design 7.2); the first person works at once (ceil). */
 export const PEOPLE_PER_WORKER = 3;
 

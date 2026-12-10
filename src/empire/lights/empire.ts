@@ -18,6 +18,7 @@ import { GIFTS, goalOf, LAST_RULED } from './chapters';
 import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
 import { findProducers, homesOf, type Found } from './gold';
 import { raidSize, stolenFrom } from './raids';
+import { findWalks, homesFor, staff, type Home, type Walks } from './staff';
 import { drawDeals, giftStanding, stanceOf } from './towns';
 import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
 import {
@@ -52,7 +53,6 @@ import {
   HAPPY_TO_ARRIVE,
   JOB,
   MAX_TICK,
-  PEOPLE_PER_WORKER,
   SPECIAL,
   START_HAPPINESS,
   TOWN_DAY,
@@ -325,6 +325,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let found: Found[] = [];
   let homes = 0;
   let homesAll = 0;
+  let homeList: Home[] = [];
+  let walks: Walks = { nav: null, at: new Map(), door: new Map() };
   let lastMask: LightMask | null = null;
   const findsById = new Map<string, Find>();
   let townList: Town[] = [];
@@ -355,9 +357,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     return Math.min(s.people, homes);
   }
   function restaff(): void {
-    const workers = Math.ceil(awake() / PEOPLE_PER_WORKER);
-    const staffed = new Set<string>();
-    for (let i = 0; i < found.length && i < workers; i++) staffed.add(found[i]!.key);
+    // Hands wanted: each worker takes the shut producer nearest their door by walk (Round A, proposal 3).
+    const doorOf = staff(found, homeList, walks, awake(), taughtWorkers());
+    const staffed = new Set<string>(doorOf.keys());
     const at = new Map<string, CellKey>(found.map((p) => [p.key, p.at]));
     // What arrives where: a made good (loaves) is worth only as much as its own input (flour) reaches its maker.
     const input = new Map<string, number>();
@@ -386,7 +388,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const on = staffed.has(p.key);
       const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * f : 0;
       rate += r;
-      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on };
+      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null };
     });
     // A friendly town's route pays a steady rate (no workers of the player's: her crew sails it).
     const shore = landingAt();
@@ -394,7 +396,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (stanceOf(townOf(t.id).standing) !== 'friendly' || shore === null) continue;
       const r = RATE.route * f;
       rate += r;
-      list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true });
+      list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
     }
     byKey = new Map(list.map((p) => [p.key, p]));
   }
@@ -594,6 +596,12 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       s.ripe = s.ripe.filter((k) => keys.has(k));
     }
     homes = homesOf(shape, mask, ruined);
+    // The homes on clear land and the walks from each producer to their doors (staffing by walk).
+    const awakeHouses = [...shape.structures.values()].filter(
+      (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && (!mask || mask.clear(keyX(st.cells[0]!), keyZ(st.cells[0]!))),
+    );
+    homeList = homesFor(awakeHouses, dressing?.nav ?? null);
+    walks = findWalks(found, homeList, dressing?.nav ?? null);
     // Every house standing, ruins too: a burnt house's people wait for its mend (they sleep as under mist).
     homesAll = homesOf(shape, null, new Set());
     lastMask = mask;
@@ -843,6 +851,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   }
 
   // ── Round A: hands that teach (filled in with item 9) ──
+  function taughtWorkers(): number {
+    return 0;
+  }
   function handBonus(_trade: Trade, _goes: number): number {
     return 1;
   }
