@@ -194,6 +194,8 @@ export const BOAT_LAMP = 4.5;
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
   const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
+  // The rules must know where the fire stands, or it can never be built up (feedFire answers null).
+  empire.setFire(fire.x, fire.z);
   // ── Shore (Round A, Build up the fire): the fire's reach is the rules' (its level is saved with them). ──
   const fireReach = (): number => {
     const r = (empire as Partial<Pick<Empire, 'fire'>>).fire?.reach;
