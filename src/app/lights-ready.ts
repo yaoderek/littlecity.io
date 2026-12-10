@@ -39,10 +39,11 @@ import { chainsScene, CHAINS_SCENE } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
 import { BARRACKS_SCENE, barracksScene, BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge, the barracks
+import { BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Battle (Stage 5a): the fleet, the sea fight, the landing, the relight
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId;
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId | BattleSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -68,6 +69,7 @@ export const SCENES: readonly Scene[] = [
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
   ...NATION_SCENES, // Nations (Stage 5a): ./ready/nations.ts
   BRIDGE_SCENE, BARRACKS_SCENE, // Pieces (Stage 5a): ./ready/pieces5.ts
+  ...BATTLE_SCENES, // Battle (Stage 5a): ./ready/battle.ts
 ];
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
@@ -761,6 +763,16 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     case 'launch':
     case 'route': {
       const made = shipScene(id, st, state);
+      look = made.look;
+      shipClock = made.clock;
+      break;
+    }
+    // Battle (Stage 5a, marked): the fleet, the sea fight, the landing, the relight (./ready/battle.ts).
+    case 'fleet':
+    case 'seafight':
+    case 'landing':
+    case 'relight': {
+      const made = battleScene(id, st, state);
       look = made.look;
       shipClock = made.clock;
       break;

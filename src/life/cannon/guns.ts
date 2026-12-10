@@ -901,7 +901,8 @@ export function onCannonSound(stage: LifeStage, fn: (s: CannonSound) => void): (
   set.add(fn);
   return () => set.delete(fn);
 }
-function sound(stage: LifeStage, s: CannonSound): void {
+// (Battle, Stage 5a, marked: exported so the ships' guns at sea are heard as the town's are.)
+export function sound(stage: LifeStage, s: CannonSound): void {
   const set = listeners.get(stage);
   if (set) for (const fn of set) fn(s);
 }

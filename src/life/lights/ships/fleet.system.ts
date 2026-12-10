@@ -25,6 +25,7 @@ import { fly, mulInto, place } from '@/life/motion/pose';
 const STEADY: number[] = new Array<number>(16).fill(0);
 
 import { raidsOf } from '@/life/raid/raids';
+import { battlePose } from '../battle/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { rigOf } from '@/parts/actors/ships/rig';
@@ -67,6 +68,9 @@ interface Drawn {
   id: number;
   kind: ShipKind;
   scale: number;
+  /** Battle (Stage 5a, marked): at sea with the fleet (the battle says where she is), and how far she has settled. */
+  battled?: boolean;
+  sink?: number;
   body: ShipBody;
   /** Drawn now. */
   x: number;
@@ -116,6 +120,12 @@ interface State {
 
 const states = new WeakMap<LifeStage, State>();
 
+/** Battle (Stage 5a, marked): a ship's frame as drawn now (bow +Z, the waterline y = 0, her scale in it) and her rig. */
+export function drawnHull(stage: LifeStage, id: number): { m: Mat4; rig: ShipBody['rig'] } | null {
+  const d = states.get(stage)?.ships.get(id);
+  return d && d.m[15] === 1 ? { m: d.m, rig: d.body.rig } : null;
+}
+
 /** A ship as drawn now (taps, the map, her card): where, her masthead, what she is doing. */
 export interface FleetShip {
   id: number;
@@ -144,7 +154,8 @@ export function fleetOf(stage: LifeStage): FleetShip[] {
       z: d.z,
       yaw: d.yaw,
       top: d.top,
-      doing: d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
+      // (Battle, Stage 5a, marked: at sea with the fleet she is under way: she parts the cloud as a plying ship does.)
+      doing: d.battled ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
       town: d.town,
       line: d.route?.points ?? null,
     });
@@ -213,6 +224,34 @@ function quayMooring(q: Landing, size: number, kind: ShipKind, k: number): Pose 
   const dx = (ox - wx) / d, dz = (oz - wz) / d;
   const out = OFF + k * (lengthOf(kind).half * 2 + 1);
   return { x: wx + dx * out, z: wz + dz * out, yaw: Math.atan2(dx, dz) };
+}
+
+/**
+ * Battle (Stage 5a, marked): where the k-th idle ship lies at the quay. A quay whose water is itself the open
+ * sea's edge has no "out", and every idle ship lay in the one place (three cogs in one hull): there the second
+ * and later lie a ship's length apart.
+ */
+export function quayLie(shape: ShapePlan, q: Landing, size: number, kind: ShipKind, k: number, lit: (x: number, z: number) => boolean): Pose {
+  const at = quayMooring(q, size, kind, k);
+  return q.open === q.water && k > 1 ? quayApart(shape, q, kind, k, at, lit) : at;
+}
+
+/**
+ * Battle (Stage 5a, marked): the k-th idle ship's place at a quay with no way "out" (its water is the open
+ * sea's edge): k − 1 ships' lengths from the first, away from the shore if that is clear, lit water, else to
+ * either side; the first's place if nowhere is (as before).
+ */
+function quayApart(shape: ShapePlan, q: Landing, kind: ShipKind, k: number, at: Pose, lit: (x: number, z: number) => boolean): Pose {
+  const ax = at.x - q.shore.x, az = at.z - q.shore.z;
+  const l = Math.hypot(ax, az) || 1;
+  const ux = ax / l, uz = az / l;
+  const step = (k - 1) * (lengthOf(kind).half * 2 + 1);
+  for (const [dx, dz] of [[ux, uz], [-uz, ux], [uz, -ux], [ux - uz, uz + ux], [ux + uz, uz - ux]] as const) {
+    const n = Math.hypot(dx, dz) || 1;
+    const p = { x: at.x + (dx / n) * step, z: at.z + (dz / n) * step, yaw: at.yaw };
+    if (clearAt(shape, p, kind) && lit(p.x, p.z)) return p;
+  }
+  return at;
 }
 
 // ─────────────────────────────────────────────────────────────── her route ──
@@ -294,7 +333,7 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay'): 
   if (q) {
     // (Slot 0 is the route's berth at the quay: the idle lie further out.)
     const k = [...st.ships.values()].filter((o) => o !== d && o.at === 'quay' && o.moor && !o.ply).length + 1;
-    d.moor = quayMooring(q, show.size, d.kind, k);
+    d.moor = quayLie(shape, q, show.size, d.kind, k, show.lit);
     d.at = 'quay';
     d.slot = k;
   }
@@ -337,7 +376,15 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   else if (d.glide && !d.moor) settle(st, d, rules.yard, 'yard');
 
   // ── where she is drawn ──
-  const helm = d.kind === 'skiff' ? show.helmed(d.id) : null;
+  // Battle (Stage 5a, marked): at sea with the fleet she is where the battle has her; let go, she glides to her mooring.
+  const battle = battlePose(st.stage, d.id);
+  if (battle) d.battled = true;
+  else if (d.battled) {
+    d.battled = false;
+    if (d.moor) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
+  }
+  d.sink = battle?.sink ?? 0;
+  const helm = battle ?? (d.kind === 'skiff' ? show.helmed(d.id) : null);
   let want: Pose;
   let sailing = false;
   if (helm) {
@@ -388,7 +435,9 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   swellAt(signals.time.seconds, (d.id * 0.137) % 1, (d.body.rig.bow - d.body.rig.stern) * 0.35 * d.scale, w.strength * (1 + way), d.swell);
   const calm = lying ? 0.45 : 0.6;
   const heel = -0.05 * Math.min(1, w.strength) * d.body.canvas * (w.dirX * cos - w.dirZ * sin);
-  fly(d.x, SEA_Y + d.swell.heave * calm, d.z, d.yaw, d.swell.pitch * calm - way * 0.02, d.swell.roll * calm + heel, d.scale, d.m);
+  // (Battle, marked: a ship going down settles by the stern and lists, under the water, never shrunk.)
+  const sk = d.sink ?? 0;
+  fly(d.x, SEA_Y + d.swell.heave * calm - sk * sk * 3.2, d.z, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   const mast = d.body.rig.masts[0];
   // (Over her mast without the swell: the card over her follows her, never her bob or heel.)
