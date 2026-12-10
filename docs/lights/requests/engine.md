@@ -27,6 +27,12 @@
 **Numbers** (`?empire=new&seed=7`, desk 1440×900): load 2.7 s, an edit 9.9 ms, the ghost 1.1 ms, 60 fps
 at every zoom, fly 60 fps.
 
+**Free build's proof** (at `Stage 0: the shell`): `node tools/digest.mjs` identical to the base, all 422
+lines (every scenario's shape, dressing, meshes, parts, walking graph, share code; islands and grown
+towns). `npm run bench` once, alone: Node shape 11.9 ms (base 12.8), dressing 26.2 (27.7); browser shape
+9.1 (10.7), dressing 16.2 (18.3), geometry 2.6 (3.0); 14 draw calls, 585,621 triangles, 59.5 fps, the
+same as the base.
+
 **Next**
 - The boat: not done. The helm (`src/ui/empire/sea`) is the lattice's; Stage 2 owns sailing. The shell
   calls nothing for the boat yet (`field.look` is ready for it).
