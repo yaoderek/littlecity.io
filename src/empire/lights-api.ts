@@ -50,7 +50,9 @@ export type ProducerKind =
   | 'bandstand'
   | 'theatre'
   | 'quay'
-  | 'port';
+  | 'port'
+  /** A friendly town's trade route (Stage 3): a steady rate while her trader sails; its coin rises at the player's shore. */
+  | 'route';
 
 export interface Producer {
   /** Stable while the building stands: `kind@anchor` (the anchor is its smallest cell). */
@@ -108,7 +110,68 @@ export interface Find {
   landmass: number;
 }
 
+/** A good a survivor town makes or wants (any carried good but ship goods). */
+export type Good = Exclude<ChainLink['good'], 'ship'>;
+
+/** A survivor town of the world (`WorldPlan.towns`, the Towns owner's), handed over with `setTowns` at boot (not saved). */
+export interface Town {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  landmass: number;
+  seed: number;
+  makes: Good;
+  wants: Good;
+}
+/** Where the player stands with a town: wary under 25, neutral from 25, friendly from 50 (design 10). */
+export type Stance = 'wary' | 'neutral' | 'friendly';
+export interface TownState {
+  id: string;
+  met: boolean;
+  /** 0–100; starts at 30. */
+  standing: number;
+  stance: Stance;
+  /** A friendly town's trader sails a route and pays a steady rate (a `route` producer). */
+  route: boolean;
+  /** Seconds of play until her trader lands on the player's shore, or null (none coming: not chapter 4 yet, or she is here). */
+  visitDue: number | null;
+}
+/**
+ * One of the two deals a trader brings (drawn from the town's seed and the call's number). `sell-blocks`: they
+ * sell `blocks` for `price` gold (the cheapest blocks in the game). `buy-load`: they buy a load of `good` from
+ * `producer` (a staffed producer of the player's that makes it), or, when `producer` is null, a load of fish the
+ * player catches by hand (the next fishing job while she is here), for `gold`.
+ */
+export type Deal =
+  | { kind: 'sell-blocks'; blocks: number; price: number; done: boolean }
+  | { kind: 'buy-load'; good: Good; producer: string | null; gold: number; done: boolean };
+/** A trader at the player's shore. */
+export interface TraderCall {
+  town: string;
+  deals: readonly Deal[];
+  /** Seconds of play until she leaves. */
+  leaves: number;
+}
+/** What a raid's end cost (`raidOver`). */
+export interface RaidLoss {
+  stolen: number;
+  burnt: number;
+  seenOff: boolean;
+}
+export type Power = 'lightning' | 'bomb' | 'big-one';
+
 export interface EmpireEvents {
+  /** The player first reached a survivor town (its boat or light): +5 standing. */
+  met: { town: string };
+  /** A town's trader has landed with her two deals. */
+  trader: { town: string; deals: readonly Deal[] };
+  /** She has sailed home. */
+  traderLeft: { town: string };
+  /** A deal was done (the load's gold, if any, arrives with its gathering's last crate): standing after. */
+  traded: { town: string; index: number; standing: number };
+  /** Sails out of the mist: `from` the column they come from, `warned` if a friendly town warned (60 s from shore, else 25 s). */
+  raid: { id: number; ships: number; raiders: number; from: { x: number; z: number }; warned: boolean; landsIn: number };
   /** A find was seen for the first time: the bell, its name, its mark on the map. */
   found: { id: string; kind: FindKind; x: number; z: number };
   /** A dead beacon was relit: the shell adds `light` to the light field. */
@@ -213,8 +276,46 @@ export interface Empire {
    * its discovery prize (the `discovered` event at the next `see`, once the shell has applied the repairs). False if not lit or not a ruin.
    */
   mend(id: string): boolean;
-  /** A raid has reached this empire (later stages): safety counts from now on. */
+  /** A raid has reached this empire: safety counts from now on (raids call it themselves). */
   setRaided(): void;
+
+  // ── Stage 3: towns, the trader, raids, Mend, powers ──
+  /** The world's survivor towns (`WorldPlan.towns`), once at boot. Standing, met and the trader's clock are saved by id. */
+  setTowns(towns: readonly Town[]): void;
+  towns(): readonly TownState[];
+  /** The player's boat or light first reaches a town. True the first time (and the `met` event). */
+  meet(id: string): boolean;
+  /** The trader at the player's shore now, or null. */
+  traderHere(): TraderCall | null;
+  /**
+   * Do deal `index` of the trader here. Blocks: paid in gold at once (`gathering` null). A load: answers the
+   * gathering (crates from the producer to her boat; gold on the last `carried`); a hand-caught load waits for
+   * the next fishing job (`gathering` null, `fish` true). +8 standing and `traded` when done.
+   */
+  deal(town: string, index: number): { ok: true; gathering: Gathering | null; fish: boolean } | { ok: false; why: 'gone' | 'done' | 'gold' | 'nothing' };
+  /** A gift of gold: +1 standing per 25 gold, at most +10 a town day. Answers the standing gained (0: nothing given). */
+  gift(id: string, gold: number): number;
+  /** The shell reports any input (seconds of play): raids set out only in a game touched in the last 120 s. */
+  touched(play: number): void;
+  /** Seconds of play until the next raid sets out, or null (none planned, or one under way). */
+  readonly raidDue: number | null;
+  /** The raid under way, or null. */
+  readonly raiding: number | null;
+  /**
+   * Defence reports a raid's end once: `burnt` buildings burnt out, `stolen` whether raiders reached the treasury.
+   * The rules take the gold (at most 10% of it, 150 at most; the first raid 40 at most) and answer the loss.
+   * A second report of the same raid changes nothing (and answers null).
+   */
+  raidOver(id: number, r: { repelled: boolean; burnt: number; stolen: boolean }): RaidLoss | null;
+  /** Mend's price for `squares` damaged squares: one block per three, or gold at 80% of those blocks' price. */
+  mendPrice(squares: number): { blocks: number; gold: number };
+  /** Pay for a mend (before the builders start). False: not enough. */
+  payMend(squares: number, paidWith: 'blocks' | 'gold'): boolean;
+  /** The powers drawer: each power's price and how many are held. */
+  powers(): readonly { power: Power; price: number; held: number }[];
+  buyPower(power: Power): boolean;
+  /** Spend one held. False if none. */
+  usePower(power: Power): boolean;
 
   // ── fed by the shell ──
   see(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;

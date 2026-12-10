@@ -5,21 +5,30 @@
 // through see(); what it holds is plain data, given out by snapshot() and taken back by createEmpire().
 
 import { key, keyX, keyZ, type CellKey, type EdgeKey } from '@/core/grid';
+import { rand } from '@/core/rand';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { BEACON_REACH, type Light, type LightMask } from '../light';
-import { SPECIAL_PIECES, type ChainLink, type Empire, type EmpireEvents, type Find, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EmpireEvents, type Find, type Gathering, type Power, type Town, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
 import { GIFTS, goalOf, LAST_RULED } from './chapters';
 import { entryAt, newlyMade, playerContents, prizeOf, suggest } from './discover';
 import { findProducers, homesOf, type Found } from './gold';
+import { raidSize, stolenFrom } from './raids';
+import { drawDeals, giftStanding, stanceOf } from './towns';
 import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
 import {
   AWAY_MIN,
   BARN_REACH,
+  MEND,
+  POWER,
+  RAID,
+  RATE,
+  STANDING,
+  TRADE,
   BEACON,
   BOAT_REPAIR,
   SALVAGE,
@@ -86,7 +95,7 @@ export interface LightsState {
   grow: Record<string, number>;
   ripe: string[];
   /** Gatherings under way: paid at their last stop, or when `due` (seconds of play) comes. */
-  carrying: { id: number; gold: number; at: CellKey; last: number; due: number }[];
+  carrying: { id: number; gold: number; at: CellKey; last: number; due: number; deal?: { town: string; index: number } }[];
   nextGathering: number;
   /** Chapter 3: the boat repaired; finds seen, salvaged, relit (with their column, for their light), mended. */
   boatRepaired: boolean;
@@ -94,6 +103,19 @@ export interface LightsState {
   salvaged: string[];
   relit: { id: string; x: number; z: number }[];
   mended: { id: string; x: number; z: number }[];
+  /** Stage 3: each town's standing, met, and the gifts given this town day. */
+  towns: Record<string, { met: boolean; standing: number; giftDay: number; given: number }>;
+  /** The first town's trader: when she next lands (seconds of play), her calls so far, and her call now. */
+  trader: { nextAt: number | null; calls: number; here: { town: string; deals: Deal[]; leavesAt: number } | null; fish: { town: string; index: number } | null };
+  /** A deal has been done (chapter 4's first part). */
+  traded: boolean;
+  /** Raids: when the next sets out, how many have come, the one under way; a raid's ruins owed a mend; chapter 4's second part. */
+  raid: { nextAt: number | null; count: number; nextId: number; under: { id: number; startedAt: number; first: boolean } | null; owed: boolean; answered: boolean };
+  /** Seconds of play at the last input (null: none yet this session counts as untouched). */
+  lastTouch: number | null;
+  /** Powers held, and bought in all (prices rise). */
+  powers: Partial<Record<Power, number>>;
+  powersBought: Partial<Record<Power, number>>;
   /** The mini-games played this town day, for their taper. */
   jobs: { day: number; goes: Record<string, number> };
 }
@@ -129,6 +151,13 @@ export function newState(seed: number, now: number): LightsState {
     salvaged: [],
     relit: [],
     mended: [],
+    towns: {},
+    trader: { nextAt: null, calls: 0, here: null, fish: null },
+    traded: false,
+    raid: { nextAt: null, count: 0, nextId: 1, under: null, owed: false, answered: false },
+    lastTouch: null,
+    powers: {},
+    powersBought: {},
   };
 }
 
@@ -168,7 +197,10 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   if (o.grow && typeof o.grow === 'object') for (const [k, v] of Object.entries(o.grow)) if (num(v, -1) >= 0) s.grow[k] = v as number;
   s.ripe = Array.isArray(o.ripe) ? o.ripe.filter((e): e is string => typeof e === 'string') : [];
   if (Array.isArray(o.carrying))
-    for (const c of o.carrying as Record<string, unknown>[]) if (c && num(c.gold, -1) >= 0) s.carrying.push({ id: num(c.id, 0), gold: num(c.gold, 0), at: num(c.at, 0), last: num(c.last, 0), due: num(c.due, 0) });
+    for (const c of o.carrying as Record<string, unknown>[]) if (c && num(c.gold, -1) >= 0) {
+        const d = c.deal as { town?: unknown; index?: unknown } | undefined;
+        s.carrying.push({ id: num(c.id, 0), gold: num(c.gold, 0), at: num(c.at, 0), last: num(c.last, 0), due: num(c.due, 0), ...(d && typeof d.town === 'string' ? { deal: { town: d.town, index: num(d.index, 0) } } : {}) });
+      }
   const jobs = (o.jobs ?? {}) as { day?: unknown; goes?: unknown };
   s.jobs = { day: num(jobs.day, 0), goes: {} };
   if (jobs.goes && typeof jobs.goes === 'object') for (const [k, v] of Object.entries(jobs.goes)) if (num(v, -1) >= 0) s.jobs.goes[k] = v as number;
@@ -180,6 +212,38 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.salvaged = ids(o.salvaged);
   s.relit = cols(o.relit);
   s.mended = cols(o.mended);
+  // Stage 3 (absent in older saves: the defaults stand).
+  const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {});
+  for (const [id, t] of Object.entries(rec(o.towns))) {
+    const v = rec(t);
+    s.towns[id] = { met: v.met === true, standing: Math.max(0, Math.min(100, num(v.standing, STANDING.start))), giftDay: num(v.giftDay, 0), given: num(v.given, 0) };
+  }
+  const tr = rec(o.trader);
+  const here = tr.here ? rec(tr.here) : null;
+  s.trader = {
+    nextAt: tr.nextAt === null || tr.nextAt === undefined ? null : num(tr.nextAt, 0),
+    calls: Math.max(0, num(tr.calls, 0)),
+    here: here && typeof here.town === 'string' && Array.isArray(here.deals) ? { town: here.town, deals: here.deals as Deal[], leavesAt: num(here.leavesAt, 0) } : null,
+    fish: tr.fish && typeof rec(tr.fish).town === 'string' ? { town: rec(tr.fish).town as string, index: num(rec(tr.fish).index, 0) } : null,
+  };
+  s.traded = o.traded === true;
+  const rd = rec(o.raid);
+  const under = rd.under ? rec(rd.under) : null;
+  s.raid = {
+    nextAt: rd.nextAt === null || rd.nextAt === undefined ? null : num(rd.nextAt, 0),
+    count: Math.max(0, num(rd.count, 0)),
+    nextId: Math.max(1, num(rd.nextId, 1)),
+    under: under ? { id: num(under.id, 0), startedAt: num(under.startedAt, 0), first: under.first === true } : null,
+    owed: rd.owed === true,
+    answered: rd.answered === true,
+  };
+  s.lastTouch = o.lastTouch === null || o.lastTouch === undefined ? null : num(o.lastTouch, 0);
+  for (const pw of ['lightning', 'bomb', 'big-one'] as const) {
+    const h = num(rec(o.powers)[pw], 0);
+    const b = num(rec(o.powersBought)[pw], 0);
+    if (h > 0) s.powers[pw] = h;
+    if (b > 0) s.powersBought[pw] = b;
+  }
   s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));
   return s;
 }
@@ -221,6 +285,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let homesAll = 0;
   let lastMask: LightMask | null = null;
   const findsById = new Map<string, Find>();
+  let townList: Town[] = [];
+  /** The first house's cell (where trade lands when there is no producer yet). */
+  let firstHome: CellKey | null = null;
   let flags = 0;
   let natural = new Set<EdgeKey>(s.naturalEdges);
   // Staffing and rates, worked out again whenever people, producers or happiness change.
@@ -279,6 +346,14 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       rate += r;
       return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on };
     });
+    // A friendly town's route pays a steady rate (no workers of the player's: her crew sails it).
+    const shore = landingAt();
+    for (const t of townList) {
+      if (stanceOf(townOf(t.id).standing) !== 'friendly' || shore === null) continue;
+      const r = RATE.route * f;
+      rate += r;
+      list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true });
+    }
     byKey = new Map(list.map((p) => [p.key, p]));
   }
 
@@ -325,6 +400,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     if (stop < c.last) return;
     s.carrying.splice(i, 1);
     pay(c.gold, c.at);
+    if (c.deal) dealDone(c.deal.town, c.deal.index);
     emit('changed', null);
   }
   function ripen(dt: number): boolean {
@@ -348,6 +424,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (c.due > s.played) continue;
       s.carrying.splice(i, 1);
       pay(c.gold, c.at);
+      if (c.deal) dealDone(c.deal.town, c.deal.index);
       changed = true;
     }
     return changed;
@@ -370,6 +447,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       flags,
       boatRepaired: s.boatRepaired,
       beaconsRelit: s.relit.length,
+      traded: s.traded,
+      raidAnswered: s.raid.answered,
     });
   }
   function nightPassed(): boolean {
@@ -424,7 +503,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       s.ripe = s.ripe.filter((k) => keys.has(k));
     }
     homes = homesOf(shape, mask, ruined);
-    homesAll = homesOf(shape, null, ruined);
+    // Every house standing, ruins too: a burnt house's people wait for its mend (they sleep as under mist).
+    homesAll = homesOf(shape, null, new Set());
     lastMask = mask;
     flags = 0;
     for (const b of w.blocks.values()) if (b.kind === 'flag' && !b.ruin) flags++;
@@ -436,6 +516,14 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       else if (r.role === 'warehouse') warehouses++;
     }
     seen = true;
+    // Safety weighs the player's own ruins (a find's old ruin is not the town's); a raid's ruins all mended answer it.
+    counts.ruins = now.ruins.size;
+    firstHome = null;
+    for (const st of shape.structures.values()) if (st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id)) (firstHome ??= st.cells[0]!);
+    if (s.raid.owed && now.ruins.size === 0) {
+      s.raid.owed = false;
+      s.raid.answered = true;
+    }
     discover(shape, dressing, mask);
     // People leave only when their homes are gone; under mist they sleep and are not counted (`awake`).
     if (s.people > homesAll) s.people = homesAll;
@@ -489,6 +577,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       } else s.made[p.key] = m;
     }
     if (ripen(dt)) changed = true;
+    if (traderTick()) changed = true;
+    if (raidTick()) changed = true;
     const due = boatDue();
     if (due === null) s.emptySince = null;
     else {
@@ -527,6 +617,118 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   function afterFind(): void {
     checkChapter();
     emit('changed', null);
+  }
+
+  // ── Stage 3: towns, the trader, raids ──
+  function townOf(id: string) {
+    let t = s.towns[id];
+    if (!t) s.towns[id] = t = { met: false, standing: STANDING.start, giftDay: 0, given: 0 };
+    return t;
+  }
+  function addStanding(id: string, n: number): void {
+    const t = townOf(id);
+    const was = stanceOf(t.standing);
+    t.standing = Math.max(0, Math.min(100, t.standing + n));
+    if (stanceOf(t.standing) !== was) restaff();
+  }
+  /** Where trade lands on the player's shore: a pier's head, else the first producer's spot, else the first home's. */
+  function landingAt(): CellKey | null {
+    const pier = found.find((p) => p.kind === 'pier');
+    return pier?.at ?? found[0]?.at ?? firstHome;
+  }
+  function traderTick(): boolean {
+    const t = townList[0];
+    if (!t || s.chapter < 4) return false;
+    const tr = s.trader;
+    if (tr.here) {
+      if (s.played < tr.here.leavesAt) return false;
+      const town = tr.here.town;
+      tr.here = null;
+      tr.fish = null;
+      emit('traderLeft', { town });
+      return true;
+    }
+    if (tr.nextAt === null) tr.nextAt = s.played + TRADE.firstCall;
+    if (s.played < tr.nextAt) return false;
+    // Her blocks are priced off the first block's price, not the player's climb: always the cheapest blocks.
+    const deals = drawDeals(t.seed, tr.calls, t.wants, list, (n) => BLOCK_PRICE.first * n);
+    tr.calls++;
+    tr.here = { town: t.id, deals, leavesAt: s.played + TRADE.waits };
+    tr.nextAt = s.played + TRADE.every;
+    emit('trader', { town: t.id, deals });
+    return true;
+  }
+  function dealDone(town: string, index: number): void {
+    addStanding(town, STANDING.deal);
+    const first = !s.traded;
+    s.traded = true;
+    if (first && s.raid.nextAt === null && s.raid.count === 0) s.raid.nextAt = s.played + RAID.afterFirstDeal;
+    emit('traded', { town, index, standing: townOf(town).standing });
+    checkChapter();
+    emit('changed', null);
+  }
+  /** Where the raiders come from: beyond the edge of the player's light, on a bearing from the seed. */
+  function raidFrom(id: number): { x: number; z: number } {
+    const m = lastMask;
+    if (!m) return { x: 0, z: 0 };
+    let sx = 0, sz = 0, n = 0;
+    for (let z = 0; z < m.size; z++) for (let x = 0; x < m.size; x++) if (m.clear(x, z)) {
+          sx += x;
+          sz += z;
+          n++;
+        }
+    if (n === 0) return { x: 0, z: 0 };
+    const cx = sx / n, cz = sz / n;
+    const reach = Math.sqrt(n / Math.PI) + 25;
+    const a = rand(s.seed, 'raid-from', id) * Math.PI * 2;
+    const clamp = (v: number) => Math.max(0, Math.min(m.size - 1, Math.round(v)));
+    return { x: clamp(cx + Math.cos(a) * reach), z: clamp(cz + Math.sin(a) * reach) };
+  }
+  function raidTick(): boolean {
+    const r = s.raid;
+    if (r.under) {
+      // Never reported (the page closed mid-raid and Defence did not take it up): closed, nothing lost.
+      if (s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false });
+      return false;
+    }
+    if (r.nextAt === null || s.played < r.nextAt) return false;
+    // Only while playing: an idle game is never attacked (design 11.2; Review Focus 1).
+    if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) return false;
+    const first = r.count === 0;
+    const id = r.nextId++;
+    const size = raidSize(awake(), first);
+    const warned = townList.some((t) => stanceOf(townOf(t.id).standing) === 'friendly');
+    r.under = { id, startedAt: s.played, first };
+    r.count++;
+    r.nextAt = null;
+    if (!s.raided) {
+      s.raided = true;
+      restaff();
+    }
+    emit('raid', { id, ...size, from: raidFrom(id), warned, landsIn: warned ? RAID.warnedLead : RAID.unwarnedLead });
+    return true;
+  }
+  function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }) {
+    const r = s.raid;
+    const under = r.under!;
+    const stolen = rep.stolen ? stolenFrom(s.gold, under.first) : 0;
+    s.gold -= stolen;
+    const burnt = Math.max(0, Math.floor(rep.burnt));
+    const seenOff = burnt === 0;
+    if (seenOff) r.answered = true;
+    else r.owed = true;
+    r.under = null;
+    r.nextAt = s.played + RAID.every;
+    checkChapter();
+    emit('changed', null);
+    return { stolen, burnt, seenOff };
+  }
+  function mendPrice(squares: number) {
+    const blocks = Math.ceil(Math.max(0, squares) / MEND.squaresPerBlock);
+    return { blocks, gold: Math.round(MEND.goldShare * blockPrice(blocks)) };
+  }
+  function powerPrice(p: Power): number {
+    return Math.round(POWER[p] * POWER.growth ** (s.powersBought[p] ?? 0));
   }
 
   function payAway(): void {
@@ -669,6 +871,18 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (job === 'fishing') {
         const gold = Math.max(1, Math.round(JOB.fishGold * (0.5 + q) * taper));
         pay(gold, at);
+        // A load of fish promised to the trader here goes aboard (her price, besides the catch's own).
+        const owed = s.trader.fish;
+        const h = s.trader.here;
+        if (owed && h && h.town === owed.town) {
+          const d = h.deals[owed.index];
+          s.trader.fish = null;
+          if (d && d.kind === 'buy-load' && !d.done) {
+            d.done = true;
+            pay(d.gold, at);
+            dealDone(owed.town, owed.index);
+          }
+        }
         emit('changed', null);
         return { gold, blocks: 0 };
       }
@@ -736,6 +950,124 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (!f || f.kind !== 'ruin' || s.mended.some((r) => r.id === id)) return false;
       if (lastMask && !lastMask.clear(f.x, f.z)) return false;
       s.mended.push({ id, x: f.x, z: f.z });
+      emit('changed', null);
+      return true;
+    },
+    // ── Stage 3 ──
+    setTowns(list_) {
+      townList = [...list_];
+      for (const t of townList) townOf(t.id);
+      restaff();
+    },
+    towns(): TownState[] {
+      return townList.map((t, i) => {
+        const st = townOf(t.id);
+        const tr = s.trader;
+        const due = i === 0 && s.chapter >= 4 && !tr.here ? Math.max(0, (tr.nextAt ?? s.played + TRADE.firstCall) - s.played) : null;
+        return { id: t.id, met: st.met, standing: st.standing, stance: stanceOf(st.standing), route: stanceOf(st.standing) === 'friendly', visitDue: due };
+      });
+    },
+    meet(id) {
+      if (!townList.some((t) => t.id === id)) return false;
+      const t = townOf(id);
+      if (t.met) return false;
+      t.met = true;
+      emit('met', { town: id });
+      addStanding(id, STANDING.met);
+      emit('changed', null);
+      return true;
+    },
+    traderHere() {
+      const h = s.trader.here;
+      return h ? { town: h.town, deals: h.deals, leaves: Math.max(0, h.leavesAt - s.played) } : null;
+    },
+    deal(town, index) {
+      const h = s.trader.here;
+      if (!h || h.town !== town) return { ok: false, why: 'gone' };
+      const d = h.deals[index];
+      if (!d) return { ok: false, why: 'nothing' };
+      if (d.done || (s.trader.fish && s.trader.fish.index === index)) return { ok: false, why: 'done' };
+      if (d.kind === 'sell-blocks') {
+        if (s.gold < d.price) return { ok: false, why: 'gold' };
+        s.gold -= d.price;
+        d.done = true;
+        addBlocks(d.blocks, null, 'bought');
+        dealDone(town, index);
+        return { ok: true, gathering: null, fish: false };
+      }
+      if (d.producer === null) {
+        s.trader.fish = { town, index };
+        emit('changed', null);
+        return { ok: true, gathering: null, fish: true };
+      }
+      const p = byKey.get(d.producer);
+      if (!p || !p.staffed) return { ok: false, why: 'nothing' };
+      d.done = true;
+      const shore = landingAt() ?? p.at;
+      const stops: CellKey[] = [p.at, shore];
+      const id = s.nextGathering++;
+      s.carrying.push({ id, gold: d.gold, at: shore, last: stops.length - 1, due: s.played + GATHER_TIMEOUT, deal: { town, index } });
+      emit('changed', null);
+      return { ok: true, gathering: { id, key: p.key, kind: p.kind, gold: d.gold, stops }, fish: false };
+    },
+    gift(id, gold) {
+      if (!townList.some((t) => t.id === id) || !(gold > 0)) return 0;
+      const t = townOf(id);
+      const day = Math.floor(s.played / TOWN_DAY);
+      if (t.giftDay !== day) {
+        t.giftDay = day;
+        t.given = 0;
+      }
+      const n = giftStanding(Math.min(gold, s.gold), t.given);
+      if (n <= 0) return 0;
+      s.gold -= n * STANDING.giftGold;
+      t.given += n;
+      addStanding(id, n);
+      emit('changed', null);
+      return n;
+    },
+    touched() {
+      s.lastTouch = s.played;
+    },
+    get raidDue() {
+      const r = s.raid;
+      return r.under || r.nextAt === null ? null : Math.max(0, r.nextAt - s.played);
+    },
+    get raiding() {
+      return s.raid.under?.id ?? null;
+    },
+    raidOver(id, rep) {
+      if (!s.raid.under || s.raid.under.id !== id) return null;
+      return closeRaid(rep);
+    },
+    mendPrice,
+    payMend(squares, paidWith) {
+      const pr = mendPrice(squares);
+      if (paidWith === 'blocks') {
+        if (blocksLeft() < pr.blocks) return false;
+        s.lost.blocks += pr.blocks; // spent outside the world
+      } else {
+        if (s.gold < pr.gold) return false;
+        s.gold -= pr.gold;
+      }
+      emit('changed', null);
+      return true;
+    },
+    powers() {
+      return (['lightning', 'bomb', 'big-one'] as const).map((power) => ({ power, price: powerPrice(power), held: s.powers[power] ?? 0 }));
+    },
+    buyPower(p) {
+      const price = powerPrice(p);
+      if (s.gold < price) return false;
+      s.gold -= price;
+      s.powers[p] = (s.powers[p] ?? 0) + 1;
+      s.powersBought[p] = (s.powersBought[p] ?? 0) + 1;
+      emit('changed', null);
+      return true;
+    },
+    usePower(p) {
+      if ((s.powers[p] ?? 0) <= 0) return false;
+      s.powers[p]! -= 1;
       emit('changed', null);
       return true;
     },
