@@ -25,6 +25,7 @@ import { CELL_H, DIR4, keyX, keyY, keyZ, opposite, type Dir4 } from '@/core/grid
 import type { NavDoor, NavGraph } from '@/resolve/plan';
 import { PEOPLE } from '@/style/people';
 import type { Route } from './route';
+import { CLIMB_PACE, HOP_PACE, HOP_RUN, jumpY, LADDER_FOOT, LADDER_TOP, type Ladder } from './footing';
 
 /** Height that changes along one axis: h0 at `from`, h1 at `to`, clamped outside. */
 export interface Ramp {
@@ -34,6 +35,8 @@ export interface Ramp {
   to: number;
   h0: number;
   h1: number;
+  /** A jump (footing.ts jumpY) rather than a straight rise. */
+  jump?: boolean;
 }
 
 export interface Piece {
@@ -65,6 +68,9 @@ export interface Piece {
   door: NavDoor | null;
   /** door: going in (from the threshold into the building); false coming out, and for other pieces. */
   enter: boolean;
+  /** Over a step in the ground (footing.ts): a hop, or up or down a ladder (whose face is `ladder`). */
+  act?: 'hop' | 'climb' | 'down';
+  ladder?: Ladder;
 }
 
 /** How far carved steps reach into the lower cell (src/parts/ground/terrain-steps.part.ts). */
@@ -236,6 +242,35 @@ export function buildWalk(nav: NavGraph, route: Route, opts: WalkOptions = {}): 
       enter: false,
     });
   };
+  /** A piece over a step: straight from a to b in one cell, its height `ramp`, `length` long (a climb: its height). */
+  const actPiece = (node: number, a: Point, b: Point, ramp: Ramp, act: 'hop' | 'climb' | 'down' | null, length: number, pace: number, link: number, ladder?: Ladder): void => {
+    pieces.push({
+      kind: 'move',
+      node,
+      x0: a.x, z0: a.z, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2, x1: b.x, z1: b.z,
+      length: Math.max(1e-4, length),
+      base: flatHeight(nav, node),
+      ramp,
+      sink0: 0,
+      sink1: 0,
+      link,
+      seconds: 0,
+      pace,
+      door: null,
+      enter: false,
+      ...(act ? { act } : {}),
+      ...(ladder ? { ladder } : {}),
+    });
+  };
+  /** A point `d` from the side `e` (a point on it) of a cell, going `dir` (d < 0: back inside the cell before it). */
+  const along = (e: Point, dir: Dir4, d: number): Point => ({ x: e.x + DIR4[dir]![0] * d, z: e.z + DIR4[dir]![1] * d });
+  const rampAlong = (dir: Dir4, a: Point, b: Point, h0: number, h1: number, jump: boolean): Ramp => {
+    const axis = DIR4[dir]![0] !== 0 ? 0 : 1;
+    return { axis, from: axis === 0 ? a.x : a.z, to: axis === 0 ? b.x : b.z, h0, h1, ...(jump ? { jump } : {}) };
+  };
+  /** Down a step into this cell from the side it was entered by: put in at the start of the next cell. */
+  let downInto: { dir: Dir4; hi: number; ladder: boolean; link: number } | null = null;
+
   // A boundary point sits on one edge of the cell: its lane offset lies along that edge. The control
   // point of a turn takes both ends' offsets, which keeps the curve the same distance right of centre.
   const laneShift = (p: Point, c: Point): number => (Math.abs(p.z - c.z) > 0.45 ? p.x - c.x : 0);
@@ -304,8 +339,28 @@ export function buildWalk(nav: NavGraph, route: Route, opts: WalkOptions = {}): 
     let exitOnEdge = false;
     let ramp: Ramp | null = startRamp;
     startRamp = null;
+    /** This cell's walk ends at the foot of a step up (its pieces over the step follow). */
+    let upStep: Point | null = null;
     let after: (() => void) | null = null;
     let exitDoor: Dir4 | undefined;
+    if (downInto) {
+      // Off the lip of the step above: a jump out and down, or round onto the ladder and down it, facing it.
+      const { dir, hi, ladder } = downInto;
+      const lo = flatHeight(nav, node);
+      const e = entry;
+      if (ladder) {
+        const top = along(e, dir, LADDER_TOP), foot = along(e, dir, LADDER_FOOT);
+        actPiece(node, e, top, rampAlong(dir, e, top, hi, hi, false), null, LADDER_TOP, 0.8, -1);
+        actPiece(node, top, foot, rampAlong(dir, top, foot, hi, lo, false), 'down', hi - lo, CLIMB_PACE, -1, ladderAt(e, dir, lo, hi, true));
+        entry = foot;
+      } else {
+        const land = along(e, dir, HOP_RUN);
+        actPiece(node, e, land, rampAlong(dir, e, land, hi, lo, true), 'hop', HOP_RUN, HOP_PACE, -1);
+        entry = land;
+      }
+      entryOnEdge = false;
+      downInto = null;
+    }
 
     if (last) {
       if (opts.endDoor) {
@@ -341,6 +396,8 @@ export function buildWalk(nav: NavGraph, route: Route, opts: WalkOptions = {}): 
       let off = wide ? PEOPLE.laneWide : lane * (nav.runOf[links[i]!]! >= 0 ? 0.55 : 1);
       // Into or about a bandstand: down the middle, clear of its columns.
       if (nav.nodes[node]!.pavilion !== undefined || nav.nodes[next]!.pavilion !== undefined) off = 0;
+      // Up or down a ladder: it stands in the middle of the side.
+      if (link!.via === 'ladder') off = 0;
       // Going wide past a door, go wide on the side away from it: its leaf swings out there (L29).
       if (wide && (towardDoor(nav, node, -dz * off, dx * off) || towardDoor(nav, next, -dz * off, dx * off))) off = -off;
       exit = { x: c.x + dx * 0.5 - dz * off, z: c.z + dz * 0.5 + dx * off };
@@ -352,6 +409,26 @@ export function buildWalk(nav: NavGraph, route: Route, opts: WalkOptions = {}): 
         const h = keyY(nav.nodes[low]!.cell) * CELL_H;
         if (up) ramp = edgeRamp(nav, node, d, STEPS_RUN, h, h + CELL_H);
         else startRamp = edgeRamp(nav, next, opposite(d), STEPS_RUN, h, h + CELL_H);
+      }
+      if (link!.via === 'hop' || link!.via === 'ladder') {
+        const ladder = link!.via === 'ladder';
+        if (link!.a === node) {
+          // Up: walk to the take-off (or the ladder's foot), then jump (or climb) onto the lip, over the side.
+          const lo = flatHeight(nav, node), hi = flatHeight(nav, next);
+          const edge = exit;
+          const foot = along(edge, d, -(ladder ? LADDER_FOOT : HOP_RUN));
+          const endL = links[i]!;
+          after = () => {
+            if (ladder) {
+              const top = along(edge, d, -LADDER_TOP);
+              actPiece(node, foot, top, rampAlong(d, foot, top, lo, hi, false), 'climb', hi - lo, CLIMB_PACE, -1, ladderAt(edge, d, lo, hi, false));
+              actPiece(node, top, edge, rampAlong(d, top, edge, hi, hi, false), null, LADDER_TOP, 0.8, endL);
+            } else actPiece(node, foot, edge, rampAlong(d, foot, edge, lo, hi, true), 'hop', HOP_RUN, HOP_PACE, endL);
+          };
+          exit = foot;
+          exitOnEdge = false;
+          upStep = edge;
+        } else downInto = { dir: d, hi: flatHeight(nav, node), ladder, link: links[i]! };
       }
     }
 
@@ -370,7 +447,7 @@ export function buildWalk(nav: NavGraph, route: Route, opts: WalkOptions = {}): 
     const c = nodeCentre(nav, node);
     const side = (p: Point): number => (Math.abs(p.x - c.x) > 0.45 ? 0 : Math.abs(p.z - c.z) > 0.45 ? 1 : -1);
     const turn = entryOnEdge && exitOnEdge && side(entry) !== -1 && side(exit) !== -1 && side(entry) !== side(exit);
-    const endLink = last || link!.via === 'interior' ? -1 : links[i]!;
+    const endLink = last || link!.via === 'interior' || upStep !== null ? -1 : links[i]!;
     if (entryDoor === undefined && exitDoor === undefined) move(node, entry, exit, turn, endLink, ramp);
     else {
       // Out of a door, or in at one: square to the wall for the first or last stretch, clear of where its
@@ -399,12 +476,20 @@ export function buildWalk(nav: NavGraph, route: Route, opts: WalkOptions = {}): 
         entryDoor = there.dir;
         startRamp = doorRamp(there);
       } else {
-        entry = exit;
+        entry = upStep ?? exit;
         entryOnEdge = true;
       }
     }
   }
   return pieces;
+}
+
+/** The ladder at side point `e` of a cell, the face ahead along `dir` (up) or behind it (down: `dir` leads away from the face). */
+function ladderAt(e: Point, dir: Dir4, y0: number, y1: number, down: boolean): Ladder {
+  const face = (down ? opposite(dir) : dir) as Dir4;
+  const [dx, dz] = DIR4[face]!;
+  // The middle of the side, whatever the lane.
+  return { x: dx !== 0 ? Math.round(e.x) : Math.floor(e.x) + 0.5, z: dz !== 0 ? Math.round(e.z) : Math.floor(e.z) + 0.5, dir: face, y0, y1 };
 }
 
 /** Where a piece is at t (0–1): position, floor height and the direction of travel. */
@@ -420,7 +505,7 @@ export function pieceAt(p: Piece, t: number, out: { x: number; y: number; z: num
   const r = p.ramp;
   if (r) {
     const k = ((r.axis === 0 ? x : z) - r.from) / (r.to - r.from);
-    y = r.h0 + (r.h1 - r.h0) * (k < 0 ? 0 : k > 1 ? 1 : k);
+    y = r.jump ? jumpY(k, r.h0, r.h1) : r.h0 + (r.h1 - r.h0) * (k < 0 ? 0 : k > 1 ? 1 : k);
   }
   out.y = y + p.sink0 + (p.sink1 - p.sink0) * t;
 }

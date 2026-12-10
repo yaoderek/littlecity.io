@@ -19,6 +19,16 @@ export const NAV = defineStyle(
     /** Extra cost of carved steps and of a gate. */
     steps: 0.5,
     gate: 0.25,
+    /**
+     * A one-level step in the bare ground, hopped (no carved steps): about a detour of five grass cells
+     * (sixteen along a path), so a reasonable way round comes first.
+     */
+    hop: 16,
+    /** A face of two or more levels, climbed on a ladder: this, and ladderLevel for each level. */
+    ladder: 30,
+    ladderLevel: 6,
+    /** The highest face anybody climbs (levels). */
+    ladderMax: 6,
     /** Seconds an interior link takes per storey climbed (at least one storey is counted). */
     interiorSeconds: 1,
     /** Routing cost of one interior second. */
@@ -28,7 +38,7 @@ export const NAV = defineStyle(
     /** Added for crossing a cell with something solid standing in the middle of it. */
     clutter: 20,
   },
-  { garden: [1, 4, 0.5], grass: [1, 6, 0.5], through: [0, 40, 1] },
+  { garden: [1, 4, 0.5], grass: [1, 6, 0.5], through: [0, 40, 1], hop: [0, 40, 1], ladder: [0, 80, 1], ladderLevel: [0, 20, 1], ladderMax: [1, 12, 1] },
 );
 
 /** The crowd (catalogue L21, L22, L25, L27, L32). */

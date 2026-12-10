@@ -281,8 +281,8 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
     const sz = Math.max(c.z - 0.36, Math.min(c.z + 0.36, p.z + rz * 0.2));
     rest(b, 'parked', { kind: 'stand', x: sx, z: sz, heading: p.heading }, node);
   };
-  /** True if every link of the route is out of doors. */
-  const outdoors = (route: Route): boolean => route.links.every((l) => nav!.links[l]!.via !== 'interior');
+  /** True if every link of the route is out of doors (and no bike is taken over a hop or up a ladder). */
+  const outdoors = (route: Route): boolean => route.links.every((l) => nav!.links[l]!.via !== 'interior' && nav!.links[l]!.via !== 'hop' && nav!.links[l]!.via !== 'ladder');
   const mayRide = (p: Person, route: Route, goal: Goal, time: TimeSignal, b: Bike): boolean => {
     if (!nav || p.child || p.raider || p.leaving || p.costume !== null) return false;
     if (!(time.isDay || time.isDusk) || !weatherOK() || trouble(goal)) return false;
@@ -302,11 +302,11 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
     const prev = walk[i - 1];
     if (prev && prev.link >= 0) {
       const via = nav!.links[prev.link]!.via;
-      if (via === 'stairs' || via === 'steps') return false;
+      if (via === 'stairs' || via === 'steps' || via === 'hop' || via === 'ladder') return false;
     }
     if (piece.link >= 0) {
       const via = nav!.links[piece.link]!.via;
-      if (via === 'stairs' || via === 'steps') return false;
+      if (via === 'stairs' || via === 'steps' || via === 'hop' || via === 'ladder') return false;
     }
     // Crowded: judged once, as they come to the cell.
     // (Keyed from the walk's end, which a walk carried over to a new graph keeps.)

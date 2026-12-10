@@ -86,12 +86,18 @@ export class Paths {
     if (shape && nav && router && Math.hypot(b.x - a.x, b.z - a.z) > 2.5) {
       const from = nodeNear(nav, shape, a), to = nodeNear(nav, shape, b);
       if (from >= 0 && to >= 0 && from !== to && nav.part[from] === nav.part[to]) {
-        const t = trackOf(nav, [outdoorRoute(nav, router, from, to)], false);
+        const t = trackOf(nav, [outdoorRoute(nav, router, from, to, true)], false);
         if (t) {
           const out: Pt[] = [];
           // Onto the graph, along it (a point every quarter column or so), and off it to the place.
           out.push(...straight(shape, a, { x: t.x[0]!, z: t.z[0]! }));
-          for (let i = 0; i < t.x.length; i += 5) out.push({ x: t.x[i]!, y: t.y[i]!, z: t.z[i]! });
+          // Every sample over a step or a rise (a hop's arc, a ladder, stairs), else one in five.
+          for (let i = 0; i < t.x.length; i++) {
+            const act = t.act[i] ?? null;
+            const rise = i > 0 && Math.abs(t.y[i]! - t.y[i - 1]!) > 1e-4;
+            const after = i + 1 < t.x.length && (t.act[i + 1] !== null || Math.abs(t.y[i + 1]! - t.y[i]!) > 1e-4);
+            if (i % 5 === 0 || act !== null || rise || after) out.push(act ? { x: t.x[i]!, y: t.y[i]!, z: t.z[i]!, act } : { x: t.x[i]!, y: t.y[i]!, z: t.z[i]! });
+          }
           const last = t.x.length - 1;
           out.push({ x: t.x[last]!, y: t.y[last]!, z: t.z[last]! });
           out.push(...straight(shape, { x: t.x[last]!, z: t.z[last]! }, b));

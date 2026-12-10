@@ -89,7 +89,7 @@ function streetRide(nav: NavGraph, router: Router, gate: number): Track | null {
     const out: number[] = [];
     for (let k = nav.linkStart[n]!; k < nav.linkStart[n + 1]!; k++) {
       const l = nav.links[nav.linkOf[k]!]!;
-      if (l.via === 'interior') continue;
+      if (l.via === 'interior' || l.via === 'hop' || l.via === 'ladder') continue; // a horse neither hops a step nor climbs
       const m = l.a === n ? l.b : l.a;
       if (street(m)) out.push(m);
     }
