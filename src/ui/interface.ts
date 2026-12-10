@@ -11,7 +11,6 @@
 // whether an edit is legal: it asks (game.edit → canApply) and shows the
 // refusal. The view is used only through TownView.
 
-import { fishPage } from '@/empire/jobs/almanac';
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
 import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
@@ -62,15 +61,8 @@ import { createTray, type Tray, type TrayOptions } from './tray';
 import { INPUT } from '@/style/input';
 import { FEEDBACK } from '@/style/animation';
 import { setKindNames, t, type Lang } from '@/i18n';
-import type { EmpireStage } from '@/empire/api';
-import { createEmpireUi, type EmpireSessionExtras, type EmpireUi, type ModeHost } from './empire';
-import type { EmpireSession, SessionDriver } from '@/empire/session';
-import { GATE_REFUSED } from './empire/gate';
 import { createLightsUi, type LightsHost, type LightsUi } from './lights';
 import { LIGHTS_REFUSED } from './lights/gate';
-import { onTownTap, setCoinTarget, tapAt } from '@/life/empire/taps';
-import type { JobFrame } from '@/empire/jobs';
-import { cannonTarget } from '@/empire/jobs/cannon';
 
 export interface InterfaceHost {
   view: TownView;
@@ -121,19 +113,6 @@ export interface InterfaceHost {
   /** Added by Global Village (./forum-button.ts): what the game does for the forum. Without it, or with no VITE_FORUM_URL, no forum. */
   forum?: ForumAppHost;
   /**
-   * Empire (docs/empire/CONTRACTS.md 3.2, 3.3): the empire being played, and the session running it. Both
-   * absent in Free build, and then the interface is exactly Free build's: every Empire path hangs off these.
-   */
-  empire?: EmpireStage;
-  session?: EmpireSession;
-  /** Switching between Free build and Empire (design 9.2). Without it, by the address and a reload. */
-  mode?: ModeHost;
-  /**
-   * Empire's job frame (src/empire/jobs, CONTRACTS 3.5), read as it now is: a tap on a cannon during a raid
-   * starts the cannon job there (design 10). Without it, a cannon is tapped like anything else.
-   */
-  jobs?: { start: JobFrame['start'] };
-  /**
    * Empire, "The lights went out" (./lights; docs/lights/CONTRACTS.md Stage 1): the Empire being played on
    * the one world. Absent in Free build, and then the interface is exactly Free build's.
    */
@@ -159,12 +138,6 @@ export interface Interface {
   readonly hud: { hide(on: boolean): void; readonly hidden: boolean };
   /** Global Village's button (./forum-button.ts); null where there is no forum (no address in the build, a scenario). */
   readonly forum: ForumButton | null;
-  /**
-   * Empire's interface (./empire): null in Free build. The town owner opens its pieces from taps in the town:
-   * `empire.asks.open()` (a request's resident), `empire.keel.open(yard, x, y)` (an empty slip), and reads
-   * `empire.hud.coinTarget()` for where collected coins fly.
-   */
-  readonly empire: EmpireUi | null;
   /** Empire's interface on the one world (./lights): null in Free build. */
   readonly lights: LightsUi | null;
   /** The dressing for the newest world arrived (the guide's ticks for lamps, laundry and parks), and the town it is for. */
@@ -211,8 +184,6 @@ export interface Interface {
     tutorial: { step: string; showing: boolean; say: string };
     /** The red dots on things to try (src/ui/dots.ts). */
     dots: { ready: boolean; showing: string[]; menu: boolean };
-    /** Empire's interface (./empire), null in Free build. */
-    empire: ReturnType<EmpireUi['debug']> | null;
     /** Empire's interface on the one world (./lights), null in Free build. */
     lights: ReturnType<LightsUi['debug']> | null;
     /** Empire's way round the sea (./nav.ts): a glide under way, a let-go pan gliding on, the keys held, the island named on screen, the compass's angle. Null in Free build. */
@@ -385,25 +356,7 @@ export function createInterface(host: InterfaceHost): Interface {
   // ── the pieces of the interface ────────────────────────────────────────
   const root = el('div', { class: 'lc-ui', attrs: { 'data-ui': 'root' } });
   const feedback = createFeedback(root);
-  // Empire (./empire): only with an empire to play. Everything below that differs in Empire asks `empireUi`.
   const address = new URLSearchParams(location.search);
-  // `let`: the player may leave Empire for Free build in the same page (My towns, a town file, a visit), and
-  // then host.empire goes (main.ts reads it as it now is); leftEmpire() below takes Empire's parts away.
-  let empireStage: EmpireStage | null = host.empire ?? null;
-  let empireUi: EmpireUi | null = empireStage
-    ? createEmpireUi({
-        stage: empireStage,
-        session: () => host.session as (Partial<SessionDriver> & EmpireSessionExtras) | undefined,
-        game,
-        feedback,
-        say: (line, x, y) => {
-          const r = canvas.getBoundingClientRect();
-          feedback.refuse(line, x + r.left, y + r.top);
-        },
-        canvas,
-        sea: () => view.sea,
-      })
-    : null;
   // Empire on the one world (./lights): only with an Empire to play.
   const lightsUi: LightsUi | null = host.lights
     ? createLightsUi({
@@ -418,12 +371,11 @@ export function createInterface(host: InterfaceHost): Interface {
     : null;
   /** Empire's way round the sea (./nav.ts), made once the pointer is attached; null in Free build. */
   let nav: Nav | null = null;
-  /** Empire: how erasing goes now has been said (the first right click on the town). */
   /** The game the player's hand edits: in Empire, through the gate (design 9.3). */
-  let handGame: Game = empireUi?.handGame ?? lightsUi?.handGame ?? game;
-  if (empireUi || lightsUi) playMode('empire');
-  /** Empire's say over the tray: emptied when Empire is left, and the tray is Free build's again. */
-  const trayOpts: TrayOptions = lightsUi ? lightsUi.tray : empireUi ? { empirePieces: true, shows: (id) => empireUi?.counts.shows!(id) ?? true, decorate: (b, id) => empireUi?.counts.decorate!(b, id), drawerLabel: (id) => empireUi?.counts.drawerLabel!(id) ?? null } : {};
+  const handGame: Game = lightsUi?.handGame ?? game;
+  if (lightsUi) playMode('empire');
+  /** Empire's say over the tray. */
+  const trayOpts: TrayOptions = lightsUi ? lightsUi.tray : {};
   const tray = createTray({}, trayOpts);
   const markers = createMarkers(view);
   const count = el('div', { class: 'lc-count', attrs: { 'data-ui': 'run-count', 'aria-hidden': 'true', hidden: '' } });
@@ -437,7 +389,7 @@ export function createInterface(host: InterfaceHost): Interface {
     director: mischiefOf(view.stage),
     root,
     refuse: (reason) => refuse(reason, lastUse.x, lastUse.y),
-    empire: () => empireUi !== null,
+    empire: () => lightsUi !== null,
   });
   const offMischief = mischiefOf(view.stage).on(() => api.sync());
   // The Hand (./hand.ts): picks up what is under a press, carries it, throws it.
@@ -456,7 +408,8 @@ export function createInterface(host: InterfaceHost): Interface {
   const undoNow = (): void => {
     tally('undo');
     // In Empire what is done is done: undo reaches the player's own building only (design 6.6).
-    if (!(empireUi ? false : mischief.undo()) && handGame.undo()) tutorial.undone();
+    if (mischief.undo()) return;
+    if (handGame.undo()) tutorial.undone();
     else refusedTravel();
   };
   /** Empire on the one world: an undo or redo the Blocks no longer pay for was refused; say so by the tray. */
@@ -587,75 +540,27 @@ export function createInterface(host: InterfaceHost): Interface {
 
   // ── Empire on offer, and leaving it (design 9.2) ───────────────────────
   // For now only with ?empire=1 in the address (or while one is being played).
-  const empireOffered = empireUi !== null || lightsUi !== null || address.get('empire') === '1';
-  /** An empire was played in this page: one is saved. */
-  const hadEmpire = empireUi !== null;
-  /** Without the session's switch: the mode is remembered and the page opened again in it. */
-  const reopenAs = (mode: 'free' | 'empire'): void => {
-    try {
-      localStorage.setItem('lc:mode', mode);
-    } catch {
-      // No storage: the address alone decides.
-    }
+  const empireOffered = lightsUi !== null || address.get('empire') === '1';
+  /** Empire is opened by its address (the page opened again with ?empire=1; the town is saved as the page goes). */
+  const startEmpire = (from: 'menu' | 'start-card'): void => {
+    track('empire_started', { from, back: false });
     const url = new URL(location.href);
-    if (mode === 'empire') url.searchParams.set('empire', '1');
+    url.searchParams.set('empire', '1');
+    url.hash = '';
     location.assign(url.toString());
   };
-  const startEmpire = (from: 'menu' | 'start-card'): void => {
-    track('empire_started', { from, back: host.mode?.saved ?? false });
-    if (host.mode) host.mode.empire();
-    else reopenAs('empire');
-  };
   const leaveEmpire = (): void => {
-    track('empire_left', { rank: empireStage?.state.rank ?? 0 });
-    // The one world's Empire is left by opening the plain page (it is saved as the page goes).
-    if (lightsUi) return void location.assign(location.pathname);
-    if (host.mode) host.mode.free();
-    else reopenAs('free');
+    track('empire_left', { rank: 0 });
+    // Empire is left by opening the plain page (it is saved as the page goes).
+    location.assign(location.pathname);
   };
-  /** The session's driver (src/empire/session) as it now is: absent in Free build. */
-  const driver = (): (Partial<SessionDriver> & EmpireSessionExtras) | undefined => host.session as (Partial<SessionDriver> & EmpireSessionExtras) | undefined;
-  const backLabel = (): string => ((host.mode?.saved ?? hadEmpire) ? t('Back to your empire') : t('Start an empire'));
+  const backLabel = (): string => t('Start an empire');
   /** The menu's Empire rows, as things now are (design 9.2, 11). */
-  const empireMenu = (): NonNullable<MenuActions['empire']> => {
-    const d = driver();
-    return {
-      playing: empireUi !== null || lightsUi !== null,
-      switchLabel: () => (empireUi || lightsUi ? t('Free build') : backLabel()),
-      switchMode: () => (empireUi || lightsUi ? leaveEmpire() : startEmpire('menu')),
-      ...(d?.file
-        ? {
-            save() {
-              const { name, blob } = d.file!();
-              track('empire_saved_file');
-              download(blob, name);
-            },
-          }
-        : {}),
-      ...(d?.openFile
-        ? {
-            open(file: File) {
-              void file.text().then(async (text) => {
-                const why = await d.openFile!(text);
-                if (why) feedback.toast(why);
-                else track('empire_file_opened');
-              });
-            },
-          }
-        : {}),
-      ...(empireUi?.canRename ? { rename: () => empireUi?.rename() } : {}),
-      ...(d?.copyToFree
-        ? {
-            copy() {
-              track('empire_copied');
-              void d.copyToFree!().then((line) => {
-                if (line) feedback.toast(line);
-              });
-            },
-          }
-        : {}),
-    };
-  };
+  const empireMenu = (): NonNullable<MenuActions['empire']> => ({
+    playing: lightsUi !== null,
+    switchLabel: () => (lightsUi ? t('Free build') : backLabel()),
+    switchMode: () => (lightsUi ? leaveEmpire() : startEmpire('menu')),
+  });
 
   const menu = createMenu({
     // Asked each time the menu opens: Empire's rows as things are then.
@@ -749,7 +654,7 @@ export function createInterface(host: InterfaceHost): Interface {
     // Raiders come on their own only once the player has switched them on in the menu (off by default since
     // 2026-11-27: a raid in the middle of building got in the way). Never in a town's first minutes: src/style/raid.ts.
     // In Empire raids are the empire's to schedule (design 6.6): never the switch's.
-    raidsOf(view.stage).auto = !empireUi && !lightsUi && localStorage.getItem(RAIDERS_KEY) === 'on';
+    raidsOf(view.stage).auto = !lightsUi && localStorage.getItem(RAIDERS_KEY) === 'on';
   } catch {
     // No storage: off.
     raidsOf(view.stage).auto = false;
@@ -760,12 +665,9 @@ export function createInterface(host: InterfaceHost): Interface {
     // Default: on.
   }
 
-  // In Empire the almanac has the Your empire group and ends with the Fish page (src/empire/jobs/almanac.ts).
   const guide = createGuide({
     shape: () => game.shape,
     built: () => collector.built,
-    ...(empireUi ? { empire: true } : {}),
-    extra: () => (host.empire ? fishPage(host.empire) : null),
   });
 
   // ── the collection and the unlock moment (./unlock.ts) ─────────────────
@@ -778,11 +680,6 @@ export function createInterface(host: InterfaceHost): Interface {
       return null;
     }
   })();
-  /**
-   * In Empire the almanac's record is the empire's (design 6.3: per empire, never lc:almanac.built): the
-   * unlock moment plays for a building this empire has not built yet, and nothing is written to storage.
-   */
-  const collectorStore = (stage: EmpireStage | null): Storage | null => (stage ? memoryStorage(BUILT_KEY, JSON.stringify({ v: 1, built: [...stage.state.built] })) : store);
   /** Where the player's last edit was, in the town: the words for a building the dressing holds float there. */
   let handAt: Vec3 | null = null;
   const unlockNotes = createUnlockNotes(view, (id) => {
@@ -808,9 +705,8 @@ export function createInterface(host: InterfaceHost): Interface {
     // Something new in the Almanac: its red dot is back until it is next opened.
     if (made.length > 0 && !guide.isOpen) dots.unlocked();
   };
-  // `let`: leaving Empire for Free build in the same page starts Free build's own record again.
   // Empire on the one world: its discoveries are the Empire's own (the town shows them); Free build's record is not written.
-  let collector = createCollector({ storage: lightsUi ? memoryStorage(BUILT_KEY, JSON.stringify({ v: 1, built: [] })) : collectorStore(empireStage), shape: game.shape, enabled: !scenarioPage && !lightsUi, unlocked });
+  const collector = createCollector({ storage: lightsUi ? memoryStorage(BUILT_KEY, JSON.stringify({ v: 1, built: [] })) : store, shape: game.shape, enabled: !scenarioPage && !lightsUi, unlocked });
   // ?almanac=reset: every building can be unlocked again (to see the moment afresh).
   if (page.get('almanac') === 'reset') collector.reset();
   const fly = createFly({
@@ -950,7 +846,7 @@ export function createInterface(host: InterfaceHost): Interface {
   // Global Village (./forum-button.ts): the pill at the top centre; never in a scenario.
   const forum: ForumButton | null =
     // Not in Empire (design 2: an empire's island is never posted); a page that leaves Empire has it again once reloaded.
-    host.forum && FORUM_URL && !scenarioPage && !empireUi && !lightsUi
+    host.forum && FORUM_URL && !scenarioPage && !lightsUi
       ? createForumButton({
           base: FORUM_URL,
           app: host.forum,
@@ -984,7 +880,7 @@ export function createInterface(host: InterfaceHost): Interface {
   let handTown = '';
   let handPieces = 0;
   const forumNudge = (): void => {
-    if (!forum || empireUi) return;
+    if (!forum || lightsUi) return;
     const town = String(host.game.world.seed);
     if (town !== handTown) {
       handTown = town;
@@ -1039,8 +935,8 @@ export function createInterface(host: InterfaceHost): Interface {
     el('div', { class: 'lc-keys', attrs: { 'data-ui': 'keys', 'aria-hidden': 'true' } }, [
       keyHint('F', t('fly')),
       keyHint('Esc', t('reset view')),
-      // Empire: home and the map (./nav.ts); gone with Empire.
-      ...(empireUi ? [keyHint('H', t('home')), keyHint('M', t('map'))].map((k) => (k.setAttribute('data-nav-key', ''), k)) : []),
+      // Empire: home and the map (./nav.ts).
+      ...(lightsUi ? [keyHint('H', t('home')), keyHint('M', t('map'))].map((k) => (k.setAttribute('data-nav-key', ''), k)) : []),
       keyHint(mac ? '\u2318Z' : 'Ctrl Z', t('undo')),
     ]),
   );
@@ -1063,10 +959,9 @@ export function createInterface(host: InterfaceHost): Interface {
     on: { click: () => track('github_clicked', { from: 'corner' }) },
   });
   root.append(el('div', { class: 'lc-tip' }, [github, coffee]));
-  const slots = Math.max(...DRAWER_IDS.map((d) => drawerItems(d, empireUi !== null || lightsUi !== null).length));
+  const slots = Math.max(...DRAWER_IDS.map((d) => drawerItems(d, lightsUi !== null).length));
   tray.el.style.setProperty('--lc-slots', String(slots));
   (host.parent ?? document.body).append(root);
-  empireUi?.attach(tray, root);
   lightsUi?.attach(tray, root, canvas);
 
   // ── time, undo, redo ───────────────────────────────────────────────────
@@ -1122,8 +1017,6 @@ export function createInterface(host: InterfaceHost): Interface {
   };
 
   const refuse = (reason: string, x: number, y: number): void => {
-    // Empire: a refusal of the gate's is shown its own way (design 6.1); the gate's marker alone says nothing.
-    if (empireUi?.showRefusal(x, y) || reason === GATE_REFUSED) return;
     // Empire on the one world: Blocks or gold refused it (./lights/gate.ts), shown its own way.
     if (lightsUi?.showRefusal(x, y) || reason === LIGHTS_REFUSED) return;
     const r = canvas.getBoundingClientRect();
@@ -1236,11 +1129,7 @@ export function createInterface(host: InterfaceHost): Interface {
         const corner = area ? areaCorner(seen.pick).join() : '';
         const p = seen.pick;
         const areaKey = area ? `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${length}|${p.cell}|${p.target}|${p.normal.join()}|${corner}` : '';
-        // In Empire, only as much of it as the stock allows (design 6.1).
-        const planned = (): Run => {
-          const r = planRun(tool(), seen.pick, seen.ctx, length);
-          return empireUi ? empireUi.fitRun(r, game.world, game) : r;
-        };
+        const planned = (): Run => planRun(tool(), seen.pick, seen.ctx, length);
         const run = area && areaKey === areaRunKey && areaRun ? areaRun : planned();
         if (area) [areaRunKey, areaRun] = [areaKey, run];
         shownRun = run;
@@ -1309,7 +1198,7 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   const rememberLengthHint = (value: string): void => {
     // Empire writes no Free build key: what it has shown is remembered for this visit only.
-    if (empireUi) return;
+    if (lightsUi) return;
     try {
       localStorage.setItem(LENGTH_HINT_KEY, value);
     } catch {
@@ -1365,7 +1254,6 @@ export function createInterface(host: InterfaceHost): Interface {
     }
     // Empire: the gate refused all of it (none left): shown as a single piece's refusal is (design 6.1: the
     // count shakes and its price tag opens). Clicking a square with none left did nothing at all.
-    if (placed === 0 && empireUi) empireUi.showRefusal(x, y);
     if (placed === 0 && lightsUi) lightsUi.showRefusal(x, y);
     if (hoverAt) updateGhost();
   };
@@ -1514,9 +1402,8 @@ export function createInterface(host: InterfaceHost): Interface {
   const closePopups = (): boolean => {
     const menuWasOpen = menu.isOpen;
     menu.close();
-    const empireWasOpen = empireUi?.closeAll() ?? false;
     const lightsWasOpen = lightsUi?.closeAll() ?? false;
-    return tray.closePopups() || menuWasOpen || empireWasOpen || lightsWasOpen;
+    return tray.closePopups() || menuWasOpen || lightsWasOpen;
   };
   /** Closes everything that is open (menu, pop-ups, sliders, the guide); true if anything was. */
   const closeAll = (): boolean => {
@@ -1550,46 +1437,15 @@ export function createInterface(host: InterfaceHost): Interface {
   let hudHidden = false;
   /** Where a painted run's pointer last was. */
   let runAt: [number, number] = [0, 0];
-  /** Where the last tap on the town was (Empire: the slip's price tag opens there). */
-  let lastTap: [number, number] = [0, 0];
-  /** The town's taps that are the interface's to answer (src/life/empire/taps.ts), and where coins fly. */
-  const listenTown = (ui: EmpireUi): (() => void) => {
-    const page = (): [number, number] => {
-      const r = canvas.getBoundingClientRect();
-      return [lastTap[0] + r.left, lastTap[1] + r.top];
-    };
-    setCoinTarget(() => {
-      const [x, y] = ui.hud.coinTarget();
-      const r = canvas.getBoundingClientRect();
-      return [x - r.left, y - r.top];
-    });
-    const offs = [
-      onTownTap(view.stage, 'request', () => {
-        closePopups();
-        ui.asks.open();
-      }),
-      onTownTap(view.stage, 'slip', ({ yard }) => {
-        closePopups();
-        ui.keel.open(yard, ...page());
-      }),
-    ];
-    return () => {
-      setCoinTarget(null);
-      for (const off of offs) off();
-    };
-  };
-  let offTown = empireUi ? listenTown(empireUi) : null;
   // ── Empire: the camera moved as a map (./nav.ts) ───────────────────────
   // Made with the Empire interface and gone with it: while it is there the pointer is read as a map
   // (./gestures.ts 'map'), and the moves, keys, compass and names are its own. Free build never has one.
   const makeNav = (): Nav | null =>
-    (empireUi || host.mapControls) && view.nav
+    host.mapControls && view.nav
       ? createNav({
           view,
           canvas,
           root,
-          session: () => host.session,
-          stage: () => empireStage,
           quiet: () => hudHidden || dismissing || fly.active || growth.active || forum?.isOpen === true,
           homeCamera: () => host.homeCamera?.(),
           size: (by) => changeLength(by),
@@ -1614,22 +1470,8 @@ export function createInterface(host: InterfaceHost): Interface {
         }
         return;
       }
-      // Empire: a purse, a dropped sack, a resident with a request, an empty slip are tapped before anything
-      // is placed there (CONTRACTS 3.4); a power in hand acts instead.
-      // A cannon tapped during a raid: the player is behind it (the pieces owner's cannon job).
-      if (empireUi && empireStage?.raid.on && host.jobs) {
-        const at = look(x, y)?.pick;
-        const gun = at && at.hit === 'block' && (game.world.blocks.get(at.cell)?.kind as string | undefined) === 'cannon' ? cannonTarget(view.stage, at.cell) : null;
-        if (gun && host.jobs.start('cannon', gun)) return;
-      }
-      // (The Hand too: a tap that picked nothing up takes the sack or purse under it.)
-      if (empireUi && (tray.state.idle || !isMischiefTool(tray.state.item) || tray.state.item === 'hand')) {
-        lastTap = [x, y];
-        if (tapAt(view.stage, view.screenToRay(x, y))) return;
-      }
       // Empire on the one world: a ripe bubble under the click is gathered, not built on (the town's taps).
       if (lightsUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
-        lastTap = [x, y];
         if (lightsUi.tap(view.stage, view.screenToRay(x, y))) return;
       }
       if (tray.state.idle) return; // just looking: a click does nothing
@@ -1637,13 +1479,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (isMischiefTool(item)) {
         lastUse = { ...lastUse, x, y };
         const pick = look(x, y)?.pick ?? null;
-        // Empire: a power the rank has brought, and the coins or a charge for it (design 6.7).
-        const power = empireUi?.power(item, pick, x, y);
-        if (power && !power.ok) return;
-        if (mischief.use(item, pick, { shift: lastUse.shift })) {
-          tally(`mischief_${item}`);
-          if (power?.ok) power.pay();
-        }
+        if (mischief.use(item, pick, { shift: lastUse.shift })) tally(`mischief_${item}`);
         return;
       }
       const seen = look(x, y);
@@ -1783,8 +1619,8 @@ export function createInterface(host: InterfaceHost): Interface {
       if (stroke) return strokeEnd();
       run = null;
       game.end();
-      // Empire: a run that ran out of stock on the way says so once, at its end.
-      empireUi?.showRefusal(runAt[0], runAt[1]);
+      // Empire: a run that ran out of blocks on the way says so once, at its end.
+      lightsUi?.showRefusal(runAt[0], runAt[1]);
     },
     dragging(on) {
       canvas.style.cursor = on ? 'grabbing' : '';
@@ -1963,7 +1799,7 @@ export function createInterface(host: InterfaceHost): Interface {
       landHintShown = true;
       feedback.toast(landHint(nav !== null));
       // (Empire writes no Free build key: seen for this visit only.)
-      if (!empireUi && !lightsUi) {
+      if (!lightsUi) {
         try {
           localStorage.setItem(LAND_HINT_KEY, 'seen');
         } catch {
@@ -1984,7 +1820,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const firstVisit = ((): boolean => {
     const q = new URLSearchParams(location.search);
     // Never in Empire: its town is the player's from the first block (design 6.4).
-    return !empireUi && !lightsUi && !q.has('scenario') && !q.has('mischief') && !q.has('post') && !location.hash.startsWith('#t=');
+    return !lightsUi && !q.has('scenario') && !q.has('mischief') && !q.has('post') && !location.hash.startsWith('#t=');
   })();
   const welcome = firstVisit
     ? maybeWelcome(root, {
@@ -1999,7 +1835,7 @@ export function createInterface(host: InterfaceHost): Interface {
           game.undo();
         },
         // The start card offers Empire too, where Empire is on offer (design 9.2).
-        ...(empireOffered ? { empire: { label: host.mode?.saved ? t('Back to your empire') : t('Start an empire'), start: () => startEmpire('start-card') } } : {}),
+        ...(empireOffered ? { empire: { label: t('Start an empire'), start: () => startEmpire('start-card') } } : {}),
       })
     : { waiting: false, townChanged() {}, grown() {}, dispose() {} };
 
@@ -2078,7 +1914,7 @@ export function createInterface(host: InterfaceHost): Interface {
     view,
     storage: store,
     // Not in Empire: its first requests teach it (design 6.3).
-    enabled: !empireUi && !lightsUi && !scenarioPage && (!automatedPage || tutorialParam === 'on') && tutorialParam !== 'off',
+    enabled: !lightsUi && !scenarioPage && (!automatedPage || tutorialParam === 'on') && tutorialParam !== 'off',
     forced: tutorialParam === 'on',
     free: () =>
       !(host.visiting?.() ?? false) &&
@@ -2137,7 +1973,7 @@ export function createInterface(host: InterfaceHost): Interface {
 
   // ?mischief: straight to a grown town with the Mischief drawer open, to try it.
   const openMischief = (): void => {
-    if (empireUi || !new URLSearchParams(location.search).has('mischief')) return;
+    if (lightsUi || !new URLSearchParams(location.search).has('mischief')) return;
     if (!welcomeHasTown()) {
       grow();
       growth.skip(true);
@@ -2172,9 +2008,6 @@ export function createInterface(host: InterfaceHost): Interface {
       },
     },
     forum,
-    get empire() {
-      return empireUi;
-    },
     lights: lightsUi,
     dressed(dressing, shape) {
       collector.dressed(shape ?? game.shape, dressing);
@@ -2213,19 +2046,15 @@ export function createInterface(host: InterfaceHost): Interface {
       root.classList.toggle('lc-visiting', host.visiting?.() ?? false);
       forum?.frame();
       unlockNotes.frame();
-      if (empireUi && !host.empire) leftEmpire();
-      empireUi?.frame();
       lightsUi?.frame();
     },
     sync() {
-      if (empireUi && !host.empire) leftEmpire();
       worldVersion++;
-      undoButton.disabled = !game.canUndo && (empireUi !== null || !mischief.active);
+      undoButton.disabled = !game.canUndo && !mischief.active;
       redoButton.disabled = !game.canRedo;
       showTime();
       showSeasons();
       collector.changed(game.shape);
-      empireUi?.changed();
       lightsUi?.changed();
       guide.townChanged();
       welcome.townChanged();
@@ -2252,7 +2081,6 @@ export function createInterface(host: InterfaceHost): Interface {
       unlocks: unlockNotes.showing(),
       tutorial: tutorial.debug(),
       dots: dots.debug(),
-      empire: empireUi?.debug() ?? null,
       lights: lightsUi?.debug() ?? null,
       nav: nav?.debug() ?? null,
     }),
@@ -2261,9 +2089,6 @@ export function createInterface(host: InterfaceHost): Interface {
       window.clearTimeout(ghostTimer);
       phones.removeEventListener('change', fitPhone);
       offMischief();
-      offStock?.();
-      offTown?.();
-      empireUi?.dispose();
       lightsUi?.dispose();
       nav?.dispose();
       mischief.dispose();
@@ -2286,39 +2111,6 @@ export function createInterface(host: InterfaceHost): Interface {
       root.remove();
     },
   };
-  // Empire: bought or given pieces change what the ghost may show, with no change to the town.
-  let offStock = empireStage?.on('stock', () => {
-    worldVersion++;
-    if (hoverAt) ghostPace.want();
-  });
-  /**
-   * The player left Empire for Free build in this page (main.ts: My towns, a town file, a visit): every part
-   * of Empire's interface goes, and the interface is Free build's again (its tray, buttons, record, raids).
-   */
-  function leftEmpire(): void {
-    empireUi?.dispose();
-    nav?.dispose();
-    nav = null;
-    for (const k of root.querySelectorAll('[data-nav-key]')) k.remove();
-    offStock?.();
-    offStock = undefined;
-    offTown?.();
-    offTown = null;
-    empireUi = null;
-    empireStage = null;
-    handGame = game;
-    playMode('free');
-    for (const k of Object.keys(trayOpts) as (keyof TrayOptions)[]) delete trayOpts[k];
-    tray.refresh();
-    collector = createCollector({ storage: collectorStore(null), shape: game.shape, enabled: !scenarioPage, unlocked });
-    try {
-      raidsOf(view.stage).auto = localStorage.getItem(RAIDERS_KEY) === 'on';
-    } catch {
-      // No storage: off.
-    }
-    menu.close();
-    api.sync();
-  }
   api.sync();
   openMischief();
   return api;

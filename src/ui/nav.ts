@@ -1,7 +1,8 @@
-// Getting round an empire (Empire only; Free build never makes one). Owner: Interface (navigation).
+// Getting round a world wider than an island (the one world, Empire; Free build's single island never makes
+// one). Owner: Interface (navigation).
 //
 // The single-island game's camera turned about one island and zoomed with the wheel only when nothing
-// sizeable was held. An empire is a sea 1 200 columns across, so here the camera moves as a map:
+// sizeable was held. The one world is hundreds of columns across, so here the camera moves as a map:
 //
 //   Mouse and trackpad                       Touch                              Keys
 //   drag: the ground follows the pointer,    one finger: the same               W A S D, arrows: pan (eased,
@@ -10,22 +11,18 @@
 //                                              up or down together)
 //   wheel, pinch: zoom about the pointer,    pinch                              H, Home: glide home
 //     equal steps, into and out of the map                                      M: the map, and back again
-//   click: use the tool (X + click: erase)   tap: use the tool                  Esc: the island under the view
-//   double-click an island on the map: glide down to it                         [ ]: the held piece's size
+//   click: use the tool (X + click: erase)   tap: use the tool                  Esc: the opening view
+//                                                                               [ ]: the held piece's size
 //
 // The pointer itself is read by ./gestures.ts in its 'map' scheme; the interface hands this module what
-// it means. The camera's maths are src/render/camera.ts's (anchorPose, slidePose, liftPose, glide); the
-// view moves through `view.nav`. Every place kept across frames (a glide's ends, where M goes back to)
-// is kept in sea columns, so the focus moving (which shifts render space) never jolts it.
+// it means. The camera's maths are src/render/camera.ts's (anchorPose, slidePose, glide); the
+// view moves through `view.nav`.
 //
-// Beside the moves: a compass in the top-left corner (north on it; a click turns north up), a home
-// button, and the name of the island under the middle of the view, for two seconds whenever it changes.
+// Beside the moves: a compass in the top-left corner (north on it; a click turns north up) and a home button.
 
 import type { CameraPose, TownView } from '@/render/api';
-import { anchorPose, glide as makeGlide, liftPose, slidePose, type Glide } from '@/render/camera';
+import { anchorPose, glide as makeGlide, slidePose, type Glide } from '@/render/camera';
 import { flatFull } from '@/render/sea/plan';
-import { HOME, REGION, SEA_REGIONS, type EmpireStage, type RegionId } from '@/empire/api';
-import type { EmpireSession } from '@/empire/session';
 import { t } from '@/i18n';
 import { el } from './dom';
 import './nav.css';
@@ -35,11 +32,9 @@ export interface NavHost {
   canvas: HTMLElement;
   /** Where the compass and the island's name go. */
   root: HTMLElement;
-  session(): EmpireSession | undefined;
-  stage(): EmpireStage | null;
   /** Something else has the screen or the keys (the helm, a job, fly mode, a card being typed in): no keys, no moves. */
   quiet(): boolean;
-  /** The whole-island view a region opens on, for the focus region (render space). */
+  /** The opening view (render space). */
   homeCamera(): CameraPose | undefined;
   /** The held piece's size, one step longer or shorter ([ and ]). */
   size(by: number): void;
@@ -62,9 +57,9 @@ export interface Nav {
   dragging(on: boolean): void;
   /** X is held: a click erases. */
   readonly erasing: boolean;
-  /** Escape with nothing open: back to the whole-island view over the island under the middle of the view. */
+  /** Escape with nothing open: back to the opening view. */
   reset(): void;
-  /** H: glide to the home island. */
+  /** H: glide home. */
   home(): void;
   /** M: to the flat map, or back to where the view was before it. */
   map(): void;
@@ -72,11 +67,11 @@ export interface Nav {
   frame(): void;
   /** True while the flat map is what shows (a click there is the chart's, not the tool's). */
   readonly charting: boolean;
-  debug(): { gliding: boolean; flinging: boolean; keys: string[]; name: string | null; compass: number };
+  debug(): { gliding: boolean; flinging: boolean; keys: string[]; compass: number };
   dispose(): void;
 }
 
-/** A pose kept in sea columns (target x, z) so a change of focus does not move it. */
+/** A pose kept across frames (a glide's ends, where M goes back to). */
 interface SeaPose {
   yaw: number;
   pitch: number;
@@ -92,11 +87,6 @@ const KEY_EASE = 9;
 /** How quickly a let-go pan slows (per second); it stops under FLING_STOP pixels a second. */
 const FLING_DECAY = 4.2;
 const FLING_STOP = 18;
-/** How quickly the point the view turns about follows the ground under the middle of the screen (per second). */
-const LIFT_RATE = 6;
-/** The island's name: how long it stays, and its fades (seconds). */
-const NAME_SECONDS = 2;
-const NAME_FADE = 0.35;
 
 const PAN_KEYS: Record<string, [number, number]> = {
   w: [0, 1],
@@ -123,17 +113,8 @@ export function createNav(host: NavHost): Nav {
   const size = (): { width: number; height: number } => vnav.size();
   const aspect = (): number => size().width / Math.max(1, size().height);
 
-  // ── sea columns ⇄ render space ─────────────────────────────────────────
-  const toSea = (p: CameraPose): SeaPose => {
-    const s = host.session();
-    const q = s ? s.toSea(p.target[0], p.target[2]) : { sx: p.target[0], sz: p.target[2] };
-    return { yaw: p.yaw, pitch: p.pitch, zoom: p.zoom, at: [q.sx, p.target[1], q.sz] };
-  };
-  const toRender = (p: SeaPose): CameraPose => {
-    const s = host.session();
-    const [x, z] = s ? s.toRender({ sx: p.at[0], sz: p.at[2] }) : [p.at[0], p.at[2]];
-    return { yaw: p.yaw, pitch: p.pitch, zoom: p.zoom, target: [x, p.at[1], z] };
-  };
+  const toSea = (p: CameraPose): SeaPose => ({ yaw: p.yaw, pitch: p.pitch, zoom: p.zoom, at: [p.target[0], p.target[1], p.target[2]] });
+  const toRender = (p: SeaPose): CameraPose => ({ yaw: p.yaw, pitch: p.pitch, zoom: p.zoom, target: [p.at[0], p.at[1], p.at[2]] });
 
   // ── glides ─────────────────────────────────────────────────────────────
   let gliding: { from: SeaPose; to: SeaPose; t: number; at: number; path: Glide | null } | null = null;
@@ -247,8 +228,7 @@ export function createNav(host: NavHost): Nav {
     attrs: { type: 'button', 'aria-label': t('Home island'), 'data-ui': 'nav-home' },
   });
   const card = el('div', { class: 'lc-card lc-corner lc-corner-left lc-nav', attrs: { 'data-ui': 'nav' } }, [compass, homeBtn]);
-  const nameEl = el('div', { class: 'lc-nav-name', attrs: { 'data-ui': 'nav-name', 'aria-live': 'polite' } });
-  host.root.append(card, nameEl);
+  host.root.append(card);
   const needle = compass.querySelector<SVGGElement>('.lc-nav-needle')!;
   compass.addEventListener('click', () => {
     const now = view.getCamera();
@@ -256,53 +236,7 @@ export function createNav(host: NavHost): Nav {
     glideTo({ ...now, yaw: now.yaw - ((((now.yaw % 360) + 540) % 360) - 180) });
   });
   homeBtn.addEventListener('click', () => api.home());
-  let shownName: string | null = null;
-  let nameRegion: RegionId | null = null;
-  let nameLeft = 0;
   let compassAngle = NaN;
-
-  /** The region under the middle of the view, if it is on the sea. */
-  const middleRegion = (): RegionId | null => {
-    const s = host.session();
-    if (!s) return null;
-    const p = vnav.shown();
-    const q = s.toSea(p.target[0], p.target[2]);
-    const gx = Math.floor(q.sx / REGION), gz = Math.floor(q.sz / REGION);
-    return gx < 0 || gz < 0 || gx >= SEA_REGIONS || gz >= SEA_REGIONS ? null : gx + gz * SEA_REGIONS;
-  };
-  /** A region's name to show over it: an inked island's (or one of the player's), not open sea or a bare skerry. */
-  const nameOf = (id: RegionId): string | null => {
-    const stage = host.stage();
-    if (!stage) return null;
-    const mine = stage.state.regions[id];
-    const chart = stage.chart.regions[id];
-    if (!chart || !stage.state.inked.includes(id)) return null;
-    if (mine?.name) return mine.name;
-    if (chart.bounty === 'skerry' && !mine) return null;
-    return chart.name ? t(chart.name) : null;
-  };
-  /** The whole-island view over a region (render space): the opening view of the focus, moved over it. */
-  const islandView = (id: RegionId): CameraPose | null => {
-    const s = host.session();
-    const base = host.homeCamera();
-    if (!s || !base) return null;
-    const gx = id % SEA_REGIONS, gz = Math.floor(id / SEA_REGIONS);
-    const [x, z] = s.toRender({ sx: gx * REGION, sz: gz * REGION });
-    // The focus's own view (drawn back for a tall town) is about its corner at the origin.
-    return { ...base, target: [base.target[0] + x, base.target[1], base.target[2] + z] };
-  };
-
-  // ── the flat map: a double-click on an island glides down to it ──────────
-  const onDouble = (e: MouseEvent): void => {
-    if (host.quiet() || !api.charting) return;
-    const r = canvas.getBoundingClientRect();
-    const hit = view.sea?.pick(e.clientX - r.left, e.clientY - r.top);
-    const to = hit ? islandView(hit.region) : null;
-    if (!to) return;
-    const now = view.getCamera();
-    glideTo({ ...to, yaw: ground?.yaw ?? now.yaw, pitch: ground?.pitch ?? to.pitch });
-  };
-  canvas.addEventListener('dblclick', onDouble);
 
   let last = performance.now();
   const api: Nav = {
@@ -339,16 +273,15 @@ export function createNav(host: NavHost): Nav {
       return erasing;
     },
     get charting() {
-      return view.sea?.charting === true;
+      return false;
     },
     reset() {
-      const id = middleRegion();
-      const to = id === null ? host.homeCamera() : islandView(id);
+      const to = host.homeCamera();
       if (to) glideTo(to);
     },
     home() {
-      // (The one world has no regions: home is the opening view over the first landmass.)
-      const to = host.session() ? islandView(HOME) : (host.homeCamera() ?? null);
+      // Home is the opening view over the landing.
+      const to = host.homeCamera();
       if (to) glideTo(to);
     },
     map() {
@@ -357,11 +290,6 @@ export function createNav(host: NavHost): Nav {
         ground = toSea(now);
         glideTo({ ...now, zoom: flatFull(aspect()) * 0.7 });
       } else if (ground) glideTo(toRender(ground));
-      else {
-        const id = middleRegion();
-        const to = id === null ? null : islandView(id);
-        if (to) glideTo(to);
-      }
     },
     frame() {
       const now = performance.now();
@@ -406,57 +334,20 @@ export function createNav(host: NavHost): Nav {
       const shown = vnav.shown();
       // Down in the 3D view: M comes back here.
       if (flatTurned(goal) < 0.05 && !gliding) ground = toSea(goal);
-      // The view turns about the ground under the middle of the screen: the target slides along the line of
-      // sight to it (the picture does not move), while nothing is turning and nothing is held.
-      // (Not while the helm, a job or fly mode has the screen: their own eyes draw it.)
-      const settled = !host.quiet() && !drag && !gliding && turn === 0 && Math.abs(goal.yaw - shown.yaw) < 0.05 && Math.abs(goal.pitch - shown.pitch) < 0.05;
-      if (settled) {
-        const hit = view.sea?.pick(width / 2, height / 2);
-        const s = host.session();
-        if (hit && s) {
-          const land = s.region(hit.region).terrain.height[Math.floor(hit.x) + Math.floor(hit.z) * REGION] ?? 0;
-          const want = Math.max(0.5, land);
-          const y = goal.target[1];
-          if (Math.abs(want - y) > 0.01) {
-            const to = y + (want - y) * (1 - Math.exp(-LIFT_RATE * dt));
-            const lifted = liftPose(goal, to, vnav.drawn(goal));
-            vnav.move(lifted.target[0] - goal.target[0], lifted.target[1] - goal.target[1], lifted.target[2] - goal.target[2]);
-          }
-        }
-      }
       // The compass: north on screen, as drawn (the flat map turns north up).
       const angle = Math.round(vnav.drawn(shown).yaw * 10) / 10;
       if (angle !== compassAngle) {
         compassAngle = angle;
         needle.style.transform = `rotate(${angle}deg)`;
       }
-      // The island under the middle of the view, named for a moment when it changes (not on the flat map, which names them all).
-      const id = api.charting ? null : middleRegion();
-      if (id !== nameRegion) {
-        nameRegion = id;
-        const name = id === null ? null : nameOf(id);
-        if (name && name !== shownName) {
-          nameEl.textContent = name;
-          nameLeft = NAME_SECONDS + NAME_FADE * 2;
-        }
-        shownName = name;
-      }
-      if (nameLeft > 0) {
-        nameLeft = Math.max(0, nameLeft - dt);
-        const o = Math.min(1, (NAME_SECONDS + NAME_FADE * 2 - nameLeft) / NAME_FADE, nameLeft / NAME_FADE);
-        nameEl.style.opacity = String(Math.max(0, o));
-        nameEl.classList.toggle('lc-nav-name-on', nameLeft > 0);
-      }
     },
-    debug: () => ({ gliding: gliding !== null, flinging: fling !== null, keys: [...held], name: nameLeft > 0 ? nameEl.textContent : null, compass: compassAngle }),
+    debug: () => ({ gliding: gliding !== null, flinging: fling !== null, keys: [...held], compass: compassAngle }),
     dispose() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', letGo);
-      canvas.removeEventListener('dblclick', onDouble);
       canvas.classList.remove('lc-nav-erasing');
       card.remove();
-      nameEl.remove();
     },
   };
   return api;

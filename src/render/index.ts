@@ -72,11 +72,9 @@ import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns } from '@/gen/terrain/terrain.gen';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
-import { eyeFrame, eyeRay, SEA_EYE_FAR, type EyeFrame } from './eyecam';
-import { createSea, type SeaMaterialKind } from './sea';
+import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatAmount, flatFade, flatPose, flatTurn } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
-import type { FullDrawing } from './sea/region';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
@@ -766,7 +764,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   const ghostScene = new THREE.Scene().add(dynamic.addView(ghostMaterial));
   const ghostPostScene = new THREE.Scene().add(screenMesh(ghostComposite));
-  let allPools = [...chunkPools.values(), dynamic, ...moverPools];
+  const allPools = [...chunkPools.values(), dynamic, ...moverPools];
   // The debug handle on the moving things' pool (tools): vertices drawn, and how many of them are retired.
   (globalThis as { __lcMovers?: { count: number; garbage: number } }).__lcMovers = movers.pool;
   const chunkKeyOf = (x: number, z: number): string => `${Math.floor(x / CHUNK)}:${Math.floor(z / CHUNK)}`;
@@ -815,32 +813,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let ghostKeys: string[] = [];
   let ghostSlots: number[] = [];
 
-  // ── Empire's sea (./sea): made with the view, nothing of it on the graphics card until opened ──
-  let seaView: ReturnType<typeof createSea> | null = null;
-  /** The sea's shaders are built (open() waits for them before anything of the sea is drawn). */
-  let seaReady = false;
-  const seaOn = (): boolean => seaReady && seaView !== null && seaView.hooks.open;
-  const seaSkySlab = { value: new THREE.Vector4(SIZE_X / 2, SIZE_Z / 2, 1e5, 1e5) };
-  /** The focus's twins of the page's materials, for the orbit camera and the eye. */
-  const focusSeaMaterials = new Map<string, THREE.RawShaderMaterial>();
-  const seaTwin = (kind: SeaMaterialKind, persp: boolean, uniforms: Record<string, THREE.IUniform> = surfaceUniforms): THREE.RawShaderMaterial => {
-    const base = { surface: surfaceMaterial, bare: bareMaterial, movers: moverMaterial, overlay: overlayMaterial }[kind];
-    const c = base.clone();
-    c.uniforms = uniforms;
-    c.defines = { ...base.defines, SEA: 1, ...(persp ? { PERSP: 1, ...(revz ? { REVZ: 1 } : {}), ...(kind === 'movers' ? { NEAR_FADE: 1 } : {}) } : {}) };
-    return c;
-  };
-  const focusSea = (kind: SeaMaterialKind, persp: boolean): THREE.RawShaderMaterial => {
-    const k = `${kind}:${persp}`;
-    let m = focusSeaMaterials.get(k);
-    if (!m) focusSeaMaterials.set(k, (m = seaTwin(kind, persp)));
-    return m;
-  };
-
   // ── camera ───────────────────────────────────────────────────────────────
   const aspect = (): number => width / height;
-  /** Empire: where the camera may go while the sea is open (null: the map, as ever). */
-  const seaBox = (): SeaBounds | null => (seaOn() ? seaView!.hooks.bounds(aspect()) : null);
+  /** Where the camera may go beyond the map (null: the map, as ever). The retired lattice's sea had its own. */
+  const seaBox = (): SeaBounds | null => null;
   let goal: CameraPose = clampPose({ yaw: 45, pitch: 35, zoom: 1.6, target: [SIZE_X / 2, 1, SIZE_Z / 2] }, aspect());
   let shown: CameraPose = goal;
   let frame: CameraFrame = frameOf(shown, width, height);
@@ -851,7 +827,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The pose drawn: the player's own, or (Empire, drawn far back) risen overhead and turned north for the flat map. */
   /** The Lights: the one world under a mist has a flat map at far zoom (worldmap.ts), as the sea had. */
   const worldMapOn = (): boolean => mistTex !== null && SIZE_X > MAP_DEFAULT;
-  const drawn = (p: CameraPose): CameraPose => (seaOn() ? seaView!.hooks.drawnPose(p, aspect()) : worldMapOn() ? flatPose(p, flatTurn(flatAmount(p.zoom, aspect()))) : p);
+  const drawn = (p: CameraPose): CameraPose => (worldMapOn() ? flatPose(p, flatTurn(flatAmount(p.zoom, aspect()))) : p);
   const applyCamera = (): void => {
     frame = frameOf(drawn(shown), width, height);
     camera.left = -frame.halfW;
@@ -859,7 +835,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     camera.top = frame.halfH;
     camera.bottom = -frame.halfH;
     // One world: on a map wider than the island the clip planes follow the view, as over Empire's sea.
-    if (seaOn() || SIZE_X > MAP_DEFAULT) {
+    if (SIZE_X > MAP_DEFAULT) {
       seaReach = seaClipReach(drawn(shown), width, height);
       camera.near = CAMERA_DISTANCE - seaReach;
       camera.far = CAMERA_DISTANCE + seaReach;
@@ -881,7 +857,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       lens = null;
       return;
     }
-    const f = (lens = eyeFrame(eyePose, width, height, seaOn()));
+    const f = (lens = eyeFrame(eyePose, width, height, false));
     perspCamera.fov = (Math.atan(f.tanY) * 2 * 180) / Math.PI;
     perspCamera.aspect = width / height;
     perspCamera.near = f.near;
@@ -901,15 +877,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const p of allPools) {
       p.mesh.material = p === movers || p === haze ? (m?.movers ?? moverMaterial) : bareOn ? (m?.bare ?? bareMaterial) : (m?.surface ?? surfaceMaterial);
       p.overlay.material = m?.overlay ?? overlayMaterial;
-    }
-    if (seaOn()) {
-      // Empire: the focus wears the sea's twins (shaders/sea.ts); the sea dresses its own.
-      const fly = wearing === 'fly';
-      for (const p of allPools) {
-        p.mesh.material = focusSea(p === movers || p === haze ? 'movers' : bareOn ? 'bare' : 'surface', fly);
-        p.overlay.material = focusSea('overlay', fly);
-      }
-      seaView!.hooks.dress();
     }
     for (const c of moverCaps) c.material = m?.cap ?? capMaterial;
     paperMesh.material = m?.sky ?? paperMaterial;
@@ -1214,93 +1181,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const k of partOutputs.keys()) if (!live.has(k)) partOutputs.delete(k);
   };
 
-  // ── Empire: handing the focus's drawing to the sea and taking a region's over (./sea) ─────────
-  /** The focus's structures and layers become another region's drawing (sea/region.ts FullDrawing); the focus starts empty. */
-  const parkFocus = (): FullDrawing | null => {
-    if (!shape || !registries) return null;
-    for (const [id, d] of structures) {
-      if (d.slot !== 0) {
-        const pool = chunkPools.get(d.chunk)!.pool;
-        const e = pool.entries.get(`s:${id}`);
-        if (e) pool.setSlot(e, 0);
-        slots.release(d.slot);
-        d.slot = 0;
-      }
-      d.alive = false;
-    }
-    let triangles = 0;
-    for (const p of chunkPools.values()) triangles += (p.pool.count - p.pool.garbage) / 3;
-    const full: FullDrawing = {
-      shape,
-      dressing,
-      registries,
-      chunks: new Map(chunkPools),
-      props: new PoolMesh(surfaceMaterial, overlayMaterial, true),
-      structures: new Map([...structures].map(([id, d]) => [id, { hash: d.hash, chunk: d.chunk, anchors: d.anchors, cells: d.cells, edges: d.edges }])),
-      layers: new Map([...layers].map(([id, l]) => [id, { anchors: l.anchors }])),
-      partOutputs: new Map(partOutputs),
-      triangles,
-    };
-    scene.add(full.props.mesh);
-    overlayScene.add(full.props.overlay);
-    // Fresh pools for the focus; the old ones are the sea's now.
-    for (const k of [...chunkPools.keys()]) chunkPools.set(k, addPool(true));
-    allPools = [...chunkPools.values(), dynamic, ...moverPools];
-    groundMotion.clear();
-    structures.clear();
-    layers.clear();
-    partOutputs.clear();
-    spawnOutputs.clear();
-    for (const [id, it] of items) {
-      removeItem(id, it);
-      slots.release(it.slot);
-    }
-    items.clear();
-    unseen.clear();
-    anchorFrames.clear();
-    layout = null;
-    shape = null;
-    dressing = null;
-    pending = new Set();
-    dress();
-    groundStale = true;
-    return full;
-  };
-  /** Takes over a region's full drawing as the focus's: its pools, structures and layers, and its parts' cache. */
-  const adoptFull = (full: FullDrawing): void => {
-    dropAll();
-    for (const [k, p] of chunkPools) {
-      p.dispose();
-      chunkPools.delete(k);
-    }
-    for (const [k, p] of full.chunks) {
-      chunkPools.set(k, p);
-      for (const m of [p.mesh, p.overlay]) {
-        m.matrix.identity();
-        m.matrixWorldNeedsUpdate = true;
-      }
-    }
-    registries = full.registries;
-    for (const [id, d] of full.structures) {
-      structures.set(id, { hash: d.hash, chunk: d.chunk, anchors: d.anchors, cells: d.cells, edges: d.edges, slot: 0, lifts: 0, alive: true });
-      setAnchors(undefined, d.anchors);
-    }
-    const chunks = allChunks();
-    for (const layer of full.registries.generators.layers()) {
-      for (const c of chunks) {
-        const id = `l:${layer.layer}:${c.cx}:${c.cz}`;
-        const kept = full.layers.get(id);
-        if (!kept) continue;
-        layers.set(id, { hash: layer.hash(c, full.shape), anchors: kept.anchors });
-        setAnchors(undefined, kept.anchors);
-      }
-    }
-    for (const [k, o] of full.partOutputs) partOutputs.set(k, o);
-    allPools = [...chunkPools.values(), dynamic, ...moverPools];
-    dress();
-    groundStale = true;
-  };
-
   // ── the stage: how life moves things ─────────────────────────────────────
   const spawnMesh = (data: MeshData, at: Mat4Like): InstanceHandle => {
     const key = `x:${spawnCounter++}`;
@@ -1509,11 +1389,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const first = !busy;
       busy = true;
       const t0 = beginRebuild();
-      // Empire: the region now at the focus was drawn by the sea: its drawing is adopted, not built again.
-      if (seaOn() && nextShape !== shape) {
-        const full = seaView!.hooks.adopt(nextShape);
-        if (full) adoptFull(full);
-      }
       groundMotion.changed(shape, nextShape, lastSeconds ?? 0);
       shape = nextShape;
       syncShape(nextShape, opts?.spread, first);
@@ -1615,22 +1490,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     orbit(dYaw, dPitch) {
       // (On the flat map turning and tilting do nothing.)
-      if (seaOn() && seaView!.hooks.flatAt(goal.zoom, aspect()) > 0.5) return;
       if (worldMapOn() && flatAmount(goal.zoom, aspect()) > 0.5) return;
       goal = clampPose({ ...goal, yaw: goal.yaw + dYaw, pitch: goal.pitch + dPitch }, aspect(), seaBox());
     },
     pan(dx, dy) {
-      if (seaOn()) {
-        // Panned as drawn: on the flat map up the screen is north, whatever the player's own turn.
-        const moved = panPose(drawn(goal), dx, dy, width, height, seaBox());
-        goal = { ...goal, target: moved.target };
-      } else goal = panPose(goal, dx, dy, width, height, seaBox());
+      goal = panPose(goal, dx, dy, width, height, seaBox());
     },
     zoomBy(factor, x, y) {
-      if (seaOn()) {
-        const z = zoomPose(drawn(goal), factor, width, height, x, y, seaBox());
-        goal = clampPose({ ...goal, zoom: z.zoom, target: z.target }, aspect(), seaBox());
-      } else goal = zoomPose(goal, factor, width, height, x, y, seaBox());
+      goal = zoomPose(goal, factor, width, height, x, y, seaBox());
     },
     nav: {
       shown: () => ({ ...shown, target: [...shown.target] as [number, number, number] }),
@@ -1845,8 +1712,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (moved && dressing) syncDressing(dressing, true);
         spreadMs = performance.now() - spreadFrom;
       }
-      // Empire: the other regions of the sea are built within what is left of the frame's budget.
-      if (seaOn()) seaView!.hooks.frame(signals, signals.time.seconds, Math.max(2, REBUILD_BUDGET_MS - spreadMs - (busy ? REBUILD_BUDGET_MS / 2 : 0)));
       busy = false;
       // Camera damping runs on life time, which is already clamped to 100 ms a step.
       const seconds = signals.time.seconds;
@@ -1925,12 +1790,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       pu.uUp.value.set(frame.up[0] * frame.halfH, frame.up[1] * frame.halfH, frame.up[2] * frame.halfH);
       pu.uForward.value.set(...frame.forward);
       pu.uShadow.value = LOOK.slabShadow;
-      if (seaOn()) {
-        // Empire: the slab's shadow on the paper goes with its sides as the sea opens; the eye's sky
-        // washes the sea to the horizon (a slab as big as the sea).
-        pu.uShadow.value = LOOK.slabShadow * (surfaceUniforms as unknown as { uReveal: { value: THREE.Vector4 } }).uReveal.value.x;
-        skyUniforms.uSlab = seaSkySlab;
-      } else skyUniforms.uSlab = paperUniforms.uSlab;
+      skyUniforms.uSlab = paperUniforms.uSlab;
 
       const near = Math.max(LOOK.inkFarPx + 1, LOOK.inkNearPx);
       const closeness = Math.min(1, Math.max(0, (css - LOOK.inkFarPx) / (near - LOOK.inkFarPx)));
@@ -2007,7 +1867,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         setSrgb(sk.uSeaWash.value, PALETTE.sea);
         // Empire: over the open sea the far water and the sky meet in a haze (the sky's own colour at the
         // horizon, skyFragment), never at a ruled line. Not for a distant eye: its picture is the builder's.
-        const haze = seaOn() && !w.distant ? 1 : 0;
+        const haze = 0;
         const pp = sk.uPaper.value, sw = sk.uSeaWash.value;
         cu.uHaze.value.set(pp.x + (sw.x - pp.x) * 0.32, pp.y + (sw.y - pp.y) * 0.32, pp.z + (sw.z - pp.z) * 0.32, haze);
         cu.uHazeAt.value.set(SEA_EYE_FAR * 0.3, SEA_EYE_FAR * 0.92);
@@ -2080,7 +1940,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       else if (slots.moved && groundAge >= GROUND_ITEMS) groundStale = true;
       // Empire: drawn far enough back the sea is a flat map (sea/flat.ts), laid over the page as it fades
       // in; once it covers everything the world is not drawn at all.
-      let flatPass = seaOn() && !lens ? seaView!.hooks.flat() : null;
+      let flatPass: { scene: THREE.Scene; camera: THREE.Camera; fade: number } | null = null;
       // The Lights: the chart is painted a few rows a frame whenever the mask or the land changed, so it
       // is ready before it is asked for (art-0 fix 11: the first M no longer waits for it).
       if (mistMask && shape && worldMapOn()) {
@@ -2122,21 +1982,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         paperMesh.visible = false;
         for (const p of moverPools) p.mesh.visible = false;
         for (const c of moverCaps) c.visible = false;
-        if (seaOn()) seaView!.hooks.showForFocusGround(false);
         scene.overrideMaterial = heightMaterial;
         renderer.setRenderTarget(heightRT);
         renderer.clear(true, true, false);
         renderer.render(scene, mapCamera);
         scene.overrideMaterial = null;
-        if (seaOn()) seaView!.hooks.showForFocusGround(true);
         paperMesh.visible = true;
         moverPools.forEach((p, i) => (p.mesh.visible = shown[i]!));
         renderer.setRenderTarget(shadeRT);
         renderer.render(shadeScene, postCamera);
         mark('ground');
       }
-      if (seaOn()) seaView!.hooks.ground();
-      moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0 && !seaOn()));
+      moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0));
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
       const depthBuffer = renderer.state.buffers.depth;
@@ -2225,89 +2082,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       noiseTex.dispose();
       screenGeometry.dispose();
       for (const m of [surfaceMaterial, bareMaterial, moverMaterial, capMaterial, overlayMaterial, paperMaterial, compositeMaterial, inkMaterial, heightMaterial, shadeMaterial, ghostMaterial, ghostComposite]) m.dispose();
-      seaView?.hooks.dispose();
-      for (const m of focusSeaMaterials.values()) m.dispose();
       if (persp) for (const m of Object.values(persp)) m?.dispose();      renderer.dispose();
     },
   };
-  // ── Empire's sea (./sea): the view lends it its scenes, passes and the focus's drawing ──────────
-  seaView = createSea({
-    renderer,
-    scene,
-    overlayScene,
-    slots,
-    phone,
-    uniforms: surfaceUniforms as unknown as Record<string, THREE.IUniform>,
-    twin: seaTwin,
-    heightMaterial,
-    shadeTwin: (tHeight) =>
-      new THREE.RawShaderMaterial({
-        glslVersion: THREE.GLSL3,
-        vertexShader: screenVertex,
-        fragmentShader: shadeFragment,
-        uniforms: { tHeight: { value: tHeight }, uMap: surfaceUniforms.uMap, uMapRange: surfaceUniforms.uMapRange, uToLight: shadeMaterial.uniforms.uToLight! },
-        depthTest: false,
-        depthWrite: false,
-      }),
-    pool(material, overlay, cull) {
-      const p = new PoolMesh(material, overlay, cull);
-      scene.add(p.mesh);
-      overlayScene.add(p.overlay);
-      return p;
-    },
-    focusShape: () => shape,
-    // (`__lcSeaRough`: the measuring tools' stand-in for a rough level, on a view made with one level.)
-    rough: () => levels[level]!.rough === true || (globalThis as { __lcSeaRough?: boolean }).__lcSeaRough === true,
-    wearing: () => ({ fly: wearing === 'fly', bare: bareOn }),
-    park() {
-      const full = parkFocus();
-      if (full) for (const p of [...full.chunks.values(), full.props]) p.mesh.visible = p.overlay.visible = false;
-      return full;
-    },
-    shift(dx, dz) {
-      const move = (p: CameraPose): CameraPose => ({ ...p, target: [p.target[0] + dx, p.target[1], p.target[2] + dz] });
-      goal = move(goal);
-      shown = move(shown);
-      applyCamera();
-      if (eyePose) {
-        eyePose = { ...eyePose, eye: [eyePose.eye[0] + dx, eyePose.eye[1], eyePose.eye[2] + dz] };
-        applyEyeCamera();
-      }
-    },
-    rayAt: (x, y) => (lens ? eyeRay(lens, x, y, width, height) : rayAt(frame, x, y, width, height)),
-    zoom: () => ({ zoom: shown.zoom, aspect: aspect(), width, height, target: shown.target }),
-    // (A distant eye, the dolly zoom's, draws the builder's picture: the sea draws round the builder's camera for it.)
-    eye: () => (lens && !lens.distant ? lens.eye : null),
-    frame: () => frame,
-    opened(on) {
-      if (!on) {
-        seaReady = false;
-        dress();
-        goal = clampPose(goal, aspect());
-        shown = clampPose(shown, aspect());
-        applyCamera();
-        applyEyeCamera();
-        return Promise.resolve();
-      }
-      if (seaReady) return Promise.resolve();
-      // Built now, and in the background where the browser can (packed.ts: Direct3D); nothing of the sea
-      // is drawn until they are, so no frame waits for them.
-      const mats = [focusSea('surface', false), focusSea('movers', false), focusSea('overlay', false)];
-      if (buildsAhead) mats.push(focusSea('bare', false), focusSea('surface', true), focusSea('movers', true), focusSea('overlay', true));
-      const all = new THREE.Scene();
-      for (const m of mats) all.add(screenMesh(m));
-      return renderer
-        .compileAsync(all, camera)
-        .catch(() => undefined)
-        .then(() => {
-          seaReady = true;
-          dress();
-          applyCamera();
-          applyEyeCamera();
-        });
-    },
-  });
-  view.sea = seaView;
 
   // ── a profiler for the measuring tools (src/fly/testing/judder.mjs) ─────────────────────────────
   // While on, each render pass is waited for (a one-pixel read) and timed: the split of a frame's GPU

@@ -14,18 +14,16 @@
 //   the end      ended('sunk') if it went down; 'looted' if it got away with coins; else 'repelled'
 //                (the town cheers on the shore). Cut short (the page goes, the town changes): 'cut'.
 //
-// The sacks outlive the raid (the empire's sack system draws them and takes the taps:
-// src/life/empire/sacks.system.ts); they live in `sacksOf(stage)`.
+// The sacks outlive the raid; they live in `sacksOf(stage)`.
+//
+// (The Lights, Stage 1 join: the first Empire build that made these is retired and nothing makes one
+// now; kept, with the empire it asks reduced to `RaidEmpire` below, for the raids of a later stage.)
 
 import { CELL_H, key, keyX, keyZ, type CellKey, keyY, SIZE_X, SIZE_Z } from '@/core/grid';
-import type { EmpireStage, RaidTerms } from '@/empire/api';
-import { purseWorthLooting } from '@/empire/raids';
 import type { LifeStage } from '../api';
 import type { Person } from '../people/crowd';
 import type { Board, PlanStep } from '../town/board';
 import { raidsOf } from './raids';
-import { reaches } from '../town/hands';
-import { robTaxCollector, taxCollectorOn } from '../empire/tax.system';
 import type { Raid, Raider } from './raid';
 
 /** A sack of gold lying in the world (not in anybody's hands). */
@@ -58,6 +56,32 @@ export function sacksOf(stage: LifeStage): Sacks {
   return s;
 }
 
+/** What a raid for gold is told when it is sighted. */
+export interface RaidTerms {
+  /** Hits the longship takes before it sinks (design 6.6). */
+  hull: number;
+  /** Seconds of warning between the horn and the landing. */
+  warning: number;
+  /** The most this raid may take from the treasury in all. */
+  limit: number;
+}
+
+/** The empire as a raid for gold asks it. */
+export interface RaidEmpire {
+  purses(): readonly { key: string; at: CellKey; amount: number }[];
+  readonly raid: {
+    /** A looter fills a sack at a purse (by key) or from the treasury (null). Returns the coins in the sack. */
+    take(purse: string | null): number;
+    /** The ship got away with these sacks. */
+    lost(coins: number): void;
+    /** It is over. */
+    ended(how: 'repelled' | 'looted' | 'sunk' | 'cut'): void;
+  };
+}
+
+/** A purse is worth a looter's trip from this many coins. */
+const SACK_PURSE_MIN = 20;
+
 export class RaidGold {
   hits = 0;
   /** Coins in each raider's hands. */
@@ -70,7 +94,7 @@ export class RaidGold {
   aboard = 0;
   finished = false;
 
-  constructor(readonly empire: EmpireStage, readonly terms: RaidTerms, private stage: LifeStage, private raid: Raid) {
+  constructor(readonly empire: RaidEmpire, readonly terms: RaidTerms, private stage: LifeStage, private raid: Raid) {
     for (let i = 0; i < raid.site.landings.length; i++) this.piles.push([]);
   }
 
@@ -95,7 +119,7 @@ export class RaidGold {
     let best: { key: string; at: CellKey; d: number } | null = null;
     for (const q of e.purses()) {
       // A looter goes only for a purse worth the trip (raid.take gives 0 for less).
-      if (!purseWorthLooting(q.amount)) continue;
+      if (q.amount < SACK_PURSE_MIN) continue;
       const cell = walkableNear(board, q.at);
       if (cell === null) continue;
       const d = board.dist(cell, p.cell);
@@ -105,21 +129,6 @@ export class RaidGold {
       const purse = best.key;
       const grab = board.stepAt(best.at, { pose: 'tend', linger: 0.9, brisk: true, tag: 'raid:purse', done: (q) => {
         const n = e.raid.take(purse);
-        if (n > 0) {
-          this.carried.set(r, (this.carried.get(r) ?? 0) + n);
-          q.load = 'gold';
-        }
-      } });
-      return [grab, toPile('gold')];
-    }
-    // The tax collector on his round, if he is near: his satchel (it is the treasury's money he carries).
-    const tc = taxCollectorOn(this.stage);
-    if (tc && board.dist(tc.cell, p.cell) <= 12 && reaches(board, p, tc.cell)) {
-      const cell = tc.cell;
-      const grab = board.stepAt(cell, { pose: 'kick', linger: 0.6, brisk: true, tag: 'raid:rob', done: (q) => {
-        if (Math.hypot(tc.x - q.x, tc.z - q.z) > 1.6 || tc.load !== 'gold') return;
-        const n = e.raid.take(null);
-        robTaxCollector(this.stage);
         if (n > 0) {
           this.carried.set(r, (this.carried.get(r) ?? 0) + n);
           q.load = 'gold';

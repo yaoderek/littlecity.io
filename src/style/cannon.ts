@@ -24,7 +24,7 @@ export const CANNON = defineStyle(
     /** Radius of a ball in the pile beside the gun. */
     ball: 0.048,
 
-    // ── firing (src/life/empire/cannon.system.ts, design 6.6 and 7) ──
+    // ── firing (src/life/cannon/guns.ts, design 6.6 and 7) ──
     /** Squares from the gun within which a raid's longship is fired on (design 7 says 12; 16 lets guns about the town reach a ship coming in, not only once it is beached). */
     range: 16,
     /** Seconds between a crewed gun's shots. */

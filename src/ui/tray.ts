@@ -56,7 +56,7 @@ export interface Tray {
   refresh(): void;
 }
 
-/** Empire's say over the tray (src/ui/empire). Free build passes none, and the tray is as it always was. */
+/** Empire's say over the tray (src/ui/lights). Free build passes none, and the tray is as it always was. */
 export interface TrayOptions {
   /** Whether a button is on the tray at all (Empire: only what the rank has brought). */
   shows?(id: ItemId): boolean;

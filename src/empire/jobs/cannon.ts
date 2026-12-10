@@ -1,7 +1,7 @@
 // The cannon job (design 10; pieces owner): tapping a cannon during a raid puts the player behind
 // it. Drag to aim (sideways turns the gun, up and down raises and lowers it), press to fire, three
 // seconds to reload. The player's shots hit where they land: a white ring on the water shows where
-// the ball will come down, and the ball flies as fired (src/life/empire/cannon-guns.ts).
+// the ball will come down, and the ball flies as fired (src/life/cannon/guns.ts).
 //
 // It should feel good: the view sits low behind the breech looking over the barrel, kicks back and
 // up when the gun fires and settles as the gun is run out again; the smoke rolls out in front and
@@ -13,11 +13,11 @@
 import { SEA_Y, type CellKey } from '@/core/grid';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
-import { cannonsOf, type Battery } from '@/life/empire/cannon-guns';
-import { muzzleAt } from '@/life/empire/cannon-fire';
+import { cannonsOf, type Battery } from '@/life/cannon/guns';
+import { muzzleAt } from '@/life/cannon/fire';
 import { barrelSpan, trunnionAt } from '@/gen/cannon/draw';
 import { CANNON } from '@/style/cannon';
-import type { Job, JobContext, JobInput } from '../api';
+import type { Job, JobContext, JobInput } from './types';
 
 export interface CannonTarget {
   cell: CellKey;

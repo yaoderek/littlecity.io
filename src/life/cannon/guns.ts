@@ -1,4 +1,6 @@
 // The town's cannons in a raid (design 6.6 and 7; pieces owner): the battery of one stage.
+// (Moved from the retired src/life/empire/cannon-guns.ts at the Stage 1 join: no system runs it until
+// a later stage brings the raids back; the cannon job, src/empire/jobs/cannon.ts, still builds on it.)
 //
 // When a raid's longship is within CANNON.range squares of a gun and nothing solid stands between
 // them at the gun's height, a resident runs to the gun (a plan on the town's board: briskly to the
@@ -33,12 +35,12 @@ import { raidsOf } from '../raid/raids';
 import type { Vessel } from '../raid/vessel';
 import type { Board, Chain } from '../town/board';
 import { usableDoors } from '@/resolve/nav';
-import { TopGunner, CLIMB_SECONDS } from './cannon-crew';
+import { TopGunner, CLIMB_SECONDS } from './crew';
 import { canWork } from '../town/hands';
-import { hitSphere, type TapTarget } from './taps';
-import { aimRingMesh, cannonBallMesh, muzzleFlashMesh } from './cannon-art';
-import { aimedAt, aimedLanding, arcAt, clearShot, crewShot, distTo, flightTime, gunsOf, headingTo, inRange, muzzleAt, offHull, type Gun } from './cannon-fire';
-import { hitLongship } from './cannon-hit';
+import { hitSphere, type TapTarget } from '../lights/taps';
+import { aimRingMesh, cannonBallMesh, muzzleFlashMesh } from './art';
+import { aimedAt, aimedLanding, arcAt, clearShot, crewShot, distTo, flightTime, gunsOf, headingTo, inRange, muzzleAt, offHull, type Gun } from './fire';
+import { hitLongship } from './hit';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SMOKE: readonly SpawnSpec[] = [0, 1, 2, 3].map((look) => ({ actor: 'puff', variant: 'smoke', params: { look } }) as const);

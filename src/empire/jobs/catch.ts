@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { PALETTE } from '@/style/palette';
 import { mixColor } from '@/parts/ground/kit';
 import type { FishLook } from './art';
-import { FISHING } from '../tuning';
+import { FISHING } from './tuning';
 
 export type FishKind = 'sprat' | 'herring' | 'mackerel' | 'plaice' | 'bream' | 'pollock' | 'gurnard' | 'bass' | 'eel' | 'cod' | 'dory' | 'halibut';
 export type Oddity = 'boot' | 'bottle' | 'chest';

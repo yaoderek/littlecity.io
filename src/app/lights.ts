@@ -10,7 +10,7 @@
 // never written over; a second tab that opens the same empire takes it over and this one stops writing;
 // where storage is blocked the player is told the empire lasts only until the page closes.
 //
-// Imports nothing from the first Empire build's lattice (src/empire/session, src/render/sea, fly/across).
+// (The first Empire build's lattice, regions with a moving focus, was removed at the Stage 1 join.)
 //
 // The Empire's rules (CONTRACTS Stage 1; wiring owned by Interface): made here from the record's state
 // (`state.empire`, its snapshot) and kept with the world; shown the world after every edit and at every

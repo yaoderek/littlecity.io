@@ -29,9 +29,6 @@ import { createSallies } from './sally';
 import { raidsOf, type Raids, type Summon } from './raids';
 import { planRaid, raidField } from './site';
 import { raiderScale } from './far';
-import { empireOf } from '@/empire/stage';
-import type { EmpireStage } from '@/empire/api';
-import { RaidGold } from './gold';
 import { setBeamTarget } from '../dusk/beam-target';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -213,10 +210,7 @@ export default defineSystem<State>({
         st.beam = false;
         setBeamTarget(ctx.stage, null);
       }
-      const e = empireOf(ctx.stage);
-      // Empire: raids come only when the empire says one is due (never by this town's own timer).
-      if (e) empireRaid(st, e, signals.time.isNight);
-      else autoRaid(st, signals.time.isNight);
+      autoRaid(st, signals.time.isNight);
     }
   },
   dispose(st) {
@@ -229,52 +223,6 @@ export default defineSystem<State>({
     st.own.releaseAll();
   },
 });
-
-/**
- * Empire (design 6.6): a raid comes when the empire says one is due and this town's own rules allow
- * (never at night, at a wedding, on top of other mischief, in a town of fewer than RAID.worth buildings
- * or one more than 40% wrecked); a due raid waits. When it comes it is told the empire's terms: the
- * hull, the warning (the sail holds on the horizon for it) and the limit.
- */
-function empireRaid(st: State, e: EmpireStage, night: boolean): void {
-  if (!e.raid.due()) return;
-  const raids = st.raids;
-  const board = raids.board, shape = raids.shape;
-  if (!board || !shape || night || st.d.active) return;
-  if (st.dueWait > st.played) return;
-  const on = scenesOf(board).on;
-  if (on.some((s) => s.kind === 'wedding') || on.filter((s) => s.big).length >= 2) {
-    st.dueWait = st.played + 5;
-    return;
-  }
-  const seen = new Set<number>();
-  let buildings = 0, wrecked = 0;
-  for (const [c, k] of shape.kinds) {
-    if (!KINDS[k as keyof typeof KINDS]?.building) continue;
-    const sid = shape.structureAt.get(c);
-    if (sid === undefined || seen.has(sid)) continue;
-    seen.add(sid);
-    buildings++;
-    if (shape.structures.get(sid)?.cells.some((x) => shape.world.blocks.get(x)?.ruin)) wrecked++;
-  }
-  if (buildings < RAID.worth || wrecked > buildings * 0.4) {
-    st.dueWait = st.played + 30;
-    return;
-  }
-  // A longship if any shore takes one (its hull is what the empire's cannons and powers count hits on).
-  let why = start(st, { at: null, auto: true, kind: 'landing' });
-  if (why !== null) why = start(st, { at: null, auto: true });
-  const raid = why === null ? raids.current : null;
-  if (!raid) {
-    st.dueWait = st.played + 30;
-    return;
-  }
-  const terms = e.raid.begun();
-  raid.gold = new RaidGold(e, terms, st.stage, raid);
-  // The sail lies on the horizon for whatever of the warning its own voyage in does not take.
-  const sail = raid.site.voyage.arrive.length / RAID.sail;
-  raid.holdFor = Math.max(0, terms.warning - sail);
-}
 
 function start(st: State, s: Summon): string | null {
   const raids = st.raids;

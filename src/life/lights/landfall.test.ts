@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
-import { attachEmpire } from '@/empire/stage';
+import { useEmpire } from './empire';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
@@ -34,7 +34,7 @@ function run(e: FakeEmpire | null, t = town()) {
   setLanding(rec.stage, LANDING);
   const st = landfall.create(ctx);
   landfall.sync!(st, t, null, ctx);
-  if (e) attachEmpire(rec.stage, e as never);
+  if (e) useEmpire(rec.stage, e as never);
   const step = (seconds: number): void => {
     for (let i = 0; i < seconds * 20; i++) landfall.update(st, signals.advance(1 / 20), signals, ctx);
   };

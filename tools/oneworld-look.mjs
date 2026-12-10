@@ -175,7 +175,7 @@ try {
         const e = { type: 'placeBlock', cell: key(i % size, t.height[i], Math.floor(i / size)), kind: 'house', color: 'auto', from: null };
         if (!g.edit(e).ok) continue;
         n++;
-        await new Promise((r) => setTimeout(r, 800));
+        await new Promise((r) => globalThis.setTimeout(r, 800));
       }
     });
     const { profile } = await cdp.send('Profiler.stop');

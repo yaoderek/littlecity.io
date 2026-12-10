@@ -11,7 +11,7 @@ import { poseOf } from '@/parts/people/pose';
 import type { InstanceHandle, LifeStage } from '../api';
 import { placeFigure } from '../mischief/crew';
 import type { Person } from '../people/crowd';
-import type { GunState } from './cannon-guns';
+import type { GunState } from './guns';
 
 /** Seconds inside, climbing, before the gunner comes up on top. */
 export const CLIMB_SECONDS = 3;

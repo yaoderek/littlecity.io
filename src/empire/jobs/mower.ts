@@ -10,7 +10,7 @@
 //                square of a field once in a year of the empire's calendar
 
 import { WHEAT_ROWS } from '@/gen/floor/gardens';
-import { HARVEST } from '../tuning';
+import { HARVEST } from './tuning';
 
 export const SWING = {
   /** Seconds a swing takes, and how far through it the blade passes the wheat. */

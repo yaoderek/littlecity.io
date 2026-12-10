@@ -32,7 +32,7 @@ declare module '@/core/vocab' {
   }
   interface SocketVocab {
     // R-C01: the cannon's muzzle at rest; +Z out of the bore. The cannon generator supplies the frame.
-    // Smoke and the ball leave from here (src/life/empire/cannon.system.ts).
+    // Smoke and the ball leave from here (src/life/cannon/guns.ts).
     'cannon-muzzle': true;
     // R-C02: the top of the Flag's pole; +Y up.
     'flag-top': true;

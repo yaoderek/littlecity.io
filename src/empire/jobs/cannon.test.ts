@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import type { EyePose } from '@/render/api';
-import type { Battery, GunState } from '@/life/empire/cannon-guns';
-import type { JobContext, JobInput } from '../api';
+import type { Battery, GunState } from '@/life/cannon/guns';
+import type { JobContext, JobInput } from './types';
 import { AIM, createCannonJob } from './cannon';
 
 const CELL = key(20, 1, 20);

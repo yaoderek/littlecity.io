@@ -15,8 +15,6 @@
 // still happens, silently). Pure of the clock: time is the board's, chance rand(seed, ...).
 
 import { rand } from '@/core/rand';
-import { keyX, keyZ } from '@/core/grid';
-import { empireOf } from '@/empire/stage';
 import type { LifeStage } from '@/life/api';
 import { WARES, type Picture } from '@/parts/people/talk-art';
 import { TALK } from '@/style/town-life';
@@ -281,8 +279,6 @@ export function stepTalks(board: Board): void {
           talk.state = 'done';
         } else {
           talk.state = 'flying';
-          // Little Empire: the sale is seen at its earner (its pouch jingles; show only).
-          if (board.stage) saleSeen(board.stage, talk.counter);
         }
       }
       if (talk.state === 'flying' && s >= talk.handAt + TALK.handFlight) {
@@ -307,21 +303,6 @@ export function stepTalks(board: Board): void {
     const t = talks.list[i]!;
     if (t.state === 'off' || (t.state === 'done' && now - t.start > t.end + 1.5)) talks.list.splice(i, 1);
   }
-}
-
-/** Little Empire: a sale at a counter is told to the earner nearest it (the purse's jingle). Nothing in Free build. */
-function saleSeen(stage: LifeStage, at: Counter['at']): void {
-  const e = empireOf(stage);
-  if (!e) return;
-  let best: string | null = null, bd = 2.5;
-  for (const er of e.earners()) {
-    const d = Math.min(Math.hypot(keyX(er.at) + 0.5 - at.x, keyZ(er.at) + 0.5 - at.z), Math.hypot(keyX(er.anchor) + 0.5 - at.x, keyZ(er.anchor) + 0.5 - at.z));
-    if (d < bd) {
-      bd = d;
-      best = er.key;
-    }
-  }
-  if (best) e.sale(best);
 }
 
 /** The thing in the air between the counter and the hand, if any (tests count it as in a hand). */

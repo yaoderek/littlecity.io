@@ -10,7 +10,6 @@
 
 import type { CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import type { SeaView } from '@/empire/api';
 import type { LifeStage, Signals } from '@/life/api';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
 
@@ -209,11 +208,6 @@ export interface TownView {
   pending(): number;
   /** Milliseconds the last frame spent on those waiting rebuilds (held to a budget, src/render/rebuild-budget.ts). */
   spreadMs?(): number;
-  /**
-   * Added by Empire (docs/empire/CONTRACTS.md 3.6; src/render/sea): the giant map. Never opened in Free
-   * build, and until it is opened the view draws exactly what it drew without it.
-   */
-  sea?: SeaView;
   dispose(): void;
 }
 
