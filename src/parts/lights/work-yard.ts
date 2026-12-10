@@ -40,9 +40,9 @@ export const YARD = {
   timber: '#a47852',
   /** The shed's shingles. */
   shingle: '#b0805a',
-  /** Freshly cut stone: paler than the cliff's rock. */
-  cut: '#efe7d6',
-  cutShade: '#ddd2bd',
+  /** Freshly cut stone: a step paler than the cliff's rock (#c8b59c). */
+  cut: '#e6d9c0',
+  cutShade: '#d6c6a8',
   /** Iron: the saw, the pick's head, wedges. */
   iron: '#6f707b',
 } as const;
@@ -158,8 +158,9 @@ export function drawCutFace(b: MeshBuilder, rise: number, seed: number): void {
     [-0.47, 0.38, 0.28, H * 0.34, H * 0.68],
     [-0.3, 0.47, 0.4, H * 0.68, H],
   ];
-  b.with({ color: YARD.cut, pattern: PATTERN.stone, ink: 'cut-face' }, () => {
-    for (const [x0, x1, z, y0, y1] of benches) b.box([x0, y0, z], [x1, y1, 0.5], { skip: ['bottom', 'n'] });
+  // Each bench runs back into the rock column (to z = 0.8), so it meets the bank however the bank is rounded.
+  b.with({ color: YARD.cut, pattern: PATTERN.rock, ink: 'cut-face' }, () => {
+    for (const [x0, x1, z, y0, y1] of benches) b.box([x0, y0, z], [x1, y1, 0.8], { skip: ['bottom', 'n'] });
   });
   // Blocks cut and left standing on the benches, waiting for the shear-legs.
   b.with({ color: YARD.cutShade, pattern: PATTERN.stone, ink: 'half-block' }, () => {

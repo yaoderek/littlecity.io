@@ -42,12 +42,12 @@ describe('the working yards', () => {
     expect(Math.max(-min[0], max[0])).toBeLessThan(0.5);
   });
 
-  test('the cut face stands in its square against the rock, no higher than the rock', () => {
+  test('the cut face stands in its square and runs back into the rock, no higher than the rock', () => {
     for (const rise of [2, 3, 4]) {
       const { min, max } = meshBounds(built((b) => drawCutFace(b, rise, 0.5)));
       expect(min[1]).toBeGreaterThanOrEqual(0);
       expect(max[1]).toBeLessThanOrEqual(rise * 0.8);
-      expect(max[2]).toBeLessThanOrEqual(0.5);
+      expect(max[2]).toBeLessThanOrEqual(0.8);
       expect(Math.max(-min[0], max[0])).toBeLessThan(0.5);
     }
   });
