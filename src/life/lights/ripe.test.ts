@@ -9,7 +9,7 @@ import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
 import gold, { goldOn } from './gold.system';
-import ripe, { ripeOn } from './ripe.system';
+import ripe, { crewOf, heapOf, ripeOn, SIZE_SCALE, sizeOf, swell } from './ripe.system';
 import { tapAt } from './taps';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
@@ -80,5 +80,48 @@ describe('ripe bubbles and gathering', () => {
     step(0.6);
     expect(tapAt(rec.stage, down(25, 25))).toBe(false);
     expect(e.calls.length).toBe(0);
+  });
+});
+
+describe('swelling bubbles (Round A)', () => {
+  test('four sizes, each bigger; a size change swells over a second, never a jump', () => {
+    expect(SIZE_SCALE[1]).toBeGreaterThan(SIZE_SCALE[0]);
+    expect(SIZE_SCALE[2]).toBeGreaterThan(SIZE_SCALE[1]);
+    expect(SIZE_SCALE[3]).toBeGreaterThan(SIZE_SCALE[2]);
+    const r = { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard' as const, golden: false, size: 0 as 0 | 1 | 2 | 3 };
+    const e = fakeEmpire({ ripe: [r] });
+    const { step, on } = run(e);
+    step(0.6);
+    expect(on().scales['orchard@2']).toBeCloseTo(SIZE_SCALE[0]);
+    e.list.ripe = [{ ...r, size: 2 }];
+    let last = on().scales['orchard@2']!;
+    let biggestJump = 0;
+    for (let i = 0; i < 60; i++) {
+      step(0.05);
+      const now = on().scales['orchard@2']!;
+      biggestJump = Math.max(biggestJump, now - last);
+      last = now;
+    }
+    expect(last).toBeCloseTo(SIZE_SCALE[2]);
+    // At most a twentieth of a second's swelling each frame.
+    expect(biggestJump).toBeLessThanOrEqual((SIZE_SCALE[1] - SIZE_SCALE[0]) * 0.06);
+  });
+
+  test('a bubble without a size (a fake from before Round A) is plain', () => {
+    expect(sizeOf({ key: 'a', at: 0, kind: 'orchard', golden: false })).toBe(0);
+    expect(swell(1, 3, 100)).toBeCloseTo(SIZE_SCALE[3]);
+  });
+
+  test('the crew: the rules\' crew within the device\'s cap; a big wheat harvest goes home heaped in a handcart', () => {
+    const g = { id: 1, key: 'k', kind: 'wheat-field' as const, gold: 10, stops: [] };
+    expect(crewOf({ ...g, crew: 4 }, 2, 4)).toBe(4);
+    expect(crewOf({ ...g, crew: 4 }, 2, 3)).toBe(3);
+    expect(crewOf({ ...g, crew: 1 }, 2, 4)).toBe(1);
+    expect(crewOf(g, 2, 4)).toBe(2);
+    expect(heapOf('wheat-field', 4, 0, 'sheaf')).toBe('cart-3');
+    expect(heapOf('wheat-field', 3, 0, 'sheaf')).toBe('cart-2');
+    expect(heapOf('wheat-field', 3, 1, 'sheaf')).toBe('sheaf');
+    expect(heapOf('wheat-field', 2, 0, 'sheaf')).toBe('sheaf');
+    expect(heapOf('orchard', 4, 0, 'apples')).toBe('apples');
   });
 });
