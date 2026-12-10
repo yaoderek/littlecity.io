@@ -108,7 +108,6 @@ export function flagshipJob(): FlagshipJob {
   let off: (() => void) | null = null;
   let mark: HTMLDivElement | null = null;
   let arc: SVGCircleElement | null = null;
-  let time = 0;
   let helmHint: string | null = null;
   let shown = '';
   const onMove = (e: PointerEvent): void => {
@@ -185,7 +184,6 @@ export function flagshipJob(): FlagshipJob {
       ctx = c;
       target = tg;
       voyage = voyageOf(tg.sea, tg.ship);
-      time = 0;
       aim = null;
       why = '';
       shown = '';
@@ -246,7 +244,6 @@ export function flagshipJob(): FlagshipJob {
     },
     step(dt: number, input: JobInput) {
       if (!ctx || !target) return;
-      time += dt;
       const sea = target.sea(), id = target.ship();
       const h = sea && id !== null ? sea.get(id) : null;
       if (!sea || !h) {
