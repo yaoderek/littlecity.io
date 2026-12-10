@@ -10,8 +10,9 @@
 //               six), and walks home
 //   rock fisher out to the landing's rocks (beside the settler who fishes there), fishing; every forty
 //               seconds she carries her catch up to the stall it feeds, and back
-//   gatherer    when a ripe bubble within 12 columns of her home is plump or bigger she walks over,
-//               picks it (it pops and pays: ripe.system.ts's pickRipe) and carries the basket home
+//   gatherer    when a bubble ripens within 12 columns of her home she walks over with her basket and
+//               stands by it; the rules gather it themselves once it is plump (it pops, ripe.system.ts, and
+//               its coin rises: `earned` why 'gather'), and she carries the basket home
 //
 // Already-taught settlers (a game reloaded) are read from `apprentices()` at the start. Each is one
 // walker (./walker.ts), seen going out at her door and back in at it; nothing appears in the open.
@@ -27,10 +28,10 @@ import type { Load } from '../../people/errand';
 import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { riseTo } from '../gold.system';
 import { groundY, Paths, type P2 } from '../paths';
-import { GROWN, pickRipe } from '../ripe.system';
+import { GROWN } from '../ripe.system';
 import { MeshPool, rough } from '../view';
 import { PACE, Walker } from '../walker';
-import { FISHING, fisherStall, nearestTree, plumpNear, setOffAfter } from './apprentice';
+import { bubbleNear, FISHING, fisherStall, nearestTree, setOffAfter } from './apprentice';
 import { reads } from './reads';
 
 type Phase = 'in' | 'out' | 'chop' | 'carry' | 'drop' | 'back' | 'fish' | 'sell' | 'pick';
@@ -255,10 +256,11 @@ function stepFisher(st: State, h: Hand): void {
 
 function stepGatherer(st: State, h: Hand): void {
   const e = st.empire!;
+  const here = (): boolean => e.ripe().some((r) => r.key === h.key);
   switch (h.phase) {
     case 'in': {
       if (st.again > 0) break;
-      const r = plumpNear(e.ripe(), h.home);
+      const r = bubbleNear(e.ripe(), h.home);
       if (!r) break;
       h.key = r.key;
       h.target = r.at;
@@ -267,9 +269,9 @@ function stepGatherer(st: State, h: Hand): void {
       h.w.load = GROWN[r.kind]?.tool ?? 'basket';
       break;
     }
-    case 'out': {
-      // Gone before she got there (tapped by the player, gathered by a barn): home again.
-      if (!e.ripe().some((r) => r.key === h.key)) {
+    case 'out':
+      // Gathered before she got there (tapped by the player, a barn): home again.
+      if (!here()) {
         goHome(st, h, null);
         break;
       }
@@ -280,15 +282,14 @@ function stepGatherer(st: State, h: Hand): void {
         if (h.target !== null) h.w.face(centre(h.target).x, centre(h.target).z);
       }
       break;
-    }
-    case 'pick':
-      if (h.t > 1.6) {
-        const r = e.ripe().find((q) => q.key === h.key);
-        const ok = h.key !== null && pickRipe(st.stage, h.key);
-        if (ok) st.picked++;
-        goHome(st, h, ok && r ? (GROWN[r.kind]?.load ?? 'basket') : null);
-      }
+    case 'pick': {
+      // She tends it until the rules gather it (plump); then home with the basket full.
+      if (here() && h.t < 150) break;
+      const kind = e.producers().find((p) => p.key === h.key)?.kind;
+      if (!here()) st.picked++;
+      goHome(st, h, kind ? (GROWN[kind]?.load ?? 'basket') : 'basket');
       break;
+    }
     case 'back':
       if (h.w.arrived) {
         h.phase = 'in';

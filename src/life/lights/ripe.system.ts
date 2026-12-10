@@ -42,7 +42,7 @@ import { raidsOf } from '../raid/raids';
 import type { Board, Chain, PlanStep } from '../town/board';
 import { reaches } from '../town/hands';
 import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire } from './empire';
-import { coinUpAt, riseTo } from './gold.system';
+import { riseTo } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
 
@@ -59,8 +59,8 @@ export const GROWN: Partial<Record<ProducerKind, { pic: CardPicture; load: Load;
 const PLAIN = { pic: 'coins' as CardPicture, load: 'sack' as Load, tool: null, pose: 'tend' as PoseName, hands: 1 };
 const grown = (kind: ProducerKind): NonNullable<(typeof GROWN)[ProducerKind]> => GROWN[kind] ?? PLAIN;
 
-/** How big a bubble is drawn at each size (plain, plump, heavy, bursting), against the plain one. */
-export const SIZE_SCALE = [1, 1.22, 1.42, 1.62] as const;
+/** How big a bubble is drawn at each size (plain, plump, heavy, bursting), against the plain one: a little, the gold rim and the seeds tell the size. */
+export const SIZE_SCALE = [1, 1.12, 1.25, 1.38] as const;
 /** Seconds a bubble takes to grow to its next size. */
 export const SWELL = 1;
 
@@ -113,6 +113,8 @@ interface State {
   drawnAt: Map<string, { x: number; y: number; z: number; r: number }>;
   /** Each bubble's size and its drawn scale (gliding to the size's). */
   sizes: Map<string, { size: 0 | 1 | 2 | 3; scale: number }>;
+  /** Bubbles gathered by themselves and popped (tests). */
+  popped: number;
   /** Gatherings paid (tests). */
   paid: number;
   firsts: number;
@@ -192,8 +194,7 @@ function finish(st: State, pl: Playing): void {
   }
   pl.done = true;
   st.paid++;
-  const end = n ? pl.g.stops[n - 1]! : pl.at;
-  coinUpAt(st.stage, end, Math.min(6, 1 + Math.round(pl.g.gold / 40)));
+  // Its pay rises from the rules' `earned` (why 'gather') at the end (gold.system.ts), never twice.
 }
 
 /** Seconds from the start to the pay, roughly: the walk to the grower, the work, the stops, a pause at each. */
@@ -307,27 +308,6 @@ export function tapRipe(stage: LifeStage, key: string): boolean {
 }
 const ripeCell = new Map<number, CellKey>();
 
-/**
- * The town's own gatherer (Round A, Show them once: work/apprentice.system.ts) has reached a ripe bubble
- * and picked it: popped, and gathered by herself (`gather(key, 'auto')`: the pay rises where it grows; no
- * hands are called, she carries it). False if it is no longer ripe.
- */
-export function pickRipe(stage: LifeStage, key: string): boolean {
-  const st = states.get(stage);
-  const e = st?.empire;
-  if (!st || !e) return false;
-  const r = st.list.find((q) => q.key === key);
-  if (!r) return false;
-  const b = bubbleAt(st.shape, r);
-  fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.4 + t, 0.4 + t, 0.4 + t, out), { smooth: true });
-  const g = e.gather(key, 'auto');
-  if (!g) return false;
-  st.list = st.list.filter((q) => q.key !== key);
-  st.drawnAt.delete(key);
-  st.again = 0;
-  return true;
-}
-
 function step(st: State, dt: number): void {
   const e = st.empire!;
   const board = raidsOf(st.stage).board;
@@ -335,7 +315,15 @@ function step(st: State, dt: number): void {
   if (st.again <= 0) {
     st.again = 0.5;
     const busy = new Set([...st.playing.values()].filter((p) => !p.done).map((p) => p.g.key));
+    const was = st.list;
     st.list = e.ripe().filter((r) => !busy.has(r.key) && !st.waiting.some((g) => g.key === r.key));
+    // Gathered by itself (a barn, the taught gatherer): it pops where it hung, never just goes.
+    for (const r of was) {
+      if (st.list.some((q) => q.key === r.key) || busy.has(r.key)) continue;
+      const b = bubbleAt(st.shape, r);
+      fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.4 + t, 0.4 + t, 0.4 + t, out), { smooth: true });
+      st.popped++;
+    }
   }
   // Gatherings waiting for hands start as hands allow.
   const cap = capFor(3, 2, 1);
@@ -430,16 +418,16 @@ function targets(st: State): TapTarget[] {
 const states = new WeakMap<LifeStage, State>();
 
 /** The bubbles and gatherings as the town draws them (tests, the pictures). */
-export function ripeOn(stage: LifeStage): { bubbles: readonly string[]; scales: Readonly<Record<string, number>>; waiting: number; playing: number; paid: number; firsts: number; hands: number } | null {
+export function ripeOn(stage: LifeStage): { bubbles: readonly string[]; popped: number; scales: Readonly<Record<string, number>>; waiting: number; playing: number; paid: number; firsts: number; hands: number } | null {
   const st = states.get(stage);
-  return st ? { bubbles: [...st.drawnAt.keys()], scales: Object.fromEntries([...st.sizes].map(([k, v]) => [k, v.scale])), waiting: st.waiting.length, playing: [...st.playing.values()].filter((p) => !p.done).length, paid: st.paid, firsts: st.firsts, hands: [...st.playing.values()].reduce((n, p) => n + p.hands.length, 0) } : null;
+  return st ? { bubbles: [...st.drawnAt.keys()], popped: st.popped, scales: Object.fromEntries([...st.sizes].map(([k, v]) => [k, v.scale])), waiting: st.waiting.length, playing: [...st.playing.values()].filter((p) => !p.done).length, paid: st.paid, firsts: st.firsts, hands: [...st.playing.values()].reduce((n, p) => n + p.hands.length, 0) } : null;
 }
 
 export default defineSystem<State>({
   id: 'lights.ripe',
   order: 42,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, shape: null, list: [], waiting: [], playing: new Map(), pool: new MeshPool(ctx.stage), chain: { id: 'lights-gather', sync() {}, offer: () => null, keeps: () => true }, untap: () => {}, again: 0, drawnAt: new Map(), sizes: new Map(), paid: 0, firsts: 0 };
+    const st: State = { stage: ctx.stage, empire: null, shape: null, list: [], waiting: [], playing: new Map(), pool: new MeshPool(ctx.stage), chain: { id: 'lights-gather', sync() {}, offer: () => null, keeps: () => true }, untap: () => {}, again: 0, drawnAt: new Map(), sizes: new Map(), popped: 0, paid: 0, firsts: 0 };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     states.set(ctx.stage, st);
     return st;

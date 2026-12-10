@@ -1189,7 +1189,9 @@ export function weddingChain(): WeddingChain {
         flyBouquet(dt);
         if (t > 9 && !bouquet) throwBouquet(board);
         for (const k of [16, 24]) if (t > k && t - dt <= k && centre) shower(board, centre.x, centre.y, centre.z, 30, k);
-        if (t > WEDDING.square) {
+        // Lights: in Empire, once the rules' wedding day is over the party goes home after the bouquet (null in Free build).
+        const over = (bigDaysOf(board.crowd)?.on('wedding') === false && t > 12);
+        if (t > WEDDING.square || over) {
           // Home, and out of their finery.
           for (const m of members) {
             const p = m.p;

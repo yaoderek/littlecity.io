@@ -54,7 +54,8 @@ describe('ripe bubbles and gathering', () => {
     step(30);
     expect(e.calls.filter((c) => c[0] === 'carried').map((c) => c[2])).toEqual([0, 1]);
     expect(on().paid).toBe(1);
-    expect(coins().launched).toBeGreaterThanOrEqual(1);
+    // Its coin is the rules' `earned` (why 'gather'), drawn by gold.system.ts: not drawn twice here.
+    expect(coins().launched).toBe(on().firsts);
   });
 
   test('over ten seconds before the pay: a first coin as the work begins; a short one has none', () => {
@@ -124,4 +125,15 @@ describe('swelling bubbles (Round A)', () => {
     expect(heapOf('wheat-field', 2, 0, 'sheaf')).toBe('sheaf');
     expect(heapOf('orchard', 4, 0, 'apples')).toBe('apples');
   });
+});
+
+test('a bubble gathered by itself (a barn, the taught gatherer) pops where it hung', () => {
+  const e = fakeEmpire({ ripe: [{ key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard', golden: false, size: 1 }] });
+  const { step, on } = run(e);
+  step(0.6);
+  expect(on().bubbles).toEqual(['orchard@2']);
+  e.list.ripe = [];
+  step(0.6);
+  expect(on().bubbles).toEqual([]);
+  expect(on().popped).toBe(1);
 });

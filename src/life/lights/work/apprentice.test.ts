@@ -14,7 +14,7 @@ import { setLanding, useEmpire, type Producer, type Ripe } from '../empire';
 import gold, { goldOn } from '../gold.system';
 import ripe from '../ripe.system';
 import { fakeEmpire } from '../testing/fake';
-import { fisherStall, nearestTree, plumpNear, ROUND, setOffAfter } from './apprentice';
+import { bubbleNear, fisherStall, nearestTree, ROUND, setOffAfter } from './apprentice';
 import apprentices, { apprenticesOn } from './apprentice.system';
 
 function town() {
@@ -62,10 +62,11 @@ describe('show them once', () => {
     expect(setOffAfter(500)).toBe(0);
   });
 
-  test('the gatherer goes only for a plump or bigger bubble within reach of her home', () => {
+  test('the gatherer goes for the nearest bubble within reach of her home', () => {
     const at = (x: number, size: 0 | 1 | 2 | 3): Ripe => ({ key: `orchard@${x}`, at: key(x, 1, 20), kind: 'orchard', golden: false, size });
-    expect(plumpNear([at(16, 0), at(40, 3)], HOME)).toBeNull();
-    expect(plumpNear([at(16, 0), at(22, 1), at(18, 2)], HOME)!.key).toBe('orchard@18');
+    expect(bubbleNear([at(40, 3)], HOME)).toBeNull();
+    expect(bubbleNear([at(22, 1), at(18, 0)], HOME)!.key).toBe('orchard@18');
+    expect(bubbleNear([at(22, 1), at(18, 0)], HOME, 1)!.key).toBe('orchard@22');
   });
 
   test('the rock fisher sells at the stall her link feeds, else the nearest within 40 steps', () => {
@@ -107,19 +108,22 @@ describe('show them once', () => {
     expect(on().hands[0]!.phase).toBe('in');
   });
 
-  test('the gatherer walks to a plump bubble and picks it (gathered by herself); a plain one she leaves', () => {
+  test('the gatherer walks to a ripening bubble and stands by it; the rules gather it (never the town), and she carries it home', () => {
     const e = fakeEmpire({ ripe: [{ key: 'orchard@1', at: key(18, 1, 22), kind: 'orchard', golden: false, size: 0 }] });
     const { step, on } = run(e);
     step(0.1);
     e.emit('taught', { trade: 'gatherer', home: HOME });
-    step(5);
-    expect(on().hands[0]!.phase).toBe('in');
-    e.list.ripe = [{ ...e.list.ripe[0]!, size: 1 }];
-    step(30);
-    expect(e.calls).toContainEqual(['gather', 'orchard@1', 'auto']);
+    step(20);
+    expect(on().hands[0]!.phase).toBe('pick');
+    expect(e.calls.some((c) => c[0] === 'gather')).toBe(false);
+    // Plump: the rules gather it by themselves.
+    e.list.ripe = [];
+    step(1);
     expect(on().picked).toBe(1);
+    expect(on().hands[0]!.phase).toBe('back');
     step(20);
     expect(on().hands[0]!.phase).toBe('in');
+    expect(e.calls.some((c) => c[0] === 'gather')).toBe(false);
   });
 
   test('the rock fisher fishes, then carries her catch to the stall and back', () => {

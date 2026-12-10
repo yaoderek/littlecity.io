@@ -4,7 +4,8 @@
 //               time to be chopping when the rules' next felling comes (every ROUND seconds)
 //   rock fisher fishes from the landing's rocks and carries the catch to the stall the rules' link feeds
 //               (the `fisher` producer's link), else the nearest stall within 40 steps
-//   gatherer    the nearest plump (or bigger) ripe bubble within GATHER_REACH columns of her home
+//   gatherer    the nearest ripe bubble within GATHER_REACH columns of her home: she goes as it ripens and
+//               stands by it; the rules gather it themselves once it is plump (`gather(key, 'auto')`)
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { ShapePlan } from '@/resolve/plan';
@@ -65,11 +66,11 @@ export function fisherStall(producers: readonly Producer[], links: readonly Chai
   return best;
 }
 
-/** The gatherer's next bubble: the nearest plump or bigger one within her reach (none of `taken`). */
-export function plumpNear(ripe: readonly Ripe[], home: CellKey, taken: ReadonlySet<string> = new Set()): Ripe | null {
+/** The gatherer's next bubble: the nearest one at least `least` in size within her reach. */
+export function bubbleNear(ripe: readonly Ripe[], home: CellKey, least = 0): Ripe | null {
   let best: Ripe | null = null, bd = Infinity;
   for (const r of ripe) {
-    if ((r.size ?? 0) < 1 || taken.has(r.key)) continue;
+    if ((r.size ?? 0) < least) continue;
     const d = dist(r.at, home);
     if (d <= GATHER_REACH && d < bd) {
       bd = d;

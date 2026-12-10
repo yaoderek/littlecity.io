@@ -469,7 +469,9 @@ export function supperChain(): SupperChain {
           toasted = true;
           toasts++;
         }
-        if (t > SUPPER.supper) {
+        // Lights: in Empire, once the rules' supper is over (and the toast drunk) they pack up (null in Free build).
+        const over = bigDaysOf(board.crowd)?.on('supper') === false && board.now - seatedAt > SUPPER.toast + 4;
+        if (t > SUPPER.supper || over) {
           phase = 'pack';
           t = 0;
           // Each takes up what they brought: the dish, the table, the lanterns.
