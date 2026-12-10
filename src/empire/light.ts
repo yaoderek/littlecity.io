@@ -13,6 +13,13 @@
 // The clear set is always exactly the union of the discs of the lights that are on: it does not depend on
 // the order lights came and went, so a lost light restored restores exactly the land it lit.
 
+import { keyX, keyZ } from '@/core/grid';
+import { KINDS, isFloorKind } from '@/core/kinds';
+import type { Role } from '@/core/vocab';
+import type { World } from '@/core/world';
+import type { ShapePlan, StructureId } from '@/resolve/plan';
+import { ruinStage } from '@/world/damage';
+
 /** How far a small light reaches. */
 export const SMALL_REACH = 5;
 /** A small light shines only within this many columns of a great light. */
@@ -308,6 +315,53 @@ export class LightField implements LightMask {
     if (this.changed) this.v++;
     return this.changed;
   }
+}
+
+// ─────────────────────────────────────────────────────── a town's lights ──
+
+/** Marble laid as something nobody lives or works in: steps, a quay's wall, a statue's plinth, a terrace. */
+const NOT_A_BUILDING: ReadonlySet<Role> = new Set<Role>(['grand-steps', 'quay-wall', 'plinth', 'terrace']);
+
+/**
+ * The lights of a town: the great lights given (the landing's fire, relit beacons, the Great Lighthouse:
+ * the engine knows where those are), then one light per structure people live or work in, at its
+ * footprint's middle. A Lighthouse is a great light (reach 22); a house, tower, windmill or marble
+ * building is a small light (reach 5). A structure with a block half-destroyed or worse gives no light,
+ * except that a burnt Lighthouse stays as a sleeping great light (it lights nothing; it can be mended).
+ */
+export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]): Light[] {
+  const out: Light[] = [...great];
+  const ruined = new Set<StructureId>();
+  for (const [cell, b] of world.blocks) {
+    if (!b.ruin || ruinStage(b.ruin) < 2) continue;
+    const s = shape.structureAt.get(cell);
+    if (s !== undefined) ruined.add(s);
+  }
+  for (const s of shape.structures.values()) {
+    if (isFloorKind(s.kind) || !KINDS[s.kind].building) continue;
+    const role = shape.roles.get(s.id)?.role;
+    const lighthouse = s.kind === 'lighthouse' || role === 'lighthouse';
+    if (s.kind === 'marble' && role !== undefined && NOT_A_BUILDING.has(role)) continue;
+    // The footprint: its distinct columns; the light stands at their middle.
+    const cols = new Set<number>();
+    let sx = 0;
+    let sz = 0;
+    for (const c of s.cells) {
+      const x = keyX(c);
+      const z = keyZ(c);
+      const k = x | (z << 9);
+      if (cols.has(k)) continue;
+      cols.add(k);
+      sx += x;
+      sz += z;
+    }
+    if (cols.size === 0) continue;
+    const x = sx / cols.size;
+    const z = sz / cols.size;
+    if (lighthouse) out.push({ id: `lh:${s.id}`, x, z, great: true, reach: LIGHTHOUSE_REACH, ...(ruined.has(s.id) ? { asleep: true } : {}) });
+    else if (!ruined.has(s.id)) out.push({ id: `s:${s.id}`, x, z, great: false, reach: SMALL_REACH });
+  }
+  return out;
 }
 
 /**

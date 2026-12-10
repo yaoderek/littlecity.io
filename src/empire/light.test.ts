@@ -2,7 +2,16 @@
 // kept up to date as lights come and go.
 
 import { describe, expect, test } from 'vitest';
-import { maskOf, SMALL_REACH, TETHER, LIGHTHOUSE_REACH, type Light } from './light';
+import { key, type CellKey } from '@/core/grid';
+import { isFloorKind, type Kind, type StructureKind } from '@/core/kinds';
+import type { Role } from '@/core/vocab';
+import type { Block, World } from '@/core/world';
+import { resolveShape } from '@/resolve';
+import type { ShapePlan, Structure } from '@/resolve/plan';
+import { terrainOf } from '@/terrain/terrain';
+import { packRuin } from '@/world/damage';
+import { applyEdit, emptyWorld, groundAt } from '@/world/world';
+import { FIRE_REACH, LIGHTHOUSE_REACH, lightsOf, maskOf, SMALL_REACH, TETHER, type Light } from './light';
 
 const great = (id: string, x: number, z: number, reach = LIGHTHOUSE_REACH): Light => ({ id, x, z, great: true, reach });
 const small = (id: string, x: number, z: number): Light => ({ id, x, z, great: false, reach: SMALL_REACH });
@@ -96,5 +105,98 @@ describe('the clear mask', () => {
     expect(m.version).toBe(v0);
     expect(m.setLights([great('g', 20, 20, 6), small('h', 24, 20)])).toBe(true);
     expect(m.version).not.toBe(v0);
+  });
+});
+
+// ─────────────────────────────────────────────── the lights of a town ──
+
+/** A shape plan with only what lightsOf reads: structures, their roles, and the world's blocks. */
+function fakeShape(parts: { id: number; kind: StructureKind; cols: [number, number][]; role?: Role; ruin?: number }[]): { world: World; shape: ShapePlan } {
+  const blocks = new Map<CellKey, Block>();
+  const structures = new Map<number, Structure>();
+  const structureAt = new Map<CellKey, number>();
+  const roles = new Map<number, { role: Role; rule: string }>();
+  for (const p of parts) {
+    const cells = p.cols.map(([x, z]) => key(x, 1, z));
+    structures.set(p.id, { id: p.id, kind: p.kind, color: 0, seed: 0, cells, edges: [], hash: 0 });
+    for (const c of cells) {
+      structureAt.set(c, p.id);
+      if (!isFloorKind(p.kind)) blocks.set(c, { kind: p.kind as Kind, color: 0, rot: 0, seq: p.id, ...(p.ruin ? { ruin: p.ruin } : {}) });
+    }
+    if (p.role) roles.set(p.id, { role: p.role, rule: 'test' });
+  }
+  const world: World = { version: 1, seed: 1, nextSeq: 99, blocks, floors: new Map(), edges: new Map() };
+  return { world, shape: { world, structures, structureAt, roles } as unknown as ShapePlan };
+}
+
+describe('the lights of a town', () => {
+  const fire = great('fire', 5, 5, FIRE_REACH);
+
+  test('one small light per building people live or work in, at its footprint middle', () => {
+    const { world, shape } = fakeShape([
+      { id: 1, kind: 'house', cols: [[10, 10], [11, 10], [10, 11], [11, 11]] },
+      { id: 2, kind: 'tower', cols: [[20, 20], [20, 20]] },
+      { id: 3, kind: 'windmill', cols: [[30, 4]] },
+      { id: 4, kind: 'marble', cols: [[12, 30], [13, 30], [14, 30]], role: 'temple' },
+    ]);
+    const ls = lightsOf(world, shape, [fire]);
+    expect(ls).toContainEqual(fire);
+    expect(ls.filter((l) => !l.great).map((l) => [l.id, l.x, l.z, l.reach]).sort()).toEqual(
+      [
+        ['s:1', 10.5, 10.5, SMALL_REACH],
+        ['s:2', 20, 20, SMALL_REACH],
+        ['s:3', 30, 4, SMALL_REACH],
+        ['s:4', 13, 30, SMALL_REACH],
+      ].sort(),
+    );
+  });
+
+  test('fences and bridges are not lights', () => {
+    const not: StructureKind[] = ['fence', 'wall', 'path', 'plaza', 'garden', 'field', 'dock', 'stairs', 'arch', 'pillar', 'tree', 'stall', 'fountain', 'cannon', 'flag'];
+    const { world, shape } = fakeShape(not.map((kind, i) => ({ id: i + 1, kind, cols: [[10 + i, 10]] })));
+    expect(lightsOf(world, shape, [])).toEqual([]);
+    // Nor is marble laid as steps, a quay wall, a plinth or a terrace: nobody lives or works in those.
+    const marble = fakeShape(
+      (['grand-steps', 'quay-wall', 'plinth', 'terrace'] as Role[]).map((role, i) => ({ id: i + 1, kind: 'marble' as const, cols: [[10 + i, 10]] as [number, number][], role })),
+    );
+    expect(lightsOf(marble.world, marble.shape, [])).toEqual([]);
+  });
+
+  test('a placed Lighthouse is a great light, reach 22', () => {
+    const { world, shape } = fakeShape([{ id: 7, kind: 'lighthouse', cols: [[40, 40], [40, 40]] }]);
+    expect(lightsOf(world, shape, [])).toEqual([{ id: 'lh:7', x: 40, z: 40, great: true, reach: LIGHTHOUSE_REACH }]);
+  });
+
+  test('a ruin (half-destroyed or worse) gives no light; a scorched one still does', () => {
+    const { world, shape } = fakeShape([
+      { id: 1, kind: 'house', cols: [[10, 10]], ruin: packRuin({ stage: 2 }) },
+      { id: 2, kind: 'house', cols: [[20, 10]], ruin: packRuin({ stage: 3, cause: 'blast' }) },
+      { id: 3, kind: 'house', cols: [[30, 10]], ruin: packRuin({ stage: 1 }) },
+    ]);
+    expect(lightsOf(world, shape, []).map((l) => l.id)).toEqual(['s:3']);
+  });
+
+  test('a burnt Lighthouse sleeps: it lights nothing but stays where it is', () => {
+    const { world, shape } = fakeShape([{ id: 7, kind: 'lighthouse', cols: [[40, 40]], ruin: packRuin({ stage: 3 }) }]);
+    expect(lightsOf(world, shape, [])).toEqual([{ id: 'lh:7', x: 40, z: 40, great: true, reach: LIGHTHOUSE_REACH, asleep: true }]);
+  });
+
+  test("in the real resolver: a house and a lighthouse are lights, a fence and a path are not", () => {
+    const w0 = emptyWorld(3);
+    const t = terrainOf(w0);
+    const land: [number, number][] = [];
+    for (let z = 4; z < 44; z += 2) for (let x = 4; x < 44; x += 2) if (groundAt(t, x, z) > 0) land.push([x, z]);
+    expect(land.length).toBeGreaterThan(8);
+    const at = (i: number): CellKey => key(land[i]![0], groundAt(t, land[i]![0], land[i]![1]), land[i]![1]);
+    let w = applyEdit(w0, t, { type: 'placeBlock', cell: at(0), kind: 'house', color: 0, from: null });
+    w = applyEdit(w, t, { type: 'placeBlock', cell: at(3), kind: 'lighthouse', color: 0, from: null });
+    w = applyEdit(w, t, { type: 'placeBlock', cell: at(6), kind: 'fence', color: 0, from: null });
+    w = applyEdit(w, t, { type: 'placeFloor', cell: at(8), floor: 'path' });
+    const shape = resolveShape(w, t);
+    const ls = lightsOf(w, shape, []);
+    expect(ls.map((l) => [l.great, l.x, l.z])).toEqual([
+      [false, land[0]![0], land[0]![1]],
+      [true, land[3]![0], land[3]![1]],
+    ]);
   });
 });
