@@ -429,6 +429,8 @@ export interface Empire {
   setFlagship(ship: number | null): boolean;
   /** Put a ready squad aboard a ship of the fleet (a cog carries one, a galleon three); null takes her off. */
   board(squad: number, ship: number | null): boolean;
+  /** The nations' forts (`WorldPlan`, the Nations owner's), once at boot (not saved: the world gives them back). */
+  setNations(forts: readonly { id: NationId; x: number; z: number }[]): void;
   nations(): readonly Nation[];
   /** The shell: a nation's waters came within 40 columns of the player's light or an explored swath. */
   notice(nation: NationId): boolean;

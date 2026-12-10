@@ -26,10 +26,18 @@ export interface Owner {
   near(c: CellKey): boolean;
 }
 
-export function ownerOf(world: World, mask: LightMask | null, baseSeq: number, mended: readonly { x: number; z: number }[], flags: readonly CellKey[]): Owner {
+export function ownerOf(
+  world: World,
+  mask: LightMask | null,
+  baseSeq: number,
+  mended: readonly { x: number; z: number }[],
+  flags: readonly CellKey[],
+  /** Stage 5a: towns that joined the empire, and forts taken (their buildings are the player's). */
+  joined: readonly { x: number; z: number }[] = [],
+): Owner {
   const clear = (c: CellKey) => !mask || mask.clear(keyX(c), keyZ(c));
   const within = (c: CellKey, ps: readonly { x: number; z: number }[], r: number) => ps.some((p) => (keyX(c) - p.x) ** 2 + (keyZ(c) - p.z) ** 2 <= r * r);
-  const allies = flags.map((f) => ({ x: keyX(f), z: keyZ(f) }));
+  const allies = [...flags.map((f) => ({ x: keyX(f), z: keyZ(f) })), ...joined];
   const owns = (cells: readonly CellKey[]) => {
     if (cells.length === 0) return false;
     let pieces = false;
