@@ -84,6 +84,8 @@
 @media (pointer: coarse), (max-width: 640px) {
   .lc-lights-hud { top: calc(64px + env(safe-area-inset-top)); }
   .lc-lights-count { gap: 11px; padding: 5px 11px; }
+  /* Clear of the compass and home buttons at the top left. */
+  .lc-lights-goal.lc-card { max-width: calc(100vw - 140px); font-size: 13.5px; padding: 6px 12px; }
   .lc-town { gap: 11px; }
   .lc-lights-line { white-space: normal; max-width: calc(100vw - 28px); text-align: right; line-height: 1.3; }
   .lc-ui.lc-lights .lc-toasts { top: calc(126px + env(safe-area-inset-top)); }
