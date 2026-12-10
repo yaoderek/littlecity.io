@@ -14,17 +14,61 @@ export function flatStart(aspect: number): number {
   // Across the longer side: on a phone held upright, three regions up and down.
   return (24 * Math.max(1, aspect)) / (REGION * 1.5);
 }
-/** The zoom at which the flat map has fully taken over: about five and a half regions across. */
-export function flatFull(aspect: number): number {
-  return flatStart(aspect) * 0.55;
+// ── the change between the two (Derek, 2026-12-09: "add some plus minus room to allow the transition to take
+// roughly the same amount of time every time ... right now it varies on speed") ──
+//
+// The change is not tied to the zoom's position: zoomed out past a threshold it starts, and then always
+// runs MAP_SECONDS, however fast or slow the wheel turned. There is a band of zoom either side (the map comes
+// in below mapEnter and goes out only above mapLeave), so a wheel or a pinch resting near the line never
+// flutters it, and while it runs the zoom is not looked at (the view's scrolls wait for it, src/ui/nav.ts).
+
+/** Seconds the change takes, either way. */
+export const MAP_SECONDS = 0.6;
+/** The band: the map goes out above flatStart and comes in only below flatStart / MAP_BAND (two wheel notches). */
+export const MAP_BAND = 1.25;
+/** Zoomed out below this, the map comes in. */
+export function mapEnter(aspect: number): number {
+  return flatStart(aspect) / MAP_BAND;
 }
-/** 0 the 3D view, to 1 the flat map, by zoom: continuous both ways. */
-export function flatAmount(zoom: number, aspect: number): number {
-  const a = flatStart(aspect), b = flatFull(aspect);
-  const t = Math.min(1, Math.max(0, (a - zoom) / (a - b)));
-  return t * t * (3 - 2 * t);
+/** Zoomed in above this, the map goes out (the interface's own line for the map, src/ui/lights). */
+export function mapLeave(aspect: number): number {
+  return flatStart(aspect);
 }
-/** How far the camera has risen to straight overhead and turned north-up: ahead of the cross-fade. */
+/** Where M takes the view: the map with the world round home well in it. */
+export function mapZoom(aspect: number): number {
+  return mapEnter(aspect) * 0.5;
+}
+
+/** The change's state: heading for the map (`on`) or the 3D view, and how far it has got (0 the 3D view, 1 the map, linear in time). */
+export interface MapSwitch {
+  on: boolean;
+  k: number;
+}
+export const MAP_OFF: MapSwitch = { on: false, k: 0 };
+/** Under way (not resting at either end). */
+export function mapMoving(s: MapSwitch): boolean {
+  return s.on ? s.k < 1 : s.k > 0;
+}
+/**
+ * One frame of the change: at rest, the zoom (the player's goal) past the band's far edge starts it; under
+ * way it runs on by `dt` seconds whatever the zoom does.
+ */
+export function stepMap(s: MapSwitch, zoom: number, aspect: number, dt: number): MapSwitch {
+  let on = s.on;
+  if (!mapMoving(s)) {
+    if (!on && zoom < mapEnter(aspect)) on = true;
+    else if (on && zoom > mapLeave(aspect)) on = false;
+  }
+  const k = Math.min(1, Math.max(0, s.k + ((on ? 1 : -1) * Math.max(0, dt)) / MAP_SECONDS));
+  return k === s.k && on === s.on ? s : { on, k };
+}
+/** A cut (a pose set, not moved to): the change at whichever end the zoom asks for; inside the band, the end it was heading for. */
+export function snapMap(s: MapSwitch, zoom: number, aspect: number): MapSwitch {
+  const on = zoom < mapEnter(aspect) ? true : zoom > mapLeave(aspect) ? false : s.on;
+  return { on, k: on ? 1 : 0 };
+}
+
+/** How far the camera has risen to straight overhead and turned north-up (`amount`: the change's k): ahead of the cross-fade. */
 export function flatTurn(amount: number): number {
   const t = Math.min(1, amount / 0.7);
   return t * t * (3 - 2 * t);

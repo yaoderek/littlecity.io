@@ -45,12 +45,14 @@ import {
   clampPose,
   easePose,
   frameOf,
+  groundAt,
   panPose,
   pixelsPerUnit,
   project,
   rayAt,
   samePose,
   seaClipReach,
+  slidePose,
   zoomPose,
   type CameraFrame,
   type SeaBounds,
@@ -73,8 +75,9 @@ import { buildTerrainColumns } from '@/gen/terrain/terrain.gen';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
-import { flatAmount, flatFade, flatPose, flatTurn } from './sea/plan';
+import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
+import { chartMarks, coverOf } from './worldmap';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
@@ -827,7 +830,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The pose drawn: the player's own, or (Empire, drawn far back) risen overhead and turned north for the flat map. */
   /** The Lights: the one world under a mist has a flat map at far zoom (worldmap.ts), as the sea had. */
   const worldMapOn = (): boolean => mistTex !== null && SIZE_X > MAP_DEFAULT;
-  const drawn = (p: CameraPose): CameraPose => (worldMapOn() ? flatPose(p, flatTurn(flatAmount(p.zoom, aspect()))) : p);
+  /** The change between the 3D view and the map: timed, not tied to the zoom (sea/plan.ts stepMap). */
+  let mapSw: MapSwitch = MAP_OFF;
+  /** The ground point kept under the pointer through a change the wheel started (nav.hold). */
+  let mapHold: { x: number; y: number; p: Vec3; at: number; live: boolean } | null = null;
+  /** A zoom this many seconds before the change starts counts as having started it. */
+  const HOLD_SECONDS = 0.4;
+  const drawn = (p: CameraPose): CameraPose => (worldMapOn() && mapSw.k > 0 ? flatPose(p, flatTurn(mapSw.k)) : p);
   const applyCamera = (): void => {
     frame = frameOf(drawn(shown), width, height);
     camera.left = -frame.halfW;
@@ -1487,13 +1496,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         aspect(),
         seaBox(),
       );
-      // Setting a pose is a cut, not a glide: screenshots and "reset view" land at once.
+      // Setting a pose is a cut, not a glide: screenshots and "reset view" land at once (the map with them).
       shown = goal;
+      if (worldMapOn()) mapSw = snapMap(mapSw, goal.zoom, aspect());
       applyCamera();
     },
     orbit(dYaw, dPitch) {
       // (On the flat map turning and tilting do nothing.)
-      if (worldMapOn() && flatAmount(goal.zoom, aspect()) > 0.5) return;
+      if (worldMapOn() && (mapSw.on || mapSw.k > 0)) return;
       goal = clampPose({ ...goal, yaw: goal.yaw + dYaw, pitch: goal.pitch + dPitch }, aspect(), seaBox());
     },
     pan(dx, dy) {
@@ -1507,6 +1517,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       drawn: (p) => drawn(p),
       aim(p) {
         goal = clampPose({ ...p, target: [p.target[0], p.target[1], p.target[2]] }, aspect(), seaBox());
+      },
+      put(p) {
+        goal = shown = clampPose({ ...p, target: [p.target[0], p.target[1], p.target[2]] }, aspect(), seaBox());
+        applyCamera();
+      },
+      map: () => ({ on: mapSw.on, k: mapSw.k, moving: mapMoving(mapSw) }),
+      hold(x: number | null, y?: number) {
+        if (x === null || y === undefined) {
+          mapHold = null;
+          return;
+        }
+        const f = frameOf(drawn(goal), width, height);
+        const p = groundAt(f, x, y, width, height, f.target[1]);
+        mapHold = p ? { x, y, p, at: lastSeconds ?? 0, live: mapHold?.live === true && mapMoving(mapSw) } : null;
       },
       move(dx, dy, dz) {
         const by = (p: CameraPose): CameraPose => clampPose({ ...p, target: [p.target[0] + dx, p.target[1] + dy, p.target[2] + dz] }, aspect(), seaBox());
@@ -1731,9 +1755,30 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           mistUniforms.uMistReveal.value.set(0, 0, 0, 0);
         }
       }
+      // The change between the 3D view and the map runs on its own clock once started (sea/plan.ts).
+      const sw = worldMapOn() ? stepMap(mapSw, goal.zoom, aspect(), dt) : MAP_OFF;
+      const swChanged = sw !== mapSw;
+      const swStarted = mapMoving(sw) && (!mapMoving(mapSw) || sw.on !== mapSw.on);
+      mapSw = sw;
       if (!samePose(shown, goal)) {
         shown = easePose(shown, goal, dt);
         applyCamera();
+      } else if (swChanged) applyCamera();
+      // Started by a zoom about the pointer: the ground under it stays under it as the view turns over.
+      if (mapHold) {
+        if (swStarted && seconds - mapHold.at <= HOLD_SECONDS) mapHold.live = true;
+        if (mapHold.live) {
+          const [px, py] = project(frameOf(drawn(shown), width, height), mapHold.p, width, height);
+          const to = slidePose(shown, mapHold.x - px, mapHold.y - py, width, height, drawn);
+          const dx = to.target[0] - shown.target[0], dz = to.target[2] - shown.target[2];
+          if (Math.abs(dx) + Math.abs(dz) > 1e-6) {
+            const by = (p: CameraPose): CameraPose => clampPose({ ...p, target: [p.target[0] + dx, p.target[1], p.target[2] + dz] }, aspect(), seaBox());
+            goal = by(goal);
+            shown = by(shown);
+            applyCamera();
+          }
+          if (!mapMoving(mapSw)) mapHold = null;
+        } else if (seconds - mapHold.at > HOLD_SECONDS) mapHold = null;
       }
 
       if (colorsAt !== styleVersion()) {
@@ -1947,20 +1992,41 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // The Lights: the chart is painted a few rows a frame whenever the mask or the land changed, so it
       // is ready before it is asked for (art-0 fix 11: the first M no longer waits for it).
       if (mistMask && shape && worldMapOn()) {
-        const wm = (worldMap ??= { pass: createWorldMapPass(), painted: -1, shape: null });
-        if (wm.painted !== mistVersion || wm.shape !== shape) {
-          wm.painted = mistVersion;
+        const wm = (worldMap ??= {
+          pass: createWorldMapPass({
+            ...mistUniforms,
+            uMistCol: compositeUniforms.uMistCol,
+            uLampCol: compositeUniforms.uLampCol,
+            uTint: compositeUniforms.uTint,
+            uLift: compositeUniforms.uLift,
+            uSat: compositeUniforms.uSat,
+            uChroma: compositeUniforms.uChroma,
+            uContrast: compositeUniforms.uContrast,
+            uGlow: compositeUniforms.uGlow,
+            uCss: compositeUniforms.uCss,
+            uInk: compositeUniforms.uInk,
+            uPaperAmt: compositeUniforms.uPaperAmt,
+          }),
+          painted: -1,
+          shape: null,
+        });
+        // The land is painted again only when it or what stands on it changed; the marks follow the mask.
+        if (wm.shape !== shape) {
           wm.shape = shape;
-          wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, bytes: mistMask.bytes, lights: mistMask.lights, goal: mistMask.goal });
+          wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, material: shape.terrain.material, cover: coverOf(mistMask.size, shape.kinds, shape.world.floors) });
           if (!wm.compiled) {
             wm.compiled = true;
             void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
           }
         }
+        if (wm.painted !== mistVersion) {
+          wm.painted = mistVersion;
+          wm.pass.mark(chartMarks(mistMask));
+        }
         wm.pass.step();
       }
       if (!flatPass && worldMapOn() && !lens) {
-        const fade = flatFade(flatAmount(shown.zoom, aspect()));
+        const fade = flatFade(mapSw.k);
         if (fade > 0 && worldMap) {
           const wm = worldMap;
           wm.pass.ready();
@@ -1970,7 +2036,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           (u.uUp!.value as THREE.Vector3).set(frame.up[0] * frame.halfH, frame.up[1] * frame.halfH, frame.up[2] * frame.halfH);
           (u.uForward!.value as THREE.Vector3).set(...frame.forward);
           u.uAlpha!.value = fade;
-          u.uNight!.value = Math.min(1, Math.max(0, grade.glow));
           flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
         }
       }

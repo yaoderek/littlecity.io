@@ -1,63 +1,103 @@
 import { describe, expect, test } from 'vitest';
-import { chartMarks, chartPainter, MAP_SCALE, roseAt, worldMapPixels } from './worldmap';
+import { key } from '@/core/grid';
+import { chartMarks, chartPainter, COVER, coverOf, MAP_SCALE, worldMapPixels } from './worldmap';
 
-describe('the flat map of the one world', () => {
-  // A 64 world: an island round (20, 32) under the light, another round (48, 32) only seen, the rest unknown.
+describe('the map of the one world', () => {
+  // A 64 world: an island round (20, 32) two high with a hill three higher, a river across it, a wood, a
+  // house; another island round (48, 32); the rest sea.
   const size = 64;
   const height = new Uint8Array(size * size);
-  const bytes = new Uint8Array(size * size);
+  const material = new Uint8Array(size * size).fill(2);
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
-      if (Math.hypot(x - 20, z - 32) < 6 || Math.hypot(x - 48, z - 32) < 6) height[x + z * size] = 2;
-      const d = Math.hypot(x - 20, z - 32);
-      bytes[x + z * size] = d < 14 ? 2 : x > 36 && x < 60 && z > 22 && z < 42 ? 1 : 0;
+      const i = x + z * size;
+      if (Math.hypot(x - 20, z - 32) < 9 || Math.hypot(x - 48, z - 32) < 6) height[i] = 2;
+      if (Math.hypot(x - 17, z - 29) < 3) height[i] = 5;
+      if (x === 26 && z > 20 && z < 45) {
+        height[i] = 0;
+        material[i] = 4;
+      }
+      if (height[i] === 0 && material[i] !== 4) material[i] = 0;
     }
   }
-  const px = worldMapPixels({ size, height, bytes, lights: [{ x: 22.5, z: 28.5, great: true }] });
+  const cover = new Uint8Array(size * size);
+  for (let z = 34; z < 38; z++) for (let x = 14; x < 19; x++) cover[x + z * size] = COVER.tree;
+  cover[22 + 30 * size] = COVER.roof;
+  const px = worldMapPixels({ size, height, material, cover });
   const W = size * MAP_SCALE;
   const rgb = (x: number, z: number): [number, number, number] => {
     const o = (Math.floor(z * MAP_SCALE) * W + Math.floor(x * MAP_SCALE)) * 4;
     return [px[o]!, px[o + 1]!, px[o + 2]!];
   };
-  const sat = ([r, g, b]: [number, number, number]): number => Math.max(r, g, b) - Math.min(r, g, b);
 
-  test('clear land is in colour, clear sea washed blue', () => {
-    const land = rgb(19.5, 33.5);
+  test('the whole world is painted, opaque: the mist is laid by the pass', () => {
+    for (let o = 3; o < px.length; o += 4 * 97) expect(px[o]).toBe(255);
+  });
+
+  test('land is green, the sea blue and deeper away from the coast', () => {
+    const land = rgb(21.5, 36.5);
     expect(land[1]).toBeGreaterThan(land[0]);
-    const sea = rgb(10.5, 32.5);
-    expect(sea[2]).toBeGreaterThan(sea[0] + 40);
+    expect(land[1]).toBeGreaterThan(land[2]);
+    const near = rgb(10.2, 32.5), far = rgb(3.5, 3.5);
+    expect(near[2]).toBeGreaterThan(near[0] + 30);
+    expect(far[2]).toBeGreaterThan(far[0] + 30);
+    expect(far[0] + far[1] + far[2]).toBeLessThan(near[0] + near[1] + near[2]);
   });
 
-  test('seen land is pencil: no colour of its own', () => {
-    expect(sat(rgb(48.5, 32.5))).toBeLessThan(40);
+  test('the river is water through the land', () => {
+    const r = rgb(26.5, 32.5);
+    expect(r[2]).toBeGreaterThan(r[0] + 30);
   });
 
-  test('the unknown is left open for the pass to cloud over, land and sea alike', () => {
-    const alpha = (x: number, z: number): number => px[(Math.floor(z * MAP_SCALE) * W + Math.floor(x * MAP_SCALE)) * 4 + 3]!;
-    expect(alpha(5.5, 5.5)).toBe(0);
-    expect(alpha(60.5, 60.5)).toBe(0);
-    expect(alpha(48.5, 32.5)).toBe(255);
+  test('a hill is a terrace lighter, with a contour line at its foot', () => {
+    const low = rgb(23.5, 36.5), high = rgb(17.5, 29.5);
+    expect(high[0] + high[1] + high[2]).toBeGreaterThan(low[0] + low[1] + low[2]);
+    // Along a line from the hilltop out, somewhere it is darker than both sides (the contour).
+    let darkest = 999;
+    for (let x = 17.5; x < 23; x += 1 / MAP_SCALE) darkest = Math.min(darkest, rgb(x, 29.5).reduce((a, b) => a + b));
+    expect(darkest).toBeLessThan(low[0] + low[1] + low[2] - 40);
   });
 
-  test('painted a few rows at a time, the chart is the same as painted at once', () => {
-    const p = chartPainter({ size, height, bytes });
+  test('woods are darker leaves; a building is a roof, not grass', () => {
+    const wood = rgb(16.5, 36.5), grass = rgb(21.5, 36.5);
+    expect(wood[0] + wood[1] + wood[2]).toBeLessThan(grass[0] + grass[1] + grass[2]);
+    const roof = rgb(22.5, 30.3);
+    expect(Math.abs(roof[1] - grass[1]) + Math.abs(roof[0] - grass[0])).toBeGreaterThan(40);
+  });
+
+  test('painted a few rows at a time, the map is the same as painted at once', () => {
+    const p = chartPainter({ size, height, material, cover });
     let frames = 0;
     while (!p.step(16)) frames++;
     expect(frames).toBe(W / 16 - 1);
     expect(p.out).toEqual(px);
   });
 
-  test('home, each great light and the goal are marked; small lights are not', () => {
-    const marks = chartMarks({
-      lights: [{ x: 30, z: 30, great: false, id: 'house@1' }, { x: 40, z: 10, great: true, id: 'lh@2' }, { x: 20, z: 32, great: true, id: 'fire' }],
-      goal: { x: 60, z: 60 },
-    });
-    expect(marks.map((m) => m.kind)).toEqual(['home', 'great', 'goal']);
-    expect(marks[0]).toMatchObject({ x: 20.5, z: 32.5 });
+  test('what stands on a column: a roof over a tree over a path', () => {
+    const kinds = new Map<number, string>([
+      [key(3, 1, 4), 'tree'],
+      [key(3, 2, 4), 'house'],
+      [key(5, 1, 5), 'tree'],
+      [key(6, 1, 6), 'fence'],
+    ]);
+    const floors = new Map<number, string>([
+      [key(5, 1, 5), 'path'],
+      [key(7, 1, 7), 'field'],
+    ]);
+    const c = coverOf(16, kinds, floors);
+    expect(c[3 + 4 * 16]).toBe(COVER.roof);
+    expect(c[5 + 5 * 16]).toBe(COVER.tree);
+    expect(c[6 + 6 * 16]).toBe(COVER.none);
+    expect(c[7 + 7 * 16]).toBe(COVER.field);
   });
 
-  test('the compass rose sits in the corner away from home and the goal', () => {
-    const [x, z] = roseAt(256, [{ x: 40, z: 40, kind: 'home' }, { x: 220, z: 220, kind: 'goal' }]);
-    expect(x < 128 !== z < 128).toBe(true);
+  test('home, each great light, each find and the goal are marked; small lights are not', () => {
+    const marks = chartMarks({
+      lights: [{ x: 30, z: 30, great: false, id: 'house@1' }, { x: 40, z: 10, great: true, id: 'lh@2' }, { x: 20, z: 32, great: true, id: 'fire' }],
+      finds: [{ x: 5, z: 6 }],
+      goal: { x: 60, z: 60 },
+    });
+    expect(marks.map((m) => m.kind)).toEqual(['home', 'great', 'find', 'goal']);
+    expect(marks[0]).toMatchObject({ x: 20.5, z: 32.5 });
   });
 });
