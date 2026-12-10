@@ -65,12 +65,19 @@ describe('Empire on the one world: the opening', () => {
       expect(spot).not.toBeNull();
       const houses = (): Promise<number> => page.evaluate('[...window.__lc.world().blocks.values()].filter((b) => b.kind === "house").length') as Promise<number>;
       const before = await houses();
+      // The first house is also a discovery, whose prize (blocks) comes in with it.
+      await page.evaluate(() => {
+        const w = window as unknown as { __prize: number; __lc: { lights: { on(e: string, fn: (p: { blocks: number }) => void): void } } };
+        w.__prize = 0;
+        w.__lc.lights.on('discovered', (d) => (w.__prize += d.blocks));
+      });
       if (size.touch) await page.touchscreen.tap(spot![0], spot![1]);
       else await page.mouse.click(spot![0], spot![1]);
       await page.evaluate(frames(10));
       expect(await houses()).toBe(before + 1);
-      expect((await lights(page)).blocks).toBe('5');
-      expect(await page.textContent('[data-ui="blocks"]')).toBe('5');
+      const prize = (await page.evaluate('window.__prize')) as number;
+      expect((await lights(page)).blocks).toBe(String(5 + prize));
+      expect(await page.textContent('[data-ui="blocks"]')).toBe(String(5 + prize));
       expect(errors).toEqual([]);
     });
   }
