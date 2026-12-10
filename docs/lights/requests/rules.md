@@ -67,8 +67,8 @@ every one of the first fifteen minutes on every run** (asserted). The first fift
 house and a street of trees by 0:15; an orchard and a second house by 1:20; dark at 1:30 and a spar on the fire
 every 20 s (the barrel, the survivor, the chest, the far light, the cat) to 2:50; a third house; dawn at 3:15,
 the fire held (+2 blocks), chapter 2; the fire built up to reach 13 at 4:05; felling and fishing (the woodcutter
-taught) toward the stall, bought at 6:10 (median 7.1); the flag at 7.0; the boat repaired at 8.8; the wreck at
-10.8; the fire built up to 16 and 19 with the wreck's gold. Before Round A the stall was at 3.5 and the flag
+taught) toward the stall, bought at about 7 (median 7.1); the flag at about 7.5; the boat repaired at 9.3; the wreck at
+11.3; the fire built up to 16 and 19 with the wreck's gold. Before Round A the stall was at 3.5 and the flag
 at 5.0 with a fixed night; the first fire fed at 1.5 (a spar); the fire first built up at 4.1–5.2.
 
 **Numbers** (tuning.ts): wreck 6 blocks; stall 170 ×1.25; first night spars 5 (barrel 10 gold, chest 2
