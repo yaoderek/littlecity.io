@@ -39,6 +39,8 @@ const ROLES = [
   'port',
   // Empire's two pieces (src/vocab/empire-pieces.vocab.ts)
   'cannon', 'flagstaff',
+  // Empire's working yards, Stage 4 (src/vocab/empire-work.vocab.ts)
+  'quarry', 'sawpit',
 ] as const satisfies readonly Role[];
 type Unlisted = Exclude<Role, (typeof ROLES)[number]>;
 const allListed: Unlisted extends never ? true : Unlisted = true;

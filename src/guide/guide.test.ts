@@ -50,7 +50,7 @@ describe('the list', () => {
       expect(e.how.endsWith('.')).toBe(true);
       expect(e.how.split(/[.!?](\s|$)/).filter((s) => s.trim().length > 1).length).toBeLessThanOrEqual(2);
     }
-    expect(EMPIRE_ENTRIES.map((e) => e.id)).toEqual(['cannon', 'flag']);
+    expect(EMPIRE_ENTRIES.map((e) => e.id)).toEqual(['cannon', 'flag', 'sawpit', 'quarry']);
   });
 
   test('every role in the game is either an entry or left out with a reason, never both', () => {
@@ -75,6 +75,8 @@ describe('the list', () => {
       'port',
       // Empire's two pieces (src/vocab/empire-pieces.vocab.ts)
       'cannon', 'flagstaff',
+      // Empire's working yards, Stage 4 (src/vocab/empire-work.vocab.ts)
+      'quarry', 'sawpit',
     ] as const satisfies readonly Role[];
     type Unlisted = Exclude<Role, (typeof ALL)[number]>;
     const allListed: Unlisted extends never ? true : Unlisted = true;
