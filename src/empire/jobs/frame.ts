@@ -47,6 +47,11 @@ export interface JobFrame {
   onChange(fn: (active: JobId | null) => void): () => void;
   /** For tests and pictures: input as if it came from the hands, at the next frame (`held` stays until changed). */
   testInput(input: Partial<FrameInput>): void;
+  /**
+   * Escape asks this first (the interface's cards open at the helm: the first Escape closes the card, the next
+   * leaves). True: Escape was used there, the job goes on.
+   */
+  escapeFirst: (() => boolean) | null;
   dispose(): void;
 }
 
@@ -248,6 +253,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (api.escapeFirst?.()) return;
       api.leave();
       return;
     }
@@ -371,6 +377,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   };
 
   const api: JobFrame = {
+    escapeFirst: null,
     el: layer,
     get active() {
       return running?.id ?? ending;

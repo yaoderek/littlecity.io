@@ -68,6 +68,7 @@ import { startTowns, type Towns } from '@/life/lights/towns/start';
 import { startShips, type Ships } from '@/life/lights/ships/start';
 import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
 import { drawnTrader } from '@/life/lights/towns/towns.system';
+import { seenOnScreen } from '@/life/lights/sea/eye';
 import { TOWN_COLOURS } from '@/parts/lights/towns';
 import type { TownsSource } from '@/ui/lights/towns';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
@@ -413,13 +414,20 @@ function syncJobs(): void {
     ? createShipyardUi({
         empire: () => run.empire,
         source: { yardTop: (k) => ships?.yardTop(k) ?? null, slip: (k) => ships?.slip(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false },
-        worldToScreen: (p) => view.worldToScreen(p),
+        // (Through the helm's eye while it draws: a ship's card opens at the helm too.)
+        worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         short: () => lightsUi.count.bump(false),
         track,
       })
     : null;
   if (shipyardUi) ui.el.append(shipyardUi.el);
+  // (Interface: at the helm the first Escape closes an open card, the next leaves the helm.)
+  jobs.frame.escapeFirst = () => {
+    const a = ui?.lights?.closeAll() ?? false;
+    const b = shipyardUi?.close() ?? false;
+    return a || b;
+  };
   const opening = (then: () => void): void => {
     ui?.lights?.closeAll();
     then();
@@ -651,6 +659,9 @@ function townsSource(boot: LightsBoot): TownsSource {
       if (w) void sea?.sail({ id: w.id, kind: 'shoal', x: w.berth.x, z: w.berth.z, landmass: w.landmass });
     },
     traderTop: () => drawnTrader(view.stage),
+    // (At the helm her deals wait until the boat is alongside her.)
+    boat: () => sea?.boat() ?? null,
+    atHelm: () => jobs?.frame.active === 'helm',
   };
 }
 // ── end Interface ──

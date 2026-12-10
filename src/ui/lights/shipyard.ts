@@ -25,6 +25,7 @@ import type { Vec3 } from '@/core/mat4';
 import { SHIPS } from '@/empire/lights/tuning';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
+import { cardBandIn } from './bounds';
 import type { Empire, Ship, ShipKind, TownState, Yard } from './api';
 import './shipyard.css';
 
@@ -122,7 +123,8 @@ export function createShipyardUi(o: {
   /** Something was done (analytics). */
   track?(event: string, props: Record<string, string | number>): void;
 }): ShipyardUi {
-  const root = el('div', { class: 'lc-survivors lc-shipyard', attrs: { 'data-ui': 'shipyard-ui' } });
+  // (Kept on screen at the helm: a ship's card opens there too.)
+  const root = el('div', { class: 'lc-survivors lc-shipyard', attrs: { 'data-ui': 'shipyard-ui', 'data-ui-keep': '' } });
   const title = el('strong', { class: 'lc-town-title' });
   const body = el('div', { class: 'lc-lights-card-body' });
   const card = el('div', { class: 'lc-card lc-welcome lc-lights-card lc-trade-card lc-yard-card', attrs: { 'data-ui': 'yard-card', role: 'dialog', hidden: '' } }, [
@@ -281,18 +283,17 @@ export function createShipyardUi(o: {
     card.classList.add('lc-trade-card-beside');
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
     const off = 48;
-    const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
+    const W = root.clientWidth || window.innerWidth;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
-    const tray = root.parentElement?.querySelector('.lc-tray')?.getBoundingClientRect();
-    const base = root.getBoundingClientRect();
-    const floor = tray && tray.height > 0 ? Math.min(H - 110, tray.top - base.top - 10) : H - 110;
+    // Never over the tray, and at the helm clear of the Leave button and the hint line (./bounds.ts).
+    const { ceiling, floor } = cardBandIn(root);
     let left: number, top: number;
     if (x + off + w <= W - 10 || x - off - w >= 10) {
       left = x + off + w <= W - 10 ? x + off : x - off - w;
-      top = Math.min(Math.max(98, y - h / 2), floor - h);
+      top = Math.min(Math.max(ceiling, y - h / 2), floor - h);
     } else {
       left = Math.min(Math.max(10, x - w / 2), W - w - 10);
-      top = y + off + h <= floor ? y + off : Math.max(98, y - off - h);
+      top = y + off + h <= floor ? y + off : Math.max(ceiling, y - off - h);
     }
     card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
