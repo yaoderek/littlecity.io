@@ -109,6 +109,8 @@ export function createTownsUi(o: {
 
   let open: string | null = null;
   let key = '';
+  /** The view is the map (the card keeps clear of the town's name beside its mark). */
+  let onMap = false;
   /** Hand-caught loads agreed with this call of hers (by deal index): waiting for the player's catch. */
   let fishing = new Set<number>();
   let fishingCall = '';
@@ -259,7 +261,8 @@ export function createTownsUi(o: {
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
     // Clear of what it is about: her bubble (about 40 px either side of her mast), or the town's own light.
     const town = open === 'trader' ? undefined : townOf(open!);
-    const off = town ? Math.max(28, onScreen(town.x, town.z, 12).r + 8) : 56;
+    // (On the map the town's name is written to the right of its mark: clear of that too.)
+    const off = town ? Math.max(onMap ? 96 : 28, onScreen(town.x, town.z, 12).r + 8) : 56;
     const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
     // Beside it on the right, or on its left when the right has no room.
@@ -331,7 +334,8 @@ export function createTownsUi(o: {
       card.hidden = true;
       return true;
     },
-    frame() {
+    frame(map) {
+      onMap = map;
       if (!open) return;
       if (open === 'trader') {
         const here = o.empire().traderHere();

@@ -1,5 +1,39 @@
 # Interface: running note
 
+## Stage 3 join (on `lights/3-interface`, for the trunk to fast-forward)
+
+Merged `lights/main` (01133702…0131d1d1) then `lights/3-towns` (0d64ecdc). Resolved:
+- **Locales**: the union of both sides' keys, then `npm run translate -- --tidy` (0 missing, 0 stale, 996 lines).
+- **The map** (`src/render/worldmap*.ts`, `index.ts`, `api.ts`): the trunk's new map taken whole (marks drawn by
+  `mapmarks.ts`, tapped through `markAt` / `MAP_MARK_EVENT`); the Towns owner's intents ported into it: a survivor
+  town's own light is no lamp of the player's; a met town is a banner mark with its name (`town:<id>`, opens its
+  card), an unmet one its smoke (`smoke:<id>`, says its line); a raid under way a longship mark (`raiders`, not
+  tapped). Never merged with a find's mark. The shell hands `towns` and `raid` to `setMist` (`lightsUi.mapTowns()`).
+  The interface's own chart tap (`chartTap`) and DOM raid mark are gone.
+- **The mist field patched round a change** (`mist.ts` `mistFieldPatch`, Towns): rebuilt for the trunk's field (r the
+  light's edge as a capped distance, a the clear columns); exact within the reach; `mist.test.ts` and
+  `mist.patch.test.ts` both pass.
+- **The surface shader**: the trunk's `max(mist, mistLamp)` with the Towns owner's smoke left out of the mist.
+- **`finds.ts` (world)**: the trunk's "not beside another find" with Towns' "not by a town".
+- **`main.ts` / `lights.ts`**: every owner's block kept (Defence, Voyage, Towns, Shore's fire, the trunk's lamp).
+
+Wired: the raid's end from the rules' `raidEnded` (the `raidOver` wrap is gone); the rules told of the pencil
+(`pencil.ts`, `{ entry, at: the outline's corner }`, and null when it fades; Shore's own call in `pencil.system.ts`
+still passes the old shape without `at`, and is overridden by this within a frame); "Hands wanted" lettered over each
+board (`wanted.ts`, from `wantedOn`); the `touched` listeners removed when the page is left for good (`LightsRun.dispose`
+on `pagehide` not persisted).
+
+Fixed what the merges broke:
+- **Paid Mend never progressed** (`defence.test.ts`): the Finds owner's keep held every ruin in an empire with no
+  finds host. A building whose mending was paid for (scaffolding up) is now seen through even where the town keeps
+  its ruins (`director.ts mendTick`; Free build unchanged, digest the same).
+- **Raiders landed on a survivor town** (seen in the smoke run): the planner chose the part with the most doors,
+  a survivor town's. Landings are now only on the player's own shore (`landOk`, through `planRaid`'s part choice;
+  `src/life/raid/site.ts`, `raids.ts`, `raid.system.ts`, and Defence's `raid.system.ts`), and the shell's clear land
+  is the player's own light (`landClear`, not the field with the towns' lights). Tested in `lights-ready.test.ts`.
+
+---
+
 ## Stage 3 (chapter 4, "Not alone"), branch `lights/3-interface`
 
 **Done** (each a commit; `lights/3-towns` merged in three times, last at its `31552fc6`, its running note in)
