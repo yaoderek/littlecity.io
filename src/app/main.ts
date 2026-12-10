@@ -929,6 +929,8 @@ let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
 let last = performance.now();
+/** [life ms, render ms] of the last frames (tools/oneworld-look.mjs). */
+const costs: [number, number][] = [];
 function frame(now: number): void {
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -994,11 +996,16 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null;
   // Empire's clock and whoever runs on it (the sea, a job), before life.
   session?.frame(dt, real);
+  const lifeAt = performance.now();
   life.update(dt);
+  const renderAt = performance.now();
   mischief.flush();
   mischief.holdEdits = false;
   ui?.beforeRender();
   render();
+  // The last frames' costs, for the tools (window.__lc.costs): life, and drawing.
+  costs.push([renderAt - lifeAt, performance.now() - renderAt]);
+  if (costs.length > 240) costs.shift();
   spreadWork = view.spreadMs?.() ?? 0;
   // The loading drawing goes when the dressed town is on screen (on Windows the view may still be waiting for its shaders).
   if (ready) loaderDue = true;
@@ -1058,6 +1065,8 @@ window.__lc = {
   get session() {
     return session;
   },
+  /** [life ms, render ms] for each of the last 240 frames. */
+  costs: () => costs.slice(),
   /** The people of the town on screen (src/life/people/crowd.ts), for browser tests. */
   people: () => crowdOf(view.stage),
   /** Free build ⇄ Empire in the page (the interface's switch), for browser tests. */

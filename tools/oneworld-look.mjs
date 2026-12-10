@@ -40,9 +40,9 @@ try {
   const info = await page.evaluate(() => {
     const lc = window.__lc;
     const w = lc.world();
-    return { blocks: w.blocks.size, floors: w.floors.size, structures: lc.shape().structures.size, people: lc.people?.()?.debug?.().length ?? lc.people?.()?.count ?? null };
+    return { blocks: w.blocks.size, floors: w.floors.size, structures: lc.shape().structures.size, people: lc.people?.()?.people?.length ?? null };
   });
-  console.log(`one world ${q} [${label}]: load to first town ${loadMs} ms; ${info.blocks} blocks, ${info.floors} floors, ${info.structures} structures`);
+  console.log(`one world ${q} [${label}]: load to first town ${loadMs} ms; ${info.blocks} blocks, ${info.floors} floors, ${info.structures} structures, ${info.people} people`);
   await page.screenshot({ path: path.join(OUT, `${label}-home.png`) });
 
   // Frame times: requestAnimationFrame gaps over two seconds.
@@ -152,7 +152,9 @@ try {
     await page.waitForTimeout(1200);
     const g = await frames();
     const heap = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null));
-    console.log(`  zoom ${name} (${zoom}): frame median ${med(g).toFixed(1)} ms, worst ${max(g).toFixed(1)} ms; heap ${heap} MB`);
+    const costs = await page.evaluate(() => window.__lc.costs());
+    const lifeMs = costs.map((c) => c[0]), drawMs = costs.map((c) => c[1]);
+    console.log(`  zoom ${name} (${zoom}): frame median ${med(g).toFixed(1)} ms, worst ${max(g).toFixed(1)} ms; life ${med(lifeMs).toFixed(1)} ms (worst ${max(lifeMs).toFixed(1)}), drawing CPU ${med(drawMs).toFixed(1)} ms; heap ${heap} MB`);
     await page.screenshot({ path: path.join(OUT, `${label}-${name}.png`) });
   }
   // Panning with the keys (Empire's map controls): D held for two seconds.
