@@ -14,8 +14,12 @@
 // ships' clock moved with the save's (their `startedAt` is clock ms; the save's clock is set to the page's); where
 // the idle cog lies (`state.ships.lying`, the shell's own save of where she was left).
 
-import { columnIndex, key, keyX, keyZ } from '@/core/grid';
+import { columnIndex, key, keyX, keyY, keyZ } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
+import { sweep } from '@/empire/voyage/voyage';
+import { landingFor } from '@/life/lights/towns/landing';
+import { SHIP_SIGHT } from '@/life/lights/ships/start';
+import { traderWay } from '@/world/big/towns';
 import { setBuildGate } from '@/world/world';
 import type { Ready, Scene, Stage } from '../lights-ready';
 import { raidFrom } from '../lights-ready';
@@ -143,6 +147,35 @@ function seeOffNextRaid(st: Stage): void {
   st.tick(1);
 }
 
+/**
+ * Her route explored as she has sailed it (the fleet's sweep along it, SHIP_SIGHT either side): the quay the
+ * towns' trader lands at, the way over open water to the town's pier. A road of open water on the sea and the map.
+ */
+function exploreRoute(st: Stage, town: string): boolean {
+  const plan = st.g.plan;
+  const size = plan.size;
+  const t = plan.towns?.find((x) => x.id === town);
+  if (!t) return false;
+  const atSea = new Set<number>();
+  const docks = new Set<number>();
+  for (const [c, b] of st.b.world.blocks) {
+    if (keyY(c) !== 0) continue;
+    atSea.add(keyX(c) + keyZ(c) * size);
+    if (b.kind === 'dock' && !(plan.towns ?? []).some((o) => Math.hypot(keyX(c) - o.x, keyZ(c) - o.z) <= 14)) docks.add(keyX(c) + keyZ(c) * size);
+  }
+  const q = landingFor(plan, st.g.terrain.height, atSea, (x, z) => st.field.clear(x, z), docks);
+  if (!q) return false;
+  const way = traderWay(st.g.terrain.height, size, atSea, q.open, Math.floor(t.berth.x) + Math.floor(t.berth.z) * size);
+  if (!way) return false;
+  let last: { x: number; z: number } | null = null;
+  for (const c of [q.water, ...way]) {
+    const p = { x: (c % size) + 0.5, z: Math.floor(c / size) + 0.5 };
+    sweep(st.field, last, p, SHIP_SIGHT);
+    last = p;
+  }
+  return true;
+}
+
 /** The middle of the slip (where the camera looks), from its site. */
 function slipMiddle(s: YardSite): { x: number; z: number } {
   return { x: s.x + 0.5 + s.dx * s.n * 0.5, z: s.z + 0.5 + s.dz * s.n * 0.5 };
@@ -200,7 +233,10 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
   const a = launchOn(st, yard.key);
   const b = launchOn(st, yard.key);
   seeOffNextRaid(st);
-  if (a !== null && other) st.e.sendTrader(a, other);
+  if (a !== null && other && st.e.sendTrader(a, other)) {
+    // She has plied it before the scene opens: her whole route is open water (the seen mask, saved).
+    exploreRoute(st, other);
+  }
   st.tick(2);
   st.grant({ setGold: 600 });
   if (b !== null) state.ships = { lying: { [b]: 'quay' } };

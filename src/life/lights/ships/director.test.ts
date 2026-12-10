@@ -58,3 +58,12 @@ describe('the yard told the rules’ ships', () => {
     expect(d.onSlip(3)).toBe(false);
   });
 });
+
+describe('ships parting the cloud', () => {
+  test('at most three clearings, the nearest the view’s middle', async () => {
+    const { nearestLamps, LAMPS } = await import('./start');
+    const ships = [0, 50, 10, 30, 5].map((x) => ({ x, z: 0 }));
+    expect(LAMPS).toBe(3);
+    expect(nearestLamps(ships, 0, 0).map((s) => s.x)).toEqual([0, 5, 10]);
+  });
+});

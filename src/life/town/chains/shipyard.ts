@@ -876,7 +876,8 @@ export function shipyardChain(): ShipyardChain {
       fly(l.pose.x, y, l.pose.z, l.pose.yaw, pitch, roll, l.scale, l.m);
       l.body?.trim(dt, { lee: 0, along: 0, strength: AIR.strength }, SHIPS.sailTime);
       l.body?.pose(l.m, Math.atan2(AIR.dirX, AIR.dirZ), l.scale);
-      if (l.t > 7 && rest - l.s < 0.02) {
+      // (Lights, Stage 4: in Empire she is handed over sooner, to come in alongside out of the cloud.)
+      if (l.t > (l.ship >= 0 && yardHooksOf(board.stage) ? 3.5 : 7) && rest - l.s < 0.02) {
         // Lights (Stage 4): in Empire she is the player's now, handed over where she lies with her drawing.
         const hooks = yardHooksOf(board.stage);
         if (hooks && l.ship >= 0 && hooks.afloat({ ship: l.ship, yard: l.anchor, x: l.pose.x, z: l.pose.z, yaw: l.pose.yaw, body: l.body, m: [...l.m] })) {
