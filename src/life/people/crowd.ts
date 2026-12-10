@@ -32,7 +32,7 @@ import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
 import { usableDoors } from '@/resolve/nav';
 import type { Actor, DressingPlan, NavDoor, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
-import { lifeFocus } from '../focus';
+import { asleepAt, lifeFocus } from '../focus';
 import { AVOID, PEOPLE, PERSON } from '@/style/people';
 import { DOORS } from '@/style/animation';
 import { createDoors, type DoorTable } from './doors';
@@ -1939,6 +1939,12 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           return c === undefined ? Infinity : Math.hypot(keyX(c) - focus.x, keyZ(c) - focus.z);
         };
         residents = dressing.actors.filter((a) => a.type === 'resident').map((a) => [far(a), a] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+        // (Towns, Stage 3: homes beyond the waking reach keep their people in: a town far off is not walked
+        // while nobody sees it. They step out of their doors when the view comes near and the crowd is chosen again.)
+        residents = residents.filter((a) => {
+          const c = a.home === undefined ? undefined : shape.structures.get(a.home)?.cells[0];
+          return c === undefined || !asleepAt(keyX(c), keyZ(c));
+        });
       }
       for (const a of residents) {
         if (a.type !== 'resident' || a.home === undefined) continue;

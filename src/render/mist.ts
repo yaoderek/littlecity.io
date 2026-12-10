@@ -105,6 +105,95 @@ export function mistField(size: number, bytes: Uint8Array): Uint8Array {
   return out;
 }
 
+/** Three passes of a box blur of radius `r` over a w × h field, in place (the edge column stands for past it). */
+function blurRect(f: Float32Array, w: number, h: number, r: number): void {
+  if (r <= 0) return;
+  const n = 2 * r + 1;
+  const most = Math.max(w, h);
+  const line = new Float32Array(most), tmp = new Float32Array(most);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let axis = 0; axis < 2; axis++) {
+      const len = axis === 0 ? w : h, lines = axis === 0 ? h : w, step = axis === 0 ? 1 : w;
+      for (let l = 0; l < lines; l++) {
+        const base = axis === 0 ? l * w : l;
+        for (let i = 0; i < len; i++) line[i] = f[base + i * step]!;
+        let acc = 0;
+        for (let i = -r; i <= r; i++) acc += line[i < 0 ? 0 : i >= len ? len - 1 : i]!;
+        for (let i = 0; i < len; i++) {
+          tmp[i] = acc / n;
+          const a = i + r + 1, d = i - r;
+          acc += line[a >= len ? len - 1 : a]! - line[d < 0 ? 0 : d]!;
+        }
+        for (let i = 0; i < len; i++) f[base + i * step] = tmp[i]!;
+      }
+    }
+  }
+}
+
+/** How far a change of the mask reaches into the field (columns): the grown clear column and three blur passes. */
+const REACH = 1 + 3 * Math.max(GLOW_SOFT, CLEAR_SOFT, SEEN_SOFT);
+
+/**
+ * The field after a change of the mask, made again only round what changed (Towns, Stage 3: a house placed
+ * changes a few columns of a 256 world): the same bytes as `mistField(size, bytes)`. Reads the field and mask
+ * before; writes neither.
+ */
+export function mistFieldPatch(size: number, bytes: Uint8Array, before: Uint8Array, field: Uint8Array): Uint8Array {
+  let x0 = size, z0 = size, x1 = -1, z1 = -1;
+  for (let i = 0; i < size * size; i++) {
+    if (bytes[i] === before[i]) continue;
+    const x = i % size, z = (i - x) / size;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const out = field.slice();
+  if (x1 < 0) return out;
+  // Worked in a window twice the reach round the change; written only within the reach, where it is exact.
+  const wx0 = Math.max(0, x0 - 2 * REACH), wz0 = Math.max(0, z0 - 2 * REACH), wx1 = Math.min(size - 1, x1 + 2 * REACH), wz1 = Math.min(size - 1, z1 + 2 * REACH);
+  const w = wx1 - wx0 + 1, h = wz1 - wz0 + 1;
+  const clear = new Float32Array(w * h), seen = new Float32Array(w * h);
+  for (let z = 0; z < h; z++) {
+    for (let x = 0; x < w; x++) {
+      const b = bytes[(z + wz0) * size + x + wx0] ?? 0;
+      if (b >= 1) seen[z * w + x] = 1;
+      if (b < 2) continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, zz = z + dz;
+        if (xx >= 0 && zz >= 0 && xx < w && zz < h) clear[zz * w + xx] = 1;
+      }
+    }
+  }
+  // (A clear column just outside the window grows into its edge column: as the whole field has it.)
+  for (let z = -1; z <= h; z++) for (let x = -1; x <= w; x++) {
+    if (x >= 0 && z >= 0 && x < w && z < h) continue;
+    const gx = x + wx0, gz = z + wz0;
+    if (gx < 0 || gz < 0 || gx >= size || gz >= size || (bytes[gz * size + gx] ?? 0) < 2) continue;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, zz = z + dz;
+      if (xx >= 0 && zz >= 0 && xx < w && zz < h) clear[zz * w + xx] = 1;
+    }
+  }
+  const glow = clear.slice();
+  blurRect(glow, w, h, GLOW_SOFT);
+  blurRect(clear, w, h, CLEAR_SOFT);
+  blurRect(seen, w, h, SEEN_SOFT);
+  const rx0 = Math.max(0, x0 - REACH), rz0 = Math.max(0, z0 - REACH), rx1 = Math.min(size - 1, x1 + REACH), rz1 = Math.min(size - 1, z1 + REACH);
+  for (let z = rz0; z <= rz1; z++) {
+    for (let x = rx0; x <= rx1; x++) {
+      const j = (z - wz0) * w + (x - wx0), i = z * size + x;
+      const open = edgeOpen(size, x + 0.5, z + 0.5);
+      const c = Math.min(1, clear[j]! * 2) * open;
+      out[i * 4] = Math.round(c * 255);
+      out[i * 4 + 1] = Math.round(Math.max(c, seen[j]! * open) * 255);
+      out[i * 4 + 2] = Math.round(Math.min(1, glow[j]! * 2) * open * 255);
+      out[i * 4 + 3] = 255;
+    }
+  }
+  return out;
+}
+
 /** A light as the view is told of it (render/api.ts setMist): where it stands and whether it is great. */
 export interface MistLight {
   x: number;
