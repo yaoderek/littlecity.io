@@ -5,7 +5,8 @@ import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { play, played } from './testing';
-import { BLOCK_PRICE, FIRST_NIGHT, JOB, SPECIAL, TOWN_DAY, WRECK_BLOCKS } from './tuning';
+import { BLOCK_PRICE, JOB, SPECIAL, TOWN_DAY, WRECK_BLOCKS } from './tuning';
+import { FIRST_DAWN } from './sky';
 
 const at = key(10, 1, 10);
 
@@ -63,7 +64,7 @@ describe('buying', () => {
   test('each special bought makes the next dearer', () => {
     const e = createEmpire(1, null, 0);
     played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
-    play(e, FIRST_NIGHT + 1);
+    play(e, FIRST_DAWN + 1);
     for (let i = 0; i < 200; i++) e.jobPaid('fishing', 1, at);
     const price = () => e.specials().find((s) => s.piece === 'stall')!.price;
     expect(price()).toBe(SPECIAL.stall.price);

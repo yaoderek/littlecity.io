@@ -140,8 +140,18 @@ export const WALL_SQUARES_PER_GUARD = 10;
 /** Goods that are food (for the food want). */
 export const FOODS = ['loaves', 'fish', 'apples', 'honey', 'herbs'] as const;
 
-/** Chapter 1's first night lasts this many seconds of play after the first house stands (design 4): long enough to be a night, short enough that chapter 2 begins at 1.5 minutes. */
-export const FIRST_NIGHT = 90;
+/**
+ * Keep the fire in (Round A, proposal 5): through the first night the fire burns down in three steps by thirds
+ * of the night (bright, low, embers); a spar makes it bright again and brings the next of five things to the
+ * edge of the light; a block burnt keeps it bright all night. Never to embers: +2 blocks at dawn.
+ */
+export const FIRE_NIGHT = {
+  spars: 5,
+  glow: [1, 0.6, 0.2] as const,
+  barrelGold: 10,
+  chestBlocks: 2,
+  heldBlocks: 2,
+} as const;
 
 /**
  * Mini-games (design 9; Round A, mend 3): no taper, the world is the limit. Felling pays 2 blocks (3 for a
@@ -157,8 +167,8 @@ export const JOB = {
   fishMax: 12,
   firstFish: 10,
 };
-/** A town day, in seconds of play (the first fish, the taught trades' doubled goes, big days count by it). */
-export const TOWN_DAY = 600;
+/** A town day: one loop of the sky (dusk 60, night 105, dawn 45, day 270), in seconds of play. The first fish, the taught trades' doubled goes and big days count by it. */
+export const TOWN_DAY = 480;
 
 /** Chapter 3 (design 4, 8): repairing the settlers' boat costs this many blocks: two to three minutes of felling and buying after the flag (sim). */
 export const BOAT_REPAIR = 20;

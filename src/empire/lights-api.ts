@@ -256,7 +256,7 @@ export interface Empire {
   readonly goal: Goal;
   /** Seconds of play until the next settlers' boat lands (the town may show its sail coming), or null when none is coming. */
   readonly boatDue: number | null;
-  /** Chapter 1's first night: 0 until the first house stands, then rising to 1 as it passes; 1 after. */
+  /** The first night (the sky's own, as `sky` reports it): 0 before it falls, 0 → 1 through it, 1 from its dawn on. */
   readonly night: number;
   /** The settlers' boat: wrecked until repaired (chapter 3), and what repairing her costs in blocks. */
   readonly boat: { repaired: boolean; cost: number };
@@ -374,6 +374,8 @@ export interface Empire {
   usePower(power: Power): boolean;
 
   // ── fed by the shell ──
+  /** The sky each tick: its part and how far through it (0–1). The rules only read it (the first night, the fire). */
+  sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void;
   see(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
   tick(now: number, play: number): void;
   /** Plain data, saved with the world; `createEmpire(seed, snapshot, now)` restores it. */

@@ -22,6 +22,7 @@ import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type Find, type Town } from '../lights-api';
 import { ENTRIES } from '@/guide/entries';
 import { recipeOf } from './discover';
+import { skyAt } from './sky';
 import { town } from './testing';
 
 /** Seconds of play a model player takes to place one piece (choosing the spot, turning the view): 1.5 was a machine's pace. */
@@ -210,6 +211,11 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     const t = ruinedTownOf(variant, built);
     e.see(t.world, t.shape, t.dressing, null);
   };
+  /** The sky as the shell reports it each tick (the first night is the sky's: dark at 1.5 min, dawn at 3.25). */
+  const lookUp = () => {
+    const k = skyAt(play);
+    e.sky(k.part, k.progress);
+  };
   const at: CellKey = key(10, 1, 10);
   /** The trees in the light the model fells, in turn (a stump waits to grow back): the woods of the clearing. */
   const woods: CellKey[] = Array.from({ length: SIM_TREES }, (_, i) => key(30 + (i % 10), 1, 30 + Math.floor(i / 10)));
@@ -248,7 +254,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     waiting = toPassTime;
   };
 
-  e.tick(now, play);
+  lookUp();
+    e.tick(now, play);
   const done = () => (upTo === 4 ? ch4At !== null : chapter3 ? lighthouseAt !== null : flag !== null);
   // Chapter 4: the trader, crates being carried, the raid under way, the mend owed.
   let traderAt: number | null = null;
@@ -289,7 +296,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       }
       see(built);
       if (ruined) seeRuined();
-      e.tick(now, play);
+      lookUp();
+    e.tick(now, play);
       crates = [];
       if (mendEndsAt !== null) mendEndsAt = play;
       sittings++;
@@ -302,6 +310,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     play += 1;
     now += 1000;
     inSitting += 1;
+    lookUp();
     e.tick(now, play);
     if (chapter2 === null && e.chapter >= 2) chapter2 = play / 60;
     // Nothing to do: only passing the time, and no boat on its way.

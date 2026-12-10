@@ -10,7 +10,7 @@ import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { BEACON_REACH, FIRE_REACH, type Light, type LightMask } from '../light';
-import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type Power, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type Power, type SparGrant, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
@@ -46,7 +46,7 @@ import {
   FIRST_BOAT,
   COIN_SECONDS,
   COIN_SUMS,
-  FIRST_NIGHT,
+  FIRE_NIGHT,
   FIRST_SETTLERS,
   FOODS,
   HAPPY_TO_ARRIVE,
@@ -104,6 +104,20 @@ export interface LightsState {
   salvaged: string[];
   relit: { id: string; x: number; z: number }[];
   mended: { id: string; x: number; z: number }[];
+  /**
+   * Round A: the first night as the sky gives it, and its fire: before it falls, through it (with how far), or
+   * done; where the fire was last made bright, burnt bright all night, fell to embers; spars left, grants given.
+   */
+  night: {
+    first: 'before' | 'night' | 'done';
+    progress: number;
+    brightAt: number;
+    allNight: boolean;
+    embers: boolean;
+    spars: number;
+    grants: number;
+    survivorOwed: boolean;
+  };
   /** Round A: trees felled by hand or by a woodcutter, and when each grows back (seconds of play). */
   stumps: { at: CellKey; back: number }[];
   /** When the bought blocks' price last eased (or a block was bought): seconds of play. */
@@ -156,6 +170,7 @@ export function newState(seed: number, now: number): LightsState {
     salvaged: [],
     relit: [],
     mended: [],
+    night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
     stumps: [],
     eased: 0,
     towns: {},
@@ -219,11 +234,25 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.salvaged = ids(o.salvaged);
   s.relit = cols(o.relit);
   s.mended = cols(o.mended);
-  // Round A (absent in older saves: the defaults stand).
+  const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {});
+  // Round A (absent in older saves: the defaults stand). A save from before the sky ran the first night: past
+  // chapter 1, or inside the old timed night (a house stood), opens with the night passed.
+  const nt = rec(o.night);
+  if (typeof nt.first === 'string' && ['before', 'night', 'done'].includes(nt.first)) {
+    s.night = {
+      first: nt.first as 'before' | 'night' | 'done',
+      progress: num(nt.progress, 0),
+      brightAt: num(nt.brightAt, 0),
+      allNight: nt.allNight === true,
+      embers: nt.embers === true,
+      spars: Math.max(0, num(nt.spars, 0)),
+      grants: Math.max(0, num(nt.grants, 0)),
+      survivorOwed: nt.survivorOwed === true,
+    };
+  } else if (s.chapter > 1 || s.houseAt !== null) s.night = { ...s.night, first: 'done', spars: 0 };
   s.stumps = Array.isArray(o.stumps) ? (o.stumps as Record<string, unknown>[]).filter((t) => t && typeof t.at === 'number').map((t) => ({ at: t.at as number, back: num(t.back, 0) })) : [];
   s.eased = num(o.eased, s.played);
   // Stage 3 (absent in older saves: the defaults stand).
-  const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {});
   for (const [id, t] of Object.entries(rec(o.towns))) {
     const v = rec(t);
     s.towns[id] = { met: v.met === true, standing: Math.max(0, Math.min(100, num(v.standing, STANDING.start))), giftDay: num(v.giftDay, 0), given: num(v.given, 0) };
@@ -273,6 +302,9 @@ export function coinOf(rate: number): number {
 
 /** A relit beacon's great light (design 6: reach 16). */
 const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: BEACON_REACH });
+
+/** What each spar brings to the edge of the light, in order (Round A, proposal 5). */
+const SPAR_GRANTS: readonly SparGrant[] = ['barrel', 'survivor', 'chest', 'far-light', 'cat'];
 
 /** Growers ripen bonuses (design 7.2). */
 const GROWERS = new Set<ProducerKind>(['wheat-field', 'orchard', 'paddock', 'herb-garden', 'hives']);
@@ -462,7 +494,56 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     });
   }
   function nightPassed(): boolean {
-    return s.houseAt !== null && s.played - s.houseAt >= FIRST_NIGHT;
+    return s.night.first === 'done';
+  }
+  /** The first night's fire: bright, low, embers by thirds of the night since it was last made bright. */
+  function glow(): number {
+    const n = s.night;
+    if (n.first !== 'night' || n.allNight) return 1;
+    const step = Math.min(2, Math.floor(Math.max(0, n.progress - n.brightAt) * 3));
+    return FIRE_NIGHT.glow[step]!;
+  }
+  function sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void {
+    const n = s.night;
+    if (n.first === 'before' && part === 'night') n.first = 'night';
+    if (n.first !== 'night') return;
+    if (part === 'night') {
+      n.progress = Math.max(n.progress, Math.min(1, progress));
+      if (glow() <= FIRE_NIGHT.glow[2]) n.embers = true;
+      return;
+    }
+    if (part === 'dusk') return;
+    // Dawn: the first night is over.
+    n.first = 'done';
+    n.progress = 1;
+    n.spars = 0;
+    if (!n.embers) {
+      s.blocksIn += FIRE_NIGHT.heldBlocks;
+      emit('fireHeld', { blocks: FIRE_NIGHT.heldBlocks });
+      emit('blocks', { at: firstHome, n: FIRE_NIGHT.heldBlocks, why: 'fire' });
+    }
+    checkChapter();
+    emit('changed', null);
+  }
+  function feedSpar(): SparGrant | null {
+    const n = s.night;
+    if (n.first !== 'night' || n.spars <= 0) return null;
+    n.spars--;
+    n.brightAt = n.progress;
+    const grant = SPAR_GRANTS[Math.min(n.grants, SPAR_GRANTS.length - 1)]!;
+    n.grants++;
+    const at = firstHome ?? found[0]?.at ?? 0;
+    if (grant === 'barrel') pay(FIRE_NIGHT.barrelGold, at, 'spar');
+    else if (grant === 'chest') addBlocks(FIRE_NIGHT.chestBlocks, at, 'fire');
+    else if (grant === 'survivor') {
+      if (awake() < homes) {
+        s.people++;
+        restaff();
+        emit('settlers', { n: 1 });
+      } else n.survivorOwed = true; // she waits by the fire for a bed
+    }
+    emit('changed', null);
+    return grant;
   }
   function checkChapter(): void {
     for (;;) {
@@ -588,6 +669,13 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       } else s.made[p.key] = m;
     }
     if (ripen(dt)) changed = true;
+    if (s.night.survivorOwed && awake() < homes) {
+      s.night.survivorOwed = false;
+      s.people++;
+      restaff();
+      emit('settlers', { n: 1 });
+      changed = true;
+    }
     // The bought blocks' price eases back a step each minute of play without buying (mend 5).
     while (s.bought.blocks > 0 && s.played - s.eased >= BLOCK_EASE) {
       s.bought.blocks--;
@@ -833,10 +921,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       return boatDue();
     },
     get night() {
-      if (s.chapter > 1) return 1;
-      if (s.houseAt === null) return 0;
-      return Math.min(1, (s.played - s.houseAt) / FIRST_NIGHT);
+      return s.night.first === 'before' ? 0 : s.night.first === 'night' ? s.night.progress : 1;
     },
+    sky,
     producers: () => list,
     links: () => links,
     ripe() {
@@ -996,13 +1083,19 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     },
     feedFire: () => null,
     get glow() {
-      return 1;
+      return glow();
     },
     get spars() {
-      return 0;
+      return s.night.first === 'done' ? 0 : s.night.spars;
     },
-    feedSpar: () => null,
-    feedBlock: () => false,
+    feedSpar,
+    feedBlock() {
+      if (s.night.first !== 'night' || blocksLeft() < 1) return false;
+      s.lost.blocks += 1; // burnt, outside the world
+      s.night.allNight = true;
+      emit('changed', null);
+      return true;
+    },
     apprentices: () => [],
     bigDays: () => [],
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
