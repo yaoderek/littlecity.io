@@ -40,9 +40,15 @@ to handcarts: tested). Not as asked: the orchard's apples also go to the bakery 
 on seed 7 for a 26-step lane with no other seller nearer), and there are 52 people, not 40 (the bread side's
 producers need their workers).
 
+**Looked at** (three browser runs; pictures in `.context/work/shots4/`, not committed): `a-chains-14s.png`,
+`a-chains-close.png` (carriers with baskets, jugs, sacks; carts on the square), `b-stall-close.png`, `b-hives.png`
+(the hives' workers), `c-wood-strip.png` (the woodcutter taught by three trees felled: chopping, the tree down,
+the timber on her shoulder and the stump; her round set off on time in the real app). No console errors.
+
 **Not done**: a bare counter where nothing arrives (the stall's goods are in its baked mesh); the stall's stack
-can be hidden behind houses south of it; no 80-person measurement (52 was the scene); the woodcutter's round
-and the fall not seen in a browser yet (tests only).
+sits at its counter's foot and can be hidden by houses south of it; no 80-person measurement (the scene has 52);
+the axe was not seen in the picture (moved out to her side after; not looked at again); the rules chose an
+orchard tree for the woodcutter (theirs to say whether an orchard's trees may be felled).
 
 ---
 
