@@ -64,6 +64,9 @@ import { createFlagMoment, type FlagMoment } from '@/ui/lights/flag-moment';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { startSea, type Sea } from '@/life/lights/sea/start';
 import { startTowns, type Towns } from '@/life/lights/towns/start';
+// Ships owner (Stage 4, marked): the shipyards, their card and the player's ships.
+import { startShips, type Ships } from '@/life/lights/ships/start';
+import { createShipyardUi, type ShipyardUi } from '@/ui/lights/shipyard';
 import { drawnTrader } from '@/life/lights/towns/towns.system';
 import { TOWN_COLOURS } from '@/parts/lights/towns';
 import type { TownsSource } from '@/ui/lights/towns';
@@ -404,9 +407,48 @@ function syncJobs(): void {
     openTrader: () => ui?.lights?.openTrader(),
   });
   // ── end Towns owner ──
+  // ── Ships owner (Stage 4, marked): the shipyards' card, the hull on the slip, the player's ships (src/life/lights/ships) ──
+  const lightsUi = ui.lights;
+  shipyardUi = lightsUi
+    ? createShipyardUi({
+        empire: () => run.empire,
+        source: { yardTop: (k) => ships?.yardTop(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false },
+        worldToScreen: (p) => view.worldToScreen(p),
+        say: (line, x, y) => toast.refuse(line, x, y),
+        short: () => lightsUi.count.bump(false),
+        track,
+      })
+    : null;
+  if (shipyardUi) ui.el.append(shipyardUi.el);
+  const opening = (then: () => void): void => {
+    ui?.lights?.closeAll();
+    then();
+  };
+  ships = startShips({
+    view,
+    parent: ui.el,
+    plan: boot.plan,
+    height: boot.terrain.height,
+    material: boot.terrain.material,
+    empire: run.empire,
+    field: run.field,
+    landClear: (x, z) => run.landClear(x, z),
+    world: () => game.world,
+    state: boot.state,
+    keep: () => run.keep(),
+    jobs,
+    wind: (x, z) => signals.wind(x, z),
+    openYard: (k) => opening(() => shipyardUi?.openYard(k)),
+    openShip: (id) => opening(() => shipyardUi?.openShip(id)),
+    busy: () => hud.hidden === true || jobs?.frame.active != null,
+  });
+  // ── end Ships owner ──
 }
 let sea: Sea | null = null;
 let towns: Towns | null = null;
+// Ships owner (Stage 4, marked).
+let ships: Ships | null = null;
+let shipyardUi: ShipyardUi | null = null;
 // ── end Jobs owner ──
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
@@ -663,8 +705,8 @@ ui = createInterface({
   view,
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
-  // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows.)
-  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 4, towns: townsSource(lightsBoot) } } : {}),
+  // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows. Ships, Stage 4: chapter 5 too.)
+  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, towns: townsSource(lightsBoot) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,
@@ -985,6 +1027,9 @@ function frame(now: number): void {
   sea?.frame(Math.min(0.1, real));
   // Towns owner (Stage 3, marked): the towns met, the trader's boat by the rules' word.
   towns?.frame(Math.min(0.1, real));
+  // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
+  ships?.frame(Math.min(0.1, real));
+  shipyardUi?.frame(ships?.onMap ?? false);
   defence?.frame();
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
@@ -1111,6 +1156,10 @@ window.__lc = {
    * owner's cards: `towns.list` (the world's towns), `towns.state()` (the rules' `towns()`), `towns.here()` (her
    * call), `towns.deal(i)` (does a deal and plays it), `towns.sail(id)` (the helm, her course set for a town's pier).
    */
+  /** Ships (Stage 4): the yards' orders and the ships afloat (src/life/lights/ships/start.ts), and the shipyard's card. */
+  get ships() {
+    return ships && { ships, card: shipyardUi };
+  },
   get towns() {
     const t = towns, run = lightsRun, plan = lightsBoot?.plan;
     if (!t || !run || !plan) return null;

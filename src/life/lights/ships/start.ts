@@ -1,0 +1,303 @@
+// The player's shipyards and ships, put together for the shell (CONTRACTS Stage 4). Owner: Ships.
+//
+// The shell (src/app/main.ts, marked) calls `startShips` once the empire, its jobs, the sea and the interface are
+// up, `frame(dt)` once a frame and `dispose()` with the empire. It:
+//
+//   - tells the base game's shipyard what the player paid for (./hooks.ts, ./director.ts): in Empire a yard builds
+//     nothing by itself; the hull grows on the slip at the rules' pace and is launched on their word;
+//   - gives the town's life what to draw of the ships afloat (./show.ts, ./fleet.system.ts): her route over open
+//     water from the player's quay (the towns' trader's landing) to a friendly town's pier;
+//   - registers the taps: a shipyard opens its card, a ship of the player's hers (the Ships owner's cards,
+//     src/ui/lights/shipyard.ts, through `openYard` / `openShip`);
+//   - a skiff: a second small boat at the helm (src/empire/jobs/helm.ts, the Voyage owner's job, given her own
+//     voyage: she sails and sees as the boat does, within the skiff's band); kept where the helm left her;
+//   - marks the map: each ship on a route as a small hull where she is, her route a faint dotted line.
+//
+// Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and the skiff's place.
+
+import { keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import type { World } from '@/core/world';
+import type { Empire } from '@/empire/lights-api';
+import type { EmpireJobs } from '@/empire/jobs';
+import type { HelmTarget } from '@/empire/jobs/helm';
+import { headingOf, type SeaWind } from '@/empire/voyage/sailing';
+import { createVoyage, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
+import type { TownView } from '@/render/api';
+import { flatStart } from '@/render/sea/plan';
+import { raidsOf } from '@/life/raid/raids';
+import { anchorOf, onSlip, type ShipyardChain } from '@/life/town/chains/shipyard';
+import type { WorldPlan } from '@/world/big/empire-world';
+import { traderWay } from '@/world/big/towns';
+import { addTapTargets, hitSphere } from '../taps';
+import { landingFor, type Landing } from '../towns/landing';
+import { Director } from './director';
+import { fleetOf } from './fleet.system';
+import { setYardHooks } from './hooks';
+import { useShips, type ShipsShow } from './show';
+
+/** Below this zoom (or once the flat map takes over) the view is a map. */
+const MAP_ZOOM = 0.5;
+
+export interface ShipsHost {
+  view: TownView;
+  parent: HTMLElement;
+  plan: WorldPlan;
+  height: Uint8Array;
+  material: Uint8Array;
+  empire: Empire;
+  /** The light field (the skiff looks and sees through it as the boat does). */
+  field: VoyageField;
+  /** Clear by the player's own light (where her crew may step ashore). */
+  landClear(x: number, z: number): boolean;
+  world(): World;
+  /** The record's state: kept in `state.ships`. */
+  state: Record<string, unknown>;
+  keep(): void;
+  /** The jobs' frame: the helm. */
+  jobs: EmpireJobs;
+  wind(x: number, z: number): SeaWind;
+  /** A tap on a shipyard, or on a ship of the player's (the cards'). */
+  openYard?(key: string): void;
+  openShip?(id: number): void;
+  /** The interface is put away, or a job has the view. */
+  busy(): boolean;
+}
+
+export interface Ships {
+  readonly director: Director;
+  frame(dt: number): void;
+  /** Takes a skiff's helm. */
+  helm(id: number): boolean;
+  /** Over a yard's slip (its card stands beside it), or null. */
+  yardTop(key: string): { x: number; y: number; z: number } | null;
+  /** A ship's masthead, or null. */
+  shipTop(id: number): { x: number; y: number; z: number } | null;
+  /** The map's marks layer (tests). */
+  readonly layer: HTMLElement;
+  /** The view is the map now (the cards close). */
+  readonly onMap: boolean;
+  dispose(): void;
+}
+
+interface Kept {
+  lying?: Record<number, 'yard' | 'quay'>;
+  skiff?: { id: number; x: number; z: number; heading: number };
+}
+
+export function startShips(host: ShipsHost): Ships {
+  const { view, empire, plan } = host;
+  const size = plan.size;
+  const kept: Kept = (host.state.ships && typeof host.state.ships === 'object' ? host.state.ships : (host.state.ships = {})) as Kept;
+  kept.lying ??= {};
+  const director = new Director(empire);
+  setYardHooks(view.stage, director.hooks);
+
+  // ── the sea: what stands at the water's level, the quay ──
+  let world = host.world();
+  let atSea: Set<number> | null = null;
+  let quayAt: { world: World; q: Landing | null } | null = null;
+  const seaBlocks = (): Set<number> => {
+    const w = host.world();
+    if (atSea && w === world) return atSea;
+    world = w;
+    quayAt = null;
+    atSea = new Set();
+    for (const c of w.blocks.keys()) if (keyY(c) === 0) atSea.add(keyX(c) + keyZ(c) * size);
+    return atSea;
+  };
+  const towns = plan.towns ?? [];
+  const docks = (): Set<number> => {
+    const out = new Set<number>();
+    for (const [c, b] of host.world().blocks) if (b.kind === 'dock' && keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
+    return out;
+  };
+  // (Worked out only when a ship sets out on a route: it reads the whole sea, never on an edit.)
+  const quay = (): Landing | null => {
+    const sea = seaBlocks();
+    if (quayAt && quayAt.world === world) return quayAt.q;
+    quayAt = { world, q: landingFor(plan, host.height, sea, host.landClear, docks()) };
+    return quayAt.q;
+  };
+
+  // ── the skiff at the helm: her own voyage ──
+  let skiff: { id: number; voyage: Voyage } | null = null;
+  const skiffRules = {
+    get chapter() {
+      return empire.chapter;
+    },
+    get gold() {
+      return empire.gold;
+    },
+    boat: { repaired: true, cost: 0 },
+    get beaconPrice() {
+      return empire.beaconPrice;
+    },
+    found: (id: string) => empire.found(id),
+    relight: (id: string) => empire.relight(id),
+    finds: () => empire.finds(),
+  };
+  const makeSkiff = (id: number, at: { x: number; z: number; yaw: number }): void => {
+    const saved = kept.skiff?.id === id ? kept.skiff : { x: at.x, z: at.z, heading: headingOf(Math.sin(at.yaw), Math.cos(at.yaw)) };
+    const voyage = createVoyage({ plan, height: host.height, material: host.material, atSea: seaBlocks(), field: host.field, rules: skiffRules, saved, wreck: null });
+    skiff = { id, voyage };
+  };
+  const keepSkiff = (): void => {
+    if (!skiff) return;
+    const b = skiff.voyage.boat;
+    kept.skiff = { id: skiff.id, x: b.x, z: b.z, heading: b.heading };
+    host.keep();
+  };
+  const offJob = host.jobs.frame.onChange((a) => {
+    if (a === null) keepSkiff();
+  });
+
+  const show: ShipsShow = {
+    director,
+    berthOf: (id) => towns.find((t) => t.id === id)?.berth ?? null,
+    quay,
+    way: (from, to) => traderWay(host.height, size, seaBlocks(), from, to),
+    size,
+    helmed: (id) => (skiff && skiff.id === id ? skiff.voyage.boat : null),
+    lying: kept.lying,
+    keep: () => host.keep(),
+  };
+  useShips(view.stage, show);
+
+  // ── the yards as the base game's chain has them ──
+  const yardGeo = (key: string) => {
+    const anchor = Number(key.slice(key.indexOf('@') + 1));
+    const chain = raidsOf(view.stage).board?.chains.find((c) => c.id === 'shipyard') as ShipyardChain | undefined;
+    return chain?.yards.find((o) => !o.dead && anchorOf(o.geo) === anchor)?.geo ?? null;
+  };
+  const yardTop = (key: string): { x: number; y: number; z: number } | null => {
+    const g = yardGeo(key);
+    if (!g) return null;
+    const p = onSlip(g, 0, g.n * 0.5);
+    return { x: p.x, y: 2.2, z: p.z };
+  };
+  const shipTop = (id: number): { x: number; y: number; z: number } | null => fleetOf(view.stage).find((s) => s.id === id)?.top ?? null;
+
+  // ── taps: a yard opens its card, a ship of the player's hers ──
+  const offTaps = addTapTargets(view.stage, () => {
+    if (host.busy()) return [];
+    const out: { hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => number | null; act: () => void }[] = [];
+    for (const s of fleetOf(view.stage)) {
+      const c = { x: s.x, y: SEA_Y + 1, z: s.z };
+      out.push({ hit: (o, d) => hitSphere(o, d, c, s.kind === 'skiff' ? 1.4 : 1.9), act: () => host.openShip?.(s.id) });
+    }
+    for (const y of director.yards) {
+      const g = yardGeo(y.key);
+      if (!g) continue;
+      const p = onSlip(g, 0, g.n * 0.5);
+      const c = { x: p.x, y: 1.1, z: p.z };
+      out.push({ hit: (o, d) => hitSphere(o, d, c, Math.max(1.8, g.n * 0.45)), act: () => host.openYard?.(y.key) });
+    }
+    return out;
+  });
+
+  // ── the map: her route a faint dotted line, a small hull where she is ──
+  const NS = 'http://www.w3.org/2000/svg';
+  const layer = document.createElement('div');
+  layer.className = 'lc-ships-map';
+  layer.dataset.ui = 'ships-map';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'lc-ships-map-svg');
+  layer.appendChild(svg);
+  layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s linear;';
+  svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;';
+  host.parent.appendChild(layer);
+  const marks = new Map<number, { line: SVGPolylineElement; hull: SVGPathElement; key: string }>();
+  const drawMap = (on: boolean): void => {
+    layer.style.opacity = on ? '1' : '0';
+    if (!on) return;
+    const list = fleetOf(view.stage).filter((s) => s.line && s.town);
+    const ids = new Set(list.map((s) => s.id));
+    for (const [id, m] of marks) {
+      if (ids.has(id)) continue;
+      m.line.remove();
+      m.hull.remove();
+      marks.delete(id);
+    }
+    for (const s of list) {
+      let m = marks.get(s.id);
+      if (!m) {
+        const line = document.createElementNS(NS, 'polyline');
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', '#3a2f2a');
+        line.setAttribute('stroke-opacity', '0.42');
+        line.setAttribute('stroke-width', '1.6');
+        line.setAttribute('stroke-dasharray', '1.5 5');
+        line.setAttribute('stroke-linecap', 'round');
+        const hull = document.createElementNS(NS, 'path');
+        // A small hull and her sail, bow up (turned to her heading).
+        hull.setAttribute('d', 'M0 -7 C3 -4 3.5 2 2.6 6 L-2.6 6 C-3.5 2 -3 -4 0 -7Z M-4.5 -1.5 L4.5 -1.5 L3.8 2.2 L-3.8 2.2Z');
+        hull.setAttribute('fill', '#efe7d6');
+        hull.setAttribute('stroke', '#3a2f2a');
+        hull.setAttribute('stroke-width', '1.3');
+        hull.setAttribute('stroke-linejoin', 'round');
+        svg.append(line, hull);
+        marks.set(s.id, (m = { line, hull, key: '' }));
+      }
+      const pts = s.line!.map((p) => view.worldToScreen([p.x, SEA_Y, p.z]));
+      m.line.setAttribute('points', pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '));
+      const [hx, hy] = view.worldToScreen([s.x, SEA_Y, s.z]);
+      const [ax, ay] = view.worldToScreen([s.x + Math.sin(s.yaw), SEA_Y, s.z + Math.cos(s.yaw)]);
+      const deg = (Math.atan2(ax - hx, -(ay - hy)) * 180) / Math.PI;
+      m.hull.setAttribute('transform', `translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${deg.toFixed(0)})`);
+    }
+  };
+
+  let onMap = false;
+  return {
+    director,
+    layer,
+    get onMap() {
+      return onMap;
+    },
+    frame(dt) {
+      director.refresh();
+      // A skiff lying where she came to rest gets her own voyage (the helm is hers from then on).
+      if (!skiff) {
+        const s = director.ships.find((x) => x.kind === 'skiff' && x.state === 'idle' && !director.onSlip(x.id));
+        const drawn = s ? fleetOf(view.stage).find((f) => f.id === s.id) : null;
+        if (s && drawn && drawn.doing === 'lying') makeSkiff(s.id, drawn);
+      }
+      if (skiff) {
+        const w = host.world();
+        if (w !== world) skiff.voyage.world(seaBlocks());
+        const b = skiff.voyage.boat;
+        skiff.voyage.step(dt, host.wind(b.x, b.z));
+      }
+      const cam = view.getCamera();
+      const r = view.canvas.getBoundingClientRect();
+      onMap = cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
+      drawMap(!host.busy() && onMap);
+    },
+    helm(id) {
+      if (!skiff || skiff.id !== id) return false;
+      const v = skiff.voyage;
+      const target: HelmTarget = {
+        voyage: v,
+        aspect: () => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight),
+        follow: (x, z) => view.setCamera({ target: [x, 0.5, z] }),
+        brail: () => undefined,
+        ground: (x, z) => (x >= 0 && z >= 0 && x < size && z < size ? (host.height[x + z * size] ?? 0) : 0),
+        find: (fid) => plan.finds.find((f) => f.id === fid) ?? null,
+        touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
+      };
+      return host.jobs.frame.start('helm', target);
+    },
+    yardTop,
+    shipTop,
+    dispose() {
+      offTaps();
+      offJob();
+      if (skiff && host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+      keepSkiff();
+      setYardHooks(view.stage, null);
+      useShips(view.stage, null);
+      director.dispose();
+      layer.remove();
+    },
+  };
+}

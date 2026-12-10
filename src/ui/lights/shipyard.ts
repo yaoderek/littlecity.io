@@ -129,6 +129,10 @@ export function createShipyardUi(o: {
     iconButton('close', t('Close'), { class: 'lc-welcome-close', on: { click: () => api.close() } }),
   ]);
   root.append(card);
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && api.close()) e.stopPropagation();
+  };
+  window.addEventListener('keydown', onKey);
 
   let open: string | null = null;
   let key = '';
@@ -324,7 +328,8 @@ export function createShipyardUi(o: {
     },
     frame(map) {
       if (!open) return;
-      if (map) return void api.close();
+      // One card at a time: another of the interface's cards opened, or the map: this one closes.
+      if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-yard-card)')) return void api.close();
       if (open.startsWith('yard:')) {
         const k = open.slice(5);
         fillYard(k);
@@ -338,6 +343,7 @@ export function createShipyardUi(o: {
       return { open, rows: [...card.querySelectorAll('.lc-deal, .lc-find-acts, p')].map((d) => d.textContent ?? '') };
     },
     dispose() {
+      window.removeEventListener('keydown', onKey);
       root.remove();
     },
   };
