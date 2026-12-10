@@ -9,14 +9,22 @@
 //      the border, corners and all; then the mist comes on over just over half a column outside it
 //      (edgeClear: no ruled line, no slow fade; Derek, 2026-12-09: "the border line isn't actually the
 //      border line")
-//   g  seen, soft: 1 where the shape of things shows through the mist in pencil
+//   g  explored (seen), soft: 1 where the boat or the light's edge has seen. There the mist is lifted to a
+//      thin veil (VEIL): the sea, the coasts and what stands there in their own colours, a little paler;
+//      the bank between explored and unexplored is about two columns (Derek, 2026-12-09: "boats should
+//      blaze a path outwards"). Only g changes as she sails: `seenPatch` works it out where it changed.
 //   b  the lamplight: the light's own glow spilling a little way out into the mist (wider and softer)
 //
 // A field is made again only when the mask's version changes. Nothing in it moves but the light's front
 // as it spreads (revealOf, below; the view blends the field before and after it on the card).
 
-/** Columns over which the seen ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
-export const SEEN_SOFT = 2;
+/** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
+export const SEEN_SOFT = 1;
+/** How much of the mist still lies over explored ground, by day and at night (unexplored is 1). */
+export const VEIL_DAY = 0.27;
+export const VEIL_NIGHT = 0.4;
+/** Seconds newly explored ground takes to come out of the mist. */
+export const SEEN_EASE = 0.5;
 /** Steps of the edge's distance a column (in r, about 128). */
 export const EDGE_SCALE = 16;
 /**
@@ -223,6 +231,79 @@ export function mistField(size: number, bytes: Uint8Array): Uint8Array {
   return out;
 }
 
+/**
+ * The field's explored channel (g) worked out again within `rect` (columns x0, z0, x1, z1, end exclusive)
+ * from the mask, in place: the same as mistField gives there, for a change of what is seen only (the
+ * clear columns the same). Returns the rectangle written.
+ */
+export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, rect: readonly [number, number, number, number]): [number, number, number, number] {
+  const m = 3 * SEEN_SOFT + 1;
+  const wx0 = Math.max(0, rect[0] - m), wz0 = Math.max(0, rect[1] - m), wx1 = Math.min(size, rect[2] + m), wz1 = Math.min(size, rect[3] + m);
+  const w = wx1 - wx0, h = wz1 - wz0;
+  const f = new Float32Array(w * h);
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) f[z * w + x] = (bytes[(z + wz0) * size + x + wx0] ?? 0) >= 1 ? 1 : 0;
+  // The same blur as mistField's (three box passes, the world's edge repeated), on the window only.
+  const r = SEEN_SOFT, n = 2 * r + 1;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let axis = 0; axis < 2; axis++) {
+      const len = axis === 0 ? w : h, lines = axis === 0 ? h : w;
+      const line = new Float32Array(len), tmp = new Float32Array(len);
+      for (let l = 0; l < lines; l++) {
+        const at = (i: number): number => (axis === 0 ? l * w + i : i * w + l);
+        for (let i = 0; i < len; i++) line[i] = f[at(i)]!;
+        let acc = 0;
+        for (let i = -r; i <= r; i++) acc += line[i < 0 ? 0 : i >= len ? len - 1 : i]!;
+        for (let i = 0; i < len; i++) {
+          tmp[i] = acc / n;
+          const add = i + r + 1, drop = i - r;
+          acc += line[add >= len ? len - 1 : add]! - line[drop < 0 ? 0 : drop]!;
+        }
+        for (let i = 0; i < len; i++) f[at(i)] = tmp[i]!;
+      }
+    }
+  }
+  const x0 = Math.max(0, rect[0]), z0 = Math.max(0, rect[1]), x1 = Math.min(size, rect[2]), z1 = Math.min(size, rect[3]);
+  for (let z = z0; z < z1; z++) {
+    for (let x = x0; x < x1; x++) {
+      const i = z * size + x;
+      const clear = field[i * 4 + 3]! > 127 ? 1 : 0;
+      field[i * 4 + 1] = Math.round(Math.max(clear, f[(z - wz0) * w + x - wx0]! * edgeOpen(size, x + 0.5, z + 0.5)) * 255);
+    }
+  }
+  return [x0, z0, x1, z1];
+}
+
+/** The columns where two masks differ (end exclusive), and whether any of them changed being clear; null if none. */
+export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: [number, number, number, number]; clear: boolean } | null {
+  let x0 = size, z0 = size, x1 = -1, z1 = -1, clear = false;
+  for (let i = 0; i < size * size; i++) {
+    if (a[i] === b[i]) continue;
+    const x = i % size, z = (i - x) / size;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+    if ((a[i] === 2) !== (b[i] === 2)) clear = true;
+  }
+  return x1 < 0 ? null : { rect: [x0, z0, x1 + 1, z1 + 1], clear };
+}
+
+/**
+ * How much mist lies over a point, as the shaders lay it (MIST_GLSL mistCover, without the light's own
+ * clearing): `seen` the field's explored value there (0 to 1), `edge` the distance from the build border
+ * (edgeAt), `drift` the bank's irregularity (-0.15 to 0.15).
+ */
+export function mistCoverOf(seen: number, edge: number, night: number, drift = 0): number {
+  const sm = (a: number, b: number, v: number): number => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const s = sm(0.2, 0.8, seen + drift);
+  const cover = 1 + (VEIL_DAY + (VEIL_NIGHT - VEIL_DAY) * night - 1) * s;
+  const lip = sm(0, 0.2, edge) * (1 - sm(0.7, 1.4, edge));
+  return cover + (Math.max(cover, 0.55) - cover) * lip;
+}
+
 /** A light as the view is told of it (render/api.ts setMist): where it stands and whether it is great. */
 export interface MistLight {
   x: number;
@@ -372,6 +453,16 @@ float mistNear(sampler2D t, vec2 xz){
 float mistEdge(sampler2D t, vec2 xz, float far){
   float nearD = mistNear(t, xz);
   return mix(nearD, far, smoothstep(0.8, 1.3, abs(nearD)));
+}
+// How much mist lies over a point (call after mistAt, which sets gMistEdge): 1 over the unexplored, a thin
+// veil over explored ground (its bank about two columns, irregular, drifting), a denser lip of veil in the
+// first column outside the build border so the border reads at a glance. The light's own clearing is the
+// caller's (1 - lit).
+float mistCover(vec2 xz, float seen, float night){
+  float s = smoothstep(0.2, 0.8, seen + (mistN(xz * 0.37 + vec2(uMistTime * 0.02, 3.0)) - 0.5) * 0.3);
+  float cover = mix(1.0, mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), s);
+  float lip = smoothstep(0.0, 0.2, gMistEdge) * (1.0 - smoothstep(0.7, 1.4, gMistEdge));
+  return mix(cover, max(cover, 0.55), lip);
 }
 vec4 mistAt(vec2 xz){
   vec2 mu = xz * uMistSize.y;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { blendField, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
+import { blendField, maskChange, mistCoverOf, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
 
 describe('the mist field', () => {
   const size = 96;
@@ -203,5 +203,71 @@ describe('a light fed to a wider reach spreads again', () => {
     expect(r).toMatchObject({ x: 47.5, z: 47.5, grow: true, seconds: SPREAD_FIRE });
     const hinted = revealOf(size, small, big, before, [{ ...after[0]!, spread: 4 }])!;
     expect(hinted.seconds).toBe(4);
+  });
+});
+
+describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats should blaze a path")', () => {
+  // A light round (30, 48) and a swath the boat explored from it out to the east, 8 columns wide.
+  const size = 96;
+  const bytes = new Uint8Array(size * size);
+  for (let z = 0; z < size; z++) {
+    for (let x = 0; x < size; x++) {
+      if (Math.hypot(x + 0.5 - 30, z + 0.5 - 48) <= 10) bytes[z * size + x] = 2;
+      else if (x > 30 && x < 85 && Math.abs(z + 0.5 - 48) <= 8) bytes[z * size + x] = 1;
+    }
+  }
+  const f = mistField(size, bytes);
+  const seen = (x: number, z: number): number => f[(Math.floor(z) * size + Math.floor(x)) * 4 + 1]! / 255;
+  const cover = (x: number, z: number, night: number, drift: number): number => mistCoverOf(seen(x, z), edgeAt(f, size, x, z), night, drift);
+
+  test('explored water a column or more from its bank and the border lies under the veil only, by day and night', () => {
+    for (const night of [0, 1]) {
+      for (const drift of [-0.15, 0.15]) {
+        for (let x = 45.5; x < 80; x += 1) {
+          for (let z = 43.5; z <= 52.5; z += 1) {
+            const c = cover(x, z, night, drift);
+            const veil = night ? VEIL_NIGHT : VEIL_DAY;
+            expect(c).toBeGreaterThanOrEqual(veil - 1e-6);
+            expect(c).toBeLessThanOrEqual(veil + 0.03);
+          }
+        }
+      }
+    }
+    expect(VEIL_DAY).toBeGreaterThanOrEqual(0.25);
+    expect(VEIL_DAY).toBeLessThanOrEqual(0.3);
+  });
+
+  test('the unexplored stays under the whole mist; the bank between is about two columns', () => {
+    for (const drift of [-0.15, 0.15]) {
+      expect(cover(60.5, 30.5, 0, drift)).toBe(1);
+      expect(cover(60.5, 58.5, 0, drift)).toBe(1);
+    }
+    // From full veil to full mist across the swath's edge (z 56.5 is its last row) within about three columns.
+    let from = -1, to = -1;
+    for (let z = 52.5; z < 62; z += 0.1) {
+      const c = cover(60.5, z, 0, 0);
+      if (from < 0 && c > VEIL_DAY + 0.02) from = z;
+      if (to < 0 && c > 0.98) to = z;
+    }
+    expect(to - from).toBeGreaterThan(1);
+    expect(to - from).toBeLessThan(3.5);
+  });
+
+  test('just outside the build border the veil is denser for a column, so the border reads; inside, no mist', () => {
+    // (Along the swath's middle row, east of the light's edge at x = 40.)
+    let lip = 0;
+    for (let x = 40.05; x < 41.5; x += 0.05) lip = Math.max(lip, cover(x, 48.5, 0, 0));
+    expect(lip).toBeGreaterThanOrEqual(0.55);
+    expect(edgeClear(edgeAt(f, size, 39.4, 48.5))).toBe(1);
+  });
+
+  test('a change of what is explored only is worked out where it changed, the same as the whole field', () => {
+    const more = bytes.slice();
+    for (let z = 40; z < 57; z++) for (let x = 85; x < 92; x++) more[z * size + x] = 1;
+    const ch = maskChange(size, bytes, more)!;
+    expect(ch.clear).toBe(false);
+    const patched = f.slice();
+    seenPatch(size, more, patched, [ch.rect[0] - 4, ch.rect[1] - 4, ch.rect[2] + 4, ch.rect[3] + 4]);
+    expect(patched).toEqual(mistField(size, more));
   });
 });

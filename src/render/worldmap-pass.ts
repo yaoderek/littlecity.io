@@ -77,19 +77,15 @@ void main(){
   float mott = n2(p * 0.045) * 0.55 + n2(p * 0.013 + 7.0) * 0.45;
   float fine = (n2(p * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, px * 0.19));
   mc *= 1.0 + 0.14 * (mott - 0.5) + 0.05 * fine;
-  // Seen: the land's tones as graphite on the grey, faint (sea darker, land lighter, the coast a pencil line).
-  float rel = smoothstep(0.1, 0.85, dot(land, LUM) / max(ml * 1.02, 1e-3));
-  vec3 pencil = mc * mix(mix(0.8, 0.96, night), mix(1.04, 1.12, night), rel);
-  vec3 under = mix(mc, pencil, seen);
-  float fogged = 1.0 - lit;
+  // Explored: the land and sea in their own colours under the same thin veil as the 3D view's, so the map
+  // fills in as she sails; the unexplored under the whole mist. (The boat's lamp is not on the map.)
+  vec3 under = mc;
+  float fogged = (1.0 - lit) * mistCover(p, seen, night);
   float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * step(0.0, gMistEdge);
   vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
   vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
   under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
   vec3 col = mix(land, under, fogged);
-  // The edge of the light is the mist's own edge, no line: a wash's lip just past the border.
-  float lip = smoothstep(0.15, 0.55, gMistEdge) * (1.0 - smoothstep(0.7, 1.8, gMistEdge));
-  col = mix(col, col * mix(0.93, 0.86, night), lip * fogged);
 
   // The paper's tooth (as the page has it), its mottle on the ground in the mist so it slides with the map.
   vec2 fc = gl_FragCoord.xy;
@@ -125,7 +121,7 @@ export interface WorldMapPass {
 /** Rows of the map painted a frame: about 2 ms on a laptop; the whole map (2048 rows) in about two seconds. */
 const ROWS_A_FRAME = 16;
 
-export function createWorldMapPass(shared: MapShared): WorldMapPass {
+export function createWorldMapPass(shared: MapShared, init: (tex: THREE.Texture) => void = () => {}): WorldMapPass {
   let tex: THREE.DataTexture | null = null;
   let world: ChartWorld | null = null;
   let job: { painter: ReturnType<typeof chartPainter>; size: number; full: boolean; input: WorldMapInput } | null = null;
@@ -175,6 +171,9 @@ export function createWorldMapPass(shared: MapShared): WorldMapPass {
       for (let y = rect[1] * S; y < rect[3] * S; y++) tex.addUpdateRange((y * w + rect[0] * S) * 4, (rect[2] - rect[0]) * S * 4);
     }
     tex.needsUpdate = true;
+    // Sent to the graphics card now: a later change's rows would otherwise be the only rows ever sent, if the
+    // map was not drawn in between (art: the map came up black but for the last change).
+    init(tex);
     uniforms.tMap!.value = tex;
     uniforms.uSize!.value = size;
   };
