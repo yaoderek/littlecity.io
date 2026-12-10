@@ -85,10 +85,7 @@
   "The sea is too rough out here: she turns back": "La mer est trop forte ici : le bateau fait demi-tour",
   "You have the helm": "Tu as la barre",
   "Land ahead: steer away": "Terre devant : vire de bord",
-  "The dead beacon: leave the helm here to relight it": "Le fanal éteint : quitte la barre ici pour le rallumer",
   "She sails there by herself: steer to take her yourself": "Il y va tout seul : tourne la barre pour le mener toi-même",
-  "The stick: up forward, down back, sideways to steer.": "Le stick : en haut pour avancer, en bas pour reculer, sur les côtés pour barrer.",
-  "W and S: forward and back. A and D: steer.": "W et S : avancer et reculer. A et D : barrer.",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "La brume est trop épaisse pour construire ici : construis d’abord plus près, chaque maison éclaire la terre autour d’elle.",
   "This is their town.": "C’est leur ville.",
   "Get a roof up and a fire lit before dark": "Dresse un toit et allume un feu avant la nuit",
@@ -1069,5 +1066,10 @@
   "River town": "Ville fluviale",
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
-  "Garden town": "Ville-jardin"
+  "Garden town": "Ville-jardin",
+  "W and S: forward and back. A and D: steer. Drag to look round.": "W et S : avancer et reculer. A et D : barrer. Fais glisser pour regarder autour.",
+  "The stick: up forward, down back, sideways to steer. Drag to look round.": "Le stick : en haut pour avancer, en bas pour reculer, sur les côtés pour barrer. Fais glisser pour regarder autour.",
+  "Within reach: click it, or press E": "À portée : clique, ou appuie sur E",
+  "Within reach: tap it": "À portée : touche-le",
+  "Let her lie still to relight the beacon": "Laisse le bateau s’arrêter pour rallumer le fanal"
 }

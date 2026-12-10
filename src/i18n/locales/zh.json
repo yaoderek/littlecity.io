@@ -84,10 +84,7 @@
   "The sea is too rough out here: she turns back": "这里海浪太大：船掉头回去了",
   "You have the helm": "现在由你掌舵",
   "Land ahead: steer away": "前方有陆地：快转舵",
-  "The dead beacon: leave the helm here to relight it": "熄灭的烽火台：在这里离开船舵，就能重新点燃它",
   "She sails there by herself: steer to take her yourself": "船会自己开过去：转舵就由你来掌舵",
-  "The stick: up forward, down back, sideways to steer.": "摇杆：往上前进，往下后退，左右转舵。",
-  "W and S: forward and back. A and D: steer.": "W 和 S：前进和后退。A 和 D：转舵。",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "这里雾太浓，无法建造：先在近处建造，每座房子都会照亮周围的土地。",
   "This is their town.": "这是他们的小镇。",
   "Get a roof up and a fire lit before dark": "天黑前盖起屋顶、点起篝火",
@@ -1050,5 +1047,10 @@
   "River town": "河边小镇",
   "Farming village": "农家小村",
   "Hill town": "山丘小镇",
-  "Garden town": "花园小镇"
+  "Garden town": "花园小镇",
+  "W and S: forward and back. A and D: steer. Drag to look round.": "W 和 S：前进和后退。A 和 D：转舵。拖动可以环顾四周。",
+  "The stick: up forward, down back, sideways to steer. Drag to look round.": "摇杆：往上前进，往下后退，左右转舵。拖动可以环顾四周。",
+  "Within reach: click it, or press E": "就在手边：点一下，或按 E",
+  "Within reach: tap it": "就在手边：点一下",
+  "Let her lie still to relight the beacon": "让船停稳，就能重新点燃烽火台"
 }

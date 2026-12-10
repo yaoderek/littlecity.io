@@ -17,7 +17,7 @@
 //   - gives the finds' card where she lies (`boat()`) and "Sail there" (`sail(find)`: the helm, her course
 //     set toward it; she steers herself until the player steers).
 
-import { keyX, keyY, keyZ } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
@@ -31,6 +31,9 @@ import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import type { Find } from '@/world/big/finds';
 import { drawnBoat, repairing, rowerOut, torchAt } from './boat.system';
+import { findsOn, findTop, tapBubble } from '../finds/finds.system';
+import { tapAt as townTap, type Ray } from '../taps';
+import type { EyePose } from '@/render/api';
 import { useSea, type SeaShow, type WreckPose } from './show';
 import './sea.css';
 
@@ -79,6 +82,7 @@ export interface Sea {
 const WHEEL_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/>' +
   '<path d="M12 2.5v7.9M12 13.6v7.9M2.5 12h7.9M13.6 12h7.9M5.3 5.3l5.6 5.6M13.1 13.1l5.6 5.6M18.7 5.3l-5.6 5.6M10.9 13.1l-5.6 5.6"/></svg>';
+const HAND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.4 1.4 0 0 1 2.8 0v5"/><path d="M10.8 10.6V4.6a1.4 1.4 0 0 1 2.8 0v6.2"/><path d="M13.6 10.8V6a1.4 1.4 0 0 1 2.8 0v5.8"/><path d="M16.4 11.6V9a1.4 1.4 0 0 1 2.8 0v5c0 4-2.6 6.8-6.4 6.8h-.6c-2.2 0-3.6-.9-4.9-2.6L4.6 14.5a1.4 1.4 0 0 1 2.1-1.8L8 13.6"/></svg>';
 const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8.5-8.5"/><path d="M11.5 4.5l3-1.5 6 6-1.5 3-2-2-2 2-3.5-3.5 2-2z"/></svg>';
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
@@ -133,6 +137,84 @@ export function startSea(host: SeaHost): Sea {
     ground: (x: number, z: number) => (x >= 0 && z >= 0 && x < plan.size && z < plan.size ? (host.height[x + z * plan.size] ?? 0) : 0),
     find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
     touch,
+    click: (x: number, y: number, eye: EyePose) => helmClick(x, y, eye),
+    act: () => void doAction(actionNow()),
+    inReach: () => actionNow()?.id ?? null,
+  };
+
+  // ── at the helm: clicks act, E does the nearest thing in reach ──
+  /** The ray through a point of the canvas from a perspective eye (the helm draws through one, not the orbit camera). */
+  const eyeBasis = (eye: EyePose): { f: number[]; r: number[]; u: number[]; th: number; tv: number } => {
+    const y = (eye.yaw * Math.PI) / 180, p = (eye.pitch * Math.PI) / 180;
+    const f = [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
+    const r = [Math.cos(y), 0, -Math.sin(y)];
+    const u = [r[1]! * f[2]! - r[2]! * f[1]!, r[2]! * f[0]! - r[0]! * f[2]!, r[0]! * f[1]! - r[1]! * f[0]!];
+    const tv = Math.tan((eye.fov * Math.PI) / 360);
+    const aspect = view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight);
+    return { f, r, u, tv, th: tv * aspect };
+  };
+  const eyeRay = (x: number, y: number, eye: EyePose): Ray => {
+    const b = eyeBasis(eye);
+    const nx = (2 * x) / Math.max(1, view.canvas.clientWidth) - 1, ny = 1 - (2 * y) / Math.max(1, view.canvas.clientHeight);
+    const d = [0, 1, 2].map((i) => b.f[i]! + b.r[i]! * nx * b.th + b.u[i]! * ny * b.tv);
+    const l = Math.hypot(d[0]!, d[1]!, d[2]!);
+    return { origin: [eye.eye[0], eye.eye[1], eye.eye[2]], dir: [d[0]! / l, d[1]! / l, d[2]! / l] };
+  };
+  /** A world point on the canvas as seen through a perspective eye (CSS pixels), or null behind it. */
+  const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => {
+    const b = eyeBasis(eye);
+    const d = [p.x - eye.eye[0], p.y - eye.eye[1], p.z - eye.eye[2]];
+    const z = d[0]! * b.f[0]! + d[1]! * b.f[1]! + d[2]! * b.f[2]!;
+    if (z <= 0.1) return null;
+    const x = (d[0]! * b.r[0]! + d[1]! * b.r[1]! + d[2]! * b.r[2]!) / (z * b.th);
+    const y = (d[0]! * b.u[0]! + d[1]! * b.u[1]! + d[2]! * b.u[2]!) / (z * b.tv);
+    return [((x + 1) / 2) * view.canvas.clientWidth, ((1 - y) / 2) * view.canvas.clientHeight];
+  };
+  /**
+   * The thing in reach to do now: the dead beacon's relight, or a find's own pill (the Finds owner's: a wreck's
+   * salvage, the bottle, a lit ruin's mend), as the town's view would offer it.
+   */
+  const actionNow = (): { id: string; kind: 'relight' | 'bubble'; label: string; at: { x: number; y: number; z: number } } | null => {
+    const f = voyage.reached;
+    if (!f) return null;
+    const top = findTop(view.stage, f.id);
+    const at = top ?? { x: f.x + 0.5, y: Math.max(host.height[f.x + f.z * plan.size] ?? 0, 0.5) * 0.5 + 1.2, z: f.z + 0.5 };
+    if (f.kind === 'beacon') return voyage.offersRelight() ? { id: f.id, kind: 'relight', label: t('Relight · {gold} gold', { gold: empire.beaconPrice }), at } : null;
+    const b = findsOn(view.stage)?.bubbles.find((q) => q.id === f.id);
+    if (!b) return null;
+    const label = b.kind === 'mend' ? t('Mend') : f.kind === 'fragment' ? t('Pick it up') : t('Salvage');
+    return { id: f.id, kind: 'bubble', label, at };
+  };
+  const doAction = (a: ReturnType<typeof actionNow>): boolean => {
+    if (!a) return false;
+    if (a.kind === 'bubble') return tapBubble(view.stage, a.id);
+    const why = voyage.relight();
+    if (why === 'gold') host.tell(t('Relighting the beacon takes {gold} gold', { gold: empire.beaconPrice }));
+    else if (why === 'moving') host.tell(t('Let her lie still first'));
+    return why === null;
+  };
+  /**
+   * A click on the open water at the helm (nothing tapped there): reserved for ships with guns, which will fire
+   * where the player clicks. Unused for now.
+   */
+  const onHelmClick = (point: { x: number; z: number } | null): void => {
+    void point;
+  };
+  const helmClick = (x: number, y: number, eye: EyePose): void => {
+    // The action's own pill, if the click is on it (it is drawn over the helm's view).
+    const a = actionNow();
+    if (a) {
+      const s = eyeToScreen(a.at, eye);
+      if (s && Math.hypot(s[0] - x, s[1] - y + 14) < 40) {
+        doAction(a);
+        return;
+      }
+    }
+    const ray = eyeRay(x, y, eye);
+    if (townTap(view.stage, ray)) return;
+    const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
+    const k = d[1]! < -1e-4 ? (0.5 * CELL_H - o[1]!) / d[1]! : -1;
+    onHelmClick(k > 0 ? { x: o[0]! + d[0]! * k, z: o[2]! + d[2]! * k } : null);
   };
   // The view eased to a point and zoom (the repair, the relight), over `seconds`: never a jump.
   let glide: { from: { x: number; y: number; z: number; zoom: number }; to: { x: number; y: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
@@ -156,6 +238,8 @@ export function startSea(host: SeaHost): Sea {
   const layer = document.createElement('div');
   layer.className = 'lc-sea';
   layer.dataset.ui = 'sea';
+  // Kept while a job runs: at the helm its pill is the way to act on what is in reach.
+  layer.dataset.uiKeep = '';
   host.parent.appendChild(layer);
   type Bubble = { el: HTMLButtonElement; key: string };
   const bubble = (ui: string, svg: string, act: (b: HTMLButtonElement) => void): Bubble => {
@@ -213,6 +297,9 @@ export function startSea(host: SeaHost): Sea {
   torch.className = 'lc-sea-torch';
   torch.hidden = true;
   layer.appendChild(torch);
+  // At the helm, the thing in reach: one pill over it, pulsing once as it comes in reach.
+  const actB = bubble('sea-act', HAND_SVG, () => void doAction(actionNow()));
+  let actWas: string | null = null;
   const fill = (b: Bubble, text: string | null): void => {
     const k = `${b.key}|${text ?? ''}`;
     if (b.el.dataset.k === k) return;
@@ -296,6 +383,23 @@ export function startSea(host: SeaHost): Sea {
       place(wheelB, top, !away && lying && !relight);
       fill(relightB, t('Relight · {gold} gold', { gold: empire.beaconPrice }));
       place(relightB, top, !away && lying && relight);
+      // The helm's pill: over the find, as the helm's eye sees it.
+      const eye = view.getEyeCamera();
+      const act = host.jobs.frame.active === 'helm' && eye ? actionNow() : null;
+      if (act && eye) {
+        fill(actB, act.label);
+        const sp = eyeToScreen(act.at, eye);
+        if (sp) {
+          actB.el.hidden = false;
+          actB.el.style.transform = `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)`;
+          if (actWas !== act.id) {
+            actB.el.classList.remove('lc-sea-pulse');
+            void actB.el.offsetWidth;
+            actB.el.classList.add('lc-sea-pulse');
+          }
+        } else actB.el.hidden = true;
+      } else actB.el.hidden = true;
+      actWas = act?.id ?? null;
       const tp = torchAt(view.stage);
       if (tp && host.jobs.frame.active === null && !view.getEyeCamera()) {
         const [x, y] = view.worldToScreen([tp.x, tp.y, tp.z]);

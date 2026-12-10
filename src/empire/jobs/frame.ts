@@ -50,6 +50,8 @@ export interface JobFrame {
   dispose(): void;
 }
 
+/** A press that moves less than this (CSS pixels) is a click (a job with a free pointer). */
+const CLICK_SLOP = 8;
 /** A job's caption stays up this long at the least (seconds), so a quick catch can still be read. */
 const SHOW_LEAST = 1.2;
 
@@ -133,9 +135,48 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     const r = layer.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
   };
+  // Voyage (Stage 2, marked): a job with a free pointer (the helm) keeps the cursor: either button dragged
+  // looks, a press that moves under CLICK_SLOP pixels is a click at that point; the wheel is passed on.
+  const free = (): boolean => running?.freePointer === true;
+  let press: { id: number; x: number; y: number; far: boolean } | null = null;
+  let click: { x: number; y: number } | null = null;
+  let wheel = 0;
+  const pressMove = (e: PointerEvent): void => {
+    if (!press || press.id !== e.pointerId) return;
+    const p = at(e);
+    if (Math.hypot(p.x - press.x, p.y - press.y) >= CLICK_SLOP) press.far = true;
+  };
+  const pressUp = (e: PointerEvent): void => {
+    if (!press || press.id !== e.pointerId) return;
+    const p = at(e);
+    if (!press.far && Math.hypot(p.x - press.x, p.y - press.y) < CLICK_SLOP) click = { x: p.x, y: p.y };
+    press = null;
+  };
   layer.addEventListener('pointerdown', (e) => {
     if (!running || leaveButton.contains(e.target as Node)) return;
     e.preventDefault();
+    if (free()) {
+      const p = at(e);
+      if (e.pointerType === 'mouse') {
+        press = { id: e.pointerId, x: p.x, y: p.y, far: false };
+        gather.button(true);
+        try {
+          layer.setPointerCapture(e.pointerId);
+        } catch {
+          // Gone already.
+        }
+        return;
+      }
+      // A finger: the stick's, or one that looks (and taps).
+      if (gather.fingerDown(e.pointerId, p.x, p.y, p.w, p.h) === 'main') press = { id: e.pointerId, x: p.x, y: p.y, far: false };
+      try {
+        layer.setPointerCapture(e.pointerId);
+      } catch {
+        // Gone already.
+      }
+      showStick();
+      return;
+    }
     if (e.pointerType === 'mouse') {
       if (e.button !== 0) return;
       gather.button(true);
@@ -153,6 +194,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   });
   layer.addEventListener('pointermove', (e) => {
     if (!running) return;
+    pressMove(e);
     if (e.pointerType === 'mouse') {
       // Captured, it comes through the document's mousemove (below): counted once.
       if (!locked) gather.mouse(e.movementX, e.movementY);
@@ -164,8 +206,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   });
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
     layer.addEventListener(end, (e) => {
+      if (end === 'pointerup') pressUp(e);
+      else if (press?.id === e.pointerId) press = null;
       if (e.pointerType === 'mouse') {
-        if (end === 'pointerup' && e.button === 0) gather.button(false);
+        if (end === 'pointerup' && (e.button === 0 || free())) gather.button(false);
         return;
       }
       gather.fingerUp(e.pointerId);
@@ -182,7 +226,14 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   document.addEventListener('mousemove', onDocMove);
   window.addEventListener('mouseup', onDocUp);
   layer.addEventListener('contextmenu', (e) => e.preventDefault());
-  layer.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+  layer.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      if (running && free()) wheel += e.deltaY;
+    },
+    { passive: false },
+  );
   // iOS: no text loupe, no swipe back from the edge the stick is near.
   layer.addEventListener(
     'touchstart',
@@ -287,8 +338,12 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const frame = (dt: number, real: number): void => {
     if (!running) return stepGlide(real);
     const input = gather.take();
+    input.click = click;
+    input.wheel = wheel;
+    click = null;
+    wheel = 0;
     // Hands off while the eye is still on its way down.
-    if (glide) Object.assign(input, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 });
+    if (glide) Object.assign(input, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0, click: null, wheel: 0 });
     if (forced) {
       // A test's `held` lasts until it is changed (as a finger's would); the rest is for this frame.
       if (forced.held !== undefined) {
@@ -348,7 +403,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       played = { since: performance.now(), gold: 0, blocks: 0 };
       hud(true);
       layer.hidden = false;
-      lock();
+      if (!job.freePointer) lock();
+      press = null;
+      click = null;
+      wheel = 0;
       tell(id);
       return true;
     },
