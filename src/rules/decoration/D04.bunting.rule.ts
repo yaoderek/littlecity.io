@@ -54,7 +54,7 @@ export default defineRule<Bunting>({
           const wa = neighbor(c, a), wb = neighbor(c, b);
           if (wa === NO_CELL || wb === NO_CELL) continue;
           // Two storeys on both sides, and the string hangs from the upper one.
-          if (!house(wa) || !house(wb) || !house(wa + LEVEL) || !house(wb + LEVEL) || occ.kind[c + LEVEL]) continue;
+          if (!house(wa) || !house(wb) || !house(wa + LEVEL) || !house(wb + LEVEL) || occ.kind[c + LEVEL - occ.base]) continue;
           out.push({ anchor: c, key: seg.axis, data: { kind: 'street', from: wa + LEVEL, to: wb + LEVEL, dir: b, claim: airSlot(wa + LEVEL, b) } });
         }
       }

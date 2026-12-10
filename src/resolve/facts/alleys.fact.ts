@@ -26,11 +26,11 @@ export const alleys = defineFact<Alleys>('alleys', (f) => {
   const occ = occupancy(f);
   /** The structure of a block (solid, or a windmill) in the cell, else undefined. Terrain is not a structure. */
   const wallAt = (_f: unknown, c: CellKey): StructureId | undefined =>
-    c !== NO_CELL && occ.kind[c] && occ.flags[c]! & BULKY ? occ.structure[c]! : undefined;
+    c !== NO_CELL && occ.kind[c - occ.base] && occ.flags[c - occ.base]! & BULKY ? occ.structure[c - occ.base]! : undefined;
   /** Standable: on terrain top or a solid block top, and nothing solid in it. */
   const standable = (c: CellKey): boolean => {
-    if (c === NO_CELL || occ.flags[c]! & SOLID) return false;
-    return keyY(c) > 0 && (occ.flags[c - (1 << 12)]! & SOLID) !== 0;
+    if (c === NO_CELL || occ.flags[c - occ.base]! & SOLID) return false;
+    return keyY(c) > 0 && (occ.flags[c - (1 << 12) - occ.base]! & SOLID) !== 0;
   };
   const list: Alley[] = [];
   const byCell = new Map<CellKey, Alley>();
@@ -43,7 +43,7 @@ export const alleys = defineFact<Alleys>('alleys', (f) => {
   };
   // Candidates: a free cell with a block on both sides across the axis (N and S for 'x', W and E for 'z').
   const candidates = { x: [] as CellKey[], z: [] as CellKey[] };
-  const bulky = (c: CellKey): boolean => c !== NO_CELL && (occ.flags[c]! & BULKY) !== 0 && occ.kind[c] !== 0;
+  const bulky = (c: CellKey): boolean => c !== NO_CELL && (occ.flags[c - occ.base]! & BULKY) !== 0 && occ.kind[c - occ.base] !== 0;
   for (const c of f.kinds.keys()) {
     if (!bulky(c)) continue;
     const s1 = neighbor(c, S);

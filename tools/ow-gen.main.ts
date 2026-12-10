@@ -45,3 +45,18 @@ export function main(size = 256, towns = 4, n = 20): void {
   }
   console.log(`edit: shape median ${med(sh).toFixed(1)} ms worst ${Math.max(...sh).toFixed(1)}; dressing median ${med(dr).toFixed(1)} worst ${Math.max(...dr).toFixed(1)} (${sh.length} edits)`);
 }
+
+/** Memory held by the resolved big world (heap and typed-array buffers, MB). */
+export function memory(size = 256, towns = 4): void {
+  const gc = (globalThis as { gc?: () => void }).gc;
+  setMapSize(size);
+  const ow = generateOneWorld(5, size, towns);
+  gc?.();
+  const m0 = process.memoryUsage();
+  const r = process.env.WHOLE ? createStagedResolver(ow.terrain) : createDistrictResolver(ow.terrain);
+  r.update(ow.world);
+  const d = r.poll();
+  gc?.();
+  const m1 = process.memoryUsage();
+  console.log(`held by the plans: heap ${((m1.heapUsed - m0.heapUsed) / 1e6).toFixed(0)} MB, buffers ${((m1.arrayBuffers - m0.arrayBuffers) / 1e6).toFixed(0)} MB (${d ? 'dressed' : ''})`);
+}

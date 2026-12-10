@@ -78,9 +78,9 @@ export default defineRule<Line>({
       const between: CellKey[] = [];
       for (let k = 1; k <= maxGap + 1; k++) {
         c = neighbor(c, fc.dir);
-        if (c === NO_CELL || occ.flags[c]! & TERRAIN) break;
-        if (occ.kind[c]) {
-          if (occ.kindAt(c) === 'house' && occ.structure[c] !== fc.structure) other = c;
+        if (c === NO_CELL || occ.flags[c - occ.base]! & TERRAIN) break;
+        if (occ.kind[c - occ.base]) {
+          if (occ.kindAt(c) === 'house' && occ.structure[c - occ.base] !== fc.structure) other = c;
           break;
         }
         between.push(c);
@@ -88,7 +88,7 @@ export default defineRule<Line>({
       }
       if (other === NO_CELL || gap < 1 || gap > maxGap) continue;
       // No washing strung from a working building (a warehouse, a barn, a smithy).
-      const roleOf = (c: CellKey): string => facts.shape.roles.get(occ.structure[c]!)?.role ?? '';
+      const roleOf = (c: CellKey): string => facts.shape.roles.get(occ.structure[c - occ.base]!)?.role ?? '';
       if (WORKING_ROLES.has(roleOf(fc.cell)) || WORKING_ROLES.has(roleOf(other))) continue;
       const back = ((fc.dir + 2) % 4) as Dir4;
       if (!windows.has(fc.cell * 4 + fc.dir) && !windows.has(other * 4 + back)) continue;
@@ -98,9 +98,9 @@ export default defineRule<Line>({
       for (const b of between) {
         // A tree's crown just below, or a plaza anywhere under the line.
         if (b >= LEVEL && occ.kindAt(b - LEVEL) === 'tree') blocked = true;
-        for (let d = b; d >= 0 && !(occ.flags[d]! & TERRAIN); d -= LEVEL) {
-          if (occ.floor[d] === 2) blocked = true;
-          if (occ.kind[d]) break;
+        for (let d = b; d >= 0 && !(occ.flags[d - occ.base]! & TERRAIN); d -= LEVEL) {
+          if (occ.floor[d - occ.base] === 2) blocked = true;
+          if (occ.kind[d - occ.base]) break;
         }
       }
       if (blocked || !lucky(seed, RULE, fc.cell, fc.dir, DRESSING.laundry)) continue;
