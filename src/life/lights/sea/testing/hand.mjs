@@ -69,9 +69,8 @@ try {
   await shot('afloat');
   await page.click('[data-ui="sea-helm"]');
   await wait(2000);
-  await page.keyboard.press('KeyW');
-  await wait(300);
-  await page.keyboard.press('KeyW');
+  // W held all the way, as a player holds it.
+  await page.keyboard.down('KeyW');
   // The hand: every 200 ms, which key to hold to follow the seaway (or turn to the find at the end).
   const plan = await page.evaluate(async (seed) => {
     const { generateEmpireWorld } = await import('/src/world/big/empire-world.ts');
@@ -103,7 +102,7 @@ try {
         // A careful player looks ahead along the coast and round what is in the way.
         const aim = k >= end - 1 ? { x: goal.x, z: goal.z } : way[Math.min(end, k + 2)];
         const st = steerToward(b, aim.x + 0.5, aim.z + 0.5, v.solid);
-        return { d: st < -0.3 ? 30 : st > 0.3 ? -30 : 0, reached: v.reached?.id ?? null, speed: b.speed, sail: b.sail, x: b.x, z: b.z };
+        return { d: st < -0.3 ? 30 : st > 0.3 ? -30 : 0, reached: v.reached?.id ?? null, speed: b.speed, x: b.x, z: b.z };
       },
       [way, end, goal],
     );
@@ -123,8 +122,7 @@ try {
   await page.keyboard.up('KeyD');
   const sailed = (await page.evaluate(() => performance.now())) / 1000;
   console.log(`   reached ${to} at ${((Date.now() - began) / 1000).toFixed(0)} s of the run (page ${sailed.toFixed(0)} s)`);
-  await page.keyboard.press('KeyS');
-  await page.keyboard.press('KeyS');
+  await page.keyboard.up('KeyW');
   await wait(2500);
   await shot('arrived');
   await page.click('[data-ui="job-leave"]');

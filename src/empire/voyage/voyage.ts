@@ -25,7 +25,7 @@
 import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { distanceToLand, FIND_REACH, seaPath, SKIFF_BAND, type Find } from '@/world/big/finds';
-import { clearAhead, directionOf, headingOf, hullFits, HULL, stepBoat, steerToward, type Boat, type SailSetting, type SeaWind, type Solid } from './sailing';
+import { clearAhead, directionOf, headingOf, hullFits, HULL, stepBoat, steerToward, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
@@ -131,7 +131,8 @@ export interface Voyage {
   /** "Sail there" (a find's card): she steers herself toward it while the helm is left alone. */
   readonly course: { id: string; x: number; z: number } | null;
   setCourse(c: { id: string; x: number; z: number } | null): void;
-  setSail(s: SailSetting): void;
+  /** −1 … 1, the helm's: forward (W), nothing, back (S). */
+  throttle: number;
   takeHelm(on: boolean): void;
   /** The beach or dock she would lie at if the helm were left now. */
   landing(): Mooring | null;
@@ -241,7 +242,7 @@ export function createVoyage(host: VoyageHost): Voyage {
 
   const saved = host.saved as Partial<VoyageSaved> | null | undefined;
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-  const boat: Boat = { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, sail: 0 };
+  const boat: Boat = { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 };
   if (saved && ok(saved.x) && ok(saved.z) && ok(saved.heading) && hullFits(solid, saved.x, saved.z, saved.heading)) {
     boat.x = saved.x;
     boat.z = saved.z;
@@ -310,7 +311,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     boat.z = f.z;
     boat.heading = f.heading;
     boat.speed = 0;
-    boat.sail = 0;
+    boat.throttle = 0;
     const path = launchPath(f);
     const lens = [0];
     for (let k = 1; k < path.length; k++) lens.push(lens[k - 1]! + Math.hypot(path[k]!.x - path[k - 1]!.x, path[k]!.z - path[k - 1]!.z));
@@ -475,7 +476,6 @@ export function createVoyage(host: VoyageHost): Voyage {
       way = [];
       wayAt = 0;
       if (!c) return;
-      if (boat.sail === 0) boat.sail = 1;
       // Her way there over open water (round the land, not at it), to within reach of it.
       const dl = distanceToLand(mask, size, 4);
       const a = Math.floor(boat.x) + Math.floor(boat.z) * size;
@@ -490,9 +490,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       }
     },
     steer: 0,
-    setSail(s) {
-      boat.sail = s;
-    },
+    throttle: 0,
     takeHelm(on) {
       if (on && (!rules.boat.repaired || launching)) return;
       helm = on;
@@ -501,8 +499,8 @@ export function createVoyage(host: VoyageHost): Voyage {
         return;
       }
       course = null;
-      // Leaving her: sheets let go; near a shore she comes in to lie there.
-      boat.sail = 0;
+      // Leaving her: she glides to a stop; near a shore she comes in to lie there.
+      v.throttle = 0;
       v.steer = 0;
       // Beside a find she lies where she is (its chest or its lamp is offered); near a shore she comes in.
       const l = reachedNow() ? null : landing();
@@ -561,22 +559,26 @@ export function createVoyage(host: VoyageHost): Voyage {
           }
         } else {
           let steer = helm ? v.steer : 0;
+          boat.throttle = helm ? v.throttle : 0;
           if (course && helm) {
-            // The helm taken in hand (a firm push) ends the course; reached, it is done.
-            if (Math.abs(v.steer) > 0.3) {
+            // The helm taken in hand (a firm push, or S) ends the course; reached, it is done.
+            if (Math.abs(v.steer) > 0.3 || v.throttle < -0.3) {
               course = null;
               emit('helm', null);
             } else if (Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < FIND_REACH - 2 || (wayAt >= way.length - 1 && (reachedNow()?.id === course.id || (way.length > 0 && Math.hypot(way[way.length - 1]!.x - boat.x, way[way.length - 1]!.z - boat.z) < 1.8)))) {
-              // Arrived: her sail comes down and she lies beside it.
+              // Arrived: she glides to a stop beside it.
               const id = course.id;
               course = null;
-              boat.sail = 0;
+              boat.throttle = 0;
               emit('arrived', { id });
             }
             else {
               while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) wayAt++;
               const aim = way[wayAt] ?? { x: course.x + 0.5, z: course.z + 0.5 };
               steer = steerToward(boat, aim.x, aim.z, solid);
+              // Full ahead, easing off over the last columns so she comes up beside it, not past it.
+              const left = Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) - (FIND_REACH - 2);
+              boat.throttle = Math.max(0.25, Math.min(1, left / 7));
             }
           }
           held = stepBoat(boat, steer, wind, solid, t, { rough: roughAt, home });
