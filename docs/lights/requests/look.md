@@ -47,8 +47,15 @@ Numbers: nav-check 40 of 40; fly-check no failures; sea-flicker (`lookfix-ship-n
 moored, 31 to 110 ppm except close and wide (1522, 993: two bobbing rowing boats). Free build: 25
 `everything*` pictures identical pixel for pixel before and after.
 
-Next: the home pointer at the screen's edge when the clearing is off screen (fix 7's second half: the
-Interface's, asked in its requests); the landing's fire (Town, fix 5); fix 8 is a world number (orchestrator).
+Asked of others (not in `src/render`):
+- Interface: a small mark at the screen's edge pointing home when the clearing is off screen (fix 7);
+  the plain-game bits in a story mode (fix 15: GitHub mark, coffee, the Shift + scroll bubble, "Home island").
+- Fly (src/fly): holding W from the arrival pose dives into the ground (fix 15).
+- Nav / app: the phone's home view cuts the island off at the left (fix 15).
+- Sound: the first key or click builds the AudioContext in that frame (~100 ms here); worth doing on idle.
+- Engine: landing 40+ columns in (fix 1), and no buildable land within ~10 columns of the edge.
+- Orchestrator: fix 8 (the fire reaches the whole landing island) is a world number.
+- Town: the landing's fire (fix 5).
 
 ## Stage 0 (earlier)
 
