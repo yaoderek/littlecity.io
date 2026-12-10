@@ -91,10 +91,19 @@ try {
       const a = performance.now();
       const ok = g.edit({ type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null }).ok;
       const b = performance.now();
-      // The frame after (the dressing lands a frame or two later).
-      const f0 = performance.now();
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      after.push(performance.now() - f0);
+      // The longest frame in the 0.8 s after it (the dressing lands a frame or two later).
+      let last = performance.now(), worst = 0;
+      const end = last + 800;
+      await new Promise((r) => {
+        const step = (tt) => {
+          worst = Math.max(worst, tt - last);
+          last = tt;
+          if (tt < end) requestAnimationFrame(step);
+          else r();
+        };
+        requestAnimationFrame(step);
+      });
+      after.push(worst);
       if (ok) times.push(b - a);
       g.edit({ type: 'eraseBlock', cell });
       await new Promise((r) => requestAnimationFrame(r));
@@ -102,7 +111,29 @@ try {
     return { times, after };
   }, edits);
   console.log(`  an edit (game.edit): median ${med(editRes.times).toFixed(1)} ms, worst ${max(editRes.times).toFixed(1)} ms over ${editRes.times.length}`);
-  console.log(`  the two frames after it: median ${med(editRes.after).toFixed(1)} ms, worst ${max(editRes.after).toFixed(1)} ms`);
+  // The ghost while hovering: game.preview of a house on 40 spots.
+  const ghost = await page.evaluate(() => {
+    const lc = window.__lc, g = lc.game, t = lc.terrain(), size = Math.round(Math.sqrt(t.height.length));
+    const key = (x, y, z) => (x & 63) | ((z & 63) << 6) | (y << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
+    const times = [];
+    for (let i = 0, n = 0; i < t.height.length && n < 40; i += 97) {
+      if (t.height[i] < 1 || t.material[i] !== 2) continue;
+      const cell = key(i % size, t.height[i], Math.floor(i / size));
+      const e = { type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null };
+      if (!g.can(e).ok) continue;
+      // The world with the piece, as the ghost works it out.
+      const w = g.world;
+      const blocks = new Map(w.blocks);
+      blocks.set(cell, { kind: 'house', color: 0, rot: 0, seq: w.nextSeq });
+      const a = performance.now();
+      g.preview({ ...w, blocks, nextSeq: w.nextSeq + 1 });
+      times.push(performance.now() - a);
+      n++;
+    }
+    return times;
+  });
+  console.log(`  the ghost (game.preview while hovering): median ${med(ghost).toFixed(1)} ms, worst ${max(ghost).toFixed(1)} ms over ${ghost.length}`);
+  console.log(`  the longest frame in 0.8 s after it: median ${med(editRes.after).toFixed(1)} ms, worst ${max(editRes.after).toFixed(1)} ms`);
 
   // Frame times at four zooms: a doorway, the town, a landmass, the whole world.
   for (const [name, zoom] of [
