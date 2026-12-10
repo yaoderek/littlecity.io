@@ -17,6 +17,7 @@
 import type { Light } from '@/empire/light';
 import type { Empire, Find, FindKind } from '@/empire/lights-api';
 import type { LifeStage } from '@/life/api';
+import { FIND_REACH } from '@/world/big/finds';
 
 export type { Find, FindKind } from '@/empire/lights-api';
 
@@ -111,8 +112,8 @@ export const isHut = (f: Find): boolean => f.id === 'hut';
 
 // ────────────────────────────────────────────────────── the decisions ──
 
-/** Columns from a find within which the boat lies "by it" (salvage from the boat, relight from the shore). */
-export const BY_BOAT = 4;
+/** Columns from a find within which the boat lies "by it" (salvage from the boat, relight from the shore): the Voyage owner's reach. */
+export const BY_BOAT = FIND_REACH;
 
 export const near = (a: { x: number; z: number }, b: { x: number; z: number }, r: number): boolean => Math.hypot(a.x - b.x, a.z - b.z) <= r;
 

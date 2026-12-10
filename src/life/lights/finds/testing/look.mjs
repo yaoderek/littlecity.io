@@ -143,14 +143,14 @@ try {
 
   const ruin = finds.find((f) => f.kind === 'ruin' && f.id !== 'hut');
   if (want('ruin') && ruin) {
-    // Until the Voyage owner's generator places the old empire's blocks: a few here, ruined.
+    // The old empire's blocks are the generator's; where a find has none, a few here, ruined.
     await act((f) => {
       const { W, G, D } = window.__f;
       const lc = window.__lc;
       const h = lc.terrain().height;
       const H = (x, z) => h[G.columnIndex(x, z)];
       const put = [];
-      W.withoutBuildGate(() => {
+      if (!f.cells?.length) W.withoutBuildGate(() => {
         for (const [dx, dz, kind] of [[0, 0, 'marble'], [1, 0, 'marble'], [0, 1, 'marble'], [3, -1, 'house'], [-2, 2, 'tower']]) {
           const x = f.x + dx, z = f.z + dz, y = H(x, z);
           if (!(y > 0)) continue;
