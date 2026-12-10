@@ -13,6 +13,7 @@ import type { LightMask } from '../light';
 import { SPECIAL_PIECES, WANTS, type ChainLink, type Empire, type EmpireEvents, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
+import { entryAt, newlyMade, playerContents, prizeOf, suggest } from './discover';
 import { findProducers, homesOf, type Found } from './gold';
 import {
   BARN_REACH,
@@ -360,11 +361,24 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     homes = homesOf(shape, mask, ruined);
     flags = 0;
     for (const b of w.blocks.values()) if (b.kind === 'flag' && !b.ruin) flags++;
+    discover(shape, dressing, mask);
     if (s.people > homes) s.people = homes;
     if (homes > 0 && s.houseAt === null) s.houseAt = s.played;
     restaff();
     checkChapter();
     emit('changed', null);
+  }
+  function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
+    const made = new Set(s.discovered);
+    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0), made)) {
+      const prize = prizeOf(entry);
+      s.discovered.push(entry.id);
+      s.blocksIn += prize.blocks;
+      s.gold += prize.gold;
+      const at = entryAt(entry, shape, dressing) ?? found[0]?.at ?? 0;
+      emit('discovered', { entry: entry.id, at, gold: prize.gold, blocks: prize.blocks });
+      emit('blocks', { at, n: prize.blocks, why: 'discovery' });
+    }
   }
   function writeOff(c: Cost): void {
     s.lost.blocks += c.blocks;
@@ -488,7 +502,10 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       }
       return out;
     },
-    suggestions: () => [],
+    suggestions() {
+      const ok = (p: SpecialPiece) => SPECIAL[p].chapter <= s.chapter || held(p) > 0;
+      return suggest(new Set(s.discovered), blocksLeft(), ok).map((entry) => ({ entry }));
+    },
     specials() {
       const out: { piece: SpecialPiece; price: number; held: number }[] = [];
       for (const p of SPECIAL_PIECES) {

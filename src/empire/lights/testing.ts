@@ -10,10 +10,10 @@ export function town(build: (b: TownBuilder) => void, seed = 1) {
   return resolveScenario(scenario({ name: 'lights.rules', seed, terrain: 'flat', build }));
 }
 /** The empire sees an empty clearing first (so what is built next is the player's), then `build`. */
-export function played(build: (b: TownBuilder) => void, e: Empire = createEmpire(1, null, 0)) {
-  const empty = town(() => {});
+export function played(build: (b: TownBuilder) => void, e: Empire = createEmpire(1, null, 0), seed = 1) {
+  const empty = town(() => {}, seed);
   e.see(empty.world, empty.shape, empty.dressing, null);
-  const t = town(build);
+  const t = town(build, seed);
   e.see(t.world, t.shape, t.dressing, null);
   return { e, t };
 }

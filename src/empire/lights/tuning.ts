@@ -26,6 +26,15 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   monument: { price: 2500, growth: 1.4, chapter: 5 },
 };
 
+/**
+ * Discovery (design 7.5): the first of each almanac building pays blocks by its size, one per two pieces of
+ * its recipe, from 2 to 12; and gold, so much a block: the first cottage and a second find buy the stall.
+ */
+export const PRIZE_BLOCKS_MIN = 2;
+export const PRIZE_BLOCKS_MAX = 12;
+export const PRIZE_SIZE_PER_BLOCK = 2;
+export const PRIZE_GOLD_PER_BLOCK = 5;
+
 /** Blocks bought with gold (design 7.1): the first costs this much; each one bought makes the next dearer. */
 export const BLOCK_PRICE = { first: 6, growth: 1.03 };
 
