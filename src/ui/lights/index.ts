@@ -125,6 +125,17 @@ export function createLightsUi(o: {
     return cam.zoom < Math.max(MAP_ZOOM, flatStart(aspect));
   };
 
+  /** The tray is as wide as the fullest drawer shows now (a chapter's specials widen Build). */
+  const fitTray = (): void => tray?.el.style.setProperty('--lc-slots', String(lightsTray.slots()));
+  /** New special pieces arrived: the Build drawer's row scrolls to them if they are out of sight (a phone). */
+  const showSpecials = (): void => {
+    const first = tray?.el.querySelector<HTMLElement>('.lc-specials-start');
+    const row = first?.parentElement;
+    if (!first || !row || row.scrollWidth <= row.clientWidth) return;
+    const left = first.offsetLeft - row.offsetLeft - 12;
+    if (left > row.scrollLeft + row.clientWidth - first.offsetWidth || left < row.scrollLeft) row.scrollTo({ left, behavior: 'smooth' });
+  };
+
   const api: LightsUi = {
     count,
     tray: lightsTray,
@@ -138,6 +149,7 @@ export function createLightsUi(o: {
       r.append(count.el, gold.el, asks.el);
       if (names) r.append(names.el);
       lightsTray.attach(t0.el);
+      fitTray();
       t0.refresh();
       lightsTray.paint();
       goalWas = goalKey();
@@ -198,7 +210,11 @@ export function createLightsUi(o: {
         root?.classList.toggle('lc-lights-map', map);
         if (map) lightsTray.close();
       }
-      if (lightsTray.specialsChanged()) tray?.refresh();
+      if (lightsTray.specialsChanged()) {
+        fitTray();
+        tray?.refresh();
+        showSpecials();
+      }
       if (dirty) {
         dirty = false;
         lightsTray.paint();
