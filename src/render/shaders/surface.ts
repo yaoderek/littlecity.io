@@ -619,6 +619,12 @@ void main(){
   if (!(pat == 28 && vParams.z < -0.5)) {
     oColor *= max(mistAt(vW.xz).r, mistLampSeen(vW.xz) * 0.9);
   }
+  else {
+    // ... and drawn so a player sees it from their own shore by day (art-3 fix 8): a warm grey-violet thread
+    // (#9a8fa6) at about 45%, over the cloud, rather than the page's pale wash at 6 to 8%.
+    float a2 = clamp(oColor.a * 2.4, 0.0, 0.5);
+    oColor = vec4(vec3(0.604, 0.561, 0.651) * mix(vec3(1.0), uTint, 0.5) * a2, a2);
+  }
 #endif
 #elif defined(GHOST)
   // The ghost preview, into a buffer of its own (colour with its opacity, and normal + ink id), which
