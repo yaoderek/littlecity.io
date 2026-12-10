@@ -49,6 +49,17 @@
   great light whose reach grew would let it ease out over 3 s. The settlers and spars are very dark at night at the
   landing zoom (the hand over the spar is the way they are found now).
 
+## Seasons and weather in Empire (run 3, `?season=`/`?weather=`, 1440×900)
+
+They run: an unheld new empire reads `run/run/auto`, the phase and year moving (0.500 → 0.532 and 0.400 → 0.403
+in 15 s), clear. Frame time 16.7 ms median and worst in every look (winter snow, festival, autumn wind, summer
+rain and storm, spring fog). Pictures `.context/shore/s3-*.png`. For the **Look owner**:
+- Winter: settled snow lies on the misted land as on the lit land, so in snow the edge of the light all but
+  vanishes (white mist on white ground; the warm rim is not seen by day).
+- Rain and storm (rain 0.75 and 1.0) show no falling rain at the landing's zoom: only the darker grade.
+- Falling snow is not seen in the still either (snow 0.85).
+- Autumn trees, fog and the night look right; nothing flickered at the mist's edge in what was looked at.
+
 ## Not done
 
 - The flag "planted where roofs do not hide it" is the camera's turn, not a move of the Flag itself.
