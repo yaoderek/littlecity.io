@@ -583,22 +583,12 @@ void main(){
     float lit = m.r, seen = m.g;
     vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
     seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
-    // The grey, graded with the page. By dusk it stays a cool grey (a little of the dusk's pink kept), and
-    // by night it is the darkest, least coloured tone in the picture: the light is where the lamps are.
+    // The grey (Derek, 2026-12-09: "grayscaled out, the true gray, with no colour"): neutral, from the graded
+    // mist's lightness, a soft mid-light grey by day and a deep one at night, with billows lighter and darker
+    // laid on the world (still when the camera is still); the bank at the light's edge lit from above.
     float night = clamp(uGlow, 0.0, 1.0);
     vec3 mc0 = uMistCol * uTint + uLift;
-    float ml = dot(mc0, LUM);
     float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
-    vec3 mc = mix(mc0, vec3(ml * 1.04) * vec3(0.985, 0.99, 1.02) + (mc0 - vec3(ml)) * 0.15, dusk);
-    // (Lights, art-1 fix 2: toward the top of the picture the dusk mist takes the evening's pink, as a
-    // sky would; it stays cool and grey where it meets the land.)
-    mc = mix(mc, mc0 * vec3(1.03, 0.95, 0.96), dusk * smoothstep(0.3, 1.0, vUv.y) * 0.75);
-    mc = mix(mc, vec3(ml * 0.52) * vec3(0.95, 0.97, 1.05), night);
-    // (In winter the snow lies on the clear land only: under the mist the ground is the mist's, and the mist
-    // a step cooler and darker than the snow, so the light's edge does not vanish into white.)
-    mc *= mix(vec3(1.0), vec3(0.86, 0.88, 0.93), uMistSnow * (1.0 - night));
-    // A still mottle laid on the world, so the ground is felt sliding under the mist as the view moves.
-    // Its finer octave fades out before it is a pixel or two across (it never sparkles far out).
 #ifdef PERSP
     float cpp = wp.x < -1e4 ? 1e4 : length(fwidth(wp.xz));   // (the sky: no world point, no mottle)
 #else
@@ -608,7 +598,9 @@ void main(){
     float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
     // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
     float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
-    mc *= 1.0 + (0.14 * (mott - 0.5) + 0.05 * fine) * far_;
+    vec3 mc = mistGrey(mc0, night, 0.5 + (mott - 0.5 + 0.35 * fine) * far_);
+    // (In winter the snow lies on the clear land only: the mist a step darker than the snow, still grey.)
+    mc *= 1.0 - 0.12 * uMistSnow * (1.0 - night);
     // Explored ground (Derek, 2026-12-09: "boats should blaze a path outwards"): the mist lifted to a thin
     // veil, so the sea, the coasts and what stands there show in their own colours, a little paler and
     // cooler; the unexplored under the whole mist; the boat's lamp the clearest spot round her.
@@ -621,10 +613,12 @@ void main(){
     // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
     // warm thing in a dark world.
     // (Read outside the border from its distance, so the clear land inside is never tinted.)
-    float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * step(0.0, gMistEdge) * low;
-    vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
+    // (Only at night, as firelight on the bank's near edge: by day the mist is grey through and through.)
+    float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge) * low;
     vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
-    under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
+    under = mix(under, lampNight, rim * rim * 0.32 * night);
+    // Explored land under the veil: its own colours, muted.
+    g = mix(g, vec3(dot(g, LUM)), 0.3 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
     g = mix(g, under, fogged);
 #ifdef PERSP
     // By day from the water there is a sky over the mist, as dusk and night have (art-2 fix 2): the day's

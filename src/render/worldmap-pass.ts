@@ -70,21 +70,17 @@ void main(){
   seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
   float night = clamp(uGlow, 0.0, 1.0);
   vec3 mc0 = uMistCol * uTint + uLift;
-  float ml = dot(mc0, LUM);
-  float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
-  vec3 mc = mix(mc0, vec3(ml * 1.04) * vec3(0.985, 0.99, 1.02) + (mc0 - vec3(ml)) * 0.15, dusk);
-  mc = mix(mc, vec3(ml * 0.52) * vec3(0.95, 0.97, 1.05), night);
   float mott = n2(p * 0.045) * 0.55 + n2(p * 0.013 + 7.0) * 0.45;
   float fine = (n2(p * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, px * 0.19));
-  mc *= 1.0 + 0.14 * (mott - 0.5) + 0.05 * fine;
-  // Explored: the land and sea in their own colours under the same thin veil as the 3D view's, so the map
-  // fills in as she sails; the unexplored under the whole mist. (The boat's lamp is not on the map.)
+  // The same true grey and the same banks of cloud as the 3D view's (mist.ts mistGrey, mistCover).
+  vec3 mc = mistGrey(mc0, night, mott + 0.35 * fine);
+  // Explored: the land and sea in their own colours, muted, under the same thin veil as the 3D view's, so the
+  // map fills in as she sails; the unexplored under the whole mist. (The boat's lamp is not on the map.)
   vec3 under = mc;
   float fogged = (1.0 - lit) * mistCover(p, seen, night);
-  float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * step(0.0, gMistEdge);
-  vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
-  vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
-  under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
+  float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge);
+  under = mix(under, uLampCol * vec3(0.8, 0.74, 0.62), rim * rim * 0.32 * night);
+  land = mix(land, vec3(dot(land, LUM)), 0.3 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
   vec3 col = mix(land, under, fogged);
 
   // The paper's tooth (as the page has it), its mottle on the ground in the mist so it slides with the map.

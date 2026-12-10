@@ -1680,8 +1680,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // those rows.
         const ch = maskChange(mask.size, mistNow.bytes, mask.bytes)!;
         const field = mistNow.field;
-        const rect = seenPatch(mask.size, mask.bytes, field, ch.rect.map((v, i) => v + (i < 2 ? -4 : 4)) as [number, number, number, number]);
-        if (mistOld && mistOld !== field) seenPatch(mask.size, mask.bytes, mistOld, rect);
+        const rect = seenPatch(mask.size, mask.bytes, field, ch.rect);
+        if (mistOld && mistOld !== field) seenPatch(mask.size, mask.bytes, mistOld, ch.rect);
         if (mistOld && mistOld !== field && mistOldTex) {
           (mistOldTex.image.data as Uint8Array).set(mistOld);
           mistOldTex.needsUpdate = true;
