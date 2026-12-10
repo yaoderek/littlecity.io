@@ -64,6 +64,8 @@ export interface Ghost {
   shimmer?: readonly CellKey[];
   /** An illegal target: drawn as a red outline instead of a piece. */
   refuse?: CellKey;
+  /** Empire, over the mist while pressed: the refused cell as a soft red tint on its floor, not the wire frame. */
+  refuseSoft?: boolean;
 }
 
 export interface ViewStats {

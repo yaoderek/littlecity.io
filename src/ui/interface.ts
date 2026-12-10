@@ -62,7 +62,7 @@ import { INPUT } from '@/style/input';
 import { FEEDBACK } from '@/style/animation';
 import { setKindNames, t, type Lang } from '@/i18n';
 import { createLightsUi, type LightsHost, type LightsUi } from './lights';
-import { LIGHTS_REFUSED } from './lights/gate';
+import { LIGHTS_REFUSED, refusedByMist } from './lights/gate';
 
 export interface InterfaceHost {
   view: TownView;
@@ -1079,12 +1079,31 @@ export function createInterface(host: InterfaceHost): Interface {
     ghostCost = took > ghostCost ? took : ghostCost + (took - ghostCost) * 0.3;
   };
 
+  /** Empire: the cell under the pointer the mist refuses, and whether the player is pressing on it. */
+  let misted: Ghost | null = null;
+  let pressing = false;
   const setGhost = (next: Ghost | null, key: string): void => {
     ghostKey = key;
+    // Empire, over the mist (art-1 fix 13): no red wire cube hangs where the pointer rests; while the player
+    // presses, a soft red tint on the cell (the pointer's line says why).
+    misted = lightsUi && next?.refuse !== undefined && next.show.length === 0 && refusedByMist() ? next : null;
+    if (misted) next = pressing ? { ...misted, refuseSoft: true } : null;
     if (next === null && ghost === null) return;
     ghost = next;
     view.setGhost(next);
   };
+  if (lightsUi) {
+    const press = (on: boolean): void => {
+      pressing = on;
+      if (!misted) return;
+      ghost = on ? { ...misted, refuseSoft: true } : null;
+      view.setGhost(ghost);
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button === 0) press(true);
+    });
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) canvas.addEventListener(end, () => press(false));
+  }
 
   /** The run on show under the mouse, while a piece is held longer than 1. */
   let shownRun: Run | null = null;

@@ -1461,11 +1461,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const b = new MeshBuilder({ ink: 'ghost' });
         const c = ghost.refuse;
         const x = keyX(c), y = keyY(c) * CELL_H, z = keyZ(c), t = 0.035;
-        for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) b.box([x + dx - t, y, z + dz - t], [x + dx + t, y + CELL_H, z + dz + t]);
-        for (const dy of [0, CELL_H]) {
-          for (const d of [0, 1]) {
-            b.box([x, y + dy - t, z + d - t], [x + 1, y + dy + t, z + d + t]);
-            b.box([x + d - t, y + dy - t, z], [x + d + t, y + dy + t, z + 1]);
+        if (ghost.refuseSoft) b.box([x + 0.04, y, z + 0.04], [x + 0.96, y + 0.03, z + 0.96]);
+        else {
+          for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) b.box([x + dx - t, y, z + dz - t], [x + dx + t, y + CELL_H, z + dz + t]);
+          for (const dy of [0, CELL_H]) {
+            for (const d of [0, 1]) {
+              b.box([x, y + dy - t, z + d - t], [x + 1, y + dy + t, z + d + t]);
+              b.box([x + d - t, y + dy - t, z], [x + d + t, y + dy + t, z + 1]);
+            }
           }
         }
         add(b.build(), ghostSlot(2));

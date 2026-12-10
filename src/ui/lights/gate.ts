@@ -9,6 +9,7 @@
 import type { Game } from '@/app/game';
 import { keyY } from '@/core/grid';
 import type { Edit, EditResult, World } from '@/core/world';
+import { MIST_REFUSAL } from '@/empire/light';
 import type { Empire, SpecialPiece } from './api';
 import { SPECIAL } from './words';
 
@@ -37,6 +38,11 @@ export function editsToReach(now: World, to: World): Edit[] {
 
 /** The special piece an edit places, if any. */
 const specialOf = (e: Edit): SpecialPiece | null => (e.type === 'placeBlock' && SPECIAL.has(e.kind) ? (e.kind as SpecialPiece) : null);
+
+/** The last reason the game's own rules (the mist among them) gave a preview's question, or null. */
+let lastRule: string | null = null;
+/** Whether the preview just asked about was refused by the mist (the ghost then shows no wire cube: art-1 fix 13). */
+export const refusedByMist = (): boolean => lastRule === MIST_REFUSAL;
 
 export function lightsGame(game: Game, empire: () => Empire, refused: (r: LightsRefusal) => void): Game {
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
@@ -80,6 +86,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
     can: {
       value(e: Edit): EditResult {
         const v = game.can(e);
+        lastRule = v.ok ? null : v.reason;
         if (!v.ok) return v;
         // A special piece not held is shown as it will be placed: bought on the click, if the gold is there.
         const answer = empire().allows([e]);
