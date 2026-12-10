@@ -188,7 +188,6 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
     return out.sort((a, b) => b.score - a.score);
   };
 
-  let seq = o.nextSeq;
   const band = o.lands.filter((l) => l.band === 'red-sails' && !l.islet && !byTown.has(l.id));
   let made: WorldNation | null = null;
   for (const s of sites(band).slice(0, 40)) {
@@ -215,7 +214,7 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
       if (made) break;
     }
   }
-  if (!made) return { nations: [], nextSeq: seq };
+  if (!made) return { nations: [], nextSeq: o.nextSeq };
   const nation = made;
   const land = o.lands[nation.landmass]!;
   land.holds.push({ kind: 'fort', x: nation.x, z: nation.z, nation: 'red-sails' } as TownLand['holds'][number]);
@@ -288,7 +287,7 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
   for (const p of [...outposts, ...nation.berths, nation.mouth]) wr = Math.max(wr, Math.hypot(p.x - nation.x, p.z - nation.z));
   nation.waters = { x: nation.x, z: nation.z, r: Math.ceil(wr + WATERS_PAST) };
 
-  return { nations: [nation], nextSeq: seq };
+  return { nations: [nation], nextSeq: o.nextSeq };
 }
 
 /** The fort at a site, its landing and its harbour; null if they do not fit. Levels the yard only on success. */
@@ -453,8 +452,9 @@ function tryFort(o: NationsInput, s: Site): WorldNation | null {
   const ux = gate.dx, uz = gate.dz, vx = -uz, vz = ux;
   const pt = (along: number, across: number): { x: number; z: number } => ({ x: cx + ux * along + vx * across, z: cz + uz * along + vz * across });
   const toward = (from: { x: number; z: number }, to: { x: number; z: number }): number => Math.atan2(to.x - from.x, to.z - from.z);
-  // The watchtower inside the ring beside the gate, its ladder toward the yard's middle.
-  const tp = pt(FORT_RADIUS - 1.6, 2.1);
+  // The watchtower inside the ring beside the gate (its legs clear of the fighting walk), its ladder toward the
+  // yard's middle.
+  const tp = pt(FORT_RADIUS - 2.0, 2.1);
   const tower = { ...tp, yaw: toward(tp, { x: cx, z: cz }) };
   // The longhouse at the back, long across the yard, its door toward the gate; two huts at the sides, doors inward.
   const longhouse = { ...pt(-2.9, 0), yaw: Math.atan2(ux, uz) };
@@ -507,7 +507,8 @@ function tryFort(o: NationsInput, s: Site): WorldNation | null {
   const yard: { x: number; z: number }[] = [];
   for (let i = 0; i < 12; i++) {
     const a = ga + (i / 12) * Math.PI * 2 + 0.26;
-    const r = i % 2 ? 1.6 : 2.4;
+    // (The one straight behind the beacon stands nearer: the longhouse's door is there.)
+    const r = i === 6 ? 1.7 : i % 2 ? 1.6 : 2.4;
     yard.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r });
   }
   const way = beach.way.map((c) => ({ x: c % size, z: Math.floor(c / size) }));

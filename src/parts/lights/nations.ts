@@ -329,11 +329,25 @@ const FOOTING = '#cfc6b6';
 /** The watchtower's platform over the ground. */
 export const TOWER_DECK = 1.75;
 
-/** A pitched roof along X over a building `w` wide (Z), `l` long, its eaves at `y0`, its ridge `rise` over them. */
-function roof(b: MeshBuilder, l: number, w: number, y0: number, rise: number, over = 0.16): void {
+/**
+ * A pitched roof along X over a building `w` wide (Z), `l` long, its eaves at `y0`, its ridge `rise` over them; the
+ * gable ends under it boarded up to the ridge in `wall`, a dark vent under each peak.
+ */
+function roof(b: MeshBuilder, l: number, w: number, y0: number, rise: number, wall: string, over = 0.16): void {
   const half = w / 2 + over;
   const slope = Math.hypot(half, rise);
   const a = Math.atan2(rise, half);
+  // The gables: the end walls carried up under the slopes (their tops lie inside the thatch).
+  const top = y0 + rise - 0.03;
+  for (const sx of [1, -1]) {
+    const x = (sx * l) / 2;
+    const p: Vec3 = [x, y0, w / 2], q: Vec3 = [x, y0, -w / 2], r: Vec3 = [x, top, 0];
+    b.setColor(wall).setPattern(PATTERN.planks).setInk('gable');
+    if (sx > 0) b.tri(p, q, r);
+    else b.tri(q, p, r);
+    b.setColor(RED_SAILS.tar).setPattern(PATTERN.none).setInk('vent');
+    b.boxAt([x + sx * 0.004, y0 + rise * 0.42, 0], [0.012, rise * 0.2, 0.1]);
+  }
   b.setColor(THATCH).setPattern(PATTERN.thatch).setInk('roof');
   for (const s of [1, -1]) {
     // Each slope a thick slab from the eave up to the ridge.
@@ -371,7 +385,7 @@ export function longhouseMesh(): MeshData {
     // Corner posts.
     b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('posts');
     for (const sx of [1, -1]) for (const sz of [1, -1]) b.boxAt([(sx * L) / 2, 0.06, (sz * W) / 2], [0.09, H + 0.04, 0.09]);
-    roof(b, L, W, 0.08 + H, 0.62);
+    roof(b, L, W, 0.08 + H, 0.62, RED_SAILS.logDark);
     gableHorns(b, L, W, 0.08 + H, 0.62);
     // The door, its frame, and a shield hung beside it.
     b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('door');
@@ -399,7 +413,7 @@ export function hutMesh(): MeshData {
     b.setColor(RED_SAILS.tar).setInk('posts');
     for (const sx of [1, -1]) for (const sz of [1, -1]) b.boxAt([(sx * L) / 2, 0.05, (sz * W) / 2], [0.07, H + 0.03, 0.07]);
     // The door is on a long side: the roof runs along X.
-    roof(b, L, W, 0.06 + H, 0.45, 0.12);
+    roof(b, L, W, 0.06 + H, 0.45, RED_SAILS.log, 0.12);
     gableHorns(b, L, W, 0.06 + H, 0.45, 0.12);
     b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('door');
     b.boxAt([0, 0.06, W / 2 + 0.005], [0.24, 0.34, 0.03]);
@@ -416,7 +430,7 @@ export function watchtowerMesh(): MeshData {
     for (const sx of [1, -1]) for (const sz of [1, -1]) stick(b, [sx * f, 0, sz * f], [sx * t, D + 0.62, sz * t], 0.06);
     // Braces crossed on each side, low and high.
     b.setColor(RED_SAILS.log).setInk('braces');
-    for (const [ax, az] of [[1, 0], [0, 1]] as const) for (const s of [1, -1]) {
+    for (const ax of [1, 0]) for (const s of [1, -1]) {
       const p = (k: number, y: number): Vec3 => {
         const r = f + (t - f) * (y / D);
         return ax ? [s * r, y, k * r] : [k * r, y, s * r];
@@ -429,10 +443,22 @@ export function watchtowerMesh(): MeshData {
     b.setColor(RED_SAILS.plank).setPattern(PATTERN.planks).setInk('deck');
     b.boxAt([0, D, 0], [0.98, 0.07, 0.98]);
     b.setColor(RED_SAILS.log).setInk('rail');
-    for (const [ax, az] of [[1, 0], [0, 1]] as const) for (const s of [1, -1]) {
-      const a: Vec3 = ax ? [s * 0.46, D + 0.3, -0.46] : [-0.46, D + 0.3, s * 0.46];
-      const c: Vec3 = ax ? [s * 0.46, D + 0.3, 0.46] : [0.46, D + 0.3, s * 0.46];
-      stick(b, a, c, 0.03);
+    const R = 0.46, RY = D + 0.07, RT = D + 0.32;
+    for (const ax of [1, 0]) for (const s of [1, -1]) {
+      const at = (k: number, y: number): Vec3 => (ax ? [s * R, y, k] : [k, y, s * R]);
+      // The ladder's side (+Z) is left open between two posts at its head.
+      const open = !ax && s > 0;
+      if (open) {
+        for (const k of [-1, 1]) {
+          stick(b, at(k * R, RT), at(k * 0.2, RT), 0.03);
+          stick(b, at(k * 0.2, RY), at(k * 0.2, RT + 0.03), 0.03);
+        }
+      } else {
+        stick(b, at(-R, RT), at(R, RT), 0.03);
+        stick(b, at(0, RY), at(0, RT), 0.026);
+      }
+      // A post at each corner (once each: on the X sides).
+      if (ax) for (const k of [-1, 1]) stick(b, at(k * R, RY), at(k * R, RT + 0.03), 0.034);
     }
     // A little roof of planks on the corner legs, their striped cloth hung under its eaves.
     b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('roof');

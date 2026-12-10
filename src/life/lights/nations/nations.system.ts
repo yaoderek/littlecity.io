@@ -233,7 +233,8 @@ function make(st: State, n: WorldNation, show: NationsShow): Drawn {
   const pole = (x: number, py: number, z: number, main = false): void => {
     poles.push({ x, y: py, z, pole: add(stage.spawnMesh(rsPoleMesh(), place(x, py, z, 0, 1, 1, 1, M))), theirs: null, ours: null, main, yaw: 0 });
   };
-  pole(n.tower.x - Math.sin(n.tower.yaw) * 0.3, y + TOWER_DECK + 0.04, n.tower.z - Math.cos(n.tower.yaw) * 0.3, true);
+  // (The main one stands through the peak of the watchtower's roof, stepped on its platform.)
+  pole(n.tower.x, y + TOWER_DECK + 0.04, n.tower.z, true);
   pole(n.gate.x + n.gate.dx * 0.6 + Math.cos(gy) * 1.15, y, n.gate.z + n.gate.dz * 0.6 - Math.sin(gy) * 1.15);
   const p0 = n.piers[0];
   if (p0) {
