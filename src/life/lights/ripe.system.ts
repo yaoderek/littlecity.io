@@ -373,7 +373,7 @@ export function swell(now: number, size: 0 | 1 | 2 | 3, dt: number): number {
 function draw(st: State, seconds: number, dt: number): void {
   st.pool.begin();
   st.drawnAt.clear();
-  const k0 = zoomScale(1.3, 4.2) * (phoneSized() ? 1.25 : 1);
+  const k0 = zoomScale(0.65, 2.1) * (phoneSized() ? 1.25 : 1);
   const cheap = rough();
   const queued = new Set(st.waiting.map((g) => g.key));
   const list: Ripe[] = [...st.list, ...st.waiting.map((g) => ({ key: g.key, at: ripeCell.get(g.id) ?? 0, kind: g.kind, golden: false, size: st.sizes.get(g.key)?.size ?? 0 }))];
@@ -411,7 +411,7 @@ function draw(st: State, seconds: number, dt: number): void {
 
 function targets(st: State): TapTarget[] {
   const out: TapTarget[] = [];
-  for (const [key, d] of st.drawnAt) out.push({ hit: (o, dir) => hitSphere(o, dir, d, Math.max(0.4, d.r)), act: () => void tapRipe(st.stage, key) });
+  for (const [key, d] of st.drawnAt) out.push({ hit: (o, dir) => hitSphere(o, dir, d, Math.max(0.55, d.r * 1.6)), act: () => void tapRipe(st.stage, key) });
   return out;
 }
 
