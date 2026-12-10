@@ -32,7 +32,7 @@ import type { Person } from '@/life/people/crowd';
 import { raidsOf } from '@/life/raid/raids';
 import type { Board, PlanStep } from '@/life/town/board';
 import { reaches } from '@/life/town/hands';
-import { BANNER_TOP, crateMesh, POLE_FOOT, townBannerMesh, townPoleMesh, type BannerBand } from '@/parts/lights/towns';
+import { BANNER_TOP, crateMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
 import { riseTo, coinUpAt } from '../gold.system';
@@ -50,9 +50,11 @@ const PUFF_LIFE = 11;
 const PUFF_RISE = 13;
 const PUFF_SIZE: readonly [number, number] = [0.9, 3.2];
 /** The column's opacity at its fullest. */
-const SMOKE_THICK = 0.5;
+const SMOKE_THICK = 0.62;
 
 // ── banner ──
+/** The banner and its pole are drawn this much bigger than the home Flag's (it reads from the sea). */
+const BANNER_SCALE = 1.3;
 /** Seconds to haul a banner down, and to run one up. */
 const HAUL_DOWN = 1.1;
 const RUN_UP = 1.6;
@@ -60,6 +62,8 @@ const RUN_UP = 1.6;
 // ── her boat ──
 /** She lies with her bow this far short of the shore column (world units). */
 export const BOW_OFF = 1.6;
+/** Her cog is drawn a little smaller than the base game's merchant cog: a survivor town's trader, not a merchant fleet's. */
+const SHIP_SCALE = 0.8;
 /** Beyond this from the view's middle, at home, she is not posed. */
 const FAR = 70;
 
@@ -166,8 +170,7 @@ function stepSmoke(st: State, show: TownsShow, dt: number, signals: Signals): vo
       s.next = PUFF_LIFE / max;
       let p = s.puffs.find((q) => !q.on);
       if (!p && s.puffs.length < max) {
-        const look = s.puffs.length % 4;
-        p = { h: st.stage.spawn({ actor: 'puff', variant: 'mist', params: { look } }, HIDDEN), age: 0, on: false, ox: 0, oz: 0, turn: s.puffs.length * 2.4, seed: (s.puffs.length * 0.37) % 1 };
+        p = { h: st.stage.spawnMesh(townSmokeMesh(s.puffs.length), HIDDEN), age: 0, on: false, ox: 0, oz: 0, turn: s.puffs.length * 2.4, seed: (s.puffs.length * 0.37) % 1 };
         s.puffs.push(p);
       }
       if (p) {
@@ -215,7 +218,7 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
   for (const t of show.towns) {
     let b = st.banners.get(t.id);
     if (!b) {
-      const pole = st.stage.spawnMesh(townPoleMesh(), place(t.banner.x, t.banner.y, t.banner.z, 0, 1, 1, 1, st.m));
+      const pole = st.stage.spawnMesh(townPoleMesh(), place(t.banner.x, t.banner.y, t.banner.z, 0, BANNER_SCALE, BANNER_SCALE, BANNER_SCALE, st.m));
       b = { pole, up: null, down: null, yaw: 0, drawnYaw: NaN, band: null };
       st.banners.set(t.id, b);
     }
@@ -240,7 +243,8 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
     const turned = Math.abs(b.yaw - b.drawnYaw) > 0.03 || Number.isNaN(b.drawnYaw);
     if (!moving && !turned) continue;
     b.drawnYaw = b.yaw;
-    const top = t.banner.y + POLE_FOOT + BANNER_TOP;
+    const top = t.banner.y + (POLE_FOOT + BANNER_TOP) * BANNER_SCALE;
+    const K = BANNER_SCALE;
     if (b.down) {
       b.down.t += dt;
       const k = clamp01(b.down.t / HAUL_DOWN);
@@ -249,8 +253,8 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
         b.down = null;
       } else {
         // Hauled down the pole, and gone in at its foot (scaled away over the last part).
-        const y = top - (BANNER_TOP - 0.5) * easeInOut(k);
-        const s = k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2;
+        const y = top - (BANNER_TOP - 0.5) * K * easeInOut(k);
+        const s = (k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2) * K;
         b.down.h.setMatrix(place(t.banner.x, y, t.banner.z, b.yaw, s, s, s, st.m));
       }
     }
@@ -259,8 +263,8 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
       // Run up after the old one is down (at once if there was none).
       const wait = b.down ? HAUL_DOWN * 0.7 : 0;
       const k = clamp01((b.up.t - wait) / RUN_UP);
-      const s = k < 0.15 ? k / 0.15 : 1;
-      const y = top - (BANNER_TOP - 0.5) * (1 - easeOut(k));
+      const s = (k < 0.15 ? k / 0.15 : 1) * K;
+      const y = top - (BANNER_TOP - 0.5) * K * (1 - easeOut(k));
       b.up.h.setMatrix(k <= 0 ? HIDDEN : place(t.banner.x, y, t.banner.z, b.yaw, s, s, s, st.m));
     }
   }
@@ -304,8 +308,8 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   ship.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, SHIPS.sailTime);
   swellAt(signals.time.seconds, 0.37, (ship.rig.bow - ship.rig.stern) * 0.35, w.strength * (1 + way), st.swell);
   const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
-  fly(at.x, SEA_Y + st.swell.heave * 0.6, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02, st.swell.roll * 0.5 + heel, 1, st.m);
-  ship.pose(st.m, Math.atan2(w.dirX, w.dirZ));
+  fly(at.x, SEA_Y + st.swell.heave * 0.6, at.z, st.yaw, st.swell.pitch * 0.5 - way * 0.02, st.swell.roll * 0.5 + heel, SHIP_SCALE, st.m);
+  ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SHIP_SCALE);
   const top = mulInto(st.m3, st.m, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m2));
   st.drawn = { x: top[12]!, y: top[13]!, z: top[14]! };
   // Crates on her deck, amidships.

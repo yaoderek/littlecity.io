@@ -75,7 +75,7 @@ export interface WorldTown {
   character: Character;
   /** Where a boat lies at its pier: open water beside the dock's head. */
   berth: { x: number; z: number };
-  /** Where its banner flies: on the pier's deck at its land end (world units: x, y the deck's top, z). */
+  /** Where its banner's pole stands: on its tallest roof near the middle, else its pier (world units: x, y its foot, z). */
   banner: { x: number; y: number; z: number };
   /** Its pieces' cells in the world (the town's own: never the player's). */
   cells: number;
@@ -379,8 +379,14 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
         if (open(c) && dd < bd) [bd, berth] = [dd, c];
       }
     }
-    // The banner: on the pier's deck at its land end (the dock at the sea's level nearest the town's middle).
+    // The banner: on the town's tallest roof near its middle (a house or a tower), seen from the sea.
     const root = docks.slice().sort((a, b) => Math.hypot(keyX(a) - r.x, keyZ(a) - r.z) - Math.hypot(keyX(b) - r.x, keyZ(b) - r.z) || a - b)[0]!;
+    let roof: CellKey | null = null;
+    for (const [c, b] of r.pieces) {
+      if ((b.kind !== 'house' && b.kind !== 'tower') || Math.hypot(keyX(c) - r.x, keyZ(c) - r.z) > 7) continue;
+      if (r.pieces.some(([o]) => o === key(keyX(c), keyY(c) + 1, keyZ(c)))) continue;
+      if (roof === null || keyY(c) > keyY(roof) || (keyY(c) === keyY(roof) && Math.hypot(keyX(c) - r.x, keyZ(c) - r.z) < Math.hypot(keyX(roof) - r.x, keyZ(roof) - r.z))) roof = c;
+    }
     for (const [c, b] of r.pieces) if (!o.blocks.has(c)) o.blocks.set(c, { ...b, seq: seq++ });
     let name = TOWN_NAMES[Math.floor(rand(seed, 'town-name', i) * TOWN_NAMES.length)]!;
     for (let n = 1; usedNames.has(name); n++) name = TOWN_NAMES[Math.floor(rand(seed, 'town-name', i, n) * TOWN_NAMES.length)]!;
@@ -400,7 +406,7 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
       wants,
       character: r.character,
       berth: berth >= 0 ? { x: berth % size, z: Math.floor(berth / size) } : { x: keyX(root), z: keyZ(root) },
-      banner: { x: keyX(root) + 0.5, y: CELL_H * 0.5 + 0.1, z: keyZ(root) + 0.5 },
+      banner: roof !== null ? { x: keyX(roof) + 0.5, y: (keyY(roof) + 1) * CELL_H + 0.25, z: keyZ(roof) + 0.5 } : { x: keyX(root) + 0.5, y: CELL_H * 0.5 + 0.1, z: keyZ(root) + 0.5 },
       cells: r.pieces.length,
     });
   }

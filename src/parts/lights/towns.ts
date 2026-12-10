@@ -5,12 +5,16 @@
 //   pole     a tall plain pole on a small stone foot, a gold ball on top (the home Flag's, in weathered wood)
 //   banner   a long swallow-tailed banner flying to +X, the field in the stance's colour, the town's own
 //            colour at the hoist; its hoist from y = 0 (whoever draws it runs it up the pole)
+//   smoke    a puff of a town's smoke seen from far off: a soft wash (MIST: drawn over the light's mist), a
+//            woodsmoke grey a little darker than the mist so the column reads against it; param a its opacity
 //   crate    a crate of goods (planks, two battens), standing on y = 0, about 0.3 across
 //
 // Every mesh is built once and cached.
 
 import type { Vec3 } from '@/core/mat4';
+import { MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { ball } from '@/parts/actors/kit';
 import { FLAG } from '@/style/flag';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { cached } from './art';
@@ -89,6 +93,23 @@ export function crateMesh(): MeshData {
       b.boxAt([0, s * 0.18, 0], [s + 0.012, 0.035, s + 0.012], { skip: ['bottom'] });
       b.boxAt([0, s * 0.62, 0], [s + 0.012, 0.035, s + 0.012], { skip: ['bottom'] });
     });
+    return b.build();
+  });
+}
+
+/** Woodsmoke over the mist: darker than the mist's grey, a little warm. */
+export const TOWN_SMOKE = '#77706a';
+
+/** A puff of a town's smoke (four looks), about 1 across, its middle at the origin. */
+export function townSmokeMesh(look: number): MeshData {
+  const k = ((look % 4) + 4) % 4;
+  return cached(`towns-smoke-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'towns-smoke' });
+    const a = k * 1.9 + 0.3;
+    b.setColor(TOWN_SMOKE).setPattern(MIST).setInk('mist');
+    ball(b, 0, 0, 0, 0.5, 0.42, 0.5, 9, 5);
+    ball(b, Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.3, 0.32, 0.28, 0.32, 7, 4);
+    ball(b, -Math.cos(a) * 0.22, -0.06, -Math.sin(a) * 0.22, 0.28, 0.24, 0.28, 7, 4);
     return b.build();
   });
 }

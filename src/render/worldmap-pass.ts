@@ -126,12 +126,12 @@ void main(){
       col = mix(col, mix(uInk, vec3(1.0, 0.9, 0.66), 0.85 * night), max(a * 0.5, ink(d - 5.5, 1.0) * 0.3) * mix(1.0, 1.3, night));
     } else if (mk.z > 3.5) {
       // a survivor town's smoke (Towns, Stage 3): a thin wisp rising and leaning off, faint pencil over the mist
-      float t = clamp(-q.y / 20.0, 0.0, 1.0);
-      float cx = sin(t * 3.4) * 2.2 * t + t * t * 5.0;
-      float w = mix(1.1, 3.4, t);
+      float t = clamp(-q.y / 26.0, 0.0, 1.0);
+      float cx = sin(t * 3.4) * 2.4 * t + t * t * 6.0;
+      float w = mix(1.4, 4.6, t);
       float d = abs(q.x - cx) - w;
-      float a = fillOf(d) * step(-20.0, q.y) * step(q.y, 1.5) * (1.0 - t * 0.7);
-      col = mix(col, mix(uInk, mc * 0.62, 0.55), a * 0.38);
+      float a = fillOf(d) * step(-26.0, q.y) * step(q.y, 1.5) * (1.0 - t * 0.6);
+      col = mix(col, mix(uInk, mc * 0.55, 0.5), a * 0.55);
     } else if (mistAt(mk.xy).g > 0.5) {
       // a find (where it has been seen): a pin, its point on the place
       vec2 h = q - vec2(0.0, -11.0);

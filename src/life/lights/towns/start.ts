@@ -132,7 +132,15 @@ export function landingFor(plan: WorldPlan, height: Uint8Array, atSea: ReadonlyS
       if (height[lx + lz * size]! > 0 && landClear(lx, lz)) shore = { x: lx + 0.5, z: lz + 0.5 };
     }
     if (!shore) continue;
-    const d = Math.hypot(x - fire.x, z - fire.z);
+    // Room to lie: open water round the place she comes in (not squeezed into the head of a cove).
+    let wet = 0, all = 0;
+    const ox = open % size, oz = Math.floor(open / size);
+    for (let rz = -4; rz <= 4; rz++) for (let rx = -4; rx <= 4; rx++) {
+      if (rx * rx + rz * rz > 16) continue;
+      all++;
+      if (height[ox + rx + (oz + rz) * size] === 0) wet++;
+    }
+    const d = Math.hypot(x - fire.x, z - fire.z) + (wet / all < 0.72 ? 30 : 0);
     if (!best || d < best.d) best = { open, water: c, shore, d };
   }
   return best ? { open: best.open, water: best.water, shore: best.shore } : null;
