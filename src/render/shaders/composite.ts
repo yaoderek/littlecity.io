@@ -609,7 +609,11 @@ void main(){
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
-    fogged = (1.0 - max(lit, mistLamp(wp.xz))) * mistCover(wp.xz, seen, night) * low * (1.0 - step(0.996, glow));
+    // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
+    float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
+    fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, mistLampSeen(wp.xz)) * low * (1.0 - step(0.996, glow));
+    // (By night open water is moonlit: lighter and bluer than the night's cloud.)
+    g += night * water * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
     // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
     // warm thing in a dark world.

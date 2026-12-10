@@ -617,7 +617,7 @@ void main(){
   // The Lights: what is drawn over the finished page (smoke, beams, spray) is gone into the mist with the rest,
   // but for a survivor town's smoke told of over the mist (Towns, Stage 3: a mist wash with param c < -0.5).
   if (!(pat == 28 && vParams.z < -0.5)) {
-    oColor *= max(mistAt(vW.xz).r, mistLamp(vW.xz));
+    oColor *= max(mistAt(vW.xz).r, mistLampSeen(vW.xz) * 0.9);
   }
 #endif
 #elif defined(GHOST)

@@ -80,7 +80,7 @@ import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { coverOf } from './worldmap';
 import { cloudAt } from './cloud';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
-import { LAMP_CLEAR, LAMP_REACH } from './mist';
+import { LAMP_REACH, MAX_LAMPS } from './mist';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
@@ -316,7 +316,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistSize: { value: new THREE.Vector2(1, 1) },
     uMistReveal: { value: new THREE.Vector4() },
     uMistTime: { value: 0 },
-    uMistLamp: { value: new THREE.Vector4() },
+    uMistLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
     // The weather on the cloud: how far the wind has carried its banks (x, z), the fog, the rain.
     uMistSky: { value: new THREE.Vector4() },
     // The cloud's colours through the day (render/cloud.ts), set each frame while a mist is drawn.
@@ -617,6 +617,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let markList: MapMark[] = [];
   /** Columns the wind has carried the cloud's banks (uMistSky). */
   const mistDrift: [number, number] = [0, 0];
+  /** Other ships parting the cloud (setLamps): where they are and how far they part it. */
+  let others: { x: number; z: number; reach: number }[] = [];
+  const putLamps = (): void => {
+    const u = mistUniforms.uMistLamps.value;
+    const all = [...(lamp ? [{ x: lamp.x, z: lamp.z, reach: LAMP_REACH }] : []), ...others];
+    u.forEach((v, i) => {
+      const s = all[i];
+      if (s) v.set(s.x, s.z, s.reach, 1);
+      else v.set(0, 0, 0, 0);
+    });
+  };
   /** The boat's lamp (setLamp): where she is now. */
   let lamp: Lamp | null = null;
   const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
@@ -1662,10 +1673,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return { level, levels: levels.map((q) => ({ ...q })) };
     },
     setLamp(at) {
+      // The player's boat: her clearing and her mark; the other ships keep theirs (setLamps).
       lamp = at ? { x: at.x, z: at.z, heading: at.heading ?? 0 } : null;
-      const u = mistUniforms.uMistLamp.value;
-      if (lamp) u.set(lamp.x, lamp.z, LAMP_REACH, LAMP_CLEAR);
-      else u.set(0, 0, 0, 0);
+      putLamps();
+    },
+    setLamps(list) {
+      others = list.slice(0, MAX_LAMPS - 1).map((s) => ({ x: s.x, z: s.z, reach: s.reach ?? 8 }));
+      putLamps();
     },
     markAt(x, y) {
       if (!mapMarks || !worldMapOn() || flatFade(mapSw.k) < 0.5) return null;
@@ -2299,6 +2313,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   (view as TownView & { glPrograms(): number }).glPrograms = () => renderer.info.programs?.length ?? 0;
   // (Tools: how many raindrops and flakes were drawn last frame.)
   (view as TownView & { precipShown(): number }).precipShown = () => precip.shown;
+  // (Tools: the mist's state: whether a light is spreading, what it is easing, and the explored channel at a
+  // column as the field holds it, as the picture shows it, and in the field before the spread.)
+  (view as TownView & { mistDebug(x: number, z: number): object }).mistDebug = (x, z) => {
+    const i = (Math.floor(z) * (mistTex?.image.width ?? 1) + Math.floor(x)) * 4 + 1;
+    return { spread: spread !== null, version: mistVersion, ease: mistEase, field: mistNow?.field[i], shown: (mistTex?.image.data as Uint8Array | undefined)?.[i], old: mistOld?.[i], mask: mistNow?.bytes[Math.floor(z) * (mistTex?.image.width ?? 1) + Math.floor(x)] };
+  };
   (view as TownView & { profileLive(on: boolean): Record<string, number> | null }).profileLive = (on) => {
     const got = profile;
     profile = on ? {} : null;
