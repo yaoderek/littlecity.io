@@ -16,7 +16,7 @@
 //   ashore    blocks sold: two of her crew carry the crates ashore to the pile by the fire; each one set
 //             down, the Blocks cards fly from it; then they go back aboard
 //
-// Caps: one boat; smoke puffs 9 a town (5 on a phone, 4 at the rough levels); hands per load 2 (1 rough);
+// Caps: one boat; smoke puffs 16 a town (9 on a phone, 6 at the rough levels); hands per load 2 (1 rough);
 // two crew. Out of view costs nothing: the boat at home and far from the view is not posed, the banners are
 // posed only when they change.
 
@@ -46,11 +46,11 @@ const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
 // ── smoke ──
 /** Seconds a puff takes from the roofs to gone; how high it rises (world units); its size at the start and end. */
-const PUFF_LIFE = 11;
-const PUFF_RISE = 13;
-const PUFF_SIZE: readonly [number, number] = [0.9, 3.2];
-/** The column's opacity at its fullest. */
-const SMOKE_THICK = 0.62;
+const PUFF_LIFE = 13;
+const PUFF_RISE = 14;
+const PUFF_SIZE: readonly [number, number] = [1.3, 3.6];
+/** A puff's opacity at its fullest: low, so the puffs overlap into one soft column. */
+const SMOKE_THICK = 0.3;
 
 // ── banner ──
 /** The banner and its pole are drawn this much bigger than the home Flag's (it reads from the sea). */
@@ -154,7 +154,7 @@ export function townsLife(stage: LifeStage): { puffs: number; banners: Record<st
 // ───────────────────────────────────────────────────────────────── smoke ──
 
 function stepSmoke(st: State, show: TownsShow, dt: number, signals: Signals): void {
-  const max = capFor(9, 5, 4);
+  const max = capFor(16, 9, 6);
   for (const t of show.towns) {
     const want = show.smoke(t.id);
     let s = st.smoke.get(t.id);
@@ -203,7 +203,8 @@ function stepSmoke(st: State, show: TownsShow, dt: number, signals: Signals): vo
       p.h.setMatrix(st.m);
       // In softly as it leaves the roofs, out slowly as it spreads.
       const op = easeOut(clamp01(a / 0.1)) * (1 - easeIn(clamp01((a - 0.35) / 0.65)));
-      p.h.setParams(SMOKE_THICK * op, p.seed);
+      // (Param c −1: told of over the mist, not gone into it: src/render/shaders/surface.ts.)
+      p.h.setParams(SMOKE_THICK * op, p.seed, -1);
     }
     if (!s.feeding && live === 0) {
       for (const p of s.puffs) p.h.release();

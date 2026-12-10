@@ -20,7 +20,7 @@ import { CELL_H, key, keyX, keyY, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, type Ce
 import { hash, rand, randRange } from '@/core/rand';
 import { MAT, type Block, type Edit, type Terrain } from '@/core/world';
 import { initialWorld } from '@/terrain/terrain';
-import { applyEdits } from '@/world/world';
+import { applyEdits, withoutBuildGate } from '@/world/world';
 import { distanceToLand, seaPath, SKIFF_BAND } from './finds';
 
 /** A good a town makes or wants (the rules' `Good`: src/empire/lights-api.ts; the world may not import it). */
@@ -209,8 +209,9 @@ function growOn(dr: DrawnLand, seed: number): { terrain: Terrain; world: ReturnT
   const was = SIZE_X;
   setMapSize(N);
   try {
-    const plan = townGrower()(terrain, seed);
-    const world = applyEdits(initialWorld(seed, terrain, 2), terrain, plan.edits).world;
+    // The town maker's own rules alone: never the Empire's light (a world made while an empire runs).
+    const plan = withoutBuildGate(() => townGrower()(terrain, seed));
+    const world = withoutBuildGate(() => applyEdits(initialWorld(seed, terrain, 2), terrain, plan.edits).world);
     const character = (MAKES as Record<string, unknown>)[plan.character] ? (plan.character as Character) : 'market';
     return { terrain, world, ax, az, character };
   } finally {
