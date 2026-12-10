@@ -75,15 +75,18 @@ function lotFree(st: Stage, cols: readonly Col[], h: number, mine: ReadonlySet<s
   return true;
 }
 
+/** The trees within r of the columns, not counting the town's orchard (a sawyer fells wild wood, not fruit trees). */
 const treesNear = (st: Stage, cols: readonly Col[], r: number): number => {
-  const seen = new Set<string>();
+  const orchard = new Set([...st.at.entries()].filter(([id]) => id.startsWith('orchard')).flatMap(([, c]) => c.map(([x, z]) => `${x},${z}`)));
+  const seen = new Set<string>(orchard);
+  const base = orchard.size;
   for (const [x, z] of cols)
     for (let dz = -r; dz <= r; dz++)
       for (let dx = -r; dx <= r; dx++) {
         const tx = x + dx, tz = z + dz, h = heightAt(st, tx, tz);
         if (h > 0 && st.b.world.blocks.get(key(tx, h, tz))?.kind === 'tree') seen.add(`${tx},${tz}`);
       }
-  return seen.size;
+  return seen.size - base;
 };
 
 /** Steps from the nearest of `homes` (a lot for the second pair: as far from the town's doors as the lit land allows). */
@@ -110,6 +113,9 @@ function sawpitLot(st: Stage, not: readonly Col[], apart: number, away: readonly
         const mine = new Set(all.map(([x, z]) => `${x},${z}`));
         if (!lotFree(st, all, h, mine)) continue;
         const trees = treesNear(st, yard, 3);
+        // Not by the orchard: a sawyer's yard beside fruit trees reads wrong.
+        const fruit = [...st.at.entries()].filter(([id]) => id.startsWith('orchard')).some(([, c]) => c.some(([x, z]) => all.some(([ax, az]) => Math.max(Math.abs(ax - x), Math.abs(az - z)) <= 4)));
+        if (fruit) continue;
         const score = (trees >= 3 ? 1000 : 0) + Math.min(trees, 6) * 10 + (away.length ? 4 * awayFrom(all, away) : -Math.hypot(dx, dz));
         if (!best || score > best.score) best = { y: { house, yard, trees: [], rock: [] }, score };
       }
@@ -149,6 +155,8 @@ function quarryLot(st: Stage, not: readonly Col[], apart: number, away: readonly
         const natural = rocky(fx + rx, fz + rz) && (rocky(fx + rx + px, fz + rz + pz) || rocky(fx + rx - px, fz + rz - pz));
         const rock: Col[] = natural ? [] : [-1, 0, 1].flatMap((k): Col[] => [[fx + rx + px * k, fz + rz + pz * k], [fx + 2 * rx + px * k, fz + 2 * rz + pz * k]]);
         if (!natural && !rock.every(([x, z]) => bare(st, x, z, h) && !st.b.world.blocks.has(key(x, h, z)))) continue;
+        // Raised rock keeps off the town's streets and squares (a bank beside one is walled, not rock).
+        if (!natural && rock.some(([x, z]) => D4.some(([ex, ez]) => st.b.world.floors.has(key(x + ex, h, z + ez))))) continue;
         const b: Col = [fx - rx, fz - rz];
         for (const side of [1, -1]) {
           const h1: Col = [b[0] + px * side, b[1] + pz * side];
@@ -162,7 +170,9 @@ function quarryLot(st: Stage, not: readonly Col[], apart: number, away: readonly
           // The house must not stand against the rock itself (then it would be a cliff house first).
           const rockSet = new Set(rock.map(([x, z]) => `${x},${z}`));
           if (house.some(([x, z]) => D4.some(([ex, ez]) => rocky(x + ex, z + ez) || rockSet.has(`${x + ex},${z + ez}`)))) continue;
-          const score = (natural ? 1000 : 0) + (away.length ? 4 * awayFrom(all, away) : -Math.hypot(dx, dz));
+          // The face turned to the opening view (the rock north or west of the yard), so its cut is seen.
+          const seen = (rx === 0 && rz === -1) || (rx === -1 && rz === 0) ? 500 : 0;
+          const score = (natural ? 1000 : 0) + seen + (away.length ? 4 * awayFrom(all, away) : -Math.hypot(dx, dz));
           if (!best || score > best.score) best = { y: { house, yard, trees: [], rock }, score };
         }
       }
