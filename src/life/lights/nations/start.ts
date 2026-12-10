@@ -12,13 +12,11 @@
 //     over open water from their harbour's mouth to a point well inside the raid's plan box round the town,
 //     where the Defence owner's raid takes them over (`LightsRaids.assault`, src/life/lights/raid); its end goes
 //     to the rules' `assaultOver` once. If the raid finds nowhere to land, they sail home again;
-//   - keeps the nation's huts' people indoors until it is beaten (src/life/focus.ts `setKeptIn`);
 //   - gives the map the forts (once explored: a drawn fort and its name) and the assault fleets' sails
 //     (`marks()`), and the ships near the view to part the cloud (`lamps()`).
 
 import type { Empire, EmpireEvents, Nation, NationId } from '@/empire/lights-api';
 import { t } from '@/i18n';
-import { setKeptIn } from '@/life/focus';
 import { horn } from '@/life/raid/sound.system';
 import { holdAudio } from '@/life/sound/context';
 import { noiseBuffer } from '@/life/sound/synth';
@@ -149,9 +147,6 @@ export function startNations(host: NationsHost): Nations {
     colour: () => host.colour(),
   };
   useNations(stage, show);
-  // Their huts keep their people indoors until they are beaten (their own are drawn by the nation's life).
-  const held = (x: number, z: number): boolean => nations.some((n) => !stateOf(n.id)?.beaten && Math.hypot(x - n.x, z - n.z) <= n.radius + 18);
-  setKeptIn(held);
 
   const play = (id: NationId): void => {
     show.moment.set(id, 0);
@@ -312,7 +307,6 @@ export function startNations(host: NationsHost): Nations {
       offAssault();
       offBeaten();
       offChanged();
-      setKeptIn(null);
       useNations(stage, null);
     },
   };

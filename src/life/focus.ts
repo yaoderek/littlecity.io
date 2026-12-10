@@ -31,13 +31,3 @@ export function asleepAt(x: number, z: number): boolean {
 export function lifeFocus(): { x: number; z: number } | null {
   return set ? { x: fx, z: fz } : null;
 }
-
-// Nations (Stage 5a, marked): homes whose people stay indoors (a nation's huts until it is beaten: its own people are
-// drawn by the nation's life, src/life/lights/nations). Beaten, they come out as the town's people do.
-let keptIn: ((x: number, z: number) => boolean) | null = null;
-export function setKeptIn(fn: ((x: number, z: number) => boolean) | null): void {
-  keptIn = fn;
-}
-export function keptInAt(x: number, z: number): boolean {
-  return keptIn !== null && keptIn(x, z);
-}

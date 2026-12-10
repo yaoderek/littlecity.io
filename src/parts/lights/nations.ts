@@ -13,14 +13,23 @@
 //   pole      their banner's pole: tall, tarred, an iron spike on top (POLE_H over the ground)
 //   banner    their banner flying to +X from its hoist at y = 0 down: red and cream stripes, the raven, a ragged fly
 //   cradle    two chocks and a pair of props a ship hauled out for repair rests on (under her keel, along Z)
+//   longhouse their hall: long and low along X, walls of dark upright planks on a stone footing, a steep thatched
+//             roof with a ridge pole, crossed gable boards carved into curls at each end (their ships' prows), a red
+//             painted band under the eaves, the door on +Z with a shield beside it, a smoke hole on the ridge
+//   hut       the same hand, small: a store or a sleeping hut, its door on +Z
+//   tower     their watchtower: four braced legs, a platform at TOWER_DECK with a rail, a little pitched roof on
+//             corner posts, a ladder up its +Z side
+//   jetty     a timber pier along +Z from z = 0, `n` long, its deck at CELL_H (as the game's docks), on piles
+//             standing in the water, a mooring post at its head
 //
 // Built once and cached (the palisade by its radius and gate).
 
-import { compose, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
+import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
 import { ball } from '@/parts/actors/kit';
 import { drawShield, SHIELD_PAIRS, SHIELD_RED } from '@/parts/raid/longship';
+import { CELL_H, SEA_Y } from '@/core/grid';
 import { RAMPS } from '@/style/palette';
 import { cached } from './art';
 
@@ -309,6 +318,162 @@ export function cradleMesh(): MeshData {
     for (const z of [-1.4, 0, 1.4]) stick(b, [-0.5, 0.06, z], [0.5, 0.06, z], 0.11, 0.1);
     b.setColor(RED_SAILS.log).setInk('props');
     for (const z of [-0.9, 0.9]) for (const s of [1, -1]) stick(b, [s * 0.95, 0, z], [s * 0.55, 0.42, z], 0.05);
+    return b.build();
+  });
+}
+
+/** Thatch, and the stones of a footing. */
+const THATCH = '#b8995b';
+const THATCH_DARK = '#9c7f48';
+const FOOTING = '#cfc6b6';
+/** The watchtower's platform over the ground. */
+export const TOWER_DECK = 1.75;
+
+/** A pitched roof along X over a building `w` wide (Z), `l` long, its eaves at `y0`, its ridge `rise` over them. */
+function roof(b: MeshBuilder, l: number, w: number, y0: number, rise: number, over = 0.16): void {
+  const half = w / 2 + over;
+  const slope = Math.hypot(half, rise);
+  const a = Math.atan2(rise, half);
+  b.setColor(THATCH).setPattern(PATTERN.thatch).setInk('roof');
+  for (const s of [1, -1]) {
+    // Each slope a thick slab from the eave up to the ridge.
+    b.at(compose(translation(0, y0 + rise / 2, (s * half) / 2), rotationX(s * a)), () => b.boxAt([0, -0.05, 0], [l + 2 * over, 0.1, slope]));
+  }
+  b.setColor(THATCH_DARK).setPattern(PATTERN.planks).setInk('ridge');
+  stick(b, [-l / 2 - over - 0.05, y0 + rise + 0.03, 0], [l / 2 + over + 0.05, y0 + rise + 0.03, 0], 0.07);
+}
+
+/** Crossed gable boards at x = ±(l/2 + over) carved into curls over the ridge. */
+function gableHorns(b: MeshBuilder, l: number, w: number, y0: number, rise: number, over = 0.16): void {
+  const half = w / 2 + over;
+  b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('horns');
+  for (const sx of [1, -1]) {
+    const x = sx * (l / 2 + over + 0.02);
+    for (const s of [1, -1]) {
+      stick(b, [x, y0 - 0.02, s * half], [x, y0 + rise + 0.22, -s * 0.16], 0.05, 0.035);
+      b.at(translation(x, y0 + rise + 0.24, -s * 0.2), () => ball(b, 0, 0, 0, 0.05, 0.05, 0.05, 6, 4));
+    }
+  }
+}
+
+/** Their hall (see the header): about 2.7 long, 1.25 wide. */
+export function longhouseMesh(): MeshData {
+  return cached('rs-longhouse', () => {
+    const b = new MeshBuilder({ ink: 'rs-longhouse' });
+    const L = 2.7, W = 1.25, H = 0.52;
+    b.setColor(FOOTING).setPattern(PATTERN.rock).setInk('footing');
+    b.boxAt([0, 0, 0], [L + 0.1, 0.08, W + 0.1], { skip: ['bottom'] });
+    b.setColor(RED_SAILS.logDark).setPattern(PATTERN.planks).setInk('walls');
+    b.boxAt([0, 0.08, 0], [L, H, W], { skip: ['bottom'] });
+    // The red band under the eaves, all round.
+    b.setColor(RED_SAILS.red).setPattern(PATTERN.none).setInk('band');
+    b.boxAt([0, 0.08 + H - 0.08, 0], [L + 0.02, 0.06, W + 0.02], { skip: ['bottom'] });
+    // Corner posts.
+    b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('posts');
+    for (const sx of [1, -1]) for (const sz of [1, -1]) b.boxAt([(sx * L) / 2, 0.06, (sz * W) / 2], [0.09, H + 0.04, 0.09]);
+    roof(b, L, W, 0.08 + H, 0.62);
+    gableHorns(b, L, W, 0.08 + H, 0.62);
+    // The door, its frame, and a shield hung beside it.
+    b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('door');
+    b.boxAt([0, 0.08, W / 2 + 0.005], [0.3, 0.42, 0.03]);
+    b.setColor(RED_SAILS.log).setInk('door-frame');
+    b.boxAt([0, 0.5, W / 2 + 0.02], [0.4, 0.05, 0.04]);
+    b.at(translation(0.42, 0.36, W / 2 + 0.03), () => drawShield(b, 0.13, SHIELD_PAIRS[0]!, 'door-shield'));
+    b.at(translation(-0.42, 0.36, W / 2 + 0.03), () => drawShield(b, 0.13, SHIELD_PAIRS[1]!, 'door-shield'));
+    // The smoke hole: a little hood on the ridge.
+    b.setColor(THATCH_DARK).setPattern(PATTERN.planks).setInk('smoke-hole');
+    b.boxAt([0.5, 0.08 + H + 0.6, 0], [0.26, 0.1, 0.22]);
+    return b.build();
+  });
+}
+
+/** A hut in the same hand: about 1.0 long, 0.85 wide. */
+export function hutMesh(): MeshData {
+  return cached('rs-hut', () => {
+    const b = new MeshBuilder({ ink: 'rs-hut' });
+    const L = 0.95, W = 0.82, H = 0.42;
+    b.setColor(FOOTING).setPattern(PATTERN.rock).setInk('footing');
+    b.boxAt([0, 0, 0], [L + 0.08, 0.06, W + 0.08], { skip: ['bottom'] });
+    b.setColor(RED_SAILS.log).setPattern(PATTERN.planks).setInk('walls');
+    b.boxAt([0, 0.06, 0], [L, H, W], { skip: ['bottom'] });
+    b.setColor(RED_SAILS.tar).setInk('posts');
+    for (const sx of [1, -1]) for (const sz of [1, -1]) b.boxAt([(sx * L) / 2, 0.05, (sz * W) / 2], [0.07, H + 0.03, 0.07]);
+    // The door is on a long side: the roof runs along X.
+    roof(b, L, W, 0.06 + H, 0.45, 0.12);
+    gableHorns(b, L, W, 0.06 + H, 0.45, 0.12);
+    b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('door');
+    b.boxAt([0, 0.06, W / 2 + 0.005], [0.24, 0.34, 0.03]);
+    return b.build();
+  });
+}
+
+/** Their watchtower (see the header): about 0.9 square, its roof's peak about 2.45 up. */
+export function watchtowerMesh(): MeshData {
+  return cached('rs-watchtower', () => {
+    const b = new MeshBuilder({ ink: 'rs-watchtower' });
+    const D = TOWER_DECK, f = 0.46, t = 0.34;
+    b.setColor(RED_SAILS.logDark).setPattern(PATTERN.planks).setInk('legs');
+    for (const sx of [1, -1]) for (const sz of [1, -1]) stick(b, [sx * f, 0, sz * f], [sx * t, D + 0.62, sz * t], 0.06);
+    // Braces crossed on each side, low and high.
+    b.setColor(RED_SAILS.log).setInk('braces');
+    for (const [ax, az] of [[1, 0], [0, 1]] as const) for (const s of [1, -1]) {
+      const p = (k: number, y: number): Vec3 => {
+        const r = f + (t - f) * (y / D);
+        return ax ? [s * r, y, k * r] : [k * r, y, s * r];
+      };
+      stick(b, p(-1, 0.15), p(1, D * 0.55), 0.035);
+      stick(b, p(1, 0.15), p(-1, D * 0.55), 0.035);
+      stick(b, p(-1, D * 0.55), p(1, D - 0.05), 0.035);
+    }
+    // The platform and its rail.
+    b.setColor(RED_SAILS.plank).setPattern(PATTERN.planks).setInk('deck');
+    b.boxAt([0, D, 0], [0.98, 0.07, 0.98]);
+    b.setColor(RED_SAILS.log).setInk('rail');
+    for (const [ax, az] of [[1, 0], [0, 1]] as const) for (const s of [1, -1]) {
+      const a: Vec3 = ax ? [s * 0.46, D + 0.3, -0.46] : [-0.46, D + 0.3, s * 0.46];
+      const c: Vec3 = ax ? [s * 0.46, D + 0.3, 0.46] : [0.46, D + 0.3, s * 0.46];
+      stick(b, a, c, 0.03);
+    }
+    // A little roof of planks on the corner legs, their striped cloth hung under its eaves.
+    b.setColor(RED_SAILS.tar).setPattern(PATTERN.planks).setInk('roof');
+    b.lathe([[0.72, D + 0.62], [0.68, D + 0.66], [0, D + 0.98]], { segments: 4, smooth: false, start: Math.PI / 4 });
+    b.setPattern(PATTERN.cloth);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2;
+      b.setInk(`valance${k}`).setColor(k % 2 ? RED_SAILS.cream : RED_SAILS.red);
+      b.at(rotationY(a), () => b.boxAt([0, D + 0.5, 0.49], [0.95, 0.12, 0.012]));
+    }
+    // The ladder up the +Z side.
+    b.setColor(RED_SAILS.logDark).setPattern(PATTERN.none).setInk('ladder');
+    for (const sx of [1, -1]) stick(b, [sx * 0.14, 0, 0.95], [sx * 0.14, D + 0.08, 0.5], 0.025);
+    for (let k = 1; k < 7; k++) {
+      const u = k / 7;
+      stick(b, [0.14, D * u, 0.95 - 0.45 * u], [-0.14, D * u, 0.95 - 0.45 * u], 0.018);
+    }
+    return b.build();
+  });
+}
+
+/** A timber pier `n` columns long along +Z from z = 0, 0.9 wide, its deck at CELL_H (see the header). */
+export function jettyMesh(n: number): MeshData {
+  return cached(`rs-jetty-${n}`, () => {
+    const b = new MeshBuilder({ ink: 'rs-jetty' });
+    const W = 0.9, T = 0.06;
+    // The planks across, each its own length a little.
+    b.setColor(RED_SAILS.plank).setPattern(PATTERN.planks).setInk('deck');
+    for (let z = 0.06; z < n - 0.02; z += 0.19) b.boxAt([(h1(z * 10, 5) - 0.5) * 0.04, CELL_H - T, z + 0.08], [W - h1(z * 10, 6) * 0.06, T, 0.17]);
+    // Two stringers under them, and the piles in the water every column, braced.
+    b.setColor(RED_SAILS.logDark).setInk('stringers');
+    for (const x of [-0.32, 0.32]) b.boxAt([x, CELL_H - T - 0.08, n / 2], [0.07, 0.08, n]);
+    b.setInk('piles');
+    for (let z = 0.5; z < n + 0.01; z += 1) for (const x of [-0.4, 0.4]) {
+      b.at(translation(x, SEA_Y - 0.45, z), () => b.lathe([[0.055, 0], [0.05, CELL_H - T - SEA_Y + 0.45]], { segments: 6 }));
+    }
+    // The mooring post at its head, a coil of rope on it.
+    b.setColor(RED_SAILS.tar).setInk('post');
+    b.at(translation(0.33, CELL_H - T, n - 0.15), () => b.lathe([[0.06, 0], [0.06, 0.32], [0.04, 0.36], [0, 0.37]], { segments: 7 }));
+    b.setColor(RED_SAILS.rope).setPattern(PATTERN.cloth).setInk('rope');
+    b.at(translation(0.33, CELL_H - T + 0.2, n - 0.15), () => b.lathe([[0.065, -0.03], [0.08, 0], [0.065, 0.03]], { segments: 8 }));
     return b.build();
   });
 }

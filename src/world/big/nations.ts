@@ -3,25 +3,27 @@
 // The first of the three nations holds a broken coast in its band of the map (50 to 65% of the way across):
 // the generator's own landmasses of that band, rocky islets added round the one they hold, and on it
 //
-//   the fort      on a headland: a levelled yard ringed by a timber palisade (drawn by the nation's life, a ring
-//                 of FORT_RADIUS round the fort's middle) with a gate toward a landing beach, a watchtower (the
-//                 game's tower blocks) beside the gate, a longhouse and huts (house blocks), and at its heart
-//                 the old empire's great beacon, which they keep dark (drawn; relit when the fort is taken)
+//   the fort      on a headland: a levelled yard ringed by a timber palisade (a ring of FORT_RADIUS round the
+//                 fort's middle) with a gate toward a landing beach, a timber watchtower beside the gate, a
+//                 longhouse and huts, and at its heart the old empire's great beacon, which they keep dark
 //   the landing   a beach of sand at the water's edge with open water off it, and a walking way from it up to
 //                 the gate (each step at most one terrace)
-//   the harbour   below the fort: one or two piers (dock blocks at the sea's level) with their longships'
+//   the harbour   below the fort: one or two timber piers with their longships'
 //                 berths alongside, moorings further out, places on the shore where a ship is hauled out for
 //                 repair, huts and drying racks; its mouth on open water from which a cog's way runs home
 //   outposts      two or three small islets near by, each with a watchfire
 //
 // Placed after everything else of the world (the landing, the towns, the wilds' finds), so nothing made before it
-// moves: an empire saved before this stage opens on the same home, towns and finds. Nothing here is the player's;
-// the fort becomes the player's only when it is taken (the rules' great light, `fort:red-sails`).
+// moves: an empire saved before this stage opens on the same home, towns and finds. Nothing here is a block of the
+// world: everything of theirs is drawn by their own life (src/life/lights/nations, art src/parts/lights/nations.ts),
+// in their own hand (the game's houses are the survivors' cottages, its docks call merchant ships, its towers wear
+// blue roofs: none of them theirs). The world gives the places: here the ground is levelled and the islets stamped.
+// The fort becomes the player's only when it is taken (the rules' great light, `fort:red-sails`).
 //
 // Points: fields documented "columns" are column indices; "points" are world units on the ground plane (a
 // column's middle is its index + 0.5). Pure and seeded.
 
-import { CELL_H, key, type CellKey } from '@/core/grid';
+import { CELL_H, type CellKey } from '@/core/grid';
 import { hash, rand, randRange } from '@/core/rand';
 import { MAT, type Block } from '@/core/world';
 import { distanceToLand, distanceToWater } from './finds';
@@ -65,11 +67,13 @@ export interface WorldNation {
   landing: { x: number; z: number };
   /** The walking way from the beach up to just outside the gate (columns, each a step from the last, at most one terrace). */
   way: { x: number; z: number }[];
-  /** The watchtower's column (two tower blocks), beside the gate inside the ring. */
-  tower: { x: number; z: number };
+  /** The timber watchtower (a point), beside the gate inside the ring, its ladder toward `yaw` (as a ship's yaw). */
+  tower: { x: number; z: number; yaw: number };
+  /** The longhouse (a point: its middle), long across the yard at the back, its door toward the gate (`yaw`). */
+  longhouse: { x: number; z: number; yaw: number };
   /** The great beacon (world units: its foot). */
   beacon: { x: number; y: number; z: number };
-  /** The piers: each one's first dock column, the way out (unit, along x or z) and how many docks. */
+  /** The piers: each one's first column out from the shore, the way out (unit, along x or z) and how many columns long. */
   piers: { x: number; z: number; dx: number; dz: number; n: number }[];
   /**
    * Where their longships lie, the best first (points; yaw as the raid's vessels: 0 faces +z, the bow along
@@ -82,16 +86,14 @@ export interface WorldNation {
   mouth: { x: number; z: number };
   /** The outposts: each islet's landmass and its watchfire (columns). */
   outposts: { landmass: number; x: number; z: number }[];
-  /** Huts (columns of house blocks: the longhouse's middle, the huts) and drying racks (points, turned `yaw`). */
-  huts: { x: number; z: number }[];
+  /** Huts (points: two in the yard, one or two by the harbour, doors toward `yaw`) and drying racks (points). */
+  huts: { x: number; z: number; yaw: number }[];
   racks: { x: number; z: number; yaw: number }[];
   /** Their waters: a disc round all their land (columns). */
   waters: { x: number; z: number; r: number };
   /** Where the garrison stands: on the palisade's walk, then in the yard (points). */
   walls: { x: number; z: number }[];
   yard: { x: number; z: number }[];
-  /** Their pieces' cells in the world (never the player's until the fort is taken). */
-  cells: number;
 }
 
 /** What the generator gives. */
@@ -266,7 +268,7 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
     for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
       const c = at(x, z);
       if (o.owner[c] !== land.id || height[c] === 0 || Math.hypot(x + 0.5 - fortPt.x, z + 0.5 - fortPt.z) < 11) continue;
-      if (nation.way.some((p) => Math.hypot(p.x - x, p.z - z) < 3) || nation.huts.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) continue;
+      if (nation.way.some((p) => Math.hypot(p.x - x, p.z - z) < 3) || nation.huts.some((p) => Math.hypot(p.x - x - 0.5, p.z - z - 0.5) < 3)) continue;
       if ([...DIR4].some(([dx, dz]) => height[at(x + dx, z + dz)] === 0)) cands.push(c);
     }
     cands.sort((a, b) => Math.hypot((b % size) - nation.x, Math.floor(b / size) - nation.z) - Math.hypot((a % size) - nation.x, Math.floor(a / size) - nation.z) || a - b);
@@ -286,19 +288,6 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
   for (const p of [...outposts, ...nation.berths, nation.mouth]) wr = Math.max(wr, Math.hypot(p.x - nation.x, p.z - nation.z));
   nation.waters = { x: nation.x, z: nation.z, r: Math.ceil(wr + WATERS_PAST) };
 
-  // ── their pieces ──
-  const lay = (kind: Block['kind'], x: number, y: number, z: number, color: number, style?: number): void => {
-    const c = key(x, y, z);
-    if (o.blocks.has(c)) return;
-    o.blocks.set(c, { kind, color, rot: 0, seq: seq++, ...(style ? { style } : {}) });
-    nation.cells++;
-  };
-  // The watchtower: two storeys of the game's tower, weathered stone (the old empire's, taken over).
-  lay('tower', nation.tower.x, nation.level, nation.tower.z, 6);
-  lay('tower', nation.tower.x, nation.level + 1, nation.tower.z, 6);
-  // The longhouse (three touching house blocks of one colour: one building) and the huts: thatch on boarded walls.
-  for (const h of nation.huts) lay('house', h.x, height[at(h.x, h.z)]!, h.z, 5, 2);
-  for (const p of nation.piers) for (let i = 0; i < p.n; i++) lay('dock', p.x + p.dx * i, 0, p.z + p.dz * i, 3);
   return { nations: [nation], nextSeq: seq };
 }
 
@@ -460,16 +449,19 @@ function tryFort(o: NationsInput, s: Site): WorldNation | null {
   }
   // The beach and the shore beside it: sand.
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (H(beach.x + dx, beach.z + dz) === 1) material[at(beach.x + dx, beach.z + dz)] = MAT.sand;
-  // Across the gate's line (perpendicular), inside the yard.
+  // Along the gate's line (u, outward) and across it (v), inside the yard.
   const ux = gate.dx, uz = gate.dz, vx = -uz, vz = ux;
-  const col = (along: number, across: number): { x: number; z: number } => ({ x: Math.floor(cx + ux * along + vx * across), z: Math.floor(cz + uz * along + vz * across) });
-  const tower = col(FORT_RADIUS - 1.6, 2.1);
-  const huts: { x: number; z: number }[] = [];
-  // The longhouse at the back, across the yard; two huts at the sides (never on the way in from the gate).
-  for (const k of [-1, 0, 1]) huts.push(col(-2.9, k * 1.0));
-  for (const s2 of [1, -1]) huts.push(col(-0.3, s2 * 3.0));
-  const uniq = (list: { x: number; z: number }[]): { x: number; z: number }[] => list.filter((p, i) => list.findIndex((q) => q.x === p.x && q.z === p.z) === i);
-  const inside = uniq(huts).filter((h) => !(h.x === fx && h.z === fz) && !(h.x === tower.x && h.z === tower.z));
+  const pt = (along: number, across: number): { x: number; z: number } => ({ x: cx + ux * along + vx * across, z: cz + uz * along + vz * across });
+  const toward = (from: { x: number; z: number }, to: { x: number; z: number }): number => Math.atan2(to.x - from.x, to.z - from.z);
+  // The watchtower inside the ring beside the gate, its ladder toward the yard's middle.
+  const tp = pt(FORT_RADIUS - 1.6, 2.1);
+  const tower = { ...tp, yaw: toward(tp, { x: cx, z: cz }) };
+  // The longhouse at the back, long across the yard, its door toward the gate; two huts at the sides, doors inward.
+  const longhouse = { ...pt(-2.9, 0), yaw: Math.atan2(ux, uz) };
+  const inside: WorldNation['huts'] = [1, -1].map((s2) => {
+    const h = pt(-0.3, s2 * 3.0);
+    return { ...h, yaw: toward(h, { x: cx, z: cz }) };
+  });
   // By the harbour: a hut or two at the piers' land ends, on land outside the yard.
   const shoreHuts: { x: number; z: number }[] = [];
   const pl = hb.land;
@@ -537,12 +529,12 @@ function tryFort(o: NationsInput, s: Site): WorldNation | null {
     hauls,
     mouth,
     outposts: [],
-    huts: [...inside, ...shoreHuts],
+    longhouse,
+    huts: [...inside, ...shoreHuts.map((h) => ({ x: h.x + 0.5, z: h.z + 0.5, yaw: toward({ x: h.x + 0.5, z: h.z + 0.5 }, { x: pl.x + 0.5, z: pl.z + 0.5 }) }))],
     racks,
     waters: { x: fx, z: fz, r: 0 },
     walls,
     yard,
-    cells: 0,
   };
 }
 

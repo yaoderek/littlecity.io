@@ -1263,7 +1263,7 @@ window.__lc = {
   get nations() {
     const n = nations, run = lightsRun, plan = lightsBoot?.plan;
     if (!n || !run || !plan) return null;
-    return { world: plan.nations, state: () => run.empire.nations(), life: () => nationsLife(view.stage), marks: () => n.marks(), fleets: () => n.show.fleets.length, moment: () => n.moment() };
+    return { world: plan.nations, home: plan.landing.fire, state: () => run.empire.nations(), life: () => nationsLife(view.stage), marks: () => n.marks(), fleets: () => n.show.fleets.length, moment: () => n.moment() };
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),
