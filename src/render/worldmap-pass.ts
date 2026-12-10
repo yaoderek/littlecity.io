@@ -123,7 +123,7 @@ void main(){
       float d = length(q);
       float star = min(abs(q.x), abs(q.y)) * 1.0 - 2.2 * (1.0 - d / 10.0);
       float a = fillOf(star) * step(d, 10.0);
-      col = mix(col, mix(uInk, vec3(1.0, 0.92, 0.7), 0.55 * night), max(a * 0.5, ink(d - 5.5, 1.0) * 0.3));
+      col = mix(col, mix(uInk, vec3(1.0, 0.9, 0.66), 0.85 * night), max(a * 0.5, ink(d - 5.5, 1.0) * 0.3) * mix(1.0, 1.3, night));
     } else if (mistAt(mk.xy).g > 0.5) {
       // a find (where it has been seen): a pin, its point on the place
       vec2 h = q - vec2(0.0, -11.0);
