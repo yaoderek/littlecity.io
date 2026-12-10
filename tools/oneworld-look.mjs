@@ -1,0 +1,130 @@
+/* global performance, requestAnimationFrame */
+// One world (docs/empire/requests/oneworld.md): opens the big-world debug address, takes pictures and
+// prints numbers. Through tools/turn.sh gpu only.
+//
+//   tools/turn.sh gpu node tools/oneworld-look.mjs [--q "size=256&seed=5&towns=4"] [--phone] [--edits 30] [--label x]
+//
+// Pictures go to .context/oneworld/shots/. Prints: page load to first town, an edit's time in the page
+// (game.edit, shape + geometry), the frame after it (the dressing landing), frame times at four zooms,
+// people, blocks, JS heap.
+import fs from 'node:fs';
+import path from 'node:path';
+import { launchBrowser, openPage } from './lib/browser.mjs';
+import { parseArgs, ROOT, startServer } from './lib/vite.mjs';
+
+const { flags } = parseArgs(process.argv.slice(2));
+const q = flags.q ?? 'size=256&seed=5&towns=4';
+const phone = !!flags.phone;
+const label = flags.label ?? (phone ? 'phone' : 'desk');
+const edits = Number(flags.edits ?? 30);
+const OUT = path.join(ROOT, '.context/oneworld/shots');
+fs.mkdirSync(OUT, { recursive: true });
+
+const server = await startServer();
+const browser = await launchBrowser();
+const med = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : NaN);
+const max = (xs) => (xs.length ? Math.max(...xs) : NaN);
+try {
+  const t0 = Date.now();
+  const opts = phone ? { width: 390, height: 844, scale: 3, isMobile: true, hasTouch: true } : { width: 1440, height: 900, scale: 1 };
+  const { page, errors } = await openPage(browser, `${server.url}/?${q}`, opts);
+  if (phone) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  }
+  await page.waitForFunction(() => window.__lc?.game?.shape, null, { timeout: 180000 });
+  // First drawn frame after the town exists.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const loadMs = Date.now() - t0;
+  await page.waitForTimeout(2500);
+  const info = await page.evaluate(() => {
+    const lc = window.__lc;
+    const w = lc.world();
+    return { blocks: w.blocks.size, floors: w.floors.size, structures: lc.shape().structures.size, people: lc.people?.()?.debug?.().length ?? lc.people?.()?.count ?? null };
+  });
+  console.log(`one world ${q} [${label}]: load to first town ${loadMs} ms; ${info.blocks} blocks, ${info.floors} floors, ${info.structures} structures`);
+  await page.screenshot({ path: path.join(OUT, `${label}-home.png`) });
+
+  // Frame times: requestAnimationFrame gaps over two seconds.
+  const frames = async () =>
+    page.evaluate(
+      () =>
+        new Promise((r) => {
+          const gaps = [];
+          let last = performance.now();
+          const end = last + 2000;
+          const step = (t) => {
+            gaps.push(t - last);
+            last = t;
+            if (t < end) requestAnimationFrame(step);
+            else r(gaps);
+          };
+          requestAnimationFrame(step);
+        }),
+    );
+
+  // Edits: a house put down and taken up again beside the first town's square, timed in the page.
+  const editRes = await page.evaluate(async (n) => {
+    const lc = window.__lc;
+    const g = lc.game;
+    const t = lc.terrain();
+    const size = Math.round(Math.sqrt(t.height.length));
+    // A free grass column near the middle of the first town (the most blocks).
+    const cols = new Map();
+    for (const c of lc.world().blocks.keys()) {
+      const x = (c & 63) | ((c >> 12) & 0xc0), z = ((c >> 6) & 63) | ((c >> 14) & 0xc0);
+      cols.set(x + z * size, 1);
+    }
+    const key = (x, y, z) => (x & 63) | ((z & 63) << 6) | (y << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
+    const spots = [];
+    for (let i = 0; i < t.height.length && spots.length < 400; i += 7) {
+      const x = i % size, z = Math.floor(i / size);
+      if (t.height[i] < 1 || t.material[i] !== 2 || cols.has(i)) continue;
+      // beside a built column
+      if (!(cols.has(i + 1) || cols.has(i - 1) || cols.has(i + size) || cols.has(i - size))) continue;
+      spots.push(key(x, t.height[i], z));
+    }
+    const times = [];
+    const after = [];
+    for (let k = 0; k < n && k < spots.length; k++) {
+      const cell = spots[k];
+      const a = performance.now();
+      const ok = g.edit({ type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null }).ok;
+      const b = performance.now();
+      // The frame after (the dressing lands a frame or two later).
+      const f0 = performance.now();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      after.push(performance.now() - f0);
+      if (ok) times.push(b - a);
+      g.edit({ type: 'eraseBlock', cell });
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return { times, after };
+  }, edits);
+  console.log(`  an edit (game.edit): median ${med(editRes.times).toFixed(1)} ms, worst ${max(editRes.times).toFixed(1)} ms over ${editRes.times.length}`);
+  console.log(`  the two frames after it: median ${med(editRes.after).toFixed(1)} ms, worst ${max(editRes.after).toFixed(1)} ms`);
+
+  // Frame times at four zooms: a doorway, the town, a landmass, the whole world.
+  for (const [name, zoom] of [
+    ['doorway', 6],
+    ['town', 1.6],
+    ['landmass', 0.8],
+    ['world', 0.05],
+  ]) {
+    await page.evaluate((z) => {
+      const v = window.__lc.view;
+      const c = v.getCamera();
+      v.setCamera({ ...c, zoom: z });
+    }, zoom);
+    await page.waitForTimeout(1200);
+    const g = await frames();
+    const heap = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null));
+    console.log(`  zoom ${name} (${zoom}): frame median ${med(g).toFixed(1)} ms, worst ${max(g).toFixed(1)} ms; heap ${heap} MB`);
+    await page.screenshot({ path: path.join(OUT, `${label}-${name}.png`) });
+  }
+  if (errors.length) console.log(`  page errors (${errors.length}):\n    ` + errors.slice(0, 8).join('\n    ').slice(0, 3000));
+  await page.context().close();
+} finally {
+  await browser.close();
+  await server.close();
+}

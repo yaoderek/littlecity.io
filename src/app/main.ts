@@ -50,6 +50,8 @@ import { createPace } from './pace';
 import type { ShapePlan } from '@/resolve/plan';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
+import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
+import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
@@ -110,6 +112,12 @@ const seedParam = params.get('seed');
 let scn: Scenario | undefined = scenarioName ? (await import('@/scenario/discover')).findScenario(scenarioName) : undefined;
 if (scenarioName && !scn) console.warn(`no scenario named '${scenarioName}'`);
 const shared = townFromHash(location.hash);
+// One world (docs/empire/requests/oneworld.md), a debug address until Empire moves onto it:
+// ?size=256&seed=5&towns=4 opens a big map of several landmasses with towns grown on `towns` of them.
+// Nothing of it is saved, and the player's own town is never written over.
+const sizeParam = Number(params.get('size'));
+const oneWorldSize = !scenarioName && !shared?.ok && Number.isInteger(sizeParam) && sizeParam > MAP_DEFAULT && sizeParam <= MAP_MAX ? sizeParam : 0;
+let oneWorld: OneWorld | null = null;
 
 // Empire (src/empire/session): only by its address until Derek signs it off. A share link or a scenario wins.
 // The last mode used is remembered (lc:mode); once Empire is signed off it opens next time by itself.
@@ -123,7 +131,7 @@ const rememberMode = (m: 'free' | 'empire'): void => {
   }
 };
 const lastMode = EMPIRE_OPEN && !scn && !shared?.ok && seedParam === null && storage()?.getItem(MODE_KEY) === 'empire';
-const asked = scn || shared?.ok ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
+const asked = scn || shared?.ok || oneWorldSize ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
 /** Empire can be chosen in this page (the address asked for it, or it is signed off). */
 const empireReachable = EMPIRE_OPEN || params.has('empire');
 /** Free build, or an empire being played (`session`). */
@@ -135,7 +143,7 @@ if (boot) rememberMode('empire');
 /** The town on screen, once the game exists (the keeper asks before it does). */
 let gameNow: { readonly world: World; readonly terrain: Terrain } | null = null;
 /** Something of the player's is on the island: more than its starting trees, or reshaped land. */
-const isTown = (w: World): boolean => (w.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(w, gameNow?.world === w ? gameNow.terrain : terrainOf(w));
+const isTown = (w: World): boolean => !oneWorld && (w.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(w, gameNow?.world === w ? gameNow.terrain : terrainOf(w));
 /**
  * In Empire the towns' library is not opened (nor its database made) until the player asks for My towns
  * (opening one leaves Empire), and the keeper's start writes nothing (design 11). Its later writes all
@@ -159,7 +167,7 @@ const keeper = createKeeper({
 });
 keeperQuiet = false;
 
-const saved = scn || seedParam !== null || boot ? null : loadTown(storage());
+const saved = scn || seedParam !== null || boot || oneWorldSize ? null : loadTown(storage());
 /** A shared town opened by someone who has a town of their own: shown, but not saved over theirs until they say so. */
 let visiting = false;
 let start: GameStart;
@@ -168,6 +176,12 @@ if (shared?.ok) {
   start = townOf(shared.world);
   visiting = saved !== null;
   scn = undefined;
+} else if (oneWorldSize) {
+  setMapSize(oneWorldSize);
+  const towns = Math.max(0, Math.min(12, Number(params.get('towns') ?? 4) | 0));
+  oneWorld = generateOneWorld(seedParam !== null ? Number(seedParam) | 0 : 5, oneWorldSize, towns);
+  start = { world: oneWorld.world, terrain: oneWorld.terrain };
+  visiting = true;
 } else if (boot) {
   start = boot.start;
 } else if (scn) {
@@ -585,7 +599,9 @@ resize();
 const opening = view.getCamera();
 /** The whole-island view a new island opens on (Escape with nothing open glides back to it). */
 function homeCamera(): CameraPose {
-  const c = opening;
+  // One world: the whole-island view over the first landmass (its 48 square, as an island opens).
+  const land = oneWorld?.lands[0];
+  const c = land ? { ...opening, zoom: 1.6, target: [land.x0 + 24, 1, land.z0 + 24] as [number, number, number] } : opening;
   // A phone held upright: pull back so the island's width fits the screen.
   const home = window.innerWidth < window.innerHeight ? { ...c, zoom: Math.max(0.7, c.zoom * Math.min(1, (window.innerWidth / window.innerHeight) * 1.05)) } : c;
   // A town taller than the old 32 storeys: drawn back and lifted until its tops are in the picture too.
@@ -610,6 +626,8 @@ function withEmpire(host: InterfaceHost): InterfaceHost {
 ui = createInterface(withEmpire({
   view,
   game,
+  // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
+  ...(oneWorld ? { mapControls: true } : {}),
   visiting: () => visiting,
   // Switching between Free build and Empire in the page (design 9.2): only where Empire can be reached.
   ...(empireReachable

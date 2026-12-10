@@ -217,6 +217,7 @@ uniform vec3 uZOrigin;    // the eye
 
 uniform vec3 uLight;
 uniform float uSlab;      // the slab's corner radius: the map's edge is a rounded square
+uniform float uMapHalf;   // half the map's width (24 on the island; one world)
 uniform float uTime;
 uniform float uPx;        // device pixels per world unit in the render target
 uniform float uCss;       // CSS pixels per world unit
@@ -408,7 +409,7 @@ ${SEASON_FRAGMENT}
 
 /** Signed distance from the map's edge (a rounded square 48 across): negative inside, positive beyond. */
 float mapEdge(vec2 p) {
-  vec2 q = abs(p - vec2(24.0)) - vec2(24.0 - uSlab);
+  vec2 q = abs(p - vec2(uMapHalf)) - vec2(uMapHalf - uSlab);
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uSlab;
 }
 ${SEA_FRAGMENT}

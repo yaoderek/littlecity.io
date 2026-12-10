@@ -21,11 +21,17 @@
 // pencil hatching (see surface.ts). There is no shadow map, no light
 // camera and nothing view-dependent, so it cannot shimmer or swim.
 
+import { SIZE_X, SIZE_Z } from '@/core/grid';
+
 /**
  * The square of map the height picture covers, and its height range (world units): from under the
  * sea to over the roof of the top storey (SIZE_Y × CELL_H = 51.2, a spire 1.55 more).
  */
 export const GROUND_MAP = { x0: -2, z0: -2, size: 52, top: 56, range: 58 } as const;
+/** GROUND_MAP for the map open now (one world): the same margins round a bigger square. */
+export function groundMap(): { x0: number; z0: number; size: number; top: number; range: number } {
+  return { ...GROUND_MAP, size: Math.max(SIZE_X, SIZE_Z) + 4 };
+}
 
 /** Draws geometry from straight above: x and z become the picture's axes, height becomes depth. */
 export const heightVertex = /* glsl */ `
