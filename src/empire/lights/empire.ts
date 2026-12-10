@@ -42,6 +42,7 @@ import {
   PEOPLE_PER_WORKER,
   SPECIAL,
   START_HAPPINESS,
+  TOWN_DAY,
   WRECK_BLOCKS,
 } from './tuning';
 
@@ -81,6 +82,8 @@ export interface LightsState {
   /** Gatherings under way: paid at their last stop, or when `due` (seconds of play) comes. */
   carrying: { id: number; gold: number; at: CellKey; last: number; due: number }[];
   nextGathering: number;
+  /** The mini-games played this town day, for their taper. */
+  jobs: { day: number; goes: Record<string, number> };
 }
 
 export function newState(seed: number, now: number): LightsState {
@@ -107,6 +110,7 @@ export function newState(seed: number, now: number): LightsState {
     ripe: [],
     carrying: [],
     nextGathering: 1,
+    jobs: { day: 0, goes: {} },
   };
 }
 
@@ -146,6 +150,9 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.ripe = Array.isArray(o.ripe) ? o.ripe.filter((e): e is string => typeof e === 'string') : [];
   if (Array.isArray(o.carrying))
     for (const c of o.carrying as Record<string, unknown>[]) if (c && num(c.gold, -1) >= 0) s.carrying.push({ id: num(c.id, 0), gold: num(c.gold, 0), at: num(c.at, 0), last: num(c.last, 0), due: num(c.due, 0) });
+  const jobs = (o.jobs ?? {}) as { day?: unknown; goes?: unknown };
+  s.jobs = { day: num(jobs.day, 0), goes: {} };
+  if (jobs.goes && typeof jobs.goes === 'object') for (const [k, v] of Object.entries(jobs.goes)) if (num(v, -1) >= 0) s.jobs.goes[k] = v as number;
   s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));
   return s;
 }
@@ -577,20 +584,22 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     gather,
     carried,
     jobPaid(job, quality, at) {
-      const q = Math.max(0, Math.min(1, quality));
+      const q = Math.max(0, Math.min(1, Number.isFinite(quality) ? quality : 0));
+      if (job !== 'fishing' && job !== 'felling') return { gold: 0, blocks: 0 };
+      const day = Math.floor(s.played / TOWN_DAY);
+      if (s.jobs.day !== day) s.jobs = { day, goes: {} };
+      const goes = (s.jobs.goes[job] ?? 0) + 1;
+      s.jobs.goes[job] = goes;
+      const taper = goes <= JOB.fullGoes ? 1 : JOB.taper ** (goes - JOB.fullGoes);
       if (job === 'fishing') {
-        const gold = Math.round(JOB.fishGold * (0.5 + q));
-        s.gold += gold;
-        emit('earned', { at, gold });
+        const gold = Math.max(1, Math.round(JOB.fishGold * (0.5 + q) * taper));
+        pay(gold, at);
         emit('changed', null);
         return { gold, blocks: 0 };
       }
-      if (job === 'felling') {
-        const blocks = Math.max(1, Math.round(JOB.fellBlocks * q));
-        addBlocks(blocks, at, 'felling');
-        return { gold: 0, blocks };
-      }
-      return { gold: 0, blocks: 0 };
+      const blocks = Math.max(1, Math.round(JOB.fellBlocks * (0.5 + q) * taper));
+      addBlocks(blocks, at, 'felling');
+      return { gold: 0, blocks };
     },
     setRaided() {
       if (s.raided) return;

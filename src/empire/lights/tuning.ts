@@ -122,11 +122,20 @@ export const FOODS = ['loaves', 'fish', 'apples', 'honey', 'herbs'] as const;
 /** Chapter 1's first night lasts this many seconds of play after the first house stands (design 4). */
 export const FIRST_NIGHT = 45;
 
-/** Mini-games (design 9), before their taper: a good catch is a few seconds of a stall; a felled tree a block or two. */
+/**
+ * Mini-games (design 9). Fishing: a catch of 3 to 9 gold by its quality (a few seconds of a stall: worth it
+ * before the stall, a bonus after). Felling: 1 to 3 blocks by its quality, never none (never stuck, Review
+ * Focus 3). Each pays in full for the first FULL_GOES in a town day, then TAPER as much again each go after,
+ * never under 1.
+ */
 export const JOB = {
   fishGold: 6,
   fellBlocks: 2,
+  fullGoes: 5,
+  taper: 0.6,
 };
+/** A town day, in seconds of play (the tapers start afresh each day). */
+export const TOWN_DAY = 600;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
