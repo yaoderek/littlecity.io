@@ -86,6 +86,11 @@ function storage(): Storage | null {
 
 /** A new island: the newest generator (design section 6), unless the URL asks for the first (tests pin it). */
 function freshIsland(seed: number, pinned?: TerrainGen): GameStart {
+  // One world's debug address holds one big map for the page: a new island is the plain game, opened anew.
+  if (oneWorld) {
+    location.href = location.pathname;
+    throw new Error('one world: leaving for a new island');
+  }
   const gen: TerrainGen = pinned ?? (new URLSearchParams(location.search).get('gen') === '1' ? 1 : NEW_ISLAND_GEN);
   const terrain = generateTerrain(seed, gen);
   return { terrain, world: initialWorld(seed, terrain, gen) };

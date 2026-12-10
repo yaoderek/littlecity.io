@@ -122,6 +122,28 @@ try {
     console.log(`  zoom ${name} (${zoom}): frame median ${med(g).toFixed(1)} ms, worst ${max(g).toFixed(1)} ms; heap ${heap} MB`);
     await page.screenshot({ path: path.join(OUT, `${label}-${name}.png`) });
   }
+  // Panning with the keys (Empire's map controls): D held for two seconds.
+  await page.evaluate(() => window.__lc.view.setCamera({ ...window.__lc.view.getCamera(), zoom: 1.6 }));
+  await page.waitForTimeout(600);
+  const before = await page.evaluate(() => window.__lc.view.getCamera().target);
+  await page.mouse.move(720, 450);
+  await page.keyboard.down('d');
+  await page.waitForTimeout(2000);
+  await page.keyboard.up('d');
+  await page.waitForTimeout(800);
+  const after = await page.evaluate(() => window.__lc.view.getCamera().target);
+  console.log(`  pan (D held 2 s): target moved ${Math.hypot(after[0] - before[0], after[2] - before[2]).toFixed(1)} columns`);
+  await page.screenshot({ path: path.join(OUT, `${label}-panned.png`) });
+  // Fly mode: F, then forward for three seconds.
+  await page.keyboard.press('f');
+  await page.waitForTimeout(1500);
+  await page.keyboard.down('w');
+  const fg = await frames();
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('w');
+  console.log(`  fly (F, W held): frame median ${med(fg).toFixed(1)} ms, worst ${max(fg).toFixed(1)} ms`);
+  await page.screenshot({ path: path.join(OUT, `${label}-fly.png`) });
+  await page.keyboard.press('Escape');
   if (errors.length) console.log(`  page errors (${errors.length}):\n    ` + errors.slice(0, 8).join('\n    ').slice(0, 3000));
   await page.context().close();
 } finally {
