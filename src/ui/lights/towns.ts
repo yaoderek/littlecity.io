@@ -23,6 +23,7 @@
 import type { Vec3 } from '@/core/mat4';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
+import { cardBandIn } from './bounds';
 import type { Deal, Empire, Town, TownState } from './api';
 import { bannerPicture, goodPicture } from './goods';
 import { dealButton, dealLine, goodName, pipsOf, stanceWord, traderWhen } from './words';
@@ -41,12 +42,23 @@ export interface TownsSource {
   sail?(town: Town): void;
   /** The top of her mast where she lies (her card stands beside it), or null. */
   traderTop?(): { x: number; y: number; z: number } | null;
+  /** Where the player's boat lies (columns), or null; and whether the player is at her helm. */
+  boat?(): { x: number; z: number } | null;
+  atHelm?(): boolean;
 }
 
 /** The gift a town's card gives. */
 export const GIFT = 50;
 /** In the town, a tap this near a met town's middle (columns) opens its card. */
 const TAP_COLUMNS = 10;
+
+/** At the helm, her deals are done only with the boat this near her (columns): alongside, as a trader is met. */
+export const ALONGSIDE = 12;
+
+/** At the helm, whether the boat is too far from her to trade (null where either is not known: no rule). */
+export function tooFarToTrade(atHelm: boolean, boat: { x: number; z: number } | null, her: { x: number; z: number } | null): boolean {
+  return atHelm && !!boat && !!her && Math.hypot(boat.x - her.x, boat.z - her.z) > ALONGSIDE;
+}
 
 /** The met town whose middle is within TAP_COLUMNS of a tap in the world at (x, z), or null. */
 export function metTownNear(list: readonly Town[], states: readonly TownState[], x: number, z: number): string | null {
@@ -95,7 +107,8 @@ export function createTownsUi(o: {
   const townOf = (id: string): Town | undefined => o.source.list.find((x) => x.id === id);
   const stateOf = (id: string): TownState | undefined => o.empire().towns().find((s) => s.id === id);
 
-  const root = el('div', { class: 'lc-survivors', attrs: { 'data-ui': 'towns-ui' } });
+  // (Kept on screen at the helm: her card and a town's open there too.)
+  const root = el('div', { class: 'lc-survivors', attrs: { 'data-ui': 'towns-ui', 'data-ui-keep': '' } });
   const title = el('strong', { class: 'lc-town-title' });
   const body = el('div', { class: 'lc-lights-card-body' });
   const card = el('div', { class: 'lc-card lc-welcome lc-lights-card lc-trade-card', attrs: { 'data-ui': 'town-card', role: 'dialog', hidden: '' } }, [
@@ -129,15 +142,22 @@ export function createTownsUi(o: {
     if (d.done) words.append(el('p', { class: 'lc-deal-done', attrs: { 'data-ui': 'deal-done' }, text: d.kind === 'sell-blocks' ? t('Bought') : t('Sold') }));
     else if (waiting) words.append(el('p', { class: 'lc-deal-done', attrs: { 'data-ui': 'deal-waiting' }, text: t('Go fishing while she is here: the catch is hers') }));
     else {
-      const b = el('button', { class: 'lc-text-btn lc-deal-btn', text: dealButton(d), attrs: { type: 'button', 'data-ui': `deal-${i}`, ...(d.kind === 'sell-blocks' && o.empire().gold < d.price ? { 'aria-disabled': 'true' } : {}) } });
+      const far = farNow();
+      const b = el('button', { class: 'lc-text-btn lc-deal-btn', text: dealButton(d), attrs: { type: 'button', 'data-ui': `deal-${i}`, ...((d.kind === 'sell-blocks' && o.empire().gold < d.price) || far ? { 'aria-disabled': 'true' } : {}) } });
       b.addEventListener('click', (ev) => doDeal(i, b, ev));
       words.append(b);
     }
     return el('div', { class: `lc-deal${d.done ? ' lc-deal-is-done' : ''}`, attrs: { 'data-deal': String(i) } }, [words]);
   };
+  /** At the helm with the boat away from her: her deals wait until she is alongside. */
+  const farNow = (): boolean => tooFarToTrade(o.source.atHelm?.() ?? false, o.source.boat?.() ?? null, o.source.traderTop?.() ?? null);
   const doDeal = (i: number, b: HTMLElement, ev: MouseEvent): void => {
     const here = o.empire().traderHere();
     if (!here) return void api.close();
+    if (farNow()) {
+      shake(b);
+      return o.say(t('Sail alongside her to trade'), ev.clientX, ev.clientY);
+    }
     const r = o.source.deal ? o.source.deal(i) : o.empire().deal(here.town, i);
     if (r.ok) {
       if (r.fish) fishing.add(i);
@@ -165,12 +185,12 @@ export function createTownsUi(o: {
     }
     const town = townOf(here.town);
     const s = stateOf(here.town);
-    const k = `t|${ck}|${here.deals.map((d) => d.done).join(',')}|${[...fishing].join(',')}|${here.deals.map((d) => d.kind === 'sell-blocks' && e.gold >= d.price).join(',')}`;
+    const k = `t|${ck}|${here.deals.map((d) => d.done).join(',')}|${[...fishing].join(',')}|${here.deals.map((d) => d.kind === 'sell-blocks' && e.gold >= d.price).join(',')}|${farNow()}`;
     if (k === key) return;
     key = k;
     card.dataset.town = here.town;
     title.replaceChildren(el('span', { class: 'lc-town-flag', html: bannerPicture(o.source.colour(here.town), s?.stance ?? 'neutral') }), el('span', { text: t("{town}'s trader", { town: town?.name ?? '' }) }));
-    body.replaceChildren(...here.deals.map((d, i) => traderRow(d, i)));
+    body.replaceChildren(...here.deals.map((d, i) => traderRow(d, i)), ...(farNow() ? [el('p', { class: 'lc-find-hint', attrs: { 'data-ui': 'trader-far' }, text: t('Sail alongside her to trade') })] : []));
   };
 
   // ── a town's card ────────────────────────────────────────────────────
@@ -246,21 +266,19 @@ export function createTownsUi(o: {
     const town = open === 'trader' ? undefined : townOf(open!);
     // (On the map the town's name is written to the right of its mark: clear of that too.)
     const off = town ? Math.max(onMap ? 96 : 28, onScreen(town.x, town.z, 12).r + 8) : 56;
-    const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
+    const W = root.clientWidth || window.innerWidth;
     const w = card.offsetWidth || 264, h = card.offsetHeight || 160;
     // Beside it on the right, or on its left when the right has no room.
-    // Never over the tray (or where it would be): kept 10 px above its top.
-    const tray = root.parentElement?.querySelector('.lc-tray')?.getBoundingClientRect();
-    const base = root.getBoundingClientRect();
-    const floor = tray && tray.height > 0 ? Math.min(H - 110, tray.top - base.top - 10) : H - 110;
+    // Never over the tray, and at the helm clear of the Leave button and the hint line (./bounds.ts).
+    const { ceiling, floor } = cardBandIn(root);
     let left: number, top: number;
     if (x + off + w <= W - 10 || x - off - w >= 10) {
       left = x + off + w <= W - 10 ? x + off : x - off - w;
-      top = Math.min(Math.max(98, y - h / 2), floor - h);
+      top = Math.min(Math.max(ceiling, y - h / 2), floor - h);
     } else {
       // No room on either side (a phone): under it, or over it when there is no room under.
       left = Math.min(Math.max(10, x - w / 2), W - w - 10);
-      top = y + off + h <= floor ? y + off : Math.max(98, y - off - h);
+      top = y + off + h <= floor ? y + off : Math.max(ceiling, y - off - h);
     }
     card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   };

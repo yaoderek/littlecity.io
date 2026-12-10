@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Deal, Town, TownState } from './api';
 import { bannerPicture, goodPicture, STANCE_CLOTH } from './goods';
-import { metTownNear } from './towns';
+import { ALONGSIDE, metTownNear, tooFarToTrade } from './towns';
 import { dealButton, dealLine, goodName, pipsOf, stanceWord, traderWhen } from './words';
 
 const town = (id: string, x: number, z: number): Town => ({ id, name: id === 'a' ? 'Thornwick' : 'Ashby', x, z, landmass: 1, seed: 7, makes: 'wool', wants: 'fish' });
@@ -59,5 +59,15 @@ describe('what a tap is on', () => {
     expect(metTownNear(list, states, 104, 96)).toBe('a');
     expect(metTownNear(list, states, 150, 100)).toBeNull();
     expect(metTownNear(list, [state('a', false)], 100, 100)).toBeNull();
+  });
+});
+
+describe('her deals at the helm', () => {
+  test('wait until the boat is alongside her; in the town no such rule', () => {
+    const her = { x: 100, z: 100 };
+    expect(tooFarToTrade(true, { x: 100 + ALONGSIDE + 1, z: 100 }, her)).toBe(true);
+    expect(tooFarToTrade(true, { x: 100 + ALONGSIDE - 1, z: 100 }, her)).toBe(false);
+    expect(tooFarToTrade(false, { x: 400, z: 400 }, her)).toBe(false);
+    expect(tooFarToTrade(true, null, her)).toBe(false);
   });
 });

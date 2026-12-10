@@ -39,6 +39,10 @@ import { createWantedWords } from './wanted';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
+import { addTapTargets, hitSphere, type TapTarget } from '@/life/lights/taps';
+
+/** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
+const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H } from '@/core/grid';
 
@@ -147,7 +151,8 @@ export function createLightsUi(o: {
       ? createTownsUi({
           empire,
           source: o.host.towns,
-          worldToScreen: (p) => view.worldToScreen(p),
+          // (Through the helm's eye while it draws: her card and a town's open at the helm too.)
+          worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
           say: o.say,
           short: () => count.bump(false),
           track,
@@ -166,6 +171,29 @@ export function createLightsUi(o: {
   };
   window.addEventListener(MAP_MARK_EVENT, onMark);
   offs.push(() => window.removeEventListener(MAP_MARK_EVENT, onMark));
+  // At the helm (or from the town's view), a click on the trader herself or on a met town opens its card: the
+  // town's tap targets are what a click at the helm reaches (src/life/lights/sea/start.ts helmClick).
+  if (view && towns && o.host.towns) {
+    const src = o.host.towns;
+    offs.push(
+      addTapTargets(view.stage, () => {
+        const out: TapTarget[] = [];
+        const top = empire().traderHere() ? (src.traderTop?.() ?? null) : null;
+        if (top) {
+          // Her mast and her hull (a sphere at each).
+          const hull = { x: top.x, y: top.y - 2.2, z: top.z };
+          out.push({ hit: (o2, d) => hitSphere(o2, d, top, 1.6) ?? hitSphere(o2, d, hull, 1.8), act: () => api.openTrader() });
+        }
+        const states = empire().towns();
+        for (const tw of src.list) {
+          if (!states.find((s) => s.id === tw.id)?.met) continue;
+          const c = { x: tw.x + 0.5, y: 2, z: tw.z + 0.5 };
+          out.push({ hit: (o2, d) => hitSphere(o2, d, c, TOWN_TAP), act: () => void (towns.openTown(tw.id) && (only(asks), asks.close())) });
+        }
+        return out;
+      }),
+    );
+  }
   const mend = view && o.cellAt ? createMendCursor((x, y) => {
     const cell = o.cellAt!(x, y);
     return cell === null ? null : mendQuote(view.stage, cell);
