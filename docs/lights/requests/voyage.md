@@ -1,5 +1,27 @@
 # Voyage (Stage 2) — running note
 
+## Derek's pass (2026-12-09 night): WASD, faster, a swath explored
+
+- `5dfe6a86` **WASD**: W forward (full way in ~1 s), S slows, stops, backs at 30%; A/D steer (30°/s even
+  stopped); let go and she glides to a stop in ~2 s. No sail setting anywhere: the sail fills and furls with her
+  way. Drag still steers; the stick: up forward, down back, sides turn. Space: the bow's view. Hints in nine
+  languages ("W and S: forward and back. A and D: steer.").
+- `94079fe3` **Faster**: 2.6 columns a second, 45°/s under way, 30°/s stopped; the wind never slows her, a
+  following wind +15%; "Sail there" the same, easing off over its last 7 columns; the chase eye follows her turn
+  twice as fast. Cove to beacon steered along the seaway, 8 winds: seed 3 33–36 s, seed 7 29–32 s, seed 11
+  46–50 s; held keys in real time on seed 7: about 30 s. Nothing passed through on any run.
+- `5c6217a0` **Explored for good**: `field.look(x, z, 16)` swept along her way (`sweep`, at most 1.5 apart,
+  every 1.5 columns of way), seen kept in the save. Tests: a straight 60-column run at 5 frame lengths leaves no
+  unseen column within 14; her whole voyage on seed 7 is seen 14 either side.
+- **Dead stretches** (rays from her berth, a minute's sailing, nothing (other land, reef, find) within 16):
+  only straight out from the cove toward the near corner, where the generator keeps the first two bands 48 from
+  the edges and so leaves a ~36-column strip of empty sea. Seed 3: 225° 43 cols (to 55,20), 247° 34, 270° 27;
+  seed 7: 180° 29 (to 14,94), 202° 37, 225° 47 (to 20,56); seed 11: 202° 30, 225° 37, 247° 42, 270° 46,
+  293° 53 (to 81,14). Along the coast and toward the beacon nothing is over 25. Proposal (for whoever owns the
+  generator now): two or three small things in that outer strip, 15–35 from the edge (a reef with a wreck, an
+  islet with a shoal, the bottle), by letting reefs and islets of the landing band keep MARGIN_LAND (12)
+  instead of MARGIN_HOME (48).
+
 ## Art-2 fix pass (2026-12-09, after merging trunk with Round A)
 
 Pictures: `.context/lights-2-voyage/hand-seed7/` (the repair strip `001`–`016`, a first voyage sailed by held keys
