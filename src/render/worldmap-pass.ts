@@ -166,8 +166,8 @@ export interface WorldMapPass {
   dispose(): void;
 }
 
-/** Rows of the map painted a frame: a few milliseconds on a laptop, the whole map in about a third of a second. */
-const ROWS_A_FRAME = 48;
+/** Rows of the map painted a frame: about 2 ms on a laptop, the whole map (1536 rows) in about a second. */
+const ROWS_A_FRAME = 24;
 
 export function createWorldMapPass(shared: MapShared): WorldMapPass {
   let tex: THREE.DataTexture | null = null;

@@ -156,12 +156,16 @@ export function chartPainter(input: WorldMapInput): { readonly out: Uint8Clamped
     return i < 0 ? out : f[i]!;
   };
   const sm = (t: number): number => t * t * (3 - 2 * t);
-  /** A field (per column) between column middles, bilinear (a diagonal coast is a straight line, not a stair). */
+  /** The slope of the last field smoothed (per pixel of the map), across and down. */
+  let gX = 0, gZ = 0;
+  /** A field (per column) between column middles, bilinear (a diagonal coast is a straight line, not a stair); its slope in gX, gZ. */
   const smooth = (f: (x: number, z: number) => number, x: number, z: number): number => {
     const fx = x - 0.5, fz = z - 0.5, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
-    const a00 = f(x0, z0), a10 = f(x0 + 1, z0), a01 = f(x0, z0 + 1), a11 = f(x0 + 1, z0 + 1);
-    const a = a00 + (a10 - a00) * tx, b = a01 + (a11 - a01) * tx;
-    return a + (b - a) * tz;
+    const a = f(x0, z0), b = f(x0 + 1, z0), c = f(x0, z0 + 1), d = f(x0 + 1, z0 + 1);
+    const k = a - b - c + d;
+    gX = (b - a + k * tz) / S;
+    gZ = (c - a + k * tx) / S;
+    return a + (b - a) * tx + (c - a) * tz + k * tx * tz;
   };
   const landF = (x: number, z: number): number => at(land, x, z);
   // (Height over the sea, the sea counted as the shore's level so contours do not crowd the coast.)
@@ -169,7 +173,6 @@ export function chartPainter(input: WorldMapInput): { readonly out: Uint8Clamped
   const coverAt = (x: number, z: number): number => (cover ? at(cover, x, z) : 0);
   const coverF = (k: number) => (x: number, z: number): number => (coverAt(x, z) === k ? 1 : 0);
   const pathF = coverF(COVER.path), fieldF = coverF(COVER.field);
-  const px = 1 / S;
   // What is near each column (its own and the eight round it), so a pixel of open sea or plain grass asks
   // for nothing it cannot have: 1 the coast, 2 a change of height, 4 a roof, 8 a path, 16 a field, 32 a tree.
   const near = new Uint8Array(N);
@@ -193,11 +196,10 @@ export function chartPainter(input: WorldMapInput): { readonly out: Uint8Clamped
       near[x + z * size] = f;
     }
   }
-  /** Distance (in pixels) to the half-way line of a smoothed field, from its value and its slope. */
+  /** Distance (in pixels of the map) to where a smoothed field crosses `level`, from its value and its slope. */
   const iso = (f: (x: number, z: number) => number, x: number, z: number, level: number): number => {
     const v = smooth(f, x, z);
-    const gx = smooth(f, x + px * 0.5, z) - smooth(f, x - px * 0.5, z), gz = smooth(f, x, z + px * 0.5) - smooth(f, x, z - px * 0.5);
-    return Math.abs(v - level) / Math.max(1e-4, Math.hypot(gx, gz));
+    return Math.abs(v - level) / Math.max(1e-4, Math.hypot(gX, gZ));
   };
   let row = 0;
   return {
@@ -223,7 +225,9 @@ export function chartPainter(input: WorldMapInput): { readonly out: Uint8Clamped
             else if (m === ROCK) c = mix(c, C.rock, 0.75);
             // Hills: a soft ink line at each step.
             if (nb & 2 && hs > 1.5) {
-              const d = Math.min(iso(hF, x, z, Math.floor(hs) + 0.5), iso(hF, x, z, Math.floor(hs) - 0.5));
+              // (hs was smoothed just above: its slope is still in gX, gZ.)
+              const fl = Math.floor(hs), g = Math.max(1e-4, Math.hypot(gX, gZ));
+              const d = Math.min(Math.abs(hs - fl - 0.5), Math.abs(hs - fl + 0.5)) / g;
               c = mix(c, C.ink, 0.28 * (1 - sm(Math.min(1, Math.max(0, d - 0.3) / 0.9))));
             }
             // Paths and plazas, fields and gardens.
