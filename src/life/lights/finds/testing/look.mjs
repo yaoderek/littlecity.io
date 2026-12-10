@@ -220,7 +220,7 @@ try {
     }, bottle);
     await play(2000);
     await shot('bottle-1-with-pill');
-    await act((f) => window.__f.boat.at = null, bottle);
+    await act(() => (window.__f.boat.at = null));
   }
 
   const timber = first('timber');

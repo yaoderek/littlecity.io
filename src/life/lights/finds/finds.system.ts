@@ -54,6 +54,7 @@ import { fly, place } from '../../motion/pose';
 import { onTwos, Twos } from '../../motion/twos';
 import { puffOpacity } from '../../wind/smoke.behaviour';
 import { riseTo } from '../gold.system';
+import { empireOf } from '../empire';
 import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { appView, capFor, rough } from '../view';
@@ -373,8 +374,9 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
       h.setMatrix(HIDDEN);
       continue;
     }
-    const tall = 0.95 * fire * (0.9 + 0.2 * rand(drawing, 'beacon-flame'));
-    h.setMatrix(place(p.x, bowl - 0.03, p.z, eye, 0.62 * fire, tall, 0.62 * fire, M));
+    // About 1.6 tall from the bowl: its tongues stand well over the cage's cap.
+    const tall = 1.6 * fire * (0.9 + 0.2 * rand(drawing, 'beacon-flame'));
+    h.setMatrix(place(p.x, bowl - 0.03, p.z, eye, 0.7 * fire, tall, 0.7 * fire, M));
     h.setParams(1);
   }
   const burning = Math.min(1, fire);
@@ -388,8 +390,8 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
         const w = st.signals.wind(p.x, p.z);
         const a = q.age;
         const sz = 0.18 * (1 + 2 * easeOut(a));
-        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, p.y + BEACON.top + 0.3 + 1.6 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
-        q.h.setParams(0.4 * burning * puffOpacity(a), q.turn);
+        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, p.y + BEACON.top + 0.9 + 1.8 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
+        q.h.setParams(0.55 * burning * puffOpacity(a), q.turn);
       }
     }
   } else for (const q of b.puffs) q.h.setMatrix(HIDDEN);
@@ -733,6 +735,8 @@ function clear(st: State): void {
   st.bubbles.clear();
   st.timberWas = null;
   st.keep = new Set();
+  // (Looked at again at once: the ruins are kept from the town's mending without a gap.)
+  st.again = 0;
 }
 
 // ─────────────────────────────────────────────────────────── for others ──
@@ -799,7 +803,9 @@ export default defineSystem<State>({
     const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, host: null, shape: null, drawn: new Map(), again: 0, rows: [], timberWas: null, keep: new Set(), bubbles: new Map(), untap: () => {} };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     // The ruins of the old empire wait for the player: the town's own mending leaves them be.
-    mischiefOf(ctx.stage).keep = (sid) => st.host !== null && st.keep.has(sid);
+    // (Until the finds are given, in an empire every ruin waits: the old empire's must never start mending
+    // before they are known.)
+    mischiefOf(ctx.stage).keep = (sid) => (st.host ? st.keep.has(sid) : empireOf(ctx.stage) !== null);
     states.set(ctx.stage, st);
     return st;
   },
