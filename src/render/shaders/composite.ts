@@ -593,13 +593,15 @@ void main(){
     // A still mottle laid on the world, so the ground is felt sliding under the mist as the view moves.
     // Its finer octave fades out before it is a pixel or two across (it never sparkles far out).
 #ifdef PERSP
-    float cpp = length(fwidth(wp.xz));
+    float cpp = wp.x < -1e4 ? 1e4 : length(fwidth(wp.xz));   // (the sky: no world point, no mottle)
 #else
     float cpp = 1.0 / max(uCss, 1e-3);
 #endif
     float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
     float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
-    mc *= 0.93 + 0.14 * mott + 0.05 * fine;
+    // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
+    float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
+    mc *= 1.0 + (0.14 * (mott - 0.5) + 0.05 * fine) * far_;
     // Seen: the page's tones as graphite on the grey. At night the same relation as by day: outlines and a
     // light tone, no filled dark faces.
     float lum = dot(g, LUM);
