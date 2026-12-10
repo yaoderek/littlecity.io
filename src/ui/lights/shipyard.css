@@ -1,0 +1,21 @@
+/* The shipyard's card and a ship's card (src/ui/lights/shipyard.ts; Stage 4). Owner: Ships.
+   The trader's card's manner and sizes (lights.css, "Stage 3"): only what a ship's row adds. */
+
+.lc-ship-pic { width: 30px; height: 22px; }
+.lc-yard-card .lc-deal-head { flex-wrap: nowrap; }
+.lc-ship-name { font-weight: 700; }
+/* Her price and minutes, at the row's end; it shakes when the gold is short. */
+.lc-ship-price { display: inline-block; margin-left: auto; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.lc-ship-price.lc-shake { animation: lc-shake 0.34s ease-in-out; color: var(--lc-refuse); }
+/* Too big for this slip: greyed, with why. */
+.lc-ship-too-big .lc-deal-pic,
+.lc-ship-too-big .lc-ship-name,
+.lc-ship-too-big .lc-ship-price,
+.lc-ship-too-big .lc-deal-line { opacity: 0.45; }
+.lc-ship-why { font-weight: 600; font-style: italic; opacity: 0.8; }
+.lc-ship-why::before { content: none; }
+/* The ship on the slip: her bar (the trader's draining mark, filling). */
+.lc-ship-bar { margin-top: 4px; }
+.lc-ship-bar > i { width: 0; transition: width 1.2s linear; }
+.lc-ship-trading { font-weight: 700; }
+.lc-ship-towns { flex-direction: column; }
