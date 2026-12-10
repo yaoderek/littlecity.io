@@ -3,6 +3,7 @@ import { MAT, type Terrain } from '@/core/world';
 import { catchQuality, chances, type Waters } from './catch';
 import { shoreRock } from './rocks';
 import { standInEmpire } from './standin';
+import type { JobsEmpire } from './types';
 import { generateEmpireWorld } from '@/world/big/empire-world';
 
 /** A 32-square map: land west of x = 16, sea east of it; a rock column on the shore at z = 10. */
@@ -61,5 +62,19 @@ describe('fishing\'s pay', () => {
     expect(weight({ ...w, season: 'winter' }, 'mackerel')).toBe(0);
     expect(weight({ ...w, part: 'dusk', rain: 0.8 }, 'bass')).toBeGreaterThan(weight({ ...w, part: 'dusk' }, 'bass'));
     expect(Object.keys(w).sort()).toEqual(['atSea', 'part', 'rain', 'season']);
+  });
+});
+
+describe('the Rules owner\'s Empire', () => {
+  it('is what the jobs pay through: fishing gold, felling blocks, a clean fell more', async () => {
+    const { createEmpire } = await import('../lights-api');
+    const e: JobsEmpire = createEmpire(7, null, 0);
+    const fish = e.jobPaid('fishing', catchQuality(28), 1);
+    expect(fish.gold).toBeGreaterThan(0);
+    expect(fish.blocks).toBe(0);
+    const clean = e.jobPaid('felling', 1, 2);
+    const ragged = createEmpire(7, null, 0).jobPaid('felling', 0.2, 2);
+    expect(clean.blocks).toBeGreaterThan(ragged.blocks);
+    expect(clean.gold).toBe(0);
   });
 });
