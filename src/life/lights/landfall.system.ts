@@ -17,12 +17,13 @@
 // A saved empire opened in chapter 2 or later has the wreck and the fire only (no pile, no settlers).
 // Caps: settlers 5 (3 at the rough levels); at the rough levels no firelight and no smoke.
 
-import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { PoseName } from '@/parts/people/pose';
 import { restingMesh } from '@/parts/people/loads';
-import { hearthMesh, wreckMesh } from '@/parts/lights/landfall';
+import { debrisMesh, dragMesh, hearthMesh, wreckMesh } from '@/parts/lights/landfall';
+import { layBeach as lay, PILE, type Beach } from './beach';
 import type { DressingPlan, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { firelightMesh, flameMesh } from '../mischief/meshes';
@@ -35,64 +36,13 @@ import { groundY, isLand, Paths, type P2 } from './paths';
 import { appView, capFor, rough } from './view';
 import { Walker, type Pt } from './walker';
 
-/** The things on the beach: timbers and crates, the wreck's 8 blocks. */
-export const PILE = 8;
-const PILE_LOADS: readonly Load[] = ['plank', 'crate', 'plank', 'plank', 'crate', 'plank', 'crate', 'plank'];
+export { PILE, type Beach } from './beach';
 
-/** Where everything of the landing lies: worked out once from the shape and the landing. */
-export interface Beach {
-  fire: Pt;
-  /** The wreck's middle (its waterline), its heading (bow up the beach), how it lists. */
-  wreck: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
-  /** Where a settler stands to take something off the wreck. */
-  side: Pt;
-  pile: { at: Pt; yaw: number; load: Load }[];
-  /** Where the settlers stand about by the wreck. */
-  stand: Pt[];
-}
-
-/** The beach's layout for a landing (pure): the wreck where the cove meets the land, bow toward the fire. */
+/** The beach's layout for a landing (pure; src/life/lights/beach.ts): the wreck on the sand, its things strewn to the fire. */
+// From the terrain alone, so it lies in the same place every time the empire is opened, whatever has been
+// built or felled since (and the shell frames the opening on the same place).
 export function layBeach(shape: ShapePlan, landing: Landing, seed: number): Beach {
-  const fx = landing.fire.x + 0.5, fz = landing.fire.z + 0.5;
-  let cx = landing.cove.x + 0.5, cz = landing.cove.z + 0.5;
-  let dx = fx - cx, dz = fz - cz;
-  const len = Math.hypot(dx, dz) || 1;
-  dx /= len;
-  dz /= len;
-  // From the cove toward the fire until the land begins: the shore.
-  let s = 0;
-  while (s < len && !isLand(shape, cx + dx * s, cz + dz * s)) s += 0.25;
-  cx += dx * s;
-  cz += dz * s;
-  const yaw = Math.atan2(dx, dz);
-  // Across the beach (to the right of the bow).
-  const rx = dz, rz = -dx;
-  const at = (along: number, across: number): Pt => {
-    const x = cx + dx * along + rx * across, z = cz + dz * along + rz * across;
-    return { x, y: groundY(shape, x, z) + 0.02, z };
-  };
-  const wreck = { x: cx + dx * 0.25, y: SEA_Y + 0.16, z: cz + dz * 0.25, yaw, pitch: 0.05, roll: 0.22 };
-  // The pile: on the same ground as the shore, beside the wreck, nearest first, never two in one place.
-  const shoreY = groundY(shape, cx + dx * 0.3, cz + dz * 0.3);
-  const spots: { p: Pt; d: number }[] = [];
-  for (let along = -0.4; along <= 2.6; along += 0.38) {
-    for (const side of [1, -1]) {
-      for (let across = 1.1; across <= 2.6; across += 0.42) {
-        const p = at(along, side * across);
-        if (Math.abs(groundY(shape, p.x, p.z) - shoreY) > 0.01 || !isLand(shape, p.x, p.z)) continue;
-        spots.push({ p, d: Math.hypot(along - 0.6, across - 1.2) + (side < 0 ? 0.3 : 0) + rand(seed, 'spot', along, across) * 0.2 });
-      }
-    }
-  }
-  spots.sort((a, b) => a.d - b.d);
-  const pile: Beach['pile'] = [];
-  for (let i = 0; i < PILE; i++) {
-    const p = spots[i]?.p ?? at(1.0 + (i % 4) * 0.42, 1.15 + Math.floor(i / 4) * 0.5);
-    pile.push({ at: p, yaw: yaw + (rand(seed, 'pile-yaw', i) - 0.5) * 0.9, load: PILE_LOADS[i]! });
-  }
-  const stand: Pt[] = [];
-  for (let i = 0; i < 5; i++) stand.push(at(1.5 + (i % 2) * 0.5, -1.2 + i * 0.55));
-  return { fire: { x: fx, y: groundY(shape, fx, fz), z: fz }, wreck, side: at(0.9, -0.9), pile, stand };
+  return lay(shape.terrain, landing, seed);
 }
 
 /** A landing worked out from the town when the shell has not given one: a fire amid the land nearest the woods, the cove its nearest water. */
@@ -166,6 +116,8 @@ interface State {
   /** Cells where blocks landed lately: where timbers are carried to. */
   landed: CellKey[];
   wreck: InstanceHandle | null;
+  /** The wreck's odds and ends and the drag marks up the sand. */
+  strewn: InstanceHandle[];
   hearth: InstanceHandle | null;
   flames: InstanceHandle[];
   glow: InstanceHandle | null;
@@ -220,6 +172,11 @@ function setUp(st: State, e: TownEmpire): void {
   st.wreck = st.stage.spawnMesh(wreckMesh(), HIDDEN);
   const w = st.beach.wreck;
   st.wreck.setMatrix(fly(w.x, w.y, w.z, w.yaw, w.pitch, w.roll, 1, M));
+  for (const d of st.beach.strewn) st.strewn.push(st.stage.spawnMesh(debrisMesh(d.kind), place(d.at.x, d.at.y, d.at.z, d.yaw, 1, 1, 1, M)));
+  for (const d of st.beach.drag) {
+    const len = Math.hypot(d.to.x - d.from.x, d.to.z - d.from.z);
+    st.strewn.push(st.stage.spawnMesh(dragMesh(), place(d.from.x, Math.max(d.from.y, d.to.y) - 0.012, d.from.z, Math.atan2(d.to.x - d.from.x, d.to.z - d.from.z), 1, 1, len, M)));
+  }
   st.hearth = st.stage.spawnMesh(hearthMesh(), place(st.beach.fire.x, st.beach.fire.y, st.beach.fire.z, 0.3, 1.4, 1.4, 1.4, M));
   // Past chapter 1 the landing is long settled: the fire is lit and nobody stands on the beach.
   if (e.chapter >= 2) {
@@ -450,6 +407,8 @@ function clear(st: State): void {
   st.glow = null;
   st.wreck?.release();
   st.wreck = null;
+  for (const h of st.strewn) h.release();
+  st.strewn = [];
   st.hearth?.release();
   st.hearth = null;
   st.beach = null;
@@ -478,7 +437,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, smoke: 0, off: () => {}, opened: 0, rock: null };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, smoke: 0, off: () => {}, opened: 0, rock: null };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();

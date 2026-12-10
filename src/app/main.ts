@@ -52,8 +52,9 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
-import { bootLights, runLights, skyFor, startLightsJobs, type LightsRun, type SkyAsk } from './lights';
+import { bootLights, runLights, skyFor, startLightsJobs, type LightsBoot, type LightsRun, type SkyAsk } from './lights';
 import { townPlays } from '@/ui/lights/town';
+import { layBeach, openingFocus } from '@/life/lights/beach';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
@@ -488,12 +489,23 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 const opening = view.getCamera();
+/** Empire: where the wreck, its cargo and the fire lie (src/life/lights/beach.ts, as the town lays them). */
+let landfallAt: { x: number; z: number } | null = null;
+function landfallFocus(boot: LightsBoot): { x: number; z: number } {
+  landfallAt ??= openingFocus(layBeach(boot.terrain, boot.plan.landing, boot.world.seed));
+  return landfallAt;
+}
 /** The whole-island view a new island opens on (Escape with nothing open glides back to it). */
 function homeCamera(): CameraPose {
   // One world: the whole-island view over the first landmass (its 48 square, as an island opens).
   const land = oneWorld?.lands[0];
   const fire = lightsBoot?.plan.landing.fire;
-  const c = fire
+  // Empire: in chapter 1 the opening is close in on the wreck, its strewn cargo and the fire's place, so all
+  // of it is well across the screen (art-1 fix 1); later, the island's view over the fire.
+  const landfall = lightsBoot && (lightsRun ? lightsRun.empire.chapter <= 1 : lightsBoot.fresh) ? landfallFocus(lightsBoot) : null;
+  const c = landfall
+    ? { ...opening, zoom: 2.7, target: [landfall.x, 1, landfall.z] as [number, number, number] }
+    : fire
     ? { ...opening, zoom: 1.8, target: [fire.x + 0.5, 1, fire.z + 0.5] as [number, number, number] }
     : land
       ? { ...opening, zoom: 1.6, target: [land.x0 + 24, 1, land.z0 + 24] as [number, number, number] }

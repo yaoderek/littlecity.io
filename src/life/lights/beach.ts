@@ -1,0 +1,382 @@
+// Where the landing's things lie (design 4, chapter 1; art-1 fix 1). Owner: Town. Pure.
+//
+//   the wreck    a hull about three columns long lying heeled on the lowest land beside the water near
+//                the fire: chosen from the terrain alone (the same place every time the empire opens),
+//                never on a bank's step, never cut by a cliff, sand preferred, its stern to the water
+//   the strewn   the 8 blocks (timbers and crates) and the wreck's odds and ends (oars, a barrel, broken
+//                planks) lying between the hull and the fire over four or five columns; drag marks
+//                up the sand from the hull
+//   the settlers standing on the hull's landward side
+//
+// Read by the town (landfall.system.ts) and by the shell for the opening view (src/app/main.ts), so both
+// agree on where the wreck is. `ground` is the terrain (heights by columnIndex, materials).
+
+import { CELL_H, columnIndex, inColumnBounds } from "@/core/grid";
+import { rand } from "@/core/rand";
+import { MAT } from "@/core/world";
+import type { Load } from "../people/errand";
+
+export interface P2 {
+  x: number;
+  z: number;
+}
+export interface Pt extends P2 {
+  y: number;
+}
+
+export interface Ground {
+  readonly height: ArrayLike<number>;
+  readonly material: ArrayLike<number>;
+}
+
+/** The wreck's odds and ends that are not blocks (drawn by src/parts/lights/landfall.ts debrisMesh). */
+export type Debris = "oar" | "barrel" | "planks" | "rope";
+
+export interface Beach {
+  fire: Pt;
+  /** The wreck's middle (on the sand), its heading (bow), how it lies. */
+  wreck: {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    pitch: number;
+    roll: number;
+  };
+  /** Where a settler stands to take something off the wreck. */
+  side: Pt;
+  pile: { at: Pt; yaw: number; load: Load }[];
+  /** Odds and ends from the wreck, strewn toward the fire. */
+  strewn: { at: Pt; yaw: number; kind: Debris }[];
+  /** Drag marks up the sand: from, to (the hull's landward side toward the fire). */
+  drag: { from: Pt; to: Pt }[];
+  /** Where the settlers stand about by the wreck. */
+  stand: Pt[];
+}
+
+/** The things on the beach: timbers and crates, the wreck's 8 blocks. */
+export const PILE = 8;
+const PILE_LOADS: readonly Load[] = [
+  "plank",
+  "crate",
+  "plank",
+  "plank",
+  "crate",
+  "plank",
+  "crate",
+  "plank",
+];
+const STREWN: readonly Debris[] = [
+  "oar",
+  "barrel",
+  "planks",
+  "oar",
+  "rope",
+  "planks",
+];
+/** The hull's half length and half beam (world units; src/parts/lights/landfall.ts WRECK_SCALE). */
+export const HULL_HALF = 1.6;
+const HULL_BEAM = 0.62;
+/** The wreck's ends lie this near the fire at most: inside its light with a margin. */
+const LIT = 7.8;
+/** How far the wreck lies over (radians). */
+export const WRECK_ROLL = 0.45;
+
+const heightAt = (g: Ground, x: number, z: number): number => {
+  const cx = Math.floor(x),
+    cz = Math.floor(z);
+  return inColumnBounds(cx, cz) ? (g.height[columnIndex(cx, cz)] ?? 0) : -1;
+};
+const groundY = (g: Ground, x: number, z: number): number =>
+  Math.max(0, heightAt(g, x, z)) * CELL_H;
+
+/** A hull's place scored: lower is better; null where it cannot lie. `wade`: water may lie between it and the fire. */
+function score(
+  g: Ground,
+  blocked: (x: number, z: number) => boolean,
+  cx: number,
+  cz: number,
+  yaw: number,
+  fire: P2,
+  cove: P2,
+  wade: boolean,
+): number | null {
+  const dx = Math.sin(yaw),
+    dz = Math.cos(yaw);
+  const rx = dz,
+    rz = -dx;
+  let sand = 0,
+    n = 0;
+  // The hull's bed: all on the lowest land (height 1), nothing standing there.
+  for (let a = -HULL_HALF + 0.2; a <= HULL_HALF - 0.2 + 1e-6; a += 0.35) {
+    for (let c = -HULL_BEAM + 0.15; c <= HULL_BEAM - 0.15 + 1e-6; c += 0.31) {
+      const x = cx + dx * a + rx * c,
+        z = cz + dz * a + rz * c;
+      if (heightAt(g, x, z) !== 1 || blocked(Math.floor(x), Math.floor(z)))
+        return null;
+      if (g.material[columnIndex(Math.floor(x), Math.floor(z))] === MAT.sand)
+        sand++;
+      n++;
+    }
+  }
+  // Never against a bank or a cliff: nothing higher within half a column of the hull, and a bank a column
+  // off costs.
+  let bank = 0,
+    water = 0,
+    sternWater = 0,
+    bowWater = 0;
+  for (let a = -HULL_HALF - 1.2; a <= HULL_HALF + 1.2 + 1e-6; a += 0.4) {
+    for (let c = -HULL_BEAM - 1.2; c <= HULL_BEAM + 1.2 + 1e-6; c += 0.4) {
+      const x = cx + dx * a + rx * c,
+        z = cz + dz * a + rz * c;
+      const h = heightAt(g, x, z);
+      const near =
+        Math.abs(a) <= HULL_HALF + 0.5 && Math.abs(c) <= HULL_BEAM + 0.5;
+      if (h >= 2 && near) return null;
+      if (h >= 2) bank++;
+      if (h === 0) {
+        water++;
+        if (a < -0.5) sternWater++;
+        if (a > 0.5) bowWater++;
+      }
+    }
+  }
+  // Run aground: the water must be right there.
+  if (water === 0) return null;
+  const d = Math.hypot(cx - fire.x, cz - fire.z);
+  if (d < 3.2) return null;
+  // Well inside the fire's light (it reaches FIRE_REACH, 10 columns): both ends clear of the mist's edge.
+  for (const a of [-HULL_HALF, HULL_HALF])
+    if (Math.hypot(cx + dx * a - fire.x, cz + dz * a - fire.z) > LIT)
+      return null;
+  // The cargo is carried up to the fire: no water between the hull and the fire.
+  let across = 0,
+    steps = 0,
+    was = 1;
+  for (let k = 1; k < 12; k++) {
+    const t = k / 12;
+    const h = heightAt(g, cx + (fire.x - cx) * t, cz + (fire.z - cz) * t);
+    if (h === 0) across++;
+    else if (h !== was) steps++;
+    if (h > 0) was = h;
+  }
+  if (across > 0 && !wade) return null;
+  return (
+    -2.5 * (sand / n) +
+    0.25 * bank +
+    0.45 * Math.abs(d - 5) +
+    0.08 * Math.hypot(cx - cove.x, cz - cove.z) +
+    (bowWater > sternWater ? 1.2 : 0) +
+    2 * across +
+    0.8 * steps
+  );
+}
+
+/** Where the wreck lies (its middle and heading), or null where no shore near the fire will take it. */
+export function wreckSpot(
+  g: Ground,
+  landing: { fire: P2; cove: P2 },
+  blocked: (x: number, z: number) => boolean = () => false,
+): { x: number; z: number; yaw: number } | null {
+  const fire = { x: landing.fire.x + 0.5, z: landing.fire.z + 0.5 };
+  const cove = { x: landing.cove.x + 0.5, z: landing.cove.z + 0.5 };
+  let best: { x: number; z: number; yaw: number } | null = null,
+    bs = Infinity;
+  const R = 12;
+  // On the fire's side of any water first; across a stream only where no shore on this side will do.
+  for (const wade of [false, true]) {
+    if (best) break;
+    for (let z = Math.floor(fire.z) - R; z <= fire.z + R; z++) {
+      for (let x = Math.floor(fire.x) - R; x <= fire.x + R; x++) {
+        if (heightAt(g, x, z) !== 1) continue;
+        for (const [ox, oz] of [
+          [0.5, 0.5],
+          [0, 0.5],
+          [0.5, 0],
+        ] as const) {
+          for (let k = 0; k < 16; k++) {
+            const yaw = (k / 16) * Math.PI * 2;
+            const s = score(g, blocked, x + ox, z + oz, yaw, fire, cove, wade);
+            if (s !== null && s < bs) {
+              bs = s;
+              best = { x: x + ox, z: z + oz, yaw };
+            }
+          }
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/** The beach's layout for a landing (pure): the wreck on the sand near the fire, its things strewn up to the fire. */
+export function layBeach(
+  g: Ground,
+  landing: { fire: P2; cove: P2 },
+  seed: number,
+  blocked: (x: number, z: number) => boolean = () => false,
+): Beach {
+  const fx = landing.fire.x + 0.5,
+    fz = landing.fire.z + 0.5;
+  const fire = { x: fx, y: groundY(g, fx, fz), z: fz };
+  const land = (x: number, z: number): boolean => heightAt(g, x, z) > 0;
+  let spot = wreckSpot(g, landing, blocked);
+  if (!spot) {
+    // No shore will take a hull (a test's flat island): where the cove meets the land, bow to the fire.
+    let cx = landing.cove.x + 0.5,
+      cz = landing.cove.z + 0.5;
+    let dx = fx - cx,
+      dz = fz - cz;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    let s = 0;
+    while (s < len && !land(cx + dx * s, cz + dz * s)) s += 0.25;
+    cx += dx * (s + 1.2);
+    cz += dz * (s + 1.2);
+    spot = { x: cx, z: cz, yaw: Math.atan2(dx, dz) };
+  }
+  const yaw = spot.yaw;
+  const dx = Math.sin(yaw),
+    dz = Math.cos(yaw);
+  // The hull's landward side: the one toward the fire.
+  let rx = dz,
+    rz = -dx;
+  /** The landward side is the hull's own -X (its frame: bow +Z, +X to (cos yaw, -sin yaw)). */
+  const flipped = (fx - spot.x) * rx + (fz - spot.z) * rz < 0;
+  if (flipped) {
+    rx = -rx;
+    rz = -rz;
+  }
+  const at = (x: number, z: number): Pt => ({
+    x,
+    y: groundY(g, x, z) + 0.02,
+    z,
+  });
+  const by = (along: number, across: number): Pt =>
+    at(spot.x + dx * along + rx * across, spot.z + dz * along + rz * across);
+  // Heeled over, its deck turned up the beach to the land (and so to whoever looks from there), the keel
+  // bedded in the sand.
+  const roll = WRECK_ROLL * (flipped ? 1 : -1);
+  const wreck = {
+    x: spot.x,
+    y: groundY(g, spot.x, spot.z) + 0.1,
+    z: spot.z,
+    yaw,
+    pitch: 0.06,
+    roll,
+  };
+  // From the hull's landward side up to the fire: the line the things lie along.
+  const from = by(0.3, HULL_BEAM + 0.5);
+  const tx = fx - from.x,
+    tz = fz - from.z;
+  const tl = Math.hypot(tx, tz) || 1;
+  const ux = tx / tl,
+    uz = tz / tl;
+  // Up to the fire, or to the water's edge where the fire is across a stream (things are not strewn in it).
+  let reach = Math.max(0.6, tl - 1.3);
+  for (let t = 0; t < reach; t += 0.2) {
+    if (!land(from.x + ux * t, from.z + uz * t)) {
+      reach = Math.max(1.2, t - 0.5);
+      break;
+    }
+  }
+  /** Firm land under it and a little round it (never on the shore's last edge, where the water is drawn). */
+  const firm = (x: number, z: number): boolean => land(x, z) && land(x + 0.3, z) && land(x - 0.3, z) && land(x, z + 0.3) && land(x, z - 0.3);
+  const free = (p: P2, taken: P2[], gap: number): boolean =>
+    firm(p.x, p.z) &&
+    !blocked(Math.floor(p.x), Math.floor(p.z)) &&
+    Math.hypot(p.x - fx, p.z - fz) > 1.0 &&
+    taken.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > gap) &&
+    // Not on the hull.
+    !(
+      Math.abs((p.x - spot.x) * dx + (p.z - spot.z) * dz) < HULL_HALF + 0.2 &&
+      Math.abs((p.x - spot.x) * rx + (p.z - spot.z) * rz) < HULL_BEAM + 0.25
+    );
+  const taken: P2[] = [];
+  const along = (i: number, n: number, key: string): Pt => {
+    // Nearer the wreck more lie close together; they thin out toward the fire.
+    const t = Math.pow((i + 0.5) / n, 1.25) * reach;
+    // Short of room toward the fire, they spread wider along the beach.
+    const wide = reach < 2.5 ? 3.2 : 1.4;
+    for (let tries = 0; tries < 16; tries++) {
+      const side = (rand(seed, key, i, tries) - 0.5) * (wide + tries * 0.25);
+      const p = at(from.x + ux * t - uz * side, from.z + uz * t + ux * side);
+      if (free(p, taken, 0.42)) return p;
+    }
+    // Nowhere free on that stretch: on the land nearest the wreck's side.
+    for (let r = 0.6; r < 4; r += 0.3) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const p = at(from.x + Math.cos(a) * r, from.z + Math.sin(a) * r);
+        if (free(p, taken, 0.42)) return p;
+      }
+    }
+    return at(from.x, from.z);
+  };
+  const pile: Beach["pile"] = [];
+  for (let i = 0; i < PILE; i++) {
+    const p = along(i, PILE, "pile");
+    taken.push(p);
+    pile.push({
+      at: p,
+      yaw: Math.atan2(ux, uz) + (rand(seed, "pile-yaw", i) - 0.5) * 1.6,
+      load: PILE_LOADS[i]!,
+    });
+  }
+  const strewn: Beach["strewn"] = [];
+  for (let i = 0; i < STREWN.length; i++) {
+    const p = along(i + 0.5, STREWN.length + 1, "strewn");
+    taken.push(p);
+    strewn.push({
+      at: p,
+      yaw: Math.atan2(ux, uz) + (rand(seed, "strewn-yaw", i) - 0.5) * 2.4,
+      kind: STREWN[i]!,
+    });
+  }
+  // Two drag marks up from the hull's side, where the cargo was hauled out.
+  const drag: Beach["drag"] = [];
+  for (const off of [-0.45, 0.35]) {
+    const a = by(off, HULL_BEAM + 0.15);
+    const len = Math.min(2.4, reach * 0.8);
+    const b = at(
+      a.x + ux * len - uz * off * 0.3,
+      a.z + uz * len + ux * off * 0.3,
+    );
+    if (firm(b.x, b.z) && firm(a.x, a.z)) drag.push({ from: a, to: b });
+  }
+  // The settlers on the landward side, along the hull, looking at it.
+  const stand: Pt[] = [];
+  for (let i = 0; i < 5; i++) {
+    const p = by(-1.1 + i * 0.55, HULL_BEAM + 0.65 + (i % 2) * 0.35);
+    stand.push(land(p.x, p.z) ? p : by(-1.1 + i * 0.55, HULL_BEAM + 1.2));
+  }
+  return {
+    fire,
+    wreck,
+    side: by(0.2, HULL_BEAM + 0.35),
+    pile,
+    strewn,
+    drag,
+    stand,
+  };
+}
+
+/** What the opening view looks at: the wreck, its strewn things and the fire, framed together. */
+export function openingFocus(b: Beach): {
+  x: number;
+  z: number;
+  across: number;
+} {
+  const xs = [b.wreck.x, b.fire.x, ...b.pile.map((p) => p.at.x)],
+    zs = [b.wreck.z, b.fire.z, ...b.pile.map((p) => p.at.z)];
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    z0 = Math.min(...zs),
+    z1 = Math.max(...zs);
+  return {
+    x: (x0 + x1) / 2,
+    z: (z0 + z1) / 2,
+    across: Math.hypot(x1 - x0, z1 - z0),
+  };
+}

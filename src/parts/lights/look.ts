@@ -14,6 +14,8 @@ export const LIGHTS_LOOK = {
   hull: '#8a6a4a',
   hullDark: '#5e4632',
   sail: '#e9e0cc',
+  /** Drag marks hauled up the sand from the wreck. */
+  drag: '#d9c58f',
   /** The bundles the settlers carry, and the fire's stones. */
   bundle: '#c9b48a',
   stone: '#9c958a',
