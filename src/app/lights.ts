@@ -146,6 +146,8 @@ export interface LightsRun {
   readonly lights: readonly Light[];
   /** The world or its plans changed: light it again, show the Empire, and save soon. */
   update(world: World, shape: ShapePlan): void;
+  /** Shore (Round A): the landing's fire was built up: its new great light takes the old one's place. */
+  fireFed(light: Light): void;
   /** The town's dressing arrived: the Empire sees it (what has been made, the almanac's buildings). */
   dressed(world: World, shape: ShapePlan, dressing: DressingPlan): void;
   /** Once a frame: the Empire's clock. `real`: seconds since the last frame (the seconds played). */
@@ -159,12 +161,18 @@ export interface LightsRun {
 /** Lights the empire, gates the player's edits by the light, and keeps it saved. */
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
-  const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
+  const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
+  // ── Shore (Round A, Build up the fire): the fire's reach is the rules' (its level is saved with them). ──
+  const fireReach = (): number => {
+    const r = (empire as Partial<Pick<Empire, 'fire'>>).fire?.reach;
+    return typeof r === 'number' && r > 0 ? r : FIRE_REACH;
+  };
+  const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: fireReach() }];
+  // ── end Shore ──
   let lights = lightsOf(world, shape, great);
   const field = maskOf(boot.plan.size, lights, boot.seen);
   setBuildGate((e) => mayBuild(field, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
-  const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
   let dressing: DressingPlan | null = null;
   /**
    * The rules never stop the game: a fault inside them is reported once (the console) and that call is
@@ -186,6 +194,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   let lastWrite = now();
   empire.on('changed', () => (changedSince = true));
   let current = world;
+  let currentShape = shape;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let takenOver = false;
   const tab = String(hash(now() | 0, 'tab', Math.floor(now() * 1000) % 1e9) >>> 0);
@@ -223,13 +232,27 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     empire,
     update(w, s) {
       current = w;
+      currentShape = s;
       lights = lightsOf(w, s, great);
       field.setLights(lights);
       guarded('look after an edit', () => empire.see(w, s, dressing, field));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
+    fireFed(light) {
+      // ── Shore (Round A): the fire's light, kept at the landing's own place under its own id. ──
+      const i = great.findIndex((l) => l.id === 'fire');
+      const next: Light = { ...light, id: 'fire', x: fire.x, z: fire.z, great: true };
+      if (i >= 0) great[i] = next;
+      else great.unshift(next);
+      lights = lightsOf(current, currentShape, great);
+      field.setLights(lights);
+      guarded('look after the fire', () => empire.see(current, currentShape, dressing, field));
+      if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
+      // ── end Shore ──
+    },
     dressed(w, s, d) {
       dressing = d;
+      currentShape = s;
       guarded('look at the dressing', () => empire.see(w, s, d, field));
     },
     frame(real) {

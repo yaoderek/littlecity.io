@@ -22,6 +22,9 @@ import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { createLightsTray, type LightsTray } from './tray';
+import { createFirePill, type FirePill } from './fire';
+import type { Light } from '@/empire/light';
+import type { FireEmpire } from '@/life/lights/shore/fire';
 import { goldText } from './words';
 
 export interface LightsHost {
@@ -31,6 +34,8 @@ export interface LightsHost {
   readonly opening: boolean;
   /** Chapter 3's finds (./finds.ts): the world's list, the mist, the boat. Absent: none drawn. */
   readonly finds?: FindsSource;
+  /** Round A (Shore): the landing's fire was built up: its new great light, for the shell's light field. */
+  fireFed?(light: Light): void;
 }
 
 /** The goal line peeks out under the count this long when the goal moves on, ms (the card never opens by itself). */
@@ -80,11 +85,29 @@ export function createLightsUi(o: {
 
   const finds: FindsUi | null = view && o.host.finds ? createFindsUi({ stage: view.stage, empire, source: o.host.finds, worldToScreen: (p) => view.worldToScreen(p), say: o.say }) : null;
 
+  // Round A (Shore): the landing's fire, tapped: one small pill on it (./fire.ts).
+  const fire: FirePill | null = view
+    ? createFirePill({
+        stage: view.stage,
+        empire: () => empire() as unknown as FireEmpire,
+        worldToScreen: (p) => view.worldToScreen(p),
+        fed: (light) => o.host.fireFed?.(light),
+        short: (x, y) => {
+          count.bump(false);
+          o.say(t('Not enough gold'), x, y);
+          track('empire_refused', { why: 'fire' });
+        },
+        burnt: () => (dirty = true),
+        track,
+      })
+    : null;
+
   const gold = createGoldCard(empire);
   const asks = createAsks(empire);
   const only = (c: Card): void => {
     for (const other of [gold, asks]) if (other !== c) other.close();
     finds?.close();
+    fire?.close();
     lightsTray.close();
     tray?.closePopups();
   };
@@ -158,6 +181,7 @@ export function createLightsUi(o: {
       r.append(count.el, gold.el, asks.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
+      if (fire) r.append(fire.el);
       lightsTray.attach(t0.el);
       fitTray();
       t0.refresh();
@@ -201,7 +225,8 @@ export function createLightsUi(o: {
       const a = gold.close();
       const b = asks.close();
       const c = finds?.close() ?? false;
-      return lightsTray.close() || a || b || c;
+      const f = fire?.close() ?? false;
+      return lightsTray.close() || a || b || c || f;
     },
     changed() {
       dirty = true;
@@ -219,8 +244,12 @@ export function createLightsUi(o: {
         mapped = map;
         count.mapped(map);
         root?.classList.toggle('lc-lights-map', map);
-        if (map) lightsTray.close();
+        if (map) {
+          lightsTray.close();
+          fire?.close();
+        }
       }
+      fire?.frame();
       finds?.frame(map);
       if (lightsTray.specialsChanged()) {
         fitTray();
@@ -244,6 +273,7 @@ export function createLightsUi(o: {
       flyTargets(null, null);
       names?.dispose();
       finds?.dispose();
+      fire?.dispose();
       lightsTray.close();
       root?.classList.remove('lc-lights', 'lc-lights-map');
       for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();

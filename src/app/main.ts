@@ -58,6 +58,7 @@ import type { FindsSource } from '@/ui/lights/finds';
 import { findsFromPlan } from '@/life/lights/finds/finds';
 import { layBeach, openingFocus } from '@/life/lights/beach';
 import { NIGHTFALL } from '@/life/lights/landfall.system';
+import type { Light } from '@/empire/light';
 import { DUSK_PEAK } from '@/render/grade';
 import { shoreRock } from '@/empire/jobs/rocks';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
@@ -568,7 +569,8 @@ if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lights
 ui = createInterface({
   view,
   game,
-  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun) } } : {}),
+  // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
+  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,

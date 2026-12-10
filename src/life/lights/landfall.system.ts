@@ -22,7 +22,8 @@ import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { PoseName } from '@/parts/people/pose';
 import { restingMesh } from '@/parts/people/loads';
-import { debrisMesh, dragMesh, hearthMesh, smokePuffMesh, wreckMesh } from '@/parts/lights/landfall';
+import { debrisMesh, dragMesh, smokePuffMesh, wreckMesh } from '@/parts/lights/landfall';
+import { fireMesh, fireStage } from '@/parts/lights/fire';
 import { layBeach as lay, PILE, type Beach } from './beach';
 import type { DressingPlan, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
@@ -36,6 +37,8 @@ import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type Landing, type TownEmpire } from './empire';
 import { groundY, isLand, Paths, type P2 } from './paths';
 import { setRockFisher } from './shore/fisher';
+import { fireTapped, flameStrength, setFirePoint, type FireEmpire } from './shore/fire';
+import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { appView, capFor, inJob, rough } from './view';
 import { Walker, type Pt } from './walker';
 
@@ -132,6 +135,8 @@ interface State {
   /** The wreck's odds and ends and the drag marks up the sand. */
   strewn: InstanceHandle[];
   hearth: InstanceHandle | null;
+  /** The fire's size drawn (Round A, Build up the fire: 0 the wreck's hearth to 3 the beacon basket). */
+  level: number;
   flames: InstanceHandle[];
   glow: InstanceHandle | null;
   /** The fire: 0 unlit, rising to 1 as it catches; lit once it has been. */
@@ -149,6 +154,9 @@ interface State {
   opened: number;
   /** The rocks the fisher fishes from, or null. */
   rock: { x: number; z: number; heading: number } | null;
+  /** How strongly the flames burn as drawn (eased toward the fire's strength: a fed fire leaps up, never pops). */
+  glowNow: number;
+  untap: () => void;
 }
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -192,7 +200,8 @@ function setUp(st: State, e: TownEmpire): void {
     const len = Math.hypot(d.to.x - d.from.x, d.to.z - d.from.z);
     st.strewn.push(st.stage.spawnMesh(dragMesh(), place(d.from.x, Math.max(d.from.y, d.to.y) - 0.012, d.from.z, Math.atan2(d.to.x - d.from.x, d.to.z - d.from.z), 1, 1, len, M)));
   }
-  st.hearth = st.stage.spawnMesh(hearthMesh(), place(st.beach.fire.x, st.beach.fire.y, st.beach.fire.z, 0.3, 1.4, 1.4, 1.4, M));
+  st.level = fireLevel(e);
+  st.hearth = st.stage.spawnMesh(fireMesh(st.level), place(st.beach.fire.x, st.beach.fire.y, st.beach.fire.z, 0.3, 1.4, 1.4, 1.4, M));
   // Past chapter 1 the landing is long settled: the fire is lit and nobody stands on the beach.
   if (e.chapter >= 2) {
     st.lit = true;
@@ -370,18 +379,36 @@ function fishing(st: State, s: Settler): boolean {
   return Math.hypot(s.w.x - at.x, s.w.z - at.z) <= 0.3;
 }
 
+/** The fire's size as the rules have it (0 before Round A's rules). */
+const fireLevel = (e: TownEmpire | null): number => Math.max(0, Math.min(3, Math.round((e as FireEmpire | null)?.fire?.level ?? 0)));
+
+/** The fire built up (Round A): the next size stands in the hearth's place in a puff of ash, and the flames leap. */
+function grow(st: State): void {
+  const lv = fireLevel(st.empire);
+  if (lv === st.level || !st.beach || !st.hearth) return;
+  st.level = lv;
+  const f = st.beach.fire;
+  st.hearth.release();
+  st.hearth = st.stage.spawnMesh(fireMesh(lv), place(f.x, f.y, f.z, 0.3, 1.4, 1.4, 1.4, M));
+  fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.8, (t, m) => place(f.x, f.y + 0.1 + t * 0.3, f.z, 0, 0.5 + t * 0.9, 0.4 + t * 0.6, 0.5 + t * 0.9, m), { smooth: true });
+  if (st.lit) st.fire = Math.max(st.fire, 1.25);
+}
+
 function drawFire(st: State, dt: number): void {
   const f = st.beach!.fire;
   const night = nightNow(st);
   const want = !st.lit ? 0 : night || st.signals.time.part === 'dawn' ? 1 : 0.35;
   // Catches over a few seconds, dies down slowly by day.
   st.fire += Math.sign(want - st.fire) * Math.min(Math.abs(want - st.fire), dt * (want > st.fire ? 0.45 : 0.12));
-  const level = st.fire;
+  // Through the first night it burns down and is fed (the rules' glow); the size built up sets where and how big.
+  const level = st.empire ? flameStrength(st.empire as FireEmpire, st.fire) : st.fire;
+  st.glowNow += (level - st.glowNow) * Math.min(1, dt * 1.5);
+  const size = fireStage(st.level);
   const view = appView()?.getCamera?.();
   const yaw = view ? (view.yaw * Math.PI) / 180 : Math.PI / 4;
   // A new drawing of the flame six times a second (art-1 fix 16: twelve was restless).
   const drawing = Math.floor(onTwos(st.signals.time.seconds) * 6);
-  const shown = level > 0.02;
+  const shown = st.glowNow > 0.02;
   const planes = rough() ? 1 : 2;
   while (st.flames.length < planes * 3) st.flames.push(st.stage.spawnMesh(flameMesh(st.flames.length % 3), HIDDEN));
   for (let p = 0; p < planes; p++) {
@@ -391,8 +418,9 @@ function drawFire(st: State, dt: number): void {
         h.setMatrix(HIDDEN);
         continue;
       }
-      const tall = (0.25 + 0.7 * level) * (0.9 + 0.2 * rand(drawing, 'flame', p));
-      h.setMatrix(place(f.x, f.y + 0.06, f.z, yaw + p * (Math.PI / 2), 0.7 * (0.5 + 0.5 * level), tall * 1.25, 0.7, M));
+      const lv = st.glowNow;
+      const tall = (0.25 + 0.7 * lv) * (0.9 + 0.2 * rand(drawing, 'flame', p)) * size.flame;
+      h.setMatrix(place(f.x, f.y + size.flameY, f.z, yaw + p * (Math.PI / 2), 0.7 * (0.5 + 0.5 * lv) * size.flame, tall * 1.25, 0.7 * size.flame, M));
       h.setParams(1);
     }
   }
@@ -400,9 +428,10 @@ function drawFire(st: State, dt: number): void {
     if (!st.glow) st.glow = st.stage.spawnMesh(firelightMesh(), HIDDEN);
     // A soft warm wash (its strength is its opacity, as the burning buildings' firelight): steady, no flicker.
     const dark = 1 - st.signals.time.light;
-    const r = 1.4 + 0.4 * level;
-    st.glow.setMatrix(level > 0.05 ? place(f.x, f.y - 0.1, f.z, 0, r, r * 0.8, r, M) : HIDDEN);
-    st.glow.setParams((0.01 + 0.16 * dark * dark) * level);
+    const lv = st.glowNow;
+    const r = (1.4 + 0.4 * lv) * size.glow;
+    st.glow.setMatrix(lv > 0.05 ? place(f.x, f.y - 0.1 + size.flameY * 0.6, f.z, 0, r, r * 0.8, r, M) : HIDDEN);
+    st.glow.setParams((0.01 + 0.16 * dark * dark) * Math.min(1, lv));
     // Its smoke (art-1 fix 7): the chimneys' plume, a shade darker. Soft puffs of mist that leave the flame
     // one after another, rise nearly straight, lean a little with the wind, swell and thin away within two
     // columns. Posed on twos, as every puff is.
@@ -411,7 +440,7 @@ function drawFire(st: State, dt: number): void {
       for (let i = 0; i < SMOKE_PUFFS; i++) st.puffs.push({ h: st.stage.spawnMesh(smokePuffMesh(i), HIDDEN), age: i / SMOKE_PUFFS, ox: 0, oz: 0, turn: rand(st.seed, 'smoke', i) * 6.28 });
     }
     if (step === 0) return;
-    const thick = st.lit ? (night ? 0.5 : 0.62) * Math.min(1, level * 2) : 0;
+    const thick = st.lit ? (night ? 0.5 : 0.62) * Math.min(1, st.glowNow * 2) : 0;
     for (const p of st.puffs) {
       p.age += step / SMOKE_LIFE;
       if (p.age >= 1) {
@@ -428,7 +457,7 @@ function drawFire(st: State, dt: number): void {
       p.ox += wind.dirX * carry;
       p.oz += wind.dirZ * carry;
       const sz = 0.2 * (1 + 2.2 * easeOut(a));
-      place(f.x + p.ox, f.y + 0.75 + 1.5 * easeOut(a), f.z + p.oz, p.turn + a * 0.8, sz * 1.1, sz * 0.85, sz * 1.1, M);
+      place(f.x + p.ox, f.y + size.flameY + 0.7 + 1.5 * easeOut(a), f.z + p.oz, p.turn + a * 0.8, sz * 1.1, sz * 0.85, sz * 1.1, M);
       p.h.setMatrix(M);
       p.h.setParams(thick * puffOpacity(a), p.turn);
     }
@@ -474,6 +503,7 @@ function step(st: State, dt: number): void {
     i++;
   }
   if (!st.done && st.settlers.length > 0 && st.settlers.every((s) => s.home || s.fisher)) st.done = true;
+  grow(st);
   drawFire(st, dt);
 }
 
@@ -497,6 +527,17 @@ function clear(st: State): void {
   st.beach = null;
   st.lit = st.lighting = st.night = st.done = false;
   st.fire = 0;
+  st.glowNow = 0;
+  st.level = 0;
+}
+
+/** What of the landing may be tapped: the fire (Round A). */
+function tapTargets(st: State): TapTarget[] {
+  if (!st.beach || !st.empire) return [];
+  const f = st.beach.fire, size = fireStage(st.level);
+  const c = { x: f.x, y: f.y + size.flameY * 0.6 + 0.2, z: f.z };
+  const r = Math.max(0.6, size.flameY * 0.6 + 0.35);
+  return [{ hit: (o, d) => hitSphere(o, d, c, r), act: () => void fireTapped(st.stage) }];
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -520,10 +561,17 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {} };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
+    });
+    // Round A: the fire is tapped (its price, a block to throw on) and the interface's pill hangs over its flames.
+    st.untap = addTapTargets(ctx.stage, () => tapTargets(st));
+    setFirePoint(ctx.stage, () => {
+      if (!st.beach || !st.empire) return null;
+      const f = st.beach.fire, size = fireStage(st.level);
+      return { x: f.x, y: f.y + size.flameY + 0.55 * size.flame, z: f.z };
     });
     // Mend 2: the hands find the settler fishing from the rocks (he is not one of the crowd's people).
     setRockFisher(ctx.stage, () => {
@@ -552,6 +600,8 @@ export default defineSystem<State>({
   dispose(st) {
     st.off();
     setRockFisher(st.stage, null);
+    setFirePoint(st.stage, null);
+    st.untap();
     clear(st);
     states.delete(st.stage);
   },

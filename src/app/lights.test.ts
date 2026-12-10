@@ -44,6 +44,20 @@ describe('the Empire shell', () => {
     expect([...again.world.blocks.keys()]).toEqual([...b.world.blocks.keys()]);
     expect(again.seen.some((v) => v !== 0)).toBe(true);
   });
+  test('the fire built up (Round A): its new light takes the old one place, and the clear land widens', async () => {
+    const b = (await bootLights(params('empire=new&seed=7'), 1))!;
+    const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => 5);
+    const f = b.plan.landing.fire;
+    const lit = (): number => {
+      let n = 0;
+      for (let z = f.z - 20; z <= f.z + 20; z++) for (let x = f.x - 20; x <= f.x + 20; x++) if (run.field.clear(x, z)) n++;
+      return n;
+    };
+    const was = lit();
+    run.fireFed({ id: 'whatever', x: 0, z: 0, great: true, reach: 13 });
+    expect(lit()).toBeGreaterThan(was);
+    expect(run.great.filter((l) => l.id === 'fire')).toEqual([{ id: 'fire', x: f.x, z: f.z, great: true, reach: 13 }]);
+  });
   test('a broken save is put aside untouched and a new empire begun; a newer one is never written', async () => {
     const shelf = memoryShelf();
     shelf.rows.set('main', { id: 'main', v: 1, seed: 'not a seed' });

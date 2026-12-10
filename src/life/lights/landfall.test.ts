@@ -162,4 +162,26 @@ describe('landfall', () => {
     step(0.2);
     expect(rockFisherOf(rec.stage)).not.toBeNull();
   });
+
+  test('the fire built up (Round A): the next size stands in the hearth place, and a tap on it is told to the interface', async () => {
+    const { onFireTap, firePoint } = await import('./shore/fire');
+    const { tapAt } = await import('./taps');
+    const e = fakeEmpire({ blocks: 30, chapter: 2 }) as FakeEmpire & { fire: { level: number; reach: number; price: number | null } };
+    e.fire = { level: 0, reach: 10, price: 60 };
+    const { step, rec, view } = run(e);
+    step(0.5);
+    const before = rec.spawned.length;
+    const low = firePoint(rec.stage)!.y;
+    e.fire = { level: 3, reach: 19, price: null };
+    step(0.5);
+    expect(rec.spawned.length).toBeGreaterThan(before);
+    // The beacon basket's flames burn high on its post.
+    expect(firePoint(rec.stage)!.y).toBeGreaterThan(low + 0.8);
+    let tapped = 0;
+    const off = onFireTap(rec.stage, () => tapped++);
+    const f = view().beach!.fire;
+    expect(tapAt(rec.stage, { origin: [f.x + 6, f.y + 7, f.z + 6], dir: [-6, -6.2, -6] })).toBe(true);
+    expect(tapped).toBe(1);
+    off();
+  });
 });
