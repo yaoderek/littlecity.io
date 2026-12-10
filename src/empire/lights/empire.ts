@@ -739,6 +739,26 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       emit('changed', null);
       return true;
     },
+    // Stage 3 (stubs: the rules behind them follow).
+    setTowns: () => undefined,
+    towns: () => [],
+    meet: () => false,
+    traderHere: () => null,
+    deal: () => ({ ok: false, why: 'gone' }),
+    gift: () => 0,
+    touched: () => undefined,
+    get raidDue() {
+      return null;
+    },
+    get raiding() {
+      return null;
+    },
+    raidOver: () => null,
+    mendPrice: (squares) => ({ blocks: Math.ceil(squares / 3), gold: 0 }),
+    payMend: () => false,
+    powers: () => [],
+    buyPower: () => false,
+    usePower: () => false,
     setRaided() {
       if (s.raided) return;
       s.raided = true;

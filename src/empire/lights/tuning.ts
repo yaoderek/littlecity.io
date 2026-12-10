@@ -72,6 +72,7 @@ export const RATE: Record<ProducerKind, number> = {
   theatre: 0.12,
   quay: 0.36,
   port: 0.72,
+  route: 0.5, // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
 };
 
 /**
