@@ -138,7 +138,6 @@ const LEAVE_PAST = 6;
 /** Seconds an arriving bird takes, and how far out and how high it comes from. */
 export const ARRIVE = { time: 2.6, far: 7, up: 3 };
 
-const ISLAND_MIDDLE = SIZE_X / 2;
 
 /** How far from (x, z) along (dx, dz) the island's edge is (dx, dz a unit vector). */
 function toEdge(x: number, z: number, dx: number, dz: number): number {
@@ -162,8 +161,8 @@ function cruise(t: number): number {
  */
 export function flyOff(stage: LifeStage, spec: SpawnSpec, from: Mat4Like, seed: number, away?: { x: number; z: number }, beat = true): void {
   const x0 = from[12]!, y0 = from[13]!, z0 = from[14]!;
-  const out0 = Math.hypot(x0 - ISLAND_MIDDLE, z0 - ISLAND_MIDDLE) || 1;
-  let dx = (x0 - ISLAND_MIDDLE) / out0, dz = (z0 - ISLAND_MIDDLE) / out0;
+  const out0 = Math.hypot(x0 - (SIZE_X / 2), z0 - (SIZE_X / 2)) || 1;
+  let dx = (x0 - (SIZE_X / 2)) / out0, dz = (z0 - (SIZE_X / 2)) / out0;
   if (away) {
     const ax = x0 - away.x, az = z0 - away.z, d = Math.hypot(ax, az);
     if (d > 1e-3) {

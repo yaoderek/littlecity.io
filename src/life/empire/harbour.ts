@@ -2,7 +2,7 @@
 // helpers): the pier head or a beach, the water a cog can lie in beside it, and a way in from the edge
 // of the map along open water. Pure: shape in, points out.
 
-import { CELL_H, columnIndex, DIR4, key, SIZE_X, SIZE_Z } from '@/core/grid';
+import { CELL_H, columnIndex, DIR4, key, SIZE_X, SIZE_Z, keyX, keyY, keyZ } from '@/core/grid';
 import type { ShapePlan } from '@/resolve/plan';
 
 export interface P2 {
@@ -53,8 +53,8 @@ export function hullFits(shape: ShapePlan, x: number, z: number, yaw: number, ha
 export function townMiddle(shape: ShapePlan): P2 {
   let x = 0, z = 0, n = 0;
   for (const [c] of shape.kinds) {
-    x += (c & 63) + 0.5;
-    z += ((c >> 6) & 63) + 0.5;
+    x += keyX(c) + 0.5;
+    z += keyZ(c) + 0.5;
     n++;
   }
   return n ? { x: x / n, z: z / n } : { x: SIZE_X / 2, z: SIZE_Z / 2 };
@@ -109,8 +109,8 @@ export function findBerth(shape: ShapePlan, near?: P2, reach: (shoreCell: number
   // Piers: dock cells; a head is a dock with open water on three sides or more. Nearest the middle first.
   const heads: { x: number; z: number; dir: number; d: number }[] = [];
   for (const [c, k] of shape.kinds) {
-    if (k !== 'dock' || c >> 12 !== 0) continue;
-    const x = c & 63, z = (c >> 6) & 63;
+    if (k !== 'dock' || keyY(c) !== 0) continue;
+    const x = keyX(c), z = keyZ(c);
     let open = 0, dir = -1;
     for (let d = 0; d < 4; d++) {
       const [dx, dz] = DIR4[d]!;

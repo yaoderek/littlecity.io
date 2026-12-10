@@ -44,7 +44,8 @@ export type TownSignals = SignalsDriver & SeasonControls & TimeGlide & { readonl
 
 const PARTS: readonly DayPart[] = ['day', 'dusk', 'night', 'dawn'];
 /** Half the map's diagonal plus a margin: a front starts and ends this far from the centre. */
-const REACH = Math.hypot(SIZE_X, SIZE_Z) / 2 + 6;
+/** How far past the middle a gust starts and ends (follows the map open now). */
+const reach = (): number => Math.hypot(SIZE_X, SIZE_Z) / 2 + 6;
 
 function loopSeconds(): number {
   return TIME.day + TIME.dusk + TIME.night + TIME.dawn;
@@ -113,7 +114,7 @@ export function windFieldAt(seed: number, seconds: number): WindField {
   );
   // Gust k starts at k × gustEvery (jittered) and takes `crossing` seconds to sweep the map.
   const every = Math.max(1, WIND.gustEvery);
-  const crossing = (2 * REACH + WIND.gustTail * 2) / Math.max(0.5, WIND.gustSpeed);
+  const crossing = (2 * reach() + WIND.gustTail * 2) / Math.max(0.5, WIND.gustSpeed);
   const fronts: GustFront[] = [];
   const newest = Math.floor(seconds / every);
   for (let k = newest; k >= 0 && k >= newest - Math.ceil(crossing / every) - 1; k--) {
@@ -121,7 +122,7 @@ export function windFieldAt(seed: number, seconds: number): WindField {
     const age = seconds - start;
     if (age < 0 || age > crossing) continue;
     fronts.push({
-      position: -REACH + age * WIND.gustSpeed,
+      position: -reach() + age * WIND.gustSpeed,
       peak: WIND.gustPeak * (0.45 + 0.55 * rand(seed, 'gust', k, 'peak')),
     });
   }

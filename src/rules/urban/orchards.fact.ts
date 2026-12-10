@@ -17,7 +17,7 @@
 // `cells`: the ground cells of the orchard's bounding box (its trees' span),
 // for dressing: the grass between the rows.
 
-import { columnIndex, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { columnIndex, keyX, keyY, keyZ, type CellKey, key, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { defineFact } from '@/resolve/facts/api';
 
@@ -38,7 +38,7 @@ export interface Orchards {
 }
 
 export const orchards = defineFact<Orchards>('orchards', (f) => {
-  const ground = (x: number, z: number): number => (x < 0 || z < 0 || x > 47 || z > 47 ? -1 : f.terrain.height[columnIndex(x, z)]!);
+  const ground = (x: number, z: number): number => (x < 0 || z < 0 || x > SIZE_X - 1 || z > SIZE_Z - 1 ? -1 : f.terrain.height[columnIndex(x, z)]!);
   const grassy = (c: CellKey): boolean => {
     const floor = f.world.floors.get(c);
     if (floor === 'plaza' || floor === 'path') return false;
@@ -81,7 +81,7 @@ export const orchards = defineFact<Orchards>('orchards', (f) => {
     for (let z = Math.min(...zs); z <= Math.max(...zs); z++) {
       for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
         const h = ground(x, z);
-        if (h > 0) cells.push(x | (z << 6) | (h << 12));
+        if (h > 0) cells.push(key(x, h, z));
       }
     }
     const orchard: Orchard = { trees: group, cells: cells.sort((a, b) => a - b) };

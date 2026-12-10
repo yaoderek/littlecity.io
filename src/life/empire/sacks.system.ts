@@ -11,7 +11,7 @@
 // Caps: glints over carriers on a phone at most four, none at the rough levels; sacks are always drawn
 // (they are coins). Cut short (the page goes, the empire is left): every sack still lying is given back.
 
-import { CELL_H, columnIndex, key, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
+import { CELL_H, columnIndex, key, SEA_Y, SIZE_X, SIZE_Z, keyX, keyZ } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import type { EmpireStage } from '@/empire/api';
 import { empireOf } from '@/empire/stage';
@@ -182,7 +182,7 @@ function stepCheer(st: State, dt: number): void {
     const end = ended.shift()!;
     if (end.how !== 'repelled' || !board?.nav || st.cheer) continue;
     const people = board.crowd.people.filter((p) => !p.child && !p.raider && !p.shutIn && !p.leaving && p.mode !== 'gone' && p.visible && !board.busy(p) && !p.scuffle).sort((a, b) => Math.hypot(a.x - end.x, a.z - end.z) - Math.hypot(b.x - end.x, b.z - end.z)).slice(0, capFor(E.cheerCrowd, 6, 3));
-    const cells = [...board.nav.nodeAt.keys()].filter((c) => !board.shape?.kinds.has(c)).map((c) => ({ c, d: Math.hypot((c & 63) + 0.5 - end.x, ((c >> 6) & 63) + 0.5 - end.z) })).filter((q) => q.d > 0.8 && q.d < 4).sort((a, b) => a.d - b.d || a.c - b.c);
+    const cells = [...board.nav.nodeAt.keys()].filter((c) => !board.shape?.kinds.has(c)).map((c) => ({ c, d: Math.hypot(keyX(c) + 0.5 - end.x, keyZ(c) + 0.5 - end.z) })).filter((q) => q.d > 0.8 && q.d < 4).sort((a, b) => a.d - b.d || a.c - b.c);
     const cheer: Person[] = [];
     people.forEach((p, i) => {
       const cell = cells[i]?.c;

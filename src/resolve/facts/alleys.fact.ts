@@ -1,7 +1,7 @@
 // Alleys: 1-wide outdoor corridors at least 2 long with structures on both
 // sides (design section 10).
 
-import { E, N, neighbor, NO_CELL, S, W, type CellKey } from '@/core/grid';
+import { E, N, neighbor, NO_CELL, S, W, type CellKey, keyY } from '@/core/grid';
 import type { StructureId } from '../plan';
 import { FACTS } from '@/style/facts';
 import { defineFact } from './api';
@@ -30,7 +30,7 @@ export const alleys = defineFact<Alleys>('alleys', (f) => {
   /** Standable: on terrain top or a solid block top, and nothing solid in it. */
   const standable = (c: CellKey): boolean => {
     if (c === NO_CELL || occ.flags[c]! & SOLID) return false;
-    return c >> 12 > 0 && (occ.flags[c - (1 << 12)]! & SOLID) !== 0;
+    return keyY(c) > 0 && (occ.flags[c - (1 << 12)]! & SOLID) !== 0;
   };
   const list: Alley[] = [];
   const byCell = new Map<CellKey, Alley>();

@@ -21,15 +21,15 @@
 //     tree, path or fence dug down into water): the reason names it.
 // The edit as a whole is refused only when every column is.
 
+import { COLUMNS as N } from '@/core/grid';
 import { phrase } from '@/core/phrase';
-import { columnIndex, edgeCells, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SIZE_X, SIZE_Y, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
+import { columnIndex, edgeCells, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SIZE_X, SIZE_Y, type CellKey, type EdgeKey } from '@/core/grid';
 import { KINDS, placedInfo, type EdgeKind, type FloorKind } from '@/core/kinds';
 import type { Block, Edit, Terrain, World } from '@/core/world';
 import { baseOf, editsWith, islandOf, LAND_MAX, landEditable } from '@/terrain/land';
 
 type LandEdit = Extract<Edit, { type: 'land' }>;
 
-const N = SIZE_X * SIZE_Z;
 const STEP = 1 << 12; // one level in a cell key
 const yes = { ok: true } as const;
 

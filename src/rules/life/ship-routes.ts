@@ -33,7 +33,13 @@ export type Pt = readonly [number, number];
 
 /** Samples per column of the distance field. */
 const FINE = 2;
-const NX = SIZE_X * FINE + 1, NZ = SIZE_Z * FINE + 1;
+/** The fine grid's size, for the map open now (set by fine()). */
+let NX = 0,
+  NZ = 0;
+const fine = (): void => {
+  NX = SIZE_X * FINE + 1;
+  NZ = SIZE_Z * FINE + 1;
+};
 /** Distances are worked out this far; anything further is "far". */
 const REACH = 6;
 
@@ -78,6 +84,7 @@ export function seaField(blocked: Uint8Array): SeaField {
 }
 
 export function seaFieldUncached(blocked: Uint8Array): SeaField {
+  fine();
   const dist = new Float32Array(NX * NZ).fill(REACH);
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && blocked[columnIndex(x, z)] === 1;
   for (let z = 0; z < SIZE_Z; z++) {

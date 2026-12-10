@@ -5,7 +5,7 @@
 // nothing worth collecting he goes home and comes out again later. While a raid is on he stays indoors
 // (the raiders go for the purses themselves). Free build, and below Town rank: nothing.
 
-import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { keyX, keyZ, type CellKey, key, keyY } from '@/core/grid';
 import { hash } from '@/core/rand';
 import type { EmpireStage } from '@/empire/api';
 import { empireOf } from '@/empire/stage';
@@ -67,11 +67,11 @@ function standFor(board: Board, at: CellKey): CellKey | null {
   const nav = board.nav;
   if (!nav) return null;
   if (nav.nodeAt.has(at) && !board.shape?.kinds.has(at)) return at;
-  const x = keyX(at), z = keyZ(at), y = at >> 12;
+  const x = keyX(at), z = keyZ(at), y = keyY(at);
   for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) {
     const nx = x + dx, nz = z + dz;
     if (nx < 0 || nz < 0 || nx >= 48 || nz >= 48) continue;
-    const c = (nx | (nz << 6) | (y << 12)) as CellKey;
+    const c = key(nx, y, nz) as CellKey;
     if (nav.nodeAt.has(c) && !board.shape?.kinds.has(c)) return c;
   }
   return null;

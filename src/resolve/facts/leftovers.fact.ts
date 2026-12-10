@@ -1,7 +1,7 @@
 // Leftovers (catalogue part U): a connected patch of bare grass bounded on
 // every side by structures, floors, fences, walls, cliffs or water.
 
-import { DIR4, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { DIR4, key, keyX, keyY, keyZ, type CellKey, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { StructureId } from '../plan';
 import { defineFact } from './api';
 import { wildGrass } from './grass.fact';
@@ -48,7 +48,7 @@ export const leftovers = defineFact<Leftovers>('leftovers', (f) => {
       const x = keyX(c), y = keyY(c), z = keyZ(c);
       for (const d of DIRS) {
         const nx = x + DIR4[d]![0], nz = z + DIR4[d]![1];
-        if (nx < 0 || nx > 47 || nz < 0 || nz > 47) {
+        if (nx < 0 || nx > SIZE_X - 1 || nz < 0 || nz > SIZE_Z - 1) {
           open = true;
           continue;
         }

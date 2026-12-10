@@ -53,12 +53,19 @@ export interface SeaLane {
 const BEARINGS = 96;
 /** Samples per column of the distance field. */
 const FINE = 2;
-const NX = SIZE_X * FINE + 1, NZ = SIZE_Z * FINE + 1;
+/** The fine grid's size, for the map open now (set by fine()). */
+let NX = 0,
+  NZ = 0;
+const fine = (): void => {
+  NX = SIZE_X * FINE + 1;
+  NZ = SIZE_Z * FINE + 1;
+};
 /** Reading the field between samples can be this far out: the lane keeps that much extra room. */
 const MARGIN = 0.16;
 
 /** How far every half-column grid point is from the nearest obstacle column (capped a little beyond what a lane needs). */
 function distanceField(obstacle: Uint8Array, reach: number): Float32Array {
+  fine();
   const field = new Float32Array(NX * NZ).fill(reach);
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && obstacle[columnIndex(x, z)] === 1;
   for (let z = 0; z < SIZE_Z; z++) {
@@ -100,6 +107,7 @@ function distanceField(obstacle: Uint8Array, reach: number): Float32Array {
 }
 
 function sample(field: Float32Array, x: number, z: number): number {
+  fine();
   const fx = Math.min(NX - 1.001, Math.max(0, x * FINE)), fz = Math.min(NZ - 1.001, Math.max(0, z * FINE));
   const i = Math.floor(fx), j = Math.floor(fz);
   const tx = fx - i, tz = fz - j;

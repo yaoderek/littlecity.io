@@ -30,7 +30,7 @@
 // they stand, the ball stays where it is if the court is still there, else
 // it goes with a puff). Players taken away by anything else end the game too.
 
-import { CELL_H, key, keyY, type CellKey } from '@/core/grid';
+import { CELL_H, key, keyY, type CellKey, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { InstanceHandle } from '@/life/api';
@@ -589,7 +589,7 @@ function edgeOf(board: Board, cells: ReadonlySet<CellKey>, court: Court): CellKe
   for (let x = r.x0 - 1; x <= r.x0 + r.w; x++) {
     for (let z = r.z0 - 1; z <= r.z0 + r.d; z++) {
       if (x >= r.x0 && x < r.x0 + r.w && z >= r.z0 && z < r.z0 + r.d) continue;
-      if (x < 0 || z < 0 || x > 47 || z > 47) continue;
+      if (x < 0 || z < 0 || x > SIZE_X - 1 || z > SIZE_Z - 1) continue;
       const c = key(x, level, z);
       if (cells.has(c) || !nav.nodeAt.has(c)) continue;
       // Not the corners: they see the court end on.

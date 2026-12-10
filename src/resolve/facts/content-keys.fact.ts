@@ -51,8 +51,6 @@ function code(s: string | undefined): number {
   return c;
 }
 
-const W = SIZE_X + 1;
-
 export interface ContentKeys {
   /** Writes the key of the columns x0..x1 × z0..z1 (clamped to the map) into `out`. */
   region(x0: number, z0: number, x1: number, z1: number, out: RegionKey): RegionKey;
@@ -80,6 +78,7 @@ export const contentKeys = defineFact<ContentKeys>('contentKeys', (f) => buildCo
 
 function buildContentKeys(f: Facts): ContentKeys {
   const n = SIZE_X * SIZE_Z;
+  const W = SIZE_X + 1;
   const accA = new Int32Array(n);
   const accB = new Int32Array(n);
   const add = (col: number, x1: number, x2: number, x3: number, x4: number, x5: number, x6: number): void => {
@@ -138,13 +137,13 @@ function buildContentKeys(f: Facts): ContentKeys {
       return out;
     },
     around(cells, reach, out, edges) {
-      let x0 = 99,
-        z0 = 99,
+      let x0 = 1e9,
+        z0 = 1e9,
         x1 = -1,
         z1 = -1;
       for (const c of cells) {
-        const x = c & 63;
-        const z = (c >> 6) & 63;
+        const x = keyX(c);
+        const z = keyZ(c);
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (z < z0) z0 = z;
@@ -153,8 +152,8 @@ function buildContentKeys(f: Facts): ContentKeys {
       // An edge piece lies between its canonical (west or north) cell and the one east or south of it.
       if (edges) {
         for (const e of edges) {
-          const x = (e >> 1) & 63;
-          const z = (e >> 7) & 63;
+          const x = keyX(e >> 1);
+          const z = keyZ(e >> 1);
           if (x < x0) x0 = x;
           if (z < z0) z0 = z;
           if (x + (e & 1 ? 0 : 1) > x1) x1 = x + (e & 1 ? 0 : 1);

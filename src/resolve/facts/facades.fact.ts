@@ -80,20 +80,20 @@ const ROOF = 6;
  * levels down to it go in `drop`.
  */
 function surfaceUnder(occ: Look, cell: CellKey, out: { drop: number }): number {
-  const y = cell >> 12;
+  const y = keyY(cell);
   for (let c = cell; ; c -= 1 << 12) {
     const fl = occ.floor(c);
     if (fl) {
-      out.drop = y - (c >> 12);
+      out.drop = y - keyY(c);
       return fl;
     }
-    if (c >> 12 === 0) {
+    if (keyY(c) === 0) {
       out.drop = y;
       return 4; // at sea level and not in the ground: the sea
     }
     const below = occ.flags(c - (1 << 12));
     if (below & SOLID) {
-      out.drop = y - (c >> 12);
+      out.drop = y - keyY(c);
       return below & TERRAIN ? 5 : ROOF;
     }
   }
@@ -225,7 +225,7 @@ function lookOf(f: Facts): Look {
         const info = KINDS[k];
         return (info.solid ? SOLID : 0) | (info.solid || info.building ? BULKY : 0);
       }
-      return c >> 12 < f.terrain.height[columnIndex(c & 63, (c >> 6) & 63)]! ? SOLID | TERRAIN : 0;
+      return keyY(c) < f.terrain.height[columnIndex(keyX(c), keyZ(c))]! ? SOLID | TERRAIN : 0;
     },
     kind: (c) => f.kinds.get(c),
     floor(c) {
@@ -242,11 +242,11 @@ function lookOf(f: Facts): Look {
  */
 function inAlley(look: Look, c: CellKey, box: { x0: number; z0: number; x1: number; z1: number }): boolean {
   const wall = (n: CellKey): boolean => n !== NO_CELL && look.kind(n) !== undefined && (look.flags(n) & BULKY) !== 0;
-  const standable = (n: CellKey): boolean => n !== NO_CELL && !(look.flags(n) & SOLID) && n >> 12 > 0 && (look.flags(n - (1 << 12)) & SOLID) !== 0;
+  const standable = (n: CellKey): boolean => n !== NO_CELL && !(look.flags(n) & SOLID) && keyY(n) > 0 && (look.flags(n - (1 << 12)) & SOLID) !== 0;
   const along = (n: CellKey, axis: 'x' | 'z'): boolean => {
     if (n !== NO_CELL) {
       // Everything along() reads lies in this column and the four beside it.
-      const x = n & 63, z = (n >> 6) & 63;
+      const x = keyX(n), z = keyZ(n);
       if (x - 1 < box.x0) box.x0 = x - 1;
       if (x + 1 > box.x1) box.x1 = x + 1;
       if (z - 1 < box.z0) box.z0 = z - 1;

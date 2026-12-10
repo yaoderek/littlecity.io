@@ -6,7 +6,7 @@
 // The camera is orthographic. It looks at `target` from the direction given
 // by yaw and pitch; zoom 1 fits the 48-column map in the view's height.
 
-import { CELL_H, SIZE_X, SIZE_Y, SIZE_Z } from '@/core/grid';
+import { CELL_H, SIZE_X, SIZE_Y, SIZE_Z, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from './api';
 
@@ -213,10 +213,10 @@ export function samePose(a: CameraPose, b: CameraPose): boolean {
 export function columnTops(cells: Iterable<number>): Vec3[] {
   const high = new Map<number, number>();
   for (const c of cells) {
-    const col = c & 0xfff, y = c >> 12;
+    const col = key(keyX(c), 0, keyZ(c)), y = keyY(c);
     if ((high.get(col) ?? -1) < y) high.set(col, y);
   }
-  return [...high].map(([col, y]): Vec3 => [(col & 63) + 0.5, (y + 1) * CELL_H + ROOF, (col >> 6) + 0.5]);
+  return [...high].map(([col, y]): Vec3 => [keyX(col) + 0.5, (y + 1) * CELL_H + ROOF, keyZ(col) + 0.5]);
 }
 /** About the tallest roof over a top storey (a spire), world units. */
 const ROOF = 1.5;

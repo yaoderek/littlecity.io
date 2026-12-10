@@ -17,7 +17,7 @@
 // The sacks outlive the raid (the empire's sack system draws them and takes the taps:
 // src/life/empire/sacks.system.ts); they live in `sacksOf(stage)`.
 
-import { CELL_H, key, keyX, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, key, keyX, keyZ, type CellKey, keyY, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { EmpireStage, RaidTerms } from '@/empire/api';
 import { purseWorthLooting } from '@/empire/raids';
 import type { LifeStage } from '../api';
@@ -198,7 +198,7 @@ export class RaidGold {
     this.seen.delete(r);
     if (n <= 0 || !at) return;
     const shape = raidsOf(this.stage).shape;
-    const col = shape ? shape.terrain.height[Math.max(0, Math.min(47, Math.floor(at.x))) + Math.max(0, Math.min(47, Math.floor(at.z))) * 48] ?? 0 : 1;
+    const col = shape ? shape.terrain.height[Math.max(0, Math.min(SIZE_X - 1, Math.floor(at.x))) + Math.max(0, Math.min(SIZE_Z - 1, Math.floor(at.z))) * SIZE_X] ?? 0 : 1;
     this.lay(n, at.x, Math.max(col * CELL_H, Math.min(at.y, 30)), at.z, col === 0, at.y + 0.5);
   }
 
@@ -247,10 +247,10 @@ export class RaidGold {
 function walkableNear(board: Board, at: CellKey): CellKey | null {
   const nav = board.nav!;
   if (nav.nodeAt.has(at)) return at;
-  const x = keyX(at), z = keyZ(at), y = at >> 12;
+  const x = keyX(at), z = keyZ(at), y = keyY(at);
   for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) {
     const c = key(x + dx, y, z + dz);
-    if (x + dx >= 0 && z + dz >= 0 && x + dx < 48 && z + dz < 48 && nav.nodeAt.has(c)) return c;
+    if (x + dx >= 0 && z + dz >= 0 && x + dx < SIZE_X && z + dz < SIZE_Z && nav.nodeAt.has(c)) return c;
   }
   return null;
 }

@@ -20,7 +20,7 @@
 //
 // Undo and a new town: everyone thrown is set back on their feet at once.
 
-import { key, keyX, keyZ, SEA_Y } from '@/core/grid';
+import { key, keyX, keyZ, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { lookOf } from '@/parts/people/person';
 import { poseOf, type Pose } from '@/parts/people/pose';
@@ -550,7 +550,7 @@ export function createThrower(crowd: Crowd, critters: Map<string, Critter> = new
     for (let dz = -3; dz <= 3; dz++) {
       for (let dx = -3; dx <= 3; dx++) {
         for (let dy = -2; dy <= 2; dy++) {
-          if (cx + dx < 0 || cz + dz < 0 || cx + dx > 47 || cz + dz > 47 || cy + dy < 0) continue;
+          if (cx + dx < 0 || cz + dz < 0 || cx + dx > SIZE_X - 1 || cz + dz > SIZE_Z - 1 || cy + dy < 0) continue;
           const node = nv.nodeAt.get(key(cx + dx, cy + dy, cz + dz));
           if (node === undefined || nv.nodes[node]!.rot !== undefined || nv.nodes[node]!.passage !== undefined) continue;
           const s = spotIn(node);

@@ -86,7 +86,6 @@ interface Asked {
   list: Set<number> | null;
 }
 /** Grid vertices a side of the map. */
-const VERTS_X = SIZE_X + 1;
 /** Questions from this number on ask what stands in a column; below it, whether a corner is squared. */
 const BUILT_Q = 1 << 22;
 
@@ -160,11 +159,11 @@ function groundOf(plan: ShapePlan, asked?: Asked): Ground {
   };
   // Everything the ground reads of the town (the rest is the island's own) is one of two questions: is
   // this corner squared, and does something stand in this column. Both are noted (see Asked).
-  const corners = new Uint8Array(VERTS_X * (SIZE_Z + 1) * (MAX_LEVEL + 1));
+  const corners = new Uint8Array((SIZE_X + 1) * (SIZE_Z + 1) * (MAX_LEVEL + 1));
   const squaredAt = (q: number): boolean => {
     let a = corners[q]!;
     if (a === 0) {
-      const vx = q % VERTS_X, vz = Math.floor(q / VERTS_X) % (SIZE_Z + 1), level = Math.floor(q / (VERTS_X * (SIZE_Z + 1)));
+      const vx = q % (SIZE_X + 1), vz = Math.floor(q / (SIZE_X + 1)) % (SIZE_Z + 1), level = Math.floor(q / ((SIZE_X + 1) * (SIZE_Z + 1)));
       const yes = mustSquare(t, w, vx - 1, vz - 1, level) || mustSquare(t, w, vx, vz - 1, level) || mustSquare(t, w, vx - 1, vz, level) || mustSquare(t, w, vx, vz, level);
       corners[q] = a = yes ? 2 : 1;
     }
@@ -172,7 +171,7 @@ function groundOf(plan: ShapePlan, asked?: Asked): Ground {
   };
   /** True if the corner of the level-L outline at a grid vertex is squared for what stands there. */
   const squared = (vx: number, vz: number, level: number): boolean => {
-    const q = vx + VERTS_X * (vz + (SIZE_Z + 1) * level);
+    const q = vx + (SIZE_X + 1) * (vz + (SIZE_Z + 1) * level);
     const yes = squaredAt(q);
     asked?.list?.add(q * 2 + (yes ? 1 : 0));
     return yes;

@@ -60,8 +60,6 @@ export interface Island2 {
   fellBack: boolean;
 }
 
-const cx0 = (SIZE_X - 1) / 2;
-const cz0 = (SIZE_Z - 1) / 2;
 const xOf = (i: number): number => i % SIZE_X;
 const zOf = (i: number): number => (i / SIZE_X) | 0;
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -191,7 +189,7 @@ function planLand(s: number, ch: IslandCharacter): LandPlan {
   if (ch === 'archipelago') {
     if (rand(s, 'lagoon') < 0.4) {
       return {
-        blobs: [makeBlob(s, 'ring', cx0 + jx, cz0 + jz, 16.5, randRange(1, 1.15, s, 'stretch'))],
+        blobs: [makeBlob(s, 'ring', ((SIZE_X - 1) / 2) + jx, ((SIZE_Z - 1) / 2) + jz, 16.5, randRange(1, 1.15, s, 'stretch'))],
         ring: { inner: randRange(0.42, 0.55, s, 'inner'), gap: randRange(0, Math.PI * 2, s, 'gap'), gapWidth: randRange(1.6, 2.6, s, 'gapw') },
         share: [0.24, 0.36],
       };
@@ -203,13 +201,13 @@ function planLand(s: number, ch: IslandCharacter): LandPlan {
       const a = a0 + (k * Math.PI * 2) / n + randRange(-0.3, 0.3, s, 'aj', k);
       const d = n === 2 ? randRange(8, 9.5, s, 'ad', k) : randRange(9, 10.5, s, 'ad', k);
       const r = (n === 2 ? 10 : 8.4) * randRange(0.8, 1.15, s, 'ar', k);
-      blobs.push(makeBlob(s, `p${k}`, cx0 + jx + Math.cos(a) * d, cz0 + jz + Math.sin(a) * d, r, randRange(1, 1.3, s, 'as', k)));
+      blobs.push(makeBlob(s, `p${k}`, ((SIZE_X - 1) / 2) + jx + Math.cos(a) * d, ((SIZE_Z - 1) / 2) + jz + Math.sin(a) * d, r, randRange(1, 1.3, s, 'as', k)));
     }
     return { blobs, ring: null, share: [0.28, 0.4] };
   }
   const stretch = ch === 'steep' ? randRange(1.05, 1.35, s, 'stretch') : randRange(1, 1.2, s, 'stretch');
   const share: [number, number] = ch === 'steep' ? [0.34, 0.45] : ch === 'hilly' ? [0.37, 0.48] : [0.38, 0.5];
-  return { blobs: [makeBlob(s, 'main', cx0 + jx, cz0 + jz, 16.5, stretch)], ring: null, share };
+  return { blobs: [makeBlob(s, 'main', ((SIZE_X - 1) / 2) + jx, ((SIZE_Z - 1) / 2) + jz, 16.5, stretch)], ring: null, share };
 }
 
 function rasterLand(s: number, plan: LandPlan, scale: number): Uint8Array {
@@ -458,7 +456,7 @@ function sculpt2(s: number, ch: IslandCharacter, land: Uint8Array): { h: Uint8Ar
     else if (lo > 0 && h[i]! < lo) h[i] = lo;
   }
   dePillar(h);
-  if (ch !== 'steep') lowDir = Math.atan2(mz - cz0, mx - cx0);
+  if (ch !== 'steep') lowDir = Math.atan2(mz - ((SIZE_Z - 1) / 2), mx - ((SIZE_X - 1) / 2));
   let top = 0;
   for (let i = 0; i < N; i++) top = Math.max(top, h[i]!);
   return { h, peak: top, lowDir };

@@ -19,7 +19,7 @@
 // town comes from src/townmaker, a later layer than terrain.)
 
 import { markRaidersWorld } from '@/gen/flag/raiders';
-import { columnIndex, DIR4, inColumnBounds, key, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, DIR4, inColumnBounds, key, SIZE_X, SIZE_Z, keyX, keyZ } from '@/core/grid';
 import { rand, randInt } from '@/core/rand';
 import { MAT, type Edit, type Terrain, type World } from '@/core/world';
 import type { Bounty } from '../api';
@@ -332,7 +332,7 @@ function ruins(seed: number, t: Terrain): World {
   const W = large ? 10 : 8, D = large ? 8 : 6;
   // Trees inside the precinct go (the ruins stand in a clearing).
   for (const [cell, b] of w.blocks) {
-    const x = cell & 63, z = (cell >> 6) & 63;
+    const x = keyX(cell), z = keyZ(cell);
     if (b.kind === 'tree' && x >= site.x - 1 && x <= site.x + W && z >= site.z - 1 && z <= site.z + D) w = applyEdit(w, t, { type: 'eraseBlock', cell });
   }
   const edits: Edit[] = [];
@@ -383,7 +383,7 @@ function oldTown(seed: number, t: Terrain, w: World, cx: number, cz: number, cou
   const h = t.height;
   const edits: Edit[] = [];
   const taken = new Set<number>();
-  for (const cell of w.blocks.keys()) taken.add(columnIndex(cell & 63, (cell >> 6) & 63));
+  for (const cell of w.blocks.keys()) taken.add(columnIndex(keyX(cell), keyZ(cell)));
   const free = (x: number, z: number): boolean => {
     if (!inColumnBounds(x, z) || inChannel(x, z)) return false;
     const i = columnIndex(x, z);
@@ -478,7 +478,7 @@ function nest(seed: number, t: Terrain): World {
   if (!best) return w;
   const c = best;
   for (const [cell, b] of w.blocks) {
-    const x = cell & 63, z = (cell >> 6) & 63;
+    const x = keyX(cell), z = keyZ(cell);
     if (b.kind === 'tree' && x >= c.x - 2 && x <= c.x + S + 1 && z >= c.z - 2 && z <= c.z + S + 1) w = applyEdit(w, t, { type: 'eraseBlock', cell });
   }
   // The gate faces the nearest beach.
@@ -528,7 +528,7 @@ function nest(seed: number, t: Terrain): World {
   const soot: Edit[] = [];
   for (const [cell, b] of w.blocks) {
     if (b.kind === 'tree' || b.kind === 'flag') continue;
-    const inside = camp(cell & 63, (cell >> 6) & 63);
+    const inside = camp(keyX(cell), keyZ(cell));
     // Inside, the longhouses are charred and half fallen (stage 2), the walls and towers sooted (1).
     const stage = !inside ? 3 : b.kind === 'house' ? 2 : 1;
     soot.push({ type: 'setRuin', cell, ruin: packRuin({ stage, cause: 'fire' }) });

@@ -6,24 +6,7 @@
 // ask the same questions.
 
 import { phrase, type Vars } from '@/core/phrase';
-import {
-  above,
-  below,
-  columnIndex,
-  edgeCells,
-  edgeOf,
-  inBounds,
-  inColumnBounds,
-  keyX,
-  keyY,
-  keyZ,
-  neighbor,
-  NO_CELL,
-  SIZE_Y,
-  type CellKey,
-  type Dir4,
-  type EdgeKey,
-} from '@/core/grid';
+import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT } from '@/core/grid';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
@@ -42,13 +25,13 @@ export function emptyWorld(seed: number, terrainGen: 1 | 2 = 1): World {
 
 // ───────────────────────────────────────────────────────── questions ──
 
-/** A valid cell key inside the 48 × 64 × 48 grid (SIZE_X × SIZE_Y × SIZE_Z). */
+/** A valid cell key inside the grid of the map open now (SIZE_X × SIZE_Y × SIZE_Z). */
 export function cellInGrid(cell: unknown): cell is CellKey {
   return (
     typeof cell === 'number' &&
     Number.isInteger(cell) &&
     cell >= 0 &&
-    cell < SIZE_Y << 12 &&
+    cell < KEY_LIMIT &&
     inBounds(keyX(cell), keyY(cell), keyZ(cell))
   );
 }

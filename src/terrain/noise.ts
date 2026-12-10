@@ -3,10 +3,12 @@
 // generator 1 still makes exactly the islands it always made (its digest is
 // pinned in terrain.test.ts).
 
-import { columnIndex, inColumnBounds, SIZE_X, SIZE_Z } from '@/core/grid';
+import { COLUMNS as N } from '@/core/grid';
+import { columnIndex, inColumnBounds, SIZE_X } from '@/core/grid';
 import { rand } from '@/core/rand';
 
-export const N = SIZE_X * SIZE_Z;
+/** Columns on the map open now (a live binding). */
+export { N };
 export const D4 = [
   [1, 0],
   [-1, 0],

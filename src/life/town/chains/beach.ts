@@ -44,7 +44,7 @@
 // flying ball; the things are a few instances per pitch, placed once.
 
 import { phrase } from '@/core/phrase';
-import { CELL_H, DIR4, keyX, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { CELL_H, DIR4, keyX, keyZ, SEA_Y, type CellKey, keyY } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { compose, rotationY, translation } from '@/core/mat4';
 import type { InstanceHandle } from '@/life/api';
@@ -1272,5 +1272,5 @@ export function beachChain(): BeachChain {
 export type { Bather as BeachBather, Day as BeachDay, Castle as BeachCastle, Pitch as BeachPitch };
 export const BEACH_LAYOUT = AT;
 /** The floor height of a cell (for tests). */
-export const floorOf = (cell: CellKey): number => (cell >> 12) * CELL_H;
+export const floorOf = (cell: CellKey): number => keyY(cell) * CELL_H;
 void DIR_HEADING;

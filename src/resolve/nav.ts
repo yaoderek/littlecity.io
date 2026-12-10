@@ -34,25 +34,7 @@
 // A one-level step in the ground with no carved steps is not linked, nor is
 // anything else the list above does not name.
 
-import {
-  above,
-  below,
-  columnIndex,
-  E,
-  edgeOf,
-  key,
-  keyY,
-  neighbor,
-  NO_CELL,
-  opposite,
-  S,
-  SIZE_X,
-  SIZE_Y,
-  SIZE_Z,
-  type CellKey,
-  type Dir4,
-  type EdgeKey,
-} from '@/core/grid';
+import { above, below, columnIndex, E, edgeOf, key, keyY, neighbor, NO_CELL, opposite, S, SIZE_X, SIZE_Y, SIZE_Z, type CellKey, type Dir4, type EdgeKey, keyX, keyZ } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import { MAT } from '@/core/world';
 import { NAV } from '@/style/people';
@@ -213,7 +195,7 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
     }
   }
 
-  const heightAt = (c: CellKey): number => terrain.height[columnIndex(c & 63, (c >> 6) & 63)]!;
+  const heightAt = (c: CellKey): number => terrain.height[columnIndex(keyX(c), keyZ(c))]!;
   /** The top of this cell can be stood on. */
   const walkableTop = (c: CellKey): boolean => {
     if (c === NO_CELL) return false;
@@ -233,7 +215,7 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
     if (trails.has(c)) return 'trail';
     const under = below(c);
     if (under !== NO_CELL && keyY(under) < heightAt(under)) {
-      return terrain.material[columnIndex(c & 63, (c >> 6) & 63)] === MAT.sand ? 'sand' : 'grass';
+      return terrain.material[columnIndex(keyX(c), keyZ(c))] === MAT.sand ? 'sand' : 'grass';
     }
     return under !== NO_CELL && kinds.get(under) === 'house' ? 'roof' : 'deck';
   };

@@ -1,12 +1,42 @@
-// FROZEN CONTRACT (Stage 0). Do not edit; see docs/swarm/CONTRACTS.md.
+// FROZEN CONTRACT (Stage 0); changed for one world (docs/empire/requests/oneworld.md): the map's size
+// is a property of the world open now, 48 by default, up to MAP_MAX. See docs/swarm/CONTRACTS.md.
 //
 // The grid. A cell (x, y, z) has y up and occupies the world-space box
 //   [x, x + 1] × [y * CELL_H, (y + 1) * CELL_H] × [z, z + 1].
 // A terrain column of height h fills cells y < h, so its top is at h * CELL_H.
 
-export const SIZE_X = 48;
-export const SIZE_Z = 48;
+/**
+ * The map open now, in columns a side. Live bindings set by setMapSize (one world is open at a time):
+ * never copy them into a module-level constant, read them where they are used.
+ */
+export let SIZE_X = 48;
+export let SIZE_Z = 48;
 export const SIZE_Y = 64;
+/** The island every Free build town stands on. */
+export const MAP_DEFAULT = 48;
+/** The largest map the keys can name (eight bits an axis). */
+export const MAP_MAX = 256;
+/** SIZE_X × SIZE_Z. */
+export let COLUMNS = 48 * 48;
+/** Bumped whenever setMapSize changes the size (the view rebuilds its pools on a change). */
+export let mapSizeVersion = 0;
+/**
+ * Every cell key on the map open now is below this (the length of a key-indexed array). On maps up to
+ * 64 wide it is SIZE_Y << 12, as it always was.
+ */
+export let KEY_LIMIT = SIZE_Y << 12;
+/** Opens a map of n × n columns (16–256): every size-reading function follows from here on. */
+export function setMapSize(n: number): void {
+  if (!Number.isInteger(n) || n < 16 || n > MAP_MAX) throw new Error(`setMapSize: ${n} is not a map size (16–${MAP_MAX})`);
+  if (n === SIZE_X && n === SIZE_Z) return;
+  SIZE_X = n;
+  SIZE_Z = n;
+  COLUMNS = n * n;
+  CHUNKS_X = Math.ceil(n / CHUNK);
+  CHUNKS_Z = Math.ceil(n / CHUNK);
+  KEY_LIMIT = n <= 64 ? SIZE_Y << 12 : key(n - 1, SIZE_Y - 1, n - 1) + 1;
+  mapSizeVersion++;
+}
 /** World height of one cell (one storey). */
 export const CELL_H = 0.8;
 /** World y of the sea surface: partway up level 0, below a beach top (h = 1). */
@@ -20,26 +50,36 @@ export interface Cell {
   z: number;
 }
 
-/** x | z << 6 | y << 12. Sorting keys ascending sorts by y, then z, then x. */
+/**
+ * (x & 63) | (z & 63) << 6 | y << 12 | (x >> 6) << 18 | (z >> 6) << 20. Bits 0–17 are the old layout
+ * x | z << 6 | y << 12, so on a map up to 64 wide every key is the number it always was (ids, seeds,
+ * saves unchanged). Sorting keys ascending sorts by y, then z, then x within one 64 × 64 quarter; within
+ * one column always by y. Adding or taking 1 << 12 steps one level up or down.
+ */
 export type CellKey = number;
 /** Returned by neighbour helpers when the neighbour is outside the grid. */
 export const NO_CELL: CellKey = -1;
 
 export function key(x: number, y: number, z: number): CellKey {
-  return x | (z << 6) | (y << 12);
+  return (x & 63) | ((z & 63) << 6) | (y << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
 }
 export function unkey(k: CellKey): Cell {
-  return { x: k & 63, y: k >> 12, z: (k >> 6) & 63 };
+  return { x: keyX(k), y: keyY(k), z: keyZ(k) };
 }
 export function keyX(k: CellKey): number {
-  return k & 63;
+  return (k & 63) | ((k >> 12) & 0xc0);
 }
 export function keyY(k: CellKey): number {
-  return k >> 12;
+  return (k >> 12) & 63;
 }
 export function keyZ(k: CellKey): number {
-  return (k >> 6) & 63;
+  return ((k >> 6) & 63) | ((k >> 14) & 0xc0);
 }
+/** A key for a column (x, z), for column sets and maps; not a cell key. Under COL_LIMIT. */
+export function colKey(x: number, z: number): number {
+  return x | (z << 8);
+}
+export const COL_LIMIT = 1 << 16;
 export function inBounds(x: number, y: number, z: number): boolean {
   return x >= 0 && x < SIZE_X && z >= 0 && z < SIZE_Z && y >= 0 && y < SIZE_Y;
 }
@@ -74,18 +114,18 @@ export function turn(d: Dir4, quarterTurns: number): Dir4 {
 
 /** The side neighbour of a cell at the same level, or NO_CELL outside the grid. */
 export function neighbor(k: CellKey, d: Dir4): CellKey {
-  const x = (k & 63) + DIR4[d]![0];
-  const z = ((k >> 6) & 63) + DIR4[d]![1];
+  const x = keyX(k) + DIR4[d]![0];
+  const z = keyZ(k) + DIR4[d]![1];
   if (x < 0 || x >= SIZE_X || z < 0 || z >= SIZE_Z) return NO_CELL;
-  return key(x, k >> 12, z);
+  return key(x, keyY(k), z);
 }
 /** The cell above, or NO_CELL at the top of the grid. */
 export function above(k: CellKey): CellKey {
-  return k >> 12 >= SIZE_Y - 1 ? NO_CELL : k + (1 << 12);
+  return keyY(k) >= SIZE_Y - 1 ? NO_CELL : k + (1 << 12);
 }
 /** The cell below, or NO_CELL at y = 0. */
 export function below(k: CellKey): CellKey {
-  return k >> 12 <= 0 ? NO_CELL : k - (1 << 12);
+  return keyY(k) <= 0 ? NO_CELL : k - (1 << 12);
 }
 
 /**
@@ -119,11 +159,11 @@ export function edgeCells(e: EdgeKey): readonly [CellKey, CellKey] {
 
 /** World-space position of a cell's minimum corner. */
 export function cellOrigin(k: CellKey): [number, number, number] {
-  return [k & 63, (k >> 12) * CELL_H, (k >> 6) & 63];
+  return [keyX(k), keyY(k) * CELL_H, keyZ(k)];
 }
 /** World-space centre of a cell's floor (bottom face). */
 export function cellFloorCenter(k: CellKey): [number, number, number] {
-  return [(k & 63) + 0.5, (k >> 12) * CELL_H, ((k >> 6) & 63) + 0.5];
+  return [keyX(k) + 0.5, keyY(k) * CELL_H, keyZ(k) + 0.5];
 }
 
 export interface Chunk {
@@ -136,8 +176,8 @@ export interface Chunk {
   x1: number;
   z1: number;
 }
-export const CHUNKS_X = Math.ceil(SIZE_X / CHUNK);
-export const CHUNKS_Z = Math.ceil(SIZE_Z / CHUNK);
+export let CHUNKS_X = Math.ceil(SIZE_X / CHUNK);
+export let CHUNKS_Z = Math.ceil(SIZE_Z / CHUNK);
 export function chunkOf(x: number, z: number): Chunk {
   return chunkAt(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
 }
