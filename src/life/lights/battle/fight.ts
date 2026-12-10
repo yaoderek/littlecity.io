@@ -442,7 +442,8 @@ export class SeaFight {
     const b = h.boat;
     if (h.puppet) return;
     if (h.state === 'fled' && this.home) {
-      b.throttle = SEA.rowing;
+      // Home to their harbour, and she lies there.
+      b.throttle = Math.hypot(this.home.x - b.x, this.home.z - b.z) > 4 ? SEA.rowing : 0;
       h.steer = steerFor(b, this.around(h, this.home.x, this.home.z, headingOf(this.home.x - b.x, this.home.z - b.z), dt));
       return;
     }

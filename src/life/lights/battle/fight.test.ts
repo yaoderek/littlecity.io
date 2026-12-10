@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { headingOf } from '@/empire/voyage/sailing';
 import { bearing, boardOf, engageHeading, leadPoint, SeaFight, stationOf, steerFor, velocity, within, type FightSetup } from './fight';
-import { HULL_HITS, RELOAD, STATION } from './tuning';
+import { HULL_HITS, RELOAD, SEA, STATION } from './tuning';
 
 const WIND = { dirX: 1, dirZ: 0, strength: 0.4 };
 /** Open sea, 200 columns square. */
@@ -178,6 +178,26 @@ describe('a whole sea fight', () => {
     for (const r of runs) expect(r.oursLost).toBeGreaterThanOrEqual(1);
     for (const r of runs) expect(r.overs).toBe(1);
   });
+});
+
+test('a longship kept out of touch gives up and rows home: the fight ends, won, and she is not counted lost', () => {
+  const f = fleet(1, 0);
+  f.home = { x: 100, z: 20 };
+  f.sortie(1, { x: 100, z: 60 }, { x: 100, z: 150 });
+  const them = f.hulls.find((h) => h.side === 'theirs')!;
+  const seen: string[] = [];
+  for (let t = 0; t < SEA.giveUp + 2 && !f.result; t += 0.05) {
+    f.step(0.05, WIND, { steer: 0, throttle: 0 });
+    if (them.state === 'fighting') [them.boat.x, them.boat.z, them.boat.speed] = [100, 60, 0]; // (held far off: the test's own)
+    for (const e of f.events) seen.push(e.type);
+    f.events = [];
+  }
+  expect(them.state).toBe('fled');
+  expect(seen.filter((e) => e === 'fled').length).toBe(1);
+  expect(f.result).toMatchObject({ won: true, theirsLost: 0, oursLost: [] });
+  // She makes for home, and lies there.
+  for (let t = 0; t < 60; t += 0.05) f.step(0.05, WIND, { steer: 0, throttle: 0 });
+  expect(Math.hypot(them.boat.x - 100, them.boat.z - 20)).toBeLessThan(8);
 });
 
 test.runIf(process.env.SWEEP)('sweep', () => {

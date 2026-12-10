@@ -1,7 +1,7 @@
 // Prepared scenes of Stage 5a's fights (docs/lights/HOW-TO-WORK.md, "Prepared scenes"). Owner: Battle.
 //
 //   fleet     chapter 6: the town with its shipyard (the ships' scene's way), three cogs built and launched one
-//             after another and lying off the yard, two squads aboard the second and third, the first the
+//             after another and lying in line off the pier, two squads aboard the second and third, the first the
 //             flagship and the other two with her, the Red Sails noticed and weakened (an assault beaten off).
 //             "Send the fleet" is a pill over the flagship (until the Interface owner's fort card) or
 //             `__lc.battle.send()`
@@ -15,8 +15,8 @@
 // Reached from src/app/lights-ready.ts (marked lines). Made the honest way where a call can make it: the yard by
 // real edits, the cogs paid for and built on the rules' clock (`buildShip`), `setFlagship`, `setFleet`,
 // `notice`, `sendFleet`, `battleBegun`, `battleOver`. WRITTEN (no call makes them yet): chapter 6 (chapter 5's
-// goal of eighty people is an hour of play), the two squads aboard (the barracks is the Pieces owner's building,
-// not on the trunk), the Red Sails weakened (an assault beaten off is 25 minutes of play after they notice),
+// goal of eighty people is an hour of play), the two squads aboard (written, not trained: the scene has no barracks
+// built; training two is four minutes of the rules' clock and 8,000 gold), the Red Sails weakened (an assault beaten off is 25 minutes of play after they notice),
 // the gold for the cogs; the ships' clock moved with the save's (as the ships' scenes do). The moment within the
 // expedition (`state.battle.ready`) is read once by the shell (src/life/lights/battle/start.ts).
 
@@ -33,7 +33,7 @@ import { chapter5 } from './ships';
 export type BattleSceneId = 'fleet' | 'seafight' | 'landing' | 'relight';
 
 export const BATTLE_SCENES: readonly (Scene & { id: BattleSceneId })[] = [
-  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: three cogs lying off the yard, two squads aboard, the Red Sails weakened: “Send the fleet” over the flagship.' },
+  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: three cogs lying in line off the pier, two squads aboard, the Red Sails weakened: “Send the fleet” over the flagship.' },
   { id: 'seafight', name: 'The sea fight', sees: 'At the flagship’s helm, the fleet in line astern, ten seconds before the Red Sails’ longships come out: click the water to fire.' },
   { id: 'landing', name: 'The landing', sees: 'The sea won: the fleet at anchor off their beach, the squads’ boats pulling in; fire on their gate from the flagship.' },
   { id: 'relight', name: 'Relight their beacon', sees: 'Their gate open, the garrison sitting beaten, the banner-bearer up at their dark beacon: press Relight.' },
@@ -103,7 +103,9 @@ export function battleScene(id: BattleSceneId, st: Stage, state: Record<string, 
   state.battle = { ready: id };
   const yard = st.e.yards()[0];
   const atYard = yard ? { x: keyX(yard.at) + 0.5, z: keyZ(yard.at) + 0.5 } : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
-  if (id === 'fleet' || !fort) return { look: { ...atYard, zoom: 2.2 }, clock };
+  // The fleet scene looks at the fleet (the quay its cogs lie at), not the yard that built it.
+  if (id === 'fleet') return { look: { ...quayOf(st), zoom: 2.2 }, clock };
+  if (!fort) return { look: { ...atYard, zoom: 2.2 }, clock };
   st.e.sendFleet(NATION);
   // The way there seen, as the fleet sailed it (its sweep: the flagship's sight either side).
   const course = courseTo(st.g.terrain.height, st.g.plan.size, quayOf(st), fort.anchorage);

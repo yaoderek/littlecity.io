@@ -226,6 +226,34 @@ function quayMooring(q: Landing, size: number, kind: ShipKind, k: number): Pose 
   return { x: wx + dx * out, z: wz + dz * out, yaw: Math.atan2(dx, dz) };
 }
 
+/**
+ * Battle (Stage 5a, marked): where the k-th idle ship lies at the quay. A quay whose water is itself the open
+ * sea's edge has no "out", and every idle ship lay in the one place (three cogs in one hull): there the second
+ * and later lie a ship's length apart.
+ */
+export function quayLie(shape: ShapePlan, q: Landing, size: number, kind: ShipKind, k: number, lit: (x: number, z: number) => boolean): Pose {
+  const at = quayMooring(q, size, kind, k);
+  return q.open === q.water && k > 1 ? quayApart(shape, q, kind, k, at, lit) : at;
+}
+
+/**
+ * Battle (Stage 5a, marked): the k-th idle ship's place at a quay with no way "out" (its water is the open
+ * sea's edge): k − 1 ships' lengths from the first, away from the shore if that is clear, lit water, else to
+ * either side; the first's place if nowhere is (as before).
+ */
+function quayApart(shape: ShapePlan, q: Landing, kind: ShipKind, k: number, at: Pose, lit: (x: number, z: number) => boolean): Pose {
+  const ax = at.x - q.shore.x, az = at.z - q.shore.z;
+  const l = Math.hypot(ax, az) || 1;
+  const ux = ax / l, uz = az / l;
+  const step = (k - 1) * (lengthOf(kind).half * 2 + 1);
+  for (const [dx, dz] of [[ux, uz], [-uz, ux], [uz, -ux], [ux - uz, uz + ux], [ux + uz, uz - ux]] as const) {
+    const n = Math.hypot(dx, dz) || 1;
+    const p = { x: at.x + (dx / n) * step, z: at.z + (dz / n) * step, yaw: at.yaw };
+    if (clearAt(shape, p, kind) && lit(p.x, p.z)) return p;
+  }
+  return at;
+}
+
 // ─────────────────────────────────────────────────────────────── her route ──
 
 /** Her route from the quay (s = OFF) to their pier (OFF short of its end), and a join leg from where she lies. */
@@ -305,7 +333,7 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay'): 
   if (q) {
     // (Slot 0 is the route's berth at the quay: the idle lie further out.)
     const k = [...st.ships.values()].filter((o) => o !== d && o.at === 'quay' && o.moor && !o.ply).length + 1;
-    d.moor = quayMooring(q, show.size, d.kind, k);
+    d.moor = quayLie(shape, q, show.size, d.kind, k, show.lit);
     d.at = 'quay';
     d.slot = k;
   }

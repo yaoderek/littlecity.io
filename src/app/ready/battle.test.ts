@@ -8,6 +8,8 @@ import type { Empire } from '@/empire/lights-api';
 import { solidOf } from '@/empire/voyage/voyage';
 import { Expedition } from '@/life/lights/battle/expedition';
 import { standInFort } from '@/life/lights/battle/fort';
+import { quayLie } from '@/life/lights/ships/fleet.system';
+import { landingFor } from '@/life/lights/towns/landing';
 import { FORT_REACH, FORTS, ASSAULT } from '@/empire/lights/tuning';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
@@ -67,6 +69,27 @@ describe('the fights’ prepared scenes', () => {
     const n = e.nations().find((x) => x.id === 'red-sails')!;
     expect(n).toMatchObject({ noticed: true, strength: FORTS['red-sails'].ships - ASSAULT.weakenShips, garrison: FORTS['red-sails'].garrison - ASSAULT.weakenGarrison });
     expect(e.sendFleet('red-sails')).toBe(true);
+  });
+
+  test('fleet: the three cogs lie apart at the quay, each on clear water (never three in one hull)', () => {
+    const boot = scene('fleet');
+    const size = boot.plan.size;
+    const shape = resolveShape(boot.world, boot.terrain);
+    const atSea = new Set<number>(), docks = new Set<number>();
+    for (const [c, b] of boot.world.blocks) {
+      if (keyY(c) !== 0) continue;
+      atSea.add(keyX(c) + keyZ(c) * size);
+      if (b.kind === 'dock') docks.add(keyX(c) + keyZ(c) * size);
+    }
+    const q = landingFor(boot.plan, boot.terrain.height, atSea, () => true, docks)!;
+    expect(q.pier).toBe(true);
+    const lie = [1, 2, 3].map((k) => quayLie(shape, q, size, 'cog', k, () => true));
+    for (let i = 0; i < 3; i++) {
+      expect(boot.terrain.height[Math.floor(lie[i]!.x) + Math.floor(lie[i]!.z) * size]).toBe(0);
+      for (let j = i + 1; j < 3; j++) expect(Math.hypot(lie[i]!.x - lie[j]!.x, lie[i]!.z - lie[j]!.z)).toBeGreaterThan(4);
+    }
+    // (All within the light the town already has: a ship under the cloud is not seen.)
+    for (const p of lie) expect(Math.hypot(p.x - lie[0]!.x, p.z - lie[0]!.z)).toBeLessThan(16);
   });
 
   test('seafight: the fleet sent; their ships come out about ten seconds after the page opens', () => {

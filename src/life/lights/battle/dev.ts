@@ -45,6 +45,7 @@ export function battleHandle(b: Battle, empire: Empire, view: TownView) {
         },
         land: x?.land && { phase: x.land.phase, t: Math.round(x.land.t), gateHits: x.land.gateHits, open: x.land.gateOpen, ours: x.land.standing('ours'), theirs: x.land.standing('theirs') },
         rules: empire.expedition(),
+        beaten: empire.nations().find((n) => n.id === 'red-sails')?.beaten ?? false,
       };
     },
   };
