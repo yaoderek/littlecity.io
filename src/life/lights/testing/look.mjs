@@ -117,6 +117,23 @@ try {
       await play(600);
       await shot('from the whole clearing');
     },
+    async settlers() {
+      await act(() => {
+        window.__lc.signals.hold('day');
+        window.__fake.chapter = 2;
+        window.__place('house', 2, 6, 0);
+        window.__place('house', 3, 7, 4);
+        window.__lc.view.setCamera({ zoom: 2.6 });
+      });
+      await play(1500);
+      await act(() => window.__fake.emit('settlers', { n: 4 }));
+      await play(13000);
+      await shot('a skiff coming in out of the mist');
+      await play(8000);
+      await shot('stepping off with their bundles');
+      await play(9000);
+      await shot('walking to the homes; the skiff going back');
+    },
     async landfall() {
       await act(() => window.__lc.signals.hold('day'));
       await play(1500);
