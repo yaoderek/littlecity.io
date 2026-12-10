@@ -36,6 +36,11 @@ export interface OneWorld {
   terrain: Terrain;
   lands: Landmass[];
   world: World;
+  /**
+   * The territory of every column (column index): landmass id + 1, the nearest landmass's (the sea
+   * round an island is its own, split halfway to the next); 0 where no land is (none).
+   */
+  territories: Uint8Array;
 }
 
 /** Runs fn on a map of `n` columns, then puts the map open before back. */
@@ -176,5 +181,29 @@ export function generateOneWorld(seed: number, size: number, towns = 0): OneWorl
     }
   }
   const world: World = { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors, edges };
-  return { size, terrain, lands, world };
+  return { size, terrain, lands, world, territories: territoriesOf(lands, size) };
+}
+
+/** Each column to its nearest landmass (steps along the grid; ties to the landmass reached first). */
+function territoriesOf(lands: readonly Landmass[], size: number): Uint8Array {
+  const of = new Uint8Array(size * size);
+  const queue = new Int32Array(size * size);
+  let head = 0, tail = 0;
+  for (const land of lands) {
+    for (const c of land.columns) {
+      if (of[c]) continue;
+      of[c] = land.id + 1;
+      queue[tail++] = c;
+    }
+  }
+  while (head < tail) {
+    const c = queue[head++]!;
+    const x = c % size, z = (c / size) | 0;
+    for (const n of [x > 0 ? c - 1 : -1, x < size - 1 ? c + 1 : -1, z > 0 ? c - size : -1, z < size - 1 ? c + size : -1]) {
+      if (n < 0 || of[n]) continue;
+      of[n] = of[c]!;
+      queue[tail++] = n;
+    }
+  }
+  return of;
 }

@@ -51,6 +51,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
+import { setLandGate, type LandGate } from '@/world/world';
 import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -187,6 +188,20 @@ if (shared?.ok) {
   oneWorld = generateOneWorld(seedParam !== null ? Number(seedParam) | 0 : 5, oneWorldSize, towns);
   start = { world: oneWorld.world, terrain: oneWorld.terrain };
   visiting = true;
+  // Locked land: only the first landmass's territory is open; U opens the one under the middle of the view.
+  const gate: LandGate = { of: oneWorld.territories, open: new Set([1]) };
+  setLandGate(gate);
+  window.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'u' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const tg = e.target as HTMLElement | null;
+    if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+    const [x, , z] = view.getCamera().target;
+    const id = gate.of[Math.floor(x) + Math.floor(z) * oneWorldSize] ?? 0;
+    if (id === 0) return;
+    if (gate.open.has(id)) return void ui?.feedback.toast(t('This land is already yours.'));
+    gate.open.add(id);
+    ui?.feedback.toast(t('This land is yours now: build on it.'));
+  });
 } else if (boot) {
   start = boot.start;
 } else if (scn) {
