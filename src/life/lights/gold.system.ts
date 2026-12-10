@@ -192,7 +192,7 @@ function draw(st: State, dt: number): void {
     }
     if (f.card) {
       const pic = f.card;
-      st.pool.draw(`card:${pic}`, (): MeshData => cardMesh(pic), facingCamera(x, y - 0.25 * k, z, k * 1.2, M)).setParams(1, 0, 0, TOKEN);
+      st.pool.draw(`card:${pic}`, (): MeshData => cardMesh(pic), facingCamera(x, y - 0.25 * k, z, k * 1.2 * COIN_SIZE, M)).setParams(1, 0, 0, TOKEN);
       continue;
     }
     const turn = rough() ? 1 : Math.cos(f.age * 6 + f.seed);
