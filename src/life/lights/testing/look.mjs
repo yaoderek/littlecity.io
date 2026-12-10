@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window, document */
+/* global process, console, window */
 // One short look at what the town of "The lights went out" draws (src/life/lights), in the real app at
 // 1440×900 with its clock taken over: `?empire=new&seed=N`, a fake empire for the town alone
 // (useEmpire: the retired lattice systems stay asleep), the landing from the world's plan, then one
