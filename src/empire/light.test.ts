@@ -11,7 +11,7 @@ import type { ShapePlan, Structure } from '@/resolve/plan';
 import { terrainOf } from '@/terrain/terrain';
 import { packRuin } from '@/world/damage';
 import { applyEdit, emptyWorld, groundAt } from '@/world/world';
-import { FIRE_REACH, LIGHTHOUSE_REACH, lightsOf, maskOf, SMALL_REACH, TETHER, type Light } from './light';
+import { BOAT_SIGHT, FIRE_REACH, LIGHTHOUSE_REACH, lightsOf, maskOf, seeFrom, seeNear, SMALL_REACH, TETHER, type Light } from './light';
 
 const great = (id: string, x: number, z: number, reach = LIGHTHOUSE_REACH): Light => ({ id, x, z, great: true, reach });
 const small = (id: string, x: number, z: number): Light => ({ id, x, z, great: false, reach: SMALL_REACH });
@@ -198,5 +198,131 @@ describe('the lights of a town', () => {
       [false, land[0]![0], land[0]![1]],
       [true, land[3]![0], land[3]![1]],
     ]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────── seeing ──
+
+/** A deterministic sequence in [0, 1). */
+function lcg(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+}
+
+/** A big world's lights: a few great lights and huts scattered within 45 of them (some beyond). */
+function townLights(size: number, n: number, seed: number): Light[] {
+  const r = lcg(seed);
+  const greats: Light[] = [];
+  for (let i = 0; i < 8; i++) greats.push(great(`g${i}`, Math.floor(20 + r() * (size - 40)), Math.floor(20 + r() * (size - 40))));
+  const out: Light[] = [...greats];
+  for (let i = 0; i < n; i++) {
+    const g = greats[i % greats.length]!;
+    const a = r() * Math.PI * 2;
+    const d = r() * 50;
+    const x = Math.round(Math.min(size - 1, Math.max(0, g.x + Math.cos(a) * d)));
+    const z = Math.round(Math.min(size - 1, Math.max(0, g.z + Math.sin(a) * d)));
+    out.push(r() < 0.3 ? { ...small(`h${i}`, x + 0.5, z), x: x + 0.5 } : small(`h${i}`, x, z));
+  }
+  return out;
+}
+
+/** What the rules say, column by column, the slow way. */
+function bruteBytes(size: number, lights: readonly Light[], seenBefore: Uint8Array): Uint8Array {
+  const awake = lights.filter((l) => l.great && !l.asleep);
+  const on = lights.filter((l) => (l.great ? !l.asleep : awake.some((g) => (g.x - l.x) ** 2 + (g.z - l.z) ** 2 <= TETHER * TETHER)));
+  const clear = new Uint8Array(size * size);
+  for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) if (on.some((l) => (l.x - x) ** 2 + (l.z - z) ** 2 <= l.reach * l.reach)) clear[x + z * size] = 1;
+  const out = new Uint8Array(size * size);
+  for (let z = 0; z < size; z++)
+    for (let x = 0; x < size; x++) {
+      const i = x + z * size;
+      if (clear[i]) out[i] = 2;
+      else {
+        let near = seenBefore[i] !== 0;
+        for (let dz = -8; dz <= 8 && !near; dz++)
+          for (let dx = -8; dx <= 8 && !near; dx++) {
+            const xx = x + dx;
+            const zz = z + dz;
+            if (xx >= 0 && zz >= 0 && xx < size && zz < size && clear[xx + zz * size] && dx * dx + dz * dz <= 64) near = true;
+          }
+        out[i] = near ? 1 : 0;
+      }
+    }
+  return out;
+}
+
+describe('seeing', () => {
+  test('the boat sees 14 columns round it, and clears nothing; seeing twice changes nothing', () => {
+    const seen = blank(64);
+    expect(seeFrom(seen, 64, 30, 30, BOAT_SIGHT)).toBeGreaterThan(600);
+    expect(seen[30 + 44 * 64]).toBe(1);
+    expect(seen[30 + 45 * 64]).toBe(0);
+    expect(seeFrom(seen, 64, 30, 30, BOAT_SIGHT)).toBe(0);
+
+    const m = maskOf(64, [], blank(64));
+    const v = m.version;
+    expect(m.look(30, 30)).toBe(true);
+    expect(m.version).not.toBe(v);
+    expect(m.seen(30, 44) && !m.clear(30, 30)).toBe(true);
+    expect(m.bytes[30 + 30 * 64]).toBe(1);
+    const v2 = m.version;
+    expect(m.look(30, 30)).toBe(false);
+    expect(m.version).toBe(v2);
+  });
+
+  test('everything within 8 of clear land is seen, and only that (with what was seen before)', () => {
+    const before = blank(96);
+    seeFrom(before, 96, 80, 80, 6);
+    const lights = townLights(96, 30, 4);
+    const m = maskOf(96, lights, before.slice());
+    expect([...m.bytes]).toEqual([...bruteBytes(96, lights, before)]);
+    // seeNear on its own agrees.
+    const seen = before.slice();
+    seeNear(seen, m);
+    for (let i = 0; i < seen.length; i++) expect(seen[i] !== 0).toBe(m.bytes[i] !== 0);
+    expect(seeNear(seen, m)).toBe(0);
+  });
+
+  test('kept up to date light by light, the mask is what a recompute gives', () => {
+    const size = 128;
+    const all = townLights(size, 120, 9);
+    const r = lcg(2);
+    const m = maskOf(size, [], blank(size));
+    let now: Light[] = [];
+    for (let step = 0; step < 200; step++) {
+      const l = all[Math.floor(r() * all.length)]!;
+      now = now.some((x) => x.id === l.id) ? now.filter((x) => x.id !== l.id) : [...now, l];
+      m.setLights(now);
+    }
+    // Seen never goes back, so compare against a recompute that keeps what was seen.
+    const seen = new Uint8Array(size * size);
+    for (let i = 0; i < seen.length; i++) seen[i] = m.bytes[i] ? 1 : 0;
+    expect([...m.bytes]).toEqual([...maskOf(size, now, seen).bytes]);
+    const brute = bruteBytes(size, now, blank(size));
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) expect(m.clear(x, z)).toBe(brute[x + z * size] === 2);
+  });
+
+  test('cheap: a full 256 mask with 400 lights under 4 ms; one edit after it under 0.5 ms', () => {
+    const lights = townLights(256, 400, 1);
+    const best = (fn: () => void, n: number): number => {
+      let b = Infinity;
+      for (let i = 0; i < n; i++) {
+        const t0 = performance.now();
+        fn();
+        b = Math.min(b, performance.now() - t0);
+      }
+      return b;
+    };
+    const full = best(() => maskOf(256, lights, blank(256)), 15);
+    const m = maskOf(256, lights, blank(256));
+    const hut = small('new', lights[3]!.x + 3, lights[3]!.z + 2);
+    const withHut = [...lights, hut];
+    let flip = false;
+    const edit = best(() => {
+      m.setLights((flip = !flip) ? withHut : lights);
+    }, 40);
+    console.log(`light mask, 256 map, 400 lights: full ${full.toFixed(2)} ms, one edit ${edit.toFixed(3)} ms`);
+    expect(full).toBeLessThan(4);
+    expect(edit).toBeLessThan(0.5);
   });
 });
