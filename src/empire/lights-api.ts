@@ -54,7 +54,10 @@ export type ProducerKind =
   /** A friendly town's trade route (Stage 3): a steady rate while her trader sails; its coin rises at the player's shore. */
   | 'route'
   /** Round A: a rock fisher taught by hand; carries the catch to the nearest stall within 40 steps. */
-  | 'fisher';
+  | 'fisher'
+  /** Stage 4: blocks, slowly, not gold (a `blocks` event with why `sawpit` / `quarry` at the building). */
+  | 'sawpit'
+  | 'quarry';
 
 export interface Producer {
   /** Stable while the building stands: `kind@anchor` (the anchor is its smallest cell). */
@@ -71,6 +74,11 @@ export interface Producer {
    * optional only so that fakes written before Round A still type-check.
    */
   worker?: CellKey | null;
+  /**
+   * Stage 4 (Sacks at the door): loads stacked at its door waiting to be carried (a source), or at its counter
+   * waiting to be sold (a seller), 0–6. (Always given by the rules; optional for fakes written before.)
+   */
+  waiting?: number;
 }
 
 /** A good carried from one producer to the next (design 7.2: sacks, carts, baskets). */
@@ -81,11 +89,46 @@ export interface ChainLink {
   fromAt: CellKey;
   toAt: CellKey;
   good: 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey' | 'ship';
-  /** Steps walked between them, and how much of the link's bonus that walk allows (1 within 12, 0 at 40). */
+  /** Steps walked between them, and how much of the link's bonus is carried: loads carried over loads made (Stage 4). */
   steps: number;
   share: number;
   /** Gold per second it adds to `to`, happiness included. */
   rate: number;
+  /** Stage 4: carried by handcart (the walk is path or plaza all the way), and loads a minute made and carried. */
+  cart?: boolean;
+  made?: number;
+  carried?: number;
+}
+
+/** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
+export type ShipKind = 'skiff' | 'cog' | 'galleon';
+export interface Ship {
+  id: number;
+  kind: ShipKind;
+  state: 'building' | 'idle' | 'route';
+  /** 0–1 while building (clock time, also while away); 1 once launched. */
+  progress: number;
+  route: string | null;
+  /** The shipyard she was built at (its key). */
+  yard: string;
+}
+/** Stage 4: a shipyard of the player's and what its slip can build, with prices in gold and minutes to build. */
+export interface Yard {
+  key: string;
+  at: CellKey;
+  /** Slipway pieces (a cog needs 6, a galleon 8). */
+  slip: number;
+  offers: readonly { kind: ShipKind; price: number; minutes: number; can: boolean }[];
+  /** A ship on the slip now (its id), or null. */
+  building: number | null;
+}
+/** Stage 4: one of the player's own towns (the landing, and each Flag planted more than 40 columns from another). */
+export interface HomeTown {
+  id: string;
+  flag: CellKey;
+  people: number;
+  homes: number;
+  happiness: number;
 }
 
 /** A grower's ripe bonus: a bubble bobs over `at` until it is gathered. `golden`: worth more (a full chain). */
@@ -209,7 +252,9 @@ export interface EmpireEvents {
    */
   earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' };
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' | 'sawpit' | 'quarry' };
+  /** Stage 4: a ship slides down the slip. */
+  launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
   /** The first of an almanac building: stars, its name, the prize (already counted). */
   discovered: { entry: string; at: CellKey; gold: number; blocks: number };
   /** A boat brings `n` people (already counted). */
@@ -282,6 +327,20 @@ export interface Empire {
    * of `at`, pays its discovery prize ×1.5 (rounded up).
    */
   pencil(p: { entry: string; at: CellKey } | null): void;
+
+  // ── Stage 4: the town works ──
+  /** The player's ships. */
+  ships(): readonly Ship[];
+  /** The player's shipyards, each with its menu. */
+  yards(): readonly Yard[];
+  /** Pay for and lay down a ship on a yard's slip. False: no gold, a slip too short, or one already on it. */
+  buildShip(yard: string, kind: ShipKind): boolean;
+  /** Put an idle cog on a route to a friendly town (one route per town). False if not. */
+  sendTrader(ship: number, town: string): boolean;
+  /** Bring a ship off her route (idle again). */
+  recall(ship: number): boolean;
+  /** The player's own towns (not the survivor towns of `towns()`): the landing first. */
+  homeTowns(): readonly HomeTown[];
   /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
   setFire(x: number, z: number): void;
   /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */

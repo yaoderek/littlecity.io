@@ -1,5 +1,71 @@
 # Rules: running note
 
+## Stage 4 (chapter 5, "The town works"), on `lights/3-rules`
+
+**Done** (153 tests in `src/empire/lights/`): `Stage 4: the rules' first cut` (`8065c6ec`), then chains by
+carrying, sawpits and quarries, the shipyard and ships, routes, a second town by Flag, chapter 5's goal, the
+simulator through chapter 5.
+
+**Interface additions**: `ChainLink.cart / made / carried` (loads a minute); `Producer.waiting` (0–6 loads at a
+source's door or a seller's counter); producer kinds `sawpit`, `quarry`; `blocks` why `sawpit` / `quarry`;
+`Ship`, `ShipKind`, `Yard`, `HomeTown`; `ships()`, `yards()`, `buildShip(yard, kind)`, `sendTrader(ship, town)`,
+`recall(ship)`, event `launched { ship, kind, yard, at }`; `homeTowns()` (the player's own towns; the survivor
+towns stay `towns()`); chapter 5's goal (80 people, happiness 60, a shipyard, a ship launched) and chapter 6's
+line "Beat the three nations that hold the mist" (in all nine languages). Also: `raidEnded`, `pencil()` (above).
+
+**What Work calls / reads**: `links()` with `cart` (draw a handcart on it), `made` and `carried` (loads a minute:
+sacks walking at `carried`); `Producer.waiting` (stack that many loads at its door, or at a seller's counter: a
+counter with nothing arriving is bare); `blocks` with why `sawpit` / `quarry` at the building (a plank stack,
+cut stone). Every producer still has `worker` (null: shut).
+
+**What Ships calls / reads**: `yards()` for a tapped shipyard's menu (each offer's price, minutes, `can`, and the
+ship on the slip); `buildShip(yard.key, kind)`; `ships()` (`progress` 0–1 while `building`: grow the hull plank
+by plank); event `launched`; `sendTrader(ship, town)` for an idle cog or galleon to a friendly town (one route
+per town), `recall(ship)`; a ship on a route is a `route` producer keyed `ship@<id>` at the player's pier.
+
+**What Pieces must give**: the roles `sawpit` and `quarry` on the recognised buildings (Empire only); the rules
+read them by role. The Flag is already a kind; a Flag planted on lit land more than 40 columns from every town's
+flag founds a town (the rules count it from the world: nothing to call).
+
+**Which recognised buildings each producer of design 7.2 is**: stall (a stall structure), shop and inn (roles
+`shop`, `inn`; a shop that bakes is the `bakery`), fisher's pier (a dock with a `fishing-spot` socket), windmill
+(a windmill structure), wheat field (role `wheat-field`), orchard (the orchards fact), paddock (the land-use
+fact's paddock), herb garden (role `herb-garden`), hives (beehive props), sawpit and quarry (roles `sawpit`,
+`quarry`: the Pieces owner's), quay (the big ships' call berths, three at most), port (role `port`), smithy,
+bandstand, theatre (roles), plus watermill, greenhouse and barn. **Left out**: the weaver (no such building in
+the base game: wool goes to shops and inns); "trade gold per ship calling" at a quay is now the cog's route.
+
+**Calls I took**
+- **Boats slow as a town grows**: past the first twelve, the time between boats grows by one 50 s step for every
+  11 people more (at 45 people a boat every ~200 s, before happiness). Without it the eighty came in 14 minutes
+  and chapter 5 took 28; with it, 42. Chapter 2 is untouched (twelve people).
+- **A paved way goes by handcart whenever it carries as well as walking** (not only when walking falls short),
+  so carts are seen on every paved lane; the handcart's way is found by a second walk on paths and plazas only.
+- **The seller's limit** applies to stalls, shops, inns and bakeries (a bakery's flour counts toward it).
+- **Per-town happiness**: each town's wants are counted from what stands nearest its flag; the empire's
+  happiness (and `wants`, for the HUD) is the average over its people. Homes fill in the order they were built,
+  so settlers go to the town with the first empty home.
+- **Ships**: skiff 150 gold, 2 min, any slip; cog 600, 4 min, slip of 6; galleon 2,500, 12 min, slip of 8. A
+  route pays 1.2 gold/s at standing 50 (about two good stalls), ×standing/50 (2.4 at 100), × happiness.
+- **Time away**: 2 hours, +2 with a town hall (role `town-hall`), +1 for each warehouse (role `warehouse`), to 8.
+- Sawpit and quarry: a block every 60 s of play each, while staffed.
+
+**Pacing, chapter 5** (20 seeds each; minutes of play, min / median / max)
+
+| Player | Ch.5 begins | First handcart | Shipyard | Ship launched | First route | 80 people | Ch.5 done | Ch.5 took |
+|---|---|---|---|---|---|---|---|---|
+| 3 × 10 min a day | 27.3 | 27.3 | 30.9 | 37.0 | 37.5 | 69.4 / 69.4 / 69.7 | 69.4 / 69.4 / 69.7 | 42.1 / 42.1 / 42.5 |
+| 30 min a day | 32.6 / 33.1 / 33.1 | 32.6 / 33.2 / 33.2 | 36.5 / 37.0 / 37.0 | 42.6 / 43.1 / 43.1 | 43.0 / 43.5 / 43.9 | 74.8 / 75.3 / 75.5 | 74.8 / 75.3 / 75.5 | 42.2 / 42.2 / 42.4 |
+| never away | 32.8 / 33.3 / 33.3 | 32.8 / 33.3 / 33.3 | 36.7 / 37.2 / 37.2 | 42.7 / 43.3 / 43.3 | 43.5 / 44.0 / 44.0 | 74.8 / 75.3 / 75.5 | 74.8 / 75.3 / 75.5 | 42.0 / 42.0 / 42.3 |
+
+80 people is the last part every time (happiness 60, the shipyard and the launch come first). Never stuck, no
+stretch of only waiting. Coming back after 8 hours at chapter 5's start: 13,307 gold (the median: three hours'
+earnings, the away limit with the shipyard's warehouse), about 230 bought blocks' worth at the eased price; the
+chapter is still to finish (people come only while playing). Chapters 1–4 with carrying: the flag's rate 1.85/s
+(1.92 before: within a tenth); flag 7.1–7.7, beacon 18.8–19.4, chapter 4 done 13.8 after chapter 3 (unchanged).
+
+---
+
 ## Round A (on `lights/3-rules`)
 
 **Done** (142 tests in `src/empire/lights/`): `Round A: the rules' first cut`, then items 1–12 of the contract,
