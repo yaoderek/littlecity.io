@@ -357,7 +357,7 @@ function notchMesh(): MeshData {
   const b = new MeshBuilder({ ink: 'job-notch' });
   const at = (a: number, y: number): [number, number, number] => [Math.sin(a), y, Math.cos(a)];
   const N = 8;
-  const span = (Math.PI / 180) * 70;
+  const span = (Math.PI / 180) * 48;
   for (let i = 0; i < N; i++) {
     const a0 = -span + (2 * span * i) / N, a1 = -span + (2 * span * (i + 1)) / N;
     // Deep in the middle, coming to nothing at the sides.

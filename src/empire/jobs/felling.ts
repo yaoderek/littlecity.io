@@ -359,7 +359,8 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
     const k = Math.min(1, a.notch / AXE.need);
     if (notchH) {
       notchH.setVisible(a.notch > 0);
-      const rad = trunkRadius(tr) + 0.0025;
+      // On the flats of the six-sided trunk (its faces lie at 0.87 of its radius), just proud of the bark.
+      const rad = trunkRadius(tr) * 0.9 + 0.002;
       const yaw = Math.atan2(toEye[0], toEye[1]);
       notchH.setMatrix(place(tr.x, tr.y + NOTCH_Y - 0.002, tr.z, yaw, rad, (0.2 + 0.8 * k) * rad * 1.1, rad, m));
     }
