@@ -36,22 +36,44 @@ the sandbox island but larger, with parts of it locked. Decided by Derek; this i
    (the game's own refusal ghost and shake); damage and repairs go on. Only territory 1 is open; **U**
    opens the territory under the middle of the view. Test: `src/world/land-gate.test.ts`.
 
-**Numbers so far** (this Mac, 1440×900, headless, shared GPU):
+4. An edit is local (`src/resolve/districts.ts`, used by the game on maps wider than 48). The world is
+   split into DISTRICTS: land and built columns within 4 of each other are one (a bridge or pier joins
+   two), each owning the water nearest it up to 8 out. Each district is resolved as a town of its own:
+   its pieces only, its own land (the rest open sea), and a scan box round it that the rules and facts
+   that scan the map, and the ships' "edge of the map", read instead of the map (`SCAN_X0…` and
+   `withScanBox` in `@/core/grid`; the whole map on the island, so the 48 digests stay identical).
+   An unchanged district keeps its plans; the plans are joined (maps unioned, walking graphs side by side
+   with their indices moved on). Ids are block seqs and seeds are cell keys, the same whatever the
+   partition. What differs from a whole-map resolve, on purpose: each landmass is a town of its own, with
+   its own caps (residents 64 → 253 over four towns, a cloud, a kite, a balloon per landmass, sailboats
+   where the whole map had none). Test: `src/resolve/districts.test.ts` (after random edits the cached
+   result equals a fresh resolve; the joined walking graph is whole). A district's occupancy arrays span
+   only its own keys (arrays held by the plans 321 → 102 MB).
+5. Stress world: **`/?size=256&seed=5&towns=4&dense=4`** stands the 2,118-block bench town on four
+   landmasses (8,528 blocks, 10 landmasses).
 
-| 256 world, seed 5, 4 towns | |
-|---|---|
-| load to first town | 4.4–5.3 s |
-| an edit in the page (game.edit: shape + geometry) | 35 ms median, 57–60 worst |
-| an edit in Node: shape / dressing | 95–103 ms / 346 ms median (the whole map's sea passes) |
-| first resolve in Node: shape / dressing | 0.2–0.3 s / 3.0–3.2 s |
-| frame at doorway, town, landmass, whole world | 16.7 ms (60 fps) at all four |
-| JS heap | 750–840 MB |
-| people | 401 |
-| pan (D held 2 s) / fly (F, W) | 60 columns / 60 fps |
+**Numbers** (this Mac, headless Chromium on the shared GPU; phone = 390×844 at 3×, CPU slowed 4×):
 
-**Next**
-4. Make it good to play at size: the edit (dressing a frame later costs ~350 ms on the whole map),
-   heap, first load, many people; then the phone page.
+| 256 world, seed 5, 4 grown towns (1,721 blocks) | whole-map resolve | districts |
+|---|---|---|
+| load to first town (desk / phone) | 4.4–5.3 s | 3.3 s / 3.6 s |
+| an edit in the page, game.edit (desk / phone) | 35 ms | 16 ms / 77 ms |
+| the ghost while hovering, game.preview (desk / phone) | (whole shape, ~35) | 4.3 ms / 24 ms |
+| longest frame in the 0.8 s after an edit (desk / phone) | | 133 ms / 400 ms (the dressing landing: next) |
+| an edit in Node: shape / dressing | 95–103 / 346 ms | 9.7 / 31 ms |
+| first resolve in Node: shape / dressing | 0.2–0.3 / 3.0–3.2 s | 0.17 / 0.6 s |
+| frame at doorway, town, landmass, whole world (desk and phone) | 60 fps | 60 fps |
+| pan, D held 2 s / fly, F and W | 60 columns / 60 fps | same |
+| JS heap in the page | 750–840 MB | 950–1,070 MB (next) |
+| people | 401 | |
+
+Stress world (8,528 blocks), an edit in a bench-town district, Node: shape 21 ms, dressing 44 ms; the
+same town alone on its island: 13 / 28 ms (`npm run bench`). Free build: `npm run bench` before and
+after this branch the same within noise (Node shape 12.8 / 12.3 ms, browser shape 10.7 / 9.5, dressing
+18.3 / 16.7, 14 draw calls and 585,621 triangles both, 59.5 fps both).
+
+**Next**: the frame where a dressing lands (133 ms desk, 400 ms phone), the page's heap, then life
+following the camera and far land drawn cheaply if the numbers call for them.
 
 ## Not yet sized (known)
 - Saves and share codes still assume 48 (`src/world/save.ts` limits, land section indices). A big world
