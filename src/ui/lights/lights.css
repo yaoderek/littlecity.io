@@ -243,7 +243,7 @@
 .lc-lights.lc-lights-map :is(.lc-tray, .lc-keys, .lc-tip, .lc-job-hands) { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* ── art-1 fix 16, the interface's part ── */
-/* Empire's screen is as quiet as the plain block game's: no tip jar or GitHub mark in the corner (they stay in the menu). */
+/* Empire's screen is as quiet as the plain block game's: no tip jar or GitHub mark in the corner (they are in Empire's menu instead, src/ui/menu.ts). */
 .lc-lights .lc-tip { display: none; }
 /* The key hints keep their words at night: paper behind the letters. */
 .lc-lights .lc-keys { opacity: 0.62; text-shadow: 0 0 2px var(--lc-card), 0 0 5px var(--lc-card), 0 0 9px var(--lc-card); }

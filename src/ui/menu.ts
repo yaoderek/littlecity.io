@@ -330,8 +330,9 @@ export function createMenu(actions: MenuActions): Menu {
       ...(sounds ? [sounds] : []),
       ...(rebuild ? [rebuild] : []),
     ];
+    // Empire keeps its screen quiet (art-1 fix 16): the tip jar and GitHub are always in its menu instead.
     const coffeeRows = (): HTMLElement[] =>
-      isPhone()
+      isPhone() || empire?.playing
         ? [
             el('div', { class: 'lc-menu-rule' }),
             item('coffee', 'coffee', t('Buy me a coffee'), () => {
