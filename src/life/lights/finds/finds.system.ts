@@ -67,6 +67,8 @@ interface Sitter {
   next: number;
   /** Flying off: seconds since it rose, or -1. */
   off: number;
+  /** Drawn this much bigger than the part (to read from the whole view). */
+  size: number;
 }
 
 interface Drawn {
@@ -116,9 +118,9 @@ const states = new WeakMap<LifeStage, State>();
 
 // ──────────────────────────────────────────────────────── drawing a find ──
 
-function sitter(stage: LifeStage, h: InstanceHandle, at: { x: number; y: number; z: number; yaw: number }, seed: number): Sitter {
-  const s: Sitter = { h, at, yaw: at.yaw, from: at.yaw, to: at.yaw, turn: 1, next: 2 + rand(seed, 'sit') * 5, off: -1 };
-  h.setMatrix(place(at.x, at.y, at.z, at.yaw, 1, 1, 1, M));
+function sitter(stage: LifeStage, h: InstanceHandle, at: { x: number; y: number; z: number; yaw: number }, seed: number, size = 1): Sitter {
+  const s: Sitter = { h, at, yaw: at.yaw, from: at.yaw, to: at.yaw, turn: 1, next: 2 + rand(seed, 'sit') * 5, off: -1, size };
+  h.setMatrix(place(at.x, at.y, at.z, at.yaw, size, size, size, M));
   void stage;
   return s;
 }
@@ -135,13 +137,13 @@ function makeDrawn(st: State, f: Find): Drawn | null {
   const status = st.host!.rules.status(f.id);
   if (f.kind === 'wreck') {
     const lay = wreckLay(shape, f, st.seed);
-    add(reefMesh(), place(lay.reef.x, lay.reef.y, lay.reef.z, lay.reef.yaw, 1, 1, 1, M));
+    add(reefMesh(), place(lay.reef.x, lay.reef.y, lay.reef.z, lay.reef.yaw, 1.6, 1.2, 1.6, M));
     const hull = stage.spawnMesh(reefWreckMesh(status.done), fly(lay.hull.x, lay.hull.y, lay.hull.z, lay.hull.yaw, lay.hull.pitch, lay.hull.roll, 1, M));
     d.wreck = { lay, hull, clean: status.done };
     const gulls = capFor(3, 2, 0);
     lay.perches.slice(0, gulls).forEach((p, i) => {
       const h = stage.spawn({ actor: 'gull' }, HIDDEN);
-      d.sitters.push(sitter(stage, h, p, hash(st.seed, f.id, 'gull', i)));
+      d.sitters.push(sitter(stage, h, p, hash(st.seed, f.id, 'gull', i), 1.6));
     });
     d.top = { x: lay.hull.x, y: SEA_Y + 1.6, z: lay.hull.z };
     d.r = 1.8;
@@ -151,7 +153,7 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     const ivy: InstanceHandle[] = [];
     lay.ivy.forEach((p, i) => {
       if (i % 3 >= per) return;
-      ivy.push(add(ivyMesh(i), place(p.x, p.y, p.z, p.yaw, 1.2, 1, 1, M)));
+      ivy.push(add(ivyMesh(i), place(p.x, p.y, p.z, p.yaw, 1.6, 1.25, 1, M)));
     });
     lay.moss.forEach((p, i) => add(mossMesh(i), place(p.x, p.y, p.z, p.yaw, 1, 1, 1, M)));
     for (const p of lay.props) {
@@ -160,7 +162,7 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     }
     const mended = status.done;
     if (!mended) {
-      lay.crows.slice(0, capFor(3, 2, 0)).forEach((p, i) => d.sitters.push(sitter(stage, stage.spawnMesh(crowMesh(), HIDDEN), p, hash(st.seed, f.id, 'crow', i))));
+      lay.crows.slice(0, capFor(3, 2, 0)).forEach((p, i) => d.sitters.push(sitter(stage, stage.spawnMesh(crowMesh(), HIDDEN), p, hash(st.seed, f.id, 'crow', i), 1.5)));
     }
     d.ruin = { lay, ivy, mended };
     d.top = { x: lay.bubble.x, y: lay.bubble.y - 0.6, z: lay.bubble.z };
@@ -203,7 +205,7 @@ function sit(d: Drawn, dt: number, seconds: number): void {
       const t = s.off;
       const up = easeOut(Math.min(1, t / 3)) * 3.5;
       const out = t * 2.2;
-      s.h.setMatrix(t > 4 ? HIDDEN : place(s.at.x + Math.sin(s.yaw) * out, s.at.y + up, s.at.z + Math.cos(s.yaw) * out, s.yaw, 1, 1, 1, M));
+      s.h.setMatrix(t > 4 ? HIDDEN : place(s.at.x + Math.sin(s.yaw) * out, s.at.y + up, s.at.z + Math.cos(s.yaw) * out, s.yaw, s.size, s.size, s.size, M));
       continue;
     }
     s.next -= dt;
@@ -216,7 +218,7 @@ function sit(d: Drawn, dt: number, seconds: number): void {
     if (s.turn < 1) {
       s.turn = Math.min(1, s.turn + dt / 0.6);
       s.yaw = s.from + (s.to - s.from) * easeInOut(s.turn);
-      s.h.setMatrix(place(s.at.x, s.at.y, s.at.z, s.yaw, 1, 1, 1, M));
+      s.h.setMatrix(place(s.at.x, s.at.y, s.at.z, s.yaw, s.size, s.size, s.size, M));
     }
   }
 }
@@ -231,7 +233,7 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
   else {
     // The fire in the bowl: steady, breathing a little (calm, never flickering).
     const breathe = rough() ? 1 : 1 + 0.04 * Math.sin(seconds * 1.7 + b.seed);
-    b.lamp.setMatrix(place(p.x, p.y + BEACON.bowl - 0.02, p.z, seconds * 0.2, 1.1 * lv, 1.1 * lv * breathe, 1.1 * lv, M));
+    b.lamp.setMatrix(place(p.x, p.y + BEACON.bowl - 0.02, p.z, seconds * 0.2, 1.5 * lv, 1.5 * lv * breathe, 1.5 * lv, M));
     b.lamp.setParams(1);
   }
   // A slow beam at night, from the lamp.
@@ -302,8 +304,8 @@ function pay(st: State, row: Row): void {
   row.crates = [];
   if (!got) return;
   // The crates go up as blocks to the Blocks count; the gold rises as the rules' coin (the town's `earned`).
-  riseTo(st.stage, p.x, SEA_Y + 0.4, p.z, Math.min(6, Math.max(1, Math.round(got.blocks / 2))), { card: 'blocks', big: 1.2, up: 1.2 });
-  if (got.gold > 0) riseTo(st.stage, p.x, SEA_Y + 0.5, p.z, Math.min(4, 1 + Math.round(got.gold / 60)), { delay: 0.5, big: 1.1, up: 1.4 });
+  riseTo(st.stage, p.x, SEA_Y + 0.4, p.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
+  // (The gold rises by itself: the rules' `earned` at the wreck, the town's coin.)
 }
 
 function rowStep(st: State, row: Row, dt: number): boolean {
@@ -320,10 +322,10 @@ function rowStep(st: State, row: Row, dt: number): boolean {
   // A rower faces aft: the boat's bow goes the way it travels.
   const yaw = Math.atan2(leg.to.x - leg.from.x, leg.to.z - leg.from.z);
   const bob = Math.sin(st.signals.time.seconds * 1.8 + row.find.x) * 0.012;
-  row.h.setMatrix(fly(x, SEA_Y + bob, z, yaw, 0, bob * 2, 1.4, M));
+  row.h.setMatrix(fly(x, SEA_Y + bob, z, yaw, 0, bob * 2, 2, M));
   row.crates.forEach((c, i) => {
-    const back = -0.16 - i * 0.12;
-    c.setMatrix(place(x + Math.sin(yaw) * back, SEA_Y + 0.05 + bob + (i === 2 ? 0.1 : 0), z + Math.cos(yaw) * back, yaw + i * 0.4, 0.42, 0.42, 0.42, M2));
+    const back = -0.24 - i * 0.17;
+    c.setMatrix(place(x + Math.sin(yaw) * back, SEA_Y + 0.07 + bob + (i === 2 ? 0.13 : 0), z + Math.cos(yaw) * back, yaw + i * 0.4, 0.6, 0.6, 0.6, M2));
   });
   if (leg.t < 1) return true;
   if (row.leg === 0 && !row.loaded) {
@@ -388,7 +390,18 @@ function look(st: State): void {
     }
     // The ruins not yet mended are left as they are: the town does not mend them by itself.
     if (f.kind === 'ruin' && !host.rules.status(f.id).done) {
-      for (const b of ruinLay(shape, f, st.seed, isHut(f)).buildings) keep.add(b.sid);
+      const lay = ruinLay(shape, f, st.seed, isHut(f));
+      for (const b of lay.buildings) keep.add(b.sid);
+      // The old empire's buildings came (or went) since it was laid out (a world given its ruins after it was
+      // first seen): laid out again round them, before the player has touched it.
+      const d = st.drawn.get(f.id);
+      const cells = (l: RuinLay): string => l.buildings.map((b) => b.cells.join(',')).join('|');
+      if (d?.ruin && cells(d.ruin.lay) !== cells(lay)) {
+        release(d);
+        st.drawn.delete(f.id);
+        const again = makeDrawn(st, f);
+        if (again) st.drawn.set(f.id, again);
+      }
     }
   }
   st.keep = keep;

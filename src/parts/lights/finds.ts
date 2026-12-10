@@ -98,8 +98,8 @@ export function reefMesh(): MeshData {
   });
 }
 
-/** How much bigger than a fishing boat the wreck on the reef is drawn: about 3.4 long with her bare ribs. */
-export const REEF_WRECK_SCALE = 2.6;
+/** How much bigger than a fishing boat the wreck on the reef is drawn: about 4.4 long with her bare ribs. */
+export const REEF_WRECK_SCALE = 3.4;
 
 /** A wreck on the reef, broken in two (her broken end toward −Z), the waterline at y = 0. */
 export function reefWreckMesh(clean: boolean): MeshData {

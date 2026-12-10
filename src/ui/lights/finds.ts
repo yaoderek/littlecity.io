@@ -271,7 +271,8 @@ export function createFindsUi(o: {
         const nw = w.node.offsetWidth, nh = w.node.offsetHeight;
         const W = names.clientWidth || window.innerWidth, H = names.clientHeight || window.innerHeight;
         const left = Math.min(Math.max(8, x - nw / 2), Math.max(8, W - nw - 8));
-        const top2 = Math.min(Math.max(8, y - nh - 14 - i * (nh + 6)), Math.max(8, H - nh - 8));
+        // (Kept below the count and the goal line at the top.)
+        const top2 = Math.min(Math.max(104, y - nh - 14 - i * (nh + 6)), Math.max(104, H - nh - 120));
         w.node.style.transform = `translate(${left.toFixed(0)}px, ${top2.toFixed(0)}px)`;
       }
       // The pins, on the map only.

@@ -61,8 +61,14 @@ export function wreckLay(shape: ShapePlan, f: Find, seed: number): WreckLay {
   return {
     hull: { x: hx, y: SEA_Y - 0.06, z: hz, yaw, pitch: -0.08, roll },
     reef: { x: hx + s * 0.3, y: SEA_Y, z: hz + c * 0.3, yaw: yaw + 0.4 },
-    perches: [own(-0.35, 0.42, 0.5, 1.2), own(-0.2, 0.36, -0.3, -0.6), own(0, 1.45, 0.65, 2.2)],
-    side: { x: hx + c * -1.1, z: hz - s * -1.1 },
+    perches: [own(-0.45, 0.52, 0.65, 1.2), own(-0.26, 0.45, -0.4, -0.6), own(0, 1.85, 0.85, 2.2)],
+    // The seaward side (the side away from the land).
+    side: ((): { x: number; z: number } => {
+      const a = { x: hx + c * -1.6, z: hz - s * -1.6 }, b = { x: hx + c * 1.6, z: hz - s * 1.6 };
+      const wet = (p: { x: number; z: number }): boolean => heightAt(shape, Math.floor(p.x), Math.floor(p.z)) <= 0;
+      if (wet(a) !== wet(b)) return wet(a) ? a : b;
+      return land && Math.hypot(a.x - land.x, a.z - land.z) < Math.hypot(b.x - land.x, b.z - land.z) ? b : a;
+    })(),
   };
 }
 
