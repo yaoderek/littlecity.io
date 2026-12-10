@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Game } from '@/app/game';
 import type { Edit, EditResult } from '@/core/world';
-import { createEmpire } from './testing/fake';
+import type { Empire, SpecialPiece } from './api';
 import { lightsGame, LIGHTS_REFUSED, type LightsRefusal } from './gate';
 
 /** A game that takes everything but what `no` refuses, and remembers what it was given. */
@@ -20,18 +20,66 @@ function fakeGame(no: (e: Edit) => string | null = () => null) {
   return { game, done };
 }
 
+/**
+ * The Empire as the gate sees it (the contract's `allows`: the longest affordable prefix, no side effects;
+ * spending is read from the world later, so `spend` stands in for `see`).
+ */
+function fakeEmpire(o: { blocks: number; gold: number; stall?: number }) {
+  let blocks = o.blocks;
+  let gold = o.gold;
+  let held = 0;
+  const costs = (e: Edit): 'block' | SpecialPiece | null =>
+    e.type === 'placeBlock' ? (e.kind === 'house' ? 'block' : e.kind === 'stall' ? 'stall' : null) : null;
+  const empire = {
+    get blocks() {
+      return blocks;
+    },
+    get gold() {
+      return gold;
+    },
+    specials: () => (o.stall ? [{ piece: 'stall' as const, price: o.stall, held }] : []),
+    allows(edits: readonly Edit[]) {
+      let b = blocks, h = held;
+      const ok: Edit[] = [];
+      for (const e of edits) {
+        const c = costs(e);
+        if (c === 'block' && b-- <= 0) break;
+        if (c === 'stall' && h-- <= 0) break;
+        ok.push(e);
+      }
+      if (ok.length === 0 && edits.length > 0) return { ok: false as const, why: costs(edits[0]!) === 'block' ? ('blocks' as const) : ('special' as const) };
+      return { ok: true as const, edits: ok };
+    },
+    buySpecial(piece: SpecialPiece) {
+      if (piece !== 'stall' || !o.stall || gold < o.stall) return false;
+      gold -= o.stall;
+      held++;
+      return true;
+    },
+  } as unknown as Empire;
+  const spend = (es: readonly Edit[]): void => {
+    for (const e of es) {
+      const c = costs(e);
+      if (c === 'block') blocks--;
+      if (c === 'stall') held--;
+    }
+  };
+  return { empire, spend };
+}
+
 const house = (cell: number): Edit => ({ type: 'placeBlock', cell, kind: 'house', color: 'auto', from: null });
 const stall = (cell: number): Edit => ({ type: 'placeBlock', cell, kind: 'stall', color: 'auto', from: null });
 const path = (cell: number): Edit => ({ type: 'placeFloor', cell, floor: 'path' });
 
 describe('the hand through the Empire', () => {
-  test('a house costs a block; with none left it is refused for blocks, and the ghost says no first', () => {
-    const empire = createEmpire(1, { blocks: 1 }, 0);
+  test('a house costs a block; with none left the ghost says no and the click is refused for blocks', () => {
+    const { empire, spend } = fakeEmpire({ blocks: 1, gold: 0 });
     const { game, done } = fakeGame();
     const refusals: LightsRefusal[] = [];
     const hand = lightsGame(game, () => empire, (r) => refusals.push(r));
+    expect(hand.can(house(1)).ok).toBe(true);
     expect(hand.edit(house(1)).ok).toBe(true);
-    expect(empire.blocks).toBe(0);
+    spend(done);
     expect(hand.can(house(2))).toEqual({ ok: false, reason: LIGHTS_REFUSED });
     expect(hand.edit(house(2))).toEqual({ ok: false, reason: LIGHTS_REFUSED });
     expect(refusals).toEqual([{ why: 'blocks' }]);
@@ -39,7 +87,7 @@ describe('the hand through the Empire', () => {
   });
 
   test('ground is free with no blocks', () => {
-    const empire = createEmpire(1, { blocks: 0 }, 0);
+    const { empire } = fakeEmpire({ blocks: 0, gold: 0 });
     const { game, done } = fakeGame();
     const hand = lightsGame(game, () => empire, () => {});
     expect(hand.can(path(3)).ok).toBe(true);
@@ -47,27 +95,38 @@ describe('the hand through the Empire', () => {
     expect(done).toEqual([path(3)]);
   });
 
-  test('the game’s own rules (the mist) are asked first: the Empire is not charged', () => {
-    const empire = createEmpire(1, { blocks: 3 }, 0);
+  test('a run is cut to what the blocks pay for', () => {
+    const { empire } = fakeEmpire({ blocks: 2, gold: 0 });
+    const { game, done } = fakeGame();
+    expect(lightsGame(game, () => empire, () => {}).editRun([house(1), house(2), house(3)])).toBe(2);
+    expect(done).toEqual([house(1), house(2)]);
+  });
+
+  test('the game’s own rules (the mist) are asked first', () => {
+    const { empire } = fakeEmpire({ blocks: 3, gold: 0 });
     const { game } = fakeGame(() => 'The mist is too thick to build here: bring a light closer.');
     const hand = lightsGame(game, () => empire, () => {});
     expect(hand.edit(house(1))).toEqual({ ok: false, reason: 'The mist is too thick to build here: bring a light closer.' });
-    expect(empire.blocks).toBe(3);
   });
 
   test('a special piece is bought as it is placed; without the gold it is refused and nothing is spent', () => {
-    const rich = createEmpire(1, { gold: 100, chapter: 2 }, 0);
+    const rich = fakeEmpire({ blocks: 0, gold: 100, stall: 40 });
     const a = fakeGame();
-    expect(lightsGame(a.game, () => rich, () => {}).edit(stall(5)).ok).toBe(true);
-    expect(rich.gold).toBe(60);
+    const hand = lightsGame(a.game, () => rich.empire, () => {});
+    expect(hand.can(stall(5)).ok).toBe(true);
+    expect(rich.empire.gold).toBe(100);
+    expect(hand.edit(stall(5)).ok).toBe(true);
+    expect(rich.empire.gold).toBe(60);
     expect(a.done).toEqual([stall(5)]);
 
-    const poor = createEmpire(1, { gold: 10, chapter: 2 }, 0);
+    const poor = fakeEmpire({ blocks: 0, gold: 10, stall: 40 });
     const b = fakeGame();
     const refusals: LightsRefusal[] = [];
-    expect(lightsGame(b.game, () => poor, (r) => refusals.push(r)).edit(stall(5)).ok).toBe(false);
+    const poorHand = lightsGame(b.game, () => poor.empire, (r) => refusals.push(r));
+    expect(poorHand.can(stall(5)).ok).toBe(false);
+    expect(poorHand.edit(stall(5)).ok).toBe(false);
     expect(refusals).toEqual([{ why: 'special', piece: 'stall' }]);
-    expect(poor.gold).toBe(10);
+    expect(poor.empire.gold).toBe(10);
     expect(b.done).toEqual([]);
   });
 });

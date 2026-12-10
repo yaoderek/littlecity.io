@@ -4,7 +4,7 @@
 // the interface hangs off it, so with none Free build is exactly as it was. What it puts on the screen is
 // what the design allows and no more: the count at the top right (./count.ts), the two small cards it opens
 // (./cards.ts), the Blocks count and the special pieces' prices on the tray (./tray.ts). The player's hand
-// goes through the Empire (./gate.ts); a click is first the town's (./taps.ts).
+// goes through the Empire (./gate.ts); a click is first the town's (./town.ts).
 
 import type { Game } from '@/app/game';
 import { track } from '@/app/analytics';
@@ -15,7 +15,7 @@ import type { Empire } from './api';
 import { createAsks, createGoldCard, type Card } from './cards';
 import { createCount, type Count } from './count';
 import { lightsGame, type LightsRefusal } from './gate';
-import { coinTarget, townTap, type Ray } from './taps';
+import { flyTargets, townTap, type Ray } from './town';
 import { createLightsTray, type LightsTray } from './tray';
 import { goldText } from './words';
 
@@ -127,11 +127,17 @@ export function createLightsUi(o: {
       goalWas = empire().goal.line;
       // The opening (design 4, chapter 1): a House in hand, the goal where the count will be.
       if (o.host.opening) t0.select('house');
-      coinTarget(() => {
-        const [x, y] = count.coinTarget();
+      const onCanvas = (p: readonly [number, number]): [number, number] => {
         const c = canvas.getBoundingClientRect();
-        return [x - c.left, y - c.top];
-      });
+        return [p[0] - c.left, p[1] - c.top];
+      };
+      flyTargets(
+        () => onCanvas(count.coinTarget()),
+        () => {
+          const r = lightsTray.count.getBoundingClientRect();
+          return onCanvas([r.left + r.width / 2, r.top + r.height / 2]);
+        },
+      );
       count.show();
     },
     showRefusal(x, y) {
@@ -189,7 +195,7 @@ export function createLightsUi(o: {
     debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'asks' : null }),
     dispose() {
       for (const off of offs) off();
-      coinTarget(null);
+      flyTargets(null, null);
       lightsTray.close();
       root?.classList.remove('lc-lights');
       for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();

@@ -7,7 +7,7 @@
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
 // on it opens The town asks. Gold ticks up softly as it arrives (about half a second, however much).
 
-import { t } from '@/i18n';
+import { say, t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
 import { faceOf, goldText, rateText } from './words';
@@ -95,7 +95,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       const opening = e.chapter <= 1;
       numbers.hidden = opening;
       goal.hidden = !opening;
-      if (opening) set(goal, t(e.goal.line));
+      if (opening) set(goal, say(e.goal.line));
       // A gain ticks up softly; a spend shows at once.
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);

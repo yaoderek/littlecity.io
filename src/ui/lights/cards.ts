@@ -10,7 +10,7 @@
 //   └──────────────────────────┘               │ Your people want somewhere…  │
 //                                              └──────────────────────────────┘
 
-import { t } from '@/i18n';
+import { say, t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { pictureUrl } from '../guide';
 import type { Empire } from './api';
@@ -85,7 +85,7 @@ export function createGoldCard(empire: () => Empire): Card {
 export function createAsks(empire: () => Empire): Card {
   return card('town-asks', t('The town asks'), (body) => {
     const e = empire();
-    const goal = el('div', { class: 'lc-asks-goal', attrs: { 'data-ui': 'asks-goal' } }, [el('p', { text: t(e.goal.line) })]);
+    const goal = el('div', { class: 'lc-asks-goal', attrs: { 'data-ui': 'asks-goal' } }, [el('p', { text: say(e.goal.line) })]);
     if (e.goal.of > 1) {
       const share = Math.max(0, Math.min(1, e.goal.done / e.goal.of));
       goal.append(

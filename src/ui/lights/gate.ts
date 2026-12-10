@@ -2,14 +2,14 @@
 //
 // Every edit of the player's hand goes to a `Game` that asks the game's own rules first (the mist's
 // `mayBuild` among them: src/world/world.ts setBuildGate), then `empire.allows(edits)`, and applies what it
-// returns. A special piece not yet paid for is bought as it is placed (buySpecial), so a click on the town
-// with a Stall in hand is the purchase: nothing is ever bought and left lying unplaced. `allows` pays; the
-// ghost's `can` must not, so it only checks that a Blocks piece is not held with none left.
+// returns (the longest affordable part of a run). A special piece not yet held is bought as it is placed
+// (buySpecial), so a click on the town with a Stall in hand is the purchase. `allows` spends nothing (the
+// Empire reads what was spent from the world it is shown next), so the ghost asks it too.
 
 import type { Game } from '@/app/game';
 import type { Edit, EditResult } from '@/core/world';
 import type { Empire, SpecialPiece } from './api';
-import { SPECIAL, STRUCTURAL } from './words';
+import { SPECIAL } from './words';
 
 /** The reason a refused edit carries: the interface shows the Empire's refusal instead of a line. */
 export const LIGHTS_REFUSED = 'lights gate';
@@ -18,8 +18,6 @@ export type LightsRefusal = { why: 'blocks' } | { why: 'special'; piece: Special
 
 /** The special piece an edit places, if any. */
 const specialOf = (e: Edit): SpecialPiece | null => (e.type === 'placeBlock' && SPECIAL.has(e.kind) ? (e.kind as SpecialPiece) : null);
-/** Whether an edit places a piece that costs Blocks. */
-const takesBlocks = (e: Edit): boolean => (e.type === 'placeBlock' && STRUCTURAL.has(e.kind)) || e.type === 'placeEdge';
 
 export function lightsGame(game: Game, empire: () => Empire, refused: (r: LightsRefusal) => void): Game {
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
@@ -47,7 +45,15 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
       value(e: Edit): EditResult {
         const v = game.can(e);
         if (!v.ok) return v;
-        return takesBlocks(e) && empire().blocks <= 0 ? no : v;
+        // A special piece not held is shown as it will be placed: bought on the click, if the gold is there.
+        const answer = empire().allows([e]);
+        if (answer.ok) return answer.edits.length > 0 ? v : no;
+        if (answer.why === 'special') {
+          const piece = specialOf(e);
+          const offer = piece ? empire().specials().find((s) => s.piece === piece) : undefined;
+          return offer && empire().gold >= offer.price ? v : no;
+        }
+        return no;
       },
     },
     edit: {

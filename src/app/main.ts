@@ -54,6 +54,7 @@ import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { bootLights, runLights, type LightsRun } from './lights';
+import { townPlays } from '@/ui/lights/town';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -320,6 +321,12 @@ const game = createGame(tiered(start), {
     townWork += performance.now() - t;
   },
   changed() {
+    // Empire on the one world: the Empire is shown every edit at once (it reads what was spent from the
+    // world, so the next click's `allows` must know of this one), and the light follows it.
+    if (lightsRun && litWorld !== game.world) {
+      litWorld = game.world;
+      lightsRun.update(game.world, game.shape);
+    }
     ui?.sync();
     keepVisitedTown();
     autosave.schedule();
@@ -665,6 +672,9 @@ function withEmpire(host: InterfaceHost): InterfaceHost {
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
 if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), () => Date.now());
+// The town plays it (src/life/lights): the Empire, and where the wreck lies. (Not through src/empire/stage.ts
+// yet: the retired lattice systems read whatever is attached there as the old EmpireStage.)
+if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, lightsBoot.plan.landing);
 
 ui = createInterface(withEmpire({
   view,

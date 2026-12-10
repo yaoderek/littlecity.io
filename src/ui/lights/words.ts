@@ -61,7 +61,7 @@ export function kindName(kind: string): string {
     inn: t('Inn'),
     pier: t("Fisher's pier"),
     windmill: t('Windmill'),
-    wheat: t('Wheat field'),
+    'wheat-field': t('Wheat field'),
     bakery: t('Bakery'),
     orchard: t('Orchard'),
     paddock: t('Paddock'),
@@ -73,6 +73,7 @@ export function kindName(kind: string): string {
     bandstand: t('Bandstand'),
     theatre: t('Theatre'),
     quay: t('Quay'),
+    port: t('Container port'),
   };
   const named = names[kind];
   if (named) return named;

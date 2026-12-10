@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { faceOf, goldRows, goldText, kindName, onTray, rateNumber, wantLine, entryOf } from './words';
 import type { Producer } from './api';
 
-const p = (kind: string, rate: number, staffed = true): Producer => ({ key: `${kind}@${rate}`, kind, at: 0, rate, staffed });
+const p = (kind: string, rate: number, staffed = true): Producer => ({ key: `${kind}@${rate}`, kind: kind as Producer['kind'], at: 0, rate, staffed });
 
 describe('the count writes gold the way the language does', () => {
   test('grouped under 100,000, short above', () => {
@@ -36,7 +36,7 @@ describe('the gold card', () => {
     ]);
   });
   test('every kind of the design has a name; the almanac names the rest', () => {
-    for (const k of ['stall', 'shop', 'inn', 'pier', 'windmill', 'wheat', 'bakery', 'sawpit']) expect(kindName(k)).not.toBe(k);
+    for (const k of ['stall', 'shop', 'inn', 'pier', 'windmill', 'wheat-field', 'bakery', 'port', 'sawpit']) expect(kindName(k)).not.toBe(k);
     expect(kindName('chapel')).toBe('Chapel');
   });
 });

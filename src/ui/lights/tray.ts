@@ -101,15 +101,16 @@ export function createLightsTray(empire: () => Empire, opts: { bought?(n: number
     tag.replaceChildren(el('div', { class: 'lc-tag-name', text: t('Blocks') }), row(1), row(10));
   };
 
-  const priceOf = (id: ItemId): number | null => (SPECIAL.has(id) ? (empire().specials().find((s) => s.piece === id)?.price ?? null) : null);
+  const offerOf = (id: ItemId): { price: number; held: number } | null => (SPECIAL.has(id) ? (empire().specials().find((s) => s.piece === id) ?? null) : null);
+  /** A special piece's button: its price in gold, or (one bought and not yet placed) how many are held. */
   const paintButton = (button: HTMLElement, id: ItemId): void => {
-    const price = priceOf(id);
+    const offer = offerOf(id);
     let pill = button.querySelector<HTMLElement>(':scope > .lc-price');
-    if (price === null) return void pill?.remove();
+    if (offer === null) return void pill?.remove();
     if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
-    const html = `${COIN}<span>${goldText(price)}</span>`;
+    const html = offer.held > 0 ? `<span>×${offer.held}</span>` : `${COIN}<span>${goldText(offer.price)}</span>`;
     if (pill.innerHTML !== html) pill.innerHTML = html;
-    pill.classList.toggle('lc-price-short', empire().gold < price);
+    pill.classList.toggle('lc-price-short', offer.held === 0 && empire().gold < offer.price);
   };
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
