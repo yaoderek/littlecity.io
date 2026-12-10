@@ -60,8 +60,13 @@
 K10 0.039, R-K03 0.002 (0.12 ms together, the whole map; an edit re-resolves only its own island). A district
 resolve per edit with and without them: 42.7 / 43.3 ms medians (within noise).
 
-**Pictures**: `.context/pieces/shots/run3/` (quarry-day, quarryNear-day, sawpit-day, shut-day, square-day,
-landing-day, …-night), `run1/square-day.png` (the Monument and the Flag), `shots/guide-*.png`.
+**Pictures** (five browser runs in all, 1440×900 at 1x): after the trunk was merged `.context/pieces/shots/run5/`
+(landing day and night, quarryNear day and night, sawpit, sawpitLate); `run3/` (quarry, shut: the second sawpit
+by the pines with the empty house, square: the Flag's bench and board); `run1/square-day.png` (the Monument
+beside the Flag); `shots/guide-*.png` (the almanac pictures). The look script: `.context/pieces/look.mjs`.
+
+**Merged** `lights/main` (425a76a5) late: the scene list now has Work's `chains` and this `works`; the scene's
+exports of `lights-ready.ts` (Stage, night, town, fresh) are the same lines Work's branch has.
 
 **Asked of the Rules owner** (`src/empire/lights/**`, not touched here)
 - `blocks.ts` `SPECIAL_OF`: add `monument: 'monument'`. Until then a placed Monument costs nothing and the
@@ -74,4 +79,7 @@ landing-day, …-night), `run1/square-day.png` (the Monument and the Flag), `sho
 board stands at the house's door as for any producer with a structure.
 
 **Not done**: the felled tree itself (the carrier trims at a standing tree's foot; the woodcutter's felling is
-Work's); sawdust does not drift; a quarry on a natural cliff has only been seen in tests (seed 7 has none lit).
+Work's); sawdust does not drift; a quarry on a natural cliff has only been seen in tests (seed 7 has none lit);
+the cut face reads as pale stone steps against the bank, but close up its benches can look like a pale frame
+where the terrain's rounded bank covers their middles: worth a look in the scene (a sixth browser run was not
+taken); the log carrier was not caught on camera (tests only).
