@@ -129,6 +129,20 @@ export function chapter5(st: Stage): YardSite | null {
   return site;
 }
 
+/**
+ * The raid due next, played to and seen off (reported as the defence reports it), the game touched as a player
+ * touches it: so a scene that played on for many minutes does not open on raiders (the next comes 12 minutes on).
+ */
+function seeOffNextRaid(st: Stage): void {
+  for (let i = 0; i < 4 * 800 && st.e.raiding === null; i++) {
+    if (i % 40 === 0) st.e.touched(st.play);
+    st.tick(0.25);
+  }
+  const id = st.e.raiding;
+  if (id !== null) st.e.raidOver(id, { repelled: true, burnt: 0, stolen: false });
+  st.tick(1);
+}
+
 /** The middle of the slip (where the camera looks), from its site. */
 function slipMiddle(s: YardSite): { x: number; z: number } {
   return { x: s.x + 0.5 + s.dx * s.n * 0.5, z: s.z + 0.5 + s.dz * s.n * 0.5 };
@@ -185,6 +199,7 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
   st.grant({ setGold: 1300 });
   const a = launchOn(st, yard.key);
   const b = launchOn(st, yard.key);
+  seeOffNextRaid(st);
   if (a !== null && other) st.e.sendTrader(a, other);
   st.tick(2);
   st.grant({ setGold: 600 });

@@ -236,7 +236,7 @@ export function startShips(host: ShipsHost): Ships {
         hull.setAttribute('d', 'M0 -7 C3 -4 3.5 2 2.6 6 L-2.6 6 C-3.5 2 -3 -4 0 -7Z M-4.5 -1.5 L4.5 -1.5 L3.8 2.2 L-3.8 2.2Z');
         hull.setAttribute('fill', '#efe7d6');
         hull.setAttribute('stroke', '#3a2f2a');
-        hull.setAttribute('stroke-width', '1.3');
+        hull.setAttribute('stroke-width', '0.9');
         hull.setAttribute('stroke-linejoin', 'round');
         svg.append(line, hull);
         marks.set(s.id, (m = { line, hull, key: '' }));
@@ -246,7 +246,7 @@ export function startShips(host: ShipsHost): Ships {
       const [hx, hy] = view.worldToScreen([s.x, SEA_Y, s.z]);
       const [ax, ay] = view.worldToScreen([s.x + Math.sin(s.yaw), SEA_Y, s.z + Math.cos(s.yaw)]);
       const deg = (Math.atan2(ax - hx, -(ay - hy)) * 180) / Math.PI;
-      m.hull.setAttribute('transform', `translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${deg.toFixed(0)})`);
+      m.hull.setAttribute('transform', `translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${deg.toFixed(0)}) scale(1.6)`);
     }
   };
 

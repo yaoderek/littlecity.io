@@ -81,5 +81,8 @@ describe('the ships’ prepared scenes', () => {
     const free = e.towns().filter((x) => x.stance === 'friendly' && x.met && x.id !== plying!.route);
     expect(free.length).toBeGreaterThan(0);
     expect(e.producers().some((p) => p.key === `ship@${plying!.id}`)).toBe(true);
+    // Calm: no raid opens the scene (the last one was seen off just before).
+    expect(e.raiding).toBeNull();
+    expect(e.raidDue === null || e.raidDue > 300).toBe(true);
   });
 });
