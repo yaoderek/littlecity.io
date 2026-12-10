@@ -1,0 +1,114 @@
+// One world's save (design 16; plan Review Focus 4). Owner: Engine.
+//
+// An empire is kept as one record: the seed its world was generated from (the land, its finds and its
+// plan come back from the seed), the player's pieces and reshaped land, what has been seen through the
+// mist, and the empire's own state (kept as it is; later stages fill it). Plain data that IndexedDB
+// stores as it is. Reading a record never throws: a damaged piece is dropped and counted (the empire
+// opens repaired); a record that cannot be read at all, or one made by a newer version, is refused
+// (`readRecord` says which) and the caller keeps it untouched.
+
+import { cellInGrid, validPlacedKind } from '@/world/world';
+import { EDGE_KINDS, FLOOR_KINDS, PALETTE_SIZE, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
+import { SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
+import type { Block, Rot, World } from '@/core/world';
+
+/** This code writes records of this version; it reads every version up to it. */
+export const RECORD_VERSION = 1;
+
+export interface EmpireRecord {
+  v: number;
+  /** Which empire (one per browser today: 'main'). */
+  id: string;
+  /** The world's seed (generateEmpireWorld). */
+  seed: number;
+  size: number;
+  nextSeq: number;
+  /** [cell, kind, colour, rot, seq, style, ruin] per block. */
+  blocks: [number, string, number, number, number, number, number][];
+  floors: [number, string][];
+  edges: [number, string][];
+  /** Reshaped land: [column index, height]. */
+  land: [number, number][];
+  /** What has been seen through the mist: size × size, 0 not yet, else seen (src/empire/light.ts). */
+  seen: Uint8Array;
+  /** The empire's own state (later stages): kept as it is. */
+  state: Record<string, unknown>;
+  /** When it was written (ms since 1970), for the newer of two copies. */
+  saved: number;
+}
+
+export function toRecord(id: string, w: World, size: number, seen: Uint8Array, state: Record<string, unknown>, now: number): EmpireRecord {
+  return {
+    v: RECORD_VERSION,
+    id,
+    seed: w.seed,
+    size,
+    nextSeq: w.nextSeq,
+    blocks: [...w.blocks].map(([c, b]) => [c, b.kind, b.color, b.rot, b.seq, b.style ?? 0, b.ruin ?? 0]),
+    floors: [...w.floors],
+    edges: [...w.edges],
+    land: [...(w.terrainEdits ?? [])],
+    seen: seen.slice(),
+    state,
+    saved: now,
+  };
+}
+
+export type ReadResult =
+  | { ok: true; world: World; seen: Uint8Array; state: Record<string, unknown>; dropped: number }
+  | { ok: false; why: 'newer' | 'damaged' };
+
+const isInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n);
+
+/** The world in a record (the map must be open at the record's size). */
+export function readRecord(r: unknown): ReadResult {
+  try {
+    const rec = r as Partial<EmpireRecord> | null;
+    if (!rec || typeof rec !== 'object' || !isInt(rec.v) || rec.v < 1) return { ok: false, why: 'damaged' };
+    if (rec.v > RECORD_VERSION) return { ok: false, why: 'newer' };
+    if (!isInt(rec.seed) || !isInt(rec.size) || rec.size !== SIZE_X || !Array.isArray(rec.blocks)) return { ok: false, why: 'damaged' };
+    let dropped = 0;
+    const blocks = new Map<CellKey, Block>();
+    let top = 0;
+    for (const b of rec.blocks) {
+      const [c, kind, color, rot, seq, style, ruin] = Array.isArray(b) ? b : [];
+      const ok = cellInGrid(c) && validPlacedKind(kind) && isInt(color) && color >= 0 && color < PALETTE_SIZE && isInt(rot) && rot >= 0 && rot < 4 && isInt(seq) && seq > 0 && !blocks.has(c);
+      if (!ok) {
+        dropped++;
+        continue;
+      }
+      const block: Block = { kind: kind as PlacedKind, color, rot: rot as Rot, seq };
+      if (isInt(style) && style > 0) block.style = style;
+      if (isInt(ruin) && ruin > 0) block.ruin = ruin;
+      blocks.set(c, block);
+      top = Math.max(top, seq);
+    }
+    const floors = new Map<CellKey, FloorKind>();
+    for (const f of Array.isArray(rec.floors) ? rec.floors : []) {
+      const [c, k] = Array.isArray(f) ? f : [];
+      if (cellInGrid(c) && FLOOR_KINDS.includes(k as FloorKind)) floors.set(c, k as FloorKind);
+      else dropped++;
+    }
+    const edges = new Map<EdgeKey, EdgeKind>();
+    for (const e of Array.isArray(rec.edges) ? rec.edges : []) {
+      const [k, kind] = Array.isArray(e) ? e : [];
+      if (isInt(k) && k >= 0 && cellInGrid(k >> 1) && EDGE_KINDS.includes(kind as EdgeKind)) edges.set(k, kind as EdgeKind);
+      else dropped++;
+    }
+    const land = new Map<number, number>();
+    for (const l of Array.isArray(rec.land) ? rec.land : []) {
+      const [i, h] = Array.isArray(l) ? l : [];
+      if (isInt(i) && i >= 0 && i < SIZE_X * SIZE_Z && isInt(h) && h >= 0 && h <= 16) land.set(i, h);
+      else dropped++;
+    }
+    const n = SIZE_X * SIZE_Z;
+    const seen = rec.seen instanceof Uint8Array && rec.seen.length === n ? rec.seen.slice() : new Uint8Array(n);
+    if (!(rec.seen instanceof Uint8Array && rec.seen.length === n)) dropped++;
+    const nextSeq = isInt(rec.nextSeq) && rec.nextSeq > top ? rec.nextSeq : top + 1;
+    const world: World = { version: 1, seed: rec.seed, terrainGen: 2, nextSeq, blocks, floors, edges, ...(land.size ? { terrainEdits: land } : {}) };
+    const state = rec.state && typeof rec.state === 'object' ? (rec.state as Record<string, unknown>) : {};
+    return { ok: true, world, seen, state, dropped };
+  } catch {
+    return { ok: false, why: 'damaged' };
+  }
+}

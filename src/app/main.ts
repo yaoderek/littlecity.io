@@ -51,8 +51,9 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
 import { MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
-import { setLandGate, type LandGate } from '@/world/world';
+import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
+import { bootLights, runLights, type LightsRun } from './lights';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -132,6 +133,13 @@ const shared = townFromHash(location.hash);
 const sizeParam = Number(params.get('size'));
 const oneWorldSize = !scenarioName && !shared?.ok && Number.isInteger(sizeParam) && sizeParam > MAP_DEFAULT && sizeParam <= MAP_MAX ? sizeParam : 0;
 let oneWorld: OneWorld | null = null;
+/** Empire on one world: its light and saving, the world it was last lit for, the mist's version the view has. */
+let lightsRun: LightsRun | null = null;
+let litWorld: World | null = null;
+let mistVersion = -1;
+// Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
+// It takes the address before the first Empire build's lattice (below) is ever reached.
+const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now());
 
 // Empire (src/empire/session): only by its address until Derek signs it off. A share link or a scenario wins.
 // The last mode used is remembered (lc:mode); once Empire is signed off it opens next time by itself.
@@ -145,7 +153,7 @@ const rememberMode = (m: 'free' | 'empire'): void => {
   }
 };
 const lastMode = EMPIRE_OPEN && !scn && !shared?.ok && seedParam === null && storage()?.getItem(MODE_KEY) === 'empire';
-const asked = scn || shared?.ok || oneWorldSize ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
+const asked = scn || shared?.ok || oneWorldSize || lightsBoot ? null : (empireAsk(params) ?? (lastMode ? { kind: 'saved' as const } : null));
 /** Empire can be chosen in this page (the address asked for it, or it is signed off). */
 const empireReachable = EMPIRE_OPEN || params.has('empire');
 /** Free build, or an empire being played (`session`). */
@@ -157,7 +165,7 @@ if (boot) rememberMode('empire');
 /** The town on screen, once the game exists (the keeper asks before it does). */
 let gameNow: { readonly world: World; readonly terrain: Terrain } | null = null;
 /** Something of the player's is on the island: more than its starting trees, or reshaped land. */
-const isTown = (w: World): boolean => !oneWorld && (w.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(w, gameNow?.world === w ? gameNow.terrain : terrainOf(w));
+const isTown = (w: World): boolean => !oneWorld && !lightsBoot && (w.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(w, gameNow?.world === w ? gameNow.terrain : terrainOf(w));
 /**
  * In Empire the towns' library is not opened (nor its database made) until the player asks for My towns
  * (opening one leaves Empire), and the keeper's start writes nothing (design 11). Its later writes all
@@ -181,7 +189,7 @@ const keeper = createKeeper({
 });
 keeperQuiet = false;
 
-const saved = scn || seedParam !== null || boot || oneWorldSize ? null : loadTown(storage());
+const saved = scn || seedParam !== null || boot || oneWorldSize || lightsBoot ? null : loadTown(storage());
 /** A shared town opened by someone who has a town of their own: shown, but not saved over theirs until they say so. */
 let visiting = false;
 let start: GameStart;
@@ -190,6 +198,10 @@ if (shared?.ok) {
   start = townOf(shared.world);
   visiting = saved !== null;
   scn = undefined;
+} else if (lightsBoot) {
+  // Empire's own database keeps it; Free build's town, autosave and library are never written.
+  start = { world: lightsBoot.world, terrain: lightsBoot.terrain };
+  visiting = true;
 } else if (oneWorldSize) {
   setMapSize(oneWorldSize);
   const towns = Math.max(0, Math.min(12, Number(params.get('towns') ?? 4) | 0));
@@ -199,20 +211,8 @@ if (shared?.ok) {
   oneWorld = generateOneWorld(seedParam !== null ? Number(seedParam) | 0 : 5, oneWorldSize, towns, stamps);
   start = { world: oneWorld.world, terrain: oneWorld.terrain };
   visiting = true;
-  // Locked land: only the first landmass's territory is open; U opens the one under the middle of the view.
-  const gate: LandGate = { of: oneWorld.territories, open: new Set([1]) };
-  setLandGate(gate);
-  window.addEventListener('keydown', (e) => {
-    if (e.key.toLowerCase() !== 'u' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    const tg = e.target as HTMLElement | null;
-    if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
-    const [x, , z] = view.getCamera().target;
-    const id = gate.of[Math.floor(x) + Math.floor(z) * oneWorldSize] ?? 0;
-    if (id === 0) return;
-    if (gate.open.has(id)) return void ui?.feedback.toast(t('This land is already yours.'));
-    gate.open.add(id);
-    ui?.feedback.toast(t('This land is yours now: build on it.'));
-  });
+  // Locked land: only the first landmass's territory is open (a look at the gate; Empire's is the light).
+  setLandGate({ of: oneWorld.territories, open: new Set([1]) });
 } else if (boot) {
   start = boot.start;
 } else if (scn) {
@@ -632,7 +632,12 @@ const opening = view.getCamera();
 function homeCamera(): CameraPose {
   // One world: the whole-island view over the first landmass (its 48 square, as an island opens).
   const land = oneWorld?.lands[0];
-  const c = land ? { ...opening, zoom: 1.6, target: [land.x0 + 24, 1, land.z0 + 24] as [number, number, number] } : opening;
+  const fire = lightsBoot?.plan.landing.fire;
+  const c = fire
+    ? { ...opening, zoom: 1.8, target: [fire.x + 0.5, 1, fire.z + 0.5] as [number, number, number] }
+    : land
+      ? { ...opening, zoom: 1.6, target: [land.x0 + 24, 1, land.z0 + 24] as [number, number, number] }
+      : opening;
   // A phone held upright: pull back so the island's width fits the screen.
   const home = window.innerWidth < window.innerHeight ? { ...c, zoom: Math.max(0.7, c.zoom * Math.min(1, (window.innerWidth / window.innerHeight) * 1.05)) } : c;
   // A town taller than the old 32 storeys: drawn back and lifted until its tops are in the picture too.
@@ -658,7 +663,7 @@ ui = createInterface(withEmpire({
   view,
   game,
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
-  ...(oneWorld ? { mapControls: true } : {}),
+  ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,
   // Switching between Free build and Empire in the page (design 9.2): only where Empire can be reached.
   ...(empireReachable
@@ -819,6 +824,8 @@ ui = createInterface(withEmpire({
     },
   },
 }));
+// Empire on one world: the light over the land, the gate on edits, the empire kept (src/app/lights.ts).
+if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => ui?.feedback.toast(line), () => Date.now());
 // The sea (src/ui/empire/sea): the flagship, the helm, landfall, islands found.
 // Made with the jobs (syncJobs): the helm is one of them, and fishing from the deck another.
 const seaFor = (s: SessionDriver, j: EmpireJobs): SeaUi =>
@@ -889,11 +896,13 @@ if (postParam !== null) {
 
 window.addEventListener('pagehide', () => {
   autosave.flush();
+  lightsRun?.flush();
   session?.hidden();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden') return;
   leaving();
+  lightsRun?.flush();
   session?.hidden();
 });
 
@@ -974,7 +983,7 @@ function frame(now: number): void {
     view.setDressing(ready.dressing);
     life.sync(ready);
     lastReady = ready;
-    if (oneWorld) syncedAt = view.getCamera().target;
+    if (oneWorld || lightsBoot) syncedAt = view.getCamera().target;
     session?.dressed(ready);
     view.drawSeen?.();
     ui?.dressed(ready.dressing, ready.shape);
@@ -1005,7 +1014,16 @@ function frame(now: number): void {
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
-  if (oneWorld) {
+  // Empire: the light follows every change of the town, and the view is handed the mist when it changed.
+  if (lightsRun && litWorld !== game.world) {
+    litWorld = game.world;
+    lightsRun.update(game.world, game.shape);
+  }
+  if (lightsRun && lightsRun.field.version !== mistVersion) {
+    mistVersion = lightsRun.field.version;
+    (view as { setMist?(m: { size: number; bytes: Uint8Array; version: number } | null): void }).setMist?.(lightsRun.field);
+  }
+  if (oneWorld || lightsBoot) {
     const [fx, , fz] = view.getCamera().target;
     setLifeFocus(fx, fz);
     if (lastReady && !ready && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {

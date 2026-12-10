@@ -1,0 +1,40 @@
+// One world's save (plan Review Focus 4): a record comes back as the world it was; a damaged one opens
+// repaired (its bad pieces dropped) or is refused; a newer one is refused.
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { key, setMapSize } from '@/core/grid';
+import { generateEmpireWorld } from './empire-world';
+import { readRecord, toRecord, RECORD_VERSION } from './save';
+
+beforeAll(() => setMapSize(256));
+afterAll(() => setMapSize(48));
+
+describe('the empire record', () => {
+  test('a record comes back as the world it was, seen and all', () => {
+    const { world } = generateEmpireWorld(4);
+    const seen = new Uint8Array(256 * 256);
+    seen[1234] = 1;
+    const back = readRecord(structuredClone(toRecord('main', world, 256, seen, { coins: 3 }, 1)));
+    expect(back.ok).toBe(true);
+    if (!back.ok) return;
+    expect([...back.world.blocks]).toEqual([...world.blocks]);
+    expect(back.world.nextSeq).toBe(world.nextSeq);
+    expect(back.seen[1234]).toBe(1);
+    expect(back.state).toEqual({ coins: 3 });
+    expect(back.dropped).toBe(0);
+  });
+  test('a hand-edited record opens repaired: its impossible pieces are dropped', () => {
+    const { world } = generateEmpireWorld(4);
+    const rec = toRecord('main', world, 256, new Uint8Array(256 * 256), {}, 1);
+    rec.blocks.push([-5, 'house', 0, 0, 999, 0, 0], [key(3, 1, 3), 'dragon', 0, 0, 998, 0, 0], [key(4, 1, 3), 'house', 42, 0, 997, 0, 0]);
+    (rec as unknown as { seen: unknown }).seen = 'nothing';
+    const back = readRecord(rec);
+    expect(back.ok && back.dropped).toBe(4);
+    expect(back.ok && back.world.blocks.size).toBe(world.blocks.size);
+  });
+  test('a record that cannot be read, or one from a newer version, is refused', () => {
+    expect(readRecord(null)).toEqual({ ok: false, why: 'damaged' });
+    expect(readRecord({ v: 1, seed: 'x' })).toEqual({ ok: false, why: 'damaged' });
+    expect(readRecord({ v: RECORD_VERSION + 1 })).toEqual({ ok: false, why: 'newer' });
+    expect(readRecord({ v: 1, seed: 1, size: 48, blocks: [] })).toEqual({ ok: false, why: 'damaged' });
+  });
+});

@@ -118,7 +118,7 @@ function validRot(r: unknown): r is Rot {
   return r === 0 || r === 1 || r === 2 || r === 3;
 }
 const PLACED_KINDS = new Set<string>(['auto', ...Object.keys(KINDS)]);
-function validPlacedKind(k: unknown): k is PlacedKind {
+export function validPlacedKind(k: unknown): k is PlacedKind {
   return typeof k === 'string' && PLACED_KINDS.has(k);
 }
 function edgeInGrid(edge: unknown): edge is EdgeKey {
@@ -152,6 +152,14 @@ export function setLandGate(g: LandGate | null): void {
 }
 export function landGate(): LandGate | null {
   return gate;
+}
+/**
+ * "May the player build here", asked after every other check says yes: set by the Empire shell to the
+ * light's gate (src/app/lights.ts); absent in Free build.
+ */
+let buildGate: ((e: Edit) => EditResult) | null = null;
+export function setBuildGate(gate: ((e: Edit) => EditResult) | null): void {
+  buildGate = gate;
 }
 /** The refusal for a piece on locked land. */
 export const LOCKED_LAND = 'that land is not yours yet';
@@ -206,7 +214,9 @@ function canPlaceBlockKind(w: World, t: Terrain, cell: CellKey, kind: PlacedKind
 export function canApply(w: World, t: Terrain, e: Edit): EditResult {
   try {
     // The world's own island: the terrain passed may be the generated one, or one from before a land edit.
-    return verdict(w, islandOf(w, t), e);
+    const v = verdict(w, islandOf(w, t), e);
+    // Empire: the game's own yes, then the light's (src/empire/light.ts mayBuild, set by the shell).
+    return v.ok && buildGate ? buildGate(e) : v;
   } catch {
     return no('that edit could not be read');
   }

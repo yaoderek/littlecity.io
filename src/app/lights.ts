@@ -1,0 +1,189 @@
+// The Empire shell on one world (design 5, 6, 16; docs/lights/CONTRACTS.md, the shell). Owner: Engine.
+//
+// `?empire=1` opens the saved empire, or makes one; `?empire=new&seed=N` makes a throwaway (never
+// saved). The world is generateEmpireWorld's (src/world/big/empire-world.ts): the land comes back from
+// the seed, the player's pieces and what has been seen from the record (src/world/big/save.ts).
+//
+// Kept in its own IndexedDB database (`little-city-lights`, store `empires`, key `id`), never Free
+// build's. Never losing an empire: the record there is kept as `<id>.prev` before each write; a record
+// that cannot be read, or one made by a newer version, is put aside untouched (`<id>.kept.<time>`) and
+// never written over; a second tab that opens the same empire takes it over and this one stops writing;
+// where storage is blocked the player is told the empire lasts only until the page closes.
+//
+// Imports nothing from the first Empire build's lattice (src/empire/session, src/render/sea, fly/across).
+
+import { hash } from '@/core/rand';
+import { setMapSize } from '@/core/grid';
+import type { Terrain, World } from '@/core/world';
+import { FIRE_REACH, lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
+import { t } from '@/i18n';
+import type { ShapePlan } from '@/resolve/plan';
+import { EMPIRE_SIZE, generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
+import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
+import { setBuildGate } from '@/world/world';
+
+const DB = 'little-city-lights';
+const STORE = 'empires';
+const ID = 'main';
+const TAB_CHANNEL = 'little-city-lights-tabs';
+/** A change is written this long after the last one (ms). */
+const SAVE_DELAY = 1000;
+
+/** Where records are kept. Every call resolves; nothing here throws. */
+export interface Shelf {
+  get(id: string): Promise<unknown>;
+  put(rec: EmpireRecord | (Record<string, unknown> & { id: string })): Promise<boolean>;
+}
+
+const request = <T>(r: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+
+/** The empire's own database, or null where the browser will not keep one (storage blocked). */
+export async function openShelf(idb: IDBFactory | null | undefined = globalThis.indexedDB): Promise<Shelf | null> {
+  try {
+    if (!idb) return null;
+    const open = idb.open(DB, 1);
+    open.onupgradeneeded = () => {
+      if (!open.result.objectStoreNames.contains(STORE)) open.result.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    const db = await request(open);
+    return {
+      async get(id) {
+        try {
+          return (await request(db.transaction(STORE, 'readonly').objectStore(STORE).get(id))) ?? null;
+        } catch {
+          return null;
+        }
+      },
+      async put(rec) {
+        try {
+          await request(db.transaction(STORE, 'readwrite').objectStore(STORE).put(rec));
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface LightsBoot {
+  world: World;
+  terrain: Terrain;
+  plan: WorldPlan;
+  /** What has been seen through the mist (written in place by the light field; saved). */
+  seen: Uint8Array;
+  state: Record<string, unknown>;
+  /** Lines to tell the player once the page is up. */
+  say: string[];
+  /** Saved as it changes: false for a throwaway, an unreadable or newer record, or blocked storage. */
+  keeps: boolean;
+  shelf: Shelf | null;
+}
+
+/** Null without `?empire`; else the empire to open (the map is left open at its size). */
+export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf()): Promise<LightsBoot | null> {
+  const asked = params.get('empire');
+  if (asked === null) return null;
+  const say: string[] = [];
+  const fresh = (seed: number, keeps: boolean, shelf: Shelf | null): LightsBoot => {
+    const g = generateEmpireWorld(seed);
+    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps, shelf };
+  };
+  if (asked === 'new') {
+    const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
+    return fresh(seed, false, null);
+  }
+  const shelf = await open();
+  const newSeed = hash(now | 0, 'empire') | 0;
+  if (!shelf) {
+    say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
+    return fresh(newSeed, false, null);
+  }
+  const rec = await shelf.get(ID);
+  if (rec === null) return fresh(newSeed, true, shelf);
+  setMapSize(EMPIRE_SIZE);
+  const read = readRecord(rec);
+  if (!read.ok) {
+    if (read.why === 'newer') {
+      // Never written over: opened as a throwaway beside it.
+      say.push(t('This empire was saved by a newer Little City, so it will not be saved here.'));
+      return fresh(newSeed, false, null);
+    }
+    // Put aside untouched, and a new empire begun.
+    await shelf.put({ ...(rec as Record<string, unknown>), id: `${ID}.kept.${now}` });
+    say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
+    return fresh(newSeed, true, shelf);
+  }
+  const g = generateEmpireWorld(read.world.seed);
+  return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf };
+}
+
+export interface LightsRun {
+  readonly field: LightField;
+  /** The lights the resolver does not know of: the landing's fire (relit beacons and the Great Lighthouse later). */
+  readonly great: readonly Light[];
+  /** The world or its plans changed: light it again, and save soon. */
+  update(world: World, shape: ShapePlan): void;
+  /** Write now (the page is being hidden or closed). */
+  flush(): void;
+  /** The tab that wrote last; true once another tab has taken this empire over. */
+  readonly takenOver: boolean;
+}
+
+/** Lights the empire, gates the player's edits by the light, and keeps it saved. */
+export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
+  const fire = boot.plan.landing.fire;
+  const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
+  const field = maskOf(boot.plan.size, lightsOf(world, shape, great), boot.seen);
+  setBuildGate((e) => mayBuild(field, e));
+  let current = world;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let takenOver = false;
+  const tab = String(hash(now() | 0, 'tab', Math.floor(now() * 1000) % 1e9) >>> 0);
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(TAB_CHANNEL) : null;
+  if (boot.keeps && channel) {
+    channel.onmessage = (m: MessageEvent) => {
+      const d = m.data as { id?: string; tab?: string } | null;
+      if (!d || d.id !== ID || d.tab === tab || takenOver) return;
+      takenOver = true;
+      tell(t('This empire is open in another tab. What you do here is not kept.'));
+    };
+    channel.postMessage({ id: ID, tab });
+  }
+  const write = (): void => {
+    timer = null;
+    const shelf = boot.shelf;
+    if (!boot.keeps || takenOver || !shelf) return;
+    const rec = toRecord(ID, current, boot.plan.size, boot.seen, boot.state, now());
+    void (async () => {
+      const before = await shelf.get(ID);
+      if (before) await shelf.put({ ...(before as Record<string, unknown>), id: `${ID}.prev` });
+      if (!(await shelf.put(rec))) tell(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
+    })();
+  };
+  // A new empire is written at once.
+  if (boot.keeps) write();
+  for (const line of boot.say) tell(line);
+  return {
+    field,
+    great,
+    update(w, s) {
+      current = w;
+      field.setLights(lightsOf(w, s, great));
+      if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
+    },
+    flush() {
+      if (timer) clearTimeout(timer);
+      write();
+    },
+    get takenOver() {
+      return takenOver;
+    },
+  };
+}
