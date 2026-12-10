@@ -48,8 +48,18 @@ const SIM_FINDS: Find[] = [
   { id: 'wreck', kind: 'wreck', x: 100, z: 100, landmass: -1 },
   { id: 'beacon', kind: 'beacon', x: 130, z: 120, landmass: 1 },
 ];
-/** Trees standing in the clearing's light for the model to fell (the landing has about 55; some 20 are near). */
-export const SIM_TREES = 20;
+/**
+ * Trees standing in the fire's first light for the model to fell (the world puts four at the clearing's edge
+ * to cut and more in the wooded shore it lights), and how many more each level of the fire brings into light.
+ */
+export const SIM_TREES = 6;
+export const SIM_TREES_PER_LEVEL = 6;
+/** The model taps a spar onto the first night's fire every this many seconds (or when it burns low): all five things come. */
+export const SPAR_EVERY = 20;
+/** The landing's fire, for the model (where it stands only matters to the light it answers). */
+const SIM_FIRE = { x: 12, z: 12 };
+/** Gold the model keeps when building up the fire (the stall and blocks come first). */
+export const FIRE_KEPT = 40;
 /** Gold the model player keeps back when buying blocks. */
 export const GOLD_KEPT = 10;
 
@@ -176,6 +186,12 @@ export interface SimResult {
   ch4At: number | null;
   /** The steps in the order they were built. */
   order: number[];
+  /** The first fifteen minutes: how many of them had something done in them; when the stall was bought, the first spar fed, the fire first built up; spars fed. */
+  activeMinutes: number;
+  stallAt: number | null;
+  sparAt: number | null;
+  fireAt: number | null;
+  sparsFed: number;
   /** The longest stretch (seconds) of only passing the time with no boat on its way; seconds when nothing suggested could be made. */
   longestIdle: number;
   unmakeable: number;
@@ -200,6 +216,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let play = 0;
   let e: Empire = createEmpire(seed, null, now);
   e.setFinds(SIM_FINDS);
+  e.setFire(SIM_FIRE.x, SIM_FIRE.z);
   let built = 0;
   const order: number[] = [];
   const see = (mask: number) => {
@@ -218,10 +235,12 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   };
   const at: CellKey = key(10, 1, 10);
   /** The trees in the light the model fells, in turn (a stump waits to grow back): the woods of the clearing. */
-  const woods: CellKey[] = Array.from({ length: SIM_TREES }, (_, i) => key(30 + (i % 10), 1, 30 + Math.floor(i / 10)));
+  const woods: CellKey[] = Array.from({ length: SIM_TREES + SIM_TREES_PER_LEVEL * 3 }, (_, i) => key(30 + (i % 10), 1, 30 + Math.floor(i / 10)));
   const nextTree = (): CellKey => {
+    // The fire's light holds a few trees; each level built up brings more out of the mist.
     const stumps = new Set(e.stumps().map((t) => t.at));
-    return woods.find((c) => !stumps.has(c)) ?? woods[0]!;
+    const lit = woods.slice(0, SIM_TREES + SIM_TREES_PER_LEVEL * e.fire.level);
+    return lit.find((c) => !stumps.has(c)) ?? lit[0]!;
   };
   let busy = 0;
   let job: 'fishing' | 'felling' | null = null;
@@ -247,6 +266,18 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let idleRun = 0;
   let longestIdle = 0;
   let unmakeable = 0;
+  // The first fifteen minutes: seconds of each minute the player did something (built, bought, fed the fire,
+  // a job, a tap), and when the stall was bought, the fire first fed (spar or gold), the fire built up.
+  const busyMinute = new Array<number>(15).fill(0);
+  let stallAt: number | null = null;
+  let sparAt: number | null = null;
+  let fireAt: number | null = null;
+  let sparsFed = 0;
+  let lastSpar = -Infinity;
+  const acted = () => {
+    const m = Math.floor((play - 1) / 60);
+    if (m < 15) busyMinute[m] = Math.max(busyMinute[m]!, 1);
+  };
   const startJob = (j: 'fishing' | 'felling', toPassTime = false) => {
     say(toPassTime ? `${j}, waiting` : j);
     job = j;
@@ -290,6 +321,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       now += player.gap * 1000;
       e = createEmpire(seed, snap, now);
       e.setFinds(SIM_FINDS);
+      e.setFire(SIM_FIRE.x, SIM_FIRE.z);
       if (upTo >= 4) {
         e.setTowns(SIM_TOWNS);
         listen();
@@ -362,6 +394,27 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         say('mended');
       }
     }
+    // The first night: a spar on the fire whenever it burns low (Round A, proposal 5).
+    if (e.spars > 0 && (e.glow < 1 || play - lastSpar >= SPAR_EVERY)) {
+      const g = e.feedSpar();
+      if (g) {
+        sparsFed++;
+        lastSpar = play;
+        sparAt ??= play / 60;
+        acted();
+        say(`a spar on the fire: ${g}`);
+      }
+    }
+    // Build up the fire when the gold is there and nothing in the build order wants it more (proposal 1).
+    if (e.chapter >= 2 && e.fire.price !== null && e.gold >= e.fire.price + FIRE_KEPT) {
+      const l = e.feedFire();
+      if (l) {
+        fireAt ??= play / 60;
+        acted();
+        say(`built up the fire: reach ${l.reach}`);
+      }
+    }
+    if (busy > 0 || job) acted();
     if (busy > 0) {
       busy--;
       if (busy === 0 && job) {
@@ -375,6 +428,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       }
       continue;
     }
+    if (busy > 0 || job) acted();
     // Never stuck (Review Focus 3): with nothing at all, a tree can always be felled.
     if (e.blocks <= 0 && e.gold <= 0) {
       broke++;
@@ -386,7 +440,10 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     for (const r of e.ripe()) {
       const g = e.gather(r.key, 'tap');
-      if (g) e.carried(g.id, g.stops.length - 1);
+      if (g) {
+        e.carried(g.id, g.stops.length - 1);
+        acted();
+      }
     }
     // The town asks always has something the player can make with what it holds.
     if (!e.suggestions().some((x) => recipeOf(ENTRIES.find((en) => en.id === x.entry)!).blocks <= e.blocks)) unmakeable++;
@@ -477,6 +534,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         if (!tray) continue; // not on the tray yet
         if (tray.held < 1) {
           if (e.gold >= tray.price && e.buySpecial(step.special)) {
+            if (step.special === 'stall') stallAt ??= play / 60;
+            acted();
             say(`bought a ${step.special}`);
             did = true;
           } else lack ??= { why: 'gold', edits: step.edits };
@@ -533,7 +592,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, order, longestIdle, unmakeable, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, sparAt, fireAt, sparsFed, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
 /** Every kind of player on `seeds` seeds, through chapter `upTo`'s end (2: the flag). */
