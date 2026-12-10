@@ -131,6 +131,17 @@ export class Director {
   pump: PumpCart | null = null;
   /** The town mends its own damage when things are quiet (the menu's Rebuild switch). */
   rebuild = true;
+  /**
+   * Empire only (src/life/lights/raid, design 11.2 "Nothing rebuilds by itself"): the town never begins mending
+   * a building by itself; it finishes what the player paid to mend (its scaffolding is up), and trees grow
+   * back. False in Free build, where everything damaged mends.
+   */
+  paidMending = false;
+  /**
+   * Empire only (src/life/lights/raid): asked before Lightning, the Bomb, the Big One and Mend act (a power is
+   * spent, a mend paid for); a reason refuses it. Null in Free build.
+   */
+  gate: ((tool: 'torch' | 'bomb' | 'nuke' | 'mend', cell: CellKey | null) => string | null) | null = null;
   /** Where the reader looks from (degrees; the app sets it each frame): flames are drawn turned toward them. */
   camera = { yaw: 45, pitch: 35 };
 
@@ -447,6 +458,8 @@ export class Director {
       }
       const ruins = cells.map((c) => shape.world.blocks.get(c)!.ruin!);
       if (ruins.some((r) => (r & 16) !== 0)) continue; // chunks still in the air
+      // Empire: only what was paid for (scaffolding up), and trees.
+      if (this.paidMending && !ruins.some((r) => (r & 8) !== 0) && shape.structures.get(sid)?.kind !== 'tree') continue;
       const owed = this.mendOwed.get(sid);
       const rate = this.crewed.has(sid) || this.remote.has(sid) ? MEND.crew : 1;
       // First the scaffolding goes up (one repair); then a step each time the owed seconds reach MEND.step.

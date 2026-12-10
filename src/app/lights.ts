@@ -18,6 +18,11 @@
 
 import { hash } from '@/core/rand';
 import { createEmpireJobs, type EmpireJobs, type JobsEmpire } from '@/empire/jobs';
+import { createGunBubbles, createGunJob } from '@/empire/jobs/gun';
+import type { EmpireEvents } from '@/empire/lights-api';
+import { onCannonTap } from '@/life/cannon/guns';
+import { lightsRaidsOf } from '@/life/lights/raid/raid.system';
+import { mendQuote } from '@/life/lights/raid/defence.system';
 import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
@@ -214,6 +219,11 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       if (!(await shelf.put(rec))) tell(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     })();
   };
+  // ── Defence owner (Stage 3): raids set out only in a game being played (the rules' touched) ──
+  // Any input (a key, a press, the wheel) reports the seconds played so far: an idle game is never attacked.
+  const touch = (): void => guarded('touch', () => empire.touched(play));
+  for (const type of ['pointerdown', 'keydown', 'wheel'] as const) globalThis.addEventListener?.(type, touch, { passive: true, capture: true });
+  // ── end Defence owner ──
   // A new empire is written at once.
   if (boot.keeps) write();
   for (const line of boot.say) tell(line);
@@ -294,3 +304,37 @@ export function startLightsJobs(o: {
     ...(o.track ? { track: o.track } : {}),
   });
 }
+
+// ── Defence owner (Stage 3): manning a gun, and the raids' dev handle ───────────────────────────────
+/**
+ * The gun job (src/empire/jobs/gun.ts) registered with the jobs' frame, the bubbles over the town's guns in
+ * a raid (and a tap on a gun itself) to man one, and the handles for the console and the browser checks:
+ * `raid(e)` plays a raid as the rules' event would (never reported to the rules), `mendQuote(cell)` is
+ * Mend's price at a building (Interface shows it at the cursor). `frame()` once a frame, after the jobs.
+ */
+export interface LightsDefence {
+  frame(): void;
+  /** Mans the gun at `cell` (false: no raid, or a job runs). */
+  man(cell: number): boolean;
+  raid(e?: Partial<EmpireEvents['raid']>): void;
+  mendQuote(cell: number): ReturnType<typeof mendQuote>;
+  dispose(): void;
+}
+
+export function startLightsDefence(o: { view: TownView; jobs: EmpireJobs; parent: HTMLElement; hud?: { readonly hidden?: boolean } }): LightsDefence {
+  const stage = o.view.stage;
+  o.jobs.frame.register(createGunJob() as never);
+  const bubbles = createGunBubbles({ view: o.view, frame: o.jobs.frame, parent: o.parent, hidden: () => o.hud?.hidden === true, onTap: (fn) => onCannonTap(stage, fn) });
+  let devId = -1;
+  return {
+    frame: () => bubbles.frame(),
+    man: (cell) => bubbles.man(cell),
+    raid(e = {}) {
+      const c = o.view.getCamera().target;
+      lightsRaidsOf(stage)?.play({ id: devId--, ships: 1, raiders: 4, from: { x: c[0]! - 30, z: c[2]! - 30 }, warned: true, landsIn: 25, ...e });
+    },
+    mendQuote: (cell) => mendQuote(stage, cell),
+    dispose: () => bubbles.dispose(),
+  };
+}
+// ── end Defence owner ──

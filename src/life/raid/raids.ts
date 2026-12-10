@@ -19,13 +19,21 @@ import { scenesOf, type Scene } from '../town/scenes';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { StructureId } from '@/resolve/plan';
 import type { Raid, RaidSound } from './raid';
-import type { RaidKind } from './site';
+import type { RaidKind, RaidSite } from './site';
 
 export interface Summon {
   at: { x: number; z: number } | null;
   kind?: RaidKind;
   /** Came on its own (the switch), not from the tool. */
   auto?: boolean;
+  /**
+   * Empire only (src/life/lights/raid): the most raiders this party brings, a change to the planned site
+   * (its way in out of the mist), and the raid once it is made (its gold, its warning). Free build never
+   * passes them.
+   */
+  band?: number;
+  route?: (site: RaidSite) => RaidSite;
+  made?: (raid: Raid) => void;
 }
 
 export interface Raids {
