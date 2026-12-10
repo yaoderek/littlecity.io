@@ -90,31 +90,37 @@ word was taken as done, and Derek saw it only at the end. This run goes
 back to the spine and adds what was missing: an independent verifier and a
 play review at every stage, and Derek at every gate.
 
-**Every stage runs the same eight steps:**
+**Every stage runs the same six steps** (expedited at Derek's request,
+2026-12-09: "I can review myself much faster than you can. You don't need
+to spin up browsers as much ... ping me when it's something I need to
+review"):
 
 ```
 1 Contract   orchestrator   the stage's interfaces and file ownership, frozen
 2 Build      2–4 owners     whole domains, in parallel, own worktrees
-3 Join       orchestrator   merge; typecheck, lint, the stage's tests
-4 Verify     1 verifier     a fresh agent whose only job is to break it
-5 Review     2 directors    art (how it looks) and play (how it plays), scored
-6 Fix        the owners     one pass on everything below the bar; re-scored
-7 Gate       orchestrator   full unit suite, standing checks, every picture
-8 Derek      ★              plays it on the preview; go, or what is wrong
+3 Join       orchestrator   merge; typecheck, lint, the stage's tests, one smoke run
+4 Art        1 director     everything drawn, scored; one fix pass below the bar
+5 Derek      ★              pinged; plays it on the preview; go, or what is wrong
+6 Fix, gate  owners, orch.  his notes fixed; full unit suite; standing checks; log
 ```
+
+Derek is the verifier and the play director: no agent plays the game
+through before he does. Browsers are for the art director, the discovery
+rounds, an owner's one look at what it drew, and the standing checks at a
+gate. A verifier agent is used only on call: to reproduce and fix a bug
+Derek reports, or to re-run the checks.
 
 and, after the stages marked in section 6:
 
 ```
-9 Discovery  2 explorers    play what exists; propose new mechanics, assets
+7 Discovery  2 explorers    play what exists; propose new mechanics, assets
              orchestrator   curates; Derek sees the shortlist
-             2 builders     build what is accepted; back through 4–7
+             2 builders     build what is accepted; back through 3–6
 ```
 
 - **Nobody's word is "done".** An owner's report ends its step, nothing
-  more. A stage is done when the verifier's log has no open bug, both
-  directors score 4 or more on every line, the gate's checks pass, and
-  Derek has played it.
+  more. A stage is done when the art director scores 4 or more on every
+  line, the gate's checks pass, and Derek has played it and said go.
 - **One stage at a time.** The next stage's builders do not start until
   Derek has passed the gate before it. (The orchestrator may write the next
   stage's contract meanwhile.)
@@ -150,9 +156,9 @@ and, after the stages marked in section 6:
 4. **Task loop**, for every unit:
    - [ ] Write the tests your row names; run them; see them fail.
    - [ ] Implement until they pass.
-   - [ ] See it in the real game (`tools/turn.sh gpu`, real input) at
-         1440×900 at pixel ratio 1 and at 390×844 with touch; look at the
-         pictures; fix what looks wrong.
+   - [ ] If the unit draws something: one look at it in the real game
+         (`tools/turn.sh gpu`, one short run at 1440×900), and fix what
+         looks wrong. Logic is proven by its tests, not by a browser.
    - [ ] Typecheck and lint clean on your files; translations in.
    - [ ] Commit.
 5. **Looking is part of done.** Anything that can be seen is judged from
@@ -168,7 +174,7 @@ and, after the stages marked in section 6:
 
 ## 4. The bars
 
-**Verifier (step 4).** Real mouse, wheel, keys and touch only. Tries what a
+**Verifier (on call only).** Real mouse, wheel, keys and touch only. Tries what a
 curious, impatient player tries: every limit of the camera, every tool on
 every target, every moment to leave, reload or go idle, every size and
 three languages. Looks at every screenshot. Fixes at the cause, with a
@@ -177,7 +183,7 @@ test, or returns it to its owner with exact steps. Keeps
 NOT TRIED list. The stage does not pass with an open bug or an untried
 item the orchestrator judges matters.
 
-**Art director (step 5), 1–5 a line; below 4 on any line is a redo:**
+**Art director (step 4), 1–5 a line; below 4 on any line is a redo:**
 - *Reads at a glance* from the whole-map view, by day, dusk and night.
 - *Calm*: nothing flickers, pops, crawls or z-fights; motion flows.
 - *Line and colour*: ink where a pen would put it; palette only; no
@@ -188,8 +194,8 @@ item the orchestrator judges matters.
   eye sees of them, never one token piece.
 - *Motion*: weight, anticipation, nothing that shrinks or fades away.
 
-**Play director (step 5), 1–5 a line; below 4 on any line is a redo.**
-Plays the stage cold from landfall, only from what the screen says:
+**Play (Derek's own; the lines he is judging, kept here so owners build
+toward them):**
 - *Always something to do next*, and the screen says what, without the
   almanac.
 - *Every action is answered* within a second, visibly.
@@ -199,10 +205,8 @@ Plays the stage cold from landfall, only from what the screen says:
   something that will be ready on return.
 - *The story holds*: this chapter's mechanics feel like part of the tale,
   not bolted on.
-Writes what it felt minute by minute, and the three changes that would
-most improve it.
 
-**Gate (step 7), the orchestrator's own:** the full unit suite; the
+**Gate (step 6), the orchestrator's own:** the full unit suite; the
 standing checks (`nav-check`, `fly-check`, `sea-flicker`, each stage's own
 check); the pacing simulator on 20 seeds; Free build's pixel and bench
 proof; every picture and clip looked at; the run log written.
@@ -249,8 +253,7 @@ needs the real-game evidence of rule 4.
 | **Look** | `src/render/**` | A calm sea with nothing floating in it; the mist as one still gradient over land and sea; the soft ring at the light's edge; seen shapes in pencil; the flat map at far zoom showing clear, seen and unknown; fly mode and the rebuilt controls on the big world | `tools/sea-flicker.mjs` (clock running, both pixel ratios) at zero; `nav-check` and `fly-check` passing on one world; 60 fps on this Mac at every zoom, 30 on the slowed phone page |
 | **Light** | `src/empire/light.ts`, `src/empire/api.ts`, the gate on edits | Great and small lights (design 6), the clear and seen masks kept up to date as the player builds, the refusal over mist with its one line, a lost light sleeping its land | `a small light needs a great light within 45`, `fences and bridges are not lights`, Review Focus 2 |
 
-Then: Verify, Review (art: the mist, the sea, the map, the light's edge;
-play: moving round the world, building in the light, flying), Fix, Gate.
+Then: Join, Art (the mist, the sea, the map, the light's edge), Derek.
 
 **Gate 0 ★:** Derek plays a world with nothing in it but the landing's
 clearing, free blocks, the mist, the boat's view and the map. He says
@@ -364,8 +367,8 @@ the game going on after.
 - Carried over when its stage comes (design 15): the rules engine and
   simulator, the jobs, Cannon and Flag, the war buildings and squads, the
   towns' standing, the flat map's drawing, the controls, the translations.
-- About 60 agent runs in all. With two browsers at a time on this Mac a
-  stage takes several hours; the run is days, not one night.
+- About 40 agent runs in all. A stage is a few hours of building and then
+  waits on Derek, not on browsers.
 
 ## 9. Self-review against the design
 
