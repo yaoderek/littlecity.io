@@ -618,7 +618,8 @@ void main(){
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
     // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
     // warm thing in a dark world.
-    float rim = smoothstep(0.0, 0.5, lit) * low;
+    // (Read outside the border from its distance, so the clear land inside is never tinted.)
+    float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * step(0.0, gMistEdge) * low;
     vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
     vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
     under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
@@ -626,11 +627,10 @@ void main(){
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
     // so nothing stands in ink on ground already gone to pencil).
     e *= mix(1.0, 0.35 * seen, pow(fogged, 0.6));
-    // The edge of the empire, drawn: one faint, broken pencil line along the light's half-way, still
-    // and following its true shape (a pixel wide at any zoom).
-    float iso = 1.0 - smoothstep(0.6, 1.6, abs(lit - 0.5) / max(fwidth(lit), 1e-4));
-    float dash = smoothstep(0.42, 0.62, n2(wp.xz * 0.3 + 11.0)) * (0.6 + 0.4 * n2(wp.xz * 1.7));
-    e = max(e, iso * dash * low * mix(0.24, 0.12, night));
+    // The edge of the empire is the mist's own edge (no line drawn: Derek, 2026-12-09): a wash's lip, the
+    // mist a little denser just past the border, as pigment gathers where a wash dries.
+    float lip = smoothstep(0.15, 0.55, gMistEdge) * (1.0 - smoothstep(0.7, 1.8, gMistEdge)) * low;
+    g = mix(g, g * mix(0.93, 0.86, night), lip * fogged);
     mistGrain = fogged;
   }
 #endif

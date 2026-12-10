@@ -312,6 +312,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     tMistOld: { value: null as THREE.Texture | null },
     uMistSize: { value: new THREE.Vector2(1, 1) },
     uMistReveal: { value: new THREE.Vector4() },
+    uMistTime: { value: 0 },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -1746,6 +1747,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const dt = lastSeconds === null ? 0 : Math.max(0, seconds - lastSeconds);
       lastSeconds = seconds;
       groundMotion.tick(seconds);
+      mistUniforms.uMistTime.value = seconds;
       // The Lights: the light's front, spreading from its lamp (or the mist closing in), until it is done.
       if (spread) {
         const f = frontAt(spread.r, seconds - spread.from);

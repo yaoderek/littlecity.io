@@ -80,15 +80,14 @@ void main(){
   vec3 pencil = mc * mix(mix(0.8, 0.96, night), mix(1.04, 1.12, night), rel);
   vec3 under = mix(mc, pencil, seen);
   float fogged = 1.0 - lit;
-  float rim = smoothstep(0.0, 0.5, lit);
+  float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * step(0.0, gMistEdge);
   vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
   vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
   under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
   vec3 col = mix(land, under, fogged);
-  // The edge of the light, drawn: one faint broken pencil line along its half-way (a pixel wide).
-  float isoL = 1.0 - smoothstep(0.6, 1.6, abs(lit - 0.5) / max(fwidth(lit), 1e-4));
-  float dash = smoothstep(0.42, 0.62, n2(p * 0.3 + 11.0)) * (0.6 + 0.4 * n2(p * 1.7));
-  col = mix(col, uInk, isoL * dash * mix(0.24, 0.12, night));
+  // The edge of the light is the mist's own edge, no line: a wash's lip just past the border.
+  float lip = smoothstep(0.15, 0.55, gMistEdge) * (1.0 - smoothstep(0.7, 1.8, gMistEdge));
+  col = mix(col, col * mix(0.93, 0.86, night), lip * fogged);
 
   // The marks, sized in screen pixels: home a little house, each great light a lit lamp, each find seen a
   // pin, the far goal a faint star (over the mist: it is told of, not seen).
@@ -147,7 +146,7 @@ void main(){
 
 /** The page's uniforms the map shares (the same objects, so it is graded and misted as the page is). */
 export type MapShared = Record<
-  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
+  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistTime' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
   THREE.IUniform
 >;
 
