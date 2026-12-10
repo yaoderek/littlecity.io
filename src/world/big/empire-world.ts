@@ -28,8 +28,10 @@ import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { generateTerrain } from '@/terrain/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { placeFinds, type Find } from './finds';
+import { reserveTowns, settleTowns, type WorldTown } from './towns';
 
 export type { Find, FindKind } from './finds';
+export type { WorldTown } from './towns';
 
 /** The empire's map, columns a side. */
 export const EMPIRE_SIZE = 256;
@@ -130,6 +132,11 @@ export interface WorldPlan {
   finds: Find[];
   /** The way by sea from the cove to the beacon (columns, every few), along the coast: finds lie within sight of it. */
   seaway: { x: number; z: number }[];
+  /**
+   * Chapter 4's survivor towns (Towns, ./towns.ts): the first within a skiff's reach of home, two more in the
+   * survivors' band; each a small island of its own with a whole town grown on it. Also in `holds`.
+   */
+  towns: WorldTown[];
 }
 
 export interface EmpireWorld {
@@ -255,6 +262,18 @@ const HOME_ACROSS: [number, number] = [62, 72];
  * that size (the caller is about to play it).
  */
 export function generateEmpireWorld(seed: number): EmpireWorld {
+  // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the
+  // finds no room, they are reserved again elsewhere.)
+  for (let variant = 0; ; variant++) {
+    try {
+      return generate(seed, variant);
+    } catch (e) {
+      if (variant >= 5) throw e;
+    }
+  }
+}
+
+function generate(seed: number, variant: number): EmpireWorld {
   const size = EMPIRE_SIZE;
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
@@ -437,6 +456,27 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     }
   }
 
+  // Chapter 4's survivor towns (./towns.ts): their small islands stamped, and a town grown on each, before the
+  // bands' landmasses fill the sea (the first within a skiff's reach of home, two in the survivors' band).
+  const reserved = reserveTowns({
+    seed, variant, size, height,
+    draw: (s, across) => {
+      const isl = island(s);
+      if (isl.bx1 < 0) return null;
+      const dr = drawIsland(isl, across / (Math.max(isl.bx1 - isl.bx0, isl.bz1 - isl.bz0) + 1));
+      return inOnePiece(dr) ? dr : null;
+    },
+    stamp: (dr, cx, cz, margin) => stamp(dr as Drawn, cx, cz, margin, false),
+    unstamp: (land) => unstamp(land as PlanLand),
+    settle: (land) => settle(land as PlanLand),
+    share: shareOf,
+    home: { x: M.x, z: M.z, r: R0, far: D },
+    fire: landingPlan.fire,
+    fireReach: SHAPED_FOR.fireReach,
+    margins: { near: MARGIN_HOME + 2, far: MARGIN_LAND },
+  });
+  const townLands = new Set(reserved.map((r) => r.land.id));
+
   // The bands between: positions at a share inside each band, at an angle into the map (a little past
   // square to either side: the margins refuse what would come too near an edge).
   const place = (band: Band, n: number, scale: [number, number], islet: boolean, tag: string): void => {
@@ -472,7 +512,6 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     return { x: c % size, z: Math.floor(c / size) };
   };
   const nationOf: Partial<Record<Band, Holding['nation']>> = { 'red-sails': 'red-sails', 'iron-fleet': 'iron-fleet', 'grey-court': 'grey-court' };
-  let survivors = 0;
   for (const land of lands) {
     const h = land.holds;
     if (land === lp) {
@@ -485,6 +524,7 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
       h.push({ kind: 'capital', x: land.x, z: land.z }, { kind: 'great-lighthouse', x: land.x, z: land.z });
       continue;
     }
+    if (townLands.has(land.id)) continue;
     if (land.islet) {
       h.push({ kind: rand(seed, 'islet', land.id) < 0.5 ? 'wreck' : 'shoal', ...waterBeside(land, 0) });
       continue;
@@ -495,7 +535,6 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
         if (rand(seed, 'shoal', land.id) < 0.5) h.push({ kind: 'shoal', ...waterBeside(land, 4) });
         break;
       case 'survivors':
-        if (survivors++ < 3) h.push({ kind: 'survivor-town', ...onLand(land, 0), mood: rand(seed, 'mood', land.id) < 0.6 ? 'friendly' : 'wary' });
         h.push({ kind: 'ruins', ...onLand(land, 1) });
         break;
       case 'iron-fleet':
@@ -517,6 +556,15 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq,
   });
   seq = placed.nextSeq;
+
+  // Chapter 4's survivor towns, reserved before the bands (./towns.ts): their levelled ground, berths, names
+  // and pieces, now that the finds are placed.
+  const grown = settleTowns({ seed, size, height, material, share: shareOf, fire: landingPlan.fire, seaway: placed.seaway, blocks, nextSeq: seq }, reserved);
+  seq = grown.nextSeq;
+  // The chart fragment in the bottle shows the first survivor town.
+  const firstTown = grown.towns[0];
+  const bottle = placed.finds.find((f) => f.kind === 'fragment');
+  if (bottle && firstTown) bottle.shows = { x: Math.round(firstTown.x), z: Math.round(firstTown.z), landmass: firstTown.landmass };
   const asHolding: Record<Find['kind'], HoldingKind> = { wreck: 'wreck', ruin: 'ruins', beacon: 'dead-beacon', timber: 'good-timber', shoal: 'shoal', fragment: 'shoal' };
   for (const land of lands) {
     if (land.band !== 'wilds' || land.islet) continue;
@@ -553,6 +601,7 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
       near,
       finds: placed.finds,
       seaway: placed.seaway,
+      towns: grown.towns,
     },
   };
 }

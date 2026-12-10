@@ -33,6 +33,12 @@ export interface TrayItem {
   group?: 'land';
 }
 
+/**
+ * Empire, chapter 4 (CONTRACTS Stage 3, Interface): the Tools drawer holds the Hand and the Mallet (free), Mend
+ * and the three powers after Change, Paint and Erase. Free build's Tools and Mischief drawers are unchanged.
+ */
+export const EMPIRE_TOOL_IDS: readonly MischiefToolId[] = ['hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke'];
+
 /** Empire: the special pieces bought with gold, in one group at the end of the Build drawer, in the order they arrive (art-1 fix 8). */
 export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'flag', 'monument'] as PieceId[];
 
@@ -129,6 +135,7 @@ export function paintsRuns(id: ItemId): boolean {
 
 /** One tray item; `empire`: as Empire's tray names it. */
 export function trayItem(id: ItemId, empire = false): TrayItem {
+  if (empire && (EMPIRE_TOOL_IDS as readonly string[]).includes(id)) return { id, drawer: 'tools', ...toolInfo()[id as ToolId], ...(id === 'nuke' ? { label: t('Big One'), hint: t('The Big One: a mushroom cloud and a crater') } : {}) };
   if (isToolId(id)) return { id, drawer: isMischiefTool(id) ? 'mischief' : 'tools', ...toolInfo()[id] };
   if (isLandTool(id)) return { id, drawer: 'nature', ...landInfo()[id], ...(id === 'raise' ? { group: 'land' as const } : {}) };
   const info = pieceInfo(empire)[id];
@@ -137,8 +144,8 @@ export function trayItem(id: ItemId, empire = false): TrayItem {
 
 /** The items of one drawer, in tray order (`empire`: with Empire's own pieces). Keys 1–9 and 0 pick them by position. */
 export function drawerItems(drawer: DrawerId, empire = false): TrayItem[] {
-  if (drawer === 'tools') return TOOL_IDS.map((id) => trayItem(id));
-  if (drawer === 'mischief') return MISCHIEF_TOOL_IDS.map((id) => trayItem(id));
+  if (drawer === 'tools') return [...TOOL_IDS, ...(empire ? EMPIRE_TOOL_IDS : [])].map((id) => trayItem(id, empire));
+  if (drawer === 'mischief') return MISCHIEF_TOOL_IDS.filter((id) => !empire || !(EMPIRE_TOOL_IDS as readonly string[]).includes(id)).map((id) => trayItem(id));
   // The Land group comes first in the Nature drawer.
   const land = drawer === 'nature' ? LAND_IDS.map((id) => trayItem(id)) : [];
   return land.concat(pieceItems(drawer, empire));
@@ -153,6 +160,7 @@ function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
     .map(({ item }) => item);
 }
 
-export function drawerOf(id: ItemId): DrawerId {
-  return trayItem(id).drawer;
+/** The drawer an item is in (`empire`: as Empire's tray has it: the Hand, Mallet, Mend and powers in Tools). */
+export function drawerOf(id: ItemId, empire = false): DrawerId {
+  return trayItem(id, empire).drawer;
 }

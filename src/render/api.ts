@@ -27,6 +27,17 @@ export interface MistMask {
    * `FindMark`): its column and kind. Drawn by the interface as pins over the map until the map draws them.
    */
   marks?: readonly { id: string; x: number; z: number; kind: 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber'; name?: string; done?: boolean }[];
+  /** The finds (columns): each shows on the map as a pin once the ground under it has been seen. */
+  finds?: readonly { x: number; z: number }[];
+  /** Towns (Stage 3): a survivor town not yet met: a thin wisp of smoke over the mist where it is, faint on the map. */
+  smoke?: readonly { x: number; z: number }[];
+  /**
+   * Stage 3 (Interface): the survivor towns on the map (./mapmarks.ts): a met town as its banner with its name
+   * beside it (tapped: `town:<id>`), one not yet met as its smoke where it shows (`smoke:<id>`). Absent: none.
+   */
+  towns?: readonly { id: string; x: number; z: number; name: string; met: boolean }[];
+  /** Stage 3 (Interface): where a raid under way comes from (a longship on the map), or null. */
+  raid?: { x: number; z: number } | null;
 }
 
 export interface CameraPose {

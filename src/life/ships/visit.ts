@@ -64,6 +64,7 @@ import { Crew, type Gangway, type Pile, type Spot } from './crew';
 import { Escort } from './escort';
 import { clearAhead, floatPoints, newsOf } from './news';
 import { removalPuff } from './puff';
+import { asleepAt } from '../focus';
 import { steamerSmoke, Tug } from './tug';
 import { critterPose } from '../mischief/critters';
 
@@ -1310,6 +1311,9 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         turn.due -= dt;
         const i = order.indexOf(k);
         if (i < 0 || i >= served || turn.due > 0 || started > 0 || berthBusy(k) || !shape) continue;
+        // Empire: no visit begins at a berth far from the view (src/life/focus.ts): its turn waits.
+        const at = ships.find((s) => s.berth.key === k)?.mooring;
+        if (at && asleepAt(at.x, at.z)) continue;
         const clear = keepClear.get(stage);
         if (clear) {
           const b = ships.find((s) => s.berth.key === k)?.berth;
@@ -1338,6 +1342,8 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         }
       }
       for (const ship of ships) {
+        // Empire: a ship far from the view sleeps where it is, and sails on when the view comes near.
+        if (ship.phase === 'idle' ? asleepAt(ship.mooring.x, ship.mooring.z) : asleepAt(ship.pose.x, ship.pose.z)) continue;
         stepShip(ship, dt, signals);
         if (ship.body && ship.phase !== 'idle') {
           news.ships.push({ x: ship.pose.x, z: ship.pose.z, yaw: ship.pose.yaw, stern: ship.hull.stern, bow: ship.hull.bow, halfBeam: ship.hull.halfBeam, speed: ship.phase === 'arriving' || ship.phase === 'leaving' ? ship.speed : 0 });

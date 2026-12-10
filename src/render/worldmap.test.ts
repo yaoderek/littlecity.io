@@ -119,4 +119,5 @@ describe('the map of the one world', () => {
     expect(c[7 + 7 * 16]).toBe(COVER.field);
     expect(tone[3 + 4 * 16]).toBeLessThan(5);
   });
+
 });

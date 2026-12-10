@@ -65,4 +65,27 @@ describe('the map\'s marks', () => {
     expect(markAt(laid, 600, 600)).toBeNull();
     expect(HIT_PX * 2).toBeGreaterThanOrEqual(28);
   });
+
+  test('Stage 3: a met town is its banner with its name, tapped as town:<id>; one not met its smoke; a survivor town\'s own light is no lamp of the player\'s; the raid a longship', () => {
+    const marks = marksOfMask({
+      lights: [{ x: 20, z: 32, great: true, id: 'fire' }, { x: 90, z: 90, great: true, id: 'town:town-1' }],
+      towns: [
+        { id: 'town-1', x: 90, z: 90, name: 'Calder', met: true },
+        { id: 'town-2', x: 120, z: 40, name: 'Ashby', met: false },
+      ],
+      raid: { x: 10, z: 10 },
+    });
+    expect(marks.map((m) => [m.id, m.art, m.name ?? null])).toEqual([
+      ['home', 'home', null],
+      ['town:town-1', 'town', 'Calder'],
+      ['smoke:town-2', 'smoke', null],
+      ['raiders', 'raiders', null],
+    ]);
+    // Tapped, and never merged with a find beside it; the raiders' mark is not tapped.
+    const laid = layMarks([...marks, { id: 'w', x: 92, z: 90, art: 'wreck' }], id, 1440, 900);
+    expect(markAt(laid, 90.5, 90.5)).toBe('town:town-1');
+    expect(markAt(laid, 120.5, 40.5)).toBe('smoke:town-2');
+    expect(markAt(laid, 10.5, 10.5)).toBeNull();
+    expect(laid.find((m) => m.id === 'w')?.count).toBe(1);
+  });
 });

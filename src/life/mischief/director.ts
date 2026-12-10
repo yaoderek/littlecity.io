@@ -136,6 +136,17 @@ export class Director {
    * until the player mends them: src/life/lights/finds). Free build never sets it.
    */
   keep: (sid: StructureId) => boolean = () => false;
+  /**
+   * Empire only (src/life/lights/raid, design 11.2 "Nothing rebuilds by itself"): the town never begins mending
+   * a building by itself; it finishes what the player paid to mend (its scaffolding is up), and trees grow
+   * back. False in Free build, where everything damaged mends.
+   */
+  paidMending = false;
+  /**
+   * Empire only (src/life/lights/raid): asked before Lightning, the Bomb, the Big One and Mend act (a power is
+   * spent, a mend paid for); a reason refuses it. Null in Free build.
+   */
+  gate: ((tool: 'torch' | 'bomb' | 'nuke' | 'mend', cell: CellKey | null) => string | null) | null = null;
   /** Where the reader looks from (degrees; the app sets it each frame): flames are drawn turned toward them. */
   camera = { yaw: 45, pitch: 35 };
 
@@ -435,7 +446,7 @@ export class Director {
     for (const [cell, b] of shape.world.blocks) {
       if (!b.ruin) continue;
       const sid = shape.structureAt.get(cell);
-      if (sid === undefined || burning.has(sid) || this.keep(sid)) continue;
+      if (sid === undefined || burning.has(sid)) continue;
       let l = bySid.get(sid);
       if (!l) bySid.set(sid, (l = []));
       l.push(cell);
@@ -451,7 +462,15 @@ export class Director {
         continue;
       }
       const ruins = cells.map((c) => shape.world.blocks.get(c)!.ruin!);
+      // What the town keeps as it is (the old empire's ruins) waits, unless its mending was paid for (Empire:
+      // scaffolding up is the player's own Mend, and the builders see it through).
+      if (this.keep(sid) && !(this.paidMending && ruins.some((r) => (r & 8) !== 0))) {
+        this.mendOwed.delete(sid);
+        continue;
+      }
       if (ruins.some((r) => (r & 16) !== 0)) continue; // chunks still in the air
+      // Empire: only what was paid for (scaffolding up), and trees.
+      if (this.paidMending && !ruins.some((r) => (r & 8) !== 0) && shape.structures.get(sid)?.kind !== 'tree') continue;
       const owed = this.mendOwed.get(sid);
       const rate = this.crewed.has(sid) || this.remote.has(sid) ? MEND.crew : 1;
       // First the scaffolding goes up (one repair); then a step each time the owed seconds reach MEND.step.

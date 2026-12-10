@@ -13,7 +13,8 @@
 | `/?empire=new&ready=voyage` | Chapter 3, mid-morning: the boat repaired at her berth, the wheel bubble over her, 1,200 gold, the nearest wreck found (a mark on the map), not salvaged |
 | `/?empire=new&ready=beacon` | Chapter 3: the boat lying off the dead beacon, "Relight · 900 gold" offered, 1,200 gold |
 | `/?empire=new&ready=away` | The town scene opened two hours after it was left: the return pays (5.2/s × 2 h) and the roofs give up their coins |
-| `raid`, `trader` | Stubs, greyed in the list: "not joined yet" |
+| `/?empire=new&ready=trader` | Chapter 4 (Stage 3 join): the beacon relit by the rules' own `relight`, the first survivor town seen and met; her trader due within 9 s (she comes in to the player's pier); 600 gold, 12 blocks; her load is a staffed producer's (seed 7: the orchard's apples), so both deals can be done at once |
+| `/?empire=new&ready=raid` | Chapter 4, the town friendly (both deals done at her first call, the load carried aboard, a gift of 250): the Cannon bought and set on the shore nearest the fire (a real edit), one Lightning bought, 300 gold; played on, touched as a player touches, until the raid sets out within 8 s: the town's warning, and sails out of the mist; small (3 raiders, one longship) |
 
 **How a scene is made.** `Stage` (headless): `generateEmpireWorld(seed)`, the scenario builder's `TownBuilder` on
 that world (canApply/applyEdit, the light's own build gate on), the same resolve the game runs, an empire from
@@ -54,6 +55,12 @@ place in the snapshot), but a fresh `?empire=1` or `?empire=new` is not.
   `e.touched(st.play)` every few seconds while ticking until `e.raidDue` is about 15; camera on the shore it
   comes from (the `raid` event's `from`). Promise: `raidDue` ≤ 20 and the shell's `touched` keeping it coming.
 - Then remove `stub` from both entries in `SCENES` and add their tests.
+
+**Stage 3 join (done):** the Stage gives its empire `setTowns(plan.towns)` and leaves the survivor towns' own houses
+out of its lights (`lightsOf(…, towns)`), as the shell does. WRITTEN in the two new scenes: the beacon's price, and
+in `raid` 1,250 gold before she lands (her blocks, the gift, the Cannon), then gold set to 300 + a strike's price.
+Tests: `trader` (met, due ≤ 10, both deals go through, the load a producer's) and `raid` (friendly, Cannon placed,
+one Lightning, raidDue ≤ 10, the event warned and small, and the landings on the player's own shore).
 
 **Weak / next.** The two shops both read as bakeries. The fountain does not count as fun (fun 0). The town's
 people are 24, not 20 (the cottages and the shops all house two). Other seeds: 3 checked (a test and a picture).

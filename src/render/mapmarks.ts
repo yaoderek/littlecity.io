@@ -14,10 +14,12 @@
 import * as THREE from 'three';
 
 /** What a mark is drawn as. */
-export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber';
-const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber'];
-/** Marks that can be tapped (the finds'). */
-const TAPPABLE = new Set<MarkArt>(['wreck', 'ruin', 'beacon', 'beacon-lit', 'timber']);
+export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders';
+const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders'];
+/** Marks that can be tapped (the finds', and Stage 3's survivor towns and their smoke). */
+const TAPPABLE = new Set<MarkArt>(['wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke']);
+/** Tappable marks that never merge with the finds (a town is always itself). */
+const ALONE = new Set<MarkArt>(['town', 'smoke']);
 
 export interface MapMark {
   id: string;
@@ -68,7 +70,7 @@ export function layMarks(marks: readonly MapMark[], toScreen: (x: number, z: num
     const [x, y] = toScreen(m.x, m.z);
     if (x < -60 || y < -60 || x > width + 60 || y > height + 60) continue;
     const laid: LaidMark = { id: m.id, art: m.art, x, y, count: 1, ids: [m.id], name: m.name, faint: !!m.faint, heading: m.heading ?? 0, tappable: TAPPABLE.has(m.art) };
-    if (!laid.tappable) {
+    if (!laid.tappable || ALONE.has(m.art)) {
       out.push(laid);
       continue;
     }
@@ -85,7 +87,7 @@ export function layMarks(marks: readonly MapMark[], toScreen: (x: number, z: num
     finds.push(laid);
   }
   // Drawn in this order: the goal and the lights under the finds, home and the boat on top.
-  const order: Record<MarkArt, number> = { goal: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, home: 3, boat: 4 };
+  const order: Record<MarkArt, number> = { goal: 0, smoke: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, town: 2, home: 3, raiders: 4, boat: 4 };
   return [...out, ...finds].sort((a, b) => order[a.art] - order[b.art]);
 }
 
@@ -247,6 +249,41 @@ function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
       g.stroke();
       break;
     }
+    case 'town': {
+      // Stage 3: a survivor town met: its banner on a pole, swallow-tailed, flying over two roofs
+      poly([[6, 23], [6, 17], [10, 13.5], [14, 17], [14, 23]], '#d9b48a');
+      poly([[13, 23], [13, 18], [17, 14.5], [21, 18], [21, 23]], '#c99a7a');
+      g.beginPath();
+      g.moveTo(23, 23);
+      g.lineTo(23, 3.5);
+      line(1.6);
+      g.stroke();
+      poly([[23.5, 4], [30, 4], [27.8, 7], [30, 10], [23.5, 10]], '#f2ead8', 1.3);
+      break;
+    }
+    case 'smoke': {
+      // Stage 3: a town not yet met: a thin wisp of woodsmoke rising and leaning off (a wash, no ink)
+      g.fillStyle = 'rgba(90, 82, 76, 0.42)';
+      for (const [x, y, r] of [[15, 21, 3.2], [16.5, 16.5, 3.8], [19, 12, 4.4], [22.5, 7.5, 4.8]] as const) {
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    }
+    case 'raiders':
+      // Stage 3: a raid under way, where the sails came from: a longship's hull and her red-striped sail, side on
+      poly([[4, 20], [28, 20], [25, 25], [7, 25]], '#7a5a3c');
+      g.beginPath();
+      g.moveTo(16, 20);
+      g.lineTo(16, 5);
+      line(1.5);
+      g.stroke();
+      poly([[9, 7], [23, 7], [22, 17], [10, 17]], '#f3ead8', 1.3);
+      g.fillStyle = '#b8402e';
+      g.fillRect(9.8, 10, 12.6, 2);
+      g.fillRect(10, 13.5, 12.2, 2);
+      break;
     case 'boat':
       // seen from above, bow up: her hull, the yard and her striped sail across it
       poly([[16, 4], [20.5, 12], [20, 25], [12, 25], [11.5, 12]], '#a2744f');
@@ -472,11 +509,15 @@ export function marksOfMask(mask: {
   lights?: readonly { x: number; z: number; great?: boolean; id?: string }[];
   goal?: { x: number; z: number };
   marks?: readonly { id: string; x: number; z: number; kind: string; name?: string; done?: boolean }[];
+  towns?: readonly { id: string; x: number; z: number; name: string; met: boolean }[];
+  raid?: { x: number; z: number } | null;
 }): MapMark[] {
   const out: MapMark[] = [];
   const finds = mask.marks ?? [];
   for (const l of mask.lights ?? []) {
     if (l.id === 'boat') continue;
+    // (Towns, Stage 3: a survivor town's own light is theirs, not a lamp of the player's: its banner is its mark.)
+    if (l.id?.startsWith('town:')) continue;
     if (l.id === 'fire') out.push({ id: 'home', x: l.x + 0.5, z: l.z + 0.5, art: 'home' });
     else if (l.great && !finds.some((f) => Math.hypot(f.x - l.x, f.z - l.z) < 2.5)) out.push({ id: l.id ?? `light@${l.x},${l.z}`, x: l.x + 0.5, z: l.z + 0.5, art: 'light' });
   }
@@ -485,6 +526,9 @@ export function marksOfMask(mask: {
     if (!art || !TAPPABLE.has(art)) continue;
     out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, art, ...(f.name ? { name: f.name } : {}), faint: f.kind === 'wreck' && !!f.done });
   }
+  // Stage 3: a met town as its banner, its name beside it; one not yet met as its smoke (no name: not known yet).
+  for (const t of mask.towns ?? []) out.push(t.met ? { id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, art: 'town', name: t.name } : { id: `smoke:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, art: 'smoke' });
+  if (mask.raid) out.push({ id: 'raiders', x: mask.raid.x + 0.5, z: mask.raid.z + 0.5, art: 'raiders' });
   if (mask.goal) out.push({ id: 'goal', x: mask.goal.x + 0.5, z: mask.goal.z + 0.5, art: 'goal' });
   return out;
 }
