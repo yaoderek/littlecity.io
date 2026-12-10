@@ -162,10 +162,12 @@ function draw(st: State, dt: number): void {
   const blocksTo = shown(blocksTargetNow());
   const coinTo = shown(coinTargetNow()) ?? blocksTo;
   let kept = 0;
+  let cards = 0;
   for (const f of st.flying) {
     f.age += dt;
     if (f.age >= RISE + FLY) {
       st.arrived++;
+      if (f.to === 'blocks') cards++;
       continue;
     }
     st.flying[kept++] = f;
@@ -207,6 +209,43 @@ function draw(st: State, dt: number): void {
   }
   st.flying.length = kept;
   st.pool.end();
+  // (The Blocks count rises as each card lands: the interface hears it here.)
+  if (cards > 0) {
+    const now = blockCardsNow(st.stage);
+    for (const fn of listeners.get(st.stage) ?? []) fn({ landed: cards, ...now });
+  }
+}
+
+// ── the Blocks count's cards (Derek, 2026-12-09: the count must rise as the cards land) ──
+
+const expected = new WeakMap<LifeStage, Map<string, number>>();
+const listeners = new WeakMap<LifeStage, Set<(p: { landed: number; flying: number; expected: number }) => void>>();
+
+/**
+ * A system that will fly block cards later for blocks the rules have already counted says how many are still
+ * to come (the trader's crates not yet carried ashore: two cards a crate); 0 when none. By its own name.
+ */
+export function expectBlockCards(stage: LifeStage, from: string, cards: number): void {
+  let m = expected.get(stage);
+  if (!m) expected.set(stage, (m = new Map()));
+  if (cards > 0) m.set(from, cards);
+  else m.delete(from);
+}
+
+/** Block cards flying to the count now, and those still to come. */
+export function blockCardsNow(stage: LifeStage): { flying: number; expected: number } {
+  const st = states.get(stage);
+  let n = 0;
+  for (const v of expected.get(stage)?.values() ?? []) n += v;
+  return { flying: st ? st.flying.filter((f) => f.to === 'blocks').length : 0, expected: n };
+}
+
+/** Hears block cards land at the Blocks count (how many this frame, and what is still flying or to come). */
+export function onBlockCards(stage: LifeStage, fn: (p: { landed: number; flying: number; expected: number }) => void): () => void {
+  let s = listeners.get(stage);
+  if (!s) listeners.set(stage, (s = new Set()));
+  s.add(fn);
+  return () => s.delete(fn);
 }
 
 function attach(st: State, e: TownEmpire | null): void {

@@ -38,7 +38,7 @@ import { reaches } from '@/life/town/hands';
 import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
-import { riseTo, coinUpAt } from '../gold.system';
+import { riseTo, coinUpAt, expectBlockCards } from '../gold.system';
 import { groundY, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker } from '../walker';
@@ -486,6 +486,8 @@ function poseLink(h: InstanceHandle, a: { x: number; y: number; z: number }, b: 
 function stepCrew(st: State, show: TownsShow, dt: number): void {
   const tr = show.trader;
   for (const lot of show.sold.splice(0)) st.ashore += Math.max(1, Math.min(4, Math.ceil(lot.blocks / 5)));
+  // (The Blocks count rises as her crates' cards land: it is told how many are still to come, two a crate.)
+  expectBlockCards(st.stage, 'trader', 2 * (st.ashore + st.crew.filter((c) => c.crate).length));
   const ship = st.ship;
   if (!tr || !ship || !st.drawn) return;
   // The crew on deck (made with her: they never appear from nowhere).
