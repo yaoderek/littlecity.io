@@ -34,7 +34,8 @@ export interface YardShape {
 export function yardShape(f: DockBase, cells: readonly CellKey[]): YardShape | null {
   const len = cells.length / 3;
   if (!Number.isInteger(len) || len < SHIPYARD.slipMin) return null;
-  let x0 = 99, x1 = -1, z0 = 99, z1 = -1;
+  // (Lights, Stage 4: from Infinity, not 99: on the one world of 256 columns a dock past column 99 is a shipyard too.)
+  let x0 = Infinity, x1 = -1, z0 = Infinity, z1 = -1;
   for (const c of cells) {
     if (keyY(c) !== 0) return null;
     x0 = Math.min(x0, keyX(c));

@@ -1,0 +1,88 @@
+// The ships' prepared scenes (./ships.ts): each built headlessly, opened as the shell opens an empire (runLights
+// over the boot, the town's plans shown it, a few frames played with the sky), and checked for what its line in
+// the list promises. When one fails, the scene no longer shows what its card says: mend the scene.
+
+import { afterAll, describe, expect, test } from 'vitest';
+import { setMapSize } from '@/core/grid';
+import type { Empire } from '@/empire/lights-api';
+import { resolveDressing, resolveShape } from '@/resolve/index';
+import { setBuildGate } from '@/world/world';
+import { readyBoot, SCENES, type SceneId } from '../lights-ready';
+import { runLights, skyNow, type LightsBoot } from '../lights';
+
+afterAll(() => {
+  setBuildGate(null);
+  setMapSize(48);
+});
+
+const NOW = 1_800_000_000_000;
+
+function open(boot: LightsBoot): { e: Empire; frames(seconds: number): void } {
+  let clock = NOW + 300;
+  const shape = resolveShape(boot.world, boot.terrain);
+  const run = runLights(boot, boot.world, shape, () => {}, () => clock);
+  run.dressed(boot.world, shape, resolveDressing(shape));
+  let phase = (boot.state.sky as { phase: number }).phase;
+  const frames = (seconds: number): void => {
+    for (let i = 0; i < seconds * 4; i++) {
+      clock += 250;
+      phase = (phase + 0.25 / 480) % 1;
+      const k = skyNow(phase);
+      run.empire.sky(k.part, k.progress);
+      run.frame(0.25);
+    }
+  };
+  frames(0.5);
+  return { e: run.empire, frames };
+}
+
+const scene = (id: SceneId): LightsBoot => readyBoot(new URLSearchParams(`empire=new&ready=${id}`), NOW, []);
+
+describe('the ships’ prepared scenes', () => {
+  test('listed once each', () => {
+    for (const id of ['shipyard', 'launch', 'route']) expect(SCENES.filter((s) => s.id === id).length).toBe(1);
+  });
+
+  test('shipyard: chapter 5, a shipyard on the shore, nothing on the slip, 1,500 gold, a cog affordable', () => {
+    const { e } = open(scene('shipyard'));
+    expect(e.chapter).toBe(5);
+    const yards = e.yards();
+    expect(yards.length).toBe(1);
+    expect(yards[0]!.building).toBeNull();
+    expect(e.gold).toBeGreaterThanOrEqual(1500);
+    expect(e.gold).toBeLessThan(1600);
+    expect(yards[0]!.offers.find((o) => o.kind === 'cog')!.can).toBe(true);
+    expect(e.ships()).toEqual([]);
+  });
+
+  test('launch: a cog on the slip, launched between 5 and 15 seconds after the page opens', () => {
+    const { e, frames } = open(scene('launch'));
+    const cog = e.ships().find((s) => s.kind === 'cog');
+    expect(cog?.state).toBe('building');
+    expect(cog!.progress).toBeGreaterThan(0.9);
+    let at = -1;
+    e.on('launched', () => void (at < 0 && (at = t)));
+    let t = 0;
+    for (; t < 20 && at < 0; t += 0.5) frames(0.5);
+    expect(at).toBeGreaterThanOrEqual(5);
+    expect(at).toBeLessThanOrEqual(15);
+  });
+
+  test('route: one cog plying to a friendly town, a second idle at the quay with another friendly town to send her to', () => {
+    const boot = scene('route');
+    const { e } = open(boot);
+    const cogs = e.ships().filter((s) => s.kind === 'cog');
+    expect(cogs.length).toBe(2);
+    const plying = cogs.find((s) => s.state === 'route');
+    const idle = cogs.find((s) => s.state === 'idle');
+    expect(plying?.route).toBeTruthy();
+    expect(idle).toBeTruthy();
+    expect((boot.state.ships as { lying: Record<number, string> }).lying[idle!.id]).toBe('quay');
+    const free = e.towns().filter((x) => x.stance === 'friendly' && x.met && x.id !== plying!.route);
+    expect(free.length).toBeGreaterThan(0);
+    expect(e.producers().some((p) => p.key === `ship@${plying!.id}`)).toBe(true);
+    // Calm: no raid opens the scene (the last one was seen off just before).
+    expect(e.raiding).toBeNull();
+    expect(e.raidDue === null || e.raidDue > 300).toBe(true);
+  });
+});
