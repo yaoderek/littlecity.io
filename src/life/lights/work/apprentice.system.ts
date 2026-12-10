@@ -34,6 +34,7 @@ import { MeshPool, rough } from '../view';
 import { PACE, Walker } from '../walker';
 import { bubbleNear, FISHING, fisherStall, nearestTree, setOffAfter } from './apprentice';
 import { reads } from './reads';
+import { workSwitch } from './hooks';
 
 type Phase = 'in' | 'out' | 'chop' | 'carry' | 'drop' | 'back' | 'fish' | 'sell' | 'pick';
 
@@ -340,6 +341,7 @@ export default defineSystem<State>({
     syncPaths(st.stage, next.shape, next.dressing);
   },
   update(st, dt, _signals, ctx) {
+    if (workSwitch.off) return;
     const empire = empireOf(ctx.stage);
     if (empire !== st.empire) attach(st, empire);
     if (!empire) {

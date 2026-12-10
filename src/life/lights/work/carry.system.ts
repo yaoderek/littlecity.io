@@ -31,6 +31,7 @@ import { Walker } from '../walker';
 import { awake, carriedLinks, departEvery, linkKey, loadBack, loadOut, SET_DOWN, stackOf, stackStep } from './carry';
 import { pathsOf, syncPaths } from './paths';
 import { reads } from './reads';
+import { workSwitch } from './hooks';
 import { anchorOf, outOf, placeCells } from './shut';
 
 /** Seconds between two readings of the rules; seconds between two loads added to or taken from a stack. */
@@ -268,6 +269,7 @@ export default defineSystem<State>({
     st.again = 0;
   },
   update(st, dt, _signals, ctx) {
+    if (workSwitch.off) return;
     const empire = empireOf(ctx.stage);
     if (empire !== st.empire) {
       detach(st);

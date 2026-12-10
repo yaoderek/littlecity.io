@@ -71,3 +71,6 @@ export function setMillsStill(stage: object, still: ((structure: number) => bool
 export function millStill(stage: object, structure: number): boolean {
   return mills.get(stage)?.(structure) ?? false;
 }
+
+/** A switch for measuring (the look scripts' cost run): with `off` true the work's own systems draw nothing and walk nobody. */
+export const workSwitch = { off: false };

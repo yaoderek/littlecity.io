@@ -38,7 +38,7 @@ import type { Paths } from '../paths';
 import { pathsOf, syncPaths } from './paths';
 import { capFor, MeshPool, rough, zoomScale } from '../view';
 import { Walker } from '../walker';
-import { setMillsStill, setShutHooks, type ShutHooks } from './hooks';
+import { setMillsStill, setShutHooks, workSwitch, type ShutHooks } from './hooks';
 import { jobShut, planShut, shutPlaces, vetoesOf, type ShutPlace, type Vetoes } from './shut';
 
 /** What the interface writes over a board (through t(): the line is found here by tools/translate). */
@@ -318,6 +318,7 @@ export default defineSystem<State>({
     st.again = 0;
   },
   update(st, dt, _signals, ctx) {
+    if (workSwitch.off) return;
     const empire = empireOf(ctx.stage);
     if (empire !== st.empire) {
       detach(st);
