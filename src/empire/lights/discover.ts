@@ -5,7 +5,7 @@
 // land, Auto blocks the player placed, and the dressing's props and actors on clear land. The almanac's
 // `holds` decides, on contents read that way (src/guide/proof.ts's `contentsOf`, narrowed).
 
-import { below, keyX, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
+import { below, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import { guideScenario, type GuideEntry } from '@/guide/entries';
 import { holds, type TownContents } from '@/guide/proof';
@@ -14,7 +14,8 @@ import { buildScenario } from '@/scenario';
 import type { LightMask } from '../light';
 import type { SpecialPiece } from '../lights-api';
 import { blockCost, squaresToBlocks } from './blocks';
-import { MEND_NEAR, PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from './tuning';
+import { ownerOf, placeOf, socketCells, type Owner } from './own';
+import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from './tuning';
 
 /** What an entry's own recipe costs to make, and its size (pieces of every kind). */
 export interface Recipe {
@@ -59,63 +60,47 @@ export function prizeOf(entry: GuideEntry): { blocks: number; gold: number } {
   return { blocks, gold: blocks * PRIZE_GOLD_PER_BLOCK };
 }
 
-const lit = (mask: LightMask | null, c: CellKey): boolean => !mask || mask.clear(keyX(c), keyZ(c));
 
 /** The props part of the contents, kept for the dressing it was read from (props are many; see() is often). */
-let propsFor: { dressing: DressingPlan; mask: LightMask | null; version: number; props: Set<string> } | null = null;
+let propsFor: { dressing: DressingPlan; owner: Owner; props: Set<string> } | null = null;
 
 /** What the player's own town contains, for the almanac's proofs. */
-export function playerContents(
-  shape: ShapePlan,
-  dressing: DressingPlan | null,
-  mask: LightMask | null,
-  baseSeq: number,
-  mended: readonly { x: number; z: number }[] = [],
-): TownContents {
+export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, baseSeq: number, owner: Owner | null = null): TownContents {
+  // Only the player's own (own.ts): without an owner given, the player's pieces on the player's land.
+  const own = owner ?? ownerOf(shape.world, mask, baseSeq, [], []);
   const roles = new Set<string>();
-  // A mended ruin's buildings are the player's (design 8: "each kind mended counts as discovered").
-  const nearMended = (c: CellKey) => mended.some((m) => (keyX(c) - m.x) ** 2 + (keyZ(c) - m.z) ** 2 <= MEND_NEAR * MEND_NEAR);
   for (const [id, r] of shape.roles) {
     const s = shape.structures.get(id);
-    if (!s || s.cells.length === 0 || !lit(mask, s.cells[0]!)) continue;
-    if (mended.length > 0 && s.cells.some(nearMended)) {
-      roles.add(r.role);
-      continue;
-    }
-    let mine = true;
-    for (const c of s.cells) {
-      const b = shape.world.blocks.get(c);
-      if (b && b.seq < baseSeq) mine = false;
-      if (b && b.seq >= baseSeq) {
-        mine = true;
-        break;
-      }
-    }
-    if (mine) roles.add(r.role);
+    if (s && own.mine(s.cells)) roles.add(r.role);
   }
   const autoKinds = new Set<string>();
   for (const [cell, b] of shape.world.blocks) {
-    if (b.kind !== 'auto' || b.seq < baseSeq || !lit(mask, cell)) continue;
+    if (b.kind !== 'auto' || !own.mine([cell])) continue;
     const k = shape.kinds.get(cell);
     if (k) autoKinds.add(k);
   }
   let props: Set<string> | null = null;
   if (dressing) {
-    const version = mask?.version ?? -1;
-    if (propsFor && propsFor.dressing === dressing && propsFor.mask === mask && propsFor.version === version) props = propsFor.props;
+    // A thing of the dressing counts only where it can be placed, on the player's land, beside the player's own.
+    if (propsFor && propsFor.dressing === dressing && propsFor.owner === own) props = propsFor.props;
     else {
       props = new Set();
+      const sockets = socketCells(dressing, shape.sockets);
       for (const p of dressing.props) {
-        if ('cell' in p.at && !lit(mask, p.at.cell)) continue;
+        const at = placeOf(p.at, sockets);
+        if (at === null || !own.near(at)) continue;
         props.add(p.rule);
         props.add(`${p.rule}|${p.type}`);
       }
       for (const a of dressing.actors) {
+        const home = a.home !== undefined ? (shape.structures.get(a.home)?.cells[0] ?? null) : null;
+        const at = placeOf(a.at, sockets, home);
+        if (at === null || !own.near(at)) continue;
         props.add(`actor:${a.rule}`);
         props.add(`actor:${a.rule}|${a.type}`);
       }
-      for (const s of dressing.sockets) props.add(`socket:${s.rule}`);
-      propsFor = { dressing, mask, version, props };
+      for (const so of dressing.sockets) if (own.near(so.cell)) props.add(`socket:${so.rule}`);
+      propsFor = { dressing, owner: own, props };
     }
   }
   return { roles, autoKinds, props };

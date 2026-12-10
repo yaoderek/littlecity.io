@@ -17,9 +17,11 @@ import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } fr
 import { awayEarnings, awayHours } from './away';
 import { GIFTS, goalOf, LAST_RULED } from './chapters';
 import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
-import { findProducers, homesOf, type Found } from './gold';
+import { findProducers, type Found } from './gold';
 import { raidSize, stolenFrom } from './raids';
 import { findWalks, homesFor, staff, type Home, type Walks } from './staff';
+import { ownerOf, type Owner } from './own';
+import { householdOf } from '@/rules/life/people.lib';
 import { drawDeals, giftStanding, stanceOf } from './towns';
 import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
 import {
@@ -404,6 +406,11 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let homes = 0;
   let homesAll = 0;
   let homeList: Home[] = [];
+  /** What is the player's (the last look's). */
+  let owner: Owner | null = null;
+  let ownerWorld: World | null = null;
+  let ownerMask: LightMask | null = null;
+  let ownerKey = '';
   /** Stage 4: the shipyards standing. */
   let yardList: { key: string; at: CellKey; slip: number }[] = [];
   /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's wants, people, happiness. */
@@ -807,9 +814,22 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     spent = now;
     world = w;
     const ruined = ruinedStructures(shape);
-    counts = countWants(shape, mask, ruined);
-    // Every producer, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
-    const all = findProducers(shape, dressing, null, ruined);
+    // Only the player's own things count (own.ts): the player's pieces, a mended ruin, an ally's town.
+    const playerFlags: [CellKey, number][] = [];
+    for (const [c, b] of w.blocks) if (b.kind === 'flag' && !b.ruin && b.seq >= (s.baseSeq ?? 0)) playerFlags.push([c, b.seq]);
+    const flagCells = playerFlags.sort((a, b) => a[1] - b[1]).map(([c]) => c);
+    // The same world, light and mends: the same owner (its readings of the dressing are kept).
+    const ownKey = `${s.baseSeq}|${mask?.version ?? -1}|${s.mended.length}|${flagCells.join(',')}`;
+    if (!owner || ownerWorld !== w || ownerMask !== mask || ownerKey !== ownKey) {
+      owner = ownerOf(w, mask, s.baseSeq ?? 0, s.mended, flagCells);
+      ownerWorld = w;
+      ownerMask = mask;
+      ownerKey = ownKey;
+    }
+    const own = owner;
+    counts = countWants(shape, mask, ruined, undefined, own.owns);
+    // Every producer of the player's, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
+    const all = findProducers(shape, dressing, null, ruined).filter((p) => own.owns(p.structure !== null ? (shape.structures.get(p.structure)?.cells ?? p.cells) : p.cells));
     found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
     allLinks = findLinks(found, dressing?.nav ?? null);
     if (dressing) {
@@ -819,18 +839,23 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       for (const k of Object.keys(s.grow)) if (!keys.has(k)) delete s.grow[k];
       s.ripe = s.ripe.filter((k) => keys.has(k));
     }
-    homes = homesOf(shape, mask, ruined);
+    homes = 0;
+    homesAll = 0;
+    for (const st of shape.structures.values()) {
+      if (st.kind !== 'house' || st.cells.length === 0 || !own.owns(st.cells)) continue;
+      const n = householdOf(st);
+      // Every house of the player's standing, ruins too: a burnt house's people wait for its mend.
+      homesAll += n;
+      if (!ruined.has(st.id) && own.clear(st.cells[0]!)) homes += n;
+    }
     // The homes on clear land and the walks from each producer to their doors (staffing by walk).
     const awakeHouses = [...shape.structures.values()].filter(
-      (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && (!mask || mask.clear(keyX(st.cells[0]!), keyZ(st.cells[0]!))),
+      (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && own.mine(st.cells),
     );
     homeList = homesFor(awakeHouses, dressing?.nav ?? null);
     // Stage 4: the player's own towns: the landing, and each Flag planted more than FLAG_TOWN.apart columns from
     // every town before it. A building belongs to the town whose anchor is nearest.
     const landing = s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : null;
-    const playerFlags: [CellKey, number][] = [];
-    for (const [c, b] of w.blocks) if (b.kind === 'flag' && !b.ruin && b.seq >= (s.baseSeq ?? 0)) playerFlags.push([c, b.seq]);
-    const flagCells = playerFlags.sort((a, b) => a[1] - b[1]).map(([c]) => c);
     const firstHouse = awakeHouses[0]?.cells[0];
     const anchor0 = landing ?? (flagCells[0] !== undefined ? { x: keyX(flagCells[0]), z: keyZ(flagCells[0]) } : firstHouse !== undefined ? { x: keyX(firstHouse), z: keyZ(firstHouse) } : { x: 0, z: 0 });
     homeTownsAt = [{ id: 'landing', x: anchor0.x, z: anchor0.z, flag: flagCells[0] ?? key(anchor0.x, 0, anchor0.z) }];
@@ -852,11 +877,14 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     };
     houseTown = new Map(awakeHouses.map((h) => [h.id, nearestTown(keyX(h.cells[0]!), keyZ(h.cells[0]!))]));
     producerTown = new Map(found.map((p) => [p.key, nearestTown(keyX(p.anchor), keyZ(p.anchor))]));
-    countsIn = homeTownsAt.length > 1 ? homeTownsAt.map((_, i) => ({ ...countWants(shape, mask, ruined, (x, z) => nearestTown(x, z) === i), ruins: 0 })) : [];
+    countsIn = homeTownsAt.length > 1 ? homeTownsAt.map((_, i) => ({ ...countWants(shape, mask, ruined, (x, z) => nearestTown(x, z) === i, own.owns), ruins: 0 })) : [];
     plazaSize = new Map();
-    for (const st of shape.structures.values()) if (st.kind === 'plaza') plazaSize.set(st.id, st.cells.length);
+    for (const st of shape.structures.values()) if (st.kind === 'plaza' && own.mine(st.cells)) plazaSize.set(st.id, st.cells.length);
     chapelAt = null;
-    for (const [id, r] of shape.roles) if (r.role === 'chapel' && !ruined.has(id)) chapelAt ??= shape.structures.get(id)?.cells[0] ?? null;
+    for (const [id, r] of shape.roles) {
+      const st = shape.structures.get(id);
+      if (r.role === 'chapel' && !ruined.has(id) && st && own.mine(st.cells)) chapelAt ??= st.cells[0] ?? null;
+    }
     // Shipyards (the base game's, recognised as now) and their slips: slipway features.
     const slips = new Map<number, number>();
     for (const ft of shape.features) if (ft.type === 'slipway') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
@@ -864,30 +892,26 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     for (const [id, r] of shape.roles) {
       if (r.role !== 'shipyard' || ruined.has(id)) continue;
       const st = shape.structures.get(id);
-      if (!st || st.cells.length === 0 || (mask && !mask.clear(keyX(st.cells[0]!), keyZ(st.cells[0]!)))) continue;
+      if (!st || st.cells.length === 0 || !own.mine(st.cells)) continue;
       const anchor = Math.min(...st.cells);
       yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slips.get(id) ?? 0 });
     }
     trees = [];
     for (const [cell, b] of w.blocks) if (b.kind === 'tree' && !b.ruin && (!mask || mask.clear(keyX(cell), keyZ(cell)))) trees.push(cell);
     walks = findWalks(found, homeList, dressing?.nav ?? null);
-    // Every house standing, ruins too: a burnt house's people wait for its mend (they sleep as under mist).
-    homesAll = homesOf(shape, null, new Set());
     lastMask = mask;
-    flags = 0;
-    for (const b of w.blocks.values()) if (b.kind === 'flag' && !b.ruin) flags++;
+    flags = flagCells.filter((c) => own.clear(c)).length;
     halls = 0;
     warehouses = 0;
     for (const [id, r] of shape.roles) {
-      if (ruined.has(id)) continue;
+      if (ruined.has(id) || !own.mine(shape.structures.get(id)?.cells ?? [])) continue;
       if (r.role === 'town-hall') halls++;
       else if (r.role === 'warehouse') warehouses++;
     }
     seen = true;
     // Safety weighs the player's own ruins (a find's old ruin is not the town's); a raid's ruins all mended answer it.
     counts.ruins = now.ruins.size;
-    firstHome = null;
-    for (const st of shape.structures.values()) if (st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id)) (firstHome ??= st.cells[0]!);
+    firstHome = awakeHouses[0]?.cells[0] ?? null;
     if (s.raid.owed && now.ruins.size === 0) {
       s.raid.owed = false;
       s.raid.answered = true;
@@ -902,7 +926,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   }
   function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
     const made = new Set(s.discovered);
-    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, s.mended), made)) {
+    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, owner), made)) {
       // Priced from what the player's own building cost (a thing of free ground pays the least).
       let prize = prizeFor(madeCost(entry, shape, dressing, s.baseSeq ?? 0));
       let at = entryAt(entry, shape, dressing) ?? found[0]?.at ?? 0;
