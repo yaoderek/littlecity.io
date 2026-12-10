@@ -22,8 +22,9 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // The fountain and windmill join it: a little dearer each, for green, water and the bread chain.
   fountain: { price: 60, growth: 1.25, chapter: 2 },
   windmill: { price: 90, growth: 1.3, chapter: 2 },
-  // The Lighthouse paces the spread (design 6): its price climbs steeply.
-  lighthouse: { price: 600, growth: 1.8, chapter: 3 },
+  // The Lighthouse paces the spread (design 6): its price climbs steeply. The first is within reach about four
+  // minutes after the beacon (sim), so chapter 3 ends with the next light in sight.
+  lighthouse: { price: 450, growth: 1.8, chapter: 3 },
   cannon: { price: 200, growth: 1.2, chapter: 4 },
   // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5.
   flag: { price: 1500, growth: 1.5, chapter: 5 },
@@ -151,11 +152,11 @@ export const JOB = {
 /** A town day, in seconds of play (the tapers start afresh each day). */
 export const TOWN_DAY = 600;
 
-/** Chapter 3 (design 4, 8): repairing the settlers' boat costs this many blocks (a house and a half's worth). */
-export const BOAT_REPAIR = 12;
-/** A dead beacon relit: gold, dearer for each relit before it. */
-export const BEACON = { price: 300, growth: 1.5 };
-/** What salvage pays, once (design 8): a wreck's chest, the good timber's stand, a chart fragment's bottle. */
+/** Chapter 3 (design 4, 8): repairing the settlers' boat costs this many blocks: two to three minutes of felling and buying after the flag (sim). */
+export const BOAT_REPAIR = 20;
+/** A dead beacon relit: gold, dearer for each relit before it. 900 is about twelve minutes of the flagged town's gold: with the wreck's chest, the beacon is relit at 20 to 24 minutes of play (sim). */
+export const BEACON = { price: 900, growth: 1.5 };
+/** What salvage pays, once (design 8): a wreck's chest (half the boat's repair again, and two minutes' gold), the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold: its worth is the shape it shows). */
 export const SALVAGE = {
   wreck: { blocks: 10, gold: 80 },
   timber: { blocks: 12, gold: 0 },
