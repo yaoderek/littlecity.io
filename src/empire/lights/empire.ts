@@ -24,6 +24,9 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  PEOPLE_PER_WORKER as PER_WORKER,
+  TAUGHT,
+  WORK_REACH,
   FIRE_LEVELS,
   SWELL,
   MEND,
@@ -121,6 +124,9 @@ export interface LightsState {
     grants: number;
     survivorOwed: boolean;
   };
+  /** Round A: goes done by hand toward each trade, and the trades taught (the learner's home; the woodcutter's next tree). */
+  hands: Partial<Record<Trade, number>>;
+  taught: Partial<Record<Trade, { home: CellKey; next: number }>>;
   /** Round A: a settlers' boat whose sail has shown: how many aboard, and when she lands (seconds of play). */
   sail: { n: number; landsAt: number } | null;
   /** Round A: the landing's fire: how far it has been built up, and where it stands. */
@@ -180,6 +186,8 @@ export function newState(seed: number, now: number): LightsState {
     relit: [],
     mended: [],
     night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
+    hands: {},
+    taught: {},
     sail: null,
     fire: { level: 0, x: null, z: null },
     swell: {},
@@ -264,6 +272,12 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   } else if (s.chapter > 1 || s.houseAt !== null) s.night = { ...s.night, first: 'done', spars: 0 };
   s.stumps = Array.isArray(o.stumps) ? (o.stumps as Record<string, unknown>[]).filter((t) => t && typeof t.at === 'number').map((t) => ({ at: t.at as number, back: num(t.back, 0) })) : [];
   s.eased = num(o.eased, s.played);
+  for (const tr of ['woodcutter', 'fisher', 'gatherer'] as const) {
+    const h = num(rec(o.hands)[tr], 0);
+    if (h > 0) s.hands[tr] = h;
+    const t = rec(o.taught)[tr];
+    if (t && typeof rec(t).home === 'number') s.taught[tr] = { home: rec(t).home as number, next: num(rec(t).next, 0) };
+  }
   const sl = o.sail ? rec(o.sail) : null;
   s.sail = sl ? { n: Math.max(0, num(sl.n, 0)), landsAt: num(sl.landsAt, 0) } : null;
   const fr = rec(o.fire);
@@ -320,6 +334,9 @@ export function coinOf(rate: number): number {
 /** A relit beacon's great light (design 6: reach 16). */
 const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: BEACON_REACH });
 
+/** The rock fisher's key among the producers. */
+const FISHER_KEY = 'fisher@taught';
+
 /** What each spar brings to the edge of the light, in order (Round A, proposal 5). */
 const SPAR_GRANTS: readonly SparGrant[] = ['barrel', 'survivor', 'chest', 'far-light', 'cat'];
 
@@ -343,6 +360,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let homes = 0;
   let homesAll = 0;
   let homeList: Home[] = [];
+  /** Trees standing in the light (for the woodcutter). */
+  let trees: CellKey[] = [];
   let walks: Walks = { nav: null, at: new Map(), door: new Map() };
   let lastMask: LightMask | null = null;
   const findsById = new Map<string, Find>();
@@ -392,6 +411,24 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       bonus.set(l.to, (bonus.get(l.to) ?? 0) + worth);
       links.push({ from: l.from, to: l.to, fromAt: at.get(l.from)!, toAt: at.get(l.to)!, good: l.good, steps: l.steps, share: l.share, rate: worth });
     }
+    // A taught rock fisher carries the catch to the nearest staffed stall within WORK_REACH steps (proposal 11).
+    const fisher = s.taught.fisher;
+    if (fisher) {
+      let best: Found | null = null;
+      let bd = WORK_REACH + 1;
+      for (const p of found) {
+        if (p.kind !== 'stall' || !staffed.has(p.key)) continue;
+        const d = Math.abs(keyX(p.at) - keyX(fisher.home)) + Math.abs(keyZ(p.at) - keyZ(fisher.home));
+        if (d < bd) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (best) {
+        bonus.set(best.key, (bonus.get(best.key) ?? 0) + TAUGHT.fisherRate);
+        links.push({ from: FISHER_KEY, to: best.key, fromAt: fisher.home, toAt: best.at, good: 'fish', steps: bd, share: 1, rate: TAUGHT.fisherRate });
+      }
+    }
     // The wants, now that what reaches where is known; then happiness multiplies every producer.
     const foods = new Set<string>();
     for (const l of links) if ((FOODS as readonly string[]).includes(l.good)) foods.add(l.good);
@@ -415,6 +452,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       rate += r;
       list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
     }
+    // The rock fisher is a worker of the town, earning through the stall she feeds.
+    if (s.taught.fisher) list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true, worker: s.taught.fisher.home });
     byKey = new Map(list.map((p) => [p.key, p]));
   }
 
@@ -437,6 +476,11 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const swell = SWELL.perSecond * p.rate * waited(p.key);
     return Math.round((Math.max(RIPE_MIN, RIPE_SECONDS * p.rate) + swell) * (golden(p.key) ? RIPE_GOLDEN : 1));
   }
+  /** The taught gatherer picks plump bubbles within TAUGHT.reach columns of home. */
+  function gathererFor(p: Producer): boolean {
+    const g = s.taught.gatherer;
+    return !!g && (keyX(g.home) - keyX(p.at)) ** 2 + (keyZ(g.home) - keyZ(p.at)) ** 2 <= TAUGHT.reach * TAUGHT.reach;
+  }
   function barnFor(p: Producer): Producer | null {
     const x = keyX(p.at), z = keyZ(p.at);
     for (const b of list) if (b.kind === 'barn' && b.staffed && (keyX(b.at) - x) ** 2 + (keyZ(b.at) - z) ** 2 <= BARN_REACH * BARN_REACH) return b;
@@ -454,7 +498,15 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const i = s.ripe.indexOf(key);
     const p = byKey.get(key);
     if (i < 0 || !p) return null;
-    const gold = Math.round(ripeGold(p) * (by === 'job' ? RIPE_BY_JOB : 1));
+    let twice = 1;
+    if (by === 'tap') {
+      const day = Math.floor(s.played / TOWN_DAY);
+      if (s.jobs.day !== day) s.jobs = { day, goes: {} };
+      const goes = (s.jobs.goes.tap ?? 0) + 1;
+      s.jobs.goes.tap = goes;
+      twice = handBonus('gatherer', goes);
+    }
+    const gold = Math.round(ripeGold(p) * (by === 'job' ? RIPE_BY_JOB : 1) * twice);
     const crew = sizeOf(key) + 1;
     s.ripe.splice(i, 1);
     delete s.swell[key];
@@ -465,6 +517,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const barn = barnFor(p);
       pay(gold, barn ? barn.at : p.at, 'gather');
     } else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
+    if (by === 'tap') learn('gatherer', p.at);
     emit('changed', null);
     return { id, key, kind: p.kind, gold, stops, crew };
   }
@@ -488,7 +541,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
         const before = sizeOf(p.key);
         w.play += dt;
         if (sizeOf(p.key) !== before) changed = true;
-        if (sizeOf(p.key) >= 1 && barnFor(p)) {
+        if (sizeOf(p.key) >= 1 && (barnFor(p) || gathererFor(p))) {
           gather(p.key, 'auto');
           changed = true;
         }
@@ -643,6 +696,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && (!mask || mask.clear(keyX(st.cells[0]!), keyZ(st.cells[0]!))),
     );
     homeList = homesFor(awakeHouses, dressing?.nav ?? null);
+    trees = [];
+    for (const [cell, b] of w.blocks) if (b.kind === 'tree' && !b.ruin && (!mask || mask.clear(keyX(cell), keyZ(cell)))) trees.push(cell);
     walks = findWalks(found, homeList, dressing?.nav ?? null);
     // Every house standing, ruins too: a burnt house's people wait for its mend (they sleep as under mist).
     homesAll = homesOf(shape, null, new Set());
@@ -719,6 +774,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       } else s.made[p.key] = m;
     }
     if (ripen(dt)) changed = true;
+    if (woodcutter()) changed = true;
     if (s.night.survivorOwed && awake() < homes) {
       s.night.survivorOwed = false;
       s.people++;
@@ -916,13 +972,56 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   }
 
   // ── Round A: hands that teach (filled in with item 9) ──
+  /** The town's workers who keep a taught trade (each is one of the one-per-three). */
   function taughtWorkers(): number {
-    return 0;
+    return Math.min(Math.ceil(awake() / PER_WORKER), (s.taught.woodcutter ? 1 : 0) + (s.taught.fisher ? 1 : 0) + (s.taught.gatherer ? 1 : 0));
   }
-  function handBonus(_trade: Trade, _goes: number): number {
-    return 1;
+  /** Once a trade is taught, that job by hand pays double for its first five goes of a town day (hands add). */
+  function handBonus(trade: Trade, goes: number): number {
+    return s.taught[trade] && goes <= TAUGHT.doubleGoes ? 2 : 1;
   }
-  function learn(_trade: Trade, _at: CellKey): void {}
+  /** A job done well by hand: the settler watching learns it after enough goes (proposal 11). */
+  function learn(trade: Trade, at: CellKey): void {
+    if (s.taught[trade]) return;
+    s.hands[trade] = (s.hands[trade] ?? 0) + 1;
+    if (s.hands[trade]! < TAUGHT.after[trade]) return;
+    // The learner lives in the home nearest where the job was done (none yet: they learn at the next go).
+    let home: CellKey | null = null;
+    let bd = Infinity;
+    for (const h of homeList) {
+      const d = Math.abs(keyX(h.door) - keyX(at)) + Math.abs(keyZ(h.door) - keyZ(at));
+      if (d < bd) {
+        bd = d;
+        home = h.door;
+      }
+    }
+    if (home === null) return;
+    s.taught[trade] = { home, next: s.played + TAUGHT.woodcutterEvery };
+    emit('taught', { trade, home });
+    restaff();
+    emit('changed', null);
+  }
+  /** The woodcutter fells a tree in the light near home every two minutes: +1 block; the tree grows back. */
+  function woodcutter(): boolean {
+    const w = s.taught.woodcutter;
+    if (!w || s.played < w.next) return false;
+    w.next = s.played + TAUGHT.woodcutterEvery;
+    const stumps = new Set(s.stumps.map((t) => t.at));
+    let tree: CellKey | null = null;
+    let bd = TAUGHT.reach * TAUGHT.reach + 1;
+    for (const c of trees) {
+      if (stumps.has(c)) continue;
+      const d = (keyX(c) - keyX(w.home)) ** 2 + (keyZ(c) - keyZ(w.home)) ** 2;
+      if (d < bd) {
+        bd = d;
+        tree = c;
+      }
+    }
+    if (tree === null) return false;
+    s.stumps.push({ at: tree, back: s.played + JOB.regrow });
+    addBlocks(TAUGHT.woodcutterBlocks, tree, 'woodcutter');
+    return true;
+  }
 
   function payAway(): void {
     const hours = awayHours(halls, warehouses);
@@ -1191,7 +1290,15 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       emit('changed', null);
       return true;
     },
-    apprentices: () => [],
+    apprentices() {
+      return (['woodcutter', 'fisher', 'gatherer'] as const).map((trade) => ({
+        trade,
+        done: Math.min(TAUGHT.after[trade], s.hands[trade] ?? 0),
+        of: TAUGHT.after[trade],
+        taught: !!s.taught[trade],
+        home: s.taught[trade]?.home ?? null,
+      }));
+    },
     bigDays: () => [],
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
     // ── Stage 3 ──

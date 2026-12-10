@@ -270,6 +270,22 @@ export const FIRE_LEVELS = [
   { price: 360, reach: 19 },
 ] as const;
 
+/**
+ * Show them once (Round A, proposal 11): a job done by hand teaches the settler watching. Woodcutter after
+ * three trees felled (fells a tree in the light within 12 columns of home every 120 s: +1 block); rock fisher
+ * after three fish (carries to the nearest stall within 40 steps: +0.12 gold/s there, the stall's first good);
+ * gatherer after five bubbles tapped (picks plump bubbles within 12 columns). Each is one of the town's workers.
+ * Afterwards the job by hand pays double for its first five goes of a town day.
+ */
+export const TAUGHT = {
+  after: { woodcutter: 3, fisher: 3, gatherer: 5 },
+  woodcutterEvery: 120,
+  woodcutterBlocks: 1,
+  fisherRate: 0.12,
+  reach: 12,
+  doubleGoes: 5,
+} as const;
+
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
 export const AWAY_PER_TOWN_HALL = 2;

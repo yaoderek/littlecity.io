@@ -2,12 +2,13 @@
 // play-through of chapters 1 and 2 asked for.
 
 import { describe, expect, test } from 'vitest';
+import { key } from '@/core/grid';
 import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { findProducers } from './gold';
 import { countWants, wantsOf } from './happiness';
 import { play, played, town } from './testing';
-import { BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
+import { BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
@@ -145,5 +146,61 @@ describe('proposal 7(a): the sail shows before she lands', () => {
     expect(log).toEqual([`sail 4 in ${BOAT_SIGHTED}`, 'ashore 4']);
     expect(e.people).toBe(4);
     void t;
+  });
+});
+
+describe('proposal 11: show them once', () => {
+  test('three trees felled by hand teach a woodcutter, who fells one near home every two minutes; then felling by hand pays double five times a day', () => {
+    const e = createEmpire(1, null, 0);
+    const taught: EmpireEvents['taught'][] = [];
+    const cut: EmpireEvents['blocks'][] = [];
+    e.on('taught', (p) => taught.push(p));
+    e.on('blocks', (p) => p.why === 'woodcutter' && cut.push(p));
+    played((b) => {
+      b.house(10, 10, { w: 2, d: 2 });
+      for (let x = 14; x <= 20; x += 2) b.put('tree', x, 14);
+    }, e);
+    let t = play(e, FIRST_BOAT + 2);
+    for (let i = 0; i < 3; i++) e.jobPaid('felling', 0.5, key(30 + i, 1, 30));
+    expect(taught.map((x) => x.trade)).toEqual(['woodcutter']);
+    expect(e.apprentices().find((a) => a.trade === 'woodcutter')).toMatchObject({ done: 3, of: 3, taught: true });
+    t = play(e, TAUGHT.woodcutterEvery + 1, t);
+    expect(cut.length).toBe(1);
+    expect(e.stumps().some((s) => s.at === cut[0]!.at)).toBe(true);
+    play(e, TOWN_DAY, t); // a new town day
+    expect(e.jobPaid('felling', 0.5, key(40, 1, 40)).blocks).toBe(2 * JOB.fellBlocks);
+  });
+
+  test('three fish teach a rock fisher, who carries the catch to the nearest stall: +0.12/s there', () => {
+    const e = createEmpire(1, null, 0);
+    played((b) => {
+      b.house(10, 10, { w: 4, d: 2 });
+      b.put('stall', 16, 12);
+    }, e);
+    play(e, FIRST_BOAT + 2);
+    const before = e.producers().find((p) => p.kind === 'stall')!.rate;
+    for (let i = 0; i < 3; i++) e.jobPaid('fishing', 0.5, key(10, 1, 20));
+    const stall = e.producers().find((p) => p.kind === 'stall')!;
+    expect(stall.rate).toBeGreaterThan(before);
+    expect(e.producers().some((p) => p.kind === 'fisher' && p.staffed)).toBe(true);
+    expect(e.links().some((l) => l.good === 'fish' && l.to === stall.key)).toBe(true);
+  });
+
+  test('five bubbles tapped teach a gatherer, who picks plump bubbles near home', () => {
+    const e = createEmpire(1, null, 0);
+    played((b) => {
+      for (let x = 10; x <= 14; x += 2) for (let z = 10; z <= 12; z += 2) b.put('tree', x, z);
+      b.house(16, 14, { w: 4, d: 2 });
+    }, e);
+    let t = play(e, FIRST_BOAT + 2);
+    for (let i = 0; i < 5; i++) {
+      t = play(e, RIPEN + 1, t);
+      const r = e.ripe()[0]!;
+      const g = e.gather(r.key, 'tap')!;
+      e.carried(g.id, g.stops.length - 1);
+    }
+    expect(e.apprentices().find((a) => a.trade === 'gatherer')!.taught).toBe(true);
+    play(e, RIPEN + SWELL.sizes[1] + 5, t);
+    expect(e.ripe().every((r) => r.size === 0)).toBe(true);
   });
 });
