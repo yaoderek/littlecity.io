@@ -35,10 +35,19 @@
   `angler.test.ts` (as before, plus the 9 s wait).
 - Dev page: `/src/empire/jobs/dev/play.html?empire=new&seed=3&job=felling` (or `fishing`, `none`).
 
-**Next**: merge `lights/1-rules` when `Stage 1: the rules' first cut` lands and drop the stand-in from
-`src/app/main.ts` (or the Interface owner does: see below).
+- Merged `lights/1-rules` (the rules' first cut): its `createEmpire` satisfies `JobsEmpire` as it is
+  (`rocks.test.ts`: fishing pays gold, felling blocks, a clean fell more).
+- Played at 1440×900 and at 390×844 with real touch (a tap on the hand, taps on the beat, a sideways swipe):
+  pictures in `prague/.context/lights-1-jobs/` (`desk-*`, `phone-*`).
 
-**Numbers**: see the play notes at the bottom.
+**Next**: when the Interface owner's shell is joined, pass its Empire (`empire: () => lightsRun.empire`)
+instead of the stand-in in `src/app/main.ts`.
+
+**Numbers**: felling on the beat: 6 bites (the first fair, five deep), quality 0.93, about 12 s from the
+first swing to the crash, 4.6 s more for the timbers before the job ends. The stand-in paid 6 blocks; the
+rules' first cut pays `fellBlocks × (0.5 + q)` tapering after a few goes. Fishing: a bite within 9 s
+always (it came within 12 s of the cast in both runs, the cast's flight included); a mackerel of 36 cm paid
+6 gold, a chest 40 (stand-in).
 
 ## Requests
 
@@ -48,6 +57,10 @@ The jobs are wired in `src/app/main.ts` between the marks `── Jobs owner (St
 `── end Jobs owner ──`, plus one marked line in the frame loop (`jobs?.step(dt, real)`, right after
 `session?.frame(dt, real)`). What to call and when:
 
+0. **Your branch already makes the Empire** (`LightsRun.empire` in your `src/app/lights.ts`): at the
+   join keep my `startLightsJobs` and pass `empire: () => lightsRun.empire`; my `syncJobs` and the
+   `jobs?.step` line in `main.ts` go with your wiring. Our two `main.ts` changes touch the same
+   `syncJobs` block (the retired session's), so expect a small conflict there.
 1. Once the interface exists and `lightsBoot`/`lightsRun` are set (the first frame does it in
    `syncJobs()`):
    `startLightsJobs({ boot: lightsBoot, run: lightsRun, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => <the Empire>, track })`.
@@ -73,6 +86,9 @@ The jobs are wired in `src/app/main.ts` between the marks `── Jobs owner (St
 3. The words: the jobs say **gold** as zh 金币, ja ゴールド, ko 골드, fr or, de Gold, es oro, pt ouro,
    tr altın; please use the same (or tell me yours and I will follow) and add them to the glossary.
 
+4. Your first cut's three chapter goal lines (`src/empire/lights/chapters.ts:28–30`) are not yet in the
+   eight locale files: `tools/translate/lines.test.ts` fails on them after merging your branch.
+
 ### To the Town owner (`lights/1-town`)
 
 1. **A settler fishing from the rocks** in chapter 2: stand them at `shoreRock(terrain, size, plan.landing.fire)`
@@ -82,3 +98,21 @@ The jobs are wired in `src/app/main.ts` between the marks `── Jobs owner (St
 2. Nothing in the town should erase or move a felled tree: it is still a tree block.
 
 ## Play notes
+
+What still feels weak (plainly):
+
+- **Felling, the chopping view is crowded.** A tree's crown starts about at eye height, so from an axe's
+  reach the crown fills the top third of the picture, and the next tree or the plant at the foot often
+  fills a corner. It reads, but it is close and green. A wider lens for this job, or standing a little
+  further and lower, may help; Derek should judge it in the real game.
+- **The fallen crown covers half the picture at the crash** on a desktop; the timbers rise in front of it
+  and fly up, but they are small against it. On a phone, during the lean the eye looks up into the sky.
+- **The rhythm is learnt by eye and ear only** (sway, creak, chock). The sounds were never heard here
+  (headless): they are synthesized like the fishing's, but their balance is untested.
+- **The trunk lies across the stump at notch height** after the fall (it hinges there): believable, but
+  the join is plain.
+- **The rocks** on seed 3 are a sandy point at the stream's mouth, not rock: `shoreRock` prefers rock but the
+  landing there has none near the fire.
+- **The hand over the rocks** shows with nobody there until the Town owner stands a settler on them.
+- Fishing itself is unchanged from the first build and reads well (cast, float, bite, fight, the catch held
+  up with what it paid).
