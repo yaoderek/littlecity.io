@@ -29,9 +29,11 @@ import { generateTerrain } from '@/terrain/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { placeFinds, type Find } from './finds';
 import { reserveTowns, settleTowns, type WorldTown } from './towns';
+import { settleNations, type WorldNation } from './nations';
 
 export type { Find, FindKind } from './finds';
 export type { WorldTown } from './towns';
+export type { WorldNation } from './nations';
 
 /** The empire's map, columns a side. */
 export const EMPIRE_SIZE = 256;
@@ -137,6 +139,11 @@ export interface WorldPlan {
    * survivors' band; each a small island of its own with a whole town grown on it. Also in `holds`.
    */
   towns: WorldTown[];
+  /**
+   * Stage 5a's nations (Nations, ./nations.ts): the Red Sails' fort on a headland of their band, its landing and
+   * harbour, their outposts. Placed after everything else, so nothing earlier moves. Also a `fort` in `holds`.
+   */
+  nations: WorldNation[];
 }
 
 export interface EmpireWorld {
@@ -261,19 +268,19 @@ const HOME_ACROSS: [number, number] = [62, 72];
  * The designed world for a seed. The map is opened at EMPIRE_SIZE while it is made and left open at
  * that size (the caller is about to play it).
  */
-export function generateEmpireWorld(seed: number): EmpireWorld {
+export function generateEmpireWorld(seed: number, opts: { nations?: boolean } = {}): EmpireWorld {
   // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the
   // finds no room, they are reserved again elsewhere.)
   for (let variant = 0; ; variant++) {
     try {
-      return generate(seed, variant);
+      return generate(seed, variant, opts.nations !== false);
     } catch (e) {
       if (variant >= 5) throw e;
     }
   }
 }
 
-function generate(seed: number, variant: number): EmpireWorld {
+function generate(seed: number, variant: number, withNations: boolean): EmpireWorld {
   const size = EMPIRE_SIZE;
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
@@ -576,6 +583,32 @@ function generate(seed: number, variant: number): EmpireWorld {
     land.holds.push({ kind: asHolding[f.kind], x: f.x, z: f.z });
   }
 
+  // Stage 5a's nations (./nations.ts, Nations): the Red Sails settled on their band's coast, their outposts' islets
+  // stamped, after everything above (nothing earlier moves). `{ nations: false }` (tests) leaves them out.
+  const settled = withNations
+    ? settleNations({
+        seed, size, height, material, owner, lands, share: shareOf,
+        draw: (s, across) => {
+          const isl = island(s);
+          if (isl.bx1 < 0) return null;
+          const dr = drawIsland(isl, across / (Math.max(isl.bx1 - isl.bx0, isl.bz1 - isl.bz0) + 1));
+          return inOnePiece(dr) ? dr : null;
+        },
+        stamp: (dr, cx, cz, islet) => {
+          const land = stamp(dr as Drawn, cx, cz, MARGIN_LAND, islet);
+          if (land) settle(land);
+          return land;
+        },
+        towns: grown.towns.map((t) => ({ x: t.x, z: t.z, landmass: t.landmass })),
+        finds: placed.finds,
+        home: M,
+        seawayStart: placed.seaway[0]!,
+        blocks,
+        nextSeq: seq,
+      })
+    : { nations: [], nextSeq: seq };
+  seq = settled.nextSeq;
+
   // Pairs near enough to bridge: the narrowest water between their land (searched within BRIDGE).
   const near: [number, number, number][] = [];
   for (let a = 0; a < lands.length; a++) {
@@ -602,6 +635,7 @@ function generate(seed: number, variant: number): EmpireWorld {
       finds: placed.finds,
       seaway: placed.seaway,
       towns: grown.towns,
+      nations: settled.nations,
     },
   };
 }

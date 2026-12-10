@@ -1,0 +1,142 @@
+// The Red Sails in the world (design 5, 11.2; CONTRACTS Stage 5a), on 20 seeds: their fort on a headland of their
+// band, a landing beach with a walking way up to the gate, a harbour with piers and berths, a cog's way home from
+// it, two or three outposts; never on a town's island or a find; nothing made before them moved.
+import '@/life/lights/towns/grow';
+import { afterAll, describe, expect, test } from 'vitest';
+import { keyX, keyY, keyZ, setMapSize } from '@/core/grid';
+import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from './empire-world';
+import { FORT_RADIUS, FORT_SHARE, nationAt } from './nations';
+import { TOWN_REACH, traderWay } from './towns';
+
+afterAll(() => setMapSize(48));
+
+const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+const made = new Map<number, EmpireWorld>();
+const worldOf = (seed: number): EmpireWorld => {
+  if (!made.has(seed)) made.set(seed, generateEmpireWorld(seed));
+  return made.get(seed)!;
+};
+const n = EMPIRE_SIZE;
+
+const shareIn = (w: EmpireWorld) => {
+  const home = w.plan.lands[w.plan.landing.land]!;
+  const R0 = Math.sqrt(home.area / Math.PI);
+  const D = Math.hypot(w.plan.capital.x - home.x, w.plan.capital.z - home.z);
+  return (x: number, z: number): number => Math.max(0, Math.hypot(x - home.x, z - home.z) - R0) / (D - R0);
+};
+
+describe('the Red Sails', () => {
+  test.each(seeds)('seed %i: their fort on a headland of their band, its yard level, nobody else’s', (seed) => {
+    const w = worldOf(seed);
+    const { plan, terrain } = w;
+    const H = (x: number, z: number): number => terrain.height[x + z * n]!;
+    expect(plan.nations.map((x) => x.id)).toEqual(['red-sails']);
+    const rs = plan.nations[0]!;
+    const s = shareIn(w)(rs.x, rs.z);
+    expect(s).toBeGreaterThanOrEqual(FORT_SHARE[0]);
+    expect(s).toBeLessThanOrEqual(FORT_SHARE[1]);
+    // The one fort of the band, on its landmass.
+    const forts = plan.lands.flatMap((l) => l.holds.filter((h) => h.kind === 'fort' && h.nation === 'red-sails').map(() => l.id));
+    expect(forts).toEqual([rs.landmass]);
+    // The yard: land at one terrace, the ring and everything inside it.
+    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+      if (Math.hypot(dx, dz) > FORT_RADIUS + 0.5) continue;
+      expect(H(rs.x + dx, rs.z + dz), `yard ${dx},${dz}`).toBe(rs.level);
+    }
+    // A headland: open water within a few columns of its ring.
+    let wet = 0;
+    for (let a = 0; a < 32; a++) for (let r = FORT_RADIUS + 1; r <= FORT_RADIUS + 7; r++) if (H(Math.floor(rs.x + 0.5 + Math.cos(a / 5) * r), Math.floor(rs.z + 0.5 + Math.sin(a / 5) * r)) === 0) wet++;
+    expect(wet).toBeGreaterThan(0);
+    // Not a town's island, far from any town; no find on its land or near it.
+    for (const t of plan.towns) {
+      expect(rs.landmass).not.toBe(t.landmass);
+      expect(Math.hypot(t.x - rs.x, t.z - rs.z)).toBeGreaterThan(TOWN_REACH + 20);
+      for (const o of rs.outposts) expect(o.landmass).not.toBe(t.landmass);
+    }
+    for (const f of plan.finds) {
+      expect(Math.hypot(f.x - rs.x, f.z - rs.z), f.id).toBeGreaterThan(FORT_RADIUS + 10);
+      if (f.kind !== 'wreck' && f.kind !== 'shoal') expect(f.landmass).not.toBe(rs.landmass);
+    }
+    // Their waters hold the fort and the outposts.
+    expect(nationAt(plan.nations, rs.x, rs.z)).toBe(0);
+    for (const o of rs.outposts) expect(nationAt(plan.nations, o.x, o.z)).toBe(0);
+  });
+
+  test.each(seeds)('seed %i: a beach to land on, a walking way up to the gate', (seed) => {
+    const { plan, terrain } = worldOf(seed);
+    const H = (x: number, z: number): number => terrain.height[x + z * n]!;
+    const rs = plan.nations[0]!;
+    expect(H(rs.beach.x, rs.beach.z)).toBe(1);
+    expect(H(rs.landing.x, rs.landing.z)).toBe(0);
+    expect(Math.abs(rs.landing.x - rs.beach.x) + Math.abs(rs.landing.z - rs.beach.z)).toBe(1);
+    // The gate on the ring.
+    expect(Math.hypot(rs.gate.x - rs.x - 0.5, rs.gate.z - rs.z - 0.5)).toBeCloseTo(FORT_RADIUS, 5);
+    const way = rs.way;
+    expect(way[0]).toEqual(rs.beach);
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1]!, b = way[i]!;
+      expect(Math.abs(a.x - b.x) + Math.abs(a.z - b.z)).toBe(1);
+      expect(H(b.x, b.z)).toBeGreaterThan(0);
+      expect(Math.abs(H(a.x, a.z) - H(b.x, b.z))).toBeLessThanOrEqual(1);
+    }
+    const last = way[way.length - 1]!;
+    expect(Math.hypot(last.x + 0.5 - rs.gate.x, last.z + 0.5 - rs.gate.z)).toBeLessThan(2.2);
+    expect(Math.abs(H(last.x, last.z) - rs.level)).toBeLessThanOrEqual(1);
+  });
+
+  test.each(seeds)('seed %i: a harbour of piers and berths, and a cog’s way home from it', (seed) => {
+    const { plan, terrain, world } = worldOf(seed);
+    const H = (x: number, z: number): number => terrain.height[x + z * n]!;
+    const rs = plan.nations[0]!;
+    expect(rs.piers.length).toBeGreaterThanOrEqual(1);
+    for (const p of rs.piers) for (let i = 0; i < p.n; i++) {
+      const x = p.x + p.dx * i, z = p.z + p.dz * i;
+      expect(H(x, z)).toBe(0);
+      expect([...world.blocks].some(([c, b]) => b.kind === 'dock' && keyX(c) === x && keyZ(c) === z && keyY(c) === 0)).toBe(true);
+    }
+    // Five berths at least, each a longship's length of open water.
+    expect(rs.berths.length).toBeGreaterThanOrEqual(5);
+    for (const b of rs.berths) {
+      for (let t = -2.7; t <= 2.75; t += 0.5) {
+        const x = Math.floor(b.x + Math.sin(b.yaw) * t), z = Math.floor(b.z + Math.cos(b.yaw) * t);
+        expect(H(x, z), `berth at ${b.x},${b.z}`).toBe(0);
+      }
+    }
+    for (const h of rs.hauls) expect(H(Math.floor(h.x + Math.sin(h.yaw) * 1.4), Math.floor(h.z + Math.cos(h.yaw) * 1.4))).toBe(1);
+    const atSea = new Set<number>();
+    for (const c of world.blocks.keys()) if (keyY(c) === 0) atSea.add(keyX(c) + keyZ(c) * n);
+    const start = plan.seaway[0]!;
+    expect(traderWay(terrain.height, n, atSea, rs.mouth.x + rs.mouth.z * n, start.x + start.z * n)).not.toBeNull();
+  });
+
+  test.each(seeds)('seed %i: two or three outposts with watchfires, the fort’s pieces laid', (seed) => {
+    const { plan, terrain, world } = worldOf(seed);
+    const rs = plan.nations[0]!;
+    expect(rs.outposts.length).toBeGreaterThanOrEqual(2);
+    expect(rs.outposts.length).toBeLessThanOrEqual(3);
+    for (const o of rs.outposts) {
+      expect(terrain.height[o.x + o.z * n]).toBeGreaterThan(0);
+      expect(Math.hypot(o.x - rs.x, o.z - rs.z)).toBeGreaterThan(FORT_RADIUS + 5);
+    }
+    const tower = [...world.blocks].filter(([c, b]) => b.kind === 'tower' && keyX(c) === rs.tower.x && keyZ(c) === rs.tower.z);
+    expect(tower.length).toBe(2);
+    for (const h of rs.huts) expect([...world.blocks].some(([c, b]) => b.kind === 'house' && keyX(c) === h.x && keyZ(c) === h.z)).toBe(true);
+    // Nothing stands on the beacon's column or in the gate.
+    expect([...world.blocks.keys()].some((c) => keyX(c) === rs.x && keyZ(c) === rs.z)).toBe(false);
+    expect(rs.cells).toBeGreaterThan(8);
+  });
+
+  test.each([3, 7, 11, 14, 19])('seed %i: nothing made before them moved (the landing, the towns, the finds, their pieces)', (seed) => {
+    const w = worldOf(seed);
+    const without = generateEmpireWorld(seed, { nations: false });
+    expect(w.plan.landing).toEqual(without.plan.landing);
+    expect(w.plan.towns).toEqual(without.plan.towns);
+    expect(w.plan.finds).toEqual(without.plan.finds);
+    expect(w.plan.seaway).toEqual(without.plan.seaway);
+    for (const [c, b] of without.world.blocks) expect(w.world.blocks.get(c)).toEqual(b);
+    // The home landmass's ground is as it was.
+    const home = w.plan.lands[w.plan.landing.land]!;
+    const [x0, z0, x1, z1] = home.box;
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) expect(w.terrain.height[x + z * n]).toBe(without.terrain.height[x + z * n]);
+  });
+});
