@@ -111,3 +111,15 @@ export function townSmokeMesh(look: number): MeshData {
     return b.build();
   });
 }
+
+/** The trader's gangplank: a plank 0.3 wide with two cleats, 1 long along +Z centred on the origin (scaled to reach). */
+export function plankMesh(): MeshData {
+  return cached('towns-plank', () => {
+    const b = new MeshBuilder({ ink: 'towns-plank' });
+    b.with({ color: RAMPS.wood[4]!, pattern: PATTERN.planks, ink: 'plank' }, () => b.boxAt([0, -0.02, 0], [0.3, 0.04, 1]));
+    b.with({ color: RAMPS.wood[5]!, ink: 'cleats' }, () => {
+      for (const z of [-0.25, 0, 0.25]) b.boxAt([0, 0.02, z], [0.26, 0.015, 0.03], { skip: ['bottom'] });
+    });
+    return b.build();
+  });
+}

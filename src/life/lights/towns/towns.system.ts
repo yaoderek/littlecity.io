@@ -32,7 +32,7 @@ import type { Person } from '@/life/people/crowd';
 import { raidsOf } from '@/life/raid/raids';
 import type { Board, PlanStep } from '@/life/town/board';
 import { reaches } from '@/life/town/hands';
-import { BANNER_TOP, crateMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
+import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
 import { riseTo, coinUpAt } from '../gold.system';
@@ -122,6 +122,9 @@ interface State {
   crew: Crew[];
   /** Crates of blocks still to carry ashore. */
   ashore: number;
+  /** Her gangplank: how far slid out (0 in … 1 out), and its instance while out. */
+  plank: number;
+  plankH: InstanceHandle | null;
   chain: { id: string; sync(): void; offer: () => null; keeps: () => boolean };
   m: Mat4;
   m2: Mat4;
@@ -370,7 +373,7 @@ function handy(board: Board, p: Person): boolean {
 /** The shore column she lies off, as a cell on the ground. */
 function shoreCell(st: State, show: TownsShow): CellKey {
   const s = show.trader!.shore;
-  const y = Math.round(groundY(st.shape, s.x, s.z) / CELL_H);
+  const y = Math.round(s.y / CELL_H);
   return keyOf(Math.floor(s.x), y, Math.floor(s.z));
 }
 
@@ -434,36 +437,87 @@ function stepLoads(st: State, show: TownsShow, dt: number): void {
   }
 }
 
-/** Her crew carry the crates of blocks sold ashore to the pile by the fire, one each a trip. */
+/** Seconds her gangplank takes to slide out (or in). */
+const PLANK_TIME = 0.8;
+
+/** A point of her hull's frame (bow +Z) in the world, where she is drawn now. */
+function onHull(st: State, p: readonly [number, number, number]): { x: number; y: number; z: number } {
+  const m = st.m;
+  return { x: m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, y: m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, z: m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]! };
+}
+
+/** Where her plank leaves her rail: the gangway on her side nearest the shore, or her bow. */
+function plankTop(st: State, ship: ShipBody, shore: { x: number; z: number }): { x: number; y: number; z: number } {
+  const g = ship.rig.gangway;
+  const deck = ship.rig.hull.deck(0.9);
+  const tries = [onHull(st, [g[0], g[1], g[2]]), onHull(st, [-g[0], g[1], g[2]]), onHull(st, [0, deck + 0.05, ship.rig.bow * 0.82])];
+  return tries.sort((a, b) => Math.hypot(a.x - shore.x, a.z - shore.z) - Math.hypot(b.x - shore.x, b.z - shore.z))[0]!;
+}
+
+/** Lays the plank from `a` (her rail) toward `b` (the shore), slid out `k` (0 in … 1 out). */
+function poseLink(h: InstanceHandle, a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, k: number, m: Mat4): void {
+  const ex = (b.x - a.x) * k, ey = (b.y - a.y) * k, ez = (b.z - a.z) * k;
+  const len = Math.max(0.01, Math.hypot(ex, ey, ez));
+  const fx = ex / len, fy = ey / len, fz = ez / len;
+  // Across it: level, at right angles to it; up: along × across (so across, up, along turn as x, y, z do).
+  let rx = fz, rz = -fx;
+  const rl = Math.hypot(rx, rz) || 1;
+  rx /= rl;
+  rz /= rl;
+  const ux = rz * fy, uy = rx * fz - rz * fx, uz = -rx * fy;
+  m[0] = rx; m[1] = 0; m[2] = rz; m[3] = 0;
+  m[4] = ux; m[5] = uy; m[6] = uz; m[7] = 0;
+  m[8] = fx * len; m[9] = fy * len; m[10] = fz * len; m[11] = 0;
+  m[12] = a.x + ex / 2; m[13] = a.y + ey / 2; m[14] = a.z + ez / 2; m[15] = 1;
+  h.setMatrix(m);
+}
+
+/**
+ * Her crew: two of them stand on her deck wherever she is drawn. Lying in, her gangplank slides out to the pier
+ * or the sand; blocks sold, they carry the crates down it to the pile by the fire, one each a trip, and come back
+ * up it. Cast off, the plank is drawn in.
+ */
 function stepCrew(st: State, show: TownsShow, dt: number): void {
   const tr = show.trader;
   for (const lot of show.sold.splice(0)) st.ashore += Math.max(1, Math.min(4, Math.ceil(lot.blocks / 5)));
-  if (!tr || tr.boat.state !== 'moored') {
-    // Cast off: anyone ashore is already aboard (she does not leave before they are back: the rules give her 120 s).
-    for (const c of st.crew) c.w.release();
-    st.crew = [];
-    return;
-  }
-  const at = tr.route.at(Math.max(0, tr.route.length - BOW_OFF));
-  const bow = { x: at.x + Math.sin(at.yaw) * 1.1, z: at.z + Math.cos(at.yaw) * 1.1 };
-  const land = tr.shore;
-  const pile = show.pile;
-  // Two crew come up on deck at her bow when there is something to carry.
-  while (st.ashore > 0 && st.crew.length < 2) {
+  const ship = st.ship;
+  if (!tr || !ship || !st.drawn) return;
+  // The crew on deck (made with her: they never appear from nowhere).
+  const spots = ship.rig.crew.length >= 2 ? ship.rig.crew : [[0.2, ship.rig.hull.deck(0.4), ship.rig.hull.z(0.4, 0.3)] as const, [-0.2, ship.rig.hull.deck(0.6), ship.rig.hull.z(0.6, 0.3)] as const];
+  while (st.crew.length < 2) {
     const w = new Walker(st.stage, 0x7a0de, st.crew.length + 11);
-    w.at({ x: bow.x, y: SEA_Y + 0.55, z: bow.z }, at.yaw);
     w.pace = 1.05;
     st.crew.push({ w, task: 'aboard', crate: false });
   }
-  for (const c of st.crew) {
-    if (c.task === 'aboard' && c.w.arrived) {
-      if (st.ashore <= 0) continue;
-      st.ashore--;
-      c.crate = true;
-      c.w.load = 'crate';
-      c.task = 'out';
-      const spot = { x: pile.x + (st.crew.indexOf(c) - 0.5) * 0.7, z: pile.z + 0.6 };
-      c.w.walk([{ x: land.x, y: groundY(st.shape, land.x, land.z), z: land.z }, ...st.paths.way(land, spot)]);
+  const moored = tr.boat.state === 'moored';
+  const ashoreNow = st.crew.some((c) => c.task !== 'aboard');
+  st.plank = Math.max(0, Math.min(1, st.plank + (moored || ashoreNow ? dt : -dt) / PLANK_TIME));
+  const shore = tr.shore;
+  const top = plankTop(st, ship, shore);
+  if (st.plank > 0) {
+    st.plankH ??= st.stage.spawnMesh(plankMesh(), HIDDEN);
+    poseLink(st.plankH, top, shore, easeInOut(st.plank), st.m2);
+  } else if (st.plankH) {
+    st.plankH.release();
+    st.plankH = null;
+  }
+  const pile = show.pile;
+  const down = { x: shore.x, y: shore.y, z: shore.z };
+  st.crew.forEach((c, i) => {
+    if (c.task === 'aboard') {
+      // On deck at her spot, turned as she is (carried with her).
+      const p = spots[i % spots.length]!;
+      const on = onHull(st, [p[0], p[1], p[2]]);
+      // A crate to carry and the plank out: down it, along to the pile.
+      if (st.ashore > 0 && moored && st.plank >= 1 && !c.w.left) {
+        st.ashore--;
+        c.crate = true;
+        c.w.load = 'crate';
+        c.task = 'out';
+        const spot = { x: pile.x + (i - 0.5) * 0.7, z: pile.z + 0.6 };
+        c.w.at(on, st.yaw);
+        c.w.walk([top, down, ...st.paths.way(down, spot)]);
+      } else if (c.w.left <= 0.01) c.w.at(on, st.yaw);
     } else if (c.task === 'out' && c.w.arrived) {
       // Set down by the fire: the Blocks cards fly from it.
       c.crate = false;
@@ -473,11 +527,11 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
       if (tr.deck > 0) tr.deck--;
       riseTo(st.stage, c.w.x, c.w.y + 0.4, c.w.z, 2, { card: 'blocks', big: 1.1, up: 1.2, spread: 0.4 });
       show.landed?.(1);
-      c.w.walk([...st.paths.way({ x: c.w.x, z: c.w.z }, land), { x: bow.x, y: SEA_Y + 0.55, z: bow.z }]);
+      const p = spots[i % spots.length]!;
+      c.w.walk([...st.paths.way({ x: c.w.x, z: c.w.z }, down), down, top, onHull(st, [p[0], p[1], p[2]])]);
     } else if (c.task === 'back' && c.w.arrived) c.task = 'aboard';
     c.w.update(dt);
-  }
-  // All carried: the crew go below (stand on deck until she casts off).
+  });
 }
 
 // ───────────────────────────────────────────────────────────────── system ──
@@ -497,6 +551,9 @@ function release(st: State): void {
   st.deck = [];
   for (const c of st.crew) c.w.release();
   st.crew = [];
+  st.plankH?.release();
+  st.plankH = null;
+  st.plank = 0;
   for (const c of st.carrying) c.play.finish();
   st.carrying = [];
   st.drawn = null;
@@ -508,7 +565,7 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = {
       stage: ctx.stage, shape: null, paths: new Paths(), show: null, smoke: new Map(), banners: new Map(), ship: null,
-      swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, deck: [], carrying: [], crew: [], ashore: 0,
+      swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, deck: [], carrying: [], crew: [], ashore: 0, plank: 0, plankH: null,
       chain: { id: 'lights-trade', sync() {}, offer: () => null, keeps: () => true },
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), carried: 0, landed: 0,
     };

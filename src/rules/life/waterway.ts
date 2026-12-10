@@ -24,10 +24,16 @@ export type Pt = readonly [number, number];
  * sea level is a block at y = 0, so it is not water either: its opening is a hand's breadth high.)
  */
 export function waterMask(f: DockBase): Uint8Array {
+  // One mask per town plan (its facts): every boat of a big world asks for it when the town changes.
+  const kept = masks.get(f);
+  if (kept && kept.m.length === SIZE_X * SIZE_Z && kept.kinds === f.kinds.size && kept.terrain === f.terrain) return kept.m;
   const m = new Uint8Array(SIZE_X * SIZE_Z);
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (freeWater(f, x, z) && !f.kinds.has(key(x, 1, z))) m[columnIndex(x, z)] = 1;
+  masks.set(f, { m, kinds: f.kinds.size, terrain: f.terrain });
   return m;
 }
+/** The masks made, by the facts they were made from (read only: nobody writes into a water mask). */
+const masks = new WeakMap<DockBase, { m: Uint8Array; kinds: number; terrain: DockBase['terrain'] }>();
 
 const wet = (m: Uint8Array, x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && m[columnIndex(x, z)] === 1;
 
