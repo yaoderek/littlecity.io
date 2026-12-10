@@ -47,6 +47,8 @@ const SIM_FINDS: Find[] = [
   { id: 'wreck', kind: 'wreck', x: 100, z: 100, landmass: -1 },
   { id: 'beacon', kind: 'beacon', x: 130, z: 120, landmass: 1 },
 ];
+/** Trees standing in the clearing's light for the model to fell (the landing has about 55; some 20 are near). */
+export const SIM_TREES = 20;
 /** Gold the model player keeps back when buying blocks. */
 export const GOLD_KEPT = 10;
 
@@ -209,6 +211,12 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     e.see(t.world, t.shape, t.dressing, null);
   };
   const at: CellKey = key(10, 1, 10);
+  /** The trees in the light the model fells, in turn (a stump waits to grow back): the woods of the clearing. */
+  const woods: CellKey[] = Array.from({ length: SIM_TREES }, (_, i) => key(30 + (i % 10), 1, 30 + Math.floor(i / 10)));
+  const nextTree = (): CellKey => {
+    const stumps = new Set(e.stumps().map((t) => t.at));
+    return woods.find((c) => !stumps.has(c)) ?? woods[0]!;
+  };
   let busy = 0;
   let job: 'fishing' | 'felling' | null = null;
   let goes = 0;
@@ -348,7 +356,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     if (busy > 0) {
       busy--;
       if (busy === 0 && job) {
-        e.jobPaid(job, quality(), at);
+        e.jobPaid(job, quality(), job === 'felling' ? nextTree() : at);
         job = null;
       }
       if (busy === 0 && then) {
@@ -364,7 +372,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       const before = e.blocks;
       busy = JOB_SECONDS;
       waiting = false;
-      if (e.jobPaid('felling', quality(), at).blocks >= 1 && e.blocks > before) brokeFelled++;
+      if (e.jobPaid('felling', quality(), nextTree()).blocks >= 1 && e.blocks > before) brokeFelled++;
       continue;
     }
     for (const r of e.ripe()) {

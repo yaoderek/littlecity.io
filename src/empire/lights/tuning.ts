@@ -42,6 +42,9 @@ export const PRIZE_BLOCKS_MAX = 12;
 export const PRIZE_PER_BLOCK_SPENT = 0.5;
 export const PRIZE_GOLD_PER_BLOCK = 4;
 
+/** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */
+export const BLOCK_EASE = 60;
+
 /**
  * Blocks bought with gold (design 7.1): the first costs about a minute of a young town's gold, each bought 10%
  * dearer: buying and felling side by side set the pace of homes after the first two (sim: flag at 7.6 to 8.6).
@@ -141,18 +144,20 @@ export const FOODS = ['loaves', 'fish', 'apples', 'honey', 'herbs'] as const;
 export const FIRST_NIGHT = 90;
 
 /**
- * Mini-games (design 9). Fishing: a catch of 3 to 8 gold by its quality (a few seconds of a stall: worth it
- * before the stall, a bonus after). Felling: a block (two for a perfect swing), never none (never stuck, Review
- * Focus 3). Each pays in full for the first FULL_GOES in a town day, then TAPER as much again each go after,
- * never under 1 (a town day is ten minutes: the opening's fishing is not tapered away).
+ * Mini-games (design 9; Round A, mend 3): no taper, the world is the limit. Felling pays 2 blocks (3 for a
+ * near-perfect go, quality 0.9 or more), and the tree is a stump until it grows back (6 minutes of play).
+ * Fishing pays 4 to 12 gold by the catch; the first fish of a town day at least 10.
  */
 export const JOB = {
-  fishGold: 5,
-  fellBlocks: 1,
-  fullGoes: 5,
-  taper: 0.6,
+  fellBlocks: 2,
+  fellPerfect: 3,
+  perfect: 0.9,
+  regrow: 360,
+  fishMin: 4,
+  fishMax: 12,
+  firstFish: 10,
 };
-/** A town day, in seconds of play (the tapers start afresh each day). */
+/** A town day, in seconds of play (the first fish, the taught trades' doubled goes, big days count by it). */
 export const TOWN_DAY = 600;
 
 /** Chapter 3 (design 4, 8): repairing the settlers' boat costs this many blocks: two to three minutes of felling and buying after the flag (sim). */

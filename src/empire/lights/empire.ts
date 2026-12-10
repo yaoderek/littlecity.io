@@ -10,12 +10,12 @@ import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { BEACON_REACH, FIRE_REACH, type Light, type LightMask } from '../light';
-import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EmpireEvents, type Find, type Gathering, type Power, type Town, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EmpireEvents, type Find, type Gathering, type Power, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
 import { GIFTS, goalOf, LAST_RULED } from './chapters';
-import { entryAt, newlyMade, playerContents, prizeOf, suggest } from './discover';
+import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
 import { findProducers, homesOf, type Found } from './gold';
 import { raidSize, stolenFrom } from './raids';
 import { drawDeals, giftStanding, stanceOf } from './towns';
@@ -56,6 +56,7 @@ import {
   SPECIAL,
   START_HAPPINESS,
   TOWN_DAY,
+  BLOCK_EASE,
   WRECK_BLOCKS,
 } from './tuning';
 
@@ -103,6 +104,10 @@ export interface LightsState {
   salvaged: string[];
   relit: { id: string; x: number; z: number }[];
   mended: { id: string; x: number; z: number }[];
+  /** Round A: trees felled by hand or by a woodcutter, and when each grows back (seconds of play). */
+  stumps: { at: CellKey; back: number }[];
+  /** When the bought blocks' price last eased (or a block was bought): seconds of play. */
+  eased: number;
   /** Stage 3: each town's standing, met, and the gifts given this town day. */
   towns: Record<string, { met: boolean; standing: number; giftDay: number; given: number }>;
   /** The first town's trader: when she next lands (seconds of play), her calls so far, and her call now. */
@@ -151,6 +156,8 @@ export function newState(seed: number, now: number): LightsState {
     salvaged: [],
     relit: [],
     mended: [],
+    stumps: [],
+    eased: 0,
     towns: {},
     trader: { nextAt: null, calls: 0, here: null, fish: null },
     traded: false,
@@ -212,6 +219,9 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.salvaged = ids(o.salvaged);
   s.relit = cols(o.relit);
   s.mended = cols(o.mended);
+  // Round A (absent in older saves: the defaults stand).
+  s.stumps = Array.isArray(o.stumps) ? (o.stumps as Record<string, unknown>[]).filter((t) => t && typeof t.at === 'number').map((t) => ({ at: t.at as number, back: num(t.back, 0) })) : [];
+  s.eased = num(o.eased, s.played);
   // Stage 3 (absent in older saves: the defaults stand).
   const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {});
   for (const [id, t] of Object.entries(rec(o.towns))) {
@@ -535,7 +545,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
     const made = new Set(s.discovered);
     for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, s.mended), made)) {
-      const prize = prizeOf(entry);
+      // Priced from what the player's own building cost (a thing of free ground pays the least).
+      const prize = prizeFor(madeCost(entry, shape, dressing, s.baseSeq ?? 0));
       s.discovered.push(entry.id);
       s.blocksIn += prize.blocks;
       s.gold += prize.gold;
@@ -577,6 +588,18 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       } else s.made[p.key] = m;
     }
     if (ripen(dt)) changed = true;
+    // The bought blocks' price eases back a step each minute of play without buying (mend 5).
+    while (s.bought.blocks > 0 && s.played - s.eased >= BLOCK_EASE) {
+      s.bought.blocks--;
+      s.eased += BLOCK_EASE;
+      changed = true;
+    }
+    if (s.bought.blocks === 0 && s.played - s.eased > BLOCK_EASE) s.eased = s.played;
+    // Stumps grow back.
+    if (s.stumps.length > 0 && s.stumps.some((t) => t.back <= s.played)) {
+      s.stumps = s.stumps.filter((t) => t.back > s.played);
+      changed = true;
+    }
     if (traderTick()) changed = true;
     if (raidTick()) changed = true;
     const due = boatDue();
@@ -731,6 +754,12 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     return Math.round(POWER[p] * POWER.growth ** (s.powersBought[p] ?? 0));
   }
 
+  // ── Round A: hands that teach (filled in with item 9) ──
+  function handBonus(_trade: Trade, _goes: number): number {
+    return 1;
+  }
+  function learn(_trade: Trade, _at: CellKey): void {}
+
   function payAway(): void {
     const a = awayEarnings(list, awaySeconds, awayHours(halls, warehouses));
     awaySeconds = 0;
@@ -845,6 +874,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (price > s.gold) return false;
       s.gold -= price;
       s.bought.blocks += n;
+      s.eased = s.played;
       addBlocks(n, null, 'bought');
       return true;
     },
@@ -867,9 +897,11 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (s.jobs.day !== day) s.jobs = { day, goes: {} };
       const goes = (s.jobs.goes[job] ?? 0) + 1;
       s.jobs.goes[job] = goes;
-      const taper = goes <= JOB.fullGoes ? 1 : JOB.taper ** (goes - JOB.fullGoes);
+      const twice = handBonus(job === 'fishing' ? 'fisher' : 'woodcutter', goes);
       if (job === 'fishing') {
-        const gold = Math.max(1, Math.round(JOB.fishGold * (0.5 + q) * taper));
+        let gold = Math.round(JOB.fishMin + (JOB.fishMax - JOB.fishMin) * q);
+        if (goes === 1) gold = Math.max(gold, JOB.firstFish);
+        gold *= twice;
         pay(gold, at);
         // A load of fish promised to the trader here goes aboard (her price, besides the catch's own).
         const owed = s.trader.fish;
@@ -883,11 +915,16 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
             dealDone(owed.town, owed.index);
           }
         }
+        learn('fisher', at);
         emit('changed', null);
         return { gold, blocks: 0 };
       }
-      const blocks = Math.max(1, Math.round(JOB.fellBlocks * (0.5 + q) * taper));
+      // A stump cannot be felled until it grows back.
+      if (s.stumps.some((t) => t.at === at)) return { gold: 0, blocks: 0 };
+      s.stumps.push({ at, back: s.played + JOB.regrow });
+      const blocks = (q >= JOB.perfect ? JOB.fellPerfect : JOB.fellBlocks) * twice;
       addBlocks(blocks, at, 'felling');
+      learn('woodcutter', at);
       return { gold: 0, blocks };
     },
     get boat() {
@@ -968,7 +1005,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     feedBlock: () => false,
     apprentices: () => [],
     bigDays: () => [],
-    stumps: () => [],
+    stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
     // ── Stage 3 ──
     setTowns(list_) {
       townList = [...list_];

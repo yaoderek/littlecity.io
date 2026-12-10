@@ -126,6 +126,73 @@ export function newlyMade(town: TownContents, discovered: ReadonlySet<string>): 
   return COLLECTION.filter((e) => !discovered.has(e.id) && holds(e.proof, town) === true);
 }
 
+/** What a structure cost the player in blocks: its structural pieces, its fences and walls a third each, a special one. */
+function structureCost(shape: ShapePlan, cells: readonly CellKey[]): number {
+  let blocks = 0;
+  let squares = 0;
+  for (const c of cells) {
+    const b = shape.world.blocks.get(c);
+    if (!b) continue;
+    const k = blockCost(b.kind, shape.world.blocks.get(below(c)));
+    blocks += k.blocks + (k.special ? 1 : 0);
+    squares += k.squares;
+  }
+  return blocks + squares / 3;
+}
+
+/**
+ * Round A, mend 1: what the player's own building for `entry` cost in blocks (the dearest of the player's
+ * structures that hold it). A thing made only of free ground costs nothing, and so pays the least prize.
+ */
+export function madeCost(entry: GuideEntry, shape: ShapePlan, dressing: DressingPlan | null, baseSeq: number): number {
+  const p = entry.proof;
+  /** The player placed a piece of it (a floor region has none: it is the player's). */
+  const mine = (cells: readonly CellKey[]) => {
+    let any = false;
+    for (const c of cells) {
+      const b = shape.world.blocks.get(c);
+      if (!b) continue;
+      if (b.seq >= baseSeq) return true;
+      any = true;
+    }
+    return !any;
+  };
+  let best = 0;
+  if ('role' in p) {
+    // The player's own; failing that (a mended ruin's building), the dearest that holds it.
+    let others = 0;
+    let own = false;
+    for (const [id, r] of shape.roles) {
+      if (r.role !== p.role) continue;
+      const st = shape.structures.get(id);
+      if (!st || st.cells.length === 0) continue;
+      const c = structureCost(shape, st.cells);
+      if (mine(st.cells)) {
+        own = true;
+        best = Math.max(best, c);
+      } else others = Math.max(others, c);
+    }
+    if (!own) best = others;
+  } else if ('autoKinds' in p) {
+    for (const b of shape.world.blocks.values()) if (b.kind === 'auto' && b.seq >= baseSeq) best++;
+  } else if (dressing) {
+    // A prop or an actor of the dressing: the structure it stands at, if any.
+    for (const x of dressing.props) {
+      if (!('prop' in p) || x.rule !== p.prop.rule || (p.prop.type && x.type !== p.prop.type) || !('cell' in x.at)) continue;
+      const id = shape.structureAt.get(x.at.cell) ?? shape.structureAt.get(below(x.at.cell));
+      const st = id === undefined ? undefined : shape.structures.get(id);
+      if (st) best = Math.max(best, structureCost(shape, st.cells));
+    }
+  }
+  return best;
+}
+
+/** The prize for a building that cost `cost` blocks: half that in blocks, 2 to 12; gold so much a block. */
+export function prizeFor(cost: number): { blocks: number; gold: number } {
+  const blocks = Math.max(PRIZE_BLOCKS_MIN, Math.min(PRIZE_BLOCKS_MAX, Math.round(cost * PRIZE_PER_BLOCK_SPENT)));
+  return { blocks, gold: blocks * PRIZE_GOLD_PER_BLOCK };
+}
+
 /** Where to celebrate an entry: a structure with its role, a prop of its proof, or null. */
 export function entryAt(entry: GuideEntry, shape: ShapePlan, dressing: DressingPlan | null): CellKey | null {
   const p = entry.proof;
