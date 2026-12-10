@@ -2,7 +2,7 @@
 
 ## Stage 3 (chapter 4, "Not alone"), branch `lights/3-interface`
 
-**Done** (each a commit; `lights/3-towns` merged in twice, last at its `28578d19`)
+**Done** (each a commit; `lights/3-towns` merged in three times, last at its `31552fc6`, its running note in)
 1. **The trader's card** (`src/ui/lights/towns.ts`). The Towns owner's bubble over her calls `openTrader` (wired in
    `main.ts`: `startTowns({ …, openTrader: () => ui?.lights?.openTrader() })`; a second tap closes it). One card, the
    welcome card's size (264 px, title 14.5, body 13, the same paper, ink and corners as The town asks: measured
@@ -57,13 +57,18 @@
 **Asked of others**
 - **Rules**: an event when a raid ends (`raidEnded { id, loss }`). The interface hears the loss now by wrapping
   `empire.raidOver` (`raid.ts`, restored on dispose): it works, but an event is the honest seam.
-- **Towns**: the `openTrader` hook is used; the card's place comes from `drawnTrader(stage)`. A note of your own
-  (`docs/lights/requests/towns.md`) was not on your branch when this was written.
+- **Towns** (all of `towns.md`'s asks are met): `openTrader` passed to `startTowns`; deals only through `towns.deal(i)`;
+  a town's card reads `WorldPlan.towns`, `empire.towns()` and `BAND_CLOTH`; "Sail there" does what `__lc.towns.sail(id)`
+  does (the helm toward its berth); her card stands beside `drawnTrader(stage)`. The "A town of survivors" toast is
+  left as yours.
+- **`touched(play)`**: the Defence owner's wiring survived the merges (`src/app/lights.ts`: one capture listener each
+  for pointerdown, keydown and wheel on the window, so once per input); nothing else calls it. Its listeners are
+  never removed when the empire is put away (the orchestrator's to judge at the join).
 
 **Checks**: `npm run typecheck`; eslint on every file touched; `npx vitest run src/ui/lights tools/translate
 src/ui/actions.test.ts src/life/lights/towns` (all pass; `src/app/lights.test.ts`'s "broken save" timed out once
-under load and passes alone). Four browser runs (`.context/interface/look.mjs`, seed 3 `chapter=4`): two at
-1440×900, two at 390×844 with touch. Pictures `.context/interface/run2-*.png` (desktop) and `run4-*.png` (phone).
+under load and passes alone). Five browser runs (`.context/interface/look.mjs`, seed 3 `chapter=4`): three at
+1440×900, two at 390×844 with touch. Pictures `.context/interface/run5-*.png` and `run2-*.png` (desktop) and `run4-*.png` (phone).
 
 **Not done**
 - On a phone there is no hover: Mend's price is not shown before the tap (the gate's refusal still names the gold).
