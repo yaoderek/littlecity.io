@@ -650,8 +650,8 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     }
     if (tr.nextAt === null) tr.nextAt = s.played + TRADE.firstCall;
     if (s.played < tr.nextAt) return false;
-    // Her blocks are priced off the player's next block, not the climb of buying a whole lot.
-    const deals = drawDeals(t.seed, tr.calls, t.wants, list, (n) => blockPrice(1) * n);
+    // Her blocks are priced off the first block's price, not the player's climb: always the cheapest blocks.
+    const deals = drawDeals(t.seed, tr.calls, t.wants, list, (n) => BLOCK_PRICE.first * n);
     tr.calls++;
     tr.here = { town: t.id, deals, leavesAt: s.played + TRADE.waits };
     tr.nextAt = s.played + TRADE.every;

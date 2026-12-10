@@ -1,5 +1,72 @@
 # Rules: running note
 
+## Stage 3 (chapter 4, "Not alone"), branch `lights/3-rules`
+
+**Done** (122 tests in `src/empire/lights/`): `Stage 3: the rules' first cut` (the interface, stubs); then the
+rules (`towns.ts`, `raids.ts`, in `empire.ts`), tests named `an idle game is never attacked` and `an assault
+under way plays out` (`raids.test.ts`), and the simulator through chapter 4.
+
+**What the other owners call**
+- Shell: after `createEmpire`, `setTowns(plan.towns)` (not saved; standing, met and the trader's clock are,
+  by id). On any input, `touched(play)`: raids set out only in a game touched in the last 120 s of play.
+- Towns: `meet(id)` when the boat or the light first reaches a town; `towns()` for banners (`stance`) and the
+  trader's `visitDue`; events `trader { town, deals }` (she lands: moor her) and `traderLeft`. Her trader is the
+  first town of `setTowns`'s list. For a load, `deal` answers a `Gathering` (crates from the producer to the
+  shore): report `carried(id, i)`; the gold and `traded` come at the last crate (or 90 s on, if never reported).
+- Interface: `traderHere()` (her deals and seconds until she leaves), `deal(town, index)` from her card
+  (`{ ok: false, why: 'gold' | 'done' | 'gone' | 'nothing' }`; `fish: true` means the load is the next fishing
+  job's catch, paid when the player fishes while she is here); `gift(id, gold)` (answers standing gained);
+  `powers()`, `buyPower`, `usePower`; `mendPrice(squares)`, `payMend(squares, 'blocks' | 'gold')`; `raidDue`,
+  `raiding`; the Cannon is on the tray from chapter 4; chapter 4's goal, then chapter 5's line.
+- Defence: event `raid { id, ships, raiders, from, warned, landsIn }` when the sails leave the mist;
+  `raidOver(id, { repelled, burnt, stolen })` once when it ends (`stolen`: whether raiders reached the
+  treasury; the rules take the gold). Burn with `setRuin` edits and let the shell call `see()`: a burnt house
+  houses nobody (its people wait, not leave), a ruined producer earns nothing, the player's ruins weigh on
+  safety; mended (`payMend`, then the repairs, then `see()`), they come back whole. A raid not reported within
+  5 minutes of play is closed with nothing lost (a raid left by a closed page). The first raid's loss: 40 gold
+  at most.
+
+**Calls I took (the contract left them, or I found it wrong)**
+- **A deal adds +4 standing, not +8**: at +8 a town turned friendly after two calls; +4 makes it three, as asked.
+- **The first raid comes 10 minutes of play after the first deal, not 90 s**: at 90 s chapter 4 ended 4.6
+  minutes after chapter 3, before a second call or a friend to warn. At 10 minutes three calls come first, the
+  town turns friendly (the route pays, the raid is warned: sails 60 s out) and the cannon is affordable.
+- **Her blocks are priced at half the first bought block's price** (27 gold a block), not 60% of the player's
+  `blockPrice`: that price climbs with every block bought, and a lot of 20 cost 1,890 gold at chapter 4.
+- `raidOver`'s `stolen` is whether raiders reached the treasury (the rules own the sum); it answers the loss
+  `{ stolen, burnt, seenOff }`, and null for a second report.
+- Added: `traderHere()`, `raiding`, the raid event's `landsIn`. `deal` answers `{ ok, gathering, fish }`.
+- A route's coin rises at the player's pier, else the first producer, else the first house.
+- Safety counts only the player's own ruins (a find's old ruin is not the town's).
+
+**Pacing, chapter 4** (20 seeds each; minutes of play, min / median / max; the model has no cannon, so its
+first raid burns its first house and it mends)
+
+| Player | Chapter 4 begins | Trader first lands | First deal | First raid | Chapter 4 done | Done after chapter 3 |
+|---|---|---|---|---|---|---|
+| sittings | 13.9 / 13.9 / 13.9 | 14.7 / 14.7 / 14.7 | 14.7 / 14.7 / 14.7 | 24.7 / 24.7 / 24.7 | 27.3 / 27.3 / 27.3 | 13.3 / 13.3 / 13.3 |
+| daily | 20.5 / 20.5 / 23.6 | 21.3 / 21.3 / 24.4 | 21.6 / 21.6 / 24.7 | 31.6 / 31.6 / 34.7 | 34.1 / 34.1 / 37.3 | 13.6 / 13.7 / 13.7 |
+| always | 20.5 / 20.5 / 23.6 | 21.3 / 21.3 / 24.4 | 21.6 / 21.6 / 24.7 | 31.6 / 31.6 / 34.7 | 34.4 / 34.4 / 37.5 | 13.9 / 13.9 / 13.9 |
+
+Never stuck on every run. A run (seed 3): the trader lands 45 s after the beacon and her load (apples) is
+sold at once; her blocks are bought on the second and third calls; the town turns friendly at the third
+(route: rate 1.30 → 2.05 /s); the raid (2 raiders, warned) burns a house and takes 7 gold; mended for 2
+blocks; chapter 4 done. When the first raid sets safety counting, happiness falls (no walls or cannon): the
+rate drops by about a fifth, which is the cannon's argument.
+
+**Numbers** (tuning.ts): standing from 30, neutral 25, friendly 50, met +5, a deal +4, gifts 1 per 25 gold up to
+10 a town day. Trader: first call 45 s, waits 120 s, every 240 s; blocks 10–20 at 27 gold each; a load 180 s of
+the producer's gold (×1.25 for what they want), at least 30; a hand-caught load 40. Route 0.5 gold/s.
+Raids: first 600 s after the first deal, then 720 s after each; touched within 120 s; 60 s warning (25
+unwarned); a raider per 8 people (2–12), a longship per 4 (1–3), the first 3 raiders in one; 10% of the
+treasury, 150 at most, the first 40 at most; closed unreported after 300 s. Mend: a block per 3 squares, or
+80% of those blocks' price. Cannon 250 gold, ×1.25 each. Powers: lightning 60, bomb 400, the Big One 5,000,
+×1.15 each bought.
+
+---
+
+# Stage 2 running note (kept)
+
 ## Stage 2 (chapter 3, "Into the mist"), branch `lights/2-rules`
 
 **Done** (97 tests in `src/empire/lights/`):

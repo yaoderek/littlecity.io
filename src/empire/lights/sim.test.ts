@@ -38,7 +38,7 @@ describe('pacing, chapters 1 and 2', () => {
 describe('pacing, chapter 3', () => {
   let ch3: SimResult[] = [];
   beforeAll(() => {
-    ch3 = simulateAll(20, true);
+    ch3 = simulateAll(20, 3);
   }, 300_000);
 
   test('the boat repaired, a wreck salvaged and the beacon relit by 20 to 25 minutes of play (sooner with a sitting away)', () => {
@@ -58,5 +58,28 @@ describe('pacing, chapter 3', () => {
 
   test('never stuck through chapter 3', () => {
     for (const r of ch3) expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
+  });
+});
+
+describe('pacing, chapter 4', () => {
+  let ch4: SimResult[] = [];
+  beforeAll(() => {
+    ch4 = simulateAll(20, 4);
+  }, 600_000);
+
+  test('the trader lands, a deal, then the first raid, in that order; chapter 4 done 12 to 20 minutes after chapter 3', () => {
+    for (const r of ch4) {
+      const who = `${r.kind} seed ${r.seed}`;
+      expect(r.traderAt, who).not.toBeNull();
+      expect(r.dealAt!, who).toBeGreaterThanOrEqual(r.traderAt!);
+      expect(r.raidAt!, who).toBeGreaterThan(r.dealAt!);
+      expect(r.ch4At, who).not.toBeNull();
+      expect(r.ch4At! - r.relitAt!, who).toBeGreaterThanOrEqual(12);
+      expect(r.ch4At! - r.relitAt!, who).toBeLessThanOrEqual(20);
+    }
+  });
+
+  test('never stuck through chapter 4 (a town with no cannon mends what the raid burnt)', () => {
+    for (const r of ch4) expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
   });
 });

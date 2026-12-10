@@ -175,8 +175,9 @@ export const MEND_NEAR = 6;
 export const STANDING = { start: 30, neutral: 25, friendly: 50, met: 5, deal: 4, giftGold: 25, giftDayMax: 10 } as const;
 /**
  * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call 45 s of play after chapter 4 begins; she waits
- * 120 s, then calls again 4 minutes after she last landed. Her blocks: a lot of 10 to 20 at 60% of the
- * player's own price for that many (the cheapest blocks in the game). Her load: about three minutes of the
+ * 120 s, then calls again 4 minutes after she last landed. Her blocks: a lot of 10 to 20 at half the first
+ * bought block's price each, however many the player has bought (the cheapest blocks in the game, about
+ * five minutes of a flagged town's gold for a lot). Her load: about three minutes of the
  * producer's gold (a quarter more for the good the town wants), at least 30; a load of hand-caught fish 40
  * (a little more than a catch is worth: the trade is the point).
  */
@@ -186,21 +187,23 @@ export const TRADE = {
   every: 240,
   blocksMin: 10,
   blocksMax: 20,
-  blockShare: 0.6,
+  blockShare: 0.5,
   loadSeconds: 180,
   wantedBonus: 1.25,
   loadMin: 30,
   fishLoad: 40,
 } as const;
 /**
- * Raids (design 11.1, 11.2). The first sets out 90 s of play after the first deal, then at most one in 12
+ * Raids (design 11.1, 11.2). The first sets out 10 minutes of play after the first deal (the contract said
+ * 90 s; at 90 s chapter 4 was over in under five minutes, before a second call or a friend to warn; at 10
+ * minutes three calls come first, the town turns friendly and warns, and the cannon can be afforded), then at most one in 12
  * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Sails show 60 s
  * from shore when a friendly town warned, 25 s if not. One raider per 8 people (2–12), a longship per four
  * (1–3); the first is 3 raiders in one ship. Raiders at the treasury take 10% of it, 150 at most; the first 40
  * at most. A raid never reported over is closed, nothing lost, after 5 minutes of play.
  */
 export const RAID = {
-  afterFirstDeal: 90,
+  afterFirstDeal: 600,
   every: 720,
   touchedWithin: 120,
   warnedLead: 60,
