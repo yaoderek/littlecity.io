@@ -97,6 +97,9 @@ let queue = new Int32Array(0);
 let pavedTo = new Uint8Array(0);
 let stamp = 0;
 
+/** No producer takes from this node (one shared list: the walks visit thousands of nodes a look). */
+const NO_TAKERS: readonly Found[] = [];
+
 /** Every link of a town (whether or not its ends are staffed). `nav` null: no links (no dressing yet). */
 export function findLinks(found: readonly Found[], nav: NavGraph | null): Link[] {
   if (!nav || nav.nodes.length === 0) return [];
@@ -148,7 +151,7 @@ export function findLinks(found: readonly Found[], nav: NavGraph | null): Link[]
     while (head < tail) {
       const node = queue[head++]!;
       const d = depth[node]!;
-      for (const t of takersAt.get(node) ?? []) {
+      for (const t of takersAt.get(node) ?? NO_TAKERS) {
         if (t.key === src.key || !makes.to.includes(t.kind) || reached.has(t.key)) continue;
         reached.set(t.key, { p: t, steps: d, cart: pavedTo[node] === 1 });
       }
@@ -181,7 +184,7 @@ export function findLinks(found: readonly Found[], nav: NavGraph | null): Link[]
     while (head < tail) {
       const node = queue[head++]!;
       const d = depth[node]!;
-      for (const t of takersAt.get(node) ?? []) if (reached.has(t.key) && !byCart.has(t.key)) byCart.set(t.key, d);
+      for (const t of takersAt.get(node) ?? NO_TAKERS) if (reached.has(t.key) && !byCart.has(t.key)) byCart.set(t.key, d);
       if (d + 1 >= CARRY.reach) continue;
       for (let i = nav.linkStart[node]!; i < nav.linkStart[node + 1]!; i++) {
         const l = nav.links[nav.linkOf[i]!]!;

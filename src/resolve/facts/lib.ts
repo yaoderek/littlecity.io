@@ -145,33 +145,54 @@ export interface ColumnDistance {
 }
 export const NONE = 0xffff;
 
+/** columnDistance's queues, one per depth of call (see there). */
+const queues: Int32Array[] = [];
+let queueDepth = 0;
+
 export function columnDistance(isSource: (x: number, z: number) => boolean): ColumnDistance {
   const grid = new Uint16Array(SIZE_X * SIZE_Z).fill(NONE);
-  const queue: number[] = [];
-  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
-    for (let x = SCAN_X0; x < SCAN_X1; x++) {
-      if (isSource(x, z)) {
-        grid[columnIndex(x, z)] = 0;
-        queue.push(columnIndex(x, z));
+  // (Perf, Lights: the queue is a typed array kept between calls, and nothing is made per column: on a 256
+  // world this made about 8 MB of garbage an edit. A column is queued once at most, so n is room enough; one
+  // kept per depth of call, for an isSource that asks another distance.)
+  const n = SIZE_X * SIZE_Z;
+  let queue = queues[queueDepth];
+  if (!queue || queue.length !== n) queue = queues[queueDepth] = new Int32Array(n);
+  queueDepth++;
+  let tail = 0;
+  try {
+    for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+      for (let x = SCAN_X0; x < SCAN_X1; x++) {
+        if (isSource(x, z)) {
+          grid[columnIndex(x, z)] = 0;
+          queue[tail++] = columnIndex(x, z);
+        }
       }
     }
+  } finally {
+    queueDepth--;
   }
-  for (let q = 0; q < queue.length; q++) {
+  for (let q = 0; q < tail; q++) {
     const i = queue[q]!;
     const x = i % SIZE_X;
     const z = (i / SIZE_X) | 0;
     const d = grid[i]! + 1;
-    const visit = (j: number): void => {
-      if (grid[j]! > d) {
-        grid[j] = d;
-        queue.push(j);
-      }
-    };
     // Within the scan box (the whole map, or one district of a big world).
-    if (x > SCAN_X0) visit(i - 1);
-    if (x < SCAN_X1 - 1) visit(i + 1);
-    if (z > SCAN_Z0) visit(i - SIZE_X);
-    if (z < SCAN_Z1 - 1) visit(i + SIZE_X);
+    if (x > SCAN_X0 && grid[i - 1]! > d) {
+      grid[i - 1] = d;
+      queue[tail++] = i - 1;
+    }
+    if (x < SCAN_X1 - 1 && grid[i + 1]! > d) {
+      grid[i + 1] = d;
+      queue[tail++] = i + 1;
+    }
+    if (z > SCAN_Z0 && grid[i - SIZE_X]! > d) {
+      grid[i - SIZE_X] = d;
+      queue[tail++] = i - SIZE_X;
+    }
+    if (z < SCAN_Z1 - 1 && grid[i + SIZE_X]! > d) {
+      grid[i + SIZE_X] = d;
+      queue[tail++] = i + SIZE_X;
+    }
   }
   return { grid, at: (x, z) => (inColumnBounds(x, z) ? grid[columnIndex(x, z)]! : NONE) };
 }

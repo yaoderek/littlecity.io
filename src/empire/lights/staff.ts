@@ -30,6 +30,9 @@ export interface Walks {
   door: Map<number, number>;
 }
 
+/** No producer's place is this node (one shared list for the walks). */
+const NONE_HERE: readonly Found[] = [];
+
 let seenAt = new Int32Array(0);
 let depth = new Int32Array(0);
 let queue = new Int32Array(0);
@@ -106,7 +109,7 @@ function nearestShut(home: Home, found: readonly Found[], w: Walks, taken: Reado
     const node = queue[head++]!;
     const d = depth[node]!;
     if (d > bestDepth) break; // the nearest ring is done: the dearest in it has been chosen
-    for (const p of w.at.get(node) ?? []) {
+    for (const p of w.at.get(node) ?? NONE_HERE) {
       if (taken.has(p.key)) continue;
       if (!best || p.base > best.base) best = p;
       bestDepth = d;
