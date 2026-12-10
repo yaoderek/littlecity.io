@@ -183,9 +183,10 @@ export interface TownView {
   /**
    * The Lights (docs/lights/CONTRACTS.md): the mist over what no light reaches, from the Light owner's mask
    * (a byte a column, row-major, size × size: 0 unknown, 1 seen, 2 clear). Redrawn only when `version`
-   * changes. Null (Free build, and until a mask is given) draws no mist at all.
+   * changes. Null (Free build, and until a mask is given) draws no mist at all. `lights` (optional): the
+   * player's lights, marked on the flat map at far zoom.
    */
-  setMist?(mask: { size: number; bytes: Uint8Array; version: number } | null): void;
+  setMist?(mask: { size: number; bytes: Uint8Array; version: number; lights?: readonly { x: number; z: number; great?: boolean }[] } | null): void;
 
   /** Match the canvas's CSS size. Call on window resize. */
   resize(width: number, height: number): void;

@@ -75,7 +75,7 @@ export function mistField(size: number, bytes: Uint8Array): Uint8Array {
  * A stand-in mask until the Light owner's exists (CONTRACTS): clear within `reach` columns of (cx, cz),
  * seen within `reach + 8`.
  */
-export function standInMask(size: number, cx: number, cz: number, reach = 30): { size: number; bytes: Uint8Array; version: number } {
+export function standInMask(size: number, cx: number, cz: number, reach = 30): { size: number; bytes: Uint8Array; version: number; lights: { x: number; z: number; great: boolean }[] } {
   const bytes = new Uint8Array(size * size);
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
@@ -83,5 +83,5 @@ export function standInMask(size: number, cx: number, cz: number, reach = 30): {
       bytes[z * size + x] = d <= reach ? 2 : d <= reach + 8 ? 1 : 0;
     }
   }
-  return { size, bytes, version: 1 };
+  return { size, bytes, version: 1, lights: [{ x: cx, z: cz, great: true }] };
 }

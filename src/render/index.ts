@@ -74,6 +74,8 @@ import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, eyeRay, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { createSea, type SeaMaterialKind } from './sea';
+import { flatAmount, flatFade, flatPose, flatTurn } from './sea/plan';
+import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import type { FullDrawing } from './sea/region';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
@@ -555,6 +557,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** The Lights: a mist is drawn (setMist has a mask). Free build never has one: its composite is as ever. */
   let mistTex: THREE.DataTexture | null = null;
   let mistVersion = -1;
+  let mistMask: { size: number; bytes: Uint8Array; version: number; lights?: readonly { x: number; z: number; great?: boolean }[] } | null = null;
+  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null } | null = null;
   const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
@@ -835,7 +839,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** Empire: half the clip planes' span round the target while the sea is open (camera.ts seaClipReach); 0 while it is not. */
   let seaReach = 0;
   /** The pose drawn: the player's own, or (Empire, drawn far back) risen overhead and turned north for the flat map. */
-  const drawn = (p: CameraPose): CameraPose => (seaOn() ? seaView!.hooks.drawnPose(p, aspect()) : p);
+  /** The Lights: the one world under a mist has a flat map at far zoom (worldmap.ts), as the sea had. */
+  const worldMapOn = (): boolean => mistTex !== null && SIZE_X > MAP_DEFAULT;
+  const drawn = (p: CameraPose): CameraPose => (seaOn() ? seaView!.hooks.drawnPose(p, aspect()) : worldMapOn() ? flatPose(p, flatTurn(flatAmount(p.zoom, aspect()))) : p);
   const applyCamera = (): void => {
     frame = frameOf(drawn(shown), width, height);
     camera.left = -frame.halfW;
@@ -1600,6 +1606,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     orbit(dYaw, dPitch) {
       // (On the flat map turning and tilting do nothing.)
       if (seaOn() && seaView!.hooks.flatAt(goal.zoom, aspect()) > 0.5) return;
+      if (worldMapOn() && flatAmount(goal.zoom, aspect()) > 0.5) return;
       goal = clampPose({ ...goal, yaw: goal.yaw + dYaw, pitch: goal.pitch + dPitch }, aspect(), seaBox());
     },
     pan(dx, dy) {
@@ -1703,6 +1710,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     setMist(mask) {
       const was = mistTex !== null;
+      mistMask = mask;
       if (!mask) {
         mistTex?.dispose();
         mistTex = null;
@@ -2017,7 +2025,26 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       else if (slots.moved && groundAge >= GROUND_ITEMS) groundStale = true;
       // Empire: drawn far enough back the sea is a flat map (sea/flat.ts), laid over the page as it fades
       // in; once it covers everything the world is not drawn at all.
-      const flatPass = seaOn() && !lens ? seaView!.hooks.flat() : null;
+      let flatPass = seaOn() && !lens ? seaView!.hooks.flat() : null;
+      if (!flatPass && worldMapOn() && !lens) {
+        const fade = flatFade(flatAmount(shown.zoom, aspect()));
+        if (fade > 0) {
+          const wm = (worldMap ??= { pass: createWorldMapPass(), painted: -1, shape: null });
+          // Painted again when the mask or the land changed (only while the map shows).
+          if (wm.painted !== mistVersion || wm.shape !== shape) {
+            wm.painted = mistVersion;
+            wm.shape = shape;
+            if (mistMask && shape) wm.pass.paint({ size: mistMask.size, height: shape.terrain.height, bytes: mistMask.bytes, lights: mistMask.lights });
+          }
+          const u = wm.pass.uniforms;
+          (u.uEye!.value as THREE.Vector3).set(...frame.eye);
+          (u.uRight!.value as THREE.Vector3).set(frame.right[0] * frame.halfW, frame.right[1] * frame.halfW, frame.right[2] * frame.halfW);
+          (u.uUp!.value as THREE.Vector3).set(frame.up[0] * frame.halfH, frame.up[1] * frame.halfH, frame.up[2] * frame.halfH);
+          (u.uForward!.value as THREE.Vector3).set(...frame.forward);
+          u.uAlpha!.value = fade;
+          flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
+        }
+      }
       const flatOnly = flatPass !== null && flatPass.fade >= 0.999;
       if (!flatOnly) {
       if (groundStale && LOOK.ground > 0) {
