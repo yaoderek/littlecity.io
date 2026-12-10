@@ -48,6 +48,8 @@ export interface FindsSource {
 
 /** Seconds a find's name stays written, and between two names coming at once. */
 export const NAME_FOR = 3;
+/** For this long after the game opens, a find the rules count as found is not announced (it was found before). */
+export const QUIET_OPENING_MS = 4000;
 export const NAME_GAP = 0.6;
 /** How far (CSS px) a find's tag stands from the find, up and to the side, its leader joining them. */
 const TAG_OFF = { x: 42, y: -64 } as const;
@@ -181,6 +183,7 @@ export function createFindsUi(o: {
   root.append(pins, pills, names);
 
   // ── Found! ─────────────────────────────────────────────────────────────
+  const openedAt = performance.now();
   /** Names waiting to be written (found, maybe not drawn yet), oldest first, and how long each has waited. */
   const waiting: { id: string; wait: number }[] = [];
   const writing: { id: string; node: HTMLElement; leader: HTMLElement; age: number }[] = [];
@@ -189,6 +192,9 @@ export function createFindsUi(o: {
   const offs: (() => void)[] = [];
   offs.push(
     e.on('found', (p) => {
+      // (What the light and the boat already see as the game opens was found before: told to the rules as the
+      // view first looks, it is not announced again, least of all as a tag pinned at the screen's edge.)
+      if (performance.now() - openedAt < QUIET_OPENING_MS) return;
       if (byId(p.id) && !waiting.some((w) => w.id === p.id)) waiting.push({ id: p.id, wait: 0 });
     }),
     onFinds(o.stage, (ev) => {
