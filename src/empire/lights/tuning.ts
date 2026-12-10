@@ -25,7 +25,8 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // The Lighthouse paces the spread (design 6): its price climbs steeply. The first is within reach about four
   // minutes after the beacon (sim), so chapter 3 ends with the next light in sight.
   lighthouse: { price: 450, growth: 1.8, chapter: 3 },
-  cannon: { price: 200, growth: 1.2, chapter: 4 },
+  // The Cannon (chapter 4): about two calls of trade; its crew fires at raiders' ships by itself.
+  cannon: { price: 250, growth: 1.25, chapter: 4 },
   // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5.
   flag: { price: 1500, growth: 1.5, chapter: 5 },
   monument: { price: 2500, growth: 1.4, chapter: 5 },
@@ -165,6 +166,63 @@ export const SALVAGE = {
 } as const;
 /** A mended ruin's buildings count as the player's within this many columns of its find. */
 export const MEND_NEAR = 6;
+
+/**
+ * Survivor towns' standing (design 10): 0–100, from 30; neutral from 25, friendly from 50. Meeting a town +5,
+ * a deal +4 (the contract's +8 made a town friendly after two calls; +4 makes it about three, as asked), a
+ * gift 1 per 25 gold, at most 10 a town day.
+ */
+export const STANDING = { start: 30, neutral: 25, friendly: 50, met: 5, deal: 4, giftGold: 25, giftDayMax: 10 } as const;
+/**
+ * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call 45 s of play after chapter 4 begins; she waits
+ * 120 s, then calls again 4 minutes after she last landed. Her blocks: a lot of 10 to 20 at 60% of the
+ * player's own price for that many (the cheapest blocks in the game). Her load: about three minutes of the
+ * producer's gold (a quarter more for the good the town wants), at least 30; a load of hand-caught fish 40
+ * (a little more than a catch is worth: the trade is the point).
+ */
+export const TRADE = {
+  firstCall: 45,
+  waits: 120,
+  every: 240,
+  blocksMin: 10,
+  blocksMax: 20,
+  blockShare: 0.6,
+  loadSeconds: 180,
+  wantedBonus: 1.25,
+  loadMin: 30,
+  fishLoad: 40,
+} as const;
+/**
+ * Raids (design 11.1, 11.2). The first sets out 90 s of play after the first deal, then at most one in 12
+ * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Sails show 60 s
+ * from shore when a friendly town warned, 25 s if not. One raider per 8 people (2–12), a longship per four
+ * (1–3); the first is 3 raiders in one ship. Raiders at the treasury take 10% of it, 150 at most; the first 40
+ * at most. A raid never reported over is closed, nothing lost, after 5 minutes of play.
+ */
+export const RAID = {
+  afterFirstDeal: 90,
+  every: 720,
+  touchedWithin: 120,
+  warnedLead: 60,
+  unwarnedLead: 25,
+  peoplePerRaider: 8,
+  raidersMin: 2,
+  raidersMax: 12,
+  shipsMax: 3,
+  firstRaiders: 3,
+  stealShare: 0.1,
+  stealMax: 150,
+  firstStealMax: 40,
+  staleAfter: 300,
+} as const;
+/** Mend (design 11.2): one block per three damaged squares, or gold at 80% of those blocks' price. */
+export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
+/**
+ * Powers (design 11.5), one use each. Lightning 60 gold: a minute of a flagged town's gold, buyable in the 25 s
+ * before a first raid lands. The bomb 400: a real purchase. The Big One 5,000: far off (chapter 6's money).
+ * Each bought makes the next 15% dearer.
+ */
+export const POWER = { lightning: 60, bomb: 400, 'big-one': 5000, growth: 1.15 } as const;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
