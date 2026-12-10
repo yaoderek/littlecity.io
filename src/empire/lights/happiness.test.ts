@@ -59,7 +59,7 @@ describe('the wants', () => {
   test('each is judged per 20 people', () => {
     expect(wantsOf(none, 20, 1, false).food).toBe(1);
     expect(wantsOf(none, 40, 1, false).food).toBe(0.5);
-    expect(wantsOf({ ...none, fun: 1 }, 40, 0, false).fun).toBe(0.5);
+    expect(wantsOf({ ...none, fun: 20, homeCap: 40 }, 40, 0, false).fun).toBe(0.5);
   });
 
   test('happiness is their average; 50 before any counts; the lowest is named', () => {

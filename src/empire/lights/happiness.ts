@@ -4,7 +4,8 @@
 //   food     kinds of food reaching stalls, inns and shops (a staffed stall or inn is one kind by itself:
 //            the market's own), one kind wanted per 20 people
 //   green    trees, gardens and parks near homes (within GREEN_NEAR columns of a house), GREEN_PER_20 per 20
-//   fun      playing fields, bandstand, theatre, inn: one per 20
+//   fun      playing fields, bandstand, theatre, inn: each serves the 20 people of the homes nearest it
+//            (Round A, mend 6), within FUN_REACH columns; the want is the share of homes served
 //   pride    chapel, temple, clock tower, steeple, campanile, town hall, monuments, the flag: one per 20
 //   safety   walls (a square counts a tenth), cannons, a keep (two), and no ruins standing: one per 20
 
@@ -13,7 +14,8 @@ import type { ShapePlan, StructureId } from '@/resolve/plan';
 import type { LightMask } from '../light';
 import { WANTS, type Want } from '../lights-api';
 import { landUse } from '@/rules/urban/land-use.fact';
-import { GREEN_NEAR, GREEN_PER_20, WANT_FROM, WALL_SQUARES_PER_GUARD } from './tuning';
+import { householdOf } from '@/rules/life/people.lib';
+import { FUN_REACH, FUN_SERVES, GREEN_NEAR, GREEN_PER_20, WANT_FROM, WALL_SQUARES_PER_GUARD } from './tuning';
 
 const FUN_ROLES = new Set(['football-pitch', 'basketball-court', 'tennis-court', 'bowling-green', 'boules-court', 'croquet-lawn', 'running-track', 'kickabout-green', 'bandstand', 'theatre', 'inn']);
 const PRIDE_ROLES = new Set(['chapel', 'temple', 'clock-tower', 'steeple', 'campanile', 'town-hall', 'obelisk', 'flagstaff']);
@@ -21,7 +23,9 @@ const PRIDE_ROLES = new Set(['chapel', 'temple', 'clock-tower', 'steeple', 'camp
 /** What the plans hold for the wants (people and food come from the empire). */
 export interface WantCounts {
   green: number;
+  /** Places in homes that a fun place serves (each serves the 20 nearest), and places in homes in all. */
   fun: number;
+  homeCap?: number;
   pride: number;
   /** Walls' squares, cannons and keeps, as guards; and ruined structures standing. */
   guards: number;
@@ -31,7 +35,8 @@ export interface WantCounts {
 /** Counts the town's green, fun, pride and safety on clear land. */
 export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: ReadonlySet<StructureId>): WantCounts {
   const lit = (x: number, z: number) => !mask || mask.clear(x, z);
-  const out: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0 };
+  const out: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0, homeCap: 0 };
+  const funAt: { x: number; z: number; left: number }[] = [];
   // Columns near homes.
   const near = new Set<number>();
   const R = GREEN_NEAR;
@@ -61,11 +66,47 @@ export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: Rea
   for (const [id, r] of shape.roles) {
     const s = shape.structures.get(id);
     if (!s || s.cells.length === 0 || ruined.has(id) || !lit(keyX(s.cells[0]!), keyZ(s.cells[0]!))) continue;
-    if (FUN_ROLES.has(r.role)) out.fun++;
+    if (FUN_ROLES.has(r.role)) {
+      let sx = 0, sz = 0;
+      for (const c of s.cells) {
+        sx += keyX(c);
+        sz += keyZ(c);
+      }
+      funAt.push({ x: sx / s.cells.length, z: sz / s.cells.length, left: FUN_SERVES });
+    }
     if (PRIDE_ROLES.has(r.role)) out.pride++;
     if (r.role === 'keep') out.guards += 2;
   }
   out.ruins = ruined.size;
+  // Each household goes to the nearest fun place with room, nearest households first.
+  const households: { d: number; n: number; x: number; z: number }[] = [];
+  for (const st of shape.structures.values()) {
+    if (st.kind !== 'house' || st.cells.length === 0 || ruined.has(st.id) || !lit(keyX(st.cells[0]!), keyZ(st.cells[0]!))) continue;
+    const n = householdOf(st);
+    out.homeCap! += n;
+    const x = keyX(st.cells[0]!), z = keyZ(st.cells[0]!);
+    let d = Infinity;
+    for (const f of funAt) d = Math.min(d, (f.x - x) ** 2 + (f.z - z) ** 2);
+    households.push({ d, n, x, z });
+  }
+  if (funAt.length > 0) {
+    households.sort((a, b) => a.d - b.d);
+    for (const h of households) {
+      let best: (typeof funAt)[number] | null = null;
+      let bd = FUN_REACH * FUN_REACH;
+      for (const f of funAt) {
+        const d = (f.x - h.x) ** 2 + (f.z - h.z) ** 2;
+        if (f.left > 0 && d <= bd) {
+          bd = d;
+          best = f;
+        }
+      }
+      if (!best) continue;
+      const n = Math.min(h.n, best.left);
+      best.left -= n;
+      out.fun += n;
+    }
+  }
   return out;
 }
 
@@ -76,7 +117,7 @@ export function wantsOf(c: WantCounts, people: number, foodKinds: number, raided
   const out: Record<Want, number | null> = { food: null, green: null, fun: null, pride: null, safety: null };
   if (people >= WANT_FROM.food) out.food = score(foodKinds, 1);
   if (people >= WANT_FROM.green) out.green = score(c.green, GREEN_PER_20);
-  if (people >= WANT_FROM.fun) out.fun = score(c.fun, 1);
+  if (people >= WANT_FROM.fun) out.fun = c.homeCap ? Math.max(0, Math.min(1, c.fun / c.homeCap)) : score(c.fun, 1);
   if (people >= WANT_FROM.pride) out.pride = score(c.pride, 1);
   if (raided) out.safety = score(c.guards, 1) * (c.ruins > 0 ? 0.5 : 1);
   return out;

@@ -5,7 +5,8 @@ import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire } from '../lights-api';
 import { bringsTo, goalOf } from './chapters';
 import { play, played, town as townOf } from './testing';
-import { BOAT_EVERY, FIRST_NIGHT } from './tuning';
+import { BOAT_EVERY } from './tuning';
+import { FIRST_DAWN } from './sky';
 
 const facts = { houseBuilt: false, nightPassed: false, people: 0, stallEarning: false, flags: 0, boatRepaired: false, beaconsRelit: 0 };
 
@@ -41,7 +42,7 @@ describe('the tray', () => {
     const e = createEmpire(1, null, 0);
     expect(e.specials()).toEqual([]);
     played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
-    play(e, FIRST_NIGHT + 1);
+    play(e, FIRST_DAWN + 1);
     expect(e.chapter).toBe(2);
     const tray = e.specials();
     expect(tray.map((s) => s.piece).sort()).toEqual(['flag', 'fountain', 'stall', 'windmill']);
@@ -65,7 +66,7 @@ describe('through chapter 2', () => {
     const chapters: number[] = [];
     e.on('chapter', (p) => chapters.push(p.n));
     played(town(false), e);
-    let at = play(e, FIRST_NIGHT + 1);
+    let at = play(e, FIRST_DAWN + 1);
     expect(chapters).toEqual([2]);
     at = play(e, BOAT_EVERY * 8, at);
     expect(e.people).toBe(12);

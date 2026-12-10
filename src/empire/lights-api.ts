@@ -180,6 +180,9 @@ export interface RaidLoss {
 }
 export type Power = 'lightning' | 'bomb' | 'big-one';
 
+/** Why gold came in (`earned`): steady income, or a one-time payment of a kind. */
+export type EarnedWhy = 'rate' | 'gather' | 'job' | 'salvage' | 'deal' | 'spar' | 'away' | 'discovery';
+
 export interface EmpireEvents {
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
@@ -195,8 +198,14 @@ export interface EmpireEvents {
   found: { id: string; kind: FindKind; x: number; z: number };
   /** A dead beacon was relit: the shell adds `light` to the light field. */
   relit: { id: string; light: Light };
-  /** A coin rises from a building: `gold` is a round sum, already counted in `gold`. */
-  earned: { at: CellKey; gold: number };
+  /**
+   * Gold came in (already counted in `gold`). `why`: `'rate'` is a producer's steady income (round sums as it
+   * accrues; the town draws nothing for it: passive income); every other `why` is one-time pay, shown with a
+   * coin: a bubble gathered, a mini-game, salvage, a trader's deal, a spar's barrel on the first night.
+   * (Time away and discoveries are their own events, `away` and `discovered`.) Always given by the rules;
+   * optional only so that fakes written before it still type-check.
+   */
+  earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
   blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' };
   /** The first of an almanac building: stars, its name, the prize (already counted). */
@@ -247,7 +256,7 @@ export interface Empire {
   readonly goal: Goal;
   /** Seconds of play until the next settlers' boat lands (the town may show its sail coming), or null when none is coming. */
   readonly boatDue: number | null;
-  /** Chapter 1's first night: 0 until the first house stands, then rising to 1 as it passes; 1 after. */
+  /** The first night (the sky's own, as `sky` reports it): 0 before it falls, 0 → 1 through it, 1 from its dawn on. */
   readonly night: number;
   /** The settlers' boat: wrecked until repaired (chapter 3), and what repairing her costs in blocks. */
   readonly boat: { repaired: boolean; cost: number };
@@ -259,8 +268,14 @@ export interface Empire {
   // ── Round A ──
   /** The landing's fire: its level (0 the wreck's fire, up to 3), its reach, and the next level's price (null at the top). */
   readonly fire: { level: number; reach: number; price: number | null };
-  /** Build up the fire: pays the price and answers the landing's new great light (the shell replaces the fire's light with it); null if not. */
+  /**
+   * Build up the fire: pays the price and answers the landing's new great light, id `'fire'` (the shell puts it
+   * in place of the fire's own light); null if not (no gold, at the top, or `setFire` never called). Once fed,
+   * `lights()` includes it, so a restored game gets it back at boot.
+   */
   feedFire(): Light | null;
+  /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
+  setFire(x: number, z: number): void;
   /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */
   readonly glow: number;
   /** Spars from the wreck left on the sand for the first night's fire (5 at landfall). */
@@ -365,6 +380,8 @@ export interface Empire {
   usePower(power: Power): boolean;
 
   // ── fed by the shell ──
+  /** The sky each tick: its part and how far through it (0–1). The rules only read it (the first night, the fire). */
+  sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void;
   see(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
   tick(now: number, play: number): void;
   /** Plain data, saved with the world; `createEmpire(seed, snapshot, now)` restores it. */

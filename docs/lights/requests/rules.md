@@ -1,5 +1,87 @@
 # Rules: running note
 
+## Round A (on `lights/3-rules`)
+
+**Done** (142 tests in `src/empire/lights/`): `Round A: the rules' first cut`, then items 1–12 of the contract,
+`Rules: earned says why` and `Rules: the first night is the sky's` (Derek's two notes), and the simulator.
+
+**What Work calls / reads**
+- `Producer.worker`: the door of the house its worker lives in, or null (shut: draw it shut, the "Hands wanted"
+  board, nobody working there). A route has no worker (null, staffed). A taught rock fisher is a producer of kind
+  `fisher` at her door, and a `links()` entry (good `fish`) from her to the stall she feeds.
+- `Ripe.size` 0 plain, 1 plump (from 60 s waited), 2 heavy (300 s), 3 bursting (900 s); `Gathering.crew` 1–4.
+- `earned.why`: `'rate'` is steady income (draw no coin); one-time pay: `'gather'`, `'job'`, `'salvage'`,
+  `'deal'`, `'spar'`. Time away and discoveries keep their own events (`away`, `discovered`).
+- `blocks` why `'woodcutter'` (the taught woodcutter felled a tree: `at` is the tree, now a stump), `'fire'`
+  (the first night's sea chest, the fire held at dawn).
+- `taught { trade, home }`; `apprentices()` for the progress (3 trees, 3 fish, 5 taps).
+- `bigDay { kind, at, lasts }` and `bigDays()` (what is on, seconds left); while a market is on, its plaza's
+  stalls, shops and inns earn ×2 (draw the double coins from them).
+- `stumps()`: trees felled and not grown back (6 minutes of play); a stump cannot be felled.
+
+**What Shore calls / reads**
+- At boot: `setFire(x, z)` (the plan's landing fire), `setFinds`, `setTowns`; add `lights()` to the great lights
+  (it now holds the built-up fire, id `'fire'`, in place of the shell's own fire light, and relit beacons).
+- Every tick: `sky(part, progress)` then `tick(now, play)`.
+- The first night: `night`, `glow` (1, 0.6, 0.2), `spars`, `feedSpar()` → `'barrel' | 'survivor' | 'chest' |
+  'far-light' | 'cat'` (the barrel pays 10 gold, `earned` why `'spar'`; the survivor is a person, now or when a
+  bed is free; the chest 2 blocks), `feedBlock()`; `fireHeld { blocks: 2 }` at its dawn.
+- `fire { level, reach, price }`, `feedFire()` → the new great `Light` (id `'fire'`), or null.
+- `boat { n, landsIn: 12 }` when the sail should show; `settlers { n }` when she lands (the count rises then).
+- Felling: `jobPaid('felling', q, treeCell)` pays 2 blocks (3 at q ≥ 0.9) and makes a stump; at a stump it pays
+  nothing. Fishing pays 4–12 by q, the first of a town day 10 at least. No taper; once a trade is taught, the
+  job by hand pays double for its first five goes of a town day.
+
+**Calls I took**
+- **Taught trades are hands added**, not one of the one-per-three: the contract says "each is one of the town's
+  workers", but taking a worker from a building made the rate fall each time a trade was taught (1.53 → 1.04
+  in the simulator), against "hands always add and never replace what the town does by itself".
+- **Fun serves the 20 nearest; parks and trees near homes are unchanged** (green is already counted near homes).
+  The want is the share of the town's homes a fun place serves (each serves 20, within 30 columns).
+- **A discovery's prize** is from the player's own structure that holds the entry (its structural pieces, its
+  fences a third each, a special piece one); a mended ruin's building counts as the player's.
+- **The market plaza** is a plaza structure the stall stands on or beside, and the shop or inn opens onto (its
+  door's node on or beside it): ×1.5 (a bakery is a shop). Market day: a plaza of 9 squares or more with two
+  stalls on it.
+- **Big days' times** (seconds into a town day, one loop of the sky from 30 s before dusk): market 240–440
+  every third day; show 300–360; wedding 380–440 (a chapel and any plaza); supper at the next dusk (30–90)
+  after a wheat field's bubble is gathered. The wedding's couple: 2 people into empty homes.
+- **The bought blocks' easing** starts a minute after the last purchase; one step a minute, never below 55.
+- **The fire's light needs `setFire`**: the rules do not know where it stands otherwise.
+- **Stall 170 gold** (was 50): with gold coming sooner (spars, a first fish of 10, no taper) the flag rose at 5
+  minutes; 170 brings it to 7.1–7.7.
+- `Producer.worker`, `Ripe.size`, `Gathering.crew` and `earned.why` are typed optional only so fakes written
+  before Round A type-check; the rules always give them.
+
+**Pacing** (20 seeds each, minutes of play, min / median / max)
+
+| Player | Chapter 2 (first dawn) | Flag | Boat repaired | Wreck salvaged | Beacon relit | A Lighthouse affordable | Chapter 4 done |
+|---|---|---|---|---|---|---|---|
+| 3 × 10 min a day | 3.3 | 7.1 / 7.5 / 7.7 | 8.8 / 9.3 / 9.8 | 11.7 | 13.5 | 13.6 | 27.3 |
+| 30 min a day | 3.3 | 7.1 / 7.5 / 7.7 | 8.8 / 9.3 / 9.8 | 10.8 / 11.3 / 11.8 | 18.3 / 18.8 / 19.4 | 21.9 / 22.4 / 23.0 | 32.1 / 32.6 / 33.1 |
+| never away | 3.3 | 7.1 / 7.5 / 7.7 | 8.8 / 9.3 / 9.8 | 10.8 / 11.3 / 11.8 | 18.3 / 18.8 / 19.4 | 21.9 / 22.4 / 23.0 | 32.2 / 32.8 / 33.3 |
+
+The sittings player's beacon comes at 13.5, under 14, because its first sitting's away gold (two hours of a
+flagged town) pays for it at once. Never stuck on every run; no stretch of only waiting; **something done in
+every one of the first fifteen minutes on every run** (asserted). The first fifteen minutes now (seed 3):
+house and a street of trees by 0:15; an orchard and a second house by 1:20; dark at 1:30 and a spar on the fire
+every 20 s (the barrel, the survivor, the chest, the far light, the cat) to 2:50; a third house; dawn at 3:15,
+the fire held (+2 blocks), chapter 2; the fire built up to reach 13 at 4:05; felling and fishing (the woodcutter
+taught) toward the stall, bought at about 7 (median 7.1); the flag at about 7.5; the boat repaired at 9.3; the wreck at
+11.3; the fire built up to 16 and 19 with the wreck's gold. Before Round A the stall was at 3.5 and the flag
+at 5.0 with a fixed night; the first fire fed at 1.5 (a spar); the fire first built up at 4.1–5.2.
+
+**Numbers** (tuning.ts): wreck 6 blocks; stall 170 ×1.25; first night spars 5 (barrel 10 gold, chest 2
+blocks, fire held +2); fire levels 60/160/360 gold for reach 13/16/19; felling 2 (3 at q ≥ 0.9), regrow 360
+s; fishing 4–12, first of a day 10; a town day 480 s (one loop of the sky); bought blocks 55 ×1.1, easing a
+step per 60 s; discovery: half the blocks the player's building took, 2–12, 4 gold a block; stall 0.45/s,
+shop 0.36, a shop or inn on a stalled plaza ×1.5; fun: each place serves 20 within 30 columns; swelling: +0.5
+× rate a second waited, to 1,200 s of play (and the away limit), sizes from 60/300/900 s; taught: woodcutter
+after 3 trees (+1 block every 120 s within 12 columns), fisher after 3 fish (+0.12/s at the nearest stall
+within 40 steps), gatherer after 5 taps (plump bubbles within 12 columns), double pay for the first 5 goes a
+day; big days as above (market ×2, wedding +2 people and +5 happiness, show: fun met, supper: food ×2); boat's
+sail 12 s before she lands; work reach 40 steps.
+
 ## Stage 3 (chapter 4, "Not alone"), branch `lights/3-rules`
 
 **Done** (122 tests in `src/empire/lights/`): `Stage 3: the rules' first cut` (the interface, stubs); then the
