@@ -17,7 +17,7 @@ import { type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
-import { cardMesh, glintMesh, markerMesh, type CardPicture } from '@/parts/lights/art';
+import { cardMesh, glintMesh, markerMesh, starMesh, type CardPicture } from '@/parts/lights/art';
 import type { ShapePlan } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { arc, easeIn, easeOut } from '../motion/ease';
@@ -48,8 +48,11 @@ interface Flying {
   seed: number;
   ox: number;
   oz: number;
-  /** A coin (to the gold count) or a picture card (to the Blocks count). */
+  /** A coin, a gold star, or a picture card. */
   card: CardPicture | null;
+  star: boolean;
+  /** The count it flies into. */
+  to: 'gold' | 'blocks';
   /** How high it rises before it flies. */
   up: number;
   big: number;
@@ -91,7 +94,7 @@ function earned(st: State, at: CellKey, gold: number): void {
 }
 
 function launch(st: State, w: { x: number; y: number; z: number }): void {
-  st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, up: 1.7, big: 1 });
+  st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
   st.launched++;
   const k = zoomScale(1, 2);
   fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(w.x, w.y, w.z, 0, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, out), { smooth: true });
@@ -107,7 +110,7 @@ function shower(st: State, list: readonly { at: CellKey; gold: number }[]): void
     const k = Math.max(1, Math.round((q.gold / total) * most));
     for (let j = 0; j < k && n < most; j++, n++) {
       const a = (hash(i, j, 'shower') % 628) / 100;
-      st.flying.push({ ...p, age: -(n * 0.08), seed: ++st.seq, ox: Math.cos(a) * 0.5, oz: Math.sin(a) * 0.5, card: null, up: 1.7, big: 1 });
+      st.flying.push({ ...p, age: -(n * 0.08), seed: ++st.seq, ox: Math.cos(a) * 0.5, oz: Math.sin(a) * 0.5, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
       st.launched++;
     }
   });
@@ -147,12 +150,16 @@ function draw(st: State, dt: number): void {
     } else {
       const u = easeIn((f.age - RISE) / FLY);
       const sx = f.x + f.ox, sy = f.y + f.up, sz = f.z + f.oz;
-      const [tx, ty, tz] = f.card ? target(blocksTo, (w) => [w / 2, 860], sx, sy, sz) : target(coinTo, (w) => [w - 140, 36], sx, sy, sz);
+      const [tx, ty, tz] = f.to === 'blocks' ? target(blocksTo, (w) => [w / 2, 860], sx, sy, sz) : target(coinTo, (w) => [w - 140, 36], sx, sy, sz);
       x = sx + (tx - sx) * u;
       y = sy + (ty - sy) * u;
       z = sz + (tz - sz) * u;
     }
     const k = k0 * f.big;
+    if (f.star) {
+      st.pool.draw('star', starMesh, facingCamera(x, y, z, k, M));
+      continue;
+    }
     if (f.card) {
       const pic = f.card;
       st.pool.draw(`card:${pic}`, (): MeshData => cardMesh(pic), facingCamera(x, y - 0.25 * k, z, k * 1.2, M));
@@ -192,17 +199,17 @@ export function goldOn(stage: LifeStage): { waiting: number; flying: number; lau
 }
 
 /**
- * Things rise from a world point and fly to a count now, outside the fountain's queue: `n` coins to the
- * gold count, or (card) `n` cards to the Blocks count. `big` draws them bigger (a discovery's prize);
- * `delay` seconds before they go.
+ * Things rise from a world point and fly to a count now, outside the fountain's queue: `n` coins (or gold
+ * stars) to the gold count, or (card) `n` cards to the Blocks count. `big` draws them bigger (a
+ * discovery's prize); `delay` seconds before they go; `up` how far they rise first.
  */
-export function riseTo(stage: LifeStage, x: number, y: number, z: number, n: number, opts: { card?: CardPicture; big?: number; delay?: number; up?: number } = {}): void {
+export function riseTo(stage: LifeStage, x: number, y: number, z: number, n: number, opts: { card?: CardPicture; star?: boolean; big?: number; delay?: number; up?: number; spread?: number } = {}): void {
   const st = states.get(stage);
   if (!st) return;
   for (let i = 0; i < n; i++) {
     const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.6;
-    const r = n > 1 ? 0.35 * (opts.big ?? 1) : 0;
-    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, up: opts.up ?? 1.7, big: opts.big ?? 1 });
+    const r = n > 1 ? (opts.spread ?? 0.35) * (opts.big ?? 1) : 0;
+    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, seed: ++st.seq, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card: opts.card ?? null, star: !!opts.star, to: opts.card ? 'blocks' : 'gold', up: opts.up ?? 1.7, big: opts.big ?? 1 });
     st.launched++;
   }
 }

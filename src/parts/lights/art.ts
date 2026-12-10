@@ -398,3 +398,35 @@ export function confettiMesh(colour: number): MeshData {
 }
 
 
+
+// ────────────────────────────────────────────────────────────── discovery ──
+
+/** A big five-pointed gold star, self-lit, rimmed darker, about 0.36 across, both faces, facing +Z. */
+export function starMesh(): MeshData {
+  return cached('star', () => {
+    const b = new MeshBuilder({ ink: 'lights-star' });
+    const pts = (r0: number, r1: number): P2[] => {
+      const out: P2[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
+        const r = i % 2 === 0 ? r0 : r1;
+        out.push([Math.cos(a) * r, Math.sin(a) * r]);
+      }
+      return out;
+    };
+    for (const side of [1, -1]) {
+      const face = (fn: () => void): void => {
+        if (side > 0) fn();
+        else b.at([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1], fn);
+      };
+      face(() => {
+        b.setPattern(PATTERN.glow);
+        shape(b, `rim${side}`, E.goldDark, pts(0.18, 0.08), 0.004);
+        shape(b, `star${side}`, E.gold, pts(0.15, 0.065), 0.008);
+        b.setPattern(PATTERN.none);
+        spot(b, `shine${side}`, '#fff3c4', -0.03, 0.04, 0.02, 0.011);
+      });
+    }
+    return b.build();
+  });
+}
