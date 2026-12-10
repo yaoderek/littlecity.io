@@ -100,6 +100,9 @@ interface State {
   stage: LifeStage;
   shape: ShapePlan | null;
   paths: Paths;
+  /** The town's dressing last synced, and the one the paths were made for. */
+  dressing: DressingPlan | null;
+  pathsFor: DressingPlan | null;
   show: ShipsShow | null;
   ships: Map<number, Drawn>;
   /** The crates at the quay: where, and the instances. */
@@ -514,6 +517,10 @@ function stepCrew(st: State, d: Drawn, dt: number): void {
   const top = plankTop(d, q.shore);
   poseLink(d.plankH, top, q.shore, easeInOut(d.plank), st.m2);
   const stack = stackAt(st, q)!;
+  if (st.pathsFor !== st.dressing && st.shape) {
+    st.paths.sync(st.shape, st.dressing);
+    st.pathsFor = st.dressing;
+  }
   const down: Pt = { x: q.shore.x, y: q.shore.y, z: q.shore.z };
   d.crew.forEach((c, i) => {
     if (c.task === 'aboard') {
@@ -579,13 +586,15 @@ export default defineSystem<State>({
   id: 'lights.ships',
   order: 43,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, paths: new Paths(), show: null, ships: new Map(), stack: null, m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0) };
+    const st: State = { stage: ctx.stage, shape: null, paths: new Paths(), dressing: null, pathsFor: null, show: null, ships: new Map(), stack: null, m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0) };
     states.set(ctx.stage, st);
     return st;
   },
   sync(st, next: { shape: ShapePlan; dressing: DressingPlan | null }) {
+    // Nothing worked out on an edit: the walking graph is taken up only when her crew next walk ashore.
     st.shape = next.shape;
-    st.paths.sync(next.shape, next.dressing);
+    st.dressing = next.dressing;
+    st.pathsFor = null;
   },
   update(st, dt, signals, ctx) {
     const show = shipsOf(ctx.stage);
