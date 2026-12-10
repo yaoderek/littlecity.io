@@ -50,7 +50,11 @@ export type ProducerKind =
   | 'bandstand'
   | 'theatre'
   | 'quay'
-  | 'port';
+  | 'port'
+  /** A friendly town's trade route (Stage 3): a steady rate while her trader sails; its coin rises at the player's shore. */
+  | 'route'
+  /** Round A: a rock fisher taught by hand; carries the catch to the nearest stall within 40 steps. */
+  | 'fisher';
 
 export interface Producer {
   /** Stable while the building stands: `kind@anchor` (the anchor is its smallest cell). */
@@ -61,6 +65,12 @@ export interface Producer {
   /** Gold per second now, chains and happiness included; 0 when unstaffed. */
   rate: number;
   staffed: boolean;
+  /**
+   * Round A (Hands wanted): the door of the house its worker lives in, or null: shut (no worker within 40 steps
+   * of a free hand). A route has no worker of the player's (null, and staffed). Always given by the rules;
+   * optional only so that fakes written before Round A still type-check.
+   */
+  worker?: CellKey | null;
 }
 
 /** A good carried from one producer to the next (design 7.2: sacks, carts, baskets). */
@@ -84,6 +94,8 @@ export interface Ripe {
   at: CellKey;
   kind: ProducerKind;
   golden: boolean;
+  /** Round A (Swelling bubbles): 0 plain, 1 plump, 2 heavy, 3 bursting. It goes on swelling while left. (Always given by the rules.) */
+  size?: 0 | 1 | 2 | 3;
 }
 
 /** People of the town going to gather a ripe bonus: they walk `stops` in order; the pay arrives at the last. */
@@ -93,7 +105,16 @@ export interface Gathering {
   kind: ProducerKind;
   gold: number;
   stops: readonly CellKey[];
+  /** Round A: how many go to pick it (1–4, by the bubble's size). (Always given by the rules.) */
+  crew?: number;
 }
+
+/** Round A (Show them once): the trades a job done well by hand teaches. */
+export type Trade = 'woodcutter' | 'fisher' | 'gatherer';
+/** Round A (Keep the fire in): what each spar thrown on the first night's fire brings to the edge of the light, in order. */
+export type SparGrant = 'barrel' | 'survivor' | 'chest' | 'far-light' | 'cat';
+/** Round A (Big days pay): the town's happenings, on the play clock. */
+export type BigDayKind = 'market' | 'wedding' | 'show' | 'supper';
 
 /**
  * A find of the world (design 8): placed by the generator (`WorldPlan.finds`, the Voyage owner's) and handed to
@@ -108,19 +129,97 @@ export interface Find {
   landmass: number;
 }
 
+/** A good a survivor town makes or wants (any carried good but ship goods). */
+export type Good = Exclude<ChainLink['good'], 'ship'>;
+
+/** A survivor town of the world (`WorldPlan.towns`, the Towns owner's), handed over with `setTowns` at boot (not saved). */
+export interface Town {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  landmass: number;
+  seed: number;
+  makes: Good;
+  wants: Good;
+}
+/** Where the player stands with a town: wary under 25, neutral from 25, friendly from 50 (design 10). */
+export type Stance = 'wary' | 'neutral' | 'friendly';
+export interface TownState {
+  id: string;
+  met: boolean;
+  /** 0–100; starts at 30. */
+  standing: number;
+  stance: Stance;
+  /** A friendly town's trader sails a route and pays a steady rate (a `route` producer). */
+  route: boolean;
+  /** Seconds of play until her trader lands on the player's shore, or null (none coming: not chapter 4 yet, or she is here). */
+  visitDue: number | null;
+}
+/**
+ * One of the two deals a trader brings (drawn from the town's seed and the call's number). `sell-blocks`: they
+ * sell `blocks` for `price` gold (the cheapest blocks in the game). `buy-load`: they buy a load of `good` from
+ * `producer` (a staffed producer of the player's that makes it), or, when `producer` is null, a load of fish the
+ * player catches by hand (the next fishing job while she is here), for `gold`.
+ */
+export type Deal =
+  | { kind: 'sell-blocks'; blocks: number; price: number; done: boolean }
+  | { kind: 'buy-load'; good: Good; producer: string | null; gold: number; done: boolean };
+/** A trader at the player's shore. */
+export interface TraderCall {
+  town: string;
+  deals: readonly Deal[];
+  /** Seconds of play until she leaves. */
+  leaves: number;
+}
+/** What a raid's end cost (`raidOver`). */
+export interface RaidLoss {
+  stolen: number;
+  burnt: number;
+  seenOff: boolean;
+}
+export type Power = 'lightning' | 'bomb' | 'big-one';
+
+/** Why gold came in (`earned`): steady income, or a one-time payment of a kind. */
+export type EarnedWhy = 'rate' | 'gather' | 'job' | 'salvage' | 'deal' | 'spar' | 'away' | 'discovery';
+
 export interface EmpireEvents {
+  /** The player first reached a survivor town (its boat or light): +5 standing. */
+  met: { town: string };
+  /** A town's trader has landed with her two deals. */
+  trader: { town: string; deals: readonly Deal[] };
+  /** She has sailed home. */
+  traderLeft: { town: string };
+  /** A deal was done (the load's gold, if any, arrives with its gathering's last crate): standing after. */
+  traded: { town: string; index: number; standing: number };
+  /** Sails out of the mist: `from` the column they come from, `warned` if a friendly town warned (60 s from shore, else 25 s). */
+  raid: { id: number; ships: number; raiders: number; from: { x: number; z: number }; warned: boolean; landsIn: number };
   /** A find was seen for the first time: the bell, its name, its mark on the map. */
   found: { id: string; kind: FindKind; x: number; z: number };
   /** A dead beacon was relit: the shell adds `light` to the light field. */
   relit: { id: string; light: Light };
-  /** A coin rises from a building: `gold` is a round sum, already counted in `gold`. */
-  earned: { at: CellKey; gold: number };
+  /**
+   * Gold came in (already counted in `gold`). `why`: `'rate'` is a producer's steady income (round sums as it
+   * accrues; the town draws nothing for it: passive income); every other `why` is one-time pay, shown with a
+   * coin: a bubble gathered, a mini-game, salvage, a trader's deal, a spar's barrel on the first night.
+   * (Time away and discoveries are their own events, `away` and `discovered`.) Always given by the rules;
+   * optional only so that fakes written before it still type-check.
+   */
+  earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' };
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' };
   /** The first of an almanac building: stars, its name, the prize (already counted). */
   discovered: { entry: string; at: CellKey; gold: number; blocks: number };
   /** A boat brings `n` people (already counted). */
   settlers: { n: number };
+  /** Round A: a settlers' boat's sail shows at the edge of the light: `n` aboard, landing in `landsIn` seconds of play (then `settlers`). */
+  boat: { n: number; landsIn: number };
+  /** Round A: the first night's fire never fell to embers: +`blocks` at dawn (already counted). */
+  fireHeld: { blocks: number };
+  /** Round A: a settler was taught a trade by the player's hand; `home` is their door. */
+  taught: { trade: Trade; home: CellKey };
+  /** Round A: a big day begins at `at` (a plaza, a chapel, a bandstand, a field) and lasts `lasts` seconds of play. */
+  bigDay: { kind: BigDayKind; at: CellKey; lasts: number };
   /** A chapter's goal was met; `n` is the new chapter. */
   chapter: { n: number };
   /** A grower's bonus has ripened. */
@@ -157,7 +256,7 @@ export interface Empire {
   readonly goal: Goal;
   /** Seconds of play until the next settlers' boat lands (the town may show its sail coming), or null when none is coming. */
   readonly boatDue: number | null;
-  /** Chapter 1's first night: 0 until the first house stands, then rising to 1 as it passes; 1 after. */
+  /** The first night (the sky's own, as `sky` reports it): 0 before it falls, 0 → 1 through it, 1 from its dawn on. */
   readonly night: number;
   /** The settlers' boat: wrecked until repaired (chapter 3), and what repairing her costs in blocks. */
   readonly boat: { repaired: boolean; cost: number };
@@ -165,6 +264,32 @@ export interface Empire {
   readonly beaconPrice: number;
   /** The great lights the empire has made (relit beacons): the shell adds them to the light field at boot. */
   lights(): readonly Light[];
+
+  // ── Round A ──
+  /** The landing's fire: its level (0 the wreck's fire, up to 3), its reach, and the next level's price (null at the top). */
+  readonly fire: { level: number; reach: number; price: number | null };
+  /**
+   * Build up the fire: pays the price and answers the landing's new great light, id `'fire'` (the shell puts it
+   * in place of the fire's own light); null if not (no gold, at the top, or `setFire` never called). Once fed,
+   * `lights()` includes it, so a restored game gets it back at boot.
+   */
+  feedFire(): Light | null;
+  /** Where the landing's fire stands (the world plan's `landing.fire`), once at boot. */
+  setFire(x: number, z: number): void;
+  /** The first night's fire: 1 bright, burning down to 0.2 (embers) in three steps of 30 s; 1 after the night. */
+  readonly glow: number;
+  /** Spars from the wreck left on the sand for the first night's fire (5 at landfall). */
+  readonly spars: number;
+  /** Throw a spar on: the fire is bright again, and the next of the five things comes to the edge of the light (null: none left, or not the night). */
+  feedSpar(): SparGrant | null;
+  /** Burn one of the player's blocks: bright for the rest of the night. False: no block, or not the night. */
+  feedBlock(): boolean;
+  /** The trades the hand can teach: how far along each is, and the home of the one taught. */
+  apprentices(): readonly { trade: Trade; done: number; of: number; taught: boolean; home: CellKey | null }[];
+  /** The big days on now, and how many seconds of play each has left. */
+  bigDays(): readonly { kind: BigDayKind; at: CellKey; left: number }[];
+  /** Trees felled and not yet grown back: where, and seconds of play until each is back. A stump cannot be felled. */
+  stumps(): readonly { at: CellKey; back: number }[];
   /** What has become of each find so far: seen, salvaged, relit, mended (by id). */
   finds(): { seen: readonly string[]; salvaged: readonly string[]; relit: readonly string[]; mended: readonly string[] };
   producers(): readonly Producer[];
@@ -213,10 +338,50 @@ export interface Empire {
    * its discovery prize (the `discovered` event at the next `see`, once the shell has applied the repairs). False if not lit or not a ruin.
    */
   mend(id: string): boolean;
-  /** A raid has reached this empire (later stages): safety counts from now on. */
+  /** A raid has reached this empire: safety counts from now on (raids call it themselves). */
   setRaided(): void;
 
+  // ── Stage 3: towns, the trader, raids, Mend, powers ──
+  /** The world's survivor towns (`WorldPlan.towns`), once at boot. Standing, met and the trader's clock are saved by id. */
+  setTowns(towns: readonly Town[]): void;
+  towns(): readonly TownState[];
+  /** The player's boat or light first reaches a town. True the first time (and the `met` event). */
+  meet(id: string): boolean;
+  /** The trader at the player's shore now, or null. */
+  traderHere(): TraderCall | null;
+  /**
+   * Do deal `index` of the trader here. Blocks: paid in gold at once (`gathering` null). A load: answers the
+   * gathering (crates from the producer to her boat; gold on the last `carried`); a hand-caught load waits for
+   * the next fishing job (`gathering` null, `fish` true). +8 standing and `traded` when done.
+   */
+  deal(town: string, index: number): { ok: true; gathering: Gathering | null; fish: boolean } | { ok: false; why: 'gone' | 'done' | 'gold' | 'nothing' };
+  /** A gift of gold: +1 standing per 25 gold, at most +10 a town day. Answers the standing gained (0: nothing given). */
+  gift(id: string, gold: number): number;
+  /** The shell reports any input (seconds of play): raids set out only in a game touched in the last 120 s. */
+  touched(play: number): void;
+  /** Seconds of play until the next raid sets out, or null (none planned, or one under way). */
+  readonly raidDue: number | null;
+  /** The raid under way, or null. */
+  readonly raiding: number | null;
+  /**
+   * Defence reports a raid's end once: `burnt` buildings burnt out, `stolen` whether raiders reached the treasury.
+   * The rules take the gold (at most 10% of it, 150 at most; the first raid 40 at most) and answer the loss.
+   * A second report of the same raid changes nothing (and answers null).
+   */
+  raidOver(id: number, r: { repelled: boolean; burnt: number; stolen: boolean }): RaidLoss | null;
+  /** Mend's price for `squares` damaged squares: one block per three, or gold at 80% of those blocks' price. */
+  mendPrice(squares: number): { blocks: number; gold: number };
+  /** Pay for a mend (before the builders start). False: not enough. */
+  payMend(squares: number, paidWith: 'blocks' | 'gold'): boolean;
+  /** The powers drawer: each power's price and how many are held. */
+  powers(): readonly { power: Power; price: number; held: number }[];
+  buyPower(power: Power): boolean;
+  /** Spend one held. False if none. */
+  usePower(power: Power): boolean;
+
   // ── fed by the shell ──
+  /** The sky each tick: its part and how far through it (0–1). The rules only read it (the first night, the fire). */
+  sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void;
   see(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
   tick(now: number, play: number): void;
   /** Plain data, saved with the world; `createEmpire(seed, snapshot, now)` restores it. */

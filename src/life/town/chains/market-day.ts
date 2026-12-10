@@ -35,6 +35,7 @@ import { canWork, keepHand, reaches } from '../hands';
 import { buyerPlan, type Outlet } from '../market';
 import { wantsIn, type Picture, type Want } from '../talk';
 import { packApples } from './apples';
+import { bigDaysOf } from '../../lights/work/hooks'; // Lights, Round A: big days on the rules' clock (Free build never sets it)
 
 interface Pitch {
   post: Post;
@@ -183,7 +184,9 @@ export function marketChain(): MarketChain {
     step(dt, time, board) {
       if (time.isDawn && lastPart !== '' && lastPart !== 'dawn') day++;
       lastPart = time.part;
-      open = pitches.length > 0 && marketDay(day) && (time.isDawn || (time.isDay && time.phase < MARKET.close));
+      // Lights: in Empire the market is on while the rules' market day is (null in Free build).
+      const days = bigDaysOf(board.crowd);
+      open = pitches.length > 0 && (days ? days.on('market') : marketDay(day) && (time.isDawn || (time.isDay && time.phase < MARKET.close)));
       for (const p of pitches) {
         if (p.up && p.handle && board.stage) {
           p.t = Math.min(1, p.t + dt / (p.folding ? 0.45 : 0.4));

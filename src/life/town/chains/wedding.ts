@@ -48,6 +48,7 @@
 // procession breaks up and walks to the square as it can).
 
 import { phrase } from '@/core/phrase';
+import { bigDaysOf } from '../../lights/work/hooks'; // Lights, Round A: big days on the rules' clock (Free build never sets it)
 import { CELL_H, DIR4, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { lookOf } from '@/parts/people/person';
 import { MeshBuilder } from '@/gen/mesh';
@@ -1088,6 +1089,12 @@ export function weddingChain(): WeddingChain {
       t += dt;
       total += dt;
       if (phase === 'none') {
+        // Lights: in Empire a wedding comes when the rules' big day says, at any hour (null in Free build).
+        const days = bigDaysOf(board.crowd);
+        if (days) {
+          if (door && square && board.nav && days.take('wedding')) begin(board);
+          return;
+        }
         if (!door || !square || !time.isDay || board.now < next) return;
         // (Over before night: by the end of dusk, with the time of day running.)
         const dayLeft = moving ? (partPhases().dusk.end - time.phase) * loopSeconds() : Infinity;
@@ -1182,7 +1189,9 @@ export function weddingChain(): WeddingChain {
         flyBouquet(dt);
         if (t > 9 && !bouquet) throwBouquet(board);
         for (const k of [16, 24]) if (t > k && t - dt <= k && centre) shower(board, centre.x, centre.y, centre.z, 30, k);
-        if (t > WEDDING.square) {
+        // Lights: in Empire, once the rules' wedding day is over the party goes home after the bouquet (null in Free build).
+        const over = (bigDaysOf(board.crowd)?.on('wedding') === false && t > 12);
+        if (t > WEDDING.square || over) {
           // Home, and out of their finery.
           for (const m of members) {
             const p = m.p;

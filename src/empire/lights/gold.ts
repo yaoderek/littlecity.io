@@ -29,7 +29,7 @@ import { landUse } from '@/rules/urban/land-use.fact';
 import { orchards } from '@/rules/urban/orchards.fact';
 import type { LightMask } from '../light';
 import type { ProducerKind } from '../lights-api';
-import { RATE } from './tuning';
+import { MARKET_BONUS, RATE } from './tuning';
 
 /** A producer as the town's plans show it, before staffing and happiness. */
 export interface Found {
@@ -43,6 +43,10 @@ export interface Found {
   age: number;
   cells: readonly CellKey[];
   structure: StructureId | null;
+  /** The plaza it stands on or beside (a stall), or opens onto (a shop, an inn): a market's place. */
+  plaza?: StructureId;
+  /** The stalls on that plaza (a market day needs two). */
+  plazaStalls?: number;
 }
 
 const BY_ROLE: Partial<Record<string, ProducerKind>> = {
@@ -180,6 +184,31 @@ export function findProducers(shape: ShapePlan, dressing: DressingPlan | null, m
       berths.add(k);
       add('quay', [key(p.x, 0, p.z)], undefined, null);
     }
+  }
+  // A shop or inn on a plaza with a stall earns half as much again (Round A, mend 7): they need each other.
+  const plazaAt = new Map<CellKey, StructureId>();
+  for (const st of shape.structures.values()) if (st.kind === 'plaza') for (const c of st.cells) plazaAt.set(c, st.id);
+  const plazaOf = (cells: readonly CellKey[]): StructureId | undefined => {
+    for (const c of cells) {
+      const here = plazaAt.get(c);
+      if (here !== undefined) return here;
+      for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
+        const n = neighbor(c, d);
+        const p = n === NO_CELL ? undefined : plazaAt.get(n);
+        if (p !== undefined) return p;
+      }
+    }
+    return undefined;
+  };
+  const stalls = new Map<StructureId, number>();
+  for (const p of out) {
+    p.plaza = p.kind === 'stall' ? plazaOf(p.cells) : p.kind === 'shop' || p.kind === 'inn' || p.kind === 'bakery' ? plazaOf([p.at]) : undefined;
+    if (p.kind === 'stall' && p.plaza !== undefined) stalls.set(p.plaza, (stalls.get(p.plaza) ?? 0) + 1);
+  }
+  for (const p of out) {
+    if (p.plaza === undefined) continue;
+    p.plazaStalls = stalls.get(p.plaza) ?? 0;
+    if ((p.kind === 'shop' || p.kind === 'inn' || p.kind === 'bakery') && p.plazaStalls > 0) p.base *= MARKET_BONUS;
   }
   out.sort((a, b) => a.age - b.age || a.anchor - b.anchor || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
   return out;

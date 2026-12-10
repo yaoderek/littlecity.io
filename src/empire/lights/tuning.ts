@@ -17,15 +17,18 @@ export const FENCE_SQUARES_PER_BLOCK = 3;
 
 /** Special pieces: the gold price of the first one, and how much dearer each next one is (design 7.1, 6). */
 export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chapter: number }> = {
-  // A stall is the first thing gold buys: the early discoveries' gold and a few fish (sim: bought at ~2.6 min).
-  stall: { price: 50, growth: 1.25, chapter: 2 },
+  // A stall is the first thing gold buys, and the best earner of chapter 2. Round A made gold come sooner (spars,
+  // a first fish of 10, no taper): at 50 the flag rose at 5 minutes; at 170 the stall is bought at about 7, the
+  // flag at 7.1 to 7.7 (sim), with the fire built up first and something to do in every minute.
+  stall: { price: 170, growth: 1.25, chapter: 2 },
   // The fountain and windmill join it: a little dearer each, for green, water and the bread chain.
   fountain: { price: 60, growth: 1.25, chapter: 2 },
   windmill: { price: 90, growth: 1.3, chapter: 2 },
   // The Lighthouse paces the spread (design 6): its price climbs steeply. The first is within reach about four
   // minutes after the beacon (sim), so chapter 3 ends with the next light in sight.
   lighthouse: { price: 450, growth: 1.8, chapter: 3 },
-  cannon: { price: 200, growth: 1.2, chapter: 4 },
+  // The Cannon (chapter 4): about two calls of trade; its crew fires at raiders' ships by itself.
+  cannon: { price: 250, growth: 1.25, chapter: 4 },
   // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5.
   flag: { price: 1500, growth: 1.5, chapter: 5 },
   monument: { price: 2500, growth: 1.4, chapter: 5 },
@@ -41,6 +44,9 @@ export const PRIZE_BLOCKS_MAX = 12;
 export const PRIZE_PER_BLOCK_SPENT = 0.5;
 export const PRIZE_GOLD_PER_BLOCK = 4;
 
+/** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */
+export const BLOCK_EASE = 60;
+
 /**
  * Blocks bought with gold (design 7.1): the first costs about a minute of a young town's gold, each bought 10%
  * dearer: buying and felling side by side set the pace of homes after the first two (sim: flag at 7.6 to 8.6).
@@ -53,7 +59,7 @@ export const BLOCK_PRICE = { first: 55, growth: 1.1 };
  * fast that blocks bought with it ended the opening in five minutes.)
  */
 export const RATE: Record<ProducerKind, number> = {
-  stall: 0.3,
+  stall: 0.45, // Round A, mend 7: the piece chapter 2 makes you buy is its best earner for its price
   shop: 0.36,
   inn: 0.48,
   bakery: 0.36, // a shop that bakes: a shop's rate, and it sells what reaches it like any shop
@@ -72,6 +78,8 @@ export const RATE: Record<ProducerKind, number> = {
   theatre: 0.12,
   quay: 0.36,
   port: 0.72,
+  fisher: 0, // a rock fisher earns through the stall it feeds (fish, +0.12/s: FISHER_LINK), not by itself
+  route: 0.5, // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
 };
 
 /**
@@ -97,10 +105,22 @@ export const RIPE_MIN = 5;
 /** A golden bubble (its good carried in full) is worth this much more; a job's gathering half as much again (design 9). */
 export const RIPE_GOLDEN = 1.5;
 export const RIPE_BY_JOB = 1.5;
+/**
+ * Swelling bubbles (Round A, proposal 10): a ripe bubble left alone is worth half its grower's rate more for
+ * every second it waits, up to 20 minutes of play (and through time away, to the away limit): tapping often or
+ * seldom earns the same in all. Its size by the wait: plain, plump from 1 minute, heavy from 5, bursting from 15.
+ */
+export const SWELL = { perSecond: 0.5, playMax: 1200, sizes: [0, 60, 300, 900] as const } as const;
 /** A barn gathers by itself the ripe bonuses of growers within this many columns. */
 export const BARN_REACH = 12;
 /** A gathering whose last stop is never reported is paid anyway after this many seconds of play. */
 export const GATHER_TIMEOUT = 90;
+
+/** Round A, mend 7: a shop, inn or bakery on a plaza with a stall earns half as much again. */
+export const MARKET_BONUS = 1.5;
+
+/** Round A, proposal 3: a worker walks this many steps at most from their door to their work (as a chain's link). */
+export const WORK_REACH = 40;
 
 /** One worker per this many people, oldest building first (design 7.2); the first person works at once (ceil). */
 export const PEOPLE_PER_WORKER = 3;
@@ -119,12 +139,17 @@ export const FIRST_BOAT = 15;
 export const BOAT_EVERY = 50;
 /** …each bringing as many as there are empty homes, up to this many: twelve in three boats, about two minutes. */
 export const BOAT_MAX = 4;
+/** Round A, proposal 7(a): a boat's sail shows this many seconds before she lands (and she lands within the light). */
+export const BOAT_SIGHTED = 12;
 /** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
 
 /** Wants (design 7.4) begin to count at these many people (safety: from the first raid). */
 export const WANT_FROM = { food: 6, green: 12, fun: 20, pride: 30 } as const;
+/** Round A, mend 6: a playing field, bandstand, theatre or inn serves the 20 people of the homes nearest it, within 30 columns. */
+export const FUN_SERVES = 20;
+export const FUN_REACH = 30;
 /** Green counts near homes: within this many columns of a house. */
 export const GREEN_NEAR = 6;
 /** Green things (a tree, a garden square, two squares of park) wanted per 20 people: a row of trees and a garden. */
@@ -134,23 +159,35 @@ export const WALL_SQUARES_PER_GUARD = 10;
 /** Goods that are food (for the food want). */
 export const FOODS = ['loaves', 'fish', 'apples', 'honey', 'herbs'] as const;
 
-/** Chapter 1's first night lasts this many seconds of play after the first house stands (design 4): long enough to be a night, short enough that chapter 2 begins at 1.5 minutes. */
-export const FIRST_NIGHT = 90;
+/**
+ * Keep the fire in (Round A, proposal 5): through the first night the fire burns down in three steps by thirds
+ * of the night (bright, low, embers); a spar makes it bright again and brings the next of five things to the
+ * edge of the light; a block burnt keeps it bright all night. Never to embers: +2 blocks at dawn.
+ */
+export const FIRE_NIGHT = {
+  spars: 5,
+  glow: [1, 0.6, 0.2] as const,
+  barrelGold: 10,
+  chestBlocks: 2,
+  heldBlocks: 2,
+} as const;
 
 /**
- * Mini-games (design 9). Fishing: a catch of 3 to 8 gold by its quality (a few seconds of a stall: worth it
- * before the stall, a bonus after). Felling: a block (two for a perfect swing), never none (never stuck, Review
- * Focus 3). Each pays in full for the first FULL_GOES in a town day, then TAPER as much again each go after,
- * never under 1 (a town day is ten minutes: the opening's fishing is not tapered away).
+ * Mini-games (design 9; Round A, mend 3): no taper, the world is the limit. Felling pays 2 blocks (3 for a
+ * near-perfect go, quality 0.9 or more), and the tree is a stump until it grows back (6 minutes of play).
+ * Fishing pays 4 to 12 gold by the catch; the first fish of a town day at least 10.
  */
 export const JOB = {
-  fishGold: 5,
-  fellBlocks: 1,
-  fullGoes: 5,
-  taper: 0.6,
+  fellBlocks: 2,
+  fellPerfect: 3,
+  perfect: 0.9,
+  regrow: 360,
+  fishMin: 4,
+  fishMax: 12,
+  firstFish: 10,
 };
-/** A town day, in seconds of play (the tapers start afresh each day). */
-export const TOWN_DAY = 600;
+/** A town day: one loop of the sky (dusk 60, night 105, dawn 45, day 270), in seconds of play. The first fish, the taught trades' doubled goes and big days count by it. */
+export const TOWN_DAY = 480;
 
 /** Chapter 3 (design 4, 8): repairing the settlers' boat costs this many blocks: two to three minutes of felling and buying after the flag (sim). */
 export const BOAT_REPAIR = 20;
@@ -164,6 +201,114 @@ export const SALVAGE = {
 } as const;
 /** A mended ruin's buildings count as the player's within this many columns of its find. */
 export const MEND_NEAR = 6;
+
+/**
+ * Survivor towns' standing (design 10): 0–100, from 30; neutral from 25, friendly from 50. Meeting a town +5,
+ * a deal +4 (the contract's +8 made a town friendly after two calls; +4 makes it about three, as asked), a
+ * gift 1 per 25 gold, at most 10 a town day.
+ */
+export const STANDING = { start: 30, neutral: 25, friendly: 50, met: 5, deal: 4, giftGold: 25, giftDayMax: 10 } as const;
+/**
+ * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call 45 s of play after chapter 4 begins; she waits
+ * 120 s, then calls again 4 minutes after she last landed. Her blocks: a lot of 10 to 20 at half the first
+ * bought block's price each, however many the player has bought (the cheapest blocks in the game, about
+ * five minutes of a flagged town's gold for a lot). Her load: about three minutes of the
+ * producer's gold (a quarter more for the good the town wants), at least 30; a load of hand-caught fish 40
+ * (a little more than a catch is worth: the trade is the point).
+ */
+export const TRADE = {
+  firstCall: 45,
+  waits: 120,
+  every: 240,
+  blocksMin: 10,
+  blocksMax: 20,
+  blockShare: 0.5,
+  loadSeconds: 180,
+  wantedBonus: 1.25,
+  loadMin: 30,
+  fishLoad: 40,
+} as const;
+/**
+ * Raids (design 11.1, 11.2). The first sets out 10 minutes of play after the first deal (the contract said
+ * 90 s; at 90 s chapter 4 was over in under five minutes, before a second call or a friend to warn; at 10
+ * minutes three calls come first, the town turns friendly and warns, and the cannon can be afforded), then at most one in 12
+ * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Sails show 60 s
+ * from shore when a friendly town warned, 25 s if not. One raider per 8 people (2–12), a longship per four
+ * (1–3); the first is 3 raiders in one ship. Raiders at the treasury take 10% of it, 150 at most; the first 40
+ * at most. A raid never reported over is closed, nothing lost, after 5 minutes of play.
+ */
+export const RAID = {
+  afterFirstDeal: 600,
+  every: 720,
+  touchedWithin: 120,
+  warnedLead: 60,
+  unwarnedLead: 25,
+  peoplePerRaider: 8,
+  raidersMin: 2,
+  raidersMax: 12,
+  shipsMax: 3,
+  firstRaiders: 3,
+  stealShare: 0.1,
+  stealMax: 150,
+  firstStealMax: 40,
+  staleAfter: 300,
+} as const;
+/** Mend (design 11.2): one block per three damaged squares, or gold at 80% of those blocks' price. */
+export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
+/**
+ * Powers (design 11.5), one use each. Lightning 60 gold: a minute of a flagged town's gold, buyable in the 25 s
+ * before a first raid lands. The bomb 400: a real purchase. The Big One 5,000: far off (chapter 6's money).
+ * Each bought makes the next 15% dearer.
+ */
+export const POWER = { lightning: 60, bomb: 400, 'big-one': 5000, growth: 1.15 } as const;
+
+/**
+ * Build up the fire (Round A, proposal 1): the landing's fire, fed with gold, reaches further: 60 gold for
+ * reach 13, 160 for 16, 360 for 19 (a Lighthouse, 22, stays the next step). Gold → light → land → homes.
+ */
+export const FIRE_LEVELS = [
+  { price: 60, reach: 13 },
+  { price: 160, reach: 16 },
+  { price: 360, reach: 19 },
+] as const;
+
+/**
+ * Show them once (Round A, proposal 11): a job done by hand teaches the settler watching. Woodcutter after
+ * three trees felled (fells a tree in the light within 12 columns of home every 120 s: +1 block); rock fisher
+ * after three fish (carries to the nearest stall within 40 steps: +0.12 gold/s there, the stall's first good);
+ * gatherer after five bubbles tapped (picks plump bubbles within 12 columns). Each is one of the town's workers.
+ * Afterwards the job by hand pays double for its first five goes of a town day.
+ */
+export const TAUGHT = {
+  after: { woodcutter: 3, fisher: 3, gatherer: 5 },
+  woodcutterEvery: 120,
+  woodcutterBlocks: 1,
+  fisherRate: 0.12,
+  reach: 12,
+  doubleGoes: 5,
+} as const;
+
+/**
+ * Big days pay (Round A, proposal 4), each on the play clock, so the rules and the town agree; the offsets are
+ * seconds into a town day (one loop of the sky: 0 is 30 s before dusk; dawn ends at 240, the day runs to 480).
+ * Market day: a plaza of 9 squares or more with two stalls, every third town day, its first 200 s of daylight:
+ * every stall, shop and inn on it earns x2. A show (bandstand or theatre): 60 s each day: fun met for the rest
+ * of that day. A wedding (a chapel, and a plaza in the town): 60 s each day; at its end a couple fill an empty
+ * home at once, and happiness is +5 until the next town day. A harvest supper: the evening (dusk) after a
+ * wheat field's bubble is gathered: food counts double the next town day.
+ */
+export const BIG = {
+  market: { from: 240, lasts: 200 },
+  marketEvery: 3,
+  marketStalls: 2,
+  marketPlaza: 9,
+  marketMultiplier: 2,
+  show: { from: 300, lasts: 60 },
+  wedding: { from: 380, lasts: 60 },
+  weddingPeople: 2,
+  weddingHappiness: 5,
+  supper: { from: 30, lasts: 60 },
+} as const;
 
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;

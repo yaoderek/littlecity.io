@@ -10,7 +10,7 @@ import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { setLanding, useEmpire } from './empire';
 import { isLand } from './paths';
-import settlers, { FAR, settlersOn } from './settlers.system';
+import settlers, { aboardOn, FAR, findLandfall, IN_FRAME, landfallFor, sailTime, settlersOn } from './settlers.system';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
 const LANDING = { fire: { x: 20, z: 10 }, cove: { x: 20, z: 3 } };
@@ -82,5 +82,57 @@ describe('settlers arriving', () => {
     step(0.5);
     expect(on().skiffs.length).toBe(2);
     expect(on().queue).toBe(2);
+  });
+
+  test('the boats are seen (Round A): her sail shows at the edge of the light, she lands in landsIn seconds, and the count takes each as they step off', () => {
+    const e = fakeEmpire({ chapter: 2, people: 4, homes: 12 });
+    const { step, on, rec } = run(e);
+    step(0.1);
+    e.emit('boat', { n: 3, landsIn: 12 });
+    step(0.1);
+    const k = on().skiffs[0]!;
+    expect(k.phase).toBe('in');
+    // Just past the light's reach (10) from the fire: not far out in the mist.
+    const d = Math.hypot(k.x - 20.5, k.z - 10.5);
+    expect(d).toBeLessThan(13);
+    expect(d).toBeGreaterThan(8);
+    // Nobody is counted aboard before the rules count them.
+    expect(aboardOn(rec.stage)).toBe(0);
+    let t = 0.1;
+    while (on().skiffs[0]!.phase === 'in' && t < 40) {
+      step(0.1);
+      t += 0.1;
+    }
+    expect(t).toBeGreaterThan(10.5);
+    expect(t).toBeLessThan(13.5);
+    // She lands: the rules count her people; the count leaves out those not yet on the sand.
+    e.emit('settlers', { n: 3 });
+    expect(on().skiffs.length).toBe(1);
+    expect(aboardOn(rec.stage)).toBe(3);
+    const seen: number[] = [];
+    for (let i = 0; i < 100 && aboardOn(rec.stage) > 0; i++) {
+      step(0.1);
+      if (seen[seen.length - 1] !== aboardOn(rec.stage)) seen.push(aboardOn(rec.stage));
+    }
+    // One at a time.
+    expect(seen).toEqual([3, 2, 1, 0]);
+  });
+
+  test('sailing in is timed with its easing (more time for the last columns)', () => {
+    expect(sailTime(FAR)).toBe(0);
+    expect(sailTime(FAR - 10)).toBeGreaterThan(10);
+    expect(sailTime(0)).toBeGreaterThan(sailTime(10));
+  });
+
+  test('she lands on the beach nearest the newest home, inside the light, in frame of the landing', () => {
+    const { shape } = run(null);
+    const fire = { x: 20.5, z: 10.5 };
+    const fallback = findLandfall(shape, { x: 20, z: 3 }, null);
+    const home = { x: 28, z: 6 };
+    const lf = landfallFor(shape, home, fire, null, fallback, null)!;
+    expect(Math.hypot(lf.shore.x - fire.x, lf.shore.z - fire.z)).toBeLessThanOrEqual(IN_FRAME + 1);
+    expect(Math.hypot(lf.shore.x - home.x, lf.shore.z - home.z)).toBeLessThan(Math.hypot(fallback!.shore.x - home.x, fallback!.shore.z - home.z) + 0.01);
+    // No shore in the light: the landing's own.
+    expect(landfallFor(shape, home, fire, () => false, fallback, null)).toBe(fallback);
   });
 });

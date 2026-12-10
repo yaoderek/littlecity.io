@@ -7,7 +7,7 @@ import { key } from '@/core/grid';
 import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
-import gold, { FLY, goldOn, RISE, riseTo } from './gold.system';
+import gold, { COIN_SIZE, FLY, goldOn, RISE, riseTo, steady } from './gold.system';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
 function run(e: FakeEmpire | null) {
@@ -78,5 +78,29 @@ describe('gold rising', () => {
     expect(on().flying).toBe(7);
     step(4);
     expect(on().arrived).toBe(7);
+  });
+});
+
+describe('steady income raises no coin (Derek, 2026-12-09)', () => {
+  test('a producer\'s steady pay: no coin; one-time pay elsewhere: a coin; the rules\' `why` decides when given', () => {
+    const stall = key(10, 1, 10);
+    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: stall, rate: 0.3, staffed: true, worker: key(1, 1, 1) }] });
+    const { step, on } = run(e);
+    step(0.1);
+    e.emit('earned', { at: stall, gold: 5 });
+    step(1.2);
+    expect(on().launched).toBe(0);
+    e.emit('earned', { at: stall, gold: 5, why: 'rate' } as never);
+    step(1.2);
+    expect(on().launched).toBe(0);
+    e.emit('earned', { at: stall, gold: 30, why: 'gather' } as never);
+    step(1.2);
+    expect(on().launched).toBe(1);
+    e.emit('earned', { at: key(30, 1, 30), gold: 8 });
+    step(1.2);
+    expect(on().launched).toBe(2);
+    expect(steady({ at: 5 }, () => [{ at: 5 }])).toBe(true);
+    expect(steady({ at: 5, why: 'deal' }, () => [{ at: 5 }])).toBe(false);
+    expect(COIN_SIZE).toBeCloseTo(1 / 1.4);
   });
 });

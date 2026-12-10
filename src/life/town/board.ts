@@ -29,6 +29,7 @@ import type { ErrandHost, ErrandStep, Load } from '../people/errand';
 import type { PoseName } from '@/parts/people/pose';
 import type { MeshData } from '@/gen/mesh';
 import { stepTalks } from './talk';
+import { shutHooksOf } from '../lights/work/hooks'; // Lights, Round A: Hands wanted (Free build never sets it)
 
 /** Heading that faces each way (0 faces +z). N E S W. */
 export const DIR_HEADING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
@@ -203,6 +204,11 @@ export function createBoard(opts: BoardOptions): Board {
         const c = claimed.get(p);
         if (c && c !== chain) continue;
         const offer = chain.offer(p, t, board);
+        // Lights: nothing is shown worked or traded at a shut place (Empire only; null in Free build).
+        if (offer && offer.steps.length > 0 && shutHooksOf(opts.crowd)?.plan(chain.id, offer.steps)) {
+          offer.fail?.(p);
+          continue;
+        }
         if (offer && offer.steps.length > 0) {
           plans.set(p, offer);
           return offer.steps[0]!;

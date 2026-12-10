@@ -15,6 +15,7 @@ import { carryOf } from '../feedback/carry';
 import { glide } from '../motion/ease';
 import { Twos } from '../motion/twos';
 import { capTurnOf } from '../mechanisms/turn';
+import { millStill } from '../lights/work/hooks'; // Lights, Round A: a shut mill's sails stand still
 
 /** How fast a wheel wants to turn (radians a second) in wind of this strength meeting it at this cosine. */
 export function sailSpeed(strength: number, facing: number): number {
@@ -42,7 +43,9 @@ export default defineBehaviour({
       // The windshaft's direction on the ground is the frame's +Z.
       const len = Math.hypot(base[8]!, base[10]!) || 1;
       const facing = (wind.dirX * base[8]! + wind.dirZ * base[10]!) / len;
-      state.speed += (sailSpeed(wind.strength, facing) - state.speed) * glide(WINDY.sailInertia, step);
+      // Lights: a shut mill (Hands wanted) is let run down and stands still (never set in Free build).
+      const want = ctx.item.home !== undefined && millStill(ctx.stage, ctx.item.home) ? 0 : sailSpeed(wind.strength, facing);
+      state.speed += (want - state.speed) * glide(WINDY.sailInertia, step);
       state.angle = (state.angle - state.speed * step) % (Math.PI * 2);
     }
     const pose = multiply(base, rotationZ(state.angle));

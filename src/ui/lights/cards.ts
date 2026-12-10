@@ -87,7 +87,7 @@ export function createGoldCard(empire: () => Empire): Card {
  * welcome card's size (art-1 fix 9). The goal and its bar; the three as a row of small pictures, the name
  * and how-to line of the one hovered or tapped under them; the want in one line. It opens only when asked.
  */
-export function createAsks(empire: () => Empire): Card {
+export function createAsks(empire: () => Empire, playable: (chapter: number) => boolean = () => true): Card {
   /** The picture whose how-to line shows (hovered or tapped), kept across redraws. */
   let picked: string | null = null;
   let api: Card | null = null;
@@ -103,7 +103,8 @@ export function createAsks(empire: () => Empire): Card {
         ]),
       );
     }
-    body.append(goal);
+    // (Mend 13: a chapter that cannot be played yet in this build shows no goal.)
+    if (playable(e.chapter)) body.append(goal);
     const ideas = e
       .suggestions()
       .map((s) => entryOf(s.entry))

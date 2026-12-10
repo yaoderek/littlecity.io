@@ -3,6 +3,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { ENTRIES, guideScenario } from '@/guide/entries';
+import { keyX } from '@/core/grid';
 import { resolveScenario } from '@/scenario';
 import type { TownBuilder } from '@/scenario/builder';
 import breadScn from '../../../scenarios/life/L51.bread.scenario';
@@ -55,21 +56,24 @@ describe('every producer of the table is a real building', () => {
 });
 
 describe('staffing', () => {
-  test('one worker per three people, oldest building first', () => {
+  test('Hands wanted: each worker takes the shut producer nearest their own door; one nobody can reach in 40 steps is shut', () => {
     const e = createEmpire(1, null, 0);
-    // Three stalls placed in order, then homes for 4 (two workers).
+    // Two homes of two (people 0 and 3 work); a stall by each home, and one at the far corner.
     played((b) => {
-      b.put('stall', 20, 10).put('stall', 10, 10).put('stall', 30, 10);
-      b.house(10, 20, { w: 2, d: 2 }).house(20, 20, { w: 2, d: 2 });
+      b.house(6, 6, { w: 2, d: 2 }).house(30, 6, { w: 2, d: 2 });
+      b.put('stall', 30, 10).put('stall', 6, 10).put('stall', 42, 42);
     }, e);
     play(e, BOAT_EVERY * 3);
     expect(e.people).toBe(4);
-    const stalls = e.producers().filter((p) => p.kind === 'stall');
-    expect(stalls.map((s) => s.staffed)).toEqual([true, true, false]);
-    // The two staffed are the first two placed (at x = 20 and x = 10).
-    const staffed = e.producers().filter((p) => p.staffed);
-    expect(staffed.length).toBe(2);
+    const stall = (x: number) => e.producers().find((p) => p.kind === 'stall' && keyX(p.at) >= x - 1 && keyX(p.at) <= x + 1)!;
+    expect(stall(6).staffed).toBe(true);
+    expect(stall(30).staffed).toBe(true);
+    expect(stall(42)).toMatchObject({ staffed: false, worker: null, rate: 0 });
+    // Each worker went to the stall by their own door.
+    expect(Math.abs(keyX(stall(6).worker!) - 6)).toBeLessThanOrEqual(3);
+    expect(Math.abs(keyX(stall(30).worker!) - 30)).toBeLessThanOrEqual(3);
   });
+
 });
 
 describe('chains', () => {
@@ -184,7 +188,7 @@ describe('ripe bonuses', () => {
     expect(e.gold).toBeGreaterThanOrEqual(before + g.gold);
   });
 
-  test('a barn beside the growers gathers by itself', () => {
+  test('a barn beside the growers gathers by itself, at plump', () => {
     const e = createEmpire(1, null, 0);
     const b = entry('barn');
     // The barn's own recipe, with an orchard beside it.
@@ -197,7 +201,7 @@ describe('ripe bonuses', () => {
     }, e);
     expect(BARN_REACH).toBeGreaterThan(0);
     play(e, RIPEN * 3);
-    expect(e.ripe().length).toBe(0);
+    expect(e.ripe().every((r) => r.size === 0)).toBe(true); // a barn gathers each bubble once it is plump
     expect(e.gold).toBeGreaterThan(0);
   });
 });

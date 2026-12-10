@@ -4,8 +4,15 @@
 // On each `earned` event a gold coin as big as a door rises from the building, turns over, and flies
 // up into the gold count (its place on the screen from `setCoinTarget`, taps.ts). A gentle fountain,
 // never a storm: at most one coin a second on screen (six in ten seconds on a phone); coins waiting
-// their turn from one building are merged into one. On return from time away (`away`) every building
-// that earned sends its coins up in one shower (capped).
+// their turn from one building are merged into one.
+//
+// Round A (Derek, 2026-12-09): steady income raises no coin at all: the gold count and the gold a second
+// simply tick, and a working building is read from the town itself (open shutters, turning sails, people
+// carrying). A coin rises only for one-time pay: a gathered bubble's pay, a job's, salvage, a trader's
+// deal, a spar's barrel (the `earned` events that are not `why: 'rate'`; before the rules give `why`, any
+// `earned` at a producer's coin place is taken as steady), a discovery's prize, and the return from time
+// away, when each roof gives up its coins in turn over five seconds, the biggest earner first (mend 10).
+// Every coin is drawn at COIN_SIZE of the first build's (1/1.4).
 //
 // Other things fly to the counts the same way (`riseTo`): the pay of a gathering, a discovery's gold
 // and blocks (block cards fly to the tray's Blocks count, `setBlocksTarget`). They are not queued.
@@ -26,11 +33,22 @@ import { phoneSized } from '../quality';
 import { empireOf, type TownEmpire } from './empire';
 import { blocksTargetNow, coinTargetNow } from './taps';
 import { appView, capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
+import { returnShower } from './work/coins';
 
 /** Coins allowed to set off: one a second on a desktop, six in ten seconds on a phone. */
 export const COIN_RATE = { desktop: 1, phone: 0.6 } as const;
 /** Seconds a coin rises, then flies to the count. */
 export const RISE = 0.9, FLY = 1.1;
+/** Seconds the return's shower takes, roof by roof (mend 10). */
+export const SHOWER_OVER = 5;
+/** Every coin's size against the first build's (Derek: they were about 1.4 times too big). */
+export const COIN_SIZE = 1 / 1.4;
+
+/** Whether an `earned` is steady income (no coin): the rules' `why: 'rate'`, or, before they give `why`, any pay at a producer's coin place. */
+export function steady(p: { at: CellKey; why?: string }, producers: () => readonly { at: CellKey }[]): boolean {
+  if (p.why !== undefined) return p.why === 'rate';
+  return producers().some((q) => q.at === p.at);
+}
 
 interface Waiting {
   at: CellKey;
@@ -100,27 +118,24 @@ function earned(st: State, at: CellKey, gold: number): void {
   if (st.waiting.length > 12) st.waiting.splice(0, st.waiting.length - 12);
 }
 
-function launch(st: State, w: { x: number; y: number; z: number }): void {
+function launch(st: State, w: Waiting): void {
   st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
   st.launched++;
   const k = zoomScale(1, 2);
   fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(w.x, w.y, w.z, 0, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, out), { smooth: true });
 }
 
-/** The shower on return: every building's coins up at once, a few each, capped. */
+/** The return (mend 10): each roof gives up its coins in turn over five seconds, the biggest earner first, capped. */
 function shower(st: State, list: readonly { at: CellKey; gold: number }[]): void {
-  const most = capFor(30, 14, 8);
-  const total = list.reduce((s, q) => s + q.gold, 0) || 1;
-  let n = 0;
-  list.forEach((q, i) => {
-    const p = fromCell(st.shape, q.at);
-    const k = Math.max(1, Math.round((q.gold / total) * most));
-    for (let j = 0; j < k && n < most; j++, n++) {
-      const a = (hash(i, j, 'shower') % 628) / 100;
-      st.flying.push({ ...p, age: -(n * 0.08), seed: ++st.seq, ox: Math.cos(a) * 0.5, oz: Math.sin(a) * 0.5, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
+  for (const r of returnShower(list, SHOWER_OVER, capFor(12, 8, 5), capFor(30, 14, 8))) {
+    const p = fromCell(st.shape, r.at);
+    for (let j = 0; j < r.n; j++) {
+      const a = (hash(r.at, j, 'shower') % 628) / 100;
+      const spread = r.n > 1 ? 0.35 : 0;
+      st.flying.push({ ...p, age: -(r.start + j * 0.14), seed: ++st.seq, ox: Math.cos(a) * spread, oz: Math.sin(a) * spread, card: null, star: false, to: 'gold', up: 1.7, big: r.big });
       st.launched++;
     }
-  });
+  }
 }
 
 /** A place on the screen, or null where there is none (a hidden element reports the corner, 0, 0). */
@@ -181,13 +196,14 @@ function draw(st: State, dt: number): void {
       continue;
     }
     const turn = rough() ? 1 : Math.cos(f.age * 6 + f.seed);
-    const m = facingCamera(x, y, z, k, M) as number[];
+    const kc = k * COIN_SIZE;
+    const m = facingCamera(x, y, z, kc, M) as number[];
     const w = Math.max(0.12, Math.abs(turn));
     m[0]! *= w;
     m[1]! *= w;
     m[2]! *= w;
     st.pool.draw('coin', markerMesh, m).setParams(1, 0, 0, TOKEN);
-    if (!rough() && turn > 0.92) st.pool.draw('glint', glintMesh, facingCamera(x + 0.12 * k, y + 0.12 * k, z, k * 0.9, M2)).setParams(1, 0, 0, TOKEN);
+    if (!rough() && turn > 0.92) st.pool.draw('glint', glintMesh, facingCamera(x + 0.12 * kc, y + 0.12 * kc, z, kc * 0.9, M2)).setParams(1, 0, 0, TOKEN);
   }
   st.flying.length = kept;
   st.pool.end();
@@ -200,7 +216,7 @@ function attach(st: State, e: TownEmpire | null): void {
   st.waiting = [];
   if (!e) return;
   st.offs.push(
-    e.on('earned', (p) => earned(st, p.at, p.gold)),
+    e.on('earned', (p) => void (!steady(p as { at: CellKey; why?: string }, () => e.producers()) && earned(st, p.at, p.gold))),
     e.on('away', (p) => shower(st, p.by)),
   );
 }

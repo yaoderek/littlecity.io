@@ -6,7 +6,8 @@ import type { Edit } from '@/core/world';
 import { createEmpire } from '../lights-api';
 import { coinOf, happinessFactor } from './empire';
 import { play, played, town } from './testing';
-import { BOAT_EVERY, BOAT_MAX, COIN_SUMS, FIRST_BOAT, FIRST_NIGHT, RATE, SPECIAL, WRECK_BLOCKS } from './tuning';
+import { BOAT_EVERY, BOAT_MAX, COIN_SUMS, FIRST_BOAT, RATE, SPECIAL, WRECK_BLOCKS } from './tuning';
+import { FIRST_DAWN, FIRST_DARK } from './sky';
 
 const placeHouse = (x: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, 1, z), kind: 'house', color: 0, from: null });
 
@@ -119,7 +120,7 @@ describe('gold', () => {
     const e = createEmpire(1, null, 0);
     // Reach chapter 2 (where the stall joins the tray) and earn its price by fishing.
     const { t } = played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
-    play(e, FIRST_NIGHT + 1);
+    play(e, FIRST_DAWN + 1);
     expect(e.chapter).toBe(2);
     for (let i = 0; i < 20; i++) e.jobPaid('fishing', 1, t.shape.world.blocks.keys().next().value!);
     expect(e.gold).toBeGreaterThanOrEqual(SPECIAL.stall.price);
@@ -156,21 +157,90 @@ describe('people', () => {
 });
 
 describe('chapter 1', () => {
-  test('a house and the first night passed: chapter 2 begins, and the home flag is given', () => {
+  test('a house and the first dawn, in either order: chapter 2 begins, and the home flag is given', () => {
     const e = createEmpire(1, null, 0);
     const chapters: number[] = [];
     e.on('chapter', (p) => chapters.push(p.n));
     expect(e.night).toBe(0);
     played((b) => b.house(10, 10, { w: 2, d: 1 }), e);
     expect(e.goal.done).toBe(1);
-    play(e, FIRST_NIGHT / 2);
+    const t = play(e, FIRST_DARK + 50);
     expect(e.night).toBeGreaterThan(0.3);
+    expect(e.night).toBeLessThan(1);
     expect(e.chapter).toBe(1);
-    play(e, FIRST_NIGHT / 2 + 1, { play: FIRST_NIGHT / 2, now: 0 });
+    play(e, FIRST_DAWN - FIRST_DARK, t);
     expect(chapters).toEqual([2]);
     expect(e.chapter).toBe(2);
     expect(e.goal.of).toBe(3);
     expect(e.specials().find((s) => s.piece === 'flag')!.held).toBe(1);
+  });
+
+  test('no house by dark loses nothing: a house built after the first dawn ends chapter 1 at once', () => {
+    const e = createEmpire(1, null, 0);
+    const empty = town(() => {});
+    e.see(empty.world, empty.shape, empty.dressing, null);
+    play(e, FIRST_DAWN + 5);
+    expect(e.night).toBe(1);
+    expect(e.chapter).toBe(1);
+    expect(e.goal.done).toBe(1);
+    const t = town((b) => b.house(10, 10, { w: 2, d: 1 }));
+    e.see(t.world, t.shape, t.dressing, null);
+    expect(e.chapter).toBe(2);
+  });
+});
+
+describe('keep the fire in', () => {
+  test('the fire burns down by thirds of the night; a spar makes it bright and brings the next thing; never to embers: +2 blocks at dawn', () => {
+    const e = createEmpire(1, null, 0);
+    played((b) => b.house(10, 10, { w: 2, d: 1 }), e);
+    const held: number[] = [];
+    e.on('fireHeld', (p) => held.push(p.blocks));
+    expect(e.spars).toBe(5);
+    expect(e.feedSpar()).toBeNull(); // not dark yet
+    let t = play(e, FIRST_DARK + 1);
+    expect(e.glow).toBe(1);
+    const third = (FIRST_DAWN - FIRST_DARK) / 3;
+    t = play(e, third, t);
+    expect(e.glow).toBeCloseTo(0.6);
+    const gold = e.gold;
+    expect(e.feedSpar()).toBe('barrel');
+    expect(e.gold).toBe(gold + 10);
+    expect(e.glow).toBe(1);
+    t = play(e, third * 0.9, t);
+    expect(e.feedSpar()).toBe('survivor');
+    t = play(e, third * 0.9, t);
+    expect(e.feedSpar()).toBe('chest');
+    expect(e.spars).toBe(2);
+    const blocks = e.blocks;
+    play(e, FIRST_DAWN - t.play + 2, t);
+    expect(held).toEqual([2]);
+    expect(e.blocks).toBe(blocks + 2);
+    expect(e.spars).toBe(0);
+    expect(e.glow).toBe(1);
+  });
+
+  test('left to embers, no gift at dawn; a block burnt keeps it bright all night', () => {
+    const a = createEmpire(1, null, 0);
+    played((b) => b.house(10, 10, { w: 2, d: 1 }), a);
+    const held: number[] = [];
+    a.on('fireHeld', (p) => held.push(p.blocks));
+    play(a, FIRST_DAWN + 2);
+    expect(held).toEqual([]);
+    const b = createEmpire(1, null, 0);
+    played((bb) => bb.house(10, 10, { w: 2, d: 1 }), b);
+    b.on('fireHeld', (p) => held.push(p.blocks));
+    const t = play(b, FIRST_DARK + 1);
+    const blocks = b.blocks;
+    expect(b.feedBlock()).toBe(true);
+    expect(b.blocks).toBe(blocks - 1);
+    play(b, FIRST_DAWN - FIRST_DARK, t);
+    expect(held).toEqual([2]);
+  });
+
+  test('an old save inside the timed night opens with the night passed', () => {
+    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
+    const old = createEmpire(1, { ...base, night: undefined, houseAt: 30 }, 0);
+    expect(old.night).toBe(1);
   });
 });
 

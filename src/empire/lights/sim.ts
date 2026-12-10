@@ -16,11 +16,13 @@
 
 import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
+import { packRuin } from '@/world/damage';
 import type { Edit } from '@/core/world';
 import type { TownBuilder } from '@/scenario/builder';
-import { createEmpire, type Empire, type Find } from '../lights-api';
+import { createEmpire, type Empire, type Find, type Town } from '../lights-api';
 import { ENTRIES } from '@/guide/entries';
 import { recipeOf } from './discover';
+import { skyAt } from './sky';
 import { town } from './testing';
 
 /** Seconds of play a model player takes to place one piece (choosing the spot, turning the view): 1.5 was a machine's pace. */
@@ -31,6 +33,14 @@ export const JOB_SECONDS = 30;
  * the beacon's headland and the landing, and home. The finds lie about 30 to 60 columns out (design 5's
  * wilds band); a skiff sails a column in about two seconds. */
 export const SAIL = { toWreck: 60, dive: 40, toBeacon: 90, land: 20, home: 90 };
+/** Chapter 4: seconds the crates take to go aboard; a raid's fight after the landing; the builders' mend. */
+export const CRATE_SECONDS = 20;
+export const RAID_FIGHT = 60;
+export const MEND_SECONDS = 30;
+/** The first house burnt out (2 by 2, one storey: four squares). */
+const BURNT_SQUARES = 4;
+/** The first survivor town (its seed, what it wants: apples, which the model's orchard makes). */
+const SIM_TOWNS: Town[] = [{ id: 'near', name: 'Near', x: 140, z: 110, landmass: 2, seed: 5, makes: 'wool', wants: 'apples' }];
 /** Seconds to repair the boat once paid for. */
 export const BOAT_SECONDS = 20;
 /** The finds the model player sails to (ids only matter to the rules). */
@@ -38,6 +48,18 @@ const SIM_FINDS: Find[] = [
   { id: 'wreck', kind: 'wreck', x: 100, z: 100, landmass: -1 },
   { id: 'beacon', kind: 'beacon', x: 130, z: 120, landmass: 1 },
 ];
+/**
+ * Trees standing in the fire's first light for the model to fell (the world puts four at the clearing's edge
+ * to cut and more in the wooded shore it lights), and how many more each level of the fire brings into light.
+ */
+export const SIM_TREES = 6;
+export const SIM_TREES_PER_LEVEL = 6;
+/** The model taps a spar onto the first night's fire every this many seconds (or when it burns low): all five things come. */
+export const SPAR_EVERY = 20;
+/** The landing's fire, for the model (where it stands only matters to the light it answers). */
+const SIM_FIRE = { x: 12, z: 12 };
+/** Gold the model keeps when building up the fire (the stall and blocks come first). */
+export const FIRE_KEPT = 40;
 /** Gold the model player keeps back when buying blocks. */
 export const GOLD_KEPT = 10;
 
@@ -81,6 +103,23 @@ function townOf(variant: number, mask: number): ReturnType<typeof town> {
   if (!t) {
     const order = buildOrder(variant);
     towns.set(k, (t = town((b) => order.forEach((f, i) => mask & (1 << i) && f(b)), variant + 1)));
+  }
+  return t;
+}
+/** The town of `mask` with its first house burnt out (a raid's work). */
+const burntTowns = new Map<string, ReturnType<typeof town>>();
+function ruinedTownOf(variant: number, mask: number): ReturnType<typeof town> {
+  const k = `${variant}:${mask}`;
+  let t = burntTowns.get(k);
+  if (!t) {
+    const order = buildOrder(variant);
+    const ox = 8 + (variant % 4) * 4;
+    const oz = 8 + (Math.floor(variant / 4) % 3) * 4;
+    t = town((b) => {
+      order.forEach((f, i) => mask & (1 << i) && f(b));
+      for (let dx = 0; dx < 2; dx++) for (let dz = 0; dz < 2; dz++) b.edit({ type: 'setRuin', cell: key(ox + dx, 1, oz + dz), ruin: packRuin({ stage: 3, cause: 'fire' }) });
+    }, variant + 1);
+    burntTowns.set(k, t);
   }
   return t;
 }
@@ -140,8 +179,19 @@ export interface SimResult {
   wreckAt: number | null;
   relitAt: number | null;
   lighthouseAt: number | null;
+  /** Chapter 4 (with `upTo` 4): minutes of play when the trader first landed, the first deal, the first raid, chapter 4 done. */
+  traderAt: number | null;
+  dealAt: number | null;
+  raidAt: number | null;
+  ch4At: number | null;
   /** The steps in the order they were built. */
   order: number[];
+  /** The first fifteen minutes: how many of them had something done in them; when the stall was bought, the first spar fed, the fire first built up; spars fed. */
+  activeMinutes: number;
+  stallAt: number | null;
+  sparAt: number | null;
+  fireAt: number | null;
+  sparsFed: number;
   /** The longest stretch (seconds) of only passing the time with no boat on its way; seconds when nothing suggested could be made. */
   longestIdle: number;
   unmakeable: number;
@@ -153,10 +203,12 @@ export interface SimResult {
 
 /**
  * Plays one model player from landfall until the flag goes up (or `capMinutes` of play); with `chapter3`, on
- * through chapter 3 until the beacon is relit and a Lighthouse could be bought. `log`, if given, gets a line
+ * through chapter 3 (`upTo` 3) until the beacon is relit and a Lighthouse could be bought, or through chapter 4 (`upTo` 4):
+ * trading with the first town each call, a raid on a town without a cannon burning its first house, mended. `log`, if given, gets a line
  * for each thing the player did (for reading a run).
  */
-export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: string[], chapter3 = false): SimResult {
+export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: string[], upTo: 2 | 3 | 4 = 2): SimResult {
+  const chapter3 = upTo >= 3;
   const variant = seed % 12;
   const steps = buildOrder(variant).length;
   const player = PLAYERS[kind];
@@ -164,6 +216,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let play = 0;
   let e: Empire = createEmpire(seed, null, now);
   e.setFinds(SIM_FINDS);
+  e.setFire(SIM_FIRE.x, SIM_FIRE.z);
   let built = 0;
   const order: number[] = [];
   const see = (mask: number) => {
@@ -171,7 +224,24 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     e.see(t.world, t.shape, t.dressing, null);
   };
   see(0);
+  const seeRuined = () => {
+    const t = ruinedTownOf(variant, built);
+    e.see(t.world, t.shape, t.dressing, null);
+  };
+  /** The sky as the shell reports it each tick (the first night is the sky's: dark at 1.5 min, dawn at 3.25). */
+  const lookUp = () => {
+    const k = skyAt(play);
+    e.sky(k.part, k.progress);
+  };
   const at: CellKey = key(10, 1, 10);
+  /** The trees in the light the model fells, in turn (a stump waits to grow back): the woods of the clearing. */
+  const woods: CellKey[] = Array.from({ length: SIM_TREES + SIM_TREES_PER_LEVEL * 3 }, (_, i) => key(30 + (i % 10), 1, 30 + Math.floor(i / 10)));
+  const nextTree = (): CellKey => {
+    // The fire's light holds a few trees; each level built up brings more out of the mist.
+    const stumps = new Set(e.stumps().map((t) => t.at));
+    const lit = woods.slice(0, SIM_TREES + SIM_TREES_PER_LEVEL * e.fire.level);
+    return lit.find((c) => !stumps.has(c)) ?? lit[0]!;
+  };
   let busy = 0;
   let job: 'fishing' | 'felling' | null = null;
   let goes = 0;
@@ -196,6 +266,18 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let idleRun = 0;
   let longestIdle = 0;
   let unmakeable = 0;
+  // The first fifteen minutes: seconds of each minute the player did something (built, bought, fed the fire,
+  // a job, a tap), and when the stall was bought, the fire first fed (spar or gold), the fire built up.
+  const busyMinute = new Array<number>(15).fill(0);
+  let stallAt: number | null = null;
+  let sparAt: number | null = null;
+  let fireAt: number | null = null;
+  let sparsFed = 0;
+  let lastSpar = -Infinity;
+  const acted = () => {
+    const m = Math.floor((play - 1) / 60);
+    if (m < 15) busyMinute[m] = Math.max(busyMinute[m]!, 1);
+  };
   const startJob = (j: 'fishing' | 'felling', toPassTime = false) => {
     say(toPassTime ? `${j}, waiting` : j);
     job = j;
@@ -203,8 +285,35 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     waiting = toPassTime;
   };
 
-  e.tick(now, play);
-  const done = () => (chapter3 ? lighthouseAt !== null : flag !== null);
+  lookUp();
+    e.tick(now, play);
+  const done = () => (upTo === 4 ? ch4At !== null : chapter3 ? lighthouseAt !== null : flag !== null);
+  // Chapter 4: the trader, crates being carried, the raid under way, the mend owed.
+  let traderAt: number | null = null;
+  let dealAt: number | null = null;
+  let raidAt: number | null = null;
+  let ch4At: number | null = null;
+  let crates: { id: number; last: number; at: number }[] = [];
+  let raidOn: { id: number; endsAt: number } | null = null;
+  let mendOwed = false;
+  let mendEndsAt: number | null = null;
+  let ruined = false;
+  const listen = () => {
+    e.on('trader', () => {
+      traderAt ??= play / 60;
+      say('the trader landed');
+    });
+    e.on('traded', () => (dealAt ??= play / 60));
+    e.on('raid', (p) => {
+      raidAt ??= play / 60;
+      raidOn = { id: p.id, endsAt: play + p.landsIn + RAID_FIGHT };
+      say(`a raid: ${p.raiders} raiders${p.warned ? ', warned' : ''}`);
+    });
+  };
+  if (upTo >= 4) {
+    e.setTowns(SIM_TOWNS);
+    listen();
+  }
   while (play < capMinutes * 60 && !done()) {
     // A sitting ends: save, go away, come back.
     if (inSitting >= player.sitting) {
@@ -212,8 +321,17 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       now += player.gap * 1000;
       e = createEmpire(seed, snap, now);
       e.setFinds(SIM_FINDS);
+      e.setFire(SIM_FIRE.x, SIM_FIRE.z);
+      if (upTo >= 4) {
+        e.setTowns(SIM_TOWNS);
+        listen();
+      }
       see(built);
-      e.tick(now, play);
+      if (ruined) seeRuined();
+      lookUp();
+    e.tick(now, play);
+      crates = [];
+      if (mendEndsAt !== null) mendEndsAt = play;
       sittings++;
       inSitting = 0;
       busy = 0;
@@ -224,6 +342,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     play += 1;
     now += 1000;
     inSitting += 1;
+    lookUp();
     e.tick(now, play);
     if (chapter2 === null && e.chapter >= 2) chapter2 = play / 60;
     // Nothing to do: only passing the time, and no boat on its way.
@@ -237,12 +356,69 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     if (relitAt !== null && lighthouseAt === null && e.gold >= (e.specials().find((x) => x.piece === 'lighthouse')?.price ?? Infinity)) {
       lighthouseAt = play / 60;
       say('a Lighthouse is affordable');
-      break;
+      if (upTo === 3) break;
     }
+    if (upTo >= 4 && e.chapter >= 4) {
+      if (e.chapter >= 5) {
+        ch4At = play / 60;
+        say('chapter 4 done');
+        break;
+      }
+      e.touched(play); // the model is at the game all through its sittings
+      // Both deals of each call, as soon as they can be paid (the blocks keep a little gold back).
+      const h = e.traderHere();
+      if (h)
+        h.deals.forEach((d, i) => {
+          if (d.done) return;
+          if (d.kind === 'sell-blocks' && e.gold < d.price + GOLD_KEPT) return;
+          const r = e.deal(h.town, i);
+          if (r.ok && r.gathering) crates.push({ id: r.gathering.id, last: r.gathering.stops.length - 1, at: play + CRATE_SECONDS });
+          if (r.ok) say(`a deal: ${d.kind}`);
+        });
+      for (const c of crates.filter((c) => c.at <= play)) e.carried(c.id, c.last);
+      crates = crates.filter((c) => c.at > play);
+      // The raid plays out: a town with no cannon loses its first house and a little gold.
+      const on = raidOn as { id: number; endsAt: number } | null; // set by the raid event's listener
+      if (on && play >= on.endsAt) {
+        const loss = e.raidOver(on.id, { repelled: true, burnt: 1, stolen: true });
+        raidOn = null;
+        ruined = true;
+        seeRuined();
+        mendOwed = true;
+        say(`the raid is over: ${loss?.stolen ?? 0} gold stolen, a house burnt`);
+      }
+      if (mendEndsAt !== null && play >= mendEndsAt) {
+        mendEndsAt = null;
+        ruined = false;
+        see(built); // mended: the house stands again
+        say('mended');
+      }
+    }
+    // The first night: a spar on the fire whenever it burns low (Round A, proposal 5).
+    if (e.spars > 0 && (e.glow < 1 || play - lastSpar >= SPAR_EVERY)) {
+      const g = e.feedSpar();
+      if (g) {
+        sparsFed++;
+        lastSpar = play;
+        sparAt ??= play / 60;
+        acted();
+        say(`a spar on the fire: ${g}`);
+      }
+    }
+    // Build up the fire when the gold is there and nothing in the build order wants it more (proposal 1).
+    if (e.chapter >= 2 && e.fire.price !== null && e.gold >= e.fire.price + FIRE_KEPT) {
+      const l = e.feedFire();
+      if (l) {
+        fireAt ??= play / 60;
+        acted();
+        say(`built up the fire: reach ${l.reach}`);
+      }
+    }
+    if (busy > 0 || job) acted();
     if (busy > 0) {
       busy--;
       if (busy === 0 && job) {
-        e.jobPaid(job, quality(), at);
+        e.jobPaid(job, quality(), job === 'felling' ? nextTree() : at);
         job = null;
       }
       if (busy === 0 && then) {
@@ -252,21 +428,41 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       }
       continue;
     }
+    if (busy > 0 || job) acted();
     // Never stuck (Review Focus 3): with nothing at all, a tree can always be felled.
     if (e.blocks <= 0 && e.gold <= 0) {
       broke++;
       const before = e.blocks;
       busy = JOB_SECONDS;
       waiting = false;
-      if (e.jobPaid('felling', quality(), at).blocks >= 1 && e.blocks > before) brokeFelled++;
+      if (e.jobPaid('felling', quality(), nextTree()).blocks >= 1 && e.blocks > before) brokeFelled++;
       continue;
     }
     for (const r of e.ripe()) {
       const g = e.gather(r.key, 'tap');
-      if (g) e.carried(g.id, g.stops.length - 1);
+      if (g) {
+        e.carried(g.id, g.stops.length - 1);
+        acted();
+      }
     }
     // The town asks always has something the player can make with what it holds.
     if (!e.suggestions().some((x) => recipeOf(ENTRIES.find((en) => en.id === x.entry)!).blocks <= e.blocks)) unmakeable++;
+    if (upTo >= 4 && e.chapter >= 4) {
+      if (mendOwed) {
+        const pr = e.mendPrice(BURNT_SQUARES);
+        const paid = e.blocks >= pr.blocks ? e.payMend(BURNT_SQUARES, 'blocks') : e.gold >= pr.gold + GOLD_KEPT && e.payMend(BURNT_SQUARES, 'gold');
+        if (paid) {
+          mendOwed = false;
+          mendEndsAt = play + MEND_SECONDS;
+          say('paid for the mend');
+          continue;
+        }
+        startJob('felling');
+        continue;
+      }
+      startJob('fishing'); // trading, saving, a load of fish for the trader
+      continue;
+    }
     if (e.chapter >= 3 && chapter3) {
       if (!e.boat.repaired) {
         if (e.repairBoat()) {
@@ -338,6 +534,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         if (!tray) continue; // not on the tray yet
         if (tray.held < 1) {
           if (e.gold >= tray.price && e.buySpecial(step.special)) {
+            if (step.special === 'stall') stallAt ??= play / 60;
+            acted();
             say(`bought a ${step.special}`);
             did = true;
           } else lack ??= { why: 'gold', edits: step.edits };
@@ -394,13 +592,13 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, boatAt, wreckAt, relitAt, lighthouseAt, order, longestIdle, unmakeable, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, sparAt, fireAt, sparsFed, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
-/** Every kind of player on `seeds` seeds (through chapter 3 with `chapter3`). */
-export function simulateAll(seeds = 20, chapter3 = false): SimResult[] {
+/** Every kind of player on `seeds` seeds, through chapter `upTo`'s end (2: the flag). */
+export function simulateAll(seeds = 20, upTo: 2 | 3 | 4 = 2): SimResult[] {
   const out: SimResult[] = [];
-  for (const kind of Object.keys(PLAYERS) as PlayerKind[]) for (let s = 1; s <= seeds; s++) out.push(simulate(s, kind, chapter3 ? 90 : 60, undefined, chapter3));
+  for (const kind of Object.keys(PLAYERS) as PlayerKind[]) for (let s = 1; s <= seeds; s++) out.push(simulate(s, kind, upTo === 2 ? 60 : 120, undefined, upTo));
   return out;
 }
 
@@ -429,6 +627,19 @@ export function pacingTable(results: readonly SimResult[]): string {
         return `${f(Math.min(...xs))} / ${f(med(xs))} / ${f(Math.max(...xs))}`;
       };
       lines.push(`| ${kind} | ${col((r) => r.boatAt)} | ${col((r) => r.wreckAt)} | ${col((r) => r.relitAt)} | ${col((r) => r.lighthouseAt)} |`);
+    }
+  }
+  if (results.some((r) => r.ch4At !== null)) {
+    lines.push('', '| Player | Chapter 4 begins | Trader first lands | First deal | First raid | Chapter 4 done | Done after chapter 3 |', '|---|---|---|---|---|---|---|');
+    for (const kind of Object.keys(PLAYERS) as PlayerKind[]) {
+      const rs = results.filter((r) => r.kind === kind);
+      const col = (pick: (r: SimResult) => number | null) => {
+        const xs = rs.map((r) => pick(r) ?? Infinity);
+        return `${f(Math.min(...xs))} / ${f(med(xs))} / ${f(Math.max(...xs))}`;
+      };
+      lines.push(
+        `| ${kind} | ${col((r) => r.relitAt)} | ${col((r) => r.traderAt)} | ${col((r) => r.dealAt)} | ${col((r) => r.raidAt)} | ${col((r) => r.ch4At)} | ${col((r) => (r.ch4At === null || r.relitAt === null ? null : r.ch4At - r.relitAt))} |`,
+      );
     }
   }
   return lines.join('\n');
