@@ -200,6 +200,12 @@ export interface TownView {
    * on the map.
    */
   setMist?(mask: MistMask | null): void;
+  /**
+   * Voyage (Stage 2): the mist drawn thin round the player's boat as she sails (a soft pocket `r` columns
+   * across its middle at (x, z), in colour), so she and the water round her are seen; the light mask is not
+   * changed (the boat clears nothing). Null: none.
+   */
+  setMistPocket?(p: { x: number; z: number; r: number } | null): void;
 
   /** Match the canvas's CSS size. Call on window resize. */
   resize(width: number, height: number): void;

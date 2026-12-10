@@ -13,6 +13,9 @@
 //               Relight here; a wreck's or the timber's card is the Finds owner's)
 //   landing     lying off a beach or alongside a dock: on leaving the helm within LAND_REACH of one she
 //               comes in to lie there
+//   launched    the moment she is repaired she floats off the beach where the wreck lay (LAUNCH_WAIT s for
+//               the town to draw her going down the sand) and makes her own way out of the cove to her
+//               berth, where she has room to swing
 //   relighting  lying off a dead beacon she has reached: the rules take the price (`relight(id)`), a
 //               settler rows ashore (ROW s), climbs to the lamp (CLIMB s), the lamp catches (CATCH s) and
 //               the `lit` event carries the great light for the shell to add to the field
@@ -21,7 +24,7 @@
 
 import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { FIND_REACH, SKIFF_BAND, type Find } from '@/world/big/finds';
+import { distanceToLand, FIND_REACH, seaPath, SKIFF_BAND, type Find } from '@/world/big/finds';
 import { clearAhead, directionOf, headingOf, hullFits, HULL, stepBoat, type Boat, type SailSetting, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
@@ -38,6 +41,9 @@ export const CLIMB = 3;
 export const CATCH = 1.6;
 /** Coming in to lie at a beach or dock, seconds. */
 export const MOOR = 2.2;
+/** Seconds afloat beside the beach before she makes her way out, and her pace out (columns a second). */
+export const LAUNCH_WAIT = 3.5;
+export const LAUNCH_PACE = 1.1;
 /** She lies still enough to relight from below this speed (columns a second). */
 export const STILL = 0.45;
 
@@ -109,6 +115,8 @@ export interface Voyage {
   readonly relighting: Relighting | null;
   /** Coming in to a mooring. */
   readonly mooring: Mooring | null;
+  /** Just mended: afloat off the beach where the wreck lay, and making her way out to her berth. */
+  readonly launching: boolean;
   /** −1 … 1, the helm's. */
   steer: number;
   setSail(s: SailSetting): void;
@@ -164,23 +172,31 @@ export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number
   return { solid, mask };
 }
 
-/** Her berth off the landing: the water nearest the wreck (else the cove) where she fits, bow to the open sea. */
+/**
+ * Her berth off the landing: the open water nearest the wreck (else the cove) where she has room to swing
+ * right round (out of the narrow cove), bow to the longest open water, so she can sail straight off.
+ */
 export function berthOf(plan: WorldPlan, solid: Solid, near: { x: number; z: number } | null): Mooring {
   const from = near ?? { x: plan.landing.cove.x + 0.5, z: plan.landing.cove.z + 0.5 };
-  let best: Mooring | null = null, bestScore = -Infinity;
-  for (let r = 1; r <= 14 && !best; r += 0.5) {
-    for (let k = 0; k < 32; k++) {
-      const a = (k / 32) * Math.PI * 2;
+  const swings = (x: number, z: number): boolean => {
+    for (let h = 0; h < 360; h += 30) if (!hullFits(solid, x, z, h)) return false;
+    return true;
+  };
+  for (let r = 1; r <= 40; r += 0.5) {
+    let best: Mooring | null = null, bestScore = -Infinity;
+    const n = Math.max(16, Math.round(r * 6));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
       const x = from.x + Math.cos(a) * r, z = from.z + Math.sin(a) * r;
+      if (!swings(x, z)) continue;
       for (let h = 0; h < 360; h += 22.5) {
-        if (!hullFits(solid, x, z, h)) continue;
-        // Bow to the longest open water, so she can sail straight off.
-        const s = clearAhead(solid, x, z, h, 16) - r * 0.3;
-        if (s > bestScore && clearAhead(solid, x, z, h, 16) >= 5) [bestScore, best] = [s, { x, z, heading: h, how: 'berth' }];
+        const s = clearAhead(solid, x, z, h, 20);
+        if (s > bestScore) [bestScore, best] = [s, { x, z, heading: h, how: 'berth' }];
       }
     }
+    if (best) return best;
   }
-  return best ?? { x: from.x, z: from.z, heading: 0, how: 'berth' };
+  return { x: from.x, z: from.z, heading: 0, how: 'berth' };
 }
 
 export function createVoyage(host: VoyageHost): Voyage {
@@ -215,6 +231,90 @@ export function createVoyage(host: VoyageHost): Voyage {
   let relighting: Relighting | null = null;
   let mooring: (Mooring & { from: { x: number; z: number; heading: number }; t: number }) | null = null;
   const told = new Set<string>(rules.finds().seen);
+  let wasRepaired = rules.boat.repaired;
+  let launching: { path: { x: number; z: number }[]; lens: number[]; s: number; wait: number } | null = null;
+  /** Afloat beside where the wreck lay: the nearest place her hull fits. */
+  const floatSpot = (): { x: number; z: number; heading: number } => {
+    const w = host.wreck ?? berth;
+    for (let r = 0.5; r <= 10; r += 0.5) {
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        const x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r;
+        // Bow toward her berth if she can lie so, else any way along the water.
+        const toward = headingOf(berth.x - x, berth.z - z);
+        for (let dh = 0; dh < 360; dh += 15) {
+          const h = (toward + (dh % 2 ? -1 : 1) * Math.ceil(dh / 2) * 2 + 360) % 360;
+          if (hullFits(solid, x, z, h)) return { x, z, heading: h };
+        }
+      }
+    }
+    return { x: berth.x, z: berth.z, heading: berth.heading };
+  };
+  /** Her way out over the water from where she floated to her berth (points, columns' middles). */
+  const launchPath = (from: { x: number; z: number }): { x: number; z: number }[] => {
+    const dl = distanceToLand(mask, size, 4);
+    const a = Math.floor(from.x) + Math.floor(from.z) * size, goal = Math.floor(berth.x) + Math.floor(berth.z) * size;
+    for (const clear of [2, 1]) {
+      const p = seaPath(size, dl, (i) => dl[i]! >= clear || i === a || i === goal, a, (i) => i === goal);
+      if (!p) continue;
+      const pts = [{ x: from.x, z: from.z }];
+      for (let k = 2; k < p.length - 2; k += 2) pts.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
+      pts.push({ x: berth.x, z: berth.z });
+      return pts;
+    }
+    return [{ x: from.x, z: from.z }, { x: berth.x, z: berth.z }];
+  };
+  const launch = (): void => {
+    const f = floatSpot();
+    boat.x = f.x;
+    boat.z = f.z;
+    boat.heading = f.heading;
+    boat.speed = 0;
+    boat.sail = 0;
+    const path = launchPath(f);
+    const lens = [0];
+    for (let k = 1; k < path.length; k++) lens.push(lens[k - 1]! + Math.hypot(path[k]!.x - path[k - 1]!.x, path[k]!.z - path[k - 1]!.z));
+    launching = { path, lens, s: 0, wait: LAUNCH_WAIT };
+  };
+  const stepLaunch = (t: number): void => {
+    const l = launching!;
+    if (l.wait > 0) {
+      l.wait -= t;
+      return;
+    }
+    const len = l.lens[l.lens.length - 1]!;
+    // Eased in and out: slow off the beach, slow coming up to her berth.
+    const pace = LAUNCH_PACE * Math.max(0.25, Math.min(1, (l.s + 0.6) / 3, (len - l.s + 0.4) / 3));
+    l.s = Math.min(len, l.s + pace * t);
+    let k = 1;
+    while (k < l.lens.length - 1 && l.lens[k]! < l.s) k++;
+    const a = l.path[k - 1]!, b = l.path[k]!;
+    const u = Math.max(0, Math.min(1, (l.s - l.lens[k - 1]!) / (l.lens[k]! - l.lens[k - 1]! || 1)));
+    boat.x = a.x + (b.x - a.x) * u;
+    boat.z = a.z + (b.z - a.z) * u;
+    boat.speed = pace;
+    // Her bow along the way (toward a point a little ahead), and round to her berth's heading at the end.
+    const ahead = l.path[Math.min(l.path.length - 1, k + 1)]!;
+    const want = len - l.s < 2 ? berth.heading : headingOf(ahead.x - boat.x, ahead.z - boat.z);
+    const d = ((((want - boat.heading) % 360) + 540) % 360) - 180;
+    boat.heading = (((boat.heading + Math.sign(d) * Math.min(Math.abs(d), 120 * t)) % 360) + 360) % 360;
+    // In a narrow cove she lies along the water's way where her turning bow would touch the bank.
+    if (!hullFits(solid, boat.x, boat.z, boat.heading)) {
+      for (const h of [headingOf(b.x - a.x, b.z - a.z), headingOf(ahead.x - boat.x, ahead.z - boat.z)]) {
+        if (hullFits(solid, boat.x, boat.z, h)) {
+          boat.heading = h;
+          break;
+        }
+      }
+    }
+    if (l.s >= len - 1e-6 && Math.abs(d) < 2) {
+      launching = null;
+      boat.speed = 0;
+      boat.x = berth.x;
+      boat.z = berth.z;
+      emit('moored', berth);
+    }
+  };
 
   const reachedNow = (): Find | null => {
     let best: Find | null = null, bd = FIND_REACH;
@@ -324,12 +424,15 @@ export function createVoyage(host: VoyageHost): Voyage {
     get mooring() {
       return mooring;
     },
+    get launching() {
+      return launching !== null;
+    },
     steer: 0,
     setSail(s) {
       boat.sail = s;
     },
     takeHelm(on) {
-      if (on && !rules.boat.repaired) return;
+      if (on && (!rules.boat.repaired || launching)) return;
       helm = on;
       if (on) {
         mooring = null;
@@ -351,7 +454,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (relighting) return 'busy';
       if (!f || f.kind !== 'beacon') return 'far';
       if (rules.finds().relit.includes(f.id)) return 'done';
-      if (Math.abs(boat.speed) > STILL || mooring) return 'moving';
+      if (Math.abs(boat.speed) > STILL || mooring || launching) return 'moving';
       if (rules.gold < rules.beaconPrice) return 'gold';
       const light = rules.relight(f.id);
       if (!light) return 'gold';
@@ -362,6 +465,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     world(atSea) {
       host.atSea = [...atSea];
       ({ solid, mask } = solidOf(size, host.height, host.atSea));
+      // (A dock built under a launch's way: she is carried on along it; the dock is drawn over her.)
       v.solid = solid;
     },
     on(e, fn) {
@@ -372,7 +476,10 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     step(dt, wind) {
       const t = Math.max(0, Math.min(0.25, dt));
-      if (rules.boat.repaired) {
+      if (rules.boat.repaired && !wasRepaired) launch();
+      wasRepaired = rules.boat.repaired;
+      if (launching) stepLaunch(t);
+      else if (rules.boat.repaired) {
         if (mooring) {
           // Coming in: eased from where she was to where she lies.
           mooring.t = Math.min(1, mooring.t + t / MOOR);

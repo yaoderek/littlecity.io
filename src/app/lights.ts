@@ -109,7 +109,15 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   };
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
-    return fresh(seed, false, null);
+    const boot = fresh(seed, false, null);
+    // Voyage (Stage 2, marked): a throwaway opened at a later chapter for looking at it (`&chapter=3`):
+    // the night passed, blocks and gold enough for the boat and a beacon.
+    const ch = Number(params.get('chapter'));
+    if (ch >= 2) {
+      boot.state.empire = { v: 1, seed, chapter: Math.floor(ch), gold: 2000, blocksIn: 60, houseAt: 0, people: 0 };
+      boot.fresh = false;
+    }
+    return boot;
   }
   const shelf = await open();
   const newSeed = hash(now | 0, 'empire') | 0;
@@ -154,6 +162,10 @@ export interface LightsRun {
   flush(): void;
   /** The tab that wrote last; true once another tab has taken this empire over. */
   readonly takenOver: boolean;
+  /** Voyage (Stage 2): a great light the town did not build (a relit beacon) joins the field; its light spreads. */
+  addGreat(light: Light): void;
+  /** Voyage (Stage 2): something kept in `boot.state` changed (the boat moved): write within SAVE_EVERY. */
+  keep(): void;
 }
 
 /** Lights the empire, gates the player's edits by the light, and keeps it saved. */
@@ -180,12 +192,23 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       faulted = true;
     }
   };
+  // Voyage (Stage 2, marked): the world's finds to the rules (never saved: the world gives them back), and
+  // the beacons relit before, lit again.
+  guarded('finds', () => empire.setFinds(boot.plan.finds));
+  let shapeNow = shape;
+  let current = world;
+  const addGreat = (l: Light): void => {
+    if (great.some((g) => g.id === l.id)) return;
+    great.push(l);
+    lights = lightsOf(current, shapeNow, great);
+    field.setLights(lights);
+  };
+  for (const l of empire.lights()) addGreat(l);
   guarded('first look', () => empire.see(world, shape, null, field));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;
   let lastWrite = now();
   empire.on('changed', () => (changedSince = true));
-  let current = world;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let takenOver = false;
   const tab = String(hash(now() | 0, 'tab', Math.floor(now() * 1000) % 1e9) >>> 0);
@@ -223,6 +246,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     empire,
     update(w, s) {
       current = w;
+      shapeNow = s;
       lights = lightsOf(w, s, great);
       field.setLights(lights);
       guarded('look after an edit', () => empire.see(w, s, dressing, field));
@@ -243,6 +267,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     },
     get takenOver() {
       return takenOver;
+    },
+    addGreat,
+    keep() {
+      changedSince = true;
     },
     get lights() {
       return lights;

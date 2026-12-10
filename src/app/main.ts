@@ -58,6 +58,7 @@ import { layBeach, openingFocus } from '@/life/lights/beach';
 import { NIGHTFALL } from '@/life/lights/landfall.system';
 import { DUSK_PEAK } from '@/render/grade';
 import { shoreRock } from '@/empire/jobs/rocks';
+import { startSea, type Sea } from '@/life/lights/sea/start';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -336,7 +337,31 @@ function syncJobs(): void {
     blockPrice: (n) => run.empire.blockPrice(n),
   };
   jobs = startLightsJobs({ boot: lightsBoot, run, view, parent: ui.el, hud: ui.hud, shape: () => game.shape, empire: () => jobsEmpire, track });
+  // ── Voyage owner (Stage 2, marked): the boat, the helm, the bubbles and the finds' names (src/life/lights/sea) ──
+  const boot = lightsBoot;
+  const hud = ui.hud;
+  const toast = ui.feedback;
+  sea = startSea({
+    view,
+    parent: ui.el,
+    plan: boot.plan,
+    height: boot.terrain.height,
+    material: boot.terrain.material,
+    state: boot.state,
+    empire: run.empire,
+    field: run.field,
+    jobs,
+    wreck: layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck,
+    world: () => game.world,
+    wind: (x, z) => signals.wind(x, z),
+    addLight: (l) => run.addGreat(l),
+    keep: () => run.keep(),
+    tell: (line) => toast.toast(line),
+    hidden: () => hud.hidden === true,
+  });
+  // ── end Voyage owner ──
 }
+let sea: Sea | null = null;
 // ── end Jobs owner ──
 
 // Mischief (design section 13b): what it does reaches the town as ordinary edits, one undo step per act.
@@ -862,6 +887,8 @@ function frame(now: number): void {
   if (lightsRun) followSky(lightsRun.empire);
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
   jobs?.step(dt, real);
+  // Voyage owner (Stage 2, marked): the boat sails on real time (the town's clock may be held).
+  sea?.frame(Math.min(0.1, real));
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
   // once the view has moved on by more than a town's width, they are chosen again (those far off go
   // home through their doors, those near step out of theirs).
@@ -952,6 +979,10 @@ window.__lc = {
   // The running jobs (frame, startFishingAt, debug), for tests.
   get jobs() {
     return jobs;
+  },
+  /** Voyage (Stage 2): the boat, the helm (`sea.takeHelm()`), for tests and pictures. */
+  get sea() {
+    return sea;
   },
   /** [life ms, render ms] for each of the last 240 frames. */
   costs: () => costs.slice(),

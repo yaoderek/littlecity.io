@@ -309,6 +309,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     tMistOld: { value: null as THREE.Texture | null },
     uMistSize: { value: new THREE.Vector2(1, 1) },
     uMistReveal: { value: new THREE.Vector4() },
+    /** Voyage (Stage 2, marked): the boat's pocket in the mist (x, z, radius; 0: none). setMistPocket. */
+    uMistPocket: { value: new THREE.Vector4() },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -1587,6 +1589,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     quality() {
       return { level, levels: levels.map((q) => ({ ...q })) };
+    },
+    setMistPocket(p) {
+      // Voyage (Stage 2, marked): the mist peels back round the player's boat (a view-only pocket; nothing is cleared).
+      if (p) mistUniforms.uMistPocket.value.set(p.x, p.z, p.r, 0);
+      else mistUniforms.uMistPocket.value.set(0, 0, 0, 0);
     },
     setMist(mask) {
       const was = mistTex !== null;
