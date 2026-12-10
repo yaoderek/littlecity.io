@@ -2,7 +2,7 @@
 
 ## Stage 2 (chapter 3, "Into the mist"), branch `lights/2-rules`
 
-**Done** (101 tests in `src/empire/lights/`):
+**Done** (97 tests in `src/empire/lights/`):
 1. `Stage 2: the rules' first cut`: the boat, the finds, the Lighthouse, chapter 3's goal and the chapter into 4.
 2. A lost light (Review Focus 2, `lostlight.test.ts`): a burnt Lighthouse's land sleeps; its homes, people and
    producers leave the counts (no gold, no boats to a dark shore) and come back whole when it is mended, through
