@@ -53,9 +53,12 @@ export type PoseName =
   | 'dig' //    kneeling, bent over, digging with a spade in the right hand
   | 'splash' // paddling: arms out for balance, a foot kicking the water up
   // The raid: running for it, both arms flung up over the head, flapping.
-  | 'panic';
+  | 'panic'
+  // Over a step in the ground (src/life/people/footing.ts): `phase` is the stride phase, as for a walk.
+  | 'leap' //   in the air over a one-level step: knees up, arms forward for the swing
+  | 'climb'; // up or down a ladder, facing it: hand over hand, a knee up to the next rung
 
-export const POSES: readonly PoseName[] = ['stand', 'walk', 'run', 'sit', 'tend', 'look', 'wave', 'chat', 'fish', 'hop', 'hat', 'carry', 'sweep', 'kite', 'cheer', 'cover', 'dust', 'shake', 'hammer', 'juggle', 'mow', 'ready', 'dribble', 'shoot', 'pass', 'swing', 'serve', 'kick', 'dive', 'bowl', 'clap', 'lie', 'lounge', 'read', 'dig', 'splash', 'panic'];
+export const POSES: readonly PoseName[] = ['stand', 'walk', 'run', 'sit', 'tend', 'look', 'wave', 'chat', 'fish', 'hop', 'hat', 'carry', 'sweep', 'kite', 'cheer', 'cover', 'dust', 'shake', 'hammer', 'juggle', 'mow', 'ready', 'dribble', 'shoot', 'pass', 'swing', 'serve', 'kick', 'dive', 'bowl', 'clap', 'lie', 'lounge', 'read', 'dig', 'splash', 'panic', 'leap', 'climb'];
 
 export interface Pose {
   /** Swing forward (+) or back (−) about the hip or shoulder, radians. */
@@ -119,6 +122,26 @@ export function poseOf(name: PoseName, phase: number, seed = 0): Pose {
       p.outL = p.outR = 0.45;
       p.lift = (1 - Math.abs(s)) * PERSON.bob + 0.01;
       p.lean = 0.12;
+      break;
+    }
+    case 'leap':
+      p.legL = 0.75;
+      p.legR = -0.25;
+      p.armL = 1.5;
+      p.armR = 1.7;
+      p.outL = p.outR = 0.35;
+      p.lean = 0.18;
+      break;
+    case 'climb': {
+      // Four held drawings a stride (by height climbed): one hand and the other knee up, then the others.
+      const q = (((Math.floor(phase * 4 + 0.5) % 4) + 4) % 4) / 4;
+      const s = Math.sin(q * Math.PI * 2);
+      p.legL = 0.55 + s * 0.5;
+      p.legR = 0.55 - s * 0.5;
+      p.armL = 2.55 - s * 0.4;
+      p.armR = 2.55 + s * 0.4;
+      p.outL = p.outR = 0.18;
+      p.lean = 0.06;
       break;
     }
     case 'stand': {

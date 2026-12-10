@@ -10,6 +10,7 @@
 import type { NavGraph } from '@/resolve/plan';
 import type { Router, Route } from './route';
 import { buildWalk, nodeCentre, pieceAt } from './walk';
+import type { StepKind } from './footing';
 
 export interface Track {
   /** Samples: position and floor height, every STEP or so along the line. */
@@ -23,19 +24,27 @@ export interface Track {
   loop: boolean;
   /** The graph node of each sample's cell. */
   node: number[];
+  /** Over a step in the ground on the way to each sample (footing.ts): a hop, up or down a ladder, else null. */
+  act: (StepKind | null)[];
 }
 
 const STEP = 0.05;
 const scratch = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
 
-/** True if a route never goes through a building (people may; a column of soldiers or a horse may not). */
-export function outdoors(nav: NavGraph, route: Route): boolean {
-  return route.links.every((l) => nav.links[l]!.via !== 'interior');
+/**
+ * True if a route never goes through a building (people may; a column of soldiers or a horse may not), nor
+ * (unless `climbs`: one walker alone) over a hop or up a ladder.
+ */
+export function outdoors(nav: NavGraph, route: Route, climbs = false): boolean {
+  return route.links.every((l) => {
+    const via = nav.links[l]!.via;
+    return via !== 'interior' && (climbs || (via !== 'hop' && via !== 'ladder'));
+  });
 }
 
 /** The track along routes joined end to end (each starting where the last ended). Null if any is missing. */
 export function trackOf(nav: NavGraph, routes: readonly (Route | null)[], loop: boolean): Track | null {
-  const t: Track = { x: [], y: [], z: [], s: [], length: 0, loop, node: [] };
+  const t: Track = { x: [], y: [], z: [], s: [], length: 0, loop, node: [], act: [] };
   for (const route of routes) {
     if (!route || route.nodes.length === 0) return null;
     const pieces = buildWalk(nav, route, { lane: 0, from: nodeCentre(nav, route.nodes[0]!), to: nodeCentre(nav, route.nodes[route.nodes.length - 1]!) });
@@ -46,7 +55,7 @@ export function trackOf(nav: NavGraph, routes: readonly (Route | null)[], loop: 
         const k = t.x.length;
         if (k > 0) {
           const d = Math.hypot(scratch.x - t.x[k - 1]!, scratch.z - t.z[k - 1]!);
-          if (d < 1e-6) continue;
+          if (d < 1e-6 && Math.abs(scratch.y - t.y[k - 1]!) < 1e-6) continue;
           t.length += d;
         }
         t.x.push(scratch.x);
@@ -54,6 +63,7 @@ export function trackOf(nav: NavGraph, routes: readonly (Route | null)[], loop: 
         t.z.push(scratch.z);
         t.s.push(t.length);
         t.node.push(p.node);
+        t.act.push(i > 0 ? (p.act ?? null) : null);
       }
     }
   }
@@ -122,8 +132,8 @@ export function nearestOnTrack(t: Track, x: number, z: number): number {
   return best;
 }
 
-/** A route that stays out of doors, or null. */
-export function outdoorRoute(nav: NavGraph, router: Router, from: number, to: number): Route | null {
+/** A route that stays out of doors (and off hops and ladders, unless `climbs`), or null. */
+export function outdoorRoute(nav: NavGraph, router: Router, from: number, to: number, climbs = false): Route | null {
   const r = router.find(from, to);
-  return r && outdoors(nav, r) ? r : null;
+  return r && outdoors(nav, r, climbs) ? r : null;
 }

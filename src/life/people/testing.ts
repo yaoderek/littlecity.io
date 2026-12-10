@@ -11,6 +11,10 @@
 //     the storey it climbs);
 //   - when they move, they face the way they move (no moonwalking, no
 //     sliding sideways);
+//   - THE FOOTING (footing.ts, given the ground): where they are is never
+//     below the land under them nor inside a higher column beside them, so
+//     the drawer's clamp never has to move them (over a step they hop or
+//     climb a ladder, up to the top of the step);
 //   - nobody stays held up for long.
 
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
@@ -22,6 +26,7 @@ import { flatTerrain, resolveScenario, TownBuilder, type Scenario } from '@/scen
 import type { Terrain, World } from '@/core/world';
 import { emptyWorld } from '@/world/world';
 import { createCrowd, type Crowd, type CrowdOptions, type Person } from './crowd';
+import { footing, type Foot } from './footing';
 
 
 export interface TestTown {
@@ -81,7 +86,8 @@ export interface Watch {
 }
 
 /** Steps a crowd and checks it. Call `check()` after every crowd.step(). */
-export function watch(crowd: Crowd, opts: { maxStuck?: number } = {}): Watch {
+export function watch(crowd: Crowd, opts: { maxStuck?: number; ground?: ArrayLike<number> } = {}): Watch {
+  const foot: Foot = { x: 0, y: 0, z: 0 };
   const last = new Map<Person, { x: number; z: number; node: number; mode: string; visible: boolean; nav: NavGraph | null; goal: unknown }>();
   const w: Watch = {
     problems: [],
@@ -115,7 +121,9 @@ export function watch(crowd: Crowd, opts: { maxStuck?: number } = {}): Watch {
           // Through a doorway they are up to a quarter of a cell inside the building; otherwise in their cell.
           const slack = piece?.kind === 'door' ? 0.3 : 1e-6;
           if (p.x < cx - slack || p.x > cx + 1 + slack || p.z < cz - slack || p.z > cz + 1 + slack) say(p, `outside the cell of its node (${cx}, ${cy}, ${cz})`);
-          const lo = cy * CELL_H - 0.52, hi = (cy + 1) * CELL_H + 0.05;
+          // Over a step (a hop, a ladder) the height goes on up to the top of the step.
+          const r = piece?.act || piece?.ramp?.h0 === piece?.ramp?.h1 ? (piece?.ramp ?? null) : null;
+          const lo = cy * CELL_H - 0.52, hi = Math.max((cy + 1) * CELL_H + 0.05, r ? Math.max(r.h0, r.h1) + 0.25 : 0);
           if (p.y < lo || p.y > hi) say(p, `at height ${p.y.toFixed(2)}, not on the floor of level ${cy}`);
           if (before && before.nav === nav && before.node !== p.node && before.node >= 0 && before.mode !== 'hop' && before.mode !== 'thrown' && before.mode !== 'home' && before.mode !== 'visit') {
             // A change of node is a link of the graph.
@@ -141,6 +149,9 @@ export function watch(crowd: Crowd, opts: { maxStuck?: number } = {}): Watch {
             }
           }
         }
+        if (p.visible && opts.ground && p.mode !== 'thrown' && footing(opts.ground, p.x, p.y, p.z, foot)) {
+          say(p, `in the ground: drawn at (${foot.x.toFixed(2)}, ${foot.y.toFixed(2)}, ${foot.z.toFixed(2)}) instead`);
+        }
         last.set(p, { x: p.x, z: p.z, node: p.node, mode: p.mode, visible: p.visible, nav, goal: p.goal });
       }
       if (out > w.mostOut) w.mostOut = out;
@@ -154,7 +165,7 @@ export function run(town: TestTown, seconds: number, opts: CrowdOptions & { part
   const c = clock(town.world.seed, opts.part ?? 'day');
   const crowd = createCrowd(opts);
   crowd.sync(town.shape, town.dressing, c.time);
-  const w = watch(crowd, opts);
+  const w = watch(crowd, { ...opts, ground: town.terrain.height });
   w.check();
   const steps = Math.round(seconds * 30);
   for (let i = 0; i < steps; i++) {

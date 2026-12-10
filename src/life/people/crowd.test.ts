@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { E, key, keyX, keyY, keyZ, N } from '@/core/grid';
 import { usableDoors } from '@/resolve/nav';
 import { flatTerrain, TerrainBuilder, TownBuilder } from '@/scenario';
-import { PEOPLE } from '@/style/people';
+import { NAV, PEOPLE } from '@/style/people';
 import { emptyWorld } from '@/world/world';
 import bench from '../../../scenarios/bench/bench-2000.scenario';
 import peopleTown from '../../../scenarios/people/people-town.scenario';
@@ -291,13 +291,13 @@ describe('routes people take', () => {
   test('a town with no route out: the household stays within two cells of its door (L32)', () => {
     const t = new TerrainBuilder(7);
     t.flat(1);
-    t.rect(20, 20, 24, 24, 3); // a mesa with no way down
+    t.rect(20, 20, 24, 24, 3 + NAV.ladderMax); // a mesa too high for any ladder: no way down
     const b = new TownBuilder(emptyWorld(7), t.build());
     b.house(22, 22, { floors: 2 });
     b.plaza(8, 8, 12, 12);
     b.house(9, 13, { floors: 2 });
     const town = resolved(b.world, b.terrain);
-    const mesa = town.shape.structureAt.get(key(22, 3, 22))!;
+    const mesa = town.shape.structureAt.get(key(22, 3 + NAV.ladderMax, 22))!;
     const door = usableDoors(town.nav, mesa)[0]!;
     expect(town.dressing.sockets.filter((s) => s.type === 'haunt-stoop' && s.structure === mesa).length).toBeGreaterThan(1);
     const { crowd, watch: w } = run(town, 300);
