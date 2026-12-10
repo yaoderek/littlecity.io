@@ -5,7 +5,7 @@
 // land, Auto blocks the player placed, and the dressing's props and actors on clear land. The almanac's
 // `holds` decides, on contents read that way (src/guide/proof.ts's `contentsOf`, narrowed).
 
-import { below, keyX, keyZ, type CellKey } from '@/core/grid';
+import { below, keyX, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import { guideScenario, type GuideEntry } from '@/guide/entries';
 import { holds, type TownContents } from '@/guide/proof';
@@ -26,7 +26,16 @@ const recipes = new Map<string, Recipe>();
 export function recipeOf(entry: GuideEntry): Recipe {
   let r = recipes.get(entry.id);
   if (r) return r;
-  const world = buildScenario(guideScenario(entry)).world;
+  // The almanac's scenarios are made on the plain game's map: built in the page while the Empire's bigger
+  // world is open, the map is set back to it for the moment (every size-reading function follows it).
+  const was = SIZE_X;
+  let world;
+  try {
+    setMapSize(MAP_DEFAULT);
+    world = buildScenario(guideScenario(entry)).world;
+  } finally {
+    setMapSize(was);
+  }
   let blocks = 0;
   let squares = world.edges.size;
   const specials = new Set<SpecialPiece>();

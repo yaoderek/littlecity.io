@@ -20,7 +20,7 @@ import { allRules } from '@/resolve/engine/discover';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { generateTerrain, initialWorld } from '@/terrain/terrain';
-import { emptyWorld } from '@/world/world';
+import { emptyWorld, withoutBuildGate } from '@/world/world';
 import { TerrainBuilder, TownBuilder } from './builder';
 import { createCheck, type Check } from './check';
 
@@ -126,6 +126,11 @@ export function flatTerrain(seed: number): Terrain {
 
 /** Runs a scenario's build() and returns its terrain, world and cameras. Pure. */
 export function buildScenario(s: Scenario): BuiltScenario {
+  // A scenario is never the world being played: the Empire's light (setBuildGate) does not judge it (the
+  // almanac's recipes are built in the page while an empire is open).
+  return withoutBuildGate(() => buildNow(s));
+}
+function buildNow(s: Scenario): BuiltScenario {
   let terrain: Terrain;
   const gen = s.terrain === 'generated' && s.terrainGen === 2 ? 2 : 1;
   if (s.terrain === 'generated') terrain = generateTerrain(s.seed, gen);

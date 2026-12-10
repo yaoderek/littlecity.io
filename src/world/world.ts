@@ -222,6 +222,20 @@ export function canApply(w: World, t: Terrain, e: Edit): EditResult {
   }
 }
 
+/**
+ * Runs `fn` with the game's own rules alone, without the Empire's light (setBuildGate): for worlds that are
+ * not the one being played, such as a scenario built in the page (the almanac's recipes the Empire prices).
+ */
+export function withoutBuildGate<T>(fn: () => T): T {
+  const was = buildGate;
+  buildGate = null;
+  try {
+    return fn();
+  } finally {
+    buildGate = was;
+  }
+}
+
 function verdict(w: World, t: Terrain, e: Edit): EditResult {
   if (!e || typeof e !== 'object') return no('that edit could not be read');
   if (gate && touchesLocked(e)) return no(LOCKED_LAND);
