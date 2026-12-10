@@ -386,3 +386,56 @@ Where they meet:
   so. Three states, drawn so each is unmistakable: yours (full colour, the sharp build border), explored (a
   thin veil: sea and land in their own colours, paler; not buildable), unexplored (the full mist).
 - *Bubbles* are half their Round A size (a plain one about 36 px at the landing's zoom).
+
+# Stage 5a — Chapter 6, first half: Across the water, and the Red Sails
+
+Trunk `lights/main`. Owners: branch `lights/5-<owner>`, worktree `wt-lights-5-<owner>`. The Rules owner starts
+first. Design sections 10, 11 and 12 stand; this half builds bridges, an ally, soldiers and warships, and the
+first of the three nations end to end. Gate 5a: the player is attacked by the Red Sails, beats them off, sails
+a small fleet to their fort, wins a sea fight at the flagship's helm, lands, and relights the fort's beacon:
+their part of the world clears. Every owner leaves prepared scenes.
+
+Derek's standing notes bind this stage: fights are hands-on and at the helm the mouse looks and clicks act
+(a click on the water fires the guns that bear: the seam `onHelmClick`); the worst an enemy does is burn the
+town, nothing rebuilds by itself, Mend costs blocks or gold; a nation attacks only while the game is being
+played; powers are bought with gold; steady income is silent; everything small, cosy and in the game's own
+hand, even war (no gore: struck ships founder and their crews swim; beaten soldiers run or sit down).
+
+| Owner | Owns |
+|---|---|
+| Rules | `src/empire/lights/**`: bridges' price; an ally town; the barracks and squads; warships and their guns; the Red Sails (notice, assaults, the fort's strength, what winning and losing do); chapter 6's goal |
+| Nations | `src/world/big/**` (the Red Sails' broken coast, palisade forts and harbour in the generator), new `src/life/lights/nations/**` (their look, their ships and crews, their fort alive) |
+| Battle | new `src/life/lights/battle/**`, `src/empire/jobs/flagship.ts`: the fleet sailing with the flagship, the sea fight, the landing and the fight to the fort, the player's squads ashore |
+| Interface | `src/ui/lights/**`: the barracks' menu, "Send the fleet" on a fort's card, ships' orders on the map, the fight's few signs, the result |
+
+Where they meet:
+
+- **Bridges** (Rules): Path, Plaza or Arch laid over water inside the player's light makes a bridge, free up
+  to six squares in a span and gold beyond; a bridge carries the player's light's reach across as land does,
+  so the near islands can be built on. People, carriers and raiders walk it.
+- **An ally** (Rules; Towns' seam): a survivor town at standing 80 can be asked to join (its card: "Ask them
+  to join", once a route has run for ten minutes of play): its light becomes the player's (the `Light.town`
+  flag dropped), its buildings count as the player's, its people as a home town.
+- **Barracks and squads** (Rules; Pieces' recipe pattern for the building: a long House beside a fenced
+  yard, Empire only): `barracks()` and its menu; `train(barracks)` pays gold and takes eight people of that
+  town for a squad after two minutes of clock time; squads drill in the yard, defend their town in a raid
+  by themselves, and board ships (a cog carries one, a galleon three).
+- **Warships** (Rules): a cog carries one gun, a galleon six a side; `fleet()` the ships told to sail "with
+  the flagship"; `flagship` the one the player steers (any ship; the settlers' boat cannot fight).
+- **The Red Sails** (Rules; Nations): they notice the player when the player's light or an explored swath
+  comes within 40 columns of their waters; from then, while the game is being played and at most once in
+  twenty minutes, an assault sets out: 3–5 longships, sized so the town's own guns and squads save about half
+  and the player's hands the rest; their sails show on the map from the moment they leave. `assaultOver`
+  takes the loss once. Their fort has a strength in ships and a garrison; a beaten assault weakens it for
+  thirty minutes.
+- **Going to them** (Battle; Interface): the fort's card on the map: "Send the fleet": the ships with the
+  flagship gather off the player's pier and sail; the player takes the flagship's helm (WASD; drag looks; a
+  click fires the broadside that bears on the point clicked, with a short reload; E boards a ship alongside
+  that has struck). Their ships come out; the rest of the player's fleet fights beside the flagship by
+  itself. Ships are sunk, set afire or strike. Then the landing: boats put the squads ashore, they fight to
+  the fort under their banner (the player may fire the flagship's guns at the palisade from the water, or
+  use powers); at the fort's beacon, "Relight": the Red Sails' whole part of the world clears as a great
+  light of reach 60, their attacks stop for good, the fort and harbour are the player's, captive towns are
+  freed (friendly at once). Losing: the survivors sail home; lost ships and squads are gone; nothing else.
+- **Chapter 6's goal** (this half): a bridge built, a squad trained, the Red Sails beaten (three parts; the
+  other two nations are Stage 5b).
