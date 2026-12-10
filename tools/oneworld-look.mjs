@@ -137,6 +137,40 @@ try {
   console.log(`  the ghost (game.preview while hovering): median ${med(ghost).toFixed(1)} ms, worst ${max(ghost).toFixed(1)} ms over ${ghost.length}`);
   console.log(`  the longest frame in 0.8 s after it: median ${med(editRes.after).toFixed(1)} ms, worst ${max(editRes.after).toFixed(1)} ms`);
 
+  // --profile: where one edit's time goes, the edit and the 0.8 s after it (self time by function).
+  if (flags.profile) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+    await cdp.send('Profiler.start');
+    await page.evaluate(async () => {
+      const lc = window.__lc, g = lc.game, t = lc.terrain(), size = Math.round(Math.sqrt(t.height.length));
+      const key = (x, y, z) => (x & 63) | ((z & 63) << 6) | (y << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);
+      for (let i = 0, n = 0; i < t.height.length && n < 3; i += 11) {
+        if (t.height[i] < 1 || t.material[i] !== 2) continue;
+        const e = { type: 'placeBlock', cell: key(i % size, t.height[i], Math.floor(i / size)), kind: 'house', color: 'auto', from: null };
+        if (!g.edit(e).ok) continue;
+        n++;
+        await new Promise((r) => setTimeout(r, 800));
+      }
+    });
+    const { profile } = await cdp.send('Profiler.stop');
+    const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+    const self = new Map();
+    let total = 0;
+    for (let i = 0; i < profile.samples.length; i++) {
+      const n = byId.get(profile.samples[i]);
+      const cf = n.callFrame;
+      if (cf.functionName === '(idle)' || cf.functionName === '(program)') continue;
+      const k = `${cf.functionName || '(anon)'} ${(cf.url.split('/src/')[1] ?? cf.url.split('/').pop()).split('?')[0]}:${cf.lineNumber + 1}`;
+      const dt = profile.timeDeltas[i] ?? 0;
+      self.set(k, (self.get(k) ?? 0) + dt);
+      total += dt;
+    }
+    console.log(`  profile of three edits and 0.8 s after each (busy ${(total / 3000).toFixed(0)} ms an edit), self time:`);
+    for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 22)) console.log(`    ${((v / total) * 100).toFixed(1).padStart(5)}%  ${k}`);
+  }
+
   // Frame times at four zooms: a doorway, the town, a landmass, the whole world.
   for (const [name, zoom] of [
     ['doorway', 6],
