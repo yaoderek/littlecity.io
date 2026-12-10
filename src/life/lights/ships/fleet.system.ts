@@ -178,15 +178,23 @@ function yardGeo(st: State, yardKey: string): YardGeo | null {
   return y?.geo ?? null;
 }
 
-/** Where a ship lies off her yard: beyond the slip's end, to one side of the launching lane, bow to the sea. */
-export function yardMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, taken: readonly number[]): { pose: Pose; slot: number } | null {
+/**
+ * Where a ship lies off her yard: alongside its side decks (never in the launching lane past the slip's end), bow
+ * to the shore, in the light (never out in the mist); further out, a second beside the first. Else beyond the end,
+ * to one side of the lane.
+ */
+export function yardMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, taken: readonly number[], lit: (x: number, z: number) => boolean = () => true): { pose: Pose; slot: number } | null {
   const { half, beam } = lengthOf(kind);
-  const u = g.n + 1.4 + half;
-  for (const slot of [1, -1, 2, -2, 3, -3]) {
+  const along = Math.max(half + 0.2, Math.min(g.n - 0.3, g.n * 0.55 + half * 0.4));
+  const tries: [number, number, number][] = [];
+  for (const k of [1, 2, 3]) for (const side of [1, -1]) tries.push([side * k, side * (1.5 + 0.35 + beam + (k - 1) * (2 * beam + 0.7)), along]);
+  for (const k of [1, 2]) for (const side of [1, -1]) tries.push([side * (k + 3), side * k * (2 * beam + 2.4), g.n + 1.4 + half]);
+  for (const [slot, across, u] of tries) {
     if (taken.includes(slot)) continue;
-    const p = onSlip(g, slot * (2 * beam + 2.4), u);
-    const pose = { x: p.x, z: p.z, yaw: g.yaw };
-    if (clearAt(shape, pose, kind)) return { pose, slot };
+    const p = onSlip(g, across, u);
+    // Alongside: bow to the shore, as she came in off the ways; past the end: bow to the sea.
+    const pose = { x: p.x, z: p.z, yaw: Math.abs(slot) <= 3 ? g.yaw + Math.PI : g.yaw };
+    if (clearAt(shape, pose, kind) && lit(p.x, p.z)) return { pose, slot };
   }
   return null;
 }
@@ -267,7 +275,7 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay'): 
     const g = yardGeo(st, yardKey);
     if (g) {
       const taken = [...st.ships.values()].filter((o) => o !== d && o.at === 'yard' && o.moor && !o.ply).map((o) => o.slot);
-      const m = yardMooring(shape, g, d.kind, taken);
+      const m = yardMooring(shape, g, d.kind, taken, show.lit);
       if (m) {
         d.moor = m.pose;
         d.slot = m.slot;

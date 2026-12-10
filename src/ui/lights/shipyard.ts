@@ -34,6 +34,8 @@ export interface ShipyardSource {
   yardTop(key: string): { x: number; y: number; z: number } | null;
   /** A ship's masthead where she is drawn, or null. */
   shipTop(id: number): { x: number; y: number; z: number } | null;
+  /** How many cells long the yard's slip is as it is drawn, or null (the rules' `slip` then). */
+  slip?(key: string): number | null;
   /** The world's survivor towns (their names). */
   towns: readonly { id: string; name: string }[];
   /** Take a skiff's helm. Absent: her card does not offer it. */
@@ -147,6 +149,8 @@ export function createShipyardUi(o: {
   };
   const yardOf = (k: string): Yard | null => o.empire().yards().find((y) => y.key === k) ?? null;
   const shipOf = (id: number): Ship | null => o.empire().ships().find((s) => s.id === id) ?? null;
+  /** The slip as the yard is drawn (its ways' cells), else the rules' count. */
+  const slipOf = (y: Yard): number => o.source.slip?.(y.key) ?? y.slip;
   const townName = (id: string): string => o.source.towns.find((x) => x.id === id)?.name ?? id;
 
   // ── the shipyard's card ──────────────────────────────────────────────
@@ -154,13 +158,15 @@ export function createShipyardUi(o: {
     const { need, fits } = offer;
     const price = el('span', { class: 'lc-ship-price', attrs: { 'data-ui': `price-${offer.kind}` }, text: t('{gold} gold · {n} min', { gold: offer.price.toLocaleString(), n: offer.minutes }) });
     const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(offer.kind) }), el('span', { class: 'lc-ship-name', text: shipName(offer.kind) }), price]);
-    const words = el('div', { class: 'lc-deal-words' }, [head, el('p', { class: 'lc-deal-line', text: shipFor(offer.kind) })]);
-    if (!fits) words.append(el('p', { class: 'lc-deal-done lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: t('Needs a slip of {n}', { n: need }) }));
+    // What she is for, and her one button beside it (or why the slip cannot take her).
+    const foot = el('p', { class: 'lc-ship-foot' }, [el('span', { class: 'lc-deal-line', text: shipFor(offer.kind) })]);
+    if (!fits) foot.append(el('span', { class: 'lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: t('Needs a slip of {n}', { n: need }) }));
     else {
-      const b = el('button', { class: 'lc-text-btn lc-deal-btn', text: t('Build'), attrs: { type: 'button', 'data-ui': `build-${offer.kind}`, ...(offer.short ? { 'aria-disabled': 'true' } : {}) } });
+      const b = el('button', { class: 'lc-text-btn lc-ship-build', text: t('Build'), attrs: { type: 'button', 'data-ui': `build-${offer.kind}`, ...(offer.short ? { 'aria-disabled': 'true' } : {}) } });
       b.addEventListener('click', (ev) => build(y.key, offer.kind, offer.price, price, ev));
-      words.append(b);
+      foot.append(b);
     }
+    const words = el('div', { class: 'lc-deal-words' }, [head, foot]);
     return el('div', { class: `lc-deal lc-ship-offer${fits ? '' : ' lc-ship-too-big'}`, attrs: { 'data-offer': offer.kind } }, [words]);
   };
   const build = (yardKey: string, kind: ShipKind, gold: number, price: HTMLElement, ev: MouseEvent): void => {
@@ -183,7 +189,7 @@ export function createShipyardUi(o: {
     if (!y) return void api.close();
     const e = o.empire();
     const on = y.building !== null ? shipOf(y.building) : null;
-    const st = `y|${k}|${y.slip}|${on ? `${on.id}:${on.kind}` : '-'}|${y.offers.map((x) => `${x.kind}${x.price}${e.gold >= x.price}`).join(',')}`;
+    const st = `y|${k}|${slipOf(y)}|${on ? `${on.id}:${on.kind}` : '-'}|${y.offers.map((x) => `${x.kind}${x.price}${e.gold >= x.price}`).join(',')}`;
     if (st === key) return;
     key = st;
     card.dataset.yard = k;
@@ -197,7 +203,7 @@ export function createShipyardUi(o: {
       return;
     }
     bar = null;
-    body.replaceChildren(...offersOf(y, e.gold).map((x) => offerRow(y, x)));
+    body.replaceChildren(...offersOf({ slip: slipOf(y), offers: y.offers }, e.gold).map((x) => offerRow(y, x)));
   };
   /** The ship on the slip: the bar's width, eased between whole steps. */
   const drain = (progress: number): void => {

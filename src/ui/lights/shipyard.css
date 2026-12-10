@@ -12,8 +12,12 @@
 .lc-ship-too-big .lc-ship-name,
 .lc-ship-too-big .lc-ship-price,
 .lc-ship-too-big .lc-deal-line { opacity: 0.45; }
-.lc-ship-why { font-weight: 600; font-style: italic; opacity: 0.8; }
-.lc-ship-why::before { content: none; }
+.lc-ship-why { font-size: 12px; font-weight: 600; font-style: italic; opacity: 0.8; white-space: nowrap; }
+/* Her line and her button on one row: a row is two lines, so three ships fit the card without scrolling. */
+.lc-lights-card-body .lc-ship-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.lc-ship-foot .lc-deal-line { padding-left: 37px; }
+.lc-ship-build { flex: none; min-width: 62px; padding-top: 3px; padding-bottom: 3px; }
+.lc-ship-build[aria-disabled='true'] { opacity: 0.55; }
 /* The ship on the slip: her bar (the trader's draining mark, filling). */
 .lc-ship-bar { margin-top: 4px; }
 .lc-ship-bar > i { width: 0; transition: width 1.2s linear; }

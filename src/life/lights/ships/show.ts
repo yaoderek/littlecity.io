@@ -27,6 +27,8 @@ export interface ShipsShow {
   way(from: number, to: number): number[] | null;
   /** The map's size in columns. */
   size: number;
+  /** In the player's light (a ship lies where she is seen, never out in the mist). */
+  lit(x: number, z: number): boolean;
   /** A skiff the player has taken the helm of (or left lying where the helm left her): where she is, or null. */
   helmed(ship: number): HelmBoat | null;
   /** The player's ships lying idle where the shell last saved them ('yard' off its yard, 'quay' at the quay). */

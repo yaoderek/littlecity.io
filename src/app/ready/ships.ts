@@ -82,7 +82,10 @@ export function buildYard(st: Stage, n = 6): YardSite | null {
             const hx = x - dx * b + ax * k, hz = z - dz * b + az * k;
             if (H(hx, hz) !== level || taken(hx, hz)) ok = false;
           }
-        if (ok) sites.push({ x, z, dx, dz, n, d: Math.hypot(x - f.x, z - f.z), level });
+        // Rather where the water past the slip's end is in the light too (she is launched into it and lies by it).
+        let lit = 0;
+        for (let i = n; ok && i < n + 6; i++) if (H(x + dx * i, z + dz * i) === 0 && st.field.clear(x + dx * i, z + dz * i)) lit++;
+        if (ok) sites.push({ x, z, dx, dz, n, d: Math.hypot(x - f.x, z - f.z) - lit * 4, level });
       }
   sites.sort((a, b) => a.d - b.d);
   setBuildGate((edit) => mayBuild(st.field, edit));

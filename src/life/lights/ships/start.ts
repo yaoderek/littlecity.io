@@ -70,6 +70,8 @@ export interface Ships {
   helm(id: number): boolean;
   /** Over a yard's slip (its card stands beside it), or null. */
   yardTop(key: string): { x: number; y: number; z: number } | null;
+  /** How many cells long a yard's slip is drawn, or null. */
+  slip(key: string): number | null;
   /** A ship's masthead, or null. */
   shipTop(id: number): { x: number; y: number; z: number } | null;
   /** The map's marks layer (tests). */
@@ -157,6 +159,7 @@ export function startShips(host: ShipsHost): Ships {
     quay,
     way: (from, to) => traderWay(host.height, size, seaBlocks(), from, to),
     size,
+    lit: (x, z) => host.landClear(Math.floor(x), Math.floor(z)),
     helmed: (id) => (skiff && skiff.id === id ? skiff.voyage.boat : null),
     lying: kept.lying,
     keep: () => host.keep(),
@@ -289,6 +292,7 @@ export function startShips(host: ShipsHost): Ships {
     },
     yardTop,
     shipTop,
+    slip: (key) => yardGeo(key)?.n ?? null,
     dispose() {
       offTaps();
       offJob();

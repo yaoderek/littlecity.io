@@ -412,7 +412,7 @@ function syncJobs(): void {
   shipyardUi = lightsUi
     ? createShipyardUi({
         empire: () => run.empire,
-        source: { yardTop: (k) => ships?.yardTop(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false },
+        source: { yardTop: (k) => ships?.yardTop(k) ?? null, slip: (k) => ships?.slip(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false },
         worldToScreen: (p) => view.worldToScreen(p),
         say: (line, x, y) => toast.refuse(line, x, y),
         short: () => lightsUi.count.bump(false),
