@@ -908,5 +908,21 @@
   "River town": "Nehir kasabası",
   "Farming village": "Çiftçi köyü",
   "Hill town": "Tepe kasabası",
-  "Garden town": "Bahçe kasabası"
+  "Garden town": "Bahçe kasabası",
+  "Keep the fire in till morning": "Sabaha kadar ateşi söndürme",
+  "{n} more people, get a stall earning and raise the flag": {
+    "other": "{n} kişi daha, bir tezgâhı kazandır ve bayrağı göndere çek"
+  },
+  "{n} more people, and get a stall earning": {
+    "other": "{n} kişi daha, bir de bir tezgâhı kazandır"
+  },
+  "{n} more people, and raise the flag": {
+    "other": "{n} kişi daha, bir de bayrağı göndere çek"
+  },
+  "{n} more people to settle": {
+    "other": "{n} kişi daha yerleştir"
+  },
+  "Get a stall earning and raise the flag": "Bir tezgâhı kazandır ve bayrağı göndere çek",
+  "Get a stall earning": "Bir tezgâhı kazandır",
+  "Raise the flag": "Bayrağı göndere çek"
 }

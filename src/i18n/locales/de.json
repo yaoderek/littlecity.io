@@ -908,5 +908,25 @@
   "River town": "Flussstadt",
   "Farming village": "Bauerndorf",
   "Hill town": "Bergstadt",
-  "Garden town": "Gartenstadt"
+  "Garden town": "Gartenstadt",
+  "Keep the fire in till morning": "Halte das Feuer bis zum Morgen am Brennen",
+  "{n} more people, get a stall earning and raise the flag": {
+    "one": "Noch {n} Person, bring einen Stand zum Verdienen und hiss die Flagge",
+    "other": "Noch {n} Leute, bring einen Stand zum Verdienen und hiss die Flagge"
+  },
+  "{n} more people, and get a stall earning": {
+    "one": "Noch {n} Person, und bring einen Stand zum Verdienen",
+    "other": "Noch {n} Leute, und bring einen Stand zum Verdienen"
+  },
+  "{n} more people, and raise the flag": {
+    "one": "Noch {n} Person, und hiss die Flagge",
+    "other": "Noch {n} Leute, und hiss die Flagge"
+  },
+  "{n} more people to settle": {
+    "one": "Noch {n} Person anzusiedeln",
+    "other": "Noch {n} Leute anzusiedeln"
+  },
+  "Get a stall earning and raise the flag": "Bring einen Stand zum Verdienen und hiss die Flagge",
+  "Get a stall earning": "Bring einen Stand zum Verdienen",
+  "Raise the flag": "Hiss die Flagge"
 }

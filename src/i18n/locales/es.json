@@ -908,5 +908,25 @@
   "River town": "Pueblo de río",
   "Farming village": "Aldea de granjas",
   "Hill town": "Pueblo de colina",
-  "Garden town": "Pueblo de jardines"
+  "Garden town": "Pueblo de jardines",
+  "Keep the fire in till morning": "Mantén el fuego encendido hasta el amanecer",
+  "{n} more people, get a stall earning and raise the flag": {
+    "one": "{n} persona más, haz que un puesto dé dinero e iza la Bandera",
+    "other": "{n} personas más, haz que un puesto dé dinero e iza la Bandera"
+  },
+  "{n} more people, and get a stall earning": {
+    "one": "{n} persona más, y haz que un puesto dé dinero",
+    "other": "{n} personas más, y haz que un puesto dé dinero"
+  },
+  "{n} more people, and raise the flag": {
+    "one": "{n} persona más, e iza la Bandera",
+    "other": "{n} personas más, e iza la Bandera"
+  },
+  "{n} more people to settle": {
+    "one": "Falta asentar a {n} persona",
+    "other": "Faltan {n} personas por asentar"
+  },
+  "Get a stall earning and raise the flag": "Haz que un puesto dé dinero e iza la Bandera",
+  "Get a stall earning": "Haz que un puesto dé dinero",
+  "Raise the flag": "Iza la Bandera"
 }

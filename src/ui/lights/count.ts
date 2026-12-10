@@ -5,12 +5,14 @@
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
-// on it opens The town asks. Gold ticks up softly as it arrives (about half a second, however much).
+// on it opens The town asks. From chapter 2 the goal line peeks out under the count for a few seconds when
+// the goal moves on (`peek`), and never stays. Its words are never stale (./words.ts goalWords). Gold ticks
+// up softly as it arrives (about half a second, however much).
 
-import { say, t } from '@/i18n';
+import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
-import { faceOf, goldText, rateText } from './words';
+import { faceOf, goalWords, goldText, rateText } from './words';
 import './lights.css';
 
 /** A coin, drawn in ink like the tray's icons. */
@@ -45,6 +47,10 @@ export interface Count {
   show(): void;
   /** The gold bumps (gold arrived) or shakes (not enough). */
   bump(gain: boolean): void;
+  /** The goal line peeks out under the count for `ms` (from chapter 2; in chapter 1 it is always there). */
+  peek(ms: number): void;
+  /** On the flat map: the goal line and the passing line are put away (the count itself stays). */
+  mapped(on: boolean): void;
   /** One passing line under the count; `stay`: until the next line or `line(null)`. */
   line(text: string | null, stay?: boolean): void;
   /** What is on it (tests, the console). */
@@ -79,6 +85,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let last = performance.now();
   let lineTimer = 0;
   let faceWas = '';
+  let peekUntil = 0;
+  let onMap = false;
   const set = (node: HTMLElement, text: string): void => {
     if (node.textContent !== text) node.textContent = text;
   };
@@ -92,12 +100,14 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     show() {
       const e = empire();
       // Chapter 1: the goal in one line, in the count's place.
+      const now = performance.now();
       const opening = e.chapter <= 1;
       numbers.hidden = opening;
-      goal.hidden = !opening;
-      if (opening) set(goal, say(e.goal.line));
+      const showGoal = !onMap && (opening || now < peekUntil);
+      goal.hidden = !showGoal;
+      goal.classList.toggle('lc-lights-peek', !opening);
+      if (showGoal) set(goal, goalWords(e));
       // A gain ticks up softly; a spend shows at once.
-      const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (e.gold <= shown) shown = e.gold;
@@ -111,6 +121,13 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
         faceWas = f;
         happyGlyph.innerHTML = face(f);
       }
+    },
+    peek(ms) {
+      peekUntil = performance.now() + ms;
+    },
+    mapped(on) {
+      onMap = on;
+      root.classList.toggle('lc-lights-mapped', on);
     },
     bump(gain) {
       gold.classList.remove('lc-bump', 'lc-shake');

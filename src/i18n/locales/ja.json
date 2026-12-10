@@ -898,5 +898,21 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町"
+  "Garden town": "庭の町",
+  "Keep the fire in till morning": "朝まで火を絶やさないで",
+  "{n} more people, get a stall earning and raise the flag": {
+    "other": "あと{n}人、屋台で稼ぎ、旗を揚げよう"
+  },
+  "{n} more people, and get a stall earning": {
+    "other": "あと{n}人、そして屋台で稼ごう"
+  },
+  "{n} more people, and raise the flag": {
+    "other": "あと{n}人、そして旗を揚げよう"
+  },
+  "{n} more people to settle": {
+    "other": "あと{n}人を住まわせよう"
+  },
+  "Get a stall earning and raise the flag": "屋台で稼ぎ、旗を揚げよう",
+  "Get a stall earning": "屋台で稼ごう",
+  "Raise the flag": "旗を揚げよう"
 }

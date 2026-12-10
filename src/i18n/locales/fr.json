@@ -908,5 +908,25 @@
   "River town": "Ville fluviale",
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
-  "Garden town": "Ville-jardin"
+  "Garden town": "Ville-jardin",
+  "Keep the fire in till morning": "Garde le feu allumé jusqu'au matin",
+  "{n} more people, get a stall earning and raise the flag": {
+    "one": "Encore {n} personne, fais rapporter un étal et hisse le Drapeau",
+    "other": "Encore {n} personnes, fais rapporter un étal et hisse le Drapeau"
+  },
+  "{n} more people, and get a stall earning": {
+    "one": "Encore {n} personne, et fais rapporter un étal",
+    "other": "Encore {n} personnes, et fais rapporter un étal"
+  },
+  "{n} more people, and raise the flag": {
+    "one": "Encore {n} personne, et hisse le Drapeau",
+    "other": "Encore {n} personnes, et hisse le Drapeau"
+  },
+  "{n} more people to settle": {
+    "one": "Encore {n} personne à installer",
+    "other": "Encore {n} personnes à installer"
+  },
+  "Get a stall earning and raise the flag": "Fais rapporter un étal et hisse le Drapeau",
+  "Get a stall earning": "Fais rapporter un étal",
+  "Raise the flag": "Hisse le Drapeau"
 }
