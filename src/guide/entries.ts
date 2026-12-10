@@ -1928,6 +1928,24 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     },
     view: FRONT,
   },
+  // Empire's barracks, Stage 5a (src/rules/roles/barracks.lib.ts): without the Flag the same blocks are a cottage.
+  {
+    id: 'barracks',
+    group: 'empire',
+    name: 'Barracks',
+    how: 'Build a House one square wide and three or more long, and fence a yard of bare ground along its whole length, two squares deep, on an island with your Flag. Your squads are trained there, and drill in its yard.',
+    proof: { role: 'barracks' },
+    seed: 7306,
+    build(b) {
+      b.house(17, 16, { floors: 1, w: 4, d: 1, color: 5 });
+      b.path(15, 15, 22, 15);
+      for (let x = 17; x <= 20; x++) b.fenceEdge(x, 18, 'S');
+      for (const z of [17, 18]) b.fenceEdge(17, z, 'W').fenceEdge(20, z, 'E');
+      b.put('flag', 22, 17, { color: 5 });
+    },
+    view: FRONT,
+    frame: [16, 14, 22, 19, 3],
+  },
 ];
 
 /**

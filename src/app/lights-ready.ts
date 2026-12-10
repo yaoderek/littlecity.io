@@ -38,10 +38,11 @@ import { worksScene, WORKS_SCENE } from './ready/pieces';
 import { chainsScene, CHAINS_SCENE } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
+import { BARRACKS_SCENE, barracksScene, BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge, the barracks
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | ShipSceneId | NationSceneId;
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -66,6 +67,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
   ...NATION_SCENES, // Nations (Stage 5a): ./ready/nations.ts
+  BRIDGE_SCENE, BARRACKS_SCENE, // Pieces (Stage 5a): ./ready/pieces5.ts
 ];
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
@@ -722,6 +724,10 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       look = worksScene(st, town).look;
       break;
     }
+    case 'bridge':
+    case 'barracks':
+      look = (id === 'bridge' ? bridgeScene : barracksScene)(st, town).look; // Pieces (Stage 5a): ./ready/pieces5.ts
+      break;
     case 'chains': {
       const r = chainsScene(st, night);
       look = r.look;

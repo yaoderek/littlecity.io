@@ -30,7 +30,7 @@ import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
+import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
@@ -226,7 +226,13 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // Towns (Stage 3, marked): a survivor town's buildings light nothing of the player's (lightsOf leaves them
   // out); its own light joins the field once the town has been seen.
   const towns = boot.plan.towns ?? [];
-  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, towns);
+  // Pieces (Stage 5a, marked): an ally's town (the rules' `joined`) is the player's: its buildings light the
+  // player's land as any of the player's do, and its own light joins the player's (the `town` flag dropped).
+  const joined = new Set<string>();
+  const joinedNow = (): void => {
+    for (const t of (empire as Partial<Pick<Empire, 'towns'>>).towns?.() ?? []) if ((t as { joined?: boolean }).joined) joined.add(t.id);
+  };
+  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, joined.size ? towns.filter((t) => !joined.has(t.id)) : towns);
   let lights = lightsNow(world, shape);
   const field = maskOf(boot.plan.size, lights, boot.seen);
   // Voyage (Stage 2, marked): the boat's lamp shows what she is beside in colour, but clears nothing to
@@ -299,15 +305,40 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // this sitting: its great light joins the field as its beacon catches (src/life/lights/nations draws the flare).
   guarded('nations', () => empire.setNations((boot.plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z }))));
   empire.on('beaten', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));
+  // (Pieces, Stage 5a: the towns that joined before this was opened are the player's from the start.)
+  guarded('allies', joinedNow);
+  if (joined.size) {
+    lights = lightsNow(current, shapeNow);
+    field.setLights(lights);
+  }
   const townsLit = new Set<string>();
   const lightTowns = (): void => {
     for (const t of towns) {
       if (townsLit.has(t.id) || !field.seen(Math.round(t.x), Math.round(t.z))) continue;
       townsLit.add(t.id);
-      addGreat(townLight(t));
+      addGreat(allyLight(townLight(t), joined.has(t.id)));
     }
   };
   lightTowns();
+  // Pieces (Stage 5a, marked): the rules' `joined`: the town's light loses its `town` flag (its clearing is the
+  // player's land from now on) and its buildings light the player's land. Seen or not, its light is lit now.
+  empire.on('joined', (p) => {
+    joined.add(p.town);
+    const t = towns.find((x) => x.id === p.town);
+    if (!t) return;
+    const i = great.findIndex((g) => g.id === `town:${t.id}`);
+    if (i >= 0) great[i] = allyLight(great[i]!, true);
+    else great.push(allyLight(townLight(t), true));
+    townsLit.add(t.id);
+    lights = lightsNow(current, shapeNow);
+    field.setLights(lights);
+    guarded('look after an ally joined', () => empire.see(current, shapeNow, dressing, landMask));
+  });
+  // Pieces (Stage 5a, marked): the rules are told where the sea is, so Path, Plaza or Arch over water is a bridge
+  // (its gold past six squares in a span). The ground as the plans have it now (land raised or lowered counts).
+  guarded('water', () =>
+    empire.setWater((x, z) => x >= 0 && z >= 0 && x < boot.plan.size && z < boot.plan.size && shapeNow.terrain.height[x + z * boot.plan.size] === 0),
+  );
   guarded('first look', () => empire.see(world, shape, null, landMask));
   /** The Empire changed since it was last written (gold rising): written within SAVE_EVERY. */
   let changedSince = false;

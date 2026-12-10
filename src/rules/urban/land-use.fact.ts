@@ -248,6 +248,11 @@ export const landUse = defineFact<LandUses>('landUse', (f) => {
       const n = neighbor(c, d as Dir4);
       return n !== NO_CELL && shape.roles.get(f.structureAt.get(n) ?? -1)?.role === 'schoolhouse';
     }));
+    // Empire (Stage 5a): bare ground fenced beside a barracks is its drill yard (K11 draws it): no use of its own.
+    if (fenced && cells.some((c) => [0, 1, 2, 3].some((d) => {
+      const n = neighbor(c, d as Dir4);
+      return n !== NO_CELL && shape.roles.get(f.structureAt.get(n) ?? -1)?.role === 'barracks';
+    }))) continue;
     const burgage = !school && fenced && !open && trees < DRESSING.parkTrees && cells.length > DRESSING.yardMax && cells.length <= BURGAGE_MAX && kinds.every((k) => k === 'house' || k === 'tree' || k === 'fence' || k === 'wall') ? burgageOf(cells) : null;
     if (burgage) {
       burgages.push(burgage);

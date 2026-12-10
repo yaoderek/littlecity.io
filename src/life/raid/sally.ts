@@ -307,7 +307,7 @@ export function createSallies(stage: LifeStage, own: Owned, raids: Raids, sound:
     // The note (it takes the place of the raid's while they march out; Watch follows the column).
     sally.scene = scenesOf(board).begin({
       kind: 'raid',
-      title: phrase("The castle's garrison marches out to meet the raiders!"),
+      title: g.title ?? phrase("The castle's garrison marches out to meet the raiders!"),
       big: true,
       focus: () => {
         const f = (sally.men.find((m) => !m.fig.hidden) ?? sally.men[0]!).fig;

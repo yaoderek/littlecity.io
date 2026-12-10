@@ -61,18 +61,33 @@ export interface OutFigure {
 /** What the raid sees of a castle's garrison: its troop and rider in their round, and `out` to sally. */
 export interface GarrisonView {
   readonly key: string;
-  readonly castle: Castle;
+  /** (Only its gate is read by the raid: where the troop forms up and comes home to.) */
+  readonly castle: Pick<Castle, 'gate'>;
+  /** (The raid reads only its `soldiers`: other garrisons give just those, see `addGarrisons`.) */
   readonly troop: Troop | null;
   readonly ride: Ride | null;
   /** The castle's colour (tabards, the banner). */
   readonly colour: string;
   out: { soldiers: OutFigure[]; rider: OutFigure | null } | null;
+  /** The note as they march out (else the castle garrison's). Empire's squads (Stage 5a). */
+  readonly title?: string;
 }
 
 const views = new WeakMap<LifeStage, () => readonly GarrisonView[]>();
-/** The castles' garrisons on this stage now (none without a castle). */
+/**
+ * Empire (Stage 5a, pieces owner): other soldiers that turn out against a raid as a castle's garrison does: the
+ * barracks' squads at home (src/life/lights/pieces/barracks.system.ts). Each view the same object from frame to frame.
+ */
+const others = new WeakMap<LifeStage, () => readonly GarrisonView[]>();
+export function addGarrisons(stage: LifeStage, list: (() => readonly GarrisonView[]) | null): void {
+  if (list) others.set(stage, list);
+  else others.delete(stage);
+}
+/** The castles' garrisons on this stage now (none without a castle), and any other soldiers that sally. */
 export function garrisonsOf(stage: LifeStage): readonly GarrisonView[] {
-  return views.get(stage)?.() ?? [];
+  const own = views.get(stage)?.() ?? [];
+  const more = others.get(stage)?.();
+  return more && more.length ? [...own, ...more] : own;
 }
 
 interface Garrison {

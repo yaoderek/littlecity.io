@@ -11,7 +11,7 @@ import type { ShapePlan, Structure } from '@/resolve/plan';
 import { terrainOf } from '@/terrain/terrain';
 import { packRuin } from '@/world/damage';
 import { applyEdit, emptyWorld, groundAt } from '@/world/world';
-import { BOAT_SIGHT, FIRE_REACH, LIGHTHOUSE_REACH, lightsOf, maskOf, mayBuild, MIST_REFUSAL, seeFrom, seeNear, SMALL_REACH, TETHER, type Light } from './light';
+import { BOAT_SIGHT, BRIDGE_REACH, FIRE_REACH, LIGHTHOUSE_REACH, lightsOf, maskOf, mayBuild, MIST_REFUSAL, seeFrom, seeNear, SMALL_REACH, TETHER, type Light } from './light';
 
 const great = (id: string, x: number, z: number, reach = LIGHTHOUSE_REACH): Light => ({ id, x, z, great: true, reach });
 const small = (id: string, x: number, z: number): Light => ({ id, x, z, great: false, reach: SMALL_REACH });
@@ -160,6 +160,32 @@ describe('the lights of a town', () => {
       (['grand-steps', 'quay-wall', 'plinth', 'terrace'] as Role[]).map((role, i) => ({ id: i + 1, kind: 'marble' as const, cols: [[10 + i, 10]] as [number, number][], role })),
     );
     expect(lightsOf(marble.world, marble.shape, [])).toEqual([]);
+  });
+
+  test('Stage 5a: a bridge square (an Arch over water, or Path or Plaza laid over it) is a small light of reach 3; over land it is nothing', () => {
+    const { world, shape } = fakeShape([
+      { id: 1, kind: 'arch', cols: [[20, 10]] },
+      { id: 2, kind: 'arch', cols: [[21, 10]] },
+      { id: 3, kind: 'arch', cols: [[30, 10]] },
+    ]);
+    // The sea west of x = 25; land from there.
+    const height = new Uint8Array(48 * 48);
+    for (let z = 0; z < 48; z++) for (let x = 25; x < 48; x++) height[x + z * 48] = 1;
+    const floors = new Map([[key(22, 1, 10), 'path' as const]]);
+    const w = { ...world, floors };
+    const s = { ...shape, world: w, terrain: { seed: 1, height, material: new Uint8Array(48 * 48) } } as unknown as ShapePlan;
+    const lights = lightsOf(w, s, []);
+    expect(lights.map((l) => [l.id, l.x, l.z, l.great, l.reach])).toEqual([
+      ['br:20,10', 20, 10, false, BRIDGE_REACH],
+      ['br:21,10', 21, 10, false, BRIDGE_REACH],
+      ['br:22,10', 22, 10, false, BRIDGE_REACH],
+    ]);
+    // Tethered as a house is: lit near a great light, dark far from every one.
+    const near = maskOf(48, [great('fire', 20, 30, 10), ...lights], new Uint8Array(48 * 48));
+    expect(near.clear(20, 13)).toBe(true);
+    expect(near.clear(20, 14)).toBe(false);
+    const far = maskOf(48, lights, new Uint8Array(48 * 48));
+    expect(far.clear(20, 10)).toBe(false);
   });
 
   test('a placed Lighthouse is a great light, reach 22', () => {

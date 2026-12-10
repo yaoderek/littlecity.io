@@ -1992,7 +1992,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const [spring, , autumn, winter] = sf.season;
         const c = cloudAt(signals.time, {
           snow: sf.snow[0] ?? 0,
-          storm: Math.min(1, w.rain * 1.3) * w.cloud,
+          // (A storm is a downpour under a full sky; plain rain is not one: it keeps the cloud warm, art-3 fix 7.)
+          storm: Math.min(1, Math.max(0, (w.rain * w.cloud - 0.72) / 0.25)),
           rain: w.rain,
           flash: sf.flash,
           spring,
