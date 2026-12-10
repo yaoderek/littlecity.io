@@ -892,9 +892,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const st = shape.structures.get(id);
       if (r.role === 'chapel' && !ruined.has(id) && st && own.mine(st.cells)) chapelAt ??= st.cells[0] ?? null;
     }
-    // Shipyards (the base game's, recognised as now) and their slips: slipway features.
+    // Shipyards (the base game's, recognised as now) and their slips: the way itself (not the side decks).
     const slips = new Map<number, number>();
-    for (const ft of shape.features) if (ft.type === 'slipway') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
+    for (const ft of shape.features) if (ft.type === 'slipway' && ft.variant === 'way') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
     yardList = [];
     for (const [id, r] of shape.roles) {
       if (r.role !== 'shipyard' || ruined.has(id)) continue;
