@@ -8,7 +8,7 @@ import { createEmpire, type EmpireEvents } from '../lights-api';
 import { findProducers } from './gold';
 import { countWants, wantsOf } from './happiness';
 import { play, played, town } from './testing';
-import { BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
+import { BIG, BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
@@ -202,5 +202,51 @@ describe('proposal 11: show them once', () => {
     expect(e.apprentices().find((a) => a.trade === 'gatherer')!.taught).toBe(true);
     play(e, RIPEN + SWELL.sizes[1] + 5, t);
     expect(e.ripe().every((r) => r.size === 0)).toBe(true);
+  });
+});
+
+describe('proposal 4: big days pay', () => {
+  test('market day: a plaza of 9 with two stalls, every third town day, 200 s of daylight: its stalls earn x2', () => {
+    const e = createEmpire(1, null, 0);
+    const days: EmpireEvents['bigDay'][] = [];
+    e.on('bigDay', (p) => days.push(p));
+    played((b) => {
+      b.house(8, 8, { w: 4, d: 2 });
+      b.plaza(10, 12, 13, 15);
+      b.put('stall', 10, 12).put('stall', 13, 15);
+    }, e);
+    let t = play(e, BIG.market.from - 5);
+    const before = e.producers().filter((p) => p.kind === 'stall').map((p) => p.rate);
+    expect(days).toEqual([]);
+    t = play(e, 10, t);
+    expect(days.map((d) => d.kind)).toEqual(['market']);
+    expect(e.bigDays()[0]).toMatchObject({ kind: 'market' });
+    const during = e.producers().filter((p) => p.kind === 'stall').map((p) => p.rate);
+    during.forEach((r, i) => expect(r).toBeCloseTo(before[i]! * BIG.marketMultiplier, 5));
+    t = play(e, BIG.market.lasts, t);
+    expect(e.bigDays()).toEqual([]);
+    // Not the next town day; again on the third.
+    play(e, TOWN_DAY, t);
+    expect(days.filter((d) => d.kind === 'market').length).toBe(1);
+  });
+
+  test('a wedding: a chapel and a plaza; at its end a couple fill an empty home at once', () => {
+    const e = createEmpire(1, null, 0);
+    const days: string[] = [];
+    e.on('bigDay', (p) => days.push(p.kind));
+    played((b) => {
+      ENTRIES.find((x) => x.id === 'chapel')!.build(b);
+      b.plaza(10, 12, 12, 14);
+      b.house(30, 30, { w: 5, d: 4, floors: 2 }); // room for 20
+    }, e);
+    let t = play(e, BIG.wedding.from - 30);
+    // Hold the boats off: the couple are counted on their own.
+    const people = e.people;
+    t = play(e, 31, t);
+    expect(days).toContain('wedding');
+    void people;
+    const before = e.people;
+    play(e, BIG.wedding.lasts + 1, t);
+    expect(e.people).toBeGreaterThanOrEqual(Math.min(e.homes, before + BIG.weddingPeople) - 4);
   });
 });

@@ -10,7 +10,7 @@ import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { BEACON_REACH, FIRE_REACH, type Light, type LightMask } from '../light';
-import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type Power, type SparGrant, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type BigDayKind, type Power, type SparGrant, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
@@ -24,6 +24,7 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  BIG,
   PEOPLE_PER_WORKER as PER_WORKER,
   TAUGHT,
   WORK_REACH,
@@ -124,6 +125,8 @@ export interface LightsState {
     grants: number;
     survivorOwed: boolean;
   };
+  /** Round A: big days: which began (kind@day), and their effects' days. */
+  big: { begun: string[]; showDay: number | null; weddingDay: number | null; supperDay: number | null; supperFeeds: number | null; harvestDay: number | null };
   /** Round A: goes done by hand toward each trade, and the trades taught (the learner's home; the woodcutter's next tree). */
   hands: Partial<Record<Trade, number>>;
   taught: Partial<Record<Trade, { home: CellKey; next: number }>>;
@@ -186,6 +189,7 @@ export function newState(seed: number, now: number): LightsState {
     relit: [],
     mended: [],
     night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
+    big: { begun: [], showDay: null, weddingDay: null, supperDay: null, supperFeeds: null, harvestDay: null },
     hands: {},
     taught: {},
     sail: null,
@@ -278,6 +282,16 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
     const t = rec(o.taught)[tr];
     if (t && typeof rec(t).home === 'number') s.taught[tr] = { home: rec(t).home as number, next: num(rec(t).next, 0) };
   }
+  const bg = rec(o.big);
+  const dayOf = (x: unknown) => (typeof x === 'number' ? x : null);
+  s.big = {
+    begun: Array.isArray(bg.begun) ? bg.begun.filter((x): x is string => typeof x === 'string') : [],
+    showDay: dayOf(bg.showDay),
+    weddingDay: dayOf(bg.weddingDay),
+    supperDay: dayOf(bg.supperDay),
+    supperFeeds: dayOf(bg.supperFeeds),
+    harvestDay: dayOf(bg.harvestDay),
+  };
   const sl = o.sail ? rec(o.sail) : null;
   s.sail = sl ? { n: Math.max(0, num(sl.n, 0)), landsAt: num(sl.landsAt, 0) } : null;
   const fr = rec(o.fire);
@@ -360,6 +374,12 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   let homes = 0;
   let homesAll = 0;
   let homeList: Home[] = [];
+  /** Big days on now, and the plaza whose market is on. */
+  let bigNow: { kind: BigDayKind; at: CellKey; from: number; lasts: number }[] = [];
+  let bigOn: { market?: number } = {};
+  /** Plazas by size (cells), and a chapel's cell, for the big days. */
+  let plazaSize = new Map<number, number>();
+  let chapelAt: CellKey | null = null;
   /** Trees standing in the light (for the woodcutter). */
   let trees: CellKey[] = [];
   let walks: Walks = { nav: null, at: new Map(), door: new Map() };
@@ -433,14 +453,20 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const foods = new Set<string>();
     for (const l of links) if ((FOODS as readonly string[]).includes(l.good)) foods.add(l.good);
     const market = found.some((p) => staffed.has(p.key) && (p.kind === 'stall' || p.kind === 'inn'));
-    wants = wantsOf(counts, awake(), foods.size + (market ? 1 : 0), s.raided);
-    happiness = happinessOf(wants, START_HAPPINESS);
+    // Big days: a harvest supper doubles the food the next town day; a show meets fun for the rest of its day;
+    // a wedding lifts happiness until the next town day (Round A, proposal 4).
+    const today = Math.floor(s.played / TOWN_DAY);
+    const kinds = foods.size + (market ? 1 : 0);
+    wants = wantsOf(counts, awake(), s.big.supperFeeds === today ? kinds * 2 : kinds, s.raided);
+    if (s.big.showDay === today && wants.fun !== null) wants.fun = 1;
+    happiness = Math.min(100, happinessOf(wants, START_HAPPINESS) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
     const f = happinessFactor(happiness);
     for (const l of links) l.rate *= f;
     rate = 0;
     list = found.map((p) => {
       const on = staffed.has(p.key);
-      const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * f : 0;
+      const marketDay = bigOn.market !== undefined && p.plaza === bigOn.market && (p.kind === 'stall' || p.kind === 'shop' || p.kind === 'inn' || p.kind === 'bakery');
+      const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * f * (marketDay ? BIG.marketMultiplier : 1) : 0;
       rate += r;
       return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null };
     });
@@ -518,6 +544,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       pay(gold, barn ? barn.at : p.at, 'gather');
     } else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
     if (by === 'tap') learn('gatherer', p.at);
+    if (p.kind === 'wheat-field') s.big.harvestDay = Math.floor(s.played / TOWN_DAY);
     emit('changed', null);
     return { id, key, kind: p.kind, gold, stops, crew };
   }
@@ -696,6 +723,10 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && (!mask || mask.clear(keyX(st.cells[0]!), keyZ(st.cells[0]!))),
     );
     homeList = homesFor(awakeHouses, dressing?.nav ?? null);
+    plazaSize = new Map();
+    for (const st of shape.structures.values()) if (st.kind === 'plaza') plazaSize.set(st.id, st.cells.length);
+    chapelAt = null;
+    for (const [id, r] of shape.roles) if (r.role === 'chapel' && !ruined.has(id)) chapelAt ??= shape.structures.get(id)?.cells[0] ?? null;
     trees = [];
     for (const [cell, b] of w.blocks) if (b.kind === 'tree' && !b.ruin && (!mask || mask.clear(keyX(cell), keyZ(cell)))) trees.push(cell);
     walks = findWalks(found, homeList, dressing?.nav ?? null);
@@ -775,6 +806,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     }
     if (ripen(dt)) changed = true;
     if (woodcutter()) changed = true;
+    if (bigTick()) changed = true;
     if (s.night.survivorOwed && awake() < homes) {
       s.night.survivorOwed = false;
       s.people++;
@@ -1021,6 +1053,65 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     s.stumps.push({ at: tree, back: s.played + JOB.regrow });
     addBlocks(TAUGHT.woodcutterBlocks, tree, 'woodcutter');
     return true;
+  }
+
+  // ── Big days (Round A, proposal 4), on the play clock: each town day is one loop of the sky ──
+  /** The market plaza (9 squares or more, two stalls or more), a chapel by a plaza, a bandstand or theatre, a wheat field. */
+  function bigPlaces(): { market?: { plaza: number; at: CellKey }; chapel?: CellKey; show?: CellKey; field?: CellKey } {
+    const out: { market?: { plaza: number; at: CellKey }; chapel?: CellKey; show?: CellKey; field?: CellKey } = {};
+    for (const p of found) {
+      if (p.kind === 'stall' && p.plaza !== undefined && (p.plazaStalls ?? 0) >= BIG.marketStalls && (plazaSize.get(p.plaza) ?? 0) >= BIG.marketPlaza) out.market ??= { plaza: p.plaza, at: p.at };
+      if ((p.kind === 'bandstand' || p.kind === 'theatre') && byKey.get(p.key)?.staffed) out.show ??= p.at;
+      if (p.kind === 'wheat-field') out.field ??= p.at;
+    }
+    if (chapelAt !== null && plazaSize.size > 0) out.chapel = chapelAt;
+    return out;
+  }
+  function bigTick(): boolean {
+    const day = Math.floor(s.played / TOWN_DAY);
+    const off = s.played - day * TOWN_DAY;
+    const places = bigPlaces();
+    const now: typeof bigNow = [];
+    const on = (kind: BigDayKind, at: CellKey | undefined, from: number, lasts: number, when: boolean) => {
+      if (!when || at === undefined || off < from || off >= from + lasts) return;
+      now.push({ kind, at, from, lasts });
+    };
+    on('market', places.market?.at, BIG.market.from, BIG.market.lasts, day % BIG.marketEvery === 0);
+    on('show', places.show, BIG.show.from, BIG.show.lasts, true);
+    on('wedding', places.chapel, BIG.wedding.from, BIG.wedding.lasts, true);
+    on('supper', places.field, BIG.supper.from, BIG.supper.lasts, s.big.harvestDay !== null && s.big.harvestDay < day && s.big.supperDay !== day);
+    let changed = false;
+    for (const b of now) {
+      const k = `${b.kind}@${day}`;
+      if (s.big.begun.includes(k)) continue;
+      s.big.begun = [...s.big.begun.filter((x) => Number(x.split('@')[1]) >= day - 1), k];
+      emit('bigDay', { kind: b.kind, at: b.at, lasts: b.lasts });
+      if (b.kind === 'show') s.big.showDay = day;
+      if (b.kind === 'supper') {
+        s.big.supperDay = day;
+        s.big.supperFeeds = day + 1;
+        s.big.harvestDay = null;
+      }
+      changed = true;
+    }
+    // A wedding's end: the couple fill an empty home at once; happiness is up until the next town day.
+    for (const b of bigNow)
+      if (b.kind === 'wedding' && !now.some((x) => x.kind === 'wedding')) {
+        s.big.weddingDay = day;
+        const n = Math.max(0, Math.min(BIG.weddingPeople, homes - awake()));
+        if (n > 0) {
+          s.people += n;
+          emit('settlers', { n });
+        }
+        changed = true;
+      }
+    const market = now.some((b) => b.kind === 'market') ? places.market?.plaza : undefined;
+    const was = bigOn.market;
+    bigOn = market === undefined ? {} : { market };
+    const moved = changed || was !== bigOn.market || now.length !== bigNow.length;
+    bigNow = now;
+    if (moved) restaff();
+    return moved;
   }
 
   function payAway(): void {
@@ -1299,7 +1390,11 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
         home: s.taught[trade]?.home ?? null,
       }));
     },
-    bigDays: () => [],
+    bigDays() {
+      const day = Math.floor(s.played / TOWN_DAY);
+      const off = s.played - day * TOWN_DAY;
+      return bigNow.map((b) => ({ kind: b.kind, at: b.at, left: Math.max(0, b.from + b.lasts - off) }));
+    },
     stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
     // ── Stage 3 ──
     setTowns(list_) {

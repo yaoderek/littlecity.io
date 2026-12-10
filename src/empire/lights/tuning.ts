@@ -286,6 +286,28 @@ export const TAUGHT = {
   doubleGoes: 5,
 } as const;
 
+/**
+ * Big days pay (Round A, proposal 4), each on the play clock, so the rules and the town agree; the offsets are
+ * seconds into a town day (one loop of the sky: 0 is 30 s before dusk; dawn ends at 240, the day runs to 480).
+ * Market day: a plaza of 9 squares or more with two stalls, every third town day, its first 200 s of daylight:
+ * every stall, shop and inn on it earns x2. A show (bandstand or theatre): 60 s each day: fun met for the rest
+ * of that day. A wedding (a chapel, and a plaza in the town): 60 s each day; at its end a couple fill an empty
+ * home at once, and happiness is +5 until the next town day. A harvest supper: the evening (dusk) after a
+ * wheat field's bubble is gathered: food counts double the next town day.
+ */
+export const BIG = {
+  market: { from: 240, lasts: 200 },
+  marketEvery: 3,
+  marketStalls: 2,
+  marketPlaza: 9,
+  marketMultiplier: 2,
+  show: { from: 300, lasts: 60 },
+  wedding: { from: 380, lasts: 60 },
+  weddingPeople: 2,
+  weddingHappiness: 5,
+  supper: { from: 30, lasts: 60 },
+} as const;
+
 /** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
 export const AWAY_BASE_HOURS = 2;
 export const AWAY_PER_TOWN_HALL = 2;
