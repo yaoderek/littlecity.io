@@ -1,3 +1,78 @@
+# Interface: running note
+
+## Stage 3 (chapter 4, "Not alone"), branch `lights/3-interface`
+
+**Done** (each a commit; `lights/3-towns` merged in twice, last at its `28578d19`)
+1. **The trader's card** (`src/ui/lights/towns.ts`). The Towns owner's bubble over her calls `openTrader` (wired in
+   `main.ts`: `startTowns({ …, openTrader: () => ui?.lights?.openTrader() })`; a second tap closes it). One card, the
+   welcome card's size (264 px, title 14.5, body 13, the same paper, ink and corners as The town asks: measured
+   side by side): "Calder's trader" with the town's banner (own colour at the hoist, the stance's cloth); two rows,
+   each a picture and a line ("27 gold a block", "From your Bakery", "Catch it yourself"), the button under them
+   the card's width ("Buy 16 blocks: 440 gold", "Sell a load of fish: 40 gold"); a deal done reads "✓ Bought" /
+   "✓ Sold"; a hand-caught load taken reads "Go fishing while she is here: the catch is hers". Deals go through the
+   Towns owner's `towns.deal(i)` (it plays the crates), never the rules' directly. How long she stays: a thin
+   mark draining (eased width, no number). The card stands beside her mast (`drawnTrader`), 56 px clear of her
+   bubble; closes when she leaves.
+2. **A town's card** (same file). Opened by a tap on a met town in the world (within 10 columns of its middle,
+   whatever is in hand but a mischief tool) or on the map (`chartTap`: within its drawn light or 30 px); name,
+   banner, stance in a word, standing as five pips (standing / 20), "Makes" and "Wants" as two small pictures
+   (`goods.ts`, eight goods and a lot of blocks, inked 24 × 24), when her trader next comes ("in about 3 minutes",
+   "nearly here", "at your shore now"; rounded to 30 s, never ticking), "Give 50 gold" (refused plainly: "Not enough
+   gold", "They will take no more gifts today") and "Sail there" (the helm toward its berth). An unmet town's smoke
+   on the map says only "Smoke. Someone lives there." by the pointer. Stands beside the town clear of its light;
+   on a phone, with no room beside, under or over it; never over the tray.
+3. **Mend and the powers on Empire's Tools** (`src/ui/pieces.ts` `EMPIRE_TOOL_IDS`, `lights/tray.ts`, `lights/words.ts`
+   `onTray`). From chapter 4 the Tools drawer is Change, Paint, Erase, Hand, Mallet, Mend, Lightning, Bomb, Big One
+   (nine: keys 1–9). A power with none held shows its price where its name is, as the special pieces do (dimmed and
+   red when short); a tap buys one and it is in hand; short: the price shakes, "Not enough gold". Held: its name
+   again and the count as a small badge on the button's corner. When the last is spent the tool is put down.
+   **Mend's price at the cursor** (`lights/mend.ts`): with Mend in hand over a damaged building, a pill by the
+   pointer ("3 blocks" or "44 gold"; red when it cannot be paid; nothing over a whole building or one already paid
+   for), from the Defence owner's `mendQuote`, asked again when the pointer moves or every 0.4 s. **No Rebuild
+   switch** in Empire's menu (`interface.ts` passes `rebuild` only in Free build).
+4. **The raid** (`lights/raid.ts`). On the rules' `raid`: one line under the count, "Sails in the mist! Raiders are
+   coming." or "Thornwick warns: raiders are coming." (the first friendly town met); a small longship mark on the
+   map where they come from (clamped to the edge) while it is on. The base game's "Raiders off the coast!" note is
+   not raised in Empire (`scene-note.ts` `NOTED_IN_EMPIRE`, chosen in `main.ts`). At the end: "Seen off." / "Seen off,
+   but they took 12 gold." / "They burnt 2 buildings and took 40 gold. Mend them: Tools, Mend." The guns' bubbles
+   are untouched.
+5. **Chapter 4's goal**: `chaptersReady: 4` (main.ts); The town asks shows its two parts, each ticked ("Trade with a
+   survivor town", "See off a raid, or mend after it") in place of the bar; the goal line says what is left.
+6. **Tests**: `src/ui/lights/{towns,raid,mend,tools}.test.ts` and additions to `words.test.ts` (the deals' words, the
+   pips, the trader's time, what a tap on the map or the world is on, the raid's lines, Mend's pill, the Tools
+   drawer in Empire and Free build's unchanged). 43 new lines in all nine languages.
+- **Found and fixed on the way**: the count's passing line showed through The town asks / the gold card (now
+  hidden while one is open), and on a phone ran under the compass buttons (now kept clear, as the goal line).
+
+**Hooks outside `src/ui/lights/`** (all inert in Free build)
+- `src/ui/pieces.ts`: `EMPIRE_TOOL_IDS`; `trayItem`, `drawerItems`, `drawerOf` take `empire` (Free build's calls
+  unchanged; `tools.test.ts` checks both).
+- `src/ui/tray.ts`: `drawerOf(…, opts.empirePieces)` in three places.
+- `src/ui/interface.ts`: `cellAt` handed to the lights UI; a click on the flat map goes to `lightsUi.chartTap`; hover
+  and hover end to `lightsUi.hover`; `rebuild`/`setRebuild` only without Empire.
+- `src/app/scene-note.ts`: `sceneNote(ui, now, noted)`, `NOTED_IN_EMPIRE`.
+- `src/app/main.ts` (marked "Interface, Stage 3"): `chaptersReady: 4`, `towns: townsSource(lightsBoot)`, `openTrader`
+  on `startTowns`, the scene note's kinds.
+
+**Asked of others**
+- **Rules**: an event when a raid ends (`raidEnded { id, loss }`). The interface hears the loss now by wrapping
+  `empire.raidOver` (`raid.ts`, restored on dispose): it works, but an event is the honest seam.
+- **Towns**: the `openTrader` hook is used; the card's place comes from `drawnTrader(stage)`. A note of your own
+  (`docs/lights/requests/towns.md`) was not on your branch when this was written.
+
+**Checks**: `npm run typecheck`; eslint on every file touched; `npx vitest run src/ui/lights tools/translate
+src/ui/actions.test.ts src/life/lights/towns` (all pass; `src/app/lights.test.ts`'s "broken save" timed out once
+under load and passes alone). Four browser runs (`.context/interface/look.mjs`, seed 3 `chapter=4`): two at
+1440×900, two at 390×844 with touch. Pictures `.context/interface/run2-*.png` (desktop) and `run4-*.png` (phone).
+
+**Not done**
+- On a phone there is no hover: Mend's price is not shown before the tap (the gate's refusal still names the gold).
+- On the phone's map a town's card can stand over the raid's mark when both are up at once.
+- The trader's call can only be waited for (45 s of play after chapter 4 begins): there is no dev handle to bring
+  her early.
+
+---
+
 # Interface (Stage 1, branch `lights/1-interface`)
 
 ## Running note
