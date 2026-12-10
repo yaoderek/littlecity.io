@@ -64,6 +64,8 @@
   max-width: min(320px, calc(100vw - 120px));
   text-align: right;
   line-height: 1.3;
+  /* Two lines of a size, never one word alone on the second (art-1 fix 15). */
+  text-wrap: balance;
   pointer-events: auto;
 }
 /* From chapter 2 the goal line only peeks out under the count when the goal moves on: it fades in and out. */
