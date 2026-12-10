@@ -82,7 +82,7 @@ void main(){
   float fogged = (1.0 - lit) * mistCover(p, seen, night, water, 0.0);
   float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge);
   under = mix(under, uLampCol * vec3(0.8, 0.74, 0.62), rim * rim * 0.32 * night);
-  land = mix(land, vec3(dot(land, LUM)), 0.12 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
+  land = mix(land, vec3(dot(land, LUM)), 0.28 * (1.0 - water) * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
   vec3 col = mix(land, under, fogged);
 
   // The paper's tooth (as the page has it), its mottle on the ground in the mist so it slides with the map.

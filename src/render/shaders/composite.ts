@@ -623,7 +623,12 @@ void main(){
     vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
     under = mix(under, lampNight, rim * rim * 0.32 * night);
     // Explored land under the veil: its own colours, muted.
-    g = mix(g, vec3(dot(g, LUM)), 0.12 * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
+    // Explored land under the veil: its own colours, muted, so it never reads as the player's own (art-3 fix 15).
+    g = mix(g, vec3(dot(g, LUM)), 0.28 * (1.0 - water) * smoothstep(0.0, 0.25, fogged) * (1.0 - lit));
+    // In snow (art-3 fix 7) a soft blue shadow lies at the bank's foot on the player's side, so white land and
+    // pale cloud do not run together.
+    float foot = smoothstep(-1.5, -0.3, gMistEdge) * (1.0 - smoothstep(-0.3, 0.5, gMistEdge)) * low;
+    g *= mix(vec3(1.0), vec3(0.88, 0.91, 0.99), foot * uMistSnow * (1.0 - night));
     g = mix(g, under, fogged);
 #ifdef PERSP
     // By day from the water there is a sky over the mist, as dusk and night have (art-2 fix 2): the day's

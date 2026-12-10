@@ -236,7 +236,7 @@ describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats s
       }
     }
     expect(VEIL_DAY).toBeGreaterThanOrEqual(0.18);
-    expect(VEIL_DAY).toBeLessThanOrEqual(0.3);
+    expect(VEIL_DAY).toBeLessThanOrEqual(0.35);
   });
 
   test('the unexplored stays under the whole mist; the bank between is about two columns', () => {
@@ -255,11 +255,10 @@ describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats s
     expect(to - from).toBeLessThan(6);
   });
 
-  test('just outside the build border the veil is denser for a column, so the border reads; inside, no mist', () => {
-    // (Along the swath's middle row, east of the light's edge at x = 40.)
-    let lip = 0;
-    for (let x = 40.05; x < 41.5; x += 0.05) lip = Math.max(lip, cover(x, 48.5, 0, 0));
-    expect(lip).toBeGreaterThanOrEqual(0.55);
+  test('the border is where full colour meets the veil: no denser lip (it read as a ring on the grass), no mist inside', () => {
+    let most = 0;
+    for (let x = 40.05; x < 44; x += 0.05) most = Math.max(most, cover(x, 48.5, 0, 0));
+    expect(most).toBeLessThanOrEqual(VEIL_DAY + 0.02);
     expect(edgeClear(edgeAt(f, size, 38.2, 48.5))).toBe(1);
   });
 

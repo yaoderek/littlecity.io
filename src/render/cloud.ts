@@ -54,11 +54,16 @@ const SEASON_CAST = {
 };
 /** The festival's lamplight on the banks by the town (the rim's colour, and how much more it shows). */
 const FESTIVAL_RIM: [number, number, number] = [1.0, 0.8, 0.5];
-/** Rain: the cloud a little darker and cooler. */
-const RAIN = key('#d9dbe4', '#aeb3c8', '#e6e8f0', 0.25);
+/**
+ * Rain: the cloud a little dimmer and cooler, still warm cream-rose over lavender with its rim (art-3 fix 7:
+ * never the flat grey-lavender; no more than 12% darker than clear).
+ */
+const RAIN = key('#e9dfd6', '#c3bfd6', '#f2dcc2', 0.45);
 /** Settled snow: whiter and cooler. A storm: the one time it broods. */
-const SNOW = key('#edf1f8', '#ccd5e6', '#ffffff', 0.4);
-const STORM = key('#b3b6c6', '#7f8599', '#c9ccd8', 0.15);
+// (Snow: a step darker and cooler than the snow on the land, its lit edge warm, so the border is found.)
+const SNOW = key('#dcd6ea', '#c4bfd8', '#f3d9b0', 0.85);
+// (A storm broods with colour: deep violet-blue, the warm rim kept.)
+const STORM = key('#8f8ab8', '#6c679a', '#e8bb8c', 0.45);
 
 const DAWN_PEAK = 0.6;
 const smooth = (t: number): number => {
@@ -98,9 +103,9 @@ export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: num
   // (Snow whitens the day's cloud; at night it only cools it a little.)
   const light = (c.lit[0] + c.lit[1] + c.lit[2]) / 3;
   // (Snow-white land and the cloud must not merge: the cloud stays a cool blue a step under the snow.)
-  if (snow > 0) c = blend(c, SNOW, Math.min(1, snow) * 0.55 * smooth((light - 0.3) / 0.4));
-  if ((sky.rain ?? 0) > 0) c = blend(c, RAIN, Math.min(1, sky.rain!) * 0.45 * smooth((light - 0.3) / 0.4));
-  if (storm > 0) c = blend(c, STORM, Math.min(1, storm) * 0.7 * smooth((light - 0.25) / 0.4));
+  if (snow > 0) c = blend(c, SNOW, Math.min(1, snow) * 0.8 * smooth((light - 0.3) / 0.4));
+  if ((sky.rain ?? 0) > 0) c = blend(c, RAIN, Math.min(1, sky.rain!) * smooth((light - 0.3) / 0.4));
+  if (storm > 0) c = blend(c, STORM, Math.min(1, storm) * 0.85 * smooth((light - 0.25) / 0.4));
   // At night rain and a storm deepen it instead (the day's greys would lighten it).
   const dark = 1 - smooth((light - 0.25) / 0.4);
   const deepen = 1 - dark * (0.28 * Math.min(1, storm) + 0.12 * Math.min(1, sky.rain ?? 0));
@@ -118,7 +123,8 @@ export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: num
   // The lightning lights the cloud for its moment.
   const flash = Math.min(1, Math.max(0, sky.flash ?? 0));
   if (flash > 0) {
-    const up = (v: number[]): number[] => v.map((x, i) => x + ([0.85, 0.88, 1][i]! - x) * flash * 0.7);
+    // (A warm flash: the lightning lights the cloud from within.)
+    const up = (v: number[]): number[] => v.map((x, i) => x + ([1.0, 0.93, 0.82][i]! - x) * flash * 0.7);
     c = { lit: up(c.lit) as Rgb, shade: up(c.shade) as Rgb, rim: c.rim };
   }
   return c;
