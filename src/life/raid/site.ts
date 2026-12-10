@@ -143,10 +143,12 @@ export function mainPart(nav: NavGraph): number {
  * Every landing on the shore of the main part of the town. `reachable` (Empire, whose towns stand on terraces
  * a beach may not walk up to): the main part is the one with the most doors of those a landing is on.
  */
-export function landingsOf(shape: ShapePlan, nav: NavGraph, field: SeaField, reachable = false): Landing[] {
+export function landingsOf(shape: ShapePlan, nav: NavGraph, field: SeaField, reachable = false, landOk?: (x: number, z: number) => boolean): Landing[] {
+  // (Empire, Stage 3 join: only landings `landOk` allows, the part chosen among them.)
+  const ok = (ls: Landing[]): Landing[] => (landOk ? ls.filter((l) => landOk(l.x, l.z)) : ls);
   if (reachable) {
     // (Every part's shore in the scan box first, without their neighbours: then the chosen part's, with them.)
-    const all = landingsIn(shape, nav, field, -1, false);
+    const all = ok(landingsIn(shape, nav, field, -1, false));
     const doors = new Map<number, number>();
     for (const d of nav.doors) if (d.node >= 0) doors.set(nav.part[d.node]!, (doors.get(nav.part[d.node]!) ?? 0) + 1);
     let best = -1, n = 0;
@@ -154,9 +156,9 @@ export function landingsOf(shape: ShapePlan, nav: NavGraph, field: SeaField, rea
       const p = nav.part[l.node]!, c = doors.get(p) ?? 0;
       if (c > n || (c === n && c > 0 && p < best)) [best, n] = [p, c];
     }
-    return best < 0 ? [] : landingsIn(shape, nav, field, best);
+    return best < 0 ? [] : ok(landingsIn(shape, nav, field, best));
   }
-  return landingsIn(shape, nav, field, mainPart(nav));
+  return ok(landingsIn(shape, nav, field, mainPart(nav)));
 }
 
 function landingsIn(shape: ShapePlan, nav: NavGraph, field: SeaField, part: number, near = true): Landing[] {
@@ -283,6 +285,8 @@ export interface PlanOptions {
   avoid?: readonly { x: number; z: number }[];
   /** Empire: land where the most of the town's doors can be walked to from the shore (landingsOf). */
   reachable?: boolean;
+  /** Empire (Stage 3 join): only landings this allows (the player's own shore, not a survivor town's). */
+  landOk?: (x: number, z: number) => boolean;
 }
 
 /** Plans a raid on this town, or null if no ship can reach a shore near it. */
@@ -291,7 +295,7 @@ export function planRaid(shape: ShapePlan, nav: NavGraph, seed: number, opts: Pl
   if (!heart) return null;
   const field = raidField(shape, opts.extra ?? []);
   const avoid = opts.avoid ?? [];
-  const all = landingsOf(shape, nav, field, opts.reachable === true);
+  const all = landingsOf(shape, nav, field, opts.reachable === true, opts.landOk);
   const clear = (gap: number): Landing[] => all.filter((l) => !avoid.some((a) => Math.hypot(a.x - l.x, a.z - l.z) < gap));
   const shore = clear(2.6);
   if (opts.near) {

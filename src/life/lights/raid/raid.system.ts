@@ -32,6 +32,7 @@ import { ruinUninhabitable } from '@/world/damage';
 import { defenceOf, type DefenceEmpire } from './empire';
 import { RaidLedger, reportOf, type Outcome, type RaidReport } from './ledger';
 import { outOfTheMist } from './voyage';
+import { clearLandOf } from '../shore/clear';
 
 export type RaidEvent = EmpireEvents['raid'];
 
@@ -51,6 +52,8 @@ const SACK = 10;
  * a second's).
  */
 const PLAN_REACH = 44;
+/** Stage 3 join: a landing counts as the player's shore within this many columns of the player's own clear land. */
+const OWN_SHORE = 3;
 
 /** What the defence of a stage holds, for the shell's dev handle and the tests. */
 export interface LightsRaids {
@@ -185,10 +188,20 @@ function sendNext(st: State, f: Fleet): boolean {
   const from = fleetFrom(e.from, at ?? f.centre, k);
   let hold = 0;
   const made: Raid[] = [];
+  // (Stage 3 join: they land only on the player's own shore, within a few columns of land the player's light
+  // clears; never a survivor town's, which once drew them when the player's town had no beach to walk up from.)
+  const own = clearLandOf(st.stage);
+  const landOk = own
+    ? (x: number, z: number): boolean => {
+        for (let dz = -OWN_SHORE; dz <= OWN_SHORE; dz++) for (let dx = -OWN_SHORE; dx <= OWN_SHORE; dx++) if (own(Math.floor(x) + dx, Math.floor(z) + dz)) return true;
+        return false;
+      }
+    : undefined;
   const ask = (near: { x: number; z: number } | null): Summon => ({
     at: near,
     kind: 'landing',
     reachable: true,
+    ...(landOk ? { landOk } : {}),
     band: bandOf(e.raiders, f.ships, k),
     route: (site) => {
       f.field ??= raidField(shape);

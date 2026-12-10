@@ -35,6 +35,8 @@ export interface Summon {
   reachable?: boolean;
   route?: (site: RaidSite) => RaidSite;
   made?: (raid: Raid) => void;
+  /** Empire only (Stage 3 join): a landing may be made only where this says (the player's own shore, never a survivor town's). */
+  landOk?: (x: number, z: number) => boolean;
 }
 
 export interface Raids {

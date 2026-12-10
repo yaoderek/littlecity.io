@@ -235,7 +235,7 @@ function start(st: State, s: Summon): string | null {
   // Clear of the harbour's ships and of the other raids' (where they are, and where they lie on the beach).
   const extra = [...harbourColumns(st.own.stage), ...raidColumns(raids.list)];
   const avoid = raids.list.flatMap((r) => r.site.landings.map((l) => ({ x: l.x, z: l.z })));
-  const planned = planRaid(shape, dressing.nav, seed, { ...(s.kind ? { kind: s.kind } : {}), ...(s.reachable ? { reachable: true } : {}), near: s.at, extra, avoid });
+  const planned = planRaid(shape, dressing.nav, seed, { ...(s.kind ? { kind: s.kind } : {}), ...(s.reachable ? { reachable: true } : {}), ...(s.landOk ? { landOk: s.landOk } : {}), near: s.at, extra, avoid });
   if (!planned) return 'no ship can reach a shore near the town';
   const site = s.route ? s.route(planned) : planned;
   // A ceiling on raiders alive at once (every click brings another party): past it, a token crew.

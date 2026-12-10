@@ -10,6 +10,7 @@ import { createVoyage } from '@/empire/voyage/voyage';
 import { FIND_REACH } from '@/world/big/finds';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { applyEdit, canApply, setBuildGate } from '@/world/world';
+import { landingsOf, planRaid, raidField } from '@/life/raid/site';
 import { readyBoot, readyScene, SCENES, type SceneId } from './lights-ready';
 import { runLights, skyNow, type LightsBoot, type LightsRun } from './lights';
 
@@ -210,7 +211,16 @@ describe('prepared scenes', () => {
 
   test('raid: chapter 4, the town friendly, a Cannon placed, one Lightning, 300 gold; warned sails within 10 s', () => {
     const r = readyScene('raid', 7, NOW);
-    const { e, frames } = open(r.boot);
+    const { run, e, frames } = open(r.boot);
+    // They land on the player's own shore (never a survivor town's, whose doors outnumber the player's).
+    const shape = resolveShape(r.boot.world, r.boot.terrain);
+    const nav = resolveDressing(shape).nav;
+    const own = (x: number, z: number): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dz) => [-3, -2, -1, 0, 1, 2, 3].some((dx) => run.landClear(Math.floor(x) + dx, Math.floor(z) + dz)));
+    expect(landingsOf(shape, nav, raidField(shape), true).some((l) => !own(l.x, l.z))).toBe(true);
+    expect(landingsOf(shape, nav, raidField(shape), true, own).length).toBeGreaterThan(0);
+    const fire = r.boot.plan.landing.fire;
+    const site = planRaid(shape, nav, 1, { kind: 'landing', reachable: true, landOk: own, near: { x: fire.x + 0.5, z: fire.z + 0.5 } });
+    expect(site && own(site.landings[0]!.x, site.landings[0]!.z)).toBe(true);
     expect(e.chapter).toBe(4);
     expect(e.towns()[0]?.stance).toBe('friendly');
     expect(e.gold).toBeGreaterThanOrEqual(300);
