@@ -60,6 +60,21 @@ export interface Producer {
   staffed: boolean;
 }
 
+/** A good carried from one producer to the next (design 7.2: sacks, carts, baskets). */
+export interface ChainLink {
+  /** Producer keys and where each one's gold rises. */
+  from: string;
+  to: string;
+  fromAt: CellKey;
+  toAt: CellKey;
+  good: 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey' | 'ship';
+  /** Steps walked between them, and how much of the link's bonus that walk allows (1 within 12, 0 at 40). */
+  steps: number;
+  share: number;
+  /** Gold per second it adds to `to`, happiness included. */
+  rate: number;
+}
+
 /** A grower's ripe bonus: a bubble bobs over `at` until it is gathered. `golden`: worth more (a full chain). */
 export interface Ripe {
   key: string;
@@ -123,6 +138,8 @@ export interface Empire {
   /** Chapter 1's first night: 0 until the first house stands, then rising to 1 as it passes; 1 after. */
   readonly night: number;
   producers(): readonly Producer[];
+  /** The chains' links at work now (both ends staffed): what the town shows carried, from one building to the next. */
+  links(): readonly ChainLink[];
   ripe(): readonly Ripe[];
   /** Three almanac buildings that could be made now with what the player holds, not yet made; cheapest first. */
   suggestions(): readonly { entry: string }[];

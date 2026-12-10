@@ -37,7 +37,7 @@ export const RATE: Record<ProducerKind, number> = {
   stall: 0.5,
   shop: 0.6,
   inn: 0.8,
-  bakery: 0.4,
+  bakery: 0.6, // a shop that bakes: a shop's rate, and it sells what reaches it like any shop
   pier: 0.3,
   windmill: 0.3,
   'wheat-field': 0.15,
@@ -54,6 +54,34 @@ export const RATE: Record<ProducerKind, number> = {
   quay: 0.6,
   port: 1.2,
 };
+
+/**
+ * Chains (design 7.2): what a good is worth arriving, in chain units ("grain 1, flour 1.5, loaves at a
+ * stall 4"); the others sit between, a gathered good worth a little more than grain, fish and ship goods
+ * more (they come from the sea).
+ */
+export const GOOD_VALUE = { grain: 1, flour: 1.5, loaves: 4, fish: 2, apples: 1.5, wool: 1.5, herbs: 1.5, honey: 1.5, ship: 3 } as const;
+/** Gold per second one chain unit adds to the building it reaches: loaves at a stall nearly double it. */
+export const CHAIN_UNIT = 0.1;
+/** A link is worth its full bonus within this many steps' walk (design 7.2)… */
+export const LINK_FULL = 12;
+/** …falling to nothing at this many. */
+export const LINK_NONE = 40;
+/** A source feeds at most this many takers, nearest first (as the bread chain sells in three places). */
+export const LINK_TAKERS = 3;
+
+/** Ripe bonuses (design 7.2): a staffed grower ripens one in this many seconds of play… */
+export const RIPEN = 60;
+/** …worth this many seconds of its rate (at least RIPE_MIN): a tap is worth a minute's work of it, and more. */
+export const RIPE_SECONDS = 45;
+export const RIPE_MIN = 5;
+/** A golden bubble (its good carried in full) is worth this much more; a job's gathering half as much again (design 9). */
+export const RIPE_GOLDEN = 1.5;
+export const RIPE_BY_JOB = 1.5;
+/** A barn gathers by itself the ripe bonuses of growers within this many columns. */
+export const BARN_REACH = 12;
+/** A gathering whose last stop is never reported is paid anyway after this many seconds of play. */
+export const GATHER_TIMEOUT = 90;
 
 /** One worker per this many people, oldest building first (design 7.2); the first person works at once (ceil). */
 export const PEOPLE_PER_WORKER = 3;

@@ -3,35 +3,10 @@
 import { describe, expect, test } from 'vitest';
 import { edgeKey, key } from '@/core/grid';
 import type { Edit } from '@/core/world';
-import { resolveScenario, scenario } from '@/scenario';
-import type { TownBuilder } from '@/scenario/builder';
-import { createEmpire, type Empire } from '../lights-api';
+import { createEmpire } from '../lights-api';
 import { coinOf, happinessFactor } from './empire';
+import { play, played, town } from './testing';
 import { BOAT_EVERY, COIN_SUMS, FIRST_NIGHT, RATE, SPECIAL, WRECK_BLOCKS } from './tuning';
-
-/** A town on flat land, resolved with its dressing. */
-export function town(build: (b: TownBuilder) => void, seed = 1) {
-  return resolveScenario(scenario({ name: 'lights.rules', seed, terrain: (t) => void t.flat(1), build }));
-}
-/** The empire sees an empty clearing first (so what is built next is the player's), then `build`. */
-export function played(build: (b: TownBuilder) => void, e: Empire = createEmpire(1, null, 0)) {
-  const empty = town(() => {});
-  e.see(empty.world, empty.shape, empty.dressing, null);
-  const t = town(build);
-  e.see(t.world, t.shape, t.dressing, null);
-  return { e, t };
-}
-/** Plays `seconds` of the game in steps of a quarter second. */
-export function play(e: Empire, seconds: number, from = { play: 0, now: 0 }): { play: number; now: number } {
-  let { play: p, now } = from;
-  e.tick(now, p);
-  for (let i = 0; i < seconds * 4; i++) {
-    p += 0.25;
-    now += 250;
-    e.tick(now, p);
-  }
-  return { play: p, now };
-}
 
 const placeHouse = (x: number, z: number): Edit => ({ type: 'placeBlock', cell: key(x, 1, z), kind: 'house', color: 0, from: null });
 
