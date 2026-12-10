@@ -142,6 +142,8 @@ export interface LightsRun {
   readonly great: readonly Light[];
   /** The Empire's rules being played. */
   readonly empire: Empire;
+  /** Every light that is on now (the fire, lighthouses, houses…), for the view's mist and map. Look. */
+  readonly lights: readonly Light[];
   /** The world or its plans changed: light it again, show the Empire, and save soon. */
   update(world: World, shape: ShapePlan): void;
   /** The town's dressing arrived: the Empire sees it (what has been made, the almanac's buildings). */
@@ -158,7 +160,8 @@ export interface LightsRun {
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
   const great: Light[] = [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }];
-  const field = maskOf(boot.plan.size, lightsOf(world, shape, great), boot.seen);
+  let lights = lightsOf(world, shape, great);
+  const field = maskOf(boot.plan.size, lights, boot.seen);
   setBuildGate((e) => mayBuild(field, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
@@ -206,7 +209,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     empire,
     update(w, s) {
       current = w;
-      field.setLights(lightsOf(w, s, great));
+      lights = lightsOf(w, s, great);
+      field.setLights(lights);
       empire.see(w, s, dressing, field);
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
     },
@@ -225,6 +229,9 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     },
     get takenOver() {
       return takenOver;
+    },
+    get lights() {
+      return lights;
     },
   };
 }

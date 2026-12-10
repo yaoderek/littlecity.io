@@ -37,7 +37,7 @@ import { GRADE, LOOK } from '@/style/look';
 import { PALETTE } from '@/style/palette';
 import { TERRAIN } from '@/style/terrain';
 import { SEASON_LOOK } from '@/style/season';
-import type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose } from './api';
+import type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose, MistMask } from './api';
 import {
   CAMERA_DISTANCE,
   CAMERA_FAR,
@@ -62,7 +62,7 @@ import { paperOf, seasonFrame, seasonGrade } from './season';
 import { hazy } from './pool';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
-import { mistField } from './mist';
+import { blendField, frontAt, mistField, revealOf, type MistLight, type Reveal } from './mist';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
@@ -81,7 +81,7 @@ import type { FullDrawing } from './sea/region';
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
 
-export type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose } from './api';
+export type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose, MistMask } from './api';
 export { overrideRegistries, registriesFor } from './registries';
 
 /** The fixed light every surface is shaded from (the spike's). */
@@ -306,7 +306,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // ── materials ────────────────────────────────────────────────────────────
   const v3 = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
   /** The Lights: the mist's field, shared by the composite and the over-the-page pass (setMist). */
-  const mistUniforms = { tMist: { value: null as THREE.Texture | null }, uMistSize: { value: new THREE.Vector2(1, 1) } };
+  const mistUniforms = {
+    tMist: { value: null as THREE.Texture | null },
+    tMistOld: { value: null as THREE.Texture | null },
+    uMistSize: { value: new THREE.Vector2(1, 1) },
+    uMistReveal: { value: new THREE.Vector4() },
+  };
   const surfaceUniforms = {
     ...mistUniforms,
     uSlots: { value: slotTex as THREE.Texture },
@@ -556,9 +561,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     });
   /** The Lights: a mist is drawn (setMist has a mask). Free build never has one: its composite is as ever. */
   let mistTex: THREE.DataTexture | null = null;
+  /** The field as it was before the light last changed, and the change spreading over it (art-0 fix 2). */
+  let mistOldTex: THREE.DataTexture | null = null;
+  let mistNow: { field: Uint8Array; bytes: Uint8Array; lights: readonly MistLight[] } | null = null;
+  let mistOld: Uint8Array | null = null;
+  let spread: { r: Reveal; from: number } | null = null;
   let mistVersion = -1;
-  let mistMask: { size: number; bytes: Uint8Array; version: number; lights?: readonly { x: number; z: number; great?: boolean }[] } | null = null;
-  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null } | null = null;
+  let mistMask: MistMask | null = null;
+  let worldMap: { pass: WorldMapPass; painted: number; shape: ShapePlan | null; compiled?: boolean } | null = null;
   const compositeDefines = (): Record<string, number> => ({ ...(halfInk ? { INK_TEX: 1 } : superSample > 1 ? { FINE_DEPTH: 1 } : {}), ...(mistTex ? { LIGHT_MIST: 1 } : {}) });
   const compositeMaterial = post(compositeDefines());
   // The half-resolution ink mask shares the uniforms but has its own target size.
@@ -1713,20 +1723,54 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       mistMask = mask;
       if (!mask) {
         mistTex?.dispose();
-        mistTex = null;
+        mistOldTex?.dispose();
+        mistTex = mistOldTex = null;
+        mistNow = mistOld = null;
+        spread = null;
         mistVersion = -1;
-        mistUniforms.tMist.value = null;
+        mistUniforms.tMist.value = mistUniforms.tMistOld.value = null;
+        mistUniforms.uMistReveal.value.set(0, 0, 0, 0);
       } else if (!mistTex || mistTex.image.width !== mask.size || mask.version !== mistVersion) {
         const data = mistField(mask.size, mask.bytes);
+        const lights = mask.lights ?? [];
+        const sized = (d: Uint8Array): THREE.DataTexture => {
+          const tex = new THREE.DataTexture(d, mask.size, mask.size, THREE.RGBAFormat, THREE.UnsignedByteType);
+          tex.minFilter = tex.magFilter = THREE.LinearFilter;
+          tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.needsUpdate = true;
+          return tex;
+        };
+        // The light spreads from the lamp that changed (or the mist closes in to it): the field before is
+        // kept beside the new one and the shaders blend the two behind a moving front. A change that
+        // comes before the last is done starts from where that one had got to.
+        const before = mistNow && mistNow.field.length === data.length ? mistNow : null;
+        const r = before ? revealOf(mask.size, before.bytes, mask.bytes, before.lights, lights) : null;
+        if (before && r) {
+          const now = lastSeconds ?? 0;
+          mistOld = spread ? blendField(mask.size, mistOld ?? before.field, before.field, spread.r, frontAt(spread.r, now - spread.from).radius) : before.field;
+          spread = { r, from: now };
+        } else if (!spread || !before) {
+          // (Only what is seen changed, and nothing is spreading: no front.)
+          spread = null;
+          mistOld = data;
+        }
+        mistOld ??= data;
+        mistNow = { field: data, bytes: mask.bytes.slice(), lights: lights.map((l) => ({ ...l })) };
         if (!mistTex || mistTex.image.width !== mask.size) {
           mistTex?.dispose();
-          mistTex = new THREE.DataTexture(data, mask.size, mask.size, THREE.RGBAFormat, THREE.UnsignedByteType);
-          mistTex.minFilter = mistTex.magFilter = THREE.LinearFilter;
-          mistTex.wrapS = mistTex.wrapT = THREE.ClampToEdgeWrapping;
-        } else (mistTex.image.data as Uint8Array).set(data);
-        mistTex.needsUpdate = true;
+          mistOldTex?.dispose();
+          // (The textures keep copies: the fields here are what the next change blends from.)
+          mistTex = sized(data.slice());
+          mistOldTex = sized(mistOld.slice());
+        } else {
+          (mistTex.image.data as Uint8Array).set(data);
+          mistTex.needsUpdate = true;
+          (mistOldTex!.image.data as Uint8Array).set(mistOld);
+          mistOldTex!.needsUpdate = true;
+        }
         mistVersion = mask.version;
         mistUniforms.tMist.value = mistTex;
+        mistUniforms.tMistOld.value = mistOldTex;
         mistUniforms.uMistSize.value.set(mask.size, 1 / mask.size);
       }
       if (was !== (mistTex !== null)) {
@@ -1737,6 +1781,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         else delete od.LIGHT_MIST;
         overlayMaterial.defines = od;
         overlayMaterial.needsUpdate = true;
+        ghostComposite.defines = mistTex ? { GHOST: 1, LIGHT_MIST: 1 } : { GHOST: 1 };
+        ghostComposite.needsUpdate = true;
         if (persp) {
           persp.overlay.defines = { ...od, PERSP: 1, ...(revz ? { REVZ: 1 } : {}) };
           persp.overlay.needsUpdate = true;
@@ -1808,6 +1854,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const dt = lastSeconds === null ? 0 : Math.max(0, seconds - lastSeconds);
       lastSeconds = seconds;
       groundMotion.tick(seconds);
+      // The Lights: the light's front, spreading from its lamp (or the mist closing in), until it is done.
+      if (spread) {
+        const f = frontAt(spread.r, seconds - spread.from);
+        mistUniforms.uMistReveal.value.set(spread.r.x, spread.r.z, f.radius, spread.r.grow ? 1 : -1);
+        if (f.done) {
+          spread = null;
+          mistUniforms.uMistReveal.value.set(0, 0, 0, 0);
+        }
+      }
       if (!samePose(shown, goal)) {
         shown = easePose(shown, goal, dt);
         applyCamera();
@@ -2026,22 +2081,33 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Empire: drawn far enough back the sea is a flat map (sea/flat.ts), laid over the page as it fades
       // in; once it covers everything the world is not drawn at all.
       let flatPass = seaOn() && !lens ? seaView!.hooks.flat() : null;
+      // The Lights: the chart is painted a few rows a frame whenever the mask or the land changed, so it
+      // is ready before it is asked for (art-0 fix 11: the first M no longer waits for it).
+      if (mistMask && shape && worldMapOn()) {
+        const wm = (worldMap ??= { pass: createWorldMapPass(), painted: -1, shape: null });
+        if (wm.painted !== mistVersion || wm.shape !== shape) {
+          wm.painted = mistVersion;
+          wm.shape = shape;
+          wm.pass.begin({ size: mistMask.size, height: shape.terrain.height, bytes: mistMask.bytes, lights: mistMask.lights, goal: mistMask.goal });
+          if (!wm.compiled) {
+            wm.compiled = true;
+            void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
+          }
+        }
+        wm.pass.step();
+      }
       if (!flatPass && worldMapOn() && !lens) {
         const fade = flatFade(flatAmount(shown.zoom, aspect()));
-        if (fade > 0) {
-          const wm = (worldMap ??= { pass: createWorldMapPass(), painted: -1, shape: null });
-          // Painted again when the mask or the land changed (only while the map shows).
-          if (wm.painted !== mistVersion || wm.shape !== shape) {
-            wm.painted = mistVersion;
-            wm.shape = shape;
-            if (mistMask && shape) wm.pass.paint({ size: mistMask.size, height: shape.terrain.height, bytes: mistMask.bytes, lights: mistMask.lights });
-          }
+        if (fade > 0 && worldMap) {
+          const wm = worldMap;
+          wm.pass.ready();
           const u = wm.pass.uniforms;
           (u.uEye!.value as THREE.Vector3).set(...frame.eye);
           (u.uRight!.value as THREE.Vector3).set(frame.right[0] * frame.halfW, frame.right[1] * frame.halfW, frame.right[2] * frame.halfW);
           (u.uUp!.value as THREE.Vector3).set(frame.up[0] * frame.halfH, frame.up[1] * frame.halfH, frame.up[2] * frame.halfH);
           (u.uForward!.value as THREE.Vector3).set(...frame.forward);
           u.uAlpha!.value = fade;
+          u.uNight!.value = Math.min(1, Math.max(0, grade.glow));
           flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
         }
       }

@@ -15,6 +15,16 @@ import type { LifeStage, Signals } from '@/life/api';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
 
 /** Orthographic orbit camera. Scenario cameras use the same shape. */
+/** The Lights: what the view is given of the mist (setMist). */
+export interface MistMask {
+  size: number;
+  /** A byte a column, row-major: 0 unknown, 1 seen, 2 clear. */
+  bytes: Uint8Array;
+  version: number;
+  lights?: readonly { x: number; z: number; great?: boolean; id?: string }[];
+  goal?: { x: number; z: number };
+}
+
 export interface CameraPose {
   /** Degrees about the vertical axis. 0 looks north (toward −z); 90 looks west (toward −x). */
   yaw: number;
@@ -184,9 +194,11 @@ export interface TownView {
    * The Lights (docs/lights/CONTRACTS.md): the mist over what no light reaches, from the Light owner's mask
    * (a byte a column, row-major, size × size: 0 unknown, 1 seen, 2 clear). Redrawn only when `version`
    * changes. Null (Free build, and until a mask is given) draws no mist at all. `lights` (optional): the
-   * player's lights, marked on the flat map at far zoom.
+   * player's lights (the landing's fire has id 'fire'): a change of light spreads from the lamp that
+   * changed, and each is marked on the flat map. `goal` (optional): the Great Lighthouse's column, hinted
+   * on the map.
    */
-  setMist?(mask: { size: number; bytes: Uint8Array; version: number; lights?: readonly { x: number; z: number; great?: boolean }[] } | null): void;
+  setMist?(mask: MistMask | null): void;
 
   /** Match the canvas's CSS size. Call on window resize. */
   resize(width: number, height: number): void;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { MAP_SCALE, worldMapPixels } from './worldmap';
+import { chartMarks, chartPainter, MAP_SCALE, roseAt, worldMapPixels } from './worldmap';
 
 describe('the flat map of the one world', () => {
   // A 64 world: an island round (20, 32) under the light, another round (48, 32) only seen, the rest unknown.
@@ -39,8 +39,25 @@ describe('the flat map of the one world', () => {
     expect(alpha(48.5, 32.5)).toBe(255);
   });
 
-  test('a light is marked warm', () => {
-    const l = rgb(22.5, 28.5);
-    expect(l[0]).toBeGreaterThan(l[2] + 60);
+  test('painted a few rows at a time, the chart is the same as painted at once', () => {
+    const p = chartPainter({ size, height, bytes });
+    let frames = 0;
+    while (!p.step(16)) frames++;
+    expect(frames).toBe(W / 16 - 1);
+    expect(p.out).toEqual(px);
+  });
+
+  test('home, each great light and the goal are marked; small lights are not', () => {
+    const marks = chartMarks({
+      lights: [{ x: 30, z: 30, great: false, id: 'house@1' }, { x: 40, z: 10, great: true, id: 'lh@2' }, { x: 20, z: 32, great: true, id: 'fire' }],
+      goal: { x: 60, z: 60 },
+    });
+    expect(marks.map((m) => m.kind)).toEqual(['home', 'great', 'goal']);
+    expect(marks[0]).toMatchObject({ x: 20.5, z: 32.5 });
+  });
+
+  test('the compass rose sits in the corner away from home and the goal', () => {
+    const [x, z] = roseAt(256, [{ x: 40, z: 40, kind: 'home' }, { x: 220, z: 220, kind: 'goal' }]);
+    expect(x < 128 !== z < 128).toBe(true);
   });
 });

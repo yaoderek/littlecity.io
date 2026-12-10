@@ -23,6 +23,7 @@
 import { SEASON_FRAGMENT, SEASON_VERTEX } from './season';
 import { SEA_FRAGMENT, SEA_VERTEX, SEA_VERTEX_MAIN } from './sea';
 import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
+import { MIST_GLSL } from '../mist';
 
 export const NOISE = /* glsl */ `
 float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -219,8 +220,7 @@ uniform vec3 uLight;
 uniform float uSlab;      // the slab's corner radius: the map's edge is a rounded square
 uniform float uMapHalf;   // half the map's width (24 on the island; one world)
 #ifdef LIGHT_MIST
-uniform sampler2D tMist;  // The Lights: the mist (render/mist.ts), over-the-page passes only
-uniform vec2 uMistSize;
+${MIST_GLSL}
 #endif
 uniform float uTime;
 uniform float uPx;        // device pixels per world unit in the render target
@@ -616,9 +616,7 @@ void main(){
 #ifdef LIGHT_MIST
   // The Lights: what is drawn over the finished page (smoke, beams, spray) is gone into the mist with the rest.
   {
-    vec2 mu = vW.xz * uMistSize.y;
-    vec2 outside = max(-mu, mu - 1.0) * uMistSize.x;
-    oColor *= texture(tMist, clamp(mu, 0.0, 1.0)).r * (1.0 - smoothstep(0.0, 12.0, max(outside.x, outside.y)));
+    oColor *= mistAt(vW.xz).r;
   }
 #endif
 #elif defined(GHOST)
