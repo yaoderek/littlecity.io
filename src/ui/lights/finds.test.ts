@@ -14,7 +14,8 @@ describe("a find's words", () => {
     expect(findName(f('beacon'), false)).toBe('A dead beacon');
     expect(findName(f('beacon'), true)).toBe('A beacon, burning again');
     expect(findName(f('timber', 'timber'), false)).toBe('Good timber');
-    expect(findName(f('shoal'), false)).toBe('');
+    expect(findName(f('shoal'), false)).toBe('A shoal');
+    expect(findName(f('fragment', 'fragment'), false)).toBe('A bottle with a chart in it');
   });
   test('one line each, changing once it is done', () => {
     expect(findLine(f('wreck'), false)).not.toBe(findLine(f('wreck'), true));

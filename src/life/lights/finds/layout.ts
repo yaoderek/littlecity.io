@@ -83,7 +83,7 @@ export interface RuinLay {
   /** The props of the old empire standing on free ground: a fallen column, a carved stone, an arch or steps. */
   props: (Spot & { kind: 'column' | 'carved' | 'arch' | 'steps' })[];
   crows: Spot[];
-  /** Where the mend bubble hangs: over the biggest building, or over the find. */
+  /** Where the mend bubble stands: at the foot of the biggest building (its middle, a little over the ground), or at the find. */
   bubble: { x: number; y: number; z: number };
 }
 
@@ -172,7 +172,16 @@ export function ruinLay(shape: ShapePlan, f: Find, seed: number, hut: boolean): 
   if (arch) crows.push({ x: arch.x - Math.cos(arch.yaw) * 0.6, y: arch.y + 1.22, z: arch.z + Math.sin(arch.yaw) * 0.6, yaw: arch.yaw + 1.4 });
   const big = buildings[0];
   const ground = heightAt(shape, f.x, f.z) * CELL_H;
-  const bubble = big ? { x: big.top.x, y: big.top.y + 1.1, z: big.top.z } : { x: f.x + 0.5, y: ground + 1.6, z: f.z + 0.5 };
+  const foot = (b: (typeof buildings)[number]): { x: number; y: number; z: number } => {
+    let x = 0, z = 0, y = Infinity;
+    for (const c of b.cells) {
+      x += keyX(c) + 0.5;
+      z += keyZ(c) + 0.5;
+      y = Math.min(y, keyY(c) * CELL_H);
+    }
+    return { x: x / b.cells.length, y: y + 0.55, z: z / b.cells.length };
+  };
+  const bubble = big ? foot(big) : { x: f.x + 0.5, y: ground + 0.55, z: f.z + 0.5 };
   return { buildings, ivy, moss, props, crows, bubble };
 }
 
