@@ -1,5 +1,36 @@
 # Town (Stage 1) — running note
 
+## Art-1 fix pass (branch `lights/1-fix-town`, 2026-12-09)
+
+Pictures: `.context/fix-town/fix*.png|jpg` in the worktree. Tools there: `probe.mjs` (frame costs round a house
+placement, `--click` for a real click, `--profile` for a CPU profile), `sky.mjs` (nightfall: gaps, lightness, a strip).
+
+| Fix | State | What |
+|---|---|---|
+| 1 wreck | done | `src/life/lights/beach.ts`: the hull (3.2 long, `WRECK_SCALE` 2.9) lies heeled on the lowest land (height 1) by the water, chosen from the terrain alone (same place every opening): never within half a column of higher ground, inside the fire's light, sand preferred, the fire's side of any stream first. Mast snapped at half height with a cocked yard and a torn sail in rags; 8 blocks + oars, barrel, rope, broken planks strewn toward the fire (never into water); drag marks. Settlers by the hull, one laying the fire. Opening view (`src/app/main.ts` homeCamera, chapter 1): zoom 2.7 on the wreck–cargo–fire. Seed 7 and 3: the only beaches in the light are across the cove/stream from the fire's terrace, so the wreck lies there. |
+| 2 dusk, nightfall | done | Dusk held at the grade's peak (`DUSK_PEAK`), dusk mist pinks toward the top of the picture (composite). First house: `signals.glideTime('night', { at: 0.2, seconds: 5 })` (new optional `GlideHow`, Free build never passes it): eased, lightness 183→71 over ~5 s, no step. The fire's keeper (last settler) stands at the hearth from the start and lights it ~1.4 s into the glide. |
+| 3 tokens | done | Flying coins, cards, stars: `setParams(…, w = TOKEN 2)` → surface shader writes them self-lit (glow 1), composite never fogs glow ≥ 0.996. Keep colour and size by day and night. Chapter 1: gold flies to the Blocks count when the count is hidden (a hidden element reports 0,0). |
+| 5 lit homes | done | `window-light.behaviour.ts`: in an empire every home (not inns/shops) is lit from nightfall to 60% of dawn (`empireLight`). `doorlight.system.ts`: a warm pool at each home's door (caps 40/20/0). |
+| 7 smoke | done | The fire's smoke is 4 soft MIST puffs (`smokePuffMesh`, a shade darker than the chimneys'), posed on twos, rising 1.5, leaning with the wind, thinning (`puffOpacity`). |
+| 11 hitch | part | See below. |
+| 14 name | done | Label lifted above the star ring; `.lc-unlock[data-ui='discovery']` paper tag in `src/ui/lights/lights.css` (a marked addition in the interface's file). |
+| 16 | part | Flame redrawn 6×/s (was 12). Flag waits for its crowd (re-gathers every 1.5 s; alone only if nobody comes or there is no board). Straw hats thrown from where each person stood. Not done: trees swaying under the mist (needs LIGHT_MIST on every surface material: a recompile of every shader, the Windows-freeze risk); flag behind a house (the player's placement). |
+
+**Freezes and the hitch (measured with timers round each piece of the frame, seed 7, 1440×900, headless on the real card):**
+
+- The first click of the page (whatever it is: in Empire usually the first house) creates the AudioContext
+  (`src/sound/context.ts` holdAudio, from sound.system's first gesture): **137 ms** in one task, plus 23 ms
+  for the music's start. That is the 247 ms freeze's bulk. Shell/sound's, not fixed (it must happen in a gesture).
+- The house frame was ~80 ms: dressing resolve (`game.poll`) 17–25 ms; **60 sheep each re-working the meadow
+  (`meadowOf`) ~25 ms**; **a sailboat re-working the sea lane ~12 ms**; life.sync 5–7; drawSeen 1.5–2.5. Fixed
+  the sheep (one meadow per town plan) and the boats (`src/life/boats/lane.ts`: lane kept while land and blocks
+  over water are unchanged). Now ~35 ms: poll 17–25 (resolver/shell), life.sync 4–7 (people, harbour, ferry),
+  setDressing 2, drawSeen 1.5 (render).
+- The edit's own frame: 12 ms resolve + `empire.see` 3–8 ms (Rules) + `ui.beforeRender` 7–9 ms (Interface) +
+  render 5–13. The first house costs more once: `view.setTown` 9–22 ms, render 11–13 ms (its meshes).
+- Hovering: `ui.beforeRender` up to 31 ms on the first hover (Interface's ghost).
+
+
 Branch `lights/1-town` (worktree `wt-lights-1-town`). Owns `src/life/lights/**`, `src/parts/lights/**`.
 Every system begins `const empire = empireOf(ctx.stage); if (!empire) return;` (`src/life/lights/empire.ts`:
 the empire given with `useEmpire`, else one attached through src/empire/stage.ts that has `ripe()` and
