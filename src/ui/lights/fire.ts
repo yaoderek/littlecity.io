@@ -12,6 +12,7 @@
 //          │ ● 60     │        the pill, its tail on the top of the flames
 //          └────╲╱────┘
 
+import { blockIcon } from './block-icon';
 import type { Vec3 } from '@/core/mat4';
 import type { Light } from '@/empire/light';
 import { t } from '@/i18n';
@@ -25,7 +26,7 @@ import { goldText } from './words';
 const LINGER_MS = 6000;
 
 /** A block, drawn in ink like the tray's icons (small). */
-const BLOCK = `<svg class="lc-fire-block" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5 20 8v8.4L12 21l-8-4.6V8z" fill="#e8c48e" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 8l8 4.5L20 8M12 12.5V21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const BLOCK = blockIcon('lc-fire-block');
 
 export interface FirePill {
   readonly el: HTMLElement;
