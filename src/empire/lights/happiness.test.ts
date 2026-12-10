@@ -7,7 +7,8 @@ import { createEmpire } from '../lights-api';
 import { happinessFactor } from './empire';
 import { happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
 import { play, played } from './testing';
-import { FIRST_SETTLERS, HAPPY_TO_ARRIVE, RATE, WANT_FROM } from './tuning';
+import { ENTRIES } from '@/guide/entries';
+import { BOAT_EVERY, FIRST_SETTLERS, HAPPY_TO_ARRIVE, RATE, WANT_FROM } from './tuning';
 
 const none: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0 };
 /** Two big houses for 24 people. */
@@ -22,7 +23,7 @@ describe('people', () => {
   test('the first twelve come whatever the happiness; past them, only at 40 or more', () => {
     const e = createEmpire(1, null, 0);
     played(homes24, e); // no food, no green: an unhappy town
-    play(e, 600);
+    play(e, BOAT_EVERY * 15);
     expect(e.homes).toBe(24);
     expect(e.happiness).toBeLessThan(HAPPY_TO_ARRIVE);
     expect(e.people).toBe(FIRST_SETTLERS);
@@ -35,7 +36,7 @@ describe('people', () => {
       trees(b);
       b.put('stall', 20, 14);
     }, e);
-    play(e, 600);
+    play(e, BOAT_EVERY * 15);
     expect(e.happiness).toBeGreaterThanOrEqual(HAPPY_TO_ARRIVE);
     expect(e.people).toBe(24);
   });
@@ -76,7 +77,7 @@ describe('the wants', () => {
       trees(b);
       b.put('stall', 20, 14);
     }, e);
-    play(e, 600);
+    play(e, BOAT_EVERY * 15);
     expect(e.wants.food).toBeGreaterThan(0);
     expect(e.wants.green).toBe(1);
     expect(e.wants.fun).toBe(0); // 24 people, nowhere to play
@@ -94,15 +95,15 @@ describe('the multiplier', () => {
       b.house(10, 10, { w: 4, d: 2 }); // 4 people: food counts from 6, so nothing yet
       b.put('stall', 20, 14);
     }, e);
-    play(e, 60);
+    play(e, BOAT_EVERY * 3);
     expect(e.happiness).toBe(50);
     expect(e.rate).toBeCloseTo(RATE.stall);
     const u = createEmpire(1, null, 0);
     played((b) => {
       homes24(b);
-      b.put('stall', 20, 14).put('stall', 30, 14);
+      ENTRIES.find((x) => x.id === 'shop')!.build(b); // a shop: no food for anyone
     }, u);
-    play(u, 600);
+    play(u, BOAT_EVERY * 15);
     const f = happinessFactor(u.happiness);
     expect(u.happiness).toBeLessThan(50);
     for (const p of u.producers()) if (p.staffed) expect(p.rate).toBeCloseTo(RATE[p.kind] * f, 6);

@@ -7,7 +7,7 @@ import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { awayHours } from './away';
 import { play, played, town } from './testing';
-import { AWAY_MAX_HOURS } from './tuning';
+import { AWAY_MAX_HOURS, BOAT_EVERY } from './tuning';
 
 const HOUR = 3600_000;
 const stalls = (b: TownBuilder) => {
@@ -19,7 +19,7 @@ const stalls = (b: TownBuilder) => {
 function working(build = stalls) {
   const e = createEmpire(1, null, 0);
   const { t } = played(build, e);
-  const at = play(e, 60);
+  const at = play(e, BOAT_EVERY * 3); // settled: both stalls staffed
   return { e, t, at };
 }
 

@@ -13,7 +13,7 @@ import { createEmpire } from '../lights-api';
 import { findLinks, shareOf } from './chains';
 import { play, played, town } from './testing';
 import { findProducers } from './gold';
-import { BARN_REACH, CHAIN_UNIT, GOOD_VALUE, LINK_FULL, LINK_NONE, RATE, RIPE_BY_JOB, RIPEN } from './tuning';
+import { BARN_REACH, BOAT_EVERY, CHAIN_UNIT, GOOD_VALUE, LINK_FULL, LINK_NONE, RATE, RIPE_BY_JOB, RIPEN } from './tuning';
 
 function entry(id: string) {
   return resolveScenario(guideScenario(ENTRIES.find((x) => x.id === id)!));
@@ -62,7 +62,7 @@ describe('staffing', () => {
       b.put('stall', 20, 10).put('stall', 10, 10).put('stall', 30, 10);
       b.house(10, 20, { w: 2, d: 2 }).house(20, 20, { w: 2, d: 2 });
     }, e);
-    play(e, 60);
+    play(e, BOAT_EVERY * 3);
     expect(e.people).toBe(4);
     const stalls = e.producers().filter((p) => p.kind === 'stall');
     expect(stalls.map((s) => s.staffed)).toEqual([true, true, false]);
@@ -117,7 +117,7 @@ describe('chains', () => {
         build(b);
         b.house(30, 30, { w: 4, d: 2 }); // 4 people: 2 workers, and too few to feel a want
       }, e);
-      play(e, 90);
+      play(e, BOAT_EVERY * 3);
       return e.rate;
     };
     const rn = rateOf(orchardAndShop(15));
@@ -132,7 +132,7 @@ describe('chains', () => {
       orchardAndShop(15)(b);
       b.house(30, 30, { w: 4, d: 2 });
     }, e);
-    play(e, 90);
+    play(e, BOAT_EVERY * 3);
     const l = e.links().find((x) => x.good === 'apples')!;
     expect(l).toBeDefined();
     expect(l.rate).toBeGreaterThan(0);

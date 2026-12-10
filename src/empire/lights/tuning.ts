@@ -14,8 +14,9 @@ export const FENCE_SQUARES_PER_BLOCK = 3;
 
 /** Special pieces: the gold price of the first one, and how much dearer each next one is (design 7.1, 6). */
 export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chapter: number }> = {
-  // A stall is the first thing gold buys: the first two discoveries and a few fish pay for it.
-  stall: { price: 30, growth: 1.25, chapter: 2 },
+  // A stall is the first thing gold buys: the early discoveries' gold and a few fish (sim: bought at ~4 min).
+  stall: { price: 60, growth: 1.25, chapter: 2 },
+  // The fountain and windmill join it: a little dearer each, for green, water and the bread chain.
   fountain: { price: 60, growth: 1.25, chapter: 2 },
   windmill: { price: 90, growth: 1.3, chapter: 2 },
   // The Lighthouse paces the spread (design 6): its price climbs steeply.
@@ -27,15 +28,16 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
 };
 
 /**
- * Discovery (design 7.5): the first of each almanac building pays blocks by its size, one per two pieces of
- * its recipe, from 2 to 12; and gold, so much a block: the first cottage and a second find buy the stall.
+ * Discovery (design 7.5): the first of each almanac building pays blocks by its size, one per three pieces
+ * of its recipe, from 2 to 12; and gold, so much a block. One per two made blocks so plentiful that the
+ * model player never needed a tree felled; one per three keeps felling in the opening (sim).
  */
 export const PRIZE_BLOCKS_MIN = 2;
 export const PRIZE_BLOCKS_MAX = 12;
-export const PRIZE_SIZE_PER_BLOCK = 2;
-export const PRIZE_GOLD_PER_BLOCK = 5;
+export const PRIZE_SIZE_PER_BLOCK = 3;
+export const PRIZE_GOLD_PER_BLOCK = 4;
 
-/** Blocks bought with gold (design 7.1): the first costs this much; each one bought makes the next dearer. */
+/** Blocks bought with gold (design 7.1): the first costs about a catch of fish; each bought makes the next 3% dearer. */
 export const BLOCK_PRICE = { first: 6, growth: 1.03 };
 
 /**
@@ -100,10 +102,15 @@ export const COIN_SECONDS = 4;
 /** The round sums a coin may be. */
 export const COIN_SUMS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000] as const;
 
-/** People (design 7.3): a boat comes every this many seconds of play while homes are empty… */
-export const BOAT_EVERY = 15;
+/**
+ * People (design 7.3): a boat comes every this many seconds of play while homes are empty (faster as
+ * happiness multiplies, ×1.5 at 100)… The settlers are the opening's clock: at 170 s and two a boat the
+ * model player's twelve are in and the flag up at 12.3 minutes (the target is 10 to 20); at 100 s it was
+ * 7.3, at 150 s 10.9 (too near the floor).
+ */
+export const BOAT_EVERY = 170;
 /** …bringing at most this many. */
-export const BOAT_MAX = 3;
+export const BOAT_MAX = 2;
 /** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
@@ -119,18 +126,18 @@ export const WALL_SQUARES_PER_GUARD = 10;
 /** Goods that are food (for the food want). */
 export const FOODS = ['loaves', 'fish', 'apples', 'honey', 'herbs'] as const;
 
-/** Chapter 1's first night lasts this many seconds of play after the first house stands (design 4). */
-export const FIRST_NIGHT = 45;
+/** Chapter 1's first night lasts this many seconds of play after the first house stands (design 4): long enough to be a night, short enough that chapter 2 begins at 1.5 minutes. */
+export const FIRST_NIGHT = 90;
 
 /**
- * Mini-games (design 9). Fishing: a catch of 3 to 9 gold by its quality (a few seconds of a stall: worth it
- * before the stall, a bonus after). Felling: 1 to 3 blocks by its quality, never none (never stuck, Review
+ * Mini-games (design 9). Fishing: a catch of 3 to 8 gold by its quality (a few seconds of a stall: worth it
+ * before the stall, a bonus after). Felling: a block or two by its quality, never none (never stuck, Review
  * Focus 3). Each pays in full for the first FULL_GOES in a town day, then TAPER as much again each go after,
- * never under 1.
+ * never under 1 (a town day is ten minutes: the opening's fishing is not tapered away).
  */
 export const JOB = {
-  fishGold: 6,
-  fellBlocks: 2,
+  fishGold: 5,
+  fellBlocks: 1.5,
   fullGoes: 5,
   taper: 0.6,
 };

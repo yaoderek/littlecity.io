@@ -10,13 +10,15 @@ import { BLOCK_PRICE, FIRST_NIGHT, JOB, SPECIAL, TOWN_DAY, WRECK_BLOCKS } from '
 const at = key(10, 1, 10);
 
 describe('felling and fishing', () => {
-  test('felling pays 1 to 3 blocks by how well it went, never none', () => {
+  test('felling pays a block or two by how well it went, never none', () => {
     const e = createEmpire(1, null, 0);
     const got: EmpireEvents['blocks'][] = [];
     e.on('blocks', (p) => got.push(p));
     expect(e.jobPaid('felling', 0, at).blocks).toBe(1);
-    expect(e.jobPaid('felling', 1, at).blocks).toBe(3);
-    expect(e.blocks).toBe(WRECK_BLOCKS + 4);
+    const best = e.jobPaid('felling', 1, at).blocks;
+    expect(best).toBe(Math.round(JOB.fellBlocks * 1.5));
+    expect(best).toBeGreaterThan(1);
+    expect(e.blocks).toBe(WRECK_BLOCKS + 1 + best);
     expect(got.map((g) => g.why)).toEqual(['felling', 'felling']);
   });
 

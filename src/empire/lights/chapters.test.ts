@@ -5,7 +5,7 @@ import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire } from '../lights-api';
 import { bringsTo, goalOf } from './chapters';
 import { play, played, town as townOf } from './testing';
-import { FIRST_NIGHT } from './tuning';
+import { BOAT_EVERY, FIRST_NIGHT } from './tuning';
 
 const facts = { houseBuilt: false, nightPassed: false, people: 0, stallEarning: false, flags: 0 };
 
@@ -67,7 +67,7 @@ describe('through chapter 2', () => {
     played(town(false), e);
     let at = play(e, FIRST_NIGHT + 1);
     expect(chapters).toEqual([2]);
-    at = play(e, 300, at);
+    at = play(e, BOAT_EVERY * 8, at);
     expect(e.people).toBe(12);
     expect(e.goal).toMatchObject({ done: 2, of: 3 });
     expect(e.chapter).toBe(2);
