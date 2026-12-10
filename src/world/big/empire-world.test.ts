@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { FIRE_REACH, maskOf, SMALL_REACH, TETHER, type Light } from '@/empire/light';
+import { ruinStage } from '@/world/damage';
 import { BANDS, bandOf, EMPIRE_SIZE, generateEmpireWorld, MARGIN_CAPITAL, MARGIN_HOME, MARGIN_LAND, SHAPED_FOR, type Band, type EmpireWorld } from './empire-world';
 
 afterAll(() => setMapSize(48));
@@ -57,7 +58,8 @@ describe('the empire world', () => {
     for (const c of plan.landing.stream) expect(terrain.height[c]).toBe(0);
     expect(world.blocks.size).toBeGreaterThanOrEqual(30);
     for (const [c, b] of world.blocks) {
-      expect(b.kind).toBe('tree');
+      // Trees, and the old empire's ruins (damage stage 3).
+      if (b.kind !== 'tree') expect(ruinStage(b.ruin), b.kind).toBe(3);
       expect(terrain.height[at(keyX(c), keyZ(c))]).toBeGreaterThan(0);
     }
     // The capital toward the far corner, with the Great Lighthouse.
@@ -70,7 +72,8 @@ describe('the empire world', () => {
     const of = (b: Band) => lands.filter((l) => l.band === b && !l.islet);
     for (const { band } of BANDS) expect(of(band).length, band).toBeGreaterThanOrEqual(1);
     const kinds = (b: Band) => new Set(lands.filter((l) => l.band === b).flatMap((l) => l.holds.map((h) => h.kind)));
-    for (const k of ['wreck', 'ruins', 'dead-beacon'] as const) expect(kinds('wilds').has(k), `${k} in ${[...kinds('wilds')].join(',')} on ${lands.filter((l) => l.band === 'wilds').length}`).toBe(true);
+    for (const k of ['ruins', 'dead-beacon'] as const) expect(kinds('wilds').has(k), `${k} in ${[...kinds('wilds')].join(',')} on ${lands.filter((l) => l.band === 'wilds').length}`).toBe(true);
+    expect(plan.finds.filter((f) => f.kind === 'wreck').length).toBeGreaterThanOrEqual(2);
     expect(lands.filter((l) => l.holds.some((h) => h.kind === 'survivor-town' && !h.nation)).length).toBeGreaterThanOrEqual(2);
     expect(of('red-sails').every((l) => l.holds.some((h) => h.kind === 'fort' && h.nation === 'red-sails'))).toBe(true);
     expect(of('grey-court').every((l) => l.holds.some((h) => h.kind === 'fort' && h.nation === 'grey-court'))).toBe(true);
