@@ -9,7 +9,8 @@
 //              squad a tap away (the bubble over the barracks, until the Interface owner's menu:
 //              `window.__lc.barracks.train()`)
 //
-// Made the honest way (../lights-ready.ts). WRITTEN: the gold and blocks granted (Stage.grant); the islet (seed 7's
+// Seeds whose landing has no open sea by it (seed 1's lies by a stream) get no islet: the camera on the nearest lit
+// water, to bridge that. Made the honest way (../lights-ready.ts). WRITTEN: the gold and blocks granted (Stage.grant); the islet (seed 7's
 // landing has none within reach: raised with the land tools before the light reached it, as the world's own islet
 // would stand, and two trees planted on it); for the barracks the people (the homes full again after the first
 // squad left them, as boats would fill them).
@@ -49,12 +50,21 @@ export interface BridgeSpot {
 }
 
 /**
- * Where an islet would lie five squares off the lit shore: a column of lit land at level 1, five squares of open
+ * Where an islet would lie five squares off the lit shore (or a little farther, see spotAt): a column of lit land at level 1, five squares of open
  * water straight out from it (water either side too, so the bridge stands clear of the coast; the first square
  * lit, as the player could lay it), and beyond them a 3 × 3 of water under the cloud with water round it. The
  * one nearest the fire.
  */
-export function bridgeSpot(st: Stage, gap = 5): BridgeSpot | null {
+export function bridgeSpot(st: Stage): BridgeSpot | null {
+  // Five squares; where the light already reaches past an islet five out, the nearest farther (to eight).
+  for (let gap = 5; gap <= 8; gap++) {
+    const s = spotAt(st, gap);
+    if (s) return s;
+  }
+  return null;
+}
+
+function spotAt(st: Stage, gap: number): BridgeSpot | null {
   let best: { s: BridgeSpot; d: number } | null = null;
   const water = (x: number, z: number): boolean => heightAt(st, x, z) === 0 && !hasBlock(st, x, z);
   for (let dz = -30; dz <= 30; dz++)
@@ -125,8 +135,19 @@ export function bridgeScene(st: Stage, town: (st: Stage) => unknown): { spot: Br
   }
   // What the player has by now (WRITTEN, see Stage.grant): 20 blocks (an Arch is a block) and 300 gold.
   st.grant({ setGold: 300, setBlocks: 20 });
-  const at = spot ? { x: (spot.shore[0] + spot.islet[4]![0]) / 2 + 0.5, z: (spot.shore[1] + spot.islet[4]![1]) / 2 + 0.5 } : { x: st.fire.x + 0.5, z: st.fire.z + 0.5 };
+  // (A landing with no open sea by it, as seed 1's by its stream: the camera on the nearest lit water to bridge.)
+  const at = spot ? { x: (spot.shore[0] + spot.islet[4]![0]) / 2 + 0.5, z: (spot.shore[1] + spot.islet[4]![1]) / 2 + 0.5 } : nearestWater(st);
   return { spot, look: { ...at, zoom: 2.6 } };
+}
+
+function nearestWater(st: Stage): { x: number; z: number } {
+  let best = { x: st.fire.x + 0.5, z: st.fire.z + 0.5 }, bd = Infinity;
+  for (let dz = -30; dz <= 30; dz++)
+    for (let dx = -30; dx <= 30; dx++) {
+      const x = st.fire.x + dx, z = st.fire.z + dz, d = Math.hypot(dx, dz);
+      if (d < bd && heightAt(st, x, z) === 0 && st.field.clear(x, z)) [bd, best] = [d, { x: x + 0.5, z: z + 0.5 }];
+    }
+  return best;
 }
 
 // ── the barracks ─────────────────────────────────────────────────────────────────────────────────────
@@ -227,9 +248,13 @@ export function barracksScene(st: Stage, town: (st: Stage) => unknown): { lot: B
   st.e.buySpecial('flag');
   const plaza = st.at.get('plaza') ?? [];
   const cx = plaza.reduce((a, c) => a + c[0], 0) / Math.max(1, plaza.length), cz = plaza.reduce((a, c) => a + c[1], 0) / Math.max(1, plaza.length);
+  // On the plaza, nearest its middle; where the landing's plan has no plaza, by the fire.
+  const spots: Col[] = plaza.length ? [...plaza] : [];
+  if (!spots.length) for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) if (Math.hypot(dx, dz) >= 3) spots.push([st.fire.x + dx, st.fire.z + dz]);
+  const [mx, mz] = plaza.length ? [cx, cz] : [st.fire.x, st.fire.z];
   setBuildGate((edit) => mayBuild(st.field, edit));
   try {
-    for (const [x, z] of [...plaza].sort((p, q) => Math.hypot(p[0] - cx, p[1] - cz) - Math.hypot(q[0] - cx, q[1] - cz))) {
+    for (const [x, z] of spots.sort((p, q) => Math.hypot(p[0] - mx, p[1] - mz) - Math.hypot(q[0] - mx, q[1] - mz))) {
       const was = st.b.world;
       try {
         st.b.put('flag', x, z);
