@@ -6,7 +6,7 @@ import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH, SKIFF_BAND } from '@/world/big/finds';
 import { HELM, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
-import { CATCH, CLIMB, createVoyage, ROW, shareFn, type Voyage, type VoyageRules } from './voyage';
+import { CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, shareFn, sweep, type Voyage, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -203,6 +203,53 @@ describe('the boat', () => {
     const h = b.heading;
     for (let i = 0; i < 20; i++) stepBoat(b, -1, calm, solid, 0.05);
     expect(Math.abs(turnFrom(h, b.heading))).toBeGreaterThan(10);
+  });
+
+  test('a straight run of 60 columns leaves no unexplored column within 14 of her track, however long the frames', () => {
+    const n = 256;
+    for (const stepLen of [0.1, 0.43, 0.75, 1.3, 2.9]) {
+      const field = maskOf(n, [], new Uint8Array(n * n));
+      const a = { x: 60.3, z: 100.7 }, b = { x: 60.3 + 60 * Math.cos(0.4), z: 100.7 + 60 * Math.sin(0.4) };
+      let last: { x: number; z: number } | null = null;
+      // As the voyage does: a look each time she has moved LOOK_STEP, swept from the last.
+      for (let s = 0; s <= 60; s += stepLen) {
+        const p = { x: a.x + (b.x - a.x) * (s / 60), z: a.z + (b.z - a.z) * (s / 60) };
+        if (!last || Math.hypot(p.x - last.x, p.z - last.z) >= LOOK_STEP) {
+          sweep(field, last, p);
+          last = p;
+        }
+      }
+      sweep(field, last, b);
+      const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz;
+      for (let z = 70; z < 160; z++)
+        for (let x = 40; x < 140; x++) {
+          const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
+          if (Math.hypot(x - a.x - dx * u, z - a.z - dz * u) <= 14) expect(field.seen(x, z), `${x},${z} at step ${stepLen}`).toBe(true);
+        }
+    }
+  });
+
+  test('the explored swath follows her whole voyage and is kept', () => {
+    const { v, w, field } = boatIn(7);
+    const track: { x: number; z: number }[] = [];
+    v.takeHelm(true);
+    v.throttle = 1;
+    const way = w.plan.seaway;
+    const end = way[way.length - 1]!;
+    for (let t = 0; t < 120; t += 0.1) {
+      const b = v.boat;
+      if (Math.hypot(b.x - end.x - 0.5, b.z - end.z - 0.5) < 1.5) break;
+      let k = 0, bd = Infinity;
+      way.forEach((p, i) => {
+        const d = Math.hypot(p.x + 0.5 - b.x, p.z + 0.5 - b.z);
+        if (d < bd) [bd, k] = [d, i];
+      });
+      const aim = way[Math.min(way.length - 1, k + 2)]!;
+      v.steer = steerToward(b as never, aim.x + 0.5, aim.z + 0.5, v.solid);
+      v.step(0.25, WIND);
+      track.push({ x: b.x, z: b.z });
+    }
+    for (const p of track) for (const [dx, dz] of [[14, 0], [-14, 0], [0, 14], [0, -14], [9, 9], [-9, -9]] as const) expect(field.seen(Math.floor(p.x + dx), Math.floor(p.z + dz))).toBe(true);
   });
 
   test('the wind never slows her; a following wind adds 15%', () => {

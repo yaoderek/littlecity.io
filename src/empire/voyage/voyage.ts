@@ -7,7 +7,10 @@
 //   sailing     ./sailing.ts on the world's columns: land, docks (any block at the water's level) and the
 //               world's last EDGE columns are shores; past the skiff's band (finds.ts SKIFF_BAND, the
 //               share of the way across) the sea turns her back
-//   seeing      `field.look(x, z)` as she goes (each time she has moved LOOK_STEP), and every find that
+//   seeing      she explores a swath SAIL_SIGHT columns either side of her whole track, for good (saved with
+//               the empire's seen mask): `field.look(x, z, SAIL_SIGHT)` along the way from where she last
+//               looked to where she is, at most SWEEP_STEP apart, so no speed or long frame leaves a gap;
+//               and every find that
 //               has come to be seen (by her, or by the land's light) is told to the rules (`found`)
 //   reached     the nearest find within FIND_REACH of her (bow, middle or stern): its action is offered (the beacon's
 //               Relight here; a wreck's or the timber's card is the Finds owner's)
@@ -30,7 +33,25 @@ import { clearAhead, directionOf, headingOf, hullFits, HULL, stepBoat, steerTowa
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
 /** She looks round her (field.look) each time she has moved this far. */
-export const LOOK_STEP = 0.75;
+export const LOOK_STEP = 1.5;
+/** She explores this far either side of her track (the light owner's BOAT_SIGHT is 14). */
+export const SAIL_SIGHT = 16;
+/** Looks along her way are at most this far apart. */
+export const SWEEP_STEP = 1.5;
+
+/**
+ * Looks along the way from `from` to `to` (every SWEEP_STEP at most, the end included), so the explored
+ * swath is continuous whatever she covered since the last look.
+ */
+export function sweep(field: Pick<VoyageField, 'look'>, from: { x: number; z: number } | null, to: { x: number; z: number }, radius = SAIL_SIGHT): void {
+  if (!from) {
+    field.look(to.x, to.z, radius);
+    return;
+  }
+  const d = Math.hypot(to.x - from.x, to.z - from.z);
+  const n = Math.max(1, Math.ceil(d / SWEEP_STEP));
+  for (let k = 1; k <= n; k++) field.look(from.x + ((to.x - from.x) * k) / n, from.z + ((to.z - from.z) * k) / n, radius);
+}
 /** Columns from a beach or a dock within which she comes in to lie there when the helm is left. */
 export const LAND_REACH = 8;
 /** The rough sea begins this far (share of the way across) before the skiff's band ends. */
@@ -62,7 +83,7 @@ export interface VoyageRules {
 
 /** What the boat looks through (the Light owner's LightField). */
 export interface VoyageField {
-  look(x: number, z: number): boolean;
+  look(x: number, z: number, radius?: number): boolean;
   seen(x: number, z: number): boolean;
   readonly version: number;
 }
@@ -413,8 +434,10 @@ export function createVoyage(host: VoyageHost): Voyage {
   /** Seeing: look round her when she has moved; tell the rules of every find that has come to be seen. */
   const see = (): void => {
     if (rules.boat.repaired && (!lookedAt || Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) >= LOOK_STEP)) {
+      // A jump (a save opened, her berth after the launch's cut): looked at afresh, not swept across.
+      const from = lookedAt && Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) < 12 ? lookedAt : null;
+      sweep(field, from, { x: boat.x, z: boat.z });
       lookedAt = { x: boat.x, z: boat.z };
-      field.look(boat.x, boat.z);
     }
     if (field.version === fieldSeen) return;
     fieldSeen = field.version;
