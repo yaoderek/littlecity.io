@@ -13,10 +13,11 @@
 // The clear set is always exactly the union of the discs of the lights that are on: it does not depend on
 // the order lights came and went, so a lost light restored restores exactly the land it lit.
 
-import { keyX, keyZ } from '@/core/grid';
+import { edgeCells, keyX, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { KINDS, isFloorKind } from '@/core/kinds';
 import type { Role } from '@/core/vocab';
-import type { World } from '@/core/world';
+import { phrase } from '@/core/phrase';
+import type { Edit, EditResult, World } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 
@@ -373,4 +374,46 @@ export function maskOf(size: number, lights: readonly Light[], seen: Uint8Array)
   const f = new LightField(size, seen);
   f.rebuild(lights);
   return f;
+}
+
+// ─────────────────────────────────────────────────────── the gate on edits ──
+
+/** What the player reads when they try to build over mist (the game's refusal ghost shows it). */
+export const MIST_REFUSAL = phrase('The mist is too thick to build here: bring a light closer.');
+
+const YES: EditResult = { ok: true };
+const MISTY: EditResult = { ok: false, reason: MIST_REFUSAL };
+
+/**
+ * May the player make this edit, as far as light goes? Placing, erasing, every tool and shaping the land
+ * need every column the edit touches clear (an edge piece: both its columns). Mending also may be done on
+ * a sleeping great light's own column (how a burnt Lighthouse is relit). The town's own damage (setRuin)
+ * is never the player's and always goes. Asked after the game's own `canApply` rules say yes.
+ */
+export function mayBuild(mask: LightMask, edit: Edit): EditResult {
+  const at = (c: CellKey): boolean => c === NO_CELL || mask.clear(keyX(c), keyZ(c));
+  switch (edit.type) {
+    case 'setRuin':
+      return YES;
+    case 'repair':
+      return at(edit.cell) || mask.mendable(keyX(edit.cell), keyZ(edit.cell)) ? YES : MISTY;
+    case 'placeBlock':
+    case 'placeFloor':
+    case 'eraseBlock':
+    case 'eraseFloor':
+    case 'setKind':
+    case 'setRot':
+    case 'paint':
+      return at(edit.cell) ? YES : MISTY;
+    case 'placeEdge':
+    case 'eraseEdge':
+      return edgeCells(edit.edge).every(at) ? YES : MISTY;
+    case 'land': {
+      const n = mask.size;
+      for (const i of [...edit.up, ...edit.down]) if (!mask.clear(i % n, Math.floor(i / n))) return MISTY;
+      return YES;
+    }
+    default:
+      return YES;
+  }
 }

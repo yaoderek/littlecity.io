@@ -2,16 +2,16 @@
 // kept up to date as lights come and go.
 
 import { describe, expect, test } from 'vitest';
-import { key, type CellKey } from '@/core/grid';
+import { edgeKey, key, type CellKey } from '@/core/grid';
 import { isFloorKind, type Kind, type StructureKind } from '@/core/kinds';
 import type { Role } from '@/core/vocab';
-import type { Block, World } from '@/core/world';
+import type { Block, Edit, World } from '@/core/world';
 import { resolveShape } from '@/resolve';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { terrainOf } from '@/terrain/terrain';
 import { packRuin } from '@/world/damage';
 import { applyEdit, emptyWorld, groundAt } from '@/world/world';
-import { BOAT_SIGHT, FIRE_REACH, LIGHTHOUSE_REACH, lightsOf, maskOf, seeFrom, seeNear, SMALL_REACH, TETHER, type Light } from './light';
+import { BOAT_SIGHT, FIRE_REACH, LIGHTHOUSE_REACH, lightsOf, maskOf, mayBuild, MIST_REFUSAL, seeFrom, seeNear, SMALL_REACH, TETHER, type Light } from './light';
 
 const great = (id: string, x: number, z: number, reach = LIGHTHOUSE_REACH): Light => ({ id, x, z, great: true, reach });
 const small = (id: string, x: number, z: number): Light => ({ id, x, z, great: false, reach: SMALL_REACH });
@@ -319,7 +319,8 @@ describe('seeing', () => {
     const withHut = [...lights, hut];
     let flip = false;
     const edit = best(() => {
-      m.setLights((flip = !flip) ? withHut : lights);
+      flip = !flip;
+      m.setLights(flip ? withHut : lights);
     }, 40);
     console.log(`light mask, 256 map, 400 lights: full ${full.toFixed(2)} ms, one edit ${edit.toFixed(3)} ms`);
     expect(full).toBeLessThan(4);
@@ -389,5 +390,57 @@ describe('a lost light (Review Focus 2)', () => {
     }
     console.log(`light mask, 256 map, 400 lights: a great light lost or relit ${b.toFixed(3)} ms`);
     expect(b).toBeLessThan(2);
+  });
+});
+
+// ─────────────────────────────────────────────────────── the gate on edits ──
+
+describe('only clear land can be built on', () => {
+  // A 48 map, as the grid is in the tests: clear round (10, 10) to 6 columns.
+  const m = maskOf(48, [great('g', 10, 10, 6)], blank(48));
+  const lit = key(12, 2, 10);
+  const dark = key(30, 2, 30);
+  const refused = { ok: false, reason: MIST_REFUSAL };
+
+  test('the refusal is the one line', () => {
+    expect(MIST_REFUSAL).toBe('The mist is too thick to build here: bring a light closer.');
+  });
+
+  test('placing, erasing and every tool: yes on clear land, the refusal over mist', () => {
+    const on = (cell: CellKey): Edit[] => [
+      { type: 'placeBlock', cell, kind: 'house', color: 0, from: null },
+      { type: 'placeFloor', cell, floor: 'path' },
+      { type: 'eraseBlock', cell },
+      { type: 'eraseFloor', cell },
+      { type: 'setKind', cell, kind: 'tower' },
+      { type: 'setRot', cell, rot: 1 },
+      { type: 'paint', cell, color: 3 },
+      { type: 'repair', cell },
+    ];
+    for (const e of on(lit)) expect(mayBuild(m, e)).toEqual({ ok: true });
+    for (const e of on(dark)) expect(mayBuild(m, e)).toEqual(refused);
+  });
+
+  test('an edge piece needs both its columns clear', () => {
+    expect(mayBuild(m, { type: 'placeEdge', edge: edgeKey(12, 2, 10, 'E'), kind: 'fence' })).toEqual({ ok: true });
+    // (16, 10) is clear (6 away), (17, 10) is not.
+    expect(mayBuild(m, { type: 'placeEdge', edge: edgeKey(16, 2, 10, 'E'), kind: 'fence' })).toEqual(refused);
+    expect(mayBuild(m, { type: 'eraseEdge', edge: edgeKey(16, 2, 10, 'E') })).toEqual(refused);
+  });
+
+  test('shaping the land: every column it raises or lowers', () => {
+    expect(mayBuild(m, { type: 'land', up: [10 + 10 * 48, 11 + 10 * 48], down: [] })).toEqual({ ok: true });
+    expect(mayBuild(m, { type: 'land', up: [10 + 10 * 48], down: [30 + 30 * 48] })).toEqual(refused);
+  });
+
+  test("the town's own damage is not the player's: it goes on in the mist", () => {
+    expect(mayBuild(m, { type: 'setRuin', cell: dark, ruin: packRuin({ stage: 2 }) })).toEqual({ ok: true });
+  });
+
+  test('a burnt Lighthouse can be mended through the mist, and nothing else there', () => {
+    const f = maskOf(48, [great('g', 10, 10, 6), { ...great('lh', 30, 30), asleep: true }], blank(48));
+    expect(mayBuild(f, { type: 'repair', cell: key(30, 3, 30) })).toEqual({ ok: true });
+    expect(mayBuild(f, { type: 'placeBlock', cell: key(30, 5, 30), kind: 'house', color: 0, from: null })).toEqual(refused);
+    expect(mayBuild(f, { type: 'repair', cell: key(31, 3, 30) })).toEqual(refused);
   });
 });
