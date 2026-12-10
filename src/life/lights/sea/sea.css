@@ -125,3 +125,16 @@
 @media (prefers-reduced-motion: reduce) {
   .lc-sea-pop, .lc-sea-no { animation: none; }
 }
+/* The relighting settler's lantern: a warm point, 10 pixels at any zoom, with a soft glow. */
+.lc-sea-torch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #ffb347;
+  box-shadow: 0 0 6px 3px rgba(255, 179, 71, 0.55);
+  pointer-events: none;
+}

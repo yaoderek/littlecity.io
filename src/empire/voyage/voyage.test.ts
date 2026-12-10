@@ -5,7 +5,7 @@ import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH, SKIFF_BAND } from '@/world/big/finds';
-import { hullFits, steerToward } from './sailing';
+import { hullFits, hullPoints, steerToward, targetSpeed } from './sailing';
 import { CATCH, CLIMB, createVoyage, ROW, shareFn, type Voyage, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
@@ -150,7 +150,36 @@ describe('the boat', () => {
       v.step(0.1, WIND);
       t += 0.1;
     }
-    expect(v.course, `home not reached in ${t.toFixed(0)} s`).toBeNull();
+    expect(v.course, `home not reached in ${t.toFixed(0)} s: at ${v.boat.x.toFixed(1)},${v.boat.z.toFixed(1)} speed ${v.boat.speed.toFixed(2)} sail ${v.boat.sail} berth ${v.berth.x.toFixed(1)},${v.berth.z.toFixed(1)} held ${v.held.toFixed(2)}`).toBeNull();
+  });
+
+  test.each([3, 7, 11])('seed %i: beside a wreck she lies off it, never through it, and stays there when the helm is left', (seed) => {
+    const { v, w } = boatIn(seed);
+    v.takeHelm(true);
+    const f = w.plan.finds.find((x) => x.id === 'wreck-1')!;
+    v.setCourse({ id: f.id, x: f.x, z: f.z });
+    for (let t = 0; t < 300 && v.course; t += 0.1) {
+      v.step(0.1, WIND);
+      for (const [px, pz] of hullPoints(v.boat.x, v.boat.z, v.boat.heading)) expect(Math.hypot(px - f.x - 0.5, pz - f.z - 0.5)).toBeGreaterThan(1.5);
+    }
+    expect(v.course).toBeNull();
+    expect(v.boat.sail).toBe(0);
+    expect(v.reached?.id).toBe('wreck-1');
+    v.takeHelm(false);
+    expect(v.mooring).toBeNull();
+    const at = { x: v.boat.x, z: v.boat.z };
+    for (let i = 0; i < 50; i++) v.step(0.1, WIND);
+    expect(Math.hypot(v.boat.x - at.x, v.boat.z - at.z)).toBeLessThan(1.5);
+    expect(v.reached?.id).toBe('wreck-1');
+  });
+
+  test('the wind pays: running before it is fast, beating into it slow', () => {
+    const run = targetSpeed({ x: 0, z: 0, heading: 270, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
+    const reach = targetSpeed({ x: 0, z: 0, heading: 0, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
+    const beat = targetSpeed({ x: 0, z: 0, heading: 90, speed: 0, sail: 2 }, { dirX: 1, dirZ: 0, strength: 0.7 });
+    expect(run).toBeCloseTo(1.6, 1);
+    expect(reach).toBeCloseTo(1.12, 1);
+    expect(beat).toBeCloseTo(0.64, 1);
   });
 
   test('she cannot pass through land, docks or the world’s last columns', () => {
