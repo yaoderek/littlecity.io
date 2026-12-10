@@ -16,6 +16,10 @@
 - **The block picture**: a neat stack of three plaster-and-timber blocks (`block-icon.ts`, and the flying card
   in `src/parts/lights/art.ts`), in place of the two little houses.
 - **Stars** at a discovery fly to the almanac's button (`setAlmanacTarget`), which bumps as they land.
+- **A scene's opening**: the loading drawing goes with the town's first frame in Empire (it waited for the
+  dressing, ~9 s in a scene); a find the rules count as found in the first 4 s is not announced (it was found
+  before; its tag was pinned at the screen's edge). Checked: loader gone at 0.5 s, no Found! tag in 10 s
+  (`ready=voyage`); her 18 blocks: tile 12 until her cards land at about 2 s, then 15, then 30.
 
 
 ## Stage 3 join (on `lights/3-interface`, for the trunk to fast-forward)
