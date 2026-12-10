@@ -310,7 +310,7 @@ gameNow = game;
 // the empire's save keeps it (src/app/lights.ts skyNow).
 function followSky(run: LightsRun): void {
   const sky = skyNow(signals.time.phase);
-  (run.empire as { sky?(part: string, progress: number): void }).sky?.(sky.part, sky.progress);
+  run.empire.sky(sky.part, sky.progress);
   if (lightsBoot) lightsBoot.state.sky = { phase: signals.time.phase, year: signals.season.year };
 }
 
