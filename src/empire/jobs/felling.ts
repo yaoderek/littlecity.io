@@ -607,7 +607,7 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
       empire = null;
     },
     debug() {
-      return axe && tree ? { phase: axe.phase, notch: axe.notch, cuts: [...axe.cuts], stepped: axe.stepped, quality: fellQuality(axe), paid, eye: { ...eye }, tree: { cell: tree.cell, x: tree.x, z: tree.z } } : null;
+      return axe && tree ? { phase: axe.phase, sinceCut: axe.sinceCut, sinceSwing: axe.sinceSwing, pending: axe.pending, notch: axe.notch, cuts: [...axe.cuts], stepped: axe.stepped, quality: fellQuality(axe), paid, eye: { ...eye }, tree: { cell: tree.cell, x: tree.x, z: tree.z } } : null;
     },
   };
   return job;
