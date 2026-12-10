@@ -1,0 +1,30 @@
+// The sea lane as the boats read it (src/rules/life/sea-lanes.fact.ts), kept across town plans that
+// leave it the same. Lights (fix 11): the lane depends only on the land and on the columns with a block
+// in them over water; a house on land leaves both alone, and on Empire's one world working the lane out
+// again cost 12 ms in the frame after every house. Pure but for its one-entry memory.
+
+import { columnIndex, keyX, keyZ } from '@/core/grid';
+import type { Facts } from '@/resolve/facts/api';
+import { seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
+
+let last: { terrain: object; water: string; lane: SeaLane } | null = null;
+
+/** The columns over water that hold a block, as one string (empty for most towns). */
+function waterBlocks(f: Facts): string {
+  const h = f.terrain.height;
+  const out: number[] = [];
+  for (const cell of f.kinds.keys()) {
+    const i = columnIndex(keyX(cell), keyZ(cell));
+    if (!(h[i]! > 0)) out.push(i);
+  }
+  return out.sort((a, b) => a - b).join(',');
+}
+
+/** The town's sea lane: the last one again when neither the land nor the blocks over water changed. */
+export function laneOf(f: Facts): SeaLane {
+  const water = waterBlocks(f);
+  if (last && last.terrain === f.terrain && last.water === water) return last.lane;
+  const lane = seaLane(f);
+  last = { terrain: f.terrain, water, lane };
+  return lane;
+}

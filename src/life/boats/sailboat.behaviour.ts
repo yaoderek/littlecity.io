@@ -16,7 +16,8 @@ import { boatPose } from '../mischief/boatwreck';
 import { SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
-import { seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
+import type { SeaLane } from '@/rules/life/sea-lanes.fact';
+import { laneOf } from './lane'; // Lights: fix 11
 import { BOATS } from '@/style/boats';
 import { defineBehaviour, type LifeContext, type LifeStage, type Signals } from '../api';
 import { angleDelta, clamp01, glide } from '../motion/ease';
@@ -112,7 +113,7 @@ function follow(state: SailboatState, ctx: LifeContext<ActorOf<'sailboat'>>, sig
   // The town changed: the lane may have moved. Pick it up from where the boat is.
   if (ctx.shape !== state.shape) {
     state.shape = ctx.shape;
-    const lane = seaLane(ctx.shape.facts);
+    const lane = laneOf(ctx.shape.facts);
     if (lane.kind === 'none') state.lane = null;
     else {
       if (!state.started) {

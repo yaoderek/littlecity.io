@@ -14,7 +14,8 @@ import { boatPose } from '../mischief/boatwreck';
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { ShapePlan } from '@/resolve/plan';
-import { seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
+import type { SeaLane } from '@/rules/life/sea-lanes.fact';
+import { laneOf } from './lane'; // Lights: fix 11
 import { alongRoute, routeLength, waterMask, waterRoute, type Pt } from '@/rules/life/waterway';
 import { BOATS } from '@/style/boats';
 import { defineBehaviour, type LifeStage, type TimeSignal } from '../api';
@@ -114,7 +115,7 @@ export default defineBehaviour({
     if (ctx.shape !== state.shape) {
       state.shape = ctx.shape;
       state.water = waterMask(ctx.shape.facts);
-      const lane = seaLane(ctx.shape.facts);
+      const lane = laneOf(ctx.shape.facts);
       state.lane = lane.kind === 'none' ? null : lane;
       if (state.lane && state.mode === 'lane') state.s = state.lane.nearest(state.x, state.z);
     }

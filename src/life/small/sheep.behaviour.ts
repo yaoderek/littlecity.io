@@ -41,6 +41,20 @@ interface State {
   m: Mat4;
 }
 
+/**
+ * Lights (fix 11): every sheep of a town reads the same meadow; worked out once per town plan, not once
+ * per sheep (sixty sheep on one world cost 25 ms in the frame after every edit).
+ */
+const meadows = new WeakMap<object, { cells: number[]; meadow: Set<number> }>();
+function meadowFor(shape: ShapePlan): { cells: number[]; meadow: Set<number> } {
+  let m = meadows.get(shape.facts);
+  if (!m) {
+    const cells = meadowOf(shape.facts);
+    meadows.set(shape.facts, (m = { cells, meadow: new Set(cells.map((c) => columnIndex(keyX(c), keyZ(c)))) }));
+  }
+  return m;
+}
+
 const groundAt = (shape: ShapePlan, x: number, z: number): number => {
   const cx = Math.floor(x), cz = Math.floor(z);
   return inColumnBounds(cx, cz) ? shape.terrain.height[columnIndex(cx, cz)]! * CELL_H : 0;
@@ -58,8 +72,9 @@ export default defineBehaviour({
   update(state, dt, signals, ctx) {
     if (ctx.shape !== state.shape) {
       state.shape = ctx.shape;
-      state.cells = meadowOf(ctx.shape.facts);
-      state.meadow = new Set(state.cells.map((c) => columnIndex(keyX(c), keyZ(c))));
+      const m = meadowFor(ctx.shape);
+      state.cells = m.cells;
+      state.meadow = m.meadow;
     }
     const shape = ctx.shape;
     // Mischief: blown about or in the Hand (src/life/mischief/critters.ts): drawn where that says, its own state left be.
