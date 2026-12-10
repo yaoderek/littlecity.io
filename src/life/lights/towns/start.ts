@@ -27,6 +27,7 @@ import { TOWN_COLOURS, type BannerBand } from '@/parts/lights/towns';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { traderWay, type WorldTown } from '@/world/big/towns';
 import { drawnTrader } from './towns.system';
+import { riseTo } from '../gold.system';
 import { landingFor } from './landing';
 import { SeaRoute, TraderBoat } from './trader';
 import { useTowns, type TownsShow } from './show';
@@ -202,7 +203,13 @@ export function startTowns(host: TownsHost): Towns {
     const r = empire.deal(town, index);
     if (!r.ok) return r;
     if (r.gathering) show.loads.push({ g: r.gathering, from: r.gathering.stops[0] ?? 0 });
-    else if (d?.kind === 'sell-blocks') show.sold.push({ blocks: d.blocks });
+    else if (d?.kind === 'sell-blocks') {
+      show.sold.push({ blocks: d.blocks });
+      // The blocks are the player's the moment they are paid for: their cards fly from her deck to the Blocks
+      // tile at once, and it rises as they land (Derek, 2026-12-09); the crew then carries the crates ashore.
+      const top = drawnTrader(view.stage);
+      if (top) riseTo(view.stage, top.x, top.y - 1.6, top.z, Math.max(2, Math.min(8, Math.ceil(d.blocks / 3))), { card: 'blocks', big: 1.1, up: 0.6, spread: 0.45 });
+    }
     readIn = 0;
     return r;
   };
