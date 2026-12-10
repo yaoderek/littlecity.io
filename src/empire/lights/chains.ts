@@ -194,7 +194,7 @@ export function findLinks(found: readonly Found[], nav: NavGraph | null): Link[]
     }
     for (const r of reached.values()) {
       const c = byCart.get(r.p.key);
-      if (c !== undefined && !r.cart && shareOf(c, true) > shareOf(r.steps)) {
+      if (c !== undefined && !r.cart && shareOf(c, true) >= shareOf(r.steps)) {
         r.steps = c;
         r.cart = true;
       }

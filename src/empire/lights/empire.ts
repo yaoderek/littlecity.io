@@ -59,6 +59,7 @@ import {
   BOAT_MAX,
   FIRST_BOAT,
   BOAT_SIGHTED,
+  BOAT_GROWTH,
   COIN_SECONDS,
   COIN_SUMS,
   FIRE_NIGHT,
@@ -827,7 +828,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     // Stage 4: the player's own towns: the landing, and each Flag planted more than FLAG_TOWN.apart columns from
     // every town before it. A building belongs to the town whose anchor is nearest.
     const landing = s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : null;
-    const flagCells = [...w.blocks].filter(([, b]) => b.kind === 'flag' && !b.ruin && b.seq >= (s.baseSeq ?? 0)).sort((a, b) => a[1].seq - b[1].seq).map(([c]) => c);
+    const playerFlags: [CellKey, number][] = [];
+    for (const [c, b] of w.blocks) if (b.kind === 'flag' && !b.ruin && b.seq >= (s.baseSeq ?? 0)) playerFlags.push([c, b.seq]);
+    const flagCells = playerFlags.sort((a, b) => a[1] - b[1]).map(([c]) => c);
     const firstHouse = awakeHouses[0]?.cells[0];
     const anchor0 = landing ?? (flagCells[0] !== undefined ? { x: keyX(flagCells[0]), z: keyZ(flagCells[0]) } : firstHouse !== undefined ? { x: keyX(firstHouse), z: keyZ(firstHouse) } : { x: 0, z: 0 });
     homeTownsAt = [{ id: 'landing', x: anchor0.x, z: anchor0.z, flag: flagCells[0] ?? key(anchor0.x, 0, anchor0.z) }];
@@ -1036,11 +1039,19 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
    * homes first stand empty, then one every BOAT_EVERY (faster as happiness multiplies the town's work,
    * design 7.4) while they stay empty; past the first twelve, only at HAPPY_TO_ARRIVE or more.
    */
+  /**
+   * Seconds between boats: BOAT_EVERY, faster as happiness multiplies the town's work, and slower as the town
+   * grows past its first twelve (Stage 4: word of a big town travels slower than the first boats; chapter 5's
+   * eighty take about half an hour of boats, not a quarter).
+   */
+  function boatEvery(): number {
+    return (BOAT_EVERY * (1 + Math.max(0, s.people - FIRST_SETTLERS) / BOAT_GROWTH)) / happinessFactor(happiness);
+  }
   function boatDue(): number | null {
     if (s.sail) return Math.max(0, s.sail.landsAt - s.played);
     if (awake() >= homes || (s.people >= FIRST_SETTLERS && happiness < HAPPY_TO_ARRIVE)) return null;
     const since = s.emptySince ?? s.played;
-    const at = Math.max(since + FIRST_BOAT, s.lastBoat === null ? -Infinity : s.lastBoat + BOAT_EVERY / happinessFactor(happiness));
+    const at = Math.max(since + FIRST_BOAT, s.lastBoat === null ? -Infinity : s.lastBoat + boatEvery());
     return Math.max(0, at - s.played);
   }
 

@@ -2,13 +2,13 @@
 // Not a test file: shared by the tests beside it and by the simulator.
 
 import { resolveScenario, scenario } from '@/scenario';
-import type { TownBuilder } from '@/scenario/builder';
+import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type Town } from '../lights-api';
 import { skyAt } from './sky';
 
 /** A town on flat land, resolved with its dressing. */
-export function town(build: (b: TownBuilder) => void, seed = 1) {
-  return resolveScenario(scenario({ name: 'lights.rules', seed, terrain: 'flat', build }));
+export function town(build: (b: TownBuilder) => void, seed = 1, terrain: 'flat' | ((t: TerrainBuilder) => void) = 'flat') {
+  return resolveScenario(scenario({ name: 'lights.rules', seed, terrain, build }));
 }
 /** The empire sees an empty clearing first (so what is built next is the player's), then `build`. */
 export function played(build: (b: TownBuilder) => void, e: Empire = createEmpire(1, null, 0), seed = 1) {

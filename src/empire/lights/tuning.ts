@@ -151,6 +151,8 @@ export const BOAT_EVERY = 50;
 export const BOAT_MAX = 4;
 /** Round A, proposal 7(a): a boat's sail shows this many seconds before she lands (and she lands within the light). */
 export const BOAT_SIGHTED = 12;
+/** Past the first twelve, the time between boats grows by one BOAT_EVERY for every this many people more (Stage 4). */
+export const BOAT_GROWTH = 11;
 /** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
 export const FIRST_SETTLERS = 12;
 export const HAPPY_TO_ARRIVE = 40;
