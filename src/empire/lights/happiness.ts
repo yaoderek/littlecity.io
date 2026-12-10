@@ -9,7 +9,7 @@
 //   pride    chapel, temple, clock tower, steeple, campanile, town hall, monuments, the flag: one per 20
 //   safety   walls (a square counts a tenth), cannons, a keep (two), and no ruins standing: one per 20
 
-import { keyX, keyZ } from '@/core/grid';
+import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import type { LightMask } from '../light';
 import { WANTS, type Want } from '../lights-api';
@@ -33,7 +33,14 @@ export interface WantCounts {
 }
 
 /** Counts the town's green, fun, pride and safety on clear land. */
-export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: ReadonlySet<StructureId>, inTown?: (x: number, z: number) => boolean): WantCounts {
+export function countWants(
+  shape: ShapePlan,
+  mask: LightMask | null,
+  ruined: ReadonlySet<StructureId>,
+  inTown?: (x: number, z: number) => boolean,
+  /** Only the player's own things are a want's material (own.ts); absent: everything. */
+  owns: (cells: readonly CellKey[]) => boolean = () => true,
+): WantCounts {
   // On clear land, and (Stage 4, a second town by Flag) in the town being counted.
   const lit = (x: number, z: number) => (!mask || mask.clear(x, z)) && (!inTown || inTown(x, z));
   const out: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0, homeCap: 0 };
@@ -43,7 +50,7 @@ export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: Rea
   const R = GREEN_NEAR;
   const houseCols = new Set<number>();
   for (const s of shape.structures.values()) {
-    if (s.kind !== 'house' || ruined.has(s.id) || s.cells.length === 0 || !lit(keyX(s.cells[0]!), keyZ(s.cells[0]!))) continue;
+    if (s.kind !== 'house' || ruined.has(s.id) || s.cells.length === 0 || !lit(keyX(s.cells[0]!), keyZ(s.cells[0]!)) || !owns(s.cells)) continue;
     for (const c of s.cells) houseCols.add(keyX(c) | (keyZ(c) << 10));
   }
   for (const col of houseCols) {
@@ -55,6 +62,7 @@ export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: Rea
   for (const [cell, b] of shape.world.blocks) {
     const x = keyX(cell), z = keyZ(cell);
     if (!lit(x, z)) continue;
+    if ((b.kind === 'tree' || b.kind === 'wall' || b.kind === 'cannon' || b.kind === 'flag') && !owns([cell])) continue;
     if (b.kind === 'tree' && !b.ruin && isNear(x, z)) out.green++;
     else if (b.kind === 'wall') wallSquares++;
     else if (b.kind === 'cannon' && !b.ruin) out.guards++;
@@ -66,7 +74,7 @@ export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: Rea
   out.guards += wallSquares / WALL_SQUARES_PER_GUARD;
   for (const [id, r] of shape.roles) {
     const s = shape.structures.get(id);
-    if (!s || s.cells.length === 0 || ruined.has(id) || !lit(keyX(s.cells[0]!), keyZ(s.cells[0]!))) continue;
+    if (!s || s.cells.length === 0 || ruined.has(id) || !lit(keyX(s.cells[0]!), keyZ(s.cells[0]!)) || !owns(s.cells)) continue;
     if (FUN_ROLES.has(r.role)) {
       let sx = 0, sz = 0;
       for (const c of s.cells) {
@@ -82,7 +90,7 @@ export function countWants(shape: ShapePlan, mask: LightMask | null, ruined: Rea
   // Each household goes to the nearest fun place with room, nearest households first.
   const households: { d: number; n: number; x: number; z: number }[] = [];
   for (const st of shape.structures.values()) {
-    if (st.kind !== 'house' || st.cells.length === 0 || ruined.has(st.id) || !lit(keyX(st.cells[0]!), keyZ(st.cells[0]!))) continue;
+    if (st.kind !== 'house' || st.cells.length === 0 || ruined.has(st.id) || !lit(keyX(st.cells[0]!), keyZ(st.cells[0]!)) || !owns(st.cells)) continue;
     const n = householdOf(st);
     out.homeCap! += n;
     const x = keyX(st.cells[0]!), z = keyZ(st.cells[0]!);

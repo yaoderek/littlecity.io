@@ -34,10 +34,11 @@ import { fxOf } from '../../fx/fx';
 import { easeInOut, pop } from '../../motion/ease';
 import { place } from '../../motion/pose';
 import { empireOf, type Producer, type TownEmpire } from '../empire';
-import { Paths } from '../paths';
+import type { Paths } from '../paths';
+import { pathsOf, syncPaths } from './paths';
 import { capFor, MeshPool, rough, zoomScale } from '../view';
 import { Walker } from '../walker';
-import { setMillsStill, setShutHooks, type ShutHooks } from './hooks';
+import { setMillsStill, setShutHooks, workSwitch, type ShutHooks } from './hooks';
 import { jobShut, planShut, shutPlaces, vetoesOf, type ShutPlace, type Vetoes } from './shut';
 
 /** What the interface writes over a board (through t(): the line is found here by tools/translate). */
@@ -303,7 +304,7 @@ export default defineSystem<State>({
   order: 43,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, seed: ctx.seed, empire: null, shape: null, paths: new Paths(), looks: new Map(), workers: new Map(), arrivals: [], windows: new Map(),
+      stage: ctx.stage, seed: ctx.seed, empire: null, shape: null, paths: pathsOf(ctx.stage), looks: new Map(), workers: new Map(), arrivals: [], windows: new Map(),
       vetoes: { structures: new Set(), cells: new Set() }, hooks: null!, crowd: null, again: 0, seen: false, seq: 0, pool: new MeshPool(ctx.stage), walked: 0,
     };
     st.hooks = { job: (s, cell) => jobShut(st.vetoes, s, cell), plan: (chain, steps) => planShut(st.vetoes, chain, steps) };
@@ -312,11 +313,12 @@ export default defineSystem<State>({
   },
   sync(st, next: { shape: ShapePlan; dressing: DressingPlan | null }) {
     st.shape = next.shape;
-    st.paths.sync(next.shape, next.dressing);
+    syncPaths(st.stage, next.shape, next.dressing);
     st.windows = windowsOf(next.shape);
     st.again = 0;
   },
   update(st, dt, _signals, ctx) {
+    if (workSwitch.off) return;
     const empire = empireOf(ctx.stage);
     if (empire !== st.empire) {
       detach(st);

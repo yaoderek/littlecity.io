@@ -47,7 +47,7 @@ export interface SeaHost {
   state: Record<string, unknown>;
   empire: Empire;
   /** The light field (the Light owner's LightField). */
-  field: { look(x: number, z: number): boolean; seen(x: number, z: number): boolean; readonly version: number };
+  field: { look(x: number, z: number, radius?: number): boolean; seen(x: number, z: number): boolean; readonly version: number };
   jobs: EmpireJobs;
   /** Where the wreck lies on the beach (the town's beach.ts), or null. */
   wreck: WreckPose | null;

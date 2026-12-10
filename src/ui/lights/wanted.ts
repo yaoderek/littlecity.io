@@ -9,8 +9,8 @@ import type { LifeStage } from '@/life/api';
 import { wantedOn } from '@/life/lights/work/shut.system';
 import { el } from '../dom';
 
-/** The lettering shows only while a column is at least this many pixels across (the board readable). */
-export const WANTED_FROM_PX = 14;
+/** The lettering shows only close up (a column this many pixels across): at the town's usual zoom the painted board says it, and words over every board are clutter. */
+export const WANTED_FROM_PX = 56;
 
 export interface WantedWords {
   readonly el: HTMLElement;

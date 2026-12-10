@@ -101,6 +101,10 @@ describe('show them once', () => {
     e.emit('blocks', { at: key(20, 1, 26), n: 1, why: 'woodcutter' });
     step(0.1);
     expect(coins().launched).toBe(before + 1);
+    // The tree comes down and lies a moment; then she shoulders the timber.
+    expect(on().hands[0]!.phase).toBe('fell');
+    expect(on().falls).toBe(1);
+    step(4);
     expect(on().hands[0]!.phase).toBe('carry');
     step(40);
     expect(on().carried).toBe(1);

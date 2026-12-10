@@ -9,23 +9,36 @@
 //      the border, corners and all; then the mist comes on over just over half a column outside it
 //      (edgeClear: no ruled line, no slow fade; Derek, 2026-12-09: "the border line isn't actually the
 //      border line")
-//   g  seen, soft: 1 where the shape of things shows through the mist in pencil
+//   g  explored (seen), soft: 1 where the boat or the light's edge has seen. There the mist is lifted to a
+//      thin veil (VEIL): the sea, the coasts and what stands there in their own colours, a little paler;
+//      the bank between explored and unexplored is about two columns (Derek, 2026-12-09: "boats should
+//      blaze a path outwards"). Only g changes as she sails: `seenPatch` works it out where it changed.
 //   b  the lamplight: the light's own glow spilling a little way out into the mist (wider and softer)
 //
 // A field is made again only when the mask's version changes. Nothing in it moves but the light's front
 // as it spreads (revealOf, below; the view blends the field before and after it on the card).
 
-/** Columns over which the seen ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
+/** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
 export const SEEN_SOFT = 2;
+/** How much of the mist still lies over explored ground, by day and at night (unexplored is 1). */
+export const VEIL_DAY = 0.27;
+export const VEIL_NIGHT = 0.4;
+/** Seconds newly explored ground takes to come out of the mist. */
+export const SEEN_EASE = 0.5;
 /** Steps of the edge's distance a column (in r, about 128). */
 export const EDGE_SCALE = 16;
 /**
- * The mist comes on from EDGE_IN to EDGE_OUT columns outside the border (eased), its outline drifting by up
- * to EDGE_WOBBLE either way: the half-way is never more than half a column from the border.
+ * The light's edge as a bank of cloud (Derek, 2026-12-09: "a little bit more gradient and a little bit more
+ * rounded ... take inspiration from Sky with their use of clouds"): the edge's distance is read smoothed
+ * over EDGE_ROUND columns round a point (corners rounded off), the mist comes on from EDGE_IN to EDGE_OUT
+ * columns from the border (a gradient about a column and three quarters, a few wisps over the first column
+ * inside), its outline billowing by up to EDGE_WOBBLE either way: the half-way stays within three quarters of
+ * a column of the border.
  */
-export const EDGE_IN = 0;
-export const EDGE_OUT = 0.6;
-export const EDGE_WOBBLE = 0.12;
+export const EDGE_IN = -0.75;
+export const EDGE_OUT = 0.95;
+export const EDGE_WOBBLE = 0.22;
+export const EDGE_ROUND = 1.1;
 /** Columns over which the old field softened the light's edge (kept for the spread's reach). */
 const CLEAR_SOFT = 3;
 /** Columns the lamplight spills out into the mist. */
@@ -167,28 +180,14 @@ function farEdgeAt(field: Uint8Array, size: number, x: number, z: number): numbe
   return (v - 128) / EDGE_SCALE;
 }
 
-/** Exactly how far (x, z) is from the border of the clear columns round it (signed, inside negative); 9 if none within a column. */
-function nearEdgeAt(field: Uint8Array, size: number, x: number, z: number): number {
-  const cx = Math.floor(x), cz = Math.floor(z);
-  const isClear = (xx: number, zz: number): boolean => xx >= 0 && zz >= 0 && xx < size && zz < size && field[(zz * size + xx) * 4 + 3]! > 127;
-  let din = 9, dout = 9;
-  for (let dz = -1; dz <= 1; dz++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const xx = cx + dx, zz = cz + dz;
-      const qx = Math.max(xx - x, x - (xx + 1), 0), qz = Math.max(zz - z, z - (zz + 1), 0);
-      const d = Math.hypot(qx, qz);
-      if (isClear(xx, zz)) dout = Math.min(dout, d);
-      else din = Math.min(din, d);
-    }
-  }
-  return isClear(cx, cz) ? -din : dout;
-}
+/** The six points round a point the edge is smoothed over (EDGE_ROUND away, a hexagon), and its own, twice. */
+const ROUND_AT: readonly [number, number][] = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos((k * Math.PI) / 3) * EDGE_ROUND, Math.sin((k * Math.PI) / 3) * EDGE_ROUND]);
 
-/** The signed distance (columns, inside negative) from the border at a point, as the shaders work it out. */
+/** The signed distance (columns, inside negative) from the border at a point, smoothed, as the shaders work it out. */
 export function edgeAt(field: Uint8Array, size: number, x: number, z: number): number {
-  const near = nearEdgeAt(field, size, x, z), far = farEdgeAt(field, size, x, z);
-  const t = Math.min(1, Math.max(0, (Math.abs(near) - 0.8) / 0.5));
-  return near + (far - near) * t * t * (3 - 2 * t);
+  let sum = 2 * farEdgeAt(field, size, x, z);
+  for (const [dx, dz] of ROUND_AT) sum += farEdgeAt(field, size, x + dx, z + dz);
+  return sum / 8;
 }
 
 /**
@@ -221,6 +220,81 @@ export function mistField(size: number, bytes: Uint8Array): Uint8Array {
     out[i * 4 + 3] = clearOf[i] ? 255 : 0;
   }
   return out;
+}
+
+/**
+ * The field's explored channel (g) worked out again round `changed` (the columns that changed, x0, z0, x1, z1,
+ * end exclusive) as far as the change reaches, from the mask, in place: the same as mistField gives there, for a change of what is seen only (the
+ * clear columns the same). Returns the rectangle written.
+ */
+export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, changed: readonly [number, number, number, number]): [number, number, number, number] {
+  // (What a change reaches: the blur's three passes. Worked in a window that far again round it.)
+  const reach = 3 * SEEN_SOFT, m = 3 * SEEN_SOFT + 1;
+  const rect = [changed[0] - reach, changed[1] - reach, changed[2] + reach, changed[3] + reach];
+  const wx0 = Math.max(0, rect[0]! - m), wz0 = Math.max(0, rect[1]! - m), wx1 = Math.min(size, rect[2]! + m), wz1 = Math.min(size, rect[3]! + m);
+  const w = wx1 - wx0, h = wz1 - wz0;
+  const f = new Float32Array(w * h);
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) f[z * w + x] = (bytes[(z + wz0) * size + x + wx0] ?? 0) >= 1 ? 1 : 0;
+  // The same blur as mistField's (three box passes, the world's edge repeated), on the window only.
+  const r = SEEN_SOFT, n = 2 * r + 1;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let axis = 0; axis < 2; axis++) {
+      const len = axis === 0 ? w : h, lines = axis === 0 ? h : w;
+      const line = new Float32Array(len), tmp = new Float32Array(len);
+      for (let l = 0; l < lines; l++) {
+        const at = (i: number): number => (axis === 0 ? l * w + i : i * w + l);
+        for (let i = 0; i < len; i++) line[i] = f[at(i)]!;
+        let acc = 0;
+        for (let i = -r; i <= r; i++) acc += line[i < 0 ? 0 : i >= len ? len - 1 : i]!;
+        for (let i = 0; i < len; i++) {
+          tmp[i] = acc / n;
+          const add = i + r + 1, drop = i - r;
+          acc += line[add >= len ? len - 1 : add]! - line[drop < 0 ? 0 : drop]!;
+        }
+        for (let i = 0; i < len; i++) f[at(i)] = tmp[i]!;
+      }
+    }
+  }
+  const x0 = Math.max(0, rect[0]!), z0 = Math.max(0, rect[1]!), x1 = Math.min(size, rect[2]!), z1 = Math.min(size, rect[3]!);
+  for (let z = z0; z < z1; z++) {
+    for (let x = x0; x < x1; x++) {
+      const i = z * size + x;
+      const clear = field[i * 4 + 3]! > 127 ? 1 : 0;
+      field[i * 4 + 1] = Math.round(Math.max(clear, f[(z - wz0) * w + x - wx0]! * edgeOpen(size, x + 0.5, z + 0.5)) * 255);
+    }
+  }
+  return [x0, z0, x1, z1];
+}
+
+/** The columns where two masks differ (end exclusive), and whether any of them changed being clear; null if none. */
+export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: [number, number, number, number]; clear: boolean } | null {
+  let x0 = size, z0 = size, x1 = -1, z1 = -1, clear = false;
+  for (let i = 0; i < size * size; i++) {
+    if (a[i] === b[i]) continue;
+    const x = i % size, z = (i - x) / size;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+    if ((a[i] === 2) !== (b[i] === 2)) clear = true;
+  }
+  return x1 < 0 ? null : { rect: [x0, z0, x1 + 1, z1 + 1], clear };
+}
+
+/**
+ * How much mist lies over a point, as the shaders lay it (MIST_GLSL mistCover, without the light's own
+ * clearing): `seen` the field's explored value there (0 to 1), `edge` the distance from the build border
+ * (edgeAt), `drift` the bank's irregularity (-0.15 to 0.15).
+ */
+export function mistCoverOf(seen: number, edge: number, night: number, drift = 0): number {
+  const sm = (a: number, b: number, v: number): number => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const s = sm(0.1, 0.9, seen + drift * Math.min(1, seen * 5));
+  const cover = 1 + (VEIL_DAY + (VEIL_NIGHT - VEIL_DAY) * night - 1) * s;
+  const lip = sm(0.1, 0.5, edge) * (1 - sm(1.0, 1.9, edge));
+  return cover + (Math.max(cover, 0.55) - cover) * lip;
 }
 
 /** Three passes of a box blur of radius `r` over a w × h field, in place (the edge column stands for past it). */
@@ -445,50 +519,67 @@ float gMistEdge;
 float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
 float mistN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mistH(i), mistH(i + vec2(1.0, 0.0)), f.x), mix(mistH(i + vec2(0.0, 1.0)), mistH(i + vec2(1.0, 1.0)), f.x), f.y); }
-// Exactly how far xz is from the border of the clear columns round it (signed, inside negative), from the
-// clear bits (alpha) of the 3 by 3 columns round it; 9 if there is no border within a column.
-float mistNear(sampler2D t, vec2 xz){
-  ivec2 c = ivec2(floor(xz));
-  int n = int(uMistSize.x + 0.5);
-  float din = 9.0, dout = 9.0;
-  bool here = false;
-  for (int dz = -1; dz <= 1; dz++) {
-    for (int dx = -1; dx <= 1; dx++) {
-      ivec2 k = c + ivec2(dx, dz);
-      bool inW = k.x >= 0 && k.y >= 0 && k.x < n && k.y < n;
-      bool cl = inW && texelFetch(t, clamp(k, ivec2(0), ivec2(n - 1)), 0).a > 0.5;
-      vec2 q = max(max(vec2(k) - xz, xz - vec2(k + 1)), 0.0);
-      float d = length(q);
-      if (cl) dout = min(dout, d); else din = min(din, d);
-      if (dx == 0 && dz == 0) here = cl;
-    }
-  }
-  return here ? -din : dout;
+// The edge's distance read between column middles (signed columns, inside negative).
+float mistFar(sampler2D t, vec2 xz){ return (texture(t, clamp(xz * uMistSize.y, 0.0, 1.0)).r * 255.0 - 128.0) / ${EDGE_SCALE.toFixed(1)}; }
+// ... smoothed over a hexagon EDGE_ROUND round the point, so the edge's corners round off like cloud.
+float mistRound(sampler2D t, vec2 xz){
+  float s = 2.0 * mistFar(t, xz);
+${[0, 1, 2, 3, 4, 5].map((k) => `  s += mistFar(t, xz + vec2(${(Math.cos((k * Math.PI) / 3) * EDGE_ROUND).toFixed(4)}, ${(Math.sin((k * Math.PI) / 3) * EDGE_ROUND).toFixed(4)}));`).join('\n')}
+  return s / 8.0;
 }
-float mistEdge(sampler2D t, vec2 xz, float far){
-  float nearD = mistNear(t, xz);
-  return mix(nearD, far, smoothstep(0.8, 1.3, abs(nearD)));
+// Soft overlapping lobes, drifting very slowly: the outline of cloud resting against the land (about -1 to 1).
+float mistBillow(vec2 xz){
+  vec2 q = xz * 0.42 + vec2(uMistTime * 0.012, -uMistTime * 0.008);
+  float n = mistN(q) * 0.6 + mistN(q * 2.1 + 5.3) * 0.3 + mistN(q * 4.3 - 2.1) * 0.1;
+  return clamp((n - 0.5) * 2.4, -1.0, 1.0);
+}
+// A spreading light's front, where it is now: a faint brightening along the bank as it rolls back.
+float gMistGlint;
+// How much mist lies over a point (call after mistAt, which sets gMistEdge): 1 over the unexplored, a thin
+// veil over explored ground (its bank about two columns, irregular, drifting), a denser lip of veil in the
+// first column outside the build border so the border reads at a glance. The light's own clearing is the
+// caller's (1 - lit).
+float mistCover(vec2 xz, float seen, float night){
+  float s = smoothstep(0.1, 0.9, seen + mistBillow(xz * 0.8 + 11.0) * 0.15 * min(1.0, seen * 5.0));
+  float cover = mix(1.0, mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), s);
+  float lip = smoothstep(0.1, 0.5, gMistEdge) * (1.0 - smoothstep(1.0, 1.9, gMistEdge));
+  return mix(cover, max(cover, 0.55), lip);
+}
+// The mist's grey (Derek: "the true gray, with no colour"): neutral, from the graded mist's lightness; a soft
+// mid-light grey by day, a deep neutral grey at night; billows lighter and darker (mott, about 0 to 1); near
+// the light's edge the bank lit softly from above (a paler top, a darker underside toward the land); a faint
+// brightening along a spreading light's front. Call after mistAt.
+vec3 mistGrey(vec3 graded, float night, float mott){
+  float l = dot(graded, vec3(0.299, 0.587, 0.114)) * 0.95;
+  l = mix(l, l * 0.5, night);
+  l *= 1.0 + 0.17 * (mott - 0.5);
+  float d = gMistEdge;
+  float under = (1.0 - smoothstep(0.2, 1.3, d)) * smoothstep(-0.6, 0.3, d);
+  float top = smoothstep(1.1, 2.0, d) * (1.0 - smoothstep(2.4, 3.8, d));
+  l *= 1.0 - 0.06 * under + 0.05 * top * (1.0 - 0.5 * night);
+  l += gMistGlint * 0.07 * (1.0 - 0.4 * night);
+  return vec3(l);
 }
 vec4 mistAt(vec2 xz){
   vec2 mu = xz * uMistSize.y;
   vec2 cuv = clamp(mu, 0.0, 1.0);
   vec4 m = texture(tMist, cuv);
-  float d = mistEdge(tMist, xz, (m.r * 255.0 - 128.0) / ${EDGE_SCALE.toFixed(1)});
+  float d = mistRound(tMist, xz);
+  gMistGlint = 0.0;
   if (uMistReveal.w != 0.0) {
-    float k = smoothstep(uMistReveal.z - ${MIST_FRONT.toFixed(1)}, uMistReveal.z, length(xz - uMistReveal.xy));
+    float r = length(xz - uMistReveal.xy);
+    float k = smoothstep(uMistReveal.z - ${MIST_FRONT.toFixed(1)}, uMistReveal.z, r);
     vec4 o = texture(tMistOld, cuv);
-    float dOld = mistEdge(tMistOld, xz, (o.r * 255.0 - 128.0) / ${EDGE_SCALE.toFixed(1)});
+    float dOld = mistRound(tMistOld, xz);
     float share = uMistReveal.w > 0.0 ? 1.0 - k : k;
     m = mix(o, m, share);
     d = mix(dOld, d, share);
+    // (The bank rolls back eased; along it a faint brightening while it moves.)
+    gMistGlint = step(0.0, uMistReveal.w) * (1.0 - smoothstep(0.0, 3.0, abs(r - uMistReveal.z + 1.0)));
   }
   vec2 outside = max(-mu, mu - 1.0);
   if (max(outside.x, outside.y) > 0.0) { m = vec4(0.0); d = 8.0; }
-  // The edge: exactly on the border, the mist coming on over just over half a column outside it, its
-  // outline a watercolour wash's (drifting slowly, never more than EDGE_WOBBLE either way).
-  float w = (mistN(xz * 0.55 + vec2(uMistTime * 0.031, -uMistTime * 0.023)) - 0.5) * ${(EDGE_WOBBLE * 1.4).toFixed(3)}
-          + (mistN(xz * 1.9 - vec2(uMistTime * 0.047, uMistTime * 0.019)) - 0.5) * ${(EDGE_WOBBLE * 0.6).toFixed(3)};
-  gMistEdge = d + w;
+  gMistEdge = d + mistBillow(xz) * ${EDGE_WOBBLE.toFixed(3)};
   m.r = 1.0 - smoothstep(${EDGE_IN.toFixed(2)}, ${EDGE_OUT.toFixed(2)}, gMistEdge);
   return m;
 }
