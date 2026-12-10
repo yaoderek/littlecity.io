@@ -2020,6 +2020,10 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       for (const nid of NATION_IDS) if (s.nations[nid]?.under?.id === id) return closeAssault(nid, r);
       return null;
     },
+    expedition() {
+      const ex = s.expedition;
+      return ex ? { nation: ex.nation, ships: [...ex.ships], squads: [...ex.squads], phase: ex.phase } : null;
+    },
     sendFleet(id) {
       const n = nation(id);
       if (!n.noticed || n.beaten || s.expedition || s.flagship === null) return false;

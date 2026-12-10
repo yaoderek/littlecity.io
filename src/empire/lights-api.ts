@@ -438,6 +438,8 @@ export interface Empire {
   readonly assaultDue: number | null;
   /** Defence reports an assault's end once (as `raidOver`): the loss is taken; a beaten assault weakens their fort. */
   assaultOver(id: number, r: { repelled: boolean; burnt: number; stolen: boolean }): RaidLoss | null;
+  /** The expedition under way (it survives a save: Battle takes it up where it was), or null. */
+  expedition(): { nation: NationId; ships: readonly number[]; squads: readonly number[]; phase: 'sailing' | 'battle' | 'landing' } | null;
   /** "Send the fleet": the fleet (flagship and those with her, squads aboard) sails for the nation's fort. */
   sendFleet(nation: NationId): boolean;
   /** Battle: their ships come out (event `battle`). */

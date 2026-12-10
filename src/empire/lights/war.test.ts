@@ -69,8 +69,8 @@ function withBarracks(gold: number) {
 }
 
 describe('squads', () => {
-  test('a squad: 300 gold and eight people of its town, trained after two minutes of clock time', () => {
-    const { e } = withBarracks(1000);
+  test('a squad: its price in gold and eight people of its town, trained after two minutes of clock time', () => {
+    const { e } = withBarracks(SQUAD.price + 1000);
     let t = play(e, 400);
     const people = e.people;
     expect(people).toBeGreaterThanOrEqual(SQUAD.people);
@@ -78,7 +78,7 @@ describe('squads', () => {
     expect(b).toMatchObject({ price: SQUAD.price, people: SQUAD.people, can: true });
     expect(e.train(b!.key)).toBe(true);
     expect(e.people).toBe(people - SQUAD.people);
-    expect(e.gold).toBeLessThanOrEqual(1000 - SQUAD.price + 400 * 3);
+    expect(e.gold).toBeLessThanOrEqual(1000 + 400 * 3);
     const trained: EmpireEvents['trained'][] = [];
     e.on('trained', (p) => trained.push(p));
     t = play(e, 60, t);
@@ -130,12 +130,15 @@ describe('the Red Sails', () => {
     expect(RAID.touchedWithin).toBe(120);
   });
 
-  test('"a few cogs with cannon and two squads": three cogs and the helm beat four longships; two squads take the fort; a galleon wins the sea alone', () => {
-    expect(seaFight([1, 1, 1], 1, FORTS['red-sails'].ships).won).toBe(true);
-    expect(seaFight([1, 1], 1, FORTS['red-sails'].ships).won).toBe(false);
+  test('"a few cogs with cannon and two squads" take their fort once an assault has been beaten off (weakened); a galleon wins the sea alone', () => {
+    const weak = { ships: FORTS['red-sails'].ships - ASSAULT.weakenShips, garrison: FORTS['red-sails'].garrison - ASSAULT.weakenGarrison };
+    expect(seaFight([1, 1, 1], 1, weak.ships).won).toBe(true);
+    expect(seaFight([1, 1, 1], 1, FORTS['red-sails'].ships).won).toBe(false); // at full strength: beat an assault first
+    expect(seaFight([1, 1], 1, weak.ships).won).toBe(false);
     expect(seaFight([12], 12, FORTS['red-sails'].ships)).toMatchObject({ won: true, oursLost: 0 });
-    expect(landFight(2, FORTS['red-sails'].garrison)).toBe(true);
-    expect(landFight(1, FORTS['red-sails'].garrison)).toBe(false);
+    expect(landFight(2, weak.garrison)).toBe(true);
+    expect(landFight(2, FORTS['red-sails'].garrison)).toBe(false);
+    expect(landFight(3, FORTS['red-sails'].garrison)).toBe(true); // a galleon's three squads
   });
 });
 
@@ -147,7 +150,7 @@ describe('the expedition', () => {
     const { e, t } = chapter6(gold, (b) => b.house(6, 6, { w: 4, d: 2 }), {
       ships: [cog(1), cog(2), cog(3)],
       squads: [squad(1, 1), squad(2, 2)],
-      nations: { 'red-sails': { noticed: true, nextAt: 99999, count: 0, under: null, weakUntil: 0, lost: 0, rebuiltAt: 0, beaten: false } },
+      nations: { 'red-sails': { noticed: true, nextAt: 99999, count: 1, under: null, weakUntil: 99999, lost: 0, rebuiltAt: 0, beaten: false } },
     });
     e.see(t.world, t.shape, t.dressing, null);
     e.setFlagship(1);
@@ -170,7 +173,8 @@ describe('the expedition', () => {
     expect(e.landing('red-sails')).toBe(true);
     const light = e.fortTaken('red-sails')!;
     expect(light).toEqual({ id: 'fort:red-sails', x: FORT.x, z: FORT.z, great: true, reach: FORT_REACH });
-    expect(log).toEqual(['sailed 3 2', `battle ${FORTS['red-sails'].ships}`, `landed 2 ${FORTS['red-sails'].garrison}`, `beaten ${FORT_REACH}`]);
+    const weak = { ships: FORTS['red-sails'].ships - ASSAULT.weakenShips, garrison: FORTS['red-sails'].garrison - ASSAULT.weakenGarrison };
+    expect(log).toEqual(['sailed 3 2', `battle ${weak.ships}`, `landed 2 ${weak.garrison}`, `beaten ${FORT_REACH}`]);
     expect(e.nations()[0]!.beaten).toBe(true);
     expect(e.assaultDue).toBeNull();
     expect(e.lights()).toContainEqual(light);
@@ -189,7 +193,7 @@ describe('the expedition', () => {
     expect(e.gold).toBe(777);
     expect(e.blocks).toBe(blocks);
     expect(e.nations()[0]!.beaten).toBe(false);
-    expect(e.nations()[0]!.strength).toBe(FORTS['red-sails'].ships - 1);
+    expect(e.nations()[0]!.strength).toBe(FORTS['red-sails'].ships - ASSAULT.weakenShips - 1);
     // A fort lost ashore: only the squads ashore.
     const f = ready();
     f.sendFleet('red-sails');
