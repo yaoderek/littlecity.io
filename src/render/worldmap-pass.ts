@@ -1,12 +1,16 @@
-// The one world's flat map on screen (./worldmap.ts draws it): one pass over the finished page. Where each
-// pixel's ray meets the sea's level the chart is read; past the world's edge it is parchment under cloud.
-// Its opacity is the cross-fade (sea/plan.ts flatFade); once it covers everything the world is not drawn.
+// The one world's map on screen (./worldmap.ts paints the land): one pass over the finished page. Where each
+// pixel's ray meets the sea's level the land is read, and over it lies the same mist as the 3D view's (its
+// field, its grey, its mottle on the ground, the lamplight at its edge, seen land faintly through it), so the
+// map is the world seen from straight above. Past the world's edge it is mist as deep as it gets: the map
+// has no edge, frame or margin. Its opacity is the change between the 3D view and the map (sea/plan.ts
+// flatFade, timed); once it covers everything the world is not drawn.
 
 import * as THREE from 'three';
 import { SEA_Y } from '@/core/grid';
+import { MIST_GLSL } from './mist';
 import { screenVertex } from './shaders/composite';
 import { NOISE } from './shaders/surface';
-import { chartMarks, chartPainter, MAP_CLOUD, MAP_PARCH, MAP_SCALE, MAX_MARKS, roseAt, type WorldMapInput } from './worldmap';
+import { chartPainter, MAP_SCALE, MAX_MARKS, type ChartMark, type WorldMapInput } from './worldmap';
 
 const fragment = /* glsl */ `
 precision highp float;
@@ -19,162 +23,158 @@ uniform vec3 uRight;      // camera right × half width
 uniform vec3 uUp;         // camera up × half height
 uniform vec3 uForward;
 uniform float uAlpha;
-uniform vec3 uParch;
-uniform vec3 uCloud;
 uniform vec3 uInk;
-uniform float uNight;     // 0 by day, 1 at night: the same chart under a night tint
-uniform vec4 uMarks[${MAX_MARKS}];  // x, z (columns), kind (0 home, 1 a great light, 2 the goal), 1 if used
-uniform vec3 uRose;       // the compass rose: x, z, radius (columns)
+// The page's grade (the composite's): the land is graded as the 3D world's lit faces are.
+uniform vec3 uTint;
+uniform vec3 uLift;
+uniform float uSat;
+uniform float uChroma;
+uniform float uContrast;
+uniform float uGlow;
+uniform float uCss;       // CSS pixels a world unit
+uniform float uPaperAmt;
+${MIST_GLSL}
+uniform vec3 uMistCol;
+uniform vec3 uLampCol;
+uniform vec4 uMarks[${MAX_MARKS}];  // x, z (columns), kind (0 home, 1 a great light, 2 the goal, 3 a find), 1 if used
 ${NOISE}
-const float PI = 3.14159265;
-// A line d columns from its middle, w pixels wide, at px columns a pixel: 0 to 1.
-float ink(float d, float w, float px){ return 1.0 - smoothstep(0.5 * w * px, (0.5 * w + 1.0) * px, abs(d)); }
-float seg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+const vec3 LUM = vec3(0.299, 0.587, 0.114);
+vec3 grade(vec3 c){
+  vec3 g = mix(vec3(dot(c, LUM)), c, uChroma);
+  g *= pow(max(dot(g, LUM), 1e-3), uContrast - 1.0);
+  g *= uTint;
+  return mix(vec3(dot(g, LUM)), g, uSat) + uLift;
+}
+// A line d pixels from its middle, w pixels wide: 0 to 1.
+float ink(float d, float w){ return 1.0 - smoothstep(0.5 * w, 0.5 * w + 1.0, abs(d)); }
+// Inside a shape whose signed distance (pixels) is d: 0 to 1, a pixel soft.
+float fillOf(float d){ return 1.0 - smoothstep(-0.5, 0.5, d); }
+float box(vec2 q, vec2 h){ vec2 d = abs(q) - h; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
 void main(){
   vec2 ndc = vUv * 2.0 - 1.0;
   vec3 p3 = uEye + uRight * ndc.x + uUp * ndc.y;
   vec3 hit = p3 + uForward * ((${SEA_Y.toFixed(4)} - p3.y) / min(uForward.y, -1e-4));
   vec2 p = hit.xz;
-  float px = max(max(fwidth(p.x), fwidth(p.y)), 1e-4);   // columns a pixel
-  vec4 m = texture(tMap, clamp(p / uSize, 0.0, 1.0));
-  vec2 o2 = max(-p, p - uSize);
-  float out_ = max(o2.x, o2.y);                         // > 0 past the world's edge
-  float inside = 1.0 - step(0.0, out_);
-  m.a *= inside;
-  vec3 graphite = mix(uInk, uParch, 0.45);
-  // The unknown: drawn cloud, its billows outlined in pencil and lightly hatched where it is thick.
-  float cl = n2(p * 0.045) * 0.6 + n2(p * 0.13 + vec2(9.0, 0.0)) * 0.4;
-  vec3 far = mix(uParch, uCloud, 0.2 + 0.55 * smoothstep(0.38, 0.72, cl));
-  float cw = max(fwidth(cl), 1e-5);
-  float billow = (1.0 - smoothstep(0.4, 1.3, abs(cl - 0.5) / cw)) * 0.5 + (1.0 - smoothstep(0.4, 1.3, abs(cl - 0.64) / cw)) * 0.32;
-  float hsp = 2.0;
-  float hd = abs(fract((p.x - p.y) / hsp) - 0.5) * hsp * 0.7071;
-  float hatch = (1.0 - smoothstep(0.35 * px, 1.1 * px, hd)) * smoothstep(0.6, 0.78, cl) * (1.0 - smoothstep(0.25, 0.5, px / hsp));
-  far = mix(far, graphite, clamp(billow * (1.0 - smoothstep(0.6, 2.0, px)) + hatch * 0.22, 0.0, 1.0));
-  // Past the edge: the chart's margin, plain parchment.
-  vec3 margin = mix(uParch, vec3(1.0), 0.18);
-  vec3 col = mix(mix(margin, far, inside), m.rgb, m.a);
-  // The world's limit as a chart's border: a fine rule at the edge, a firm one outside it, and between
-  // them a band graduated every ten columns (the scale).
-  float along = o2.y > o2.x ? p.x : p.y;
-  float band = step(1.0, out_) * step(out_, 3.2) * mod(floor(along / 10.0), 2.0);
-  col = mix(col, mix(uInk, uParch, 0.25), band * 0.8);
-  col = mix(col, uInk, max(ink(out_ - 1.0, 1.0, px), max(ink(out_ - 3.2, 1.0, px), ink(out_ - 4.6, 2.2, px))) * 0.85);
-  // The compass rose: eight points, each split light and dark, two rings, and N.
-  {
-    vec2 v = p - uRose.xy;
-    float R = uRose.z;
-    float r = length(v);
-    float a = 0.0, edge = 0.0;
-    vec3 rc = col;
-    for (int k = 0; k < 8; k++) {
-      bool isMain = (k / 2) * 2 == k;
-      float ang = float(k) * PI * 0.25 - PI * 0.5;
-      vec2 d = vec2(cos(ang), sin(ang));
-      float L = isMain ? R : R * 0.58, Wd = isMain ? R * 0.16 : R * 0.12;
-      float al = dot(v, d), sd = dot(v, vec2(-d.y, d.x));
-      float lim = Wd * (1.0 - clamp(al / L, 0.0, 1.0));
-      float inK = step(0.0, al) * step(al, L) * step(abs(sd), lim);
-      if (inK > 0.0 && (isMain || a < 0.5)) {
-        rc = sd > 0.0 ? mix(uInk, uParch, 0.2) : mix(uParch, vec3(1.0), 0.3);
-        a = isMain ? 1.0 : 0.6;
-      }
-      edge = max(edge, ink(abs(sd) - lim, 1.0, px) * step(0.0, al) * step(al, L) * (isMain || a < 0.5 ? 1.0 : 0.0));
-    }
-    col = mix(col, rc, step(0.1, a));
-    col = mix(col, uInk, max(edge, max(ink(r - R * 0.72, 1.0, px), ink(r - R * 0.8, 1.0, px)) * 0.9));
-    // N, over the north point (north is up the chart: toward z = 0).
-    vec2 nq = v - vec2(0.0, -R * 1.22);
-    float h = R * 0.13;
-    float n = min(min(seg(nq, vec2(-h * 0.6, h), vec2(-h * 0.6, -h)), seg(nq, vec2(-h * 0.6, -h), vec2(h * 0.6, h))), seg(nq, vec2(h * 0.6, h), vec2(h * 0.6, -h)));
-    col = mix(col, uInk, ink(n, 1.6, px));
-    // A scale bar under it: fifty columns in five, light and dark.
-    vec2 sq = v - vec2(-25.0, R * 1.35);
-    float inBar = step(0.0, sq.x) * step(sq.x, 50.0) * step(abs(sq.y), R * 0.06);
-    col = mix(col, mix(uInk, uParch, 0.2), inBar * mod(floor(sq.x / 10.0), 2.0));
-    float frame = step(-px, sq.x) * step(sq.x, 50.0 + px) * ink(abs(sq.y) - R * 0.06, 1.0, px);
-    frame = max(frame, step(abs(sq.y), R * 0.06) * max(ink(sq.x, 1.0, px), ink(sq.x - 50.0, 1.0, px)));
-    col = mix(col, uInk, frame);
-  }
-  // The marks, a few pixels across at any zoom: home (a little house), each great light (a warm sun), and
-  // the far goal (a faint star, a dotted bearing toward it from home).
-  vec2 home = vec2(-1e6);
-  for (int i = 0; i < ${MAX_MARKS}; i++) if (uMarks[i].w > 0.5 && uMarks[i].z < 0.5) home = uMarks[i].xy;
+  float px = 1.0 / max(uCss, 1e-3);   // columns a CSS pixel
+  vec3 raw = texture(tMap, clamp(p / uSize, 0.0, 1.0)).rgb;
+  // By night the land under the light stays readable: graded as the page is, but kept nearer its own colours.
+  vec3 land = mix(grade(raw), raw * vec3(0.66, 0.7, 0.86), 0.6 * clamp(uGlow, 0.0, 1.0));
+
+  // The mist, as the 3D view lays it (shaders/composite.ts, LIGHT_MIST): what no light reaches under one still
+  // grey, seen land faintly through it, the lamplight warm where the light ends; past the edge, all mist.
+  vec4 m = mistAt(p);
+  float lit = m.r, seen = m.g;
+  vec2 inner = min(p, uMistSize.x - p);
+  seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
+  float night = clamp(uGlow, 0.0, 1.0);
+  vec3 mc0 = uMistCol * uTint + uLift;
+  float ml = dot(mc0, LUM);
+  float dusk = smoothstep(0.015, 0.06, mc0.r - mc0.b) * (1.0 - night);
+  vec3 mc = mix(mc0, vec3(ml * 1.04) * vec3(0.985, 0.99, 1.02) + (mc0 - vec3(ml)) * 0.15, dusk);
+  mc = mix(mc, vec3(ml * 0.52) * vec3(0.95, 0.97, 1.05), night);
+  float mott = n2(p * 0.045) * 0.55 + n2(p * 0.013 + 7.0) * 0.45;
+  float fine = (n2(p * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, px * 0.19));
+  mc *= 1.0 + 0.14 * (mott - 0.5) + 0.05 * fine;
+  // Seen: the land's tones as graphite on the grey, faint (sea darker, land lighter, the coast a pencil line).
+  float rel = smoothstep(0.1, 0.85, dot(land, LUM) / max(ml * 1.02, 1e-3));
+  vec3 pencil = mc * mix(mix(0.8, 0.96, night), mix(1.04, 1.12, night), rel);
+  vec3 under = mix(mc, pencil, seen);
+  float fogged = 1.0 - lit;
+  float rim = smoothstep(0.0, 0.5, lit);
+  vec3 lampDay = mix(mc, uLampCol * uTint + uLift, 0.5);
+  vec3 lampNight = uLampCol * vec3(0.8, 0.74, 0.62);
+  under = mix(under, mix(lampDay, lampNight, night), rim * rim * mix(0.22, 0.5, night));
+  vec3 col = mix(land, under, fogged);
+  // The edge of the light, drawn: one faint broken pencil line along its half-way (a pixel wide).
+  float isoL = 1.0 - smoothstep(0.6, 1.6, abs(lit - 0.5) / max(fwidth(lit), 1e-4));
+  float dash = smoothstep(0.42, 0.62, n2(p * 0.3 + 11.0)) * (0.6 + 0.4 * n2(p * 1.7));
+  col = mix(col, uInk, isoL * dash * mix(0.24, 0.12, night));
+
+  // The marks, sized in screen pixels: home a little house, each great light a lit lamp, each find seen a
+  // pin, the far goal a faint star (over the mist: it is told of, not seen).
   for (int i = 0; i < ${MAX_MARKS}; i++) {
     vec4 mk = uMarks[i];
     if (mk.w < 0.5) continue;
-    vec2 q = (p - mk.xy) / px;     // pixels from the mark
+    vec2 q = (p - mk.xy) / px;     // CSS pixels from the mark, y down the screen (north up)
+    if (dot(q, q) > 900.0) continue;
     if (mk.z < 0.5) {
-      // home: a house, walls and a roof, warm inside, outlined in ink
-      float body = step(abs(q.x), 5.0) * step(-1.0, q.y) * step(q.y, 6.0);
-      float roof = step(-8.0, q.y) * step(q.y, -1.0) * step(abs(q.x), 7.0 * (q.y + 8.0) / 7.0);
-      float fill = max(body, roof);
-      float outl = 0.0;
-      for (int j = 0; j < 4; j++) {
-        vec2 dq = vec2(j == 0 ? 1.0 : j == 1 ? -1.0 : 0.0, j == 2 ? 1.0 : j == 3 ? -1.0 : 0.0) * 1.2;
-        vec2 qq = q + dq;
-        float b2 = step(abs(qq.x), 5.0) * step(-1.0, qq.y) * step(qq.y, 6.0);
-        float r2 = step(-8.0, qq.y) * step(qq.y, -1.0) * step(abs(qq.x), 7.0 * (qq.y + 8.0) / 7.0);
-        outl = max(outl, max(b2, r2) * (1.0 - fill));
-      }
-      col = mix(col, vec3(0.93, 0.62, 0.27), fill);
-      col = mix(col, uInk, outl);
+      // home: walls and a roof, warm, outlined in ink, a door
+      float body = box(q - vec2(0.0, 3.0), vec2(5.0, 4.0));
+      float roof = max((abs(q.x) * 9.0 - 7.5 * (q.y + 10.0)) / 11.7, max(-10.0 - q.y, q.y + 1.0));
+      float d = min(body, roof);
+      col = mix(col, uInk, fillOf(d - 1.4));
+      col = mix(col, vec3(0.95, 0.66, 0.33), fillOf(d));
+      col = mix(col, vec3(0.84, 0.42, 0.3), fillOf(roof));
+      col = mix(col, uInk * 1.2, fillOf(box(q - vec2(0.0, 5.0), vec2(1.3, 2.0))));
     } else if (mk.z < 1.5) {
-      // a great light: a warm sun with eight short rays
+      // a great light: a warm glow round a little lamp (a cap, a lit glass, a base)
+      float d = length(q - vec2(0.0, -1.0));
+      col += uLampCol * vec3(1.0, 0.85, 0.55) * exp(-d * d / mix(70.0, 180.0, night)) * mix(0.33, 0.7, night);
+      float glass = box(q - vec2(0.0, -0.5), vec2(3.2, 3.6));
+      vec2 c = q - vec2(0.0, -6.0);
+      float cap = max(abs(c.x) * 0.8 + c.y * 0.6 - 2.6, -c.y - 1.6);
+      float base = box(q - vec2(0.0, 4.6), vec2(4.2, 1.2));
+      float all_ = min(min(glass, cap), base);
+      col = mix(col, uInk, fillOf(all_ - 1.3));
+      col = mix(col, uInk * 1.15, fillOf(min(cap, base)));
+      col = mix(col, vec3(1.0, 0.86, 0.45), fillOf(glass));
+    } else if (mk.z < 2.5) {
+      // the goal: a faint four-point star
       float d = length(q);
-      float ang = atan(q.y, q.x);
-      float ray = step(6.0, d) * step(d, 10.0) * step(0.8, cos(ang * 8.0));
-      col = mix(col, vec3(0.91, 0.64, 0.23), max(1.0 - smoothstep(3.6, 4.6, d), ray * 0.9));
-      col = mix(col, vec3(0.71, 0.28, 0.18), ink(d - 4.6, 1.1, 1.0));
-    } else {
-      // the goal: a faint four-point star, and dots along the bearing from home
-      float d = length(q);
-      float star = (1.0 - smoothstep(0.0, 1.2, min(abs(q.x), abs(q.y)) - 1.2 * (1.0 - d / 11.0))) * step(d, 11.0);
-      col = mix(col, uInk, max(star, ink(d - 5.0, 1.0, 1.0)) * 0.4);
-      if (home.x > -1e5) {
-        vec2 hb = mk.xy - home;
-        float len = length(hb);
-        vec2 dir = hb / max(len, 1e-3);
-        vec2 rel = p - home;
-        float t = dot(rel, dir);
-        float off = abs(dot(rel, vec2(-dir.y, dir.x))) / px;
-        float sp = 14.0 * px;
-        float dot_ = 1.0 - smoothstep(0.8, 1.6, length(vec2(off, (fract(t / sp) - 0.5) * 14.0)));
-        float fade = step(12.0 * px, t) * step(t, len - 12.0 * px) * (0.45 - 0.25 * clamp(t / len, 0.0, 1.0));
-        col = mix(col, uInk, dot_ * fade);
-      }
+      float star = min(abs(q.x), abs(q.y)) * 1.0 - 2.2 * (1.0 - d / 10.0);
+      float a = fillOf(star) * step(d, 10.0);
+      col = mix(col, mix(uInk, vec3(1.0, 0.92, 0.7), 0.55 * night), max(a * 0.5, ink(d - 5.5, 1.0) * 0.3));
+    } else if (mistAt(mk.xy).g > 0.5) {
+      // a find (where it has been seen): a pin, its point on the place
+      vec2 h = q - vec2(0.0, -11.0);
+      float head = length(h) - 4.6;
+      float stem = max(abs(q.x) - 2.4 * clamp(-q.y / 8.0, 0.0, 1.0), max(q.y, -q.y - 9.0));
+      float d = min(head, stem);
+      col = mix(col, uInk, fillOf(d - 1.3));
+      col = mix(col, vec3(0.86, 0.34, 0.25), fillOf(d));
+      col = mix(col, vec3(1.0, 0.97, 0.9), fillOf(length(h - vec2(-1.0, -1.0)) - 1.5));
     }
   }
-  // Night: the same chart under a night tint, two or three steps darker and bluer.
-  col *= mix(vec3(1.0), vec3(0.62, 0.66, 0.82), uNight);
-  // The paper's tooth.
+
+  // The paper's tooth (as the page has it), its mottle on the ground in the mist so it slides with the map.
   vec2 fc = gl_FragCoord.xy;
-  col += ((h1(floor(fc)) - 0.5) * 0.035 + (n2(fc * 0.011) - 0.5) * 0.04) * (1.0 - 0.4 * uNight);
+  float speck = h1(floor(fc)) - 0.5;
+  float mo = mix((n2(fc * 0.011) - 0.5) + 0.6 * (n2(fc * 0.032 + 5.0) - 0.5), (n2(p / px * 0.011) - 0.5) + 0.6 * (n2(p / px * 0.032 + 5.0) - 0.5), fogged);
+  col += uPaperAmt * (speck * 0.05 + mo * 0.05) * mix(0.5, 1.0, fogged) * (0.4 + 0.6 * dot(uTint, vec3(0.3333)));
   oColor = vec4(col, uAlpha);
 }
 `;
+
+/** The page's uniforms the map shares (the same objects, so it is graded and misted as the page is). */
+export type MapShared = Record<
+  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
+  THREE.IUniform
+>;
 
 export interface WorldMapPass {
   readonly scene: THREE.Scene;
   readonly camera: THREE.Camera;
   readonly uniforms: Record<string, THREE.IUniform>;
-  /** Starts painting the chart again (the mask or the land changed); the old one shows until it is done. */
+  /** Starts painting the land again (it or what stands on it changed); the old one shows until it is done. */
   begin(input: WorldMapInput): void;
+  /** The marks (they change at once). */
+  mark(list: readonly ChartMark[]): void;
   /** Paints a few more rows (a few milliseconds); true while there is more to do. */
   step(rows?: number): boolean;
-  /** A chart exists to show (finishes the one under way at once if there is none yet). */
+  /** A map exists to show (finishes the one under way at once if there is none yet). */
   ready(): void;
   dispose(): void;
 }
 
-/** Rows of the chart painted a frame: about 3 ms on a laptop, the whole chart in about a third of a second. */
+/** Rows of the map painted a frame: a few milliseconds on a laptop, the whole map in about a third of a second. */
 const ROWS_A_FRAME = 48;
 
-export function createWorldMapPass(): WorldMapPass {
+export function createWorldMapPass(shared: MapShared): WorldMapPass {
   let tex: THREE.DataTexture | null = null;
   let job: { painter: ReturnType<typeof chartPainter>; size: number } | null = null;
   const marks = Array.from({ length: MAX_MARKS }, () => new THREE.Vector4());
   const uniforms: Record<string, THREE.IUniform> = {
+    ...shared,
     tMap: { value: null },
     uSize: { value: 1 },
     uEye: { value: new THREE.Vector3() },
@@ -182,12 +182,7 @@ export function createWorldMapPass(): WorldMapPass {
     uUp: { value: new THREE.Vector3() },
     uForward: { value: new THREE.Vector3(0, -1, 0) },
     uAlpha: { value: 0 },
-    uParch: { value: new THREE.Vector3(...MAP_PARCH.map((c) => c / 255)) },
-    uCloud: { value: new THREE.Vector3(...MAP_CLOUD.map((c) => c / 255)) },
-    uInk: { value: new THREE.Vector3(0.23, 0.21, 0.19) },
-    uNight: { value: 0 },
     uMarks: { value: marks },
-    uRose: { value: new THREE.Vector3(0, 0, 0) },
   };
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -232,14 +227,13 @@ export function createWorldMapPass(): WorldMapPass {
     uniforms,
     begin(input) {
       job = { painter: chartPainter(input), size: input.size };
-      // The marks and the rose are uniforms: they change at once.
-      const list = chartMarks(input);
+    },
+    mark(list) {
       marks.forEach((v, i) => {
         const k = list[i];
-        if (k) v.set(k.x, k.z, k.kind === 'home' ? 0 : k.kind === 'great' ? 1 : 2, 1);
+        if (k) v.set(k.x, k.z, k.kind === 'home' ? 0 : k.kind === 'great' ? 1 : k.kind === 'goal' ? 2 : 3, 1);
         else v.set(0, 0, 0, 0);
       });
-      (uniforms.uRose!.value as THREE.Vector3).set(...roseAt(input.size, list));
     },
     step,
     ready() {
@@ -252,3 +246,4 @@ export function createWorldMapPass(): WorldMapPass {
     },
   };
 }
+
