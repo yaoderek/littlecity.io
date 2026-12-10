@@ -27,6 +27,7 @@ import { hash } from '@/core/rand';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { socketsOfType } from '@/resolve/facts/plan-index.fact';
 import { SHIPS } from '@/style/ships';
+import { joinable } from '@/resolve/joined';
 import { portColumn, portPlanOfStructure } from '../roles/port-shape';
 import { hullClear as hullClearAt, mooringAt, obstacleColumns, planArrival, planDeparture, seaField, type HullSize, type Mooring, type Pt, type SeaField } from './ship-routes';
 
@@ -134,9 +135,32 @@ function quayColumns(f: Facts): Uint8Array {
   return q;
 }
 
-/** Every berth in the town, longest first. */
+/** Every berth in the town, longest first: once per town plan (its facts). */
 export function findBerths(f: Facts): Berth[] {
+  return berths(f);
+}
+
+const byLength = (a: Berth, b: Berth): number => b.cells - a.cells || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+
+/**
+ * Every berth in the town, longest first (a fact: the harbour, the rules and the ships at sea ask for it).
+ * A world resolved district by district joins its districts' berths (src/resolve/joined.ts): a quay and the
+ * water it needs lie in one district.
+ */
+export const berths = joinable(
+  defineFact<Berth[]>('berths', (f) => berthsOf(f)),
+  (parts) => parts.flat().sort(byLength),
+);
+
+function berthsOf(f: Facts): Berth[] {
   const quay = quayColumns(f);
+  const quayRows = new Uint8Array(SIZE_Z), quayCols = new Uint8Array(SIZE_X);
+  for (let i = 0; i < quay.length; i++) {
+    if (!quay[i]) continue;
+    quayRows[(i / SIZE_X) | 0] = 1;
+    quayCols[i % SIZE_X] = 1;
+  }
+  if (!quayRows.includes(1)) return [];
   const ports = portFaces(f);
   const blocked = obstacleColumns(f.terrain, f.kinds);
   const W = Math.max(1, Math.round(SHIPS.berthWater));
@@ -153,6 +177,8 @@ export function findBerths(f: Facts): Berth[] {
     const lines = along === 1 ? SIZE_Z : SIZE_X;
     const span = along === 1 ? SIZE_X : SIZE_Z;
     for (let l = 0; l < lines; l++) {
+      // (A line with no quay in it has no berth: on a 256 world nearly all of them.)
+      if (!(along === 1 ? quayRows : quayCols)[l]) continue;
       const at = (p: number): [number, number] => (along === 1 ? [p, l] : [l, p]);
       let p = 0;
       while (p < span) {
@@ -231,7 +257,7 @@ export function findBerths(f: Facts): Berth[] {
       }
     }
   }
-  out.sort((a, b) => b.cells - a.cells || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  out.sort(byLength);
   return out;
 }
 
@@ -240,6 +266,11 @@ export function findBerths(f: Facts): Berth[] {
  * may use (L17), except the berth's own (they keep out of it).
  */
 export function planningField(f: Facts, berth: Berth | null, extra: Iterable<number> = []): SeaField {
+  return seaField(planningMask(f, berth, extra));
+}
+
+/** The obstacle columns of planningField (1 = blocked), without the field worked out from them. */
+export function planningMask(f: Facts, berth: Berth | null, extra: Iterable<number> = []): Uint8Array {
   const blocked = obstacleColumns(f.terrain, f.kinds);
   const own = new Set(berth?.water ?? []);
   if (f.shapeReady) {
@@ -253,7 +284,7 @@ export function planningField(f: Facts, berth: Berth | null, extra: Iterable<num
     }
   }
   for (const i of extra) blocked[i] = 1;
-  return seaField(blocked);
+  return blocked;
 }
 
 /** Margin a ship keeps from everything out at sea. */

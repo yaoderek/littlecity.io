@@ -963,6 +963,10 @@ let lastReady: { shape: ShapePlan; dressing: DressingPlan } | null = null;
 let syncedAt: readonly number[] = [0, 0, 0];
 /** [life ms, render ms] of the last frames (tools/oneworld-look.mjs). */
 const costs: [number, number][] = [];
+/** Empire: a dressing worked out in the last frame, handed on in this one, and what working it out took (ms). */
+let held: { ready: { shape: ShapePlan; dressing: DressingPlan }; ms: number } | null = null;
+/** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
+const HAND_ON_MS = 6;
 function frame(now: number): void {
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -995,7 +999,26 @@ function frame(now: number): void {
   // On a slow device the dressing waits for the piece to be drawn first, and takes only a share of the time;
   // and while a town grows it follows a few times a second, not after every piece.
   const dressFrom = performance.now();
-  const ready = pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost) ? game.poll() : null;
+  let ready: { shape: ShapePlan; dressing: DressingPlan } | null = null;
+  /** What working the dressing out took in the frame before, when it was handed on to this one (ms). */
+  let pollMs = 0;
+  if (held) {
+    // (A newer edit since: its own dressing follows; this one is for a town no longer shown.)
+    ready = held.ready.shape === game.shape ? held.ready : null;
+    pollMs = held.ms;
+    held = null;
+  } else if (pace.due(dressFrom) && dressDue(now, lastDressed, (ui?.growth.active ?? false) || mischief.busy, dressCost)) {
+    ready = game.poll();
+    const took = performance.now() - dressFrom;
+    // Empire (Perf owner): a dressing that took long to work out is handed to the view, life and the rules
+    // in the next frame, so the two halves are never one long frame (a house's dressing frame was 45 ms).
+    if (ready && lightsBoot && took > HAND_ON_MS) {
+      held = { ready, ms: took };
+      ready = null;
+      busyFrames = BUSY_FRAMES;
+      townWork += took;
+    }
+  }
   if (ready) {
     lastDressed = now;
     busyFrames = BUSY_FRAMES;
@@ -1007,8 +1030,8 @@ function frame(now: number): void {
     view.drawSeen?.();
     ui?.dressed(ready.dressing, ready.shape);
     const t = performance.now();
-    pace.done(t, t - dressFrom);
-    dressCost = t - dressFrom;
+    pace.done(t, t - dressFrom + pollMs);
+    dressCost = t - dressFrom + pollMs;
     townWork += t - dressFrom;
     // The ghost's shaders are linked once, while idle, not on the first hover over the town.
     if (!ghostQueued) {
@@ -1027,7 +1050,7 @@ function frame(now: number): void {
   const cam = view.getCamera();
   mischief.camera = eye ? { yaw: eye.yaw, pitch: -eye.pitch } : { yaw: cam.yaw, pitch: cam.pitch };
   // A frame that dressed the town makes no mischief edit (the two heavy jobs do not share a frame).
-  mischief.holdEdits = ready !== null;
+  mischief.holdEdits = ready !== null || held !== null;
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
   lightsRun?.frame(real);

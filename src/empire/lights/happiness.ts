@@ -45,19 +45,33 @@ export function countWants(
   const lit = (x: number, z: number) => (!mask || mask.clear(x, z)) && (!inTown || inTown(x, z));
   const out: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0, homeCap: 0 };
   const funAt: { x: number; z: number; left: number }[] = [];
-  // Columns near homes.
-  const near = new Set<number>();
+  // Columns near homes (a grid over the homes' bounds: a Set of every column near every home cost half of see()).
   const R = GREEN_NEAR;
   const houseCols = new Set<number>();
+  let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
   for (const s of shape.structures.values()) {
     if (s.kind !== 'house' || ruined.has(s.id) || s.cells.length === 0 || !lit(keyX(s.cells[0]!), keyZ(s.cells[0]!)) || !owns(s.cells)) continue;
-    for (const c of s.cells) houseCols.add(keyX(c) | (keyZ(c) << 10));
+    for (const c of s.cells) {
+      const x = keyX(c), z = keyZ(c);
+      houseCols.add(x | (z << 10));
+      if (x < bx0) bx0 = x;
+      if (z < bz0) bz0 = z;
+      if (x > bx1) bx1 = x;
+      if (z > bz1) bz1 = z;
+    }
   }
+  const gx0 = Math.max(0, bx0 - R), gz0 = Math.max(0, bz0 - R);
+  const gw = houseCols.size ? bx1 + R - gx0 + 1 : 0, gh = houseCols.size ? bz1 + R - gz0 + 1 : 0;
+  const near = new Uint8Array(gw * gh);
   for (const col of houseCols) {
     const x = col & 1023, z = col >> 10;
-    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dz * dz <= R * R && x + dx >= 0 && z + dz >= 0) near.add((x + dx) | ((z + dz) << 10));
+    for (let dz = -R; dz <= R; dz++) {
+      const nz = z + dz - gz0;
+      if (nz < 0) continue;
+      for (let dx = -R; dx <= R; dx++) if (dx * dx + dz * dz <= R * R && x + dx - gx0 >= 0) near[x + dx - gx0 + nz * gw] = 1;
+    }
   }
-  const isNear = (x: number, z: number) => near.has(x | (z << 10));
+  const isNear = (x: number, z: number) => x >= gx0 && z >= gz0 && x - gx0 < gw && z - gz0 < gh && near[x - gx0 + (z - gz0) * gw] === 1;
   let wallSquares = 0;
   for (const [cell, b] of shape.world.blocks) {
     const x = keyX(cell), z = keyZ(cell);

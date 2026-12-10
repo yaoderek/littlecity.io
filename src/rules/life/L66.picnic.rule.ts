@@ -30,8 +30,21 @@ export default defineRule<Data>({
       .map((d) => nav.nodes[d.node]!.cell);
     if (doorCells.length < 3) return [];
     const doorsteps = new Set(nav.doors.filter((d) => d.node >= 0).map((d) => nav.nodes[d.node]!.cell));
-    const trees: CellKey[] = [];
-    for (const [c, k] of ctx.facts.kinds) if (k === 'tree') trees.push(c);
+    // The trees by column (x, z): the levels they stand at. (A town of hundreds of trees asked each of them
+    // for every open cell: about 2 ms an edit on a big island.)
+    const trees = new Map<number, number[]>();
+    for (const [c, k] of ctx.facts.kinds) {
+      if (k !== 'tree') continue;
+      const col = keyX(c) * 4096 + keyZ(c);
+      const ys = trees.get(col);
+      if (ys) ys.push(keyY(c));
+      else trees.set(col, [keyY(c)]);
+    }
+    const shaded = (c: CellKey): boolean => {
+      const x = keyX(c), y = keyY(c), z = keyZ(c);
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (trees.get((x + dx) * 4096 + z + dz)?.some((ty) => Math.abs(ty - y) <= 1)) return true;
+      return false;
+    };
     const open = (c: CellKey): boolean => {
       const n = nav.nodeAt.get(c);
       if (n === undefined || doorsteps.has(c)) return false;
@@ -55,7 +68,7 @@ export default defineRule<Data>({
       if (!open8) continue;
       const near = Math.min(...doorCells.map((d) => steps(d, c)));
       if (near > PICNIC.reach || near < 2) continue;
-      const shade = trees.some((t) => Math.max(Math.abs(keyX(t) - keyX(c)), Math.abs(keyZ(t) - keyZ(c))) <= 2 && Math.abs(keyY(t) - keyY(c)) <= 1);
+      const shade = shaded(c);
       out.push({ cell: c, score: (shade ? 0 : 20) + near });
     }
     out.sort((a, b) => a.score - b.score || a.cell - b.cell);

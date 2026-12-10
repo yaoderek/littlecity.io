@@ -65,11 +65,26 @@ export function obstacleColumns(terrain: Terrain, kinds: ReadonlyMap<CellKey, Ki
 const recent: { hash: number; key: Uint8Array; field: SeaField }[] = [];
 const RECENT = 4;
 
+/** Two masks hold the same bytes (four at a time where both are aligned to it). */
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let i = 0;
+  if (a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
+    const n = a.length >> 2;
+    const wa = new Uint32Array(a.buffer, a.byteOffset, n), wb = new Uint32Array(b.buffer, b.byteOffset, n);
+    for (let k = 0; k < n; k++) if (wa[k] !== wb[k]) return false;
+    i = n << 2;
+  }
+  for (; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /** The field for a mask, worked out once per shape of shore: nearly every resolve asks again with the same columns. */
 export function seaField(blocked: Uint8Array): SeaField {
   let hash = 2166136261;
   for (let i = 0; i < blocked.length; i++) hash = Math.imul(hash ^ blocked[i]!, 16777619);
-  const at = recent.findIndex((r) => r.hash === hash && r.key.length === blocked.length && r.key.every((b, i) => b === blocked[i]));
+  // (Perf, Lights: compared four bytes at a time, without a call per byte: a 256 world's mask is 65,536.)
+  const at = recent.findIndex((r) => r.hash === hash && sameBytes(r.key, blocked));
   if (at >= 0) {
     const [hit] = recent.splice(at, 1);
     recent.unshift(hit!);
@@ -334,46 +349,90 @@ const inMap = (x: number, z: number): boolean => inScan(x, z);
 
 /** Dijkstra from the column holding `from` over columns where a disc of radius r fits. */
 export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
+  const sx = Math.floor(from[0]), sz = Math.floor(from[1]);
+  // (Perf, Lights: the graph is a function of the field, the column it starts from, r and the scan box. A ship
+  // leaving the same berth again on the same sea gets the same one: kept, not searched for again.)
+  const box = `${SIZE_X},${SIZE_Z},${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
+  const kept = graphs.findIndex((k) => k.field === field && k.sx === sx && k.sz === sz && k.r === r && k.box === box);
+  if (kept >= 0) {
+    const [k] = graphs.splice(kept, 1);
+    graphs.unshift(k!);
+    return k!.g;
+  }
+  const g = searchFrom(field, sx, sz, r);
+  graphs.unshift({ field, sx, sz, r, box, g });
+  if (graphs.length > GRAPHS) graphs.pop();
+  return g;
+}
+
+/** Graphs searched lately, newest first (read only: routeTo reads them). */
+const graphs: { field: SeaField; sx: number; sz: number; r: number; box: string; g: Graph }[] = [];
+const GRAPHS = 4;
+
+function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
   const n = SIZE_X * SIZE_Z;
   const cost = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
-  const sx = Math.floor(from[0]), sz = Math.floor(from[1]);
   const g: Graph = { field, r, cost, prev };
   if (!inMap(sx, sz)) return g;
-  const ok = (x: number, z: number): boolean => inMap(x, z) && field.at(x + 0.5, z + 0.5) >= r;
+  // (Perf, Lights: each column's room is read once, not once for each of its eight neighbours, and the queue
+  // is kept in typed arrays. The same order of settling as before: least cost first, then least column, a
+  // total order, so the same graph. A ship leaving on a 256 world searched the whole sea: a 230 ms frame.)
+  const room = new Float64Array(n).fill(NaN);
+  const roomAt = (x: number, z: number): number => {
+    const i = columnIndex(x, z);
+    let v = room[i]!;
+    if (v !== v) room[i] = v = field.at(x + 0.5, z + 0.5);
+    return v;
+  };
+  const ok = (x: number, z: number): boolean => inMap(x, z) && roomAt(x, z) >= r;
   const start = columnIndex(sx, sz);
   cost[start] = 0;
-  const heap: [number, number][] = [[0, start]];
-  const less = (a: [number, number], b: [number, number]): boolean => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  let hd = new Float64Array(1024), hi = new Int32Array(1024);
+  let size = 0;
+  const less = (a: number, b: number): boolean => hd[a]! < hd[b]! || (hd[a] === hd[b] && hi[a]! < hi[b]!);
+  const swap = (a: number, b: number): void => {
+    const d = hd[a]!, i = hi[a]!;
+    hd[a] = hd[b]!;
+    hi[a] = hi[b]!;
+    hd[b] = d;
+    hi[b] = i;
+  };
   const push = (d: number, i: number): void => {
-    heap.push([d, i]);
-    for (let k = heap.length - 1; k > 0; ) {
+    if (size === hd.length) {
+      const nd = new Float64Array(size * 2), ni = new Int32Array(size * 2);
+      nd.set(hd);
+      ni.set(hi);
+      hd = nd;
+      hi = ni;
+    }
+    hd[size] = d;
+    hi[size] = i;
+    for (let k = size++; k > 0; ) {
       const p = (k - 1) >> 1;
-      if (!less(heap[k]!, heap[p]!)) break;
-      [heap[p], heap[k]] = [heap[k]!, heap[p]!];
+      if (!less(k, p)) break;
+      swap(k, p);
       k = p;
     }
   };
-  const pop = (): [number, number] => {
-    const top = heap[0]!;
-    const last = heap.pop()!;
-    if (heap.length) {
-      heap[0] = last;
-      for (let k = 0; ; ) {
-        const l = 2 * k + 1, rr = l + 1;
-        let s = k;
-        if (l < heap.length && less(heap[l]!, heap[s]!)) s = l;
-        if (rr < heap.length && less(heap[rr]!, heap[s]!)) s = rr;
-        if (s === k) break;
-        [heap[s], heap[k]] = [heap[k]!, heap[s]!];
-        k = s;
-      }
+  /** Takes the least off the queue into slot `size` (read hd[size], hi[size] after). */
+  const pop = (): void => {
+    swap(0, --size);
+    for (let k = 0; ; ) {
+      const l = 2 * k + 1, rr = l + 1;
+      let s = k;
+      if (l < size && less(l, s)) s = l;
+      if (rr < size && less(rr, s)) s = rr;
+      if (s === k) break;
+      swap(k, s);
+      k = s;
     }
-    return top;
   };
+  push(0, start);
   const done = new Uint8Array(n);
-  while (heap.length) {
-    const [d, i] = pop();
+  while (size > 0) {
+    pop();
+    const d = hd[size]!, i = hi[size]!;
     if (done[i]) continue;
     done[i] = 1;
     const x = i % SIZE_X, z = (i - x) / SIZE_X;
@@ -385,8 +444,7 @@ export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
         if (dx !== 0 && dz !== 0 && (!ok(x + dx, z) || !ok(x, z + dz))) continue;
         const j = columnIndex(ax, az);
         // Dearer where the water is tight: ships keep to the middle of a channel and well off the land.
-        const room = field.at(ax + 0.5, az + 0.5);
-        const nd = d + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * (1 + 1.5 * Math.max(0, r + 1.5 - room));
+        const nd = d + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * (1 + 1.5 * Math.max(0, r + 1.5 - roomAt(ax, az)));
         if (nd < cost[j]!) {
           cost[j] = nd;
           prev[j] = i;

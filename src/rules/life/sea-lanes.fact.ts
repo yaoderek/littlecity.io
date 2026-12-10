@@ -203,6 +203,27 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>)
   }
   // Which way round the boats go is the island's own: half of all islands are sailed each way.
   const reverse = (terrain.seed & 1) === 1;
+  // (Perf, Lights: the lane is a function of the obstacles and these; a house placed ashore changes none of
+  // them, and the district it stands in is dressed again on every edit. The last few lanes are kept.)
+  const salt = `${reverse}|${cx}|${cz}|${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}|${BOATS.laneClear}|${BOATS.laneEdge}|${BOATS.laneMin}`;
+  let hash = 2166136261;
+  for (let i = 0; i < obstacle.length; i++) hash = Math.imul(hash ^ obstacle[i]!, 16777619);
+  const hit = lanes.findIndex((l) => l.hash === hash && l.salt === salt && l.obstacle.length === obstacle.length && l.obstacle.every((b, i) => b === obstacle[i]));
+  if (hit >= 0) {
+    const [l] = lanes.splice(hit, 1);
+    lanes.unshift(l!);
+    return l!.lane;
+  }
+  const lane = laneOf(obstacle, cx, cz, reverse);
+  lanes.unshift({ hash, salt, obstacle, lane });
+  if (lanes.length > 4) lanes.pop();
+  return lane;
+}
+
+/** Lanes worked out lately, newest first (read only). */
+const lanes: { hash: number; salt: string; obstacle: Uint8Array; lane: SeaLane }[] = [];
+
+function laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean): SeaLane {
   const need = BOATS.laneClear + MARGIN;
   const field = distanceField(obstacle, need + 1);
   const edge = BOATS.laneEdge;

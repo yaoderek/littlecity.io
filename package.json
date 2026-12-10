@@ -20,6 +20,7 @@
     "shots": "node tools/shots.mjs",
     "inspect": "node tools/inspect.mjs",
     "bench": "node tools/bench.mjs",
+    "perf:edit": "node tools/edit-cost.mjs --check",
     "guide": "node tools/guide.mjs",
     "music": "node tools/music.mjs",
     "seo": "node tools/seo.mjs",
