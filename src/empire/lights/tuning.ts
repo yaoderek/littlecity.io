@@ -1,0 +1,84 @@
+// Every number of the rules of "The lights went out" (design 7, 9), each with a line on why. Owner: Rules.
+// Tuned with the simulator (sim.ts): its pacing table is in docs/lights/requests/rules.md.
+
+import type { ProducerKind, SpecialPiece } from '../lights-api';
+
+/** Landfall (design 7.1): the wreck gives 8 blocks: a first house of four and something beside it. */
+export const WRECK_BLOCKS = 8;
+
+/** A new town's happiness (design 7.4). */
+export const START_HAPPINESS = 50;
+
+/** Fences and walls: one block buys this many squares (design 7.1). */
+export const FENCE_SQUARES_PER_BLOCK = 3;
+
+/** Special pieces: the gold price of the first one, and how much dearer each next one is (design 7.1, 6). */
+export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chapter: number }> = {
+  // A stall is the first thing gold buys: the first two discoveries and a few fish pay for it.
+  stall: { price: 30, growth: 1.25, chapter: 2 },
+  fountain: { price: 60, growth: 1.25, chapter: 2 },
+  windmill: { price: 90, growth: 1.3, chapter: 2 },
+  // The Lighthouse paces the spread (design 6): its price climbs steeply.
+  lighthouse: { price: 600, growth: 1.8, chapter: 3 },
+  cannon: { price: 200, growth: 1.2, chapter: 4 },
+  // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5.
+  flag: { price: 1500, growth: 1.5, chapter: 5 },
+  monument: { price: 2500, growth: 1.4, chapter: 5 },
+};
+
+/** Blocks bought with gold (design 7.1): the first costs this much; each one bought makes the next dearer. */
+export const BLOCK_PRICE = { first: 6, growth: 1.03 };
+
+/**
+ * Gold per second of each producer staffed, before chains and happiness (design 7.2). A stall at 0.5/s is
+ * a coin of 2 every four seconds: visibly alive in the first minutes; the inn and shop a little more.
+ */
+export const RATE: Record<ProducerKind, number> = {
+  stall: 0.5,
+  shop: 0.6,
+  inn: 0.8,
+  bakery: 0.4,
+  pier: 0.3,
+  windmill: 0.3,
+  'wheat-field': 0.15,
+  orchard: 0.25,
+  paddock: 0.25,
+  'herb-garden': 0.2,
+  hives: 0.2,
+  barn: 0.1,
+  smithy: 0.2,
+  watermill: 0.3,
+  greenhouse: 0.2,
+  bandstand: 0.1,
+  theatre: 0.2,
+  quay: 0.6,
+  port: 1.2,
+};
+
+/** One worker per this many people, oldest building first (design 7.2); the first person works at once (ceil). */
+export const PEOPLE_PER_WORKER = 3;
+
+/** A coin rises when a producer has made at least this many seconds of its rate (rounded to a nice sum). */
+export const COIN_SECONDS = 4;
+/** The round sums a coin may be. */
+export const COIN_SUMS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000] as const;
+
+/** People (design 7.3): a boat comes every this many seconds of play while homes are empty… */
+export const BOAT_EVERY = 15;
+/** …bringing at most this many. */
+export const BOAT_MAX = 3;
+/** The first this many come regardless of happiness; past them only at `HAPPY_TO_ARRIVE` or more. */
+export const FIRST_SETTLERS = 12;
+export const HAPPY_TO_ARRIVE = 40;
+
+/** Chapter 1's first night lasts this many seconds of play after the first house stands (design 4). */
+export const FIRST_NIGHT = 45;
+
+/** Mini-games (design 9), before their taper: a good catch is a few seconds of a stall; a felled tree a block or two. */
+export const JOB = {
+  fishGold: 6,
+  fellBlocks: 2,
+};
+
+/** A tick longer than this (seconds of play) is a hitch, not play: counted only up to it. */
+export const MAX_TICK = 5;

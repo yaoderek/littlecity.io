@@ -1,0 +1,157 @@
+// Producers (design 7.2): which of the town's real buildings make gold, read from its shape and dressing
+// plans by a pure function. Owner: Rules. Copied in part from the first build's appraisal
+// (src/empire/appraise.ts, retired), not imported.
+//
+// Which real thing each producer is:
+//
+//   Stall          a stall structure (any of R-S01's: market, fish or flower stall)
+//   Shop, Inn      roles 'shop', 'inn'
+//   Windmill       a windmill structure
+//   Wheat field    role 'wheat-field'
+//   Fisher's pier  a dock with a 'fishing-spot' socket (where L23 puts a fisher)
+//   Orchard        the orchards fact (trees on a grid of two, U18)
+//   Smithy …       roles 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port'
+//
+// A producer stands on clear land and is sound, or it is not a producer now (a ruin earns nothing; land
+// under mist sleeps). Its key is `kind@anchor`, the anchor its smallest cell.
+
+import { above, DIR4_NAMES, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
+import { ruinedStructures } from '@/resolve/ruins';
+import { housedPeople } from '@/rules/life/people.lib';
+import { orchards } from '@/rules/urban/orchards.fact';
+import type { LightMask } from '../light';
+import type { ProducerKind } from '../lights-api';
+import { RATE } from './tuning';
+
+/** A producer as the town's plans show it, before staffing and happiness. */
+export interface Found {
+  key: string;
+  kind: ProducerKind;
+  anchor: CellKey;
+  at: CellKey;
+  /** Gold per second, staffed, before happiness. */
+  base: number;
+  /** Its oldest piece's placing order: the oldest building is staffed first. */
+  age: number;
+  cells: readonly CellKey[];
+  structure: StructureId | null;
+}
+
+const BY_ROLE: Partial<Record<string, ProducerKind>> = {
+  shop: 'shop',
+  inn: 'inn',
+  smithy: 'smithy',
+  watermill: 'watermill',
+  barn: 'barn',
+  greenhouse: 'greenhouse',
+  bandstand: 'bandstand',
+  theatre: 'theatre',
+  port: 'port',
+  'wheat-field': 'wheat-field',
+  'herb-garden': 'herb-garden',
+};
+
+function minCell(cells: readonly CellKey[]): CellKey {
+  let m = Infinity;
+  for (const c of cells) if (c < m) m = c;
+  return m;
+}
+
+/** Where a building's gold is drawn: outside its main door (the first door socket's node). */
+function doorsOf(dressing: DressingPlan | null): Map<StructureId, CellKey> {
+  const out = new Map<StructureId, CellKey>();
+  if (!dressing) return out;
+  const nav = dressing.nav;
+  for (const [s, doors] of nav.doorsOf) {
+    let best: number | undefined;
+    for (const i of doors) {
+      const d = nav.doors[i]!;
+      if (d.node < 0) continue;
+      if (best === undefined || d.main) best = i;
+      if (d.main) break;
+    }
+    if (best !== undefined) out.set(s, nav.nodes[nav.doors[best]!.node]!.cell);
+  }
+  return out;
+}
+
+/** A pier's gold rises at its head: on the deck of its last cell. */
+function pierHead(s: Structure): CellKey {
+  const c = s.cells[s.cells.length - 1]!;
+  const up = above(c);
+  return up === NO_CELL ? c : up;
+}
+
+/** A stall's gold rises on its counter's customer side: the cell in front of it (R-S01's `front:` tag). */
+function stallFront(shape: ShapePlan, s: Structure): CellKey | undefined {
+  const tags = shape.tags.get(s.id);
+  if (!tags) return undefined;
+  for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
+    if (!tags.has(`front:${DIR4_NAMES[d]}` as never)) continue;
+    const n = neighbor(s.cells[0]!, d);
+    return n === NO_CELL ? undefined : n;
+  }
+  return undefined;
+}
+
+/** The oldest placing order among cells (floors have none: their anchor stands in). */
+function ageOf(shape: ShapePlan, cells: readonly CellKey[]): number {
+  let m = Infinity;
+  for (const c of cells) {
+    const b = shape.world.blocks.get(c);
+    if (b && b.seq < m) m = b.seq;
+  }
+  return m === Infinity ? 1e9 + minCell(cells) : m;
+}
+
+const lit = (mask: LightMask | null, c: CellKey): boolean => !mask || mask.clear(keyX(c), keyZ(c));
+
+/** Every producer of a town that stands sound on clear land. `dressing` may be null (between an edit and its dressing). */
+export function findProducers(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, ruined: ReadonlySet<StructureId> = ruinedStructures(shape)): Found[] {
+  const out: Found[] = [];
+  const door = doorsOf(dressing);
+  const add = (kind: ProducerKind, cells: readonly CellKey[], at: CellKey | undefined, structure: StructureId | null) => {
+    const anchor = minCell(cells);
+    if (!lit(mask, anchor)) return;
+    out.push({ key: `${kind}@${anchor}`, kind, anchor, at: at ?? anchor, base: RATE[kind], age: ageOf(shape, cells), cells, structure });
+  };
+  const piers = new Set<StructureId>();
+  for (const s of shape.sockets) {
+    if (s.type !== 'fishing-spot' || s.structure === undefined) continue;
+    if (shape.structures.get(s.structure)?.kind === 'dock') piers.add(s.structure);
+  }
+  for (const s of shape.structures.values()) {
+    if (s.cells.length === 0 || ruined.has(s.id)) continue;
+    if (s.kind === 'stall') add('stall', s.cells, stallFront(shape, s), s.id);
+    else if (s.kind === 'windmill') add('windmill', s.cells, door.get(s.id), s.id);
+    else if (piers.has(s.id)) add('pier', s.cells, pierHead(s), s.id);
+    else {
+      const role = shape.roles.get(s.id)?.role as string | undefined;
+      const kind = role ? BY_ROLE[role] : undefined;
+      if (kind) add(kind, s.cells, door.get(s.id), s.id);
+    }
+  }
+  for (const o of orchards(shape.facts).list) {
+    let hurt = false;
+    for (const t of o.trees) {
+      const st = shape.structureAt.get(t);
+      if (st !== undefined && ruined.has(st)) hurt = true;
+    }
+    if (!hurt) add('orchard', o.trees, undefined, null);
+  }
+  out.sort((a, b) => a.age - b.age || a.anchor - b.anchor || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
+  return out;
+}
+
+/** How many the town's sound houses on clear land hold (design 7.3: one person per two house blocks). */
+export function homesOf(shape: ShapePlan, mask: LightMask | null, ruined: ReadonlySet<StructureId> = ruinedStructures(shape)): number {
+  if (!mask) return housedPeople(shape.structures.values(), ruined);
+  const dark = new Set<StructureId>(ruined);
+  for (const s of shape.structures.values()) {
+    if (s.kind !== 'house' || s.cells.length === 0) continue;
+    const c = s.cells[0]!;
+    if (!mask.clear(keyX(c), keyZ(c))) dark.add(s.id);
+  }
+  return housedPeople(shape.structures.values(), dark);
+}
