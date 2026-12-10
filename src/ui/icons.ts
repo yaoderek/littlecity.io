@@ -194,6 +194,15 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M20.2 8.6 Q29 6.4 36.4 9.4 Q41 11 44 9.6 L39.2 15.4 L44.2 21.6 Q39.6 23 35.6 21.2 Q28.4 18.6 20.2 20.6 Z" fill="${C.red}"/>` +
     `<path d="M20.2 8.6 Q22.6 8 24.8 7.8 L24.8 19.8 Q22.4 20 20.2 20.6 Z" fill="${C.white}"/>`,
 
+  // Stage 4 (pieces owner): the Monument, a column on a stepped plinth with a figure holding up a lamp.
+  monument:
+    `<path d="M9.4 43.4 L9.6 39.6 L38.4 39.4 L38.6 43.2 Z" fill="${C.stoneShade}"/><path d="M13 39.6 L13.2 36 L34.8 35.8 L35 39.4 Z" fill="${C.stoneShade}"/>` +
+    `<path d="M16.4 36 L16.6 27.4 L31.4 27.2 L31.6 35.8 Z" fill="${C.white}"/><path d="M15.2 27.6 L15.4 25.4 L32.6 25.2 L32.8 27.4 Z" fill="${C.white}"/>` +
+    `<path d="M20.6 25.4 L21.6 12.4 L26.4 12.4 L27.4 25.2 Z" fill="${C.white}"/><path ${thin} d="M23.2 14 L23.2 24"/>` +
+    `<path d="M19.2 12.6 L19.4 10.6 L28.6 10.4 L28.8 12.4 Z" fill="${C.white}"/>` +
+    `<path d="M21.4 10.6 Q21 7.4 22.6 6.4 Q22 4.4 24 3.8 Q26 4.4 25.4 6.4 Q27 7.4 26.6 10.4 Z" fill="${C.white}"/>` +
+    `<path d="M25.4 6.6 L29.6 3.2" stroke-width="1.6"/><path d="M29 3.6 Q30.4 0.6 31.6 3.4 Q30.6 4.6 29 3.6 Z" fill="${C.yellow}"/>`,
+
   fence:
     `<path d="M4.6 23 L43.4 22.6 L43.5 26 L4.7 26.4 Z" fill="${C.white}"/><path d="M4.6 32.4 L43.4 32 L43.5 35.4 L4.7 35.8 Z" fill="${C.white}"/>` +
     picket(7.4) + picket(16.6) + picket(25.8) + picket(35) +

@@ -50,9 +50,11 @@ const CATCH: Record<Kind, number> = {
   // oak and smoulders; a Flag never burns or breaks (design 7: an island is settled while one stands).
   cannon: 0.3,
   flag: 0,
+  // EMPIRE-REQUEST(pieces, Stage 4): the Monument is marble: it scorches, it never catches.
+  monument: 0,
 };
 /** Kinds that only ever scorch. */
-const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain']);
+const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument']);
 /** House styles (style.houses) built of timber and thatch burn like kindling; stone-faced ones less. */
 const STYLE_CATCH: Record<number, number> = { 1: 0.65, 2: 1, 3: 1, 4: 0.55, 5: 0.95, 6: 0.5 };
 

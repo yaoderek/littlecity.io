@@ -1,6 +1,6 @@
 // The Flag (design 7; pieces owner): the empire's flagstaff. A stepped stone foot, a tall white pole
 // with a gold ball, and a long swallow-tailed banner in the empire's colour flying from its head,
-// with a pale band at the hoist. Not a generator file: flag.gen.ts places it.
+// with a pale band at the hoist; at its foot a bench and the town's notice board (Stage 4). Not a generator file: flag.gen.ts places it.
 //
 // Built standing on the origin (the centre of the cell's floor); the banner flies toward +X. The
 // cloth moves with the wind through its per-vertex sway (0 at the pole, most at the fly), like the
@@ -9,7 +9,7 @@
 import { compose, rotationZ, translation, type Vec3 } from '@/core/mat4';
 import { PATTERN, type MeshBuilder } from '@/gen/mesh';
 import { FLAG } from '@/style/flag';
-import { PALETTE } from '@/style/palette';
+import { PALETTE, RAMPS } from '@/style/palette';
 
 export interface FlagLook {
   seed: number;
@@ -40,6 +40,40 @@ export function poleTop(): number {
 }
 const FOOT = 0.14;
 
+/**
+ * What stands round a home Flag's foot (Stage 4: "a town's founding"): a plank bench on two stone blocks, its
+ * back to the pole, and the town's notice board on two posts under a little roof, notices pinned to both faces.
+ * In the flag's frame, inside its square whichever way the frame is turned (|x| + |z| under 0.7). The flag
+ * going up (src/parts/lights/flag.ts) draws it too, so nothing appears when the banner reaches the top.
+ */
+export function drawFlagGround(b: MeshBuilder): void {
+  // The bench, on the side away from the banner's fly.
+  b.at(translation(-0.31, 0, 0.17), () => {
+    b.with({ color: PALETTE.stoneShade, pattern: PATTERN.stone, ink: 'bench-feet' }, () => {
+      for (const x of [-0.11, 0.11]) b.boxAt([x, 0, 0], [0.05, 0.085, 0.09], { skip: ['bottom'] });
+    });
+    b.with({ color: PALETTE.wood, pattern: PATTERN.planks, ink: 'bench-seat' }, () => b.box([-0.16, 0.085, -0.055], [0.16, 0.11, 0.055]));
+  });
+  // The notice board behind the pole, toward the fly: posts, the board, a ridge cap, notices both sides.
+  b.at(translation(0.15, 0, -0.3), () => {
+    b.with({ color: RAMPS.wood[3]!, pattern: PATTERN.planks, ink: 'board-posts' }, () => {
+      for (const x of [-0.13, 0.13]) b.box([x - 0.017, 0, -0.017], [x + 0.017, 0.5, 0.017], { skip: ['bottom'] });
+    });
+    b.with({ color: PALETTE.wood, pattern: PATTERN.planks, ink: 'board' }, () => b.box([-0.15, 0.25, -0.014], [0.15, 0.45, 0.014]));
+    b.with({ color: PALETTE.redDark, pattern: PATTERN.shingles, ink: 'board-cap' }, () => {
+      b.quad([-0.18, 0.47, 0.05], [0.18, 0.47, 0.05], [0.18, 0.53, 0], [-0.18, 0.53, 0]);
+      b.quad([0.18, 0.47, -0.05], [-0.18, 0.47, -0.05], [-0.18, 0.53, 0], [0.18, 0.53, 0]);
+    });
+    b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: 'notices' }, () => {
+      const sheets: [number, number, number, number][] = [[-0.12, 0.29, -0.03, 0.42], [-0.01, 0.31, 0.07, 0.4], [0.08, 0.28, 0.13, 0.36]];
+      for (const [x0, y0, x1, y1] of sheets) {
+        b.quad([x0, y0, 0.016], [x1, y0, 0.016], [x1, y1, 0.016], [x0, y1, 0.016]);
+        b.quad([-x0, y0, -0.016], [-x1, y0, -0.016], [-x1, y1, -0.016], [-x0, y1, -0.016]);
+      }
+    });
+  });
+}
+
 export function drawFlag(b: MeshBuilder, look: FlagLook): void {
   const wob = look.wobble ?? 0.5;
   const field = look.raiders ? RAIDERS.field : bannerColor(look.color);
@@ -63,6 +97,7 @@ export function drawFlag(b: MeshBuilder, look: FlagLook): void {
     banner(b, top - FLAG.hoist, FLAG.hoist, FLAG.fly, field, band, wob);
   });
   if (look.raiders) watchFire(b, wob);
+  else drawFlagGround(b);
 }
 
 /**

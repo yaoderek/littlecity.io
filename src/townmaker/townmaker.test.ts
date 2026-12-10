@@ -39,6 +39,8 @@ const ROLES = [
   'port',
   // Empire's two pieces (src/vocab/empire-pieces.vocab.ts)
   'cannon', 'flagstaff',
+  // Empire's working yards, Stage 4 (src/vocab/empire-work.vocab.ts)
+  'quarry', 'sawpit', 'monument',
 ] as const satisfies readonly Role[];
 type Unlisted = Exclude<Role, (typeof ROLES)[number]>;
 const allListed: Unlisted extends never ? true : Unlisted = true;
@@ -242,6 +244,9 @@ function survey(): Surveyed[] {
 const NOT_PLACED: Record<string, string> = {
   cannon: 'Empire only (an empireOnly kind): Grow a town never places a Cannon',
   flagstaff: 'Empire only (an empireOnly kind): Grow a town never places a Flag',
+  quarry: 'Empire only (needs a Flag on the land): Grow a town never places a Flag',
+  sawpit: 'Empire only (needs a Flag on the land): Grow a town never places a Flag',
+  monument: 'Empire only (an empireOnly kind): Grow a town never places a Monument',
 };
 
 describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {

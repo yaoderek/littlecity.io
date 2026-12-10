@@ -34,11 +34,12 @@ import { TIME } from '@/style/time';
 import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
+import { worksScene, WORKS_SCENE } from './ready/pieces';
 import { chainsScene, CHAINS_SCENE } from './ready/work';
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains';
+export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works';
 
 export interface Scene {
   id: SceneId;
@@ -57,6 +58,7 @@ export const SCENES: readonly Scene[] = [
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
   { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
   CHAINS_SCENE,
+  WORKS_SCENE,
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
   { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a staffed producer, so both her deals can be done.' },
   { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
@@ -703,6 +705,10 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
         const berth = berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
         look = { x: berth.x, z: berth.z, zoom: 2.4, on: 'boat' };
       }
+      break;
+    }
+    case 'works': {
+      look = worksScene(st, town).look;
       break;
     }
     case 'chains': {

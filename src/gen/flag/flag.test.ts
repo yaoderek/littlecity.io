@@ -20,13 +20,14 @@ function draw(color: number, seed = 3): MeshData {
 }
 
 describe('the Flag', () => {
-  test('a sound mesh, in budget: a foot, a pole, a ball and the cloth', () => {
+  test('a sound mesh, in budget: a foot, a pole, a ball and the cloth, a bench and a notice board', () => {
     for (let c = 0; c < 8; c++) {
       const mesh = draw(c, c + 1);
       expect(validateMesh(mesh)).toEqual([]);
       expect(findDuplicateFaces(mesh)).toBe(0);
       expect(triangleCount(mesh)).toBeLessThanOrEqual(400);
-      expect(inkGroups(mesh).size).toBe(4);
+      // foot, pole, ball, cloth; bench feet and seat; the board's posts, board, cap and notices (Stage 4).
+      expect(inkGroups(mesh).size).toBe(10);
     }
   });
 
@@ -34,9 +35,15 @@ describe('the Flag', () => {
     const { min, max } = meshBounds(draw(0));
     expect(min[1]).toBeGreaterThanOrEqual(0);
     expect(max[1]).toBeGreaterThan(2 * 0.8 + 0.6 + 0.4);
-    // The banner flies along +X, its foot within the cell.
+    // The banner flies along +X; the foot, the bench and the board within the cell, which the frame turns by an
+    // eighth: inside |x| + |z| < 0.7.
     expect(max[0]).toBeGreaterThan(FLAG.fly * 0.95);
-    expect(Math.abs(min[2])).toBeLessThan(0.2);
+    expect(Math.abs(min[2])).toBeLessThan(0.4);
+    const ground = draw(0);
+    for (let v = 0; v < ground.position.length / 3; v++) {
+      if (ground.position[v * 3 + 1]! > 0.6) continue;
+      expect(Math.abs(ground.position[v * 3]!) + Math.abs(ground.position[v * 3 + 2]!)).toBeLessThan(0.7);
+    }
   });
 
   test('the cloth moves with the wind and the pole does not; the free end most', () => {
