@@ -260,3 +260,48 @@
   box-shadow: 1px 2px 0 var(--lc-shadow);
 }
 .lc-lights .lc-unlocks .lc-unlock span { color: var(--lc-ink); }
+
+/* ── The finds (src/ui/lights/finds.ts; Finds, Stage 2) ───────────────── */
+.lc-finds { position: absolute; inset: 0; pointer-events: none; }
+.lc-find-pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lc-find-pins[hidden] { display: none; }
+.lc-find-pin {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  margin: 0;
+  border: 1.4px solid var(--lc-ink);
+  border-radius: 13px 13px 13px 3px;
+  background: var(--lc-card);
+  box-shadow: 1px 2px 0 var(--lc-shadow);
+  line-height: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.lc-find-pin svg { width: 20px; height: 20px; margin: 1.5px; }
+.lc-find-pin:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
+.lc-ui.lc-lights .lc-welcome.lc-find-card:not([hidden]) { display: block; }
+.lc-welcome.lc-find-card {
+  top: 0;
+  left: 0;
+  right: auto;
+  z-index: 5;
+}
+.lc-find-card .lc-lights-card-body > * + * { border-top: none; padding-top: 0; margin-top: 4px; }
+.lc-find-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.lc-find-acts [aria-disabled='true'] { opacity: 0.55; }
+.lc-find-hint { font-style: italic; opacity: 0.75; font-size: 12.5px; }
+.lc-lights .lc-find-names .lc-find-name {
+  padding: 3px 10px 4px;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 10px 8px 11px 8px / 8px 11px 8px 10px;
+  background: var(--lc-card);
+  box-shadow: 1px 2px 0 var(--lc-shadow);
+}
+.lc-lights .lc-find-names .lc-find-name span { color: var(--lc-ink); }

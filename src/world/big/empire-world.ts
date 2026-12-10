@@ -27,6 +27,9 @@ import { hash, rand, randInt, randRange } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { generateTerrain } from '@/terrain/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
+import { placeFinds, type Find } from './finds';
+
+export type { Find, FindKind } from './finds';
 
 /** The empire's map, columns a side. */
 export const EMPIRE_SIZE = 256;
@@ -119,6 +122,14 @@ export interface WorldPlan {
   lands: PlanLand[];
   /** Landmasses near enough to bridge: [a, b, columns of water between them at the narrowest]. */
   near: [number, number, number][];
+  /**
+   * Chapter 3's finds (Voyage, ./finds.ts): the dead beacon on a headland of the nearest other landmass,
+   * wrecks on reefs and shoals along the way to it, a chart fragment in a bottle, ruins on the first wild
+   * landmasses (real blocks at damage stage 3), the good timber and the ruined hut. Also in `holds`.
+   */
+  finds: Find[];
+  /** The way by sea from the cove to the beacon (columns, every few), along the coast: finds lie within sight of it. */
+  seaway: { x: number; z: number }[];
 }
 
 export interface EmpireWorld {
@@ -495,6 +506,28 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     }
   }
 
+  // Chapter 3's finds (./finds.ts): reefs stamped into the sea, ruins laid as blocks; the wilds' and the
+  // landing's placeholders replaced by them.
+  const blocks = new Map<CellKey, Block>();
+  let seq = 1;
+  for (const c of landingPlan.trees) blocks.set(key(c % size, height[c]!, Math.floor(c / size)), { kind: 'tree', color: 0, rot: 0, seq: seq++ });
+  const timber = landingPlan.finds.find((f) => f.kind === 'good-timber')!, hut = landingPlan.finds.find((f) => f.kind === 'ruined-hut')!;
+  const placed = placeFinds({
+    seed, size, height, material, owner, lands, home: lp.id, next: next?.id ?? null, fire: landingPlan.fire, cove: landingPlan.cove,
+    share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq,
+  });
+  seq = placed.nextSeq;
+  const asHolding: Record<Find['kind'], HoldingKind> = { wreck: 'wreck', ruin: 'ruins', beacon: 'dead-beacon', timber: 'good-timber', shoal: 'shoal', fragment: 'shoal' };
+  for (const land of lands) {
+    if (land.band !== 'wilds' || land.islet) continue;
+    land.holds = land.holds.filter((h) => !['wreck', 'ruins', 'dead-beacon', 'shoal'].includes(h.kind));
+  }
+  for (const f of placed.finds) {
+    const land = lands[f.landmass]!;
+    if (f.kind === 'fragment' || f.id === 'hut' || f.id === 'timber' || f.id.startsWith('islet-') || land.band !== 'wilds') continue;
+    land.holds.push({ kind: asHolding[f.kind], x: f.x, z: f.z });
+  }
+
   // Pairs near enough to bridge: the narrowest water between their land (searched within BRIDGE).
   const near: [number, number, number][] = [];
   for (let a = 0; a < lands.length; a++) {
@@ -506,10 +539,7 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
     }
   }
 
-  // The home landmass's woods are the only pieces at the start.
-  const blocks = new Map<CellKey, Block>();
-  let seq = 1;
-  for (const c of landingPlan.trees) blocks.set(key(c % size, height[c]!, Math.floor(c / size)), { kind: 'tree', color: 0, rot: 0, seq: seq++ });
+  // The home landmass's woods and the old empire's ruins are the only pieces at the start.
   const world: World = { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors: new Map(), edges: new Map() };
   setMapSize(size);
   return {
@@ -521,6 +551,8 @@ export function generateEmpireWorld(seed: number): EmpireWorld {
       capital: { land: cp.id, x: cp.x, z: cp.z },
       lands,
       near,
+      finds: placed.finds,
+      seaway: placed.seaway,
     },
   };
 }

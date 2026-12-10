@@ -1,0 +1,234 @@
+// Sailing on one world (design 8; CONTRACTS Stage 2), pure. Owner: Voyage. Copied from the lattice build's
+// rule (feat/empire src/empire/sea/sailing.ts) and put on the world's own columns.
+//
+//   steer      −1 to 1 (A/D, a drag, the stick): she turns, quicker the faster she goes, never not at all,
+//              so a becalmed boat can still be pointed away from a shore
+//   sail       three settings, furled, half, full: speed = top × setting × (0.55 + 0.45 × how far downwind
+//              she points). No tacking rule, no capsizing
+//   way        she gathers way and loses it over a couple of seconds, not at once
+//   land       looked for ahead with her real hull: she slows as a shore nears and comes to rest a little
+//              off it, gently; nothing is ever hit hard. A dock (a block at the water's level) is a shore,
+//              and so are the world's last columns. Turned away, she sails on; grazing, she slides along
+//   rough sea  past the skiff's band (`rough` says how far in, 0 to 1) she loses way and her bow is turned
+//              back toward home, gently: the mist-sea is too rough for her
+//
+// Positions are world columns (x, z: a column's middle is +0.5); headings are CameraPose.yaw's degrees
+// (0 looks toward −z, 90 toward −x).
+
+/** Her settings: furled, half, full. */
+export type SailSetting = 0 | 1 | 2;
+export const SAIL_SET: readonly number[] = [0, 0.5, 1];
+
+export const HELM = {
+  /** Columns a second at full sail dead before the wind. A first voyage to the beacon is 80 to 130 columns. */
+  top: 1.5,
+  /** Degrees a second at full way, and the least turn, when barely moving. */
+  turn: 34,
+  minTurn: 12,
+  /** How quickly she gathers or loses way (1/s). */
+  accel: 0.55,
+  /** How hard she can lose way before a shore (columns/s²): she sees it in time to stop at this. */
+  brake: 1.4,
+  /** Columns a second she drops back, stern first, when pinned bow-on with no room to turn. */
+  sternway: 0.5,
+  /** Degrees a second the rough sea turns her back toward home, at its worst. */
+  roughTurn: 40,
+  /** The longest step (s): a long frame is cut into steps no longer than this. */
+  step: 1 / 30,
+} as const;
+
+/**
+ * Her hull on the water, columns (length overall, beam): the wreck's hull mended (src/parts/lights/landfall.ts,
+ * about 3.2 by 1.3), taken in a little at the rounded bow and stern.
+ */
+export const HULL: readonly [length: number, beam: number] = [3.1, 1.25];
+
+export interface Boat {
+  x: number;
+  z: number;
+  heading: number;
+  /** Columns a second, now. */
+  speed: number;
+  sail: SailSetting;
+}
+
+/** The wind where she is: the way it blows toward, and how hard (0–1.2). */
+export interface SeaWind {
+  dirX: number;
+  dirZ: number;
+  strength: number;
+}
+
+/** What a hull may not touch at a world point: land, a dock, the world's edge. */
+export type Solid = (x: number, z: number) => boolean;
+
+/** Her bow's way at a heading (CameraPose.yaw's convention). */
+export function directionOf(heading: number): [dx: number, dz: number] {
+  const r = (heading * Math.PI) / 180;
+  return [-Math.sin(r), -Math.cos(r)];
+}
+/** The heading that points along (dx, dz). */
+export function headingOf(dx: number, dz: number): number {
+  return (((Math.atan2(-dx, -dz) * 180) / Math.PI) % 360 + 360) % 360;
+}
+/** The signed turn from one heading to another, −180 to 180 (+ to port: heading grows to the left). */
+export function turnFrom(from: number, to: number): number {
+  return ((((to - from) % 360) + 540) % 360) - 180;
+}
+
+/** 0.55 into the wind … 1 dead before it. */
+export function windFactor(heading: number, wind: SeaWind): number {
+  const [dx, dz] = directionOf(heading);
+  const len = Math.hypot(wind.dirX, wind.dirZ) || 1;
+  const downwind = (1 + (dx * wind.dirX + dz * wind.dirZ) / len) / 2;
+  return 0.55 + 0.45 * downwind;
+}
+
+/** The speed she makes for, by sail and wind (and the rough sea). */
+export function targetSpeed(boat: Boat, wind: SeaWind, rough = 0): number {
+  return HELM.top * SAIL_SET[boat.sail]! * windFactor(boat.heading, wind) * (1 - 0.8 * Math.min(1, rough));
+}
+
+/** Points of her hull's footprint at a pose: what may not be solid. */
+export function hullPoints(x: number, z: number, heading: number): [number, number][] {
+  const [L, B] = HULL;
+  const [fx, fz] = directionOf(heading);
+  const out: [number, number][] = [];
+  for (let a = -0.5; a <= 0.5001; a += 0.125) {
+    // Narrower toward the ends.
+    const w = 1 - (2 * Math.abs(a)) ** 2 * 0.6;
+    for (const b of [-0.5, 0, 0.5]) out.push([x + fx * a * L + fz * b * B * w, z + fz * a * L - fx * b * B * w]);
+  }
+  return out;
+}
+
+/** Her whole hull at a pose touches nothing solid. */
+export function hullFits(solid: Solid, x: number, z: number, heading: number): boolean {
+  return hullPoints(x, z, heading).every(([px, pz]) => !solid(px, pz));
+}
+
+/**
+ * Columns of open water straight ahead of her middle, up to `max`, looked along her line and either side
+ * of it. A line that starts in something (her hull grazing a shore) is not counted, so she can always be
+ * sailed off.
+ */
+export function clearAhead(solid: Solid, x: number, z: number, heading: number, max: number, halfBeam = HULL[1] / 2): number {
+  const [dx, dz] = directionOf(heading);
+  const px = -dz * halfBeam, pz = dx * halfBeam;
+  const lines = [0, 1, -1].filter((k) => !solid(x + px * k, z + pz * k));
+  if (!lines.includes(0)) return max;
+  for (let d = 0.25; d <= max; d += Math.max(0.25, d / 40)) {
+    const ax = x + dx * d, az = z + dz * d;
+    for (const k of lines) if (solid(ax + px * k, az + pz * k)) return d;
+  }
+  return max;
+}
+
+export interface StepOptions {
+  /** How far into the rough sea she is: 0 inside her waters, 1 at the band's end (she goes no further). */
+  rough?(x: number, z: number): number;
+  /** The heading toward home (the rough sea turns her to it). */
+  home?: { x: number; z: number };
+}
+
+/**
+ * Moves her on by `dt` seconds. Returns how much a shore is holding her back (0 free, 1 at rest against
+ * it), for the helm's hints.
+ */
+export function stepBoat(boat: Boat, steer: number, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions = {}): number {
+  let held = 0;
+  const t = Math.max(0, Math.min(0.25, dt));
+  const n = Math.max(1, Math.ceil(t / HELM.step - 1e-9));
+  for (let i = 0; i < n; i++) held = tick(boat, steer, wind, solid, t / n, opts);
+  return held;
+}
+
+function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions): number {
+  const top = HELM.top;
+  const rough = opts.rough?.(boat.x, boat.z) ?? 0;
+  const way = Math.min(1, Math.abs(boat.speed) / top);
+  const rate = HELM.minTurn + (HELM.turn - HELM.minTurn) * way;
+  const steer = Math.max(-1, Math.min(1, steerIn));
+  let turn = -steer * rate * dt;
+  // The rough sea turns her bow back toward home (more the further in), whatever the helm says.
+  if (rough > 0 && opts.home) {
+    const want = headingOf(opts.home.x - boat.x, opts.home.z - boat.z);
+    const off = turnFrom(boat.heading, want);
+    const push = Math.sign(off) * Math.min(Math.abs(off), HELM.roughTurn * Math.min(1, rough * 1.5) * dt);
+    turn = turn * (1 - Math.min(1, rough)) + push;
+  }
+  const turned = (((boat.heading + turn) % 360) + 360) % 360;
+  // She turns only where her hull has room to swing (else her bow or stern would sweep through a dock).
+  if (hullFits(solid, boat.x, boat.z, turned) || !hullFits(solid, boat.x, boat.z, boat.heading)) boat.heading = turned;
+  else if (turn !== 0 && Math.abs(boat.speed) < 0.3) {
+    // Her bow against a shore and no room to swing: she drops back a little, stern first, until she has.
+    const [bx, bz] = directionOf(boat.heading);
+    const bxp = boat.x - bx * HELM.sternway * dt, bzp = boat.z - bz * HELM.sternway * dt;
+    if (hullFits(solid, bxp, bzp, boat.heading)) {
+      boat.x = bxp;
+      boat.z = bzp;
+    }
+  }
+  // Land ahead caps her speed at what she can still stop in, at her brake, a little off it.
+  const bow = HULL[0] / 2 + 0.3;
+  const look = bow + (top * top) / (2 * HELM.brake) + 1;
+  const ahead = clearAhead(solid, boat.x, boat.z, boat.heading, look);
+  const stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - bow));
+  const goal = targetSpeed(boat, wind, rough);
+  const k = 1 - Math.exp(-HELM.accel * dt);
+  boat.speed += (goal - boat.speed) * k;
+  if (boat.speed > stop) boat.speed = Math.max(stop, boat.speed - HELM.brake * 4 * dt);
+  if (boat.speed < 0.01 && goal === 0) boat.speed = 0;
+  const room = Math.min(1, stop / top);
+  const [dx, dz] = directionOf(boat.heading);
+  const nx = boat.x + dx * boat.speed * dt, nz = boat.z + dz * boat.speed * dt;
+  // The rough sea's end is a line she does not cross.
+  const outward = (opts.rough?.(nx, nz) ?? 0) >= 1 && (opts.rough?.(nx, nz) ?? 0) > rough;
+  if (!outward && (hullFits(solid, nx, nz, boat.heading) || !hullFits(solid, boat.x, boat.z, boat.heading))) {
+    boat.x = nx;
+    boat.z = nz;
+  } else if (outward) boat.speed *= 1 - Math.min(1, 2 * dt);
+  else {
+    // Her side grazes a shore: she slides along it, her bow swinging off toward the open side, a little
+    // way lost; only head on does she stop.
+    let slid = false;
+    for (const off of [25, -25, 50, -50]) {
+      const [sx, sz] = directionOf(boat.heading + off);
+      const tx = boat.x + sx * boat.speed * dt, tz = boat.z + sz * boat.speed * dt;
+      const th = (((boat.heading + Math.sign(off) * Math.min(Math.abs(off), 40 * dt)) % 360) + 360) % 360;
+      if (!hullFits(solid, tx, tz, th)) continue;
+      boat.x = tx;
+      boat.z = tz;
+      boat.heading = th;
+      boat.speed *= 1 - Math.min(1, 1.5 * dt);
+      slid = true;
+      break;
+    }
+    if (!slid) boat.speed = 0;
+  }
+  return 1 - room;
+}
+
+/**
+ * A steer (−1 … 1) toward a point: straight at it when the way is clear, otherwise toward whichever side
+ * (within 130 degrees) has the longer clear water, so she works round what is in the way. (The tests'
+ * helmsman; the relight's mooring.)
+ */
+export function steerToward(boat: Boat, tx: number, tz: number, solid: Solid): number {
+  const want = headingOf(tx - boat.x, tz - boat.z);
+  const far = Math.min(HELM.top * 4 + 6, Math.hypot(tx - boat.x, tz - boat.z));
+  let best = want, bestScore = -Infinity;
+  for (const off of [0, 15, -15, 30, -30, 45, -45, 60, -60, 80, -80, 100, -100, 130, -130]) {
+    const h = want + off;
+    const clear = clearAhead(solid, boat.x, boat.z, h, far);
+    if (clear >= far - 1e-9) return steerTo(boat.heading, h);
+    const score = clear - Math.abs(off) * 0.02;
+    if (score > bestScore) [bestScore, best] = [score, h];
+  }
+  return steerTo(boat.heading, best);
+}
+
+/** A steer that turns `from` toward `to`, eased near it. */
+export function steerTo(from: number, to: number): number {
+  return Math.max(-1, Math.min(1, -turnFrom(from, to) / 20));
+}

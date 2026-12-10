@@ -8,8 +8,8 @@ import { SPECIAL_PIECES } from '../lights-api';
 import { FIRST_SETTLERS } from './tuning';
 import { SPECIAL } from './tuning';
 
-/** The last chapter these rules can tell the end of (Stage 1: chapters 1 and 2; 3 is only named). */
-export const LAST_RULED = 2;
+/** The last chapter these rules can tell the end of (Stage 2: chapters 1 to 3; 4 is only named). */
+export const LAST_RULED = 3;
 
 /** What the goals are judged on. */
 export interface ChapterFacts {
@@ -22,19 +22,24 @@ export interface ChapterFacts {
   stallEarning: boolean;
   /** Flags standing sound. */
   flags: number;
+  /** Chapter 3: the boat repaired, dead beacons relit. */
+  boatRepaired: boolean;
+  beaconsRelit: number;
 }
 
 const LINES: Record<number, string> = {
   1: phrase('Get a roof up and a fire lit before dark'),
   2: phrase('Settle twelve people, get a stall earning and raise the flag'),
   3: phrase('Repair the boat and relight a dead beacon'),
+  4: phrase('Trade with a survivor town, and see off a raid or mend after it'),
 };
 
 /** The goal of `chapter` as The town asks shows it. */
 export function goalOf(chapter: number, f: ChapterFacts): Goal {
   if (chapter === 1) return { line: LINES[1]!, done: (f.houseBuilt ? 1 : 0) + (f.nightPassed ? 1 : 0), of: 2 };
   if (chapter === 2) return { line: LINES[2]!, done: (f.people >= FIRST_SETTLERS ? 1 : 0) + (f.stallEarning ? 1 : 0) + (f.flags > 0 ? 1 : 0), of: 3 };
-  return { line: LINES[3]!, done: 0, of: 2 };
+  if (chapter === 3) return { line: LINES[3]!, done: (f.boatRepaired ? 1 : 0) + (f.beaconsRelit > 0 ? 1 : 0), of: 2 };
+  return { line: LINES[4]!, done: 0, of: 2 };
 }
 
 /** The special pieces that join the tray when `chapter` begins (Stall, Windmill and Fountain in 2; …). */

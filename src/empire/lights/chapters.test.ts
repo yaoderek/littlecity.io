@@ -7,7 +7,7 @@ import { bringsTo, goalOf } from './chapters';
 import { play, played, town as townOf } from './testing';
 import { BOAT_EVERY, FIRST_NIGHT } from './tuning';
 
-const facts = { houseBuilt: false, nightPassed: false, people: 0, stallEarning: false, flags: 0 };
+const facts = { houseBuilt: false, nightPassed: false, people: 0, stallEarning: false, flags: 0, boatRepaired: false, beaconsRelit: 0 };
 
 describe('the goals', () => {
   test('chapter 1: a house built and the first night passed', () => {
