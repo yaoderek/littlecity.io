@@ -1,5 +1,25 @@
 # Voyage (Stage 2) — running note
 
+## The helm: drag looks, clicks act (2026-12-10)
+
+- `19047a9f` "Helm: drag looks, clicks act" and the follow-up: at the helm the cursor stays free (the frame's
+  `freePointer`, marked in `src/empire/jobs/{frame,input,types}.ts`). A drag with either button (or a finger off
+  the stick) orbits round her: all the way round, the eye's height 8°–72°, the wheel zooms 0.55×–2.8×; a drag
+  never steers. After a drag the view holds 3 s, then eases back behind her over ~1 s only while she moves or
+  turns; stopped, it stays. The chase eye's own care (rising over land, holding a beacon) gives way while the
+  player looks. Default chase eye higher (up 5, back 9) so the open water round her shows.
+- A plain click (under 8 px) is cast through the helm's eye (`src/life/lights/sea/eye.ts`): an interface button
+  under it (the finds' salvage and mend pills, a card's buttons) is clicked; else the relight pill; else the
+  town's tap targets; else open water: `onHelmClick(point)` in `start.ts`, unused, for ships' guns.
+- The finds' pills and names are now placed through the helm's eye while it draws (`seenOnScreen`, marked in
+  `src/ui/lights/index.ts`). E or Enter does the nearest thing in reach; a ring pulses once over it as it comes
+  in reach; the beacon's relight has its own pill. Hints in nine languages.
+- Seen with real input on `ready=voyage` (drag, "Sail there" with W held, the wreck's pill clicked from the helm:
+  salvaged; on to the beacon, E: relit) and `ready=beacon` (drag, E: relit). Pictures:
+  `.context/lights-2-voyage/helm-voyage/`, `helm-beacon/`.
+- Not done: a find's or town's card opened from the helm (cards are hidden while a job runs and placed by the
+  builder's camera).
+
 ## Derek's pass (2026-12-09 night): WASD, faster, a swath explored
 
 - `5dfe6a86` **WASD**: W forward (full way in ~1 s), S slows, stops, backs at 30%; A/D steer (30°/s even

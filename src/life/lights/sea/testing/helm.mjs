@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window */
+/* global process, console, window, document, getComputedStyle */
 // The helm with the mouse (src/empire/jobs/helm.ts): the prepared scene `?empire=new&ready=voyage`, real input:
 // the wheel bubble clicked, a drag round her, W held with "Sail there" steering to the first wreck, its pill
 // clicked from the helm, on to the beacon, its relight clicked from the helm (or E).
@@ -70,6 +70,15 @@ try {
     console.log(`   to ${id}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     await wait(2500);
   };
+  if (scene === 'beacon') {
+    await page.keyboard.press('KeyE');
+    await wait(4000);
+    await shot('rowing-from-the-helm');
+    await wait(6000);
+    await shot('lit');
+    console.log('   relit', JSON.stringify(await page.evaluate(() => window.__lc.lights.finds().relit)));
+    throw 'done';
+  }
   await sailTo('wreck-1');
   await shot('wreck-in-reach');
   // The Finds owner's pill, clicked where it is drawn (the click goes through the helm's layer, a real mouse).
@@ -83,7 +92,11 @@ try {
   console.log('   the wreck\'s pill at the helm:', JSON.stringify(box));
   if (box) await page.mouse.click(box.x, box.y);
   else await page.keyboard.press('KeyE');
-  await wait(14000);
+  await wait(1500);
+  console.log('   rows out', JSON.stringify(await page.evaluate(async () => (await import('/src/life/lights/finds/finds.system.ts')).findsOn(window.__lc.view.stage)?.rows)));
+  await wait(6000);
+  await shot('rowing-to-the-wreck');
+  await page.waitForFunction(() => window.__lc.lights.finds().salvaged.length > 0, null, { timeout: 30_000 }).catch(() => console.log('   not salvaged in 30 s'));
   await shot('salvaged-from-the-helm');
   console.log('   salvaged', JSON.stringify(await page.evaluate(() => window.__lc.lights.finds().salvaged)));
   await sailTo('beacon');
@@ -99,8 +112,10 @@ try {
   console.log('   relit', JSON.stringify(await page.evaluate(() => window.__lc.lights.finds().relit)));
   if (errors.length) for (const e of errors.slice(0, 6)) console.log('   error:', e.split('\n').slice(0, 2).join(' | '));
 } catch (err) {
-  failed = true;
-  console.error(err);
+  if (err !== 'done') {
+    failed = true;
+    console.error(err);
+  }
 } finally {
   console.log(`   run ${((Date.now() - began) / 1000).toFixed(0)} s`);
   await browser.close();
