@@ -232,7 +232,6 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const joinedNow = (): void => {
     for (const t of (empire as Partial<Pick<Empire, 'towns'>>).towns?.() ?? []) if ((t as { joined?: boolean }).joined) joined.add(t.id);
   };
-  joinedNow();
   const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, joined.size ? towns.filter((t) => !joined.has(t.id)) : towns);
   let lights = lightsNow(world, shape);
   const field = maskOf(boot.plan.size, lights, boot.seen);
@@ -302,6 +301,12 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // Towns (Stage 3, marked): the world's survivor towns to the rules (never saved: the world gives them back;
   // standing, met and the trader's clock are kept by id), and the light of each one seen before.
   guarded('towns', () => empire.setTowns(towns));
+  // (Pieces, Stage 5a: the towns that joined before this was opened are the player's from the start.)
+  guarded('allies', joinedNow);
+  if (joined.size) {
+    lights = lightsNow(current, shapeNow);
+    field.setLights(lights);
+  }
   const townsLit = new Set<string>();
   const lightTowns = (): void => {
     for (const t of towns) {

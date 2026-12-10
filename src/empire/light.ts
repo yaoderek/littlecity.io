@@ -430,6 +430,7 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
  */
 export function bridgeColumns(world: World, shape: ShapePlan): [number, number][] {
   const t = shape.terrain;
+  if (!t) return [];
   const water = (x: number, z: number): boolean => inColumnBounds(x, z) && t.height[columnIndex(x, z)] === 0;
   const cols = new Map<number, [number, number]>();
   for (const [c, b] of world.blocks) {
