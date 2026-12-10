@@ -446,7 +446,7 @@ export class Director {
     for (const [cell, b] of shape.world.blocks) {
       if (!b.ruin) continue;
       const sid = shape.structureAt.get(cell);
-      if (sid === undefined || burning.has(sid) || this.keep(sid)) continue;
+      if (sid === undefined || burning.has(sid)) continue;
       let l = bySid.get(sid);
       if (!l) bySid.set(sid, (l = []));
       l.push(cell);
@@ -462,6 +462,12 @@ export class Director {
         continue;
       }
       const ruins = cells.map((c) => shape.world.blocks.get(c)!.ruin!);
+      // What the town keeps as it is (the old empire's ruins) waits, unless its mending was paid for (Empire:
+      // scaffolding up is the player's own Mend, and the builders see it through).
+      if (this.keep(sid) && !(this.paidMending && ruins.some((r) => (r & 8) !== 0))) {
+        this.mendOwed.delete(sid);
+        continue;
+      }
       if (ruins.some((r) => (r & 16) !== 0)) continue; // chunks still in the air
       // Empire: only what was paid for (scaffolding up), and trees.
       if (this.paidMending && !ruins.some((r) => (r & 8) !== 0) && shape.structures.get(sid)?.kind !== 'tree') continue;
