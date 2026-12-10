@@ -64,3 +64,106 @@ mask kept up to date after every edit, the rebuilt controls, fly mode, the
 boat seeing as it sails (the existing helm may be reused as it is on one
 world), saving in the empire's own database. None of the lattice code is
 imported by the shell.
+
+---
+
+# Stage 1 — Chapters 1 and 2 (Landfall, Staying)
+
+Trunk: `lights/main` (worktree `wt-lights`). Each owner: branch `lights/1-<owner>`,
+worktree `wt-lights-1-<owner>`.
+
+## Who owns what
+
+| Owner | Owns | May also edit |
+|---|---|---|
+| Rules | `src/empire/lights/**` (pure rules and their tests), `src/empire/lights-api.ts` | may READ and copy from the retired `src/empire/{empire,appraise,growers,orders,tuning,requests,sim}.ts`; must not import them |
+| Town | `src/life/lights/**`, `src/parts/lights/**` | `src/life/town/**`, `src/life/people/**` (small, marked) |
+| Interface | `src/ui/lights/**`, the wiring in `src/app/lights.ts` and the Empire parts of `src/app/main.ts` and `src/ui/interface.ts`, `tray.ts`, `pieces.ts` | |
+| Jobs | `src/empire/jobs/**` (fishing re-pointed, felling new) | `src/life/boats/**`, the fisher's and trees' life files (small, marked) |
+
+**Retired, do not import or extend** (the lattice build; removed at this stage's
+join): `src/empire/session/**`, `src/empire/sea/**`, `src/empire/{empire,state,api,chart,ships,rank,raids,purse,census,codec,store}.ts`,
+`src/life/empire/**` except as a source to copy drawing code from,
+`src/ui/empire/**` except as a source to copy from, `src/render/sea/` region
+stitching, `src/fly/across.ts`.
+
+## Where they meet: `src/empire/lights-api.ts` (the Rules owner writes it first)
+
+The Rules owner's first commit, message exactly `Stage 1: the rules' first cut`,
+publishes this file and a working `createEmpire(...)` behind it; the others
+merge `lights/1-rules` for it and until then work against the sketch below
+with a small fake of their own.
+
+```ts
+export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'flag' | 'monument';
+
+export interface Producer {
+  key: string;                // stable: kind@anchor cell
+  kind: string;               // 'stall' | 'shop' | 'inn' | 'pier' | 'windmill' | 'wheat' | …
+  at: CellKey;                // where its gold rises
+  rate: number;               // gold per second now, happiness included
+  staffed: boolean;
+}
+export interface Ripe { key: string; at: CellKey; kind: string; golden: boolean }
+export interface Gathering { id: number; key: string; kind: string; gold: number; stops: readonly CellKey[] }
+
+export interface EmpireEvents {
+  earned: { at: CellKey; gold: number };            // a coin rises from a building (already counted)
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' };
+  discovered: { entry: string; at: CellKey; gold: number; blocks: number };
+  settlers: { n: number };                           // a boat brings n people
+  chapter: { n: number };                            // a chapter's goal was met; n is the new chapter
+  ripe: { key: string };
+  away: { hours: number; gold: number; by: readonly { at: CellKey; gold: number }[] };
+  changed: null;                                     // anything the HUD shows
+}
+
+export interface Empire {
+  // read by the interface and the town
+  readonly gold: number;
+  readonly rate: number;                             // gold per second
+  readonly blocks: number;
+  readonly people: number;
+  readonly homes: number;
+  readonly happiness: number;                        // 0–100
+  readonly wants: Readonly<Record<Want, number | null>>; // 0–1; null: not yet counted
+  readonly lowestWant: Want | null;
+  readonly chapter: number;
+  readonly goal: { line: string; done: number; of: number };
+  producers(): readonly Producer[];
+  ripe(): readonly Ripe[];
+  suggestions(): readonly { entry: string }[];       // three almanac buildings that could be made now
+  specials(): readonly { piece: SpecialPiece; price: number }[];   // on the tray this chapter
+  blockPrice(n: number): number;
+  on<E extends keyof EmpireEvents>(e: E, fn: (p: EmpireEvents[E]) => void): () => void;
+
+  // done by the player, through the interface or the town
+  allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' };
+  buyBlocks(n: number): boolean;
+  buySpecial(piece: SpecialPiece): boolean;
+  gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null;
+  carried(id: number, stop: number): void;           // the town reports each stop; pay arrives at the last
+  jobPaid(job: string, quality: number, at: CellKey): { gold: number; blocks: number };
+
+  // fed by the shell
+  see(world: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask): void;
+  tick(now: number, play: number): void;
+  snapshot(): unknown;                               // saved with the world
+}
+export function createEmpire(seed: number, saved: unknown | null, now: number): Empire;
+```
+
+The town reaches it with `empireOf(stage)` (`src/empire/stage.ts`, kept:
+the interface owner attaches it in the shell). Mist is the Light owner's
+`mayBuild`; `allows` answers only blocks and special pieces.
+
+## The first fifteen minutes this stage must give (design 4, 7, 9)
+
+Landfall at dusk on the lit clearing with 8 blocks from the wreck; a house and
+a fire; night passes; settlers come by boat; fish from the rocks and fell a
+tree (the two mini-games) for gold and blocks; a stall; discoveries paying
+blocks and gold; gold rising from buildings with the rate beside the count;
+people and the happiness face; The town asks naming the goal, three things to
+discover and the lowest want; 12 people, a stall earning and the flag raised
+ends chapter 2. Away for an hour: the gold showers in on return.
