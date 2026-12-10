@@ -3,47 +3,61 @@
 //   seen        a find is drawn from the moment its column is seen (the mist draws it in pencil until a
 //               light reaches it); the first time, the rules are told (`found`: the bell, the name and the
 //               map's mark are the interface's, on the Empire's `found` event)
-//   a wreck     on her reef, broken, her ribs bare, a torn sail, gulls on her. With the boat lying by her, a
-//               bubble; a tap and a settler rows across from the boat, the crates are handed down into the
-//               rowing boat, he rows them back, and as they come alongside the rules pay (`salvage`): the
-//               blocks fly to the Blocks count as cards, the gold rises as the rules' coin; she is left
-//               picked clean
+//   a wreck     on her reef, broken, her ribs bare, a torn sail, gulls on her, her crates on her deck. With the
+//               boat lying by her, a bubble (drawn by the interface as the sea's paper pill: `findBubbles`); a
+//               tap and a settler rows across from the boat, the crates are lifted down into the rowing boat
+//               one by one, he rows them back, and as they come alongside the rules pay (`salvage`): the blocks
+//               fly to the Blocks count as cards, the gold rises as the rules' coin
+//   its reef    the voyage's rock columns (`find.reef`) heaped with broken wet rock, weed and foam round each
 //   a ruin      the old empire's buildings (the world's own ruined blocks) with ivy on their walls, moss, a
 //               fallen column, a carved stone, a lone arch or a temple's steps, crows on the broken tops.
 //               The town does not mend them by itself (the mischief director's `keep`); once a light
-//               reaches them, a mend bubble; a tap (`mend`) and the town's builders come with scaffolding
-//               (the game's own mending), the crows fly off, and the mended building is the player's (the
-//               rules pay its discovery)
-//   a beacon    a tall dark stone lamp tower on its headland, cold. Relit (the Voyage owner's landing, or the
-//               card): the fire catches in its bowl and burns warm, a slow beam turns at night, the
-//               keeper's fire burns at its foot
+//               reaches them, a mend bubble at its foot; a tap (`mend`) and the town's builders come with
+//               scaffolding (the game's own mending), the crows fly off, and the mended building is the
+//               player's (the rules pay its discovery)
+//   a beacon    a tall dark stone lamp tower on its headland, cold, two gulls on its gallery. Relit: a
+//               moment's nothing, a spark in the bowl, the fire growing to a flare half again its size and
+//               settling (the gulls go up, the interface rings the bell: `tellFinds` 'lit'); then a flame
+//               standing over the cage, flickering, a thin smoke, the stone under the gallery warmed, a red
+//               pennant, the keeper's fire at its foot; at night a warm pool round its foot and a warm beam
+//               turning slowly over the water (faded while it points at the eye)
+//   a shoal     a patch of darker water with a bar of foam, fish shadows circling under it, a fish leaping now
+//               and then, two gulls wheeling over it
+//   a bottle    a green corked bottle with a chart in it, bobbing, glinting now and then; picked up (`salvage`)
+//               from the boat it rises out of the water and is gone aboard
 //   the timber  a stand of tall dark firs over the good timber's trees; the first one felled pays the rules'
 //               salvage (`goodTimber` tells the jobs which trees they are)
 //
-// Tapping a find (not its bubble) tells the interface to open its card (`tellFinds`).
-// Caps: gulls 3/2/0 a wreck, crows 3/2/0 a ruin, ivy 3/2/1 a building; at the rough levels no firelight
-// and the lamp does not breathe.
+// Tapping a find (not its bubble) tells the interface to open its card (`tellFinds`). A ruin is tapped on its
+// own stones, the beacon on its tower, so the one behind the other is never opened by mistake.
+// Caps: gulls 3/2/0 a wreck and 2/1/0 a beacon or shoal, crows 3/2/0 a ruin, ivy 3/2/1 a building, fish
+// shadows 6/4/2 a shoal; at the rough levels no firelight, no smoke, no leaping fish, the lamp does not flicker.
 
 import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
-import { cardMesh, type CardPicture } from '@/parts/lights/art';
-import { hearthMesh } from '@/parts/lights/landfall';
-import { BEACON, beaconMesh, carvedStoneMesh, crateMesh, crowMesh, fallenColumnMesh, firMesh, ivyMesh, lampMesh, mossMesh, oldArchMesh, reefMesh, reefWreckMesh, templeStepsMesh } from '@/parts/lights/finds';
+import { glintMesh } from '@/parts/lights/art';
+import { hearthMesh, smokePuffMesh } from '@/parts/lights/landfall';
+import {
+  BEACON, BEACON_WIDTH, beaconBeamMesh, beaconMesh, bottleMesh, carvedStoneMesh, crateMesh, crowMesh, fallenColumnMesh, firMesh, fishMesh, fishShadowMesh, flyingGullMesh,
+  ivyMesh, lampMesh, mossMesh, oldArchMesh, reefCapMesh, reefFootMesh, reefMesh, reefWreckMesh, shoalMesh, templeStepsMesh, wreckCargo,
+} from '@/parts/lights/finds';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { beamLevel, beamYaw } from '../../dusk/beam.behaviour';
 import { fxOf } from '../../fx/fx';
 import { firelightMesh, flameMesh } from '../../mischief/meshes';
 import { mischiefOf } from '../../mischief/director';
-import { easeInOut, easeOut } from '../../motion/ease';
+import { arc, easeInOut, easeOut } from '../../motion/ease';
 import { fly, place } from '../../motion/pose';
-import { onTwos } from '../../motion/twos';
+import { onTwos, Twos } from '../../motion/twos';
+import { puffOpacity } from '../../wind/smoke.behaviour';
 import { riseTo } from '../gold.system';
+import { empireOf } from '../empire';
 import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
-import { capFor, facingCamera, MeshPool, rough, zoomScale } from '../view';
+import { appView, capFor, rough } from '../view';
 import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from './finds';
 import { beaconLay, ruinLay, timberTrees, wreckLay, type BeaconLay, type RuinLay, type WreckLay } from './layout';
 
@@ -51,10 +65,12 @@ const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 const M2 = new Array<number>(16).fill(0);
 
-/** Seconds the beacon's fire takes to catch. */
-export const CATCH = 2.5;
-/** The rowing boat's speed, columns a second, and its seconds alongside the wreck loading. */
-export const ROW = { pace: 0.7, load: 2.2 } as const;
+/** The relit beacon's catching: seconds of nothing, the spark, the flare's peak, settled. */
+export const CATCH = { spark: 0.4, peak: 2.2, settled: 2.5, flare: 1.5 } as const;
+/** The rowing boat's speed, columns a second, and its seconds alongside the wreck loading (a crate every 0.6 s). */
+export const ROW = { pace: 0.7, load: 2.4, crate: 0.6 } as const;
+/** The beam fades while it points within this of the eye (radians), gone at the inner edge. */
+const BEAM_AWAY = { gone: (30 * Math.PI) / 180, full: (45 * Math.PI) / 180 } as const;
 
 /** A bird sitting on a find, now and then turning its head (smoothly) to look about. */
 interface Sitter {
@@ -71,17 +87,47 @@ interface Sitter {
   size: number;
 }
 
+interface Beacon {
+  lay: BeaconLay;
+  tower: InstanceHandle;
+  /** The tower drawn lit (warmed stone, the pennant). */
+  warm: boolean;
+  lamp: InstanceHandle;
+  spark: InstanceHandle | null;
+  flames: InstanceHandle[];
+  beam: InstanceHandle | null;
+  pool: InstanceHandle | null;
+  keeper: InstanceHandle[];
+  glow: InstanceHandle | null;
+  puffs: { h: InstanceHandle; age: number; turn: number }[];
+  twos: Twos;
+  /** Seconds since it was seen to be relit (-1: dead; Infinity: lit before it was drawn). */
+  t: number;
+  seed: number;
+}
+
+interface Shoal {
+  shadows: { h: InstanceHandle; r: number; speed: number; phase: number }[];
+  jumper: InstanceHandle | null;
+  next: number;
+  jump: number;
+  gulls: { h: [InstanceHandle, InstanceHandle]; r: number; speed: number; phase: number; h0: number }[];
+}
+
 interface Drawn {
   find: Find;
   handles: InstanceHandle[];
   sitters: Sitter[];
-  wreck?: { lay: WreckLay; hull: InstanceHandle; clean: boolean };
+  wreck?: { lay: WreckLay; hull: InstanceHandle; matrix: number[]; cargo: InstanceHandle[] };
   ruin?: { lay: RuinLay; ivy: InstanceHandle[]; mended: boolean };
-  beacon?: { lay: BeaconLay; lamp: InstanceHandle; beam: InstanceHandle | null; flames: InstanceHandle[]; glow: InstanceHandle | null; level: number; seed: number };
+  beacon?: Beacon;
   timber?: { firs: Map<CellKey, InstanceHandle> };
-  /** Where its name is written and its tap sphere: the top of what is drawn, and a radius. */
+  shoal?: Shoal;
+  bottle?: { h: InstanceHandle; glint: InstanceHandle | null; up: number };
+  /** Where its name is written: the top of what is drawn. */
   top: { x: number; y: number; z: number };
-  r: number;
+  /** Where it is tapped: spheres (centre and radius). */
+  taps: { x: number; y: number; z: number; r: number }[];
 }
 
 interface Row {
@@ -93,6 +139,8 @@ interface Row {
   wait: number;
   loaded: boolean;
   paid: boolean;
+  /** Seconds alongside her (the crates lifted down one by one). */
+  alongside: number;
 }
 
 interface State {
@@ -102,33 +150,37 @@ interface State {
   host: FindsHost | null;
   shape: ShapePlan | null;
   drawn: Map<string, Drawn>;
-  pool: MeshPool;
   again: number;
   rows: Row[];
   /** The good timber's trees standing when last looked (a fall is a felling). */
   timberWas: Set<CellKey> | null;
   /** The ruins' buildings the town leaves as they are (not yet mended). */
   keep: Set<StructureId>;
-  /** Bubbles drawn this frame: where, for the taps. */
-  bubbles: Map<string, { x: number; y: number; z: number; r: number; kind: 'salvage' | 'mend' }>;
+  /** Bubbles this frame: where (world), for the interface's pills. */
+  bubbles: Map<string, { x: number; y: number; z: number; kind: 'salvage' | 'mend' }>;
   untap: () => void;
 }
 
 const states = new WeakMap<LifeStage, State>();
 
+/** A point in a drawn thing's own frame, carried into the world by its matrix (column-major). */
+function apply(m: readonly number[], p: readonly number[]): { x: number; y: number; z: number } {
+  const [x, y, z] = p as [number, number, number];
+  return { x: m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, y: m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, z: m[2]! * x + m[6]! * y + m[10]! * z + m[14]! };
+}
+
 // ──────────────────────────────────────────────────────── drawing a find ──
 
-function sitter(stage: LifeStage, h: InstanceHandle, at: { x: number; y: number; z: number; yaw: number }, seed: number, size = 1): Sitter {
+function sitter(h: InstanceHandle, at: { x: number; y: number; z: number; yaw: number }, seed: number, size = 1): Sitter {
   const s: Sitter = { h, at, yaw: at.yaw, from: at.yaw, to: at.yaw, turn: 1, next: 2 + rand(seed, 'sit') * 5, off: -1, size };
   h.setMatrix(place(at.x, at.y, at.z, at.yaw, size, size, size, M));
-  void stage;
   return s;
 }
 
 function makeDrawn(st: State, f: Find): Drawn | null {
   const shape = st.shape!;
   const stage = st.stage;
-  const d: Drawn = { find: f, handles: [], sitters: [], top: { x: f.x + 0.5, y: 1, z: f.z + 0.5 }, r: 1.2 };
+  const d: Drawn = { find: f, handles: [], sitters: [], top: { x: f.x + 0.5, y: 1, z: f.z + 0.5 }, taps: [] };
   const add = (mesh: MeshData, m: Mat4Like): InstanceHandle => {
     const h = stage.spawnMesh(mesh, m);
     d.handles.push(h);
@@ -138,15 +190,21 @@ function makeDrawn(st: State, f: Find): Drawn | null {
   if (f.kind === 'wreck') {
     const lay = wreckLay(shape, f, st.seed);
     add(reefMesh(), place(lay.reef.x, lay.reef.y, lay.reef.z, lay.reef.yaw, 1.6, 1.2, 1.6, M));
-    const hull = stage.spawnMesh(reefWreckMesh(status.done), fly(lay.hull.x, lay.hull.y, lay.hull.z, lay.hull.yaw, lay.hull.pitch, lay.hull.roll, 1, M));
-    d.wreck = { lay, hull, clean: status.done };
-    const gulls = capFor(3, 2, 0);
-    lay.perches.slice(0, gulls).forEach((p, i) => {
-      const h = stage.spawn({ actor: 'gull' }, HIDDEN);
-      d.sitters.push(sitter(stage, h, p, hash(st.seed, f.id, 'gull', i), 1.6));
+    // The voyage's reef: broken wet rock heaped on each of its rock columns, weed and foam round it.
+    const reef = (f as { reef?: readonly { x: number; z: number }[] }).reef ?? [];
+    reef.forEach((c, i) => {
+      const top = groundY(shape, c.x, c.z);
+      if (top > SEA_Y) add(reefCapMesh(i + c.x), place(c.x + 0.5, top, c.z + 0.5, rand(st.seed, 'cap', c.x, c.z) * 6.28, 1.2, 1, 1.2, M));
+      add(reefFootMesh(i), place(c.x + 0.5, SEA_Y, c.z + 0.5, rand(st.seed, 'foot', c.x, c.z) * 6.28, 1, 1, 1, M));
     });
+    const m = fly(lay.hull.x, lay.hull.y, lay.hull.z, lay.hull.yaw, lay.hull.pitch, lay.hull.roll, 1, new Array<number>(16));
+    const hull = stage.spawnMesh(reefWreckMesh(true), m);
+    // Her crates, apart from her, so they can be lifted down into the rowing boat.
+    const cargo = status.done ? [] : wreckCargo().map((c) => stage.spawnMesh(crateMesh(), cratePose(m, c)));
+    d.wreck = { lay, hull, matrix: m, cargo };
+    lay.perches.slice(0, capFor(3, 2, 0)).forEach((p, i) => d.sitters.push(sitter(stage.spawn({ actor: 'gull' }, HIDDEN), p, hash(st.seed, f.id, 'gull', i), 1.6)));
     d.top = { x: lay.hull.x, y: SEA_Y + 1.6, z: lay.hull.z };
-    d.r = 1.8;
+    d.taps = [{ x: lay.hull.x, y: SEA_Y + 0.5, z: lay.hull.z, r: 1.6 }];
   } else if (f.kind === 'ruin') {
     const lay = ruinLay(shape, f, st.seed, isHut(f));
     const per = capFor(3, 2, 1);
@@ -159,42 +217,84 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     for (const p of lay.props) {
       const mesh = p.kind === 'arch' ? oldArchMesh() : p.kind === 'steps' ? templeStepsMesh() : p.kind === 'column' ? fallenColumnMesh() : carvedStoneMesh();
       add(mesh, place(p.x, p.y, p.z, p.yaw, 1, 1, 1, M));
+      d.taps.push({ x: p.x, y: p.y + 0.5, z: p.z, r: p.kind === 'carved' ? 0.5 : 0.9 });
     }
-    const mended = status.done;
-    if (!mended) {
-      lay.crows.slice(0, capFor(3, 2, 0)).forEach((p, i) => d.sitters.push(sitter(stage, stage.spawnMesh(crowMesh(), HIDDEN), p, hash(st.seed, f.id, 'crow', i), 1.5)));
+    if (!status.done) {
+      lay.crows.slice(0, capFor(3, 2, 0)).forEach((p, i) => d.sitters.push(sitter(stage.spawnMesh(crowMesh(), HIDDEN), p, hash(st.seed, f.id, 'crow', i), 1.5)));
     }
-    d.ruin = { lay, ivy, mended };
-    d.top = { x: lay.bubble.x, y: lay.bubble.y - 0.6, z: lay.bubble.z };
-    d.r = isHut(f) ? 1.3 : 2.4;
+    d.ruin = { lay, ivy, mended: status.done };
+    const big = lay.buildings[0];
+    d.top = big ? { ...big.top, y: big.top.y + 0.3 } : { x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 1.4, z: f.z + 0.5 };
+    // Tapped on its own stones.
+    for (const b of lay.buildings) for (const c of b.cells) d.taps.push({ x: keyX(c) + 0.5, y: (keyY(c) + 0.5) * CELL_H, z: keyZ(c) + 0.5, r: 0.62 });
+    if (d.taps.length === 0) d.taps.push({ x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 0.4, z: f.z + 0.5, r: 1.2 });
   } else if (f.kind === 'beacon') {
     const lay = beaconLay(shape, f);
     const p = lay.foot;
-    add(beaconMesh(), place(p.x, p.y, p.z, p.yaw, 1, 1, 1, M));
+    const lit = status.done;
+    const tower = stage.spawnMesh(beaconMesh(lit), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH, 1, BEACON_WIDTH, M));
     if (lay.fire) add(hearthMesh(), place(lay.fire.x, lay.fire.y, lay.fire.z, 0.3, 1.4, 1.4, 1.4, M));
     const lamp = stage.spawnMesh(lampMesh(), HIDDEN);
-    d.beacon = { lay, lamp, beam: null, flames: [], glow: null, level: status.done ? 1 : 0, seed: hash(st.seed, 'beacon', f.id) };
+    d.beacon = { lay, tower, warm: lit, lamp, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
+    if (!lit) {
+      // Two gulls on its gallery (they go up when it is lit).
+      const r = 0.62 * BEACON_WIDTH;
+      for (let i = 0; i < capFor(2, 1, 0); i++) {
+        const a = p.yaw + 0.9 + i * 2.4;
+        d.sitters.push(sitter(stage.spawn({ actor: 'gull' }, HIDDEN), { x: p.x + Math.sin(a) * r, y: p.y + 3.84, z: p.z + Math.cos(a) * r, yaw: a }, hash(st.seed, f.id, 'gull', i), 1.4));
+      }
+    }
     d.top = { x: p.x, y: p.y + BEACON.top + 0.3, z: p.z };
-    d.r = 1.1;
+    for (const y of [0.8, 1.8, 2.8, 3.9]) d.taps.push({ x: p.x, y: p.y + y, z: p.z, r: 0.6 });
   } else if (f.kind === 'timber') {
     d.timber = { firs: new Map() };
     d.top = { x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 2.9, z: f.z + 0.5 };
-    d.r = 2.2;
+    d.taps = [{ x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 1.2, z: f.z + 0.5, r: 2 }];
+  } else if (f.kind === 'shoal') {
+    const x = f.x + 0.5, z = f.z + 0.5;
+    add(shoalMesh(), place(x, SEA_Y, z, rand(st.seed, 'shoal', f.id) * 6.28, 1, 1, 1, M)).setParams(0.55);
+    const sh: Shoal = { shadows: [], jumper: null, next: 2 + rand(st.seed, 'jump', f.id) * 2, jump: -1, gulls: [] };
+    for (let i = 0; i < capFor(6, 4, 2); i++) sh.shadows.push({ h: stage.spawnMesh(fishShadowMesh(), HIDDEN), r: 0.35 + 0.7 * rand(st.seed, f.id, 'r', i), speed: (0.35 + 0.3 * rand(st.seed, f.id, 's', i)) * (i % 2 ? 1 : -1), phase: rand(st.seed, f.id, 'p', i) * 6.28 });
+    for (let i = 0; i < capFor(2, 1, 0); i++) {
+      sh.gulls.push({ h: [stage.spawnMesh(flyingGullMesh(0), HIDDEN), stage.spawnMesh(flyingGullMesh(1), HIDDEN)], r: 1.3 + i * 0.5, speed: 0.45 - i * 0.08, phase: i * 3, h0: 2.0 + i * 0.5 });
+    }
+    d.shoal = sh;
+    d.top = { x, y: SEA_Y + 2.4, z };
+    d.taps = [{ x, y: SEA_Y + 0.2, z, r: 1.6 }];
+  } else if (f.kind === 'fragment') {
+    if (status.done) return null;
+    const x = f.x + 0.5, z = f.z + 0.5;
+    d.bottle = { h: stage.spawnMesh(bottleMesh(), HIDDEN), glint: rough() ? null : stage.spawnMesh(glintMesh(), HIDDEN), up: -1 };
+    d.top = { x, y: SEA_Y + 0.5, z };
+    d.taps = [{ x, y: SEA_Y + 0.1, z, r: 0.7 }];
   } else return null;
   return d;
+}
+
+/** Where crate `c` stands on her deck: the wreck's matrix carrying the crate's own place on her. */
+function cratePose(hull: readonly number[], c: { at: readonly number[]; yaw: number; scale: number }): Mat4Like {
+  const w = apply(hull, c.at);
+  const yaw = Math.atan2(hull[8]!, hull[10]!);
+  return place(w.x, w.y, w.z, yaw + c.yaw, c.scale, c.scale, c.scale, M2);
 }
 
 function release(d: Drawn): void {
   for (const h of d.handles) h.release();
   for (const s of d.sitters) s.h.release();
-  d.wreck?.hull.release();
-  if (d.beacon) {
-    d.beacon.lamp.release();
-    d.beacon.beam?.release();
-    d.beacon.glow?.release();
-    for (const h of d.beacon.flames) h.release();
+  if (d.wreck) {
+    d.wreck.hull.release();
+    for (const h of d.wreck.cargo) h.release();
+  }
+  const b = d.beacon;
+  if (b) {
+    for (const h of [b.tower, b.lamp, b.spark, b.beam, b.pool, b.glow, ...b.flames, ...b.keeper, ...b.puffs.map((p) => p.h)]) h?.release();
   }
   if (d.timber) for (const h of d.timber.firs.values()) h.release();
+  if (d.shoal) for (const h of [...d.shoal.shadows.map((s) => s.h), d.shoal.jumper, ...d.shoal.gulls.flatMap((g) => g.h)]) h?.release();
+  if (d.bottle) {
+    d.bottle.h.release();
+    d.bottle.glint?.release();
+  }
 }
 
 /** Birds sit, now and then turning to look about; a bird flying off rises and goes out over the land. */
@@ -223,45 +323,181 @@ function sit(d: Drawn, dt: number, seconds: number): void {
   }
 }
 
+/** How big the beacon's fire is at `t` seconds since it was relit: 0, a spark, the flare, settled at 1. */
+export function lampSize(t: number): { fire: number; spark: number } {
+  if (t < 0) return { fire: 0, spark: 0 };
+  if (t < CATCH.spark) return { fire: 0, spark: 0 };
+  const spark = t < CATCH.peak ? Math.min(1, (t - CATCH.spark) / 0.25) * (1 - Math.max(0, (t - CATCH.spark - 0.6) / 0.5)) : 0;
+  if (t < CATCH.peak) return { fire: CATCH.flare * easeInOut((t - CATCH.spark) / (CATCH.peak - CATCH.spark)) ** 1.6, spark: Math.max(0, spark) };
+  if (t < CATCH.settled) return { fire: CATCH.flare + (1 - CATCH.flare) * easeOut((t - CATCH.peak) / (CATCH.settled - CATCH.peak)), spark: 0 };
+  return { fire: 1, spark: 0 };
+}
+
 function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
   const b = d.beacon!;
-  b.level = Math.max(0, Math.min(1, b.level + (lit ? dt / CATCH : -dt / CATCH)));
   const p = b.lay.foot;
   const seconds = st.signals.time.seconds;
-  const lv = easeOut(b.level);
-  if (lv <= 0.01) b.lamp.setMatrix(HIDDEN);
+  if (lit && b.t < 0) b.t = 0;
+  else if (b.t >= 0 && b.t !== Infinity) b.t += dt;
+  const was = b.t - dt;
+  // The flare's peak: the stone warms, the gulls go up, the bell (the interface's).
+  if (b.t >= CATCH.peak && (was < CATCH.peak || !b.warm)) {
+    if (!b.warm) {
+      b.warm = true;
+      b.tower.release();
+      b.tower = st.stage.spawnMesh(beaconMesh(true), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH, 1, BEACON_WIDTH, M));
+    }
+    for (const s of d.sitters) if (s.off < 0) s.off = 0;
+    if (b.t !== Infinity) tellFinds(st.stage, { type: 'lit', find: d.find });
+  }
+  const { fire, spark } = lampSize(b.t === Infinity ? 99 : b.t);
+  const bowl = p.y + BEACON.bowl;
+  // Flames are flat drawings: turned to the eye.
+  const cam = appView()?.getCamera?.();
+  const eye = cam ? (cam.yaw * Math.PI) / 180 : Math.PI / 4;
+  if (spark > 0.01) {
+    b.spark ??= st.stage.spawnMesh(glintMesh(), HIDDEN);
+    b.spark.setMatrix(place(p.x, bowl + 0.12, p.z, seconds * 2, 2.4 * spark, 2.4 * spark, 2.4 * spark, M));
+  } else b.spark?.setMatrix(HIDDEN);
+  // The glowing core in the bowl and, over it, the flame standing above the cage's rim (drawn anew 8 times a
+  // second at the sharp levels: a fire; steady at the rough ones).
+  if (fire <= 0.01) b.lamp.setMatrix(HIDDEN);
   else {
-    // The fire in the bowl: steady, breathing a little (calm, never flickering).
-    const breathe = rough() ? 1 : 1 + 0.04 * Math.sin(seconds * 1.7 + b.seed);
-    b.lamp.setMatrix(place(p.x, p.y + BEACON.bowl - 0.02, p.z, seconds * 0.2, 1.5 * lv, 1.5 * lv * breathe, 1.5 * lv, M));
+    b.lamp.setMatrix(place(p.x, bowl - 0.02, p.z, seconds * 0.2, 0.75 * fire, 0.7 * fire, 0.75 * fire, M));
     b.lamp.setParams(1);
   }
-  // A slow beam at night, from the lamp.
-  const night = beamLevel(st.signals.time) * lv;
-  if (night > 0.01) {
-    b.beam ??= st.stage.spawn({ actor: 'lighthouse-beam', params: { reach: 9 } }, HIDDEN);
-    b.beam.setMatrix(place(p.x, p.y + BEACON.bowl + 0.2, p.z, beamYaw(seconds * 0.6, b.seed), 1, 1, 1, M));
-    b.beam.setParams(night);
-  } else b.beam?.setMatrix(HIDDEN);
-  // The keeper's fire at its foot.
-  const f = b.lay.fire;
-  if (!f) return;
   while (b.flames.length < 3) b.flames.push(st.stage.spawnMesh(flameMesh(b.flames.length), HIDDEN));
-  const drawing = Math.floor(onTwos(seconds) * 6);
+  const drawing = rough() ? 0 : Math.floor(onTwos(seconds) * 8);
   for (let k = 0; k < 3; k++) {
     const h = b.flames[k]!;
-    if (lv < 0.05 || drawing % 3 !== k) {
+    if (fire < 0.05 || drawing % 3 !== k) {
       h.setMatrix(HIDDEN);
       continue;
     }
-    h.setMatrix(place(f.x, f.y + 0.06, f.z, b.seed % 6, 0.55 * lv, 0.75 * lv * (0.9 + 0.2 * rand(drawing, 'keeper')), 0.55 * lv, M));
+    // About 1.6 tall from the bowl: its tongues stand well over the cage's cap.
+    const tall = 1.6 * fire * (0.9 + 0.2 * rand(drawing, 'beacon-flame'));
+    h.setMatrix(place(p.x, bowl - 0.03, p.z, eye, 0.7 * fire, tall, 0.7 * fire, M));
+    h.setParams(1);
+  }
+  const burning = Math.min(1, fire);
+  // A thin smoke from the top.
+  if (!rough() && burning > 0.05) {
+    if (b.puffs.length === 0) for (let i = 0; i < 3; i++) b.puffs.push({ h: st.stage.spawnMesh(smokePuffMesh(i), HIDDEN), age: i / 3, turn: rand(b.seed, 'smoke', i) * 6.28 });
+    const step = b.twos.tick(dt);
+    if (step > 0) {
+      for (const q of b.puffs) {
+        q.age = (q.age + step / 5) % 1;
+        const w = st.signals.wind(p.x, p.z);
+        const a = q.age;
+        const sz = 0.18 * (1 + 2 * easeOut(a));
+        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, p.y + BEACON.top + 0.9 + 1.8 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
+        q.h.setParams(0.55 * burning * puffOpacity(a), q.turn);
+      }
+    }
+  } else for (const q of b.puffs) q.h.setMatrix(HIDDEN);
+  // At night: a warm pool round its foot, and a warm beam turning slowly, faded while it points at the eye.
+  const night = beamLevel(st.signals.time) * burning;
+  if (night > 0.01) {
+    const yaw = beamYaw(seconds * 0.6, b.seed);
+    const off = Math.abs(Math.atan2(Math.sin(yaw - eye), Math.cos(yaw - eye)));
+    const away = Math.max(0, Math.min(1, (off - BEAM_AWAY.gone) / (BEAM_AWAY.full - BEAM_AWAY.gone)));
+    b.beam ??= st.stage.spawnMesh(beaconBeamMesh(), HIDDEN);
+    b.beam.setMatrix(away > 0.01 ? place(p.x, bowl + 0.25, p.z, yaw, 1, 1, 1, M) : HIDDEN);
+    b.beam.setParams(0.35 * night * away);
+    if (!rough()) {
+      b.pool ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
+      b.pool.setMatrix(place(p.x, p.y - 0.1, p.z, 0, 3.2, 1.2, 3.2, M));
+      b.pool.setParams(0.1 * night);
+    }
+  } else {
+    b.beam?.setMatrix(HIDDEN);
+    b.pool?.setMatrix(HIDDEN);
+  }
+  // The keeper's fire at its foot.
+  const f = b.lay.fire;
+  if (!f) return;
+  while (b.keeper.length < 3) b.keeper.push(st.stage.spawnMesh(flameMesh(b.keeper.length), HIDDEN));
+  const six = Math.floor(onTwos(seconds) * 6);
+  for (let k = 0; k < 3; k++) {
+    const h = b.keeper[k]!;
+    if (burning < 0.05 || six % 3 !== k) {
+      h.setMatrix(HIDDEN);
+      continue;
+    }
+    h.setMatrix(place(f.x, f.y + 0.06, f.z, eye, 0.55 * burning, 0.75 * burning * (0.9 + 0.2 * rand(six, 'keeper')), 0.55 * burning, M));
     h.setParams(1);
   }
   if (!rough()) {
     b.glow ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
     const dark = 1 - st.signals.time.light;
-    b.glow.setMatrix(lv > 0.05 ? place(f.x, f.y - 0.1, f.z, 0, 1.4, 1.1, 1.4, M) : HIDDEN);
-    b.glow.setParams((0.01 + 0.14 * dark * dark) * lv);
+    b.glow.setMatrix(burning > 0.05 ? place(f.x, f.y - 0.1, f.z, 0, 1.4, 1.1, 1.4, M) : HIDDEN);
+    b.glow.setParams((0.01 + 0.14 * dark * dark) * burning);
+  }
+}
+
+function drawShoal(st: State, d: Drawn, dt: number): void {
+  const sh = d.shoal!;
+  const x = d.find.x + 0.5, z = d.find.z + 0.5;
+  const t = st.signals.time.seconds;
+  for (const s of sh.shadows) {
+    const a = s.phase + t * s.speed;
+    s.h.setMatrix(place(x + Math.cos(a) * s.r, SEA_Y + 0.045, z + Math.sin(a) * s.r, -a + (s.speed > 0 ? 0 : Math.PI), 1.3, 1, 1.3, M));
+    s.h.setParams(0.5);
+  }
+  // A fish leaping every 3 to 5 seconds.
+  if (!rough()) {
+    sh.next -= dt;
+    if (sh.next <= 0 && sh.jump < 0) {
+      sh.jump = 0;
+      sh.next = 3 + rand(st.seed, d.find.id, 'next', Math.floor(t)) * 2;
+    }
+    if (sh.jump >= 0) {
+      sh.jumper ??= st.stage.spawnMesh(fishMesh(), HIDDEN);
+      sh.jump += dt / 0.7;
+      const k = sh.jump;
+      const a = rand(st.seed, d.find.id, 'leap', Math.floor(sh.next * 10)) * 6.28;
+      const yaw = a + Math.PI / 2;
+      const px = x + Math.cos(a) * 0.5 + Math.sin(yaw) * (k - 0.5) * 0.5, pz = z + Math.sin(a) * 0.5 + Math.cos(yaw) * (k - 0.5) * 0.5;
+      sh.jumper.setMatrix(k >= 1 ? HIDDEN : fly(px, SEA_Y + arc(k) * 0.45, pz, yaw, (0.5 - k) * 2.2, 0, 1.6, M));
+      if (k >= 1) {
+        sh.jump = -1;
+        fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.3, (q, out) => place(px, SEA_Y + 0.02, pz, 0, 0.2 + q * 0.3, 0.06, 0.2 + q * 0.3, out));
+      }
+    }
+  }
+  // Two gulls wheeling over it, wings beating on twos.
+  const beat = Math.floor(onTwos(t) * 4) % 2;
+  for (const g of sh.gulls) {
+    const a = g.phase + t * g.speed;
+    const px = x + Math.cos(a) * g.r, pz = z + Math.sin(a) * g.r;
+    const yaw = Math.atan2(-Math.sin(a), Math.cos(a)) + (g.speed > 0 ? 0 : Math.PI);
+    const m = fly(px, SEA_Y + g.h0 + 0.15 * Math.sin(a * 2), pz, yaw, 0, 0.25, 1.8, M);
+    g.h[beat]!.setMatrix(m);
+    g.h[1 - beat]!.setMatrix(HIDDEN);
+  }
+}
+
+function drawBottle(st: State, d: Drawn, dt: number, done: boolean): void {
+  const b = d.bottle!;
+  const x = d.find.x + 0.5, z = d.find.z + 0.5;
+  const t = st.signals.time.seconds;
+  if (done && b.up < 0) b.up = 0;
+  if (b.up >= 0) {
+    // Picked up: it rises out of the water and goes aboard (the boat's side).
+    b.up += dt;
+    const boat = st.host?.boat();
+    const k = Math.min(1, b.up / 1.1);
+    const tx = boat ? boat.x + 0.5 : x, tz = boat ? boat.z + 0.5 : z;
+    b.h.setMatrix(k >= 1 ? HIDDEN : place(x + (tx - x) * easeInOut(k), SEA_Y + arc(k) * 1.2, z + (tz - z) * easeInOut(k), t, 1.2, 1.2, 1.2, M));
+    b.glint?.setMatrix(HIDDEN);
+    return;
+  }
+  const bob = Math.sin(t * 1.6 + d.find.x) * 0.03;
+  b.h.setMatrix(fly(x, SEA_Y + bob, z, 0.4 + Math.sin(t * 0.3) * 0.3, Math.sin(t * 1.6) * 0.08, Math.cos(t * 1.3) * 0.1, 1.2, M));
+  if (b.glint) {
+    // A glint every two seconds.
+    const g = (t % 2) / 0.35;
+    b.glint.setMatrix(g < 1 ? place(x + 0.1, SEA_Y + 0.2 + bob, z, 0, 2 * arc(g), 2 * arc(g), 2 * arc(g), M) : HIDDEN);
   }
 }
 
@@ -292,7 +528,7 @@ function startRow(st: State, f: Find): boolean {
   const at = { x: boat.x + 0.5, z: boat.z + 0.5 };
   const len = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z));
   const h = st.stage.spawn({ actor: 'rower', params: { look: 3 } }, HIDDEN);
-  st.rows.push({ find: f, h, crates: [], legs: [{ from: at, to: side, t: 0, len: len(at, side) }, { from: side, to: at, t: 0, len: len(side, at) }], leg: 0, wait: 0, loaded: false, paid: false });
+  st.rows.push({ find: f, h, crates: [], legs: [{ from: at, to: side, t: 0, len: len(at, side) }, { from: side, to: at, t: 0, len: len(side, at) }], leg: 0, wait: 0, loaded: false, paid: false, alongside: 0 });
   return true;
 }
 
@@ -305,7 +541,12 @@ function pay(st: State, row: Row): void {
   if (!got) return;
   // The crates go up as blocks to the Blocks count; the gold rises as the rules' coin (the town's `earned`).
   riseTo(st.stage, p.x, SEA_Y + 0.4, p.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
-  // (The gold rises by itself: the rules' `earned` at the wreck, the town's coin.)
+}
+
+/** Where crate i rides in the rowing boat (its stern), the boat at (x, z) heading `yaw`. */
+function inBoat(x: number, z: number, yaw: number, bob: number, i: number): Mat4Like {
+  const back = -0.24 - i * 0.17;
+  return place(x + Math.sin(yaw) * back, SEA_Y + 0.07 + bob + (i === 2 ? 0.13 : 0), z + Math.cos(yaw) * back, yaw + i * 0.4, 0.6, 0.6, 0.6, M2);
 }
 
 function rowStep(st: State, row: Row, dt: number): boolean {
@@ -314,35 +555,42 @@ function rowStep(st: State, row: Row, dt: number): boolean {
     row.h.release();
     return false;
   }
-  if (row.wait > 0) {
-    row.wait -= dt;
-  } else leg.t = Math.min(1, leg.t + (dt * ROW.pace) / leg.len);
+  if (row.wait > 0) row.wait -= dt;
+  else leg.t = Math.min(1, leg.t + (dt * ROW.pace) / leg.len);
   const e = easeInOut(leg.t);
   const x = leg.from.x + (leg.to.x - leg.from.x) * e, z = leg.from.z + (leg.to.z - leg.from.z) * e;
   // A rower faces aft: the boat's bow goes the way it travels.
   const yaw = Math.atan2(leg.to.x - leg.from.x, leg.to.z - leg.from.z);
   const bob = Math.sin(st.signals.time.seconds * 1.8 + row.find.x) * 0.012;
   row.h.setMatrix(fly(x, SEA_Y + bob, z, yaw, 0, bob * 2, 2, M));
-  row.crates.forEach((c, i) => {
-    const back = -0.24 - i * 0.17;
-    c.setMatrix(place(x + Math.sin(yaw) * back, SEA_Y + 0.07 + bob + (i === 2 ? 0.13 : 0), z + Math.cos(yaw) * back, yaw + i * 0.4, 0.6, 0.6, 0.6, M2));
-  });
+  const d = st.drawn.get(row.find.id);
+  if (row.loaded && row.leg === 0 && d?.wreck) {
+    // Alongside her: the crates lifted off her deck and down into the boat, one by one, each in a short arc.
+    row.alongside += dt;
+    const spots = wreckCargo();
+    d.wreck.cargo.forEach((c, i) => {
+      const k = Math.max(0, Math.min(1, (row.alongside - 0.3 - i * ROW.crate) / ROW.crate));
+      if (k <= 0) return;
+      const from = apply(d.wreck!.matrix, spots[i]!.at);
+      const to = inBoat(x, z, yaw, bob, i);
+      const tx = to[12]!, ty = to[13]!, tz = to[14]!;
+      const s = spots[i]!.scale + (0.6 - spots[i]!.scale) * k;
+      c.setMatrix(place(from.x + (tx - from.x) * easeInOut(k), from.y + (ty - from.y) * k + arc(k) * 0.5, from.z + (tz - from.z) * easeInOut(k), yaw + i * 0.4 * k, s, s, s, M2));
+    });
+  } else row.crates.forEach((c, i) => c.setMatrix(inBoat(x, z, yaw, bob, i)));
   if (leg.t < 1) return true;
   if (row.leg === 0 && !row.loaded) {
-    // Alongside her: the crates are handed down into the boat, and she is picked clean.
     row.loaded = true;
     row.wait = ROW.load;
-    for (let i = 0; i < 3; i++) row.crates.push(st.stage.spawnMesh(crateMesh(), HIDDEN));
-    const d = st.drawn.get(row.find.id);
-    if (d?.wreck && !d.wreck.clean) {
-      d.wreck.hull.release();
-      const l = d.wreck.lay.hull;
-      d.wreck.hull = st.stage.spawnMesh(reefWreckMesh(true), fly(l.x, l.y, l.z, l.yaw, l.pitch, l.roll, 1, M));
-      d.wreck.clean = true;
-    }
     return true;
   }
   if (row.wait > 0) return true;
+  if (row.leg === 0 && d?.wreck) {
+    // Handed down: the crates ride in the boat from here.
+    row.crates = d.wreck.cargo;
+    d.wreck.cargo = [];
+    if (row.crates.length === 0) for (let i = 0; i < 3; i++) row.crates.push(st.stage.spawnMesh(crateMesh(), HIDDEN));
+  }
   if (row.leg === 1 && !row.paid) pay(st, row);
   row.leg++;
   if (row.leg >= row.legs.length) {
@@ -355,7 +603,7 @@ function rowStep(st: State, row: Row, dt: number): boolean {
 
 // ───────────────────────────────────────────────────────────── the frame ──
 
-/** Taps a find's bubble: a wreck's salvage, a ruin's mend. True if it was done. */
+/** Taps a find's bubble (the interface's pill): a wreck's salvage, a ruin's mend; a bottle picked up. True if it was done. */
 export function tapBubble(stage: LifeStage, id: string): boolean {
   const st = states.get(stage);
   const host = st?.host;
@@ -363,8 +611,12 @@ export function tapBubble(stage: LifeStage, id: string): boolean {
   const f = host.finds.find((q) => q.id === id);
   if (!f) return false;
   const b = st.bubbles.get(id);
-  if (b) fxOf(stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.4 + t, 0.4 + t, 0.4 + t, out), { smooth: true });
+  if (b) fxOf(stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(b.x, b.y, b.z, 0, 0.3 + t * 0.6, 0.3 + t * 0.6, 0.3 + t * 0.6, out), { smooth: true });
   if (f.kind === 'wreck') return startRow(st, f);
+  if (f.kind === 'fragment') {
+    const got = host.rules.salvage(id);
+    return !!got;
+  }
   if (f.kind === 'ruin') {
     if (!host.rules.mend(id)) return false;
     // The town's builders take it from here; the crows go.
@@ -431,22 +683,19 @@ function frame(st: State, dt: number): void {
     look(st);
   }
   st.rows = st.rows.filter((r) => rowStep(st, r, dt));
-  st.pool.begin();
   st.bubbles.clear();
-  const k = zoomScale(1.3, 4.2);
   const boat = host.boat();
   for (const d of st.drawn.values()) {
     const f = d.find;
     sit(d, dt, seconds);
     const s = host.rules.status(f.id);
     if (d.beacon) drawBeacon(st, d, dt, s.done);
+    if (d.shoal) drawShoal(st, d, dt);
+    if (d.bottle) drawBottle(st, d, dt, s.done);
     if (d.ruin && !d.ruin.mended && s.done) {
       // Mended: the ivy goes with the scaffolding once the last building is sound again.
       const shape = st.shape!;
-      const mending = d.ruin.lay.buildings.some((b) => b.cells.some((c) => {
-        const blk = shape.world.blocks.get(c);
-        return !!blk?.ruin;
-      }));
+      const mending = d.ruin.lay.buildings.some((b) => b.cells.some((c) => !!shape.world.blocks.get(c)?.ruin));
       if (!mending) {
         d.ruin.mended = true;
         for (const h of d.ruin.ivy) h.setMatrix(HIDDEN);
@@ -454,24 +703,22 @@ function frame(st: State, dt: number): void {
     }
     const kind = st.rows.some((r) => r.find.id === f.id) ? null : bubbleOf(f, s, host.mist(f.x, f.z), boat);
     if (!kind) continue;
-    const at = kind === 'mend' ? d.ruin!.lay.bubble : { x: d.wreck!.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck!.lay.hull.z };
-    const bob = rough() ? 0 : Math.sin((onTwos(seconds) + (hash(0, f.id) % 10) * 0.1) * 2.4) * 0.05 * k;
-    const pic: CardPicture = kind === 'salvage' ? 'chest' : 'build';
-    st.pool.draw(`card:${pic}:false`, () => cardMesh(pic, false), facingCamera(at.x, at.y + bob - 0.25 * k, at.z, k * 1.3, M));
-    st.bubbles.set(f.id, { x: at.x, y: at.y + 0.05 * k, z: at.z, r: Math.max(0.45, 0.3 * k), kind });
+    const at = kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
+    st.bubbles.set(f.id, { ...at, kind });
   }
-  st.pool.end();
 }
 
 function targets(st: State): TapTarget[] {
   const out: TapTarget[] = [];
-  for (const [id, b] of st.bubbles) out.push({ hit: (o, d) => hitSphere(o, d, b, b.r), act: () => void tapBubble(st.stage, id) });
   for (const d of st.drawn.values()) {
-    const c = { x: d.top.x, y: d.top.y - d.r * 0.8, z: d.top.z };
-    // (A little further than its bubble, so the bubble over it wins.)
+    if (d.bottle && d.bottle.up >= 0) continue;
     out.push({ hit: (o, dir) => {
-      const t = hitSphere(o, dir, c, d.r);
-      return t === null ? null : t + 0.5;
+      let best: number | null = null;
+      for (const c of d.taps) {
+        const t = hitSphere(o, dir, c, c.r);
+        if (t !== null && (best === null || t < best)) best = t;
+      }
+      return best;
     }, act: () => tellFinds(st.stage, { type: 'tapped', find: d.find }) });
   }
   return out;
@@ -485,11 +732,11 @@ function clear(st: State): void {
     for (const c of r.crates) c.release();
   }
   st.rows = [];
-  st.pool.begin();
-  st.pool.end();
   st.bubbles.clear();
   st.timberWas = null;
   st.keep = new Set();
+  // (Looked at again at once: the ruins are kept from the town's mending without a gap.)
+  st.again = 0;
 }
 
 // ─────────────────────────────────────────────────────────── for others ──
@@ -518,8 +765,21 @@ export function findTop(stage: LifeStage, id: string): { x: number; y: number; z
   return d ? { ...d.top } : null;
 }
 
+/** Is a find drawn now (something on the land or the water to see)? */
+export function findDrawn(stage: LifeStage, id: string): boolean {
+  return states.get(stage)?.drawn.has(id) ?? false;
+}
+
+/** The bubbles to show now (the interface draws them as the sea's paper pills): where, and how dark the scene is (0 day, 1 night). */
+export function findBubbles(stage: LifeStage): { id: string; kind: 'salvage' | 'mend'; x: number; y: number; z: number; dark: number }[] {
+  const st = states.get(stage);
+  if (!st) return [];
+  const dark = 1 - st.signals.time.light;
+  return [...st.bubbles].map(([id, b]) => ({ id, ...b, dark }));
+}
+
 /** The finds as the town draws them (tests, the pictures). */
-export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: string; kind: string }[]; rows: { id: string; leg: number; loaded: boolean }[]; keep: number[]; clean: string[]; lit: { id: string; level: number }[]; firs: number; sitters: number } | null {
+export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: string; kind: string }[]; rows: { id: string; leg: number; loaded: boolean }[]; keep: number[]; clean: string[]; lit: { id: string; t: number; warm: boolean }[]; firs: number; sitters: number; cargo: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   const ds = [...st.drawn.values()];
@@ -528,10 +788,11 @@ export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: str
     bubbles: [...st.bubbles].map(([id, b]) => ({ id, kind: b.kind })),
     rows: st.rows.map((r) => ({ id: r.find.id, leg: r.leg, loaded: r.loaded })),
     keep: [...st.keep],
-    clean: ds.filter((d) => d.wreck?.clean).map((d) => d.find.id),
-    lit: ds.filter((d) => d.beacon).map((d) => ({ id: d.find.id, level: d.beacon!.level })),
+    clean: ds.filter((d) => d.wreck && d.wreck.cargo.length === 0).map((d) => d.find.id),
+    lit: ds.filter((d) => d.beacon).map((d) => ({ id: d.find.id, t: d.beacon!.t, warm: d.beacon!.warm })),
     firs: ds.reduce((n, d) => n + (d.timber?.firs.size ?? 0), 0),
     sitters: ds.reduce((n, d) => n + d.sitters.filter((s) => s.off < 0).length, 0),
+    cargo: ds.reduce((n, d) => n + (d.wreck?.cargo.length ?? 0), 0),
   };
 }
 
@@ -539,10 +800,12 @@ export default defineSystem<State>({
   id: 'lights.finds',
   order: 43,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, host: null, shape: null, drawn: new Map(), pool: new MeshPool(ctx.stage), again: 0, rows: [], timberWas: null, keep: new Set(), bubbles: new Map(), untap: () => {} };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, host: null, shape: null, drawn: new Map(), again: 0, rows: [], timberWas: null, keep: new Set(), bubbles: new Map(), untap: () => {} };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     // The ruins of the old empire wait for the player: the town's own mending leaves them be.
-    mischiefOf(ctx.stage).keep = (sid) => st.host !== null && st.keep.has(sid);
+    // (Until the finds are given, in an empire every ruin waits: the old empire's must never start mending
+    // before they are known.)
+    mischiefOf(ctx.stage).keep = (sid) => (st.host ? st.keep.has(sid) : empireOf(ctx.stage) !== null);
     states.set(ctx.stage, st);
     return st;
   },
@@ -568,7 +831,6 @@ export default defineSystem<State>({
   dispose(st) {
     st.untap();
     clear(st);
-    st.pool.release();
     states.delete(st.stage);
   },
 });

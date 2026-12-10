@@ -17,6 +17,10 @@
 //               and an iron lamp cage on top over a fire bowl. About 4.6 tall.
 //   lamp        the beacon's lamp burning (self-lit), at the bowl's height: shown once it is relit
 //   fir         a tall dark fir of the good timber, about 2.7 tall: it stands over the tree it marks
+//   reefCap     broken rocks heaped on a reef's rock column (the voyage's), and reefFoot: foam and weed round it
+//   beam        the relit beacon's warm beam at night
+//   shoal       a patch of darker water with a bar of breaking foam; fish shadows, a leaping fish, gulls in flight
+//   bottle      a green corked bottle with a chart rolled inside, lying in the water
 //
 // Frames: everything stands at the origin on the ground (y = 0), except the wreck and the reef, whose
 // y = 0 is the waterline; the wreck's hull runs along Z with its broken end toward −Z. Built once, cached.
@@ -25,18 +29,22 @@
 
 import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { drawHull, spar, stick } from '@/parts/actors/boats/hull';
+import { drawHull, hullShape, spar, stick } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { ball, flatRing } from '@/parts/actors/kit';
+import { mound } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
+import { airborne, MIST } from '@/gen/airborne';
 import { cached } from './art';
 import { LIGHTS_LOOK as E } from './look';
 
 /** The finds' own colours (read when a mesh is first built). */
 export const FINDS_LOOK = {
   /** The reef's wet stone, and its lit tops. */
-  reef: '#6f6a63',
-  reefTop: '#8d877c',
+  reef: '#5b5a5e',
+  reefTop: '#77746f',
+  /** Weed on the wet rock at the waterline. */
+  weed: '#55603a',
   foam: '#f4fbff',
   /** The wreck's bleached planks and her ribs. */
   bleached: '#a69078',
@@ -51,10 +59,20 @@ export const FINDS_LOOK = {
   crow: '#2c2a30',
   /** The beacon's dark stone and its iron. */
   tower: '#5d5852',
+  /** The beacon's stone under the gallery, warmed by its fire once it burns again. */
+  towerWarm: '#6b5a4c',
   towerDark: '#48443f',
   iron: '#38363b',
   ember: '#7a4030',
   flame: '#ffc35a',
+  /** The relit beacon's beam. */
+  beam: '#ffe2a0',
+  /** A shoal's darker water, its deepest, the fish under it and one leaping. */
+  shoal: '#8fc2e6',
+  shoalDeep: '#7fb6dd',
+  fishShadow: '#5f8fb5',
+  fish: '#cfd8df',
+  bottle: '#5e9a6a',
   /** The good timber: a dark old fir. */
   fir: '#3d6b48',
   firDark: '#2f5a3c',
@@ -66,12 +84,21 @@ const rnd = (i: number, k: number): number => {
   return s - Math.floor(s);
 };
 
-/** A rough stone: a squashed ball, lumpy. */
+/** A broken rock: the game's own weathered stone (a lopsided low mound, src/parts/ground/kit.ts), two leaning together. */
 function stone(b: MeshBuilder, x: number, y: number, z: number, r: number, h: number, seed: number): void {
-  b.at(compose(translation(x, y, z), rotationY(seed * 2.1)), () => {
-    ball(b, 0, 0, 0, r, h, r * (0.7 + 0.3 * rnd(seed, 1)), 7, 4);
-    ball(b, r * 0.35, h * 0.2, r * 0.2, r * 0.6, h * 0.75, r * 0.55, 6, 3);
-  });
+  mound(b, x, y, z, r * (0.9 + 0.3 * rnd(seed, 1)), h * 1.2, r * (0.75 + 0.3 * rnd(seed, 2)), { seg: 6, rings: 2, twist: rnd(seed, 3) * 3 });
+  mound(b, x + r * 0.55, y, z + r * 0.3, r * 0.55, h * 0.8, r * 0.5, { seg: 6, rings: 2, twist: rnd(seed, 4) * 3 });
+}
+
+/** Weed on wet rock at the waterline: short dark strands lying out on the water round a point. */
+function weed(b: MeshBuilder, x: number, z: number, r: number, seed: number): void {
+  b.setColor(F.weed).setPattern(PATTERN.none).setInk('weed');
+  for (let i = 0; i < 5; i++) {
+    const a = rnd(seed, i + 20) * Math.PI * 2;
+    const x0 = x + Math.cos(a) * r, z0 = z + Math.sin(a) * r;
+    const len = 0.12 + 0.12 * rnd(seed, i + 30);
+    stick(b, [x0, 0.01, z0], [x0 + Math.cos(a) * len, 0.0, z0 + Math.sin(a) * len], 0.035, 0.008);
+  }
 }
 
 // ──────────────────────────────────────────────────────────── the wreck ──
@@ -85,10 +112,11 @@ export function reefMesh(): MeshData {
       [0, -0.2, 0.55, 0.16], [0.55, 0.35, 0.4, 0.22], [-0.6, 0.5, 0.36, 0.12], [-0.3, -0.9, 0.42, 0.2], [0.75, -0.6, 0.3, 0.14],
       [-0.95, -0.25, 0.26, 0.1], [0.2, 0.95, 0.3, 0.1], [1.05, 0.05, 0.22, 0.09],
     ];
-    rocks.forEach(([x, z, r, h], i) => stone(b, x, -0.04, z, r, h, i + 1));
+    rocks.forEach(([x, z, r, h], i) => stone(b, x, -0.04, z, r, h * 1.3, i + 1));
     b.setColor(F.reefTop).setInk('rock-tops');
-    stone(b, 0.55, 0.12, 0.35, 0.18, 0.08, 9);
-    stone(b, -0.3, 0.1, -0.9, 0.2, 0.07, 11);
+    stone(b, 0.55, 0.14, 0.35, 0.16, 0.1, 9);
+    stone(b, -0.3, 0.12, -0.9, 0.18, 0.09, 11);
+    rocks.slice(0, 5).forEach(([x, z, r], i) => weed(b, x, z, r * 0.9, i + 40));
     // Foam where the swell breaks round the rocks: flat pale rings on the water.
     b.setColor(F.foam).setPattern(PATTERN.foam).setInk('foam');
     for (const [x, z, r] of [[0, -0.2, 0.62], [0.55, 0.35, 0.48], [-0.3, -0.9, 0.5], [0.75, -0.6, 0.36]] as const) {
@@ -168,18 +196,27 @@ export function reefWreckMesh(clean: boolean): MeshData {
           }
         });
       }
-      if (!clean) {
-        // Her cargo still aboard: crates and a barrel on the deck.
-        b.with({ color: E.crate, ink: 'cargo', pattern: PATTERN.planks }, () => {
-          b.at(compose(translation(0.05, deckY, hull.z(0.35, deckY)), rotationY(0.3)), () => b.boxAt([0, 0, 0], [0.1, 0.08, 0.1]));
-          b.at(compose(translation(-0.07, deckY, hull.z(0.25, deckY)), rotationY(-0.2)), () => b.boxAt([0, 0, 0], [0.09, 0.07, 0.09]));
-          b.at(compose(translation(0.02, deckY + 0.08, hull.z(0.33, deckY)), rotationY(0.9)), () => b.boxAt([0, 0, 0], [0.07, 0.06, 0.07]));
-        });
-        b.with({ color: E.crateBand, ink: 'barrel' }, () => b.at(translation(-0.05, deckY, hull.z(0.8, deckY)), () => b.lathe([[0.035, 0], [0.042, 0.03], [0.042, 0.06], [0.035, 0.085], [0, 0.085]], { segments: 8 })));
-      }
+      // A barrel lashed by the mast (her crates are drawn apart, `WRECK_CARGO`, so they can be carried off).
+      void clean;
+      b.with({ color: E.crateBand, ink: 'barrel' }, () => b.at(translation(-0.05, deckY, hull.z(0.8, deckY)), () => b.lathe([[0.035, 0], [0.042, 0.03], [0.042, 0.06], [0.035, 0.085], [0, 0.085]], { segments: 8 })));
     });
     return b.build();
   });
+}
+
+/**
+ * Where her crates stand on her deck, in the wreck's own frame (the frame `reefWreckMesh` is drawn in), and how
+ * big each is drawn (`crateMesh` scaled).
+ */
+export function wreckCargo(): { at: Vec3; yaw: number; scale: number }[] {
+  const spec = { ...fishingBoatSpec(), length: 0.72, transom: 0.96, transomRake: -0.05, sternRise: 0.0 };
+  const hull = hullShape(spec);
+  const k = REEF_WRECK_SCALE, deckY = spec.sole;
+  return [
+    { at: [0.05 * k, deckY * k, hull.z(0.35, deckY) * k], yaw: 0.3, scale: 1.3 },
+    { at: [-0.07 * k, deckY * k, hull.z(0.22, deckY) * k], yaw: -0.2, scale: 1.15 },
+    { at: [0.02 * k, (deckY + 0.08) * k, hull.z(0.35, deckY) * k], yaw: 0.9, scale: 0.9 },
+  ];
 }
 
 /** One crate of the wreck's cargo, about 0.26 across, standing at the origin. */
@@ -353,16 +390,27 @@ export function crowMesh(): MeshData {
 /** The beacon's height to its fire bowl, and to the top of its cage. */
 export const BEACON = { bowl: 3.95, top: 4.6, r: 0.62 } as const;
 
-/** A dead beacon: a tall dark stone tower on a stepped plinth, tapering, a gallery and an iron cage over a fire bowl. */
-export function beaconMesh(): MeshData {
-  return cached('finds-beacon', () => {
+/** Drawn this much narrower than its height says (its plinth then sits inside its own column of ground). */
+export const BEACON_WIDTH = 0.72;
+
+/**
+ * A dead beacon: a tall dark stone tower on a stepped plinth, tapering, a gallery and an iron cage over a fire
+ * bowl. `lit`: burning again: the stone under the gallery warmed by the fire, the bowl's embers gone (the fire
+ * is drawn apart), a red pennant flying from the cage's finial.
+ */
+export function beaconMesh(lit = false): MeshData {
+  return cached(`finds-beacon-${lit ? 'lit' : 'dead'}`, () => {
     const b = new MeshBuilder({ ink: 'finds-beacon' });
-    // The plinth: two broad steps of the same dark stone.
+    // The plinth: two steps of the same dark stone, no wider than the tower's own column of ground.
     b.setColor(F.towerDark).setPattern(PATTERN.stone).setInk('plinth');
-    b.lathe([[1.0, 0], [1.0, 0.16], [0.82, 0.16], [0.82, 0.32], [0, 0.32]], { segments: 8, smooth: false });
-    // The tower: eight-sided, tapering, in courses.
+    b.lathe([[0.72, 0], [0.72, 0.16], [0.66, 0.16], [0.66, 0.32], [0, 0.32]], { segments: 8, smooth: false });
+    // The tower: eight-sided, tapering, in courses; lit, its top warmed by the fire over it.
     b.setColor(F.tower).setInk('tower');
-    b.lathe([[BEACON.r, 0.32], [0.44, 3.55], [0, 3.55]], { segments: 8, smooth: false });
+    if (lit) {
+      b.lathe([[BEACON.r, 0.32], [0.5, 2.6], [0, 2.6]], { segments: 8, smooth: false });
+      b.setColor(F.towerWarm).setInk('tower-warm');
+      b.lathe([[0.5, 2.6], [0.44, 3.55], [0, 3.55]], { segments: 8, smooth: false });
+    } else b.lathe([[BEACON.r, 0.32], [0.44, 3.55], [0, 3.55]], { segments: 8, smooth: false });
     // A band of darker stone a third of the way up, and the door at the foot (+Z).
     b.setColor(F.towerDark).setInk('band');
     b.lathe([[0.58, 1.3], [0.585, 1.42], [0.57, 1.44], [0.56, 1.3]], { segments: 8, smooth: false });
@@ -371,7 +419,7 @@ export function beaconMesh(): MeshData {
     b.setColor('#2b2826').setPattern(PATTERN.none).setInk('slits');
     for (const y of [1.9, 2.7]) b.at(rotationY(y), () => b.boxAt([0, y, 0.52 - (y - 1.9) * 0.05], [0.07, 0.24, 0.05]));
     // The gallery: a corbelled ring wider than the tower, with a low parapet.
-    b.setColor(F.towerDark).setPattern(PATTERN.stone).setInk('gallery');
+    b.setColor(lit ? F.towerWarm : F.towerDark).setPattern(PATTERN.stone).setInk('gallery');
     b.lathe([[0.44, 3.5], [0.7, 3.62], [0.7, 3.72], [0, 3.72]], { segments: 8, smooth: false });
     b.lathe([[0.7, 3.72], [0.7, 3.84], [0.62, 3.84], [0.62, 3.72]], { segments: 8, smooth: false });
     // The iron cage: four posts from the gallery, a ring, a domed cap with a finial; the bowl inside.
@@ -382,9 +430,19 @@ export function beaconMesh(): MeshData {
     }
     b.lathe([[0.4, 4.36], [0.42, 4.42], [0.24, 4.56], [0.05, 4.62], [0.03, 4.75], [0, 4.76]], { segments: 8 });
     b.lathe([[0.06, 3.72], [0.08, 3.85], [0.26, 3.92], [0.27, BEACON.bowl], [0, BEACON.bowl]], { segments: 10 });
-    // Cold embers in the bowl.
-    b.setColor(F.ember).setPattern(PATTERN.none).setInk('embers');
-    ball(b, 0, BEACON.bowl, 0, 0.2, 0.05, 0.2, 7, 3);
+    if (!lit) {
+      // Cold embers in the bowl.
+      b.setColor(F.ember).setPattern(PATTERN.none).setInk('embers');
+      ball(b, 0, BEACON.bowl, 0, 0.2, 0.05, 0.2, 7, 3);
+    } else {
+      // A red pennant from the finial: someone keeps it again.
+      b.setColor(F.iron).setPattern(PATTERN.metal).setInk('staff');
+      stick(b, [0, 4.74, 0], [0, 5.25, 0], 0.025);
+      b.setColor(PALETTE.red).setPattern(PATTERN.cloth).setInk('pennant');
+      const p: Vec3[] = [[0, 5.24, 0], [0, 5.06, 0], [0.42, 5.13, 0.05]];
+      b.tri(p[0]!, p[1]!, p[2]!);
+      b.tri(p[0]!, p[2]!, p[1]!);
+    }
     return b.build();
   });
 }
@@ -419,6 +477,161 @@ export function firMesh(look: number): MeshData {
       b.setColor(i % 2 === 0 ? F.firDark : F.fir).setPattern(PATTERN.leaves).setInk(i % 2 === 0 ? 'boughs-dark' : 'boughs');
       b.lathe([[0.05, y0], [r, y0 + 0.08], [r * 0.82, y0 + 0.2], [0, y0 + 0.95 - i * 0.05]], { segments: 9 });
     }
+    return b.build();
+  });
+}
+
+// ──────────────────────────────────────────────────── reefs and their rocks ──
+
+/** Broken rocks heaped on a reef's rock column, its top at y = 0: dark, wet, sharp-edged, about a column across. */
+export function reefCapMesh(look: number): MeshData {
+  const k = Math.abs(Math.round(look)) % 3;
+  return cached(`finds-reef-cap-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'finds-reef-cap' });
+    b.setColor(F.reef).setPattern(PATTERN.rock).setInk('rocks');
+    for (let i = 0; i < 4; i++) {
+      const a = rnd(k, i) * Math.PI * 2, r = 0.12 + 0.22 * rnd(k, i + 5);
+      stone(b, Math.cos(a) * r, -0.03, Math.sin(a) * r, 0.16 + 0.1 * rnd(k, i + 9), 0.14 + 0.12 * rnd(k, i + 11), k * 7 + i);
+    }
+    b.setColor(F.reefTop).setInk('rock-tops');
+    stone(b, 0.05, 0.05, -0.05, 0.14, 0.16, k + 30);
+    return b.build();
+  });
+}
+
+/** Round a reef's rock column at the waterline (y = 0): a ring of foam and weed lying out on the water. */
+export function reefFootMesh(look: number): MeshData {
+  const k = Math.abs(Math.round(look)) % 3;
+  return cached(`finds-reef-foot-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'finds-reef-foot' });
+    b.setColor(F.reef).setPattern(PATTERN.rock).setInk('rocks');
+    for (let i = 0; i < 3; i++) {
+      const a = rnd(k, i + 40) * Math.PI * 2;
+      stone(b, Math.cos(a) * 0.62, -0.05, Math.sin(a) * 0.62, 0.18, 0.1, k * 5 + i + 50);
+    }
+    weed(b, 0, 0, 0.55, k + 60);
+    b.setColor(F.foam).setPattern(PATTERN.foam).setInk('foam');
+    flatRing(b, 0.012, 0.6, 0.82, 16);
+    return b.build();
+  });
+}
+
+// ───────────────────────────────────────────────── the beacon, burning again ──
+
+/**
+ * The relit beacon's beam: a warm shaft along +Z from the lamp, `BEAM_REACH` long, a little flattened and
+ * dipping toward the sea, fading along its length (PATTERN.beam), and a short one out of its back.
+ */
+export const BEAM_REACH = 12;
+export function beaconBeamMesh(): MeshData {
+  return cached('finds-beam', () => {
+    const b = new MeshBuilder({ ink: 'finds-beam' });
+    b.setColor(F.beam).setPattern(PATTERN.beam).setInk('beam');
+    const shaft = (length: number, r0: number, r1: number, from: number): void => {
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2, c = ((i + 1) / 10) * Math.PI * 2;
+        const ax = Math.cos(a), ay = Math.sin(a) * 0.6, cx = Math.cos(c), cy = Math.sin(c) * 0.6;
+        b.quad([ax * r0, ay * r0, 0], [cx * r0, cy * r0, 0], [cx * r1, cy * r1, length], [ax * r1, ay * r1, length], { edge: [from, from, 1, 1] });
+      }
+    };
+    b.at(rotationX(0.07), () => shaft(BEAM_REACH, 0.12, BEAM_REACH * 0.13, 0));
+    b.at(rotationY(Math.PI), () => shaft(BEAM_REACH * 0.25, 0.12, BEAM_REACH * 0.25 * 0.13, 0.5));
+    return b.build();
+  });
+}
+
+// ─────────────────────────────────────────────── a shoal, and a bottle ──
+
+/**
+ * A shoal: a wash of darker water about 3 columns across lying on the sea (y = 0), deeper in its middle, and
+ * broken dashes of foam where the swell breaks over its bar. MIST: soft, translucent, never inked (the
+ * instance's param a is its strength).
+ */
+export function shoalMesh(): MeshData {
+  return cached('finds-shoal', () => {
+    const b = new MeshBuilder({ ink: 'finds-shoal' });
+    const up: Vec3 = [0, 1, 0];
+    const n = 24;
+    const rim = (i: number, k: number): number => k * (0.85 + 0.12 * Math.sin(i * 2.3) + 0.06 * Math.cos(i * 5.1));
+    const disc = (k: number, y: number, ox: number, oz: number): void => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, c = ((i + 1) / n) * Math.PI * 2;
+        // Counter-clockwise seen from above.
+        b.tri([ox, y, oz], [ox + Math.cos(a) * rim(i, k), y, oz - Math.sin(a) * rim(i, k)], [ox + Math.cos(c) * rim(i + 1, k), y, oz - Math.sin(c) * rim(i + 1, k)], { normals: [up, up, up] });
+      }
+    };
+    b.setColor(F.shoalDeep).setPattern(MIST).setInk('shoal');
+    disc(1.5, 0.03, 0, 0);
+    disc(0.8, 0.035, 0.2, 0.1);
+    // Foam on the bar: short broken dashes along one side.
+    b.setColor(F.foam).setInk('bar');
+    for (let i = 0; i < 6; i++) {
+      const a0 = 0.35 + i * 0.32, a1 = a0 + 0.18 + 0.06 * rnd(i, 70);
+      const r = 1.15 + 0.1 * rnd(i, 71);
+      b.at(translation(0, 0.04, 0), () => flatRing(b, 0, r, r + 0.09, 3, a0, a1));
+    }
+    return b.build();
+  });
+}
+
+/** A fish's shadow under the water: a dark spindle about 0.3 long along +Z, lying flat. */
+export function fishShadowMesh(): MeshData {
+  return cached('finds-fish-shadow', () => {
+    const b = new MeshBuilder({ ink: 'finds-fish-shadow' });
+    const up: Vec3 = [0, 1, 0];
+    b.setColor(F.fishShadow).setPattern(MIST).setInk('shadow');
+    const pts: Vec3[] = [[0, 0, 0.16], [0.05, 0, 0.04], [0.04, 0, -0.08], [0.07, 0, -0.15], [-0.07, 0, -0.15], [-0.04, 0, -0.08], [-0.05, 0, 0.04]];
+    for (let i = 1; i + 1 < pts.length; i++) b.tri(pts[0]!, pts[i + 1]!, pts[i]!, { normals: [up, up, up] });
+    return b.build();
+  });
+}
+
+/** A silver fish leaping, about 0.3 long along +Z, its middle at the origin. */
+export function fishMesh(): MeshData {
+  return cached('finds-fish', () => {
+    const b = new MeshBuilder({ ink: 'finds-fish' });
+    b.setColor(F.fish).setPattern(PATTERN.none).setInk('fish');
+    ball(b, 0, 0, 0.02, 0.04, 0.05, 0.13, 8, 4);
+    b.tri([0, 0, -0.1], [0, 0.07, -0.2], [0, -0.07, -0.2]);
+    b.tri([0, 0, -0.1], [0, -0.07, -0.2], [0, 0.07, -0.2]);
+    return b.build();
+  });
+}
+
+/** A gull in flight, wings up (0) or down (1): white body, grey wings in a shallow V, facing +Z, about 0.5 across. */
+export function flyingGullMesh(beat: number): MeshData {
+  const k = beat ? 1 : 0;
+  return cached(`finds-gull-fly-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'finds-gull-fly' });
+    b.setColor(PALETTE.white).setPattern(airborne(PATTERN.none)).setInk('body');
+    ball(b, 0, 0, 0, 0.035, 0.035, 0.1, 7, 4);
+    b.setColor('#c9ccd3').setInk('wings');
+    const lift = k ? -0.04 : 0.09;
+    for (const s of [-1, 1]) {
+      const root0: Vec3 = [0, 0.01, 0.04], root1: Vec3 = [0, 0.01, -0.04];
+      const elbow: Vec3 = [s * 0.13, 0.02 + lift * 0.6, 0.01], tip: Vec3 = [s * 0.26, lift, -0.04];
+      b.quad(root0, elbow, tip, root1);
+      b.quad(root1, tip, elbow, root0);
+    }
+    b.setColor(PALETTE.yellow).setInk('beak');
+    b.at(compose(translation(0, 0, 0.1), rotationX(Math.PI / 2)), () => b.lathe([[0.012, 0], [0, 0.04]], { segments: 5 }));
+    return b.build();
+  });
+}
+
+/** A green corked bottle about half a column long lying in the water, its middle at the waterline (y = 0), along +Z. */
+export function bottleMesh(): MeshData {
+  return cached('finds-bottle', () => {
+    const b = new MeshBuilder({ ink: 'finds-bottle' });
+    b.at(compose(rotationX(Math.PI / 2 - 0.25), translation(0, -0.22, 0)), () => {
+      b.setColor(F.bottle).setPattern(PATTERN.glass).setInk('glass');
+      b.lathe([[0.075, 0], [0.085, 0.04], [0.085, 0.26], [0.04, 0.34], [0.032, 0.42], [0.032, 0.44]], { segments: 10, capBottom: true });
+      b.setColor('#c8a06a').setPattern(PATTERN.none).setInk('cork');
+      b.lathe([[0.03, 0.43], [0.028, 0.5], [0, 0.5]], { segments: 8 });
+      // The chart rolled up inside, seen through the glass.
+      b.setColor(PALETTE.paper).setInk('chart');
+      b.lathe([[0.04, 0.06], [0.04, 0.22], [0, 0.22]], { segments: 8 });
+    });
     return b.build();
   });
 }

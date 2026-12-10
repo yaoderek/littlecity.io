@@ -17,12 +17,14 @@ import { recordingStage } from '../../testing/stage';
 import gold, { goldOn } from '../gold.system';
 import { tapAt } from '../taps';
 import { actionsOf, findsFromPlan, marksOf, memoryRules, onFinds, useFinds, type Find, type FindsHost } from './finds';
-import finds, { CATCH, findsOn, goodTimber, tapBubble } from './finds.system';
+import finds, { CATCH, findsOn, goodTimber, lampSize, tapBubble } from './finds.system';
 
 const WRECK: Find = { id: 'wreck@2,20', kind: 'wreck', x: 2, z: 20, landmass: 1 };
 const RUIN: Find = { id: 'ruin@20,20', kind: 'ruin', x: 20, z: 20, landmass: 1 };
 const BEACON: Find = { id: 'beacon@30,10', kind: 'beacon', x: 30, z: 10, landmass: 1 };
 const TIMBER: Find = { id: 'timber', kind: 'timber', x: 12, z: 34, landmass: 0 };
+const SHOAL: Find = { id: 'shoal-1', kind: 'shoal', x: 2, z: 30, landmass: 1 };
+const BOTTLE: Find = { id: 'fragment', kind: 'fragment', x: 2, z: 5, landmass: 1 };
 
 function town() {
   const terrain = flatTerrain(3);
@@ -43,7 +45,7 @@ function run(o: { mist?: (x: number, z: number) => number; boat?: { x: number; z
   const signals = createSignals(1);
   signals.hold('day');
   const ctx = { stage: rec.stage, signals, seed: 1 };
-  const list = [WRECK, RUIN, BEACON, TIMBER];
+  const list = [WRECK, RUIN, BEACON, TIMBER, SHOAL, BOTTLE];
   const calls: string[] = [];
   const rules = memoryRules({ finds: () => list });
   const spy: typeof rules = {
@@ -135,17 +137,59 @@ describe('the finds', () => {
     expect(view().bubbles).toEqual([]);
   });
 
-  test('a relit beacon: its fire catches over a few seconds, never at once', () => {
-    const { step, rules, view } = run();
+  test('a relit beacon: nothing, a spark, the fire growing to a flare and settling; at the flare the gulls go up and the bell is asked for', () => {
+    const { step, rules, view, rec } = run();
     step(0.6);
-    expect(view().lit).toEqual([{ id: BEACON.id, level: 0 }]);
+    expect(view().lit).toEqual([{ id: BEACON.id, t: -1, warm: false }]);
+    const gulls = view().sitters;
+    const told: string[] = [];
+    onFinds(rec.stage, (e) => told.push(e.type));
     rules.relight(BEACON.id);
-    step(0.5);
-    const half = view().lit[0]!.level;
-    expect(half).toBeGreaterThan(0);
-    expect(half).toBeLessThan(1);
-    step(CATCH);
-    expect(view().lit[0]!.level).toBe(1);
+    step(1);
+    expect(view().lit[0]!.warm).toBe(false);
+    expect(told).toEqual([]);
+    step(CATCH.peak);
+    expect(view().lit[0]!.warm).toBe(true);
+    expect(told).toEqual(['lit']);
+    expect(view().sitters).toBeLessThan(gulls);
+  });
+
+  test("the lamp's size: nothing at first, a spark, a flare half again its size, then settled", () => {
+    expect(lampSize(-1).fire).toBe(0);
+    expect(lampSize(0.2)).toEqual({ fire: 0, spark: 0 });
+    expect(lampSize(0.6).spark).toBeGreaterThan(0);
+    expect(lampSize(CATCH.peak).fire).toBeCloseTo(CATCH.flare);
+    expect(lampSize(1.2).fire).toBeLessThan(lampSize(2).fire);
+    expect(lampSize(5).fire).toBe(1);
+  });
+
+  test("a wreck's crates are lifted down one by one, never all at once", () => {
+    const { step, state, view, rec } = run();
+    step(0.6);
+    state.boat = { x: 4, z: 23 };
+    step(0.1);
+    expect(view().cargo).toBe(3);
+    tapBubble(rec.stage, WRECK.id);
+    let was = 3;
+    for (let i = 0; i < 400 && view().cargo > 0; i++) {
+      step(0.05);
+      // (They stay hers until all are down, then ride in the boat.)
+      expect(view().cargo === was || view().cargo === 0).toBe(true);
+      was = view().cargo;
+    }
+    expect(view().clean).toEqual([WRECK.id]);
+  });
+
+  test('a shoal and a bottle are drawn; the bottle is picked up from the boat', () => {
+    const { step, state, view, rec, calls } = run();
+    step(0.6);
+    expect(view().drawn).toEqual(expect.arrayContaining([SHOAL.id, BOTTLE.id]));
+    expect(view().bubbles.some((b) => b.id === BOTTLE.id)).toBe(false);
+    state.boat = { x: 5, z: 6 };
+    step(0.1);
+    expect(view().bubbles).toContainEqual({ id: BOTTLE.id, kind: 'salvage' });
+    expect(tapBubble(rec.stage, BOTTLE.id)).toBe(true);
+    expect(calls).toContain(`salvage ${BOTTLE.id}`);
   });
 
   test('the good timber: a fir over each of its trees; the jobs know them; the first one felled pays', () => {
