@@ -65,4 +65,31 @@ describe('the cloud\'s colours through the day (Derek: cosy, "MORE cast", never 
     // (Still never grey.)
     for (const c of [spring, autumn, winter, fest]) expect(cast(c.lit) + cast(c.shade)).toBeGreaterThan(0.08);
   });
+
+  test('rain keeps the cloud warm and coloured (art-3 fix 7): no flat grey, at most 12% darker; a storm broods in colour', () => {
+    const t = at('day', 0.4);
+    const clear = cloudAt(t, {});
+    // The floor: two thirds of the clear day's colour (the lit tops' and the undersides' spread together).
+    const floor = (cast(clear.lit) + cast(clear.shade)) * 0.66;
+    for (const rain of [0.3, 0.6, 1]) {
+      const c = cloudAt(t, { rain });
+      expect(cast(c.lit) + cast(c.shade)).toBeGreaterThanOrEqual(floor);
+      expect(light(c.lit)).toBeGreaterThanOrEqual(light(clear.lit) * 0.88);
+      // warm tops (red above blue), cool undersides
+      expect(c.lit[0]).toBeGreaterThan(c.lit[2]);
+      expect(c.shade[2]).toBeGreaterThan(c.shade[0]);
+    }
+    const storm = cloudAt(t, { rain: 1, storm: 1 });
+    expect(cast(storm.lit)).toBeGreaterThan(0.12);
+    expect(storm.lit[2]).toBeGreaterThan(storm.lit[0]);
+    expect(storm.rim[0]).toBeGreaterThan(storm.rim[2]);
+  });
+
+  test('in snow the cloud is a clear step darker and cooler than the snow, its rim warm', () => {
+    const c = cloudAt(at('day', 0.4), { snow: 1 });
+    const snowWhite = [0xf6 / 255, 0xf4 / 255, 0xf0 / 255];
+    expect(light(c.lit)).toBeLessThan(light(snowWhite) - 0.06);
+    expect(c.lit[2]).toBeGreaterThan(c.lit[0]);
+    expect(c.rim[0]).toBeGreaterThan(c.rim[2] + 0.1);
+  });
 });
