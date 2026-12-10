@@ -20,7 +20,13 @@
 import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Trade } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
-import { logPileMesh } from '@/parts/lights/work';
+import { axeMesh, logPileMesh } from '@/parts/lights/work';
+import { jobMeshes } from '@/empire/jobs/art';
+import { stumpAt, tipToward, treeAt, type TreeAt } from '@/empire/jobs/woods';
+import { compose, rotationX, scaling, translation } from '@/core/mat4';
+import type { InstanceHandle } from '@/life/api';
+import { easeIn } from '../../motion/ease';
+import { onTwos } from '../../motion/twos';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { fxOf } from '../../fx/fx';
 import { place } from '../../motion/pose';
@@ -36,7 +42,7 @@ import { bubbleNear, FISHING, fisherStall, nearestTree, setOffAfter } from './ap
 import { reads } from './reads';
 import { workSwitch } from './hooks';
 
-type Phase = 'in' | 'out' | 'chop' | 'carry' | 'drop' | 'back' | 'fish' | 'sell' | 'pick';
+type Phase = 'in' | 'out' | 'chop' | 'fell' | 'carry' | 'drop' | 'back' | 'fish' | 'sell' | 'pick';
 
 interface Hand {
   trade: Trade;
@@ -53,6 +59,22 @@ interface Hand {
   key: string | null;
 }
 
+interface Fall {
+  tree: TreeAt;
+  lift: InstanceHandle | null;
+  /** Seconds since it began to fall; the way it falls (away from her). */
+  t: number;
+  dx: number;
+  dz: number;
+  /** Taken up as timber (hidden: a stump and, later, a sapling). */
+  taken: boolean;
+}
+
+/** Seconds the tree takes to fall; seconds it lies before she shoulders the timber. */
+const FALL = 1.4, LIE = 2.2;
+/** Seconds of play a felled tree takes to grow back (the rules': six minutes), the stump bare for the first. */
+const REGROW = 360, BARE = 60;
+
 interface State {
   stage: LifeStage;
   seed: number;
@@ -62,6 +84,8 @@ interface State {
   paths: Paths;
   hands: Hand[];
   logs: number;
+  /** Trees the woodcutter felled: falling, lying, a stump, a sapling growing back. */
+  falls: Map<CellKey, Fall>;
   pool: MeshPool;
   again: number;
   /** Trees felled and timbers carried (tests). */
@@ -133,13 +157,19 @@ function felled(st: State, at: CellKey | null, n: number): void {
   }
   if (!h) return;
   h.since = 0;
+  // The tree comes down, away from her (a woodcutter-felled tree is drawn here; the hand's are the jobs').
+  const tree = at !== null && st.shape ? treeAt(st.shape, at) : null;
+  if (tree && !st.falls.has(tree.cell)) {
+    const dx = h?.w.shown ? tree.x - h.w.x : 1, dz = h?.w.shown ? tree.z - h.w.z : 0;
+    const l = Math.hypot(dx, dz) || 1;
+    st.falls.set(tree.cell, { tree, lift: st.stage.liftStructure(tree.id), t: 0, dx: dx / l, dz: dz / l, taken: false });
+  }
   if (h.phase === 'chop' || h.phase === 'out') {
-    h.phase = 'carry';
+    // She waits for it to lie, then shoulders the timber (the tree is taken up as she does).
+    h.phase = 'fell';
     h.t = 0;
     h.w.still = 'stand';
-    h.w.load = 'plank';
-    const pile = pileAt(st, h);
-    walkTo(st, h, { x: pile.x - 0.45, z: pile.z });
+    h.target = tree?.cell ?? h.target;
   }
 }
 
@@ -169,6 +199,21 @@ function stepWoodcutter(st: State, h: Hand, dt: number, stumps: readonly CellKey
       // The tree never came down (the rules chose another moment): home, to try again next round.
       if (h.t > 60) goHome(st, h, null);
       break;
+    case 'fell': {
+      if (h.t < FALL + LIE) break;
+      const f = h.target !== null ? st.falls.get(h.target) : undefined;
+      if (f && !f.taken) {
+        f.taken = true;
+        f.lift?.setVisible(false);
+        fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.5, (t, m) => place(f.tree.x + f.dx * 0.6, f.tree.y + 0.08 + t * 0.15, f.tree.z + f.dz * 0.6, 0, 0.5 + t * 0.6, 0.5 + t * 0.6, 0.5 + t * 0.6, m));
+      }
+      h.phase = 'carry';
+      h.t = 0;
+      h.w.load = 'plank';
+      const pile = pileAt(st, h);
+      walkTo(st, h, { x: pile.x - 0.45, z: pile.z });
+      break;
+    }
     case 'carry':
       if (h.w.arrived) {
         h.phase = 'drop';
@@ -304,12 +349,52 @@ function stepGatherer(st: State, h: Hand): void {
   }
 }
 
+/** The woodcutter's axe: swung on twos while she chops, on her shoulder while she walks out and home. */
+function drawAxe(st: State, h: Hand, seconds: number): void {
+  const w = h.w;
+  if (h.phase !== 'chop' && h.phase !== 'out' && h.phase !== 'back' && h.phase !== 'fell') return;
+  const fx = Math.sin(w.heading), fz = Math.cos(w.heading);
+  let m;
+  if (h.phase === 'chop') {
+    // Up behind the head, then through to the trunk: a stroke about every 0.8 s.
+    const u = (onTwos(seconds, 0.3) % 0.8) / 0.8;
+    const swing = u < 0.6 ? -1.5 + u * 0.5 : -1.2 + ((u - 0.6) / 0.4) * 2.1;
+    m = compose(place(w.x + fx * 0.1, w.y + 0.3, w.z + fz * 0.1, w.heading), rotationX(swing));
+  } else m = compose(place(w.x - fx * 0.02, w.y + 0.36, w.z - fz * 0.02, w.heading), rotationX(-2.3));
+  st.pool.draw('axe', axeMesh, m);
+}
+
+/** The trees she felled: falling away from her, lying, taken up (a stump), a sapling growing back as the rules count it. */
+function drawFalls(st: State, dt: number, stumps: readonly { at: CellKey; back: number }[]): void {
+  const back = new Map(stumps.map((s) => [s.at, s.back] as const));
+  for (const [cell, f] of st.falls) {
+    f.t += dt;
+    const left = back.get(cell);
+    if (f.taken && left === undefined) {
+      // Grown back: the tree as it was.
+      f.lift?.release();
+      st.falls.delete(cell);
+      continue;
+    }
+    const foot: [number, number, number] = [f.tree.x, f.tree.y, f.tree.z];
+    if (!f.taken) f.lift?.setMatrix(tipToward(foot, f.dx, f.dz, easeIn(Math.min(1, f.t / FALL)) * Math.PI * 0.47));
+    else if (left !== undefined && left < REGROW - BARE) {
+      const k = 0.14 + 0.86 * (1 - left / (REGROW - BARE));
+      f.lift?.setVisible(true);
+      f.lift?.setMatrix(compose(translation(foot[0], foot[1], foot[2]), scaling(k), translation(-foot[0], -foot[1], -foot[2])));
+    }
+    if (f.taken) st.pool.draw('stump', () => jobMeshes().stump!, stumpAt(f.tree));
+  }
+}
+
 function attach(st: State, e: TownEmpire | null): void {
   for (const off of st.offs) off();
   st.offs = [];
   for (const h of st.hands) h.w.release();
   st.hands = [];
   st.logs = 0;
+  for (const f of st.falls.values()) f.lift?.release();
+  st.falls.clear();
   st.empire = e;
   if (!e) return;
   for (const a of reads(e).apprentices?.() ?? []) if (a.taught && a.home !== null) teach(st, a.trade, a.home);
@@ -322,23 +407,35 @@ function attach(st: State, e: TownEmpire | null): void {
 const states = new WeakMap<LifeStage, State>();
 
 /** The taught settlers as the town shows them (tests, the pictures). */
-export function apprenticesOn(stage: LifeStage): { hands: readonly { trade: Trade; phase: string; x: number; z: number; shown: boolean }[]; logs: number; felled: number; carried: number; picked: number; sold: number } | null {
+export function apprenticesOn(stage: LifeStage): { hands: readonly { trade: Trade; phase: string; x: number; z: number; shown: boolean }[]; falls: number; logs: number; felled: number; carried: number; picked: number; sold: number } | null {
   const st = states.get(stage);
   if (!st) return null;
-  return { hands: st.hands.map((h) => ({ trade: h.trade, phase: h.phase, x: h.w.x, z: h.w.z, shown: h.w.shown })), logs: st.logs, felled: st.felled, carried: st.carried, picked: st.picked, sold: st.sold };
+  return { hands: st.hands.map((h) => ({ trade: h.trade, phase: h.phase, x: h.w.x, z: h.w.z, shown: h.w.shown })), falls: st.falls.size, logs: st.logs, felled: st.felled, carried: st.carried, picked: st.picked, sold: st.sold };
 }
 
 export default defineSystem<State>({
   id: 'lights.work.apprentices',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, seed: ctx.seed, empire: null, offs: [], shape: null, paths: pathsOf(ctx.stage), hands: [], logs: 0, pool: new MeshPool(ctx.stage), again: 0, felled: 0, carried: 0, picked: 0, sold: 0 };
+    const st: State = { stage: ctx.stage, seed: ctx.seed, empire: null, offs: [], shape: null, paths: pathsOf(ctx.stage), hands: [], logs: 0, falls: new Map(), pool: new MeshPool(ctx.stage), again: 0, felled: 0, carried: 0, picked: 0, sold: 0 };
     states.set(ctx.stage, st);
     return st;
   },
   sync(st, next: { shape: ShapePlan; dressing: DressingPlan | null }) {
     st.shape = next.shape;
     syncPaths(st.stage, next.shape, next.dressing);
+    // A rebuilt town bakes its trees afresh: each felled one is lifted again (or let go if it is gone).
+    for (const [cell, f] of st.falls) {
+      f.lift?.release();
+      const tree = treeAt(next.shape, cell);
+      if (!tree) {
+        st.falls.delete(cell);
+        continue;
+      }
+      f.tree = tree;
+      f.lift = st.stage.liftStructure(tree.id);
+      if (f.taken) f.lift?.setVisible(false);
+    }
   },
   update(st, dt, _signals, ctx) {
     if (workSwitch.off) return;
@@ -352,7 +449,8 @@ export default defineSystem<State>({
       return;
     }
     st.again -= dt;
-    const stumps = (reads(empire).stumps?.() ?? []).map((s) => s.at);
+    const felled = reads(empire).stumps?.() ?? [];
+    const stumps = felled.map((s) => s.at);
     for (const h of st.hands) {
       h.t += dt;
       if (h.trade === 'woodcutter') stepWoodcutter(st, h, dt, stumps);
@@ -362,6 +460,9 @@ export default defineSystem<State>({
     }
     if (st.again <= 0) st.again = 2;
     st.pool.begin();
+    drawFalls(st, dt, felled);
+    const wc = st.hands.find((h) => h.trade === 'woodcutter');
+    if (wc?.w.shown) drawAxe(st, wc, _signals.time.seconds);
     if (st.logs > 0) {
       const p = pileAt(st, st.hands.find((h) => h.trade === 'woodcutter') ?? null);
       st.pool.draw(`logs:${st.logs}`, () => logPileMesh(st.logs), place(p.x, p.y, p.z, 0.4, 1, 1, 1, M));

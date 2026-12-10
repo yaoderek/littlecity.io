@@ -180,3 +180,20 @@ export function logPileMesh(n: number): MeshData {
   });
 }
 
+
+/**
+ * The woodcutter's axe, the size of the town's people (a person is about 0.5 tall): its hands at the
+ * origin, the hickory haft up +Y, the iron head at its top facing +Z.
+ */
+export function axeMesh(): MeshData {
+  return cached('wood-axe', () => {
+    const b = new MeshBuilder({ ink: 'lights-axe' });
+    b.setInk('haft').setColor(RAMPS.wood[5]!).setPattern(PATTERN.none);
+    b.box([-0.008, -0.02, -0.008], [0.008, 0.2, 0.008]);
+    b.setInk('head').setColor('#8f939e').setPattern(PATTERN.none);
+    b.box([-0.007, 0.16, -0.012], [0.007, 0.205, 0.05]);
+    b.setInk('edge').setColor('#d9dce3');
+    b.box([-0.006, 0.152, 0.044], [0.006, 0.212, 0.056]);
+    return b.build();
+  });
+}
