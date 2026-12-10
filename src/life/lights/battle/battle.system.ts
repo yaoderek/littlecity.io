@@ -539,7 +539,7 @@ function drawFort(st: State, show: BattleShow, dt: number): void {
     releaseFort(st);
     // The stakes: one drawing of the whole palisade, made once.
     const b = new MeshBuilder({ ink: 'battle-palisade' });
-    f.palisade.forEach((p, i) => b.add(stakeMesh(i), place(p.x, show.groundY(p.x, p.z) - 0.05, p.z, i * 1.3, 1, 1, 1, new Array<number>(16))));
+    f.palisade.forEach((p, i) => b.add(stakeMesh((i * 7) % 4), place(p.x, show.groundY(p.x, p.z) - 0.05, p.z, i * 1.3, 1, 1, 1, new Array<number>(16))));
     const stakes = st.stage.spawnMesh(b.build(), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     d = st.fort = { key, stakes, gate: [0, 1].map(() => st.stage.spawnMesh(mesh('gate', gateLeafMesh), HIDDEN)), beacon: null, lamp: null, lit: !show.lit, open: 0 };
   }
@@ -552,7 +552,7 @@ function drawFort(st: State, show: BattleShow, dt: number): void {
   // Across the gateway: the leaves hinge at either post and swing inward.
   const ax = Math.cos(out), az = -Math.sin(out);
   [-1, 1].forEach((s, i) => {
-    const hx = g.x + ax * s * 1.15, hz = g.z + az * s * 1.15;
+    const hx = g.x + ax * s * 0.78, hz = g.z + az * s * 0.78;
     const leafYaw = Math.atan2(-ax * s, -az * s) - Math.PI / 2 + s * d!.open * 1.6;
     d!.gate[i]!.setMatrix(place(hx, gy, hz, leafYaw, 1, 1, 1, st.m));
     d!.gate[i]!.setVisible(true);

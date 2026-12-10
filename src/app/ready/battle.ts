@@ -85,7 +85,9 @@ export function fleetReady(st: Stage): { ships: number[]; fort: ReturnType<typeo
 
 /** Makes a fights' scene on the Stage; answers the camera and what moves the ships' clock with the save's. */
 export function battleScene(id: BattleSceneId, st: Stage, state: Record<string, unknown>): { look: Ready['look']; clock: (snapshot: Record<string, unknown>, now: number, clock: number) => void } {
-  const { fort } = fleetReady(st);
+  const { fort, ships } = fleetReady(st);
+  // WRITTEN: where the shell last saw them lie (`state.ships.lying`, as the route scene does): at the quay, the pier.
+  state.ships = { lying: Object.fromEntries(ships.map((id) => [id, 'quay'])) };
   // WRITTEN: the ships' `startedAt` is the rules' clock (ms); the save's clock becomes the page's.
   const clock = (snapshot: Record<string, unknown>, now: number, at: number): void => {
     for (const s of (snapshot.ships as { startedAt: number }[] | undefined) ?? []) s.startedAt += now - at;

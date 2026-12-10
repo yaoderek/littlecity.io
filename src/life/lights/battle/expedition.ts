@@ -95,6 +95,21 @@ export class Expedition {
         const at = host.lying(id) ?? { x: g.x + i * 2.5, z: g.z + i * 2.5, heading: headingOf(fort.anchorage.x - g.x, fort.anchorage.z - g.z) };
         return { id, kind: s.kind, x: at.x, z: at.z, heading: at.heading, squads: s.aboard?.length ?? 0 };
       })
+      .map((o, i, all) => {
+        // Two lying in the same place (a drawing not yet settled): the later eased off a ship's length, on open water.
+        if (!o) return o;
+        for (let k = 0; k < i; k++) {
+          const p = all[k];
+          if (!p || Math.hypot(p.x - o.x, p.z - o.z) > 2) continue;
+          for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [4, 4], [-4, -4]] as const) {
+            if (host.solid(o.x + dx, o.z + dz)) continue;
+            o.x += dx;
+            o.z += dz;
+            break;
+          }
+        }
+        return o;
+      })
       .filter((x): x is NonNullable<typeof x> => x !== null);
     this.sea = new SeaFight({ solid: host.solid, seed, ours });
     this.sea.home = fort.harbour;
@@ -109,7 +124,7 @@ export class Expedition {
       const n = rules.nations().find((x) => x.id === nation)?.strength ?? 4;
       this.sight(n);
     } else if (resume === 'landing') {
-      this.place({ at: fort.anchorage, heading: { x: fort.anchorage.x - fort.beach.x, z: fort.anchorage.z - fort.beach.z }, left: [] });
+      this.anchor();
       this.toLanding();
     } else this.events.push({ type: 'sailed', seconds: this.voyage });
   }
@@ -140,6 +155,25 @@ export class Expedition {
     }
     for (let k = 20; k >= 0; k--) this.sea.trail.push({ x: p.at.x - (dx / l) * k, z: p.at.z - (dz / l) * k });
     if (p.left.length) this.sea.course = p.left;
+  }
+
+  /** The fleet at anchor off the beach: the flagship at the anchorage, the rest abreast of her along the coast. */
+  private anchor(): void {
+    const a = this.fort.anchorage, b = this.fort.beach;
+    const ox = a.x - b.x, oz = a.z - b.z, l = Math.hypot(ox, oz) || 1;
+    const sx = -oz / l, sz = ox / l;
+    const h = headingOf(sx, sz);
+    let i = 0;
+    for (const s of this.sea.hulls) {
+      if (s.side !== 'ours' || s.state !== 'fighting') continue;
+      const k = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 5.5;
+      let x = a.x + sx * k, z = a.z + sz * k;
+      for (let n = 0; n < 8 && this.host.solid(x, z); n++) [x, z] = [x + (ox / l) * 1.5, z + (oz / l) * 1.5];
+      Object.assign(s.boat, { x, z, heading: h, speed: 0 });
+      i++;
+    }
+    this.sea.trail = [{ x: a.x, z: a.z }];
+    this.sea.course = [];
   }
 
   /** Their ships come out. */
@@ -210,7 +244,7 @@ export class Expedition {
         if (f && Math.hypot(f.boat.x - this.fort.anchorage.x, f.boat.z - this.fort.anchorage.z) < 3.5) this.toLanding();
         else if (this.t > 90) {
           // (Never stuck: she is put at the anchorage after a minute and a half.)
-          this.place({ at: this.fort.anchorage, heading: { x: this.fort.anchorage.x - this.fort.beach.x, z: this.fort.anchorage.z - this.fort.beach.z }, left: [] });
+          this.anchor();
           this.toLanding();
         }
         break;

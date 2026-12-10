@@ -29,7 +29,7 @@ export interface FortSite {
   beach: { x: number; z: number };
   anchorage: { x: number; z: number };
   harbour: { x: number; z: number };
-  /** The palisade's stakes (columns, every ~0.6), the gap at the gate left out. */
+  /** The palisade's stakes (columns, close set), the gap at the gate left out. */
   palisade: { x: number; z: number }[];
   /** Where its defenders stand on the palisade, facing out (heading, degrees). */
   posts: { x: number; z: number; heading: number }[];
@@ -108,12 +108,12 @@ function siteAt(x: number, z: number, nx: number, nz: number, H: (x: number, z: 
   const palisade: FortSite['palisade'] = [];
   const posts: FortSite['posts'] = [];
   const out = Math.atan2(nz, nx);
-  const n = Math.round((Math.PI * 2 * RING) / 0.6);
+  const n = Math.round((Math.PI * 2 * RING) / 0.17);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     // The gate's gap: a little over a column either side of the way out.
     const off = Math.atan2(Math.sin(a - out), Math.cos(a - out));
-    if (Math.abs(off) * RING < 0.75) continue;
+    if (Math.abs(off) * RING < 0.8) continue;
     const px = beacon.x + Math.cos(a) * RING, pz = beacon.z + Math.sin(a) * RING;
     if (H(px, pz) <= 0) continue;
     palisade.push({ x: px, z: pz });

@@ -147,26 +147,26 @@ export function bannerMesh(colour: string): MeshData {
   });
 }
 
-/** One pointed stake of a palisade, 1.3 tall, its foot at the origin (a few looks: lean and height vary). */
+/** One pointed stake of a palisade, about twice a person's height, its foot at the origin (a few looks: height varies). */
 export function stakeMesh(look: number): MeshData {
   return cached(`battle-stake:${look % 4}`, () => {
     const b = new MeshBuilder({ ink: `battle-stake-${look % 4}` });
-    const h = 1.15 + (look % 4) * 0.06;
+    const h = 0.62 + (look % 4) * 0.04;
     b.setColor(['#9a6f48', '#8a6240', '#a77b52', '#7e5a3b'][look % 4]!).setPattern(PATTERN.bark).setInk('stake');
-    b.lathe([[0.13, 0], [0.13, h], [0, h + 0.22]], { segments: 7 });
+    b.lathe([[0.06, 0], [0.06, h], [0, h + 0.1]], { segments: 6 });
     return b.build();
   });
 }
 
-/** One leaf of the gate, 1.2 wide and 1.3 tall: planks and two ledges; its hinge at the origin, the leaf along +X. */
+/** One leaf of the gate, 0.75 wide and as tall as the stakes: planks and two ledges; its hinge at the origin, the leaf along +X. */
 export function gateLeafMesh(): MeshData {
   return cached('battle-gate-leaf', () => {
     const b = new MeshBuilder({ ink: 'battle-gate-leaf' });
     b.setColor('#8a6240').setPattern(PATTERN.planks).setInk('planks');
-    b.box([0, 0, -0.06], [1.15, 1.3, 0.06]);
+    b.box([0, 0, -0.035], [0.75, 0.66, 0.035]);
     b.setColor('#5e4430').setInk('ledges');
-    b.box([0.05, 0.25, 0.06], [1.1, 0.38, 0.1]);
-    b.box([0.05, 0.92, 0.06], [1.1, 1.05, 0.1]);
+    b.box([0.03, 0.12, 0.035], [0.72, 0.19, 0.06]);
+    b.box([0.03, 0.46, 0.035], [0.72, 0.53, 0.06]);
     return b.build();
   });
 }
