@@ -319,3 +319,12 @@ its number below 20 people (5); *Proposal 8, Pencil on the ground* last, if ther
 
 Not in this round: Sacks at the door (Stage 4), The tide gives back, The morning boat (Stage 4's discovery
 round), Who's aboard (b) and (c), and the two mini-games redone (Timber!, The net): waiting on Derek.
+
+**Round A, added 2026-12-09 from Derek's play:**
+- *Coins.* Every coin is 0.71× its Stage 1 size. Steady income raises no coin (the count ticks); coins only for
+  one-time pay. `earned` carries `why`. Proposal 14 and market-day double coins are cancelled.
+- *The sky is never scripted.* Time of day, seasons and weather run by themselves from the first frame in
+  every chapter (the base game's signals). A new game opens 30 s before dusk, clear, late in summer. The
+  shell feeds the rules `sky(part, progress)`; the first night is the sky's first night (105 s); chapter 1
+  ends when a house stands and the first dawn has come, in either order. Owners: Shore (shell, landing),
+  Rules.
