@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { createEmpire } from '../lights-api';
 import { play, town } from './testing';
+import { cpuMs, medianCost } from '../../../tests/helpers/cost';
 
 describe('budgets', () => {
   // About 2,000 blocks: 49 houses of 45 blocks on a grid of streets, a stall at each corner, trees between.
@@ -23,15 +24,9 @@ describe('budgets', () => {
     e.see(empty.world, empty.shape, empty.dressing, null);
     e.see(big.world, big.shape, big.dressing, null); // the first look pays the almanac's recipes once
     for (let i = 0; i < 3; i++) e.see(big.world, big.shape, big.dressing, null); // warm
-    // The median of single runs: the Mac is shared, and one run stalled by another's work is not the rules' cost.
-    const times: number[] = [];
-    for (let i = 0; i < 15; i++) {
-      const t0 = performance.now();
-      e.see(big.world, big.shape, big.dressing, null);
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[7]!).toBeLessThan(3);
+    // The median of single runs, in this thread's CPU time (tests/helpers/cost.ts): the Mac is shared, and a run
+    // waiting out another job's turn is not the rules' cost (wall time read 3.9 ms under load for 0.7 of work).
+    expect(medianCost(() => e.see(big.world, big.shape, big.dressing, null))).toBeLessThan(3);
   });
 
   test('tick() takes under 0.05 ms', () => {
@@ -42,9 +37,9 @@ describe('budgets', () => {
     const at = play(e, 3000); // settled: people in, producers staffed
     expect(e.producers().filter((p) => p.staffed).length).toBeGreaterThan(10);
     const n = 5000;
-    const t0 = performance.now();
-    for (let i = 1; i <= n; i++) e.tick(at.now + i * 16, at.play + i * 0.016);
-    const ms = (performance.now() - t0) / n;
+    const ms = cpuMs(() => {
+      for (let i = 1; i <= n; i++) e.tick(at.now + i * 16, at.play + i * 0.016);
+    }) / n;
     expect(ms).toBeLessThan(0.05);
   });
 });
