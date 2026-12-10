@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window */
+/* global process, console, window, requestAnimationFrame */
 // One short look at chapter 3 at sea (src/life/lights/sea), in the real app at 1440×900:
 // `?empire=new&seed=N&chapter=3` (a throwaway at chapter 3 with blocks and gold enough). It repairs the boat
 // from its bubble, takes the helm from the wheel bubble, sails a little by hand (W, A/D, Space for the
