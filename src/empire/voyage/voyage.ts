@@ -535,7 +535,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     offersRelight() {
       const f = reachedNow();
-      return !!f && f.kind === 'beacon' && rules.boat.repaired && !helm && !relighting && !rules.finds().relit.includes(f.id) && field.seen(f.x, f.z);
+      return !!f && f.kind === 'beacon' && rules.boat.repaired && !relighting && !launching && !rules.finds().relit.includes(f.id) && field.seen(f.x, f.z);
     },
     relight() {
       const f = reachedNow();

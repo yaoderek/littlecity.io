@@ -85,10 +85,7 @@
   "The sea is too rough out here: she turns back": "Aquí el mar está demasiado bravo: el barco da la vuelta",
   "You have the helm": "Tienes el timón",
   "Land ahead: steer away": "Tierra delante: vira",
-  "The dead beacon: leave the helm here to relight it": "La almenara apagada: deja el timón aquí para volver a encenderla",
   "She sails there by herself: steer to take her yourself": "Navega allí sola: gira el timón para llevarla tú",
-  "The stick: up forward, down back, sideways to steer.": "La palanca: arriba avanza, abajo retrocede, a los lados gira.",
-  "W and S: forward and back. A and D: steer.": "W y S: adelante y atrás. A y D: girar.",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "La niebla es demasiado espesa para construir aquí: construye antes más cerca, cada casa ilumina la tierra a su alrededor.",
   "This is their town.": "Este es su pueblo.",
   "Get a roof up and a fire lit before dark": "Levanta un tejado y enciende un fuego antes de que oscurezca",
@@ -1069,5 +1066,10 @@
   "River town": "Pueblo de río",
   "Farming village": "Aldea de granjas",
   "Hill town": "Pueblo de colina",
-  "Garden town": "Pueblo de jardines"
+  "Garden town": "Pueblo de jardines",
+  "W and S: forward and back. A and D: steer. Drag to look round.": "W y S: adelante y atrás. A y D: girar. Arrastra para mirar alrededor.",
+  "The stick: up forward, down back, sideways to steer. Drag to look round.": "La palanca: arriba avanza, abajo retrocede, a los lados gira. Arrastra para mirar alrededor.",
+  "Within reach: click it, or press E": "Al alcance: haz clic o pulsa E",
+  "Within reach: tap it": "Al alcance: tócalo",
+  "Let her lie still to relight the beacon": "Deja el barco quieto para volver a encender la almenara"
 }

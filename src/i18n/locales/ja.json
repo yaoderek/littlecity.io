@@ -84,10 +84,7 @@
   "The sea is too rough out here: she turns back": "ここは波が荒すぎる。船は引き返す",
   "You have the helm": "舵はあなたのもの",
   "Land ahead: steer away": "前に陸がある。舵を切って",
-  "The dead beacon: leave the helm here to relight it": "消えたのろし。ここで舵を離すと、もう一度ともせる",
   "She sails there by herself: steer to take her yourself": "船はひとりでそこへ向かう。舵を切れば自分で操れる",
-  "The stick: up forward, down back, sideways to steer.": "スティック：上で前進、下で後退、左右で舵。",
-  "W and S: forward and back. A and D: steer.": "WとS：前進と後退。AとD：舵。",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "霧が濃すぎて、ここには建てられません。まず近くに建てましょう。家はどれも周りの土地を照らします。",
   "This is their town.": "ここは彼らの町です。",
   "Get a roof up and a fire lit before dark": "暗くなる前に屋根を上げ、火をおこそう",
@@ -1050,5 +1047,10 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町"
+  "Garden town": "庭の町",
+  "W and S: forward and back. A and D: steer. Drag to look round.": "WとS：前進と後退。AとD：舵。ドラッグで見回す。",
+  "The stick: up forward, down back, sideways to steer. Drag to look round.": "スティック：上で前進、下で後退、左右で舵。ドラッグで見回す。",
+  "Within reach: click it, or press E": "手の届くところ：クリックするか、Eを押して",
+  "Within reach: tap it": "手の届くところ：タップして",
+  "Let her lie still to relight the beacon": "船を止めると、のろしをともし直せる"
 }

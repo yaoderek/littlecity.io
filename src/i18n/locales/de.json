@@ -85,10 +85,7 @@
   "The sea is too rough out here: she turns back": "Die See ist hier zu rau: das Boot kehrt um",
   "You have the helm": "Du hast das Steuer",
   "Land ahead: steer away": "Land voraus: dreh ab",
-  "The dead beacon: leave the helm here to relight it": "Das erloschene Leuchtfeuer: verlass hier das Steuer, um es neu zu entzünden",
   "She sails there by herself: steer to take her yourself": "Es segelt von selbst hin: steuere, um es selbst zu führen",
-  "The stick: up forward, down back, sideways to steer.": "Der Stick: nach oben vorwärts, nach unten zurück, zur Seite steuern.",
-  "W and S: forward and back. A and D: steer.": "W und S: vor und zurück. A und D: steuern.",
   "The mist is too thick to build here: build nearer first, every house lights the land around it.": "Der Nebel ist zu dicht, um hier zu bauen: Bau erst näher heran, jedes Haus erhellt das Land um sich.",
   "This is their town.": "Das ist ihre Stadt.",
   "Get a roof up and a fire lit before dark": "Bring vor Einbruch der Dunkelheit ein Dach hoch und ein Feuer in Gang",
@@ -1069,5 +1066,10 @@
   "River town": "Flussstadt",
   "Farming village": "Bauerndorf",
   "Hill town": "Bergstadt",
-  "Garden town": "Gartenstadt"
+  "Garden town": "Gartenstadt",
+  "W and S: forward and back. A and D: steer. Drag to look round.": "W und S: vor und zurück. A und D: steuern. Ziehen, um dich umzusehen.",
+  "The stick: up forward, down back, sideways to steer. Drag to look round.": "Der Stick: nach oben vorwärts, nach unten zurück, zur Seite steuern. Ziehen, um dich umzusehen.",
+  "Within reach: click it, or press E": "In Reichweite: klicken oder E drücken",
+  "Within reach: tap it": "In Reichweite: antippen",
+  "Let her lie still to relight the beacon": "Lass das Boot still liegen, um das Leuchtfeuer neu zu entzünden"
 }

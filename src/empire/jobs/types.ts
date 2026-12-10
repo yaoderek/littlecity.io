@@ -44,6 +44,11 @@ export interface JobInput {
   moveY: number;
   /** Voyage (Stage 2, marked): Space went down this frame (a key, not a click or a tap: the helm's eyes). */
   space?: boolean;
+  /** Voyage (Stage 2, marked): E or Enter went down this frame (do the nearest thing in reach). */
+  act?: boolean;
+  /** Voyage (Stage 2, marked), a job with `freePointer`: a click or tap this frame (CSS pixels on the canvas), and the wheel's turn. */
+  click?: { x: number; y: number } | null;
+  wheel?: number;
 }
 
 export interface JobContext {
@@ -61,6 +66,8 @@ export interface JobContext {
 /** One job. Registered with the frame; started from a hand button over a person or a thing that offers it. */
 export interface Job<Target = unknown> {
   id: JobId;
+  /** Voyage (Stage 2, marked): the cursor stays free (no pointer lock): drags look, clicks act (the helm). */
+  readonly freePointer?: boolean;
   /** Called once: where the job happens. False: it cannot start there now. */
   start(ctx: JobContext, target: Target): boolean;
   /** Once a frame, with the clamped step in seconds. */
