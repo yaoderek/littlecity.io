@@ -27,3 +27,23 @@ What is different from the first Empire build:
   gold card).
 - Keep a running note at the top of `docs/lights/requests/<you>.md` (done,
   next, numbers) so another owner can pick up in minutes.
+
+## Prepared scenes
+
+Derek tries every mechanic by playing, and he will not play ten minutes to reach it. **Your work is not done
+until a prepared scene shows it**: `?empire=new&ready=<scene>` opens a throwaway empire already set up, in
+daylight unless the scene says otherwise, the camera on the thing to look at, and it plays on normally from
+there. `?empire=scenes` lists them as links (dev only, never linked from the game). `&seed=N` (default 7),
+`&at=day|dusk|night|dawn`, `&season=` and `&weather=` work with every scene.
+
+To add one (`src/app/lights-ready.ts`, `docs/lights/requests/ready.md`):
+
+1. Add an entry to `SCENES`: its id, name, and one line on what is seen in the first ten seconds.
+2. Make it in `readyScene` from the nearest existing scene (`night`, `town`, `chapter3`), the honest way: real
+   edits through the `Stage`'s builder (pieces of `TOWN`, or your own), the rules' real calls (`see` through
+   `st.look()`, `st.tick()` with the sky, `buySpecial`, `feedFire`, `gather`, `jobPaid`, `found`…). Write a
+   snapshot field directly only when no call can make it, and say so in a `WRITTEN` comment and in `ready.md`.
+3. Add a test in `src/app/lights-ready.test.ts` that opens it as the shell does (`open()`: `runLights` over
+   the boot) and asserts what its line promises. When rules change and a scene test fails, mend the scene.
+4. One look in the browser (`.context/ready/look.mjs <scene>` through `tools/turn.sh gpu`): the thing to
+   look at in the middle of the picture, no console errors.

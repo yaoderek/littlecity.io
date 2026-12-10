@@ -52,20 +52,20 @@ describe('prepared scenes', () => {
     expect(say[0]).toContain('scenes');
   });
 
-  test('night: chapter 1, one house, late dusk with five spars on the sand; the night falls within 20 s', () => {
+  test('night: chapter 1, one house, the first night just fallen, five spars on the sand to throw on', () => {
     const boot = scene('night');
     const sky = skyNow((boot.state.sky as { phase: number }).phase);
-    expect(sky.part).toBe('dusk');
-    expect(sky.progress).toBeGreaterThan(0.5);
+    expect(sky.part).toBe('night');
+    expect(sky.progress).toBeLessThan(0.05);
     const { e, frames } = open(boot);
     expect(e.chapter).toBe(1);
     expect(e.homes).toBeGreaterThanOrEqual(1);
     expect(e.people).toBeGreaterThanOrEqual(1);
     expect(e.spars).toBe(5);
-    expect(e.night).toBe(0);
-    frames(20);
     expect(e.night).toBeGreaterThan(0);
-    expect(e.feedSpar()).not.toBeNull();
+    expect(e.glow).toBe(1);
+    frames(10);
+    expect(e.feedSpar()).toBe('barrel');
   });
 
   test('town: all of Round A in one place', () => {
@@ -162,6 +162,14 @@ describe('prepared scenes', () => {
     // The first look and tick paid it: the gold is far over what was left.
     expect(left).toBe(400);
     expect(e.gold).toBeGreaterThan(left + 500);
+  });
+
+  test('another seed: the plan turns to fit its landing and the town still opens in chapter 2', () => {
+    const r = readyScene('town', 3, NOW);
+    const { e } = open(r.boot);
+    expect(e.chapter).toBe(2);
+    expect(e.people).toBeGreaterThanOrEqual(12);
+    expect(e.producers().some((p) => p.kind === 'stall' && p.staffed)).toBe(true);
   });
 
   test('&at= sets the sky of any scene', () => {
