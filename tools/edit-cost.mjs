@@ -1,12 +1,16 @@
 #!/usr/bin/env node
-// node tools/edit-cost.mjs [scene,scene] [--edits 12] [--check] [--cpu-prof]
+// node tools/edit-cost.mjs [scene,scene] [--edits 12] [--check] [--prof <dir>]
 //
 // What a house placed by the landing costs in Node in the prepared Empire scenes (default `town,chains`), part
 // by part: the resolve, the shell's look after the edit (lights, field, the rules' see), the dressing, the
 // rules' look at it, the mist field (tools/edit-cost.main.ts). With --check, fails (exit 1) when a part's
 // median is over its budget (docs/lights/requests/perf.md: the edit and its frame at or under 20 ms in the page,
-// of which these parts may take what BUDGET says, with a margin for a busy machine).
+// of which these parts may take what BUDGET says, with a margin for a busy machine). With --prof, a CPU profile
+// of the measured edits only (not the scene's making) is written to <dir>/<scene>.cpuprofile.
 
+import fs from 'node:fs';
+import inspector from 'node:inspector';
+import path from 'node:path';
 import { loadModule, parseArgs } from './lib/vite.mjs';
 
 /** ms, medians, per part and for all of them (Perf owner, 2026-12-10). */
@@ -17,7 +21,29 @@ const scenes = (positional[0] ?? 'town,chains').split(',');
 const { mod, close } = await loadModule('/tools/edit-cost.main.ts');
 let code = 0;
 try {
-  const out = mod.main(scenes, Number(flags.edits ?? 12), (l) => console.log(l));
+  let hooks = {};
+  if (flags.prof) {
+    const session = new inspector.Session();
+    session.connect();
+    // (The in-process inspector answers at once, on this thread: each call is done before the next edit.)
+    const post = (m, p, then) => session.post(m, p ?? {}, (e, r) => {
+      if (e) throw e;
+      then?.(r);
+    });
+    hooks = {
+      start: () => {
+        post('Profiler.enable');
+        post('Profiler.setSamplingInterval', { interval: 200 });
+        post('Profiler.start');
+      },
+      stop: (scene) =>
+        post('Profiler.stop', {}, ({ profile }) => {
+          fs.mkdirSync(String(flags.prof), { recursive: true });
+          fs.writeFileSync(path.join(String(flags.prof), `${scene}.cpuprofile`), JSON.stringify(profile));
+        }),
+    };
+  }
+  const out = mod.main(scenes, Number(flags.edits ?? 12), (l) => console.log(l), hooks);
   if (flags.check) {
     for (const r of out) {
       for (const [part, budget] of Object.entries(BUDGET)) {

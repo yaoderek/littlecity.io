@@ -154,6 +154,13 @@ export const berths = joinable(
 
 function berthsOf(f: Facts): Berth[] {
   const quay = quayColumns(f);
+  const quayRows = new Uint8Array(SIZE_Z), quayCols = new Uint8Array(SIZE_X);
+  for (let i = 0; i < quay.length; i++) {
+    if (!quay[i]) continue;
+    quayRows[(i / SIZE_X) | 0] = 1;
+    quayCols[i % SIZE_X] = 1;
+  }
+  if (!quayRows.includes(1)) return [];
   const ports = portFaces(f);
   const blocked = obstacleColumns(f.terrain, f.kinds);
   const W = Math.max(1, Math.round(SHIPS.berthWater));
@@ -170,6 +177,8 @@ function berthsOf(f: Facts): Berth[] {
     const lines = along === 1 ? SIZE_Z : SIZE_X;
     const span = along === 1 ? SIZE_X : SIZE_Z;
     for (let l = 0; l < lines; l++) {
+      // (A line with no quay in it has no berth: on a 256 world nearly all of them.)
+      if (!(along === 1 ? quayRows : quayCols)[l]) continue;
       const at = (p: number): [number, number] => (along === 1 ? [p, l] : [l, p]);
       let p = 0;
       while (p < span) {

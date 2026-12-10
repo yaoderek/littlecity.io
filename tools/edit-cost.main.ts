@@ -34,7 +34,13 @@ export interface SceneCost {
 
 const NOW = 1_800_000_000_000;
 
-export function measure(scene: string, edits = 12, warm = 3): SceneCost {
+/** Called once the warm-up edits are done, and after the last edit (a profiler, tools/edit-cost.mjs --prof). */
+export interface Hooks {
+  start?(scene: string): void;
+  stop?(scene: string): void;
+}
+
+export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}): SceneCost {
   const boot = readyBoot(new URLSearchParams(`empire=new&ready=${scene}`), NOW, []);
   let clock = NOW + 300;
   const game = createGame({ world: boot.world, terrain: boot.terrain }, { show: () => {} });
@@ -83,6 +89,7 @@ export function measure(scene: string, edits = 12, warm = 3): SceneCost {
   for (let i = 0; i < edits + warm; i++) {
     const e = next();
     if (!e) break;
+    if (i === warm) hooks.start?.(scene);
     const t0 = performance.now();
     const ok = game.edit(e).ok;
     const t1 = performance.now();
@@ -112,6 +119,7 @@ export function measure(scene: string, edits = 12, warm = 3): SceneCost {
     ms.mist.push(t5 - t4);
     total.push(t5 - t0);
   }
+  hooks.stop?.(scene);
   run.dispose();
   setBuildGate(null);
   setMapSize(48);
@@ -120,10 +128,10 @@ export function measure(scene: string, edits = 12, warm = 3): SceneCost {
 
 export const median = (xs: readonly number[]): number => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : NaN);
 
-export function main(scenes: readonly string[], edits: number, log: (line: string) => void): SceneCost[] {
+export function main(scenes: readonly string[], edits: number, log: (line: string) => void, hooks: Hooks = {}): SceneCost[] {
   const out: SceneCost[] = [];
   for (const s of scenes) {
-    const r = measure(s, edits);
+    const r = measure(s, edits, 3, hooks);
     out.push(r);
     log(`${s} (${r.edits} houses by the landing): median / worst ms`);
     for (const p of PARTS) log(`  ${p.padEnd(8)} ${median(r.ms[p]).toFixed(2).padStart(7)} / ${Math.max(...r.ms[p]).toFixed(2)}`);
