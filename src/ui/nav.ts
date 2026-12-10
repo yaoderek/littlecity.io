@@ -347,7 +347,8 @@ export function createNav(host: NavHost): Nav {
       if (to) glideTo(to);
     },
     home() {
-      const to = islandView(HOME);
+      // (The one world has no regions: home is the opening view over the first landmass.)
+      const to = host.session() ? islandView(HOME) : (host.homeCamera() ?? null);
       if (to) glideTo(to);
     },
     map() {

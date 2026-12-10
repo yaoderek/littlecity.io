@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-/* global setTimeout */
+/* global setTimeout, performance, requestAnimationFrame */
 // One short look at the one world (the Look owner's pictures): opens an address, holds the time of day and
 // the weather, and takes a picture at each named pose. Through tools/turn.sh gpu only.
 //
 //   tools/turn.sh gpu node tools/look.mjs [--q "size=256&seed=5&towns=4"] [--label x] [--times day,dusk,night]
-//                                         [--weather clear] [--ratio 1] [--fly] [--js "<code run in the page first>"]
+//                                         [--weather clear] [--ratio 1] [--fly] [--frames] [--poses town,world]
+//                                         [--js "<code run in the page first>"]
+// --frames also prints the frame times at each pose (camera still, two seconds).
 //
 // Pictures go to .context/look/<label>/<pose>-<time>.png.
 import fs from 'node:fs';
@@ -51,6 +53,26 @@ try {
       await page.evaluate((p) => window.__lc.view.setCamera(p), { ...poses[name], target: home });
       await wait(1800);
       await page.screenshot({ path: path.join(OUT, `${name}-${time}.png`) });
+      if (flags.frames) {
+        // Frame times: the gaps between frames over two seconds, the camera still.
+        const gaps = await page.evaluate(
+          () =>
+            new Promise((r) => {
+              const out = [];
+              let last = performance.now();
+              const end = last + 2000;
+              const step = (t) => {
+                out.push(t - last);
+                last = t;
+                if (t < end) requestAnimationFrame(step);
+                else r(out.slice(1));
+              };
+              requestAnimationFrame(step);
+            }),
+        );
+        gaps.sort((a, b) => a - b);
+        console.log(`${name} ${time}: median ${gaps[gaps.length >> 1].toFixed(1)} ms, 95th ${gaps[Math.floor(gaps.length * 0.95)].toFixed(1)} ms, longest ${gaps.at(-1).toFixed(1)} ms (${(1000 / gaps[gaps.length >> 1]).toFixed(0)} fps)`);
+      }
     }
   }
   if (flags.fly) {
