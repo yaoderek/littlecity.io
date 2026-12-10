@@ -27,11 +27,12 @@ export interface Summon {
   /** Came on its own (the switch), not from the tool. */
   auto?: boolean;
   /**
-   * Empire only (src/life/lights/raid): the most raiders this party brings, a change to the planned site
-   * (its way in out of the mist), and the raid once it is made (its gold, its warning). Free build never
-   * passes them.
+   * Empire only (src/life/lights/raid): the most raiders this party brings, a shore any of the town can be
+   * walked to from (site.ts PlanOptions.reachable), a change to the planned site (its way in out of the mist),
+   * and the raid once it is made (its gold, its warning). Free build never passes them.
    */
   band?: number;
+  reachable?: boolean;
   route?: (site: RaidSite) => RaidSite;
   made?: (raid: Raid) => void;
 }

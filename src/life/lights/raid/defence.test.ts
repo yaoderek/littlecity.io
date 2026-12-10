@@ -144,7 +144,8 @@ describe('raiders out of the mist', () => {
     expect(list.length).toBe(2);
     expect(list.every((r) => r.kind === 'landing' && r.gold !== null)).toBe(true);
     expect(list.map((r) => r.raiders.length).sort()).toEqual([2, 3]);
-    expect(sounds[sounds.length - 1]).toBe('bell');
+    // The first sail's horn, and at once the bell (a friendly town warned).
+    expect(sounds.slice(0, 2)).toEqual(['horn', 'bell']);
     expect(lightsRaidsOf(t.stage)!.under).toEqual([3]);
     // Sink one at sea with the guns' hits; the other lands and goes about it.
     const first = list[0]!;

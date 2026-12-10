@@ -48,6 +48,16 @@ export class RaidLedger {
     return r.outcomes;
   }
 
+  /** One of its ships never came (no beach to land on): one fewer to wait for. As `end`: the outcomes once the last is in. */
+  less(id: number): Outcome[] | null {
+    const r = this.open.get(id);
+    if (!r) return null;
+    if (--r.left > 0) return null;
+    this.open.delete(id);
+    this.closed.add(id);
+    return r.outcomes;
+  }
+
   /** Raids still under way. */
   get under(): number[] {
     return [...this.open.keys()];

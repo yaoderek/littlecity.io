@@ -16,7 +16,7 @@
 // `raidOver(id, { repelled, burnt, stolen })` (./ledger.ts). Nothing is kept: a page closed mid-raid leaves
 // the rules to close it themselves (with nothing lost), and nothing plays twice.
 
-import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { keyX, keyZ, withScanBox, type CellKey } from '@/core/grid';
 import { KINDS } from '@/core/kinds';
 import type { EmpireEvents } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -26,7 +26,7 @@ import type { Person } from '@/life/people/crowd';
 import { RaidGold, type RaidEmpire } from '@/life/raid/gold';
 import type { Raid } from '@/life/raid/raid';
 import { raidsOf, type Summon } from '@/life/raid/raids';
-import { raidField } from '@/life/raid/site';
+import { raidField, townHeart } from '@/life/raid/site';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinUninhabitable } from '@/world/damage';
 import { defenceOf, type DefenceEmpire } from './empire';
@@ -45,6 +45,12 @@ const FLEET_GAP = 5;
 const WAIT_MOST = 20;
 /** Coins in a looter's sack (only drawn: the rules take the gold). */
 const SACK = 10;
+/**
+ * A raid is planned in a box this many columns either side of the treasury (the scan box, as a district
+ * is resolved): the ships' ways are sought over its water, not the whole wide map (a frame's work, not half
+ * a second's).
+ */
+const PLAN_REACH = 44;
 
 /** What the defence of a stage holds, for the shell's dev handle and the tests. */
 export interface LightsRaids {
@@ -61,8 +67,8 @@ interface State {
   empire: DefenceEmpire | null;
   off: () => void;
   ledger: RaidLedger;
-  /** Raids heard and not yet under way (the town not ready), with seconds waited. */
-  waiting: { e: RaidEvent; waited: number; dev: boolean }[];
+  /** Raids heard and not yet all sent (a ship a frame; or the town not ready yet). */
+  waiting: Fleet[];
   /** The base raids that are ours, by rules raid id. */
   ours: WeakMap<Raid, number>;
   /** Buildings already ruined when each raid began (not counted as its burning). */
@@ -121,80 +127,110 @@ export function fleetFrom(from: { x: number; z: number }, toward: { x: number; z
   return { x: from.x - (dz / l) * side, z: from.z + (dx / l) * side };
 }
 
-/** Tells the rules (once) when the last of a raid's ships is in. */
-function shipOver(st: State, id: number, how: Outcome): void {
-  const outcomes = st.ledger.end(id, how);
-  if (!outcomes) return;
+/** The raid is over (its last ship in): the rules are told, once. No ship ever came: nothing lost. */
+function report(st: State, id: number, outcomes: readonly Outcome[]): void {
   const shape = raidsOf(st.stage).shape;
   const before = st.before.get(id) ?? new Set();
   st.before.delete(id);
   let burnt = 0;
-  if (shape) for (const sid of ruinedNow(st.stage, shape)) if (!before.has(sid)) burnt++;
-  const report = reportOf(outcomes, burnt);
-  st.reports.push({ id, report });
+  if (shape && outcomes.length > 0) for (const sid of ruinedNow(st.stage, shape)) if (!before.has(sid)) burnt++;
+  const r = reportOf(outcomes, burnt);
+  st.reports.push({ id, report: r });
   if (st.dev.delete(id)) return;
-  st.empire?.raidOver(id, report);
+  st.empire?.raidOver(id, r);
 }
 
-/** Puts a raid under way: true when it is (or cannot ever be and was called off); false: not yet (the town is not ready). */
-function play(st: State, e: RaidEvent, dev: boolean): boolean {
+/** One of a raid's ships is over. */
+function shipOver(st: State, id: number, how: Outcome): void {
+  const outcomes = st.ledger.end(id, how);
+  if (outcomes) report(st, id, outcomes);
+}
+
+/** A raid of the rules being put under way, a ship a frame (planning a ship's way is a frame's work). */
+interface Fleet {
+  e: RaidEvent;
+  dev: boolean;
+  /** Seconds waited for the town to be ready. */
+  waited: number;
+  ships: number;
+  /** The next ship to send. */
+  k: number;
+  made: Raid[];
+  treasury: CellKey | null;
+  centre: { x: number; z: number };
+  field: ReturnType<typeof raidField> | null;
+}
+
+/**
+ * Sends the fleet's next ship. True when the fleet is all sent (or can never be: called off); false while
+ * it is still being sent, or waits for the town (its plans and walking graph) to be ready.
+ */
+function sendNext(st: State, f: Fleet): boolean {
   const raids = raidsOf(st.stage);
   const shape = raids.shape;
   if (!shape || !raids.dressing || !raids.start || !st.empire) return false;
-  const treasury = treasuryOf(st.empire, shape);
+  const e = f.e;
+  if (f.k === 0) {
+    // The first ship: the treasury chosen, the ruins standing counted (not this raid's), the ledger opened.
+    if (!st.ledger.begin(e.id, f.ships)) return true;
+    if (f.dev) st.dev.add(e.id);
+    f.treasury = treasuryOf(st.empire, shape);
+    const at = f.treasury === null ? null : { x: keyX(f.treasury) + 0.5, z: keyZ(f.treasury) + 0.5 };
+    f.centre = at ?? townHeart(shape) ?? e.from;
+    st.before.set(e.id, ruinedNow(st.stage, shape));
+  }
+  const k = f.k++;
+  const treasury = f.treasury;
   const at = treasury === null ? null : { x: keyX(treasury) + 0.5, z: keyZ(treasury) + 0.5 };
-  const field = raidField(shape);
-  const before = ruinedNow(st.stage, shape);
-  const empire = st.empire;
+  const from = fleetFrom(e.from, at ?? f.centre, k);
+  let hold = 0;
   const made: Raid[] = [];
-  const ships = Math.max(1, Math.min(3, Math.floor(e.ships)));
-  for (let k = 0; k < ships; k++) {
-    let hold = 0;
-    const from = fleetFrom(e.from, at ?? e.from, k);
-    const ask = (near: { x: number; z: number } | null): Summon => ({
-      at: near,
-      kind: 'landing',
-      band: bandOf(e.raiders, ships, k),
-      route: (site) => {
-        const way = outOfTheMist(site, field, from, e.landsIn);
-        hold = way.hold;
-        return way.site;
-      },
-      made: (raid) => {
-        raid.holdFor = hold;
-        raid.swimOut = SWIM_OUT;
-        const gold: RaidEmpire = {
-          purses: () => (treasury === null ? [] : [{ key: 'treasury', at: treasury, amount: 100 }]),
-          raid: {
-            take: () => SACK,
-            lost: () => {},
-            ended: (how) => shipOver(st, e.id, how),
-          },
-        };
-        raid.gold = new RaidGold(gold, { hull: HULL, warning: e.landsIn, limit: 0 }, st.stage, raid);
-        st.ours.set(raid, e.id);
-        made.push(raid);
-      },
-    });
-    // Near the treasury; else wherever a longship can land at all.
+  const ask = (near: { x: number; z: number } | null): Summon => ({
+    at: near,
+    kind: 'landing',
+    reachable: true,
+    band: bandOf(e.raiders, f.ships, k),
+    route: (site) => {
+      f.field ??= raidField(shape);
+      const way = outOfTheMist(site, f.field, from, e.landsIn);
+      hold = way.hold;
+      return way.site;
+    },
+    made: (raid) => {
+      raid.holdFor = hold;
+      raid.swimOut = SWIM_OUT;
+      const gold: RaidEmpire = {
+        purses: () => (treasury === null ? [] : [{ key: 'treasury', at: treasury, amount: 100 }]),
+        raid: {
+          take: () => SACK,
+          lost: () => {},
+          ended: (how) => shipOver(st, e.id, how),
+        },
+      };
+      raid.gold = new RaidGold(gold, { hull: HULL, warning: e.landsIn, limit: 0 }, st.stage, raid);
+      st.ours.set(raid, e.id);
+      made.push(raid);
+    },
+  });
+  // Planned in a box round the town; near the treasury, else wherever a longship can land at all.
+  const c = f.centre;
+  withScanBox(Math.floor(c.x) - PLAN_REACH, Math.floor(c.z) - PLAN_REACH, Math.floor(c.x) + PLAN_REACH, Math.floor(c.z) + PLAN_REACH, () => {
     if (raids.summon(ask(at)) !== null && at !== null) raids.summon(ask(null));
+  });
+  const ship = made[0];
+  if (ship) {
+    f.made.push(ship);
+    // A friendly town sent word: the bell, as the first sail leaves the mist.
+    if (f.made.length === 1 && e.warned) {
+      const l = ship.site.landings[0]!;
+      raids.emit({ type: 'bell', x: l.x, z: l.z });
+    }
+  } else {
+    // No beach this longship could reach: it turned back in the mist.
+    const outcomes = st.ledger.less(e.id);
+    if (outcomes) report(st, e.id, outcomes);
   }
-  if (dev) st.dev.add(e.id);
-  st.ledger.begin(e.id, made.length);
-  if (made.length === 0) {
-    // No beach a longship can reach: they turn back in the mist, and nothing is lost.
-    const report = reportOf([], 0);
-    st.reports.push({ id: e.id, report });
-    if (!st.dev.delete(e.id)) empire.raidOver(e.id, report);
-    return true;
-  }
-  st.before.set(e.id, before);
-  // A friendly town sent word: the bell, as the sails leave the mist.
-  if (e.warned) {
-    const l = made[0]!.site.landings[0]!;
-    raids.emit({ type: 'bell', x: l.x, z: l.z });
-  }
-  return true;
+  return f.k >= f.ships;
 }
 
 /** A raider thrown, blown off his feet or struck is out of the raid: up again, he runs for the sea. */
@@ -222,6 +258,8 @@ function knockedOut(st: State): void {
   }
 }
 
+const fleet = (e: RaidEvent, dev: boolean): Fleet => ({ e, dev, waited: 0, ships: Math.max(1, Math.min(3, Math.floor(e.ships))), k: 0, made: [], treasury: null, centre: e.from, field: null });
+
 function attach(st: State, e: DefenceEmpire | null): void {
   if (e === st.empire) return;
   st.off();
@@ -231,9 +269,9 @@ function attach(st: State, e: DefenceEmpire | null): void {
     handles.delete(st.stage);
     return;
   }
-  st.off = e.on('raid', (ev) => st.waiting.push({ e: ev, waited: 0, dev: false }));
+  st.off = e.on('raid', (ev) => st.waiting.push(fleet(ev, false)));
   handles.set(st.stage, {
-    play: (ev) => st.waiting.push({ e: ev, waited: 0, dev: true }),
+    play: (ev) => st.waiting.push(fleet(ev, true)),
     get under() {
       return st.ledger.under;
     },
@@ -253,17 +291,18 @@ export default defineSystem<State>({
   update(st, dt, _signals, ctx) {
     attach(st, defenceOf(ctx.stage));
     if (!st.empire) return;
-    for (let i = 0; i < st.waiting.length; i++) {
-      const w = st.waiting[i]!;
-      w.waited += dt;
-      if (!play(st, w.e, w.dev) && w.waited < WAIT_MOST) continue;
-      st.waiting.splice(i--, 1);
-      // Never got under way (the town was never ready): called off, nothing lost.
-      if (!st.ledger.over(w.e.id) && !st.ledger.under.includes(w.e.id)) {
-        st.ledger.begin(w.e.id, 0);
-        const report = reportOf([], 0);
-        st.reports.push({ id: w.e.id, report });
-        if (!w.dev) st.empire.raidOver(w.e.id, report);
+    // One ship a frame, the oldest raid first.
+    const f = st.waiting[0];
+    if (f) {
+      f.waited += dt;
+      if (sendNext(st, f)) st.waiting.shift();
+      else if (f.k === 0 && f.waited >= WAIT_MOST) {
+        // Never got under way (the town was never ready): called off, nothing lost.
+        st.waiting.shift();
+        if (st.ledger.begin(f.e.id, 0)) {
+          if (f.dev) st.dev.add(f.e.id);
+          report(st, f.e.id, []);
+        }
       }
     }
     knockedOut(st);
