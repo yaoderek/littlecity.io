@@ -26,7 +26,7 @@ import { held, jobMeshes } from './art';
 import type { FrameInput } from './input';
 import { createJobSound, type JobSound } from './sound';
 import type { Job, JobContext, JobsEmpire } from './types';
-import { stumpAt, tipToward, treeAt, treeHeight, trunkRadius, type TreeAt } from './woods';
+import { NOTCH_Y, stumpAt, tipToward, treeAt, treeHeight, trunkRadius, type TreeAt } from './woods';
 
 /** Where to fell: a tree's cell, and the way the player was looking at it (CameraPose.yaw, degrees). */
 export interface FellingTarget {
@@ -50,25 +50,29 @@ export interface FellingHost {
 }
 
 /** The eye above the ground, and how far from the trunk's middle it stands (world units; a person is 0.42 tall). */
-const EYE_HEIGHT = 0.36;
-const STAND = 0.4;
-/** Height of the notch above the foot. */
-const NOTCH_Y = 0.075;
+const EYE_HEIGHT = 0.34;
+/** From the trunk's bark to the eye: an axe's reach and a step (the crown, about 0.4 round, stays overhead and ahead). */
+const REACH = 0.5;
 /** How far the eye may look away from the trunk (degrees either way), and up and down. */
 const YAW_FREE = 45;
-const PITCH = { least: -60, most: 40, start: -24 } as const;
-/** Where the hands hold the axe at rest (eye frame: right, up, forward). */
-const HANDS: readonly [number, number, number] = [0.085, -0.15, 0.15];
+const PITCH = { least: -60, most: 40, start: -14 } as const;
+/** Where the hands hold the axe at rest, and where its head is then (eye frame: right, up, forward): raised over the right shoulder. */
+const HANDS: readonly [number, number, number] = [0.07, -0.15, 0.17];
+const HEAD_UP: readonly [number, number, number] = [0.13, 0.02, 0.24];
+/** The haft, hands to head (the axe mesh's own length). */
+const HAFT = 0.23;
+/** The tree falls this far off the line from the trunk to where the cutter stood: away from the way they stepped (radians). */
+const FALL_OFF = 42 * (Math.PI / 180);
 /** Leaves, chips and birds at most (fewer on a phone). */
 const CAP = { leaves: [26, 12], chips: [24, 10], birds: [5, 3] } as const;
 /** The step aside: how far the eye moves (world units) and how long it takes (seconds). */
-const STEP = { far: 0.62, for: 0.45 };
+const STEP = { far: 0.75, for: 0.45 };
 /** A finger's sideways swipe this far (CSS pixels) while the tree leans is a step aside. */
 const SWIPE = 36;
 /** Seconds after the crash before the job ends by itself (the timbers have gone by then). */
 const AFTER = 4.6;
 /** How long each timber takes to rise off the trunk and fly up out of sight, and the gap between them. */
-const TIMBER = { rise: 0.55, fly: 1.1, gap: 0.16, most: 8 } as const;
+const TIMBER = { rise: 0.6, fly: 1.2, gap: 0.18, most: 8 } as const;
 
 type V3 = [number, number, number];
 const DEG = Math.PI / 180;
@@ -183,11 +187,19 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
   const standing = (shape: ShapePlan, tr: TreeAt, yaw: number): [number, number] => {
     // The orbit camera looks along (−sin, −cos): it stands on the other side, (sin, cos) from the tree.
     const a0 = yaw * DEG;
+    const stand = trunkRadius(tr) + REACH;
     for (let k = 0; k < 12; k++) {
       for (const a of k === 0 ? [a0] : [a0 + (k * Math.PI) / 12, a0 - (k * Math.PI) / 12]) {
         const dx = Math.sin(a), dz = Math.cos(a);
-        const g = groundY(shape, tr.x + dx * STAND, tr.z + dz * STAND);
-        if (g !== null && Math.abs(g - tr.y) < CELL_H * 0.6) return [dx, dz];
+        const g = groundY(shape, tr.x + dx * stand, tr.z + dz * stand);
+        if (g === null || Math.abs(g - tr.y) >= CELL_H * 0.6) continue;
+        // Not with the plant at its foot between the eye and the trunk.
+        if (tr.companion) {
+          const cx = tr.companion[0] - tr.x, cz = tr.companion[1] - tr.z;
+          const along = cx * dx + cz * dz, across = Math.abs(cx * dz - cz * dx);
+          if (along > -0.05 && along < stand + 0.15 && across < 0.2) continue;
+        }
+        return [dx, dz];
       }
     }
     return [Math.sin(a0), Math.cos(a0)];
@@ -258,7 +270,7 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
     for (let i = 0; i < Math.min(n, TIMBER.most); i++) {
       // Along the fallen trunk, from the hinge out toward the crown.
       const k = (i + 0.5) / Math.min(n, TIMBER.most);
-      const from: V3 = [tr.x + fallDir[0] * (0.08 + k * len), tr.y + 0.05, tr.z + fallDir[1] * (0.08 + k * len)];
+      const from: V3 = [tr.x + fallDir[0] * (0.1 + k * len), tr.y + NOTCH_Y + 0.05, tr.z + fallDir[1] * (0.1 + k * len)];
       timbers.push({ h: stage.spawnMesh(jobMeshes().timber, place(from[0], from[1], from[2], Math.atan2(fallDir[0], fallDir[1]))), from, yaw: Math.atan2(fallDir[0], fallDir[1]), t: -i * TIMBER.gap, gone: false });
     }
   };
@@ -315,8 +327,10 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
       // Lifted off the trunk, turning level to the eye; then away up past the top of the picture.
       const rise = smooth(tb.t / TIMBER.rise);
       const fly = Math.max(0, (tb.t - TIMBER.rise) / TIMBER.fly);
-      const up = 0.16 * rise + fly * fly * 2.4;
-      const p: V3 = [lerp(tb.from[0], eye.x, fly * 0.35), tb.from[1] + up, lerp(tb.from[2], eye.z, fly * 0.35)];
+      // Up off the trunk and a little toward the eye (in front of the fallen crown), then away up.
+      const up = 0.3 * rise + fly * fly * 2.4;
+      const near = 0.3 * rise + fly * 0.2;
+      const p: V3 = [lerp(tb.from[0], eye.x, near), tb.from[1] + up, lerp(tb.from[2], eye.z, near)];
       tb.h.setMatrix(place(p[0], p[1], p[2], tb.yaw + rise * 0.6 + fly * 1.2, 1, 1, 1, m));
       if (fly >= 1) {
         tb.gone = true;
@@ -335,7 +349,7 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
       lift?.setMatrix(tipToward(foot, -toEye[0], -toEye[1], tilt.sway, m));
     } else {
       // Leans and falls about the hinge at the notch, with a shudder as it groans and a bounce at the end.
-      const hinge: V3 = [tr.x, tr.y + NOTCH_Y * 0.6, tr.z];
+      const hinge: V3 = [tr.x, tr.y + NOTCH_Y, tr.z];
       const shudder = a.phase === 'groan' || a.phase === 'lean' ? Math.sin(clock * 31) * 0.004 : 0;
       const since = crashAt >= 0 ? clock - crashAt : -1;
       const bounce = since >= 0 ? Math.sin(Math.min(1, since / 0.35) * Math.PI) * 0.06 * Math.exp(-since * 3) : 0;
@@ -347,7 +361,7 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
       notchH.setVisible(a.notch > 0);
       const rad = trunkRadius(tr) + 0.0025;
       const yaw = Math.atan2(toEye[0], toEye[1]);
-      notchH.setMatrix(place(tr.x, tr.y + NOTCH_Y - 0.002, tr.z, yaw, rad, (0.25 + 0.75 * k) * rad * 1.5, rad, m));
+      notchH.setMatrix(place(tr.x, tr.y + NOTCH_Y - 0.002, tr.z, yaw, rad, (0.2 + 0.8 * k) * rad * 1.1, rad, m));
     }
     kick = Math.max(0, kick - dt * 6);
     recoil = Math.max(0, recoil - dt * 3.5);
@@ -358,35 +372,35 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
     const { w, h } = host.size();
     const f = eyeFrame({ eye: [eye.x, eye.y, eye.z], yaw: eye.yaw, pitch: eye.pitch, fov: flyFov(w / h) }, w, h);
     const inEye = (c: readonly number[]): V3 => add(add(add([eye.x, eye.y, eye.z], f.right, c[0]!), f.up, c[1]!), f.forward, c[2]!);
-    const hands = inEye(HANDS);
-    // The head at rest: raised over the right shoulder, a little behind.
-    const rest = inEye([HANDS[0] + 0.07, HANDS[1] + 0.25, HANDS[2] - 0.02]);
-    // Where it bites: the notch, from wherever the eye is now (it may have looked away a little).
+    // At rest: raised over the right shoulder. At the bite: the head in the notch, the hands a haft's length back
+    // toward the eye (the arms go out with the swing).
+    const restHands = inEye(HANDS);
+    const restHead = inEye(HEAD_UP);
     const target = notchAt();
+    const back = norm(sub([eye.x, eye.y - 0.12, eye.z], target));
+    const hitHands = add(target, back, HAFT);
     let s = 0;
     if (a.phase === 'chop' && Number.isFinite(a.sinceSwing)) {
       if (a.sinceSwing < AXE.impact) s = (a.sinceSwing / AXE.impact) ** 1.8;
       else s = 1 - smooth((a.sinceSwing - AXE.impact) / (AXE.recover - AXE.impact));
     }
-    // A glance kicks the head back up and out.
-    const head = add(add(rest, sub(target, rest), s), add(f.up, f.right, 0.4), recoil * 0.08 + Math.sin(s * Math.PI) * 0.05);
-    // The hands follow the swing down and forward a little.
-    const grip = add(hands, add(f.forward, f.up, -0.4), s * 0.04);
-    let Y = sub(head, grip);
-    const len = Math.hypot(Y[0], Y[1], Y[2]);
-    Y = norm(Y);
+    // The head swings on an arc (up and over, then down into the wood); a glance kicks it back up and out.
+    const lift = Math.sin(s * Math.PI) * 0.06 + recoil * 0.07;
+    const grip = add(restHands, sub(hitHands, restHands), s);
+    const head = add(add(restHead, sub(target, restHead), s), add(f.up, f.right, 0.35), lift);
+    const Y = norm(sub(head, grip));
     // The edge leads: square to the haft, in the plane the swing goes through.
     let Z = norm(cross(Y, f.right));
-    if (dot(Z, sub(target, rest)) < 0) Z = [-Z[0], -Z[1], -Z[2]];
+    if (dot(Z, sub(target, restHead)) < 0) Z = [-Z[0], -Z[1], -Z[2]];
     const X = cross(Y, Z);
-    const k = Math.max(0.8, Math.min(1.5, len / 0.23));
+    const k = 1;
     m[0] = X[0] * k; m[1] = X[1] * k; m[2] = X[2] * k; m[3] = 0;
     m[4] = Y[0] * k; m[5] = Y[1] * k; m[6] = Y[2] * k; m[7] = 0;
     m[8] = Z[0] * k; m[9] = Z[1] * k; m[10] = Z[2] * k; m[11] = 0;
     m[12] = grip[0]; m[13] = grip[1]; m[14] = grip[2]; m[15] = 1;
     axeH?.setMatrix(held(m));
     // Put away once the tree is going: the hands are busy getting out of the way.
-    axeH?.setVisible(a.phase === 'chop' || a.phase === 'groan');
+    axeH?.setVisible(a.phase === 'chop');
   };
 
   const pose = (): void => {
@@ -438,9 +452,10 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
       case 'fall': {
         sound?.crack();
         sound?.swish(0.1, 0.9, 1.2);
-        // Stood under it, it comes down just beside the cutter (rather than on them).
-        if (a.stepped === 0) {
-          const off = (r('fall-side') < 0.5 ? -1 : 1) * 24 * DEG;
+        // It comes down past the cutter, off to the side away from their step (stood under it: just beside them).
+        {
+          const side = a.stepped !== 0 ? a.stepped : r('fall-side') < 0.5 ? -1 : 1;
+          const off = (a.stepped !== 0 ? FALL_OFF : 24 * DEG) * side;
           const c = Math.cos(off), s = Math.sin(off);
           fallDir = [toEye[0] * c - toEye[1] * s, toEye[0] * s + toEye[1] * c];
         }
@@ -511,7 +526,8 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
       lastHint = '';
       const camYaw = target.yaw ?? 0;
       toEye = standing(shape, tr, camYaw);
-      home = [tr.x + toEye[0] * STAND, tr.y + EYE_HEIGHT, tr.z + toEye[1] * STAND];
+      const stand = trunkRadius(tr) + REACH;
+      home = [tr.x + toEye[0] * stand, tr.y + EYE_HEIGHT, tr.z + toEye[1] * stand];
       [eye.x, eye.y, eye.z] = home;
       // Looking at the trunk: forward is (−sin yaw, −cos yaw), the way from the eye to the trunk.
       baseYaw = Math.atan2(toEye[0], toEye[1]) / DEG;
@@ -558,8 +574,8 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
         step.k = Math.min(1, step.k + dt / STEP.for);
         // Square to the way it falls, to the side stepped (seen from the cutter: left is −).
         const k = smooth(step.k) * STEP.far;
-        // The cutter faces the tree (along −fallDir): their right is (fallDir.z, −fallDir.x).
-        const sx = fallDir[1] * step.side, sz = -fallDir[0] * step.side;
+        // The cutter faces the tree (along −toEye): their right is (toEye.z, −toEye.x).
+        const sx = toEye[1] * step.side, sz = -toEye[0] * step.side;
         eye.x = home[0] + sx * k;
         eye.z = home[2] + sz * k;
       }
@@ -571,7 +587,8 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
         // Follow the tree: look at its crown (where it is now).
         const tr = tree;
         const tilt = treeTilt(a).fall * (Math.PI / 2);
-        const hgt = treeHeight(tr) * 0.7;
+        // The crown while it stands and falls; once down, the trunk's middle (where the timbers rise).
+        const hgt = treeHeight(tr) * (a.phase === 'down' ? 0.32 : 0.7);
         const cx = tr.x + fallDir[0] * Math.sin(tilt) * hgt, cz = tr.z + fallDir[1] * Math.sin(tilt) * hgt;
         const cy = tr.y + Math.cos(tilt) * hgt * (0.4 + 0.6 * lookUp);
         const dx = cx - eye.x, dz = cz - eye.z, dy = cy - eye.y;

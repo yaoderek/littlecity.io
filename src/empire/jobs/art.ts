@@ -398,7 +398,7 @@ function stumpMesh(): MeshData {
   b.setInk('ring').setColor(mixColor(PALETTE.wood, PALETTE.trunk, 0.5));
   b.lathe([[0.27, 0.935], [0.2, 0.945], [0, 0.95]], { segments: 10 });
   b.setInk('splinter').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.2));
-  b.boxAt([0.05, 0.9, -0.1], [0.5, 0.35, 0.14]);
+  b.boxAt([0.08, 0.9, -0.12], [0.22, 0.18, 0.08]);
   return b.build();
 }
 

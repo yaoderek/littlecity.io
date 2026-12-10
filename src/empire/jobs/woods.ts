@@ -16,6 +16,8 @@ import { speciesOf, standing, type TreeRole } from '@/gen/tree/tree.gen';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import { place } from '@/life/motion/pose';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
+import { rngOf } from '@/parts/ground/kit';
+import { TREE } from '@/style/ground';
 import { jobMeshes } from './art';
 import { treeState, type Felled } from './felled';
 
@@ -29,16 +31,19 @@ export interface TreeAt {
   /** The tree's drawn size (TREE.scale and a little either way). */
   scale: number;
   species: TreeRole;
+  /** The small plant at its foot (a plain tree on open ground), world units, or null. */
+  companion: [number, number] | null;
 }
 
 /** The trunk's radius near the ground, world units, for a tree of this size and kind. */
 export function trunkRadius(t: Pick<TreeAt, 'scale' | 'species'>): number {
-  const base = t.species === 'palm' ? 0.04 : t.species === 'bush' ? 0.03 : t.species === 'pine' ? 0.045 : 0.05;
+  // The species' own radius at the foot (src/gen/tree/species.ts), a little up the trunk where the notch is.
+  const base = t.species === 'palm' ? 0.04 : t.species === 'bush' ? 0.03 : t.species === 'pine' ? 0.048 : 0.05;
   return base * t.scale;
 }
 /** How tall the tree stands, world units (to its crown's top, about). */
 export function treeHeight(t: Pick<TreeAt, 'scale' | 'species'>): number {
-  const base = t.species === 'bush' ? 0.3 : t.species === 'cypress' ? 0.9 : t.species === 'palm' ? 0.85 : 0.75;
+  const base = t.species === 'bush' ? 0.35 : t.species === 'cypress' ? 1.3 : t.species === 'palm' ? 1.0 : 0.85;
   return base * t.scale;
 }
 
@@ -51,7 +56,13 @@ export function treeAt(shape: ShapePlan, cell: CellKey): TreeAt | null {
   if (!s || s.kind !== 'tree') return null;
   const species = speciesOf(s.seed, shape.roles.get(s.id)?.role);
   const { jx, jz, scale } = standing(s.seed, species);
-  return { cell, id: s.id, x: keyX(cell) + 0.5 + jx, y: keyY(cell) * CELL_H, z: keyZ(cell) + 0.5 + jz, scale, species };
+  const x = keyX(cell) + 0.5 + jx, z = keyZ(cell) + 0.5 + jz;
+  // As the tree generator draws it (src/gen/tree/tree.gen.ts): a plain tree may have a plant at its foot.
+  const r = rngOf(s.seed);
+  const plain = species === 'round-tree' || species === 'cypress';
+  const a = r('companion-at') * 6.28;
+  const companion: [number, number] | null = plain && r('companion?') < TREE.companion ? [x + Math.cos(a) * 0.3 * scale, z + Math.sin(a) * 0.3 * scale] : null;
+  return { cell, id: s.id, x, y: keyY(cell) * CELL_H, z, scale, species, companion };
 }
 
 /** Every tree of the plans (worked out once per plan). */
@@ -87,10 +98,13 @@ export function tipToward(p: readonly [number, number, number], dx: number, dz: 
   return tipAbout(p, dz, -dx, angle, out);
 }
 
-/** The stump's matrix for a tree (its mesh is a unit across at the foot). */
+/** Where the notch is cut (and the stump's top), above the foot, world units. */
+export const NOTCH_Y = 0.13;
+
+/** The stump's matrix for a tree (its mesh is 0.62 round at the foot and 0.95 tall: up to just over the notch). */
 export function stumpAt(t: TreeAt, out?: Mat4): Mat4 {
-  const k = trunkRadius(t) * 2.1;
-  return place(t.x, t.y, t.z, t.cell * 0.37, k, k * 1.25, k, out);
+  const k = trunkRadius(t) * 1.75;
+  return place(t.x, t.y, t.z, t.cell * 0.37, k, (NOTCH_Y + 0.012) / 0.95, k, out);
 }
 
 export interface WoodsHost {
