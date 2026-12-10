@@ -1,0 +1,615 @@
+// The empire's rules (design 7): createEmpire() returns the `Empire` of src/empire/lights-api.ts that the
+// town, the interface and the shell use. Owner: Rules.
+//
+// Pure: it never reads the clock, the DOM or storage. Time comes in through tick(now, play), the town
+// through see(); what it holds is plain data, given out by snapshot() and taken back by createEmpire().
+
+import { keyX, keyZ, type CellKey, type EdgeKey } from '@/core/grid';
+import type { Edit, World } from '@/core/world';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { ruinedStructures } from '@/resolve/ruins';
+import type { LightMask } from '../light';
+import { SPECIAL_PIECES, type ChainLink, type Empire, type EmpireEvents, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { findLinks, MADE_FROM, type Link } from './chains';
+import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
+import { awayEarnings, awayHours } from './away';
+import { GIFTS, goalOf, LAST_RULED } from './chapters';
+import { entryAt, newlyMade, playerContents, prizeOf, suggest } from './discover';
+import { findProducers, homesOf, type Found } from './gold';
+import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
+import {
+  AWAY_MIN,
+  BARN_REACH,
+  BLOCK_PRICE,
+  BOAT_EVERY,
+  CHAIN_UNIT,
+  GATHER_TIMEOUT,
+  GOOD_VALUE,
+  RIPE_BY_JOB,
+  RIPE_GOLDEN,
+  RIPE_MIN,
+  RIPE_SECONDS,
+  RIPEN,
+  BOAT_MAX,
+  COIN_SECONDS,
+  COIN_SUMS,
+  FIRST_NIGHT,
+  FIRST_SETTLERS,
+  FOODS,
+  HAPPY_TO_ARRIVE,
+  JOB,
+  MAX_TICK,
+  PEOPLE_PER_WORKER,
+  SPECIAL,
+  START_HAPPINESS,
+  TOWN_DAY,
+  WRECK_BLOCKS,
+} from './tuning';
+
+/** What is saved (version 1). Plain data: numbers, strings, arrays, records. */
+export interface LightsState {
+  v: 1;
+  seed: number;
+  gold: number;
+  /** Blocks come in from the wreck, discoveries, felling, salvage and purchase: their sum. */
+  blocksIn: number;
+  /** Costs written off (ruins erased): blocks, squares, specials. */
+  lost: { blocks: number; squares: number; specials: Partial<Record<SpecialPiece, number>> };
+  /** Specials bought or given, in all. */
+  owned: Partial<Record<SpecialPiece, number>>;
+  /** How many of each were bought (prices rise with it); blocks bought. */
+  bought: { blocks: number; specials: Partial<Record<SpecialPiece, number>> };
+  /** The world's next placing order when the empire first saw it (null: not seen yet); and its natural edges. */
+  baseSeq: number | null;
+  naturalEdges: EdgeKey[];
+  people: number;
+  chapter: number;
+  /** Seconds of play in all. */
+  played: number;
+  /** The clock (ms) at the last tick. */
+  now: number;
+  /** Seconds of play when the first house stood (null: not yet). */
+  houseAt: number | null;
+  nextBoat: number;
+  /** Gold each producer has made that has not yet risen as a coin, by key. */
+  made: Record<string, number>;
+  /** Almanac entries made (discovery paid). */
+  discovered: string[];
+  raided: boolean;
+  /** Seconds each grower has ripened towards its next bonus, by key; and the growers whose bonus is ripe. */
+  grow: Record<string, number>;
+  ripe: string[];
+  /** Gatherings under way: paid at their last stop, or when `due` (seconds of play) comes. */
+  carrying: { id: number; gold: number; at: CellKey; last: number; due: number }[];
+  nextGathering: number;
+  /** The mini-games played this town day, for their taper. */
+  jobs: { day: number; goes: Record<string, number> };
+}
+
+export function newState(seed: number, now: number): LightsState {
+  return {
+    v: 1,
+    seed,
+    gold: 0,
+    blocksIn: WRECK_BLOCKS,
+    lost: { blocks: 0, squares: 0, specials: {} },
+    owned: {},
+    bought: { blocks: 0, specials: {} },
+    baseSeq: null,
+    naturalEdges: [],
+    people: 0,
+    chapter: 1,
+    played: 0,
+    now,
+    houseAt: null,
+    nextBoat: 0,
+    made: {},
+    discovered: [],
+    raided: false,
+    grow: {},
+    ripe: [],
+    carrying: [],
+    nextGathering: 1,
+    jobs: { day: 0, goes: {} },
+  };
+}
+
+const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+const counts = (x: unknown): Partial<Record<SpecialPiece, number>> => {
+  const out: Partial<Record<SpecialPiece, number>> = {};
+  if (x && typeof x === 'object') for (const p of SPECIAL_PIECES) if (num((x as Record<string, unknown>)[p], 0) > 0) out[p] = num((x as Record<string, unknown>)[p], 0);
+  return out;
+};
+
+/** A saved state read back; anything missing or broken takes its new value (never throws). */
+export function readState(saved: unknown, seed: number, now: number): LightsState {
+  const s = newState(seed, now);
+  if (!saved || typeof saved !== 'object' || (saved as { v?: unknown }).v !== 1) return s;
+  const o = saved as Partial<Record<keyof LightsState, unknown>>;
+  const lost = (o.lost ?? {}) as Record<string, unknown>;
+  const bought = (o.bought ?? {}) as Record<string, unknown>;
+  s.seed = num(o.seed, seed);
+  s.gold = Math.max(0, num(o.gold, 0));
+  s.blocksIn = num(o.blocksIn, WRECK_BLOCKS);
+  s.lost = { blocks: num(lost.blocks, 0), squares: num(lost.squares, 0), specials: counts(lost.specials) };
+  s.owned = counts(o.owned);
+  s.bought = { blocks: num(bought.blocks, 0), specials: counts(bought.specials) };
+  s.baseSeq = o.baseSeq === null ? null : num(o.baseSeq, 0);
+  s.naturalEdges = Array.isArray(o.naturalEdges) ? o.naturalEdges.filter((e): e is number => typeof e === 'number') : [];
+  s.people = Math.max(0, Math.floor(num(o.people, 0)));
+  s.chapter = Math.max(1, Math.floor(num(o.chapter, 1)));
+  s.played = Math.max(0, num(o.played, 0));
+  s.now = num(o.now, now);
+  s.houseAt = o.houseAt === null || o.houseAt === undefined ? null : num(o.houseAt, 0);
+  s.nextBoat = num(o.nextBoat, 0);
+  s.made = {};
+  if (o.made && typeof o.made === 'object') for (const [k, v] of Object.entries(o.made)) if (num(v, -1) >= 0) s.made[k] = v as number;
+  s.discovered = Array.isArray(o.discovered) ? o.discovered.filter((e): e is string => typeof e === 'string') : [];
+  s.raided = o.raided === true;
+  if (o.grow && typeof o.grow === 'object') for (const [k, v] of Object.entries(o.grow)) if (num(v, -1) >= 0) s.grow[k] = v as number;
+  s.ripe = Array.isArray(o.ripe) ? o.ripe.filter((e): e is string => typeof e === 'string') : [];
+  if (Array.isArray(o.carrying))
+    for (const c of o.carrying as Record<string, unknown>[]) if (c && num(c.gold, -1) >= 0) s.carrying.push({ id: num(c.id, 0), gold: num(c.gold, 0), at: num(c.at, 0), last: num(c.last, 0), due: num(c.due, 0) });
+  const jobs = (o.jobs ?? {}) as { day?: unknown; goes?: unknown };
+  s.jobs = { day: num(jobs.day, 0), goes: {} };
+  if (jobs.goes && typeof jobs.goes === 'object') for (const [k, v] of Object.entries(jobs.goes)) if (num(v, -1) >= 0) s.jobs.goes[k] = v as number;
+  s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));
+  return s;
+}
+
+/** Happiness multiplies what the town makes: ×0.6 at 0, ×1 at 50, ×1.5 at 100 (design 7.4). */
+export function happinessFactor(h: number): number {
+  const c = Math.max(0, Math.min(100, h));
+  return c <= 50 ? 0.6 + (0.4 * c) / 50 : 1 + (0.5 * (c - 50)) / 50;
+}
+
+/** The round sum a producer's coin is: the smallest of COIN_SUMS at least COIN_SECONDS of its rate. */
+export function coinOf(rate: number): number {
+  const want = rate * COIN_SECONDS;
+  for (const c of COIN_SUMS) if (c >= want) return c;
+  return COIN_SUMS[COIN_SUMS.length - 1]!;
+}
+
+/** Growers ripen bonuses (design 7.2). */
+const GROWERS = new Set<ProducerKind>(['wheat-field', 'orchard', 'paddock', 'herb-garden', 'hives']);
+
+type Listener = (p: unknown) => void;
+
+export function createEmpire(seed: number, saved: unknown | null, now: number): Empire {
+  const s = readState(saved, seed, now);
+  const listeners = new Map<keyof EmpireEvents, Set<Listener>>();
+  const emit = <E extends keyof EmpireEvents>(e: E, p: EmpireEvents[E]): void => {
+    const set = listeners.get(e);
+    if (set) for (const fn of [...set]) fn(p);
+  };
+
+  // What the last see() found.
+  let world: World | null = null;
+  let spent: Spent | null = null;
+  let found: Found[] = [];
+  let homes = 0;
+  let flags = 0;
+  let natural = new Set<EdgeKey>(s.naturalEdges);
+  // Staffing and rates, worked out again whenever people, producers or happiness change.
+  let list: Producer[] = [];
+  let byKey = new Map<string, Producer>();
+  let allLinks: Link[] = [];
+  let links: ChainLink[] = [];
+  let rate = 0;
+  let happiness = START_HAPPINESS;
+  let wants: Record<Want, number | null> = { food: null, green: null, fun: null, pride: null, safety: null };
+  let counts: WantCounts = { green: 0, fun: 0, pride: 0, guards: 0, ruins: 0 };
+  // Time: `play` counts only by its differences; the first tick of a session anchors it.
+  let lastPlay: number | null = null;
+  let lastNow: number | null = null;
+  // Time away not yet paid (seconds): paid once the town has been seen.
+  let awaySeconds = saved && s.now < now ? (now - s.now) / 1000 : 0;
+  let halls = 0;
+  let warehouses = 0;
+  let seen = false;
+
+  function restaff(): void {
+    const workers = Math.ceil(s.people / PEOPLE_PER_WORKER);
+    const staffed = new Set<string>();
+    for (let i = 0; i < found.length && i < workers; i++) staffed.add(found[i]!.key);
+    const at = new Map<string, CellKey>(found.map((p) => [p.key, p.at]));
+    // What arrives where: a made good (loaves) is worth only as much as its own input (flour) reaches its maker.
+    const input = new Map<string, number>();
+    for (const l of allLinks) if (staffed.has(l.from) && staffed.has(l.to)) input.set(`${l.to}|${l.good}`, Math.max(input.get(`${l.to}|${l.good}`) ?? 0, l.share));
+    const bonus = new Map<string, number>();
+    links = [];
+    for (const l of allLinks) {
+      if (!staffed.has(l.from) || !staffed.has(l.to)) continue;
+      const from = MADE_FROM[l.good];
+      const fed = from ? (input.get(`${l.from}|${from}`) ?? 0) : 1;
+      const worth = CHAIN_UNIT * GOOD_VALUE[l.good] * l.share * fed;
+      if (worth <= 0) continue;
+      bonus.set(l.to, (bonus.get(l.to) ?? 0) + worth);
+      links.push({ from: l.from, to: l.to, fromAt: at.get(l.from)!, toAt: at.get(l.to)!, good: l.good, steps: l.steps, share: l.share, rate: worth });
+    }
+    // The wants, now that what reaches where is known; then happiness multiplies every producer.
+    const foods = new Set<string>();
+    for (const l of links) if ((FOODS as readonly string[]).includes(l.good)) foods.add(l.good);
+    const market = found.some((p) => staffed.has(p.key) && (p.kind === 'stall' || p.kind === 'inn'));
+    wants = wantsOf(counts, s.people, foods.size + (market ? 1 : 0), s.raided);
+    happiness = happinessOf(wants, START_HAPPINESS);
+    const f = happinessFactor(happiness);
+    for (const l of links) l.rate *= f;
+    rate = 0;
+    list = found.map((p) => {
+      const on = staffed.has(p.key);
+      const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * f : 0;
+      rate += r;
+      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on };
+    });
+    byKey = new Map(list.map((p) => [p.key, p]));
+  }
+
+  // ── ripe bonuses ──
+  function golden(key: string): boolean {
+    return links.some((l) => l.from === key && l.share >= 1);
+  }
+  function ripeGold(p: Producer): number {
+    return Math.round(Math.max(RIPE_MIN, RIPE_SECONDS * p.rate) * (golden(p.key) ? RIPE_GOLDEN : 1));
+  }
+  function barnFor(p: Producer): Producer | null {
+    const x = keyX(p.at), z = keyZ(p.at);
+    for (const b of list) if (b.kind === 'barn' && b.staffed && (keyX(b.at) - x) ** 2 + (keyZ(b.at) - z) ** 2 <= BARN_REACH * BARN_REACH) return b;
+    return null;
+  }
+  function pay(gold: number, at: CellKey): void {
+    if (gold <= 0) return;
+    s.gold += gold;
+    emit('earned', { at, gold });
+  }
+  function gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null {
+    const i = s.ripe.indexOf(key);
+    const p = byKey.get(key);
+    if (i < 0 || !p) return null;
+    s.ripe.splice(i, 1);
+    const gold = Math.round(ripeGold(p) * (by === 'job' ? RIPE_BY_JOB : 1));
+    const to = links.find((l) => l.from === key);
+    const stops: CellKey[] = to ? [p.at, to.toAt] : [p.at];
+    const id = s.nextGathering++;
+    if (by === 'auto') {
+      const barn = barnFor(p);
+      pay(gold, barn ? barn.at : p.at);
+    } else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
+    emit('changed', null);
+    return { id, key, kind: p.kind, gold, stops };
+  }
+  function carried(id: number, stop: number): void {
+    const i = s.carrying.findIndex((c) => c.id === id);
+    if (i < 0) return;
+    const c = s.carrying[i]!;
+    if (stop < c.last) return;
+    s.carrying.splice(i, 1);
+    pay(c.gold, c.at);
+    emit('changed', null);
+  }
+  function ripen(dt: number): boolean {
+    let changed = false;
+    for (const p of list) {
+      if (!p.staffed || !GROWERS.has(p.kind)) continue;
+      if (s.ripe.includes(p.key)) continue;
+      const g = (s.grow[p.key] ?? 0) + dt;
+      if (g < RIPEN) {
+        s.grow[p.key] = g;
+        continue;
+      }
+      s.grow[p.key] = 0;
+      s.ripe.push(p.key);
+      changed = true;
+      if (barnFor(p)) gather(p.key, 'auto');
+      else emit('ripe', { key: p.key });
+    }
+    for (let i = s.carrying.length - 1; i >= 0; i--) {
+      const c = s.carrying[i]!;
+      if (c.due > s.played) continue;
+      s.carrying.splice(i, 1);
+      pay(c.gold, c.at);
+      changed = true;
+    }
+    return changed;
+  }
+
+  function blocksLeft(): number {
+    if (!spent) return s.blocksIn - s.lost.blocks - squaresToBlocks(s.lost.squares);
+    return s.blocksIn - spent.blocks - s.lost.blocks - squaresToBlocks(spent.squares + s.lost.squares);
+  }
+  function held(p: SpecialPiece): number {
+    return (s.owned[p] ?? 0) - (spent?.specials[p] ?? 0) - (s.lost.specials[p] ?? 0);
+  }
+
+  function goal(): Goal {
+    return goalOf(s.chapter, {
+      houseBuilt: homes > 0 || s.houseAt !== null,
+      nightPassed: nightPassed(),
+      people: s.people,
+      stallEarning: list.some((p) => p.kind === 'stall' && p.staffed && p.rate > 0),
+      flags,
+    });
+  }
+  function nightPassed(): boolean {
+    return s.houseAt !== null && s.played - s.houseAt >= FIRST_NIGHT;
+  }
+  function checkChapter(): void {
+    for (;;) {
+      const g = goal();
+      if (s.chapter > LAST_RULED || g.done < g.of) return;
+      s.chapter++;
+      for (const [p, n] of Object.entries(GIFTS[s.chapter] ?? {}) as [SpecialPiece, number][]) s.owned[p] = (s.owned[p] ?? 0) + n;
+      emit('chapter', { n: s.chapter });
+      emit('changed', null);
+    }
+  }
+
+  function specialPrice(p: SpecialPiece): number {
+    return Math.round(SPECIAL[p].price * SPECIAL[p].growth ** (s.bought.specials[p] ?? 0));
+  }
+  function blockPrice(n: number): number {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += BLOCK_PRICE.first * BLOCK_PRICE.growth ** (s.bought.blocks + i);
+    return Math.ceil(sum - 1e-9);
+  }
+
+  function see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
+    if (s.baseSeq === null) {
+      s.baseSeq = w.nextSeq;
+      s.naturalEdges = edgesOf(w);
+      natural = new Set(s.naturalEdges);
+    }
+    const now = spentIn(w, s.baseSeq, natural);
+    // A ruin of the player's that is gone now was erased: its cost is written off, not given back.
+    if (spent)
+      for (const [cell, c] of spent.ruins) {
+        if (w.blocks.has(cell)) continue;
+        writeOff(c);
+      }
+    spent = now;
+    world = w;
+    const ruined = ruinedStructures(shape);
+    counts = countWants(shape, mask, ruined);
+    found = findProducers(shape, dressing, mask, ruined);
+    allLinks = findLinks(found, dressing?.nav ?? null);
+    if (dressing) {
+      // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
+      const keys = new Set(found.map((p) => p.key));
+      for (const k of Object.keys(s.made)) if (!keys.has(k)) delete s.made[k];
+      for (const k of Object.keys(s.grow)) if (!keys.has(k)) delete s.grow[k];
+      s.ripe = s.ripe.filter((k) => keys.has(k));
+    }
+    homes = homesOf(shape, mask, ruined);
+    flags = 0;
+    for (const b of w.blocks.values()) if (b.kind === 'flag' && !b.ruin) flags++;
+    halls = 0;
+    warehouses = 0;
+    for (const [id, r] of shape.roles) {
+      if (ruined.has(id)) continue;
+      if (r.role === 'town-hall') halls++;
+      else if (r.role === 'warehouse') warehouses++;
+    }
+    seen = true;
+    discover(shape, dressing, mask);
+    if (s.people > homes) s.people = homes;
+    if (homes > 0 && s.houseAt === null) s.houseAt = s.played;
+    restaff();
+    checkChapter();
+    emit('changed', null);
+  }
+  function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
+    const made = new Set(s.discovered);
+    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0), made)) {
+      const prize = prizeOf(entry);
+      s.discovered.push(entry.id);
+      s.blocksIn += prize.blocks;
+      s.gold += prize.gold;
+      const at = entryAt(entry, shape, dressing) ?? found[0]?.at ?? 0;
+      emit('discovered', { entry: entry.id, at, gold: prize.gold, blocks: prize.blocks });
+      emit('blocks', { at, n: prize.blocks, why: 'discovery' });
+    }
+  }
+  function writeOff(c: Cost): void {
+    s.lost.blocks += c.blocks;
+    s.lost.squares += c.squares;
+    if (c.special) s.lost.specials[c.special] = (s.lost.specials[c.special] ?? 0) + 1;
+  }
+
+  function tick(clock: number, play: number): void {
+    const dt = lastPlay === null ? 0 : Math.max(0, Math.min(MAX_TICK, play - lastPlay));
+    // Clock time the play did not cover is time away (a hidden tab); a blink of it is only a pause.
+    if (lastNow !== null) {
+      const gap = (clock - lastNow) / 1000 - dt;
+      if (gap >= AWAY_MIN) awaySeconds += gap;
+    }
+    lastPlay = play;
+    lastNow = clock;
+    s.now = clock;
+    if (awaySeconds >= AWAY_MIN && seen) payAway();
+    if (dt <= 0) return;
+    s.played += dt;
+    let changed = false;
+    for (const p of list) {
+      if (!p.staffed || p.rate <= 0) continue;
+      const m = (s.made[p.key] ?? 0) + p.rate * dt;
+      const coin = coinOf(p.rate);
+      if (m >= coin) {
+        const n = Math.floor(m / coin);
+        s.gold += n * coin;
+        s.made[p.key] = m - n * coin;
+        emit('earned', { at: p.at, gold: n * coin });
+        changed = true;
+      } else s.made[p.key] = m;
+    }
+    if (ripen(dt)) changed = true;
+    if (s.played >= s.nextBoat && s.people < homes && (s.people < FIRST_SETTLERS || happiness >= HAPPY_TO_ARRIVE)) {
+      const n = Math.min(BOAT_MAX, homes - s.people);
+      s.people += n;
+      // Happiness sets how fast they come (design 7.4): as much faster as it multiplies the town's work.
+      s.nextBoat = s.played + BOAT_EVERY / happinessFactor(happiness);
+      restaff();
+      emit('settlers', { n });
+      changed = true;
+    }
+    const before = s.chapter;
+    checkChapter();
+    if (s.chapter !== before) changed = true;
+    if (changed) emit('changed', null);
+  }
+
+  function payAway(): void {
+    const a = awayEarnings(list, awaySeconds, awayHours(halls, warehouses));
+    awaySeconds = 0;
+    if (a.gold <= 0) return;
+    s.gold += a.gold;
+    emit('away', a);
+    emit('changed', null);
+  }
+
+  function allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' } {
+    let blocks = 0;
+    let squares = 0;
+    const specials: Partial<Record<SpecialPiece, number>> = {};
+    const base = spent ? spent.squares + s.lost.squares : s.lost.squares;
+    for (let i = 0; i < edits.length; i++) {
+      const c = editCost(world, edits[i]!);
+      if (c.special) {
+        const n = (specials[c.special] ?? 0) + 1;
+        if (n > held(c.special)) return i > 0 ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'special' };
+        specials[c.special] = n;
+      }
+      const b = blocks + c.blocks;
+      const q = squares + c.squares;
+      const extra = b + squaresToBlocks(base + q) - squaresToBlocks(base);
+      if ((c.blocks > 0 || c.squares > 0) && extra > blocksLeft()) return i > 0 ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'blocks' };
+      blocks = b;
+      squares = q;
+    }
+    return { ok: true, edits };
+  }
+
+  function addBlocks(n: number, at: CellKey | null, why: EmpireEvents['blocks']['why']): void {
+    if (n <= 0) return;
+    s.blocksIn += n;
+    emit('blocks', { at, n, why });
+    emit('changed', null);
+  }
+
+  const empire: Empire = {
+    get gold() {
+      return Math.floor(s.gold);
+    },
+    get rate() {
+      return rate;
+    },
+    get blocks() {
+      return blocksLeft();
+    },
+    get people() {
+      return s.people;
+    },
+    get homes() {
+      return homes;
+    },
+    get happiness() {
+      return happiness;
+    },
+    get wants() {
+      return wants;
+    },
+    get lowestWant() {
+      return lowestOf(wants);
+    },
+    get chapter() {
+      return s.chapter;
+    },
+    get goal() {
+      return goal();
+    },
+    get night() {
+      if (s.chapter > 1) return 1;
+      if (s.houseAt === null) return 0;
+      return Math.min(1, (s.played - s.houseAt) / FIRST_NIGHT);
+    },
+    producers: () => list,
+    links: () => links,
+    ripe() {
+      const out: Ripe[] = [];
+      for (const k of s.ripe) {
+        const p = byKey.get(k);
+        if (p) out.push({ key: k, at: p.at, kind: p.kind, golden: golden(k) });
+      }
+      return out;
+    },
+    suggestions() {
+      const ok = (p: SpecialPiece) => SPECIAL[p].chapter <= s.chapter || held(p) > 0;
+      return suggest(new Set(s.discovered), blocksLeft(), ok).map((entry) => ({ entry }));
+    },
+    specials() {
+      const out: { piece: SpecialPiece; price: number; held: number }[] = [];
+      for (const p of SPECIAL_PIECES) {
+        const h = held(p);
+        if (SPECIAL[p].chapter <= s.chapter || h > 0) out.push({ piece: p, price: specialPrice(p), held: Math.max(0, h) });
+      }
+      return out;
+    },
+    blockPrice,
+    on(e, fn) {
+      let set = listeners.get(e);
+      if (!set) listeners.set(e, (set = new Set()));
+      set.add(fn as Listener);
+      return () => void set.delete(fn as Listener);
+    },
+    allows,
+    buyBlocks(n) {
+      if (!(n >= 1)) return false;
+      n = Math.floor(n);
+      const price = blockPrice(n);
+      if (price > s.gold) return false;
+      s.gold -= price;
+      s.bought.blocks += n;
+      addBlocks(n, null, 'bought');
+      return true;
+    },
+    buySpecial(p) {
+      if (SPECIAL[p].chapter > s.chapter) return false;
+      const price = specialPrice(p);
+      if (price > s.gold) return false;
+      s.gold -= price;
+      s.owned[p] = (s.owned[p] ?? 0) + 1;
+      s.bought.specials[p] = (s.bought.specials[p] ?? 0) + 1;
+      emit('changed', null);
+      return true;
+    },
+    gather,
+    carried,
+    jobPaid(job, quality, at) {
+      const q = Math.max(0, Math.min(1, Number.isFinite(quality) ? quality : 0));
+      if (job !== 'fishing' && job !== 'felling') return { gold: 0, blocks: 0 };
+      const day = Math.floor(s.played / TOWN_DAY);
+      if (s.jobs.day !== day) s.jobs = { day, goes: {} };
+      const goes = (s.jobs.goes[job] ?? 0) + 1;
+      s.jobs.goes[job] = goes;
+      const taper = goes <= JOB.fullGoes ? 1 : JOB.taper ** (goes - JOB.fullGoes);
+      if (job === 'fishing') {
+        const gold = Math.max(1, Math.round(JOB.fishGold * (0.5 + q) * taper));
+        pay(gold, at);
+        emit('changed', null);
+        return { gold, blocks: 0 };
+      }
+      const blocks = Math.max(1, Math.round(JOB.fellBlocks * (0.5 + q) * taper));
+      addBlocks(blocks, at, 'felling');
+      return { gold: 0, blocks };
+    },
+    setRaided() {
+      if (s.raided) return;
+      s.raided = true;
+      restaff();
+      emit('changed', null);
+    },
+    see,
+    tick,
+    snapshot: () => structuredClone(s),
+  };
+  return empire;
+}

@@ -1,0 +1,161 @@
+// Chains (design 7.2): goods carried from one producer to the next, and what each link is worth by the
+// walk between the two buildings. Owner: Rules. Pure.
+//
+// The links, each from a source to the nearest takers by walking (a source feeds its three nearest; a
+// taker keeps the nearest source of each good):
+//
+//   grain   wheat field → windmill          flour   windmill → bakery
+//   loaves  bakery → stall, inn, shop       fish    fisher's pier → stall, inn
+//   apples  orchard → shop, inn, stall      wool    paddock → shop, inn  (a bakery is a shop too)
+//   herbs   herb garden → shop, inn, stall  honey   hives → shop, inn, stall
+//   ship    quay, port → shop, inn, stall
+//
+// LAYOUT COUNTS: a link is worth its full bonus when the walk along the town's walking graph between the
+// two buildings is LINK_FULL steps or less, falling evenly to nothing at LINK_NONE. A walk is counted in
+// steps from any place a person stands at one building (outside a door; else beside it) to any at the other.
+
+import { above, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import type { NavGraph } from '@/resolve/plan';
+import type { ChainLink, ProducerKind } from '../lights-api';
+import type { Found } from './gold';
+import { GOOD_VALUE, LINK_FULL, LINK_NONE, LINK_TAKERS } from './tuning';
+
+export type Good = ChainLink['good'];
+
+/** What each source makes and who takes it. */
+const MAKES: Partial<Record<ProducerKind, { good: Good; to: readonly ProducerKind[] }>> = {
+  'wheat-field': { good: 'grain', to: ['windmill'] },
+  windmill: { good: 'flour', to: ['bakery'] },
+  bakery: { good: 'loaves', to: ['stall', 'inn', 'shop'] },
+  pier: { good: 'fish', to: ['stall', 'inn'] },
+  orchard: { good: 'apples', to: ['shop', 'bakery', 'inn', 'stall'] },
+  paddock: { good: 'wool', to: ['shop', 'bakery', 'inn'] },
+  'herb-garden': { good: 'herbs', to: ['shop', 'bakery', 'inn', 'stall'] },
+  hives: { good: 'honey', to: ['shop', 'bakery', 'inn', 'stall'] },
+  quay: { good: 'ship', to: ['shop', 'bakery', 'inn', 'stall'] },
+  port: { good: 'ship', to: ['shop', 'bakery', 'inn', 'stall'] },
+};
+/** The good a made good is made from (loaves need flour to reach the bakery). */
+export const MADE_FROM: Partial<Record<Good, Good>> = { loaves: 'flour' };
+
+export interface Link {
+  /** Producer keys. */
+  from: string;
+  to: string;
+  good: Good;
+  /** Steps walked between the two (LINK_NONE or more is never a link). */
+  steps: number;
+  /** How much of its bonus the walk allows: 1 at LINK_FULL steps or less, 0 at LINK_NONE. */
+  share: number;
+}
+
+/** How much of a link's bonus a walk of `steps` allows. */
+export function shareOf(steps: number): number {
+  if (steps <= LINK_FULL) return 1;
+  if (steps >= LINK_NONE) return 0;
+  return (LINK_NONE - steps) / (LINK_NONE - LINK_FULL);
+}
+
+/** The walking-graph nodes a person stands on to reach a producer: outside its doors, else beside it. */
+function placesOf(p: Found, nav: NavGraph): number[] {
+  const out = new Set<number>();
+  if (p.structure !== null) for (const i of nav.doorsOf.get(p.structure) ?? []) if (nav.doors[i]!.node >= 0) out.add(nav.doors[i]!.node);
+  if (out.size > 0) return [...out];
+  const near = (c: CellKey) => {
+    const n = nav.nodeAt.get(c);
+    if (n !== undefined) out.add(n);
+  };
+  for (const c of p.cells) {
+    const up = above(c);
+    for (const k of [c, up]) {
+      if (k === NO_CELL) continue;
+      near(k);
+      for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
+        const n = neighbor(k, d);
+        if (n !== NO_CELL) near(n);
+      }
+    }
+  }
+  return [...out];
+}
+
+/** Scratch for the bounded walks, kept between calls (sized to the largest graph seen). */
+let seenAt = new Int32Array(0);
+let depth = new Int32Array(0);
+let queue = new Int32Array(0);
+let stamp = 0;
+
+/** Every link of a town (whether or not its ends are staffed). `nav` null: no links (no dressing yet). */
+export function findLinks(found: readonly Found[], nav: NavGraph | null): Link[] {
+  if (!nav || nav.nodes.length === 0) return [];
+  const n = nav.nodes.length;
+  if (seenAt.length < n) {
+    seenAt = new Int32Array(n);
+    depth = new Int32Array(n);
+    queue = new Int32Array(n);
+    stamp = 0;
+  }
+  const places = new Map<string, number[]>();
+  const placesFor = (p: Found) => {
+    let v = places.get(p.key);
+    if (!v) places.set(p.key, (v = placesOf(p, nav)));
+    return v;
+  };
+  // Takers by kind, and which node is a taker's place.
+  const takersAt = new Map<number, Found[]>();
+  for (const p of found) {
+    for (const node of placesFor(p)) {
+      let list = takersAt.get(node);
+      if (!list) takersAt.set(node, (list = []));
+      list.push(p);
+    }
+  }
+  const best = new Map<string, Link>(); // `${to}|${good}` → the nearest source's link
+  for (const src of found) {
+    const makes = MAKES[src.kind];
+    if (!makes) continue;
+    const starts = placesFor(src);
+    if (starts.length === 0) continue;
+    // A walk out from the source, at most LINK_NONE − 1 steps, nearest first.
+    stamp++;
+    let head = 0;
+    let tail = 0;
+    for (const s of starts) {
+      if (seenAt[s] === stamp) continue;
+      seenAt[s] = stamp;
+      depth[s] = 0;
+      queue[tail++] = s;
+    }
+    const reached = new Map<string, { p: Found; steps: number }>();
+    while (head < tail) {
+      const node = queue[head++]!;
+      const d = depth[node]!;
+      for (const t of takersAt.get(node) ?? []) {
+        if (t.key === src.key || !makes.to.includes(t.kind) || reached.has(t.key)) continue;
+        reached.set(t.key, { p: t, steps: d });
+      }
+      if (d + 1 >= LINK_NONE) continue;
+      for (let i = nav.linkStart[node]!; i < nav.linkStart[node + 1]!; i++) {
+        const l = nav.links[nav.linkOf[i]!]!;
+        const o = l.a === node ? l.b : l.a;
+        if (seenAt[o] === stamp) continue;
+        seenAt[o] = stamp;
+        depth[o] = d + 1;
+        queue[tail++] = o;
+      }
+    }
+    // The nearest takers (insertion order is nearest first).
+    let fed = 0;
+    for (const { p, steps } of reached.values()) {
+      if (fed >= LINK_TAKERS) break;
+      fed++;
+      const k = `${p.key}|${makes.good}`;
+      const was = best.get(k);
+      if (!was || steps < was.steps || (steps === was.steps && src.key < was.from)) best.set(k, { from: src.key, to: p.key, good: makes.good, steps, share: shareOf(steps) });
+    }
+  }
+  return [...best.values()].sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : a.good < b.good ? -1 : a.good > b.good ? 1 : 0));
+}
+
+/** The worth of a good arriving (design 7.2: grain 1, flour 1.5, loaves at a stall 4, …), in chain units. */
+export const valueOf = (g: Good): number => GOOD_VALUE[g];
