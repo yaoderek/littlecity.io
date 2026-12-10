@@ -34,7 +34,7 @@
 // A one-level step in the ground with no carved steps is not linked, nor is
 // anything else the list above does not name.
 
-import { above, below, columnIndex, E, edgeOf, key, keyY, neighbor, NO_CELL, opposite, S, SIZE_X, SIZE_Y, SIZE_Z, type CellKey, type Dir4, type EdgeKey, keyX, keyZ } from '@/core/grid';
+import { above, below, columnIndex, E, edgeOf, key, keyY, neighbor, NO_CELL, opposite, S, SIZE_Y, type CellKey, type Dir4, type EdgeKey, keyX, keyZ, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import { MAT } from '@/core/world';
 import { NAV } from '@/style/people';
@@ -234,8 +234,8 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
     }
     // stairs and arches are added from the block loop; anything else is in the way
   };
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       const h = terrain.height[columnIndex(x, z)]!;
       if (h > 0 && h < SIZE_Y) stand(key(x, h, z));
     }

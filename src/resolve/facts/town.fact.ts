@@ -5,7 +5,7 @@
 // Counts per role are rule output, so they live in `townRoles`, which only
 // decoration, urban and life rules can read (it uses facts.shape).
 
-import { columnIndex, key, keyY, SIZE_X, SIZE_Y, SIZE_Z, type CellKey } from '@/core/grid';
+import { columnIndex, key, keyY, SIZE_Y, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { isFloorKind, KINDS, type StructureKind } from '@/core/kinds';
 import type { Role } from '@/core/vocab';
 import type { StructureId } from '../plan';
@@ -67,8 +67,8 @@ export const townFacts = defineFact<TownFacts>('townFacts', (f) => {
     if (!standable(f, c)) return;
     if (highestWalkable === null || keyY(c) > keyY(highestWalkable) || (keyY(c) === keyY(highestWalkable) && c < highestWalkable)) highestWalkable = c;
   };
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       const h = f.terrain.height[columnIndex(x, z)]!;
       if (h > 0) better(key(x, h, z));
     }

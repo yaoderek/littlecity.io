@@ -19,7 +19,7 @@
 // that rectangle's region key, and reuses the entry while the key is equal.
 // The memo is pure from the outside: same content, same value.
 
-import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
+import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, type EdgeKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { defineFact, type Facts } from './api';
 
 function mix(h: number, k: number): number {
@@ -108,8 +108,8 @@ function buildContentKeys(f: Facts): ContentKeys {
   // Prefix XOR tables, (SIZE_X + 1) × (SIZE_Z + 1), row z + 1 and column x + 1 hold column (x, z).
   const pa = new Int32Array(W * (SIZE_Z + 1));
   const pb = new Int32Array(W * (SIZE_Z + 1));
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       const col = columnIndex(x, z);
       const ha = fmix(mix(mix(mix(mix(mix(SEED_A, seed), col), t.height[col]!), t.material[col]!), accA[col]!));
       const hb = fmix(mix(mix(mix(mix(mix(SEED_B, accB[col]!), t.material[col]!), t.height[col]!), col), seed));

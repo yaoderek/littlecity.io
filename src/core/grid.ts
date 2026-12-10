@@ -35,7 +35,36 @@ export function setMapSize(n: number): void {
   CHUNKS_X = Math.ceil(n / CHUNK);
   CHUNKS_Z = Math.ceil(n / CHUNK);
   KEY_LIMIT = n <= 64 ? SIZE_Y << 12 : key(n - 1, SIZE_Y - 1, n - 1) + 1;
+  SCAN_X0 = SCAN_Z0 = 0;
+  SCAN_X1 = SCAN_Z1 = n;
   mapSizeVersion++;
+}
+
+/**
+ * The part of the map a resolve works over (columns x0 ≤ x < x1, z0 ≤ z < z1): the whole map, except
+ * while one district of a big world is resolved on its own (src/resolve/districts.ts). Rules and facts
+ * that scan the map, or treat its edge as where ships come from and go, read these. Live bindings.
+ */
+export let SCAN_X0 = 0;
+export let SCAN_Z0 = 0;
+export let SCAN_X1 = 48;
+export let SCAN_Z1 = 48;
+/** Runs fn with the scan box set to these columns (clamped to the map), then puts the whole map back. */
+export function withScanBox<T>(x0: number, z0: number, x1: number, z1: number, fn: () => T): T {
+  const was = [SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1] as const;
+  SCAN_X0 = Math.max(0, x0);
+  SCAN_Z0 = Math.max(0, z0);
+  SCAN_X1 = Math.min(SIZE_X, x1);
+  SCAN_Z1 = Math.min(SIZE_Z, z1);
+  try {
+    return fn();
+  } finally {
+    [SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1] = was;
+  }
+}
+/** The column is inside the scan box. */
+export function inScan(x: number, z: number): boolean {
+  return x >= SCAN_X0 && z >= SCAN_Z0 && x < SCAN_X1 && z < SCAN_Z1;
 }
 /** World height of one cell (one storey). */
 export const CELL_H = 0.8;

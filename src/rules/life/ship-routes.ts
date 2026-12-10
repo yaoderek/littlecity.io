@@ -24,7 +24,7 @@
 //      to lie a little off; the mooring lines take it the last stretch. A
 //      departure glides on ahead and turns away to another edge.
 
-import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { Terrain } from '@/core/world';
 import { TERRAIN } from '@/style/terrain';
@@ -87,8 +87,8 @@ export function seaFieldUncached(blocked: Uint8Array): SeaField {
   fine();
   const dist = new Float32Array(NX * NZ).fill(REACH);
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && blocked[columnIndex(x, z)] === 1;
-  for (let z = 0; z < SIZE_Z; z++) {
-    for (let x = 0; x < SIZE_X; x++) {
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++) {
       if (!is(x, z)) continue;
       let edge = false;
       for (let dz = -1; dz <= 1 && !edge; dz++) {
@@ -261,7 +261,7 @@ export interface Graph {
   prev: Int32Array;
 }
 
-const inMap = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z;
+const inMap = (x: number, z: number): boolean => inScan(x, z);
 
 /** Dijkstra from the column holding `from` over columns where a disc of radius r fits. */
 export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
@@ -368,11 +368,12 @@ export interface EdgePoint {
 export function edgePoints(field: SeaField, inset: number, r: number): EdgePoint[] {
   const out: EdgePoint[] = [];
   const keep = Math.ceil(TERRAIN.slabRadius + r + 1);
-  for (let v = keep; v <= SIZE_X - keep; v += 2) {
-    out.push({ x: v, z: inset, yaw: 0, side: 0 });
-    out.push({ x: SIZE_X - inset, z: v, yaw: -Math.PI / 2, side: 1 });
-    out.push({ x: v, z: SIZE_Z - inset, yaw: Math.PI, side: 2 });
-    out.push({ x: inset, z: v, yaw: Math.PI / 2, side: 3 });
+  // The map's edge, or a district's (src/resolve/districts.ts): the scan box's.
+  for (let v = keep; v <= SCAN_X1 - SCAN_X0 - keep; v += 2) {
+    out.push({ x: SCAN_X0 + v, z: SCAN_Z0 + inset, yaw: 0, side: 0 });
+    out.push({ x: SCAN_X1 - inset, z: SCAN_Z0 + v, yaw: -Math.PI / 2, side: 1 });
+    out.push({ x: SCAN_X0 + v, z: SCAN_Z1 - inset, yaw: Math.PI, side: 2 });
+    out.push({ x: SCAN_X0 + inset, z: SCAN_Z0 + v, yaw: Math.PI / 2, side: 3 });
   }
   return out.filter((p) => field.at(p.x, p.z) >= r + 0.3);
 }
@@ -405,7 +406,9 @@ export const beyond = (h: HullSize): number => h.bow - h.stern + 2.5;
 /** Signed distance from the map's edge (the slab's rounded square): negative inside. The renderer's wall is the same. */
 export function mapEdge(x: number, z: number): number {
   const R = TERRAIN.slabRadius;
-  const qx = Math.abs(x - SIZE_X / 2) - (SIZE_X / 2 - R), qz = Math.abs(z - SIZE_Z / 2) - (SIZE_Z / 2 - R);
+  // The map's edge, or a district's while one is resolved (the scan box).
+  const hx = (SCAN_X1 - SCAN_X0) / 2, hz = (SCAN_Z1 - SCAN_Z0) / 2;
+  const qx = Math.abs(x - SCAN_X0 - hx) - (hx - R), qz = Math.abs(z - SCAN_Z0 - hz) - (hz - R);
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - R;
 }
 

@@ -12,7 +12,7 @@
 //
 // The harbour system poles the barge to and fro (src/life/ships/barge.ts).
 
-import { columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z } from '@/core/grid';
+import { columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import { defineFact, type Facts } from '@/resolve/facts/api';
@@ -81,7 +81,7 @@ export function riverWater(f: Facts, low: Uint8Array): (x: number, z: number) =>
 /** The barge keeps to the river: the sea, a lake or a cove is no water of its (1 = not its water). */
 function riverOnly(low: Uint8Array, river: (x: number, z: number) => boolean): Uint8Array {
   const m = new Uint8Array(low);
-  for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) if (!river(x, z)) m[columnIndex(x, z)] = 1;
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (!river(x, z)) m[columnIndex(x, z)] = 1;
   return m;
 }
 
@@ -144,8 +144,8 @@ export function riverRun(f: Facts): RiverRun | null {
   for (const a of ends) {
     const g = graphFrom(water, a, BARGE_CLEAR);
     let mouth = -1, best = Infinity;
-    for (let z = 0; z < SIZE_Z; z++) {
-      for (let x = 0; x < SIZE_X; x++) {
+    for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
+      for (let x = SCAN_X0; x < SCAN_X1; x++) {
         const i = columnIndex(x, z);
         if (low[i] || river(x, z) || g.cost[i]! === Infinity || g.cost[i]! >= best) continue;
         if (!DIR4.some(([dx, dz]) => river(x + dx, z + dz))) continue;

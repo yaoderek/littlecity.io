@@ -22,7 +22,7 @@
 // Dressing stage only (it reads the quay walls' roles from the finished
 // shape). Pure; computed once per resolve.
 
-import { columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type Dir4 } from '@/core/grid';
+import { columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { socketsOfType } from '@/resolve/facts/plan-index.fact';
@@ -386,10 +386,11 @@ export function shipLanes(f: Facts): (x: number, z: number) => boolean {
  */
 export const edgeWater = defineFact<Uint8Array>('edgeWater', (f) => {
   const m = new Uint8Array(SIZE_X * SIZE_Z);
-  const free = (x: number, z: number): boolean => inColumnBounds(x, z) && f.terrain.height[columnIndex(x, z)] === 0 && !f.kinds.has(key(x, 0, z));
+  const free = (x: number, z: number): boolean => inScan(x, z) && f.terrain.height[columnIndex(x, z)] === 0 && !f.kinds.has(key(x, 0, z));
   const stack: number[] = [];
-  for (let i = 0; i < SIZE_X; i++) {
-    for (const [x, z] of [[i, 0], [i, SIZE_Z - 1], [0, i], [SIZE_X - 1, i]] as const) {
+  for (let i = 0; i < Math.max(SCAN_X1 - SCAN_X0, SCAN_Z1 - SCAN_Z0); i++) {
+    const xi = Math.min(SCAN_X1 - 1, SCAN_X0 + i), zi = Math.min(SCAN_Z1 - 1, SCAN_Z0 + i);
+    for (const [x, z] of [[xi, SCAN_Z0], [xi, SCAN_Z1 - 1], [SCAN_X0, zi], [SCAN_X1 - 1, zi]] as const) {
       if (free(x, z) && !m[columnIndex(x, z)]) {
         m[columnIndex(x, z)] = 1;
         stack.push(columnIndex(x, z));
