@@ -1,26 +1,32 @@
 import { describe, expect, test } from 'vitest';
-import { blendField, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
+import { blendField, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
 
 describe('the mist field', () => {
   const size = 96;
   const mask = standInMask(size, 48, 48, 20);
   const f = mistField(size, mask.bytes);
-  const clear = (x: number, z: number): number => f[(z * size + x) * 4]! / 255;
   const seen = (x: number, z: number): number => f[(z * size + x) * 4 + 1]! / 255;
+  /** How clear the drawn mist is at a point, as the shaders draw it, with the outline's drift at `w`. */
+  const clear = (x: number, z: number, w = 0): number => edgeClear(edgeAt(f, size, x, z) + w);
 
-  test('every clear column is fully clear, to its edge', () => {
-    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) if (mask.bytes[z * size + x] === 2) expect(clear(x, z)).toBe(1);
+  test('every clear column is fully clear, to its edge, whatever the drift', () => {
+    for (let z = 0; z < size; z++) {
+      for (let x = 0; x < size; x++) {
+        if (mask.bytes[z * size + x] !== 2) continue;
+        for (const w of [-EDGE_WOBBLE, EDGE_WOBBLE]) expect(clear(x + 0.5, z + 0.5, w)).toBe(1);
+      }
+    }
   });
 
-  test('past the light the mist thickens smoothly, with no step', () => {
-    let last = 1;
-    for (let x = 48; x < size; x++) {
-      const c = clear(x, 48);
-      expect(c).toBeLessThanOrEqual(last + 1e-9);
-      expect(last - c).toBeLessThan(0.3);
-      last = c;
+  test('a column past the border is plainly under mist: the mist comes on within a column', () => {
+    for (let z = 0; z < size; z++) {
+      for (let x = 0; x < size; x++) {
+        if (mask.bytes[z * size + x] === 2) continue;
+        // (Beside a clear column: its middle is half a column from the border.)
+        expect(clear(x + 0.5, z + 0.5, -EDGE_WOBBLE)).toBeLessThan(0.36);
+        if (edgeAt(f, size, x + 0.5, z + 0.5) > 1.4) expect(clear(x + 0.5, z + 0.5, -EDGE_WOBBLE)).toBe(0);
+      }
     }
-    expect(clear(48 + 30, 48)).toBe(0);
   });
 
   test('seen ground shows through; far beyond it is unknown', () => {
@@ -36,10 +42,10 @@ describe('the world never ends where it can be seen', () => {
     const all = new Uint8Array(size * size).fill(2);
     const f = mistField(size, all);
     for (let i = 0; i < size; i++) {
-      for (const [x, z] of [[i, 0], [0, i], [i, size - 1], [size - 1, i]] as const) expect(f[(z * size + x) * 4]).toBeLessThan(40);
+      for (const [x, z] of [[i, 0], [0, i], [i, size - 1], [size - 1, i]] as const) expect(edgeClear(edgeAt(f, size, x + 0.5, z + 0.5))).toBe(0);
     }
     // well inside, clear as ever
-    expect(f[(48 * size + 48) * 4]).toBe(255);
+    expect(edgeClear(edgeAt(f, size, 48.5, 48.5))).toBe(1);
   });
 
   test('the bank along the edge wanders (it is no ruled line)', () => {
@@ -93,5 +99,96 @@ describe('the light spreads', () => {
     expect(mid[i(53, 48)]).toBe(fb[i(53, 48)]);
     expect(mid[i(70, 48)]).toBe(fa[i(70, 48)]);
     expect(newShare(r, 10, 8.5)).toBeCloseTo(0.5, 1);
+  });
+});
+
+describe('the mist\'s edge is the border (Derek, 2026-12-09)', () => {
+  /**
+   * Walks out along rays from `from` to where the drawn mist is half on (at both ends of the outline's
+   * drift) and measures how far that point is from the border of the clear columns (the cells the player
+   * may build on): the worst, in columns.
+   */
+  const worstGap = (size: number, bytes: Uint8Array, from: [number, number], rays = 64): number => {
+    const f = mistField(size, bytes);
+    const isClear = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && bytes[z * size + x] === 2;
+    const toBorder = (x: number, z: number): number => {
+      const here = isClear(Math.floor(x), Math.floor(z));
+      let best = 9;
+      for (let zz = Math.floor(z) - 2; zz <= Math.floor(z) + 2; zz++) {
+        for (let xx = Math.floor(x) - 2; xx <= Math.floor(x) + 2; xx++) {
+          if (isClear(xx, zz) === here) continue;
+          best = Math.min(best, Math.hypot(Math.max(xx - x, x - xx - 1, 0), Math.max(zz - z, z - zz - 1, 0)));
+        }
+      }
+      return best;
+    };
+    let worst = 0;
+    for (let k = 0; k < rays; k++) {
+      const a = (k / rays) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+      for (const w of [-EDGE_WOBBLE, 0, EDGE_WOBBLE]) {
+        for (let t = 0; t < size; t += 0.01) {
+          const x = from[0] + dx * t, z = from[1] + dz * t;
+          if (edgeClear(edgeAt(f, size, x, z) + w) < 0.5) {
+            worst = Math.max(worst, toBorder(x, z));
+            break;
+          }
+        }
+      }
+    }
+    return worst;
+  };
+  const disc = (bytes: Uint8Array, size: number, cx: number, cz: number, r: number): void => {
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) <= r) bytes[z * size + x] = 2;
+  };
+
+  test('one light: the mist is half on within half a column of where building stops', () => {
+    const size = 96, bytes = new Uint8Array(size * size);
+    disc(bytes, size, 48, 48, 12);
+    expect(worstGap(size, bytes, [48, 48])).toBeLessThan(0.5);
+  });
+
+  test('a fire and two houses whose lights overlap its edge, and the fire fed to a wider reach', () => {
+    const size = 96, bytes = new Uint8Array(size * size);
+    disc(bytes, size, 48, 48, 10);
+    disc(bytes, size, 57, 48, 5);
+    disc(bytes, size, 56, 52, 5);
+    expect(worstGap(size, bytes, [48, 48])).toBeLessThan(0.5);
+    expect(worstGap(size, bytes, [57, 48])).toBeLessThan(0.5);
+    const fed = bytes.slice();
+    disc(fed, size, 48, 48, 14);
+    expect(worstGap(size, fed, [48, 48])).toBeLessThan(0.5);
+  });
+
+  test('a ragged edge (a stepped coast of columns, a notch, a lone column): checked everywhere, not along rays', () => {
+    const size = 64, bytes = new Uint8Array(size * size);
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) if (x + 0.5 * (z % 3) < 30 && x > 10 && z > 10 && z < 50) bytes[z * size + x] = 2;
+    bytes[30 * size + 25] = 0;
+    bytes[20 * size + 40] = 2;
+    disc(bytes, size, 22, 50, 4);
+    const f = mistField(size, bytes);
+    const isClear = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && bytes[z * size + x] === 2;
+    /** Distance from a point to the nearest clear column's square, and to the nearest other one. */
+    const dist = (x: number, z: number, want: boolean): number => {
+      let best = 9;
+      for (let zz = Math.floor(z) - 2; zz <= Math.floor(z) + 2; zz++) {
+        for (let xx = Math.floor(x) - 2; xx <= Math.floor(x) + 2; xx++) {
+          if (isClear(xx, zz) !== want) continue;
+          best = Math.min(best, Math.hypot(Math.max(xx - x, x - xx - 1, 0), Math.max(zz - z, z - zz - 1, 0)));
+        }
+      }
+      return best;
+    };
+    let wrong = 0;
+    for (let z = 8.05; z < 54; z += 0.1) {
+      for (let x = 8.05; x < 46; x += 0.1) {
+        for (const w of [-EDGE_WOBBLE, EDGE_WOBBLE]) {
+          const c = edgeClear(edgeAt(f, size, x, z) + w);
+          // Inside a clear column: at least half clear. Half a column or more from any: under the mist.
+          if (dist(x, z, true) === 0 && dist(x, z, false) > 0.13 && c < 0.85) wrong++;
+          if (dist(x, z, true) >= 0.5 && c >= 0.5) wrong++;
+        }
+      }
+    }
+    expect(wrong).toBe(0);
   });
 });
