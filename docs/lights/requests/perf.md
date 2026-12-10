@@ -29,18 +29,36 @@ exactly as before (`node tools/digest.mjs | shasum` identical; its bench no slow
 
 ## Numbers
 
-| | before (trunk 203c7251) | after |
-|---|---|---|
-| town: edit (median / worst) | 18.6 / 26.8 | (see the final table) |
-| town: edit + its frame | 21.6 / 30.2 | |
-| town: worst frame in the 2 s after | 52.5 / 280.6 | |
-| chains: edit | 21.6 / 48.0 | |
-| chains: edit + its frame | 25.2 / 56.0 | |
-| chains: worst frame in the 2 s after | 56.1 / 279.2 | |
-| steady life / render (both) | 0.5–0.6 / 0.3–0.4 ms | |
-| Node, town: look / dress / all | 15.8 / 55.5 / 82 ms | 4.3 / 29 / 42 ms |
+**Before and after in one browser, the same minutes of a busy Mac** (`edit.mjs --base ../wt-lights-x-perf-base`:
+the trunk 203c7251 and this branch served one after the other; 15 houses each; steady life 1.0–1.2 ms in all
+four, about twice a quiet machine's: every number here is about twice what Derek's Mac gives):
 
-(The "before" frame after the edit was not the slow one: the dressing came a frame later, 45–77 ms.)
+| ms (median / worst) | town before | town after | chains before | chains after |
+|---|---|---|---|---|
+| the edit | 26.2 / 38.2 | 16.9 / 34.4 | 31.0 / 46.8 | 19.8 / 32.9 |
+| the edit and its frame | 29.9 / 42.3 | 21.2 / 38.4 | 35.1 / 53.0 | 23.8 / 38.9 |
+| worst frame's work in the 2 s after | 49.3 / 249.5 | 24.9 / 91.5 | 48.3 / 263.5 | 23.1 / 101.7 |
+| frames over 33 ms of work (15 houses) | 16 | 4 | 16 | 2 |
+| steady life / render | 1.1 / 0.7 | 1.0 / 0.6 | 1.2 / 0.8 | 1.1 / 0.7 |
+| the scene up (s) | 21.5 | 13.8 | 17.2 | 12.6 |
+
+**On a quiet Mac** (separate runs, steady life 0.4–0.5 ms): town before, 20 houses: edit 18.6 / 26.8, edit and
+its frame 21.6 / 30.2, worst frame after 52.5 / 280.6; town after (run `fix3`): 9.5 / 20.2, 12.5 / 27.6,
+21.1 / 86.3. The worst of each is the first house of the session (code not yet warm) and, about 1.8 s after the
+fifth house in both scenes, the first big ship leaving the player's pier (see Left).
+
+**Profile** (town, ten houses 0.7 s apart, the page's CPU): busy 1,534 → 1,033 ms; the edits 198 → 102 ms, the
+dressings 206 → 143, life's syncs 124 → 46, garbage collection 81 → 30. Top self time before: the collector 81,
+querySelectorAll 80 (the hand buttons, every frame), three's needsUpdate 54, getBoundingClientRect 42,
+findBerths 42, the crowd's follow 28, content keys' mix 27, seaField 25 (the whole sea's field, every edit).
+After: querySelectorAll 73, getBoundingClientRect 34, the collector 30, follow 24, findLinks 17 (the dressing's
+look), the drawing's item visit 15, three 14, poolmesh 13. By owner after: render 105, three 92, people 74,
+rules/life 59, resolve/facts 47, life/lights 46, gen 41, empire/lights 39.
+
+**In Node** (`npm run perf:edit`, ms of CPU, town): the shell's look 15.8 → 3.5, the dressing 55.5 → 29, all
+82 → 41. `see()` on the budget's town 1.01 → 0.68 ms. Free build: `node tools/digest.mjs | shasum` identical
+(11b2ee234e9d…) after every change; `npm run bench -- --no-browser` resolveShape 10.9–12.0 before, 11.2–11.8
+after, resolveDressing 24.5 before, 23.2 after (noise either way).
 
 ## What each fix was
 
@@ -63,7 +81,9 @@ exactly as before (`node tools/digest.mjs | shasum` identical; its bench no slow
    the last four graphs kept by field and start (a ship leaving the same berth on the same sea again).
 8. **No garbage per column** in `columnDistance` (every distance fact) and in the rules' walks: allocation in
    an edit and its dressing 53 → 44 MB in Node (15–20 ms collections were landing in the frames after edits).
-9. **Checks**: `npm run perf:edit`, the CPU-clock budget test.
+9. **`see()` keeps the chains' links** while the producers and the walking graph are the same (the look after
+   an edit reads the last dressing's graph): 0.9 ms of the edit in the page.
+10. **Checks**: `npm run perf:edit`, the CPU-clock budget test.
 
 ## Left, and whose
 
@@ -74,4 +94,11 @@ exactly as before (`node tools/digest.mjs | shasum` identical; its bench no slow
   An incremental join (a district's re-based graph kept while its offsets stand) is Logic's.
 - **`setDressing`** visits every prop of the world on every dressing (4 ms; `src/render/index.ts`
   `syncDressing`): Look/render's. The terrain layer's hash walks all 256 chunks on every edit (0.8 ms).
-- **A ship leaving a berth** searches the whole sea once per sea (100+ ms the first time). Life (ships).
+- **A ship leaving a berth** searches the whole sea once per sea (86–115 ms the first time, was 230–280; kept
+  after). A Dijkstra over every column to every map edge: to go under a frame it must be sliced over frames or
+  bounded. Life (ships, `src/life/ships/visit.ts`, `src/rules/life/ship-routes.ts`).
+- **The hand buttons** (`src/empire/jobs/hand.ts` `obstacles`) query the page and read six boxes every frame
+  (querySelectorAll and getBoundingClientRect, the top of the profile: about 0.2 ms a frame and a forced
+  layout). Jobs.
+- **The first house of a session** is about twice the rest (code not yet warm): 34 ms with its frame on a busy
+  Mac.
