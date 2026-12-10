@@ -23,6 +23,11 @@ export interface JobsEmpire {
    * the Rules owner: docs/lights/requests/jobs.md). Without it the jobs keep it for the page's life.
    */
   kept?(owner: 'jobs'): Record<string, unknown>;
+  /** The chapter (the hands wait for chapter 2's first morning), and what is held (with none of either, felling's hand calls). */
+  readonly chapter?: number;
+  readonly gold?: number;
+  readonly blocks?: number;
+  blockPrice?(n: number): number;
 }
 
 /** What the frame turns keys, mouse and touch into, once a frame. */

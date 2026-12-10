@@ -2,7 +2,7 @@
 // eyes. Owner: Jobs.
 //
 // One job at a time. While it runs the frame owns the eye (view.setEyeCamera: the fly mode's
-// perspective camera), hides the tray and the rest of the interface (hud.hide, or the fly mode's own
+// perspective camera; it glides down to the worker's eyes and back up to the builder's view, ./glide.ts), hides the tray and the rest of the interface (hud.hide, or the fly mode's own
 // class on the interface's root), and lays a
 // layer over the town that takes every click, key and finger and turns them into one JobInput a frame
 // (./input.ts). One Leave button in the corner, and Escape (or the browser letting the captured cursor
@@ -11,11 +11,13 @@
 // The shell calls `step(dt, real)` once a frame (the town's step and real time). Jobs are registered by
 // ./index.ts (fishing, felling); nothing here knows any of them.
 
-import type { TownView } from '@/render/api';
+import type { CameraPose, EyePose, TownView } from '@/render/api';
+import { eyeMatchingOrbit } from '@/render/eyecam';
 import { t } from '@/i18n';
 import { el, isCoarsePointer } from './dom';
 import type { Job, JobContext, JobId, JobsEmpire } from './types';
 import { createInputGather, JOB_KEYS, type FrameInput } from './input';
+import { GLIDE_IN, GLIDE_OUT, glidePose, smooth } from './glide';
 import './jobs.css';
 
 export interface JobFrameHost {
@@ -60,7 +62,15 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let locked = false;
   let forced: Partial<FrameInput> | null = null;
   let testHeld = false;
-  /** What the running job has earned so far, and since when (performance.now), for analytics. */
+  /** The glide down to the job's eye or back up to the builder's view, and the job's own eye (where it glides to). */
+  let glide: { dir: 'in' | 'out'; t: number; from: CameraPose; eye: EyePose | null } | null = null;
+  let jobEye: EyePose | null = null;
+  let ending: JobId | null = null;
+  const builderEye = (from: CameraPose) => (fov: number): EyePose => {
+    const r = view.canvas.getBoundingClientRect();
+    return eyeMatchingOrbit(from, fov, Math.max(1, r.width || window.innerWidth), Math.max(1, r.height || window.innerHeight));
+  };
+  /** What a running job has earned so far, and since when (performance.now), for analytics. */
   let played = { since: 0, gold: 0, blocks: 0 };
   const gather = createInputGather();
 
@@ -228,7 +238,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   });
   const context = (empire: JobsEmpire): JobContext => ({
     empire: counted(empire),
-    eye: (pose) => view.setEyeCamera(pose),
+    eye(pose) {
+      jobEye = pose;
+      if (!glide) view.setEyeCamera(pose);
+    },
     hint(text) {
       hintLine.textContent = text ?? '';
       hintLine.toggleAttribute('hidden', !text);
@@ -244,9 +257,38 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     leave: () => api.leave(),
   });
 
+  /** The glide's step: down to the job's eye, or back up and out (the interface comes back at the end). */
+  const stepGlide = (real: number): void => {
+    const g = glide;
+    if (!g) return;
+    g.t = Math.min(1, g.t + Math.min(0.1, real) / (g.dir === 'in' ? GLIDE_IN : GLIDE_OUT));
+    const to = g.dir === 'in' ? jobEye : g.eye;
+    if (!to) {
+      glide = null;
+      if (g.dir === 'out') landed();
+      return;
+    }
+    const s = g.dir === 'in' ? smooth(g.t) : 1 - smooth(g.t);
+    view.setEyeCamera(glidePose(builderEye(g.from), to, s));
+    if (g.t < 1) return;
+    glide = null;
+    if (g.dir === 'in') view.setEyeCamera(jobEye);
+    else landed();
+  };
+  /** Back in the builder's view: the interface comes back. */
+  const landed = (): void => {
+    view.setEyeCamera(null);
+    jobEye = null;
+    ending = null;
+    hud(false);
+    tell(null);
+  };
+
   const frame = (dt: number, real: number): void => {
-    if (!running) return;
+    if (!running) return stepGlide(real);
     const input = gather.take();
+    // Hands off while the eye is still on its way down.
+    if (glide) Object.assign(input, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 });
     if (forced) {
       // A test's `held` lasts until it is changed (as a finger's would); the rest is for this frame.
       if (forced.held !== undefined) {
@@ -266,6 +308,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     }
     // A town whose clock is held still gives its job the time that passed (the job is the player's hands).
     running.step(Math.min(0.1, dt > 0 ? dt : real), input);
+    stepGlide(real);
   };
 
   const tell = (active: JobId | null): void => {
@@ -275,14 +318,14 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const api: JobFrame = {
     el: layer,
     get active() {
-      return running?.id ?? null;
+      return running?.id ?? ending;
     },
     step: (dt, real) => frame(dt, real),
     register(job) {
       jobs.set(job.id, job as Job<unknown>);
     },
     start(id, target) {
-      if (running) return false;
+      if (running || glide) return false;
       const job = jobs.get(id);
       const empire = host.empire();
       if (!job || !empire) return false;
@@ -291,11 +334,17 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       caption.hidden = true;
       captionLeft = 0;
       running = job;
+      // The builder's view as drawn now: the glide starts from it and ends back on it.
+      const from = view.getCamera();
+      jobEye = null;
       if (!job.start(context(empire), target)) {
         running = null;
+        jobEye = null;
         view.setEyeCamera(null);
         return false;
       }
+      glide = { dir: 'in', t: 0, from, eye: null };
+      stepGlide(0);
       played = { since: performance.now(), gold: 0, blocks: 0 };
       hud(true);
       layer.hidden = false;
@@ -307,18 +356,22 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       const job = running;
       if (!job) return;
       running = null;
+      ending = job.id;
+      // Up and out from wherever the eye is now (part way down, the way back is shorter).
+      const shown = view.getEyeCamera() ?? jobEye;
+      const from = glide?.from ?? view.getCamera();
+      const t0 = glide?.dir === 'in' ? 1 - glide.t : 0;
+      glide = shown ? { dir: 'out', t: t0, from, eye: glide?.dir === 'in' ? jobEye : shown } : null;
       try {
         job.end();
       } finally {
-        view.setEyeCamera(null);
         host.track?.('empire_job_played', { job: job.id, seconds: Math.round((performance.now() - played.since) / 1000), gold: played.gold, blocks: played.blocks });
-        hud(false);
         layer.hidden = true;
         hintLine.hidden = true;
         caption.hidden = true;
         letGo();
         unlock();
-        tell(null);
+        if (!glide) landed();
       }
     },
     onChange(fn) {
@@ -330,6 +383,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     },
     dispose() {
       api.leave();
+      if (glide) {
+        glide = null;
+        landed();
+      }
       document.removeEventListener('pointerlockchange', onLockChange);
       document.removeEventListener('mousemove', onDocMove);
       window.removeEventListener('mouseup', onDocUp);

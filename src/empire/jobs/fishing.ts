@@ -153,13 +153,14 @@ export function createFishing(host: FishingHost): Job<FishingTarget> & { debug()
     const hulls = shipsAt(stage).filter((q) => Math.hypot(q.x - x, q.z - z) < 12);
     const wet = (a: number): number => {
       let n = 0;
-      for (let d = 1.5; d <= 8.5; d += 1) {
+      // Out to twelve squares: a stream or a narrow cove with a bank beyond is not open water.
+      for (let d = 1.5; d <= 12.5; d += 1) {
         const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
         if (water(px, pz) && !hulls.some((q) => Math.hypot(q.x - px, q.z - pz) < 2.6)) n++;
       }
       return n;
     };
-    if (wet(h) >= 6) return h;
+    if (wet(h) >= 10) return h;
     let best = h, most = wet(h);
     for (let k = 1; k <= 8; k++) {
       for (const a of [h + (k * Math.PI) / 8, h - (k * Math.PI) / 8]) {

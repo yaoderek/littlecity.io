@@ -50,12 +50,15 @@ export interface FellingHost {
 }
 
 /** The eye above the ground, and how far from the trunk's middle it stands (world units; a person is 0.42 tall). */
-const EYE_HEIGHT = 0.34;
-/** From the trunk's bark to the eye: an axe's reach and a step (the crown, about 0.4 round, stays overhead and ahead). */
-const REACH = 0.5;
+const EYE_HEIGHT = 0.27;
+/**
+ * From the trunk's bark to the eye: a long step back, so the trunk, the notch and the axe are the picture and
+ * the crown (about 0.4 round) sits above them rather than filling the view (art-1 fix 6).
+ */
+const REACH = 0.8;
 /** How far the eye may look away from the trunk (degrees either way), and up and down. */
 const YAW_FREE = 45;
-const PITCH = { least: -60, most: 40, start: -14 } as const;
+const PITCH = { least: -60, most: 40, start: -10 } as const;
 /** Where the hands hold the axe at rest, and where its head is then (eye frame: right, up, forward): raised over the right shoulder. */
 const HANDS: readonly [number, number, number] = [0.07, -0.15, 0.17];
 const HEAD_UP: readonly [number, number, number] = [0.13, 0.02, 0.24];
@@ -69,6 +72,8 @@ const CAP = { leaves: [26, 12], chips: [24, 10], birds: [5, 3] } as const;
 const STEP = { far: 0.75, for: 0.45 };
 /** A finger's sideways swipe this far (CSS pixels) while the tree leans is a step aside. */
 const SWIPE = 36;
+/** The crash, framed: the eye backs off to the side of the fallen trunk's middle, this far and this high, over this long (seconds). */
+const CRASH = { off: 1.15, up: 0.55, for: 0.9 } as const;
 /** Seconds after the crash before the job ends by itself (the timbers have gone by then). */
 const AFTER = 4.6;
 /** How long each timber takes to rise off the trunk and fly up out of sight, and the gap between them. */
@@ -580,6 +585,21 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
         eye.x = home[0] + sx * k;
         eye.z = home[2] + sz * k;
       }
+      if (a.phase === 'down' && crashAt >= 0) {
+        // Stood back to the side of it: the trunk lying along the ground and the timbers rising off it.
+        const len = treeHeight(tree);
+        const mx = tree.x + fallDir[0] * len * 0.45, mz = tree.z + fallDir[1] * len * 0.45;
+        // From where the cutter stands now (stepped aside, or at home).
+        const bx = step ? eye.x : home[0], bz = step ? eye.z : home[2];
+        const side = Math.sign((bx - tree.x) * fallDir[1] - (bz - tree.z) * fallDir[0]) || 1;
+        const wx = mx + fallDir[1] * side * CRASH.off, wz = mz - fallDir[0] * side * CRASH.off;
+        const shape = host.shape();
+        const g = (shape ? groundY(shape, wx, wz) : null) ?? tree.y;
+        const k = smooth(Math.min(1, (clock - crashAt) / CRASH.for));
+        eye.x = bx + (wx - bx) * k;
+        eye.z = bz + (wz - bz) * k;
+        eye.y = home[1] + (Math.max(g, tree.y) + CRASH.up - home[1]) * k;
+      }
       if (a.phase === 'chop') {
         const off = turn(baseYaw, eye.yaw);
         if (Math.abs(off) > YAW_FREE) eye.yaw = baseYaw + Math.sign(off) * YAW_FREE;
@@ -589,7 +609,7 @@ export function createFelling(host: FellingHost): Job<FellingTarget> & { debug()
         const tr = tree;
         const tilt = treeTilt(a).fall * (Math.PI / 2);
         // The crown while it stands and falls; once down, the trunk's middle (where the timbers rise).
-        const hgt = treeHeight(tr) * (a.phase === 'down' ? 0.32 : 0.7);
+        const hgt = treeHeight(tr) * (a.phase === 'down' ? 0.45 : 0.55);
         const cx = tr.x + fallDir[0] * Math.sin(tilt) * hgt, cz = tr.z + fallDir[1] * Math.sin(tilt) * hgt;
         const cy = tr.y + Math.cos(tilt) * hgt * (0.4 + 0.6 * lookUp);
         const dx = cx - eye.x, dz = cz - eye.z, dy = cy - eye.y;

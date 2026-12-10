@@ -15,8 +15,8 @@ export interface ShoreRock {
 
 /** Shore columns this far from the fire at most are looked at. */
 const REACH = 16;
-/** Squares of open water looked for in front. */
-const OUT = 8;
+/** Squares of open water looked for in front: far enough that a stream's mouth or a cove's far bank is not "open water" (art-1 fix 6). */
+const OUT = 12;
 
 /**
  * The shore column to fish from near (`from`): land beside open water, with the most open water in front
