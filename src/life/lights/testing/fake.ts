@@ -5,6 +5,7 @@ import type { CellKey } from '@/core/grid';
 import type { Gathering, Producer, Ripe, TownEmpire, TownEvents } from '../empire';
 
 export interface FakeEmpire extends TownEmpire {
+  night: number;
   gold: number;
   rate: number;
   blocks: number;
@@ -18,7 +19,7 @@ export interface FakeEmpire extends TownEmpire {
   emit<E extends keyof TownEvents>(e: E, p: TownEvents[E]): void;
 }
 
-export function fakeEmpire(init: Partial<Pick<FakeEmpire, 'gold' | 'rate' | 'blocks' | 'people' | 'homes' | 'happiness' | 'chapter'>> & { producers?: Producer[]; ripe?: Ripe[]; stops?: (key: string) => CellKey[] } = {}): FakeEmpire {
+export function fakeEmpire(init: Partial<Pick<FakeEmpire, 'night' | 'gold' | 'rate' | 'blocks' | 'people' | 'homes' | 'happiness' | 'chapter'>> & { producers?: Producer[]; ripe?: Ripe[]; stops?: (key: string) => CellKey[] } = {}): FakeEmpire {
   const listeners = new Map<string, Set<(p: never) => void>>();
   let ids = 0;
   const e: FakeEmpire = {
@@ -29,6 +30,7 @@ export function fakeEmpire(init: Partial<Pick<FakeEmpire, 'gold' | 'rate' | 'blo
     homes: init.homes ?? 0,
     happiness: init.happiness ?? 50,
     chapter: init.chapter ?? 1,
+    night: init.night ?? 0,
     list: { producers: init.producers ?? [], ripe: init.ripe ?? [] },
     calls: [],
     producers: () => e.list.producers,

@@ -239,6 +239,8 @@ function setUp(st: State, e: TownEmpire): void {
 }
 
 const isNight = (s: Signals): boolean => s.time.part === 'dusk' || s.time.part === 'night';
+/** Night at the landing: the sky says so, or chapter 1's first night (Empire.night) is passing. */
+const nightNow = (st: State): boolean => isNight(st.signals) || (!!st.empire && st.empire.chapter === 1 && st.empire.night > 0 && st.empire.night < 1);
 
 /** Runs a settler's plan one frame. */
 function run(st: State, s: Settler, dt: number): void {
@@ -275,7 +277,7 @@ function fireSpot(st: State, i: number, n: number): { at: P2; pose: PoseName } {
 
 /** What the settlers are standing about for: a house up or not, night or day, a block owed or not. */
 function moment(st: State): string {
-  return `${st.house?.id ?? ''}|${isNight(st.signals)}|${st.pile.filter((h) => h).length > st.want}|${st.night}`;
+  return `${st.house?.id ?? ''}|${nightNow(st)}|${st.pile.filter((h) => h).length > st.want}|${st.night}`;
 }
 
 /** What a settler with nothing to do does now. */
@@ -310,7 +312,7 @@ function think(st: State, s: Settler, i: number): void {
     );
     return;
   }
-  const night = isNight(st.signals);
+  const night = nightNow(st);
   // Night falls: a settler goes to light the fire; everybody comes and sits round it.
   if (night && !st.lit && !st.lighting) {
     st.lighting = true;
@@ -338,7 +340,7 @@ function think(st: State, s: Settler, i: number): void {
 
 function drawFire(st: State, dt: number): void {
   const f = st.beach!.fire;
-  const night = isNight(st.signals);
+  const night = nightNow(st);
   const want = !st.lit ? 0 : night || st.signals.time.part === 'dawn' ? 1 : 0.35;
   // Catches over a few seconds, dies down slowly by day.
   st.fire += Math.sign(want - st.fire) * Math.min(Math.abs(want - st.fire), dt * (want > st.fire ? 0.45 : 0.12));

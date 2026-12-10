@@ -6,61 +6,19 @@
 // of this kind (one with `ripe()` and `gather()`): the first Empire build's EmpireStage, attached
 // through the same src/empire/stage.ts, is not one.
 //
-// `TownEmpire` is the part of the frozen `Empire` the town uses; the real one satisfies it as it is.
+// `TownEmpire` is the part of the frozen `Empire` the town uses (a fake in tests satisfies it too).
 // `setLanding` is the shell's: where the landing's fire burns and the cove opens (WorldPlan.landing),
 // so the wreck can lie on the right shore. Without it the town finds a beach near the woods.
 
-import type { CellKey } from '@/core/grid';
+import type { Empire, EmpireEvents } from '@/empire/lights-api';
 import { empireOf as attached } from '@/empire/stage';
 import type { LifeStage } from '@/life/api';
 
-export interface Producer {
-  key: string;
-  kind: string;
-  at: CellKey;
-  rate: number;
-  staffed: boolean;
-}
-export interface Ripe {
-  key: string;
-  at: CellKey;
-  kind: string;
-  golden: boolean;
-}
-export interface Gathering {
-  id: number;
-  key: string;
-  kind: string;
-  gold: number;
-  stops: readonly CellKey[];
-}
+export type { Gathering, Producer, ProducerKind, Ripe } from '@/empire/lights-api';
+export type TownEvents = EmpireEvents;
 
-export interface TownEvents {
-  earned: { at: CellKey; gold: number };
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' };
-  discovered: { entry: string; at: CellKey; gold: number; blocks: number };
-  settlers: { n: number };
-  chapter: { n: number };
-  ripe: { key: string };
-  away: { hours: number; gold: number; by: readonly { at: CellKey; gold: number }[] };
-  changed: null;
-}
-
-/** The empire as the town reads it (a subset of the frozen `Empire`). */
-export interface TownEmpire {
-  readonly gold: number;
-  readonly rate: number;
-  readonly blocks: number;
-  readonly people: number;
-  readonly homes: number;
-  readonly happiness: number;
-  readonly chapter: number;
-  producers(): readonly Producer[];
-  ripe(): readonly Ripe[];
-  on<E extends keyof TownEvents>(e: E, fn: (p: TownEvents[E]) => void): () => void;
-  gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null;
-  carried(id: number, stop: number): void;
-}
+/** The empire as the town reads it: the part of the frozen `Empire` (src/empire/lights-api.ts) the town uses. */
+export type TownEmpire = Pick<Empire, 'gold' | 'rate' | 'blocks' | 'people' | 'homes' | 'happiness' | 'chapter' | 'night' | 'producers' | 'ripe' | 'on' | 'gather' | 'carried'>;
 
 const own = new WeakMap<LifeStage, TownEmpire>();
 

@@ -62,6 +62,24 @@ try {
     window.__landing = plan.landing;
     setLanding(lc.view.stage, plan.landing);
     useEmpire(lc.view.stage, e);
+    const grid = await import('/src/core/grid.ts');
+    window.__grid = grid;
+    /** Places a piece on flat ground `from`–`to` columns from the fire (the n-th such column); returns its cell. */
+    window.__place = (kind, from = 2, to = 7, n = 0) => {
+      const h = lc.terrain().height, H = (x, z) => h[grid.columnIndex(x, z)];
+      const f = plan.landing.fire;
+      let seen = 0;
+      for (let r = from; r <= to; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const x = f.x + dx, z = f.z + dz, y0 = H(x, z);
+        if (!(y0 > 0) || ![[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => H(x + a, z + b) === y0)) continue;
+        const cell = grid.key(x, y0, z);
+        if (lc.shape().kinds.has(cell)) continue;
+        if (seen++ < n) continue;
+        if (lc.edit({ type: 'placeBlock', cell, kind, color: 'auto', from: null })) return cell;
+      }
+      return null;
+    };
     const f = plan.landing.fire, c = plan.landing.cove;
     lc.view.setCamera({ zoom, target: [(f.x + c.x) / 2 + 0.5, 1, (f.z + c.z) / 2 + 0.5] });
     lc.signals.hold('dusk');
@@ -81,6 +99,24 @@ try {
   const act = (fn, arg) => page.evaluate(fn, arg);
 
   const scripts = {
+    async gold() {
+      await act(() => window.__lc.signals.hold('day'));
+      const cells = await act(() => [window.__place('house', 2, 6, 0), window.__place('stall', 2, 6, 3), window.__place('house', 3, 7, 6)]);
+      await play(1500);
+      await act((cells) => {
+        for (const c of cells) if (c !== null) window.__fake.emit('earned', { at: c, gold: 5 });
+      }, cells);
+      await play(500);
+      await shot('a coin rising from the house');
+      await play(1600);
+      await shot('the next coin rising, the first flying to the count');
+      await act(() => window.__lc.view.setCamera({ zoom: 1.8 }));
+      await act((cells) => window.__fake.emit('earned', { at: cells[1], gold: 5 }), cells);
+      await play(2600);
+      await act((cells) => window.__fake.emit('earned', { at: cells[1], gold: 5 }), cells);
+      await play(600);
+      await shot('from the whole clearing');
+    },
     async landfall() {
       await act(() => window.__lc.signals.hold('day'));
       await play(1500);
