@@ -429,7 +429,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // The yard braced to the wind's side; the sail set as the helm sets it (none from the bow's eyes).
   const braceTo = across === 0 ? 0 : -Math.sign(across) * BRACE;
   st.brace += (braceTo - st.brace) * Math.min(1, dt * 1.5);
-  const want = v.launching ? (b.speed > 0.1 ? 0.55 : 0) : [0, 0.55, 1][b.sail]!;
+  // The sail fills with her way and furls as she stops (a look: nothing is set by the player).
+  const want = v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(0, Math.min(1, b.speed / (HELM.top * 0.6)));
   st.set += (want - st.set) * Math.min(1, dt * 2.2);
   if (show.brailed) {
     st.sail!.setMatrix(HIDDEN);
@@ -507,7 +508,7 @@ export default defineSystem<State>({
         st.lastX = show.voyage.boat.x;
         st.lastZ = show.voyage.boat.z;
         st.lastHeading = show.voyage.boat.heading;
-        st.set = [0, 0.55, 1][show.voyage.boat.sail]!;
+        st.set = 0;
       }
     }
     if (!show) return;

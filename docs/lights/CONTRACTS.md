@@ -378,3 +378,11 @@ Where they meet:
   line appears and nothing else of chapter 6 exists yet. Pacing: chapter 5 takes 40–70 minutes of play over
   two or three sittings; never stuck; time away must be worth coming back for.
 - **Not in this stage**: the mini-games (waiting on Derek); warships and soldiers (Stage 5).
+
+**From Derek's play, 2026-12-09 22:54 (binds Voyage and Look from now on):**
+- *The boat is WASD.* W forward, S slow and back, A and D steer; no sail trim; arrows too; full speed 2.6
+  columns a second; the wind is only a look.
+- *Exploring carves the mist for good.* Everything within 16 columns of the boat's path is explored and stays
+  so. Three states, drawn so each is unmistakable: yours (full colour, the sharp build border), explored (a
+  thin veil: sea and land in their own colours, paler; not buildable), unexplored (the full mist).
+- *Bubbles* are half their Round A size (a plain one about 36 px at the landing's zoom).

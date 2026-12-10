@@ -15,7 +15,7 @@ import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
 import { pictureUrl } from '../guide';
 import type { Empire } from './api';
-import { entryOf, goalWords, goldRows, kindName, rateText, wantLine } from './words';
+import { chapterFourParts, entryOf, goalWords, goldRows, kindName, rateText, wantLine } from './words';
 import './lights.css';
 
 export interface Card {
@@ -94,7 +94,16 @@ export function createAsks(empire: () => Empire, playable: (chapter: number) => 
   const made = card('town-asks', t('The town asks'), (body) => {
     const e = empire();
     const goal = el('div', { class: 'lc-asks-goal', attrs: { 'data-ui': 'asks-goal' } }, [el('p', { text: goalWords(e) })]);
-    if (e.goal.of > 1) {
+    if (e.chapter === 4) {
+      // Stage 3: chapter 4's two parts, each ticked as it is met (in place of the bar).
+      goal.replaceChildren(
+        el(
+          'ul',
+          { class: 'lc-goal-parts', attrs: { 'data-ui': 'goal-parts' } },
+          chapterFourParts(e.goal.done).map((p) => el('li', { class: p.done ? 'lc-part-done' : '', attrs: { 'data-done': String(p.done) } }, [el('span', { class: 'lc-tick', attrs: { 'aria-hidden': 'true' } }), el('span', { text: p.line })])),
+        ),
+      );
+    } else if (e.goal.of > 1) {
       const share = Math.max(0, Math.min(1, e.goal.done / e.goal.of));
       goal.append(
         el('div', { class: 'lc-goal-progress' }, [

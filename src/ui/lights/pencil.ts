@@ -6,6 +6,7 @@
 import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
 import { pencilOn } from '@/life/lights/shore/pencil';
+import { key, type CellKey } from '@/core/grid';
 import { el } from '../dom';
 import { pictureUrl } from '../guide';
 
@@ -15,14 +16,29 @@ export interface PencilPicture {
   dispose(): void;
 }
 
-export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number]): PencilPicture {
+/**
+ * `told`: the rules' `pencil()`: told the outline's entry and where (its smallest corner, as a building's
+ * anchor is) when it is drawn, and null when it fades, so a building of it made inside pays half as much again.
+ */
+export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number], told?: (p: { entry: string; at: CellKey } | null) => void): PencilPicture {
   const img = el('img', { attrs: { alt: '', width: '44', height: '33', decoding: 'async', draggable: 'false' } }) as HTMLImageElement;
   const pic = el('div', { class: 'lc-pencil-pic', attrs: { 'data-ui': 'pencil', hidden: '', 'aria-hidden': 'true' } }, [img]);
   let entry = '';
+  /** The outline last told to the rules ('' none). */
+  let toldKey = '';
+  const tell = (p: { entry: string; x0: number; z0: number } | null): void => {
+    const k = p ? `${p.entry}@${p.x0},${p.z0}` : '';
+    if (k === toldKey) return;
+    toldKey = k;
+    told?.(p ? { entry: p.entry, at: key(p.x0, 0, p.z0) } : null);
+  };
   return {
     el: pic,
     frame(map) {
-      const p = map ? null : pencilOn(stage);
+      // (The rules hear of the outline whether or not the picture shows: the map hides only the picture.)
+      const drawn = pencilOn(stage);
+      tell(drawn && drawn.strength > 0.01 ? drawn : null);
+      const p = map ? null : drawn;
       if (!p || p.strength <= 0.01) {
         pic.hidden = true;
         return;
