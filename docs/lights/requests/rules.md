@@ -1,5 +1,12 @@
 # Rules: running note
 
+## Round A (on `lights/3-rules`)
+
+- **`earned.why`** (for Work, Derek's note: coins only for one-time things): `'rate'` is a producer's steady
+  income (still sent in round sums as it accrues; draw nothing for it); one-time pay is `'gather'` (a bubble, a
+  barn), `'job'` (a mini-game), `'salvage'`, `'deal'` (a trader's load or a hand-caught load), `'spar'` (the
+  first night's barrel). Time away and discoveries keep their own events (`away`, `discovered`).
+
 ## Stage 3 (chapter 4, "Not alone"), branch `lights/3-rules`
 
 **Done** (122 tests in `src/empire/lights/`): `Stage 3: the rules' first cut` (the interface, stubs); then the

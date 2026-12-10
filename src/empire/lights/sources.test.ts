@@ -71,3 +71,18 @@ describe('buying', () => {
     expect(price()).toBeGreaterThan(SPECIAL.stall.price);
   });
 });
+
+describe("what the town shows of gold coming in", () => {
+  test("steady income is 'rate' (no coin drawn); one-time pay says what it was", () => {
+    const e = createEmpire(1, null, 0);
+    const whys = new Set<string | undefined>();
+    e.on('earned', (p) => whys.add(p.why));
+    played((b) => {
+      b.house(10, 10, { w: 2, d: 2 });
+      b.put('stall', 14, 10);
+    }, e);
+    play(e, 120);
+    e.jobPaid('fishing', 1, at);
+    expect([...whys].sort()).toEqual(['job', 'rate']);
+  });
+});

@@ -10,7 +10,7 @@ import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { BEACON_REACH, FIRE_REACH, type Light, type LightMask } from '../light';
-import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EmpireEvents, type Find, type Gathering, type Power, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
+import { SPECIAL_PIECES, type ChainLink, type Deal, type Empire, type EarnedWhy, type EmpireEvents, type Find, type Gathering, type Power, type Town, type Trade, type TownState, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
 import { awayEarnings, awayHours } from './away';
@@ -379,13 +379,13 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     for (const b of list) if (b.kind === 'barn' && b.staffed && (keyX(b.at) - x) ** 2 + (keyZ(b.at) - z) ** 2 <= BARN_REACH * BARN_REACH) return b;
     return null;
   }
-  function payGold(gold: number, at: CellKey): void {
-    pay(gold, at);
+  function payGold(gold: number, at: CellKey, why: EarnedWhy): void {
+    pay(gold, at, why);
   }
-  function pay(gold: number, at: CellKey): void {
+  function pay(gold: number, at: CellKey, why: EarnedWhy): void {
     if (gold <= 0) return;
     s.gold += gold;
-    emit('earned', { at, gold });
+    emit('earned', { at, gold, why });
   }
   function gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null {
     const i = s.ripe.indexOf(key);
@@ -398,7 +398,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const id = s.nextGathering++;
     if (by === 'auto') {
       const barn = barnFor(p);
-      pay(gold, barn ? barn.at : p.at);
+      pay(gold, barn ? barn.at : p.at, 'gather');
     } else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
     emit('changed', null);
     return { id, key, kind: p.kind, gold, stops };
@@ -409,7 +409,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const c = s.carrying[i]!;
     if (stop < c.last) return;
     s.carrying.splice(i, 1);
-    pay(c.gold, c.at);
+    pay(c.gold, c.at, c.deal ? 'deal' : 'gather');
     if (c.deal) dealDone(c.deal.town, c.deal.index);
     emit('changed', null);
   }
@@ -433,7 +433,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const c = s.carrying[i]!;
       if (c.due > s.played) continue;
       s.carrying.splice(i, 1);
-      pay(c.gold, c.at);
+      pay(c.gold, c.at, c.deal ? 'deal' : 'gather');
       if (c.deal) dealDone(c.deal.town, c.deal.index);
       changed = true;
     }
@@ -583,7 +583,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
         const n = Math.floor(m / coin);
         s.gold += n * coin;
         s.made[p.key] = m - n * coin;
-        emit('earned', { at: p.at, gold: n * coin });
+        emit('earned', { at: p.at, gold: n * coin, why: 'rate' });
         changed = true;
       } else s.made[p.key] = m;
     }
@@ -902,7 +902,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
         let gold = Math.round(JOB.fishMin + (JOB.fishMax - JOB.fishMin) * q);
         if (goes === 1) gold = Math.max(gold, JOB.firstFish);
         gold *= twice;
-        pay(gold, at);
+        pay(gold, at, 'job');
         // A load of fish promised to the trader here goes aboard (her price, besides the catch's own).
         const owed = s.trader.fish;
         const h = s.trader.here;
@@ -911,7 +911,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
           s.trader.fish = null;
           if (d && d.kind === 'buy-load' && !d.done) {
             d.done = true;
-            pay(d.gold, at);
+            pay(d.gold, at, 'deal');
             dealDone(owed.town, owed.index);
           }
         }
@@ -965,7 +965,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       if (!pay) return null;
       s.salvaged.push(id);
       const at = key(f.x, 0, f.z);
-      if (pay.gold > 0) payGold(pay.gold, at);
+      if (pay.gold > 0) payGold(pay.gold, at, 'salvage');
       if (pay.blocks > 0) addBlocks(pay.blocks, at, 'salvage');
       emit('changed', null);
       return { blocks: pay.blocks, gold: pay.gold };

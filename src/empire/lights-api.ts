@@ -180,6 +180,9 @@ export interface RaidLoss {
 }
 export type Power = 'lightning' | 'bomb' | 'big-one';
 
+/** Why gold came in (`earned`): steady income, or a one-time payment of a kind. */
+export type EarnedWhy = 'rate' | 'gather' | 'job' | 'salvage' | 'deal' | 'spar' | 'away' | 'discovery';
+
 export interface EmpireEvents {
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
@@ -195,8 +198,14 @@ export interface EmpireEvents {
   found: { id: string; kind: FindKind; x: number; z: number };
   /** A dead beacon was relit: the shell adds `light` to the light field. */
   relit: { id: string; light: Light };
-  /** A coin rises from a building: `gold` is a round sum, already counted in `gold`. */
-  earned: { at: CellKey; gold: number };
+  /**
+   * Gold came in (already counted in `gold`). `why`: `'rate'` is a producer's steady income (round sums as it
+   * accrues; the town draws nothing for it: passive income); every other `why` is one-time pay, shown with a
+   * coin: a bubble gathered, a mini-game, salvage, a trader's deal, a spar's barrel on the first night.
+   * (Time away and discoveries are their own events, `away` and `discovered`.) Always given by the rules;
+   * optional only so that fakes written before it still type-check.
+   */
+  earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
   blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' };
   /** The first of an almanac building: stars, its name, the prize (already counted). */
