@@ -38,6 +38,13 @@ export interface PrecipInput {
    * what the eye sees, not round the orbit camera's target (frame is still passed, and ignored).
    */
   eye?: { at: readonly [number, number, number]; forward: readonly [number, number, number] };
+  /**
+   * The Lights (over the cloud, Derek: "it's kind of completely obscuring the weather"): rain and snow drawn a
+   * touch bolder over the pale cloud. Absent: as ever (Free build).
+   */
+  bold?: number;
+  /** The world's columns a side (absent: the island's 48). */
+  world?: number;
   /** Device pixels per CSS pixel now (the quality governor may change it). */
   pixelRatio?: number;
 }
@@ -102,6 +109,8 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
       uView: { value: new THREE.Vector2(1, 1) },
       uPR: { value: pixelRatio },
       uLen: { value: 0.85 },
+      uWide: { value: 1 },
+      uWorld: { value: 48 },
       uRainCol: { value: new THREE.Vector3() },
       uFlakeCol: { value: new THREE.Vector3() },
       uRimCol: { value: new THREE.Vector3() },
@@ -169,7 +178,8 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         const ahead = f[1] < -0.05 ? (at[1] / -f[1]) * fl : 20;
         tiles = maxTiles;
         const half = (tiles * TILE) / 2;
-        const keep = (v: number): number => (2 * half >= 50 ? 24 : Math.min(49 - half, Math.max(half - 1, v)));
+        const W = input.world ?? 48;
+        const keep = (v: number): number => (2 * half >= W + 2 ? W / 2 : Math.min(W + 1 - half, Math.max(half - 1, v)));
         cx = keep(at[0] + (f[0] / fl) * ahead);
         cz = keep(at[2] + (f[2] / fl) * ahead);
       } else {
@@ -217,9 +227,13 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         u.uDrift.value.set(d[0]!, d[1]!);
         u.uView.value.copy(shared.uCanvas.value);
         if (input.pixelRatio !== undefined) u.uPR.value = input.pixelRatio;
-        u.uAmount.value = Math.min(1, 0.6 + amount * 0.5);
-        u.uRainInk.value = WEATHER.rainInk * (1 - 0.35 * input.night);
-        u.uFlakeInk.value = WEATHER.flakeInk;
+        const bold = input.bold ?? 0;
+        u.uAmount.value = Math.min(1, 0.6 + amount * 0.5 + 0.1 * bold);
+        u.uRainInk.value = WEATHER.rainInk * (1 - 0.35 * input.night) * (1 + 0.15 * bold);
+        u.uFlakeInk.value = WEATHER.flakeInk * (1 + 0.2 * bold);
+        u.uLen.value = 0.85 * (1 + 0.1 * bold);
+        u.uWide.value = 1 + 0.2 * bold;
+        u.uWorld.value = input.world ?? 48;
         // Graphite by day; at night, pale strokes and flakes against the dark page.
         const tint = [rw, gw, bw];
         const streak = ink.map((c, i) => c * 0.55 + [0.42, 0.48, 0.62][i]! * 0.45);
