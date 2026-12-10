@@ -44,6 +44,7 @@ import type {
   Town,
 } from './api';
 import { allBehaviours, allSystems } from './discover';
+import { asleepAt } from './focus';
 
 export interface LifeOptions {
   /** Defaults to every discovered behaviour and system (tests pass their own). */
@@ -101,7 +102,13 @@ interface Running {
   ctx: LifeContext;
   hash: number;
   itemId: string;
+  /** Where its item stands (columns; NaN: nowhere in particular, always awake). */
+  x: number;
+  z: number;
 }
+
+/** Where an instance stands (columns), or NaN for none. */
+const placeOf = (h: InstanceHandle): [number, number] => (h === NO_INSTANCE ? [NaN, NaN] : [h.base[12]!, h.base[14]!]);
 
 const NO_INSTANCE: InstanceHandle = {
   base: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -172,6 +179,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
         old.ctx.dressing = dressing;
         (old.ctx.instance as Posed).rebind(real);
         old.itemId = item.id;
+        [old.x, old.z] = placeOf(real);
         if (old.hash !== item.hash) {
           old.hash = item.hash;
           try {
@@ -195,7 +203,8 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
         stage,
       };
       try {
-        running.set(k, { behaviour, state: behaviour.hooks.create(item, ctx), ctx, hash: item.hash, itemId: item.id });
+        const [x, z] = placeOf(real);
+        running.set(k, { behaviour, state: behaviour.hooks.create(item, ctx), ctx, hash: item.hash, itemId: item.id, x, z });
       } catch (error) {
         running.delete(k);
         report(`${category} '${item.type}' (create)`, error);
@@ -255,6 +264,8 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       let broken = false;
       for (let i = 0; i < active.length; i++) {
         const r = active[i]!;
+        // Empire: far from the view it sleeps (src/life/focus.ts); it takes up where it was when the view comes near.
+        if (asleepAt(r.x, r.z)) continue;
         try {
           r.behaviour.hooks.update(r.state, dt, signals, r.ctx);
         } catch (error) {

@@ -100,14 +100,29 @@ export function crateMesh(): MeshData {
 /** Woodsmoke over the mist: darker than the mist's grey, a little warm. */
 export const TOWN_SMOKE = '#867f78';
 
-/** A puff of a town's smoke (four looks, a little different in shape), about 1 across, its middle at the origin. */
+/**
+ * A puff of a town's smoke (four looks, a little different in shape), about 1 across, its middle at the origin.
+ * Three shells, one inside another: the wash fades only at each shell's own rim, so a big puff drawn from one
+ * shell has a crisp edge; three thin washes thicken toward the middle and leave its edge faint.
+ */
 export function townSmokeMesh(look: number): MeshData {
   const k = ((look % 4) + 4) % 4;
   return cached(`towns-smoke-${k}`, () => {
     const b = new MeshBuilder({ ink: 'towns-smoke' });
     b.setColor(TOWN_SMOKE).setPattern(MIST).setInk('mist');
-    // One round soft puff (overlapping washes of several would show their rims as crescents).
-    ball(b, 0, 0, 0, 0.5, 0.44 + k * 0.02, 0.5 - k * 0.015, 16, 10);
+    for (const r of [0.5, 0.36, 0.22]) ball(b, 0, 0, 0, r, r * (0.92 + k * 0.03), r * (1 - k * 0.02), 16, 10);
+    return b.build();
+  });
+}
+
+/** The trader's gangplank: a plank 0.3 wide with two cleats, 1 long along +Z centred on the origin (scaled to reach). */
+export function plankMesh(): MeshData {
+  return cached('towns-plank', () => {
+    const b = new MeshBuilder({ ink: 'towns-plank' });
+    b.with({ color: RAMPS.wood[4]!, pattern: PATTERN.planks, ink: 'plank' }, () => b.boxAt([0, -0.02, 0], [0.3, 0.04, 1]));
+    b.with({ color: RAMPS.wood[5]!, ink: 'cleats' }, () => {
+      for (const z of [-0.25, 0, 0.25]) b.boxAt([0, 0.02, z], [0.26, 0.015, 0.03], { skip: ['bottom'] });
+    });
     return b.build();
   });
 }

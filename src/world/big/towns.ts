@@ -407,7 +407,7 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
       wants,
       character: r.character,
       berth: berth >= 0 ? { x: berth % size, z: Math.floor(berth / size) } : { x: keyX(root), z: keyZ(root) },
-      banner: roof !== null ? { x: keyX(roof) + 0.5, y: (keyY(roof) + 1) * CELL_H + 0.25, z: keyZ(roof) + 0.5 } : { x: keyX(root) + 0.5, y: CELL_H * 0.5 + 0.1, z: keyZ(root) + 0.5 },
+      banner: roof !== null ? { x: keyX(roof) + 0.5, y: (keyY(roof) + 1) * CELL_H + 0.25, z: keyZ(roof) + 0.5 } : { x: keyX(root) + 0.5, y: CELL_H, z: keyZ(root) + 0.5 },
       cells: r.pieces.length,
     });
   }

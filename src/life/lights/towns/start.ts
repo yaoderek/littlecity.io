@@ -25,9 +25,9 @@ import { strike } from '@/life/sound/synth';
 import { readVolume, soundOn, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_KEY } from '@/life/sound/volume';
 import { TOWN_COLOURS, type BannerBand } from '@/parts/lights/towns';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { distanceToLand } from '@/world/big/finds';
-import { TRADER_CLEAR, traderWay, type WorldTown } from '@/world/big/towns';
+import { traderWay, type WorldTown } from '@/world/big/towns';
 import { drawnTrader } from './towns.system';
+import { landingFor } from './landing';
 import { SeaRoute, TraderBoat } from './trader';
 import { useTowns, type TownsShow } from './show';
 import '../sea/sea.css';
@@ -92,60 +92,6 @@ function ringBell(): void {
 
 const BAND: Record<TownState['stance'], BannerBand> = { wary: 'wary', neutral: 'neutral', friendly: 'friendly' };
 
-/**
- * Where her route ends at the player's shore: a column of water touching the player's lit land, as near the
- * landing's fire as a boat with her clearance can come (reached from the open sea), and the land she lies off.
- */
-export function landingFor(plan: WorldPlan, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean): { open: number; water: number; shore: { x: number; z: number } } | null {
-  const size = plan.size;
-  const dl = distanceToLand(height, size);
-  const start = plan.seaway[0];
-  if (!start) return null;
-  // The open sea a cog may reach (TRADER_CLEAR off land), from the seaway's start.
-  const reach = new Uint8Array(size * size);
-  const q = [start.x + start.z * size];
-  reach[q[0]!] = 1;
-  for (let h = 0; h < q.length; h++) {
-    const c = q[h]!;
-    const x = c % size;
-    for (const m of [x > 0 ? c - 1 : -1, x < size - 1 ? c + 1 : -1, c - size, c + size]) {
-      if (m < 0 || m >= size * size || reach[m] || height[m] !== 0 || dl[m]! < TRADER_CLEAR || atSea.has(m)) continue;
-      reach[m] = 1;
-      q.push(m);
-    }
-  }
-  const fire = plan.landing.fire;
-  let best: { open: number; water: number; shore: { x: number; z: number }; d: number } | null = null;
-  for (let dz = -18; dz <= 18; dz++) for (let dx = -18; dx <= 18; dx++) {
-    const x = fire.x + dx, z = fire.z + dz;
-    if (x < 1 || z < 1 || x >= size - 1 || z >= size - 1) continue;
-    const c = x + z * size;
-    if (height[c] !== 0 || atSea.has(c) || dl[c] !== 1) continue;
-    // Beside the open sea she can reach…
-    let open = -1;
-    for (const m of [c - 1, c + 1, c - size, c + size, c - size - 1, c - size + 1, c + size - 1, c + size + 1]) if (reach[m]) open = m;
-    if (open < 0) continue;
-    // …and touching the player's own lit land (where her crew step ashore).
-    let shore: { x: number; z: number } | null = null;
-    for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const lx = x + ox, lz = z + oz;
-      if (height[lx + lz * size]! > 0 && landClear(lx, lz)) shore = { x: lx + 0.5, z: lz + 0.5 };
-    }
-    if (!shore) continue;
-    // Room to lie: open water round the place she comes in (not squeezed into the head of a cove).
-    let wet = 0, all = 0;
-    const ox = open % size, oz = Math.floor(open / size);
-    for (let rz = -4; rz <= 4; rz++) for (let rx = -4; rx <= 4; rx++) {
-      if (rx * rx + rz * rz > 16) continue;
-      all++;
-      if (height[ox + rx + (oz + rz) * size] === 0) wet++;
-    }
-    const d = Math.hypot(x - fire.x, z - fire.z) + (wet / all < 0.72 ? 30 : 0);
-    if (!best || d < best.d) best = { open, water: c, shore, d };
-  }
-  return best ? { open: best.open, water: best.water, shore: best.shore } : null;
-}
-
 export function startTowns(host: TownsHost): Towns {
   const { view, empire, plan } = host;
   const towns: readonly WorldTown[] = plan.towns ?? [];
@@ -165,14 +111,20 @@ export function startTowns(host: TownsHost): Towns {
 
   // ── her route ──
   let world = host.world();
-  const makeRoute = (): { route: SeaRoute; shore: { x: number; z: number } } | null => {
+  /** The player's docks at the sea's level (column indices), not a survivor town's. */
+  const docksOf = (w: World): Set<number> => {
+    const out = new Set<number>();
+    for (const [c, b] of w.blocks) if (b.kind === 'dock' && keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
+    return out;
+  };
+  const makeRoute = (): { route: SeaRoute; shore: { x: number; y: number; z: number }; pier: boolean } | null => {
     if (!first) return null;
     const atSea = seaBlocks(world);
-    const end = landingFor(plan, host.height, atSea, host.landClear);
+    const end = landingFor(plan, host.height, atSea, host.landClear, docksOf(world));
     if (!end) return null;
     const way = traderWay(host.height, size, atSea, first.berth.x + first.berth.z * size, end.open);
     if (!way) return null;
-    return { route: SeaRoute.fromColumns([...way, end.water], size), shore: end.shore };
+    return { route: SeaRoute.fromColumns([...way, end.water], size), shore: end.shore, pier: end.pier };
   };
   const made = makeRoute();
   const boat = new TraderBoat(made?.route.length ?? 1);
@@ -184,7 +136,7 @@ export function startTowns(host: TownsHost): Towns {
     },
     own: (id) => TOWN_COLOURS[Math.abs(towns.find((t) => t.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
     smoke: (id) => id === first?.id && empire.chapter >= 4 && !stateOf(id)?.met,
-    trader: made && first ? { boat, route: made.route, town: first, shore: made.shore, deck: 0 } : null,
+    trader: made && first ? { boat, route: made.route, town: first, shore: made.shore, pier: made.pier, deck: 0 } : null,
     loads: [],
     sold: [],
     pile: { x: plan.landing.fire.x + 0.5 + 1.6, z: plan.landing.fire.z + 0.5 + 1.2 },
@@ -275,22 +227,24 @@ export function startTowns(host: TownsHost): Towns {
         const s = stateOf(tw.id);
         if (s && !s.met && host.seen(Math.round(tw.x), Math.round(tw.z))) meet(tw);
       }
-      // Her route made again once she is home, if the player's shore changed.
-      const w = host.world();
-      if (w !== world && boat.state === 'home' && show.trader) {
-        world = w;
-        const again = makeRoute();
-        if (again) {
-          show.trader.route = again.route;
-          show.trader.shore = again.shore;
-          boat.setLength(again.route.length);
-        }
-      }
-      // Her sailing, by the rules' word.
+      // Her sailing, by the rules' word. Her route is made again (the player's shore or pier may have changed)
+      // only as she sets out from home: never on an edit (it reads the whole sea).
       if (show.trader && first) {
         const s = stateOf(first.id);
         const here = empire.traderHere();
+        const wasHome = boat.state === 'home';
         const step = boat.step(dt, { due: s?.visitDue ?? null, here: here?.town === first.id, route: !!s?.route });
+        const w = host.world();
+        if (wasHome && boat.state === 'out' && w !== world) {
+          world = w;
+          const again = makeRoute();
+          if (again) {
+            show.trader.route = again.route;
+            show.trader.shore = again.shore;
+            show.trader.pier = again.pier;
+            boat.setLength(again.route.length);
+          }
+        }
         if (step.home) show.trader.deck = 0;
       }
       smokeKey = towns.filter((tw) => show.smoke(tw.id)).map((tw) => tw.id).join(',');

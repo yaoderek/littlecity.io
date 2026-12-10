@@ -7,6 +7,66 @@ Branch `lights/3-towns` (worktree `wt-lights-3-towns`): the trunk with chapter 3
 later and beaches by the fire with a "Trade" bubble; `__lc.towns.sail('town-1')` takes the helm and sets a course
 for the town's pier (met when seen: a bell, its name, its banner run up).
 
+## The coordinator's pass (cost, what was not seen, the pier)
+
+**Cost** (seed 3, chapter 3, at the landing, zoom 2.4; the trunk measured by the same probe, `.context/towns/perf.mjs`;
+"now" from the last run, `.context/towns/look2.mjs`, which takes it first in a clean page):
+
+| | trunk | first cut | after the profile's fixes (run 2) | now (run 4) |
+|---|---|---|---|---|
+| frames a second | 60 | 60 | 60 | 60 |
+| life a frame (ms, mean) | 0.21 | 0.69 | 0.40 | 0.69 * |
+| drawing a frame (ms, mean) | 0.20 | 0.29 | 0.29 | 0.59 * |
+| an edit and its frame (ms) | 24.7 | 38.1 | 27.1 | 20.3 (a house placed 21.3) |
+| world generation (ms, in the page) | — | ~1,500 (Node) | 563 | 524 |
+
+\* Run 4's drawing doubled against run 2 though nothing touching drawing changed between them: the Mac was busy
+(another owner's browser in the queue); the life number moved with it. Counted instead of timed (Node, the same
+world and the page's waking reach of 48 at the landing): of the world's 445 behaviours 70 are awake there (the
+home island's own), and none of the towns' 60 residents walk. The first cut's life cost was the towns: their
+behaviours (chimneys, flags, sheep, gulls, small boats) and harbour ships ran everywhere, and with nobody at home
+yet the crowd's cap of walkers was filled from the towns' residents 60 columns off.
+
+What changed, from two CPU profiles of the page (`.context/towns/profile.mjs`):
+- **Life follows the view in Empire** (`src/life/focus.ts`: `setLifeFocus(x, z, wake)`, `asleepAt`): the page
+  gives a waking reach (the view's half-diagonal on the ground + 24 columns; 120 from the helm's or fly's eye).
+  Beyond it a behaviour is not stepped (`src/life/runtime.ts`: it keeps its pose and takes up where it was), a
+  harbour ship sleeps where it is and no visit begins at a far berth (`src/life/ships/visit.ts`), and the crowd
+  keeps a far town's people indoors (`src/life/people/crowd.ts`; they step out of their doors when the view comes
+  near and the crowd is chosen again). Without a reach (Free build, the island) nothing sleeps.
+- **One water mask per town plan** (`src/rules/life/waterway.ts`): every rowboat and fishing boat of the towns made
+  a whole-map mask on every edit (64 ms over 12 edits).
+- **Her route** is made again only as she sets out from home, not on every edit (it read the whole sea: ~4.5 ms
+  an edit).
+- **The mist field** is made again only round what changed (`mistFieldPatch` in `src/render/mist.ts`, the same
+  bytes to one step: `mist.patch.test.ts`), not the whole 256 map's three blurs on every light change.
+- **The map's land** is repainted after a pause of 0.7 s in building, or at once when the map is asked for, not in
+  an edit's frame (`src/render/index.ts`).
+- What is left in an edit is shared engine work: the district's facts (content keys, leftovers, grass), the
+  berths, the mist patch, the light and the rules' look.
+- Generation (~0.5 s in the page): about five town-maker runs per world (each grown island is checked for its
+  houses, pier and clearing before it is kept); not cut further.
+
+**Found on the way**: the chapter-N throwaways (`&chapter=3/4`) restored the rules with `baseSeq` 0, so every piece
+of the world (the towns' too) counted as spent: −271 blocks, the "0 Blocks" in every earlier picture. They now
+take the world's pieces as free, as a new empire does. A real empire was never affected.
+
+**Seen** (`.context/towns/shots/look2-seed3-*.png`, a town built by the script: a pier of three docks and three
+two-storey houses by the fire, settlers come by boat, the pier staffed):
+- `04-trader-at-pier-plank`: she lies at the player's pier (her route made as she set out), "Trade" over her;
+- `05-crew-down-the-plank`, `06-crew-ashore`: her crew on deck, down the plank with crates, to the pile by the fire;
+- `07-load-hands-out`, `08-load-carried-aboard`: the town's people carry the fish aboard (stops told, 32 gold paid);
+- `00-smoke-from-shore`, `01-smoke-close`: the smoke over the mist, but it still read as a stack of discs (big
+  dark puffs fade only at their very rim). Changed after: each puff three concentric shells at low opacity,
+  rising evenly so they overlap. **Not seen** since (no runs left).
+- `02-helm-chase`, `03-helm-own-eyes`: six seconds out she was still in the cove heading away from the town: the
+  smoke is not in these pictures. **Not seen from the helm.**
+
+**The pier** (`src/life/lights/towns/landing.ts`, tested): a dock of the player's at the sea's level on lit water
+with water beside its head (or off its end) she can reach from the open sea; else the landing beach. Her crew
+stand on her deck whenever she is drawn (they never appear); lying in, her gangplank slides out (0.8 s) from the
+gangway nearest the shore (or her bow) to the pier's deck or the sand, and they go down and up it.
+
 ## Done
 
 1. **Towns in the world** (`src/world/big/towns.ts`, called by the generator; `WorldPlan.towns`). Three, each a
@@ -109,13 +169,8 @@ for the town's pier (met when seen: a bell, its name, its banner run up).
 
 ## Weak / next
 
-- Not seen in the browser: a load carried aboard by the town's people (a throwaway has no staffed producer; the
-  account is tested), the smoke in the helm's own eyes, the smoke after the last softening (single round puffs,
-  lower opacity: the run before showed it standing over the mist but reading as stacked discs).
-- She always beaches at the landing; mooring at a pier of the player's is not done (the rules' gold for a load
-  rises at their own landing cell; my coin rises where she lies).
-- Her crew appear on deck when there is something to carry (no hatch), and the crates on her deck are a plain
-  stack.
+- Not seen: the smoke after its last change (three-shell puffs), and the smoke from the helm.
+- The crates on her deck are a plain stack.
 - Pictures: `.context/towns/shots/` (seed 3): `seed3-04-trader-moored-bubble.png`, `seed3-05-crew-carrying-blocks-ashore.png`,
   `seed3-08-town-met.png`, `seed3-10-banner-changing-2.png`, `seed3-11-banner-friendly.png`,
   `seed3-smoke-from-shore.png`, `seed3-smoke-close.png`, `seed3-map-smoke.png`.

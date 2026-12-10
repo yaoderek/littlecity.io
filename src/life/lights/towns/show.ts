@@ -30,8 +30,10 @@ export interface TownsShow {
     boat: TraderBoat;
     route: SeaRoute;
     town: WorldTown;
-    /** Where she lies at the player's shore: her bow toward the land, and the land column her crew step onto. */
-    shore: { x: number; z: number };
+    /** Where her plank comes down at the player's shore (world units: a pier's deck, or the beach). */
+    shore: { x: number; y: number; z: number };
+    /** She lies at a pier of the player's (else on the landing beach, her bow to the sand). */
+    pier: boolean;
     /** Crates on her deck now (her blocks for sale; the player's goods bought). */
     deck: number;
   } | null;

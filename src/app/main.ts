@@ -1009,8 +1009,11 @@ function frame(now: number): void {
     view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}) });
   }
   if (oneWorld || lightsBoot) {
-    const [fx, , fz] = view.getCamera().target;
-    setLifeFocus(fx, fz);
+    const cam = view.getCamera();
+    const [fx, , fz] = cam.target;
+    // Towns owner (Stage 3, marked): in Empire, life beyond the view sleeps (src/life/focus.ts): awake within the
+    // view's half-diagonal on the ground and 24 columns more; 120 from an eye (the helm, fly) that sees far.
+    setLifeFocus(fx, fz, lightsBoot ? wakeReach(cam) : Infinity);
     if (lastReady && !ready && Math.hypot(fx - syncedAt[0], fz - syncedAt[2]) > 32) {
       syncedAt = [fx, 0, fz];
       life.sync({ shape: game.shape, dressing: lastReady.dressing });
@@ -1050,6 +1053,15 @@ requestAnimationFrame(frame);
 if (oneWorldSize && params.has('mist')) {
   const [mx, , mz] = view.getCamera().target;
   void import('@/render/mist').then(({ standInMask }) => view.setMist?.(standInMask(oneWorldSize, mx, mz, 30)));
+}
+
+/** Towns owner (Stage 3): how far from the view's middle life stays awake (columns): past the view's edge. */
+function wakeReach(cam: { zoom: number; pitch: number }): number {
+  if (view.getEyeCamera()) return 120;
+  const aspect = view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight);
+  const halfH = 24 / Math.max(0.05, cam.zoom) / Math.max(0.35, Math.sin((cam.pitch * Math.PI) / 180));
+  const halfW = (24 / Math.max(0.05, cam.zoom)) * aspect;
+  return Math.hypot(halfW, halfH) + 24;
 }
 
 declare global {
