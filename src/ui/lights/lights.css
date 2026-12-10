@@ -362,3 +362,5 @@
 .lc-fire-pill:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
 .lc-lights-map .lc-fire-pill { display: none; }
 .lc-fire-pill.lc-shake { animation: lc-shake 0.34s ease-in-out; }
+/* Mend 6: below twenty people the happiness is only its face. */
+.lc-lights-count .lc-stat-n[hidden] { display: none; }

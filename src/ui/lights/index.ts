@@ -25,7 +25,8 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import type { Light } from '@/empire/light';
 import type { FireEmpire } from '@/life/lights/shore/fire';
-import { goldText } from './words';
+import { chapterPlayable, goldText } from './words';
+import { aboardOn } from '@/life/lights/settlers.system';
 
 export interface LightsHost {
   /** The Empire being played. */
@@ -36,6 +37,8 @@ export interface LightsHost {
   readonly finds?: FindsSource;
   /** Round A (Shore): the landing's fire was built up: its new great light, for the shell's light field. */
   fireFed?(light: Light): void;
+  /** Mend 13: the last chapter this build can play (chapter 3 also whenever `finds` is given). Default 2. */
+  readonly chaptersReady?: number;
 }
 
 /** The goal line peeks out under the count this long when the goal moves on, ms (the card never opens by itself). */
@@ -103,7 +106,8 @@ export function createLightsUi(o: {
     : null;
 
   const gold = createGoldCard(empire);
-  const asks = createAsks(empire);
+  const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
+  const asks = createAsks(empire, playable);
   const only = (c: Card): void => {
     for (const other of [gold, asks]) if (other !== c) other.close();
     finds?.close();
@@ -116,7 +120,7 @@ export function createLightsUi(o: {
     only(c);
     c.open();
   };
-  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(asks) });
+  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(asks), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
   const lightsTray = createLightsTray(empire, {
     bought: (n, cost) => track('empire_bought', { stock: 'blocks', n, coins: cost }),
     opened: () => {
@@ -136,6 +140,8 @@ export function createLightsUi(o: {
       if (b.n > 0) lightsTray.bump();
     }),
     empire().on('earned', () => count.bump(true)),
+    // Round A (Keep the fire in): the first night's fire never fell to embers.
+    empire().on('fireHeld', (p) => count.line(t({ one: 'The fire held through the night: +{n} block', other: 'The fire held through the night: +{n} blocks' }, { n: p.blocks }))),
     empire().on('away', (a) => {
       if (a.gold > 0) count.line(t('While you were away: {gold} gold came in', { gold: goldText(a.gold) }));
     }),

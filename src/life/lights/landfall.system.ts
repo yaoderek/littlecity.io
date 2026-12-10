@@ -17,7 +17,7 @@
 // A saved empire opened in chapter 2 or later has the wreck and the fire only (no pile, no settlers).
 // Caps: settlers 5 (3 at the rough levels); at the rough levels no firelight and no smoke.
 
-import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { PoseName } from '@/parts/people/pose';
@@ -37,10 +37,13 @@ import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type Landing, type TownEmpire } from './empire';
 import { groundY, isLand, Paths, type P2 } from './paths';
 import { setRockFisher } from './shore/fisher';
-import { fireTapped, flameStrength, setFirePoint, type FireEmpire } from './shore/fire';
+import { fireTapped, firstNight, flameStrength, setFirePoint, type FireEmpire } from './shore/fire';
+import { bearingOf, FAR_LIGHT, farBeaconOf, farLightAt, farLightStrength, mistPoint, sparSpots, tidePoint } from './shore/night';
+import { catMesh, chestMesh, farLightMesh, sparMesh } from '@/parts/lights/shore';
+import { riseTo, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
-import { appView, capFor, inJob, rough } from './view';
-import { Walker, type Pt } from './walker';
+import { appView, capFor, facingCamera, inJob, rough } from './view';
+import { PACE, Walker, type Pt } from './walker';
 
 export { PILE, type Beach } from './beach';
 
@@ -105,6 +108,27 @@ interface Settler {
   keeper?: boolean;
   /** Put aside while the player fishes from his rock in his place (the eye stands where he stood). */
   aside?: boolean;
+  /** Carrying a spar to the fire, or fetching what it brought (Round A: Keep the fire in). */
+  busy?: boolean;
+}
+
+/** A spar of the wreck's on the sand (Round A: Keep the fire in). */
+interface Spar {
+  at: Pt;
+  yaw: number;
+  look: number;
+  h: InstanceHandle | null;
+  /** A settler has been sent for it (or has thrown it on). */
+  taken: boolean;
+}
+
+/** Something a spar brought to the edge of the light, washing in on the tide line. */
+interface Washed {
+  kind: 'barrel' | 'chest';
+  h: InstanceHandle;
+  from: P2;
+  at: Pt;
+  t: number;
 }
 
 /** The fire's plume: puffs in the air at once, and the seconds each lives. */
@@ -157,6 +181,14 @@ interface State {
   /** How strongly the flames burn as drawn (eased toward the fire's strength: a fed fire leaps up, never pops). */
   glowNow: number;
   untap: () => void;
+  /** Round A, the first night: the spars on the sand, what washed in, what was set down by the fire, the far light, the cat. */
+  spars: Spar[];
+  washed: Washed[];
+  kept: InstanceHandle[];
+  far: { x: number; y: number; z: number; t: number; h: InstanceHandle | null } | null;
+  cat: { line: Pt[]; s: number; h: InstanceHandle; sitting: boolean; face: number } | null;
+  /** The empire's events the landing listens to (fireHeld). */
+  offEmpire: () => void;
 }
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -217,6 +249,15 @@ function setUp(st: State, e: TownEmpire): void {
       st.settlers.push({ w, plan: [], going: false, wait: 0, home: false, carried: true, fisher: true });
     }
     return;
+  }
+  // Round A: the wreck's spars on the sand, for the first night's fire (as many as the rules still count).
+  const sparsLeft = Math.max(0, Math.floor((e as FireEmpire).spars ?? 0));
+  if (sparsLeft > 0) {
+    const spots = sparSpots(st.beach.wreck, st.beach.fire, (x, z) => isLand(shape, x, z));
+    spots.slice(0, sparsLeft).forEach((p, i) => {
+      const at = { x: p.x, y: groundY(shape, p.x, p.z), z: p.z };
+      st.spars.push({ at, yaw: p.yaw, look: i, h: st.stage.spawnMesh(sparMesh(i), place(at.x, at.y, at.z, p.yaw, 1, 1, 1, M)), taken: false });
+    });
   }
   st.want = Math.min(PILE, Math.max(0, Math.floor(e.blocks)));
   st.pile = st.beach.pile.map((p, i) => (i < st.want ? st.stage.spawnMesh(restingMesh(p.load), place(p.at.x, p.at.y, p.at.z, p.yaw, 1, 1, 1, M)) : null));
@@ -346,6 +387,11 @@ function think(st: State, s: Settler, i: number): void {
   }
   if (night) {
     const spot = fireSpot(st, i, n);
+    // The far light answering out in the mist: everybody at the fire turns to look at it.
+    if (st.far && farLightStrength(st.far.t) > 0 && Math.hypot(s.w.x - spot.at.x, s.w.z - spot.at.z) <= 0.3) {
+      s.plan.push({ face: st.far, pose: 'look', wait: Math.max(0.3, FAR_LIGHT - st.far.t) });
+      return;
+    }
     if (Math.hypot(s.w.x - spot.at.x, s.w.z - spot.at.z) > 0.15 || s.w.still !== spot.pose) s.plan.push({ go: spot.at, face: beach.fire, pose: spot.pose, wait: 2 });
     else s.plan.push({ wait: 1, idle: moment(st) });
     if (st.lit) st.night = true;
@@ -505,6 +551,7 @@ function step(st: State, dt: number): void {
   if (!st.done && st.settlers.length > 0 && st.settlers.every((s) => s.home || s.fisher)) st.done = true;
   grow(st);
   drawFire(st, dt);
+  drawNight(st, dt);
 }
 
 function clear(st: State): void {
@@ -529,6 +576,16 @@ function clear(st: State): void {
   st.fire = 0;
   st.glowNow = 0;
   st.level = 0;
+  for (const sp of st.spars) sp.h?.release();
+  st.spars = [];
+  for (const w of st.washed) w.h.release();
+  st.washed = [];
+  for (const h of st.kept) h.release();
+  st.kept = [];
+  st.far?.h?.release();
+  st.far = null;
+  st.cat?.h.release();
+  st.cat = null;
 }
 
 /** What of the landing may be tapped: the fire (Round A). */
@@ -537,23 +594,259 @@ function tapTargets(st: State): TapTarget[] {
   const f = st.beach.fire, size = fireStage(st.level);
   const c = { x: f.x, y: f.y + size.flameY * 0.6 + 0.2, z: f.z };
   const r = Math.max(0.6, size.flameY * 0.6 + 0.35);
-  return [{ hit: (o, d) => hitSphere(o, d, c, r), act: () => void fireTapped(st.stage) }];
+  const out: TapTarget[] = [{ hit: (o, d) => hitSphere(o, d, c, r), act: () => void fireTapped(st.stage) }];
+  // Through the first night, the spars on the sand: a settler carries the one tapped to the fire.
+  if (firstNight(st.empire)) st.spars.forEach((sp, i) => {
+    if (sp.taken || !sp.h) return;
+    out.push({ hit: (o, d) => hitSphere(o, d, { x: sp.at.x, y: sp.at.y + 0.08, z: sp.at.z }, 0.5), act: () => void tapSpar(st, i) });
+  });
+  return out;
+}
+
+// ── Round A: Keep the fire in (the first night) ─────────────────────────
+
+/** Where a settler stands to throw something on the fire: beside it, on his own side. */
+function throwSpot(st: State, s: Settler): P2 {
+  const f = st.beach!.fire;
+  const dx = s.w.x - f.x, dz = s.w.z - f.z;
+  const l = Math.hypot(dx, dz) || 1;
+  const k = 0.55 + st.level * 0.1;
+  return { x: f.x + (dx / l) * k, z: f.z + (dz / l) * k };
+}
+
+/** A spar tapped: the nearest settler free fetches it and throws it on the fire. True if somebody went. */
+function tapSpar(st: State, i: number): boolean {
+  const sp = st.spars[i];
+  if (!sp || sp.taken || !sp.h || !st.beach || !st.empire || !firstNight(st.empire)) return false;
+  let who: Settler | null = null, bd = Infinity;
+  for (const s of st.settlers) {
+    if (!s.w.shown || s.home || s.aside || s.busy) continue;
+    const d = Math.hypot(s.w.x - sp.at.x, s.w.z - sp.at.z);
+    if (d < bd) {
+      bd = d;
+      who = s;
+    }
+  }
+  if (!who) return false;
+  const s = who;
+  sp.taken = true;
+  s.busy = true;
+  // He hurries: the fire is burning down.
+  s.w.pace = PACE * 1.5;
+  s.wait = 0;
+  s.going = false;
+  s.w.walk([]);
+  const f = st.beach.fire;
+  s.plan = [
+    { go: sp.at, face: sp.at, pose: 'tend', wait: 0.45, act: () => {
+      sp.h?.release();
+      sp.h = null;
+      s.w.load = 'plank';
+    } },
+    { go: throwSpot(st, s), face: f, pose: 'tend', wait: 0.4, act: () => throwOn(st, s) },
+  ];
+  return true;
+}
+
+/** The spar goes on the fire: it leaps up, and the next of the five things comes to the edge of the light. */
+function throwOn(st: State, s: Settler): void {
+  s.w.load = null;
+  s.w.pace = PACE;
+  const f = st.beach!.fire;
+  fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.6, (t, m) => place(f.x, f.y + 0.3 + t * 0.6, f.z, 0, 0.25 + t * 0.5, 0.25 + t * 0.5, 0.25 + t * 0.5, m), { smooth: true });
+  st.fire = Math.max(st.fire, 1.2);
+  const grant = (st.empire as FireEmpire | null)?.feedSpar?.() ?? null;
+  if (grant === 'barrel' || grant === 'chest') wash(st, s, grant);
+  else {
+    s.busy = false;
+    if (grant === 'survivor') survivor(st);
+    else if (grant === 'far-light') farLight(st);
+    else if (grant === 'cat') shipsCat(st);
+  }
+}
+
+/** The light's reach at the landing (the rules' fire). */
+const reachOf = (st: State): number => (st.empire as FireEmpire | null)?.fire?.reach ?? 10;
+const landOf = (st: State) => (x: number, z: number): boolean => !!st.shape && isLand(st.shape, x, z);
+
+/** A barrel or a sea chest washes in on the tide line at the edge of the light; the settler fetches it up to the fire. */
+function wash(st: State, s: Settler, kind: 'barrel' | 'chest'): void {
+  const beach = st.beach!, f = beach.fire;
+  const out = bearingOf(f, landingOf(st.stage)?.cove ?? beach.wreck);
+  const tide = tidePoint(f, reachOf(st), out + (kind === 'barrel' ? 0.7 : -0.7), landOf(st));
+  if (!tide) {
+    // No shore in the light: what it brought rises at the fire.
+    s.busy = false;
+    if (kind === 'barrel') riseTo(st.stage, f.x, f.y + 0.5, f.z, 3);
+    else riseTo(st.stage, f.x, f.y + 0.5, f.z, 2, { card: 'blocks' });
+    return;
+  }
+  const at = { ...tide.at, y: groundY(st.shape, tide.at.x, tide.at.z) };
+  const h = st.stage.spawnMesh(kind === 'barrel' ? debrisMesh('barrel') : chestMesh(), HIDDEN);
+  const w: Washed = { kind, h, from: tide.sea, at, t: 0 };
+  st.washed.push(w);
+  // Beside it on the fire's side, to pick it up.
+  const dx = f.x - at.x, dz = f.z - at.z, l = Math.hypot(dx, dz) || 1;
+  const by = { x: at.x + (dx / l) * 0.4, z: at.z + (dz / l) * 0.4 };
+  const down = { x: f.x + (-dz / l) * 1.1 + (dx / l) * -0.2, z: f.z + (dx / l) * 1.1 + (dz / l) * -0.2 };
+  s.plan.push(
+    { wait: 1.2 },
+    { go: by, face: at, pose: 'tend', wait: 0.8, act: () => {
+      if (w.kind === 'barrel') riseTo(st.stage, at.x, at.y + 0.35, at.z, 3);
+      else riseTo(st.stage, at.x, at.y + 0.35, at.z, 2, { card: 'blocks' });
+      w.h.release();
+      st.washed = st.washed.filter((q) => q !== w);
+      s.w.load = w.kind === 'barrel' ? 'barrel' : 'crate';
+    } },
+    { go: down, face: f, pose: 'tend', wait: 0.5, act: () => {
+      s.w.load = null;
+      const gy = groundY(st.shape, down.x, down.z);
+      st.kept.push(st.stage.spawnMesh(w.kind === 'barrel' ? restingMesh('barrel') : chestMesh(), place(down.x, gy, down.z, Math.atan2(dx, dz), 1, 1, 1, M)));
+      s.busy = false;
+    } },
+  );
+}
+
+/** A fourth survivor walks in out of the mist to the fire, and is one of them from now on. */
+function survivor(st: State): void {
+  const beach = st.beach!, f = beach.fire;
+  const inland = bearingOf(landingOf(st.stage)?.cove ?? beach.wreck, f);
+  const from = mistPoint(f, reachOf(st), inland, landOf(st));
+  if (!from) return;
+  const w = new Walker(st.stage, st.seed, 40 + st.settlers.length);
+  w.at({ ...from, y: groundY(st.shape, from.x, from.z) }, bearingOf(from, f));
+  w.pace = 0.7;
+  st.settlers.push({ w, plan: [], going: false, wait: 0, home: false, carried: true });
+}
+
+/** A far light answers out in the mist, toward the dead beacon, for five seconds, and goes out. */
+function farLight(st: State): void {
+  const beach = st.beach!, f = beach.fire;
+  const beacon = farBeaconOf(st.stage) ?? landingOf(st.stage)?.cove ?? beach.wreck;
+  const p = farLightAt(f, beacon, reachOf(st));
+  st.far?.h?.release();
+  st.far = { x: p.x, y: f.y + 1.1, z: p.z, t: 0, h: null };
+  for (const s of st.settlers) if (!s.busy && !s.home && !s.aside) {
+    // Off whatever they were standing about for: they turn to it (think's night branch).
+    if (s.plan[0]?.idle !== undefined || s.plan.length === 0) {
+      s.plan = [];
+      s.wait = 0;
+    }
+  }
+}
+
+/** The ship's cat walks in along the shore out of the dark and sits by the fire. */
+function shipsCat(st: State): void {
+  const beach = st.beach!, f = beach.fire;
+  const along = bearingOf(f, beach.wreck) + 1.0;
+  const from = mistPoint(f, reachOf(st) - 1.5, along, landOf(st)) ?? { x: beach.side.x, z: beach.side.z };
+  const dx = beach.wreck.x - f.x, dz = beach.wreck.z - f.z, l = Math.hypot(dx, dz) || 1;
+  const sit = { x: f.x + (dx / l) * 0.75 + (-dz / l) * 0.35, z: f.z + (dz / l) * 0.75 + (dx / l) * 0.35 };
+  const line = st.paths.way(from, sit);
+  const start = { x: from.x, y: groundY(st.shape, from.x, from.z), z: from.z };
+  st.cat = { line: [start, ...line], s: 0, h: st.stage.spawnMesh(catMesh(true), HIDDEN), sitting: false, face: bearingOf(sit, f) };
+}
+
+/** The night's things, once a frame: spars the rules no longer count put away, things washing in, the far light, the cat. */
+function drawNight(st: State, dt: number): void {
+  const e = st.empire as FireEmpire | null;
+  // As many spars on the sand as the rules count (a spar thrown on some other way is gone from the sand).
+  const count = Math.max(0, Math.floor(e?.spars ?? 0));
+  let lying = st.spars.filter((sp) => sp.h && !sp.taken).length;
+  for (let i = st.spars.length - 1; i >= 0 && lying > count; i--) {
+    const sp = st.spars[i]!;
+    if (!sp.h || sp.taken) continue;
+    sp.h.release();
+    sp.h = null;
+    sp.taken = true;
+    lying--;
+  }
+  const t = st.signals.time.seconds;
+  for (const w of st.washed) {
+    w.t += dt;
+    // In on the swell over three seconds, rocking, then still on the sand.
+    const u = Math.min(1, w.t / 3);
+    const k = easeOut(u);
+    const x = w.from.x + (w.at.x - w.from.x) * k, z = w.from.z + (w.at.z - w.from.z) * k;
+    const afloat = 1 - u;
+    const y = w.at.y * u + (SEA_Y + Math.sin(onTwos(t) * 2.2) * 0.02) * afloat;
+    w.h.setMatrix(place(x, Math.max(y, SEA_Y - 0.05), z, bearingOf(w.from, w.at) + Math.sin(onTwos(t) * 1.4) * 0.12 * afloat, 1, 1, 1, M));
+  }
+  if (st.far) {
+    st.far.t += dt;
+    const k = farLightStrength(st.far.t);
+    if (st.far.t >= FAR_LIGHT) {
+      st.far.h?.release();
+      st.far = null;
+    } else {
+      if (!st.far.h) st.far.h = st.stage.spawnMesh(farLightMesh(), HIDDEN);
+      // Self-lit and over the mist (as a coin flying to the count is): seen out in the dark.
+      st.far.h.setMatrix(facingCamera(st.far.x, st.far.y, st.far.z, 1.7 * (0.35 + 0.65 * k), M));
+      st.far.h.setParams(k, 0, 0, TOKEN);
+    }
+  }
+  const c = st.cat;
+  if (c && !c.sitting) {
+    c.s += dt * 0.55;
+    let left = c.s, i = 1, at = c.line[0]!, heading = c.face;
+    for (; i < c.line.length; i++) {
+      const a = c.line[i - 1]!, b = c.line[i]!;
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      if (left <= len) {
+        const u = len > 0 ? left / len : 1;
+        at = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u };
+        heading = Math.atan2(b.x - a.x, b.z - a.z);
+        break;
+      }
+      left -= len;
+    }
+    if (i >= c.line.length) {
+      at = c.line[c.line.length - 1]!;
+      c.sitting = true;
+      c.h.release();
+      c.h = st.stage.spawnMesh(catMesh(false), HIDDEN);
+      c.h.setMatrix(place(at.x, at.y, at.z, c.face, 1, 1, 1, M));
+    } else {
+      // A little lift with each step, on twos (no slide, no float).
+      const step = Math.abs(Math.sin(onTwos(t) * 9)) * 0.01;
+      c.h.setMatrix(place(at.x, at.y + step, at.z, heading, 1, 1, 1, M));
+    }
+  }
 }
 
 const states = new WeakMap<LifeStage, State>();
 
 /** The landing as the town draws it (tests, the pictures). */
-export function landfallOn(stage: LifeStage): { beach: Beach | null; pile: number; settlers: { x: number; z: number; shown: boolean; load: Load | null; home: boolean; pose: PoseName }[]; lit: boolean; fire: number; night: boolean; done: boolean } | null {
+export function landfallOn(stage: LifeStage): {
+  beach: Beach | null;
+  pile: number;
+  settlers: { x: number; z: number; shown: boolean; load: Load | null; home: boolean; pose: PoseName; busy: boolean }[];
+  lit: boolean;
+  fire: number;
+  night: boolean;
+  done: boolean;
+  /** Round A: the spars still lying on the sand, things washing in, set down by the fire, the far light, the cat. */
+  spars: { x: number; y: number; z: number }[];
+  washed: number;
+  kept: number;
+  far: { x: number; z: number; strength: number } | null;
+  cat: { sitting: boolean } | null;
+} | null {
   const st = states.get(stage);
   if (!st) return null;
   return {
     beach: st.beach,
     pile: st.pile.filter((h) => h).length,
-    settlers: st.settlers.map((s) => ({ x: s.w.x, z: s.w.z, shown: s.w.shown, load: s.w.load, home: s.home, pose: s.w.still })),
+    settlers: st.settlers.map((s) => ({ x: s.w.x, z: s.w.z, shown: s.w.shown, load: s.w.load, home: s.home, pose: s.w.still, busy: !!s.busy })),
     lit: st.lit,
     fire: st.fire,
     night: st.night,
     done: st.done,
+    spars: st.spars.filter((sp) => sp.h && !sp.taken).map((sp) => ({ ...sp.at })),
+    washed: st.washed.length,
+    kept: st.kept.length,
+    far: st.far ? { x: st.far.x, z: st.far.z, strength: farLightStrength(st.far.t) } : null,
+    cat: st.cat ? { sitting: st.cat.sitting } : null,
   };
 }
 
@@ -561,7 +854,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {} };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], washed: [], kept: [], far: null, cat: null, offEmpire: () => {} };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
@@ -591,7 +884,15 @@ export default defineSystem<State>({
     const empire = empireOf(ctx.stage);
     if (empire !== st.empire) {
       clear(st);
+      st.offEmpire();
+      st.offEmpire = () => {};
       st.empire = empire;
+      // Round A: the first night's fire held (never down to embers): the blocks it earned rise from it.
+      if (empire)
+        st.offEmpire = empire.on('fireHeld', (p) => {
+          const f = st.beach?.fire;
+          if (f && p.blocks > 0) riseTo(st.stage, f.x, f.y + 0.6, f.z, Math.min(4, p.blocks), { card: 'blocks' });
+        });
     }
     if (!empire || !st.shape) return;
     if (!st.beach) setUp(st, empire);
@@ -602,6 +903,7 @@ export default defineSystem<State>({
     setRockFisher(st.stage, null);
     setFirePoint(st.stage, null);
     st.untap();
+    st.offEmpire();
     clear(st);
     states.delete(st.stage);
   },

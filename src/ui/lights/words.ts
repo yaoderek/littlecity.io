@@ -84,8 +84,11 @@ export function kindName(kind: string): string {
 
 // ── the goal line ────────────────────────────────────────────────────────
 
-/** What the goal line is written from: the chapter, its goal, the people, the producers. */
-export type GoalFacts = Pick<Empire, 'chapter' | 'goal' | 'people' | 'producers'>;
+/** What the goal line is written from: the chapter, its goal, the people, the producers (and through the first night, the fire). */
+export type GoalFacts = Pick<Empire, 'chapter' | 'goal' | 'people' | 'producers'> & Partial<Pick<Empire, 'night' | 'glow' | 'spars' | 'blocks'>>;
+
+/** The first night's fire counts as burning low below this glow (the rules' first step down). */
+const LOW = 0.9;
 
 /**
  * The goal line, never stale (art-1 fix 10): the chapter's own goal until something of it is met, then what
@@ -95,7 +98,17 @@ export type GoalFacts = Pick<Empire, 'chapter' | 'goal' | 'people' | 'producers'
  */
 export function goalWords(e: GoalFacts): string {
   const g = e.goal;
-  if (e.chapter <= 1) return g.done >= 1 ? t('Keep the fire in till morning') : say(g.line);
+  if (e.chapter <= 1) {
+    if (g.done < 1) return say(g.line);
+    // Through the first night (Round A, Keep the fire in): what to do, never a line that asks for nothing.
+    const night = (e.night ?? 0) > 0 && (e.night ?? 0) < 1;
+    if (night) {
+      const low = (e.glow ?? 1) < LOW;
+      if ((e.spars ?? 0) > 0) return low ? t('The fire is burning low: tap a spar on the sand') : t('Keep the fire in: tap a spar on the sand to throw it on');
+      if (low && (e.blocks ?? 0) >= 1) return t('The fire is burning low: tap it to throw a block on');
+    }
+    return t('Keep the fire in till morning');
+  }
   if (e.chapter !== 2) return say(g.line);
   const n = Math.max(0, FIRST_SETTLERS - e.people);
   const stall = e.producers().some((p) => p.kind === 'stall' && p.staffed && p.rate > 0);
@@ -160,6 +173,19 @@ export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fou
 export function onTray(id: ItemId, specials: readonly { piece: SpecialPiece }[]): boolean {
   if (SPECIAL.has(id)) return specials.some((s) => s.piece === id);
   return !['torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'].includes(id);
+}
+
+/** Mend 6: below this many people the happiness is only its face (the number means little in a small town). */
+export const HAPPY_NUMBER_FROM = 20;
+
+/**
+ * Mend 13: a chapter's goal is shown only once that chapter can be played in this build. Chapters 1 and 2
+ * always; chapter 3 once its finds are given (the boat, the beacon); later ones when the shell says so.
+ */
+export function chapterPlayable(n: number, o: { finds: boolean; ready?: number }): boolean {
+  if (n <= 2) return true;
+  if (n === 3) return o.finds || (o.ready ?? 2) >= 3;
+  return (o.ready ?? 2) >= n;
 }
 
 /** Happiness as a face: 'glad' from 60, 'plain' from 40, 'sad' below. */

@@ -12,7 +12,7 @@
 import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
-import { faceOf, goalWords, goldText, rateText } from './words';
+import { faceOf, goalWords, goldText, HAPPY_NUMBER_FROM, rateText } from './words';
 import './lights.css';
 
 /** A coin, drawn in ink like the tray's icons. */
@@ -57,7 +57,7 @@ export interface Count {
   debug(): { gold: string; rate: string; people: string; happy: string; goal: string | null };
 }
 
-export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void }): Count {
+export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number }): Count {
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
   const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
@@ -103,7 +103,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       const now = performance.now();
       const opening = e.chapter <= 1;
       numbers.hidden = opening;
-      const showGoal = !onMap && (opening || now < peekUntil);
+      // (Mend 13: a chapter that cannot be played yet in this build has no goal to show.)
+      const showGoal = !onMap && (opening || now < peekUntil) && (opts.playable?.(e.chapter) ?? true);
       goal.hidden = !showGoal;
       goal.classList.toggle('lc-lights-peek', !opening);
       if (showGoal) set(goal, goalWords(e));
@@ -114,8 +115,12 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       else shown = Math.min(e.gold, shown + Math.max(1, (e.gold - shown) * Math.min(1, dt * 8)));
       set(goldN, goldText(shown));
       set(rate, rateText(e.rate));
-      set(peopleN, goldText(e.people));
-      set(happyN, String(Math.round(e.happiness)));
+      // (Round A, the boats seen: those still aboard a skiff come in to the count as each steps onto the sand.)
+      set(peopleN, goldText(Math.max(0, e.people - (opts.aboard?.() ?? 0))));
+      // (Mend 6: below twenty people the happiness is only its face.)
+      const number = e.people >= HAPPY_NUMBER_FROM;
+      happyN.hidden = !number;
+      set(happyN, number ? String(Math.round(e.happiness)) : '');
       const f = faceOf(e.happiness);
       if (f !== faceWas) {
         faceWas = f;

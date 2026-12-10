@@ -6,6 +6,13 @@
 // doors. The boatman stays aboard; the skiff backs off, turns, and sails back out into the mist, and is
 // let go only far out in it. Nobody appears or vanishes in the open.
 //
+// Round A (discovery-a proposal 7(a), "the boats are seen"): on the rules' `boat` event the skiff's sail
+// shows at the edge of the light and she comes in over `landsIn` seconds, landing inside the light on the
+// beach nearest the newest home (never out of frame of the landing unless that home is). The rules count her
+// people when she lands (`settlers`); the interface's People count leaves out those still aboard
+// (`aboardOn`), so it ticks up as each steps onto the sand. A `settlers` with no `boat` before it (older rules)
+// launches a skiff from far out as before.
+//
 // Caps: skiffs at sea at once 2 (1 at the rough levels; more wait their turn); people drawn per skiff 6
 // (4 on a phone, 3 at the rough levels: the counts already hold the rest).
 
@@ -19,6 +26,7 @@ import { fly } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type TownEmpire } from './empire';
+import { clearLandOf } from './shore/clear';
 import { groundY, isLand, Paths, type P2 } from './paths';
 import { capFor } from './view';
 import { Walker, type Pt } from './walker';
@@ -42,16 +50,19 @@ export interface Landfall {
 /**
  * Where skiffs come in for a landing (pure): a land column at the lowest level beside the water, near the
  * cove, a little apart from the wreck; the berth just off it; the way in a straight run of open water from
- * FAR columns out (the bearing nearest straight out to sea that is clear all the way).
+ * FAR columns out (the bearing nearest straight out to sea that is clear all the way). `ok(x, z)`: the shore
+ * column may be used (Round A: inside the light, within frame of the landing); `r` how far round `cove` to look.
  */
-export function findLandfall(shape: ShapePlan, cove: P2, avoid: P2 | null): Landfall | null {
+export function findLandfall(shape: ShapePlan, cove: P2, avoid: P2 | null, ok: (x: number, z: number) => boolean = () => true, r = 9): Landfall | null {
   const water = (x: number, z: number): boolean => !isLand(shape, x, z);
   let best: { x: number; z: number; d: number; dir: number } | null = null;
-  for (let dz = -9; dz <= 9; dz++) {
-    for (let dx = -9; dx <= 9; dx++) {
-      const x = cove.x + dx, z = cove.z + dz;
+  const cx = Math.floor(cove.x), cz = Math.floor(cove.z);
+  for (let dz = -r; dz <= r; dz++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const x = cx + dx, z = cz + dz;
       if (!isLand(shape, x + 0.5, z + 0.5) || groundY(shape, x + 0.5, z + 0.5) > CELL_H + 1e-6) continue;
       if (avoid && Math.hypot(x + 0.5 - avoid.x, z + 0.5 - avoid.z) < 2.2) continue;
+      if (!ok(x, z)) continue;
       for (let d = 0; d < 4; d++) {
         const [ax, az] = DIR4[d]!;
         if (!water(x + ax + 0.5, z + az + 0.5) || !water(x + 2 * ax + 0.5, z + 2 * az + 0.5)) continue;
@@ -87,6 +98,14 @@ interface Passenger {
 }
 
 interface Skiff {
+  /** Where this one comes in (Round A: the beach nearest the newest home). */
+  lf: Landfall;
+  /** Sailing speed for this one: set so she lands `landsIn` seconds after her sail shows. */
+  speed: number;
+  /** People she brings (the rules' n), whether the rules have counted them yet (`settlers`), and how many are ashore. */
+  owed: number;
+  counted: boolean;
+  stepped: number;
   hull: InstanceHandle;
   boatman: Walker;
   people: Passenger[];
@@ -114,8 +133,8 @@ interface State {
   /** The landfall was worked out for this shape. */
   for: ShapePlan | null;
   skiffs: Skiff[];
-  /** Arrivals waiting for a skiff (people each). */
-  queue: number[];
+  /** Arrivals waiting for a skiff (people each; `boat`: due in `landsIn` s, not yet counted by the rules). */
+  queue: { n: number; landsIn: number | null; counted: boolean }[];
   /** Settlers sent to each home this session (spread them over the homes). */
   sent: Map<StructureId, number>;
   seq: number;
@@ -152,8 +171,61 @@ function homeDoor(st: State, from: P2): Pt | null {
   return best.door;
 }
 
-function launch(st: State, n: number): void {
-  const lf = st.landfall!;
+/** The newest house of the town (its newest block), where the newest settlers are bound: its door's outside, or null. */
+function newestHome(st: State): P2 | null {
+  const nav = st.dressing?.nav, shape = st.shape;
+  if (!nav || !shape) return null;
+  let best: { at: P2; seq: number } | null = null;
+  for (const s of shape.structures.values()) {
+    if (s.kind !== 'house') continue;
+    let seq = -1;
+    for (const c of s.cells) seq = Math.max(seq, shape.world.blocks.get(c)?.seq ?? -1);
+    const di = (nav.doorsOf.get(s.id) ?? []).find((i) => nav.doors[i]!.node >= 0 && !nav.doors[i]!.hatch);
+    if (di === undefined) continue;
+    if (!best || seq > best.seq) best = { at: nodeCentre(nav, nav.doors[di]!.node), seq };
+  }
+  return best?.at ?? null;
+}
+
+/** Columns from the fire within which a landing is in frame of the landing's own view. */
+export const IN_FRAME = 14;
+
+/**
+ * Where a skiff bound for `home` comes in (Round A): the beach nearest the home, inside the light; within
+ * frame of the landing unless the home itself is not. Else the landing's own.
+ */
+export function landfallFor(shape: ShapePlan, home: P2 | null, fire: P2 | null, clear: ((x: number, z: number) => boolean) | null, fallback: Landfall | null, avoid: P2 | null): Landfall | null {
+  if (!home) return fallback;
+  const homeFar = !fire || Math.hypot(home.x - fire.x, home.z - fire.z) > IN_FRAME;
+  const ok = (x: number, z: number): boolean => (!clear || clear(x, z)) && (homeFar || !fire || Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) <= IN_FRAME);
+  return findLandfall(shape, home, avoid, ok, 12) ?? fallback;
+}
+
+/** Seconds to sail in from `s` to the berth at speed 1 (it eases in over the last few columns). */
+export function sailTime(s: number): number {
+  let t = 0;
+  for (let u = s; u < FAR; u += 0.05) t += 0.05 / Math.max(0.18, Math.min(1, (FAR - u) / 4));
+  return t;
+}
+
+/** Where on her way in a skiff's sail shows at the edge of the light: just past the light's reach from the fire. */
+export function showFrom(lf: Landfall, fire: P2 | null, reach: number): number {
+  if (!fire) return 0;
+  for (let s = 0; s < FAR - 2; s += 0.25) {
+    const p = poseAt(lf, s);
+    if (Math.hypot(p.x - fire.x, p.z - fire.z) <= reach + 1.5) return Math.max(0, s - 0.5);
+  }
+  return Math.max(0, FAR - 6);
+}
+
+function launch(st: State, q: { n: number; landsIn: number | null; counted: boolean }): void {
+  const fire = landingOf(st.stage)?.fire ?? null;
+  const fireC = fire ? { x: fire.x + 0.5, z: fire.z + 0.5 } : null;
+  const lf = (q.landsIn !== null ? landfallFor(st.shape!, newestHome(st), fireC, clearLandOf(st.stage), st.landfall, null) : null) ?? st.landfall!;
+  // Timed: her sail shows at the edge of the light and she lands `landsIn` seconds later.
+  const s0 = q.landsIn !== null ? showFrom(lf, fireC, (st.empire as { fire?: { reach: number } } | null)?.fire?.reach ?? 10) : 0;
+  const speed = q.landsIn !== null ? sailTime(s0) / Math.max(1, q.landsIn) : SPEED;
+  const n = q.n;
   const seed = ++st.seq;
   const hull = st.stage.spawnMesh(skiffMesh(), HIDDEN);
   const boatman = new Walker(st.stage, st.seed + 7919 * seed, 0);
@@ -166,7 +238,8 @@ function launch(st: State, n: number): void {
     w.load = rand(seed, 'bundle', i) < 0.7 ? 'sack' : 'crate';
     people.push({ w, seat: i, at: 'aboard', door: null });
   }
-  st.skiffs.push({ hull, boatman, people, phase: 'in', s: 0, wait: 0, x: lf.far.x, z: lf.far.z, yaw: lf.yaw, seed, turn: 0 });
+  const p0 = poseAt(lf, s0);
+  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0 });
 }
 
 /** Seat i of a skiff at (x, z, yaw): world point (the walker sits on the thwart). */
@@ -177,11 +250,11 @@ function seatAt(k: Skiff, i: number): Pt {
 }
 
 function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
-  const lf = st.landfall!;
+  const lf = k.lf;
   if (k.phase === 'in') {
     // Easing in over the last few columns: it glides up to the shore and stops.
     const left = FAR - k.s;
-    k.s = Math.min(FAR, k.s + dt * SPEED * Math.max(0.18, Math.min(1, left / 4)));
+    k.s = Math.min(FAR, k.s + dt * k.speed * Math.max(0.18, Math.min(1, left / 4)));
     const p = poseAt(lf, k.s);
     k.x = p.x;
     k.z = p.z;
@@ -196,12 +269,15 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
     if (next && k.wait <= 0) {
       // Up, over the bow, onto the shore.
       next.at = 'ashore';
+      // The count takes each one as they step onto the sand (the last drawn brings the rest not drawn).
+      k.stepped = k.people.some((p) => p.at === 'aboard') ? k.stepped + 1 : k.owed;
       next.w.still = 'stand';
       next.w.pace = 0.9;
       const bow = { x: k.x + Math.sin(k.yaw) * 0.85, y: SEA_Y + 0.25, z: k.z + Math.cos(k.yaw) * 0.85 };
       next.w.walk([bow, lf.shore]);
       k.wait = 0.9;
     }
+    if (!next) k.stepped = k.owed;
     if (!next && k.wait <= -1.2) {
       k.phase = 'out';
       k.turn = 0;
@@ -231,6 +307,7 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
   k.boatman.at(seatAt(k, SKIFF_SEATS.length - 1), k.yaw);
   k.boatman.y += bob;
   k.boatman.update(dt);
+  if (k.phase !== 'in' && k.phase !== 'off') k.stepped = k.owed;
   for (const p of k.people) {
     if (p.at === 'aboard') {
       const q = seatAt(k, p.seat);
@@ -260,13 +337,26 @@ function release(k: Skiff): void {
 
 const states = new WeakMap<LifeStage, State>();
 
+/**
+ * Round A: how many people the rules have counted who are still aboard a skiff (the interface's People count
+ * leaves them out, so it ticks up as each steps onto the sand).
+ */
+export function aboardOn(stage: LifeStage): number {
+  const st = states.get(stage);
+  if (!st) return 0;
+  let n = 0;
+  for (const k of st.skiffs) if (k.counted) n += Math.max(0, k.owed - k.stepped);
+  for (const q of st.queue) if (q.counted) n += q.n;
+  return n;
+}
+
 /** The skiffs as the town draws them (tests, the pictures). */
-export function settlersOn(stage: LifeStage): { landfall: Landfall | null; skiffs: { phase: string; x: number; z: number; people: { at: string; x: number; z: number }[] }[]; queue: number; housed: number } | null {
+export function settlersOn(stage: LifeStage): { landfall: Landfall | null; skiffs: { phase: string; x: number; z: number; shore: Pt; people: { at: string; x: number; z: number }[] }[]; queue: number; housed: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   return {
     landfall: st.landfall,
-    skiffs: st.skiffs.map((k) => ({ phase: k.phase, x: k.x, z: k.z, people: k.people.map((p) => ({ at: p.at, x: p.w.x, z: p.w.z })) })),
+    skiffs: st.skiffs.map((k) => ({ phase: k.phase, x: k.x, z: k.z, shore: k.lf.shore, people: k.people.map((p) => ({ at: p.at, x: p.w.x, z: p.w.z })) })),
     queue: st.queue.length,
     housed: st.housed,
   };
@@ -276,7 +366,21 @@ function attach(st: State, e: TownEmpire | null): void {
   st.off?.();
   st.off = null;
   st.empire = e;
-  if (e) st.off = e.on('settlers', (p) => st.queue.push(p.n));
+  if (!e) return;
+  // Round A: the sail shows on `boat`; the rules count her people on `settlers` as she lands. A `settlers`
+  // with no boat of its own under way (older rules) sends one from far out, already counted.
+  const offBoat = e.on('boat', (p) => st.queue.push({ n: p.n, landsIn: p.landsIn, counted: false }));
+  const offSettlers = e.on('settlers', (p) => {
+    const k = st.skiffs.find((q) => !q.counted && q.owed === p.n) ?? st.skiffs.find((q) => !q.counted);
+    if (k) return void (k.counted = true);
+    const q = st.queue.find((w) => !w.counted && w.n === p.n) ?? st.queue.find((w) => !w.counted);
+    if (q) return void (q.counted = true);
+    st.queue.push({ n: p.n, landsIn: null, counted: true });
+  });
+  st.off = () => {
+    offBoat();
+    offSettlers();
+  };
 }
 
 export default defineSystem<State>({
