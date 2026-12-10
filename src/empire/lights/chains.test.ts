@@ -188,7 +188,7 @@ describe('ripe bonuses', () => {
     expect(e.gold).toBeGreaterThanOrEqual(before + g.gold);
   });
 
-  test('a barn beside the growers gathers by itself', () => {
+  test('a barn beside the growers gathers by itself, at plump', () => {
     const e = createEmpire(1, null, 0);
     const b = entry('barn');
     // The barn's own recipe, with an orchard beside it.
@@ -201,7 +201,7 @@ describe('ripe bonuses', () => {
     }, e);
     expect(BARN_REACH).toBeGreaterThan(0);
     play(e, RIPEN * 3);
-    expect(e.ripe().length).toBe(0);
+    expect(e.ripe().every((r) => r.size === 0)).toBe(true); // a barn gathers each bubble once it is plump
     expect(e.gold).toBeGreaterThan(0);
   });
 });

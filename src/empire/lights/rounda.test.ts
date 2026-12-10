@@ -7,7 +7,7 @@ import { createEmpire, type EmpireEvents } from '../lights-api';
 import { findProducers } from './gold';
 import { countWants, wantsOf } from './happiness';
 import { play, played, town } from './testing';
-import { BLOCK_EASE, BLOCK_PRICE, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE } from './tuning';
+import { BLOCK_EASE, BLOCK_PRICE, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
@@ -69,5 +69,43 @@ describe('mend 7: the stall and the shop need each other', () => {
     const withStall = findProducers(market.shape, market.dressing, null).find((p) => p.key === shop.key)!;
     expect(withStall.base).toBeCloseTo(shop.base * MARKET_BONUS);
     expect(RATE.stall).toBeGreaterThan(RATE.shop);
+  });
+});
+
+describe('proposal 10: swelling bubbles', () => {
+  const orchard = (b: Parameters<Parameters<typeof played>[0]>[0]) => {
+    for (let x = 10; x <= 14; x += 2) for (let z = 10; z <= 12; z += 2) b.put('tree', x, z);
+    b.house(20, 20, { w: 2, d: 1 });
+  };
+
+  test('a ripe bubble left alone swells: plain, plump, heavy, bursting; worth half its rate a second more; crew by size', () => {
+    const e = createEmpire(1, null, 0);
+    played(orchard, e);
+    let t = play(e, RIPEN + 20);
+    const r = () => e.ripe()[0]!;
+    expect(r().size).toBe(0);
+    const rate = e.producers().find((p) => p.key === r().key)!.rate;
+    t = play(e, SWELL.sizes[1], t);
+    expect(r().size).toBe(1);
+    t = play(e, SWELL.sizes[2] - SWELL.sizes[1], t);
+    expect(r().size).toBe(2);
+    t = play(e, SWELL.sizes[3] - SWELL.sizes[2], t);
+    expect(r().size).toBe(3);
+    const g = e.gather(r().key, 'tap')!;
+    expect(g.crew).toBe(4);
+    // Tapping seldom earns about what tapping often would have: half the rate for every second waited.
+    expect(g.gold).toBeGreaterThan(0.5 * rate * SWELL.sizes[3]);
+    void t;
+  });
+
+  test('it swells through time away too, up to the away limit', () => {
+    const e = createEmpire(1, null, 0);
+    const { t: town_ } = played(orchard, e);
+    const t = play(e, RIPEN + 20);
+    const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), t.now + 3600_000);
+    back.see(town_.world, town_.shape, town_.dressing, null);
+    back.tick(t.now + 3600_000, 0);
+    back.tick(t.now + 3600_000 + 16, 0.016);
+    expect(back.ripe()[0]!.size).toBe(3);
   });
 });

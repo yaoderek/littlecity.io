@@ -24,6 +24,7 @@ import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './h
 import {
   AWAY_MIN,
   BARN_REACH,
+  SWELL,
   MEND,
   POWER,
   RAID,
@@ -118,6 +119,8 @@ export interface LightsState {
     grants: number;
     survivorOwed: boolean;
   };
+  /** Round A: how long each ripe bubble has waited (play, and time away). */
+  swell: Record<string, { play: number; away: number }>;
   /** Round A: trees felled by hand or by a woodcutter, and when each grows back (seconds of play). */
   stumps: { at: CellKey; back: number }[];
   /** When the bought blocks' price last eased (or a block was bought): seconds of play. */
@@ -171,6 +174,7 @@ export function newState(seed: number, now: number): LightsState {
     relit: [],
     mended: [],
     night: { first: 'before', progress: 0, brightAt: 0, allNight: false, embers: false, spars: FIRE_NIGHT.spars, grants: 0, survivorOwed: false },
+    swell: {},
     stumps: [],
     eased: 0,
     towns: {},
@@ -252,6 +256,7 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   } else if (s.chapter > 1 || s.houseAt !== null) s.night = { ...s.night, first: 'done', spars: 0 };
   s.stumps = Array.isArray(o.stumps) ? (o.stumps as Record<string, unknown>[]).filter((t) => t && typeof t.at === 'number').map((t) => ({ at: t.at as number, back: num(t.back, 0) })) : [];
   s.eased = num(o.eased, s.played);
+  for (const [k, v] of Object.entries(rec(o.swell))) s.swell[k] = { play: num(rec(v).play, 0), away: num(rec(v).away, 0) };
   // Stage 3 (absent in older saves: the defaults stand).
   for (const [id, t] of Object.entries(rec(o.towns))) {
     const v = rec(t);
@@ -405,8 +410,20 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   function golden(key: string): boolean {
     return links.some((l) => l.from === key && l.share >= 1);
   }
+  /** Seconds a ripe bubble has waited (play up to SWELL.playMax, and time away up to the away limit). */
+  function waited(key: string): number {
+    const w = s.swell[key];
+    return w ? Math.min(SWELL.playMax, w.play) + w.away : 0;
+  }
+  /** A bubble's size by how long it has waited: plain, plump, heavy, bursting (Round A, proposal 10). */
+  function sizeOf(key: string): 0 | 1 | 2 | 3 {
+    const t = waited(key);
+    return t >= SWELL.sizes[3] ? 3 : t >= SWELL.sizes[2] ? 2 : t >= SWELL.sizes[1] ? 1 : 0;
+  }
   function ripeGold(p: Producer): number {
-    return Math.round(Math.max(RIPE_MIN, RIPE_SECONDS * p.rate) * (golden(p.key) ? RIPE_GOLDEN : 1));
+    // Its worth when it ripens, and half its grower's rate for every second it has waited since.
+    const swell = SWELL.perSecond * p.rate * waited(p.key);
+    return Math.round((Math.max(RIPE_MIN, RIPE_SECONDS * p.rate) + swell) * (golden(p.key) ? RIPE_GOLDEN : 1));
   }
   function barnFor(p: Producer): Producer | null {
     const x = keyX(p.at), z = keyZ(p.at);
@@ -425,8 +442,10 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     const i = s.ripe.indexOf(key);
     const p = byKey.get(key);
     if (i < 0 || !p) return null;
-    s.ripe.splice(i, 1);
     const gold = Math.round(ripeGold(p) * (by === 'job' ? RIPE_BY_JOB : 1));
+    const crew = sizeOf(key) + 1;
+    s.ripe.splice(i, 1);
+    delete s.swell[key];
     const to = links.find((l) => l.from === key);
     const stops: CellKey[] = to ? [p.at, to.toAt] : [p.at];
     const id = s.nextGathering++;
@@ -435,7 +454,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       pay(gold, barn ? barn.at : p.at, 'gather');
     } else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
     emit('changed', null);
-    return { id, key, kind: p.kind, gold, stops };
+    return { id, key, kind: p.kind, gold, stops, crew };
   }
   function carried(id: number, stop: number): void {
     const i = s.carrying.findIndex((c) => c.id === id);
@@ -451,7 +470,18 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     let changed = false;
     for (const p of list) {
       if (!p.staffed || !GROWERS.has(p.kind)) continue;
-      if (s.ripe.includes(p.key)) continue;
+      if (s.ripe.includes(p.key)) {
+        // A ripe bubble left alone goes on swelling; a barn beside it gathers it once it is plump.
+        const w = (s.swell[p.key] ??= { play: 0, away: 0 });
+        const before = sizeOf(p.key);
+        w.play += dt;
+        if (sizeOf(p.key) !== before) changed = true;
+        if (sizeOf(p.key) >= 1 && barnFor(p)) {
+          gather(p.key, 'auto');
+          changed = true;
+        }
+        continue;
+      }
       const g = (s.grow[p.key] ?? 0) + dt;
       if (g < RIPEN) {
         s.grow[p.key] = g;
@@ -459,9 +489,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       }
       s.grow[p.key] = 0;
       s.ripe.push(p.key);
+      s.swell[p.key] = { play: 0, away: 0 };
       changed = true;
-      if (barnFor(p)) gather(p.key, 'auto');
-      else emit('ripe', { key: p.key });
+      emit('ripe', { key: p.key });
     }
     for (let i = s.carrying.length - 1; i >= 0; i--) {
       const c = s.carrying[i]!;
@@ -860,7 +890,13 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   function learn(_trade: Trade, _at: CellKey): void {}
 
   function payAway(): void {
-    const a = awayEarnings(list, awaySeconds, awayHours(halls, warehouses));
+    const hours = awayHours(halls, warehouses);
+    // Ripe bubbles go on swelling while away, up to the away limit.
+    for (const k of s.ripe) {
+      const w = (s.swell[k] ??= { play: 0, away: 0 });
+      w.away = Math.min(hours * 3600, w.away + awaySeconds);
+    }
+    const a = awayEarnings(list, awaySeconds, hours);
     awaySeconds = 0;
     if (a.gold <= 0) return;
     s.gold += a.gold;
@@ -941,7 +977,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       const out: Ripe[] = [];
       for (const k of s.ripe) {
         const p = byKey.get(k);
-        if (p) out.push({ key: k, at: p.at, kind: p.kind, golden: golden(k) });
+        if (p) out.push({ key: k, at: p.at, kind: p.kind, golden: golden(k), size: sizeOf(k) });
       }
       return out;
     },

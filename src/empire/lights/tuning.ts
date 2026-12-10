@@ -103,6 +103,12 @@ export const RIPE_MIN = 5;
 /** A golden bubble (its good carried in full) is worth this much more; a job's gathering half as much again (design 9). */
 export const RIPE_GOLDEN = 1.5;
 export const RIPE_BY_JOB = 1.5;
+/**
+ * Swelling bubbles (Round A, proposal 10): a ripe bubble left alone is worth half its grower's rate more for
+ * every second it waits, up to 20 minutes of play (and through time away, to the away limit): tapping often or
+ * seldom earns the same in all. Its size by the wait: plain, plump from 1 minute, heavy from 5, bursting from 15.
+ */
+export const SWELL = { perSecond: 0.5, playMax: 1200, sizes: [0, 60, 300, 900] as const } as const;
 /** A barn gathers by itself the ripe bonuses of growers within this many columns. */
 export const BARN_REACH = 12;
 /** A gathering whose last stop is never reported is paid anyway after this many seconds of play. */
