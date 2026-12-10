@@ -94,7 +94,7 @@ void main(){
 
 /** The page's uniforms the map shares (the same objects, so it is graded and misted as the page is). */
 export type MapShared = Record<
-  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistTime' | 'uMistLamp' | 'uCloudLit' | 'uCloudShade' | 'uCloudRim' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
+  'tMist' | 'tMistOld' | 'uMistSize' | 'uMistReveal' | 'uMistTime' | 'uMistLamp' | 'uMistSky' | 'uCloudLit' | 'uCloudShade' | 'uCloudRim' | 'uMistCol' | 'uLampCol' | 'uTint' | 'uLift' | 'uSat' | 'uChroma' | 'uContrast' | 'uGlow' | 'uCss' | 'uInk' | 'uPaperAmt',
   THREE.IUniform
 >;
 

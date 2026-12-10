@@ -1,5 +1,20 @@
 # Look — running note
 
+## Weather over the cloud; the cloud follows the year (2026-12-09)
+
+- **Rain and snow fell only over the island's 48 columns** (`shaders/weather.ts` kept particles to 0..49; also the
+  fly-mode square in `precip.ts`): on the one world they fell nowhere the player looked. Now `uWorld` / `world`
+  (48 as ever in Free build). In The Lights they are a touch bolder (`bold`: width ×1.2, ink ×1.15).
+- `cloudAt(time, sky)`: rain darkens and cools it (`RAIN`), a storm broods (`STORM`; at night it deepens instead),
+  lightning lights it, snow whitens it toward a cool blue a step under the snow; seasons multiply a cast (spring
+  rosy, autumn amber, winter cool; the festival's rim lamplight gold). `uMistSky`: the wind carries the banks
+  (`mistBillow`, faster in rain and gusts), fog thickens the veil (+0.22) and widens the border about its middle.
+- Night keys lowered (#454c80 / #2a2f5a) so the lit town is not a dark hole in a brighter cloud.
+- Settled snow lies on land under the veil already (the surface draws it everywhere); under the whole cloud it is
+  hidden. Not done: anything in the main surface shader (the Windows shader freeze).
+- Pictures `.context/map2/weather-a`, `-b`, `-c` (sheets `sheet-weather.jpg`, `sheet-seasons.jpg`,
+  `sheet-helm.jpg`); `weather.mjs`, `raindbg.mjs`. The final bold was eased after the last look and not looked at.
+
 ## Warm cloud, not grey (`fdf4dcf3`, 2026-12-09)
 
 Derek: the grey "was kind of aggressive and scary ... I wanted MORE cast"; reference Sky. `render/cloud.ts cloudAt`
