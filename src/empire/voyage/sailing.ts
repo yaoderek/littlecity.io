@@ -5,8 +5,9 @@
 //              so a becalmed boat can still be pointed away from a shore
 //   throttle   −1 to 1 (W and S, the stick up and down): W held, she gathers way to full speed in about a
 //              second; let go, she glides down to a stop over about two; S slows her, stops her, then backs
-//              her gently. No sail to trim: the sail fills and furls by itself with her way (a look). The
-//              wind changes her speed only a little (./boat.system.ts shows it: a pennant, streaks)
+//              her gently. No sail to trim: the sail fills and furls by itself with her way (a look). Full
+//              speed 2.6 columns a second; a following wind adds up to 15%, and no wind slows her (./boat.system.ts
+//              shows it: a pennant, streaks)
 //   land       looked for ahead with her real hull: she slows as a shore nears and comes to rest a little
 //              off it, gently; nothing is ever hit hard. A dock (a block at the water's level) is a shore,
 //              and so are the world's last columns. Turned away, she sails on; grazing, she slides along
@@ -17,11 +18,11 @@
 // (0 looks toward −z, 90 toward −x).
 
 export const HELM = {
-  /** Columns a second at full sail dead before the wind. A first voyage to the beacon is 80 to 130 columns. */
-  top: 1.6,
-  /** Degrees a second at full way, and the least turn, when barely moving. */
-  turn: 34,
-  minTurn: 20,
+  /** Columns a second at full speed (a first voyage to the beacon is 80 to 130 columns: under a minute). */
+  top: 2.6,
+  /** Degrees a second at full way, and the least turn, when stopped. */
+  turn: 45,
+  minTurn: 30,
   /** How quickly she gathers way with W held (1/s: about a second to full), glides down when let go (about
    * two to a stop), and loses way with S. */
   accel: 3,
@@ -85,9 +86,9 @@ export function downwindOf(heading: number, wind: SeaWind): number {
   const len = Math.hypot(wind.dirX, wind.dirZ) || 1;
   return (1 + (dx * wind.dirX + dz * wind.dirZ) / len) / 2;
 }
-/** 0.4 into the wind … 1 dead before it. */
+/** The wind never slows her; a following wind adds up to 15% (dead before it), nothing across or against. */
 export function windFactor(heading: number, wind: SeaWind): number {
-  return 0.4 + 0.6 * downwindOf(heading, wind);
+  return 1 + 0.15 * Math.max(0, downwindOf(heading, wind) * 2 - 1) * Math.min(1, wind.strength / 0.7);
 }
 
 /** The speed she makes for, by the throttle and the wind (and the rough sea); negative backing. */

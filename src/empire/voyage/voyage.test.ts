@@ -205,13 +205,13 @@ describe('the boat', () => {
     expect(Math.abs(turnFrom(h, b.heading))).toBeGreaterThan(10);
   });
 
-  test('the wind pays: running before it is fast, beating into it slow', () => {
+  test('the wind never slows her; a following wind adds 15%', () => {
     const run = targetSpeed({ x: 0, z: 0, heading: 270, speed: 0, throttle: 1 }, { dirX: 1, dirZ: 0, strength: 0.7 });
     const reach = targetSpeed({ x: 0, z: 0, heading: 0, speed: 0, throttle: 1 }, { dirX: 1, dirZ: 0, strength: 0.7 });
     const beat = targetSpeed({ x: 0, z: 0, heading: 90, speed: 0, throttle: 1 }, { dirX: 1, dirZ: 0, strength: 0.7 });
-    expect(run).toBeCloseTo(1.6, 1);
-    expect(reach).toBeCloseTo(1.12, 1);
-    expect(beat).toBeCloseTo(0.64, 1);
+    expect(run).toBeCloseTo(2.6 * 1.15, 1);
+    expect(reach).toBeCloseTo(2.6, 1);
+    expect(beat).toBeCloseTo(2.6, 1);
   });
 
   test('she cannot pass through land, docks or the world’s last columns', () => {

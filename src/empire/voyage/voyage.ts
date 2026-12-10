@@ -576,7 +576,9 @@ export function createVoyage(host: VoyageHost): Voyage {
               while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) wayAt++;
               const aim = way[wayAt] ?? { x: course.x + 0.5, z: course.z + 0.5 };
               steer = steerToward(boat, aim.x, aim.z, solid);
-              boat.throttle = 1;
+              // Full ahead, easing off over the last columns so she comes up beside it, not past it.
+              const left = Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) - (FIND_REACH - 2);
+              boat.throttle = Math.max(0.25, Math.min(1, left / 7));
             }
           }
           held = stepBoat(boat, steer, wind, solid, t, { rough: roughAt, home });

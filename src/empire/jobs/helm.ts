@@ -131,7 +131,7 @@ export function helmJob(): HelmJob {
       if (input.space) job.eyes();
       // The camera swings round after her, a moment late.
       const d = ((((boat.heading - camYaw) % 360) + 540) % 360) - 180;
-      camYaw = (camYaw + d * Math.min(1, dt * 1.6) + 360) % 360;
+      camYaw = (camYaw + d * Math.min(1, dt * 3.2) + 360) % 360;
       const way = Math.max(0, Math.min(1, boat.speed / HELM.top));
       pull += (way - pull) * Math.min(1, dt * 0.8);
       const r = (camYaw * Math.PI) / 180;
