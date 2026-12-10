@@ -1,0 +1,133 @@
+// The Node half of `node tools/edit-cost.mjs` (Perf owner, docs/lights/requests/perf.md): what a house placed by
+// the landing costs in a prepared Empire scene, part by part, without a browser. The scene is opened as the
+// shell opens it (src/app/lights-ready.ts readyBoot, the game's district resolver, runLights), then a house is
+// placed at free cells nearest the fire, one at a time, and each part the shell runs for an edit is timed:
+//
+//   resolve   the game's edit: canApply, applyEdit, the district resolver's update (the shape)
+//   look      the shell's `update` after the edit: the lights, the field, the rules' see()
+//   dress     the resolver's poll (the dressing), the frame after
+//   dressed   the shell's `dressed`: the rules' see() with the dressing
+//   mist      the view's mist field made again round what changed (mistFieldPatch, revealOf)
+//
+// Life's sync and the drawing need the page (.context/perf/edit.mjs); these are the parts that can be timed
+// here. Returns the medians and the worst of each part over the edits.
+
+import { setMapSize, key } from '@/core/grid';
+import type { Edit } from '@/core/world';
+import { createGame } from '@/app/game';
+import { readyBoot } from '@/app/lights-ready';
+import { runLights, skyNow } from '@/app/lights';
+import { mistField, mistFieldPatch, revealOf } from '@/render/mist';
+import { setBuildGate } from '@/world/world';
+
+export const PARTS = ['resolve', 'look', 'dress', 'dressed', 'mist'] as const;
+export type Part = (typeof PARTS)[number];
+
+export interface SceneCost {
+  scene: string;
+  edits: number;
+  /** ms per edit for each part, in order. */
+  ms: Record<Part, number[]>;
+  /** The edit and its frame: every part. */
+  total: number[];
+}
+
+const NOW = 1_800_000_000_000;
+
+export function measure(scene: string, edits = 12, warm = 3): SceneCost {
+  const boot = readyBoot(new URLSearchParams(`empire=new&ready=${scene}`), NOW, []);
+  let clock = NOW + 300;
+  const game = createGame({ world: boot.world, terrain: boot.terrain }, { show: () => {} });
+  const run = runLights(boot, game.world, game.shape, () => {}, () => clock);
+  const first = game.poll();
+  if (first) run.dressed(game.world, first.shape, first.dressing);
+  let phase = (boot.state.sky as { phase: number }).phase;
+  for (let i = 0; i < 8; i++) {
+    clock += 250;
+    phase = (phase + 0.25 / 480) % 1;
+    const k = skyNow(phase);
+    run.empire.sky(k.part, k.progress);
+    run.frame(0.25);
+  }
+  // The view's mist, as setMist keeps it.
+  const size = run.field.size;
+  let mistBytes = run.field.bytes.slice();
+  let mistNow = mistField(size, mistBytes);
+  let mistLights = run.lights.map((l) => ({ ...l }));
+
+  // Free cells nearest the fire where a house may go, each with room round it.
+  const fire = boot.plan.landing.fire;
+  const height = boot.terrain.height;
+  const cand: { x: number; z: number; h: number; d: number }[] = [];
+  for (let dz = -14; dz <= 14; dz++)
+    for (let dx = -14; dx <= 14; dx++) {
+      const x = Math.round(fire.x) + dx, z = Math.round(fire.z) + dz;
+      const h = height[x + z * size]!;
+      if (h) cand.push({ x, z, h, d: Math.hypot(dx, dz) });
+    }
+  cand.sort((a, b) => a.d - b.d);
+  const used: [number, number][] = [];
+  const next = (): Edit | null => {
+    for (const c of cand) {
+      if (used.some((u) => Math.abs(u[0] - c.x) <= 1 && Math.abs(u[1] - c.z) <= 1)) continue;
+      const e: Edit = { type: 'placeBlock', cell: key(c.x, c.h, c.z), kind: 'house', color: 'auto', from: null };
+      if (!game.can(e).ok) continue;
+      used.push([c.x, c.z]);
+      return e;
+    }
+    return null;
+  };
+
+  const ms: Record<Part, number[]> = { resolve: [], look: [], dress: [], dressed: [], mist: [] };
+  const total: number[] = [];
+  for (let i = 0; i < edits + warm; i++) {
+    const e = next();
+    if (!e) break;
+    const t0 = performance.now();
+    const ok = game.edit(e).ok;
+    const t1 = performance.now();
+    if (!ok) throw new Error('the edit was refused');
+    run.update(game.world, game.shape);
+    const t2 = performance.now();
+    const ready = game.poll();
+    const t3 = performance.now();
+    if (ready) run.dressed(game.world, ready.shape, ready.dressing);
+    const t4 = performance.now();
+    const f = run.field;
+    if (f.version >= 0) {
+      const bytes = f.bytes;
+      mistNow = mistFieldPatch(size, bytes, mistBytes, mistNow);
+      revealOf(size, mistBytes, bytes, mistLights, run.lights);
+      mistBytes = bytes.slice();
+      mistLights = run.lights.map((l) => ({ ...l }));
+    }
+    const t5 = performance.now();
+    clock += 700;
+    run.frame(0.016);
+    if (i < warm) continue;
+    ms.resolve.push(t1 - t0);
+    ms.look.push(t2 - t1);
+    ms.dress.push(t3 - t2);
+    ms.dressed.push(t4 - t3);
+    ms.mist.push(t5 - t4);
+    total.push(t5 - t0);
+  }
+  run.dispose();
+  setBuildGate(null);
+  setMapSize(48);
+  return { scene, edits: total.length, ms, total };
+}
+
+export const median = (xs: readonly number[]): number => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : NaN);
+
+export function main(scenes: readonly string[], edits: number, log: (line: string) => void): SceneCost[] {
+  const out: SceneCost[] = [];
+  for (const s of scenes) {
+    const r = measure(s, edits);
+    out.push(r);
+    log(`${s} (${r.edits} houses by the landing): median / worst ms`);
+    for (const p of PARTS) log(`  ${p.padEnd(8)} ${median(r.ms[p]).toFixed(2).padStart(7)} / ${Math.max(...r.ms[p]).toFixed(2)}`);
+    log(`  ${'all'.padEnd(8)} ${median(r.total).toFixed(2).padStart(7)} / ${Math.max(...r.total).toFixed(2)}`);
+  }
+  return out;
+}

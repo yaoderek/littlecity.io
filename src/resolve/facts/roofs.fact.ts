@@ -8,6 +8,7 @@ import type { StructureId } from '../plan';
 import { defineFact, type Facts } from './api';
 import { contentKeys, regionKey, RegionMemo, registerMemo } from './content-keys.fact';
 import { boxOf, DIRS, type Box } from './lib';
+import { joinable, mergeMaps } from '../joined';
 
 /** The kinds that get roof regions: the building kinds. */
 export const ROOF_KINDS: ReadonlySet<StructureKind> = new Set(['house', 'tower', 'lighthouse', 'marble', 'windmill']);
@@ -72,6 +73,14 @@ export const roofRegions = defineFact<RoofRegions>('roofRegions', (f) => {
   }
   return { list, byStructure, byCell };
 });
+
+// A world resolved district by district (Empire): its districts' roofs, joined (../joined.ts), listed by
+// structure as the whole world's are (a structure stands in one district).
+joinable(roofRegions, (parts) => ({
+  list: parts.flatMap((p) => p.list).sort((a, b) => a.structure - b.structure || a.index - b.index),
+  byStructure: mergeMaps(parts.map((p) => p.byStructure)),
+  byCell: mergeMaps(parts.map((p) => p.byCell)),
+}));
 
 function regionsOf(f: Facts, id: StructureId): RoofRegion[] {
   const s = f.structures.get(id)!;

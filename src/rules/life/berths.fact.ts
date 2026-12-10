@@ -27,6 +27,7 @@ import { hash } from '@/core/rand';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { socketsOfType } from '@/resolve/facts/plan-index.fact';
 import { SHIPS } from '@/style/ships';
+import { joinable } from '@/resolve/joined';
 import { portColumn, portPlanOfStructure } from '../roles/port-shape';
 import { hullClear as hullClearAt, mooringAt, obstacleColumns, planArrival, planDeparture, seaField, type HullSize, type Mooring, type Pt, type SeaField } from './ship-routes';
 
@@ -134,8 +135,24 @@ function quayColumns(f: Facts): Uint8Array {
   return q;
 }
 
-/** Every berth in the town, longest first. */
+/** Every berth in the town, longest first: once per town plan (its facts). */
 export function findBerths(f: Facts): Berth[] {
+  return berths(f);
+}
+
+const byLength = (a: Berth, b: Berth): number => b.cells - a.cells || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+
+/**
+ * Every berth in the town, longest first (a fact: the harbour, the rules and the ships at sea ask for it).
+ * A world resolved district by district joins its districts' berths (src/resolve/joined.ts): a quay and the
+ * water it needs lie in one district.
+ */
+export const berths = joinable(
+  defineFact<Berth[]>('berths', (f) => berthsOf(f)),
+  (parts) => parts.flat().sort(byLength),
+);
+
+function berthsOf(f: Facts): Berth[] {
   const quay = quayColumns(f);
   const ports = portFaces(f);
   const blocked = obstacleColumns(f.terrain, f.kinds);
@@ -231,7 +248,7 @@ export function findBerths(f: Facts): Berth[] {
       }
     }
   }
-  out.sort((a, b) => b.cells - a.cells || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  out.sort(byLength);
   return out;
 }
 

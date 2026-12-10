@@ -19,11 +19,12 @@ import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { islandOf } from '@/terrain/land';
 import type { ResolveOptions } from './engine/api';
-import { createFacts } from './facts/api';
+import { createFacts, type Fact } from './facts/api';
 import { dressingRules, resolveShape } from './index';
 import type { DressingPlan, NavGraph, NavLink, NavRun, ShapePlan, Structure, StructureId } from './plan';
 import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
+import { joinOf } from './joined';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
@@ -193,7 +194,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
     const prev = shape;
     order = next;
     parts = new Map(next.map((p) => [p.key, p]));
-    shape = joinShapes(world, islandOf(world, base), next.map((p) => p.shape));
+    shape = joinShapes(world, islandOf(world, base), next.map((p) => p.shape), next.map((p) => p.spec.box));
     if (prev) {
       const map = shape.structures as Map<StructureId, Structure>;
       for (const [id, s] of map) {
@@ -224,7 +225,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {})
     },
     preview(world) {
       previewParts = partsFor(world, parts, []);
-      return joinShapes(world, islandOf(world, base), previewParts.map((p) => p.shape));
+      return joinShapes(world, islandOf(world, base), previewParts.map((p) => p.shape), previewParts.map((p) => p.spec.box));
     },
     get shape() {
       return shape;
@@ -247,8 +248,12 @@ function unionInto<K, V>(into: Map<K, V>, from: ReadonlyMap<K, V>): void {
   for (const [k, v] of from) into.set(k, v);
 }
 
-/** One plan for the whole world from its districts' plans. */
-export function joinShapes(world: World, terrain: Terrain, shapes: readonly ShapePlan[]): ShapePlan {
+/**
+ * One plan for the whole world from its districts' plans. With the districts' scan boxes, a fact that joins
+ * (./joined.ts) is the join of the districts' own values, each asked in its box, not worked out again over
+ * the whole world.
+ */
+export function joinShapes(world: World, terrain: Terrain, shapes: readonly ShapePlan[], boxes?: readonly (readonly [number, number, number, number])[]): ShapePlan {
   if (shapes.length === 1 && shapes[0]!.world === world) return shapes[0]!;
   const kinds = new Map(), structures = new Map(), structureAt = new Map(), floorAt = new Map(), edgeAt = new Map();
   const roles = new Map(), tags = new Map(), featuresByStructure = new Map(), socketsByOwner = new Map(), claims = new Map();
@@ -272,6 +277,16 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
     hash = hashCombine(hash, s.hash);
   }
   const facts = createFacts({ world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports });
+  if (boxes && boxes.length === shapes.length) {
+    const whole = facts.get.bind(facts);
+    const joined = new Map<Fact<unknown>, unknown>();
+    facts.get = <T>(fact: Fact<T>): T => {
+      const join = joinOf(fact as Fact<unknown>);
+      if (!join) return whole(fact);
+      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => s.facts.get(fact)))));
+      return joined.get(fact as Fact<unknown>) as T;
+    };
+  }
   const plan: ShapePlan = { world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports, facts, roles, tags, features, featuresByStructure, sockets, socketsByOwner, claims, trace, hash };
   facts.attachShape(plan);
   return plan;

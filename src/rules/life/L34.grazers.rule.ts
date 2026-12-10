@@ -11,18 +11,30 @@ import { rand } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import { distToStructure } from '@/resolve/facts/distance.fact';
 import { wildGrass } from '@/resolve/facts/grass.fact';
-import type { Facts } from '@/resolve/facts/api';
+import { defineFact, type Facts } from '@/resolve/facts/api';
+import { joinable } from '@/resolve/joined';
 
 /** Meadow: wild grass this far (columns) from any structure. */
 export const MEADOW_CLEAR = 4;
 export const MEADOW_MIN = 30;
 const CHICKENS = 8;
 
-/** The meadow cells of a town (ascending). Pure. */
+/** The meadow cells of a town (ascending). Pure; once per town plan (its facts). */
 export function meadowOf(facts: Facts): CellKey[] {
-  const far = distToStructure(facts);
-  return wildGrass(facts).cells.filter((c) => far.at(keyX(c), keyZ(c)) >= MEADOW_CLEAR);
+  return meadow(facts);
 }
+
+/**
+ * The meadow as a fact. A world resolved district by district joins its districts' meadows
+ * (src/resolve/joined.ts): districts lie more than MEADOW_CLEAR apart, so no structure of one is near another's grass.
+ */
+const meadow = joinable(
+  defineFact<CellKey[]>('meadow', (facts) => {
+    const far = distToStructure(facts);
+    return wildGrass(facts).cells.filter((c) => far.at(keyX(c), keyZ(c)) >= MEADOW_CLEAR);
+  }),
+  (parts) => parts.flat().sort((a, b) => a - b),
+);
 
 type Data = { kind: 'sheep' | 'chicken'; index: number };
 
