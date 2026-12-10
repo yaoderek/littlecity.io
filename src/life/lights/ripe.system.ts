@@ -37,14 +37,13 @@ import { place } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import type { Person } from '../people/crowd';
 import type { Load } from '../people/errand';
-import { phoneSized } from '../quality';
 import { raidsOf } from '../raid/raids';
 import type { Board, Chain, PlanStep } from '../town/board';
 import { reaches } from '../town/hands';
 import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire } from './empire';
 import { riseTo } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
-import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
+import { appView, capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
 
 /** What each grower shows in its bubble, what its goods are carried as, and how its people work it. */
 export const GROWN: Partial<Record<ProducerKind, { pic: CardPicture; load: Load; tool: Load | null; pose: PoseName; hands: number }>> = {
@@ -61,6 +60,25 @@ const grown = (kind: ProducerKind): NonNullable<(typeof GROWN)[ProducerKind]> =>
 
 /** How big a bubble is drawn at each size (plain, plump, heavy, bursting), against the plain one: a little, the gold rim and the seeds tell the size. */
 export const SIZE_SCALE = [1, 1.12, 1.25, 1.38] as const;
+/** A plain bubble's width on the screen, CSS pixels (the boat's wheel bubble, the sea's paper pill); the bursting one is then about 52. */
+export const PLAIN_PX = 38;
+/** No bubble is ever drawn wider than this on the screen, however close the camera. */
+export const MOST_PX = 56;
+
+/**
+ * The plain card's scale at a world point, so it is PLAIN_PX wide on the screen (its card is 2 × CARD.rx
+ * across at scale 1). Without a view to measure (tests), the old reckoning by zoom.
+ */
+export function plainScale(x: number, y: number, z: number): number {
+  const view = appView();
+  const fallback = zoomScale(1.3, 4.2) * 1.3;
+  if (!view?.worldToScreen || !view.getCamera) return fallback;
+  const yaw = (view.getCamera().yaw * Math.PI) / 180;
+  const a = view.worldToScreen([x, y, z]), b = view.worldToScreen([x + Math.cos(yaw), y, z - Math.sin(yaw)]);
+  const px = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!(px > 1e-3)) return fallback;
+  return Math.min(PLAIN_PX, MOST_PX / SIZE_SCALE[3]) / (2 * CARD.rx * px);
+}
 /** Seconds a bubble takes to grow to its next size. */
 export const SWELL = 1;
 
@@ -373,7 +391,6 @@ export function swell(now: number, size: 0 | 1 | 2 | 3, dt: number): number {
 function draw(st: State, seconds: number, dt: number): void {
   st.pool.begin();
   st.drawnAt.clear();
-  const k0 = zoomScale(1.3, 4.2) * (phoneSized() ? 1.25 : 1);
   const cheap = rough();
   const queued = new Set(st.waiting.map((g) => g.key));
   const list: Ripe[] = [...st.list, ...st.waiting.map((g) => ({ key: g.key, at: ripeCell.get(g.id) ?? 0, kind: g.kind, golden: false, size: st.sizes.get(g.key)?.size ?? 0 }))];
@@ -385,8 +402,10 @@ function draw(st: State, seconds: number, dt: number): void {
     if (!sz) st.sizes.set(r.key, (sz = { scale: SIZE_SCALE[size], size }));
     sz.size = size;
     sz.scale = swell(sz.scale, size, dt);
-    const k = k0 * sz.scale;
     const p = bubbleAt(st.shape, r);
+    // Sized on the screen (PLAIN_PX for a plain one, never over MOST_PX), not in the world.
+    const k0 = plainScale(p.x, p.y, p.z) / 1.3;
+    const k = k0 * sz.scale;
     const bob = cheap ? 0 : Math.sin((onTwos(seconds) + (hash(0, r.key, 'bob') % 10) * 0.1) * 2.4) * 0.05 * k0;
     const wait = queued.has(r.key);
     const pic: CardPicture = wait ? 'hourglass' : grown(r.kind).pic;
