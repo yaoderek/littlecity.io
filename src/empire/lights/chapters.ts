@@ -1,0 +1,44 @@
+// The chapters' goals (design 4): what each asks, how far along it is, and what each brings to the tray.
+// Owner: Rules. Pure. Chapters lock nothing by themselves: prices, finds and the great lights gate; a
+// chapter only brings its special pieces to the tray when it begins.
+
+import { phrase } from '@/core/phrase';
+import type { Goal, SpecialPiece } from '../lights-api';
+import { SPECIAL_PIECES } from '../lights-api';
+import { FIRST_SETTLERS } from './tuning';
+import { SPECIAL } from './tuning';
+
+/** The last chapter these rules can tell the end of (Stage 1: chapters 1 and 2; 3 is only named). */
+export const LAST_RULED = 2;
+
+/** What the goals are judged on. */
+export interface ChapterFacts {
+  /** A house has stood (chapter 1's roof). */
+  houseBuilt: boolean;
+  /** The first night has passed. */
+  nightPassed: boolean;
+  people: number;
+  /** A stall is staffed and earning. */
+  stallEarning: boolean;
+  /** Flags standing sound. */
+  flags: number;
+}
+
+const LINES: Record<number, string> = {
+  1: phrase('Get a roof up and a fire lit before dark'),
+  2: phrase('Settle twelve people, get a stall earning and raise the flag'),
+  3: phrase('Repair the boat and relight a dead beacon'),
+};
+
+/** The goal of `chapter` as The town asks shows it. */
+export function goalOf(chapter: number, f: ChapterFacts): Goal {
+  if (chapter === 1) return { line: LINES[1]!, done: (f.houseBuilt ? 1 : 0) + (f.nightPassed ? 1 : 0), of: 2 };
+  if (chapter === 2) return { line: LINES[2]!, done: (f.people >= FIRST_SETTLERS ? 1 : 0) + (f.stallEarning ? 1 : 0) + (f.flags > 0 ? 1 : 0), of: 3 };
+  return { line: LINES[3]!, done: 0, of: 2 };
+}
+
+/** The special pieces that join the tray when `chapter` begins (Stall, Windmill and Fountain in 2; …). */
+export const bringsTo = (chapter: number): SpecialPiece[] => SPECIAL_PIECES.filter((p) => SPECIAL[p].chapter === chapter);
+
+/** Pieces given when a chapter begins: chapter 2's home flag ("The flag goes up"). */
+export const GIFTS: Partial<Record<number, Partial<Record<SpecialPiece, number>>>> = { 2: { flag: 1 } };

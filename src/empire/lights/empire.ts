@@ -6,13 +6,13 @@
 
 import { keyX, keyZ, type CellKey, type EdgeKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
-import { phrase } from '@/core/phrase';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import type { LightMask } from '../light';
 import { SPECIAL_PIECES, type ChainLink, type Empire, type EmpireEvents, type Gathering, type Goal, type Producer, type ProducerKind, type Ripe, type SpecialPiece, type Want } from '../lights-api';
 import { findLinks, MADE_FROM, type Link } from './chains';
 import { editCost, edgesOf, spentIn, squaresToBlocks, type Cost, type Spent } from './blocks';
+import { GIFTS, goalOf, LAST_RULED } from './chapters';
 import { entryAt, newlyMade, playerContents, prizeOf, suggest } from './discover';
 import { findProducers, homesOf, type Found } from './gold';
 import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
@@ -164,12 +164,6 @@ export function coinOf(rate: number): number {
 /** Growers ripen bonuses (design 7.2). */
 const GROWERS = new Set<ProducerKind>(['wheat-field', 'orchard', 'paddock', 'herb-garden', 'hives']);
 
-const CHAPTER_LINES = {
-  1: phrase('Get a roof up and a fire lit before dark'),
-  2: phrase('Settle twelve people, get a stall earning and raise the flag'),
-  3: phrase('Repair the boat and relight a dead beacon'),
-} as const;
-
 type Listener = (p: unknown) => void;
 
 export function createEmpire(seed: number, saved: unknown | null, now: number): Empire {
@@ -313,12 +307,13 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   }
 
   function goal(): Goal {
-    if (s.chapter === 1) return { line: CHAPTER_LINES[1], done: (homes > 0 || s.houseAt !== null ? 1 : 0) + (nightPassed() ? 1 : 0), of: 2 };
-    if (s.chapter === 2) {
-      const stall = list.some((p) => p.kind === 'stall' && p.staffed);
-      return { line: CHAPTER_LINES[2], done: (s.people >= FIRST_SETTLERS ? 1 : 0) + (stall ? 1 : 0) + (flags > 0 ? 1 : 0), of: 3 };
-    }
-    return { line: CHAPTER_LINES[3], done: 0, of: 2 };
+    return goalOf(s.chapter, {
+      houseBuilt: homes > 0 || s.houseAt !== null,
+      nightPassed: nightPassed(),
+      people: s.people,
+      stallEarning: list.some((p) => p.kind === 'stall' && p.staffed && p.rate > 0),
+      flags,
+    });
   }
   function nightPassed(): boolean {
     return s.houseAt !== null && s.played - s.houseAt >= FIRST_NIGHT;
@@ -326,9 +321,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   function checkChapter(): void {
     for (;;) {
       const g = goal();
-      if (s.chapter >= 3 || g.done < g.of) return;
+      if (s.chapter > LAST_RULED || g.done < g.of) return;
       s.chapter++;
-      if (s.chapter === 2) s.owned.flag = (s.owned.flag ?? 0) + 1; // the home flag, given (design 4: "The flag goes up")
+      for (const [p, n] of Object.entries(GIFTS[s.chapter] ?? {}) as [SpecialPiece, number][]) s.owned[p] = (s.owned[p] ?? 0) + n;
       emit('chapter', { n: s.chapter });
       emit('changed', null);
     }
@@ -426,11 +421,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
       emit('settlers', { n });
       changed = true;
     }
-    if (s.chapter === 1) {
-      const before = s.chapter;
-      checkChapter();
-      if (s.chapter !== before) changed = true;
-    }
+    const before = s.chapter;
+    checkChapter();
+    if (s.chapter !== before) changed = true;
     if (changed) emit('changed', null);
   }
 
