@@ -40,6 +40,7 @@ import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import { addTapTargets, hitSphere, type TapTarget } from '@/life/lights/taps';
+import { createGuide, type Guide, type GuideSource } from './guide';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
@@ -59,6 +60,8 @@ export interface LightsHost {
   readonly chaptersReady?: number;
   /** Stage 3: the world's survivor towns (./towns.ts): the trader's card, a town's card. Absent: none shown. */
   readonly towns?: TownsSource;
+  /** The guide (./guide): what the save keeps of it, the fire and the wreck. Absent: no guide. */
+  readonly guide?: GuideSource;
 }
 
 /** The goal line peeks out under the count this long when the goal moves on, ms (the card never opens by itself). */
@@ -79,6 +82,8 @@ export interface LightsUi {
   readonly towns: TownsUi | null;
   /** Stage 3: the raid's lines and its mark on the map (null without a view). */
   readonly raid: RaidUi | null;
+  /** The guide (./guide): the note and its pointer; Empire's menu shows it again or hides it. Null without a view. */
+  readonly guide: Guide | null;
   /** Stage 3: the bubble over the moored trader was tapped (the Towns owner's `openTrader`). */
   openTrader(): void;
   /**
@@ -203,7 +208,21 @@ export function createLightsUi(o: {
 
   const gold = createGoldCard(empire);
   const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
-  const asks = createAsks(empire, playable);
+  // The guide (./guide): The town asks leads with the single next thing it would say.
+  const asks = createAsks(empire, playable, () => guide?.first() ?? null);
+  const guide: Guide | null =
+    view && o.host.guide
+      ? createGuide({
+          empire,
+          source: o.host.guide,
+          game: o.game,
+          stage: view.stage,
+          worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
+          tray: () => (tray ? { el: tray.el, inHand: tray.state.idle ? null : tray.state.item } : null),
+          asksOpen: () => asks.isOpen,
+          traderTop: () => (empire().traderHere() ? (o.host.towns?.traderTop?.() ?? null) : null),
+        })
+      : null;
   const only = (c: Card): void => {
     for (const other of [gold, asks]) if (other !== c) other.close();
     finds?.close();
@@ -309,6 +328,7 @@ export function createLightsUi(o: {
     finds,
     towns,
     raid,
+    guide,
     openTrader() {
       if (!towns) return;
       if (towns.open === 'trader') return void towns.close();
@@ -344,6 +364,7 @@ export function createLightsUi(o: {
       if (fire) r.append(fire.el);
       if (pencil) r.append(pencil.el);
       if (sparHand) r.append(sparHand.el);
+      if (guide) r.append(guide.el);
       lightsTray.attach(t0.el);
       fitTray();
       t0.refresh();
@@ -455,6 +476,9 @@ export function createLightsUi(o: {
       }
       pencil?.frame(map);
       sparHand?.frame(map);
+      guide?.frame(map);
+      // The goal pill steps aside while a card is open under the count (the card says its line).
+      count.el.classList.toggle('lc-lights-carded', gold.isOpen || asks.isOpen);
       finds?.frame(map);
       if (lightsTray.specialsChanged()) {
         fitTray();
@@ -486,6 +510,7 @@ export function createLightsUi(o: {
       fire?.dispose();
       pencil?.dispose();
       sparHand?.dispose();
+      guide?.dispose();
       lightsTray.close();
       root?.classList.remove('lc-lights', 'lc-lights-map');
       for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();

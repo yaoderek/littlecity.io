@@ -1,0 +1,507 @@
+// The guide (docs/lights/requests/guide.md): a gentle hand that teaches Empire by doing, one thing at a time.
+// Owner: Guide.
+//
+//   one small paper note, in one calm place just above the tray (the goal pill's family: its size and type)
+//   ┌────────────────────────────────────────────┐
+//   │ The House is in your hand. Tap the marked  │        and a pointer at the exact thing to touch:
+//   │ ground to put up a roof.                   │          a soft ring on a thing of the interface,
+//   └────────────────────────────────────────────┘          a small ink arrow over a thing in the town,
+//   ┌ Blocks ┊ Auto [House] Tower …              ┐          a marked square of ground for the first roof
+//
+// Nothing is dimmed and play is never stopped: the note waits, and passes the moment the player does the
+// thing by any route. What to say comes from the rules' state (./steps.ts), never a script. What has been
+// taught is kept in the empire's save (`state.guide`); Empire's menu shows it again or hides it.
+
+import { CELL_H, colKey, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import type { Vec3 } from '@/core/mat4';
+import type { Game } from '@/app/game';
+import { t } from '@/i18n';
+import type { LifeStage } from '@/life/api';
+import { settlersOn } from '@/life/lights/settlers.system';
+import { firePoint } from '@/life/lights/shore/fire';
+import { el } from '../../dom';
+import type { Empire } from '../api';
+import { roofSpot, type P2 } from './spot';
+import { advance, firstThing, STEPS, taughtBefore, type Facts, type Progress, type Seen, type Step, type Target } from './steps';
+import './guide.css';
+
+/** What the shell gives the guide (src/app/main.ts, marked). */
+export interface GuideSource {
+  /** The empire's saved state (the record's `state`): the guide keeps `guide` in it. */
+  readonly kept: Record<string, unknown>;
+  /** Something kept changed: written with the empire. */
+  keep(): void;
+  /** A new empire, never opened before. */
+  readonly fresh: boolean;
+  /** The job being played (the helm, fishing…), or null. */
+  job?(): string | null;
+  /** The landing's fire and the wreck (columns). */
+  readonly fire?: P2;
+  wreck?(): P2 | null;
+}
+
+export interface Guide {
+  readonly el: HTMLElement;
+  /** Once a frame. `map`: the view is a map (the guide steps back). */
+  frame(map: boolean): void;
+  /** The single next thing toward the chapter's goal (The town asks leads with it), or null. */
+  first(): string | null;
+  /** "Show the guide again": from the chapter being played. */
+  again(): void;
+  /** "Hide tips". */
+  readonly off: boolean;
+  setOff(off: boolean): void;
+  /** What is on it (tests, the console). */
+  debug(): { step: string | null; text: string | null; taught: string[]; off: boolean };
+  dispose(): void;
+}
+
+/** The first night's spars at landfall (the rules' FIRE_NIGHT.spars). */
+const SPARS = 5;
+/** The steps are looked at again every this many frames. */
+const EVERY = 12;
+/** A note leaves, and the next comes, over this long (ms): never a jump. */
+const SWAP_MS = 380;
+
+const ARROW =
+  '<svg viewBox="0 0 24 30" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path class="lc-tutor-arrow-paper" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/>' +
+  '<path class="lc-tutor-arrow-ink" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/></g></svg>';
+
+export function createGuide(o: {
+  empire(): Empire;
+  source: GuideSource;
+  game: Game;
+  stage: LifeStage;
+  worldToScreen(p: Vec3): readonly [number, number];
+  /** The tray's element and what is in hand. */
+  tray(): { el: HTMLElement; inHand: string | null } | null;
+  /** The town asks is open. */
+  asksOpen(): boolean;
+  /** The trader's mast top (the Towns owner's), or null. */
+  traderTop?(): { x: number; y: number; z: number } | null;
+}): Guide {
+  const empire = o.empire;
+  const text = el('span', { class: 'lc-tutor-text' });
+  const next = el('button', { class: 'lc-tutor-next', attrs: { type: 'button', 'data-ui': 'tutor-next', hidden: '' }, text: t('Next') });
+  const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next]);
+  const arrow = el('div', { class: 'lc-tutor-point', attrs: { 'data-ui': 'tutor-point', 'aria-hidden': 'true', hidden: '' }, html: ARROW });
+  const ring = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-ring', 'aria-hidden': 'true', hidden: '' } });
+  const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ghost.setAttribute('class', 'lc-tutor-ghost');
+  ghost.setAttribute('data-ui', 'tutor-ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  const square = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  ghost.append(square);
+  ghost.style.display = 'none';
+  // (Kept while the interface is put away: at the helm its own steps are still said. ./guide.css, frame().)
+  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
+  next.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  // ── what is remembered (the empire's save) ──
+  const read = (): { taught: string[]; off: boolean } | null => {
+    const g = o.source.kept.guide as { taught?: unknown; off?: unknown } | undefined;
+    if (!g || typeof g !== 'object' || !Array.isArray(g.taught)) return null;
+    return { taught: g.taught.filter((x): x is string => typeof x === 'string'), off: g.off === true };
+  };
+  const was = read();
+  // An empire saved before the guide (or opened at a later chapter) counts every earlier chapter as taught.
+  const progress: Progress = { taught: new Set(was ? was.taught : o.source.fresh ? [] : taughtBefore(STEPS, empire().chapter)), showing: null, shownFor: 0 };
+  let off = was?.off ?? false;
+  const save = (): void => {
+    o.source.kept.guide = { v: 1, taught: [...progress.taught], off };
+    o.source.keep();
+  };
+  if (!was) save();
+
+  // ── what has happened in this sitting ──
+  const seen = new Set<Seen>();
+  let discoveredAt: CellKey | null = null;
+  const e0 = empire();
+  const offs: (() => void)[] = [
+    e0.on('discovered', (d) => {
+      seen.add('discovered');
+      discoveredAt ??= d.at;
+    }),
+    // A settlers' sail in sight, until they land.
+    e0.on('boat', () => void seen.add('sail')),
+    e0.on('settlers', () => void seen.delete('sail')),
+    e0.on('blocks', (b) => void (b.why === 'felling' && seen.add('felled'))),
+    e0.on('earned', (p) => void (p.why === 'job' ? seen.add('fished') : p.why === 'gather' ? seen.add('gathered') : p.why === 'spar' ? seen.add('spar') : 0)),
+    e0.on('relit', () => void seen.add('relit')),
+    e0.on('traded', () => void seen.add('traded')),
+    e0.on('raidEnded', (r) => void (r.burnt > 0 && seen.add('raidBurnt'))),
+  ];
+  const onClick = (ev: Event): void => {
+    if (!(ev.target instanceof Element)) return;
+    if (ev.target.closest('[data-ui="guide-button"]')) seen.add('almanac');
+    // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
+    if (ev.target.closest('[data-ui="spar-hand"]')) seen.add('spar');
+  };
+  window.addEventListener('click', onClick, true);
+  offs.push(() => window.removeEventListener('click', onClick, true));
+
+  const parent = (): HTMLElement | null => root.parentElement;
+  const visible = (sel: string): HTMLElement | null => {
+    for (const n of parent()?.querySelectorAll<HTMLElement>(sel) ?? []) {
+      if (n.closest('[hidden]')) continue;
+      const r = n.getBoundingClientRect();
+      if (r.width > 1 && r.height > 1) return n;
+    }
+    return null;
+  };
+
+  const facts = (): Facts => {
+    const e = empire();
+    const specials = e.specials();
+    const producers = e.producers();
+    const stall = specials.find((s) => s.piece === 'stall');
+    const stalls = producers.filter((p) => p.kind === 'stall');
+    const earning = stalls.filter((p) => p.staffed && p.rate > 0).length;
+    const flag = specials.find((s) => s.piece === 'flag');
+    const raised = e.chapter > 2 || (e.chapter === 2 && e.goal.done - (e.people >= 12 ? 1 : 0) - (earning > 0 ? 1 : 0) > 0);
+    const job = o.source.job?.() ?? null;
+    if (job === 'helm') seen.add('helm');
+    if (o.asksOpen()) seen.add('asks');
+    if (e.spars < SPARS) seen.add('spar');
+    const links = e.links();
+    const ships = e.ships();
+    return {
+      chapter: e.chapter,
+      goalDone: e.goal.done,
+      blocks: e.blocks,
+      gold: e.gold,
+      rate: e.rate,
+      people: e.people,
+      homes: e.homes,
+      night: e.night,
+      spars: e.spars,
+      placed: placed(),
+      inHand: o.tray()?.inHand ?? null,
+      fire: { level: e.fire.level, price: e.fire.price },
+      stall: stall || stalls.length ? { price: stall?.price ?? 0, held: stall?.held ?? 0, built: stalls.length, earning } : null,
+      shut: producers.some((p) => !p.staffed && p.kind !== 'route'),
+      flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
+      ripe: e.ripe().length > 0,
+      pencil: !!visible('[data-ui="pencil"]'),
+      sparHand: !!visible('[data-ui="spar-hand"]'),
+      hands: { tree: !!visible('.lc-job-hand[data-job="felling"]'), fisher: !!visible('.lc-job-hand[data-job="fishing"]') },
+      boat: e.boat,
+      beaconPrice: e.beaconPrice,
+      atHelm: job === 'helm',
+      trader: e.traderHere() !== null,
+      raid: e.raiding !== null,
+      gun: !!visible('[data-ui="gun-bubble"]'),
+      carriedOnFoot: links.length > 0 && links.every((l) => !l.cart),
+      yards: e.yards().length,
+      ships: ships.length,
+      cogToSend: ships.some((s) => s.kind === 'cog' && s.state === 'idle') && e.towns().some((tw) => tw.stance === 'friendly' && !tw.route),
+      seen,
+      taught: progress.taught,
+    };
+  };
+
+  // ── the player's own pieces (the world's own are there before the first look) ──
+  const base = o.game.world.blocks.size;
+  const placed = (): number => Math.max(o.game.world.blocks.size - base, progress.taught.has('second') ? 2 : 0);
+
+  // ── the things in the town the hand points at ──
+  const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (o.game.shape.terrain.height[columnIndex(x, z)] ?? 0) : 0);
+  let spot: (P2 & { y: number }) | null = null;
+  const findSpot = (): (P2 & { y: number }) | null => {
+    const fire = o.source.fire;
+    if (!fire) return null;
+    const taken = new Set<number>();
+    for (const k of o.game.world.blocks.keys()) taken.add(colKey(keyX(k), keyZ(k)));
+    const clear = (x: number, z: number): boolean => !taken.has(colKey(x, z));
+    const legal = (x: number, z: number): boolean => clear(x, z) && !hidesFire(x, z) && o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: 'house', color: 'auto', from: null }).ok;
+    const wreck = o.source.wreck?.() ?? null;
+    const at = roofSpot({ fire, wreck, level, free: legal }) ?? roofSpot({ fire, wreck, level, free: clear });
+    return at ? { ...at, y: level(at.x, at.z) * CELL_H } : null;
+  };
+  /** A free square beside the player's houses (within a dozen columns of the fire) for the piece in hand. */
+  let beside: (P2 & { y: number }) | null = null;
+  const findBeside = (): (P2 & { y: number }) | null => {
+    const fire = o.source.fire;
+    const piece = o.tray()?.inHand ?? 'house';
+    if (!fire) return null;
+    const taken = new Set<number>();
+    const houses: P2[] = [];
+    for (const [k, b] of o.game.world.blocks) {
+      const x = keyX(k), z = keyZ(k);
+      taken.add(colKey(x, z));
+      if ((b as { kind?: string }).kind === 'house' && Math.hypot(x - fire.x, z - fire.z) < 14) houses.push({ x, z });
+    }
+    // The one nearest the eye: nothing of the town stands in front of it.
+    let best: P2 | null = null, bestD = -Infinity;
+    for (const h of houses)
+      for (const [ax, az] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+        const x = h.x + ax, z = h.z + az;
+        if (taken.has(colKey(x, z)) || level(x, z) <= 0 || level(x, z) !== level(h.x, h.z)) continue;
+        if (!o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: piece as never, color: 'auto', from: null }).ok) continue;
+        // (Not on the fire itself, nor hard against it, nor in front of it.)
+        if (Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) < 1.6 || hidesFire(x, z)) continue;
+        const d = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5])[1];
+        if (d <= bestD) continue;
+        bestD = d;
+        best = { x, z };
+      }
+    return best ? { ...best, y: level(best.x, best.z) * CELL_H } : null;
+  };
+  const skiffPoint = (): Vec3 | null => {
+    const s = settlersOn(o.stage)?.skiffs[0];
+    return s ? [s.x, SEA_Y + 1.6, s.z] : null;
+  };
+  /** A house on this square would stand in front of the fire on the screen (the fire must stay in reach of a tap). */
+  const hidesFire = (x: number, z: number): boolean => {
+    const f = firePoint(o.stage);
+    if (!f) return false;
+    const y = level(x, z) * CELL_H;
+    const [fx, fy] = o.worldToScreen([f.x, f.y, f.z]);
+    const [cx, cy] = o.worldToScreen([x + 0.5, y, z + 0.5]);
+    const cell = Math.hypot(...(([ax, ay]) => [ax - cx, ay - cy] as const)(o.worldToScreen([x + 1.5, y, z + 0.5])));
+    return Math.abs(cx - fx) < cell * 1.3 && cy > fy - cell * 0.3 && cy - fy < cell * 4.5;
+  };
+  const cellPoint = (k: CellKey, up = 1.1): Vec3 => [keyX(k) + 0.5, keyY(k) * CELL_H + up, keyZ(k) + 0.5];
+  const worldPoint = (what: Extract<Target, { world: string }>['world']): Vec3 | null => {
+    const e = empire();
+    switch (what) {
+      case 'spot':
+        spot ??= findSpot();
+        return spot ? [spot.x + 0.5, spot.y, spot.z + 0.5] : null;
+      case 'beside':
+        beside ??= findBeside();
+        return beside ? [beside.x + 0.5, beside.y, beside.z + 0.5] : null;
+      case 'fire': {
+        const p = firePoint(o.stage);
+        return p ? [p.x, p.y + 0.9, p.z] : null;
+      }
+      case 'skiff':
+        return skiffPoint();
+      case 'trader': {
+        const p = o.traderTop?.() ?? null;
+        return p ? [p.x, p.y + 0.4, p.z] : null;
+      }
+      case 'wreck': {
+        const w = o.source.wreck?.() ?? null;
+        return w ? [w.x, level(Math.floor(w.x), Math.floor(w.z)) * CELL_H + 1.4, w.z] : null;
+      }
+      case 'discovery':
+        return discoveredAt === null ? null : cellPoint(discoveredAt, 1.6);
+      case 'ripe': {
+        const r = e.ripe()[0];
+        return r ? cellPoint(r.at, 1.5) : null;
+      }
+      case 'shut': {
+        const p = e.producers().find((x) => !x.staffed && x.kind !== 'route');
+        return p ? cellPoint(p.at, 1.4) : null;
+      }
+      case 'yard': {
+        const y = e.yards()[0];
+        return y ? cellPoint(y.at, 1.6) : null;
+      }
+      case 'cart': {
+        const l = e.links().find((x) => !x.cart);
+        return l ? cellPoint(l.fromAt, 1.4) : null;
+      }
+    }
+  };
+
+  // ── the note and the pointer ──
+  let step: Step | null = null;
+  /** The step written on the note now (it follows `step` after the swap's pause). */
+  let written: Step | null = null;
+  let swapAt = 0;
+  let targets: readonly Target[] = [];
+  let looking: { ui: string } | null = null;
+  let frames = 0;
+  let last = performance.now();
+  let now: Facts | null = null;
+  let faulted = false;
+  let ringFor: HTMLElement | null = null;
+  let besideKey = '';
+
+  next.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (!written) return;
+    progress.taught.add(written.id);
+    save();
+    frames = 0;
+  });
+
+  const hide = (n: HTMLElement): void => {
+    if (!n.hidden) n.hidden = true;
+  };
+  const place = (n: HTMLElement, x: number, y: number): void => {
+    n.hidden = false;
+    n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  };
+  const ringAt = (n: HTMLElement, r0: DOMRect): void => {
+    const r = n.getBoundingClientRect();
+    place(ring, r.left - r0.left - 4, r.top - r0.top - 4);
+    ring.style.width = `${Math.round(r.width + 8)}px`;
+    ring.style.height = `${Math.round(r.height + 8)}px`;
+    if (ringFor !== n) {
+      ringFor = n;
+      const round = getComputedStyle(n).borderRadius;
+      ring.style.borderRadius = !round || round === '0px' ? '12px' : `calc(${round.split(' ')[0]} + 4px)`;
+    }
+  };
+  const point = (): void => {
+    const host = parent();
+    if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
+      hide(arrow);
+      hide(ring);
+      ghost.style.display = 'none';
+      return;
+    }
+    const r0 = host.getBoundingClientRect();
+    let ringOn = false, arrowOn = false, ghostOn = false;
+    for (const target of targets) {
+      if ('ui' in target) {
+        const n = visible(target.ui);
+        if (!n) continue;
+        ringAt(n, r0);
+        ringOn = true;
+        break;
+      }
+      if ('over' in target) {
+        const n = visible(target.over);
+        if (!n) continue;
+        const r = n.getBoundingClientRect();
+        place(arrow, r.left - r0.left + r.width / 2, r.top - r0.top - 3);
+        arrowOn = true;
+        break;
+      }
+      const p = worldPoint(target.world);
+      if (!p) continue;
+      const [x, y] = o.worldToScreen(p);
+      if (!(x > 20 && y > 60 && x < r0.width - 20 && y < r0.height - 20)) continue;
+      const sq = target.world === 'spot' ? spot : target.world === 'beside' ? beside : null;
+      if (sq) {
+        const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
+        square.setAttribute('points', c.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' '));
+        ghostOn = true;
+        // (The arrow stands a little above the square, clear of the house that will rise there.)
+        place(arrow, x, y - 10);
+      } else place(arrow, x, y);
+      arrowOn = true;
+      break;
+    }
+    // Nothing of the interface pointed at: the thing the note is about is ringed.
+    const look = ringOn || !looking ? null : visible(looking.ui);
+    if (look) {
+      ringAt(look, r0);
+      ringOn = true;
+    }
+    ring.dataset.kind = look ? 'look' : 'tap';
+    if (!ringOn) hide(ring);
+    if (!arrowOn) hide(arrow);
+    ghost.style.display = ghostOn ? '' : 'none';
+  };
+
+  const write = (s: Step, f: Facts): void => {
+    const words = s.text(f);
+    if (text.textContent !== words) text.textContent = words;
+    next.hidden = s.kind !== 'read';
+    note.dataset.step = s.id;
+    targets = s.point?.(f) ?? [];
+    looking = typeof s.look === 'function' ? s.look(f) : (s.look ?? null);
+  };
+
+  const api: Guide = {
+    el: root,
+    frame(map) {
+      const host = parent();
+      if (!host || faulted) return;
+      const t0 = performance.now();
+      if (frames++ % EVERY === 0) {
+        const dt = Math.min(1, (t0 - last) / 1000);
+        last = t0;
+        try {
+          now = facts();
+          // The marked squares are looked for again as the town and the hand change.
+          if (spot && !written?.point?.(now).some((x) => 'world' in x && x.world === 'spot')) spot = null;
+          const key2 = `${o.game.world.blocks.size}|${now.inHand}`;
+          if (key2 !== besideKey) {
+            besideKey = key2;
+            beside = null;
+          }
+          // Put away with the interface (a job, the flag's moment) nothing is read; at the helm, only its own steps.
+          const hud = host.classList.contains('lc-hud-hidden');
+          const atHelm = now.atHelm;
+          const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: map || (hud && !atHelm), ...(hud && atHelm ? { only: (s: Step) => s.aboard === true } : {}) });
+          step = r.step;
+          if (r.changed) save();
+        } catch (error) {
+          // The guide never stops the game: a fault here is reported once and the guide goes quiet.
+          console.error('lights: the guide failed', error);
+          faulted = true;
+          note.hidden = true;
+          point();
+          return;
+        }
+        // The note sits just above the tray, wherever the tray is on this screen.
+        // (On a narrow screen the length stepper stands over the tray's end: the note goes above that too.)
+        const tr = o.tray()?.el.getBoundingClientRect();
+        if (tr && tr.height > 0) {
+          const hr = host.getBoundingClientRect();
+          let top = tr.top;
+          const stepper = visible('[data-ui="length"]')?.getBoundingClientRect();
+          const half = Math.min(350, hr.width - 32) / 2;
+          if (stepper && stepper.left < hr.left + hr.width / 2 + half && stepper.right > hr.left + hr.width / 2 - half) top = Math.min(top, stepper.top);
+          note.style.bottom = `${Math.round(hr.bottom - top + 8)}px`;
+        }
+      }
+      const away = map || (host.classList.contains('lc-hud-hidden') && !(step?.aboard && now?.atHelm));
+      const want = away ? null : step;
+      if (want !== written) {
+        // The old note leaves; the new one comes after a breath.
+        if (written && note.classList.contains('lc-tutor-in')) {
+          note.classList.remove('lc-tutor-in');
+          swapAt = t0 + SWAP_MS;
+        }
+        if (t0 >= swapAt) {
+          written = want;
+          if (written && now) {
+            write(written, now);
+            note.hidden = false;
+            void note.offsetWidth;
+            note.classList.add('lc-tutor-in');
+          } else note.hidden = true;
+        }
+      } else if (written && now && frames % EVERY === 1) write(written, now);
+      point();
+    },
+    first() {
+      try {
+        return off ? null : firstThing(STEPS, now ?? facts());
+      } catch {
+        return null;
+      }
+    },
+    again() {
+      const ch = empire().chapter;
+      for (const s of STEPS) if (s.chapter >= ch) progress.taught.delete(s.id);
+      off = false;
+      progress.showing = null;
+      frames = 0;
+      save();
+    },
+    get off() {
+      return off;
+    },
+    setOff(v) {
+      off = v;
+      if (v) progress.showing = null;
+      frames = 0;
+      save();
+    },
+    debug: () => ({ step: written?.id ?? null, text: written && !note.hidden ? text.textContent : null, taught: [...progress.taught], off }),
+    dispose() {
+      for (const f of offs) f();
+      root.remove();
+    },
+  };
+  return api;
+}

@@ -70,14 +70,33 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   );
   const town = el(
     'button',
-    { class: 'lc-stat lc-town', attrs: { type: 'button', 'data-ui': 'asks-open', 'aria-label': t('The town asks') }, on: { click: () => opts.openAsks() } },
+    {
+      class: 'lc-stat lc-town',
+      attrs: { type: 'button', 'data-ui': 'asks-open', 'aria-label': t('The town asks') },
+      on: {
+        click: (e) => {
+          opts.openAsks();
+          if ((e as MouseEvent).detail > 0) (e.currentTarget as HTMLElement).blur();
+        },
+      },
+    },
     [
       el('span', { class: 'lc-stat lc-people' }, [el('span', { class: 'lc-stat-glyph', html: PEOPLE }), el('span', { class: 'lc-stat-sr', text: `${t('Residents')} ` }), peopleN]),
       el('span', { class: 'lc-stat lc-happy' }, [happyGlyph, el('span', { class: 'lc-stat-sr', text: `${t('Happiness')} ` }), happyN]),
     ],
   );
   const numbers = el('div', { class: 'lc-card lc-lights-count', attrs: { 'data-ui': 'count' } }, [gold, town]);
-  const goal = el('button', { class: 'lc-card lc-lights-goal', attrs: { type: 'button', 'data-ui': 'goal-line' }, on: { click: () => opts.openAsks() } });
+  const goal = el('button', {
+    class: 'lc-card lc-lights-goal',
+    attrs: { type: 'button', 'data-ui': 'goal-line', title: t('The town asks') },
+    on: {
+      click: (e) => {
+        opts.openAsks();
+        // (A click or tap leaves no focus ring on it; the keyboard's still does.)
+        if ((e as MouseEvent).detail > 0) goal.blur();
+      },
+    },
+  });
   const passing = el('div', { class: 'lc-lights-line', attrs: { 'data-ui': 'count-line', role: 'status', hidden: '' } });
   const root = el('div', { class: 'lc-lights-hud', attrs: { 'data-ui': 'lights-hud' } }, [numbers, goal, passing]);
 
@@ -86,6 +105,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let lineTimer = 0;
   let faceWas = '';
   let peekUntil = 0;
+  let peeking = false;
   let onMap = false;
   const set = (node: HTMLElement, text: string): void => {
     if (node.textContent !== text) node.textContent = text;
@@ -104,9 +124,15 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       const opening = e.chapter <= 1;
       numbers.hidden = opening;
       // (Mend 13: a chapter that cannot be played yet in this build has no goal to show.)
-      const showGoal = !onMap && (opening || now < peekUntil) && (opts.playable?.(e.chapter) ?? true);
+      // (Guide, marked: the goal line is always there, in every chapter: it is the way to "what now?". When
+      // the goal moves on it comes in afresh, as it used to peek.)
+      const showGoal = !onMap && (opts.playable?.(e.chapter) ?? true);
       goal.hidden = !showGoal;
-      goal.classList.toggle('lc-lights-peek', !opening);
+      const fresh = !opening && now < peekUntil;
+      if (fresh !== peeking) {
+        peeking = fresh;
+        goal.classList.toggle('lc-lights-peek', fresh);
+      }
       if (showGoal) set(goal, goalWords(e));
       // A gain ticks up softly; a spend shows at once.
       const dt = Math.min(0.1, (now - last) / 1000);
