@@ -14,7 +14,7 @@ import { t } from '@/i18n';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
-export type Seen = 'discovered' | 'felled' | 'fished' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt';
+export type Seen = 'discovered' | 'sail' | 'felled' | 'fished' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -42,8 +42,8 @@ export interface Facts {
   ripe: boolean;
   /** The town's pencilled suggestion is on the screen. */
   pencil: boolean;
-  /** A settlers' boat is in sight on the screen. */
-  skiff: boolean;
+  /** A spar's hand is offered on the sand (the first night). */
+  sparHand: boolean;
   /** The jobs' hands on screen now. */
   hands: { tree: boolean; fisher: boolean };
   boat: { repaired: boolean; cost: number };
@@ -86,6 +86,8 @@ export interface Step {
   text(f: Facts): string;
   /** Where to point, the first that is on the screen. */
   point?(f: Facts): readonly Target[];
+  /** A thing floating over the town that the note is about: the arrow stands over it when it points nowhere else. */
+  mark?: string;
   /** A thing of the interface the note is about (ringed, when nothing of the interface is pointed at). */
   look?: Target & { ui: string };
 }
@@ -120,23 +122,23 @@ export const STEPS: readonly Step[] = [
     point: (f) => (f.inHand === 'house' ? [{ world: 'spot' }] : [item('house')]),
   },
   {
+    // (Only while a spar's hand is offered: the arrow always has something to point at.)
+    id: 'night',
+    chapter: 1,
+    kind: 'do',
+    goal: true,
+    when: (f) => firstNight(f) && f.spars > 0 && f.sparHand,
+    done: (f) => f.seen.has('spar') || f.chapter > 1,
+    text: () => t('Night. Tap a spar on the sand to feed the fire.'),
+    // (Never the fire itself: a tap on it in the night throws one of the player's blocks on.)
+    point: () => [{ over: '[data-ui="spar-hand"]' }],
+  },
+  {
     id: 'night-low',
     chapter: 1,
     kind: 'read',
     when: (f) => firstNight(f) && f.seen.has('spar'),
     text: () => t('Each spar brings something out of the dark. Nothing is lost if it burns low.'),
-  },
-  {
-    // It stays through the night while spars are left: each one brings something.
-    id: 'night',
-    chapter: 1,
-    kind: 'do',
-    goal: true,
-    when: (f) => firstNight(f) && f.spars > 0,
-    done: (f) => f.chapter > 1,
-    text: () => t('Night. Tap a spar on the sand to feed the fire.'),
-    // (Never the fire itself: a tap on it in the night throws one of the player's blocks on.)
-    point: () => [{ over: '[data-ui="spar-hand"]' }],
   },
   {
     // The first house is the first Discovery: said as it happens, in whatever chapter.
@@ -165,6 +167,17 @@ export const STEPS: readonly Step[] = [
     text: () => t('Blocks are all you build with. More come from discoveries, trees, the tide and trade.'),
     look: BLOCKS,
   },
+  {
+    // The quiet of the first evening: what the pencil on the ground is, and where the town's ideas are kept.
+    id: 'pencil',
+    chapter: 1,
+    kind: 'do',
+    when: (f) => f.pencil && f.goalDone >= 1 && !firstNight(f) && f.taught.has('blocks'),
+    done: (f) => f.seen.has('asks') && f.taught.has('blocks'),
+    text: () => t('An idea is pencilled on the ground. Tap the goal to see how to build it.'),
+    point: () => [GOAL, { ui: '[data-ui="asks-open"]' }],
+    mark: '[data-ui="pencil"]',
+  },
 
   // ── 2. Staying ──
   chapterMark(2, () => t('Chapter 2: Staying. People must eat.')),
@@ -187,18 +200,10 @@ export const STEPS: readonly Step[] = [
     point: () => [{ ui: '[data-ui="guide-button"]' }],
   },
   {
-    id: 'pencil',
-    chapter: 2,
-    kind: 'read',
-    when: (f) => morning(f) && f.pencil,
-    text: () => t('The town has pencilled an idea on the ground. Build it there: a bigger prize.'),
-    point: () => [{ over: '[data-ui="pencil"]' }],
-  },
-  {
     id: 'sail',
     chapter: 2,
     kind: 'read',
-    when: (f) => f.skiff && f.chapter <= 2,
+    when: (f) => f.seen.has('sail'),
     text: () => t('A boat! People come to settle when there are empty homes.'),
     point: () => [{ world: 'skiff' }],
   },
@@ -310,8 +315,11 @@ export const STEPS: readonly Step[] = [
     kind: 'standing',
     goal: true,
     when: (f) => f.chapter === 2 && !!f.stall && f.stall.built === 0 && f.stall.held === 0 && f.gold < f.stall.price,
-    text: (f) => t('A Stall costs {gold} gold. Fish by hand and discover buildings to earn it.', { gold: goldText(f.stall?.price ?? 0) }),
-    point: () => [{ over: '.lc-job-hand[data-job="fishing"]' }],
+    text: (f) =>
+      f.hands.fisher
+        ? t('A Stall costs {gold} gold. Fish by hand to earn it.', { gold: goldText(f.stall?.price ?? 0) })
+        : t('A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.', { gold: goldText(f.stall?.price ?? 0) }),
+    point: (f) => (f.hands.fisher ? [{ over: '.lc-job-hand[data-job="fishing"]' }] : [GOAL, { ui: '[data-ui="asks-open"]' }]),
   },
   {
     id: 'people-wait',
@@ -354,19 +362,12 @@ export const STEPS: readonly Step[] = [
     point: () => [{ over: '[data-ui="sea-helm"]' }],
   },
   {
-    id: 'sail-keys',
-    chapter: 3,
-    kind: 'read',
-    aboard: true,
-    when: (f) => f.atHelm,
-    text: () => t('W A S D to sail. Drag to look around.'),
-  },
-  {
     id: 'reach',
     chapter: 3,
     kind: 'read',
     aboard: true,
-    when: (f) => f.atHelm && f.taught.has('sail-keys'),
+    // (The keys are the helm's own hint: src/empire/jobs/helm.ts.)
+    when: (f) => f.atHelm,
     text: () => t('Things in reach show a pill. Press E or tap it to act.'),
   },
   {
@@ -574,7 +575,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     flag: null,
     ripe: false,
     pencil: false,
-    skiff: false,
+    sparHand: true,
     hands: { tree: false, fisher: false },
     boat: { repaired: false, cost: 20 },
     beaconPrice: 900,

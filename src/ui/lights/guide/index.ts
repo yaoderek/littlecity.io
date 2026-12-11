@@ -123,6 +123,9 @@ export function createGuide(o: {
       seen.add('discovered');
       discoveredAt ??= d.at;
     }),
+    // A settlers' sail in sight, until they land.
+    e0.on('boat', () => void seen.add('sail')),
+    e0.on('settlers', () => void seen.delete('sail')),
     e0.on('blocks', (b) => void (b.why === 'felling' && seen.add('felled'))),
     e0.on('earned', (p) => void (p.why === 'job' ? seen.add('fished') : p.why === 'gather' ? seen.add('gathered') : p.why === 'spar' ? seen.add('spar') : 0)),
     e0.on('relit', () => void seen.add('relit')),
@@ -181,7 +184,7 @@ export function createGuide(o: {
       flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
       ripe: e.ripe().length > 0,
       pencil: !!visible('[data-ui="pencil"]'),
-      skiff: onScreen(skiffPoint()),
+      sparHand: !!visible('[data-ui="spar-hand"]'),
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]'), fisher: !!visible('.lc-job-hand[data-job="fishing"]') },
       boat: e.boat,
       beaconPrice: e.beaconPrice,
@@ -211,7 +214,7 @@ export function createGuide(o: {
     const taken = new Set<number>();
     for (const k of o.game.world.blocks.keys()) taken.add(colKey(keyX(k), keyZ(k)));
     const clear = (x: number, z: number): boolean => !taken.has(colKey(x, z));
-    const legal = (x: number, z: number): boolean => clear(x, z) && o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: 'house', color: 'auto', from: null }).ok;
+    const legal = (x: number, z: number): boolean => clear(x, z) && !hidesFire(x, z) && o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: 'house', color: 'auto', from: null }).ok;
     const wreck = o.source.wreck?.() ?? null;
     const at = roofSpot({ fire, wreck, level, free: legal }) ?? roofSpot({ fire, wreck, level, free: clear });
     return at ? { ...at, y: level(at.x, at.z) * CELL_H } : null;
@@ -236,8 +239,8 @@ export function createGuide(o: {
         const x = h.x + ax, z = h.z + az;
         if (taken.has(colKey(x, z)) || level(x, z) <= 0 || level(x, z) !== level(h.x, h.z)) continue;
         if (!o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: piece as never, color: 'auto', from: null }).ok) continue;
-        // (Not on the fire itself, nor hard against it.)
-        if (Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) < 1.6) continue;
+        // (Not on the fire itself, nor hard against it, nor in front of it.)
+        if (Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) < 1.6 || hidesFire(x, z)) continue;
         const d = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5])[1];
         if (d <= bestD) continue;
         bestD = d;
@@ -249,11 +252,15 @@ export function createGuide(o: {
     const s = settlersOn(o.stage)?.skiffs[0];
     return s ? [s.x, SEA_Y + 1.6, s.z] : null;
   };
-  const onScreen = (p: Vec3 | null): boolean => {
-    const r = parent()?.getBoundingClientRect();
-    if (!p || !r) return false;
-    const [x, y] = o.worldToScreen(p);
-    return x > 20 && y > 60 && x < r.width - 20 && y < r.height - 20;
+  /** A house on this square would stand in front of the fire on the screen (the fire must stay in reach of a tap). */
+  const hidesFire = (x: number, z: number): boolean => {
+    const f = firePoint(o.stage);
+    if (!f) return false;
+    const y = level(x, z) * CELL_H;
+    const [fx, fy] = o.worldToScreen([f.x, f.y, f.z]);
+    const [cx, cy] = o.worldToScreen([x + 0.5, y, z + 0.5]);
+    const cell = Math.hypot(...(([ax, ay]) => [ax - cx, ay - cy] as const)(o.worldToScreen([x + 1.5, y, z + 0.5])));
+    return Math.abs(cx - fx) < cell * 1.3 && cy > fy - cell * 0.3 && cy - fy < cell * 4.5;
   };
   const cellPoint = (k: CellKey, up = 1.1): Vec3 => [keyX(k) + 0.5, keyY(k) * CELL_H + up, keyZ(k) + 0.5];
   const worldPoint = (what: Extract<Target, { world: string }>['world']): Vec3 | null => {
@@ -388,6 +395,13 @@ export function createGuide(o: {
     }
     ring.dataset.kind = look ? 'look' : 'tap';
     if (!ringOn) hide(ring);
+    // The thing over the town the note is about, when the arrow points nowhere else.
+    const mark = arrowOn || !written.mark ? null : visible(written.mark);
+    if (mark) {
+      const r = mark.getBoundingClientRect();
+      place(arrow, r.left - r0.left + r.width / 2, r.top - r0.top - 3);
+      arrowOn = true;
+    }
     if (!arrowOn) hide(arrow);
     ghost.style.display = ghostOn ? '' : 'none';
   };
@@ -433,8 +447,16 @@ export function createGuide(o: {
           return;
         }
         // The note sits just above the tray, wherever the tray is on this screen.
+        // (On a narrow screen the length stepper stands over the tray's end: the note goes above that too.)
         const tr = o.tray()?.el.getBoundingClientRect();
-        if (tr && tr.height > 0) note.style.bottom = `${Math.round(host.getBoundingClientRect().bottom - tr.top + 8)}px`;
+        if (tr && tr.height > 0) {
+          const hr = host.getBoundingClientRect();
+          let top = tr.top;
+          const stepper = visible('[data-ui="length"]')?.getBoundingClientRect();
+          const half = Math.min(350, hr.width - 32) / 2;
+          if (stepper && stepper.left < hr.left + hr.width / 2 + half && stepper.right > hr.left + hr.width / 2 - half) top = Math.min(top, stepper.top);
+          note.style.bottom = `${Math.round(hr.bottom - top + 8)}px`;
+        }
       }
       const away = map || (host.classList.contains('lc-hud-hidden') && !(step?.aboard && now?.atHelm));
       const want = away ? null : step;

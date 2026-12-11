@@ -51,6 +51,11 @@ describe('landfall', () => {
     // A second block: what Blocks are (a note to read, with "next").
     expect(show(p, { goalDone: 1, placed: 2, blocks: 4 })).toBe('blocks');
     expect(STEPS.find((s) => s.id === 'blocks')!.kind).toBe('read');
+    // The quiet of the evening: the pencilled idea, and the goal's card where the town's ideas are kept.
+    p.taught.add('blocks');
+    expect(show(p, { goalDone: 1, placed: 2, blocks: 4, pencil: true }, HOLD)).toBe('pencil');
+    expect(show(p, { goalDone: 1, placed: 2, blocks: 4, pencil: true, seen: seen('asks') })).toBeNull();
+    expect(p.taught.has('asks')).toBe(true);
   });
 
   test('night falls: the fire and its spars come before anything else, after a moment', () => {
@@ -59,10 +64,13 @@ describe('landfall', () => {
     // The note on screen holds a moment (nothing flickers), then the night's takes its place.
     expect(show(p, { goalDone: 1, placed: 1, night: 0.1 }, 0.5)).toBe('second');
     expect(show(p, { goalDone: 1, placed: 1, night: 0.1 }, HOLD)).toBe('night');
-    // A spar tapped: what the spars are for, once; then the night's note again while spars are left.
-    expect(show(p, { goalDone: 1, placed: 1, night: 0.2, seen: seen('spar') }, HOLD)).toBe('night-low');
-    expect(show(p, { goalDone: 1, placed: 1, night: 0.3, spars: 4, seen: seen('spar') }, READ)).toBe('night');
-    expect(show(p, { goalDone: 1, placed: 1, night: 0.9, spars: 0, seen: seen('spar') }, 1)).not.toBe('night');
+    // No hand offered (somebody is fetching one): the note has nothing to point at, so it is not said.
+    const quiet = fresh();
+    quiet.taught = new Set(['roof', 'second', 'blocks']);
+    expect(show(quiet, { goalDone: 1, placed: 2, night: 0.1, sparHand: false })).toBeNull();
+    // A spar tapped (by any route): that step is done; the next says nothing is lost.
+    expect(show(p, { goalDone: 1, placed: 1, night: 0.2, seen: seen('spar') })).toBe('night-low');
+    expect(p.taught.has('night')).toBe(true);
   });
 
   test('a step the player has already done is never shown', () => {
@@ -91,6 +99,11 @@ describe('one thing at a time', () => {
     const idle = { ...morning, seen: seen('asks', 'almanac', 'fished', 'felled') };
     expect(show(p, idle)).toBe('stall-save');
     expect(show(p, idle, READ * 4)).toBe('stall-save');
+    // No fisher to take over from: the town's ideas, at the goal; with one, his hand.
+    const save = STEPS.find((s) => s.id === 'stall-save')!;
+    expect(save.text(factsAt(idle))).toContain('tap the goal for ideas');
+    expect(save.point?.(factsAt(idle))?.[0]).toEqual({ ui: '[data-ui="goal-line"]' });
+    expect(save.point?.(factsAt({ ...idle, hands: { tree: false, fisher: true } }))).toEqual([{ over: '.lc-job-hand[data-job="fishing"]' }]);
     expect(STEPS.find((s) => s.id === 'stall-save')!.kind).toBe('standing');
   });
 
@@ -157,8 +170,8 @@ describe('remembered and replayable', () => {
     expect(show(p, at)).toBe('chapter-3');
     expect(show(p, at, READ)).toBe('repair');
     expect(show(p, { ...at, boat: { repaired: true, cost: 20 } })).toBe('helm');
-    expect(show(p, { ...at, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') })).toBe('sail-keys');
-    expect(STEPS.find((s) => s.id === 'sail-keys')!.aboard).toBe(true);
+    expect(show(p, { ...at, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') })).toBe('reach');
+    expect(STEPS.find((s) => s.id === 'reach')!.aboard).toBe(true);
   });
 });
 
@@ -173,7 +186,7 @@ describe('The town asks always answers "what now?"', () => {
   test('chapter 2: whatever is first of homes, the stall, its worker, the flag', () => {
     const at = { chapter: 2, night: 1, people: 2, homes: 2, gold: 18, stall: STALL, flag: { held: 1, raised: false } };
     expect(first(at)).toContain('No empty homes');
-    expect(first({ ...at, homes: 6 })).toContain('A Stall costs 170 gold. Fish');
+    expect(first({ ...at, homes: 6 })).toContain('A Stall costs 170 gold. Discoveries pay');
     expect(first({ ...at, homes: 6, gold: 170 })).toContain('Buy it from the tray');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1 }, shut: true })).toContain('shut');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, inHand: null })).toContain('Flag');
