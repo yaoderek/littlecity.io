@@ -13,7 +13,7 @@ import { t } from '@/i18n';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
-export type Seen = 'discovered' | 'sail' | 'settlers' | 'felled' | 'fished' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt';
+export type Seen = 'discovered' | 'felled' | 'fished' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -39,6 +39,8 @@ export interface Facts {
   /** The Flag: held unplaced, raised. Null: not on the tray. */
   flag: { held: number; raised: boolean } | null;
   ripe: boolean;
+  /** A settlers' boat is in sight on the screen. */
+  skiff: boolean;
   /** The jobs' hands on screen now. */
   hands: { tree: boolean; fisher: boolean };
   boat: { repaired: boolean; cost: number };
@@ -122,7 +124,8 @@ export const STEPS: readonly Step[] = [
     when: (f) => firstNight(f) && f.spars > 0,
     done: (f) => f.seen.has('spar') || f.chapter > 1,
     text: () => t('Night. Tap a spar on the sand to feed the fire.'),
-    point: () => [{ over: '[data-ui="spar-hand"]' }, { world: 'fire' }],
+    // (Never the fire itself: a tap on it in the night throws one of the player's blocks on.)
+    point: () => [{ over: '[data-ui="spar-hand"]' }],
   },
   {
     id: 'night-low',
@@ -130,7 +133,15 @@ export const STEPS: readonly Step[] = [
     kind: 'read',
     when: (f) => firstNight(f) && f.seen.has('spar'),
     text: () => t('Each spar brings something out of the dark. Nothing is lost if it burns low.'),
-    point: () => [{ world: 'fire' }],
+  },
+  {
+    // The first house is the first Discovery: said as it happens, in whatever chapter.
+    id: 'discovery',
+    chapter: 1,
+    kind: 'read',
+    when: (f) => f.seen.has('discovered'),
+    text: () => t('A new kind of building is a Discovery. It pays Blocks and gold.'),
+    point: () => [{ world: 'discovery' }],
   },
   {
     id: 'second',
@@ -138,7 +149,7 @@ export const STEPS: readonly Step[] = [
     kind: 'do',
     when: (f) => f.chapter <= 2 && f.goalDone >= 1 && f.placed < 2 && f.blocks > 0,
     done: (f) => f.placed >= 2,
-    text: () => t('That cost one Block. Add another beside or on top: room for more people.'),
+    text: () => t('Each piece costs one Block. Add another beside it: room for more people.'),
     point: setDown('house'),
     look: BLOCKS,
   },
@@ -163,14 +174,6 @@ export const STEPS: readonly Step[] = [
     point: () => [GOAL, { ui: '[data-ui="asks-open"]' }],
   },
   {
-    id: 'discovery',
-    chapter: 2,
-    kind: 'read',
-    when: (f) => morning(f) && f.seen.has('discovered'),
-    text: () => t('A new kind of building is a Discovery. It pays Blocks and gold.'),
-    point: () => [{ world: 'discovery' }],
-  },
-  {
     id: 'almanac',
     chapter: 2,
     kind: 'do',
@@ -183,7 +186,7 @@ export const STEPS: readonly Step[] = [
     id: 'sail',
     chapter: 2,
     kind: 'read',
-    when: (f) => f.seen.has('sail') && !f.seen.has('settlers'),
+    when: (f) => f.skiff && f.chapter <= 2,
     text: () => t('A boat! People come to settle when there are empty homes.'),
     point: () => [{ world: 'skiff' }],
   },
@@ -220,7 +223,7 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes <= f.people,
+    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes <= f.people && f.blocks > 0,
     text: () => t('No empty homes, so no boat comes. Add House blocks.'),
     point: setDown('house'),
   },
@@ -249,7 +252,7 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => morning(f) && f.shut,
+    when: (f) => morning(f) && f.shut && f.blocks > 0,
     text: () => t('A building with nobody to work it is shut. Build a home beside it.'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
   },
@@ -483,7 +486,14 @@ export interface Progress {
  * to show now (null: nothing to say). `p` is written in place; true is also returned in `changed` when the
  * taught list grew (the caller saves it).
  */
-export function advance(steps: readonly Step[], f: Facts, p: Progress, dt: number): { step: Step | null; changed: boolean } {
+export function advance(
+  steps: readonly Step[],
+  f: Facts,
+  p: Progress,
+  dt: number,
+  /** `paused`: the note cannot be seen now (only what was done is marked). `only`: the steps that may be said now. */
+  o: { paused?: boolean; only?(s: Step): boolean } = {},
+): { step: Step | null; changed: boolean } {
   let changed = false;
   const teach = (id: string): void => {
     if (!p.taught.has(id)) {
@@ -493,11 +503,14 @@ export function advance(steps: readonly Step[], f: Facts, p: Progress, dt: numbe
   };
   // Done by any route: taught, shown or not.
   for (const s of steps) if (!p.taught.has(s.id) && s.done?.(f)) teach(s.id);
-  const wanted = (s: Step): boolean => !p.taught.has(s.id) && s.when(f);
+  // Out of sight, nothing is being read: the note on screen keeps its place and its time.
+  if (o.paused) return { step: null, changed };
+  const wanted = (s: Step): boolean => !p.taught.has(s.id) && (o.only?.(s) ?? true) && s.when(f);
   const current = p.showing ? (steps.find((s) => s.id === p.showing) ?? null) : null;
   if (current) {
     p.shownFor += dt;
     if (p.taught.has(current.id)) p.showing = null;
+    else if (!(o.only?.(current) ?? true)) p.showing = null;
     else if (!current.when(f)) {
       // No longer wanted: acted on if it was read long enough, else it comes back when wanted again.
       if (p.shownFor >= ACTED) teach(current.id);
@@ -548,6 +561,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     shut: false,
     flag: null,
     ripe: false,
+    skiff: false,
     hands: { tree: false, fisher: false },
     boat: { repaired: false, cost: 20 },
     beaconPrice: 900,

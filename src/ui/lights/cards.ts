@@ -116,7 +116,7 @@ export function createAsks(empire: () => Empire, playable: (chapter: number) => 
     if (playable(e.chapter)) body.append(goal);
     // The guide (./guide, marked): the single next thing to do toward it, in plain words.
     const firstLine = playable(e.chapter) ? first() : null;
-    if (firstLine) body.append(el('p', { class: 'lc-asks-first', attrs: { 'data-ui': 'asks-first' } }, [el('b', { text: t('First') }), el('span', { text: firstLine })]));
+    if (firstLine) body.append(el('p', { class: 'lc-asks-first', attrs: { 'data-ui': 'asks-first' } }, [el('b', { text: t('First:') }), el('span', { text: firstLine })]));
     const ideas = e
       .suggestions()
       .map((s) => entryOf(s.entry))

@@ -123,11 +123,6 @@ export function createGuide(o: {
       seen.add('discovered');
       discoveredAt ??= d.at;
     }),
-    e0.on('boat', () => {
-      seen.delete('settlers');
-      seen.add('sail');
-    }),
-    e0.on('settlers', () => void seen.add('settlers')),
     e0.on('blocks', (b) => void (b.why === 'felling' && seen.add('felled'))),
     e0.on('earned', (p) => void (p.why === 'job' ? seen.add('fished') : p.why === 'gather' ? seen.add('gathered') : p.why === 'spar' ? seen.add('spar') : 0)),
     e0.on('relit', () => void seen.add('relit')),
@@ -135,7 +130,10 @@ export function createGuide(o: {
     e0.on('raidEnded', (r) => void (r.burnt > 0 && seen.add('raidBurnt'))),
   ];
   const onClick = (ev: Event): void => {
-    if (ev.target instanceof Element && ev.target.closest('[data-ui="guide-button"]')) seen.add('almanac');
+    if (!(ev.target instanceof Element)) return;
+    if (ev.target.closest('[data-ui="guide-button"]')) seen.add('almanac');
+    // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
+    if (ev.target.closest('[data-ui="spar-hand"]')) seen.add('spar');
   };
   window.addEventListener('click', onClick, true);
   offs.push(() => window.removeEventListener('click', onClick, true));
@@ -182,6 +180,7 @@ export function createGuide(o: {
       shut: producers.some((p) => !p.staffed && p.kind !== 'route'),
       flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
       ripe: e.ripe().length > 0,
+      skiff: onScreen(skiffPoint()),
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]'), fisher: !!visible('.lc-job-hand[data-job="fishing"]') },
       boat: e.boat,
       beaconPrice: e.beaconPrice,
@@ -229,19 +228,31 @@ export function createGuide(o: {
       taken.add(colKey(x, z));
       if ((b as { kind?: string }).kind === 'house' && Math.hypot(x - fire.x, z - fire.z) < 14) houses.push({ x, z });
     }
-    let best: P2 | null = null, bestD = Infinity;
+    // The one nearest the eye: nothing of the town stands in front of it.
+    let best: P2 | null = null, bestD = -Infinity;
     for (const h of houses)
       for (const [ax, az] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
         const x = h.x + ax, z = h.z + az;
         if (taken.has(colKey(x, z)) || level(x, z) <= 0 || level(x, z) !== level(h.x, h.z)) continue;
         if (!o.game.can({ type: 'placeBlock', cell: key(x, level(x, z), z), kind: piece as never, color: 'auto', from: null }).ok) continue;
-        const d = Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z);
         // (Not on the fire itself, nor hard against it.)
-        if (d < 1.6 || d >= bestD) continue;
+        if (Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) < 1.6) continue;
+        const d = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5])[1];
+        if (d <= bestD) continue;
         bestD = d;
         best = { x, z };
       }
     return best ? { ...best, y: level(best.x, best.z) * CELL_H } : null;
+  };
+  const skiffPoint = (): Vec3 | null => {
+    const s = settlersOn(o.stage)?.skiffs[0];
+    return s ? [s.x, SEA_Y + 1.6, s.z] : null;
+  };
+  const onScreen = (p: Vec3 | null): boolean => {
+    const r = parent()?.getBoundingClientRect();
+    if (!p || !r) return false;
+    const [x, y] = o.worldToScreen(p);
+    return x > 20 && y > 60 && x < r.width - 20 && y < r.height - 20;
   };
   const cellPoint = (k: CellKey, up = 1.1): Vec3 => [keyX(k) + 0.5, keyY(k) * CELL_H + up, keyZ(k) + 0.5];
   const worldPoint = (what: Extract<Target, { world: string }>['world']): Vec3 | null => {
@@ -257,10 +268,8 @@ export function createGuide(o: {
         const p = firePoint(o.stage);
         return p ? [p.x, p.y + 0.9, p.z] : null;
       }
-      case 'skiff': {
-        const s = settlersOn(o.stage)?.skiffs[0];
-        return s ? [s.x, SEA_Y + 1.6, s.z] : null;
-      }
+      case 'skiff':
+        return skiffPoint();
       case 'trader': {
         const p = o.traderTop?.() ?? null;
         return p ? [p.x, p.y + 0.4, p.z] : null;
@@ -408,7 +417,10 @@ export function createGuide(o: {
             besideKey = key2;
             beside = null;
           }
-          const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt);
+          // Put away with the interface (a job, the flag's moment) nothing is read; at the helm, only its own steps.
+          const hud = host.classList.contains('lc-hud-hidden');
+          const atHelm = now.atHelm;
+          const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: map || (hud && !atHelm), ...(hud && atHelm ? { only: (s: Step) => s.aboard === true } : {}) });
           step = r.step;
           if (r.changed) save();
         } catch (error) {
@@ -423,7 +435,6 @@ export function createGuide(o: {
         const tr = o.tray()?.el.getBoundingClientRect();
         if (tr && tr.height > 0) note.style.bottom = `${Math.round(host.getBoundingClientRect().bottom - tr.top + 8)}px`;
       }
-      // Put away with the interface (a job, the flag's moment), except what is said at the helm; and on the map.
       const away = map || (host.classList.contains('lc-hud-hidden') && !(step?.aboard && now?.atHelm));
       const want = away ? null : step;
       if (want !== written) {

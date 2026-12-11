@@ -43,6 +43,8 @@ describe('landfall', () => {
     show(p, {});
     expect(show(p, { goalDone: 1, placed: 1, blocks: 5 })).toBe('second');
     expect(p.taught.has('roof')).toBe(true);
+    // (The first house is the first Discovery: said as it happens, before the second block.)
+    expect(show(fresh(), { goalDone: 1, placed: 1, blocks: 7, seen: seen('discovered') })).toBe('discovery');
     const second = STEPS.find((s) => s.id === 'second')!;
     expect(second.look).toEqual({ ui: '[data-ui="blocks-open"]' });
     expect(second.point?.(factsAt())).toEqual([{ world: 'beside' }]);
@@ -80,11 +82,26 @@ describe('one thing at a time', () => {
     expect(show(p, morning, READ - 1)).toBe('chapter-2');
     expect(show(p, morning, 2)).toBe('asks');
     expect(p.taught.has('chapter-2')).toBe(true);
-    // The town asks opened: on to what the morning offers.
-    expect(show(p, { ...morning, seen: seen('asks'), hands: { tree: true, fisher: true } })).toBe('fish');
-    expect(show(p, { ...morning, seen: seen('asks', 'fished'), hands: { tree: true, fisher: true } })).toBe('fell');
+    // The town asks opened: the almanac's button, once; then what the morning offers.
+    expect(show(p, { ...morning, seen: seen('asks') })).toBe('almanac');
+    expect(show(p, { ...morning, seen: seen('asks', 'almanac'), hands: { tree: true, fisher: true } })).toBe('fish');
+    expect(show(p, { ...morning, seen: seen('asks', 'almanac', 'fished'), hands: { tree: true, fisher: true } })).toBe('fell');
     // Nothing left to do by hand, and no gold for the stall: the first step toward it, said once.
-    expect(show(p, { ...morning, seen: seen('asks', 'fished', 'felled') })).toBe('stall-save');
+    expect(show(p, { ...morning, seen: seen('asks', 'almanac', 'fished', 'felled') })).toBe('stall-save');
+  });
+
+  test('put away with the interface, nothing is read: the note keeps its time, and what was done is still marked', () => {
+    const p = fresh();
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac']));
+    const broke = { ...morning, blocks: 0 };
+    expect(advance(STEPS, factsAt({ taught: p.taught, ...broke }), p, 30, { paused: true }).step).toBeNull();
+    expect(advance(STEPS, factsAt({ taught: p.taught, ...broke, blocks: 2, seen: seen('felled') }), p, 30, { paused: true }).step).toBeNull();
+    expect(p.taught.has('no-blocks')).toBe(false);
+    expect(p.taught.has('fell')).toBe(true);
+    // At the helm only the helm's own steps are said.
+    const helm = { chapter: 3, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') };
+    p.taught = new Set(taughtBefore(STEPS, 3));
+    expect(advance(STEPS, factsAt({ taught: p.taught, ...helm, blocks: 0 }), p, 1, { only: (s) => s.aboard === true }).step?.aboard).toBe(true);
   });
 
   test('with nothing else to say, a read note stays until "next"', () => {
@@ -96,7 +113,7 @@ describe('one thing at a time', () => {
 
   test('a step that stops being wanted after a while on screen counts as taught; a glimpse does not', () => {
     const p = fresh();
-    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks']));
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac']));
     const facts = { ...morning, homes: 2 };
     expect(show(p, facts)).toBe('homes');
     expect(show(p, { ...facts, homes: 4 }, 0.5)).not.toBe('homes');
@@ -108,7 +125,7 @@ describe('one thing at a time', () => {
 
   test('the stall: bought when it can be afforded, set down, opened by a home, then its rate pointed at', () => {
     const p = fresh();
-    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'fish', 'fell']));
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac', 'fish', 'fell']));
     const at = { ...morning, gold: 200 };
     expect(show(p, at)).toBe('stall-buy');
     expect(STEPS.find((s) => s.id === 'stall-buy')!.text(factsAt(at))).toContain('170');
