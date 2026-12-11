@@ -313,6 +313,7 @@ export function createGuide(o: {
   let written: Step | null = null;
   let swapAt = 0;
   let targets: readonly Target[] = [];
+  let looking: { ui: string } | null = null;
   let frames = 0;
   let last = performance.now();
   let now: Facts | null = null;
@@ -388,20 +389,13 @@ export function createGuide(o: {
       break;
     }
     // Nothing of the interface pointed at: the thing the note is about is ringed.
-    const look = ringOn ? null : written.look ? visible(written.look.ui) : null;
+    const look = ringOn || !looking ? null : visible(looking.ui);
     if (look) {
       ringAt(look, r0);
       ringOn = true;
     }
     ring.dataset.kind = look ? 'look' : 'tap';
     if (!ringOn) hide(ring);
-    // The thing over the town the note is about, when the arrow points nowhere else.
-    const mark = arrowOn || !written.mark ? null : visible(written.mark);
-    if (mark) {
-      const r = mark.getBoundingClientRect();
-      place(arrow, r.left - r0.left + r.width / 2, r.top - r0.top - 3);
-      arrowOn = true;
-    }
     if (!arrowOn) hide(arrow);
     ghost.style.display = ghostOn ? '' : 'none';
   };
@@ -412,6 +406,7 @@ export function createGuide(o: {
     next.hidden = s.kind !== 'read';
     note.dataset.step = s.id;
     targets = s.point?.(f) ?? [];
+    looking = typeof s.look === 'function' ? s.look(f) : (s.look ?? null);
   };
 
   const api: Guide = {

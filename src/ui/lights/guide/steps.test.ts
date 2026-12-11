@@ -102,7 +102,8 @@ describe('one thing at a time', () => {
     // No fisher to take over from: the town's ideas, at the goal; with one, his hand.
     const save = STEPS.find((s) => s.id === 'stall-save')!;
     expect(save.text(factsAt(idle))).toContain('tap the goal for ideas');
-    expect(save.point?.(factsAt(idle))?.[0]).toEqual({ ui: '[data-ui="goal-line"]' });
+    expect(typeof save.look === 'function' && save.look(factsAt(idle))).toEqual({ ui: '[data-ui="goal-line"]' });
+    expect(save.card?.(factsAt(idle))).toContain('build one of the ideas below');
     expect(save.point?.(factsAt({ ...idle, hands: { tree: false, fisher: true } }))).toEqual([{ over: '.lc-job-hand[data-job="fishing"]' }]);
     expect(STEPS.find((s) => s.id === 'stall-save')!.kind).toBe('standing');
   });
@@ -147,6 +148,10 @@ describe('one thing at a time', () => {
     expect(show(p, at)).toBe('stall-buy');
     expect(STEPS.find((s) => s.id === 'stall-buy')!.text(factsAt(at))).toContain('170');
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, held: 1 }, inHand: 'stall' })).toBe('stall-place');
+    // (The Stall and the Flag are set down where the player chooses: no marked square.)
+    expect(STEPS.find((s) => s.id === 'stall-place')!.point?.(factsAt({ inHand: 'stall' }))).toEqual([]);
+    expect(STEPS.find((s) => s.id === 'flag')!.point?.(factsAt({ inHand: 'flag' }))).toEqual([]);
+    expect(STEPS.find((s) => s.id === 'homes')!.point?.(factsAt({ inHand: 'house' }))).toEqual([{ world: 'beside' }]);
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1 }, shut: true })).toBe('shut');
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1, earning: 1 }, rate: 0.4 }, ACTED)).toBe('stall-earns');
     expect(STEPS.find((s) => s.id === 'stall-earns')!.look).toEqual({ ui: '[data-ui="rate"]' });
@@ -186,7 +191,7 @@ describe('The town asks always answers "what now?"', () => {
   test('chapter 2: whatever is first of homes, the stall, its worker, the flag', () => {
     const at = { chapter: 2, night: 1, people: 2, homes: 2, gold: 18, stall: STALL, flag: { held: 1, raised: false } };
     expect(first(at)).toContain('No empty homes');
-    expect(first({ ...at, homes: 6 })).toContain('A Stall costs 170 gold. Discoveries pay');
+    expect(first({ ...at, homes: 6 })).toContain('A Stall costs 170 gold. Discoveries pay: build one of the ideas below');
     expect(first({ ...at, homes: 6, gold: 170 })).toContain('Buy it from the tray');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1 }, shut: true })).toContain('shut');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, inHand: null })).toContain('Flag');

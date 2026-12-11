@@ -86,15 +86,15 @@ export interface Step {
   text(f: Facts): string;
   /** Where to point, the first that is on the screen. */
   point?(f: Facts): readonly Target[];
-  /** A thing floating over the town that the note is about: the arrow stands over it when it points nowhere else. */
-  mark?: string;
   /** A thing of the interface the note is about (ringed, when nothing of the interface is pointed at). */
-  look?: Target & { ui: string };
+  look?: { ui: string } | ((f: Facts) => { ui: string } | null);
+  /** Its line inside The town asks, where it differs (the card is already open there). */
+  card?(f: Facts): string;
 }
 
 const item = (id: string): Target => ({ ui: `.lc-item[data-item="${id}"]` });
-/** A piece to set down by the houses: in hand, the marked square; else its button on the tray. */
-const setDown = (piece: string) => (f: Facts): readonly Target[] => (f.inHand === piece ? [{ world: 'beside' }] : [item(piece)]);
+/** A House block to add: in hand, a marked square beside the houses; else its button on the tray. */
+const setDown = (piece: string) => (f: Facts): readonly Target[] => (f.inHand === piece ? (piece === 'house' ? [{ world: 'beside' }] : []) : [item(piece)]);
 const BLOCKS = { ui: '[data-ui="blocks-open"]' };
 const GOAL: Target = { ui: '[data-ui="goal-line"]' };
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
@@ -175,8 +175,8 @@ export const STEPS: readonly Step[] = [
     when: (f) => f.pencil && f.goalDone >= 1 && !firstNight(f) && f.taught.has('blocks'),
     done: (f) => f.seen.has('asks') && f.taught.has('blocks'),
     text: () => t('An idea is pencilled on the ground. Tap the goal to see how to build it.'),
+    // (Only the goal is pointed at: an arrow over the pencil too was followed instead of the words.)
     point: () => [GOAL, { ui: '[data-ui="asks-open"]' }],
-    mark: '[data-ui="pencil"]',
   },
 
   // ── 2. Staying ──
@@ -319,7 +319,13 @@ export const STEPS: readonly Step[] = [
       f.hands.fisher
         ? t('A Stall costs {gold} gold. Fish by hand to earn it.', { gold: goldText(f.stall?.price ?? 0) })
         : t('A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.', { gold: goldText(f.stall?.price ?? 0) }),
-    point: (f) => (f.hands.fisher ? [{ over: '.lc-job-hand[data-job="fishing"]' }] : [GOAL, { ui: '[data-ui="asks-open"]' }]),
+    card: (f) =>
+      f.hands.fisher
+        ? t('A Stall costs {gold} gold. Fish by hand to earn it.', { gold: goldText(f.stall?.price ?? 0) })
+        : t('A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.', { gold: goldText(f.stall?.price ?? 0) }),
+    point: (f) => (f.hands.fisher ? [{ over: '.lc-job-hand[data-job="fishing"]' }] : []),
+    // (Ringed, not pointed at: the goal's card holds the ideas, and the note stays while the gold is saved.)
+    look: (f) => (f.hands.fisher ? null : GOAL),
   },
   {
     id: 'people-wait',
@@ -547,7 +553,7 @@ export function advance(
 /** The single next thing toward the chapter's goal (The town asks leads with it), or null. */
 export function firstThing(steps: readonly Step[], f: Facts): string | null {
   const s = steps.find((x) => x.goal && x.when(f) && !x.done?.(f));
-  return s ? s.text(f) : null;
+  return s ? (s.card?.(f) ?? s.text(f)) : null;
 }
 
 /** The steps an empire opened at `chapter` without a guide's memory counts as taught: every earlier chapter's. */
