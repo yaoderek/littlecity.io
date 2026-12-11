@@ -85,6 +85,8 @@ export interface MenuActions {
     /** The row that switches: "Start an empire", "Back to your empire", or (in Empire) "Free build". */
     switchLabel(): string;
     switchMode(): void;
+    /** The guide (src/ui/lights/guide): show it again from this chapter; hide or show its tips. Left out when absent. */
+    tips?: { again(): void; off: boolean; setOff(off: boolean): void };
     /** Save empire to a file. Left out when absent. */
     save?(): void;
     /** Open an empire file. Left out when absent. */
@@ -352,6 +354,14 @@ export function createMenu(actions: MenuActions): Menu {
         ...switchRow,
         ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
         item('postcard', 'postcard', t('Postcard'), actions.postcard),
+        // The guide's two switches (src/ui/lights/guide, marked).
+        ...(empire.tips
+          ? [
+              el('div', { class: 'lc-menu-rule' }),
+              item('tips-again', 'sparkle', t('Show the guide again'), empire.tips.again),
+              item('tips-off', empire.tips.off ? 'tick' : 'close', empire.tips.off ? t('Show tips') : t('Hide tips'), () => empire.tips?.setOff(!empire.tips.off)),
+            ]
+          : []),
         ...(empire.save || empire.open || empire.copy || empire.rename ? [el('div', { class: 'lc-menu-rule' })] : []),
         ...(empire.save ? [item('empire-save', 'download', t('Save empire to a file'), empire.save)] : []),
         ...(empire.open ? [item('empire-open', 'open', t('Open an empire file'), () => empireFile.click())] : []),

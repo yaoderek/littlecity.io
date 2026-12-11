@@ -565,6 +565,8 @@ export function createInterface(host: InterfaceHost): Interface {
     playing: lightsUi !== null,
     switchLabel: () => (lightsUi ? t('Free build') : backLabel()),
     switchMode: () => (lightsUi ? leaveEmpire() : startEmpire('menu')),
+    // The guide's two switches (./lights/guide, marked).
+    ...(lightsUi?.guide ? { tips: { again: () => lightsUi.guide?.again(), off: lightsUi.guide.off, setOff: (off: boolean) => lightsUi.guide?.setOff(off) } } : {}),
   });
 
   const menu = createMenu({

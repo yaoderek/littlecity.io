@@ -313,6 +313,8 @@ export function createHandButtons(host: HandsHost): HandButtons {
           s.b.title = label;
         }
         s.offer = p.o;
+        // (Guide, marked: which job this hand offers, for the guide's pointer: src/ui/lights/guide.)
+        if (s.b.dataset.job !== p.o.job) s.b.dataset.job = p.o.job;
         s.b.hidden = false;
         s.b.classList.toggle('lc-job-hand-asked', broke && p.o.job === 'felling');
         s.b.classList.toggle('lc-job-hand-near', pointer !== null && Math.hypot(pointer.x - p.x, pointer.y - (y - tall / 2)) < NEAR);

@@ -79,6 +79,7 @@ import { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import { TOWN_COLOURS } from '@/parts/lights/towns';
 import type { TownsSource } from '@/ui/lights/towns';
+import type { GuideSource } from '@/ui/lights/guide';
 import { generateOneWorld, withMapSize, type OneWorld, type Stamp } from '@/townmaker/oneworld';
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
@@ -732,6 +733,18 @@ function townsSource(boot: LightsBoot): TownsSource {
 }
 // ── end Interface ──
 
+/** The guide (src/ui/lights/guide, marked): what the save keeps of it, the job being played, the fire and the wreck. */
+function guideSource(boot: LightsBoot, run: LightsRun): GuideSource {
+  let wreck: { x: number; z: number } | null | undefined;
+  return {
+    kept: boot.state,
+    keep: () => run.keep(),
+    fresh: boot.fresh,
+    job: () => jobs?.frame.active ?? null,
+    fire: boot.plan.landing.fire,
+    wreck: () => (wreck ??= layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck ?? null),
+  };
+}
 /** Empire: where the wreck, its cargo and the fire lie (src/life/lights/beach.ts, as the town lays them). */
 let landfallAt: { x: number; z: number } | null = null;
 function landfallFocus(boot: LightsBoot): { x: number; z: number } {
@@ -783,7 +796,7 @@ ui = createInterface({
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
   // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows. Ships, Stage 4: chapter 5 too.)
-  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, towns: townsSource(lightsBoot) } } : {}),
+  ...(lightsRun && lightsBoot ? { lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   visiting: () => visiting,
