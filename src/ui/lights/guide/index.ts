@@ -180,6 +180,7 @@ export function createGuide(o: {
       shut: producers.some((p) => !p.staffed && p.kind !== 'route'),
       flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
       ripe: e.ripe().length > 0,
+      pencil: !!visible('[data-ui="pencil"]'),
       skiff: onScreen(skiffPoint()),
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]'), fisher: !!visible('.lc-job-hand[data-job="fishing"]') },
       boat: e.boat,
@@ -394,7 +395,7 @@ export function createGuide(o: {
   const write = (s: Step, f: Facts): void => {
     const words = s.text(f);
     if (text.textContent !== words) text.textContent = words;
-    next.hidden = s.kind === 'do';
+    next.hidden = s.kind !== 'read';
     note.dataset.step = s.id;
     targets = s.point?.(f) ?? [];
   };

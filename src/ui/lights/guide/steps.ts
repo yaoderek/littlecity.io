@@ -5,7 +5,8 @@
 // script: `advance` picks, from what the rules say now, the first step that is wanted and not yet taught.
 //   do        the player does a thing; the note waits, and passes the moment it is done (by any route)
 //   read      nothing to do but read: a small "next"; it also passes by itself once another step waits
-//   standing  the first step toward a goal the player cannot act on yet; shown once, like a read
+//   standing  the first step toward a goal the player cannot act on yet: it waits like a `do`, said whenever
+//             nothing else is (the standing answer to "what now?")
 // Steps marked `goal` move the chapter's goal on: The town asks leads with the first of them that is wanted
 // (`firstThing`), taught or not, so that card always answers "what now?".
 
@@ -39,6 +40,8 @@ export interface Facts {
   /** The Flag: held unplaced, raised. Null: not on the tray. */
   flag: { held: number; raised: boolean } | null;
   ripe: boolean;
+  /** The town's pencilled suggestion is on the screen. */
+  pencil: boolean;
   /** A settlers' boat is in sight on the screen. */
   skiff: boolean;
   /** The jobs' hands on screen now. */
@@ -117,22 +120,23 @@ export const STEPS: readonly Step[] = [
     point: (f) => (f.inHand === 'house' ? [{ world: 'spot' }] : [item('house')]),
   },
   {
-    id: 'night',
-    chapter: 1,
-    kind: 'do',
-    goal: true,
-    when: (f) => firstNight(f) && f.spars > 0,
-    done: (f) => f.seen.has('spar') || f.chapter > 1,
-    text: () => t('Night. Tap a spar on the sand to feed the fire.'),
-    // (Never the fire itself: a tap on it in the night throws one of the player's blocks on.)
-    point: () => [{ over: '[data-ui="spar-hand"]' }],
-  },
-  {
     id: 'night-low',
     chapter: 1,
     kind: 'read',
     when: (f) => firstNight(f) && f.seen.has('spar'),
     text: () => t('Each spar brings something out of the dark. Nothing is lost if it burns low.'),
+  },
+  {
+    // It stays through the night while spars are left: each one brings something.
+    id: 'night',
+    chapter: 1,
+    kind: 'do',
+    goal: true,
+    when: (f) => firstNight(f) && f.spars > 0,
+    done: (f) => f.chapter > 1,
+    text: () => t('Night. Tap a spar on the sand to feed the fire.'),
+    // (Never the fire itself: a tap on it in the night throws one of the player's blocks on.)
+    point: () => [{ over: '[data-ui="spar-hand"]' }],
   },
   {
     // The first house is the first Discovery: said as it happens, in whatever chapter.
@@ -181,6 +185,14 @@ export const STEPS: readonly Step[] = [
     done: (f) => f.seen.has('almanac'),
     text: () => t('Every building you can discover is in the almanac. Tap it.'),
     point: () => [{ ui: '[data-ui="guide-button"]' }],
+  },
+  {
+    id: 'pencil',
+    chapter: 2,
+    kind: 'read',
+    when: (f) => morning(f) && f.pencil,
+    text: () => t('The town has pencilled an idea on the ground. Build it there: a bigger prize.'),
+    point: () => [{ over: '[data-ui="pencil"]' }],
   },
   {
     id: 'sail',
@@ -277,7 +289,7 @@ export const STEPS: readonly Step[] = [
     id: 'fire',
     chapter: 2,
     kind: 'do',
-    when: (f) => morning(f) && f.fire.level === 0 && f.fire.price !== null && f.gold >= f.fire.price && (stallUp(f) || f.chapter > 2),
+    when: (f) => morning(f) && f.fire.level === 0 && f.fire.price !== null && f.gold >= f.fire.price,
     done: (f) => f.fire.level > 0,
     text: () => t('Tap the fire to build it up. More light is more land.'),
     point: () => [{ world: 'fire' }],
@@ -304,7 +316,7 @@ export const STEPS: readonly Step[] = [
   {
     id: 'people-wait',
     chapter: 2,
-    kind: 'standing',
+    kind: 'read',
     goal: true,
     when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes > f.people,
     text: () => t('Boats bring people while homes stand empty. More are on the way.'),
@@ -401,7 +413,7 @@ export const STEPS: readonly Step[] = [
   {
     id: 'trader-wait',
     chapter: 4,
-    kind: 'standing',
+    kind: 'read',
     goal: true,
     when: (f) => f.chapter === 4 && f.goalDone < 1 && !f.trader,
     text: () => t('A trader will come to your shore. Keep the town earning until she does.'),
@@ -409,7 +421,7 @@ export const STEPS: readonly Step[] = [
   {
     id: 'cannon',
     chapter: 4,
-    kind: 'standing',
+    kind: 'read',
     goal: true,
     when: (f) => f.chapter === 4 && f.goalDone >= 1 && !f.raid,
     text: () => t('Raiders will come out of the mist. Set a Cannon by the shore.'),
@@ -456,7 +468,7 @@ export const STEPS: readonly Step[] = [
   {
     id: 'grow',
     chapter: 5,
-    kind: 'standing',
+    kind: 'read',
     goal: true,
     when: (f) => f.chapter === 5 && needPeople(f, PEOPLE_5),
     text: (f) => t({ one: '{n} more person to house. Boats come to empty homes.', other: '{n} more people to house. Boats come to empty homes.' }, { n: Math.max(1, PEOPLE_5 - f.people) }),
@@ -515,7 +527,7 @@ export function advance(
       // No longer wanted: acted on if it was read long enough, else it comes back when wanted again.
       if (p.shownFor >= ACTED) teach(current.id);
       p.showing = null;
-    } else if (current.kind !== 'do' && p.shownFor >= READ && steps.some((s) => s !== current && wanted(s))) {
+    } else if (current.kind === 'read' && p.shownFor >= READ && steps.some((s) => s !== current && wanted(s))) {
       teach(current.id);
       p.showing = null;
     }
@@ -561,6 +573,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     shut: false,
     flag: null,
     ripe: false,
+    pencil: false,
     skiff: false,
     hands: { tree: false, fisher: false },
     boat: { repaired: false, cost: 20 },

@@ -59,9 +59,10 @@ describe('landfall', () => {
     // The note on screen holds a moment (nothing flickers), then the night's takes its place.
     expect(show(p, { goalDone: 1, placed: 1, night: 0.1 }, 0.5)).toBe('second');
     expect(show(p, { goalDone: 1, placed: 1, night: 0.1 }, HOLD)).toBe('night');
-    // A spar thrown on (by any route): that step is done; the next says nothing is lost.
-    expect(show(p, { goalDone: 1, placed: 1, night: 0.2, spars: 4, seen: seen('spar') })).toBe('night-low');
-    expect(p.taught.has('night')).toBe(true);
+    // A spar tapped: what the spars are for, once; then the night's note again while spars are left.
+    expect(show(p, { goalDone: 1, placed: 1, night: 0.2, seen: seen('spar') }, HOLD)).toBe('night-low');
+    expect(show(p, { goalDone: 1, placed: 1, night: 0.3, spars: 4, seen: seen('spar') }, READ)).toBe('night');
+    expect(show(p, { goalDone: 1, placed: 1, night: 0.9, spars: 0, seen: seen('spar') }, 1)).not.toBe('night');
   });
 
   test('a step the player has already done is never shown', () => {
@@ -86,8 +87,11 @@ describe('one thing at a time', () => {
     expect(show(p, { ...morning, seen: seen('asks') })).toBe('almanac');
     expect(show(p, { ...morning, seen: seen('asks', 'almanac'), hands: { tree: true, fisher: true } })).toBe('fish');
     expect(show(p, { ...morning, seen: seen('asks', 'almanac', 'fished'), hands: { tree: true, fisher: true } })).toBe('fell');
-    // Nothing left to do by hand, and no gold for the stall: the first step toward it, said once.
-    expect(show(p, { ...morning, seen: seen('asks', 'almanac', 'fished', 'felled') })).toBe('stall-save');
+    // Nothing left to learn by hand, and no gold for the stall: the first step toward it, which stays.
+    const idle = { ...morning, seen: seen('asks', 'almanac', 'fished', 'felled') };
+    expect(show(p, idle)).toBe('stall-save');
+    expect(show(p, idle, READ * 4)).toBe('stall-save');
+    expect(STEPS.find((s) => s.id === 'stall-save')!.kind).toBe('standing');
   });
 
   test('put away with the interface, nothing is read: the note keeps its time, and what was done is still marked', () => {
