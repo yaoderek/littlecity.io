@@ -20,7 +20,9 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // A stall is the first thing gold buys, and the best earner of chapter 2. Round A made gold come sooner (spars,
   // a first fish of 10, no taper): at 50 the flag rose at 5 minutes; at 170 the stall is bought at about 7, the
   // flag at 7.1 to 7.7 (sim), with the fire built up first and something to do in every minute.
-  stall: { price: 170, growth: 1.25, chapter: 2 },
+  // 2026-12-11: back to 60. Played cold by following the guide (no model player's discoveries), a newcomer had
+  // 69 gold after nine minutes and never reached the Stall at 170; the first earner must come while they are learning.
+  stall: { price: 60, growth: 1.25, chapter: 2 },
   // The fountain and windmill join it: a little dearer each, for green, water and the bread chain.
   fountain: { price: 60, growth: 1.25, chapter: 2 },
   windmill: { price: 90, growth: 1.3, chapter: 2 },
