@@ -4,7 +4,7 @@
 //   Stall                                    once `orchard` (an old save that knows gold has had its stall)
 //   Sawpit, Wheat field, Windmill, Bakery    once `buying`
 //   Fisher's pier, Inn                       once `chain`
-//   Flag                                     at 12 people, with three goods reaching one home
+//   Flag                                     at 12 people, with two finished goods reaching one home (06e)
 //   then three at a time (LATER): the next three once two of the last three are built.
 //
 // Anything already built (or bought, or held) stays offered: an old save never loses what it had.
