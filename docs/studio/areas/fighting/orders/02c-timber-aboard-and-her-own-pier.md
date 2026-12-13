@@ -23,14 +23,16 @@ the pier.
   "at the pier"); `mendHull` the same, as well as refusing at the helm. Each refusal has its reason for
   05b's and 02b's tags to say. Tests for both, at the pier and a column off it.
 - An old save with a hulk already sunk and paid loads and pays nothing twice.
+- `src/empire/lights/README.md`'s contracts list names 06a's five (`claimShips`, `shipsSeen`, `atHelmOf`,
+  `landed`, `placeLongships`), a line each in the list's own style, from 06a's Result.
 - Targeted tests (`src/life/lights/fighting`, `src/life/lights/sea/acts`, `src/empire/lights/fighting`),
   `src/empire/lights/sim.test.ts` once, typecheck and eslint on your files, the Free build line unchanged.
 
 ## Yours to touch
 `src/life/lights/fighting/foes/hulk/**`, `src/life/lights/sea/acts/gun.rules.ts` and its lines and test,
-the duel's `mendHull` and its test. Nothing in `src/life/lights/sea/` beyond `acts/gun.*`.
+the duel's `mendHull` and its test, the README's lines. Nothing in `src/life/lights/sea/` beyond `acts/gun.*`.
 
 ## Read
-`docs/studio/HOW-TO-WORK.md`. Orders 02a's, 02b's and 05a's Results.
+`docs/studio/HOW-TO-WORK.md`. Orders 02a's, 02b's, 05a's and 06a's Results (02b's and 06a's with the director's notes).
 
 ## Result   (the builder fills this in, then stops)

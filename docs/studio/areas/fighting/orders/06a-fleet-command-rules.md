@@ -128,3 +128,16 @@ start nothing and `fleet-command` may take the name `fleet`. README contracts: a
   Add `'fleet'` scenes by file name only. Run `src/empire/lights/sim.test.ts` once at the end.
 - Worktree `wt-studio-fleet`. If at turn 110 the sizing by test is not reached, stop there and say the
   numbers at each size; do not widen the tests to fit.
+
+## Director's notes (2026-12-13, after the merge)
+- Merged as it stands. The longship's reload at 6.0 s is taken: three cogs beat three longships nine times in
+  ten, lose to five, and a galleon with three cogs beats five every time. That is the reason to build the
+  galleon before the fort, which is what Lighthouse 6 wants.
+- A foe fights the nearest ship it sees (the change in `duel.rules.ts`) is what was asked.
+- **Two fleets in one game is not kept.** The old "Send the fleet" expedition, its seafight, landing and
+  relight scenes, and the sim's chapter 6 go in a logic order of their own (Fighting 06c, the old expedition
+  retired), before 06b draws anything: then `fleet-command` takes the id `fleet`. A save mid-expedition must
+  load with her ships back at the pier.
+- 06b: call `fleet.moor(x, z)` with the first boat's berth (after Sea 03d, which moves it), and mend a
+  crippled fleet ship at the pier with `mendHull`.
+- The README's contracts get `claimShips`, `shipsSeen`, `atHelmOf`, `landed`, `placeLongships` in order 02c.
