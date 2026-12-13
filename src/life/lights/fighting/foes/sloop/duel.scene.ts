@@ -1,6 +1,8 @@
 // The duel's prepared scenes: `?empire=new&ready=duel` and `?empire=new&ready=duel-lost`. Seed 7: the first boat
 // fitted with her gun, out on open water, and the wreckers' sloop 14 columns off her bow, its home water round
 // them both. The helm is not taken: take it and the sloop comes on. `duel-lost`: the same, three hits on her already.
+// The hulk is laid far off (`awayFrom`: out of every reach of home's berth, her and the sloop), so none comes by her
+// first tick, wherever she is then, and leaving the helm at home moors her.
 
 import { defineScene, type FoundSceneDef } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -9,10 +11,29 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import { fitted, seaSpot } from '@/life/lights/sea/scenes';
+import { fitted, homeBerth, seaSpot } from '@/life/lights/sea/scenes';
+import hulk from '../hulk/hulk.rules';
 import sloop from './sloop.rules';
 
-export const DUEL_SCENE = { ahead: 14, dark: -8, home: 24, id: 'scene' } as const;
+export const DUEL_SCENE = { ahead: 14, dark: -8, home: 24, id: 'scene', hulkOff: 30 } as const;
+
+/**
+ * Open water (two columns clear all round) at least `off` columns from every one of `from`, the nearest such to
+ * the first of them; looked for on rings round it out to 80 columns. Null: none.
+ */
+export function awayFrom(water: (x: number, z: number) => boolean, from: readonly { x: number; z: number }[], off: number): { x: number; z: number } | null {
+  const open = (x: number, z: number): boolean => {
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (!water(Math.floor(x) + dx, Math.floor(z) + dz)) return false;
+    return true;
+  };
+  const o = from[0]!;
+  for (let r = off; r <= 80; r += 2)
+    for (let a = 0; a < 360; a += 5) {
+      const x = Math.floor(o.x + Math.cos((a * Math.PI) / 180) * r) + 0.5, z = Math.floor(o.z + Math.sin((a * Math.PI) / 180) * r) + 0.5;
+      if (open(x, z) && from.every((p) => Math.hypot(p.x - x, p.z - z) >= off)) return { x, z };
+    }
+  return null;
+}
 
 type Make = FoundSceneDef['make'];
 
@@ -34,6 +55,12 @@ export const duelMake = (hits: number): Make =>
     if (water(Math.floor(x), Math.floor(z))) {
       // Its bow back toward her, its home round them both.
       contentOf(st.e, sloop)?.lay(DUEL_SCENE.id, x, z, (at.heading + 180) % 360, { ...mid, r: DUEL_SCENE.home });
+    }
+    // The hulk far off, out of every reach (a hulk comes only when none is afloat).
+    const hk = contentOf(st.e, hulk);
+    if (hk && !hk.at) {
+      const off = awayFrom(water, [homeBerth(st, seed), pier, at, { x, z }], DUEL_SCENE.hulkOff);
+      if (off) hk.lay(off.x, off.z);
     }
     return { x: mid.x, z: mid.z, zoom: 2.4, on: 'boat' };
   };

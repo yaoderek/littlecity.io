@@ -13,6 +13,11 @@ import gun, { GUN } from '@/life/lights/sea/acts/gun.rules';
 import lines from './sloop.lines';
 import sloop, { beaten, placeSloop, SLOOP, taken } from './sloop.rules';
 import duelScene, { DUEL_SCENE } from './duel.scene';
+import hulk from '../hulk/hulk.rules';
+import { Stage } from '@/app/lights-ready';
+import { homeBerth } from '@/life/lights/sea/scenes';
+import { FIND_REACH } from '@/world/big/finds';
+import { LAND_REACH } from '@/empire/voyage/voyage';
 import lostScene from './duel-lost.scene';
 
 addLines(lines.byLang);
@@ -120,6 +125,25 @@ describe("the wreckers' sloop", () => {
       expect(Math.hypot(w.x - lying.x, w.z - lying.z)).toBeCloseTo(DUEL_SCENE.ahead, 5);
       expect(Math.hypot(lying.x - w.home.x, lying.z - w.home.z)).toBeLessThan(w.home.r);
       expect(contentOf(e, duel)!.hull()).toMatchObject({ hits, of: 4, crippled: false });
+    }
+  });
+
+  test('in both scenes the hulk lies afloat 30 columns or more from home\'s berth, from her and from the sloop, so none comes by her and leaving the helm at home moors her; it stays there a minute on', () => {
+    const berth = homeBerth(new Stage(7), 7);
+    for (const scene of [duelScene, lostScene]) {
+      const r = readyScene(scene.from, 7, NOW, [], scene);
+      const lying = r.boot.state.voyage as { x: number; z: number };
+      const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
+      const w = contentOf(e, sloop)!.ships[DUEL_SCENE.id]!;
+      const at = contentOf(e, hulk)!.at!;
+      expect(at).toBeTruthy();
+      for (const p of [berth, lying, w]) expect(Math.hypot(at.x - p.x, at.z - p.z)).toBeGreaterThanOrEqual(DUEL_SCENE.hulkOff);
+      // Beyond home's whole reach: where she may leave the helm (LAND_REACH + 4 of the berth) plus a find's reach.
+      expect(Math.hypot(at.x - berth.x, at.z - berth.z)).toBeGreaterThan(LAND_REACH + 4 + FIND_REACH);
+      const p0 = (r.boot.state.empire as { played: number }).played;
+      for (let i = 1; i <= 60; i++) e.tick(NOW + i * 1000, p0 + i);
+      const still = contentOf(e, hulk)!.at!;
+      expect(Math.hypot(still.x - at.x, still.z - at.z)).toBeLessThan(2);
     }
   });
 });
