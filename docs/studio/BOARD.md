@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, both with a browser (the limit).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
@@ -13,9 +13,9 @@ finished phases move to `LOG.md`.
     on the preview. 06 is split: 06a → 06b → 06c → (07 ∥ 08). 06a, 06a2 (the coin, the count, the first
     Block bought by a click; `ready=first-sale`, `ready=first-block`, seen on the preview) and 06a3 (the
     first Block 14 gold), 06a5 (no gold before the first sale) and 06a4 (dusk 45 s after the first Discovery,
-    dawn after the last spar: the first Block at 7 min, no silence over 45 s on seeds 7 and 12) merged. **A
-    chance world dead-ended at the Orchard**: **06a6 a good landing on every world** running (`wt-studio-landing`,
-    Opus, rules). **06b a chain, a wish, the Flag** running (`wt-studio-flag`, Fable, 5320). Then 05e, 06c.
+    dawn after the last spar: the first Block at 7 min, no silence over 45 s on seeds 7 and 12) and 06a6 (77 of 300 worlds
+    dead-ended at the Orchard; now a bad landing is refused and the plot is drawn only where it is told: 290
+    of 293 clean; `?empire=1&seed=N` true) merged. **06b a chain, a wish, the Flag** running (`wt-studio-flag`, Fable, 5320). Then 05e, 06c.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
     (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
     preview in `ready=gun`), 03b (the dark water wine and plum, white whitecaps, glitter), 03e (the mist
@@ -26,9 +26,9 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. Written: 05b the second pass, 06.
-- Trunk `b6da01ab` and on: nothing waiting to merge; the gate green at `b6da01ab` (287 files, 1,887
-  tests, with 180 s a test). Derek's local preview (port 5198) has `b6da01ab`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ has `a6d12bd5` (without 06a4; opened at `bed759b8`: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+- Trunk `853edbdf` and on: nothing waiting to merge; the gate green at `b6da01ab` (287 files, 1,887
+  tests, with 180 s a test), running at `853edbdf`. Derek's local preview (port 5198) has `853edbdf`; the dev site
+  https://yaoderek.github.io/littlecity-dev/ has `f7f0df67` (without 06a6; opened at `bed759b8`: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
@@ -36,7 +36,7 @@ finished phases move to `LOG.md`.
 ## Next (in order)
 
 1. Derek pinged with the first sale on the dev site (`first-sale`, `first-block`, `settlers`, a fresh
-   `?empire=new`), the silent first day told. Home 06b, 06a6 and Fighting 05b return: look, merge, the next browser order starts.
+   `?empire=new`), the silent first day told. Home 06b and Fighting 05b return: look, merge, the next browser order starts.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 05e, 06c goods at a glance, Lighthouses 05b, Fighting 03b, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5321. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
@@ -47,7 +47,7 @@ finished phases move to `LOG.md`.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
    the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at 1024
    × 700; a pencilled plot under the tray (seed 1); `ready=chains` laid closer on seeds 1 and 12; a ship's "Trade"
-   chip over the goal card; the build bar over the keys' line at 1024 × 700; scene tests want 180 s, not 60; faint slabs on the helm's horizon in `ready=beacon`; the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
+   chip over the goal card; the build bar over the keys' line at 1024 × 700; scene tests want 180 s, not 60; faint slabs on the helm's horizon in `ready=beacon`; seeds 23, 132, 238's Orchard plot; the orchards fact at the 64 seam and the ladder's lottery (`src/rules/urban`, Free build's); the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
 
 ## Waiting on Derek
 

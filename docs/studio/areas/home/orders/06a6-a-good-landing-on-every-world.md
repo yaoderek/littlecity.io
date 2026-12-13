@@ -110,3 +110,14 @@ and 238 for whoever owns the settlers' scene and the plot's further search.
 Tests: landing.sweep (2), plot.test, lights.test, pencil.test (6), beach.test, taps.test (1) pass, 31 in the
 targeted runs; `tsc --noEmit` clean; eslint on the changed files clean. Free build:
 `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1  -`.
+
+## Director's notes (after the merge)
+- Merged whole at `853edbdf`. **77 of 300 worlds dead-ended before this** (about one fresh game in four);
+  290 of the 293 a player can now be given play clean in the sweep. The wider change in `src/app/lights.ts`
+  (`goodLanding`, the seed worked out only when a new Empire is begun) is accepted.
+- Seen by me on the preview: what was refused (`landing-122.png`, the first roof on the sand; `landing-70.png`,
+  the fire on a stone hill), opened by naming the seed. The refusal itself is by test only (`lights.test.ts`).
+- Left, as cards: seeds 23, 132 and 238 (the plot's wider search beside her own houses); the orchards
+  fact's arithmetic at the 64 seam and the ladder's lottery in `src/rules/urban` (Free build's rules: the
+  Free build line must hold, so it is its own careful card); a hand standing exactly over a marked square
+  cannot be tapped there until the tree is planted.
