@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { ENTRIES } from '@/guide/entries';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { awayHours } from './shared/away';
+import { awayEarnings, awayHours, TILL_SECONDS } from './shared/away';
 import { play, played, town } from './testing';
 import { AWAY_MAX_HOURS, BOAT_EVERY } from './tuning';
 
@@ -24,7 +24,7 @@ function working(build = stalls) {
 }
 
 describe('away', () => {
-  test('back after an hour: each building has earned its rate for the hour, biggest first', () => {
+  test('back after an hour: each building has filled its till (forty loads, twenty minutes of its rate), biggest first', () => {
     const { e, t, at } = working();
     const rate = e.rate;
     const snap = JSON.parse(JSON.stringify(e.snapshot()));
@@ -37,8 +37,9 @@ describe('away', () => {
     r.tick(at.now + HOUR + 16, 0.016);
     expect(got.length).toBe(1);
     expect(got[0]!.hours).toBeCloseTo(1, 2);
-    expect(got[0]!.gold).toBeGreaterThanOrEqual(Math.floor(rate * 3600) - 2);
-    expect(got[0]!.gold).toBeLessThanOrEqual(Math.ceil(rate * 3600));
+    expect(TILL_SECONDS).toBe(1200);
+    expect(got[0]!.gold).toBeGreaterThanOrEqual(Math.floor(rate * TILL_SECONDS) - 2);
+    expect(got[0]!.gold).toBeLessThanOrEqual(Math.ceil(rate * TILL_SECONDS));
     expect(got[0]!.by.length).toBe(2);
     expect(got[0]!.by[0]!.gold).toBeGreaterThanOrEqual(got[0]!.by[1]!.gold);
     expect(r.gold).toBe(e.gold + got[0]!.gold);
@@ -74,9 +75,9 @@ describe('away', () => {
     e.on('away', (p) => (paid += p.gold));
     e.tick(at.now + 30_000, at.play); // 30 s with the play stopped: a pause
     expect(paid).toBe(0);
-    e.tick(at.now + 30_000 + 1800_000, at.play); // half an hour hidden
+    e.tick(at.now + 30_000 + 900_000, at.play); // a quarter of an hour hidden: the tills not yet full
     expect(paid).toBeGreaterThan(0);
-    expect(paid).toBeCloseTo(e.rate * 1800, -1);
+    expect(paid).toBeCloseTo(e.rate * 900, -1);
   });
 
   test('nothing else moves while away: no settlers, nothing ripens', () => {
@@ -96,5 +97,13 @@ describe('away', () => {
     r.tick(at.now + HOUR + 16, 0.016);
     expect(r.people).toBe(people);
     expect(r.ripe().length).toBe(0);
+  });
+
+  test('the till: a seller away fills its till and stops; a route sails on; each pays once', () => {
+    const stall = { key: 's', kind: 'stall' as const, at: 1, rate: 0.5, staffed: true, worker: null };
+    const route = { key: 'r', kind: 'route' as const, at: 2, rate: 0.5, staffed: true, worker: null };
+    expect(awayEarnings([stall], 600, 2).gold).toBe(300);
+    expect(awayEarnings([stall], 2 * 3600, 2).gold).toBe(0.5 * TILL_SECONDS);
+    expect(awayEarnings([stall, route], 2 * 3600, 2).gold).toBe(0.5 * TILL_SECONDS + 3600);
   });
 });

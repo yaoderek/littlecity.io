@@ -81,7 +81,7 @@ describe('the wants', () => {
     expect(e.wants.food).toBeGreaterThan(0);
     expect(e.wants.green).toBe(1);
     expect(e.wants.fun).toBe(0); // 24 people, nowhere to play
-    expect(e.lowestWant).toBe('fun');
+    expect(e.lowestWant).toBe('food'); // Home 03: read from the wishes (the stall holds nothing: every home lacks a good)
     expect(e.wants.safety).toBeNull();
     e.setRaided();
     expect(e.wants.safety).toBe(0);
@@ -90,14 +90,17 @@ describe('the wants', () => {
 
 describe('the multiplier', () => {
   test('happiness multiplies every producer: ×0.6 at 0, ×1 at 50, ×1.5 at 100', () => {
+    expect(happinessFactor(0)).toBeCloseTo(0.6);
+    expect(happinessFactor(50)).toBeCloseTo(1);
+    expect(happinessFactor(100)).toBeCloseTo(1.5);
     const e = createEmpire(1, null, 0);
     played((b) => {
-      b.house(10, 10, { w: 4, d: 2 }); // 4 people: food counts from 6, so nothing yet
+      b.house(10, 10, { w: 4, d: 2 });
       b.put('stall', 20, 14);
     }, e);
     play(e, BOAT_EVERY * 3);
-    expect(e.happiness).toBe(50);
-    expect(e.rate).toBeCloseTo(RATE.stall);
+    expect(e.happiness).toBe(30); // Home 03: a roof, nothing reaching it, no green
+    expect(e.rate).toBeCloseTo(RATE.stall * happinessFactor(30));
     const u = createEmpire(1, null, 0);
     played((b) => {
       homes24(b);
@@ -105,7 +108,7 @@ describe('the multiplier', () => {
     }, u);
     play(u, BOAT_EVERY * 15);
     const f = happinessFactor(u.happiness);
-    expect(u.happiness).toBeLessThan(50);
+    expect(u.happiness).toBeLessThan(45);
     for (const p of u.producers()) if (p.staffed) expect(p.rate).toBeCloseTo(RATE[p.kind] * f, 6);
   });
 });

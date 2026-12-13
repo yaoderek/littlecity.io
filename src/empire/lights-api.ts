@@ -290,6 +290,22 @@ export type RelightBlock = 'asleep' | 'fort' | 'guarded' | 'owed' | 'gold';
 /** A good a survivor town makes or wants (any carried good but ship goods). */
 export type Good = Exclude<ChainLink['good'], 'ship'>;
 
+/**
+ * A home's wish (Home 03): the one good it lacks. `far`: it is made, but reaches no seller near this home
+ * (`seller`, the nearest seller that could hold it, or null). `unmade`: nothing makes it yet; `build` makes it
+ * (`entry`, its almanac entry, where it has one).
+ */
+export interface Wish {
+  home: number;
+  /** The home's door. */
+  at: CellKey;
+  good: Good;
+  why: 'far' | 'unmade';
+  seller: { key: string; kind: ProducerKind; at: CellKey } | null;
+  build: ProducerKind | null;
+  entry: string | null;
+}
+
 /** A survivor town of the world (`WorldPlan.towns`, the Towns owner's), handed over with `setTowns` at boot (not saved). */
 export interface Town {
   id: string;
@@ -411,6 +427,8 @@ export interface EmpireEvents {
   away: { hours: number; gold: number; by: readonly { at: CellKey; gold: number }[] };
   /** Anything the HUD shows may have changed. */
   changed: null;
+  /** Home 03: a home's wish answered (its good now reaches it). */
+  wishAnswered: { home: number; at: CellKey; good: Good };
 }
 
 /** A chapter's goal as The town asks shows it: one line, and how far along it is. */
@@ -711,6 +729,18 @@ export interface Empire {
   tick(now: number, play: number): void;
   /** Plain data, saved with the world; `createEmpire(seed, snapshot, now)` restores it. */
   snapshot(): unknown;
+
+  // ── Home 03: what goods are for ──
+  /** At most three wishes, worst home first; at least one until every home has five goods. */
+  wishes(): readonly Wish[];
+  /** A seller's unsold loads above ten, by good, summed over the town's sellers (a trader's to buy). */
+  stock(good: Good): number;
+  /** Takes up to `n` people with no home onto a boat at the first town's pier: how many went aboard. */
+  aboard(n: number): number;
+  /** Sets down up to `n` aboard at `at`: homes within 30 steps of it count as reached from then on. How many came ashore. */
+  ashore(n: number, at: CellKey): number;
+  /** The homes no walk from the first town's pier reaches (they stay empty), each with why. */
+  unreached(): readonly { home: number; at: CellKey; why: 'no-walk' }[];
 }
 
 export { createEmpire } from './lights/empire';

@@ -198,14 +198,17 @@ export function entryAt(entry: GuideEntry, shape: ShapePlan, dressing: DressingP
  * or held; those whose blocks the player holds first, then the rest; cheapest (fewest blocks, then
  * smallest) first among each, the almanac's order among equals.
  */
-export function suggest(discovered: ReadonlySet<string>, blocks: number, specialOk: (p: SpecialPiece) => boolean, n = 3): string[] {
-  const out: { id: string; r: Recipe; i: number; fits: boolean }[] = [];
+export function suggest(discovered: ReadonlySet<string>, blocks: number, specialOk: (p: SpecialPiece) => boolean, n = 3, inTurn?: (id: string) => boolean | undefined): string[] {
+  const out: { id: string; r: Recipe; i: number; fits: boolean; due: boolean }[] = [];
   COLLECTION.forEach((e, i) => {
     if (discovered.has(e.id)) return;
     const r = recipeOf(e);
     if (!r.specials.every(specialOk)) return;
-    out.push({ id: e.id, r, i, fits: r.blocks <= blocks });
+    // Offered in turn (Home 03): a producer not yet offered is left out; one just offered comes first.
+    const turn = inTurn?.(e.id);
+    if (turn === false) return;
+    out.push({ id: e.id, r, i, fits: r.blocks <= blocks, due: turn === true });
   });
-  out.sort((a, b) => (a.fits === b.fits ? 0 : a.fits ? -1 : 1) || a.r.blocks - b.r.blocks || a.r.size - b.r.size || a.i - b.i);
+  out.sort((a, b) => (a.fits === b.fits ? 0 : a.fits ? -1 : 1) || (a.due === b.due ? 0 : a.due ? -1 : 1) || a.r.blocks - b.r.blocks || a.r.size - b.r.size || a.i - b.i);
   return out.slice(0, n).map((x) => x.id);
 }

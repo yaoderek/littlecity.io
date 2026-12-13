@@ -64,3 +64,76 @@ Any drawing of wishes, loads or tills (06). New goods or buildings (07). The act
 begun, leave it whole for a later order and say so in the Result.
 
 ## Result   (the builder fills this in, then stops)
+
+Branch `studio/home/03-what-goods-are-for` from trunk 99d574d9. Commits: 4871a3b2 (the rules), 651da00d (the
+scene), 0879763d (glossary), and this Result. Typecheck clean; eslint clean on changed files; Free build's
+digest unchanged (`78d81893…`).
+
+**What the rules now do**
+
+- **Eaten** (`home/goods.ts`). A good reaches a home from a seller that a load of it reaches (Stall, Shop, Inn,
+  Bakery; a bakery's flour counts as loaves) within 16 steps on foot, or from its staffed source within 10. A
+  home's happiness is 30 + 12 a good (to five) + 10 for a green (tree, fountain, garden, plaza) within 8. A
+  town's happiness is the mean of its lived-in homes (all its homes before anyone lives in one). The old wants
+  are still counted for `wants` and the HUD, but no longer set happiness.
+- **Wishes** (`wishes()`): at most three, worst lived-in home first; "far" names the nearest seller that takes
+  the good, "unmade" names the maker (the first the player is offered) and its almanac entry. `wishAnswered`
+  fires once per answered wish and marks the idea `wish`. `lowestWant` now reads the wishes ('food' while any,
+  'green' while a home lacks green). `suggestions()` kept, filtered by what is offered.
+- **Sold**. Away, each producer's earnings stop when its till is full (40 loads × a sale every 30 s = 1,200 s);
+  routes run the whole time. Paid once on return.
+- **Gold**. Every `RATE` ×0.35 (route, quay and port too), `CHAIN_UNIT` 0.06→0.021, the taught fisher
+  0.12→0.042, so the core set at the Flag makes 1.00 g/s.
+- **Stock**. `stock(good)`: what arrives at a seller beyond a sale every 30 s piles up (to 40 loads a seller and
+  good, kept in the save under `@home.stock`); `stock` is the sum of each seller's loads above ten.
+- **Offered in turn** (`home/offer.ts`): exactly the order's list. Anything built, bought or held stays offered
+  (old saves lose nothing); the Stall is also offered to a save that already knows `gold`.
+
+**Gold table** (measured headlessly on the order's core set; seconds of income per price when first offered)
+
+| Income | at the Flag, 14 people | 30 people | 80 people (96, a bigger set) |
+|---|---|---|---|
+| gold a second | 1.00 | 1.75 | 2.75 |
+| a Block, 55 (+10% each) | 55 s | 31 s | 20 s |
+| Stall 60 / Fountain 60 / Windmill 90 | 60 / 60 / 90 s | 34 / 34 / 51 s | 22 / 22 / 33 s |
+| Sea's mend, 150 | 2.5 min | 86 s | 55 s |
+| the kit: oil 60, glass 80, grapnel 80 | 60 / 80 / 80 s | 34 / 46 / 46 s | 22 / 29 / 29 s |
+| a bridge: free to 6 squares, 40 a square beyond | 40 s a square | 23 s | 15 s |
+| skiff 150 / cog 600 / galleon 12,000 | 2.5 / 10 / 200 min | 86 s / 5.7 / 114 min | 55 s / 3.6 / 73 min |
+| the beacon (the lighthouse's 900) | 15 min | 8.6 min | 5.5 min |
+| a Lighthouse, 450 | 7.5 min | 4.3 min | 2.7 min |
+| Cannon 250 / Flag 1,500 / Monument 2,500 | 4.2 / 25 / 42 min | 2.4 / 14 / 24 min | 1.5 / 9.1 / 15.2 min |
+
+Other readings: `ready=town` (24 people) 1.37 g/s; the core set with 8 near homes (46 people) 1.90.
+`ready=away` two hours now pays **1,643** gold (was 20,615).
+
+**Asks** (prices other areas own that fall outside 30 s – 15 min where they are first offered):
+- Sea: the galleon's 12,000 is 73 min at 80 people. The beacon's 900 is exactly 15 min at the Flag.
+- Shared: the Monument's 2,500 is 15.2 min at 80 people; the first pieces of chapter 2 come before the Flag's
+  1.00 g/s (a lone stall makes about 0.16 g/s, so its 60 pays back in about 6 min).
+- Every area: the sim's pacing bounds (`sim.test.ts`) were set on the old gold and now fail (run on this
+  branch, seed 1): beacon relit at 31.9 min (bound 24); Lighthouse 5.7 min after the beacon (bound 5);
+  `sittings` never reaches chapter 5; 8 hours away at chapter 5 pays 2,157 (bound 5,000); chapter 6 not reached.
+  I did not change those bounds or the prices behind them; the director decides whether the prices come down
+  or the bounds move.
+
+**Tests rewritten** (all pass): `budget.test.ts` (paths became plazas so homes have a green and boats come),
+`empire.test.ts` (the stall's rate at happiness 30), `chains.test.ts` (rates divided by the happiness factor),
+`chapters.test.ts` (chapter 2's tray is flag and fountain; the stall comes with `orchard`),
+`happiness.test.ts` (`lowestWant` is food; happiness 30; the shop town under 45), `away.test.ts` (an hour
+pays rate × the till; a hidden tab now 15 min; a new till test). New: `goods.test.ts` (eaten, wishes, gold,
+`ready=away` under 2,000, stock, offered in turn, `ready=goods`).
+
+**Pictures to take** (no browser this run): `?empire=new&ready=goods`.
+- `03-goods.png`: the four cottages south of the orchard (the near row) each eat two goods or more (apples,
+  loaves, honey, most fish); the four cottages north of the fire on the far edge of the light eat none, and
+  the three wishes are theirs ("far", apples).
+- `03-away.png`: `ready=away`, the return pays about 1,640.
+- `03-over-the-water.png`: not made (see below).
+
+**Not finished**
+- **People start from the first town** was not begun by turn 120 and is left whole (`aboard`, `ashore`,
+  `unreached` not added; "reached" is in the glossary for it).
+- The goods scene's far row is 12 to 19 columns from the market along the grid (more on foot), not 30: the
+  fire's light reaches about 17 columns and the row is built with the light's gate on.
+- A wish counts a maker as standing (so "far") even when nobody works it yet.

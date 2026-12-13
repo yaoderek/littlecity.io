@@ -5,23 +5,44 @@ import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
-import { type BigDayKind, type Empire, type Gathering, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS } from '../../lights-api';
+import { type BigDayKind, type Empire, type Gathering, type Good, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS, type Wish } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
 import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
 import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
 import type { Found } from './gold';
-import { happinessOf, lowestOf, wantsOf } from './happiness';
+import { wantsOf } from './happiness';
+import { col, eaten, type HomeGoods, wishesOf } from './goods';
+import { offered, type OfferFacts } from './offer';
 import { staff } from './staff';
-import { ideasOf, type Ideas } from './ideas';
+import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
-import { FIRST_DUSK } from './tuning';
+import { FIRST_DUSK, STOCK, WISHES } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean }>();
+const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03 }>();
+
+/** Home 03's session state: what reaches each home, the homes lived in, the wishes shown, loads a minute left unsold. */
+interface Home03 {
+  homes: HomeGoods[];
+  lived: Set<number>;
+  wishes: Wish[];
+  excess: Map<string, Map<Good, number>>;
+  offered(thing: string): boolean | undefined;
+}
+function home03(): Home03 {
+  return { homes: [], lived: new Set(), wishes: [], excess: new Map(), offered: () => undefined };
+}
+
+/** A seller's unsold loads by good, kept in Home's bag of the save (seller key → good → loads). */
+type Stock = Record<string, Partial<Record<Good, number>>>;
+function stockOf(ctx: Ctx): Stock {
+  const b = (ctx.s.content[HOME_BAG] as { stock?: Stock } | undefined) ?? (ctx.s.content[HOME_BAG] = { once: [] } as { stock?: Stock });
+  return (b.stock ??= {});
+}
 
 /** The sky of a game that opens at dawn (Home 02): its first dusk comes FIRST_DUSK seconds of play in. */
 export function skyFromDawn(t: number): ReturnType<typeof skyAt> {
@@ -60,6 +81,91 @@ export function installHome(ctx: Ctx): void {
   function awake(): number {
     return Math.min(s.people, ctx.homes);
   }
+  /** Home 03: what reaches each home, the homes lived in, the wishes shown, the loads waiting unsold at each seller. */
+  const goods = home03();
+  /** The columns of trees, fountains, gardens and plazas: read once a look. */
+  const greenOf = new WeakMap<object, Set<string>>();
+  function greenCols(): Set<string> {
+    let g = greenOf.get(ctx.walks);
+    if (g) return g;
+    g = new Set();
+    const w = ctx.world;
+    if (w) {
+      for (const [c, b] of w.blocks) if ((b.kind === 'tree' || b.kind === 'fountain') && !b.ruin) g.add(col(keyX(c), keyZ(c)));
+      for (const [c, f] of w.floors) if (f === 'garden' || f === 'plaza') g.add(col(keyX(c), keyZ(c)));
+    }
+    greenOf.set(ctx.walks, g);
+    return g;
+  }
+  /** The homes a town's happiness is the mean of: those lived in (all of them while none is). */
+  function counted(): HomeGoods[] {
+    const lived = goods.homes.filter((h) => goods.lived.has(h.id));
+    return lived.length > 0 ? lived : goods.homes;
+  }
+  function townHappiness(homes: readonly HomeGoods[], t: number): number {
+    const inTown = homes.filter((h) => (ctx.houseTown.get(h.id) ?? 0) === t);
+    const lived = inTown.filter((h) => goods.lived.has(h.id));
+    const use = lived.length > 0 ? lived : inTown;
+    return use.length === 0 ? START_HAPPINESS : Math.round(use.reduce((a, h) => a + h.happy, 0) / use.length);
+  }
+  function eatenNow(staffed: ReadonlySet<string>, kindOf: ReadonlyMap<string, ProducerKind>): HomeGoods[] {
+    // A seller holds what a load of reaches it (a bakery's flour is loaves); the excess waits unsold (kept for traders).
+    const stocked = new Map<string, Set<Good>>();
+    const held = new Set<string>();
+    for (const l of ctx.links) {
+      const k = kindOf.get(l.to);
+      if (!k || !SELLERS.has(k) || l.share <= 0 || l.good === 'ship') continue;
+      let set = stocked.get(l.to);
+      if (!set) stocked.set(l.to, (set = new Set()));
+      set.add(k === 'bakery' && l.good === 'flour' ? 'loaves' : l.good);
+      held.add(`${l.from}|${l.to}|${l.good}`);
+    }
+    // What arrives beyond a load every CARRY.sellEvery waits unsold, by good (loads a minute).
+    goods.excess = new Map();
+    const sells = 60 / CARRY.sellEvery;
+    const work = ctx.allLinks.filter((l) => held.has(`${l.from}|${l.to}|${l.good}`));
+    const arriving = new Map<string, number>();
+    for (const l of work) arriving.set(l.to, (arriving.get(l.to) ?? 0) + l.carried);
+    for (const l of work) {
+      const a = arriving.get(l.to)!;
+      if (a <= sells) continue;
+      const g: Good = kindOf.get(l.to) === 'bakery' && l.good === 'flour' ? 'loaves' : (l.good as Good);
+      let m = goods.excess.get(l.to);
+      if (!m) goods.excess.set(l.to, (m = new Map()));
+      m.set(g, (m.get(g) ?? 0) + l.carried * (1 - sells / a));
+    }
+    goods.homes = eaten({ homes: ctx.homeList, found: ctx.found, staffed, stocked, walks: ctx.walks, green: greenCols() });
+    goods.lived = new Set();
+    let left = awake();
+    for (const h of ctx.homeList) {
+      if (left <= 0) break;
+      goods.lived.add(h.id);
+      left -= Math.min(left, h.cap);
+    }
+    // Apples eaten at home teach the orchard; a wish whose good now reaches its home is answered (once).
+    if (goods.homes.some((h) => h.goods.has('apples'))) ideas.mark('orchard');
+    const byId = new Map(goods.homes.map((h) => [h.id, h]));
+    for (const w of goods.wishes)
+      if (byId.get(w.home)?.goods.has(w.good)) {
+        ideas.mark('wish');
+        emit('wishAnswered', { home: w.home, at: w.at, good: w.good });
+      }
+    goods.wishes = wishesOf(counted(), ctx.found, (k) => offeredNow(k) !== false, WISHES);
+    return goods.homes;
+  }
+  /** What offering in turn reads of the town now. */
+  function offerFacts(): OfferFacts {
+    const built = new Set<string>([...ctx.found.map((p) => p.kind), ...s.discovered]);
+    for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
+    if (ctx.flags > 0) built.add('flag');
+    let best = 0;
+    for (const h of goods.homes) best = Math.max(best, h.goods.size);
+    return { knows: (i) => ideas.knows(i), people: awake(), bestGoods: best, built, flags: ctx.flags };
+  }
+  function offeredNow(thing: string): boolean | undefined {
+    return offered(thing, offerFacts());
+  }
+  goods.offered = offeredNow;
   function restaff(): void {
     // Hands wanted: each worker takes the shut producer nearest their door by walk (Round A, proposal 3).
     // The taught trades (woodcutter, fisher, gatherer) are hands added: they never take a worker from a building.
@@ -124,8 +230,8 @@ export function installHome(ctx: Ctx): void {
         ctx.links.push({ from: FISHER_KEY, to: best.key, fromAt: fisher.home, toAt: best.at, good: 'fish', steps: bd, share: 1, rate: TAUGHT.fisherRate });
       }
     }
-    // The wants of each town, now that what reaches where is known; then each town's happiness multiplies its
-    // producers. The empire's happiness is the average over its people (design 7.3).
+    // Goods eaten (Home 03): what reaches each home's door, by walk, and so each home's happiness.
+    const homesNow = eatenNow(staffed, kindOf);
     const today = Math.floor(s.played / TOWN_DAY);
     const happyIn = new Array<number>(n).fill(START_HAPPINESS);
     const wantsIn: Record<Want, number | null>[] = [];
@@ -139,7 +245,7 @@ export function installHome(ctx: Ctx): void {
       const w = wantsOf(ctx.countsIn[t] ?? ctx.counts, peopleIn[t]!, s.big.supperFeeds === today ? kinds * 2 : kinds, s.raided);
       if (s.big.showDay === today && w.fun !== null) w.fun = 1;
       wantsIn.push(w);
-      happyIn[t] = Math.min(100, happinessOf(w, START_HAPPINESS) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
+      happyIn[t] = Math.min(100, townHappiness(homesNow, t) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
     }
     const all = peopleIn.reduce((a, b) => a + b, 0);
     ctx.happiness = all > 0 ? Math.round(peopleIn.reduce((a, p, t) => a + p * happyIn[t]!, 0) / all) : happyIn[0]!;
@@ -262,6 +368,15 @@ export function installHome(ctx: Ctx): void {
   }
   function ripen(dt: number): boolean {
     let changed = false;
+    // Kept for traders (Home 03): what waits unsold at a seller piles up, to STOCK.max loads of each good.
+    if (goods.excess.size > 0) {
+      const st = stockOf(ctx);
+      for (const [k, m] of goods.excess)
+        for (const [g, v] of m) {
+          const r = (st[k] ??= {});
+          r[g] = Math.min(STOCK.max, (r[g] ?? 0) + (v * dt) / 60);
+        }
+    }
     for (const p of ctx.list) {
       if (!p.staffed || !GROWERS.has(p.kind)) continue;
       if (s.ripe.includes(p.key)) {
@@ -570,7 +685,7 @@ export function installHome(ctx: Ctx): void {
       if (kind === 'orchard') ideas.mark('orchard');
     },
   });
-  homeOf.set(ctx, { ideas, lending, firstStall });
+  homeOf.set(ctx, { ideas, lending, firstStall, goods });
   Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar: () => feedSpar(), discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
 }
 
@@ -623,9 +738,19 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get wants() {
       return ctx.wants;
     },
-    get lowestWant() {
-      return lowestOf(ctx.wants);
+    // Home 03: the old callers' want, read from the same source as the wishes (a good lacking, else the green).
+    get lowestWant(): Want | null {
+      if (home.goods.wishes.length > 0) return 'food';
+      return home.goods.homes.some((h) => !h.green) ? 'green' : null;
     },
+    wishes: () => home.goods.wishes,
+    stock(good) {
+      let n = 0;
+      for (const [k, r] of Object.entries(stockOf(ctx))) if (ctx.byKey.has(k)) n += Math.max(0, Math.floor(r[good] ?? 0) - STOCK.keep);
+      return n;
+    },
+    // Offered in turn (Home 03): a special piece is on the tray once offered (or held); buying is as before.
+    specials: () => ledger.specials!().filter((x) => x.held > 0 || home.goods.offered(x.piece) !== false),
     get boatDue() {
       return ctx.boatDue();
     },
@@ -645,7 +770,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     suggestions() {
       const ok = (p: SpecialPiece) => SPECIAL[p].chapter <= s.chapter || ctx.held(p) > 0;
-      return suggest(new Set(s.discovered), ctx.blocksLeft(), ok).map((entry) => ({ entry }));
+      return suggest(new Set(s.discovered), ctx.blocksLeft(), ok, 3, (id) => home.goods.offered(id)).map((entry) => ({ entry }));
     },
     gather: ctx.gather,
     carried: ctx.carried,
