@@ -46,7 +46,7 @@ The first evening, landfall to the flag, played by someone who has never seen th
 with no dead minute and no moment of "what now?". Then the same test for the town at work (chapter 5): the
 player can see where goods come from and go, and what one more building would change. To settle in the core:
 
-- The guide proven end to end by the robot player, and its quiet stretches at dusk and the first night filled.
+- The guide followed end to end by the builder in a browser, and its quiet stretches at dusk and the first night filled.
 - The opening as Derek described it (a storm, the wreck), and ideas taught one at a time: blocks, then gold.
 - First-person felling and fishing removed. Jobs by hand are played in the town's view or not at all.
 - More productive buildings, each making a good that is carried, traded or enjoyed (orchard and apples).

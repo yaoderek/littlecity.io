@@ -1,6 +1,6 @@
 # Platform
 
-The engine, speed, saves, the shell, the robot player, the tools. A shared crew led by the director. This
+The engine, speed, saves, the shell, the tools. A shared crew led by the director. This
 top section is what every Platform agent reads.
 
 ## Direction
@@ -24,11 +24,12 @@ top section is what every Platform agent reads.
 
 ## Ground work (Phase 0)
 
-1. The robot player. 2. The freeze. 3. The rules split by area. 4. The shell and the words untangled, the
+1. (The robot player: dropped, Derek is the playtester.) 2. The freeze. 3. The rules split by area. 4. The shell and the words untangled, the
 slot rules written. 5. Agent files and context windows (the director).
 
 ---
 
 ## Log
 
-- 2026-12-13: orders 01–03 started.
+- 2026-12-13: orders 01–03 started. 01 (the robot player) stopped within minutes at Derek's word: "that
+  could just be me… build first, and I'll test and refine". Nothing of it was written.

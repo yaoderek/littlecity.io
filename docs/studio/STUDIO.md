@@ -127,7 +127,7 @@ What those add up to, in practice:
 | Prepared scenes | `/?empire=scenes` lists them; `/?empire=new&ready=<scene>&seed=7`, plus `&at=day\|dusk\|night\|dawn`, `&season=`, `&weather=` |
 | Public dev site | https://yaoderek.github.io/littlecity-dev/ : `tools/publish-dev.sh` republishes the trunk. Opens Empire from a saved game; `?restart=1` starts fresh; `?free=1` is Free build. No analytics, not indexed, its own storage |
 | Local built preview | `tools/refresh-preview.sh` builds the trunk into `../wt-lights-preview`; serve with `npx vite preview --port 5198 --strictPort --host 127.0.0.1` from there. Never point Derek at a dev server |
-| My browser scripts | `.context/join-a/*.mjs` in the trunk worktree (untracked): sailing, the helm, the trader, the guide's opening. Starting points for the robot player |
+| My browser scripts | `.context/join-a/*.mjs` in the trunk worktree (untracked): sailing, the helm, the trader, the guide's opening |
 | The interrupted raid fix | branch `lights/3-defence-b`, one WIP commit, 312 lines, unfinished and unchecked |
 
 The engine in one line: pure rules turn a `World` into a `ShapePlan` and a `DressingPlan`; rules, parts and
@@ -195,8 +195,8 @@ it. The model player in `sim.ts` knows every recipe, so its timings flatter the 
 ### Roles
 
 **You, the director.** You talk to Derek. You hold the campaign (section 9), the board, and the contracts
-between areas. You start every agent, look at every returned picture, merge to the trunk, run the checks and
-the robot player, publish the dev site, and ping Derek. You do not hold an area's detail: read the top of an
+between areas. You start every agent, look at every returned picture, merge to the trunk, run the checks,
+publish the dev site, and ping Derek. You do not hold an area's detail: read the top of an
 area's brief and its orders' results, not its code. You fix a small thing on the trunk yourself when that is
 quicker than a brief.
 
@@ -217,7 +217,7 @@ because a core's parts depend on each other. Rules before life, life before scre
 
 **Two shared crews, with you as their lead:**
 
-- **Platform**: the engine, speed, saves, the shell, the robot player, the tools.
+- **Platform**: the engine, speed, saves, the shell, the tools.
 - **Look and sound**: the mist, weather, the map, the shared screen pieces (one paper card, one pill, one
   bubble), sound. An area builds its own menus from those shared pieces; it does not invent new ones.
 
@@ -243,11 +243,13 @@ The finale (the Great Lighthouse) is yours to brief when the time comes; it is s
 2. **Survey** (one lead run).
 3. **Core** (a handful of builder runs). The core includes the slots, and **two real pieces of content built
    through each slot by the core builders themselves**, which proves the slot before anyone else uses it.
-4. **The core gate.** You have seen it working in the built game; the robot player passes through it; Derek
-   has played a prepared link and not sent it back. **No card is cut before this.** While waiting for him,
-   start another area's survey or core; do not idle and do not cut cards on an unplayed core.
+4. **The core gate.** You have seen it working in the built game and Derek has a prepared link. Derek is
+   the playtester (2026-12-13: "build first, and I'll test and refine"; he does not want to be the
+   bottleneck). The gate is a ping: once you have seen the core working yourself, cards may be cut, and his
+   notes become fix orders at the front of that area's queue. If he sends a core back, stop cutting cards
+   on it until it is fixed.
 5. **Content.** A Cut run writes cards; card builders build them, several at a time; a Review run every five
-   or six cards. You merge in small batches and run the robot player after each batch.
+   or six cards. You merge in small batches and open the changed scenes yourself after each batch.
 6. **Derek plays the area with its content.** His notes become orders in that area's queue. They do not go
    to an agent that is mid-build.
 
@@ -330,10 +332,10 @@ Whatever the window, assume anything older than about 80 turns survives only as 
 - A builder's order is not done without a picture from the **built** game at 1440 × 900 showing the thing,
   through its prepared scene. You look at the picture before merging. If it is ugly or wrong, it goes back.
 - After every merge to the trunk: typecheck, lint on what changed, the targeted tests, the digest line,
-  `npm run perf:edit`, then the robot player.
+  `npm run perf:edit`, then open the changed scene once in the built game.
 - Before every ping to Derek: open the link yourself, once, in the build he will use.
 - Derek chose on 2026-12-09 that no agent plays the game through before he does, because he reviews faster.
-  The robot player is a script, not an agent, so it does not break that. One "try to break it" agent run per
+  On 2026-12-13 he also dropped the robot player ("that could just be me"). One "try to break it" agent run per
   core gate is worth its cost (every bug he found in the first build was a case nobody tried: far zoom, fly
   mode, reloads mid-action). Not per card.
 
@@ -343,10 +345,8 @@ Whatever the window, assume anything older than about 80 turns survives only as 
 
 No features. Five orders, yours to write; the first three can run side by side.
 
-1. **The robot player** (Platform). A Playwright script that drives the built game from a fresh start,
-   doing only what the guide tells it, with a picture at each step and a saved game at each chapter's start.
-   It reports where it got stuck and how long each stretch took. It becomes the check after every merge and
-   the measure of the campaign's length, and its saved games become prepared links that are real towns.
+1. ~~The robot player.~~ Dropped by Derek on 2026-12-13: he is the playtester. Do not build one. The
+   campaign's length is measured by his play and by the model player in `sim.ts`.
 2. **The freeze** (Platform, debugging): find the cause of the 1.6–1.8 s frame.
 3. **Split the rules by area** (Platform, Opus). `src/empire/lights/empire.ts` becomes a thin assembler
    behind the same `lights-api.ts`; each area's rules and tuning live in their own files. Behaviour must not
@@ -356,8 +356,7 @@ No features. Five orders, yours to write; the first three can run side by side.
    shared language file. Then write the slot rules into `HOW-TO-WORK.md`.
 5. **Agent files and the context windows** (you): section 7, "Context by role".
 
-Ground is done when the robot player runs on the trunk and says exactly how far it gets, the freeze has a
-cause, a trial card (any small thing) has been added without touching a shared file, and the checks pass.
+Ground is done when the freeze has a cause, a trial card (any small thing) has been added without touching a shared file, and the checks pass.
 
 ---
 
@@ -396,7 +395,7 @@ ten to twelve hours of play over five or more days; first-person felling and fis
 core, and whether fishing returns in the town's view is the Home lead's call; fleet command is given from
 the view above, and the player may also take one ship's helm.
 
-Shares, to change as the robot player and Derek measure them:
+Shares, to change as Derek plays them:
 
 | Stretch | Share of play | Carried mostly by |
 |---|---|---|
@@ -407,7 +406,7 @@ Shares, to change as the robot player and Derek measure them:
 | The Great Lighthouse | 1 hour of play across a day or more | all |
 
 An area's share sets how many cards it gets. Judge a stretch by whether there is something new to do or
-find every few minutes of it, measured by the robot player and then by Derek.
+find every few minutes of it, measured by Derek playing.
 
 Levers for length that are not timers: more lighthouses, each won differently; distance with things to meet
 on the way; more kinds of find; more productive buildings and goods; towns with wants; nations that fall in
@@ -419,7 +418,7 @@ several steps; the world past the Great Lighthouse.
 
 | Phase | What | Gate |
 |---|---|---|
-| 0 Ground | section 8 | the robot player runs; a trial card touches no shared file |
+| 0 Ground | section 8 (runs beside Phase 1; it does not hold the surveys back) | a trial card touches no shared file |
 | 1 Two cores | **Sea** and **Home** surveys, then cores. The trunk's chapters 1–3 and 5 become solid as part of this | Derek plays each core |
 | 2 Fill and open | Sea and Home content; **Fighting** core (the raid redo is its first order) and **Neighbours** core (the trader is its model) | Derek plays landfall to the first nation's doorstep in his own time |
 | 3 The nations | Red Sails joined to the real fort and finished; the Iron Fleet and the Grey Court built as two more entries in the nation slot; Fighting and Neighbours content | Derek beats the Red Sails |

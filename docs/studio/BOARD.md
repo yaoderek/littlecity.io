@@ -6,9 +6,11 @@ finished phases move to `LOG.md`.
 ## Now
 
 - **Phase 0, Ground. Started 2026-12-13.** Orders in `areas/platform/orders/`:
-  - 01 robot player: running (`studio/platform/01-robot-player`, worktree `wt-studio-robot`, browser).
+  - 01 robot player: dropped by Derek (he is the playtester). Order kept for the record only.
   - 02 the freeze: running (`studio/platform/02-freeze`, worktree `wt-studio-freeze`, browser).
   - 03 rules split: running (`studio/platform/03-rules-split`, worktree `wt-studio-split`, no browser).
+- **Phase 1 opened beside it.** Sea survey running (`studio/sea/01-survey`, worktree `wt-studio-sea`,
+  browser, Fable). Home survey starts when the freeze agent frees its browser.
 - Nothing waiting to merge. Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466`.
 
 ## Next (in order)
@@ -16,7 +18,7 @@ finished phases move to `LOG.md`.
 1. Look at each ground result, merge (03 first, it is the widest), run the checks.
 2. Ground order 04 (shell and words untangled, slot rules written) after 03 merges.
 3. Ground order 05: agent files and context windows.
-4. Sea survey, then Home survey. Home's core now includes: the storm opening, blocks taught before gold,
+4. Home survey when a browser is free; then each area's core orders as its survey returns. Home's core includes: the storm opening, blocks taught before gold,
    first-person felling and fishing removed, more productive buildings.
 5. Write the lighthouse slot (the director's): a place, a price, a guard, a trick. About ten before the Great one.
 
@@ -43,10 +45,13 @@ that is the cost he meant.
 
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
-| 0 Ground | 0 | 2 | 0 | 1 | 01 robot, 03 split (core); 02 freeze (fix). All Opus |
+| 0 Ground | 0 | 1 | 0 | 1 | 03 split (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
+| 1 Two cores | 1 | 0 | 0 | 0 | Sea survey (Fable) |
 
 ## Decisions (newest first)
 
+- 2026-12-13, Derek: no robot player, "that could just be me"; "build first, and I'll test and refine". He
+  is the playtester and does not want to be the bottleneck: gates are pings, surveys and cores start now.
 - 2026-12-13, Derek: the campaign, start to end (`STUDIO.md` section 9): the wreck in a storm; blocks then
   gold; combinations and goods; out to sea; friendly towns that can join for a price; raids; a chain of
   guarded lighthouses, each won differently; shipyard and simple fleet command; the Great Lighthouse as the
