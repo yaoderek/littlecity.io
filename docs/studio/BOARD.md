@@ -13,8 +13,13 @@ finished phases move to `LOG.md`.
     Free build's sound too (digest unchanged): needs Derek's yes before any deploy, with the walkers fix.
     `tools/freeze-check.mjs` re-measures it.
   - 03 rules split: running (`studio/platform/03-rules-split`, worktree `wt-studio-split`, no browser).
-- **Phase 1 opened beside it.** Sea survey running (`studio/sea/01-survey`, worktree `wt-studio-sea`,
-  browser, Fable). Home survey running (`studio/home/01-survey`, worktree `wt-studio-home`, browser, Fable).
+- **Phase 1, two cores.**
+  - Sea survey: **merged** (`9b8ad7fe`). Core decided (`areas/sea.md`): lit water and the lamp, fitting
+    out, shipwreck as a voyage home, one way to act, the shipyard of four pieces. Orders 02–08 written.
+    Queue: 02 lamp-rules (after platform 03) → 03 the-sea-seen ∥ 06 shipyard → 04 → 05 → 07 ∥ 08 (after
+    platform 04). Pictures: `wt-studio-sea/.context/survey/`. Add to 03 when starting it: the dark sea at
+    the lamp's end stays warm (dusk rose and gold), never grey.
+  - Home survey: running (`studio/home/01-survey`, worktree `wt-studio-home`, browser, Fable).
 - Nothing waiting to merge. Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466`.
 
 ## Next (in order)
@@ -24,7 +29,11 @@ finished phases move to `LOG.md`.
 3. Ground order 05: agent files and context windows.
 4. Home survey when a browser is free; then each area's core orders as its survey returns. Home's core includes: the storm opening, blocks taught before gold,
    first-person felling and fishing removed, more productive buildings.
-5. Write the lighthouse slot (the director's): a place, a price, a guard, a trick. About ten before the Great one.
+5. The lighthouse slot (the director's), written once Sea 02 lands `nextLighthouse()`: a place, a price
+   (900 gold, growing by half, today), a guard, a trick. About ten before the Great one. Sea's measure: each
+   within 70 columns of the last one lit for the first boat, 105 for a ketch or cog.
+6. Fighting's first sea order straight after Sea 04: `src/life/lights/sea/acts/gun.act.ts`, the `foe` mark,
+   `guns` on a ship. Waiting on it: the bandit sloop, the sea serpent.
 
 ## Waiting on Derek
 
