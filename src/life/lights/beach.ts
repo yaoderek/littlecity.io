@@ -79,7 +79,7 @@ const STREWN: readonly Debris[] = [
 export const TIDE = 6;
 /** The hull's half length and half beam (world units; src/parts/lights/landfall.ts WRECK_SCALE). */
 export const HULL_HALF = 1.6;
-const HULL_BEAM = 0.62;
+export const HULL_BEAM = 0.62;
 /** The wreck's ends lie this near the fire at most: inside its light with a margin. */
 const LIT = 7.8;
 /** How far the wreck lies over (radians). */
@@ -220,7 +220,7 @@ function score(
  */
 export function wreckSpot(
   g: Ground,
-  landing: { fire: P2; cove: P2; wreck?: { x: number; z: number; yaw: number } | null },
+  landing: { fire: P2; cove: P2; wreck?: Laid | null },
   blocked: (x: number, z: number) => boolean = () => false,
 ): { x: number; z: number; yaw: number } | null {
   if (landing.wreck) return { x: landing.wreck.x, z: landing.wreck.z, yaw: landing.wreck.yaw };
@@ -255,13 +255,21 @@ export function wreckSpot(
   return best;
 }
 
+/** A wreck the world laid (Home 04), and on landing 3 where its six crates lie on the strand (Platform 06). */
+export interface Laid {
+  x: number;
+  z: number;
+  yaw: number;
+  tide?: readonly P2[];
+}
+
 /** The beach's layout for a landing (pure): the wreck on the sand near the fire, its things strewn up to the fire. */
 export function layBeach(
   g: Ground,
   landing: {
     fire: P2;
     cove: P2;
-    wreck?: { x: number; z: number; yaw: number } | null;
+    wreck?: Laid | null;
   },
   seed: number,
   blocked: (x: number, z: number) => boolean = () => false,
@@ -333,8 +341,11 @@ export function layBeach(
   }
   /** Firm land under it and a little round it (never on the shore's last edge, where the water is drawn). */
   const firm = (x: number, z: number): boolean => land(x, z) && land(x + 0.3, z) && land(x - 0.3, z) && land(x, z + 0.3) && land(x, z - 0.3);
+  // (Platform 06.) On landing 3 the wreck's things stay on the strand's level: the town's ground above it is left clear.
+  const strandOnly = (landing.wreck?.tide?.length ?? 0) >= TIDE;
   const free = (p: P2, taken: P2[], gap: number): boolean =>
     firm(p.x, p.z) &&
+    (!strandOnly || heightAt(g, p.x, p.z) === 1) &&
     !blocked(Math.floor(p.x), Math.floor(p.z)) &&
     Math.hypot(p.x - fx, p.z - fz) > 1.0 &&
     taken.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > gap) &&
@@ -362,10 +373,28 @@ export function layBeach(
         if (free(p, taken, 0.42)) return p;
       }
     }
+    // (Platform 06.) Landing 3: on the strand nearest the hull.
+    if (strandOnly) {
+      for (let r = 1.2; r < 6; r += 0.3) {
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * Math.PI * 2;
+          const p = at(spot.x + Math.cos(a) * r, spot.z + Math.sin(a) * r);
+          if (free(p, taken, 0.42)) return p;
+        }
+      }
+    }
     return at(from.x, from.z);
   };
   const pile: Beach["pile"] = [];
-  if (landing.wreck) {
+  const laid = landing.wreck?.tide;
+  if (laid && laid.length >= TIDE) {
+    // (Platform 06.) Landing 3: the world laid the six crates on the strand (src/world/big/empire-world.ts).
+    for (let i = 0; i < TIDE; i++) {
+      const p = at(laid[i]!.x, laid[i]!.z);
+      taken.push(p);
+      pile.push({ at: p, yaw: rand(seed, "tide-yaw", i) * Math.PI, load: "crate" });
+    }
+  } else if (landing.wreck) {
     // (Home 04.) A landing shaped since Home 04: six crates, the Blocks, along the tide line: on the
     // strand's sand nearest the water, round the hull, inside the fire's light.
     const tide: { p: Pt; s: number }[] = [];

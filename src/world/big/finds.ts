@@ -55,6 +55,8 @@ export const SEAWAY_CLEAR = 3;
 export const SKIFF_BAND = 0.3;
 /** The beacon lies a little inside it, so she is not turning back as she reaches it. */
 const BEACON_BAND = 0.26;
+/** (Platform 06.) Open sea enough for a way to start in: a pool smaller than this is shut in. */
+const OPEN_SEA = 2000;
 
 export interface FindsInput {
   seed: number;
@@ -81,6 +83,12 @@ export interface FindsInput {
   /** The pieces of the world: ruins are added. */
   blocks: Map<CellKey, Block>;
   nextSeq: number;
+  /**
+   * (Platform 06.) Asked only when the world could be made no other way: the beacon and the wrecks fall
+   * back to the best places there are rather than throw. A world that is made without it never sees it, so
+   * no beacon or wreck that stands today moves.
+   */
+  lenient?: boolean;
 }
 
 export interface FindsOut {
@@ -309,19 +317,47 @@ export function placeFinds(o: FindsInput): FindsOut {
     return out;
   };
   // Every column the seaway may reach from the start.
-  const reach = new Uint8Array(size * size);
-  {
-    const q = [start];
-    reach[start] = 1;
+  let reach = new Uint8Array(size * size);
+  const fill = (into: Uint8Array, from: number): number => {
+    const q = [from];
+    into[from] = 1;
     for (let h = 0; h < q.length; h++) {
       const c = q[h]!;
       const x = c % size;
       for (const m of [x > 0 ? c - 1 : -1, x < size - 1 ? c + 1 : -1, c - size, c + size]) {
-        if (m < 0 || m >= size * size || reach[m] || !sea(m)) continue;
-        reach[m] = 1;
+        if (m < 0 || m >= size * size || into[m] || !sea(m)) continue;
+        into[m] = 1;
         q.push(m);
       }
     }
+    return q.length;
+  };
+  const reached = fill(reach, start);
+  // (Platform 06.) The open water nearest the cove may be a pool shut in by land: then the way starts at
+  // the nearest open sea that is not (through the cove's water), or the widest there is.
+  if (o.lenient && reached < OPEN_SEA) {
+    const tried = new Uint8Array(size * size);
+    const seen = new Uint8Array(size * size);
+    const q = [coveC];
+    seen[coveC] = 1;
+    let best = { at: start, n: reached, reach };
+    for (let h = 0; h < q.length && best.n < OPEN_SEA; h++) {
+      const c = q[h]!;
+      if (sea(c) && !tried[c]) {
+        const into = new Uint8Array(size * size);
+        const n = fill(into, c);
+        for (let i = 0; i < into.length; i++) if (into[i]) tried[i] = 1;
+        if (n > best.n) best = { at: c, n, reach: into };
+      }
+      const x = c % size;
+      for (const m of [x > 0 ? c - 1 : -1, x < size - 1 ? c + 1 : -1, c - size, c + size]) {
+        if (m < 0 || m >= size * size || seen[m] || height[m]! > 0) continue;
+        seen[m] = 1;
+        q.push(m);
+      }
+    }
+    start = best.at;
+    reach = best.reach;
   }
   let nextId = -1;
   const dryStand = (x: number, z: number): boolean => {
@@ -348,6 +384,39 @@ export function placeFinds(o: FindsInput): FindsOut {
     const score = wet / all + rand(seed, 'beacon', c) * 0.04;
     if (!beacon || score > beacon.score) beacon = { x, z, score };
   }
+  }
+  // (Platform 06.) No headland as the beacon asks for: the best there is, asking a little less each time:
+  // any wild landmass's ground anywhere on the way; then any other landmass's, a town's island too; then a
+  // single column of sea to lie off.
+  if (!beacon && o.lenient) {
+    const tiers: [readonly typeof o.lands[number][], number][] = [
+      [byGap, 3],
+      [o.lands.filter((l) => l.id !== o.home).slice().sort((a, b) => (gapTo.get(a.id) ?? 999) - (gapTo.get(b.id) ?? 999) || a.id - b.id), 3],
+      [o.lands.filter((l) => l.id !== o.home).slice().sort((a, b) => (gapTo.get(a.id) ?? 999) - (gapTo.get(b.id) ?? 999) || a.id - b.id), 1],
+    ];
+    for (const [lands, need] of tiers) {
+      for (const cand of lands) {
+        if (beacon) break;
+        nextId = cand.id;
+        for (let c = 0; c < size * size; c++) {
+          if (owner[c] !== nextId || height[c] === 0) continue;
+          const { x, z } = xz(c);
+          if (!dryStand(x, z)) continue;
+          const ways = lieOff(x, z).filter((m) => reach[m]);
+          if (ways.length < need) continue;
+          let wet = 0, all = 0;
+          for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
+            if (Math.hypot(dx, dz) > 4.2) continue;
+            all++;
+            if (height[x + dx + (z + dz) * size] === 0) wet++;
+          }
+          // Unseen from the start counts for most; then the headland.
+          const score = (unseenAtStart(x, z) ? 1 : 0) + (o.share(x, z) <= BEACON_BAND ? 0.5 : 0) + wet / all + rand(seed, 'beacon', c) * 0.04;
+          if (!beacon || score > beacon.score) beacon = { x, z, score };
+        }
+      }
+      if (beacon) break;
+    }
   }
   if (!beacon) throw new Error('finds: no headland for the beacon');
   const B = beacon;
@@ -401,6 +470,34 @@ export function placeFinds(o: FindsInput): FindsOut {
           }
           wrecks++;
           finds.push({ id: `wreck-${wrecks}`, kind: 'wreck', x: w.x, z: w.z, landmass: nearestLand(w.x, w.z), reef });
+          taken.push(w);
+          made = true;
+          break;
+        }
+      }
+    }
+  }
+  // (Platform 06.) No room as the wrecks ask for: the best there is, nearer the way and the land, seen
+  // or not, anywhere along it (a wreck that lies apart from the others first).
+  for (let k = 0; o.lenient && wrecks < 2 && k < 2; k++) {
+    let made = false;
+    for (let t = 0; t < 200 && !made; t++) {
+      const f = 0.08 + ((t * 0.37 + k * 0.5) % 0.88);
+      const { p, dir } = along(f);
+      for (const side of [1, -1]) {
+        if (made) break;
+        const nx = -dir.z * side, nz = dir.x * side;
+        for (const off of [5, 6, 7, 8, 9, 4, 10, 3]) {
+          const rc = { x: Math.round(p.x + nx * off), z: Math.round(p.z + nz * off) };
+          if (edge(rc.x, rc.z) < 2) continue;
+          const rcC = rc.x + rc.z * size;
+          if (height[rcC] !== 0 || dl[rcC]! < 2 || !farFromTaken(rc, t < 100 ? 8 : 4)) continue;
+          const w = { x: Math.round(rc.x - nx * 1.6), z: Math.round(rc.z - nz * 1.6) };
+          if (height[w.x + w.z * size] !== 0 || (w.x === rc.x && w.z === rc.z)) continue;
+          height[rcC] = 1;
+          material[rcC] = MAT.rock;
+          wrecks++;
+          finds.push({ id: `wreck-${wrecks}`, kind: 'wreck', x: w.x, z: w.z, landmass: nearestLand(w.x, w.z), reef: [rc] });
           taken.push(w);
           made = true;
           break;

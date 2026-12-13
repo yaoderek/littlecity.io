@@ -32,7 +32,7 @@ import { resolveDressing, resolveShape } from '@/resolve/index';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { TownBuilder } from '@/scenario/builder';
 import { TIME } from '@/style/time';
-import { EMPIRE_SIZE, generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
+import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/world/big/empire-world';
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
@@ -46,7 +46,7 @@ import { isFoundScene, type FoundScene, type SceneHandle, type SceneKit } from '
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId | BattleSceneId;
+export type SceneId = 'fresh' | 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId | BattleSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -57,7 +57,11 @@ export interface Scene {
   stub?: string;
 }
 
-/** Every scene, in the order the list shows them. A new owner adds a scene here (and its maker below). */
+/**
+ * Every scene, in the order the list shows them. A new owner adds a scene here (and its maker below).
+ * (Platform 06: and 'fresh', not in the list, is the base a scene file starts from to open on the landing
+ * exactly as a new Empire gets it, nothing built: the opening plays as it does for a new player.)
+ */
 export const SCENES: readonly Scene[] = [
   { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, a hand on each: keep the fire in.' },
   { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, a shut shop with Hands wanted, a settlers’ sail coming, a tree and a fish from teaching.' },
@@ -120,8 +124,9 @@ const rect = (x0: number, z0: number, x1: number, z1: number): [number, number][
  * Houses keep a column apart so each stays its own house.
  */
 const TOWN: readonly Piece[] = [
-  // Chapter 1: the first roof, across the street from the fire.
-  { id: 'h1', kind: 'house', cols: rect(68, 96, 69, 97), floors: 1, color: 2, phase: 'first', key: true },
+  // Chapter 1: the first roof, by the fire. (Platform 06: it stood across the street at 68,96, where landing 3's strand
+  // lies; it stands on the fire's far side, clear of a scene's own second house.)
+  { id: 'h1', kind: 'house', cols: rect(78, 91, 79, 92), floors: 1, color: 2, phase: 'first', key: true },
   // Streets and the lane.
   { id: 'street', kind: 'path', cols: rect(65, 95, 88, 95), phase: 'town' },
   { id: 'street-b', kind: 'path', cols: rect(73, 96, 73, 102), phase: 'town' },
@@ -136,7 +141,8 @@ const TOWN: readonly Piece[] = [
   { id: 'shop-2', kind: 'house', cols: rect(78, 97, 78, 98), floors: 2, color: 1, phase: 'town', key: true },
   // Cottages.
   { id: 'h2', kind: 'house', cols: rect(65, 96, 66, 97), floors: 2, color: 6, phase: 'town', key: true },
-  { id: 'h3', kind: 'house', cols: rect(71, 96, 72, 97), floors: 1, color: 4, phase: 'town', key: true },
+  // (Platform 06: by the fire's other side, as near it as it was, so the town goes up in the same order.)
+  { id: 'h3', kind: 'house', cols: [[75, 92], [76, 92], [75, 91], [76, 91]], floors: 1, color: 4, phase: 'town', key: true },
   { id: 'h4', kind: 'house', cols: rect(68, 100, 69, 101), floors: 2, color: 0, phase: 'town', key: true },
   { id: 'h5', kind: 'house', cols: rect(71, 100, 72, 101), floors: 1, color: 3, phase: 'town', key: true },
   { id: 'h6', kind: 'house', cols: rect(82, 91, 83, 92), floors: 1, color: 7, phase: 'town', key: true },
@@ -273,7 +279,8 @@ export class Stage {
 
   constructor(seed: number) {
     this.seed = seed;
-    this.g = generateEmpireWorld(seed);
+    // (Platform 06: on the landing a new Empire gets, so a scene is what a player has.)
+    this.g = generateEmpireWorld(seed, { landing: LANDING });
     this.fire = this.g.plan.landing.fire;
     this.b = new TownBuilder(this.g.world, this.g.terrain, 'lights-ready');
     this.seen = new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE);
@@ -281,10 +288,12 @@ export class Stage {
     this.field = maskOf(EMPIRE_SIZE, this.great, this.seen);
     // What the town must leave alone: the fire's ring, the beach the wreck and its cargo lie on.
     const beach = layBeach(this.g.terrain, this.g.plan.landing, seed);
-    const keepOff: { x: number; z: number; r: number }[] = [
+    // (Platform 06: a thing on the strand keeps only its own level clear; the town's ground above it stays the town's.)
+    const level = (x: number, z: number): number => this.g.terrain.height[Math.floor(x) + Math.floor(z) * EMPIRE_SIZE] ?? 0;
+    const keepOff: { x: number; z: number; r: number; h?: number }[] = [
       { x: this.fire.x + 0.5, z: this.fire.z + 0.5, r: 2 },
       { x: beach.wreck.x, z: beach.wreck.z, r: 3 },
-      ...[...beach.pile.map((p) => p.at), ...beach.strewn.map((p) => p.at), ...beach.stand].map((p) => ({ x: p.x, z: p.z, r: 1.2 })),
+      ...[...beach.pile.map((p) => p.at), ...beach.strewn.map((p) => p.at), ...beach.stand].map((p) => ({ x: p.x, z: p.z, r: 1.2, h: level(p.x, p.z) })),
     ];
     const world = this.g.world;
     const taken = new Set<number>();
@@ -292,7 +301,7 @@ export class Stage {
     this.ground = {
       height: this.g.terrain.height,
       size: EMPIRE_SIZE,
-      blocked: (x, z) => taken.has(x + z * EMPIRE_SIZE) || keepOff.some((k) => Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z) < k.r),
+      blocked: (x, z) => taken.has(x + z * EMPIRE_SIZE) || keepOff.some((k) => Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z) < k.r && (k.h === undefined || k.h === level(x, z))),
     };
     this.turn = bestTurn(this.ground, this.fire);
     this.e = this.fresh(null);
@@ -444,8 +453,8 @@ export class Stage {
 /** What a scene hands the shell: the boot, and where the camera looks once the page is up. */
 export interface Ready {
   boot: LightsBoot;
-  /** The camera, once the page is up (grid units). */
-  look: { x: number; z: number; zoom: number; on?: 'boat' };
+  /** The camera, once the page is up (grid units); `on: 'shell'`: left where the shell puts it (the opening's). */
+  look: { x: number; z: number; zoom: number; on?: 'boat' | 'shell' };
   /** Done once the town is drawn: the flag's planting. */
   then?: { flag: CellKey };
   /** (Nations, Stage 5a) Done so many seconds after the page is up: the camera moved. */
@@ -703,6 +712,11 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   let shipClock: ((snapshot: Record<string, unknown>, now: number, clock: number) => void) | undefined;
   let after: readonly After[] | undefined;
   switch (id) {
+    case 'fresh': {
+      // (Platform 06.) Nothing done: the camera is the shell's, as for a new Empire.
+      look = { x: st.fire.x + 0.5, z: st.fire.z + 0.5, zoom: 2.4, on: 'shell' };
+      break;
+    }
     case 'night': {
       night(st);
       const beach = layBeach(st.g.terrain, st.g.plan.landing, seed);
@@ -805,6 +819,12 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   }
   // A scene found by file name: its own thing, set up on top of the scene it starts from.
   if (found) look = found.make({ st, state, seed, look } satisfies SceneKit);
+  if (id === 'fresh') {
+    // (Platform 06.) The landing as a new Empire has it (src/app/lights.ts, bootLights' `fresh`): its number,
+    // nothing built, no rules' record, and `fresh`, so the opening plays.
+    const boot: LightsBoot = { world: st.g.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state: { ...state, landing: LANDING }, say, keeps: false, fresh: true, shelf: null };
+    return { boot, look, at: st.at, ...(found?.up ? { up: found.up } : {}) };
+  }
   // The save's clock (WRITTEN): the moment the page opens; two hours earlier for the return.
   const snapshot = st.e.snapshot() as Record<string, unknown>;
   snapshot.now = id === 'away' ? now - 2 * 3600 * 1000 : now;
@@ -813,6 +833,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   state.play = st.play;
   state.jobs = st.jobs;
   state.sky = { phase: phaseAt(st.play), year: FIRST_YEAR };
+  state.landing = LANDING;
   const boot: LightsBoot = { world: st.b.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state, say, keeps: false, fresh: false, shelf: null };
   return { boot, look, ...(then ? { then } : {}), ...(after ? { after } : {}), at: st.at, ...(found?.up ? { up: found.up } : {}) };
 }
@@ -823,12 +844,12 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
 export function readyBoot(params: URLSearchParams, now: number, say: string[]): LightsBoot {
   const asked = params.get('empire');
   const name = params.get('ready') as SceneId | null;
-  const scene = SCENES.find((s) => s.id === name && !s.stub);
+  const scene = SCENES.find((s) => s.id === name && !s.stub) ?? (name === 'fresh' ? { id: 'fresh' as const } : undefined);
   const found = scene ? undefined : FOUND.find((s) => s.id === name);
   const seed = params.has('seed') ? Number(params.get('seed')) | 0 : 7;
   if (asked === 'scenes' || (!scene && !found)) {
     if (asked !== 'scenes') say.push(`No prepared scene '${name}': see ?empire=scenes`);
-    const g = generateEmpireWorld(seed);
+    const g = generateEmpireWorld(seed, { landing: LANDING });
     if (typeof document !== 'undefined') showList();
     return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps: false, fresh: false, shelf: null };
   }
@@ -866,7 +887,7 @@ function whenUp(r: Ready): void {
       looked = true;
       const b = r.look.on === 'boat' ? lc.sea?.boat() : null;
       const at = b ?? r.look;
-      lc.view.setCamera({ zoom: r.look.zoom, target: [at.x, 1, at.z] });
+      if (r.look.on !== 'shell') lc.view.setCamera({ zoom: r.look.zoom, target: [at.x, 1, at.z] });
       // (Nations, Stage 5a: what the scene does a few seconds in.)
       for (const a of r.after ?? []) {
         setTimeout(() => {

@@ -19,6 +19,14 @@ const BEFORE: Record<number, string> = {
   12: '1804121217 691565205 84,67 87,67 84.550,67.500,-1.5708 456 633465801',
 };
 
+// (Platform 06.) Landing 2 as Home 04 shaped it, printed on lights/main at b3da472e (`fingerprint` of
+// `generateEmpireWorld(seed, { nations: false, landing: 2 })`): an Empire saved on landing 2 opens on exactly this.
+const LANDING_2: Record<number, string> = {
+  7: '4170084308 3251573436 72,93 71,90 68.500,94.500,5.1051 530 1293441645',
+  23: '1376486797 4254209937 77,80 78,77 71.500,76.500,0.0000 534 123605087',
+  12: '3307572101 1198384390 75,75 76,72 71.500,72.500,0.7854 540 1881670103',
+};
+
 function memoryShelf(): Shelf & { rows: Map<string, unknown> } {
   const rows = new Map<string, unknown>();
   return { rows, get: async (id) => structuredClone(rows.get(id) ?? null), put: async (rec) => (rows.set(rec.id, structuredClone(rec)), true) };
@@ -28,6 +36,11 @@ describe('a saved Empire never moves (Home 04)', () => {
   test.each(Object.keys(BEFORE).map(Number))('seed %i, shaped as before Home 04, is what it was to the last column', (seed) => {
     const g = generateEmpireWorld(seed, { nations: false, landing: 1 });
     expect(fingerprint(g, layBeach(g.terrain, g.plan.landing, seed).wreck)).toBe(BEFORE[seed]);
+  }, 120_000);
+
+  test.each(Object.keys(LANDING_2).map(Number))('seed %i, shaped as landing 2 (Home 04), is what it was to the last column', (seed) => {
+    const g = generateEmpireWorld(seed, { nations: false, landing: 2 });
+    expect(fingerprint(g, layBeach(g.terrain, g.plan.landing, seed).wreck)).toBe(LANDING_2[seed]);
   }, 120_000);
 
   test('a save made before Home 04 (no `state.landing`) opens on its old land, fire and wreck; a new one says how it was shaped and opens the same', async () => {

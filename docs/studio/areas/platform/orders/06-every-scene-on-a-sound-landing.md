@@ -58,3 +58,82 @@ The storm's drawing, the film, the guide, the hand-over's look (Home's). Anythin
 new landing, stop with landing 3 and the no-throw done and name what is left.
 
 ## Result   (the builder fills this in, then stops)
+
+### Done
+- **Landing 3.** `LANDING = 3` (`src/world/big/empire-world.ts`). Of the beds the shore offers for the wreck,
+  `layStrand3` takes the cheapest one whose strand is sand one level above the water, touches the sea (not the
+  stream), has the hull on it and has room for the six crates (`tideOf`: on the strand, within six columns of
+  the hull, none under it, none in the water). The world hands the crates' places to the beach as
+  `landing.wreck.tide`; `layBeach` lays the crates there, and on landing 3 the wreck's other things stay on the
+  strand's level too. `faults()` (`src/life/lights/opening/sound.ts`) gains the strand's checks (sand at the
+  water, hull on it, six crates each on the strand, within six, not under the hull, not in the water). Proved
+  by `src/life/lights/opening/sound.test.ts` (500 of 500 seeds on landing 3). A new Empire asks for `LANDING`;
+  a save opens on the landing it was made on (`shapeOf(state.landing)`: 2 and 3 as saved, anything else 1).
+- **Landing 2 unchanged.** `src/life/lights/opening/before.test.ts` holds landing 2's fingerprints for seeds 7,
+  23 and 12 (taken before any change, commit 8a1a5ac4), beside landing 1's.
+- **No seed throws.** `generateEmpireWorld` tries every strict attempt first, exactly as before; only when all
+  fail does it try again leniently (`placeFinds(..., lenient)` in `src/world/big/finds.ts`): the beacon goes
+  to the best headland there is (by gap, then any other land, ways ≥ 3 then ≥ 1), the wrecks to any room along
+  the way, and a cove whose sea is a puddle starts its way from the nearest open sea (seed 62). So no world
+  that worked moves. Proved by `src/world/big/no-throw/*.test.ts` (50 files of 10 seeds: seeds 1 to 500 on
+  landings 1 and 3, none throws, and every landing-1 world matches `src/world/big/fixtures/landing-1-before.json`,
+  beacon and ground, taken before any change).
+- **Prepared scenes on the new landing.** `Stage` makes every scene on `LANDING`, and every scene's record says
+  `landing: LANDING`. Seed 7's town stands whole on landing 3, all 36 pieces in the order they went up on
+  landing 1 (h1 moved to 78,91 on the fire's far side and h3 to 75,91, because landing 3's strand lies where
+  they stood). A thing on the strand keeps only its own level clear (`Stage`'s keep-off), so the town's ground
+  above it stays the town's. The chains scene (`src/app/ready/work.ts`) picks its orchard and lane before the
+  homes, builds them after the homes, and takes back any home nobody can walk to. On landing 3 the lit ground
+  has no spot for the orchard farther from every seller than a 20-step lane, so it takes a shorter lane (11
+  steps or more, shorter than the way to the nearest seller) with a gap every other square, five gaps on seed
+  7; it adds a home while any work stands unstaffed (up to four). Proved by `src/app/ready/work.test.ts`.
+- **`from: 'fresh'`** is a scene base: the landing as a new Empire has it, nothing built, the record `fresh`
+  (so the shell plays what a new Empire plays). `ready=opening` and `ready=landfall` are scene files on it
+  (`src/life/lights/opening/opening.scene.ts`, `landfall.scene.ts`), and their special case has left
+  `bootLights`. `ready=opening` gets `fresh: true`, so `film.ts` plays the storm; `ready=landfall` is the same,
+  and `film.ts` still skips to the hand-over for `ready=landfall`. With no `seed`, a scene is on seed 7 as before.
+- **Every scene opened as the shell opens it.** `src/app/ready/every-scene/seed-{7,1,23}-{1..6}.test.ts`
+  (`check.ts`, 18 files of six or seven scenes): every listed scene and every scene file, on seeds 7, 1 and 23, with no throw, `faults()` empty
+  for the landing, the scene's landing equal to the new Empire's, and `unreached()` empty except
+  over-the-water's 4. `seed-23-night.test.ts` holds that `ready=night` on seed 23 has its house. Each scene's own
+  test passes.
+- **Old saves.** Every fixture under `src/empire/lights/**/fixtures/` and `opening/before.test.ts` pass unchanged.
+- **README.** `src/empire/lights/README.md` names `ctx.givePiece(p, n)` in the contracts and the ledger list.
+
+- **Checks (commit 9bc33221).** Every-scene: 19 files, 19 tests passed (128 s alone). `src/app` (the other 18
+  files) with `src/life/lights/home`, `src/life/lights/opening` and `src/life/lights/sea/scenes.test.ts`: 23 files,
+  126 tests passed. The life batch before the last chains change: 39 files, 314 tests. No-throw: 50 of 50 files.
+  Typecheck and eslint clean on these files; `node tools/digest.mjs | grep -v '^empire\.' | shasum` prints
+  78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+### Not done
+- Nothing in the order's list. Nothing was judged by eye (no browser): the scenes' look on landing 3 is yours
+  to see (`ready=landfall` on seeds 7, 23 and 12).
+
+### Names other areas call
+- `LANDING`, `shapeOf(v)`, `type Shape` (`src/world/big/empire-world.ts`).
+- `landing.wreck.tide`: the crates' places on landing 3 (world columns); `Laid` and `HULL_BEAM` are exported from
+  `src/life/lights/beach.ts`.
+- A scene file may start `from: 'fresh'`; its `look.on: 'shell'` leaves the camera to the shell (the film).
+- `findLot(..., passed)` in `src/app/ready/work.ts` takes lots to pass over; `laneTo(..., lo, hi)` takes the
+  lane's length.
+
+### Traps
+- Rounding a crate's place to three decimals can carry it across a column's edge (68.9999 became 69, in the
+  water): round first, then check.
+- The lenient finds run only after every strict attempt has failed; never fold them into the strict pass, or
+  landing 1 moves (the fixture test says so at once).
+- A throwing seed is slow (about 27 s on landing 1, 14 s on 3: every attempt is a whole world). The no-throw
+  test is cut into 50 files of 10 seeds; alone they take about 35 s each, but on a Mac loaded by other sessions
+  some went past their 230 s limit. Run them on their own.
+- `src/world/**` may not import `src/life/**` outside a test: the town maker's import sits in each no-throw
+  test file, not in `check.ts`.
+- The chains scene's orchard sends apples only to its three nearest takers (`LINK_TAKERS`): a lane shop
+  farther than the town's sellers gets nothing, and paving its gaps turns no link into a handcart.
+- An every-scene file opens six or seven scenes and takes about two minutes alone; under load the three-part
+  cut went past 230 s, so it is cut in six.
+- On landing 3, seed 7's old first-roof square is strand. A scene piece next to h1's new place would join it
+  into one house (hands' second house did at 71,97); h1 now stands at 78,91.
+
+### Asks
+- None needed from Home 05: no file of theirs was touched, and hands and over-the-water pass as they are.

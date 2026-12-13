@@ -12,12 +12,13 @@ afterAll(() => setMapSize(48));
 describe('landfall is sound on every seed (Home 04)', () => {
   // `generateLanding` is `generateEmpireWorld` left after the home landmass is shaped: the same code, a
   // thirtieth of the time. (The whole world is made for seeds 7 and 23 below, and must agree with it.)
-  test('500 seeds: the wreck on sand clear of the stream, the fire on level ground with room beside it, a square for the first roof', () => {
+  test('500 seeds on the landing a new Empire gets (3): the wreck on sand at the water clear of the stream, the six crates on its strand, the fire on level ground with room beside it, a square for the first roof', () => {
     const bad: string[] = [];
     for (let seed = 1; seed <= 500; seed++) {
       const g = generateLanding(seed);
       const f = faults({ terrain: g.terrain, landing: g.landing, blocks: g.blocks.keys(), seed }, roofSpot);
       if (!g.landing.wreck) f.push('no strand laid');
+      else if (!g.landing.wreck.tide) f.push('no crates laid on the strand');
       if (f.length) bad.push(`seed ${seed}: ${f.join('; ')}`);
     }
     expect(bad).toEqual([]);

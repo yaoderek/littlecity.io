@@ -61,8 +61,8 @@ function dryFromFire(st: Stage, x: number, z: number): boolean {
   return true;
 }
 
-/** The free lot of `w` × `d` columns nearest a point (and at least `apart` from `not`), or null. */
-export function findLot(st: Stage, w: number, d: number, near: { x: number; z: number }, not: Lot[] = [], apart = 0): Lot | null {
+/** The free lot of `w` × `d` columns nearest a point (and at least `apart` from `not`, and none of `passed`), or null. */
+export function findLot(st: Stage, w: number, d: number, near: { x: number; z: number }, not: Lot[] = [], apart = 0, passed: Lot[] = []): Lot | null {
   let best: Lot | null = null, bd = Infinity;
   for (let dz = -26; dz <= 26; dz++)
     for (let dx = -26; dx <= 26; dx++) {
@@ -70,6 +70,7 @@ export function findLot(st: Stage, w: number, d: number, near: { x: number; z: n
       const dist = Math.hypot(x0 + w / 2 - near.x, z0 + d / 2 - near.z);
       if (dist >= bd) continue;
       if (not.some((n) => Math.hypot(x0 - n.x, z0 - n.z) < apart)) continue;
+      if (passed.some((n) => n.x === x0 && n.z === z0)) continue;
       const h = st.b.onTerrain(x0, z0);
       if (h <= 0 || !dryFromFire(st, x0, z0) || !dryFromFire(st, x0 + w - 1, z0 + d - 1)) continue;
       let ok = true;
@@ -101,7 +102,7 @@ const rect = (x0: number, z0: number, x1: number, z1: number): [number, number][
  * A lane from `from` to a shop's lot (a 2 × 2 square and a 2 × 2 house east of it) 22–30 steps away, straight
  * or with one bend, every column of it free: the lane's columns and the shop's lot.
  */
-function laneTo(st: Stage, from: [number, number], h: number): { lane: [number, number][]; shop: Lot } | null {
+function laneTo(st: Stage, from: [number, number], h: number, lo = 20, hi = 30): { lane: [number, number][]; shop: Lot } | null {
   const ok = (x: number, z: number): boolean => free(st, x, z, h);
   // A lane may run beside things (it only needs open, lit ground of its own level).
   const open = (x: number, z: number): boolean => {
@@ -113,7 +114,7 @@ function laneTo(st: Stage, from: [number, number], h: number): { lane: [number, 
   for (let dz = -24; dz <= 24; dz++)
     for (let dx = -30; dx <= 30; dx++) {
       const steps = Math.abs(dx) + Math.abs(dz);
-      if (steps < 20 || steps > 30) continue;
+      if (steps < lo || steps > hi) continue;
       const sx = from[0] + dx, sz = from[1] + dz;
       // The shop's lot: the square at the lane's end, the house beside it.
       let lotOk = true;
@@ -131,7 +132,7 @@ function laneTo(st: Stage, from: [number, number], h: number): { lane: [number, 
         go(bendFirst === 'x' ? 'z' : 'x');
         lane.pop();
         if (!lane.every(([lx, lz]) => open(lx, lz))) continue;
-        const score = Math.abs(steps - 26) + (dz !== 0 && dx !== 0 ? 10 : 0);
+        const score = Math.abs(steps - Math.min(26, hi)) + (dz !== 0 && dx !== 0 ? 10 : 0);
         if (!best || score < best.score) best = { lane, shop: { x: sx, z: sz, y: h }, score };
       }
     }
@@ -193,18 +194,14 @@ export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
     house(x + 7, z + 5, 1, 2, 2);
   }
   st.look();
-  // Homes for about forty, round the fire.
-  for (let i = 0; i < 10; i++) {
-    const lot = findLot(st, 2, 2, st.fire, bread ? [bread] : [], 6);
-    if (!lot) break;
-    house(lot.x, lot.z, 2, 2, 2);
-    st.look();
-  }
   // The apples: an orchard of six far from every seller, and its own shop about 26 steps along a lane (bent
-  // where the land asks) over grass, six squares of it left for the player to pave.
+  // where the land asks) over grass, six squares of it left for the player to pave. (Platform 06: chosen
+  // before the homes and built after them, so the homes leave its room on a landing whose strand took ground
+  // near the fire.)
   const gaps: [number, number][] = [];
   let apples: Lot | null = null;
   let shopAt: Lot | null = null;
+  let lane: [number, number][] = [];
   const away = sellers(st);
   const candidates: { lot: Lot; far: number }[] = [];
   for (let dz = -20; dz <= 20; dz++)
@@ -219,28 +216,82 @@ export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
       candidates.push({ lot: { x: x0, z: z0, y: h }, far });
     }
   candidates.sort((p, q) => q.far - p.far || p.lot.x - q.lot.x || p.lot.z - q.lot.z);
-  for (const c of candidates.slice(0, 60)) {
-    const found = laneTo(st, [c.lot.x + 5, c.lot.z + 1], c.lot.y);
-    if (!found) continue;
-    apples = c.lot;
-    shopAt = found.shop;
-    const { x, z } = apples;
-    for (const [tx, tz] of [[0, 0], [2, 0], [4, 0], [0, 2], [2, 2], [4, 2]] as const) put('tree', x + tx, z + tz);
+  // (Platform 06: farther from every seller than its own lane is long, so its apples go down the lane; if the
+  // lit ground has no spot that far, as on landing 3, a lane shorter than the way to the nearest seller, its
+  // gaps every other square.)
+  let near = false;
+  for (const far of [true, false]) {
+    for (const c of far ? candidates : candidates.slice(0, 60)) {
+      if (far && c.far < 24) break;
+      const found = far ? laneTo(st, [c.lot.x + 5, c.lot.z + 1], c.lot.y) : laneTo(st, [c.lot.x + 5, c.lot.z + 1], c.lot.y, 11, Math.max(11, c.far - 3));
+      if (!found || (far && found.lane.length + 4 > c.far)) continue;
+      apples = c.lot;
+      shopAt = found.shop;
+      lane = found.lane;
+      break;
+    }
+    if (apples) break;
+    near = true;
+  }
+  // The apples' ground, with a column round it: no home is put there.
+  const kept = new Set<number>();
+  const keep = (cols: [number, number][]): void => {
+    for (const [x, z] of cols) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) kept.add(x + dx + (z + dz) * 4096);
+  };
+  if (apples && shopAt) {
+    keep(rect(apples.x, apples.z, apples.x + 5, apples.z + 3));
+    keep(rect(shopAt.x, shopAt.z, shopAt.x + 3, shopAt.z + 1));
+    keep(lane);
+  }
+  // (Platform 06.) With its apples down a short lane, a second orchard by the sellers keeps crates at the stall.
+  let second: Lot | null = null;
+  if (near && apples && shopAt)
+    for (const c of [...candidates].sort((p, q) => p.far - q.far)) {
+      if (rect(c.lot.x - 1, c.lot.z - 1, c.lot.x + 6, c.lot.z + 4).some(([x, z]) => kept.has(x + z * 4096))) continue;
+      second = c.lot;
+      keep(rect(c.lot.x, c.lot.z, c.lot.x + 5, c.lot.z + 3));
+      break;
+    }
+  // Homes for about forty, round the fire. (Platform 06: none on the apples' ground, and a home its people
+  // could not walk to, as on a strand below the town's ground, is taken down again and its lot passed over.)
+  const passed: Lot[] = [];
+  let tries = 0;
+  const addHome = (): boolean => {
+    for (; tries < 60; tries++) {
+      const lot = findLot(st, 2, 2, st.fire, bread ? [bread] : [], 6, passed);
+      if (!lot) return false;
+      passed.push(lot);
+      if (rect(lot.x, lot.z, lot.x + 1, lot.z + 1).some(([x, z]) => kept.has(x + z * 4096))) continue;
+      const was = b.world, before = st.e.unreached().length;
+      house(lot.x, lot.z, 2, 2, 2);
+      st.look();
+      if (st.e.unreached().length <= before) return true;
+      b.world = was;
+      st.look();
+    }
+    return false;
+  };
+  for (let built = 0; built < 10 && addHome(); built++);
+  if (apples && shopAt) {
+    for (const o of second ? [apples, second] : [apples]) for (const [tx, tz] of [[0, 0], [2, 0], [4, 0], [0, 2], [2, 2], [4, 2]] as const) put('tree', o.x + tx, o.z + tz);
     floor('plaza', rect(shopAt.x, shopAt.z, shopAt.x + 1, shopAt.z + 1));
     house(shopAt.x + 2, shopAt.z, 2, 2, 2);
-    for (const [i, cell] of found.lane.entries()) {
-      if (i % 4 === 2 && gaps.length < 6) gaps.push(cell);
+    for (const [i, cell] of lane.entries()) {
+      if (i % (lane.length >= 19 ? 4 : 2) === (lane.length >= 19 ? 2 : 1) && gaps.length < 6) gaps.push(cell);
       else floor('path', [cell]);
     }
-    break;
   }
   st.look();
-  // WRITTEN: chapter 5, and the homes full (boats would fill them over an hour of play).
-  const s = st.e.snapshot() as { chapter: number; people: number };
-  s.chapter = Math.max(5, s.chapter);
-  s.people = 400;
-  st.e = st.fresh(s);
-  st.look();
+  // WRITTEN: chapter 5, and the homes full (boats would fill them over an hour of play). (Platform 06: and a
+  // home more while any work stands unstaffed, as with a second orchard, up to four.)
+  for (let more = 0; ; more++) {
+    const s = st.e.snapshot() as { chapter: number; people: number };
+    s.chapter = Math.max(5, s.chapter);
+    s.people = 400;
+    st.e = st.fresh(s);
+    st.look();
+    if (more >= 4 || st.e.producers().every((p) => p.worker !== null) || !addHome()) break;
+  }
   st.tick(60);
   const at = bread ?? apples ?? { x: st.fire.x, z: st.fire.z };
   return { bread, apples, shop: shopAt, gaps, look: { x: at.x + 6, z: at.z + 3, zoom: 2.6 } };
