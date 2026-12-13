@@ -31,11 +31,22 @@ its "What the player gets" is yours too, and its Result says what the rules now 
 - Targeted tests through `tools/turn.sh heavy`. Free build's digest unchanged. Glossary: the three jobs'
   words removed. Any line the player reads is a `*.lines.ts` beside its code, in all nine languages.
 
+## Director's notes at the start (2026-12-13, trunk 040a92d9 or later)
+- 02 has merged. Its Result names everything the rules answer: `hands()`, `lend(key)`, `lent(key)`,
+  `unlend(key)`, `sparsAt()`, `knows(idea)`, `teach()`, `priceInBlocks('stall')`, `firstDusk` (315),
+  `skyFromDawn(t)`. `hands()` searches the walking graph on every call: call it on a change, never every frame.
+- From 02's asks, yours: `landfall.system.ts` lays its spars from `sparsAt()`, and a tap goes through
+  `lend` / `lent` (not the straight-line `tapSpar`). A new Empire opens at dawn and its first dusk falls at
+  315 s: the sky's start for a fresh game in `src/app/lights.ts` (that one place; the prepared scenes keep
+  their own sky). Check `ready=night` and `ready=town` still open at their own hour.
+- A fresh start today shows no gold count at all until gold is known; keep that, and show the Blocks count.
+
 ## Yours to touch
 `src/empire/jobs/**` (the three jobs and their hands only), `src/life/lights/work/**`,
 `src/life/lights/shore/**`, `src/life/lights/ripe.system.ts`, `src/life/lights/taps.ts`,
 `src/ui/lights/{count,spar-hand}.ts`, `src/ui/lights/guide/steps.ts` (the three steps only),
-`src/life/lights/home/scenes/hands.scene.ts` (new), `docs/empire/glossary.md`. The shared language files
+`src/life/lights/home/scenes/hands.scene.ts` (new), `src/life/lights/landfall.system.ts` (the spars),
+`src/app/lights.ts` (the fresh game's sky start only), `docs/empire/glossary.md`. The shared language files
 only to remove the deleted jobs' lines. `src/empire/lights/home/**` only to fix a fault in 02's rules that
 the build shows, said in the Result.
 
