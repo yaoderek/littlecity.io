@@ -7,33 +7,34 @@ finished phases move to `LOG.md`.
 
 - **Phase 0, Ground: done.** Agent files in `docs/studio/agents/`; the director stays at 200K. See `LOG.md`.
 - **Phase 1, the cores.** Four agents running, two with a browser (the limit).
-  - **Sea.** Core decided (`areas/sea.md`). 02 lamp rules merged (`b9073cb8`). **03 the-sea-seen running**
-    (`wt-studio-sea3`, Fable, browser, port 5307). 06 shipyard merged as a half (`040a92d9`): the yard
-    of four pieces, its card, the growing hull. Written: 06b berths used, 06c the ship's card.
-    Queue: 03 → 04 → 06b → 05 → 07 ∥ 08, 06c, then 09 settlers aboard and ashore (Home's ask).
+  - **Sea.** 02 lamp rules, 03 the sea seen (`4ceb0d5b`, part done: see its Result) and the shipyard
+    half of 06 (`040a92d9`) merged. **04 fit-out, acts, landfall running** (`wt-studio-sea4`, Fable,
+    browser, port 5312). Written: 03b a second pass by eye (after 04), 06b berths used, 06c the ship's
+    card. Queue: 04 → 03b → 06b → 05 → 07 ∥ 08, 06c, then 09 settlers aboard and ashore (Home's ask).
   - **Home.** Core decided (`areas/home.md`). 02 the rules merged (`4b889e26`). **02b hands seen running**
     (`studio/home/02b-hands-seen`, `wt-studio-home2b`, Opus, browser, port 5309). **03 what goods are
     for running** (`studio/home/03-what-goods-are-for`, `wt-studio-home3`, Opus, no browser: I take its
     pictures after the merge). Queue: (02b ∥ 03) → 04 → 05 → 06 → (07 ∥ 08). Until 02b merges a fresh
     start is half changed (first-person jobs still there). Keep `wt-studio-home/.context/survey/`.
-  - **Lighthouses** (mine, `areas/lighthouses.md`). Chain decided, survey merged; orders 02 to 06.
-    **02 the chain running** (`studio/lighthouses/02-the-chain`, `wt-studio-lh2`, Opus, no browser).
-    Queue: 02 → (03 ∥ 04, 04 also after Sea 03 and 04) → 05 → 06. Numbers 4 to 10 wait on Fighting, Neighbours.
-- Nothing waiting to merge. Derek's local preview (port 5198) is at `040a92d9` (`ready=shipyard` seen);
-  the dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466` (old).
+  - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain merged (`9dcb5dc4`): ten and the Great
+    one on every seed, each its own price. **03 the price and the slot running** (`wt-studio-lh3`, Opus,
+    no browser). Queue: 03 → 04 (after Sea 04) → 05 → 06. Numbers 4 to 10 wait on Fighting, Neighbours.
+    Mine: the brief's seed 7 distances are stale from number 3 on (02's Result has the places).
+- Nothing waiting to merge. Derek's local preview (port 5198) and the dev site
+  https://yaoderek.github.io/littlecity-dev/ are at `edb8902d`; links sent: `ready=dark`, `heavy`,
+  `beacon`, `shipyard`.
 
 ## Next (in order)
 
-1. Sea 03 returns: look at every picture for warmth (never grey), merge, **publish the dev site and send
-   Derek the prepared links** (`ready=dark`, `heavy`, `driftwood`, `shipyard`), then start Sea 04.
-2. Home 02b returns: look at its pictures, merge, checks, start Home 04 (Fable, browser).
-3. Home 03 returns: merge, take its pictures, re-read every price against its gold table.
-4. Lighthouses 02 returns: merge (it rewrites Sea's `nextLighthouse`, `beaconPrice`, `relight`), start 03.
-5. Fighting's and Neighbours' surveys are written (`areas/<area>/orders/01-survey.md`, Fable, browser):
-   Fighting's takes the next free browser after Sea 04 and Home 04 start, Neighbours' after Home 03
-   merges. Fighting's order 02 will be the ship's gun (the bandit sloop and sea serpent wait on it).
-6. Small, for a fix card: the driftwood log is small from the helm; a helper in
-   `src/life/lights/sea/start.ts` for a passing line on the sea pill; the bar's last price is clipped.
+1. Home 02b returns: look at its pictures, merge, checks, publish, start Home 04 (Fable, browser).
+2. Home 03 returns: merge, take its pictures, re-read every price against its gold table; then
+   Neighbours' survey (written, Fable) when a browser is free.
+3. Lighthouses 03 returns: merge; 04 the chain seen waits for Sea 04.
+4. Sea 04 returns: look, merge, publish, send links; start Sea 03b, and Fighting's survey (written,
+   Fable, browser) on the next free browser. Fighting's order 02 will be the ship's gun.
+5. A Platform order to write: the chapter card and the guide's helm lessons wait until she is left
+   (today Sea's CSS hides the note at the helm). Fix cards: the driftwood log is small from the helm;
+   a helper in `sea/start.ts` for a passing line on the sea pill; the bar's last price is clipped.
 
 ## Waiting on Derek
 
@@ -65,7 +66,7 @@ that is the cost he meant.
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 3 | 7 | 0 | 0 | Surveys: Sea, Home, Lighthouses (Fable). Sea 02, 06, Home 02, 02b, 03, Lighthouses 02 (Opus), Sea 03 (Fable) |
+| 1 Cores | 3 | 9 | 0 | 0 | Surveys: Sea, Home, Lighthouses (Fable). Sea 02, 06, Home 02, 02b, 03, Lighthouses 02, 03 (Opus), Sea 03, 04 (Fable) |
 
 ## Decisions (newest first)
 
@@ -77,4 +78,3 @@ that is the cost he meant.
   boss fight; play goes on after. Third person everywhere.
 - 2026-12-13, director: ten lighthouses and the Great one, lowest dead number is next, a second offered
   from the fourth on; the placed piece is called a beacon (`areas/lighthouses.md`, Log).
-- 2026-12-13, director: the lighthouse is the campaign's unit; the ship's gun is built once, after Sea 04.
