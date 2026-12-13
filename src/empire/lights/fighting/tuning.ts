@@ -51,13 +51,14 @@ export const RAID = {
 } as const;
 
 /**
- * The town's own defence (Fighting 04a, ./defence.ts): seconds after the bell, columns. A Cannon reaches 18
- * columns over her own roofs and by itself fires a ball every `every` seconds at the size of ring where one ball
- * in two hits (the gun's `own`); three hits sink a longship. In her hand it fires by the ship's gun's reload, and
- * a tight shot (ring `tight` or less) always hits. `every` is the one number the sizing test tunes (defence.test.ts):
- * the order began at 7.2 s, which saved almost nothing (a pair must both be hit before the torch catches, 8 to 18 s
- * after the keel); at 2.0 s one Cannon in reach of the beach loses 50% of what no defence loses over 300 seeds of
- * every raid size together (small raids lose less, three-ship raids more: 16% to 65% by size).
+ * The town's own defence (Fighting 04a, 04a2; ./defence.ts): seconds after the bell, columns. A Cannon reaches 18
+ * columns over her own roofs and by itself fires at the gun's own pace, a ball every `reload` (the one number, in
+ * her hand or not), each falling anywhere in a ring where it hits `hits` of the time; three hits sink a longship,
+ * and a hit on either man of a pair sends the pair home. In her hand a tight shot (ring `tight` or less) always
+ * hits. `hits` is the one number the sizing test tunes (defence.test.ts, 300 seeds a size): at 0.5 (one in two) a
+ * Cannon for each longship lost only 1% to 21% of what no defence loses; at 0.2 it loses 36% to 64% by size (one
+ * ship of 4 raiders burns most, 9 raiders in three ships least), one Cannon against three longships 76% to
+ * 87%, and her hand on one Cannon, a tight shot every reload, under a tenth of that.
  * A castle's troop or a squad at home within `forms` columns of the beach forms up at the bell, marches at the
  * first keel's touch at `march` columns a second, and drives back the party it reaches first (within `meet`
  * columns of one of its men). A longship comes in at `shipIn` columns a second over her last stretch.
@@ -66,7 +67,7 @@ export const DEFENCE = {
   reach: 18,
   flight: 0.9,
   reload: 3.6,
-  hits: 0.5,
+  hits: 0.2,
   tight: 0.5,
   sinks: 3,
   forms: 20,

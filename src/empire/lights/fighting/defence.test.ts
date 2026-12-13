@@ -3,8 +3,8 @@
 
 import { describe, expect, test } from 'vitest';
 import { rand } from '@/core/rand';
-import { CANNON_REACH, defend, type Defences } from './defence';
-import { endLine, outcomeOf, planRaid, type RaidBuilding, type RaidPlanInput } from './raid-plan';
+import { CANNON_REACH, defend, markFor, type Defences } from './defence';
+import { endLine, outcomeOf, planRaid, type RaidBuilding, type RaidPlan, type RaidPlanInput, type RaidWho } from './raid-plan';
 import { raidSize } from './raids';
 import { DEFENCE, SQUAD } from './tuning';
 import { SPECIAL } from '../shared/tuning';
@@ -55,6 +55,71 @@ function burntOver(size: (typeof SIZES)[number], d: (seed: number) => Defences):
 /** A small raid at a beach at (0, 0), the sea to −x. */
 const SMALL: RaidPlanInput = { seed: 5, id: 3, first: false, raiders: 4, ships: 1, beach: { x: 0, z: 0 }, buildings: [{ id: 'h', kind: 'house', x: 0, z: -5, squares: 4 }, { id: 'm', kind: 'mill', x: 3, z: -6, squares: 6 }], treasury: null };
 const FROM = { x: -60, z: 0 };
+
+/** `n` Cannons in reach of the beach, 2 to 12 columns up it (the first where the one-Cannon tests put it). */
+const cannonsFor = (seed: number, n: number) => Array.from({ length: n }, (_, i) => landAt(seed, i === 0 ? 'cannon' : `cannon${i}`, 2, 12));
+
+/** Her hand on Cannon 0 from the bell, a tight shot every reload at what it would fire at by itself. */
+function withHand(plan: RaidPlan, cannons: Defences['cannons'], seed: number) {
+  const shots: { at: number; who: RaidWho; ring: number }[] = [];
+  const hand = () => ({ cannons, hand: { cannon: 0, from: 0, shots } });
+  let d = defend(plan, hand(), seed);
+  for (let t = 0; t < plan.end; ) {
+    const who = markFor(d.plan, { cannons }, 0, t);
+    if (!who) {
+      t = Math.round((t + DEFENCE.step) * 10) / 10;
+      continue;
+    }
+    shots.push({ at: t, who, ring: DEFENCE.tight });
+    d = defend(plan, hand(), seed);
+    t = Math.round((t + DEFENCE.reload) * 10) / 10;
+  }
+  return d;
+}
+
+describe('sized by test (300 seeds a raid size): a Cannon for each longship', () => {
+  // Every raid size, 300 seeds: what is lost with no defence, with a Cannon per longship, with one Cannon, and
+  // with her hand on that one; and how often a raid that would burn something is saved outright.
+  const rows = SIZES.map((size) => {
+    let bare = 0, per = 0, one = 0, hand = 0, saved = 0, burns = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const plan = planRaid(inputFor(seed, size));
+      const b = outcomeOf(plan).burnt.length;
+      bare += b;
+      if (b > 0) burns++;
+      const p = defend(plan, { cannons: cannonsFor(seed, size.ships) }, seed).outcome.burnt.length;
+      per += p;
+      if (b > 0 && p === 0) saved++;
+      one += defend(plan, { cannons: cannonsFor(seed, 1) }, seed).outcome.burnt.length;
+      hand += withHand(plan, cannonsFor(seed, 1), seed).outcome.burnt.length;
+    }
+    return { size, bare, per: per / bare, one: one / bare, hand: hand / bare, oneKept: one, handKept: hand, saved: saved / burns };
+  });
+
+  test('as many Cannons as longships lose about half of what no defence loses at every raid size (36% to 64%; 40% to 60% over all sizes)', () => {
+    for (const r of rows) {
+      expect(r.per).toBeGreaterThanOrEqual(0.35);
+      expect(r.per).toBeLessThanOrEqual(0.65);
+    }
+    const all = rows.reduce((s, r) => s + r.per * r.bare, 0) / rows.reduce((s, r) => s + r.bare, 0);
+    expect(all).toBeGreaterThanOrEqual(0.4);
+    expect(all).toBeLessThanOrEqual(0.6);
+  });
+
+  test('the first raid is saved outright by one Cannon no more than half the time', () => {
+    expect(rows[0]!.size.first).toBe(true);
+    expect(rows[0]!.saved).toBeGreaterThan(0);
+    expect(rows[0]!.saved).toBeLessThanOrEqual(0.5);
+  });
+
+  test('one Cannon against three longships loses over 70%', () => {
+    for (const r of rows.filter((x) => x.size.ships === 3)) expect(r.one).toBeGreaterThan(0.7);
+  });
+
+  test('her hand on one Cannon, a tight shot every reload, loses under half of what that Cannon alone loses', () => {
+    for (const r of rows) expect(r.handKept).toBeLessThan(r.oneKept / 2);
+  });
+});
 
 describe('a Cannon by itself', () => {
   test('it never burns what the raid would not: what burns with it is some of what burns without', () => {
