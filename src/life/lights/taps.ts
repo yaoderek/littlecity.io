@@ -3,10 +3,13 @@
 // The interface calls `tapAt(stage, ray)` first for any click with no tool held; true means the town
 // took the click (a ripe bubble was gathered). Each system that draws something tappable registers a
 // TARGET: given the ray, how far along it the thing is hit (null: missed) and what to do. The nearest
-// hit wins. Coins fly to the gold count, whose place on the screen the interface gives with
+// hit wins; a click that hits nothing but falls within NEAR_PX on the screen of a thing that says where it
+// is drawn (`near`) counts as a tap on the nearest such (Home 02b: a tap that misses a hand or a bubble by
+// a little builds nothing). Coins fly to the gold count, whose place on the screen the interface gives with
 // `setCoinTarget` (and blocks to the tray's Blocks count with `setBlocksTarget`).
 
 import type { LifeStage } from '@/life/api';
+import { appView } from './view';
 
 export interface Ray {
   origin: readonly [number, number, number] | { x: number; y: number; z: number };
@@ -19,7 +22,16 @@ export interface TapTarget {
   hit(o: V3, d: V3): number | null;
   /** Do it. */
   act(): void;
+  /**
+   * Where it is drawn, for a tap that misses it by a little: its centre and world radius (`r`), or a screen
+   * size in CSS pixels (`px`) and a shift of its centre up the screen (`up`, CSS pixels) for a thing drawn
+   * on the page over a point (a hand).
+   */
+  near?: { at: V3; r?: number; px?: number; up?: number };
 }
+
+/** A tap this many CSS pixels at most beside a hand or a bubble counts as a tap on it. */
+export const NEAR_PX = 20;
 
 export type V3 = { x: number; y: number; z: number };
 
@@ -56,9 +68,43 @@ export function tapAt(stage: LifeStage, ray: Ray): boolean {
       }
     }
   }
+  if (!best) best = nearest(r, o, d);
   if (!best) return false;
   best.act();
   return true;
+}
+
+/** The thing drawn nearest the click on the screen, within NEAR_PX of its edge, or null. */
+function nearest(r: Registry, o: V3, d: V3): TapTarget | null {
+  const toScreen = appView()?.worldToScreen;
+  if (!toScreen) return null;
+  const sc = (p: V3): readonly [number, number] | null => {
+    const s = toScreen([p.x, p.y, p.z]);
+    return Number.isFinite(s[0]) && Number.isFinite(s[1]) ? s : null;
+  };
+  // The click's place on the screen: any point along its ray is drawn there.
+  const click = sc({ x: o.x + d.x * 5, y: o.y + d.y * 5, z: o.z + d.z * 5 });
+  if (!click) return null;
+  let best: TapTarget | null = null, bestD = Infinity;
+  for (const list of r.targets) {
+    for (const t of list()) {
+      const n = t.near;
+      if (!n) continue;
+      const c = sc(n.at);
+      if (!c) continue;
+      let size = n.px ?? 0;
+      if (n.r) {
+        const top = sc({ x: n.at.x, y: n.at.y + n.r, z: n.at.z });
+        if (top) size += Math.hypot(top[0] - c[0], top[1] - c[1]);
+      }
+      const gap = Math.hypot(click[0] - c[0], click[1] - (c[1] - (n.up ?? 0))) - size;
+      if (gap <= NEAR_PX && gap < bestD) {
+        bestD = gap;
+        best = t;
+      }
+    }
+  }
+  return best;
 }
 
 /** An empire system offers its tappable things (asked afresh at each tap). Returns the unregister. */
