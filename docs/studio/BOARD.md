@@ -15,12 +15,12 @@ finished phases move to `LOG.md`.
     port 5308). Queue: 03 ∥ 06 → 04 → 05 → 07 ∥ 08, then 09 settlers aboard and ashore (Home's ask).
   - **Home.** Core decided by the survey (`areas/home.md`), merged `b0207492`; orders 02 to 08. I split 02:
     **02 the rules running** (`studio/home/02-by-hand-and-ideas`, `wt-studio-home2`, Opus, no browser),
-    then 02b seen (browser). Queue: 02 → (02b ∥ 03) → 04 → 05 → 06 → (07 ∥ 08). The survey's pictures and
-    the broken-seed profile stay in `wt-studio-home/.context/survey/` (order 04 needs `prof-a`).
+    then 02b seen (browser). Queue: 02 → (02b ∥ 03) → 04 → 05 → 06 → (07 ∥ 08). Keep
+    `wt-studio-home/.context/survey/` (pictures; order 04 needs the broken seed's profile `prof-a`).
   - **Lighthouses** (the director's slot, `areas/lighthouses.md`). Survey running
     (`studio/lighthouses/01-survey`, worktree `wt-studio-lh`, Fable, no browser).
-- Nothing waiting to merge. Derek's local preview (port 5198) is at `b9073cb8`.
-  Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466` (old).
+- Nothing waiting to merge. Derek's local preview (port 5198) is at `b9073cb8`; the dev site
+  https://yaoderek.github.io/littlecity-dev/ is at `38844466` (old).
 
 ## Next (in order)
 
@@ -75,7 +75,7 @@ that is the cost he meant.
   gold; combinations and goods; out to sea; friendly towns that can join for a price; raids; a chain of
   guarded lighthouses, each won differently; shipyard and simple fleet command; the Great Lighthouse as the
   boss fight; play goes on after. Third person everywhere.
+- 2026-12-13, director: Home's order 02 split into rules (02) and seen (02b): too much for one run.
 - 2026-12-13, director: the lesser lighthouse is the campaign's unit and a slot of its own; first-person
   felling and fishing are deleted; the ship's gun is built once, straight after the Sea core.
 - 2026-12-13, Derek: leads are not their own chats; a fresh chat directs the studio from this handbook.
-- 2026-12-13, Derek: a campaign of several days at least; teams by area; a solid core before small content.
