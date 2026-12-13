@@ -110,7 +110,7 @@ Other readings: `ready=town` (24 people) 1.37 g/s; the core set with 8 near home
 **Asks** (prices other areas own that fall outside 30 s – 15 min where they are first offered):
 - Sea: the galleon's 12,000 is 73 min at 80 people. The beacon's 900 is exactly 15 min at the Flag.
 - Shared: the Monument's 2,500 is 15.2 min at 80 people; the first pieces of chapter 2 come before the Flag's
-  1.00 g/s (the stall then pays its own way in about 3–4 min).
+  1.00 g/s (a lone stall makes about 0.16 g/s, so its 60 pays back in about 6 min).
 - Every area: the sim's pacing bounds (`sim.test.ts`) were set on the old gold and now fail (run on this
   branch, seed 1): beacon relit at 31.9 min (bound 24); Lighthouse 5.7 min after the beacon (bound 5);
   `sittings` never reaches chapter 5; 8 hours away at chapter 5 pays 2,157 (bound 5,000); chapter 6 not reached.
