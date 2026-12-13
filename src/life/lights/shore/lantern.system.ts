@@ -21,6 +21,7 @@ import { fly } from '../../motion/pose';
 import { onTwos } from '../../motion/twos';
 import { empireOf, landingOf } from '../empire';
 import { FAR, settlersOn, type Landfall } from '../settlers.system';
+import { useWarmLight } from '@/render/warmlight';
 import { appView } from '../view';
 import { Walker } from '../walker';
 import { firstNight } from './fire';
@@ -35,6 +36,8 @@ const LEAD = 5, SAIL = 0.9;
 const LIGHTS = 1.5, GOES_OUT = 5;
 /** The tray along the foot of the page: she first shows clear of it as well, px. */
 const FOOT = 60;
+/** How far her lantern's light reaches, columns: her own bow and sail, and a little water. */
+const LAMP_REACH = 2.6;
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 
@@ -139,6 +142,7 @@ function pose(st: State, b: Boat, dt: number, seconds: number, under: boolean): 
 }
 
 function letGo(st: State): void {
+  useWarmLight(1, null);
   const b = st.boat;
   if (b && !b.handed) {
     b.hull.release();
@@ -190,6 +194,8 @@ export default defineSystem<State>({
     const dark = !signals.time.isDay && !signals.time.isDawn;
     st.lit = Math.max(0, Math.min(1, st.lit + (dark ? dt / LIGHTS : -dt / GOES_OUT)));
     st.lamp?.setParams(st.lit);
+    // Her lantern is a light in the picture: on her bow, her sail and the water under her (render/warmlight.ts).
+    useWarmLight(1, st.lit > 0.01 ? { x: st.glass.x, y: st.glass.y + 0.25, z: st.glass.z, reach: LAMP_REACH, strength: st.lit * 0.8 } : null);
     if (b.handed) return;
     // Nearer with each spar; at anchor once the night is over. She eases up to each place and lies there.
     const target = firstNight(e) ? b.at.spar[Math.max(0, Math.min(2, sparsBurnt(e) - LANTERN_AFTER))]! : b.at.anchor;

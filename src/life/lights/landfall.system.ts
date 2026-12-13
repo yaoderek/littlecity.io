@@ -31,6 +31,7 @@ import { holdLit } from '../dusk/occupancy';
 import type { DressingPlan, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { firelightMesh, flameMesh } from '../mischief/meshes';
+import { firePoolOn, flameTallOn } from './shore/firepool.system';
 import { fly, place } from '../motion/pose';
 import { onTwos, Twos } from '../motion/twos';
 import { easeOut } from '../motion/ease';
@@ -517,8 +518,10 @@ function drawFire(st: State, dt: number): void {
         continue;
       }
       const lv = st.glowNow;
-      const tall = (0.25 + 0.7 * lv) * (0.9 + 0.2 * rand(drawing, 'flame', p)) * size.flame;
-      h.setMatrix(place(f.x, f.y + size.flameY, f.z, yaw + p * (Math.PI / 2), 0.7 * (0.5 + 0.5 * lv) * size.flame, tall * 1.25, 0.7 * size.flame, M));
+      // (Home 05b: taller by each spar burnt through the first night, and a little broader.)
+      const spar = flameTallOn(st.stage), broad = 1 + (spar - 1) * 0.3;
+      const tall = (0.25 + 0.7 * lv) * (0.9 + 0.2 * rand(drawing, 'flame', p)) * size.flame * spar;
+      h.setMatrix(place(f.x, f.y + size.flameY, f.z, yaw + p * (Math.PI / 2), 0.7 * (0.5 + 0.5 * lv) * size.flame * broad, tall * 1.25, 0.7 * size.flame * broad, M));
       h.setParams(1);
     }
   }
@@ -529,7 +532,9 @@ function drawFire(st: State, dt: number): void {
     const lv = st.glowNow;
     const r = (1.4 + 0.4 * lv) * size.glow;
     st.glow.setMatrix(lv > 0.05 ? place(f.x, f.y - 0.1 + size.flameY * 0.6, f.z, 0, r, r * 0.8, r, M) : HIDDEN);
-    st.glow.setParams((0.01 + 0.16 * dark * dark) * Math.min(1, lv));
+    // (Home 05b: by night the fire is a light in the picture itself, and this wash, which stood in for one and
+    // would lie on its ground as a dull round patch, gives way to it.)
+    st.glow.setParams((0.01 + 0.16 * dark * dark) * Math.min(1, lv) * (1 - Math.min(1, firePoolOn(st.stage)?.strength ?? 0)));
     // Its smoke (art-1 fix 7): the chimneys' plume, a shade darker. Soft puffs of mist that leave the flame
     // one after another, rise nearly straight, lean a little with the wind, swell and thin away within two
     // columns. Posed on twos, as every puff is.

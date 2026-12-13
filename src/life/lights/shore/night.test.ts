@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { TimeSignal } from '@/life/api';
 import { partPhases, timeAt } from '@/life/signals';
 import { empireNightOn, gradeAt, gradeColor, useEmpireNight } from '@/render/grade';
-import { POOL_GONE, POOL_R, POOL_STEP, poolReach, poolStrength, sparsBurnt } from './firepool.system';
+import { POOL_GONE, POOL_R, POOL_STEP, poolReach, poolStrength, sparsBurnt, sparTall } from './firepool.system';
 import { lanternWanted } from './lantern.system';
 import { ANCHOR_OFF, FIRST_FAR, onRun, stations } from './promised';
 
@@ -38,6 +38,16 @@ describe('the pool of firelight', () => {
     expect(poolStrength(night(5), 0)).toBe(0);
     expect(poolStrength(night(5), 1)).toBeCloseTo(1);
     expect(poolStrength(night(5, 0.2), 1)).toBeLessThan(1);
+  });
+});
+
+describe('each spar is seen to matter', () => {
+  test('the flames stand taller by each spar burnt in the first night, and their own height on any other', () => {
+    expect(sparTall(night(5))).toBe(1);
+    expect(sparTall(night(4))).toBeGreaterThan(1.15);
+    expect(sparTall(night(3)) - sparTall(night(4))).toBeGreaterThan(0.15);
+    expect(sparTall(night(2)) - sparTall(night(3))).toBeGreaterThan(0.15);
+    expect(sparTall({ chapter: 2, night: 0.4, spars: 0 } as unknown as Parameters<typeof sparTall>[0])).toBe(1);
   });
 });
 
