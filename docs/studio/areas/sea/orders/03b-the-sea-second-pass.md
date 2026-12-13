@@ -190,3 +190,18 @@ Sea 03b, built 2026-12-13 on `studio/sea/03b-second-pass`. Pictures are in `.con
   `src/life/lights/{settlers,gold}.system.ts`, `src/life/lights/shore/**`. Nothing under
   `src/life/lights/sea/acts/` is yours either (Fighting's gun).
 - Your port is 5318. The browser only through `tools/turn.sh gpu`; one browser of yours at a time.
+
+## Director's notes (after the merge)
+- Merged as it stands (`08c244fa`). Seen by me in the agent's pictures (`heavy`, `lit`, `astern`,
+  `banks-ask`) and on the preview at the helm in `ready=heavy`: the dark water is wine and plum, never
+  slate; whitecaps are white crescents; glitter sparks on lit water; the top of `ready=gun` is cream.
+- Not done and ordered as 03e: the banks (the fix is in `src/render/shaders/composite.ts`), the sea's own
+  uniforms (`src/render/index.ts`), the frame cost read on a quiet machine, the whitecaps by night.
+- My own eye on what merged, for 03e: the far cloud over a noon sea is a heavy rust-umber band
+  (`03b-astern.png`, `03b-lit.png`): warm, but it reads as a dust storm over a sunny town. And from above
+  on a fresh game the mist over the sea at the top left is lilac-grey on slate-blue water
+  (`.context/director/sea3b-new.png` in `wt-lights`): that is the first minute of the game.
+- The older notes not started (scenes fully fitted, the kit aboard, the mist's peeling, the net's
+  picture) stay parked: none is in the first ten minutes.
+- The whole unit suite was started once by an empty file list. For every agent: a test command with no
+  file named is never run.
