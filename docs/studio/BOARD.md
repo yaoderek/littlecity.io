@@ -24,7 +24,7 @@ finished phases move to `LOG.md`.
     Prices now 400, 600, 900, 1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000; 7 up are set
     again from 05b's table. Queue: 04 (after Sea 04) → 05 → 06. Until 05 nothing on screen loads or carries.
 - Nothing waiting to merge. Derek's local preview (port 5198) is at the trunk's head; the dev site
-  https://yaoderek.github.io/littlecity-dev/ is at `2b5bd920`; links sent: `ready=dark`, `heavy`,
+  https://yaoderek.github.io/littlecity-dev/ is at `b88545bc`; links sent: `ready=dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, a fresh start.
 
 ## Next (in order)
