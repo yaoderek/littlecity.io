@@ -25,7 +25,7 @@ finished phases move to `LOG.md`.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
 - Trunk `a2bbfdc8` and on: nothing waiting to merge; the gate green at `a8cfeeef` (262 files, 1,706
   tests), running at `a2bbfdc8`. Derek's local preview (port 5198) has `a2bbfdc8`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ is being published with it. Links sent: `dark`, `heavy`,
+  https://yaoderek.github.io/littlecity-dev/ has `d26eba0c` (opened there: the storm, `dusk`). Links sent: `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`, re-added at a newer head), so a merge never waits for a
@@ -33,7 +33,7 @@ finished phases move to `LOG.md`.
 
 ## Next (in order)
 
-1. Ping Derek with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
+1. Derek pinged with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
    `second-block`, `almanac`). 09a returns: merge, `sim.test.ts`. 08 and Sea 10 return: look, merge.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06a (the
    morning to the first sale; then 06b a chain, a wish, the Flag; 06c goods at a glance), Sea 03b, Lighthouses 05, Fighting 05b, 03b,
