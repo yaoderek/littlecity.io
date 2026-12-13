@@ -34,16 +34,16 @@ reads; keep it under 60 lines.
   number still dead and the beam rests there. From the fourth on a second is pointed out with a thinner mark: the next
   number within 105 of a light, harder and richer. The map shows both with their prices. The Great one waits for all ten.
 - **The ten** (place · price · guard · trick · gift · from the fourth on, what it waits for):
-  1. **Firstlight** · a wild headland · 900 gold · none · only reach it; it teaches the four gifts · the keeper's store, 24 blocks
-  2. **The Dry Lamp** · a rock in open water · 1,400 gold, 4 casks of oil carried out, 2 a trip · the open sea · fills cask by cask · a Lighthouse piece
-  3. **The Fallen Tower** · a ruined island's headland · 2,000 gold, 40 blocks carried, 10 a trip · none · rebuilt a course a trip · a Flag: a second town there
-  4. **Wreckers' Rock** · an islet · 2,600 gold · wreckers and their false light · a duel, ship against ship · their hoard, 1,500 gold · Fighting: the ship's gun
-  5. **The Mole Light** · a town's harbour mole · 3,400 gold · the town holds it · won by peace: carry it what it wants · the town joins · Neighbours: wants, joining
+  1. **Firstlight** · a wild headland · 400 gold · none · only reach it; it teaches the four gifts · the keeper's store, 24 blocks
+  2. **The Dry Lamp** · a rock in open water · 600 gold, 4 casks of oil carried out, 2 a trip · the open sea · fills cask by cask · a Lighthouse piece
+  3. **The Fallen Tower** · a ruined island's headland · 900 gold, 40 blocks carried, 10 a trip · none · rebuilt a course a trip · a Flag: a second town there
+  4. **Wreckers' Rock** · an islet · 1,200 gold · wreckers and their false light · a duel, ship against ship · their hoard, 1,500 gold · Fighting: the ship's gun
+  5. **The Mole Light** · a town's harbour mole · 1,500 gold · the town holds it · won by peace: carry it what it wants · the town joins · Neighbours: wants, joining
   6. **The Red Fort** · the Red Sails' fort · no gold, a war · 5 longships, 20 men · the sea fight, then squads landed · fort, harbour, raids end · Fighting: fleet, squads
-  7. **The Iron Wall** · Iron Fleet · 5,600 gold · heavily walled off, guns do nothing · go round: a bridge from the islet behind · 2 Cannon pieces · Fighting: squads
-  8. **The Anchorage** · Iron Fleet · 7,000 gold · simply a great many enemies · a fleet and a galleon · their flagship comes home · Fighting: fleet command
-  9. **The Sealed Light** · Grey Court · 9,000 gold · capped in stone, no way in · a power from above breaks it open · a Monument piece · Fighting: bought powers
-  10. **The Gate** · Grey Court, nearest the capital · 12,000 gold · the Court itself · tribute or war, her choice · a pilot for the Great one's waters · Neighbours: standing
+  7. **The Iron Wall** · Iron Fleet · 2,500 gold · heavily walled off, guns do nothing · go round: a bridge from the islet behind · 2 Cannon pieces · Fighting: squads
+  8. **The Anchorage** · Iron Fleet · 3,000 gold · simply a great many enemies · a fleet and a galleon · their flagship comes home · Fighting: fleet command
+  9. **The Sealed Light** · Grey Court · 4,000 gold · capped in stone, no way in · a power from above breaks it open · a Monument piece · Fighting: bought powers
+  10. **The Gate** · Grey Court, nearest the capital · 5,000 gold · the Court itself · tribute or war, her choice · a pilot for the Great one's waters · Neighbours: standing
 - **The four gifts**, the same every time, given by the chain and never by a lighthouse's own code: the sea within 30
   columns is lit for good; the land within 16 comes out of the mist and can be built on at once, and building spreads it
   to 45 (a nation's fort clears 60); its one named gift comes home, once; the next is pointed out.

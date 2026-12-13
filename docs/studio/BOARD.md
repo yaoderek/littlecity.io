@@ -5,15 +5,15 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, both with a browser (the limit).
   - **Sea.** 02 lamp rules, 03 the sea seen, the shipyard half of 06 and 04 fit-out, acts, landfall
     (`a9768cf7`: ring and word, kit for gold, pennant, steps; no colour wave or mist peel) merged and
     seen. Written: 03b a second pass by eye (with 04's leftovers), 06b berths used, 06c the ship's
-    card. Queue: 03b → 06b → 05 → 07 ∥ 08, 06c, then 09 settlers aboard and ashore (Home's ask).
+    card, 09 settlers aboard and ashore (a dark home says why). Queue: 03b → 09 → 06b → 05 → 07 ∥ 08, 06c.
   - **Home.** Core decided (`areas/home.md`). 02 rules, 02b hands seen (`917d7988`) and 03 what goods
-    are for (`ad728ef0`) merged and seen. **04 the opening running** (`wt-studio-home4`, Fable, browser,
-    port 5313). **03b people from the first town running** (`wt-studio-home3b`, Opus, no browser).
-    Queue: 04 → 05 → 06 → (07 ∥ 08).
+    are for (`ad728ef0`) merged and seen; 03b people from the first town merged (`09d38bc7`: homes no walk
+    reaches stay empty; `ready=over-the-water` seen, nothing drawn for it until Sea 09). **04 the opening
+    running** (`wt-studio-home4`, Fable, browser, port 5313). Queue: 04 → 05 → 06 → (07 ∥ 08).
   - **Fighting.** **Survey running** (`wt-studio-fighting`, Fable, browser, port 5310): the core, the
     slots and its orders; order 02 is the ship's gun, free to start since Sea 04.
   - **Platform.** 05 every price re-set and 05b a route's gold (0.42 a ship; her quay holds twenty
@@ -32,14 +32,14 @@ finished phases move to `LOG.md`.
    Home 05. The browser that frees next after that: Lighthouses 04, then Sea 03b, Neighbours' survey.
 2. Fighting's survey returns: read the core and the orders, commit; start its no-browser rules orders
    at once and the ship's gun when a browser is free.
-3. Home 03b returns: merge, open `ready=over-the-water` myself; then Sea 09 can be written.
-4. Lighthouses 06 checks the Fallen Tower's Flag founds a town (number 3 lies about 25 columns from
+3. Lighthouses 06 checks the Fallen Tower's Flag founds a town (number 3 lies about 25 columns from
    Haverstock on seed 7; `ready=beacon` shows Haverstock's name over number 1's rock: Neighbours' survey
    to judge); if not, a fix to the placing. A Platform order to write: the chapter card and the guide's
    helm lessons wait until she is left. Fix cards: the driftwood log is small from the helm; the bar's
    last price is clipped; the feller in `ready=hands` stands in a bush; `ready=town` still pays jobs
    through `jobPaid`; the Empire bar's happiness number. Home's lead to say: a friendly town's trader
    sails on while away (2,117 of chapter 6's 4,499); capped like a till, chapter 5 pays only 834.
+   Platform: an edit with chains costs 3.68 ms of the 4 allowed since Home 03b (was 3.6): win back 0.3.
 
 ## Waiting on Derek
 
@@ -69,7 +69,7 @@ that is the cost he meant.
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 14 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b (Opus), Sea 03, 04, Home 04 (Fable) |
+| 1 Cores | 4 | 14 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, Home 02, 02b, 03, 03b (done), Lighthouses 02, 03, 06a, Platform 05, 05b (Opus), Sea 03, 04, Home 04 (Fable) |
 
 ## Decisions (newest first)
 
