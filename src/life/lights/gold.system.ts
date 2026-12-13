@@ -8,8 +8,9 @@
 //
 // Round A (Derek, 2026-12-09): steady income raises no coin at all: the gold count and the gold a second
 // simply tick, and a working building is read from the town itself (open shutters, turning sails, people
-// carrying). A coin rises only for one-time pay: a gathered bubble's pay, a job's, salvage, a trader's
-// deal, a spar's barrel (the `earned` events that are not `why: 'rate'`; before the rules give `why`, any
+// carrying). A coin rises only for one-time pay: a tapped bubble's pay, a job's, salvage, a trader's
+// deal, a spar's barrel (the `earned` events that are not `why: 'rate'` nor, Home 10b, `'auto'`: what a barn
+// or the taught gatherer gathers by itself comes in as quietly as steady income; before the rules give `why`, any
 // `earned` at a producer's coin place is taken as steady), a discovery's prize, and the return from time
 // away, when each roof gives up its coins in turn over five seconds, the biggest earner first (mend 10).
 // Every coin is drawn at COIN_SIZE of the first build's (1/1.4).
@@ -300,6 +301,8 @@ function attach(st: State, e: TownEmpire | null): void {
   if (!e) return;
   st.offs.push(
     e.on('earned', (p) => {
+      // (Home 10b) What the town gathers by itself (a barn, the taught gatherer) comes in quietly: no coin.
+      if (p.why === 'auto') return;
       if (!steady(p as { at: CellKey; why?: string }, () => e.producers())) {
         // (Home 10) Its coin rose at the click: no second one.
         const i = st.owed.indexOf(p.at);

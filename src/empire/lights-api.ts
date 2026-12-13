@@ -203,7 +203,7 @@ export interface Ripe {
   size?: 0 | 1 | 2 | 3;
 }
 
-/** People of the town going to gather a ripe bonus: they walk `stops` in order; the pay arrives at the last. */
+/** People of the town going to gather a ripe bonus: they walk `stops` in order; a job's pay arrives at the last (a tap's was paid at the tap, Home 10b). */
 export interface Gathering {
   id: number;
   key: string;
@@ -367,8 +367,12 @@ export { defend, CANNON_REACH } from './lights/fighting/defence';
 export type { Defence, Defences, DefenceHand, DefenceMarch, DefenceShot } from './lights/fighting/defence';
 export type Power = 'lightning' | 'bomb' | 'big-one';
 
-/** Why gold came in (`earned`): steady income, or a one-time payment of a kind. */
-export type EarnedWhy = 'rate' | 'gather' | 'job' | 'salvage' | 'deal' | 'spar' | 'away' | 'discovery';
+/**
+ * Why gold came in (`earned`): steady income, or a one-time payment of a kind. `'gather'` is a ripe bubble
+ * tapped (paid at the tap); `'auto'` is what the town gathers by itself (a barn, the taught gatherer):
+ * quiet, no coin, like `'rate'`.
+ */
+export type EarnedWhy = 'rate' | 'gather' | 'auto' | 'job' | 'salvage' | 'deal' | 'spar' | 'away' | 'discovery';
 
 export interface EmpireEvents {
   /** A raid's loss was taken (`raidOver`, or a raid never reported closed by the rules): `gold` carried off. */
@@ -397,7 +401,8 @@ export interface EmpireEvents {
   lighthouseGift: { id: string; name: string };
   /**
    * Gold came in (already counted in `gold`). `why`: `'rate'` is a producer's steady income (round sums as it
-   * accrues; the town draws nothing for it: passive income); every other `why` is one-time pay, shown with a
+   * accrues; the town draws nothing for it: passive income), and `'auto'` what the town gathers by itself
+   * (drawn nothing for either); every other `why` is one-time pay, shown with a
    * coin: a bubble gathered, a mini-game, salvage, a trader's deal, a spar's barrel on the first night.
    * (Time away and discoveries are their own events, `away` and `discovered`.) Always given by the rules;
    * optional only so that fakes written before it still type-check.
@@ -629,9 +634,9 @@ export interface Empire {
   allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' };
   buyBlocks(n: number): boolean;
   buySpecial(piece: SpecialPiece): boolean;
-  /** Gather a ripe bonus: a tap, a job (half as much again), or a barn (by itself). */
+  /** Gather a ripe bonus: a tap (paid now, at the crop), a job (half as much again, paid when carried in), or a barn (by itself: paid now, why 'auto'). */
   gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null;
-  /** The town reports each stop a gathering reaches; the pay arrives at the last. */
+  /** The town reports each stop a gathering reaches; a job's or a deal's pay arrives at the last. */
   carried(id: number, stop: number): void;
   /** A mini-game was played: `quality` 0–1. Pays gold (fishing) or blocks (felling), tapering after a few goes in a day. */
   jobPaid(job: string, quality: number, at: CellKey): { gold: number; blocks: number };

@@ -1,6 +1,7 @@
 // Ripe bubbles and gathering (ripe.system.ts): a bubble over each ripe grower; a tap gathers it through
-// `gather(key, 'tap')`; the goods go stop by stop with `carried(id, stop)` for each; its one coin rises at the
-// tap, from the bubble, far or near (Home 10); a miss is not taken; nothing in Free build.
+// `gather(key, 'tap')`, which the rules pay at once (Home 10b); the goods go stop by stop with `carried(id,
+// stop)` for each; its one coin rises at the tap, from the bubble, far or near (Home 10); a miss is not taken;
+// nothing in Free build.
 // (No board here: the goods are taken along at a walk's pace; the people's part is the town's chains.)
 
 import { describe, expect, test } from 'vitest';
@@ -40,29 +41,39 @@ describe('ripe bubbles and gathering', () => {
     expect(tapAt(rec.stage, down(10, 10))).toBe(false);
   });
 
-  test('a bubble over each ripe grower; a tap gathers it, the goods go stop by stop, the pay rises at the end', () => {
-    const stops = [key(14, 1, 10), key(18, 1, 10)];
+  test('a bubble over each ripe grower; a tap gathers it and is paid at the tap; the goods go stop by stop', () => {
+    // As the rules give them: the crop's own cell first, then where the load is carried to.
+    const stops = [key(10, 1, 10), key(18, 1, 10)];
     const e = fakeEmpire({ ripe: [{ key: 'wheat-field@1', at: key(10, 1, 10), kind: 'wheat-field', golden: false }, { key: 'orchard@2', at: key(30, 1, 30), kind: 'orchard', golden: true }], stops: () => stops });
     const { rec, step, on, coins } = run(e);
     step(0.6);
     expect(new Set(on().bubbles)).toEqual(new Set(['wheat-field@1', 'orchard@2']));
     expect(tapAt(rec.stage, down(10, 10))).toBe(true);
     expect(e.calls[0]).toEqual(['gather', 'wheat-field@1', 'tap']);
+    // (Home 10b) The rules pay a tap at the tap, at the crop's cell (the fake pays nothing by itself).
+    e.emit('earned', { at: stops[0]!, gold: 20, why: 'gather' } as never);
     step(0.6);
     expect(on().bubbles).toEqual(['orchard@2']);
     expect(on().playing).toBe(1);
     step(30);
     expect(e.calls.filter((c) => c[0] === 'carried').map((c) => c[2])).toEqual([0, 1]);
     expect(on().paid).toBe(1);
-    // (Home 10) Its one coin rose at the tap; the rules' `earned` (why 'gather') at the journey's end raises no second.
+    // (Home 10, 10b) Its one coin rose at the tap; the rules' pay at the tap raised no second, and the
+    // journey's end pays nothing more.
     expect(on().firsts).toBe(1);
-    e.emit('earned', { at: stops[1]!, gold: 30, why: 'gather' } as never);
     step(3);
-    expect(coins().launched).toBe(1);
-    // (Another pay there, not a tap's, has its own coin.)
+    expect(coins()).toMatchObject({ launched: 1, waiting: 0 });
+    // (Another pay there, not a tap's, has its own coin: a deal, or an old save's load carried in.)
     e.emit('earned', { at: stops[1]!, gold: 30, why: 'deal' } as never);
     step(3);
     expect(coins().launched).toBe(2);
+    e.emit('earned', { at: stops[1]!, gold: 30, why: 'gather' } as never);
+    step(3);
+    expect(coins().launched).toBe(3);
+    // What the town gathers by itself: no coin.
+    e.emit('earned', { at: stops[1]!, gold: 30, why: 'auto' } as never);
+    step(3);
+    expect(coins().launched).toBe(3);
   });
 
   test('(Home 10) the coin, every time: one at the tap, from the bubble, whether the pay is far off or near', () => {
