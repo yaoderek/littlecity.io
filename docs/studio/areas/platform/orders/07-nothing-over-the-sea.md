@@ -51,3 +51,76 @@ The departure stall (`planDeparture`) and the cost of an edit: a later Platform 
 measure in. The almanac, the first night (Home 05). Anything drawn on the sea (Sea).
 
 ## Result   (the builder fills this in, then stops)
+
+No browser was opened (the order's ruling: the director looks). No picture, so "Done means seen" point 3 is the director's.
+
+### Done
+
+- **One answer to "is she at a helm".** `src/life/lights/at-helm/at-helm.ts`: the member `atHelm()` and the event
+  `onAtHelm(fn)` (returns its off). Set only by the sea, `setAtHelm(...)`, in `src/life/lights/sea/start.ts`: the
+  one line in its frame that toggled `lc-at-helm` now calls it, and its dispose's `classList.remove` became
+  `setAtHelm(false)` (plus the import and the comment over the line: four lines). Setting it keeps the class
+  `lc-at-helm` exactly as before, so Sea's other CSS is untouched. `src/app/lights.ts` is not touched.
+  Proved by `src/life/lights/at-helm/at-helm.test.ts`.
+- **The chapter card waits.** The chapter card is the guide's `chapter-N` note (`src/ui/lights/guide/steps.ts`,
+  `chapterMark`); no other code listens to the rules' `chapter` event. At a helm, in a fight or while a film
+  plays (any job or moment that puts the interface away) the guide is paused (`outOfSight`). A chapter's card is
+  now `mark`: when owed it is said before anything else and never held back by HOLD, so it shows on the guide's
+  first look after she is left (0.2 s, then its 0.38 s swap). A passed chapter's card counts as done, so only
+  the latest is ever owed. The guide's memory is read and written through `progressFrom` / `keptOf` (the same
+  `state.guide` shape as before). Proved in `src/ui/lights/guide/steps.test.ts`, block "nothing over the sea but
+  the sea": owed and shown once; only the latest; put away and back (same step, same time); in a fight or film;
+  said before an older note, which comes after; saved and loaded at the helm with the card owed (through JSON),
+  shown once on landing and never after the next load; a broken save never throws.
+- **The guide waits.** At a helm the guide shows nothing, its step and time do not move, nothing times out or
+  counts as seen (only things done by any route are still marked done, as in the map before). On being left
+  the guide looks again on the next frame (`onAtHelm` resets its counter). Test: "at a helm the guide's step is
+  unchanged over 120 s".
+- **Helm lessons.** Cut: `reach` ("Things in reach show a pill. Press E or tap it to act."), the one step said
+  only at the helm; the sea's ring with its one word and its E key, and the keys line once, say the same. Its
+  line is cut from all eight locale files (English is the key). Kept: `helm` ("Tap the wheel over the boat to
+  take the helm.", said ashore, pointing at the wheel) and `beacon` ("Sail to the dead beacon and relight it…",
+  the chapter's goal step, said ashore once the helm is known and read by the goal line); at a helm it waits
+  like the rest. The `aboard` flag and `advance`'s `only` option are gone with it.
+- **Sea's stopgap is deleted**: the `.lc-at-helm .lc-tutor` rule and its comment in `src/life/lights/sea/sea.css`.
+- **Raids**: nothing held. Their bell and end lines go through the count's line (`src/ui/lights/raid.ts`), not
+  the chapter card, and a raid never starts at a helm.
+- **Scene: `?empire=new&ready=chapter-at-helm`** (`src/life/lights/at-helm/chapter-at-helm.scene.ts`, found by
+  name; the scene loader only looks under `src/life/lights/**` and `src/app/ready/**`, so it lies beside the
+  at-helm answer, not beside the guide). It starts from `beacon`, takes the helm, and writes the guide as a
+  player past chapter 3 keeps it. **What to watch:** within ten seconds, at the helm off the dead beacon with
+  the ring and "Relight" over it, and nothing else over the water. Press E (or click Relight): the relight plays
+  and chapter 4 turns while she is at the helm; still nothing over the sea. When the view lifts ashore by
+  itself (landfall), or on Leave, "Chapter 4: Not alone. Smoke on the horizon." comes up within a second, once.
+  Take the helm again before reading it: it goes away and comes back on leaving. Test:
+  `src/life/lights/at-helm/chapter-at-helm.test.ts` (opens it as the shell does, seed 7, relights through the
+  rules and plays the guide's turns).
+
+### Not done, or weaker than asked
+
+- Not looked at in a browser, no picture. The card's timing on the real lift ashore (how soon the interface
+  comes back after the landfall's lift) was not seen.
+- The guide is proved through its pure turn (`advance`, `outOfSight`, the save helpers) and the scene's rules;
+  the DOM frame in `src/ui/lights/guide/index.ts` has no test (the unit project runs without a DOM).
+- `npm run perf:edit` not run: nothing here runs on an edit, and the guide's frame does less at a helm.
+
+### Tests run
+
+`src/life/lights/at-helm` (5), `src/ui/lights` (12 files, 87), `src/i18n` (27), `src/app/ready/scene.test.ts`,
+`src/app/lights.test.ts` and `src/life/lights/sea/scenes.test.ts` (15): all pass. Typecheck clean; eslint clean
+on `src/ui/lights/guide`, `src/life/lights/at-helm`, `src/life/lights/sea/start.ts`. Free build's digest prints
+`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+### Traps
+
+- `atHelm()` is a page-wide answer (one sea at a time, like the class it keeps). Tests that set it must set it
+  back (`afterEach(() => setAtHelm(false))`).
+- A scene test that relights must tell the rules of the world first (`setFire`, `setFinds`, `setLighthouses`).
+
+### Asks
+
+1. Shell (`src/app/main.ts`, `guideSource`): `job` is no longer read by the guide; drop it when the shell is next
+   opened.
+2. Other screens that ask "at the helm?" through `jobs.frame.active === 'helm'` (`src/app/main.ts` towns'
+   `atHelm`, the sea's own frame) may move to `atHelm()` / `onAtHelm` from `src/life/lights/at-helm/at-helm.ts`.
+3. Platform 06: `chapter-at-helm` starts from `beacon`; it moves with it to the new landing.
