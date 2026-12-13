@@ -162,6 +162,6 @@ the stage, the wisp a thin warm thread, "Carry up 2 casks". Lit, the lamp burns 
 - The wisp faint by day from the helm: left. It is a hint, and the tower is the mark.
 
 **Seen and not this card's.** In `ready=dry-lamp` the mist over the sea round the island is a heavy plum,
-most of the frame. The Sky rule is a warm cloud, never a dark one. This is the same thing as the board's
-"mist's edge a dark plum band", and it is bigger than a fix card: an order for the mist's owner (Platform)
-when a browser is free.
+most of the frame. It is Sea 03b's dark water (wine and plum, chosen so the lit circle reads), not a
+fault of this card. Whether so much plum is the Sky look is for Derek's eye on `ready=dry-lamp`: asked,
+no order until he says.

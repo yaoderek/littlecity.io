@@ -35,9 +35,9 @@ finished phases move to `LOG.md`.
 
 ## Next (in order)
 
-1. Derek is playing the dev site (2026-12-13): his notes become orders. The three and the gate
+1. Derek is playing the dev site (2026-12-13): his notes become orders. Asked: is the dark sea in `ready=dry-lamp` too much plum (Sea 03b's dark water)? The three and the gate
    return: look, merge, the next browser order starts.
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b3 (running), 06b4, 05e, 06c goods at a glance, the mist over the sea warm not plum (Platform, to write; `after-dry-lamp3.png`), Fighting 03b, Lighthouses 06's other two cards, Sea 11, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b3 (running), 06b4, 05e, 06c goods at a glance, Fighting 03b, Lighthouses 06's other two cards, Sea 11, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5325. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
 3. Platform 09 the stalls (written, Opus, a browser): a ship setting out, the `harbour` step at the
