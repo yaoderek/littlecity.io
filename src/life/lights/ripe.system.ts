@@ -195,7 +195,7 @@ function finish(st: State, pl: Playing): void {
   }
   pl.done = true;
   st.paid++;
-  // Its pay rises from the rules' `earned` (why 'gather') at the end (gold.system.ts), never twice.
+  // (Home 10b) A tap was paid at the tap, its coin with it; only a load from an old save pays here, once.
 }
 
 /** Seconds from the start to the pay, roughly: the walk to the grower, the work, the stops, a pause at each. */
