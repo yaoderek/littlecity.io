@@ -635,7 +635,7 @@ float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   // Inside lit water the cloud stands thin over the sea (it shows through a little); her lamp washes the water warm.
   float thin = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * step(1.5, uCloudLit.x) * water;
   float cover = mix(1.0 - 0.16 * thin, veil, s);
-  cover = max(cover, gSeaPool * (0.1 + 0.34 * dk) * water);
+  cover = max(cover, gSeaPool * (0.22 + 0.3 * dk) * water);
   // (Lit water is warmer: the cloud's own warm cream laid very thinly over it.)
   cover = max(cover, 0.11 * thin);
   // (No denser lip at the border any more, art-3 fix 15: it read as a pale ring lying on the player's grass.
@@ -672,7 +672,7 @@ vec3 mistTone(float mott){
   // (Along the lit edge the first columns are peach, the dusk lying on the water, as light as the blue beside
   // them: blue met by a plain umber would pass through lilac-grey.)
   float du = seaDusk();
-  vec3 wt = mix(vec3(0.6, 0.37, 0.27), vec3(0.46, 0.24, 0.25), smoothstep(0.1, 1.0, dk));
+  vec3 wt = mix(vec3(0.58, 0.38, 0.29), vec3(0.44, 0.25, 0.3), smoothstep(0.1, 1.0, dk));
   wt = mix(vec3(1.0, 0.71, 0.52), wt, smoothstep(0.0, 0.9, du));
   wt *= 0.93 + 0.14 * mistN(gSeaAt * 0.07 + 9.0);
   float sw = seaSwell(gSeaAt) * seaHeavy() * smoothstep(0.0, 6.0, gSeaEdge);

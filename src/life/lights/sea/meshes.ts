@@ -190,3 +190,57 @@ export function strokeMesh(): MeshData {
     return b.build();
   });
 }
+
+/** The pencil of a whitecap's underline. */
+const CAP_PENCIL = '#6a5148';
+
+/**
+ * A whitecap (Sea, order 03b): a short pale crest lying on the water, 1 long along +Z, breaking toward +X (1 wide at
+ * its middle, its line bowed forward like a crest's), a pencil line under it along the side it came from. The caller scales it.
+ * White alone on a stroke read as a dark sliver (its outline was most of it): the crest is a body, the line a part.
+ */
+export function capMesh(): MeshData {
+  return cached('voyage-cap', () => {
+    const b = new MeshBuilder({ ink: 'voyage-cap' });
+    const at: [number, number][] = [[0, 0.25], [0.06, 0.6], [0.2, 0.88], [0.5, 1], [0.8, 0.88], [0.94, 0.6], [1, 0.25]];
+    const bow = (z: number): number => 1.1 * (1 - (2 * z - 1) ** 2);
+    b.with({ color: PALETTE.white, ink: 'stroke', pattern: PATTERN.none }, () => {
+      for (let i = 0; i < at.length - 1; i++) {
+        const [z0, w0] = at[i]!, [z1, w1] = at[i + 1]!;
+        b.quad([bow(z0), 0, z0], [bow(z1), 0, z1], [bow(z1) + w1, 0, z1], [bow(z0) + w0, 0, z0]);
+      }
+    });
+    b.with({ color: CAP_PENCIL, ink: 'stroke', pattern: PATTERN.none }, () => {
+      for (let i = 0; i < at.length - 1; i++) {
+        const [z0, w0] = at[i]!, [z1, w1] = at[i + 1]!;
+        b.quad([bow(z0) - 0.34 * w0, 0, z0], [bow(z1) - 0.34 * w1, 0, z1], [bow(z1), 0, z1], [bow(z0), 0, z0]);
+      }
+    });
+    return b.build();
+  });
+}
+
+/** A glint on lit water (Sea, order 03b): a four-pointed spark lying flat, 1 long along Z, 0.7 across. */
+export function glintMesh(): MeshData {
+  return cached('voyage-glint', () => {
+    // (The ink id is the terrain's sea's own, terrain.gen.ts `setInk('sea')`: the pen draws no line between the
+    // two, so a spark is light on the water, as the water's own white wavelets are, never an outlined thing.)
+    const b = new MeshBuilder({ ink: 'terrain' });
+    b.with({ color: PALETTE.white, ink: 'sea', pattern: PATTERN.none }, () => {
+      const p = (deg: number, r: number): Vec3 => [r * Math.sin((deg * Math.PI) / 180), 0, r * Math.cos((deg * Math.PI) / 180)];
+      for (const [deg, r] of [[0, 0.5], [90, 0.35], [180, 0.5], [270, 0.35]] as const) b.quad([0, 0, 0], p(deg - 45, 0.13), p(deg, r), p(deg + 45, 0.13));
+    });
+    return b.build();
+  });
+}
+
+/** A drop of spray (Sea, order 03b): a small white ball, 1 across, its middle at the origin. */
+export function sprayMesh(): MeshData {
+  return cached('voyage-spray', () => {
+    const b = new MeshBuilder({ ink: 'voyage-spray' });
+    b.with({ color: PALETTE.white, ink: 'stroke', pattern: PATTERN.none }, () => {
+      b.lathe([[0.3, -0.4], [0.47, -0.2], [0.5, 0], [0.47, 0.2], [0.3, 0.4], [0, 0.5]], { segments: 6, capBottom: true });
+    });
+    return b.build();
+  });
+}

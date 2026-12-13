@@ -26,8 +26,8 @@ const PORT = Number(flags.port ?? 5318);
 /** Each run: a scene's address, then steps. A step is [what, arg]. */
 const RUNS = [
   { id: 'dark', q: 'ready=dark', steps: [['wait', 3000], ['shot', 'dark'], ['lookhome'], ['wait', 1500], ['shot', 'astern'], ['down', 'KeyW'], ['wait', 9000], ['shot', 'past'], ['up', 'KeyW']] },
-  { id: 'lit', q: 'ready=voyage', steps: [['helm'], ['wait', 1200], ['down', 'KeyW'], ['wait', 4000], ['shot', 'lit'], ['up', 'KeyW']] },
-  { id: 'heavy', q: 'ready=heavy', steps: [['wait', 1500], ['down', 'KeyW'], ['wait', 2200], ['shot', 'heavy'], ['plunge'], ['shot', 'spray-1'], ['wait', 330], ['shot', 'spray-2'], ['wait', 330], ['shot', 'spray-3'], ['up', 'KeyW'], ['marks']] },
+  { id: 'lit', q: 'ready=voyage', steps: [['helm'], ['wait', 1200], ['down', 'KeyW'], ['wait', 4000], ['shot', 'lit'], ['up', 'KeyW'], ['marks']] },
+  { id: 'heavy', q: 'ready=heavy', steps: [['wait', 1500], ['down', 'KeyW'], ['wait', 4200], ['shot', 'heavy'], ['plunge'], ['shot', 'spray-1'], ['wait', 330], ['shot', 'spray-2'], ['wait', 330], ['shot', 'spray-3'], ['up', 'KeyW'], ['marks']] },
   { id: 'banks', q: 'ready=beacon', steps: [['helm'], ['wait', 3000], ['shot', 'banks'], ['drag', [500, 0]], ['wait', 1200], ['shot', 'banks-round']] },
   { id: 'gun', q: 'ready=gun', steps: [['helm'], ['wait', 3000], ['shot', 'gun']] },
   { id: 'dusk', q: 'ready=dusk', steps: [['wait', 3000], ['shot', 'dusk']] },

@@ -38,7 +38,7 @@ import { CLIMB, LAUNCH_WAIT, ROW, type Relighting } from '@/empire/voyage/voyage
 import { groundY, isLand } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
-import { boatMesh, dinghyMesh, furlMesh, lanternMesh, pennantMesh, RIG, sailMesh, strokeMesh } from './meshes';
+import { boatMesh, capMesh, dinghyMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, sailMesh, sprayMesh, strokeMesh } from './meshes';
 import { seaOf, type SeaShow } from './show';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -69,7 +69,20 @@ interface Stroke {
   wind: boolean;
   /** (Sea, order 03) A glint on lit water, a whitecap or the bow's spray in a heavy sea; else the wake's and the wind's. */
   mark?: 'glint' | 'cap' | 'spray';
+  /** (03b) Which mesh the slot draws (a slot keeps its own), and a mark's width or size in columns. */
+  kind: 'line' | 'glint' | 'cap' | 'spray';
+  wide?: number;
 }
+
+/** (03b) The sea's marks are white bodies of their own, lit by themselves so the dark water's veil never dulls them. */
+const MARKS = {
+  glint: { mesh: glintMesh, most: (): number => capFor(150, 50, 0) },
+  cap: { mesh: capMesh, most: (): number => capFor(72, 28, 0) },
+  spray: { mesh: sprayMesh, most: (): number => capFor(36, 16, 0) },
+};
+/** An instance's fourth number at 2: fully self-lit and never under the mist (render/shaders/surface.ts). */
+const SELF_LIT = 2;
+
 
 interface State {
   stage: LifeStage;
@@ -372,18 +385,22 @@ function stepErrand(st: State, dt: number, seconds: number): void {
 
 // ───────────────────────────────────────────────────── wake and streaks ──
 
-function stroke(st: State, s: Omit<Stroke, 'h' | 't'>): void {
-  // (The wake's and the wind's keep their own share: the sea's marks are counted beside them.)
-  const cap = s.mark ? capFor(120, 44, 0) : capFor(24, 12, 0);
+function stroke(st: State, s: Omit<Stroke, 'h' | 't' | 'kind'>): void {
+  // (The wake's and the wind's keep their own share: each of the sea's marks is counted by itself.)
+  const kind = s.mark ?? 'line';
+  const cap = s.mark ? MARKS[s.mark].most() : capFor(24, 12, 0);
   if (cap === 0) return;
-  if (!s.mark && st.strokes.filter((k) => !k.mark && k.t < k.life).length >= cap) return;
-  let slot = st.strokes.find((k) => k.t >= k.life);
+  const same = st.strokes.filter((k) => k.kind === kind);
+  if (!s.mark && same.filter((k) => k.t < k.life).length >= cap) return;
+  let slot = same.find((k) => k.t >= k.life);
   if (!slot) {
-    if (st.strokes.length >= cap) return;
-    slot = { h: st.stage.spawnMesh(strokeMesh(), HIDDEN), t: 0, life: 0, x: 0, z: 0, yaw: 0, len: 0, vx: 0, vz: 0, wind: false };
+    if (same.length >= cap) return;
+    const h = st.stage.spawnMesh(s.mark ? MARKS[s.mark].mesh() : strokeMesh(), HIDDEN);
+    if (s.mark) h.setParams(1, 0, 0, SELF_LIT);
+    slot = { h, t: 0, life: 0, x: 0, z: 0, yaw: 0, len: 0, vx: 0, vz: 0, wind: false, kind };
     st.strokes.push(slot);
   }
-  Object.assign(slot, { mark: undefined }, s, { t: 0 });
+  Object.assign(slot, { mark: undefined, wide: undefined }, s, { t: 0 });
 }
 
 function stepStrokes(st: State, dt: number): void {
@@ -403,9 +420,19 @@ function stepStrokes(st: State, dt: number): void {
       // A glint comes and goes where it is (it swells and thins, never pops); a whitecap rolls on with the swell,
       // lengthening as it breaks; the spray flies out from the bow and falls.
       const bell = Math.sin(Math.PI * u);
-      if (s.mark === 'glint') s.h.setMatrix(place(s.x, SEA_Y + 0.014, s.z, s.yaw, 0.035 + 0.075 * bell, 1, s.len * (0.15 + 0.85 * bell * bell), st.m2));
-      else if (s.mark === 'cap') s.h.setMatrix(place(s.x, SEA_Y + 0.016 + 0.05 * bell, s.z, s.yaw, 0.05 + 0.08 * bell, 1, s.len * (0.4 + 0.6 * Math.min(1, u * 2.5)) * (0.3 + 0.7 * Math.min(1, (1 - u) * 3)), st.m2));
-      else s.h.setMatrix(place(s.x, SEA_Y + 0.05 + 0.55 * bell * s.len, s.z, s.yaw, 0.06 * (1 - u * 0.6), 1, s.len * (0.5 + 0.5 * bell), st.m2));
+      const wide = s.wide ?? 0.2;
+      if (s.mark === 'glint') {
+        const k = s.len * Math.sqrt(bell);
+        s.h.setMatrix(place(s.x, SEA_Y + 0.02, s.z, s.yaw, k, 1, k, st.m2));
+      } else if (s.mark === 'cap') {
+        // (It breaks: thin, then full, then drawn out thin again as the swell leaves it.)
+        const full = Math.min(1, u * 4) * Math.min(1, (1 - u) * 2.5);
+        s.h.setMatrix(place(s.x, SEA_Y + 0.02 + 0.04 * bell, s.z, s.yaw, wide * (0.25 + 0.75 * full), 1, s.len * (0.55 + 0.45 * Math.min(1, u * 2.5)), st.m2));
+      } else {
+        // (A drop: up and out from the bow, falling, smaller as it goes.)
+        const k = wide * (1 - 0.55 * u);
+        s.h.setMatrix(place(s.x, SEA_Y + 0.1 + 1.2 * bell * s.len, s.z, s.yaw, k, k, k, st.m2));
+      }
       continue;
     }
     const y = SEA_Y + 0.012 - (1 - rise) * 0.03 - u * u * 0.045;
@@ -441,40 +468,53 @@ const SWELL = { dx: 0.844, dz: 0.537, pace: 1.07 };
 /** She pitches and rolls this much at most in a heavy sea (radians: 6 degrees). */
 const TOSS = (6 * Math.PI) / 180;
 
-/** Lit water glitters: small glints round her wherever the water is lit, thinning to nothing along its edge. */
+/**
+ * Lit water glitters (03b): four-pointed sparks, white, where the sun lies on it: in patches a few columns across
+ * (never an even scatter, which reads as dirt, and never one alone, which reads as a gull), a few close round her;
+ * thinning to nothing along the lit water's edge.
+ */
+/** A patch of sun on lit water is about this many columns across. */
+const SUN_PATCH = 5;
 function glitter(st: State, v: SeaShow['voyage'], x: number, z: number, dt: number): void {
   if (rough() || !st.shape) return;
-  // About twenty a second asked for; each a small four-pointed spark (two strokes crossed) that swells and thins.
-  for (let due = dt * 20 + rand(st.glintSeq, 'glint-due'); due >= 1; due--) {
+  for (let due = dt * 460 + rand(st.glintSeq, 'glint-due'); due >= 1; due--) {
     const n = st.glintSeq++;
-    const a = rand(n, 'glint-a') * Math.PI * 2, r = 2 + Math.sqrt(rand(n, 'glint-r')) * 17;
+    const a = rand(n, 'glint-a') * Math.PI * 2, r = 1.2 + Math.sqrt(rand(n, 'glint-r')) * 11;
     const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    // The sun's patches: a cell in three, fullest at its middle.
+    const cx = Math.floor(px / SUN_PATCH), cz = Math.floor(pz / SUN_PATCH);
+    const mid = Math.hypot(px / SUN_PATCH - cx - 0.5, pz / SUN_PATCH - cz - 0.5) * 2;
+    const sunny = rand(cx, 'sun', cz) < 0.45 ? 1 - Math.min(1, mid * mid * 1.2) : 0;
+    if (rand(n, 'glint-sun') >= Math.max(sunny, r < 3.5 ? 0.12 : 0)) continue;
     if (isLand(st.shape, px, pz) || v.darkAt(px, pz) > 0) continue;
     // Toward the edge fewer and fewer: how many of four points a little way off are lit too.
     let lit = 0;
-    for (const [ox, oz] of [[5, 0], [-5, 0], [0, 5], [0, -5]] as const) if (v.darkAt(px + ox, pz + oz) <= 0) lit++;
+    for (const [ox, oz] of [[5, 0], [-5, 0], [0, 5], [0, -5]] as const) if (v.darkAt(px + ox, pz + oz) <= 0 && !isLand(st.shape, px + ox * 0.2, pz + oz * 0.2)) lit++;
     if (rand(n, 'glint-edge') * 4 >= lit) continue;
-    const life = 0.9 + rand(n, 'glint-life') * 0.9, len = 0.3 + rand(n, 'glint-len') * 0.34, lean = (rand(n, 'glint-yaw') - 0.5) * 0.4;
-    // (Each stroke is drawn from its tail: the two are set back half their length so they cross at the point.)
-    for (const turn of [0, Math.PI / 2]) {
-      const yw = lean + turn, half = (turn ? len * 0.7 : len) / 2;
-      stroke(st, { mark: 'glint', life, x: px - Math.sin(yw) * half, z: pz - Math.cos(yw) * half, yaw: yw, len: turn ? len * 0.7 : len, vx: 0, vz: 0, wind: false });
-    }
+    stroke(st, { mark: 'glint', life: 1.1 + rand(n, 'glint-life') * 1.1, x: px, z: pz, yaw: 0.5 + (rand(n, 'glint-yaw') - 0.5) * 0.4, len: 0.26 + rand(n, 'glint-len') ** 2 * 0.42, vx: 0, vz: 0, wind: false });
   }
   st.glintSeq++;
 }
 
-/** A heavy sea's pencilled whitecaps on the swells round her, rolling on with them. */
+/**
+ * A heavy sea's whitecaps (03b): short white crests with a pencil line under them, lying along the swell and
+ * rolling on with it, more of them and thicker as the sea grows heavier. Only on explored water: they are lit by
+ * themselves and would lie over the cloud otherwise.
+ */
 function whitecaps(st: State, x: number, z: number, heavy: number, dt: number): void {
   if (heavy < 0.15 || rough() || !st.shape) return;
-  for (let due = dt * 16 * heavy + rand(st.capSeq, 'cap-due'); due >= 1; due--) {
+  const seen = st.show?.seen;
+  for (let due = dt * 44 * heavy + rand(st.capSeq, 'cap-due'); due >= 1; due--) {
     const n = st.capSeq++;
-    const a = rand(n, 'cap-a') * Math.PI * 2, r = 2.5 + Math.sqrt(rand(n, 'cap-r')) * 15;
+    const a = rand(n, 'cap-a') * Math.PI * 2, r = 1.2 + Math.sqrt(rand(n, 'cap-r')) * 12;
     const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (isLand(st.shape, px, pz)) continue;
+    // (Where it will be when it dies, too: it rolls on about three columns.)
+    const tx = px + SWELL.dx * 3.4, tz = pz + SWELL.dz * 3.4;
+    if (isLand(st.shape, px, pz) || isLand(st.shape, tx, tz) || (seen && !(seen(px, pz) && seen(tx, tz)))) continue;
     // Along the crest (across the swell's way), a little askew.
-    const yaw = Math.atan2(-SWELL.dz, SWELL.dx) + (rand(n, 'cap-yaw') - 0.5) * 0.5;
-    stroke(st, { mark: 'cap', life: 1.8 + rand(n, 'cap-life') * 1.4, x: px, z: pz, yaw, len: 0.4 + rand(n, 'cap-len') * 0.7, vx: SWELL.dx * SWELL.pace, vz: SWELL.dz * SWELL.pace, wind: false });
+    const yaw = Math.atan2(-SWELL.dz, SWELL.dx) + (rand(n, 'cap-yaw') - 0.5) * 0.4;
+    const len = 0.3 + rand(n, 'cap-len') * (0.25 + 0.45 * heavy);
+    stroke(st, { mark: 'cap', life: 1.8 + rand(n, 'cap-life') * 1.4, x: px, z: pz, yaw, len, wide: 0.035 + (0.025 + 0.06 * rand(n, 'cap-wide')) * heavy, vx: SWELL.dx * SWELL.pace, vz: SWELL.dz * SWELL.pace, wind: false });
   }
   st.capSeq++;
 }
@@ -535,9 +575,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   if (down && !st.plunged && !rough()) {
     const n = st.capSeq++;
     const bx = x + sx * (RIG.bow - 0.1), bz = z + sz * (RIG.bow - 0.1);
-    for (let i = 0; i < 6; i++) {
-      const side = i % 2 ? 1 : -1, out = 0.5 + rand(n, 'spray-out', i) * 0.9, on = 0.3 + rand(n, 'spray-on', i) * 0.8;
-      stroke(st, { mark: 'spray', life: 0.9 + rand(n, 'spray-life', i) * 0.6, x: bx + sz * side * 0.15, z: bz - sx * side * 0.15, yaw: yaw + Math.PI + side * (0.5 + rand(n, 'spray-yaw', i) * 0.7), len: 0.35 + rand(n, 'spray-len', i) * 0.4, vx: sz * side * out + sx * on, vz: -sx * side * out + sz * on, wind: false });
+    for (let i = 0; i < 22; i++) {
+      // (Out to both sides and on ahead, high enough to be seen past her sail from astern.)
+      const side = i % 2 ? 1 : -1, out = 0.9 + rand(n, 'spray-out', i) * 1.9, on = 0.1 + rand(n, 'spray-on', i) * 1.0;
+      stroke(st, { mark: 'spray', life: 0.9 + rand(n, 'spray-life', i) * 0.6, x: bx + sz * side * 0.15, z: bz - sx * side * 0.15, yaw: 0, len: 0.3 + rand(n, 'spray-len', i) * 0.6, wide: 0.11 + rand(n, 'spray-wide', i) * 0.15, vx: sz * side * out + sx * on, vz: -sx * side * out + sz * on, wind: false });
     }
   }
   st.plunged = down;
