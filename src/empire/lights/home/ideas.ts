@@ -78,7 +78,7 @@ export function ideasOf(ctx: Ctx): Ideas {
     }
   }
   /** What a look shows that may go again (the seller pulled down, the loaf's chain broken, the Flag lost): marked once seen. */
-  const PASSING: readonly Idea[] = ['gold', 'chain', 'flag'];
+  const PASSING: readonly Idea[] = ['gold', 'buying', 'chain', 'flag'];
   function knows(idea: Idea): boolean {
     if (marked(idea)) return true;
     if (!shows(idea)) return false;

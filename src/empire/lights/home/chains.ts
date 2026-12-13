@@ -24,7 +24,7 @@ import { CARRY, GOOD_VALUE, LINK_TAKERS } from '../tuning';
 export type Good = ChainLink['good'];
 
 /** What each source makes and who takes it. */
-const MAKES: Partial<Record<ProducerKind, { good: Good; to: readonly ProducerKind[] }>> = {
+export const MAKES: Partial<Record<ProducerKind, { good: Good; to: readonly ProducerKind[] }>> = {
   'wheat-field': { good: 'grain', to: ['windmill'] },
   windmill: { good: 'flour', to: ['bakery'] },
   bakery: { good: 'loaves', to: ['stall', 'inn', 'shop'] },

@@ -14,6 +14,7 @@ import { createEmpire } from '../lights-api';
 import { findLinks, shareOf } from './home/chains';
 import { knowingGold, play, played, town } from './testing';
 import { findProducers } from './home/gold';
+import { happinessFactor } from './home/rules';
 import { BARN_REACH, BOAT_EVERY, FIRST_BOAT, CHAIN_UNIT, GOOD_VALUE, LINK_FULL, LINK_NONE, RATE, RIPE_BY_JOB, RIPEN } from './tuning';
 
 function entry(id: string) {
@@ -141,7 +142,7 @@ describe('chains', () => {
         b.house(30, 30, { w: 4, d: 2 }); // 4 people: 2 workers, and too few to feel a want
       }, e);
       play(e, BOAT_EVERY * 3);
-      return e.rate;
+      return e.rate / happinessFactor(e.happiness); // before happiness (Home 03: the near orchard's apples are eaten)
     };
     const rn = rateOf(orchardAndShop(15));
     const rf = rateOf(orchardAndShop(36));
@@ -159,7 +160,7 @@ describe('chains', () => {
     const l = e.links().find((x) => x.good === 'apples')!;
     expect(l).toBeDefined();
     expect(l.rate).toBeGreaterThan(0);
-    expect(e.producers().find((p) => p.key === l.to)!.rate).toBeCloseTo(RATE.shop + l.rate, 5);
+    expect(e.producers().find((p) => p.key === l.to)!.rate).toBeCloseTo((RATE.shop + l.rate / happinessFactor(e.happiness)) * happinessFactor(e.happiness), 5);
   });
 });
 

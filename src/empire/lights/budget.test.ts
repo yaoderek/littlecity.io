@@ -9,7 +9,8 @@ describe('budgets', () => {
   // About 2,000 blocks: 49 houses of 45 blocks on a grid of streets, a stall at each corner, trees between.
   const big = town((b) => {
     for (let x = 6; x <= 36; x += 5) for (let z = 6; z <= 36; z += 5) b.house(x, z, { w: 3, d: 3, floors: 5, color: (x + z) % 8 });
-    for (let z = 10; z <= 40; z += 5) b.path(5, z, 41, z);
+    // Plazas, not paths (Home 03): a home needs a green or a good near it for boats to come past the first twelve.
+    for (let z = 10; z <= 40; z += 5) b.plaza(5, z, 41, z);
     for (let x = 5; x <= 40; x += 5) for (let z = 9; z <= 39; z += 5) b.put('stall', x, z);
     for (let x = 6; x <= 40; x += 2) b.put('tree', x, 42);
   });

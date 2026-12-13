@@ -38,14 +38,17 @@ describe('the tray', () => {
     expect(bringsTo(5).sort()).toEqual(['flag', 'monument']);
   });
 
-  test("chapter 1's tray has no special pieces; chapter 2's has its three and the home flag", () => {
+  test("chapter 1's tray has no special pieces; chapter 2's has the fountain and the home flag, the stall once apples are eaten", () => {
     const e = createEmpire(1, null, 0);
     expect(e.specials()).toEqual([]);
     played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
     play(e, FIRST_DAWN + 1);
     expect(e.chapter).toBe(2);
+    // Offered in turn (Home 03): the stall once `orchard` is known, the windmill once `buying`.
+    expect(e.specials().map((s) => s.piece).sort()).toEqual(['flag', 'fountain']);
+    e.teach('orchard');
     const tray = e.specials();
-    expect(tray.map((s) => s.piece).sort()).toEqual(['flag', 'fountain', 'stall', 'windmill']);
+    expect(tray.map((s) => s.piece).sort()).toEqual(['flag', 'fountain', 'stall']);
     expect(tray.find((s) => s.piece === 'flag')!.held).toBe(1);
     expect(e.buySpecial('flag')).toBe(false); // flags for sale only from chapter 5
     expect(e.buySpecial('lighthouse')).toBe(false);

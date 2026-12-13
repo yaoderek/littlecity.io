@@ -19,32 +19,34 @@ export const PRIZE_PER_BLOCK_SPENT = 0.5;
 export const PRIZE_GOLD_PER_BLOCK = 4;
 
 /**
- * Gold per second of each producer staffed, before chains and happiness (design 7.2). A stall at 0.3/s is
- * a coin of 2 every seven seconds: visibly alive; the inn and shop a little more. (At 0.5 the gold came so
- * fast that blocks bought with it ended the opening in five minutes.)
+ * Gold per second of each producer staffed, before chains and happiness (design 7.2). Home 03: a little over a
+ * third of what it was (×0.35, with CHAIN_UNIT): the core set laid well by 14 people at the Flag makes about a
+ * gold a second, so a price is worth saving for (it was 2.9). The coins of steady income are not shown (passive
+ * income); the inn and shop a little more than a stall. (At 0.5 the gold came so fast that blocks bought with it
+ * ended the opening in five minutes.)
  */
 export const RATE: Record<ProducerKind, number> = {
-  stall: 0.45, // Round A, mend 7: the piece chapter 2 makes you buy is its best earner for its price
-  shop: 0.36,
-  inn: 0.48,
-  bakery: 0.36, // a shop that bakes: a shop's rate, and it sells what reaches it like any shop
-  pier: 0.18,
-  windmill: 0.18,
-  'wheat-field': 0.09,
-  orchard: 0.15,
-  paddock: 0.15,
-  'herb-garden': 0.12,
-  hives: 0.12,
-  barn: 0.06,
-  smithy: 0.12,
-  watermill: 0.18,
-  greenhouse: 0.12,
-  bandstand: 0.06,
-  theatre: 0.12,
-  quay: 0.36,
-  port: 0.72,
-  fisher: 0, // a rock fisher earns through the stall it feeds (fish, +0.12/s: FISHER_LINK), not by itself
-  route: 0.5,
+  stall: 0.1575, // Round A, mend 7: the piece chapter 2 makes you buy is its best earner for its price
+  shop: 0.126,
+  inn: 0.168,
+  bakery: 0.126, // a shop that bakes: a shop's rate, and it sells what reaches it like any shop
+  pier: 0.063,
+  windmill: 0.063,
+  'wheat-field': 0.0315,
+  orchard: 0.0525,
+  paddock: 0.0525,
+  'herb-garden': 0.042,
+  hives: 0.042,
+  barn: 0.021,
+  smithy: 0.042,
+  watermill: 0.063,
+  greenhouse: 0.042,
+  bandstand: 0.021,
+  theatre: 0.042,
+  quay: 0.126,
+  port: 0.252,
+  fisher: 0, // a rock fisher earns through the stall it feeds (fish, +0.042/s: TAUGHT.fisherRate), not by itself
+  route: 0.175,
   sawpit: 0, // blocks, not gold (SAWPIT)
   quarry: 0, // blocks, not gold (QUARRY) // a friendly town's trade route: what a good producer makes, paid while her trader sails (set in towns)
 };
@@ -57,7 +59,7 @@ export const RATE: Record<ProducerKind, number> = {
 export const GOOD_VALUE = { grain: 1, flour: 1.5, loaves: 4, fish: 2, apples: 1.5, wool: 1.5, herbs: 1.5, honey: 1.5, ship: 3 } as const;
 
 /** Gold per second one chain unit adds to the building it reaches: loaves at a stall nearly double it (4 × 0.06 = 0.24 on 0.3). */
-export const CHAIN_UNIT = 0.06;
+export const CHAIN_UNIT = 0.021;
 
 /**
  * Chains by carrying (Stage 4, "Sacks at the door"): a source makes a load every 40 s; one carrier's round
@@ -207,7 +209,7 @@ export const TAUGHT = {
   after: { woodcutter: 3, fisher: 3, gatherer: 5 },
   woodcutterEvery: 120,
   woodcutterBlocks: 1,
-  fisherRate: 0.12,
+  fisherRate: 0.042, // Home 03: ×0.35 with RATE
   reach: 12,
   doubleGoes: 5,
 } as const;
@@ -264,3 +266,25 @@ export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 4,
  * 315 s of play (the order asks no sooner than 240; today's opening has night at 90). Seconds of play.
  */
 export const FIRST_DUSK = 315;
+
+/**
+ * Goods eaten (Home 03): a home's happiness is a roof's 30, 12 for each different good reaching its door (at
+ * most five), and 10 for a green, fountain or plaza near it. A good reaches a home when a stocked seller stands
+ * within `seller` steps of its door on foot, or the good's own source within `source`; the green within `green`.
+ */
+export const EATEN = { roof: 30, perGood: 12, goods: 5, green: 10, seller: 16, source: 10, greenReach: 8 } as const;
+
+/** Wishes (Home 03): at most this many at once, worst home first. */
+export const WISHES = 3;
+
+/**
+ * The till (Home 03): while the player is away a seller sells only until its till holds `loads` loads (a load
+ * every CARRY.sellEvery seconds), and each till pays once on return.
+ */
+export const TILL = { loads: 40 } as const;
+
+/** Kept for traders (Home 03): a seller's unsold loads are kept up to `max`; those above `keep` are a trader's stock. */
+export const STOCK = { keep: 10, max: 40 } as const;
+
+/** Offered in turn (Home 03): the Flag is offered at this many people, with this many goods reaching one home. */
+export const FLAG_OFFER = { people: 12, goods: 3 } as const;

@@ -98,12 +98,15 @@ describe('gold', () => {
     const at = play(e, FIRST_BOAT + 2);
     expect(e.people).toBeGreaterThan(0);
     expect(e.producers().find((p) => p.kind === 'stall')!.staffed).toBe(true);
-    expect(e.rate).toBeCloseTo(RATE.stall * happinessFactor(50));
+    // Home 03: a roof and nothing reaching it is happiness 30 (the stall holds nothing).
+    expect(e.happiness).toBe(30);
+    const r = RATE.stall * happinessFactor(30);
+    expect(e.rate).toBeCloseTo(r);
     const g0 = e.gold;
     coins.length = 0;
     play(e, 60, at);
-    expect(e.gold - g0).toBeGreaterThanOrEqual(Math.floor(RATE.stall * 60) - coinOf(RATE.stall));
-    expect(e.gold - g0).toBeLessThanOrEqual(Math.ceil(RATE.stall * 60));
+    expect(e.gold - g0).toBeGreaterThanOrEqual(Math.floor(r * 60) - coinOf(r));
+    expect(e.gold - g0).toBeLessThanOrEqual(Math.ceil(r * 60));
     expect(coins.length).toBeGreaterThan(3);
     for (const c of coins) expect(COIN_SUMS as readonly number[]).toContain(c);
     expect(coins.reduce((a, b) => a + b, 0)).toBe(e.gold - g0);
