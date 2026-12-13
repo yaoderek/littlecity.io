@@ -63,4 +63,11 @@ pill cut off by the top of the screen in `ready=works` goes with it). Any rule o
 Order of work: the seven steps, then things arriving with their idea, then goods read at a glance. If at
 turn 120 "What one more building would change" is not begun, it becomes a fix order: say so in the Result.
 
+## Director's notes (2026-12-13, after 03 merged)
+- 03's Result has the calls: `wishes()` (three at most, worst home first, `far` or `unmade`), the event
+  `wishAnswered`, `stock(good)`. A wish counts a maker as standing even when nobody works it: show "far".
+- The happiness number comes off the Empire's bar in this order (gold and people stay): Derek called a
+  happiness score on the bar clutter in Free build. Why a home is unhappy is the wish over its door.
+- The tray's prices in the scenes read 94, 75, 117 because several have been bought (10% dearer each).
+
 ## Result   (the builder fills this in, then stops)
