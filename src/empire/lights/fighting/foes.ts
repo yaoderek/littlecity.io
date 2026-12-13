@@ -22,6 +22,10 @@
 // tells the owner it was taken. Whether her craft is crippled (no gun, a third of her pace) is answered here
 // for the gun (`crippledOf`), by whoever keeps her hull (`keepHull`: the duel).
 //
+// Veils (order 08a): a rules (the fog power) claims circles of water with `claimVeils`; no gun laid at a ship inside
+// one draws tighter than wide (`veiledAt`), hers (the gun's rules ask) or an armed foe's (its `lay` is listed as
+// endless while the nearest of her ships it sees lies veiled, so the duel's ring round her stays wide).
+//
 // Who a foe sees (order 06a): `shipsSeen(ctx)`, the one list the duel and the fleet both ask. Her ship at the helm
 // (told within HER_STALE seconds), and every ship of hers another rules claim afloat out of harbour with
 // `claimShips` (the fleet: a ship once given an order, or lying where a foe's home holds it). A ship in harbour
@@ -158,12 +162,20 @@ interface Registry {
   her: FoeHer | null;
   crippled: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
+  veils: Map<string, () => readonly Veil[]>;
+}
+
+/** A circle of water no gun laid at a ship inside draws tighter than wide (columns). */
+export interface Veil {
+  x: number;
+  z: number;
+  r: number;
 }
 
 const registries = new WeakMap<object, Registry>();
 const registryOf = (ctx: Ctx): Registry => {
   let r = registries.get(ctx);
-  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, crippled: null, ships: new Map() }));
+  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, crippled: null, ships: new Map(), veils: new Map() }));
   return r;
 };
 
@@ -190,7 +202,9 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
 /** Every foe claimed, in the owners' order (by name); a claim whose list throws or lies has none. */
 export function foesOf(ctx: Ctx): Foe[] {
   const out: Foe[] = [];
-  const claims = registryOf(ctx).claims;
+  const reg = registryOf(ctx);
+  const claims = reg.claims;
+  const veiled = reg.veils.size > 0 ? veilsOf(ctx) : [];
   for (const owner of [...claims.keys()].sort()) {
     let list: readonly FoeClaim[];
     try {
@@ -212,6 +226,16 @@ export function foesOf(ctx: Ctx): Foe[] {
         heading: typeof f.heading === 'number' && Number.isFinite(f.heading) ? f.heading : null,
         ...armsOf(f),
       });
+      // An armed foe's gun laid at a ship in a veil never draws tight: its lay is endless while the nearest it sees is veiled.
+      const last = out[out.length - 1]!;
+      if (veiled.length > 0 && last.armed) {
+        let near: SeenShip | null = null, d = Infinity;
+        for (const o of shipsSeen(ctx)) {
+          const dd = Math.hypot(o.x - last.x, o.z - last.z);
+          if (dd < d) [near, d] = [o, dd];
+        }
+        if (near && inVeils(veiled, near.x, near.z)) last.armed = { ...last.armed, lay: Infinity };
+      }
     }
   }
   return out;
@@ -335,6 +359,34 @@ export function shipsSeen(ctx: Ctx): SeenShip[] {
     }
   }
   return out;
+}
+
+/** A rules (the fog power) claims its veils, asked whenever wanted; a second claim of one name replaces the first. */
+export function claimVeils(ctx: Ctx, name: string, list: () => readonly Veil[]): void {
+  registryOf(ctx).veils.set(name, list);
+}
+
+/** Every veil now (a list that throws or lies gives none). */
+export function veilsOf(ctx: Ctx): Veil[] {
+  const reg = registryOf(ctx);
+  const out: Veil[] = [];
+  for (const name of [...reg.veils.keys()].sort()) {
+    let list: readonly Veil[];
+    try {
+      list = reg.veils.get(name)!();
+    } catch {
+      list = [];
+    }
+    for (const v of Array.isArray(list) ? list : []) if (v && [v.x, v.z, v.r].every(Number.isFinite) && v.r > 0) out.push({ x: v.x, z: v.z, r: v.r });
+  }
+  return out;
+}
+
+const inVeils = (vs: readonly Veil[], x: number, z: number): boolean => vs.some((v) => Math.hypot(x - v.x, z - v.z) <= v.r);
+
+/** A ship at (x, z) lies in a veil: no gun laid at it draws tighter than wide. */
+export function veiledAt(ctx: Ctx, x: number, z: number): boolean {
+  return registryOf(ctx).veils.size > 0 && inVeils(veilsOf(ctx), x, z);
 }
 
 /** Puts `claimFoes` on the context (installFighting). A second claim of one name replaces the first. */

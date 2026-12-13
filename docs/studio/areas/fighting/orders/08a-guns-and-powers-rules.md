@@ -55,6 +55,32 @@ Results. `src/empire/lights/fighting/rules.ts` (the powers' part).
 Drawings, the Tools tray, pictures (08b). The Sealed Light itself (Lighthouses). Weapons for foes.
 
 ## Result   (the builder fills this in, then stops)
+Done, rules only, in four commits on `studio/fighting/08a-guns-and-powers-rules` (4ba7d71b, b21d4138, df53af6e,
+53a0cb39). Free build unchanged: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+- Weapons: `guns/<name>/<name>.rules.ts` default-exports `defineGun` (guns/define.ts). `gun.rules.ts` finds them
+  by glob and exports the same names as before plus `GUNS`; the act names no gun and says the firing gun's word.
+  Long gun moved in unchanged (long-gun.test.ts, and every 02a-06a test still green). Bow chaser and swivel with
+  tests (bow-chaser.test.ts: fires ahead where the long gun cannot, never to her side, fitting and carrying;
+  swivel.test.ts: two hits make one, a hit on a grappling foe strikes at once so the duel cuts and holds it off).
+- Powers: `powers/<name>/<name>.rules.ts` default-exports `definePower` (powers/define.ts); powers/powers.ts prices,
+  buys and spends by name, 15% dearer each (powers.test.ts). Today's three moved in, saved where they always were,
+  the Empire's `powers()/buyPower/usePower` unchanged. `ctx.claimStone` and `broken(ctx, id)` (re-exported from
+  fighting/rules.ts); only the Big One breaks stone (powers.test.ts). Fog (fog.test.ts: every ring wide, hers and
+  a foe's; longships 20 s late) and wave (wave.test.ts: strikes and carries 8, never onto land; ruins at its end).
+- Scenes: gun-chase, gun-swivel, power-fog, power-wave, power-stone (guns/scenes.test.ts). READMEs in guns/ and
+  powers/. Old save: src/empire/lights/fighting/weapons-old-save.test.ts.
+
+Not done: nothing draws fog, the wave or the stone (08b); the tray cannot yet put fog or the wave down (08b, via
+`contentOf(empire, powers)`); the raid's Big One is spent with no place, so in play it breaks no stone yet.
+
+Asks:
+- Lighthouse 9: in its install `ctx.claimStone('sealed', { x: place.x, z: place.z });` and in its goal
+  `ready: () => broken(ctx, 'sealed'),` (`import { broken } from '@/empire/lights/fighting/rules'`).
+- Raid (src/life/lights/raid/): spend the Big One through `contentOf(empire, powers).usePower('big-one', { x, z })`
+  where it falls, so it breaks stone; apply a wave's `own` (carry and hit her vessels) and `ruins`.
+- 07a (raid-plan): beach a longship `late(id, at)` seconds later (fog at the bell, a wave that caught it).
+- Platform: widen `Power` in lights-api.ts to 'fog' | 'wave' only if the Empire's own drawer should list them.
 
 ## Director's notes (2026-12-13, before the start)
 - Merged since this was written, all reading the gun: 02b (`sea/acts/gun.show.ts`, `foes/hulk/hulk.show.ts`),
