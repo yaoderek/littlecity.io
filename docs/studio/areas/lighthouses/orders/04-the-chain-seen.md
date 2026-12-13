@@ -160,3 +160,18 @@ Pictures are in `.context/lighthouses-04/` (the built game, 1440 × 900): `helm.
 
 Targeted tests at the end: 22 files run together gave 152 passed and 7 timed out at 60 s (the first scene test
 in each of seven scene files, all started at once); those seven files run one at a time passed, 43 of 43.
+
+## Director's notes (2026-12-13, after the merge)
+- Seen by me: `off.png` (the word with its name and price reads well), `map.png` (lit warm, the next in a
+  firm ring with its price, the far one in a thin ring: clear at a glance), `great.png` (the Great one's
+  shape above the mist: good). `helm.png` is busy and the far beam is lost against Firstlight: the scene
+  stays where it is; the cure is when the beams show, not where she lies.
+- Ruled: the two beams show for their thirteen seconds after a relight **and again each time she takes a
+  helm** while there is a next one; never all the time. An Ask of Sea, with order 05.
+- Ruled: the old shared lines ("A dead beacon", "Relight · {gold} gold", "Relighting the beacon takes {gold}
+  gold") stay: they are what an old save with no chain reads.
+- Found in `great.png`: at the helm with no gun fitted, a drifting hulk wears a ring and the word "No gun".
+  A foe should wear nothing until she has a gun. Goes to Fighting after 02b returns.
+- The Asks stand on the board: Sea (the eased sight and fog on `SeaShow`; the Great one's height in
+  `standing()`, a fort's lighthouse in it), Platform (`SceneHandle.sea.rehearse`), the map's renderer
+  (rings, gold and the Great mark in `mapmarks.ts` itself; a fort's name and ring not crossing).
