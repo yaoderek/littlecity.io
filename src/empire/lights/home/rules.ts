@@ -7,7 +7,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
 import { type BigDayKind, type Empire, type Gathering, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS } from '../../lights-api';
 import type { Ctx } from '../shared/context';
-import { stanceOf } from '../towns';
+import { stanceOf } from '../neighbours/towns';
 import { BARN_REACH, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
 import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';

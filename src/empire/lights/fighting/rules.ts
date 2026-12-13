@@ -5,7 +5,7 @@ import { rand } from '@/core/rand';
 import type { Empire, NationId, Power } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
-import { stanceOf } from '../towns';
+import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, POWER, RAID, SHIP_WAR, SQUAD } from '../tuning';
 import { raidSize, stolenFrom } from './raids';
 import { assaultSize } from './war';

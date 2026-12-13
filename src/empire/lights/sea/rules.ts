@@ -8,7 +8,7 @@ import type { Empire } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
-import { stanceOf } from '../towns';
+import { stanceOf } from '../neighbours/towns';
 import { BEACON, BOAT_REPAIR, BRIDGE, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 
 export function installSea(ctx: Ctx): void {
