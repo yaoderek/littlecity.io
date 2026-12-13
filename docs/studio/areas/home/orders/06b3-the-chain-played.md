@@ -147,6 +147,81 @@ cards.
 - Not mended, the rules': the 49 s from the first sale to the first Block when nothing is ripe (14 gold at 0.24
   a second).
 
+### Line 5. The stopwatch again: the Flag is raised 396 seconds after the scene opens (seed 7 only)
+
+Two full plays of seed 7 from `ready=first-sale`. The first (`c7.log`) found a third dead end; the second
+(`d7.log`, the last build) raises the Flag. They agree within four seconds up to the Flag's offer. Seconds from
+the scene's opening (the first sale at 6):
+
+- 6 "The first sale. Your gold is counted here."; 10 "No empty homes, so no boat comes. Add House blocks." (a
+  home laid by 14); 14 "Boats bring people while homes stand empty."; **19 to 50 nothing said (31 s, gold for the
+  first Block: 14 gold at 0.24 a second, nothing ripe)**; 50 a home again; 59 "Gold buys Blocks. Buy one.".
+- 62 and 65 the Garden, the field laid by 72; 72 a ripe thing; 73 to 231 "A Windmill costs 90 gold. The Stall is
+  earning it." (158 s where it was 357), broken by a home at 100, 112, 146 and 193 and a ripe thing at 134, 160,
+  196 and 220. **Longest unbroken wait inside it: 160 to 193 (33 s, gold).**
+- 231 to 237 the Windmill (the miller at work at 239); 240 the Plaza; 242 to 248 the bakery; 249 "A home is
+  asking. Tap the picture over its door."; 250 "Bakery: nobody to work it. A boat is coming for your empty
+  home." (**that note stands 250 to 288, 38 s, waiting for people**); 288 "One more home brings a worker.";
+  310 a ripe thing; 312 to 330 nothing (18 s).
+- **330 to 387 "Tap the fire to build it up. More light is more land." (57 s; "Out of Blocks…" at 341 and a ripe
+  thing at 371 between)**: the taps under the fire's arrow, the House still in hand, never built the fire up. A
+  tower of House blocks stands at the fire in the pictures and her Blocks are at 0.
+- 387 twelve people, the baker at work, flour carried and the first loaf at a door; 388 "Grain, flour, loaves:
+  the town's first chain."; 392 "Pick the Flag from the tray and plant it. The town is yours."; 394 "Tap the
+  ground in your town to plant the Flag."; **396 the Flag raised** (`flag-raised.png`).
+- **The third dead end, mended.** In `c7.log` the Flag was on its bar from 389 (card "Next: raise the Flag") and
+  the note stayed "Tap the fire to build it up." to the stop at 649: 260 s of taps at the fire. Now the fire is
+  not asked for while the Flag is hers to plant.
+- **The numbers against the wanted time.** With the first sale at about 6 minutes, the Flag is raised about
+  12½ minutes into a fresh game: sooner than the wanted 15 to 30. The offer came at twelve people (the baker is
+  the fourth worker on this seed), not fourteen. Stretches over 30 s left: 31 s for the first Block, 33 s inside
+  the Windmill's saving, 38 s on the wish's answer while a boat comes, 57 s on the fire. All are the rules' gold
+  and boats but the fire. I changed no rule.
+- Seed 12 was not timed again on the last build (it was played in the prepared scene only, `m12.log`).
+
+### Line 2, the last two pictures (from `d7`, second 387 and 388, at night)
+
+- `chain-carried.png`: "Grain, flour, loaves: the town's first chain." with the field, the Windmill and the
+  bakery in one look and a small cart by the bakery. Wrong: **there is no paved walk** (the guide never asks for
+  one, so a guided play never has one) and the cart cannot be told from a villager at this size at night; the
+  tower of House blocks stands where the fire's arrow was; the bar holds the House with 0 Blocks.
+- `chain-loaf.png`: the second the first loaf reached a home: hearts over two doors, the card "Next: raise the
+  Flag". Wrong: no loaf and no sale is seen, only the hearts; the fire's arrow is still up beside the tower while
+  the note speaks of the chain; three other homes already wish for the next thing (a pot).
+- `wish-hands.png` (second 257, day): the `hands` answer in the built game, "Bakery: nobody to work it. A boat is
+  coming for your empty home.", three loaf wishes up, the card "2 more people, then the Flag". Wrong: the bakery
+  is a small house no different from a home; the homes the notes asked for make one long terrace on the cliff's
+  edge.
+- `flag-raised.png`: the Flag's moment. Wrong: **the pole stands in the wheat field**, among the crop.
+
+### Not done
+
+- Line 5 on seed 12. Line 2's handcart on a paved walk (never seen: no walk is laid). The loaf's sale itself.
+- No test holds the fire behind the Flag (the turns ran out; the guide's 65 tests pass with it).
+- Seen once and not explained: on seed 7 in the prepared scene, second 94, "No empty homes…" showed with no
+  pointer for a second.
+- Why the taps at the fire build Houses was not looked into: `c7-fire.png` and `d7-fire.png` are unopened.
+
+### Asks
+
+1. The Flag at 12½ minutes is under the wanted 15. Later needs a rule (more people, or the third good), which is
+   yours.
+2. The fire's step points at the fire with a piece in hand, and the tap lays that piece there. The step should
+   put the hand down, or the fire should take the tap. The tap is outside this order.
+3. `wishAnswer`'s `hands` counts people to the next worker, whoever's it is. The guide now counts the shut pieces
+   ahead itself (`ahead`); the rules could give that number.
+4. Nothing shows which home was tapped when a note says "this door".
+5. The bakery's name over it reads "Shop".
+6. The Flag's marked square takes a garden square for open ground.
+7. A paved walk is taught nowhere before the Flag. If the handcart is to be seen, a step must ask for one.
+8. Two-line notes lie over the House's row of kinds on the tray.
+
+### Checks
+
+Targeted tests 6 files, 87 passed (the guide's 65 among them); `src/ui/lights/lights.e2e.test.ts` 1 file, 2
+passed, run after the last change; `tsc --noEmit` clean; eslint clean on the ten files changed; the Free build
+line `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged. The preview server on 5324 is stopped.
+
 ## Director's notes (2026-12-13, before the start)
 
 06e is merged. What it changes for you:
