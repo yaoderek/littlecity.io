@@ -1,7 +1,8 @@
 // Home 06a2: the Orchard's pencilled plot (src/life/lights/shore/pencil.system.ts `plotFor`) and the squares
 // the guide marks in it (src/life/lights/shore/pencil.ts `plotTrees`), on the first morning's town
 // (./settlers.scene.ts), worked out as the page works it out. The plot lies on good ground, and when the last
-// marked square is planted the Orchard is found.
+// marked square is planted the Orchard is found. (Home 06a4) On every seed: the rules are asked before the
+// plot is pencilled, it never touches a building, and it is not laid behind the bar.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { columnIndex, key, keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT } from '@/core/world';
@@ -9,7 +10,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { readyBoot } from '@/app/lights-ready';
 import { runLights } from '@/app/lights';
 import { layBeach } from '@/life/lights/beach';
-import { plotTrees } from '@/life/lights/shore/pencil';
+import { orchardWouldBe, plotTrees } from '@/life/lights/shore/pencil';
 import { plotFor } from '@/life/lights/shore/pencil.system';
 import { createDistrictResolver } from '@/resolve/districts';
 import { applyEdit, setBuildGate } from '@/world/world';
@@ -34,6 +35,8 @@ describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
     run.dressed(world, shape, resolver.poll()!.dressing);
     const e = run.empire;
     expect(e.knows('orchard')).toBe(false);
+    const told: string[] = [];
+    e.on('discovered', (d) => void told.push(d.entry));
 
     // Beside her newest house, as the almanac's tap pencils it (pencilEntry).
     let at: number | null = null, newest = -1;
@@ -49,18 +52,22 @@ describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
     const why = JSON.stringify({ plot, fire, wreck: { x: wreck.x, z: wreck.z }, house: [keyX(at!), keyZ(at!)] });
 
     const stands = new Set<string>();
-    for (const c of world.blocks.keys()) stands.add(`${keyX(c)},${keyZ(c)}`);
-    const levels = new Set<number>();
+    const houses = new Set<string>();
+    for (const [c, bl] of world.blocks) {
+      stands.add(`${keyX(c)},${keyZ(c)}`);
+      if (bl.kind !== 'tree') houses.add(`${keyX(c)},${keyZ(c)}`);
+    }
     for (let z = plot.z0; z <= plot.z1; z++)
       for (let x = plot.x0; x <= plot.x1; x++) {
         expect(boot.terrain.material[columnIndex(x, z)], why).toBe(MAT.grass);
-        levels.add(boot.terrain.height[columnIndex(x, z)]!);
         expect(stands.has(`${x},${z}`), why).toBe(false);
+        // (Home 06a4) Never touching a building.
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) expect(houses.has(`${x + dx},${z + dz}`), why).toBe(false);
         expect(Math.hypot(x + 0.5 - wreck.x, z + 0.5 - wreck.z), why).toBeGreaterThanOrEqual(4.5);
         expect(Math.hypot(x - fire.x, z - fire.z), why).toBeGreaterThanOrEqual(3);
       }
     // Her town can reach it: within a few squares of the house.
-    expect(Math.max(plot.x0 - keyX(at!), keyX(at!) - plot.x1, plot.z0 - keyZ(at!), keyZ(at!) - plot.z1), why).toBeLessThanOrEqual(8);
+    expect(Math.max(plot.x0 - keyX(at!), keyX(at!) - plot.x1, plot.z0 - keyZ(at!), keyZ(at!) - plot.z1), why).toBeLessThanOrEqual(14);
 
     const trees = plotTrees(plot);
     expect(trees).toHaveLength(6);
@@ -80,9 +87,61 @@ describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
       clock += 250;
       run.frame(0.25);
     }
-    // NOT DONE on seed 12 (06a2's Result): with one house lit, the only grass within reach has a step in it, and
-    // six trees across a step are not an orchard (src/rules/urban/orchards.fact.ts). Where the plot is level, it is found.
-    if (levels.size === 1 || seed !== 12) expect(e.knows('orchard'), why).toBe(true);
-    else expect(e.knows('orchard'), 'seed 12 now finds its Orchard on the first morning: take this branch out').toBe(false);
+    // The Orchard is found, in its plot, and her people work it and eat of it (the rules' `orchard` idea).
+    expect(told.filter((d) => d === 'orchard')).toHaveLength(1);
+    // (Home 06a4) On every seed: the rules were asked before the plot was pencilled (seed 12's lay across a step in 06a2).
+    expect(e.knows('orchard'), why).toBe(true);
+    // Level under its six trees, whatever the outline's size (the recipe's six by five, or the six squares' own five by three).
+    expect(new Set(trees.map((q) => boot.terrain.height[columnIndex(q.x, q.z)])).size, why).toBe(1);
+    expect([30, 15], why).toContain((plot.x1 - plot.x0 + 1) * (plot.z1 - plot.z0 + 1));
+  });
+});
+
+describe('asked before pencilling (Home 06a4)', () => {
+  const flat = { height: () => 1, grass: () => true, taken: () => false, tree: () => false };
+  const plot = { x0: 10, z0: 10, x1: 14, z1: 12 };
+
+  test('six squares on one level of open grass with no tree beside them would be an Orchard', () => {
+    expect(orchardWouldBe(plot, flat)).toBe(true);
+    expect(orchardWouldBe({ x0: 10, z0: 10, x1: 15, z1: 14 }, flat)).toBe(true);
+  });
+
+  test('a step under one square, the strand, a thing standing on one, a wild tree right beside one: no Orchard, so no plot there', () => {
+    expect(orchardWouldBe(plot, { ...flat, height: (x, z) => (x === 14 && z === 12 ? 2 : 1) })).toBe(false);
+    expect(orchardWouldBe(plot, { ...flat, grass: (x) => x !== 12 })).toBe(false);
+    expect(orchardWouldBe(plot, { ...flat, taken: (x, z) => x === 10 && z === 10 })).toBe(false);
+    expect(orchardWouldBe(plot, { ...flat, tree: (x, z) => x === 11 && z === 10 })).toBe(false);
+    // A step, or a tree, between the rows is no harm: only the six squares are planted.
+    expect(orchardWouldBe(plot, { ...flat, height: (x, z) => (z === 11 && x === 13 ? 2 : 1), tree: (x, z) => x === 13 && z === 13 })).toBe(true);
+    // A plot too small for its six squares.
+    expect(orchardWouldBe({ x0: 10, z0: 10, x1: 13, z1: 12 }, flat)).toBe(false);
+  });
+
+  test.each([7, 1, 12])('seed %i: with part of the screen behind the bar, the plot is laid on ground in sight', (seed) => {
+    const boot = readyBoot(new URLSearchParams(`empire=new&ready=settlers&seed=${seed}`), NOW, []);
+    const resolver = createDistrictResolver(boot.terrain);
+    const shape = resolver.update(boot.world);
+    const run = runLights(boot, boot.world, shape, () => {}, () => NOW + 300);
+    let at: number | null = null, newest = -1;
+    for (const [c, b] of shape.world.blocks) {
+      if (b.kind !== 'house' || b.seq <= newest) continue;
+      newest = b.seq;
+      at = c;
+    }
+    const fire = boot.plan.landing.fire, wreck = layBeach(boot.terrain, boot.plan.landing, seed).wreck;
+    const lit = (x: number, z: number): boolean => run.landClear(x, z);
+    const open = plotFor(shape, at!, 'orchard', lit, { fire, wreck })!;
+    // The bar hides the half of the world the first plot lay in (towards larger z, or smaller).
+    const mid = (open.z0 + open.z1 + 1) / 2;
+    for (const hidden of [(_x: number, _y: number, z: number) => z >= mid - 1, (_x: number, _y: number, z: number) => z <= mid + 1]) {
+      const p = plotFor(shape, at!, 'orchard', lit, { fire, wreck }, hidden);
+      // (Where nothing in sight will do, the plot is laid where it will be an Orchard all the same.)
+      if (!p) continue;
+      const seen = ![[p.x0, p.z0], [p.x1 + 1, p.z1 + 1]].some(([x, z]) => hidden(x!, 0, z!));
+      const elsewhere = p.x0 !== open.x0 || p.z0 !== open.z0;
+      expect(seen || !elsewhere, JSON.stringify({ open, p })).toBe(true);
+    }
+    // Nothing known of the screen: the same plot as before.
+    expect(plotFor(shape, at!, 'orchard', lit, { fire, wreck }, null)).toEqual(open);
   });
 });

@@ -62,10 +62,21 @@ export function footprintOf(entry: string): { w: number; d: number } | null {
  * Where a w × d outline goes beside (x, z): the nearest rectangle (either way round) a column or more away,
  * every column of it free to build on (`free`), on ground within one level (`height`). Null if none within 8.
  */
-export function placeBeside(x: number, z: number, w: number, d: number, free: (x: number, z: number) => boolean, height: (x: number, z: number) => number, step = 1): { x0: number; z0: number; x1: number; z1: number } | null {
+export function placeBeside(
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  free: (x: number, z: number) => boolean,
+  height: (x: number, z: number) => number,
+  step = 1,
+  /** (Home 06a4) More asked of the whole rectangle (its marked trees would make an Orchard; it is not behind the bar), and how far out to look. */
+  o: { fits?: (r: { x0: number; z0: number; x1: number; z1: number }) => boolean; reach?: number } = {},
+): { x0: number; z0: number; x1: number; z1: number } | null {
   let best: { x0: number; z0: number; x1: number; z1: number; s: number } | null = null;
+  const reach = o.reach ?? 8;
   for (const [a, b] of w === d ? [[w, d]] : [[w, d], [d, w]]) {
-    for (let r = 1; r <= 8; r++) {
+    for (let r = 1; r <= reach; r++) {
       for (let oz = -r - b + 1; oz <= r; oz++) {
         for (let ox = -r - a + 1; ox <= r; ox++) {
           const x0 = x + ox, z0 = z + oz, x1 = x0 + a - 1, z1 = z0 + b - 1;
@@ -82,6 +93,7 @@ export function placeBeside(x: number, z: number, w: number, d: number, free: (x
               hi = Math.max(hi, h);
             }
           if (!ok || hi - lo > step) continue;
+          if (o.fits && !o.fits({ x0, z0, x1, z1 })) continue;
           const s = r * 10 + Math.hypot(x0 + a / 2 - x, z0 + b / 2 - z);
           if (!best || s < best.s) best = { x0, z0, x1, z1, s };
         }
@@ -117,6 +129,39 @@ export function goodGround(x: number, z: number, o: { taken(x: number, z: number
   if (!touching) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (o.taken(x + dx, z + dz)) return false;
   for (const k of o.keep) if (Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z) < k.r) return false;
   return true;
+}
+
+/**
+ * (Home 06a4) Asked before an Orchard's plot is pencilled: would its six marked squares, planted, be an Orchard
+ * by the rules (src/rules/urban/orchards.fact.ts)? All six on one level of grass with nothing on them, and no
+ * tree right beside any of them (a tree with a neighbour one square off is no tree of a lattice, and five are
+ * not an orchard). On seed 12 the plot lay across a step and the sixth tree planted found nothing.
+ */
+export function orchardWouldBe(
+  p: { x0: number; z0: number; x1: number; z1: number },
+  o: { height(x: number, z: number): number; grass(x: number, z: number): boolean; taken(x: number, z: number): boolean; tree(x: number, z: number, level: number): boolean },
+): boolean {
+  const trees = plotTrees(p);
+  const level = o.height(trees[0]!.x, trees[0]!.z);
+  for (const q of trees) {
+    if (q.x > p.x1 || q.z > p.z1 || o.height(q.x, q.z) !== level || !o.grass(q.x, q.z) || o.taken(q.x, q.z)) return false;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (o.tree(q.x + dx, q.z + dz, level)) return false;
+  }
+  return true;
+}
+
+// (Home 06a4) What of the ground is behind the bar, as the screen stands: the guide's word (it knows the
+// screen; the town does not). A plot is not pencilled where she could not see it for the bar.
+const sights = new WeakMap<LifeStage, (x: number, y: number, z: number) => boolean>();
+
+/** `hidden(x, y, z)`: that point of the world is under the bar on the screen now. Null: nothing is known of the screen. */
+export function setPlotHidden(stage: LifeStage, hidden: ((x: number, y: number, z: number) => boolean) | null): void {
+  if (hidden) sights.set(stage, hidden);
+  else sights.delete(stage);
+}
+
+export function plotHiddenOf(stage: LifeStage): ((x: number, y: number, z: number) => boolean) | null {
+  return sights.get(stage) ?? null;
 }
 
 /** How strongly the outline is drawn `age` seconds of play after it was made: in over a second, out over the last ten. */

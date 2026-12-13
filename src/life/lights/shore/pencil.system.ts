@@ -1,6 +1,6 @@
 // Pencil on the ground (discovery-a proposal 8), as the town draws it (./pencil.ts). Owner: Shore.
 
-import { columnIndex, inColumnBounds, keyX, keyZ, CELL_H } from '@/core/grid';
+import { columnIndex, inColumnBounds, key, keyX, keyZ, CELL_H } from '@/core/grid';
 import { MAT } from '@/core/world';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import type { Empire } from '@/empire/lights-api';
@@ -10,7 +10,7 @@ import { place } from '../../motion/pose';
 import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { isLand } from '../paths';
 import { clearLandOf } from './clear';
-import { footprintOf, goodGround, PENCIL_FOR, pencilStrength, placeBeside, setPencilSource, type Pencil } from './pencil';
+import { footprintOf, goodGround, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside, plotHiddenOf, setPencilSource, type Pencil } from './pencil';
 
 /** The rules' seam asked for (docs/lights/requests/shore.md): the outline, so a building made inside it in time pays more. */
 type PencilEmpire = TownEmpire & Partial<Pick<Empire, 'suggestions'>> & { pencil?(p: (Pencil & { until: number }) | null): void };
@@ -43,11 +43,17 @@ function mark(st: State, at: number, discovered: string): void {
   if (next) markEntry(st, at, next);
 }
 
+/** (Home 06a4) How far out a plot is looked for when the ground near the house will not do (columns). */
+const FURTHER = 14;
+
 /**
  * Where `entry`'s plot goes beside the cell `at`, or null where it fits nowhere near. (Home 06a2) On good
  * ground: open grass all on one level, never the strand, never on or touching the wreck, the
  * fire, a tree or a building (the plot fell between the wreck and the fire on seed 7). `clear`: the columns a
- * light reaches (null: anywhere); `landing`: the fire and the wreck of this shore.
+ * light reaches (null: anywhere); `landing`: the fire and the wreck of this shore. (Home 06a4) Never touching
+ * a building; an Orchard's only where its six marked trees would make an Orchard (`orchardWouldBe`: the rules
+ * are asked first); further out when the ground near will not do; and, where the screen is known (`hidden`:
+ * that point of the world is under the bar), not behind the bar while there is ground in sight that will do.
  */
 export function plotFor(
   shape: ShapePlan,
@@ -55,13 +61,17 @@ export function plotFor(
   entry: string,
   clear: ((x: number, z: number) => boolean) | null,
   landing: { fire: { x: number; z: number }; wreck?: { x: number; z: number } | null } | null,
+  hidden: ((x: number, y: number, z: number) => boolean) | null = null,
 ): { x0: number; z0: number; x1: number; z1: number } | null {
   const foot = footprintOf(entry);
   if (!foot) return null;
-  const taken = new Set<number>();
+  const taken = new Set<number>(), built = new Set<number>();
   for (const c of shape.kinds.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
   for (const c of shape.world.floors.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
-  for (const c of shape.world.blocks.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
+  for (const [c, b] of shape.world.blocks) {
+    taken.add(keyX(c) * 4096 + keyZ(c));
+    if (b.kind !== 'tree') built.add(keyX(c) * 4096 + keyZ(c));
+  }
   const height = (x: number, z: number): number => (inColumnBounds(x, z) ? (shape.facts.terrain.height[columnIndex(x, z)] ?? 0) : -99);
   const keep = [
     ...(landing?.wreck ? [{ x: landing.wreck.x, z: landing.wreck.z, r: WRECK_CLEAR }] : []),
@@ -76,15 +86,54 @@ export function plotFor(
   const open = (x: number, z: number): boolean => inColumnBounds(x, z) && !taken.has(x * 4096 + z) && isLand(shape, x + 0.5, z + 0.5) && (!clear || clear(x, z));
   const free = (x: number, z: number): boolean => open(x, z) && goodGround(x, z, ground);
   const fair = (x: number, z: number): boolean => open(x, z) && goodGround(x, z, ground, true);
+  /** Touching a tree will do; touching a building never. */
+  const off = (x: number, z: number): boolean => {
+    if (!fair(x, z)) return false;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (built.has((x + dx) * 4096 + z + dz)) return false;
+    return true;
+  };
+  type Rect = { x0: number; z0: number; x1: number; z1: number };
+  const orchard = entry === 'orchard';
+  const makes = (r: Rect): boolean =>
+    !orchard ||
+    orchardWouldBe(r, {
+      height,
+      grass: (x, z) => inColumnBounds(x, z) && material[columnIndex(x, z)] === MAT.grass,
+      taken: ground.taken,
+      tree: (x, z, level) => shape.kinds.get(key(x, level, z)) === 'tree',
+    });
+  const inSight = (r: Rect): boolean => {
+    if (!hidden) return true;
+    const y = height(r.x0, r.z0) * CELL_H;
+    for (const [x, z] of [[r.x0, r.z0], [r.x1 + 1, r.z0], [r.x1 + 1, r.z1 + 1], [r.x0, r.z1 + 1], [(r.x0 + r.x1 + 1) / 2, (r.z0 + r.z1 + 1) / 2]] as const) if (hidden(x, y, z)) return false;
+    return true;
+  };
   const cx = keyX(at), cz = keyZ(at);
-  // The best ground within reach: all on one level and touching nothing; then touching (the lit land of the
-  // first morning is small); then a step in it; and where none of those lies near, free land as before.
-  return (
-    placeBeside(cx, cz, foot.w, foot.d, free, height, 0) ??
-    placeBeside(cx, cz, foot.w, foot.d, fair, height, 0) ??
-    placeBeside(cx, cz, foot.w, foot.d, fair, height) ??
-    placeBeside(cx, cz, foot.w, foot.d, open, height)
-  );
+  // (Home 06a4) An Orchard's plot may be drawn at the size of its six marked squares (five columns by three):
+  // the almanac's recipe is a bigger grove than the six trees asked for, and on a narrow shore (seeds 1 and 12)
+  // its outline fits nowhere level and clear of the houses that her people can walk to.
+  const tight = orchard ? { w: 5, d: 3 } : null;
+  const look = (fits: (r: Rect) => boolean): Rect | null => {
+    const beside = (f: { w: number; d: number } | null, ok: (x: number, z: number) => boolean, step: number, reach: number): Rect | null =>
+      f ? placeBeside(cx, cz, f.w, f.d, ok, height, step, { fits, reach }) : null;
+    // The best ground within reach: all on one level and touching nothing; then touching a tree (the lit land
+    // of the first morning is small); the same for the six squares' own size; then a step in it; then further out.
+    const good =
+      beside(foot, free, 0, 8) ??
+      beside(foot, off, 0, 8) ??
+      beside(tight, free, 0, 8) ??
+      beside(tight, off, 0, 8) ??
+      beside(foot, off, 1, 8) ??
+      beside(foot, free, 0, FURTHER) ??
+      beside(foot, off, 0, FURTHER) ??
+      beside(tight, free, 0, FURTHER) ??
+      beside(tight, off, 0, FURTHER) ??
+      beside(foot, off, 1, FURTHER);
+    // An Orchard's plot is laid only where it will be an Orchard, clear of every building. Any other, where
+    // none of those lies near: touching, or free land as before.
+    return good ?? (orchard ? null : (beside(foot, fair, 0, 8) ?? beside(foot, fair, 1, 8) ?? beside(foot, open, 1, 8)));
+  };
+  return (hidden ? look((r) => makes(r) && inSight(r)) : null) ?? look(makes);
 }
 
 /** Pencil `next`'s outline where it fits beside the cell `at` (true: drawn). */
@@ -92,7 +141,7 @@ function markEntry(st: State, at: number, next: string): boolean {
   const e = st.empire as PencilEmpire | null, shape = st.shape;
   if (!e || !shape) return false;
   const height = (x: number, z: number): number => (inColumnBounds(x, z) ? (shape.facts.terrain.height[columnIndex(x, z)] ?? 0) : -99);
-  const r = plotFor(shape, at, next, clearLandOf(st.stage), landingOf(st.stage));
+  const r = plotFor(shape, at, next, clearLandOf(st.stage), landingOf(st.stage), plotHiddenOf(st.stage));
   if (!r) return false;
   drop(st);
   const y = height(r.x0, r.z0) * CELL_H;

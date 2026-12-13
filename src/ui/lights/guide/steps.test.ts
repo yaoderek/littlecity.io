@@ -8,7 +8,7 @@ import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
 import promised from '@/life/lights/shore/promised.lines';
 import { roofSpot } from './spot';
-import { ACTED, advance, factsAt, firstThing, HOLD, keptOf, outOfSight, progressFrom, promisedSaid, READ, STEPS, taughtBefore, type Facts, type Progress, type Seen } from './steps';
+import { ACTED, advance, factsAt, firstThing, HOLD, keptOf, outOfSight, progressFrom, promisedSaid, READ, STEPS, taughtBefore, type Facts, type Progress, type Seen, dawnWaits } from './steps';
 
 // (The mend's and the oil's lines are the sea's own file: added at the Empire's boot, and here.)
 addLines(kitLines.byLang);
@@ -632,5 +632,91 @@ describe('the first evening (Home 05d)', () => {
     const p = fresh();
     p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2']));
     expect(show(p, { chapter: 2, night: 1, goalDone: 0, dusk: true, people: 2, homes: 3, blocks: 0, shapes: 1, found: 1, almanac: true })).not.toBe('dusk');
+  });
+});
+
+describe('the first afternoon and the first night have no dead minutes (Home 06a4)', () => {
+  // Her roof up, the second Block set, the first Discovery found and the almanac opened: fifteen seconds in.
+  const afternoon = { goalDone: 1, blocks: 7, placed: 2, homes: 2, people: 1, inHand: 'house', shapes: 1, found: 1, almanac: true, night: 0 };
+  const started = (): Progress => {
+    const p = fresh();
+    p.taught = new Set(['roof', 'second', 'almanac']);
+    return p;
+  };
+  const step = STEPS.find((s) => s.id === 'afternoon')!;
+
+  test('the one invitation: the pencilled plot is pointed out once, its picture ringed, in nine languages\' one line', () => {
+    const p = started();
+    // The Discovery's own line and name have the ground first: no pencil yet, nothing said.
+    expect(show(p, afternoon)).toBeNull();
+    expect(show(p, { ...afternoon, pencil: true })).toBe('afternoon');
+    expect(step.kind).toBe('do');
+    expect(step.text(factsAt())).toBe('The pencil shows something this ground could be.');
+    expect(step.look).toEqual({ ui: '[data-ui="pencil"]' });
+    expect(step.point).toBeUndefined();
+    // It stays, ringed, while she looks.
+    expect(show(p, { ...afternoon, pencil: true }, 20)).toBe('afternoon');
+    // Her own tap on it, or a Block built: passed, and nothing else is said in the first day.
+    expect(show(p, { ...afternoon, pencil: true, seen: seen('plot') })).toBeNull();
+    expect(p.taught.has('afternoon')).toBe(true);
+    for (let i = 0; i < 40; i++) expect(show(p, { ...afternoon, pencil: true, placed: 3, blocks: 6, seen: seen('plot', 'sail') }, 1)).toBeNull();
+  });
+
+  test('the almanac\'s note comes first; the dusk takes the invitation\'s place, and it is not said again', () => {
+    const p = started();
+    p.taught.delete('almanac');
+    expect(show(p, { ...afternoon, almanac: false, pencil: true })).toBe('almanac');
+    expect(show(p, { ...afternoon, pencil: true }, HOLD + 0.1)).toBe('afternoon');
+    // She only looks: the dusk comes and its note is the next thing; the invitation, shown long enough, is done with.
+    expect(show(p, { ...afternoon, pencil: true }, 30)).toBe('afternoon');
+    expect(show(p, { ...afternoon, pencil: true, dusk: true })).toBe('dusk');
+    expect(p.taught.has('afternoon')).toBe(true);
+    // The night, the morning, a later day with a plot pencilled: never again.
+    expect(show(p, { ...afternoon, pencil: true, night: 0.5, spars: 5 })).not.toBe('afternoon');
+    const later = started();
+    later.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2']));
+    for (let i = 0; i < 20; i++) expect(show(later, { ...afternoon, chapter: 2, night: 1, pencil: true, people: 2 }, 1)).not.toBe('afternoon');
+    expect(later.taught.has('afternoon')).toBe(true);
+  });
+
+  test('an older save is never shown it: past the first night it is taught unseen; a note called `pencil` of Home 04 is another thing', () => {
+    const old = fresh();
+    old.taught = new Set(['roof', 'pencil', 'night']);
+    expect(show(old, { ...afternoon, chapter: 3, night: 1, pencil: true })).not.toBe('afternoon');
+    expect(old.taught.has('afternoon')).toBe(true);
+    expect(STEPS.some((s) => s.id === 'pencil')).toBe(false);
+  });
+
+  test('"A boat!" is not said on the first day or the first night, however many boats the rules send', () => {
+    const p = started();
+    p.taught.add('afternoon');
+    const sail = { ...afternoon, seen: seen('sail') };
+    for (let i = 0; i < 60; i++) expect(show(p, sail, 1)).toBeNull();
+    expect(show(p, { ...sail, dusk: true })).toBe('dusk');
+    for (let i = 0; i < 30; i++) expect(show(p, { ...sail, night: 0.1 + i / 40, spars: 0, seen: seen('sail', 'spar') }, 1)).not.toBe('sail');
+    // A later boat, in the morning, with nothing promised: it is said then, pointing at her.
+    const q = fresh();
+    q.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'almanac', 'second', 'afternoon']));
+    expect(show(q, { ...afternoon, chapter: 2, night: 1, homes: 3, people: 2, seen: seen('sail') })).toBe('sail');
+  });
+
+  test('the dawn waits for the lantern\'s note to be read, and never for a note left standing', () => {
+    const night = { chapter: 1, night: 0.3 };
+    const p = fresh();
+    // Not said yet, or just up: the dawn waits.
+    expect(dawnWaits(night, p)).toBe(true);
+    p.showing = 'lantern';
+    p.shownFor = 2;
+    expect(dawnWaits(night, p)).toBe(true);
+    // Up long enough to have been read, nobody tapping it on: the dawn is free.
+    p.shownFor = READ;
+    expect(dawnWaits(night, p)).toBe(false);
+    // Read and passed.
+    p.shownFor = 1;
+    p.taught.add('lantern');
+    expect(dawnWaits(night, p)).toBe(false);
+    // By day, after the first night, in a later chapter: nothing waits on it.
+    const q = fresh();
+    for (const f of [{ chapter: 1, night: 0 }, { chapter: 1, night: 1 }, { chapter: 2, night: 0.5 }]) expect(dawnWaits(f, q)).toBe(false);
   });
 });

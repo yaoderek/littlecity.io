@@ -23,14 +23,15 @@ import { settlersOn } from '@/life/lights/settlers.system';
 import { firePoint } from '@/life/lights/shore/fire';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
-import { pencilOn, plotTrees } from '@/life/lights/shore/pencil';
+import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
+import { holdDawn } from '@/life/lights/shore/runon';
 import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
 import type { Empire } from '../api';
 import { goldHere } from '../count';
 import { roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { advance, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
+import { advance, dawnWaits, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
@@ -144,6 +145,9 @@ export function createGuide(o: {
     if (ev.target.closest('[data-ui="almanac-open"]')) seen.add('almanac');
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
     if (ev.target.closest('[data-ui="spar-hand"]')) seen.add('spar');
+    // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
+    // picture (which takes no click: the ground under it does) or the ground inside its outline.
+    if (progress.showing === 'afternoon' && ev instanceof MouseEvent && onPlot(ev.clientX, ev.clientY)) seen.add('plot');
   };
   window.addEventListener('click', onClick, true);
   offs.push(() => window.removeEventListener('click', onClick, true));
@@ -159,6 +163,35 @@ export function createGuide(o: {
     }
     return null;
   };
+
+  /** (Home 06a4) A point of the screen is on the pencilled plot: on its little picture, or inside its outline on the ground. */
+  const onPlot = (cx: number, cy: number): boolean => {
+    const chip = visible('[data-ui="pencil"]')?.getBoundingClientRect();
+    if (chip && cx >= chip.left - 4 && cx <= chip.right + 4 && cy >= chip.top - 4 && cy <= chip.bottom + 4) return true;
+    const pen = pencilOn(o.stage), host = parent()?.getBoundingClientRect();
+    if (!pen || !host) return false;
+    const q = ([[pen.x0, pen.z0], [pen.x1 + 1, pen.z0], [pen.x1 + 1, pen.z1 + 1], [pen.x0, pen.z1 + 1]] as const).map(([x, z]) => o.worldToScreen([x, pen.y, z]));
+    const x = cx - host.left, y = cy - host.top;
+    let inside = false;
+    for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+      const [xi, yi] = q[i]!, [xj, yj] = q[j]!;
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  // (Home 06a4) What of the ground is behind the bar (and the note over it) as the screen stands, or off the
+  // screen: told to the town, which pencils no plot there while ground in sight will do.
+  setPlotHidden(o.stage, (x, y, z) => {
+    const host = parent()?.getBoundingClientRect(), tr = o.tray()?.el.getBoundingClientRect();
+    if (!host || host.width < 1) return false;
+    const [sx, sy] = o.worldToScreen([x, y, z]);
+    if (sx < 0 || sy < 0 || sx > host.width || sy > host.height) return true;
+    if (!tr || tr.height < 1) return false;
+    return sy > tr.top - host.top - 48 && sx > tr.left - host.left - 40 && sx < tr.right - host.left + 40;
+  });
+  offs.push(() => setPlotHidden(o.stage, null));
+  /** (Home 06a4) The Blocks standing when the afternoon's invitation came up (null: it is not up): one more is "by building". */
+  let pencilFrom: number | null = null;
 
   /** The first shapes found (Home 05; none where the rules are not loaded: a fake's). */
   const shapes = (e: Empire): number => {
@@ -197,6 +230,10 @@ export function createGuide(o: {
     if (helm) seen.add('helm');
     if (o.asksOpen()) seen.add('asks');
     if (e.spars < SPARS) seen.add('spar');
+    if (progress.showing === 'afternoon') {
+      pencilFrom ??= o.game.world.blocks.size;
+      if (o.game.world.blocks.size > pencilFrom) seen.add('plot');
+    } else pencilFrom = null;
     const links = e.links();
     const ships = e.ships();
     return {
@@ -561,6 +598,8 @@ export function createGuide(o: {
           const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: away });
           step = r.step;
           if (r.changed) save();
+          // (Home 06a4) The first dawn is not called while the lantern's note is still to be read.
+          holdDawn(o.stage, !off && dawnWaits(now, progress));
         } catch (error) {
           // The guide never stops the game: a fault here is reported once and the guide goes quiet.
           console.error('lights: the guide failed', error);

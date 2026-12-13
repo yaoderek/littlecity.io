@@ -61,6 +61,7 @@ import { layBeach, openingFocus } from '@/life/lights/beach';
 import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 import { setClearLand } from '@/life/lights/shore/clear';
+import { runOnOf } from '@/life/lights/shore/runon';
 import { createFlagMoment, type FlagMoment } from '@/ui/lights/flag-moment';
 import { shoreRock } from '@/life/lights/shore/rock';
 import { lendingOn } from '@/life/lights/work/lend.system';
@@ -332,8 +333,12 @@ gameNow = game;
 // Shore (Round A): the sky runs by itself; the Empire is told where it is (its first night is the sky's), and
 // the empire's save keeps it (src/app/lights.ts skyNow).
 function followSky(run: LightsRun): void {
+  // Home 06a4: the first day and the first night run on by her play, and only those two (src/life/lights/shore/
+  // runon.ts): the sky is put where the run has it, and the rules' night is held while the night runs.
+  const on = runOnOf(view.stage);
+  if (on) signals.setPhase(on.phase);
   const sky = skyNow(signals.time.phase);
-  run.empire.sky(sky.part, sky.progress);
+  run.empire.sky(sky.part, on && on.night !== null && sky.part === 'night' ? Math.min(sky.progress, on.night) : sky.progress);
   if (lightsBoot) lightsBoot.state.sky = { phase: signals.time.phase, year: signals.season.year };
 }
 
