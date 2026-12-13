@@ -616,7 +616,14 @@ void main(){
 #ifdef LIGHT_MIST
   // The Lights: what is drawn over the finished page (smoke, beams, spray) is gone into the mist with the rest,
   // but for a survivor town's smoke told of over the mist (Towns, Stage 3: a mist wash with param c < -0.5).
-  if (!(pat == 28 && vParams.z < -0.5)) {
+  if (pat == 28 && vParams.z < -1.5) {
+    // (Lighthouses 05b: a mist wash with param c < -1.5) The watch smoke at a contested lighthouse's foot is told
+    // of over the mist too, but as it is: its own warm colour, half graded so it shows by night, and thinning from
+    // each puff's middle all the way out, so a column of them runs together and no puff has a rim.
+    float soft = oColor.a * smoothstep(0.05, 0.95, abs(vn.z));
+    oColor = vec4(toSrgb(base) * mix(vec3(1.0), uTint, 0.55) * soft, soft);
+  }
+  else if (!(pat == 28 && vParams.z < -0.5)) {
     oColor *= max(mistAt(vW.xz).r, mistLampSeen(vW.xz) * 0.9);
   }
   else {

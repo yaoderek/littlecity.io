@@ -8,7 +8,8 @@
 //   aboard        what `aboard()` says is on the first boat stands on her deck forward of her mast, and goes
 //                 there from the pier in one arc when it is loaded beside her.
 //   carried up    while the voyage's errand carries (`relighting.carry`), it rides in the dinghy before the
-//                 rower and goes up the rock on his shoulder; set down, it is ./plain.show.ts's at the foot.
+//                 rower; up the rock it is the rower's own load (a cask on his shoulder, a hod of blocks: the
+//                 sea's boat.system.ts); set down, it is ./plain.show.ts's at the foot.
 //   the gift      the rules' `lighthouseGift` (once in a save, at the relight): its line in the sea's own pill
 //                 over the tower once the lamp has flared, the lighthouse's own (`<name>.gift`) when it has one,
 //                 else the plain "From its store: 12 blocks"; blocks fly to the Blocks count as a find's do.
@@ -195,13 +196,13 @@ export default defineSystem<State>({
       const [lx, ly, lz] = deckAt(i, onDeck);
       const fl = st.flying.oil;
       if (carry && r && i < carry.oil) {
-        // Out of her and ashore with the rower: before him in the dinghy, on his shoulder up the rock.
-        if (!torch) h.setMatrix(HIDDEN);
-        else if (r.phase === 'row') {
+        // Out of her and ashore with the rower: before him in the dinghy; up the rock he bears it himself.
+        if (!torch || r.phase !== 'row') h.setMatrix(HIDDEN);
+        else {
           const d = Math.hypot(r.shore.x - r.from.x, r.shore.z - r.from.z) || 1;
           const fx = (r.shore.x - r.from.x) / d, fz = (r.shore.z - r.from.z) / d;
           h.setMatrix(place(torch.x + fx * (0.3 + i * 0.24), torch.y - 0.62, torch.z + fz * (0.3 + i * 0.24), i, SMALL, SMALL, SMALL, st.m));
-        } else h.setMatrix(place(torch.x + (i % 2 ? 0.16 : -0.16), torch.y - 0.28, torch.z + (i % 2 ? -0.1 : 0.1), i * 1.3, SMALL, SMALL, SMALL, st.m));
+        }
       } else if (fl) {
         const u = Math.min(1, fl.t / ABOARD.seconds), k = easeInOut(u);
         const tx = hull.x + Math.sin(hull.yaw) * lz + Math.cos(hull.yaw) * lx, tz = hull.z + Math.cos(hull.yaw) * lz - Math.sin(hull.yaw) * lx;
@@ -214,8 +215,8 @@ export default defineSystem<State>({
       const fl = st.flying.blocks;
       const lz = along - (onDeck > 0 ? 0.42 : 0.1);
       if (carry && r && carry.blocks > 0) {
-        if (!torch) h.setMatrix(HIDDEN);
-        else h.setMatrix(place(torch.x, torch.y - (r.phase === 'row' ? 0.62 : 0.3), torch.z, 0.4, SMALL, SMALL, SMALL, st.m));
+        if (!torch || r.phase !== 'row') h.setMatrix(HIDDEN);
+        else h.setMatrix(place(torch.x, torch.y - 0.62, torch.z, 0.4, SMALL, SMALL, SMALL, st.m));
       } else if (fl) {
         const u = Math.min(1, fl.t / ABOARD.seconds), k = easeInOut(u);
         const tx = hull.x + Math.sin(hull.yaw) * lz, tz = hull.z + Math.cos(hull.yaw) * lz;

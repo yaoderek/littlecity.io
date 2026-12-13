@@ -3,7 +3,7 @@
 // Dead, a lighthouse is the finds' dark tower with gulls on its gallery; lit, their warm one with its fire and
 // beam (src/life/lights/finds/finds.system.ts). Between the two, from the first boatload set down at its foot
 // until it is relit, this draws that someone is at work there: lanterns lit on posts about its foot, a watch
-// fire with a thin smoke, and what has been carried up standing on a working stage of planks on the side of its
+// fire with one soft warm column of smoke, and what has been carried up standing on a working stage of planks on the side of its
 // landing, where it counts by eye whatever the rock does: each cask of oil in a row, each boatload of blocks a
 // course laid on the last (./price.ts `footLay`).
 // Everything is drawn bigger than life (`FOOT`), so from 20 columns two casks are still two.
@@ -11,7 +11,9 @@
 // It is also the slot's screen half (./slot.ts): every lighthouse in sight is told to its own drawing when it
 // has one (`drawLighthouse`), and for that number this draws nothing. What has been given is read once from
 // the save (`chain.given`) and kept up by the rules' `carried`; nothing here is saved.
-// Caps: 12 casks and 8 courses drawn at one foot, 3 lanterns, 9 puffs of smoke.
+// The smoke is the game's soft wash (the MIST pattern, as a chimney's), told of over the mist so it shows from
+// the helm at 20 columns by day and by night (the overlay's own word for it: param c = -2, surface.ts).
+// Caps: 12 casks and 8 courses drawn at one foot, 3 lanterns, 12 soft puffs in the one column of smoke.
 
 import { CELL_H } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
@@ -23,7 +25,6 @@ import { groundY } from '@/life/lights/paths';
 import { seaOf } from '@/life/lights/sea/show';
 import { easeOut } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
-import { Twos } from '@/life/motion/twos';
 import { blockCourseMesh, caskMesh, footLanternMesh, lanternGlowMesh, stageDeckMesh, stagePostMesh, stageSmokeMesh } from '@/parts/lights/finds';
 import type { ShapePlan } from '@/resolve/plan';
 import { FOOT, footLay, type Paid } from './price';
@@ -35,10 +36,18 @@ const M = new Array<number>(16).fill(0);
 const LOOK = 0.5;
 /** The lights at the foot, drawn to be seen from 20 columns: a lantern's light and the watch fire's (times the glow mesh's size). */
 const GLOW = { lantern: 1.8, fire: 2.4 } as const;
-/** The watch fire's thin smoke: its puffs, how big one starts (columns), how high it rises, how far it draws away from the tower and leans with the wind, how long a puff lives, how thick. */
-const SMOKE = { puffs: 9, size: 0.5, rise: 5.6, away: 2, lean: 1.2, seconds: 10 } as const;
-/** A puff's size through its life: quickly there, dwindling to nothing as it rises (a drawn puff does not fade, it grows small). */
-const thin = (a: number): number => Math.min(1, a / 0.1) * (1 - 0.85 * a * a);
+/**
+ * The watch fire's smoke, one soft warm column: its puffs (they overlap, so it is one cloud and never a line of
+ * dots), how wide one is as it leaves the fire and at the top (columns), how high it rises, how far it draws
+ * away from the tower and leans with the wind, how long a puff lives (slow: it drifts, it does not climb), and
+ * how thick the wash is laid.
+ */
+const SMOKE = { puffs: 12, low: 0.9, high: 2.3, rise: 5.2, away: 1.4, lean: 1.5, seconds: 24, strong: 0.62 } as const;
+/** How thick a puff is through its life: there at once, thinning away over its upper half. */
+const thick = (a: number): number => {
+  const k = Math.max(0, Math.min(1, (a - 0.45) / 0.55));
+  return Math.min(1, a / 0.06) * (1 - k * k * (3 - 2 * k));
+};
 /** How near (columns) a landing's steps must lie to be this tower's. */
 const STEPS = 10;
 
@@ -50,7 +59,6 @@ interface Standing {
   fire: { x: number; y: number; z: number };
   /** The way the smoke draws: along the stage, away from the tower. */
   away: { x: number; z: number };
-  twos: Twos;
 }
 
 interface State {
@@ -80,7 +88,7 @@ function drawPlain(st: State, seen: LighthouseSeen | null, n: number): void {
   if (!seen || seen.state !== 'contested' || !shape) return;
   const { foot } = seen;
   const lay = footLay(foot.x, foot.z, seen.front, { oil: Math.min(12, seen.given.oil ?? 0), blocks: Math.min(80, seen.given.blocks ?? 0) });
-  const s: Standing = { things: [], glows: [], puffs: [], fire: { x: foot.x, y: foot.y, z: foot.z }, away: { x: Math.cos(seen.front), z: -Math.sin(seen.front) }, twos: new Twos(0.3) };
+  const s: Standing = { things: [], glows: [], puffs: [], fire: { x: foot.x, y: foot.y, z: foot.z }, away: { x: Math.cos(seen.front), z: -Math.sin(seen.front) } };
   // The stage is level with the tower's foot (lifted over a rock that stands higher under its middle), on legs
   // down to whatever lies under each corner: the rock is seldom flat, and what is carried must stand in sight.
   const g = lay.stage, y = Math.max(foot.y, groundY(shape, g.x, g.z)) + 0.1;
@@ -109,30 +117,59 @@ function drawPlain(st: State, seen: LighthouseSeen | null, n: number): void {
   });
   s.fire = { x: lay.fire.x, y, z: lay.fire.z };
   s.glows.push({ h: st.stage.spawnMesh(lanternGlowMesh(), HIDDEN), x: s.fire.x, y, z: s.fire.z, size: GLOW.fire, phase: 0.7 });
-  for (let i = 0; i < SMOKE.puffs; i++) s.puffs.push({ h: st.stage.spawnMesh(stageSmokeMesh(i), HIDDEN), age: i / SMOKE.puffs, turn: i * 1.7 });
+  for (let i = 0; i < SMOKE.puffs; i++) s.puffs.push({ h: st.stage.spawnMesh(stageSmokeMesh(), HIDDEN), age: i / SMOKE.puffs, turn: i * 1.7 });
   st.plain.set(n, s);
+}
+
+/** A lighthouse's foot and its front: the side of its landing (the steps nearest it); with none in sight, the side of her berth. */
+function footOf(st: State, shape: ShapePlan, l: { x: number; z: number }): Pick<LighthouseSeen, 'foot' | 'front'> {
+  const foot = { x: Math.floor(l.x) + 0.5, y: Math.max(CELL_H, groundY(shape, l.x, l.z)), z: Math.floor(l.z) + 0.5 };
+  let to: { x: number; z: number } | null = null, best = STEPS;
+  for (const p of seaOf(st.stage)?.steps ?? []) {
+    const d = Math.hypot(p.x - foot.x, p.z - foot.z);
+    if (d < best) [best, to] = [d, p];
+  }
+  to ??= seaOf(st.stage)?.voyage.berth ?? null;
+  return { foot, front: to ? Math.atan2(to.x - foot.x, to.z - foot.z) : 0 };
+}
+
+const states = new WeakMap<LifeStage, State>();
+
+/**
+ * Where the rower stands to set down what he carries up to the lighthouse `id` (the sea's boat.system.ts walks
+ * him there): on dry ground beside its working stage: the first side whose ground lies within a step of the planks' height
+ * (the tower's side first, in plain sight), or failing that the side whose ground lies nearest it.
+ * Null when it is none of the chain or nothing is known of the ground yet (he goes to the tower's foot).
+ */
+export function setDownAt(stage: LifeStage, id: string): { x: number; z: number } | null {
+  const st = states.get(stage), shape = st?.shape;
+  const l = st?.empire?.lighthouses().find((q) => q.id === id);
+  if (!st || !shape || !l) return null;
+  const { foot, front } = footOf(st, shape, l);
+  const g = footLay(foot.x, foot.z, front, { oil: Math.min(12, st.given[id]?.oil ?? 0), blocks: Math.min(80, st.given[id]?.blocks ?? 0) }).stage;
+  const y = Math.max(foot.y, groundY(shape, g.x, g.z)) + 0.1;
+  const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw);
+  // The tower's side first, then each end, then the seaward side.
+  let best: { x: number; z: number } | null = null, miss = Infinity;
+  for (const [out, side] of [[-(g.deep / 2 + 0.3), 0], [0, -(g.wide / 2 + 0.3)], [0, g.wide / 2 + 0.3], [g.deep / 2 + 0.3, 0]] as const) {
+    const x = g.x + fx * out + fz * side, z = g.z + fz * out - fx * side;
+    const gy = groundY(shape, x, z);
+    const off = Math.abs(gy - y);
+    if (gy < CELL_H * 0.99) continue;
+    if (off < 0.8) return { x, z };
+    if (off < miss - 0.05) [best, miss] = [{ x, z }, off];
+  }
+  return best;
 }
 
 /** Every lighthouse of the chain, told to whoever draws it, when anything of it has changed. */
 function look(st: State): void {
   const e = st.empire, host = findsOf(st.stage), shape = st.shape;
   if (!e || !host || !shape) return;
-  const steps = seaOf(st.stage)?.steps ?? [];
   for (const l of e.lighthouses()) {
     const claim = drawingOf(l.n);
     let seen: LighthouseSeen | null = null;
-    if (host.rules.status(l.id).found) {
-      const foot = { x: Math.floor(l.x) + 0.5, y: Math.max(CELL_H, groundY(shape, l.x, l.z)), z: Math.floor(l.z) + 0.5 };
-      // Its front is the side of its landing (the steps nearest it); with none in sight, the side of her berth.
-      let to: { x: number; z: number } | null = null, best = STEPS;
-      for (const p of steps) {
-        const d = Math.hypot(p.x - foot.x, p.z - foot.z);
-        if (d < best) [best, to] = [d, p];
-      }
-      to ??= seaOf(st.stage)?.voyage.berth ?? null;
-      const front = to ? Math.atan2(to.x - foot.x, to.z - foot.z) : 0;
-      seen = { n: l.n, id: l.id, state: l.state, given: { ...(st.given[l.id] ?? {}) }, owed: { ...(e.owed(l.id) ?? {}) }, foot, front };
-    }
+    if (host.rules.status(l.id).found) seen = { n: l.n, id: l.id, state: l.state, given: { ...(st.given[l.id] ?? {}) }, owed: { ...(e.owed(l.id) ?? {}) }, ...footOf(st, shape, l) };
     // Its own drawing speaks for its number and the plain one steps aside there (./slot.ts `tell`); else the plain one.
     if (claim) st.own.set(l.n, claim);
     else st.own.delete(l.n);
@@ -163,7 +200,11 @@ function listen(st: State, e: Empire | null): void {
 export default defineSystem<State>({
   id: 'lights.lighthouses.plain',
   order: 44,
-  create: (ctx) => ({ stage: ctx.stage, shape: null, empire: null, offs: [], given: {}, told: new Map(), plain: new Map(), own: new Map(), again: 0 }),
+  create(ctx) {
+    const st: State = { stage: ctx.stage, shape: null, empire: null, offs: [], given: {}, told: new Map(), plain: new Map(), own: new Map(), again: 0 };
+    states.set(ctx.stage, st);
+    return st;
+  },
   sync(st, next) {
     st.shape = next.shape;
     st.again = 0;
@@ -184,21 +225,21 @@ export default defineSystem<State>({
         g.h.setMatrix(place(g.x, g.y, g.z, seconds * 0.3 + g.phase, k, k, k, M));
         g.h.setParams(1);
       }
-      // A thin smoke from the watch fire, leaning with the wind.
-      const step = s.twos.tick(dt);
-      if (step > 0) {
-        const w = signals.wind(s.fire.x, s.fire.z);
-        for (const q of s.puffs) {
-          q.age = (q.age + step / SMOKE.seconds) % 1;
-          const a = q.age;
-          const sz = SMOKE.size * thin(a);
-          const ox = s.away.x * SMOKE.away + w.dirX * SMOKE.lean, oz = s.away.z * SMOKE.away + w.dirZ * SMOKE.lean;
-          q.h.setMatrix(place(s.fire.x + ox * a, s.fire.y + 0.6 + SMOKE.rise * easeOut(a), s.fire.z + oz * a, q.turn + a, sz, sz * 0.85, sz, M));
-        }
+      // One soft column from the watch fire, drifting up and leaning with the wind: each puff swells and thins
+      // as it rises, and they lie over one another all the way.
+      const w = signals.wind(s.fire.x, s.fire.z);
+      const ox = s.away.x * SMOKE.away + w.dirX * SMOKE.lean, oz = s.away.z * SMOKE.away + w.dirZ * SMOKE.lean;
+      for (const q of s.puffs) {
+        q.age = (q.age + dt / SMOKE.seconds) % 1;
+        const a = q.age, up = easeOut(a);
+        const sz = SMOKE.low + (SMOKE.high - SMOKE.low) * up;
+        q.h.setMatrix(place(s.fire.x + ox * a * a, s.fire.y + 0.45 + SMOKE.rise * (0.5 * a + 0.5 * up), s.fire.z + oz * a * a, q.turn, sz, sz * 1.45, sz, M));
+        q.h.setParams(SMOKE.strong * thick(a), q.turn, -2);
       }
     }
   },
   dispose(st) {
+    states.delete(st.stage);
     for (const off of st.offs) off();
     for (const n of [...st.plain.keys()]) clear(st, n);
     for (const d of st.own.values()) d.show(null, st.stage);

@@ -19,6 +19,15 @@ describe('shapes above the mist', () => {
     expect(shows(120, 180)).toBeGreaterThan(0.9);
   });
 
+  it('steps aside sooner when asked: nothing of it from 22 columns in, whole again from 31', () => {
+    expect(shows(20, 90)).toBeGreaterThan(0.7);
+    expect(shows(20, 90, 9)).toBe(0);
+    expect(shows(22, 90, 9)).toBe(0);
+    expect(shows(26, 90, 9)).toBeGreaterThan(0);
+    expect(shows(26, 90, 9)).toBeLessThan(1);
+    expect(shows(31, 90, 9)).toBe(1);
+  });
+
   it('shrink with distance but are never under 14 px tall', () => {
     expect(MIN_TALL).toBe(14);
     expect(tall(400, 280)).toBe(120);

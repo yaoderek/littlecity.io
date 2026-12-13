@@ -45,7 +45,7 @@ import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boa
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
 import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
-import { carryAct, carryWord } from '../lighthouses/carry';
+import { carryWord } from '../lighthouses/carry';
 import { CARRIED, pierLoads, pierSpot, type PierLoad } from '../lighthouses/price';
 import priceLines from '../lighthouses/price.lines';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
@@ -265,7 +265,7 @@ export function startSea(host: SeaHost): Sea {
   const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => projectEye(eye, [p.x, p.y, p.z], W(), H());
   // The acts (./acts, found by file name): the nearest thing in reach of her wears the one ring and the one word.
   // (Lighthouses 05: "Carry up" comes before the relight's own word for a lighthouse that still wants what she has aboard.)
-  const acts = [carryAct, ...allActs()];
+  const acts = allActs();
   const actWorld: ActWorld = {
     empire,
     voyage,
@@ -683,13 +683,16 @@ export function startSea(host: SeaHost): Sea {
   const groundAt = (x: number, z: number): number => (host.height[Math.floor(x) + Math.floor(z) * plan.size] ?? 0) * CELL_H;
   /** The cloud's top, where a far shape's foot stands (world height). */
   const CLOUD_TOP = 1.1;
+  /** (Lighthouses 05b) A contested lighthouse's far shape has thinned away this many columns farther off: it is never painted over the work at its foot. */
+  const AT_WORK = 9;
   const standing = (): Standing[] => {
     const lit = empire.litWater();
     const out: Standing[] = [];
+    const atWork = new Set(empire.lighthouses().filter((l) => l.state === 'contested').map((l) => l.id));
     for (const f of beacons) {
       // (Lighthouses 04: the Great one stands twice a lesser one's height above the mist, as it does in the world.)
       const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2 * (f.id === GREAT.id ? GREAT_TALL : 1);
-      out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead' });
+      out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead', ...(atWork.has(f.id) ? { near: AT_WORK } : {}) });
     }
     // (Home's fire: the rules' own light once it burns, else where it is laid.)
     const home = lit.some((l) => l.id === 'fire') ? [] : [{ id: 'fire', x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
