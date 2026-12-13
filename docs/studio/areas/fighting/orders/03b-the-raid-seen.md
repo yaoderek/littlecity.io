@@ -51,3 +51,11 @@ The Cannon, the castle's troop, squads, powers, the gun in her hand (04a, 04b): 
 town has none. Assaults.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+
+Open with what 05b left unseen, ten turns at most, pictures in your own folder: in `ready=duel` do nothing
+until the sloop boards ("They are aboard: {n} gold gone."); in `ready=duel-lost` row home and press "Mend
+her" (with blocks, and once without: `duel.no-blocks`); one picture of the sloop beside a longship, a cog
+and the hulk at 20 columns. A raid held while she is at a helm or in a fight is yours anyway: see it.
+Start from the trunk with Fighting 05c merged.

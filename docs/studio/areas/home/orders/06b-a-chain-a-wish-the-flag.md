@@ -148,3 +148,41 @@ Stopped at the turn limit with steps left. What follows is what was built, what 
   `src/life/lights/taps.ts` and one line of `src/app/lights.ts`, and may change one function in
   `src/ui/lights/guide/steps.ts` (where the first roof square goes). Leave that function alone.
 - Never run a test command without naming files.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `e5ec0172` although it stopped short: what it finished makes the first half hour better than the
+trunk was, and what it left wrong (the Flag's moment) was no better before. Free build line held, typecheck
+and eslint clean. The order was too big for one run (148 tool calls and the plays never started): my
+mistake in the writing, and the second half is now two orders, not one.
+
+**Seen by me on the preview.** `ready=first-sale`: no Flag on the bar (`.context/director/after-flag-bar.png`).
+`ready=wish`: grain pictures over three doors, the arrow, "A home is asking. Tap the picture over its
+door.", the card "Next: answer a wish" (`after-flag-wish.png`). `ready=town`: a town of 28 told "Gold buys
+Blocks. Buy one." (`after-flag-town.png`): wrong, as the builder said.
+
+**Seen wrong, by the builder's pictures or mine.**
+1. The Flag planted alone on the far bank's sand across the stream, a red box over it, nobody near
+   (`06b-flag.png`). This is the moment the whole first chapter builds to, and it is the worst picture in
+   the set.
+2. A wish looks like a ripe bubble.
+3. Before the first sale the card still reads "7 more people, and raise the flag" (mine,
+   `after-flag-bar.png`): the one next thing should be there from the first minute.
+4. `ready=town` replays chapter 2.
+
+**Rulings on the Asks.**
+- The Flag stays at twelve people and three goods. The guide never asks for "more hands" before the Flag:
+  a chain step is done when its first good is sold, however thinly it is staffed. If the rules cannot bake
+  a loaf under fifteen people, 06b3 says so with numbers and I change the rules.
+- The Flag's square is on the fire's own ground: reachable on foot from the fire without crossing water,
+  the open square nearest the fire. The hand lets go when it is planted.
+- The town's name comes from the seed, so nothing new is kept in a save. After the moment it is the
+  heading of the almanac's sheet; on the map by home if that is one line.
+- A wish is a thought, not a ripe bubble: a cloud-edged picture with small dots trailing down to the door,
+  warm cream with a rose edge. One look per thing.
+- The rules say the Flag's offer and what answers a wish (Asks 1, 2): order 06d (rules only), beside 06b2.
+- The count card takes the guide's line as an option in place of the CSS overlay: 06b2, if cheap.
+
+**Orders that follow.** 06b2 the Flag's moment right (now). 06d the Flag's offer and a wish's answer said
+by the rules (now, logic only). 06b3 the chain played and timed (after both). Then 05e, 06c. The player
+script is kept in `.context/director/play-flag/` in the trunk's folder.

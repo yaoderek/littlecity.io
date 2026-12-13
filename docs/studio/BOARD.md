@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, both with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Four agents running, two with a browser (the limit).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
@@ -15,31 +15,32 @@ finished phases move to `LOG.md`.
     first Block 14 gold), 06a5 (no gold before the first sale) and 06a4 (dusk 45 s after the first Discovery,
     dawn after the last spar: the first Block at 7 min, no silence over 45 s on seeds 7 and 12) and 06a6 (77 of 300 worlds
     dead-ended at the Orchard; now a bad landing is refused and the plot is drawn only where it is told: 290
-    of 293 clean; `?empire=1&seed=N` true) merged. **06b a chain, a wish, the Flag** running (`wt-studio-flag`, Fable, 5320). Then 05e, 06c.
+    of 293 clean; `?empire=1&seed=N` true) merged. 06b (the Flag off the bar until it can be planted, a wish over a door, the card's one next thing; `ready=wish`; seen; the Flag's moment wrong, the chain unseen) merged. **06b2 the Flag's moment** (`wt-studio-flag2`, Fable, 5321) and **06d the offer and a wish's answer** (`wt-studio-offer`, Opus, rules) running. Then 06b3 the chain played, 05e, 06c.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
     (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
     preview in `ready=gun`), 03b (the dark water wine and plum, white whitecaps, glitter), 03e (the mist
-    cream and peach from above, unseen hills into the bank, plum night; seen) merged. Written: 06b, 06c, 07, 09.
+    cream and peach from above, unseen hills into the bank, plum night; seen) merged. Written: 06b, 06c, 07, 09, 11 her sail in a fight.
   - **Fighting.** Survey and every rules order merged (02a to 09a; 09a: squads by name, `claimGarrison`,
     the ground fight); 02b the gun seen (`ready=gun`); 02c merged. **The rules are
-    whole and nothing of 03a to 09a is drawn**: **05b the duel seen running** (`wt-studio-duel`, Fable, 5319).
+    whole and nothing of 03a to 09a is drawn**: 05b the duel seen merged (the sloop, both rings, crippled under oars; `ready=duel`, `ready=duel-lost`; seen; fights only 35 s). **05c the duel a real fight** running (`wt-studio-duel2`, Opus, rules). 03b opens with 05b's unseen things.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
-  - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. Written: 05b the second pass, 06.
-- Trunk `853edbdf` and on: nothing waiting to merge; the gate green at `b6da01ab` (287 files, 1,887
-  tests, with 180 s a test), running at `853edbdf`. Derek's local preview (port 5198) has `853edbdf`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ has `f7f0df67` (without 06a6; opened at `bed759b8`: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+  - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. **05b the second pass** running (`wt-studio-price2`, Fable, 5322). Written: 06.
+- Trunk `e5ec0172` and on: nothing waiting to merge; the gate green at `b6da01ab`; at `853edbdf` green but for
+  the 300-seed sweep, which timed out under the full run (it now runs alone after the gate, 600 s); running at
+  `e5ec0172`. Derek's local preview (port 5198) has `e5ec0172`; the dev site
+  https://yaoderek.github.io/littlecity-dev/ has `f7f0df67` if GitHub's build ever finished (unconfirmed: publish again after the gate). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
 
 ## Next (in order)
 
-1. Derek pinged with the first sale on the dev site (`first-sale`, `first-block`, `settlers`, a fresh
-   `?empire=new`), the silent first day told. Home 06b and Fighting 05b return: look, merge, the next browser order starts.
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 05e, 06c goods at a glance, Lighthouses 05b, Fighting 03b, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
+1. The gate at `e5ec0172`, publish, open it there, ping Derek with the first ten minutes and the duel. The four
+   return: look, merge, the next browser order starts.
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b3, 05e, 06c goods at a glance, Fighting 03b, Sea 11, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
-   06. Next port 5321. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
+   06. Next port 5323. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
 3. Platform 09 the stalls (written, Opus, a browser): a ship setting out, the `harbour` step at the
    first dawn, a scene opening, a hulk sinking, and an edit with chains at 3.68 ms of the 4 allowed.
    Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses 4, 6 to 9 take their claims (shapes
@@ -47,7 +48,7 @@ finished phases move to `LOG.md`.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
    the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at 1024
    × 700; a pencilled plot under the tray (seed 1); `ready=chains` laid closer on seeds 1 and 12; a ship's "Trade"
-   chip over the goal card; the build bar over the keys' line at 1024 × 700; scene tests want 180 s, not 60; faint slabs on the helm's horizon in `ready=beacon`; seeds 23, 132, 238's Orchard plot; the orchards fact at the 64 seam and the ladder's lottery (`src/rules/urban`, Free build's); the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
+   chip over the goal card; the build bar over the keys' line at 1024 × 700; the sweep says its own time limit; faint slabs on the helm's horizon in `ready=beacon`; seeds 23, 132, 238's Orchard plot; the orchards fact at the 64 seam and the ladder's lottery (`src/rules/urban`, Free build's); the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
 
 ## Waiting on Derek
 
@@ -67,7 +68,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 39 | 0 | 11 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b, Home 06b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up, 06a6 (Opus), Home 05d, Platform 08, Sea 03e (Fable) |
+| 1 Cores | 4 | 39 | 0 | 15 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b, Home 06b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up, 06a6, 06d, Fighting 05c (Opus), Home 05d, 06b2, Platform 08, Sea 03e, Lighthouses 05b (Fable) |
 
 ## Decisions (newest first)
 

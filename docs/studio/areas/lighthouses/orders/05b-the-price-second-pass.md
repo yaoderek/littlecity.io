@@ -45,3 +45,13 @@ only), the far shape's drawing where a lighthouse is drawn from afar, `src/parts
 A lighthouse's own tower or guard (06 on). The rules of the price (03). The sea's look (03b, 03e).
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+
+- Your port is 5322. Fighting 05b has merged since this was written: the Gun tag already stands off her
+  boat in `ready=price` (leave it), `gun.show.ts` and the hulk say their words through Sea's `sayAtSea`,
+  and the `SeaWord` class is gone. Use `sayAtSea` for any line said on the water.
+- Running beside you: Home 06b2 (`src/ui/lights/guide`, the Flag; port 5321), Home 06d (`src/empire/lights/home`),
+  Fighting 05c (`src/life/lights/fighting/duel`, the sloop's rules). None of those files is yours.
+- About 80 turns; stop at 90 whatever is left, with the Result written. The block half seen and the smoke
+  come first; Sea's tidying last and only if turns are left.

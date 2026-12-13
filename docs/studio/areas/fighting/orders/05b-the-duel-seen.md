@@ -158,3 +158,38 @@ them is committed.
   beside the relight; leave that alone. One small thing of Fighting's from its pictures: in `ready=price`
   the "Gun · 250 gold" tag sits over the boat at her berth. Move the tag so the boat shows (`gun-tag.png`).
 - Never run a test command without naming files. Pictures go in `.context/fighting-05b/`.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `e1fe92d8`. Free build line held, typecheck and eslint clean.
+
+**Seen by me on the preview (1440 × 900).** `ready=duel` from the helm: the sloop, black sails and red
+pennant, her red ring round my boat, the pencil ring and "Turn her side" over the sloop
+(`.context/director/after-duel.png`). `ready=duel-lost`: "No sail, no gun: home to be mended.", four oars
+out, the yard bare, "No gun" over the sloop (`after-duel-lost.png`). `ready=price`: the Gun tag stands off
+her bow and the whole boat shows (`after-duel-price.png`). It reads as a fight at a glance; the sloop is the
+best-drawn ship in the game so far.
+
+**Seen wrong by me.** In `after-duel.png` the sloop lies half over my boat, bow through her side: the
+boarding distance is shorter than the hulls (the builder's Ask 5). That is the first thing a player sees
+when the sloop closes, so it is in 05c.
+
+**Rulings.**
+- The fight's length (Ask 3): 35 s is a scuffle, not a duel. The sloop strikes her flag at **6** hits (from
+  4) and her own gun waits **8 s** (from 6). She fires about every 11 s, so in a 70 s fight a player who
+  never turns takes six shots and loses; one who reads the red ring and turns hard at about half of them
+  wins. The dodge is the game; the numbers are tuned by a seeded hand in a unit test. Order 05c.
+- A foe chasing bow-on (Ask 4): after 4 s astern with no bearing it bears away to bring its side round,
+  fires, and takes up the chase again; its wait does not start over when the bearing is lost. 05c.
+- Boarding (Ask 5): grapnels are thrown from alongside, beam to beam, the two drawn hulls never
+  overlapping. 05c.
+- The duel's scenes: nothing a hand can take lies within reach of home's berth, so leaving the helm at
+  home moors her. 05c. A page handle for the foe's ring (so a script, and a test, can read it): 05c.
+- Her sail torn at her hits and lowered when crippled, and a said line that follows its ship (Asks 1, 2):
+  Sea's, written as Sea 11 (a card with a browser; it waits its turn).
+- `foes.ts` gaining `long?`: accepted, it is what a ring sized to the hull needs.
+
+**Not seen by anyone, carried forward.** "They are aboard: {n} gold gone."; the mend pill pressed (and
+`duel.no-blocks`); a raid held while she fights; the sloop beside a longship, a cog and the hulk at 20
+columns in one picture. These open Fighting 03b (the raid seen), which is the next Fighting order with a
+browser. A duel won by a person who has only read the screen is Derek's to try, after 05c.
