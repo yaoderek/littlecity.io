@@ -60,3 +60,115 @@ The chain's steps played and timed (06b3). The rules' own word for the Flag's of
 wish (06d). Goods at a glance (06c). Any change to when the Flag is offered.
 
 ## Result   (the builder fills this in, then stops)
+
+Lines 1 to 5 are built and seen in the built game. Line 6 is looked at, not built. Line 7 is not done. Pictures are in
+`.context/home-06b2/` of this worktree (1440 × 900, the built game on 5321).
+
+### What was built
+- **The square (line 1).** `guide/spot.ts` has a pure finder, `flagSpot`: it floods the fire's own ground (same level
+  as the fire, on foot round whatever is built, never over water or a level change, within 14 columns) and takes
+  the open square nearest the fire that is at least 2.5 columns from it, three from the wreck, not built on, not
+  laid (path, plaza, garden), not in a pencilled plot, and where the rules let a Flag stand. A roomy square (nothing
+  built within two columns) wins if it is no more than two columns further than the nearest fair one. `findFlag` in
+  `guide/index.ts` now asks it. Squares: seed 7 fire 72,93 → 72,96; seed 1 fire 74,81 → 72,83; seed 12 fire 75,75 →
+  73,77; seed 23 fire 76,80 → 79,81. All within 3.2 columns of the fire.
+- **The hand (line 2).** When the held Flag is spent the lights UI puts the tray's hand down (`lights/index.ts`).
+- **The gathering (line 3).** Why they did not come, found by reading each asked person's state in the built game:
+  it was three things, none of them "never asked" and none "unreachable".
+  1. Planting the Flag redraws the town's ways, and the crowd then drops every walker's next thought. Everyone
+     who was already out walking when asked kept on to the shop or garden they were bound for and never turned.
+     Half of the twelve asked. Mend: while the town gathers and the banner rises, a walker who holds the Flag's
+     plan and is not bound for the pole is asked again (`flag.system.ts`).
+  2. The walk was too long for the moment: an ordinary walk (0.62 columns a second) against a 12 second wait.
+     Mend: they come at the brisk walk, the wait may run to 16 seconds, and the banner starts as soon as six
+     stand at their places (or all who are coming, if fewer), so a near town is not kept waiting.
+  3. The count of who stood there was wrong (it read the plan, and the board lets a one-step plan go on
+     arrival), so "all there" was never true. Now it is counted by where they stand.
+  Also: places are taken close round the pole first (one column out, then two), so six people read as a ring and
+  not as passers-by; after the cheer the plan simply ends and nobody is marched home, the town's own day picks
+  each one up. `GATHER_MOST` 12 → 16, new `GATHER_FEW` 6.
+- **The name (line 4).** `guide/town-name.ts`: written a letter at a time from 0.55 of the climb, under the cloth
+  on the banner's side of the pole, 9 px clear of both; whole, it holds 6 seconds and fades. Written once per
+  moment. From the seed as before, nothing saved. The almanac sheet's heading is the name once the Flag is known
+  (or the story is in chapter 3 or later, for an old save); before, no heading (`almanac.ts` `townHeading`).
+- **A wish is a thought (line 5).** `wanted.ts`/`wanted.css`: a cream cloud with a rose edge and three small dots
+  trailing down to the door; the heart is drawn in the same cloud.
+
+### What was seen, picture by picture
+- `flag-square-7.png`: before the tap. The dashed square with the arrow is inside the town, three columns south of
+  the fire, between the fire and the plaza, beside the street. Right.
+- `flag-square-1.png`: seed 1. The square is two columns from the fire, between the market street and the fire,
+  in the middle of the town. A small pink blossom tree the town dresses itself with stands in that column; it
+  gives way when the Flag is planted (it is not there in `flag-name-s1.png`). The first version put this square
+  seven columns off beside the wreck; that is the reason for the "no more than two columns further" rule.
+- `flag-planted.png`: 0.9 s after the tap, pointer resting on the Flag. No red box, no ghost, nothing selected in
+  the tray, and no "Nothing in hand" toast (it showed in the first try; see Touched outside the list). The banner
+  lies at the pole's foot, the view has eased to the Flag.
+- `flag-gathering.png`: seed 7, 3 s into the climb. Eight of twelve stand at their places close round the pole,
+  facing it, the banner near the top, the interface put away. It reads as a gathering. At this view the people are
+  small: the moment's own view keeps the player's zoom and I did not change it.
+- `flag-name.png`: "Tidewell" under the cloth, left of the pole (the banner flies left on seed 7), clear of both.
+  It lies over the wreck's dark hull there; the cream edge keeps it readable, but it is not on clean ground.
+- `flag-after.png`: 30 s after the moment. Nobody stands at the pole; people are at the stall, on the street, at
+  the field. The Flag stands, chapter 3's note is up.
+- `almanac-name.png`: the sheet opened after the Flag: "Tidewell" is its heading, above "To try next".
+- `flag-gathering-s1.png`, `flag-name-s1.png`, `flag-after-s1.png`, `almanac-name-s1.png`: the same on seed 1
+  ("Marrow"): 19 asked, six there when the banner started after about 9 s, seven as it rose. The name sits over a
+  roof's corner and the street there.
+- `wish-look.png` (`ready=wish`): three wishes (grain) as cream clouds with rose edges and dots, and two ripe
+  bubbles (apple, fork) as white discs with tails, in one picture. They read as two different things. They are
+  small (38 px wide).
+- `wish-look-chains.png` (`ready=chains`): two wish clouds at the very top edge among many ripe bubbles; the third
+  wish is off the top of the screen in that scene's opening view.
+- `ready-flag-2s.png`, `ready-flag-6s.png`, `ready-flag.png` (`ready=flag`, line 6's look): it does NOT open on the
+  moment itself. At 2 s it is the town before the Flag, card "Next: buy a Block", note "Chapter 2: Staying. People
+  must eat.", answered-wish hearts going up over three homes. The Flag is planted by the scene on the plaza (its
+  own column 75,98, not the guide's square) some seconds in; at 16 s the banner is up, about ten people stand round
+  it on the plaza, "Tidewell" is written under the cloth.
+
+### Wrong or not done, plainly
+- **Line 6, not built.** `ready=town` still replays chapter 2's first notes for about 18 s before the Flag's note,
+  on every seed; the card reads "Raise the flag" on seed 12 at 2 s but the note is "Chapter 2: Staying."
+  (`ready-town.png`). Seed 12's orchard and wheat field were not checked. `ready=flag` was looked at only (above).
+- **Line 7, not done.** `ready=first-sale` still reads "7 more people, and raise the flag" (`ready-first-sale.png`).
+  `count.ts` untouched.
+- **The name's ground.** It is clear of cloth and pole but falls on whatever is behind: the wreck on seed 7, a roof
+  on seed 1.
+- **The stragglers.** On seed 7 two or three of the twelve are held up about five columns off (a narrow way) and
+  cheer from where they are. Eight at the pole of twelve asked.
+- **Twelve of the town cannot come at all** on seed 7 (no way on foot to any place by the pole: other ground).
+  That is true of where they are, not a fault of the asking.
+- **Seen, nobody asked, not mine:** a scuffle bubble at the market during the raise in one run; the "Mend her · 150
+  gold" pill and the ripe bubbles stay up during the gather (they go only while the banner climbs); the crowd
+  counts 42 people in the town against 28 on the counter (`why` in `flagOn`).
+- `flag.system.ts` keeps a small console readout (`flagOn().there`, `.why`, `.who`), rebuilt every 1.5 s only
+  while a moment runs. It can go once the moment is signed off.
+
+### Asks
+- **The name on the map by home.** The map is not in my files; the name is ready as `townName(seed, taken)` in
+  `src/ui/lights/guide/town-name.ts`. One line for whoever owns the map's home label.
+- **`ready=town` past chapter 2's notes, `ready=flag` opening on the moment, and the first-sale card** (lines 6
+  and 7) want an order of their own: the town scene has to do the first sale, the chain and a wish through the
+  rules so the guide's notes are behind it.
+- **The moment's view** could come nearer (`FLAG_ZOOM` in `shore/flagview.ts`) so eight people read larger; I left
+  it, it is a look to decide with the picture in hand.
+- **Crowd (not mine):** a walker's next thought is dropped when the town's ways are redrawn
+  (`src/life/people/crowd.ts`, the new-graph branch sets `p.want = null`). Any chain that asks walkers in the same
+  frame as an edit loses them; the Flag now asks again, others may have the same hole.
+
+### Touched outside the list
+- `src/ui/interface.ts`, one condition, Empire only: the "Nothing in hand: just look around…" toast is not shown
+  when it is the Flag's own planting that put the hand down (`!lightsUi?.quietHand`; `lightsUi` is null in Free
+  build, so the Free build line is as it was, and the toast still comes the first time the player herself puts
+  the hand down).
+
+### Checks
+- Unit, targeted: 88 passed in 6 files. `guide/steps.test.ts` 50, `guide/chain.test.ts` 13, `almanac.test.ts` 12,
+  `home/scenes/town.test.ts` 8 (the square on seeds 7, 1, 12, 23 is new), `home/scenes/wish.test.ts` 2,
+  `life/lights/flag.test.ts` 3.
+- `src/ui/lights/lights.e2e.test.ts`, once: 2 passed.
+- Typecheck: clean. eslint on the changed files: clean.
+- `npm run perf:edit`: first run "OVER BUDGET: chains dressed 4.16 ms (budget 4)", second run "within budget"
+  (chains dressed 3.78, town 3.06). Nothing I changed runs on an edit in that tool; the machine was shared.
+- Free build line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+- No new player line (the name is a proper name from the world's list), so nothing new for `t()`.
