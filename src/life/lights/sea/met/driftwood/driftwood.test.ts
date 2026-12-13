@@ -47,6 +47,17 @@ describe('driftwood', () => {
     expect(Math.hypot(d.at!.x - at.x, d.at!.z - at.z)).toBeGreaterThanOrEqual(DRIFT.apart);
   });
 
+  test('a log lying beside her where she is first seen is not picked up: it drifts elsewhere', () => {
+    const { d, run, blocks } = sea();
+    run(2);
+    const at = d.at!;
+    const before = blocks();
+    expect(d.sail(at.x + 1, at.z)).toBe(false);
+    expect(blocks()).toBe(before);
+    expect(d.at).not.toBeNull();
+    expect(Math.hypot(d.at!.x - (at.x + 1), d.at!.z - at.z)).toBeGreaterThanOrEqual(DRIFT.near - 1);
+  });
+
   test('saved and read back; a save from before driftwood loads with none yet', () => {
     const { e, d, run } = sea();
     run(2);

@@ -83,8 +83,15 @@ export default defineRules<DriftBag, Driftwood>({
           return bag.at;
         },
         sail(x, z) {
+          const first = boat === null;
           boat = { x, z };
           if (!bag.at || Math.hypot(x - bag.at.x, z - bag.at.z) > DRIFT.reach) return false;
+          // She has to sail to it: a log found lying beside her where she is first seen (tied up at the pier
+          // as the town opens) drifts off to somewhere else instead of paying.
+          if (first) {
+            if (!drift()) bag.at = null;
+            return false;
+          }
           bag.at = null;
           bag.next = s.played + DRIFT.again;
           ctx.addBlocks(DRIFT.blocks, null, 'salvage');
