@@ -1,14 +1,18 @@
 // The hulk (Fighting, order 02a): a burnt-out longship adrift, the gun's first real foe. She lies 10 to 20
 // columns from the boat on open water, drifts a column a minute, takes 3 hits and never fires. Sunk, her timber
-// is 4 blocks (salvage), given once; another comes after 600 s of play. Pure: where the boat is comes from the
-// foes' rule (`herOf`, told by the gun's act at the helm). Drawn by 02b.
+// floats where she went down (order 02c): her ship at the helm within HULK.aboard columns of it takes it aboard,
+// and its 4 blocks (salvage) are paid then, once; left alone it sinks after HULK.floats seconds and pays nothing.
+// Another hulk comes after 600 s of play. Pure: where the boat is comes from the foes' rule (`herOf`,
+// `atHelmOf`, told by the gun's act at the helm). Drawn by 02b.
 //
 // Its bag (`state.content.hulk`): where she lies (columns), her heading and the way she drifts, the hits she has
-// taken, how many have come and been sunk, when the next comes (seconds of play), and the last one sunk.
+// taken, how many have come and been sunk, when the next comes (seconds of play), the last one sunk, her timber
+// afloat, and the last timber taken aboard and the last left to sink. A save from before 02c has no timber: its
+// hulk was paid at the sinking, and nothing is paid twice.
 
 import { key } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { herOf } from '@/empire/lights/fighting/foes';
+import { atHelmOf, herOf } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 
 export const HULK = {
@@ -20,8 +24,12 @@ export const HULK = {
   /** Hits she takes before she sinks; her hull's radius (columns). */
   hits: 3,
   hull: 0.9,
-  /** Her timber, sunk: blocks. */
+  /** Her timber, taken aboard: blocks. */
   blocks: 4,
+  /** Her ship's middle within this many columns of her timber takes it aboard. */
+  aboard: 1.5,
+  /** Seconds of play her timber floats, left alone, before it sinks. */
+  floats: 120,
   /** Seconds of play before the next comes. */
   again: 600,
   /** Open water this many columns all round where she is laid; tries at a spot. */
@@ -41,8 +49,21 @@ export interface HulkBag {
   n: number;
   sunk: number;
   next: number;
-  /** The last one sunk: where, when (seconds of play), and the blocks her timber gave. */
+  /** The last one sunk: where, when (seconds of play), and the blocks her timber is worth. */
   last: { x: number; z: number; at: number; blocks: number } | null;
+  /** Her timber afloat where she sank: since when (seconds of play), and its blocks. */
+  timber: HulkTimber | null;
+  /** The last timber taken aboard (when: seconds of play), and the last left to sink. */
+  took: HulkTimber | null;
+  lost: HulkTimber | null;
+}
+
+/** Her timber: where it floats, since when (or when it was taken or sank: seconds of play), its blocks. */
+export interface HulkTimber {
+  x: number;
+  z: number;
+  at: number;
+  blocks: number;
 }
 
 export interface Hulk {
@@ -53,11 +74,21 @@ export interface Hulk {
   readonly taken: number;
   readonly sunk: number;
   readonly last: HulkBag['last'];
+  /** Her timber afloat (`at`: when she sank), the last taken aboard and the last that sank (`at`: when). */
+  readonly timber: HulkTimber | null;
+  readonly took: HulkTimber | null;
+  readonly lost: HulkTimber | null;
   /** Lays a hulk at (x, z) now (a prepared scene), her bow at `heading`. */
   lay(x: number, z: number, heading?: number): void;
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+/** A saved timber read back: null unless it says where it is. */
+const timberOf = (x: unknown): HulkTimber | null => {
+  const o = x && typeof x === 'object' ? (x as Record<string, unknown>) : null;
+  if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
+  return { x: o.x as number, z: o.z as number, at: num(o.at, 0), blocks: Math.max(0, Math.floor(num(o.blocks, HULK.blocks))) };
+};
 
 export default defineRules<HulkBag, Hulk>({
   name: 'hulk',
@@ -76,6 +107,9 @@ export default defineRules<HulkBag, Hulk>({
       sunk: Math.max(0, Math.floor(num(o.sunk, 0))),
       next: Math.max(0, num(o.next, 0)),
       last: last && typeof last === 'object' ? { x: num(last.x, 0), z: num(last.z, 0), at: num(last.at, 0), blocks: Math.max(0, Math.floor(num(last.blocks, HULK.blocks))) } : null,
+      timber: timberOf(o.timber),
+      took: timberOf(o.took),
+      lost: timberOf(o.lost),
     };
   },
   install({ ctx, bag, seed }) {
@@ -111,7 +145,26 @@ export default defineRules<HulkBag, Hulk>({
       bag.sunk++;
       bag.next = s.played + HULK.again;
       bag.last = { x: at.x, z: at.z, at: s.played, blocks: HULK.blocks };
-      ctx.addBlocks(HULK.blocks, key(Math.floor(at.x), 0, Math.floor(at.z)), 'salvage');
+      // Her timber floats: nothing is paid until her ship takes it aboard.
+      bag.timber = { x: at.x, z: at.z, at: s.played, blocks: HULK.blocks };
+    }
+    /** Her timber: taken aboard by her ship at the helm alongside it (paid then, once), or sunk when it has floated its time. */
+    function timber(): boolean {
+      const tb = bag.timber;
+      if (!tb) return false;
+      const her = atHelmOf(ctx);
+      if (her && Math.hypot(her.x - tb.x, her.z - tb.z) <= HULK.aboard) {
+        bag.timber = null;
+        bag.took = { ...tb, at: s.played };
+        ctx.addBlocks(tb.blocks, key(Math.floor(tb.x), 0, Math.floor(tb.z)), 'salvage');
+        ctx.emit('changed', null);
+        return true;
+      }
+      if (s.played - tb.at < HULK.floats) return false;
+      bag.timber = null;
+      bag.lost = { ...tb, at: s.played };
+      ctx.emit('changed', null);
+      return true;
     }
     const id = (): string | null => (bag.at ? `hulk-${bag.n}` : null);
     ctx.claimFoes(
@@ -126,15 +179,16 @@ export default defineRules<HulkBag, Hulk>({
     );
     return {
       tick(dt) {
+        const changed = timber();
         if (bag.at) {
           // Adrift: a column a minute, held where she would touch land.
-          if (!ctx.isWater || dt <= 0) return false;
+          if (!ctx.isWater || dt <= 0) return changed;
           const x = bag.at.x + Math.cos(bag.way) * HULK.drift * dt, z = bag.at.z + Math.sin(bag.way) * HULK.drift * dt;
           const ahead = 1.5;
           if (ctx.isWater(Math.floor(x + Math.cos(bag.way) * ahead), Math.floor(z + Math.sin(bag.way) * ahead))) bag.at = { x, z };
-          return false;
+          return changed;
         }
-        return s.boatRepaired && s.played >= bag.next ? come() : false;
+        return (s.boatRepaired && s.played >= bag.next ? come() : false) || changed;
       },
       api: {
         get id() {
@@ -154,6 +208,15 @@ export default defineRules<HulkBag, Hulk>({
         },
         get last() {
           return bag.last;
+        },
+        get timber() {
+          return bag.timber;
+        },
+        get took() {
+          return bag.took;
+        },
+        get lost() {
+          return bag.lost;
         },
         lay,
       },

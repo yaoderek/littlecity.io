@@ -1,10 +1,13 @@
 // One ship against one ship (order 05a): an armed foe's ring round her ship, its shots, her hull, crippled and
 // mended, the grapnels' two ways out, breaking off, a hunter that never crosses land, and saves mid-fight.
 import { beforeAll, describe, expect, test } from 'vitest';
+import { Stage } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
 import { claimShips, strikeFoe, type FoeArms, type FoeClaim, type FoeHome, type FoeMoves } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, loadContentRules } from '@/empire/lights/shared/content';
+import type { Lying } from '@/empire/lights/fighting/pier';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import { addLines } from '@/i18n';
 import gunLines from '@/life/lights/sea/acts/gun.lines';
 import gun from '@/life/lights/sea/acts/gun.rules';
@@ -19,6 +22,10 @@ addLines(gunLines.byLang);
 
 const SEA = 200;
 const HOME = { x: 100.5, z: 100.5 };
+/** Her own berth, as the game lays it (seed 7's world): asked, never held here, for Sea moves it. */
+let berth = { x: NaN, z: NaN };
+/** She lies at her berth, or `off` columns east of it; `o`: at the helm, under way. */
+const lies = (off = 0, o: Partial<Lying> = {}): Lying => ({ x: berth.x + off, z: berth.z, helm: false, berth, ...o });
 const SLOOP: FoeArms = { reach: 10, lay: 3, wait: 6, reload: 5 };
 
 interface MarkBag {
@@ -99,7 +106,8 @@ const BEAM = { x: HOME.x + 8, z: HOME.z, heading: 0 };
 describe('one ship against one ship', () => {
   beforeAll(async () => {
     await loadContentRules();
-  });
+    berth = homePier(new Stage(7), 7);
+  }, 60_000);
 
   test('a ship held steady in reach: the ring round her draws tight in 3 s, the ball hits as it lands, and four hits beat her in under 25 s', () => {
     const s = sea(mark({ at: BEAM }));
@@ -221,7 +229,7 @@ describe('one ship against one ship', () => {
     expect(s.d.ring('mark-1')).toBeNull();
   });
 
-  test('mended tied up at her pier (the helm left): 2 blocks crippled (a galleon 6), free short of it; never at the helm', () => {
+  test('mended tied up at her own pier (the helm left, never a column off it): 2 blocks crippled (a galleon 6), free short of it; never at the helm', () => {
     const s = sea(mark({ at: BEAM }), { blocks: 30 });
     s.run(20);
     expect(s.d.hull().crippled).toBe(true);
@@ -230,20 +238,31 @@ describe('one ship against one ship', () => {
     expect(gunAct.word(w, { id: 'mark-1', x: 0, z: 0, reach: 12 })).toBe('No gun');
     expect(s.d.mendPrice()).toBe(2);
     expect(lines.line('duel.mend', { n: 2 })).toBe('Mend her · 2 blocks');
-    expect(s.d.mendHull()).toBe(false);
+    expect(s.d.unmended(undefined, lies())).toBe('helm');
+    expect(s.d.mendHull(undefined, lies())).toBe(false);
     s.run(1, false);
     const lost = s.snap().lost.blocks;
-    expect(s.d.mendHull()).toBe(true);
+    // Only at her own pier: never a column off it, under way, or where nobody said.
+    for (const l of [lies(1), lies(0, { moving: true }), undefined]) {
+      expect(s.d.unmended(undefined, l)).toBe('away');
+      expect(s.d.mendHull(undefined, l)).toBe(false);
+    }
+    expect(s.d.unmended(undefined, lies(0, { helm: true }))).toBe('helm');
+    expect(s.snap().lost.blocks).toBe(lost);
+    expect(s.d.unmended(undefined, lies())).toBeNull();
+    expect(s.d.mendHull(undefined, lies())).toBe(true);
     expect(s.snap().lost.blocks).toBe(lost + 2);
     expect(s.d.hull()).toEqual({ hits: 0, of: 4, crippled: false });
     s.run(0.1);
     expect(s.g.state('mark-1')).not.toBe('none');
-    expect(s.d.mendHull()).toBe(false);
+    expect(s.d.unmended(undefined, lies())).toBe('whole');
+    expect(s.d.mendHull(undefined, lies())).toBe(false);
     // Short of the last hit: free.
     s.d.wounded({ kind: 'first', ship: null }, 2);
     s.run(1, false);
     expect(s.d.mendPrice()).toBe(0);
-    expect(s.d.mendHull()).toBe(true);
+    expect(s.d.mendHull(undefined, lies(1))).toBe(false);
+    expect(s.d.mendHull(undefined, lies())).toBe(true);
     expect(s.snap().lost.blocks).toBe(lost + 2);
     // A galleon takes 10 and costs 6; with too few blocks, not mended.
     const galleon = { kind: 'galleon', ship: 4 };
@@ -255,7 +274,8 @@ describe('one ship against one ship', () => {
     const poor = sea(mark({ at: BEAM }), { blocks: 0 });
     poor.d.wounded({ kind: 'first', ship: null }, 4);
     poor.run(1, false);
-    expect(poor.d.mendHull()).toBe(false);
+    expect(poor.d.unmended(undefined, lies())).toBe('blocks');
+    expect(poor.d.mendHull(undefined, lies())).toBe(false);
   });
 
   test('breaking off: 20 columns apart, or her outside its home water, the fight is over; its hits are kept 300 s of play, then it is whole', () => {

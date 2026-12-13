@@ -7,6 +7,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import duel from '@/life/lights/fighting/duel/duel.rules';
+import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { fitted, seaSpot } from '@/life/lights/sea/scenes';
 import sloop from './sloop.rules';
@@ -19,7 +20,8 @@ type Make = FoundSceneDef['make'];
 export const duelMake = (hits: number): Make =>
   function make({ st, state, seed, look }) {
     fitted(st);
-    contentOf(st.e, gun)?.fit();
+    const pier = homePier(st, seed);
+    contentOf(st.e, gun)?.fit({ ...pier, helm: false, berth: pier }); // (fitted at her pier, before she sails out)
     const at = seaSpot(st, seed, DUEL_SCENE.dark, 'out', DUEL_SCENE.ahead + 2);
     if (!at) return look;
     state.voyage = { x: at.x, z: at.z, heading: at.heading };
