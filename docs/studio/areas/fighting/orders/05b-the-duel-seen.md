@@ -43,3 +43,23 @@ New: `src/life/lights/fighting/duel/duel.show.ts`, `src/life/lights/fighting/foe
 Fleets (06). The old sea fight in `src/life/lights/battle/` (06b deletes it). Wreckers' Rock.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Much has merged since this was written. Read the Results of Sea 10 (`areas/sea/orders/10-the-helm-in-a-fight.md`),
+  02c, 08a and 09a as well as 02b's and 05a's.
+- **Sea 10 did part of this.** Her own ring is now a thin pencil ring round the foe's hull, and the helm's
+  view already eases to hold her ship and the foe (and a second foe within 16 columns, else an arrow at
+  the edge; scene `duel-two`). Leave `fight-view.ts` alone. The ring is sized by `FOE_LONG` in
+  `gun.act.ts` because no foe says a length: **let a foe say its drawn `long` (in columns)**, the sloop
+  first, and look at the ring on the drawn sloop (Sea 10's `10-ring-sloop.png`, kept in
+  `wt-lights/.context/director/sea-10/`, shows it round empty water). `gun.act.ts` passes `long` on already.
+- **The limp is wired and unseen.** A crippled ship's pace reaches the sea through `boat.pace` from the
+  duel's `craftPace` (`limp.test.ts`): the line in Sea's sailing is done, do not add one. Scene
+  `duel-lost` must show her limping home under oars; say in the Result that you watched it.
+- **A show can speak**: `show.say` / `sayAtSea`, `show.hidden()`, `show.pier` (the acts' README). Use them
+  for the paper lines, and move `hulk.show.ts` off its own `SeaWord` so the class can go.
+- **Trap:** `host.hidden()` is true at a helm. Nothing shown in a fight may be gated on it.
+- Guns are found by name since 08a (`src/life/lights/fighting/guns/`): the rings and smoke must hold for
+  the bow chaser and the swivel too (scenes `gun-chase`, `gun-swivel`).
+- Also yours now: `src/life/lights/fighting/foes/**` for `long`, and `hulk.show.ts`. Not yours:
+  `src/life/lights/sea/**` outside `acts/`.
