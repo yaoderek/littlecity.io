@@ -248,6 +248,8 @@ export function groundStep(w: GroundWorld, t: number, dt: number, seed: number):
 export interface GroundBag {
   troops: Record<string, Omit<Trooper, 'id'>>;
   picked: number[];
+  /** Garrisons laid by a prepared scene (`lay`), claimed again on every load. */
+  laid?: Record<string, GarrisonClaim>;
 }
 
 /** One of her squads ashore as the drawing sees it. */
@@ -298,6 +300,8 @@ export interface Ground {
   gunHit(garrison: string, x: number, z: number): boolean;
   /** Hands in the settlers' way-finding (the shell's). */
   way(fn: WayFinder | null): void;
+  /** A prepared scene's garrison: claimed now and again on every load (a lighthouse claims its own in its install). */
+  lay(id: string, where: At, men: number, wall: 'none' | 'timber' | 'iron', gate: { x: number; z: number; open?: boolean } | null): void;
   /** Every kind a barracks may train, the first first. */
   kinds(): { name: string; price: number; people: number; seconds: number }[];
   /** May barracks `key` train a squad of this kind now? */
@@ -376,10 +380,19 @@ export default defineRules<GroundBag, Ground>({
       troops[k] = { men: Math.max(0, Math.floor(t.men as number)), x: t.x as number, z: t.z as number, from, order: readOrder(t.order), way, back: t.back === true };
     }
     const picked = Array.isArray(o.picked) ? [...new Set(o.picked.filter((x): x is number => Number.isInteger(x) && raw[String(x)] !== undefined))] : [];
-    return { troops, picked };
+    const laid: Record<string, GarrisonClaim> = {};
+    const rawLaid = (o.laid && typeof o.laid === 'object' ? o.laid : {}) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(rawLaid)) {
+      const g = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+      const gate = g.gate === null ? null : readAt(g.gate);
+      if (!fin(g.x, g.z, g.men) || (g.wall !== 'none' && g.wall !== 'timber' && g.wall !== 'iron')) continue;
+      laid[k] = { id: k, x: g.x as number, z: g.z as number, men: g.men as number, wall: g.wall, gate: gate ? { ...gate, ...((g.gate as { open?: unknown }).open === true ? { open: true } : {}) } : null };
+    }
+    return { troops, picked, ...(Object.keys(laid).length > 0 ? { laid } : {}) };
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
+    for (const g of Object.values(bag.laid ?? {})) ctx.claimGarrison(g.id, g, g.men, g.wall, g.gate);
     const told: GroundTold[] = [];
     let finder: WayFinder | null = null;
     const squadOf = (id: number) => s.squads.find((q) => q.id === id) ?? null;
@@ -515,6 +528,11 @@ export default defineRules<GroundBag, Ground>({
           told.push({ what: 'won', at: s.played, garrison: g.id });
         }
         return true;
+      },
+      lay(id, where, men, wall, gate) {
+        ctx.claimGarrison(id, where, men, wall, gate);
+        const g = garrisonsOf(ctx).find((c) => c.id === id);
+        if (g) (bag.laid ??= {})[id] = { ...g, gate: g.gate ? { ...g.gate } : null };
       },
       way(fn) {
         finder = typeof fn === 'function' ? fn : null;
