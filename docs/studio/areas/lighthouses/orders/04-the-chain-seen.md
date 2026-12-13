@@ -60,4 +60,11 @@ lamp and shapes themselves. The Great one waking.
 - Prices are re-set: number 4 is 1,200; give the scene 1,500 gold, not 3,000.
 - Port 5314. Worktree `/Users/yaoderek/conductor/workspaces/littlecity/prague/.context/wt-studio-lh4`.
 
+- At the start (trunk `14a39691`): the acts folder now also holds `castaways.act.ts` and `gun.act.ts`;
+  `acts.test.ts` keeps a hand-written list of the act files, so a new act adds its name there. Home 05 is at
+  work in `src/ui/lights/` (the guide, the almanac) and Platform 06 in `src/app/lights-ready.ts`,
+  `src/app/ready/**` and `src/world/big/**` (it moves the prepared scenes to a new landing): keep to
+  `finds.ts` and its css in the first, and edit nothing in the second; write your scene the way
+  `driftwood.scene.ts` is written today.
+
 ## Result   (the builder fills this in, then stops)
