@@ -127,3 +127,20 @@ Pictures are in `.context/home-05c/` of `wt-studio-almanac` (not in git). All ta
 - Home 05b is running in `src/life/lights/shore/**` (all but `pencil*`), `src/ui/lights/firelight.ts` and
   `src/render/**`: keep out of those. It may add one line for the morning boat and ask the guide to say it:
   if its Result is on the trunk when you start, wire that line; if not, leave it.
+
+## Director's notes (after the merge)
+- Seen by me in the built preview at `ada7480b` (`.context/director/trunk-almanac-7.png`,
+  `trunk-second-7.png`, `walk-7-*.png`): the sheet beside the town with its small drawings;
+  `ready=second-block` with 5 Blocks and one note; the second and third Block set down by real clicks
+  (5 to 7 with the first Discovery and the almanac's button, then 8). The walk the agent could not script
+  works by hand. Merged as it stands.
+- The two failing tests in `src/ui/lights/lights.e2e.test.ts` fail on the trunk without this branch: the
+  test is older than the opening (order 04) and no gate of mine ever ran the browser tests. Order 05d
+  brings it up to date.
+- Ruled: the sheet keeps "+2 Blocks" (what the thing pays anywhere); the chip on a pencilled plot says
+  what building it there pays, "+3 Blocks" (05d). The Lookout cottage is offered only when a height lies
+  by her town: Home 06, with the hold "nothing is found before the third Block is spent" taken into
+  `discover()` itself.
+- Left for cards: the first shapes' small picture in a wide frame, the Plinth's pale outline, the sheet
+  over the compass card at 1024 × 700, a plot falling under the tray on seed 1, no Orchard in
+  `ready=almanac` on seed 12.

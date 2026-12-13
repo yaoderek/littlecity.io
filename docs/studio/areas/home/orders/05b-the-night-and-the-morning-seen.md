@@ -168,3 +168,15 @@ All pictures are of the built game at 1440 × 900 in `.context/home-05b/` of `wt
 - **Director's eye:** the khaki grass at the half of dusk and dawn. If it is not good enough, the fix is the
   `APRICOT` stop in `src/render/grade.ts` (a tint that leaves the green more of itself).
 - The two slow frames of the morning (chapter 2 opening, and sky 456 s) want tracing by whoever owns them.
+
+## Director's notes (after the merge)
+- Seen by me in the built preview at `099f6065` (`.context/director/night-*.png`): three spars tapped by
+  hand, the fire's light on the hull, the wall and the people, the boat with her lantern far out on the
+  left. It is the best-looking minute in the Empire so far. Merged as it stands.
+- **A tap on a spar works.** A real click lends a person who carries it; the fire is fed about 12 s later
+  (`.context/director/tapspar.mjs`, spars 5 to 4 between 10 and 15 s). The agent's 4 s was too short. Any
+  script that taps a spar waits 16 s.
+- Short, and all in order 05d: the morning note, the note on `ready=dusk`, the khaki grass at the half of
+  dusk and dawn, the door's yellow oval beside the fire's amber, the promise lost on a reload, the two
+  slow morning frames.
+- One settler a roof stands: "two people aboard" is the boatman and her.

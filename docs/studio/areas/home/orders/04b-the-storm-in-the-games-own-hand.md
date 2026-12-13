@@ -67,3 +67,16 @@ film: twelve seconds stays twelve. If at turn 110 the boat is not on the real se
 order 04's film playing as it is, and say what stood in the way.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Home 05b has merged: the night is that night, and there is a real warm light in the picture
+  (`useWarmLight(slot, light | null)`, `src/render/warmlight.ts`; slot 0 the fire, slot 1 the settlers'
+  lantern). Her boat's lantern in the storm borrows **slot 1** through `useWarmLight` and gives it back
+  (`null`) before the hand-over ends. Do not edit `warmlight.ts`, the shader or `grade.ts`: Home 05d is in
+  them now. If the storm needs a darker or wetter grade, do it inside `opening/**` and say how.
+- Home 05c has merged: one note at a time, and the first roof is never a Discovery (5 Blocks after it).
+- Platform 07 has merged: nothing is said over the sea; the guide and the chapter card wait (`atHelm()`).
+  The film should hold them the same way until the hand-over.
+- `src/ui/lights/lights.e2e.test.ts` (the opening's browser test) is being mended by 05d: do not touch it,
+  and say in the Result anything about the film's timing it must know (it opens `/?empire=new&seed=7`).
+- Home 05d runs beside you in `src/life/lights/shore/**`, `src/ui/lights/guide/**`, `src/render/**`.
