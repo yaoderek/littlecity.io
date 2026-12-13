@@ -29,6 +29,12 @@ export interface Standing {
   foot: number;
   head: number;
   kind: 'dead' | 'lit' | 'glow';
+  /**
+   * (Lighthouses 05b) Columns farther off than THIN's at which it has thinned away: a lighthouse she is at work
+   * on shows its own foot (the stage, what is carried up, the lanterns) from that far, and the far shape is not
+   * painted over it.
+   */
+  near?: number;
 }
 
 export interface HorizonView {
@@ -43,10 +49,10 @@ export interface HorizonView {
   things: readonly Standing[];
 }
 
-/** How strongly a shape `d` columns off shows (0 to 1) with far sight `sight`. */
-export function shows(d: number, sight: number): number {
+/** How strongly a shape `d` columns off shows (0 to 1) with far sight `sight`; `aside` columns farther off it has thinned away (a contested lighthouse's, whose foot is to be read). */
+export function shows(d: number, sight: number, aside = 0): number {
   const far = Math.max(0, Math.min(1, (sight - d) / THIN.far));
-  const near = Math.max(0, Math.min(1, (d - THIN.nearFrom) / (THIN.nearTo - THIN.nearFrom)));
+  const near = Math.max(0, Math.min(1, (d - THIN.nearFrom - aside) / (THIN.nearTo - THIN.nearFrom)));
   return far * near;
 }
 
@@ -221,7 +227,8 @@ export function createHorizon(layer: HTMLElement): Horizon {
       const order = [...v.things].map((s) => ({ s, d: Math.hypot(s.x - v.from.x, s.z - v.from.z) })).sort((a, b) => b.d - a.d);
       for (const { s, d } of order) {
         const answered = beam !== null && beam.to?.id === s.id;
-        const want = answered ? Math.max(shows(d, v.sight), d > THIN.nearTo ? 1 : 0) : shows(d, v.sight);
+        const aside = s.near ?? 0;
+        const want = answered ? Math.max(shows(d, v.sight, aside), d > THIN.nearTo + aside ? 1 : 0) : shows(d, v.sight, aside);
         const was = presence.get(s.id) ?? (time < 0.5 ? want : 0);
         const now = was + (want - was) * Math.min(1, v.dt * 2.2);
         if (now < 0.004 && want <= 0) {
