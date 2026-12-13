@@ -17,9 +17,10 @@
 // counts as reached until the dressing comes.
 
 import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
+import type { NavGraph } from '@/resolve/plan';
 import type { Unreached } from '../../lights-api';
 import type { Ctx } from '../shared/context';
-import { nodeNear, walkOut } from './hands';
+import { walkOut } from './hands';
 import { HOME_BAG } from './ideas';
 import type { Home } from './staff';
 import { LANDED_REACH, LANDING_NEAR } from './tuning';
@@ -49,6 +50,27 @@ export interface Reach {
 
 /** How many levels above or below a door with no walk of its own its people may step out. */
 const DOOR_LEVELS = 3;
+
+/** As `nodeNear` (nearest column within r, then the lowest), by looking cells up rather than going through every node. */
+function nodeNearBy(nav: NavGraph, x: number, z: number, r: number): number | null {
+  let best: number | null = null;
+  let bd = r * r + 1e-9;
+  for (let dx = -r; dx <= r; dx++)
+    for (let dz = -r; dz <= r; dz++) {
+      const d = dx * dx + dz * dz;
+      if (d > bd || x + dx < 0 || z + dz < 0) continue;
+      for (let y = 0; y < 64; y++) {
+        const n = nav.nodeAt.get(key(x + dx, y, z + dz));
+        if (n === undefined) continue;
+        if (d < bd || (best !== null && y < keyY(nav.nodes[best]!.cell))) {
+          bd = d;
+          best = n;
+        }
+        break;
+      }
+    }
+  return best;
+}
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
@@ -122,10 +144,10 @@ export function reachOf(ctx: Ctx): Reach {
     const homes = ctx.homeList;
     // From the pier: its node's connected part.
     let start: number | null = null;
-    if (s.fire.x !== null && s.fire.z !== null) start = nodeNear(nav, s.fire.x, s.fire.z, LANDING_NEAR);
+    if (s.fire.x !== null && s.fire.z !== null) start = nodeNearBy(nav, s.fire.x, s.fire.z, LANDING_NEAR);
     else {
       const c = ctx.landingAt();
-      if (c !== null) start = nav.nodeAt.get(c) ?? nodeNear(nav, keyX(c), keyZ(c), LANDING_NEAR);
+      if (c !== null) start = nav.nodeAt.get(c) ?? nodeNearBy(nav, keyX(c), keyZ(c), LANDING_NEAR);
     }
     const reached = new Set<number>();
     const doors = new Map<number, number[]>();
@@ -151,7 +173,7 @@ export function reachOf(ctx: Ctx): Reach {
     if (b.landed.length > 0) {
       const starts: number[] = [];
       for (const c of b.landed) {
-        const n = nav.nodeAt.get(c) ?? nodeNear(nav, keyX(c), keyZ(c), LANDING_NEAR);
+        const n = nav.nodeAt.get(c) ?? nodeNearBy(nav, keyX(c), keyZ(c), LANDING_NEAR);
         if (n !== null) starts.push(n);
       }
       const near = walkOut(nav, starts, LANDED_REACH);
@@ -216,7 +238,7 @@ export function reachOf(ctx: Ctx): Reach {
     if (k <= 0 || typeof at !== 'number' || !Number.isFinite(at)) return 0;
     // Ashore only where there is ground to stand on (judged once a walking graph is known).
     const nav = ctx.walks.nav;
-    if (nav && nav.nodes.length > 0 && nav.nodeAt.get(at) === undefined && nodeNear(nav, keyX(at), keyZ(at), LANDING_NEAR) === null) return 0;
+    if (nav && nav.nodes.length > 0 && nav.nodeAt.get(at) === undefined && nodeNearBy(nav, keyX(at), keyZ(at), LANDING_NEAR) === null) return 0;
     b.carried -= k;
     // A place beside one already landed at adds nothing (so the list stays short).
     if (!b.landed.some((c) => Math.abs(keyX(c) - keyX(at)) + Math.abs(keyZ(c) - keyZ(at)) <= LANDING_NEAR)) b.landed.push(at);
