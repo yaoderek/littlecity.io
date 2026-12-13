@@ -164,7 +164,6 @@ export function helmJob(): HelmJob {
       v.steer = Math.max(-1, Math.min(1, input.moveX));
       // W forward, S back (the stick up and down): held, not notched.
       v.throttle = Math.max(-1, Math.min(1, input.moveY));
-      if (input.space) job.eyes();
       if (input.click && lastEye) target.click?.(input.click.x, input.click.y, lastEye);
       if (input.act) target.act?.();
       // Back behind her: only once the player has let the view be a while, and only while she is under way.
@@ -217,7 +216,8 @@ export function helmJob(): HelmJob {
         }
         tx += (boat.x - tx) * (1 - auto);
         tz += (boat.z - tz) * (1 - auto);
-        ty += (SEA_Y + 0.6 - ty) * (1 - auto);
+        // (Over her masthead, not at her hull: the horizon and what stands above the mist stay in the picture.)
+        ty += (SEA_Y + 2.6 - ty) * (1 - auto);
         const yaw = headingOf(tx - ex, tz - ez);
         const pitch = (Math.atan2(ty - ey, Math.hypot(tx - ex, tz - ez)) * 180) / Math.PI;
         lastEye = { eye: [ex, ey, ez], yaw, pitch, fov: CHASE.fov + pull * 4 };
@@ -231,13 +231,11 @@ export function helmJob(): HelmJob {
       }
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.
-      const reached = v.reached;
       if (tookBack > 0) hint(t('You have the helm'));
-      else if (v.held > 0.9 && v.throttle > 0 && boat.speed > 0.2) hint(t('Land ahead: steer away'));
       else if (target.inReach?.()) hint(target.touch ? t('Within reach: tap it') : t('Within reach: click it, or press E'));
-      else if (reached?.kind === 'beacon' && !v.isLit(reached.id)) hint(t('Let her lie still to relight the beacon'));
       else if (v.course) hint(t('She sails there by herself: steer to take her yourself'));
-      else if (time < 10 || Math.abs(boat.speed) < 0.15) hint(target.touch ? t('The stick: up forward, down back, sideways to steer. Drag to look round.') : t('W and S: forward and back. A and D: steer. Drag to look round.'));
+      // (Sea, order 03: nothing stands over the sea. The keys are shown once, on a save's first cast-off, by the
+      // sea's own layer, src/life/lights/sea/start.ts; against a shore she slides, so there is no line for it.)
       else hint(null);
     },
     end() {
