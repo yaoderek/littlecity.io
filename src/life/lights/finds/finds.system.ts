@@ -38,7 +38,9 @@ import { hash, rand } from '@/core/rand';
 import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
+import type { Empire } from '@/empire/lights-api';
 import { GREAT, GREAT_TALL, GREAT_WIDE } from '@/life/lights/lighthouses/chain';
+import { ownTower } from '@/life/lights/lighthouses/slot';
 import { glintMesh } from '@/parts/lights/art';
 import { hearthMesh, smokePuffMesh } from '@/parts/lights/landfall';
 import {
@@ -91,6 +93,9 @@ interface Sitter {
 interface Beacon {
   lay: BeaconLay;
   tower: InstanceHandle;
+  /** (Lighthouses 05) Its number in the chain (0: none), and whether its own drawing draws its tower now (../lighthouses/slot: this one steps aside). */
+  n: number;
+  aside: boolean;
   /** How many times a lesser tower's height and width it stands (1; the Great one: GREAT_TALL and GREAT_WIDE). */
   tall: number;
   wide: number;
@@ -241,7 +246,8 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     const tower = stage.spawnMesh(beaconMesh(lit), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * wide, tall, BEACON_WIDTH * wide, M));
     if (lay.fire) add(hearthMesh(), place(lay.fire.x, lay.fire.y, lay.fire.z, 0.3, 1.4, 1.4, 1.4, M));
     const lamp = stage.spawnMesh(lampMesh(), HIDDEN);
-    d.beacon = { lay, tower, tall, wide, warm: lit, lamp, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
+    const n = (empireOf(stage) as unknown as Pick<Empire, 'lighthouses'> | null)?.lighthouses?.().find((l) => l.id === f.id)?.n ?? 0;
+    d.beacon = { lay, tower, n, aside: false, tall, wide, warm: lit, lamp, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
     if (!lit) {
       // Two gulls on its gallery (they go up when it is lit).
       const r = 0.62 * BEACON_WIDTH * wide;
@@ -351,10 +357,16 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
     if (!b.warm) {
       b.warm = true;
       b.tower.release();
-      b.tower = st.stage.spawnMesh(beaconMesh(true), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * b.wide, b.tall, BEACON_WIDTH * b.wide, M));
+      b.tower = st.stage.spawnMesh(beaconMesh(true), b.aside ? HIDDEN : place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * b.wide, b.tall, BEACON_WIDTH * b.wide, M));
     }
     for (const s of d.sitters) if (s.off < 0) s.off = 0;
     if (b.t !== Infinity) tellFinds(st.stage, { type: 'lit', find: d.find });
+  }
+  // (Lighthouses 05) A lighthouse whose own show draws its tower: the plain tower steps aside for that number, and comes back if the show goes.
+  const aside = b.n > 0 && ownTower(b.n);
+  if (aside !== b.aside) {
+    b.aside = aside;
+    b.tower.setMatrix(aside ? HIDDEN : place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * b.wide, b.tall, BEACON_WIDTH * b.wide, M));
   }
   const { fire, spark } = lampSize(b.t === Infinity ? 99 : b.t);
   const bowl = p.y + BEACON.bowl * b.tall;
