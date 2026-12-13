@@ -60,7 +60,7 @@ Home's incomes and tills. Any price before the first ship. Anything on screen. T
 
 ## Result   (the builder fills this in, then stops)
 
-Branch `studio/platform/05b-routes` from b88545bc. Code commit 7c0a8e5f (see `git log`). `sim.test.ts` passes whole
+Branch `studio/platform/05b-routes` from b88545bc. Code commit 69732c27. `sim.test.ts` passes whole
 (16 tests, 20 seeds, three players); `src/empire`, `src/life/lights`, `src/app` pass (110 files, 720 tests);
 typecheck clean, eslint clean on the changed files; Free build's digest unchanged (`78d81893…`). No price moved.
 
@@ -130,7 +130,7 @@ Before: 30,283 (the ship's route all night, at 1.2).
 **Traps**
 - "8 hours away" at chapter 6 pays only **3 hours** (`awayHours`: the sim's town has a hall's or warehouse's worth),
   so the trader's uncapped route is 3 hours of it, not 8. A town with the full 8 hours would get 0.196 × 8 h = 5,650
-  from Hale's trader alone; the bound would then still hold (about 8,000 at worst) but only just.
+  from Hale's trader alone and the return about 8,030, just over the bound: the trader's cap (Asks) settles it.
 - The ship's cap keys on the producer key `ship@` (home/rules.ts). If Home renames it, the fixture test fails.
 - Sittings players end chapter 6 on 44,717 gold (was 25,043 with every route capped; much more before): their
   sittings away still pay Hale's trader whole. Harmless now; nothing after chapter 6 priced yet.
