@@ -153,7 +153,7 @@ export function splintersAt(fx: Fx, x: number, z: number, n: number, y = SEA_Y +
 
 /** A line in the sea's own pill over a point on the water, shown and not pressed; it follows the point and goes. */
 export class SeaWord {
-  private said: { el: HTMLElement; x: number; y: number; z: number; t: number; life: number }[] = [];
+  private said: { el: HTMLElement; x: number; y: number; z: number; t: number; life: number; half: number }[] = [];
 
   say(ui: string, text: string, x: number, y: number, z: number, life = WORD, cls = 'lc-sea-bubble lc-sea-pop'): void {
     if (typeof document === 'undefined') return;
@@ -169,7 +169,7 @@ export class SeaWord {
       el.appendChild(b);
     } else el.textContent = text;
     layer.appendChild(el);
-    this.said.push({ el, x, y, z, t: 0, life });
+    this.said.push({ el, x, y, z, t: 0, life, half: el.offsetWidth / 2 });
   }
 
   step(dt: number): void {
@@ -183,7 +183,10 @@ export class SeaWord {
         continue;
       }
       const [sx, sy] = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [p.x, p.y, p.z]);
-      p.el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(Math.max(96, sy))}px)`;
+      // A point at the screen's edge (a foe abeam at the helm): the whole line stays on the screen.
+      const edge = p.half + 8;
+      const cx = Math.min(Math.max(sx, edge), Math.max(edge, window.innerWidth - edge));
+      p.el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(Math.max(96, sy))}px)`;
       if (p.t > p.life - 0.25) p.el.style.opacity = '0';
     }
   }
