@@ -26,8 +26,8 @@ reads; keep it under 60 lines.
 
 - **Ten lesser lighthouses and the Great one**, placed by one rule on every seed (order 02). 1 to 3 stand within 70
   columns of home's fire or one before (the first boat), 4 to 10 within 105 (a cog), the Great one within 105 of one of
-  the ten; 25 apart at least, 45 where the map allows. Seed 7, columns from the fire: 59, 58, 94, 96, 76, 116, 154, 118,
-  142, 164, the Great one 179 on the capital's far shore. All ten lit: 36% of the sea lit, 93% of land within 45 of one.
+  the ten; 25 apart at least, 45 where the map allows. Seed 7 as built (order 02), columns from the fire: 59, 58, 68, 70,
+  79, 116, 133, 154, 149, 166, the Great one 179 on the capital's far shore. The trial's count, not re-measured: about 36% of the sea lit with all ten.
 - **Today** there is one dead beacon and no Great Lighthouse (a name on the world's plan, nothing more). The beacon stays
   where it is as number 1, a beaten Red Sails fort is number 6, and a save of today's Empire loads with them as it left them.
 - **Order of chase.** Nothing is locked: any dead one she can reach may be won. `nextLighthouse()` answers the lowest
