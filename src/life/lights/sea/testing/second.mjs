@@ -33,7 +33,7 @@ const RUNS = [
   { id: 'dusk', q: 'ready=dusk', steps: [['wait', 3000], ['shot', 'dusk']] },
   { id: 'night', q: 'ready=night', steps: [['wait', 3000], ['shot', 'night']] },
   { id: 'noon', q: 'ready=town&at=day', steps: [['wait', 3000], ['shot', 'noon']] },
-  { id: 'slide', q: 'ready=voyage', steps: [['helm'], ['wait', 800], ['put', [68, 136, 45]], ['down', 'KeyW'], ['down', 'KeyD'], ['wait', 6000], ['shot', 'slide'], ['where'], ['up', 'KeyD'], ['up', 'KeyW']] },
+  { id: 'slide', q: 'ready=voyage', steps: [['helm'], ['wait', 800], ['put', [68, 135.5, 45]], ['down', 'KeyW'], ['down', 'KeyD'], ['wait', 6000], ['shot', 'slide'], ['where'], ['up', 'KeyD'], ['up', 'KeyW']] },
   { id: 'costs', q: 'ready=dark', steps: [['wait', 2500], ['costs']] },
 ];
 
