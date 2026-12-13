@@ -1,0 +1,217 @@
+// The wreckers' sloop (Fighting, order 05a): an armed foe that the duel's rules run (../../duel/duel.rules.ts).
+// 4 hits, one gun a side of reach 10 (hers is 12: at 11 she fires and it cannot), it hunts her inside its home
+// water, closes alongside after each shot and throws grapnels, at 0.8 of the first boat's speed. Beaten, it does
+// not sink: it strikes its flag and lies still, a prize the helm can take ("Take her"). Drawn by 05b.
+//
+// Any content places one by its own name: `placeSloop(ctx, id, home, radius)` lays it on the open water nearest
+// `home` (once the water is known), inside a home circle of `radius`; `beaten(ctx, id)` and `taken(ctx, id)`
+// answer for it. Lighthouse 4 (Wreckers' Rock) places `wreckers` and asks `beaten(ctx, 'wreckers')` in its claim's
+// `ready()`. Pure.
+//
+// Its bag (`state.content.sloop`): each sloop by its id: where it lies, its bow, its home, the hits it has taken,
+// struck (beaten, flag down) and won (taken by her); and each one asked for before the water was known.
+
+import { HELM } from '@/empire/voyage/sailing';
+import type { FoeArms } from '@/empire/lights/fighting/foes';
+import { defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
+
+export const SLOOP = {
+  hits: 4,
+  armed: { reach: 10, lay: 3, wait: 6, reload: 5 } as FoeArms,
+  /** Columns a second: 0.8 of the first boat's top speed. */
+  speed: 0.8 * HELM.top,
+  /** Open water this many columns all round where it is laid; searched out to this many columns from its home. */
+  clear: 1,
+  search: 40,
+} as const;
+
+export interface SloopHome {
+  x: number;
+  z: number;
+}
+
+export interface SloopShip {
+  x: number;
+  z: number;
+  heading: number;
+  home: { x: number; z: number; r: number };
+  taken: number;
+  struck: boolean;
+  won: boolean;
+}
+
+export interface SloopBag {
+  ships: Record<string, SloopShip>;
+  /** Asked for before the water was known: laid on the first tick that knows it. */
+  waiting: Record<string, { x: number; z: number; r: number }>;
+}
+
+export interface Sloops {
+  /** Places sloop `id` on the open water nearest `home`, its home water a circle of `radius` there; nothing if already placed. */
+  place(id: string, home: SloopHome, radius: number): void;
+  /** Lays sloop `id` at (x, z) now, its bow at `heading` (a prepared scene), its home water the circle `home`. */
+  lay(id: string, x: number, z: number, heading: number, home: { x: number; z: number; r: number }): void;
+  /** Struck (beaten): its flag is down, whether or not it has been taken since. */
+  beaten(id: string): boolean;
+  /** Taken by her: one of her ships now. */
+  taken(id: string): boolean;
+  /** Every sloop placed. */
+  readonly ships: Readonly<Record<string, Readonly<SloopShip>>>;
+}
+
+const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+const circle = (x: unknown): { x: number; z: number; r: number } | null => {
+  const o = rec(x);
+  return Number.isFinite(o.x) && Number.isFinite(o.z) && num(o.r, 0) > 0 ? { x: o.x as number, z: o.z as number, r: o.r as number } : null;
+};
+const foeId = (id: string): string => `sloop-${id}`;
+
+/** Each empire's sloops, by its context (so other content asks through `placeSloop`, `beaten`, `taken`). */
+const byCtx = new WeakMap<Ctx, Sloops>();
+
+/** Places sloop `id` on the open water nearest `home` (once), its home water a circle of `radius`. */
+export function placeSloop(ctx: Ctx, id: string, home: SloopHome, radius: number): void {
+  byCtx.get(ctx)?.place(id, home, radius);
+}
+
+/** Sloop `id` has struck its flag (beaten). */
+export function beaten(ctx: Ctx, id: string): boolean {
+  return byCtx.get(ctx)?.beaten(id) ?? false;
+}
+
+/** Sloop `id` was taken by her. */
+export function taken(ctx: Ctx, id: string): boolean {
+  return byCtx.get(ctx)?.taken(id) ?? false;
+}
+
+export default defineRules<SloopBag, Sloops>({
+  name: 'sloop',
+  read(saved) {
+    const o = rec(saved);
+    const ships: Record<string, SloopShip> = {};
+    for (const [id, raw] of Object.entries(rec(o.ships))) {
+      const s = rec(raw), home = circle(s.home);
+      if (!home || !Number.isFinite(s.x) || !Number.isFinite(s.z)) continue;
+      const struck = s.struck === true;
+      ships[id] = {
+        x: s.x as number,
+        z: s.z as number,
+        heading: num(s.heading, 0),
+        home,
+        taken: struck ? SLOOP.hits : Math.max(0, Math.min(SLOOP.hits - 1, Math.floor(num(s.taken, 0)))),
+        struck,
+        won: struck && s.won === true,
+      };
+    }
+    const waiting: SloopBag['waiting'] = {};
+    for (const [id, raw] of Object.entries(rec(o.waiting))) {
+      const c = circle(raw);
+      if (c && !ships[id]) waiting[id] = c;
+    }
+    return { ships, waiting };
+  },
+  install({ ctx, bag }) {
+    const open = (x: number, z: number): boolean => {
+      for (let dz = -SLOOP.clear; dz <= SLOOP.clear; dz++) for (let dx = -SLOOP.clear; dx <= SLOOP.clear; dx++) if (!ctx.isWater!(x + dx, z + dz)) return false;
+      return true;
+    };
+    /** The open water nearest (x, z), ring by ring outward. */
+    function nearest(x: number, z: number): { x: number; z: number } | null {
+      const cx = Math.floor(x), cz = Math.floor(z);
+      for (let r = 0; r <= SLOOP.search; r++)
+        for (let dz = -r; dz <= r; dz++)
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+            if (open(cx + dx, cz + dz)) return { x: cx + dx + 0.5, z: cz + dz + 0.5 };
+          }
+      return null;
+    }
+    function lay(id: string, x: number, z: number, heading: number, home: { x: number; z: number; r: number }): void {
+      bag.ships[id] = { x, z, heading, home: { x: home.x, z: home.z, r: Math.max(1, home.r) }, taken: 0, struck: false, won: false };
+      delete bag.waiting[id];
+    }
+    function settle(id: string, c: { x: number; z: number; r: number }): boolean {
+      if (!ctx.isWater) return false;
+      const at = nearest(c.x, c.z);
+      if (!at) return false;
+      bag.ships[id] = { ...at, heading: 0, home: { x: c.x, z: c.z, r: Math.max(1, c.r) }, taken: 0, struck: false, won: false };
+      delete bag.waiting[id];
+      return true;
+    }
+    function place(id: string, home: SloopHome, radius: number): void {
+      if (bag.ships[id] || bag.waiting[id] || !Number.isFinite(home.x) || !Number.isFinite(home.z) || !(radius > 0)) return;
+      const c = { x: home.x, z: home.z, r: radius };
+      if (!settle(id, c)) bag.waiting[id] = c;
+    }
+    const ofFoe = (fid: string): [string, SloopShip] | null => {
+      if (!fid.startsWith('sloop-')) return null;
+      const id = fid.slice(6), s = bag.ships[id];
+      return s ? [id, s] : null;
+    };
+    ctx.claimFoes(
+      'sloop',
+      () =>
+        Object.entries(bag.ships)
+          .filter(([, s]) => !s.struck)
+          .map(([id, s]) => ({
+            id: foeId(id),
+            x: s.x,
+            z: s.z,
+            heading: s.heading,
+            hits: SLOOP.hits,
+            taken: s.taken,
+            afloat: true,
+            armed: SLOOP.armed,
+            boards: true,
+            moves: 'hunt' as const,
+            home: s.home,
+            speed: SLOOP.speed,
+          })),
+      (fid) => {
+        const s = ofFoe(fid)?.[1];
+        if (!s || s.struck) return;
+        s.taken++;
+        if (s.taken >= SLOOP.hits) s.struck = true;
+        ctx.emit('changed', null);
+      },
+      {
+        moved(fid, x, z, heading) {
+          const s = ofFoe(fid)?.[1];
+          if (s && !s.struck) Object.assign(s, { x, z, heading });
+        },
+        whole(fid) {
+          const s = ofFoe(fid)?.[1];
+          if (s && !s.struck) s.taken = 0;
+        },
+        prizes: () =>
+          Object.entries(bag.ships)
+            .filter(([, s]) => s.struck && !s.won)
+            .map(([id, s]) => ({ id: foeId(id), x: s.x, z: s.z, heading: s.heading })),
+        taken(fid) {
+          const s = ofFoe(fid)?.[1];
+          if (s?.struck) s.won = true;
+        },
+      },
+    );
+    const api: Sloops = {
+      place,
+      lay,
+      beaten: (id) => bag.ships[id]?.struck ?? false,
+      taken: (id) => bag.ships[id]?.won ?? false,
+      get ships() {
+        return bag.ships;
+      },
+    };
+    byCtx.set(ctx, api);
+    return {
+      tick() {
+        let changed = false;
+        for (const [id, c] of Object.entries(bag.waiting)) if (settle(id, c)) changed = true;
+        return changed;
+      },
+      api,
+    };
+  },
+});
