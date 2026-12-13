@@ -4,6 +4,7 @@
 import type { CellKey, EdgeKey } from '@/core/grid';
 import { SPECIAL_PIECES, type Deal, type NationId, type Power, type ShipKind, type SpecialPiece, type Trade } from '../../lights-api';
 import { FIRE_LEVELS, FIRE_NIGHT, SHIP_KINDS, STANDING, WRECK_BLOCKS } from '../tuning';
+import { newSea, readSea, type SeaState } from '../sea/state';
 
 /** What is saved (version 1). Plain data: numbers, strings, arrays, records. */
 export interface LightsState {
@@ -109,6 +110,8 @@ export interface LightsState {
   jobs: { day: number; goes: Record<string, number> };
   /** Each piece of content's own bag, by its name (shared/content.ts). A bag whose content is gone is kept untouched. */
   content: Record<string, unknown>;
+  /** Sea's part (../sea/state.ts): the boat's kit, the sea lights, the sunk hulls. */
+  sea: SeaState;
 }
 
 export function newState(seed: number, now: number): LightsState {
@@ -171,6 +174,7 @@ export function newState(seed: number, now: number): LightsState {
     powers: {},
     powersBought: {},
     content: {},
+    sea: newSea(),
   };
 }
 
@@ -349,6 +353,7 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   // Kept as saved: each content reads its own bag when installed, and a bag nobody reads stays as it was.
   s.content = { ...rec(o.content) };
   s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));
+  s.sea = readSea(o.sea, s.boatRepaired);
   return s;
 }
 

@@ -556,9 +556,10 @@ function chapter3(st: Stage): void {
   town(st);
   st.build(TOWN.filter((p) => p.phase === 'flag'));
   st.look();
-  // Blocks for the boat's repair (WRITTEN: what the player gathered), then the rules' own repair.
-  st.grant({ blocks: 20 });
+  // Gold for the boat's mend and her lamp oil (WRITTEN: what the player earned), then the rules' own mend and fitting out.
+  st.grant({ gold: st.e.boat.cost + 60 });
   st.e.repairBoat();
+  st.e.fitOut('oil');
   st.tickTo(TOWN_OPENS + 80);
   const wreck = nearestFind(st, 'wreck');
   if (wreck) {

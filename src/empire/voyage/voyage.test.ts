@@ -6,9 +6,10 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
-import { FIND_REACH, SKIFF_BAND } from '@/world/big/finds';
+import { FIND_REACH } from '@/world/big/finds';
+import { LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { HELM, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
-import { CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, shareFn, sweep, type Voyage, type VoyageRules } from './voyage';
+import { CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -284,21 +285,50 @@ describe('the boat', () => {
     expect(v.solid(255, 128)).toBe(true);
   });
 
-  test.each([3, 7, 11])('seed %i: the skiff turns back gently where the 30% band ends', (seed) => {
+  test.each([3, 7, 11])('seed %i: nothing turns her back: out toward the capital the lamp thins, the sea grows heavy, and she is held at its end', (seed) => {
     const { v, w } = boatIn(seed);
-    const share = shareFn(w.plan);
     // Out along the seaway to the beacon, then straight on out toward the capital at full sail.
     sailTheWay(v, w);
     const cap = w.plan.capital;
-    let most = 0, rough = 0;
+    let most = 0, heavy = 0, least = 1;
     for (let t = 0; t < 240; t += 0.1) {
       v.steer = steerToward(v.boat as never, cap.x, cap.z, v.solid);
       v.step(0.1, WIND);
-      most = Math.max(most, share(v.boat.x, v.boat.z));
-      rough = Math.max(rough, v.rough);
+      most = Math.max(most, v.darkAt(v.boat.x, v.boat.z));
+      heavy = Math.max(heavy, v.heavy);
+      least = Math.min(least, v.lamp);
+      expect(v.rough).toBe(v.heavy);
     }
-    expect(most).toBeLessThanOrEqual(SKIFF_BAND + 0.005);
-    expect(rough).toBeGreaterThan(0.3);
+    expect(heavy).toBe(1);
+    expect(least).toBe(0);
+    // Held where her taking ends (wrecks off), never further: the home pier lights 30, her lamp 45, 8 taking.
+    expect(most).toBeGreaterThan(LAMP.first);
+    expect(most).toBeLessThanOrEqual(LAMP.first + TAKING + 0.2);
+    expect(v.taking).toBeGreaterThan(0.9);
+    // Turned for home, she is mended at once.
+    for (let t = 0; t < 120 && v.darkAt(v.boat.x, v.boat.z) > LAMP.first - 5; t += 0.1) {
+      v.steer = steerToward(v.boat as never, v.berth.x, v.berth.z, v.solid);
+      v.step(0.1, WIND);
+    }
+    expect(v.darkAt(v.boat.x, v.boat.z)).toBeLessThanOrEqual(LAMP.first - 5);
+    expect(v.heavy).toBe(0);
+    expect(v.taking).toBe(0);
+    expect(LIT_WATER).toBe(30);
+  });
+
+  test('her bow is never turned by the sea: in the heavy sea, the helm let be, she holds her heading', () => {
+    const { v } = boatIn(7);
+    v.takeHelm(true);
+    v.throttle = 1;
+    // Steered by hand only; the rules add no turn whatever the dark.
+    let turned = 0;
+    for (let t = 0; t < 400; t += 0.1) {
+      const h = v.boat.heading;
+      v.steer = 0;
+      v.step(0.1, WIND);
+      if (v.held < 0.05) turned = Math.max(turned, Math.abs(turnFrom(h, v.boat.heading)));
+    }
+    expect(turned).toBeLessThan(1e-6);
   });
 
   test.each([3, 7, 11])('seed %i: lying off the dead beacon she relights it: rowing, climbing, the lamp, the light; and home', (seed) => {

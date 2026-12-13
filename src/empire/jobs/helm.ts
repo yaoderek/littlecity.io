@@ -232,8 +232,7 @@ export function helmJob(): HelmJob {
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.
       const reached = v.reached;
-      if (v.rough > 0.05) hint(t('The sea is too rough out here: she turns back'));
-      else if (tookBack > 0) hint(t('You have the helm'));
+      if (tookBack > 0) hint(t('You have the helm'));
       else if (v.held > 0.9 && v.throttle > 0 && boat.speed > 0.2) hint(t('Land ahead: steer away'));
       else if (target.inReach?.()) hint(target.touch ? t('Within reach: tap it') : t('Within reach: click it, or press E'));
       else if (reached?.kind === 'beacon' && !v.isLit(reached.id)) hint(t('Let her lie still to relight the beacon'));

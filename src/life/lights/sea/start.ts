@@ -258,7 +258,7 @@ export function startSea(host: SeaHost): Sea {
       return;
     }
     no(b);
-    host.tell(t('Repairing the boat takes {n} blocks', { n: empire.boat.cost }));
+    host.tell(t('Not enough gold'));
   });
   const wheelB = bubble('sea-helm', WHEEL_SVG, () => void takeHelm());
   wheelB.el.title = t('Take the helm');
@@ -365,7 +365,7 @@ export function startSea(host: SeaHost): Sea {
       const r = view.canvas.getBoundingClientRect();
       const away = host.jobs.frame.active !== null || view.getEyeCamera() !== null || host.hidden() || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       const wreck = host.wreck;
-      fill(repairB, t('Repair the boat · {n} blocks', { n: empire.boat.cost }));
+      fill(repairB, t('{gold} gold', { gold: empire.boat.cost }));
       place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3);
       const top = drawnBoat(view.stage);
       fill(wheelB, null);

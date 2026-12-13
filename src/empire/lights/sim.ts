@@ -725,14 +725,14 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
           busy = BOAT_SECONDS;
           continue;
         }
-        const short = e.boat.cost - e.blocks;
-        let n = 0;
-        while (n < short && e.blockPrice(n + 1) <= e.gold - GOLD_KEPT) n++;
-        if (n > 0 && e.buyBlocks(n)) {
-          say(`bought ${n} blocks`);
-          continue;
-        }
-        startJob('felling');
+        startJob('fishing'); // the mend is paid in gold
+        continue;
+      }
+      // Her lamp oil (she cannot cast off without it) and the grapnel (for the wreck), bought once each.
+      const kitLack = (['oil', 'grapnel'] as const).find((p) => !e.kit[p]);
+      if (kitLack) {
+        if (e.fitOut(kitLack)) say(`fitted out: ${kitLack}`);
+        else startJob('fishing');
         continue;
       }
       if (relitAt === null && trip === 'home') {

@@ -7,7 +7,7 @@ import { createEmpire, type Empire, type EmpireEvents, type Find } from '../ligh
 import { BEACON_REACH } from '../light';
 import { goalOf } from './shared/chapters';
 import { town } from './testing';
-import { BEACON, BOAT_REPAIR, SALVAGE, SPECIAL } from './tuning';
+import { BEACON, BOAT_REPAIR, KIT, SALVAGE, SPECIAL } from './tuning';
 
 const FINDS: Find[] = [
   { id: 'w1', kind: 'wreck', x: 90, z: 90, landmass: 0 },
@@ -28,16 +28,18 @@ function inChapter3(gold = 0, blocks = 0): Empire {
 }
 
 describe('the boat', () => {
-  test('lies wrecked until chapter 3; repairing her costs blocks', () => {
-    const early = createEmpire(1, { ...(createEmpire(1, null, 0).snapshot() as object), blocksIn: 100 }, 0);
+  test('lies wrecked until chapter 3; mending her costs gold, no blocks', () => {
+    const early = createEmpire(1, { ...(createEmpire(1, null, 0).snapshot() as object), gold: 1000 }, 0);
     expect(early.boat).toEqual({ repaired: false, cost: BOAT_REPAIR });
+    expect(BOAT_REPAIR).toBe(150);
     expect(early.repairBoat()).toBe(false); // chapter 1
-    const poor = inChapter3(0, BOAT_REPAIR - 1);
+    const poor = inChapter3(BOAT_REPAIR - 1, 100);
     expect(poor.repairBoat()).toBe(false);
-    const e = inChapter3(0, BOAT_REPAIR + 3);
+    const e = inChapter3(BOAT_REPAIR + 3, 7);
     expect(e.repairBoat()).toBe(true);
     expect(e.boat.repaired).toBe(true);
-    expect(e.blocks).toBe(3);
+    expect(e.gold).toBe(3);
+    expect(e.blocks).toBe(7);
     expect(e.repairBoat()).toBe(false); // once
   });
 });
@@ -55,9 +57,13 @@ describe('finds', () => {
   });
 
   test('a wreck, the timber and a fragment are salvaged once each, after being seen; others are not salvage', () => {
-    const e = inChapter3();
+    const e = inChapter3(BOAT_REPAIR + KIT.grapnel);
+    e.repairBoat();
     expect(e.salvage('w1')).toBeNull(); // not seen yet
     for (const f of FINDS) e.found(f.id);
+    expect(e.salvageWhy('w1')).toBe('no-grapnel');
+    expect(e.salvage('w1')).toBeNull(); // no grapnel aboard
+    expect(e.fitOut('grapnel')).toBe(true);
     expect(e.salvage('w1')).toEqual(SALVAGE.wreck);
     expect(e.salvage('w1')).toBeNull();
     expect(e.salvage('t1')).toEqual(SALVAGE.timber);
@@ -69,7 +75,7 @@ describe('finds', () => {
   });
 
   test('a dead beacon is relit for gold once the boat is repaired and it is seen: its great light of reach 16', () => {
-    const e = inChapter3(5000, BOAT_REPAIR);
+    const e = inChapter3(5000 + BOAT_REPAIR);
     const relit: EmpireEvents['relit'][] = [];
     e.on('relit', (p) => relit.push(p));
     e.found('b1');
@@ -88,7 +94,7 @@ describe('finds', () => {
   });
 
   test('not enough gold: nothing relit, nothing spent', () => {
-    const e = inChapter3(BEACON.price - 1, BOAT_REPAIR);
+    const e = inChapter3(BEACON.price - 1 + BOAT_REPAIR);
     e.repairBoat();
     e.found('b1');
     expect(e.relight('b1')).toBeNull();
@@ -122,7 +128,7 @@ describe('chapter 3', () => {
     expect(goalOf(3, { ...facts, boatRepaired: true, beaconsRelit: 1 })).toMatchObject({ done: 2, of: 2 });
     expect(goalOf(4, facts).line).toMatch(/trade/i);
 
-    const e = inChapter3(5000, BOAT_REPAIR);
+    const e = inChapter3(5000);
     const chapters: number[] = [];
     e.on('chapter', (p) => chapters.push(p.n));
     expect(e.goal.line).toMatch(/beacon/);
@@ -140,8 +146,9 @@ describe('chapter 3', () => {
 
 describe('saved', () => {
   test('the boat, what was seen, salvaged, relit and mended come back; the beacons give their lights at once', () => {
-    const e = inChapter3(5000, BOAT_REPAIR);
+    const e = inChapter3(5000);
     e.repairBoat();
+    e.fitOut('grapnel');
     for (const f of FINDS) e.found(f.id);
     e.salvage('w1');
     e.relight('b1');

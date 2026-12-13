@@ -1,6 +1,8 @@
 // Sea's rules: sailing, the finds at sea (wrecks, timber, bottles, dead beacons), ships and the shipyard,
 // and the bridges over the water. Owner: Sea.
 // installSea() puts the rules other areas call onto the context; seaApi() is Sea's part of the Empire.
+// The voyage's rules (lit water, the lamp, the kit, foundering and the tow) are pure in ./water.ts; what is
+// saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
 import { type CellKey, key, keyX, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
@@ -9,7 +11,8 @@ import type { Ctx } from '../shared/context';
 import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
-import { BEACON, BOAT_REPAIR, BRIDGE, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
+import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, RAISE, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
+import { nextLighthouse, type SeaLight } from './water';
 
 export function installSea(ctx: Ctx): void {
   const s = ctx.s;
@@ -79,6 +82,10 @@ export function installSea(ctx: Ctx): void {
 export function seaApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
   const emit = ctx.emit;
+  /** A grapnel aboard: the first boat's, or any shipyard ship afloat (they are launched with all three). */
+  const grapnel = (): boolean => s.sea.kit.grapnel || s.ships.some((sh) => sh.state !== 'building');
+  /** A quarter of her kind's price (the first boat's: 40 gold). */
+  const raisePrice = (kind: 'first' | keyof typeof SHIPS): number => Math.round((kind === 'first' ? RAISE.first : SHIPS[kind].price) * RAISE.share);
   return {
     get boat() {
       return { repaired: s.boatRepaired, cost: BOAT_REPAIR };
@@ -90,10 +97,96 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
     },
     repairBoat() {
-      if (s.boatRepaired || s.chapter < 3 || ctx.blocksLeft() < BOAT_REPAIR) return false;
+      if (s.boatRepaired || s.chapter < 3 || s.gold < BOAT_REPAIR) return false;
+      s.gold -= BOAT_REPAIR;
       s.boatRepaired = true;
-      s.lost.blocks += BOAT_REPAIR; // spent outside the world
       ctx.afterFind();
+      return true;
+    },
+    get kit() {
+      return { ...s.sea.kit };
+    },
+    fitOut(piece) {
+      if (!s.boatRepaired || !(piece in KIT) || s.sea.kit[piece] || s.gold < KIT[piece]) return false;
+      s.gold -= KIT[piece];
+      s.sea.kit[piece] = true;
+      emit('changed', null);
+      return true;
+    },
+    castOff(craft = 'first') {
+      if (craft !== 'first') return null; // a shipyard's ship is launched with all three
+      if (!s.boatRepaired) return 'unmended';
+      return s.sea.kit.oil ? null : 'no-oil';
+    },
+    farSight(craft = 'first') {
+      return craft !== 'first' || s.sea.kit.glass ? FAR_SIGHT.glass : FAR_SIGHT.plain;
+    },
+    salvageWhy(id) {
+      const f = ctx.findsById.get(id);
+      if (!f || !(f.kind in SALVAGE)) return 'not-salvage';
+      if (!s.seen.includes(id)) return 'unseen';
+      if (s.salvaged.includes(id)) return 'done';
+      return f.kind !== 'fragment' && !grapnel() ? 'no-grapnel' : null;
+    },
+    litWater() {
+      const fire = ctx.fireLight();
+      return [
+        ...(fire ? [{ id: 'fire', x: fire.x, z: fire.z, reach: LIT_WATER }] : []),
+        ...s.relit.map((r) => ({ id: `beacon:${r.id}`, x: r.x, z: r.z, reach: LIT_WATER })),
+        ...s.forts.filter((f) => s.nations[f.id]?.beaten).map((f) => ({ id: `fort:${f.id}`, x: f.x, z: f.z, reach: LIT_WATER })),
+        ...s.sea.seaLights.map((l) => ({ ...l })),
+      ];
+    },
+    seaLights() {
+      return s.sea.seaLights.map((l) => ({ ...l }));
+    },
+    addSeaLight(l: SeaLight) {
+      s.sea.seaLights = s.sea.seaLights.filter((x) => x.id !== l.id);
+      s.sea.seaLights.push({ id: l.id, x: l.x, z: l.z, reach: l.reach });
+      emit('changed', null);
+    },
+    nextLighthouse() {
+      const dead = [...ctx.findsById.values()].filter((f) => f.kind === 'beacon' && !s.relit.some((r) => r.id === f.id));
+      const n = nextLighthouse(dead, s.relit, { x: s.fire.x ?? 0, z: s.fire.z ?? 0 });
+      return n ? { id: n.id, x: n.x, z: n.z } : null;
+    },
+    sunk() {
+      return s.sea.sunk.map((h) => ({ ...h, kit: { ...h.kit }, hold: { ...h.hold }, ship: h.ship && { ...h.ship } }));
+    },
+    sink(c) {
+      const id = s.sea.nextSunk++;
+      const sh = c.ship === null ? null : s.ships.find((x) => x.id === c.ship) ?? null;
+      if (sh) {
+        // She goes down with her place in the fleet; her squads take to the boats and come home.
+        s.ships = s.ships.filter((x) => x !== sh);
+        if (s.flagship === sh.id) s.flagship = null;
+        for (const q of s.squads) if (q.ship === sh.id) Object.assign(q, { ship: null, state: 'ready' });
+      }
+      const kit = sh ? { oil: true, glass: true, grapnel: true } : { ...s.sea.kit };
+      s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, kit, hold: {}, raised: false });
+      emit('changed', null);
+      return id;
+    },
+    raise(sunkId) {
+      const h = s.sea.sunk.find((x) => x.id === sunkId);
+      if (!h) return 'none';
+      if (h.raised) return null;
+      const price = raisePrice(h.kind);
+      if (s.gold < price) return 'gold';
+      s.gold -= price;
+      h.raised = true;
+      emit('changed', null);
+      return null;
+    },
+    afloat(sunkId) {
+      const h = s.sea.sunk.find((x) => x.id === sunkId);
+      if (!h || !h.raised) return false;
+      s.sea.sunk = s.sea.sunk.filter((x) => x !== h);
+      if (h.ship && h.kind !== 'first') {
+        s.ships.push({ id: h.ship.id, kind: h.kind, state: 'idle', startedAt: 0, yard: h.ship.yard, route: null });
+        s.nextShip = Math.max(s.nextShip, h.ship.id + 1);
+      }
+      emit('changed', null);
       return true;
     },
     setFinds(list) {
@@ -112,7 +205,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       const f = ctx.findsById.get(id);
       if (!f || !s.seen.includes(id) || s.salvaged.includes(id)) return null;
       const pay = SALVAGE[f.kind as keyof typeof SALVAGE];
-      if (!pay) return null;
+      if (!pay || (f.kind !== 'fragment' && !grapnel())) return null;
       s.salvaged.push(id);
       const at = key(f.x, 0, f.z);
       if (pay.gold > 0) ctx.payGold(pay.gold, at, 'salvage');
