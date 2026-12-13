@@ -234,10 +234,15 @@
    on a stalk (`--lift`), so no tag lies over another. */
 .lc-sea-bubble.lc-sea-tag {
   padding: 3px 9px;
+  /* (Fighting 02b) Flown to one side of its stalk (`--fly`, pixels), so no tag lies over her at the pier. */
+  margin-left: var(--fly, 0px);
+}
+.lc-sea-tag::before {
+  left: calc(50% - var(--fly, 0px));
 }
 .lc-sea-tag > i {
   position: absolute;
-  left: 50%;
+  left: calc(50% - var(--fly, 0px));
   top: 100%;
   width: 1.5px;
   height: var(--lift, 0px);

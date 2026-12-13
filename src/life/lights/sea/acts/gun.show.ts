@@ -15,6 +15,7 @@ import type { Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { t } from '@/i18n';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { cannonBallMesh } from '@/life/cannon/art';
@@ -22,13 +23,14 @@ import { empireOf } from '@/life/lights/empire';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import { RIG } from '@/life/lights/sea/meshes';
-import { seaOf } from '@/life/lights/sea/show';
-import { appView, rough } from '@/life/lights/view';
+import { seaOf, type SeaShow } from '@/life/lights/sea/show';
+import { appView, inJob, rough } from '@/life/lights/view';
 import { Walker } from '@/life/lights/walker';
 import { arc, easeInOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
+import { flatStart } from '@/render/sea/plan';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, swivelGunMesh, timberMesh } from '@/parts/lights/battle';
 import lines from './gun.lines';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
@@ -202,10 +204,73 @@ interface Flight {
   trail: InstanceHandle;
 }
 
+/**
+ * The gun's price at the home pier: the sea's own tag (the kit's, same pill), its foot on her rail where the
+ * gun will stand, flown out over the water on the side away from the pier so it lies over no ship and no tag.
+ */
+class PriceTag {
+  private el: HTMLButtonElement | null = null;
+  private text = '';
+  constructor(private press: (el: HTMLElement) => void) {}
+
+  get wide(): number {
+    return this.el?.offsetWidth || 120;
+  }
+
+  show(text: string, x: number, y: number, fly: number, lift: number): void {
+    if (typeof document === 'undefined') return;
+    if (!this.el) {
+      const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
+      if (!layer) return;
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'lc-sea-bubble lc-sea-tag';
+      el.dataset.ui = 'sea-gun';
+      el.hidden = true;
+      el.addEventListener('pointerdown', (e) => e.stopPropagation());
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.press(el);
+      });
+      layer.appendChild(el);
+      this.el = el;
+    }
+    const el = this.el;
+    if (this.text !== text) {
+      this.text = text;
+      el.innerHTML = '<i></i>';
+      const b = document.createElement('b');
+      b.textContent = text;
+      el.appendChild(b);
+    }
+    if (el.hidden) {
+      el.hidden = false;
+      el.classList.remove('lc-sea-pop');
+      void el.offsetWidth;
+      el.classList.add('lc-sea-pop');
+    }
+    el.style.setProperty('--lift', `${lift}px`);
+    el.style.setProperty('--fly', `${Math.round(fly)}px`);
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - lift)}px)`;
+  }
+
+  hide(): void {
+    if (this.el) this.el.hidden = true;
+  }
+
+  release(): void {
+    this.el?.remove();
+    this.el = null;
+  }
+}
+
 interface State {
   stage: LifeStage;
   fx: Fx;
   words: SeaWord;
+  tag: PriceTag;
+  /** The side of her the price flies to on the screen (-1 left, 1 right; 0 not yet chosen). */
+  side: number;
   deck: InstanceHandle | null;
   /** The gun's turn in her own frame (radians, 0 her bow, + to starboard), and its kick back after a shot (1 to 0). */
   yaw: number;
@@ -269,11 +334,52 @@ function smoke(st: State, at: { x: number; y: number; z: number }, dx: number, d
   }
 }
 
+/** How near her home berth she must lie for the gun to be offered (columns), how high its tag stands on its stalk and how far off her rail its foot (pixels). */
+const HOME = 2.5, STALK = 26, CLEAR = 20;
+const said = new WeakMap<LifeStage, SeaWord>();
+
+/** A press on the price: the gun is fitted (the tag goes, the gun stands on her deck), or there is not the gold. */
+function buy(stage: LifeStage, el: HTMLElement): void {
+  const empire = empireOf(stage);
+  const g = empire ? contentOf(empire, gun) : null;
+  if (!g || g.fit()) return;
+  el.classList.remove('lc-sea-no');
+  void el.offsetWidth;
+  el.classList.add('lc-sea-no');
+  const hull = hullOf(stage);
+  if (hull) said.get(stage)?.say('sea-gun-no', t('Not enough gold'), hull.x, hull.y + 1.5, hull.z, 2);
+}
+
+/** The gun's price, shown only while she lies at her home pier with no gun, the player looking on from the town. */
+function offer(st: State, g: { fitted: boolean; price: number }, show: SeaShow, hull: ReturnType<typeof hullOf>): void {
+  const view = appView();
+  const v = show.voyage;
+  said.set(st.stage, st.words);
+  const lying = v.craft.kind === 'first' && v.repaired && !v.helm && !v.mooring && !v.relighting && !v.launching;
+  const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
+  if (g.fitted || !hull || !lying || !view?.worldToScreen || !view.getCamera || !w || !h || inJob() || view.getEyeCamera?.() || Math.hypot(hull.x - v.berth.x, hull.z - v.berth.z) > HOME || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return st.tag.hide();
+  const gz = (RIG.seat.z + RIG.mastZ) / 2;
+  const on = (p: { x: number; y: number; z: number }): [number, number] => view.worldToScreen!([p.x, p.y, p.z]);
+  const mid = on(inWorld(hull.m, 0, RIG.seat.y + 0.15, gz));
+  // The pier's side of her is where the kit's crates stand; the tag flies the other way, and stays on that side
+  // once they are carried aboard. (No crate ever seen: away from where the wreck lay.)
+  const crates = show.crates ?? [];
+  const land = crates.length ? on({ x: crates.reduce((a, c) => a + c.x, 0) / crates.length, y: crates[0]!.y, z: crates.reduce((a, c) => a + c.z, 0) / crates.length }) : !st.side && show.wreck ? on(show.wreck) : null;
+  if (land || !st.side) st.side = land && land[0] > mid[0] ? -1 : 1;
+  const side = st.side;
+  const star = on(inWorld(hull.m, 0.48, RIG.seat.y + 0.15, gz)), port = on(inWorld(hull.m, -0.48, RIG.seat.y + 0.15, gz));
+  const rail = (star[0] - port[0]) * side >= 0 ? star : port;
+  // (Its foot stands just off her rail, so the tag itself lies wholly over the water at any zoom.)
+  const x = rail[0] + side * CLEAR, y = rail[1];
+  if (x < -40 || y < 60 || x > w + 40 || y > h + 40) return st.tag.hide();
+  st.tag.show(lines.line('gun.price', { n: g.price }), x, y, side * (st.tag.wide / 2 - 14), STALK);
+}
+
 export default defineSystem<State>({
   id: 'lights.sea.gun',
   order: 43,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), words: new SeaWord(), deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, at: null,
+    stage: ctx.stage, fx: new Fx(ctx.stage), words: new SeaWord(), tag: new PriceTag((el) => buy(ctx.stage, el)), side: 0, deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, at: null,
     flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), said: { hit: false, short: false }, n: 0,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0),
   }),
@@ -288,9 +394,11 @@ export default defineSystem<State>({
     if (!g || !voyage) {
       st.deck?.setMatrix(HIDDEN);
       st.crew?.forEach((w) => w.hide());
+      st.tag.hide();
       return;
     }
     const first = voyage.craft.kind === 'first';
+    if (show) offer(st, g, show, hull);
     const helm = voyage.helm;
     if (!helm) st.said = { hit: false, short: false };
     st.since += dt;
@@ -408,6 +516,7 @@ export default defineSystem<State>({
   dispose(st) {
     st.fx.release();
     st.words.release();
+    st.tag.release();
     st.deck?.release();
     st.crew?.forEach((w) => w.release());
     for (const f of [...st.flights, ...st.spare]) {
