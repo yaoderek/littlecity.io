@@ -1,9 +1,11 @@
 // The hands over the town's work (Home 02: hands, seen). Owner: Home (src/ui/lights).
 //
-// A small paper hand sits over each thing a person of the town can be sent to do by a tap:
-//  - the first night, every spar on the sand (a tap sends the nearest free castaway to throw it on the fire);
-//  - by day, a few trees the rules offer (`hands()`), nearest the fire (a tap lends a person, who walks
-//    over and fells it: src/life/lights/work/lend.system.ts).
+// A small paper bubble sits over each thing a person of the town can be sent to do by a tap:
+//  - the first night, every spar on the sand, an open hand in it (a tap sends the nearest free castaway to
+//    throw it on the fire);
+//  - by day, a few trees the rules offer (`hands()`), nearest the fire, a log in it (Home 10; Derek,
+//    2026-12-13: "The wood icon shouldn't be a hand, it should be literally a timber icon on the trees to cut
+//    them down"; a tap lends a person, who walks over and fells it: src/life/lights/work/lend.system.ts).
 // No tree's hand while spars still lie on the sand in the first night: one thing to learn at a time.
 // The trees are asked again now and then (never every frame); where each hand sits is worked out each frame.
 // A tap a little beside a hand (NEAR_PX) counts as that hand: each one is a tap target with a screen size.
@@ -19,11 +21,27 @@ import { lendTree, treeHands } from '@/life/lights/work/lend.system';
 import { el } from '../dom';
 import lines from './hands.lines';
 
-/** The hand's drawing: a paper bubble with an open hand in it, its tail on the point it is about. */
-const HAND_SVG =
+/** The paper bubble every mark sits in, its tail on the point it is about. */
+const BUBBLE =
   `<svg viewBox="0 0 24 26" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">` +
-  `<path class="lc-job-hand-paper" d="M7 2.2h10.2c3 0 4.8 1.9 4.8 4.8v6.4c0 2.9-1.8 4.8-4.8 4.8h-2.6L12 23.6l-2.4-5.4H7c-3 0-4.8-1.9-4.8-4.8V7c0-2.9 1.8-4.8 4.8-4.8z" stroke="currentColor" stroke-width="1.5"/>` +
+  `<path class="lc-job-hand-paper" d="M7 2.2h10.2c3 0 4.8 1.9 4.8 4.8v6.4c0 2.9-1.8 4.8-4.8 4.8h-2.6L12 23.6l-2.4-5.4H7c-3 0-4.8-1.9-4.8-4.8V7c0-2.9 1.8-4.8 4.8-4.8z" stroke="currentColor" stroke-width="1.5"/>`;
+
+/** The hand's drawing: the bubble with an open hand in it (a spar on the sand). */
+export const HAND_SVG =
+  BUBBLE +
   `<g transform="translate(5.3 3.4) scale(0.56)" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 13V5.6a1.4 1.4 0 0 1 2.8 0V11"/><path d="M10.8 10.6V4.2a1.4 1.4 0 0 1 2.8 0v6.6"/><path d="M13.6 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.4"/><path d="M16.4 11.6V8.2a1.4 1.4 0 0 1 2.8 0v5.6c0 4-2.6 6.8-6.4 6.8h-.6c-2.2 0-3.6-.9-4.9-2.6l-2.7-3.7a1.4 1.4 0 0 1 2.1-1.8L8 13.4"/></g></svg>`;
+
+/**
+ * The timber mark (Home 10): the bubble with a small log in it, lying a little uphill: the sawn end to the
+ * front (paper, one ring of the grain), the bark behind it shaded in the bubble's own ink with two strokes.
+ */
+export const TIMBER_SVG =
+  BUBBLE +
+  `<g data-mark="log" transform="rotate(-12 12 10.4)" fill="none" stroke="currentColor" stroke-width="1.4">` +
+  `<path d="M8 6.6h8.3a2.7 3.8 0 0 1 0 7.6H8" fill="currentColor" fill-opacity="0.22"/>` +
+  `<ellipse class="lc-job-hand-paper" cx="8" cy="10.4" rx="2.7" ry="3.8"/>` +
+  `<ellipse cx="8" cy="10.4" rx="1" ry="1.5" stroke-width="1"/>` +
+  `<path d="M12.2 8.8h2.6M13.4 12h3" stroke-width="1.1"/></g></svg>`;
 
 /** Trees offered at once, at most. */
 export const TREE_HANDS = 3;
@@ -57,7 +75,6 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
     let b = pool[i];
     if (!b) {
       b = el('button', { class: 'lc-job-hand', attrs: { type: 'button', hidden: '' } }) as HTMLButtonElement;
-      b.innerHTML = HAND_SVG;
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -116,6 +133,12 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
         b.style.transform = `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px)`;
         if (b.dataset.key !== w.key) {
           b.dataset.key = w.key;
+          // (Home 10) A spar keeps the hand; a tree wears the timber mark.
+          const mark = w.spar >= 0 ? 'hand' : 'timber';
+          if (b.dataset.mark !== mark) {
+            b.dataset.mark = mark;
+            b.innerHTML = mark === 'hand' ? HAND_SVG : TIMBER_SVG;
+          }
           if (w.spar >= 0) {
             b.dataset.ui = 'spar-hand';
             delete b.dataset.job;
