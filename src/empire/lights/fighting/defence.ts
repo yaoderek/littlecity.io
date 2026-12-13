@@ -93,6 +93,8 @@ export interface DefenceBell {
   torch?: number;
   /** The first building within `around` to catch is put out before it is a ruin. */
   putOut?: boolean;
+  /** Every this many seconds from the bell, the nearest raider ashore within `around` of the piece is thrown in the sea (his party not broken). Each piece throws for itself. */
+  throws?: number;
 }
 
 /** One defence (a defences/<name>/ folder's numbers). */
@@ -205,6 +207,8 @@ export interface Defence {
   plan: RaidPlan;
   shots: readonly DefenceShot[];
   marches: readonly DefenceMarch[];
+  /** Raiders thrown in the sea by a bell's `throws` (seconds after the bell); none when no defence throws. */
+  thrown?: readonly { at: number; raider: number; by: At }[];
   /** Her buildings in a power's circle (structure ids): ruins, as today. */
   wrecked: readonly string[];
   /** When the Cannon in her hand is loaded again (null: none in her hand). */
@@ -380,6 +384,8 @@ export function defend(given: RaidPlan, defences: Defences, seed: number): Defen
     const next = stop(w.plan, who, t, how);
     if (next !== w.plan) w = new Where(next, from);
   };
+  const throwers = kept.bells.filter((b) => finite(b.bell.throws) > 0 && finite(b.bell.around) > 0);
+  const thrown: { at: number; raider: number; by: At }[] = [];
   const isOut = (who: RaidWho, t: number): boolean => {
     if ('ship' in who) return w.ship(who.ship, t) === null;
     const r = w.plan.raiders.find((x) => x.raider === who.raider);
@@ -426,6 +432,20 @@ export function defend(given: RaidPlan, defences: Defences, seed: number): Defen
       }
       for (const b of plan.input.buildings ?? []) if (b && dist(b, c) <= pw.r && !wrecked.includes(b.id)) wrecked.push(b.id);
     }
+    // Throwers (archers at home): the nearest raider ashore within reach, into the sea, on each of their beats.
+    for (const th of throwers) {
+      const every = finite(th.bell.throws);
+      if (t < every - 1e-9 || Math.abs(t / every - Math.round(t / every)) > 1e-6) continue;
+      let best: { raider: number; d: number } | null = null;
+      for (const r of w.plan.raiders) {
+        const p = w.raider(r, t);
+        const d = p ? dist(p.at, th.at) : Infinity;
+        if (p && d <= finite(th.bell.around) && (!best || d < best.d)) best = { raider: r.raider, d };
+      }
+      if (!best) continue;
+      apply({ raider: best.raider }, t, 'sea');
+      thrown.push({ at: t, raider: best.raider, by: th.at });
+    }
     // Her hand: each click on this step, if the gun is loaded and the foe in its reach.
     while (hand && handShots.length > 0 && onStep(handShots[0]!.at) <= t + 1e-9) {
       const ask = handShots.shift()!;
@@ -454,7 +474,7 @@ export function defend(given: RaidPlan, defences: Defences, seed: number): Defen
       ready[k] = onStep(t + DEFENCE.reload);
     });
   }
-  return { plan: w.plan, shots, marches: marchers.map((g) => g.m), wrecked, hand: hand ? { ready: handReady } : null, outcome: outcomeOf(w.plan) };
+  return { plan: w.plan, shots, marches: marchers.map((g) => g.m), wrecked, hand: hand ? { ready: handReady } : null, outcome: outcomeOf(w.plan), ...(throwers.length > 0 ? { thrown } : {}) };
 
   /**
    * A party still to be feared at `t`: some man of it ashore or yet to land, its building not yet caught, its gold

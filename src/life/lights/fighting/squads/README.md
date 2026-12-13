@@ -29,4 +29,9 @@ A squad that fell back is at its barracks, `ashore` until it is whole and ready 
 sent over a bridge (`cross`) are picked and ordered as ships are (`pick`, `add`, `all`, `drop`; `marchTo(x, z)`,
 `storm(garrison)`). A garrison is claimed by other content in its install, `ctx.claimGarrison(id, where, men, wall,
 gate)` (`garrisons.ts`), and `beaten(ctx, id)` answers. Life hands the defences her squads at home with
-`homePieces(ctx, at)`.
+`homePieces(ctx, at)`: `spears` is a `barracks` piece (the `squad` defence marches it), `archers` an `archers`
+piece (the `archers-home` defence, `../defences/archers-home/`, throws a raider near its barracks in the sea every
+8 s, through the bell's `throws`), `ladders` nothing.
+
+The kinds today: `spears` (2,000 gold, 8 people, 120 s; 8 men), `ladders` (1,200, 6, 90 s; 6 men, over a timber
+wall), `archers` (1,500, 6, 90 s; 6 men who fell from 4 columns off).
