@@ -26,16 +26,16 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. **05b the second pass** running (`wt-studio-price2`, Fable, 5322). Written: 06.
-- Trunk `0646bccd` and on: nothing waiting to merge; the gate green at `e5ec0172` (293 files, 1,919 tests, 180 s a
-  test; the 300-seed sweep alone after it, 102 s), running at the head. Derek's local preview (port 5198) has `e5ec0172`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ has `f7f0df67` if GitHub's build ever finished (unconfirmed: publish again after the gate). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+- Trunk `058138cd` and on: nothing waiting to merge; the gate green at `e5ec0172` (293 files, 1,919 tests, 180 s a
+  test; the 300-seed sweep alone after it, 102 s), running at the head. Derek's local preview (port 5198) and the dev site
+  https://yaoderek.github.io/littlecity-dev/ have `058138cd` (opened there by me: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
 
 ## Next (in order)
 
-1. The gate at `e5ec0172`, publish, open it there, ping Derek with the first ten minutes and the duel. The four
+1. Derek is playing the dev site (2026-12-13): his notes become orders. The three and the gate
    return: look, merge, the next browser order starts.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b3, 05e, 06c goods at a glance, Fighting 03b, Sea 11, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
