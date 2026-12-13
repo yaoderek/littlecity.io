@@ -8,6 +8,7 @@ import { clearAhead, headingOf, hullFits } from '@/empire/voyage/sailing';
 import { keyX, keyY, keyZ } from '@/core/grid';
 import { berthOf, solidOf, type Mooring } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
+import { pierRuns, type P2 } from './pier-run';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
 export interface SeaSpot {
@@ -94,4 +95,54 @@ export function fitted(st: Stage): void {
     st.e.fitOut(piece);
   }
   st.grant({ setGold: 1200 });
+}
+
+// ── (Sea 16) the first boat, step by step: ./boat-pier.scene.ts, ./boat-mend.scene.ts, ./boat-oil.scene.ts ──
+
+/** The rules are told where the sea is, as the shell tells them at boot (src/app/lights.ts): they judge a pier only then. */
+export function tellSea(st: Stage): void {
+  const h = st.g.terrain.height;
+  st.e.setWater((x, z) => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && h[x + z * EMPIRE_SIZE] === 0);
+}
+
+/**
+ * Chapter 3 with the boat still wrecked, nothing aboard and never cast off (WRITTEN: the listed voyage scene
+ * mends her and buys her oil; here that is taken out of the snapshot again), and so much gold. The town's own
+ * docks are taken up: she has no pier. The rules know the sea.
+ */
+export function wrecked(st: Stage, gold: number): void {
+  for (const [c, b] of [...st.b.world.blocks]) if ((b as { kind?: string }).kind === 'dock') st.b.erase(keyX(c), keyY(c), keyZ(c));
+  const s = st.e.snapshot() as { boatRepaired?: boolean; gold: number; sea: { kit: Record<'oil' | 'glass' | 'grapnel', boolean>; sailed?: boolean } };
+  s.boatRepaired = false;
+  s.gold = gold;
+  s.sea.kit = { oil: false, glass: false, grapnel: false };
+  s.sea.sailed = false;
+  st.e = st.fresh(s);
+  tellSea(st);
+  st.look();
+}
+
+/**
+ * Her pier built as the guide marks it (./pier-run.ts: the nearest run of three squares to the wreck that the
+ * rules' test passes), of real Docks; the first run the rules then count as her pier. Its squares, or null.
+ */
+export function herPier(st: Stage, seed: number): P2[] | null {
+  const h = st.g.terrain.height;
+  const inb = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE;
+  const wreck = layBeach(st.g.terrain, st.g.plan.landing, seed).wreck;
+  const ground = { water: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE] === 0, land: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE]! > 0, block: (c: number) => st.b.world.blocks.has(c as never) };
+  for (const run of pierRuns(ground, wreck, { berth: homeBerth(st, seed) }).slice(0, 12)) {
+    for (const q of run) st.b.block('dock', q.x, 0, q.z);
+    st.look();
+    if (st.e.boat.pier) return run;
+    for (const q of run) st.b.erase(q.x, 0, q.z);
+  }
+  st.look();
+  return null;
+}
+
+/** The view of a boat scene: the wreck's beach and her berth both on the screen. */
+export function boatLook(st: Stage, seed: number): { x: number; z: number; zoom: number } {
+  const w = layBeach(st.g.terrain, st.g.plan.landing, seed).wreck, b = homeBerth(st, seed);
+  return { x: (w.x + b.x) / 2, z: (w.z + b.z) / 2, zoom: 2.6 };
 }

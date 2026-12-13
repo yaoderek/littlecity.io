@@ -8,6 +8,9 @@ import { clearAhead, directionOf, hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import boatMend from './boat-mend.scene';
+import boatOil from './boat-oil.scene';
+import boatPier from './boat-pier.scene';
 import dark from './dark.scene';
 import fitout from './fitout.scene';
 import heavy from './heavy.scene';
@@ -90,6 +93,54 @@ describe("Sea's prepared scenes", () => {
     expect(e.kit).toEqual({ oil: true, glass: true, grapnel: true });
     expect(e.gold).toBe(180);
     expect(e.castOff()).toBeNull();
+  });
+
+  // (Sea 16) The first boat's three scenes. The record's Empire is read as a save is; the shell tells it the sea
+  // at boot (the scenes told their own before their last look: a mend is refused with no pier).
+  const docksOf = (r: ReturnType<typeof readyScene>): number[] => [...r.boot.world.blocks].filter(([, b]) => (b as { kind?: string }).kind === 'dock').map(([c]) => c as number);
+  /** The record's Empire as the shell boots it: read as a save is, then told where the sea is. */
+  const booted = (r: ReturnType<typeof readyScene>, state: Record<string, unknown>) => {
+    const e = createEmpire(7, JSON.parse(JSON.stringify(state.empire)), NOW);
+    const h = r.boot.terrain.height;
+    e.setWater((x, z) => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && h[x + z * EMPIRE_SIZE] === 0);
+    return e;
+  };
+  it('boat-pier: chapter 3, the boat wrecked, no Dock standing, 250 gold and Blocks for a pier; the pier is the step', () => {
+    const { r, state } = opened(boatPier);
+    const e = booted(r, state);
+    expect(e.boat.pier).toBe(false);
+    expect(e.chapter).toBe(3);
+    expect(e.boat.repaired).toBe(false);
+    expect(e.gold).toBe(250);
+    expect(e.blocks).toBeGreaterThanOrEqual(3);
+    expect(docksOf(r)).toHaveLength(0);
+    expect(e.boatSteps().map((s) => [s.step, s.done])).toEqual([['pier', false], ['mend', false], ['oil', false], ['cast-off', false]]);
+    expect(e.boatSteps()[1]!.stop).toBe('no-pier');
+    expect(e.repairBoat()).toBe(false);
+    expect((state.guide as { taught: string[] }).taught).toContain('chapter-3');
+  });
+
+  it('boat-mend: her pier of three Docks in a row (the scene throws if the rules do not count it), the boat wrecked, 250 gold', () => {
+    const { r, state } = opened(boatMend);
+    // (Her pier is judged at the rules' look, which the page gives at boot; the scene's own look counted it, or it threw.)
+    const e = booted(r, state);
+    expect(e.boat.repaired).toBe(false);
+    expect(e.gold).toBe(250);
+    expect(docksOf(r)).toHaveLength(3);
+    expect(e.kit).toEqual({ oil: false, glass: false, grapnel: false });
+  });
+
+  it('boat-oil: mended by the rules at her pier (refused with none), nothing aboard, 100 gold; the oil is the step', () => {
+    const { r, state, lying } = opened(boatOil);
+    const e = booted(r, state);
+    expect(e.boat.repaired).toBe(true);
+    expect(e.gold).toBe(100);
+    expect(docksOf(r)).toHaveLength(3);
+    expect(lying ?? null).toBeNull();
+    expect(e.boatSteps().map((s) => [s.step, s.done, s.stop])).toEqual([['pier', true, null], ['mend', true, null], ['oil', false, null], ['cast-off', false, 'no-oil']]);
+    expect(e.fitOut('oil')).toBe(true);
+    expect(e.castOff('first', true)).toBeNull();
+    expect(e.boatSteps()).toEqual([]);
   });
 
   it('duel-two: the duel, and a second sloop on her port quarter on open water', () => {
