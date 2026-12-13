@@ -105,6 +105,11 @@ describe('lend a hand: felling, seen', () => {
     expect(on().fellers[0]!.phase).toBe('fall');
     expect(on().felled).toBe(1);
     expect(rec.lifted.size).toBeGreaterThan(0);
+    // Down and taken up as a log: it stays down (a stump) while the log is carried, before the rules know of it.
+    for (let i = 0; i < 200 && on().fellers[0]!.phase !== 'carry'; i++) step(0.05);
+    expect(on().fellers[0]!.phase).toBe('carry');
+    step(1);
+    expect(on().falls).toBe(1);
     for (let i = 0; i < 1200 && e.lentKeys.length === 0; i++) step(0.05);
     expect(e.lentKeys).toEqual([k]);
     expect(on().carried).toBe(1);

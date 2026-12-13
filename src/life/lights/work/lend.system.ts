@@ -24,7 +24,7 @@ import { place } from '../../motion/pose';
 import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { riseTo } from '../gold.system';
 import { groundY, type P2, type Paths } from '../paths';
-import { MeshPool } from '../view';
+import { appView, MeshPool } from '../view';
 import { PACE, Walker } from '../walker';
 import { fallsOf, logSetDown } from './apprentice.system';
 import { workSwitch } from './hooks';
@@ -153,9 +153,12 @@ function send(st: State, l: Lend): boolean {
   w.at(home, Math.atan2(tree.x - home.x, tree.z - home.z));
   w.pace = BRISK;
   const f: Feller = { key: l.key, cell: tree.cell, tree, home, w, phase: 'out', t: 0, strokes: 0 };
-  // Beside the trunk on the side they come from.
-  const a = Math.atan2(tree.x - home.x, tree.z - home.z);
-  walkTo(st, f, { x: tree.x - Math.sin(a) * 0.5, z: tree.z - Math.cos(a) * 0.5 });
+  // Beside the trunk on the camera's side (the crown hides anyone behind it), turned an eighth of a circle
+  // toward where they come from so the strokes are seen side-on.
+  const yaw = (appView()?.getCamera?.()?.yaw ?? 45) * (Math.PI / 180);
+  const toHome = Math.atan2(home.x - tree.x, home.z - tree.z);
+  const turn = Math.sin(toHome - yaw) >= 0 ? Math.PI / 4 : -Math.PI / 4;
+  walkTo(st, f, { x: tree.x + Math.sin(yaw + turn) * 0.5, z: tree.z + Math.cos(yaw + turn) * 0.5 });
   st.fellers.push(f);
   return true;
 }
@@ -288,22 +291,27 @@ function drawFalls(st: State, dt: number): void {
       lift?.setVisible(false);
       st.falls.set(s.at, { tree, lift, t: FALL, dx: 1, dz: 0, taken: true, whole: 0 });
     }
+  // A tree whose log is still being carried: the rules learn of its stump only as the log is set down.
+  const busy = new Set(st.fellers.filter((f) => f.phase !== 'back').map((f) => f.cell));
   for (const [cell, f] of st.falls) {
     f.t += dt;
     const back = left.get(cell);
     // Grown back (or the woodcutter is drawing it now): the tree as it was.
-    if (f.taken && (back === undefined || theirs?.has(cell))) {
+    if (f.taken && !busy.has(cell) && (back === undefined || theirs?.has(cell))) {
       f.lift?.release();
       st.falls.delete(cell);
       continue;
     }
     const foot: [number, number, number] = [f.tree.x, f.tree.y, f.tree.z];
     if (!f.taken) f.lift?.setMatrix(tipToward(foot, f.dx, f.dz, easeIn(Math.min(1, f.t / FALL)) * Math.PI * 0.47));
-    else if (back !== undefined) {
-      f.whole = Math.max(f.whole, back);
-      const k = SPROUT + (1 - SPROUT) * (1 - back / Math.max(1, f.whole));
-      f.lift?.setVisible(true);
-      f.lift?.setMatrix(compose(translation(foot[0], foot[1], foot[2]), scaling(k), translation(-foot[0], -foot[1], -foot[2])));
+    else {
+      // The sapling once the rules count its growing back (a bare stump while the log is still carried).
+      if (back !== undefined) {
+        f.whole = Math.max(f.whole, back);
+        const k = SPROUT + (1 - SPROUT) * (1 - back / Math.max(1, f.whole));
+        f.lift?.setVisible(true);
+        f.lift?.setMatrix(compose(translation(foot[0], foot[1], foot[2]), scaling(k), translation(-foot[0], -foot[1], -foot[2])));
+      }
       st.pool.draw('stump', stumpMesh, stumpAt(f.tree));
     }
   }
