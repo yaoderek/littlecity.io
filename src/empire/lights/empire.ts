@@ -11,6 +11,7 @@ import { type EdgeKey } from '@/core/grid';
 import { type Empire, type EmpireEvents, type Find, type Producer } from '../lights-api';
 import { fightingApi, installFighting } from './fighting/rules';
 import { homeApi, installHome } from './home/rules';
+import { installLighthouses, lighthousesApi } from './lighthouses/rules';
 import { installNeighbours, neighboursApi } from './neighbours/rules';
 import { installSea, seaApi } from './sea/rules';
 import { clockApi, installClock } from './shared/clock';
@@ -101,6 +102,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
   installSea(ctx);
   installFighting(ctx);
   installNeighbours(ctx);
+  installLighthouses(ctx);
   const contentApis = installContent(ctx, content);
 
   // What is not any one area's: listening, the look, and the save.
@@ -114,7 +116,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
     see: ctx.see,
     snapshot: () => structuredClone(s),
   };
-  const empire = assemble([ledgerApi(ctx), progressApi(ctx), lightApi(ctx), clockApi(ctx), homeApi(ctx), seaApi(ctx), fightingApi(ctx), neighboursApi(ctx), own]);
+  const empire = assemble([ledgerApi(ctx), progressApi(ctx), lightApi(ctx), clockApi(ctx), homeApi(ctx), seaApi(ctx), fightingApi(ctx), neighboursApi(ctx), lighthousesApi(ctx), own]);
   keepApis(empire, contentApis);
   return empire;
 }

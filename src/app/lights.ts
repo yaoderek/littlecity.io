@@ -282,6 +282,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   // Voyage (Stage 2, marked): the world's finds to the rules (never saved: the world gives them back), and
   // the beacons relit before, lit again.
   guarded('finds', () => empire.setFinds(boot.plan.finds));
+  guarded('lighthouses', () => empire.setLighthouses(boot.plan.lighthouses ?? []));
   let shapeNow = shape;
   let current = world;
   const addGreat = (l: Light): void => {

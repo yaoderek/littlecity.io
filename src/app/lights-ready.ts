@@ -304,6 +304,7 @@ export class Stage {
     const e = createEmpire(this.seed, snapshot, this.clock);
     e.setFire(this.fire.x, this.fire.z);
     e.setFinds(this.g.plan.finds);
+    e.setLighthouses(this.g.plan.lighthouses ?? []);
     // (Stage 3: the world's survivor towns, as the shell gives them at boot.)
     e.setTowns(this.g.plan.towns ?? []);
     // (Nations, Stage 5a: the forts, as the shell gives them at boot.)
@@ -530,6 +531,7 @@ function chooseLast(st: Stage): string | null {
     const e = createEmpire(st.seed, structuredClone(snap), st.clock);
     e.setFire(st.fire.x, st.fire.z);
     e.setFinds(st.g.plan.finds);
+    e.setLighthouses(st.g.plan.lighthouses ?? []);
     e.setTowns(st.g.plan.towns ?? []);
     const shape = resolveShape(b.world, st.g.terrain);
     const dressing = resolveDressing(shape);
@@ -571,7 +573,8 @@ function chapter3(st: Stage): void {
 
 function nearestFind(st: Stage, kind: string) {
   const f = st.fire;
-  return [...st.g.plan.finds].filter((x) => x.kind === kind).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0] ?? null;
+  // (The beacon: chapter 3's, number 1 of the chain; the chain's others are beacons too, some nearer the fire.)
+  return [...st.g.plan.finds].filter((x) => x.kind === kind && (kind !== 'beacon' || x.id === 'beacon')).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0] ?? null;
 }
 
 /** Where the boat lies off the beacon: still water within reach of it where her hull fits, nearest the land. */

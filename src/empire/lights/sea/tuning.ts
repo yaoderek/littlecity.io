@@ -37,8 +37,8 @@ export const FAR_SIGHT = { plain: 90, glass: 180 } as const;
 /** A sunk hull: raised from any craft within `reach` columns for `share` of her kind's price (the first boat's price is `first`); the tower then makes `tow` of her speed, and the hull is afloat within `home` columns of the home pier or a yard's quay. */
 export const RAISE = { reach: 6, share: 0.25, first: 160, tow: 0.7, home: 4 } as const;
 
-/** A dead beacon relit: gold, dearer for each relit before it. 900 is about twelve minutes of the flagged town's gold: with the wreck's chest, the beacon is relit at 20 to 24 minutes of play (sim). */
-export const BEACON = { price: 900, growth: 1.5 };
+/** The first dead beacon relit: gold (the rest of the chain's prices: lighthouses/tuning.ts, CHAIN). 900 is about twelve minutes of the flagged town's gold: with the wreck's chest, the beacon is relit at 20 to 24 minutes of play (sim). */
+export const BEACON = { price: 900 };
 
 /** What salvage pays, once (design 8): a wreck's chest (half the boat's repair again, and two minutes' gold), the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold: its worth is the shape it shows). */
 export const SALVAGE = {

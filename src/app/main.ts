@@ -786,7 +786,7 @@ if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line)
 // The town plays it (src/life/lights): the Empire, where the wreck lies and the rocks a settler fishes from.
 if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire, lightsBoot.plan.landing.cove) });
 // (Shore, Round A: the far light of the first night answers from the way of chapter 3's dead beacon.)
-if (lightsBoot) setFarBeacon(view.stage, nearestBeacon(lightsBoot.plan.finds, lightsBoot.plan.landing.fire));
+if (lightsBoot) setFarBeacon(view.stage, nearestBeacon(lightsBoot.plan.finds.filter((f) => f.id === 'beacon'), lightsBoot.plan.landing.fire));
 // (Shore, Round A: the settlers' skiffs land inside the light.)
 // (Stage 3 join: the player's own light, never a survivor town's: skiffs, the pencil and raiders' landings ask it.)
 if (lightsRun) setClearLand(view.stage, (x, z) => lightsRun?.landClear(x, z) ?? true);

@@ -9,6 +9,7 @@
 | `sea/` | sailing, finds, salvage, beacons, bridges, ships and the shipyard | Sea |
 | `fighting/` | raids, cannon, battles, squads, Mend, powers | Fighting |
 | `neighbours/` | towns, traders, standing, nations and their forts | Neighbours |
+| `lighthouses/` | the chain of lighthouses: which is lit, contested or dark, the next and the far one, each one's price, the Great one last (installed after neighbours; its tests in its own folder) | Lighthouses |
 
 Each area has a `rules.ts`: `installX(ctx)` puts the rules other areas call onto the shared context, and `xApi(ctx)` returns that area's members of the `Empire`.
 
@@ -22,7 +23,7 @@ Every call from one area to another goes through `ctx.<rule>()`, declared in `sh
 - The look calls home's `discover` and `restaff`, sea's `colOf` and `bridgeGold`, and neighbours' `townOf`.
 - The ledger's `allows` calls sea's `bridgeExtra`.
 - Home calls neighbours' `dealDone`, `landingAt` and `townOf`.
-- Sea calls home's `restaff` and neighbours' `townOf`.
+- Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseGold`, `lighthouseRefuses`, `lighthouseReach` and `lighthouseList`.
 - Fighting calls home's `awake` and `restaff`, and neighbours' `townOf`, `nation` and `fortOf`.
 - Neighbours calls home's `restaff`.
 - Progress calls home's `awake`.
@@ -32,7 +33,7 @@ Plain imports between areas: `stanceOf` (`neighbours/towns.ts`) in home, sea and
 
 ## Rules for changing this
 
-- Install order is fixed: shared, home, sea, fighting, neighbours. Installing only defines functions, so no rule runs while the empire is being assembled.
+- Install order is fixed: shared, home, sea, fighting, neighbours, lighthouses. Installing only defines functions, so no rule runs while the empire is being assembled.
 - A rule used only inside an area touches only that area's `rules.ts` and `tuning.ts`. A rule another area calls also needs its line in `Ctx` (`shared/context.ts`) and its name in the area's `Object.assign`. A new `Empire` member goes in the area's `xApi`.
 - `gold.ts` at this folder's top level is a one-line re-export. Code outside `src/empire` imports it.
 - Tests stay at this folder's top level.

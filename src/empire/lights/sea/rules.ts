@@ -12,13 +12,16 @@ import { beaconLight } from '../shared/light';
 import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, RAISE, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
-import { nextLighthouse, type SeaLight } from './water';
+import type { SeaLight } from './water';
 
 export function installSea(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
+  /** The next lighthouse's gold (Lighthouses' chain); the first beacon's with none known, 0 with all lit. */
   function beaconPrice(): number {
-    return Math.round(BEACON.price * BEACON.growth ** s.relit.length);
+    const next = ctx.lighthouseNext();
+    if (next) return ctx.lighthouseGold(next.id) ?? BEACON.price;
+    return ctx.lighthouseList().length ? 0 : BEACON.price;
   }
   function afterFind(): void {
     ctx.checkChapter();
@@ -132,7 +135,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       const fire = ctx.fireLight();
       return [
         ...(fire ? [{ id: 'fire', x: fire.x, z: fire.z, reach: LIT_WATER }] : []),
-        ...s.relit.map((r) => ({ id: `beacon:${r.id}`, x: r.x, z: r.z, reach: LIT_WATER })),
+        ...s.relit.map((r) => ({ id: `beacon:${r.id}`, x: r.x, z: r.z, reach: ctx.lighthouseReach(r.id)?.water ?? LIT_WATER })),
         ...s.forts.filter((f) => s.nations[f.id]?.beaten).map((f) => ({ id: `fort:${f.id}`, x: f.x, z: f.z, reach: LIT_WATER })),
         ...s.sea.seaLights.map((l) => ({ ...l })),
       ];
@@ -146,8 +149,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       emit('changed', null);
     },
     nextLighthouse() {
-      const dead = [...ctx.findsById.values()].filter((f) => f.kind === 'beacon' && !s.relit.some((r) => r.id === f.id));
-      const n = nextLighthouse(dead, s.relit, { x: s.fire.x ?? 0, z: s.fire.z ?? 0 });
+      const n = ctx.lighthouseNext();
       return n ? { id: n.id, x: n.x, z: n.z } : null;
     },
     sunk() {
@@ -215,8 +217,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     relight(id) {
       const f = ctx.findsById.get(id);
-      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || s.relit.some((r) => r.id === id)) return null;
-      const price = ctx.beaconPrice();
+      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || s.relit.some((r) => r.id === id) || ctx.lighthouseRefuses(id)) return null;
+      const price = ctx.lighthouseGold(id) ?? ctx.beaconPrice();
       if (s.gold < price) return null;
       s.gold -= price;
       s.relit.push({ id, x: f.x, z: f.z });

@@ -11,6 +11,9 @@ import { FIND_REACH, SEAWAY_CLEAR, SKIFF_BAND, distanceToLand, distanceToWater }
 
 afterAll(() => setMapSize(48));
 
+/** The chain's lighthouses appended to the finds (./lighthouses.ts; their own test holds them). */
+const ofChapter3 = (f: { id: string }): boolean => !/^beacon-\d+$|^great$/.test(f.id);
+
 const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
 const made = new Map<number, EmpireWorld>();
 const worldOf = (seed: number): EmpireWorld => {
@@ -32,7 +35,7 @@ describe('chapter 3’s finds', () => {
   test.each(seeds)('seed %i: each find where a boat sailing the coast comes upon it', (seed) => {
     const w = worldOf(seed);
     const { plan, terrain, world } = w;
-    const finds = plan.finds;
+    const finds = plan.finds.filter(ofChapter3);
     const of = (k: string) => finds.filter((f) => f.kind === k);
     const fire = plan.landing.fire;
     const share = shareIn(w);

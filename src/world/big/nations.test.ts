@@ -10,6 +10,9 @@ import { TOWN_REACH, traderWay } from './towns';
 
 afterAll(() => setMapSize(48));
 
+/** The chain's lighthouses appended to the finds (./lighthouses.ts; their own test holds them). */
+const ofChapter3 = (f: { id: string }): boolean => !/^beacon-\d+$|^great$/.test(f.id);
+
 const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
 const made = new Map<number, EmpireWorld>();
 const worldOf = (seed: number): EmpireWorld => {
@@ -134,7 +137,7 @@ describe('the Red Sails', () => {
     const without = generateEmpireWorld(seed, { nations: false });
     expect(w.plan.landing).toEqual(without.plan.landing);
     expect(w.plan.towns).toEqual(without.plan.towns);
-    expect(w.plan.finds).toEqual(without.plan.finds);
+    expect(w.plan.finds.filter(ofChapter3)).toEqual(without.plan.finds.filter(ofChapter3));
     expect(w.plan.seaway).toEqual(without.plan.seaway);
     // The same pieces: theirs are drawn, never blocks.
     expect(w.world.blocks.size).toBe(without.world.blocks.size);

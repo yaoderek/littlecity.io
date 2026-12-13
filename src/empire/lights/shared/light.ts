@@ -1,13 +1,14 @@
 // The great lights the rules give the town (design 6): the landing's fire, relit beacons, beaten forts' beacons.
 // Owner: Platform.
 
-import { BEACON_REACH, FIRE_REACH, type Light } from '../../light';
+import { BEACON_REACH, FIRE_REACH, greatLighthouseReach, type Light } from '../../light';
+import { CHAIN, GREAT } from '../lighthouses/tuning';
 import type { Empire, NationId } from '../../lights-api';
 import { FIRE_LEVELS, FORT_REACH } from '../tuning';
 import type { Ctx } from './context';
 
-/** A relit beacon's great light (design 6: reach 16). */
-export const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: BEACON_REACH });
+/** A relit beacon's great light (design 6: reach 16; the Great one's clears greatLighthouseReach of the map). */
+export const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: id === GREAT.id ? greatLighthouseReach(CHAIN.map) : BEACON_REACH });
 
 export function installLight(ctx: Ctx): void {
   const s = ctx.s;

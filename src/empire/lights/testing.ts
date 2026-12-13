@@ -57,6 +57,7 @@ export function inChapter4(gold = 0, build: (b: TownBuilder) => void = orchardTo
   const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
   const e = createEmpire(1, { ...base, chapter: 4, gold, baseSeq: 1, boatRepaired: true }, 0);
   e.setTowns(TOWNS);
+  e.setLighthouses([]); // no chain placed: any beacon finds are the chain (lighthouses/rules.ts)
   const t = town(build);
   e.see(t.world, t.shape, t.dressing, null);
   const at = play(e, 1);
