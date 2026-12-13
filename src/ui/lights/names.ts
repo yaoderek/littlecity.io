@@ -1,16 +1,25 @@
-// A discovery's name, written beside the building (design 7.3; CONTRACTS Stage 1). Owner: Interface.
+// A discovery's name, written on the ground beside the building (design 7.3; Home 05). Owner: Interface.
 //
-// The town plays the discovery (src/life/lights/discovery.system.ts) and says, through `labelsOn(stage)`,
-// which names are being written where and for how long; here they are drawn with the plain game's unlock
-// words' look (../unlock.ts, `lc-unlock` in ui.css): "Discovered!" over the building's name, following the
-// town as the view moves, gone when the town's label is.
+// The town plays the discovery (src/life/lights/discovery.system.ts): a pencil line runs round the new
+// building, and through `labelsOn(stage)` it says which names are being written where and for how long.
+// Here each is written in the same pencil, just under the line's nearest corner as the view has it, a
+// letter at a time in about half a second, following the town as the view moves, faded out as the town's
+// label ends. The name alone: no "Discovered!", no card behind it.
 
 import type { Vec3 } from '@/core/mat4';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
 import { labelsOn, type TownLabel } from '@/life/lights/discovery.system';
+import { shapeOfEntry } from '@/life/lights/home/first-shape/first-shape.rules';
 import { el } from '../dom';
 import { entryOf } from './words';
+import './almanac.css';
+
+/** The name of an entry as the player reads it (the first shapes' are their own lines). */
+export const discoveryName = (entry: string): string => (shapeOfEntry(entry) ? t(entry) : (entryOf(entry)?.name ?? entry));
+
+/** Seconds a name takes to write itself, and to fade at its end. */
+const WRITE = 0.55, FADE = 0.6;
 
 export interface DiscoveryNames {
   readonly el: HTMLElement;
@@ -24,15 +33,22 @@ export interface DiscoveryNames {
 export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number]): DiscoveryNames {
   const layer = el('div', { class: 'lc-unlocks', attrs: { 'data-ui': 'discoveries' } });
   const shown = new Map<TownLabel, HTMLElement>();
-  const place = (l: TownLabel, node: HTMLElement, row: number): void => {
-    const [x, y] = worldToScreen([l.x, l.y, l.z]);
+  const place = (l: TownLabel, node: HTMLElement): void => {
+    // Under the pencil line's lowest corner on the page, centred on the building.
+    const [x] = worldToScreen([l.x, l.y, l.z]);
+    let low = -Infinity;
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) low = Math.max(low, worldToScreen([l.x + sx * l.rx, l.y, l.z + sz * l.rz])[1]);
     const w = node.offsetWidth, h = node.offsetHeight;
     const W = layer.clientWidth || window.innerWidth;
     const H = layer.clientHeight || window.innerHeight;
     const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8));
-    // Clear of the discovery's ring of stars over the building.
-    const top = Math.min(Math.max(8, y - h - 58 - row * (h + 6)), Math.max(8, H - h - 8));
-    node.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
+    const top = Math.min(Math.max(8, low + 4), Math.max(8, H - h - 8));
+    node.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px) rotate(-2deg)`;
+    // Written a letter at a time; the whole name fades at the end.
+    const letters = node.children;
+    const upTo = Math.ceil((l.age / WRITE) * letters.length);
+    for (let i = 0; i < letters.length; i++) (letters[i] as HTMLElement).style.opacity = i < upTo ? '1' : '0';
+    node.style.opacity = Math.max(0, Math.min(1, (l.life - l.age) / FADE)).toFixed(2);
   };
   return {
     el: layer,
@@ -45,22 +61,16 @@ export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) 
           shown.delete(l);
         }
       }
-      labels.forEach((l, row) => {
+      for (const l of labels) {
         let node = shown.get(l);
         if (!node) {
-          const name = entryOf(l.entry)?.name ?? l.entry;
-          node = el('div', { class: 'lc-unlock', attrs: { 'data-ui': 'discovery', 'data-entry': l.entry } }, [
-            el('strong', { text: t('Discovered!') }),
-            el('span', { text: name }),
-          ]);
-          // The words fade over the label's own life (the unlock's keyframes, stretched to it).
-          node.style.animationDuration = `${Math.max(0.5, l.life).toFixed(2)}s`;
-          node.style.pointerEvents = 'none';
+          const name = discoveryName(l.entry);
+          node = el('div', { class: 'lc-ground-name', attrs: { 'data-ui': 'discovery', 'data-entry': l.entry, 'aria-label': name } }, Array.from(name).map((ch) => el('span', { text: ch })));
           shown.set(l, node);
           layer.append(node);
         }
-        place(l, node, row);
-      });
+        place(l, node);
+      }
     },
     showing: () => [...shown.keys()].map((l) => l.entry),
     dispose() {

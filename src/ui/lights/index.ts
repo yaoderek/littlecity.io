@@ -14,7 +14,9 @@ import type { LifeStage } from '@/life/api';
 import { t } from '@/i18n';
 import type { Tray } from '../tray';
 import type { Empire } from './api';
-import { createAsks, createGoldCard, type Card } from './cards';
+import { createAlmanac } from './almanac';
+import { createGoldCard, type Card } from './cards';
+import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
 import { lightsGame, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
@@ -25,6 +27,7 @@ import type { CameraPose } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
+import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
 import { createSparHand } from './spar-hand';
 import type { Light } from '@/empire/light';
@@ -149,6 +152,8 @@ export function createLightsUi(o: {
   const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p)) : null;
   // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
   const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
+  // Home 05: firelight laid on the page (./firelight.ts), made once the canvas is known.
+  let firelight: Firelight | null = null;
 
   // Stage 3: the survivor towns' cards (./towns.ts), the raid's lines (./raid.ts), Mend's price (./mend.ts).
   const towns: TownsUi | null =
@@ -208,8 +213,11 @@ export function createLightsUi(o: {
 
   const gold = createGoldCard(empire);
   const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
-  // The guide (./guide): The town asks leads with the single next thing it would say.
-  const asks = createAsks(empire, playable, () => guide?.first() ?? null);
+  // Home 05: The town asks is gone. Its three suggestions are the left page of the Empire's almanac
+  // (./almanac.ts), which the goal's line and its own button open; a drawing tapped there is pencilled
+  // on the ground.
+  const almanac = createAlmanac(empire, { pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false) });
+  const asks: Card = almanac;
   const guide: Guide | null =
     view && o.host.guide
       ? createGuide({
@@ -356,6 +364,10 @@ export function createLightsUi(o: {
       root = r;
       r.classList.add('lc-lights');
       r.append(count.el, gold.el, asks.el);
+      // The almanac's button stands where Free build's does (put away in an Empire: almanac.css).
+      const guideButton = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
+      if (guideButton) guideButton.insertAdjacentElement('afterend', almanac.button);
+      else r.append(almanac.button);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (wanted) r.append(wanted.el);
@@ -364,6 +376,7 @@ export function createLightsUi(o: {
       if (fire) r.append(fire.el);
       if (pencil) r.append(pencil.el);
       if (sparHand) r.append(sparHand.el);
+      if (view && !firelight) firelight = createFirelight(view.stage, canvas, (p) => view.worldToScreen(p));
       if (guide) r.append(guide.el);
       lightsTray.attach(t0.el);
       fitTray();
@@ -385,7 +398,7 @@ export function createLightsUi(o: {
           return onCanvas([r.left + r.width / 2, r.top + r.height / 2]);
         },
         () => {
-          const b = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
+          const b = r.querySelector<HTMLElement>('[data-ui="almanac-open"]');
           const q = b?.getBoundingClientRect();
           return q && q.width > 0 ? onCanvas([q.left + q.width / 2, q.top + q.height / 2]) : null;
         },
@@ -394,7 +407,7 @@ export function createLightsUi(o: {
       if (view)
         offs.push(
           onStarsLanded(view.stage, () => {
-            const b = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
+            const b = r.querySelector<HTMLElement>('[data-ui="almanac-open"]');
             if (!b) return;
             b.classList.remove('lc-bump');
             void b.offsetWidth;
@@ -476,6 +489,7 @@ export function createLightsUi(o: {
       }
       pencil?.frame(map);
       sparHand?.frame(map);
+      firelight?.frame(map);
       guide?.frame(map);
       // The goal pill steps aside while a card is open under the count (the card says its line).
       count.el.classList.toggle('lc-lights-carded', gold.isOpen || asks.isOpen);
@@ -497,7 +511,7 @@ export function createLightsUi(o: {
         asks.refresh();
       }
     },
-    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'asks' : null }),
+    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'almanac' : null }),
     dispose() {
       for (const off of offs) off();
       flyTargets(null, null);
@@ -510,10 +524,13 @@ export function createLightsUi(o: {
       fire?.dispose();
       pencil?.dispose();
       sparHand?.dispose();
+      firelight?.dispose();
+      firelight = null;
       guide?.dispose();
       lightsTray.close();
       root?.classList.remove('lc-lights', 'lc-lights-map');
-      for (const n of [count.el, gold.el, asks.el, lightsTray.side, lightsTray.tag]) n.remove();
+      for (const n of [count.el, gold.el, lightsTray.side, lightsTray.tag]) n.remove();
+      almanac.dispose();
     },
   };
   return api;

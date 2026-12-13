@@ -112,3 +112,8 @@
 @media (pointer: coarse), (max-width: 640px) {
   .lc-tutor-note.lc-card { font-size: 13.5px; padding: 6px 12px; }
 }
+/* (Home 05: the second Block's other square lies on the first roof: paler, to read over tiles.) */
+.lc-tutor-ghost polygon[data-square='top'] {
+  fill: color-mix(in srgb, #fff8dc 80%, transparent);
+  stroke-width: 2;
+}

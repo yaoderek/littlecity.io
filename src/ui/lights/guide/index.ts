@@ -17,6 +17,8 @@ import type { Vec3 } from '@/core/mat4';
 import type { Game } from '@/app/game';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
+import { contentOf } from '@/empire/lights/shared/content';
+import firstShape from '@/life/lights/home/first-shape/first-shape.rules';
 import { settlersOn } from '@/life/lights/settlers.system';
 import { firePoint } from '@/life/lights/shore/fire';
 import { el } from '../../dom';
@@ -92,7 +94,10 @@ export function createGuide(o: {
   ghost.setAttribute('data-ui', 'tutor-ghost');
   ghost.setAttribute('aria-hidden', 'true');
   const square = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-  ghost.append(square);
+  // (Home 05: the second Block's other square, the first roof's top.)
+  const square2 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  square2.setAttribute('data-square', 'top');
+  ghost.append(square, square2);
   ghost.style.display = 'none';
   // (Kept while the interface is put away: at the helm its own steps are still said. ./guide.css, frame().)
   const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
@@ -134,7 +139,7 @@ export function createGuide(o: {
   ];
   const onClick = (ev: Event): void => {
     if (!(ev.target instanceof Element)) return;
-    if (ev.target.closest('[data-ui="guide-button"]')) seen.add('almanac');
+    if (ev.target.closest('[data-ui="almanac-open"]')) seen.add('almanac');
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
     if (ev.target.closest('[data-ui="spar-hand"]')) seen.add('spar');
   };
@@ -151,6 +156,14 @@ export function createGuide(o: {
     return null;
   };
 
+  /** The first shapes found (Home 05; none where the rules are not loaded: a fake's). */
+  const shapes = (e: Empire): number => {
+    try {
+      return contentOf(e, firstShape)?.found().length ?? 0;
+    } catch {
+      return 0;
+    }
+  };
   const facts = (): Facts => {
     const e = empire();
     const specials = e.specials();
@@ -177,6 +190,9 @@ export function createGuide(o: {
       night: e.night,
       spars: e.spars,
       placed: placed(),
+      shapes: shapes(e),
+      found: shapes(e) + (e.knows('shape') || seen.has('discovered') ? 1 : 0),
+      almanac: e.knows('almanac') || seen.has('almanac'),
       inHand: o.tray()?.inHand ?? null,
       fire: { level: e.fire.level, price: e.fire.price },
       stall: stall || stalls.length ? { price: stall?.price ?? 0, held: stall?.held ?? 0, built: stalls.length, earning } : null,
@@ -248,6 +264,23 @@ export function createGuide(o: {
       }
     return best ? { ...best, y: level(best.x, best.z) * CELL_H } : null;
   };
+  /** The top of the player's house nearest the fire with nothing on it, where a Block may be set (Home 05). */
+  let onTop: (P2 & { y: number }) | null = null;
+  const findTop = (): (P2 & { y: number }) | null => {
+    const fire = o.source.fire;
+    if (!fire) return null;
+    let best: (P2 & { y: number }) | null = null, bestD = Infinity;
+    for (const [k, b] of o.game.world.blocks) {
+      if ((b as { kind?: string }).kind !== 'house') continue;
+      const x = keyX(k), y = keyY(k), z = keyZ(k);
+      const d = Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z);
+      if (d >= 14 || d >= bestD || o.game.world.blocks.has(key(x, y + 1, z))) continue;
+      if (!o.game.can({ type: 'placeBlock', cell: key(x, y + 1, z), kind: 'house', color: 'auto', from: null }).ok) continue;
+      bestD = d;
+      best = { x, z, y: (y + 1) * CELL_H };
+    }
+    return best;
+  };
   const skiffPoint = (): Vec3 | null => {
     const s = settlersOn(o.stage)?.skiffs[0];
     return s ? [s.x, SEA_Y + 1.6, s.z] : null;
@@ -272,6 +305,10 @@ export function createGuide(o: {
       case 'beside':
         beside ??= findBeside();
         return beside ? [beside.x + 0.5, beside.y, beside.z + 0.5] : null;
+      case 'second':
+        beside ??= findBeside();
+        onTop ??= findTop();
+        return beside ? [beside.x + 0.5, beside.y, beside.z + 0.5] : onTop ? [onTop.x + 0.5, onTop.y, onTop.z + 0.5] : null;
       case 'fire': {
         const p = firePoint(o.stage);
         return p ? [p.x, p.y + 0.9, p.z] : null;
@@ -356,7 +393,7 @@ export function createGuide(o: {
       return;
     }
     const r0 = host.getBoundingClientRect();
-    let ringOn = false, arrowOn = false, ghostOn = false;
+    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false;
     for (const target of targets) {
       if ('ui' in target) {
         const n = visible(target.ui);
@@ -377,7 +414,13 @@ export function createGuide(o: {
       if (!p) continue;
       const [x, y] = o.worldToScreen(p);
       if (!(x > 20 && y > 60 && x < r0.width - 20 && y < r0.height - 20)) continue;
-      const sq = target.world === 'spot' ? spot : target.world === 'beside' ? beside : null;
+      const sq = target.world === 'spot' ? spot : target.world === 'beside' ? beside : target.world === 'second' ? (beside ?? onTop) : null;
+      const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
+      // (Both squares for the second Block: beside the house, and its top.)
+      if (target.world === 'second' && beside && onTop) {
+        square2.setAttribute('points', corners(onTop));
+        topOn = true;
+      }
       if (sq) {
         const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
         square.setAttribute('points', c.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' '));
@@ -398,6 +441,7 @@ export function createGuide(o: {
     if (!ringOn) hide(ring);
     if (!arrowOn) hide(arrow);
     ghost.style.display = ghostOn ? '' : 'none';
+    square2.style.display = topOn ? '' : 'none';
   };
 
   const write = (s: Step, f: Facts): void => {
@@ -426,6 +470,7 @@ export function createGuide(o: {
           if (key2 !== besideKey) {
             besideKey = key2;
             beside = null;
+            onTop = null;
           }
           // Put away with the interface (a job, the flag's moment) nothing is read; at the helm, only its own steps.
           const hud = host.classList.contains('lc-hud-hidden');

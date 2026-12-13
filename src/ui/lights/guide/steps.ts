@@ -14,6 +14,7 @@ import { t } from '@/i18n';
 import hands from '../hands.lines';
 import kitLines from '@/life/lights/sea/kit.lines';
 import firstRoof from './first-roof.lines';
+import firstSteps from './first-steps.lines';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
@@ -33,6 +34,11 @@ export interface Facts {
   spars: number;
   /** Blocks the player has put down so far. */
   placed: number;
+  /** Discoveries the town has made so far (kept with the save), and how many of them are the first shapes (a second Block set beside or on top). */
+  found: number;
+  shapes: number;
+  /** The Empire's almanac has been opened once (kept with the save). */
+  almanac: boolean;
   /** The piece in hand, or null (just looking). */
   inHand: string | null;
   fire: { level: number; price: number | null };
@@ -72,8 +78,8 @@ export type Target =
   | { ui: string }
   /** A button that floats over the town (a spar's hand, a job's hand, the boat's wheel): the arrow over it. */
   | { over: string }
-  /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses. */
-  | { world: 'spot' | 'beside' | 'fire' | 'skiff' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' };
+  /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' };
 
 export interface Step {
   id: string;
@@ -100,7 +106,8 @@ const item = (id: string): Target => ({ ui: `.lc-item[data-item="${id}"]` });
 /** A House block to add: in hand, a marked square beside the houses; else its button on the tray. */
 // (Home 04: any piece the guide asks for has its square, the Flag too; none found, the hand shows nothing.)
 const setDown = (piece: string) => (f: Facts): readonly Target[] => (f.inHand === piece ? [{ world: 'beside' }] : [item(piece)]);
-const BLOCKS = { ui: '[data-ui="blocks-open"]' };
+/** The Empire's almanac, its button (src/ui/lights/almanac.ts). */
+const ALMANAC: Target = { ui: '[data-ui="almanac-open"]' };
 const GOAL: Target = { ui: '[data-ui="goal-line"]' };
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
 const morning = (f: Facts): boolean => f.chapter >= 2;
@@ -135,9 +142,17 @@ export const STEPS: readonly Step[] = [
     goal: true,
     when: (f) => firstNight(f) && f.spars > 0 && f.sparHand,
     done: (f) => f.seen.has('spar') || f.chapter > 1,
-    text: () => t('Night. Tap a spar on the sand to feed the fire.'),
+    text: () => firstSteps.line('first-steps.night'),
     // (Never the fire itself: a tap on it in the night throws one of the player's blocks on.)
     point: () => [{ over: '[data-ui="spar-hand"]' }],
+  },
+  {
+    // Home 05: after the third spar a lantern shows far out on the water (src/life/lights/shore/lantern.system.ts).
+    id: 'lantern',
+    chapter: 1,
+    kind: 'read',
+    when: (f) => firstNight(f) && f.spars <= 2,
+    text: () => firstSteps.line('first-steps.lantern'),
   },
   {
     id: 'night-low',
@@ -147,64 +162,29 @@ export const STEPS: readonly Step[] = [
     text: () => t('Each spar brings something out of the dark. Nothing is lost if it burns low.'),
   },
   {
-    // The first house is the first Discovery: said as it happens, in whatever chapter.
-    id: 'discovery',
-    chapter: 1,
-    kind: 'read',
-    when: (f) => f.seen.has('discovered'),
-    text: () => t('A new kind of building is a Discovery. It pays Blocks and gold.'),
-    point: () => [{ world: 'discovery' }],
-  },
-  {
+    // Home 05: the second Block, either way it is set, is the first Discovery. Both squares are marked.
     id: 'second',
     chapter: 1,
     kind: 'do',
-    when: (f) => f.chapter <= 2 && f.goalDone >= 1 && f.placed < 2 && f.blocks > 0,
-    done: (f) => f.placed >= 2,
-    text: () => t('Each piece costs one Block. Add another beside it: room for more people.'),
-    point: setDown('house'),
-    look: BLOCKS,
+    when: (f) => f.chapter <= 2 && f.goalDone >= 1 && f.shapes < 1 && f.blocks > 0,
+    done: (f) => f.shapes >= 1,
+    text: (f) => firstSteps.line(f.inHand === 'house' ? 'first-steps.second' : 'first-steps.pick'),
+    point: (f) => (f.inHand === 'house' ? [{ world: 'second' }] : [item('house')]),
   },
   {
-    id: 'blocks',
-    chapter: 1,
-    kind: 'read',
-    when: (f) => f.chapter <= 2 && f.placed >= 2,
-    text: () => t('Blocks are all you build with. More come from discoveries, trees, the tide and trade.'),
-    look: BLOCKS,
-  },
-  {
-    // The quiet of the first evening: what the pencil on the ground is, and where the town's ideas are kept.
-    id: 'pencil',
+    // The almanac's button comes with the first Discovery; the note points at it once. Never in the first
+    // night (the fire's note comes first): it waits for morning.
+    id: 'almanac',
     chapter: 1,
     kind: 'do',
-    when: (f) => f.pencil && f.goalDone >= 1 && !firstNight(f) && f.taught.has('blocks'),
-    done: (f) => f.seen.has('asks') && f.taught.has('blocks'),
-    text: () => t('An idea is pencilled on the ground. Tap the goal to see how to build it.'),
-    // (Only the goal is pointed at: an arrow over the pencil too was followed instead of the words.)
-    point: () => [GOAL, { ui: '[data-ui="asks-open"]' }],
+    when: (f) => f.found >= 1 && !firstNight(f),
+    done: (f) => f.almanac,
+    text: () => firstSteps.line('first-steps.almanac'),
+    point: () => [ALMANAC],
   },
 
   // ── 2. Staying ──
   chapterMark(2, () => t('Chapter 2: Staying. People must eat.')),
-  {
-    id: 'asks',
-    chapter: 2,
-    kind: 'do',
-    when: morning,
-    done: (f) => f.seen.has('asks'),
-    text: () => t('Tap here any time: your people say what they want next.'),
-    point: () => [GOAL, { ui: '[data-ui="asks-open"]' }],
-  },
-  {
-    id: 'almanac',
-    chapter: 2,
-    kind: 'do',
-    when: (f) => morning(f) && f.taught.has('discovery'),
-    done: (f) => f.seen.has('almanac'),
-    text: () => t('Every building you can discover is in the almanac. Tap it.'),
-    point: () => [{ ui: '[data-ui="guide-button"]' }],
-  },
   {
     id: 'sail',
     chapter: 2,
@@ -462,7 +442,7 @@ export const STEPS: readonly Step[] = [
     goal: true,
     when: (f) => f.chapter === 5 && f.yards === 0,
     text: () => t('The town needs a shipyard. The almanac shows how to make one.'),
-    point: () => [{ ui: '[data-ui="guide-button"]' }],
+    point: () => [ALMANAC],
   },
   {
     id: 'grow',
@@ -566,6 +546,9 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     night: 0,
     spars: 5,
     placed: 0,
+    found: 0,
+    shapes: 0,
+    almanac: false,
     inHand: 'house',
     fire: { level: 0, price: 60 },
     stall: null,

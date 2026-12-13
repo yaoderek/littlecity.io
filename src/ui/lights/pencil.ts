@@ -9,6 +9,8 @@ import { pencilOn } from '@/life/lights/shore/pencil';
 import { key, type CellKey } from '@/core/grid';
 import { el } from '../dom';
 import { pictureUrl } from '../guide';
+import { darkOn } from '@/life/lights/shore/firepool.system';
+import { discoveryName } from './names';
 
 export interface PencilPicture {
   readonly el: HTMLElement;
@@ -22,7 +24,9 @@ export interface PencilPicture {
  */
 export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number], told?: (p: { entry: string; at: CellKey } | null) => void): PencilPicture {
   const img = el('img', { attrs: { alt: '', width: '44', height: '33', decoding: 'async', draggable: 'false' } }) as HTMLImageElement;
-  const pic = el('div', { class: 'lc-pencil-pic', attrs: { 'data-ui': 'pencil', hidden: '', 'aria-hidden': 'true' } }, [img]);
+  // (Home 05: the chip says what the plot is for, and is dim at night: the fire is the brightest thing.)
+  const name = el('span', { class: 'lc-pencil-name' });
+  const pic = el('div', { class: 'lc-pencil-pic', attrs: { 'data-ui': 'pencil', hidden: '', 'aria-hidden': 'true' } }, [img, name]);
   let entry = '';
   /** The outline last told to the rules ('' none). */
   let toldKey = '';
@@ -46,6 +50,7 @@ export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) =
       if (p.entry !== entry) {
         entry = p.entry;
         img.src = pictureUrl(entry);
+        name.textContent = discoveryName(entry);
         pic.dataset.entry = entry;
       }
       const [x, y] = worldToScreen([(p.x0 + p.x1 + 1) / 2, p.y + 0.35, (p.z0 + p.z1 + 1) / 2]);
@@ -59,7 +64,9 @@ export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) =
         return;
       }
       pic.hidden = false;
-      pic.style.opacity = String(Math.round(p.strength * 100) / 100);
+      const dark = darkOn(stage);
+      pic.style.opacity = String(Math.round(p.strength * (1 - 0.35 * dark) * 100) / 100);
+      pic.style.filter = dark > 0.02 ? `brightness(${(1 - 0.6 * dark).toFixed(2)}) saturate(${(1 - 0.4 * dark).toFixed(2)})` : '';
       pic.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
       pic.style.transformOrigin = '50% 100%';
     },

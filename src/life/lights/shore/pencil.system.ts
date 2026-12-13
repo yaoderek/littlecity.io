@@ -20,9 +20,14 @@ interface State {
   empire: TownEmpire | null;
   off: () => void;
   now: (Pencil & { age: number; h: InstanceHandle }) | null;
+  /** The next plot, marked once the Discovery just made has been shown (its line and name have the ground to themselves). */
+  later: { at: number; entry: string; wait: number } | null;
 }
 
 const M = new Array<number>(16).fill(0);
+
+/** Seconds from a Discovery to the next plot's pencil: the Discovery's own line and name are shown first (../discovery.system.ts). */
+export const AFTER_DISCOVERY = 4.8;
 
 function drop(st: State): void {
   st.now?.h.release();
@@ -30,12 +35,16 @@ function drop(st: State): void {
 }
 
 function mark(st: State, at: number, discovered: string): void {
+  const next = (st.empire as PencilEmpire | null)?.suggestions?.().find((s) => s.entry !== discovered)?.entry;
+  if (next) markEntry(st, at, next);
+}
+
+/** Pencil `next`'s outline where it fits beside the cell `at` (true: drawn). */
+function markEntry(st: State, at: number, next: string): boolean {
   const e = st.empire as PencilEmpire | null, shape = st.shape;
-  if (!e || !shape) return;
-  const next = e.suggestions?.().find((s) => s.entry !== discovered)?.entry;
-  if (!next) return;
+  if (!e || !shape) return false;
   const foot = footprintOf(next);
-  if (!foot) return;
+  if (!foot) return false;
   const taken = new Set<number>();
   for (const c of shape.kinds.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
   for (const c of shape.world.floors.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
@@ -43,20 +52,41 @@ function mark(st: State, at: number, discovered: string): void {
   const height = (x: number, z: number): number => (inColumnBounds(x, z) ? (shape.facts.terrain.height[columnIndex(x, z)] ?? 0) : -99);
   const free = (x: number, z: number): boolean => inColumnBounds(x, z) && !taken.has(x * 4096 + z) && isLand(shape, x + 0.5, z + 0.5) && (!clear || clear(x, z));
   const r = placeBeside(keyX(at), keyZ(at), foot.w, foot.d, free, height);
-  if (!r) return;
+  if (!r) return false;
   drop(st);
   const y = height(r.x0, r.z0) * CELL_H;
   const h = st.stage.spawnMesh(pencilMesh(r.x1 - r.x0 + 1, r.z1 - r.z0 + 1), place(r.x0, y, r.z0, 0, 1, 1, 1, M));
   h.setParams(0);
   st.now = { entry: next, ...r, y, age: 0, h };
   e.pencil?.({ entry: next, ...r, y, until: PENCIL_FOR });
+  return true;
+}
+
+const states = new WeakMap<LifeStage, State>();
+
+/**
+ * Pencil an entry's plot on the ground where it fits, beside the player's newest house (Home 05: a tap on a
+ * drawing in the Empire's almanac). It takes the place of the outline that was there. True: drawn.
+ */
+export function pencilEntry(stage: LifeStage, entry: string): boolean {
+  const st = states.get(stage);
+  const shape = st?.shape;
+  if (!st || !shape) return false;
+  let at: number | null = null, newest = -1;
+  for (const [c, b] of shape.world.blocks) {
+    if (b.kind !== 'house' || b.seq <= newest) continue;
+    newest = b.seq;
+    at = c;
+  }
+  return at !== null && markEntry(st, at, entry);
 }
 
 export default defineSystem<State>({
   id: 'lights.shore.pencil',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, empire: null, off: () => {}, now: null };
+    const st: State = { stage: ctx.stage, shape: null, empire: null, off: () => {}, now: null, later: null };
+    states.set(ctx.stage, st);
     setPencilSource(ctx.stage, () => (st.now ? { entry: st.now.entry, x0: st.now.x0, z0: st.now.z0, x1: st.now.x1, z1: st.now.z1, y: st.now.y, strength: pencilStrength(st.now.age) } : null));
     return st;
   },
@@ -69,13 +99,19 @@ export default defineSystem<State>({
       st.off();
       st.off = () => {};
       drop(st);
+      st.later = null;
       st.empire = e;
       if (e)
         st.off = e.on('discovered', (d) => {
           // That building made: its outline goes (fading); then the next is marked beside it.
           if (st.now && st.now.entry === d.entry) st.now.age = Math.max(st.now.age, PENCIL_FOR - 10);
-          if (!st.now || st.now.age >= PENCIL_FOR - 10) mark(st, d.at, d.entry);
+          if (!st.now || st.now.age >= PENCIL_FOR - 10) st.later = { at: d.at, entry: d.entry, wait: AFTER_DISCOVERY };
         });
+    }
+    if (st.later && (st.later.wait -= dt) <= 0) {
+      const l = st.later;
+      st.later = null;
+      if (!st.now || st.now.age >= PENCIL_FOR - 10) mark(st, l.at, l.entry);
     }
     const p = st.now;
     if (!p) return;
@@ -91,5 +127,6 @@ export default defineSystem<State>({
     st.off();
     drop(st);
     setPencilSource(st.stage, null);
+    states.delete(st.stage);
   },
 });

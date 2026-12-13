@@ -1,0 +1,119 @@
+/* The Empire's almanac and the names it gives (Home 05). Owner: Home (src/ui/lights/almanac.ts, names.ts). */
+
+/* A discovery's name on the ground: pencil, the paper showing behind the letters so it reads on grass or sand. */
+.lc-ground-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 4px;
+  white-space: pre;
+  pointer-events: none;
+  font-size: 17px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: #4a4440;
+  text-shadow: 0 0 2px var(--lc-card), 0 0 5px var(--lc-card), 0 0 9px var(--lc-card);
+  transform-origin: 50% 0;
+}
+.lc-ground-name span {
+  transition: opacity 0.12s linear;
+}
+
+/* Free build's almanac button is put away in an Empire: the Empire's own stands in its place. */
+.lc-lights [data-ui='guide-button'] { display: none !important; }
+
+/* The ground the spread lies on: the whole screen, clear, so a tap round the spread closes it. */
+.lc-almanac {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+.lc-almanac[hidden] { display: none; }
+.lc-almanac-spread.lc-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(60vw, 720px);
+  max-height: 70vh;
+  padding: 0;
+  overflow: hidden;
+  rotate: -0.4deg;
+}
+/* The fold down the middle. */
+.lc-almanac-spread::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  bottom: 10px;
+  border-left: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent);
+}
+.lc-almanac-page {
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  min-width: 0;
+}
+.lc-almanac-page h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  font-style: italic;
+  color: color-mix(in srgb, var(--lc-ink) 70%, transparent);
+}
+.lc-almanac-try, .lc-almanac-small {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--lc-ink);
+  cursor: pointer;
+  border-radius: 10px;
+}
+.lc-almanac-try {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+}
+.lc-almanac-try:hover, .lc-almanac-small:hover { background: color-mix(in srgb, var(--lc-ink) 7%, transparent); }
+.lc-almanac-try:focus-visible, .lc-almanac-small:focus-visible { outline: 2px dashed var(--lc-ink); }
+.lc-almanac-big { display: grid; place-items: center; height: 84px; }
+.lc-almanac-draw { max-width: 100%; max-height: 100%; overflow: visible; }
+.lc-almanac-big .lc-almanac-draw { width: 100px; height: 80px; }
+.lc-almanac-draw polygon { stroke: #5b5550; stroke-width: 1.1; stroke-linejoin: round; }
+.lc-almanac-n { font-size: 9px; font-weight: 800; fill: #5b5550; }
+.lc-almanac-words { display: grid; gap: 4px; min-width: 0; }
+.lc-almanac-words b { font-size: 14px; font-weight: 800; }
+.lc-almanac-gives { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 78%, transparent); }
+.lc-almanac-gives svg { width: 20px; height: 20px; display: block; }
+.lc-almanac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.lc-almanac-small { display: grid; justify-items: center; gap: 2px; padding: 5px 2px; font-size: 11px; font-weight: 700; text-align: center; }
+.lc-almanac-pic { display: grid; place-items: center; width: 56px; height: 42px; object-fit: contain; }
+.lc-almanac-pic .lc-almanac-draw { width: 44px; height: 38px; }
+/* Offered and not yet found: grey pencil. */
+.lc-almanac-grey .lc-almanac-pic { filter: grayscale(1) contrast(0.55) brightness(1.15); opacity: 0.6; }
+.lc-almanac-grey { color: color-mix(in srgb, var(--lc-ink) 52%, transparent); font-style: italic; }
+@media (max-width: 640px) {
+  .lc-almanac-spread.lc-card { width: 60vw; grid-template-columns: 1fr; }
+  .lc-almanac-spread::after { display: none; }
+}
+
+/* The pencilled plot's chip carries the building's name (src/ui/lights/pencil.ts). */
+.lc-pencil-pic .lc-pencil-name {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 800;
+  font-style: italic;
+  white-space: nowrap;
+  text-align: center;
+  color: #4a4440;
+}

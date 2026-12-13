@@ -1,50 +1,57 @@
-import { describe, expect, test } from 'vitest';
-import { FAR_LIGHT, farLightAt, farLightStrength, mistPoint, nearestBeacon, sparSpots, tidePoint } from './night';
+// Home 05's first night: the Empire's own night in the grade, the pool of firelight's reach and strength, and
+// the lantern after the third spar.
+import { afterEach, describe, expect, test } from 'vitest';
+import type { TimeSignal } from '@/life/api';
+import { empireNightOn, gradeAt, useEmpireNight } from '@/render/grade';
+import { POOL_R, POOL_STEP, poolReach, poolStrength, sparsBurnt } from './firepool.system';
+import { LANTERN_OUT, lanternPlace, lanternWanted } from './lantern.system';
 
-// Land west of x = 20 (the sea to the east).
-const land = (x: number) => x < 20;
+afterEach(() => useEmpireNight(false));
 
-describe('the first night at the landing (proposal 5)', () => {
-  test('five spars lie on dry sand round the wreck, apart, none on the fire', () => {
-    const spots = sparSpots({ x: 17, z: 10, yaw: 0 }, { x: 12, z: 10 }, (x) => land(x));
-    expect(spots).toHaveLength(5);
-    for (const p of spots) {
-      expect(land(p.x)).toBe(true);
-      expect(Math.hypot(p.x - 12, p.z - 10)).toBeGreaterThan(1.4);
-    }
-    for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.z - spots[j]!.z)).toBeGreaterThanOrEqual(0.8);
+const NIGHT: TimeSignal = { phase: 0.8, part: 'night', isDay: false, isDusk: false, isNight: true, isDawn: false, light: 0, seconds: 0 };
+const night = (spars: number, glow = 1) => ({ chapter: 1, night: 0.4, spars, glow }) as unknown as Parameters<typeof poolReach>[0];
+
+describe('the Empire’s night', () => {
+  test('Free build’s night is as it was until an Empire turns its own on, and again after', () => {
+    expect(empireNightOn()).toBe(false);
+    const free = JSON.stringify(gradeAt(NIGHT));
+    useEmpireNight(true);
+    const empire = JSON.stringify(gradeAt(NIGHT));
+    expect(empire).not.toBe(free);
+    useEmpireNight(false);
+    expect(JSON.stringify(gradeAt(NIGHT))).toBe(free);
   });
+});
 
-  test('the tide line: dry land with the sea just past it, near the edge of the light, on the side asked', () => {
-    const p = tidePoint({ x: 12, z: 10 }, 10, Math.PI / 2, (x) => land(x))!;
-    expect(land(p.at.x)).toBe(true);
-    expect(p.at.x).toBeGreaterThan(18);
-    expect(land(p.sea.x)).toBe(false);
-    // No shore within the light: none.
-    expect(tidePoint({ x: 0, z: 10 }, 10, 0, () => true)).toBeNull();
+describe('the pool of firelight', () => {
+  test('eight columns wide for a fire just lit, wider by each spar, drawn in over embers', () => {
+    expect(sparsBurnt(night(5))).toBe(0);
+    expect(poolReach(night(5)) * 2).toBe(POOL_R * 2);
+    expect(POOL_R * 2).toBe(8);
+    expect(poolReach(night(4))).toBeCloseTo(POOL_R + POOL_STEP);
+    expect(poolReach(night(2))).toBeGreaterThan(poolReach(night(3)));
+    expect(poolReach(night(4, 0.2))).toBeLessThan(poolReach(night(4, 1)));
   });
-
-  test('a survivor comes in from out in the mist, over land all the way', () => {
-    const p = mistPoint({ x: 10, z: 10 }, 8, Math.PI / 2, (x) => land(x) && x > -10)!;
-    expect(Math.hypot(p.x - 10, p.z - 10)).toBeCloseTo(10.5);
-    expect(land(p.x)).toBe(true);
+  test('nothing by day, full in the dark', () => {
+    expect(poolStrength(night(5), 0)).toBe(0);
+    expect(poolStrength(night(5), 1)).toBeCloseTo(1);
+    expect(poolStrength(night(5, 0.2), 1)).toBeLessThan(1);
   });
+});
 
-  test('the far light answers toward the beacon, past the edge of the light, and goes out after five seconds', () => {
-    const beacon = nearestBeacon([{ kind: 'wreck', x: 0, z: 0 }, { kind: 'beacon', x: 60, z: 10 }, { kind: 'beacon', x: 100, z: 10 }], { x: 10, z: 10 })!;
-    expect(beacon).toEqual({ x: 60, z: 10 });
-    const at = farLightAt({ x: 10, z: 10 }, beacon, 10);
-    expect(at.z).toBeCloseTo(10);
-    expect(at.x).toBeCloseTo(26);
-    expect(farLightStrength(0)).toBe(0);
-    expect(farLightStrength(FAR_LIGHT / 2)).toBe(1);
-    expect(farLightStrength(FAR_LIGHT)).toBe(0);
-    // It comes and goes smoothly (no step bigger than a frame's worth).
-    let was = 0;
-    for (let t = 0; t <= FAR_LIGHT; t += 1 / 60) {
-      const k = farLightStrength(t);
-      expect(Math.abs(k - was)).toBeLessThan(0.05);
-      was = k;
-    }
+describe('the lantern', () => {
+  test('shows once three spars are burnt in the first night, never before or after it', () => {
+    expect(lanternWanted(night(3))).toBe(false);
+    expect(lanternWanted(night(2))).toBe(true);
+    expect(lanternWanted(night(0))).toBe(true);
+    expect(lanternWanted({ chapter: 2, night: 0.4, spars: 0 } as unknown as Parameters<typeof lanternWanted>[0])).toBe(false);
+  });
+  test('rides on open water out through the cove; no open water, no lantern', () => {
+    const fire = { x: 50, z: 50 }, cove = { x: 50, z: 56 };
+    // Land up to z = 58, sea beyond.
+    const at = lanternPlace(fire, cove, (_x, z) => z < 58)!;
+    expect(at.z).toBeGreaterThan(60);
+    expect(Math.hypot(at.x - fire.x, at.z - fire.z)).toBeCloseTo(LANTERN_OUT);
+    expect(lanternPlace(fire, cove, () => true)).toBeNull();
   });
 });
