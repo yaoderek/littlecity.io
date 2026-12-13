@@ -256,6 +256,10 @@ function railOf(foe: { x: number; z: number; r?: number }, to: { x: number; z: n
  */
 function drawRings(st: State, d: Duel, her: { x: number; z: number } | null): void {
   const rings = d.rings().slice(0, RING.rings);
+  // The page handle (05c): `window.__lc.duelRings`, each foe's ring now: its radius (3 wide to 0.5 tight), seconds to
+  // its shot, and whether it is closing; for scripts, never read by the game.
+  const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
+  if (lc) lc.duelRings = rings.map((r) => ({ foe: r.foe, r: r.r, in: r.in, closing: r.closing }));
   const half = (RIG.bow - RIG.stern) / 2;
   for (let i = 0; i < Math.max(rings.length, st.rings.length); i++) {
     const r = rings[i];

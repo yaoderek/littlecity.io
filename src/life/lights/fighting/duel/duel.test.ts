@@ -167,9 +167,9 @@ describe('one ship against one ship', () => {
     expect(s.g.state('mark-1')).toBe('fire');
   });
 
-  test('grapnels within 2.6 columns: she gets clear by opening the distance, or by a hit (it falls off for 10 s); else she is boarded', () => {
+  test('grapnels thrown beam to beam with 1.2 columns of water or less between the hulls: she gets clear by opening the distance, or by a hit (it falls off for 10 s); else she is boarded', () => {
     const quiet: FoeArms = { reach: 10, lay: 60, wait: 600, reload: 5 };
-    const near = { x: HOME.x + 2.4, z: HOME.z, heading: 0 };
+    const near = { x: HOME.x + 2.1, z: HOME.z, heading: 0 };
     // Opening the distance.
     const a = sea(mark({ at: near, armed: quiet, boards: true }));
     a.run(0.1);
@@ -211,7 +211,7 @@ describe('one ship against one ship', () => {
   test('crippled: no gun, a third of her pace, her kit, gold and blocks kept; the foe turns away and fires no more', () => {
     const s = sea(mark({ at: { x: HOME.x + 7, z: HOME.z, heading: 0 }, moves: 'hunt', speed: 2, home: { x: HOME.x, z: HOME.z, r: 40 } }));
     const before = { kit: { ...s.e.kit }, ...s.snap() };
-    const fight = s.tally(25);
+    const fight = s.tally(40);
     expect(s.d.hull().crippled).toBe(true);
     expect(s.e.kit).toEqual(before.kit);
     expect(s.snap().gold).toBe(before.gold);
@@ -231,7 +231,7 @@ describe('one ship against one ship', () => {
 
   test('mended tied up at her own pier (the helm left, never a column off it): 2 blocks crippled (a galleon 6), free short of it; never at the helm', () => {
     const s = sea(mark({ at: BEAM }), { blocks: 30 });
-    s.run(20);
+    s.run(25);
     expect(s.d.hull().crippled).toBe(true);
     expect(s.g.state('mark-1')).toBe('none');
     const w = { empire: s.e, voyage: { boat: { ...s.her, speed: 0, throttle: 0 } } } as unknown as ActWorld;
@@ -364,7 +364,7 @@ describe('one ship against one ship', () => {
 
   test('crippled, she cannot take a prize', () => {
     const s = sea(mark({ at: BEAM }));
-    s.run(20);
+    s.run(25);
     expect(s.d.hull().crippled).toBe(true);
     for (let i = 0; i < 4; i++) strikeFoe(s.ctx(), 'mark-1');
     s.her.x = BEAM.x - 2;
@@ -374,12 +374,12 @@ describe('one ship against one ship', () => {
     expect(s.d.take('mark-1')).toBeNull();
   });
 
-  test('a boarder closes alongside after it fires; saves load mid-fight: her hits, its hits, the grapnels', () => {
+  test('a boarder closes alongside once its ball has hit her; saves load mid-fight: her hits, its hits, the grapnels', () => {
     const s = sea(mark({ at: BEAM, moves: 'hunt', boards: true, speed: 2.08 }), { gold: 500 });
     s.run(4);
     expect(s.d.hull().hits).toBe(1);
     let thrown = 0;
-    s.run(6, true, (t) => {
+    s.run(12, true, (t) => {
       if (!thrown && s.d.grapnels) thrown = t;
     });
     expect(thrown).toBeGreaterThan(0);
@@ -404,6 +404,19 @@ describe('one ship against one ship', () => {
       expect(() => createEmpire(1, { ...base, content: { duel: bag } }, 0, [duel, gun]).tick(0, 0)).not.toThrow();
     }
   });
+  test('a stern chase bears: her running dead away at full sail, a hunter that has chased 4 s with no bearing bears away and fires within 15 s of reaching its range', () => {
+    const s = sea(mark({ at: { x: HOME.x, z: HOME.z + 14, heading: 0 }, moves: 'hunt', speed: 1.2 * 2.6, home: { x: HOME.x, z: HOME.z - 40, r: 90 } }));
+    let inReach = 0, fired = 0;
+    s.run(60, true, (t) => {
+      s.her.z -= 2.6 * 0.1; // her bow north, full sail
+      if (!inReach && Math.hypot(s.foe.x - s.her.x, s.foe.z - s.her.z) <= SLOOP.reach) inReach = t;
+      if (!fired && s.d.balls.length) fired = t;
+    });
+    expect(inReach).toBeGreaterThan(0);
+    expect(fired).toBeGreaterThan(inReach);
+    expect(fired - inReach).toBeLessThan(15);
+  });
+
   test('who a foe sees (06a): a ship of hers claimed afloat with nobody at a helm is fought by the same rule; unclaimed in harbour, nothing', () => {
     const s = sea(mark({ at: BEAM }));
     // Nobody at the helm, nothing claimed: it does nothing.

@@ -51,6 +51,8 @@ export interface FoeClaim {
   heading?: number | null;
   /** Its length as it is drawn, on the water (columns): a ring laid round its hull is sized by it. Left out: nobody is told one. */
   long?: number;
+  /** Its beam as it is drawn (columns): with `long`, the hull's rectangle a ship alongside keeps clear of. Left out: nobody is told one. */
+  beam?: number;
   /** An armed foe's gun: it fires at her (the duel's rules). Left out: it never fires. */
   armed?: FoeArms | null;
   /** It throws grapnels when within boarding distance of her (an armed foe only). */
@@ -81,13 +83,14 @@ export interface FoeHome {
   r: number;
 }
 
-type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long'>;
+type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam'>;
 
 /** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in; an armed foe's arms, moves, home and speed too. */
 export interface Foe extends Required<Plain> {
   owner: string;
   heading: number | null;
   long?: number;
+  beam?: number;
   armed?: FoeArms;
   boards?: boolean;
   moves?: FoeMoves;
@@ -228,6 +231,7 @@ export function foesOf(ctx: Ctx): Foe[] {
         afloat: f.afloat !== false,
         heading: typeof f.heading === 'number' && Number.isFinite(f.heading) ? f.heading : null,
         ...(typeof f.long === 'number' && Number.isFinite(f.long) && f.long > 0 ? { long: f.long } : {}),
+        ...(typeof f.beam === 'number' && Number.isFinite(f.beam) && f.beam > 0 ? { beam: f.beam } : {}),
         ...armsOf(f),
       });
       // An armed foe's gun laid at a ship in a veil never draws tight: its lay is endless while the nearest it sees is veiled.

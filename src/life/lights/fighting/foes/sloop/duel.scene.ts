@@ -41,7 +41,7 @@ export const duelMake = (hits: number): Make =>
 export default defineScene({
   id: 'duel',
   name: 'One ship against one ship',
-  sees: 'The first boat out on open water with her gun fitted, the wreckers\' sloop 14 columns off her bow. Take the helm: it comes on, its ring drawn round her; turn hard to spoil it, lay your side to it and fire. Four hits beat either ship; beaten, the sloop strikes and "Take her" alongside makes it yours.',
+  sees: 'The first boat out on open water with her gun fitted, the wreckers\' sloop 14 columns off her bow. Take the helm: it comes on, its ring drawn round her; turn hard to spoil it, lay your side to it and fire. Four hits cripple her, six beat the sloop; beaten, it strikes and "Take her" alongside makes it yours.',
   from: 'voyage',
   make: duelMake(0),
 });
