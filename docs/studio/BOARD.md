@@ -6,7 +6,7 @@ finished phases move to `LOG.md`.
 ## Now
 
 - **Phase 0, Ground: done.** Agent files in `docs/studio/agents/`; the director stays at 200K. See `LOG.md`.
-- **Phase 1, the cores.** Four agents running, two with a browser (the limit).
+- **Phase 1, the cores.** Three agents running, two with a browser (the limit).
   - **Sea.** 02 lamp rules, 03 the sea seen (`4ceb0d5b`, part done: see its Result) and the shipyard
     half of 06 (`040a92d9`) merged. **04 fit-out, acts, landfall running** (`wt-studio-sea4`, Fable,
     browser, port 5312). Written: 03b a second pass by eye (after 04), 06b berths used, 06c the ship's
@@ -19,10 +19,9 @@ finished phases move to `LOG.md`.
   - **Platform.** **05 every price re-set against the new gold running** (`wt-studio-prices`, Opus, no
     browser). Until it merges seven pacing and trader tests fail on the trunk, and prices are dear.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain (`9dcb5dc4`) and 03 the price and the
-    slot (`2b22dc6d`) merged: claims, oil and blocks carried out, the gift once. **06a the first three's
-    rules running** (`wt-studio-lh6a`, Opus, no browser). Queue: 04 (after Sea 04) → 05 → 06 (drawing).
-    Until 05 nothing on screen loads or carries, so play stops after number 1. 4 to 10 wait on Fighting
-    and Neighbours.
+    slot (`2b22dc6d`) merged: claims, oil and blocks carried out, the gift once. 06a the first three's
+    rules merged: scenes `firstlight`, `dry-lamp`, `fallen-tower` open. Queue: 04 (after Sea 04) → 05 → 06.
+    Until 05 nothing on screen loads or carries (play stops after number 1). 4 to 10 wait on other areas.
 - Nothing waiting to merge. Derek's local preview (port 5198) is at the trunk's head; the dev site
   https://yaoderek.github.io/littlecity-dev/ is at `edb8902d`; links sent: `ready=dark`, `heavy`,
   `beacon`, `shipyard`.
@@ -32,7 +31,8 @@ finished phases move to `LOG.md`.
 1. Home 02b returns: look at its pictures, merge, checks, publish, start Home 04 (Fable, browser).
 2. Platform 05 returns: read its table, merge, run the simulator; set lighthouses 2 to 10 and the
    orders' printed prices to match; start Home 03b. Neighbours' survey (Fable) when a browser is free.
-3. Lighthouses 06a returns: merge, open its three scenes myself. 04 the chain seen waits for Sea 04.
+3. Lighthouses 04 the chain seen waits for Sea 04. Seed 7 puts number 3 about 25 columns from the
+   survivor town Haverstock: 06 checks its Flag founds a town there; if not, a fix to the placing.
 4. Sea 04 returns: look, merge, publish, send links; start Lighthouses 04, then Sea 03b and Fighting's
    survey (written, Fable, browser) as browsers free. Fighting's order 02 will be the ship's gun.
 5. A Platform order to write: the chapter card and the guide's helm lessons wait until she is left
