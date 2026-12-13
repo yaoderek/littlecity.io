@@ -70,3 +70,75 @@ turns a card. Read 05b's Result and Director's notes and its pictures in
 - **The blocks said, not counted** (the `fallen-tower` card): the ring reads "10 of 20 blocks carried up"
   (nine languages), the pile is three or four big pale blocks, one a quarter, and the stage is not a heap
   of grey slabs from the helm at 20 columns.
+
+## Result (the dry-lamp card)
+
+Branch `studio/lighthouses/06-dry-lamp`, worktree `wt-studio-drylamp`. Pictures are in `.context/lighthouses-06/`
+of that worktree (not committed), all from the built game at 1440 × 900 on port 5323, each opened and looked
+at; the script that took them is beside them (`shoot.mjs`). A, B, C and D are all done.
+
+### What was built
+
+- **The watch smoke is a thin wisp** (`plain.show.ts`, a comment in `parts/lights/finds.ts`). Nine puffs in place
+  of twelve, a third as wide (0.3 of a column at the fire, 0.75 at the top; it was 0.9 and 2.3), each drawn 2.6
+  times taller than wide so they lie well over one another, laid thinner, rising 2.5 (it was 5.2) and leaning
+  less. The same ball and the same word to the shader: nothing in `src/render/shaders`. The wisp is now two small
+  functions, `spawnWisp` and `driftWisp`, so a lighthouse with its own drawing wears the same one.
+- **The Dry Lamp's own drawing** (`dry-lamp/dry-lamp.show.ts`, new). It speaks for number 2 with `tower: true`:
+  a bare tapering shaft with a door and a stone collar, no gallery and no cage, and on it a tall glass lamp of
+  four bands parted by thin dark hoops under a brass cap. A band is pale glass when empty and amber when a cask
+  has been carried up, from the bottom. Lit, all four burn (the finds' fire is inside the glass; their beam and
+  pool of light are theirs). While the oil is carried up its foot is the plain one's: stage, legs, casks, the
+  watch fire and its wisp, the lantern behind the tower.
+- **The rower in sight.** At the Dry Lamp the stage keeps one lantern, at the corner by the tower; the two on the
+  seaward corners are gone, so nothing stands between him and the eye where he sets the cask down. Nothing of
+  his walk was changed (`carry.ts`, `setDownAt` and the sea's `boat.system.ts` are as they were).
+
+### What was seen, picture by picture
+
+- **A** `wisp-above.png` (zoom 5 over the Dry Lamp): a faint warm thread about a cask wide rises from the stage's
+  end and is gone well under the lamp; the tower stands plain beside it. `wisp-helm-day.png` (helm, 20 columns):
+  a thin pale wisp beside the tower, its top a little over half the tower's height. `wisp-helm-night.png`: the
+  same, one smooth pale thread, no rings. `wisp-plain.png` (the Fallen Tower, a plain foot, from above): the same
+  wisp behind its stage. **Wrong:** by day from the helm it is faint, easy to miss against the amber mist; from
+  above at the Fallen Tower it stands higher up the picture than the tower's top because its fire is behind the
+  tower, though it ends below the lamp's height.
+- **The helm's frame cost lying off the Dry Lamp** (the gaps between the page's own frames, `frames` in
+  `shoot.mjs`). Before: 270 frames in 5 s, middle 16.7 ms, mean 18.6, 95th 33.4; at 20 columns 162 in 3 s, mean
+  18.5, 95th 33.3. After: 299 frames in 5 s, middle 16.7, mean 16.7, 95th 16.7; at 20 columns 179 in 3 s, mean
+  16.8, 95th 16.8. The page is held to 60 a second and Derek was playing on the same card, so read this as
+  "no worse": the doubled frames before may be the machine, not the smoke.
+- **B** `dry-lamp-half.png` (`ready=dry-lamp` as it opens): the bare tower, the lamp with its two lower bands
+  amber and its two upper bands pale, two casks on the stage, the pill "Carry up 2 casks". `lamp-crops.png` is
+  the lamp enlarged from this and from the helm at 20 columns: four bands, two amber, plain in both.
+  **Wrong:** by night (`wisp-helm-night.png`) the oil does not glow, so the half is only a paler top on a dark
+  lamp. From above the watch fire's light is a globe like a lantern's at the stage's end (as in 05b).
+- **C** `dry-lamp-lit.png`: after "Carry up 2 casks" and "Relight The Dry Lamp · 600 gold" were clicked: the
+  lamp whole and burning amber, the beam out, the sea bright, the pill "From the lamp room: a Lighthouse piece",
+  and the Lighthouse in her tray reading "×1" where it read 300. `dry-lamp-lit-near.png` close by.
+  **Wrong:** the gift's pill sits on the lamp's cap. The lit Dry Lamp flies no pennant (a plain lit one does).
+- **D** `rower.png` (the usual side, zoom 7): he stands on the seaward ground left of the stage with the cask on
+  his shoulder, nothing before him. `rower-3.png`: four casks on the stage. **Wrong:** he is small there and the
+  ledge hides his legs.
+
+### Not done
+
+- The Dry Lamp dead (all four bands pale) and lit were not seen from the helm at 20 columns; contested was, by
+  day and by night. No prepared scene opens on number 2 found and dead.
+- The rower is mended at the Dry Lamp only. A plain foot keeps its two seaward corner lanterns.
+- `npm run perf:edit` not run. `dry-lamp.lines.ts` still says in a comment that nothing shows the gift.
+- `ready=price` (05's scene) now shows the Dry Lamp's own drawing, since it is number 2.
+
+### Asks
+
+- Director: should the oil in the lamp glow a little by night, so "half full" reads from the helm then?
+- Director or the price's owner: the gift's pill stands on the lamp's cap (`price.show.ts` places it).
+- Sea or the plain foot's owner: at a plain lighthouse the rower may still stand behind a seaward corner lantern.
+
+### Checks
+
+- Targeted tests, 8 files, 46 passed, 0 failed: `price` 12, `life/life` 8, `life/runtime` 8, `dry-lamp` 6,
+  `chain.scene` 5, `slot` 4, `gift` 2, `price.scene` 1.
+- `tsc --noEmit`: clean. `eslint` on the changed files: clean.
+- Free build line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+- No page errors in any scripted look. The preview server on 5323 is stopped.
