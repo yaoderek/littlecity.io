@@ -167,3 +167,20 @@ and 773 "They have a roof now…" · 846 "Gold buys Blocks. Buy one." · **848 t
   One of them should change.
 - **Director:** the first day (278 s of nothing) is the hole to design for; and should the Flag wait for more
   than the first Block? Today the first Block and chapter 3 are four seconds apart.
+
+## Director's notes (after the merge)
+- Merged as it stands (`2c6a02fb`). Seen by me on the preview at that commit: `ready=first-sale` (the
+  coin with its crown beside the Stall, the count "1" ringed, "The first sale. Your gold is counted
+  here."), `ready=first-block` (the Blocks tile ringed with its tag, 14 gold now that 06a3 is in, "Gold
+  buys Blocks. Buy one."), `ready=settlers` (night, the skiff at the strand before the fire).
+- The change in `src/app/lights-ready.ts` reaches every prepared scene: the gate is run on it.
+- **The play-through is the find of this order.** The first day is 278 seconds with nothing said: that
+  is ordered now as 06a4, before 06b. The two stretches after the first sale were played at the old
+  price (55 gold); with 06a3 the first Block is about 52 s after the sale, and 06a4 plays it again.
+- Rulings on the Asks. A Discovery pays Blocks only until the first sale: yes (06a5, a rules fix). The
+  Orchard's recipe stays and the plot marks six: the plot must be laid only where its six trees do make
+  an Orchard (06a4, seed 12). The Flag is 06b's: it is offered when it can be planted, not at the first
+  Block, and does not sit on the bar from the first sale.
+- Seen and not asked: at the first sale a pale puff beside the Stall reads as a boulder (06a4). "A boat!
+  People come to settle when there are empty homes." is said at 17 s on day one, before any boat (06a4).
+- Left: the later boats' landing place; `first-sale` opens 5.7 s before the sale, which is enough.
