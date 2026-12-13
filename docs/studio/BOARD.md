@@ -5,16 +5,16 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, both with a browser (the limit).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
     04b (the storm is the game's own world: 12 s, a tap skips after 1 s) merged. All seen by me
     on the preview. 06 is split: 06a → 06b → 06c → (07 ∥ 08). 06a, 06a2 (the coin, the count, the first
     Block bought by a click; `ready=first-sale`, `ready=first-block`, seen on the preview) and 06a3 (the
-    first Block 14 gold) merged. 06a2's timed play found **the first day is 278 s of nothing**. Running:
-    **06a4 the first day** (`wt-studio-day`, Fable, browser, 5317: dusk and dawn called by her play) and
-    **06a5** (`wt-studio-until`, Opus, rules: a Discovery pays Blocks only until the first sale). Then 06b.
+    first Block 14 gold) merged; 06a5 merged (a Discovery and the spar's barrel pay Blocks only until the first
+    sale). 06a2's timed play found **the first day is 278 s of nothing**. Running: **06a4 the first day**
+    (`wt-studio-day`, Fable, browser, 5317: dusk and dawn called by her play). Then 06b.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
     (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
     preview in `ready=gun`), 03b (the dark water wine and plum, white whitecaps, glitter), 03e (the mist
@@ -25,9 +25,9 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged. **05 the price seen running** (`wt-studio-price`, Fable, 5318). Then 06.
-- Trunk `f4559967` and on: nothing waiting to merge; the gate green at `2c6a02fb` (281 files, 1,835
+- Trunk `192b4f1b` and on: nothing waiting to merge; the gate green at `2c6a02fb` (281 files, 1,835
   tests, none timed out beside three agents). Derek's local preview (port 5198) has `2c6a02fb`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ has `1a3abe34` (opened there: the storm, `dusk`, `gun` at the helm). Links sent: `gun`, `dark`, `heavy`,
+  https://yaoderek.github.io/littlecity-dev/ has `59b4b4d9` (opened there: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
@@ -35,7 +35,7 @@ finished phases move to `LOG.md`.
 ## Next (in order)
 
 1. Derek pinged with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
-   `second-block`, `almanac`). Home 06a4, 06a5 and Lighthouses 05 return: look, merge, the next browser order starts.
+   `second-block`, `almanac`). Home 06a4 and Lighthouses 05 return: look, merge, the next browser order starts.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b (a chain,
    a wish, the Flag; after 06a4), 05e, 06c goods at a glance, Fighting 05b (it draws the
    sloop, then Sea 10's ring and limp are looked at on it), 03b, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
@@ -68,7 +68,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 37 | 0 | 9 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05 (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 (Opus), Home 05d, Platform 08, Sea 03e (Fable) |
+| 1 Cores | 4 | 37 | 0 | 10 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05 (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up (Opus), Home 05d, Platform 08, Sea 03e (Fable) |
 
 ## Decisions (newest first)
 

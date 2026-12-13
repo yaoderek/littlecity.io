@@ -88,3 +88,10 @@ Tests run: `src/empire/lights/home/` (with the new `sale-pays.test.ts`, 6), `dis
 - `testing.ts` `knowingGold` now gives a town that knows gold and has sold (`sold: true`): every user of it meant a town where gold is paid as before, and `empire.test.ts` "keep the fire in" needs it for the barrel; `rounda.test.ts` passes unchanged.
 - `almanac.ts` `paysOf` asks `discoveryPays`; for an Empire the rules did not make (the tests' stand-ins) it asks `prizeNow` with the town's `knows('gold')` and `made`, so the sum lives only in `home/discover.ts`.
 - The barrel waits for the first sale too (`sparPays`/`feedSpar`: `goldKnown() && ideas.sold()`); test in `home/sale-pays.test.ts`.
+
+## Director's notes (after the merge)
+- Merged with its follow-up. The follow-up changed `knowingGold` in `src/empire/lights/testing.ts` to mean
+  a town that has sold: right, every user of it meant that.
+- Ruled and applied: the first spar's barrel waits for the first sale too.
+- Not seen on screen by anyone: there is nothing new to see until a Discovery is made between the Stall
+  and its first sale. 06a4's timed plays are where a wrong count would show; its builder is told.
