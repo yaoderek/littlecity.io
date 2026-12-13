@@ -3,8 +3,8 @@
 
 import { describe, expect, test } from 'vitest';
 import { rand } from '@/core/rand';
-import { CANNON_REACH, defend, type Defences } from './defence';
-import { endLine, outcomeOf, planRaid, type RaidBuilding, type RaidPlanInput } from './raid-plan';
+import { CANNON_REACH, defend, markFor, type Defences } from './defence';
+import { endLine, outcomeOf, planRaid, type RaidBuilding, type RaidPlan, type RaidPlanInput, type RaidWho } from './raid-plan';
 import { raidSize } from './raids';
 import { DEFENCE, SQUAD } from './tuning';
 import { SPECIAL } from '../shared/tuning';
@@ -56,21 +56,72 @@ function burntOver(size: (typeof SIZES)[number], d: (seed: number) => Defences):
 const SMALL: RaidPlanInput = { seed: 5, id: 3, first: false, raiders: 4, ships: 1, beach: { x: 0, z: 0 }, buildings: [{ id: 'h', kind: 'house', x: 0, z: -5, squares: 4 }, { id: 'm', kind: 'mill', x: 3, z: -6, squares: 6 }], treasury: null };
 const FROM = { x: -60, z: 0 };
 
-describe('a Cannon by itself', () => {
-  test('sized by test: over 300 seeds of every raid size together, one Cannon in reach of the beach loses 40% to 60% of what no defence loses', () => {
-    let bare = 0, kept = 0;
-    for (const size of SIZES) {
-      const r = burntOver(size, (seed) => ({ cannons: [landAt(seed, 'cannon', 2, 12)] }));
-      bare += r.bare;
-      kept += r.kept;
-      // Every size: it saves something and never all (small raids lose least, three-ship raids most).
-      expect(r.kept / r.bare).toBeGreaterThan(0.1);
-      expect(r.kept / r.bare).toBeLessThan(0.7);
+/** `n` Cannons in reach of the beach, 2 to 12 columns up it (the first where the one-Cannon tests put it). */
+const cannonsFor = (seed: number, n: number) => Array.from({ length: n }, (_, i) => landAt(seed, i === 0 ? 'cannon' : `cannon${i}`, 2, 12));
+
+/** Her hand on Cannon 0 from the bell, a tight shot every reload at what it would fire at by itself. */
+function withHand(plan: RaidPlan, cannons: Defences['cannons'], seed: number) {
+  const shots: { at: number; who: RaidWho; ring: number }[] = [];
+  const hand = () => ({ cannons, hand: { cannon: 0, from: 0, shots } });
+  let d = defend(plan, hand(), seed);
+  for (let t = 0; t < plan.end; ) {
+    const who = markFor(d.plan, { cannons }, 0, t);
+    if (!who) {
+      t = Math.round((t + DEFENCE.step) * 10) / 10;
+      continue;
     }
-    expect(kept / bare).toBeGreaterThanOrEqual(0.4);
-    expect(kept / bare).toBeLessThanOrEqual(0.6);
+    shots.push({ at: t, who, ring: DEFENCE.tight });
+    d = defend(plan, hand(), seed);
+    t = Math.round((t + DEFENCE.reload) * 10) / 10;
+  }
+  return d;
+}
+
+describe('sized by test (300 seeds a raid size): a Cannon for each longship', () => {
+  // Every raid size, 300 seeds: what is lost with no defence, with a Cannon per longship, with one Cannon, and
+  // with her hand on that one; and how often a raid that would burn something is saved outright.
+  const rows = SIZES.map((size) => {
+    let bare = 0, per = 0, one = 0, hand = 0, saved = 0, burns = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const plan = planRaid(inputFor(seed, size));
+      const b = outcomeOf(plan).burnt.length;
+      bare += b;
+      if (b > 0) burns++;
+      const p = defend(plan, { cannons: cannonsFor(seed, size.ships) }, seed).outcome.burnt.length;
+      per += p;
+      if (b > 0 && p === 0) saved++;
+      one += defend(plan, { cannons: cannonsFor(seed, 1) }, seed).outcome.burnt.length;
+      hand += withHand(plan, cannonsFor(seed, 1), seed).outcome.burnt.length;
+    }
+    return { size, bare, per: per / bare, one: one / bare, hand: hand / bare, oneKept: one, handKept: hand, saved: saved / burns };
   });
 
+  test('as many Cannons as longships lose about half of what no defence loses at every raid size (36% to 64%; 40% to 60% over all sizes)', () => {
+    for (const r of rows) {
+      expect(r.per).toBeGreaterThanOrEqual(0.35);
+      expect(r.per).toBeLessThanOrEqual(0.65);
+    }
+    const all = rows.reduce((s, r) => s + r.per * r.bare, 0) / rows.reduce((s, r) => s + r.bare, 0);
+    expect(all).toBeGreaterThanOrEqual(0.4);
+    expect(all).toBeLessThanOrEqual(0.6);
+  });
+
+  test('the first raid is saved outright by one Cannon no more than half the time', () => {
+    expect(rows[0]!.size.first).toBe(true);
+    expect(rows[0]!.saved).toBeGreaterThan(0);
+    expect(rows[0]!.saved).toBeLessThanOrEqual(0.5);
+  });
+
+  test('one Cannon against three longships loses over 70%', () => {
+    for (const r of rows.filter((x) => x.size.ships === 3)) expect(r.one).toBeGreaterThan(0.7);
+  });
+
+  test('her hand on one Cannon, a tight shot every reload, loses under half of what that Cannon alone loses', () => {
+    for (const r of rows) expect(r.handKept).toBeLessThan(r.oneKept / 2);
+  });
+});
+
+describe('a Cannon by itself', () => {
   test('it never burns what the raid would not: what burns with it is some of what burns without', () => {
     for (let seed = 1; seed <= 100; seed++) {
       const plan = planRaid(inputFor(seed, SIZES[8]!));
@@ -89,7 +140,18 @@ describe('a Cannon by itself', () => {
     expect(defend(plan, { cannons: [{ x: 0, z: 18.1 }], from: FROM }, 1).shots).toEqual([]);
   });
 
-  test('a longship in reach while she comes in is fired at first, a ball every DEFENCE.every seconds; three hits sink her and nobody lands', () => {
+  test('one pace: by itself a Cannon fires on the gun\'s own reload (3.6 s), the one number for both', () => {
+    expect(DEFENCE.reload).toBe(3.6);
+    expect('every' in DEFENCE).toBe(false);
+    for (let seed = 1; seed <= 50; seed++) {
+      const d = defend(planRaid(inputFor(seed, SIZES[11]!)), { cannons: [landAt(seed, 'cannon', 2, 12)] }, seed);
+      const at = d.shots.map((s) => s.at);
+      for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(DEFENCE.reload - 1e-6);
+      expect(at.some((t, i) => i > 0 && Math.abs(t - at[i - 1]! - DEFENCE.reload) < 1e-6)).toBe(at.length > 1);
+    }
+  });
+
+  test('a longship in reach while she comes in is fired at first, a ball every reload; three hits sink her and nobody lands', () => {
     // The Cannon on the shore by the beach: she is in reach 18 / 1.2 = 15 s before her keel touches.
     let sunk = 0;
     for (let seed = 1; seed <= 60; seed++) {
@@ -98,7 +160,7 @@ describe('a Cannon by itself', () => {
       const first = d.shots[0]!;
       expect(first.who).toEqual({ ship: 0 });
       expect(first.at).toBeCloseTo(plan.lands - (Math.sqrt(18 ** 2 - 0.25) / DEFENCE.shipIn), 0);
-      for (let i = 1; i < d.shots.length; i++) expect(d.shots[i]!.at - d.shots[i - 1]!.at).toBeGreaterThanOrEqual(DEFENCE.every - 1e-6);
+      for (let i = 1; i < d.shots.length; i++) expect(d.shots[i]!.at - d.shots[i - 1]!.at).toBeGreaterThanOrEqual(DEFENCE.reload - 1e-6);
       const hits = d.shots.filter((s) => s.hit && 'ship' in s.who && s.lands < plan.lands).length;
       if (d.plan.ships[0]!.sunk !== null && d.plan.ships[0]!.sunk! < plan.lands) {
         sunk++;
@@ -110,7 +172,7 @@ describe('a Cannon by itself', () => {
     expect(sunk).toBeGreaterThan(0);
   });
 
-  test('one ball in two hits (the gun\'s own ring), and a hit raider is thrown in the sea', () => {
+  test('a ball hits DEFENCE.hits of the time (the ring it fires at by itself), and a hit raider is thrown in the sea', () => {
     let shots = 0, hits = 0, sea = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const d = defend(planRaid(inputFor(seed, SIZES[11]!)), { cannons: [landAt(seed, 'cannon', 2, 12)] }, seed);
@@ -118,9 +180,51 @@ describe('a Cannon by itself', () => {
       hits += d.shots.filter((s) => s.hit).length;
       sea += d.plan.raiders.filter((r) => r.fate === 'sea').length;
     }
-    expect(hits / shots).toBeGreaterThan(0.45);
-    expect(hits / shots).toBeLessThan(0.55);
+    expect(hits / shots).toBeGreaterThan(DEFENCE.hits - 0.04);
+    expect(hits / shots).toBeLessThan(DEFENCE.hits + 0.04);
     expect(sea).toBeGreaterThan(0);
+  });
+
+  test('a ball that hits either man of a pair breaks the party: he is in the sea, the other runs for the ship (driven back)', () => {
+    let broken = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const plan = planRaid(inputFor(seed, SIZES[11]!));
+      const d = defend(plan, { cannons: [landAt(seed, 'cannon', 2, 12)] }, seed);
+      for (const s of d.shots) {
+        if (!s.hit || !('raider' in s.who)) continue;
+        const who = s.who.raider;
+        const st = d.plan.stops.find((x) => 'raider' in x.who && x.who.raider === who);
+        if (!st || st.how !== 'sea' || Math.abs(st.at - s.lands) > 1e-6) continue; // he was already out when it fell
+        const r = d.plan.raiders.find((x) => x.raider === who)!;
+        const party = d.plan.parties[r.party]!;
+        broken++;
+        // His party fires nothing after the hit, and every other man of it still about turned for the ship then.
+        if (party.catches !== null) expect(party.catches).toBeLessThanOrEqual(s.lands + 1e-6);
+        if (party.takes !== null) expect(party.takes).toBeLessThanOrEqual(s.lands + 1e-6);
+        for (const m of party.men) {
+          if (m === who) continue;
+          const o = d.plan.raiders.find((x) => x.raider === m)!;
+          if (o.lands === null || (o.turns !== null && o.turns < s.lands - 1e-6)) continue;
+          if (o.fate === 'sea' && o.turns === null) continue;
+          expect(o.turns).toBeCloseTo(Math.max(s.lands, o.lands), 5);
+        }
+      }
+    }
+    expect(broken).toBeGreaterThan(50);
+  });
+
+  test('one hit, the pair goes home: the end line counts one in the sea and one party driven back', () => {
+    // One pair for a house 4 columns up the beach; a tight shot from her hand at the first man ashore.
+    const one: RaidPlanInput = { ...SMALL, raiders: 2, buildings: [{ id: 'h', kind: 'house', x: 4, z: 0, squares: 4 }] };
+    const plan = planRaid(one);
+    const first = [...plan.raiders].sort((a, b) => a.lands! - b.lands!)[0]!;
+    const t = Math.round((first.lands! + 0.5) * 10) / 10;
+    const d = defend(plan, { cannons: [{ x: 2, z: 0 }], from: FROM, hand: { cannon: 0, from: t, shots: [{ at: t, who: { raider: first.raider }, ring: DEFENCE.tight }] } }, 1);
+    expect(d.outcome.burnt).toEqual([]);
+    expect(d.outcome.inSea).toBe(1);
+    expect(d.outcome.back).toBe(1);
+    expect(endLine(d.outcome, 0, true)[0]).toEqual({ key: 'raid.beatenOff', vars: { sunk: 0, sea: 1, back: 1 } });
+    expect(d.plan.raiders.filter((r) => r.fate === 'aboard').length).toBe(1);
   });
 
   test('a Cannon behind her own houses still fires over their roofs', () => {

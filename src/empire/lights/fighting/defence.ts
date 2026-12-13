@@ -5,11 +5,15 @@
 // and what it did, for the screen to keep to (04b draws it). Life hands in what stands:
 //
 //   cannons  each Cannon (where it stands). Reach DEFENCE.reach (18) columns, over her own roofs. By itself
-//            it fires a ball every DEFENCE.every seconds from the moment a longship is in reach, each a hit
-//            one time in two (the gun's `own` ring: FOE_HULL × √2): at a longship while she comes in (three
-//            hits sink her: nobody lands from her), then at the raiders ashore, the one nearest his building
-//            first (a hit throws him in the sea: he swims to his ship and is out of it), then at a beached
-//            longship, then at raiders going home. Its balls never hit a building of hers.
+//            it fires at the gun's own pace, a ball every DEFENCE.reload seconds, from the moment a longship is
+//            in reach, each a hit DEFENCE.hits of the time (the ring OWN_RING round its mark): at a longship
+//            while she comes in (three hits sink her: nobody lands from her), then at the raiders ashore, the
+//            one nearest his building first, then at a beached longship, then at raiders going home. Its balls
+//            never hit a building of hers.
+//            A ball (by itself or in her hand) that hits a man ashore breaks his party: he is in the sea (he
+//            swims to his ship and is out of it), and every other man of his party drops his torch and runs
+//            for the ship (driven back, counted with the parties a troop drives back). A man thrown by her
+//            hand in the town (a tap, not a ball) is not this: his partner fires the building alone.
 //   troops   each castle's troop (Free build's keep, or a yard walled with a gatehouse or turret: the base
 //            game's garrison), where its yard is; squads, each squad at home (ready, not aboard), where its
 //            barracks is. One within DEFENCE.forms (20) columns of the beach forms up at the bell and marches
@@ -35,8 +39,8 @@ import { DEFENCE, RAID } from './tuning';
 
 /** The Cannon's reach (columns), for 04b's drawing. */
 export const CANNON_REACH = DEFENCE.reach;
-/** The ring a gun nobody's hand is on fires at: one ball in two hits a hull of FOE_HULL (the gun's `own`). */
-export const OWN_RING = FOE_HULL * Math.SQRT2;
+/** The ring a gun nobody's hand is on fires at: a ball falls anywhere in it, so it hits a hull of FOE_HULL DEFENCE.hits of the time. */
+export const OWN_RING = FOE_HULL / Math.sqrt(DEFENCE.hits);
 
 export interface At {
   x: number;
@@ -213,6 +217,15 @@ function marksFor(w: Where, c: At, t: number): Mark[] {
   return out.sort((a, b) => a.rank - b.rank || a.near - b.near);
 }
 
+/**
+ * What Cannon `cannon` would fire at by itself at `t` in this plan (null: nothing in its reach): the most pressing
+ * mark. For her hand (the screen may offer it) and for the tests' hand that fires every reload.
+ */
+export function markFor(plan: RaidPlan, defences: Defences, cannon: number, t: number): RaidWho | null {
+  const c = listOf(defences?.cannons)[cannon];
+  return c && Number.isFinite(t) ? (marksFor(new Where(plan, at(defences?.from)), c, t)[0]?.who ?? null) : null;
+}
+
 /** A ball in the air. */
 interface Ball {
   shot: DefenceShot;
@@ -283,7 +296,17 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
         const n = (hits.get(ball.shot.who.ship) ?? 0) + 1;
         hits.set(ball.shot.who.ship, n);
         if (n >= DEFENCE.sinks) apply(ball.shot.who, t, 'sunk');
-      } else apply(ball.shot.who, t, 'sea');
+      } else {
+        // A hit breaks the party: he is in the sea, the rest of his party drop their torches and run.
+        const who = ball.shot.who;
+        const r = w.plan.raiders.find((x) => x.raider === who.raider);
+        apply(who, t, 'sea');
+        for (const m of w.plan.parties[r?.party ?? -1]?.men ?? []) {
+          const o = w.plan.raiders.find((x) => x.raider === m);
+          // Ashore or still to land (one landing a moment later runs straight back); not one already gone.
+          if (m !== who.raider && o && o.lands !== null && t < (o.aboard ?? o.done)) apply({ raider: m }, t, 'back');
+        }
+      }
     }
     if (t > Math.max(plan.end, w.plan.end) + DEFENCE.flight + 1e-9 && air.length === 0) break;
     // Powers: everything of theirs in the circle stopped; hers in it wrecked.
@@ -324,7 +347,7 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
       const shot: DefenceShot = { cannon: k, by: 'self', at: t, lands: onStep(t + DEFENCE.flight), who: mark.who, x: f.x, z: f.z, hit: f.d <= FOE_HULL };
       shots.push(shot);
       air.push({ shot, aim: mark.at });
-      ready[k] = onStep(t + DEFENCE.every);
+      ready[k] = onStep(t + DEFENCE.reload);
     });
   }
   return { plan: w.plan, shots, marches: marchers.map((g) => g.m), wrecked, hand: hand ? { ready: handReady } : null, outcome: outcomeOf(w.plan) };
