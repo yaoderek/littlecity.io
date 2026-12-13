@@ -466,7 +466,27 @@ void main(){
     }
   }
 #endif
+#ifdef LIGHT_MIST
+  // Sea 03e, by night. What the sea lights for itself (a whitecap, a glint, spray: white and self-lit, so the
+  // night's grade passes it by) is not a white lamp on a dark sea: down at the water it keeps only a fifth of
+  // its own white and takes the night's grade for the rest, as a white sail does, moonlit. Only while a sea is
+  // told (uSeaHeavy.y: never in Free build, nor an Empire before its sea is up), only by night (uGlow), only
+  // what is white (a fire and a lit window keep their own colour) and lies at the water.
+  float seaMark = 0.0;
+  if (uGlow > 0.01 && glow > 0.996 && uSeaHeavy.y > 0.5 && min(col.r, min(col.g, col.b)) > 0.85) {
+    vec2 ndcS = vUv * 2.0 - 1.0;
+    float dS = texture(tDepth, vUv).x;
+#ifdef PERSP
+    float yS = (uEye + (uForward + uRight * ndcS.x + uUp * ndcS.y) * linZ(dS)).y;
+#else
+    float yS = (uEye + uRight * ndcS.x + uUp * ndcS.y + uForward * (uNear + dS * uDepthRange)).y;
+#endif
+    seaMark = clamp(uGlow, 0.0, 1.0) * (1.0 - smoothstep(uFogY + 0.8, uFogY + 1.3, yS));
+  }
+  g = mix(g, col, glow * (1.0 - 0.8 * seaMark));
+#else
   g = mix(g, col, glow);
+#endif
   if (uGlow > 0.01 && uHalo > 0.0) {
     // A warm halo round anything lit: two rings of taps on the glow channel.
     float h = 0.0;
