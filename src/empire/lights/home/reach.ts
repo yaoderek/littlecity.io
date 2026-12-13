@@ -1,0 +1,197 @@
+// People start from the first town (Home 03b): which homes the town's people can get to. Owner: Home.
+//
+// New people land only at the first town's pier: the landing beside the fire, where the boats come in (before
+// a fire is lit, where trade lands: a pier, else the first producer, else the first home). A home is reached
+// when a walk leads from there to its door over the town's walking graph (`nav.part`: bridges, docks and
+// stairs count; water and cliffs do not). Its people may also come by boat: `embark` takes people with no
+// home aboard at the pier, `land` sets them down somewhere, and every home within LANDED_REACH steps on foot
+// of a place landed at counts as reached from then on.
+//
+// The town's people fill its reached homes in the order the homes were built; an unreached home stays empty
+// and the people it would hold wait at the pier with no home (still the town's people, counted as before).
+//
+// Kept in Home's bag of the save (`s.content['@home'].reach`): who is carried and the places landed at. An
+// old save (one with play behind it and no `reach`) keeps every person it had: at its first look with a
+// walking graph, each lived-in home no walk reaches has its door counted as a place landed at. Without a
+// walking graph (between an edit and its dressing) the last look's answer stands, and a home it did not see
+// counts as reached until the dressing comes.
+
+import { type CellKey, keyX, keyZ } from '@/core/grid';
+import type { Unreached } from '../../lights-api';
+import type { Ctx } from '../shared/context';
+import { nodeNear, walkOut } from './hands';
+import { HOME_BAG } from './ideas';
+import type { Home } from './staff';
+import { LANDED_REACH, LANDING_NEAR } from './tuning';
+
+
+/** What the save keeps. `keep`: an old save, whose lived-in homes are kept at the next look with a walking graph. */
+interface ReachBag {
+  landed: CellKey[];
+  carried: number;
+  keep?: boolean;
+}
+
+export interface Reach {
+  /** Whether the home is reached (a walk from the pier, or near a place landed at). */
+  reached(home: Home): boolean;
+  /** The homes lived in now: the reached ones, filled in order, by the people not aboard. */
+  lived(): Home[];
+  /** How many of each lived-in home's beds are taken, by home id. */
+  filled(): Map<number, number>;
+  unreached(): Unreached[];
+  /** People of the town with no home (not aboard). */
+  homeless(): number;
+  carrying(): number;
+  embark(n: number): number;
+  land(n: number, at: CellKey): number;
+}
+
+const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+export function reachOf(ctx: Ctx): Reach {
+  const s = ctx.s;
+  /** Home's bag, its `reach` read so that a missing or broken part never throws (and written back whole). */
+  function bag(): ReachBag {
+    let b = s.content[HOME_BAG] as Record<string, unknown> | undefined;
+    if (!b || typeof b !== 'object' || Array.isArray(b)) b = s.content[HOME_BAG] = { ...(b && typeof b === 'object' ? b : {}) } as Record<string, unknown>;
+    const r = b.reach as Partial<ReachBag> | undefined;
+    if (r && typeof r === 'object' && Array.isArray(r.landed) && typeof r.carried === 'number') {
+      if (r.carried > s.people || r.carried < 0 || !Number.isInteger(r.carried)) r.carried = Math.max(0, Math.min(s.people, Math.floor(num(r.carried, 0))));
+      return r as ReachBag;
+    }
+    const landed = r && typeof r === 'object' && Array.isArray(r.landed) ? r.landed.filter((c): c is CellKey => typeof c === 'number' && Number.isFinite(c)) : [];
+    const fresh: ReachBag = { landed, carried: Math.max(0, Math.min(s.people, Math.floor(num(r?.carried, 0)))) };
+    // No `reach` at all: a new game (nothing played) starts clean; an old save keeps its homes.
+    if (!r && s.played > 0) fresh.keep = true;
+    else if (r && (r as ReachBag).keep === true) fresh.keep = true;
+    b.reach = fresh;
+    return fresh;
+  }
+  bag();
+
+  /** The last answer: the walking graph it was found on, the landings it counted, and the home ids it reached. */
+  let last: { nav: unknown; key: string; reached: Set<number>; seen: Set<number> } | null = null;
+
+  /** Each home's door node, as the walks have it (else the node nearest its door). */
+  function doorNode(h: Home): number | null {
+    const nav = ctx.walks.nav!;
+    return ctx.walks.door.get(h.id) ?? nav.nodeAt.get(h.door) ?? nodeNear(nav, keyX(h.door), keyZ(h.door));
+  }
+
+  function find(): Set<number> | null {
+    const nav = ctx.walks.nav;
+    const b = bag();
+    if (!nav || nav.nodes.length === 0) return last?.reached ?? null;
+    const key = `${b.landed.join(',')}|${s.fire.x},${s.fire.z}|${ctx.homeList.length}|${b.keep ? 1 : 0}`;
+    if (last && last.nav === nav && last.key === key) return last.reached;
+    const homes = ctx.homeList;
+    // From the pier: its node's connected part.
+    let start: number | null = null;
+    if (s.fire.x !== null && s.fire.z !== null) start = nodeNear(nav, s.fire.x, s.fire.z, LANDING_NEAR);
+    else {
+      const c = ctx.landingAt();
+      if (c !== null) start = nav.nodeAt.get(c) ?? nodeNear(nav, keyX(c), keyZ(c), LANDING_NEAR);
+    }
+    const reached = new Set<number>();
+    const doors = new Map<number, number | null>();
+    for (const h of homes) doors.set(h.id, doorNode(h));
+    if (start === null) {
+      // No pier and no fire: no walk can be judged; every home is reached (the town before its landing).
+      for (const h of homes) reached.add(h.id);
+    } else {
+      const part = nav.part[start];
+      for (const h of homes) {
+        const d = doors.get(h.id);
+        if (d !== null && d !== undefined && nav.part[d] === part) reached.add(h.id);
+      }
+    }
+    // An old save: each lived-in home no walk reaches is a place landed at (in the order homes fill).
+    if (b.keep) {
+      let left = Math.min(s.people - b.carried, ctx.homes);
+      for (const h of homes) {
+        if (left <= 0) break;
+        left -= Math.min(left, h.cap);
+        if (!reached.has(h.id) && !b.landed.includes(h.door)) b.landed.push(h.door);
+      }
+      delete b.keep;
+    }
+    // Near a place landed at.
+    if (b.landed.length > 0) {
+      const starts: number[] = [];
+      for (const c of b.landed) {
+        const n = nav.nodeAt.get(c) ?? nodeNear(nav, keyX(c), keyZ(c), LANDING_NEAR);
+        if (n !== null) starts.push(n);
+      }
+      const near = walkOut(nav, starts, LANDED_REACH);
+      for (const h of homes) {
+        const d = doors.get(h.id);
+        if (d !== null && d !== undefined && near.has(d)) reached.add(h.id);
+      }
+    }
+    last = { nav, key: `${b.landed.join(',')}|${s.fire.x},${s.fire.z}|${ctx.homeList.length}|0`, reached, seen: new Set(homes.map((h) => h.id)) };
+    return reached;
+  }
+
+  function reached(h: Home): boolean {
+    const r = find();
+    if (!r) return true;
+    // Without a walking graph, a home the last look did not see counts as reached until the dressing comes.
+    if (!ctx.walks.nav && last && !last.seen.has(h.id)) return true;
+    return r.has(h.id);
+  }
+
+  function filled(): Map<number, number> {
+    const out = new Map<number, number>();
+    let left = Math.max(0, Math.min(s.people - bag().carried, ctx.homes));
+    for (const h of ctx.homeList) {
+      if (left <= 0) break;
+      if (!reached(h)) continue;
+      const k = Math.min(left, h.cap);
+      out.set(h.id, k);
+      left -= k;
+    }
+    return out;
+  }
+
+  function lived(): Home[] {
+    const f = filled();
+    return ctx.homeList.filter((h) => f.has(h.id));
+  }
+
+  function homeless(): number {
+    let housed = 0;
+    for (const k of filled().values()) housed += k;
+    return Math.max(0, Math.min(s.people, ctx.homes) - bag().carried - housed);
+  }
+
+  function unreached(): Unreached[] {
+    return ctx.homeList.filter((h) => !reached(h)).map((h) => ({ home: h.id, at: h.door, why: 'no-walk' as const }));
+  }
+
+  function embark(n: number): number {
+    const k = Math.max(0, Math.min(Math.floor(num(n, 0)), homeless()));
+    if (k <= 0) return 0;
+    bag().carried += k;
+    ctx.restaff();
+    ctx.emit('changed', null);
+    return k;
+  }
+
+  function land(n: number, at: CellKey): number {
+    const b = bag();
+    const k = Math.max(0, Math.min(Math.floor(num(n, 0)), b.carried));
+    if (k <= 0 || typeof at !== 'number' || !Number.isFinite(at)) return 0;
+    // Ashore only where there is ground to stand on (judged once a walking graph is known).
+    const nav = ctx.walks.nav;
+    if (nav && nav.nodes.length > 0 && nav.nodeAt.get(at) === undefined && nodeNear(nav, keyX(at), keyZ(at), LANDING_NEAR) === null) return 0;
+    b.carried -= k;
+    // A place beside one already landed at adds nothing (so the list stays short).
+    if (!b.landed.some((c) => Math.abs(keyX(c) - keyX(at)) + Math.abs(keyZ(c) - keyZ(at)) <= LANDING_NEAR)) b.landed.push(at);
+    ctx.restaff();
+    ctx.emit('changed', null);
+    return k;
+  }
+
+  return { reached, lived, filled, unreached, homeless, carrying: () => bag().carried, embark, land };
+}

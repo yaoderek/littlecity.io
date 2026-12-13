@@ -18,12 +18,13 @@ import { offered, type OfferFacts } from './offer';
 import { staff } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
+import { type Reach, reachOf } from './reach';
 import { FIRST_DUSK, STOCK, WISHES } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03 }>();
+const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach }>();
 
 /** Home 03's session state: what reaches each home, the homes lived in, the wishes shown, loads a minute left unsold. */
 interface Home03 {
@@ -83,6 +84,8 @@ export function installHome(ctx: Ctx): void {
   }
   /** Home 03: what reaches each home, the homes lived in, the wishes shown, the loads waiting unsold at each seller. */
   const goods = home03();
+  /** Home 03b: the homes the town's people can get to, and the people carried by boat. */
+  const reach = reachOf(ctx);
   /** The columns of trees, fountains, gardens and plazas: read once a look. */
   const greenOf = new WeakMap<object, Set<string>>();
   function greenCols(): Set<string> {
@@ -135,13 +138,8 @@ export function installHome(ctx: Ctx): void {
       m.set(g, (m.get(g) ?? 0) + l.carried * (1 - sells / a));
     }
     goods.homes = eaten({ homes: ctx.homeList, found: ctx.found, staffed, stocked, walks: ctx.walks, green: greenCols() });
-    goods.lived = new Set();
-    let left = awake();
-    for (const h of ctx.homeList) {
-      if (left <= 0) break;
-      goods.lived.add(h.id);
-      left -= Math.min(left, h.cap);
-    }
+    // Only the reached homes are lived in (Home 03b).
+    goods.lived = new Set(reach.filled().keys());
     // Apples eaten at home teach the orchard; a wish whose good now reaches its home is answered (once).
     if (goods.homes.some((h) => h.goods.has('apples'))) ideas.mark('orchard');
     const byId = new Map(goods.homes.map((h) => [h.id, h]));
@@ -173,12 +171,8 @@ export function installHome(ctx: Ctx): void {
     // the order they were built, so the boats land at the town with empty homes).
     const n = Math.max(1, ctx.homeTownsAt.length);
     const peopleIn = new Array<number>(n).fill(0);
-    let left = awake();
-    for (const h of ctx.homeList) {
-      const k = Math.min(left, h.cap);
-      peopleIn[ctx.houseTown.get(h.id) ?? 0]! += k;
-      left -= k;
-    }
+    // The reached homes fill in the order they were built; an unreached one stays empty (Home 03b).
+    for (const [id, k] of reach.filled()) peopleIn[ctx.houseTown.get(id) ?? 0]! += k;
     const doorOf = new Map<string, CellKey>();
     for (let t = 0; t < n; t++) {
       const fs = ctx.found.filter((p) => (ctx.producerTown.get(p.key) ?? 0) === t);
@@ -674,6 +668,7 @@ export function installHome(ctx: Ctx): void {
   }
   const lending = lendingOf(ctx, {
     goldKnown,
+    filled: () => reach.filled(),
     sparPays,
     feedSparAt: (i) => feedSpar(i),
     sparTaken,
@@ -685,7 +680,7 @@ export function installHome(ctx: Ctx): void {
       if (kind === 'orchard') ideas.mark('orchard');
     },
   });
-  homeOf.set(ctx, { ideas, lending, firstStall, goods });
+  homeOf.set(ctx, { ideas, lending, firstStall, goods, reach });
   Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar: () => feedSpar(), discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
 }
 
@@ -744,6 +739,11 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return home.goods.homes.some((h) => !h.green) ? 'green' : null;
     },
     wishes: () => home.goods.wishes,
+    // People start from the first town (Home 03b).
+    embark: (n) => home.reach.embark(n),
+    land: (n, at) => home.reach.land(n, at),
+    carrying: () => home.reach.carrying(),
+    unreached: () => home.reach.unreached(),
     stock(good) {
       let n = 0;
       for (const [k, r] of Object.entries(stockOf(ctx))) if (ctx.byKey.has(k)) n += Math.max(0, Math.floor(r[good] ?? 0) - STOCK.keep);
