@@ -49,8 +49,16 @@ Seen in the built game, pictures in `.context/sea-04/`:
 - From Home's survey: after the Flag the town still says "The boat needs 20 Blocks to mend", and the
   mend pill in `ready=works` is cut off by the top of the screen. Both are yours with the 150 gold mend.
 
+- From 03 (merged `4ceb0d5b`; read its Result's Traps): an "A wreck" pill stands at the top centre while
+  at the helm (it goes with the pills); in `ready=beacon` the keys line shows during the relight because
+  that save has never pressed W (the scene marks `state.seaKeys`); delete the unreachable first-person
+  bow's eyes (`eyes()`, `BOW_EYE` in `src/empire/jobs/helm.ts`: third person everywhere). The beam's
+  swing on a relight is 03's (`horizon.ts`): your colour wave starts as it leaves the lamp. The lifted view
+  at landfall takes off `.lc-at-helm` so the guide's note may show again. In `testing/seen.mjs` the
+  `step` step is broken: use real key holds. Not yours: the slide, the glitter and whitecaps (03b).
+
 ## Yours to touch
-`src/life/lights/sea/**` (new `acts/`), `src/life/lights/finds/**`, `src/ui/lights/finds.ts` and its css,
+`src/life/lights/sea/**` (new `acts/`), `src/empire/jobs/helm.ts` (the bow's eyes only), `src/life/lights/finds/**`, `src/ui/lights/finds.ts` and its css,
 `src/parts/lights/finds.ts` (crates, kit, pennant, landing), `src/life/lights/landfall.system.ts` where the
 relight plays, Sea's scenes in `src/app/ready/ships.ts` with one marked line each in `lights-ready.ts` (or
 platform 04's way), the language files and the glossary for the new lines.
