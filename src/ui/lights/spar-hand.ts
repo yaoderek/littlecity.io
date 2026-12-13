@@ -33,15 +33,17 @@ export const HAND_SVG =
 
 /**
  * The timber mark (Home 10): the bubble with a small log in it, lying a little uphill: the sawn end to the
- * front (paper, one ring of the grain), the bark behind it shaded in the bubble's own ink with two strokes.
+ * front (paper, one ring of the grain), the bark behind it shaded in the bubble's own ink with two strokes and
+ * the stub of a lopped branch on top.
  */
 export const TIMBER_SVG =
   BUBBLE +
-  `<g data-mark="log" transform="rotate(-12 12 10.4)" fill="none" stroke="currentColor" stroke-width="1.4">` +
-  `<path d="M8 6.6h8.3a2.7 3.8 0 0 1 0 7.6H8" fill="currentColor" fill-opacity="0.22"/>` +
-  `<ellipse class="lc-job-hand-paper" cx="8" cy="10.4" rx="2.7" ry="3.8"/>` +
-  `<ellipse cx="8" cy="10.4" rx="1" ry="1.5" stroke-width="1"/>` +
-  `<path d="M12.2 8.8h2.6M13.4 12h3" stroke-width="1.1"/></g></svg>`;
+  `<g data-mark="log" transform="rotate(-14 12 10.4)" fill="none" stroke="currentColor" stroke-width="1.4">` +
+  `<path d="M7.6 6h9a3 4.4 0 0 1 0 8.8h-9" fill="currentColor" fill-opacity="0.3"/>` +
+  `<path d="M13.4 6l1.3-2.3" stroke-width="1.6"/>` +
+  `<ellipse class="lc-job-hand-paper" cx="7.6" cy="10.4" rx="3" ry="4.4"/>` +
+  `<ellipse cx="7.6" cy="10.4" rx="1.1" ry="1.8" stroke-width="1"/>` +
+  `<path d="M12.4 8.9h3M13.6 12.2h3.4" stroke-width="1.1"/></g></svg>`;
 
 /** Trees offered at once, at most. */
 export const TREE_HANDS = 3;
