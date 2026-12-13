@@ -59,7 +59,7 @@ export interface Scene {
 
 /** Every scene, in the order the list shows them. A new owner adds a scene here (and its maker below). */
 export const SCENES: readonly Scene[] = [
-  { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, the hand on one: keep the fire in.' },
+  { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, a hand on each: keep the fire in.' },
   { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, a shut shop with Hands wanted, a settlers’ sail coming, a tree and a fish from teaching.' },
   { id: 'flag', name: 'The flag goes up', sees: 'The same town; the home flag is planted on the plaza and the town gathers to raise it.' },
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
