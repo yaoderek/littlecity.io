@@ -67,6 +67,8 @@ interface Stroke {
   vx: number;
   vz: number;
   wind: boolean;
+  /** (Sea, order 03) A glint on lit water, a whitecap or the bow's spray in a heavy sea; else the wake's and the wind's. */
+  mark?: 'glint' | 'cap' | 'spray';
 }
 
 interface State {
@@ -83,6 +85,14 @@ interface State {
   helmsman: Walker | null;
   rower: Walker | null;
   hands: Walker[];
+  /** (Sea, order 03) Two of the crew bailing as she takes water. */
+  bailers: Walker[];
+  /** The heavy sea and the water she has taken, as drawn (eased), and the marks' counters. */
+  heavy: number;
+  low: number;
+  glintSeq: number;
+  capSeq: number;
+  plunged: boolean;
   /** The sail as drawn: 0 furled … 1 full. */
   set: number;
   brace: number;
@@ -112,6 +122,13 @@ const states = new WeakMap<LifeStage, State>();
 /** Where the boat is drawn now (world units, the top of her mast), or null: the bubbles over her use it. */
 export function drawnBoat(stage: LifeStage): { x: number; y: number; z: number } | null {
   return states.get(stage)?.drawn ?? null;
+}
+/** (For tests and pictures) The sea's marks alive now, and how she rides: the heavy sea and her taken water as drawn. */
+export function seaMarks(stage: LifeStage): { glints: number; caps: number; spray: number; heavy: number; low: number; bailers: number; free: number } | null {
+  const st = states.get(stage);
+  if (!st) return null;
+  const n = (m: Stroke['mark']): number => st.strokes.filter((k) => k.mark === m && k.t < k.life).length;
+  return { glints: n('glint'), caps: n('cap'), spray: n('spray'), heavy: st.heavy, low: st.low, bailers: st.low > 0.12 ? st.bailers.length : 0, free: RIG.free };
 }
 /** Where the relighting settler's lantern is (world units), or null. */
 export function torchAt(stage: LifeStage): { x: number; y: number; z: number } | null {
@@ -146,6 +163,8 @@ function release(st: State): void {
   st.helmsman?.release();
   st.rower?.release();
   for (const w of st.hands) w.release();
+  for (const w of st.bailers) w.release();
+  st.bailers = [];
   st.hull = st.sail = st.furl = st.pennant = st.lantern = st.wreck = st.dinghy = null;
   st.strokes = [];
   st.hands = [];
@@ -342,15 +361,17 @@ function stepErrand(st: State, dt: number, seconds: number): void {
 // ───────────────────────────────────────────────────── wake and streaks ──
 
 function stroke(st: State, s: Omit<Stroke, 'h' | 't'>): void {
-  const cap = capFor(24, 12, 0);
+  // (The wake's and the wind's keep their own share: the sea's marks are counted beside them.)
+  const cap = s.mark ? capFor(120, 44, 0) : capFor(24, 12, 0);
   if (cap === 0) return;
+  if (!s.mark && st.strokes.filter((k) => !k.mark && k.t < k.life).length >= cap) return;
   let slot = st.strokes.find((k) => k.t >= k.life);
   if (!slot) {
     if (st.strokes.length >= cap) return;
     slot = { h: st.stage.spawnMesh(strokeMesh(), HIDDEN), t: 0, life: 0, x: 0, z: 0, yaw: 0, len: 0, vx: 0, vz: 0, wind: false };
     st.strokes.push(slot);
   }
-  Object.assign(slot, s, { t: 0 });
+  Object.assign(slot, { mark: undefined }, s, { t: 0 });
 }
 
 function stepStrokes(st: State, dt: number): void {
@@ -366,6 +387,15 @@ function stepStrokes(st: State, dt: number): void {
     }
     // In over the first fifth, then sinking under the water as it goes (it never pops).
     const rise = Math.min(1, u * 5);
+    if (s.mark) {
+      // A glint comes and goes where it is (it swells and thins, never pops); a whitecap rolls on with the swell,
+      // lengthening as it breaks; the spray flies out from the bow and falls.
+      const bell = Math.sin(Math.PI * u);
+      if (s.mark === 'glint') s.h.setMatrix(place(s.x, SEA_Y + 0.014, s.z, s.yaw, 0.035 + 0.075 * bell, 1, s.len * (0.15 + 0.85 * bell * bell), st.m2));
+      else if (s.mark === 'cap') s.h.setMatrix(place(s.x, SEA_Y + 0.016 + 0.05 * bell, s.z, s.yaw, 0.05 + 0.08 * bell, 1, s.len * (0.4 + 0.6 * Math.min(1, u * 2.5)) * (0.3 + 0.7 * Math.min(1, (1 - u) * 3)), st.m2));
+      else s.h.setMatrix(place(s.x, SEA_Y + 0.05 + 0.55 * bell * s.len, s.z, s.yaw, 0.06 * (1 - u * 0.6), 1, s.len * (0.5 + 0.5 * bell), st.m2));
+      continue;
+    }
     const y = SEA_Y + 0.012 - (1 - rise) * 0.03 - u * u * 0.045;
     const len = s.len * (s.wind ? 1 : 0.8 + u * 0.6);
     const wide = s.wind ? 0.05 : 0.07 * (1 - u * 0.5);
@@ -390,6 +420,51 @@ function wind(st: State, x: number, z: number, w: { dirX: number; dirZ: number; 
   if (isLand(st.shape, px, pz)) return;
   const speed = 0.4 + 0.6 * Math.min(1.2, w.strength);
   stroke(st, { life: 4, x: px, z: pz, yaw: Math.atan2(dx, dz), len: 1.1 + w.strength, vx: dx * speed, vz: dz * speed, wind: true });
+}
+
+// ───────────────────────────────────────── lit water's glitter, a heavy sea ──
+
+/** The long swells' way in a heavy sea (as the mist's shader rolls them: render/mist.ts) and their pace, columns a second. */
+const SWELL = { dx: 0.844, dz: 0.537, pace: 1.07 };
+/** She pitches and rolls this much at most in a heavy sea (radians: 6 degrees). */
+const TOSS = (6 * Math.PI) / 180;
+
+/** Lit water glitters: small glints round her wherever the water is lit, thinning to nothing along its edge. */
+function glitter(st: State, v: SeaShow['voyage'], x: number, z: number, dt: number): void {
+  if (rough() || !st.shape) return;
+  // About twenty a second asked for; each a small four-pointed spark (two strokes crossed) that swells and thins.
+  for (let due = dt * 20 + rand(st.glintSeq, 'glint-due'); due >= 1; due--) {
+    const n = st.glintSeq++;
+    const a = rand(n, 'glint-a') * Math.PI * 2, r = 2 + Math.sqrt(rand(n, 'glint-r')) * 17;
+    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (isLand(st.shape, px, pz) || v.darkAt(px, pz) > 0) continue;
+    // Toward the edge fewer and fewer: how many of four points a little way off are lit too.
+    let lit = 0;
+    for (const [ox, oz] of [[5, 0], [-5, 0], [0, 5], [0, -5]] as const) if (v.darkAt(px + ox, pz + oz) <= 0) lit++;
+    if (rand(n, 'glint-edge') * 4 >= lit) continue;
+    const life = 0.9 + rand(n, 'glint-life') * 0.9, len = 0.3 + rand(n, 'glint-len') * 0.34, lean = (rand(n, 'glint-yaw') - 0.5) * 0.4;
+    // (Each stroke is drawn from its tail: the two are set back half their length so they cross at the point.)
+    for (const turn of [0, Math.PI / 2]) {
+      const yw = lean + turn, half = (turn ? len * 0.7 : len) / 2;
+      stroke(st, { mark: 'glint', life, x: px - Math.sin(yw) * half, z: pz - Math.cos(yw) * half, yaw: yw, len: turn ? len * 0.7 : len, vx: 0, vz: 0, wind: false });
+    }
+  }
+  st.glintSeq++;
+}
+
+/** A heavy sea's pencilled whitecaps on the swells round her, rolling on with them. */
+function whitecaps(st: State, x: number, z: number, heavy: number, dt: number): void {
+  if (heavy < 0.15 || rough() || !st.shape) return;
+  for (let due = dt * 16 * heavy + rand(st.capSeq, 'cap-due'); due >= 1; due--) {
+    const n = st.capSeq++;
+    const a = rand(n, 'cap-a') * Math.PI * 2, r = 2.5 + Math.sqrt(rand(n, 'cap-r')) * 15;
+    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (isLand(st.shape, px, pz)) continue;
+    // Along the crest (across the swell's way), a little askew.
+    const yaw = Math.atan2(-SWELL.dz, SWELL.dx) + (rand(n, 'cap-yaw') - 0.5) * 0.5;
+    stroke(st, { mark: 'cap', life: 1.8 + rand(n, 'cap-life') * 1.4, x: px, z: pz, yaw, len: 0.4 + rand(n, 'cap-len') * 0.7, vx: SWELL.dx * SWELL.pace, vz: SWELL.dz * SWELL.pace, wind: false });
+  }
+  st.capSeq++;
 }
 
 // ─────────────────────────────────────────────────────────────── drawing ──
@@ -427,13 +502,36 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const across = (w.dirX * sz - w.dirZ * sx) * Math.min(1.2, w.strength);
   const heel = across * 0.07 * st.set + Math.max(-0.08, Math.min(0.08, st.turnRate * way * 0.0035));
   const lift = -(way * 0.035 + Math.max(-0.02, Math.min(0.03, accel * 0.04)));
-  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4), z = b.z;
-  st.hull!.setMatrix(fly(x, y, z, yaw, swell.pitch + lift, swell.roll + heel, 1, st.m));
+  // (Sea, order 03) A heavy sea: long swells lift and drop her, she pitches and rolls (6 degrees at most, two
+  // uneven beats each, so no two are alike); as she takes water she rides lower, to a quarter of her freeboard.
+  st.heavy += ((v.helm ? v.heavy : 0) - st.heavy) * Math.min(1, dt * 0.7);
+  st.low += ((v.helm ? v.taking : 0) - st.low) * Math.min(1, dt * 0.8);
+  const hv = st.heavy;
+  const toss = (k: number): number => Math.max(-TOSS, Math.min(TOSS, k));
+  // (Heavy with water she pitches less.)
+  const hPitch = hv * (1 - 0.65 * st.low) * (Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03);
+  const hRoll = hv * (Math.sin(seconds * 0.83 + 0.7) * 0.07 + Math.sin(seconds * 1.71 + 2) * 0.026);
+  const hHeave = hv * (Math.sin(seconds * 1.13 - 1.3) * 0.1 + Math.sin(seconds * 0.61) * 0.05);
+  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75, z = b.z;
+  st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch), toss(swell.roll + heel + hRoll), 1, st.m));
+  // Spray breaks at her bow as it comes down into a swell.
+  const down = hv > 0.3 && Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03 > 0.05;
+  if (down && !st.plunged && !rough()) {
+    const n = st.capSeq++;
+    const bx = x + sx * (RIG.bow - 0.1), bz = z + sz * (RIG.bow - 0.1);
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 ? 1 : -1, out = 0.5 + rand(n, 'spray-out', i) * 0.9, on = 0.3 + rand(n, 'spray-on', i) * 0.8;
+      stroke(st, { mark: 'spray', life: 0.9 + rand(n, 'spray-life', i) * 0.6, x: bx + sz * side * 0.15, z: bz - sx * side * 0.15, yaw: yaw + Math.PI + side * (0.5 + rand(n, 'spray-yaw', i) * 0.7), len: 0.35 + rand(n, 'spray-len', i) * 0.4, vx: sz * side * out + sx * on, vz: -sx * side * out + sz * on, wind: false });
+    }
+  }
+  st.plunged = down;
   // The yard braced to the wind's side; the sail set as the helm sets it (none from the bow's eyes).
   const braceTo = across === 0 ? 0 : -Math.sign(across) * BRACE;
   st.brace += (braceTo - st.brace) * Math.min(1, dt * 1.5);
   // The sail fills with her way and furls as she stops (a look: nothing is set by the player).
-  const want = v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(0, Math.min(1, b.speed / (HELM.top * 0.6)));
+  // (Held at her lamp's end, or pinned on a shore, with the helm asking for way: the sail stays set, shortened.)
+  const asked = v.helm && v.throttle > 0.1 ? 0.5 : 0;
+  const want = v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)));
   st.set += (want - st.set) * Math.min(1, dt * 2.2);
   if (show.brailed) {
     st.sail!.setMatrix(HIDDEN);
@@ -463,6 +561,20 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     st.helmsman.at({ x: x + s * RIG.seat.z, y: y + RIG.seat.y + swell.heave * 0.2, z: z + c * RIG.seat.z }, yaw);
     st.helmsman.update(dt);
   } else if (st.helmsman) st.helmsman.hide();
+  // Two of the crew bail as she takes water: bent over the bilge either side of the mast, turn about.
+  if (st.low > 0.12 && aboard) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let i = 0; i < 2; i++) {
+      const h = (st.bailers[i] ??= new Walker(st.stage, 0xba11 + i * 97, i + 21));
+      const side = i ? 1 : -1, along = RIG.mastZ + (i ? 0.55 : -0.5);
+      const stoop = Math.sin(seconds * 2.1 + i * Math.PI) > 0;
+      h.still = stoop ? 'tend' : 'stand';
+      h.at({ x: x + s * along + c * side * 0.16, y: y + RIG.seat.y - 0.04, z: z + c * along - s * side * 0.16 }, yaw + side * (Math.PI / 2));
+      h.update(dt);
+    }
+  } else for (const h of st.bailers) h.hide();
+  glitter(st, v, x, z, dt);
+  whitecaps(st, x, z, hv, dt);
   // Wake: a V of short strokes off her bow, a trail astern; only under way.
   const moved = Math.hypot(b.x - st.lastX, b.z - st.lastZ);
   st.lastX = b.x;
@@ -493,7 +605,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, furl: null, pennant: null, lantern: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [],
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, furl: null, pennant: null, lantern: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null, torch: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };

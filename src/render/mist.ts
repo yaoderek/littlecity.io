@@ -425,7 +425,19 @@ export const SPREAD_GREAT = 2.5;
 /** Seconds the landing's fire takes to spread when it is fed (a light may say its own: `spread`). */
 export const SPREAD_FIRE = 3;
 /** A ship's clearing: how far it reaches (columns): the boat's whole sight, so the cloud parts round her as she goes. */
-export const LAMP_REACH = 16;
+export const LAMP_FULL = 16;
+/**
+ * ... as the view reads it each frame (a live binding: `setLampReach` narrows it). Sea, order 03: the player's
+ * boat carries a lamp that thins in the dark (src/empire/lights/sea/water.ts `lamp`), and its pool is her
+ * clearing. Nothing but the Empire's sea (src/life/lights/sea/start.ts) ever sets it.
+ */
+export let LAMP_REACH = LAMP_FULL;
+/** The boat's lamp now: 1 the whole clearing, 0 a hand's width of glow (null: the whole clearing, as before). */
+export function setLampReach(lamp: number | null): void {
+  LAMP_REACH = lamp === null ? LAMP_FULL : LAMP_HAND + (LAMP_FULL - LAMP_HAND) * Math.max(0, Math.min(1, lamp));
+}
+/** Columns of glow left round her when the lamp is at its end. */
+export const LAMP_HAND = 2.2;
 /** Ships whose clearings the view draws at once (the boat, cogs on their routes, a visiting trader's cog). */
 export const MAX_LAMPS = 4;
 export const SPREAD_SMALL = 0.5;
@@ -532,6 +544,41 @@ float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); 
 float mistN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mistH(i), mistH(i + vec2(1.0, 0.0)), f.x), mix(mistH(i + vec2(0.0, 1.0)), mistH(i + vec2(1.0, 1.0)), f.x), f.y); }
 // The edge's distance read between column middles (signed columns, inside negative).
+// Sea, order 03 (render/cloud.ts \`seaInto\`): while the Empire's sea is up, the cloud's nine colour numbers each
+// carry a whole number above their colour (v = 2 + n + colour / 2; a plain colour is never over 1): the four lit
+// lights nearest the view (x and z in half columns, and how far their light lies on the water) and how heavy
+// the sea is. Nothing told: plain colours, no dark, the picture as it always was.
+float seaN(float v){ return floor(v) - 2.0; }
+vec3 seaRgb(vec3 v){ return mix(v, fract(v) * 2.0, step(1.5, v)); }
+// Columns past lit water at the last point mistAt read (negative inside it; 0 when nothing is told), and the
+// boat's lamp there (0 to 1: the pool of warm light round her).
+float gSeaEdge;
+float gSeaPool;
+// What has been explored there (the field's g), for the veil's own tone over it.
+float gSeaSeen;
+float seaEdge(vec2 xz){
+  if (uCloudLit.x < 1.5) return 0.0;
+  vec4 A = vec4(seaN(uCloudLit.x), seaN(uCloudLit.z), seaN(uCloudShade.y), seaN(uCloudRim.x));
+  vec4 B = vec4(seaN(uCloudLit.y), seaN(uCloudShade.x), seaN(uCloudShade.z), seaN(uCloudRim.y));
+  float best = 99.0;
+  for (int i = 0; i < 4; i++) {
+    float rl = floor(A[i] / 512.0), rh = floor(B[i] / 512.0);
+    float reach = rl + rh * 8.0;
+    if (reach < 0.5) continue;
+    best = min(best, length(xz - vec2(A[i] - rl * 512.0, B[i] - rh * 512.0) * 0.5) - reach);
+  }
+  // (The line between lit water and the dark wanders a little, like everything of cloud.)
+  return best + (mistN(xz * 0.21 + 3.7) - 0.5) * 3.0;
+}
+float seaHeavy(){ return uCloudLit.x < 1.5 ? 0.0 : clamp(seaN(uCloudRim.z) / 63.0, 0.0, 1.0); }
+// How far into the dark a point is, 0 to 1 (full at the first lamp's end).
+float seaDark(){ return smoothstep(0.0, 42.0, gSeaEdge); }
+float seaPool(vec2 xz){
+  vec4 L = uMistLamps[0];
+  if (uCloudLit.x < 1.5 || L.w < 0.5) return 0.0;
+  float d = length(xz - L.xy);
+  return (1.0 - smoothstep(L.z * 0.15, L.z, d)) * mix(0.55, 1.0, clamp((L.z - ${LAMP_HAND.toFixed(1)}) / ${(LAMP_FULL - LAMP_HAND).toFixed(1)}, 0.0, 1.0));
+}
 float mistFar(sampler2D t, vec2 xz){ return (texture(t, clamp(xz * uMistSize.y, 0.0, 1.0)).r * 255.0 - 128.0) / ${EDGE_SCALE.toFixed(1)}; }
 // ... smoothed over a hexagon EDGE_ROUND round the point, so the edge's corners round off like cloud.
 float mistRound(sampler2D t, vec2 xz){
@@ -568,7 +615,17 @@ float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   s = max(s, lamps);
   // (Fog thickens the veil, over land and water.)
   float veil = mix(mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), ${VEIL_WATER.toFixed(2)}, water) + 0.22 * uMistSky.z;
-  float cover = mix(1.0, veil, s);
+  // Sea, order 03. Past lit water the explored sea lies under a deeper veil (the water deepens in tone), but for
+  // the pool of her lamp; in a heavy sea long swells roll through it (bands of that veil, a column a second).
+  float dk = seaDark();
+  float swell = sin(dot(xz, vec2(0.33, 0.21)) - uMistTime * 0.42 + mistN(xz * 0.11) * 2.2);
+  veil += water * (1.0 - 0.85 * gSeaPool) * (dk * 0.44 + seaHeavy() * 0.2 * smoothstep(-0.1, 0.9, swell) * smoothstep(0.0, 6.0, gSeaEdge));
+  // Inside lit water the cloud stands thin over the sea (it shows through a little); her lamp washes the water warm.
+  float thin = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * step(1.5, uCloudLit.x) * water;
+  float cover = mix(1.0 - 0.16 * thin, veil, s);
+  cover = max(cover, gSeaPool * (0.07 + 0.2 * dk) * water);
+  // (Lit water is warmer: the cloud's own warm cream laid very thinly over it.)
+  cover = max(cover, 0.11 * thin);
   // (No denser lip at the border any more, art-3 fix 15: it read as a pale ring lying on the player's grass.
   // The border is where full colour meets the veil, the cloud's rim along it.)
   return cover;
@@ -583,8 +640,22 @@ vec3 mistTone(float mott){
   float under = (1.0 - smoothstep(0.2, 1.3, d)) * smoothstep(-0.6, 0.3, d);
   float top = smoothstep(1.0, 1.9, d) * (1.0 - smoothstep(2.4, 4.0, d));
   float lift = clamp(0.62 + (mott - 0.5) * 1.2 + 0.25 * top - 0.4 * under, 0.0, 1.0);
-  vec3 c = mix(uCloudShade, uCloudLit, lift);
-  c = mix(c, uCloudRim.rgb, uCloudRim.a * top * smoothstep(0.45, 0.75, mott + 0.2));
+  vec3 cLit = seaRgb(uCloudLit), cShade = seaRgb(uCloudShade), cRim = seaRgb(uCloudRim.rgb);
+  // Sea, order 03. The dark past lit water is dusk, never grey: the cloud's tops go to dusk rose and then to
+  // umber, its undersides to plum, its rim to gold, by how far out the point is (and with the hour: at night
+  // they keep under the night's own cloud). Inside lit water the cloud is a little warmer.
+  float dk = seaDark();
+  float hour = clamp(dot(cLit, vec3(0.3333)) / 0.9, 0.3, 1.0);
+  cLit = mix(cLit, mix(vec3(0.94, 0.72, 0.66), vec3(0.78, 0.54, 0.47), smoothstep(0.45, 1.0, dk)) * hour, smoothstep(0.0, 0.5, dk));
+  cShade = mix(cShade, mix(vec3(0.72, 0.52, 0.64), vec3(0.52, 0.35, 0.5), smoothstep(0.3, 1.0, dk)) * hour, smoothstep(0.0, 0.5, dk));
+  cRim = mix(cRim, vec3(0.96, 0.76, 0.46) * mix(hour, 1.0, 0.5), dk);
+  float warm = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * step(1.5, uCloudLit.x);
+  vec3 c = mix(cShade, cLit, lift) * mix(vec3(1.0), vec3(1.03, 1.0, 0.94), warm);
+  c = mix(c, cRim, uCloudRim.a * top * smoothstep(0.45, 0.75, mott + 0.2));
+  // Over what she has explored out there the veil is deep plum, not the cloud's rose: the water deepens in tone.
+  c = mix(c, vec3(0.38, 0.27, 0.46) * hour, 0.62 * dk * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
+  // Her lamp: warm gold on the water and on the mist round her.
+  c = mix(c, vec3(1.0, 0.84, 0.56) * mix(hour, 1.0, 0.6), gSeaPool * 0.7);
   return c + gMistGlint * 0.06;
 }
 vec4 mistAt(vec2 xz){
@@ -610,6 +681,9 @@ vec4 mistAt(vec2 xz){
   vec2 outside = max(-mu, mu - 1.0);
   if (max(outside.x, outside.y) > 0.0) { m = vec4(0.0); d = 8.0; }
   gMistEdge = d + mistBillow(xz) * ${EDGE_WOBBLE.toFixed(3)};
+  gSeaEdge = seaEdge(xz);
+  gSeaPool = seaPool(xz);
+  gSeaSeen = m.g;
   // (Fog softens the border further, about its middle, so the half-way stays where it was.)
   float fogW = 0.45 * uMistSky.z;
   m.r = 1.0 - smoothstep(${EDGE_IN.toFixed(2)} - fogW, ${EDGE_OUT.toFixed(2)} + fogW, gMistEdge);

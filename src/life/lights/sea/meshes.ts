@@ -34,6 +34,9 @@ export const RIG = {
   /** Her stem-head and stern along her middle line (z), for the wake. */
   bow: 1.6,
   stern: -1.5,
+  /** Her freeboard amidships (the gunwale over the water) and her half beam there. */
+  free: 0.3,
+  beam: 0.4,
 };
 
 /** One canvas tone for the sail, and the pencil of its seams. */
@@ -70,6 +73,7 @@ export function boatMesh(): MeshData {
       RIG.seat = { z: hull.z(0.14, deckY) * S, y: (deckY + 0.02) * S };
       RIG.bow = hull.z(1, hull.sheer(1)) * S;
       RIG.stern = hull.z(0, deckY) * S;
+      RIG.free = hull.sheer(0.5) * S;
     });
     return b.build();
   });
