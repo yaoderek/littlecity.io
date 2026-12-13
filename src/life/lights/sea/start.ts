@@ -45,7 +45,7 @@ import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boa
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
 import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
-import { carryAct, carryWord } from '../lighthouses/carry';
+import { carryWord } from '../lighthouses/carry';
 import { CARRIED, pierLoads, pierSpot, type PierLoad } from '../lighthouses/price';
 import priceLines from '../lighthouses/price.lines';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
@@ -265,7 +265,7 @@ export function startSea(host: SeaHost): Sea {
   const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => projectEye(eye, [p.x, p.y, p.z], W(), H());
   // The acts (./acts, found by file name): the nearest thing in reach of her wears the one ring and the one word.
   // (Lighthouses 05: "Carry up" comes before the relight's own word for a lighthouse that still wants what she has aboard.)
-  const acts = [carryAct, ...allActs()];
+  const acts = allActs();
   const actWorld: ActWorld = {
     empire,
     voyage,
