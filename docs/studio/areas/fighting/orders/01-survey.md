@@ -91,3 +91,87 @@ fight (its own order, after fleet command). Content cards beyond the two proofs 
   order so its rules half needs no browser (as `areas/lighthouses/orders/06a-…` did): rules halves start at once.
 
 ## Result   (fill this in, then stop)
+
+**Done**, 2026-12-13, at 12073e0f (the built game, 1440 × 900, 1x, one scripted run at a time). All four
+parts. The brief's top is 60 lines, the Direction kept to the letter; orders 02a to 09b are written; the
+Log has its lines. No source file changed. No tests run (none needed). No console error in any run.
+
+**Played** (243 pictures in `.context/survey/`, the player `fight.mjs` with `plans.mjs`; each picture named
+here was looked at):
+- **Raid, hands off** (`raidA-*`, 215 s; three raiders, one longship, one Cannon, 300 gold). The warning,
+  "Haverstock warns: raiders are coming.", is small bare ink under the goal line for about 7 s (15 to 22 s).
+  A note card says "Tap the bubble over a cannon to man the gun yourself." Dusk by 69 s, night by 95 s: the
+  landing (beached 78 s) and the burning (112 to 148 s) are in the dark. The Cannon stands by the stream on
+  the far side of town from the landing and never fired. Four buildings black, people 28 → 24, the town's
+  gold 1.8 → 0.4 a second. No gold taken. The trader came back at 166 s with the longship still on the
+  beach. No end line by 215 s.
+- **Raid, at the gun** (`raidB-*`, 200 s). The bubble slid about 50 px in half a second; my first tap missed
+  it and built a block (blocks 12 → 11); the second took the gun at 22 s (`raidB-07-021s-after-tap.png`).
+  The view is low behind the breech along the barrel, opened on a pink house, and never showed the sea or
+  the longship (`raidB-09…`, `raidB-15…`, `raidB-21…`). A stray "Mend" pin floats in it. Twelve shots in 55 s,
+  no hit; the raid went exactly as with hands off.
+- **Raid to its end, with Mend** (`raidC-*`, 236 s). Warning 15 s, beached 75 s, pushed off 189 s, gone
+  219 s, end line at 221 s: "They burnt 3 buildings. Mend them: Tools, Mend.", small bare ink, top right,
+  gone in 5 s (`raidC-18-221s-text.png`). That is 206 s after the warning. Mend (Tools; a pill "2 blocks"
+  over the ruin, `raidC-13-159s-mend-hover.png`) was sold at 161 s and 164 s while the longship lay on the
+  beach and a new fire took the mill (`raidC-15-164s-mend-second.png`); both mended within about a minute.
+  At dawn the town is whole but for one ruin, people back to 28 (`raidC-20-237s-end.png`). The longship on
+  the beach at night is handsome; keep her.
+- **Barracks** (`barr-*`, 40 s): a barracks, a fenced yard, five soldiers; the one control is a small pale
+  pin with no word and no price. Not pressed.
+- **Fleet** (`fleetA-*`, 40 s): two cogs lying hull in hull at the pier, kit pills over them, a "Send the
+  fleet" pill. Not pressed.
+- **Assault** (`assaultA-*`, 100 s): opens at the Red Sails' fort (handsome: red and white sails, a
+  palisade, a dark tower). At 13 s the same warning line as a raid's; nothing on screen tells the two
+  apart. Its landing not seen.
+- **Sea fight** (`seaA-*`, 200 s). The view behind and above the flagship is right and is kept
+  (`seaA-05-020s-text.png`). "Click the water to fire the guns that bear. Lead a moving ship." with no mark
+  of reach, of where a ball will fall, or on any enemy. 44 clicks sank one longship of five. A longship
+  boarded us at 85 s with grapnel lines and no word (`seaA-18-085s-fired.png`). Beaten at 136 s, 117 s after
+  first sight: "The fleet is beaten: the survivors sail home." (`seaA-27-136s-text.png`). A raid burnt 12
+  squares at home meanwhile, unseen.
+- **Landing** (`land-*`, 120 s): 16 soldiers land, stand 45 s at the gate, storm, win at 114 s, with no
+  hand of mine, no word, and no count of either side (`land-09-034s-still.png`, `land-19-084s-still.png`).
+  The fort is a placeholder keep a few ship-lengths from the town. A raid ran at home during it.
+- **Relight** (`relit-*`, 45 s): a "Relight" bubble over the taken keep; the Red Sails' real fort stands
+  beside the placeholder (`relit-03-023s-still.png`). Not pressed.
+
+**Not seen**: "Send the fleet" and "Train a squad" pressed; an assault's landing; a power used in a raid;
+Mend under cloud; the frozen frame; gold taken in a raid. Those two faults stay in the brief as not re-checked.
+
+**Decided** (the brief's core says it in the player's terms): one ring that draws tight for every gun; the
+raid as a plan of times made by the rules before anything is drawn; built defence saves about half; a
+beaten ship of hers is crippled, never sunk; fleet command is pick, then click water, foe or shore; five
+slots under `src/life/lights/fighting/`.
+
+**Orders written** (`a`: rules, Opus, no browser; `b`: seen, Fable, browser):
+02 the ship's gun · 03 the raid · 04 the town's defence · 05 the duel · 06 fleet command · 07 raiders and
+defences · 08 ships' weapons and powers · 09 squads. **02a and 03a start now, side by side.** Then 04a
+(after 02a, 03a) and 05a (after 02a) side by side; 06a after 05a; 07a after 04a, 08a after 05a, 09a after
+06a, all side by side. Each `b` follows its `a` and the `b` before it that it draws on (04b: 02b, 03b; 05b:
+02b; 06b: 05b; 07b: 04b; 08b: 05b; 09b: 06b); 02b and 03b may hold the studio's two browsers together.
+
+**Traps for whoever scripts these scenes next**
+- Every prepared scene starts a raid at home about 15 s after it opens, also `fleet`, `seafight`, `landing`.
+- The gun's bubble (`data-ui="gun-bubble"`) moves while the view settles: read its place and tap in one step.
+- Mend is under the Tools tab, not on the ruin. The end line of a raid needs a run of about 230 s.
+- `window.__lc` gives `lights` (the empire), `raids.current`, `battle.state()`, `world().blocks`.
+- `lights/main` moved to 3bd95322 while I played; the orders say "3bd95322 or later".
+
+**Asks**
+- **Sea**: (1) the ring at the helm must show a size that changes each tick (the act's `r`); (2) a place
+  beside the kit pills for "Gun · 250 gold" and the pills clear of the ships; (3) sailing to read one rule,
+  `craftPace(craft)`, so a crippled ship goes home at a third of her speed; (4) a taken sloop joins as a
+  `cog` through the shipyard's own rule for a launched hull, and wants a berth; (5) the bandit sloop and
+  the serpent declare themselves foes with 02a's rule (armed ones with 05a's), and need no code of ours.
+- **Lighthouses**: Wreckers' Rock asks `beaten('wreckers')` (05a); the Red Fort and the Anchorage place
+  longships (06a) and the Red Fort and the Iron Wall claim a garrison (09a); the Sealed Light claims its
+  cap as stone and asks `broken` (08a). The exact lines will be in those orders' Results. The Iron Wall's
+  wall is "iron": no gun, power or ladder passes it, only the bridge.
+- **Home**: a raid waits for morning, so 03a reads the day from the context; say if that is not readable
+  there. The people of a burnt home are counted asleep by a fire, not gone.
+- **Platform**: the frozen frame at a raid's start was not measured here. `holdRaids` is a new `Empire`
+  member; four new rules go on the context (`claimFoes`, `craftPace`, `claimStone`, `claimGarrison`).
+- **The director**: a raid no longer comes while she is at a helm, in a fight, or looking elsewhere; and
+  `RAID`'s leads change (25 → 60, 60 → 90 with a warning). Both follow from "nothing runs unseen"; say
+  if the author would rather be raided while away. The old `battle/` folder is deleted across 06b and 09b.

@@ -1,0 +1,59 @@
+# 09a slots: squads, landed and marched, by the rules            (core)
+Model: Opus   Branch: studio/fighting/09a-squads-rules   From: lights/main with 06a merged
+Starts: when 06a has merged. May run beside 07a, 08a and any seen order. Browser: no. Seen half: 09b.
+
+## What the player gets
+Squads she trained go ashore from her ships or march over a bridge, and fight a fort's men at its gate by
+themselves while she helps with a gun or a power. Spears hold, ladders go over a timber wall, archers fell
+from a distance. Nobody dies: the hurt come home and stand again. The Red Fort and the Iron Wall fall this way.
+
+## Done when
+- **The squads' slot**: `src/life/lights/fighting/squads/<name>/<name>.rules.ts` default-exports
+  `defineSquad({...})`, found by file name: price, people, seconds to train, what it does at home at the
+  bell (a defence, through 07a's slot), what it does ashore. `train` names no kind. `squads/README.md`.
+  - `spears`: today's squad, moved in: 2,000 gold (26 minutes at the Flag, 7 to 11 with a route), 8
+    people, 120 s. At home it drives one party back (04a). Ashore: 8 men.
+  - `ladders`: 1,200 gold (15 minutes; 4 to 7 with a route), 6 people, 90 s. At home, nothing. Ashore:
+    6 men; over a timber wall in 10 s, and the gate is open from inside 10 s later.
+  - `archers`: 1,500 gold (19 minutes; 5 to 8 with a route), 6 people, 90 s. At home: from the bell, one
+    raider within 8 columns of their barracks thrown in the sea every 8 s. Ashore: 6 men who fell from 4
+    columns off and are not felled while another squad of hers stands between.
+- **The ground fight**, `src/life/lights/fighting/squads/ground.rules.ts` (`defineRules`, numbers as `GROUND`):
+  - A squad ashore takes 06a's kind of order: `marchTo(x, z)`, over ground and bridges only (the settlers'
+    way-finding, handed in), 1.5 columns a second; `storm(garrison)`. With no order it holds where it is
+    and fights what comes within 2 columns.
+  - **A garrison** is declared by other content, `claimGarrison(id, where, men, wall, gate)`: wall `none`,
+    `timber` or `iron`; `beaten(id)` answers. The Red Fort: 20 men, timber, a gate. The Iron Wall: iron on
+    every side but the islet's, where a bridge can land.
+  - A wall stops a squad. A gate takes one squad 20 s to break, two squads 10 s. Guns and powers do
+    nothing to iron; a Bomb or the Big One breaks a timber gate at once.
+  - Met within 2 columns, they fight: every 3 s each man standing fells one of the other side one time
+    in four (by the seed). A squad down to 2 men falls back to its boat or its bridge by itself.
+  - **Nobody is gone for good.** Her fallen are back at their barracks, and the squad is whole and ready
+    300 s of play later, free. A garrison's fallen stand again after 600 s.
+  - A ship's gun in reach of a garrison with no iron between fells one man a hit.
+- **Sized by test** (300 seeds, no hands): two `spears` beat 16 men behind a timber gate four times in
+  five and lose to 20 three times in five; with `ladders` beside them they beat 20 three times in five;
+  three squads over the bridge beat the Iron Wall's men three times in five. Change only the "one time in
+  four" to get there and say the number.
+- **Scenes**: `squads-fort` (two cogs off the Red Sails' fort, `spears` aboard each and `ladders` aboard
+  one; its garrison 16, timber), `squads-bridge` (three squads on an islet, a bridge to the open back of
+  an iron-walled garrison of 20), `barracks` remade (5,000 gold, a barracks, nothing trained).
+- **Lines** in nine languages: each kind's name and "{name} · {n} gold", "March here", "Storm the gate",
+  "The gate is down.", "They fall back to the boats.", "The fort is yours."; **tests** beside every file.
+- Targeted tests pass (`src/life/lights/fighting`, `src/empire/lights/fighting`), typecheck and eslint
+  clean on your files, the Free build line unchanged.
+
+## Yours to touch
+New: `src/life/lights/fighting/squads/**` (no `.show.ts`). `src/empire/lights/fighting/` (`rules.ts`,
+`war.ts`, `tuning.ts`, tests); the line for `claimGarrison` in `shared/context.ts`.
+
+## Read
+`docs/studio/HOW-TO-WORK.md`. `docs/studio/areas/fighting.md` above the rule. Orders 06a's and 07a's
+Results. `src/life/lights/battle/landing.ts` (the old landing: what to keep of it is yours to say).
+
+## Not in this order
+Drawings, the barracks' pills, pictures (09b). The Red Fort and the Iron Wall themselves (Lighthouses).
+
+## Result   (the builder fills this in, then stops)
+Say first: `claimGarrison`'s shape and the lines Lighthouses 6 and 7 write.

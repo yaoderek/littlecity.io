@@ -1,0 +1,69 @@
+# 02a the ship's gun, by the rules            (core)
+Model: Opus   Branch: studio/fighting/02a-the-ships-gun-rules   From: lights/main at 3bd95322 or later
+Starts: now (Sea 04 has merged). May run beside 03a. Browser: no. Its seen half is 02b.
+
+## What the player gets
+At the helm, a foe within reach of her gun wears Sea's one ring and the word "Fire". The ring is wide when
+her side first faces the foe and draws tight while she holds it there; a click, E or Enter sends a ball that
+lands inside the ring. Sea's bandit sloop and sea serpent can now be written: a thing at sea can be a foe.
+
+## Done when
+- **A foe.** Any rules (an area's, or a content's `<name>.rules.ts`) can put foes in the world and be told
+  when one is struck: one new rule on the shared context, in a new file `src/empire/lights/fighting/foes.ts`
+  (suggested: `ctx.claimFoes(name, list, struck)`), and one `Empire` member that lists them all. A foe says:
+  its id, where it lies (columns), its hull's radius (0.9 if left out), the hits it takes and has taken,
+  whether it is afloat or ashore, and its heading if it has one. Old saves and Free build are untouched.
+- **`src/life/lights/sea/acts/gun.act.ts`**, found by its name, nothing else in Sea changed: its targets are
+  every foe afloat within reach, each `foe: true`, each with `r` the ring's size now, so Sea's ring draws the
+  tightening with no new drawing. Its word: "Fire"; "Loading" while the crew reloads; "No gun" with none
+  aboard; "Turn her side" when the foe is in reach but off her bow or stern.
+- **`gun.rules.ts` beside it** (`defineRules`, pure, its numbers at its top as `GUN`), which makes true:
+  - Reach 12 columns from her. The gun bears when the foe is more than 35° off her bow and off her stern.
+  - The ring is 3.0 columns wide (radius) when the gun first bears and 0.5 after 2.0 s of bearing. Every
+    second in which her heading or the foe's changes by more than 20° takes a second of that back; losing
+    the bearing or the reach opens it wide again.
+  - Fired, the ball is 0.9 s in the air and lands at a point inside the ring, any point as likely as another
+    (`rand(seed, 'gun', …)`: the same seed and moves give the same falls). It is a hit when it lands within
+    the foe's hull radius of where the foe then is. So: tight always hits a hull of 0.9; wide hits about one
+    time in eleven. A hit tells the foe's owner (`struck`); a miss is a splash at that point. Both are
+    readable by a drawing (where, when, hit or miss) for 02b.
+  - Reload 3.6 s for each gun. A ship fires one gun a click; a galleon's six a side fire as six balls.
+  - `own`: the ring's radius at which one ball in two hits (about 1.27 for a hull of 0.9), exported: orders
+    04a and 06a fire guns nobody's hand is on at that size.
+  - **Her guns.** A shipyard ship has the `guns` the rules already give her (`Ship.guns`: cog 1, galleon
+    12, six a side). The first boat has none until one is fitted at the pier, once, for 250 gold (the
+    Cannon's price: 3.2 minutes of the town's gold at the Flag); that it is fitted is kept in this
+    content's own bag. The call to fit it and its price are in the rules' `api` for 02b's pill.
+- **One real foe to fire at**, a new folder `src/life/lights/fighting/foes/hulk/` (`hulk.rules.ts`,
+  `hulk.lines.ts`, `hulk.scene.ts`, `hulk.test.ts`; its drawing is 02b's): a burnt-out longship adrift.
+  She lies 10 to 20 columns from the boat in open water, drifts a column a minute, takes 3 hits, never
+  fires. Sunk, her timber is 4 blocks, given once; another comes after 600 s of play. Scene `gun`: seed 7,
+  the first boat fitted with a gun, at sea, the hulk 9 columns off her beam, the helm not taken.
+- **Lines** in nine languages (`gun.lines.ts`, `hulk.lines.ts`): the four words above, "Gun · {n} gold",
+  "A hit!", "Short", "A burnt longship, adrift", "Sunk: {n} blocks of her timber".
+- **Tests** (`gun.test.ts`, `hulk.test.ts`, the foes' test beside `foes.ts`), each through
+  `createEmpire(seed, saved, now, [rules])`: a foe claimed is listed and struck; reach and bearing at their
+  edges; the ring's size at 0, 1 and 2 s and after a hard turn; over 400 seeded balls, tight hits every time
+  and `own` between 45% and 55%; reload; no gun, no shot; the fitting paid once and kept through a save;
+  a broken or missing bag never throws; the scene opens with the hulk in reach and the act offered on it.
+- Targeted tests pass (`src/life/lights/sea/acts`, `src/life/lights/fighting`, `src/empire/lights/fighting`,
+  `src/life/lights/sea/scenes.test.ts`, `src/app`), typecheck and eslint clean on your files, the Free build
+  line unchanged.
+
+## Yours to touch
+New: `src/life/lights/sea/acts/gun.act.ts`, `gun.rules.ts`, `gun.lines.ts`, `gun.test.ts`;
+`src/life/lights/fighting/foes/hulk/**` (no `.show.ts`); `src/empire/lights/fighting/foes.ts` and its test.
+Lines only: the rule's line in `src/empire/lights/shared/context.ts`, its name in
+`src/empire/lights/fighting/rules.ts`, the member in `src/empire/lights-api.ts`. Nothing else of Sea's.
+
+## Read
+`docs/studio/HOW-TO-WORK.md`. `docs/studio/areas/fighting.md` above the rule. `src/life/lights/sea/acts/`
+(`README.md`, `act.ts`, `net.act.ts` with `net.rules.ts`). `src/life/lights/sea/met/driftwood/` (a thing at
+sea found by file name, told where the boat is).
+
+## Not in this order
+Any drawing, any picture, the browser (02b). A foe that fires back, her own hull, boarding (05a). The town's
+Cannon (04a). The old sea fight in `src/life/lights/battle/`: leave it as it is.
+
+## Result   (the builder fills this in, then stops)
+Say first: the names other orders call (the foe rule, the `Empire` member, the rules' `api`, `GUN`, `own`).

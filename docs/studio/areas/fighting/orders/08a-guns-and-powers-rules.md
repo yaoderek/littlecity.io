@@ -1,0 +1,57 @@
+# 08a slots: ships' weapons and powers, by the rules            (core)
+Model: Opus   Branch: studio/fighting/08a-guns-and-powers-rules   From: lights/main with 05a merged
+Starts: when 05a has merged. May run beside 04a, 06a, 07a and any seen order. Browser: no. Seen half: 08b.
+
+## What the player gets
+Two more weapons to fit at the pier: a bow chaser that fires ahead when she is chasing, and a quick swivel
+gun that cuts grapnels. Two more powers in Tools: a bank of fog to hide in, a great wave to throw ships
+back. The Big One breaks stone, which opens the Sealed Light. After this, each new one is a small folder.
+
+## Done when
+- **The weapons' slot**: `src/life/lights/fighting/guns/<name>/<name>.rules.ts` default-exports
+  `defineGun({...})`, found by file name: price, the craft it fits, reach, where it bears, the seconds to
+  lay it tight, reload, what a hit does. 02a's act names no gun: for the foe that wears the ring it fires
+  the fitted gun that bears, the longest reach first, and its word is that gun's. `guns/README.md`, 15 lines.
+  - `long-gun`: 02a's gun, moved in unchanged (250 gold, the sides, reach 12, 2.0 s, reload 3.6 s).
+  - `bow-chaser`: 150 gold (1.9 minutes of the town's gold at the Flag). Bears within 35° of her bow.
+    Reach 9, 2.0 s to lay, reload 5.0 s, one hit.
+  - `swivel`: 120 gold (1.5 minutes). Bears all round. Reach 5, 1.0 s to lay, reload 2.0 s; two hits count
+    as one on a hull; one hit cuts grapnels at once and holds a boarder off for 10 s.
+  The first boat carries the long gun and one other; a cog the same; a galleon all three. Each is fitted
+  once, at the pier, as the long gun is.
+- **The powers' slot**: `src/life/lights/fighting/powers/<name>/<name>.rules.ts` default-exports
+  `definePower({...})`: price, the circle or line she marks, what it does to a foe and what to her own.
+  `buyPower` and `usePower` name no power. Each bought makes the next of its kind 15% dearer, as today.
+  - `lightning` 60, `bomb` 200, `big-one` 1,000: today's three, moved in unchanged, with one thing added:
+    the Big One breaks stone. One new rule, `claimStone(id, where)`, and `broken(id)`: Lighthouse 9's
+    folder claims its cap and asks `broken` in its `ready()`. Write those two lines in the Result.
+  - `fog`: 150 gold (1.9 minutes). A circle of 8 columns on water, 30 s. No gun laid at a ship inside it
+    draws tighter than wide, hers or a foe's; a longship inside it at the bell beaches 20 s later. It
+    wrecks nothing: the one power that is safe over her own town.
+  - `wave`: 400 gold (5.1 minutes; under 2 with a route). She drags a line on water, 16 columns at most.
+    Every vessel within 2 columns of it, hers too, takes one hit and is carried 8 columns along it; a
+    longship not yet beached is 20 s later. Where the line ends on her shore, Docks and Stalls within 2
+    columns are ruins.
+- **Scenes**: `gun-chase` (bow chaser fitted, a struck-at sloop running 8 columns ahead), `gun-swivel` (a
+  sloop 2.5 columns off, grapnels thrown), `power-fog` and `power-wave` (the first raid's longship 30 s
+  out, the power held), `power-stone` (a Big One held beside a claimed stone on a bare rock).
+- **Lines** in nine languages; **a test** beside every entry: the bow chaser fires where the long gun
+  cannot and never to her side; two swivel hits make one; grapnels cut; fog holds every ring wide; the
+  wave's push never puts a vessel on land; the Big One breaks claimed stone and nothing else does; prices
+  and the 15%.
+- Targeted tests pass (`src/life/lights/fighting`, `src/life/lights/sea/acts`, `src/empire/lights/fighting`),
+  typecheck and eslint clean on your files, the Free build line unchanged.
+
+## Yours to touch
+New: `src/life/lights/fighting/guns/**`, `src/life/lights/fighting/powers/**` (no `.show.ts`).
+`gun.act.ts`, `gun.rules.ts`; `src/empire/lights/fighting/` (`rules.ts`, `tuning.ts`, `foes.ts`, tests);
+the line for `claimStone` in `shared/context.ts`.
+
+## Read
+`docs/studio/HOW-TO-WORK.md`. `docs/studio/areas/fighting.md` above the rule. Orders 02a's and 05a's
+Results. `src/empire/lights/fighting/rules.ts` (the powers' part).
+
+## Not in this order
+Drawings, the Tools tray, pictures (08b). The Sealed Light itself (Lighthouses). Weapons for foes.
+
+## Result   (the builder fills this in, then stops)
