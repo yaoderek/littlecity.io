@@ -1,6 +1,8 @@
 // Where Sea's prepared scenes put the boat (./dark.scene.ts, ./heavy.scene.ts). Owner: Sea. Shell code's helper:
 // it reads the throwaway empire's Stage (src/app/lights-ready.ts) and the sea's own rules, and writes nothing.
 
+// (A type only, gone when built: this is the scene files' helper, shell code as they are, kept beside them.)
+// eslint-disable-next-line no-restricted-imports
 import type { Stage } from '@/app/lights-ready';
 import { clearAhead, headingOf, hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
@@ -39,7 +41,10 @@ export function seaSpot(st: Stage, seed: number, dark: number, bow: 'beacon' | '
       let d = Infinity, from = lights[0]!;
       for (const l of lights) {
         const e = Math.hypot(x + 0.5 - l.x, z + 0.5 - l.z) - (l.reach ?? 30);
-        if (e < d) (d = e), (from = l);
+        if (e < d) {
+          d = e;
+          from = l;
+        }
       }
       if (Math.abs(d - dark) > 0.5) continue;
       const to = bow === 'beacon' && beacon ? { x: beacon.x + 0.5 - (x + 0.5), z: beacon.z + 0.5 - (z + 0.5) } : { x: x + 0.5 - from.x, z: z + 0.5 - from.z };
