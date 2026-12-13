@@ -18,7 +18,6 @@
 
 import { hash } from '@/core/rand';
 import { partPhases } from '@/life/signals';
-import { TIME } from '@/style/time';
 import { SEASON } from '@/style/season';
 import { createEmpireJobs, type EmpireJobs, type JobsEmpire } from '@/empire/jobs';
 import { createGunBubbles, createGunJob } from '@/empire/jobs/gun';
@@ -457,13 +456,12 @@ export const FIRST_EVENING = 30;
 export const FIRST_YEAR = 0.25 + 0.6 * 0.25;
 
 /**
- * Where the sky starts: a new empire half a minute before dusk, late in summer; a saved one where its sky
+ * Where the sky starts: a new empire at dawn (Home 02b: its first dusk comes 315 s in, the rules' `firstDusk`), late in summer; a saved one where its sky
  * was (`state.sky`, kept by the shell); an old save without one in mid-morning of its year's second day.
  */
 export function skyStart(boot: Pick<LightsBoot, 'fresh' | 'state'>): { phase: number; year: number } {
   const p = partPhases();
-  const loop = TIME.day + TIME.dusk + TIME.night + TIME.dawn;
-  if (boot.fresh) return { phase: p.dusk.start - FIRST_EVENING / loop, year: FIRST_YEAR };
+  if (boot.fresh) return { phase: p.dawn.start, year: FIRST_YEAR };
   const sky = boot.state.sky as { phase?: unknown; year?: unknown } | undefined;
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1;
   if (sky && ok(sky.phase) && ok(sky.year)) return { phase: sky.phase, year: sky.year };
