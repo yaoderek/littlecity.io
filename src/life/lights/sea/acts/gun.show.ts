@@ -78,6 +78,12 @@ export class Fx {
     this.live.push({ h, key, age: -delay, life, pose });
   }
 
+  /** Has one of a kind ready before it is wanted: a drawing's first use costs a long frame, better spent before the shot than at it. */
+  warm(key: string, mesh: () => MeshData): void {
+    if (this.idle.has(key)) return;
+    this.idle.set(key, [this.stage.spawnMesh(mesh(), HIDDEN)]);
+  }
+
   step(dt: number): void {
     let kept = 0;
     for (const e of this.live) {
@@ -116,6 +122,15 @@ export function splashAt(fx: Fx, stage: LifeStage, x: number, z: number, size = 
     place(x, SEA_Y - 0.05 - t * t * 0.4, z, 0, size * (0.6 + t * 0.6), Math.max(0.01, 1.6 * size * up), size * (0.6 + t * 0.6), m);
   });
   wakeRing(stage, x, z, 0.35, 2.6, 1.6);
+}
+
+/** Everything a shot and its fall draw, made ready as the gun is first drawn on her deck. */
+function warm(st: State): void {
+  st.spare.push({ h: st.stage.spawnMesh(cannonBallMesh(), HIDDEN), trail: st.stage.spawnMesh(trailMesh(), HIDDEN) });
+  for (let look = 0; look < 4; look++) st.fx.warm(`smoke${look}`, () => powderSmokeMesh(look));
+  for (let look = 0; look < 3; look++) st.fx.warm(`timber${look}`, () => timberMesh(look));
+  st.fx.warm('splash', splashMesh);
+  st.fx.warm('dust', dustPuffMesh);
 }
 
 /** A ball on a hull: splinters thrown up and falling into the sea, and a small puff of dust. */
@@ -299,6 +314,7 @@ export default defineSystem<State>({
       const sy = Math.sin(st.yaw), cy = Math.cos(st.yaw);
       const back = 0.1 * st.kick * st.kick;
       if (aboard) {
+        if (!st.deck) warm(st);
         const h = (st.deck ??= st.stage.spawnMesh(swivelGunMesh(), HIDDEN));
         h.setMatrix(mulInto(st.m2, hull.m, place(-sy * back, RIG.seat.y, gz - cy * back, st.yaw, DECK.size, DECK.size, DECK.size, st.m)));
         muzzle = inWorld(hull.m, sy * DECK.barrel, RIG.seat.y + DECK.barrelY, gz + cy * DECK.barrel);
