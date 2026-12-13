@@ -17,8 +17,8 @@ import type { Ctx } from '@/empire/lights/shared/context';
 
 export const LONGSHIP = {
   hits: 3,
-  /** Its one gun. The reload is the fleet's sizing (fleet.sizing.test.ts): three cogs beat three, lose to five. */
-  armed: { reach: 8, lay: 3, wait: 6, reload: 5.0 } as FoeArms,
+  /** Its one gun. The reload is the fleet's sizing (../../fleet/fleet.sizing.test.ts, started at 5.0 s): three cogs beat three, lose to five. */
+  armed: { reach: 8, lay: 3, wait: 6, reload: 6.0 } as FoeArms,
   /** Columns a second: 0.8 of the first boat's top speed. */
   speed: 0.8 * HELM.top,
   /** Open water this many columns all round where one is laid; ships of a band this many columns apart; searched out this far. */

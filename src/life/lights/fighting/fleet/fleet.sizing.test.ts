@@ -1,0 +1,93 @@
+// Fleet command sized by test (order 06a): 300 seeds each, nobody at a helm. Three cogs under one `fireAt` after
+// another beat three longships losing at most one cog in four fights of five; three cogs lose to five in four of
+// five; a galleon and three cogs beat five in four of five. Only the longship's reload is turned to get there.
+import { beforeAll, describe, expect, test } from 'vitest';
+import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
+import { foesOf } from '@/empire/lights/fighting/foes';
+import longship, { LONGSHIP, longshipId } from '../foes/longship/longship.rules';
+import { fleetSea } from './fleet.sea';
+
+/** Seconds of play a fight may last; the step (coarser than play's, to keep 300 seeds quick). */
+const LONG = 240;
+const DT = 0.2;
+
+export interface Fought {
+  won: boolean;
+  lost: number;
+  seconds: number;
+}
+
+/** One fight: her ships 25 columns west of n longships, all picked, firing at one longship after another. */
+export function fight(seed: number, o: { cogs: number; galleon?: boolean; longships: number }): Fought {
+  const ships = [...(o.galleon ? [{ id: 9, kind: 'galleon' }] : []), ...Array.from({ length: o.cogs }, (_, i) => ({ id: i + 1, kind: 'cog' }))];
+  const w = fleetSea({ ships, seed, saved: { boatRepaired: false }, more: [longship], dt: DT });
+  const l = contentOf(w.e, longship)!;
+  w.f.moor(10.5, 100.5);
+  ships.forEach((s, i) => w.f.lay(s.id, 60.5, 100.5 + (i - (ships.length - 1) / 2) * 3, 270));
+  l.lay('band', Array.from({ length: o.longships }, (_, i) => ({ x: 85.5, z: 100.5 + (i - (o.longships - 1) / 2) * 3, heading: 90 })), { x: 85, z: 100, r: 45 });
+  const ctx = w.ctx();
+  let target: string | null = null, end = 0;
+  w.f.all();
+  const hers = (): number => w.f.ships().filter((s) => !s.crippled).length;
+  for (let step = 0; step < LONG / DT && !end; step++) {
+    const alive = foesOf(ctx).filter((f) => f.id.startsWith('longship-'));
+    if (!alive.length || !hers()) {
+      end = w.now() || DT;
+      break;
+    }
+    if (!target || !alive.some((f) => f.id === target)) {
+      const me = w.f.ships().filter((s) => !s.crippled);
+      const cx = me.reduce((a, s) => a + s.x, 0) / me.length, cz = me.reduce((a, s) => a + s.z, 0) / me.length;
+      target = alive.reduce((a, b) => (Math.hypot(a.x - cx, a.z - cz) <= Math.hypot(b.x - cx, b.z - cz) ? a : b)).id;
+      w.f.all();
+      w.f.fireAt(target);
+    }
+    w.run(DT);
+  }
+  const lost = w.f.ships().filter((s) => s.crippled).length;
+  return { won: l.beaten('band'), lost, seconds: end || LONG };
+}
+
+/** Of `seeds` fights: won, won losing at most one, lost, and the mean length. */
+export function tally(seeds: number, o: { cogs: number; galleon?: boolean; longships: number }, from = 1) {
+  let won = 0, wonCheap = 0, beaten = 0, seconds = 0;
+  for (let seed = from; seed < from + seeds; seed++) {
+    const r = fight(seed, o);
+    if (r.won) won++;
+    if (r.won && r.lost <= 1) wonCheap++;
+    if (!r.won && r.lost === o.cogs + (o.galleon ? 1 : 0)) beaten++;
+    seconds += r.seconds;
+  }
+  return { won: won / seeds, wonCheap: wonCheap / seeds, lost: beaten / seeds, seconds: seconds / seeds };
+}
+
+beforeAll(async () => {
+  await loadContentRules();
+});
+
+const SEEDS = Number(process.env.FLEET_SEEDS ?? 300);
+
+describe('fleet command, sized (300 seeds each, nobody at a helm)', () => {
+  test("the longship's reload the sizing ended on: 6.0 s (from 5.0 s; at 5.0 three cogs beat three cheaply in 77 of 100, at 5.5 in 80)", () => {
+    expect(LONGSHIP.armed.reload).toBe(6);
+    expect(longshipId('band', 0)).toBe('longship-band-0');
+  });
+
+  test('three cogs beat three longships, losing at most one cog, in four fights of five', { timeout: 120_000 }, () => {
+    const r = tally(SEEDS, { cogs: 3, longships: 3 });
+    process.stderr.write(`${'3 cogs v 3'} ${JSON.stringify(r)}\n`);
+    expect(r.wonCheap).toBeGreaterThanOrEqual(0.8);
+  });
+
+  test('three cogs lose to five longships in four of five', { timeout: 120_000 }, () => {
+    const r = tally(SEEDS, { cogs: 3, longships: 5 });
+    process.stderr.write(`${'3 cogs v 5'} ${JSON.stringify(r)}\n`);
+    expect(r.lost).toBeGreaterThanOrEqual(0.8);
+  });
+
+  test('a galleon and three cogs beat five in four of five', { timeout: 120_000 }, () => {
+    const r = tally(SEEDS, { cogs: 3, galleon: true, longships: 5 });
+    process.stderr.write(`${'galleon and 3 cogs v 5'} ${JSON.stringify(r)}\n`);
+    expect(r.won).toBeGreaterThanOrEqual(0.8);
+  });
+});
