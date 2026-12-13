@@ -82,7 +82,9 @@ export function reachOf(ctx: Ctx): Reach {
   }
 
   /** The last answer: the walking graph it was found on, the landings it counted, and the home ids it reached. */
-  let last: { nav: unknown; key: string; reached: Set<number>; seen: Set<number> } | null = null;
+  let last: { nav: unknown; landed: number; fx: number | null; fz: number | null; homes: number; reached: Set<number>; seen: Set<number> } | null = null;
+  /** filled()'s last answer, and what it was found from. */
+  let fill: { reached: Set<number> | null; people: number; carried: number; beds: number; out: Map<number, number> } | null = null;
 
   /**
    * Where a home's people step out: its door's node, as the walks have it; a home whose door is on no walk (a
@@ -104,9 +106,11 @@ export function reachOf(ctx: Ctx): Reach {
   function find(): Set<number> | null {
     const nav = ctx.walks.nav;
     if (!nav || nav.nodes.length === 0) return last?.reached ?? null;
+    if (last && last.nav === nav && last.fx === s.fire.x && last.fz === s.fire.z && last.homes === ctx.homeList.length) {
+      const r = read();
+      if (!r.keep && r.landed.length === last.landed) return last.reached;
+    }
     const b = bag();
-    const key = `${b.landed.join(',')}|${s.fire.x},${s.fire.z}|${ctx.homeList.length}|${b.keep ? 1 : 0}`;
-    if (last && last.nav === nav && last.key === key) return last.reached;
     const homes = ctx.homeList;
     // From the pier: its node's connected part.
     let start: number | null = null;
@@ -145,7 +149,7 @@ export function reachOf(ctx: Ctx): Reach {
       const near = walkOut(nav, starts, LANDED_REACH);
       for (const h of homes) if (doors.get(h.id)!.some((d) => near.has(d))) reached.add(h.id);
     }
-    last = { nav, key: `${b.landed.join(',')}|${s.fire.x},${s.fire.z}|${ctx.homeList.length}|0`, reached, seen: new Set(homes.map((h) => h.id)) };
+    last = { nav, landed: b.landed.length, fx: s.fire.x, fz: s.fire.z, homes: homes.length, reached, seen: new Set(homes.map((h) => h.id)) };
     return reached;
   }
 
@@ -158,8 +162,11 @@ export function reachOf(ctx: Ctx): Reach {
   }
 
   function filled(): Map<number, number> {
+    const r = find();
+    const carried = read().carried;
+    if (fill && ctx.walks.nav && fill.reached === r && fill.people === s.people && fill.carried === carried && fill.beds === ctx.homes) return fill.out;
     const out = new Map<number, number>();
-    let left = Math.max(0, Math.min(s.people - read().carried, ctx.homes));
+    let left = Math.max(0, Math.min(s.people - carried, ctx.homes));
     for (const h of ctx.homeList) {
       if (left <= 0) break;
       if (!reached(h)) continue;
@@ -167,6 +174,7 @@ export function reachOf(ctx: Ctx): Reach {
       out.set(h.id, k);
       left -= k;
     }
+    fill = { reached: r, people: s.people, carried, beds: ctx.homes, out };
     return out;
   }
 
