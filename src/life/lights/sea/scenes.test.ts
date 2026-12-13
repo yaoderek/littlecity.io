@@ -1,6 +1,6 @@
 // Sea's prepared scenes open as the shell opens them (src/app/lights-ready.ts `readyScene`), seed 7.
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
 import { darkAt, lampOf } from '@/empire/lights/sea/water';
@@ -11,6 +11,10 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import dark from './dark.scene';
 import fitout from './fitout.scene';
 import heavy from './heavy.scene';
+import twoFoes, { TWO_FOES } from './two-foes.scene';
+import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
+import { DUEL_SCENE } from '@/life/lights/fighting/foes/sloop/duel.scene';
+import sloop from '@/life/lights/fighting/foes/sloop/sloop.rules';
 
 const NOW = 1_700_000_000_000;
 type Lying = { x: number; z: number; heading: number };
@@ -26,6 +30,7 @@ function opened(scene: typeof dark) {
 }
 
 describe("Sea's prepared scenes", () => {
+  beforeAll(async () => void (await loadContentRules()));
   it('dark: the fitted boat just inside lit water, her bow to the next dead lighthouse, the helm taken', () => {
     const { r, plan, lying, solid } = opened(dark);
     expect(lying).toBeTruthy();
@@ -85,5 +90,24 @@ describe("Sea's prepared scenes", () => {
     expect(e.kit).toEqual({ oil: true, glass: true, grapnel: true });
     expect(e.gold).toBe(180);
     expect(e.castOff()).toBeNull();
+  });
+
+  it('duel-two: the duel, and a second sloop on her port quarter on open water', () => {
+    const r = readyScene(twoFoes.from, 7, NOW, [], twoFoes);
+    const lying = r.boot.state.voyage as Lying;
+    expect(lying).toBeTruthy();
+    const e = createEmpire(7, JSON.parse(JSON.stringify(r.boot.state.empire)), NOW);
+    const ships = contentOf(e, sloop)!.ships;
+    const a = ships[DUEL_SCENE.id]!, b = ships[TWO_FOES.id]!;
+    expect(a).toBeTruthy();
+    expect(b).toBeTruthy();
+    expect(Math.hypot(a.x - lying.x, a.z - lying.z)).toBeCloseTo(DUEL_SCENE.ahead, 5);
+    expect(Math.hypot(b.x - lying.x, b.z - lying.z)).toBeCloseTo(TWO_FOES.far, 5);
+    // (Abaft her beam, to port: behind her and on her left hand.)
+    const [fx, fz] = directionOf(lying.heading);
+    const to = [b.x - lying.x, b.z - lying.z];
+    expect(fx * to[0]! + fz * to[1]!).toBeLessThan(0);
+    expect(-fz * to[0]! + fx * to[1]!).not.toBe(0);
+    expect(r.boot.terrain.height[Math.floor(b.x) + Math.floor(b.z) * EMPIRE_SIZE]).toBe(0);
   });
 });

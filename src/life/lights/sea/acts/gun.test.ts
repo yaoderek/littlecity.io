@@ -9,7 +9,7 @@ import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import { addLines } from '@/i18n';
 import type { ActWorld } from './act';
-import gunAct from './gun.act';
+import gunAct, { FOE_LONG } from './gun.act';
 import lines from './gun.lines';
 import gun, { GUN, landing, own, type GunHer } from './gun.rules';
 
@@ -329,7 +329,8 @@ describe("the ship's gun", () => {
       tell: () => {},
     } as unknown as ActWorld;
     const [t] = gunAct.targets(w);
-    expect(t).toEqual({ id: 'target-1', x: s.target.x, z: s.target.z, reach: 12, r: 3, foe: true });
+    // (Order 10: its length as the ring and the view take it, the way it lies, and whether it fires at her.)
+    expect(t).toEqual({ id: 'target-1', x: s.target.x, z: s.target.z, reach: 12, r: 3, foe: true, long: 0.9 * FOE_LONG, heading: 0, firing: false });
     expect(gunAct.word(w, t!)).toBe('Fire');
     expect(gunAct.can(w, t!)).toBe(true);
     expect(gunAct.do(w, t!)).toBe(true);

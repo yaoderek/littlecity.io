@@ -47,15 +47,18 @@ import { findTop, tapBubble } from '../finds/finds.system';
 import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
-import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
+import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
+import type { ActTarget } from './acts/act';
 import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
+import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
+import duel from '@/life/lights/fighting/duel/duel.rules';
 import deck from './met/deck/deck.rules';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
-import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
+import { HOP, SAID, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import { setAtHelm } from '../at-helm/at-helm';
 import './sea.css';
 
@@ -109,11 +112,26 @@ export interface Sea {
     /** At the helm: the act that wears the ring (its word as written), and everything in reach. */
     act: { id: string; name: string; word: string; can: boolean } | null;
     reach: string[];
+    /** (Order 10) The view in a fight: what it holds, whether it is still easing, and her and each held foe as boxes on the screen. */
+    fight: { held: string; easing: boolean; mark: string | null; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
     /** Where the world's finds lie (for pictures: she is put beside one). */
     finds: { id: string; kind: string; x: number; z: number }[];
   };
   dispose(): void;
 }
+
+/** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
+const KEYS = { seconds: 10, way: 0.3 } as const;
+/** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
+const keysSaid = { seen: false, under: 0, done: false };
+/** (Tests) A new session. */
+export function resetKeysLine(): void {
+  Object.assign(keysSaid, { seen: false, under: 0, done: false });
+}
+/** A show's line is kept this far under the screen's top (clear of the bar and "Leave") and above its bottom (the bottom line), CSS pixels. */
+const SAY = { top: 64, bottom: 64 } as const;
+/** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, and how high a hull hides the water behind it. */
+const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
 
 const WHEEL_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/>' +
@@ -165,11 +183,8 @@ export function startSea(host: SeaHost): Sea {
   const crates: KitCrate[] = [];
   const show: SeaShow = { voyage, wreck: host.wreck, brailed: false, kit: kitAboard, crates };
   useSea(view.stage, show);
-  /**
-   * Where the three crates stand: the free columns nearest her berth, the pier's own first (a dock over the
-   * water), else dry shore; never under her hull. Fewer than three such columns: the rest by the wreck's beach.
-   */
-  const crateSpots = (w: World): { x: number; y: number; z: number }[] => {
+  /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
+  const byBerth = (w: World): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
     const found: { x: number; y: number; z: number; score: number }[] = [];
     for (let dz = -12; dz <= 12; dz++)
@@ -185,10 +200,25 @@ export function startSea(host: SeaHost): Sea {
         found.push({ x: x + 0.5, y: (dock ? 1 : h) * CELL_H, z: z + 0.5, score: d - (dock ? 5 : 0) });
       }
     found.sort((p, q) => p.score - q.score);
-    const out = found.slice(0, 3).map((f) => ({ x: f.x, y: f.y, z: f.z }));
+    return found.slice(0, 3).map((f) => ({ x: f.x, y: f.y, z: f.z }));
+  };
+  /**
+   * Where the three crates stand: the free columns nearest her berth (`byBerth`). Fewer than three such
+   * columns: the rest by the wreck's beach.
+   */
+  const crateSpots = (w: World): { x: number; y: number; z: number }[] => {
+    const bx = voyage.berth.x, bz = voyage.berth.z;
+    const out = byBerth(w);
     const wr = host.wreck;
     while (out.length < 3) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
+  };
+  /** (Order 10) The pier beside her berth as a show is told it: the nearest of those columns, and the way from it across her berth to open water. */
+  const layPier = (w: World): void => {
+    const at = byBerth(w)[0];
+    const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
+    const d = Math.hypot(dx, dz);
+    show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d } } : null;
   };
   const layCrates = (w: World): void => {
     const spots = crateSpots(w);
@@ -239,6 +269,26 @@ export function startSea(host: SeaHost): Sea {
     town: (id) => tapBubble(view.stage, id),
     tell: (line) => host.tell(line),
   };
+  // The view in a fight (./fight-view.ts): laid over the helm's own eye while a foe wears the ring.
+  const fight = createFightView();
+  let fightHer: Held | null = null;
+  let fightHeld: Held[] = [];
+  let fightSecond: Second = { id: null, quiet: 0 };
+  let fightMark: string | null = null;
+  let fightFiring: string[] = [];
+  /** A foe as the view holds it: its hull's box (a foe says its length; its beam and height are a hull's of that length). */
+  const heldOf = (g: ActTarget): Held => {
+    const long = g.long ?? 3;
+    return { id: g.id, x: g.x, z: g.z, heading: g.heading ?? null, long, wide: long * 0.3, tall: Math.max(1.2, long * 0.36) };
+  };
+  /** (For pictures) The screen's box round some points as the eye shows them now (left, top, right, bottom), or null. */
+  const screenBox = (pts: readonly (readonly [number, number, number])[]): [number, number, number, number] | null => {
+    const eye = view.getEyeCamera();
+    if (!eye) return null;
+    const sp = pts.map((p) => projectEye(eye, p, W(), H()));
+    if (sp.some((p) => !p)) return null;
+    return [Math.min(...sp.map((p) => p![0])), Math.min(...sp.map((p) => p![1])), Math.max(...sp.map((p) => p![0])), Math.max(...sp.map((p) => p![1]))];
+  };
   /** The ringed thing the player picked by a click, while it stays in reach. */
   let picked: string | null = null;
   let offers: Offer[] = [];
@@ -265,7 +315,9 @@ export function startSea(host: SeaHost): Sea {
   const onHelmClick = (point: { x: number; z: number } | null): void => {
     void point;
   };
-  const helmClick = (x: number, y: number, eye: EyePose): void => {
+  const helmClick = (x: number, y: number, helmEye: EyePose): void => {
+    // (What she clicks is what she sees: the eye as drawn, which in a fight is not the helm's own.)
+    const eye = view.getEyeCamera() ?? helmEye;
     // A pill or a button of the interface's under the point (the finds' salvage and mend pills, a card's
     // buttons): it is under the job's layer, so it is clicked here.
     const r = view.canvas.getBoundingClientRect();
@@ -323,8 +375,8 @@ export function startSea(host: SeaHost): Sea {
   // Kept while a job runs: at the helm its pill is the way to act on what is in reach.
   layer.dataset.uiKeep = '';
   host.parent.appendChild(layer);
-  // The keys, once: on a save's first cast-off, one line (the look of the frame's own line) that fades at the
-  // first W. Kept in the record's state (`seaKeys`), so a save is told once.
+  // The keys, once a session (order 10): at her first helm, one line (the look of the frame's own line) that fades
+  // after her first ten seconds under way. (`keysSaid`, the page's own; a save's old `seaKeys` is read no more.)
   const keysLine = document.createElement('div');
   keysLine.className = 'lc-card lc-job-hint lc-sea-keys';
   keysLine.dataset.ui = 'sea-keys';
@@ -433,6 +485,18 @@ export function startSea(host: SeaHost): Sea {
   ringLine.setAttribute('class', 'lc-sea-ring-line');
   ringSvg.append(ringUnder, ringLine);
   layer.appendChild(ringSvg);
+  // The mark at the screen's edge for a foe that fires at her from out of the view (order 10): a small arrowhead.
+  const edgeMark = document.createElement('div');
+  edgeMark.className = 'lc-sea-edge';
+  edgeMark.dataset.ui = 'sea-edge';
+  edgeMark.hidden = true;
+  const edgeSvg = document.createElementNS(NS, 'svg');
+  edgeSvg.setAttribute('viewBox', '-13 -13 26 26');
+  const edgePath = document.createElementNS(NS, 'path');
+  edgePath.setAttribute('d', 'M -9 -9 L 11 0 L -9 9 L -4 0 Z');
+  edgeSvg.appendChild(edgePath);
+  edgeMark.appendChild(edgeSvg);
+  layer.appendChild(edgeMark);
   const wordB = bubble('sea-act', '', () => void doOffer(ringedNow()));
   wordB.el.classList.add('lc-sea-word');
   const setWord = (text: string, can: boolean): void => {
@@ -450,18 +514,49 @@ export function startSea(host: SeaHost): Sea {
     wordB.el.appendChild(s);
     wordB.el.classList.toggle('lc-sea-lacking', !can);
   };
-  /** The ring round a target as the eye sees it: its points on the screen, or null (some of it behind the eye). */
-  const ringPoints = (o: Offer, eye: EyePose): [number, number][] | null => {
-    const rad = o.target.r ?? 1.5;
+  /**
+   * The ring's radius on the water (order 10). Round a hull (a foe says its length) it lies clear of the hull's
+   * ends and the act's own size beyond, so it is never across her and still draws tight and opens as the act's
+   * size changes, a frame at a time; round anything else it is the act's size.
+   */
+  const ringRadius = (g: ActTarget): number => (g.long !== undefined ? g.long / 2 + RING.clear + (g.r ?? 1.5) * RING.aim : (g.r ?? 1.5));
+  /**
+   * The ring round a target as the eye sees it: its points on the screen, or null (some of it behind the eye).
+   * `hidden`: the points that lie behind the foe's own hull or her ship as the eye looks (the ring is on the
+   * water, so it is not drawn there).
+   */
+  const ringPoints = (o: Offer, eye: EyePose, hidden?: boolean[]): [number, number][] | null => {
+    const rad = ringRadius(o.target);
     const y = Math.max(groundAt(o.target.x, o.target.z), SEA_Y) + 0.05;
     const pts: [number, number][] = [];
-    for (let i = 0; i < 32; i++) {
-      const a = (i / 32) * Math.PI * 2;
-      const p = projectEye(eye, [o.target.x + Math.cos(a) * rad, y, o.target.z + Math.sin(a) * rad], W(), H());
+    const n = o.target.long !== undefined ? RING.points : 32;
+    // (The hulls as they hide the water behind them: to their gunwales, not to a masthead or a rib's tip.)
+    const hulls = hidden && o.target.long !== undefined ? [{ ...heldOf(o.target), tall: RING.hull }, ...(fightHer ? [{ ...fightHer, long: 3.2, wide: 1.3, tall: RING.hull }] : [])] : [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const at: [number, number, number] = [o.target.x + Math.cos(a) * rad, y, o.target.z + Math.sin(a) * rad];
+      const p = projectEye(eye, at, W(), H());
       if (!p) return null;
       pts.push(p);
+      hidden?.push(hulls.some((q) => hides(eye.eye, at, q)));
     }
     return pts;
+  };
+  /** The ring's line: the runs of it that are seen. */
+  const ringPath = (pts: readonly [number, number][], hidden: readonly boolean[]): string => {
+    const at = (i: number): string => `${pts[i]![0].toFixed(1)} ${pts[i]![1].toFixed(1)}`;
+    const first = hidden.indexOf(true);
+    if (first < 0) return `M${pts.map((_, i) => at(i)).join('L')}Z`;
+    let d = '', pen = false;
+    for (let k = 1; k <= pts.length; k++) {
+      const i = (first + k) % pts.length;
+      if (hidden[i]) pen = false;
+      else {
+        d += `${pen ? 'L' : 'M'}${at(i)}`;
+        pen = true;
+      }
+    }
+    return d;
   };
   /** The screen's box round a target's ring (left, top, right, bottom), or null. */
   const ringBox = (o: Offer, eye: EyePose): [number, number, number, number] | null => {
@@ -475,6 +570,35 @@ export function startSea(host: SeaHost): Sea {
   let ringWas: string | null = null;
   // A find's name, written over it through the helm's eye as it is first seen: a few seconds, then gone.
   const naming: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
+  // What the shows say (order 10, ./show.ts `say`): each line a pill of the sea's own over its place on the
+  // water, moved each frame as the view in use sees it and kept wholly on the screen.
+  const spoken: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number; life: number; lift: number }[] = [];
+  show.say = (l) => {
+    const el = document.createElement('div');
+    el.className = l.name ? 'lc-sea-name' : 'lc-sea-bubble lc-sea-pop';
+    el.dataset.ui = l.ui;
+    el.style.pointerEvents = 'none';
+    if (l.name) el.textContent = l.text;
+    else {
+      const b = document.createElement('b');
+      b.textContent = l.text;
+      el.appendChild(b);
+    }
+    // (Placed by the next frame.)
+    el.hidden = true;
+    layer.appendChild(el);
+    const q = { el, at: { x: l.x, y: l.y, z: l.z }, age: 0, life: l.life ?? SAID, lift: l.name ? 14 : 8 };
+    spoken.push(q);
+    return () => {
+      el.remove();
+      const i = spoken.indexOf(q);
+      if (i >= 0) spoken.splice(i, 1);
+    };
+  };
+  /** The sea's pills over the town are hidden (as the last frame found). */
+  let pillsAway = true;
+  show.hidden = () => pillsAway;
+  layPier(world);
   const fill = (b: Bubble, text: string | null): void => {
     const k = `${b.key}|${text ?? ''}`;
     if (b.el.dataset.k === k) return;
@@ -654,17 +778,23 @@ export function startSea(host: SeaHost): Sea {
         world = w;
         voyage.world(atSeaOf(w));
         if (crates.length > 0) layCrates(w);
+        layPier(w);
       }
       const b = voyage.boat;
       const steering = host.jobs.frame.active === 'helm' && !voyage.course;
-      if (steering && host.state.seaKeys !== 1 && b.throttle > 0) {
-        host.state.seaKeys = 1;
-        host.keep();
-      }
       // (Nothing stands over the sea: the one answer to "at a helm", ../at-helm; the guide and the chapter's card wait.)
       const atHelm = host.jobs.frame.active === 'helm';
       if (atHelm !== helmUp) setAtHelm((helmUp = atHelm));
-      const keys = steering && host.state.seaKeys !== 1;
+      // The keys line, once a session (order 10): up at her first helm, gone after her first ten seconds under
+      // way (or when that helm is left), and never again till the page is opened anew.
+      if (!keysSaid.done) {
+        if (atHelm) {
+          keysSaid.seen = true;
+          if (steering && Math.abs(b.speed) > KEYS.way) keysSaid.under += dt;
+          if (keysSaid.under >= KEYS.seconds) keysSaid.done = true;
+        } else if (keysSaid.seen) keysSaid.done = true;
+      }
+      const keys = steering && !keysSaid.done;
       if (keys !== keysUp) keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
@@ -677,6 +807,8 @@ export function startSea(host: SeaHost): Sea {
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
+      // A crippled ship limps (order 10): her craft's share of its pace, the duel's, read for the ship at the helm.
+      (b as Boat).pace = contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1;
       voyage.step(dt, wind);
       const set = met?.effect.set;
       if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
@@ -723,6 +855,7 @@ export function startSea(host: SeaHost): Sea {
       const cam = view.getCamera();
       const r = view.canvas.getBoundingClientRect();
       const away = host.jobs.frame.active !== null || view.getEyeCamera() !== null || host.hidden() || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
+      pillsAway = away;
       const wreck = host.wreck;
       fill(repairB, kitLines.line('kit.mend', { gold: empire.boat.cost }));
       place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3, 100);
@@ -763,15 +896,52 @@ export function startSea(host: SeaHost): Sea {
       fill(relightB, relightHere());
       place(relightB, top, !away && lying && relight);
       // At the helm: the one ring and the one word, as the helm's eye sees them.
-      const eye = view.getEyeCamera();
-      const helming = host.jobs.frame.active === 'helm' && !!eye && !voyage.relighting;
-      offers = helming ? inReach(acts, actWorld) : [];
+      const helmEye = view.getEyeCamera();
+      const helming = host.jobs.frame.active === 'helm' && !!helmEye && !voyage.relighting;
+      const got = helming ? offered(acts, actWorld) : null;
+      offers = got?.offers ?? [];
       if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
       const cur = ringedNow();
-      const pts = cur && eye ? ringPoints(cur, eye) : null;
+      // In a fight the view opens to take in the foe that wears the ring, and her (./fight-view.ts): laid over
+      // the helm's eye here, after the job's step and before anything is drawn. Not while the frame glides out.
+      let eye = helmEye;
+      if (helmEye && atHelm && voyage.helm) {
+        fightHer = { id: 'her', x: b.x, z: b.z, heading: b.heading, ...FIGHT.her, tall: top ? Math.max(1, top.y - SEA_Y + 0.25) : FIGHT.her.tall };
+        // (Two foes: the ringed one is held, and a second that is firing at her while it is near.)
+        const foes = got?.foes ?? [];
+        const on = cur?.target.foe ? cur.target : null;
+        fightSecond = on ? secondOf(dt, b, foes, on.id, fightSecond) : { id: null, quiet: 0 };
+        const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
+        fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
+        eye = fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1);
+        if (eye !== helmEye) view.setEyeCamera(eye);
+        // A foe firing at her that the view does not show: a mark at the screen's edge points to the nearest.
+        let mark: { id: string; d: number; at: { x: number; y: number; turn: number } } | null = null;
+        for (const f of foes) {
+          if (!f.firing) continue;
+          const d = Math.hypot(f.x - b.x, f.z - b.z);
+          if (mark && d >= mark.d) continue;
+          const at = edgeOf(eye, [f.x, SEA_Y + 0.6, f.z], W(), H());
+          if (at) mark = { id: f.id, d, at };
+        }
+        fightFiring = foes.filter((f) => f.firing).map((f) => f.id);
+        fightMark = mark ? mark.id : null;
+        if (mark && fightMark) edgeMark.style.transform = `translate(${Math.round(mark.at.x)}px, ${Math.round(mark.at.y)}px) rotate(${mark.at.turn.toFixed(1)}deg)`;
+        edgeMark.hidden = !fightMark;
+      } else {
+        fight.reset();
+        fightHer = null;
+        fightHeld = [];
+        fightSecond = { id: null, quiet: 0 };
+        fightMark = null;
+        fightFiring = [];
+        edgeMark.hidden = true;
+      }
+      const hidden: boolean[] = [];
+      const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = `M${pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`;
+        const d = ringPath(pts, hidden);
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);
@@ -800,6 +970,29 @@ export function startSea(host: SeaHost): Sea {
         wordB.el.hidden = true;
       }
       ringWas = cur && pts ? cur.target.id : null;
+      // The shows' lines: over their places as the view in use sees them, the whole pill on the screen (under
+      // the top's bar and "Leave", inside the sides, above the bottom line); not while the interface is away
+      // (at the helm it is away by design, and the helm's own pills are the sea's: they show).
+      for (let i = spoken.length - 1; i >= 0; i--) {
+        const q = spoken[i]!;
+        q.age += dt;
+        if (q.age >= q.life) {
+          q.el.remove();
+          spoken.splice(i, 1);
+          continue;
+        }
+        const sp = eye ? projectEye(eye, [q.at.x, q.at.y, q.at.z], W(), H()) : (view.worldToScreen([q.at.x, q.at.y, q.at.z]) as [number, number]);
+        if (!sp || (host.hidden() && !atHelm)) {
+          q.el.hidden = true;
+          continue;
+        }
+        q.el.hidden = false;
+        const half = q.el.offsetWidth / 2 + 8, tall = q.el.offsetHeight + q.lift;
+        const x = Math.max(half, Math.min(Math.max(half, W() - half), sp[0]));
+        const y = Math.max(SAY.top + tall, Math.min(Math.max(SAY.top + tall, H() - SAY.bottom), sp[1]));
+        q.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+        if (q.age > q.life - 0.25) q.el.style.opacity = '0';
+      }
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;
@@ -861,6 +1054,7 @@ export function startSea(host: SeaHost): Sea {
         answering: horizon.answering(),
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
+        fight: { ...fight.debug(), mark: fightMark, firing: fightFiring, her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
         kit: { ...kitAboard },
         landings: landings.map((l) => ({ ...l })),
@@ -887,6 +1081,7 @@ export function startSea(host: SeaHost): Sea {
       offJob();
       if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       useSea(view.stage, null);
+      for (const q of spoken.splice(0)) q.el.remove();
       layer.remove();
     },
   };

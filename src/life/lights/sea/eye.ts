@@ -7,7 +7,8 @@ import type { EyePose } from '@/render/api';
 
 type V3 = [number, number, number];
 
-function basis(eye: EyePose, aspect: number): { f: V3; r: V3; u: V3; th: number; tv: number } {
+/** The eye's own axes (forward, right, up) and the tangents of half its field across and up. */
+export function basis(eye: EyePose, aspect: number): { f: V3; r: V3; u: V3; th: number; tv: number } {
   const y = (eye.yaw * Math.PI) / 180, p = (eye.pitch * Math.PI) / 180;
   const f: V3 = [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
   const r: V3 = [Math.cos(y), 0, -Math.sin(y)];

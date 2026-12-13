@@ -60,6 +60,11 @@ export interface Boat {
   speed: number;
   /** −1 … 1: forward (W), nothing, back (S). */
   throttle: number;
+  /**
+   * (Sea, order 10) Her craft's share of its pace now: `ctx.craftPace?.(craft)` as the shell reads it for her each
+   * frame (1, or a third for a ship the duel has crippled, "No gun"). Left out: 1. Never saved.
+   */
+  pace?: number;
 }
 
 /** The wind where she is: the way it blows toward, and how hard (0–1.2). */
@@ -161,7 +166,8 @@ export function stepBoat(boat: Boat, steer: number, wind: SeaWind, solid: Solid,
 }
 
 function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions): number {
-  const top = opts.top ?? HELM.top;
+  // (A crippled ship limps: a third of her pace under any helm, the duel's `craftPace`.)
+  const top = (opts.top ?? HELM.top) * (boat.pace ?? 1);
   const full = opts.turn ?? HELM.turn;
   const limit = opts.limit?.(boat.x, boat.z) ?? 0;
   const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, top));

@@ -29,6 +29,44 @@ export interface SeaShow {
   landings?: { id: string; x: number; y: number; z: number; yaw: number; pennant: number }[];
   /** Each lighthouse's landing in sight (order 04): steps down into the water and a ring bolt, where to lie. `yaw`: the way the steps go down. */
   steps?: { x: number; y: number; z: number; yaw: number }[];
+  /**
+   * (Order 10) A show says a line the way an act does: the sea's own pill over a place on the water, following
+   * the place, kept wholly on the screen (under the top's bar, above the bottom line), gone after its seconds
+   * and put away with the rest of the interface. Returned: takes it back at once.
+   */
+  say?(line: SeaLine): () => void;
+  /** (Order 10) Are the sea's pills over the town and her pier hidden now (the interface put away, a job or its glide, an eye in the sky, map zoom)? */
+  hidden?(): boolean;
+  /**
+   * (Order 10) The pier beside her berth: a place on it (the dock or shore nearest her berth, where the kit's
+   * crates stand) and the seaward side, the way from it across her berth to open water (a unit vector). Null:
+   * no dock or shore within reach of her berth.
+   */
+  pier?: SeaPier | null;
+}
+
+/** A line a show says (./show.ts `say`). */
+export interface SeaLine {
+  /** The pill's `data-ui`. */
+  ui: string;
+  text: string;
+  /** The place it stands over (world units). */
+  x: number;
+  y: number;
+  z: number;
+  /** Seconds it is shown (left out: SAID). */
+  life?: number;
+  /** A name's plate (as a thing sighted at sea is named) and not a word's pill. */
+  name?: boolean;
+}
+
+/** Seconds a show's line is shown when it does not say. */
+export const SAID = 2.2;
+
+export interface SeaPier {
+  x: number;
+  z: number;
+  seaward: { x: number; z: number };
 }
 
 export type KitPiece = 'oil' | 'glass' | 'grapnel';
@@ -49,10 +87,23 @@ export interface KitCrate {
 }
 
 const shows = new WeakMap<LifeStage, SeaShow>();
+/** The sea in use (one to a page): a show with no stage at hand speaks through it (`sayAtSea`). */
+let inUse: { stage: LifeStage; show: SeaShow } | null = null;
 
 export function useSea(stage: LifeStage, show: SeaShow | null): void {
-  if (show) shows.set(stage, show);
-  else shows.delete(stage);
+  if (show) {
+    shows.set(stage, show);
+    inUse = { stage, show };
+  } else {
+    shows.delete(stage);
+    if (inUse?.stage === stage) inUse = null;
+  }
+}
+
+/** A show says a line at sea (`SeaShow.say`). Returned: takes it back at once. No sea (Free build, a test with none): nothing is said. */
+export function sayAtSea(line: SeaLine, stage?: LifeStage): () => void {
+  const show = stage ? shows.get(stage) : inUse?.show;
+  return show?.say?.(line) ?? (() => {});
 }
 
 export function seaOf(stage: LifeStage): SeaShow | null {

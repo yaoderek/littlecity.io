@@ -60,6 +60,88 @@ The duel's drawing (Fighting 05b). The dark water, whitecaps and mist (03b). A t
 Sound. If at turn 110 the foe is not on screen on all four bearings in pictures, stop the rest and finish that.
 
 ## Result   (the builder fills this in, then stops)
+Built 2026-12-13 on `studio/sea/10-the-helm-in-a-fight`. Pictures are in `.context/sea-10/` of the worktree
+`wt-studio-helm`, taken from the built game on the last code commit by `.context/sea-10/shoot.mjs`.
+
+**Done**
+- **The view takes in the foe.** `fight-view.ts`: while a foe wears the ring at the helm the eye keeps the
+  helm's own turn and lens, tilts no flatter than 40 degrees down and stands back just far enough for her and
+  the foe to lie 120 px inside the screen less "Leave" and the bottom line; never nearer than the helm's own
+  eye. It eases there over about 1.1 s and back, holds 1.2 s after the ring goes, and gives way to her drag
+  while she drags and for two seconds after. Measured in the built game at 1440 × 900 and 1024 × 700: the
+  least either was inside the screen, on four bearings at 9 columns, at full reach on the beam, ahead and
+  astern, and over a ten-second hard turn, was 140 px on both screens. `10-ahead.png`, `10-astern.png`,
+  `10-beam-port.png`, `10-beam-starboard.png`, `10-reach.png`, `10-reach-ahead.png`, `10-reach-astern.png`,
+  `10-turn-1.png` to `10-turn-3.png`, each also as `-1024.png`; the easing in `10-ease-1.png` to `-3.png`.
+  Tests in `fight-view.test.ts`: nothing held hands the helm's eye back untouched; 120 px on every bearing on
+  both screens; no frame of the easing moves the eye far or turns it; her drag wins; the ten-second turn.
+- **The ring lies round the foe.** A thin pencil line on the water, an oval as long as the foe and clear of
+  its ends, hidden where the hull stands before it, still drawing tight and opening with the gun.
+  `10-ring-wide.png`, `10-ring-tight.png`, `10-ring-hulk.png` (the hole in the hulk is seen, with "A hit!"),
+  `10-ring-opening.png`, `10-ring-sloop.png` (`ready=duel`), `10-ring-gun-chase.png`, `10-ring-gun-swivel.png`.
+- **Two foes.** The ringed foe is the one held. A second foe whose aim is on her (the duel's `ring(id)`) is
+  taken into the view while it is within 16 columns, kept to 18 and through 4 s of not bearing so the view
+  does not pump; one that fires from out of the view gets a small arrow at the screen's edge. `10-duel.png`
+  (one sloop), `10-duel-two.png` (a new prepared scene of Sea's, `ready=duel-two`: her 182 px inside, the
+  sloops 140 and 214), `10-duel-mark.png` (she drags to look round, the arrow points astern). Tests: the
+  "two foes" group in `fight-view.test.ts`, and `duel-two` in `scenes.test.ts`.
+- **A show can speak.** `show.say(line)` and `sayAtSea(line)` put a line in the sea's own pill over a place
+  on the water, kept wholly on screen and clear of "Leave" and the bottom line; `show.hidden()` says whether
+  the sea's pills are away; `show.pier` gives the pier by her berth and its seaward side. The gun's own
+  stand-in (`SeaWord`'s element and placing) is gone: the class is now three lines that call `sayAtSea`, kept
+  only because `hulk.show.ts` constructs it. The gun's price tag stands on the seaward side
+  (`10-pier-tag.png`, `ready=fitout`). "A hit!" over the hulk at the helm: `10-smoke-1s.png`.
+- **A crippled ship limps.** `Boat.pace` is read once in sailing's `tick`; the sea's shell sets it each frame
+  from the duel's `craftPace(craft)`. `limp.test.ts` (3 tests): a third of her pace, a shipyard ship's too,
+  and four hits on her hull give "No gun" and a third.
+- **The keys line is said once.** Shown at her first helm of a session, gone after ten seconds under way (or
+  when that first helm is left), never again that session. Measured: on at the first helm and at 6 s under
+  way, off past ten seconds and at the second helm. `10-keys-shown.png`, `10-keys-gone.png`,
+  `10-keys-second-helm.png`.
+- **The smoke is a puff.** Half the size, gone in 1.5 s, the same warm cream. `10-smoke.png` (a third of a
+  second after the shot), `10-smoke-1s.png`, `10-smoke-gone.png`.
+- **Frame cost** at the helm in `ready=gun`, the 240 frames round each of three shots (`__lc.costs()`): life
+  mean 1.03, 1.04 and 1.04 ms (02b's: 1.2), worst 1.9, 2.8 and 4.5 ms; drawing mean 0.52 to 0.55 ms.
+- The gun's section of `acts/README.md` is brought up to 08a, with what a target may say and what a show may ask.
+
+**Not done, or not as the order words it**
+- The sloop is not drawn yet (Fighting 05b), so in `duel`, `duel-two`, `gun-chase` and `gun-swivel` the ring
+  lies round empty water. The view and the ring are right for where the sloop is; they have not been seen
+  against its hull.
+- No foe says a length today (`Foe` has `r` only), so the ring's length is the foe's radius × 4.3 (`FOE_LONG`
+  in `gun.act.ts`), which fits the hulk. A longship or a galleon will want its own number.
+- Sailing has no `ctx` (voyage calls `stepBoat` with the boat alone), so the read is `boat.pace`, filled by
+  the sea's shell from `craftPace`, not `ctx.craftPace?.(craft)` inside sailing. It is not saved.
+- The crippled pace is proven by test only; it was not seen in the browser (nothing in a prepared scene
+  wounds her four times).
+- The pier's rules (`pier.ts`, `offPier`) hold her berth and a distance, not a side, so the seaward side is
+  worked out in the sea's shell from the dock or shore column nearest her berth.
+- In `gun.show.ts` I touched, beyond the smoke and the stand-in, the price tag's side and its hiding (two
+  reads of the show), since the order asks that the tag need not guess.
+- A firing sloop is nearly always inside the view (it fires within 10 columns, the view takes in 16), so the
+  arrow shows mostly while she drags to look round or while the view eases.
+
+**Tests run**: `src/life/lights/sea` and `src/life/lights/fighting`, 49 files, 315 passed and 1 todo;
+`src/empire/voyage`, 2 files, 37 passed. Typecheck clean; eslint clean on `src/life/lights/sea` and
+`src/empire/voyage/sailing.ts`. Free build line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+**Traps**
+- `host.hidden()` is true at the helm (the bar is put away during a job). Anything the sea shows at the helm
+  must not be hidden by it; the first build of the show's lines and the arrow never appeared for this reason.
+- The fight view is set after the helm's own eye each frame (`sea.frame`), before the shows; a show that
+  projects with the sea's eye gets the fight view.
+- The saved `seaKeys` field is no longer read or written; the keys line is a thing of the session.
+- A test that wants `contentOf(e, sloop)` must `await loadContentRules()` first.
+- `shoot.mjs` wants the built game on port 5318; the server is stopped.
+
+**Asks**
+- Fighting: let a foe say its drawn length (`long`, in columns; a beam and a height would let the ring hide
+  better behind a tall hull). `gun.act.ts` already passes `long` on when it is there.
+- Fighting 05b: when the sloop is drawn, look at `10-ring-sloop.png` again; `FOE_LONG` may want changing.
+- Fighting: `hulk.show.ts` still constructs `SeaWord`; it can call `sayAtSea` and the class can go.
+- Platform or Fighting: if the pier's rules come to hold the seaward side, `show.pier` should read it from
+  there and the shell's own search (`layPier` in `start.ts`) can go.
+- Fighting: a prepared scene that leaves her with "No gun" would let the limp be seen.
 
 ## Director's notes (2026-12-13, before the start)
 - Merged since this was written: Sea 03d (her berth is on open water, `homeBerth(st, seed)`), Fighting 02c
