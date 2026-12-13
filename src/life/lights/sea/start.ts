@@ -39,7 +39,7 @@ import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
-import type { Find } from '@/world/big/finds';
+import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
@@ -50,7 +50,7 @@ import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import kitLines from './kit.lines';
-import { groundUnder, underMist } from './landfall';
+import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
 import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import './sea.css';
@@ -537,6 +537,12 @@ export function startSea(host: SeaHost): Sea {
     return o && typeof o === 'object' ? (o as Record<string, { x: number; z: number }>) : (host.state.seaLandings = {}) as Record<string, { x: number; z: number }>;
   };
   for (const [id, p] of Object.entries(keptLandings())) if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) landings.push({ id, x: p.x, y: groundAt(p.x, p.z), z: p.z, yaw: 0, pennant: 1 });
+  // Each lighthouse's landing (its steps and ring bolt), drawn once her sight has taken the cloud off its rock:
+  // near enough its lamp that, lying beside the steps, she is in reach of it.
+  const stepsOf = beacons.map((f) => ({ f, at: landingFor({ x: f.x + 0.5, z: f.z + 0.5 }, voyage.berth, { size: plan.size, height: host.height }, FIND_REACH, plan.finds.filter((q) => q !== f).map((q) => ({ x: q.x + 0.5, z: q.z + 0.5 }))) }));
+  const steps: NonNullable<SeaShow['steps']> = [];
+  show.steps = steps;
+  let stepsSeen = -1;
   /** The relight under way (where its settler landed), the view still to lift, and whether W gives the helm back. */
   let relightAt: { id: string; shore: { x: number; z: number }; lamp: { x: number; z: number } } | null = null;
   let lifting: { x: number; z: number } | null = null;
@@ -652,6 +658,11 @@ export function startSea(host: SeaHost): Sea {
       // and the view lifts from the helm to the whole shore, where the build bar is (W or a click on her: the helm).
       const rl = voyage.relighting;
       if (rl) relightAt = { id: rl.id, shore: rl.shore, lamp: rl.lamp };
+      if (stepsSeen !== host.field.version) {
+        stepsSeen = host.field.version;
+        steps.length = 0;
+        for (const q of stepsOf) if (q.at && host.field.seen(q.f.x, q.f.z)) steps.push(q.at);
+      }
       for (const l of landings) if (l.pennant < 1) l.pennant = Math.min(1, l.pennant + dt / 0.9);
       if (atHelm) helmBack = false;
       if (lifting) {
@@ -820,6 +831,7 @@ export function startSea(host: SeaHost): Sea {
         reach: offers.map((o) => o.target.id),
         kit: { ...kitAboard },
         landings: landings.map((l) => ({ ...l })),
+        steps: steps.map((p) => ({ ...p })),
         crates: crates.map((c) => ({ piece: c.piece, x: c.x, y: c.y, z: c.z, carried: c.carried })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };

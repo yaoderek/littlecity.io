@@ -1,12 +1,13 @@
 // Landfall as it is seen (Sea, order 04): the player's pennant planted at each relit lighthouse's landing, on
 // a pole a little taller than a settler, rising out of the sand as it is planted and then streaming in the
-// wind as her own pennant does. The shell says where (./show.ts `landings`). Cap: 24 pennants.
+// wind as her own pennant does; and each lighthouse's landing, stone steps down into the water with a ring bolt
+// beside them. The shell says where (./show.ts `landings`, `steps`). Caps: 24 pennants, 12 landings.
 
 import type { Mat4Like } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { easeOut } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
-import { pennantPoleMesh } from '@/parts/lights/finds';
+import { landingMesh, pennantPoleMesh } from '@/parts/lights/finds';
 import { pennantMesh } from './meshes';
 import { seaOf } from './show';
 
@@ -19,14 +20,21 @@ interface State {
   stage: LifeStage;
   poles: InstanceHandle[];
   flags: InstanceHandle[];
+  steps: InstanceHandle[];
   m: number[];
 }
 
 export default defineSystem<State>({
   id: 'lights.sea.landfall',
   order: 43,
-  create: (ctx) => ({ stage: ctx.stage, poles: [], flags: [], m: new Array<number>(16).fill(0) }),
+  create: (ctx) => ({ stage: ctx.stage, poles: [], flags: [], steps: [], m: new Array<number>(16).fill(0) }),
   update(st, _dt, signals) {
+    const steps = seaOf(st.stage)?.steps ?? [];
+    for (let i = 0; i < Math.max(Math.min(12, steps.length), st.steps.length); i++) {
+      const p = i < 12 ? steps[i] : undefined;
+      if (!p) st.steps[i]?.setMatrix(HIDDEN);
+      else (st.steps[i] ??= st.stage.spawnMesh(landingMesh(), HIDDEN)).setMatrix(place(p.x, p.y, p.z, p.yaw, 1, 1, 1, st.m));
+    }
     const all = seaOf(st.stage)?.landings ?? [];
     const n = Math.min(CAP, all.length);
     for (let i = 0; i < Math.max(n, st.poles.length); i++) {
@@ -53,6 +61,6 @@ export default defineSystem<State>({
     }
   },
   dispose(st) {
-    for (const h of [...st.poles, ...st.flags]) h.release();
+    for (const h of [...st.poles, ...st.flags, ...st.steps]) h.release();
   },
 });

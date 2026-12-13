@@ -722,3 +722,25 @@ export function pennantPoleMesh(): MeshData {
     return b.build();
   });
 }
+
+/**
+ * A lighthouse's landing (Sea, order 04): three worn stone steps going down into the water from a beach-high
+ * column's edge, and a ring bolt on a stone block beside them to lie to. Its origin is the column's middle at
+ * the ground's top; the steps go down toward +Z.
+ */
+export function landingMesh(): MeshData {
+  return cached('landing-steps', () => {
+    const b = new MeshBuilder({ ink: 'landing' });
+    b.setColor(FINDS_LOOK.oldStone).setPattern(PATTERN.none).setInk('landing-steps');
+    // (Each slab stands on the sea's floor, so nothing hangs: tops 0.12, 0.26 and 0.4 under the ground's.)
+    [0.12, 0.26, 0.4].forEach((down, i) => b.boxAt([0, -0.8, 0.5 + 0.13 + i * 0.26], [0.78 - i * 0.04, 0.8 - down, 0.26]));
+    b.setColor(FINDS_LOOK.oldShade).setInk('landing-block');
+    b.boxAt([0.3, 0, 0.3], [0.2, 0.15, 0.2]);
+    b.with({ color: '#3d3a40', ink: 'ring-bolt', pattern: PATTERN.none }, () => {
+      const pts: [number, number, number][] = [];
+      for (let i = 0; i <= 12; i++) pts.push([0.3 + Math.cos((i / 12) * Math.PI * 2) * 0.09, 0.15 + 0.08 + Math.sin((i / 12) * Math.PI * 2) * 0.09, 0.3]);
+      tube(b, pts, 0.022, { seg: 5 });
+    });
+    return b.build();
+  });
+}

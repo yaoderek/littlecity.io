@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELL_H } from '@/core/grid';
 import { addLines } from '@/i18n';
-import { groundUnder, underMist } from './landfall';
+import { groundUnder, landingFor, underMist } from './landfall';
 import lines from './landfall.lines';
 
 addLines(lines.byLang);
@@ -45,5 +45,21 @@ describe('the tag on misted ground', () => {
     expect(underMist(0)).toBe(true);
     expect(underMist(1)).toBe(true);
     expect(underMist(2)).toBe(false);
+  });
+
+  it('a landing is the beach-high column at the water nearest the way she comes, its steps toward the water', () => {
+    // A rock of 3 x 3 columns: a tall middle, a beach all round it, water beyond.
+    const size = 9;
+    const height = new Array<number>(size * size).fill(0);
+    for (let z = 3; z <= 5; z++) for (let x = 3; x <= 5; x++) height[x + z * size] = x === 4 && z === 4 ? 3 : 1;
+    const from = { x: 4.5, z: -20 };
+    const at = landingFor({ x: 4.5, z: 4.5 }, from, { size, height })!;
+    expect(at).toEqual({ x: 4.5, z: 3.5, y: CELL_H, yaw: Math.atan2(0, -1) });
+    // (A reach that is not a whole number of columns finds it as well.)
+    expect(landingFor({ x: 4.5, z: 4.5 }, from, { size, height }, 3.5)).toEqual(at);
+    // Another find lying nearer that water than the lamp: the landing goes to the next side.
+    expect(landingFor({ x: 4.5, z: 4.5 }, from, { size, height }, 6, [{ x: 4.5, z: 1.5 }])).not.toEqual(at);
+    // No beach, no landing.
+    expect(landingFor({ x: 4.5, z: 4.5 }, from, { size, height: height.map((h) => (h === 1 ? 2 : h)) })).toBeNull();
   });
 });

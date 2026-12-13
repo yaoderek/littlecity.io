@@ -27,6 +27,8 @@ export interface SeaShow {
   crates?: KitCrate[];
   /** The landings of the relit lighthouses and the pennant planted at each (`pennant`: 0 not yet, rising to 1 planted; ./landfall.show.ts). */
   landings?: { id: string; x: number; y: number; z: number; yaw: number; pennant: number }[];
+  /** Each lighthouse's landing in sight (order 04): steps down into the water and a ring bolt, where to lie. `yaw`: the way the steps go down. */
+  steps?: { x: number; y: number; z: number; yaw: number }[];
 }
 
 export type KitPiece = 'oil' | 'glass' | 'grapnel';
