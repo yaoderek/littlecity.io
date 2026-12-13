@@ -111,6 +111,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let peekUntil = 0;
   let peeking = false;
   let onMap = false;
+  /** The rate as last written (what its words round to): the words are made again only when it changes. */
+  let rateWas = NaN;
   const set = (node: HTMLElement, text: string): void => {
     if (node.textContent !== text) node.textContent = text;
   };
@@ -149,7 +151,11 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       // (Home 02, seen: the gold only once the town knows gold; Home 06a: and has had some, so the count comes
       // with the first load sold.) (Home 10: the rate beside it, inside the gold's own button: it comes and goes
       // with the gold, and is written only when the rate's tenth changes.)
-      set(rate, rateText(e.rate));
+      const tenth = e.rate < 10 ? Math.round(e.rate * 10) / 10 : Math.round(e.rate);
+      if (tenth !== rateWas) {
+        rateWas = tenth;
+        set(rate, rateText(e.rate));
+      }
       const goldOn = goldHere(e);
       if (gold.hidden === goldOn) {
         gold.hidden = !goldOn;
