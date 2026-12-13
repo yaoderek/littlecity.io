@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Four agents running (the limit), one with a browser.
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Four agents running (the limit), two with a browser (the limit).
   - **Sea.** 02 lamp rules, 03 the sea seen, the shipyard half of 06, 04 fit-out, acts, landfall and 07a
     met at sea by the rules (scenes `squall`, `castaways`; nothing drawn but the boat) merged. Written:
     03b, 06b berths used, 06c the ship's card, 07 the drawing of 07a, 09 settlers aboard and ashore.
@@ -13,32 +13,32 @@ finished phases move to `LOG.md`.
     a second Block is the first Discovery (Long or Tall house, pencilled, named on the ground), the Empire's
     own almanac (replaces "The town asks"), the night indigo with the fire's amber pool. Seen by me and
     short: a grey morning, a lantern smudge with no boat, beige-cube recipes, two notes overlapping.
-    Written: 04b the storm in the game itself, 05b night and morning, 05c the almanac. Then 06 → (07 ∥ 08).
+    **05b night and morning running** (`wt-studio-night`, Fable, browser, port 5317). Written: 05c the
+    almanac (after Platform 07), 04b the storm in the game itself. Then 06 → (07 ∥ 08).
   - **Fighting.** Survey merged: the core (`areas/fighting.md`) and orders 02 to 09, each an `a` (rules,
     Opus) and a `b` (seen, Fable, browser). 02a the ship's gun, 03a the raid as a plan and 04a the town's
     defence (`defend`: Cannon, troop, squad, her hand, a power) merged, nothing drawn; the screen still runs
     raids the old way. **05a the duel running** (`wt-studio-duel`, Opus). **02b the gun seen running**
     (`wt-studio-gunseen`, Fable, browser, port 5316). Written: 04a2 a Cannon a ship (small fix).
-  - **Platform.** 05 every price re-set and 05b a route's gold merged. **06 every scene on a sound
-    landing running** (`wt-studio-landing`, Opus): landing 3, a strand at the water. **07 nothing over the
-    sea running** (`wt-studio-helmcard`, Opus): the chapter card and the guide wait until she is left.
+  - **Platform.** 05 prices, 05b a route's gold and 06 merged: a new Empire and every scene on landing 3 (a
+    strand at the water, seen by me on seeds 7, 23, 12), no seed throws, old saves keep their landing. **07
+    nothing over the sea running** (`wt-studio-helmcard`, Opus): the card and the guide wait until she is left.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain, 03 the price and the slot, 06a the
     first three's rules merged: scenes `firstlight`, `dry-lamp`, `fallen-tower`. Prices 400, 600, 900,
     1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000. 04 the chain seen merged: eleven names,
     "Relight Wreckers' Rock · 1,200 gold", the far beam, the map's marks (scenes in its Result). Then 05 → 06.
-- Nothing waiting to merge. Derek's local preview (port 5198) is at `d10a8dac`, the dev site
-  https://yaoderek.github.io/littlecity-dev/ at `b3da472e`: both behind the trunk until Platform 06 merges. Links
-  sent: `ready=dark`, `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`.
+- Nothing waiting to merge. Derek's local preview (port 5198) and the dev site
+  https://yaoderek.github.io/littlecity-dev/ are at the trunk with Platform 06. Links sent: `ready=dark`,
+  `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`.
 
 ## Next (in order)
 
-1. Platform 06 returns: merge, open `ready=landfall` on seeds 7, 23 and 12 myself, refresh the preview,
-   publish, ping Derek with the first ten minutes (opening, second Block, almanac, night). After every
-   rules merge run `sim.test.ts`. Fighting 02b returns: a hulk with no gun fitted must wear no ring.
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 05c, Home 05b
-   (both after Platform 06, side by side), Home 04b, then Sea 03b, Lighthouses 05, Fighting 03b, Sea 09,
-   Neighbours' survey (5311). Logic slots: Platform 07 (the chapter card and the guide wait until she is
-   left; running, before 05c, same guide files), Fighting 04a2, then 06a and 08a after 05a. Next port 5317.
+1. After every rules merge run `sim.test.ts`. Fighting 02b returns: a hulk with no gun fitted must wear no
+   ring. Platform 07 returns: watch its scene, merge, then start Home 05c. Home 05b returns: its pictures.
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 05c (after
+   Platform 07, same guide files), Home 04b, then Sea 03b, Lighthouses 05, Fighting 03b, Sea 09, Neighbours'
+   survey (5311). Logic slots: Fighting 04a2 (`wt-studio-cannon` is cut), then 06a and 08a after 05a. Next
+   port 5318. Fix card: `ready=chains` frames half a screen of empty grass on the new landing.
 3. An edit with chains costs 3.68 ms of the 4 allowed (a Platform order with a browser, with the departure
    stall). Fighting's asks: Sea, the helm ring takes a changing size, a taken sloop joins as a cog;
    Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8 place longships, 6 and 7 claim a garrison, 9 claims
@@ -68,7 +68,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 24 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a (Opus), Sea 03, 04, Home 04, 05, Lighthouses 04, Fighting 02b (Fable) |
+| 1 Cores | 4 | 25 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a (Opus), Sea 03, 04, Home 04, 05, 05b, Lighthouses 04, Fighting 02b (Fable) |
 
 ## Decisions (newest first)
 
