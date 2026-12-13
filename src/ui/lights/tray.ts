@@ -155,11 +155,20 @@ export function createLightsTray(
     button.classList.toggle('lc-price-short', short);
   };
   /** The first special piece on the tray now: the divider goes before it. */
-  const firstSpecial = (): ItemId | null => EMPIRE_SPECIALS.find((id) => onTray(id, empire().specials())) ?? null;
+  /**
+   * (Home 04.) On the tray now: before gold is known (the rules' idea), no piece that costs gold is there
+   * (the first Stall, which costs Blocks then, is).
+   */
+  const listed = (id: ItemId): boolean => {
+    const e = empire();
+    if (!onTray(id, e.specials(), e.chapter)) return false;
+    return !(SPECIAL.has(id) && !e.knows('gold') && e.priceInBlocks(id as SpecialPiece) === null);
+  };
+  const firstSpecial = (): ItemId | null => EMPIRE_SPECIALS.find((id) => listed(id)) ?? null;
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
-  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}`;
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${empire().knows('gold')}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;
@@ -173,7 +182,7 @@ export function createLightsTray(
     side,
     tag,
     empirePieces: true,
-    shows: (id) => onTray(id, empire().specials(), empire().chapter),
+    shows: (id) => listed(id),
     decorate(button, id) {
       paintButton(button, id);
       // Stage 3: a power with none held is bought by the tap that picks it up (then it is in hand); short of
@@ -239,7 +248,7 @@ export function createLightsTray(
       return !tag.hidden;
     },
     slots() {
-      const shows = (id: ItemId): boolean => onTray(id, empire().specials(), empire().chapter);
+      const shows = (id: ItemId): boolean => listed(id);
       return Math.max(1, ...DRAWER_IDS.map((d) => drawerItems(d, true).filter((i) => shows(i.id)).length));
     },
     specialsChanged() {

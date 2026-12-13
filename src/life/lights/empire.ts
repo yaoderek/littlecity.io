@@ -36,13 +36,15 @@ export interface Landing {
   cove: { x: number; z: number };
   /** The rocks a settler fishes from by day (./shore/rock.ts; heading as a person's, 0 along +z). */
   rock?: { x: number; z: number; heading: number } | null;
+  /** Where the wreck lies, for a landing shaped since Home 04 (WorldPlan.landing.wreck; ./beach.ts). */
+  wreck?: { x: number; z: number; yaw: number } | null;
 }
 
 const landings = new WeakMap<LifeStage, Landing>();
 
 /** The shell says where the landing is (src/app: `setLanding(view.stage, boot.plan.landing)`). */
 export function setLanding(stage: LifeStage, landing: Landing | null): void {
-  if (landing) landings.set(stage, { fire: { ...landing.fire }, cove: { ...landing.cove }, rock: landing.rock ? { ...landing.rock } : null });
+  if (landing) landings.set(stage, { fire: { ...landing.fire }, cove: { ...landing.cove }, rock: landing.rock ? { ...landing.rock } : null, wreck: landing.wreck ? { ...landing.wreck } : null });
   else landings.delete(stage);
 }
 

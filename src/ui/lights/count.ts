@@ -129,7 +129,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       // (Mend 13: a chapter that cannot be played yet in this build has no goal to show.)
       // (Guide, marked: the goal line is always there, in every chapter: it is the way to "what now?". When
       // the goal moves on it comes in afresh, as it used to peek.)
-      const showGoal = !onMap && (opts.playable?.(e.chapter) ?? true);
+      // (Home 04: before the first roof is up nothing is on the screen but the note, the bar and the Blocks.)
+      const showGoal = !onMap && (opts.playable?.(e.chapter) ?? true) && !(opening && e.homes === 0);
       goal.hidden = !showGoal;
       const fresh = !opening && now < peekUntil;
       if (fresh !== peeking) {

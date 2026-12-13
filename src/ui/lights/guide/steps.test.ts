@@ -3,11 +3,13 @@
 import { describe, expect, test } from 'vitest';
 import { addLines } from '@/i18n';
 import kitLines from '@/life/lights/sea/kit.lines';
+import firstRoof from './first-roof.lines';
 import { roofSpot } from './spot';
 import { ACTED, advance, factsAt, firstThing, HOLD, READ, STEPS, taughtBefore, type Facts, type Progress, type Seen } from './steps';
 
 // (The mend's and the oil's lines are the sea's own file: added at the Empire's boot, and here.)
 addLines(kitLines.byLang);
+addLines(firstRoof.byLang);
 
 const fresh = (): Progress => ({ taught: new Set(), showing: null, shownFor: 0 });
 const seen = (...s: Seen[]): ReadonlySet<Seen> => new Set(s);
@@ -38,6 +40,9 @@ describe('landfall', () => {
     expect(show(p, {})).toBe('roof');
     const roof = STEPS.find((s) => s.id === 'roof')!;
     expect(roof.point?.(factsAt())).toEqual([{ world: 'spot' }]);
+    // (Home 04) The note for it: to put up a roof by the fire, in at most eight words.
+    expect(roof.text(factsAt({ inHand: 'house' }))).toBe('Put up a roof by the fire.');
+    for (const hand of ['house', null]) expect(roof.text(factsAt({ inHand: hand })).split(/\s+/).length).toBeLessThanOrEqual(8);
     // The House put down: the note says to pick it up, and points at it on the tray.
     expect(roof.text(factsAt({ inHand: null }))).toContain('Pick up the House');
     expect(roof.point?.(factsAt({ inHand: null }))).toEqual([{ ui: '.lc-item[data-item="house"]' }]);
@@ -160,8 +165,9 @@ describe('one thing at a time', () => {
     expect(STEPS.find((s) => s.id === 'stall-buy')!.text(factsAt(at))).toContain('170');
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, held: 1 }, inHand: 'stall' })).toBe('stall-place');
     // (The Stall and the Flag are set down where the player chooses: no marked square.)
-    expect(STEPS.find((s) => s.id === 'stall-place')!.point?.(factsAt({ inHand: 'stall' }))).toEqual([]);
-    expect(STEPS.find((s) => s.id === 'flag')!.point?.(factsAt({ inHand: 'flag' }))).toEqual([]);
+    // (Home 04) Nothing is asked for without a mark: the Stall and the Flag in hand have their square too.
+    expect(STEPS.find((s) => s.id === 'stall-place')!.point?.(factsAt({ inHand: 'stall' }))).toEqual([{ world: 'beside' }]);
+    expect(STEPS.find((s) => s.id === 'flag')!.point?.(factsAt({ inHand: 'flag' }))).toEqual([{ world: 'beside' }]);
     expect(STEPS.find((s) => s.id === 'homes')!.point?.(factsAt({ inHand: 'house' }))).toEqual([{ world: 'beside' }]);
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1 }, shut: true })).toBe('shut');
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1, earning: 1 }, rate: 0.4 }, ACTED)).toBe('stall-earns');

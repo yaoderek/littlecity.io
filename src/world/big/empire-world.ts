@@ -115,6 +115,8 @@ export interface WorldPlan {
    * good timber, a ruined hut: also in the landmass's `holds`).
    */
   landing: {
+    /** (Home 04.) Where the wreck lies: the middle and heading of the strand laid for it. None in a landing shaped as before Home 04. */
+    wreck?: { x: number; z: number; yaw: number };
     land: number;
     x: number;
     z: number;
@@ -275,19 +277,45 @@ const HOME_ACROSS: [number, number] = [62, 72];
  * The designed world for a seed. The map is opened at EMPIRE_SIZE while it is made and left open at
  * that size (the caller is about to play it).
  */
-export function generateEmpireWorld(seed: number, opts: { nations?: boolean } = {}): EmpireWorld {
+export function generateEmpireWorld(seed: number, opts: { nations?: boolean; landing?: 1 | 2 } = {}): EmpireWorld {
   // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the
   // finds no room, they are reserved again elsewhere.)
-  for (let variant = 0; ; variant++) {
-    try {
-      return generate(seed, variant, opts.nations !== false);
-    } catch (e) {
-      if (variant >= 5) throw e;
+  const landing = opts.landing ?? 1;
+  // (Home 04: and on the rarer seed where no reserving gives the finds room, about one in fifty, the next
+  // island that can be shaped into a landing is taken. As landings were shaped before, that seed still
+  // throws, as it always did.)
+  for (let skip = 0; ; skip++) {
+    for (let variant = 0; variant <= 5; variant++) {
+      try {
+        return generate(seed, variant, opts.nations !== false, landing, false, skip);
+      } catch (e) {
+        if (variant >= 5 && (landing < 2 || skip >= 3)) throw e;
+      }
     }
   }
 }
 
-function generate(seed: number, variant: number, withNations: boolean): EmpireWorld {
+/**
+ * How a landing is shaped (Home 04). 1: as every Empire saved before Home 04 was (the fire on the nearest
+ * dry grass to the cove's head, whatever the ground, and no word of the wreck: the town finds a place
+ * for it). 2: the fire on level ground with room for a roof beside it, and a strand of sand laid beside the
+ * cove for the wreck, clear of the stream (`landing.wreck`). A save keeps the number it was made with
+ * (`state.landing`; none: 1) and is opened with it, so no saved landing, fire or town ever moves.
+ * `generateEmpireWorld(seed)` with no `landing` said shapes it as 1 (the prepared scenes' towns are drawn on
+ * those landings); a new Empire asks for LANDING (src/app/lights.ts).
+ */
+export const LANDING = 2;
+
+/**
+ * A seed's landing alone: the home landmass exactly as `generateEmpireWorld` shapes it (the same code, left
+ * before the rest of the world is made), with its trees. For looking at many seeds quickly.
+ */
+export function generateLanding(seed: number, opts: { landing?: 1 | 2 } = {}): Pick<EmpireWorld, 'terrain'> & { landing: WorldPlan['landing']; blocks: ReadonlyMap<CellKey, Block> } {
+  const g = generate(seed, 0, false, opts.landing ?? LANDING, true, 0);
+  return { terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks };
+}
+
+function generate(seed: number, variant: number, withNations: boolean, landingV: 1 | 2, landingOnly: boolean, skip: number): EmpireWorld {
   const size = EMPIRE_SIZE;
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
@@ -400,11 +428,27 @@ function generate(seed: number, variant: number, withNations: boolean): EmpireWo
     const m = MARGIN_HOME + 2;
     home = stamp(dr, m + (dr.x1 - dr.x0) / 2 + randInt(0, 3, seed, 'lx', k), m + (dr.z1 - dr.z0) / 2 + randInt(0, 3, seed, 'lz', k), m, false);
     if (!home) continue;
-    shaped = shapeLanding(hash(seed, 'shape', k), home, height, material, owner, size);
+    shaped = shapeLanding(hash(seed, 'shape', k), home, height, material, owner, size, landingV);
+    // (Home 04: `skip` landings that could be shaped are passed over; see generateEmpireWorld.)
+    if (shaped && skip > 0) {
+      skip--;
+      // The cove, the stream and the strand it cut are its own columns: gone with the island.
+      for (const c of shaped.stream) material[c] = MAT.water;
+      shaped = null;
+    }
     if (!shaped) unstamp(home);
   }
   const lp = home!;
   const landingPlan = shaped!;
+  if (landingOnly) {
+    // (generateLanding: the home landmass and its trees, nothing else.)
+    const blocks = new Map<CellKey, Block>();
+    let seq = 1;
+    for (const c of landingPlan.trees) blocks.set(key(c % size, height[c]!, Math.floor(c / size)), { kind: 'tree', color: 0, rot: 0, seq: seq++ });
+    setMapSize(size);
+    const landing: WorldPlan['landing'] = { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds, ...(landingPlan.wreck ? { wreck: landingPlan.wreck } : {}) };
+    return { world: { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors: new Map(), edges: new Map() }, terrain: { seed, height, material }, plan: { size, landing } as WorldPlan };
+  }
   // The cove and the stream took some of its land.
   cols[lp.id] = cols[lp.id]!.filter((c) => height[c]! > 0);
   lp.area = cols[lp.id]!.length;
@@ -632,7 +676,7 @@ function generate(seed: number, variant: number, withNations: boolean): EmpireWo
   setMapSize(size);
   const plan: WorldPlan = {
     size,
-    landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds },
+    landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds, ...(landingPlan.wreck ? { wreck: landingPlan.wreck } : {}) },
     capital: { land: cp.id, x: cp.x, z: cp.z },
     lands,
     near,
@@ -711,6 +755,7 @@ function gapBetween(a: number[], b: number[], size: number, upTo: number): numbe
 interface Landing {
   fire: { x: number; z: number };
   cove: { x: number; z: number };
+  wreck?: { x: number; z: number; yaw: number };
   woods: { x: number; z: number }[];
   finds: Holding[];
   stream: number[];
@@ -724,7 +769,7 @@ interface Landing {
  * at the clearing's edge to cut) and the first hour's finds in the misted part. Null if this island
  * cannot be shaped so (the caller tries another).
  */
-function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material: Uint8Array, owner: Int32Array, size: number): Landing | null {
+function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material: Uint8Array, owner: Int32Array, size: number, v: 1 | 2 = 1): Landing | null {
   const { fireReach, tether, smallReach } = SHAPED_FOR;
   const own = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && owner[x + z * size] === land.id && height[x + z * size]! > 0;
   const [bx0, bz0, bx1, bz1] = land.box;
@@ -823,14 +868,35 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
   const grass = (x: number, z: number): boolean => own(x, z) && material[x + z * size] === MAT.grass;
   let fire: { x: number; z: number } | null = null;
   let best = Infinity;
+  const camps: { x: number; z: number; d: number }[] = [];
+  let wreck: { x: number; z: number; yaw: number } | undefined;
   for (let z = Math.floor(head.z) - 6; z <= head.z + 6; z++) {
     for (let x = Math.floor(head.x) - 6; x <= head.x + 6; x++) {
       if (!grass(x, z) || !dry(x, z)) continue;
       const d = Math.hypot(x - head.x, z - head.z);
+      if (d >= 2.5) camps.push({ x, z, d });
       if (d >= 2.5 && d < best) [best, fire] = [d, { x, z }];
     }
   }
   if (!fire) return null;
+  if (v >= 2) {
+    // (Home 04.) The nearest of those places that is a sound camp: level ground, room for a roof beside it,
+    // and a strand for the wreck. The first is the old choice, so a landing that was sound stays where it was.
+    fire = null;
+    camps.sort((a, b) => a.d - b.d);
+    for (const c of camps) {
+      if (!campGround(c, height, size)) continue;
+      const laid = layStrand(c, head, height, material, own, size);
+      if (!laid) continue;
+      if (campGround(c, height, size)) {
+        fire = { x: c.x, z: c.z };
+        wreck = laid.bed;
+        break;
+      }
+      for (const [i, h, m] of laid.was) [height[i], material[i]] = [h, m];
+    }
+    if (!fire) return null;
+  }
   const F = fire;
   const dist = (x: number, z: number): number => Math.hypot(x - F.x, z - F.z);
   const left = landCols();
@@ -909,6 +975,7 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
   return {
     fire: F,
     cove: { x: Math.round(head.x), z: Math.round(head.z) },
+    ...(wreck ? { wreck } : {}),
     woods,
     finds: [
       { kind: 'good-timber', ...timber },
@@ -917,4 +984,116 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
     stream,
     trees,
   };
+}
+
+/**
+ * A sound camp (Home 04): the ground about the fire is level (its eight neighbours at its height), a level
+ * patch of 3 by 3 lies within three columns of it, and a level column with level ground on its four sides
+ * lies two or three columns off (the first roof's square: src/ui/lights/guide/spot.ts).
+ */
+function campGround(f: { x: number; z: number }, height: Uint8Array, size: number): boolean {
+  const h = (x: number, z: number): number => (x < 0 || z < 0 || x >= size || z >= size ? 0 : height[x + z * size]!);
+  const fh = h(f.x, f.z);
+  if (fh <= 0) return false;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (h(f.x + dx, f.z + dz) !== fh) return false;
+  let patch = false, roof = false;
+  for (let dz = -3; dz <= 3; dz++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const x = f.x + dx, z = f.z + dz;
+      if (h(x, z) !== fh) continue;
+      const d = Math.hypot(dx, dz);
+      if (d >= 1.9 && d <= 3.2 && h(x + 1, z) === fh && h(x - 1, z) === fh && h(x, z + 1) === fh && h(x, z - 1) === fh) roof = true;
+      if (Math.max(Math.abs(dx), Math.abs(dz)) < 2) continue;
+      let ok = true;
+      for (let az = -1; az <= 1 && ok; az++) for (let ax = -1; ax <= 1 && ok; ax++) if (h(x + ax, z + az) !== fh) ok = false;
+      if (ok) patch = true;
+    }
+  }
+  return patch && roof;
+}
+
+/** The wreck's hull as the town lays it (src/life/lights/beach.ts: HULL_HALF, HULL_BEAM, LIT). */
+const STRAND = { half: 1.6, beam: 0.62, lit: 8.6 } as const;
+
+/**
+ * The strand (Home 04): a bed of sand at the lowest level beside the cove's water for the wreck, three to
+ * six columns from the fire and inside its light, no stream within a column and a half of it, no water
+ * between it and the fire, and nothing of the fire's own ground touched. Of the beds the shore offers, the
+ * one that changes least. Lays it (heights to 1, sand) and answers the bed (the hull's middle and heading)
+ * and what it changed, as [column, the height before, the material before]; null where the shore offers none.
+ */
+function layStrand(f: { x: number; z: number }, cove: { x: number; z: number }, height: Uint8Array, material: Uint8Array, own: (x: number, z: number) => boolean, size: number): { bed: { x: number; z: number; yaw: number }; was: [number, number, number][] } | null {
+  const fx = f.x + 0.5, fz = f.z + 0.5;
+  const at = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size;
+  const inside = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size;
+  let bestCols: number[] | null = null, bs = Infinity;
+  let bed = { x: 0, z: 0, yaw: 0 };
+  const R = 9;
+  for (let z = f.z - R; z <= f.z + R; z++) {
+    for (let x = f.x - R; x <= f.x + R; x++) {
+      if (!own(x, z) || height[x + z * size]! > 2) continue;
+      for (const [ox, oz] of [[0.5, 0.5], [0, 0.5], [0.5, 0]] as const) {
+        const cx = x + ox, cz = z + oz;
+        const d = Math.hypot(cx - fx, cz - fz);
+        if (d < 3.6 || d > 7.4) continue;
+        yaws: for (let k = 0; k < 16; k++) {
+          const yaw = (k / 16) * Math.PI * 2;
+          const dx = Math.sin(yaw), dz = Math.cos(yaw), rx = dz, rz = -dx;
+          for (const a of [-STRAND.half, STRAND.half]) if (Math.hypot(cx + dx * a - fx, cz + dz * a - fz) > STRAND.lit) continue yaws;
+          const cols = new Set<number>();
+          let water = 0, stern = 0, bow = 0, bank = 0;
+          for (let a = -STRAND.half - 1.4; a <= STRAND.half + 1.4 + 1e-6; a += 0.2) {
+            for (let c = -STRAND.beam - 1.4; c <= STRAND.beam + 1.4 + 1e-6; c += 0.2) {
+              const px = cx + dx * a + rx * c, pz = cz + dz * a + rz * c;
+              if (!inside(px, pz)) continue yaws;
+              const i = at(px, pz), h = height[i]!;
+              const la = Math.abs(a) - STRAND.half, lc = Math.abs(c) - STRAND.beam;
+              if (h === 0 && material[i] === MAT_RIVER) continue yaws;
+              if (la <= 0.7 && lc <= 0.7) {
+                // The bed and the sand about it.
+                if (h === 0) {
+                  if (la <= 0.05 && lc <= 0.05) continue yaws;
+                  continue;
+                }
+                if (h > 2 || !own(Math.floor(px), Math.floor(pz))) continue yaws;
+                if (Math.abs(Math.floor(px) - f.x) <= 1 && Math.abs(Math.floor(pz) - f.z) <= 1) continue yaws;
+                cols.add(i);
+              } else if (la <= 1.2 && lc <= 1.2) {
+                if (h === 0) {
+                  water++;
+                  if (a < -0.5) stern++;
+                  if (a > 0.5) bow++;
+                } else if (h >= 2) bank++;
+              }
+            }
+          }
+          if (water < 6) continue;
+          // The cargo is carried up to the fire: no water on the way.
+          let steps = 0, was = 1;
+          for (let j = 1; j < 12; j++) {
+            const t = j / 12, h = height[at(cx + (fx - cx) * t, cz + (fz - cz) * t)]!;
+            if (h === 0) continue yaws;
+            if (h !== was) steps++;
+            was = h;
+          }
+          let change = 0;
+          for (const i of cols) if (height[i] !== 1 || material[i] !== MAT.sand) change++;
+          // On the cove's side of the fire (the town grows on the other: a strand there would cut its ground).
+          const cl = Math.hypot(cove.x - fx, cove.z - fz) || 1;
+          const toCove = ((cx - fx) * (cove.x - fx) + (cz - fz) * (cove.z - fz)) / cl;
+          const s = 0.5 * change + 0.01 * bank + 0.45 * Math.abs(d - 5) + 0.25 * Math.hypot(cx - cove.x, cz - cove.z) + (toCove < 1 ? 3 + 0.5 * (1 - toCove) : 0) + (bow > stern ? 1.2 : 0) + 0.8 * steps;
+          if (s < bs) [bs, bestCols, bed] = [s, [...cols], { x: cx, z: cz, yaw }];
+        }
+      }
+    }
+  }
+  if (!bestCols) return null;
+  const laid: [number, number, number][] = [];
+  for (const i of bestCols) {
+    if (height[i] === 1 && material[i] === MAT.sand) continue;
+    laid.push([i, height[i]!, material[i]!]);
+    height[i] = 1;
+    material[i] = MAT.sand;
+  }
+  return { bed, was: laid };
 }

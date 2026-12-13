@@ -13,6 +13,7 @@
 import { t } from '@/i18n';
 import hands from '../hands.lines';
 import kitLines from '@/life/lights/sea/kit.lines';
+import firstRoof from './first-roof.lines';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
@@ -97,7 +98,8 @@ export interface Step {
 
 const item = (id: string): Target => ({ ui: `.lc-item[data-item="${id}"]` });
 /** A House block to add: in hand, a marked square beside the houses; else its button on the tray. */
-const setDown = (piece: string) => (f: Facts): readonly Target[] => (f.inHand === piece ? (piece === 'house' ? [{ world: 'beside' }] : []) : [item(piece)]);
+// (Home 04: any piece the guide asks for has its square, the Flag too; none found, the hand shows nothing.)
+const setDown = (piece: string) => (f: Facts): readonly Target[] => (f.inHand === piece ? [{ world: 'beside' }] : [item(piece)]);
 const BLOCKS = { ui: '[data-ui="blocks-open"]' };
 const GOAL: Target = { ui: '[data-ui="goal-line"]' };
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
@@ -121,7 +123,8 @@ export const STEPS: readonly Step[] = [
     goal: true,
     when: (f) => f.chapter <= 1 && f.goalDone < 1,
     done: (f) => f.goalDone >= 1 || f.chapter > 1,
-    text: (f) => (f.inHand === 'house' ? t('The House is in your hand. Tap the marked ground to put up a roof.') : t('Pick up the House, then tap the ground by the fire.')),
+    // (Home 04: at most eight words, and never "marked": the square glows where one is found.)
+    text: (f) => firstRoof.line(f.inHand === 'house' ? 'first-roof.put' : 'first-roof.pick'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'spot' }] : [item('house')]),
   },
   {
