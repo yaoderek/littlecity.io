@@ -104,11 +104,11 @@ const boxCorners = (b: HullBox): [number, number][] => {
   return [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, c]) => [b.x + fx * a! - fz * c!, b.z + fz * a! + fx * c!] as [number, number]);
 };
 
-/** (Sea 14) How deep two rectangles lie in each other (columns, the least push that parts them); 0 apart or touching. */
-export function overlapOf(a: HullBox, b: HullBox): number {
-  const reach = (Math.hypot(a.long, a.beam) + Math.hypot(b.long, b.beam)) / 2;
-  if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return 0;
-  const ca = boxCorners(a), cb = boxCorners(b);
+/**
+ * (Sea 18) The one test of two rectangles (the helm's, the duel's, the craft that give way): how deep they lie in each
+ * other along the axis that parts them soonest (columns), or 0 when some axis shows water between them (or they touch).
+ */
+function depthOf(a: HullBox, b: HullBox, ca: readonly [number, number][], cb: readonly [number, number][]): number {
   let depth = Infinity;
   for (const h of [a.heading, a.heading + 90, b.heading, b.heading + 90]) {
     const [ux, uz] = directionOf(h);
@@ -126,6 +126,29 @@ export function overlapOf(a: HullBox, b: HullBox): number {
     depth = Math.min(depth, over);
   }
   return depth;
+}
+
+/** (Sea 14) How deep two rectangles lie in each other (columns, the least push that parts them); 0 apart or touching. */
+export function overlapOf(a: HullBox, b: HullBox): number {
+  const reach = (Math.hypot(a.long, a.beam) + Math.hypot(b.long, b.beam)) / 2;
+  if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return 0;
+  return depthOf(a, b, boxCorners(a), boxCorners(b));
+}
+
+const segGap = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
+  const vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
+  const k = len > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len)) : 0;
+  return Math.hypot(px - ax - vx * k, pz - az - vz * k);
+};
+/** (Sea 18, the duel's, moved here) Water between two hulls (columns, edge to edge); below 0 they overlap (by `overlapOf`). */
+export function hullGap(a: HullBox, b: HullBox): number {
+  const ca = boxCorners(a), cb = boxCorners(b);
+  const depth = depthOf(a, b, ca, cb);
+  if (depth > 0) return -depth;
+  let g = Infinity;
+  for (const [p, q] of [[ca, cb], [cb, ca]] as const)
+    for (const [x, z] of p) for (let i = 0; i < 4; i++) g = Math.min(g, segGap(x, z, q[i]![0], q[i]![1], q[(i + 1) % 4]![0], q[(i + 1) % 4]![1]));
+  return g;
 }
 
 /** (Sea 14) The deepest any of `hulls` lies in `her`; 0 when she touches none. */

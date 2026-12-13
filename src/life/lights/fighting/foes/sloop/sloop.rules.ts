@@ -199,7 +199,7 @@ export default defineRules<SloopBag, Sloops>({
         prizes: () =>
           Object.entries(bag.ships)
             .filter(([, s]) => s.struck && !s.won)
-            .map(([id, s]) => ({ id: foeId(id), x: s.x, z: s.z, heading: s.heading })),
+            .map(([id, s]) => ({ id: foeId(id), x: s.x, z: s.z, heading: s.heading, long: SLOOP_LONG, beam: SLOOP_BEAM })),
         taken(fid) {
           const s = ofFoe(fid)?.[1];
           if (s?.struck) s.won = true;

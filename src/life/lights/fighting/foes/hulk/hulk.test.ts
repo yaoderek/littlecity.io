@@ -14,7 +14,7 @@ import { allActs, inReach, type ActWorld } from '@/life/lights/sea/acts';
 import gunLines from '@/life/lights/sea/acts/gun.lines';
 import gun, { GUN } from '@/life/lights/sea/acts/gun.rules';
 import lines from './hulk.lines';
-import hulk, { HULK } from './hulk.rules';
+import hulk, { HULK, HULK_BEAM, HULK_LONG } from './hulk.rules';
 import scene, { GUN_SCENE } from './hulk.scene';
 
 addLines(lines.byLang);
@@ -72,7 +72,7 @@ describe('the hulk', () => {
     const d = Math.hypot(at.x - HOME.x, at.z - HOME.z);
     expect(d).toBeGreaterThanOrEqual(HULK.near - 1);
     expect(d).toBeLessThanOrEqual(HULK.far + 1);
-    expect(s.e.foes()).toEqual([{ id: s.h.id, owner: 'hulk', x: at.x, z: at.z, r: 0.9, hits: 3, taken: 0, afloat: true, heading: s.h.heading }]);
+    expect(s.e.foes()).toEqual([{ id: s.h.id, owner: 'hulk', x: at.x, z: at.z, r: 0.9, hits: 3, taken: 0, afloat: true, heading: s.h.heading, long: HULK_LONG, beam: HULK_BEAM }]);
     // (None while the boat is a wreck.)
     const w = sea({ boatRepaired: false });
     w.run(2);

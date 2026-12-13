@@ -11,7 +11,7 @@ import { addLines } from '@/i18n';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import gun, { GUN } from '@/life/lights/sea/acts/gun.rules';
 import lines from './sloop.lines';
-import sloop, { beaten, placeSloop, SLOOP, taken } from './sloop.rules';
+import sloop, { beaten, placeSloop, SLOOP, SLOOP_BEAM, SLOOP_LONG, taken } from './sloop.rules';
 import duelScene, { DUEL_SCENE } from './duel.scene';
 import hulk from '../hulk/hulk.rules';
 import { Stage } from '@/app/lights-ready';
@@ -89,7 +89,7 @@ describe("the wreckers' sloop", () => {
     expect(beaten(s.ctx(), 'wreckers')).toBe(true);
     expect(s.e.foes()).toEqual([]);
     const w = s.sl.ships.wreckers!;
-    expect(s.d.prizes()).toEqual([{ id: 'sloop-wreckers', x: w.x, z: w.z, heading: w.heading }]);
+    expect(s.d.prizes()).toEqual([{ id: 'sloop-wreckers', x: w.x, z: w.z, heading: w.heading, long: SLOOP_LONG, beam: SLOOP_BEAM }]);
     // (Saved beaten: still beaten, still a prize.)
     const mid = createEmpire(1, JSON.parse(JSON.stringify(s.e.snapshot())), 0, [duel, gun, sloop]);
     expect(contentOf(mid, sloop)!.beaten('wreckers')).toBe(true);

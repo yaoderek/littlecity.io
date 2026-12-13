@@ -145,7 +145,7 @@ export function drawnTrader(stage: LifeStage): { x: number; y: number; z: number
 }
 
 /** What the towns' life is doing (tests and the pictures). */
-export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; state: string } | null; carrying: number; carried: number; crew: number; landed: number } | null {
+export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; heading: number; state: string } | null; carrying: number; carried: number; crew: number; landed: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   const boat = st.show?.trader;
@@ -154,7 +154,10 @@ export function townsLife(stage: LifeStage): { puffs: number; banners: Record<st
   const banners: Record<string, BannerBand | null> = {};
   for (const [id, b] of st.banners) banners[id] = b.up?.band ?? null;
   const at = boat ? boat.route.at(Math.min(boat.route.length - BOW_OFF, boat.boat.p * (boat.route.length - BOW_OFF))) : null;
-  return { puffs, banners, boat: boat && at ? { x: at.x, z: at.z, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
+  // (Sea 18) Her heading as she is drawn (the helm's degrees: 0 toward −z); before she is first drawn, along her way.
+  const yaw = Number.isFinite(st.yaw) && st.ship ? st.yaw : at ? at.yaw + (boat!.boat.speed < -0.01 || boat!.boat.state === 'back' ? Math.PI : 0) : 0;
+  const heading = ((((yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
+  return { puffs, banners, boat: boat && at ? { x: at.x, z: at.z, heading, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
 }
 
 // ───────────────────────────────────────────────────────────────── smoke ──

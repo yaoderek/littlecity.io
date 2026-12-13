@@ -15,6 +15,10 @@ import { rand } from '@/core/rand';
 import { atHelmOf, herOf } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 
+/** (Sea 18) Her hull as drawn (columns): the longship's drawing (5.4 by 1.2) at its sea size 0.72 (./hulk.show.ts `SIZE`). */
+export const HULK_LONG = 5.4 * 0.72;
+export const HULK_BEAM = 1.2 * 0.72;
+
 export const HULK = {
   /** A new hulk lies this many columns from the boat. */
   near: 10,
@@ -169,7 +173,7 @@ export default defineRules<HulkBag, Hulk>({
     const id = (): string | null => (bag.at ? `hulk-${bag.n}` : null);
     ctx.claimFoes(
       'hulk',
-      () => (bag.at ? [{ id: id()!, x: bag.at.x, z: bag.at.z, r: HULK.hull, hits: HULK.hits, taken: bag.taken, afloat: true, heading: bag.heading }] : []),
+      () => (bag.at ? [{ id: id()!, x: bag.at.x, z: bag.at.z, r: HULK.hull, long: HULK_LONG, beam: HULK_BEAM, hits: HULK.hits, taken: bag.taken, afloat: true, heading: bag.heading }] : []),
       (struck) => {
         if (!bag.at || struck !== id()) return;
         bag.taken++;
