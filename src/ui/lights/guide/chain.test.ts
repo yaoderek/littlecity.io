@@ -89,7 +89,7 @@ describe('a wish, then the Flag, then quiet', () => {
 
   test('after the Flag: nothing for six seconds, one note at the beached boat, then chapter 3 waits', () => {
     const mark = step('chapter-3');
-    const at3 = { chapter: 3, knows: { ...KNOWS, chain: true, flag: true }, boat: { repaired: false, cost: 20, oil: 0 } } as Partial<Facts>;
+    const at3 = { chapter: 3, knows: { ...KNOWS, chain: true, flag: true }, boat: { repaired: false, cost: 20, oil: false } } as Partial<Facts>;
     expect(mark.when(factsAt({ ...at3, flagFor: 0 }))).toBe(false);
     expect(mark.when(factsAt({ ...at3, flagFor: FLAG_HUSH - 0.5 }))).toBe(false);
     expect(mark.when(factsAt({ ...at3, flagFor: FLAG_HUSH + 0.5 }))).toBe(true);
@@ -135,9 +135,11 @@ describe('the wishes shown, and the town\'s name', () => {
   test('the three worst, one to a home; each opens the almanac at what would answer it', () => {
     const w = [1, 1, 2, 3, 4].map((home) => ({ home }));
     expect(wishesShown(w).map((x) => x.home)).toEqual([1, 2, 3]);
-    expect(wishEntry({ good: 'apples', entry: 'orchard', build: 'orchard', seller: null })).toBe('orchard');
-    expect(wishEntry({ good: 'fish', entry: null, build: null, seller: null })).toBe('pier');
-    expect(wishEntry({ good: 'loaves', entry: null, build: null, seller: null })).toBe('bakery');
+    expect(wishEntry({ good: 'apples', entry: 'orchard', build: 'orchard', why: 'unmade' })).toBe('orchard');
+    expect(wishEntry({ good: 'fish', entry: null, build: null, why: 'unmade' })).toBe('pier');
+    expect(wishEntry({ good: 'loaves', entry: null, build: 'bakery', why: 'unmade' })).toBe('bakery');
+    // Made, but sold too far away: no drawing answers it, and the sheet opens plainly.
+    expect(wishEntry({ good: 'grain', entry: null, build: null, why: 'far' })).toBe('');
   });
 
   test('the same world always has the same name, never a neighbour\'s', () => {

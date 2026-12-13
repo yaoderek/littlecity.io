@@ -71,8 +71,11 @@ const HEART_MS = 1500;
 const MAKER: Readonly<Record<string, string>> = { apples: 'orchard', fish: 'pier', grain: 'wheat-field', flour: 'windmill', loaves: 'bakery', wool: 'paddock', herbs: 'herb-garden', honey: 'hives' };
 
 /** The almanac's entry that would answer a wish: the rules' own, else the seller's kind, else the good's maker. */
-export function wishEntry(w: Pick<Wish, 'good' | 'entry' | 'build' | 'seller'>): string {
-  return w.entry ?? w.build ?? MAKER[w.good] ?? w.seller?.kind ?? '';
+export function wishEntry(w: Pick<Wish, 'good' | 'entry' | 'build' | 'why'>): string {
+  // (A good made but sold too far from this home has no building to draw: a seller nearer is the answer, and
+  // the Stall is a piece of the bar, not a drawing. The sheet opens plainly.)
+  if (w.why === 'far') return '';
+  return w.entry ?? w.build ?? MAKER[w.good] ?? '';
 }
 
 /** The wishes shown: the worst first, one to a home, WISHES_SHOWN at most. */

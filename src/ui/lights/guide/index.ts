@@ -244,7 +244,7 @@ export function createGuide(o: {
     const ships = e.ships();
     // (Home 06b) The Flag's moment in this sitting: while the town gathers and the banner goes up, and for how
     // long it has been over since.
-    const moment = flagOn(o.stage);
+    const moment = flagOn(o.stage)?.phase ?? null;
     if (moment) {
       flagSeen = true;
       flagOver = null;
