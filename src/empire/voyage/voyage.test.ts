@@ -448,3 +448,59 @@ describe('the boat', () => {
     expect(fresh.boat.x).toBe(fresh.berth.x);
   });
 });
+
+describe('carrying up (Lighthouses 05)', () => {
+  test('lying off a lighthouse that still wants what is aboard she offers the carry, not the relight; the rower sets it down, no lamp is lit and no gold is asked', () => {
+    const owed = { oil: 4 }, has = { oil: 2, blocks: 0 };
+    const rules = Object.assign(fakeRules(), {
+      relightBlock: (): 'owed' | null => (owed.oil > 0 ? 'owed' : null),
+      owed: () => ({ ...owed }),
+      aboard: () => ({ ...has }),
+      carryUp: () => {
+        const n = Math.min(owed.oil, has.oil);
+        owed.oil -= n;
+        has.oil -= n;
+        return { oil: n, blocks: 0 };
+      },
+    });
+    const { v, w } = boatIn(7, rules);
+    sailTheWay(v, w);
+    expect(v.carryUp()).toBe('moving');
+    v.takeHelm(false);
+    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
+    expect(v.offersCarry()).toEqual({ id: 'beacon', oil: 2, blocks: 0 });
+    expect(v.offersRelight()).toBe(false);
+    let down: { id: string; oil: number; blocks: number } | null = null, lit = false;
+    v.on('carried', (p) => (down = p));
+    v.on('lit', () => (lit = true));
+    expect(v.carryUp()).toBeNull();
+    expect(v.relighting?.carry).toEqual({ oil: 2, blocks: 0 });
+    expect(v.carryUp()).toBe('busy');
+    let t = 0;
+    while (!down && t < 20) {
+      v.step(0.1, WIND);
+      t += 0.1;
+    }
+    expect(t).toBeGreaterThanOrEqual(ROW + CLIMB - 0.2);
+    expect(down).toEqual({ id: 'beacon', oil: 2, blocks: 0 });
+    expect(lit).toBe(false);
+    expect(rules.gold).toBe(2000);
+    expect(rules.relit).toEqual([]);
+    // The rower comes back; nothing aboard now, nothing to carry, and two casks still owed: no relight either.
+    for (let i = 0; i < 100; i++) v.step(0.1, WIND);
+    expect(v.relighting).toBeNull();
+    expect(v.offersCarry()).toBeNull();
+    expect(v.carryUp()).toBe('none');
+    expect(v.offersRelight()).toBe(false);
+  });
+
+  test('rules that know nothing of carrying (an old host): never offered', () => {
+    const { v, w } = boatIn(7);
+    sailTheWay(v, w);
+    v.takeHelm(false);
+    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
+    expect(v.offersCarry()).toBeNull();
+    expect(v.carryUp()).toBe('none');
+    expect(v.offersRelight()).toBe(true);
+  });
+});

@@ -45,6 +45,9 @@ import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boa
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
 import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
+import { carryAct, carryWord } from '../lighthouses/carry';
+import { CARRIED, pierLoads, pierSpot, type PierLoad } from '../lighthouses/price';
+import priceLines from '../lighthouses/price.lines';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
@@ -214,11 +217,13 @@ export function startSea(host: SeaHost): Sea {
     return out;
   };
   /** (Order 10) The pier beside her berth as a show is told it: the nearest of those columns, and the way from it across her berth to open water. */
+  let pierY = SEA_Y;
   const layPier = (w: World): void => {
     const at = byBerth(w)[0];
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
     const d = Math.hypot(dx, dz);
     show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d } } : null;
+    pierY = at?.y ?? SEA_Y;
   };
   const layCrates = (w: World): void => {
     const spots = crateSpots(w);
@@ -259,7 +264,8 @@ export function startSea(host: SeaHost): Sea {
   const W = (): number => view.canvas.clientWidth, H = (): number => view.canvas.clientHeight;
   const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => projectEye(eye, [p.x, p.y, p.z], W(), H());
   // The acts (./acts, found by file name): the nearest thing in reach of her wears the one ring and the one word.
-  const acts = allActs();
+  // (Lighthouses 05: "Carry up" comes before the relight's own word for a lighthouse that still wants what she has aboard.)
+  const acts = [carryAct, ...allActs()];
   const actWorld: ActWorld = {
     empire,
     voyage,
@@ -451,6 +457,45 @@ export function startSea(host: SeaHost): Sea {
       },
     },
   ];
+  // (Lighthouses 05) The price on the pier's end: a tag on the casks and on the blocks, as on a kit crate; a
+  // click on the tag or on the thing loads one boatload aboard her.
+  let pierHas: PierLoad[] = [];
+  let pierIn = 0;
+  const byPier = (): boolean => !!show.pier && Math.hypot(voyage.boat.x - show.pier.x, voyage.boat.z - show.pier.z) <= 12;
+  const loadNow = (what: PierLoad['what'], el: HTMLElement | null): void => {
+    if (empire.load(what) > 0) {
+      pierIn = 0;
+      host.keep();
+      return;
+    }
+    if (el) no(el);
+    host.tell(what === 'oil' ? t('Not enough gold') : priceLines.line('price.no-blocks'));
+  };
+  const loadTag = (what: PierLoad['what']): Bubble => {
+    const b = bubble(`sea-load-${what}`, '<i></i>', (el) => loadNow(what, el));
+    b.el.classList.add('lc-sea-tag');
+    return b;
+  };
+  const loadTags: Record<PierLoad['what'], Bubble> = { oil: loadTag('oil'), blocks: loadTag('blocks') };
+  /** May a boatload go aboard now: she lies by the pier, nobody at her helm, the town's view. */
+  const loading = (): boolean => voyage.repaired && !voyage.helm && !voyage.launching && !voyage.relighting && host.jobs.frame.active === null && byPier();
+  const pierTap = CARRIED.map((what) => ({
+    hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): number | null => {
+      const l = pierHas.find((q) => q.what === what);
+      if (!l || l.n <= 0 || !show.pier || !loading()) return null;
+      const at = pierSpot(show.pier, what, pierHas.length > 1);
+      return hitSphere(o, d, { x: at.x, y: pierY + 0.2, z: at.z }, 0.34);
+    },
+    act: (): void => loadNow(what, loadTags[what].el),
+  }));
+  const offPierTap = addTapTargets(view.stage, () => pierTap);
+  // (Lighthouses 05) Lying off a lighthouse that still wants what is aboard: "Carry up 2 casks", where the relight's pill stands.
+  const carryB = bubble('sea-carry', '', (b) => {
+    const why = voyage.carryUp();
+    if (why === null) return;
+    no(b);
+    if (why === 'moving') host.tell(t('Let her lie still first'));
+  });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
     const why = voyage.relight();
     if (why === null) {
@@ -893,6 +938,33 @@ export function startSea(host: SeaHost): Sea {
         tag.el.style.setProperty('--fly', `${Math.round(fly)}px`);
         if (!tag.el.hidden) stood.push({ x: sx + fly, y: sy - lift, w: wide });
       }
+      // (Lighthouses 05) The price's tags on the pier's end, kept clear of the kit's and of her.
+      if ((pierIn -= dt) <= 0) {
+        pierIn = 0.25;
+        pierHas = pierLoads(empire);
+      }
+      for (const what of CARRIED) {
+        const tag = loadTags[what];
+        const l = pierHas.find((q) => q.what === what);
+        if (!l || l.n <= 0 || !show.pier || away || !loading()) {
+          tag.el.hidden = true;
+          continue;
+        }
+        fill(tag, what === 'oil' ? priceLines.line('price.load-oil', { n: l.n, gold: l.gold }) : priceLines.line('price.load-blocks', { n: l.n }));
+        const at = pierSpot(show.pier, what, pierHas.length > 1);
+        const [sx, sy] = view.worldToScreen([at.x, pierY + 0.55, at.z]);
+        const wide = tag.el.offsetWidth || 160;
+        const fly = top ? (sx < view.worldToScreen([top.x, top.y, top.z])[0] ? -1 : 1) * (wide / 2 - 14) : 0;
+        let lift = 0;
+        while (lift < 120 && stood.some((p) => Math.abs(p.x - (sx + fly)) < (p.w + wide) / 2 + 6 && Math.abs(p.y - (sy - lift)) < 30)) lift += 30;
+        place(tag, { x: at.x, y: pierY + 0.55, z: at.z }, true, -40, lift);
+        tag.el.style.setProperty('--lift', `${lift}px`);
+        tag.el.style.setProperty('--fly', `${Math.round(fly)}px`);
+        if (!tag.el.hidden) stood.push({ x: sx + fly, y: sy - lift, w: wide });
+      }
+      const carry = lying ? voyage.offersCarry() : null;
+      fill(carryB, carry ? carryWord(carry) : null);
+      place(carryB, top, !away && !!carry);
       fill(relightB, relightHere());
       place(relightB, top, !away && lying && relight);
       // At the helm: the one ring and the one word, as the helm's eye sees them.
@@ -1067,6 +1139,7 @@ export function startSea(host: SeaHost): Sea {
       offFound();
       offRelit();
       offHerTap();
+      offPierTap();
       offMistTap();
       setAtHelm(false);
       window.removeEventListener('keydown', onKey);

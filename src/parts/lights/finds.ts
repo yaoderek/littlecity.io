@@ -744,3 +744,136 @@ export function landingMesh(): MeshData {
     return b.build();
   });
 }
+
+// ───────────────────────────────────── the price carried (Lighthouses 05) ──
+
+/** The carried things' own colours: a cask's warm oak and its amber head, cut stone light and in shade, a lantern's brass. */
+export const PRICE_LOOK = { stave: '#b9824a', hoop: '#5a4334', head: '#e9b04a', block: '#e6d3ae', blockShade: '#cdb78f', brass: '#c9a13e', post: '#7a5a3e' } as const;
+
+/**
+ * A cask of lamp oil standing on its end, 0.44 tall and 0.34 across its belly: oak staves, two dark hoops, an
+ * amber head (the oil's own colour), so it is told from a crate at a glance. On the pier, on her deck, and (drawn
+ * bigger) at a lighthouse's foot.
+ */
+export function caskMesh(): MeshData {
+  return cached('price-cask', () => {
+    const b = new MeshBuilder({ ink: 'price-cask' });
+    b.setColor(PRICE_LOOK.stave).setPattern(PATTERN.planks).setInk('cask');
+    b.lathe([[0.125, 0], [0.16, 0.11], [0.17, 0.22], [0.16, 0.33], [0.125, 0.44], [0, 0.44]], { segments: 10, capBottom: true });
+    b.setColor(PRICE_LOOK.hoop).setPattern(PATTERN.none).setInk('cask-hoop');
+    for (const [y, r] of [[0.07, 0.15], [0.32, 0.165]] as const) b.lathe([[r, y], [r + 0.014, y + 0.008], [r + 0.014, y + 0.045], [r, y + 0.053]], { segments: 10 });
+    b.setColor(PRICE_LOOK.head).setInk('cask-head');
+    b.lathe([[0.1, 0.44], [0.1, 0.452], [0, 0.452]], { segments: 10 });
+    return b.build();
+  });
+}
+
+/**
+ * A boatload of cut blocks, ten of them: a course five long and two deep, 1.5 by 0.3 by 0.6, its joints open so
+ * the blocks count. `shade`: the darker stone (courses laid one on another alternate, and so count by eye too).
+ * Its origin is the middle of its foot; it runs along X.
+ */
+export function blockCourseMesh(shade = false): MeshData {
+  return cached(`price-course-${shade ? 1 : 0}`, () => {
+    const b = new MeshBuilder({ ink: `price-course-${shade ? 1 : 0}` });
+    b.setColor(shade ? PRICE_LOOK.blockShade : PRICE_LOOK.block).setPattern(PATTERN.none);
+    for (let k = 0; k < 2; k++)
+      for (let i = 0; i < 5; i++) {
+        b.setInk(`block-${k}-${i}`);
+        b.boxAt([(i - 2) * 0.3, 0, (k - 0.5) * 0.3], [0.27, 0.28 + rnd(i, k) * 0.02, 0.27]);
+      }
+    return b.build();
+  });
+}
+
+/**
+ * A lantern on a post stuck in the ground, 1.1 tall: someone is at work here. The post, a little bracket, and
+ * the lantern's brass frame; its light is `lanternGlowMesh` (drawn apart, so it can waver).
+ */
+export function footLanternMesh(): MeshData {
+  return cached('price-lantern', () => {
+    const b = new MeshBuilder({ ink: 'price-lantern' });
+    b.with({ color: PRICE_LOOK.post, ink: 'lantern-post', pattern: PATTERN.none }, () => {
+      tube(b, [[0, -0.2, 0], [0.01, 0.5, 0], [0, 1.02, 0]], [0.04, 0.035, 0.03], { seg: 6 });
+      tube(b, [[0, 1, 0], [0.12, 1.06, 0], [0.2, 1.02, 0]], 0.02, { seg: 5 });
+    });
+    b.with({ color: PRICE_LOOK.brass, ink: 'lantern-frame', pattern: PATTERN.none }, () => {
+      b.boxAt([0.2, 0.98, 0], [0.13, 0.03, 0.13]);
+      b.boxAt([0.2, 0.7, 0], [0.13, 0.03, 0.13]);
+    });
+    return b.build();
+  });
+}
+
+/**
+ * A foot lantern's light: a small self-lit warm heart, 0.24 tall from its origin (placed in the lantern's frame):
+ * amber below and above, a pale band where the flame is, so it reads as lit by day against the amber cloud.
+ */
+export function lanternGlowMesh(): MeshData {
+  return cached('price-lantern-glow', () => {
+    const b = new MeshBuilder({ ink: 'price-lantern-glow' });
+    b.setPattern(PATTERN.glow).setColor('#ff9f38').setInk('lantern-glow-low');
+    b.lathe([[0, 0], [0.085, 0.04], [0.1, 0.085]], { segments: 8 });
+    b.setColor('#fff0b8').setInk('lantern-glow-heart');
+    b.lathe([[0.1, 0.085], [0.102, 0.12], [0.09, 0.165]], { segments: 8 });
+    b.setColor('#ff9f38').setInk('lantern-glow-top');
+    b.lathe([[0.09, 0.165], [0.06, 0.21], [0, 0.24]], { segments: 8 });
+    return b.build();
+  });
+}
+
+/** A boatload of blocks as it stands on the pier and on her deck: ten small cut blocks, six under four, 0.5 by 0.32 by 0.34. */
+export function blockPileMesh(): MeshData {
+  return cached('price-pile', () => {
+    const b = new MeshBuilder({ ink: 'price-pile' });
+    b.setPattern(PATTERN.none);
+    const s = 0.165;
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) b.with({ color: PRICE_LOOK.blockShade, ink: `pile-a-${i}-${k}` }, () => b.boxAt([(i - 1) * s, 0, (k - 0.5) * s], [s - 0.015, s - 0.01, s - 0.015]));
+    for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) b.with({ color: PRICE_LOOK.block, ink: `pile-b-${i}-${k}` }, () => b.boxAt([(i - 0.5) * s + 0.02, s - 0.01, (k - 0.5) * s], [s - 0.015, s - 0.01, s - 0.015]));
+    return b.build();
+  });
+}
+
+/**
+ * The working stage's deck at a lighthouse's foot while its price is paid: planks one column square (scaled to
+ * its run and depth), their top at the origin, a kerb along the seaward edge (+Z).
+ */
+export function stageDeckMesh(): MeshData {
+  return cached('price-stage', () => {
+    const b = new MeshBuilder({ ink: 'price-stage' });
+    b.setColor('#d6ab72').setPattern(PATTERN.planks).setInk('stage-deck');
+    b.boxAt([0, -0.12, 0], [1, 0.12, 1]);
+    b.setColor(PRICE_LOOK.post).setPattern(PATTERN.none).setInk('stage-beam');
+    b.boxAt([0, -0.26, 0.46], [1.02, 0.14, 0.08]);
+    b.boxAt([0, -0.26, -0.46], [1.02, 0.14, 0.08]);
+    return b.build();
+  });
+}
+
+/** One of the stage's legs: a post one column long hanging from the origin (scaled down to the rock or the water). */
+export function stagePostMesh(): MeshData {
+  return cached('price-stage-post', () => {
+    const b = new MeshBuilder({ ink: 'price-stage-post' });
+    b.setColor(PRICE_LOOK.post).setPattern(PATTERN.none).setInk('stage-post');
+    b.boxAt([0, -1, 0], [0.11, 1, 0.11]);
+    return b.build();
+  });
+}
+
+/**
+ * A puff of the watch fire's smoke as it is drawn from far: a small pencilled curl, warm white, not see-through
+ * (the soft smoke of a chimney is lost against the cloud at 20 columns; this is the drawn one). About 0.8 across.
+ */
+export function stageSmokeMesh(look: number): MeshData {
+  const k = Math.abs(Math.round(look)) % 3;
+  return cached(`price-smoke-${k}`, () => {
+    const b = new MeshBuilder({ ink: `price-smoke-${k}` });
+    b.setColor('#ffe7c0').setPattern(PATTERN.none);
+    const a = k * 2.1 + 0.4;
+    b.setInk('smoke-a');
+    ball(b, 0, 0, 0, 0.4, 0.34, 0.4, 9, 5);
+    b.setInk('smoke-b');
+    ball(b, Math.cos(a) * 0.26, 0.12, Math.sin(a) * 0.26, 0.27, 0.23, 0.27, 7, 4);
+    return b.build();
+  });
+}
