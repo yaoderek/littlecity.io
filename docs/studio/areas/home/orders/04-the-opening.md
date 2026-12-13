@@ -70,4 +70,48 @@ at the pier. A longer film: twelve seconds is the length.
 - 02b's hands (a hand over each job) are on the trunk: the two trees and the palm show one at the
   hand-over today. Until the first roof is up nothing but the glowing square is marked: no hands.
 
-## Result   (the builder fills this in, then stops)
+## Result
+
+Built by Home's core builder, 2026-12-13. Pictures (built game, 1440 × 900 at 1x, each opened and judged): `.context/home-04/04-welcome.png`, `04-flash.png`, `04-strike.png`, `04-dawn.png`, `04-roof.png`, `04-seed-a.png` (seed 23), `04-seed-b.png` (seed 12), `04-seed-c.png` (seed 31). Seeds 23, 12 and 31 are all seeds the 500-seed test catches on the old landing.
+
+### Done
+
+- **Landfall is sound on every seed, for a new Empire.** `src/life/lights/opening/sound.test.ts` runs seeds 1 to 500 and fails on any wreck on grass, in the water or across the stream, any fire on a slope or without a free level 3 × 3 patch within three columns, and any seed where the guide's own `roofSpot` finds no square. 500 of 500 pass; as landings were shaped before, 71 of 500 did. Seed 23 (the director's note) is in it and passes: its fire moved from on top of the wreck to 77,80 with the wreck at 71.5,76.5. Seed 7's fire stays at 72,93. `roofSpot` did not need widening. The test runs `generateLanding` (the same code as `generateEmpireWorld`, stopped after the home landmass, about a thirtieth of the time); seeds 7 and 23 are also made whole and must agree with it.
+- **Saved Empires never move.** The landing is versioned (`LANDING = 2`); a save with no `state.landing` opens on landing 1. `src/life/lights/opening/before.test.ts` holds fingerprints of the terrain, fire, cove and wreck taken on trunk b88545bc for seeds 7, 23 and 12 and reproduces them, and boots a record made before this order on seed 23: same fire (78,80), cove, ground and wreck.
+- **The opening plays once** for a new Empire (`boot.fresh` only: never on a load, never in another `ready=` scene), off with `&opening=0`, skipped by any tap or key after the first second, the hand-over the same either way. Seen in the built game: `04-welcome` (plum and indigo sea, slanting rain, the words across the sky, the boat and its amber lantern), `04-flash` and `04-strike` (a cloud lit from inside, rose-white, 70 ms, a part of the sky only; the island and black rocks under the third). From 7 s the storm thins off the real beach while the view comes down and round and dawn rises; the two come up from the wreck, one with a crate; one kneels and the fire catches at about 10.6 s (positions read through the film: both in place by 11.2 s).
+- **The hand-over** (`04-dawn`): reads as morning, rose mist and plainly green ground (director's note b); wreck on sand, two people at a lit fire, the glowing square with its arrow, the note "Put up a roof by the fire." (seven words, nine languages), the build bar with the House in hand and the Blocks count. No gold, face, card or pill; no hands on trees or the palm (note d); no piece on the bar that costs gold until gold is known (note c: `src/ui/lights/tray.ts`, `listed()`).
+- **Nothing asked for without a mark**: any piece the guide asks to be set down points at a square, the Flag and the Stall too (`steps.ts`, `setDown`); no note says "marked". Checked in `steps.test.ts`.
+- **The first roof** (`04-roof`): set on the square, the two walk to it, one with a crate, go in and come out; the old steps follow.
+- **Frames**: at 11.5 s into the film `__lc.costs()` held 240 frames, the slowest 1.1 ms; the storm's own drawing never took over 0.4 ms after its first second.
+- **Free build**: digest `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` after the last build. The film is its own lazy chunk, loaded only for a new Empire.
+- Typecheck clean; lint clean on every changed file; targeted tests pass (opening, beach, landfall, settlers, guide, dusk, `src/world/big`, `lights-ready`, `lights.e2e`, towns, finds, `src/app/lights.test.ts`). The e2e and world runs were before the last change to where the two stand; only landfall and settlers tests were rerun after it. `npm run perf:edit` was not run.
+
+### Not done, or weaker than the order's words
+
+- **Six crates are not always seen.** Seeds 12 and 31 show five or six along the tide line; seed 7 shows three or four (its strand is a small notch and the hull hides the rest); seed 23 shows about one. Each Block spent does take one (`st.want`), not looked at in a picture.
+- **Seed 23's wreck sits on a patch of sand on a cliff top**, well above the water (`04-seed-a`): sound by the test's words, wrong to the eye. The strand needs "at the water's level" added to its rules.
+- **The lit window is not shown.** `holdLit` holds the first roof's window on for 40 s once they go in, but in `04-roof` the windows look pale, not warm. Unproven in daylight.
+- **The Blocks count read 7 after the first roof**, not 5. Not looked into (the rules', not this order's code, as far as I know).
+- **The storm is a plain drawing**: flat rocks and island, a small boat, the game's rounded font with a pencilled outline rather than a true pencil hand, an oblique high view with a horizon rather than straight down. The mast goes over in 0.5 s as the storm starts to fade. They come up the last column and a half from the wreck rather than wading from the water (walkers go about 0.6 columns a second). No wreck in the shallows.
+- **`opening.scene.ts` and `landfall.scene.ts` were not made.** A found scene must start from an existing scene (the earliest already has a house) and is booted not fresh on the old landing. `ready=opening` and `ready=landfall` are instead handled in `bootLights` as a fresh throwaway Empire on seed 7 (or `&seed=`). There is no test that opens them as the shell does.
+- **Prepared scenes still open on the old landing**, so `ready=night&seed=23` is as broken as on trunk.
+- No test of the film itself (skip, once only, `opening=0`): seen by hand only. Only English was looked at on screen.
+
+### Names other areas call
+
+`LANDING`, `generateLanding(seed, { landing })`, `generateEmpireWorld(seed, { landing })`, `WorldPlan.landing.wreck` (`src/world/big/empire-world.ts`); `lies`, `TIDE`, `wreckSpot`/`layBeach` taking `landing.wreck` (`src/life/lights/beach.ts`); `faults(world, roofSpot)` (`src/life/lights/opening/sound.ts`); `landfallFilm(stage)` with `hold`, `ashore`, `done`, `sky` (`landfall.system.ts`); `holdLit`, `litHeld` (`src/life/dusk/occupancy.ts`); `playOpening`, `window.__lcOpening { t, over, worst, who() }`, `&openingAt=<s>` (`opening/film.ts`).
+
+### Traps
+
+- `generateEmpireWorld(seed)` with no `landing` gives landing **1**. Only a new Empire asks for 2. Anything that makes a world for a save must pass `state.landing`.
+- Landing 2 moves the fire on many seeds compared with landing 1; anything pinned to a seed's old fire is pinned to landing 1.
+- The hand-over sets the sky 0.62 of the way through dawn, so the first dusk comes sooner than the rules' 315 s.
+- The film's chunk loads after the first frames: a slow connection shows the bare beach for a moment before the storm covers it.
+- On landing 2 a world that cannot be finished tries the next landing (up to three), so no new Empire throws.
+
+### Asks
+
+- **Platform, to accept or redo:** I edited shared and other areas' files. `src/app/lights.ts` in more than the one call (a new Empire asks for `LANDING` and saves it; a load reads it; `ready=opening`/`ready=landfall`; the call that starts the film). Also `src/life/lights/empire.ts` (`Landing.wreck`), `src/life/dusk/occupancy.ts` and `window-light.behaviour.ts` (the held window), `src/ui/lights/count.ts` (no pill before the first roof), `src/ui/lights/spar-hand.ts` (no tree hands before it), `src/ui/lights/tray.ts` (note c), new `src/ui/lights/guide/first-roof.lines.ts`, and `steps.test.ts`.
+- **Platform:** a `from: 'fresh'` scene base, and `Stage` passing `{ landing: 2 }` for seeds other than 7 (or redraw seed 7's town: its new strand cuts columns x 66 to 70, z 93 to 96).
+- **World:** trunk throws `finds: no headland for the beacon` (`src/world/big/finds.ts:352`) on about 2% of seeds on the old landing, seed 62 among them: those old saves cannot be opened today.
+- **Home 05 or a follow-up:** the strand at the water's level, six crates always in sight, the lit window in a picture, the count of 7, and an artist's pass on the storm.
