@@ -1,5 +1,5 @@
 // The duel's lines (Fighting, order 05a): the helm's word on a prize, and what the duel says as it goes (drawn by
-// 05b from the duel's `told`: grapnels, crippled, boarded, strikes; the mend pill's price). In all nine languages.
+// 05b from the duel's `told`: grapnels, crippled, boarded, strikes; the mend pill's price, and what it says pressed without the blocks). In all nine languages.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('duel', {
@@ -10,6 +10,7 @@ export default defineLines('duel', {
     'duel.crippled': 'No sail, no gun: home to be mended.',
     'duel.mend': { one: 'Mend her · {n} block', other: 'Mend her · {n} blocks' },
     'duel.boarded': 'They are aboard: {n} gold gone.',
+    'duel.no-blocks': 'Not enough blocks',
   },
   zh: {
     'duel.take': '俘获她',
@@ -18,6 +19,7 @@ export default defineLines('duel', {
     'duel.crippled': '没有帆，没有炮：回家修理。',
     'duel.mend': { other: '修好她 · {n}个方块' },
     'duel.boarded': '他们登船了：失去{n}金币。',
+    'duel.no-blocks': '方块不够',
   },
   es: {
     'duel.take': 'Tomarla',
@@ -26,6 +28,7 @@ export default defineLines('duel', {
     'duel.crippled': 'Sin vela ni cañón: a casa a repararla.',
     'duel.mend': { one: 'Repararla · {n} bloque', other: 'Repararla · {n} bloques' },
     'duel.boarded': 'Están a bordo: {n} de oro perdido.',
+    'duel.no-blocks': 'No hay bloques suficientes',
   },
   fr: {
     'duel.take': 'La prendre',
@@ -34,6 +37,7 @@ export default defineLines('duel', {
     'duel.crippled': 'Ni voile ni canon : au port pour être réparée.',
     'duel.mend': { one: 'La réparer · {n} bloc', other: 'La réparer · {n} blocs' },
     'duel.boarded': "Ils sont à bord : {n} pièces d'or perdues.",
+    'duel.no-blocks': 'Pas assez de blocs',
   },
   pt: {
     'duel.take': 'Tomá-la',
@@ -42,6 +46,7 @@ export default defineLines('duel', {
     'duel.crippled': 'Sem vela, sem canhão: para casa ser reparada.',
     'duel.mend': { one: 'Repará-la · {n} bloco', other: 'Repará-la · {n} blocos' },
     'duel.boarded': 'Estão a bordo: {n} de ouro perdido.',
+    'duel.no-blocks': 'Blocos insuficientes',
   },
   ja: {
     'duel.take': '拿捕する',
@@ -50,6 +55,7 @@ export default defineLines('duel', {
     'duel.crippled': '帆も大砲もない：港で修理を。',
     'duel.mend': { other: '修理する · ブロック{n}個' },
     'duel.boarded': '乗り込まれた：ゴールド{n}を失った。',
+    'duel.no-blocks': 'ブロックが足りません',
   },
   ko: {
     'duel.take': '나포하기',
@@ -58,6 +64,7 @@ export default defineLines('duel', {
     'duel.crippled': '돛도 대포도 없다: 집으로 가서 수리하자.',
     'duel.mend': { other: '수리하기 · 블록 {n}개' },
     'duel.boarded': '적이 올라탔다: 골드 {n} 잃음.',
+    'duel.no-blocks': '블록이 모자랍니다',
   },
   de: {
     'duel.take': 'Entern',
@@ -66,6 +73,7 @@ export default defineLines('duel', {
     'duel.crippled': 'Kein Segel, keine Kanone: heim zur Reparatur.',
     'duel.mend': { one: 'Reparieren · {n} Block', other: 'Reparieren · {n} Blöcke' },
     'duel.boarded': 'Sie sind an Bord: {n} Gold verloren.',
+    'duel.no-blocks': 'Nicht genug Blöcke',
   },
   tr: {
     'duel.take': 'Ele geçir',
@@ -74,5 +82,6 @@ export default defineLines('duel', {
     'duel.crippled': 'Yelken yok, top yok: onarım için eve.',
     'duel.mend': { other: 'Onar · {n} blok' },
     'duel.boarded': 'Gemiye çıktılar: {n} altın gitti.',
+    'duel.no-blocks': 'Yeterli blok yok',
   },
 });

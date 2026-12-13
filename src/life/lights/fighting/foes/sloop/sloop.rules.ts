@@ -26,6 +26,9 @@ export const SLOOP = {
   search: 40,
 } as const;
 
+/** Her length as she is drawn, on the water (columns): what a ring laid round her hull is sized by. */
+export const SLOOP_LONG = 4.0;
+
 export interface SloopHome {
   x: number;
   z: number;
@@ -160,6 +163,7 @@ export default defineRules<SloopBag, Sloops>({
             x: s.x,
             z: s.z,
             heading: s.heading,
+            long: SLOOP_LONG,
             hits: SLOOP.hits,
             taken: s.taken,
             afloat: true,

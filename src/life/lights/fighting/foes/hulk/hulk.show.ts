@@ -20,7 +20,7 @@ import { wakeRing } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import { riseTo } from '@/life/lights/gold.system';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import { Fx, SeaWord, splashAt } from '@/life/lights/sea/acts/gun.show';
+import { Fx, sayKept, splashAt } from '@/life/lights/sea/acts/gun.show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { seaOf } from '@/life/lights/sea/show';
 import { rough } from '@/life/lights/view';
@@ -184,7 +184,8 @@ function hulkMesh(holes: number): MeshData {
 interface State {
   stage: LifeStage;
   fx: Fx;
-  words: SeaWord;
+  /** What it has said (taken back when it is disposed). */
+  back: (() => void)[];
   /** One drawing for each count of holes in her (0, 1, 2). */
   hulls: (InstanceHandle | null)[];
   /** How far she has listed (0 to 1), and the hulk whose name has been said. */
@@ -211,14 +212,13 @@ export default defineSystem<State>({
   id: 'lights.fighting.hulk',
   order: 44,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), words: new SeaWord(), hulls: [null, null, null], list: 0, named: null, was: null, lastAt: undefined, tookAt: undefined, lostAt: undefined, sinking: null, timber: null, planks: [],
+    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], hulls: [null, null, null], list: 0, named: null, was: null, lastAt: undefined, tookAt: undefined, lostAt: undefined, sinking: null, timber: null, planks: [],
     wisp: 0, time: 0, n: 0, m: new Array<number>(16).fill(0),
   }),
   update(st, dt, signals) {
     const empire = empireOf(st.stage);
     const h = empire ? contentOf(empire, hulk) : null;
     st.fx.step(dt);
-    st.words.step(dt);
     st.time += dt;
     const show = (i: number, m: Mat4Like): void => {
       for (let k = 0; k < st.hulls.length; k++) {
@@ -252,7 +252,7 @@ export default defineSystem<State>({
       const yaw = st.was && Math.hypot(st.was.x - h.last.x, st.was.z - h.last.z) < 1 ? st.was.yaw : 0;
       st.sinking = { x: h.last.x, z: h.last.z, yaw, t: 0 };
       if (h.timber) st.timber = { x: h.timber.x, z: h.timber.z, t: -DOWN * 0.55, taken: null, under: null, blocks: h.timber.blocks };
-      st.words.say('hulk-sunk', lines.line('hulk.sunk'), h.last.x, SEA_Y + 2.4, h.last.z, 3.2);
+      sayKept(st.back, st.stage, { ui: 'hulk-sunk', text: lines.line('hulk.sunk'), x: h.last.x, y: SEA_Y + 2.4, z: h.last.z, life: 3.2 });
       splashAt(st.fx, st.stage, h.last.x + Math.sin(yaw) * 1.2, h.last.z + Math.cos(yaw) * 1.2, 0.9);
     }
 
@@ -279,7 +279,7 @@ export default defineSystem<State>({
       const g = empire ? contentOf(empire, gun) : null;
       if (h.id && st.named !== h.id && voyage?.helm && g && g.state(h.id) !== 'far') {
         st.named = h.id;
-        st.words.say('hulk-name', lines.line('hulk.name'), h.at.x, SEA_Y + 3.1, h.at.z, 4, 'lc-sea-name');
+        sayKept(st.back, st.stage, { ui: 'hulk-name', text: lines.line('hulk.name'), x: h.at.x, y: SEA_Y + 3.1, z: h.at.z, life: 4, name: true });
       }
     } else if (!st.sinking) show(-1, HIDDEN);
 
@@ -306,7 +306,7 @@ export default defineSystem<State>({
       if (st.timber && st.timber.taken === null) st.timber.taken = 0;
       else if (boat) riseTo(st.stage, boat.x, boat.y + 0.6, boat.z, h.took.blocks, { card: 'blocks' });
       const at = boat ?? { x: h.took.x, y: SEA_Y, z: h.took.z };
-      st.words.say('hulk-aboard', lines.line('hulk.aboard', { n: h.took.blocks }), at.x, SEA_Y + 2.4, at.z, 3.2);
+      sayKept(st.back, st.stage, { ui: 'hulk-aboard', text: lines.line('hulk.aboard', { n: h.took.blocks }), x: at.x, y: SEA_Y + 2.4, z: at.z, life: 3.2 });
     }
     if (h.lost && h.lost.at !== st.lostAt) {
       st.lostAt = h.lost.at;
@@ -352,7 +352,7 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.fx.release();
-    st.words.release();
+    for (const b of st.back.splice(0)) b();
     for (const h of st.hulls) h?.release();
     for (const p of st.planks) p.release();
   },

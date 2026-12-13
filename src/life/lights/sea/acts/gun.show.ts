@@ -24,7 +24,7 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
-import { SAID, sayAtSea, seaOf, type SeaShow } from '@/life/lights/sea/show';
+import { sayAtSea, seaOf, type SeaLine, type SeaShow } from '@/life/lights/sea/show';
 import { appView, inJob, rough } from '@/life/lights/view';
 import { Walker } from '@/life/lights/walker';
 import { arc, easeInOut } from '@/life/motion/ease';
@@ -34,6 +34,7 @@ import { cached } from '@/parts/lights/art';
 import { flatStart } from '@/render/sea/plan';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, swivelGunMesh, timberMesh } from '@/parts/lights/battle';
 import lines from './gun.lines';
+import duel from '@/life/lights/fighting/duel/duel.rules';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -152,25 +153,12 @@ export function splintersAt(fx: Fx, x: number, z: number, n: number, y = SEA_Y +
 }
 
 /**
- * A show's lines at sea: said through the sea's own `say` (../show.ts, order 10: the sea's pill over a place on
- * the water, kept wholly on the screen by the shell). This keeps what a show said so `release` takes it back.
+ * A show's line at sea, said through the sea's own `say` (../show.ts, order 10: the sea's pill over a place on the
+ * water, moved and ended by the shell) and kept in `back`, so the show's `dispose` takes back what it said.
  */
-export class SeaWord {
-  private back: (() => void)[] = [];
-
-  /** `cls` naming 'lc-sea-name': a name's plate; else a word's pill. */
-  say(ui: string, text: string, x: number, y: number, z: number, life = SAID, cls = ''): void {
-    this.back.push(sayAtSea({ ui, text, x, y, z, life, name: cls.includes('lc-sea-name') }));
-    if (this.back.length > 12) this.back.shift();
-  }
-
-  /** (The shell moves and ends the lines: nothing to step.) */
-  step(_dt: number): void {}
-
-  release(): void {
-    for (const b of this.back) b();
-    this.back = [];
-  }
+export function sayKept(back: (() => void)[], stage: LifeStage, line: SeaLine): void {
+  back.push(sayAtSea(line, stage));
+  if (back.length > 12) back.shift();
 }
 
 // ── the gun ──
@@ -187,10 +175,11 @@ interface Flight {
  * The gun's price at the home pier: the sea's own tag (the kit's, same pill), its foot on her rail where the
  * gun will stand, flown out over the water on the side away from the pier so it lies over no ship and no tag.
  */
-class PriceTag {
+export class PriceTag {
   private el: HTMLButtonElement | null = null;
   private text = '';
-  constructor(private press: (el: HTMLElement) => void) {}
+  /** `ui`: its name on the page (the gun's own, or another show's: the duel's mend pill is this same tag). */
+  constructor(private press: (el: HTMLElement) => void, private ui = 'sea-gun') {}
 
   get wide(): number {
     return this.el?.offsetWidth || 120;
@@ -204,7 +193,7 @@ class PriceTag {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'lc-sea-bubble lc-sea-tag';
-      el.dataset.ui = 'sea-gun';
+      el.dataset.ui = this.ui;
       el.hidden = true;
       el.addEventListener('pointerdown', (e) => e.stopPropagation());
       el.addEventListener('click', (e) => {
@@ -246,7 +235,8 @@ class PriceTag {
 interface State {
   stage: LifeStage;
   fx: Fx;
-  words: SeaWord;
+  /** What it has said (taken back when it is disposed). */
+  back: (() => void)[];
   tag: PriceTag;
   /** The side of her the price flies to on the screen (-1 left, 1 right; 0 not yet chosen). */
   side: number;
@@ -293,7 +283,7 @@ function laidOn(g: Gun, st: State, her: { x: number; z: number }): { id: string;
  * The smoke of a shot: a puff (order 10: half the size it was, gone in a second and a half), a few warm cream
  * balls rolled out from the muzzle, rising and thinning, drifting downwind.
  */
-function smoke(st: State, at: { x: number; y: number; z: number }, dx: number, dz: number, signals: Signals): void {
+export function smoke(st: { fx: Fx; n: number }, at: { x: number; y: number; z: number }, dx: number, dz: number, signals: Signals): void {
   const w = signals.wind(at.x, at.z);
   const puffs = rough() ? 3 : 5;
   for (let i = 0; i < puffs; i++) {
@@ -319,8 +309,9 @@ function smoke(st: State, at: { x: number; y: number; z: number }, dx: number, d
 /** The smoke of a shot is gone in this many seconds (the last ball's start to its end). */
 export const SMOKE = { life: 1.5 } as const;
 /** How high the gun's tag stands on its stalk and how far off her rail its foot (pixels). */
-const STALK = 26, CLEAR = 20;
-const said = new WeakMap<LifeStage, SeaWord>();
+export const STALK = 26;
+const CLEAR = 20;
+const said = new WeakMap<LifeStage, (() => void)[]>();
 
 /** Where the first boat lies, as her own pier's rule (src/empire/lights/fighting/pier.ts) reads it. */
 export const lyingOf = (v: Voyage): Lying => ({
@@ -341,21 +332,34 @@ function buy(stage: LifeStage, el: HTMLElement): void {
   void el.offsetWidth;
   el.classList.add('lc-sea-no');
   const hull = hullOf(stage);
-  if (hull) said.get(stage)?.say('sea-gun-no', t('Not enough gold'), hull.x, hull.y + 1.5, hull.z, 2);
+  const back = said.get(stage);
+  if (hull && back) sayKept(back, stage, { ui: 'sea-gun-no', text: t('Not enough gold'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2 });
 }
 
 /** The gun's price, shown only while she lies at her home pier with no gun, the player looking on from the town. */
 function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: ReturnType<typeof hullOf>): void {
-  const view = appView();
   const v = show.voyage;
-  said.set(st.stage, st.words);
+  said.set(st.stage, st.back);
   // (Her own pier's rule, the rules' own (order 02c): offered there, and pressed without the gold it says so.)
   const why = g.unfit(lyingOf(v));
   const lying = v.craft.kind === 'first' && (why === null || why === 'gold');
+  const gz = (RIG.seat.z + RIG.mastZ) / 2;
+  const at = lying ? railTag(st, show, hull, gz) : null;
+  if (!at) return st.tag.hide();
+  st.tag.show(lines.line('gun.price', { n: g.price }), at.x, at.y, at.side * (st.tag.wide / 2 - 14), STALK);
+}
+
+/**
+ * Where a tag of hers stands on the screen as she lies at her berth: its foot just off her rail at `along` (her
+ * own frame's z) or off her end, whichever is further out on her seaward side of the screen; null: put away now (the sea's pills hidden, a job, an eye in the sky, the map).
+ * `st.side` keeps the side it flew to (-1 left, 1 right; 0 not yet chosen).
+ */
+export function railTag(st: { side: number }, show: SeaShow, hull: ReturnType<typeof hullOf>, along: number): { x: number; y: number; side: number } | null {
+  const view = appView();
   const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
   // (Put away with the sea's own pills: the shell says when they are hidden, order 10.)
-  if (!hull || !lying || !view?.worldToScreen || !view.getCamera || !w || !h || show.hidden?.() || inJob() || view.getEyeCamera?.() || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return st.tag.hide();
-  const gz = (RIG.seat.z + RIG.mastZ) / 2;
+  if (!hull || !view?.worldToScreen || !view.getCamera || !w || !h || show.hidden?.() || inJob() || view.getEyeCamera?.() || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return null;
+  const gz = along;
   const on = (p: { x: number; y: number; z: number }): [number, number] => view.worldToScreen!([p.x, p.y, p.z]);
   // The tag flies to her seaward side, away from the pier: the shell says which that is (order 10), so nothing
   // is guessed from the crates. (Seen end on, the two sides fall together on the screen: the side it had is kept.)
@@ -367,17 +371,24 @@ function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: 
   const side = st.side;
   const star = on(inWorld(hull.m, 0.48, RIG.seat.y + 0.15, gz)), port = on(inWorld(hull.m, -0.48, RIG.seat.y + 0.15, gz));
   const rail = (star[0] - port[0]) * side >= 0 ? star : port;
-  // (Its foot stands just off her rail, so the tag itself lies wholly over the water at any zoom.)
-  const x = rail[0] + side * CLEAR, y = rail[1];
-  if (x < -40 || y < 60 || x > w + 40 || y > h + 40) return st.tag.hide();
-  st.tag.show(lines.line('gun.price', { n: g.price }), x, y, side * (st.tag.wide / 2 - 14), STALK);
+  // Its foot stands just off her on that side of the screen: off her rail when she lies end on to the eye, off
+  // her stem or stern when she lies across it (her rail is then no further out than her middle, and a tag flown
+  // from it lay along her whole length). So the tag itself lies wholly over the water at any zoom, and she shows.
+  let end = rail;
+  for (const z of [RIG.bow, RIG.stern]) {
+    const p = on(inWorld(hull.m, 0, RIG.seat.y + 0.15, z));
+    if ((p[0] - end[0]) * side > 0) end = p;
+  }
+  const x = end[0] + side * CLEAR, y = end[1];
+  if (x < -40 || y < 60 || x > w + 40 || y > h + 40) return null;
+  return { x, y, side };
 }
 
 export default defineSystem<State>({
   id: 'lights.sea.gun',
   order: 43,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), words: new SeaWord(), tag: new PriceTag((el) => buy(ctx.stage, el)), side: 0, deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, at: null,
+    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], tag: new PriceTag((el) => buy(ctx.stage, el)), side: 0, deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, at: null,
     flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), said: { hit: false, short: false }, n: 0,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0),
   }),
@@ -388,7 +399,6 @@ export default defineSystem<State>({
     const voyage = show?.voyage;
     const hull = hullOf(st.stage);
     st.fx.step(dt);
-    st.words.step(dt);
     if (!g || !voyage) {
       st.deck?.setMatrix(HIDDEN);
       st.crew?.forEach((w) => w.hide());
@@ -482,7 +492,7 @@ export default defineSystem<State>({
       const kind = f.hit ? 'hit' : 'short';
       if (!st.said[kind] && helm) {
         st.said[kind] = true;
-        st.words.say(`sea-gun-${kind}`, lines.line(f.hit ? 'gun.hit' : 'gun.short'), f.x, SEA_Y + (f.hit ? 2.3 : 1.2), f.z);
+        sayKept(st.back, st.stage, { ui: `sea-gun-${kind}`, text: lines.line(f.hit ? 'gun.hit' : 'gun.short'), x: f.x, y: SEA_Y + (f.hit ? 2.3 : 1.2), z: f.z });
       }
     }
 
@@ -493,7 +503,8 @@ export default defineSystem<State>({
       return;
     }
     const crew = (st.crew ??= [new Walker(st.stage, 0x90b1, 11), new Walker(st.stage, 0x90b2, 12)]);
-    const loading = st.since < GUN.reload;
+    const crippled = (empire ? contentOf(empire, duel) : null)?.hull(voyage.craft).crippled ?? false;
+    const loading = !crippled && st.since < GUN.reload;
     st.busy = Math.max(0, Math.min(1, st.busy + (loading ? dt : -dt) / 0.45));
     const k = easeInOut(st.busy);
     const s = Math.sin(hull.yaw), c = Math.cos(hull.yaw);
@@ -505,7 +516,8 @@ export default defineSystem<State>({
       const x = hull.x + s * along + c * off, z = hull.z + c * along - s * off;
       const gx = hull.x + s * gz, gzw = hull.z + c * gz;
       // Bent to the gun (one rams, one serves it); clear of it, looking where it points.
-      w.still = st.busy > 0.5 ? (i === 0 ? 'hammer' : 'tend') : 'stand';
+      // (Crippled, order 05b: no gun to serve, they sit at her rail.)
+      w.still = crippled ? 'sit' : st.busy > 0.5 ? (i === 0 ? 'hammer' : 'tend') : 'stand';
       const toGun = Math.atan2(gx - x, gzw - z), out = hull.yaw + st.yaw;
       w.at({ x, y: hull.y + RIG.seat.y + 0.02, z }, toGun + wrap(out - toGun) * (1 - k));
       w.update(dt);
@@ -513,7 +525,7 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.fx.release();
-    st.words.release();
+    for (const b of st.back.splice(0)) b();
     st.tag.release();
     st.deck?.release();
     st.crew?.forEach((w) => w.release());
