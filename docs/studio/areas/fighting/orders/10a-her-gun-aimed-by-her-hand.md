@@ -55,3 +55,65 @@ The circle drawn, the cursor's look, the click (10b, a browser). A town's Cannon
 Taking the old ring out of the helm (10b). Fleet command.
 
 ## Result   (the builder fills this in, then stops)
+Rules only, no browser. Commits on `studio/fighting/10a-aimed-by-hand`: 238947c8 (lines 1 and 2), 3eb834d5 (line 3),
+and this Result.
+
+**What changed.**
+- `sea/acts/gun.rules.ts`: two new calls on `Gun`. `aim(p)` returns `{ x, z, r, gun, loaded }` or null when she is
+  not at a helm: the point held inside her craft's longest reach from her middle, all round her (no bearing); the
+  weapon that fires there (of the loaded weapons that reach it, the longest reach; none loaded, the longest that
+  reaches); its circle; seconds till it is loaded. `fireAt(p)` fires one ball per gun of that weapon (a galleon's six:
+  the first lands on the point, the others spread inside the circle by `landing`), each in the air
+  `flightOf(d) = GUN.aimFlight + GUN.aimFlightPer × d`; a ball that lands hits every afloat foe whose hull touches the
+  circle (its rectangle by `long`, `beam` and heading, else its `r`): no dice. Such a ball carries
+  `circle: { x, z, r }` and `foe: ''`; its fall names the first foe hit, or ''. It shares the reload keys with
+  `fire(id)` (a galleon's sides by which side the point lies). `fire`, `ring`, `state`, `aimed` untouched.
+- `guns/define.ts`: `circle` (required, columns) and `handReload` (optional, seconds; left out: `reload`) on `GunDef`.
+  `reload` stays the number for guns nobody aims (fleet.test pins `GUN.reload` to the fleet's 3.6, and the Cannon's
+  DEFENCE.reload says it is the gun's own), so her hand's slower load needed its own number.
+- The weapons: long gun circle 1.0, hand reload 7; bow chaser circle 0.8, hand reload 9; swivel circle 1.4, hand
+  reload 4. Reach and what a hit does as before. The README names `circle`.
+- `duel/hand.ts`: the hands fire by `fireAt` whenever loaded and the sloop is in reach, at where it is (`aim: 'now'`)
+  or led (`'lead'`: its way over the last tick carried for the ball's flight, solved four times). Sailing and dodge
+  unchanged. `duel.rules.ts` not touched; nothing of the sloop's moved.
+
+**Numbers (start, end).** Circle 1.0, 1.0. Flight 0.4 + 0.08 s a column, 0.5 + 0.12 (1.46 s at 8 columns, 1.94 s
+at 12). Long gun's reload under her hand 3.6, 7. At the start the hands won everything in 20 to 47 s (never 20 of 20).
+Tried on the way: circle 0.6 to 1.2, flight up to 0.6 + 0.3, hand reload 6 to 7.5 (at 6 the half hand won 20 of 20
+but only 10 fights went past 60 s; at 7.5 it won 17).
+
+**The hands** (20 seeded fights each, her first boat with the long gun; given = hits on the sloop, fired = her shots):
+| hand | wins | seconds | given / fired | taken | sloop shots / spoiled |
+|---|---|---|---|---|---|
+| where it is, never turns | 1 | 49 to 68 | 65 / 162 (40%) | 79 | 84 / 10 |
+| leads, dodges about half | 18 | 48 to 84, 8 over 60 | 116 / 183 (63%) | 45 | 86 / 48 |
+| leads, dodges every shot | 20 | 50 to 85, middle about 60 | 120 / 188 (64%) | 15 | 92 / 87 |
+
+**Done when.**
+1. Done. gun.test.ts, "her hand (order 10a)": "holds the point inside her longest reach from her middle, all round
+   her", "fires at the point: in the air longer the farther it goes; what the circle touches is hit, no dice; then
+   loading", "a hull with a length and a beam is hit by its rectangle", "a galleon's six land spread inside the one
+   circle", "no gun aboard". The old gun tests (ring, fire, reload, the act) all pass unchanged.
+2. Done. gun.test.ts "of the loaded weapons that reach the point, the longest reach fires; each says its circle";
+   long-gun, bow-chaser and swivel tests unchanged and green.
+3. Done, with one soft spot: the half hand's fights run 48 to 84 s, 12 of its 20 under 60 s (its middle winning
+   fight 58 to 60 s). Leaning further (reload 7.5) costs it wins. hand.test.ts "three hands" (never ≤ 4 wins and under
+   half its balls hit; half ≥ 15 wins, winners 45 to 120 s, the middle one ≥ 57; every ≥ 18 wins, none under 45 s,
+   middle 55 to 75 s). The plain test: gun.test.ts "a sloop crossing at full speed 8 columns off is hit by a shot led
+   right, and missed by one aimed where it is".
+4. Done. duel.rules.ts not touched; fleet.sizing.test.ts run anyway and passes (with fleet.test.ts and
+   weapons-old-save.test.ts: 3 files, 20 tests; that run took 263 s, over the four-minute line).
+5. Done. The bag gains nothing; gun.test.ts "an old bag (of before 10a) loads, aims and fires; the bag gains nothing".
+
+**Asks.**
+- 10b (gun.show.ts): it animates every ball over `GUN.flight` (0.9 s); her hand's balls fly `lands - fired` (up to
+  1.94 s), so draw by those. `st.at = b.foe` is '' for her hand's balls. The circle to draw is `aim(p).r` at
+  `aim(p).x, z`; `loaded` is the seconds to show as "loading".
+- Director: a galleon's six balls each hit what the one circle touches, so one broadside of six that lands on the
+  sloop is six hits (the sloop has 6). That is the order's words; if a broadside should count less, say how.
+- The every hand's least water between hulls came down to 0.01 columns (still not through); worth a look if Sea 14's
+  solid hulls change her turning.
+
+**Checks.** Tests: gun.test.ts 21, guns/ 17 (5 files with gun.test: 38), duel/ 21 (8 files with gun and guns: 59),
+fleet.test + fleet.sizing + weapons-old-save 20: all passed. Typecheck clean. eslint clean on gun.rules.ts,
+gun.test.ts, guns/, hand.ts, hand.test.ts. Free build: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
