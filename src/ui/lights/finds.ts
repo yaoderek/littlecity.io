@@ -396,7 +396,9 @@ export function createFindsUi(o: {
         return o.worldToScreen([top.x, top.y, top.z]);
       });
       writing.forEach((w, i) => placeName(w, at.slice(0, i).filter((p) => Math.hypot(p[0] - at[i]![0], p[1] - at[i]![1]) < 160).length));
-      drawPills();
+      // (On the map a find is its mark and its name: no pill stands over it.)
+      pills.hidden = map;
+      if (!map) drawPills();
       // The pins, on the map only.
       pins.hidden = !map || !PINS_IN_DOM;
       if (!pins.hidden) {

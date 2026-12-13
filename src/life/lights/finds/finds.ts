@@ -227,7 +227,7 @@ export function memoryRules(o: {
 }
 
 /** The rules' finds as the real `Empire` keeps them (src/empire/lights-api.ts, Stage 2). */
-export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'relight' | 'mend' | 'beaconPrice'>): FindsRules {
+export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'relight' | 'mend' | 'beaconPrice'> & Partial<Pick<Empire, 'lighthousePrice'>>): FindsRules {
   // (Only ever added to: the lists' lengths say when to read them again.)
   let last = '';
   let seen = new Set<string>(), done = new Set<string>();
@@ -248,7 +248,8 @@ export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'r
     salvage: (id) => e.salvage(id),
     relight: (id) => e.relight(id),
     mend: (id) => e.mend(id),
-    relightPrice: () => e.beaconPrice,
+    // (Each lighthouse of the chain has its own price; one outside it costs what the next one does.)
+    relightPrice: (id) => e.lighthousePrice?.(id)?.gold ?? e.beaconPrice,
   };
 }
 

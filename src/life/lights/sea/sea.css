@@ -138,34 +138,74 @@
   box-shadow: 0 0 6px 3px rgba(255, 179, 71, 0.55);
   pointer-events: none;
 }
-/* The helm's pill for the thing in reach: one pulse as it comes in reach (not a loop). */
-.lc-sea-pulse {
-  animation: lc-sea-pulse 0.9s ease-out 1;
-}
-@keyframes lc-sea-pulse {
-  0% { scale: 0.6; opacity: 0; box-shadow: 0 0 0 0 rgba(255, 179, 71, 0.7); }
-  35% { scale: 1.15; opacity: 1; }
-  100% { scale: 1; opacity: 0.9; box-shadow: 0 0 0 14px rgba(255, 179, 71, 0); }
-}
-/* At the helm: a ring over a thing as it comes in reach, once. */
+/* At the helm (./acts): the one ring, drawn on the water round the nearest thing in reach of her, and the one
+   word above it. The ring swells once as it comes to a thing (not a loop). */
 .lc-sea-ring {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 54px;
-  height: 54px;
-  margin: -27px 0 0 -27px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 179, 71, 0.9);
-  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
   pointer-events: none;
+  overflow: visible;
 }
-.lc-sea-ring-on {
-  animation: lc-sea-ring 1.1s ease-out 1;
+.lc-sea-ring path {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.lc-sea-ring-under {
+  stroke: rgba(58, 46, 38, 0.45);
+  stroke-width: 6;
+}
+.lc-sea-ring-line {
+  stroke: #fff3c8;
+  stroke-width: 3;
+}
+.lc-sea-ring-lacking .lc-sea-ring-line {
+  stroke: #efe6d2;
+  stroke-dasharray: 9 8;
+  stroke-linecap: round;
+}
+.lc-sea-ring-lacking .lc-sea-ring-under {
+  stroke-dasharray: 9 8;
+  stroke-linecap: round;
+}
+.lc-sea-ring-on .lc-sea-ring-line {
+  animation: lc-sea-ring 0.7s ease-out 1;
 }
 @keyframes lc-sea-ring {
-  0% { scale: 0.4; opacity: 0.95; }
-  100% { scale: 1.8; opacity: 0; }
+  0% { stroke-width: 9; stroke: #ffd27a; }
+  100% { stroke-width: 3; stroke: #fff3c8; }
+}
+.lc-sea-word {
+  padding: 3px 9px 3px 6px;
+  opacity: 0.96;
+}
+.lc-sea-word kbd {
+  display: inline-block;
+  min-width: 16px;
+  padding: 1px 3px;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 4px;
+}
+.lc-sea-word.lc-sea-lacking {
+  padding-left: 9px;
+  border-style: dashed;
+  cursor: default;
+}
+.lc-sea-word.lc-sea-lacking b {
+  font-weight: 500;
+}
+/* At the helm the finds' own pills and "Found!" tags (src/ui/lights/finds.ts) are put away: the ring is the way. */
+.lc-at-helm .lc-find-pills,
+.lc-at-helm .lc-find-names {
+  display: none;
 }
 /* What stands above the mist at the helm (./horizon.ts): one canvas over the picture, under the bubbles. */
 .lc-sea-horizon {

@@ -12,8 +12,7 @@
 //   go          W (or up, or the stick pushed up) held: forward; S (down): slow, stop, then back gently.
 //               Nothing held: she glides to a stop. No sail to set: it fills and furls by itself
 //   the eyes    a chase view, above and behind her a little to port, looking at the water 6 columns ahead of
-//               her bow, so where she is going is seen beside her. Space (the key only) is the bow's eyes:
-//               low over the stem-head, the sail not drawn, and back
+//               her bow, so where she is going is seen beside her. (Third person only: there are no bow's eyes.)
 //   Sail there  her course set from a find's card: she steers herself until a steering key, a drag or the
 //               stick takes the helm back ("You have the helm")
 //   Leave       the frame's button or Escape: she is left where she is (beside a find she lies there; near
@@ -53,8 +52,6 @@ export interface HelmTarget {
 }
 
 export interface HelmJob extends Job<HelmTarget> {
-  /** The other eyes. */
-  eyes(): void;
   /** Something found while at the helm: its name held up for a moment (the frame's caption). */
   announce(title: string): void;
   /** For tests and pictures: which eyes, the camera's yaw, the eye's lift over land. */
@@ -66,8 +63,6 @@ export interface HelmJob extends Job<HelmTarget> {
 export const CHASE = { back: 9, up: 5, port: 1.4, ahead: 3, fov: 56 } as const;
 /** The player's look: the eye's height over her (degrees) at most and at least, and the zoom's limits. */
 export const LOOK = { minElev: 8, maxElev: 72, minZoom: 0.55, maxZoom: 2.8, hold: 3, ease: 1 } as const;
-/** The bow's eye: abaft the stem, up, its pitch and lens. */
-export const BOW_EYE = { abaft: 0.5, up: 1.1, pitch: -4, fov: 62 } as const;
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
 /** The eye rises at most this much over land between it and her. */
@@ -78,7 +73,6 @@ const HALF = 1.55;
 export function helmJob(): HelmJob {
   let ctx: JobContext | null = null;
   let target: HelmTarget | null = null;
-  let eyes: 'chase' | 'helm' = 'chase';
   let camYaw = 0;
   let hinted = '';
   let time = 0;
@@ -122,7 +116,6 @@ export function helmJob(): HelmJob {
       if (!v.repaired || v.relighting || v.launching) return false;
       ctx = c;
       target = tg;
-      eyes = 'chase';
       camYaw = v.boat.heading;
       hinted = '';
       time = 0;
@@ -182,53 +175,45 @@ export function helmJob(): HelmJob {
       const r = (camYaw * Math.PI) / 180;
       const fx = -Math.sin(r), fz = -Math.cos(r);
       const bob = Math.sin(time * 1.3) * 0.05 + Math.sin(time * 0.71 + 1) * 0.04;
-      if (eyes === 'chase') {
-        // A beacon near (reached, or her course's end within 16): draw back to hold her and its lamp.
-        const id = v.reached?.kind === 'beacon' ? v.reached.id : v.course?.id ?? null;
-        const f = id ? target.find?.(id) ?? null : null;
-        const lamp = f && f.kind === 'beacon' && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) < 16 ? { x: f.x + 0.5, z: f.z + 0.5, y: (target.ground?.(f.x, f.z) ?? 1) * CELL_H + 4.6 } : null;
-        near += ((lamp ? 1 : 0) - near) * Math.min(1, dt * 1.5);
-        const nearA = near * auto;
-        const back = CHASE.back + pull * 1.5 + nearA * 4;
-        const up = CHASE.up + pull * 0.4 + nearA * 2.2;
-        // Round her: the chase line turned by the player's look, its height and distance theirs within limits.
-        const D = Math.hypot(back, up) * zoom;
-        const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, (Math.atan2(up, back) * 180) / Math.PI + userElev));
-        userElev = elev - (Math.atan2(up, back) * 180) / Math.PI;
-        const yr = ((camYaw + userYaw) * Math.PI) / 180;
-        const lx = -Math.sin(yr), lz = -Math.cos(yr);
-        const hd = D * Math.cos((elev * Math.PI) / 180);
-        const port = CHASE.port * auto;
-        const ex = boat.x - lx * hd + lz * port;
-        const ez = boat.z - lz * hd - lx * port;
-        // Over land between the eye and her it rises until she is clear (not while the player looks).
-        const base = SEA_Y + D * Math.sin((elev * Math.PI) / 180);
-        const need = blocked(ex, base + lift, ez, boat.x, boat.z) * 1.2 * auto;
-        const want = need > 0 ? Math.min(LIFT, lift + need) : auto > 0.5 && blocked(ex, base, ez, boat.x, boat.z) > 0 ? lift : 0;
-        lift += (want - lift) * Math.min(1, dt * (want > lift ? 2.5 : 0.8));
-        const ey = base + lift + bob;
-        // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her.
-        let tx = boat.x + fx * (HALF + CHASE.ahead), tz = boat.z + fz * (HALF + CHASE.ahead), ty = SEA_Y;
-        if (lamp) {
-          tx += (((boat.x + lamp.x) / 2) - tx) * nearA;
-          tz += (((boat.z + lamp.z) / 2) - tz) * nearA;
-          ty += (lamp.y * 0.45 - ty) * nearA;
-        }
-        tx += (boat.x - tx) * (1 - auto);
-        tz += (boat.z - tz) * (1 - auto);
-        // (Over her masthead, not at her hull: the horizon and what stands above the mist stay in the picture.)
-        ty += (SEA_Y + 2.6 - ty) * (1 - auto);
-        const yaw = headingOf(tx - ex, tz - ez);
-        const pitch = (Math.atan2(ty - ey, Math.hypot(tx - ex, tz - ez)) * 180) / Math.PI;
-        lastEye = { eye: [ex, ey, ez], yaw, pitch, fov: CHASE.fov + pull * 4 };
-        ctx.eye(lastEye);
-      } else {
-        const h = (boat.heading * Math.PI) / 180;
-        const bx = -Math.sin(h), bz = -Math.cos(h);
-        const a = HALF - BOW_EYE.abaft;
-        lastEye = { eye: [boat.x + bx * a, SEA_Y + BOW_EYE.up + bob, boat.z + bz * a], yaw: boat.heading + v.steer * 3 + userYaw, pitch: BOW_EYE.pitch + bob * 6, fov: BOW_EYE.fov };
-        ctx.eye(lastEye);
+      // A beacon near (reached, or her course's end within 16): draw back to hold her and its lamp.
+      const id = v.reached?.kind === 'beacon' ? v.reached.id : v.course?.id ?? null;
+      const f = id ? target.find?.(id) ?? null : null;
+      const lamp = f && f.kind === 'beacon' && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) < 16 ? { x: f.x + 0.5, z: f.z + 0.5, y: (target.ground?.(f.x, f.z) ?? 1) * CELL_H + 4.6 } : null;
+      near += ((lamp ? 1 : 0) - near) * Math.min(1, dt * 1.5);
+      const nearA = near * auto;
+      const back = CHASE.back + pull * 1.5 + nearA * 4;
+      const up = CHASE.up + pull * 0.4 + nearA * 2.2;
+      // Round her: the chase line turned by the player's look, its height and distance theirs within limits.
+      const D = Math.hypot(back, up) * zoom;
+      const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, (Math.atan2(up, back) * 180) / Math.PI + userElev));
+      userElev = elev - (Math.atan2(up, back) * 180) / Math.PI;
+      const yr = ((camYaw + userYaw) * Math.PI) / 180;
+      const lx = -Math.sin(yr), lz = -Math.cos(yr);
+      const hd = D * Math.cos((elev * Math.PI) / 180);
+      const port = CHASE.port * auto;
+      const ex = boat.x - lx * hd + lz * port;
+      const ez = boat.z - lz * hd - lx * port;
+      // Over land between the eye and her it rises until she is clear (not while the player looks).
+      const base = SEA_Y + D * Math.sin((elev * Math.PI) / 180);
+      const need = blocked(ex, base + lift, ez, boat.x, boat.z) * 1.2 * auto;
+      const want = need > 0 ? Math.min(LIFT, lift + need) : auto > 0.5 && blocked(ex, base, ez, boat.x, boat.z) > 0 ? lift : 0;
+      lift += (want - lift) * Math.min(1, dt * (want > lift ? 2.5 : 0.8));
+      const ey = base + lift + bob;
+      // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her.
+      let tx = boat.x + fx * (HALF + CHASE.ahead), tz = boat.z + fz * (HALF + CHASE.ahead), ty = SEA_Y;
+      if (lamp) {
+        tx += (((boat.x + lamp.x) / 2) - tx) * nearA;
+        tz += (((boat.z + lamp.z) / 2) - tz) * nearA;
+        ty += (lamp.y * 0.45 - ty) * nearA;
       }
+      tx += (boat.x - tx) * (1 - auto);
+      tz += (boat.z - tz) * (1 - auto);
+      // (Over her masthead, not at her hull: the horizon and what stands above the mist stay in the picture.)
+      ty += (SEA_Y + 2.6 - ty) * (1 - auto);
+      const yaw = headingOf(tx - ex, tz - ez);
+      const pitch = (Math.atan2(ty - ey, Math.hypot(tx - ex, tz - ez)) * 180) / Math.PI;
+      lastEye = { eye: [ex, ey, ez], yaw, pitch, fov: CHASE.fov + pull * 4 };
+      ctx.eye(lastEye);
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.
       if (tookBack > 0) hint(t('You have the helm'));
@@ -247,14 +232,10 @@ export function helmJob(): HelmJob {
       ctx = null;
       target = null;
     },
-    eyes() {
-      eyes = eyes === 'chase' ? 'helm' : 'chase';
-      target?.brail(eyes === 'helm');
-    },
     announce(title) {
       ctx?.show({ title }, 2.6);
     },
-    debug: () => ({ eyes, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held } }),
+    debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held } }),
   };
   return job;
 }

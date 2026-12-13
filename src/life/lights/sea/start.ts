@@ -10,8 +10,10 @@
 //   - shows the bubbles (paper bubbles in ink, like the hand buttons): "Repair the boat" with its price
 //     over the wreck in chapter 3; a ship's wheel over the mended boat (take the helm); "Relight" with its
 //     price over her when she lies off a dead beacon. None at map zoom, while a job runs or flying;
-//   - at the helm, holds up the name of each find as it is first seen (the frame's caption; out of the helm
-//     the Finds owner rings the bell and writes "Found!" over it, from the rules' same `found` event);
+//   - at the helm, offers the one act in reach (./acts: one ring on the water round the nearest thing in reach of
+//     her, one word above it; E, Enter or a click does it, a click on another thing in reach moves the ring), and
+//     writes the name of each find over it as it is first seen (out of the helm the Finds owner rings the bell
+//     and writes "Found!" over it, from the rules' same `found` event);
 //   - keeps the boat's lamp on the light field where she lies (`setBoat`: what she is beside shows in
 //     colour; the shell leaves it out of what may be built);
 //   - gives the finds' card where she lies (`boat()`) and "Sail there" (`sail(find)`: the helm, her course
@@ -22,7 +24,7 @@
 //     with the glass aboard), home's glow, and the answering light when a beacon is relit, which also marks the
 //     next lighthouse on the map (the rules' `found`).
 
-import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
@@ -38,9 +40,12 @@ import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import type { Find } from '@/world/big/finds';
 import { drawnBoat, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
-import { findsOn, findTop, tapBubble } from '../finds/finds.system';
+import { findsOf } from '../finds/finds';
+import { findTop, tapBubble } from '../finds/finds.system';
 import { tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
+import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
+import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import { useSea, type SeaShow, type WreckPose } from './show';
@@ -88,14 +93,23 @@ export interface Sea {
   /** For tests and pictures: what stands above the mist as last drawn, far sight now, the sea's marks. */
   /** For pictures only: the answering light played from home's fire to the nearest dead beacon. */
   rehearse(): void;
-  debug(): { standing: ReturnType<Horizon['drawn']>; sight: number; answering: ReturnType<Horizon['answering']>; marks: ReturnType<typeof seaMarks> };
+  debug(): {
+    standing: ReturnType<Horizon['drawn']>;
+    sight: number;
+    answering: ReturnType<Horizon['answering']>;
+    marks: ReturnType<typeof seaMarks>;
+    /** At the helm: the act that wears the ring (its word as written), and everything in reach. */
+    act: { id: string; name: string; word: string; can: boolean } | null;
+    reach: string[];
+    /** Where the world's finds lie (for pictures: she is put beside one). */
+    finds: { id: string; kind: string; x: number; z: number }[];
+  };
   dispose(): void;
 }
 
 const WHEEL_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/>' +
   '<path d="M12 2.5v7.9M12 13.6v7.9M2.5 12h7.9M13.6 12h7.9M5.3 5.3l5.6 5.6M13.1 13.1l5.6 5.6M18.7 5.3l-5.6 5.6M10.9 13.1l-5.6 5.6"/></svg>';
-const HAND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.4 1.4 0 0 1 2.8 0v5"/><path d="M10.8 10.6V4.6a1.4 1.4 0 0 1 2.8 0v6.2"/><path d="M13.6 10.8V6a1.4 1.4 0 0 1 2.8 0v5.8"/><path d="M16.4 11.6V9a1.4 1.4 0 0 1 2.8 0v5c0 4-2.6 6.8-6.4 6.8h-.6c-2.2 0-3.6-.9-4.9-2.6L4.6 14.5a1.4 1.4 0 0 1 2.1-1.8L8 13.6"/></svg>';
 const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8.5-8.5"/><path d="M11.5 4.5l3-1.5 6 6-1.5 3-2-2-2 2-3.5-3.5 2-2z"/></svg>';
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
@@ -151,35 +165,39 @@ export function startSea(host: SeaHost): Sea {
     find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
     touch,
     click: (x: number, y: number, eye: EyePose) => helmClick(x, y, eye),
-    act: () => void doAction(actionNow()),
-    inReach: () => actionNow()?.id ?? null,
+    act: () => void doOffer(ringedNow()),
+    // (No line at the bottom for what is in reach: the ring's word carries the key.)
+    inReach: () => null,
   };
 
   // ── at the helm: clicks act, E does the nearest thing in reach ──
   const W = (): number => view.canvas.clientWidth, H = (): number => view.canvas.clientHeight;
   const eyeToScreen = (p: { x: number; y: number; z: number }, eye: EyePose): [number, number] | null => projectEye(eye, [p.x, p.y, p.z], W(), H());
-  /**
-   * The thing in reach to do now: the dead beacon's relight, or a find's own pill (the Finds owner's: a wreck's
-   * salvage, the bottle, a lit ruin's mend), as the town's view would offer it.
-   */
-  const actionNow = (): { id: string; kind: 'relight' | 'bubble'; label: string; at: { x: number; y: number; z: number } } | null => {
-    const f = voyage.reached;
-    if (!f) return null;
-    const top = findTop(view.stage, f.id);
-    const at = top ?? { x: f.x + 0.5, y: Math.max(host.height[f.x + f.z * plan.size] ?? 0, 0.5) * 0.5 + 1.2, z: f.z + 0.5 };
-    if (f.kind === 'beacon') return voyage.offersRelight() ? { id: f.id, kind: 'relight', label: t('Relight · {gold} gold', { gold: empire.beaconPrice }), at } : null;
-    const b = findsOn(view.stage)?.bubbles.find((q) => q.id === f.id);
-    if (!b) return null;
-    const label = b.kind === 'mend' ? t('Mend') : f.kind === 'fragment' ? t('Pick it up') : t('Salvage');
-    return { id: f.id, kind: 'bubble', label, at };
+  // The acts (./acts, found by file name): the nearest thing in reach of her wears the one ring and the one word.
+  const acts = allActs();
+  const actWorld: ActWorld = {
+    empire,
+    voyage,
+    finds: plan.finds,
+    status: (id) => findsOf(view.stage)?.rules.status(id) ?? { found: false, done: false },
+    mist: (x, z) => findsOf(view.stage)?.mist(x, z) ?? 0,
+    town: (id) => tapBubble(view.stage, id),
+    tell: (line) => host.tell(line),
   };
-  const doAction = (a: ReturnType<typeof actionNow>): boolean => {
-    if (!a) return false;
-    if (a.kind === 'bubble') return tapBubble(view.stage, a.id);
-    const why = voyage.relight();
-    if (why === 'gold') host.tell(t('Relighting the beacon takes {gold} gold', { gold: empire.beaconPrice }));
-    else if (why === 'moving') host.tell(t('Let her lie still first'));
-    return why === null;
+  /** The ringed thing the player picked by a click, while it stays in reach. */
+  let picked: string | null = null;
+  let offers: Offer[] = [];
+  const ringedNow = (): Offer | null => ringed(offers, picked);
+  const doOffer = (o: Offer | null): boolean => {
+    if (!o) return false;
+    const done = o.act.do(actWorld, o.target);
+    if (!done) no(wordB.el);
+    return done;
+  };
+  /** What relighting the lighthouse she lies off costs: its own price in the chain. */
+  const priceHere = (): number => {
+    const id = voyage.relighting?.id ?? voyage.reached?.id;
+    return id ? priceOf({ empire }, id) : empire.beaconPrice;
   };
   /**
    * A click on the open water at the helm (nothing tapped there): reserved for ships with guns, which will fire
@@ -201,14 +219,19 @@ export function startSea(host: SeaHost): Sea {
       }
       if (el === view.canvas) break;
     }
-    // The relight pill, if the click is on it.
-    const a = actionNow();
-    if (a) {
-      const s = eyeToScreen(a.at, eye);
-      if (s && Math.hypot(s[0] - x, s[1] - y + 14) < 40) {
-        doAction(a);
-        return;
-      }
+    // The word, or a thing in reach: on the ringed one it is done, on another the ring moves to it.
+    const cur = ringedNow();
+    const wr = wordB.el.getBoundingClientRect();
+    if (cur && !wordB.el.hidden && r.left + x >= wr.left - 8 && r.left + x <= wr.right + 8 && r.top + y >= wr.top - 8 && r.top + y <= wr.bottom + 12) {
+      doOffer(cur);
+      return;
+    }
+    for (const o of offers) {
+      const box = ringBox(o, eye);
+      if (!box || x < box[0] - 10 || x > box[2] + 10 || y < box[1] - 10 || y > box[3] + 10) continue;
+      if (o === cur) doOffer(o);
+      else picked = o.target.id;
+      return;
     }
     const ray: Ray = eyeRay(eye, x, y, W(), H());
     if (townTap(view.stage, ray)) return;
@@ -298,7 +321,7 @@ export function startSea(host: SeaHost): Sea {
       return;
     }
     no(b);
-    if (why === 'gold') host.tell(t('Relighting the beacon takes {gold} gold', { gold: empire.beaconPrice }));
+    if (why === 'gold') host.tell(t('Relighting the beacon takes {gold} gold', { gold: priceHere() }));
     else if (why === 'moving') host.tell(t('Let her lie still first'));
   });
   // The relighting settler's lantern: a warm point that never shrinks under 10 pixels, so he is followed.
@@ -306,12 +329,60 @@ export function startSea(host: SeaHost): Sea {
   torch.className = 'lc-sea-torch';
   torch.hidden = true;
   layer.appendChild(torch);
-  // At the helm, the thing in reach: one pill over it, pulsing once as it comes in reach.
-  const actB = bubble('sea-act', HAND_SVG, () => void doAction(actionNow()));
-  let actWas: string | null = null;
-  const ring = document.createElement('div');
-  ring.className = 'lc-sea-ring';
-  layer.appendChild(ring);
+  // At the helm, the one thing in reach: a ring drawn on the water round it (through the helm's eye) and one
+  // word above it, in the sea's paper; the ring swells once as it comes to a thing.
+  const NS = 'http://www.w3.org/2000/svg';
+  const ringSvg = document.createElementNS(NS, 'svg');
+  ringSvg.setAttribute('class', 'lc-sea-ring');
+  ringSvg.dataset.ui = 'sea-ring';
+  const ringUnder = document.createElementNS(NS, 'path');
+  ringUnder.setAttribute('class', 'lc-sea-ring-under');
+  const ringLine = document.createElementNS(NS, 'path');
+  ringLine.setAttribute('class', 'lc-sea-ring-line');
+  ringSvg.append(ringUnder, ringLine);
+  layer.appendChild(ringSvg);
+  const wordB = bubble('sea-act', '', () => void doOffer(ringedNow()));
+  wordB.el.classList.add('lc-sea-word');
+  const setWord = (text: string, can: boolean): void => {
+    const k = `${text}|${can ? 1 : 0}`;
+    if (wordB.el.dataset.k === k) return;
+    wordB.el.dataset.k = k;
+    wordB.el.replaceChildren();
+    if (can && !touch) {
+      const key = document.createElement('kbd');
+      key.textContent = 'E';
+      wordB.el.appendChild(key);
+    }
+    const s = document.createElement('b');
+    s.textContent = text;
+    wordB.el.appendChild(s);
+    wordB.el.classList.toggle('lc-sea-lacking', !can);
+  };
+  /** The ring round a target as the eye sees it: its points on the screen, or null (some of it behind the eye). */
+  const ringPoints = (o: Offer, eye: EyePose): [number, number][] | null => {
+    const rad = o.target.r ?? 1.5;
+    const y = Math.max(groundAt(o.target.x, o.target.z), SEA_Y) + 0.05;
+    const pts: [number, number][] = [];
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const p = projectEye(eye, [o.target.x + Math.cos(a) * rad, y, o.target.z + Math.sin(a) * rad], W(), H());
+      if (!p) return null;
+      pts.push(p);
+    }
+    return pts;
+  };
+  /** The screen's box round a target's ring (left, top, right, bottom), or null. */
+  const ringBox = (o: Offer, eye: EyePose): [number, number, number, number] | null => {
+    const pts = ringPoints(o, eye);
+    if (!pts) return null;
+    const top = findTop(view.stage, o.target.id);
+    const tp = top ? projectEye(eye, [top.x, top.y, top.z], W(), H()) : null;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...ys, tp ? tp[1] : Infinity), Math.max(...xs), Math.max(...ys)];
+  };
+  let ringWas: string | null = null;
+  // A find's name, written over it through the helm's eye as it is first seen: a few seconds, then gone.
+  const naming: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
   const fill = (b: Bubble, text: string | null): void => {
     const k = `${b.key}|${text ?? ''}`;
     if (b.el.dataset.k === k) return;
@@ -386,10 +457,19 @@ export function startSea(host: SeaHost): Sea {
   });
   // At the helm the frame's caption holds up each find's name as it comes out of the mist.
   const offFound = empire.on('found', (f) => {
-    if (host.jobs.frame.active === 'helm') helm.announce(findName(f));
+    if (host.jobs.frame.active !== 'helm') return;
+    const q = plan.finds.find((p) => p.id === f.id);
+    if (!q || naming.length >= 2) return;
+    const el = document.createElement('div');
+    el.className = 'lc-sea-name';
+    el.dataset.ui = 'sea-name';
+    el.textContent = findName(q);
+    el.hidden = true;
+    layer.appendChild(el);
+    naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
   const offLit = voyage.on('lit', () => keepNow());
-  const offRefused = voyage.on('refused', () => host.tell(t('Relighting the beacon takes {gold} gold', { gold: empire.beaconPrice })));
+  const offRefused = voyage.on('refused', () => host.tell(t('Relighting the beacon takes {gold} gold', { gold: priceHere() })));
 
   // ── saving ──
   let savedAt = { x: voyage.boat.x, z: voyage.boat.z, h: voyage.boat.heading };
@@ -444,38 +524,62 @@ export function startSea(host: SeaHost): Sea {
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
       place(wheelB, top, !away && lying && !relight);
-      fill(relightB, t('Relight · {gold} gold', { gold: empire.beaconPrice }));
+      fill(relightB, t('Relight · {gold} gold', { gold: priceHere() }));
       place(relightB, top, !away && lying && relight);
-      // The helm's pill: over the find, as the helm's eye sees it.
+      // At the helm: the one ring and the one word, as the helm's eye sees them.
       const eye = view.getEyeCamera();
-      const act = host.jobs.frame.active === 'helm' && eye ? actionNow() : null;
-      // (A wreck's, the bottle's and a ruin's pills are the Finds owner's, drawn through the helm's eye too:
-      // here only the relight's pill, and for the others a ring that pulses once as they come in reach.)
-      if (act && eye && act.kind === 'bubble') {
-        actB.el.hidden = true;
-        if (actWas !== act.id) {
-          const sp = eyeToScreen(act.at, eye);
-          if (sp) {
-            ring.style.transform = `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)`;
-            ring.classList.remove('lc-sea-ring-on');
-            void ring.offsetWidth;
-            ring.classList.add('lc-sea-ring-on');
-          }
+      const helming = host.jobs.frame.active === 'helm' && !!eye && !voyage.relighting;
+      offers = helming ? inReach(acts, actWorld) : [];
+      if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
+      const cur = ringedNow();
+      const pts = cur && eye ? ringPoints(cur, eye) : null;
+      if (cur && eye && pts) {
+        const can = cur.act.can(actWorld, cur.target);
+        const d = `M${pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`;
+        ringUnder.setAttribute('d', d);
+        ringLine.setAttribute('d', d);
+        ringSvg.classList.toggle('lc-sea-ring-lacking', !can);
+        ringSvg.style.display = 'block';
+        if (ringWas !== cur.target.id) {
+          ringSvg.classList.remove('lc-sea-ring-on');
+          void ringSvg.getBoundingClientRect();
+          ringSvg.classList.add('lc-sea-ring-on');
         }
-      } else if (act && eye) {
-        fill(actB, act.label);
-        const sp = eyeToScreen(act.at, eye);
+        setWord(cur.act.word(actWorld, cur.target), can);
+        const top = findTop(view.stage, cur.target.id) ?? { x: cur.target.x, y: Math.max(groundAt(cur.target.x, cur.target.z), SEA_Y) + 1.4, z: cur.target.z };
+        const sp = eyeToScreen(top, eye);
+        // (Kept on the screen: under the top's bar, inside the sides.)
         if (sp) {
-          actB.el.hidden = false;
-          actB.el.style.transform = `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)`;
-          if (actWas !== act.id) {
-            actB.el.classList.remove('lc-sea-pulse');
-            void actB.el.offsetWidth;
-            actB.el.classList.add('lc-sea-pulse');
+          if (wordB.el.hidden) {
+            wordB.el.hidden = false;
+            wordB.el.classList.remove('lc-sea-pop');
+            void wordB.el.offsetWidth;
+            wordB.el.classList.add('lc-sea-pop');
           }
-        } else actB.el.hidden = true;
-      } else actB.el.hidden = true;
-      actWas = act?.id ?? null;
+          const half = wordB.el.offsetWidth / 2 + 8;
+          wordB.el.style.transform = `translate(${Math.round(Math.max(half, Math.min(W() - half, sp[0])))}px, ${Math.round(Math.max(96, sp[1]))}px)`;
+        } else wordB.el.hidden = true;
+      } else {
+        ringSvg.style.display = 'none';
+        wordB.el.hidden = true;
+      }
+      ringWas = cur && pts ? cur.target.id : null;
+      for (let i = naming.length - 1; i >= 0; i--) {
+        const n = naming[i]!;
+        n.age += dt;
+        const sp = eye && host.jobs.frame.active === 'helm' ? eyeToScreen(n.at, eye) : null;
+        if (n.age >= 4 || (n.age > 0.2 && !sp && n.el.hidden)) {
+          n.el.remove();
+          naming.splice(i, 1);
+          continue;
+        }
+        // (Its four seconds begin as it is first shown; a name off the screen is not written at all.)
+        if (sp && sp[0] > 60 && sp[0] < W() - 60 && sp[1] > 110 && sp[1] < H() - 80) {
+          if (n.el.hidden) n.age = 0;
+          n.el.hidden = false;
+          n.el.style.transform = `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)`;
+        } else if (!n.el.hidden) n.el.style.transform = sp ? `translate(${Math.round(sp[0])}px, ${Math.round(sp[1])}px)` : n.el.style.transform;
+      }
       const tp = torchAt(view.stage);
       if (tp && host.jobs.frame.active === null && !view.getEyeCamera()) {
         const [x, y] = view.worldToScreen([tp.x, tp.y, tp.z]);
@@ -512,7 +616,18 @@ export function startSea(host: SeaHost): Sea {
       const to = beacons.filter((f) => !voyage.isLit(f.id)).sort((a, c) => Math.hypot(a.x - fire.x, a.z - fire.z) - Math.hypot(c.x - fire.x, c.z - fire.z))[0];
       horizon.answer({ x: fire.x + 0.5, z: fire.z + 0.5, head: Math.max(groundAt(fire.x, fire.z), CLOUD_TOP) + 2.4 }, to ? { id: to.id, x: to.x + 0.5, z: to.z + 0.5 } : null);
     },
-    debug: () => ({ standing: horizon.drawn(), sight, answering: horizon.answering(), marks: seaMarks(view.stage) }),
+    debug: () => {
+      const cur = ringedNow();
+      return {
+        standing: horizon.drawn(),
+        sight,
+        answering: horizon.answering(),
+        marks: seaMarks(view.stage),
+        act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
+        reach: offers.map((o) => o.target.id),
+        finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
+      };
+    },
     dispose() {
       offFound();
       offRelit();

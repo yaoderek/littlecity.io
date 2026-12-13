@@ -152,6 +152,7 @@ export function startShips(host: ShipsHost): Ships {
     get beaconPrice() {
       return empire.beaconPrice;
     },
+    lighthousePrice: (id: string) => empire.lighthousePrice(id),
     found: (id: string) => empire.found(id),
     relight: (id: string) => empire.relight(id),
     finds: () => empire.finds(),
