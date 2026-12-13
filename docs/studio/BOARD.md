@@ -8,11 +8,10 @@ finished phases move to `LOG.md`.
 - **Phase 0, Ground: done.** Order 05: agent files in `docs/studio/agents/` (`studio-lead`, `-core`,
   `-card` at 100K); the director stays at 200K (`STUDIO.md` section 7, "Context by role"). See `LOG.md`.
 - **Phase 1, the cores.**
-  - **Sea.** Core decided (`areas/sea.md`). 02 lamp rules **merged** (`b9073cb8`): lit water, the lamp's
-    reach, nothing turns her back, gold to mend, kit for gold, any ship at the helm, foundering in the rules
-    (off until 05), `nextLighthouse()`. **03 the-sea-seen running** (`studio/sea/03-the-sea-seen`,
-    `wt-studio-sea3`, Fable, browser, port 5307). **06 shipyard running** (`wt-studio-sea6`, Opus, browser,
-    port 5308). Queue: 03 ∥ 06 → 04 → 05 → 07 ∥ 08, then 09 settlers aboard and ashore (Home's ask).
+  - **Sea.** Core decided (`areas/sea.md`). 02 lamp rules merged (`b9073cb8`; what it gives is in its order's
+    Result). **03 the-sea-seen running** (`wt-studio-sea3`, Fable, browser, port 5307). **06 shipyard
+    running** (`wt-studio-sea6`, Opus, browser, port 5308). Queue: 03 ∥ 06 → 04 → 05 → 07 ∥ 08, then 09
+    settlers aboard and ashore (Home's ask).
   - **Home.** Core decided by the survey (`areas/home.md`), merged `b0207492`; orders 02 to 08. I split 02:
     **02 the rules running** (`studio/home/02-by-hand-and-ideas`, `wt-studio-home2`, Opus, no browser),
     then 02b seen (browser). Queue: 02 → (02b ∥ 03) → 04 → 05 → 06 → (07 ∥ 08). Keep
@@ -79,5 +78,4 @@ that is the cost he meant.
 - 2026-12-13, director: ten lighthouses and the Great one, lowest dead number is next, a second offered
   from the fourth on; the placed piece is called a beacon (`areas/lighthouses.md`, Log).
 - 2026-12-13, director: Home's order 02 split into rules (02) and seen (02b): too much for one run.
-- 2026-12-13, director: the lesser lighthouse is the campaign's unit and a slot of its own; first-person
-  felling and fishing are deleted; the ship's gun is built once, straight after the Sea core.
+- 2026-12-13, director: the lighthouse is the campaign's unit; the ship's gun is built once, after Sea 04.
