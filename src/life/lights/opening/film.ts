@@ -20,7 +20,7 @@ import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import { setAtHelm } from '../at-helm/at-helm';
 import { landfallFilm, landfallOn } from '../landfall.system';
-import { DAWN_AT, ease, OPENING, WORDS } from './beats';
+import { DAWN_AT, ease, OPENING, stormAt, WORDS } from './beats';
 import lines from './opening.lines';
 import { stormFilm } from './storm.system';
 
@@ -118,9 +118,13 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   note.className = 'lc-card';
   note.setAttribute('role', 'status');
   note.textContent = lines.line('opening.welcome') || t('Welcome to Empire mode');
-  note.style.cssText = `position:fixed;left:50%;top:72%;z-index:2147483000;pointer-events:none;opacity:0;padding:7px 14px;font:14px/1.35 ${getComputedStyle(o.parent).fontFamily || 'sans-serif'};white-space:nowrap;background:var(--lc-card,#f7f0df);color:var(--lc-ink,#3a2a22);transform:translate(-50%,0) rotate(-1.2deg);`;
-  document.body.append(veil, note);
-  made.push(veil, note);
+  note.style.cssText = `position:fixed;left:50%;top:79%;z-index:2147483000;pointer-events:none;opacity:0;padding:7px 14px;font:14px/1.35 ${getComputedStyle(o.parent).fontFamily || 'sans-serif'};white-space:nowrap;background:var(--lc-card,#f7f0df);color:var(--lc-ink,#3a2a22);transform:translate(-50%,0) rotate(-1.2deg);`;
+  // The lightning's colour: the game's own flash lights its ground and cloud; this lays its rose over that light for the same 70 ms.
+  const rose = document.createElement('div');
+  rose.dataset.ui = 'opening-flash';
+  rose.style.cssText = 'position:fixed;inset:0;z-index:2147482980;pointer-events:none;display:none;mix-blend-mode:soft-light;background:radial-gradient(ellipse at 50% 30%,rgba(255,206,220,0.85),rgba(255,170,196,0.45) 70%);';
+  document.body.append(rose, veil, note);
+  made.push(rose, veil, note);
 
   const t0 = performance.now();
   let begun = false, isHeld = false, ashore = false;
@@ -153,6 +157,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const lift = storm?.afloat || t > OPENING.strike ? 1 : 0;
     veil.style.opacity = String(Math.max(0, Number(veil.style.opacity) - (lift ? 0.045 : 0)));
     if (held !== null && lift) veil.style.opacity = '0';
+    rose.style.display = stormAt(t).flash > 0 ? 'block' : 'none';
     const shown = ease((t - WORDS.in) / WORDS.fade) * (1 - ease((t - (WORDS.out - WORDS.fade)) / WORDS.fade));
     note.style.opacity = shown.toFixed(3);
     note.style.transform = `translate(-50%,${((1 - shown) * 8).toFixed(1)}px) rotate(-1.2deg)`;

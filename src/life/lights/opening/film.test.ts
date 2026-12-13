@@ -1,0 +1,143 @@
+// The opening's film without a browser (Home 04b): it plays through once, a tap or a key after the first second
+// goes straight to the hand-over, `opening=0` and `ready=landfall` never play it, and it leaves nothing behind.
+// (Once per Empire is the boot's `fresh`, which only a new Empire has: ./before.test.ts.)
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { atHelm } from '../at-helm/at-helm';
+import { OPENING } from './beats';
+import { playOpening, type OpeningHandle } from './film';
+
+const h = vi.hoisted(() => {
+  const calls: string[] = [];
+  const said = (name: string) => (): void => void calls.push(name);
+  return {
+    calls,
+    film: { beach: {}, hold: said('hold'), ashore: said('ashore'), done: said('done'), sky: () => {}, wreck: () => {} },
+    storm: { begin: said('begin'), at: () => {}, end: said('end'), afloat: true, boat: null },
+  };
+});
+vi.mock('../landfall.system', () => ({ landfallFilm: () => h.film, landfallOn: () => null }));
+vi.mock('./storm.system', () => ({ stormFilm: () => h.storm }));
+
+type Fn = (e: unknown) => void;
+
+function page(search: string) {
+  let now = 0;
+  let frames: (() => void)[] = [];
+  const listeners = new Map<string, Set<Fn>>();
+  const classes = new Set<string>();
+  const el = (): Record<string, unknown> => {
+    const e: Record<string, unknown> = { dataset: {}, style: {}, className: '', isConnected: false, textContent: '', setAttribute: () => {}, remove: () => (e.isConnected = false) };
+    return e;
+  };
+  const win: Record<string, unknown> = {
+    location: { search },
+    addEventListener: (k: string, f: Fn) => void (listeners.get(k) ?? listeners.set(k, new Set()).get(k)!).add(f),
+    removeEventListener: (k: string, f: Fn) => void listeners.get(k)?.delete(f),
+  };
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('document', { createElement: el, body: { append: (...els: { isConnected: boolean }[]) => els.forEach((e) => (e.isConnected = true)) }, documentElement: { classList: { toggle: () => {} } } });
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
+  vi.stubGlobal('getComputedStyle', () => ({ fontFamily: 'serif' }));
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const parent = { style: {} as Record<string, string>, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) }, animate: () => {} };
+  const view = { stage: {}, getCamera: () => ({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] }), setCamera: vi.fn() };
+  h.calls.length = 0;
+  playOpening({ view, parent, hud: { hide: () => {}, hidden: false } } as never);
+  return {
+    handle: win.__lcOpening as OpeningHandle,
+    classes,
+    parent,
+    view,
+    /** Frames at sixty a second until `seconds` of the film. */
+    run(seconds: number) {
+      while (now < seconds * 1000) {
+        now += 1000 / 60;
+        const due = frames;
+        frames = [];
+        for (const f of due) f();
+      }
+    },
+    send(kind: 'pointerdown' | 'keydown') {
+      for (const f of [...(listeners.get(kind) ?? [])]) f({ stopPropagation: () => {}, preventDefault: () => {} });
+    },
+    waiting: () => frames.length,
+    listening: () => [...listeners.values()].reduce((n, s) => n + s.size, 0),
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('the opening plays once and gets out of the way (Home 04b)', () => {
+  test('it plays through: the interface and the guide wait, she comes ashore after the strike, and at twelve seconds nothing of it is left', () => {
+    const p = page('?empire=new&seed=7');
+    p.run(0.5);
+    expect(h.calls).toEqual(['hold', 'begin']);
+    expect(atHelm()).toBe(true);
+    expect(p.classes.has('lc-hud-hidden')).toBe(true);
+    expect(p.handle.left()).toBe(3);
+    expect(p.handle.over).toBe(false);
+    p.run(OPENING.strike + 0.5);
+    expect(h.calls).not.toContain('ashore');
+    p.run(OPENING.strike + 0.7);
+    expect(h.calls).toContain('ashore');
+    p.run(OPENING.length - 0.1);
+    expect(p.handle.over).toBe(false);
+    p.run(OPENING.length + 0.1);
+    expect(p.handle.over).toBe(true);
+    expect(h.calls).toEqual(['hold', 'begin', 'ashore', 'end', 'done']);
+    expect(p.view.setCamera).toHaveBeenLastCalledWith({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] });
+    // Nothing left: no layer, no listener, no frame asked for, the interface and the guide back.
+    expect(p.handle.left()).toBe(0);
+    expect(p.listening()).toBe(0);
+    expect(p.waiting()).toBe(0);
+    expect(atHelm()).toBe(false);
+    expect(p.classes.has('lc-hud-hidden')).toBe(false);
+    expect(p.parent.style.visibility).toBe('');
+    // And it does not play again in this sitting.
+    p.run(OPENING.length + 3);
+    expect(h.calls.filter((c) => c === 'begin')).toHaveLength(1);
+    expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
+  });
+
+  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, straight to the same hand-over', (kind) => {
+    const p = page('?empire=new&seed=7');
+    p.run(OPENING.noSkip - 0.2);
+    p.send(kind);
+    expect(p.handle.over).toBe(false);
+    p.run(OPENING.noSkip + 0.3);
+    p.send(kind);
+    expect(p.handle.over).toBe(true);
+    expect(p.handle.t).toBe(OPENING.length);
+    expect(h.calls).toEqual(['hold', 'begin', 'end', 'done']);
+    expect(p.view.setCamera).toHaveBeenLastCalledWith({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] });
+    expect(p.handle.left()).toBe(0);
+    expect(p.listening()).toBe(0);
+    expect(atHelm()).toBe(false);
+    expect(p.classes.has('lc-hud-hidden')).toBe(false);
+    p.run(OPENING.length + 1);
+    expect(p.waiting()).toBe(0);
+    expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
+  });
+
+  test.each(['?empire=new&seed=7&opening=0', '?empire=new&seed=7&ready=landfall'])('%s: no film, the hand-over at once', (search) => {
+    const p = page(search);
+    p.run(0.1);
+    expect(p.handle.over).toBe(true);
+    expect(h.calls).toEqual(['end', 'done']);
+    expect(p.handle.left()).toBe(0);
+    expect(p.listening()).toBe(0);
+    expect(atHelm()).toBe(false);
+    expect(p.classes.has('lc-hud-hidden')).toBe(false);
+  });
+
+  test('held at a moment for a picture (`openingAt`): the clock stands, and a tap does not end it', () => {
+    const p = page('?empire=new&seed=7&openingAt=2');
+    p.run(3);
+    expect(p.handle.t).toBe(2);
+    p.send('pointerdown');
+    expect(p.handle.over).toBe(false);
+  });
+});

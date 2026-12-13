@@ -8,7 +8,7 @@
 //                lies and her mast goes over the side with its sail and lantern; a second later the hull she
 //                was is the wreck itself (the landing's own, hidden until then).
 //   her lantern  the game's warm light, slot 1 (render/warmlight.ts), borrowed and given back.
-//   the night    the sky held in the night, her clearing in the mist (the view's lamp), the heavy sea
+//   the night    the sky held at the dawn's first dark (the night's picture; never the rules' first night), her clearing in the mist (the view's lamp), the heavy sea
 //                (render/cloud.ts `setSeaLook`), and the game's own weather told what the storm is: its rain
 //                over the cloud, its wind, its lightning on the grade and the cloud (three flashes).
 //   the view     from above and behind her, and after the strike down and round to the town's usual angle.
@@ -26,7 +26,8 @@ import { useWarmLight } from '@/render/warmlight';
 import type { ShapePlan } from '@/resolve/plan';
 import { fly, mulInto, place } from '../../motion/pose';
 import { landfallFilm } from '../landfall.system';
-import { lanternMesh, sailMesh } from '../sea/meshes';
+import { lanternMesh, RIG, sailMesh } from '../sea/meshes';
+import { Walker } from '../walker';
 import { OPENING, stormAt } from './beats';
 import { STORM_RIG, stormHullMesh, stormMastMesh } from './boat';
 import { stormCourse, type Course } from './course';
@@ -52,6 +53,9 @@ interface State {
   mast: InstanceHandle | null;
   sail: InstanceHandle | null;
   lamp: InstanceHandle | null;
+  /** The two aboard (the two who come up the sand after): at her tiller and on her thwart. */
+  crew: Walker[];
+  seed: number;
   /** The landing's wreck is drawn (she has struck, and the hull she was is it). */
   wrecked: boolean;
   /** Where her hull is now, for tests and pictures. */
@@ -81,6 +85,8 @@ export interface StormFilm {
 function release(st: State): void {
   for (const h of [st.hull, st.mast, st.sail, st.lamp]) h?.release();
   st.hull = st.mast = st.sail = st.lamp = null;
+  for (const c of st.crew) c.release();
+  st.crew = [];
   st.course = null;
   useWarmLight(1, null);
 }
@@ -123,7 +129,7 @@ export function courseFor(shape: ShapePlan, wreck: { x: number; z: number; yaw: 
   return stormCourse((cx, cz) => !inColumnBounds(cx, cz) || (h[columnIndex(cx, cz)] ?? 0) > 0, wreck);
 }
 
-function frame(st: State, signals: Signals): void {
+function frame(st: State, dt: number, signals: Signals): void {
   const film = landfallFilm(st.stage), beach = film?.beach, view = st.view;
   if (!film || !beach || !st.shape || !view) return;
   const W = beach.wreck;
@@ -133,6 +139,11 @@ function frame(st: State, signals: Signals): void {
     st.mast = st.stage.spawnMesh(stormMastMesh(), HIDDEN);
     st.sail = st.stage.spawnMesh(sailMesh(), HIDDEN);
     st.lamp = st.stage.spawnMesh(lanternMesh(), HIDDEN);
+    st.crew = [0, 1].map((i) => {
+      const c = new Walker(st.stage, st.seed, i);
+      c.still = 'sit';
+      return c;
+    });
     st.wrecked = false;
     film.wreck(false);
   }
@@ -168,6 +179,16 @@ function frame(st: State, signals: Signals): void {
     film.wreck(b.wrecked);
     if (b.wrecked) for (const h of [st.hull, st.mast, st.sail, st.lamp]) h?.setMatrix(HIDDEN);
   }
+  // The two aboard, until she is thrown (they are next seen coming up the sand).
+  st.crew.forEach((c, i) => {
+    if (b.struck > 0.5) {
+      if (c.shown) c.hide();
+      return;
+    }
+    const lz = RIG.seat.z + i * 0.95, ly = RIG.seat.y + 0.02;
+    c.at({ x: st.m[12]! + st.m[4]! * ly + st.m[8]! * lz, y: st.m[13]! + st.m[5]! * ly + st.m[9]! * lz, z: st.m[14]! + st.m[6]! * ly + st.m[10]! * lz }, at.yaw);
+    c.update(dt);
+  });
   let lit = 0, gx = 0, gy = 0, gz = 0;
   if (!b.wrecked) {
     st.hull!.setMatrix(st.m);
@@ -229,15 +250,15 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, wrecked: true, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], seed: ctx.seed, wrecked: true, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },
   sync(st, next) {
     st.shape = next.shape;
   },
-  update(st, _dt, signals) {
-    if (st.on) frame(st, signals);
+  update(st, dt, signals) {
+    if (st.on) frame(st, dt, signals);
   },
   dispose(st) {
     if (st.on || st.hull) release(st);

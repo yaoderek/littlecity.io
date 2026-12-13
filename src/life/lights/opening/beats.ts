@@ -14,7 +14,7 @@ export const DAWN_AT = 0.62;
 /** The mast is over the side this long after the strike, and the hull she was is the wreck from then. */
 export const MAST_SECONDS = 1;
 /** How bright a flash is told to the game's own lightning (its grade and its cloud), 0 to 1. */
-export const FLASH_AMOUNT = 0.8;
+export const FLASH_AMOUNT = 0.7;
 /** The words are up from, and gone by, these seconds. */
 export const WORDS = { in: 0.35, out: 2.9, fade: 0.45 } as const;
 
@@ -38,7 +38,7 @@ export interface Beat {
   lamp: number;
   /** Her lantern, 1 lit to 0 out (it goes into the water with the mast). */
   lantern: number;
-  /** The sky: below 0 the night (−1 its middle), 0 to 1 the dawn. */
+  /** The sky, 0 to 1 through the dawn: 0 is the night's own picture (never the night's part: the first night is the rules'). */
   sky: number;
   /** She has struck: 0 riding the swell to 1 lying as the wreck lies. */
   struck: number;
@@ -66,8 +66,8 @@ export function stormAt(t: number): Beat {
     heavy: going,
     lamp: going,
     lantern: 1 - clamp((after - 0.55) / 0.3),
-    // Night until she strikes; then order 04's dawn, rising to the hand-over.
-    sky: t < S ? -0.2 : DAWN_AT * ease(after / (OPENING.length - S)),
+    // Dark until she strikes; then order 04's dawn, rising to the hand-over.
+    sky: t < S ? 0 : DAWN_AT * ease(after / (OPENING.length - S)),
     struck: clamp(after / 0.5),
     fall: clamp(after / MAST_SECONDS),
     wrecked: after >= MAST_SECONDS,

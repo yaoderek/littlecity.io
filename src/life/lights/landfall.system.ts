@@ -603,8 +603,8 @@ const FIRST_LIT = 40;
  * (Home 04.) What the opening (./opening/film.ts) asks of the landing: `hold` before anybody is ashore
  * (nobody drawn, the fire unlit), `ashore` as the two come up from the water's edge with a crate and one
  * kneels to light the fire, `done` at the hand-over (everybody in place, the fire burning: the same
- * whether the film ran or was skipped), `sky` the dawn's progress (0 its first dark to 1 full day; below 0
- * the night before it, −1 its middle: Home 04b's storm), `wreck` the wreck and its things strewn up the sand
+ * whether the film ran or was skipped), `sky` the dawn's progress (0 its first dark, which is the night's
+ * own picture and Home 04b's storm, to 1 full day; never the night's part, which would begin the rules' first night), `wreck` the wreck and its things strewn up the sand
  * drawn or not (Home 04b: she has not struck yet, and the boat on the water is the film's).
  */
 export interface LandfallFilm {
@@ -635,6 +635,7 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       st.held = true;
       st.lit = st.lighting = false;
       st.fire = st.glowNow = 0;
+      for (const p of st.puffs) p.h.setMatrix(HIDDEN);
       for (const s of two()) {
         rest(s);
         s.w.hide();
@@ -674,9 +675,11 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       });
     },
     sky(dawn) {
-      const p = partPhases().dawn, n = partPhases().night;
-      const phase = dawn < 0 ? n.end - (n.end - n.mid) * Math.min(1, -dawn) - 1e-4 : p.start + (p.end - p.start) * Math.min(0.999, dawn);
-      (st.signals as Partial<SignalsDriver>).setPhase?.(phase);
+      // Never the night's own part: the rules' first night begins the moment the sky is told "night" (src/app/main.ts
+      // follows the phase), and the storm is not that night. The dawn's first instant is the night's picture
+      // (grade, cloud and stars: src/render/grade.ts `dawnStops`), so the storm's dark is dawn held at its start.
+      const p = partPhases().dawn;
+      (st.signals as Partial<SignalsDriver>).setPhase?.(p.start + (p.end - p.start) * Math.min(0.999, Math.max(0.001, dawn)));
     },
     wreck(shown) {
       if (st.empire && (st.empire as { boat?: { repaired: boolean } }).boat?.repaired) return;
