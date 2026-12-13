@@ -16,7 +16,7 @@
 // walking graph (between an edit and its dressing) the last look's answer stands, and a home it did not see
 // counts as reached until the dressing comes.
 
-import { type CellKey, keyX, keyZ } from '@/core/grid';
+import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Unreached } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { nodeNear, walkOut } from './hands';
@@ -46,6 +46,9 @@ export interface Reach {
   embark(n: number): number;
   land(n: number, at: CellKey): number;
 }
+
+/** How many levels above or below a door with no walk of its own its people may step out. */
+const DOOR_LEVELS = 3;
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
@@ -94,11 +97,16 @@ export function reachOf(ctx: Ctx): Reach {
     const nav = ctx.walks.nav!;
     const d = ctx.walks.door.get(h.id) ?? nav.nodeAt.get(h.door);
     if (d !== undefined) return [d];
-    const x = keyX(h.door), z = keyZ(h.door);
+    // Within LANDING_NEAR columns and DOOR_LEVELS levels of the door.
+    const x = keyX(h.door), y = keyY(h.door), z = keyZ(h.door);
     const out: number[] = [];
-    for (let i = 0; i < nav.nodes.length; i++) {
-      const c = nav.nodes[i]!.cell;
-      if (Math.abs(keyX(c) - x) <= LANDING_NEAR && Math.abs(keyZ(c) - z) <= LANDING_NEAR) out.push(i);
+    for (let dy = -DOOR_LEVELS; dy <= DOOR_LEVELS; dy++) {
+      if (y + dy < 0) continue;
+      for (let dx = -LANDING_NEAR; dx <= LANDING_NEAR; dx++)
+        for (let dz = -LANDING_NEAR; dz <= LANDING_NEAR; dz++) {
+          const n = nav.nodeAt.get(key(x + dx, y + dy, z + dz));
+          if (n !== undefined) out.push(n);
+        }
     }
     return out;
   }
