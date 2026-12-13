@@ -1,15 +1,16 @@
 // Pencil on the ground (discovery-a proposal 8), as the town draws it (./pencil.ts). Owner: Shore.
 
 import { columnIndex, inColumnBounds, keyX, keyZ, CELL_H } from '@/core/grid';
+import { MAT } from '@/core/world';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import type { Empire } from '@/empire/lights-api';
 import { pencilMesh } from '@/parts/lights/shore';
 import type { ShapePlan } from '@/resolve/plan';
 import { place } from '../../motion/pose';
-import { empireOf, type TownEmpire } from '../empire';
+import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { isLand } from '../paths';
 import { clearLandOf } from './clear';
-import { footprintOf, PENCIL_FOR, pencilStrength, placeBeside, setPencilSource, type Pencil } from './pencil';
+import { footprintOf, goodGround, PENCIL_FOR, pencilStrength, placeBeside, setPencilSource, type Pencil } from './pencil';
 
 /** The rules' seam asked for (docs/lights/requests/shore.md): the outline, so a building made inside it in time pays more. */
 type PencilEmpire = TownEmpire & Partial<Pick<Empire, 'suggestions'>> & { pencil?(p: (Pencil & { until: number }) | null): void };
@@ -28,6 +29,9 @@ const M = new Array<number>(16).fill(0);
 
 /** Seconds from a Discovery to the next plot's pencil: the Discovery's own line and name are shown first (../discovery.system.ts). */
 export const AFTER_DISCOVERY = 4.8;
+/** (Home 06a2) Columns a plot keeps clear of the wreck's middle and of the fire's. */
+const WRECK_CLEAR = 4.5;
+const FIRE_CLEAR = 3;
 
 function drop(st: State): void {
   st.now?.h.release();
@@ -39,19 +43,56 @@ function mark(st: State, at: number, discovered: string): void {
   if (next) markEntry(st, at, next);
 }
 
+/**
+ * Where `entry`'s plot goes beside the cell `at`, or null where it fits nowhere near. (Home 06a2) On good
+ * ground: open grass all on one level, never the strand, never on or touching the wreck, the
+ * fire, a tree or a building (the plot fell between the wreck and the fire on seed 7). `clear`: the columns a
+ * light reaches (null: anywhere); `landing`: the fire and the wreck of this shore.
+ */
+export function plotFor(
+  shape: ShapePlan,
+  at: number,
+  entry: string,
+  clear: ((x: number, z: number) => boolean) | null,
+  landing: { fire: { x: number; z: number }; wreck?: { x: number; z: number } | null } | null,
+): { x0: number; z0: number; x1: number; z1: number } | null {
+  const foot = footprintOf(entry);
+  if (!foot) return null;
+  const taken = new Set<number>();
+  for (const c of shape.kinds.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
+  for (const c of shape.world.floors.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
+  for (const c of shape.world.blocks.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
+  const height = (x: number, z: number): number => (inColumnBounds(x, z) ? (shape.facts.terrain.height[columnIndex(x, z)] ?? 0) : -99);
+  const keep = [
+    ...(landing?.wreck ? [{ x: landing.wreck.x, z: landing.wreck.z, r: WRECK_CLEAR }] : []),
+    ...(landing ? [{ x: landing.fire.x + 0.5, z: landing.fire.z + 0.5, r: FIRE_CLEAR }] : []),
+  ];
+  const material = shape.facts.terrain.material;
+  const ground = {
+    taken: (x: number, z: number): boolean => taken.has(x * 4096 + z),
+    sand: (x: number, z: number): boolean => inColumnBounds(x, z) && material[columnIndex(x, z)] === MAT.sand,
+    keep,
+  };
+  const open = (x: number, z: number): boolean => inColumnBounds(x, z) && !taken.has(x * 4096 + z) && isLand(shape, x + 0.5, z + 0.5) && (!clear || clear(x, z));
+  const free = (x: number, z: number): boolean => open(x, z) && goodGround(x, z, ground);
+  const fair = (x: number, z: number): boolean => open(x, z) && goodGround(x, z, ground, true);
+  const cx = keyX(at), cz = keyZ(at);
+  // The best ground within reach: all on one level and touching nothing; then touching (the lit land of the
+  // first morning is small); then a step in it; and where none of those lies near, free land as before.
+  return (
+    placeBeside(cx, cz, foot.w, foot.d, free, height, 0) ??
+    placeBeside(cx, cz, foot.w, foot.d, fair, height, 0) ??
+    placeBeside(cx, cz, foot.w, foot.d, fair, height) ??
+    placeBeside(cx, cz, foot.w, foot.d, open, height)
+  );
+}
+
 /** Pencil `next`'s outline where it fits beside the cell `at` (true: drawn). */
 function markEntry(st: State, at: number, next: string): boolean {
   const e = st.empire as PencilEmpire | null, shape = st.shape;
   if (!e || !shape) return false;
-  const foot = footprintOf(next);
-  if (!foot) return false;
-  const taken = new Set<number>();
-  for (const c of shape.kinds.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
-  for (const c of shape.world.floors.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
-  const clear = clearLandOf(st.stage);
   const height = (x: number, z: number): number => (inColumnBounds(x, z) ? (shape.facts.terrain.height[columnIndex(x, z)] ?? 0) : -99);
-  const free = (x: number, z: number): boolean => inColumnBounds(x, z) && !taken.has(x * 4096 + z) && isLand(shape, x + 0.5, z + 0.5) && (!clear || clear(x, z));
-  const r = placeBeside(keyX(at), keyZ(at), foot.w, foot.d, free, height);
+  const r = plotFor(shape, at, next, clearLandOf(st.stage), landingOf(st.stage));
   if (!r) return false;
   drop(st);
   const y = height(r.x0, r.z0) * CELL_H;

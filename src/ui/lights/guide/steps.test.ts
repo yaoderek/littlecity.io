@@ -224,7 +224,8 @@ describe('The town asks always answers "what now?"', () => {
     expect(first({ ...at, homes: 6 })).toContain('A Stall costs 170 gold. Discoveries pay: build one of the ideas below');
     expect(first({ ...at, homes: 6, gold: 170 })).toContain('Buy it from the tray');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1 }, shut: true })).toContain('shut');
-    expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, inHand: null })).toContain('Flag');
+    // (Home 06a2: the Flag's turn comes after her first Block is bought, not in the seconds before the first sale.)
+    expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, inHand: null, knows: { people: true, orchard: true, gold: true, buying: true } })).toContain('Flag');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, flag: { held: 0, raised: true } })).toContain('Boats bring people');
   });
 
@@ -435,7 +436,9 @@ describe('the morning to the first sale (Home 06a)', () => {
 
   test('step 1, people: said while a boat\'s people stand on the sand, the arrow over them; passed when they have gone up to their doors', () => {
     const p = past();
-    expect(said(p, { ...town, homes: 5, sand: 2 })).toBe('They need a roof each.');
+    // (Home 06a2) Only when it is true: people on the sand and fewer homes than people.
+    expect(said(p, { ...town, homes: 5, people: 5, sand: 2 })).not.toBe('They need a roof each.');
+    expect(said(p, { ...town, homes: 4, people: 5, sand: 2 })).toBe('They need a roof each.');
     expect(step('people').point?.(factsAt({ ...town, sand: 2 }))).toEqual([{ world: 'sand' }]);
     // (Read, with "Next": nothing on the sand is to be tapped.)
     expect(step('people').kind).toBe('read');
@@ -458,7 +461,11 @@ describe('the morning to the first sale (Home 06a)', () => {
     expect(step('orchard').point?.(factsAt({ ...f, plot: 'orchard', inHand: 'tree' }))).toEqual([{ world: 'plot' }]);
     // Not before the idea of people, and not before step 1 was passed (unless the town is already five strong).
     expect(show(past('people'), { ...f, knows: KNOWS })).not.toBe('orchard');
-    expect(show(past(), { ...f, people: 4 })).not.toBe('orchard');
+    // (Home 06a2: or the boats' own note, `homes`, was passed: step 1 is said only of the truly roofless.)
+    const early = past();
+    early.taught.delete('homes');
+    expect(show(early, { ...f, people: 4 })).not.toBe('orchard');
+    expect(show(past(), { ...f, people: 4, sand: 2 })).not.toBe('orchard');
     expect(show(past(), { ...f, people: 5 })).toBe('orchard');
     show(p, { ...f, orchards: 1 }, ACTED);
     expect(p.taught.has('orchard')).toBe(true);
@@ -467,7 +474,7 @@ describe('the morning to the first sale (Home 06a)', () => {
   test('the first apples eaten: one note, then step 3, the Stall for Blocks, picked from the bar and set down', () => {
     const p = past('people', 'orchard');
     const f = { ...town, homes: 5, people: 5, orchards: 1, knows: { ...KNOWS, people: true, orchard: true }, stall: FIRST_STALL };
-    expect(said(p, f)).toBe('The first apples are eaten. A Stall sells the rest.');
+    expect(said(p, f)).toBe('Apples for the town. A Stall sells the rest.');
     expect(step('apples').kind).toBe('read');
     expect(said(p, f, READ + 0.1)).toBe('A Stall sells what the town grows: 4 Blocks.');
     expect(step('stall-buy').point?.(factsAt(f))).toEqual([{ ui: '.lc-item[data-item="stall"]' }, { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' }]);
@@ -487,6 +494,10 @@ describe('the morning to the first sale (Home 06a)', () => {
     expect(said(p, { ...up, gold: 1, goldShown: true })).toBe('The first sale. Your gold is counted here.');
     expect(step('stall-earns').look).toEqual({ ui: '[data-ui="gold-open"]' });
     expect(said(p, { ...up, gold: 12, goldShown: true, blockPrice: 10 }, READ + 0.1)).toBe('Gold buys Blocks. Buy one.');
+    // (Home 06a2) A moment, like the sale: said before the morning's standing notes (a shut building, something ripe, no empty homes).
+    const busy = past('people', 'orchard', 'apples', 'stall-buy', 'stall-earns');
+    busy.taught.delete('homes');
+    expect(show(busy, { ...up, gold: 12, goldShown: true, blockPrice: 10, shut: true, ripe: true })).toBe('buy-block');
     expect(step('buy-block').point?.(factsAt(up))).toEqual([{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }]);
     expect(show(p, { ...up, gold: 2, goldShown: true, knows: { ...up.knows, buying: true } }, 0.2)).not.toBe('buy-block');
     expect(p.taught.has('buy-block')).toBe(true);

@@ -62,7 +62,7 @@ export function footprintOf(entry: string): { w: number; d: number } | null {
  * Where a w × d outline goes beside (x, z): the nearest rectangle (either way round) a column or more away,
  * every column of it free to build on (`free`), on ground within one level (`height`). Null if none within 8.
  */
-export function placeBeside(x: number, z: number, w: number, d: number, free: (x: number, z: number) => boolean, height: (x: number, z: number) => number): { x0: number; z0: number; x1: number; z1: number } | null {
+export function placeBeside(x: number, z: number, w: number, d: number, free: (x: number, z: number) => boolean, height: (x: number, z: number) => number, step = 1): { x0: number; z0: number; x1: number; z1: number } | null {
   let best: { x0: number; z0: number; x1: number; z1: number; s: number } | null = null;
   for (const [a, b] of w === d ? [[w, d]] : [[w, d], [d, w]]) {
     for (let r = 1; r <= 8; r++) {
@@ -81,7 +81,7 @@ export function placeBeside(x: number, z: number, w: number, d: number, free: (x
               lo = Math.min(lo, h);
               hi = Math.max(hi, h);
             }
-          if (!ok || hi - lo > 1) continue;
+          if (!ok || hi - lo > step) continue;
           const s = r * 10 + Math.hypot(x0 + a / 2 - x, z0 + b / 2 - z);
           if (!best || s < best.s) best = { x0, z0, x1, z1, s };
         }
@@ -91,6 +91,32 @@ export function placeBeside(x: number, z: number, w: number, d: number, free: (x
   }
   const b = best as { x0: number; z0: number; x1: number; z1: number } | null;
   return b ? { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 } : null;
+}
+
+/**
+ * (Home 06a2) The squares of an Orchard's plot where its trees go: six, the fewest that make an orchard, in two
+ * rows of three along the plot's longer side, two squares apart each way, from the plot's own corner. (The
+ * almanac's recipe town plants twelve on seven columns, more than the plot's six columns hold: marked from the
+ * recipe, the guide's squares strayed off the plot and the sixth tree planted did not make the Orchard.)
+ */
+export function plotTrees(p: { x0: number; z0: number; x1: number; z1: number }): { x: number; z: number }[] {
+  const alongX = p.x1 - p.x0 >= p.z1 - p.z0;
+  const out: { x: number; z: number }[] = [];
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) out.push(alongX ? { x: p.x0 + i * 2, z: p.z0 + row * 2 } : { x: p.x0 + row * 2, z: p.z0 + i * 2 });
+  return out;
+}
+
+/**
+ * (Home 06a2) Good ground for a plot's column: open grass, with nothing on it or touching it. `taken`: a
+ * column something stands on (a building, a tree, a floor); `sand`: the strand; `keep`: things of the landing
+ * that are not Blocks (the wreck, the fire), each with how many columns to keep clear of its middle.
+ * `touching`: a column beside something taken will do (where the lit land is too small for better).
+ */
+export function goodGround(x: number, z: number, o: { taken(x: number, z: number): boolean; sand(x: number, z: number): boolean; keep: readonly { x: number; z: number; r: number }[] }, touching = false): boolean {
+  if (o.sand(x, z) || o.taken(x, z)) return false;
+  if (!touching) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (o.taken(x + dx, z + dz)) return false;
+  for (const k of o.keep) if (Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z) < k.r) return false;
+  return true;
 }
 
 /** How strongly the outline is drawn `age` seconds of play after it was made: in over a second, out over the last ten. */

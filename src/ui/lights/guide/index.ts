@@ -23,7 +23,7 @@ import { settlersOn } from '@/life/lights/settlers.system';
 import { firePoint } from '@/life/lights/shore/fire';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
-import { pencilOn, recipePieces } from '@/life/lights/shore/pencil';
+import { pencilOn, plotTrees } from '@/life/lights/shore/pencil';
 import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
 import type { Empire } from '../api';
@@ -332,17 +332,14 @@ export function createGuide(o: {
   const findPlot = (): (P2 & { y: number }) | null => {
     const pen = pencilOn(o.stage);
     if (!pen || pen.entry !== 'orchard') return null;
-    const trees = recipePieces('orchard').filter((q) => q.kind === 'tree');
-    if (trees.length === 0) return null;
-    // The recipe from its own corner; the plot may lie the other way round.
-    const wide = Math.max(...trees.map((q) => q.x)) + 1;
-    const turned = wide !== pen.x1 - pen.x0 + 1;
+    // (Home 06a2) The six trees an orchard needs, on the plot's own squares (./pencil.ts plotTrees).
+    const trees = plotTrees(pen);
     const taken = new Set<number>();
     for (const k of o.game.world.blocks.keys()) taken.add(colKey(keyX(k), keyZ(k)));
     // The free square highest on the screen first: a tree planted in front would stand over the next tap.
     let best: (P2 & { y: number }) | null = null, top = Infinity;
     for (const q of trees) {
-      const x = pen.x0 + (turned ? q.z : q.x), z = pen.z0 + (turned ? q.x : q.z);
+      const { x, z } = q;
       if (taken.has(colKey(x, z))) continue;
       const y = level(x, z) * CELL_H, sy = o.worldToScreen([x + 0.5, y, z + 0.5])[1];
       if (sy < top) {
