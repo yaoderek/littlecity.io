@@ -154,29 +154,52 @@
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
+/* (Order 10) A thin pencil ring: the game's own outline brown, a faint pale line under it so it reads on dark water. */
+.lc-sea-ring path {
+  stroke-linecap: round;
+}
 .lc-sea-ring-under {
-  stroke: rgba(58, 46, 38, 0.45);
-  stroke-width: 6;
+  stroke: rgba(255, 246, 220, 0.5);
+  stroke-width: 3.6;
 }
 .lc-sea-ring-line {
-  stroke: #fff3c8;
-  stroke-width: 3;
+  stroke: rgba(58, 46, 38, 0.86);
+  stroke-width: 1.5;
 }
 .lc-sea-ring-lacking .lc-sea-ring-line {
-  stroke: #efe6d2;
-  stroke-dasharray: 9 8;
-  stroke-linecap: round;
+  stroke: rgba(58, 46, 38, 0.7);
+  stroke-dasharray: 7 7;
 }
 .lc-sea-ring-lacking .lc-sea-ring-under {
-  stroke-dasharray: 9 8;
-  stroke-linecap: round;
+  stroke-dasharray: 7 7;
 }
 .lc-sea-ring-on .lc-sea-ring-line {
   animation: lc-sea-ring 0.7s ease-out 1;
 }
 @keyframes lc-sea-ring {
-  0% { stroke-width: 9; stroke: #ffd27a; }
-  100% { stroke-width: 3; stroke: #fff3c8; }
+  0% { stroke-width: 4.5; stroke: rgba(150, 92, 40, 0.9); }
+  100% { stroke-width: 1.5; stroke: rgba(58, 46, 38, 0.86); }
+}
+/* (Order 10) A foe firing at her from off the screen: a small pencil arrowhead at the screen's edge, pointing to it. */
+.lc-sea-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  pointer-events: none;
+}
+.lc-sea-edge svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lc-sea-edge path {
+  fill: #fff6dc;
+  stroke: #3a2e26;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 .lc-sea-word {
   padding: 3px 9px 3px 6px;

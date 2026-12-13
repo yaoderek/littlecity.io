@@ -88,6 +88,29 @@ export function fit(look: Pick<EyePose, 'yaw' | 'pitch' | 'fov'>, w: number, h: 
   return [r[0] * er + u[0] * eu + f[0] * ef, r[1] * er + u[1] * eu + f[1] * ef, r[2] * er + u[2] * eu + f[2] * ef];
 }
 
+/** Does a held thing's box stand between two points (an eye and a point on the water beyond it)? */
+export function hides(from: readonly number[], to: readonly number[], h: Held): boolean {
+  const a = ((h.heading ?? 0) * Math.PI) / 180;
+  const fx = -Math.sin(a), fz = -Math.cos(a);
+  const local = (p: readonly number[]): V3 => [(p[0]! - h.x) * fx + (p[2]! - h.z) * fz, p[1]! - SEA_Y, -(p[0]! - h.x) * fz + (p[2]! - h.z) * fx];
+  const A = local(from), B = local(to);
+  const half = [h.long / 2, 0, (h.heading === null ? h.long : h.wide) / 2];
+  const lo = [-half[0]!, 0, -half[2]!], hi = [half[0]!, h.tall, half[2]!];
+  let t0 = 0, t1 = 0.999;
+  for (let i = 0; i < 3; i++) {
+    const d = B[i]! - A[i]!;
+    if (Math.abs(d) < 1e-9) {
+      if (A[i]! < lo[i]! || A[i]! > hi[i]!) return false;
+      continue;
+    }
+    const p = (lo[i]! - A[i]!) / d, q = (hi[i]! - A[i]!) / d;
+    t0 = Math.max(t0, Math.min(p, q));
+    t1 = Math.min(t1, Math.max(p, q));
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
 export interface FightView {
   /**
    * A frame at the helm. `helm`: the eye as the helm (or the frame's glide) set it; `her`: her ship; `held`: what

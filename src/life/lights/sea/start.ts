@@ -51,7 +51,7 @@ import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
 import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
-import { cornersOf, createFightView, FIGHT, type Held } from './fight-view';
+import { cornersOf, createFightView, FIGHT, hides, type Held } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import deck from './met/deck/deck.rules';
 import kitLines from './kit.lines';
@@ -118,6 +118,9 @@ export interface Sea {
   };
   dispose(): void;
 }
+
+/** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, and how high a hull hides the water behind it. */
+const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
 
 const WHEEL_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/>' +
@@ -473,18 +476,49 @@ export function startSea(host: SeaHost): Sea {
     wordB.el.appendChild(s);
     wordB.el.classList.toggle('lc-sea-lacking', !can);
   };
-  /** The ring round a target as the eye sees it: its points on the screen, or null (some of it behind the eye). */
-  const ringPoints = (o: Offer, eye: EyePose): [number, number][] | null => {
-    const rad = o.target.r ?? 1.5;
+  /**
+   * The ring's radius on the water (order 10). Round a hull (a foe says its length) it lies clear of the hull's
+   * ends and the act's own size beyond, so it is never across her and still draws tight and opens as the act's
+   * size changes, a frame at a time; round anything else it is the act's size.
+   */
+  const ringRadius = (g: ActTarget): number => (g.long !== undefined ? g.long / 2 + RING.clear + (g.r ?? 1.5) * RING.aim : (g.r ?? 1.5));
+  /**
+   * The ring round a target as the eye sees it: its points on the screen, or null (some of it behind the eye).
+   * `hidden`: the points that lie behind the foe's own hull or her ship as the eye looks (the ring is on the
+   * water, so it is not drawn there).
+   */
+  const ringPoints = (o: Offer, eye: EyePose, hidden?: boolean[]): [number, number][] | null => {
+    const rad = ringRadius(o.target);
     const y = Math.max(groundAt(o.target.x, o.target.z), SEA_Y) + 0.05;
     const pts: [number, number][] = [];
-    for (let i = 0; i < 32; i++) {
-      const a = (i / 32) * Math.PI * 2;
-      const p = projectEye(eye, [o.target.x + Math.cos(a) * rad, y, o.target.z + Math.sin(a) * rad], W(), H());
+    const n = o.target.long !== undefined ? RING.points : 32;
+    // (The hulls as they hide the water behind them: to their gunwales, not to a masthead or a rib's tip.)
+    const hulls = hidden && o.target.long !== undefined ? [{ ...heldOf(o.target), tall: RING.hull }, ...(fightHer ? [{ ...fightHer, long: 3.2, wide: 1.3, tall: RING.hull }] : [])] : [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const at: [number, number, number] = [o.target.x + Math.cos(a) * rad, y, o.target.z + Math.sin(a) * rad];
+      const p = projectEye(eye, at, W(), H());
       if (!p) return null;
       pts.push(p);
+      hidden?.push(hulls.some((q) => hides(eye.eye, at, q)));
     }
     return pts;
+  };
+  /** The ring's line: the runs of it that are seen. */
+  const ringPath = (pts: readonly [number, number][], hidden: readonly boolean[]): string => {
+    const at = (i: number): string => `${pts[i]![0].toFixed(1)} ${pts[i]![1].toFixed(1)}`;
+    const first = hidden.indexOf(true);
+    if (first < 0) return `M${pts.map((_, i) => at(i)).join('L')}Z`;
+    let d = '', pen = false;
+    for (let k = 1; k <= pts.length; k++) {
+      const i = (first + k) % pts.length;
+      if (hidden[i]) pen = false;
+      else {
+        d += `${pen ? 'L' : 'M'}${at(i)}`;
+        pen = true;
+      }
+    }
+    return d;
   };
   /** The screen's box round a target's ring (left, top, right, bottom), or null. */
   const ringBox = (o: Offer, eye: EyePose): [number, number, number, number] | null => {
@@ -804,10 +838,11 @@ export function startSea(host: SeaHost): Sea {
         fightHer = null;
         fightHeld = [];
       }
-      const pts = cur && eye ? ringPoints(cur, eye) : null;
+      const hidden: boolean[] = [];
+      const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = `M${pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`;
+        const d = ringPath(pts, hidden);
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);

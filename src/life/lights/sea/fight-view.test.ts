@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEA_Y } from '@/core/grid';
 import type { EyePose } from '@/render/api';
 import { eyeToScreen } from './eye';
-import { cornersOf, createFightView, FIGHT, fit, type Held } from './fight-view';
+import { cornersOf, createFightView, FIGHT, fit, hides, type Held } from './fight-view';
 
 const W = 1440, H = 900;
 
@@ -136,5 +136,24 @@ describe('fit', () => {
     expect(t).toBeGreaterThanOrEqual(140 - 0.01);
     expect(b).toBeGreaterThanOrEqual(150 - 0.01);
     expect(Math.min(l - 150, t - 140)).toBeLessThan(0.5);
+  });
+});
+
+describe('hides', () => {
+  const hull: Held = { id: 'hulk', x: 10, z: 10, heading: 0, long: 4, wide: 1.2, tall: 1.4 };
+  it('a point on the water behind a hull is hidden from an eye before it, one beside it or before it is not', () => {
+    const eye = [10.2, SEA_Y + 6, 20];
+    expect(hides(eye, [10, SEA_Y, 7.2], hull)).toBe(true);
+    expect(hides(eye, [10, SEA_Y, 12.6], hull)).toBe(false);
+    expect(hides(eye, [13, SEA_Y, 10], hull)).toBe(false);
+    // From high overhead nothing beyond her ends is hidden.
+    expect(hides([10, SEA_Y + 40, 10.5], [10, SEA_Y, 7.6], hull)).toBe(false);
+  });
+  it('a hull lying across the look hides less of the water behind it than one lying along it', () => {
+    const eye = [10, SEA_Y + 6, 20];
+    const across: Held = { ...hull, heading: 90 };
+    expect(hides(eye, [10, SEA_Y, 8.4], across)).toBe(true);
+    expect(hides(eye, [10, SEA_Y, 5], across)).toBe(false);
+    expect(hides(eye, [10, SEA_Y, 5], hull)).toBe(true);
   });
 });
