@@ -11,7 +11,7 @@ import { addLines } from '@/i18n';
 import type { ActWorld } from './act';
 import gunAct, { FOE_LONG } from './gun.act';
 import lines from './gun.lines';
-import gun, { GUN, landing, own, type GunHer } from './gun.rules';
+import gun, { flightOf, GUN, landing, own, type GunHer } from './gun.rules';
 
 addLines(lines.byLang);
 
@@ -28,13 +28,13 @@ const off = (deg: number, d: number, heading = 0): { x: number; z: number } => {
 /** An empire with the gun and one target foe, her boat mended; `run` ticks with her at the helm. */
 function sea(o: { fitted?: boolean; craft?: Craft; seed?: number; saved?: Record<string, unknown> } = {}) {
   const seed = o.seed ?? 3;
-  const target = { x: 0, z: 0, heading: 0 as number | null, taken: 0, r: undefined as number | undefined, hits: 99 };
+  const target = { x: 0, z: 0, heading: 0 as number | null, taken: 0, r: undefined as number | undefined, hits: 99, long: undefined as number | undefined, beam: undefined as number | undefined };
   const struck: string[] = [];
   const foe = defineRules({
     name: 'target',
     read: () => ({}),
     install({ ctx }) {
-      ctx.claimFoes('target', () => [{ id: 'target-1', x: target.x, z: target.z, r: target.r, hits: target.hits, taken: target.taken, afloat: true, heading: target.heading }], (id) => {
+      ctx.claimFoes('target', () => [{ id: 'target-1', x: target.x, z: target.z, r: target.r, long: target.long, beam: target.beam, hits: target.hits, taken: target.taken, afloat: true, heading: target.heading }], (id) => {
         struck.push(id);
         target.taken++;
       });
@@ -343,5 +343,103 @@ describe("the ship's gun", () => {
     const wb = { ...w, empire: bare.e } as ActWorld;
     expect(gunAct.word(wb, gunAct.targets(wb)[0]!)).toBe('No gun');
     expect(gunAct.do(wb, gunAct.targets(wb)[0]!)).toBe(false);
+  });
+
+  describe('her hand (order 10a): a point, not a foe', () => {
+    it('holds the point inside her longest reach from her middle, all round her: dead ahead and astern too', () => {
+      const s = sea();
+      for (const deg of [0, 90, 180, 250]) {
+        const p = off(deg, 7);
+        const a = s.g.aim(p)!;
+        expect(a, `${deg}`).toMatchObject({ gun: 'long-gun', r: 1.0, loaded: 0 });
+        expect(a.x).toBeCloseTo(p.x, 9);
+        expect(a.z).toBeCloseTo(p.z, 9);
+      }
+      // Beyond reach: held at 12 columns on the same line.
+      const far = s.g.aim(off(30, 40))!, at = off(30, 12);
+      expect(far.x).toBeCloseTo(at.x, 9);
+      expect(far.z).toBeCloseTo(at.z, 9);
+      // Not at a helm: no aim.
+      const left = sea();
+      left.run(0);
+      left.e.tick(5000, 5);
+      expect(left.g.aim(off(90, 5))).toBeNull();
+    });
+
+    it('fires at the point: in the air longer the farther it goes; what the circle touches is hit, no dice; then loading', () => {
+      const s = sea();
+      s.put({ ...off(0, 6), r: 0.9 });
+      s.target.heading = null;
+      // Touching: the circle's edge (1.0) reaches its hull (0.9) 1.8 columns off its middle.
+      expect(s.g.fireAt(off(0, 6 - 1.85))).toBe(true);
+      expect(s.g.balls[0]!.lands - s.g.balls[0]!.fired).toBeCloseTo(flightOf(4.15), 9);
+      expect(s.g.aim(off(0, 6))!.loaded).toBeCloseTo(GUN.reload, 6);
+      expect(s.g.fireAt(off(0, 6))).toBe(false);
+      s.run(flightOf(4.15) + 0.1);
+      expect(s.struck).toEqual(['target-1']);
+      expect(s.g.falls.at(-1)).toMatchObject({ foe: 'target-1', hit: true });
+      s.run(GUN.reload);
+      expect(s.g.aim(off(0, 6))!.loaded).toBe(0);
+      // Just clear of it: a splash.
+      expect(s.g.fireAt(off(0, 6 - 1.95))).toBe(true);
+      s.run(2);
+      expect(s.struck).toEqual(['target-1']);
+      expect(s.g.falls.at(-1)).toMatchObject({ foe: '', hit: false });
+      expect(flightOf(12)).toBeGreaterThan(flightOf(4));
+    });
+
+    it('a hull with a length and a beam is hit by its rectangle: along its length, not across its beam', () => {
+      const s = sea();
+      Object.assign(s.target, { ...off(90, 8), heading: 0, long: 4, beam: 1.2 });
+      // Its bow points to −z: 1.9 columns along its keel is on its hull; 1.9 across its beam is 1.3 clear of it.
+      expect(s.g.fireAt({ x: s.target.x, z: s.target.z - 2.9 })).toBe(true);
+      s.run(2);
+      expect(s.struck).toHaveLength(1);
+      s.run(GUN.reload);
+      expect(s.g.fireAt({ x: s.target.x + 2.0 + 0.6, z: s.target.z })).toBe(true);
+      s.run(2);
+      expect(s.struck).toHaveLength(1);
+    });
+
+    it("a galleon's six land spread inside the one circle, and each hits what it touches", () => {
+      const s = sea({ craft: { kind: 'galleon', ship: 4 } });
+      s.put(off(180, 8));
+      expect(s.g.fireAt(off(180, 8))).toBe(true);
+      expect(s.g.balls).toHaveLength(6);
+      for (const b of s.g.balls) expect(Math.hypot(b.x - s.target.x, b.z - s.target.z)).toBeLessThanOrEqual(1.0 + 1e-9);
+      s.run(2);
+      expect(s.struck).toHaveLength(6);
+    });
+
+    it('of the loaded weapons that reach the point, the longest reach fires; each says its circle', async () => {
+      const { GUNS } = await import('./gun.rules');
+      const circle = (n: string): number => GUNS.find((g) => g.name === n)!.circle;
+      expect([circle('long-gun'), circle('bow-chaser'), circle('swivel')]).toEqual([1.0, 0.8, 1.4]);
+      const s = sea({ saved: { content: { gun: { fitted: true, shots: 0, fits: { first: ['swivel'] } } } } });
+      expect(s.g.aim(off(90, 4))).toMatchObject({ gun: 'long-gun', r: 1.0 });
+      expect(s.g.fireAt(off(90, 4))).toBe(true);
+      expect(s.g.aim(off(90, 4))).toMatchObject({ gun: 'swivel', r: 1.4, loaded: 0 });
+      expect(s.g.fireAt(off(90, 4))).toBe(true);
+      // Both loading: the longest that reaches, and its seconds.
+      expect(s.g.aim(off(90, 4))).toMatchObject({ gun: 'long-gun' });
+      // Out of the swivel's reach, only the long gun.
+      expect(s.g.aim(off(90, 8))).toMatchObject({ gun: 'long-gun', r: 1.0 });
+    });
+
+    it('no gun aboard: nothing fires', () => {
+      const s = sea({ fitted: false });
+      expect(s.g.aim(off(90, 5))).toMatchObject({ gun: null });
+      expect(s.g.fireAt(off(90, 5))).toBe(false);
+    });
+
+    it('an old bag (of before 10a: nothing new in it) loads, aims and fires; the bag gains nothing', () => {
+      const s = sea({ saved: { content: { gun: { fitted: true, shots: 7, fits: { first: ['bow-chaser'] } } } } });
+      s.put(off(0, 6));
+      expect(s.g.fireAt(off(0, 6))).toBe(true);
+      s.run(2);
+      expect(s.struck).toEqual(['target-1']);
+      const bag = (s.e.snapshot() as { content: { gun: Record<string, unknown> } }).content.gun;
+      expect(Object.keys(bag).sort()).toEqual(['fits', 'fitted', 'shots']);
+    });
   });
 });

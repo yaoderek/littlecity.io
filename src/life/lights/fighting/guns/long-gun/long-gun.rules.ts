@@ -1,6 +1,7 @@
 // The long gun (Fighting, order 02a, moved into the weapons' slot by 08a): off her sides, reach 12, laid in 2.0 s,
 // reloaded in 3.6 s, one hit a ball. Fitted to the first boat at her pier for 250 gold (the Cannon's price, 3.2
 // minutes of the town's gold at the Flag); built into a cog (one) and a galleon (six a side, fired six at a click).
+// Under her hand (order 10a): a circle of 1.0 column where her hand points.
 import { defineGun } from '../define';
 
 export default defineGun({
@@ -11,6 +12,7 @@ export default defineGun({
   bears: { kind: 'sides', arc: 35 },
   lay: 2.0,
   reload: 3.6,
+  circle: 1.0,
   hit: { hull: 1, cuts: false },
   built: true,
 });

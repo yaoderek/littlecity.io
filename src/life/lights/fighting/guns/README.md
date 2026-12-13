@@ -1,7 +1,7 @@
 # Her weapons (Fighting, order 08a)
 
 A weapon is one folder, `guns/<name>/`, found by its file name; nobody edits a list.
-- `<name>.rules.ts` default-exports `defineGun({ name, price, fits, reach, bears, lay, reload, hit })` (./define.ts): pure numbers.
+- `<name>.rules.ts` default-exports `defineGun({ name, price, fits, reach, bears, lay, reload, circle, hit })` (./define.ts): pure numbers.
 - `<name>.lines.ts`: `<name>.name`, `<name>.price` and `<name>.fire` (the act's word when it is the gun that fires) in all nine languages.
 - `<name>.test.ts`, and a scene if it shows something new (`*.scene.ts`, see ./scenes.ts).
 
