@@ -10,7 +10,7 @@ import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
 import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
-import { entryAt, heightBy, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
+import { entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import type { Found } from './gold';
 import { wantsOf } from './happiness';
 import { col, eaten, type HomeGoods, wishesOf } from './goods';
@@ -24,7 +24,7 @@ import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach }>();
+const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach; prizeTown(): PrizeTown }>();
 
 /** Home 03's session state: what reaches each home, the homes lived in, the wishes shown, loads a minute left unsold. */
 interface Home03 {
@@ -445,7 +445,7 @@ export function installHome(ctx: Ctx): void {
   }
   function sparPays(): { gold: number; blocks: number } {
     const g = nextGrant();
-    if (g === 'barrel') return goldKnown() ? { gold: FIRE_NIGHT.barrelGold, blocks: 0 } : { gold: 0, blocks: BEFORE_GOLD.barrelBlocks };
+    if (g === 'barrel') return goldKnown() && ideas.sold() ? { gold: FIRE_NIGHT.barrelGold, blocks: 0 } : { gold: 0, blocks: BEFORE_GOLD.barrelBlocks };
     return g === 'chest' ? { gold: 0, blocks: FIRE_NIGHT.chestBlocks } : { gold: 0, blocks: 0 };
   }
   /** A spar thrown on the fire: the one at place `i`, or (by the old call) the first still lying. */
@@ -464,9 +464,9 @@ export function installHome(ctx: Ctx): void {
     const grant = nextGrant();
     n.grants++;
     const at = ctx.firstHome ?? ctx.found[0]?.at ?? 0;
-    // The barrel: gold once the town knows it, a Block before (Home 02).
+    // The barrel: gold once the town knows it and has sold (Home 06a5), a Block before (Home 02).
     if (grant === 'barrel') {
-      if (goldKnown()) ctx.pay(FIRE_NIGHT.barrelGold, at, 'spar');
+      if (goldKnown() && ideas.sold()) ctx.pay(FIRE_NIGHT.barrelGold, at, 'spar');
       else ctx.addBlocks(BEFORE_GOLD.barrelBlocks, at, 'fire');
     }
     else if (grant === 'chest') ctx.addBlocks(FIRE_NIGHT.chestBlocks, at, 'fire');
@@ -480,12 +480,17 @@ export function installHome(ctx: Ctx): void {
     emit('changed', null);
     return grant;
   }
+  /** What the town is now, for what a Discovery pays (prizeNow). */
+  function prizeTown(): PrizeTown {
+    return { knowsGold: goldKnown(), sold: ideas.sold(), made: s.discovered.length };
+  }
   function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
     heightOf.set(ctx, heightBy(shape));
     const made = new Set(s.discovered);
     for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, ctx.owner), made)) {
-      // Priced from what the player's own building cost (a thing of free ground pays the least).
-      let prize = prizeFor(madeCost(entry, shape, dressing, s.baseSeq ?? 0));
+      // Priced from what the player's own building cost (a thing of free ground pays the least), as the town is now.
+      const cost = madeCost(entry, shape, dressing, s.baseSeq ?? 0);
+      let plot = false;
       let at = entryAt(entry, shape, dressing) ?? ctx.found[0]?.at ?? 0;
       // Built inside the town's pencil within its time: the prize is half as much again (Round A, proposal 8).
       const pen = ctx.pencilled;
@@ -493,16 +498,13 @@ export function installHome(ctx: Ctx): void {
         const near = nearestHolding(entry.id, shape, pen.at) ?? at;
         const d = Math.hypot(keyX(near) - keyX(pen.at), keyZ(near) - keyZ(pen.at));
         if (s.played - pen.since <= PENCIL.within && d <= PENCIL.reach) {
-          prize = { blocks: Math.ceil(prize.blocks * PENCIL.bonus), gold: Math.ceil(prize.gold * PENCIL.bonus) };
+          plot = true;
           at = near;
         }
         ctx.pencilled = null;
       }
-      // Blocks before gold (Home 02): Blocks only, and the first few BEFORE_GOLD.prizeMin to prizeMax.
-      if (!goldKnown()) {
-        const blocks = s.discovered.length < BEFORE_GOLD.first ? Math.max(BEFORE_GOLD.prizeMin, Math.min(BEFORE_GOLD.prizeMax, prize.blocks)) : prize.blocks;
-        prize = { blocks, gold: 0 };
-      }
+      // Blocks before gold (Home 02), and Blocks only until the first sale (Home 06a5).
+      const prize = prizeNow(cost, prizeTown(), plot);
       s.discovered.push(entry.id);
       s.blocksIn += prize.blocks;
       s.gold += prize.gold;
@@ -684,8 +686,21 @@ export function installHome(ctx: Ctx): void {
       if (kind === 'orchard') ideas.mark('orchard');
     },
   });
-  homeOf.set(ctx, { ideas, lending, firstStall, goods, reach });
+  homeOf.set(ctx, { ideas, lending, firstStall, goods, reach, prizeTown });
   Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar: () => feedSpar(), discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
+}
+
+/** The Empire's own `knows`, to the town's facts for what a Discovery pays (discoveryPays). */
+const prizeTownOf = new WeakMap<object, () => PrizeTown>();
+
+/**
+ * (Home 06a5) What a Discovery of a building that cost `cost` blocks would pay now, as the rules will pay it
+ * (`plot`: made inside its pencilled plot in time): the card's and the almanac's one question. Null for an
+ * Empire these rules did not make.
+ */
+export function discoveryPays(e: Pick<Empire, 'knows'>, cost: number, plot = false): { blocks: number; gold: number } | null {
+  const town = prizeTownOf.get(e.knows);
+  return town ? prizeNow(cost, town(), plot) : null;
 }
 
 export function homeApi(ctx: Ctx): Partial<Empire> {
@@ -693,6 +708,8 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
   const emit = ctx.emit;
   const home = homeOf.get(ctx)!;
   const ledger = ledgerApi(ctx);
+  const knows = (idea: Idea): boolean => home.ideas.knows(idea);
+  prizeTownOf.set(knows, home.prizeTown);
   return {
     // Lend a hand (Home 02).
     hands: () => home.lending.hands(),
@@ -702,7 +719,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     sparsAt: () => home.lending.sparsAt(),
     saplings: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
     // Ideas (Home 02).
-    knows: (idea: Idea) => home.ideas.knows(idea),
+    knows,
     teach: (idea: Idea) => home.ideas.teach(idea),
     // Blocks before gold (Home 02).
     get firstDusk() {

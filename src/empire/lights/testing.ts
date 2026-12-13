@@ -18,10 +18,10 @@ export function played(build: (b: TownBuilder) => void, e: Empire = createEmpire
   e.see(t.world, t.shape, t.dressing, null);
   return { e, t };
 }
-/** A new empire that already knows gold (Home 02: before gold nothing pays gold), for the tests of gold's own rules. */
+/** A new empire that already knows gold and has sold (Home 02, 06a5: before the first sale a Discovery or the barrel pays no gold), for the tests of gold's own rules. */
 export function knowingGold(seed = 1): Empire {
   const base = createEmpire(seed, null, 0).snapshot() as Record<string, unknown>;
-  return createEmpire(seed, { ...base, content: { '@home': { once: ['gold'] } } }, 0);
+  return createEmpire(seed, { ...base, content: { '@home': { once: ['gold'], sold: true } } }, 0);
 }
 /** Plays `seconds` of the game in steps of a quarter second, the sky reported as the shell would (`from.play` is seconds into a new game). */
 export function play(e: Empire, seconds: number, from = { play: 0, now: 0 }): { play: number; now: number } {

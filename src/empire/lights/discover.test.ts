@@ -12,7 +12,7 @@ import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN } from './tuning';
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
 describe('discovery pays', () => {
-  test('the first shop pays its prize in blocks and gold, once', () => {
+  test('the first shop pays its prize in blocks, once, and no gold before the first sale', () => {
     const e = createEmpire(1, null, 0);
     const found: EmpireEvents['discovered'][] = [];
     e.on('discovered', (p) => found.push(p));
@@ -20,7 +20,7 @@ describe('discovery pays', () => {
     const { t } = played((b) => entry('shop').build(b), e);
     const shop = found.find((f) => f.entry === 'shop')!;
     expect(shop).toBeDefined();
-    expect(shop).toMatchObject(prizeOf(entry('shop')));
+    expect(shop).toMatchObject({ blocks: prizeOf(entry('shop')).blocks, gold: 0 });
     const prizes = found.reduce((a, f) => a + f.blocks, 0);
     expect(e.blocks).toBe(blocksBefore + prizes - recipeOf(entry('shop')).blocks);
     expect(e.gold).toBe(found.reduce((a, f) => a + f.gold, 0));

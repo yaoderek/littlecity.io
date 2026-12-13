@@ -5,6 +5,11 @@
 // (`s.content['@home']`, read and written untouched by the save; `@` can never be a piece of content's name).
 // So an old save, which has no bag, knows whatever its numbers show: gold above 0, a seller standing or a
 // chapter past the stall's means gold is known.
+//
+// The first sale (Home 06a5) is one more fact of the same kind, kept beside the ideas (it is not an idea the
+// shell teaches or asks): the town has sold once it holds gold, has bought a Block with it, or is past the
+// Stall's chapter, and it is marked `sold` in the bag the first time any of those is seen, so it stays sold
+// when the gold is spent and the Block's price eases back. Until then a Discovery pays Blocks only.
 
 import type { Idea, ProducerKind } from '../../lights-api';
 import type { Ctx } from '../shared/context';
@@ -23,6 +28,8 @@ const PAST_THE_STALL = 3;
 
 interface Bag {
   once: Idea[];
+  /** (Home 06a5) The first sale was seen. Missing in older saves: their numbers say it. */
+  sold?: boolean;
 }
 
 export interface Ideas {
@@ -33,6 +40,8 @@ export interface Ideas {
   teach(idea: Idea): void;
   /** Looks for the ideas a look or a restaff may have shown (gold, a loaf, the Flag) and marks them once. */
   notice(): void;
+  /** (Home 06a5) Whether the town has made its first sale; marked once seen (kept in the save). */
+  sold(): boolean;
 }
 
 export function ideasOf(ctx: Ctx): Ideas {
@@ -88,8 +97,16 @@ export function ideasOf(ctx: Ctx): Ideas {
   function teach(idea: Idea): void {
     if (TAUGHT_BY_TAP.has(idea)) mark(idea);
   }
+  function sold(): boolean {
+    const b = s.content[HOME_BAG] as Partial<Bag> | undefined;
+    if (b && typeof b === 'object' && b.sold === true) return true;
+    if (!(s.gold > 0 || s.bought.blocks > 0 || s.chapter >= PAST_THE_STALL)) return false;
+    s.content[HOME_BAG] = Object.assign(b && typeof b === 'object' ? b : { once: [] }, { sold: true });
+    return true;
+  }
   function notice(): void {
     for (const idea of PASSING) knows(idea);
+    sold();
   }
-  return { knows, mark, teach, notice };
+  return { knows, mark, teach, notice, sold };
 }
