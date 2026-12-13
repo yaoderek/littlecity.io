@@ -25,3 +25,7 @@ What was found (Claude Code 2.1.332, 2026-12-13):
 - The main chat's window comes from settings. A project setting in the shared folder would raise it for
   every chat there, and `/autocompact <tokens>` saves it per model for every project. Nothing raises it
   for one chat only, so the director stays at the global 200K and keeps its state in `BOARD.md`.
+- Agent files are read when a chat starts. A chat that was already open when they were installed does not
+  see them (tried 2026-12-13: "Agent type 'studio-card' not found"). Until the director chat is restarted,
+  start runs as `general-purpose` and paste the rules from the file's body into the brief; a new director
+  chat opened in `prague` gets the three types. Check with a one-line run before relying on them.
