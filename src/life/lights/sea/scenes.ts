@@ -17,15 +17,14 @@ export interface SeaSpot {
   dark: number;
 }
 
-/** The dead beacon nearest home's fire. */
+/** The lighthouse the chain points to next (the lowest number still dead), where the scenes turn her bow. */
 export function nearestBeacon(st: Stage): { id: string; x: number; z: number } | null {
-  const f = st.fire;
-  return [...st.g.plan.finds].filter((x) => x.kind === 'beacon' && !st.e.litWater().some((l) => l.id === `beacon:${x.id}`)).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0] ?? null;
+  return st.e.nextLighthouse();
 }
 
 /**
  * Open water `dark` columns past lit water (negative: inside it), her hull fitting and `ahead` columns of clear
- * water before her bow. `bow`: 'beacon' her bow to the nearest dead beacon (the spot nearest it is taken), 'out'
+ * water before her bow. `bow`: 'beacon' her bow to the next dead lighthouse (the spot nearest it is taken), 'out'
  * her bow straight away from the light she left (the spot with most water ahead).
  */
 export function seaSpot(st: Stage, seed: number, dark: number, bow: 'beacon' | 'out', ahead = 14): SeaSpot | null {

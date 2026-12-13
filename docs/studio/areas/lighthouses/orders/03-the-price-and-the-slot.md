@@ -1,5 +1,5 @@
 # 03 the price being paid, and the slot's rules                                    (core)
-Model: Fable   Branch: studio/lighthouses/03-the-price-and-the-slot   From: lights/main once 02 has merged
+Model: Opus   Branch: studio/lighthouses/03-the-price-and-the-slot   From: lights/main once 02 has merged
 Starts: after 02. May run beside 04 (04 is all under `src/life/`). Browser: no.
 
 ## What the player gets
@@ -43,8 +43,20 @@ gold is taken last and whole; `ready` false blocks it; the gift comes once; two 
 refused; a broken `s.chain` (given a string, aboard negative) reads as empty; the fixtures of 02 still load.
 Targeted tests pass and the free-build digest is unchanged.
 
+## Director's notes (2026-12-13, from 02's Result; 02 merged as `9dcb5dc4`)
+- Nothing writes `s.chain.begun` yet: `begin()` and the first `carryUp` do.
+- The voyage's `offersRelight` (`src/empire/voyage/`) still offers the Great one before the ten are lit;
+  the rules refuse it. Make the offer ask `relightBlock(id)` so what is offered is what can be done. This
+  one function is yours; Sea's order 04 is working in `src/life/lights/sea/**` and `finds/**` beside you
+  and puts the right price on screen (`lighthousePrice(id)` of the one she lies off), so leave those.
+- Where a seed has no Red Sails fort, number 6 is plain at 4,500 gold (02 added it): keep it in `CHAIN`.
+- Seed 7's places from number 3 on differ from the survey's trial (02's Result has the table). The rule
+  as written stands; the brief's distances are stale and are mine to correct.
+- Home's order 03 is changing `src/empire/lights/home/**`, `lights-api.ts` and `shared/state.ts` beside
+  you: in shared files add, do not rearrange.
+
 ## Yours to touch
-`src/empire/lights/lighthouses/**`; `src/empire/lights/shared/context.ts` (the claim's lines);
+`src/empire/voyage/` (`offersRelight` only); `src/empire/lights/lighthouses/**`; `src/empire/lights/shared/context.ts` (the claim's lines);
 `src/empire/lights-api.ts` (add only); the `relight` body in `src/empire/lights/sea/rules.ts`.
 
 ## Read

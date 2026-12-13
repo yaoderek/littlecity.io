@@ -24,12 +24,13 @@ function opened(scene: typeof dark) {
 }
 
 describe("Sea's prepared scenes", () => {
-  it('dark: the fitted boat just inside lit water, her bow to the nearest dead beacon, the helm taken', () => {
+  it('dark: the fitted boat just inside lit water, her bow to the next dead lighthouse, the helm taken', () => {
     const { r, plan, lying, solid } = opened(dark);
     expect(lying).toBeTruthy();
     expect(hullFits(solid, lying.x, lying.z, lying.heading)).toBe(true);
     expect(clearAhead(solid, lying.x, lying.z, lying.heading, 40)).toBeGreaterThanOrEqual(14);
-    const beacon = plan.finds.filter((f) => f.kind === 'beacon').sort((a, b) => Math.hypot(a.x - lying.x, a.z - lying.z) - Math.hypot(b.x - lying.x, b.z - lying.z))[0]!;
+    // (The chain's number 1, the next dead lighthouse of a new Empire: its find is `beacon`.)
+    const beacon = plan.finds.find((f) => f.id === 'beacon')!;
     const [dx, dz] = directionOf(lying.heading);
     const to = [beacon.x + 0.5 - lying.x, beacon.z + 0.5 - lying.z];
     const d = Math.hypot(to[0]!, to[1]!);

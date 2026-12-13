@@ -1,5 +1,5 @@
 // `?empire=new&ready=dark`: the dark seen from lit water (Sea, order 03). The fitted first boat at the edge of
-// home's lit water, her bow to the nearest dead beacon, the helm taken: its dark tower stands above the mist
+// home's lit water, her bow to the next dead lighthouse, the helm taken: its dark tower stands above the mist
 // ahead with its birds; drag to look astern and home's fire glows on the cloud.
 
 import { defineScene } from '@/app/ready/scene';

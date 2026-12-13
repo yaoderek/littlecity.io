@@ -56,6 +56,13 @@ Seen in the built game, pictures in `.context/sea-04/`:
   swing on a relight is 03's (`horizon.ts`): your colour wave starts as it leaves the lamp. The lifted view
   at landfall takes off `.lc-at-helm` so the guide's note may show again. In `testing/seen.mjs` the
   `step` step is broken: use real key holds. Not yours: the slide, the glitter and whitecaps (03b).
+- From Lighthouses 02 (merged `9dcb5dc4`): there are now ten lighthouses and the Great one, each with its
+  own gold (`e.lighthousePrice(id)`, `e.lighthouses()`); `beaconPrice` is only the next one's. Wherever
+  a price is shown or charged for the one she lies off (`src/life/lights/sea/start.ts` near lines 158,
+  168, 280, 330, 375; `src/life/lights/finds/finds.ts` near 251) use that lighthouse's own price, and
+  pass `lighthousePrice` to the voyage in `src/life/lights/ships/start.ts` near 151. The relight act is
+  offered at any dead lighthouse, not only `beacon`. The rules' `relight` body and the voyage's
+  `offersRelight` are being changed by Lighthouses 03 beside you: call them, do not edit them.
 
 ## Yours to touch
 `src/life/lights/sea/**` (new `acts/`), `src/empire/jobs/helm.ts` (the bow's eyes only), `src/life/lights/finds/**`, `src/ui/lights/finds.ts` and its css,
