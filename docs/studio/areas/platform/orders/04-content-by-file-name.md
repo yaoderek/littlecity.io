@@ -58,3 +58,101 @@ Moving the existing scenes, lines or rules into the new shape. The Sea's own slo
 build them on this). Any change to what a player sees, beyond the driftwood.
 
 ## Result   (the builder fills this in, then stops)
+
+**Done**, all five steps, on `studio/platform/04-content-by-name`: 55a6900d scenes, d2794e6e lines, 3df83a5a rules,
+57759d79 driftwood, 6d7ffe6a docs.
+
+1. **Scenes by name: done.** A `*.scene.ts` under `src/life/lights/**` or `src/app/ready/**` that default-exports
+   `defineScene` (`src/app/ready/scene.ts`) is found by `src/app/lights-ready.ts` (`FOUND`, an eager glob in that
+   lazy chunk). It opens at `?empire=new&ready=<name>` and is listed at `?empire=scenes`. It starts `from` a
+   listed scene, and its `up(lc)` runs once the page is up. No existing scene was moved or reflowed. A name
+   clash with a listed scene or another file throws. Test: `src/app/ready/scene.test.ts`.
+2. **Lines by name: done.** A `*.lines.ts` file holds `defineLines('<name>', { en, zh, … })`
+   (`src/i18n/content.ts`). `addLines` in `src/i18n/index.ts` merges it into what `t()` reads, *after* the
+   shared table, so it can never shadow a shared line. Content says its line with `lines.line(key, vars)`.
+   `src/i18n/content.test.ts` checks every found file for:
+   - a missing language or key
+   - an extra key, or one without the name prefix
+   - a key that is also a shared key
+   - empty forms, differing `{details}`, a missing `other`
+
+   The locales and `npm run translate` are untouched. `tools/translate/lines.test.ts` passes, and the scanner
+   never sees content keys, because property calls are not scanned.
+3. **Rules by name: done.**
+   - A `*.rules.ts` file holds `defineRules({ name, read, install })` (`src/empire/lights/shared/content.ts`).
+   - Purity is set by file name in `eslint.config.js`: the purity bans, and no imports from
+     life/render/fly/ui/app/three or its own show/scene file. I checked this with a throwaway file; all 4
+     errors fired.
+   - `createEmpire(seed, saved, now, content = foundRules())` installs each one after the areas, sorted by
+     name. Each gets the ctx, a tick, and its bag at `state.content[<name>]`.
+   - The clock runs `ctx.contentTick(dt)` after the raids and before `checkChapter`.
+   - `readState` keeps `content` as saved, so a bag whose content is gone stays untouched, and a save
+     without `content` loads.
+   - `contentOf(empire, rules)` gives the content's api.
+   - Test: `src/empire/lights/shared/content.test.ts`.
+4. **Trial card: done.** The folder `src/life/lights/sea/met/driftwood/` holds rules, show, lines, scene and
+   test.
+   - The log comes once the boat is mended, on open water 8–18 columns from the boat (or the fire).
+   - Sailing within 3 columns pays 1 block (`salvage`) and the log is gone. Another comes at least 6 columns
+     away after 300 s of play.
+   - Drawn as a bleached log, rocking and turning slowly. It rises aboard as the bottle does, flies a block
+     card, and shows "Driftwood: 1 block" on the sea's own pill (`.lc-sea-bubble`, not pressable) for 2.5 s.
+   - Its numbers are in `DRIFT` in its rules file.
+   - Pictures from the built game at 1440×900:
+     - `.context/wt-studio-shell/.context/driftwood/driftwood-helm.png`: at the helm, the log ahead, left of
+       the mast.
+     - `.context/wt-studio-shell/.context/driftwood/driftwood-picked.png`: after pressing W, the pill reads
+       "Driftwood: 1 block" and the card is flying. Blocks went 92 → 93.
+   - `git diff --stat` of 57759d79:
+     ```
+     .../lights/sea/met/driftwood/driftwood.lines.ts    |  14 +++
+     .../lights/sea/met/driftwood/driftwood.rules.ts    | 100 +++++++++++++++++
+     .../lights/sea/met/driftwood/driftwood.scene.ts    |  37 +++++++
+     .../lights/sea/met/driftwood/driftwood.show.ts     | 122 +++++++++++++++++++++
+     .../lights/sea/met/driftwood/driftwood.test.ts     |  59 ++++++++++
+     5 files changed, 332 insertions(+)
+     ```
+5. **Docs: done.** "Adding one piece of content" in `docs/studio/HOW-TO-WORK.md` (22 lines) points at the
+   driftwood folder.
+
+**Tests run** (all through `tools/turn.sh heavy`):
+- vitest unit:
+  - `src/i18n/` with `tools/translate/` (26)
+  - `src/empire/lights` (174)
+  - `src/app/lights.test.ts`, `src/app/lights-ready.test.ts`, `src/app/ready`, the content tests (51)
+  - `src/life/lights/sea/met` with the i18n and scene tests (33)
+- eslint on every changed file
+- `npm run typecheck`, the full run at the end: clean
+- `npm run perf:edit`: within budget. The first of three runs went over (town dress 37.27 / 36), which was
+  noise; this work adds nothing to the edit path.
+
+**Digest:** `node tools/digest.mjs | grep -v '^empire\.' | shasum` = `78d81893…`. The *whole* digest is
+byte-identical to before (402 lines), so the driftwood adds nothing to it. The digest, the sim and the tests
+never load content files; only the Empire's boot does, and tests pass their rules explicitly.
+
+**Free build:** `bootLights` fetches content only after `?empire` is seen
+(`await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()])`), before any empire is
+made or life is created. All three globs are lazy. In `dist`:
+- each content file is its own chunk;
+- no chunk statically imports a `driftwood.*` chunk (I checked every `import` in `dist/assets`);
+- `index.html` preloads only the two small loader modules (`content-*.js`), not any content file.
+
+**Traps**
+- The built game has two chunks per content file (a re-export facade plus the body). This is harmless.
+- `foundRules()` is module state, filled by the boot. Code that makes an empire before the boot gets no
+  content.
+- A content's `*.show.ts` is a system loaded later, and `allSystems()` resets its cache when shows load.
+  This is fine because `bootLights` runs before `createLife` in `main.ts`.
+- Never call `t('driftwood.found')` directly in shared code: the translate scanner would flag it as a missing
+  shared line. Use `lines.line`.
+- The scene lays the log 6 columns ahead of `berthOf`'s berth. The boat really moors about 4 columns off
+  that, so the log ends up about 5 columns ahead-left of the bow. It is in view from the helm, and holding W
+  picks it up.
+
+**Left:** nothing in this order. From the helm the log is small (about 1.1 long) and reads as a pale stick at
+5 columns. Derek may want it a little bigger.
+
+**Asks**
+- Sea owner: a helper in `src/life/lights/sea/start.ts` for showing a passing line on the sea pill (not
+  pressable). Driftwood makes its own `div.lc-sea-bubble` in the `[data-ui="sea"]` layer. That is the same
+  pill, but a helper would keep content out of the sea's DOM.
