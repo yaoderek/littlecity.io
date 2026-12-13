@@ -5,11 +5,11 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, both with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
   - **Sea.** 02 lamp rules, 03 the sea seen, the shipyard half of 06 and 04 fit-out, acts, landfall
-    (`a9768cf7`: ring and word, kit for gold, pennant, steps; no colour wave or mist peel) merged and
-    seen. Written: 03b a second pass by eye (with 04's leftovers), 06b berths used, 06c the ship's
-    card, 09 settlers aboard and ashore (a dark home says why). Queue: 03b → 09 → 06b → 05 → 07 ∥ 08, 06c.
+    (`a9768cf7`; no colour wave or mist peel) merged and seen. Written: 03b a second pass by eye, 06b
+    berths used, 06c the ship's card, 09 settlers aboard and ashore. **07a met at sea by the rules
+    running** (`wt-studio-sea7a`, Opus, no browser). Queue: 03b → 09 → 06b → 05 → 07 ∥ 08, 06c.
   - **Home.** Core decided (`areas/home.md`). 02 rules, 02b hands seen (`917d7988`) and 03 what goods
     are for (`ad728ef0`) merged and seen; 03b people from the first town merged (`09d38bc7`: homes no walk
     reaches stay empty; `ready=over-the-water` seen, nothing drawn for it until Sea 09). **04 the opening
@@ -62,14 +62,14 @@ that is the cost he meant.
   `nations.md`); screens for the fort, the barracks and "Send the fleet".
 - The cosy moments not yet built (the trader's crew ashore, the light that answers, birds ahead of the bow,
   the night watchman, noon at the yard): cards, once their areas' cores pass.
-- Sound, the phone pass, the full suite: Phase 5, though a quick listen by Derek earlier would be cheap.
+- Sound, the phone pass, the full suite: Phase 5; a quick listen by Derek earlier would be cheap.
 
 ## Agent runs so far (tell Derek the count at each gate)
 
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 14 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, Home 02, 02b, 03, 03b (done), Lighthouses 02, 03, 06a, Platform 05, 05b (Opus), Sea 03, 04, Home 04 (Fable) |
+| 1 Cores | 4 | 15 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, Home 02, 02b, 03, 03b (done), Lighthouses 02, 03, 06a, Platform 05, 05b, Sea 07a (Opus), Sea 03, 04, Home 04 (Fable) |
 
 ## Decisions (newest first)
 
