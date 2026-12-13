@@ -463,6 +463,12 @@ export interface Empire {
   readonly gold: number;
   /** Gold per second, from the producers at work now. */
   readonly rate: number;
+  /**
+   * (Home 10c) The gold a second shown beside the gold: `rate` plus what the town gathered by itself (why
+   * `'auto'`: a barn, the taught gatherer) over the last two minutes of play. Not saved; after a load it
+   * starts at `rate` and fills in. Only the count reads it: prices, the guide, the scenes and the sim keep `rate`.
+   */
+  readonly shownRate: number;
   readonly blocks: number;
   readonly people: number;
   /** How many the town's sound houses hold (one person per two house blocks). */
