@@ -4,9 +4,10 @@
 // shields, no head, no oars) and from the sea's wrecks (those lie broken on a reef, bleached; she floats, black).
 //
 // Each hit shows on her: the first tears a pale hole in her side, the second another and she lists, the third
-// sinks her: down by the bow in three seconds. Her timber floats where she sank until the boat comes
-// alongside and it is taken aboard (the blocks' cards fly to the count then; the rules have paid them at the
-// sinking). Her name is said once as she comes in reach; "Sunk: 4 blocks of her timber" once where she went down.
+// sinks her: down by the bow in three seconds. Her timber floats where she sank as long as the rules say it does
+// (order 02c): taken aboard (the rules pay its blocks then), it flies to her deck and the blocks' cards fly to the
+// count; left too long, it goes under. Her name is said once as she comes in reach; "Sunk. Her timber floats."
+// once where she went down, and "Her timber aboard: 4 Blocks" as it is taken.
 // Caps: one hulk, one sinking, five floating timbers, four wisps.
 
 import { SEA_Y } from '@/core/grid';
@@ -42,8 +43,8 @@ const CHAR = '#43332a', CHAR_DEEP = '#2e2420', SCORCHED = '#6d4c33', FLOOR = '#5
 const HOLES = [0.63, 0.33] as const;
 /** How far along her a ball's bite reaches each way (stations). */
 const BITE = 0.085;
-/** Seconds she takes to go down, how far she lists after the second hit (radians), how near the boat takes her timber aboard (columns). */
-const DOWN = 3, LIST = 0.2, ABOARD = 2.6;
+/** Seconds she takes to go down, how far she lists after the second hit (radians), seconds her timber takes to go under. */
+const DOWN = 3, LIST = 0.2, UNDER = 1.6;
 /** The floating timbers: where each lies from the middle (columns) and its turn. */
 const TIMBERS: readonly (readonly [number, number, number])[] = [[-0.5, 0.2, 0.4], [0.3, -0.35, 1.9], [0.55, 0.4, 2.8], [-0.15, -0.6, 4.1], [0, 0.1, 5.3]];
 
@@ -194,8 +195,11 @@ interface State {
   /** The sinking seen last (its time in the rules), or undefined before the first frame. */
   lastAt: number | null | undefined;
   sinking: { x: number; z: number; yaw: number; t: number } | null;
-  /** Her timber on the water: seconds it has floated, and seconds since it was taken aboard (null: not yet). */
-  timber: { x: number; z: number; t: number; taken: number | null; blocks: number } | null;
+  /** Her timber on the water: seconds it has floated, and seconds since it was taken aboard or began to go under (null: not yet). */
+  timber: { x: number; z: number; t: number; taken: number | null; under: number | null; blocks: number } | null;
+  /** The timber taken aboard and the timber sunk seen last (their times in the rules), or undefined before the first frame. */
+  tookAt: number | null | undefined;
+  lostAt: number | null | undefined;
   planks: InstanceHandle[];
   wisp: number;
   time: number;
@@ -207,7 +211,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.hulk',
   order: 44,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), words: new SeaWord(), hulls: [null, null, null], list: 0, named: null, was: null, lastAt: undefined, sinking: null, timber: null, planks: [],
+    stage: ctx.stage, fx: new Fx(ctx.stage), words: new SeaWord(), hulls: [null, null, null], list: 0, named: null, was: null, lastAt: undefined, tookAt: undefined, lostAt: undefined, sinking: null, timber: null, planks: [],
     wisp: 0, time: 0, n: 0, m: new Array<number>(16).fill(0),
   }),
   update(st, dt, signals) {
@@ -229,9 +233,11 @@ export default defineSystem<State>({
     }
     // (A sinking from before this was opened is not played again.)
     if (st.lastAt === undefined) st.lastAt = h.last?.at ?? null;
+    if (st.tookAt === undefined) st.tookAt = h.took?.at ?? null;
+    if (st.lostAt === undefined) st.lostAt = h.lost?.at ?? null;
     // As she is first drawn, all she will need is made ready: her holed hulls, her timber, her wisps and the
     // splash of her going down (a drawing's first use costs a long frame; not at the hit, not at the sinking).
-    if (h.at && !st.planks.length) {
+    if ((h.at || h.timber) && !st.planks.length) {
       for (let k = 0; k < 3; k++) st.hulls[k] ??= st.stage.spawnMesh(hulkMesh(k), HIDDEN);
       TIMBERS.forEach((_, i) => (st.planks[i] = st.stage.spawnMesh(timberMesh(i), HIDDEN)));
       for (let look = 0; look < 4; look++) st.fx.warm(`wisp${look}`, () => powderSmokeMesh(look));
@@ -245,8 +251,8 @@ export default defineSystem<State>({
       st.lastAt = h.last.at;
       const yaw = st.was && Math.hypot(st.was.x - h.last.x, st.was.z - h.last.z) < 1 ? st.was.yaw : 0;
       st.sinking = { x: h.last.x, z: h.last.z, yaw, t: 0 };
-      st.timber = { x: h.last.x, z: h.last.z, t: -DOWN * 0.55, taken: null, blocks: h.last.blocks };
-      st.words.say('hulk-sunk', lines.line('hulk.sunk', { n: h.last.blocks }), h.last.x, SEA_Y + 2.4, h.last.z, 3.2);
+      if (h.timber) st.timber = { x: h.timber.x, z: h.timber.z, t: -DOWN * 0.55, taken: null, under: null, blocks: h.timber.blocks };
+      st.words.say('hulk-sunk', lines.line('hulk.sunk'), h.last.x, SEA_Y + 2.4, h.last.z, 3.2);
       splashAt(st.fx, st.stage, h.last.x + Math.sin(yaw) * 1.2, h.last.z + Math.cos(yaw) * 1.2, 0.9);
     }
 
@@ -292,25 +298,44 @@ export default defineSystem<State>({
       }
     }
 
-    // ── her timber: floating where she sank, until the boat is alongside and it is taken aboard ──
+    // ── her timber: floating where she sank while the rules say so; taken aboard, or gone under ──
+    // (Afloat in a game opened again: it lies there already.)
+    if (h.timber && !st.timber && !st.sinking) st.timber = { x: h.timber.x, z: h.timber.z, t: 10, taken: null, under: null, blocks: h.timber.blocks };
+    if (h.took && h.took.at !== st.tookAt) {
+      st.tookAt = h.took.at;
+      if (st.timber && st.timber.taken === null) st.timber.taken = 0;
+      else if (boat) riseTo(st.stage, boat.x, boat.y + 0.6, boat.z, h.took.blocks, { card: 'blocks' });
+      const at = boat ?? { x: h.took.x, y: SEA_Y, z: h.took.z };
+      st.words.say('hulk-aboard', lines.line('hulk.aboard', { n: h.took.blocks }), at.x, SEA_Y + 2.4, at.z, 3.2);
+    }
+    if (h.lost && h.lost.at !== st.lostAt) {
+      st.lostAt = h.lost.at;
+      if (st.timber && st.timber.taken === null) st.timber.under = 0;
+    }
     const tb = st.timber;
     if (!tb) {
       for (const p of st.planks) p.setMatrix(HIDDEN);
       return;
     }
     tb.t += dt;
-    if (tb.taken === null && tb.t > 0.6 && boat && voyage && Math.hypot(boat.x - tb.x, boat.z - tb.z) < ABOARD) tb.taken = 0;
     if (tb.taken !== null) tb.taken += dt;
+    if (tb.under !== null && (tb.under += dt) >= UNDER) {
+      st.timber = null;
+      for (const p of st.planks) p.setMatrix(HIDDEN);
+      return;
+    }
     let left = 0;
     TIMBERS.forEach(([ox, oz, turn], i) => {
       const p = (st.planks[i] ??= st.stage.spawnMesh(timberMesh(i), HIDDEN));
       if (tb.t < i * 0.12) return void p.setMatrix(HIDDEN);
       // It comes up as she goes down, and lies rocking on the water.
       const up = Math.min(1, (tb.t - i * 0.12) / 0.5);
-      const x = tb.x + ox, z = tb.z + oz, y = SEA_Y + 0.03 - (1 - up) * 0.3 + 0.02 * Math.sin(st.time * 1.6 + i * 1.7);
+      // Left too long, it goes under: slowly, one piece after another.
+      const down = tb.under === null ? 0 : easeInOut(Math.max(0, Math.min(1, (tb.under - i * 0.15) / (UNDER - 0.6))));
+      const x = tb.x + ox, z = tb.z + oz, y = SEA_Y + 0.03 - (1 - up) * 0.3 - down * 0.35 + 0.02 * Math.sin(st.time * 1.6 + i * 1.7);
       const lift = tb.taken === null ? -1 : (tb.taken - i * 0.14) / 0.55;
       if (lift >= 1 || !boat) {
-        if (lift >= 1) return void p.setMatrix(HIDDEN);
+        if (lift >= 1 || (!boat && tb.taken !== null)) return void p.setMatrix(HIDDEN);
         left++;
         return void p.setMatrix(fly(x, y, z, turn + st.time * 0.05, 0, 0.06 * Math.sin(st.time * 1.3 + i), 2.2, st.m));
       }
