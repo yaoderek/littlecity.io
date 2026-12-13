@@ -68,6 +68,68 @@ Anything drawn (05b). More than one ship a side (06a). The false light and Wreck
 ## Result   (the builder fills this in, then stops)
 Say first: the armed foe's exact shape, and the two lines Lighthouse 4 writes.
 
+**The armed foe.** A `FoeClaim` in `src/empire/lights/fighting/foes.ts` may now carry, all optional:
+`armed: { reach, lay, wait, reload } | null`, `boards: boolean`, `moves: 'drift' | 'hold' | 'hunt'`,
+`home: { x, z, r } | null` and `speed` (columns a second). A foe is armed only if all four gun numbers are
+finite and above zero; a lying gun leaves it an ordinary foe. A content that wants the duel to move it, make it
+whole and offer it as a prize passes a fourth argument to `claimFoes`: `{ moved(id, x, z, heading), whole(id),
+prizes(): { id, x, z, heading }[], taken(id) }`. Without it the foe is never moved.
+
+**Lighthouse 4's two lines**, in its rules (import from `../../fighting/foes/sloop/sloop.rules`), once the
+place is known:
+- `placeSloop(ctx, 'wreckers', { x: place.x, z: place.z }, 30);` (placed once; later calls do nothing; it waits
+  for the water to be known, then lies on the open water nearest that point)
+- `ready: () => beaten(ctx, 'wreckers'),`
+
+**What holds now, and the test that proves each.**
+- The foe's ring lies round her, 3.0 wide, tight to 0.5 after `lay`, fires at 3 s and hits; four hits beat her
+  in under 25 s. Proven by `duel.test.ts` "a ship held steady in reach".
+- Turning hard every 2 s, she is hit by fewer than one ball in three over 300 seeds; held steady, by every one.
+  Proven by "turning hard every 2 s".
+- At 11 columns she is never hit. Proven by "her at 11 columns".
+- The grapnels' ways out: opening past 2.6, a hit cutting them (the foe falls off 10 s), or boarded at 6 s with
+  10% of her gold, 50 at most, taken through the raid's own `stolenFrom`. Proven by the grapnels test.
+- Crippled: no gun ("No gun" in 02a's act), `craftPace` a third, kit, gold and blocks kept, the foe turns away
+  and fires no more. Proven by "crippled".
+- Mended for 2 blocks (a galleon 6), hits short of the last free, never at the helm. Proven by "mended".
+- Breaking off at 20 columns or out of its home; the foe whole after 300 s. Proven by "breaking off".
+- A hunter goes round an islet by a water path, never on land, never out of its home, and stops 2 inside its
+  reach. Proven by "a hunter closes".
+- A beaten sloop strikes; "Take her" alongside makes it a new idle cog, free, and its owner is told. Proven by
+  "a beaten sloop strikes" and "crippled, she cannot take" (duel.test.ts), and `sloop.test.ts`.
+- Saves load mid-fight (her hits, its hits, the grapnels). Proven by "a boarder closes alongside".
+- The sloop: placed by name, an armed foe of 4 hits, reach 10, hunt, boards, 0.8 × 2.6; beaten, taken and
+  saved. The `duel` and `duel-lost` scenes open with it 14 columns off her bow. Proven by `sloop.test.ts`.
+
+**How it is built, and what to know.**
+- A foe fires and moves only while she is at a helm: it reads her from `herOf`, which 02a's gun act tells each
+  tick at the helm and which goes stale after 0.5 s. Off the helm nothing fires.
+- Her hits live in the duel's bag per craft (`first`, `cog-<id>`, …). The gun learns she is crippled through
+  `crippledOf` in foes.ts: a one-line change in gun.rules.ts.
+- A boarder closes alongside after each shot it fires (my choice, so it does throw grapnels).
+- The ring's centre is where she will be when the ball lands (her way × 0.9 s).
+- `mendHull` cannot see the pier from the rules: it refuses at the helm and mends otherwise. 05b offers the
+  "Mend her · {n} blocks" pill only tied up at her pier.
+- A taken sloop is pushed as Sea pushes a launched hull: `{ kind: 'cog', state: 'idle', yard: first yard or '' }`.
+  The ships director already draws an idle ship it never launched lying at the quay, so it is never lost.
+- The duel tells 05b `grapnels`, `strikes`, `crippled`, `boarded` (with the gold) and `taken` through `told`.
+
+**Not done.**
+- Sea's sailing does not yet read `craftPace`: until it does, a crippled ship sails at full speed (she still has
+  no gun).
+- Nothing drawn (05b).
+
+**Asks.**
+- Sea: read `ctx.craftPace?.(craft)` (or `contentOf(empire, duel).craftPace(craft)`) in sailing, as a factor on
+  her top speed.
+- Sea: confirm that a cog with no free berth (or `yard: ''`) lies at anchor off the home pier.
+- Sea: the act's world names her craft (`voyage.craft`); both the gun's and the take act read it there.
+- Lighthouses: the two lines above.
+
+**Tests run.** `src/life/lights/fighting`, `src/life/lights/sea/acts`, `src/empire/lights/fighting`: 9 files,
+90 tests passed. `src/app/ready/scene.test.ts`: 3 passed. `src/empire/lights/sim.test.ts`: 16 passed.
+Typecheck and eslint clean. The Free build line is unchanged: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
 ## Director's notes (2026-12-13, before the start)
 - Worktree `prague/.context/wt-studio-duel`, branch as above, from `lights/main` with 02a, 03a and 04a merged.
 - `src/life/lights/sea/acts/acts.test.ts` keeps a hand-written list of the act files: add `'take'` to it.
