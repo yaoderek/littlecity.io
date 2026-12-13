@@ -35,18 +35,18 @@ finished phases move to `LOG.md`.
 
 1. After every rules merge run `sim.test.ts`. Sea 03d returns: look at the berth on seeds 7, 1, 23, 12, the
    trunk's tests all green again. Home 05b returns: publish the dev site and ping Derek (the first night).
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 04b, Sea 10 (the
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 04b, Platform 08
+   (the bar with no happiness number, `ready=chains`, the guide's `job`: written), Sea 10 (the
    gun's link waits on it), Sea 03b, Lighthouses 05, Fighting 05b, 03b, Sea 09, Neighbours' survey (5311).
    Logic slots: Fighting 02c after 06a, 08a, then 07a, 09a. Lighthouse 4 takes 05a's two lines in Lighthouses
-   06. Next port 5319. Fix cards: `ready=chains` frames half a screen of grass; `main.ts` drops the guide's `job`.
+   06. Next port 5319.
 3. An edit with chains costs 3.68 ms of the 4 allowed (a Platform order with a browser, with the departure
    stall). Fighting's asks: Sea, the helm ring takes a changing size, a taken sloop joins as a cog;
    Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8 place longships, 6 and 7 claim a garrison, 9 claims
    stone; 03b or 04b hands `defend` the Cannons, yards and barracks.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town (`ready=beacon` shows Haverstock's name
-   over number 1's rock). Fix cards: the driftwood log is small from the helm; the bar's last price is
-   clipped; the feller in `ready=hands` stands in a bush; `ready=town` pays through `jobPaid`; the bar's
-   happiness number. Home's lead: a town's trader sails on while away; castaways stepping off at the pier.
+   over number 1's rock). Fix cards: the driftwood log is small from the helm; the feller in `ready=hands`
+   stands in a bush. Home's lead: a town's trader sails on while away; castaways stepping off at the pier.
 
 ## Waiting on Derek
 
