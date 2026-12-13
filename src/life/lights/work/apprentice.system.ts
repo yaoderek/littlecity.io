@@ -11,8 +11,8 @@
 //   rock fisher out to the landing's rocks (beside the settler who fishes there), fishing; every forty
 //               seconds she carries her catch up to the stall it feeds, and back
 //   gatherer    when a bubble ripens within 12 columns of her home she walks over with her basket and
-//               stands by it; the rules gather it themselves once it is plump (it pops, ripe.system.ts, and
-//               its coin rises: `earned` why 'gather'), and she carries the basket home
+//               stands by it; the rules gather it themselves once it is plump (it pops, ripe.system.ts; it
+//               is paid quietly, `earned` why 'auto', no coin: Home 10b), and she carries the basket home
 //
 // Already-taught settlers (a game reloaded) are read from `apprentices()` at the start. Each is one
 // walker (./walker.ts), seen going out at her door and back in at it; nothing appears in the open.

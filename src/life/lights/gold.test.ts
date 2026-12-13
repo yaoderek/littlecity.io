@@ -144,6 +144,31 @@ describe('steady income raises no coin (Derek, 2026-12-09)', () => {
     expect(on().launched).toBe(4);
   });
 
+  test('(Home 10b) a tap paid at the tap: one coin; what the town gathers by itself (why auto): none, and it takes no click\'s place', () => {
+    const e = fakeEmpire();
+    const { step, on, rec } = run(e);
+    step(0.1);
+    const crop = key(12, 1, 12);
+    // The rules pay a tapped crop at its cell as it is tapped; the click's coin follows in the same moment.
+    e.emit('earned', { at: crop, gold: 30, why: 'gather' } as never);
+    coinFrom(rec.stage, 12.5, 2, 12.5, crop);
+    step(1.2);
+    expect(on()).toMatchObject({ launched: 1, waiting: 0 });
+    // A barn's or a taught gatherer's load: no coin, ever, and nothing queued.
+    const barn = key(14, 1, 12);
+    for (let i = 0; i < 5; i++) {
+      e.emit('earned', { at: barn, gold: 12, why: 'auto' } as never);
+      step(1.2);
+    }
+    expect(on()).toMatchObject({ launched: 1, waiting: 0 });
+    // A click told beforehand is not used up by a quiet pay at the same cell.
+    coinTaken(rec.stage, crop);
+    e.emit('earned', { at: crop, gold: 12, why: 'auto' } as never);
+    e.emit('earned', { at: crop, gold: 30, why: 'gather' } as never);
+    step(1.2);
+    expect(on().launched).toBe(1);
+  });
+
   test('(Home 06a) the first sale: one coin from the Stall, once; never again for steady pay', () => {
     const stall = key(10, 1, 10);
     const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: stall, rate: 0.3, staffed: true, worker: key(1, 1, 1) }] });

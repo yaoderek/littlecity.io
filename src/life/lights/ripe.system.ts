@@ -9,10 +9,11 @@
 //              asks the empire to gather it: `gather(key, 'tap')`
 //   the work   the town's people come out (the residents, through the town's own chains: the board) and
 //              do it where it grows (mow, pick, haul the net), then carry the goods stop by stop
-//              (`gathering.stops`), telling the empire at each (`carried(id, stop)`). Its coin has risen
-//              already: one, from the bubble, at the tap, every time (Home 10; gold.system.ts coinFrom)
+//              (`gathering.stops`), telling the empire at each (`carried(id, stop)`). It was paid at the
+//              tap and its coin has risen already: one, from the bubble, every time (Home 10, 10b;
+//              gold.system.ts coinFrom); carrying it in pays nothing more
 //   nobody     a town with nobody free to go (or a test without a board): the goods are taken along the
-//              stops at a walk's pace all the same, and the pay rises at the end
+//              stops at a walk's pace all the same (a job's pay, or an old save's load, rises at the end)
 //
 // A big one is picked by more hands (`Gathering.crew`, 1 to 4) and goes home heaped: a wheat field's in a
 // handcart, piled higher for a bursting one.
@@ -299,10 +300,10 @@ export function tapRipe(stage: LifeStage, key: string): boolean {
   st.pops.push({ x: b.x, y: b.y, z: b.z, age: 0 });
   const g = e.gather(key, 'tap');
   if (!g) return false;
-  // (Home 10) A click that pays raises its coin at the click, from the bubble, every time: the pay the rules
-  // count when the load is carried in raises no second one.
+  // (Home 10) A click that pays raises its coin at the click, from the bubble, every time. (Home 10b) The
+  // rules paid it just now, at the crop's cell (`stops[0]`): that pay raises no second coin.
   if (g.gold > 0) {
-    coinFrom(stage, b.x, b.y, b.z, g.stops[g.stops.length - 1]);
+    coinFrom(stage, b.x, b.y, b.z, g.stops[0]);
     st.firsts++;
   }
   st.list = st.list.filter((q) => q.key !== key);
