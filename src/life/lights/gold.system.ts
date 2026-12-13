@@ -103,6 +103,9 @@ interface State {
  */
 export const TOKEN = 2;
 
+/** (Home 06a4) The puff under a coin as it leaves its building, at its biggest (it was 0.9). */
+export const PUFF = 0.3;
+
 const M = new Array<number>(16).fill(0);
 const M2 = new Array<number>(16).fill(0);
 
@@ -128,7 +131,17 @@ function launch(st: State, w: Waiting): void {
   st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
   st.launched++;
   const k = zoomScale(1, 2);
-  fxOf(st.stage).play({ actor: 'puff', variant: 'pop' }, 0.35, (t, out) => place(w.x, w.y, w.z, 0, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, (0.3 + t * 0.6) * k, out), { smooth: true });
+  // (Home 06a4) A small soft puff under the coin: it swells to a third of what it was and is gone to nothing
+  // as it rises (it grew to a pale boulder beside the Stall, as big as the Stall, and popped off at its biggest).
+  fxOf(st.stage).play(
+    { actor: 'puff', variant: 'pop' },
+    0.35,
+    (t, out) => {
+      const s = PUFF * k * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.85));
+      return place(w.x, w.y + 0.15 * t, w.z, 0, s, s, s, out);
+    },
+    { smooth: true },
+  );
 }
 
 /** The return (mend 10): each roof gives up its coins in turn over five seconds, the biggest earner first, capped. */
