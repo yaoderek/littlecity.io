@@ -44,6 +44,97 @@ Fleets (06). The old sea fight in `src/life/lights/battle/` (06b deletes it). Wr
 
 ## Result   (the builder fills this in, then stops)
 
+Builder's result, 2026-12-13. Branch `studio/fighting/05b-the-duel-seen`. Everything below was looked at in the
+built game on port 5319 at 1440 × 900, 1x; every picture named was opened. Pictures are in `.context/fighting-05b/`.
+
+**Done when, line by line**
+
+- The foe's ring, smoke, ball, her hits, crippled: **partly.** Done and seen: the sloop's ring round her on the
+  water in red (hers round the sloop stays Sea's pencil ring), wide to tight, opened by her hard turn
+  (`1-both-rings.png`, `2-hard-turn.png`); smoke at the sloop's rail and splinters on a hit (`3-hit.png`); her
+  holes, one more at each hit (`7-mend-pill.png`); crippled with four oars out and "No gun" (`6a-crippled-line.png`,
+  `6-crippled-oars.png`). Drawn but in no picture I opened: the sloop's ball in the air and its splash beside
+  her; the gun crew sitting (too small to tell at this zoom). **Not done: her torn sail, and her sail down when
+  crippled.** Her rig is Sea's own (private in `boat.system.ts`); in pictures 6a and 6 her sail is still set
+  while the oars are out. See Asks.
+  The red ring is drawn round her hull, not round the spot 0.9 s ahead where the rules lay it: drawn at the
+  rules' spot it sailed a length ahead of her and read as aimed at empty water. It is a world mesh, so it is
+  not a constant width on the screen.
+- `sloop.show.ts`: **done, one part weak.** Black gaff sail and jib, a red pennant, a lantern at her stern; rents
+  and raw-wood holes at each hit; struck with sail and flag down, lying still (`5-struck-take-her.png`,
+  `sloop-a/b/c.png`). Weak: `sloop-far.png` shows her at distance as a dark two-sailed boat, but I did not set
+  her beside a longship, a cog and the hulk at 20 columns in one picture.
+- Grapnels: **done, weak to the eye.** Lines from the sloop to her for the 6 s, "Grapnels! Turn away." once,
+  parted lines falling (`4-grapnels.png`, `4b-grapnels-parted.png`). The ropes are mostly hidden behind the
+  sloop's jib, because the rules bring the sloop to 2.0 columns middle to middle while the hulls are drawn 4.0
+  and about 3.1 long, so they overlap. The paper line is said ahead on her course because a said line stays
+  where it was said; at speed she sails through it.
+- Words and the pill: **partly.** Seen: "She strikes her flag." (`p2-end.png`), "No sail, no gun: home to be
+  mended." (`6a-crippled-line.png`), "Mend her · 2 blocks" at her own pier on the shared tag
+  (`7-mend-pill.png`). **Not seen: "They are aboard: {n} gold gone."** In every play the grapnels were cut or she
+  got clear, so the line never came up. The pill was not pressed in the built game; without blocks it says
+  `duel.no-blocks` (new, nine languages), by the code only.
+- No raid while she fights: **done by test, not seen.** `holdRaids('helm', …)` and `holdRaids('fight', …)` in
+  `duel.show.ts`, four tests in `duel.show.test.ts`. The fight's hold runs from a foe's first shot until 10 s
+  (`FIGHT_OVER`) with no ring, ball or grapnel, since the duel's api has no word for "engaged". No raid came
+  during a fight in the built game, so the hold itself was not watched.
+- Played and timed: **done by a script, not by a person, and the fights are too short.** Numbers below.
+  `SLOOP.armed`'s `lay: 3, wait: 6` are unchanged.
+- Pictures 1 to 7: **all taken and opened**, with the weak points said above.
+- Tests, typecheck, eslint, Free build: see the last lines.
+
+**The three plays** (scene `duel`, built game). The hand is `play.mjs`: turn her side to the sloop, lie to, fire
+after 2.2 s steady, one hard turn 3.4 s after the sloop's last shot unless her own gun is nearly laid, on
+grapnels fire if she can and else sail away. It cannot see the ring (no page handle gives it), so its turns are
+timed from the sloop's last shot.
+
+- Play 1: won in 35.8 s. 4 hits given in 4 shots, 3 taken from 3 sloop shots, 4 hard turns, 0 of 3 shots
+  spoiled, grapnels thrown 3 times.
+- Play 2: won in 34.6 s. 4 given, 2 taken of 3, 4 hard turns, 1 spoiled, grapnels 3 times.
+- Play 3: won in 34.6 s. 4 given, 2 taken of 3, 1 spoiled, grapnels 3 times. (Nearly play 2 again: the world is
+  seeded and the hand is a script.)
+
+So: won three of three, in about 35 s against the 60 to 120 s asked, and close each time (2 or 3 of her 4 hits
+taken). I did not change `lay` or `wait`, because they cannot lengthen the fight: its length is the sloop's 4
+hits times her gun's 2.0 s lay and 3.6 s reload. Two earlier, worse hands should be told too: one that kept
+the sloop abeam at full sail and ran when it closed drew for 150 to 170 s with 0 to 3 hits given and 1 to 2
+taken, and the sloop fired only 2 to 4 times, because chasing bow-on its side never bears and its `wait`
+starts over each time. "Winnable by someone who has read only the screen" is not shown by a script; that wants
+Derek at the helm.
+
+`duel-lost`, watched: after the fourth hit she limped at 0.9 columns a second (a third of 2.6) all the way
+home, about 30 columns, under oars; the sloop turned away to 20 columns and fired no more.
+
+**Also done.** The Gun tag in `ready=price` now stands off her stern over the water and the whole boat shows
+(`price.png`); the mend pill uses the same place. `hulk.show.ts` and the gun say their words through
+`sayAtSea`; the `SeaWord` class is gone. Rings and smoke hold for the bow chaser and the swivel
+(`gun-chase.png`, `gun-swivel.png`).
+
+**Touched outside the list.** `src/empire/lights/fighting/foes.ts` (`long?` on `FoeClaim` and `Foe`, passed
+through), needed for a foe to say its drawn long. One line of `sloop.test.ts` for the same.
+
+**Asks**
+
+1. Sea: her sail torn at her hits, and lowered when crippled. Her rig is private to `boat.system.ts`.
+2. Sea: a said line that can follow its ship. A `SeaLine` is fixed where it is said.
+3. Director: a fight of 60 to 120 s needs more hits on the sloop's hull or a slower gun of hers. Neither is
+   mine to change, and `lay` and `wait` do not do it.
+4. Fighting's rules: a foe chasing bow-on never bears, so a stern chase stalls its gun for minutes.
+5. Fighting's rules: the boarding distance (2.0 middle to middle) is shorter than the drawn hulls, so the
+   grapnel lines hide behind the sloop's sails.
+6. Sea or the scene: in `duel` and `duel-lost` the hulk and a find lie in reach of home, so leaving the helm
+   near home does not moor her; the mend pill shows only once she lies within 0.5 of her berth.
+7. A page handle for a foe's ring, so a scripted hand can play to what the screen shows.
+8. Not shown and wanting a look: "They are aboard", the mend pill pressed, a raid held during a fight.
+
+**Checks at the end.** `npx vitest run --project unit src/life/lights/fighting src/life/lights/sea/acts`: 40
+files, 180 of 180 tests pass. `npx tsc --noEmit -p .`: clean. eslint on the nine files changed: clean. Free
+build: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged. The preview server on port 5319 is stopped.
+A slip of mine, mended: a scratch script read an environment name `HOME`, so two picture runs made Playwright
+fetch its browser into two stray folders in this worktree (`1.0/`, `6.5/`); both are deleted and nothing of
+them is committed.
+
+
 ## Director's notes (2026-12-13, before the start)
 - Much has merged since this was written. Read the Results of Sea 10 (`areas/sea/orders/10-the-helm-in-a-fight.md`),
   02c, 08a and 09a as well as 02b's and 05a's.
