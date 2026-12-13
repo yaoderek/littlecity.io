@@ -38,6 +38,96 @@ Goods read at a glance and the pencil lines (06c). New buildings, jobs, visitors
 
 ## Result   (the builder fills this in, then stops)
 
+Stopped at the turn limit with steps left. What follows is what was built, what was seen in the built game
+(production build, `vite preview` on 5320, 1440 x 900), and what was not.
+
+**Built**
+
+- The Flag is off the bar until it can be planted: `src/ui/lights/guide/offer.ts` (twelve people and three
+  different goods made, latched per Empire) read by one line in `tray.ts`. This is the interface's estimate
+  of the rules' own offer (`src/empire/lights/home/offer.ts`), which nothing public says; it can run ahead
+  of the rules.
+- The goal card names one next thing in the guide's words (`cardLine` in `guide/steps.ts`): buy a Block, a
+  wheat field, a Windmill, a bakery, more hands, answer a wish, "{n} more people, then the Flag", "More
+  goods to the homes, then the Flag", raise the Flag. The words are laid over the rules' line with a CSS
+  attribute on the same card, same size.
+- The chain steps (`chain-field`, `chain-mill`, `chain-save`, `chain-plaza`, `chain-bakery`, `chain-hands`,
+  `chain-carried`), each naming only the next piece and marking a square for it.
+- The wish step, and `createWishes` in `wanted.ts`: the three worst wishes, one to a home, each a small
+  drawn picture over its door at any size of town; a tap opens the almanac (`Almanac.openAt`, the entry
+  ringed in pencil when it is on the sheet); on `wishAnswered` the picture turns into a heart and goes.
+- The Flag step: its own marked square on open ground clear of roofs; the town's name (from the seed, out
+  of `TOWN_NAMES`) written a letter at a time over the banner; six seconds with nothing said; then one
+  note at the beached boat; `repair` notes wait 45 s.
+- Scene `ready=wish` with its test; a test for `ready=town`. Lines `firstchain.*` in nine languages.
+
+**Seen in the built game (pictures opened, in `.context/home-06b/`)**
+
+- `06b-bar.png`, `ready=first-sale` seed 7: no Flag on the bar; the card reads "Next: buy a Block" in the
+  goal card's place and size; nothing overlaps.
+- `06b-wish.png`, `ready=wish` seed 7: three grain pictures over three doors, the note "A home is asking.
+  Tap the picture over its door." with its arrow, the card "Next: answer a wish". Weak: a wish's disc and
+  the ripe bubble beside the orchard are the same paper disc with a tail; they are not told apart at a
+  glance.
+- `06b-wish-almanac.png`: the tap under the arrow opened the almanac; a heart stands over one door in the
+  same picture. Weak: all three wishes there are grain "made but sold too far" with no seller, so the
+  sheet opens plainly with nothing ringed and does not say what would answer it. The ringed entry was
+  never seen in the built game. The heart turning once and going was not watched.
+- `06b-chains-why.png`, `ready=chains` seed 7, 52 people, chapter 5: three wishes are drawn over doors
+  (the log reads `wishes=3`), no face and no number. Same weakness: they sit among ripe bubbles of the
+  same shape.
+- `06b-flag.png`, `06b-flag-raise.png`, `06b-flag-boat.png`, `ready=town` seed 7, the notes followed by
+  the player script: second 29 the note with the ring on the Flag, 31 "Tap the ground in your town to
+  plant the Flag." with a marked square, 32 one tap plants it, 33 to 60 nothing said, the bar and cards
+  hidden while the banner rises, the name "Tidewell" written, 61 "Chapter 3: Into the mist. That boat
+  could sail again." with the arrow on the wreck, then quiet.
+  What is wrong in these pictures, plainly:
+  1. **There is a red box.** The Flag stays in the hand after it is planted, so the box of a square that
+     cannot be built on is drawn over the planted Flag where the pointer rests (`06b-flag.png`).
+  2. **No gathering was seen.** The marked square on seed 7 is on the far bank of the stream (open ground
+     nearest the fire, but nothing checks it is on the town's side), and nobody stands by the pole at
+     second 39 or 48.
+  3. The name, once whole, lies across the banner (`06b-flag-boat.png`); it shows for 14 s and is kept
+     nowhere.
+  4. `ready=town` replays chapter 2's notes (boat, first sale, buy a Block) in a town of 24, and its card
+     reads "Next: buy a Block" for the first 18 s: the scene (in `src/app/lights-ready.ts`, not mine)
+     marks none of them past.
+
+**Not done, or done and not seen**
+
+- The chain steps were never played in the built game: their order, words and squares are held by unit
+  tests only. `06b-chain.png` (a handcart of flour on a paved walk) was not taken.
+- The timed plays from `ready=first-sale` to the Flag on seeds 7 and 12 were not run. The only seconds are
+  those of `ready=town` above. By the rules a field, mill, bakery, orchard and Stall all staffed want 15
+  people, and the Flag is at 12, so that play will be long; it is not measured.
+- The Flag on seed 12: `ready=town` there has no orchard and no wheat field (they do not go up), so the
+  Flag is not offered; the test says so rather than hiding it.
+- The small looks (later boats' landing; the almanac's sheet on seed 23 and a flat seed) were not made.
+- No old save was loaded in the built game. Nothing new is kept in a save; the guide only gains step ids.
+
+**Asks**
+
+1. Rules: say the Flag's offer in the public API (`Empire.offered('flag')` or `bestGoods`), so the bar
+   reads it and not an estimate.
+2. Rules: what answers a wish that is "far" (a seller to name, or the Stall), so the tap has somewhere to
+   point.
+3. Shell: the hand lets go of the Flag once it is planted; and a walkable-from-the-town check the guide
+   can ask, so the Flag's square is on the town's side of water.
+4. Shell: `ready=town` marks chapter 2's earlier notes past, and stands its orchard and field on seed 12.
+5. Shell: the count card takes the guide's line as an option, in place of the CSS overlay.
+6. Director: where the town's name lives after the moment (the save, the map), and whether a wish should
+   look different from a ripe bubble (06c).
+
+**Checks**
+
+- Tests, named files only: `guide/chain.test.ts`, `guide/steps.test.ts`, `almanac.test.ts`,
+  `home/scenes/town.test.ts`, `home/scenes/wish.test.ts`: 79 tests, all pass (one old expectation in
+  `steps.test.ts` changed: the Flag's square is `flagpole`, not `beside`).
+- `npx tsc --noEmit`: clean. `npx eslint` on the changed files: clean.
+- Free build: `node tools/digest.mjs | grep -v '^empire\.' | shasum` printed
+  `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+
 ## Director's notes (2026-12-13, before the start)
 - 06a, 06a2, 06a3, 06a4 and 06a5 have merged. Read the Results of 06a2 and 06a4 as well as 06a's (their
   Done and Traps). Gold now appears only at the first sale; the first Block costs 14 gold; the first day

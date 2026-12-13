@@ -40,6 +40,8 @@ export interface Almanac {
   readonly el: HTMLElement;
   readonly isOpen: boolean;
   open(): void;
+  /** (Home 06b) Opens it at one entry (a wish's answer): that drawing is ringed once. An entry not on the sheet: opened plainly. */
+  openAt(entry: string): void;
   /** True if it was open. */
   close(): boolean;
   toggle(): void;
@@ -324,6 +326,14 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
       root.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       empire().teach('almanac');
+    },
+    openAt(entry) {
+      api.close();
+      api.open();
+      const at = entry ? sheet.querySelector<HTMLElement>(`[data-entry="${entry.replace(/[^a-z0-9-]/gi, '')}"]`) : null;
+      if (!at) return;
+      at.classList.add('lc-almanac-asked');
+      at.scrollIntoView({ block: 'nearest' });
     },
     close() {
       if (!isOpen) return false;

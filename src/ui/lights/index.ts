@@ -39,12 +39,15 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createMendCursor } from './mend';
-import { createWantedWords } from './wanted';
+import { createWantedWords, createWishes } from './wanted';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import { addTapTargets, hitSphere, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
+import chainLines from './guide/chain.lines';
+import { createFlagName, townName } from './guide/town-name';
+import { flagOn, RAISE } from '@/life/lights/flag.system';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
@@ -239,6 +242,24 @@ export function createLightsUi(o: {
           traderTop: () => (empire().traderHere() ? (o.host.towns?.traderTop?.() ?? null) : null),
         })
       : null;
+  // (Home 06b) A wish over a door: one small picture, the three worst at a time; a tap opens the almanac at
+  // the building that would answer it.
+  const wishes = view
+    ? createWishes({
+        empire,
+        worldToScreen: (p) => view.worldToScreen(p),
+        open: (entry) => {
+          only(asks);
+          almanac.openAt(entry);
+        },
+        label: () => chainLines.line('firstchain.wants'),
+      })
+    : null;
+  let cardWas: string | null = null;
+  // (Home 06b) At the Flag the town has a name: written over the banner as it goes up.
+  const flagName = view
+    ? createFlagName({ name: () => townName(o.game.world.seed, (o.host.towns?.list ?? []).map((tw) => tw.name)), worldToScreen: (p) => view.worldToScreen(p), raise: RAISE })
+    : null;
   const only = (c: Card): void => {
     for (const other of [gold, asks]) if (other !== c) other.close();
     finds?.close();
@@ -290,6 +311,7 @@ export function createLightsUi(o: {
   let dirty = true;
   offs.push(
     empire().on('changed', () => (dirty = true)),
+    empire().on('wishAnswered', (w) => wishes?.answered(w)),
     // (Blocks won bump the tile as their cards land; without a town on screen, at once.)
     empire().on('blocks', (b) => {
       dirty = true;
@@ -383,6 +405,8 @@ export function createLightsUi(o: {
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (wanted) r.append(wanted.el);
+      if (wishes) r.append(wishes.el);
+      if (flagName) r.append(flagName.el);
       if (towns) r.append(towns.el);
       if (mend) r.append(mend.el);
       if (fire) r.append(fire.el);
@@ -490,6 +514,8 @@ export function createLightsUi(o: {
       fire?.frame();
       towns?.frame(map);
       wanted?.frame(map);
+      wishes?.frame(map);
+      if (view) flagName?.frame(flagOn(view.stage), map);
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
       // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).
@@ -503,6 +529,14 @@ export function createLightsUi(o: {
       sparHand?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
+      // (Home 06b) From the first sale to the Flag the goal card says the guide's one next thing.
+      const card = guide?.card() ?? null;
+      if (card !== cardWas) {
+        cardWas = card;
+        const g = count.el.querySelector<HTMLElement>('[data-ui="goal-line"]');
+        if (g && card) g.dataset.guide = card;
+        else if (g) delete g.dataset.guide;
+      }
       // The goal pill steps aside while a card is open under the count (the card says its line).
       count.el.classList.toggle('lc-lights-carded', gold.isOpen || asks.isOpen);
       finds?.frame(map);
@@ -532,6 +566,8 @@ export function createLightsUi(o: {
       towns?.dispose();
       raid?.dispose();
       wanted?.dispose();
+      wishes?.dispose();
+      flagName?.dispose();
       mend?.el.remove();
       fire?.dispose();
       pencil?.dispose();

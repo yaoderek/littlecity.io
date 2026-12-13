@@ -27,6 +27,7 @@ import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
 import { blockIcon } from './block-icon';
 import { COIN, goldHere } from './count';
+import { flagOffered } from './guide/offer';
 import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
 import './lights.css';
 
@@ -186,9 +187,13 @@ export function createLightsTray(
   const listed = (id: ItemId): boolean => {
     const e = empire();
     if (!onTray(id, e.specials(), e.chapter)) return false;
+    // (Home 06b) The Flag is offered when it can be planted, and not before (./guide/offer.ts): the rules hold
+    // one from the first morning, and a held piece would sit on the bar as "×1" from the first sale.
+    if (id === 'flag' && !flagOffered(e)) return false;
     if (!SPECIAL.has(id) || !(e as Partial<Empire>).knows || e.priceInBlocks(id as SpecialPiece) !== null) return true;
     // (Home 06a) A piece that costs gold: not before the gold count is on the bar, and then with the idea of
     // buying (a Block bought), or once it is held or she has its price (an old save's pieces stay).
+// (Home 06b) The Flag comes when it can be planted: twelve people and three goods (./guide/offer.ts).
     if (!goldHere(e)) return false;
     const offer = e.specials().find((s) => s.piece === id);
     return e.knows('buying') || e.chapter >= 3 || (!!offer && (offer.held > 0 || e.gold >= offer.price));
