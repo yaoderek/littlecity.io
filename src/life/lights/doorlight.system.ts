@@ -29,6 +29,8 @@ interface State {
   /** The town as last synced, its doors still to be found (only ever in an empire). */
   next: { shape: ShapePlan; dressing: DressingPlan } | null;
   pool: MeshPool;
+  /** The light spilt before each lit door (doorPoolsOn). */
+  spill: { x: number; y: number; z: number; reach: number; strength: number }[];
 }
 
 const M = new Array<number>(16).fill(0);
@@ -51,6 +53,18 @@ export function homeDoors(shape: ShapePlan, dressing: DressingPlan | null): Door
   return out;
 }
 
+/** How far a home's light spills on the ground before its door, columns (Home 05: lit windows spill amber on the grass). */
+export const DOOR_REACH = 1.5;
+
+/**
+ * The homes' light on the ground as it is now, for the page's firelight (src/ui/lights/firelight.ts): where,
+ * how far and how strong (0 to 1). Empty by day and outside an empire.
+ */
+export function doorPoolsOn(stage: LifeStage): readonly { x: number; y: number; z: number; reach: number; strength: number }[] {
+  return states.get(stage)?.spill ?? NONE;
+}
+const NONE: readonly { x: number; y: number; z: number; reach: number; strength: number }[] = [];
+
 /** The door pools as drawn (tests). */
 export function doorLightOn(stage: LifeStage): number {
   return states.get(stage)?.pool.live ?? 0;
@@ -62,7 +76,7 @@ export default defineSystem<State>({
   id: 'lights.doorlight',
   order: 39,
   create(ctx) {
-    const st: State = { stage: ctx.stage, doors: [], next: null, pool: new MeshPool(ctx.stage) };
+    const st: State = { stage: ctx.stage, doors: [], next: null, pool: new MeshPool(ctx.stage), spill: [] };
     states.set(ctx.stage, st);
     return st;
   },
@@ -73,6 +87,7 @@ export default defineSystem<State>({
     const e = empireOf(ctx.stage);
     const dark = 1 - signals.time.light;
     if (!e || rough() || dark < 0.25) {
+      st.spill.length = 0;
       if (st.pool.live > 0) {
         st.pool.begin();
         st.pool.end();
@@ -84,6 +99,7 @@ export default defineSystem<State>({
       st.next = null;
     }
     st.pool.begin();
+    st.spill.length = 0;
     const cap = capFor(40, 20, 0);
     const k = Math.min(1, (dark - 0.25) / 0.5);
     for (let i = 0; i < st.doors.length && i < cap; i++) {
@@ -91,6 +107,7 @@ export default defineSystem<State>({
       const lit = houseGlowOf(ctx.stage, d.house);
       if (lit < 0.05) continue;
       st.pool.draw('pool', firelightMesh, place(d.x, d.y - 0.1, d.z, 0, 0.75, 0.5, 0.75, M)).setParams(0.12 * k * lit);
+      st.spill.push({ x: d.x, y: d.y, z: d.z, reach: DOOR_REACH, strength: 0.6 * k * lit });
     }
     st.pool.end();
   },

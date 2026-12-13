@@ -25,6 +25,7 @@ import type { CameraPose } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
+import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
 import { createSparHand } from './spar-hand';
 import type { Light } from '@/empire/light';
@@ -149,6 +150,8 @@ export function createLightsUi(o: {
   const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p)) : null;
   // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
   const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
+  // Home 05: firelight laid on the page (./firelight.ts), made once the canvas is known.
+  let firelight: Firelight | null = null;
 
   // Stage 3: the survivor towns' cards (./towns.ts), the raid's lines (./raid.ts), Mend's price (./mend.ts).
   const towns: TownsUi | null =
@@ -364,6 +367,7 @@ export function createLightsUi(o: {
       if (fire) r.append(fire.el);
       if (pencil) r.append(pencil.el);
       if (sparHand) r.append(sparHand.el);
+      if (view && !firelight) firelight = createFirelight(view.stage, canvas, (p) => view.worldToScreen(p));
       if (guide) r.append(guide.el);
       lightsTray.attach(t0.el);
       fitTray();
@@ -476,6 +480,7 @@ export function createLightsUi(o: {
       }
       pencil?.frame(map);
       sparHand?.frame(map);
+      firelight?.frame(map);
       guide?.frame(map);
       // The goal pill steps aside while a card is open under the count (the card says its line).
       count.el.classList.toggle('lc-lights-carded', gold.isOpen || asks.isOpen);
@@ -510,6 +515,8 @@ export function createLightsUi(o: {
       fire?.dispose();
       pencil?.dispose();
       sparHand?.dispose();
+      firelight?.dispose();
+      firelight = null;
       guide?.dispose();
       lightsTray.close();
       root?.classList.remove('lc-lights', 'lc-lights-map');

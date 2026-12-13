@@ -61,7 +61,28 @@ interface Key {
   slope: number;
   cast: number;
 }
+
+// ── the Empire's own night (Home 05) ────────────────────────────────────
+// Free build's night is the values of src/style/look.ts and never these. An Empire's first night is spent
+// sitting by a fire, so its dark is deeper and warmer in hue: indigo on the faces turned to the sky, plum on
+// those turned away, so that amber firelight and lit windows are the brightest things on the page; and its
+// dawn comes up peach, not violet. Only an Empire's town turns these on (src/life/lights/shore/
+// firepool.system.ts), and turns them off as it goes.
+const EMPIRE_NIGHT: Key = { tint: rgb('#4f4aa8'), shade: rgb('#3d2c78'), chroma: 1, contrast: 2.6, sea: 0.62, lift: rgb('#150b26'), ink: rgb('#120a28'), sat: 0.98, slope: GRADE.nightSlope, cast: GRADE.nightCast };
+const EMPIRE_DAWN: Key = { tint: rgb('#ffe3cc'), shade: rgb('#e4c3c8'), chroma: GRADE.dawnChroma, contrast: GRADE.dawnContrast, sea: GRADE.dawnSea, lift: rgb('#0a0506'), ink: rgb('#3f2c33'), sat: 1, slope: GRADE.dawnSlope, cast: GRADE.dawnCast };
+let empireNight = false;
+/** An Empire's town is on the page (true) or gone (false): its night and dawn are its own. Free build never calls this. */
+export function useEmpireNight(on: boolean): void {
+  empireNight = on;
+}
+/** True while the Empire's own night is in use (tests). */
+export const empireNightOn = (): boolean => empireNight;
+
 function keys(): Record<'day' | 'dusk' | 'night' | 'dawn', Key> {
+  if (empireNight) return { ...freeKeys(), night: EMPIRE_NIGHT, dawn: EMPIRE_DAWN };
+  return freeKeys();
+}
+function freeKeys(): Record<'day' | 'dusk' | 'night' | 'dawn', Key> {
   return {
     day: { tint: rgb(GRADE.dayTint), shade: rgb(GRADE.dayShade), chroma: GRADE.dayChroma, contrast: GRADE.dayContrast, sea: GRADE.daySea, lift: rgb(GRADE.dayLift), ink: rgb(GRADE.dayInk), sat: GRADE.daySat, slope: GRADE.daySlope, cast: GRADE.dayCast },
     dusk: { tint: rgb(GRADE.duskTint), shade: rgb(GRADE.duskShade), chroma: GRADE.duskChroma, contrast: GRADE.duskContrast, sea: GRADE.duskSea, lift: rgb(GRADE.duskLift), ink: rgb(GRADE.duskInk), sat: GRADE.duskSat, slope: GRADE.duskSlope, cast: GRADE.duskCast },
