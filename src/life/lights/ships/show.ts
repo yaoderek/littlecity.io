@@ -6,6 +6,7 @@
 import type { LifeStage } from '@/life/api';
 import type { Landing } from '../towns/landing';
 import type { Director } from './director';
+import type { PieceYardDrawn } from './piece-geo';
 
 /** Where a boat at the helm is (the voyage's boat: columns, heading in degrees as the helm's, way; throttle −1 … 1). */
 export interface HelmBoat {
@@ -35,6 +36,8 @@ export interface ShipsShow {
   lying: Record<number, 'yard' | 'quay'>;
   /** Where an idle ship now lies changed: kept with the empire. */
   keep(): void;
+  /** The player's shipyards of four pieces (Sea order 06): drawn, built on and launched from by ./yard.system.ts. */
+  pieceYards(): readonly PieceYardDrawn[];
 }
 
 const shows = new WeakMap<LifeStage, ShipsShow>();
