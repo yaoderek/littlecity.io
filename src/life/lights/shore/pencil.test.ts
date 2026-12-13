@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { ENTRIES } from '@/guide/entries';
-import { footprintOf, PENCIL_FOR, pencilStrength, placeBeside } from './pencil';
+import { footprintOf, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside } from './pencil';
 
 describe('pencil on the ground (proposal 8)', () => {
   test('a footprint beside what was built: off it, every column free, the nearest ring first', () => {
@@ -33,5 +33,20 @@ describe('pencil on the ground (proposal 8)', () => {
     expect(f!.w).toBeGreaterThan(0);
     expect(f!.w).toBeLessThanOrEqual(6);
     expect(footprintOf('no-such-thing')).toBeNull();
+  });
+});
+
+describe('(Home 06a6) an Orchard plot is only where the rules will tell it', () => {
+  const ground = { height: () => 1, grass: () => true, taken: () => false, tree: () => false };
+  test('never across column or row 64 (the rules step between trees by the cell key, which breaks there)', () => {
+    expect(orchardWouldBe({ x0: 58, z0: 10, x1: 62, z1: 12 }, ground)).toBe(true);
+    expect(orchardWouldBe({ x0: 61, z0: 10, x1: 65, z1: 12 }, ground)).toBe(false);
+    expect(orchardWouldBe({ x0: 10, z0: 62, x1: 14, z1: 64 }, ground)).toBe(false);
+    expect(orchardWouldBe({ x0: 64, z0: 64, x1: 68, z1: 66 }, ground)).toBe(true);
+  });
+  test('only where one of its six trees would have the ladder that proves it', () => {
+    const p = { x0: 10, z0: 10, x1: 14, z1: 12 };
+    expect(orchardWouldBe(p, { ...ground, ladder: () => false })).toBe(false);
+    expect(orchardWouldBe(p, { ...ground, ladder: (x, z) => x === 14 && z === 12 })).toBe(true);
   });
 });

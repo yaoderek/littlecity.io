@@ -37,12 +37,14 @@ export type V3 = { x: number; y: number; z: number };
 
 interface Registry {
   targets: Set<() => readonly TapTarget[]>;
+  /** (Home 06a6) Squares marked for building: a tap on one is the builder's, whatever is drawn over it. */
+  keeps: Set<(o: V3, d: V3) => boolean>;
 }
 
 const registries = new WeakMap<LifeStage, Registry>();
 function registryOf(stage: LifeStage): Registry {
   let r = registries.get(stage);
-  if (!r) registries.set(stage, (r = { targets: new Set() }));
+  if (!r) registries.set(stage, (r = { targets: new Set(), keeps: new Set() }));
   return r;
 }
 
@@ -58,6 +60,9 @@ export function tapAt(stage: LifeStage, ray: Ray): boolean {
   const o = v3(ray.origin), d0 = v3(ray.dir);
   const l = Math.hypot(d0.x, d0.y, d0.z) || 1;
   const d = { x: d0.x / l, y: d0.y / l, z: d0.z / l };
+  // (Home 06a6) A tap on a square marked for building is the builder's: a find's hand drawn over the Orchard's
+  // marked square ate the tap that should have planted its tree.
+  for (const keep of r.keeps) if (keep(o, d)) return false;
   let best: TapTarget | null = null, bestT = Infinity;
   for (const list of r.targets) {
     for (const t of list()) {
@@ -112,6 +117,16 @@ export function addTapTargets(stage: LifeStage, list: () => readonly TapTarget[]
   const r = registryOf(stage);
   r.targets.add(list);
   return () => r.targets.delete(list);
+}
+
+/**
+ * (Home 06a6) A system marks squares for building (the Orchard's six): `on(o, d)` says the ray (o, unit d) lands
+ * on one. A tap there is never taken by the town, so the tool or the tray builds on it. Returns the unregister.
+ */
+export function addTapKeeps(stage: LifeStage, on: (o: V3, d: V3) => boolean): () => void {
+  const r = registryOf(stage);
+  r.keeps.add(on);
+  return () => r.keeps.delete(on);
 }
 
 /**

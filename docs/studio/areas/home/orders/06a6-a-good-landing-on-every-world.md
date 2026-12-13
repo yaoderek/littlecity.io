@@ -51,3 +51,62 @@ The look of stone ground. New notes or lines. The world's making (`src/world/**`
 on the world there is, do not change the world.
 
 ## Result   (the builder fills this in, then stops)
+
+Branch `studio/home/06a6-a-good-landing`. Commits: 3267dc36 (seed in the address, the 7/1/12 pins), 8419e1ca
+(the sweep before any mend), f87d7bf8 (the mend), 3d79b5c6 (a marked square takes its tap), and this one.
+
+**The sweep.** `src/life/lights/home/scenes/landing.sweep.test.ts` plays seeds 1 to 300 by the rules alone
+(about 70 to 95 s): the guide's first roof square (`roofSpot`, as the guide asks it), five Houses beside hers,
+the Orchard's plot (`plotFor` on the lit land), its six trees by canApply/applyEdit under the shell's gate,
+the Orchard told, a Stall square. Before any mend 77 of 300 failed: 70 "the Orchard is not told", 3 no plot
+(70, 203, 238), 122 roof on sand and no plot, 243 roof on sand and the Orchard not told.
+
+**The causes.** (1) The seam: the orchards fact (`src/rules/urban/orchards.fact.ts`) steps between trees as
+`c + dx + dz*64` on the cell key, which is wrong across column or row 64 (and 128), so a grove there is not
+seen: 26 seeds. (2) The ladder lottery: U18 proves an Orchard with a ladder leaned only where
+`hash(seed,'U18.orchard','tree',cell) % 4 === 0`; six trees with no such roll (about one plot in six) make an
+Orchard nobody is told of: most of the other 44. (3) The landing: the fire on a stone hill with only narrow
+grass terraces (70, 203), or the first roof square on the strand (122, 243).
+
+**The mend.** At the plot: `orchardWouldBe` (pencil.ts) now refuses a plot whose trees cross a 64-band and
+asks that one tree gets the ladder roll (`ladderRoll`, the rule's own roll), so the plot is drawn only where
+the rules will tell it. At the landing: `landingFaults` (beach.ts) asks the guide's first roof square on grass
+and a level grass patch of 5 by 3 within ROOM = 9 columns of the fire, clear of fire (3) and wreck (4.5);
+`landingSeed` gives a new Empire the clock's seed as before, or the clock's next (up to 8 tries) whose landing
+passes. The shell (`src/app/lights.ts` `goodLanding`, made on `generateLanding`, about 0.2 s a try) asks it
+only when a new Empire is begun; a kept one is never looked at or moved. The roof square was not moved.
+
+**After.** 7 landings refused (37, 70, 92, 122, 203, 243, 272; 37, 92 and 272 played fine but miss the grass
+ask). Of the 293 a player may be given, 290 play clean; 3 are known and listed in the sweep (KNOWN): 23 (told
+on the real settlers' scene, not in the sweep's five-house town: the dressing gave no ladder), 132 (a plot on
+the settlers' scene, none beside the sweep town's newest house), 238 (no plot: grass enough but none level and
+clear for 5 by 3 beside her houses). The sweep fails if a new seed breaks or a known one is mended.
+
+**Three worst seeds before the mend:** 122 (roof on sand, no plot), 70 (town on a stone hill, no plot), 243
+(roof on sand, Orchard never told).
+
+**Done when.** Seed in the address: done (`src/app/lights.test.ts`, "(Home 06a6) a seed in the address";
+`?empire=new&seed=N` stays a throwaway as before, `?empire=1&seed=N` makes a kept one, a kept one ignores it).
+A sweep that stays: done, 300 seeds. Every failing seed mended at its cause: partly (70 of 77 at the plot, 4
+by refusing the landing, 3 known left). 7, 1 and 12 unchanged: done (`plot.test.ts` pins, and the sweep checks
+none is refused). A marked square takes its tap: done (`src/life/lights/taps.test.ts`; `taps.ts`
+`addTapKeeps`, registered by pencil.system.ts for the unplanted marked squares of an Orchard's pencil).
+Three worst seeds: named above.
+
+**Traps.** The sweep plays `generateLanding` (variant 0, the home landmass alone), not the whole world; the
+pins check it equals readyBoot's landing on 7, 1 and 12 but not on every seed. The sweep town is five Houses
+by a simple beside rule, not the settlers' scene. The tap keep is checked against the ground plane at the
+pencil's height; a hand that should be gathered while standing exactly over a marked square now cannot be
+tapped there (tap it beside the square).
+
+**Asks.** (1) Rules (src/rules/urban): mend the orchards fact's key arithmetic at the 64 seam, and make U18's
+ladder not a lottery for a grove the player was asked for; then the plot's two refusals can go. (2)
+`src/app/lights.ts`: more than the one seed line was changed (the lazy `newSeed()` at four calls, the imports,
+and `goodLanding`), as the landing check needs the guide's roof square and the landing made; please accept or
+move it. (3) The first roof square is chosen in `src/ui/lights/guide/spot.ts` (`roofSpot`), not steps.ts.
+**`src/ui/lights/guide/steps.ts` was NOT changed, nor anything under src/ui/lights/guide.** (4) Seeds 23, 132
+and 238 for whoever owns the settlers' scene and the plot's further search.
+
+Tests: landing.sweep (2), plot.test, lights.test, pencil.test (6), beach.test, taps.test (1) pass, 31 in the
+targeted runs; `tsc --noEmit` clean; eslint on the changed files clean. Free build:
+`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1  -`.

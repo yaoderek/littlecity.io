@@ -72,6 +72,23 @@ describe('the Empire shell', () => {
     await settle();
     expect(newer.rows.get('main')).toEqual({ id: 'main', v: RECORD_VERSION + 1 });
   });
+  test('(Home 06a6) a seed in the address: a new kept Empire is made on it; one already kept ignores it; without it, the clock', async () => {
+    const shelf = memoryShelf();
+    const b = (await bootLights(params('empire=1&seed=41'), 5, async () => shelf))!;
+    expect(b.world.seed).toBe(41);
+    expect(b.keeps).toBe(true);
+    expect(b.fresh).toBe(true);
+    runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => 6);
+    await settle();
+    const again = (await bootLights(params('empire=1&seed=99'), 7, async () => shelf))!;
+    expect(again.world.seed).toBe(41);
+    expect(again.fresh).toBe(false);
+    const n = (await bootLights(params('empire=new&seed=41'), 8))!;
+    expect(n.world.seed).toBe(41);
+    expect(n.keeps).toBe(false);
+    const clock = (await bootLights(params('empire=1'), 5, async () => memoryShelf()))!;
+    expect(clock.world.seed).not.toBe(41);
+  });
   test('a second tab on the same empire takes it over: the first stops writing and says so', async () => {
     const shelf = memoryShelf();
     const b = (await bootLights(params('empire=1'), 1, async () => shelf))!;

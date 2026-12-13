@@ -7,10 +7,11 @@ import type { Empire } from '@/empire/lights-api';
 import { pencilMesh } from '@/parts/lights/shore';
 import type { ShapePlan } from '@/resolve/plan';
 import { place } from '../../motion/pose';
+import { addTapKeeps, type V3 } from '../taps';
 import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { isLand } from '../paths';
 import { clearLandOf } from './clear';
-import { footprintOf, goodGround, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside, plotHiddenOf, setPencilSource, type Pencil } from './pencil';
+import { footprintOf, goodGround, ladderRoll, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside, plotHiddenOf, plotTrees, setPencilSource, type Pencil } from './pencil';
 
 /** The rules' seam asked for (docs/lights/requests/shore.md): the outline, so a building made inside it in time pays more. */
 type PencilEmpire = TownEmpire & Partial<Pick<Empire, 'suggestions'>> & { pencil?(p: (Pencil & { until: number }) | null): void };
@@ -101,6 +102,8 @@ export function plotFor(
       grass: (x, z) => inColumnBounds(x, z) && material[columnIndex(x, z)] === MAT.grass,
       taken: ground.taken,
       tree: (x, z, level) => shape.kinds.get(key(x, level, z)) === 'tree',
+      // (Home 06a6) The ladder that proves it (orchardWouldBe).
+      ladder: (x, z, level) => ladderRoll(shape.world.seed, key(x, level, z)),
     });
   const inSight = (r: Rect): boolean => {
     if (!hidden) return true;
@@ -153,6 +156,21 @@ function markEntry(st: State, at: number, next: string): boolean {
 }
 
 const states = new WeakMap<LifeStage, State>();
+const keeps = new WeakMap<State, () => void>();
+
+/**
+ * (Home 06a6) The ray (o, unit d) lands on one of the pencilled Orchard's marked squares that has no tree yet:
+ * that tap is the builder's (../taps.ts `addTapKeeps`), never a find's hand drawn over it.
+ */
+export function onMarked(st: Pick<State, 'now' | 'shape'>, o: V3, d: V3): boolean {
+  const p = st.now;
+  if (!p || p.entry !== 'orchard' || d.y >= 0) return false;
+  const t = (p.y - o.y) / d.y;
+  if (t < 0) return false;
+  const x = Math.floor(o.x + d.x * t), z = Math.floor(o.z + d.z * t);
+  const level = Math.round(p.y / CELL_H);
+  return plotTrees(p).some((q) => q.x === x && q.z === z && st.shape?.kinds.get(key(x, level, z)) !== 'tree');
+}
 
 /**
  * Pencil an entry's plot on the ground where it fits, beside the player's newest house (Home 05: a tap on a
@@ -177,6 +195,8 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = { stage: ctx.stage, shape: null, empire: null, off: () => {}, now: null, later: null };
     states.set(ctx.stage, st);
+    const unkeep = addTapKeeps(ctx.stage, (o, d) => onMarked(st, o, d));
+    keeps.set(st, unkeep);
     setPencilSource(ctx.stage, () => (st.now ? { entry: st.now.entry, x0: st.now.x0, z0: st.now.z0, x1: st.now.x1, z1: st.now.z1, y: st.now.y, strength: pencilStrength(st.now.age) } : null));
     return st;
   },
@@ -214,6 +234,7 @@ export default defineSystem<State>({
     p.h.setParams(0.85 * pencilStrength(p.age));
   },
   dispose(st) {
+    keeps.get(st)?.();
     st.off();
     drop(st);
     setPencilSource(st.stage, null);
