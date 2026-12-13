@@ -25,8 +25,8 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
-- Trunk `24ec151d` and on: nothing waiting to merge; the gate green at `1a3abe34` (278 files, 1,805
-  tests), next after 06a or 03b merges. Derek's local preview (port 5198) has `89030db3`; the dev site
+- Trunk `24ec151d` and on: nothing waiting to merge; the gate green at `6fc11b05` (279 files, 1,821
+  tests; eight scene tests timed out beside three agents and pass alone). Derek's local preview (port 5198) has `89030db3`; the dev site
   https://yaoderek.github.io/littlecity-dev/ has `1a3abe34` (opened there: the storm, `dusk`, `gun` at the helm). Links sent: `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
@@ -48,7 +48,7 @@ finished phases move to `LOG.md`.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
    the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at 1024
    × 700; a pencilled plot under the tray (seed 1); `ready=chains` laid closer on seeds 1 and 12; a ship's "Trade"
-   chip over the goal card; the build bar over the keys' line at 1024 × 700. Home's lead: a town's trader sails on while away.
+   chip over the goal card; the build bar over the keys' line at 1024 × 700; scene tests want 180 s, not 60. Home's lead: a town's trader sails on while away.
 
 ## Waiting on Derek
 
