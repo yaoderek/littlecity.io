@@ -28,10 +28,13 @@ const ONE_HOME = 2;
  * What a tap on a wish does, from the rules' answer. `town`: the people and the places in its homes (an empty
  * home means a boat is already on its way); `onBar`: the piece is on the build bar now.
  */
-export function tapped(a: WishAnswer | null, town: { people: number; homes: number }, onBar: (piece: string) => boolean): Tapped {
+export function tapped(a: WishAnswer | null, town: { people: number; homes: number; ahead?: number }, onBar: (piece: string) => boolean): Tapped {
   if (!a) return { note: null, entry: '' };
   if (a.kind === 'build') return { note: null, entry: a.entry ?? a.piece };
   if (a.kind === 'nearer') return onBar(a.piece) ? { note: { kind: 'nearer', piece: a.piece }, entry: '' } : { note: null, entry: a.piece };
-  const by: Asked['by'] = a.people <= 0 ? 'near' : town.homes > town.people ? 'boat' : a.people <= ONE_HOME ? 'home' : 'homes';
+  // (`ahead`: other shut pieces the rules staff before this one, in the order built, hives last. The next worker
+  // is theirs, so "one more home" would be a promise the next boat breaks: seen on seed 7 at five people, where
+  // the worker went to the wheat field.)
+  const by: Asked['by'] = a.people <= 0 ? 'near' : town.ahead ? 'homes' : town.homes > town.people ? 'boat' : a.people <= ONE_HOME ? 'home' : 'homes';
   return { note: { kind: 'hands', piece: a.piece.kind, by }, entry: '' };
 }

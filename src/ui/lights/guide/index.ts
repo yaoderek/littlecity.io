@@ -346,7 +346,10 @@ export function createGuide(o: {
   const answerOf = (e: Empire, w: Pick<Wish, 'home' | 'good'>): Tapped => {
     const ask = (e as Partial<Empire>).wishAnswer;
     if (typeof ask !== 'function') return { note: null, entry: '' };
-    return tapped(ask.call(e, w), { people: e.people, homes: e.homes }, (piece) => piece === 'house' || e.specials().some((sp) => sp.piece === piece));
+    const a = ask.call(e, w);
+    // The shut pieces that take a worker before the one asked about (a hive waits for every other piece).
+    const ahead = a?.kind === 'hands' ? e.producers().filter((p) => !p.staffed && p.kind !== 'route' && p.at !== a.piece.at && (a.piece.kind === 'hives' || p.kind !== 'hives')).length : 0;
+    return tapped(a, { people: e.people, homes: e.homes, ahead }, (piece) => piece === 'house' || e.specials().some((sp) => sp.piece === piece));
   };
   /**
    * (Home 06b3) A square is in plain sight: on the screen, and not under the tray, its tabs, the note or a
@@ -434,6 +437,30 @@ export function createGuide(o: {
     }
     return best;
   };
+  /**
+   * (Home 06b3) Clear of the fire: not on its square nor within `by` of it. The fire is no Block, so its square
+   * read as bare ground: seed 7's Plaza square was marked on the fire itself, where every tap is the fire's.
+   */
+  const offFire = (x: number, z: number, by = 1.6): boolean => {
+    const fire = o.source.fire;
+    return !fire || Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) >= by;
+  };
+  /** Bare ground a chain piece can take: clear of the fire, and level with `like` (a walk, not a cliff). */
+  const open = (x: number, z: number, like?: P2): boolean => bare(x, z) && offFire(x, z) && (!like || level(x, z) === level(like.x, like.z));
+  /** The squares within `reach` steps along the grid of any of `ps` (not the squares themselves), with the steps to the nearest. */
+  const within = (ps: readonly P2[], reach: number): (P2 & { d: number })[] => {
+    const out = new Map<number, P2 & { d: number }>();
+    for (const q of ps)
+      for (let ax = -reach; ax <= reach; ax++)
+        for (let az = -reach; az <= reach; az++) {
+          const d = Math.abs(ax) + Math.abs(az);
+          if (d === 0 || d > reach) continue;
+          const k = colKey(q.x + ax, q.z + az), was = out.get(k);
+          if (!was || d < was.d) out.set(k, { x: q.x + ax, z: q.z + az, d });
+        }
+    for (const q of ps) out.delete(colKey(q.x, q.z));
+    return [...out.values()];
+  };
   const around = (ps: readonly P2[]): P2[] => {
     const out = new Map<number, P2>();
     for (const q of ps) for (const [ax, az] of NEAR) out.set(colKey(q.x + ax, q.z + az), { x: q.x + ax, z: q.z + az });
@@ -451,7 +478,10 @@ export function createGuide(o: {
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) if ((ax || az) && has.has(colKey(q.x + ax, q.z + az))) n++;
         return n;
       };
-      return sq(pick(seenFirst(around(mine).filter((q) => bare(q.x, q.z) && level(q.x, q.z) === h && canFloor(q.x, q.z, 'garden'))), (q) => beside8(q) * 1000 - screenY(q.x, q.z)));
+      // (Home 06b3: a clear square kept between the field and the fire, where one can be; seed 7's field lay hard against it.)
+      const free = around(mine).filter((q) => bare(q.x, q.z) && offFire(q.x, q.z) && level(q.x, q.z) === h && canFloor(q.x, q.z, 'garden'));
+      const clear = free.filter((q) => offFire(q.x, q.z, 2.6));
+      return sq(pick(seenFirst(clear.length ? clear : free), (q) => beside8(q) * 1000 - screenY(q.x, q.z)));
     }
     if (!fire) return null;
     // A flat open place four squares by three (the field, the Windmill, the plaza and the bakery beside it), the
@@ -483,16 +513,27 @@ export function createGuide(o: {
   const findMill = (): (P2 & { y: number }) | null => {
     const mine = patch();
     const has = new Set(mine.map((q) => colKey(q.x, q.z)));
-    const room = (q: P2): number => NEAR.filter(([ax, az]) => !has.has(colKey(q.x + ax, q.z + az)) && bare(q.x + ax, q.z + az)).length;
-    return sq(pick(seenFirst(around(mine).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'windmill') && room(q) > 0)), (q) => Math.min(2, room(q)) * 1000 - screenY(q.x, q.z)));
+    // (Home 06b3: the room beside it is ground the plaza can take: level with it and clear of the fire.)
+    const room = (q: P2): number => NEAR.filter(([ax, az]) => !has.has(colKey(q.x + ax, q.z + az)) && open(q.x + ax, q.z + az, q) && canFloor(q.x + ax, q.z + az, 'plaza')).length;
+    const free = around(mine).filter((q) => open(q.x, q.z, mine[0]) && canBlock(q.x, q.z, 'windmill'));
+    return sq(pick(seenFirst(free.some((q) => room(q) > 0) ? free.filter((q) => room(q) > 0) : free), (q) => Math.min(2, room(q)) * 1000 - screenY(q.x, q.z)));
   };
   /** Where the Plaza square goes: against the Windmill, with open ground beside it for the bakery. */
   const findPlaza = (): (P2 & { y: number }) | null => {
-    const room = (q: P2): number => NEAR.filter(([ax, az]) => bare(q.x + ax, q.z + az) && canBlock(q.x + ax, q.z + az, 'house')).length;
-    return sq(pick(seenFirst(around(mills()).filter((q) => bare(q.x, q.z) && canFloor(q.x, q.z, 'plaza') && room(q) > 0)), (q) => screenY(q.x, q.z)));
+    // (Home 06b3: never the fire's square; level with the Windmill; and where none lies against the Windmill, the
+    // nearest within three steps of it: `plazas()` counts a square that near, and a note with no square is a dead end.)
+    const ms = mills();
+    const room = (q: P2): number => NEAR.filter(([ax, az]) => open(q.x + ax, q.z + az, q) && canBlock(q.x + ax, q.z + az, 'house')).length;
+    const free = within(ms, 3).filter((q) => open(q.x, q.z, ms[0]) && canFloor(q.x, q.z, 'plaza') && room(q) > 0);
+    const seen = seenFirst(free);
+    const byStep = new Map(free.map((q) => [colKey(q.x, q.z), q.d] as const));
+    return sq(pick(seen, (q) => -(byStep.get(colKey(q.x, q.z)) ?? 9) * 10000 + screenY(q.x, q.z)));
   };
   /** Where the bakery's House goes: against the plaza. */
-  const findShop = (): (P2 & { y: number }) | null => sq(pick(seenFirst(around(plazas()).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'house'))), (q) => screenY(q.x, q.z)));
+  const findShop = (): (P2 & { y: number }) | null => {
+    const ps = plazas();
+    return sq(pick(seenFirst(around(ps).filter((q) => open(q.x, q.z, ps[0]) && canBlock(q.x, q.z, 'house'))), (q) => screenY(q.x, q.z)));
+  };
   /**
    * (Home 06b3) Where the piece in hand would answer the tapped wish: the open square in plain sight nearest
    * that home's door where the rules say it would (`wouldAnswer`: on foot, never along the grid); for a shut
@@ -515,7 +556,7 @@ export function createGuide(o: {
     }
     const see = inSight();
     const cands: P2[] = [];
-    for (let x = cx - reach; x <= cx + reach; x++) for (let z = cz - reach; z <= cz + reach; z++) if ((x !== cx || z !== cz) && bare(x, z) && canBlock(x, z, piece) && see({ x, z })) cands.push({ x, z });
+    for (let x = cx - reach; x <= cx + reach; x++) for (let z = cz - reach; z <= cz + reach; z++) if ((x !== cx || z !== cz) && bare(x, z) && offFire(x, z) && canBlock(x, z, piece) && see({ x, z })) cands.push({ x, z });
     cands.sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz));
     // (The rules walk the town for each square asked: the nearest few dozen are enough.)
     for (const q of cands.slice(0, 60)) if (ok(q)) return sq(q);

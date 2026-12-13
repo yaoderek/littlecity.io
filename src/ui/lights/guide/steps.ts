@@ -515,7 +515,8 @@ export const STEPS: readonly Step[] = [
     again: true,
     when: (f) => waiting(f) && !!f.offer && f.offer.people === 0 && f.offer.goods > 0 && !!f.wish && !f.asked && f.homes <= f.people && f.sand === 0,
     text: () => chain.line('firstchain.wish'),
-    point: () => [{ over: '[data-ui="wish"]' }],
+    // (A wish for bread first: its answer is the bakery's, a thing she can do now. Then any.)
+    point: () => [{ over: '[data-ui="wish"][data-good="loaves"]' }, { over: '[data-ui="wish"]' }],
   },
   {
     // The Windmill's price is not saved yet: said and left standing, the gold count ringed (no rate is spoken of).

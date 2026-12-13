@@ -157,6 +157,9 @@ describe('a wish, then the Flag, then quiet', () => {
     // Shut for want of a worker (the first town at twelve: the bakery, one more person): one more home.
     expect(tapped(hands(1), town, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'home' });
     expect(tapped(hands(3), town, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'homes' });
+    // Other shut pieces come first (the field and the mill, built before it): never "one more home".
+    expect(tapped(hands(1), { ...town, ahead: 2 }, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'homes' });
+    expect(tapped(hands(1), { people: 12, homes: 14, ahead: 1 }, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'homes' });
     // A home already stands empty: the boat is on its way, nothing to build.
     expect(tapped(hands(1), { people: 12, homes: 14 }, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'boat' });
     // Workers enough, none within reach: a home beside it.
