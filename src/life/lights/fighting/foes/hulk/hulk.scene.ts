@@ -16,7 +16,7 @@ export const GUN_SCENE = { beam: 9, dark: -8 } as const;
 export default defineScene({
   id: 'gun',
   name: "The ship's gun",
-  sees: 'The first boat out on lit water with her gun fitted, a burnt longship adrift 9 columns off her beam. Take the helm: the ring on the hulk, wide, draws tight in two seconds; "Fire" (click, E or Enter): the ball lands inside it. Three hits sink her: 4 blocks.',
+  sees: 'The first boat out on lit water with her gun fitted, a burnt longship adrift 9 columns off her beam. Take the helm: the ring on the hulk, wide, draws tight in two seconds; "Fire" (click, E or Enter): the ball lands inside it. Three hits sink her; her timber floats, and sailed up to it is 4 Blocks.',
   from: 'voyage',
   make({ st, state, seed, look }) {
     fitted(st);
