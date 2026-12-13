@@ -37,7 +37,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
-import { EMPIRE_SIZE, generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
+import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
 
@@ -118,14 +118,18 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
   const fresh = (seed: number, keeps: boolean, shelf: Shelf | null): LightsBoot => {
-    const g = generateEmpireWorld(seed);
-    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps, shelf, fresh: true };
+    // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
+    const g = generateEmpireWorld(seed, { landing: LANDING });
+    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING }, say, keeps, shelf, fresh: true };
   };
   // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
   // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them.
-  if ((asked === 'new' && params.has('ready')) || asked === 'scenes') return (await import('./lights-ready')).readyBoot(params, now, say);
+  // (Home 04: `ready=opening` and `ready=landfall` are a new throwaway empire itself, on seed 7 unless told:
+  // the first plays the opening, the second opens on its hand-over. src/life/lights/opening/film.ts)
+  const opens = asked === 'new' && (params.get('ready') === 'opening' || params.get('ready') === 'landfall');
+  if (!opens && ((asked === 'new' && params.has('ready')) || asked === 'scenes')) return (await import('./lights-ready')).readyBoot(params, now, say);
   if (asked === 'new') {
-    const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
+    const seed = params.has('seed') ? Number(params.get('seed')) | 0 : opens ? 7 : hash(now | 0, 'empire') | 0;
     const boot = fresh(seed, false, null);
     // Voyage (Stage 2, marked): a throwaway opened at a later chapter for looking at it (`&chapter=3`):
     // the night passed, blocks and gold enough for the boat and a beacon.
@@ -163,7 +167,8 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
     return fresh(newSeed, true, shelf);
   }
-  const g = generateEmpireWorld(read.world.seed);
+  // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was.)
+  const g = generateEmpireWorld(read.world.seed, { landing: read.state.landing === 2 ? 2 : 1 });
   return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf, fresh: false };
 }
 
@@ -492,6 +497,8 @@ export function startLightsJobs(o: {
   empire(): JobsEmpire | null;
   track?(event: string, props: Record<string, string | number>): void;
 }): EmpireJobs {
+  // (Home 04: the opening, for a new empire only. Its own chunk: nothing else loads it.)
+  if (o.boot.fresh) void import('@/life/lights/opening/film').then((m) => m.playOpening({ view: o.view, parent: o.parent, hud: o.hud }));
   return createEmpireJobs({
     view: o.view,
     parent: o.parent,
