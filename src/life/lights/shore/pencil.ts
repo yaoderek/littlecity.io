@@ -7,7 +7,7 @@
 // minutes of play, or once that building is discovered. Built inside it within the five minutes, its prize is
 // half as much again: the rules' (asked of the Rules owner: `Empire.pencil`, docs/lights/requests/shore.md).
 
-import { keyX, keyZ, MAP_DEFAULT, setMapSize, SIZE_X } from '@/core/grid';
+import { keyX, keyY, keyZ, MAP_DEFAULT, setMapSize, SIZE_X } from '@/core/grid';
 import { EMPIRE_ENTRIES, ENTRIES, guideScenario } from '@/guide/entries';
 import type { LifeStage } from '@/life/api';
 import { buildScenario } from '@/scenario';
@@ -111,4 +111,46 @@ export function setPencilSource(stage: LifeStage, at: (() => (Pencil & { strengt
 /** The outline on the ground now (with how strongly it is drawn), or null. */
 export function pencilOn(stage: LifeStage): (Pencil & { strength: number }) | null {
   return shown.get(stage)?.() ?? null;
+}
+
+/** One piece of an entry's recipe: where (from the recipe's own corner), what, and whether it lies flat (a floor). */
+export interface RecipePiece {
+  x: number;
+  y: number;
+  z: number;
+  kind: string;
+  flat: boolean;
+}
+
+const recipesDrawn = new Map<string, readonly RecipePiece[]>();
+
+/**
+ * An almanac entry's recipe as its pieces in the order they are set down (Home 05: the Empire's almanac
+ * draws them), from the recipe's own corner and lowest level. Empty when the almanac has no such entry.
+ */
+export function recipePieces(entry: string): readonly RecipePiece[] {
+  const had = recipesDrawn.get(entry);
+  if (had) return had;
+  const e = [...ENTRIES, ...EMPIRE_ENTRIES].find((x) => x.id === entry);
+  let out: RecipePiece[] = [];
+  if (e) {
+    const was = SIZE_X;
+    try {
+      setMapSize(MAP_DEFAULT);
+      const world = buildScenario(guideScenario(e)).world;
+      const raw: (RecipePiece & { seq: number })[] = [];
+      let n = 0;
+      for (const [c, f] of world.floors) raw.push({ x: keyX(c), y: keyY(c), z: keyZ(c), kind: String((f as { kind?: unknown }).kind ?? 'floor'), flat: true, seq: Number((f as { seq?: unknown }).seq ?? n++) });
+      for (const [c, b] of world.blocks) raw.push({ x: keyX(c), y: keyY(c), z: keyZ(c), kind: String(b.kind), flat: false, seq: Number(b.seq) });
+      raw.sort((a, b) => a.seq - b.seq);
+      const x0 = Math.min(...raw.map((r) => r.x)), y0 = Math.min(...raw.map((r) => r.y)), z0 = Math.min(...raw.map((r) => r.z));
+      out = raw.map((r) => ({ x: r.x - x0, y: r.y - y0, z: r.z - z0, kind: r.kind, flat: r.flat }));
+    } catch {
+      out = [];
+    } finally {
+      setMapSize(was);
+    }
+  }
+  recipesDrawn.set(entry, out);
+  return out;
 }

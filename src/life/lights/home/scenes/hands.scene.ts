@@ -21,7 +21,7 @@ const orchardAt = (x: number, z: number): Piece[] =>
 const ORCHARD_AT: readonly [number, number][] = [[66, 99], [67, 99], [68, 99], [66, 100], [64, 99], [69, 100], [65, 101], [70, 99], [62, 99], [73, 99], [64, 92], [66, 91]];
 
 /** The first place on open grass, all on one level, nothing beside (an orchard is only trees on a grid). */
-function orchardPlace(st: Stage): Piece[] {
+export function orchardPlace(st: Stage): Piece[] {
   const g = st.g.terrain;
   const near = new Set<string>();
   for (const c of st.b.world.blocks.keys()) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) near.add(`${keyX(c) + dx},${keyZ(c) + dz}`);

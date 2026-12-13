@@ -13,9 +13,8 @@
 
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
-import { pictureUrl } from '../guide';
 import type { Empire } from './api';
-import { chapterFourParts, entryOf, goalWords, goldRows, kindName, rateText, wantLine } from './words';
+import { goldRows, kindName, rateText } from './words';
 import './lights.css';
 
 export interface Card {
@@ -82,78 +81,4 @@ export function createGoldCard(empire: () => Empire): Card {
   });
 }
 
-/**
- * The chapter's goal, three things to discover, the lowest want (design 4, 7.4, 7.5): one small card, the
- * welcome card's size (art-1 fix 9). The goal and its bar; the three as a row of small pictures, the name
- * and how-to line of the one hovered or tapped under them; the want in one line. It opens only when asked.
- */
-export function createAsks(empire: () => Empire, playable: (chapter: number) => boolean = () => true, first: () => string | null = () => null): Card {
-  /** The picture whose how-to line shows (hovered or tapped), kept across redraws. */
-  let picked: string | null = null;
-  let api: Card | null = null;
-  const made = card('town-asks', t('The town asks'), (body) => {
-    const e = empire();
-    const goal = el('div', { class: 'lc-asks-goal', attrs: { 'data-ui': 'asks-goal' } }, [el('p', { text: goalWords(e) })]);
-    if (e.chapter === 4) {
-      // Stage 3: chapter 4's two parts, each ticked as it is met (in place of the bar).
-      goal.replaceChildren(
-        el(
-          'ul',
-          { class: 'lc-goal-parts', attrs: { 'data-ui': 'goal-parts' } },
-          chapterFourParts(e.goal.done).map((p) => el('li', { class: p.done ? 'lc-part-done' : '', attrs: { 'data-done': String(p.done) } }, [el('span', { class: 'lc-tick', attrs: { 'aria-hidden': 'true' } }), el('span', { text: p.line })])),
-        ),
-      );
-    } else if (e.goal.of > 1) {
-      const share = Math.max(0, Math.min(1, e.goal.done / e.goal.of));
-      goal.append(
-        el('div', { class: 'lc-goal-progress' }, [
-          el('span', { class: 'lc-goal-bar' }, [el('i', { attrs: { style: `width:${Math.round(share * 100)}%` } })]),
-          el('span', { text: t('{done} of {of}', { done: e.goal.done, of: e.goal.of }) }),
-        ]),
-      );
-    }
-    // (Mend 13: a chapter that cannot be played yet in this build shows no goal.)
-    if (playable(e.chapter)) body.append(goal);
-    // The guide (./guide, marked): the single next thing to do toward it, in plain words.
-    const firstLine = playable(e.chapter) ? first() : null;
-    if (firstLine) body.append(el('p', { class: 'lc-asks-first', attrs: { 'data-ui': 'asks-first' } }, [el('b', { text: t('First:') }), el('span', { text: firstLine })]));
-    const ideas = e
-      .suggestions()
-      .map((s) => entryOf(s.entry))
-      .filter((x) => x !== null)
-      .slice(0, 3);
-    if (ideas.length > 0) {
-      if (!ideas.some((i) => i.id === picked)) picked = null;
-      const pick = (id: string | null): void => {
-        picked = id;
-        api?.refresh();
-      };
-      const row = el('div', { class: 'lc-asks-ideas', attrs: { 'data-ui': 'asks-ideas', role: 'list' } });
-      for (const i of ideas)
-        row.append(
-          el(
-            'button',
-            {
-              class: `lc-asks-idea${i.id === picked ? ' lc-asks-picked' : ''}`,
-              attrs: { type: 'button', role: 'listitem', 'data-entry': i.id, title: i.name, 'aria-label': i.name, 'aria-pressed': String(i.id === picked) },
-              on: {
-                pointerenter: (ev) => {
-                  if ((ev as PointerEvent).pointerType === 'mouse') pick(i.id);
-                },
-                click: () => pick(picked === i.id && !matchMedia('(hover: hover)').matches ? null : i.id),
-              },
-            },
-            [el('img', { attrs: { src: pictureUrl(i.id), alt: '', width: '44', height: '33', loading: 'lazy', decoding: 'async', draggable: 'false' } })],
-          ),
-        );
-      const chosen = ideas.find((i) => i.id === picked);
-      const how = chosen
-        ? el('p', { class: 'lc-asks-how', attrs: { 'data-ui': 'asks-how' } }, [el('b', { text: chosen.name }), el('span', { text: chosen.how })])
-        : el('p', { class: 'lc-asks-how lc-asks-head', attrs: { 'data-ui': 'asks-how' }, text: t('To discover') });
-      body.append(el('div', {}, [row, how]));
-    }
-    if (e.lowestWant) body.append(el('p', { class: 'lc-asks-want', attrs: { 'data-ui': 'asks-want' }, text: wantLine(e.lowestWant) }));
-  });
-  api = made;
-  return made;
-}
+// (Home 05: The town asks is gone. Its three suggestions are the left page of the Empire's almanac, ./almanac.ts.)

@@ -55,6 +55,8 @@ interface State {
   strength: number;
   at: { x: number; y: number; z: number } | null;
   night: boolean;
+  /** How dark the hour is, 0 (day) to 1 (deep night). */
+  dark: number;
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -65,11 +67,16 @@ export function firePoolOn(stage: LifeStage): { x: number; y: number; z: number;
   return st && st.at && st.strength > 0.01 ? { ...st.at, reach: st.reach, strength: st.strength } : null;
 }
 
+/** How dark the hour is in this Empire's town, 0 (day, or no Empire) to 1: what is on the page dims by it. */
+export function darkOn(stage: LifeStage): number {
+  return states.get(stage)?.dark ?? 0;
+}
+
 export default defineSystem<State>({
   id: 'lights.shore.firepool',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, reach: POOL_R, strength: 0, at: null, night: false };
+    const st: State = { stage: ctx.stage, reach: POOL_R, strength: 0, at: null, night: false, dark: 0 };
     states.set(ctx.stage, st);
     return st;
   },
@@ -79,6 +86,7 @@ export default defineSystem<State>({
       st.night = !!e;
       useEmpireNight(st.night);
     }
+    st.dark = e ? Math.max(0, Math.min(1, (1 - signals.time.light - 0.2) / 0.6)) : 0;
     const fire = e ? landingOf(ctx.stage)?.fire : null;
     const top = e ? firePoint(ctx.stage) : null;
     st.at = fire && top ? { x: fire.x, y: top.y - 1, z: fire.z } : null;
