@@ -149,6 +149,8 @@ export interface Step {
   goal?: true;
   /** A chapter's card (Platform 07): said before anything else the moment it can be seen, never held back. */
   mark?: true;
+  /** (Home 06b3) Asked each time it is wanted: acting on it does not teach it for good (a home each time the town is full). */
+  again?: true;
   when(f: Facts): boolean;
   /** The player has done it already, by any route: taught without being shown. */
   done?(f: Facts): boolean;
@@ -181,6 +183,18 @@ const chained = (f: Facts): boolean => !!f.knows.chain || f.chapter > 2;
 const fieldLaid = (f: Facts): boolean => !!f.chain && (f.chain.field || f.chain.gardens >= 4);
 const millUp = (f: Facts): boolean => !!f.chain?.mill && f.chain.mill.built > 0;
 const millAfforded = (f: Facts): boolean => !!f.chain?.mill && (f.chain.mill.held > 0 || f.gold >= f.chain.mill.price);
+/**
+ * (Home 06b3, line 3) From the first sale to the Flag's offer the town waits on gold, on boats and on crops, and
+ * the guide said nothing for minutes (the Windmill's 90 gold is six of them). In those waits the town's own
+ * next things are asked, each already in the game and each wanted by the Flag: a ripe thing to gather, a home
+ * when none stands empty.
+ */
+const waiting = (f: Facts): boolean =>
+  f.chapter === 2 && f.goldShown && !!f.stall && f.stall.earning > 0 && f.flagOffered === false && !f.flag?.raised && (f.knows.buying || f.taught.has('stall-earns'));
+/** The Flag's offer still waits for people (the rules' count; a fake without it: twelve). */
+const peopleShort = (f: Facts): boolean => (f.offer ? f.offer.people > 0 : f.people < 12);
+/** Blocks kept back for the chain's own pieces (the plaza square and the bakery's House) until the bakery stands. */
+const kept = (f: Facts): number => (f.chain && !f.chain.bakery && !f.knows.chain ? 2 : 0);
 /** (Home 06b) Seconds the guide keeps quiet after the Flag's one note, before chapter 3's own notes begin. */
 export const AFTER_FLAG = 45;
 /** (Home 06b) Seconds after the Flag's moment in which nothing is said at all. */
@@ -193,10 +207,11 @@ export const FLAG_HUSH = 6;
 export function cardLine(f: Facts): string | null {
   if (f.chapter !== 2 || !f.goldShown || !f.stall || f.flag?.raised) return null;
   if (!f.knows.buying) return f.stall.earning > 0 ? chain.line('firstchain.card-block') : null;
-  if (chaining(f)) {
+  // (Home 06b3: with the bakery up the card never asks for hands; it says what the rules' offer waits for.)
+  if (chaining(f) && !(fieldLaid(f) && millUp(f) && f.chain!.bakery)) {
     if (!fieldLaid(f)) return chain.line('firstchain.card-field');
     if (!millUp(f)) return chain.line('firstchain.card-mill');
-    return chain.line(f.chain!.bakery ? 'firstchain.card-hands' : 'firstchain.card-bakery');
+    return chain.line('firstchain.card-bakery');
   }
   if (f.knows.chain && f.wish && !f.seen.has('wish') && !f.taught.has('wish')) return chain.line('firstchain.card-wish');
   if (f.flag && !f.flag.raised && f.flagOffered !== false) return chain.line('firstchain.card-flag');
@@ -449,17 +464,6 @@ export const STEPS: readonly Step[] = [
     point: (f) => (f.inHand === 'windmill' ? [{ world: 'mill' }] : [item('windmill'), BUILD]),
   },
   {
-    // The Windmill's price is not saved yet: said and left standing, the gold count ringed (no rate is spoken of).
-    id: 'chain-save',
-    chapter: 2,
-    kind: 'standing',
-    goal: true,
-    when: (f) => chaining(f) && fieldLaid(f) && !millUp(f) && !!f.chain?.mill && !millAfforded(f),
-    done: (f) => millUp(f) || chained(f),
-    text: (f) => chain.line('firstchain.mill-save', { gold: goldText(f.chain?.mill?.price ?? 0) }),
-    look: { ui: '[data-ui="gold-open"]' },
-  },
-  {
     // The bakery is a shop the miller can walk to: a house opening straight onto a plaza. The plaza square first.
     id: 'chain-plaza',
     chapter: 2,
@@ -480,16 +484,49 @@ export const STEPS: readonly Step[] = [
     text: (f) => chain.line(f.inHand === 'house' ? 'firstchain.bakery-put' : 'firstchain.bakery'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'shop' }] : [item('house'), BUILD]),
   },
+  // (Home 06b3: "Every third person works. More homes, more hands." stood here once all three were up. The guide
+  // does not ask for hands before the Flag: a home's wish does, when she taps it (`wish-answer`, `wish-goods`).)
+  // ── Home 06b3, line 3: the waits ──
   {
-    // All three stand, and no loaf is carried yet: the chain wants a worker each (the rules' one in three).
-    id: 'chain-hands',
+    id: 'town-ripe',
+    chapter: 2,
+    kind: 'do',
+    again: true,
+    when: (f) => waiting(f) && f.ripe,
+    text: () => t('Something is ripe. Tap its bubble to gather it.'),
+    point: () => [{ world: 'ripe' }],
+  },
+  {
+    // The Flag wants twelve people, and a boat comes only for an empty home: asked each time the town is full.
+    id: 'town-homes',
+    chapter: 2,
+    kind: 'do',
+    again: true,
+    when: (f) => waiting(f) && peopleShort(f) && f.homes <= f.people && f.blocks > kept(f) && f.sand === 0 && (f.promised === null || f.promised === 'kept'),
+    text: () => t('No empty homes, so no boat comes. Add House blocks.'),
+    point: setDown('house'),
+  },
+  {
+    // People enough, and the offer waits for a second good at a home: the homes say which over their doors, and
+    // the tap says the plain thing to do (a bakery nobody works: one more home).
+    id: 'wish-goods',
+    chapter: 2,
+    kind: 'do',
+    again: true,
+    when: (f) => waiting(f) && !!f.offer && f.offer.people === 0 && f.offer.goods > 0 && !!f.wish && !f.asked && f.homes <= f.people && f.sand === 0,
+    text: () => chain.line('firstchain.wish'),
+    point: () => [{ over: '[data-ui="wish"]' }],
+  },
+  {
+    // The Windmill's price is not saved yet: said and left standing, the gold count ringed (no rate is spoken of).
+    id: 'chain-save',
     chapter: 2,
     kind: 'standing',
     goal: true,
-    when: (f) => chaining(f) && fieldLaid(f) && millUp(f) && f.chain!.bakery,
-    done: chained,
-    text: () => chain.line('firstchain.hands'),
-    point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }, { world: 'beside' }] : [item('house'), BUILD]),
+    when: (f) => chaining(f) && fieldLaid(f) && !millUp(f) && !!f.chain?.mill && !millAfforded(f),
+    done: (f) => millUp(f) || chained(f),
+    text: (f) => chain.line('firstchain.mill-save', { gold: goldText(f.chain?.mill?.price ?? 0) }),
+    look: { ui: '[data-ui="gold-open"]' },
   },
   {
     // The first loaves are carried: one note, the arrow where the loads set out. Only in a town taught the chain
@@ -509,7 +546,8 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter === 2 && !!f.knows.chain && !!f.wish,
+    // (Home 06b3: from the bakery up, not from the first loaf: a bakery nobody works is what the wish is for.)
+    when: (f) => f.chapter === 2 && (!!f.knows.chain || !!f.chain?.bakery) && !!f.wish,
     done: (f) => f.seen.has('wish') || f.chapter > 2,
     text: () => chain.line('firstchain.wish'),
     point: () => [{ over: '[data-ui="wish"]' }],
@@ -595,7 +633,8 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => morning(f) && f.shut && f.blocks > 0,
+    // (Home 06b3: not between the first Block bought and the Flag, where it asked for hands: the wish says it.)
+    when: (f) => morning(f) && f.shut && f.blocks > 0 && !(f.chapter === 2 && f.knows.buying),
     text: () => t('A building with nobody to work it is shut. Build a home beside it.'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
   },
@@ -860,7 +899,7 @@ export function advance(
     if (p.taught.has(current.id)) p.showing = null;
     else if (!current.when(f)) {
       // No longer wanted: acted on if it was read long enough, else it comes back when wanted again.
-      if (p.shownFor >= ACTED) teach(current.id);
+      if (p.shownFor >= ACTED && !current.again) teach(current.id);
       p.showing = null;
     } else if (current.kind === 'read' && p.shownFor >= READ && steps.some((s) => s !== current && wanted(s))) {
       teach(current.id);

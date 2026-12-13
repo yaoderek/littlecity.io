@@ -75,6 +75,25 @@ Both plays stop at the same place, 75 seconds after the first sale, and would st
   no mill stands; the Garden in hand shows its red can't-build box over the patch just laid (the pointer
   rests on the last square tapped); the patch is hard against the fire, between it and the cliff's edge.
 
+### Line 4. The bar and the tap read the rules
+
+- `guide/offer.ts` asks `Empire.flagOffer()` and nothing else (its own count of goods and its twelve are gone);
+  beside it "past chapter 2, or knows the Flag" still puts the Flag on an old save's bar. The goal card's
+  "{n} more people, then the Flag" and "More goods to the homes, then the Flag" read the same offer.
+- A tapped wish asks `Empire.wishAnswer()`. `build`: the almanac opens at the entry, as before. `nearer` with
+  the piece on her bar: a note names the piece ("Market stall: too far from this door. Set one nearer."), the
+  piece is ringed, and in hand a square is marked where `Empire.wouldAnswer(wish, piece, at)` says it answers.
+  `hands`: "Bakery: nobody to work it. One more home brings a worker." (or "More homes bring more hands.",
+  "A boat is coming for your empty home.", "nobody lives near enough. Set a home beside it."), then the House
+  and a square. Nine languages.
+- Pictures (`ready=wish`, seed 7, 15 people): `wish-answer.png` the note and the Stall ringed on the bar;
+  `wish-answer-square.png` the Stall in hand, the square marked by the asking home's door with the arrow and the
+  Stall's picture over it, clear of the tray and the cards.
+- Wrong in them: nothing shows which of the three asking homes was tapped (the note says "this door" and the
+  bubble looks like the others); the marked square is hard against the wheat field's corner, a tight place for
+  a Stall; the Stall costs 75 gold and the note does not say so (the bar does); the `hands` answers were not
+  seen in the built game here, only in tests (this scene's wishes are all `nearer`).
+
 ## Director's notes (2026-12-13, before the start)
 
 06e is merged. What it changes for you:
