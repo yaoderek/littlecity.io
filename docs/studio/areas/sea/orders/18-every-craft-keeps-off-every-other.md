@@ -91,3 +91,13 @@ and this note.
   and should size prizes from `duel.prizes()`'s long/beam instead of falling back to FOE_HULL.
 - The skiff's own voyage in `ships/start.ts` passes no hulls.
 - The Battle flagship's steering (fight.ts) does not use the keeper.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at d1e66132. Typecheck, eslint and the Free build line clean; the duel's, the fleet sizing's, the
+voyage's, the keeper's and the towns' tests pass on the trunk (13 files, 97 tests). Nothing of it is seen yet.
+- The edits to `foes.ts` and the two foes' tests stand: a prize must carry its hull's size.
+- The wedge at full ahead between ships angled in toward her bow stands for now: piers lay them parallel.
+  If Derek meets it, it is a fix card.
+- The two asks in `src/life/lights/sea/start.ts` (the trader's heading from `townsLife().boat.heading`, a
+  prize's size from `duel.prizes()`) are the director's, on the trunk, once Sea 16 is out of that file.
+- The skiff's own voyage with no hulls, and the Battle flagship: fix cards on the board.

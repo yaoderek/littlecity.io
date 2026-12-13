@@ -138,3 +138,10 @@ after the last code commit: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
 - Line 4: add a shown rate to the Empire (say `Empire.earning`: `rate` plus the 'auto' gold of the last
   two minutes of play over 120 s, kept in the rules), and have `count.ts` read it; everything else keeps
   reading `rate`. Rules part is small and mine to do in a follow-up once `count.ts` can be touched.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 07b3e72a; seen on the trunk's preview in `ready=goods`: the apple tapped, the count at 3,166 from
+3,124 while its coin was still rising. Typecheck, eslint and the Free build line clean.
+- The first Ask is done on the trunk (`src/ui/lights/index.ts`: the count does not pulse for `'auto'`).
+- Line 4 is a fix card on the board: a shown rate on the Empire (the steady rate plus the last two minutes'
+  `'auto'` gold) that `count.ts` reads; everything else keeps the steady rate.
