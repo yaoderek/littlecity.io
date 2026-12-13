@@ -4,11 +4,11 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('longship', {
   en: { 'longship.name': 'Longship' },
   zh: { 'longship.name': '长船' },
-  es: { 'longship.name': 'Drakkar' },
+  es: { 'longship.name': 'Barco vikingo' },
   fr: { 'longship.name': 'Drakkar' },
-  pt: { 'longship.name': 'Drácar' },
-  ja: { 'longship.name': 'ロングシップ' },
+  pt: { 'longship.name': 'Barco viking' },
+  ja: { 'longship.name': '海賊船' },
   ko: { 'longship.name': '롱십' },
-  de: { 'longship.name': 'Langschiff' },
+  de: { 'longship.name': 'Drachenboot' },
   tr: { 'longship.name': 'Uzun gemi' },
 });

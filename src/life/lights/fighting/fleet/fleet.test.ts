@@ -6,7 +6,12 @@ import { contentOf, defineRules, loadContentRules } from '@/empire/lights/shared
 import duel from '../duel/duel.rules';
 import { GUN, own } from '@/life/lights/sea/acts/gun.rules';
 import { FLEET, FLEET_GUN, landed, type Landed } from './fleet.rules';
+import { addLines } from '@/i18n';
+import lines from './fleet.lines';
+import fleet from './fleet.rules';
 import { fleetSea, HOME } from './fleet.sea';
+
+addLines(lines.byLang);
 
 beforeAll(async () => {
   await loadContentRules();
@@ -232,5 +237,44 @@ describe('fleet command: landing (06a)', () => {
       expect(Math.hypot(s.x - 121.5, s.z - 100.5)).toBeGreaterThan(FLEET.standOff - 1.5);
       expect(shore(Math.floor(s.x))).toBe(false);
     }
+  });
+});
+
+describe('fleet command: saved, broken bags, lines (06a)', () => {
+  test('the bag survives a save mid-order: picked, where each ship is, her order; she sails on to it', () => {
+    const islet = (x: number, z: number): boolean => x >= 55 && x < 62 && z >= 88 && z < 114;
+    const w = fleetSea({ land: islet });
+    w.f.pick(1);
+    w.f.add(2);
+    w.f.sailTo(75.5, 100.5);
+    w.run(6);
+    const mid = w.f.ships().filter((s) => s.out);
+    expect(mid.length).toBe(2);
+    const saved = w.e.snapshot() as { content: Record<string, unknown> };
+    const again = fleetSea({ land: islet, saved: { content: JSON.parse(JSON.stringify(saved.content)) } });
+    expect(again.f.picked).toEqual([1, 2]);
+    for (const s of mid) {
+      const b = again.f.ships().find((x) => x.key === s.key)!;
+      expect([b.x, b.z, b.heading, b.order]).toEqual([s.x, s.z, s.heading, s.order]);
+    }
+    again.run(60);
+    for (const k of [1, 2]) expect(again.f.order(k)).toBeNull();
+  });
+
+  test('a broken or missing bag never throws, and reads as nothing', () => {
+    const empty = { home: null, picked: [], out: {}, ashore: {}, shots: 0 };
+    expect(fleet.read(undefined)).toEqual(empty);
+    for (const bad of [null, 7, 'fleet', [], { home: 'x', picked: 5, out: [], ashore: 3, shots: -2 }, { picked: [1, 'nope', 'cog-x'], out: { 'cog-1': { x: 'a' }, zz: { x: 1, z: 1 } }, ashore: { a: {} } }])
+      expect(fleet.read(bad)).toEqual(empty);
+    const r = fleet.read({ picked: ['cog-1', 'cog-1', 'first'], out: { 'cog-1': { x: 3, z: 4, order: { kind: 'fire' } } }, ashore: { 2: { x: 1, z: 2 } } });
+    expect(r.picked).toEqual(['cog-1', 'first']);
+    expect(r.out['cog-1']).toEqual({ x: 3, z: 4, heading: 0, order: null });
+    expect(r.ashore['2']).toEqual({ x: 1, z: 2, at: 0 });
+    for (const bag of [null, 'x', { out: { 'cog-9': { x: 5, z: 5, order: { kind: 'land', x: 1, z: 1, wx: 'no' } } }, picked: ['cog-9'] }])
+      expect(() => fleetSea({ saved: { content: { fleet: bag, gun: { fitted: true } } } }).run(2)).not.toThrow();
+  });
+
+  test('her lines', () => {
+    expect([lines.line('fleet.all'), lines.line('fleet.sail'), lines.line('fleet.fire'), lines.line('fleet.land'), lines.line('fleet.ships', { n: 3 }), lines.line('fleet.ships', { n: 1 })]).toEqual(['All ships', 'Sail here', 'Fire at her', 'Land here', '3 ships', '1 ship']);
   });
 });
