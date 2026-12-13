@@ -68,9 +68,15 @@ export function installFighting(ctx: Ctx): void {
     const dt = held.lastPlayed === null ? 0 : Math.max(0, s.played - held.lastPlayed);
     held.lastPlayed = s.played;
     if (held.why.size > 0 && !r.under && r.nextAt !== null) r.nextAt += dt;
-    // A save made mid-raid: nothing of it is on the screen, so it closes at once with nothing lost.
+    // A save made mid-raid: nothing of it is on the screen, so it is called off with nothing lost. It was not seen off
+    // (leaving at the bell must not count as answering it): the same raid comes again once she has been back a while.
     if (r.under && !held.begun.has(r.under.id)) {
-      closeRaid({ repelled: true, burnt: 0, stolen: false });
+      const off = r.under;
+      r.under = null;
+      r.count = Math.max(0, r.count - 1);
+      r.nextAt = s.played + RAID.afterCalledOff;
+      emit('raidEnded', { id: off.id, repelled: true, burnt: 0, gold: 0 });
+      emit('changed', null);
       return true;
     }
     if (r.under) {

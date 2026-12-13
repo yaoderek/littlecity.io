@@ -87,7 +87,7 @@ describe('when: held, and never in the night', () => {
 });
 
 describe('saved', () => {
-  test('a save made mid-raid opens and closes with nothing lost: gold, blocks, people as they were', () => {
+  test('a save made mid-raid opens with the raid called off and nothing lost: gold, blocks, people as they were; it comes again in two minutes, not counted as seen off', () => {
     const { e, t } = afterFirstDeal(1000);
     untilRaid(e, t);
     const id = e.raiding!;
@@ -101,7 +101,9 @@ describe('saved', () => {
     expect(back.raiding).toBeNull();
     expect(ended).toEqual([{ id, repelled: true, burnt: 0, gold: 0 }]);
     expect({ gold: back.gold, blocks: back.blocks, people: back.people }).toEqual(before);
-    expect(back.raidDue).toBeGreaterThan(RAID.every - 5);
+    expect(back.raidDue).toBeGreaterThan(RAID.afterCalledOff - 5);
+    expect(back.raidDue).toBeLessThanOrEqual(RAID.afterCalledOff);
+    expect((back.snapshot() as { raid: { count: number; answered: boolean } }).raid).toMatchObject({ count: 0, answered: false });
   });
 
   test("a broken or missing bag of Fighting's never throws", () => {

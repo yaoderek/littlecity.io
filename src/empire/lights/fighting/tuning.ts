@@ -46,6 +46,8 @@ export const RAID = {
   firstBurnBlocks: 2,
   /** When the last hold lifts (away, at a helm, in a fight), the next raid is at least this far off. */
   afterHold: 30,
+  /** A raid under way when she left is called off; it comes again this long after she is back, at the soonest. */
+  afterCalledOff: 120,
 } as const;
 
 /** Mend (design 11.2): one block per three damaged squares, or gold at 80% of those blocks' price. */

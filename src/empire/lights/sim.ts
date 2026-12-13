@@ -593,10 +593,13 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       if (on && play >= on.endsAt) {
         const loss = e.raidOver(on.id, { repelled: true, burnt: 1, stolen: true });
         raidOn = null;
-        ruined = true;
-        seeRuined();
-        mendOwed = true;
-        say(`the raid is over: ${loss?.stolen ?? 0} gold stolen, a house burnt`);
+        // No loss: the raid was called off when a sitting ended in the middle of it (it comes again).
+        if (loss) {
+          ruined = true;
+          seeRuined();
+          mendOwed = true;
+          say(`the raid is over: ${loss.stolen} gold stolen, a house burnt`);
+        } else say('the raid was called off');
       }
       if (mendEndsAt !== null && play >= mendEndsAt) {
         mendEndsAt = null;
