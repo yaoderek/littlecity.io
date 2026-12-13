@@ -89,9 +89,14 @@ describe('the longship', () => {
     const still = w.l.bands.one!.ships[0]!;
     expect([still.x, still.z]).toEqual([100.5, 100.5]);
     w.f.lay(1, 100.5, 118.5, 90);
-    w.run(15);
-    const s = w.l.bands.one!.ships[0]!;
-    expect(Math.hypot(s.x - 100.5, s.z - 118.5)).toBeLessThan(10);
+    // Its nearest in those 15 s (after a shot it wears off to 13 columns, so where it lies at the end is no measure).
+    let nearest = Infinity;
+    for (let i = 0; i < 15; i++) {
+      w.run(1);
+      const s = w.l.bands.one!.ships[0]!;
+      nearest = Math.min(nearest, Math.hypot(s.x - 100.5, s.z - 118.5));
+    }
+    expect(nearest).toBeLessThan(10);
     expect(contentOf(w.e, duel)!.falls.length + contentOf(w.e, duel)!.balls.length).toBeGreaterThan(0);
   });
 });

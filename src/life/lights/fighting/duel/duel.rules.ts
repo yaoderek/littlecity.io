@@ -40,7 +40,8 @@ import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, tak
 import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
-import { directionOf, HULL, headingOf, turnFrom } from '@/empire/voyage/sailing';
+import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
+import { directionOf, HULL, headingOf, hullOf as craftHull, turnFrom } from '@/empire/voyage/sailing';
 
 export const DUEL = {
   /** The foe's ring round her ship (radius, columns): when its side first bears, and once laid. */
@@ -239,8 +240,14 @@ export function hullGap(a: HullBox, b: HullBox): number {
     for (const [x, z] of p) for (let i = 0; i < 4; i++) g = Math.min(g, segGap(x, z, q[i]![0], q[i]![1], q[(i + 1) % 4]![0], q[(i + 1) % 4]![1]));
   return g;
 }
-/** Her hull as drawn (the first boat's; a cog and a galleon are taken as hers until they say their own). */
-export const boxOfShip = (o: { x: number; z: number; heading: number }): HullBox => ({ x: o.x, z: o.z, heading: o.heading, long: HULL[0], beam: HULL[1] });
+/** Her craft's length and beam as drawn (Sea's `hullOf`); a craft not told, or of a kind Sea does not know, is the first boat. */
+export const hullBoxOf = (craft?: { kind: string } | null): readonly [long: number, beam: number] =>
+  craft && Object.hasOwn(CRAFT, craft.kind) ? craftHull(craft.kind as CraftKind) : HULL;
+/** Her hull as drawn: the craft she is in (a cog's, a galleon's), else the first boat's. */
+export const boxOfShip = (o: { x: number; z: number; heading: number; craft?: { kind: string } | null }): HullBox => {
+  const [long, beam] = hullBoxOf(o.craft);
+  return { x: o.x, z: o.z, heading: o.heading, long, beam };
+};
 /** A foe's hull as its claim says it (its `long` and `beam`; else as long as its ring's hull and a third as wide). */
 export const boxOfFoe = (f: Pick<Foe, 'x' | 'z' | 'heading' | 'r' | 'long' | 'beam'>, x = f.x, z = f.z, heading = f.heading ?? 0): HullBox => {
   const long = f.long ?? f.r * 2;
@@ -357,7 +364,7 @@ export default defineRules<DuelBag, Duel>({
       const [fx, fz] = directionOf(her.heading);
       const sx = -fz, sz = fx;
       const sign = (f.x - her.x) * sx + (f.z - her.z) * sz >= 0 ? 1 : -1;
-      const sep = (HULL[1] + boxOfFoe(f).beam) / 2 + DUEL.alongside;
+      const sep = (hullBoxOf(her.craft)[1] + boxOfFoe(f).beam) / 2 + DUEL.alongside;
       return { x: her.x + sx * sign * sep, z: her.z + sz * sign * sep };
     };
     /** Each lies off the other's side (beam to beam): grapnels can be thrown. */

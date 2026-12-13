@@ -1,6 +1,6 @@
 // Fleet command sized by test (order 06a): 300 seeds each, nobody at a helm. Three cogs under one `fireAt` after
 // another beat three longships losing at most one cog in four fights of five; three cogs lose to five in four of
-// five; a galleon and three cogs beat five in four of five. Only the longship's reload is turned to get there.
+// five; a galleon and three cogs beat five in four of five. Only the longship's reload and lay are turned to get there.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { foesOf } from '@/empire/lights/fighting/foes';
@@ -68,8 +68,11 @@ beforeAll(async () => {
 const SEEDS = Number(process.env.FLEET_SEEDS ?? 300);
 
 describe('fleet command, sized (300 seeds each, nobody at a helm)', () => {
-  test("the longship's reload the sizing ended on: 6.0 s (from 5.0 s; at 5.0 three cogs beat three cheaply in 77 of 100, at 5.5 in 80)", () => {
+  // Order 05f: the duel's hunter now wears off to 13 columns after each shot (order 05c), so the reload stopped
+  // pacing it and three cogs lost to five in only 63% of 300 seeds. Its lay, 3 s to 2 s, brings it back.
+  test("the longship's gun the sizing ended on: reload 6.0 s (from 5.0 s; at 5.0 three cogs beat three cheaply in 77 of 100, at 5.5 in 80), lay 2 s (from 3)", () => {
     expect(LONGSHIP.armed.reload).toBe(6);
+    expect(LONGSHIP.armed.lay).toBe(2);
     expect(longshipId('band', 0)).toBe('longship-band-0');
   });
 

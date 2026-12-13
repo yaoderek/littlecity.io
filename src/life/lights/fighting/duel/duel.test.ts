@@ -15,8 +15,8 @@ import gunAct from '@/life/lights/sea/acts/gun.act';
 import takeAct from '@/life/lights/sea/acts/take.act';
 import type { ActWorld } from '@/life/lights/sea/acts';
 import lines from './duel.lines';
-import duel, { DUEL } from './duel.rules';
-import { turnFrom } from '@/empire/voyage/sailing';
+import duel, { boxOfFoe, boxOfShip, DUEL, hullGap } from './duel.rules';
+import { HULL, hullOf, turnFrom } from '@/empire/voyage/sailing';
 
 addLines(lines.byLang);
 addLines(gunLines.byLang);
@@ -442,5 +442,22 @@ describe('one ship against one ship', () => {
     s.run(10, false, () => (flying += s.d.balls.length));
     expect(flying).toBe(0);
     expect(s.d.ring('mark-1')).toBeNull();
+  });
+});
+
+describe('her hull by craft (order 05f)', () => {
+  test("a galleon's rectangle is the galleon's, a cog's the cog's; the first boat's, and one with no craft told, is HULL", () => {
+    const at = { x: 50, z: 50, heading: 90 };
+    const box = (kind?: string) => boxOfShip({ ...at, craft: kind ? { kind } : null });
+    expect([box('galleon').long, box('galleon').beam]).toEqual([...hullOf('galleon')]);
+    expect([box('cog').long, box('cog').beam]).toEqual([...hullOf('cog')]);
+    expect([box('first').long, box('first').beam]).toEqual([...HULL]);
+    expect([box().long, box().beam]).toEqual([...HULL]);
+    expect([box('kraken').long, box('kraken').beam]).toEqual([...HULL]);
+    expect(hullOf('galleon')[0]).toBeGreaterThan(HULL[0]);
+    // A foe lying a column clear of the first boat's side is nearer a galleon's, by the half beams' difference.
+    const foe = boxOfFoe({ x: 50, z: 50, heading: 90, r: 1, long: 4, beam: 1.2 }, 50, 50 + (HULL[1] + 1.2) / 2 + 1, 90);
+    expect(hullGap(foe, box('first'))).toBeCloseTo(1, 6);
+    expect(hullGap(foe, box('galleon'))).toBeCloseTo(1 - (hullOf('galleon')[1] - HULL[1]) / 2, 6);
   });
 });
