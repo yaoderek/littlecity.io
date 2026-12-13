@@ -29,7 +29,10 @@ describe.each([7, 1, 12])('ready=chains opens on the works, seed %i', (seed) => 
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, z] of r.works) {
       const [sx, sy] = project(f, [x + 0.5, 1, z + 0.5], w, h);
-      x0 = Math.min(x0, sx), x1 = Math.max(x1, sx), y0 = Math.min(y0, sy), y1 = Math.max(y1, sy);
+      x0 = Math.min(x0, sx);
+      x1 = Math.max(x1, sx);
+      y0 = Math.min(y0, sy);
+      y1 = Math.max(y1, sy);
     }
     // Clear of the screen's sides, the count at the top and the build bar at the bottom (its tabs stand at 0.87).
     expect(x0).toBeGreaterThan(w * 0.04);

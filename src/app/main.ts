@@ -734,14 +734,17 @@ function townsSource(boot: LightsBoot): TownsSource {
 }
 // ── end Interface ──
 
-/** The guide (src/ui/lights/guide, marked): what the save keeps of it, the job being played, the fire and the wreck. */
+/**
+ * The guide (src/ui/lights/guide, marked): what the save keeps of it, the fire and the wreck. `kept` is the boot's own
+ * state, a save's or a prepared scene's alike, so a scene that writes `state.guide` opens on its step. (Platform 08:
+ * the job being played is no longer handed over; the guide asks src/life/lights/at-helm since Platform 07.)
+ */
 function guideSource(boot: LightsBoot, run: LightsRun): GuideSource {
   let wreck: { x: number; z: number } | null | undefined;
   return {
     kept: boot.state,
     keep: () => run.keep(),
     fresh: boot.fresh,
-    job: () => jobs?.frame.active ?? null,
     fire: boot.plan.landing.fire,
     wreck: () => (wreck ??= layBeach(boot.terrain, boot.plan.landing, boot.world.seed).wreck ?? null),
   };
