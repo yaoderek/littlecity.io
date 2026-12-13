@@ -37,3 +37,45 @@ Any number of the fight (hits, wait, reload, speed, lay, the spoil rate): none m
 fought it by hand. Anything drawn. The raid (03b). Her sail (Sea 11).
 
 ## Result   (the builder fills this in, then stops)
+
+Commits: 34896775 (the scenes), fa2ccef0 (shouldered aside), and this Result. Rules only; no browser. Stopped at the
+turn budget with lines 3 to 5 not reached.
+
+**What was built.**
+- duel.scene.ts (both scenes): the hulk is laid on open water 30 columns or more from home's berth, from her and
+  from the sloop (`awayFrom`, `DUEL_SCENE.hulkOff`). A hulk comes only when none is afloat, so none is laid
+  beside her on her first tick at the helm (before, it came 10 to 20 columns from her, which could be at home).
+- duel.rules.ts: `shoulder(f)` at the start of each tick: a foe whose hull her own motion has carried into is moved
+  out across her beam on its own side (else along her keel, else across to her other side) onto water, 0.05 clear
+  of every ship of hers, bow kept. New DUEL keys `shoved` 0.05 and `shove` 4 (not fight numbers). No number of the
+  fight moved.
+
+**Done when.**
+1. Partly. The hulk: done (sloop.test.ts "in both scenes the hulk lies afloat 30 columns or more…"). A find: not
+   in my files. With seed 7 the bottle (`fragment`, 57,108) lies 6.1 columns from home's berth (57.4,102.4), and
+   Voyage's `takeHelm(false)` does not moor her while any find of the plan is within FIND_REACH (6) of her bow,
+   middle or stern (`reachedNow()` reads `plan.finds` whole, taken or not). So leaving the helm right at the berth
+   can still leave her lying where she is, in these scenes and in every seed-7 game. See Asks.
+2. Partly. Overlap on the every hand's 20 fights is down from 0.67 to 0.13 of a column at worst; never and half
+   stay at 0 (least gap 0.08). The test still holds only never's hulls apart (hand.test.ts "three hands"); I did not
+   find where the last 0.13 comes from (perhaps the sloop's own tick moving it after the duel's, or a turn of hers
+   on the tick the grapnels part).
+3. Not done (square on when the grapnels go).
+4. Not done (her hull by craft; the Ask from 05c stands).
+5. Not done (the test on `window.__lc.duelRings`).
+6. Done: targeted tests, typecheck and eslint below; Free build line unchanged.
+
+**The three hands** (20 seeded fights each; unchanged from 05c except least gap):
+- Never: won 1; given 52, taken 79; 98 shots, 20 spoiled; least gap 0.08.
+- Half: won 17; given 111, taken 48; 108 shots, 61 spoiled; least gap 0.08.
+- Every: won 20; given 120, taken 16; 86 shots, 76 spoiled (05c: 90, 80); least gap -0.13 (05c: -0.67).
+
+**Asks.**
+- Voyage (`src/empire/voyage/voyage.ts`, `takeHelm(false)`): moor her unless a find still offers its action, e.g.
+  `const l = offeredHere() ? null : landing();` where `offeredHere()` is `reachedNow()` filtered to finds not yet
+  taken or relit (the bottle once read, a wreck once salvaged). Or: her own berth wins over a find within reach.
+- Sea: a craft's length and beam on the public face (`hullOf(kind): [long, beam]` beside `HULL`) for line 4.
+- Lines 3, 4, 5 and the last 0.13 of line 2 want a fresh agent.
+
+**Checks.** Tests: sloop.test.ts 5, duel.test.ts 13, hand.test.ts 2: 20 passed (duel.show.test.ts not rerun).
+Typecheck clean. eslint clean on the duel and sloop folders. Free build: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
