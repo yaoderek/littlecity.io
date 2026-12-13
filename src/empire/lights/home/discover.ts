@@ -1,6 +1,9 @@
 // Discovery (design 7.5): the first time the player makes each of the almanac's buildings it pays blocks
 // (2 to 12 by its size) and gold; and the three The town asks suggests. Owner: Rules. Pure.
 //
+// What a Discovery pays now is asked in one place, prizeNow(): Blocks only until the town's first sale (Home
+// 06a5; before gold is known the first few only 2 to 4, Home 02), Blocks and gold from the sale on.
+//
 // What counts is the player's own: a structure with a piece the player placed (or a floor region) on clear
 // land, Auto blocks the player placed, and the dressing's props and actors on clear land. The almanac's
 // `holds` decides, on contents read that way (src/guide/proof.ts's `contentsOf`, narrowed).
@@ -15,7 +18,7 @@ import type { LightMask } from '../../light';
 import type { SpecialPiece } from '../../lights-api';
 import { blockCost, squaresToBlocks } from '../shared/blocks';
 import { ownerOf, placeOf, socketCells, type Owner } from '../shared/own';
-import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from '../tuning';
+import { BEFORE_GOLD, PENCIL, PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from '../tuning';
 
 /** What an entry's own recipe costs to make, and its size (pieces of every kind). */
 export interface Recipe {
@@ -188,6 +191,28 @@ export function madeCost(entry: GuideEntry, shape: ShapePlan, dressing: Dressing
 export function prizeFor(cost: number): { blocks: number; gold: number } {
   const blocks = Math.max(PRIZE_BLOCKS_MIN, Math.min(PRIZE_BLOCKS_MAX, Math.round(cost * PRIZE_PER_BLOCK_SPENT)));
   return { blocks, gold: blocks * PRIZE_GOLD_PER_BLOCK };
+}
+
+/** What the town is, for what a Discovery pays now. */
+export interface PrizeTown {
+  /** The town knows gold (a seller stands, Home 02). */
+  knowsGold: boolean;
+  /** The town has made its first sale (Home 06a5). */
+  sold: boolean;
+  /** Discoveries made before this one. */
+  made: number;
+}
+
+/**
+ * What a Discovery of a building that cost `cost` blocks pays now (`plot`: made inside its pencilled plot in
+ * time, half as much again, rounded up). Blocks only until the first sale, and the gold is not owed later.
+ * Before gold is known the first BEFORE_GOLD.first pay BEFORE_GOLD.prizeMin to prizeMax Blocks (Home 02).
+ */
+export function prizeNow(cost: number, town: PrizeTown, plot = false): { blocks: number; gold: number } {
+  let prize = prizeFor(cost);
+  if (plot) prize = { blocks: Math.ceil(prize.blocks * PENCIL.bonus), gold: Math.ceil(prize.gold * PENCIL.bonus) };
+  if (!town.knowsGold && town.made < BEFORE_GOLD.first) prize = { ...prize, blocks: Math.max(BEFORE_GOLD.prizeMin, Math.min(BEFORE_GOLD.prizeMax, prize.blocks)) };
+  return town.knowsGold && town.sold ? prize : { blocks: prize.blocks, gold: 0 };
 }
 
 /** Where to celebrate an entry: a structure with its role, a prop of its proof, or null. */
