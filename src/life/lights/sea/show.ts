@@ -21,6 +21,8 @@ export interface SeaShow {
   wreck: WreckPose | null;
   /** The helm's own eyes: her sail is drawn brailed up so the bow and the horizon show. */
   brailed: boolean;
+  /** (03b) Whether a place on the water has been explored (the mist's field): the sea's own marks lie only there. Left out: everywhere. */
+  seen?: (x: number, z: number) => boolean;
   /** (Sea, order 04) The kit as it is seen aboard: a piece shows once its crate has been carried aboard. Left out: lit, nothing else. */
   kit?: Record<KitPiece, boolean>;
   /** The kit's crates on the pier beside her berth (./kit.show.ts draws them), each until it is bought. */

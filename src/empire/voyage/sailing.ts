@@ -44,7 +44,7 @@ export const HELM = {
  * the speed she is asking for, and her bow is eased off toward the open side at up to `ease` degrees a second.
  * `offs`: how far off her bow the open water is looked for, nearest first (degrees, either side).
  */
-export const SLIDE = { keep: 0.4, ease: 20, offs: [15, 30, 45, 60, 75, 90, 105, 120] } as const;
+export const SLIDE = { keep: 0.4, ease: 20, offs: [15, 30, 45, 60, 75, 90, 105, 120], patience: 1.5, carry: 2.5 } as const;
 
 /**
  * Her hull on the water, columns (length overall, beam): the wreck's hull mended (src/parts/lights/landfall.ts,
@@ -173,12 +173,24 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, top));
   const least = (full * HELM.minTurn) / HELM.turn;
   const rate = least + (full - least) * way;
-  const steer = Math.max(-1, Math.min(1, steerIn));
+  // A key held hard over while a shore holds her (Sea order 03b): after `SLIDE.patience` seconds of it the slide
+  // has her for `SLIDE.carry` seconds, toward the side the key asks first, and then the helm is the key's again.
+  // A course that steers by itself asks `steerToward` for its helm and is left to it, as before.
+  const lean = leanOf(boat);
+  lean.clock += dt;
+  const asked = Math.max(-1, Math.min(1, steerIn));
+  const byKey = Math.abs(asked) > 0.3 && lean.clock >= lean.course;
+  if (!byKey) lean.stuck = 0;
+  const carried = byKey && lean.clock < lean.carry;
+  const steer = carried ? 0 : asked;
+  const x0 = boat.x, z0 = boat.z;
   const turn = -steer * rate * dt;
   const turned = (((boat.heading + turn) % 360) + 360) % 360;
   // She turns only where her hull has room to swing (else her bow or stern would sweep through a dock).
+  let shut = false;
   if (hullFits(solid, boat.x, boat.z, turned) || !hullFits(solid, boat.x, boat.z, boat.heading)) boat.heading = turned;
-  else if (turn !== 0 && (Math.abs(boat.speed) < 0.3 || bowPinned(boat, solid))) {
+  else shut = turn !== 0;
+  if (shut && (Math.abs(boat.speed) < 0.3 || bowPinned(boat, solid))) {
     // Her bow against a shore and no room to swing: she drops back a little, stern first, until she has.
     const [bx, bz] = directionOf(boat.heading);
     boat.speed = Math.min(boat.speed, 0);
@@ -196,10 +208,12 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
           const ca = Math.cos(a), sa = Math.sin(a);
           const px = boat.x + (bx * ca - bz * sa) * step, pz = boat.z + (bz * ca + bx * sa) * step;
           if (hullFits(solid, px, pz, turned)) {
-            // Eased there over a few frames, not jumped.
-            boat.x += (px - boat.x) * Math.min(1, dt * 6);
-            boat.z += (pz - boat.z) * Math.min(1, dt * 6);
-            if (hullFits(solid, boat.x, boat.z, turned)) boat.heading = turned;
+            // Eased there over a few frames, not jumped, unless the part way is no place for her hull (03b: she
+            // was left a hand's breadth inside a rock there, the helm hard over at Haverstock).
+            const ex = boat.x + (px - boat.x) * Math.min(1, dt * 6), ez = boat.z + (pz - boat.z) * Math.min(1, dt * 6);
+            if (hullFits(solid, ex, ez, turned)) [boat.x, boat.z, boat.heading] = [ex, ez, turned];
+            else if (hullFits(solid, ex, ez, boat.heading)) [boat.x, boat.z] = [ex, ez];
+            else [boat.x, boat.z, boat.heading] = [px, pz, turned];
             freed = true;
           }
         }
@@ -228,9 +242,19 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   // round a shore, the player's or a course's, is not carried another way by the slide. (Tried and put back,
   // Sea order 03: letting the slide take a steered boat on after two or four seconds held broke the courses
   // that sail by themselves and let her run over her top speed.)
-  const lean = leanOf(boat);
-  lean.clock += dt;
   const keep = boat.throttle > 0 && goal > 0 ? goal * SLIDE.keep : 0;
+  // (How long a held key has had her against a shore, told when this tick is done.)
+  const tell = (): void => {
+    if (!byKey || carried) return;
+    const made = Math.hypot(boat.x - x0, boat.z - z0) / dt;
+    if (made > 1) lean.stuck = 0;
+    else if (keep > 0 && (shut || stop < keep)) lean.stuck += dt;
+    if (lean.stuck >= SLIDE.patience) {
+      lean.stuck = 0;
+      lean.carry = lean.clock + SLIDE.carry;
+      if (lean.clock >= lean.until) [lean.side, lean.until] = [-Math.sign(asked), lean.clock + 2];
+    }
+  };
   // (A tick in which the shore turned her bow is told as held a little for a quarter second after: the shore
   // has her, not the sea.)
   const told = (): number => Math.max(1 - room, lean.clock < lean.shore ? 0.1 : 0);
@@ -238,6 +262,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     const h0 = boat.heading;
     if (slide(boat, steer, solid, keep, dt, opts)) {
       if (boat.heading !== h0) lean.shore = lean.clock + 0.25;
+      tell();
       return told();
     }
   }
@@ -269,6 +294,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     }
     if (!slid) boat.speed = 0;
   }
+  tell();
   return told();
 }
 
@@ -277,11 +303,16 @@ interface Lean {
   until: number;
   clock: number;
   shore: number;
+  /** Until when (on `clock`) a course is steering her: `steerToward` was asked for her helm. */
+  course: number;
+  /** Seconds a held key has had her against a shore; until when the slide carries her off it. */
+  stuck: number;
+  carry: number;
 }
 const leans = new WeakMap<Boat, Lean>();
 function leanOf(boat: Boat): Lean {
   let lean = leans.get(boat);
-  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0 }));
+  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0, course: 0, stuck: 0, carry: 0 }));
   return lean;
 }
 
@@ -361,6 +392,9 @@ function bowPinned(boat: Boat, solid: Solid): boolean {
  * helmsman; the relight's mooring.)
  */
 export function steerToward(boat: Boat, tx: number, tz: number, solid: Solid): number {
+  // (A course has her helm for the next half second: the slide leaves her to it, `tick`.)
+  const lean = leanOf(boat);
+  lean.course = lean.clock + 0.5;
   const want = headingOf(tx - boat.x, tz - boat.z);
   const far = Math.min(HELM.top * 4 + 6, Math.hypot(tx - boat.x, tz - boat.z));
   let best = want, bestScore = -Infinity;

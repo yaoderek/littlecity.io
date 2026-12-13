@@ -30,9 +30,9 @@ function held(boat: Boat, steer: number, seconds: number): { slowest: number; tr
   const track: [number, number][] = [];
   boat.throttle = 1;
   for (let t = 0; t < seconds; t += dt) {
-    const x = boat.x, z = boat.z;
+    const x = boat.x, z = boat.z, h = boat.heading;
     stepBoat(boat, steer, CALM, solid, dt);
-    expect(hullFits(solid, boat.x, boat.z, boat.heading) || !hullFits(solid, x, z, boat.heading)).toBe(true);
+    expect(hullFits(solid, boat.x, boat.z, boat.heading) || !hullFits(solid, x, z, boat.heading), `at ${t.toFixed(2)} s, steer ${steer}: ${x}, ${z}, ${h} to ${boat.x}, ${boat.z}, ${boat.heading}`).toBe(true);
     const made = Math.hypot(boat.x - x, boat.z - z) / dt;
     slow = t > 2 && made <= 1 ? slow + dt : 0;
     slowest = Math.max(slowest, slow);
@@ -63,9 +63,20 @@ describe('never stuck: W held against a shore, she slides along it', () => {
     }
   });
 
-  // (The helm held hard over there as well is not yet so: pointed north-east with D held she stays held. The
-  // slide leaves a steered boat to her helm; see the order's Result, not done.)
-  it.todo('between the rock stack and the pier at Haverstock with the helm held hard over: never held 6 seconds');
+  // (Sea order 03b. A key held is told from a course steering: a course asks `steerToward` for its helm, a key
+  // does not. A key held hard over against a shore for a second and a half hands her to the slide.)
+  it('between the rock stack and the pier at Haverstock (68, 136) with the helm held hard over (A or D), every way she can be pointed: never held 6 seconds', () => {
+    let tried = 0;
+    for (const heading of [0, 45, 90, 135, 180, 225, 270, 315])
+      for (const steer of [1, -1]) {
+        const at = fit(68, 136, heading);
+        if (!at) continue;
+        tried++;
+        const { slowest, track } = held({ ...at, heading, speed: 0, throttle: 1 }, steer, 30);
+        expect.soft(slowest, `heading ${heading}, steer ${steer}: ${JSON.stringify(track)}`).toBeLessThan(6);
+      }
+    expect(tried).toBeGreaterThan(8);
+  });
 
   it('between the rock stack and the pier at Haverstock (68, 136), every way she can be pointed, the helm let be: never held 6 seconds', () => {
     let tried = 0;

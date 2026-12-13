@@ -181,7 +181,7 @@ export function startSea(host: SeaHost): Sea {
   // The kit aboard as it is seen (a bought piece is seen once it is carried aboard), and its crates on the pier.
   const kitAboard: Record<KitPiece, boolean> = { ...empire.kit };
   const crates: KitCrate[] = [];
-  const show: SeaShow = { voyage, wreck: host.wreck, brailed: false, kit: kitAboard, crates };
+  const show: SeaShow = { voyage, wreck: host.wreck, brailed: false, kit: kitAboard, crates, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   useSea(view.stage, show);
   /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
   const byBerth = (w: World): { x: number; y: number; z: number }[] => {

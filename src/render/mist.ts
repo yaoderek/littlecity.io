@@ -573,6 +573,17 @@ float seaEdge(vec2 xz){
 float seaHeavy(){ return uCloudLit.x < 1.5 ? 0.0 : clamp(seaN(uCloudRim.z) / 63.0, 0.0, 1.0); }
 // How far into the dark a point is, 0 to 1 (full at the first lamp's end).
 float seaDark(){ return smoothstep(0.0, 42.0, gSeaEdge); }
+// Sea, order 03b. The water itself turns sooner than the cloud: lit water ends along a soft line a few columns
+// deep, like a bank's edge, and past it the sea is dusk water at once (a wide wash from blue to plum would pass
+// through slate). 0 to 1.
+float seaDusk(){ return smoothstep(0.0, 7.0, gSeaEdge); }
+// ... and the veil that carries that colour closes in the first two columns (a thin warm veil over blue water
+// is lilac-grey: the soft line is one of colour, peach to umber, under a veil already whole).
+float seaShut(){ return smoothstep(0.0, 2.5, gSeaEdge); }
+// The long swells of a heavy sea at a point, -1 (a trough) to 1 (a crest): they roll on a column a second.
+float seaSwell(vec2 xz){ return sin(dot(xz, vec2(0.33, 0.21)) - uMistTime * 0.42 + mistN(xz * 0.11) * 2.2); }
+// The point mistAt last read (columns), for the tone of the water there.
+vec2 gSeaAt;
 float seaPool(vec2 xz){
   vec4 L = uMistLamps[0];
   if (uCloudLit.x < 1.5 || L.w < 0.5) return 0.0;
@@ -617,13 +628,14 @@ float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   float veil = mix(mix(${VEIL_DAY.toFixed(2)}, ${VEIL_NIGHT.toFixed(2)}, night), ${VEIL_WATER.toFixed(2)}, water) + 0.22 * uMistSky.z;
   // Sea, order 03. Past lit water the explored sea lies under a deeper veil (the water deepens in tone), but for
   // the pool of her lamp; in a heavy sea long swells roll through it (bands of that veil, a column a second).
+  // (03b: the veil there is the dark water's own colour, laid deep: umber by the lit edge, plum far out, never the
+  // day's blue greyed. mistTone gives it its colour; the swells are light and shade in it.)
   float dk = seaDark();
-  float swell = sin(dot(xz, vec2(0.33, 0.21)) - uMistTime * 0.42 + mistN(xz * 0.11) * 2.2);
-  veil += water * (1.0 - 0.85 * gSeaPool) * (dk * 0.44 + seaHeavy() * 0.2 * smoothstep(-0.1, 0.9, swell) * smoothstep(0.0, 6.0, gSeaEdge));
+  veil += water * (1.0 - 0.7 * gSeaPool) * (0.78 * seaShut() + 0.14 * dk + seaHeavy() * 0.04 * seaSwell(xz) * smoothstep(0.0, 6.0, gSeaEdge));
   // Inside lit water the cloud stands thin over the sea (it shows through a little); her lamp washes the water warm.
   float thin = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * step(1.5, uCloudLit.x) * water;
   float cover = mix(1.0 - 0.16 * thin, veil, s);
-  cover = max(cover, gSeaPool * (0.07 + 0.2 * dk) * water);
+  cover = max(cover, gSeaPool * (0.22 + 0.3 * dk) * water);
   // (Lit water is warmer: the cloud's own warm cream laid very thinly over it.)
   cover = max(cover, 0.11 * thin);
   // (No denser lip at the border any more, art-3 fix 15: it read as a pale ring lying on the player's grass.
@@ -644,16 +656,28 @@ vec3 mistTone(float mott){
   // Sea, order 03. The dark past lit water is dusk, never grey: the cloud's tops go to dusk rose and then to
   // umber, its undersides to plum, its rim to gold, by how far out the point is (and with the hour: at night
   // they keep under the night's own cloud). Inside lit water the cloud is a little warmer.
+  // (03b: warm, not pink. The tops are the dusk's gold-peach going to amber and umber, the undersides a dusty
+  // rose-brown going to plum: no salmon, no mauve.)
   float dk = seaDark();
   float hour = clamp(dot(cLit, vec3(0.3333)) / 0.9, 0.3, 1.0);
-  cLit = mix(cLit, mix(vec3(0.94, 0.72, 0.66), vec3(0.78, 0.54, 0.47), smoothstep(0.45, 1.0, dk)) * hour, smoothstep(0.0, 0.5, dk));
-  cShade = mix(cShade, mix(vec3(0.72, 0.52, 0.64), vec3(0.52, 0.35, 0.5), smoothstep(0.3, 1.0, dk)) * hour, smoothstep(0.0, 0.5, dk));
-  cRim = mix(cRim, vec3(0.96, 0.76, 0.46) * mix(hour, 1.0, 0.5), dk);
+  cLit = mix(cLit, mix(vec3(0.97, 0.81, 0.62), vec3(0.83, 0.61, 0.44), smoothstep(0.45, 1.0, dk)) * hour, smoothstep(0.0, 0.5, dk));
+  cShade = mix(cShade, mix(vec3(0.78, 0.58, 0.55), vec3(0.52, 0.35, 0.41), smoothstep(0.3, 1.0, dk)) * hour, smoothstep(0.0, 0.5, dk));
+  cRim = mix(cRim, vec3(0.99, 0.8, 0.5) * mix(hour, 1.0, 0.5), dk);
   float warm = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * step(1.5, uCloudLit.x);
   vec3 c = mix(cShade, cLit, lift) * mix(vec3(1.0), vec3(1.03, 1.0, 0.94), warm);
   c = mix(c, cRim, uCloudRim.a * top * smoothstep(0.45, 0.75, mott + 0.2));
-  // Over what she has explored out there the veil is deep plum, not the cloud's rose: the water deepens in tone.
-  c = mix(c, vec3(0.38, 0.27, 0.46) * hour, 0.62 * dk * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
+  // Over what she has explored out there the veil is the dark water itself (03b): a warm umber by the lit edge
+  // deepening to plum far out, in soft slow patches so it is never one flat tone; in a heavy sea each swell's
+  // crest is a shade lighter and warmer and its trough a shade deeper.
+  // (Along the lit edge the first columns are peach, the dusk lying on the water, as light as the blue beside
+  // them: blue met by a plain umber would pass through lilac-grey.)
+  float du = seaDusk();
+  vec3 wt = mix(vec3(0.58, 0.38, 0.29), vec3(0.44, 0.25, 0.3), smoothstep(0.1, 1.0, dk));
+  wt = mix(vec3(1.0, 0.71, 0.52), wt, smoothstep(0.0, 0.9, du));
+  wt *= 0.93 + 0.14 * mistN(gSeaAt * 0.07 + 9.0);
+  float sw = seaSwell(gSeaAt) * seaHeavy() * smoothstep(0.0, 6.0, gSeaEdge);
+  wt = wt * (1.0 + 0.2 * sw) + vec3(0.05, 0.03, 0.0) * max(sw, 0.0);
+  c = mix(c, wt * hour, 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
   // Her lamp: warm gold on the water and on the mist round her.
   c = mix(c, vec3(1.0, 0.84, 0.56) * mix(hour, 1.0, 0.6), gSeaPool * 0.7);
   return c + gMistGlint * 0.06;
@@ -683,6 +707,7 @@ vec4 mistAt(vec2 xz){
   gMistEdge = d + mistBillow(xz) * ${EDGE_WOBBLE.toFixed(3)};
   gSeaEdge = seaEdge(xz);
   gSeaPool = seaPool(xz);
+  gSeaAt = xz;
   gSeaSeen = m.g;
   // (Fog softens the border further, about its middle, so the half-way stays where it was.)
   float fogW = 0.45 * uMistSky.z;
