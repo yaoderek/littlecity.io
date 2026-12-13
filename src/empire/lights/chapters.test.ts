@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire } from '../lights-api';
-import { bringsTo, goalOf } from './chapters';
+import { bringsTo, goalOf } from './shared/chapters';
 import { play, played, town as townOf } from './testing';
 import { BOAT_EVERY } from './tuning';
 import { FIRST_DAWN } from './sky';

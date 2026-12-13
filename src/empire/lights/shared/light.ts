@@ -1,0 +1,40 @@
+// The great lights the rules give the town (design 6): the landing's fire, relit beacons, beaten forts' beacons.
+// Owner: Platform.
+
+import { BEACON_REACH, FIRE_REACH, type Light } from '../../light';
+import type { Empire, NationId } from '../../lights-api';
+import { FIRE_LEVELS, FORT_REACH } from '../tuning';
+import type { Ctx } from './context';
+
+/** A relit beacon's great light (design 6: reach 16). */
+export const beaconLight = (id: string, x: number, z: number): Light => ({ id: `beacon:${id}`, x, z, great: true, reach: BEACON_REACH });
+
+export function installLight(ctx: Ctx): void {
+  const s = ctx.s;
+  function fortLight(f: { id: NationId; x: number; z: number }): Light {
+    return { id: `fort:${f.id}`, x: f.x, z: f.z, great: true, reach: FORT_REACH };
+  }
+  function fireReach(): number {
+    return s.fire.level > 0 ? FIRE_LEVELS[s.fire.level - 1]!.reach : FIRE_REACH;
+  }
+  /** The landing's fire as a great light, once it is known where it stands. */
+  function fireLight(): Light | null {
+    if (s.fire.x === null || s.fire.z === null) return null;
+    return { id: 'fire', x: s.fire.x, z: s.fire.z, great: true, reach: fireReach() };
+  }
+  Object.assign(ctx, { fortLight, fireReach, fireLight });
+}
+
+export function lightApi(ctx: Ctx): Partial<Empire> {
+  const s = ctx.s;
+  return {
+    lights() {
+      const fire = s.fire.level > 0 ? ctx.fireLight() : null;
+      return [
+        ...(fire ? [fire] : []),
+        ...s.relit.map((r) => beaconLight(r.id, r.x, r.z)),
+        ...s.forts.filter((f) => s.nations[f.id]?.beaten).map(ctx.fortLight),
+      ];
+    },
+  };
+}

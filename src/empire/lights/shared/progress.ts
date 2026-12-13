@@ -1,0 +1,55 @@
+// The chapters' progress (design 4): the goal now, and the chapter turned when it is met. Owner: Platform.
+
+import type { Empire, Goal, SpecialPiece } from '../../lights-api';
+import { GIFTS, goalOf, LAST_RULED } from './chapters';
+import type { Ctx } from './context';
+
+export function installProgress(ctx: Ctx): void {
+  const s = ctx.s;
+  const emit = ctx.emit;
+  function goal(): Goal {
+    return goalOf(s.chapter, {
+      houseBuilt: ctx.homes > 0 || s.houseAt !== null,
+      nightPassed: nightPassed(),
+      people: ctx.awake(),
+      stallEarning: ctx.list.some((p) => p.kind === 'stall' && p.staffed && p.rate > 0),
+      flags: ctx.flags,
+      boatRepaired: s.boatRepaired,
+      happiness: ctx.happiness,
+      bridge: s.bridgeBuilt,
+      squad: s.squads.some((q) => q.state !== 'training'),
+      redSails: !!s.nations['red-sails']?.beaten,
+      shipyard: ctx.yardList.length > 0,
+      launched: s.launchedEver,
+      beaconsRelit: s.relit.length,
+      traded: s.traded,
+      raidAnswered: s.raid.answered,
+    });
+  }
+  function nightPassed(): boolean {
+    return s.night.first === 'done';
+  }
+  function checkChapter(): void {
+    for (;;) {
+      const g = goal();
+      if (s.chapter > LAST_RULED || g.done < g.of) return;
+      s.chapter++;
+      for (const [p, n] of Object.entries(GIFTS[s.chapter] ?? {}) as [SpecialPiece, number][]) s.owned[p] = (s.owned[p] ?? 0) + n;
+      emit('chapter', { n: s.chapter });
+      emit('changed', null);
+    }
+  }
+  Object.assign(ctx, { goal, nightPassed, checkChapter });
+}
+
+export function progressApi(ctx: Ctx): Partial<Empire> {
+  const s = ctx.s;
+  return {
+    get chapter() {
+      return s.chapter;
+    },
+    get goal() {
+      return ctx.goal();
+    },
+  };
+}

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type Empire, type EmpireEvents, type Find } from '../lights-api';
 import { BEACON_REACH } from '../light';
-import { goalOf } from './chapters';
+import { goalOf } from './shared/chapters';
 import { town } from './testing';
 import { BEACON, BOAT_REPAIR, SALVAGE, SPECIAL } from './tuning';
 

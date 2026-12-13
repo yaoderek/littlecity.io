@@ -13,8 +13,8 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { buildScenario } from '@/scenario';
 import type { LightMask } from '../light';
 import type { SpecialPiece } from '../lights-api';
-import { blockCost, squaresToBlocks } from './blocks';
-import { ownerOf, placeOf, socketCells, type Owner } from './own';
+import { blockCost, squaresToBlocks } from './shared/blocks';
+import { ownerOf, placeOf, socketCells, type Owner } from './shared/own';
 import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from './tuning';
 
 /** What an entry's own recipe costs to make, and its size (pieces of every kind). */

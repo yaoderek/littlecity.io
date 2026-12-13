@@ -12,8 +12,8 @@
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { DressingPlan } from '@/resolve/plan';
-import type { LightMask } from '../light';
-import { ALLY_REACH, MEND_NEAR } from './tuning';
+import type { LightMask } from '../../light';
+import { ALLY_REACH, MEND_NEAR } from '../tuning';
 
 export interface Owner {
   /** The land at a cell is the player's (clear in the player's own light). */

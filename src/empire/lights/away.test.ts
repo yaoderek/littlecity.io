@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { ENTRIES } from '@/guide/entries';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { awayHours } from './away';
+import { awayHours } from './shared/away';
 import { play, played, town } from './testing';
 import { AWAY_MAX_HOURS, BOAT_EVERY } from './tuning';
 

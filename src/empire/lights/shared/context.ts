@@ -1,0 +1,167 @@
+// The rules' shared context: one object every area's rules read and write, made once by createEmpire()
+// (empire.ts). It holds the saved state `s`, the event emitter, what the last look (see()) found, and every
+// rule an area offers to the others. Owner: Platform.
+//
+// An area installs its rules onto the context (`c.restaff = restaff`); another area calls them as `c.restaff()`.
+// Those calls between areas are the contracts the director keeps (src/empire/lights/README.md).
+
+import type { CellKey, EdgeKey } from '@/core/grid';
+import type { Edit, World } from '@/core/world';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import type { Light, LightMask } from '../../light';
+import type { BigDayKind, ChainLink, EarnedWhy, EmpireEvents, Find, Gathering, Goal, NationId, Power, Producer, SparGrant, SpecialPiece, Town, Trade, Want } from '../../lights-api';
+import type { Link } from '../chains';
+import type { Found } from '../gold';
+import type { WantCounts } from '../happiness';
+import type { Home, Walks } from '../staff';
+import type { Cost, Spent } from './blocks';
+import type { Owner } from './own';
+import type { LightsState } from './state';
+import type { fortNow } from '../war';
+
+export interface Ctx {
+  /** The saved state (never replaced: the same object for the whole game). */
+  readonly s: LightsState;
+  emit<E extends keyof EmpireEvents>(e: E, p: EmpireEvents[E]): void;
+
+  // ── What the last see() found (not saved) ──
+  world: World | null;
+  spent: Spent | null;
+  found: Found[];
+  homes: number;
+  homesAll: number;
+  homeList: Home[];
+  /** Stage 5a: where the sea is; the bridges' squares (columns); the barracks. */
+  isWater: ((x: number, z: number) => boolean) | null;
+  bridgeSquares: Set<number>;
+  barracksList: { key: string; at: CellKey; town: string }[];
+  /** What is the player's (the last look's). */
+  owner: Owner | null;
+  ownerWorld: World | null;
+  ownerMask: LightMask | null;
+  ownerKey: string;
+  /** Stage 4: the shipyards standing. */
+  yardList: { key: string; at: CellKey; slip: number }[];
+  /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's wants, people, happiness. */
+  homeTownsAt: { id: string; x: number; z: number; flag: CellKey }[];
+  houseTown: Map<number, number>;
+  producerTown: Map<string, number>;
+  countsIn: WantCounts[];
+  townHappy: number[];
+  townPeople: number[];
+  /** Loads waiting at each producer's door or counter (Stage 4). */
+  waiting: Map<string, number>;
+  /** Big days on now, and the plaza whose market is on. */
+  bigNow: { kind: BigDayKind; at: CellKey; from: number; lasts: number }[];
+  bigOn: { market?: number };
+  /** Plazas by size (cells), and a chapel's cell, for the big days. */
+  plazaSize: Map<number, number>;
+  chapelAt: CellKey | null;
+  /** Trees standing in the light (for the woodcutter). */
+  trees: CellKey[];
+  walks: Walks;
+  lastMask: LightMask | null;
+  readonly findsById: Map<string, Find>;
+  townList: Town[];
+  /** The suggestion the town has pencilled on the ground, where, and since when (not saved). */
+  pencilled: { entry: string; at: CellKey; since: number } | null;
+  /** The first house's cell (where trade lands when there is no producer yet). */
+  firstHome: CellKey | null;
+  flags: number;
+  natural: Set<EdgeKey>;
+  // Staffing and rates, worked out again whenever people, producers or happiness change.
+  list: Producer[];
+  byKey: Map<string, Producer>;
+  allLinks: Link[];
+  /** The links last found, and what they were found from (see's look). */
+  linksOf: { nav: DressingPlan['nav'] | null; key: string; links: Link[] } | null;
+  links: ChainLink[];
+  rate: number;
+  happiness: number;
+  wants: Record<Want, number | null>;
+  counts: WantCounts;
+  // Time: `play` counts only by its differences; the first tick of a session anchors it.
+  lastPlay: number | null;
+  lastNow: number | null;
+  /** Time away not yet paid (seconds): paid once the town has been seen. */
+  awaySeconds: number;
+  halls: number;
+  warehouses: number;
+  seen: boolean;
+
+  // ── Shared rules (shared/) ──
+  pay(gold: number, at: CellKey, why: EarnedWhy): void;
+  payGold(gold: number, at: CellKey, why: EarnedWhy): void;
+  addBlocks(n: number, at: CellKey | null, why: EmpireEvents['blocks']['why']): void;
+  blocksLeft(): number;
+  held(p: SpecialPiece): number;
+  writeOff(c: Cost): void;
+  specialPrice(p: SpecialPiece): number;
+  blockPrice(n: number): number;
+  allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' };
+  goal(): Goal;
+  nightPassed(): boolean;
+  checkChapter(): void;
+  fortLight(f: { id: NationId; x: number; z: number }): Light;
+  fireReach(): number;
+  fireLight(): Light | null;
+  see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
+  tick(clock: number, play: number): void;
+  payAway(): void;
+
+  // ── Home (home/) ──
+  awake(): number;
+  restaff(): void;
+  golden(key: string): boolean;
+  waited(key: string): number;
+  sizeOf(key: string): 0 | 1 | 2 | 3;
+  ripeGold(p: Producer): number;
+  gathererFor(p: Producer): boolean;
+  barnFor(p: Producer): Producer | null;
+  gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null;
+  carried(id: number, stop: number): void;
+  ripen(dt: number): boolean;
+  glow(): number;
+  sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void;
+  feedSpar(): SparGrant | null;
+  discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
+  nearestHolding(entry: string, shape: ShapePlan, to: CellKey): CellKey | null;
+  boatEvery(): number;
+  boatDue(): number | null;
+  handBonus(trade: Trade, goes: number): number;
+  learn(trade: Trade, at: CellKey): void;
+  woodcutter(): boolean;
+  bigPlaces(): { market?: { plaza: number; at: CellKey }; chapel?: CellKey; show?: CellKey; field?: CellKey };
+  bigTick(): boolean;
+  cutTick(dt: number): boolean;
+
+  // ── Sea (sea/) ──
+  beaconPrice(): number;
+  afterFind(): void;
+  colOf(c: CellKey): number;
+  bridgeGold(sq: ReadonlySet<number>): number;
+  bridgeExtra(edits: readonly Edit[]): number;
+  shipProgress(sh: LightsState['ships'][number]): number;
+  shipTick(): boolean;
+
+  // ── Fighting (fighting/) ──
+  raidFrom(id: number): { x: number; z: number };
+  raidTick(): boolean;
+  closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
+  mendPrice(squares: number): { blocks: number; gold: number };
+  powerPrice(p: Power): number;
+  warTick(): boolean;
+  closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
+  endExpedition(): void;
+  loseShips(ids: readonly number[]): void;
+
+  // ── Neighbours (neighbours/) ──
+  townOf(id: string): LightsState['towns'][string];
+  addStanding(id: string, n: number): void;
+  landingAt(): CellKey | null;
+  traderTick(): boolean;
+  dealDone(town: string, index: number): void;
+  canJoin(id: string): boolean;
+  nation(id: NationId): NonNullable<LightsState['nations'][NationId]>;
+  fortOf(id: NationId): ReturnType<typeof fortNow>;
+}

@@ -1,0 +1,123 @@
+// Gold's ledger and the blocks' (design 7.1): paying and spending gold, blocks in and left, specials held,
+// what an edit may cost, and buying blocks and specials. Owner: Platform.
+
+import type { CellKey } from '@/core/grid';
+import type { Edit } from '@/core/world';
+import { type EarnedWhy, type Empire, type EmpireEvents, SPECIAL_PIECES, type SpecialPiece } from '../../lights-api';
+import { BLOCK_PRICE, COIN_SECONDS, COIN_SUMS, SPECIAL } from '../tuning';
+import { type Cost, editCost, squaresToBlocks } from './blocks';
+import type { Ctx } from './context';
+
+/** The round sum a producer's coin is: the smallest of COIN_SUMS at least COIN_SECONDS of its rate. */
+export function coinOf(rate: number): number {
+  const want = rate * COIN_SECONDS;
+  for (const c of COIN_SUMS) if (c >= want) return c;
+  return COIN_SUMS[COIN_SUMS.length - 1]!;
+}
+
+export function installLedger(ctx: Ctx): void {
+  const s = ctx.s;
+  const emit = ctx.emit;
+  function pay(gold: number, at: CellKey, why: EarnedWhy): void {
+    if (gold <= 0) return;
+    s.gold += gold;
+    emit('earned', { at, gold, why });
+  }
+  function payGold(gold: number, at: CellKey, why: EarnedWhy): void {
+    pay(gold, at, why);
+  }
+  function addBlocks(n: number, at: CellKey | null, why: EmpireEvents['blocks']['why']): void {
+    if (n <= 0) return;
+    s.blocksIn += n;
+    emit('blocks', { at, n, why });
+    emit('changed', null);
+  }
+  function blocksLeft(): number {
+    if (!ctx.spent) return s.blocksIn - s.lost.blocks - squaresToBlocks(s.lost.squares);
+    return s.blocksIn - ctx.spent.blocks - s.lost.blocks - squaresToBlocks(ctx.spent.squares + s.lost.squares);
+  }
+  function held(p: SpecialPiece): number {
+    return (s.owned[p] ?? 0) - (ctx.spent?.specials[p] ?? 0) - (s.lost.specials[p] ?? 0);
+  }
+  function writeOff(c: Cost): void {
+    s.lost.blocks += c.blocks;
+    s.lost.squares += c.squares;
+    if (c.special) s.lost.specials[c.special] = (s.lost.specials[c.special] ?? 0) + 1;
+  }
+  function specialPrice(p: SpecialPiece): number {
+    return Math.round(SPECIAL[p].price * SPECIAL[p].growth ** (s.bought.specials[p] ?? 0));
+  }
+  function blockPrice(n: number): number {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += BLOCK_PRICE.first * BLOCK_PRICE.growth ** (s.bought.blocks + i);
+    return Math.ceil(sum - 1e-9);
+  }
+  function allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' } {
+    let blocks = 0;
+    let squares = 0;
+    const specials: Partial<Record<SpecialPiece, number>> = {};
+    const base = ctx.spent ? ctx.spent.squares + s.lost.squares : s.lost.squares;
+    for (let i = 0; i < edits.length; i++) {
+      const c = editCost(ctx.world, edits[i]!);
+      if (c.special) {
+        const n = (specials[c.special] ?? 0) + 1;
+        if (n > held(c.special)) return i > 0 ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'special' };
+        specials[c.special] = n;
+      }
+      const b = blocks + c.blocks;
+      const q = squares + c.squares;
+      const extra = b + squaresToBlocks(base + q) - squaresToBlocks(base);
+      if ((c.blocks > 0 || c.squares > 0) && extra > blocksLeft()) return i > 0 ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'blocks' };
+      blocks = b;
+      squares = q;
+    }
+    // Bridges past six squares in a span cost gold (Stage 5a).
+    if (ctx.bridgeExtra(edits) > s.gold) return { ok: false, why: 'gold' };
+    return { ok: true, edits };
+  }
+  Object.assign(ctx, { pay, payGold, addBlocks, blocksLeft, held, writeOff, specialPrice, blockPrice, allows });
+}
+
+export function ledgerApi(ctx: Ctx): Partial<Empire> {
+  const s = ctx.s;
+  const emit = ctx.emit;
+  return {
+    get gold() {
+      return Math.floor(s.gold);
+    },
+    get blocks() {
+      return ctx.blocksLeft();
+    },
+    specials() {
+      const out: { piece: SpecialPiece; price: number; held: number }[] = [];
+      for (const p of SPECIAL_PIECES) {
+        const h = ctx.held(p);
+        if (SPECIAL[p].chapter <= s.chapter || h > 0) out.push({ piece: p, price: ctx.specialPrice(p), held: Math.max(0, h) });
+      }
+      return out;
+    },
+    blockPrice: ctx.blockPrice,
+    allows: ctx.allows,
+    buyBlocks(n) {
+      if (!(n >= 1)) return false;
+      n = Math.floor(n);
+      const price = ctx.blockPrice(n);
+      if (price > s.gold) return false;
+      s.gold -= price;
+      s.bought.blocks += n;
+      s.eased = s.played;
+      ctx.addBlocks(n, null, 'bought');
+      return true;
+    },
+    buySpecial(p) {
+      if (SPECIAL[p].chapter > s.chapter) return false;
+      const price = ctx.specialPrice(p);
+      if (price > s.gold) return false;
+      s.gold -= price;
+      s.owned[p] = (s.owned[p] ?? 0) + 1;
+      s.bought.specials[p] = (s.bought.specials[p] ?? 0) + 1;
+      emit('changed', null);
+      return true;
+    },
+  };
+}

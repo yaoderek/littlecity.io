@@ -3,10 +3,10 @@
 // chapter only brings its special pieces to the tray when it begins.
 
 import { phrase } from '@/core/phrase';
-import type { Goal, SpecialPiece } from '../lights-api';
-import { SPECIAL_PIECES } from '../lights-api';
-import { CH5, FIRST_SETTLERS } from './tuning';
-import { SPECIAL } from './tuning';
+import type { Goal, SpecialPiece } from '../../lights-api';
+import { SPECIAL_PIECES } from '../../lights-api';
+import { CH5, FIRST_SETTLERS } from '../tuning';
+import { SPECIAL } from '../tuning';
 
 /** The last chapter these rules can tell the end of (Stage 4: chapters 1 to 5; 6 is only named). */
 export const LAST_RULED = 5;
