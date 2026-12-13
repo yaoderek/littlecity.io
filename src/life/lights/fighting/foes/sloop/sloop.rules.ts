@@ -1,6 +1,7 @@
 // The wreckers' sloop (Fighting, order 05a): an armed foe that the duel's rules run (../../duel/duel.rules.ts).
-// 4 hits, one gun a side of reach 10 (hers is 12: at 11 she fires and it cannot), it hunts her inside its home
-// water, closes alongside after each shot and throws grapnels, at 0.8 of the first boat's speed. Beaten, it does
+// 6 hits (order 05c), one gun a side of reach 10 (hers is 12: at 11 she fires and it cannot) firing every 11 s
+// at most, it hunts her inside its home water, closes alongside once a ball has hit her and throws grapnels beam to
+// beam, at 1.2 times the first boat's speed. Beaten, it does
 // not sink: it strikes its flag and lies still, a prize the helm can take ("Take her"). Drawn by 05b.
 //
 // Any content places one by its own name: `placeSloop(ctx, id, home, radius)` lays it on the open water nearest
@@ -17,10 +18,12 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 
 export const SLOOP = {
-  hits: 4,
-  armed: { reach: 10, lay: 3, wait: 6, reload: 5 } as FoeArms,
-  /** Columns a second: 0.8 of the first boat's top speed. */
-  speed: 0.8 * HELM.top,
+  hits: 6,
+  /** Her hull's radius for a ball (columns): within this of her middle a ball strikes her. */
+  r: 1.2,
+  armed: { reach: 10, lay: 3, wait: 8, reload: 11 } as FoeArms,
+  /** Columns a second: 1.2 times the first boat's top speed (she cannot outrun it: she leaves its home water or fights). */
+  speed: 1.2 * HELM.top,
   /** Open water this many columns all round where it is laid; searched out to this many columns from its home. */
   clear: 1,
   search: 40,
@@ -28,6 +31,8 @@ export const SLOOP = {
 
 /** Her length as she is drawn, on the water (columns): what a ring laid round her hull is sized by. */
 export const SLOOP_LONG = 4.0;
+/** Her beam as she is drawn (columns): with her length, the hull a ship laid alongside keeps clear of. */
+export const SLOOP_BEAM = 1.2;
 
 export interface SloopHome {
   x: number;
@@ -163,7 +168,9 @@ export default defineRules<SloopBag, Sloops>({
             x: s.x,
             z: s.z,
             heading: s.heading,
+            r: SLOOP.r,
             long: SLOOP_LONG,
+            beam: SLOOP_BEAM,
             hits: SLOOP.hits,
             taken: s.taken,
             afloat: true,

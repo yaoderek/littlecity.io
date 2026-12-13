@@ -1,0 +1,38 @@
+// The duel tuned by a seeded hand (order 05c): three hands, twenty seeded fights each, in the rules alone (./hand.ts).
+// Never turning away loses nearly always; turning hard at about half its shots wins about half; turning at every shot
+// wins nearly always, and not quickly. The numbers are in the order's Result.
+import { beforeAll, describe, expect, test } from 'vitest';
+import { appendFileSync } from 'node:fs';
+import { rand } from '@/core/rand';
+import { loadContentRules } from '@/empire/lights/shared/content';
+import { fight, hand } from './hand';
+
+describe('the duel against a seeded hand', () => {
+  beforeAll(async () => {
+    await loadContentRules();
+  }, 60_000);
+
+  test('a hard turn while its ring closes spoils the shot; holding her course does not', () => {
+    const held = fight(1, () => false), turned = fight(1, () => true);
+    expect(held.shots).toBeGreaterThan(0);
+    expect(held.spoiled).toBeLessThanOrEqual(1);
+    expect(turned.spoiled).toBeGreaterThanOrEqual(turned.shots - 1);
+    expect(turned.taken).toBeLessThan(held.taken);
+  }, 60_000);
+
+  test('three hands, twenty seeded fights each', () => {
+    const never = hand(() => false);
+    const half = hand((seed, shot) => rand(seed, 'half', shot) < 0.5);
+    const every = hand(() => true);
+    if (process.env.DUEL_HAND)
+      for (const [name, h] of [['never', never], ['half', half], ['every', every]] as const)
+        appendFileSync(process.env.DUEL_HAND, [name, h.wins, h.seconds.join(','), 'given', h.given, 'taken', h.taken, 'takenWon', h.fights.filter((f) => f.won).map((f) => f.taken).join(','), 'shots', h.shots, 'spoiled', h.spoiled, 'least', Math.min(...h.fights.map((f) => f.leastGap)).toFixed(2), 'grappled', Math.min(...h.fights.map((f) => f.grappledGap)).toFixed(2)].join(' ') + '\n');
+    expect(never.wins).toBeLessThanOrEqual(4);
+    expect(never.spoiled).toBeLessThanOrEqual(8);
+    expect(half.wins).toBeGreaterThanOrEqual(12);
+    expect(half.spoiled).toBeGreaterThan(half.shots / 3);
+    expect(every.wins).toBeGreaterThanOrEqual(18);
+    expect(Math.min(...every.seconds)).toBeGreaterThan(35);
+    expect(every.spoiled).toBeGreaterThan(every.shots * 0.85);
+  }, 240_000);
+});
