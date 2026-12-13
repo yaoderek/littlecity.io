@@ -6,12 +6,13 @@ import type { Empire, NationId, Power } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
-import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR, SQUAD } from '../tuning';
+import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR } from '../tuning';
 import { assaultRaider, chooseRaider, FIGHTING_BAG, raiderOfRaid, raidSize, readFightingBag, stolenBy, stolenFrom } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
 import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
+import { canTrain, firstSquad, mendTick, trainedShare, trainSquad, trainTick } from '@/life/lights/fighting/squads/squads';
 
 /** A claimed stone is broken (only the Big One breaks one): Lighthouse 9 asks it of its sealed cap. */
 export { broken } from '@/life/lights/fighting/powers/powers';
@@ -138,14 +139,10 @@ export function installFighting(ctx: Ctx): void {
   }
   /** Squads trained on clock time; nations' assaults only while the game is played; their fleets rebuilt. */
   function warTick(): boolean {
-    let changed = false;
-    for (const q of s.squads)
-      if (q.state === 'training' && s.now - q.startedAt >= SQUAD.minutes * 60_000) {
-        q.state = 'ready';
-        emit('trained', { squad: q.id, barracks: q.barracks });
-        changed = true;
-      }
+    // Each squad trains for its own kind's seconds (squads/<name>/); one sent home is whole again after its time.
+    let changed = trainTick(ctx);
     if (changed) ctx.checkChapter();
+    if (mendTick(ctx)) changed = true;
     for (const id of NATION_IDS) {
       const n = s.nations[id];
       if (!n || !n.noticed || n.beaten) continue;
@@ -225,28 +222,22 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
       return ctx.barracksList.map((b) => {
         const on = s.squads.find((q) => q.barracks === b.key && q.state === 'training');
         const t = ctx.homeTownsAt.findIndex((h) => h.id === b.town);
+        // The first kind's (squads/<name>/ `first`): what `train(key)` trains. The other kinds: the ground's `kinds()`.
+        const first = firstSquad();
         return {
           key: b.key,
           at: b.at,
           town: b.town,
-          price: SQUAD.price,
-          people: SQUAD.people,
-          training: on ? { squad: on.id, progress: Math.min(1, (s.now - on.startedAt) / (SQUAD.minutes * 60_000)) } : null,
-          can: !on && s.gold >= SQUAD.price && (ctx.townPeople[Math.max(0, t)] ?? 0) >= SQUAD.people,
+          price: first.price,
+          people: first.people,
+          training: on ? { squad: on.id, progress: trainedShare(ctx, on) } : null,
+          can: !on && s.gold >= first.price && (ctx.townPeople[Math.max(0, t)] ?? 0) >= first.people,
         };
       });
     },
     train(key_) {
-      const b = ctx.barracksList.find((x) => x.key === key_);
-      if (!b || s.squads.some((q) => q.barracks === key_ && q.state === 'training') || s.gold < SQUAD.price) return false;
-      const t = Math.max(0, ctx.homeTownsAt.findIndex((h) => h.id === b.town));
-      if ((ctx.townPeople[t] ?? 0) < SQUAD.people || s.people < SQUAD.people) return false;
-      s.gold -= SQUAD.price;
-      s.people -= SQUAD.people; // they leave their homes for the barracks: the homes take settlers again
-      s.squads.push({ id: s.nextSquad++, barracks: key_, town: b.town, state: 'training', ship: null, startedAt: s.now });
-      ctx.restaff();
-      emit('changed', null);
-      return true;
+      // The first kind; a kind by name through the squads' slot (squads/squads.ts `trainSquad`).
+      return canTrain(ctx, key_, firstSquad()) && trainSquad(ctx, key_, null);
     },
     squads() {
       return s.squads.map((q) => ({ id: q.id, barracks: q.barracks, town: q.town, state: q.state, ship: q.ship }));
