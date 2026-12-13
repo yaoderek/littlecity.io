@@ -30,7 +30,7 @@ function inChapter3(gold = 0, blocks = 0): Empire {
 describe('the boat', () => {
   test('lies wrecked until chapter 3; mending her costs gold, no blocks', () => {
     const early = createEmpire(1, { ...(createEmpire(1, null, 0).snapshot() as object), gold: 1000 }, 0);
-    expect(early.boat).toEqual({ repaired: false, cost: BOAT_REPAIR });
+    expect(early.boat).toEqual({ repaired: false, cost: BOAT_REPAIR, pier: true }); // not told where the sea is: no pier to judge (Sea 15)
     expect(BOAT_REPAIR).toBe(150);
     expect(early.repairBoat()).toBe(false); // chapter 1
     const poor = inChapter3(BOAT_REPAIR - 1, 100);
