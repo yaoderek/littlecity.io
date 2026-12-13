@@ -448,7 +448,7 @@ describe('one ship against one ship', () => {
 describe('her hull by craft (order 05f)', () => {
   test("a galleon's rectangle is the galleon's, a cog's the cog's; the first boat's, and one with no craft told, is HULL", () => {
     const at = { x: 50, z: 50, heading: 90 };
-    const box = (kind?: string) => boxOfShip({ ...at, craft: kind ? { kind, ship: kind === 'first' ? null : 1 } : null });
+    const box = (kind?: string) => boxOfShip({ ...at, craft: kind ? { kind } : null });
     expect([box('galleon').long, box('galleon').beam]).toEqual([...hullOf('galleon')]);
     expect([box('cog').long, box('cog').beam]).toEqual([...hullOf('cog')]);
     expect([box('first').long, box('first').beam]).toEqual([...HULL]);
