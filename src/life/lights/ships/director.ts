@@ -12,18 +12,14 @@
 import type { CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import type { Empire, Ship, ShipKind, Yard } from '@/empire/lights-api';
+import { drawingOf, SKIFF_SCALE } from '@/empire/voyage/sailing';
 import type { Afloat, YardHooks, YardOrder } from './hooks';
 
 /** The part of the rules the ships read. */
 export type ShipsEmpire = Pick<Empire, 'ships' | 'yards' | 'on'>;
 
-/** A skiff is drawn as a small cog: a single mast, her castles low. */
-export const SKIFF_SCALE = 0.72;
-
-/** The drawing a ship of this kind is built and sails in, and its scale. */
-export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon'; scale: number } {
-  return kind === 'galleon' ? { hull: 'galleon', scale: 1 } : { hull: 'cog', scale: kind === 'skiff' ? SKIFF_SCALE : 1 };
-}
+/** A ship's drawing and its scale live in the rules (src/empire/voyage/sailing.ts, beside `HULL`), given on from here. */
+export { drawingOf, SKIFF_SCALE };
 
 /** Her paint (a seed for the drawing's look), from her id: the same every time she is drawn. */
 export function lookOf(ship: number): number {

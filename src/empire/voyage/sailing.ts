@@ -18,6 +18,8 @@
 // Positions are world columns (x, z: a column's middle is +0.5); headings are CameraPose.yaw's degrees
 // (0 looks toward −z, 90 toward −x).
 
+import type { ShipKind } from '@/empire/lights-api';
+
 export const HELM = {
   /** Columns a second at full speed (a first voyage to the beacon is 80 to 130 columns: under a minute). */
   top: 2.6,
@@ -51,6 +53,14 @@ export const SLIDE = { keep: 0.4, ease: 20, offs: [15, 30, 45, 60, 75, 90, 105, 
  * about 3.2 by 1.3), taken in a little at the rounded bow and stern.
  */
 export const HULL: readonly [length: number, beam: number] = [3.1, 1.25];
+
+/** A skiff is drawn as a small cog: a single mast, her castles low. */
+export const SKIFF_SCALE = 0.72;
+
+/** The drawing a ship of this kind is built and sails in, and its scale (src/life/lights/ships draws her by it). */
+export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon'; scale: number } {
+  return kind === 'galleon' ? { hull: 'galleon', scale: 1 } : { hull: 'cog', scale: kind === 'skiff' ? SKIFF_SCALE : 1 };
+}
 
 export interface Boat {
   x: number;
