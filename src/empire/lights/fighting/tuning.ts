@@ -4,18 +4,18 @@
  * Raids (design 11.1, 11.2). The first sets out 10 minutes of play after the first deal (the contract said
  * 90 s; at 90 s chapter 4 was over in under five minutes, before a second call or a friend to warn; at 10
  * minutes three calls come first, the town turns friendly and warns, and the cannon can be afforded), then at most one in 12
- * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Sails show 60 s
- * from shore when a friendly town warned, 25 s if not. One raider per 8 people (2–12), a longship per four
+ * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Fighting 03a: the
+ * bell rings 60 s before the first keel touches; a friendly town's warning comes 30 s before the bell (90 s out). One raider per 8 people (2–12), a longship per four
  * (1–3); the first is 3 raiders in one ship. Raiders at the treasury take 10% of it, 150 at most; the first 40
- * at most. A raid never reported over is closed, nothing lost, after 5 minutes of play. Platform 05: at most 50 and
+ * at most. A raid never reported over is closed, nothing lost, after 3 minutes of play (03a; was 5). Platform 05: at most 50 and
  * the first at most 15 (were 150 and 40), the same share of Home 03's gold: under a minute of chapter 4's 1.30 g/s.
  */
 export const RAID = {
   afterFirstDeal: 600,
   every: 720,
   touchedWithin: 120,
-  warnedLead: 60,
-  unwarnedLead: 25,
+  warnedLead: 90,
+  unwarnedLead: 60,
   peoplePerRaider: 8,
   raidersMin: 2,
   raidersMax: 12,
@@ -24,7 +24,28 @@ export const RAID = {
   stealShare: 0.1,
   stealMax: 50,
   firstStealMax: 15,
-  staleAfter: 300,
+  staleAfter: 180,
+  // ── The raid as a plan (Fighting 03a, ./raid-plan.ts): seconds after the bell, columns from the beach ──
+  /** Raiders go for her buildings (and her gold) within this many columns of the beach, no farther. */
+  reach: 14,
+  /** The bell's line names her building nearest the beach within this many columns. */
+  shoreName: 12,
+  /** A raider walks this many columns a second, over `detour` times the straight way. */
+  walk: 1.5,
+  detour: 1.3,
+  /** A torch is at the eaves this long before the building catches. */
+  torch: 6,
+  /** The horn, this long after the first keel touches: every raider ashore turns for his ship. */
+  horn: 45,
+  /** A longship is ashore this long at most; she pushes off `pushOff` after her last raider is aboard. */
+  ashoreMost: 60,
+  pushOff: 3,
+  /** Each longship after the first touches this much later (three: bell to end never over 125 s). */
+  shipGap: 2,
+  /** The first raid burns at most this many blocks' worth of squares (a first raid lost outright: 2 blocks). */
+  firstBurnBlocks: 2,
+  /** When the last hold lifts (away, at a helm, in a fight), the next raid is at least this far off. */
+  afterHold: 30,
 } as const;
 
 /** Mend (design 11.2): one block per three damaged squares, or gold at 80% of those blocks' price. */
