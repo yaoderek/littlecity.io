@@ -84,10 +84,21 @@ export function reachOf(ctx: Ctx): Reach {
   /** The last answer: the walking graph it was found on, the landings it counted, and the home ids it reached. */
   let last: { nav: unknown; key: string; reached: Set<number>; seen: Set<number> } | null = null;
 
-  /** Each home's door node, as the walks have it (else the node nearest its door). */
-  function doorNode(h: Home): number | null {
+  /**
+   * Where a home's people step out: its door's node, as the walks have it; a home whose door is on no walk (a
+   * door against a wall or a slope) steps out wherever a walk comes within LANDING_NEAR columns of it.
+   */
+  function doorNodes(h: Home): number[] {
     const nav = ctx.walks.nav!;
-    return ctx.walks.door.get(h.id) ?? nav.nodeAt.get(h.door) ?? nodeNear(nav, keyX(h.door), keyZ(h.door));
+    const d = ctx.walks.door.get(h.id) ?? nav.nodeAt.get(h.door);
+    if (d !== undefined) return [d];
+    const x = keyX(h.door), z = keyZ(h.door);
+    const out: number[] = [];
+    for (let i = 0; i < nav.nodes.length; i++) {
+      const c = nav.nodes[i]!.cell;
+      if (Math.abs(keyX(c) - x) <= LANDING_NEAR && Math.abs(keyZ(c) - z) <= LANDING_NEAR) out.push(i);
+    }
+    return out;
   }
 
   function find(): Set<number> | null {
@@ -105,17 +116,14 @@ export function reachOf(ctx: Ctx): Reach {
       if (c !== null) start = nav.nodeAt.get(c) ?? nodeNear(nav, keyX(c), keyZ(c), LANDING_NEAR);
     }
     const reached = new Set<number>();
-    const doors = new Map<number, number | null>();
-    for (const h of homes) doors.set(h.id, doorNode(h));
+    const doors = new Map<number, number[]>();
+    for (const h of homes) doors.set(h.id, doorNodes(h));
     if (start === null) {
       // No pier and no fire: no walk can be judged; every home is reached (the town before its landing).
       for (const h of homes) reached.add(h.id);
     } else {
       const part = nav.part[start];
-      for (const h of homes) {
-        const d = doors.get(h.id);
-        if (d !== null && d !== undefined && nav.part[d] === part) reached.add(h.id);
-      }
+      for (const h of homes) if (doors.get(h.id)!.some((d) => nav.part[d] === part)) reached.add(h.id);
     }
     // An old save: each lived-in home no walk reaches is a place landed at (in the order homes fill).
     if (b.keep) {
@@ -135,10 +143,7 @@ export function reachOf(ctx: Ctx): Reach {
         if (n !== null) starts.push(n);
       }
       const near = walkOut(nav, starts, LANDED_REACH);
-      for (const h of homes) {
-        const d = doors.get(h.id);
-        if (d !== null && d !== undefined && near.has(d)) reached.add(h.id);
-      }
+      for (const h of homes) if (doors.get(h.id)!.some((d) => near.has(d))) reached.add(h.id);
     }
     last = { nav, key: `${b.landed.join(',')}|${s.fire.x},${s.fire.z}|${ctx.homeList.length}|0`, reached, seen: new Set(homes.map((h) => h.id)) };
     return reached;
