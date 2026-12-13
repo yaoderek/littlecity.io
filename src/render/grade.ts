@@ -37,6 +37,11 @@ export interface Grade {
   glow: number;
   /** 0 by day to 1 in full night: stars. */
   stars: number;
+  /**
+   * The Empire's dusk and dawn only (Home 05d): what green things are multiplied by on top of the tint, so
+   * grass stays green under an apricot light. Absent: nothing (Free build always).
+   */
+  leaf?: Rgb;
 }
 
 const rgb = (hex: string): Rgb => {
@@ -60,6 +65,8 @@ interface Key {
   sat: number;
   slope: number;
   cast: number;
+  /** Green things' own share of the light, on top of the tint (the Empire's half-way stops only). */
+  leaf?: Rgb;
 }
 
 // ── the Empire's own night (Home 05) ────────────────────────────────────
@@ -75,7 +82,12 @@ const EMPIRE_NIGHT: Key = { tint: rgb('#4f4aa8'), shade: rgb('#3d2c78'), chroma:
 // apricot, then gold on the grass with the day's long shadows, then the day; at dusk the same going down.
 // Each stop is [how far through the stretch, the key there]; between stops the keys are blended straight.
 const ROSE: Key = { tint: rgb('#c96c96'), shade: rgb('#804392'), chroma: 0.92, contrast: 1.9, sea: 1.12, lift: rgb('#1c0a1c'), ink: rgb('#241030'), sat: 1.06, slope: 0.5, cast: 0.45 };
-const APRICOT: Key = { tint: rgb('#ffb486'), shade: rgb('#c97c98'), chroma: 1.2, contrast: 1.5, sea: 1.06, lift: rgb('#10060a'), ink: rgb('#3a2030'), sat: 1.06, slope: 0.5, cast: 0.62 };
+// Home 05d: one multiply cannot keep sand apricot and grass green (green under apricot is khaki). So at the
+// half-way stop green things have a share of their own, `leaf`: less of the red and more of the green, which
+// lands the grass where the gold stop has it while the sand and the paper stay apricot. It fades in from the
+// stop before and out to the stop after with the rest of the key.
+const LEAF: Rgb = [0.91, 1.24, 1.07];
+const APRICOT: Key = { tint: rgb('#ffb486'), shade: rgb('#c97c98'), chroma: 1.2, contrast: 1.5, sea: 1.06, lift: rgb('#10060a'), ink: rgb('#3a2030'), sat: 1.06, slope: 0.5, cast: 0.62, leaf: LEAF };
 const GOLD: Key = { tint: rgb('#ffe2a6'), shade: rgb('#e6b7a4'), chroma: 1.25, contrast: 1.2, sea: 1, lift: rgb('#070302'), ink: rgb('#402c2c'), sat: 1.04, slope: 0.55, cast: 0.7 };
 const PLUM: Key = { tint: rgb('#8f549c'), shade: rgb('#5c3486'), chroma: 1.05, contrast: 2.3, sea: 0.86, lift: rgb('#190a22'), ink: rgb('#1a0c2c'), sat: 1.02, slope: 0.9, cast: 0.4 };
 type Stop = readonly [number, Key];
@@ -110,7 +122,9 @@ function freeKeys(): Record<'day' | 'dusk' | 'night' | 'dawn', Key> {
     dawn: { tint: rgb(GRADE.dawnTint), shade: rgb(GRADE.dawnShade), chroma: GRADE.dawnChroma, contrast: GRADE.dawnContrast, sea: GRADE.dawnSea, lift: rgb(GRADE.dawnLift), ink: rgb(GRADE.dawnInk), sat: GRADE.dawnSat, slope: GRADE.dawnSlope, cast: GRADE.dawnCast },
   };
 }
+const ONE: Rgb = [1, 1, 1];
 const blend = (a: Key, b: Key, t: number): Key => ({
+  ...(a.leaf || b.leaf ? { leaf: mix(a.leaf ?? ONE, b.leaf ?? ONE, t) } : {}),
   tint: mix(a.tint, b.tint, t),
   shade: mix(a.shade, b.shade, t),
   chroma: a.chroma + (b.chroma - a.chroma) * t,
@@ -157,6 +171,11 @@ export function gradeAt(time: TimeSignal): Grade {
 
 const lum = (c: Rgb): number => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
 
+/** How green a colour of the drawing is, 0 to 1: grass, leaves and reeds 1; sand, timber, paper and the sea 0. */
+export function leafy(c: Rgb): number {
+  return smooth(((c[1] - Math.max(c[0], c[2])) / Math.max(c[1], 1e-3) - 0.03) / 0.09);
+}
+
 /**
  * What the grade does to one colour of the drawing (sRGB in, sRGB out). `facing` is the cosine
  * between the surface and the light: 1 for the paper and for faces square to the light. This is the
@@ -170,6 +189,10 @@ export function gradeColor(c: Rgb, g: Grade, facing = 1): Rgb {
   const lit = smooth((facing + 0.15) / 0.5);
   const tint = mix(g.shade, g.tint, lit);
   out = [out[0] * k * tint[0], out[1] * k * tint[1], out[2] * k * tint[2]];
+  if (g.leaf) {
+    const own = mix(ONE, g.leaf, leafy(c));
+    out = [out[0] * own[0], out[1] * own[1], out[2] * own[2]];
+  }
   l = lum(out);
   return [l + (out[0] - l) * g.sat + g.lift[0], l + (out[1] - l) * g.sat + g.lift[1], l + (out[2] - l) * g.sat + g.lift[2]];
 }
