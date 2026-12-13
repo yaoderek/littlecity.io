@@ -58,6 +58,67 @@ Drawings, the barracks' pills, pictures (09b). The Red Fort and the Iron Wall th
 ## Result   (the builder fills this in, then stops)
 Say first: `claimGarrison`'s shape and the lines Lighthouses 6 and 7 write.
 
+**`claimGarrison`** (on the context, put there by `installFighting` before any content installs, as `claimStone`
+is; `src/life/lights/fighting/squads/garrisons.ts`):
+
+    ctx.claimGarrison(id: string, where: { x, z }, men: number, wall: 'none' | 'timber' | 'iron',
+                      gate: { x, z, open?: true } | null): void
+
+`where` is the men's place, `gate` the way in: a gate to break (shut), `{ x, z, open: true }` for a wall's open
+side, null for no way in but over a timber wall (ladders only). Claims are made again every load, in the
+content's install; what happened (the fallen and when, the gate, beaten) is saved in `s.content['@garrisons']`.
+`garrisonBeaten(ctx, id)` (exported from `src/empire/lights/fighting/rules.ts`; `beaten` in garrisons.ts) answers,
+false for an id nobody claimed.
+
+Lighthouse 6, in its install (the gate and the beacon from the fort's site):
+
+    ctx.claimGarrison('red-fort', site.beacon, 20, 'timber', { x: site.gate.x, z: site.gate.z });
+    // its goal:
+    ready: () => garrisonBeaten(ctx, 'red-fort'),
+
+Lighthouse 7, in its install (`bridgeEnd` the square where the islet's bridge lands; iron everywhere else):
+
+    ctx.claimGarrison('iron-wall', wall.middle, 20, 'iron', { x: bridgeEnd.x, z: bridgeEnd.z, open: true });
+    ready: () => garrisonBeaten(ctx, 'iron-wall'),
+
+**What was built** (commits 153d313f, 029dc604, bc18fb5e, 475daf79, ad1ae943, and this one):
+- The slot: `src/life/lights/fighting/squads/<name>/<name>.rules.ts` → `defineSquad`, found by file name
+  (`squads.ts`), a README. `spears` (2,000, 8, 120 s; 8 men; `first`), `ladders` (1,200, 6, 90 s; 6 men, over
+  10 s, opens 10 s), `archers` (1,500, 6, 90 s; 6 men, reach 4). The Empire's `train(key)` names no kind (it
+  trains the first); `ground.train(key, kind)` trains any. A kind is saved in `s.content['@squads']` only when
+  it is not spears, so old saves are spears and a spears-only town saves as before (squads.test.ts: one trained,
+  one 30 s into training, load and mean the same).
+- The ground fight: `squads/ground.rules.ts` (`defineRules('ground')`, numbers `GROUND`; a pure `groundStep`
+  used by the tick and the sizing). The api takes the fleet's shape: `pick/add/all/drop/picked`, `marchTo(x, z)`,
+  `storm(garrison)`; also `cross(squad, x, z)` (over a bridge), `blast(power, x, z)`, `gunHit(garrison, x, z)`,
+  `way(fn)`, `lay(...)` (a scene's garrison), `kinds/canTrain/train/kindOf/mending/homePieces`, `told`.
+  Squads ashore come from 06a's `landed`.
+- Her side strikes first in each volley (she comes on). Without it no change of the one number gives both
+  "16 v 16 wins" and "16 v 20 loses".
+- Archers at home is **a new defence folder**, `src/life/lights/fighting/defences/archers-home/`, riding an
+  `archers` piece, through one new, optional bell field in `defence.ts`, `throws` (seconds; within `around`),
+  and an optional `thrown` list in `defend`'s answer, present only when a defence throws. 07a's tests are
+  untouched and pass. Spears at home is still the `squad` defence on a `barracks` piece.
+
+**Sizing** (ground.sizing.test.ts, 300 seeds, no hands): the one number, "one time in four", is now
+**two times in five** (`GROUND.fells` 0.25 → 0.4). Win rates: two spears v 16 behind timber 0.83 (≥ 0.8);
+two spears v 20 0.33 (≤ 0.4); two spears with ladders v 20 0.97 (≥ 0.6); spears, spears, archers over a bridge
+v the Iron Wall's 20 0.95 (≥ 0.6).
+
+**Not done / left to others**
+- The bridge in `squads-bridge` is not laid: the squads are set ashore at a bridge's end (`cross`) and the iron
+  garrison stands 12 columns on. The scene `barracks` id is src/app's (pieces5.ts); the remake is
+  `squads-barracks`.
+
+**Asks**
+- Life/shell: hand `defencesOf` the pieces from `ground.homePieces(at)` instead of one `barracks` piece per
+  squad, or archers at home also march as spears.
+- Shell: call `ground.blast(power, x, z)` where a Bomb or the Big One falls (the Empire's `usePower` takes no
+  place), `ground.gunHit(garrison, x, z)` when a ship's ball lands on a garrison, and `ground.way(fn)` with the
+  settlers' way-finding (the rules fall back to their own over land and bridge squares).
+- 09b: draw `troops()`, `garrisons()` and `told`, with the lines `ground.*` and `<kind>.name/price`.
+- App owner: point the old `barracks` scene at `squads-barracks`, or drop it.
+
 ## Director's notes (2026-12-13, before the start)
 - 06a, 07a and 08a have merged. Squads at home are a defence already: `src/life/lights/fighting/defences/squad/`
   (07a's slot, `defend(plan, defences, seed)` gathers them). `spears` at the bell goes through that folder
