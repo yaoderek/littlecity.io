@@ -1,7 +1,7 @@
 // Lend a hand (Home 02): the work a tap may start, the nearest free person by the walk, paid once.
 
 import { describe, expect, test } from 'vitest';
-import { keyX, keyZ } from '@/core/grid';
+import { key, keyX, keyZ } from '@/core/grid';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire } from '../../lights-api';
 import { FIRST_DARK } from '../sky';
@@ -81,6 +81,10 @@ describe('lend a hand', () => {
       createEmpire(1, null, 0),
       400,
     );
+    // The far home is across the water from the first town: its people come by boat (Home 03b).
+    const n = e.embark(10);
+    expect(n).toBeGreaterThan(0);
+    expect(e.land(n, key(30, 1, 12))).toBe(n);
     const h = fells(e).find((x) => near(x.at, 18, 10, 0))!;
     expect(h).toBeDefined();
     const go = e.lend(h.key)!;

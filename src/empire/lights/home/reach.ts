@@ -51,24 +51,35 @@ const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.
 
 export function reachOf(ctx: Ctx): Reach {
   const s = ctx.s;
-  /** Home's bag, its `reach` read so that a missing or broken part never throws (and written back whole). */
-  function bag(): ReachBag {
-    let b = s.content[HOME_BAG] as Record<string, unknown> | undefined;
-    if (!b || typeof b !== 'object' || Array.isArray(b)) b = s.content[HOME_BAG] = { ...(b && typeof b === 'object' ? b : {}) } as Record<string, unknown>;
-    const r = b.reach as Partial<ReachBag> | undefined;
-    if (r && typeof r === 'object' && Array.isArray(r.landed) && typeof r.carried === 'number') {
+  /**
+   * Home's `reach`, read so that a missing or broken part never throws. Written into the save only when it first
+   * matters (a look with a walking graph, or people carried), so a save that never got so far is left untouched.
+   */
+  let held: ReachBag | null = null;
+  function read(): ReachBag {
+    const b = s.content[HOME_BAG] as Record<string, unknown> | undefined;
+    const r = (b && typeof b === 'object' && !Array.isArray(b) ? b.reach : undefined) as Partial<ReachBag> | undefined;
+    if (r && typeof r === 'object' && Array.isArray(r.landed) && r.landed.every((c) => typeof c === 'number' && Number.isFinite(c)) && typeof r.carried === 'number') {
       if (r.carried > s.people || r.carried < 0 || !Number.isInteger(r.carried)) r.carried = Math.max(0, Math.min(s.people, Math.floor(num(r.carried, 0))));
       return r as ReachBag;
     }
-    const landed = r && typeof r === 'object' && Array.isArray(r.landed) ? r.landed.filter((c): c is CellKey => typeof c === 'number' && Number.isFinite(c)) : [];
-    const fresh: ReachBag = { landed, carried: Math.max(0, Math.min(s.people, Math.floor(num(r?.carried, 0)))) };
-    // No `reach` at all: a new game (nothing played) starts clean; an old save keeps its homes.
-    if (!r && s.played > 0) fresh.keep = true;
-    else if (r && (r as ReachBag).keep === true) fresh.keep = true;
-    b.reach = fresh;
-    return fresh;
+    if (held) return held;
+    const ok = r && typeof r === 'object';
+    const landed = ok && Array.isArray(r.landed) ? r.landed.filter((c): c is CellKey => typeof c === 'number' && Number.isFinite(c)) : [];
+    held = { landed, carried: Math.max(0, Math.min(s.people, Math.floor(num(ok ? r.carried : 0, 0)))) };
+    // No `reach` at all: a new game (nothing played yet) starts clean; an old save keeps its homes.
+    if ((!ok && s.played > 0) || (ok && (r as ReachBag).keep === true)) held.keep = true;
+    return held;
   }
-  bag();
+  /** The same, written into Home's bag of the save. */
+  function bag(): ReachBag {
+    const r = read();
+    let b = s.content[HOME_BAG] as Record<string, unknown> | undefined;
+    if (!b || typeof b !== 'object' || Array.isArray(b)) b = s.content[HOME_BAG] = {} as Record<string, unknown>;
+    if (b.reach !== r) b.reach = r;
+    held = null;
+    return r;
+  }
 
   /** The last answer: the walking graph it was found on, the landings it counted, and the home ids it reached. */
   let last: { nav: unknown; key: string; reached: Set<number>; seen: Set<number> } | null = null;
@@ -81,8 +92,8 @@ export function reachOf(ctx: Ctx): Reach {
 
   function find(): Set<number> | null {
     const nav = ctx.walks.nav;
-    const b = bag();
     if (!nav || nav.nodes.length === 0) return last?.reached ?? null;
+    const b = bag();
     const key = `${b.landed.join(',')}|${s.fire.x},${s.fire.z}|${ctx.homeList.length}|${b.keep ? 1 : 0}`;
     if (last && last.nav === nav && last.key === key) return last.reached;
     const homes = ctx.homeList;
@@ -143,7 +154,7 @@ export function reachOf(ctx: Ctx): Reach {
 
   function filled(): Map<number, number> {
     const out = new Map<number, number>();
-    let left = Math.max(0, Math.min(s.people - bag().carried, ctx.homes));
+    let left = Math.max(0, Math.min(s.people - read().carried, ctx.homes));
     for (const h of ctx.homeList) {
       if (left <= 0) break;
       if (!reached(h)) continue;
@@ -162,7 +173,7 @@ export function reachOf(ctx: Ctx): Reach {
   function homeless(): number {
     let housed = 0;
     for (const k of filled().values()) housed += k;
-    return Math.max(0, Math.min(s.people, ctx.homes) - bag().carried - housed);
+    return Math.max(0, Math.min(s.people, ctx.homes) - read().carried - housed);
   }
 
   function unreached(): Unreached[] {
@@ -193,5 +204,5 @@ export function reachOf(ctx: Ctx): Reach {
     return k;
   }
 
-  return { reached, lived, filled, unreached, homeless, carrying: () => bag().carried, embark, land };
+  return { reached, lived, filled, unreached, homeless, carrying: () => read().carried, embark, land };
 }
