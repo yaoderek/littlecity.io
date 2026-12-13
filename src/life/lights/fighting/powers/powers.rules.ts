@@ -3,7 +3,7 @@
 // context by installFighting; today's three keep working through the Empire's own powers()/buyPower/usePower too.
 // No bag of its own: Fighting keeps the powers (`s.content['@powers']`, and the raid's three where they always were).
 import { defineRules } from '@/empire/lights/shared/content';
-import { buyPowerOf, heldOf, lateOf, liveFogs, powerNamed, powersOf, priceOf, usePowerOf, type At, type PowerAt, type PowerUse } from './powers';
+import { broken, buyPowerOf, heldOf, lateOf, liveFogs, powerNamed, powersOf, priceOf, usePowerOf, type At, type PowerAt, type PowerUse } from './powers';
 import type { PowerKind } from './define';
 
 export interface PowersApi {
@@ -21,6 +21,9 @@ export interface PowersApi {
   fogs(): readonly { x: number; z: number; r: number; until: number }[];
   /** Seconds later a longship beaches (a wave caught it, or it lies in a fog now). */
   late(id: string, at?: At): number;
+  /** Claims stone at a place (a prepared scene; content claims through `ctx.claimStone`). */
+  claimStone(id: string, where: At): void;
+  broken(id: string): boolean;
 }
 
 export default defineRules<object, PowersApi>({
@@ -37,6 +40,8 @@ export default defineRules<object, PowersApi>({
         usePower: (name, at) => usePowerOf(ctx, name, at),
         fogs: () => liveFogs(ctx).map((f) => ({ x: f.x, z: f.z, r: f.r, until: f.until })),
         late: (id, at) => lateOf(ctx, id, at),
+        claimStone: (id, where) => ctx.claimStone(id, where),
+        broken: (id) => broken(ctx, id),
       },
     };
   },
