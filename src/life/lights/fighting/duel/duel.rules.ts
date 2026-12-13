@@ -77,6 +77,9 @@ export const DUEL = {
   stand: 2,
   alongside: 0.6,
   gap: 0.35,
+  /** Her own turn carries her hull into a foe's: it is shouldered aside to this much water, at most `shove` columns. */
+  shoved: 0.05,
+  shove: 4,
   /**
    * The stern chase: a hunter that has chased her this many seconds in its reach with no bearing bears away, its bow
    * this many degrees off her, until it has fired; then it takes up the chase again.
@@ -360,6 +363,27 @@ export default defineRules<DuelBag, Duel>({
       const off = Math.abs(turnFrom(her.heading, headingOf(f.x - her.x, f.z - her.z)));
       return bears(f, her) && off > DUEL.arc && off < 180 - DUEL.arc;
     };
+    /**
+     * Her own turn carried her hull into the foe's (it never moves into hers): it is shouldered aside, out across
+     * her beam on its own side, else along her keel, else across to her other side, onto water and DUEL.shoved clear
+     * of every ship of hers. Its bow is kept. True if it moved.
+     */
+    function shoulder(f: Foe): boolean {
+      const h = f.heading ?? 0;
+      for (const o of seen) {
+        if (hullGap(boxOfFoe(f), boxOfShip(o)) >= 0) continue;
+        const [hx, hz] = directionOf(o.heading);
+        const side = (f.x - o.x) * -hz + (f.z - o.z) * hx >= 0 ? 1 : -1, along = (f.x - o.x) * hx + (f.z - o.z) * hz >= 0 ? 1 : -1;
+        for (const [ux, uz] of [[-hz * side, hx * side], [hx * along, hz * along], [hz * side, -hx * side]] as const)
+          for (let k = 0.05; k <= DUEL.shove; k += 0.05) {
+            const x = f.x + ux * k, z = f.z + uz * k;
+            if (!water(x, z)) break;
+            const b = boxOfFoe(f, x, z, h);
+            if (seen.every((p) => hullGap(b, boxOfShip(p)) >= DUEL.shoved)) return moveFoe(ctx, f.id, x, z, h);
+          }
+      }
+      return false;
+    }
     /** Steps by water to her cell, from every water cell inside the foe's home (or DUEL.apart × 2 of her): kept while she stays in her cell. */
     const fields = new Map<string, { key: string; step: Map<number, number> }>();
     const cell = (x: number, z: number): number => Math.floor(x) * 4096 + Math.floor(z);
@@ -562,6 +586,7 @@ export default defineRules<DuelBag, Duel>({
         const herMark = seen.find((o) => o.helm);
         const beaten = !!herMark && crippled(herCraft);
         const whole = seen.filter((o) => !crippled(o.craft));
+        for (const f of foesOf(ctx)) if (f.afloat && f.armed && shoulder(f)) changed = true;
         const foes = foesOf(ctx).filter((f) => f.afloat && f.armed);
         const ids = new Set(foes.map((f) => f.id));
         for (const id of [...aims.keys()]) if (!ids.has(id)) aims.delete(id);
