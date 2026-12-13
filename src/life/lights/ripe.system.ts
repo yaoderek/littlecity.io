@@ -9,9 +9,8 @@
 //              asks the empire to gather it: `gather(key, 'tap')`
 //   the work   the town's people come out (the residents, through the town's own chains: the board) and
 //              do it where it grows (mow, pick, haul the net), then carry the goods stop by stop
-//              (`gathering.stops`), telling the empire at each (`carried(id, stop)`); the pay rises in
-//              coins where the journey ends. With a wait of over ten seconds before any pay, a first coin
-//              rises where the work begins, as it begins
+//              (`gathering.stops`), telling the empire at each (`carried(id, stop)`). Its coin has risen
+//              already: one, from the bubble, at the tap, every time (Home 10; gold.system.ts coinFrom)
 //   nobody     a town with nobody free to go (or a test without a board): the goods are taken along the
 //              stops at a walk's pace all the same, and the pay rises at the end
 //
@@ -39,7 +38,7 @@ import { raidsOf } from '../raid/raids';
 import type { Board, Chain, PlanStep } from '../town/board';
 import { reaches } from '../town/hands';
 import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire } from './empire';
-import { riseTo } from './gold.system';
+import { coinFrom } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
 
@@ -279,13 +278,14 @@ function play(st: State, g: Gathering, board: Board | null): boolean {
   return true;
 }
 
-/** The work has begun: with a long wait before the pay, a first coin rises where it is. */
-function startedWork(st: State, pl: Playing): void {
+/**
+ * The work has begun. (Home 10: no coin here any more. With a long wait before the pay a first coin used to
+ * rise where the work began, and with a short one none did until the journey's end: "I don't know why it
+ * doesn't play that for some, and it does for others". The coin now rises at the tap, always: tapRipe.)
+ */
+function startedWork(_st: State, pl: Playing): void {
   if (pl.first || pl.done || pl.wait <= FIRST_COIN_AFTER) return;
   pl.first = true;
-  st.firsts++;
-  const p = standAt(st.shape, pl.at);
-  riseTo(st.stage, p.x, p.y + 0.6, p.z, 1);
 }
 
 /** A tap on a ripe bubble: popped, and gathered (now, or as soon as hands are free). */
@@ -299,6 +299,12 @@ export function tapRipe(stage: LifeStage, key: string): boolean {
   st.pops.push({ x: b.x, y: b.y, z: b.z, age: 0 });
   const g = e.gather(key, 'tap');
   if (!g) return false;
+  // (Home 10) A click that pays raises its coin at the click, from the bubble, every time: the pay the rules
+  // count when the load is carried in raises no second one.
+  if (g.gold > 0) {
+    coinFrom(stage, b.x, b.y, b.z, g.stops[g.stops.length - 1]);
+    st.firsts++;
+  }
   st.list = st.list.filter((q) => q.key !== key);
   st.waiting.push(g);
   // Remember where it grows (the list no longer has it).

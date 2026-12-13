@@ -7,7 +7,7 @@ import { key } from '@/core/grid';
 import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
-import gold, { blockCardsNow, COIN_SIZE, expectBlockCards, firstSale, FLY, goldOn, onBlockCards, onStarsLanded, RISE, riseTo, steady } from './gold.system';
+import gold, { blockCardsNow, COIN_SIZE, coinFrom, coinTaken, expectBlockCards, firstSale, FLY, goldOn, onBlockCards, onStarsLanded, RISE, riseTo, steady, TOKEN } from './gold.system';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
 function run(e: FakeEmpire | null) {
@@ -102,6 +102,46 @@ describe('steady income raises no coin (Derek, 2026-12-09)', () => {
     expect(steady({ at: 5 }, () => [{ at: 5 }])).toBe(true);
     expect(steady({ at: 5, why: 'deal' }, () => [{ at: 5 }])).toBe(false);
     expect(COIN_SIZE).toBeCloseTo(1 / 1.4);
+  });
+
+  test('(Home 10) a paying click: one coin from where the click was, at once; the pay counted there later (or just now) raises no second', () => {
+    const e = fakeEmpire();
+    const { step, on, rec } = run(e);
+    step(0.1);
+    const stall = key(10, 1, 10);
+    // The click, then the pay some seconds later (a tapped crop, carried in).
+    coinFrom(rec.stage, 30.5, 3, 30.5, stall);
+    step(0.1);
+    expect(on()).toMatchObject({ launched: 1, flying: 1, waiting: 0 });
+    const coin = rec.spawned.find((r) => r.visible && !r.released && r.params[3] === TOKEN)!;
+    expect(Math.abs(coin.matrix[12]! - 30.5)).toBeLessThan(1);
+    step(4);
+    e.emit('earned', { at: stall, gold: 30, why: 'gather' } as never);
+    step(1.2);
+    expect(on().launched).toBe(1);
+    // The next one-time pay there is its own.
+    e.emit('earned', { at: stall, gold: 30, why: 'gather' } as never);
+    step(1.2);
+    expect(on().launched).toBe(2);
+    // The pay first, the click's coin in the same moment (salvage landed): the cell's own coin never sets off.
+    const wreck = key(50, 0, 50);
+    e.emit('earned', { at: wreck, gold: 40, why: 'salvage' } as never);
+    coinFrom(rec.stage, 20.5, 1, 20.5, wreck);
+    step(1.2);
+    expect(on().launched).toBe(3);
+    // Told beforehand with no coin of its own yet (the spar's barrel, opened later).
+    coinTaken(rec.stage, stall);
+    e.emit('earned', { at: stall, gold: 40, why: 'spar' } as never);
+    step(1.2);
+    expect(on().launched).toBe(3);
+    coinFrom(rec.stage, 12, 1, 12);
+    expect(on().launched).toBe(4);
+    // Steady income is never taken for a click's pay.
+    coinTaken(rec.stage, stall);
+    e.emit('earned', { at: stall, gold: 1, why: 'rate' } as never);
+    e.emit('earned', { at: stall, gold: 9, why: 'deal' } as never);
+    step(1.2);
+    expect(on().launched).toBe(4);
   });
 
   test('(Home 06a) the first sale: one coin from the Stall, once; never again for steady pay', () => {

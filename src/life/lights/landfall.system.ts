@@ -44,7 +44,7 @@ import { fireTapped, firstNight, flameStrength, setFirePoint, type FireEmpire } 
 import { setSparsSource, bearingOf, FAR_LIGHT, FAR_PAST, farBeaconOf, farLightAt, farLightStrength, mistPoint, sparSpots, tidePoint } from './shore/night';
 import { catMesh, chestMesh, farLightMesh, sparMesh } from '@/parts/lights/shore';
 import { glintMesh } from '@/parts/lights/art';
-import { riseTo, TOKEN } from './gold.system';
+import { coinFrom, coinTaken, riseTo, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { appView, capFor, facingCamera, rough } from './view';
 import { PACE, Walker, type Pt } from './walker';
@@ -208,6 +208,8 @@ interface State {
   cat: { line: Pt[]; s: number; h: InstanceHandle; sitting: boolean; face: number } | null;
   /** The empire's events the landing listens to (fireHeld). */
   offEmpire: () => void;
+  /** (Home 10) Barrels the rules paid for in gold whose coin has not risen yet. */
+  barrelGold: number;
   /** (Home 04.) A landing shaped since Home 04: two people, six crates on the tide line, the fire lit at dawn. */
   dawn: boolean;
   /** (Home 04.) The opening is playing and nobody is ashore yet: nobody is drawn, the fire is not lit. */
@@ -875,6 +877,19 @@ function throwOn(st: State, s: Settler, key: string | null): void {
 const reachOf = (st: State): number => (st.empire as FireEmpire | null)?.fire?.reach ?? 10;
 const landOf = (st: State) => (x: number, z: number): boolean => !!st.shape && isLand(st.shape, x, z);
 
+/**
+ * (Home 10) What the barrel held rises from it as it is opened: the one coin of a paying click when the rules
+ * paid gold for its spar (`earned`, why 'spar'), a Block's card when they paid a Block (before the town knows
+ * gold). It was three coins either way: gold on the first night, before there is any, and a fourth from the
+ * first house.
+ */
+function barrelPay(st: State, x: number, y: number, z: number): void {
+  if (st.barrelGold > 0) {
+    st.barrelGold--;
+    coinFrom(st.stage, x, y, z);
+  } else riseTo(st.stage, x, y, z, 1, { card: 'blocks' });
+}
+
 /** A barrel or a sea chest washes in on the tide line at the edge of the light; the settler fetches it up to the fire. */
 function wash(st: State, s: Settler, kind: 'barrel' | 'chest'): void {
   const beach = st.beach!, f = beach.fire;
@@ -884,7 +899,7 @@ function wash(st: State, s: Settler, kind: 'barrel' | 'chest'): void {
     // No shore in the light: what it brought rises at the fire.
     s.busy = false;
     goBackIn(st, s);
-    if (kind === 'barrel') riseTo(st.stage, f.x, f.y + 0.5, f.z, 3);
+    if (kind === 'barrel') barrelPay(st, f.x, f.y + 0.5, f.z);
     else riseTo(st.stage, f.x, f.y + 0.5, f.z, 2, { card: 'blocks' });
     return;
   }
@@ -899,7 +914,7 @@ function wash(st: State, s: Settler, kind: 'barrel' | 'chest'): void {
   s.plan.push(
     { wait: 1.2 },
     { go: by, face: at, pose: 'tend', wait: 0.8, act: () => {
-      if (w.kind === 'barrel') riseTo(st.stage, at.x, at.y + 0.35, at.z, 3);
+      if (w.kind === 'barrel') barrelPay(st, at.x, at.y + 0.35, at.z);
       else riseTo(st.stage, at.x, at.y + 0.35, at.z, 2, { card: 'blocks' });
       w.h.release();
       w.glint?.release();
@@ -1089,7 +1104,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {}, dawn: false, held: false };
+    const st: State = { barrelGold: 0, stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {}, dawn: false, held: false };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
@@ -1124,11 +1139,24 @@ export default defineSystem<State>({
       st.offEmpire = () => {};
       st.empire = empire;
       // Round A: the first night's fire held (never down to embers): the blocks it earned rise from it.
-      if (empire)
-        st.offEmpire = empire.on('fireHeld', (p) => {
+      st.barrelGold = 0;
+      if (empire) {
+        const offHeld = empire.on('fireHeld', (p) => {
           const f = st.beach?.fire;
           if (f && p.blocks > 0) riseTo(st.stage, f.x, f.y + 0.6, f.z, Math.min(4, p.blocks), { card: 'blocks' });
         });
+        // (Home 10) A spar's barrel paid in gold: its coin rises from the barrel when it is opened (barrelPay),
+        // not from the first house now.
+        const offSpar = empire.on('earned', (p) => {
+          if (p.why !== 'spar') return;
+          st.barrelGold++;
+          coinTaken(st.stage, p.at);
+        });
+        st.offEmpire = () => {
+          offHeld();
+          offSpar();
+        };
+      }
     }
     if (!empire || !st.shape) return;
     if (!st.beach) setUp(st, empire);

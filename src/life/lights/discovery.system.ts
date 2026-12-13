@@ -20,7 +20,7 @@ import { cached } from '@/parts/lights/art';
 import type { ShapePlan } from '@/resolve/plan';
 import { place } from '../motion/pose';
 import { empireOf, type TownEmpire, type TownEvents } from './empire';
-import { riseTo } from './gold.system';
+import { coinFrom, riseTo } from './gold.system';
 import { capFor, MeshPool } from './view';
 
 /** Seconds the name is shown. */
@@ -176,8 +176,8 @@ function step(st: State, dt: number): void {
       if (n) riseTo(st.stage, f.x, f.y + 0.3, f.z, n, { card: 'blocks', big: 1, up: 1.2, spread: 0.45 });
     }
     if (p.age >= 1.3) {
-      const coins = Math.min(capFor(6, 5, 3), 2 + Math.floor(Math.max(0, p.d.gold) / 50));
-      if (p.d.gold > 0) riseTo(st.stage, f.x, f.y + 0.6, f.z, coins, { big: 1, up: 1.4, spread: 0.45 });
+      // (Home 10) Its gold is one coin, the same as every paying click's.
+      if (p.d.gold > 0) coinFrom(st.stage, f.x, f.y + 0.6, f.z);
       st.now = null;
       st.gap = APART;
     }

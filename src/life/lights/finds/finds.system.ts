@@ -33,7 +33,7 @@
 // Caps: gulls 3/2/0 a wreck and 2/1/0 a beacon or shoal, crows 3/2/0 a ruin, ivy 3/2/1 a building, fish
 // shadows 6/4/2 a shoal; at the rough levels no firelight, no smoke, no leaping fish, the lamp does not flicker.
 
-import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { CELL_H, key as keyOf, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
@@ -56,7 +56,7 @@ import { arc, easeInOut, easeOut } from '../../motion/ease';
 import { fly, place } from '../../motion/pose';
 import { onTwos, Twos } from '../../motion/twos';
 import { puffOpacity } from '../../wind/smoke.behaviour';
-import { riseTo } from '../gold.system';
+import { coinFrom, riseTo } from '../gold.system';
 import { empireOf } from '../empire';
 import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
@@ -557,7 +557,9 @@ function pay(st: State, row: Row): void {
   for (const c of row.crates) c.release();
   row.crates = [];
   if (!got) return;
-  // The crates go up as blocks to the Blocks count; the gold rises as the rules' coin (the town's `earned`).
+  // The crates go up as blocks to the Blocks count; the gold is one coin from where they are landed (Home 10:
+  // the rules count it out at the find's own cell, which may be far off the screen).
+  if (got.gold > 0) coinFrom(st.stage, p.x, SEA_Y + 0.4, p.z, keyOf(row.find.x, 0, row.find.z));
   riseTo(st.stage, p.x, SEA_Y + 0.4, p.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
 }
 
@@ -686,6 +688,8 @@ function look(st: State): void {
         const got = host.rules.salvage(timber.id);
         const c = gone[0]!;
         if (got) riseTo(st.stage, keyX(c) + 0.5, keyY(c) * CELL_H + 0.6, keyZ(c) + 0.5, Math.min(6, Math.max(1, Math.round(got.blocks / 2))), { card: 'blocks', big: 1.2 });
+        // (Home 10) Any gold of it is one coin from the felled tree, not from the stand's own cell.
+        if (got && got.gold > 0) coinFrom(st.stage, keyX(c) + 0.5, keyY(c) * CELL_H + 0.6, keyZ(c) + 0.5, keyOf(timber.x, 0, timber.z));
       }
     }
     st.timberWas = now;

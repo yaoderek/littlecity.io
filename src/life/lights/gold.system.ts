@@ -18,8 +18,16 @@
 // had raises one coin from the building that earned it (the Stall), once: the gold count comes to the bar
 // with it (src/ui/lights/count.ts). No coin rises for steady income again.
 //
-// Other things fly to the counts the same way (`riseTo`): the pay of a gathering, a discovery's gold
-// and blocks (block cards fly to the tray's Blocks count, `setBlocksTarget`). They are not queued.
+// Home 10 (Derek, 2026-12-13: "when you click on anything that should give you money, like an apple, it
+// should literally just show the coin going up animation"): every click that pays gold raises this one coin,
+// the fountain's own (one coin, its size, its puff, its rise and flight), from where the click was, at the
+// click (`coinFrom`): a ripe bubble as it is tapped, the spar's barrel as it is opened, a trader's load as
+// it goes aboard, salvage as it is landed, a discovery's gold. A pay the rules count later, or at another
+// cell, raises no second coin (`coinFrom`'s `at`, `coinTaken`). Any other one-time pay still rises from the
+// cell the rules name, by the `earned` event.
+//
+// Other things fly to the counts the same way (`riseTo`): a discovery's stars and blocks, block cards (they
+// fly to the tray's Blocks count, `setBlocksTarget`). They are not queued.
 //
 // Caps: one coin a second (0.6 on a phone); a shower 30 coins (14 on a phone, 8 at the rough levels);
 // at the rough levels the coin does not turn and has no glint.
@@ -94,6 +102,8 @@ interface State {
   launched: number;
   /** (Home 06a) The first sale's coin has risen (or the town had gold before this sitting): never again. */
   firstSold: boolean;
+  /** (Home 10) Cells whose next one-time pay has had its coin already (it rose at the click). */
+  owed: CellKey[];
 }
 
 /**
@@ -127,7 +137,7 @@ function earned(st: State, at: CellKey, gold: number): void {
   if (st.waiting.length > 12) st.waiting.splice(0, st.waiting.length - 12);
 }
 
-function launch(st: State, w: Waiting): void {
+function launch(st: State, w: Pick<Waiting, 'x' | 'y' | 'z'>): void {
   st.flying.push({ x: w.x, y: w.y, z: w.z, age: 0, seed: ++st.seq, ox: 0, oz: 0, card: null, star: false, to: 'gold', up: 1.7, big: 1 });
   st.launched++;
   const k = zoomScale(1, 2);
@@ -285,11 +295,17 @@ function attach(st: State, e: TownEmpire | null): void {
   st.offs = [];
   st.empire = e;
   st.waiting = [];
+  st.owed = [];
   st.firstSold = false;
   if (!e) return;
   st.offs.push(
     e.on('earned', (p) => {
-      if (!steady(p as { at: CellKey; why?: string }, () => e.producers())) return void earned(st, p.at, p.gold);
+      if (!steady(p as { at: CellKey; why?: string }, () => e.producers())) {
+        // (Home 10) Its coin rose at the click: no second one.
+        const i = st.owed.indexOf(p.at);
+        if (i >= 0) return void st.owed.splice(i, 1);
+        return void earned(st, p.at, p.gold);
+      }
       // (Home 06a) The first sale: the town had no gold before this pay, and has never bought with any.
       if (st.firstSold) return;
       st.firstSold = true;
@@ -332,19 +348,45 @@ export function riseTo(stage: LifeStage, x: number, y: number, z: number, n: num
   }
 }
 
-/** A coin up from a building's cell now (a gathering's pay where its journey ends). */
-export function coinUpAt(stage: LifeStage, at: CellKey, n = 1): void {
+/**
+ * (Home 10) The one-time pay the rules count at `at` (counted just now, or still to come) has its coin from
+ * somewhere else (`coinFrom`): the `earned` there raises none.
+ */
+export function coinTaken(stage: LifeStage, at: CellKey): void {
   const st = states.get(stage);
   if (!st) return;
-  const p = fromCell(st.shape, at);
-  riseTo(stage, p.x, p.y, p.z, n);
+  const i = st.waiting.findIndex((w) => w.at === at);
+  if (i >= 0) return void st.waiting.splice(i, 1);
+  st.owed.push(at);
+  // (A pay that never came is forgotten: never a long list.)
+  if (st.owed.length > 24) st.owed.shift();
+}
+
+/**
+ * (Home 10) The coin of a click that pays gold: the one coin there is (the fountain's: one, its size, its
+ * puff, its rise and its flight to the count), from where the click was, now, outside the queue. `at`: the
+ * cell the rules count this pay at (now or later): that `earned` raises no second coin.
+ */
+export function coinFrom(stage: LifeStage, x: number, y: number, z: number, at?: CellKey): void {
+  const st = states.get(stage);
+  if (!st) return;
+  if (at !== undefined) coinTaken(stage, at);
+  launch(st, { x, y, z });
+}
+
+/** The click's coin (`coinFrom`) up from before a cell `from` now (a trader's load going aboard at the shore); `at` as `coinFrom`'s. */
+export function coinUpAt(stage: LifeStage, from: CellKey, at?: CellKey): void {
+  const st = states.get(stage);
+  if (!st) return;
+  const p = fromCell(st.shape, from);
+  coinFrom(stage, p.x, p.y, p.z, at);
 }
 
 export default defineSystem<State>({
   id: 'lights.gold',
   order: 40,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, waiting: [], flying: [], tokens: 1, pool: new MeshPool(ctx.stage), seq: 0, arrived: 0, launched: 0, firstSold: false };
+    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, waiting: [], flying: [], tokens: 1, pool: new MeshPool(ctx.stage), seq: 0, arrived: 0, launched: 0, firstSold: false, owed: [] };
     states.set(ctx.stage, st);
     return st;
   },

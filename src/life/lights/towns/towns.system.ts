@@ -409,7 +409,8 @@ function startLoad(st: State, show: TownsShow, l: LoadToCarry): void {
         tr.deck++;
         if (i === 0 && !play.done) {
           play.reached(1);
-          coinUpAt(st.stage, shore, Math.min(6, 1 + Math.round(l.g.gold / 40)));
+          // (Home 10) One coin, the same as every paying click's; the rules' pay at the journey's end raises no second.
+          if (l.g.gold > 0) coinUpAt(st.stage, shore, l.g.stops[l.g.stops.length - 1]);
         }
       } }));
     const home = board.homeStep(p, { tag: 'lights:load-home', linger: 0.3, load: null });
@@ -431,7 +432,7 @@ function stepLoads(st: State, show: TownsShow, dt: number): void {
     c.play.step(dt, alone);
     if (alone && c.play.done && !was && show.trader) {
       show.trader.deck++;
-      coinUpAt(st.stage, shoreCell(st, show), Math.min(6, 1 + Math.round(c.play.g.gold / 40)));
+      if (c.play.g.gold > 0) coinUpAt(st.stage, shoreCell(st, show), c.play.g.stops[c.play.g.stops.length - 1]);
     }
     // The hands are home (or were called away): anything not told is told now.
     if (!alone && !going && !c.play.done) c.play.finish();

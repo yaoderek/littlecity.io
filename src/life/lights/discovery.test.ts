@@ -50,8 +50,8 @@ describe('discovery', () => {
     step(1);
     // The line has run right round: four sides.
     expect(on().strokes).toBe(4);
-    // Six block cards, then the coins (this one pays gold); never a star.
-    expect(coins().launched).toBe(6 + 4);
+    // Six block cards, then its gold: one coin, the same as every paying click's (Home 10); never a star.
+    expect(coins().launched).toBe(6 + 1);
     step(NAME_FOR);
     expect(labelsOn(rec.stage)).toEqual([]);
     step(4);
