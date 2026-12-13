@@ -7,9 +7,8 @@ finished phases move to `LOG.md`.
 
 - **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Four agents running (the limit), two with a browser (the limit).
   - **Sea.** 02 lamp rules, 03 the sea seen, the shipyard half of 06, 04 fit-out, acts, landfall and 07a
-    met at sea by the rules (squall, castaways, a deck; scenes `squall`, `castaways`; nothing drawn but
-    the boat) merged. Written: 03b a second pass by eye, 06b berths used, 06c the ship's card, 07 the
-    drawing of 07a, 09 settlers aboard and ashore. Queue: 03b → 09 → 06b → 05 → 07 ∥ 08, 06c.
+    met at sea by the rules (scenes `squall`, `castaways`; nothing drawn but the boat) merged. Written:
+    03b, 06b berths used, 06c the ship's card, 07 the drawing of 07a, 09 settlers aboard and ashore.
   - **Home.** 02 rules, 02b hands, 03 goods, 03b people from the first town, 04 the opening and 05 merged:
     a second Block is the first Discovery (Long or Tall house, pencilled, named on the ground), the Empire's
     own almanac (replaces "The town asks"), the night indigo with the fire's amber pool. Seen by me and
@@ -24,9 +23,9 @@ finished phases move to `LOG.md`.
     landing running** (`wt-studio-landing`, Opus, no browser): landing 3 (strand at the water, six crates
     in sight), prepared scenes on it, no throw on seeds with no headland (seed 62).
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain, 03 the price and the slot, 06a the
-    first three's rules merged: scenes `firstlight` (Relight · 400 gold), `dry-lamp`, `fallen-tower`.
-    Prices 400, 600, 900, 1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000.
-    **04 the chain seen running** (`wt-studio-lh4`, Fable, browser, port 5314). Then 05 → 06.
+    first three's rules merged: scenes `firstlight`, `dry-lamp`, `fallen-tower`. Prices 400, 600, 900,
+    1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000. **04 the chain seen running**
+    (`wt-studio-lh4`, Fable, browser, port 5314). Then 05 → 06.
 - Nothing waiting to merge. Derek's local preview (port 5198) is at `d10a8dac`; the dev site
   https://yaoderek.github.io/littlecity-dev/ at `b3da472e`: both behind the trunk until Platform 06 merges.
   Links sent: `ready=dark`, `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`,
