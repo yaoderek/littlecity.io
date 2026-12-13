@@ -144,7 +144,8 @@ export default defineSystem<State>({
     st.strength += (want - st.strength) * Math.min(1, dt * (want > st.strength ? 4 : signals.time.isDawn ? 3 : 1.2));
     if (e) st.reach += (poolReach(e) - st.reach) * Math.min(1, dt * (poolReach(e) > st.reach ? 4 : 0.8));
     // Home 05b: the fire is a light in the picture itself (the renderer's, on only in an Empire).
-    if (st.night) useWarmLight(0, st.at && st.strength > 0.01 ? { x: st.at.x, y: st.at.y + LIGHT_UP, z: st.at.z, reach: st.reach * LIGHT_REACH, strength: st.strength * LIGHT_GAIN } : null);
+    // It comes on with the dark: by day and in the dusk's first gold it would only bleach the grass round the fire.
+    if (st.night) useWarmLight(0, st.at && st.strength > 0.01 ? { x: st.at.x, y: st.at.y + LIGHT_UP, z: st.at.z, reach: st.reach * LIGHT_REACH, strength: st.strength * LIGHT_GAIN * Math.min(1, st.dark * 1.6) } : null);
   },
   dispose(st) {
     if (st.night) useEmpireNight(false);

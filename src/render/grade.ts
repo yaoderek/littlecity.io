@@ -82,7 +82,7 @@ type Stop = readonly [number, Key];
 /** The Empire's dawn, night to day: rose at a quarter, apricot at a half, gold at three quarters. */
 const dawnStops = (k: Record<'day' | 'night', Key>): Stop[] => [[0, k.night], [0.25, ROSE], [0.5, APRICOT], [0.75, GOLD], [1, k.day]];
 /** The Empire's dusk, day to night: gold, rose, plum (the day's last stretch already leans a quarter to `lean`). */
-const duskStops = (k: Record<'day' | 'night', Key>, lean: Key): Stop[] => [[0, lean], [0.28, GOLD], [0.52, { ...APRICOT, tint: rgb('#f79a86'), shade: rgb('#b06a9c'), contrast: 1.65, sea: 1.02 }], [0.76, PLUM], [1, k.night]];
+const duskStops = (k: Record<'day' | 'night', Key>, lean: Key): Stop[] => [[0, lean], [0.28, GOLD], [0.52, { ...APRICOT, tint: rgb('#fcae84'), shade: rgb('#b06a9c'), contrast: 1.5, sea: 1.02, sat: 1.12 }], [0.76, PLUM], [1, k.night]];
 function along(stops: Stop[], w: number): Key {
   for (let i = 1; i < stops.length; i++) {
     const [w0, a] = stops[i - 1]!, [w1, b] = stops[i]!;
