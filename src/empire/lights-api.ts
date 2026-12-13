@@ -359,7 +359,10 @@ export interface RaidLoss {
   /** The end line (Fighting 03a): what was saved, then what was lost; keys of src/life/lights/raid/raid.lines.ts. */
   said?: readonly RaidSaid[];
 }
-export type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
+export type { RaidOutcome, RaidPlan, RaidSaid, RaidWho } from './lights/fighting/raid-plan';
+/** The town's own defence against a raid (Fighting 04a): `defend(plan, defences, seed)`; the Cannon's reach for the drawing. */
+export { defend, CANNON_REACH } from './lights/fighting/defence';
+export type { Defence, Defences, DefenceHand, DefenceMarch, DefenceShot } from './lights/fighting/defence';
 export type Power = 'lightning' | 'bomb' | 'big-one';
 
 /** Why gold came in (`earned`): steady income, or a one-time payment of a kind. */

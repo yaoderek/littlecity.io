@@ -312,6 +312,8 @@ export interface RaidOutcome {
   sunk: number;
   /** Raiders thrown in the sea (or left in it). */
   inSea: number;
+  /** Parties driven back to their ship (Fighting 04a: a troop or squad met them). Left out: none. */
+  back?: number;
   /** Buildings that caught: their ids, kinds and the squares that burnt. */
   burnt: readonly { id: string; kind: string; squares: number }[];
   /** Buildings a party went for that never caught. */
@@ -336,10 +338,18 @@ export function outcomeOf(plan: RaidPlan): RaidOutcome {
     ships: plan.ships.length,
     sunk: plan.ships.filter((s) => s.sunk !== null).length,
     inSea: plan.raiders.filter((r) => r.fate === 'sea').length,
+    back: plan.parties.filter((p) => p.men.some((m) => drivenBack(plan, m))).length,
     burnt,
     spared,
     stolen,
   };
+}
+
+/** Raider `m` turned for his ship when a 'back' stop told him to (a stop that came after he had turned changed nothing). */
+function drivenBack(plan: RaidPlan, m: number): boolean {
+  const st = plan.stops.find((s) => s.how === 'back' && 'raider' in s.who && s.who.raider === m);
+  const r = plan.raiders.find((x) => x.raider === m);
+  return !!st && !!r && r.lands !== null && r.turns !== null && Math.abs(r.turns - Math.max(st.at, r.lands)) < 1e-9;
 }
 
 /** Is `r` a plan's outcome (else the old report, `{ repelled, burnt: number, stolen }`)? */
@@ -354,13 +364,14 @@ export interface RaidSaid {
 }
 
 /**
- * The end line, in this order: what was saved (beaten off: ships sunk, raiders in the sea; they never reached
+ * The end line, in this order: what was saved (beaten off: ships sunk, raiders in the sea, parties driven back, each only when not zero; they never reached
  * a building), then what was lost (buildings burnt, gold taken; or nothing). `firstBurn`: no raid burnt
  * anything before this one, so the line says how to Mend.
  */
 export function endLine(o: RaidOutcome, gold: number, firstBurn: boolean): RaidSaid[] {
   const said: RaidSaid[] = [];
-  if (o.sunk > 0 || o.inSea > 0) said.push({ key: 'raid.beatenOff', vars: { sunk: o.sunk, sea: o.inSea } });
+  const back = typeof o.back === 'number' && Number.isFinite(o.back) ? Math.max(0, Math.floor(o.back)) : 0;
+  if (o.sunk > 0 || o.inSea > 0 || back > 0) said.push({ key: 'raid.beatenOff', vars: { sunk: o.sunk, sea: o.inSea, ...(back > 0 ? { back } : {}) } });
   const spared = o.spared[0];
   if (spared) said.push({ key: 'raid.neverReached', vars: { piece: spared.kind } });
   if (o.burnt.length > 0 || gold > 0) said.push({ key: 'raid.lost', vars: { burnt: o.burnt.length, gold } });

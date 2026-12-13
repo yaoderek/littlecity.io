@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import { rand } from '@/core/rand';
 import { CANNON_REACH, defend, type Defences } from './defence';
-import { outcomeOf, planRaid, type RaidBuilding, type RaidPlanInput } from './raid-plan';
+import { endLine, outcomeOf, planRaid, type RaidBuilding, type RaidPlanInput } from './raid-plan';
 import { raidSize } from './raids';
 import { DEFENCE, SQUAD } from './tuning';
 import { SPECIAL } from '../shared/tuning';
@@ -270,5 +270,27 @@ describe('her hand and a power', () => {
   test('a broken hand or power is none', () => {
     expect(() => defend(plan, { cannons: [C], hand: { cannon: 5, from: 0, shots: [] }, powers: [{ at: NaN, x: 0, z: 0, r: 1 }] }, 1)).not.toThrow();
     expect(defend(plan, { cannons: [C], hand: { cannon: 0, from: NaN, shots: null as never } }, 1).hand).toBeNull();
+  });
+});
+
+describe('the end line counts it', () => {
+  test('ships sunk, raiders in the sea and parties driven back, each only when not zero', () => {
+    const plan = planRaid({ ...SMALL, raiders: 2, buildings: [{ id: 'h', kind: 'house', x: 4, z: 0, squares: 4 }] });
+    const troop = defend(plan, { cannons: [], troops: [{ x: 10, z: 0 }] }, 1);
+    expect(troop.outcome.back).toBe(1);
+    expect(endLine(troop.outcome, 0, true)[0]).toEqual({ key: 'raid.beatenOff', vars: { sunk: 0, sea: 0, back: 1 } });
+    const sunk = defend(plan, { cannons: [], from: FROM, powers: [{ at: plan.lands - 1, x: -1.2, z: 0, r: 1 }] }, 1);
+    expect(sunk.outcome.back).toBe(0);
+    expect(endLine(sunk.outcome, 0, true)[0]).toEqual({ key: 'raid.beatenOff', vars: { sunk: 1, sea: 0 } });
+    expect(endLine(outcomeOf(plan), 0, true).map((s) => s.key)).not.toContain('raid.beatenOff');
+    // An outcome from before 04a (no `back`) says what it said.
+    const { back: _, ...old } = troop.outcome;
+    expect(endLine(old, 0, true)[0]!.key).not.toBe('raid.beatenOff');
+  });
+
+  test('a defended raid\'s end line: driven back, then the building they never reached, then nothing lost', () => {
+    const plan = planRaid({ ...SMALL, raiders: 2, buildings: [{ id: 'h', kind: 'house', x: 4, z: 0, squares: 4 }] });
+    const o = defend(plan, { cannons: [], troops: [{ x: 10, z: 0 }] }, 1).outcome;
+    expect(endLine(o, 0, false).map((s) => s.key)).toEqual(['raid.beatenOff', 'raid.neverReached', 'raid.nothingLost']);
   });
 });

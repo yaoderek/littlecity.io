@@ -55,13 +55,15 @@ describe('the end line, in words (Fighting 03a)', () => {
     ];
     expect(sayRaidEnd(said, piece)).toBe('Beaten off: 1 ship sunk, 3 raiders in the sea. They never reached the house. Burnt: 1 building. Taken: 12 gold. Mend: Tools, Mend, tap the ruin.');
     expect(sayRaidEnd([{ key: 'raid.beatenOff', vars: { sunk: 0, sea: 1 } }, { key: 'raid.nothingLost', vars: {} }], piece)).toBe('Beaten off: 1 raider in the sea. Nothing lost.');
+    expect(sayRaidEnd([{ key: 'raid.beatenOff', vars: { sunk: 1, sea: 2, back: 1 } }, { key: 'raid.nothingLost', vars: {} }], piece)).toBe('Beaten off: 1 ship sunk, 2 raiders in the sea, 1 party driven back. Nothing lost.');
+    expect(sayRaidEnd([{ key: 'raid.beatenOff', vars: { sunk: 0, sea: 0, back: 2 } }], piece)).toBe('Beaten off: 2 parties driven back.');
     expect(sayRaidEnd([{ key: 'raid.lost', vars: { burnt: 0, gold: 0 } }], piece)).toBe('Nothing lost.');
     expect(sayRaidEnd([], piece)).toBe('');
   });
 
   test('every line endLine can answer is said, in every language, with no key left showing', () => {
     const o = outcomeOf(planRaid({ seed: 3, id: 2, first: false, raiders: 4, ships: 2, beach: { x: 0, z: 0 }, buildings: [{ id: 'a', kind: 'house', x: 3, z: 0, squares: 4 }, { id: 'b', kind: 'house', x: 6, z: 0, squares: 4 }], treasury: { x: 2, z: 1 } }));
-    const all = [...endLine({ ...o, sunk: 1, inSea: 2, burnt: [{ id: 'a', kind: 'house', squares: 4 }] }, 9, true), { key: 'raid.neverReached' as const, vars: { piece: 'house' } }];
+    const all = [...endLine({ ...o, sunk: 1, inSea: 2, back: 1, burnt: [{ id: 'a', kind: 'house', squares: 4 }] }, 9, true), { key: 'raid.neverReached' as const, vars: { piece: 'house' } }];
     expect(new Set(all.map((s) => s.key))).toEqual(new Set(['raid.beatenOff', 'raid.neverReached', 'raid.lost', 'raid.mendHow']));
     try {
       for (const l of LANGS) {
