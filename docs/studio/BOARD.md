@@ -56,7 +56,6 @@ that is the cost he meant.
 - A ship setting out stalls one frame 60–100 ms: `planDeparture` in `src/rules/life/ship-routes.ts` builds
   the sea graph in one frame. Build it once per world or spread it. A Platform fix order. Also not looked
   into: 180–230 ms frames while a scene opens.
-- The interrupted raid fix on `lights/3-defence-b` (WIP, unchecked): input for Fighting's first order.
 - Phase 3: joining the battle to the real Red Sails fort (seams in `docs/lights/requests/battle.md` and
   `nations.md`); screens for the fort, the barracks and "Send the fleet".
 - The cosy moments not yet built (the trader's crew ashore, the light that answers, birds ahead of the bow,
