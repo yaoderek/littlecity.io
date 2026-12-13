@@ -6,38 +6,40 @@ finished phases move to `LOG.md`.
 ## Now
 
 - **Phase 0, Ground: done.** Agent files in `docs/studio/agents/`; the director stays at 200K. See `LOG.md`.
-- **Phase 1, the cores.** Three agents running, two with a browser (the limit).
+- **Phase 1, the cores.** Four agents running, two with a browser (the limit).
   - **Sea.** 02 lamp rules, 03 the sea seen (`4ceb0d5b`, part done: see its Result) and the shipyard
     half of 06 (`040a92d9`) merged. **04 fit-out, acts, landfall running** (`wt-studio-sea4`, Fable,
     browser, port 5312). Written: 03b a second pass by eye (after 04), 06b berths used, 06c the ship's
     card. Queue: 04 → 03b → 06b → 05 → 07 ∥ 08, 06c, then 09 settlers aboard and ashore (Home's ask).
-  - **Home.** Core decided (`areas/home.md`). 02 the rules merged (`4b889e26`). **02b hands seen running**
-    (`studio/home/02b-hands-seen`, `wt-studio-home2b`, Opus, browser, port 5309). 03 what goods are for
-    merged (`ad728ef0`): eaten, wishes, tills, gold at 1 a second at the Flag; seen in `ready=goods`,
-    `away`. Written: 03b people from the first town (the part 03 left; Opus, no browser, after the
-    prices). Queue: 02b → 04 → 05 → 06 → (07 ∥ 08). Until 02b merges a fresh start is half changed.
-  - **Platform.** **05 every price re-set against the new gold running** (`wt-studio-prices`, Opus, no
-    browser). Until it merges seven pacing and trader tests fail on the trunk, and prices are dear.
-  - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain (`9dcb5dc4`) and 03 the price and the
-    slot (`2b22dc6d`) merged: claims, oil and blocks carried out, the gift once. 06a the first three's
-    rules merged: scenes `firstlight`, `dry-lamp`, `fallen-tower` open. Queue: 04 (after Sea 04) → 05 → 06.
-    Until 05 nothing on screen loads or carries (play stops after number 1). 4 to 10 wait on other areas.
+  - **Home.** Core decided (`areas/home.md`). 02 rules (`4b889e26`), 02b hands seen (`917d7988`: one-tap
+    jobs, felling in the town's view, first-person jobs deleted) and 03 what goods are for (`ad728ef0`)
+    merged and seen. **04 the opening running** (`wt-studio-home4`, Fable, browser, port 5313). **03b
+    people from the first town running** (`wt-studio-home3b`, Opus, no browser).
+    Queue: 04 → 05 → 06 → (07 ∥ 08).
+  - **Platform.** 05 every price re-set merged (`2b5bd920` with the chain's): the pacing tests pass
+    again. **05b a route's gold running** (`wt-studio-routes`, Opus, no browser): the one income 03's
+    cut missed; a cog on a route more than triples a town, and a night away at chapter 6 pays 30,000.
+  - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain, 03 the price and the slot, 06a the
+    first three's rules merged: scenes `firstlight` (Relight · 400 gold), `dry-lamp`, `fallen-tower`.
+    Prices now 400, 600, 900, 1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000; 7 up are set
+    again from 05b's table. Queue: 04 (after Sea 04) → 05 → 06. Until 05 nothing on screen loads or carries.
 - Nothing waiting to merge. Derek's local preview (port 5198) is at the trunk's head; the dev site
-  https://yaoderek.github.io/littlecity-dev/ is at `edb8902d`; links sent: `ready=dark`, `heavy`,
-  `beacon`, `shipyard`.
+  https://yaoderek.github.io/littlecity-dev/ is at `2b5bd920`; links sent: `ready=dark`, `heavy`,
+  `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, a fresh start.
 
 ## Next (in order)
 
-1. Home 02b returns: look at its pictures, merge, checks, publish, start Home 04 (Fable, browser).
-2. Platform 05 returns: read its table, merge, run the simulator; set lighthouses 2 to 10 and the
-   orders' printed prices to match; start Home 03b. Neighbours' survey (Fable) when a browser is free.
-3. Lighthouses 04 the chain seen waits for Sea 04. Seed 7 puts number 3 about 25 columns from the
-   survivor town Haverstock: 06 checks its Flag founds a town there; if not, a fix to the placing.
-4. Sea 04 returns: look, merge, publish, send links; start Lighthouses 04, then Sea 03b and Fighting's
+1. Sea 04 returns: look, merge, publish, send links; start Lighthouses 04, then Sea 03b and Fighting's
    survey (written, Fable, browser) as browsers free. Fighting's order 02 will be the ship's gun.
-5. A Platform order to write: the chapter card and the guide's helm lessons wait until she is left
-   (today Sea's CSS hides the note at the helm). Fix cards: the driftwood log is small from the helm;
-   a helper in `sea/start.ts` for a passing line on the sea pill; the bar's last price is clipped.
+2. Home 04 returns: look at its eight pictures, merge, publish, ping Derek with a fresh start; start
+   Home 05. Neighbours' survey (Fable) when a browser is free.
+3. Platform 05b returns: read its table, merge, run the simulator; set lighthouses 7 to 10 and the Great one.
+4. Home 03b returns: merge, open `ready=over-the-water` myself; then Sea 09 can be written.
+5. Lighthouses 06 checks the Fallen Tower's Flag founds a town (number 3 lies about 25 columns from
+   Haverstock on seed 7); if not, a fix to the placing. A Platform order to write: the chapter card and
+   the guide's helm lessons wait until she is left. Fix cards: the driftwood log is small from the helm;
+   a sea-pill helper in `sea/start.ts`; the bar's last price is clipped; the feller in `ready=hands`
+   stands in a bush; `ready=town` still pays jobs through `jobPaid`; the Empire bar's happiness number.
 
 ## Waiting on Derek
 
@@ -67,14 +69,12 @@ that is the cost he meant.
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 3 | 11 | 0 | 0 | Surveys: Sea, Home, Lighthouses (Fable). Sea 02, 06, Home 02, 02b, 03, Lighthouses 02, 03, 06a, Platform 05 (Opus), Sea 03, 04 (Fable) |
+| 1 Cores | 3 | 14 | 0 | 0 | Surveys: Sea, Home, Lighthouses (Fable). Sea 02, 06, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b (Opus), Sea 03, 04, Home 04 (Fable) |
 
 ## Decisions (newest first)
 
 - 2026-12-13, Derek: no robot player, "that could just be me"; "build first, and I'll test and refine". He
   is the playtester and does not want to be the bottleneck: gates are pings, surveys and cores start now.
-- 2026-12-13, Derek: the campaign, start to end (`STUDIO.md` section 9): the wreck in a storm; blocks then
-  gold; combinations and goods; out to sea; friendly towns that can join for a price; raids; a chain of
-  guarded lighthouses, each won differently; shipyard and simple fleet command; the Great Lighthouse as the
-  boss fight; play goes on after. Third person everywhere.
+- 2026-12-13, Derek: the campaign, start to end (`STUDIO.md` section 9): wreck, blocks then gold, goods,
+  the sea, towns that join, raids, a chain of guarded lighthouses, a fleet, the Great one. Third person.
 - 2026-12-13, director: ten lighthouses and the Great one; the lowest dead number is next (`areas/lighthouses.md`).

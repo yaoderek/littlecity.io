@@ -1,6 +1,7 @@
 # 04 the opening: the storm, the wreck, dawn on the beach, and the first roof         (core)
 Model: Fable   Branch: studio/home/04-the-opening   From: lights/main once 02 and 02b have merged
-Starts: after 02b. May run beside 03. Browser: yes; this order is judged by eye.
+Worktree: /Users/yaoderek/conductor/workspaces/littlecity/prague/.context/wt-studio-home4   Port: 5313
+Starts: now (02b merged at 917d7988). May run beside every other order. Browser: yes; judged by eye.
 
 ## What the player gets
 A new Empire begins at sea at night: "Welcome to Empire mode", rain, one small boat with a lantern,
@@ -57,5 +58,16 @@ launch options to copy).
 ## Not in this order
 Sound: thunder and rain are a card for later. The second Block, the almanac, the night (05). Sea's boat
 at the pier. A longer film: twelve seconds is the length.
+
+## Director's notes (2026-12-13, after 02b merged)
+- 02b found seed 23 opens `ready=night` with no house, nobody and no home: the same landfall fault this
+  order's 500-seed test is for. Make sure that seed is in the test and passes after the fix.
+- A fresh start today (`/?empire=new&seed=7`) reads as deep night at its "dawn", eight seconds in: the
+  hand-over must read as dawn (rose and gold, the ground plainly green), at 1440 × 900 at 1x.
+- The build bar shows gold prices (Stall 60, Fountain 60) before gold is known. At the hand-over and until
+  gold is known the bar shows no piece that costs gold. This is yours: `src/ui/lights/` where the bar's
+  pieces are listed, the smallest change, named in the Result.
+- 02b's hands (a hand over each job) are on the trunk: the two trees and the palm show one at the
+  hand-over today. Until the first roof is up nothing but the glowing square is marked: no hands.
 
 ## Result   (the builder fills this in, then stops)
