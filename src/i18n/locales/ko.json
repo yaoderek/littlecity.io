@@ -479,6 +479,7 @@
   "Long trade and war": "먼 거래와 전쟁",
   "{gold} gold · {n} min": "{gold} 골드 · {n}분",
   "Needs a slip of {n}": "{n}칸짜리 선대가 필요해요",
+  "Needs a longer slip": "더 긴 선대가 필요해요",
   "Build": "건물",
   "Shipyard": "조선소",
   "On the slip: {ship}": "선대 위: {ship}",

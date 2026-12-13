@@ -487,6 +487,7 @@
   "Long trade and war": "Uzak ticaret ve savaş",
   "{gold} gold · {n} min": "{gold} altın · {n} dk",
   "Needs a slip of {n}": "{n} uzunluğunda bir kızak gerekir",
+  "Needs a longer slip": "Daha uzun bir kızak gerekli",
   "Build": "Yapı",
   "Shipyard": "Tersane",
   "On the slip: {ship}": "Kızakta: {ship}",

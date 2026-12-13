@@ -479,6 +479,7 @@
   "Long trade and war": "遠くとの取引と戦",
   "{gold} gold · {n} min": "{gold}ゴールド・{n}分",
   "Needs a slip of {n}": "{n}の船台がいります",
+  "Needs a longer slip": "もっと長い船台がいります",
   "Build": "建物",
   "Shipyard": "造船所",
   "On the slip: {ship}": "船台の上:{ship}",

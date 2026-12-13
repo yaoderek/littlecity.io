@@ -479,6 +479,7 @@
   "Long trade and war": "远途贸易和打仗",
   "{gold} gold · {n} min": "{gold} 金币 · {n} 分钟",
   "Needs a slip of {n}": "需要 {n} 格长的船台",
+  "Needs a longer slip": "需要更长的船台",
   "Build": "建造",
   "Shipyard": "造船厂",
   "On the slip: {ship}": "船台上:{ship}",
