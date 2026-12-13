@@ -5,7 +5,38 @@
 // ('looted'), or cut short (undo, the town changed). When the last of a rules raid's ships is in, the raid
 // is over: reported once, never again (a second end, a late ship, a reset all change nothing).
 
+//
+// Fighting 03a: `raidOver` may take the plan's outcome instead (src/empire/lights/fighting/raid-plan.ts) and
+// answers the end line as `said`; `sayRaidEnd` below puts it into words (./raid.lines.ts).
+
+import type { RaidSaid } from '@/empire/lights-api';
+import lines from './raid.lines';
+
 export type Outcome = 'repelled' | 'looted' | 'sunk' | 'cut';
+
+/**
+ * The end line in the player's language, from `RaidLoss.said`: what was saved, then what was lost. `pieceName`
+ * names a building's kind in the player's language (the screen's own word for it).
+ */
+export function sayRaidEnd(said: readonly RaidSaid[], pieceName: (kind: string) => string): string {
+  const num = (v: string | number | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+  const out: string[] = [];
+  for (const s of said) {
+    const v = s.vars ?? {};
+    if (s.key === 'raid.beatenOff') {
+      const sunk = num(v.sunk), sea = num(v.sea);
+      const bits = [...(sunk > 0 ? [lines.line('raid.shipsSunk', { n: sunk })] : []), ...(sea > 0 ? [lines.line('raid.inSea', { n: sea })] : [])];
+      if (bits.length > 0) out.push(lines.line('raid.beatenOff', { what: bits.length === 2 ? lines.line('raid.and', { a: bits[0]!, b: bits[1]! }) : bits[0]! }));
+    } else if (s.key === 'raid.neverReached') out.push(lines.line('raid.neverReached', { piece: pieceName(String(v.piece ?? '')) }));
+    else if (s.key === 'raid.lost') {
+      const burnt = num(v.burnt), gold = num(v.gold);
+      const bits = [...(burnt > 0 ? [lines.line('raid.burnt', { n: burnt })] : []), ...(gold > 0 ? [lines.line('raid.taken', { gold })] : [])];
+      out.push(...(bits.length > 0 ? bits : [lines.line('raid.nothingLost')]));
+    } else if (s.key === 'raid.nothingLost') out.push(lines.line('raid.nothingLost'));
+    else if (s.key === 'raid.mendHow') out.push(lines.line('raid.mendHow'));
+  }
+  return out.reduce((a, b) => (a === '' ? b : lines.line('raid.join', { a, b })), '');
+}
 
 export interface RaidReport {
   /** Every ship sunk or driven off with nothing (none got away with gold). */

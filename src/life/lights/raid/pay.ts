@@ -12,6 +12,7 @@ import type { Block } from '@/core/world';
 import { phrase, t } from '@/i18n';
 import { ruinMending } from '@/world/damage';
 import type { DefenceEmpire, Power } from './empire';
+import lines from './raid.lines';
 
 export type GatedTool = 'torch' | 'bomb' | 'nuke' | 'mend';
 
@@ -32,6 +33,8 @@ export interface MendQuote {
   paid: boolean;
   /** What it would be paid with now: blocks when enough are held, else gold, else null (it cannot be paid). */
   with: 'blocks' | 'gold' | null;
+  /** A raid is on: Mend waits until the raiders are gone (Fighting 03a). */
+  raid?: true;
 }
 
 /** The quote for a building, from its cells (the director's `cellsOf`) and the blocks there. Null: nothing there is damaged. */
@@ -45,6 +48,7 @@ export function quoteMend(e: Pick<DefenceEmpire, 'mendPrice' | 'blocks' | 'gold'
   }
   if (squares === 0) return null;
   const price = e.mendPrice(squares);
+  if (price.raid) return { squares, blocks: price.blocks, gold: price.gold, paid, with: null, raid: true };
   const how = paid ? null : e.blocks >= price.blocks ? 'blocks' : e.gold >= price.gold ? 'gold' : null;
   return { squares, blocks: price.blocks, gold: price.gold, paid, with: how };
 }
@@ -53,6 +57,7 @@ export function quoteMend(e: Pick<DefenceEmpire, 'mendPrice' | 'blocks' | 'gold'
 export function payForMend(e: Pick<DefenceEmpire, 'mendPrice' | 'payMend' | 'blocks' | 'gold'>, cells: readonly CellKey[], blockAt: (c: CellKey) => Block | undefined): string | null {
   const q = quoteMend(e, cells, blockAt);
   if (!q) return phrase('that is not damaged', {});
+  if (q.raid) return lines.line('raid.mendLater');
   if (q.paid) return null;
   if (e.payMend(q.squares, 'blocks') || e.payMend(q.squares, 'gold')) return null;
   return t('Not enough blocks or gold to mend this: {gold} gold', { gold: q.gold });
