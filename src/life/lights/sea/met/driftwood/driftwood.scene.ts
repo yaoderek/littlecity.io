@@ -4,8 +4,7 @@
 import { defineScene } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
-import { berthOf, solidOf } from '@/empire/voyage/voyage';
-import { layBeach } from '@/life/lights/beach';
+import { homeBerth } from '@/life/lights/sea/scenes';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import driftwood from './driftwood.rules';
 
@@ -18,8 +17,7 @@ export default defineScene({
     const height = st.g.terrain.height;
     const water = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && height[x + z * EMPIRE_SIZE] === 0;
     const open = (x: number, z: number): boolean => [-1, 0, 1].every((dz) => [-1, 0, 1].every((dx) => water(x + dx, z + dz)));
-    const { solid } = solidOf(EMPIRE_SIZE, height, []);
-    const berth = berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
+    const berth = homeBerth(st, seed);
     const [fx, fz] = directionOf(berth.heading);
     // Straight ahead if the water is open there, else a little to either side, a little nearer or further.
     for (const turn of [0, 0.3, -0.3, 0.6, -0.6]) {

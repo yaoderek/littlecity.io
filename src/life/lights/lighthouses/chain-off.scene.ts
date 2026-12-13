@@ -4,8 +4,8 @@
 
 import { defineScene } from '@/app/ready/scene';
 import { hullFits } from '@/empire/voyage/sailing';
-import { berthOf, solidOf } from '@/empire/voyage/voyage';
-import { layBeach } from '@/life/lights/beach';
+import { solidOf } from '@/empire/voyage/voyage';
+import { homeBerth } from '@/life/lights/sea/scenes';
 import { landingFor } from '@/life/lights/sea/landfall';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { FIND_REACH } from '@/world/big/finds';
@@ -23,7 +23,7 @@ export default defineScene({
     if (!me) return look;
     const height = st.g.terrain.height;
     const { solid } = solidOf(EMPIRE_SIZE, height, []);
-    const berth = berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
+    const berth = homeBerth(st, seed);
     // Its landing as the sea draws it (src/life/lights/sea/start.ts `stepsOf`), and the water a column and a half off it.
     const others = st.g.plan.finds.filter((f) => f.id !== me.id).map((f) => ({ x: f.x + 0.5, z: f.z + 0.5 }));
     const steps = landingFor({ x: me.x + 0.5, z: me.z + 0.5 }, berth, { size: EMPIRE_SIZE, height }, FIND_REACH, others);

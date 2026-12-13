@@ -11,6 +11,8 @@ import { generateEmpireWorld, type EmpireWorld, type Shape } from '@/world/big/e
 export interface HomeBerth {
   g: EmpireWorld;
   solid: Solid;
+  /** Columns with a block at the water's level, as the sea hands them to `createVoyage`. */
+  atSea: number[];
   berth: Mooring;
 }
 
@@ -21,7 +23,7 @@ export function homeBerth(seed: number, landing: Shape): HomeBerth {
   for (const c of g.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * size);
   const { solid } = solidOf(size, g.terrain.height, atSea, g.plan.finds.filter((f) => f.kind === 'wreck'));
   const berth = berthOf(g.plan, solid, layBeach(g.terrain, g.plan.landing, seed).wreck);
-  return { g, solid, berth };
+  return { g, solid, atSea, berth };
 }
 
 /** A berth as the fixtures print it: x, z to three decimals, and her heading. */

@@ -5,7 +5,8 @@
 // eslint-disable-next-line no-restricted-imports
 import type { Stage } from '@/app/lights-ready';
 import { clearAhead, headingOf, hullFits } from '@/empire/voyage/sailing';
-import { berthOf, solidOf } from '@/empire/voyage/voyage';
+import { keyX, keyY, keyZ } from '@/core/grid';
+import { berthOf, solidOf, type Mooring } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
@@ -15,6 +16,17 @@ export interface SeaSpot {
   heading: number;
   /** Columns past lit water there (negative inside it). */
   dark: number;
+}
+
+/**
+ * Her home berth as the sea gives it her (sea/start.ts `createVoyage`: the docks standing in the water and the
+ * wrecks kept off), so a scene lays things by the berth she really lies at (Sea order 03d).
+ */
+export function homeBerth(st: Stage, seed: number): Mooring {
+  const atSea: number[] = [];
+  for (const c of st.g.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
+  const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, atSea, st.g.plan.finds.filter((f) => f.kind === 'wreck'));
+  return berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
 }
 
 /** The lighthouse the chain points to next (the lowest number still dead), where the scenes turn her bow. */
@@ -30,7 +42,7 @@ export function nearestBeacon(st: Stage): { id: string; x: number; z: number } |
 export function seaSpot(st: Stage, seed: number, dark: number, bow: 'beacon' | 'out', ahead = 14): SeaSpot | null {
   const height = st.g.terrain.height;
   const { solid } = solidOf(EMPIRE_SIZE, height, []);
-  const berth = berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
+  const berth = homeBerth(st, seed);
   const lights = [{ x: berth.x, z: berth.z, reach: 30 }, ...st.e.litWater()];
   const beacon = nearestBeacon(st);
   let best: (SeaSpot & { score: number }) | null = null;
