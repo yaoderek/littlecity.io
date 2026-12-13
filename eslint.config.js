@@ -81,6 +81,12 @@ export default tseslint.config(
     rules: { ...(PURE.includes(dir) ? purityRules : {}), ...importRules(dir) },
   })),
   {
+    // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"). A prepared
+    // scene, `*.scene.ts`, is shell code by its name wherever it lies: it may import what src/app may.
+    files: ['src/**/*.scene.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
     // The world module may use timers and storage (autosave) but never chance.
     files: ['src/world/**/*.ts'],
     ignores: ['**/*.test.ts'],
