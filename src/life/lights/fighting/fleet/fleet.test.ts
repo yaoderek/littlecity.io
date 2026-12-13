@@ -7,7 +7,7 @@ import { contentOf, defineRules, loadContentRules, type ContentRules } from '@/e
 import type { Ctx } from '@/empire/lights/shared/context';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import duel from '../duel/duel.rules';
-import fleet, { FLEET, FLEET_GUN, type Fleet } from './fleet.rules';
+import fleet, { FLEET, FLEET_GUN, landed, type Fleet, type Landed } from './fleet.rules';
 import { GUN, own } from '@/life/lights/sea/acts/gun.rules';
 
 const SEA = 200;
@@ -240,5 +240,43 @@ describe('fleet command: firing, foes firing back, crippled ships home (06a)', (
     let flying = 0;
     w.run(10, () => (flying += d.balls.length));
     expect(flying).toBe(0);
+  });
+});
+
+describe('fleet command: landing (06a)', () => {
+  const shore = (x: number): boolean => x >= 120;
+  test('a landing point is ashore within 3 columns of water', () => {
+    const w = fleetSea({ land: shore });
+    expect(w.f.canLand(121.5, 100.5)).toBe(true);
+    expect(w.f.canLand(122.9, 100.5)).toBe(true);
+    expect(w.f.canLand(126.5, 100.5)).toBe(false);
+    expect(w.f.canLand(110.5, 100.5)).toBe(false);
+    w.f.all();
+    expect(w.f.landAt(130.5, 100.5)).toBe(0);
+  });
+
+  test('she runs in and sets each squad aboard down once, 4 s a squad, the squads are told; empty, she stands 4 off', () => {
+    const w = fleetSea({ land: shore, squads: [{ id: 1, ship: 1 }, { id: 2, ship: 1 }, { id: 3, ship: 2 }] });
+    const heard: Landed[] = [];
+    landed(w.ctx(), (l) => heard.push(l));
+    w.f.pick(1);
+    w.f.add(2);
+    expect(w.f.landAt(121.5, 100.5)).toBe(2);
+    expect(w.f.order(1)).toMatchObject({ kind: 'land', x: 121.5, z: 100.5 });
+    w.run(120);
+    expect(heard.map((l) => l.squad).sort()).toEqual([1, 2, 3]);
+    expect(heard.filter((l) => l.ship === 1).map((l) => l.at)).toHaveLength(2);
+    const [a, b] = heard.filter((l) => l.ship === 1);
+    expect(b!.at - a!.at).toBeCloseTo(FLEET.setDown, 1);
+    expect(heard.every((l) => l.x === 121.5 && l.z === 100.5)).toBe(true);
+    const snap = w.e.snapshot() as { squads: { id: number; state: string; ship: number | null }[] };
+    expect(snap.squads.map((q) => [q.id, q.state, q.ship])).toEqual([[1, 'ashore', null], [2, 'ashore', null], [3, 'ashore', null]]);
+    expect(Object.keys(w.f.ashore).sort()).toEqual(['1', '2', '3']);
+    for (const k of [1, 2] as const) {
+      const s = w.f.ships().find((x) => x.ship === k)!;
+      expect(s.order, `ship ${k}`).toBeNull();
+      expect(Math.hypot(s.x - 121.5, s.z - 100.5)).toBeGreaterThan(FLEET.standOff - 1.5);
+      expect(shore(Math.floor(s.x))).toBe(false);
+    }
   });
 });

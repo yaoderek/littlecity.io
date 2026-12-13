@@ -484,7 +484,7 @@ export default defineRules<FleetBag, Fleet>({
       });
       return out;
     }
-    /** The water nearest a point ashore within FLEET.shore columns (null: none, or the point is not ashore). */
+    /** The water nearest a point ashore, its column within FLEET.shore columns of a water column (null: none, or the point is not ashore). */
     function shoreWater(x: number, z: number): { x: number; z: number } | null {
       if (!fin(x, z) || !ctx.isWater || water(x, z)) return null;
       let best: { x: number; z: number; d: number } | null = null;
@@ -492,7 +492,7 @@ export default defineRules<FleetBag, Fleet>({
       for (let dz = -FLEET.shore; dz <= FLEET.shore; dz++)
         for (let dx = -FLEET.shore; dx <= FLEET.shore; dx++) {
           const px = cx + dx + 0.5, pz = cz + dz + 0.5, d = Math.hypot(px - x, pz - z);
-          if (d <= FLEET.shore + 1e-9 && water(px, pz) && (!best || d < best.d)) best = { x: px, z: pz, d };
+          if (water(px, pz) && (!best || d < best.d)) best = { x: px, z: pz, d };
         }
       return best ? { x: best.x, z: best.z } : null;
     }
@@ -527,7 +527,8 @@ export default defineRules<FleetBag, Fleet>({
       const turn = turnFrom(o.heading, want);
       const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), rate * dt) + 360) % 360;
       const off = Math.abs(turnFrom(h, want));
-      const pace = off > 90 ? 0.15 : off > 45 ? 0.5 : 1;
+      // Near her point and off it, she turns almost on the spot (else she would circle it).
+      const pace = left < 4 && off > 20 ? 0.1 : off > 90 ? 0.15 : off > 45 ? 0.5 : 1;
       const step = Math.min(speedOf(key) * pace * dt, left);
       const near = others(key);
       for (const side of [0, 45, -45, 90, -90]) {
@@ -537,7 +538,7 @@ export default defineRules<FleetBag, Fleet>({
         if (room(o, nx, nz, hh, near)) {
           o.x = nx;
           o.z = nz;
-          o.heading = side === 0 ? h : o.heading;
+          o.heading = h;
           return Math.hypot(tx - o.x, tz - o.z) <= FLEET.arrive;
         }
       }
@@ -783,7 +784,7 @@ export default defineRules<FleetBag, Fleet>({
                 }
                 if (!squadsOn(key).length) {
                   // Empty: stand off FLEET.standOff columns from the landing point, on the water nearest her.
-                  const off = standOff(o, order.x, order.z);
+                  const off = standOff(key, o, order.x, order.z);
                   o.order = off ? { kind: 'sail', ...off } : null;
                   changed = true;
                 }
@@ -827,13 +828,17 @@ export default defineRules<FleetBag, Fleet>({
     };
 
     /** Water FLEET.standOff columns from (x, z), the nearest such to her (null: none in sight). */
-    function standOff(o: Out, x: number, z: number): { x: number; z: number } | null {
+    function standOff(key: string, o: Out, x: number, z: number): { x: number; z: number } | null {
       let best: { x: number; z: number; d: number } | null = null;
       const r = FLEET.standOff;
+      // Not where another ship of hers lies or is bound.
+      const taken: { x: number; z: number }[] = others(key);
+      for (const [k, v] of Object.entries(bag.out)) if (k !== key && v.order?.kind === 'sail') taken.push(v.order);
       for (let a = 0; a < 360; a += 15) {
         const [dx, dz] = directionOf(a);
         const px = x + dx * r, pz = z + dz * r;
         if (!water(px, pz) || !N8.every(([u, v]) => water(px + u, pz + v))) continue;
+        if (taken.some((p) => Math.hypot(p.x - px, p.z - pz) < FLEET.apart)) continue;
         const d = Math.hypot(px - o.x, pz - o.z);
         if (!best || d < best.d) best = { x: px, z: pz, d };
       }
