@@ -58,6 +58,11 @@ const recordFrames = (page) =>
   });
 
 const moment = {
+  // A launch (ready=launch): nothing is done; the cog slides down the ways within ten seconds of the open.
+  async launchWait() {},
+  launch(page) {
+    return page.evaluate(() => ({ at: performance.now(), what: 'watched: the cog launched by the scene' }));
+  },
   async traderWait(page) {
     await page.waitForFunction(() => !!window.__lc?.towns?.here?.(), null, { timeout: 60000, polling: 250 });
     // A moment for the camera and her mooring to settle.
@@ -158,7 +163,7 @@ const moment = {
 };
 
 for (const name of moments) {
-  if (!moment[name]) throw new Error(`freeze-check: no moment '${name}' (trader, raid)`);
+  if (!moment[name]) throw new Error(`freeze-check: no moment '${name}' (trader, raid, launch)`);
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await ctx.addInitScript(() => {
     try {
@@ -166,6 +171,17 @@ for (const name of moments) {
     } catch {
       /* none */
     }
+    // Every AudioContext the page builds: when, and how long its constructor held the page.
+    const Real = window.AudioContext;
+    window.__acMade = [];
+    if (typeof Real === 'function')
+      window.AudioContext = class extends Real {
+        constructor(...a) {
+          const t = performance.now();
+          super(...a);
+          window.__acMade.push([Math.round(t), Math.round(performance.now() - t)]);
+        }
+      };
   });
   const page = await ctx.newPage();
   const errors = [];
@@ -214,6 +230,8 @@ for (const name of moments) {
   const ms = gaps.map((g) => g.ms).sort((a, b) => a - b);
   console.log(`\n${name}: ${what}`);
   console.log(`  ${gaps.length} frames in ${seconds} s after it; median ${ms[ms.length >> 1]?.toFixed(1)} ms; longest ${worst.ms.toFixed(1)} ms, starting ${(worst.start - at).toFixed(0)} ms after the moment; over 34 ms: ${ms.filter((x) => x > 34).length}, over 50 ms: ${ms.filter((x) => x >= 50).length}`);
+  const made = await page.evaluate(() => window.__acMade);
+  console.log(`  audio contexts built (ms since load, ms held): ${JSON.stringify(made)}; the moment at ${Math.round(at)}`);
   console.log(`  THE MOMENT (frames beginning in its first second): longest ${own.ms.toFixed(1)} ms${own.ms >= 50 ? '  <-- 50 ms or more' : ''}`);
   console.log(`  before the moment: longest ${before.length ? Math.max(...before).toFixed(1) : '-'} ms in ${before.length} frames`);
   if (own.ms >= 50) failed = true;
