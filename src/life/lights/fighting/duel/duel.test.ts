@@ -9,6 +9,7 @@ import { addLines } from '@/i18n';
 import gunLines from '@/life/lights/sea/acts/gun.lines';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import gunAct from '@/life/lights/sea/acts/gun.act';
+import takeAct from '@/life/lights/sea/acts/take.act';
 import type { ActWorld } from '@/life/lights/sea/acts';
 import lines from './duel.lines';
 import duel, { DUEL } from './duel.rules';
@@ -300,6 +301,57 @@ describe('one ship against one ship', () => {
     const t = sea(mark({ at: { x: 125.5, z: 100.5, heading: 90 }, moves: 'hunt', speed: 2.08, home: { x: 125, z: 100, r: 4 } }), { land: islet });
     t.run(20);
     expect(Math.hypot(t.foe.x - 125, t.foe.z - 100)).toBeLessThanOrEqual(4);
+  });
+
+  test('a beaten sloop strikes her flag; laid alongside, the helm takes her: a new cog of hers, free, and its owner is told', () => {
+    const s = sea(mark({ at: BEAM }), { gold: 400, blocks: 30 });
+    s.run(0.1);
+    const w = { empire: s.e, voyage: { boat: { ...s.her, speed: 0, throttle: 0 } } } as unknown as ActWorld;
+    expect(takeAct.targets(w)).toEqual([]);
+    for (let i = 0; i < 4; i++) strikeFoe(s.ctx(), 'mark-1');
+    s.run(0.1);
+    expect(s.e.foes()).toEqual([]);
+    expect(s.d.prizes()).toEqual([{ id: 'mark-1', x: BEAM.x, z: BEAM.z, heading: 0 }]);
+    expect(s.d.told.map((x) => x.what)).toContain('strikes');
+    expect(lines.line('duel.strikes')).toBe('She strikes her flag.');
+    // 8 columns off: offered only within 2.6, and not yet in reach.
+    const [target] = takeAct.targets(w);
+    expect(target).toMatchObject({ id: 'mark-1', reach: DUEL.board });
+    expect(takeAct.word(w, target!)).toBe('Take her');
+    expect(takeAct.can(w, target!)).toBe(false);
+    expect(takeAct.do(w, target!)).toBe(false);
+    // Alongside: 2 columns off her middle.
+    s.her.x = BEAM.x - 2;
+    s.run(0.1);
+    const near = { empire: s.e, voyage: { boat: { ...s.her, speed: 0, throttle: 0 } } } as unknown as ActWorld;
+    const before = s.e.snapshot() as { ships: Array<{ id: number; kind: string }>; nextShip: number; gold: number; blocksIn: number };
+    expect(takeAct.can(near, target!)).toBe(true);
+    expect(takeAct.do(near, target!)).toBe(true);
+    const after = s.e.snapshot() as typeof before;
+    expect(after.ships).toHaveLength(before.ships.length + 1);
+    expect(after.ships.at(-1)).toMatchObject({ id: before.nextShip, kind: 'cog', state: 'idle' });
+    expect(after.nextShip).toBe(before.nextShip + 1);
+    expect([after.gold, after.blocksIn]).toEqual([before.gold, before.blocksIn]);
+    expect(s.foe.won).toBe(true);
+    expect(s.d.prizes()).toEqual([]);
+    expect(s.d.told.at(-1)).toMatchObject({ what: 'taken' });
+    expect(takeAct.do(near, target!)).toBe(false);
+    // (Kept through a save: hers, and no prize again.)
+    const back = createEmpire(1, JSON.parse(JSON.stringify(s.e.snapshot())), 0, [duel, gun, mark({ at: BEAM }).rules]);
+    expect((back.snapshot() as typeof before).ships).toHaveLength(after.ships.length);
+    expect(contentOf(back, duel)!.prizes()).toEqual([]);
+  });
+
+  test('crippled, she cannot take a prize', () => {
+    const s = sea(mark({ at: BEAM }));
+    s.run(20);
+    expect(s.d.hull().crippled).toBe(true);
+    for (let i = 0; i < 4; i++) strikeFoe(s.ctx(), 'mark-1');
+    s.her.x = BEAM.x - 2;
+    s.run(0.1);
+    expect(s.d.prizes()).toHaveLength(1);
+    expect(s.d.canTake('mark-1')).toBe(false);
+    expect(s.d.take('mark-1')).toBeNull();
   });
 
   test('a boarder closes alongside after it fires; saves load mid-fight: her hits, its hits, the grapnels', () => {
