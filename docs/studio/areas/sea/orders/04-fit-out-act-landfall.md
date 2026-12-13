@@ -1,0 +1,57 @@
+# 04 fitting out, one way to act, and landfall on new ground                     (core)
+Model: Fable   Branch: studio/sea/04-fit-out-act-landfall   From: lights/main once 03 has merged
+Starts: after 03 (the same folder). May run beside 06. Browser: yes.
+
+## What the player gets
+The whole first voyage, out and back with a prize: mend the boat with gold, buy her kit from three crates
+on the pier and see it aboard, act on whatever is in reach with one key, and relight a lighthouse so that
+colour runs out over a shore that is plainly theirs to build on.
+
+## Done when
+Seen in the built game, pictures in `.context/sea-04/`:
+- **Mend and fit out, in the world.** The beached boat's bubble reads "Mend her · 150 gold". Once she is
+  mended three crates stand on the pier beside her, each with a drawn tag (name and price), no panel: lamp
+  oil 60, a spyglass 80, a grapnel 80. A click buys one; a settler carries it aboard; it is seen on her for
+  good: the masthead lamp lit, a lookout with a glass at the bow, a coiled line and hook at the stern. The
+  wheel bubble shows only when the oil is aboard; before that a click on her makes the oil crate hop.
+  New scene `ready=fitout` (mended at her berth, the three crates, 400 gold): `04-crates.png`, `04-fitted.png`.
+- **One way to act.** At the helm the nearest thing in reach wears one ring on the water and one word above
+  it (the act's name, its price if any, or what is lacking: "Needs a grapnel"). E, Enter or a click on it
+  does it; a click on another ringed thing in view picks that one. Pills and bubbles for finds are gone
+  from the helm and from the map (on the map a find is its mark and its name; fault: the mend bubble
+  covering "A wreck"). `04-ring.png` at a wreck on the seaway.
+- **The acts are files.** `src/life/lights/sea/acts/`: one `<name>.act.ts` per act, found by file name; each
+  gives its targets (place, reach, whether a foe), its word, whether it can be done, and what doing it
+  does. Moved in: salvage (wreck, timber), mend (ruin), read (bottle), relight, and a new one, cast the
+  net (the shoal: the crew throw a net, gulls gather, 25 gold of fish, once a day for each shoal). A README
+  of at most 20 lines says how to add an act and names the gun's place: Fighting adds `gun.act.ts` here,
+  offered on targets marked a foe, done by the same key and click; nothing else in Sea changes for it.
+- **Coming up to a lighthouse.** Within 12 columns the mist peels off its rock. A landing (steps and a ring
+  bolt) marks where to lie; lying still there offers Relight through the ring and word like any act.
+- **Landfall.** As the lamp catches, colour runs out from the tower over land and water to the light's
+  reach in about three seconds, the cloud rolling back in banks. The rower plants the player's pennant at
+  the landing. The view lifts from the helm to show the whole shore and the build bar opens on it, once
+  for each lighthouse; W or a click on the boat gives the helm back. The map draws the ground in the
+  player's colour. A click on misted ground anywhere answers with a small tag in the world: "Light it
+  first". `ready=beacon`: `04-wave.png` (mid-wave), `04-yours.png` (pennant, lifted view, build bar open),
+  and `04-built.png` (a house placed there by a real click).
+- Every new line through `t()` in nine languages, names from `docs/empire/glossary.md` (add the kit's three
+  names and "Mend her" there). Tests: one for the acts' registry (every act file is found, one ring at a
+  time), one that opens `ready=fitout` as the shell does and buys the three, one for the tag on misted
+  ground. `ready=voyage` and `ready=beacon` still open as described. Free build's digest unchanged.
+
+## Yours to touch
+`src/life/lights/sea/**` (new `acts/`), `src/life/lights/finds/**`, `src/ui/lights/finds.ts` and its css,
+`src/parts/lights/finds.ts` (crates, kit, pennant, landing), `src/life/lights/landfall.system.ts` where the
+relight plays, Sea's scenes in `src/app/ready/ships.ts` with one marked line each in `lights-ready.ts` (or
+platform 04's way), the language files and the glossary for the new lines.
+
+## Read
+`docs/studio/areas/sea.md` (top). `src/life/lights/finds/finds.ts` (how a find offers its acts today).
+Order 03's Result.
+
+## Not in this order
+New kinds of find and the slot's README (08). The shipwreck (05). The gun (Fighting's). Better grades of
+kit. Sound.
+
+## Result   (the builder fills this in, then stops)
