@@ -116,3 +116,24 @@ fired with its ring wider than 1.0):
 **Checks.** Tests: duel.test.ts 13, hand.test.ts 2, duel.show.test.ts 4, sloop.test.ts 4: 23 passed. Typecheck
 clean. eslint clean on the duel and sloop folders and foes.ts. Free build:
 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `134853cd`. Free build line held, typecheck and eslint clean. Seen by me at the helm on the
+preview (`.context/director/after-duel2.png`): the sloop lies alongside, a boat's width of water between,
+three grapnel lines across, the red ring round her boat. Not through her any more. Published to the dev
+site at once, because Derek was about to fight it.
+
+**Accepted.** The reload of 11 s setting the sloop's pace (a slower beat reads better than a busier one).
+The sloop at 1.2 times the first boat's top speed: she cannot run from a wrecker in her first boat, and
+that is wanted, the fight is the thing. The due-time gun and the ring closing only in the last 3 s.
+
+**Left alone on purpose.** The lengths (the every hand's ten fights under 60 s). A seeded hand has said
+what it can; Derek's own hand says the rest, and no number moves again until he has fought it.
+
+**Went where.** The scenes, her hull never through the sloop's when she is the one who turns in, the sloop
+square on when the grapnels go, her hull's size by craft, a test on the handle: order 05d. The sloop's
+fourth and fifth holes and its drawn speed: 03b, which has a browser.
+
+**The lesson.** 103 tool calls for an order written at 70 turns, and line 5 never reached: seven lines was
+two orders. The finding that mattered (why a dodge never spoiled a shot) was worth the whole run.

@@ -59,3 +59,10 @@ until the sloop boards ("They are aboard: {n} gold gone."); in `ready=duel-lost`
 her" (with blocks, and once without: `duel.no-blocks`); one picture of the sloop beside a longship, a cog
 and the hulk at 20 columns. A raid held while she is at a helm or in a fight is yours anyway: see it.
 Start from the trunk with Fighting 05c merged.
+
+## Director's notes (2026-12-13, before the start, after 05c)
+
+Two more for the opening ten turns, both in `sloop.show.ts`: the sloop now takes six hits and the show
+draws at most three holes, so hits four and five show nothing (draw all five); and the drawn sloop sails
+at `SLOOP.speed`, which 05c moved to 1.2: look that its wake and sail still read right. Start from the
+trunk with 05c and 05d merged.
