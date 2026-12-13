@@ -34,7 +34,7 @@
 
 import { rand } from '@/core/rand';
 import { FOE_HULL } from './foes';
-import { outcomeOf, stop, type RaidOutcome, type RaidPlan, type RaidStopHow, type RaidWho, type PlannedRaider } from './raid-plan';
+import { outcomeOf, shapeOf, stop, type RaidOutcome, type RaidPlan, type RaidStopHow, type RaidWho, type PlannedRaider } from './raid-plan';
 import { DEFENCE, RAID } from './tuning';
 
 /** The Cannon's reach (columns), for 04b's drawing. */
@@ -295,7 +295,7 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
       if ('ship' in ball.shot.who) {
         const n = (hits.get(ball.shot.who.ship) ?? 0) + 1;
         hits.set(ball.shot.who.ship, n);
-        if (n >= DEFENCE.sinks) apply(ball.shot.who, t, 'sunk');
+        if (n >= (w.plan.hull ?? DEFENCE.sinks)) apply(ball.shot.who, t, 'sunk');
       } else {
         // A hit breaks the party: he is in the sea, the rest of his party drop their torches and run.
         const who = ball.shot.who;
@@ -352,12 +352,16 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
   }
   return { plan: w.plan, shots, marches: marchers.map((g) => g.m), wrecked, hand: hand ? { ready: handReady } : null, outcome: outcomeOf(w.plan) };
 
-  /** A party still to be feared at `t`: some man of it ashore or yet to land, its building not yet caught, its gold not yet taken. */
+  /**
+   * A party still to be feared at `t`: some man of it ashore or yet to land, its building not yet caught, its gold
+   * not yet taken (or, when it can be taken back, not yet carried aboard).
+   */
   function live(p: number, t: number): boolean {
     const party = w.plan.parties[p];
     if (!party || !party.aim) return false;
     const deed = party.catches ?? party.takes;
-    if (deed === null || deed <= t) return false;
+    const carrying = party.takes !== null && party.takes <= t && (party.returned ?? null) === null && shapeOf(w.plan.input).takenBack;
+    if (!carrying && (deed === null || deed <= t)) return false;
     return party.men.some((m) => {
       const r = w.plan.raiders.find((x) => x.raider === m);
       return !!r && r.lands !== null && t < (r.aboard ?? r.done);

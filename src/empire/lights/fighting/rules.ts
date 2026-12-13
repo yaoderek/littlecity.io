@@ -7,17 +7,14 @@ import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, POWER, RAID, SHIP_WAR, SQUAD } from '../tuning';
-import { raidSize, stolenFrom } from './raids';
+import { assaultRaider, chooseRaider, FIGHTING_BAG, raiderOfRaid, raidSize, readFightingBag, stolenBy, stolenFrom } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
 
-/** Fighting's own bag of the save (`s.content['@fighting']`): whether a raid has burnt anything yet (the end line's Mend hint). */
-export const FIGHTING_BAG = '@fighting';
-const bagOf = (s: Ctx['s']): { burnt?: boolean } => {
-  const b = s.content[FIGHTING_BAG];
-  return typeof b === 'object' && b !== null && !Array.isArray(b) ? (b as { burnt?: boolean }) : {};
-};
+/** Fighting's own bag of the save (`s.content['@fighting']`, raids.ts): whether a raid has burnt anything yet (the end line's Mend hint), the raids' kinds. */
+export { FIGHTING_BAG };
+const bagOf = readFightingBag;
 
 /** What raids wait for, this session (never saved: each caller sets its own again): why, and the sky's part. */
 interface RaidHolds {
@@ -91,7 +88,9 @@ export function installFighting(ctx: Ctx): void {
     if (held.why.size > 0 || held.part === 'dusk' || held.part === 'night') return false;
     const first = r.count === 0;
     const id = r.nextId++;
-    const size = raidSize(ctx.awake(), first);
+    // Its kind (raiders/<name>/), drawn among those installed; none installed: as before.
+    const kind = chooseRaider(ctx, id, r.count, first);
+    const size = kind ? kind.size(ctx.awake(), first) : raidSize(ctx.awake(), first);
     const friend = ctx.townList.find((t) => stanceOf(ctx.townOf(t.id).standing) === 'friendly');
     const warned = friend !== undefined;
     r.under = { id, startedAt: s.played, first };
@@ -108,10 +107,13 @@ export function installFighting(ctx: Ctx): void {
   function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }) {
     const r = s.raid;
     const under = r.under!;
-    const stolen = rep.stolen ? stolenFrom(s.gold, under.first) : 0;
+    const kind = raiderOfRaid(ctx, under.id);
+    const stolen = rep.stolen ? stolenBy(kind, s.gold, under.first) : 0;
     s.gold -= stolen;
     const burnt = Math.max(0, Math.floor(rep.burnt));
     const seenOff = burnt === 0;
+    // A nation's kind beaten off weakens their fort, as their assault does.
+    if (kind?.nation && rep.repelled && s.nations[kind.nation]) ctx.nation(kind.nation).weakUntil = s.played + ASSAULT.weakenFor;
     if (seenOff) r.answered = true;
     else r.owed = true;
     r.under = null;
@@ -156,6 +158,7 @@ export function installFighting(ctx: Ctx): void {
       const home = s.squads.filter((q) => q.state === 'ready').length;
       const size = assaultSize(id, cannons, home);
       const aid = s.raid.nextId++;
+      assaultRaider(ctx, aid, id);
       n.under = { id: aid, startedAt: s.played };
       n.count++;
       n.nextAt = null;
