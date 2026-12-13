@@ -115,8 +115,11 @@ export interface WorldPlan {
    * good timber, a ruined hut: also in the landmass's `holds`).
    */
   landing: {
-    /** (Home 04.) Where the wreck lies: the middle and heading of the strand laid for it. None in a landing shaped as before Home 04. */
-    wreck?: { x: number; z: number; yaw: number };
+    /**
+     * (Home 04.) Where the wreck lies: the middle and heading of the strand laid for it. None in a landing shaped as before Home 04.
+     * (Platform 06.) Landing 3 also says where its six crates lie on the strand (`tide`, world columns as points).
+     */
+    wreck?: { x: number; z: number; yaw: number; tide?: { x: number; z: number }[] };
     land: number;
     x: number;
     z: number;
@@ -277,45 +280,58 @@ const HOME_ACROSS: [number, number] = [62, 72];
  * The designed world for a seed. The map is opened at EMPIRE_SIZE while it is made and left open at
  * that size (the caller is about to play it).
  */
-export function generateEmpireWorld(seed: number, opts: { nations?: boolean; landing?: 1 | 2 } = {}): EmpireWorld {
+export function generateEmpireWorld(seed: number, opts: { nations?: boolean; landing?: Shape } = {}): EmpireWorld {
   // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the
   // finds no room, they are reserved again elsewhere.)
   const landing = opts.landing ?? 1;
   // (Home 04: and on the rarer seed where no reserving gives the finds room, about one in fifty, the next
-  // island that can be shaped into a landing is taken. As landings were shaped before, that seed still
-  // throws, as it always did.)
-  for (let skip = 0; ; skip++) {
-    for (let variant = 0; variant <= 5; variant++) {
-      try {
-        return generate(seed, variant, opts.nations !== false, landing, false, skip);
-      } catch (e) {
-        if (variant >= 5 && (landing < 2 || skip >= 3)) throw e;
+  // island that can be shaped into a landing is taken. As landing 1 is shaped, that seed threw.)
+  // (Platform 06: and where none of those can be made, the beacon and the wrecks take the best places there
+  // are (finds.ts, `lenient`), from the first try again. Only a world that threw before is made so: every
+  // world made before is made exactly as it was.)
+  let first: unknown = null;
+  for (const lenient of [false, true]) {
+    for (let skip = 0; skip <= (landing < 2 ? 0 : 3); skip++) {
+      for (let variant = 0; variant <= 5; variant++) {
+        try {
+          return generate(seed, variant, opts.nations !== false, landing, false, skip, lenient);
+        } catch (e) {
+          first ??= e;
+        }
       }
     }
   }
+  throw first;
 }
 
 /**
  * How a landing is shaped (Home 04). 1: as every Empire saved before Home 04 was (the fire on the nearest
  * dry grass to the cove's head, whatever the ground, and no word of the wreck: the town finds a place
  * for it). 2: the fire on level ground with room for a roof beside it, and a strand of sand laid beside the
- * cove for the wreck, clear of the stream (`landing.wreck`). A save keeps the number it was made with
- * (`state.landing`; none: 1) and is opened with it, so no saved landing, fire or town ever moves.
- * `generateEmpireWorld(seed)` with no `landing` said shapes it as 1 (the prepared scenes' towns are drawn on
- * those landings); a new Empire asks for LANDING (src/app/lights.ts).
+ * cove for the wreck, clear of the stream (`landing.wreck`). 3 (Platform 06): as 2, but the strand lies at the
+ * water's level with the water beside the hull and no bank over it, and the six crates' places are laid on it
+ * (`landing.wreck.tide`). A save keeps the number it was made with (`state.landing`; none: 1) and is opened
+ * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
+ * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 2;
+export const LANDING = 3;
+/** How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its crates on it). */
+export type Shape = 1 | 2 | 3;
+/** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
+export function shapeOf(v: unknown): Shape {
+  return v === 2 || v === 3 ? v : 1;
+}
 
 /**
  * A seed's landing alone: the home landmass exactly as `generateEmpireWorld` shapes it (the same code, left
  * before the rest of the world is made), with its trees. For looking at many seeds quickly.
  */
-export function generateLanding(seed: number, opts: { landing?: 1 | 2 } = {}): Pick<EmpireWorld, 'terrain'> & { landing: WorldPlan['landing']; blocks: ReadonlyMap<CellKey, Block> } {
+export function generateLanding(seed: number, opts: { landing?: Shape } = {}): Pick<EmpireWorld, 'terrain'> & { landing: WorldPlan['landing']; blocks: ReadonlyMap<CellKey, Block> } {
   const g = generate(seed, 0, false, opts.landing ?? LANDING, true, 0);
   return { terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks };
 }
 
-function generate(seed: number, variant: number, withNations: boolean, landingV: 1 | 2, landingOnly: boolean, skip: number): EmpireWorld {
+function generate(seed: number, variant: number, withNations: boolean, landingV: Shape, landingOnly: boolean, skip: number, lenient = false): EmpireWorld {
   const size = EMPIRE_SIZE;
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
@@ -611,7 +627,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   const timber = landingPlan.finds.find((f) => f.kind === 'good-timber')!, hut = landingPlan.finds.find((f) => f.kind === 'ruined-hut')!;
   const placed = placeFinds({
     seed, size, height, material, owner, lands, home: lp.id, next: next?.id ?? null, fire: landingPlan.fire, cove: landingPlan.cove,
-    share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq,
+    share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq, lenient,
   });
   seq = placed.nextSeq;
 
@@ -755,7 +771,7 @@ function gapBetween(a: number[], b: number[], size: number, upTo: number): numbe
 interface Landing {
   fire: { x: number; z: number };
   cove: { x: number; z: number };
-  wreck?: { x: number; z: number; yaw: number };
+  wreck?: { x: number; z: number; yaw: number; tide?: { x: number; z: number }[] };
   woods: { x: number; z: number }[];
   finds: Holding[];
   stream: number[];
@@ -769,7 +785,7 @@ interface Landing {
  * at the clearing's edge to cut) and the first hour's finds in the misted part. Null if this island
  * cannot be shaped so (the caller tries another).
  */
-function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material: Uint8Array, owner: Int32Array, size: number, v: 1 | 2 = 1): Landing | null {
+function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material: Uint8Array, owner: Int32Array, size: number, v: Shape = 1): Landing | null {
   const { fireReach, tether, smallReach } = SHAPED_FOR;
   const own = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && owner[x + z * size] === land.id && height[x + z * size]! > 0;
   const [bx0, bz0, bx1, bz1] = land.box;
@@ -869,7 +885,7 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
   let fire: { x: number; z: number } | null = null;
   let best = Infinity;
   const camps: { x: number; z: number; d: number }[] = [];
-  let wreck: { x: number; z: number; yaw: number } | undefined;
+  let wreck: Landing['wreck'];
   for (let z = Math.floor(head.z) - 6; z <= head.z + 6; z++) {
     for (let x = Math.floor(head.x) - 6; x <= head.x + 6; x++) {
       if (!grass(x, z) || !dry(x, z)) continue;
@@ -879,7 +895,24 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
     }
   }
   if (!fire) return null;
-  if (v >= 2) {
+  /** (Platform 06.) Landing 3's strand: its sand columns (no tree is planted on them). */
+  let strand: Set<number> | null = null;
+  if (v >= 3) {
+    // (Platform 06.) As landing 2, but the strand lies at the water's level: of the beds the shore offers
+    // the cheapest that has the water beside the hull, no bank over it, and room for six crates on its sand.
+    fire = null;
+    camps.sort((a, b) => a.d - b.d);
+    for (const c of camps) {
+      if (!campGround(c, height, size)) continue;
+      const laid = layStrand3(c, head, height, material, own, size);
+      if (!laid) continue;
+      fire = { x: c.x, z: c.z };
+      wreck = { ...laid.bed, tide: laid.tide };
+      strand = laid.strand;
+      break;
+    }
+    if (!fire) return null;
+  } else if (v >= 2) {
     // (Home 04.) The nearest of those places that is a sound camp: level ground, room for a roof beside it,
     // and a strand for the wreck. The first is the old choice, so a landing that was sound stays where it was.
     fire = null;
@@ -931,7 +964,7 @@ function shapeLanding(seed: number, land: PlanLand, height: Uint8Array, material
   const taken = new Set<number>([hut.x + hut.z * size]);
   const plant = (x: number, z: number): boolean => {
     const c = x + z * size;
-    if (!own(x, z) || taken.has(c) || dist(x, z) < 3) return false;
+    if (!own(x, z) || taken.has(c) || dist(x, z) < 3 || strand?.has(c)) return false;
     taken.add(c);
     trees.push(c);
     return true;
@@ -1096,4 +1129,148 @@ function layStrand(f: { x: number; z: number }, cove: { x: number; z: number }, 
     material[i] = MAT.sand;
   }
   return { bed, was: laid };
+}
+
+/** (Platform 06.) A strand's crates: how many, how far from the hull's middle at most, how far apart at least. */
+const TIDE = { n: 6, reach: 6, apart: 0.62 } as const;
+
+/**
+ * Landing 3's strand (Platform 06), for a camp that is sound: the beds `layStrand` would weigh, but only those
+ * where the hull lies at the water's level (open water, never the stream, within a column and a bit of the hull,
+ * and nothing higher than a level within that), its apron laid to sand at the lowest level with the bed, and six
+ * crates' places on the strand's sand. Tried cheapest first, each laid and undone until one leaves the camp
+ * sound and has room for the six. Answers the bed, the crates (`tide`) and the strand's sand columns; or null
+ * (and the terrain as it was) where none will do.
+ */
+function layStrand3(f: { x: number; z: number }, cove: { x: number; z: number }, height: Uint8Array, material: Uint8Array, own: (x: number, z: number) => boolean, size: number): { bed: { x: number; z: number; yaw: number }; tide: { x: number; z: number }[]; strand: Set<number> } | null {
+  const fx = f.x + 0.5, fz = f.z + 0.5;
+  const at = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size;
+  const inside = (x: number, z: number): boolean => x >= 1 && z >= 1 && x < size - 1 && z < size - 1;
+  const fireGround = (x: number, z: number): boolean => Math.abs(Math.floor(x) - f.x) <= 1 && Math.abs(Math.floor(z) - f.z) <= 1;
+  const beds: { s: number; bed: { x: number; z: number; yaw: number }; cols: number[] }[] = [];
+  const R = 9, APRON = 1.3;
+  for (let z = f.z - R; z <= f.z + R; z++) {
+    for (let x = f.x - R; x <= f.x + R; x++) {
+      if (!own(x, z) || height[x + z * size]! > 2) continue;
+      for (const [ox, oz] of [[0.5, 0.5], [0, 0.5], [0.5, 0]] as const) {
+        const cx = x + ox, cz = z + oz;
+        const d = Math.hypot(cx - fx, cz - fz);
+        if (d < 3.6 || d > 7.4) continue;
+        yaws: for (let k = 0; k < 16; k++) {
+          const yaw = (k / 16) * Math.PI * 2;
+          const dx = Math.sin(yaw), dz = Math.cos(yaw), rx = dz, rz = -dx;
+          for (const a of [-STRAND.half, STRAND.half]) if (Math.hypot(cx + dx * a - fx, cz + dz * a - fz) > STRAND.lit) continue yaws;
+          const cols = new Set<number>();
+          let water = 0, stern = 0, bow = 0;
+          for (let a = -STRAND.half - APRON; a <= STRAND.half + APRON + 1e-6; a += 0.2) {
+            for (let c = -STRAND.beam - APRON; c <= STRAND.beam + APRON + 1e-6; c += 0.2) {
+              const px = cx + dx * a + rx * c, pz = cz + dz * a + rz * c;
+              if (!inside(px, pz)) continue yaws;
+              const i = at(px, pz), h = height[i]!;
+              if (h === 0 && material[i] === MAT_RIVER) continue yaws;
+              const la = Math.abs(a) - STRAND.half, lc = Math.abs(c) - STRAND.beam;
+              if (h === 0) {
+                // Never afloat: the hull's own bed is dry.
+                if (la <= 0.05 && lc <= 0.05) continue yaws;
+                water++;
+                if (a < -0.5) stern++;
+                if (a > 0.5) bow++;
+                continue;
+              }
+              // The bed and its apron, laid to the lowest level: never a bank higher than a level, never
+              // another landmass's, never the fire's own ground.
+              if (h > 2 || !own(Math.floor(px), Math.floor(pz)) || fireGround(px, pz)) continue yaws;
+              cols.add(i);
+            }
+          }
+          if (water < 8 || stern < 3) continue;
+          // The cargo is carried up to the fire: no water on the way.
+          let steps = 0, was = 1;
+          for (let j = 1; j < 12; j++) {
+            const t = j / 12, h = height[at(cx + (fx - cx) * t, cz + (fz - cz) * t)]!;
+            if (h === 0) continue yaws;
+            if (h !== was) steps++;
+            was = h;
+          }
+          let change = 0;
+          for (const i of cols) if (height[i] !== 1 || material[i] !== MAT.sand) change++;
+          const cl = Math.hypot(cove.x - fx, cove.z - fz) || 1;
+          const toCove = ((cx - fx) * (cove.x - fx) + (cz - fz) * (cove.z - fz)) / cl;
+          const s = 0.5 * change + 0.45 * Math.abs(d - 5) + 0.25 * Math.hypot(cx - cove.x, cz - cove.z) + (toCove < 1 ? 3 + 0.5 * (1 - toCove) : 0) + (bow > stern ? 1.2 : 0) + 0.8 * steps;
+          beds.push({ s, bed: { x: cx, z: cz, yaw }, cols: [...cols] });
+        }
+      }
+    }
+  }
+  beds.sort((a, b) => a.s - b.s);
+  for (const b of beds.slice(0, 80)) {
+    const was: [number, number, number][] = [];
+    for (const i of b.cols) {
+      if (height[i] === 1 && material[i] === MAT.sand) continue;
+      was.push([i, height[i]!, material[i]!]);
+      height[i] = 1;
+      material[i] = MAT.sand;
+    }
+    const tide = campGround(f, height, size) ? tideOf(b.bed, f, height, material, own, size) : null;
+    if (tide) return { bed: b.bed, tide: tide.places, strand: tide.strand };
+    for (const [i, h, m] of was) [height[i], material[i]] = [h, m];
+  }
+  return null;
+}
+
+/**
+ * The strand about a hull (Platform 06): its sand at the lowest level joined to the hull's bed, within reach of
+ * the hull, and six crates' places on it nearest the water: none under the hull, none at the water's edge, none
+ * by the fire. Null where it has no room for six.
+ */
+function tideOf(bed: { x: number; z: number; yaw: number }, f: { x: number; z: number }, height: Uint8Array, material: Uint8Array, own: (x: number, z: number) => boolean, size: number): { places: { x: number; z: number }[]; strand: Set<number> } | null {
+  const at = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size;
+  const sandy = (i: number): boolean => height[i] === 1 && material[i] === MAT.sand && own(i % size, Math.floor(i / size));
+  const dx = Math.sin(bed.yaw), dz = Math.cos(bed.yaw), rx = dz, rz = -dx;
+  // The strand: from the hull's bed through sand at the lowest level, within reach.
+  const strand = new Set<number>();
+  const q: number[] = [];
+  for (let a = -STRAND.half + 0.2; a <= STRAND.half - 0.2 + 1e-6; a += 0.35) {
+    for (let c = -STRAND.beam + 0.15; c <= STRAND.beam - 0.15 + 1e-6; c += 0.31) {
+      const i = at(bed.x + dx * a + rx * c, bed.z + dz * a + rz * c);
+      if (!sandy(i)) return null;
+      if (!strand.has(i)) {
+        strand.add(i);
+        q.push(i);
+      }
+    }
+  }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h]!;
+    for (const n of [i - 1, i + 1, i - size, i + size]) {
+      if (strand.has(n) || !sandy(n) || Math.hypot((n % size) + 0.5 - bed.x, Math.floor(n / size) + 0.5 - bed.z) > TIDE.reach + 1) continue;
+      strand.add(n);
+      q.push(n);
+    }
+  }
+  const wet = (x: number, z: number): boolean => height[at(x, z)] === 0;
+  const cands: { x: number; z: number; s: number }[] = [];
+  for (let r = 0.9; r <= TIDE.reach - 0.5 + 1e-6; r += 0.3) {
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      // (Rounded first, as it is kept: a place a hair inside a column must not be kept a hair outside it.)
+      const x = Math.round((bed.x + Math.cos(a) * r) * 1000) / 1000, z = Math.round((bed.z + Math.sin(a) * r) * 1000) / 1000;
+      // On the strand, firm all round (never the water's last edge), clear of the hull and the fire.
+      if (!strand.has(at(x, z)) || [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([ox, oz]) => !strand.has(at(x + ox!, z + oz!)))) continue;
+      const along = (x - bed.x) * dx + (z - bed.z) * dz, across = (x - bed.x) * rx + (z - bed.z) * rz;
+      if (Math.abs(along) < STRAND.half + 0.45 && Math.abs(across) < STRAND.beam + 0.45) continue;
+      if (Math.hypot(x - f.x - 0.5, z - f.z - 0.5) < 1.6) continue;
+      let near = 9;
+      for (let o = 0; o < 8; o++) for (const d of [0.6, 0.9, 1.3, 1.8]) if (wet(x + Math.cos((o * Math.PI) / 4) * d, z + Math.sin((o * Math.PI) / 4) * d)) near = Math.min(near, d);
+      cands.push({ x, z, s: near + 0.25 * r });
+    }
+  }
+  cands.sort((a, b) => a.s - b.s);
+  const places: { x: number; z: number }[] = [];
+  for (const c of cands) {
+    if (places.length >= TIDE.n) break;
+    if (places.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < TIDE.apart)) continue;
+    places.push({ x: c.x, z: c.z });
+  }
+  return places.length >= TIDE.n ? { places, strand } : null;
 }

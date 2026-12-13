@@ -37,7 +37,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
-import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type WorldPlan } from '@/world/big/empire-world';
+import { EMPIRE_SIZE, generateEmpireWorld, LANDING, shapeOf, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
 
@@ -167,8 +167,9 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
     return fresh(newSeed, true, shelf);
   }
-  // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was.)
-  const g = generateEmpireWorld(read.world.seed, { landing: read.state.landing === 2 ? 2 : 1 });
+  // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
+  // Platform 06: 2 and 3 as they were saved, anything else as 1.)
+  const g = generateEmpireWorld(read.world.seed, { landing: shapeOf(read.state.landing) });
   return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf, fresh: false };
 }
 
