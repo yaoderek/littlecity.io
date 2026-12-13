@@ -32,6 +32,28 @@ header comments in the code you touch are the place to learn how that code works
 - Stay within about 150 turns (about 80 for a card). If the order cannot be done in that, do the part that
   can, say so in the Result, and stop.
 
+## Adding one piece of content
+
+One thing (a find, a sea event, a small rule) is one new folder of files, found by their names; nobody edits
+a list. Copy `src/life/lights/sea/met/driftwood/` and rename. Each file `export default`s one thing:
+
+- `<name>.rules.ts` `defineRules` (`src/empire/lights/shared/content.ts`): pure (lint: no clock, no chance
+  but `rand(seed, …)`, no DOM); imports core to empire, never life, render, ui, app, three. It gets the ctx,
+  a tick and its saved bag `state.content.<name>` (read it so that a missing or broken bag never throws).
+  Its numbers live in it, never in a `tuning.ts`.
+- `<name>.show.ts` `defineSystem`: its drawing, under `src/life/**`; reads the rules with
+  `contentOf(empireOf(stage), rules)`. Uses the shared pieces (the sea pill, block cards), never a new kind.
+- `<name>.lines.ts` `defineLines('<name>', { en, zh, … })`: all nine languages, keys `<name>.<what>`; said
+  with `lines.line(key, vars)`. Never in `src/i18n/locales/*.json`, never a shared line's key.
+- `<name>.scene.ts` `defineScene` (`src/app/ready/scene.ts`): starts `from` a listed scene and sets up yours;
+  opens at `?empire=new&ready=<name>`, listed at `?empire=scenes`. May import what `src/app` may.
+- `<name>.test.ts`: the rules through `createEmpire(seed, saved, now, [rules])`. The lines and the scene
+  names are checked by the shared tests.
+
+A card never edits `main.ts`, `lights.ts`, `lights-ready.ts`, `empire.ts`, `state.ts`, `clock.ts`,
+`context.ts`, a `tuning.ts`, `eslint.config.js`, `src/i18n/**` or any `*.system.ts`: its `git diff --stat`
+shows its folder only. Free build never loads these files (the Empire's boot fetches them).
+
 ## What the game must be
 
 - **Free build never changes.** Empire is reachable only with `?empire=…`. If your work changes
