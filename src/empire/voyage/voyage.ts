@@ -298,12 +298,81 @@ export function solidOf(size: number, height: Uint8Array, atSea: Iterable<number
 }
 
 /**
- * Her berth off the landing: the open water nearest the wreck (else the cove) where she has room to swing
- * right round and open water over 120° or more (out of the narrow cove), bow to the longest open water, so
- * she can sail straight off.
+ * Her berth off the landing. On landing 3, sea room (`roomyBerth`, Sea order 03d). On landings 1 and 2, as it
+ * always was (`narrowBerth`): a save's berth never moves.
  */
 export function berthOf(plan: WorldPlan, solid: Solid, near: { x: number; z: number } | null): Mooring {
   const from = near ?? { x: plan.landing.cove.x + 0.5, z: plan.landing.cove.z + 0.5 };
+  // (Sea order 03d.) Landing 3 (its strand's crates are the sign) asks for sea room; landings 1 and 2 never move.
+  if (plan.landing.wreck?.tide) return roomyBerth(solid, from) ?? narrowBerth(solid, from);
+  return narrowBerth(solid, from);
+}
+
+/**
+ * Sea room (Sea order 03d), the berth of landing 3: whichever way the helm is thrown as she sets off with W held,
+ * she sails her turning circle on open water. Measured (src/life/lights/sea/berth/, seeds 1 to 50): a berth two
+ * columns under a shore, or in a channel between home and a rock, held her 4 to 8 s, pivoting at her least turn.
+ *
+ *   room      open water ROOM.reach columns ahead over ROOM.arc of 16 headings or more running together (half
+ *             the compass and more), her hull swinging right round
+ *   bow       to the middle of that open water
+ *   circles   from there, helm hard over either way at full way (radius ROOM.turn), her hull fits all round
+ *             the circle with ROOM.ahead columns clear before her bow at every point (her brake looks ahead)
+ *   nearest   the first such spot outward from the wreck, rings ROOM.step apart; of one ring, the widest open water
+ */
+const ROOM = { reach: 12, arc: 9, turn: 3.5, ahead: 3, step: 0.5, far: 60 } as const;
+
+function roomyBerth(solid: Solid, from: { x: number; z: number }): Mooring | null {
+  const circles = (x: number, z: number, h: number): boolean => {
+    for (const side of [1, -1]) {
+      let px = x, pz = z, ph = h;
+      const ds = 0.25, n = Math.ceil((2 * Math.PI * ROOM.turn) / ds);
+      for (let i = 0; i < n; i++) {
+        const [dx, dz] = directionOf(ph);
+        px += dx * ds;
+        pz += dz * ds;
+        ph = (ph + side * ((ds / ROOM.turn) * 180) / Math.PI + 360) % 360;
+        if (!hullFits(solid, px, pz, ph) || clearAhead(solid, px, pz, ph, ROOM.ahead) < ROOM.ahead) return false;
+      }
+    }
+    return true;
+  };
+  const spot = (x: number, z: number): { heading: number; open: number } | null => {
+    for (let h = 0; h < 360; h += 30) if (!hullFits(solid, x, z, h)) return null;
+    const open: boolean[] = [];
+    for (let k = 0; k < 16; k++) open.push(clearAhead(solid, x, z, k * 22.5, ROOM.reach) >= ROOM.reach);
+    if (open.every(Boolean)) return circles(x, z, 0) ? { heading: 0, open: 16 } : null;
+    // The longest run of open headings, round the compass (it starts after a closed one).
+    const start = open.indexOf(false);
+    let best = 0, bestAt = 0, run = 0;
+    for (let i = 1; i <= 16; i++) {
+      const k = (start + i) % 16;
+      run = open[k] ? run + 1 : 0;
+      if (run > best) [best, bestAt] = [run, k];
+    }
+    if (best < ROOM.arc) return null;
+    const heading = ((((bestAt - (best - 1) / 2) * 22.5) % 360) + 360) % 360;
+    return circles(x, z, heading) ? { heading, open: best } : null;
+  };
+  for (let r = 0; r <= ROOM.far; r += ROOM.step) {
+    let best: Mooring | null = null, bestOpen = -1;
+    const n = r === 0 ? 1 : Math.max(16, Math.round(r * 6));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const x = from.x + Math.cos(a) * r, z = from.z + Math.sin(a) * r;
+      const s = spot(x, z);
+      if (s && s.open > bestOpen) [bestOpen, best] = [s.open, { x, z, heading: s.heading, how: 'berth' }];
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+/**
+ * Landings 1 and 2's berth, as it always was: the open water nearest the wreck (else the cove) where she has room
+ * to swing right round and open water over 120° or more (out of the narrow cove), bow to the longest open water.
+ */
+function narrowBerth(solid: Solid, from: { x: number; z: number }): Mooring {
   const swings = (x: number, z: number): boolean => {
     for (let h = 0; h < 360; h += 30) if (!hullFits(solid, x, z, h)) return false;
     // And open water over an arc of 120° or more (not a canal between two banks: seen from the home view).
