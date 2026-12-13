@@ -50,4 +50,15 @@ Results. `src/life/raid/sally.ts`'s header (what the base game's troop does; you
 ## Not in this order
 Anything drawn (04b). New defence pieces (07). Assaults.
 
+## Director's notes (2026-12-13, at the start, trunk `d10a8dac`)
+- Worktree `.context/wt-studio-defence`. No port (no browser).
+- After 03a merged I changed one rule on the trunk: a raid under way when she left the game is **called
+  off**, not closed as seen off (`raidTick` in `rules.ts`; `RAID.afterCalledOff` 120). It comes again two
+  minutes after she is back and still counts as her first if it was. Keep that.
+- The pacing tests (`src/empire/lights/sim.test.ts`, about three minutes) play raids through the old
+  report (`raidOver(id, { repelled, burnt, stolen })`): run that file once before you finish, since your
+  folder's tests do not cover it. 03a's missed it and two of them broke.
+- The Mac is busy: scene tests time out under load. A timeout in a test you did not touch is not yours;
+  rerun that file alone once before believing it.
+
 ## Result   (the builder fills this in, then stops)

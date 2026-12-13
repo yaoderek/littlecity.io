@@ -80,6 +80,11 @@ Anything drawn or heard (03b). What a Cannon, a castle or a squad does to a plan
   join is clean. Old saves: one saved mid-raid must load and close with nothing lost (your test names it).
 - Port: none (no browser). Worktree: `.context/wt-studio-raid`.
 
+## Director's notes (2026-12-13, after the merge at `bac4c991`)
+- Changed on the trunk (`d10a8dac`): a save made mid-raid no longer closes the raid as seen off (that
+  answered chapter 4 by reloading at the bell, and broke two pacing tests). It is called off, nothing lost,
+  not counted, and comes again `RAID.afterCalledOff` (120 s) after she is back.
+
 ## Result   (the builder fills this in, then stops)
 Say first: `planRaid`'s and `stop`'s exact shapes, and the names of `holdRaids` and the lines.
 
