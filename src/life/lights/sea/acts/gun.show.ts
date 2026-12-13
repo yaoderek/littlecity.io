@@ -23,9 +23,8 @@ import { wakeRing } from '@/life/boats/afloat';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import { hullOf } from '@/life/lights/sea/boat.system';
-import { seenOnScreen } from '@/life/lights/sea/eye';
 import { RIG } from '@/life/lights/sea/meshes';
-import { seaOf, type SeaShow } from '@/life/lights/sea/show';
+import { SAID, sayAtSea, seaOf, type SeaShow } from '@/life/lights/sea/show';
 import { appView, inJob, rough } from '@/life/lights/view';
 import { Walker } from '@/life/lights/walker';
 import { arc, easeInOut } from '@/life/motion/ease';
@@ -43,7 +42,6 @@ const DECK = { size: 1.05, barrelY: 0.36 * 1.05, barrel: 0.42 * 1.05, turn: 3.2 
 /** The ball's arc: how high over the straight line (world units), by the columns it flies. */
 const ARC = { base: 0.5, by: 0.07 } as const;
 /** Seconds a fall's word stays (fading over its last quarter second). */
-const WORD = 2.2;
 /** The ball: a small dark dot (the cannon's own ball, drawn this many times its size). */
 const BALL = 0.8;
 /** The pencil of the ball's trail: warm and dark, never black. */
@@ -153,49 +151,25 @@ export function splintersAt(fx: Fx, x: number, z: number, n: number, y = SEA_Y +
   });
 }
 
-/** A line in the sea's own pill over a point on the water, shown and not pressed; it follows the point and goes. */
+/**
+ * A show's lines at sea: said through the sea's own `say` (../show.ts, order 10: the sea's pill over a place on
+ * the water, kept wholly on the screen by the shell). This keeps what a show said so `release` takes it back.
+ */
 export class SeaWord {
-  private said: { el: HTMLElement; x: number; y: number; z: number; t: number; life: number; half: number }[] = [];
+  private back: (() => void)[] = [];
 
-  say(ui: string, text: string, x: number, y: number, z: number, life = WORD, cls = 'lc-sea-bubble lc-sea-pop'): void {
-    if (typeof document === 'undefined') return;
-    const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
-    if (!layer) return;
-    const el = document.createElement('div');
-    el.className = cls;
-    el.dataset.ui = ui;
-    el.style.pointerEvents = 'none';
-    if (cls.includes('lc-sea-bubble')) {
-      const b = document.createElement('b');
-      b.textContent = text;
-      el.appendChild(b);
-    } else el.textContent = text;
-    layer.appendChild(el);
-    this.said.push({ el, x, y, z, t: 0, life, half: el.offsetWidth / 2 });
+  /** `cls` naming 'lc-sea-name': a name's plate; else a word's pill. */
+  say(ui: string, text: string, x: number, y: number, z: number, life = SAID, cls = ''): void {
+    this.back.push(sayAtSea({ ui, text, x, y, z, life, name: cls.includes('lc-sea-name') }));
+    if (this.back.length > 12) this.back.shift();
   }
 
-  step(dt: number): void {
-    const view = appView();
-    for (let i = this.said.length - 1; i >= 0; i--) {
-      const p = this.said[i]!;
-      p.t += dt;
-      if (p.t >= p.life || !view?.worldToScreen) {
-        p.el.remove();
-        this.said.splice(i, 1);
-        continue;
-      }
-      const [sx, sy] = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [p.x, p.y, p.z]);
-      // A point at the screen's edge (a foe abeam at the helm): the whole line stays on the screen.
-      const edge = p.half + 8;
-      const cx = Math.min(Math.max(sx, edge), Math.max(edge, window.innerWidth - edge));
-      p.el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(Math.max(96, sy))}px)`;
-      if (p.t > p.life - 0.25) p.el.style.opacity = '0';
-    }
-  }
+  /** (The shell moves and ends the lines: nothing to step.) */
+  step(_dt: number): void {}
 
   release(): void {
-    for (const p of this.said) p.el.remove();
-    this.said = [];
+    for (const b of this.back) b();
+    this.back = [];
   }
 }
 
@@ -315,30 +289,35 @@ function laidOn(g: Gun, st: State, her: { x: number; z: number }): { id: string;
   return best;
 }
 
-/** The smoke of a shot: a few warm cream puffs rolled out from the muzzle, rising and thinning, drifting downwind. */
+/**
+ * The smoke of a shot: a puff (order 10: half the size it was, gone in a second and a half), a few warm cream
+ * balls rolled out from the muzzle, rising and thinning, drifting downwind.
+ */
 function smoke(st: State, at: { x: number; y: number; z: number }, dx: number, dz: number, signals: Signals): void {
   const w = signals.wind(at.x, at.z);
   const puffs = rough() ? 3 : 5;
   for (let i = 0; i < puffs; i++) {
     const k = ((st.n++ * 37) % 97) / 97;
-    const out = 0.3 + ((k * 3) % 1) * 1.0, rise = 0.1 + ((k * 7) % 1) * 0.4, side = (((k * 13) % 1) - 0.5) * 0.6;
-    const size = 0.5 + ((k * 5) % 1) * 0.3;
+    const out = 0.2 + ((k * 3) % 1) * 0.55, rise = 0.06 + ((k * 7) % 1) * 0.22, side = (((k * 13) % 1) - 0.5) * 0.32;
+    const size = 0.25 + ((k * 5) % 1) * 0.15;
     const look = st.n % 4;
     st.fx.play(
       `smoke${look}`,
       () => powderSmokeMesh(look),
-      2.2 + k,
+      SMOKE.life - i * 0.04 - k * 0.25,
       (t, m) => {
         const roll = 1 - (1 - Math.min(1, t * 1.6)) ** 3;
-        const drift = t * t * 1.6 * w.strength;
+        const drift = t * t * 0.8 * w.strength;
         const s = size * (0.35 + 1.4 * roll) * (1 - Math.max(0, t - 0.7) * 3);
-        place(at.x + dx * out * roll - dz * side * roll + w.dirX * drift, at.y - 0.12 + rise * roll + t * 0.6, at.z + dz * out * roll + dx * side * roll + w.dirZ * drift, k * 6, Math.max(0.01, s), Math.max(0.01, s * 0.8), Math.max(0.01, s), m);
+        place(at.x + dx * out * roll - dz * side * roll + w.dirX * drift, at.y - 0.06 + rise * roll + t * 0.3, at.z + dz * out * roll + dx * side * roll + w.dirZ * drift, k * 6, Math.max(0.01, s), Math.max(0.01, s * 0.8), Math.max(0.01, s), m);
       },
       i * 0.04,
     );
   }
 }
 
+/** The smoke of a shot is gone in this many seconds (the last ball's start to its end). */
+export const SMOKE = { life: 1.5 } as const;
 /** How high the gun's tag stands on its stalk and how far off her rail its foot (pixels). */
 const STALK = 26, CLEAR = 20;
 const said = new WeakMap<LifeStage, SeaWord>();
@@ -374,15 +353,17 @@ function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: 
   const why = g.unfit(lyingOf(v));
   const lying = v.craft.kind === 'first' && (why === null || why === 'gold');
   const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
-  if (!hull || !lying || !view?.worldToScreen || !view.getCamera || !w || !h || inJob() || view.getEyeCamera?.() || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return st.tag.hide();
+  // (Put away with the sea's own pills: the shell says when they are hidden, order 10.)
+  if (!hull || !lying || !view?.worldToScreen || !view.getCamera || !w || !h || show.hidden?.() || inJob() || view.getEyeCamera?.() || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return st.tag.hide();
   const gz = (RIG.seat.z + RIG.mastZ) / 2;
   const on = (p: { x: number; y: number; z: number }): [number, number] => view.worldToScreen!([p.x, p.y, p.z]);
-  const mid = on(inWorld(hull.m, 0, RIG.seat.y + 0.15, gz));
-  // The pier's side of her is where the kit's crates stand; the tag flies the other way, and stays on that side
-  // once they are carried aboard. (No crate ever seen: away from where the wreck lay.)
-  const crates = show.crates ?? [];
-  const land = crates.length ? on({ x: crates.reduce((a, c) => a + c.x, 0) / crates.length, y: crates[0]!.y, z: crates.reduce((a, c) => a + c.z, 0) / crates.length }) : !st.side && show.wreck ? on(show.wreck) : null;
-  if (land || !st.side) st.side = land && land[0] > mid[0] ? -1 : 1;
+  // The tag flies to her seaward side, away from the pier: the shell says which that is (order 10), so nothing
+  // is guessed from the crates. (Seen end on, the two sides fall together on the screen: the side it had is kept.)
+  const pier = show.pier;
+  if (pier) {
+    const sea = on({ x: hull.x + pier.seaward.x * 2, y: hull.y, z: hull.z + pier.seaward.z * 2 }), here = on({ x: hull.x, y: hull.y, z: hull.z });
+    if (Math.abs(sea[0] - here[0]) > 6 || !st.side) st.side = sea[0] >= here[0] ? 1 : -1;
+  } else if (!st.side) st.side = 1;
   const side = st.side;
   const star = on(inWorld(hull.m, 0.48, RIG.seat.y + 0.15, gz)), port = on(inWorld(hull.m, -0.48, RIG.seat.y + 0.15, gz));
   const rail = (star[0] - port[0]) * side >= 0 ? star : port;

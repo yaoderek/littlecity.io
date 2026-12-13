@@ -53,11 +53,12 @@ import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
+import duel from '@/life/lights/fighting/duel/duel.rules';
 import deck from './met/deck/deck.rules';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
-import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
+import { HOP, SAID, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import { setAtHelm } from '../at-helm/at-helm';
 import './sea.css';
 
@@ -119,6 +120,16 @@ export interface Sea {
   dispose(): void;
 }
 
+/** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
+const KEYS = { seconds: 10, way: 0.3 } as const;
+/** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
+const keysSaid = { seen: false, under: 0, done: false };
+/** (Tests) A new session. */
+export function resetKeysLine(): void {
+  Object.assign(keysSaid, { seen: false, under: 0, done: false });
+}
+/** A show's line is kept this far under the screen's top (clear of the bar and "Leave") and above its bottom (the bottom line), CSS pixels. */
+const SAY = { top: 64, bottom: 64 } as const;
 /** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, and how high a hull hides the water behind it. */
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
 
@@ -172,11 +183,8 @@ export function startSea(host: SeaHost): Sea {
   const crates: KitCrate[] = [];
   const show: SeaShow = { voyage, wreck: host.wreck, brailed: false, kit: kitAboard, crates };
   useSea(view.stage, show);
-  /**
-   * Where the three crates stand: the free columns nearest her berth, the pier's own first (a dock over the
-   * water), else dry shore; never under her hull. Fewer than three such columns: the rest by the wreck's beach.
-   */
-  const crateSpots = (w: World): { x: number; y: number; z: number }[] => {
+  /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
+  const byBerth = (w: World): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
     const found: { x: number; y: number; z: number; score: number }[] = [];
     for (let dz = -12; dz <= 12; dz++)
@@ -192,10 +200,25 @@ export function startSea(host: SeaHost): Sea {
         found.push({ x: x + 0.5, y: (dock ? 1 : h) * CELL_H, z: z + 0.5, score: d - (dock ? 5 : 0) });
       }
     found.sort((p, q) => p.score - q.score);
-    const out = found.slice(0, 3).map((f) => ({ x: f.x, y: f.y, z: f.z }));
+    return found.slice(0, 3).map((f) => ({ x: f.x, y: f.y, z: f.z }));
+  };
+  /**
+   * Where the three crates stand: the free columns nearest her berth (`byBerth`). Fewer than three such
+   * columns: the rest by the wreck's beach.
+   */
+  const crateSpots = (w: World): { x: number; y: number; z: number }[] => {
+    const bx = voyage.berth.x, bz = voyage.berth.z;
+    const out = byBerth(w);
     const wr = host.wreck;
     while (out.length < 3) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
+  };
+  /** (Order 10) The pier beside her berth as a show is told it: the nearest of those columns, and the way from it across her berth to open water. */
+  const layPier = (w: World): void => {
+    const at = byBerth(w)[0];
+    const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
+    const d = Math.hypot(dx, dz);
+    show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d } } : null;
   };
   const layCrates = (w: World): void => {
     const spots = crateSpots(w);
@@ -352,8 +375,8 @@ export function startSea(host: SeaHost): Sea {
   // Kept while a job runs: at the helm its pill is the way to act on what is in reach.
   layer.dataset.uiKeep = '';
   host.parent.appendChild(layer);
-  // The keys, once: on a save's first cast-off, one line (the look of the frame's own line) that fades at the
-  // first W. Kept in the record's state (`seaKeys`), so a save is told once.
+  // The keys, once a session (order 10): at her first helm, one line (the look of the frame's own line) that fades
+  // after her first ten seconds under way. (`keysSaid`, the page's own; a save's old `seaKeys` is read no more.)
   const keysLine = document.createElement('div');
   keysLine.className = 'lc-card lc-job-hint lc-sea-keys';
   keysLine.dataset.ui = 'sea-keys';
@@ -547,6 +570,35 @@ export function startSea(host: SeaHost): Sea {
   let ringWas: string | null = null;
   // A find's name, written over it through the helm's eye as it is first seen: a few seconds, then gone.
   const naming: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
+  // What the shows say (order 10, ./show.ts `say`): each line a pill of the sea's own over its place on the
+  // water, moved each frame as the view in use sees it and kept wholly on the screen.
+  const spoken: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number; life: number; lift: number }[] = [];
+  show.say = (l) => {
+    const el = document.createElement('div');
+    el.className = l.name ? 'lc-sea-name' : 'lc-sea-bubble lc-sea-pop';
+    el.dataset.ui = l.ui;
+    el.style.pointerEvents = 'none';
+    if (l.name) el.textContent = l.text;
+    else {
+      const b = document.createElement('b');
+      b.textContent = l.text;
+      el.appendChild(b);
+    }
+    // (Placed by the next frame.)
+    el.hidden = true;
+    layer.appendChild(el);
+    const q = { el, at: { x: l.x, y: l.y, z: l.z }, age: 0, life: l.life ?? SAID, lift: l.name ? 14 : 8 };
+    spoken.push(q);
+    return () => {
+      el.remove();
+      const i = spoken.indexOf(q);
+      if (i >= 0) spoken.splice(i, 1);
+    };
+  };
+  /** The sea's pills over the town are hidden (as the last frame found). */
+  let pillsAway = true;
+  show.hidden = () => pillsAway;
+  layPier(world);
   const fill = (b: Bubble, text: string | null): void => {
     const k = `${b.key}|${text ?? ''}`;
     if (b.el.dataset.k === k) return;
@@ -726,17 +778,23 @@ export function startSea(host: SeaHost): Sea {
         world = w;
         voyage.world(atSeaOf(w));
         if (crates.length > 0) layCrates(w);
+        layPier(w);
       }
       const b = voyage.boat;
       const steering = host.jobs.frame.active === 'helm' && !voyage.course;
-      if (steering && host.state.seaKeys !== 1 && b.throttle > 0) {
-        host.state.seaKeys = 1;
-        host.keep();
-      }
       // (Nothing stands over the sea: the one answer to "at a helm", ../at-helm; the guide and the chapter's card wait.)
       const atHelm = host.jobs.frame.active === 'helm';
       if (atHelm !== helmUp) setAtHelm((helmUp = atHelm));
-      const keys = steering && host.state.seaKeys !== 1;
+      // The keys line, once a session (order 10): up at her first helm, gone after her first ten seconds under
+      // way (or when that helm is left), and never again till the page is opened anew.
+      if (!keysSaid.done) {
+        if (atHelm) {
+          keysSaid.seen = true;
+          if (steering && Math.abs(b.speed) > KEYS.way) keysSaid.under += dt;
+          if (keysSaid.under >= KEYS.seconds) keysSaid.done = true;
+        } else if (keysSaid.seen) keysSaid.done = true;
+      }
+      const keys = steering && !keysSaid.done;
       if (keys !== keysUp) keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
@@ -749,6 +807,8 @@ export function startSea(host: SeaHost): Sea {
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
+      // A crippled ship limps (order 10): her craft's share of its pace, the duel's, read for the ship at the helm.
+      (b as Boat).pace = contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1;
       voyage.step(dt, wind);
       const set = met?.effect.set;
       if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
@@ -795,6 +855,7 @@ export function startSea(host: SeaHost): Sea {
       const cam = view.getCamera();
       const r = view.canvas.getBoundingClientRect();
       const away = host.jobs.frame.active !== null || view.getEyeCamera() !== null || host.hidden() || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
+      pillsAway = away;
       const wreck = host.wreck;
       fill(repairB, kitLines.line('kit.mend', { gold: empire.boat.cost }));
       place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3, 100);
@@ -864,7 +925,7 @@ export function startSea(host: SeaHost): Sea {
           if (at) mark = { id: f.id, d, at };
         }
         fightFiring = foes.filter((f) => f.firing).map((f) => f.id);
-        fightMark = mark && !host.hidden() ? mark.id : null;
+        fightMark = mark ? mark.id : null;
         if (mark && fightMark) edgeMark.style.transform = `translate(${Math.round(mark.at.x)}px, ${Math.round(mark.at.y)}px) rotate(${mark.at.turn.toFixed(1)}deg)`;
         edgeMark.hidden = !fightMark;
       } else {
@@ -909,6 +970,29 @@ export function startSea(host: SeaHost): Sea {
         wordB.el.hidden = true;
       }
       ringWas = cur && pts ? cur.target.id : null;
+      // The shows' lines: over their places as the view in use sees them, the whole pill on the screen (under
+      // the top's bar and "Leave", inside the sides, above the bottom line); not while the interface is away
+      // (at the helm it is away by design, and the helm's own pills are the sea's: they show).
+      for (let i = spoken.length - 1; i >= 0; i--) {
+        const q = spoken[i]!;
+        q.age += dt;
+        if (q.age >= q.life) {
+          q.el.remove();
+          spoken.splice(i, 1);
+          continue;
+        }
+        const sp = eye ? projectEye(eye, [q.at.x, q.at.y, q.at.z], W(), H()) : (view.worldToScreen([q.at.x, q.at.y, q.at.z]) as [number, number]);
+        if (!sp || (host.hidden() && !atHelm)) {
+          q.el.hidden = true;
+          continue;
+        }
+        q.el.hidden = false;
+        const half = q.el.offsetWidth / 2 + 8, tall = q.el.offsetHeight + q.lift;
+        const x = Math.max(half, Math.min(Math.max(half, W() - half), sp[0]));
+        const y = Math.max(SAY.top + tall, Math.min(Math.max(SAY.top + tall, H() - SAY.bottom), sp[1]));
+        q.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+        if (q.age > q.life - 0.25) q.el.style.opacity = '0';
+      }
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;
@@ -997,6 +1081,7 @@ export function startSea(host: SeaHost): Sea {
       offJob();
       if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
       useSea(view.stage, null);
+      for (const q of spoken.splice(0)) q.el.remove();
       layer.remove();
     },
   };
