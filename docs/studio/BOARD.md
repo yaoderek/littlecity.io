@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, one with a browser (the limit while Derek plays).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, one with a browser (the limit while Derek plays).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
@@ -22,7 +22,7 @@ finished phases move to `LOG.md`.
     cream and peach from above, unseen hills into the bank, plum night; seen) merged. 12 she moors at her own berth merged (a bottle by the berth on seed 7 stopped it; seen mended by the page's own word). Written: 06b, 06c, 07, 09, 11 her sail in a fight.
   - **Fighting.** Survey and every rules order merged (02a to 09a; 09a: squads by name, `claimGarrison`,
     the ground fight); 02b the gun seen (`ready=gun`); 02c merged. **The rules are
-    whole and nothing of 03a to 09a is drawn**: 05b the duel seen merged (the sloop, both rings, crippled under oars; `ready=duel`, `ready=duel-lost`; seen; fights only 35 s). 05c the duel a real fight merged (six hits, a hard turn spoils the shot, alongside not through: seen; the scenes not reached). 05d merged (the hulk far from home in both scenes, the sloop shouldered aside; square on and the handle's test not reached: 05e, to write after Sea 12). 03b opens with 05b's unseen things.
+    whole and nothing of 03a to 09a is drawn**: 05b the duel seen merged (the sloop, both rings, crippled under oars; `ready=duel`, `ready=duel-lost`; seen; fights only 35 s). 05c the duel a real fight merged (six hits, a hard turn spoils the shot, alongside not through: seen; the scenes not reached). 05d merged (the hulk far from home in both scenes, the sloop shouldered aside; square on and the handle's test not reached). **05e square on** running (`wt-studio-square`, Opus, rules). 03b opens with 05b's unseen things.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. 05b the second pass merged (`ready=price-blocks`, the rower carries, the far shape steps aside: seen; the watch smoke too big, the blocks uncountable). **06 the dry-lamp card** running (`wt-studio-drylamp`, Fable, 5323). Then fallen-tower, firstlight.
@@ -67,7 +67,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 40 | 0 | 18 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b, Home 06b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up, 06a6, 06d, Fighting 05c, 05d, Home 06e, Sea 12 (Opus), Home 05d, 06b2, Platform 08, Sea 03e, Lighthouses 05b (Fable) |
+| 1 Cores | 4 | 40 | 0 | 19 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b, Home 06b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up, 06a6, 06d, Fighting 05c, 05d, Home 06e, Sea 12, Fighting 05e (Opus), Home 05d, 06b2, Platform 08, Sea 03e, Lighthouses 05b (Fable) |
 
 ## Decisions (newest first)
 
