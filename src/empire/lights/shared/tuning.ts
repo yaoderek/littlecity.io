@@ -39,10 +39,13 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
 export const BLOCK_EASE = 60;
 
 /**
- * Blocks bought with gold (design 7.1): the first costs about a minute of a young town's gold, each bought 10%
- * dearer: buying and felling side by side set the pace of homes after the first two (sim: flag at 7.6 to 8.6).
+ * Blocks bought with gold (design 7.1): each bought 10% dearer than the last, buying and felling side by side
+ * set the pace of homes after the first two. The first ten ease in (Home 06a3): the `i`-th bought (from 0)
+ * costs `first × growth^i × min(1, ease.from + ease.by × i)`: 14, 20, 27, 36, 46, 58, 72, 88, 106, 127
+ * gold, then the full curve from the eleventh (143). `ease.from` is sized by one Stall: the first Block 52 to
+ * 53 s after the first sale on seeds 7, 1 and 12 (home/first-block.test.ts; 0.18 gave 36 to 37 s).
  */
-export const BLOCK_PRICE = { first: 55, growth: 1.1 };
+export const BLOCK_PRICE = { first: 55, growth: 1.1, ease: { from: 0.24, by: 0.082 } };
 
 /** A coin rises when a producer has made at least this many seconds of its rate (rounded to a nice sum). */
 export const COIN_SECONDS = 4;

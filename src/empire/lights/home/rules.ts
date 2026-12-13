@@ -10,7 +10,7 @@ import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
 import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
-import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
+import { entryAt, heightBy, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
 import type { Found } from './gold';
 import { wantsOf } from './happiness';
 import { col, eaten, type HomeGoods, wishesOf } from './goods';
@@ -67,6 +67,9 @@ const SPAR_GRANTS: readonly SparGrant[] = ['barrel', 'survivor', 'chest', 'far-l
 
 /** Growers ripen bonuses (design 7.2). */
 const GROWERS = new Set<ProducerKind>(['wheat-field', 'orchard', 'paddock', 'herb-garden', 'hives']);
+
+/** A height lies by her town (the Lookout cottage is offered only then): read from the town last seen. */
+const heightOf = new WeakMap<Ctx, boolean>();
 
 export function installHome(ctx: Ctx): void {
   const s = ctx.s;
@@ -478,6 +481,7 @@ export function installHome(ctx: Ctx): void {
     return grant;
   }
   function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
+    heightOf.set(ctx, heightBy(shape));
     const made = new Set(s.discovered);
     for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, ctx.owner), made)) {
       // Priced from what the player's own building cost (a thing of free ground pays the least).
@@ -770,7 +774,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     suggestions() {
       const ok = (p: SpecialPiece) => SPECIAL[p].chapter <= s.chapter || ctx.held(p) > 0;
-      return suggest(new Set(s.discovered), ctx.blocksLeft(), ok, 3, (id) => home.goods.offered(id)).map((entry) => ({ entry }));
+      return suggest(new Set(s.discovered), ctx.blocksLeft(), ok, 3, (id) => home.goods.offered(id), heightOf.get(ctx) ?? false).map((entry) => ({ entry }));
     },
     gather: ctx.gather,
     carried: ctx.carried,

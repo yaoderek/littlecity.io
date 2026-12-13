@@ -42,7 +42,7 @@ describe('mend 5: the bought blocks ease back', () => {
     const t = play(e, BLOCK_EASE + 1);
     expect(e.blockPrice(1)).toBeLessThan(dear);
     play(e, BLOCK_EASE * 10, t);
-    expect(e.blockPrice(1)).toBe(BLOCK_PRICE.first);
+    expect(e.blockPrice(1)).toBe(Math.ceil(BLOCK_PRICE.first * BLOCK_PRICE.ease.from)); // the first bought, eased in (Home 06a3)
   });
 });
 

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { COLLECTION } from '@/guide/collection';
 import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { prizeOf, recipeOf, suggest } from './home/discover';
+import { heightBy, LOOKOUT, prizeOf, recipeOf, suggest } from './home/discover';
 import { played, town } from './testing';
 import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN } from './tuning';
 
@@ -77,5 +77,22 @@ describe('suggestions', () => {
     expect(before.length).toBe(3);
     played((b) => entry(before[0]!).build(b), e, entry(before[0]!).seed); // its own seed: some proofs are the dressing's chance
     expect(e.suggestions().map((s) => s.entry)).not.toContain(before[0]);
+  });
+});
+
+// Home 05c's ruling, held in suggest() since Home 06a3.
+describe('the Lookout cottage is offered only when a height lies by her town', () => {
+  test('suggest leaves it out without a height', () => {
+    expect(suggest(new Set(), 1000, () => true, Infinity)).toContain(LOOKOUT);
+    expect(suggest(new Set(), 1000, () => true, Infinity, undefined, false)).not.toContain(LOOKOUT);
+  });
+
+  test('a flat island has no height; a hill of two levels is one', () => {
+    expect(heightBy(town(() => {}).shape)).toBe(false);
+    const hill = town(() => {}, 1, (t) => {
+      t.flat(1);
+      t.disc(20, 20, 3, 2);
+    });
+    expect(heightBy(hill.shape)).toBe(true);
   });
 });
