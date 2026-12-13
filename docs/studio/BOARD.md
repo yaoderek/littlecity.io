@@ -26,7 +26,7 @@ finished phases move to `LOG.md`.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
 - Trunk `b7669816` and on: nothing waiting to merge; the gate green at `9e85d054` (274 files, 1,777
   tests), running at `b7669816`. Derek's local preview (port 5198) has `b7669816`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ has `d26eba0c` (opened there: the storm, `dusk`). Links sent: `dark`, `heavy`,
+  https://yaoderek.github.io/littlecity-dev/ has `1a3abe34` (opened there: the storm, `dusk`, `gun` at the helm). Links sent: `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`, re-added at a newer head), so a merge never waits for a
