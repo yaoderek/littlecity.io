@@ -80,10 +80,10 @@ describe('eaten', () => {
     expect(e.happiness).toBeLessThan(45);
   });
 
-  test('the core set laid well, five goods at every door, scores over 85', () => {
+  test('the core set laid well, its finished goods at every door, scores over 80', () => {
     const e = settled(coreSet(true));
     expect(e.people).toBeGreaterThanOrEqual(40);
-    expect(e.happiness).toBeGreaterThan(85);
+    expect(e.happiness).toBeGreaterThan(80); // 84 since homes eat finished things only (Home 06e)
   });
 
   test('the same buildings 30 steps from the homes score under 50', () => {
@@ -227,10 +227,10 @@ describe('offered in turn', () => {
     expect(offered('house', facts())).toBeUndefined();
   });
 
-  test('the Flag at 12 people and three goods at one home; then three at a time, two of the last three built', () => {
-    expect(offered('flag', facts({ people: 12, bestGoods: 2 }))).toBe(false);
-    expect(offered('flag', facts({ people: 11, bestGoods: 3 }))).toBe(false);
-    expect(offered('flag', facts({ people: 12, bestGoods: 3 }))).toBe(true);
+  test('the Flag at 12 people and two finished goods at one home; then three at a time, two of the last three built', () => {
+    expect(offered('flag', facts({ people: 12, bestGoods: 1 }))).toBe(false);
+    expect(offered('flag', facts({ people: 11, bestGoods: 2 }))).toBe(false);
+    expect(offered('flag', facts({ people: 12, bestGoods: 2 }))).toBe(true);
     expect(offered('paddock', facts())).toBe(false);
     const flagged = { flags: 1 };
     for (const k of LATER[0]!) expect(offered(k, facts(flagged))).toBe(true);
@@ -265,7 +265,7 @@ describe('seen', () => {
     run.dressed(boot.world, shape, resolveDressing(shape));
     run.frame(0.25);
     const e = run.empire;
-    expect(e.happiness).toBeGreaterThanOrEqual(70);
+    expect(e.happiness).toBeGreaterThanOrEqual(65); // 69 since homes eat finished things only (Home 06e)
     const stalls = ['stall-1', 'stall-2'].flatMap((id) => r.at.get(id) ?? []);
     const w = e.wishes();
     expect(w.length).toBe(3);
