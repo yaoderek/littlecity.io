@@ -38,6 +38,9 @@ import { reaches } from '@/life/town/hands';
 import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
+import { Keeper, laneOf } from '@/empire/voyage/keepoff';
+import { hullOf } from '@/empire/voyage/sailing';
+import { seaOf } from '../sea/show';
 import { coinUpAt } from '../gold.system';
 import { groundY, Paths } from '../paths';
 import { capFor, rough } from '../view';
@@ -120,6 +123,9 @@ interface State {
   wake: number;
   /** The top of her mast where she is drawn (the bubble over her), or null. */
   drawn: { x: number; y: number; z: number } | null;
+  /** (Sea 18) Keeping her off every other hull on her way, and the route it keeps her on. */
+  keep: Keeper | null;
+  keepRoute: unknown;
   deck: InstanceHandle[];
   carrying: Carry[];
   crew: Crew[];
@@ -145,7 +151,7 @@ export function drawnTrader(stage: LifeStage): { x: number; y: number; z: number
 }
 
 /** What the towns' life is doing (tests and the pictures). */
-export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; state: string } | null; carrying: number; carried: number; crew: number; landed: number } | null {
+export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; heading: number; state: string } | null; carrying: number; carried: number; crew: number; landed: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   const boat = st.show?.trader;
@@ -154,7 +160,12 @@ export function townsLife(stage: LifeStage): { puffs: number; banners: Record<st
   const banners: Record<string, BannerBand | null> = {};
   for (const [id, b] of st.banners) banners[id] = b.up?.band ?? null;
   const at = boat ? boat.route.at(Math.min(boat.route.length - BOW_OFF, boat.boat.p * (boat.route.length - BOW_OFF))) : null;
-  return { puffs, banners, boat: boat && at ? { x: at.x, z: at.z, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
+  // (Sea 18) Where she is drawn (kept off every other hull) and her heading (the helm's degrees: 0 toward −z);
+  // before she is first drawn, on her way and along it.
+  const k = st.keep && st.ship ? st.keep : null;
+  const yaw = Number.isFinite(st.yaw) && st.ship ? st.yaw : at ? at.yaw + (boat!.boat.speed < -0.01 || boat!.boat.state === 'back' ? Math.PI : 0) : 0;
+  const heading = k ? k.heading : ((((yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
+  return { puffs, banners, boat: boat && at ? { x: k ? k.x : at.x, z: k ? k.z : at.z, heading, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
 }
 
 // ───────────────────────────────────────────────────────────────── smoke ──
@@ -288,9 +299,24 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   }
   const route = tr.route;
   const L = Math.max(0.5, route.length - BOW_OFF);
-  const s = tr.boat.p * L;
-  const at = route.at(s);
   const back = tr.boat.speed < -0.01 || tr.boat.state === 'back';
+  // (Sea 18) She keeps off every other hull on her way (keepoff.ts): round it, or waiting clear of it; her model is
+  // held back to what she made. Her rectangle is the cog's, as the voyage's list of craft has it.
+  const [cl, cb] = hullOf('cog');
+  const out = laneOf(route), home = laneOf(route, 0, true);
+  if (!st.keep) st.keep = new Keeper(cl, cb, back ? home : out, tr.boat.p * L);
+  if (st.keepRoute !== route) {
+    st.keep.onto(tr.boat.p * L);
+    st.keepRoute = route;
+  }
+  const v = seaOf(st.stage)?.voyage;
+  const hulls = v && typeof v.afloat === 'function' ? v.afloat().filter((h) => h.what !== 'trader') : [];
+  const kept = st.keep.step(back ? home : out, L, tr.boat.p * L, dt, hulls, v?.solid ?? null, Math.abs(tr.boat.speed) > 0.2 ? 1.6 : 0.6);
+  if (kept.held && (tr.boat.state === 'out' || tr.boat.state === 'back')) {
+    tr.boat.p = Math.max(0, Math.min(1, kept.s / L));
+    tr.boat.speed *= 0.5;
+  }
+  const at = { x: kept.x, z: kept.z, yaw: ((kept.heading - 180) * Math.PI) / 180 };
   // Out of view and lying at home: not posed (it costs nothing).
   const f = lifeFocus();
   if (st.ship && tr.boat.state === 'home' && f && Math.hypot(f.x - at.x, f.z - at.z) > FAR && !Number.isNaN(st.yaw)) {
@@ -304,11 +330,8 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
     st.lastZ = at.z;
   }
   const ship = st.ship;
-  // Her heading: along the way, about when she goes home; turned smoothly.
-  const want = back ? at.yaw + Math.PI : at.yaw;
-  let d = want - st.yaw;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  st.yaw += d * Math.min(1, dt * (Math.abs(tr.boat.speed) > 0.2 ? 1.6 : 0.6));
+  // Her heading: along the way, about when she goes home; turned smoothly (the keeper turns her).
+  st.yaw = at.yaw;
   const way = Math.min(1, Math.abs(tr.boat.speed) / 2);
   const w = signals.wind(at.x, at.z);
   const sin = Math.sin(st.yaw), cos = Math.cos(st.yaw);
@@ -571,7 +594,7 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = {
       stage: ctx.stage, shape: null, paths: new Paths(), show: null, smoke: new Map(), banners: new Map(), ship: null,
-      swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, deck: [], carrying: [], crew: [], ashore: 0, plank: 0, plankH: null,
+      swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, keep: null, keepRoute: null, deck: [], carrying: [], crew: [], ashore: 0, plank: 0, plankH: null,
       chain: { id: 'lights-trade', sync() {}, offer: () => null, keeps: () => true },
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), carried: 0, landed: 0,
     };

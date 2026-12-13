@@ -41,7 +41,7 @@ import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
-import { directionOf, HULL, headingOf, hullOf as craftHull, turnFrom } from '@/empire/voyage/sailing';
+import { directionOf, HULL, headingOf, hullGap, hullOf as craftHull, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 
 export const DUEL = {
   /** The foe's ring round her ship (radius, columns): when its side first bears, and once laid. */
@@ -201,45 +201,9 @@ const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 const FIRST: FoeCraft = { kind: 'first', ship: null };
 
-/** A hull on the water as a rectangle: its middle, its bow's heading, its drawn length and beam (columns). */
-export interface HullBox {
-  x: number;
-  z: number;
-  heading: number;
-  long: number;
-  beam: number;
-}
-
-const cornersOf = (b: HullBox): Array<[number, number]> => {
-  const [fx, fz] = directionOf(b.heading);
-  const l = b.long / 2, w = b.beam / 2;
-  return [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, c]) => [b.x + fx * a! - fz * c!, b.z + fz * a! + fx * c!] as [number, number]);
-};
-const segGap = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
-  const vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
-  const k = len > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len)) : 0;
-  return Math.hypot(px - ax - vx * k, pz - az - vz * k);
-};
-/** Water between two hulls (columns, edge to edge); below 0 they overlap (by about that much). */
-export function hullGap(a: HullBox, b: HullBox): number {
-  const ca = cornersOf(a), cb = cornersOf(b);
-  let depth = Infinity;
-  for (const h of [a.heading, a.heading + 90, b.heading, b.heading + 90]) {
-    const [ux, uz] = directionOf(h);
-    const pa = ca.map(([x, z]) => x * ux + z * uz), pb = cb.map(([x, z]) => x * ux + z * uz);
-    const over = Math.min(Math.max(...pa), Math.max(...pb)) - Math.max(Math.min(...pa), Math.min(...pb));
-    if (over <= 0) {
-      depth = Infinity;
-      break;
-    }
-    depth = Math.min(depth, over);
-  }
-  if (depth !== Infinity) return -depth;
-  let g = Infinity;
-  for (const [p, q] of [[ca, cb], [cb, ca]] as const)
-    for (const [x, z] of p) for (let i = 0; i < 4; i++) g = Math.min(g, segGap(x, z, q[i]![0], q[i]![1], q[(i + 1) % 4]![0], q[(i + 1) % 4]![1]));
-  return g;
-}
+/** A hull on the water as a rectangle, and the water between two (Sea 18: one rectangle and one test, sailing.ts's). */
+export type { HullBox };
+export { hullGap };
 /** Her craft's length and beam as drawn (Sea's `hullOf`); a craft not told, or of a kind Sea does not know, is the first boat. */
 export const hullBoxOf = (craft?: { kind: string } | null): readonly [long: number, beam: number] =>
   craft && Object.hasOwn(CRAFT, craft.kind) ? craftHull(craft.kind as CraftKind) : HULL;
@@ -740,7 +704,7 @@ export default defineRules<DuelBag, Duel>({
           ctx.emit('changed', null);
           return true;
         },
-        prizes: () => prizesOf(ctx).map(({ id, x, z, heading }) => ({ id, x, z, heading })),
+        prizes: () => prizesOf(ctx).map(({ id, x, z, heading, long, beam }) => ({ id, x, z, heading, ...(long && beam ? { long, beam } : {}) })),
         canTake,
         take(id) {
           if (!canTake(id) || !takePrize(ctx, id)) return null;

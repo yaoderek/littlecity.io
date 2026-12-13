@@ -104,6 +104,9 @@ export interface Prize {
   x: number;
   z: number;
   heading: number;
+  /** (Sea 18) Its hull as drawn (columns), the foe's it was: what every craft keeps off. Left out: nobody is told one. */
+  long?: number;
+  beam?: number;
 }
 
 /** What else an owner may be told, or offer (all optional). */
@@ -249,6 +252,10 @@ export function foesOf(ctx: Ctx): Foe[] {
   return out;
 }
 
+/** A prize's length and beam when both are told and sound. */
+const sizeOf = (p: Prize): { long?: number; beam?: number } =>
+  [p.long, p.beam].every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0) ? { long: p.long!, beam: p.beam! } : {};
+
 /** The beaten foes lying to be taken, every owner's (a broken list has none). */
 export function prizesOf(ctx: Ctx): (Prize & { owner: string })[] {
   const out: (Prize & { owner: string })[] = [];
@@ -261,7 +268,7 @@ export function prizesOf(ctx: Ctx): (Prize & { owner: string })[] {
       list = [];
     }
     for (const p of Array.isArray(list) ? list : [])
-      if (p && typeof p.id === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push({ id: p.id, owner, x: p.x, z: p.z, heading: finite(p.heading, 0) });
+      if (p && typeof p.id === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push({ id: p.id, owner, x: p.x, z: p.z, heading: finite(p.heading, 0), ...sizeOf(p) });
   }
   return out;
 }

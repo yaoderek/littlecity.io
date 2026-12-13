@@ -28,12 +28,14 @@ import { raidsOf } from '@/life/raid/raids';
 import { battlePose } from '../battle/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
-import { hullOf } from '@/empire/voyage/sailing';
+import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
+import { hullOf, type Afloat, type Solid } from '@/empire/voyage/sailing';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
 import { groundY, isLand, Paths } from '../paths';
 import type { Landing } from '../towns/landing';
+import { seaOf } from '../sea/show';
 import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
@@ -101,6 +103,9 @@ interface Drawn {
   /** Her masthead, where she is drawn (taps, the card). */
   top: { x: number; y: number; z: number };
   m: Mat4;
+  /** (Sea 18) Keeping her off every other hull while she sails by herself, and the leg it keeps her on. */
+  keep: Keeper | null;
+  leg: unknown;
 }
 
 interface State {
@@ -306,7 +311,7 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
     moor: null, at: 'yard', slot: 0, glide: a ? { from: { x: a.x, z: a.z, yaw: a.yaw }, t: 0 } : null,
     ply: null, route: null, join: null, town: null, quay: null, retry: 0,
     deck: [], crew: [], plank: 0, plankH: null, top: { x: a?.x ?? 0, y: 3, z: a?.z ?? 0 },
-    m: new Array<number>(16).fill(0),
+    m: new Array<number>(16).fill(0), keep: null, leg: null,
   };
   return d;
 }
@@ -339,7 +344,33 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay'): 
   }
 }
 
-function stepShip(st: State, d: Drawn, rules: { state: string; route: string | null; yard: string }, dt: number, signals: Signals): void {
+/** The helm's degrees (0 toward −z) of a drawn yaw (bow +Z), and back. */
+const headingOf = (yaw: number): number => ((((yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
+const yawOf = (heading: number): number => ((heading - 180) * Math.PI) / 180;
+
+/**
+ * (Sea 18) She sails by herself along a leg (`leg`: its identity; `lane`, `length`), her model asking for `want`
+ * columns along it: kept off every other hull (keepoff.ts). Returns where she is and whether she was held.
+ */
+function keptOn(d: Drawn, leg: unknown, lane: Lane, length: number, want: number, dt: number, sea: Sea, turn: number): { pose: Pose; s: number; held: boolean } {
+  if (!d.keep || d.leg !== leg) {
+    const [long, beam] = hullOf(d.kind);
+    // From where she is drawn now (a new leg begins where the last ended), facing as she does.
+    d.keep = new Keeper(long, beam, lane, want, d.m[15] === 1 ? headingOf(d.yaw) : undefined);
+    d.leg = leg;
+  }
+  const me = `ship:${d.id}`;
+  const k = d.keep.step(lane, length, want, dt, sea.hulls.filter((h) => h.what !== me), sea.solid, turn);
+  return { pose: { x: k.x, z: k.z, yaw: yawOf(k.heading) }, s: k.s, held: k.held };
+}
+
+/** Every craft afloat this frame (her ships' entries kept up as each moves), and land. */
+interface Sea {
+  hulls: Afloat[];
+  solid: Solid | null;
+}
+
+function stepShip(st: State, d: Drawn, rules: { state: string; route: string | null; yard: string }, dt: number, signals: Signals, sea: Sea): void {
   const show = st.show!;
   // ── the model: her route, or where she lies ──
   if (rules.state === 'route' && rules.route && (!d.ply || d.town !== rules.route)) {
@@ -387,6 +418,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const helm = battle ?? (d.kind === 'skiff' ? show.helmed(d.id) : null);
   let want: Pose;
   let sailing = false;
+  let kept = false;
+  if (helm) d.leg = null;
   if (helm) {
     want = { x: helm.x, z: helm.z, yaw: (helm.heading * Math.PI) / 180 + Math.PI };
     sailing = Math.abs(helm.speed) > 0.15 || helm.throttle !== 0;
@@ -395,6 +428,22 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     want = plyPose(d);
     sailing = !d.ply.lying;
     d.speed = Math.abs(d.ply.speed);
+    // (Sea 18) Kept off every other hull on her leg: the join leg, or her route (OFF short of each end).
+    const ply = d.ply;
+    const join = ply.state === 'joining' && d.join ? d.join : null;
+    const r = d.route!;
+    const length = join ? join.length : Math.max(0, r.length - 2 * OFF);
+    if (length > 0.5) {
+      const back = !join && (ply.speed < -0.01 || ply.state === 'back' || ply.state === 'home' || ply.state === 'idle');
+      const lane = join ? laneOf(join) : laneOf(r, OFF, back);
+      const k = keptOn(d, join ?? r, lane, length, ply.p * length, dt, sea, d.speed > 0.2 ? 1.6 : 0.6);
+      if (k.held && !ply.lying) {
+        ply.p = Math.max(0, Math.min(1, k.s / length));
+        ply.speed *= 0.5;
+      }
+      want = k.pose;
+      kept = true;
+    }
   } else if (d.glide && d.moor) {
     d.glide.t += dt;
     const k = Math.min(1, d.glide.t / GLIDE);
@@ -404,7 +453,21 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     want = { x: f.x + (d.moor.x - f.x) * e, z: f.z + (d.moor.z - f.z) * e, yaw: f.yaw + angleTo(f.yaw, d.moor.yaw) * easeInOut(Math.min(1, k * 1.25)) };
     sailing = k > 0.08 && k < 0.85;
     d.speed = Math.hypot(d.moor.x - f.x, d.moor.z - f.z) / GLIDE;
-    if (k >= 1) {
+    // (Sea 18) Kept off every other hull on her way to her mooring; held, her glide waits (its clock stands).
+    const length = Math.hypot(d.moor.x - f.x, d.moor.z - f.z);
+    if (length > 0.5) {
+      const m = d.moor;
+      const lane: Lane = (s) => {
+        const u = Math.max(0, Math.min(1, s / length));
+        return { x: f.x + (m.x - f.x) * u, z: f.z + (m.z - f.z) * u, heading: headingOf(f.yaw + angleTo(f.yaw, m.yaw) * easeInOut(Math.min(1, u * 1.25))) };
+      };
+      const kk = keptOn(d, d.glide, lane, length, e * length, dt, sea, Infinity);
+      // (Held at the very end too: her glide is not over until she lies at her mooring.)
+      if (kk.held) d.glide.t = Math.min(d.glide.t - dt, GLIDE - 1e-6);
+      want = kk.pose;
+      kept = true;
+    }
+    if (d.glide.t >= GLIDE) {
       d.glide = null;
       show.lying[d.id] = d.at;
       show.keep();
@@ -423,7 +486,11 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   }
   d.x = want.x;
   d.z = want.z;
-  d.yaw += angleTo(d.yaw, want.yaw) * (helm || d.glide ? 1 : Math.min(1, dt * (d.speed > 0.2 ? 1.6 : 0.6)));
+  d.yaw += angleTo(d.yaw, want.yaw) * (helm || d.glide || kept ? 1 : Math.min(1, dt * (d.speed > 0.2 ? 1.6 : 0.6)));
+  if (!kept && !helm) d.leg = null;
+  // (Sea 18) Her entry in this frame's list of craft afloat, where she is now (the next ship keeps off her here).
+  const mine = sea.hulls.find((h) => h.what === `ship:${d.id}`);
+  if (mine) [mine.x, mine.z, mine.heading] = [d.x, d.z, headingOf(d.yaw)];
   const f = lifeFocus();
   const lying = !sailing && d.speed < 0.05;
   if (lying && f && Math.hypot(f.x - d.x, f.z - d.z) > FAR && d.m[15] === 1) return;
@@ -659,12 +726,15 @@ export default defineSystem<State>({
     if (!show || !st.shape) return;
     const director = show.director;
     const seen = new Set<number>();
+    // (Sea 18) Every craft afloat this frame, as the voyage has them (hers as drawn), and land: what her ships keep off.
+    const v = seaOf(ctx.stage)?.voyage;
+    const sea: Sea = { hulls: v && typeof v.afloat === 'function' ? v.afloat() : [], solid: v?.solid ?? null };
     for (const s of director.ships) {
       if (s.state === 'building' || director.onSlip(s.id)) continue;
       seen.add(s.id);
       let d = st.ships.get(s.id);
       if (!d) st.ships.set(s.id, (d = newDrawn(st, s.id, s.kind)));
-      stepShip(st, d, s, dt, signals);
+      stepShip(st, d, s, dt, signals, sea);
     }
     for (const [id, d] of st.ships) {
       if (seen.has(id)) continue;

@@ -15,6 +15,13 @@ import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 
+/**
+ * (Sea 18) Its hull as it is drawn (columns): the raiders' longship (src/parts/raid/longship.ts `LONGSHIP_SPEC`, 5.4 by
+ * 1.2) at the size the sea draws it (the battle's `LONG_SIZE`, 0.72). Every craft keeps off this rectangle.
+ */
+export const LONGSHIP_LONG = 5.4 * 0.72;
+export const LONGSHIP_BEAM = 1.2 * 0.72;
+
 export const LONGSHIP = {
   hits: 3,
   /**
@@ -151,7 +158,7 @@ export default defineRules<LongshipBag, Longships>({
           b.ships.flatMap((s, i) =>
             s.sunk
               ? []
-              : [{ id: longshipId(id, i), x: s.x, z: s.z, heading: s.heading, hits: LONGSHIP.hits, taken: s.taken, afloat: true, armed: LONGSHIP.armed, boards: false, moves: 'hunt' as const, home: b.home, speed: LONGSHIP.speed }],
+              : [{ id: longshipId(id, i), x: s.x, z: s.z, heading: s.heading, long: LONGSHIP_LONG, beam: LONGSHIP_BEAM, hits: LONGSHIP.hits, taken: s.taken, afloat: true, armed: LONGSHIP.armed, boards: false, moves: 'hunt' as const, home: b.home, speed: LONGSHIP.speed }],
           ),
         ),
       (fid) => {
