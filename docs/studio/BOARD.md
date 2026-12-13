@@ -12,11 +12,15 @@ finished phases move to `LOG.md`.
     and 50–67 ms with the browser set to want a click before sound, as a real Chrome does. This touches
     Free build's sound too (digest unchanged): needs Derek's yes before any deploy, with the walkers fix.
     `tools/freeze-check.mjs` re-measures it.
-  - 03 rules split: running (`studio/platform/03-rules-split`, worktree `wt-studio-split`, no browser).
+  - 03 rules split: **merged** (`c4c66542`). `empire.ts` 121 lines; rules in `src/empire/lights/{home,sea,
+    fighting,neighbours,shared}/`; both digests identical; 311 rules tests pass. Open: forts sit half in
+    Neighbours (`fortOf`, `nation`), half in Fighting; `shared/look.ts` is one function across all areas.
+  - 04 content by file name: running (`studio/platform/04-content-by-name`, worktree `wt-studio-shell`).
 - **Phase 1, two cores.**
   - Sea survey: **merged** (`9b8ad7fe`). Core decided (`areas/sea.md`): lit water and the lamp, fitting
     out, shipwreck as a voyage home, one way to act, the shipyard of four pieces. Orders 02–08 written.
-    Queue: 02 lamp-rules (after platform 03) → 03 the-sea-seen ∥ 06 shipyard → 04 → 05 → 07 ∥ 08 (after
+    **02 lamp-rules running** (`studio/sea/02-lamp-rules`, worktree `wt-studio-sea2`, Opus).
+    Queue: 02 lamp-rules → 03 the-sea-seen ∥ 06 shipyard → 04 → 05 → 07 ∥ 08 (after
     platform 04). Pictures: `wt-studio-sea/.context/survey/`. Add to 03 when starting it: the dark sea at
     the lamp's end stays warm (dusk rose and gold), never grey.
   - Home survey: running (`studio/home/01-survey`, worktree `wt-studio-home`, browser, Fable).
@@ -24,8 +28,8 @@ finished phases move to `LOG.md`.
 
 ## Next (in order)
 
-1. Look at each ground result, merge (03 first, it is the widest), run the checks.
-2. Ground order 04 (shell and words untangled, slot rules written) after 03 merges.
+1. Merge Sea 02, then start Sea 03 and 06 side by side.
+2. Merge platform 04; Sea 07 and 08 wait on it.
 3. Ground order 05: agent files and context windows.
 4. Home survey when a browser is free; then each area's core orders as its survey returns. Home's core includes: the storm opening, blocks taught before gold,
    first-person felling and fishing removed, more productive buildings.
@@ -61,8 +65,8 @@ that is the cost he meant.
 
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
-| 0 Ground | 0 | 1 | 0 | 1 | 03 split (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Two cores | 2 | 0 | 0 | 0 | Sea and Home surveys (Fable) |
+| 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
+| 1 Two cores | 2 | 1 | 0 | 0 | Sea and Home surveys (Fable); Sea 02 (Opus) |
 
 ## Decisions (newest first)
 
