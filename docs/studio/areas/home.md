@@ -1,7 +1,5 @@
 # Home
-
-Landfall, the fire, settlers, jobs by hand, work and chains, happiness, the town's days and nights. The
-second area to open. This top section is what every Home agent reads; keep it under 60 lines.
+Landfall, the fire, settlers, jobs by hand, work and its goods, happiness, days and nights. Every Home agent reads this top section.
 
 ## Direction (Derek's words; newest first)
 
@@ -40,51 +38,39 @@ second area to open. This top section is what every Home agent reads; keep it un
 The previous director's reading: what he wants from Home is a town that is visibly alive and at work, where
 his own hands matter early and the town takes over later, and where there is always one clear next thing.
 
-## The core (a proposal for the Survey to test and rewrite)
-
-The first evening, landfall to the flag, played by someone who has never seen the game, with the guide,
-with no dead minute and no moment of "what now?". Then the same test for the town at work (chapter 5): the
-player can see where goods come from and go, and what one more building would change. To settle in the core:
-
-- The guide followed end to end by the builder in a browser, and its quiet stretches at dusk and the first night filled.
-- The opening as Derek described it (a storm, the wreck), and ideas taught one at a time: blocks, then gold.
-- First-person felling and fishing removed. Jobs by hand are played in the town's view or not at all.
-- More productive buildings, each making a good that is carried, traded or enjoyed (orchard and apples).
-- Layout that matters: the first play-through found that it does not, and that one free green solves happiness.
-- What there is to buy and want after the flag.
-
-## Slots (for the core to define)
-
-- **A job by hand**: started from someone doing that work; short; pays at once; never needed.
-- **A visitor or event in the town**: arrives, is seen, offers something, leaves. The trader is the model.
-- **A work chain**: a producer, what it needs carried to it, what it makes.
-- **A quiet moment**: something the town does at a time of day that pays nothing and is worth watching.
-
-## What exists
-
-- `src/life/lights/`: `landfall`, `settlers`, `doorlight`, `flag`, `mood`, `ripe` (bubbles), `gold`,
-  `discovery` systems; `work/` (carrying, handcarts, the woodcutter), `shore/`, `pieces/`.
-- Rules: blocks, gold per second, happiness, discovery, chains, staff, the sky, time away
-  (`src/empire/lights/{blocks,gold,happiness,discover,chains,staff,sky,away}.ts`).
-- The guide: `src/ui/lights/guide/` (steps as data, one note and one pointer at a time).
-- Scenes: `ready=night`, `town`, `flag`, `away`, `chains`, `works`.
-- Ideas already written and ranked: `docs/lights/discovery-a.md` (14 proposals; built: Build up the fire,
-  Hands wanted, Big days pay, Keep the fire in, Swelling bubbles, Show them once. Not built: Sacks at the
-  door, The tide gives back, The morning boat, Timber!, The net).
-
-## Known faults
-
-- Planting the Flag on the guide's marked square failed once in `ready=town`; cause unknown.
-- Most guide steps after the first were never seen in a browser. No guided run has reached the flag.
-- Chapter 5 has never been played in sequence by anyone.
-- Words on the town with no paper behind them; Esc closing a card also throws the view home.
-
-## Share of the campaign
-
-About three hours of play: the first evening, then the town at work alongside the near sea.
+## The core (decided by the Survey 2026-12-13; numbers may move a third once played)
+- **The opening** (12 s, once, a tap skips): "Welcome to Empire mode" over a night sea, rain, one lantern, lightning, rocks;
+  dawn on the beach: the wreck, two people, six Blocks. The fire catches: House in hand, one glowing square, on every seed.
+- **One idea at a time**, by doing, nothing of a later idea on screen before it: a roof · a second Block makes a shape (a
+  Discovery pays Blocks, never gold) · the almanac · night, the fire, spars · a boat of people, a home each · Orchard: apples
+  picked, carried, eaten · Stall: the first load sold shows gold · gold buys Blocks · a chain · a home's wish · the Flag.
+- **The almanac**: a paper spread, each building drawn as its Blocks with what it gives, three to try next. One voice: the note.
+- **Goods.** A productive building makes one good, carried in sight, then eaten (a home is happier per different good reaching
+  it on foot), sold or traded (a full till waits) or made into another: Orchard, Pier, Field, Windmill, Bakery, Sawpit, Stall, Inn.
+- **By hand**: first-person felling, fishing and mowing are deleted. A hand shows on waiting work; one tap sends the nearest
+  free person, in the town's view, paid once: a spar, a ripe crop, a tree. Never a mode, never needed for long.
+- **Wanted next, always**: a wish drawn over a door; the almanac's three; from the Flag the boat (Sea: 150 gold, then kit) and
+  room. **A second settlement** fills only from the first: on foot over a bridge, or by boat (Sea: take aboard, set ashore).
+## Slots (one entry: `src/life/lights/home/<slot>/<name>/`, five files found by name, HOW-TO-WORK; proofs in brackets)
+- **Work**, `goods/`: built from, its good, who takes it, worker and load drawn (vineyard, smokehouse). **A job by hand**,
+  `hands/`: where the hand shows, who goes, the pay (the net, the harvest). **A visitor or event**, `visits/`: what calls it,
+  arrival, one act, leaving (the tide gives back, the storyteller). **A quiet moment**, `moments/`: an hour, who, where (the fire circle, the lamplighter).
+## Known faults (seen 2026-12-13; pictures in `.context/survey/` of `wt-studio-home`)
+A random seed marked no square (fire on a knoll). Gold in the first 10 s. Night: cold navy, one tap then 100 s. Morning: eleven
+things at once, note and card disagree. "Ripe" arrow fells the apple tree. Flag: no square, a red box. Gold piles, nothing to want. Chapter 5 unreadable.
 
 ---
 
 ## Log
 
 - 2026-12-13: brief written from the first build's notes. No survey yet.
+- 2026-12-13, the Survey (order 01). Played the built copy at 1440 × 900 in scripted runs of one to three minutes: three
+  fresh starts by the guide alone (seed 7 and two random seeds), then `ready=night, town, flag, away, chains, works`.
+  Kept as good: the town in daylight (the market crowd at the Stall, a picker with a basket from the orchard, the mill
+  and its field, the settlers' boat, smoke, the banner going up with everyone gathered). That look is the one to protect.
+- Decided, and why. Gold waits for the first sale because on seed 7 it arrived with the first block and taught nothing.
+  One voice, because the note and "The town asks" said different things at the same moment. The first-person harvest
+  goes with felling and fishing: third person everywhere. Jobs by hand stay as one tap that sends a person, since the
+  spar and the ripe crop already play that way and need no new view. Happiness comes from different goods reaching a
+  home, which makes layout matter and ends "one green solves it". A till that fills ends gold piling up while away.
+- Orders 02 to 08 are in `home/orders/`. Sea prices the boat (150 gold); the second settlement's boat act is an Ask to Sea.
