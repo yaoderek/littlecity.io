@@ -159,14 +159,15 @@ function frame(st: State, dt: number, signals: Signals): void {
     w.flash = b.flash;
   }
 
-  // Her hull: riding the swell on her course; struck, thrown to where the wreck lies.
-  const p = course.at(course.length * b.sail);
+  // Her hull: riding the swell on her course as far as the water's edge; struck, thrown up the strand to where the wreck lies.
+  // (Thrown: fast at first, then settling.)
+  const k = 1 - (1 - b.struck) * (1 - b.struck);
+  const s = course.afloat * b.sail + (course.length - course.afloat) * k;
+  const p = course.at(s);
   const ph = st.t * 2.3 + (p.x * 0.844 + p.z * 0.537) * 0.35, hv = b.heavy * (1 - b.struck);
   const pitch = hv * (Math.sin(ph * 1.13) * 0.11 + Math.sin(ph * 0.61 + 1.1) * 0.04);
   const roll = hv * (Math.sin(ph * 0.83 + 0.7) * 0.09 + Math.sin(ph * 1.71 + 2) * 0.03);
   const heave = hv * (Math.sin(ph * 1.13 - 1.3) * 0.13 + Math.sin(ph * 0.61) * 0.06);
-  // (Thrown: fast at first, then settling.)
-  const k = 1 - (1 - b.struck) * (1 - b.struck);
   const at = st.at;
   at.x = p.x;
   at.z = p.z;
@@ -223,7 +224,6 @@ function frame(st: State, dt: number, signals: Signals): void {
 
   // The view: from above and behind her, looking where she is bound; after the strike, down and round to the town.
   const home = st.home!;
-  const s = course.length * b.sail;
   const a = course.at(s - 3), c = course.at(Math.min(course.length, s + 6));
   let dx = c.x - a.x, dz = c.z - a.z;
   const l = Math.hypot(dx, dz);

@@ -23,6 +23,13 @@ describe('her course through the storm (Home 04b)', () => {
       const p = c.at(s);
       expect(land(Math.floor(p.x), Math.floor(p.z)), `land ${s} columns along, at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(false);
     }
+    // She is afloat to the water's edge, and no further: water under her all the way there, and the strand is short.
+    expect(c.afloat).toBeGreaterThan(c.length - 4);
+    expect(c.afloat).toBeLessThan(c.length);
+    for (let s = 0; s <= c.afloat; s += 0.25) {
+      const p = c.at(s);
+      expect(land(Math.floor(p.x), Math.floor(p.z)), `aground ${s} columns along`).toBe(false);
+    }
     // A boat's line: her heading never swings more than 40 degrees in half a column.
     for (let s = 0.5; s <= c.length - 1; s += 0.5) {
       const a = c.at(s - 0.5).yaw, b = c.at(s).yaw;
@@ -39,6 +46,7 @@ describe('her course through the storm (Home 04b)', () => {
     expect(c.length).toBeCloseTo(COURSE_LENGTH, 3);
     expect(c.at(0).z).toBeCloseTo(10.5 - COURSE_LENGTH, 3);
     expect(c.at(5).yaw).toBeCloseTo(0, 5);
+    expect(c.afloat).toBe(c.length);
   });
 });
 

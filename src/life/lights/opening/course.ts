@@ -14,6 +14,8 @@ export interface CoursePoint {
 export interface Course {
   /** Columns from her first place to the wreck. */
   readonly length: number;
+  /** Columns along it she is still afloat: the water's edge, where she strikes (the rest is the strand, up to where the wreck lies). */
+  readonly afloat: number;
   /** Where she is `s` columns along (clamped to its ends). */
   at(s: number): CoursePoint;
   /** The line itself, sea to strand. */
@@ -174,8 +176,13 @@ export function stormCourse(land: (cx: number, cz: number) => boolean, wreck: { 
     const a = pts[k - 1]!, b = pts[k]!, span = run[k]! - run[k - 1]! || 1, u = (d - run[k - 1]!) / span;
     return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };
   };
+  // The water's edge: the last of her course with water under her, less half her own length.
+  let edge = total;
+  while (edge > 0 && land(Math.floor(on(edge).x), Math.floor(on(edge).z))) edge -= 0.1;
   return {
     length: total,
+    // (No water at all: she comes the whole way as she can.)
+    afloat: edge <= 0 ? total : Math.max(0, edge - 0.4),
     points: pts,
     at(s) {
       const d = Math.min(total, Math.max(0, s));
