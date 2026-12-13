@@ -44,7 +44,7 @@ import { craftOf, darkAt, seaAt, type RoughPatch, type SeaFelt, type SeaLight } 
 import type { Sunk } from '@/empire/lights/sea/state';
 import { DINGHY, RAISE, type CraftKind, type KitPiece } from '@/empire/lights/sea/tuning';
 import { keyX, keyZ } from '@/core/grid';
-import { clearAhead, directionOf, headingOf, hullFits, HULL, stepBoat, steerToward, turnFrom, type Boat, type SeaWind, type Solid } from './sailing';
+import { clearAhead, directionOf, headingOf, hullFits, HULL, hullOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
@@ -269,6 +269,13 @@ export interface Voyage {
   step(dt: number, wind: SeaWind): void;
   snapshot(): VoyageSaved;
   solid: Solid;
+  /**
+   * (Sea 14) Every craft on the water now but the one at the helm (or last at it), each as its rectangle as drawn:
+   * the host's (`VoyageHost.hulls`: foes afloat, prizes, her ships as her fleet draws them, a trader's cog, a raft).
+   * One entry a craft (`what`); a broken entry is left out, and so is the hull in tow. Her helm meets every one of
+   * them as a shore (`stepBoat`'s `hulls`).
+   */
+  hulls(): Afloat[];
 }
 
 export interface VoyageHost {
@@ -288,6 +295,11 @@ export interface VoyageHost {
   wrecks?: boolean;
   /** Where a ship of the player's lies (her berth), for taking her helm; else she puts out from the home berth. */
   shipAt?(id: number): { x: number; z: number; heading: number } | null;
+  /**
+   * (Sea 14) The other craft on the water now that the voyage does not keep (foes afloat, prizes, her ships as drawn,
+   * a trader's cog, a raft), each its rectangle and `what` it is: `ship:<id>` for a ship of hers. Left out: none.
+   */
+  hulls?(): readonly Afloat[];
   /** Where the steps of the lighthouse of this id are cut (Sea's landfall.ts `landingFor`): the rowing boat lands there. Absent or null: the nearest shore. */
   landing?(id: string): { x: number; z: number } | null;
 }
@@ -772,7 +784,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     }
     if (tow) top *= RAISE.tow;
     const limit = kind === 'dinghy' || sinks() ? undefined : (x: number, z: number) => feelAt(x, z, kind).taking;
-    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, ...(limit ? { limit } : {}) });
+    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, ...(limit ? { limit } : {}), hull: hullOf(kind), hulls: v.hulls() });
     felt = feelAt(boat.x, boat.z, kind);
     towStep();
     if (kind !== 'dinghy' && felt.taking >= 1 && sinks()) founder();
@@ -1043,6 +1055,26 @@ export function createVoyage(host: VoyageHost): Voyage {
         }
       }
       see();
+    },
+    hulls() {
+      const own = craft.ship !== null ? `ship:${craft.ship}` : craft.kind;
+      const towed = tow ? (tow.ship !== null ? `ship:${tow.ship}` : tow.kind) : null;
+      const out = new Map<string, Afloat>();
+      let theirs: readonly Afloat[];
+      try {
+        theirs = host.hulls?.() ?? [];
+      } catch {
+        theirs = [];
+      }
+      for (const h of Array.isArray(theirs) ? theirs : []) {
+        if (!h || typeof h.what !== 'string' || ![h.x, h.z, h.heading, h.long, h.beam].every(Number.isFinite) || h.long <= 0 || h.beam <= 0) continue;
+        out.set(h.what, { what: h.what, x: h.x, z: h.z, heading: h.heading, long: h.long, beam: h.beam });
+      }
+      // (The first boat and the dinghy are drawn only while at the helm (./boat.system.ts draws `boat`): lying idle
+      // they are nowhere on screen, so they are no wall. A ship of hers is listed as her fleet draws her, by the host.)
+      out.delete(own);
+      if (towed) out.delete(towed);
+      return [...out.values()];
     },
     snapshot() {
       const pose = (b: Boat) => ({ x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, heading: Math.round(b.heading * 10) / 10 });

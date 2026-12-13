@@ -78,6 +78,75 @@ export function hullOf(kind: CraftKind): readonly [length: number, beam: number]
   return [(rig.bow - rig.stern) * d.scale, 2 * rig.halfBeam * d.scale];
 }
 
+/**
+ * (Sea 14) A hull on the water as a rectangle: its middle, its bow's heading, its drawn length and beam (columns).
+ * The same rectangle as the duel's (src/life/lights/fighting/duel/duel.rules.ts `HullBox`, `boxOfShip`, `boxOfFoe`).
+ */
+export interface HullBox {
+  x: number;
+  z: number;
+  heading: number;
+  long: number;
+  beam: number;
+}
+
+/** (Sea 14) A craft afloat now, as `Voyage.hulls()` lists it: its rectangle and whose it is (`first`, `ship:3`, `foe:sloop-1`, …). */
+export interface Afloat extends HullBox {
+  what: string;
+}
+
+/** (Sea 14) Water her rectangle keeps between it and another hull's (columns): they never quite touch. */
+export const HULL_GAP = 0.08;
+
+const boxCorners = (b: HullBox): [number, number][] => {
+  const [fx, fz] = directionOf(b.heading);
+  const l = b.long / 2, w = b.beam / 2;
+  return [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, c]) => [b.x + fx * a! - fz * c!, b.z + fz * a! + fx * c!] as [number, number]);
+};
+
+/** (Sea 14) How deep two rectangles lie in each other (columns, the least push that parts them); 0 apart or touching. */
+export function overlapOf(a: HullBox, b: HullBox): number {
+  const reach = (Math.hypot(a.long, a.beam) + Math.hypot(b.long, b.beam)) / 2;
+  if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return 0;
+  const ca = boxCorners(a), cb = boxCorners(b);
+  let depth = Infinity;
+  for (const h of [a.heading, a.heading + 90, b.heading, b.heading + 90]) {
+    const [ux, uz] = directionOf(h);
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, z] of ca) {
+      const p = x * ux + z * uz;
+      [a0, a1] = [Math.min(a0, p), Math.max(a1, p)];
+    }
+    for (const [x, z] of cb) {
+      const p = x * ux + z * uz;
+      [b0, b1] = [Math.min(b0, p), Math.max(b1, p)];
+    }
+    const over = Math.min(a1, b1) - Math.max(a0, b0);
+    if (over <= 0) return 0;
+    depth = Math.min(depth, over);
+  }
+  return depth;
+}
+
+/** (Sea 14) The deepest any of `hulls` lies in `her`; 0 when she touches none. */
+export function deepestIn(her: HullBox, hulls: readonly HullBox[]): number {
+  let d = 0;
+  for (const o of hulls) d = Math.max(d, overlapOf(her, o));
+  return d;
+}
+
+/** (Sea 14) A point inside any of `hulls`, each widened by `pad` (what she looks ahead for, as for a shore). */
+function insideAny(hulls: readonly HullBox[], pad: number): Solid {
+  return (x, z) => {
+    for (const o of hulls) {
+      const dx = x - o.x, dz = z - o.z;
+      const [fx, fz] = directionOf(o.heading);
+      if (Math.abs(dx * fx + dz * fz) <= o.long / 2 + pad && Math.abs(-dx * fz + dz * fx) <= o.beam / 2 + pad) return true;
+    }
+    return false;
+  };
+}
+
 export interface Boat {
   x: number;
   z: number;
@@ -177,6 +246,45 @@ export interface StepOptions {
   turn?: number;
   /** A line she does not cross outward: 0 to 1 at a point, and she is held where it reaches 1 and rises. */
   limit?(x: number, z: number): number;
+  /**
+   * (Sea 14) Every other hull on the water near her (`Voyage.hulls()`): met as a shore is met. A move that would lay
+   * her rectangle (`hull`, widened by HULL_GAP) over one is not taken; lying in one already (a foe moved into her),
+   * any move that takes her no deeper is, so she is never stuck. Left out: none, and she sails exactly as before.
+   */
+  hulls?: readonly HullBox[];
+  /** (Sea 14) Her own length and beam (`hullOf(kind)`), for `hulls`; HULL if not said. Land is met with HULL as before. */
+  hull?: readonly [length: number, beam: number];
+}
+
+/** What a tick may ask of where she may lie: land as before, and the other hulls (Sea 14). */
+interface Room {
+  /** Her hull at a pose touches no land and lies no deeper in another hull than she does now. */
+  fits(x: number, z: number, heading: number): boolean;
+  /** Only the hulls' part of `fits`. */
+  clear(x: number, z: number, heading: number): boolean;
+  /** Land or another hull at a point (what the slide looks along for open water). */
+  solid: Solid;
+  /** The hulls near enough to matter this tick, and her own length and beam. */
+  near: readonly HullBox[];
+  size: readonly [length: number, beam: number];
+}
+
+function roomOf(boat: Boat, solid: Solid, opts: StepOptions): Room {
+  const [L, B] = opts.hull ?? HULL;
+  const reach = Math.hypot(L, B) / 2 + HULL_GAP + 6;
+  const near = (opts.hulls ?? []).filter((o) => Math.hypot(o.x - boat.x, o.z - boat.z) <= reach + Math.hypot(o.long, o.beam) / 2);
+  if (near.length === 0) return { fits: (x, z, h) => hullFits(solid, x, z, h), clear: () => true, solid, near, size: [L, B] };
+  const box = (x: number, z: number, heading: number): HullBox => ({ x, z, heading, long: L + 2 * HULL_GAP, beam: B + 2 * HULL_GAP });
+  const now = deepestIn(box(boat.x, boat.z, boat.heading), near);
+  const clear = (x: number, z: number, h: number): boolean => deepestIn(box(x, z, h), near) <= now + 1e-9;
+  const inHull = insideAny(near, HULL_GAP + 0.02);
+  return { fits: (x, z, h) => hullFits(solid, x, z, h) && clear(x, z, h), clear, solid: (x, z) => solid(x, z) || inHull(x, z), near, size: [L, B] };
+}
+
+/** Like `clearAhead` for the other hulls only, with her own beam: columns of open water before her middle meets one. */
+function hullAhead(hulls: readonly HullBox[], x: number, z: number, heading: number, max: number, halfBeam: number): number {
+  if (hulls.length === 0) return max;
+  return clearAhead(insideAny(hulls, HULL_GAP + 0.02), x, z, heading, max, halfBeam);
 }
 
 /**
@@ -210,18 +318,21 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const carried = byKey && lean.clock < lean.carry;
   const steer = carried ? 0 : asked;
   const x0 = boat.x, z0 = boat.z;
+  // (Sea 14) Where she may lie this tick: land as ever, and every other hull near her.
+  const room = roomOf(boat, solid, opts);
   const turn = -steer * rate * dt;
   const turned = (((boat.heading + turn) % 360) + 360) % 360;
   // She turns only where her hull has room to swing (else her bow or stern would sweep through a dock).
   let shut = false;
-  if (hullFits(solid, boat.x, boat.z, turned) || !hullFits(solid, boat.x, boat.z, boat.heading)) boat.heading = turned;
+  if ((room.fits(boat.x, boat.z, turned) || !hullFits(solid, boat.x, boat.z, boat.heading)) && room.clear(boat.x, boat.z, turned)) boat.heading = turned;
+  else if (turn !== 0 && fendOff(boat, room, turned, dt)) lean.shore = lean.clock + 0.25;
   else shut = turn !== 0;
-  if (shut && (Math.abs(boat.speed) < 0.3 || bowPinned(boat, solid))) {
+  if (shut && (Math.abs(boat.speed) < 0.3 || bowPinned(boat, room))) {
     // Her bow against a shore and no room to swing: she drops back a little, stern first, until she has.
     const [bx, bz] = directionOf(boat.heading);
     boat.speed = Math.min(boat.speed, 0);
     const bxp = boat.x - bx * HELM.sternway * dt, bzp = boat.z - bz * HELM.sternway * dt;
-    if (hullFits(solid, bxp, bzp, boat.heading)) {
+    if (room.fits(bxp, bzp, boat.heading)) {
       boat.x = bxp;
       boat.z = bzp;
     } else {
@@ -233,12 +344,12 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
           const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
           const ca = Math.cos(a), sa = Math.sin(a);
           const px = boat.x + (bx * ca - bz * sa) * step, pz = boat.z + (bz * ca + bx * sa) * step;
-          if (hullFits(solid, px, pz, turned)) {
+          if (room.fits(px, pz, turned)) {
             // Eased there over a few frames, not jumped, unless the part way is no place for her hull (03b: she
             // was left a hand's breadth inside a rock there, the helm hard over at Haverstock).
             const ex = boat.x + (px - boat.x) * Math.min(1, dt * 6), ez = boat.z + (pz - boat.z) * Math.min(1, dt * 6);
-            if (hullFits(solid, ex, ez, turned)) [boat.x, boat.z, boat.heading] = [ex, ez, turned];
-            else if (hullFits(solid, ex, ez, boat.heading)) [boat.x, boat.z] = [ex, ez];
+            if (room.fits(ex, ez, turned)) [boat.x, boat.z, boat.heading] = [ex, ez, turned];
+            else if (room.fits(ex, ez, boat.heading)) [boat.x, boat.z] = [ex, ez];
             else [boat.x, boat.z, boat.heading] = [px, pz, turned];
             freed = true;
           }
@@ -251,10 +362,22 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const bow = HULL[0] / 2 + 0.3;
   const look = bow + (top * top) / (2 * HELM.brake) + 1;
   const ahead = clearAhead(solid, boat.x, boat.z, boat.heading, look);
-  const stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - bow));
+  let stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - bow));
+  // (Sea 14: only a shore's hold counts toward the slide carrying her off; held by a hull the helm stays the player's.)
+  const landStop = stop;
   // Astern too, for backing.
   const astern = clearAhead(solid, boat.x, boat.z, boat.heading + 180, bow + 3);
-  const stopBack = Math.sqrt(2 * HELM.brake * Math.max(0, astern - bow));
+  let stopBack = Math.sqrt(2 * HELM.brake * Math.max(0, astern - bow));
+  // (Sea 14) Another hull ahead (or astern) is met as a shore is: she sees it by her own length and beam and loses
+  // way to lie a little off it.
+  if (room.near.length) {
+    const [hl, hb] = room.size;
+    const hbow = hl / 2 + 0.3;
+    const hAhead = hullAhead(room.near, boat.x, boat.z, boat.heading, hbow + (top * top) / (2 * HELM.brake) + 1, hb / 2);
+    stop = Math.min(stop, Math.sqrt(2 * HELM.brake * Math.max(0, hAhead - hbow)));
+    const hAstern = hullAhead(room.near, boat.x, boat.z, boat.heading + 180, hbow + 3, hb / 2);
+    stopBack = Math.min(stopBack, Math.sqrt(2 * HELM.brake * Math.max(0, hAstern - hbow)));
+  }
   const goal = targetSpeed(boat, wind, top);
   const rateIn = boat.throttle > 0 && goal >= boat.speed ? HELM.accel : boat.throttle < 0 ? HELM.slow : HELM.glide;
   const k = 1 - Math.exp(-rateIn * dt);
@@ -262,7 +385,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   if (boat.speed > stop) boat.speed = Math.max(stop, boat.speed - HELM.brake * 4 * dt);
   if (boat.speed < -stopBack) boat.speed = Math.min(-stopBack, boat.speed + HELM.brake * 4 * dt);
   if (Math.abs(boat.speed) < 0.01 && goal === 0) boat.speed = 0;
-  const room = Math.min(1, stop / top);
+  const free = Math.min(1, stop / top);
   // W held, the helm let be, and the shore ahead is what holds her under her share: she slides along it instead
   // of stopping. While she is steered the helm's own turn takes her off, as it always did: a helmsman working
   // round a shore, the player's or a course's, is not carried another way by the slide. (Tried and put back,
@@ -274,7 +397,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     if (!byKey || carried) return;
     const made = Math.hypot(boat.x - x0, boat.z - z0) / dt;
     if (made > 1) lean.stuck = 0;
-    else if (keep > 0 && (shut || stop < keep)) lean.stuck += dt;
+    else if (keep > 0 && (shut || landStop < keep)) lean.stuck += dt;
     if (lean.stuck >= SLIDE.patience) {
       lean.stuck = 0;
       lean.carry = lean.clock + SLIDE.carry;
@@ -283,10 +406,10 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   };
   // (A tick in which the shore turned her bow is told as held a little for a quarter second after: the shore
   // has her, not the sea.)
-  const told = (): number => Math.max(1 - room, lean.clock < lean.shore ? 0.1 : 0);
+  const told = (): number => Math.max(1 - free, lean.clock < lean.shore ? 0.1 : 0);
   if (keep > 0 && Math.abs(steer) <= 0.3 && stop < keep && boat.speed < keep + 1e-6 && (opts.limit?.(boat.x, boat.z) ?? 0) < 1) {
     const h0 = boat.heading;
-    if (slide(boat, steer, solid, keep, dt, opts)) {
+    if (slide(boat, steer, room, keep, dt, opts)) {
       if (boat.heading !== h0) lean.shore = lean.clock + 0.25;
       tell();
       return told();
@@ -297,7 +420,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   // The limit's end is a line she does not cross outward.
   const ahead1 = opts.limit?.(nx, nz) ?? 0;
   const outward = ahead1 >= 1 && ahead1 > limit;
-  if (!outward && (hullFits(solid, nx, nz, boat.heading) || !hullFits(solid, boat.x, boat.z, boat.heading))) {
+  if (!outward && (room.fits(nx, nz, boat.heading) || !hullFits(solid, boat.x, boat.z, boat.heading)) && room.clear(nx, nz, boat.heading)) {
     boat.x = nx;
     boat.z = nz;
   } else if (outward) boat.speed = 0; // held at the line, as at a shore: free to turn (or drop back) off it
@@ -309,7 +432,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
       const [sx, sz] = directionOf(boat.heading + off);
       const tx = boat.x + sx * boat.speed * dt, tz = boat.z + sz * boat.speed * dt;
       const th = (((boat.heading + Math.sign(off) * Math.min(Math.abs(off), SLIDE.ease * dt)) % 360) + 360) % 360;
-      if (!hullFits(solid, tx, tz, th)) continue;
+      if (!room.fits(tx, tz, th)) continue;
       boat.x = tx;
       boat.z = tz;
       if (th !== boat.heading) lean.shore = lean.clock + 0.25;
@@ -348,7 +471,8 @@ function leanOf(boat: Boat): Lean {
  * of her bow (a dead end) she drops back stern first while her bow comes round to the wider side. False when
  * nothing could be done (the old rule then holds her).
  */
-function slide(boat: Boat, steer: number, solid: Solid, speed: number, dt: number, opts: StepOptions): boolean {
+function slide(boat: Boat, steer: number, room: Room, speed: number, dt: number, opts: StepOptions): boolean {
+  const solid = room.solid;
   // The side she last slid or came round to is kept for two seconds of sliding, so she never dithers between two.
   const lean = leanOf(boat);
   const kept = lean.clock < lean.until ? lean.side : 0;
@@ -365,7 +489,7 @@ function slide(boat: Boat, steer: number, solid: Solid, speed: number, dt: numbe
     if (Math.abs(steer) > 0.3) return boat.heading;
     const d = ((((h - boat.heading) % 360) + 540) % 360) - 180;
     const th = (((boat.heading + Math.sign(d) * Math.min(Math.abs(d), SLIDE.ease * dt)) % 360) + 360) % 360;
-    return hullFits(solid, x, z, th) ? th : boat.heading;
+    return room.fits(x, z, th) ? th : boat.heading;
   };
   const port = open(1), star = open(-1);
   const wide = (side: number): number => Math.max(...[45, 90, 135].map((a) => clearAhead(solid, boat.x, boat.z, boat.heading + side * a, 12)));
@@ -382,7 +506,7 @@ function slide(boat: Boat, steer: number, solid: Solid, speed: number, dt: numbe
       const tx = boat.x + sx * speed * dt, tz = boat.z + sz * speed * dt;
       if ((opts.limit?.(tx, tz) ?? 0) >= 1) continue;
       const th = turnTo(h, tx, tz);
-      if (!hullFits(solid, tx, tz, th)) continue;
+      if (!room.fits(tx, tz, th)) continue;
       boat.x = tx;
       boat.z = tz;
       boat.heading = th;
@@ -395,7 +519,7 @@ function slide(boat: Boat, steer: number, solid: Solid, speed: number, dt: numbe
   // A dead end: stern first out of it, her bow coming round to the wider side.
   const [bx, bz] = directionOf(boat.heading);
   const tx = boat.x - bx * HELM.sternway * dt, tz = boat.z - bz * HELM.sternway * dt;
-  if (!hullFits(solid, tx, tz, boat.heading)) return false;
+  if (!room.fits(tx, tz, boat.heading)) return false;
   const to = asked !== 0 ? asked : kept !== 0 ? kept : wide(1) >= wide(-1) ? 1 : -1;
   lean.side = to;
   lean.until = lean.clock + 2;
@@ -406,10 +530,38 @@ function slide(boat: Boat, steer: number, solid: Solid, speed: number, dt: numbe
   return true;
 }
 
+/**
+ * (Sea 14) Her turn is shut by another hull (her bow or stern would swing into it): she is fended off it, eased a
+ * hair away so the turn is made: by about as far as the turn swings her bow and stern, never more than FEND columns
+ * a second. False when no such small push makes room (land behind her too).
+ */
+const FEND = 2.5;
+function fendOff(boat: Boat, room: Room, turned: number, dt: number): boolean {
+  if (room.near.length === 0) return false;
+  const ways: [number, number][] = [];
+  for (const o of [...room.near].sort((a, b) => Math.hypot(a.x - boat.x, a.z - boat.z) - Math.hypot(b.x - boat.x, b.z - boat.z))) {
+    const d = Math.hypot(boat.x - o.x, boat.z - o.z);
+    if (d > 1e-6) ways.push([(boat.x - o.x) / d, (boat.z - o.z) / d]);
+  }
+  const [fx, fz] = directionOf(boat.heading);
+  ways.push([fz, -fx], [-fz, fx], [-fx, -fz], [fx, fz]);
+  const swing = (room.size[0] / 2) * Math.abs((turnFrom(boat.heading, turned) * Math.PI) / 180);
+  for (const k of [1, 2, 4]) {
+    const step = Math.min(FEND * dt, Math.max(0.004, swing) * k);
+    for (const [ux, uz] of ways) {
+      const px = boat.x + ux * step, pz = boat.z + uz * step;
+      if (!room.fits(px, pz, turned)) continue;
+      [boat.x, boat.z, boat.heading] = [px, pz, turned];
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Her bow is against something a hand's breadth ahead (so way on her only grinds it). */
-function bowPinned(boat: Boat, solid: Solid): boolean {
+function bowPinned(boat: Boat, room: Room): boolean {
   const [dx, dz] = directionOf(boat.heading);
-  return !hullFits(solid, boat.x + dx * 0.2, boat.z + dz * 0.2, boat.heading);
+  return !room.fits(boat.x + dx * 0.2, boat.z + dz * 0.2, boat.heading);
 }
 
 /**
