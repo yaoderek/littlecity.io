@@ -67,6 +67,19 @@
   overflow-y: auto;
   border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent);
 }
+/* (Home 06b2) The town's name heads the sheet from the Flag on, in the pencil lettering it was written in under the banner. */
+.lc-almanac-town {
+  margin: 0;
+  padding: 10px 14px 0;
+  font-size: 20px;
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1.1;
+  text-align: center;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--lc-ink) 82%, transparent);
+}
+.lc-almanac-town[hidden] { display: none; }
 .lc-almanac-page h3 {
   margin: 0 0 6px;
   font-size: 13px;

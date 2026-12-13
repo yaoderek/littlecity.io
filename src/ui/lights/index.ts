@@ -14,7 +14,7 @@ import type { LifeStage } from '@/life/api';
 import { t } from '@/i18n';
 import type { Tray } from '../tray';
 import type { Empire } from './api';
-import { createAlmanac, plotPaysOf } from './almanac';
+import { createAlmanac, plotPaysOf, townHeading } from './almanac';
 import { createGoldCard, type Card } from './cards';
 import { firePoint } from '@/life/lights/shore/fire';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
@@ -111,7 +111,9 @@ export interface LightsUi {
   changed(): void;
   /** Once a frame. */
   frame(): void;
-  debug(): ReturnType<Count['debug']> & ReturnType<LightsTray['debug']> & { card: string | null };
+  /** (Home 06b2) True while the Flag's planting puts the hand down: the interface does not say "Nothing in hand" over the moment. */
+  readonly quietHand: boolean;
+  debug(): ReturnType<Count['debug']> & ReturnType<LightsTray['debug']> & { card: string | null; flag: ReturnType<typeof flagOn> };
   dispose(): void;
 }
 
@@ -214,12 +216,16 @@ export function createLightsUi(o: {
   }) : null;
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
   const heldWas = new Map<string, number>();
+  /** (Home 06b2) The Flags held last frame: the last one planted puts the tool down. */
+  let flagHeldWas = 0;
+  let quietHand = false;
 
   const gold = createGoldCard(empire);
   const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
   // Home 05: The town asks is gone. Its three suggestions are the left page of the Empire's almanac
   // (./almanac.ts), which the goal's line and its own button open; a drawing tapped there is pencilled
   // on the ground.
+  const nameOfTown = (): string => townName(o.game.world.seed, (o.host.towns?.list ?? []).map((tw) => tw.name));
   const almanac = createAlmanac(empire, {
     pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false),
     // (Home 05c) It opens on the side away from the fire.
@@ -227,6 +233,8 @@ export function createLightsUi(o: {
       const p = view ? firePoint(view.stage) : null;
       return p && view ? view.worldToScreen([p.x, p.y, p.z]) : null;
     },
+    // (Home 06b2) From the Flag on the sheet is headed with the town's name (from the seed: nothing is saved).
+    town: () => townHeading({ flag: empire().knows('flag'), chapter: empire().chapter, name: nameOfTown }),
   });
   const asks: Card = almanac;
   const guide: Guide | null =
@@ -258,7 +266,7 @@ export function createLightsUi(o: {
   let cardWas: string | null = null;
   // (Home 06b) At the Flag the town has a name: written over the banner as it goes up.
   const flagName = view
-    ? createFlagName({ name: () => townName(o.game.world.seed, (o.host.towns?.list ?? []).map((tw) => tw.name)), worldToScreen: (p) => view.worldToScreen(p), raise: RAISE })
+    ? createFlagName({ name: nameOfTown, worldToScreen: (p) => view.worldToScreen(p), raise: RAISE })
     : null;
   const only = (c: Card): void => {
     for (const other of [gold, asks]) if (other !== c) other.close();
@@ -525,6 +533,14 @@ export function createLightsUi(o: {
         if (was === undefined || was <= 0 || p.held > 0 || !tray || tray.state.idle) continue;
         if (POWER_OF_TOOL[tray.state.item] === p.power) tray.setIdle(true);
       }
+      // (Home 06b2) The Flag planted: the hand lets go of it (no ghost and no red box over the planted Flag).
+      const flagHeld = empire().specials().find((sp) => sp.piece === 'flag')?.held ?? 0;
+      if (flagHeldWas > 0 && flagHeld <= 0 && tray && !tray.state.idle && tray.state.item === 'flag') {
+        quietHand = true;
+        tray.setIdle(true);
+        quietHand = false;
+      }
+      flagHeldWas = flagHeld;
       pencil?.frame(map);
       sparHand?.frame(map);
       firelight?.frame(map);
@@ -557,7 +573,10 @@ export function createLightsUi(o: {
         asks.refresh();
       }
     },
-    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'almanac' : null }),
+    get quietHand() {
+      return quietHand;
+    },
+    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'almanac' : null, flag: view ? flagOn(view.stage) : null }),
     dispose() {
       for (const off of offs) off();
       flyTargets(null, null);

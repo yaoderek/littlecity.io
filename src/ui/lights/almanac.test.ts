@@ -5,7 +5,7 @@ import { PAY, SHAPE_ENTRY } from '@/life/lights/home/first-shape/first-shape.rul
 import { recipePieces } from '@/life/lights/shore/pencil';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { PENCIL } from '@/empire/lights/home/tuning';
-import { almanacPages, drawBlocks, drawingUrl, kindsOf, paysOf, plotPays, plotPaysOf, sideFor } from './almanac';
+import { almanacPages, drawBlocks, drawingUrl, kindsOf, paysOf, plotPays, plotPaysOf, sideFor, townHeading } from './almanac';
 
 const empire = (discovered: unknown, suggestions: string[]) =>
   ({ suggestions: () => suggestions.map((entry) => ({ entry })), snapshot: () => ({ discovered }), knows: () => false, teach: () => {} }) as unknown as Parameters<typeof almanacPages>[0];
@@ -96,5 +96,15 @@ describe('beside the town', () => {
     expect(sideFor(900, 1440)).toBe('left');
     expect(sideFor(null, 1440)).toBe('right');
     expect(sideFor(Number.NaN, 1024)).toBe('right');
+  });
+});
+
+describe('the sheet’s heading (Home 06b2)', () => {
+  test('is the town’s name once the Flag is up, and nothing before', () => {
+    const name = (): string => 'Tidewell';
+    expect(townHeading({ flag: false, chapter: 2, name })).toBeNull();
+    expect(townHeading({ flag: true, chapter: 2, name })).toBe('Tidewell');
+    // A town come upon past the Flag (an old save in chapter 3) has its name too.
+    expect(townHeading({ flag: false, chapter: 3, name })).toBe('Tidewell');
   });
 });

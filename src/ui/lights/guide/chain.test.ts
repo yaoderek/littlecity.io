@@ -6,7 +6,7 @@ import chain from './chain.lines';
 import firstSale from './first-sale.lines';
 import { FLAG_GOODS, FLAG_PEOPLE, flagOfferedTo, goodsMade } from './offer';
 import { AFTER_FLAG, advance, cardLine, factsAt, FLAG_HUSH, STEPS, type Facts, type Progress, type Seen } from './steps';
-import { lettersAt, LETTER_MS, NAME_FROM, townName } from './town-name';
+import { HOLD_MS, lettersAt, LETTER_MS, nameAt, NAME_FROM, nameOver, townName } from './town-name';
 import { wishEntry, wishesShown } from '../wanted';
 import { TOWN_NAMES } from '@/world/big/towns';
 
@@ -154,5 +154,23 @@ describe('the wishes shown, and the town\'s name', () => {
     expect(lettersAt(6000 * NAME_FROM, 6000, 8)).toBe(1);
     expect(lettersAt(6000 * NAME_FROM + LETTER_MS * 3, 6000, 8)).toBe(4);
     expect(lettersAt(60000, 6000, 8)).toBe(8);
+  });
+
+  // (Home 06b2) Under the banner, clear of the cloth and the pole; whole, it holds six seconds and goes.
+  test('the name is written under the cloth on the banner\'s side of the pole, holds six seconds and goes', () => {
+    // The banner flies to the left of the pole on the screen: the name ends short of the pole, below the lower hem.
+    const left = nameAt([700, 340], [620, 352]);
+    expect(left.side).toBe('left');
+    expect(left.x).toBeLessThan(700);
+    expect(left.y).toBeGreaterThan(352);
+    const right = nameAt([700, 340], [780, 336]);
+    expect(right.side).toBe('right');
+    expect(right.x).toBeGreaterThan(700);
+    expect(right.y).toBeGreaterThan(340);
+    expect(HOLD_MS).toBe(6000);
+    const whole = 6000 * NAME_FROM + 7 * LETTER_MS;
+    expect(lettersAt(whole, 6000, 8)).toBe(8);
+    expect(nameOver(whole + HOLD_MS - 1, 6000, 8)).toBe(false);
+    expect(nameOver(whole + HOLD_MS, 6000, 8)).toBe(true);
   });
 });

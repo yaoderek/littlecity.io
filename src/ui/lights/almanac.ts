@@ -222,19 +222,28 @@ export function sideFor(fireX: number | null, width: number): 'left' | 'right' {
 // paint and the grass let go (never a grey smudge of the picture).
 const PENCIL = `<svg class="lc-almanac-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="lc-almanac-pencil" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.33  0 0 0 0 0.30  0 0 0 0 0.28  -1.8 -3.54 -0.66 0 4.3" result="ink"/><feComposite in="ink" in2="SourceAlpha" operator="in"/></filter></svg>`;
 
+/** (Home 06b2) The sheet's heading: the town's name once the Flag is up (the Flag is known, or the story is past it); before, none. */
+export function townHeading(o: { flag: boolean; chapter: number; name(): string }): string | null {
+  return o.flag || o.chapter >= 3 ? o.name() : null;
+}
+
 export interface AlmanacOptions {
   /** Pencils the entry's plot on the ground by her town. */
   pencil?(entry: string): boolean;
   /** Where the fire is on the screen now (px from the interface's left), or null. */
   fire?(): readonly [number, number] | null;
+  /** (Home 06b2) The town's name once the Flag is up: the sheet's heading. Null before the Flag: no heading, as it was. */
+  town?(): string | null;
 }
 
 export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Almanac {
   // (Free build's almanac button, the same picture: one look per thing.)
   const button = iconButton('guide', lines.line('almanac.open'), { class: 'lc-round lc-almanac-open', attrs: { hidden: '', 'data-ui': 'almanac-open', 'aria-expanded': 'false' } });
+  // (Home 06b2) From the Flag on the sheet is headed with the town's name (a proper name, the same in every language).
+  const town = el('h2', { class: 'lc-almanac-town', attrs: { 'data-ui': 'almanac-town', hidden: '' } });
   const next = el('div', { class: 'lc-almanac-page', attrs: { 'data-ui': 'almanac-next' } });
   const found = el('div', { class: 'lc-almanac-page lc-almanac-found', attrs: { 'data-ui': 'almanac-found' } });
-  const sheet = el('div', { class: 'lc-card lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': lines.line('almanac.open'), 'data-ui': 'almanac' } }, [next, found]);
+  const sheet = el('div', { class: 'lc-card lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': lines.line('almanac.open'), 'data-ui': 'almanac' } }, [town, next, found]);
   const root = el('div', { class: 'lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground', 'data-side': 'right' } }, [el('span', { html: PENCIL }), sheet]);
   let isOpen = false;
   const shapes = (): readonly Shape[] | null => {
@@ -262,6 +271,9 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     const e = empire();
     const have = shapes();
     const p = almanacPages(e, have);
+    const name = o.town?.() ?? null;
+    town.hidden = !name;
+    town.textContent = name ?? '';
     next.replaceChildren(
       el('h3', { text: lines.line('almanac.try') }),
       el(
