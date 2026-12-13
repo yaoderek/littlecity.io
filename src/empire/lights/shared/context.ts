@@ -2,7 +2,7 @@
 // (empire.ts). It holds the saved state `s`, the event emitter, what the last look (see()) found, and every
 // rule an area offers to the others. Owner: Platform.
 //
-// An area installs its rules onto the context (`c.restaff = restaff`); another area calls them as `c.restaff()`.
+// An area installs its rules onto the context (`Object.assign(ctx, { restaff })`); another area calls `ctx.restaff()`.
 // Those calls between areas are the contracts the director keeps (src/empire/lights/README.md).
 
 import type { CellKey, EdgeKey } from '@/core/grid';
