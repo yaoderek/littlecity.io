@@ -50,12 +50,11 @@ that is the cost he meant.
 - Mine, when Home 03 lands: re-read every price set against the old gold rate (ships, kit, the 900
   beacon) against 03's table; one thing per new lit ground that home cannot make (a reason to settle).
 - A ship setting out stalls one frame 60–100 ms: `planDeparture` in `src/rules/life/ship-routes.ts` builds
-  the sea graph in one frame. Build it once per world or spread it. A Platform fix order, after order 04.
-- 180–230 ms frames while a scene opens: not looked into.
+  the sea graph in one frame. Build it once per world or spread it. A Platform fix order. Also not looked
+  into: 180–230 ms frames while a scene opens.
 - The interrupted raid fix on `lights/3-defence-b` (WIP, unchecked): input for Fighting's first order.
-- Joining the battle to the real Red Sails fort: Phase 3. The seams are listed in
-  `docs/lights/requests/battle.md` and `nations.md`.
-- Screens for the fort, the barracks and "Send the fleet": Phase 3.
+- Phase 3: joining the battle to the real Red Sails fort (seams in `docs/lights/requests/battle.md` and
+  `nations.md`); screens for the fort, the barracks and "Send the fleet".
 - The cosy moments not yet built (the trader's crew ashore, the light that answers, birds ahead of the bow,
   the night watchman, noon at the yard): cards, once their areas' cores pass.
 - Sound, the phone pass, the full suite: Phase 5, though a quick listen by Derek earlier would be cheap.
