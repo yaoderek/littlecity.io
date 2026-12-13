@@ -38,6 +38,7 @@ import { CLIMB, LAUNCH_WAIT, ROW, type Relighting } from '@/empire/voyage/voyage
 import { groundY, isLand } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
+import { setDownAt } from '../lighthouses/plain.show';
 import { boatMesh, capMesh, dinghyMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, sailMesh, sprayMesh, strokeMesh } from './meshes';
 import { seaOf, type SeaShow } from './show';
 
@@ -126,7 +127,7 @@ interface State {
   lastHeading: number;
   turnRate: number;
   speedWas: number;
-  errand: { r: Relighting; back: number | null; inside: boolean } | null;
+  errand: { r: Relighting; back: number | null; inside: boolean; turned?: boolean } | null;
   drawn: { x: number; y: number; z: number } | null;
   torch: { x: number; y: number; z: number } | null;
   m: number[];
@@ -323,7 +324,12 @@ function stepErrand(st: State, dt: number, seconds: number): void {
   const yawTo = Math.atan2(shore.x - r.from.x, shore.z - r.from.z);
   const swell = swellAt(seconds, 0.3, 1.1, 0.6);
   const lamp = { x: r.lamp.x, z: r.lamp.z };
-  const door = { x: lamp.x - ((lamp.x - r.shore.x) * 0.9) / Math.max(0.9, Math.hypot(lamp.x - r.shore.x, lamp.z - r.shore.z)), z: lamp.z - ((lamp.z - r.shore.z) * 0.9) / Math.max(0.9, Math.hypot(lamp.x - r.shore.x, lamp.z - r.shore.z)) };
+  // (Lighthouses 05b) Carrying up, he bears a cask (or a hod of blocks) from the shore to the stage at the tower's
+  // foot and sets it down there: no lantern, no door. Rowing, it rides before him (../lighthouses/price.show.ts).
+  const carry = r.carry ?? null;
+  const stageAt = carry ? setDownAt(st.stage, r.id) : null;
+  rower.load = !carry ? 'lantern' : e.back === null && r.phase !== 'row' ? (carry.oil > 0 ? 'barrel' : 'hod') : null;
+  const door = stageAt ?? { x: lamp.x - ((lamp.x - r.shore.x) * 0.9) / Math.max(0.9, Math.hypot(lamp.x - r.shore.x, lamp.z - r.shore.z)), z: lamp.z - ((lamp.z - r.shore.z) * 0.9) / Math.max(0.9, Math.hypot(lamp.x - r.shore.x, lamp.z - r.shore.z)) };
   const rowAt = (u: number, back: boolean): void => {
     const k = ease(clamp01(u));
     const x = back ? shore.x + (r.from.x - shore.x) * k : r.from.x + (shore.x - r.from.x) * k;
@@ -353,8 +359,8 @@ function stepErrand(st: State, dt: number, seconds: number): void {
         rower.walk(overland(st.shape, r.shore, door));
       }
       // At the tower's foot he goes in (the lamp is lit from inside).
-      if (r.phase === 'climb' && rower.arrived && r.t > CLIMB * 0.5) e.inside = true;
-      if (r.phase === 'catch') e.inside = true;
+      if (!carry && r.phase === 'climb' && rower.arrived && r.t > CLIMB * 0.5) e.inside = true;
+      if (!carry && r.phase === 'catch') e.inside = true;
     }
   } else {
     e.back += dt;
@@ -365,6 +371,10 @@ function stepErrand(st: State, dt: number, seconds: number): void {
         rower.still = 'stand';
         rower.at({ x: door.x, y: groundY(st.shape, door.x, door.z) + 0.02, z: door.z }, yawTo + Math.PI);
         rower.walk(overland(st.shape, door, shore));
+      } else if (carry && !e.turned && rower.still !== 'sit') {
+        // Set down: he turns and walks back down from where he stands.
+        e.turned = true;
+        rower.walk(overland(st.shape, { x: rower.x, z: rower.z }, shore));
       }
     } else if (e.back < BACK_WALK + BACK_ROW) rowAt((e.back - BACK_WALK) / BACK_ROW, true);
     else {
