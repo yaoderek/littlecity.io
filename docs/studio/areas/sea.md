@@ -1,7 +1,6 @@
 # Sea
 
-Sailing, exploring, finds, weather afloat, things met on the water, shipwreck, the shipyard and ship kinds.
-The first area to open. This top section is what every Sea agent reads; keep it under 60 lines.
+Sailing, finds, weather afloat, things met, shipwreck, the shipyard, ship kinds. Every Sea agent reads this top section.
 
 ## Direction (Derek's words; newest first)
 
@@ -27,55 +26,50 @@ The first area to open. This top section is what every Sea agent reads; keep it 
 The previous director's reading, not Derek's words: the sea is where the campaign's hours come from. A
 voyage should always have something on the horizon to steer for and something that happens on the way.
 
-## The core (a proposal for the Survey to test and rewrite)
+## The core (decided by the Survey 2026-12-13; numbers may move a third once played)
+- **A voyage.** The sea within 30 columns of home's pier or a lit lighthouse is lit: calm, bright. Her lamp carries
+  her 45 columns past it, thinning as the sea darkens and rises in plain sight; at its end she ships water, 8
+  columns on she founders. The player always holds the helm. Each lighthouse lit pushes the dark back.
+- **A bigger ship** is steered the same (click her: Take the helm). Ketch and cog: lamp 80, heavy sea. Galleon: 140.
+- **Fitted out.** The beached boat is mended for 150 gold. Three crates then stand on the pier, each a click, seen
+  aboard, kept for good: lamp oil 60 (needed to cast off), spyglass 80 (Space: far shapes), grapnel 80 (salvage).
+- **The lighthouse to chase.** Any within 90 columns stands above the mist: dead, a dark pencilled tower with birds;
+  lit, a warm glow. One lit, its beam swings once to rest on the next dead one, which pencils in on horizon and map.
+- **New ground.** As the lamp catches, colour runs out to the light's reach, the rower plants the player's pennant,
+  the view lifts over the shore and the build bar opens on it, once. The map draws it as theirs.
+- **Shipwreck is a small voyage home.** The crew take to the dinghy and the player steers it (slow, cannot sink) for
+  the nearest light. The hull lies where she sank, on the map, kit and cargo kept; any boat may Raise her for gold.
+- **One way to act.** The nearest thing in reach wears one ring and one word; E, Enter or a click does it. Acts are
+  files in `src/life/lights/sea/acts/`: Fighting adds `gun.act.ts`, offered on a foe, and fills a ship's `guns`.
+- **The shipyard**: slip, shed, sail loft and quay set touching on a shore. Click it: each kind drawn and priced;
+  her hull grows on the slip, then berths, one hull a berth. Click a ship: Take the helm, or Send her to a harbour.
+- **Never:** 20 seconds with no shape to steer for; an unseen wall; words alone; a timer or bar; a loop; a boat
+  stuck, or through land or hull; a panel over the sea at the helm; a loss for good.
 
-Sailing is fun with nothing else in it when: she answers the keys at once and carries her way; wind and
-swell can be felt but never fought; the cloud parts ahead of her and stays parted; there is always a shape
-at the edge of sight; and getting home is never a chore. To settle in the core:
+## Slots (one entry: one folder of new files found by name: rules, drawing, nine languages, test, scene)
+- **A thing met at sea**, `sea/met/<name>/`: when and where it appears, how it moves, what it does to a ship, its
+  act, its end; seen from 20 columns off. Proofs: squall, castaways' raft. After the gun: bandit sloop, sea serpent.
+- **A kind of find**, `finds/kinds/<name>/`: place, look in mist, act (price, kit, pay), map mark. Proofs: bell
+  buoy, dive. **A kind of ship**, `ships/kinds/<name>/`: price, slip, lamp, guns, hull. Proofs: ketch, lightship.
 
-- What a voyage is: how far a skiff may go, what makes the player turn back, what a bigger ship changes.
-- Danger at sea and what losing looks like. Shipwreck must be a story, not a punishment: the design's rule
-  is that nothing is lost for good.
-- Acting from the helm: one way to act on whatever is in reach (E or a click), which ship guns will reuse.
-- The slots below, each proved by two real pieces.
-
-## Slots (for the core to define)
-
-- **A thing met at sea**: appears by place, weather and chance; plays out; ends. Bandits, a monster, a
-  waterspout, a storm front, becalmed, castaways.
-- **A kind of find**: something lying in the world to come upon and act on. Five exist.
-- **A kind of ship**: what the shipyard can build. Cog, skiff and galleon exist in the rules.
-
-## What exists
-
-- The boat and helm: `src/life/lights/sea/` (WASD, 2.6 columns a second, drag to look, wheel to zoom, E or a
-  click acts on the nearest thing, a 16-column explored swath kept in the save, wind and a wake).
-- Finds: `src/life/lights/finds/`, `src/parts/lights/finds.ts`, `src/ui/lights/finds.ts` (wreck with a
-  chest, old ruin, dead beacon, shoal, bottle with a chart fragment; reefs; marks on the map).
-- Ships: `src/life/lights/ships/` (shipyard, hulls built on the slip, the launch, cogs on routes).
-- Scenes: `ready=voyage`, `beacon`, `shipyard`, `launch`, `route`.
-
-## Known faults
-
-- Hulls overlap at the pier and the slip; a ship casting off passes through its neighbour.
-- The wreck's salvage bubble sits about 1.5 columns off the hull; a chest bubble shows on the map.
-- A stretch of empty sea toward the near map corner (27–53 columns out): nothing to find there.
-- The first ship leaving a pier costs 86–115 ms once. The rough sea's look and the sea stacks are plain.
-- The design promises a dive for a wreck's chest; check whether anything of it exists.
-
-## Card ideas (seeds only; the Cut run decides)
-
-Bandit sloop; sea serpent; waterspout; squall; fog bank with a bell buoy; whales; a drifting castaway; a
-ghost light; flotsam after a storm; a message in a second bottle that points at the first; a sunken bell;
-birds ahead of the bow that lead to land (asked for in the art review); the light that answers when a
-beacon is relit; shipwreck, washing ashore, and the walk or the rescue home.
-
-## Share of the campaign
-
-About three hours of play, most of it in the near sea and on the way to each nation.
+## Known faults (seen 2026-12-13, pictures in `.context/survey/`)
+Open sea: a blank mist wall, 50 s with nothing to steer for. Rough sea looks calm: words, the helm wrested round,
+turned back beside Shingle's calm pier. W into a beach notch: stuck 110 s. Two panels over the sea. Mend costs
+blocks; no fitting out; shoal offers nothing; no dive; relight is small; yard card shows minutes; ship card far from
+her; hulls crowd the pier; a map bubble hides a wreck's name; grey slab sea stacks. ~~Salvage bubble off.~~
 
 ---
 
 ## Log
 
 - 2026-12-13: brief written from the first build's notes. No survey yet.
+- 2026-12-13, the Survey (order 01). Played the built copy, seed 7, in nine scripted runs of about two minutes:
+  `ready=voyage`, the seaway and its finds, `beacon` relit, two sails past the edge and home, `shipyard`, `launch`,
+  `route`, houses built on lit ground, the shoal. Kept as good: she answers in a second and glides; drag and wheel;
+  near land the pencilled town through warm mist, the wreck and its rowing boat, the climb to the lamp.
+- Decided: the dark is set by lights, not by a band across the map. The band turned her back by an unseen hand beside
+  a calm pier; a lamp is read off the boat, and makes every lighthouse lit the reason the next is in reach. Kit is
+  bought once and never burns down: oil used by the second would be a timer. Shipwreck is steered, not shown, so
+  losing is play, and the hull waits. Met proofs are one harm and one kindness (squall, castaways); the waterspout
+  is a card; bandits and the serpent wait for the gun. Orders 02 to 08 are in `sea/orders/`.
+- For the director: at 2.6 columns a second the 256-column world is 100 s across; see the Asks in order 01's Result.
