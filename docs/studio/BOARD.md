@@ -25,10 +25,10 @@ finished phases move to `LOG.md`.
     whole and nothing of 03a to 09a is drawn**: 05b the duel seen merged (the sloop, both rings, crippled under oars; `ready=duel`, `ready=duel-lost`; seen; fights only 35 s). 05c the duel a real fight merged (six hits, a hard turn spoils the shot, alongside not through: seen; the scenes not reached). **05d the duel's loose ends** running (`wt-studio-duel3`, Opus, rules). 03b opens with 05b's unseen things.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
-  - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. **05b the second pass** running (`wt-studio-price2`, Fable, 5322). Written: 06.
-- Trunk `134853cd` and on: nothing waiting to merge; the gate green at `058138cd` (296 files, 1,933 tests; the 300-seed sweep timed out inside the full run, its exclude never took: use
-  `--exclude '**/landing.sweep.test.ts'`; alone it passed in 114 s), not yet run at the head. Derek's local preview (port 5198) and the dev site
-  https://yaoderek.github.io/littlecity-dev/ have `134853cd` (opened there by me at `058138cd`: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+  - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. 05b the second pass merged (`ready=price-blocks`, the rower carries, the far shape steps aside: seen; the watch smoke too big, the blocks uncountable). Written: 06, dealt as three cards (dry-lamp, fallen-tower, firstlight).
+- Trunk `7abb4311` and on: nothing waiting to merge; the gate green at `058138cd` (296 files, 1,933 tests; the 300-seed sweep timed out inside the full run, its exclude never took: use
+  `--exclude '**/landing.sweep.test.ts'`; alone it passed in 114 s), not yet run at the head. Derek's local preview (port 5198) has `7abb4311`, the dev site
+  https://yaoderek.github.io/littlecity-dev/ `134853cd` (opened there by me at `058138cd`: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
@@ -37,7 +37,7 @@ finished phases move to `LOG.md`.
 
 1. Derek is playing the dev site (2026-12-13): his notes become orders. The three and the gate
    return: look, merge, the next browser order starts.
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b3, 05e, 06c goods at a glance, Fighting 03b, Sea 11, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b3, 05e, 06c goods at a glance, Fighting 03b, Lighthouses 06's three cards, Sea 11, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5323. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
 3. Platform 09 the stalls (written, Opus, a browser): a ship setting out, the `harbour` step at the
@@ -47,7 +47,7 @@ finished phases move to `LOG.md`.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
    the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at 1024
    × 700; a pencilled plot under the tray (seed 1); `ready=chains` laid closer on seeds 1 and 12; a ship's "Trade"
-   chip over the goal card; the build bar over the keys' line at 1024 × 700; the sweep says its own time limit; faint slabs on the helm's horizon in `ready=beacon`; seeds 23, 132, 238's Orchard plot; the orchards fact at the 64 seam and the ladder's lottery (`src/rules/urban`, Free build's); the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
+   chip over the goal card; the build bar over the keys' line at 1024 × 700; the sweep says its own time limit; the mist's edge on the sea a dark plum band (`wt-studio-price2`'s `blocks-foot.png`); a far lighthouse's label held back behind a nearer tower (`horizon.ts`); faint slabs on the helm's horizon in `ready=beacon`; seeds 23, 132, 238's Orchard plot; the orchards fact at the 64 seam and the ladder's lottery (`src/rules/urban`, Free build's); the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
 
 ## Waiting on Derek
 

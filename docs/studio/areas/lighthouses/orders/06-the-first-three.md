@@ -54,3 +54,19 @@ Any shared file: if a folder cannot be built without one, stop and say which in 
 to 10 and the Great one (cards, as Fighting's and Neighbours' cores land). New carried things.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start, after 05b)
+
+Deal this as three cards, one folder each, in this order: `dry-lamp`, `fallen-tower`, `firstlight`. Each
+card is its folder's `.show.ts`, its two pictures, and the lines below that fall in its folder. About 60
+turns a card. Read 05b's Result and Director's notes and its pictures in
+`../wt-studio-price2/.context/lighthouses-05b/` first.
+
+- **The watch smoke is a thin wisp** (the `dry-lamp` card): a third as wide as now, its top no higher
+  than the lamp, the tower plain beside it from above and from the helm, no rings at night. Say the
+  helm's frame cost off a contested lighthouse before and after.
+- **The rower in sight** (the `dry-lamp` card): on a carry he is never behind the stage's corner lantern
+  from the usual side.
+- **The blocks said, not counted** (the `fallen-tower` card): the ring reads "10 of 20 blocks carried up"
+  (nine languages), the pile is three or four big pale blocks, one a quarter, and the stage is not a heap
+  of grey slabs from the helm at 20 columns.

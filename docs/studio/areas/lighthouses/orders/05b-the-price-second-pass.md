@@ -173,3 +173,32 @@ game at 1440 × 900 on port 5322, each opened and looked at. The scripts that ma
   Fighting 05c (`src/life/lights/fighting/duel`, the sloop's rules). None of those files is yours.
 - About 80 turns; stop at 90 whatever is left, with the Result written. The block half seen and the smoke
   come first; Sea's tidying last and only if turns are left.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `7abb4311`. Free build line held, typecheck and eslint clean. Seen by me on the preview:
+`ready=price-blocks` ("Load 10 blocks" and the pile on her pier, `.context/director/after-price-blocks.png`)
+and `ready=dry-lamp` from above (`after-dry-lamp2.png`), and the builder's `smoke-night.png` and
+`blocks-foot.png` opened.
+
+**Seen wrong.** The watch smoke is now too much: from above it is a glowing cream cloud wider than the
+tower and as tall, and at night a stack of pale rings. It should be a thin wisp. The Fallen Tower's stage
+from the helm is a heap of grey slabs with the blocks a pale band on it. And in `blocks-foot.png` the
+mist's edge lies on the sea as a dark plum band: not this order's, a card for Platform.
+
+**Rulings on the Asks.**
+- Half the blocks from 20 columns: nobody counts courses from a boat. The ring says the number ("10 of 20
+  blocks carried up") and the pile is three or four big pale blocks, one for each quarter. For 06.
+- A far lighthouse's label behind a nearer tower: a far label is held back while it stands within a
+  thumb's width of a nearer lighthouse on the screen. A Sea card (the labels are `horizon.ts`'s).
+- The mist wash's `c < -1.5`: accepted as it is. No per-puff shader: the smoke gets smaller, not cleverer.
+- `stepErrand` in `boat.system.ts`, `horizon.ts`, `acts/act.ts` and `surface.ts` inside `LIGHT_MIST`:
+  accepted; no Sea order was running beside it.
+- Her boat home at the pier after a reload: as meant for now (her place at sea is not in a save).
+- `perf:edit` not run: 06 says the helm's frame cost off a contested lighthouse before and after.
+
+**Went where.** The thin wisp, the blocks' count in the ring, the rower in front of the corner lantern at
+the Dry Lamp, the Fallen Tower's stage: the opening lines of 06 (notes there). "From its store" can no
+longer be reached in the first three: left, it is for the later ones.
+
+**The lesson.** 119 tool calls on an order written at 80. Ten lines again. Second passes get five.
