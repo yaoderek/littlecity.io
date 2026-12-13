@@ -104,3 +104,13 @@ No band moved; `sim.test.ts` 16 of 16 pass.
 Tests run: `shared` + `home` + `discover` + `neighbours` + `towns` + `sources` + `rounda` + `almanac.told`
 (155 pass), `empire.test.ts -t save` (3 pass), `sim.test.ts` once at the end (16 pass). Typecheck and eslint
 clean on my files. Free build: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+## Director's notes (after the merge)
+- Merged as it stands. Rules only, nothing to see until 06a2's `ready=first-block`: the first Block costs
+  14 gold (`ease.from` 0.24), about 52 s after the first sale on seeds 7, 1 and 12; from the eleventh the
+  price is the old one. The sim's flag is at 4.4 to 5 minutes and did not move.
+- Ruled: the hold "nothing is found before the third Block is spent" stays in the first-shape wrapper.
+  Play is the same either way and moving it costs four tests their set-up: my 05c ruling is withdrawn,
+  nobody is to pick it up.
+- The Lookout cottage is offered only where her island rises two levels: to be looked at on the almanac's
+  sheet on a flat seed and on seed 23 when 06b is seen.
