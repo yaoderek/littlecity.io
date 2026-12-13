@@ -9,7 +9,7 @@ import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world'
 import { FIND_REACH } from '@/world/big/finds';
 import { LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { HELM, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
-import { CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
+import { BERTH_REACH, CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -44,11 +44,11 @@ function fakeRules(repaired = true, gold = 2000): VoyageRules & { told: string[]
   return r;
 }
 
-function boatIn(seed: number, rules = fakeRules(), saved?: unknown, landing?: VoyageHost['landing']): { v: Voyage; w: EmpireWorld; field: ReturnType<typeof maskOf>; rules: typeof rules } {
+function boatIn(seed: number, rules = fakeRules(), saved?: unknown, landing?: VoyageHost['landing'], wreck?: VoyageHost['wreck']): { v: Voyage; w: EmpireWorld; field: ReturnType<typeof maskOf>; rules: typeof rules } {
   const w = worldOf(seed);
   const fire = w.plan.landing.fire;
   const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
-  const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved, ...(landing ? { landing } : {}) });
+  const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved, ...(landing ? { landing } : {}), ...(wreck ? { wreck } : {}) });
   return { v, w, field, rules };
 }
 
@@ -502,5 +502,107 @@ describe('carrying up (Lighthouses 05)', () => {
     expect(v.offersCarry()).toBeNull();
     expect(v.carryUp()).toBe('none');
     expect(v.offersRelight()).toBe(true);
+  });
+});
+
+describe('she moors at her own berth (Sea 12)', () => {
+  type Pose = { x: number; z: number; heading: number };
+  // In the game her berth is laid off where the town's beach put the wreck; on seed 7 that berth lies at
+  // (57.4, 102.4), 6.1 columns from the bottle (Fighting 05d). A test world has no beach: the wreck is set there.
+  const WRECK7 = { x: 57.4, z: 102.4 };
+  const wreckOf = (seed: number): VoyageHost['wreck'] => (seed === 7 ? WRECK7 : undefined);
+  const HEADINGS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+  /** Rules whose finds say these were salvaged (a bottle read, a wreck brought up). */
+  const taking = (salvaged: string[]): ReturnType<typeof fakeRules> => {
+    const r = fakeRules();
+    r.finds = () => ({ seen: r.told, relit: r.relit, salvaged, mended: [] });
+    return r;
+  };
+  /** Poses afloat whose middle lies within reach of this find, nearest it first (or nearest home's berth), kept by `keep`. */
+  function posesBy(seed: number, id: string, keep: (p: Pose, v: Voyage) => boolean, byBerth = false): Pose[] {
+    const { v, w } = boatIn(seed, fakeRules(), undefined, undefined, wreckOf(seed));
+    const f = w.plan.finds.find((x) => x.id === id)!;
+    const out: (Pose & { d: number })[] = [];
+    for (let dz = -FIND_REACH; dz <= FIND_REACH; dz += 0.5) {
+      for (let dx = -FIND_REACH; dx <= FIND_REACH; dx += 0.5) {
+        const x = f.x + 0.5 + dx, z = f.z + 0.5 + dz;
+        if (Math.hypot(dx, dz) > FIND_REACH) continue;
+        const d = byBerth ? Math.hypot(x - v.berth.x, z - v.berth.z) : Math.hypot(dx, dz);
+        for (const heading of HEADINGS) if (hullFits(v.solid, x, z, heading) && keep({ x, z, heading }, v)) out.push({ x, z, heading, d });
+      }
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+  /** She is left at this pose: whether she comes in, and whether she lies at home's berth when she has. */
+  function leaveAt(seed: number, p: Pose, rules = fakeRules()): { reached: string | null; mooring: boolean; atBerth: boolean } {
+    const { v } = boatIn(seed, rules, p, undefined, wreckOf(seed));
+    v.takeHelm(true);
+    const reached = v.reached?.id ?? null;
+    v.takeHelm(false);
+    const mooring = v.mooring !== null;
+    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    return { reached, mooring, atBerth: Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z) < 0.05 };
+  }
+
+  test('seed 7: the bottle lies within reach of home’s berth; left there, she moors at her berth, the bottle unread or read', () => {
+    // Left right by her berth (the nearest pose to it with the bottle in reach), and a little further out.
+    const near = posesBy(7, 'fragment', (p, v) => Math.hypot(p.x - v.berth.x, p.z - v.berth.z) < BERTH_REACH, true);
+    expect(near.length).toBeGreaterThan(0);
+    expect(Math.hypot(near[0]!.x - (57 + 0.5), near[0]!.z - (108 + 0.5))).toBeLessThanOrEqual(FIND_REACH);
+    const out = near.filter((p, i) => i === 0 || Math.hypot(p.x - near[0]!.x, p.z - near[0]!.z) >= 3);
+    expect(out.length).toBeGreaterThan(1);
+    for (const [k, at] of [near[0]!, out[1]!].entries()) {
+      for (const rules of [fakeRules(), taking(['fragment'])]) {
+        const r = leaveAt(7, at, rules);
+        expect(r.reached).toBe('fragment');
+        expect(r.mooring).toBe(true);
+        // Right by it she lies at her berth; further out, at her berth or the shore nearer her.
+        if (k === 0) expect(r.atBerth).toBe(true);
+      }
+    }
+  });
+
+  test('away from home: beside a find still to be taken she lies where she is; once it is taken she comes in to the shore', () => {
+    // A find of seed 7 or 3 out of reach of home's berth, with a shore she could come in to.
+    let done = false;
+    for (const seed of [7, 3]) {
+      const { w } = boatIn(seed);
+      for (const f of w.plan.finds.filter((x) => x.kind === 'wreck' || x.kind === 'fragment')) {
+        const ps = posesBy(seed, f.id, (p, v) => Math.hypot(p.x - v.berth.x, p.z - v.berth.z) > BERTH_REACH + 2);
+        const p = ps.find((q) => {
+          const { v } = boatIn(seed, fakeRules(), q, undefined, wreckOf(seed));
+          v.takeHelm(true);
+          return v.reached?.id === f.id && v.landing() !== null;
+        });
+        if (!p) continue;
+        const untaken = leaveAt(seed, p);
+        expect(untaken.reached).toBe(f.id);
+        expect(untaken.mooring).toBe(false);
+        const taken = leaveAt(seed, p, taking([f.id]));
+        expect(taken.reached).toBe(f.id);
+        expect(taken.mooring).toBe(true);
+        expect(taken.atBerth).toBe(false);
+        done = true;
+        break;
+      }
+      if (done) break;
+    }
+    expect(done).toBe(true);
+  });
+
+  test('an old save (her pose alone, rules that know only seen and relit) loads beside the bottle and moors at her berth', () => {
+    const { v: probe } = boatIn(7, fakeRules(), undefined, undefined, WRECK7);
+    const at = posesBy(7, 'fragment', (p) => Math.hypot(p.x - probe.berth.x, p.z - probe.berth.z) < BERTH_REACH, true)[0]!;
+    const old = JSON.parse(JSON.stringify({ x: at.x, z: at.z, heading: at.heading }));
+    const { v } = boatIn(7, fakeRules(), old, undefined, WRECK7);
+    expect(v.boat.x).toBeCloseTo(at.x, 5);
+    v.takeHelm(true);
+    v.takeHelm(false);
+    let moored = false;
+    v.on('moored', () => (moored = true));
+    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    expect(moored).toBe(true);
+    expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(0.05);
+    expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
   });
 });
