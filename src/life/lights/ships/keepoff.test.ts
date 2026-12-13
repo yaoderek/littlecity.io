@@ -135,6 +135,28 @@ describe('craft that sail by themselves give way', () => {
     }
   });
 
+  test('a berth is still a berth: a ship of hers casts off from the quay between ships berthed side by side, and comes in again', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const pts = [{ x: 20, z: 50 }, { x: 50, z: 50 }, { x: 80, z: 50 + (rand(seed, 'berth', 'bend') - 0.5) * 8 }];
+      const route = new SeaRoute(pts);
+      const [cl, cb] = hullOf('cog');
+      const gap = 0.1 + rand(seed, 'berth', 'gap') * 0.4;
+      // Berthed beside her at the quay end, and beside her berth at their pier: parallel, a narrow strip between.
+      const beside = (s: number, side: number): HullBox => {
+        const p = route.at(s);
+        return { x: p.x + side * (cb + gap) * Math.cos(p.yaw), z: p.z - side * (cb + gap) * Math.sin(p.yaw), heading: (p.yaw * 180) / Math.PI + 180, long: cl, beam: cb };
+      };
+      const still = [beside(0, 1), beside(0, -1), beside(route.length, 1)];
+      const alone = plying('x', pts, 0);
+      sail([alone], [], 120, ends([alone], [route.length]));
+      const m = plying('ship:1', pts, 0);
+      const r = sail([m], still, 160, ends([m], [route.length]));
+      expect(r.worst, `seed ${seed}`).toBe(0);
+      expect(m.arrived, `seed ${seed}`).not.toBeNull();
+      expect(m.arrived! - alone.arrived!, `seed ${seed}`).toBeLessThanOrEqual(20);
+    }
+  });
+
   test("the trader's cog comes in to a pier with a hull lying across her road: ten seeds", () => {
     // The player's shore runs north and south at x = 100; her pier's end is at x = 99.
     const solid: Solid = (x) => x >= 100;

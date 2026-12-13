@@ -120,8 +120,9 @@ describe("every craft afloat, in one list (Sea 14): the voyage's hulls()", () =>
     relight: () => null,
     finds: () => ({ seen: [], relit: [] }),
   });
+  let world: ReturnType<typeof generateEmpireWorld> | null = null;
   const voyageWith = (hulls: () => readonly Afloat[]) => {
-    const w = generateEmpireWorld(7);
+    const w = (world ??= generateEmpireWorld(7));
     const fire = w.plan.landing.fire;
     const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
     return createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules: rules(), saved: null, hulls });
@@ -148,4 +149,41 @@ describe("every craft afloat, in one list (Sea 14): the voyage's hulls()", () =>
       expect(overlapOf(boxOf(v.boat as Boat, 'first'), other), `t ${t.toFixed(1)}`).toBeLessThanOrEqual(1e-9);
     }
   });
+
+  test('(Sea 18) a berth is still a berth: she casts off from her pier with ships berthed side by side beside her', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      let beside: Afloat[] = [];
+      const v = voyageWith(() => beside);
+      expect(v.takeHelm(true)).toBe(true);
+      const b = v.boat;
+      const start = { x: b.x, z: b.z };
+      const [fx, fz] = directionOf(b.heading);
+      const [, beam] = hullOf('first');
+      // A cog each side, berthed alongside (bow the way hers is, as a pier's or a quay's berths lie), a narrow strip
+      // of water between; and a galleon further out on one side.
+      const gap = HULL_GAP + 0.02 + rand(seed, 'gap') * 0.4;
+      const [cl, cb] = hullOf('cog');
+      const [gl, gb] = hullOf('galleon');
+      const at = (across: number, along: number, long: number, b2: number, what: string): Afloat => ({
+        what, x: b.x - fz * across + fx * along, z: b.z + fx * across + fz * along,
+        heading: b.heading, long, beam: b2,
+      });
+      const off = beam / 2 + cb / 2 + gap;
+      beside = [
+        at(off, (rand(seed, 'a') - 0.5) * 1.5, cl, cb, 'ship:1'),
+        at(-off, (rand(seed, 'b') - 0.5) * 1.5, cl, cb, 'ship:2'),
+        at(off + cb / 2 + gb / 2 + gap, (rand(seed, 'c') - 0.5) * 2, gl, gb, 'trader'),
+      ];
+      for (const o of beside) expect(overlapOf(boxOf(b as Boat, 'first'), o), `seed ${seed}: berthed clear`).toBe(0);
+      // (Every craft afloat is listed, hers too, for her ships and the trader to keep off.)
+      expect(v.afloat().map((h) => h.what).sort()).toEqual(['first', 'ship:1', 'ship:2', 'trader']);
+      v.throttle = 1;
+      for (let t = 0; t < 10; t += 0.1) {
+        v.step(0.1, CALM);
+        for (const o of beside) expect(overlapOf(boxOf(v.boat as Boat, 'first'), o), `seed ${seed}, ${o.what}, t ${t.toFixed(1)}`).toBeLessThanOrEqual(1e-9);
+      }
+      // Out from between them and away.
+      expect(Math.hypot(v.boat.x - start.x, v.boat.z - start.z), `seed ${seed}`).toBeGreaterThan(hullOf('first')[0] + 2);
+    }
+  }, 180_000);
 });
