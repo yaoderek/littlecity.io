@@ -798,8 +798,8 @@ export interface FlagOffer {
  * (Home 06d) What answers a wish. `build`: nothing that makes the good stands; build `piece` (`entry`, its
  * almanac entry, where it has one; `offered`: the player may build it now). `nearer`: the good is made, but no
  * `piece` stands near enough this home: one must stand within `within.steps` steps on foot of `within.at` (the
- * home's door; steps along the grid are the least that is); `nearest` is the nearest standing now and its steps
- * along the grid; `from`, for a seller, the staffed maker its loads come from (a seller takes a load from at
+ * home's door; steps along the grid are the least that is); `nearest` is the nearest standing now and its steps,
+ * on foot (`onFoot`) or, where no walk is known, along the grid; `from`, for a seller, the staffed maker its loads come from (a seller takes a load from at
  * most `from.steps` steps). `hands`: `piece` is shut for want of a worker; the town is `short` workers in all,
  * and `people` more people bring the next (0: the workers are there, but none lives within reach of it).
  */
@@ -810,7 +810,7 @@ export type WishAnswer =
       good: Good;
       piece: ProducerKind;
       within: { at: CellKey; steps: number };
-      nearest: { key: string; at: CellKey; steps: number } | null;
+      nearest: { key: string; at: CellKey; steps: number; onFoot: boolean } | null;
       from: { key: string; kind: ProducerKind; at: CellKey; steps: number } | null;
     }
   | { kind: 'hands'; good: Good; piece: { key: string; kind: ProducerKind; at: CellKey }; short: number; people: number };

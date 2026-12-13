@@ -13,13 +13,14 @@ import { MADE_FROM } from './chains';
 import { entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import type { Found } from './gold';
 import { wantsOf } from './happiness';
-import { col, eaten, type HomeGoods, WISH_GOODS, wishesOf } from './goods';
+import { col, eaten, type HomeGoods, MAKER, WISH_GOODS, wishesOf } from './goods';
 import { flagOffer, offered, type OfferFacts } from './offer';
+import { answerTo, walkSteps } from './answer';
 import { staff } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
 import { type Reach, reachOf } from './reach';
-import { FIRST_DUSK, STOCK, WISHES } from './tuning';
+import { EATEN, FIRST_DUSK, STOCK, WISHES } from './tuning';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 
@@ -781,6 +782,18 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     wishes: () => home.goods.wishes,
     // The rules' own answers the interface has guessed at (Home 06d).
     flagOffer: () => home.goods.flagOffer(),
+    wishAnswer(q) {
+      let w: Pick<Wish, 'at' | 'good' | 'why' | 'build' | 'entry'> | undefined = home.goods.wishes.find((x) => x.home === q.home && x.good === q.good);
+      if (!w) {
+        // A wish not among the three shown: the home must still lack the good.
+        const h = home.goods.homes.find((x) => x.id === q.home);
+        if (!h || h.goods.has(q.good) || h.goods.size >= EATEN.goods) return null;
+        const made = ctx.found.some((p) => p.kind === MAKER[q.good]);
+        w = { at: h.door, good: q.good, why: made ? 'far' : 'unmade', build: made ? null : MAKER[q.good], entry: null };
+      }
+      const staffed = new Set(ctx.list.filter((p) => p.staffed).map((p) => p.key));
+      return answerTo({ wish: w, found: ctx.found, staffed, people: ctx.awake(), offered: (k) => home.goods.offered(k) !== false, walked: walkSteps(ctx.walks, q.home) });
+    },
     // People start from the first town (Home 03b).
     embark: (n) => home.reach.embark(n),
     land: (n, at) => home.reach.land(n, at),
