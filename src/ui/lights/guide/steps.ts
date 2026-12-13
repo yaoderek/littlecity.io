@@ -119,7 +119,7 @@ export type Target =
   /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
   /** (Home 06b) `field`: the next square for the garden patch; `mill`: a square beside the patch; `plaza`: a square near the Windmill; `shop`: a square against the plaza; `loaves`: where the chain's loads set out. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' };
 
 export interface Step {
   id: string;
@@ -583,7 +583,9 @@ export const STEPS: readonly Step[] = [
     when: (f) => f.chapter === 2 && !!f.flag && !f.flag.raised && f.flagOffered !== false && !!f.stall && f.stall.earning > 0 && (f.knows.buying || f.taught.has('buy-block')),
     done: (f) => !!f.flag && f.flag.raised,
     text: (f) => (f.inHand === 'flag' ? t('Tap the ground in your town to plant the Flag.') : t('Pick the Flag from the tray and plant it. The town is yours.')),
-    point: setDown('flag'),
+    // (Home 06b: its square is open ground clear of every roof, not the nearest square beside a house, which a
+    // roof could hide so the tap fell on the house and the Flag showed its red box.)
+    point: (f) => (f.inHand === 'flag' ? [{ world: 'flagpole' }] : [item('flag'), BUILD]),
   },
   {
     id: 'stall-save',

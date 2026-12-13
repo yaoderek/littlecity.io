@@ -179,7 +179,7 @@ describe('one thing at a time', () => {
     // (The Stall and the Flag are set down where the player chooses: no marked square.)
     // (Home 04) Nothing is asked for without a mark: the Stall and the Flag in hand have their square too.
     expect(STEPS.find((s) => s.id === 'stall-place')!.point?.(factsAt({ inHand: 'stall' }))).toEqual([{ world: 'beside' }]);
-    expect(STEPS.find((s) => s.id === 'flag')!.point?.(factsAt({ inHand: 'flag' }))).toEqual([{ world: 'beside' }]);
+    expect(STEPS.find((s) => s.id === 'flag')!.point?.(factsAt({ inHand: 'flag' }))).toEqual([{ world: 'flagpole' }]);
     expect(STEPS.find((s) => s.id === 'homes')!.point?.(factsAt({ inHand: 'house' }))).toEqual([{ world: 'beside' }]);
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1 }, shut: true })).toBe('shut');
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1, earning: 1 }, rate: 0.4, goldShown: true }, ACTED)).toBe('stall-earns');

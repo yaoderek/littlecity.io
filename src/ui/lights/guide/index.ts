@@ -424,7 +424,33 @@ export function createGuide(o: {
   };
   /** Where the bakery's House goes: against the plaza. */
   const findShop = (): (P2 & { y: number }) | null => sq(pick(around(plazas()).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'house')), (q) => screenY(q.x, q.z)));
-  const chainSq: { field?: (P2 & { y: number }) | null; mill?: (P2 & { y: number }) | null; plaza?: (P2 & { y: number }) | null; shop?: (P2 & { y: number }) | null } = {};
+  /**
+   * Where the Flag goes (Home 06b): open ground in the town, the nearest to the fire that is clear of it, with
+   * nothing standing for three squares around so no roof hides the square or takes the tap (then two, then one).
+   */
+  const findFlag = (): (P2 & { y: number }) | null => {
+    const fire = o.source.fire;
+    if (!fire) return null;
+    const fx = Math.floor(fire.x), fz = Math.floor(fire.z);
+    const open = (x: number, z: number, r: number): boolean => {
+      const h = level(x, z);
+      for (let ax = -r; ax <= r; ax++)
+        for (let az = -r; az <= r; az++) {
+          if (blockAt(x + ax, z + az)) return false;
+          if (Math.abs(ax) <= 1 && Math.abs(az) <= 1 && (level(x + ax, z + az) !== h || !bare(x + ax, z + az))) return false;
+        }
+      return true;
+    };
+    for (const r of [3, 2, 1]) {
+      const cands: P2[] = [];
+      for (let x = fx - 12; x <= fx + 12; x++)
+        for (let z = fz - 12; z <= fz + 12; z++) if (Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) >= 3 && bare(x, z) && open(x, z, r) && canBlock(x, z, 'flag')) cands.push({ x, z });
+      const q = pick(cands, (c) => -Math.hypot(c.x + 0.5 - fire.x, c.z + 0.5 - fire.z));
+      if (q) return sq(q);
+    }
+    return null;
+  };
+  const chainSq: { field?: (P2 & { y: number }) | null; mill?: (P2 & { y: number }) | null; plaza?: (P2 & { y: number }) | null; shop?: (P2 & { y: number }) | null; flag?: (P2 & { y: number }) | null } = {};
 
   // ── the player's own pieces (the world's own are there before the first look) ──
   const base = o.game.world.blocks.size;
@@ -609,6 +635,11 @@ export function createGuide(o: {
         const q = chainSq[what];
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
       }
+      case 'flagpole': {
+        if (chainSq.flag === undefined) chainSq.flag = findFlag();
+        const q = chainSq.flag;
+        return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
+      }
       case 'loaves': {
         const ls = e.links();
         const l = ls.find((x) => x.good === 'loaves' && x.share > 0) ?? ls.find((x) => x.good === 'flour');
@@ -699,6 +730,7 @@ export function createGuide(o: {
         : target.world === 'second' ? (beside ?? onTop)
         : target.world === 'plot' ? plot
         : target.world === 'field' || target.world === 'mill' || target.world === 'plaza' || target.world === 'shop' ? (chainSq[target.world] ?? null)
+        : target.world === 'flagpole' ? (chainSq.flag ?? null)
         : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
       // (Both squares for the second Block: beside the house, and its top.)
@@ -754,7 +786,7 @@ export function createGuide(o: {
           const key2 = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${now.inHand}|${now.plot}`;
           if (key2 !== besideKey) {
             besideKey = key2;
-            chainSq.field = chainSq.mill = chainSq.plaza = chainSq.shop = undefined;
+            chainSq.field = chainSq.mill = chainSq.plaza = chainSq.shop = chainSq.flag = undefined;
             beside = null;
             onTop = null;
             plot = null;
