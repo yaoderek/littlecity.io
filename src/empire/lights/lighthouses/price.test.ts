@@ -160,6 +160,28 @@ describe('a lighthouse of its own folder', () => {
   });
 });
 
+describe("a claim's ground", () => {
+  test('is its light, and still is when the town is opened again', () => {
+    const wide = defineRules<object>({
+      name: 'wide-rock',
+      read: () => ({}),
+      install({ ctx }) {
+        ctx.claimLighthouse({ n: 1, name: 'wide-rock', gold: 900, ground: 22, gift: () => undefined });
+        return {};
+      },
+    });
+    const e = opened([wide]);
+    expect(e.relight('beacon')).toMatchObject({ id: 'beacon:beacon', reach: 22 });
+    expect(e.lights().find((l) => l.id === 'beacon:beacon')?.reach).toBe(22);
+    const again = createEmpire(1, e.snapshot(), 0, [wide]);
+    again.setFinds(FINDS);
+    expect(again.lights().find((l) => l.id === 'beacon:beacon')?.reach).toBe(22);
+    // A plain one keeps the reach every beacon had.
+    const plain = opened([], { relit: [{ id: 'beacon', x: 100, z: 100 }] });
+    expect(plain.lights().find((l) => l.id === 'beacon:beacon')?.reach).toBe(16);
+  });
+});
+
 describe('plain lighthouses (nobody claims them)', () => {
   test("CHAIN's gold and carried things; the gift is 12 blocks", () => {
     const e = opened([]);

@@ -23,7 +23,8 @@ Every call from one area to another goes through `ctx.<rule>()`, declared in `sh
 - The look calls home's `discover` and `restaff`, sea's `colOf` and `bridgeGold`, and neighbours' `townOf`.
 - The ledger's `allows` calls sea's `bridgeExtra`.
 - Home calls neighbours' `dealDone`, `landingAt` and `townOf`.
-- Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseGold`, `lighthouseRefuses`, `lighthouseReach` and `lighthouseList`.
+- Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseGold`, `lighthouseRefuses`, `lighthouseReach`, `lighthouseList`, `relightBlock` and `lighthouseRelit`.
+- The lights call lighthouses' `lighthouseReach`. A lighthouse's own folder calls `claimLighthouse` from its `<name>.rules.ts`.
 - Fighting calls home's `awake` and `restaff`, and neighbours' `townOf`, `nation` and `fortOf`.
 - Neighbours calls home's `restaff`.
 - Progress calls home's `awake`.

@@ -33,7 +33,12 @@ export function lightApi(ctx: Ctx): Partial<Empire> {
       const fire = s.fire.level > 0 ? ctx.fireLight() : null;
       return [
         ...(fire ? [fire] : []),
-        ...s.relit.map((r) => beaconLight(r.id, r.x, r.z)),
+        // (A claim's `ground` is its light's reach, asked again on every reopening: a save keeps only where it stands.)
+        ...s.relit.map((r) => {
+          const light = beaconLight(r.id, r.x, r.z);
+          const ground = ctx.lighthouseReach(r.id)?.light;
+          return ground === undefined ? light : { ...light, reach: ground };
+        }),
         ...s.forts.filter((f) => s.nations[f.id]?.beaten).map(ctx.fortLight),
       ];
     },
