@@ -22,7 +22,7 @@ with these pictures in `.context/lighthouses-05/`:
   `dead.png` and `lit.png` of a plain lighthouse from the same distance, the three cannot be confused.
 - **`carry.png`: carrying up.** Lying off it the pill reads "Carry up 2 casks"; the rower takes them
   ashore and sets them down (`carryUp(id)`), the way the relight's row ashore plays today.
-- **`relight.png` and `gift.png`.** All carried, the pill reads "Relight The Dry Lamp · 1,400 gold". Relit,
+- **`relight.png` and `gift.png`.** All carried, the pill reads "Relight The Dry Lamp · 600 gold". Relit,
   its gift is named once on screen the way a one-time reward is shown today ("From its store: 12 blocks"
   for a plain one), never again on a later visit or after loading the save.
 - **The slot's screen half.** A lighthouse's `<name>.show.ts` can draw its own tower and its own way of

@@ -19,10 +19,10 @@ written into the save it starts from (`relit`), not paid for, so the scene holds
   resting on the far one (`farLighthouse()`), which also pencils in above the mist at any distance. The two
   cannot be mistaken for each other at a glance. Drawn in new `src/life/lights/lighthouses/far.show.ts`.
 - **`off.png`: its name and its own price.** Lying off number 4 (within 6 columns) the pill reads
-  "Relight Wreckers' Rock · 2,600 gold": the gold of the one she lies off (`lighthousePrice(id)`), not the
-  next one's. Short of gold it reads "Relighting Wreckers' Rock takes 2,600 gold".
+  "Relight Wreckers' Rock · 1,200 gold": the gold of the one she lies off (`lighthousePrice(id)`), not the
+  next one's. Short of gold it reads "Relighting Wreckers' Rock takes 1,200 gold".
 - **`map.png`: the chain on the map.** Each lighthouse seen or pointed out has a mark: lit warm, dead
-  dark; the next one ringed with its gold beside it (2,600), the far one in a thinner ring with its gold
+  dark; the next one ringed with its gold beside it (1,200), the far one in a thinner ring with its gold
   (a fort shows crossed swords and no gold), the Great one a larger mark in the far corner once seen.
 - **`great.png`: the Great one.** Sailed to within far sight of it (the scene may move the boat), it
   stands twice the height of a lesser one, dark, and is told from them at a glance.

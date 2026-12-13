@@ -40,8 +40,8 @@ describe('the chain on seed 7', () => {
     expect(stateOf(e, 'beacon')).toBe('lit');
     expect(e.lighthouses().filter((l) => l.state === 'lit').map((l) => l.n)).toEqual([1]);
     expect(e.nextLighthouse()).toEqual({ id: 'beacon-2', x: at('beacon-2').x, z: at('beacon-2').z });
-    expect(e.beaconPrice).toBe(1400);
-    expect(e.lighthousePrice('beacon-2')).toEqual({ gold: 1400 });
+    expect(e.beaconPrice).toBe(600);
+    expect(e.lighthousePrice('beacon-2')).toEqual({ gold: 600 });
     expect(e.lights().some((l) => l.id === 'beacon:beacon')).toBe(true);
     expect(e.finds().relit).toEqual(['beacon']);
   });
@@ -84,18 +84,18 @@ describe('the chain on seed 7', () => {
   test('each one is bought at its own price, out of order too; a fort never; the Great one last', () => {
     const e = opened({ ...fixture('save-beacon-lit'), gold: 100_000 });
     for (const l of plan.lighthouses) e.found(l.id);
-    // Number 4 before 2 and 3: its own 2,600 (2 and 3 want oil and blocks carried out first: price.test.ts).
+    // Number 4 before 2 and 3: its own 1,200 (2 and 3 want oil and blocks carried out first: price.test.ts).
     expect(e.relight('beacon-4')).not.toBeNull();
-    expect(e.gold).toBe(100_000 - 2600);
+    expect(e.gold).toBe(100_000 - 1200);
     expect(e.nextLighthouse()?.id).toBe('beacon-2');
     // The fort is not bought; nor the Great one while any of the ten is dark.
     expect(e.relight('fort:red-sails')).toBeNull();
     expect(e.relight(GREAT.id)).toBeNull();
-    expect(e.gold).toBe(97_400);
+    expect(e.gold).toBe(98_800);
     expect(e.lighthouses().map((l) => l.gold)).toEqual([...CHAIN.gold, CHAIN.great]);
   });
 
-  test('all ten lit: the Great one next at 20,000; lit, its light and water cover the map; then none', () => {
+  test('all ten lit: the Great one next at 8,000; lit, its light and water cover the map; then none', () => {
     const relit = ten.filter((l) => l.kind !== 'fort').map((l) => ({ id: l.id, x: l.x, z: l.z }));
     const beaten = fixture('save-red-sails-beaten');
     const e = opened({ ...beaten, relit, seen: plan.lighthouses.map((l) => l.id), gold: 25_000 });
@@ -104,7 +104,7 @@ describe('the chain on seed 7', () => {
     expect(e.farLighthouse()).toBeNull();
     const light = e.relight(GREAT.id)!;
     expect(light.reach).toBe(greatLighthouseReach(EMPIRE_SIZE));
-    expect(e.gold).toBe(5000);
+    expect(e.gold).toBe(17_000);
     expect(e.nextLighthouse()).toBeNull();
     expect(e.beaconPrice).toBe(0);
     const water = e.litWater().find((w) => w.id === `beacon:${GREAT.id}`)!;
@@ -139,8 +139,8 @@ describe('with no chain handed over', () => {
     ]);
     expect(e.lighthouses().map((l) => [l.id, l.n, l.gold])).toEqual([
       ['b1', 1, 400],
-      ['b2', 2, 1400],
-      ['beacon-3', 3, 2000],
+      ['b2', 2, 600],
+      ['beacon-3', 3, 900],
     ]);
     expect(e.nextLighthouse()?.id).toBe('b1');
     e.setLighthouses([]);

@@ -5,12 +5,14 @@
  * is the Red Sails' fort, lit by beating them, never bought (0). The Great one: the last and dearest.
  * `six`: number 6 on a map where it is a plain headland (no Red Sails fort): between 5 and 7.
  * Number 1 is the Sea's first beacon (sea/tuning.ts, BEACON reads it): 400, five minutes of the flagged town's
- * gold (1.28 g/s) on Home 03's gold (Platform 05; it was 900). Numbers 2 to 10 and the Great one are the director's.
+ * gold (1.28 g/s) on Home 03's gold (Platform 05; it was 900). Numbers 2 to 10 and the Great one follow it in
+ * the old proportions (about 0.43 of what they were): 2 and 3 are eight to twelve minutes of a chapter 4 town's
+ * gold besides what is carried; 7 to 10 and the Great one are set again once a route's gold is settled.
  */
 export const CHAIN = {
-  gold: [400, 1400, 2000, 2600, 3400, 0, 5600, 7000, 9000, 12000],
-  six: 4500,
-  great: 20000,
+  gold: [400, 600, 900, 1200, 1500, 0, 2500, 3000, 4000, 5000],
+  six: 2000,
+  great: 8000,
   /** How far (columns) the far lighthouse may lie from the fire or a lit one: the placing rule's reach for 4 to 10. */
   far: 105,
   /** How many of the ten are lit before the far lighthouse is shown. */

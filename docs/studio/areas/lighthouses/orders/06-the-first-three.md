@@ -15,20 +15,20 @@ Three folders under `src/life/lights/lighthouses/`, each of `<name>.rules.ts`, `
 `<name>.lines.ts` (nine languages), `<name>.scene.ts`, `<name>.test.ts`, and no other file changed but the
 README's one line naming `firstlight` as the folder to copy. Each seen in the built game at 1440 × 900 with
 two pictures in `.context/lighthouses-06/`:
-- **`firstlight`**: number 1, 900 gold, nothing carried, no guard. Gift: the keeper's store, 24 blocks.
+- **`firstlight`**: number 1, 400 gold, nothing carried, no guard. Gift: the keeper's store, 24 blocks.
   It draws a keeper's hut and a stack of blocks beside the tower: shuttered and dark when dead; lit, the
   window warm, the keeper at the door, the stack gone home.
   Scene `ready=firstlight`: seed 7, `from: 'voyage'`, 1,000 gold, lying off number 1. (In all three
   scenes what is already lit or carried up is written into the save the scene starts from, not paid for.)
-  `firstlight-dead.png`: the dark tower and shut hut, the pill "Relight Firstlight · 900 gold".
+  `firstlight-dead.png`: the dark tower and shut hut, the pill "Relight Firstlight · 400 gold".
   `firstlight-lit.png`: all four gifts in one picture: the sea round it bright, its ground in colour with
   the build bar open on it, "The keeper's store: 24 blocks" shown, the beam resting on number 2.
-- **`dry-lamp`**: number 2, 1,400 gold and 4 casks of oil carried. Gift: a Lighthouse piece, in her tray.
+- **`dry-lamp`**: number 2, 600 gold and 4 casks of oil carried. Gift: a Lighthouse piece, in her tray.
   It draws a bare tower on its rock with a tall glass lamp that fills amber in four bands, one a cask.
   Scene `ready=dry-lamp`: number 1 lit, 1,700 gold, 2 casks carried up and 2 aboard, lying off number 2.
   `dry-lamp-half.png`: the lamp half full, the pill "Carry up 2 casks".
   `dry-lamp-lit.png`: lit, the lamp full, the Lighthouse piece in the tray.
-- **`fallen-tower`**: number 3, 2,000 gold and 40 blocks carried. Gift: a Flag. It draws a stump among fallen stones under a scaffold; a course rises for each 10 blocks
+- **`fallen-tower`**: number 3, 900 gold and 40 blocks carried. Gift: a Flag. It draws a stump among fallen stones under a scaffold; a course rises for each 10 blocks
   carried up, the lamp set on the fourth.
   Scene `ready=fallen-tower`: numbers 1 and 2 lit, 2,200 gold, 30 blocks carried up and 10 aboard, lying
   off number 3. `fallen-tower-three.png`: three courses standing, the pill "Carry up 10 blocks".

@@ -560,7 +560,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     sparHand: true,
     hands: { tree: false },
     boat: { repaired: false, cost: 20 },
-    beaconPrice: 900,
+    beaconPrice: 400,
     atHelm: false,
     trader: false,
     raid: false,
