@@ -1,0 +1,78 @@
+# 01 survey                                                                    (lead-survey)
+Model: Fable   Branch: studio/neighbours/01-survey   From: lights/main at the trunk's head when started
+Worktree: /Users/yaoderek/conductor/workspaces/littlecity/prague/.context/wt-studio-neighbours   Port: 5311
+
+You are the Neighbours lead for this one run. You write; you do not build. Your output is the brief's top
+section rewritten and the core's work orders, good enough that builders can start the minute you stop.
+
+## What the studio gets
+A Neighbours core that is decided: one survivor town worth knowing, from first sight to joining the
+empire, what is there today seen with your own eyes, the slots, and the orders that build it.
+
+## Do
+1. **Meet everyone as built** in the built game, about 30 minutes of browser time in short scripted runs:
+   `ready=trader`, `redsails`, `noticed`, `bridge`, and a sail from home to the nearest survivor town
+   (`/?empire=scenes` lists the scenes; find one that starts afloat near a town). Keep pictures in
+   `.context/survey/`. For each: how the player first knows someone is there, what there is to do on
+   arriving, what is seen happening and what is only a number in a card, and how it ends.
+2. **Rewrite `docs/studio/areas/neighbours.md` above the Log** (60 lines at most). Keep Direction exactly
+   as it is. Replace "The core (a proposal…)" with **The core**: decided, in the player's terms. It must
+   settle:
+   - **the first friendly town** (Derek: "your first few are friendly: you can trade with them, and they
+     can be willing to join your empire for X amount of money"): what is seen from the sea, what happens
+     at its pier, what it wants and what it gives, and the moment it joins: the price, what is seen, what
+     the player may then do there (its light is hers, she may build);
+   - **what trade is**: Home's goods (order `docs/studio/areas/home/orders/03-what-goods-are-for.md`:
+     apples, fish, bread, planks, with `stock(good)`) are what a town wants and a trader buys. Say what
+     crosses the water, in which hull, and what is seen at each end. Keep the visiting trader's shape, the
+     one thing Derek praised: someone arrives, is seen arriving, offers a small choice in the world itself,
+     and leaves by themselves; no timer on the card, and the card does not sway with the mast;
+   - **standing**: how it rises and falls, shown by what the town does (its banner, who comes to the
+     pier), never only by a number;
+   - **a hostile neighbour, before any fight**: how the player learns a nation has noticed her (a line,
+     a sail on the horizon, a mark on the map), and what tribute or peace is, for lighthouse 10's choice;
+   - **the lighthouses that are won by peace**: `docs/studio/areas/lighthouses.md` names what numbers 5
+     (The Mole Light: a town holds it; carry it what it wants; the town joins) and 10 (The Gate: tribute
+     or war) wait for from Neighbours. Say which order of yours delivers each.
+   Then **Slots**: for "a town's want", "a trader's cargo", "a kind of town", "a visitor from a neighbour"
+   (Home's brief defines a visitor slot in `src/life/lights/home/visits/<name>/`: use it, do not make a
+   second) and "a nation", say what one entry is made of (its rules, its drawing, its lines, its test,
+   its prepared scene) in one folder of new files found by file name (see how
+   `src/life/lights/sea/met/driftwood/` does it). The nation slot must make the Iron Fleet and the Grey
+   Court two more entries and not two new systems: a home (its fort's plan), what it sends, when it
+   notices the player, how it falls or is paid. You write what the builder must make true, not the code.
+   Then **Known faults**, re-checked by your own eyes; strike what no longer happens.
+3. **Write the core's orders** as files `docs/studio/areas/neighbours/orders/02-….md` onward, in the shape
+   in `docs/studio/STUDIO.md` section 7 ("Work orders": read that part only). Four to seven orders, each
+   one deliverable of at most about 150 turns, rules before life before screen; say which may run side by
+   side and which need a browser. Each names its prepared scene and what the picture must show. The last
+   orders build **two real things through each slot**.
+4. **Log**: ten lines at most under the brief's Log.
+
+## Know before you write orders
+- Rules live in `src/empire/lights/neighbours/` behind `src/empire/lights-api.ts`; content is found by
+  file name, so an order that adds an entry edits no shared file. Read `src/empire/lights/README.md`.
+- Ships tie up by Sea's berths rule (`src/empire/lights/sea/berths.ts`, being put to use by Sea's order
+  06b): a trader's cog asks it for a berth and never shares one. Do not write a second rule.
+- Gold: Home's order 03 brings a town at the Flag to about one gold a second and writes a table of
+  income against prices. A town's joining price and a trader's prices are set against that table.
+- Fighting owns every fight. You own who the neighbours are, where they live, what they want and when
+  they turn; a nation's fort as a place with a character, seen before it is fought.
+- There is no robot player. Derek plays. An order is done when its builder has seen it in the built game
+  and saved the picture.
+
+## Yours to touch
+`docs/studio/areas/neighbours.md`, `docs/studio/areas/neighbours/orders/**`. Scripts and pictures under
+`.context/survey/` (untracked). No source file.
+
+## Read
+`docs/studio/HOW-TO-WORK.md`. `docs/studio/areas/neighbours.md`. `docs/studio/STUDIO.md` section 7 from
+"What a slot must be" to the end of "Work orders", and section 9. `docs/studio/areas/lighthouses.md` (the
+ten). `docs/studio/areas/home.md` above the Log (goods, visits). The Home survey's scripted player and its
+traps: `/Users/yaoderek/conductor/workspaces/littlecity/prague/.context/wt-studio-home/.context/survey/play.mjs`
+and the Result of `docs/studio/areas/home/orders/01-survey.md`.
+
+## Not in this order
+Building or fixing anything. Any fight. The Great Lighthouse. Content cards beyond the two proofs per slot.
+
+## Result   (fill this in, then stop)

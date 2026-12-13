@@ -29,9 +29,9 @@ finished phases move to `LOG.md`.
 2. Home 02b returns: look at its pictures, merge, checks, start Home 04 (Fable, browser).
 3. Home 03 returns: merge, take its pictures, re-read every price against its gold table.
 4. Lighthouses 02 returns: merge (it rewrites Sea's `nextLighthouse`, `beaconPrice`, `relight`), start 03.
-5. Fighting's first sea order straight after Sea 04: `src/life/lights/sea/acts/gun.act.ts`, the `foe` mark,
-   `guns` on a ship. Waiting on it: the bandit sloop, the sea serpent. Fighting's survey once Home's cores
-   are building.
+5. Fighting's and Neighbours' surveys are written (`areas/<area>/orders/01-survey.md`, Fable, browser):
+   Fighting's takes the next free browser after Sea 04 and Home 04 start, Neighbours' after Home 03
+   merges. Fighting's order 02 will be the ship's gun (the bandit sloop and sea serpent wait on it).
 6. Small, for a fix card: the driftwood log is small from the helm; a helper in
    `src/life/lights/sea/start.ts` for a passing line on the sea pill; the bar's last price is clipped.
 
