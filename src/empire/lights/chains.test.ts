@@ -170,7 +170,7 @@ describe('ripe bonuses', () => {
     b.house(20, 20, { w: 2, d: 1 });
   };
 
-  test('a staffed grower ripens; a tap gathers it; the pay arrives at the last stop', () => {
+  test('a staffed grower ripens; a tap gathers it and pays at the tap, at the crop; carrying it in pays nothing more', () => {
     const e = knowingGold();
     const ripened: string[] = [];
     e.on('ripe', (p) => ripened.push(p.key));
@@ -179,33 +179,84 @@ describe('ripe bonuses', () => {
     expect(ripened.length).toBe(1);
     const r = e.ripe()[0]!;
     expect(r.kind).toBe('orchard');
+    const paid: { at: number; gold: number; why?: string }[] = [];
+    e.on('earned', (p) => p.why !== 'rate' && paid.push(p));
+    const before = e.gold;
     const g = e.gather(r.key, 'tap')!;
     expect(g.gold).toBeGreaterThan(0);
     expect(g.stops.length).toBeGreaterThanOrEqual(1);
+    // (Home 10b) Paid now, the whole of it, at the crop's cell, why 'gather'.
+    expect(e.gold).toBe(before + g.gold);
+    expect(paid).toEqual([{ at: g.stops[0], gold: g.gold, why: 'gather' }]);
     expect(e.ripe().length).toBe(0);
     expect(e.gather(r.key, 'tap')).toBeNull();
-    const before = e.gold;
-    for (let i = 0; i < g.stops.length - 1; i++) e.carried(g.id, i);
-    expect(e.gold).toBe(before);
+    for (let i = 0; i < g.stops.length; i++) e.carried(g.id, i);
     e.carried(g.id, g.stops.length - 1);
     expect(e.gold).toBe(before + g.gold);
-    e.carried(g.id, g.stops.length - 1); // never twice
-    expect(e.gold).toBe(before + g.gold);
-    // A job gathers half as much again.
-    play(e, RIPEN + 5, at);
+    // A job gathers half as much again, and is paid when it is carried in, as before.
+    const t = play(e, RIPEN + 5, at);
     const j = e.gather(e.ripe()[0]!.key, 'job')!;
     expect(j.gold).toBe(Math.round(g.gold * RIPE_BY_JOB));
+    const was = e.gold;
+    for (let i = 0; i < j.stops.length - 1; i++) e.carried(j.id, i);
+    expect(e.gold).toBe(was);
+    e.carried(j.id, j.stops.length - 1);
+    expect(e.gold).toBe(was + j.gold);
+    e.carried(j.id, j.stops.length - 1); // never twice
+    expect(e.gold).toBe(was + j.gold);
+    // Past both time-outs: the tap was paid once, at the tap; the job once, carried in.
+    play(e, 100, t);
+    expect(paid.filter((p) => p.why === 'gather').map((p) => p.gold)).toEqual([g.gold, j.gold]);
   });
 
-  test('a ripe bonus waits for ever, and a gathering the town never finishes is paid anyway', () => {
+  test('a ripe bonus waits for ever; a tap pays at once; a job the town never finishes is paid anyway', () => {
     const e = createEmpire(1, null, 0);
     played(orchard, e);
-    const at = play(e, RIPEN * 10);
+    let at = play(e, RIPEN * 10);
     expect(e.ripe().length).toBe(1);
-    const g = e.gather(e.ripe()[0]!.key, 'tap')!;
     const before = e.gold;
+    const g = e.gather(e.ripe()[0]!.key, 'tap')!;
+    expect(e.gold).toBe(before + g.gold);
+    at = play(e, RIPEN * 2, at);
+    const j = e.gather(e.ripe()[0]!.key, 'job')!;
+    const was = e.gold;
     play(e, 100, at);
-    expect(e.gold).toBeGreaterThanOrEqual(before + g.gold);
+    expect(e.gold).toBeGreaterThanOrEqual(was + j.gold);
+  });
+
+  test('a save from before Home 10b with a tapped load mid-carry pays it once on arrival, never twice', () => {
+    const e = knowingGold();
+    played(orchard, e);
+    const at = play(e, RIPEN + FIRST_BOAT + 5);
+    const snap = JSON.parse(JSON.stringify(e.snapshot()));
+    // The old rules kept a tapped load's gold in `carrying` until it was carried in.
+    snap.carrying = [{ id: 7, gold: 40, at: 1, last: 1, due: (snap.played ?? 0) + 90 }];
+    const back = createEmpire(1, snap, at.now);
+    const got: { gold: number; why?: string }[] = [];
+    back.on('earned', (p) => p.why === 'gather' && got.push(p));
+    const before = back.gold;
+    back.carried(7, 0);
+    expect(back.gold).toBe(before);
+    back.carried(7, 1);
+    expect(back.gold).toBe(before + 40);
+    back.carried(7, 1);
+    expect(back.gold).toBe(before + 40);
+    play(back, 120, at); // past its time-out: nothing more
+    expect(got).toEqual([expect.objectContaining({ gold: 40, why: 'gather' })]);
+  });
+
+  test('a save from before Home 10b with a tapped load mid-carry nobody brings in pays it once at the time-out', () => {
+    const e = knowingGold();
+    played(orchard, e);
+    const at = play(e, RIPEN + FIRST_BOAT + 5);
+    const snap = JSON.parse(JSON.stringify(e.snapshot()));
+    snap.carrying = [{ id: 7, gold: 40, at: 1, last: 1, due: (snap.played ?? 0) + 90 }];
+    const back = createEmpire(1, snap, at.now);
+    const got: { gold: number; why?: string }[] = [];
+    back.on('earned', (p) => p.why === 'gather' && got.push(p));
+    play(back, 200, at);
+    back.carried(7, 1);
+    expect(got).toEqual([expect.objectContaining({ gold: 40, why: 'gather' })]);
   });
 
   test('a barn beside the growers gathers by itself, at plump', () => {
@@ -220,8 +271,13 @@ describe('ripe bonuses', () => {
       t.house(30, 30, { w: 4, d: 2 });
     }, e);
     expect(BARN_REACH).toBeGreaterThan(0);
+    const whys: string[] = [];
+    e.on('earned', (p) => whys.push(p.why ?? ''));
     play(e, RIPEN * 3);
     expect(e.ripe().every((r) => r.size === 0)).toBe(true); // a barn gathers each bubble once it is plump
     expect(e.gold).toBeGreaterThan(0);
+    // (Home 10b) Quietly: its own why, 'auto', never a tap's 'gather'.
+    expect(whys).toContain('auto');
+    expect(whys).not.toContain('gather');
   });
 });

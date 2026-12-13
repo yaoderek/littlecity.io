@@ -364,10 +364,16 @@ export function installHome(ctx: Ctx): void {
     const to = ctx.links.find((l) => l.from === key);
     const stops: CellKey[] = to ? [p.at, to.toAt] : [p.at];
     const id = s.nextGathering++;
+    // (Home 10b) A tap pays at the tap, at the crop: its coin rises there and the count moves with it; the
+    // load carried in afterwards pays nothing more (it is not in `carrying`; `carried` finds nothing to pay).
+    // What the town gathers by itself (a barn, the taught gatherer) is paid now too, quietly: why 'auto',
+    // no coin. A job's gathering is paid when its load is carried in, as before. (A save from before 10b
+    // holds tapped loads in `carrying` with their gold: they are paid once, on arrival or time-out.)
     if (by === 'auto') {
       const barn = barnFor(p);
-      ctx.pay(gold, barn ? barn.at : p.at, 'gather');
-    } else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
+      ctx.pay(gold, barn ? barn.at : p.at, 'auto');
+    } else if (by === 'tap') ctx.pay(gold, p.at, 'gather');
+    else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
     if (by === 'tap') learn('gatherer', p.at);
     if (p.kind === 'wheat-field') s.big.harvestDay = Math.floor(s.played / TOWN_DAY);
     emit('changed', null);
