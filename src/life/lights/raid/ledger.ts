@@ -24,9 +24,13 @@ export function sayRaidEnd(said: readonly RaidSaid[], pieceName: (kind: string) 
   for (const s of said) {
     const v = s.vars ?? {};
     if (s.key === 'raid.beatenOff') {
-      const sunk = num(v.sunk), sea = num(v.sea);
-      const bits = [...(sunk > 0 ? [lines.line('raid.shipsSunk', { n: sunk })] : []), ...(sea > 0 ? [lines.line('raid.inSea', { n: sea })] : [])];
-      if (bits.length > 0) out.push(lines.line('raid.beatenOff', { what: bits.length === 2 ? lines.line('raid.and', { a: bits[0]!, b: bits[1]! }) : bits[0]! }));
+      const sunk = num(v.sunk), sea = num(v.sea), back = num(v.back);
+      const bits = [
+        ...(sunk > 0 ? [lines.line('raid.shipsSunk', { n: sunk })] : []),
+        ...(sea > 0 ? [lines.line('raid.inSea', { n: sea })] : []),
+        ...(back > 0 ? [lines.line('raid.drivenBack', { n: back })] : []),
+      ];
+      if (bits.length > 0) out.push(lines.line('raid.beatenOff', { what: bits.reduce((x, y) => lines.line('raid.and', { a: x, b: y })) }));
     } else if (s.key === 'raid.neverReached') out.push(lines.line('raid.neverReached', { piece: pieceName(String(v.piece ?? '')) }));
     else if (s.key === 'raid.lost') {
       const burnt = num(v.burnt), gold = num(v.gold);
