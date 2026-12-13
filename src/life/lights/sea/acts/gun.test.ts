@@ -11,7 +11,8 @@ import { addLines } from '@/i18n';
 import type { ActWorld } from './act';
 import gunAct, { FOE_LONG } from './gun.act';
 import lines from './gun.lines';
-import gun, { flightOf, GUN, landing, own, type GunHer } from './gun.rules';
+import { SLOOP, SLOOP_BEAM, SLOOP_LONG } from '@/life/lights/fighting/foes/sloop/sloop.rules';
+import gun, { flightOf, GUN, GUNS, landing, own, type GunHer } from './gun.rules';
 
 addLines(lines.byLang);
 
@@ -48,9 +49,10 @@ function sea(o: { fitted?: boolean; craft?: Craft; seed?: number; saved?: Record
   const her = { ...HER, heading: 0, craft: o.craft ?? FIRST };
   let play = 0;
   e.tick(0, 0);
-  /** Seconds of play, ten ticks a second, her told where she is before each. */
-  const run = (seconds: number): void => {
+  /** Seconds of play, ten ticks a second, her told where she is before each (and `each` called first). */
+  const run = (seconds: number, each?: () => void): void => {
     for (let i = 0; i < Math.round(seconds * 10); i++) {
+      each?.();
       g.her(her);
       play = Math.round((play + 0.1) * 10) / 10;
       e.tick(play * 1000, play);
@@ -346,6 +348,9 @@ describe("the ship's gun", () => {
   });
 
   describe('her hand (order 10a): a point, not a foe', () => {
+    /** Her hand's reload of the long gun. */
+    const HAND = GUNS.find((g) => g.name === 'long-gun')!.handReload!;
+
     it('holds the point inside her longest reach from her middle, all round her: dead ahead and astern too', () => {
       const s = sea();
       for (const deg of [0, 90, 180, 250]) {
@@ -368,17 +373,17 @@ describe("the ship's gun", () => {
 
     it('fires at the point: in the air longer the farther it goes; what the circle touches is hit, no dice; then loading', () => {
       const s = sea();
-      s.put({ ...off(0, 6), r: 0.9 });
-      s.target.heading = null;
+      Object.assign(s.target, { ...off(0, 6), r: 0.9, heading: null });
       // Touching: the circle's edge (1.0) reaches its hull (0.9) 1.8 columns off its middle.
       expect(s.g.fireAt(off(0, 6 - 1.85))).toBe(true);
       expect(s.g.balls[0]!.lands - s.g.balls[0]!.fired).toBeCloseTo(flightOf(4.15), 9);
-      expect(s.g.aim(off(0, 6))!.loaded).toBeCloseTo(GUN.reload, 6);
+      expect(s.g.aim(off(0, 6))!.loaded).toBeCloseTo(HAND, 6);
+      expect(HAND).toBe(7);
       expect(s.g.fireAt(off(0, 6))).toBe(false);
       s.run(flightOf(4.15) + 0.1);
       expect(s.struck).toEqual(['target-1']);
       expect(s.g.falls.at(-1)).toMatchObject({ foe: 'target-1', hit: true });
-      s.run(GUN.reload);
+      s.run(HAND);
       expect(s.g.aim(off(0, 6))!.loaded).toBe(0);
       // Just clear of it: a splash.
       expect(s.g.fireAt(off(0, 6 - 1.95))).toBe(true);
@@ -395,7 +400,7 @@ describe("the ship's gun", () => {
       expect(s.g.fireAt({ x: s.target.x, z: s.target.z - 2.9 })).toBe(true);
       s.run(2);
       expect(s.struck).toHaveLength(1);
-      s.run(GUN.reload);
+      s.run(HAND);
       expect(s.g.fireAt({ x: s.target.x + 2.0 + 0.6, z: s.target.z })).toBe(true);
       s.run(2);
       expect(s.struck).toHaveLength(1);
@@ -411,8 +416,7 @@ describe("the ship's gun", () => {
       expect(s.struck).toHaveLength(6);
     });
 
-    it('of the loaded weapons that reach the point, the longest reach fires; each says its circle', async () => {
-      const { GUNS } = await import('./gun.rules');
+    it('of the loaded weapons that reach the point, the longest reach fires; each says its circle', () => {
       const circle = (n: string): number => GUNS.find((g) => g.name === n)!.circle;
       expect([circle('long-gun'), circle('bow-chaser'), circle('swivel')]).toEqual([1.0, 0.8, 1.4]);
       const s = sea({ saved: { content: { gun: { fitted: true, shots: 0, fits: { first: ['swivel'] } } } } });
@@ -424,6 +428,21 @@ describe("the ship's gun", () => {
       expect(s.g.aim(off(90, 4))).toMatchObject({ gun: 'long-gun' });
       // Out of the swivel's reach, only the long gun.
       expect(s.g.aim(off(90, 8))).toMatchObject({ gun: 'long-gun', r: 1.0 });
+    });
+
+    it('a sloop crossing at full speed 8 columns off is hit by a shot led right, and missed by one aimed where it is', () => {
+      for (const lead of [true, false]) {
+        const s = sea();
+        // Abeam of her, 8 columns to port, sailing across her bow's line (its bow to −z) at the sloop's full speed.
+        Object.assign(s.target, { ...off(90, 8), heading: 0, r: SLOOP.r, long: SLOOP_LONG, beam: SLOOP_BEAM });
+        const move = (): void => void (s.target.z -= SLOOP.speed * 0.1);
+        s.run(1, move);
+        let p = { x: s.target.x, z: s.target.z };
+        if (lead) for (let k = 0; k < 4; k++) p = { x: s.target.x, z: s.target.z - SLOOP.speed * flightOf(Math.hypot(p.x - HER.x, p.z - HER.z)) };
+        expect(s.g.fireAt(p)).toBe(true);
+        s.run(3, move);
+        expect(s.struck, lead ? 'led' : 'where it is').toHaveLength(lead ? 1 : 0);
+      }
     });
 
     it('no gun aboard: nothing fires', () => {

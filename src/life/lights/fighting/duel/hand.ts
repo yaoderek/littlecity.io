@@ -3,8 +3,10 @@
 // wind; she is told to the gun's act each tenth of a second as the helm tells it.
 //
 // Every hand sails the same way: her side to the sloop at two thirds sail, never turning harder than a gentle
-// helm, edging off when it is near and in when it is far; she fires when her own ring lies inside its hull; grapnels on her,
-// she fires if she can and else runs. They differ only in the dodge: when the foe's ring is closing and its shot
+// helm, edging off when it is near and in when it is far; grapnels on her, she runs. Her gun is aimed by her hand
+// (order 10a, the gun's `fireAt`): whenever it is loaded and the sloop is in reach she fires, either where the sloop
+// is now (`aim: 'now'`) or where it will be when the ball comes down (`'lead'`: its way over the last tick, carried
+// for the ball's flight). They differ only in the dodge: when the foe's ring is closing and its shot
 // is a second off, `dodge` says (seeded) whether she puts the helm hard over for 1.6 s.
 //
 // Test-only: nothing in the game imports it.
@@ -13,7 +15,7 @@ import { rand } from '@/core/rand';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, stepBoat, turnFrom, type Boat } from '@/empire/voyage/sailing';
-import gun from '@/life/lights/sea/acts/gun.rules';
+import gun, { flightOf } from '@/life/lights/sea/acts/gun.rules';
 import sloop, { SLOOP, SLOOP_BEAM, SLOOP_LONG } from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import duel, { boxOfFoe, boxOfShip, hullGap } from './duel.rules';
 
@@ -44,8 +46,11 @@ const SEA = 400;
 export const SPOILED = 1.0;
 const C = { x: 200.5, z: 200.5 };
 
+/** Where her hand points: where the sloop is now, or where it will be when the ball lands. */
+export type HandAim = 'now' | 'lead';
+
 /** One fight: `dodge(shot)` says whether she turns hard at the foe's shot number `shot`. At most `limit` seconds. */
-export function fight(seed: number, dodge: (shot: number) => boolean, limit = 300): Fight {
+export function fight(seed: number, dodge: (shot: number) => boolean, limit = 300, aim: HandAim = 'lead'): Fight {
   const content = [duel, gun, sloop];
   const base = createEmpire(seed, null, 0, content).snapshot() as Record<string, unknown>;
   const e = createEmpire(seed, { ...base, chapter: 3, boatRepaired: true, gold: 400, content: { gun: { fitted: true } } }, 0, content);
@@ -65,6 +70,7 @@ export function fight(seed: number, dodge: (shot: number) => boolean, limit = 30
   let boarded = false, fired = 0, struck = 0;
   const square: number[] = [];
   let hardUntil = -1, hardSide = 1, decided = -1, lastFire = -1;
+  let was = { x: NaN, z: NaN };
   const out = (): Fight => {
     const w = sl.ships.w!;
     return { won: w.struck, lost: d.hull().crippled, seconds: Math.round(t * 10) / 10, given: w.taken, taken: d.hull().hits, shots, spoiled, grapnels, grappledGap, square, leastGap, boarded, fired, struck };
@@ -104,9 +110,18 @@ export function fight(seed: number, dodge: (shot: number) => boolean, limit = 30
     boat.throttle = throttle;
     stepBoat(boat, steer, calm, solid, 0.1);
     g.her({ x: boat.x, z: boat.z, heading: boat.heading, craft: { kind: 'first', ship: null } });
-    // Her gun: fired once its ring is inside the sloop's hull (or at once with grapnels on her).
-    if (g.state(id) === 'fire' && (g.ring(id) <= SLOOP.r || d.grapnels) && t - lastFire > 0.5) {
-      if (g.fire(id)) [lastFire, fired] = [t, fired + 1];
+    // Her gun, by her hand: loaded and the sloop in reach, she fires where it is or where it will be.
+    const vx = Number.isFinite(was.x) ? (w.x - was.x) / 0.1 : 0, vz = Number.isFinite(was.z) ? (w.z - was.z) / 0.1 : 0;
+    was = { x: w.x, z: w.z };
+    let px = w.x, pz = w.z;
+    if (aim === 'lead')
+      for (let k = 0; k < 4; k++) {
+        const f = flightOf(Math.hypot(px - boat.x, pz - boat.z));
+        [px, pz] = [w.x + vx * f, w.z + vz * f];
+      }
+    const a = g.aim({ x: px, z: pz });
+    if (a && a.gun && a.loaded === 0 && Math.hypot(px - boat.x, pz - boat.z) <= g.reach() && t - lastFire > 0.5) {
+      if (g.fireAt({ x: px, z: pz })) [lastFire, fired] = [t, fired + 1];
     }
     const r = d.ring(id)?.r ?? 0;
     e.tick(t * 1000, t);
@@ -132,8 +147,8 @@ export function fight(seed: number, dodge: (shot: number) => boolean, limit = 30
 }
 
 /** Twenty seeded fights of one hand, summed. */
-export function hand(dodge: (seed: number, shot: number) => boolean, seeds = 20): { fights: Fight[]; wins: number; seconds: number[]; given: number; taken: number; shots: number; spoiled: number } {
-  const fights = Array.from({ length: seeds }, (_, i) => fight(i + 1, (shot) => dodge(i + 1, shot)));
+export function hand(dodge: (seed: number, shot: number) => boolean, seeds = 20, aim: HandAim = 'lead'): { fights: Fight[]; wins: number; seconds: number[]; given: number; taken: number; shots: number; spoiled: number } {
+  const fights = Array.from({ length: seeds }, (_, i) => fight(i + 1, (shot) => dodge(i + 1, shot), 300, aim));
   const sum = (k: 'given' | 'taken' | 'shots' | 'spoiled'): number => fights.reduce((n, f) => n + f[k], 0);
   return { fights, wins: fights.filter((f) => f.won).length, seconds: fights.map((f) => f.seconds), given: sum('given'), taken: sum('taken'), shots: sum('shots'), spoiled: sum('spoiled') };
 }

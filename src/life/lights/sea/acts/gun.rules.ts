@@ -23,7 +23,7 @@
 // bearing), and says the circle there (the weapon's `circle`), the weapon that would fire (of the loaded ones that
 // reach the point, the longest reach; none loaded, the longest that reaches) and the seconds till it is loaded.
 // `fireAt(p)` fires it: one ball for each gun of that weapon aboard (a galleon's six spread inside the one circle),
-// each in the air `flightOf(distance)`; when a ball lands every foe whose hull touches the circle is hit (its
+// each in the air `flightOf(distance)`, and loads again in the weapon's `handReload`; when a ball lands every foe whose hull touches the circle is hit (its
 // rectangle where its claim says `long` and `beam`, else its `r`): no dice. It shares the reloads with `fire(id)`;
 // `fire`, `ring`, `state` and `aimed` are as before, for the guns nobody aims (the fleet's, a town's Cannon).
 //
@@ -58,8 +58,8 @@ export const GUN = {
   /** Seconds a ball is in the air. */
   flight: 0.9,
   /** Under her hand (order 10a): a ball's seconds in the air are `aimFlight + aimFlightPer` × columns to the point. */
-  aimFlight: 0.4,
-  aimFlightPer: 0.08,
+  aimFlight: 0.5,
+  aimFlightPer: 0.12,
   /** Seconds to load the long gun again. */
   reload: LONG.reload,
   /** The first boat's long gun, fitted at the pier: gold (the Cannon's price, 3.2 minutes of the town's gold at the Flag). */
@@ -466,7 +466,7 @@ export default defineRules<GunBag, Gun>({
             balls.push({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r } });
           }
           bag.shots++;
-          loaded.set(gunKey(g, h, a), t + g.reload);
+          loaded.set(gunKey(g, h, a), t + (g.handReload ?? g.reload));
           return true;
         },
         guns: (craft) => {
