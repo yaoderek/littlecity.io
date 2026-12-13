@@ -10,7 +10,7 @@ import { place } from '../../motion/pose';
 import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { isLand } from '../paths';
 import { clearLandOf } from './clear';
-import { footprintOf, goodGround, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside, plotHiddenOf, setPencilSource, type Pencil } from './pencil';
+import { footprintOf, goodGround, ladderRoll, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside, plotHiddenOf, setPencilSource, type Pencil } from './pencil';
 
 /** The rules' seam asked for (docs/lights/requests/shore.md): the outline, so a building made inside it in time pays more. */
 type PencilEmpire = TownEmpire & Partial<Pick<Empire, 'suggestions'>> & { pencil?(p: (Pencil & { until: number }) | null): void };
@@ -101,6 +101,8 @@ export function plotFor(
       grass: (x, z) => inColumnBounds(x, z) && material[columnIndex(x, z)] === MAT.grass,
       taken: ground.taken,
       tree: (x, z, level) => shape.kinds.get(key(x, level, z)) === 'tree',
+      // (Home 06a6) The ladder that proves it (orchardWouldBe).
+      ladder: (x, z, level) => ladderRoll(shape.world.seed, key(x, level, z)),
     });
   const inSight = (r: Rect): boolean => {
     if (!hidden) return true;

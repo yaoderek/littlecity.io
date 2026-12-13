@@ -10,6 +10,7 @@
 import { keyX, keyY, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, unedge } from '@/core/grid';
 import { EMPIRE_ENTRIES, ENTRIES, guideScenario } from '@/guide/entries';
 import type { LifeStage } from '@/life/api';
+import { hash } from '@/core/rand';
 import { buildScenario } from '@/scenario';
 
 /** Seconds of play an outline stays (and the prize bonus holds). */
@@ -136,18 +137,38 @@ export function goodGround(x: number, z: number, o: { taken(x: number, z: number
  * by the rules (src/rules/urban/orchards.fact.ts)? All six on one level of grass with nothing on them, and no
  * tree right beside any of them (a tree with a neighbour one square off is no tree of a lattice, and five are
  * not an orchard). On seed 12 the plot lay across a step and the sixth tree planted found nothing.
+ *
+ * (Home 06a6) Two more things the rules hold, found by sweeping 300 worlds (landing.sweep.test.ts), where a
+ * quarter of the plots were planted whole and never told:
+ *   the seam     the orchards fact (src/rules/urban/orchards.fact.ts) steps from tree to tree by adding to the
+ *                cell's key, which holds a column's place in bands of 64: trees either side of column 64
+ *                (or 128) are no lattice to it. The six squares stay in one band each way.
+ *   the ladder   the Orchard is proven by a ladder (src/guide/entries.ts, `U18.orchard`), and U18 leans one on
+ *                a tree only by its roll (`hash(world seed, 'U18.orchard', 'tree', cell) % 4 === 0`): six trees
+ *                with no ladder among them (one plot in six) are an orchard nobody is told of. `ladder`: that
+ *                roll for a tree at that column and level (absent: not asked).
  */
 export function orchardWouldBe(
   p: { x0: number; z0: number; x1: number; z1: number },
-  o: { height(x: number, z: number): number; grass(x: number, z: number): boolean; taken(x: number, z: number): boolean; tree(x: number, z: number, level: number): boolean },
+  o: { height(x: number, z: number): number; grass(x: number, z: number): boolean; taken(x: number, z: number): boolean; tree(x: number, z: number, level: number): boolean; ladder?(x: number, z: number, level: number): boolean },
 ): boolean {
   const trees = plotTrees(p);
   const level = o.height(trees[0]!.x, trees[0]!.z);
+  const band = (v: number): number => Math.floor(v / SEAM);
   for (const q of trees) {
     if (q.x > p.x1 || q.z > p.z1 || o.height(q.x, q.z) !== level || !o.grass(q.x, q.z) || o.taken(q.x, q.z)) return false;
+    if (band(q.x) !== band(trees[0]!.x) || band(q.z) !== band(trees[0]!.z)) return false;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (o.tree(q.x + dx, q.z + dz, level)) return false;
   }
-  return true;
+  return !o.ladder || trees.some((q) => o.ladder!(q.x, q.z, level));
+}
+
+/** (Home 06a6) Columns in one band of a cell's key (src/core/grid.ts `key`: x & 63, then x >> 6 apart). */
+const SEAM = 64;
+
+/** (Home 06a6) Would U18 lean a ladder on a tree in this cell (src/rules/urban/U18.orchard.rule.ts, its roll)? */
+export function ladderRoll(seed: number, cell: number): boolean {
+  return hash(seed, 'U18.orchard', 'tree', cell) % 4 === 0;
 }
 
 // (Home 06a4) What of the ground is behind the bar, as the screen stands: the guide's word (it knows the

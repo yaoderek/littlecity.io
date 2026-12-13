@@ -12,7 +12,7 @@
 // agree on where the wreck is. `ground` is the terrain (heights by columnIndex, materials).
 
 import { CELL_H, columnIndex, inColumnBounds } from "@/core/grid";
-import { rand } from "@/core/rand";
+import { hash, rand } from "@/core/rand";
 import { MAT } from "@/core/world";
 import { MAT_RIVER } from "@/terrain/terrain2";
 import type { Load } from "../people/errand";
@@ -495,4 +495,53 @@ export function openingFocus(b: Beach): {
     z: (z0 + z1) / 2,
     across: Math.hypot(x1 - x0, z1 - z0),
   };
+}
+
+// ── (Home 06a6) a good landing ──────────────────────────────────────────────────────────────────────────
+//
+// A player's fresh game takes its world from the clock, and on a few worlds in a hundred the fire stands where
+// the first ten minutes cannot be played (src/life/lights/home/scenes/landing.sweep.test.ts): the guide's first
+// roof square on the strand, or no grass for the Orchard's plot within the fire's light (the town on a stone
+// hill). Such a world is never given to a new Empire: the shell takes the clock's next seed instead
+// (`landingSeed`). Asked for: the guide's first roof square on grass, and a plot of grass on one level, five
+// columns by three, within ROOM columns of the fire and clear of it and the wreck.
+
+/** Columns from the fire within which the Orchard's grass is asked for (inside the fire's first light, 10). */
+export const ROOM = 9;
+
+/** What is wrong with a landing for the first ten minutes (empty: good). `roof`: the guide's first roof square. */
+export function landingFaults(g: Ground, fire: P2, wreck: P2, roof: P2 | null): string[] {
+  const out: string[] = [];
+  const at = (x: number, z: number): number => (inColumnBounds(x, z) ? columnIndex(x, z) : -1);
+  const grass = (x: number, z: number): boolean => at(x, z) >= 0 && g.material[at(x, z)] === MAT.grass && (g.height[at(x, z)] ?? 0) > 0;
+  if (!roof) out.push("no square for the first roof");
+  else if (!grass(roof.x, roof.z)) out.push("the first roof square is not grass");
+  const clear = (x: number, z: number): boolean => Math.hypot(x + 0.5 - wreck.x, z + 0.5 - wreck.z) >= 4.5 && Math.hypot(x - fire.x, z - fire.z) >= 3;
+  let room = false;
+  for (const [w, d] of [[5, 3], [3, 5]] as const)
+    for (let z0 = fire.z - ROOM; z0 <= fire.z + ROOM - d + 1 && !room; z0++)
+      for (let x0 = fire.x - ROOM; x0 <= fire.x + ROOM - w + 1 && !room; x0++) {
+        const h = grass(x0, z0) ? g.height[at(x0, z0)] : -1;
+        let ok = h !== -1;
+        for (let z = z0; z < z0 + d && ok; z++) for (let x = x0; x < x0 + w && ok; x++) ok = grass(x, z) && g.height[at(x, z)] === h && clear(x, z) && Math.hypot(x - fire.x, z - fire.z) <= ROOM;
+        room = ok;
+      }
+  if (!room) out.push(`no level grass of 5 by 3 within ${ROOM} columns of the fire`);
+  return out;
+}
+
+/** Tries before a refused landing is taken all the same (a world must always open). */
+const TRIES = 8;
+
+/**
+ * The seed of a new Empire begun at `now` (the shell's clock seed, `hash(now | 0, 'empire')`, as before), or the
+ * first of the clock's next seeds whose landing is good. `look`: a seed's landing faults (the shell hands it
+ * in: the landing is the world's to make, the roof square the guide's to choose).
+ */
+export function landingSeed(now: number, look: (seed: number) => string[]): number {
+  for (let k = 0; k < TRIES; k++) {
+    const seed = (k === 0 ? hash(now | 0, "empire") : hash(now | 0, "empire", k)) | 0;
+    if (look(seed).length === 0) return seed;
+  }
+  return hash(now | 0, "empire") | 0;
 }

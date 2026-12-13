@@ -17,6 +17,8 @@
 // dressing, with the light mask; ticked every frame with the clock and the seconds played (`state.play`).
 
 import { hash } from '@/core/rand';
+import { landingFaults, landingSeed, layBeach } from '@/life/lights/beach';
+import { roofSpot } from '@/ui/lights/guide/spot';
 import { partPhases } from '@/life/signals';
 import { SEASON } from '@/style/season';
 import { createEmpireJobs, type EmpireJobs, type JobsEmpire } from '@/empire/jobs';
@@ -26,7 +28,7 @@ import { onCannonTap } from '@/life/cannon/guns';
 import { lightsRaidsOf } from '@/life/lights/raid/raid.system';
 import { mendQuote } from '@/life/lights/raid/defence.system';
 import type { TownView } from '@/render/api';
-import { setMapSize } from '@/core/grid';
+import { columnIndex, inColumnBounds, keyX, keyZ, setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
@@ -37,7 +39,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
-import { EMPIRE_SIZE, generateEmpireWorld, LANDING, shapeOf, type WorldPlan } from '@/world/big/empire-world';
+import { EMPIRE_SIZE, generateEmpireWorld, generateLanding, LANDING, shapeOf, type WorldPlan } from '@/world/big/empire-world';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
 
@@ -110,6 +112,21 @@ export interface LightsBoot {
 }
 
 /** Null without `?empire`; else the empire to open (the map is left open at its size). */
+/**
+ * (Home 06a6) What is wrong with seed's landing for the first ten minutes (empty: good): the landing alone, as a
+ * new Empire's world shapes it, asked of the guide's first roof square (as the guide asks it, src/ui/lights/guide)
+ * and of the grass for the Orchard (src/life/lights/beach.ts `landingFaults`).
+ */
+export function goodLanding(seed: number): string[] {
+  const land = generateLanding(seed, { landing: LANDING });
+  const g = { seed, height: land.terrain.height, material: land.terrain.material };
+  const fire = land.landing.fire, wreck = layBeach(g, land.landing, seed).wreck;
+  const taken = new Set<number>();
+  for (const k of land.blocks.keys()) taken.add(columnIndex(keyX(k), keyZ(k)));
+  const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (g.height[columnIndex(x, z)] ?? 0) : 0);
+  return landingFaults(g, fire, wreck, roofSpot({ fire, wreck, level, free: (x, z) => !taken.has(columnIndex(x, z)) }));
+}
+
 export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf()): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
@@ -146,25 +163,27 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   }
   const shelf = await open();
   // (Home 06a6, dev) `?empire=1&seed=N`: a new Empire, when one is begun here, is made on seed N; one already kept ignores it.
-  const newSeed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
+  // Without one, the clock's seed, or (Home 06a6) the clock's next whose landing plays (src/life/lights/beach.ts
+  // `landingSeed`); found only when a new one is begun (a kept Empire never pays for it, and is never moved).
+  const newSeed = (): number => (params.has('seed') ? Number(params.get('seed')) | 0 : landingSeed(now, goodLanding));
   if (!shelf) {
     say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
-    return fresh(newSeed, false, null);
+    return fresh(newSeed(), false, null);
   }
   const rec = await shelf.get(ID);
-  if (rec === null) return fresh(newSeed, true, shelf);
+  if (rec === null) return fresh(newSeed(), true, shelf);
   setMapSize(EMPIRE_SIZE);
   const read = readRecord(rec);
   if (!read.ok) {
     if (read.why === 'newer') {
       // Never written over: opened as a throwaway beside it.
       say.push(t('This empire was saved by a newer Little City, so it will not be saved here.'));
-      return fresh(newSeed, false, null);
+      return fresh(newSeed(), false, null);
     }
     // Put aside untouched, and a new empire begun.
     await shelf.put({ ...(rec as Record<string, unknown>), id: `${ID}.kept.${now}` });
     say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
-    return fresh(newSeed, true, shelf);
+    return fresh(newSeed(), true, shelf);
   }
   // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
   // Platform 06: 2 and 3 as they were saved, anything else as 1.)
