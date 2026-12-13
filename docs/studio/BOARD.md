@@ -5,16 +5,17 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, both with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
     04b (the storm is the game's own world: 12 s, a tap skips after 1 s) merged. All seen by me
     on the preview. 06 is split: 06a → 06b → 06c → (07 ∥ 08). 06a, 06a2 (the coin, the count, the first
     Block bought by a click; `ready=first-sale`, `ready=first-block`, seen on the preview) and 06a3 (the
-    first Block 14 gold) merged; 06a5 merged (a Discovery and the spar's barrel pay Blocks only until the first
-    sale). 06a2's timed play found **the first day is 278 s of nothing**. Running: **06a4 the first day**
-    (`wt-studio-day`, Fable, browser, 5317: dusk and dawn called by her play). Then 06b.
+    first Block 14 gold), 06a5 (no gold before the first sale) and 06a4 (dusk 45 s after the first Discovery,
+    dawn after the last spar: the first Block at 7 min, no silence over 45 s on seeds 7 and 12) merged. **A
+    chance world dead-ended at the Orchard**: **06a6 a good landing on every world** running (`wt-studio-landing`,
+    Opus, rules). **06b a chain, a wish, the Flag** running (`wt-studio-flag`, Fable, 5320). Then 05e, 06c.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
     (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
     preview in `ready=gun`), 03b (the dark water wine and plum, white whitecaps, glitter), 03e (the mist
@@ -25,9 +26,9 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. Written: 05b the second pass, 06.
-- Trunk `11be63e1` and on: nothing waiting to merge; the gate green at `11be63e1` (286 files, 1,864
-  tests, with 180 s a test). Derek's local preview (port 5198) has `11be63e1`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ has `bed759b8` (06a2's build, without 06a5; opened there: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+- Trunk `b6da01ab` and on: nothing waiting to merge; the gate green at `11be63e1` (286 files, 1,864
+  tests, with 180 s a test), running at `b6da01ab`. Derek's local preview (port 5198) has `b6da01ab`; the dev site
+  https://yaoderek.github.io/littlecity-dev/ has `a6d12bd5` (without 06a4; opened at `bed759b8`: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
@@ -35,11 +36,10 @@ finished phases move to `LOG.md`.
 ## Next (in order)
 
 1. Derek pinged with the first sale on the dev site (`first-sale`, `first-block`, `settlers`, a fresh
-   `?empire=new`), the silent first day told. Home 06a4 and Fighting 05b return: look, merge, the next browser order starts.
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b (a chain,
-   a wish, the Flag; after 06a4), 05e, 06c goods at a glance, Lighthouses 05b, Fighting 03b, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
+   `?empire=new`), the silent first day told. Home 06b, 06a6 and Fighting 05b return: look, merge, the next browser order starts.
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 05e, 06c goods at a glance, Lighthouses 05b, Fighting 03b, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
-   06. Next port 5320. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
+   06. Next port 5321. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
 3. Platform 09 the stalls (written, Opus, a browser): a ship setting out, the `harbour` step at the
    first dawn, a scene opening, a hulk sinking, and an edit with chains at 3.68 ms of the 4 allowed.
    Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses 4, 6 to 9 take their claims (shapes
@@ -67,7 +67,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 38 | 0 | 10 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up (Opus), Home 05d, Platform 08, Sea 03e (Fable) |
+| 1 Cores | 4 | 39 | 0 | 11 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b, Home 06b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up, 06a6 (Opus), Home 05d, Platform 08, Sea 03e (Fable) |
 
 ## Decisions (newest first)
 

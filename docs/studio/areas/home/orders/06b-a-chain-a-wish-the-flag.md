@@ -37,3 +37,24 @@ the two scene files.
 Goods read at a glance and the pencil lines (06c). New buildings, jobs, visitors (07, 08). Any rule.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- 06a, 06a2, 06a3, 06a4 and 06a5 have merged. Read the Results of 06a2 and 06a4 as well as 06a's (their
+  Done and Traps). Gold now appears only at the first sale; the first Block costs 14 gold; the first day
+  and night run on by her play (`src/life/lights/shore/runon.ts`: leave it alone).
+- **The Flag is offered when it can be planted**, and not before: today the rules hold a Flag from
+  chapter 2 and the tray shows a held piece, so "×1" sits on the bar from the first sale
+  (`wt-lights/.context/director/after-until.png`). You may touch `src/ui/lights/tray.ts` for this. No rule changes.
+- **The goal card** (top right) reads "7 more people, and raise the flag" from the first sale. Through your
+  three steps it names one next thing at a time, in the guide's words; settle it and show it in each picture.
+- **Later boats' landing**: a boat of settlers after the first lands where the first did or at the pier if
+  there is one; look once and say what you saw (a picture), mend only if it is plainly wrong.
+- **The almanac's sheet**: open it on seed 23 and on a flat seed and look at the Orchard's and the Lookout
+  cottage's drawings; say what you saw.
+- **Timed plays**: use 06a4's player (`wt-studio-day/.context/home-06a4/play.mjs`, `chain.sh`, `stretch.mjs`;
+  copy them to your `.context/home-06b/` and change the port). A prepared scene takes `&seed=N` truly; a
+  kept Empire (`?empire=1`) does not until 06a6 merges, which is why `play.mjs --seed` sets the page's clock.
+- Another builder (06a6, rules, no browser) owns `src/life/lights/beach.ts`, `shore/pencil*`,
+  `src/life/lights/taps.ts` and one line of `src/app/lights.ts`, and may change one function in
+  `src/ui/lights/guide/steps.ts` (where the first roof square goes). Leave that function alone.
+- Never run a test command without naming files.

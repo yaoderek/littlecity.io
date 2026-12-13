@@ -108,3 +108,14 @@ How a game is carried between runs. `?empire=1` in a saved Playwright profile (`
 - A follow-up for the Orchard's last square on hard ground (stone plateau, ledges, finds over the plot), with the world's seed logged.
 - The order says the storm wrecks her in the afternoon; a new Empire opens at the dawn's start (`skyStart`, `src/app/lights.ts`). The run does not care, but the words do.
 - The Park's picture stays up, greyed, through the night and the dawn; whether it should is the director's.
+
+## Director's notes (after the merge)
+- Merged whole at `b6da01ab`. The change to `src/app/main.ts` (`followSky`) is the one place an Empire's
+  hour is advanced: accepted. The Free build line held.
+- **A player's fresh game is a chance world**, and one such world put the house on bare stone and the
+  Orchard's plot on a ledge where the sixth tree never took (`s7-run2.png`). That is order 06a6, with the
+  seed named in the address (`src/app/lights.ts`).
+- Ruled: the Park's picture stays up through the night (the pencil is a standing invitation). The storm's
+  hour: a new Empire opens at the dawn's start and the first day is short by her play; the words that say
+  "afternoon" are mine in the order, not the player's. Nothing to change.
+- Not seen by anyone: a reload inside the first day or night; a real older save in the browser.
