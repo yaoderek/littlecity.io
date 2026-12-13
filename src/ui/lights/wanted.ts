@@ -116,13 +116,21 @@ export function createWishes(o: {
   const over = (at: CellKey): Vec3 => [keyX(at) + 0.5, keyY(at) * CELL_H + 1.35, keyZ(at) + 0.5];
   let every = 0;
   let shown: Wish[] = [];
+  // (Home 06b3) From her first bakery, not her first loaf: a bakery nobody works is what a wish for loaves tells.
+  const bakes = (e: Empire): boolean => {
+    try {
+      return e.producers().some((p) => p.kind === 'bakery');
+    } catch {
+      return false;
+    }
+  };
   return {
     el: root,
     frame(map) {
       const e = o.empire();
       // (Read twice a second: the rules' list is short, and a door does not move.)
       if (every++ % 30 === 0) {
-        const on = !map && !!(e as Partial<Empire>).wishes && (e.chapter > 2 || e.knows('chain') || e.knows('flag'));
+        const on = !map && !!(e as Partial<Empire>).wishes && (e.chapter > 2 || e.knows('chain') || e.knows('flag') || bakes(e));
         shown = on ? wishesShown(e.wishes()) : [];
       }
       const want = new Set<string>();

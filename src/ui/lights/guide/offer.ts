@@ -1,41 +1,39 @@
-// (Home 06b) The Flag is offered when it can be planted, and not before. Owner: Guide. Pure.
+// (Home 06b, 06b3) The Flag is offered when it can be planted, and not before. Owner: Guide. Pure.
 //
 // The rules hold one Flag from the morning chapter 2 opens, and the bar shows a held piece: "×1" sat on the
-// bar from the first sale. The rules' own offer (src/empire/lights/home/offer.ts) is twelve people with three
-// different goods reaching one home, but nothing of the Empire's API says whether a thing is offered or how
-// many goods reach a home. Until it does, the interface reads it off what the API does say: the people, and
-// the different goods the town's worked buildings make and carry. That counts a good made anywhere in town,
-// so it can run a little ahead of the rules where a maker stands far from every home.
-// Once offered it stays offered for the sitting; a town past chapter 2, or one that has planted a Flag, has it
-// always (an old save loses nothing).
+// bar from the first sale. The offer is the rules' own (`Empire.flagOffer()`, src/empire/lights/home/offer.ts,
+// Home 06d): twelve people and two finished goods at one home, kept in the save once made. The bar, the guide
+// and the goal card all ask it here, so they never run ahead of the rules.
+// Beside it the interface keeps what it always promised: a town past chapter 2, or one that knows the Flag
+// (planted one, or holds a second town), has it always, so no old save loses the Flag from its bar.
 
-import type { Empire } from '../api';
+import type { Empire, FlagOffer } from '../api';
 
-/** The rules' FLAG_OFFER (src/empire/lights/home/tuning.ts). */
-export const FLAG_PEOPLE = 12, FLAG_GOODS = 3;
-
-/** What each worked building gives a home (the rules' MAKER, src/empire/lights/home/goods.ts). */
-const MAKES: Readonly<Record<string, string>> = { orchard: 'apples', pier: 'fish', 'wheat-field': 'grain', windmill: 'flour', paddock: 'wool', 'herb-garden': 'herbs', hives: 'honey' };
-
-/** The different goods the town makes now: one for each kind of worked maker, and loaves once flour is carried to a bakery. */
-export function goodsMade(producers: readonly { kind: string; staffed: boolean }[], links: readonly { good: string; share: number }[]): number {
-  const goods = new Set<string>();
-  for (const p of producers) if (p.staffed && MAKES[p.kind]) goods.add(MAKES[p.kind]!);
-  if (links.some((l) => l.good === 'loaves' && l.share > 0)) goods.add('loaves');
-  return goods.size;
+/** The pure question: is the Flag on the bar of a town like this? `offered`: the rules' own offer. */
+export function flagOfferedTo(f: { chapter: number; knowsFlag: boolean; offered: boolean }): boolean {
+  return f.chapter > 2 || f.knowsFlag || f.offered;
 }
 
-/** The pure question: is the Flag offered to a town like this? */
-export function flagOfferedTo(f: { chapter: number; knowsFlag: boolean; people: number; goods: number }): boolean {
-  return f.chapter > 2 || f.knowsFlag || (f.chapter === 2 && f.people >= FLAG_PEOPLE && f.goods >= FLAG_GOODS);
+/** The rules' offer as it stands, or null (a fake without it, an Empire's rules from before 06d). */
+export function flagOfferOf(e: Empire): FlagOffer | null {
+  const ask = (e as Partial<Empire>).flagOffer;
+  if (typeof ask !== 'function') return null;
+  try {
+    return ask.call(e);
+  } catch {
+    return null;
+  }
 }
-
-const OFFERED = new WeakSet<object>();
 
 /** The Flag is on offer in this Empire (a fake without the rules' ideas: always). */
 export function flagOffered(e: Empire): boolean {
-  if (!(e as Partial<Empire>).knows || OFFERED.has(e)) return true;
-  if (!flagOfferedTo({ chapter: e.chapter, knowsFlag: e.knows('flag'), people: e.people, goods: goodsMade(e.producers(), e.links()) })) return false;
-  OFFERED.add(e);
-  return true;
+  if (!(e as Partial<Empire>).knows) return true;
+  return flagOfferedTo({ chapter: e.chapter, knowsFlag: e.knows('flag'), offered: flagOfferOf(e)?.offered ?? false });
+}
+
+/** What the Flag still waits for, for the goal card: people first, then goods at one home. Null: offered, or not known. */
+export function flagShort(e: Empire): { people: number; goods: number } | null {
+  const o = flagOfferOf(e);
+  if (!o || o.offered) return null;
+  return { people: Math.max(0, o.peopleShort), goods: Math.max(0, o.goodsShort) };
 }

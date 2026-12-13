@@ -19,7 +19,7 @@ import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
 import promised from '@/life/lights/shore/promised.lines';
 import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
-import { goldText } from '../words';
+import { goldText, kindName } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
@@ -62,6 +62,10 @@ export interface Facts {
   wish?: boolean;
   /** (Home 06b) The Flag is offered: it can be planted (./offer.ts `flagOffered`). Unset: as before, whenever it is held. */
   flagOffered?: boolean;
+  /** (Home 06b3) What the rules' own offer of the Flag still waits for (./offer.ts `flagShort`); null or unset: offered, or not known. */
+  offer?: { people: number; goods: number } | null;
+  /** (Home 06b3) The wish she tapped last and what answers it, while its note stands (./answer.ts); null or unset: none. */
+  asked?: Asked | null;
   /** (Home 06b) Seconds since the Flag's moment ended in this sitting (the banner up, the town gone back to its day); null: none was seen. */
   flagFor?: number | null;
   /** (Home 06a) Settlers on the sand now: off the boat with their bundles, not yet up from the shore. */
@@ -111,6 +115,20 @@ export interface Facts {
   taught: ReadonlySet<string>;
 }
 
+/**
+ * (Home 06b3) A tapped wish's answer as the note says it, from the rules' `wishAnswer`. `hands`: the `piece`
+ * that makes the good is shut for want of a worker, and `by` is the plain thing to do about it: `home` (one
+ * more home brings the worker), `homes` (more than one will), `boat` (a home already stands empty: the boat
+ * is on its way), `near` (the workers are there, none lives near enough: a home beside it). `nearer`: the
+ * good is made, and a `piece` of the bar set nearer this door would bring it.
+ */
+export interface Asked {
+  kind: 'hands' | 'nearer';
+  /** The producer's kind the note names (../words.ts `kindName`). */
+  piece: string;
+  by?: 'home' | 'homes' | 'boat' | 'near';
+}
+
 /** Where the hand points: a thing of the interface (a soft ring), or a thing in the town (the small arrow). */
 export type Target =
   | { ui: string }
@@ -118,8 +136,9 @@ export type Target =
   | { over: string }
   /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
+  /** (Home 06b3) `answer`: a square where the piece in hand would answer the tapped wish (the rules' `wouldAnswer`), or a home would stand by the shut piece. */
   /** (Home 06b) `field`: the next square for the garden patch; `mill`: a square beside the patch; `plaza`: a square near the Windmill; `shop`: a square against the plaza; `loaves`: where the chain's loads set out. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' };
 
 export interface Step {
   id: string;
@@ -130,6 +149,8 @@ export interface Step {
   goal?: true;
   /** A chapter's card (Platform 07): said before anything else the moment it can be seen, never held back. */
   mark?: true;
+  /** (Home 06b3) Asked each time it is wanted: acting on it does not teach it for good (a home each time the town is full). */
+  again?: true;
   when(f: Facts): boolean;
   /** The player has done it already, by any route: taught without being shown. */
   done?(f: Facts): boolean;
@@ -162,6 +183,18 @@ const chained = (f: Facts): boolean => !!f.knows.chain || f.chapter > 2;
 const fieldLaid = (f: Facts): boolean => !!f.chain && (f.chain.field || f.chain.gardens >= 4);
 const millUp = (f: Facts): boolean => !!f.chain?.mill && f.chain.mill.built > 0;
 const millAfforded = (f: Facts): boolean => !!f.chain?.mill && (f.chain.mill.held > 0 || f.gold >= f.chain.mill.price);
+/**
+ * (Home 06b3, line 3) From the first sale to the Flag's offer the town waits on gold, on boats and on crops, and
+ * the guide said nothing for minutes (the Windmill's 90 gold is six of them). In those waits the town's own
+ * next things are asked, each already in the game and each wanted by the Flag: a ripe thing to gather, a home
+ * when none stands empty.
+ */
+const waiting = (f: Facts): boolean =>
+  f.chapter === 2 && f.goldShown && !!f.stall && f.stall.earning > 0 && f.flagOffered === false && !f.flag?.raised && (f.knows.buying || f.taught.has('stall-earns'));
+/** The Flag's offer still waits for people (the rules' count; a fake without it: twelve). */
+const peopleShort = (f: Facts): boolean => (f.offer ? f.offer.people > 0 : f.people < 12);
+/** Blocks kept back for the chain's own pieces (the plaza square and the bakery's House) until the bakery stands. */
+const kept = (f: Facts): number => (f.chain && !f.chain.bakery && !f.knows.chain ? 2 : 0);
 /** (Home 06b) Seconds the guide keeps quiet after the Flag's one note, before chapter 3's own notes begin. */
 export const AFTER_FLAG = 45;
 /** (Home 06b) Seconds after the Flag's moment in which nothing is said at all. */
@@ -174,15 +207,32 @@ export const FLAG_HUSH = 6;
 export function cardLine(f: Facts): string | null {
   if (f.chapter !== 2 || !f.goldShown || !f.stall || f.flag?.raised) return null;
   if (!f.knows.buying) return f.stall.earning > 0 ? chain.line('firstchain.card-block') : null;
-  if (chaining(f)) {
+  // (Home 06b3: with the bakery up the card never asks for hands; it says what the rules' offer waits for.)
+  if (chaining(f) && !(fieldLaid(f) && millUp(f) && f.chain!.bakery)) {
     if (!fieldLaid(f)) return chain.line('firstchain.card-field');
     if (!millUp(f)) return chain.line('firstchain.card-mill');
-    return chain.line(f.chain!.bakery ? 'firstchain.card-hands' : 'firstchain.card-bakery');
+    return chain.line('firstchain.card-bakery');
   }
   if (f.knows.chain && f.wish && !f.seen.has('wish') && !f.taught.has('wish')) return chain.line('firstchain.card-wish');
   if (f.flag && !f.flag.raised && f.flagOffered !== false) return chain.line('firstchain.card-flag');
+  // (Home 06b3) What the rules' own offer still waits for: people first, then goods at one home.
+  if (f.offer) return f.offer.people > 0 ? chain.line('firstchain.card-people', { n: f.offer.people }) : chain.line('firstchain.card-goods');
   if (f.people < 12) return chain.line('firstchain.card-people', { n: 12 - f.people });
   return chain.line('firstchain.card-goods');
+}
+/** (Home 06b3) A tapped wish's answer, in the note's words: the piece by name, then the plain thing to do. */
+export function askedText(a: Asked): string {
+  const piece = kindName(a.piece);
+  if (a.kind === 'nearer') return chain.line('firstchain.answer-nearer', { piece });
+  return chain.line(a.by === 'near' ? 'firstchain.answer-near' : a.by === 'boat' ? 'firstchain.answer-boat' : a.by === 'homes' ? 'firstchain.answer-homes' : 'firstchain.answer-home', { piece });
+}
+/** Where a tapped wish's answer points: the piece on the bar, and once it is in hand, a marked square. */
+function askedPoint(f: Facts): readonly Target[] {
+  const a = f.asked;
+  if (!a || a.by === 'boat') return [];
+  const piece = a.kind === 'hands' ? 'house' : a.piece;
+  if (f.inHand !== piece) return [item(piece), BUILD];
+  return a.kind === 'hands' && a.by !== 'near' ? [{ world: 'beside' }] : [{ world: 'answer' }];
 }
 const flagQuiet = (f: Facts, s: number): boolean => f.flagFor !== null && f.flagFor !== undefined && f.flagFor < s;
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
@@ -355,6 +405,17 @@ export const STEPS: readonly Step[] = [
     point: () => [{ over: '.lc-job-hand[data-job="felling"]' }],
   },
   {
+    // (Home 06b3) A wish tapped: what the rules say answers it (./answer.ts), said in the note and pointed at.
+    // It stands while that wish stands unanswered (a minute at most), and is said again at each tap: the
+    // guide un-teaches it when a wish is tapped (./index.ts `asked`). Never asked for by the guide itself.
+    id: 'wish-answer',
+    chapter: 2,
+    kind: 'do',
+    when: (f) => !!f.asked,
+    text: (f) => (f.asked ? askedText(f.asked) : chain.line('firstchain.wants')),
+    point: askedPoint,
+  },
+  {
     // Before the morning's other notes: the sale is a moment, and the note belongs to it.
     // (Home 06a, step 3) The first sale: one coin has risen from the Stall and the gold count has come to the
     // bar (../count.ts `goldHere`). The count is a number and nothing else: no rate is shown or spoken of.
@@ -403,17 +464,6 @@ export const STEPS: readonly Step[] = [
     point: (f) => (f.inHand === 'windmill' ? [{ world: 'mill' }] : [item('windmill'), BUILD]),
   },
   {
-    // The Windmill's price is not saved yet: said and left standing, the gold count ringed (no rate is spoken of).
-    id: 'chain-save',
-    chapter: 2,
-    kind: 'standing',
-    goal: true,
-    when: (f) => chaining(f) && fieldLaid(f) && !millUp(f) && !!f.chain?.mill && !millAfforded(f),
-    done: (f) => millUp(f) || chained(f),
-    text: (f) => chain.line('firstchain.mill-save', { gold: goldText(f.chain?.mill?.price ?? 0) }),
-    look: { ui: '[data-ui="gold-open"]' },
-  },
-  {
     // The bakery is a shop the miller can walk to: a house opening straight onto a plaza. The plaza square first.
     id: 'chain-plaza',
     chapter: 2,
@@ -434,16 +484,50 @@ export const STEPS: readonly Step[] = [
     text: (f) => chain.line(f.inHand === 'house' ? 'firstchain.bakery-put' : 'firstchain.bakery'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'shop' }] : [item('house'), BUILD]),
   },
+  // (Home 06b3: "Every third person works. More homes, more hands." stood here once all three were up. The guide
+  // does not ask for hands before the Flag: a home's wish does, when she taps it (`wish-answer`, `wish-goods`).)
+  // ── Home 06b3, line 3: the waits ──
   {
-    // All three stand, and no loaf is carried yet: the chain wants a worker each (the rules' one in three).
-    id: 'chain-hands',
+    id: 'town-ripe',
+    chapter: 2,
+    kind: 'do',
+    again: true,
+    when: (f) => waiting(f) && f.ripe,
+    text: () => t('Something is ripe. Tap its bubble to gather it.'),
+    point: () => [{ world: 'ripe' }],
+  },
+  {
+    // The Flag wants twelve people, and a boat comes only for an empty home: asked each time the town is full.
+    id: 'town-homes',
+    chapter: 2,
+    kind: 'do',
+    again: true,
+    when: (f) => waiting(f) && peopleShort(f) && f.homes <= f.people && f.blocks > kept(f) && f.sand === 0 && (f.promised === null || f.promised === 'kept'),
+    text: () => t('No empty homes, so no boat comes. Add House blocks.'),
+    point: setDown('house'),
+  },
+  {
+    // People enough, and the offer waits for a second good at a home: the homes say which over their doors, and
+    // the tap says the plain thing to do (a bakery nobody works: one more home).
+    id: 'wish-goods',
+    chapter: 2,
+    kind: 'do',
+    again: true,
+    when: (f) => waiting(f) && !!f.offer && f.offer.people === 0 && f.offer.goods > 0 && !!f.wish && !f.asked && f.homes <= f.people && f.sand === 0,
+    text: () => chain.line('firstchain.wish'),
+    // (A wish for bread first: its answer is the bakery's, a thing she can do now. Then any.)
+    point: () => [{ over: '[data-ui="wish"][data-good="loaves"]' }, { over: '[data-ui="wish"]' }],
+  },
+  {
+    // The Windmill's price is not saved yet: said and left standing, the gold count ringed (no rate is spoken of).
+    id: 'chain-save',
     chapter: 2,
     kind: 'standing',
     goal: true,
-    when: (f) => chaining(f) && fieldLaid(f) && millUp(f) && f.chain!.bakery,
-    done: chained,
-    text: () => chain.line('firstchain.hands'),
-    point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }, { world: 'beside' }] : [item('house'), BUILD]),
+    when: (f) => chaining(f) && fieldLaid(f) && !millUp(f) && !!f.chain?.mill && !millAfforded(f),
+    done: (f) => millUp(f) || chained(f),
+    text: (f) => chain.line('firstchain.mill-save', { gold: goldText(f.chain?.mill?.price ?? 0) }),
+    look: { ui: '[data-ui="gold-open"]' },
   },
   {
     // The first loaves are carried: one note, the arrow where the loads set out. Only in a town taught the chain
@@ -463,7 +547,8 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter === 2 && !!f.knows.chain && !!f.wish,
+    // (Home 06b3: from the bakery up, not from the first loaf: a bakery nobody works is what the wish is for.)
+    when: (f) => f.chapter === 2 && (!!f.knows.chain || !!f.chain?.bakery) && !!f.wish,
     done: (f) => f.seen.has('wish') || f.chapter > 2,
     text: () => chain.line('firstchain.wish'),
     point: () => [{ over: '[data-ui="wish"]' }],
@@ -549,7 +634,8 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => morning(f) && f.shut && f.blocks > 0,
+    // (Home 06b3: not between the first Block bought and the Flag, where it asked for hands: the wish says it.)
+    when: (f) => morning(f) && f.shut && f.blocks > 0 && !(f.chapter === 2 && f.knows.buying),
     text: () => t('A building with nobody to work it is shut. Build a home beside it.'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
   },
@@ -566,7 +652,9 @@ export const STEPS: readonly Step[] = [
     id: 'fire',
     chapter: 2,
     kind: 'do',
-    when: (f) => morning(f) && f.fire.level === 0 && f.fire.price !== null && f.gold >= f.fire.price,
+    // (Home 06b3: one thing at a time. With the Flag hers to plant the Flag comes first: the timed play stood on
+    // this note for four minutes, the Flag on its bar, its taps under the arrow never building the fire up.)
+    when: (f) => morning(f) && f.fire.level === 0 && f.fire.price !== null && f.gold >= f.fire.price && !(f.flagOffered === true && !!f.flag && !f.flag.raised),
     done: (f) => f.fire.level > 0,
     text: () => t('Tap the fire to build it up. More light is more land.'),
     point: () => [{ world: 'fire' }],
@@ -814,7 +902,7 @@ export function advance(
     if (p.taught.has(current.id)) p.showing = null;
     else if (!current.when(f)) {
       // No longer wanted: acted on if it was read long enough, else it comes back when wanted again.
-      if (p.shownFor >= ACTED) teach(current.id);
+      if (p.shownFor >= ACTED && !current.again) teach(current.id);
       p.showing = null;
     } else if (current.kind === 'read' && p.shownFor >= READ && steps.some((s) => s !== current && wanted(s))) {
       teach(current.id);

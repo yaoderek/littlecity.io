@@ -4,7 +4,9 @@ import { describe, expect, test } from 'vitest';
 import { addLines } from '@/i18n';
 import chain from './chain.lines';
 import firstSale from './first-sale.lines';
-import { FLAG_GOODS, FLAG_PEOPLE, flagOfferedTo, goodsMade } from './offer';
+import { tapped } from './answer';
+import { flagOffered, flagOfferedTo, flagShort } from './offer';
+import type { Empire, FlagOffer, WishAnswer } from '../api';
 import { AFTER_FLAG, advance, cardLine, factsAt, FLAG_HUSH, STEPS, type Facts, type Progress, type Seen } from './steps';
 import { HOLD_MS, lettersAt, LETTER_MS, nameAt, NAME_FROM, nameOver, townName } from './town-name';
 import { wishEntry, wishesShown } from '../wanted';
@@ -36,7 +38,7 @@ describe('the chain, one piece named at a time', () => {
   test('then the Windmill, saved for while the Stall earns its price, and only it is named', () => {
     const laid = { gardens: 4, field: false, mill: MILL, plazas: 0, bakery: false };
     const p = before('chain-mill');
-    expect(show(p, bought({ chain: laid, gold: 20 }))).toBe('chain-save');
+    expect(show(p, bought({ chain: laid, gold: 20, homes: 7 }))).toBe('chain-save');
     expect(step('chain-save').text(factsAt(bought({ chain: laid })))).toContain('90');
     const q = before('chain-mill');
     expect(show(q, bought({ chain: laid, gold: 95 }))).toBe('chain-mill');
@@ -50,10 +52,52 @@ describe('the chain, one piece named at a time', () => {
     expect(step('chain-plaza').point?.(factsAt(bought({ chain: up, inHand: 'plaza' })))).toEqual([{ world: 'plaza' }]);
     expect(show(before('chain-bakery'), bought({ chain: { ...up, plazas: 1 } }))).toBe('chain-bakery');
     expect(step('chain-bakery').point?.(factsAt(bought({ chain: { ...up, plazas: 1 }, inHand: 'house' })))).toEqual([{ world: 'shop' }]);
-    expect(show(before('chain-hands'), bought({ chain: { ...up, plazas: 1, bakery: true } }))).toBe('chain-hands');
+    // (06b3) All three up and nobody at the bakery: the guide does not ask for hands. The card says what the
+    // Flag's offer waits for, and a home's wish is pointed at for her tap to say it.
+    const all = bought({ chain: { ...up, plazas: 1, bakery: true }, shut: true, blocks: 3, offer: { people: 6, goods: 1 } });
+    expect(STEPS.some((x) => x.id === 'chain-hands')).toBe(false);
+    expect(show(before('chain-save'), { ...all, homes: 7 })).toBe('people-wait');
+    expect(cardLine(factsAt(all))).toBe('6 more people, then the Flag');
+    expect(show(before('wish'), { ...all, homes: 7, wish: true })).toBe('wish');
     const p = before('chain-carried');
     expect(show(p, bought({ knows: { ...KNOWS, chain: true }, chain: undefined }))).toBe('chain-carried');
     expect(step('chain-carried').point?.(factsAt())).toEqual([{ world: 'loaves' }]);
+  });
+
+  test('the waits: a home when none stands empty and a ripe thing, each time, and never for hands', () => {
+    const laid = { gardens: 4, field: false, mill: MILL, plazas: 0, bakery: false };
+    const saving = bought({ chain: laid, gold: 20, blocks: 7, offer: { people: 6, goods: 1 } });
+    // Saving for the Windmill with the town full: a home is asked for; with one empty, the wait is named.
+    const p = before('town-ripe');
+    expect(show(p, saving)).toBe('town-homes');
+    expect(step('town-homes').text(factsAt(saving))).toBe('No empty homes, so no boat comes. Add House blocks.');
+    expect(show(p, saving, 4)).toBe('town-homes');
+    expect(show(p, { ...saving, homes: 7 }, 1)).toBe('chain-save');
+    // Asked again when the boat has filled it: acting on it never teaches it for good.
+    expect(p.taught.has('town-homes')).toBe(false);
+    expect(show(p, { ...saving, people: 7, homes: 7 }, 3)).toBe('town-homes');
+    // Two Blocks are kept for the plaza and the bakery; a ripe thing is pointed at each time.
+    expect(show(before('town-ripe'), { ...saving, blocks: 2 })).toBe('chain-save');
+    expect(show(before('town-ripe'), { ...saving, blocks: 2, ripe: true })).toBe('town-ripe');
+    expect(step('town-ripe').point?.(factsAt(saving))).toEqual([{ world: 'ripe' }]);
+    // The Windmill can be paid for: it comes first.
+    expect(show(before('chain-mill'), { ...saving, gold: 95, ripe: true })).toBe('chain-mill');
+    // Before the first Block too (the first sale read), and not once the Flag is offered.
+    const first = bought({ knows: { ...KNOWS, buying: false }, gold: 3, blockPrice: 14, blocks: 6, offer: { people: 7, goods: 1 } });
+    expect(step('town-homes').when(factsAt(first))).toBe(false);
+    const q: Progress = { taught: new Set([...before('buy-block').taught, 'stall-earns']), showing: null, shownFor: 0 };
+    expect(show(q, first)).toBe('town-homes');
+    expect(step('town-homes').when(factsAt({ ...saving, flagOffered: true, offer: null }))).toBe(false);
+    // Twelve people and one good short: a wish is pointed at, each time, until one is tapped and answered.
+    const short = bought({ chain: { gardens: 4, field: true, mill: { ...MILL, built: 1 }, plazas: 1, bakery: true }, people: 12, homes: 12, blocks: 3, wish: true, offer: { people: 0, goods: 1 } });
+    const r: Progress = { taught: new Set([...before('wish-goods').taught, 'wish']), showing: null, shownFor: 0 };
+    r.taught.delete('wish-answer');
+    expect(show(r, short)).toBe('wish-goods');
+    expect(show(r, { ...short, asked: { kind: 'hands', piece: 'bakery', by: 'home' } }, 4)).toBe('wish-answer');
+    expect(r.taught.has('wish-goods')).toBe(false);
+    // Nothing between the first Block and the Flag says "…is shut. Build a home beside it."
+    expect(step('shut').when(factsAt({ ...short, shut: true }))).toBe(false);
+    expect(step('shut').when(factsAt({ ...short, shut: true, knows: { ...KNOWS, buying: false } }))).toBe(true);
   });
 
   test('a town that never bought a Block, or already carries loaves, is told nothing of the chain', () => {
@@ -72,19 +116,71 @@ describe('a wish, then the Flag, then quiet', () => {
     expect(step('wish').done?.(factsAt(chained({ wish: true, seen: seen('wish') })))).toBe(true);
   });
 
-  test('the Flag is offered at twelve people with three goods, and the note waits for the offer', () => {
-    expect(flagOfferedTo({ chapter: 2, knowsFlag: false, people: FLAG_PEOPLE - 1, goods: 5 })).toBe(false);
-    expect(flagOfferedTo({ chapter: 2, knowsFlag: false, people: FLAG_PEOPLE, goods: FLAG_GOODS - 1 })).toBe(false);
-    expect(flagOfferedTo({ chapter: 2, knowsFlag: false, people: FLAG_PEOPLE, goods: FLAG_GOODS })).toBe(true);
-    // An old save past chapter 2, or one that has raised a Flag, has it always.
-    expect(flagOfferedTo({ chapter: 3, knowsFlag: false, people: 0, goods: 0 })).toBe(true);
-    expect(flagOfferedTo({ chapter: 2, knowsFlag: true, people: 0, goods: 0 })).toBe(true);
-    const made = [{ kind: 'orchard', staffed: true }, { kind: 'wheat-field', staffed: true }, { kind: 'windmill', staffed: false }, { kind: 'stall', staffed: true }];
-    expect(goodsMade(made, [])).toBe(2);
-    expect(goodsMade(made, [{ good: 'loaves', share: 0.4 }])).toBe(3);
+  test('the Flag is offered when the rules offer it, and the note waits for the offer', () => {
+    expect(flagOfferedTo({ chapter: 2, knowsFlag: false, offered: false })).toBe(false);
+    expect(flagOfferedTo({ chapter: 2, knowsFlag: false, offered: true })).toBe(true);
+    // An old save past chapter 2, or one that has raised a Flag, has it always, whatever the rules' offer says.
+    expect(flagOfferedTo({ chapter: 3, knowsFlag: false, offered: false })).toBe(true);
+    expect(flagOfferedTo({ chapter: 2, knowsFlag: true, offered: false })).toBe(true);
+    // The bar and the card read the rules' own offer (Home 06d), never an estimate.
+    const offer = (o: Partial<FlagOffer>): FlagOffer => ({ offered: false, people: 12, peopleShort: 0, goods: ['apples'], goodsShort: 1, need: { people: 12, goods: 2 }, ...o });
+    const town = (o: Partial<FlagOffer>, chapter = 2, knows = false): Empire => ({ chapter, knows: () => knows, flagOffer: () => offer(o) }) as unknown as Empire;
+    expect(flagOffered(town({}))).toBe(false);
+    expect(flagOffered(town({ offered: true, goodsShort: 0 }))).toBe(true);
+    expect(flagOffered(town({}, 3))).toBe(true);
+    expect(flagOffered(town({}, 2, true))).toBe(true);
+    expect(flagShort(town({ people: 8, peopleShort: 4 }))).toEqual({ people: 4, goods: 1 });
+    expect(flagShort(town({ offered: true, goodsShort: 0 }))).toBeNull();
+    // Rules from before the offer was public: nothing is known, the Flag waits off the bar in chapter 2.
+    expect(flagOffered({ chapter: 2, knows: () => false } as unknown as Empire)).toBe(false);
+    expect(flagShort({ chapter: 2, knows: () => false } as unknown as Empire)).toBeNull();
+    // The card says what the rules still wait for: people first, then goods.
+    const sold = chained({ people: 14, flag: { held: 1, raised: false }, flagOffered: false });
+    expect(cardLine(factsAt({ ...sold, offer: { people: 0, goods: 1 } }))).toBe('More goods to the homes, then the Flag');
+    expect(cardLine(factsAt({ ...sold, people: 8, offer: { people: 4, goods: 1 } }))).toBe('4 more people, then the Flag');
     const flag = step('flag');
     expect(flag.when(factsAt(chained({ people: 12, flagOffered: false })))).toBe(false);
     expect(flag.when(factsAt(chained({ people: 12, flagOffered: true })))).toBe(true);
+  });
+
+  test('a tapped wish: the rules answer, and the note says the plain thing to do', () => {
+    const town = { people: 12, homes: 12 };
+    const bar = (piece: string): boolean => piece === 'stall' || piece === 'house';
+    const hands = (people: number): WishAnswer => ({ kind: 'hands', good: 'loaves', piece: { key: 'bakery@1', kind: 'bakery', at: 1 as never }, short: 3, people });
+    // Nothing makes it: the almanac, the maker's entry ringed.
+    expect(tapped({ kind: 'build', good: 'fish', piece: 'pier', entry: 'pier', offered: true }, town, bar)).toEqual({ note: null, entry: 'pier' });
+    expect(tapped({ kind: 'build', good: 'fish', piece: 'pier', entry: null, offered: true }, town, bar)).toEqual({ note: null, entry: 'pier' });
+    // Made, but too far: a Stall is a piece of the bar (a note and a square); an orchard is the almanac's.
+    const nearer = (piece: 'stall' | 'orchard'): WishAnswer => ({ kind: 'nearer', good: 'apples', piece, within: { at: 1 as never, steps: 16 }, nearest: null, from: null });
+    expect(tapped(nearer('stall'), town, bar)).toEqual({ note: { kind: 'nearer', piece: 'stall' }, entry: '' });
+    expect(tapped(nearer('orchard'), town, bar)).toEqual({ note: null, entry: 'orchard' });
+    // Shut for want of a worker (the first town at twelve: the bakery, one more person): one more home.
+    expect(tapped(hands(1), town, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'home' });
+    expect(tapped(hands(3), town, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'homes' });
+    // Other shut pieces come first (the field and the mill, built before it): never "one more home".
+    expect(tapped(hands(1), { ...town, ahead: 2 }, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'homes' });
+    expect(tapped(hands(1), { people: 12, homes: 14, ahead: 1 }, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'boat' });
+    // A home already stands empty: the boat is on its way, nothing to build.
+    expect(tapped(hands(1), { people: 12, homes: 14 }, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'boat' });
+    // Workers enough, none within reach: a home beside it.
+    expect(tapped(hands(0), town, bar).note).toEqual({ kind: 'hands', piece: 'bakery', by: 'near' });
+    expect(tapped(null, town, bar)).toEqual({ note: null, entry: '' });
+
+    const ans = step('wish-answer');
+    expect(ans.when(factsAt(chained()))).toBe(false);
+    const home = chained({ asked: { kind: 'hands', piece: 'bakery', by: 'home' }, inHand: null });
+    expect(show(before('wish-answer'), home)).toBe('wish-answer');
+    expect(ans.text(factsAt(home))).toBe('Bakery: nobody to work it. One more home brings a worker.');
+    expect(ans.point?.(factsAt(home))?.[0]).toEqual({ ui: '.lc-item[data-item="house"]' });
+    expect(ans.point?.(factsAt({ ...home, inHand: 'house' }))).toEqual([{ world: 'beside' }]);
+    expect(ans.point?.(factsAt(chained({ asked: { kind: 'hands', piece: 'bakery', by: 'near' }, inHand: 'house' })))).toEqual([{ world: 'answer' }]);
+    expect(ans.point?.(factsAt(chained({ asked: { kind: 'hands', piece: 'bakery', by: 'boat' } })))).toEqual([]);
+    const far = chained({ asked: { kind: 'nearer', piece: 'stall' }, inHand: null });
+    expect(ans.text(factsAt(far))).toBe('Market stall: too far from this door. Set one nearer.');
+    expect(ans.point?.(factsAt(far))?.[0]).toEqual({ ui: '.lc-item[data-item="stall"]' });
+    expect(ans.point?.(factsAt({ ...far, inHand: 'stall' }))).toEqual([{ world: 'answer' }]);
+    // The guide never asks for it by itself, and it is not a goal of the chapter.
+    expect(ans.goal).toBeUndefined();
   });
 
   test('after the Flag: nothing for six seconds, one note at the beached boat, then chapter 3 waits', () => {
@@ -115,7 +211,7 @@ describe('the goal card names one next thing at a time', () => {
     expect(cardLine(factsAt(bought()))).toBe('Next: a wheat field');
     expect(cardLine(factsAt(bought({ chain: laid })))).toBe('Next: a Windmill');
     expect(cardLine(factsAt(bought({ chain: up })))).toBe('Next: a bakery');
-    expect(cardLine(factsAt(bought({ chain: { ...up, bakery: true } })))).toBe('Next: more hands');
+    expect(cardLine(factsAt(bought({ chain: { ...up, bakery: true } })))).toBe('6 more people, then the Flag');
     const chained = { knows: { ...KNOWS, chain: true }, chain: undefined };
     expect(cardLine(factsAt(bought({ ...chained, wish: true })))).toBe('Next: answer a wish');
     expect(cardLine(factsAt(bought({ ...chained, wish: true, seen: seen('wish'), people: 9 })))).toBe('3 more people, then the Flag');
