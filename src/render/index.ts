@@ -79,7 +79,7 @@ import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { coverOf } from './worldmap';
-import { cloudAt } from './cloud';
+import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS } from './mist';
 
@@ -324,6 +324,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uCloudLit: { value: new THREE.Vector3(0.98, 0.95, 0.89) },
     uCloudShade: { value: new THREE.Vector3(0.85, 0.84, 0.92) },
     uCloudRim: { value: new THREE.Vector4(1, 0.96, 0.88, 0.55) },
+    // The sea, while an Empire's is up (render/cloud.ts seaLook): each lit light's x, z and how far its light lies
+    // on the water (columns), w 1 for a light told; x how heavy the sea is where she is (0 to 1), y 1 while a sea
+    // is told at all; her lamp's reach in columns, 0 with no lamp out. All zero: no sea, the picture as it was.
+    uSeaLights: { value: Array.from({ length: SEA_LIGHTS }, () => new THREE.Vector4()) },
+    uSeaHeavy: { value: new THREE.Vector2() },
+    uSeaLamp: { value: 0 },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -2007,7 +2013,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // by the wind (and faster still in rain), the fog thickening its veil and softening its border.
         const w = weatherOf(signals);
         const [spring, , autumn, winter] = sf.season;
-        const c = cloudAt(signals.time, {
+        const c = cloudPlain(signals.time, {
           snow: sf.snow[0] ?? 0,
           // (A storm is a downpour under a full sky; plain rain is not one: it keeps the cloud warm, art-3 fix 7.)
           storm: Math.min(1, Math.max(0, (w.rain * w.cloud - 0.72) / 0.25)),
@@ -2021,6 +2027,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistUniforms.uCloudLit.value.set(...c.lit);
         mistUniforms.uCloudShade.value.set(...c.shade);
         mistUniforms.uCloudRim.value.set(...c.rim);
+        const sea = seaLook();
+        mistUniforms.uSeaLights.value.forEach((v, i) => {
+          const l = sea?.lights[i];
+          if (l) v.set(l.x, l.z, Math.max(0, l.reach), 1);
+          else v.set(0, 0, 0, 0);
+        });
+        mistUniforms.uSeaHeavy.value.set(sea ? Math.min(1, Math.max(0, sea.heavy)) : 0, sea ? 1 : 0);
+        mistUniforms.uSeaLamp.value = sea && lamp ? LAMP_REACH : 0;
         const [tx, , tz] = frame.target;
         const wind = signals.wind(tx, tz);
         const carry = Math.max(0, dt) * (0.06 + 0.5 * wind.strength * (1 + w.rain + w.gust));
