@@ -33,7 +33,7 @@ export interface DiscoveryNames {
 export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number]): DiscoveryNames {
   const layer = el('div', { class: 'lc-unlocks', attrs: { 'data-ui': 'discoveries' } });
   const shown = new Map<TownLabel, HTMLElement>();
-  const place = (l: TownLabel, node: HTMLElement): void => {
+  const place = (l: TownLabel, node: HTMLElement, taken: { l: number; t: number; r: number; b: number }[]): void => {
     // Under the pencil line's lowest corner on the page, centred on the building.
     const [x] = worldToScreen([l.x, l.y, l.z]);
     let low = -Infinity;
@@ -42,7 +42,14 @@ export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) 
     const W = layer.clientWidth || window.innerWidth;
     const H = layer.clientHeight || window.innerHeight;
     const left = Math.min(Math.max(8, x - w / 2), Math.max(8, W - w - 8));
-    const top = Math.min(Math.max(8, low + 4), Math.max(8, H - h - 8));
+    let top = Math.min(Math.max(8, low + 4), Math.max(8, H - h - 8));
+    // Two names never lie on each other (Home 05c: two Discoveries side by side): the later is written a line lower.
+    for (let i = 0; i < 4; i++) {
+      const on = taken.find((q) => left < q.r && left + w > q.l && top < q.b && top + h > q.t);
+      if (!on) break;
+      top = on.b + 2;
+    }
+    taken.push({ l: left, t: top, r: left + w, b: top + h });
     node.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px) rotate(-2deg)`;
     // Written a letter at a time; the whole name fades at the end.
     const letters = node.children;
@@ -61,6 +68,7 @@ export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) 
           shown.delete(l);
         }
       }
+      const taken: { l: number; t: number; r: number; b: number }[] = [];
       for (const l of labels) {
         let node = shown.get(l);
         if (!node) {
@@ -69,7 +77,7 @@ export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) 
           shown.set(l, node);
           layer.append(node);
         }
-        place(l, node);
+        place(l, node, taken);
       }
     },
     showing: () => [...shown.keys()].map((l) => l.entry),

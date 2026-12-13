@@ -386,6 +386,9 @@ export function createGuide(o: {
   };
   const point = (): void => {
     const host = parent();
+    // One note at a time (Home 05c): while the guide's note is up, the brush's own tip (the length stepper's
+    // hint, Free build's) is not shown. The switch is this class, which only an Empire's guide ever sets.
+    host?.classList.toggle('lc-guide-says', !!written && !note.hidden && note.classList.contains('lc-tutor-in'));
     if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
       hide(arrow);
       hide(ring);
@@ -545,6 +548,7 @@ export function createGuide(o: {
     debug: () => ({ step: written?.id ?? null, text: written && !note.hidden ? text.textContent : null, taught: [...progress.taught], off }),
     dispose() {
       for (const f of offs) f();
+      parent()?.classList.remove('lc-guide-says');
       root.remove();
     },
   };

@@ -16,6 +16,7 @@ import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { createAlmanac } from './almanac';
 import { createGoldCard, type Card } from './cards';
+import { firePoint } from '@/life/lights/shore/fire';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
 import { lightsGame, type LightsRefusal } from './gate';
@@ -216,7 +217,14 @@ export function createLightsUi(o: {
   // Home 05: The town asks is gone. Its three suggestions are the left page of the Empire's almanac
   // (./almanac.ts), which the goal's line and its own button open; a drawing tapped there is pencilled
   // on the ground.
-  const almanac = createAlmanac(empire, { pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false) });
+  const almanac = createAlmanac(empire, {
+    pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false),
+    // (Home 05c) It opens on the side away from the fire.
+    fire: () => {
+      const p = view ? firePoint(view.stage) : null;
+      return p && view ? view.worldToScreen([p.x, p.y, p.z]) : null;
+    },
+  });
   const asks: Card = almanac;
   const guide: Guide | null =
     view && o.host.guide
