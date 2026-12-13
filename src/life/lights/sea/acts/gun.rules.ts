@@ -301,7 +301,7 @@ export default defineRules<GunBag, Gun>({
       const f = foe(id);
       if (!f || !her || !fresh()) return 'far';
       const arms = armsOf(her.craft);
-      const far = Math.max(LONG.reach, ...arms.map((g) => g.reach));
+      const far = arms.length === 0 ? LONG.reach : Math.max(...arms.map((g) => g.reach));
       if (reachOf(her, f) > far) return 'far';
       if (arms.length === 0) return 'none';
       const g = aimOf(her, f);
