@@ -69,3 +69,15 @@ reached on the turn budget (what was found is below, ready for the next agent).
   Then line 2 is one function and one test for a fresh Sea agent.
 
 **Free build:** 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 (unchanged).
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `e6d1f7db`. Free build line held, typecheck and eslint clean. Seen in the game, by the page's
+own word (`.context/director/ask-moor.mjs`, `ready=price-blocks`, seed 7): she sails 6.7 columns off her
+berth and the helm is left. On the build before (the dev site at `229177bf`) she stays adrift at
+(53.7, 109.1); on this one she is back at her berth (59.0, 105.6). The builder's worry (that a test
+world's berth is not the game's) is answered: the game's berth is in reach of the bottle and the fix holds.
+
+**Went where.** A craft's length and beam: it needs `drawingOf` and `SKIFF_SCALE` moved down from
+`src/life/lights/ships/director.ts` into empire. A fix card on the board; Fighting 05e waits on it only
+for its fourth line and is written without it.

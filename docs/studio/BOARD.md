@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, one with a browser (the limit while Derek plays).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, one with a browser (the limit while Derek plays).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
@@ -19,16 +19,16 @@ finished phases move to `LOG.md`.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
     (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
     preview in `ready=gun`), 03b (the dark water wine and plum, white whitecaps, glitter), 03e (the mist
-    cream and peach from above, unseen hills into the bank, plum night; seen) merged. **12 she moors at her own berth** running (`wt-studio-moor`, Opus, rules: a bottle 6.1 columns from the berth on seed 7 stops the mooring). Written: 06b, 06c, 07, 09, 11 her sail in a fight.
+    cream and peach from above, unseen hills into the bank, plum night; seen) merged. 12 she moors at her own berth merged (a bottle by the berth on seed 7 stopped it; seen mended by the page's own word). Written: 06b, 06c, 07, 09, 11 her sail in a fight.
   - **Fighting.** Survey and every rules order merged (02a to 09a; 09a: squads by name, `claimGarrison`,
     the ground fight); 02b the gun seen (`ready=gun`); 02c merged. **The rules are
     whole and nothing of 03a to 09a is drawn**: 05b the duel seen merged (the sloop, both rings, crippled under oars; `ready=duel`, `ready=duel-lost`; seen; fights only 35 s). 05c the duel a real fight merged (six hits, a hard turn spoils the shot, alongside not through: seen; the scenes not reached). 05d merged (the hulk far from home in both scenes, the sloop shouldered aside; square on and the handle's test not reached: 05e, to write after Sea 12). 03b opens with 05b's unseen things.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. 05b the second pass merged (`ready=price-blocks`, the rower carries, the far shape steps aside: seen; the watch smoke too big, the blocks uncountable). **06 the dry-lamp card** running (`wt-studio-drylamp`, Fable, 5323). Then fallen-tower, firstlight.
-- Trunk `0ae7e1c0` and on: nothing waiting to merge; the gate green at `058138cd` (296 files, 1,933 tests; the 300-seed sweep timed out inside the full run, its exclude never took: use
+- Trunk `e6d1f7db` and on: nothing waiting to merge; the gate green at `058138cd` (296 files, 1,933 tests; the 300-seed sweep timed out inside the full run, its exclude never took: use
   `--exclude '**/landing.sweep.test.ts'`; alone it passed in 114 s), not yet run at the head. Derek's local preview (port 5198) and the dev site
-  https://yaoderek.github.io/littlecity-dev/ have `0ae7e1c0` and on (opened there by me at `058138cd`: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `flag`, `price-blocks`, `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+  https://yaoderek.github.io/littlecity-dev/ have `e6d1f7db` and on (opened there by me at `058138cd`: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `flag`, `price-blocks`, `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
@@ -47,7 +47,7 @@ finished phases move to `LOG.md`.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
    the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at 1024
    × 700; a pencilled plot under the tray (seed 1); `ready=chains` laid closer on seeds 1 and 12; a ship's "Trade"
-   chip over the goal card; the build bar over the keys' line at 1024 × 700; the sweep says its own time limit; the crowd drops a walker's next thought on every edit and counts 42 against the counter's 28 (`src/life/people/crowd.ts`, Free build's: look first); the town's name on the map (Sea's); the mist's edge on the sea a dark plum band (`wt-studio-price2`'s `blocks-foot.png`); a far lighthouse's label held back behind a nearer tower (`horizon.ts`); faint slabs on the helm's horizon in `ready=beacon`; seeds 23, 132, 238's Orchard plot; the orchards fact at the 64 seam and the ladder's lottery (`src/rules/urban`, Free build's); the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
+   chip over the goal card; the build bar over the keys' line at 1024 × 700; the sweep says its own time limit; a craft's length and beam public (`drawingOf`, `SKIFF_SCALE` down into empire, then `hullOf`); the crowd drops a walker's next thought on every edit and counts 42 against the counter's 28 (`src/life/people/crowd.ts`, Free build's: look first); the town's name on the map (Sea's); the mist's edge on the sea a dark plum band (`wt-studio-price2`'s `blocks-foot.png`); a far lighthouse's label held back behind a nearer tower (`horizon.ts`); faint slabs on the helm's horizon in `ready=beacon`; seeds 23, 132, 238's Orchard plot; the orchards fact at the 64 seam and the ladder's lottery (`src/rules/urban`, Free build's); the sea's loose ends (03e's Asks). Home's lead: a town's trader sails on while away.
 
 ## Waiting on Derek
 
