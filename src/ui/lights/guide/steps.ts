@@ -292,14 +292,29 @@ export const STEPS: readonly Step[] = [
     look: { ui: '[data-ui="gold-open"]' },
   },
   {
-    // Home 06a, step 1: a boat's people stand on the sand with their bundles, one for each empty home. Said of
-    // the rules' boats, not the promised one (05d: nothing is said while she lands; her note is `homes`'). Read,
-    // with the arrow over them: there is nothing to tap on the sand. It passes by her "Next" or by the town,
-    // when they have gone up from the shore to their doors.
+    // Home 06a, step 4: the Blocks count has grown its price tag (../tray.ts, with the gold count); she buys one.
+    // (Home 06a2: a moment too, the price tag's arrival, so it stands here before the morning's standing notes.
+    // After them it was never said in the built game: "No empty homes…" or "…is shut. Build a home beside it."
+    // held the turn for as long as she had a Block.)
+    id: 'buy-block',
+    chapter: 2,
+    kind: 'do',
+    when: (f) => f.chapter === 2 && f.goldShown && !f.knows.buying && f.gold >= f.blockPrice,
+    done: (f) => f.knows.buying || f.chapter > 2,
+    text: () => firstSale.line('first-sale.buy'),
+    point: () => [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }],
+  },
+  {
+    // Home 06a, step 1: a boat's people stand on the sand with their bundles. Said of the rules' boats, not the
+    // promised one (05d: nothing is said while she lands; her note is `homes`'). Read, with the arrow over
+    // them: there is nothing to tap on the sand. It passes by her "Next" or by the town, when they have gone
+    // up from the shore.
+    // (Home 06a2: said only when it is true. A boat brings as many as there are empty homes, so it is said
+    // only where the town has fewer homes than people while they stand there: a home taken down as she came in.)
     id: 'people',
     chapter: 2,
     kind: 'read',
-    when: (f) => f.chapter === 2 && f.sand > 0 && (f.promised === null || f.promised === 'kept'),
+    when: (f) => f.chapter === 2 && f.sand > 0 && f.homes < f.people && (f.promised === null || f.promised === 'kept'),
     done: (f) => f.chapter > 2,
     text: () => firstSale.line('first-sale.people'),
     point: () => [{ world: 'sand' }],
@@ -323,13 +338,14 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter === 2 && f.knows.people && f.orchards === 0 && !f.knows.orchard && (f.taught.has('people') || f.people >= 5),
+    when: (f) => f.chapter === 2 && f.knows.people && f.orchards === 0 && !f.knows.orchard && f.sand === 0 && (f.taught.has('people') || f.taught.has('homes') || f.people >= 5),
     done: (f) => f.orchards > 0 || f.knows.orchard || f.chapter > 2,
     text: (f) => firstSale.line(f.plot !== 'orchard' ? 'first-sale.orchard' : f.inHand === 'tree' ? 'first-sale.plant' : 'first-sale.tree'),
     point: (f) => (f.plot !== 'orchard' ? [ORCHARD_DRAWING, ALMANAC] : f.inHand === 'tree' ? [{ world: 'plot' }] : [item('tree'), NATURE]),
   },
   {
-    // Home 06a: one note when the first apples are eaten (the rules' idea `orchard`: a basket has reached a home).
+    // Home 06a: one note when the Orchard is found (the rules mark the idea `orchard` at its Discovery, before
+    // anyone has eaten: 06a2's words are true then).
     id: 'apples',
     chapter: 2,
     kind: 'read',
@@ -372,16 +388,6 @@ export const STEPS: readonly Step[] = [
     when: (f) => morning(f) && f.shut && f.blocks > 0,
     text: () => t('A building with nobody to work it is shut. Build a home beside it.'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
-  },
-  {
-    // Home 06a, step 4: the Blocks count has grown its price tag (../tray.ts, with the gold count); she buys one.
-    id: 'buy-block',
-    chapter: 2,
-    kind: 'do',
-    when: (f) => f.chapter === 2 && f.goldShown && !f.knows.buying && f.gold >= f.blockPrice,
-    done: (f) => f.knows.buying || f.chapter > 2,
-    text: () => firstSale.line('first-sale.buy'),
-    point: () => [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }],
   },
   {
     id: 'ripe',
