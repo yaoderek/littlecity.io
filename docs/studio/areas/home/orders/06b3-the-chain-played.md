@@ -1,6 +1,6 @@
 # 06b3 the first chain, played and timed            (core, by eye)
-Model: Fable   Branch: studio/home/06b3-the-chain-played   From: lights/main with 06b2 and 06d merged
-Starts: after 06b2 and 06d have merged. Beside no other Home order. Browser: yes. About 110 turns: stop at
+Model: Fable   Branch: studio/home/06b3-the-chain-played   From: lights/main with 06b2, 06d and 06e merged
+Starts: after 06b2 and 06e have merged (06d has). Beside no other Home order. Browser: yes. About 110 turns: stop at
 120 whatever is left, with the Result written.
 
 ## What the player gets
@@ -40,7 +40,7 @@ commit after each.
 
 ## Read
 `docs/studio/HOW-TO-WORK.md`. `docs/studio/areas/home.md` (top). The Results and Director's notes of 06b,
-06b2 and 06d. The Result of `06a4-the-first-day.md` (how the last stopwatch was done, and its trap: never
+06b2, 06d and 06e (the Flag is at twelve people and two finished goods; a home short of hands says so). The Result of `06a4-the-first-day.md` (how the last stopwatch was done, and its trap: never
 rebuild while a play runs).
 
 ## Not in this order

@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Four agents running, two with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
@@ -15,7 +15,7 @@ finished phases move to `LOG.md`.
     first Block 14 gold), 06a5 (no gold before the first sale) and 06a4 (dusk 45 s after the first Discovery,
     dawn after the last spar: the first Block at 7 min, no silence over 45 s on seeds 7 and 12) and 06a6 (77 of 300 worlds
     dead-ended at the Orchard; now a bad landing is refused and the plot is drawn only where it is told: 290
-    of 293 clean; `?empire=1&seed=N` true) merged. 06b (the Flag off the bar until it can be planted, a wish over a door, the card's one next thing; `ready=wish`; seen; the Flag's moment wrong, the chain unseen) merged. **06b2 the Flag's moment** (`wt-studio-flag2`, Fable, 5321) and **06d the offer and a wish's answer** (`wt-studio-offer`, Opus, rules) running. Then 06b3 the chain played, 05e, 06c.
+    of 293 clean; `?empire=1&seed=N` true) merged. 06b (the Flag off the bar until it can be planted, a wish over a door, the card's one next thing; `ready=wish`; seen; the Flag's moment wrong, the chain unseen) merged. **06b2 the Flag's moment** (`wt-studio-flag2`, Fable, 5321) running. 06d (the rules say the Flag's offer and what answers a wish; the Flag's three goods were loaves, grain and flour) merged. Then 06e homes eat finished things (rules, after 06b2), 06b3 the chain played, 05e, 06c.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
     (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
     preview in `ready=gun`), 03b (the dark water wine and plum, white whitecaps, glitter), 03e (the mist
@@ -26,9 +26,8 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. **05b the second pass** running (`wt-studio-price2`, Fable, 5322). Written: 06.
-- Trunk `e5ec0172` and on: nothing waiting to merge; the gate green at `b6da01ab`; at `853edbdf` green but for
-  the 300-seed sweep, which timed out under the full run (it now runs alone after the gate, 600 s); running at
-  `e5ec0172`. Derek's local preview (port 5198) has `e5ec0172`; the dev site
+- Trunk `0646bccd` and on: nothing waiting to merge; the gate green at `e5ec0172` (293 files, 1,919 tests, 180 s a
+  test; the 300-seed sweep alone after it, 102 s), running at the head. Derek's local preview (port 5198) has `e5ec0172`; the dev site
   https://yaoderek.github.io/littlecity-dev/ has `f7f0df67` if GitHub's build ever finished (unconfirmed: publish again after the gate). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.

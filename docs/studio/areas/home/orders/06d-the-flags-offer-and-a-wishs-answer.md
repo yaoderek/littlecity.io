@@ -140,3 +140,26 @@ boats:
   bag load, play, and are not offered the Flag with nobody (`flag-offer.test.ts`).
 - Free build: `node tools/digest.mjs | grep -v '^empire\.' | shasum` printed
   `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `0646bccd`. Free build line held, typecheck and eslint clean. A clean run: 55 tool calls, every
+line done, the numbers asked for given exactly. The one new mark in a save (`flagOffered`) is accepted:
+older saves without it are tested.
+
+**What the numbers say, and my rulings.** The measurement found that the Flag's "three goods" are loaves,
+grain and flour: a town is called ready because a home sits beside a field and a mill. And every first
+wish is a home asking for raw grain. Neither is what the player should be told. So, order 06e (rules):
+- A home eats finished things. Grain and flour are never wished for and never count among a home's goods.
+- The Flag is offered at twelve people and **two** finished goods at one home (apples and loaves, in the
+  ordinary first town): the orchard working and the first chain done.
+- Hands go to pieces in the order they were built, hives last. So her orchard and her Stall keep their
+  workers and the newest piece is the one that waits; with five pieces a town of twelve is one worker
+  short, a wish says so ("hands"), and one more house answers it. That is the "more hands" lesson, taught
+  by a home and not by the guide.
+- A rules call "would this piece on this square answer this wish?", so the interface never marks a square
+  that is near on the grid and far on foot.
+
+**For 06b3.** Read `flagOffer()` for the bar and the card, `wishAnswer` for the tap. Keep the interface's
+"a town past chapter 2 is offered the Flag" as a fallback beside the rules' answer, so no old save ever
+loses the Flag from its bar.
