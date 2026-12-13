@@ -134,10 +134,11 @@ start nothing and `fleet-command` may take the name `fleet`. README contracts: a
   ten, lose to five, and a galleon with three cogs beats five every time. That is the reason to build the
   galleon before the fort, which is what Lighthouse 6 wants.
 - A foe fights the nearest ship it sees (the change in `duel.rules.ts`) is what was asked.
-- **Two fleets in one game is not kept.** The old "Send the fleet" expedition, its seafight, landing and
-  relight scenes, and the sim's chapter 6 go in a logic order of their own (Fighting 06c, the old expedition
-  retired), before 06b draws anything: then `fleet-command` takes the id `fleet`. A save mid-expedition must
-  load with her ships back at the pier.
+- **Two fleets in one game is not kept, but the old one is not pulled out yet.** The old "Send the fleet"
+  expedition is what ends the Red Sails' war in chapter 6 today (the sim's chapter 6 sails it). It is retired
+  whole, with its seafight, landing and relight scenes, when the new war can end that chapter: after 06b,
+  09a and Lighthouse 6 (the fort). Until then 06b hides the old "Send the fleet" wherever the new command
+  shows, and its scene keeps the id `fleet-command`. A save mid-expedition must always load.
 - 06b: call `fleet.moor(x, z)` with the first boat's berth (after Sea 03d, which moves it), and mend a
   crippled fleet ship at the pier with `mendHull`.
 - The README's contracts get `claimShips`, `shipsSeen`, `atHelmOf`, `landed`, `placeLongships` in order 02c.

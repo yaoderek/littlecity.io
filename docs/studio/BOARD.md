@@ -19,8 +19,9 @@ finished phases move to `LOG.md`.
     Opus) and a `b` (seen, Fable, browser). Merged, nothing drawn: 02a the ship's gun, 03a the raid as a
     plan, 04a and 04a2 the town's defence (`defend`), 05a the duel (armed foes, boarding, crippled never
     sunk, "Take her", the wreckers' sloop; scenes `duel`, `duel-lost`). 02b the gun seen merged (`ready=gun`:
-    fire, hit, sunk; the hulk half off the screen's edge, so no link yet). **06a fleet command running**
-    (`wt-studio-fleet`, Opus). Written: 02c her timber paid when taken aboard, fitted and mended at her pier.
+    fire, hit, sunk; the hulk half off the screen's edge, so no link yet). 06a fleet command merged (pick,
+    sail, fire at, land; longship bands; scenes `fleet-command`, `fleet-fort`). **02c her timber paid when
+    taken aboard, fitted and mended at her pier, running** (`wt-studio-timber`, Opus, fix).
   - **Platform.** 05 prices, 05b a route's gold, 06 and 07 merged: a new Empire and every scene on landing 3
     (a strand at the water, seen on seeds 7, 23, 12), no seed throws, old saves keep their landing; the
     chapter card and the guide wait until she is left (`atHelm()`, scene `chapter-at-helm`, watched).
@@ -38,8 +39,8 @@ finished phases move to `LOG.md`.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 04b, Platform 08
    (the bar with no happiness number, `ready=chains`, the guide's `job`: written), Sea 10 (the
    gun's link waits on it), Sea 03b, Lighthouses 05, Fighting 05b, 03b, Sea 09, Neighbours' survey (5311).
-   Logic slots: Fighting 02c after 06a, 08a, then 07a, 09a. Lighthouse 4 takes 05a's two lines in Lighthouses
-   06. Next port 5319.
+   Logic slots: Fighting 08a, 07a, 09a. Lighthouse 4 takes 05a's two lines in Lighthouses 06. Next port 5319.
+   The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6; 06b hides its button.
 3. An edit with chains costs 3.68 ms of the 4 allowed (a Platform order with a browser, with the departure
    stall). Fighting's asks: Sea, the helm ring takes a changing size, a taken sloop joins as a cog;
    Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8 place longships, 6 and 7 claim a garrison, 9 claims
@@ -68,7 +69,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 27 | 0 | 3 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a (Opus), Sea 03, 04, Home 04, 05, 05b, 05c, Lighthouses 04, Fighting 02b (Fable). Fixes: Fighting 04a2, Sea 03c (no mend), 03d (Opus) |
+| 1 Cores | 4 | 27 | 0 | 4 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a (Opus), Sea 03, 04, Home 04, 05, 05b, 05c, Lighthouses 04, Fighting 02b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d (Opus) |
 
 ## Decisions (newest first)
 
