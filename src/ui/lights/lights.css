@@ -210,6 +210,14 @@
 @media (max-width: 640px), (pointer: coarse) {
   .lc-blocks { height: 62px; width: 52px; }
 }
+/* (Platform 08) The specials stand off from the pieces by a pencilled gap (ui.css .lc-group-after, 9px) that the
+   row's width (ui.css .lc-row) did not count: the row scrolled by it and the last price was cut. Not on a
+   phone, whose row fills the screen and scrolls. */
+@media not all and (max-width: 640px) {
+  @media not all and (pointer: coarse) {
+    .lc-lights .lc-row { width: calc(var(--lc-slots, 10) * (var(--lc-item) + 2px) - 2px + var(--lc-specials-gap, 0px)); }
+  }
+}
 /* A special piece's price: under its picture where the name is, coin and number at the name's size, in ink.
    The name is in the button's tooltip. Short of gold: the piece dims and its price takes the refusal colour. */
 .lc-item.lc-priced > .lc-btn-label { display: none; }
