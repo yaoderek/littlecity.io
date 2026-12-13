@@ -25,12 +25,14 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { Sunk } from './lights/sea/state';
+import type { BoatStep } from './lights/sea/steps';
 import type { CraftKind, KitPiece } from './lights/sea/tuning';
 import type { Foe } from './lights/fighting/foes';
 import type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
 
 export type { RoughPatch, SeaFelt, SeaLight } from './lights/sea/water';
 export type { Sunk } from './lights/sea/state';
+export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind, KitPiece } from './lights/sea/tuning';
 
 export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
@@ -471,8 +473,16 @@ export interface Empire {
   readonly boatDue: number | null;
   /** The first night (the sky's own, as `sky` reports it): 0 before it falls, 0 → 1 through it, 1 from its dawn on. */
   readonly night: number;
-  /** The settlers' boat: wrecked until repaired (chapter 3), and what mending her costs in gold. */
-  readonly boat: { repaired: boolean; cost: number };
+  /**
+   * The settlers' boat: wrecked until repaired (chapter 3), what mending her costs in gold, and whether a pier of
+   * hers stands at home for the mend (Sea 15: sea/steps.ts; true when the rules are not told where the sea is).
+   */
+  readonly boat: { repaired: boolean; cost: number; pier: boolean };
+  /**
+   * (Sea 15) The first boat's steps in order: a pier, the mend (150 gold), the lamp oil (60), casting off (free);
+   * each done or not, its gold, and what stops it now. Empty before chapter 3 and once she has cast off.
+   */
+  boatSteps(): BoatStep[];
   /** The gold a dead beacon's relighting costs now. */
   readonly beaconPrice: number;
   /** The great lights the empire has made (relit beacons): the shell adds them to the light field at boot. */
@@ -625,7 +635,7 @@ export interface Empire {
   carried(id: number, stop: number): void;
   /** A mini-game was played: `quality` 0–1. Pays gold (fishing) or blocks (felling), tapering after a few goes in a day. */
   jobPaid(job: string, quality: number, at: CellKey): { gold: number; blocks: number };
-  /** Repair the boat (from chapter 3) for `boat.cost` gold (no blocks). False: not yet, already done, or too little gold. */
+  /** Repair the boat (from chapter 3) for `boat.cost` gold (no blocks), a pier of hers standing at home. False: not yet, no pier, already done, or too little gold. */
   repairBoat(): boolean;
   /** The world's finds (`WorldPlan.finds`), once at boot. Finds already seen or used are kept by id in the snapshot. */
   setFinds(finds: readonly Find[]): void;
@@ -649,8 +659,8 @@ export interface Empire {
   readonly kit: Readonly<Record<KitPiece, boolean>>;
   /** Buy a piece of kit for the mended boat (KIT's gold). False: not mended, already aboard, or too little gold. */
   fitOut(piece: KitPiece): boolean;
-  /** Why a craft cannot cast off now (`no-oil`: the first boat has no lamp oil), or null. */
-  castOff(craft?: 'first' | number): 'no-oil' | 'unmended' | null;
+  /** Why a craft cannot cast off now (`no-oil`: the first boat has no lamp oil), or null. `going`: she casts off now (null), and the first boat's steps are done (Sea 15). */
+  castOff(craft?: 'first' | number, going?: boolean): 'no-oil' | 'unmended' | null;
   /** How far a craft sees far shapes over the mist: 90 columns, 180 with the spyglass (ships from a yard carry one). */
   farSight(craft?: 'first' | number): number;
   /** Why a seen find cannot be salvaged now: `no-grapnel` for a wreck or the timber with no grapnel aboard any craft; null when it can be. */

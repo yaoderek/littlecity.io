@@ -13,6 +13,7 @@ import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, RAISE, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
+import { boatSteps, homePier } from './steps';
 
 export function installSea(ctx: Ctx): void {
   const s = ctx.s;
@@ -89,9 +90,30 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
   const grapnel = (): boolean => s.sea.kit.grapnel || s.ships.some((sh) => sh.state !== 'building');
   /** A quarter of her kind's price (the first boat's: 40 gold). */
   const raisePrice = (kind: 'first' | keyof typeof SHIPS): number => Math.round((kind === 'first' ? RAISE.first : SHIPS[kind].price) * RAISE.share);
+  /**
+   * (Sea 15) A pier of hers stands at home with water at its end for her to lie afloat (./steps.ts `homePier`).
+   * Judged only when the rules know where the sea is (`setWater`); a rules-only Empire has nothing to judge: true.
+   */
+  const pierStands = (): boolean => {
+    if (!ctx.isWater) return true;
+    const blocks = ctx.world?.blocks;
+    return homePier(ctx.found, ctx.producerTown, ctx.isWater, (c) => !!blocks?.has(c)) !== null;
+  };
   return {
     get boat() {
-      return { repaired: s.boatRepaired, cost: BOAT_REPAIR };
+      return { repaired: s.boatRepaired, cost: BOAT_REPAIR, pier: pierStands() };
+    },
+    boatSteps() {
+      return boatSteps({
+        chapter: s.chapter,
+        gold: s.gold,
+        repaired: s.boatRepaired,
+        pier: s.boatRepaired || pierStands(),
+        oil: s.sea.kit.oil,
+        sailed: s.sea.sailed,
+        mendGold: BOAT_REPAIR,
+        oilGold: KIT.oil,
+      });
     },
     get beaconPrice() {
       return ctx.beaconPrice();
@@ -100,7 +122,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return { seen: s.seen, salvaged: s.salvaged, relit: s.relit.map((r) => r.id), mended: s.mended.map((r) => r.id) };
     },
     repairBoat() {
-      if (s.boatRepaired || s.chapter < 3 || s.gold < BOAT_REPAIR) return false;
+      if (s.boatRepaired || s.chapter < 3 || s.gold < BOAT_REPAIR || !pierStands()) return false;
       s.gold -= BOAT_REPAIR;
       s.boatRepaired = true;
       ctx.afterFind();
@@ -116,10 +138,16 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       emit('changed', null);
       return true;
     },
-    castOff(craft = 'first') {
+    castOff(craft = 'first', going = false) {
       if (craft !== 'first') return null; // a shipyard's ship is launched with all three
       if (!s.boatRepaired) return 'unmended';
-      return s.sea.kit.oil ? null : 'no-oil';
+      if (!s.sea.kit.oil) return 'no-oil';
+      // (Sea 15) Going: she casts off now, and her steps are done for good.
+      if (going && !s.sea.sailed) {
+        s.sea.sailed = true;
+        emit('changed', null);
+      }
+      return null;
     },
     farSight(craft = 'first') {
       return craft !== 'first' || s.sea.kit.glass ? FAR_SIGHT.glass : FAR_SIGHT.plain;

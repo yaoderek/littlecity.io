@@ -29,10 +29,15 @@ export interface SeaState {
   seaLights: SeaLight[];
   sunk: Sunk[];
   nextSunk: number;
+  /**
+   * (Sea order 15) The first boat has cast off once (`castOff('first', true)`): her steps are all done. A save from
+   * before it, mended with her lamp oil aboard, reads as sailed.
+   */
+  sailed: boolean;
 }
 
 export function newSea(): SeaState {
-  return { kit: { oil: false, glass: false, grapnel: false }, seaLights: [], sunk: [], nextSunk: 1 };
+  return { kit: { oil: false, glass: false, grapnel: false }, seaLights: [], sunk: [], nextSunk: 1, sailed: false };
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -47,6 +52,7 @@ export function readSea(saved: unknown, mended: boolean): SeaState {
   const s = newSea();
   if (!saved || typeof saved !== 'object') {
     if (mended) for (const p of KIT_PIECES) s.kit[p] = true;
+    s.sailed = mended;
     return s;
   }
   const o = rec(saved);
@@ -71,5 +77,7 @@ export function readSea(saved: unknown, mended: boolean): SeaState {
       });
     }
   s.nextSunk = Math.max(1, num(o.nextSunk, 1), ...s.sunk.map((h) => h.id + 1));
+  // A save from before Sea 15 has no word of it: mended with her oil aboard, she had cast off as she pleased.
+  s.sailed = 'sailed' in o ? o.sailed === true && mended : mended && s.kit.oil;
   return s;
 }
