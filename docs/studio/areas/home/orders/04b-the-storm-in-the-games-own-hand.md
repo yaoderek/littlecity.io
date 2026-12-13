@@ -174,7 +174,7 @@ Free build line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
   the drawn film.
 - Ruled: `setAtHelm` stays a plain switch while its two callers cannot overlap (the film ends before any
   helm can be taken); the first order that adds a third caller makes it a count.
-- Routed to one small Home fix order, by eye, after 06 (`06b`, not written yet): the first roof's lit
+- Routed to one small Home fix order, by eye, after 06a (`05e`, not written yet): the first roof's lit
   window by day; the fire's light following `landfallOn().lit` so the storm need not null slot 0; the
   wreck's crates on the sand before she strikes; her bow on the sand's tip at the last flash on seed 7;
   the veil started from `src/app/lights.ts` so the town is never on the page before the film.

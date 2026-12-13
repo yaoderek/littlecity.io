@@ -11,9 +11,9 @@ finished phases move to `LOG.md`.
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn, the
     promise kept through a reload) and 04b (the storm is the game's own world: 12 s, her lantern on the
     real sea, three flashes, the strike where the wreck lies, a tap skips after 1 s) merged. All seen by me
-    on the preview. Then 06 → (07 ∥ 08); 06 checks "They have a roof now…" comes on seed 7, offers the
-    Lookout cottage only by a height and takes the third-Block hold into `discover()`. A small by-eye fix
-    order after 06 (06b, unwritten; its list is in 04b's Director's notes: the lit window by day first).
+    on the preview. 06 is split: 06a (written: the morning to the first sale) → 06b → 06c → (07 ∥ 08).
+    06a also mends "They have a roof now…" not coming on seed 7. A small by-eye fix order after 06a
+    (05e, unwritten; its list is in 04b's Director's notes: the lit window by day first).
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a
     merged. **10 the helm in a fight running** (`wt-studio-helm`, Fable, browser, 5318). Written: 03b,
     06b, 06c, 07 the drawing of 07a, 09 settlers.
@@ -35,8 +35,8 @@ finished phases move to `LOG.md`.
 
 1. Ping Derek with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
    `second-block`, `almanac`). 09a returns: merge, `sim.test.ts`. 08 and Sea 10 return: look, merge.
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06 (to the
-   Flag; read it again and split it if it is over 150 turns), Sea 03b, Lighthouses 05, Fighting 05b, 03b,
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06a (the
+   morning to the first sale; then 06b a chain, a wish, the Flag; 06c goods at a glance), Sea 03b, Lighthouses 05, Fighting 05b, 03b,
    Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5319. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
