@@ -96,6 +96,8 @@ export interface Ctx {
   addBlocks(n: number, at: CellKey | null, why: EmpireEvents['blocks']['why']): void;
   blocksLeft(): number;
   held(p: SpecialPiece): number;
+  /** A piece given (a one-time gift: a lighthouse's): `n` more of it held, in her tray whatever the chapter. */
+  givePiece(p: SpecialPiece, n?: number): void;
   writeOff(c: Cost): void;
   specialPrice(p: SpecialPiece): number;
   blockPrice(n: number): number;
