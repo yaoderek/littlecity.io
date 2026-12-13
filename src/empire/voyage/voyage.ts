@@ -264,6 +264,8 @@ export interface VoyageHost {
   wrecks?: boolean;
   /** Where a ship of the player's lies (her berth), for taking her helm; else she puts out from the home berth. */
   shipAt?(id: number): { x: number; z: number; heading: number } | null;
+  /** Where the steps of the lighthouse of this id are cut (Sea's landfall.ts `landingFor`): the rowing boat lands there. Absent or null: the nearest shore. */
+  landing?(id: string): { x: number; z: number } | null;
 }
 
 /** The share of the way across at a point, as the world's generator measures it. */
@@ -561,8 +563,11 @@ export function createVoyage(host: VoyageHost): Voyage {
     }
   };
 
-  const shoreFor = (lamp: { x: number; z: number }): { x: number; z: number } => {
-    // The land column nearest her on the way to the lamp: where the rowing boat runs up.
+  const shoreFor = (lamp: { id?: string; x: number; z: number }): { x: number; z: number } => {
+    // At its steps, where there are steps (Lighthouses 04): the rower lands where the lamp carrier climbs.
+    const steps = lamp.id !== undefined ? host.landing?.(lamp.id) : null;
+    if (steps && Number.isFinite(steps.x) && Number.isFinite(steps.z)) return { x: steps.x, z: steps.z };
+    // Else the land column nearest her on the way to the lamp: where the rowing boat runs up.
     let best = { x: lamp.x + 0.5, z: lamp.z + 0.5 }, bd = Infinity;
     for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
       const x = lamp.x + dx, z = lamp.z + dz;

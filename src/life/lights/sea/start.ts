@@ -44,7 +44,7 @@ import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
-import { lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
+import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
@@ -146,8 +146,11 @@ export function startSea(host: SeaHost): Sea {
     return out;
   };
   let world = host.world();
+  // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
+  let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
   const voyage = createVoyage({
     plan,
+    landing: (id) => stepsFor(id),
     height: host.height,
     material: host.material,
     atSea: atSeaOf(world),
@@ -514,7 +517,8 @@ export function startSea(host: SeaHost): Sea {
     const lit = empire.litWater();
     const out: Standing[] = [];
     for (const f of beacons) {
-      const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2;
+      // (Lighthouses 04: the Great one stands twice a lesser one's height above the mist, as it does in the world.)
+      const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2 * (f.id === GREAT.id ? GREAT_TALL : 1);
       out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead' });
     }
     // (Home's fire: the rules' own light once it burns, else where it is laid.)
@@ -547,6 +551,7 @@ export function startSea(host: SeaHost): Sea {
   // Each lighthouse's landing (its steps and ring bolt), drawn once her sight has taken the cloud off its rock:
   // near enough its lamp that, lying beside the steps, she is in reach of it.
   const stepsOf = beacons.map((f) => ({ f, at: landingFor({ x: f.x + 0.5, z: f.z + 0.5 }, voyage.berth, { size: plan.size, height: host.height }, FIND_REACH, plan.finds.filter((q) => q !== f).map((q) => ({ x: q.x + 0.5, z: q.z + 0.5 }))) }));
+  stepsFor = (id) => stepsOf.find((q) => q.f.id === id)?.at ?? null;
   const steps: NonNullable<SeaShow['steps']> = [];
   show.steps = steps;
   let stepsSeen = -1;
