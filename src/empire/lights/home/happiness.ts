@@ -11,11 +11,11 @@
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
-import type { LightMask } from '../light';
-import { WANTS, type Want } from '../lights-api';
+import type { LightMask } from '../../light';
+import { WANTS, type Want } from '../../lights-api';
 import { landUse } from '@/rules/urban/land-use.fact';
 import { householdOf } from '@/rules/life/people.lib';
-import { FUN_REACH, FUN_SERVES, GREEN_NEAR, GREEN_PER_20, WANT_FROM, WALL_SQUARES_PER_GUARD } from './tuning';
+import { FUN_REACH, FUN_SERVES, GREEN_NEAR, GREEN_PER_20, WANT_FROM, WALL_SQUARES_PER_GUARD } from '../tuning';
 
 const FUN_ROLES = new Set(['football-pitch', 'basketball-court', 'tennis-court', 'bowling-green', 'boules-court', 'croquet-lawn', 'running-track', 'kickabout-green', 'bandstand', 'theatre', 'inn']);
 const PRIDE_ROLES = new Set(['chapel', 'temple', 'clock-tower', 'steeple', 'campanile', 'town-hall', 'obelisk', 'flagstaff']);

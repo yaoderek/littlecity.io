@@ -5,8 +5,8 @@ import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { findProducers } from './gold';
-import { countWants, wantsOf } from './happiness';
+import { findProducers } from './home/gold';
+import { countWants, wantsOf } from './home/happiness';
 import { play, played, town } from './testing';
 import { BIG, PENCIL, BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 

@@ -21,7 +21,7 @@ import type { Edit } from '@/core/world';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type Find, type Town } from '../lights-api';
 import { ENTRIES } from '@/guide/entries';
-import { recipeOf } from './discover';
+import { recipeOf } from './home/discover';
 import { skyAt } from './sky';
 import { town } from './testing';
 import { landFight, seaFight } from './war';
