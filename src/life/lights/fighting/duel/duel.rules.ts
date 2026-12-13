@@ -445,7 +445,7 @@ export default defineRules<DuelBag, Duel>({
         // Laying alongside: to the spot off her beam on its own side, then along with her, her way.
         // Not yet on her course, it makes for a spot a length astern of that one first and turns there, so its
         // hull never swings across hers.
-        const p = beside(f, her), dp = Math.hypot(p.x - f.x, p.z - f.z);
+        const p = beside(f, her);
         const along = Math.abs(turnFrom(h0, her.heading)) <= 25, [hx, hz] = directionOf(her.heading), L = f.long ?? 2 * f.r;
         const q = along ? p : { x: p.x - hx * L, z: p.z - hz * L }, dq = Math.hypot(q.x - f.x, q.z - f.z);
         if (!along && dq <= 0.6) {
