@@ -23,6 +23,7 @@ import type { Vec3 } from '@/core/mat4';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
 import { findBubbles, findDrawn, findTop, tapBubble } from '@/life/lights/finds/finds.system';
+import { lighthouseName } from '@/life/lights/lighthouses/chain';
 import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFinds, type Find, type FindMark, type FindsHost, type MarkKind } from '@/life/lights/finds/finds';
 import { holdAudio } from '@/life/sound/context';
 import { strike } from '@/life/sound/synth';
@@ -69,15 +70,18 @@ export interface FindsUi {
   dispose(): void;
 }
 
-/** A find's name as the player reads it. */
-export function findName(f: Find, done: boolean): string {
+/**
+ * A find's name as the player reads it. A lighthouse of the chain is told by its own name (`chain`: the Empire
+ * whose chain it is), lit or dead; a beacon of no chain keeps the old words.
+ */
+export function findName(f: Find, done: boolean, chain?: Pick<Empire, 'lighthouses'> | null): string {
   switch (f.kind) {
     case 'wreck':
       return t('A wreck');
     case 'ruin':
       return isHut(f) ? t('A ruined hut') : t('Old ruins');
     case 'beacon':
-      return done ? t('A beacon, burning again') : t('A dead beacon');
+      return lighthouseName(chain, f.id) ?? (done ? t('A beacon, burning again') : t('A dead beacon'));
     case 'timber':
       return t('Good timber');
     case 'shoal':
@@ -211,7 +215,7 @@ export function createFindsUi(o: {
     const i = waiting.findIndex((w) => findDrawn(o.stage, w.id));
     if (i < 0) return;
     const f = byId(waiting.splice(i, 1)[0]!.id)!;
-    const name = findName(f, rules.status(f.id).done);
+    const name = findName(f, rules.status(f.id).done, e);
     if (!name) return;
     ringBell();
     gap = NAME_GAP;
@@ -310,7 +314,7 @@ export function createFindsUi(o: {
     const key = `${f.id}|${s.done}|${mist >= 2}|${by}|${!!boat}|${price}|${Math.floor(e.gold >= price ? 1 : 0)}`;
     if (key === cardKey) return;
     cardKey = key;
-    title.textContent = findName(f, s.done);
+    title.textContent = findName(f, s.done, e);
     card.setAttribute('data-find', f.id);
     const rows: HTMLElement[] = [el('p', { text: findLine(f, s.done) })];
     const acts = actionsOf(f, s, mist, boat, price, !!host.sail);
@@ -364,7 +368,7 @@ export function createFindsUi(o: {
     for (const n of pinNodes.values()) n.remove();
     pinNodes.clear();
     for (const m of marks) {
-      const b = el('button', { class: `lc-find-pin lc-find-pin-${m.kind}`, attrs: { type: 'button', 'data-find': m.id, 'aria-label': findName(byId(m.id)!, m.kind === 'beacon-lit') } });
+      const b = el('button', { class: `lc-find-pin lc-find-pin-${m.kind}`, attrs: { type: 'button', 'data-find': m.id, 'aria-label': findName(byId(m.id)!, m.kind === 'beacon-lit', e) } });
       b.innerHTML = pinSvg(m.kind);
       b.addEventListener('click', () => api.open(m.id));
       pins.append(b);
@@ -417,7 +421,7 @@ export function createFindsUi(o: {
     },
     marks() {
       // (Look, art-2 fix 1: with its name, written beside its mark, and whether it is done.)
-      const list2 = marksOf(host).map((m) => ({ ...m, name: findName(byId(m.id)!, m.kind === 'beacon-lit'), done: rules.status(m.id).done }));
+      const list2 = marksOf(host).map((m) => ({ ...m, name: findName(byId(m.id)!, m.kind === 'beacon-lit', e), done: rules.status(m.id).done }));
       return { key: list2.map((m) => `${m.id}:${m.kind}:${m.done ? 1 : 0}`).join('|'), list: list2 };
     },
     open(id) {

@@ -1,8 +1,10 @@
 // Relight: any dead lighthouse of the chain she lies off (a fort's is won by beating its nation, not bought:
-// it is no target here). The word is the act and that lighthouse's own price; she must lie still, and a settler
+// it is no target here). The word is the act, that lighthouse's name and its own price ("Relight Wreckers' Rock
+// · 1,200 gold": the chain's lines, src/life/lights/lighthouses/chain.ts); she must lie still, and a settler
 // rows ashore with a lantern and climbs to the lamp (the voyage's errand, where the rules take the gold).
 
 import { t } from '@/i18n';
+import { relightTakes, relightWord } from '@/life/lights/lighthouses/chain';
 import { FIND_REACH } from '@/world/big/finds';
 import { defineAct, type ActWorld } from './act';
 
@@ -21,12 +23,12 @@ export default defineAct({
       .filter((f) => f.kind === 'beacon' && !forts.has(f.id) && w.status(f.id).found && !w.status(f.id).done)
       .map((f) => ({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, reach: FIND_REACH, r: 1.7 }));
   },
-  word: (w, target) => t('Relight · {gold} gold', { gold: priceOf(w, target.id) }),
+  word: (w, target) => relightWord(w.empire, target.id, priceOf(w, target.id)) ?? t('Relight · {gold} gold', { gold: priceOf(w, target.id) }),
   can: (w, target) => w.voyage.reached?.id === target.id && w.voyage.offersRelight() && w.empire.gold >= priceOf(w, target.id),
   do(w, target) {
     if (w.voyage.reached?.id !== target.id) return false;
     const why = w.voyage.relight();
-    if (why === 'gold') w.tell(t('Relighting the beacon takes {gold} gold', { gold: priceOf(w, target.id) }));
+    if (why === 'gold') w.tell(relightTakes(w.empire, target.id, priceOf(w, target.id)) ?? t('Relighting the beacon takes {gold} gold', { gold: priceOf(w, target.id) }));
     else if (why === 'moving') w.tell(t('Let her lie still first'));
     return why === null;
   },

@@ -36,3 +36,18 @@ export type Chase = 'next' | 'far' | null;
 export function chaseOf(empire: Pick<Empire, 'nextLighthouse' | 'farLighthouse'>): { next: string | null; far: string | null } {
   return { next: empire.nextLighthouse()?.id ?? null, far: empire.farLighthouse()?.id ?? null };
 }
+
+/**
+ * The relight's one word for the lighthouse of this id: its name and its own price ("Relight Wreckers' Rock ·
+ * 1,200 gold"); null if it is none of the chain (the caller keeps its plain word).
+ */
+export function relightWord(empire: Pick<Empire, 'lighthouses'>, id: string, gold: number): string | null {
+  const name = lighthouseName(empire, id);
+  return name === null ? null : lines.line('chain.relight', { name, gold });
+}
+
+/** What she is told when she is short of its gold ("Relighting Wreckers' Rock takes 1,200 gold"), or null as above. */
+export function relightTakes(empire: Pick<Empire, 'lighthouses'>, id: string, gold: number): string | null {
+  const name = lighthouseName(empire, id);
+  return name === null ? null : lines.line('chain.takes', { name, gold });
+}

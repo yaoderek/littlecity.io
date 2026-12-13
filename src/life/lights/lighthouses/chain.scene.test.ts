@@ -8,7 +8,9 @@ import { addLines } from '@/i18n';
 import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { FIND_REACH } from '@/world/big/finds';
-import { GREAT, chaseOf, lighthouseName, nameOf } from './chain';
+import type { ActWorld } from '@/life/lights/sea/acts/act';
+import relight from '@/life/lights/sea/acts/relight.act';
+import { GREAT, chaseOf, lighthouseName, nameOf, relightTakes, relightWord } from './chain';
 import lines from './chain.lines';
 import great, { GREAT_OFF } from './chain-great.scene';
 import off from './chain-off.scene';
@@ -96,7 +98,17 @@ describe("The chain's names", () => {
   });
 
   test('the word at the helm, with the name and its own price', () => {
-    expect(lines.line('chain.relight', { name: nameOf(4), gold: '1,200' })).toBe("Relight Wreckers' Rock · 1,200 gold");
-    expect(lines.line('chain.takes', { name: nameOf(4), gold: '1,200' })).toBe("Relighting Wreckers' Rock takes 1,200 gold");
+    const { e } = opened(off);
+    const gold = e.lighthousePrice('beacon-4')!.gold;
+    expect(relightWord(e, 'beacon-4', gold)).toBe("Relight Wreckers' Rock · 1,200 gold");
+    expect(relightTakes(e, 'beacon-4', gold)).toBe("Relighting Wreckers' Rock takes 1,200 gold");
+    expect(relightWord(e, 'wreck-1', 900)).toBeNull();
+    // The act's own word (src/life/lights/sea/acts/relight.act.ts): the one she lies off, not the next one's price.
+    const w = { empire: e } as unknown as ActWorld;
+    expect(relight.word(w, { id: 'beacon-4', x: 0, z: 0, reach: 6 })).toBe("Relight Wreckers' Rock · 1,200 gold");
+    expect(relight.word(w, { id: 'beacon-5', x: 0, z: 0, reach: 6 })).toBe('Relight The Mole Light · 1,500 gold');
+    // A beacon of no chain keeps the plain word.
+    const bare = { empire: { lighthouses: () => [], lighthousePrice: () => null, beaconPrice: 900 } } as unknown as ActWorld;
+    expect(relight.word(bare, { id: 'beacon', x: 0, z: 0, reach: 6 })).toBe('Relight · 900 gold');
   });
 });
