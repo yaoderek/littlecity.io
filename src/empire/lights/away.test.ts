@@ -1,12 +1,13 @@
 // Away (design 7.2): producers go on earning for up to 2 hours, lengthened by a town hall and warehouses to
 // 8; the `away` event with a sum per building; a hidden tab is time away too; a pause is not.
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { ENTRIES } from '@/guide/entries';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { awayEarnings, awayHours, TILL_SECONDS } from './shared/away';
-import { play, played, town } from './testing';
+import { play, played, town, TOWNS } from './testing';
 import { AWAY_MAX_HOURS, BOAT_EVERY } from './tuning';
 
 const HOUR = 3600_000;
@@ -99,11 +100,37 @@ describe('away', () => {
     expect(r.ripe().length).toBe(0);
   });
 
-  test('the till: a seller away fills its till and stops; a route sails on; each pays once', () => {
+  test("the till: a seller away fills its till and stops; a ship's route fills its quay the same; a town's trader sails on; each pays once", () => {
     const stall = { key: 's', kind: 'stall' as const, at: 1, rate: 0.5, staffed: true, worker: null };
-    const route = { key: 'r', kind: 'route' as const, at: 2, rate: 0.5, staffed: true, worker: null };
+    const route = { key: 'route@t1', kind: 'route' as const, at: 2, rate: 0.5, staffed: true, worker: null };
+    const ship = { key: 'ship@1', kind: 'route' as const, at: 2, rate: 0.5, staffed: true, worker: null };
     expect(awayEarnings([stall], 600, 2).gold).toBe(300);
     expect(awayEarnings([stall], 2 * 3600, 2).gold).toBe(0.5 * TILL_SECONDS);
     expect(awayEarnings([stall, route], 2 * 3600, 2).gold).toBe(0.5 * TILL_SECONDS + 3600);
+    expect(awayEarnings([ship], 600, 2).gold).toBe(300);
+    expect(awayEarnings([stall, ship], 8 * 3600, 8).gold).toBe(0.5 * TILL_SECONDS + 0.5 * TILL_SECONDS);
+  });
+
+  test('an old save with a cog on her route opens with her route and its gold; back after 8 hours her quay pays 20 minutes of her route', () => {
+    // Saved on 2026-12-13, before a route's quay was capped (Platform 05b): a cog on her route to Hale.
+    const old = JSON.parse(readFileSync(new URL('./sea/fixtures/save-route-2026-12-13.json', import.meta.url), 'utf8')) as { gold: number; now: number };
+    const r = createEmpire(1, old, old.now + 8 * HOUR);
+    expect(r.gold).toBe(old.gold);
+    expect(r.ships()).toMatchObject([{ id: 1, kind: 'cog', state: 'route', route: 'hale' }]);
+    const got: EmpireEvents['away'][] = [];
+    r.on('away', (p) => got.push(p));
+    r.setTowns(TOWNS);
+    const t = town((b) => b.house(10, 10, { w: 2, d: 2 }));
+    r.see(t.world, t.shape, t.dressing, null);
+    r.tick(old.now + 8 * HOUR, 0);
+    expect(r.ships()).toMatchObject([{ id: 1, state: 'route', route: 'hale' }]);
+    const ship = r.producers().find((p) => p.key === 'ship@1')!;
+    const trader = r.producers().find((p) => p.key === 'route@hale')!;
+    expect(ship.rate).toBeGreaterThan(0);
+    expect(got.length).toBe(1);
+    expect(got[0]!.hours).toBe(2);
+    // Her quay holds TILL_SECONDS of her route; Hale's own trader sails the whole two hours (Home's).
+    expect(got[0]!.gold).toBe(Math.floor(ship.rate * TILL_SECONDS + trader.rate * 2 * 3600));
+    expect(r.gold).toBe(old.gold + got[0]!.gold);
   });
 });

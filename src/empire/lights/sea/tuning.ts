@@ -62,7 +62,8 @@ export const TIMBER_STAND = 4;
  * The shipyard (design 12; Stage 4): what a slip builds, its price in gold, minutes on the slip (clock time, also
  * while away) and the slipway it needs. A skiff for scouting; a cog for trade (six slipways); a galleon (eight).
  * Platform 05, at the shipyard's town (1.68 g/s): skiff 1.5 min, cog 4 min (it was 600: the model's first cog came
- * 80 minutes after its yard); the galleon 18.5 min of an 80-people town with a route (4.5 g/s), 30 at Home 03's 2.75.
+ * 80 minutes after its yard); the galleon 27 min of an 80-people town with one route (3.1 g/s since Platform 05b's
+ * route rate; 4.5 before), 21 with two (4.05), 17 with three (5.0).
  */
 export const SHIPS = {
   skiff: { price: 150, minutes: 2, slip: 0, trades: false },
@@ -72,8 +73,11 @@ export const SHIPS = {
 
 export const SHIP_KINDS = ['skiff', 'cog', 'galleon'] as const;
 
-/** A ship on a route to a friendly town: about two good stalls (1.2 gold/s) at standing 50, growing with standing (2.4 at 100). */
-export const SHIP_ROUTE = { rate: 1.2 } as const;
+/**
+ * A ship on a route to a friendly town: 0.42 gold/s at standing 50 (Home 03's ×0.35 of the old 1.2, Platform 05b),
+ * growing with standing (0.84 at 100). Away, her quay holds 20 minutes of it, like a till (shared/away.ts).
+ */
+export const SHIP_ROUTE = { rate: 0.42 } as const;
 
-/** A bridge: free up to six squares in a span (the base game's arch), 40 gold each square beyond (about a bought block; kept by Platform 05: 9 s a square of chapter 6's 4.5 g/s, a 16-square span 90 s). */
+/** A bridge: free up to six squares in a span (the base game's arch), 40 gold each square beyond (about a bought block; kept by Platform 05: 13 s a square of chapter 6's 3.1 g/s, a 16-square span 2 min). */
 export const BRIDGE = { free: 6, gold: 40 } as const;

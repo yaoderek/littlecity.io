@@ -40,7 +40,7 @@ export const POWER = { lightning: 60, bomb: 200, 'big-one': 1000, growth: 1.15 }
 
 /**
  * Stage 5a, chapter 6: soldiers, warships, bridges, the nations.
- * A squad: 2,000 gold (Platform 05; was 4,000: 7.4 minutes of chapter 6's town, 4.5 g/s with its route; two of them
+ * A squad: 2,000 gold (Platform 05; was 4,000: 10.7 minutes of chapter 6's town, 3.1 g/s with its route since Platform 05b (7.4 at 4.5); two of them
  * and the cogs are the war's chest, at 300 the Red Sails fell 25 minutes into the chapter) and eight people of its
  * town, trained in two minutes of clock time. A cog carries one gun and one squad; a galleon six guns a side and three squads. The
  * player at the helm aims the flagship's guns: they count twice.
