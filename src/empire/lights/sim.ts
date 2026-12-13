@@ -787,7 +787,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         const tray = e.specials().find((x) => x.piece === step.special);
         if (!tray) continue; // not on the tray yet
         if (tray.held < 1) {
-          if (e.gold >= tray.price && e.buySpecial(step.special)) {
+          if ((e.gold >= tray.price || e.priceInBlocks(step.special) !== null) && e.buySpecial(step.special)) {
             if (step.special === 'stall') stallAt ??= play / 60;
             acted();
             say(`bought a ${step.special}`);

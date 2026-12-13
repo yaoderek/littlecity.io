@@ -7,14 +7,14 @@ import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { findProducers } from './home/gold';
 import { countWants, wantsOf } from './home/happiness';
-import { play, played, town } from './testing';
+import { knowingGold, play, played, town } from './testing';
 import { BIG, PENCIL, BLOCK_EASE, BLOCK_PRICE, BOAT_SIGHTED, FIRE_LEVELS, FIRST_BOAT, JOB, TAUGHT, TOWN_DAY, FUN_SERVES, MARKET_BONUS, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, RATE, RIPEN, SWELL } from './tuning';
 
 const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
 
 describe('mend 1: a discovery pays by what the player built', () => {
   test('a thing made only of free ground pays the least prize (2 blocks, 8 gold)', () => {
-    const e = createEmpire(1, null, 0);
+    const e = knowingGold();
     const found: EmpireEvents['discovered'][] = [];
     e.on('discovered', (p) => found.push(p));
     played((b) => entry('kickabout-green').build(b), e, entry('kickabout-green').seed);
@@ -80,7 +80,7 @@ describe('proposal 10: swelling bubbles', () => {
   };
 
   test('a ripe bubble left alone swells: plain, plump, heavy, bursting; worth half its rate a second more; crew by size', () => {
-    const e = createEmpire(1, null, 0);
+    const e = knowingGold();
     played(orchard, e);
     let t = play(e, RIPEN + 20);
     const r = () => e.ripe()[0]!;

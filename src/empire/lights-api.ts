@@ -218,6 +218,38 @@ export type SparGrant = 'barrel' | 'survivor' | 'chest' | 'far-light' | 'cat';
 export type BigDayKind = 'market' | 'wedding' | 'show' | 'supper';
 
 /**
+ * Home 02 (one idea at a time): the ideas a town meets, in the order a new game meets them. Each is a plain fact
+ * of the save (`Empire.knows`): a home stands; one Discovery made; the almanac once opened; a spar once fed;
+ * more than two people; a load of apples once eaten; a load once sold; a Block once bought; a loaf once sold
+ * or eaten; a wish once answered; the Flag planted.
+ */
+export type Idea = 'roof' | 'shape' | 'almanac' | 'fire' | 'people' | 'orchard' | 'gold' | 'buying' | 'chain' | 'wish' | 'flag';
+export const IDEAS: readonly Idea[] = ['roof', 'shape', 'almanac', 'fire', 'people', 'orchard', 'gold', 'buying', 'chain', 'wish', 'flag'];
+
+/**
+ * Home 02 (lend a hand): work a tap may start now, in the town's view. `spar`: one of the wreck's spars on the
+ * sand, carried to the first night's fire; `ripe`: a grower's ripe crop, picked and carried; `fell`: a tree in
+ * the light, felled. `pays`: what `lent` will pay for it now. Keys: `spar:<i>`, `ripe:<producer key>`, `fell:<cell>`.
+ */
+export interface Hand {
+  key: string;
+  kind: 'spar' | 'ripe' | 'fell';
+  at: CellKey;
+  pays: { gold: number; blocks: number };
+}
+/** Home 02: a hand lent: who goes (the door of their home, or the fire's cell for the castaways) and the walk there. */
+export interface Lend {
+  key: string;
+  /** Where the person sets out: their home's door, or (before two people have homes) the landing's fire. */
+  from: CellKey;
+  /** Their home's door, or null for a castaway at the fire. */
+  home: CellKey | null;
+  /** The cells walked, from `from` to beside the work (both ends included); `steps` is its length less one. */
+  walk: readonly CellKey[];
+  steps: number;
+}
+
+/**
  * A find of the world (design 8): placed by the generator (`WorldPlan.finds`, the Voyage owner's) and handed to
  * the empire with `setFinds` once the world is made (it is not saved with the empire: the world gives it back).
  */
@@ -469,6 +501,35 @@ export interface Empire {
   feedSpar(): SparGrant | null;
   /** Burn one of the player's blocks: bright for the rest of the night. False: no block, or not the night. */
   feedBlock(): boolean;
+
+  // ── Home 02: jobs by one tap, and one idea at a time ──
+  /**
+   * The work a tap may start now: each spar left through the first night, each ripe crop, each tree in the
+   * light that is not part of a producer; each only while a free person can walk to it in 40 steps or fewer,
+   * and not while it is lent. Spars come first, then ripe crops, then trees nearest first.
+   */
+  hands(): readonly Hand[];
+  /**
+   * Lend a hand: the nearest free person by the walk goes (the hand is held for them until `lent`); null when
+   * it is not offered now. Several may be lent at once, one to each free person. A hold is not saved.
+   */
+  lend(key: string): Lend | null;
+  /** The work is done (the life layer says so): pays once and lets the person go. Null: not lent, or gone. */
+  lent(key: string): { gold: number; blocks: number } | null;
+  /** Let a lent hand go unpaid (its person could not get there). */
+  unlend(key: string): void;
+  /** Does the town know this idea yet (a plain fact of the save)? */
+  knows(idea: Idea): boolean;
+  /** The town has met an idea only the town's view sees (the almanac opened, a wish answered, apples eaten). */
+  teach(idea: Idea): void;
+  /** Where the wreck's spars lie on the sand, laid by the rules within 12 steps by walk of the fire (those left; `spar:<i>` is index i). */
+  sparsAt(): readonly { key: string; at: CellKey }[];
+  /** Saplings where trees were felled: where, and seconds of play until each is a tree again (as `stumps`). */
+  saplings(): readonly { at: CellKey; back: number }[];
+  /** Seconds of play from a new game's start (at dawn) until its first dusk begins; the shell's sky should open so. */
+  readonly firstDusk: number;
+  /** What the next special piece costs in Blocks now (the first Stall, before gold is known), or null: it costs gold. */
+  priceInBlocks(piece: SpecialPiece): number | null;
   /** The trades the hand can teach: how far along each is, and the home of the one taught. */
   apprentices(): readonly { trade: Trade; done: number; of: number; taught: boolean; home: CellKey | null }[];
   /** The big days on now, and how many seconds of play each has left. */
