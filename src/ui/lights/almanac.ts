@@ -17,7 +17,8 @@
 // src/life/lights/shore/pencil.system.ts) and closes the sheet. The button appears with the first
 // Discovery. This is where the three suggestions of the old card The town asks now live.
 
-import { prizeFor, recipeOf } from '@/empire/lights/home/discover';
+import { prizeNow, recipeOf } from '@/empire/lights/home/discover';
+import { discoveryPays } from '@/empire/lights/home/rules';
 import { BEFORE_GOLD, PENCIL as PLOT } from '@/empire/lights/home/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { COLLECTION } from '@/guide/collection';
@@ -173,8 +174,8 @@ export function paysOf(e: AlmanacEmpire, entry: string, shapes: readonly Shape[]
   if (shapeOfEntry(entry)) return (shapes?.length ?? 0) === 0 ? PAY.first : PAY.next;
   const found = COLLECTION.find((x) => x.id === entry);
   if (!found) return BEFORE_GOLD.prizeMin;
-  const blocks = prizeFor(recipeOf(found).blocks).blocks;
-  return !e.knows('gold') && made < BEFORE_GOLD.first ? Math.max(BEFORE_GOLD.prizeMin, Math.min(BEFORE_GOLD.prizeMax, blocks)) : blocks;
+  const cost = recipeOf(found).blocks;
+  return (discoveryPays(e, cost) ?? prizeNow(cost, { knowsGold: e.knows('gold'), sold: false, made })).blocks;
 }
 
 /** What `n` Blocks become when the building is made inside its pencilled plot: the rules' own half as much again, rounded up (`PENCIL.bonus`). */

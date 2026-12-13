@@ -445,7 +445,7 @@ export function installHome(ctx: Ctx): void {
   }
   function sparPays(): { gold: number; blocks: number } {
     const g = nextGrant();
-    if (g === 'barrel') return goldKnown() ? { gold: FIRE_NIGHT.barrelGold, blocks: 0 } : { gold: 0, blocks: BEFORE_GOLD.barrelBlocks };
+    if (g === 'barrel') return goldKnown() && ideas.sold() ? { gold: FIRE_NIGHT.barrelGold, blocks: 0 } : { gold: 0, blocks: BEFORE_GOLD.barrelBlocks };
     return g === 'chest' ? { gold: 0, blocks: FIRE_NIGHT.chestBlocks } : { gold: 0, blocks: 0 };
   }
   /** A spar thrown on the fire: the one at place `i`, or (by the old call) the first still lying. */
@@ -464,9 +464,9 @@ export function installHome(ctx: Ctx): void {
     const grant = nextGrant();
     n.grants++;
     const at = ctx.firstHome ?? ctx.found[0]?.at ?? 0;
-    // The barrel: gold once the town knows it, a Block before (Home 02).
+    // The barrel: gold once the town knows it and has sold (Home 06a5), a Block before (Home 02).
     if (grant === 'barrel') {
-      if (goldKnown()) ctx.pay(FIRE_NIGHT.barrelGold, at, 'spar');
+      if (goldKnown() && ideas.sold()) ctx.pay(FIRE_NIGHT.barrelGold, at, 'spar');
       else ctx.addBlocks(BEFORE_GOLD.barrelBlocks, at, 'fire');
     }
     else if (grant === 'chest') ctx.addBlocks(FIRE_NIGHT.chestBlocks, at, 'fire');

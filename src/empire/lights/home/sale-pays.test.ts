@@ -5,8 +5,9 @@ import type { TownBuilder } from '@/scenario';
 import { ENTRIES } from '@/guide/entries';
 import saved from '../sea/fixtures/save-2026-12-13.json';
 import { createEmpire, type Empire, type EmpireEvents } from '../../lights-api';
+import { FIRST_DARK } from '../sky';
 import { play, town } from '../testing';
-import { BEFORE_GOLD, PENCIL } from '../tuning';
+import { BEFORE_GOLD, FIRE_NIGHT, PENCIL } from '../tuning';
 import { prizeFor, prizeNow } from './discover';
 import { HOME_BAG } from './ideas';
 import { discoveryPays } from './rules';
@@ -127,6 +128,21 @@ describe('a Discovery pays Blocks only until the first sale (Home 06a5)', () => 
     const base = again.snapshot() as unknown as Record<string, unknown>;
     const spent = createEmpire(7, { ...base, gold: 0, content: { [HOME_BAG]: { once: ['gold'], sold: true } } }, 0);
     expect(discoveryPays(spent, 10)).toEqual(prizeFor(10));
+  });
+
+  test('the first spar’s barrel waits for the first sale too: Blocks while gold is known and nothing sold, gold once sold', () => {
+    const at = (sold: boolean) => {
+      const base = createEmpire(7, null, 0).snapshot() as unknown as Record<string, unknown>;
+      const e = createEmpire(7, { ...base, content: { [HOME_BAG]: { once: ['gold'], sold } } }, 0);
+      see(e, (b) => b.house(10, 10, { w: 2, d: 1 }));
+      expect(e.knows('gold')).toBe(true);
+      play(e, FIRST_DARK + 1);
+      const gold = e.gold, blocks = e.blocks;
+      expect(e.feedSpar()).toBe('barrel');
+      return { gold: e.gold - gold, blocks: e.blocks - blocks };
+    };
+    expect(at(false)).toEqual({ gold: 0, blocks: BEFORE_GOLD.barrelBlocks });
+    expect(at(true)).toEqual({ gold: FIRE_NIGHT.barrelGold, blocks: 0 });
   });
 
   test('a save made before this change loads: one holding gold has sold, one with a Stall and no gold has not', () => {
