@@ -16,9 +16,9 @@ finished phases move to `LOG.md`.
     almanac and the first night running** (`wt-studio-home5`, Fable, browser, port 5315). Then 06 → (07 ∥ 08).
   - **Fighting.** Survey merged: the core (`areas/fighting.md`: one ring that draws tight for every gun,
     the raid as a plan of times, fleet command by pick and click) and orders 02 to 09, each an `a` (rules,
-    Opus) and a `b` (seen, Fable, browser). 02a the ship's gun by the rules merged (`14a39691`: `claimFoes`,
-    `foes()`, scene `gun`, nothing drawn). **03a the raid by the rules running** (`wt-studio-raid`, Opus).
-    Free to start: 05a the duel; 04a after 03a; 02b by browser.
+    Opus) and a `b` (seen, Fable, browser). 02a the ship's gun (`claimFoes`, `foes()`, scene `gun`) and 03a
+    the raid as a plan (`planRaid`, `stop`, `holdRaids`; the screen still runs raids the old way) merged,
+    nothing drawn. **04a the town's defence running** (`wt-studio-defence`, Opus). Next: 05a; 02b, 03b.
   - **Platform.** 05 every price re-set and 05b a route's gold merged. **06 every scene on a sound
     landing running** (`wt-studio-landing`, Opus, no browser): landing 3 (strand at the water, six crates
     in sight), prepared scenes on it, no throw on seeds with no headland (seed 62).
@@ -26,15 +26,15 @@ finished phases move to `LOG.md`.
     first three's rules merged: scenes `firstlight` (Relight · 400 gold), `dry-lamp`, `fallen-tower`.
     Prices 400, 600, 900, 1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000.
     **04 the chain seen running** (`wt-studio-lh4`, Fable, browser, port 5314). Then 05 → 06.
-- Nothing waiting to merge. Derek's local preview (port 5198) is at `41cef6f1`; the dev site
+- Nothing waiting to merge. Derek's local preview (port 5198) is at `d10a8dac`; the dev site
   https://yaoderek.github.io/littlecity-dev/ at `b3da472e`, a fresh start seen there. Links sent: `ready=dark`,
   `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, a fresh start.
 
 ## Next (in order)
 
 1. Platform 06 returns: merge, open `ready=landfall` on seeds 7, 23 and 12 myself, publish. Home 05
-   returns: its seven pictures (`.context/home-05/`), merge, publish, ping. Fighting 03a returns: merge,
-   start 04a. The first logic slot that frees: Fighting 05a. Lighthouses 04 returns: four pictures.
+   returns: its seven pictures (`.context/home-05/`), merge, publish, ping. Lighthouses 04 returns: four
+   pictures. The logic slot that frees next: Fighting 05a. After every rules merge run `sim.test.ts`.
 2. The browser that frees next, in this order: Fighting 02b, Sea 03b, Lighthouses 05, Fighting 03b,
    Sea 09, Neighbours' survey (5311). Next free port 5316. Four agents at most, two with a browser.
 3. To write: Home 04b, the storm's artist's pass (the film is a flat first drawing: the game's own hand,
@@ -44,9 +44,8 @@ finished phases move to `LOG.md`.
    4 asks `beaten('wreckers')`, 6 and 8 place longships, 6 and 7 claim a garrison, 9 claims stone.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town (`ready=beacon` shows Haverstock's name
    over number 1's rock). Fix cards: the driftwood log is small from the helm; the bar's last price is
-   clipped; the feller in `ready=hands` stands in a bush; `ready=town` still pays through `jobPaid`; the
-   Empire bar's happiness number. Home's lead to say: a friendly town's trader sails on while away; an
-   event for people stepping off her own boat at the pier (castaways).
+   clipped; the feller in `ready=hands` stands in a bush; `ready=town` pays through `jobPaid`; the bar's
+   happiness number. Home's lead: a town's trader sails on while away; castaways stepping off at the pier.
 
 ## Waiting on Derek
 
@@ -70,7 +69,7 @@ days); fleet command from above with one helm takeable; blocks already cost gold
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 20 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, Fighting 02a, 03a (Opus), Sea 03, 04, Home 04, 05, Lighthouses 04 (Fable) |
+| 1 Cores | 4 | 21 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, Fighting 02a, 03a, 04a (Opus), Sea 03, 04, Home 04, 05, Lighthouses 04 (Fable) |
 
 ## Decisions (newest first)
 
@@ -78,4 +77,4 @@ days); fleet command from above with one helm takeable; blocks already cost gold
   is the playtester and does not want to be the bottleneck: gates are pings, surveys and cores start now.
 - 2026-12-13, Derek: the campaign, start to end, third person throughout (`STUDIO.md` section 9).
 - 2026-12-13, director: ten lighthouses and the Great one, lowest dead number next; raids wait while she
-  is away from the town, at a helm or in a fight (Fighting's survey; Derek to say if he would rather not).
+  is away, at a helm or in a fight; one under way when she leaves is called off and comes again.
