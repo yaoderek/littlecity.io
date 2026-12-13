@@ -61,8 +61,7 @@ days); fleet command from above with one helm takeable; blocks already cost gold
 - A ship setting out stalls one frame 60–100 ms: `planDeparture` in `src/rules/life/ship-routes.ts` builds
   the sea graph in one frame; also 180–230 ms frames while a scene opens. A Platform fix order.
 - Phase 3: the screens for the fort, the barracks and "Send the fleet" (now Fighting's orders 06 and 09).
-- The cosy moments not yet built (the trader's crew ashore, the light that answers, birds ahead of the bow,
-  the night watchman, noon at the yard): cards, once their areas' cores pass.
+- The cosy moments (the trader's crew ashore, the light that answers, the night watchman): cards, after the cores.
 - Sound, the phone pass, the full suite: Phase 5; a quick listen by Derek earlier would be cheap.
 
 ## Agent runs so far (tell Derek the count at each gate)
@@ -76,7 +75,6 @@ days); fleet command from above with one helm takeable; blocks already cost gold
 
 - 2026-12-13, Derek: no robot player, "that could just be me"; "build first, and I'll test and refine". He
   is the playtester and does not want to be the bottleneck: gates are pings, surveys and cores start now.
-- 2026-12-13, Derek: the campaign, start to end (`STUDIO.md` section 9): wreck, blocks then gold, goods,
-  the sea, towns that join, raids, a chain of guarded lighthouses, a fleet, the Great one. Third person.
+- 2026-12-13, Derek: the campaign, start to end, third person throughout (`STUDIO.md` section 9).
 - 2026-12-13, director: ten lighthouses and the Great one, lowest dead number next; raids wait while she
   is away from the town, at a helm or in a fight (Fighting's survey; Derek to say if he would rather not).
