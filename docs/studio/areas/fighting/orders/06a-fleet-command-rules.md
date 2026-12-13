@@ -62,3 +62,19 @@ Anything drawn or clicked (06b). What squads do ashore (09a). The Red Fort and t
 
 ## Result   (the builder fills this in, then stops)
 Say first: the orders' exact names and shapes, `landed`, and the lines Lighthouses 6 and 8 write.
+
+## Director's notes (2026-12-13, after 05a and 04a2 merged)
+- 05a's foe fires and moves **only while she is at a helm**: it reads where she is from what the gun's act
+  reports, stale after 0.5 s. This order's fights happen with nobody at a helm, so the first thing to settle
+  is who a foe sees: every ship of hers afloat, wherever she is, by one function the duel and the fleet
+  both ask. Keep 05a's own tests green as they are (a foe still does nothing to a ship in harbour with no
+  order while she is ashore in her town: a fleet ship is seen once it has been given an order or a foe's
+  home holds it).
+- 05a's armed foe is `armed: { reach, lay, wait, reload }`, `boards`, `moves`, `home`, `speed`, and the
+  fourth argument to `claimFoes` (`{ moved, whole, prizes, taken }`): the longship is one of these, placed
+  the way `placeSloop` is (`src/life/lights/fighting/foes/sloop/sloop.rules.ts`). Copy its shape.
+- Crippled is 05a's (`craftPace`, "No gun", `mendHull`): use them, do not write a second crippling.
+- Keep out of `src/life/lights/sea/**`, `src/life/lights/lighthouses/**`, `src/ui/lights/**`, `src/app/**`.
+  Add `'fleet'` scenes by file name only. Run `src/empire/lights/sim.test.ts` once at the end.
+- Worktree `wt-studio-fleet`. If at turn 110 the sizing by test is not reached, stop there and say the
+  numbers at each size; do not widen the tests to fit.

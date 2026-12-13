@@ -41,3 +41,11 @@ README line. Nothing else.
 `docs/studio/HOW-TO-WORK.md`. Order 04a's Result (`04a-the-towns-defence-rules.md`), its sizing table and Ask.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (after the merge)
+- Ruled: the band stands as it ended, 36 to 64% at each size and 49% over all sizes, with one ball in five
+  from a Cannon left to itself. That is "a Cannon for each longship saves about half", and it leaves her
+  hand plainly the better gunner. Longships are not re-crewed to square the ends.
+- Her hand loses nearly nothing when every shot is tight every reload: that is a perfect player. How good
+  a real hand is belongs to 04b's ring, which must be judged with a person at it, not by this test.
+- `markFor` is kept for 04b: the Cannon's own mark, shown to her as the suggested target.
