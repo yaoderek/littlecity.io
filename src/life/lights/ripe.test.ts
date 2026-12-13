@@ -1,6 +1,6 @@
 // Ripe bubbles and gathering (ripe.system.ts): a bubble over each ripe grower; a tap gathers it through
-// `gather(key, 'tap')`; the goods go stop by stop with `carried(id, stop)` for each; the pay rises at the
-// end; a long wait gets a first coin when the work begins; a miss is not taken; nothing in Free build.
+// `gather(key, 'tap')`; the goods go stop by stop with `carried(id, stop)` for each; its one coin rises at the
+// tap, from the bubble, far or near (Home 10); a miss is not taken; nothing in Free build.
 // (No board here: the goods are taken along at a walk's pace; the people's part is the town's chains.)
 
 import { describe, expect, test } from 'vitest';
@@ -8,7 +8,7 @@ import { key } from '@/core/grid';
 import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
-import gold, { goldOn } from './gold.system';
+import gold, { goldOn, TOKEN } from './gold.system';
 import ripe, { crewOf, heapOf, ripeOn, SIZE_SCALE, sizeOf, swell } from './ripe.system';
 import { tapAt } from './taps';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
@@ -54,25 +54,39 @@ describe('ripe bubbles and gathering', () => {
     step(30);
     expect(e.calls.filter((c) => c[0] === 'carried').map((c) => c[2])).toEqual([0, 1]);
     expect(on().paid).toBe(1);
-    // Its coin is the rules' `earned` (why 'gather'), drawn by gold.system.ts: not drawn twice here.
-    expect(coins().launched).toBe(on().firsts);
+    // (Home 10) Its one coin rose at the tap; the rules' `earned` (why 'gather') at the journey's end raises no second.
+    expect(on().firsts).toBe(1);
+    e.emit('earned', { at: stops[1]!, gold: 30, why: 'gather' } as never);
+    step(3);
+    expect(coins().launched).toBe(1);
+    // (Another pay there, not a tap's, has its own coin.)
+    e.emit('earned', { at: stops[1]!, gold: 30, why: 'deal' } as never);
+    step(3);
+    expect(coins().launched).toBe(2);
   });
 
-  test('over ten seconds before the pay: a first coin as the work begins; a short one has none', () => {
+  test('(Home 10) the coin, every time: one at the tap, from the bubble, whether the pay is far off or near', () => {
     const far = [key(40, 1, 10)];
     const e = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier', golden: false }], stops: () => far });
-    const { rec, step, on } = run(e);
+    const { rec, step, on, coins } = run(e);
     step(0.6);
     tapAt(rec.stage, down(10, 10));
-    step(1);
+    step(0.1);
     expect(on().firsts).toBe(1);
+    expect(coins().launched).toBe(1);
+    // It rises from where the click was: over the pier, not from where the load is carried to.
+    const coin = rec.spawned.filter((r) => r.visible && !r.released && r.params[3] === TOKEN).at(-1)!;
+    expect(Math.abs(coin.matrix[12]! - 10.5)).toBeLessThan(1.5);
     const e2 = fakeEmpire({ ripe: [{ key: 'pier@1', at: key(10, 1, 10), kind: 'pier', golden: false }], stops: () => [key(11, 1, 10)] });
     const r2 = run(e2);
     r2.step(0.6);
     tapAt(r2.rec.stage, down(10, 10));
+    r2.step(0.1);
+    expect(r2.coins().launched).toBe(1);
     r2.step(10);
-    expect(r2.on().firsts).toBe(0);
+    expect(r2.on().firsts).toBe(1);
     expect(r2.on().paid).toBe(1);
+    expect(r2.coins().launched).toBe(1);
   });
 
   test('a tap that misses every bubble is not taken', () => {
