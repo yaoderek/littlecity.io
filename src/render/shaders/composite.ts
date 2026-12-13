@@ -624,6 +624,10 @@ void main(){
     // (Past the world's edge, mist as deep as it gets: mistAt gives nothing there, and within a few
     // columns of the edge no light clears it, along a bank that wanders: the edge is never seen.)
     vec4 m = mistAt(wp.xz);
+#ifdef PERSP
+    // (Sea 03e: from the water the far cloud is sunlit where the look passes over lit water.)
+    gSeaCalm = seaAcross(uEye.xz, rayM.xz);
+#endif
     float lit = m.r, seen = m.g;
     vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
     seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
