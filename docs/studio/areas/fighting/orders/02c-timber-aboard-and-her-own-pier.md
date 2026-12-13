@@ -96,3 +96,11 @@ along the pier, `berth` in the `Lying` must be where she then lies.
 - Director: the gun's tag now shows only while she lies within half a column of her berth (it was 2.5). Worth a
   look in the built game at `ready=fitout` that it still shows.
 - Sea 03d: `homePier` (fleet/scenes.ts) is what the gun's and duel's tests and both scenes ask for the berth.
+
+## Director's notes (after the merge)
+- Seen by me in the built preview at `81db8819`: "Gun · 250 gold" still shows over her at the berth in
+  `ready=fitout` (seeds 7, 1) and `ready=voyage`. The narrower half-column rule holds on screen.
+- For 05b: the mend tag asks `unmended(craft, lyingOf(voyage))` and calls `mendHull(craft, lies)`. For 06b:
+  a fleet ship is fitted and mended at her own berth (`fleet.moor`), not the first boat's.
+- Only her ship at the helm takes timber aboard; a fleet ship sent by order does not. That stands until
+  06b is seen. The refusal reasons ("helm", "away") have no lines: the tag is simply not there.

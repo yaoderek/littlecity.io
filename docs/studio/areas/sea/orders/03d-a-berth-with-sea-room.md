@@ -115,3 +115,13 @@ of seeds 1 to 50, stop: write what the best rule gives, seed by seed where it fa
 ### Asks
 - Fighting (06a): `seaSpot` now starts from the sea's own berth; the duel and hulk scenes' spots may shift a
   little. Their scene tests were not run here.
+
+## Director's notes (after the merge)
+- Seen by me in the built preview at `81db8819`, `ready=fitout` on seeds 7, 1, 23, 12 and `ready=voyage` on
+  seed 7 (`.context/director/berth-*.png`): she lies on open water with her bow to the sea, clear of every
+  shore, and reads as moored off the strand. On seed 7 she is some nine columns from the town's pier and
+  its crates; that is far, but it reads as a boat at anchor off the town, so it stands.
+- The kit's crates stay on the pier and their tags fly to her. If a later order wants her nearer the pier,
+  the pier moves to the berth, never the berth back under a shore.
+- `homeBerth(st, seed)` in `sea/scenes.ts` is the one way a scene asks where she lies. Fighting 06b moors
+  the fleet from it.
