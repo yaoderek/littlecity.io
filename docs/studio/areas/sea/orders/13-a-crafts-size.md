@@ -32,3 +32,33 @@ In this order, a commit after each.
 The duel reading it (Fighting's, afterwards). Any size changed. Anything drawn.
 
 ## Result   (the builder fills this in, then stops)
+
+Commits: bde216dc (line 1), dbcb92df (line 2) and this Result. Rules only; no browser, no picture.
+
+**Done when.**
+1. Done. `SKIFF_SCALE` (0.72) and `drawingOf(kind)` now live in `src/empire/voyage/sailing.ts` beside `HULL`,
+   word for word; `src/life/lights/ships/director.ts` imports them and re-exports them
+   (`export { drawingOf, SKIFF_SCALE }`), so `yard.system.ts`, `fleet.system.ts` and `director.test.ts` read them
+   as before, unchanged. sailing.ts imports only a type from `@/empire/lights-api`, `@/parts/actors/ships/rig`
+   and `@/style/boats`: nothing from life. Shown by director.test.ts (unchanged, passes) and
+   src/empire/voyage/sailing.test.ts "a ship's is her drawing's rig at her drawing's scale; the drawings'
+   numbers are the ones they were".
+2. Done. `hullOf(kind: CraftKind): readonly [length, beam]` in sailing.ts: `first` gives `HULL` itself; `dinghy`
+   the fishing boat she is drawn as, unscaled (`BOATS.fishLength` × `BOATS.fishBeam`, src/life/lights/sea/meshes.ts
+   `dinghyMesh`); skiff, cog, galleon `rigOf(drawingOf(kind).hull, 0)` as (bow − stern) × scale by
+   2 × halfBeam × scale. `lengthOf` in fleet.system.ts now reads `hullOf` and halves it (bit-identical: halving
+   is exact), keeping no sum of its own; its `rigOf` import is gone. Tests in src/empire/voyage/sailing.test.ts:
+   "every kind of craft the game has gives a size", "the first boat's is HULL", "a bigger craft is longer than a
+   smaller one: dinghy, skiff, cog, galleon".
+   Sizes (columns, long × beam): first 3.10 × 1.25; skiff 2.405 × 1.08; cog 3.34 × 1.50; galleon 6.04 × 1.50;
+   dinghy 1.10 × 0.44.
+   Trap worth knowing: the skiff (a small cog at 0.72) is shorter than the first boat (2.4 against 3.1), so
+   "bigger is longer" holds among the bought ships and the dinghy, not against the first boat.
+3. Done. `src/empire/voyage src/life/lights/ships`: 6 files, 59 tests passed (55 before, 4 new). Typecheck clean.
+   eslint clean on sailing.ts, sailing.test.ts, director.ts, fleet.system.ts.
+
+**Not done.** Nothing in this order. The duel does not read `hullOf` (Fighting's, afterwards).
+
+**Asks.** None.
+
+**Free build:** 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 (unchanged).
