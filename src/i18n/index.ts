@@ -49,6 +49,8 @@ export type Table = Record<string, Entry>;
 
 let lang: Lang = 'en';
 let table: Table = {};
+/** The lines of content found by file name (`*.lines.ts`, ./content.ts), by language; English included. */
+const extra: Record<Lang, Table> = Object.fromEntries(LANGS.map((l) => [l, {}])) as unknown as Record<Lang, Table>;
 let rules: Intl.PluralRules | null = null;
 
 const isLang = (s: string | null | undefined): s is Lang => !!s && (LANGS as readonly string[]).includes(s);
@@ -126,10 +128,32 @@ export function num(n: number): string {
   return n.toLocaleString(LOCALE[lang]);
 }
 
+/**
+ * Adds a piece of content's own lines (./content.ts: `*.lines.ts`), every language at once. Its keys are its
+ * own (`<name>.…`): the shared tables are read first, so a content line never stands for a shared one.
+ */
+export function addLines(byLang: Readonly<Record<Lang, Readonly<Table>>>): void {
+  for (const l of LANGS) Object.assign(extra[l], byLang[l]);
+}
+
+/** A content line (keyed `<name>.…`) in the player's language, else its English; null for a key no content has. */
+function contentLine(key: string, vars?: Vars): string | null {
+  const hit = extra[lang][key] ?? extra.en[key];
+  if (hit === undefined) return null;
+  if (typeof hit === 'string') return fill(hit, vars, num);
+  const n = Number(vars?.n ?? 0);
+  const form = hit[(lang === 'en' || extra[lang][key] ? pluralRules() : new Intl.PluralRules('en')).select(n)] ?? hit.other;
+  return fill(form ?? key, vars, num);
+}
+
 /** One of the game's lines in the player's language, with its details filled in. */
 export function t(line: string | Plural, vars?: Vars): string {
   if (typeof line === 'string') {
     const hit = table[line];
+    if (hit === undefined) {
+      const own = contentLine(line, vars);
+      if (own !== null) return own;
+    }
     return fill(typeof hit === 'string' ? hit : line, vars, num);
   }
   const n = Number(vars?.n ?? 0);
