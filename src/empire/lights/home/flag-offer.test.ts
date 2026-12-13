@@ -76,14 +76,14 @@ describe('Empire.flagOffer()', () => {
     e.see(empty.world, empty.shape, empty.dressing, null);
     const t = onShore(goodTown);
     e.see(t.world, t.shape, t.dressing, null);
-    let at = play(e, 1200);
+    const at = play(e, 1200);
     const o = e.flagOffer();
     expect(o.people, JSON.stringify(o)).toBeGreaterThanOrEqual(12);
     expect(o.goods.length).toBeGreaterThanOrEqual(3);
     expect(o).toMatchObject({ offered: true, peopleShort: 0, goodsShort: 0 });
     // The town pulled down: nobody counted, nothing reaching a home; still offered.
     e.see(empty.world, empty.shape, empty.dressing, null);
-    at = play(e, 5, at);
+    play(e, 5, at);
     expect(e.flagOffer()).toMatchObject({ offered: true, people: 0, peopleShort: 12, goodsShort: 3 });
     expect(e.specials().some((x) => x.piece === 'flag')).toBe(true);
     // Kept in the save.
