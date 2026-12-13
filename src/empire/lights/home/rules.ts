@@ -5,7 +5,7 @@ import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
-import { type BigDayKind, type Empire, type Gathering, type Good, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS, type Wish } from '../../lights-api';
+import { type BigDayKind, type Empire, type FlagOffer, type Gathering, type Good, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS, type Wish } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
 import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
@@ -13,8 +13,8 @@ import { MADE_FROM } from './chains';
 import { entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import type { Found } from './gold';
 import { wantsOf } from './happiness';
-import { col, eaten, type HomeGoods, wishesOf } from './goods';
-import { offered, type OfferFacts } from './offer';
+import { col, eaten, type HomeGoods, WISH_GOODS, wishesOf } from './goods';
+import { flagOffer, offered, type OfferFacts } from './offer';
 import { staff } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
@@ -33,9 +33,11 @@ interface Home03 {
   wishes: Wish[];
   excess: Map<string, Map<Good, number>>;
   offered(thing: string): boolean | undefined;
+  /** (Home 06d) The Flag's offer and what is missing. */
+  flagOffer(): FlagOffer;
 }
 function home03(): Home03 {
-  return { homes: [], lived: new Set(), wishes: [], excess: new Map(), offered: () => undefined };
+  return { homes: [], lived: new Set(), wishes: [], excess: new Map(), offered: () => undefined, flagOffer: () => flagOffer({ knows: () => false, people: 0, bestGoods: 0, built: new Set(), flags: 0 }, false) };
 }
 
 /** A seller's unsold loads by good, kept in Home's bag of the save (seller key → good → loads). */
@@ -159,14 +161,31 @@ export function installHome(ctx: Ctx): void {
     const built = new Set<string>([...ctx.found.map((p) => p.kind), ...s.discovered]);
     for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
     if (ctx.flags > 0) built.add('flag');
-    let best = 0;
-    for (const h of goods.homes) best = Math.max(best, h.goods.size);
-    return { knows: (i) => ideas.knows(i), people: awake(), bestGoods: best, built, flags: ctx.flags };
+    let best: HomeGoods | null = null;
+    for (const h of goods.homes) if (!best || h.goods.size > best.goods.size) best = h;
+    const top = best;
+    const bestHas = top ? WISH_GOODS.filter((g) => top.goods.has(g)) : [];
+    return { knows: (i) => ideas.knows(i), people: awake(), bestGoods: best?.goods.size ?? 0, bestHas, built, flags: ctx.flags };
+  }
+  /** (Home 06d) Once the Flag is offered it stays offered: marked `flagOffered` in Home's bag (missing in older saves: their numbers say it). */
+  function flagLatched(): boolean {
+    const b = s.content[HOME_BAG] as { flagOffered?: unknown } | undefined;
+    return !!b && typeof b === 'object' && b.flagOffered === true;
+  }
+  function flagNow(): FlagOffer {
+    const o = flagOffer(offerFacts(), flagLatched());
+    if (o.offered && !flagLatched()) {
+      const b = s.content[HOME_BAG] as object | undefined;
+      s.content[HOME_BAG] = Object.assign(b && typeof b === 'object' ? b : { once: [] }, { flagOffered: true });
+    }
+    return o;
   }
   function offeredNow(thing: string): boolean | undefined {
+    if (thing === 'flag') return flagNow().offered;
     return offered(thing, offerFacts());
   }
   goods.offered = offeredNow;
+  goods.flagOffer = flagNow;
   function restaff(): void {
     // Hands wanted: each worker takes the shut producer nearest their door by walk (Round A, proposal 3).
     // The taught trades (woodcutter, fisher, gatherer) are hands added: they never take a worker from a building.
@@ -760,6 +779,8 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return home.goods.homes.some((h) => !h.green) ? 'green' : null;
     },
     wishes: () => home.goods.wishes,
+    // The rules' own answers the interface has guessed at (Home 06d).
+    flagOffer: () => home.goods.flagOffer(),
     // People start from the first town (Home 03b).
     embark: (n) => home.reach.embark(n),
     land: (n, at) => home.reach.land(n, at),
