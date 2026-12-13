@@ -32,7 +32,8 @@ import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
 import { helmJob, type HelmJob } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import { createVoyage, type Voyage } from '@/empire/voyage/voyage';
-import { hullFits, type Boat, type SeaWind } from '@/empire/voyage/sailing';
+import { deepestIn, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
+import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
@@ -56,7 +57,9 @@ import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
-import duel from '@/life/lights/fighting/duel/duel.rules';
+import duel, { boxOfFoe } from '@/life/lights/fighting/duel/duel.rules';
+import { fleetOf } from '../ships/fleet.system';
+import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
@@ -170,7 +173,38 @@ export function startSea(host: SeaHost): Sea {
   let world = host.world();
   // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
   let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
+  // (Sea 14) Every other craft on the water as it is drawn now, each its rectangle (the duel's for a foe): what her
+  // helm meets as a shore. A prize keeps the size its foe last had; the trader's cog is pointed the way it last moved.
+  const foeSize = new Map<string, { long?: number; beam?: number; r: number }>();
+  const trader = { x: NaN, z: NaN, heading: 0 };
+  const hullsAfloat = (): Afloat[] => {
+    const out: Afloat[] = [];
+    const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
+    for (const f of empire.foes()) {
+      if (!f.afloat) continue;
+      foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
+      box(`foe:${f.id}`, boxOfFoe(f));
+    }
+    for (const p of contentOf(empire, duel)?.prizes() ?? []) {
+      if (out.some((o) => o.what === `foe:${p.id}`)) continue;
+      box(`foe:${p.id}`, boxOfFoe({ x: p.x, z: p.z, heading: p.heading, ...(foeSize.get(p.id) ?? { r: FOE_HULL }) }));
+    }
+    for (const s of fleetOf(view.stage)) {
+      const [long, beam] = craftHull(s.kind);
+      out.push({ what: `ship:${s.id}`, x: s.x, z: s.z, heading: (s.yaw * 180) / Math.PI - 180, long, beam });
+    }
+    const tb = townsLife(view.stage)?.boat;
+    if (tb) {
+      const moved = Math.hypot(tb.x - trader.x, tb.z - trader.z);
+      if (moved > 0.02 && Number.isFinite(moved)) trader.heading = (Math.atan2(-(tb.x - trader.x), -(tb.z - trader.z)) * 180) / Math.PI;
+      [trader.x, trader.z] = [tb.x, tb.z];
+      const [long, beam] = craftHull('cog');
+      out.push({ what: 'trader', x: tb.x, z: tb.z, heading: trader.heading, long, beam });
+    }
+    return out;
+  };
   const voyage = createVoyage({
+    hulls: hullsAfloat,
     plan,
     landing: (id) => stepsFor(id),
     height: host.height,
@@ -861,7 +895,11 @@ export function startSea(host: SeaHost): Sea {
       const set = met?.effect.set;
       if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
         const nx = b.x + set.x * dt, nz = b.z + set.z * dt;
-        if (hullFits(voyage.solid, nx, nz, b.heading)) Object.assign(voyage.boat as Boat, { x: nx, z: nz });
+        // (Sea 14: the set carries her no deeper into another hull than she lies.)
+        const [hl, hb] = craftHull(voyage.craft.kind);
+        const at = (x: number, z: number): HullBox => ({ x, z, heading: b.heading, long: hl + 2 * HULL_GAP, beam: hb + 2 * HULL_GAP });
+        const others = voyage.hulls();
+        if (hullFits(voyage.solid, nx, nz, b.heading) && deepestIn(at(nx, nz), others) <= deepestIn(at(b.x, b.z), others) + 1e-9) Object.assign(voyage.boat as Boat, { x: nx, z: nz });
       }
       // Landfall: the relight's shore is remembered while it plays; once the lamp has caught the pennant rises
       // and the view lifts from the helm to the whole shore, where the build bar is (W or a click on her: the helm).
