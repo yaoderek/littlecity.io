@@ -13,6 +13,9 @@ import { FIRST_TOWN_SHARE, TOWN_HOUSES, TOWN_REACH, traderWay } from './towns';
 
 afterAll(() => setMapSize(48));
 
+/** The chain's lighthouses appended to the finds (./lighthouses.ts; their own test holds them). */
+const ofChapter3 = (f: { id: string }): boolean => !/^beacon-\d+$|^great$/.test(f.id);
+
 const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
 const made = new Map<number, EmpireWorld>();
 const worldOf = (seed: number): EmpireWorld => {
@@ -50,11 +53,11 @@ describe('the survivor towns', () => {
       // Its own island: not the home landmass, holding the town and nobody's finds.
       expect(t.landmass).not.toBe(plan.landing.land);
       expect(land.holds.filter((h) => h.kind === 'survivor-town').length).toBe(1);
-      expect(plan.finds.filter((f) => f.landmass === t.landmass && f.kind !== 'wreck' && f.kind !== 'shoal')).toEqual([]);
+      expect(plan.finds.filter(ofChapter3).filter((f) => f.landmass === t.landmass && f.kind !== 'wreck' && f.kind !== 'shoal')).toEqual([]);
       // Not in the home light, nor seen from it at the start.
       expect(Math.hypot(t.x - fire.x, t.z - fire.z)).toBeGreaterThan(FIRE_REACH + LAND_SIGHT + TOWN_REACH);
       // Not on a find: no find inside its clearing.
-      for (const f of plan.finds) expect(Math.hypot(f.x - t.x, f.z - t.z), `${f.id} by ${t.id}`).toBeGreaterThan(TOWN_REACH);
+      for (const f of plan.finds.filter(ofChapter3)) expect(Math.hypot(f.x - t.x, f.z - t.z), `${f.id} by ${t.id}`).toBeGreaterThan(TOWN_REACH);
       // Its middle on its own land, its berth open water.
       expect(terrain.height[Math.round(t.x) + Math.round(t.z) * n]).toBeGreaterThan(0);
       expect(terrain.height[t.berth.x + t.berth.z * n]).toBe(0);

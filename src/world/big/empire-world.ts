@@ -30,10 +30,12 @@ import { MAT_RIVER } from '@/terrain/terrain2';
 import { placeFinds, type Find } from './finds';
 import { reserveTowns, settleTowns, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
+import { placeLighthouses, type WorldLighthouse } from './lighthouses';
 
 export type { Find, FindKind } from './finds';
 export type { WorldTown } from './towns';
 export type { WorldNation } from './nations';
+export type { WorldLighthouse } from './lighthouses';
 
 /** The empire's map, columns a side. */
 export const EMPIRE_SIZE = 256;
@@ -144,6 +146,11 @@ export interface WorldPlan {
    * harbour, their outposts. Placed after everything else, so nothing earlier moves. Also a `fort` in `holds`.
    */
   nations: WorldNation[];
+  /**
+   * The chain of lighthouses (Lighthouses, ./lighthouses.ts): numbers 1 to 10 and the Great one (11), placed
+   * last, so nothing earlier moves. Numbers 2 to 5 and 7 to 10 and the Great one are also `beacon` finds.
+   */
+  lighthouses: WorldLighthouse[];
 }
 
 export interface EmpireWorld {
@@ -623,21 +630,28 @@ function generate(seed: number, variant: number, withNations: boolean): EmpireWo
   // The home landmass's woods and the old empire's ruins are the only pieces at the start.
   const world: World = { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors: new Map(), edges: new Map() };
   setMapSize(size);
-  return {
-    world,
-    terrain,
-    plan: {
-      size,
-      landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds },
-      capital: { land: cp.id, x: cp.x, z: cp.z },
-      lands,
-      near,
-      finds: placed.finds,
-      seaway: placed.seaway,
-      towns: grown.towns,
-      nations: settled.nations,
-    },
+  const plan: WorldPlan = {
+    size,
+    landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds },
+    capital: { land: cp.id, x: cp.x, z: cp.z },
+    lands,
+    near,
+    finds: placed.finds,
+    seaway: placed.seaway,
+    towns: grown.towns,
+    nations: settled.nations,
+    lighthouses: [],
   };
+  // The chain of lighthouses (./lighthouses.ts, Lighthouses), last of all: number 1 is the beacon above, 6 the
+  // Red Sails' fort; the rest and the Great one are appended to the finds as dead beacons.
+  plan.lighthouses = placeLighthouses(seed, plan, height, owner);
+  plan.finds = [
+    ...placed.finds,
+    ...plan.lighthouses
+      .filter((l) => l.kind !== 'fort' && l.id !== 'beacon')
+      .map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass })),
+  ];
+  return { world, terrain, plan };
 }
 
 /** The drawn island's land is one piece (an archipelago would leave the home landmass in bits). */
