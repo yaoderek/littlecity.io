@@ -74,7 +74,7 @@ export function foesOf(ctx: Ctx): Foe[] {
   const out: Foe[] = [];
   const claims = registryOf(ctx).claims;
   for (const owner of [...claims.keys()].sort()) {
-    let list: readonly FoeClaim[] = [];
+    let list: readonly FoeClaim[];
     try {
       list = claims.get(owner)!.list();
     } catch {
