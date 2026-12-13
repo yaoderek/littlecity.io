@@ -63,3 +63,7 @@ Fleets (06). The old sea fight in `src/life/lights/battle/` (06b deletes it). Wr
   the bow chaser and the swivel too (scenes `gun-chase`, `gun-swivel`).
 - Also yours now: `src/life/lights/fighting/foes/**` for `long`, and `hulk.show.ts`. Not yours:
   `src/life/lights/sea/**` outside `acts/`.
+- (later the same day) Lighthouses 05 has merged: `src/life/lights/sea/start.ts` now also offers "Carry up"
+  beside the relight; leave that alone. One small thing of Fighting's from its pictures: in `ready=price`
+  the "Gun · 250 gold" tag sits over the boat at her berth. Move the tag so the boat shows (`gun-tag.png`).
+- Never run a test command without naming files. Pictures go in `.context/fighting-05b/`.

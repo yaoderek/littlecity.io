@@ -139,3 +139,11 @@ Written before much of the trunk it now starts from. What has changed:
   and once by night: lanterns and smoke must read on amber, not on the old grey.
 - Never run a test command with no file named. Scene tests can take 60 s beside other agents: run a
   timed-out one again alone before believing it.
+
+## Director's notes (after the merge)
+- Merged whole at `11be63e1`. Seen by me on the preview: the casks and "Load 2 casks of oil · 100 gold" on
+  the pier's end in `ready=price`; "Carry up 2 casks", the stage, the casks and the lanterns from the helm
+  in `ready=dry-lamp`. The relight and the gift I took from the builder's pictures.
+- Not seen by anyone, so not told to Derek as in: the block half, the plain gift line, a reload after a gift.
+- The Asks are order 05b (the second pass), with a scene that wants blocks. The Gun tag over the boat at
+  her berth went to Fighting 05b. `given(id)` on the Empire goes with Lighthouses 06.
