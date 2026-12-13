@@ -1,0 +1,56 @@
+/* (Home 06b) A wish over a door (./wanted.ts): one small drawn picture on a scrap of the game's paper, an ink
+   line round it, a little tail toward the door. The only thing over the town that takes a tap. Warm, never grey. */
+.lc-wishes { z-index: 0; }
+.lc-wish {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  margin: -8px 0 0;
+  transform: translate(-50%, -100%);
+  transform-origin: 0 0;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  color: var(--lc-ink);
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 52% 48% 50% 50% / 50% 52% 48% 50%;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--lc-ink) 22%, transparent);
+  font: inherit;
+  animation: lc-wish-in 0.5s ease-out both, lc-wish-bob 2.6s ease-in-out 0.5s infinite;
+}
+.lc-wish::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--lc-card);
+  border-right: 1.6px solid var(--lc-ink);
+  border-bottom: 1.6px solid var(--lc-ink);
+  rotate: 45deg;
+  border-radius: 0 0 2px 0;
+}
+.lc-wish-art { width: 20px; height: 20px; display: block; position: relative; z-index: 1; }
+.lc-wish:hover { background: color-mix(in srgb, var(--lc-card) 86%, #f6c66a); }
+.lc-wish:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
+.lc-wish.lc-wish-heart { pointer-events: none; cursor: default; animation: lc-wish-heart 1.5s ease-out both; }
+.lc-lights-map .lc-wishes, .lc-hud-hidden .lc-wishes { display: none; }
+@keyframes lc-wish-in { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }
+@keyframes lc-wish-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
+@keyframes lc-wish-heart {
+  0% { scale: 1; opacity: 1; translate: 0 0; }
+  18% { scale: 1.35; }
+  60% { scale: 1.1; opacity: 1; translate: 0 -8px; }
+  100% { scale: 0.9; opacity: 0; translate: 0 -22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-wish { animation: none; }
+  .lc-wish.lc-wish-heart { animation: lc-wish-heart 1.5s linear both; }
+}
