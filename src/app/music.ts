@@ -15,6 +15,7 @@
 // volume), and the element's volume otherwise. All the pieces play through the one audio element
 // (the one the first gesture allowed to sound), so the gain node is made once.
 
+import { holdAudio, releaseAudio } from '@/life/sound/context';
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_EVENT, readVolume, soundOn } from '@/life/sound/volume';
 
 /** The pieces' files in public/music, the first the one the game began with. */
@@ -108,9 +109,10 @@ export function createMusic(urls: readonly string[] = PIECES.map((name) => `${im
       element = new Audio();
       element.preload = 'auto';
       element.src = urls[track]!;
-      const Ctx = window.AudioContext;
-      if (typeof Ctx === 'function') {
-        context = new Ctx();
+      if (typeof window.AudioContext === 'function') {
+        // The page's one shared context, made as the page loads (src/life/sound/context.ts): a second one
+        // built here would be paid for inside the player's first tap.
+        context = holdAudio();
         gain = context.createGain();
         gain.gain.value = 0;
         context.createMediaElementSource(element).connect(gain).connect(context.destination);
@@ -121,6 +123,7 @@ export function createMusic(urls: readonly string[] = PIECES.map((name) => `${im
       // No audio here (or not this kind): the game is silent, as it was.
       element = null;
       gain = null;
+      if (context) releaseAudio();
       context = null;
       return;
     }
@@ -186,7 +189,8 @@ export function createMusic(urls: readonly string[] = PIECES.map((name) => `${im
       if (again !== null) clearTimeout(again);
       element?.pause();
       element = null;
-      void context?.close();
+      if (context) releaseAudio();
+      context = null;
     },
   };
 }
