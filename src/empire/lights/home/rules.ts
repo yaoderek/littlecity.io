@@ -25,7 +25,7 @@ import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach; prizeTown(): PrizeTown }>();
+const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean; goods: Home03; reach: Reach; prizeTown(): PrizeTown; shownRate(): number }>();
 
 /** Home 03's session state: what reaches each home, the homes lived in, the wishes shown, loads a minute left unsold. */
 interface Home03 {
@@ -345,6 +345,21 @@ export function installHome(ctx: Ctx): void {
     for (const b of ctx.list) if (b.kind === 'barn' && b.staffed && (keyX(b.at) - x) ** 2 + (keyZ(b.at) - z) ** 2 <= BARN_REACH * BARN_REACH) return b;
     return null;
   }
+  // (Home 10c) The shown rate: the steady rate and what the town gathered by itself ('auto') in the last
+  // SHOWN.window seconds of play, over that window (over the play since the load while there has been less,
+  // but never over less than SHOWN.least, so one early pay does not read as a fortune). Not saved: after a
+  // load it starts from the steady rate and fills in. Only the count reads it; everything else keeps `rate`.
+  const SHOWN = { window: 120, least: 30 } as const;
+  const autoPaid: { at: number; gold: number }[] = [];
+  const loadedAt = s.played;
+  function shownRate(): number {
+    const from = s.played - SHOWN.window;
+    while (autoPaid.length > 0 && autoPaid[0]!.at <= from) autoPaid.shift();
+    if (autoPaid.length === 0) return ctx.rate;
+    let sum = 0;
+    for (const a of autoPaid) sum += a.gold;
+    return ctx.rate + sum / Math.min(SHOWN.window, Math.max(SHOWN.least, s.played - loadedAt));
+  }
   function gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null {
     const i = s.ripe.indexOf(key);
     const p = ctx.byKey.get(key);
@@ -372,6 +387,7 @@ export function installHome(ctx: Ctx): void {
     if (by === 'auto') {
       const barn = barnFor(p);
       ctx.pay(gold, barn ? barn.at : p.at, 'auto');
+      if (gold > 0) autoPaid.push({ at: s.played, gold });
     } else if (by === 'tap') ctx.pay(gold, p.at, 'gather');
     else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
     if (by === 'tap') learn('gatherer', p.at);
@@ -712,7 +728,7 @@ export function installHome(ctx: Ctx): void {
       if (kind === 'orchard') ideas.mark('orchard');
     },
   });
-  homeOf.set(ctx, { ideas, lending, firstStall, goods, reach, prizeTown });
+  homeOf.set(ctx, { ideas, lending, firstStall, goods, reach, prizeTown, shownRate });
   Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar: () => feedSpar(), discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
 }
 
@@ -767,6 +783,9 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     get rate() {
       return ctx.rate;
+    },
+    get shownRate() {
+      return home.shownRate();
     },
     get people() {
       return ctx.awake();
