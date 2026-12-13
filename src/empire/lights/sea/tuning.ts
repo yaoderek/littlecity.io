@@ -1,7 +1,41 @@
 // Little Empire tuning: the Sea (sailing, finds, ships, the shipyard) numbers. Re-exported whole by ../tuning.ts.
 
-/** Chapter 3 (design 4, 8): repairing the settlers' boat costs this many blocks: two to three minutes of felling and buying after the flag (sim). */
-export const BOAT_REPAIR = 20;
+/** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two to three minutes of the flagged town's gold (sim). */
+export const BOAT_REPAIR = 150;
+
+/** The kit, bought once each after the mend and kept with the boat: lamp oil (needed to cast off), the spyglass (far shapes), the grapnel (salvage). */
+export const KIT = { oil: 60, glass: 80, grapnel: 80 } as const;
+export type KitPiece = keyof typeof KIT;
+export const KIT_PIECES: readonly KitPiece[] = ['oil', 'glass', 'grapnel'];
+
+/** Lit water: the sea within this many columns of the home pier, a lit lighthouse, a relit beacon or a sea light. Calm and bright. */
+export const LIT_WATER = 30;
+
+/** A lamp's reach past lit water, columns, by what sails: the first boat and a skiff 45, a cog 80, a galleon 140. The dinghy has none. */
+export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140 } as const;
+/** Past her lamp's reach she ships water over this many columns; at its end she founders. */
+export const TAKING = 8;
+/** Her top speed in a heavy sea (past her reach, or in a rough patch she does not ride); a cog or galleon riding a rough patch. */
+export const HEAVY = { speed: 0.6, ride: 0.85 } as const;
+
+/** Speed (columns a second) and turn (degrees a second) at the helm, by what sails. */
+export const CRAFT = {
+  first: { top: 2.6, turn: 45 },
+  skiff: { top: 3.0, turn: 50 },
+  cog: { top: 2.2, turn: 36 },
+  galleon: { top: 1.9, turn: 28 },
+  dinghy: { top: 1.5, turn: 60 },
+} as const;
+export type CraftKind = keyof typeof CRAFT;
+
+/** The dinghy, after a foundering: sees this far, runs at `run` while her heading is within `cone` degrees of the nearest light, and is home within `home` columns of a lit pier or lit beach. */
+export const DINGHY = { sight: 10, run: 2.0, cone: 45, home: 4 } as const;
+
+/** Far shapes over the mist: this many columns, or with the spyglass aboard. */
+export const FAR_SIGHT = { plain: 90, glass: 180 } as const;
+
+/** A sunk hull: raised from any craft within `reach` columns for `share` of her kind's price (the first boat's price is `first`); the tower then makes `tow` of her speed, and the hull is afloat within `home` columns of the home pier or a yard's quay. */
+export const RAISE = { reach: 6, share: 0.25, first: 160, tow: 0.7, home: 4 } as const;
 
 /** A dead beacon relit: gold, dearer for each relit before it. 900 is about twelve minutes of the flagged town's gold: with the wreck's chest, the beacon is relit at 20 to 24 minutes of play (sim). */
 export const BEACON = { price: 900, growth: 1.5 };

@@ -23,6 +23,13 @@ import type { CellKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from './light';
+import type { SeaLight } from './lights/sea/water';
+import type { Sunk } from './lights/sea/state';
+import type { CraftKind, KitPiece } from './lights/sea/tuning';
+
+export type { RoughPatch, SeaFelt, SeaLight } from './lights/sea/water';
+export type { Sunk } from './lights/sea/state';
+export type { CraftKind, KitPiece } from './lights/sea/tuning';
 
 export type Want = 'food' | 'green' | 'fun' | 'pride' | 'safety';
 export const WANTS: readonly Want[] = ['food', 'green', 'fun', 'pride', 'safety'];
@@ -516,6 +523,33 @@ export interface Empire {
    * its discovery prize (the `discovered` event at the next `see`, once the shell has applied the repairs). False if not lit or not a ruin.
    */
   mend(id: string): boolean;
+
+  // ── Sea: the voyage's rules (src/empire/lights/sea/: lit water, the lamp, the kit, foundering, the tow) ──
+  /** The first boat's kit: lamp oil (needed to cast off), the spyglass, the grapnel. Each bought once and kept. */
+  readonly kit: Readonly<Record<KitPiece, boolean>>;
+  /** Buy a piece of kit for the mended boat (KIT's gold). False: not mended, already aboard, or too little gold. */
+  fitOut(piece: KitPiece): boolean;
+  /** Why a craft cannot cast off now (`no-oil`: the first boat has no lamp oil), or null. */
+  castOff(craft?: 'first' | number): 'no-oil' | 'unmended' | null;
+  /** How far a craft sees far shapes over the mist: 90 columns, 180 with the spyglass (ships from a yard carry one). */
+  farSight(craft?: 'first' | number): number;
+  /** Why a seen find cannot be salvaged now: `no-grapnel` for a wreck or the timber with no grapnel aboard any craft; null when it can be. */
+  salvageWhy(id: string): 'no-grapnel' | 'unseen' | 'done' | 'not-salvage' | null;
+  /** Lit water's sources the rules know (relit beacons, lit lighthouses and forts, the sea lights); the shell adds the home pier. */
+  litWater(): readonly SeaLight[];
+  /** Sea lights (the lightship, bell buoys), saved: lit water of their own reach. */
+  seaLights(): readonly SeaLight[];
+  addSeaLight(l: SeaLight): void;
+  /** The next lighthouse to chase: the nearest dead beacon to the last one lit (to home before any), or null. */
+  nextLighthouse(): { id: string; x: number; z: number } | null;
+  /** The hulls lying where they sank. */
+  sunk(): readonly Sunk[];
+  /** A craft founders at a point (the voyage, with wrecks on): she becomes a sunk record; answers its id. */
+  sink(craft: { kind: Exclude<CraftKind, 'dinghy'>; ship: number | null; x: number; z: number }): number;
+  /** Pay to raise a sunk hull (a quarter of her kind's price; free if already paid): null when she is in tow, else why not. */
+  raise(sunkId: number): 'gold' | 'none' | null;
+  /** A towed hull reached the home pier or a yard's quay: afloat again with her kit and hold whole. */
+  afloat(sunkId: number): boolean;
   /** A raid has reached this empire: safety counts from now on (raids call it themselves). */
   setRaided(): void;
 
