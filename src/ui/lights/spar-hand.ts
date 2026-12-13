@@ -12,6 +12,7 @@ import type { Vec3 } from '@/core/mat4';
 import '@/empire/jobs/jobs.css';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
+import { empireOf } from '@/life/lights/empire';
 import { sparsOf } from '@/life/lights/shore/night';
 import { addTapTargets, type TapTarget } from '@/life/lights/taps';
 import { lendTree, treeHands } from '@/life/lights/work/lend.system';
@@ -89,6 +90,8 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
       const now = performance.now() / 1000;
       if (map) trees = [];
       else if (spars.length > 0) trees = [];
+      // (Home 04: until the first roof is up nothing is marked but its square.)
+      else if (empireOf(stage)?.homes === 0) trees = [];
       else if (now - asked > ASK) {
         asked = now;
         trees = treeHands(stage, TREE_HANDS + 2, src?.fire() ?? null);

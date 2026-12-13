@@ -58,3 +58,18 @@ export function houseDarkOf(stage: LifeStage, house: StructureId | undefined): n
   if (house === undefined) return 0;
   return glows.get(stage)?.get(house)?.dark ?? 0;
 }
+
+const heldLit = new WeakMap<LifeStage, Map<StructureId, number>>();
+
+/** (Home 04.) A house's windows are lit whatever the hour until `until` (life seconds): the first roof, as its people go in. */
+export function holdLit(stage: LifeStage, house: StructureId, until: number): void {
+  let t = heldLit.get(stage);
+  if (!t) heldLit.set(stage, (t = new Map()));
+  t.set(house, until);
+}
+
+export function litHeld(stage: LifeStage, house: StructureId | undefined, now: number): boolean {
+  if (house === undefined) return false;
+  const until = heldLit.get(stage)?.get(house);
+  return until !== undefined && now < until;
+}

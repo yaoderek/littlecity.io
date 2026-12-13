@@ -20,13 +20,14 @@
 import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Empire, Lend } from '@/empire/lights-api';
 import { rand } from '@/core/rand';
-import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
+import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
 import { partPhases } from '@/life/signals';
 import type { PoseName } from '@/parts/people/pose';
 import { restingMesh } from '@/parts/people/loads';
 import { debrisMesh, dragMesh, smokePuffMesh, wreckMesh } from '@/parts/lights/landfall';
 import { fireMesh, fireStage } from '@/parts/lights/fire';
-import { layBeach as lay, PILE, type Beach } from './beach';
+import { layBeach as lay, type Beach } from './beach';
+import { holdLit } from '../dusk/occupancy';
 import type { DressingPlan, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { firelightMesh, flameMesh } from '../mischief/meshes';
@@ -206,6 +207,10 @@ interface State {
   cat: { line: Pt[]; s: number; h: InstanceHandle; sitting: boolean; face: number } | null;
   /** The empire's events the landing listens to (fireHeld). */
   offEmpire: () => void;
+  /** (Home 04.) A landing shaped since Home 04: two people, six crates on the tide line, the fire lit at dawn. */
+  dawn: boolean;
+  /** (Home 04.) The opening is playing and nobody is ashore yet: nobody is drawn, the fire is not lit. */
+  held: boolean;
 }
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -269,15 +274,23 @@ function setUp(st: State, e: TownEmpire): void {
     return;
   }
   layOutSpars(st);
-  st.want = Math.min(PILE, Math.max(0, Math.floor(e.blocks)));
+  // (Home 04.) A landing shaped since Home 04: two people came ashore, and the fire was lit at dawn (the
+  // opening shows it catch: ./opening/film.ts, through `landfallFilm`); before a roof is up it is burning.
+  st.dawn = !!landing.wreck;
+  if (st.dawn && !st.held) {
+    st.lit = true;
+    st.fire = st.glowNow = 0.7;
+  }
+  st.want = Math.min(st.beach.pile.length, Math.max(0, Math.floor(e.blocks)));
   st.pile = st.beach.pile.map((p, i) => (i < st.want ? st.stage.spawnMesh(restingMesh(p.load), place(p.at.x, p.at.y, p.at.z, p.yaw, 1, 1, 1, M)) : null));
-  const n = Math.min(capFor(5, 4, 3), Math.max(3, Math.round(e.people || 4)));
+  const n = st.dawn ? 2 : Math.min(capFor(5, 4, 3), Math.max(3, Math.round(e.people || 4)));
   for (let i = 0; i < n; i++) {
     const w = new Walker(st.stage, st.seed, i, i === n - 1 && n >= 4);
-    const p = st.beach.stand[i % st.beach.stand.length]!;
-    w.at(p, w.heading);
-    w.face(st.beach.wreck.x, st.beach.wreck.z);
-    w.still = i % 3 === 1 ? 'look' : i % 3 === 2 ? 'chat' : 'stand';
+    const p = st.dawn ? { ...dawnSpot(st.beach, false), y: 0 } : st.beach.stand[i % st.beach.stand.length]!;
+    w.at(st.dawn ? { ...p, y: groundY(shape, p.x, p.z) + 0.02 } : p, w.heading);
+    if (st.dawn) w.face(st.beach.fire.x, st.beach.fire.z);
+    else w.face(st.beach.wreck.x, st.beach.wreck.z);
+    w.still = st.dawn ? 'look' : i % 3 === 1 ? 'look' : i % 3 === 2 ? 'chat' : 'stand';
     // The last of them is at the fire's place laying sticks; the rest stand by the wreck.
     const keeper = i === n - 1;
     if (keeper) {
@@ -286,7 +299,8 @@ function setUp(st: State, e: TownEmpire): void {
       w.face(st.beach.fire.x, st.beach.fire.z);
       w.still = 'tend';
     }
-    st.settlers.push({ w, plan: [], going: false, wait: 0, home: false, carried: keeper, keeper });
+    st.settlers.push({ w, plan: [], going: false, wait: 0, home: false, carried: keeper && !st.dawn, keeper });
+    if (st.held) w.hide();
   }
 }
 
@@ -348,6 +362,14 @@ function keeperSpot(b: Beach): P2 {
   return { x: b.fire.x + (dx / l) * 0.55, z: b.fire.z + (dz / l) * 0.55 };
 }
 
+/** (Home 04.) Until the first roof the two keep by the fire they lit: one kneeling at it, one across it warming her hands. */
+function dawnSpot(b: Beach, keeper: boolean): P2 {
+  if (keeper) return keeperSpot(b);
+  const dx = b.wreck.x - b.fire.x, dz = b.wreck.z - b.fire.z;
+  const l = Math.hypot(dx, dz) || 1;
+  return { x: b.fire.x - (dz / l) * 0.85 - (dx / l) * 0.2, z: b.fire.z + (dx / l) * 0.85 - (dz / l) * 0.2 };
+}
+
 /** What the settlers are standing about for: a house up or not, night or day, a block owed or not. */
 function moment(st: State): string {
   return `${st.house?.id ?? ''}|${nightNow(st)}|${st.pile.filter((h) => h).length > st.want}|${st.night}`;
@@ -361,7 +383,7 @@ function think(st: State, s: Settler, i: number): void {
   // A block was spent: a timber or crate carried from the pile to where it went.
   const night = nightNow(st);
   // The keeper: lays the fire by day; as night falls, lights it (a stick from the pile, a moment's work).
-  if (s.keeper && !st.lit) {
+  if (s.keeper && !st.lit && !st.dawn) {
     const k = keeperSpot(beach), f = beach.fire;
     if (night && !st.lighting) {
       st.lighting = true;
@@ -374,6 +396,17 @@ function think(st: State, s: Settler, i: number): void {
     const k = st.pile.map((h, j) => (h ? j : -1)).filter((j) => j >= 0).pop()!;
     const item = beach.pile[k]!;
     const to = st.landed.length ? st.landed[st.landed.length - 1]! : null;
+    // (Home 04.) The first roof: the crate is carried to its door and in, and its window lights.
+    if (st.dawn && house && !s.carried) {
+      s.carried = true;
+      const into: Step & { pick?: boolean } = { go: item.at, face: item.at, pose: 'tend', wait: 0.5, pick: true, act: () => {
+        st.pile[k]?.release();
+        st.pile[k] = null;
+        s.w.load = item.load;
+      } };
+      s.plan.push(into, { go: house.outside }, { go: house.door, hide: true, load: null, act: () => holdLit(st.stage, house.id, st.signals.time.seconds + FIRST_LIT), wait: 2.6 }, { show: house.door, wait: 0.1 }, { go: { x: house.outside.x + (i - n / 2) * 0.4, z: house.outside.z + 0.6 }, pose: 'chat', face: house.door, wait: 1 });
+      return;
+    }
     const dest = to !== null ? { x: keyX(to) + 0.5, z: keyZ(to) + 0.5 } : house ? house.outside : beach.fire;
     const pick: Step & { pick?: boolean } = { go: item.at, face: item.at, pose: 'tend', wait: 0.5, pick: true, act: () => {
       st.pile[k]?.release();
@@ -384,6 +417,12 @@ function think(st: State, s: Settler, i: number): void {
     return;
   }
   // The first house: a bundle off the wreck to it, in with it, out without it.
+  if (house && !s.carried && st.dawn) {
+    // (Home 04.) The other of the two goes in beside the one with the crate (or with it, where no crate is left).
+    s.carried = true;
+    s.plan.push({ go: house.outside, wait: 0.3 }, { go: house.door, hide: true, act: () => holdLit(st.stage, house.id, st.signals.time.seconds + FIRST_LIT), wait: 2.2 }, { show: house.door, wait: 0.1 }, { go: { x: house.outside.x + (i - n / 2) * 0.4, z: house.outside.z + 0.6 }, pose: 'chat', face: house.door, wait: 1 });
+    return;
+  }
   if (house && !s.carried) {
     s.carried = true;
     s.plan.push(
@@ -430,8 +469,10 @@ function think(st: State, s: Settler, i: number): void {
     return;
   }
   // By day: stand about by the wreck (or by the house once it is up), now and then turning to talk.
-  const p = house ? { x: house.outside.x + Math.cos(i * 1.7) * 1.2, z: house.outside.z + Math.sin(i * 1.7) * 1.2 } : beach.stand[i % beach.stand.length]!;
-  if (Math.hypot(s.w.x - p.x, s.w.z - p.z) > 0.3) s.plan.push({ go: p, face: house ? house.outside : beach.wreck, pose: i % 3 === 1 ? 'look' : 'chat', wait: 3, idle: moment(st) });
+  const byFire = st.dawn && !house;
+  const p = house ? { x: house.outside.x + Math.cos(i * 1.7) * 1.2, z: house.outside.z + Math.sin(i * 1.7) * 1.2 } : byFire ? dawnSpot(beach, !!s.keeper) : beach.stand[i % beach.stand.length]!;
+  if (Math.hypot(s.w.x - p.x, s.w.z - p.z) > 0.3) s.plan.push({ go: p, face: house ? house.outside : byFire ? beach.fire : beach.wreck, pose: byFire ? (s.keeper ? 'tend' : 'look') : i % 3 === 1 ? 'look' : 'chat', wait: 3, idle: moment(st) });
+  else if (byFire) s.plan.push({ face: beach.fire, pose: s.keeper ? 'tend' : 'look', wait: 5, idle: moment(st) });
   else s.plan.push({ pose: rand(st.seed, 'idle', i, Math.floor(st.signals.time.seconds / 5)) < 0.5 ? 'chat' : 'stand', wait: 5, idle: moment(st) });
 }
 
@@ -536,7 +577,7 @@ function step(st: State, dt: number): void {
       s.going = false;
       s.w.walk([]);
     }
-    if (!s.home) {
+    if (!s.home && !st.held) {
       if (s.plan.length === 0) think(st, s, i);
       run(st, s, dt);
     }
@@ -547,6 +588,86 @@ function step(st: State, dt: number): void {
   grow(st);
   drawFire(st, dt);
   drawNight(st, dt);
+}
+
+/** (Home 04.) Seconds the first roof's window is lit after its people go in, whatever the hour. */
+const FIRST_LIT = 40;
+
+/**
+ * (Home 04.) What the opening (./opening/film.ts) asks of the landing: `hold` before anybody is ashore
+ * (nobody drawn, the fire unlit), `ashore` as the two come up from the water's edge with a crate and one
+ * kneels to light the fire, `done` at the hand-over (everybody in place, the fire burning: the same
+ * whether the film ran or was skipped), `sky` the dawn's progress (0 its first dark to 1 full day).
+ */
+export interface LandfallFilm {
+  readonly beach: Beach | null;
+  hold(): void;
+  ashore(): void;
+  done(): void;
+  sky(dawn: number): void;
+}
+
+export function landfallFilm(stage: LifeStage): LandfallFilm | null {
+  const st = states.get(stage);
+  if (!st) return null;
+  const two = (): Settler[] => st.settlers.filter((s) => !s.home);
+  const rest = (s: Settler): void => {
+    s.plan = [];
+    s.wait = 0;
+    s.going = false;
+    s.w.walk([]);
+    s.w.load = null;
+  };
+  return {
+    get beach() {
+      return st.beach;
+    },
+    hold() {
+      st.held = true;
+      st.lit = st.lighting = false;
+      st.fire = st.glowNow = 0;
+      for (const s of two()) {
+        rest(s);
+        s.w.hide();
+      }
+    },
+    ashore() {
+      const b = st.beach;
+      if (!b || !st.shape || !st.held) return;
+      st.held = false;
+      two().forEach((s, i) => {
+        rest(s);
+        // Up from the water's edge at the hull's side, the first with a crate in her arms.
+        const from = b.stand[i === 0 ? 0 : b.stand.length - 1]!, side = b.side;
+        s.w.at({ x: (from.x + side.x) / 2, y: side.y, z: (from.z + side.z) / 2 }, s.w.heading);
+        const up = b.stand[i % b.stand.length]!;
+        if (s.keeper) {
+          const k = keeperSpot(b);
+          s.plan.push({ go: k, face: b.fire, pose: 'tend', wait: 0.7 }, { act: () => (st.lit = true), wait: 1.2 });
+        } else s.plan.push({ load: 'crate', wait: 0.1 }, { go: { x: (up.x + b.fire.x) / 2, z: (up.z + b.fire.z) / 2 }, pose: 'tend', wait: 0.6 }, { load: null, pose: 'look', face: b.fire, wait: 1 });
+      });
+    },
+    done() {
+      const b = st.beach;
+      st.held = false;
+      if (!b || !st.shape || !st.dawn || st.house) return;
+      st.lit = true;
+      st.fire = Math.max(st.fire, 0.7);
+      two().forEach((s) => {
+        // Already where the film left them: left be.
+        if (s.w.shown && s.plan.length === 0) return;
+        rest(s);
+        const p = dawnSpot(b, !!s.keeper);
+        s.w.at({ x: p.x, y: groundY(st.shape!, p.x, p.z) + 0.02, z: p.z }, s.w.heading);
+        s.w.face(b.fire.x, b.fire.z);
+        s.w.still = s.keeper ? 'tend' : 'look';
+      });
+    },
+    sky(dawn) {
+      const p = partPhases().dawn;
+      (st.signals as Partial<SignalsDriver>).setPhase?.(p.start + (p.end - p.start) * Math.min(0.999, Math.max(0, dawn)));
+    },
+  };
 }
 
 function clear(st: State): void {
@@ -949,7 +1070,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {} };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {}, dawn: false, held: false };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
