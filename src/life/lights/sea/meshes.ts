@@ -192,7 +192,7 @@ export function strokeMesh(): MeshData {
 }
 
 /** The pencil of a whitecap's underline. */
-const CAP_PENCIL = '#6a5148';
+const CAP_PENCIL = '#4a3338';
 
 /**
  * A whitecap (Sea, order 03b): a short pale crest lying on the water, 1 long along +Z, breaking toward +X (1 wide at
@@ -213,7 +213,7 @@ export function capMesh(): MeshData {
     b.with({ color: CAP_PENCIL, ink: 'stroke', pattern: PATTERN.none }, () => {
       for (let i = 0; i < at.length - 1; i++) {
         const [z0, w0] = at[i]!, [z1, w1] = at[i + 1]!;
-        b.quad([bow(z0) - 0.34 * w0, 0, z0], [bow(z1) - 0.34 * w1, 0, z1], [bow(z1), 0, z1], [bow(z0), 0, z0]);
+        b.quad([bow(z0) - 0.5 * w0, 0, z0], [bow(z1) - 0.5 * w1, 0, z1], [bow(z1), 0, z1], [bow(z0), 0, z0]);
       }
     });
     return b.build();

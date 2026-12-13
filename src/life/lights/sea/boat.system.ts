@@ -76,7 +76,7 @@ interface Stroke {
 
 /** (03b) The sea's marks are white bodies of their own, lit by themselves so the dark water's veil never dulls them. */
 const MARKS = {
-  glint: { mesh: glintMesh, most: (): number => capFor(150, 50, 0) },
+  glint: { mesh: glintMesh, most: (): number => capFor(100, 40, 0) },
   cap: { mesh: capMesh, most: (): number => capFor(72, 28, 0) },
   spray: { mesh: sprayMesh, most: (): number => capFor(36, 16, 0) },
 };
@@ -477,7 +477,7 @@ const TOSS = (6 * Math.PI) / 180;
 const SUN_PATCH = 5;
 function glitter(st: State, v: SeaShow['voyage'], x: number, z: number, dt: number): void {
   if (rough() || !st.shape) return;
-  for (let due = dt * 460 + rand(st.glintSeq, 'glint-due'); due >= 1; due--) {
+  for (let due = dt * 330 + rand(st.glintSeq, 'glint-due'); due >= 1; due--) {
     const n = st.glintSeq++;
     const a = rand(n, 'glint-a') * Math.PI * 2, r = 1.2 + Math.sqrt(rand(n, 'glint-r')) * 11;
     const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
