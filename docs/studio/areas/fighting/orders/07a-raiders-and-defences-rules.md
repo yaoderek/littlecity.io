@@ -50,3 +50,22 @@ Results. `src/life/lights/sea/acts/README.md` (a slot's shape).
 Drawings and pictures (07b). New buildings: a defence rides on a piece she can already build.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- 04a2 has merged since this was written (read its Result and my notes under it): a Cannon alone fires
+  every 3.6 s, one ball in five hits (`DEFENCE.hits` 0.2), a hit breaks a party, and the measure is **a
+  Cannon for each longship** (loses 36 to 64% by size, 49% over all). So the sizing above is re-ruled:
+  a Cannon for each longship **with `watch`** loses 25 to 40% over all sizes together, and less than the
+  same Cannons without it at every size; `buckets` alone 60 to 80%. Move only `watch`'s and `buckets`'
+  own numbers to get there, never `DEFENCE.hits` or the pace; if a band cannot be met say what it ended on.
+- `markFor`, `planRaid`, `holdRaids` and `defend(plan, defences, seed)` are contracts others will call
+  (03b, 04b): same names, same arguments.
+- The old expedition (`sendFleet`, the Red Sails war that ends chapter 6, `src/empire/lights/sim.ts`) stays
+  whole until 06b, 09a and Lighthouse 6. Making `red-sails` a kind must leave chapter 6 ending as today:
+  run `src/empire/lights/sim.test.ts` and `war.test.ts`. `src/app/ready/battle.ts` and
+  `src/empire/lights/neighbours/rules.ts` read `ASSAULT`: they keep working (leave the name exported).
+- **08a runs beside you** in `src/empire/lights/fighting/`: it owns the powers' and the gun's parts of
+  `rules.ts` and `tuning.ts`, and `foes.ts`. You own `raid-plan.ts`, `defence.ts`, `war.ts`, `raids.ts` and
+  the raid, `DEFENCE` and `ASSAULT` parts of the two shared files: add and change only your own blocks,
+  move nothing else, reformat nothing.
+- Old saves: a save with a raid under way or held loads and means the same. A test.

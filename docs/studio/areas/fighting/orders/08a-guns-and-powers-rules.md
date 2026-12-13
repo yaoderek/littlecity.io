@@ -55,3 +55,19 @@ Results. `src/empire/lights/fighting/rules.ts` (the powers' part).
 Drawings, the Tools tray, pictures (08b). The Sealed Light itself (Lighthouses). Weapons for foes.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Merged since this was written, all reading the gun: 02b (`sea/acts/gun.show.ts`, `foes/hulk/hulk.show.ts`),
+  02c (`src/empire/lights/fighting/pier.ts`: `fit(lies)` and `unfit(lies)`, a gun is fitted only when she
+  lies at her own berth), 05a (the duel, `take.act.ts`), 06a (`fleet/fleet.rules.ts`, `fleet.sea.ts`: a
+  fleet ship fires the gun). Every one of them must still work untouched: if `gun.rules.ts` moves into
+  `guns/long-gun/`, leave `gun.rules.ts` exporting the same names. Every new gun is fitted by the same
+  `fit(lies)` rule. The shows are not yours; run their tests (`src/life/lights/sea/acts`, `fighting/foes`,
+  `fighting/fleet`, `fighting/duel`).
+- **07a runs beside you** in `src/empire/lights/fighting/`: it owns `raid-plan.ts`, `defence.ts`, `war.ts`
+  and the raid and `DEFENCE`/`ASSAULT` parts of `rules.ts` and `tuning.ts`. You own the powers' and the
+  gun's parts of `rules.ts` and `tuning.ts` and `foes.ts`. In the two shared files add and change only
+  your own blocks, move nothing else, reformat nothing.
+- The tray (`src/ui/lights/tray.ts`) and `src/life/lights/raid/**` call `buyPower` and `usePower`: their
+  calls keep working as they are (same names, same arguments for today's three powers).
+- Old saves: a save holding today's powers and a fitted gun loads and means the same. A test.
