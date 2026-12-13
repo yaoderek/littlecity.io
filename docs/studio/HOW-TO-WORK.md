@@ -62,6 +62,11 @@ shows its folder only. Free build never loads these files (the Empire's boot fet
   `docs/empire/glossary.md` for the game's words.
 - **It happens in the town or on the sea, not in a panel.** Menus are small and built from the shared screen
   pieces; do not invent a new kind of card, pill or bubble.
+- **The look is working: hold to it.** Derek, playing on 2026-12-13: "I really love the aesthetic, what
+  you've done with the colour. It really feels very alive… continue to force this aesthetic." New things
+  match what is there; nobody brings a new palette.
+- **One way to act: E.** The nearest thing wears its word; E, Enter or a click does it. Derek is "a big
+  fan". At a helm the view follows the cursor (no drag), and a gun is aimed by the cursor's circle.
 - **Warm, cosy, calm.** The reference is the game Sky. Nothing flickers, pops, crawls or floats about; if it
   moves, it moves smoothly and for a reason. One look per thing, small on screen. Draw your own effect for
   your own thing; never borrow one that means something else.

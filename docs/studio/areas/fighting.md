@@ -3,6 +3,10 @@ Raids, cannon, ship guns, boarding, landings, squads, Mend, powers. Every Fighti
 
 ## Direction (Derek's words; newest first)
 
+- 2026-12-13, after fighting the sloop on the dev site: "I enjoyed the combat, but I'd rather have it be
+  click-based combat. You have a circular crosshair of the cannon impact radius, and you can look around
+  the ship… limited in how far it could go on your screen, but you could turn your cursor all around to
+  shoot." Orders 10a and 10b: her gun is aimed by her cursor; the ring below is then only for guns nobody aims.
 - 2026-12-13, the campaign: "Random raids from the ocean… you have to fight them off. You can help fight
   them off playing god with the mischief power-ups, or you can literally man the cannons and shoot them
   off, maybe in third person too, but they will automatically defend as well if you have cannons built, or

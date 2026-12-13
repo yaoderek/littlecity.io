@@ -82,6 +82,10 @@ What those add up to, in practice:
   repeats on a loop (no coin for steady income). Shoddy details break the spell faster than missing
   features. What he loved most so far is the visiting trader: "exactly what I wanted… very cozy… more stuff
   like this".
+- **What he said after playing the cores (2026-12-13).** He loves the look ("it really feels very alive…
+  continue to force this aesthetic") and E to interact. He wants the view at a helm to follow the cursor,
+  a gun aimed by a circle under the cursor, a coin on every click that pays and gold a second on the count,
+  and above all to be told plainly what to do next: a logbook of orders, each step leading to the next.
 - **He is not a tech-tree person.** No research trees, no building levels. Advances come from what you find
   and build.
 

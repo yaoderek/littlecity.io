@@ -5,6 +5,10 @@ Phase 2. This top section is what every Neighbours agent reads; keep it under 60
 
 ## Direction (Derek's words; newest first)
 
+- 2026-12-13, after sailing the dev site: "It's not immediately clear how to interact with the other
+  towns you encounter." "I really like the E to interact: when you're going around interacting with stuff
+  you find, the E to interact is really good. I'm a big fan." So: a town met is hailed with E, like
+  everything else at sea, and what it wants and offers is said there in the world.
 - 2026-12-13, the campaign: "Once you have a little multi-island thing going, that's when you start
   running into new people. Your first few are friendly: you can trade with them, and they can be willing
   to join your empire for X amount of money… but then you start getting hostile [ones]." "The old nations,

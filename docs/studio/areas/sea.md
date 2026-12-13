@@ -4,6 +4,13 @@ Sailing, finds, weather afloat, things met, shipwreck, the shipyard, ship kinds.
 
 ## Direction (Derek's words; newest first)
 
+- 2026-12-13, after sailing the dev site: "I prefer cursor-based look around instead of drag to look
+  around. Dragging is kind of annoying" (this replaces click-drag below; Fighting 10b). "The salvage
+  animation is so clunky and it glitches through other ships, and your ship glitches through other ships as
+  well" (Sea 14, 17). "I really like the E to interact… I'm a big fan." The first boat: "you repair the
+  boat, and then you're really confused as to what to do. You should have to build a pier first to repair
+  the boat, and it should be a very obvious quest, and buying the lamp oil should also be very obvious. It
+  should just sit in the dock until you repair it" (Sea 15, 16).
 - 2026-12-13, the campaign: "You can rebuild your boat with gold and you buy stuff for your explorers and
   you go out and sail your boat around, and then you're like oh shit, this is new territory, and any new
   territory you discover, you can build in this." "The map should be big, [not] so big that it's boring to

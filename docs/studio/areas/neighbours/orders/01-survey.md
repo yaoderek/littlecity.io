@@ -76,3 +76,10 @@ and the Result of `docs/studio/areas/home/orders/01-survey.md`.
 Building or fixing anything. Any fight. The Great Lighthouse. Content cards beyond the two proofs per slot.
 
 ## Result   (fill this in, then stop)
+
+## Director's notes (2026-12-13, before the start)
+
+Derek has now sailed to a town and did not know what to do there ("not immediately clear how to interact
+with the other towns you encounter"), and he is "a big fan" of E to interact. The core you write must make
+arriving at a town one act on the Sea's own slot (`src/life/lights/sea/acts/`): the town wears its word,
+E hails it, and what it wants and offers is said there in the world. Start from that when you play it.

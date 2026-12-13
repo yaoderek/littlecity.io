@@ -3,6 +3,13 @@ Landfall, the fire, settlers, jobs by hand, work and its goods, happiness, days 
 
 ## Direction (Derek's words; newest first)
 
+- 2026-12-13, after playing the dev site: "When you click on anything that should give you money, like an
+  apple, it should just show the coin going up animation": every paying click, always. "It's also nice to
+  see the coins per second." A tree to fell wears "a timber icon", not a hand (order 10). "You don't need to
+  show the things you've already found, that's what the almanac is for… the mission logbook should be like:
+  build this and this", with its own icon; a new building plays "the new building unlocked animation, and it
+  should also give you gold, not just blocks"; "more connected and more clear to the player what to do.
+  Even I was a little confused" (order 09). "I really love the aesthetic… it really feels very alive."
 - 2026-12-13, the campaign's opening: "Welcome to Empire mode… you start on a boat and maybe it's stormy
   and lightning and your boat crash-lands onto this island." Then "you have some blocks… a couple people…
   I actually don't even need to introduce gold first": blocks first, "then once you start making [things]
