@@ -44,3 +44,45 @@ What anything pays. The look of the count. Anything seen: the director looks aft
 
 ## Result   (the builder fills this in, then stops)
 
+
+Built on `studio/home/10c-the-rate-counts-the-barns` from `cb6ae0e9`: `3356b839` (line 1), `52b75511`
+(line 2), then this note. No browser, as ordered: nothing was looked at.
+
+**1. A shown rate in the rules: done.** `Empire.shownRate` (`lights-api.ts`, documented there). It lives in
+`home/rules.ts` beside `gather`: each `'auto'` pay (a barn, the taught gatherer) is noted with its play
+second in a list kept only in memory; `shownRate` is `rate` plus that gold over the last 120 s of play,
+divided by the play since the load clamped to 30..120 s. Nothing is saved; a new `createEmpire` (a load)
+starts with an empty list, so it reads `rate` and fills in. It reaches the Empire through `homeApi`
+(a getter beside `rate`), so `src/empire/lights/empire.ts` and `src/life/lights/empire.ts` needed no edit at
+all. Tests, `src/empire/lights/home/shown-rate.test.ts` (3): no barn, equal to `rate` every second for ten
+minutes; a barn by six orchard trees, over twenty minutes its mean is within a tenth of the true mean
+(steady rate plus the 'auto' gold a second; in fact it sat exactly on it, 0.32/s, half from the barn) and at
+every gathered load it moves by less than a fifth of that mean; the barn pulled down (the town seen
+without it), after 2:10 it equals `rate` and nothing 'auto' is paid; a snapshot holds nothing of it, a
+loaded Empire reads `rate` at once and in its first 130 s never shows more than the gold gathered since the
+load over at least 30 s.
+
+**2. The count reads it: done.** `src/ui/lights/count.ts` writes `e.shownRate`, still only when its tenth
+changes. No unit test: the unit project has no DOM, and `createCount` has no test of its own; typecheck
+holds the read. Every other reader of `Empire.rate`, unchanged:
+- `src/ui/lights/guide/index.ts:272` (the guide's facts): `rate`.
+- `src/life/lights/home/scenes/first-block.scene.ts:22` and `first-mill.scene.ts:23`: `rate`.
+- `src/empire/lights/sim.ts:364` (its log), `:764` (the beacon within the sail), `:880` (its rate column):
+  `rate`.
+- The away pay (`shared/away.ts`) sums each producer's `p.rate`, never `Empire.rate`; untouched.
+- Prices: no rule reads `ctx.rate` but the rate getter and the new shown rate (grep), so no price moves.
+- The gold card (`cards.ts`, `words.ts`) lists each producer kind's own rate, not `Empire.rate`; untouched.
+
+**3. Checks: done.** Targeted: `shown-rate`, `sim` (the pacing sim, numbers unchanged: it never reads the
+new field), `chains`, `empire`, `away`, `goods`, `rounda`: 7 files, 98 passed. `tsc --noEmit`: clean.
+eslint, no warnings allowed, on the four files touched: clean. Old saves: nothing new is kept, so a save
+from before loads as before. Free build line after the last code commit: see below.
+
+**Traps.**
+- The 30 s floor makes the first pay after a load read as that pay over 30 s (here 7 gold: +0.23/s) until
+  the window fills; with several barns the first minute can read a little high, as the order allows.
+- An 'auto' pay while gold is not yet known pays nothing and is not counted (gold 0 is skipped).
+- The away catch-up does not add to `s.played` per pay, so nothing gathered by a barn while away enters
+  the window; the shower on coming back is the away pay's.
+
+**Asks.** None.
