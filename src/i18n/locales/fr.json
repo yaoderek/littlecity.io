@@ -489,6 +489,7 @@
   "Long trade and war": "Commerce au long cours et guerre",
   "{gold} gold · {n} min": "{gold} or · {n} min",
   "Needs a slip of {n}": "Il faut une cale de {n}",
+  "Needs a longer slip": "Il faut une cale plus longue",
   "Build": "Bâtir",
   "Shipyard": "Chantier naval",
   "On the slip: {ship}": "Sur la cale : {ship}",

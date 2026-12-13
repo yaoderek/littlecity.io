@@ -66,3 +66,61 @@ New kinds of boat and the ship slot (08). Crews drawn from the town's people. Fl
 and report the number only.
 
 ## Result   (the builder fills this in, then stops)
+
+Built 2026-12-13 on `studio/sea/06-shipyard-and-berths` (worktree `.context/wt-studio-sea6`). Free build's digest
+unchanged (`78d81893…`). Typecheck, eslint on the changed files and the targeted tests (47) pass.
+
+**Done**
+
+- *Four pieces* (`06-four-pieces.png`). The pieces are recognised from what the player builds with today's Dock and House:
+  - a slip is a dock 2 wide and 6 or more long, running out from the shore;
+  - a quay is a dock 2 wide and 4 or more long, along the shore;
+  - a timber shed is a 2 × 2 house of one storey, and a sail loft is a 2 × 2 house of two storeys.
+
+  Set touching in any arrangement, they make a yard (`src/empire/lights/sea/yard.ts`, 10 tests). Two slips set end to end make the long slip of 12. The four cost 32 blocks; the old dock and warehouse cost 30. An old save's dock and warehouse is still recognised as before, and its cells are left to it. A four-piece yard is keyed `yard@<slip cell>` exactly as an old one, so no saved ship loses her yard.
+
+  The yard is drawn by `src/life/lights/ships/yard.system.ts` with meshes from `src/parts/lights/shipyard-pieces.ts`:
+  - ways down the slip, a crane and timber on the quay, and a sail drying at the quay's end;
+  - a board that rises when the yard forms;
+  - two shipwrights who walk out of the shed to the slip and work along the hull.
+
+  `ready=shipyard` now opens on such a yard, with nothing on the slip and 1,500 gold. `ready=launch` and `ready=route` still use the old three-wide yard and pass their test.
+- *The yard's card* (`06-yard-card.png`). Each boat is a drawn hull with her name and her price in gold. There are no minutes and no bar. A boat the slip cannot take is pencilled in (dashed grey lines) with "Needs a longer slip", in nine languages.
+- *She grows* (`06-stages.png`). The hull is seen in three stages from the rules' progress: keel and ribs, planked, masted. On the rules' `launched`, the shipwrights stand clear and she slides stern first down the ways. She rights herself off the slip's end and is handed to the fleet through `director.hooks.afloat`, in the same way the base chain hands her over. I watched the slide (`.context/sea-06/launch-check.png`), but I did not watch the fleet take her afterwards.
+- *Berths: the rule only* (`src/empire/lights/sea/berths.ts`, 7 tests):
+  - side lengths of 4 (skiff or first boat), 6 (cog or trader) and 10 (galleon);
+  - when no berth is free, an anchorage on the pier's line 5 columns off its end, each next one 5 beyond;
+  - hulls at rest are at least half a column apart and never on the pier;
+  - each side has a lane (the fairway outside the berthed hulls) that takes one ship at a time;
+  - the test casts off a cog from the harbour's five hulls on three headings and checks that no two hulls' boxes meet at any of 200 points on her way out.
+- Glossary: the four pieces and "berth", in eight languages.
+
+**Not done**
+
+- Berths are not yet used by anything. These are still to do:
+  - the fleet's idle ships still lie by `yardMooring`/`quayLie` (`fleet.system.ts`);
+  - the settlers' sail and the trader's cog do not call `berths()` yet;
+  - there is no `ready=harbour` scene, so there is no `06-harbour.png`.
+- Ship card: "Take the helm" for any ship, and "Send her to…" on the map. Not begun, so there is no `06-ship-card.png` and no `06-cog-helm.png`.
+- The cost of the first ship leaving a pier was not measured.
+- The drying sail reads more like a white board than a sail. It needs a softer shape: a belly and seams.
+
+**Files other areas should know about**
+
+- `src/empire/lights/shared/look.ts` (Home/shared, outside my list): one call to `findPieceYards` after the old-yard loop, which adds four-piece yards to `ctx.yardList`. Please review it.
+- `src/life/lights/ships/show.ts`: `ShipsShow` gains `pieceYards()`.
+- `start.ts` and `fleet.system.ts`: `yardGeo` falls back to a piece yard's frame (`piece-geo.ts`).
+- `src/life/lights/ships/yard.system.ts` is a new `*.system.ts`, so it loads in Free build too. It does nothing without a show.
+
+**Asks**
+
+1. Build-bar buttons for the four pieces, so the player gets a slip, quay, shed and loft by name instead of shaping docks and houses. This needs a piece kind in `core/kinds.ts` and `EMPIRE_SPECIALS`, which are outside my list.
+2. A follow-up order "Sea 06b: berths used". It covers:
+   - the fleet's idle ships at the home pier through `berths()`, with `castOff` and `comeIn` driving the moves and `laneClear` holding a ship until her lane is clear;
+   - the settlers' sail (`src/life/lights/landfall.system.ts`) and the trader's cog (`src/life/lights/towns/trader.ts`), one call each;
+   - the `ready=harbour` scene and its picture;
+   - the measure of the first ship leaving a pier.
+3. Ship card "Take the helm" for any ship. It needs `takeHelm(shipId)` and a chase view set back by her length (the Voyage owner's helm job), which my branch does not have. "Send her to…" needs the map to ring harbours and to accept a pick (Map owner).
+4. Traps:
+   - The ready Stage never calls `empire.setWater`; only the shell does. A scene that needs `isWater` (yards, docks) must set it itself. `buildPieces` does.
+   - The base dock dressing also draws a crane and a hut on long docks, so a quay of 4 or more shows two cranes.

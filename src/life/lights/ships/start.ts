@@ -33,6 +33,7 @@ import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
 import { setYardHooks } from './hooks';
+import { pieceYardsOf } from './piece-geo';
 import { useShips, type ShipsShow } from './show';
 
 /** Below this zoom (or once the flat map takes over) the view is a map. */
@@ -210,6 +211,7 @@ export function startShips(host: ShipsHost): Ships {
     if (a === null) keepSkiff();
   });
 
+  const pieceYards = pieceYardsOf();
   const show: ShipsShow = {
     director,
     berthOf: (id) => towns.find((t) => t.id === id)?.berth ?? null,
@@ -220,6 +222,7 @@ export function startShips(host: ShipsHost): Ships {
     helmed: (id) => (skiff && skiff.id === id ? skiff.voyage.boat : null),
     lying: kept.lying,
     keep: () => host.keep(),
+    pieceYards: () => pieceYards(host.world(), (x, z) => x >= 0 && z >= 0 && x < size && z < size && host.height[x + z * size] === 0, new Set(director.yards.map((y) => y.key))),
   };
   useShips(view.stage, show);
 
@@ -227,7 +230,7 @@ export function startShips(host: ShipsHost): Ships {
   const yardGeo = (key: string) => {
     const anchor = Number(key.slice(key.indexOf('@') + 1));
     const chain = raidsOf(view.stage).board?.chains.find((c) => c.id === 'shipyard') as ShipyardChain | undefined;
-    return chain?.yards.find((o) => !o.dead && anchorOf(o.geo) === anchor)?.geo ?? null;
+    return chain?.yards.find((o) => !o.dead && anchorOf(o.geo) === anchor)?.geo ?? show.pieceYards().find((y) => y.key === key)?.geo ?? null;
   };
   const yardTop = (key: string): { x: number; y: number; z: number } | null => {
     const g = yardGeo(key);

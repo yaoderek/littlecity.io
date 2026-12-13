@@ -34,6 +34,7 @@ share a name in any language.
 | Harbour chest | 港口钱箱 |
 | Pier (the fisher's) / quay | 栈桥 / 长码头 |
 | Cog / galleon / the slip / lay a keel | 柯克船 / 大帆船 / 船台 / 铺龙骨 |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | 船台、码头、木料棚、帆坊 / 泊位 |
 | Take the helm / sails furled, half, full | 掌舵 / 收帆、半帆、满帆 |
 | Skerry | 礁石 |
 | Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 森林、肥沃平原、富饶渔场、大理石采石场、古老遗迹、终年积雪、异国港口、海盗窝 |
@@ -69,6 +70,7 @@ game. Animals, birds and fish in katakana.
 | Harbour chest | 港の金庫 |
 | Pier (the fisher's) / quay | 漁師の桟橋 / 岸壁 |
 | Cog / galleon / the slip / lay a keel | コグ船 / ガレオン船 / 船台 / 竜骨をすえる |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | 船台、岸壁、木材小屋、帆小屋 / 停泊地 |
 | Take the helm / sails furled, half, full | 舵をとる / 帆なし、半帆、満帆 |
 | Skerry | 岩礁 |
 | Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 森、肥えた平原、豊かな漁場、大理石の石切り場、古い遺跡、一年中雪、異国の港、海賊の巣 |
@@ -105,6 +107,7 @@ Every kind of isle is 섬, rocks are 바위.
 | Harbour chest | 항구 금고 |
 | Pier (the fisher's) / quay | 어부의 잔교 / 선창 |
 | Cog / galleon / the slip / lay a keel | 코그선 / 갈레온선 / 선대 / 용골 놓기 |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | 선대, 부두, 목재 창고, 돛 공방 / 정박지 |
 | Take the helm / sails furled, half, full | 키 잡기 / 돛 접음, 돛 절반, 돛 활짝 |
 | Away {n} hours | {n}시간 동안 자리 비움 |
 | Skerry | 암초 |
@@ -144,6 +147,7 @@ earner's own article stays right.
 | Harbour chest | cofre del puerto |
 | Pier (the fisher's) / quay | embarcadero (de pescador) / muelle largo |
 | Cog / galleon / the slip / lay a keel | coca / galeón / la grada / poner la quilla |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | la grada, el muelle, el cobertizo de madera, la velería / el atracadero |
 | Take the helm / sails furled, half, full | Tomar el timón / Velas recogidas, Media vela, A toda vela |
 | Skerry | escollo |
 | Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | Un bosque, Una llanura fértil, Bajos ricos, Cantera de mármol, Ruinas antiguas, Nieve todo el año, Un puerto extranjero, Un nido de saqueadores |
@@ -180,6 +184,7 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Harbour chest | cofre do porto |
 | Pier (the fisher's) / quay | píer (de pescador) / cais |
 | Cog / galleon / the slip / lay a keel | coca / galeão / a carreira / assentar a quilha |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | a carreira, o cais, o telheiro de madeira, a veleria / o atracadouro |
 | Take the helm / sails furled, half, full | Assumir o leme / Velas recolhidas, Meia vela, A todo pano |
 | Skerry | rochedo |
 | Bounties | Uma floresta, Uma planície fértil, Baixios ricos, Pedreira de mármore, Ruínas antigas, Neve o ano todo, Um porto estrangeiro, Um ninho de invasores |
@@ -217,6 +222,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Harbour chest | coffre du port |
 | Pier (the fisher's) / quay | jetée (de pêcheur) / quai |
 | Cog / galleon / the slip / lay a keel | cogue / galion / la cale / poser la quille |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | la cale, le quai, le hangar à bois, la voilerie / le poste d’amarrage |
 | Take the helm / sails furled, half, full | Prendre la barre / Voiles ferlées, Mi-voile, Toutes voiles |
 | Skerry | écueil |
 | Bounties | Une forêt, Une plaine fertile, Hauts-fonds riches, Carrière de marbre, Vieilles ruines, Neige toute l’année, Un port étranger, Un repaire de pillards |
@@ -254,6 +260,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Harbour chest | Hafenkasse |
 | Pier (the fisher's) / quay | Steg (Fischersteg) / Kai |
 | Cog / galleon / the slip / lay a keel | Kogge / Galeone / die Helling / Kiel legen |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | die Helling, der Kai, der Holzschuppen, die Segelmacherei / der Liegeplatz |
 | Take the helm / sails furled, half, full | Ans Steuer / Segel gerefft, Halbe Segel, Volle Segel |
 | Skerry | Schäre |
 | Bounties | Ein Wald, Eine fruchtbare Ebene, Reiche Fischgründe, Marmorbruch, Alte Ruinen, Schnee das ganze Jahr, Ein fremder Hafen, Ein Plündernest |
@@ -290,6 +297,7 @@ Coins are altın, as Turkish games call them.
 | Harbour chest | liman sandığı |
 | Pier (the fisher's) / quay | balıkçı iskelesi / rıhtım |
 | Cog / galleon / the slip / lay a keel | koka / kalyon / kızak / omurgayı kızağa koymak |
+| Shipyard pieces: slip, quay, timber shed, sail loft / berth | kızak, rıhtım, kereste sundurması, yelken atölyesi / yanaşma yeri |
 | Take the helm / sails furled, half, full | Dümene geç / Yelkenler sarılı, Yarım yelken, Tam yelken |
 | Away {n} hours | {n} saat uzaktaydın |
 | Skerry | kayalık |

@@ -192,7 +192,7 @@ function yardGeo(st: State, yardKey: string): YardGeo | null {
   const anchor = Number(yardKey.slice(yardKey.indexOf('@') + 1));
   const chain = raidsOf(st.stage).board?.chains.find((c) => c.id === 'shipyard') as ShipyardChain | undefined;
   const y = chain?.yards.find((o) => !o.dead && anchorOf(o.geo) === anchor);
-  return y?.geo ?? null;
+  return y?.geo ?? st.show?.pieceYards().find((p) => p.key === yardKey)?.geo ?? null;
 }
 
 /**

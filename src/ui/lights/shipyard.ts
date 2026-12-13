@@ -1,9 +1,10 @@
 // The shipyard's menu and a ship's card (design 12; CONTRACTS Stage 4). Owner: Ships.
 //
-//   the shipyard's card   a tap on a shipyard: what its slip can build, a row each: a small drawn picture of the
-//                         ship, one line of what she is for, her price and minutes, one button. A ship too big for
-//                         the slip is greyed with why ("Needs a slip of 8"). Short of gold: the price shakes.
-//                         While one is on the slip the card shows her and a thin bar (eased, never a number).
+//   the shipyard's card   a tap on a shipyard: what its slip can build, a row each: her hull drawn, her name and
+//                         her price in gold, one line of what she is for, one button (Sea order 06: no minutes, no
+//                         bar). A ship the slip cannot take yet is pencilled in, with what it lacks ("Needs a
+//                         longer slip"). Short of gold: the price shakes. While one is on the slip the card shows
+//                         her; the yard itself shows how far she has come (keel and ribs, planked, masted).
 //   a ship's card         a tap on a ship of the player's lying idle: a cog or a galleon offers "Trade with <town>"
 //                         for each friendly town without a route; on her route, whom she trades with and "Call her
 //                         home"; a skiff, "Take the helm".
@@ -14,10 +15,10 @@
 //
 //   ┌──────────────────────────┐
 //   │ Shipyard               ✕ │
-//   │ [⛵] Skiff  150 gold·2 min│
+//   │ [⛵] Skiff       150 gold │
 //   │      Scouts near home    │
 //   │      [Build]             │
-//   │ [⛵] Cog    600 gold·4 min│
+//   │ [⛵] Cog         600 gold │
 //   │ …                        │
 //   └──────────────────────────┘
 
@@ -140,9 +141,6 @@ export function createShipyardUi(o: {
 
   let open: string | null = null;
   let key = '';
-  /** The bar of the ship on the slip while the card is open, and the share last shown. */
-  let bar: HTMLElement | null = null;
-  let barShown = -1;
 
   const shake = (b: HTMLElement): void => {
     b.classList.remove('lc-shake');
@@ -157,12 +155,12 @@ export function createShipyardUi(o: {
 
   // ── the shipyard's card ──────────────────────────────────────────────
   const offerRow = (y: Yard, offer: ReturnType<typeof offersOf>[number]): HTMLElement => {
-    const { need, fits } = offer;
-    const price = el('span', { class: 'lc-ship-price', attrs: { 'data-ui': `price-${offer.kind}` }, text: t('{gold} gold · {n} min', { gold: offer.price.toLocaleString(), n: offer.minutes }) });
+    const { fits } = offer;
+    const price = el('span', { class: 'lc-ship-price', attrs: { 'data-ui': `price-${offer.kind}` }, text: t('{gold} gold', { gold: offer.price.toLocaleString() }) });
     const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(offer.kind) }), el('span', { class: 'lc-ship-name', text: shipName(offer.kind) }), price]);
     // What she is for, and her one button beside it (or why the slip cannot take her).
     const foot = el('p', { class: 'lc-ship-foot' }, [el('span', { class: 'lc-deal-line', text: shipFor(offer.kind) })]);
-    if (!fits) foot.append(el('span', { class: 'lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: t('Needs a slip of {n}', { n: need }) }));
+    if (!fits) foot.append(el('span', { class: 'lc-ship-why', attrs: { 'data-ui': `why-${offer.kind}` }, text: t('Needs a longer slip') }));
     else {
       const b = el('button', { class: 'lc-text-btn lc-ship-build', text: t('Build'), attrs: { type: 'button', 'data-ui': `build-${offer.kind}`, ...(offer.short ? { 'aria-disabled': 'true' } : {}) } });
       b.addEventListener('click', (ev) => build(y.key, offer.kind, offer.price, price, ev));
@@ -197,25 +195,12 @@ export function createShipyardUi(o: {
     card.dataset.yard = k;
     title.replaceChildren(el('span', { text: t('Shipyard') }));
     if (on) {
-      bar = el('span', { class: 'lc-trader-stay lc-ship-bar', attrs: { 'data-ui': 'slip-bar', role: 'presentation' } }, [el('i')]);
-      barShown = -1;
       const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic', html: shipPicture(on.kind) }), el('span', { class: 'lc-ship-name', text: t('On the slip: {ship}', { ship: shipName(on.kind) }) })]);
-      body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, el('p', { class: 'lc-deal-line', text: shipFor(on.kind) }), bar])]));
-      drain(on.progress);
+      body.replaceChildren(el('div', { class: 'lc-deal lc-ship-building', attrs: { 'data-ui': 'on-slip' } }, [el('div', { class: 'lc-deal-words' }, [head, el('p', { class: 'lc-deal-line', text: shipFor(on.kind) })])]));
       return;
     }
-    bar = null;
     body.replaceChildren(...offersOf({ slip: slipOf(y), offers: y.offers }, e.gold).map((x) => offerRow(y, x)));
   };
-  /** The ship on the slip: the bar's width, eased between whole steps. */
-  const drain = (progress: number): void => {
-    if (!bar) return;
-    const step = Math.round(Math.max(0, Math.min(1, progress)) * 200);
-    if (step === barShown) return;
-    barShown = step;
-    (bar.firstChild as HTMLElement).style.width = `${(step / 2).toFixed(1)}%`;
-  };
-
   // ── a ship's card ────────────────────────────────────────────────────
   const fillShip = (id: number): void => {
     const e = o.empire();
@@ -329,7 +314,6 @@ export function createShipyardUi(o: {
     close() {
       if (!open) return false;
       open = null;
-      bar = null;
       card.hidden = true;
       return true;
     },
@@ -340,9 +324,6 @@ export function createShipyardUi(o: {
       if (open.startsWith('yard:')) {
         const k = open.slice(5);
         fillYard(k);
-        const y = yardOf(k);
-        const on = y?.building !== null && y?.building !== undefined ? shipOf(y.building) : null;
-        if (on) drain(on.progress);
       } else fillShip(Number(open.slice(5)));
       if (open) place();
     },
