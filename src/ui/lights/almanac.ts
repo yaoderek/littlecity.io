@@ -102,9 +102,16 @@ export function drawBlocks(pieces: readonly RecipePiece[], numbers: boolean): st
   // (Numbers only where they help: a recipe of a few Blocks. Counted over the Blocks, not the tiles.)
   const nth = new Map<number, number>();
   let n = 0;
-  pieces.forEach((p, i) => void (!p.flat && p.kind !== 'tree' && nth.set(i, ++n)));
+  pieces.forEach((p, i) => void (!p.flat && !p.side && p.kind !== 'tree' && nth.set(i, ++n)));
   const numbered = numbers && n <= 9;
   for (const { p, i } of order) {
+    if (p.side) {
+      // A fence or wall: a low board along that side of its square, in its own colour.
+      const [ax, az, bx, bz] = p.side === 'E' ? [p.x + 1, p.z, p.x + 1, p.z + 1] : [p.x, p.z + 1, p.x + 1, p.z + 1];
+      const c = (BLOCK[p.kind] ?? BLOCK.fence!)[0];
+      out.push(`<polygon data-kind="${p.kind}" points="${pts([px(ax, p.y + 1, az), px(bx, p.y + 1, bz), px(bx, p.y + 1.5, bz), px(ax, p.y + 1.5, az)])}" fill="${c}"/>`);
+      continue;
+    }
     if (p.flat) {
       const c = FLAT[p.kind] ?? FLAT.floor!;
       out.push(`<polygon data-kind="${p.kind}" points="${pts([px(p.x, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z + 1), px(p.x, p.y + 1, p.z + 1)])}" fill="${c}"/>`);
@@ -261,7 +268,7 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   };
   /** Beside the town: the sheet takes the side of the screen the fire is not on. */
   const place = (): void => {
-    let at: readonly [number, number] | null = null;
+    let at: readonly [number, number] | null;
     try {
       at = o.fire?.() ?? null;
     } catch {

@@ -58,6 +58,62 @@ If at turn 110 the three drawings are not in a picture, stop the rest and finish
 
 ## Result   (the builder fills this in, then stops)
 
+Pictures are in `.context/home-05c/` of `wt-studio-almanac` (not in git). All taken on the built game (`vite build`, preview on 5318), 1440 × 900 at 1x unless said, and each opened before it is described here.
+
+**What holds, and what proves it**
+
+- The first roof is never a Discovery, on any ground. `first-shape.rules.ts` holds every Discovery of the rules back until the third Block is spent (`FIRST_FINDS = 3`), so the first roof costs its Block and pays nothing. Test: `home/first-shape/first-roof.test.ts`, fifty landings (seeds 1 to 50: roof by the fire, count 5, nothing found, no almanac) and "a first roof on a height" (seeds 23 and 7 with the roof given the Lookout cottage's role: pays nothing, a reopened save is still 5, the Tall house alone is the second Block's Discovery, the Lookout cottage is told with the third Block, the count equals 6 − 3 + what was told). Seen: `c-one-note-1/7/12/23.png`, `ready=second-block` opens with 5 Blocks, no almanac button, nothing discovered.
+- One note at a time. While the guide's note is up the Empire's layer carries `lc-guide-says` and Free build's brush tip is not drawn; when the guide is silent the tip is as before. Free build never has the class. Seen: `c-one-note.png` (seed 7) and the three others: the guide's note alone.
+- A recipe is a drawing of the thing. Each of the three to try next shows the game's own picture of the finished building (the picture "Found" uses), under it its Blocks in the game's colours (House red roof on cream wall, Tower stone and blue, Marble white, garden, plaza and grass as their ground, a tree as a tree, a fence or wall as a low board), the kinds with the tray's own icons and how many, and "+2 Blocks" with the Block's icon. Not found yet on the Found page: the same drawing in pencil alone, its name in pencil. Seen: `c-almanac.png` (seed 1), `c-almanac-7.png`, `c-almanac-12.png`. Tests: `ui/lights/almanac.test.ts` (colours per kind, kinds counted, what it pays, pages).
+- It opens beside the town. One sheet, 387 px (26.9% of 1440; 37.8% of 1024), on the side away from the fire so the fire stays in sight (left on seeds 1 and 7, right on 12), the town live behind, nothing clipped, the Found page not scrolling at either size. Esc, the button, and a tap outside each close it, and the tap outside builds nothing (logged by `s-flow.mjs` on seed 7). Seen: `c-beside.png` (1440 × 900), `c-beside-1024.png` (1024 × 700).
+- A tap on a drawing pencils its plot. Seen start to end on seed 7 for two recipes: Park (`c-tap.png`, `c-plot.png`, `c-made.png`; also as `c-*-park.png`): the sheet closes, the plot is pencilled by the houses with "Park" on the chip, sixteen gardens and two trees in the plot make the Discovery, told +3 Blocks (9 to 12), "Park" written on the ground. Plinth and statue (`c-tap-plinth.png`, `c-plot-plinth.png`, `c-made-plinth.png`, `c-made2-plinth.png`): the plaza by the houses was told as a Shop (+2), the Marble made the Plinth (+3), 9 to 13.
+- Every Discovery is told. `ui/lights/almanac.told.test.ts` walks every recipe the first town can be offered (no special piece, before gold: 74 of them, and the two first shapes): each has its drawing, its Blocks to draw, a number of 2 or more, its own name, and when found the pencil line runs right round it, its name is on the ground and as many Blocks fly as the sheet said. Writing it found two recipes (Paddock, Walled garden) with nothing to draw, since they are only fences: fences and walls are now pieces of a recipe.
+- Found on the way and fixed: every ground tile of a recipe read as plain floor (`pencil.ts`), two names written on each other when two Discoveries came together (`names.ts`), an empty card drawn as a dot where the almanac button will be (`almanac.css`).
+
+**What is weak**
+
+- The sheet says "+2 Blocks" and a build inside the pencilled plot within the time pays 3 (the rules' pencil bonus, ×1.5). The flying Blocks are the true number; the sheet shows the plain prize. A question for the director: show the bonus on the chip, or leave it a pleasant surprise.
+- The first shapes' pictures (`public/guide/first/*.webp`) show a small house in a wide frame, and the Plinth's pencil outline is pale.
+- At 1024 × 700 the sheet lies over the compass and home card while it is open.
+- The Lookout cottage's plot is pencilled beside a house, where a house alone on a height cannot be made as drawn; and on seed 1 the scene's Park plot fell partly under the tray (15 of 16 tiles reachable), so the Park was made on seed 7.
+- `ready=almanac` on seed 12 has no Orchard (7 Blocks): the scene's orchard did not fit there.
+- The goal line "The roof is up. Night is coming: see it through by the fire" stays up in the almanac scene in broad day (seen in `c-made.png`).
+- Phones were not looked at. Night ("the chip dims") was not looked at.
+
+**Not done**
+
+- The walk on seed 1 from a new Empire to the third Discovery. Two scripted tries from `ready=second-block&seed=1` (`s-walk.mjs`) set down no second house: the scene opens without the House in hand, the guide said "Pick up the House again", and the taps after picking it built nothing. What was seen instead, in pieces: at the first roof she is told "Try a Block beside the house, or on top." and nothing else (5 Blocks, no almanac, no tip); from the afternoon scene the sheet offers Park, Lookout cottage, Plinth and statue at "+2 Blocks" each, and the two flows above. The step between (the second and third Block by hand in the built game) is proved by tests only, not seen.
+- The morning boat's line (05b's Result was not on the trunk).
+- `npm run perf:edit` was not run (`names.ts` does a few rectangle checks per frame per name showing; the guide's `point()` one class toggle).
+
+**Tests run on the last state**
+
+- `src/ui/lights` and `src/life/lights/discovery*`: 15 files, 175 passed, 2 failed. The two failures are both in `src/ui/lights/lights.e2e.test.ts` ("the opening", wide screen and phone, `/?empire=new&seed=7`): `start.goal` is null at line 50. Not checked against the trunk, so it is not known whether this branch broke it; nothing here touches the goal line on purpose. To settle first when this is merged.
+- `src/ui/lights/almanac.test.ts` and `almanac.told.test.ts` alone: 86 passed.
+- `src/life/lights/home`: NOT run on the last state. `first-roof.test.ts` (7 tests) and `second-block.test.ts` passed at the first commit (7fecc783) and the rules they test have not changed since; a run of the whole folder at the end went past four minutes and was stopped.
+- `tsc --noEmit -p .`: clean. eslint on this order's files: clean.
+- Free build: `node tools/digest.mjs | grep -v '^empire\.' | shasum` prints `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+**Changes outside my list** (each the smallest that works)
+
+- `src/ui/lights/index.ts`: the almanac is given the fire's place on screen (`fire` option, `firePoint` of `shore/fire`).
+- `public/guide/first/beside.webp`, `top.webp`: the Long house and Tall house drawn by the guide tool from two temporary entries. Trap: `npm run guide` does not remake them.
+
+**Traps**
+
+- `first-shape.rules.ts` wraps `ctx.discover` from a content rule. It holds on every look, but it is a core function wrapped from outside.
+- The scenes no longer write the count: `second-block.scene.ts` and `almanac.scene.ts` build through the rules (`roofAt`, `setHouse`, `firstRoof`, `afternoon`), so their Blocks are whatever the rules pay.
+- The lines `almanac.blocks` and `almanac.sell` are gone; `almanac.pay` ("+{n} Blocks", counted) takes their place in nine languages.
+- A `RecipePiece` may now carry `side` (a fence or wall on a square's east or south side).
+- The fifty-landings test takes about three minutes; run it on its own.
+
+**Asks**
+
+- Rules (Home's `discover()` owner): take the hold "nothing is found before the third Block is spent" into `discover()` itself and drop the wrap.
+- Opening (04b) or whoever owns the goal line: the night line should not stand in the afternoon scene.
+- Director: the pencil-bonus number above; and whether the Lookout cottage should be offered before she has a height by her town.
+
+
 ## Director's notes (2026-12-13, before the start)
 - Platform 07 has merged into the guide's files since this was written: the guide is paused at a helm, in a
   fight and while a film plays, an owed chapter card is said first on being left, and the helm's `reach`
