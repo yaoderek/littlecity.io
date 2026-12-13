@@ -89,7 +89,9 @@ game at 1440 × 900 on port 5322, each opened and looked at. The scripts that ma
   course is on the stage and the pill is gone.
 - `smoke-day.png`, `smoke-night.png`: from the helm at 20 columns the Dry Lamp wears one warm column, about as tall
   as the tower, soft-edged, leaning a little; by night it is a pale warm column against the violet. No dots.
-  From 20 columns the lowest third still shows a faint ribbing where the young puffs overlap. Close by at the helm
+  From 20 columns by day the lowest third still shows a faint ribbing where the young puffs overlap. **By night
+  the ribbing is plain along the whole column** (`smoke-night.png`, opened again after the last build): the
+  overlapping puffs read as a stack of pale rings, a soft column but not a smooth one. Close by at the helm
   (`helm-carry-up.png`) the column shows faint stepped bands inside it where the balls' flat faces meet; I rounded
   the balls finer (28 by 16) and it is fainter but still there.
 - `foot-15.png`, `foot-20.png`: no far shape over the Dry Lamp; the stage, two casks and three lanterns read at both.
@@ -123,7 +125,7 @@ game at 1440 × 900 on port 5322, each opened and looked at. The scripts that ma
 - The courses at the foot are not countable from 20 columns (above). It wants bigger or taller courses, or a
   different sign of "how many of how many" at the foot; that is a decision about the look, so I left it.
 - From the usual camera side the rower with his cask is hidden behind the corner lantern at the Dry Lamp.
-- The smoke shows faint bands close by, and close by from above (`blocks-carry-hod.png`) it is a big soft warm
+- By night the smoke's puffs show as rings along the column (above). The smoke also shows faint bands close by, and close by from above (`blocks-carry-hod.png`) it is a big soft warm
   cloud over the stage, perhaps bigger than wanted at zoom 5.
 - "The Mole Light" standing behind number 1 will confuse a player as it confused us. Not mended.
 - After the reload the boat was back at the home pier, not off number 1 where she lay. I do not know whether that
