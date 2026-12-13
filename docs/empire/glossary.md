@@ -43,6 +43,7 @@ share a name in any language.
 | Fish | 小鲱鱼、鲱鱼、鲭鱼、鲽鱼、鲷鱼、青鳕、红鲂鮄、鲈鱼、康吉鳗、鳕鱼、海鲂、大比目鱼 |
 | Reel in / cast / float | 收线 / 抛竿 / 浮漂 |
 | Mow / scythe / stook | 割麦子 / 镰刀 / 麦垛 |
+| Lend a hand (a tap sends the nearest free person to a job) | 搭把手 |
 
 ## 日本語 (ja)
 
@@ -77,6 +78,7 @@ game. Animals, birds and fish in katakana.
 | Fish | スプラット、ニシン、サバ、カレイ、タイ、スケトウダラ、ホウボウ、スズキ、アナゴ、タラ、マトウダイ、オヒョウ |
 | Reel in / cast / float | 巻く / 投げる / うき |
 | Mow / scythe / stook | 刈る / 鎌 / 麦わら積み |
+| Lend a hand (a tap sends the nearest free person to a job) | 手を貸す |
 
 ## 한국어 (ko)
 
@@ -113,6 +115,7 @@ Every kind of isle is 섬, rocks are 바위.
 | Fish | 스프랫, 청어, 고등어, 가자미, 도미, 명태, 성대, 농어, 붕장어, 대구, 달고기, 큰넙치 |
 | Reel in / cast / float | 감다 / 던지다 / 찌 |
 | Mow / scythe / stook | 베다 / 낫 / 낟가리 |
+| Lend a hand (a tap sends the nearest free person to a job) | 일손을 보태다 |
 
 ## Español (es)
 
@@ -150,6 +153,7 @@ earner's own article stays right.
 | Fish | Espadín, Arenque, Caballa, Platija, Besugo, Abadejo, Bejel, Lubina, Congrio, Bacalao, Pez de San Pedro, Fletán |
 | Reel in / cast / float / line | recoger / lanzar / corcho / sedal |
 | Mow / scythe / stook | segar / guadaña / gavilla |
+| Lend a hand (a tap sends the nearest free person to a job) | echar una mano |
 
 ## Português (pt, Brasil)
 
@@ -185,6 +189,7 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Fish | Espadilha, Arenque, Cavalinha, Solha, Pargo, Escamudo, Cabrinha, Robalo, Congro, Bacalhau, Peixe-galo, Alabote |
 | Reel in / cast / float / line | recolher / arremessar / boia / linha |
 | Mow / scythe / stook | ceifar / foice / feixe |
+| Lend a hand (a tap sends the nearest free person to a job) | dar uma mão |
 
 ## Français (fr)
 
@@ -221,6 +226,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Fish | Sprat, Hareng, Maquereau, Plie, Daurade, Lieu jaune, Grondin rouge, Bar, Congre, Cabillaud, Saint-pierre, Flétan |
 | Reel in / cast / float / line / strike | remonter / lancer / bouchon / ligne / ferrer |
 | Mow / scythe / stook | faucher / faux / gerbe |
+| Lend a hand (a tap sends the nearest free person to a job) | donner un coup de main |
 
 ## Deutsch (de)
 
@@ -257,6 +263,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Fish | Sprotte, Hering, Makrele, Scholle, Meerbrasse, Pollack, Roter Knurrhahn, Wolfsbarsch, Meeraal, Kabeljau, Petersfisch, Heilbutt |
 | Reel in / cast / float / line / strike | einholen / auswerfen / Pose / Schnur / anschlagen |
 | Mow / scythe / stook | mähen / Sense / Garbe |
+| Lend a hand (a tap sends the nearest free person to a job) | mit anpacken |
 
 ## Türkçe (tr)
 
@@ -293,6 +300,7 @@ Coins are altın, as Turkish games call them.
 | Fish | Çaça, Ringa, Uskumru, Pisi balığı, Çipura, Kömür balığı, Kırlangıç balığı, Levrek, Mığrı, Morina, Dülger balığı, Dev pisi |
 | Reel in / cast / float / line | sarmak / atmak / mantar / misina |
 | Mow / scythe / stook | biçmek / tırpan / demet |
+| Lend a hand (a tap sends the nearest free person to a job) | el vermek |
 
 ## Skiff (all languages)
 

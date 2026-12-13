@@ -5,7 +5,7 @@
 // Free people: those living in a home who are not its workers nor a taught trade's, and, until two are awake
 // in homes, the castaways by the fire. Who is held lives only in the session (a reload sends nobody).
 
-import { type CellKey, key } from '@/core/grid';
+import { type CellKey, key, keyX, keyZ } from '@/core/grid';
 import type { Hand, Lend } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { besideCell, gridSteps, layOutSpars, nearestFree, nodeNear, walkOut } from './hands';
@@ -101,7 +101,8 @@ export function lendingOf(ctx: Ctx, r: LendRules): Lending {
       const taken = Math.min(k, busy.get(h.door) ?? 0);
       busy.set(h.door, (busy.get(h.door) ?? 0) - taken);
       if (k - taken <= 0) continue;
-      const node = nav ? (ctx.walks.door.get(h.id) ?? null) : null;
+      // The door's node (a home whose door the walks did not reach: the node nearest its door).
+      const node = nav ? (ctx.walks.door.get(h.id) ?? nodeNear(nav, keyX(h.door), keyZ(h.door))) : null;
       add(node !== null && nav ? nav.nodes[node]!.cell : h.door, node, h.door, k - taken);
     }
     const castaways = Math.max(0, HANDS.castaways - ctx.awake());
