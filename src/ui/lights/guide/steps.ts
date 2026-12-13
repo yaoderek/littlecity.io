@@ -19,7 +19,7 @@ import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
 import promised from '@/life/lights/shore/promised.lines';
 import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
-import { goldText } from '../words';
+import { goldText, kindName } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
@@ -62,6 +62,10 @@ export interface Facts {
   wish?: boolean;
   /** (Home 06b) The Flag is offered: it can be planted (./offer.ts `flagOffered`). Unset: as before, whenever it is held. */
   flagOffered?: boolean;
+  /** (Home 06b3) What the rules' own offer of the Flag still waits for (./offer.ts `flagShort`); null or unset: offered, or not known. */
+  offer?: { people: number; goods: number } | null;
+  /** (Home 06b3) The wish she tapped last and what answers it, while its note stands (./answer.ts); null or unset: none. */
+  asked?: Asked | null;
   /** (Home 06b) Seconds since the Flag's moment ended in this sitting (the banner up, the town gone back to its day); null: none was seen. */
   flagFor?: number | null;
   /** (Home 06a) Settlers on the sand now: off the boat with their bundles, not yet up from the shore. */
@@ -111,6 +115,20 @@ export interface Facts {
   taught: ReadonlySet<string>;
 }
 
+/**
+ * (Home 06b3) A tapped wish's answer as the note says it, from the rules' `wishAnswer`. `hands`: the `piece`
+ * that makes the good is shut for want of a worker, and `by` is the plain thing to do about it: `home` (one
+ * more home brings the worker), `homes` (more than one will), `boat` (a home already stands empty: the boat
+ * is on its way), `near` (the workers are there, none lives near enough: a home beside it). `nearer`: the
+ * good is made, and a `piece` of the bar set nearer this door would bring it.
+ */
+export interface Asked {
+  kind: 'hands' | 'nearer';
+  /** The producer's kind the note names (../words.ts `kindName`). */
+  piece: string;
+  by?: 'home' | 'homes' | 'boat' | 'near';
+}
+
 /** Where the hand points: a thing of the interface (a soft ring), or a thing in the town (the small arrow). */
 export type Target =
   | { ui: string }
@@ -118,8 +136,9 @@ export type Target =
   | { over: string }
   /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
+  /** (Home 06b3) `answer`: a square where the piece in hand would answer the tapped wish (the rules' `wouldAnswer`), or a home would stand by the shut piece. */
   /** (Home 06b) `field`: the next square for the garden patch; `mill`: a square beside the patch; `plaza`: a square near the Windmill; `shop`: a square against the plaza; `loaves`: where the chain's loads set out. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' };
 
 export interface Step {
   id: string;
@@ -181,8 +200,24 @@ export function cardLine(f: Facts): string | null {
   }
   if (f.knows.chain && f.wish && !f.seen.has('wish') && !f.taught.has('wish')) return chain.line('firstchain.card-wish');
   if (f.flag && !f.flag.raised && f.flagOffered !== false) return chain.line('firstchain.card-flag');
+  // (Home 06b3) What the rules' own offer still waits for: people first, then goods at one home.
+  if (f.offer) return f.offer.people > 0 ? chain.line('firstchain.card-people', { n: f.offer.people }) : chain.line('firstchain.card-goods');
   if (f.people < 12) return chain.line('firstchain.card-people', { n: 12 - f.people });
   return chain.line('firstchain.card-goods');
+}
+/** (Home 06b3) A tapped wish's answer, in the note's words: the piece by name, then the plain thing to do. */
+export function askedText(a: Asked): string {
+  const piece = kindName(a.piece);
+  if (a.kind === 'nearer') return chain.line('firstchain.answer-nearer', { piece });
+  return chain.line(a.by === 'near' ? 'firstchain.answer-near' : a.by === 'boat' ? 'firstchain.answer-boat' : a.by === 'homes' ? 'firstchain.answer-homes' : 'firstchain.answer-home', { piece });
+}
+/** Where a tapped wish's answer points: the piece on the bar, and once it is in hand, a marked square. */
+function askedPoint(f: Facts): readonly Target[] {
+  const a = f.asked;
+  if (!a || a.by === 'boat') return [];
+  const piece = a.kind === 'hands' ? 'house' : a.piece;
+  if (f.inHand !== piece) return [item(piece), BUILD];
+  return a.kind === 'hands' && a.by !== 'near' ? [{ world: 'beside' }] : [{ world: 'answer' }];
 }
 const flagQuiet = (f: Facts, s: number): boolean => f.flagFor !== null && f.flagFor !== undefined && f.flagFor < s;
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
@@ -353,6 +388,17 @@ export const STEPS: readonly Step[] = [
     when: (f) => morning(f) && f.blocks <= 0 && f.hands.tree,
     text: () => hands.line('hands.tree'),
     point: () => [{ over: '.lc-job-hand[data-job="felling"]' }],
+  },
+  {
+    // (Home 06b3) A wish tapped: what the rules say answers it (./answer.ts), said in the note and pointed at.
+    // It stands while that wish stands unanswered (a minute at most), and is said again at each tap: the
+    // guide un-teaches it when a wish is tapped (./index.ts `asked`). Never asked for by the guide itself.
+    id: 'wish-answer',
+    chapter: 2,
+    kind: 'do',
+    when: (f) => !!f.asked,
+    text: (f) => (f.asked ? askedText(f.asked) : chain.line('firstchain.wants')),
+    point: askedPoint,
   },
   {
     // Before the morning's other notes: the sale is a moment, and the note belongs to it.

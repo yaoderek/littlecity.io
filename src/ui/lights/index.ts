@@ -256,9 +256,13 @@ export function createLightsUi(o: {
     ? createWishes({
         empire,
         worldToScreen: (p) => view.worldToScreen(p),
-        open: (entry) => {
+        // (Home 06b3) The rules answer the tap (./guide/answer.ts): a note that points at the piece and a
+        // marked square, or the almanac with the maker's entry ringed.
+        open: (entry, w) => {
+          const r = guide?.asked(w) ?? null;
+          if (r?.note) return;
           only(asks);
-          almanac.openAt(entry);
+          almanac.openAt(r?.entry || entry);
         },
         label: () => chainLines.line('firstchain.wants'),
       })

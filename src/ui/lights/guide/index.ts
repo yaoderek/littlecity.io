@@ -28,9 +28,10 @@ import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
 import { holdDawn } from '@/life/lights/shore/runon';
 import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
-import type { Empire } from '../api';
+import type { Empire, Wish } from '../api';
 import { goldHere } from '../count';
-import { flagOffered } from './offer';
+import { tapped, type Tapped } from './answer';
+import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
 import { advance, cardLine, dawnWaits, FLAG_HUSH, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
@@ -55,6 +56,12 @@ export interface Guide {
   frame(map: boolean): void;
   /** The single next thing toward the chapter's goal (The town asks leads with it), or null. */
   first(): string | null;
+  /**
+   * (Home 06b3) A wish's picture was tapped: the rules are asked what answers it (./answer.ts). With a `note`
+   * the guide says it and points (the piece on the bar, then a marked square); without, the caller opens the
+   * almanac at `entry`.
+   */
+  asked(w: Pick<Wish, 'home' | 'good' | 'at'>): Tapped;
   /** (Home 06b) The goal card's line from the first sale to the Flag (./steps.ts cardLine), or null: the rules' words. */
   card(): string | null;
   /** "Show the guide again": from the chapter being played. */
@@ -250,6 +257,12 @@ export function createGuide(o: {
       flagOver = null;
     } else if (flagSeen) flagOver ??= performance.now();
     const chained = e.knows('chain');
+    // (Home 06b3) The tapped wish's note stands while the rules still give that answer, a minute at most.
+    if (asking) {
+      const r = answerOf(e, asking.w);
+      if (!r.note || performance.now() - asking.since > ASKED_MS) asking = null;
+      else asking.said = r.note;
+    }
     const mill = specials.find((s) => s.piece === 'windmill');
     return {
       chapter: e.chapter,
@@ -281,6 +294,8 @@ export function createGuide(o: {
           : undefined,
       wish: !!visible('[data-ui="wish"]'),
       flagOffered: flagOffered(e),
+      offer: flagShort(e),
+      asked: asking?.said ?? null,
       flagFor: !flagSeen ? null : flagOver === null ? 0 : (performance.now() - flagOver) / 1000,
       sand: onSand().n,
       orchards: producers.filter((p) => p.kind === 'orchard').length,
@@ -314,12 +329,58 @@ export function createGuide(o: {
   let flagSeen = false;
   let flagOver: number | null = null;
   const NEAR = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+  /**
+   * (Home 06b3) Of her own town: within TOWN columns of her fire. The world holds other towns' Windmills and
+   * gardens from the start (twenty Windmill blocks on seed 7), and counted among hers they told the guide her
+   * Windmill stood before she had one: the built game went from the garden straight to "Lay a Plaza square
+   * near the Windmill" with nothing marked, and stopped there.
+   */
+  const TOWN = 30;
+  const hers = (x: number, z: number): boolean => {
+    const fire = o.source.fire;
+    return !fire || Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) < TOWN;
+  };
+  /** (Home 06b3) The wish tapped last, and the rules' answer to it as the note says it. */
+  const ASKED_MS = 60_000;
+  let asking: { w: Pick<Wish, 'home' | 'good' | 'at'>; said: NonNullable<Tapped['note']>; since: number } | null = null;
+  const answerOf = (e: Empire, w: Pick<Wish, 'home' | 'good'>): Tapped => {
+    const ask = (e as Partial<Empire>).wishAnswer;
+    if (typeof ask !== 'function') return { note: null, entry: '' };
+    return tapped(ask.call(e, w), { people: e.people, homes: e.homes }, (piece) => piece === 'house' || e.specials().some((sp) => sp.piece === piece));
+  };
+  /**
+   * (Home 06b3) A square is in plain sight: on the screen, and not under the tray, its tabs, the note or a
+   * card. The camera is hers and never moved for her, so a marked square is looked for where she can see it.
+   */
+  const COVERS = '[data-ui="goal-line"], [data-ui="count"], [data-ui="almanac-open"], [data-ui="length"], [data-ui="gold-open"], .lc-drawer-tab';
+  const inSight = (): ((q: P2) => boolean) => {
+    const host = parent();
+    if (!host) return () => true;
+    const r0 = host.getBoundingClientRect();
+    const rects: DOMRect[] = [];
+    const tr = o.tray()?.el;
+    if (tr) rects.push(tr.getBoundingClientRect());
+    rects.push(note.getBoundingClientRect());
+    for (const n of host.querySelectorAll<HTMLElement>(COVERS)) rects.push(n.getBoundingClientRect());
+    const PAD = 18;
+    return (q) => {
+      const [x, y] = o.worldToScreen([q.x + 0.5, level(q.x, q.z) * CELL_H, q.z + 0.5]);
+      if (!(x > 40 && y > 70 && x < r0.width - 40 && y < r0.height - 40)) return false;
+      return !rects.some((r) => r.width > 0 && r.height > 0 && x + r0.left > r.left - PAD && x + r0.left < r.right + PAD && y + r0.top > r.top - PAD && y + r0.top < r.bottom + PAD);
+    };
+  };
+  /** Those of the squares in plain sight; all of them when none is (better a square off the edge than none). */
+  const seenFirst = (cands: P2[]): P2[] => {
+    const see = inSight();
+    const out = cands.filter(see);
+    return out.length ? out : cands;
+  };
   const floorAt = (x: number, z: number): string | undefined => o.game.world.floors.get(key(x, level(x, z), z)) as string | undefined;
   const blockAt = (x: number, z: number): boolean => o.game.world.blocks.has(key(x, level(x, z), z));
   /** The biggest patch of Garden squares that touch side to side (a wheat field wants four, and a Windmill). */
   const patch = (): P2[] => {
     const all = new Map<number, P2>();
-    for (const [k, f] of o.game.world.floors) if ((f as string) === 'garden') all.set(colKey(keyX(k), keyZ(k)), { x: keyX(k), z: keyZ(k) });
+    for (const [k, f] of o.game.world.floors) if ((f as string) === 'garden' && hers(keyX(k), keyZ(k))) all.set(colKey(keyX(k), keyZ(k)), { x: keyX(k), z: keyZ(k) });
     let best: P2[] = [];
     const done = new Set<number>();
     for (const [k0, p0] of all) {
@@ -345,7 +406,7 @@ export function createGuide(o: {
   };
   const mills = (): P2[] => {
     const out: P2[] = [];
-    for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'windmill' && !out.some((q) => q.x === keyX(k) && q.z === keyZ(k))) out.push({ x: keyX(k), z: keyZ(k) });
+    for (const [k, b] of o.game.world.blocks) if ((b as { kind?: string }).kind === 'windmill' && hers(keyX(k), keyZ(k)) && !out.some((q) => q.x === keyX(k) && q.z === keyZ(k))) out.push({ x: keyX(k), z: keyZ(k) });
     return out;
   };
   /** The Plaza squares within a short walk of a Windmill (a house on one of them bakes). */
@@ -390,40 +451,76 @@ export function createGuide(o: {
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) if ((ax || az) && has.has(colKey(q.x + ax, q.z + az))) n++;
         return n;
       };
-      return sq(pick(around(mine).filter((q) => bare(q.x, q.z) && level(q.x, q.z) === h && canFloor(q.x, q.z, 'garden')), (q) => beside8(q) * 1000 - screenY(q.x, q.z)));
+      return sq(pick(seenFirst(around(mine).filter((q) => bare(q.x, q.z) && level(q.x, q.z) === h && canFloor(q.x, q.z, 'garden'))), (q) => beside8(q) * 1000 - screenY(q.x, q.z)));
     }
     if (!fire) return null;
     // A flat open place four squares by three (the field, the Windmill, the plaza and the bakery beside it), the
     // nearest to the fire that is clear of it.
     const fx = Math.floor(fire.x), fz = Math.floor(fire.z);
-    let best: P2 | null = null, bestD = Infinity;
+    // (Home 06b3) A place wholly in plain sight first (its four corners); none, the nearest as before.
+    const see = inSight();
+    let best: P2 | null = null, bestD = Infinity, seen: P2 | null = null, seenD = Infinity;
     for (let x = fx - 12; x <= fx + 12; x++)
       for (let z = fz - 12; z <= fz + 12; z++) {
         const d = Math.hypot(x + 2 - fire.x, z + 1.5 - fire.z);
-        if (d < 4 || d >= bestD) continue;
+        if (d < 4 || (d >= bestD && d >= seenD)) continue;
         const h = level(x, z);
         let ok = h > 0;
         for (let ax = 0; ok && ax < 4; ax++) for (let az = 0; ok && az < 3; az++) ok = bare(x + ax, z + az) && level(x + ax, z + az) === h && canFloor(x + ax, z + az, 'garden');
         if (!ok) continue;
-        bestD = d;
-        best = { x, z: z + 1 };
+        if (d < bestD) {
+          bestD = d;
+          best = { x, z: z + 1 };
+        }
+        if (d < seenD && see({ x, z }) && see({ x: x + 3, z }) && see({ x, z: z + 2 }) && see({ x: x + 3, z: z + 2 })) {
+          seenD = d;
+          seen = { x, z: z + 1 };
+        }
       }
-    return sq(best);
+    return sq(seen ?? best);
   };
   /** Where the Windmill goes: against the garden, behind it on the screen, with open ground beside it for the plaza. */
   const findMill = (): (P2 & { y: number }) | null => {
     const mine = patch();
     const has = new Set(mine.map((q) => colKey(q.x, q.z)));
     const room = (q: P2): number => NEAR.filter(([ax, az]) => !has.has(colKey(q.x + ax, q.z + az)) && bare(q.x + ax, q.z + az)).length;
-    return sq(pick(around(mine).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'windmill') && room(q) > 0), (q) => Math.min(2, room(q)) * 1000 - screenY(q.x, q.z)));
+    return sq(pick(seenFirst(around(mine).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'windmill') && room(q) > 0)), (q) => Math.min(2, room(q)) * 1000 - screenY(q.x, q.z)));
   };
   /** Where the Plaza square goes: against the Windmill, with open ground beside it for the bakery. */
   const findPlaza = (): (P2 & { y: number }) | null => {
     const room = (q: P2): number => NEAR.filter(([ax, az]) => bare(q.x + ax, q.z + az) && canBlock(q.x + ax, q.z + az, 'house')).length;
-    return sq(pick(around(mills()).filter((q) => bare(q.x, q.z) && canFloor(q.x, q.z, 'plaza') && room(q) > 0), (q) => screenY(q.x, q.z)));
+    return sq(pick(seenFirst(around(mills()).filter((q) => bare(q.x, q.z) && canFloor(q.x, q.z, 'plaza') && room(q) > 0)), (q) => screenY(q.x, q.z)));
   };
   /** Where the bakery's House goes: against the plaza. */
-  const findShop = (): (P2 & { y: number }) | null => sq(pick(around(plazas()).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'house')), (q) => screenY(q.x, q.z)));
+  const findShop = (): (P2 & { y: number }) | null => sq(pick(seenFirst(around(plazas()).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'house'))), (q) => screenY(q.x, q.z)));
+  /**
+   * (Home 06b3) Where the piece in hand would answer the tapped wish: the open square in plain sight nearest
+   * that home's door where the rules say it would (`wouldAnswer`: on foot, never along the grid); for a shut
+   * piece nobody lives near, a square for a home beside it.
+   */
+  const findAnswer = (): (P2 & { y: number }) | null => {
+    if (!asking) return null;
+    const e = empire();
+    const w = asking.w;
+    let cx = keyX(w.at), cz = keyZ(w.at), reach = 10, piece = asking.said.piece;
+    let ok = (q: P2): boolean => !!e.wouldAnswer(w, piece as never, key(q.x, level(q.x, q.z), q.z))?.answers;
+    if (asking.said.kind === 'hands') {
+      const a = e.wishAnswer(w);
+      if (!a || a.kind !== 'hands') return null;
+      cx = keyX(a.piece.at);
+      cz = keyZ(a.piece.at);
+      reach = 4;
+      piece = 'house';
+      ok = () => true;
+    }
+    const see = inSight();
+    const cands: P2[] = [];
+    for (let x = cx - reach; x <= cx + reach; x++) for (let z = cz - reach; z <= cz + reach; z++) if ((x !== cx || z !== cz) && bare(x, z) && canBlock(x, z, piece) && see({ x, z })) cands.push({ x, z });
+    cands.sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz));
+    // (The rules walk the town for each square asked: the nearest few dozen are enough.)
+    for (const q of cands.slice(0, 60)) if (ok(q)) return sq(q);
+    return null;
+  };
   /**
    * Where the Flag goes (Home 06b2): on the fire's own ground, the open square nearest the fire (./spot.ts
    * `flagSpot`: never over water or up a cliff from the fire, clear of roofs, paths, a pencilled plot, the wreck).
@@ -444,7 +541,7 @@ export function createGuide(o: {
       }),
     );
   };
-  const chainSq: { field?: (P2 & { y: number }) | null; mill?: (P2 & { y: number }) | null; plaza?: (P2 & { y: number }) | null; shop?: (P2 & { y: number }) | null; flag?: (P2 & { y: number }) | null } = {};
+  const chainSq: { field?: (P2 & { y: number }) | null; mill?: (P2 & { y: number }) | null; plaza?: (P2 & { y: number }) | null; shop?: (P2 & { y: number }) | null; flag?: (P2 & { y: number }) | null; answer?: (P2 & { y: number }) | null } = {};
 
   // ── the player's own pieces (the world's own are there before the first look) ──
   const base = o.game.world.blocks.size;
@@ -634,6 +731,11 @@ export function createGuide(o: {
         const q = chainSq.flag;
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
       }
+      case 'answer': {
+        if (chainSq.answer === undefined) chainSq.answer = findAnswer();
+        const q = chainSq.answer;
+        return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
+      }
       case 'loaves': {
         const ls = e.links();
         const l = ls.find((x) => x.good === 'loaves' && x.share > 0) ?? ls.find((x) => x.good === 'flour');
@@ -725,6 +827,7 @@ export function createGuide(o: {
         : target.world === 'plot' ? plot
         : target.world === 'field' || target.world === 'mill' || target.world === 'plaza' || target.world === 'shop' ? (chainSq[target.world] ?? null)
         : target.world === 'flagpole' ? (chainSq.flag ?? null)
+        : target.world === 'answer' ? (chainSq.answer ?? null)
         : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
       // (Both squares for the second Block: beside the house, and its top.)
@@ -777,10 +880,10 @@ export function createGuide(o: {
           now = facts();
           // The marked squares are looked for again as the town and the hand change.
           if (spot && !written?.point?.(now).some((x) => 'world' in x && x.world === 'spot')) spot = null;
-          const key2 = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${now.inHand}|${now.plot}`;
+          const key2 = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${now.inHand}|${now.plot}|${asking ? `${asking.w.home}${asking.said.kind}` : ''}`;
           if (key2 !== besideKey) {
             besideKey = key2;
-            chainSq.field = chainSq.mill = chainSq.plaza = chainSq.shop = chainSq.flag = undefined;
+            chainSq.field = chainSq.mill = chainSq.plaza = chainSq.shop = chainSq.flag = chainSq.answer = undefined;
             beside = null;
             onTop = null;
             plot = null;
@@ -846,6 +949,23 @@ export function createGuide(o: {
         return now && !faulted ? cardLine(now) : null;
       } catch {
         return null;
+      }
+    },
+    asked(w) {
+      try {
+        const r = answerOf(empire(), w);
+        asking = r.note ? { w: { home: w.home, good: w.good, at: w.at }, said: r.note, since: performance.now() } : null;
+        // Said again at each tap: the step is un-taught, and looked at on the next frame.
+        if (r.note) {
+          progress.taught.delete('wish-answer');
+          if (progress.showing === 'wish-answer') progress.shownFor = 0;
+          chainSq.answer = undefined;
+          frames = 0;
+        }
+        return r;
+      } catch (error) {
+        console.error('lights: a wish could not be answered', error);
+        return { note: null, entry: '' };
       }
     },
     again() {

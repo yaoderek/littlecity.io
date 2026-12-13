@@ -7,7 +7,7 @@ import { readyBoot } from '@/app/lights-ready';
 import { runLights, skyNow } from '@/app/lights';
 import { createDistrictResolver } from '@/resolve/districts';
 import { layBeach } from '@/life/lights/beach';
-import { FLAG_GOODS, FLAG_PEOPLE, flagOffered, goodsMade } from '@/ui/lights/guide/offer';
+import { flagOffered } from '@/ui/lights/guide/offer';
 import { FLAG_CLEAR, fireGround, flagSpot } from '@/ui/lights/guide/spot';
 import { canApply, setBuildGate } from '@/world/world';
 
@@ -48,8 +48,7 @@ describe('ready=town', () => {
     play(2);
     const why = JSON.stringify({ people: e.people, kinds: e.producers().map((p) => `${p.kind}${p.staffed ? '' : '(shut)'}`), specials: e.specials() });
     expect(e.chapter, why).toBe(2);
-    expect(e.people, why).toBeGreaterThanOrEqual(FLAG_PEOPLE);
-    expect(goodsMade(e.producers(), e.links()), why).toBeGreaterThanOrEqual(FLAG_GOODS);
+    expect(e.flagOffer(), why).toMatchObject({ offered: true, peopleShort: 0, goodsShort: 0 });
     expect(e.specials().find((s) => s.piece === 'flag')?.held, why).toBeGreaterThan(0);
     expect(e.knows('flag'), why).toBe(false);
     expect(flagOffered(e), why).toBe(true);
@@ -62,9 +61,9 @@ describe('ready=town', () => {
     const { e, play } = open('town', 12);
     play(2);
     expect(e.chapter).toBe(2);
-    expect(e.people).toBeGreaterThanOrEqual(FLAG_PEOPLE);
+    expect(e.flagOffer().peopleShort).toBe(0);
     expect(e.specials().find((s) => s.piece === 'flag')?.held).toBeGreaterThan(0);
-    expect(flagOffered(e)).toBe(goodsMade(e.producers(), e.links()) >= FLAG_GOODS);
+    expect(flagOffered(e)).toBe(e.flagOffer().offered);
   });
 });
 
