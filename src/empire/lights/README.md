@@ -25,6 +25,7 @@ Every call from one area to another goes through `ctx.<rule>()`, declared in `sh
 - Home calls neighbours' `dealDone`, `landingAt` and `townOf`.
 - Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseGold`, `lighthouseRefuses`, `lighthouseReach`, `lighthouseList`, `relightBlock` and `lighthouseRelit`.
 - The lights call lighthouses' `lighthouseReach`. A lighthouse's own folder calls `claimLighthouse` from its `<name>.rules.ts`. Any content rule may give a one-time piece with the ledger's `givePiece(p, n)` (it does not raise the next one's price).
+- Any rules may put foes in the world with fighting's `claimFoes(name, list, struck)` (`fighting/foes.ts`) and are told when one is hit; `Empire.foes()` lists them all. The ship's gun (`src/life/lights/sea/acts/gun.rules.ts`) knows where she is only while something tells it each tick: the act does at the helm; a fleet order or a test must.
 - Fighting calls home's `awake` and `restaff`, and neighbours' `townOf`, `nation` and `fortOf`.
 - Neighbours calls home's `restaff`.
 - Progress calls home's `awake`.

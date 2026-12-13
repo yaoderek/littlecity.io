@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Four agents running (the limit), one with a browser.
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Four agents running (the limit), two with a browser (the limit).
   - **Sea.** 02 lamp rules, 03 the sea seen, the shipyard half of 06, 04 fit-out, acts, landfall and 07a
     met at sea by the rules (squall, castaways, a deck; scenes `squall`, `castaways`; nothing drawn but
     the boat) merged. Written: 03b a second pass by eye, 06b berths used, 06c the ship's card, 07 the
@@ -16,15 +16,16 @@ finished phases move to `LOG.md`.
     almanac and the first night running** (`wt-studio-home5`, Fable, browser, port 5315). Then 06 → (07 ∥ 08).
   - **Fighting.** Survey merged: the core (`areas/fighting.md`: one ring that draws tight for every gun,
     the raid as a plan of times, fleet command by pick and click) and orders 02 to 09, each an `a` (rules,
-    Opus) and a `b` (seen, Fable, browser). **02a the ship's gun and 03a the raid, by the rules, running**
-    (`wt-studio-gun`, `wt-studio-raid`, Opus, no browser). Then 04a, 05a after 02a; 02b, 03b by browser.
+    Opus) and a `b` (seen, Fable, browser). 02a the ship's gun by the rules merged (`14a39691`: `claimFoes`,
+    `foes()`, scene `gun`, nothing drawn). **03a the raid by the rules running** (`wt-studio-raid`, Opus).
+    Free to start: 05a the duel; 04a after 03a; 02b by browser.
   - **Platform.** 05 every price re-set and 05b a route's gold merged. **06 every scene on a sound
     landing running** (`wt-studio-landing`, Opus, no browser): landing 3 (strand at the water, six crates
     in sight), prepared scenes on it, no throw on seeds with no headland (seed 62).
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain, 03 the price and the slot, 06a the
     first three's rules merged: scenes `firstlight` (Relight · 400 gold), `dry-lamp`, `fallen-tower`.
     Prices 400, 600, 900, 1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000.
-    Queue: 04 (next free browser, port 5314) → 05 → 06. Until 05 nothing on screen loads or carries.
+    **04 the chain seen running** (`wt-studio-lh4`, Fable, browser, port 5314). Then 05 → 06.
 - Nothing waiting to merge. Derek's local preview (port 5198) is at `41cef6f1`; the dev site
   https://yaoderek.github.io/littlecity-dev/ at `b3da472e`, a fresh start seen there. Links sent: `ready=dark`,
   `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, a fresh start.
@@ -32,9 +33,9 @@ finished phases move to `LOG.md`.
 ## Next (in order)
 
 1. Platform 06 returns: merge, open `ready=landfall` on seeds 7, 23 and 12 myself, publish. Home 05
-   returns: its seven pictures (`.context/home-05/`), merge, publish, ping. Fighting 02a, 03a return:
-   merge (both add lines to `fighting/rules.ts` and `lights-api.ts`), start 04a and 05a.
-2. The one free browser, in this order: Lighthouses 04 (port 5314), Fighting 02b, Sea 03b, Fighting 03b,
+   returns: its seven pictures (`.context/home-05/`), merge, publish, ping. Fighting 03a returns: merge,
+   start 04a. The first logic slot that frees: Fighting 05a. Lighthouses 04 returns: four pictures.
+2. The browser that frees next, in this order: Fighting 02b, Sea 03b, Lighthouses 05, Fighting 03b,
    Sea 09, Neighbours' survey (5311). Next free port 5316. Four agents at most, two with a browser.
 3. To write: Home 04b, the storm's artist's pass (the film is a flat first drawing: the game's own hand,
    the lit window of the first roof). Platform: the chapter card and the guide's helm lessons wait until
@@ -69,7 +70,7 @@ days); fleet command from above with one helm takeable; blocks already cost gold
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 19 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, Fighting 02a, 03a (Opus), Sea 03, 04, Home 04, 05 (Fable) |
+| 1 Cores | 4 | 20 | 0 | 0 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, Fighting 02a, 03a (Opus), Sea 03, 04, Home 04, 05, Lighthouses 04 (Fable) |
 
 ## Decisions (newest first)
 

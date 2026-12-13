@@ -42,4 +42,13 @@ beside either if needed. `gun.rules.ts` and `gun.act.ts` only to give the drawin
 ## Not in this order
 The town's Cannon and its view (04b). A foe that fires back (05b). Sound beyond one shot and one splash.
 
+## Director's notes (2026-12-13, after 02a merged at `14a39691`)
+- Read 02a's Result first: the names, and two traps (the gun knows where she is only while the act tells
+  it; a hulk appears only once the rules have been told where she is).
+- `fit()` does not check where she lies: offer "Gun · 250 gold" only at the home pier.
+- Yours to draw: the balls, the falls ("A hit!", "Short"), the hulk and her "Sunk" line. Scene `ready=gun`
+  opens today with nothing of the hulk drawn.
+- The act casts to read which craft is at the helm: add `craft` to `ActWorld['voyage']` (one line of
+  Sea's, yours for this order) and drop the cast.
+
 ## Result   (the builder fills this in, then stops)
