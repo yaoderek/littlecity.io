@@ -17,7 +17,9 @@ finished phases move to `LOG.md`.
     **02 the rules running** (`studio/home/02-by-hand-and-ideas`, `wt-studio-home2`, Opus, no browser),
     then 02b seen (browser). Queue: 02 → (02b ∥ 03) → 04 → 05 → 06 → (07 ∥ 08). Keep
     `wt-studio-home/.context/survey/` (pictures; order 04 needs the broken seed's profile `prof-a`).
-  - **Lighthouses** (mine, `areas/lighthouses.md`). Survey running (`wt-studio-lh`, Fable, no browser).
+  - **Lighthouses** (mine, `areas/lighthouses.md`). Chain decided, survey merged; orders 02 to 06.
+    **02 the chain running** (`studio/lighthouses/02-the-chain`, `wt-studio-lh2`, Opus, no browser).
+    Queue: 02 → (03 ∥ 04, 04 also after Sea 03 and 04) → 05 → 06. Numbers 4 to 10 wait on Fighting, Neighbours.
 - Nothing waiting to merge. Derek's local preview (port 5198) is at `b9073cb8`; the dev site
   https://yaoderek.github.io/littlecity-dev/ is at `38844466` (old).
 
@@ -26,7 +28,7 @@ finished phases move to `LOG.md`.
 1. Home 02 returns: read the Result, merge, checks; start 02b when a browser is free, 03 beside it.
 2. Sea 03 returns: look at every picture for warmth (never grey), merge, **publish the dev site and send
    Derek the prepared links** (`ready=dark`, `heavy`, `driftwood`), then start Sea 04.
-3. Lighthouses survey returns: read, merge, start its order 02 (the chain's rules, no browser).
+3. Lighthouses 02 returns: merge (it rewrites Sea's `nextLighthouse`, `beaconPrice`, `relight`), start 03.
 4. Fighting's first sea order straight after Sea 04: `src/life/lights/sea/acts/gun.act.ts`, the `foe` mark,
    `guns` on a ship. Waiting on it: the bandit sloop, the sea serpent. Fighting's survey once Home's cores
    are building.
@@ -64,7 +66,7 @@ that is the cost he meant.
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 3 | 4 | 0 | 0 | Sea, Home, Lighthouses surveys (Fable); Sea 02, 06, Home 02 (Opus), Sea 03 (Fable) |
+| 1 Cores | 3 | 5 | 0 | 0 | Sea, Home, Lighthouses surveys (Fable); Sea 02, 06, Home 02, Lighthouses 02 (Opus), Sea 03 (Fable) |
 
 ## Decisions (newest first)
 
@@ -74,6 +76,8 @@ that is the cost he meant.
   gold; combinations and goods; out to sea; friendly towns that can join for a price; raids; a chain of
   guarded lighthouses, each won differently; shipyard and simple fleet command; the Great Lighthouse as the
   boss fight; play goes on after. Third person everywhere.
+- 2026-12-13, director: ten lighthouses and the Great one, lowest dead number is next, a second offered
+  from the fourth on; the placed piece is called a beacon (`areas/lighthouses.md`, Log).
 - 2026-12-13, director: Home's order 02 split into rules (02) and seen (02b): too much for one run.
 - 2026-12-13, director: the lesser lighthouse is the campaign's unit and a slot of its own; first-person
   felling and fishing are deleted; the ship's gun is built once, straight after the Sea core.

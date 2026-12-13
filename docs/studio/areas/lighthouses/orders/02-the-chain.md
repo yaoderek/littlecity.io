@@ -1,5 +1,5 @@
 # 02 the chain: ten lighthouses and the Great one, placed and ruled                (core)
-Model: Fable   Branch: studio/lighthouses/02-the-chain   From: lights/main once the Lighthouses survey has merged
+Model: Opus   Branch: studio/lighthouses/02-the-chain   From: lights/main once the Lighthouses survey has merged
 Starts: now. Alone in this area (03 and 04 both start from it). Browser: no.
 
 ## What the player gets

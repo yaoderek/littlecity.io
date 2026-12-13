@@ -68,3 +68,11 @@ reads; keep it under 60 lines.
 - Orders: 02 the chain (world, rules, old saves), 03 the price and the slot's rules, 04 the chain seen, 05 the price
   seen, 06 the first three (`firstlight`, `dry-lamp`, `fallen-tower`). 03 and 04 may run side by side; 4 to 10 and
   the Great one's fight are cards once Fighting's and Neighbours' cores land.
+- 2026-12-13, the director's answers to the survey's questions. (1) Distance gates only the first three;
+  price and guard carry the rest; the map does not grow. Looked at again once Derek has sailed it. (2) Until
+  its guard is built a guarded lighthouse is a plain one at its gold price: fine while unreleased. (3) The
+  Great one waits for all ten; number 6 costs no gold beyond the war. (4) Order 06 checks the early Flag.
+  (5) A relit lighthouse clears 16 columns as written. Words: the chain's are "lighthouses"; the piece the
+  player sets down becomes a "beacon" in what the player reads (order 04 renames it in nine languages; the
+  code's names stay). (6) Accepted: nine finds appended, nothing earlier moves. The gold (43,900 and
+  20,000) is re-read against Home 03's income table when that lands. Order 02 runs on Opus: it is rules.
