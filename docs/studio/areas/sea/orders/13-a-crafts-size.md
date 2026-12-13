@@ -62,3 +62,10 @@ Commits: bde216dc (line 1), dbcb92df (line 2) and this Result. Rules only; no br
 **Asks.** None.
 
 **Free build:** 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 (unchanged).
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged with Fighting 05e as `d9df73a4`. Free build line held, typecheck and eslint clean. 22 tool calls,
+everything done: an order of two lines is the right size. `hullOf` gives the first boat 3.10 by 1.25, the
+skiff 2.405 by 1.08, the cog 3.34 by 1.50, the galleon 6.04 by 1.50, the dinghy 1.10 by 0.44. The duel
+reads it in Fighting 05f.

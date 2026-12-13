@@ -80,3 +80,21 @@ and the hand's helm alone and set the bound to under 30% (hand.test.ts, with the
 **Checks.** Tests (targeted): duel.test.ts 13, hand.test.ts 2, duel.show.test.ts 5, sloop.test.ts 5: 25 passed.
 Typecheck clean. eslint clean on the duel and sloop folders. Free build:
 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged with Sea 13 as `d9df73a4`. Free build line held, typecheck and eslint clean. 36 tool calls, all four
+lines: the first order of the duel to finish inside its budget. The find was the turn guard (a turn was
+refused only when the present heading was open), not the sloop's own tick. `DUEL.square` (15 degrees) and
+the never hand's bound at under 30% are accepted.
+
+**Not seen yet.** Square on is a thing for the eye: the next look at `ready=duel` from the helm is mine,
+when the browser is free.
+
+**Found by the gate, not by this order.** At `229177bf` (05c and 05d in, 05e not)
+`fleet/fleet.sizing.test.ts` fails: three cogs lose to five longships in 64% of 300 seeds, wanted 80%. The
+duel's orders ran only the duel's and the sloop's tests. From now a Fighting order that touches
+`duel.rules.ts` runs `fleet.sizing.test.ts` too. Order 05f.
+
+**For Derek's hand.** A gentle held turn sits on the hard-turn line (18 to 19 degrees a second against 20)
+and may spoil a shot without meaning to. No number moves until he has fought it.

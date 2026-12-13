@@ -142,3 +142,26 @@ at; the script that took them is beside them (`shoot.mjs`). A, B, C and D are al
 - `tsc --noEmit`: clean. `eslint` on the changed files: clean.
 - Free build line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
 - No page errors in any scripted look. The preview server on 5323 is stopped.
+
+## Director's notes (after the dry-lamp card's merge, 2026-12-13)
+
+Merged as `7db27fa1`. Free build line held, typecheck and eslint clean, the lighthouses' 51 tests pass. A
+clean card: 52 tool calls, all four lines, and it said what was wrong in each picture. Opened by me: the
+builder's `dry-lamp-half.png`, `wisp-helm-day.png`, `dry-lamp-lit.png`; and my own look on the preview
+(`.context/director/after-dry-lamp3.png`): the tall glass lamp two bands amber and two pale, the casks on
+the stage, the wisp a thin warm thread, "Carry up 2 casks". Lit, the lamp burns whole and the beam is out.
+
+**Rulings on the Asks.**
+- The oil glows a little by night in the unlit lamp, enough that "half full" reads from the helm in the
+  dark. On the firstlight card (it has the night).
+- The gift's pill off the lamp's cap, and a show able to say its own lamp's height so the finds' smoke,
+  flame and pennant sit right on any tower: the fallen-tower card's first line, since it draws the second
+  tower of its own.
+- The rower behind a seaward lantern at a plain foot: the fallen-tower card sees its own; elsewhere a fix
+  card.
+- The wisp faint by day from the helm: left. It is a hint, and the tower is the mark.
+
+**Seen and not this card's.** In `ready=dry-lamp` the mist over the sea round the island is a heavy plum,
+most of the frame. The Sky rule is a warm cloud, never a dark one. This is the same thing as the board's
+"mist's edge a dark plum band", and it is bigger than a fix card: an order for the mist's owner (Platform)
+when a browser is free.
