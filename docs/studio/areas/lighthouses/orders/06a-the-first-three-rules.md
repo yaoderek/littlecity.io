@@ -67,3 +67,61 @@ Any drawing, any picture, the browser. The pill, the map, the names (04). Loadin
 (05). Lighthouses 4 to 10. The chain's own rules: if one is wrong, say so in the Result and work round it.
 
 ## Result   (the builder fills this in, then stops)
+
+### Done (every item of "Done when", each with a passing test)
+- **`firstlight/`** claims 1: `CHAIN.gold[0]`, nothing carried, no guard. Gift: `KEEPERS_STORE = 24` blocks
+  (`why: 'lighthouse'`, at its column). Scene `firstlight`: seed 7, from `voyage`, fitted, 1,000 gold, afloat within
+  6 columns of number 1, the helm not taken (no `up`): `relightBlock` is `null`, and the relight goes through.
+- **`dry-lamp/`** claims 2: `CHAIN.gold[1]`, `CHAIN.carried[2]` (4 oil). Gift: `LAMP_ROOM = 1` Lighthouse piece in her
+  tray. Scene `dry-lamp`: number 1 lit, 1,700 gold, 2 casks up (contested), 2 aboard: `'owed'`, then `carryUp`, then `null`.
+- **`fallen-tower/`** claims 3: `CHAIN.gold[2]`, `CHAIN.carried[3]` (40 blocks). Gift: `UNDER_THE_STONES = 1` Flag in
+  her tray. Scene `fallen-tower`: 1 and 2 lit, 2,200 gold, 30 blocks up, 10 aboard: `'owed'`, then `carryUp`, then `null`.
+- The three scenes share one helper, `lieOff(kit, { n, gold, lit?, given?, aboard? })`, exported from
+  `firstlight/firstlight.scene.ts`. It writes `gold`, `seen`, `relit`, `chain.begun/given/aboard` into the save the
+  scene starts from, never paid for. Then it puts the relit lights in the field, as the boot gives them back, and
+  lays her nearest the lighthouse with the hull fitting, bow to it where it fits. The scene tests check that a
+  lighthouse lit this way gives no gift.
+- **Lines**: `firstlight.gift` (counted: "The keeper's store: {n} blocks"), `dry-lamp.gift` ("From the lamp room: a
+  Lighthouse piece") and `fallen-tower.gift` ("Under the fallen stones: a Flag"), in nine languages. The piece names
+  match the locale files (Phare, Leuchtturm, Drapeau…). Nothing shows them yet.
+- **Tests run** (through `turn.sh heavy`):
+  - The three folders: 18 tests.
+  - `src/empire/lights/lighthouses`, `src/empire/lights/shared` (with the new `ledger.test.ts`) and
+    `src/life/lights/sea/scenes.test.ts`: 50 in all.
+  - `src/app` and `src/i18n/content.test.ts`: 114.
+  - All pass. Typecheck is clean and eslint is clean on my files.
+  - The Free build line is still `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+### The one shared function (a piece as a gift)
+No rule could give a piece: chapter gifts and buying write `s.owned` inside Platform's files. I added
+**`ctx.givePiece(p: SpecialPiece, n = 1): void`** (declared in `shared/context.ts`, built in `shared/ledger.ts`).
+It adds `n` to `s.owned[p]` and emits `changed`. Junk (n < 1, NaN, an unknown piece) gives nothing. It does not
+touch `bought`, so the next one's price is not raised. `specials()` lists a piece held before its chapter, so it is
+in her tray. Its test is `shared/ledger.test.ts`.
+
+### A Flag before chapter 5
+The Flag is given and held, and the tray shows it, since `specials()` lists anything held. Founding a town is
+not gated by chapter: `shared/look.ts` founds one for any Flag planted more than `FLAG_TOWN.apart` (40) columns
+from every town. On seed 7 number 3 lies about 68 columns from the fire, so a Flag planted on its lit ground
+should found a second town in chapter 3 or 4. I have not checked this in the browser, and I have not checked
+whether the build bar hides the Flag before chapter 5. Order 06 should check both.
+
+### Not done (by the order: 06's)
+The `.show.ts` drawings, the pictures, and anything in the browser.
+
+### The names other areas call
+- Rules' `api` through `contentOf(empire, rules)`:
+  - Firstlight's is the `LighthouseHandle` (`place`, `state()`, `given()`, `begin()`).
+  - The Dry Lamp's adds `casks`; the Fallen Tower's adds `blocks`.
+- Each rules file exports `N` and its gift's size: `KEEPERS_STORE`, `LAMP_ROOM`, `UNDER_THE_STONES`.
+- The scenes export `UP` / `ABOARD`; firstlight's exports `OFF` (6) and `lieOff`.
+- `ctx.givePiece(p, n?)`.
+
+### Traps
+- Scene tests that open the save on an empire that never ran `see()` count the home Flag as still held:
+  `ctx.spent` is null until the world is seen. Compare tray counts before and after; never compare to a fixed number.
+- `lieOff` replaces `st.e` (`st.fresh`), as `grant` does. A scene that kept the old empire across it would read stale state.
+
+### Asks
+- Platform: name `ctx.givePiece` in `src/empire/lights/README.md`'s contracts list ("content gives a one-time piece
+  with `givePiece`"). That file is not in my list.

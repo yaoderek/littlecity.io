@@ -39,6 +39,11 @@ export function installLedger(ctx: Ctx): void {
   function held(p: SpecialPiece): number {
     return (s.owned[p] ?? 0) - (ctx.spent?.specials[p] ?? 0) - (s.lost.specials[p] ?? 0);
   }
+  function givePiece(p: SpecialPiece, n = 1): void {
+    if (!SPECIAL_PIECES.includes(p) || !(n >= 1)) return;
+    s.owned[p] = (s.owned[p] ?? 0) + Math.floor(n);
+    emit('changed', null);
+  }
   function writeOff(c: Cost): void {
     s.lost.blocks += c.blocks;
     s.lost.squares += c.squares;
@@ -75,7 +80,7 @@ export function installLedger(ctx: Ctx): void {
     if (ctx.bridgeExtra(edits) > s.gold) return { ok: false, why: 'gold' };
     return { ok: true, edits };
   }
-  Object.assign(ctx, { pay, payGold, addBlocks, blocksLeft, held, writeOff, specialPrice, blockPrice, allows });
+  Object.assign(ctx, { pay, payGold, addBlocks, blocksLeft, held, givePiece, writeOff, specialPrice, blockPrice, allows });
 }
 
 export function ledgerApi(ctx: Ctx): Partial<Empire> {
