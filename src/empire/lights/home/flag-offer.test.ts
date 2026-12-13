@@ -19,25 +19,25 @@ const facts = (people: number, has: Good[], o: Partial<OfferFacts> = {}): OfferF
 });
 
 describe('the Flag offer, pure', () => {
-  test('11 people and three goods: not offered, one person short', () => {
-    expect(flagOffer(facts(11, ['apples', 'loaves', 'grain']), false)).toEqual({
+  // (Home 06e) Twelve people and two finished goods at one home.
+  test('12 people with apples only: not offered, one good short', () => {
+    expect(flagOffer(facts(12, ['apples']), false)).toEqual({
       offered: false,
-      people: 11,
-      peopleShort: 1,
-      goods: ['apples', 'loaves', 'grain'],
-      goodsShort: 0,
-      need: { people: 12, goods: 3 },
+      people: 12,
+      peopleShort: 0,
+      goods: ['apples'],
+      goodsShort: 1,
+      need: { people: 12, goods: 2 },
     });
   });
-  test('12 people and two goods: not offered, one good short, the two had named', () => {
-    const o = flagOffer(facts(12, ['apples', 'loaves']), false);
-    expect(o).toMatchObject({ offered: false, peopleShort: 0, goodsShort: 1, goods: ['apples', 'loaves'] });
+  test('12 people with apples and loaves: offered', () => {
+    expect(flagOffer(facts(12, ['apples', 'loaves']), false)).toMatchObject({ offered: true, peopleShort: 0, goodsShort: 0, goods: ['apples', 'loaves'], need: { goods: 2 } });
   });
-  test('12 people and three goods: offered', () => {
-    expect(flagOffer(facts(12, ['apples', 'fish', 'loaves']), false)).toMatchObject({ offered: true, peopleShort: 0, goodsShort: 0 });
+  test('11 people with apples and loaves: not offered, one person short', () => {
+    expect(flagOffer(facts(11, ['apples', 'loaves']), false)).toMatchObject({ offered: false, peopleShort: 1, goodsShort: 0 });
   });
   test('once offered (latched) it stays offered with fewer people and goods; a planted Flag or the idea also offers it', () => {
-    expect(flagOffer(facts(3, []), true)).toMatchObject({ offered: true, peopleShort: 9, goodsShort: 3 });
+    expect(flagOffer(facts(3, []), true)).toMatchObject({ offered: true, peopleShort: 9, goodsShort: 2 });
     expect(flagOffer(facts(3, [], { flags: 1 }), false).offered).toBe(true);
     expect(flagOffer(facts(3, [], { knows: (i) => i === 'flag' }), false).offered).toBe(true);
   });
@@ -65,9 +65,9 @@ const goodTown = (b: TownBuilder) => {
 };
 
 describe('Empire.flagOffer()', () => {
-  test('a new game: not offered, short of twelve people and three goods', () => {
+  test('a new game: not offered, short of twelve people and two goods', () => {
     const e = createEmpire(1, null, 0);
-    expect(e.flagOffer()).toMatchObject({ offered: false, peopleShort: 12, goodsShort: 3, goods: [], need: { people: 12, goods: 3 } });
+    expect(e.flagOffer()).toMatchObject({ offered: false, peopleShort: 12, goodsShort: 2, goods: [], need: { people: 12, goods: 2 } });
   });
 
   test('a town of many with goods at its doors is offered the Flag; it stays offered when the town is gone, and after a reload', () => {
@@ -79,12 +79,14 @@ describe('Empire.flagOffer()', () => {
     const at = play(e, 1200);
     const o = e.flagOffer();
     expect(o.people, JSON.stringify(o)).toBeGreaterThanOrEqual(12);
-    expect(o.goods.length).toBeGreaterThanOrEqual(3);
+    expect(o.goods.length).toBeGreaterThanOrEqual(2);
+    // (Home 06e) Only finished goods are listed, though a field and a Windmill stand by these homes.
+    expect(o.goods.filter((g) => g === 'grain' || g === 'flour')).toEqual([]);
     expect(o).toMatchObject({ offered: true, peopleShort: 0, goodsShort: 0 });
     // The town pulled down: nobody counted, nothing reaching a home; still offered.
     e.see(empty.world, empty.shape, empty.dressing, null);
     play(e, 5, at);
-    expect(e.flagOffer()).toMatchObject({ offered: true, people: 0, peopleShort: 12, goodsShort: 3 });
+    expect(e.flagOffer()).toMatchObject({ offered: true, people: 0, peopleShort: 12, goodsShort: 2 });
     expect(e.specials().some((x) => x.piece === 'flag')).toBe(true);
     // Kept in the save.
     const again = createEmpire(1, e.snapshot(), 0);

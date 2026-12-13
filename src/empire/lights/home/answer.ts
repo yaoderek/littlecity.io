@@ -16,8 +16,9 @@
 // knows the home's door (`onFoot`), else along the grid.
 
 import { type CellKey, keyX, keyZ } from '@/core/grid';
-import type { Good, ProducerKind, Wish, WishAnswer } from '../../lights-api';
-import { MAKES } from './chains';
+import type { NavGraph } from '@/resolve/plan';
+import type { Good, ProducerKind, Wish, WishAnswer, WouldAnswer } from '../../lights-api';
+import { MAKES, placesOf } from './chains';
 import { MAKER } from './goods';
 import type { Found } from './gold';
 import type { Walks } from './staff';
@@ -138,4 +139,79 @@ export function answerTo(i: AnswerIn): WishAnswer {
     nearest: n ? said(n) : null,
     from: { key: f.p.key, kind: f.p.kind, at: f.p.at, steps: CARRY.reach },
   };
+}
+
+/** Steps on foot from `starts` to every node within `max` (one walk out over the town's walking graph). */
+function depthsFrom(nav: NavGraph, starts: readonly number[], max: number): Map<number, number> {
+  const depth = new Map<number, number>();
+  const queue: number[] = [];
+  for (const s of starts)
+    if (!depth.has(s)) {
+      depth.set(s, 0);
+      queue.push(s);
+    }
+  for (let head = 0; head < queue.length; head++) {
+    const node = queue[head]!;
+    const d = depth.get(node)!;
+    if (d + 1 > max) continue;
+    for (let k = nav.linkStart[node]!; k < nav.linkStart[node + 1]!; k++) {
+      const l = nav.links[nav.linkOf[k]!]!;
+      const o = l.a === node ? l.b : l.a;
+      if (depth.has(o)) continue;
+      depth.set(o, d + 1);
+      queue.push(o);
+    }
+  }
+  return depth;
+}
+
+export interface WouldIn {
+  /** The home's door, and its id (to find the door on the walking graph). */
+  home: number;
+  door: CellKey;
+  good: Good;
+  piece: ProducerKind;
+  at: CellKey;
+  walks: Walks;
+  found: readonly Found[];
+  staffed: ReadonlySet<string>;
+}
+
+/**
+ * (Home 06e) Would `piece` standing on `at` answer a home's wish for `good`? As the rules count what reaches a
+ * home (./goods.ts): the good's own maker answers within EATEN.source steps on foot of the door (once it has a
+ * worker); a seller that holds the good answers within EATEN.seller steps, if a staffed maker of the good stands
+ * within CARRY.reach steps on foot of it to feed it. Steps are walked from the door to the walking graph's
+ * places at or beside the square; where the graph does not know the door, or has no place by the square, steps
+ * along the grid stand in (`onFoot: false`). `steps` is null when no walk reaches the square within range.
+ */
+export function wouldAnswer(i: WouldIn): WouldAnswer {
+  const maker = MAKER[i.good];
+  const within = i.piece === maker ? EATEN.source : sellersOf(i.good).includes(i.piece) ? EATEN.seller : 0;
+  const fed = within === 0 || i.piece === maker ? null : (feeds(i) ?? false);
+  if (within === 0) return { answers: false, steps: null, within, onFoot: false, fed };
+  const nav = i.walks.nav;
+  const start = i.walks.door.get(i.home);
+  const places = nav ? placesOf({ structure: null, cells: [i.at] }, nav) : [];
+  let steps: number | null;
+  let onFoot = false;
+  if (!nav || start === undefined || places.length === 0) steps = stepsTo(i.door, { at: i.at, cells: [i.at] });
+  else {
+    const depth = depthsFrom(nav, [start], within);
+    const ds = places.map((n) => depth.get(n)).filter((d): d is number => d !== undefined);
+    steps = ds.length > 0 ? Math.min(...ds) : null;
+    onFoot = true;
+  }
+  return { answers: steps !== null && steps <= within && fed !== false, steps, within, onFoot, fed };
+}
+
+/** Whether a staffed maker of the good stands within CARRY.reach steps of the square (on foot where known). */
+function feeds(i: WouldIn): boolean {
+  const makers = i.found.filter((p) => p.kind === MAKER[i.good] && i.staffed.has(p.key));
+  if (makers.length === 0) return false;
+  const nav = i.walks.nav;
+  const places = nav ? placesOf({ structure: null, cells: [i.at] }, nav) : [];
+  if (!nav || places.length === 0) return makers.some((p) => stepsTo(i.at, p) < CARRY.reach);
+  const depth = depthsFrom(nav, places, CARRY.reach - 1);
+  return makers.some((p) => placesOf(p, nav).some((n) => depth.has(n)));
 }

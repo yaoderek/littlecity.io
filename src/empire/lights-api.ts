@@ -778,6 +778,26 @@ export interface Empire {
   flagOffer(): FlagOffer;
   /** What would answer a home's wish (one of `wishes()`), or null when that home wishes for nothing now. */
   wishAnswer(w: Pick<Wish, 'home' | 'good'>): WishAnswer | null;
+  /**
+   * (Home 06e) Would `piece` standing on `at` answer this home's wish (steps on foot from its door, as the
+   * rules count them)? Null when the home is not known or the good is never wished for (grain, flour).
+   */
+  wouldAnswer(w: Pick<Wish, 'home' | 'good'>, piece: ProducerKind, at: CellKey): WouldAnswer | null;
+}
+
+/**
+ * (Home 06e) Whether a piece on a square would answer a wish. `answers`: it would. `steps`: on foot from the
+ * home's door to the square (`onFoot`), else along the grid; null when no walk reaches it within `within`.
+ * `within`: the steps the rules allow this piece (10 for the good's maker, 16 for a seller of it, 0 for a piece
+ * that neither makes nor sells it). `fed`, for a seller: whether a staffed maker of the good stands within a
+ * carry of the square (null for the maker itself, or a piece that cannot answer).
+ */
+export interface WouldAnswer {
+  answers: boolean;
+  steps: number | null;
+  within: number;
+  onFoot: boolean;
+  fed: boolean | null;
 }
 
 /**

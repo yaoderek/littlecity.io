@@ -1,6 +1,7 @@
-// (Home 06d, line 3) The loaf under fifteen: a measurement for the director, rules only. A town of twelve with a
-// wheat field, a Windmill, a bakery, an orchard and a Stall: is a loaf baked and sold, how long the first one
-// takes, and what is unstaffed. Nothing is changed by this; the numbers it prints go in the order's Result.
+// (Home 06d, line 3; again in 06e, line 4) The loaf under fifteen: a measurement for the director, rules only. A
+// town with a wheat field, a Windmill, a bakery, an orchard and a Stall, laid in the order a player builds it:
+// who is staffed as people come, when a loaf is sold, when the Flag is offered, and what the homes wish for on
+// the way (with each wish's answer). The numbers it prints go in the order's Result.
 
 import { describe, expect, test } from 'vitest';
 import type { TownBuilder } from '@/scenario/builder';
@@ -9,27 +10,32 @@ import { play, town } from '../testing';
 import { CARRY } from './tuning';
 
 /**
- * Laid as a player lays the first chain (the shape of `ready=wish`): the field's garden with the Windmill at its
- * end, a paved walk, a small plaza across it with a two-storey house opening onto it (the bakery), a Stall on
- * the plaza, an orchard (trees on a grid of two) by the walk, and cottages beside them for twelve.
+ * Laid in the order a player builds it (06e): the orchard (trees on a grid of two), the Stall on its plaza, the
+ * wheat field's garden, the Windmill at its end, a paved walk, the bakery (a two-storey house opening onto the
+ * plaza), then cottages for fourteen.
  */
 const chainTown = (b: TownBuilder) => {
+  for (let x = 14; x <= 18; x += 2) for (let z = 24; z <= 26; z += 2) b.put('tree', x, z);
+  b.plaza(22, 23, 25, 25);
+  b.put('stall', 25, 24);
   b.garden(20, 20, 22, 21);
   b.put('windmill', 23, 20).put('windmill', 23, 20);
   b.path(18, 22, 28, 22);
-  b.plaza(22, 23, 25, 25);
   b.house(22, 26, { w: 2, d: 1, floors: 2, color: 5 });
-  b.put('stall', 25, 24);
-  for (let x = 14; x <= 18; x += 2) for (let z = 24; z <= 26; z += 2) b.put('tree', x, z);
   b.house(18, 18, { w: 2, d: 1, floors: 2, color: 1 }).house(21, 18, { w: 2, d: 1, floors: 2, color: 2 }).house(24, 18, { w: 2, d: 1, floors: 2, color: 3 });
   b.house(27, 19, { w: 2, d: 1, floors: 2, color: 4 }).house(27, 24, { w: 2, d: 1, floors: 2, color: 6 }).house(19, 28, { w: 2, d: 1, floors: 2, color: 7 });
 };
+
+/** Measured for 06e: the people when loaves first reach the Stall, and when the Flag is first offered. */
+const SOLD_WITH = 14;
+const FLAG_WITH = 14;
 
 describe('the loaf under fifteen (a measurement)', () => {
   test('a town of twelve with the first chain, an orchard and a Stall', () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const rows: string[] = [];
     let soldWith = 0;
+    let flagWith = 0;
     {
       // Gold known and sold (a Stall stands), chapter 2, the town laid at once; its people come by the boats.
       const e = createEmpire(1, { ...base, chapter: 2, content: { '@home': { once: ['gold', 'buying'], sold: true } } }, 0);
@@ -41,11 +47,19 @@ describe('the loaf under fifteen (a measurement)', () => {
       let at = { play: 0, now: 0 };
       let loafAt: number | null = null;
       let soldAt: number | null = null;
+      let flagAt: number | null = null;
       const trace: string[] = [];
       for (let s = 0; s < 300; s += 1) {
         at = play(e, 1, at);
         const staffedNow = e.producers().filter((p) => p.staffed).map((p) => p.kind).join(',');
-        if (trace.at(-1)?.split(' ').slice(1).join(' ') !== `${e.people} ${staffedNow}`) trace.push(`${at.play} ${e.people} ${staffedNow}`);
+        const said = (a: ReturnType<typeof e.wishAnswer>) => (!a ? 'none' : a.kind === 'hands' ? `hands(${a.piece.kind},short ${a.short},+${a.people}p)` : a.kind === 'build' ? `build(${a.piece})` : `nearer(${a.piece})`);
+        const wishNow = e.wishes().map((w) => `${w.home}:${w.good}=${said(e.wishAnswer(w))}`).join(' ');
+        const line = `${e.people} [${staffedNow}] wishes ${wishNow || '-'} flag ${e.flagOffer().offered ? 'offered' : `short ${e.flagOffer().peopleShort}p/${e.flagOffer().goodsShort}g`} goods ${e.flagOffer().goods.join(',')}`;
+        if (trace.at(-1)?.slice(trace.at(-1)!.indexOf(' ') + 1) !== line) trace.push(`${at.play} ${line}`);
+        if (flagAt === null && e.flagOffer().offered) {
+          flagAt = at.play;
+          flagWith = e.people;
+        }
         const loaves = e.links().filter((l) => l.good === 'loaves' && l.share > 0);
         const flour = e.links().some((l) => l.good === 'flour' && l.share > 0);
         if (loafAt === null && flour) loafAt = at.play;
@@ -72,13 +86,15 @@ describe('the loaf under fifteen (a measurement)', () => {
           chain,
           wishes: e.wishes().map((w) => w.good),
           flag: e.flagOffer(),
+          flagOfferedAt: flagAt,
+          flagOfferedWith: flagWith,
           trace,
         }),
       );
     }
     console.log(`LOAF\n${rows.join('\n')}`);
     expect(rows.length).toBe(1);
-    // What was measured on 2026-12-13 (the order's Result): loaves reach the Stall with twelve people.
-    expect(soldWith).toBe(12);
+    // What was measured for 06e (the order's Result).
+    expect([soldWith, flagWith]).toEqual([SOLD_WITH, FLAG_WITH]);
   });
 });

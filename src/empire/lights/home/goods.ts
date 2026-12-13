@@ -8,7 +8,7 @@
 
 import { type CellKey, keyX, keyZ } from '@/core/grid';
 import type { Good, ProducerKind, Wish } from '../../lights-api';
-import { MAKES } from './chains';
+import { MADE_FROM, MAKES } from './chains';
 import type { Found } from './gold';
 import type { Home, Walks } from './staff';
 import { EATEN } from './tuning';
@@ -16,8 +16,8 @@ import { EATEN } from './tuning';
 /** The sellers. */
 export const SELLING = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
 
-/** The goods a home may wish for, in the order it wishes. */
-export const WISH_GOODS: readonly Good[] = ['apples', 'fish', 'loaves', 'grain', 'flour', 'wool', 'herbs', 'honey'];
+/** Every good, in the order a home wishes (grain and flour among them, though no home eats them). */
+const ALL_GOODS: readonly Good[] = ['apples', 'fish', 'loaves', 'grain', 'flour', 'wool', 'herbs', 'honey'];
 
 /** The building that makes each good. */
 export const MAKER: Readonly<Record<Good, ProducerKind>> = {
@@ -30,6 +30,19 @@ export const MAKER: Readonly<Record<Good, ProducerKind>> = {
   herbs: 'herb-garden',
   honey: 'hives',
 };
+
+/**
+ * (Home 06e) The goods that are only ever an ingredient: every building its maker sends it to either sells
+ * nothing or makes another good out of it (grain goes to the Windmill, flour to the bakery, which bakes it into
+ * loaves). These are grain and flour. A home never eats them, never wishes for them, and they never count among a
+ * home's goods (for its happiness, or for the Flag).
+ */
+export const INGREDIENTS: ReadonlySet<Good> = new Set(
+  ALL_GOODS.filter((g) => (MAKES[MAKER[g]]?.to ?? []).every((t) => !SELLING.has(t) || MADE_FROM[MAKES[t]?.good as Good] === g)),
+);
+
+/** (Home 06e) The finished goods: those a home eats and may wish for, in the order it wishes. */
+export const WISH_GOODS: readonly Good[] = ALL_GOODS.filter((g) => !INGREDIENTS.has(g));
 
 /** The almanac's entry for a maker, where it has one (the windmill is a special piece, the bakery and hives are not entries). */
 const ENTRY: Partial<Record<ProducerKind, string>> = { orchard: 'orchard', pier: 'pier', 'wheat-field': 'wheat-field', paddock: 'paddock', 'herb-garden': 'herb-garden' };
@@ -79,9 +92,9 @@ export function eaten(i: EatenIn): HomeGoods[] {
   const out: HomeGoods[] = [];
   const reach = Math.max(EATEN.seller, EATEN.source, EATEN.greenReach);
   const take = (h: HomeGoods, p: Found, d: number) => {
-    if (SELLING.has(p.kind) && d <= EATEN.seller) for (const g of i.stocked.get(p.key) ?? []) h.goods.add(g);
+    if (SELLING.has(p.kind) && d <= EATEN.seller) for (const g of i.stocked.get(p.key) ?? []) if (!INGREDIENTS.has(g)) h.goods.add(g);
     const g = madeBy(p);
-    if (g && d <= EATEN.source && i.staffed.has(p.key)) h.goods.add(g);
+    if (g && !INGREDIENTS.has(g) && d <= EATEN.source && i.staffed.has(p.key)) h.goods.add(g);
   };
   const greenNear = (x: number, z: number) => i.green.has(col(x, z)) || i.green.has(col(x + 1, z)) || i.green.has(col(x - 1, z)) || i.green.has(col(x, z + 1)) || i.green.has(col(x, z - 1));
   for (const home of i.homes) {

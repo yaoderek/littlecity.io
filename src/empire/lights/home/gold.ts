@@ -127,13 +127,24 @@ function stallFront(shape: ShapePlan, s: Structure): CellKey | undefined {
   return undefined;
 }
 
-/** The oldest placing order among cells (floors have none: their anchor stands in). */
+/**
+ * The oldest placing order among cells. Floors have none: (Home 06e) a field of floors is as old as the Windmill
+ * beside it that makes it a wheat field (just before it, so the field is staffed before its mill); else its
+ * anchor stands in, after every block.
+ */
 function ageOf(shape: ShapePlan, cells: readonly CellKey[]): number {
   let m = Infinity;
   for (const c of cells) {
     const b = shape.world.blocks.get(c);
     if (b && b.seq < m) m = b.seq;
   }
+  if (m !== Infinity) return m;
+  for (const c of cells)
+    for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
+      const n = neighbor(c, d);
+      const b = n === NO_CELL ? undefined : shape.world.blocks.get(n);
+      if (b && b.kind === 'windmill' && b.seq - 0.5 < m) m = b.seq - 0.5;
+    }
   return m === Infinity ? 1e9 + minCell(cells) : m;
 }
 

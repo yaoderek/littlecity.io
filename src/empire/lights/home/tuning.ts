@@ -286,8 +286,12 @@ export const TILL = { loads: 40 } as const;
 /** Kept for traders (Home 03): a seller's unsold loads are kept up to `max`; those above `keep` are a trader's stock. */
 export const STOCK = { keep: 10, max: 40 } as const;
 
-/** Offered in turn (Home 03): the Flag is offered at this many people, with this many goods reaching one home. */
-export const FLAG_OFFER = { people: 12, goods: 3 } as const;
+/**
+ * Offered in turn (Home 03): the Flag is offered at this many people, with this many goods reaching one home.
+ * (Home 06e) Two finished goods (grain and flour never count): apples and loaves, the orchard working and the
+ * first chain done.
+ */
+export const FLAG_OFFER = { people: 12, goods: 2 } as const;
 
 /**
  * People start from the first town (Home 03b): homes within `LANDED_REACH` steps on foot of a place people were
