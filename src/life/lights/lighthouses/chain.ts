@@ -10,6 +10,8 @@ import lines from './chain.lines';
 export const GREAT = { n: 11, id: 'great' } as const;
 /** The Great one stands this many times a lesser one's height, in the world and above the mist. */
 export const GREAT_TALL = 2;
+/** And this many times as broad (the world's tower; twice the height on a lesser one's width would be a needle). */
+export const GREAT_WIDE = 1.5;
 
 type NameKey = Parameters<typeof lines.line>[0];
 
