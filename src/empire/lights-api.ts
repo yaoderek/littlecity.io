@@ -735,6 +735,30 @@ export interface Empire {
   wishes(): readonly Wish[];
   /** A seller's unsold loads above ten, by good, summed over the town's sellers (a trader's to buy). */
   stock(good: Good): number;
+
+  // ── Home 03b: people start from the first town ──
+  /**
+   * Take up to n people with no home onto a boat at the first town's pier (the landing by the fire). Answers how
+   * many went. They stay the town's people (`people` counts them), carried until `land`.
+   */
+  embark(n: number): number;
+  /**
+   * Set down up to n of those carried at `at` (ground within three columns of it); every home within 30 steps
+   * on foot of that place counts as reached from then on. Answers how many came ashore (0: none carried, or no
+   * ground there).
+   */
+  land(n: number, at: CellKey): number;
+  /** How many people the boat is carrying now (`carried`, a gathering's stop, is another thing). */
+  carrying(): number;
+  /** The homes no walk from the first town's pier reaches (nor 30 steps from a place landed at): empty, and why. */
+  unreached(): readonly Unreached[];
+}
+
+/** A home people cannot get to (Home 03b): its door, and why (`no-walk`: no walk from the first town's pier). */
+export interface Unreached {
+  home: number;
+  at: CellKey;
+  why: 'no-walk';
 }
 
 export { createEmpire } from './lights/empire';

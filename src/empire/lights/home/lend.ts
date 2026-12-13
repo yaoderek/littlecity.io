@@ -22,6 +22,8 @@ interface Origin {
 /** What Home's rules lend needs from them. */
 export interface LendRules {
   goldKnown(): boolean;
+  /** People in each lived-in home, by home id (the reached homes, filled in order: Home 03b). */
+  filled(): Map<number, number>;
   /** What a spar fed now pays. */
   sparPays(): { gold: number; blocks: number };
   /** Feed spar `i` to the fire (null: it is gone, or it is not the night). */
@@ -94,10 +96,9 @@ export function lendingOf(ctx: Ctx, r: LendRules): Lending {
     const busy = new Map<CellKey, number>();
     for (const p of ctx.list) if (p.worker !== null && p.worker !== undefined && p.kind !== 'fisher' && p.kind !== 'route') busy.set(p.worker, (busy.get(p.worker) ?? 0) + 1);
     for (const t of Object.values(s.taught)) if (t) busy.set(t.home, (busy.get(t.home) ?? 0) + 1);
-    let left = ctx.awake();
+    const filled = r.filled();
     for (const h of ctx.homeList) {
-      const k = Math.min(left, h.cap);
-      left -= k;
+      const k = filled.get(h.id) ?? 0;
       const taken = Math.min(k, busy.get(h.door) ?? 0);
       busy.set(h.door, (busy.get(h.door) ?? 0) - taken);
       if (k - taken <= 0) continue;
