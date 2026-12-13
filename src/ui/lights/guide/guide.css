@@ -117,3 +117,6 @@
   fill: color-mix(in srgb, #fff8dc 80%, transparent);
   stroke-width: 2;
 }
+
+/* One note at a time (Home 05c): while the guide's note is up, the brush's own tip waits. */
+.lc-guide-says [data-ui='length-hint'] { display: none; }

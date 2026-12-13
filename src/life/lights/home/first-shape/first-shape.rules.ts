@@ -8,6 +8,15 @@
 // and pays Blocks, as every Discovery before gold does: PAY.first for whichever comes first, PAY.next for
 // the other. They are the town's first two entries in the Empire's almanac (src/ui/lights/almanac.ts).
 //
+// The first roof is never a Discovery (Home 05c): it costs its Block and pays nothing, on any ground. A lone
+// roof on the island's highest ground is the rules' Lookout cottage by where it stands, and paid 2 Blocks for
+// the first Block ever set down. So while the town is of fewer than FIRST_FINDS Blocks the rules find nothing
+// of their own (this content wraps `ctx.discover`, the one call shared/look.ts makes): the first Discovery is
+// always the second Block's, one of the two shapes here. From the third Block on, whatever the town holds is
+// found like anything else, told with its line and its name (a Lookout cottage too, if the house still
+// stands alone up there). The hold is read from the town itself, so a town of two Blocks saved and opened
+// again finds nothing silently as it opens.
+//
 // Its bag (`state.content['first-shape']`): which of the two have been found. A town saved before this
 // existed (play time on the clock and no bag) has both marked found and is paid nothing: nothing pops as an
 // old town opens.
@@ -16,6 +25,8 @@ import { key, keyX, keyY, keyZ } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
 
 export const PAY = { first: 3, next: 2 } as const;
+/** The rules' own Discoveries begin with the town's third Block (the first roof and the first shape come before). */
+export const FIRST_FINDS = 3;
 
 export type Shape = 'beside' | 'top';
 /** The entry a shape's Discovery is told as (`discovered.entry`), and its name's key in first-shape.lines.ts. */
@@ -46,6 +57,12 @@ export default defineRules<ShapeBag, FirstShape>({
     const s = ctx.s;
     // A town from before this existed: both are old news.
     if ((bag as { fresh?: boolean }).fresh && s.played > 0) bag.beside = bag.top = true;
+    // (Old towns are past it at once: their Blocks are down.)
+    const discover = ctx.discover;
+    ctx.discover = (shape, dressing, mask) => {
+      if ((ctx.spent?.blocks ?? 0) < FIRST_FINDS) return;
+      discover(shape, dressing, mask);
+    };
     /** The town as last looked through: how many blocks, and the newest (nothing changed: nothing to look for). */
     let seenSize = -1, seenSeq = -1;
     const look = (): boolean => {
