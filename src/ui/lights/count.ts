@@ -158,7 +158,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       const number = e.people >= HAPPY_NUMBER_FROM;
       happyN.hidden = !number;
       set(happyN, number ? String(Math.round(e.happiness)) : '');
-      const faceOn = knows('wish');
+      // The face once a wish has been answered, or from chapter 5, whose goal asks for a happy town.
+      const faceOn = knows('wish') || e.chapter >= 5;
       if (happy.hidden === faceOn) happy.hidden = !faceOn;
       const f = faceOf(e.happiness);
       if (f !== faceWas) {
