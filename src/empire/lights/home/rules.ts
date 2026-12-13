@@ -13,7 +13,7 @@ import { MADE_FROM } from './chains';
 import { entryAt, heightBy, madeCost, newlyMade, playerContents, prizeNow, type PrizeTown, suggest } from './discover';
 import type { Found } from './gold';
 import { wantsOf } from './happiness';
-import { col, eaten, type HomeGoods, MAKER, WISH_GOODS, wishesOf } from './goods';
+import { col, eaten, type HomeGoods, INGREDIENTS, MAKER, WISH_GOODS, wishesOf } from './goods';
 import { flagOffer, offered, type OfferFacts } from './offer';
 import { answerTo, walkSteps } from './answer';
 import { staff } from './staff';
@@ -783,6 +783,8 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     // The rules' own answers the interface has guessed at (Home 06d).
     flagOffer: () => home.goods.flagOffer(),
     wishAnswer(q) {
+      // (Home 06e) No home wishes for an ingredient (grain, flour).
+      if (INGREDIENTS.has(q.good)) return null;
       let w: Pick<Wish, 'at' | 'good' | 'why' | 'build' | 'entry'> | undefined = home.goods.wishes.find((x) => x.home === q.home && x.good === q.good);
       if (!w) {
         // A wish not among the three shown: the home must still lack the good.
