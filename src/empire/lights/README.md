@@ -33,7 +33,7 @@ Plain imports between areas: `stanceOf` (`neighbours/towns.ts`) in home, sea and
 
 ## Rules for changing this
 
-- Install order is fixed: shared, home, sea, fighting, neighbours. Installing only defines functions, so no rule runs while the empire is being assembled.
+- Install order is fixed: shared, home, sea, fighting, neighbours, lighthouses. Installing only defines functions, so no rule runs while the empire is being assembled.
 - A rule used only inside an area touches only that area's `rules.ts` and `tuning.ts`. A rule another area calls also needs its line in `Ctx` (`shared/context.ts`) and its name in the area's `Object.assign`. A new `Empire` member goes in the area's `xApi`.
 - `gold.ts` at this folder's top level is a one-line re-export. Code outside `src/empire` imports it.
 - Tests stay at this folder's top level.

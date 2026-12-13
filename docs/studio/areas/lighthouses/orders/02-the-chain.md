@@ -93,3 +93,121 @@ Anything on screen (04, 05). Carried things, a folder's claim, gifts (03). The G
 the Iron Fleet or the Grey Court. Chapters. The relight pill still shows the next one's gold until 04.
 
 ## Result   (the builder fills this in, then stops)
+
+**Seed 7's eleven** (`plan.lighthouses`, from `placeLighthouses`; pinned by an inline snapshot in
+`src/world/big/lighthouses.test.ts`):
+
+| n | id | kind | x, z | the trial |
+|---|---|---|---|---|
+| 1 | `beacon` | headland | 117, 131 | same |
+| 2 | `beacon-2` | rock | 124, 67 | same |
+| 3 | `beacon-3` | headland | 49, 157 | 79, 187 |
+| 4 | `beacon-4` | rock | 90, 161 | 167, 80 |
+| 5 | `beacon-5` | mole | 149, 112 | 145, 113 (on the berth, which is water) |
+| 6 | `fort:red-sails` | fort | 186, 112 | same |
+| 7 | `beacon-7` | headland | 87, 225 | 225, 73 |
+| 8 | `beacon-8` | headland | 225, 73 | 37, 206 |
+| 9 | `beacon-9` | headland | 208, 32 | 125, 225 |
+| 10 | `beacon-10` | headland | 227, 153 | 226, 150 |
+| 11 | `great` | great | 211, 206 | same |
+
+1, 2, 6 and the Great one match the trial; 5 is four columns off; 10 is three. The rest differ from 3 on.
+On landmass 12, two headlands pass 3's first wish: (49, 157), whose nearest to the fire or a placed
+lighthouse is 68.0, and the trial's (79, 187) at 67.7. The rule as written takes (49, 157), and that
+cascades: 4 then lands on another rock. The trial's 7 and 8 are my 8 and 7, swapped. I tried centring the
+octants differently, the home middle as the fire, a box-based owner, open sea that must connect, and
+counting holding ruins; none gives (79, 187). I kept the written rule.
+
+**Seed 36:** this rule gives ten and the Great one without the fallback. Seed 36 has no Red Sails fort,
+so 6 is placed by the pick as the plain find `beacon-6` at (75, 203) on landmass 13. I could not
+reproduce the trial's nine. The fallback is hardened anyway: if every wish and the "any stand within
+reach" step fail, it takes the free stand nearest the fire or a lower number, so a number is never left
+unplaced.
+
+**Seed 30:** with the rule as written, 5's mole stood 20.9 from number 1. So 5 now skips any stand within
+25 of one already placed (its own town still allowed), and if a town has none it moves to the next town
+farthest from the fire. Seeds 1 to 40 hold every invariant listed above.
+
+### Done
+- Placed: `src/world/big/lighthouses.ts`, called last in `generateEmpireWorld`. It sets `plan.lighthouses`
+  and appends `beacon-2`…`beacon-10` and `great` (kind `beacon`) after every other find. Nothing earlier
+  moves: lands, towns, nations, the original finds and the terrain hash are pinned on seeds 7, 11 and 23.
+  The world tests that counted finds by chapter (`finds.test.ts`, `towns.test.ts`, `nations.test.ts`)
+  leave out the chain's ids.
+- Ruled: the new area `src/empire/lights/lighthouses/` (`rules.ts`, `state.ts`, `tuning.ts`, `chain.test.ts`,
+  `fixtures/`). It is installed last, after neighbours, and its `lighthousesApi` is assembled before `own`.
+- Old saves: `s.chain = { begun: string[] }`, read by `readChain`. A missing, string, array or junk value
+  reads as `{ begun: [] }`, non-strings are dropped, duplicates are removed, and it never throws. The
+  save's version stays 1. Four fixtures on seed 7 are each loaded by a test:
+  - `save-beacon-lit`: 1 is lit, the next is `beacon-2` at 1,400.
+  - `save-red-sails-beaten`: 6 is lit.
+  - `save-neither`: no `chain`.
+  - `save-chain-broken`: `chain` is a string.
+- Checks:
+  - Targeted tests pass:
+    - `src/world/big`: 230, plus 44 in `lighthouses.test.ts`, about 60 s.
+    - The rules area, voyage, life finds, night, lights-ready and battle: 113 and 338.
+  - Typecheck is clean, and eslint is clean on the changed files.
+  - `node tools/digest.mjs` is unchanged in full, `empire.` lines included. The free-build line still
+    prints `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+### The names other areas now call
+- `Empire` (`src/empire/lights-api.ts`, add only; types `LighthouseKind`, `LighthousePlace`, `Lighthouse`):
+  - `setLighthouses(list: LighthousePlace[]): void`. An empty list means none are set, which falls back
+    to the beacon finds: `beacon`→1, `beacon-N`→N, `great`→11, others take the next free number in order.
+  - `lighthouses(): Lighthouse[]`, each `{ n, id, x, z, kind, off, state: 'lit'|'contested'|'dead', gold }`.
+  - `farLighthouse(): { id, x, z } | null`. On seed 7 with 1 to 3 lit, it is `beacon-5`.
+  - `lighthousePrice(id): { gold } | null`. The Great one is 20,000 and a fort is 0. A plain number 6
+    (with no fort) costs `CHAIN.six` = 4,500; every other number costs `CHAIN.gold[n-1]`.
+  - `nextLighthouse()` keeps its shape and is now the lowest unlit of 1 to 10, then the Great one, then null.
+  - `beaconPrice` is the next one's gold. It is `BEACON.price` (900) when no lighthouse is known, and 0
+    when all are lit.
+- World: `WorldPlan.lighthouses: WorldLighthouse[]`, each `{ n, id, x, z, landmass, kind, off }`.
+  `placeLighthouses(seed, plan, height, owner?)`.
+- Ctx (`shared/context.ts`, a Lighthouses section):
+  - `lighthouseList()`, `setLighthouseList(list)`, `lighthouseLit(id)`, `lighthouseNext()`.
+  - `lighthouseGold(id)`.
+  - `lighthouseRefuses(id)`: `'fort'`, or `'great'` before all ten are lit.
+  - `lighthouseReach(id)`: for the Great one, `{ light: greatLighthouseReach(256) = 153.6, water: 363 }`,
+    and the water covers the map.
+- Tuning: `CHAIN` and `GREAT` in `lighthouses/tuning.ts`, re-exported from `../tuning.ts`.
+
+### Sea's files, changed
+- `sea/rules.ts`:
+  - `beaconPrice` is the next one's gold.
+  - `nextLighthouse` asks `ctx.lighthouseNext()`.
+  - `relight` checks `ctx.lighthouseRefuses(id)` first and charges `ctx.lighthouseGold(id) ?? beaconPrice`.
+  - `litWater` reach is `ctx.lighthouseReach(id)?.water ?? LIT_WATER`.
+- `sea/water.ts`: the old "nearest to the last lit" `nextLighthouse` function is removed.
+- `sea/tuning.ts`: `BEACON = { price: 900 }`, and `growth` is gone.
+- `voyage/voyage.ts`: `VoyageRules` gains an optional `lighthousePrice?(id)`, and `relight` charges
+  `rules.lighthousePrice?.(f.id)?.gold ?? rules.beaconPrice`.
+
+### Touched outside the list (each small, declared)
+- `shared/light.ts`: `beaconLight` gives `great` the reach `greatLighthouseReach(CHAIN.map)`.
+- `src/app/lights-ready.ts`: in `nearestFind`, kind `beacon` now takes only the id `beacon`. On seed 7,
+  `beacon-2` (58.1) is nearer the fire than `beacon` (58.9), so this keeps today's scenes on number 1.
+- `src/app/main.ts`: `setFarBeacon` filters to the id `beacon` for the same reason.
+- `sea/litwater.test.ts`: the old nearest-to-the-last-lit tests are replaced by one that expects the
+  first in order.
+- `src/empire/lights/README.md`: the area's row, Sea's calls, and the install order.
+
+### Not done
+- Nothing writes `s.chain.begun` yet, so `contested` only comes from a save. Order 03 is meant to write it.
+
+### Behaves differently in prepared scenes
+- Any scene with more than one beacon find now prices by number, not by growth. The next one after 1 is
+  `beacon-2` at 1,400, where today's growth price would be different.
+- With every lighthouse lit, `beaconPrice` reads 0.
+- Scenes that sail to "the nearest beacon" still go to number 1 (see `lights-ready.ts` above).
+- In `inChapter4` (`testing.ts`), `setLighthouses([])` falls back to the beacon finds as before.
+
+### Asks
+- `src/life/lights/sea/start.ts` (lines 158, 168, 280, 330, and 375's relight label) and
+  `src/life/lights/finds/finds.ts:251` (`relightPrice: () => e.beaconPrice`) still show the next one's
+  price, not the price of the one she lies off. They should call `e.lighthousePrice(id)?.gold`. This
+  belongs with 04's pill.
+- `src/life/lights/ships/start.ts:151`: its `VoyageRules` has no `lighthousePrice`, so it falls back to
+  `beaconPrice`. One line would pass it through.
+- Voyage's `offersRelight` still offers the Great one before ten are lit. The rules refuse it at
+  `relight`, so nothing breaks, but the offer shows.
