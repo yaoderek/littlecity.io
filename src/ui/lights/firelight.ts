@@ -18,7 +18,7 @@
 import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
 import { doorPoolsOn } from '@/life/lights/doorlight.system';
-import { firePoolOn } from '@/life/lights/shore/firepool.system';
+import { firePoolOn, paleOn } from '@/life/lights/shore/firepool.system';
 import { lanternOn } from '@/life/lights/shore/lantern.system';
 
 export interface Firelight {
@@ -116,9 +116,11 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
         const fire = firePoolOn(stage);
         if (fire) put(n++, fire.x, fire.y, fire.z, fire.reach, 1.6, fire.strength);
         const doors = doorPoolsOn(stage);
+        // (The doors' light pales with the fire's as the dawn comes: gone before the ground is in colour.)
+        const pale = paleOn(stage);
         for (let i = 0; i < doors.length && n < DOORS + 1; i++) {
           const d = doors[i]!;
-          put(n++, d.x, d.y, d.z, d.reach, 0.5, d.strength);
+          if (d.strength * pale > 0.01) put(n++, d.x, d.y, d.z, d.reach, 0.5, d.strength * pale);
         }
       }
       const l = map ? null : lanternOn(stage);
