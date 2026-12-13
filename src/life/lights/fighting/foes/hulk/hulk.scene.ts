@@ -6,6 +6,7 @@ import { defineScene } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { fitted, seaSpot } from '@/life/lights/sea/scenes';
 import hulk from './hulk.rules';
@@ -19,7 +20,8 @@ export default defineScene({
   from: 'voyage',
   make({ st, state, seed, look }) {
     fitted(st);
-    contentOf(st.e, gun)?.fit();
+    const pier = homePier(st, seed);
+    contentOf(st.e, gun)?.fit({ ...pier, helm: false, berth: pier }); // (fitted at her pier, before she sails out)
     const at = seaSpot(st, seed, GUN_SCENE.dark, 'out', 14);
     if (!at) return look;
     state.voyage = { x: at.x, z: at.z, heading: at.heading };

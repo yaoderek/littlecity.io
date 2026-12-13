@@ -12,7 +12,9 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
+import type { Lying } from '@/empire/lights/fighting/pier';
 import { contentOf } from '@/empire/lights/shared/content';
+import type { Voyage } from '@/empire/voyage/voyage';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { t } from '@/i18n';
@@ -337,15 +339,25 @@ function smoke(st: State, at: { x: number; y: number; z: number }, dx: number, d
   }
 }
 
-/** How near her home berth she must lie for the gun to be offered (columns), how high its tag stands on its stalk and how far off her rail its foot (pixels). */
-const HOME = 2.5, STALK = 26, CLEAR = 20;
+/** How high the gun's tag stands on its stalk and how far off her rail its foot (pixels). */
+const STALK = 26, CLEAR = 20;
 const said = new WeakMap<LifeStage, SeaWord>();
+
+/** Where the first boat lies, as her own pier's rule (src/empire/lights/fighting/pier.ts) reads it. */
+export const lyingOf = (v: Voyage): Lying => ({
+  x: v.first.x,
+  z: v.first.z,
+  helm: v.helm && v.craft.kind === 'first',
+  moving: !v.repaired || !!v.mooring || !!v.relighting || v.launching,
+  berth: v.berth,
+});
 
 /** A press on the price: the gun is fitted (the tag goes, the gun stands on her deck), or there is not the gold. */
 function buy(stage: LifeStage, el: HTMLElement): void {
   const empire = empireOf(stage);
   const g = empire ? contentOf(empire, gun) : null;
-  if (!g || g.fit()) return;
+  const v = seaOf(stage)?.voyage;
+  if (!g || !v || g.fit(lyingOf(v))) return;
   el.classList.remove('lc-sea-no');
   void el.offsetWidth;
   el.classList.add('lc-sea-no');
@@ -354,13 +366,15 @@ function buy(stage: LifeStage, el: HTMLElement): void {
 }
 
 /** The gun's price, shown only while she lies at her home pier with no gun, the player looking on from the town. */
-function offer(st: State, g: { fitted: boolean; price: number }, show: SeaShow, hull: ReturnType<typeof hullOf>): void {
+function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: ReturnType<typeof hullOf>): void {
   const view = appView();
   const v = show.voyage;
   said.set(st.stage, st.words);
-  const lying = v.craft.kind === 'first' && v.repaired && !v.helm && !v.mooring && !v.relighting && !v.launching;
+  // (Her own pier's rule, the rules' own (order 02c): offered there, and pressed without the gold it says so.)
+  const why = g.unfit(lyingOf(v));
+  const lying = v.craft.kind === 'first' && (why === null || why === 'gold');
   const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
-  if (g.fitted || !hull || !lying || !view?.worldToScreen || !view.getCamera || !w || !h || inJob() || view.getEyeCamera?.() || Math.hypot(hull.x - v.berth.x, hull.z - v.berth.z) > HOME || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return st.tag.hide();
+  if (!hull || !lying || !view?.worldToScreen || !view.getCamera || !w || !h || inJob() || view.getEyeCamera?.() || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return st.tag.hide();
   const gz = (RIG.seat.z + RIG.mastZ) / 2;
   const on = (p: { x: number; y: number; z: number }): [number, number] => view.worldToScreen!([p.x, p.y, p.z]);
   const mid = on(inWorld(hull.m, 0, RIG.seat.y + 0.15, gz));

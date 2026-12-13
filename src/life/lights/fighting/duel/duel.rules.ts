@@ -14,6 +14,8 @@
 // says "No gun"), a third of her pace (`craftPace`, for Sea's sailing), and no foe sees her any more: with none of
 // her ships left whole, every foe turns away from her at the helm and fires no more. Nothing aboard is lost.
 // Tied up at her own pier (the helm left) she is mended (`mendHull`): DUEL.mend blocks crippled, free short of it.
+// Where she lies is the shell's to say (`Lying`), and her own pier's rule is ../../../../empire/lights/fighting/pier.ts
+// (order 02c); `unmended` says why not, for the tag.
 //
 // A foe that boards, within DUEL.board of her at the helm, throws grapnels: for DUEL.grapnels seconds she may open the distance
 // past DUEL.board, or hit it (it falls off for DUEL.off seconds); else she is boarded: crippled, and the raid's
@@ -35,6 +37,7 @@
 
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
+import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
@@ -143,8 +146,10 @@ export interface Duel {
   craftPace(craft: FoeCraft): number;
   /** Blocks to mend her (0: whole, or free). */
   mendPrice(craft?: FoeCraft): number;
-  /** Mends her, tied up (not at the helm): pays the blocks. False: whole, at the helm, or too few blocks. */
-  mendHull(craft?: FoeCraft): boolean;
+  /** Why she cannot be mended now, lying so: whole, at a helm, away from her own pier, too few blocks; null: she can. */
+  unmended(craft?: FoeCraft, lies?: Lying | null): DuelUnmended | null;
+  /** Mends her, tied up at her own pier (not at the helm): pays the blocks. False: `unmended` says why. */
+  mendHull(craft?: FoeCraft, lies?: Lying | null): boolean;
   /** Beaten foes lying to be taken. */
   prizes(): Prize[];
   canTake(id: string): boolean;
@@ -153,6 +158,9 @@ export interface Duel {
   /** A prepared scene: lays `n` hits on her hull. */
   wounded(craft: FoeCraft, n: number): void;
 }
+
+/** Why not mended: whole, at a helm, away from her own pier, or too few blocks. */
+export type DuelUnmended = 'whole' | PierWhy | 'blocks';
 
 /** One of her ships as a foe sees it (foes.ts's `SeenShip`). */
 type Mark = SeenShip;
@@ -359,6 +367,12 @@ export default defineRules<DuelBag, Duel>({
       const k = craftOf(c);
       return crippled(k) ? (k.kind === 'galleon' ? DUEL.mendGalleon : DUEL.mend) : 0;
     }
+    function unmended(c?: FoeCraft, lies?: Lying | null): DuelUnmended | null {
+      const k = craftOf(c);
+      if (hitsOn(k) === 0) return 'whole';
+      if (atHelm()) return 'helm';
+      return offPier(lies) ?? (ctx.blocksLeft() < mendPrice(k) ? 'blocks' : null);
+    }
     function canTake(id: string): boolean {
       const her = atHelm();
       if (!her || crippled(craftOf(her.craft))) return false;
@@ -504,12 +518,12 @@ export default defineRules<DuelBag, Duel>({
         },
         craftPace,
         mendPrice,
-        mendHull(c) {
+        unmended,
+        mendHull(c, lies) {
           const k = craftOf(c);
-          if (hitsOn(k) === 0 || atHelm()) return false;
+          if (unmended(k, lies) !== null) return false;
           const price = mendPrice(k);
           if (price > 0) {
-            if (ctx.blocksLeft() < price) return false;
             ctx.writeOff({ blocks: price, squares: 0, special: null });
           }
           delete bag.hits[craftKey(k)];

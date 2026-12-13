@@ -10,13 +10,15 @@
 // hull radius of where the foe then is (the foe's owner is told: `strikeFoe`). A miss is a splash.
 //
 // Her guns: a shipyard ship's are her kind's (SHIP_WAR.guns: a cog one, a galleon six a side, fired six at a
-// click); the first boat has none until one is fitted (`fit`, GUN.price gold, once).
+// click); the first boat has none until one is fitted (`fit`, GUN.price gold, once), only where the shipwrights
+// are: lying still at her own pier (order 02c: the shell says where she lies, `offPier` answers).
 //
 // Its bag (`state.content.gun`): whether the first boat's gun is fitted, and how many shots have been fired
 // (so the same seed and moves give the same falls after a load). Reloads and balls in the air are not saved.
 
 import { rand } from '@/core/rand';
 import { crippledOf, FOE_HULL, foesOf, strikeFoe, tellHer, type Foe } from '@/empire/lights/fighting/foes';
+import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { defineRules } from '@/empire/lights/shared/content';
 import { SHIP_WAR } from '@/empire/lights/tuning';
 import { directionOf } from '@/empire/voyage/sailing';
@@ -108,11 +110,16 @@ export interface Gun {
   /** The balls in the air, and the falls of the last few seconds (the drawing's: 02b). */
   readonly balls: readonly Ball[];
   readonly falls: readonly Fall[];
-  /** The first boat's gun: its price, whether it is fitted, and fitting it (once, paid in gold). */
+  /** The first boat's gun: its price, whether it is fitted, and fitting it (once, paid in gold, at her own pier). */
   readonly price: number;
   readonly fitted: boolean;
-  fit(): boolean;
+  /** Why the gun cannot be fitted now with her lying so (the tag's word), or null: it can. */
+  unfit(lies?: Lying | null): GunUnfit | null;
+  fit(lies?: Lying | null): boolean;
 }
+
+/** Why not: fitted already, she is not mended, at the helm or away from her own pier, or not the gold. */
+export type GunUnfit = 'fitted' | 'unmended' | PierWhy | 'gold';
 
 /** Where ball `i` of shot `shot` lands from the ring's middle, in a ring of radius `r`: any point as likely. */
 export function landing(seed: number, shot: number, i: number, r: number): { dx: number; dz: number } {
@@ -193,6 +200,12 @@ export default defineRules<GunBag, Gun>({
       return trail;
     };
     const ringOf = (id: string): number => GUN.wide + (GUN.tight - GUN.wide) * Math.min(1, (held.get(id) ?? 0) / GUN.lay);
+
+    function unfit(lies?: Lying | null): GunUnfit | null {
+      if (bag.fitted) return 'fitted';
+      if (!s.boatRepaired) return 'unmended';
+      return offPier(lies) ?? (s.gold < GUN.price ? 'gold' : null);
+    }
 
     function state(id: string): GunState {
       const f = foe(id);
@@ -285,8 +298,9 @@ export default defineRules<GunBag, Gun>({
         get fitted() {
           return bag.fitted;
         },
-        fit() {
-          if (bag.fitted || !s.boatRepaired || s.gold < GUN.price) return false;
+        unfit,
+        fit(lies) {
+          if (unfit(lies) !== null) return false;
           s.gold -= GUN.price;
           bag.fitted = true;
           ctx.emit('changed', null);

@@ -1,9 +1,12 @@
 // The ship's gun (Fighting, order 02a): reach and bearing, the ring drawing tight and opening on a hard turn, the
 // balls' falls, reload, no gun, the first boat's gun fitted once; the act offered on a foe at the helm.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Stage } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
+import type { Lying } from '@/empire/lights/fighting/pier';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
+import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import { addLines } from '@/i18n';
 import type { ActWorld } from './act';
 import gunAct from './gun.act';
@@ -59,7 +62,16 @@ function sea(o: { fitted?: boolean; craft?: Craft; seed?: number; saved?: Record
   return { e, g, her, target, struck, run, put };
 }
 
+/** Her own berth, as the game lays it (seed 7's world): never a number held here, for Sea moves it. */
+let berth = { x: NaN, z: NaN };
+/** She lies at her berth, or `off` columns east of it; at the helm; under way. */
+const lies = (off = 0, o: Partial<Lying> = {}): Lying => ({ x: berth.x + off, z: berth.z, helm: false, berth, ...o });
+
 describe("the ship's gun", () => {
+  beforeAll(() => {
+    berth = homePier(new Stage(7), 7);
+  }, 60_000);
+
   it('reaches 12 columns from her, and bears more than 35° off her bow and off her stern', () => {
     const s = sea();
     s.put(off(90, 12));
@@ -253,18 +265,43 @@ describe("the ship's gun", () => {
     const s = sea({ fitted: false });
     expect(s.g.fitted).toBe(false);
     expect(s.g.price).toBe(250);
-    expect(s.g.fit()).toBe(true);
+    expect(s.g.unfit(lies())).toBeNull();
+    expect(s.g.fit(lies())).toBe(true);
     expect(s.e.gold).toBe(750);
-    expect(s.g.fit()).toBe(false);
+    expect(s.g.unfit(lies())).toBe('fitted');
+    expect(s.g.fit(lies())).toBe(false);
     expect(s.e.gold).toBe(750);
     expect(s.g.guns(FIRST)).toBe(1);
     const back = createEmpire(3, JSON.parse(JSON.stringify(s.e.snapshot())), 0, [gun]);
     expect(contentOf(back, gun)!.fitted).toBe(true);
     // (Not before she is mended, nor without the gold.)
     const poor = sea({ fitted: false, saved: { gold: 249 } });
-    expect(poor.g.fit()).toBe(false);
+    expect(poor.g.unfit(lies())).toBe('gold');
+    expect(poor.g.fit(lies())).toBe(false);
     const wreck = sea({ fitted: false, saved: { boatRepaired: false } });
-    expect(wreck.g.fit()).toBe(false);
+    expect(wreck.g.unfit(lies())).toBe('unmended');
+    expect(wreck.g.fit(lies())).toBe(false);
+  });
+
+  it('is fitted only where the shipwrights are: lying still at her own pier, never a column off it, at the helm or under way', () => {
+    expect(Number.isFinite(berth.x) && Number.isFinite(berth.z)).toBe(true);
+    for (const [where, l, why] of [
+      ['a column off', lies(1), 'away'],
+      ['half a column and a little off', lies(0.6), 'away'],
+      ['at the helm at her berth', lies(0, { helm: true }), 'helm'],
+      ['coming in to it', lies(0, { moving: true }), 'away'],
+      ['nobody said where', undefined, 'away'],
+      ['a broken word', { x: NaN, z: 1, helm: false, berth } as Lying, 'away'],
+    ] as const) {
+      const s = sea({ fitted: false });
+      expect(s.g.unfit(l), where).toBe(why);
+      expect(s.g.fit(l), where).toBe(false);
+      expect(s.e.gold, where).toBe(1000);
+      expect(s.g.fitted, where).toBe(false);
+    }
+    const s = sea({ fitted: false });
+    expect(s.g.fit(lies(0.3))).toBe(true);
+    expect(s.g.fitted).toBe(true);
   });
 
   it('a broken or missing bag never throws', () => {
