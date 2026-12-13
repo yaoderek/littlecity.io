@@ -5,6 +5,7 @@ import type { CellKey, EdgeKey } from '@/core/grid';
 import { SPECIAL_PIECES, type Deal, type NationId, type Power, type ShipKind, type SpecialPiece, type Trade } from '../../lights-api';
 import { FIRE_LEVELS, FIRE_NIGHT, SHIP_KINDS, STANDING, WRECK_BLOCKS } from '../tuning';
 import { newSea, readSea, type SeaState } from '../sea/state';
+import { newChain, readChain, type ChainState } from '../lighthouses/state';
 
 /** What is saved (version 1). Plain data: numbers, strings, arrays, records. */
 export interface LightsState {
@@ -112,6 +113,8 @@ export interface LightsState {
   content: Record<string, unknown>;
   /** Sea's part (../sea/state.ts): the boat's kit, the sea lights, the sunk hulls. */
   sea: SeaState;
+  /** Lighthouses' part (../lighthouses/state.ts): the lighthouses whose taking has begun. */
+  chain: ChainState;
 }
 
 export function newState(seed: number, now: number): LightsState {
@@ -175,6 +178,7 @@ export function newState(seed: number, now: number): LightsState {
     powersBought: {},
     content: {},
     sea: newSea(),
+    chain: newChain(),
   };
 }
 
@@ -354,6 +358,7 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
   s.content = { ...rec(o.content) };
   s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));
   s.sea = readSea(o.sea, s.boatRepaired);
+  s.chain = readChain(o.chain);
   return s;
 }
 

@@ -87,6 +87,8 @@ export interface VoyageRules {
   readonly gold: number;
   readonly boat: { repaired: boolean; cost: number };
   readonly beaconPrice: number;
+  /** What relighting this one costs (the chain's own price); a test's rules may leave it out: then `beaconPrice`. */
+  lighthousePrice?(id: string): { gold: number } | null;
   found(id: string): boolean;
   relight(id: string): Light | null;
   finds(): { seen: readonly string[]; relit: readonly string[] };
@@ -811,7 +813,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (!f || f.kind !== 'beacon') return 'far';
       if (rules.finds().relit.includes(f.id)) return 'done';
       if (Math.abs(boat.speed) > STILL || mooring || launching) return 'moving';
-      if (rules.gold < rules.beaconPrice) return 'gold';
+      if (rules.gold < (rules.lighthousePrice?.(f.id)?.gold ?? rules.beaconPrice)) return 'gold';
       const [fx, fz] = directionOf(boat.heading);
       relighting = { id: f.id, phase: 'row', t: 0, from: { x: boat.x + fz * 0.9, z: boat.z - fx * 0.9 }, shore: shoreFor(f), lamp: { x: f.x + 0.5, z: f.z + 0.5 }, light: null };
       return null;

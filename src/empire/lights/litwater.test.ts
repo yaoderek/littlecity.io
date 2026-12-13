@@ -2,7 +2,7 @@
 // feels past it, the rough patches, and the next lighthouse to chase.
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type Find } from '../lights-api';
-import { craftOf, darkAt, lampOf, nextLighthouse, seaAt } from './sea/water';
+import { craftOf, darkAt, lampOf, seaAt } from './sea/water';
 import { BOAT_REPAIR, BEACON, CRAFT, HEAVY, LAMP, LIT_WATER, TAKING } from './tuning';
 
 describe('lit water', () => {
@@ -73,18 +73,7 @@ describe('the lamp', () => {
 });
 
 describe('the next lighthouse', () => {
-  const dead = [
-    { id: 'a', x: 100, z: 0 },
-    { id: 'b', x: 0, z: 40 },
-    { id: 'c', x: 200, z: 0 },
-  ];
-  test('nearest to home before any is lit, then nearest to the last one lit', () => {
-    expect(nextLighthouse(dead, [], { x: 0, z: 0 })!.id).toBe('b');
-    expect(nextLighthouse(dead, [{ x: 0, z: 40 }, { x: 190, z: 0 }], { x: 0, z: 0 })!.id).toBe('c');
-    expect(nextLighthouse([], [], { x: 0, z: 0 })).toBeNull();
-  });
-
-  test('the Empire names its nearest dead beacon', () => {
+  test('the Empire names the lowest-numbered dead beacon (the chain: lighthouses/), not the nearest', () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const e = createEmpire(1, { ...base, chapter: 3 }, 0);
     e.setFinds([
@@ -92,6 +81,6 @@ describe('the next lighthouse', () => {
       { id: 'near', kind: 'beacon', x: 10, z: 10, landmass: 0 },
       { id: 'w', kind: 'wreck', x: 1, z: 1, landmass: 0 },
     ]);
-    expect(e.nextLighthouse()?.id).toBe('near');
+    expect(e.nextLighthouse()?.id).toBe('far');
   });
 });

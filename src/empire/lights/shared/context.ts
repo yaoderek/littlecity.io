@@ -9,7 +9,7 @@ import type { CellKey, EdgeKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from '../../light';
-import type { BigDayKind, ChainLink, EarnedWhy, EmpireEvents, Find, Gathering, Goal, NationId, Power, Producer, SparGrant, SpecialPiece, Town, Trade, Want } from '../../lights-api';
+import type { BigDayKind, ChainLink, EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Power, Producer, SparGrant, SpecialPiece, Town, Trade, Want } from '../../lights-api';
 import type { Link } from '../home/chains';
 import type { Found } from '../home/gold';
 import type { WantCounts } from '../home/happiness';
@@ -166,4 +166,13 @@ export interface Ctx {
   canJoin(id: string): boolean;
   nation(id: NationId): NonNullable<LightsState['nations'][NationId]>;
   fortOf(id: NationId): ReturnType<typeof fortNow>;
+
+  // ── Lighthouses (lighthouses/) ──
+  lighthouseList(): readonly LighthousePlace[];
+  setLighthouseList(list: readonly LighthousePlace[]): void;
+  lighthouseLit(id: string): boolean;
+  lighthouseNext(): LighthousePlace | null;
+  lighthouseGold(id: string): number | null;
+  lighthouseRefuses(id: string): 'fort' | 'great' | null;
+  lighthouseReach(id: string): { light: number; water: number } | null;
 }

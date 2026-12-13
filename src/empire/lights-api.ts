@@ -230,6 +230,27 @@ export interface Find {
   landmass: number;
 }
 
+/**
+ * The chain of lighthouses (Lighthouses, src/empire/lights/lighthouses/): ten dead ones and the Great one, placed by
+ * the world (`WorldPlan.lighthouses`) and handed over with `setLighthouses` at boot (not saved). Number 1 is the
+ * find `beacon`, 6 the Red Sails' fort (`fort:red-sails`), the Great one is number 11 (`great`).
+ */
+export type LighthouseKind = 'headland' | 'rock' | 'mole' | 'fort' | 'great';
+export interface LighthousePlace {
+  n: number;
+  id: string;
+  x: number;
+  z: number;
+  kind: LighthouseKind;
+  /** Open sea where a boat lies off it. */
+  off: { x: number; z: number };
+}
+/** A lighthouse and where it stands: lit (relit, or its fort's nation beaten), contested (its taking begun) or dead; its price in gold. */
+export interface Lighthouse extends LighthousePlace {
+  state: 'lit' | 'contested' | 'dead';
+  gold: number;
+}
+
 /** A good a survivor town makes or wants (any carried good but ship goods). */
 export type Good = Exclude<ChainLink['good'], 'ship'>;
 
@@ -540,8 +561,17 @@ export interface Empire {
   /** Sea lights (the lightship, bell buoys), saved: lit water of their own reach. */
   seaLights(): readonly SeaLight[];
   addSeaLight(l: SeaLight): void;
-  /** The next lighthouse to chase: the nearest dead beacon to the last one lit (to home before any), or null. */
+  /** The next lighthouse to chase: the lowest number of 1 to 10 not lit; with all ten lit the Great one; then null. */
   nextLighthouse(): { id: string; x: number; z: number } | null;
+  // ── Lighthouses: the chain (src/empire/lights/lighthouses/) ──
+  /** The world's chain of lighthouses (`WorldPlan.lighthouses`), once at boot. With none set, the beacon finds are the chain. */
+  setLighthouses(list: readonly LighthousePlace[]): void;
+  /** The chain, by number, each with its state and its price. */
+  lighthouses(): readonly Lighthouse[];
+  /** Once three of the ten are lit: the lowest dead one past the next that lies within 105 of the fire or a lit one (never the Great one), or null. */
+  farLighthouse(): { id: string; x: number; z: number } | null;
+  /** What relighting one costs (a fort: 0, it is won by beating its nation); null if it is none of the chain. */
+  lighthousePrice(id: string): { gold: number } | null;
   /** The hulls lying where they sank. */
   sunk(): readonly Sunk[];
   /** A craft founders at a point (the voyage, with wrecks on): she becomes a sunk record; answers its id. */

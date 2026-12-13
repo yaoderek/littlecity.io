@@ -82,17 +82,3 @@ export function seaAt(kind: CraftKind, dark: number, patches: readonly RoughPatc
   const speed = heavy ? HEAVY.speed : inPatch && rides ? HEAVY.ride : 1;
   return { dark: felt, lamp, heavy, taking, speed };
 }
-
-/**
- * The next lighthouse to chase: of the dead ones, the nearest to the last one lit (to home before any). One
- * function, so the director's lighthouse slot can replace it.
- */
-export function nextLighthouse<T extends { id: string; x: number; z: number }>(dead: readonly T[], lit: readonly { x: number; z: number }[], home: { x: number; z: number }): T | null {
-  const from = lit[lit.length - 1] ?? home;
-  let best: T | null = null, bd = Infinity;
-  for (const d of dead) {
-    const dist = Math.hypot(d.x - from.x, d.z - from.z);
-    if (dist < bd) [bd, best] = [dist, d];
-  }
-  return best;
-}
