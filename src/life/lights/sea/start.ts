@@ -32,7 +32,8 @@ import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
 import { helmJob, type HelmJob } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import { createVoyage, type Voyage } from '@/empire/voyage/voyage';
-import type { SeaWind } from '@/empire/voyage/sailing';
+import { hullFits, type Boat, type SeaWind } from '@/empire/voyage/sailing';
+import { contentOf } from '@/empire/lights/shared/content';
 import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
@@ -49,6 +50,7 @@ import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
 import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { createHorizon, type Horizon, type Standing } from './horizon';
+import deck from './met/deck/deck.rules';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
@@ -653,7 +655,23 @@ export function startSea(host: SeaHost): Sea {
       if (atHelm !== helmUp) document.documentElement.classList.toggle('lc-at-helm', (helmUp = atHelm));
       const keys = steering && host.state.seaKeys !== 1;
       if (keys !== keysUp) keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
-      voyage.step(dt, host.wind(b.x, b.z));
+      // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
+      // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
+      const wind = host.wind(b.x, b.z);
+      const met = contentOf(empire, deck);
+      if (met) {
+        const berth = voyage.berth;
+        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, docked: !voyage.helm && voyage.repaired && !voyage.mooring && Math.hypot(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
+        // (In place: the voyage reads its own array.)
+        const rp = voyage.roughPatches;
+        if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
+      }
+      voyage.step(dt, wind);
+      const set = met?.effect.set;
+      if (set && (set.x !== 0 || set.z !== 0) && voyage.helm && !voyage.course && !voyage.relighting && !voyage.mooring) {
+        const nx = b.x + set.x * dt, nz = b.z + set.z * dt;
+        if (hullFits(voyage.solid, nx, nz, b.heading)) Object.assign(voyage.boat as Boat, { x: nx, z: nz });
+      }
       // Landfall: the relight's shore is remembered while it plays; once the lamp has caught the pennant rises
       // and the view lifts from the helm to the whole shore, where the build bar is (W or a click on her: the helm).
       const rl = voyage.relighting;
@@ -801,7 +819,8 @@ export function startSea(host: SeaHost): Sea {
       // What stands above the mist: through the helm's eye; out of it, only the answering light.
       const sw = W(), sh = H();
       const far = empire.farSight();
-      sight += ((glass ? far : Math.min(90, far)) - sight) * Math.min(1, dt * 2.5);
+      const closed = met?.effect.sight ?? Infinity;
+      sight += (Math.min(closed, glass ? far : Math.min(90, far)) - sight) * Math.min(1, dt * 2.5);
       if (eye && host.jobs.frame.active === 'helm') horizon.draw({ w: sw, h: sh, dt, project: (p) => projectEye(eye, p, sw, sh), from: b, sight, things: standing() });
       else if (horizon.answering() && host.jobs.frame.active === null && !eye) {
         const to = horizon.answering()!.id;
