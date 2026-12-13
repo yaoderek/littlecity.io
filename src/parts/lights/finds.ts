@@ -869,7 +869,7 @@ export function stageSmokeMesh(): MeshData {
   return cached('price-smoke', () => {
     const b = new MeshBuilder({ ink: 'price-smoke' });
     b.setColor('#ffd6a0').setPattern(MIST).setInk('smoke');
-    ball(b, 0, 0, 0, 0.5, 0.5, 0.5, 14, 8);
+    ball(b, 0, 0, 0, 0.5, 0.5, 0.5, 28, 16);
     return b.build();
   });
 }
