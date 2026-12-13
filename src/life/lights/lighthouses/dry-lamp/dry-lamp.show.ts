@@ -5,10 +5,10 @@
 //
 // It speaks for number 2 through the slot (../slot.ts, `tower: true`), so the plain tower and the plain foot
 // step aside and this draws both. While its price is paid its foot is the plain one's (../plain.show.ts): the
-// working stage with the casks set down, the watch fire's thin wisp. Its two stage lanterns stand on the
-// tower's side of the planks, not the seaward corners: the only dry ground level with the stage on this rock is
-// its seaward side, where the rower sets his cask down, and a post there stood between him and the eye.
-// Caps: 12 casks drawn, 3 lanterns, one wisp.
+// working stage with the casks set down, the watch fire's thin wisp. Its one stage lantern stands at the corner
+// by the tower, not on the seaward corners: the only dry ground level with the stage on this rock is its seaward
+// side, where the rower sets his cask down, and a post there stood between him and the eye.
+// Caps: 12 casks drawn, 2 lanterns, one wisp.
 
 import { CELL_H } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
@@ -60,10 +60,12 @@ function lampMesh(full: number, lit: boolean): MeshData {
       if (lit) b.setColor(i === 1 || i === 2 ? LOOK.heart : LOOK.lit).setPattern(PATTERN.glow).setInk(`band-lit-${i}`);
       else b.setColor(i < full ? LOOK.oil : LOOK.glass).setPattern(PATTERN.none).setInk(i < full ? 'band-oil' : 'band-glass');
       b.lathe([[LAMP.r, y], [LAMP.r, y + LAMP.band]], { segments: 12 });
-      // A brass hoop over each band: they count from far off.
-      brass();
-      b.lathe([[LAMP.r, y + LAMP.band - 0.05], [LAMP.r + 0.035, y + LAMP.band - 0.05], [LAMP.r + 0.035, y + LAMP.band], [LAMP.r, y + LAMP.band]], { segments: 12 });
+      // A thin dark iron hoop between bands, so they count from far off (never brass: only oil is amber on it).
+      if (i === BANDS - 1) continue;
+      b.setColor(FINDS_LOOK.iron).setPattern(PATTERN.metal).setInk('hoop');
+      b.lathe([[LAMP.r, y + LAMP.band - 0.035], [LAMP.r + 0.02, y + LAMP.band - 0.035], [LAMP.r + 0.02, y + LAMP.band], [LAMP.r, y + LAMP.band]], { segments: 12 });
     }
+    brass();
     const top = 0.1 + BANDS * LAMP.band;
     b.lathe([[LAMP.r + 0.07, top], [LAMP.r + 0.07, top + 0.06], [0.12, top + 0.34], [0.05, top + 0.36], [0.04, top + 0.5], [0, top + 0.51]], { segments: 12 });
     return b.build();
@@ -115,9 +117,10 @@ function draw(st: State): void {
     if (drop > 0.05) st.things.push(st.stage.spawnMesh(stagePostMesh(), place(p.x, y - 0.12, p.z, g.yaw, 1, drop + 0.15, 1, M)));
   }
   for (const c of lay.casks) st.things.push(st.stage.spawnMesh(caskMesh(), place(c.x, y, c.z, c.yaw, FOOT.cask, FOOT.cask, FOOT.cask, M)));
-  // A lantern at each corner of the planks on the tower's side, and the plain one's on the ground behind the tower.
+  // One lantern on the planks, at the corner by the tower (the watch fire lights the other end), and the plain
+  // one's on the ground behind the tower.
   const k = FOOT.lantern;
-  const posts = [-1, 1].map((side) => ({ ...on(-(g.deep / 2 - 0.1), side * (g.wide / 2 - 0.1)), y, yaw: front + (side > 0 ? -Math.PI / 2 : Math.PI / 2) }));
+  const posts = [{ ...on(-(g.deep / 2 - 0.1), -(g.wide / 2 - 0.1)), y, yaw: front + Math.PI / 2 }];
   const behind = lay.lanterns[2];
   if (behind) {
     const gy = groundY(shape, behind.x, behind.z);
