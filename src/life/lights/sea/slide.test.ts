@@ -1,5 +1,10 @@
 // Never stuck (Sea, order 03): at the two places the Survey stuck, seed 7, with W held she is making way again
 // within 6 seconds. The sea as the shell opens `ready=voyage` (the towns' piers standing in the water).
+// (Sea order 03d: the places re-found on landing 3 after the berth was given sea room. From the berth, about
+// 59, 105.6 off the west strand, she circles on open water with the helm hard over; the tightest notch by the
+// home shore is the inlet north of the pier at 62.5, 93.5 (of the water within 16 columns of the berth where
+// her hull fits, the one most closed in: 13 of 16 headings shut within 4 columns, her hull swinging right
+// round). The full measure from the berth, seeds 1 to 50, is ./berth/.)
 
 import { describe, expect, it } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
@@ -42,15 +47,16 @@ describe('never stuck: W held against a shore, she slides along it', () => {
     expect(SLIDE.ease).toBeLessThanOrEqual(20);
   });
 
-  it('W and D held from the berth, into the notch at (52.9, 87.6): making way again within 6 seconds, for a minute', () => {
+  it('W and D held from the berth off the west strand (59, 105.6): circling on open water, never held 6 seconds in a minute', () => {
     const boat: Boat = { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 1 };
     const { slowest, track } = held(boat, 1, 60);
     expect(slowest, JSON.stringify(track)).toBeLessThan(6);
   });
 
-  it('in the notch itself, bow in, W alone: out and making way within 6 seconds', () => {
+  it('in the inlet north of the pier (62.5, 93.5), every way she is pointed, W alone: out and making way within 6 seconds', () => {
     for (const heading of [0, 45, 90, 135, 180, 225, 270, 315]) {
-      const at = fit(52.9, 87.6, heading);
+      const at = fit(62.5, 93.5, heading);
+      expect(at, `heading ${heading}`).not.toBeNull();
       if (!at) continue;
       const { slowest, track } = held({ ...at, heading, speed: 0, throttle: 1 }, 0, 30);
       expect(slowest, `heading ${heading}: ${JSON.stringify(track)}`).toBeLessThan(6);
