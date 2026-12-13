@@ -13,5 +13,5 @@ One kind of raider is one folder here, `<name>/`, found by its file names (`inde
 3. `<name>.lines.ts`: `defineLines('<name>', …)` in all nine languages, keys `<name>.coming` ({piece}, {n}) and
    `<name>.comingEmpty`.
 4. `<name>.test.ts` through `createEmpire(seed, saved, now, [rules])`; `<name>.scene.ts` from the `raid` scene,
-   calling `contentOf(st.e, rules).next()` so the next raid is of it.
+   `raidAtMidday(st, () => contentOf(st.e, rules)?.next())` (`scenes.ts`), and its `<name>.scene.test.ts`.
 5. Life asks `raiderOf(empire, raidId)` (here) for a raid's kind and hands `kind.shape` to `planRaid`.
