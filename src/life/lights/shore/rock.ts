@@ -1,8 +1,6 @@
-// The rocks at the landing (design 4, chapter 2: "fish from the rocks yourself"): the shore column near
-// the landing's fire to fish from before any pier exists. Owner: Jobs. Pure.
-//
-// The Town owner's settler who fishes from the shore stands here (docs/lights/requests/jobs.md); the hand
-// button sits over them, or over the rock itself while nobody is there.
+// The rocks at the landing: the shore column near the landing's fire where the taught fisher stands
+// (../work/apprentice.system.ts, by townPlays' landing). Pure. (Moved here from src/empire/jobs/rocks.ts when the
+// first-person fishing was deleted, order Home 02b.)
 
 import { MAT, type Terrain } from '@/core/world';
 

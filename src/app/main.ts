@@ -62,7 +62,8 @@ import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 import { setClearLand } from '@/life/lights/shore/clear';
 import { createFlagMoment, type FlagMoment } from '@/ui/lights/flag-moment';
-import { shoreRock } from '@/empire/jobs/rocks';
+import { shoreRock } from '@/life/lights/shore/rock';
+import { lendingOn } from '@/life/lights/work/lend.system';
 import { startSea, type Sea } from '@/life/lights/sea/start';
 import { startTowns, type Towns } from '@/life/lights/towns/start';
 // Ships owner (Stage 4, marked): the shipyards, their card and the player's ships.
@@ -1264,10 +1265,12 @@ window.__lc = {
   get lights() {
     return lightsRun?.empire ?? null;
   },
-  // The running jobs (frame, startFishingAt, debug), for tests.
+  // The running jobs (the helm, the cannon, the flagship), for tests.
   get jobs() {
     return jobs;
   },
+  /** Home 02b: the hands lent and being worked (who is felling which tree, in what phase), for tests and pictures. */
+  lending: () => lendingOn(view.stage),
   /** Defence owner: `raid()` plays a raid as the rules would, `man(cell)` takes a gun, `mendQuote(cell)` (src/app/lights.ts). */
   get defence() {
     return defence;

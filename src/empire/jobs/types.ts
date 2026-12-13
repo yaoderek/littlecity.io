@@ -8,13 +8,13 @@
 import type { CellKey } from '@/core/grid';
 import type { EyePose } from '@/render/api';
 
-/** The jobs the frame may run. Fishing and felling are registered in Stage 1; the rest wait for later stages. */
+/** The jobs the frame may run (the first-person fishing, felling and harvest were deleted: Home 02b). */
 // (Battle, Stage 5a, marked: 'flagship', the fleet's flagship at the helm with her guns: ./flagship.ts.)
-export type JobId = 'fishing' | 'felling' | 'harvest' | 'helm' | 'cannon' | 'flagship';
+export type JobId = 'helm' | 'cannon' | 'flagship';
 
 /**
  * The part of the empire (src/empire/lights-api.ts, `Empire`) the jobs use. The real Empire satisfies it
- * as it is; ./standin.ts is a stand-in for tests, the dev page and the shell until the Rules owner's lands.
+ * as it is.
  */
 export interface JobsEmpire {
   /** A job done well (`quality` 0 to 1) at a cell: pays gold or blocks by the job, less after a few goes; returns what was paid. */

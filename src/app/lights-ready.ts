@@ -19,8 +19,7 @@
 
 import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
-import { felledOf } from '@/empire/jobs/felled';
-import { shoreRock } from '@/empire/jobs/rocks';
+import { shoreRock } from '@/life/lights/shore/rock';
 import { lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
 import { createEmpire, type Empire, type ProducerKind } from '@/empire/lights-api';
 import { FIRST_DARK, skyAt } from '@/empire/lights/sky';
@@ -60,7 +59,7 @@ export interface Scene {
 
 /** Every scene, in the order the list shows them. A new owner adds a scene here (and its maker below). */
 export const SCENES: readonly Scene[] = [
-  { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, the hand on one: keep the fire in.' },
+  { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, a hand on each: keep the fire in.' },
   { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, a shut shop with Hands wanted, a settlers’ sail coming, a tree and a fish from teaching.' },
   { id: 'flag', name: 'The flag goes up', sees: 'The same town; the home flag is planted on the plaza and the town gathers to raise it.' },
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
@@ -501,14 +500,13 @@ export function town(st: Stage): { last: string | null } {
     st.e.jobPaid('fishing', 0.7, at);
   }
   st.tickTo(TOWN_OPENS - 20);
-  const felled = felledOf(st.jobs);
   for (const id of FELLED) {
     const c = st.at.get(id)?.[0];
     if (!c) continue;
     const cell = key(c[0], st.b.onTerrain(c[0], c[1]) - 1, c[1]);
     if (st.b.world.blocks.get(cell)?.kind !== 'tree') continue;
+    // The rules keep the stump (drawn by src/life/lights/work/lend.system.ts, with its sapling).
     st.e.jobPaid('felling', 0.8, cell);
-    felled.fell(cell, st.clock);
     st.tick(6);
   }
   st.tickTo(TOWN_OPENS);

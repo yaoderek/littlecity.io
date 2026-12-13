@@ -148,7 +148,7 @@ export function nearestBeacon(finds: readonly { kind: string; x: number; z: numb
 
 export interface SparsSource {
   /** The spars lying on the sand that may be tapped now (the first night), with their place. */
-  list(): readonly { i: number; x: number; y: number; z: number }[];
+  list(): readonly { i: number; key?: string | null; x: number; y: number; z: number }[];
   /** As a tap on spar i: the nearest settler free fetches it. */
   tap(i: number): boolean;
   /** Where the fire is (the hand goes over the spar nearest it). */

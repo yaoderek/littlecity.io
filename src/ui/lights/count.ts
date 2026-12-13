@@ -11,6 +11,7 @@
 
 import { t } from '@/i18n';
 import { el } from '../dom';
+import type { Idea } from '@/empire/lights-api';
 import type { Empire } from './api';
 import { faceOf, goalWords, goldText, HAPPY_NUMBER_FROM, rateText } from './words';
 import './lights.css';
@@ -63,6 +64,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
   const happyN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'happiness' } });
   const happyGlyph = el('span', { class: 'lc-stat-glyph' });
+  const happy = el('span', { class: 'lc-stat lc-happy' }, [happyGlyph, el('span', { class: 'lc-stat-sr', text: `${t('Happiness')} ` }), happyN]);
   const gold = el(
     'button',
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
@@ -82,7 +84,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     },
     [
       el('span', { class: 'lc-stat lc-people' }, [el('span', { class: 'lc-stat-glyph', html: PEOPLE }), el('span', { class: 'lc-stat-sr', text: `${t('Residents')} ` }), peopleN]),
-      el('span', { class: 'lc-stat lc-happy' }, [happyGlyph, el('span', { class: 'lc-stat-sr', text: `${t('Happiness')} ` }), happyN]),
+      happy,
     ],
   );
   const numbers = el('div', { class: 'lc-card lc-lights-count', attrs: { 'data-ui': 'count' } }, [gold, town]);
@@ -114,7 +116,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   const api: Count = {
     el: root,
     coinTarget() {
-      const r = gold.querySelector('.lc-coin')?.getBoundingClientRect() ?? gold.getBoundingClientRect();
+      // (Gold not shown yet: the coins fly to the count itself.)
+      const r = gold.hidden ? numbers.getBoundingClientRect() : (gold.querySelector('.lc-coin')?.getBoundingClientRect() ?? gold.getBoundingClientRect());
       return [r.left + r.width / 2, r.top + r.height / 2];
     },
     show() {
@@ -140,13 +143,24 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       if (e.gold <= shown) shown = e.gold;
       else shown = Math.min(e.gold, shown + Math.max(1, (e.gold - shown) * Math.min(1, dt * 8)));
       set(goldN, goldText(shown));
-      set(rate, rateText(e.rate));
+      // (Home 02, seen: the gold only once the town knows gold, its rate only while there is one, and the
+      // face only once a wish has been answered. A fake without `knows` shows them all, as before.)
+      const knows = (idea: Idea): boolean => (e as Partial<Pick<Empire, 'knows'>>).knows?.(idea) ?? true;
+      const goldOn = knows('gold');
+      if (gold.hidden === goldOn) gold.hidden = !goldOn;
+      const r = rateText(e.rate);
+      const still = e.rate < 0.05;
+      if (rate.hidden !== still) rate.hidden = still;
+      set(rate, still ? '' : r);
       // (Round A, the boats seen: those still aboard a skiff come in to the count as each steps onto the sand.)
       set(peopleN, goldText(Math.max(0, e.people - (opts.aboard?.() ?? 0))));
       // (Mend 6: below twenty people the happiness is only its face.)
       const number = e.people >= HAPPY_NUMBER_FROM;
       happyN.hidden = !number;
       set(happyN, number ? String(Math.round(e.happiness)) : '');
+      // The face once a wish has been answered, or from chapter 5, whose goal asks for a happy town.
+      const faceOn = knows('wish') || e.chapter >= 5;
+      if (happy.hidden === faceOn) happy.hidden = !faceOn;
       const f = faceOf(e.happiness);
       if (f !== faceWas) {
         faceWas = f;

@@ -41,9 +41,6 @@ share a name in any language.
 | Island suffixes: Isle/Island, Holm, Key, Rock | 岛、屿、洲、礁 |
 | Great / Little (pairs) | 大… / 小… |
 | Home (the first island) | 家园 |
-| Fish | 小鲱鱼、鲱鱼、鲭鱼、鲽鱼、鲷鱼、青鳕、红鲂鮄、鲈鱼、康吉鳗、鳕鱼、海鲂、大比目鱼 |
-| Reel in / cast / float | 收线 / 抛竿 / 浮漂 |
-| Mow / scythe / stook | 割麦子 / 镰刀 / 麦垛 |
 | Lend a hand (a tap sends the nearest free person to a job) | 搭把手 |
 | Wish (a home wants a good it lacks; "far" or "unmade") | 心愿 |
 | Till (what a seller takes while you are away, 40 loads at most) | 钱柜 |
@@ -80,9 +77,6 @@ game. Animals, birds and fish in katakana.
 | Island suffixes: Isle/Island, Holm, Key, Rock | 〜島、〜の小島、〜の洲、〜岩 |
 | Great / Little (pairs) | 大〜 / 小〜 |
 | Home (the first island) | ふるさと |
-| Fish | スプラット、ニシン、サバ、カレイ、タイ、スケトウダラ、ホウボウ、スズキ、アナゴ、タラ、マトウダイ、オヒョウ |
-| Reel in / cast / float | 巻く / 投げる / うき |
-| Mow / scythe / stook | 刈る / 鎌 / 麦わら積み |
 | Lend a hand (a tap sends the nearest free person to a job) | 手を貸す |
 | Wish (a home wants a good it lacks; "far" or "unmade") | ねがい |
 | Till (what a seller takes while you are away, 40 loads at most) | レジ |
@@ -121,9 +115,6 @@ Every kind of isle is 섬, rocks are 바위.
 | Island suffixes: Isle/Island/Holm/Key, Rock, Shoals | 섬, 바위, 여울·모래톱 |
 | Great / Little (pairs) | 큰… / 작은… |
 | Home (the first island) | 고향 |
-| Fish | 스프랫, 청어, 고등어, 가자미, 도미, 명태, 성대, 농어, 붕장어, 대구, 달고기, 큰넙치 |
-| Reel in / cast / float | 감다 / 던지다 / 찌 |
-| Mow / scythe / stook | 베다 / 낫 / 낟가리 |
 | Lend a hand (a tap sends the nearest free person to a job) | 일손을 보태다 |
 | Wish (a home wants a good it lacks; "far" or "unmade") | 바람 |
 | Till (what a seller takes while you are away, 40 loads at most) | 돈궤 |
@@ -163,9 +154,6 @@ earner's own article stays right.
 | Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Isla, Islote, Cayo, Roca, Bajos, Banco |
 | Great / Little (pairs) | Isla … Mayor / Isla … Menor |
 | Home (the first island) | Hogar |
-| Fish | Espadín, Arenque, Caballa, Platija, Besugo, Abadejo, Bejel, Lubina, Congrio, Bacalao, Pez de San Pedro, Fletán |
-| Reel in / cast / float / line | recoger / lanzar / corcho / sedal |
-| Mow / scythe / stook | segar / guadaña / gavilla |
 | Lend a hand (a tap sends the nearest free person to a job) | echar una mano |
 | Wish (a home wants a good it lacks; "far" or "unmade") | deseo |
 | Till (what a seller takes while you are away, 40 loads at most) | caja |
@@ -203,9 +191,6 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Ilha, Ilhota, Ilhéu, Pedra, Baixios, Banco |
 | Great / Little (pairs) | Ilha Grande do … / Ilha Pequena do … |
 | Home (the first island) | Lar |
-| Fish | Espadilha, Arenque, Cavalinha, Solha, Pargo, Escamudo, Cabrinha, Robalo, Congro, Bacalhau, Peixe-galo, Alabote |
-| Reel in / cast / float / line | recolher / arremessar / boia / linha |
-| Mow / scythe / stook | ceifar / foice / feixe |
 | Lend a hand (a tap sends the nearest free person to a job) | dar uma mão |
 | Wish (a home wants a good it lacks; "far" or "unmade") | desejo |
 | Till (what a seller takes while you are away, 40 loads at most) | caixa |
@@ -244,9 +229,6 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | Île, Îlot, Caye, Rocher, Hauts-fonds, Banc |
 | Great / Little (pairs) | Grande Île … / Petite Île … |
 | Home (the first island) | Chez nous |
-| Fish | Sprat, Hareng, Maquereau, Plie, Daurade, Lieu jaune, Grondin rouge, Bar, Congre, Cabillaud, Saint-pierre, Flétan |
-| Reel in / cast / float / line / strike | remonter / lancer / bouchon / ligne / ferrer |
-| Mow / scythe / stook | faucher / faux / gerbe |
 | Lend a hand (a tap sends the nearest free person to a job) | donner un coup de main |
 | Wish (a home wants a good it lacks; "far" or "unmade") | souhait |
 | Till (what a seller takes while you are away, 40 loads at most) | caisse |
@@ -285,9 +267,6 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Island words: Isle/Island, Holm, Key, Rock, Shoals, Bank | -insel, -holm, -hallig, -fels, -gründe, -bank |
 | Great / Little (pairs) | Große … / Kleine … |
 | Home (the first island) | Heimat |
-| Fish | Sprotte, Hering, Makrele, Scholle, Meerbrasse, Pollack, Roter Knurrhahn, Wolfsbarsch, Meeraal, Kabeljau, Petersfisch, Heilbutt |
-| Reel in / cast / float / line / strike | einholen / auswerfen / Pose / Schnur / anschlagen |
-| Mow / scythe / stook | mähen / Sense / Garbe |
 | Lend a hand (a tap sends the nearest free person to a job) | mit anpacken |
 | Wish (a home wants a good it lacks; "far" or "unmade") | Wunsch |
 | Till (what a seller takes while you are away, 40 loads at most) | Kasse |
@@ -326,9 +305,6 @@ Coins are altın, as Turkish games call them.
 | Island words: Isle/Island, Holm/Key, Rock, Shoals, Bank | Adası, Adacığı, Kayası, Sığlıkları, Kumluğu |
 | Great / Little (pairs) | Büyük … / Küçük … |
 | Home (the first island) | Yurt |
-| Fish | Çaça, Ringa, Uskumru, Pisi balığı, Çipura, Kömür balığı, Kırlangıç balığı, Levrek, Mığrı, Morina, Dülger balığı, Dev pisi |
-| Reel in / cast / float / line | sarmak / atmak / mantar / misina |
-| Mow / scythe / stook | biçmek / tırpan / demet |
 | Lend a hand (a tap sends the nearest free person to a job) | el vermek |
 | Wish (a home wants a good it lacks; "far" or "unmade") | dilek |
 | Till (what a seller takes while you are away, 40 loads at most) | kasa |

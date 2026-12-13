@@ -85,12 +85,13 @@ describe('the Empire shell', () => {
 });
 
 describe('the sky runs by itself (Derek 2026-12-09)', () => {
-  test('a new empire opens half a minute before dusk, late in summer; a saved one where its sky was; an old save in mid-morning', () => {
+  test('a new empire opens at dawn, its first dusk 315 s in, late in summer; a saved one where its sky was; an old save in mid-morning', () => {
     const loop = 270 + 60 + 105 + 45;
     const fresh = skyStart({ fresh: true, state: {} });
     const at = skyNow(fresh.phase);
-    expect(at.part).toBe('day');
-    expect(skyNow(fresh.phase + 30.5 / loop).part).toBe('dusk');
+    expect(at.part).toBe('dawn');
+    expect(skyNow((fresh.phase + 314.5 / loop) % 1).part).toBe('day');
+    expect(skyNow((fresh.phase + 315.5 / loop) % 1).part).toBe('dusk');
     expect(fresh.year).toBeCloseTo(0.4);
     expect(skyStart({ fresh: false, state: { sky: { phase: 0.7, year: 0.9 } } })).toEqual({ phase: 0.7, year: 0.9 });
     const old = skyStart({ fresh: false, state: {} });
@@ -98,7 +99,7 @@ describe('the sky runs by itself (Derek 2026-12-09)', () => {
     expect(skyStart({ fresh: false, state: { sky: { phase: 'x' } } })).toEqual(old);
   });
   test('the Empire is told the part of the day and how far through it', () => {
-    const dusk = skyNow(skyStart({ fresh: true, state: {} }).phase + (30 + 45) / (270 + 60 + 105 + 45));
+    const dusk = skyNow((skyStart({ fresh: true, state: {} }).phase + (315 + 45) / (270 + 60 + 105 + 45)) % 1);
     expect(dusk.part).toBe('dusk');
     expect(dusk.progress).toBeCloseTo(0.75, 1);
   });

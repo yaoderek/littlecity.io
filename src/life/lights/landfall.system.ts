@@ -18,6 +18,7 @@
 // Caps: settlers 5 (3 at the rough levels); at the rough levels no firelight and no smoke.
 
 import { CELL_H, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import type { Empire, Lend } from '@/empire/lights-api';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { partPhases } from '@/life/signals';
@@ -37,14 +38,13 @@ import type { Load } from '../people/errand';
 import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type Landing, type TownEmpire } from './empire';
 import { groundY, isLand, Paths, type P2 } from './paths';
-import { setRockFisher } from './shore/fisher';
 import { fireTapped, firstNight, flameStrength, setFirePoint, type FireEmpire } from './shore/fire';
 import { setSparsSource, bearingOf, FAR_LIGHT, FAR_PAST, farBeaconOf, farLightAt, farLightStrength, mistPoint, sparSpots, tidePoint } from './shore/night';
 import { catMesh, chestMesh, farLightMesh, sparMesh } from '@/parts/lights/shore';
 import { glintMesh } from '@/parts/lights/art';
 import { riseTo, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
-import { appView, capFor, facingCamera, inJob, rough } from './view';
+import { appView, capFor, facingCamera, rough } from './view';
 import { PACE, Walker, type Pt } from './walker';
 
 export { PILE, type Beach } from './beach';
@@ -108,14 +108,16 @@ interface Settler {
   fisher?: boolean;
   /** Lays the fire by day and lights it as night falls (art-1 fix 2: it is seen to be lit within nightfall). */
   keeper?: boolean;
-  /** Put aside while the player fishes from his rock in his place (the eye stands where he stood). */
-  aside?: boolean;
   /** Carrying a spar to the fire, or fetching what it brought (Round A: Keep the fire in). */
   busy?: boolean;
+  /** Came out of a door for a spar the rules lent (Home 02b): goes in there again after. */
+  lent?: P2;
 }
 
 /** A spar of the wreck's on the sand (Round A: Keep the fire in). */
 interface Spar {
+  /** The rules' hand for it (`spar:<i>`: lend, lent), or null by the old rules (feedSpar). */
+  key: string | null;
   at: Pt;
   yaw: number;
   look: number;
@@ -123,6 +125,15 @@ interface Spar {
   /** A settler has been sent for it (or has thrown it on). */
   taken: boolean;
 }
+
+/** What the spars read of the rules (Home 02): where they lie, and lending a hand for one. */
+type SparEmpire = FireEmpire & Partial<Pick<Empire, 'sparsAt' | 'lend' | 'lent' | 'unlend'>>;
+
+/** What each spar thrown on brings, in the rules' order (src/empire/lights/home/rules.ts SPAR_GRANTS). */
+const SPAR_GRANTS = ['barrel', 'survivor', 'chest', 'far-light', 'cat'] as const;
+type SparGrant = (typeof SPAR_GRANTS)[number];
+/** A spar is to be burning this soon after its tap (the order): the carrier's pace is set so. */
+const SPAR_SECONDS = 11;
 
 /** Something a spar brought to the edge of the light, washing in on the tide line. */
 interface Washed {
@@ -187,6 +198,8 @@ interface State {
   /** Round A, the first night: the spars on the sand, what washed in, what was set down by the fire, the far light, the cat. */
   spars: Spar[];
   sparsLaid: boolean;
+  /** Spars the rules counted when they were laid (what each brings is by how many are thrown on). */
+  sparTotal: number;
   washed: Washed[];
   kept: InstanceHandle[];
   far: { x: number; y: number; z: number; t: number; h: InstanceHandle | null } | null;
@@ -422,13 +435,6 @@ function think(st: State, s: Settler, i: number): void {
   else s.plan.push({ pose: rand(st.seed, 'idle', i, Math.floor(st.signals.time.seconds / 5)) < 0.5 ? 'chat' : 'stand', wait: 5, idle: moment(st) });
 }
 
-/** The fisher is on his rock with his line out (his hand may show over him). */
-function fishing(st: State, s: Settler): boolean {
-  if (!s.fisher || !st.rock || !s.w.shown || s.w.still !== 'fish' || !s.w.arrived) return false;
-  const at = fishSpot(st.rock);
-  return Math.hypot(s.w.x - at.x, s.w.z - at.z) <= 0.3;
-}
-
 /** The fire's size as the rules have it (0 before Round A's rules). */
 const fireLevel = (e: TownEmpire | null): number => Math.max(0, Math.min(3, Math.round((e as FireEmpire | null)?.fire?.level ?? 0)));
 
@@ -530,21 +536,6 @@ function step(st: State, dt: number): void {
       s.going = false;
       s.w.walk([]);
     }
-    // The player fishes from the rocks in the fisher's place: he is not drawn till the job is over.
-    if (s.fisher && st.rock) {
-      if (inJob() && !s.aside && fishing(st, s)) {
-        s.aside = true;
-        s.w.hide();
-      } else if (s.aside && !inJob()) {
-        s.aside = false;
-        const at = fishSpot(st.rock);
-        s.w.at({ ...at, y: groundY(st.shape, at.x, at.z) }, s.w.heading);
-      }
-      if (s.aside) {
-        i++;
-        continue;
-      }
-    }
     if (!s.home) {
       if (s.plan.length === 0) think(st, s, i);
       run(st, s, dt);
@@ -583,6 +574,7 @@ function clear(st: State): void {
   for (const sp of st.spars) sp.h?.release();
   st.spars = [];
   st.sparsLaid = false;
+  st.sparTotal = 0;
   for (const w of st.washed) {
     w.h.release();
     w.glint?.release();
@@ -613,17 +605,35 @@ function tapTargets(st: State): TapTarget[] {
 
 // ── Round A: Keep the fire in (the first night) ─────────────────────────
 
-/** The wreck's spars on the sand for the first night's fire, as many as the rules count (once, in chapter 1). */
+/**
+ * The wreck's spars on the sand for the first night's fire, as many as the rules count (once, in chapter 1):
+ * where the rules lay them (`sparsAt`, within a short walk of the fire), else round the wreck.
+ */
 function layOutSpars(st: State): void {
-  const e = st.empire as FireEmpire | null, shape = st.shape;
+  const e = st.empire as SparEmpire | null, shape = st.shape;
   if (st.sparsLaid || !e || !shape || !st.beach || e.chapter > 1) return;
   const left = Math.max(0, Math.floor(e.spars ?? 0));
   if (left === 0) return;
+  if (e.sparsAt) {
+    const at = e.sparsAt();
+    // (Laid once the rules know the walks: until then they have nowhere to lay them.)
+    if (at.length === 0) return;
+    st.sparsLaid = true;
+    st.sparTotal = left;
+    at.forEach((sp, i) => {
+      const x = keyX(sp.at) + 0.5, z = keyZ(sp.at) + 0.5;
+      const yaw = ((((sp.at ^ st.seed) * 2654435761) >>> 0) / 2 ** 32) * Math.PI * 2;
+      const p = { x, y: groundY(shape, x, z), z };
+      st.spars.push({ key: sp.key, at: p, yaw, look: i, h: st.stage.spawnMesh(sparMesh(i), place(p.x, p.y, p.z, yaw, 1, 1, 1, M)), taken: false });
+    });
+    return;
+  }
   st.sparsLaid = true;
+  st.sparTotal = left;
   const spots = sparSpots(st.beach.wreck, st.beach.fire, (x, z) => isLand(shape, x, z));
   spots.slice(0, left).forEach((p, i) => {
     const at = { x: p.x, y: groundY(shape, p.x, p.z), z: p.z };
-    st.spars.push({ at, yaw: p.yaw, look: i, h: st.stage.spawnMesh(sparMesh(i), place(at.x, at.y, at.z, p.yaw, 1, 1, 1, M)), taken: false });
+    st.spars.push({ key: null, at, yaw: p.yaw, look: i, h: st.stage.spawnMesh(sparMesh(i), place(at.x, at.y, at.z, p.yaw, 1, 1, 1, M)), taken: false });
   });
 }
 
@@ -636,51 +646,85 @@ function throwSpot(st: State, s: Settler): P2 {
   return { x: f.x + (dx / l) * k, z: f.z + (dz / l) * k };
 }
 
-/** A spar tapped: the nearest settler free fetches it and throws it on the fire. True if somebody went. */
+/**
+ * A spar tapped: the rules lend a hand for it (`lend`), and a settler fetches it and throws it on the fire:
+ * one of the landing's settlers free, else somebody from the door the rules sent from. Several may be out
+ * at once, each with a spar. True if somebody went.
+ */
 function tapSpar(st: State, i: number): boolean {
   const sp = st.spars[i];
-  if (!sp || sp.taken || !sp.h || !st.beach || !st.empire || !firstNight(st.empire)) return false;
+  const e = st.empire as SparEmpire | null;
+  if (!sp || sp.taken || !sp.h || !st.beach || !e || !firstNight(e)) return false;
+  let lend: Lend | null = null;
+  if (sp.key && e.lend) {
+    lend = e.lend(sp.key);
+    if (!lend) return false;
+  }
   let who: Settler | null = null, bd = Infinity;
   for (const s of st.settlers) {
-    if (!s.w.shown || s.home || s.aside || s.busy) continue;
+    if (!s.w.shown || s.home || s.busy) continue;
     const d = Math.hypot(s.w.x - sp.at.x, s.w.z - sp.at.z);
     if (d < bd) {
       bd = d;
       who = s;
     }
   }
-  if (!who) return false;
+  if (!who && lend) {
+    // Nobody at the fire free: the one the rules sent comes out of their door, and goes in again after.
+    const from = { x: keyX(lend.from) + 0.5, z: keyZ(lend.from) + 0.5 };
+    const w = new Walker(st.stage, st.seed, 60 + st.settlers.length);
+    w.at({ ...from, y: groundY(st.shape, from.x, from.z) }, bearingOf(from, sp.at));
+    who = { w, plan: [], going: false, wait: 0, home: false, carried: true, lent: from };
+    st.settlers.push(who);
+  }
+  if (!who) {
+    if (lend && sp.key) e.unlend?.(sp.key);
+    return false;
+  }
   const s = who;
   sp.taken = true;
   s.busy = true;
-  // He hurries: the fire is burning down.
-  s.w.pace = PACE * 1.5;
   s.wait = 0;
   s.going = false;
   s.w.walk([]);
   const f = st.beach.fire;
+  // He hurries: the fire is burning down (fast enough that the spar is burning within SPAR_SECONDS).
+  const there = Math.hypot(sp.at.x - s.w.x, sp.at.z - s.w.z) + Math.hypot(f.x - sp.at.x, f.z - sp.at.z);
+  s.w.pace = Math.max(PACE * 1.5, Math.min(PACE * 3.5, (there * 1.35) / (SPAR_SECONDS - 1.5)));
   s.plan = [
     { go: sp.at, face: sp.at, pose: 'tend', wait: 0.45, act: () => {
       sp.h?.release();
       sp.h = null;
       s.w.load = 'plank';
     } },
-    { go: throwSpot(st, s), face: f, pose: 'tend', wait: 0.4, act: () => throwOn(st, s) },
+    { go: throwSpot(st, s), face: f, pose: 'tend', wait: 0.4, act: () => throwOn(st, s, sp.key) },
   ];
   return true;
 }
 
+/** One who came out of a door for a spar goes in there again (the rest stay by the fire). */
+function goBackIn(st: State, s: Settler): void {
+  if (s.lent) s.plan.push({ go: s.lent, hide: true, act: () => (s.home = true) });
+}
+
 /** The spar goes on the fire: it leaps up, and the next of the five things comes to the edge of the light. */
-function throwOn(st: State, s: Settler): void {
+function throwOn(st: State, s: Settler, key: string | null): void {
   s.w.load = null;
   s.w.pace = PACE;
   const f = st.beach!.fire;
   fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.6, (t, m) => place(f.x, f.y + 0.3 + t * 0.6, f.z, 0, 0.25 + t * 0.5, 0.25 + t * 0.5, 0.25 + t * 0.5, m), { smooth: true });
   st.fire = Math.max(st.fire, 1.2);
-  const grant = (st.empire as FireEmpire | null)?.feedSpar?.() ?? null;
+  const e = st.empire as SparEmpire | null;
+  let grant: SparGrant | null;
+  if (key && e?.lent) {
+    // What this one brings: the next of the five (the rules count the spars thrown on in order).
+    const next = SPAR_GRANTS[Math.max(0, Math.min(SPAR_GRANTS.length - 1, st.sparTotal - Math.floor(e.spars ?? 0)))]!;
+    grant = e.lent(key) ? next : null;
+  } else grant = e?.feedSpar?.() ?? null;
   if (grant === 'barrel' || grant === 'chest') wash(st, s, grant);
   else {
     s.busy = false;
+    goBackIn(st, s);
     if (grant === 'survivor') survivor(st);
     else if (grant === 'far-light') farLight(st);
     else if (grant === 'cat') shipsCat(st);
@@ -699,6 +743,7 @@ function wash(st: State, s: Settler, kind: 'barrel' | 'chest'): void {
   if (!tide) {
     // No shore in the light: what it brought rises at the fire.
     s.busy = false;
+    goBackIn(st, s);
     if (kind === 'barrel') riseTo(st.stage, f.x, f.y + 0.5, f.z, 3);
     else riseTo(st.stage, f.x, f.y + 0.5, f.z, 2, { card: 'blocks' });
     return;
@@ -726,6 +771,7 @@ function wash(st: State, s: Settler, kind: 'barrel' | 'chest'): void {
       const gy = groundY(st.shape, down.x, down.z);
       st.kept.push(st.stage.spawnMesh(w.kind === 'barrel' ? restingMesh('barrel') : chestMesh(), place(down.x, gy, down.z, Math.atan2(dx, dz), 1, 1, 1, M)));
       s.busy = false;
+      goBackIn(st, s);
     } },
   );
 }
@@ -758,7 +804,7 @@ function farLight(st: State): void {
   }
   st.far?.h?.release();
   st.far = { x: p.x, y, z: p.z, t: 0, h: null };
-  for (const s of st.settlers) if (!s.busy && !s.home && !s.aside) {
+  for (const s of st.settlers) if (!s.busy && !s.home) {
     // Off whatever they were standing about for: they turn to it (think's night branch).
     if (s.plan[0]?.idle !== undefined || s.plan.length === 0) {
       s.plan = [];
@@ -784,7 +830,18 @@ function drawNight(st: State, dt: number): void {
   const e = st.empire as FireEmpire | null;
   // (Laid as soon as the rules count them: a rules version that gives them at nightfall still has them drawn.)
   if (!st.sparsLaid) layOutSpars(st);
-  // As many spars on the sand as the rules count (a spar thrown on some other way is gone from the sand).
+  // As many spars on the sand as the rules count (a spar thrown on some other way is gone from the sand);
+  // by the rules' places, the ones they no longer lay.
+  const se = e as SparEmpire | null;
+  if (se?.sparsAt && st.spars.some((sp) => sp.key && sp.h && !sp.taken)) {
+    const lying = new Set(se.sparsAt().map((q) => q.key));
+    for (const sp of st.spars) {
+      if (!sp.key || !sp.h || sp.taken || lying.has(sp.key)) continue;
+      sp.h.release();
+      sp.h = null;
+      sp.taken = true;
+    }
+  }
   const count = Math.max(0, Math.floor(e?.spars ?? 0));
   let lying = st.spars.filter((sp) => sp.h && !sp.taken).length;
   for (let i = st.spars.length - 1; i >= 0 && lying > count; i--) {
@@ -892,7 +949,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, washed: [], kept: [], far: null, cat: null, offEmpire: () => {} };
+    const st: State = { stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {} };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
@@ -906,14 +963,9 @@ export default defineSystem<State>({
     });
     // Round A: the interface's hand over a spar (the first night: they are hard to find in the dark).
     setSparsSource(ctx.stage, {
-      list: () => (st.empire && firstNight(st.empire) ? st.spars.map((sp, i) => ({ i, ...sp.at, ok: !sp.taken && !!sp.h })).filter((q) => q.ok) : []),
+      list: () => (st.empire && firstNight(st.empire) ? st.spars.map((sp, i) => ({ i, key: sp.key, ...sp.at, ok: !sp.taken && !!sp.h })).filter((q) => q.ok) : []),
       tap: (i) => tapSpar(st, i),
       fire: () => st.beach?.fire ?? null,
-    });
-    // Mend 2: the hands find the settler fishing from the rocks (he is not one of the crowd's people).
-    setRockFisher(ctx.stage, () => {
-      const s = st.settlers.find((q) => q.fisher && !q.aside);
-      return s && fishing(st, s) ? { x: s.w.x, y: s.w.y, z: s.w.z, fishing: true } : null;
     });
     states.set(ctx.stage, st);
     return st;
@@ -947,7 +999,6 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.off();
-    setRockFisher(st.stage, null);
     setFirePoint(st.stage, null);
     setSparsSource(st.stage, null);
     st.untap();

@@ -1,25 +1,19 @@
-// The trees of the world as the felling job sees them, and the felled ones drawn in the town (design 9:
-// "the tree regrows"). Owner: Jobs.
+// The trees of the town as the people who fell them see them (moved here from the retired first-person
+// felling's woods, Home 02b). Owner: Work.
 //
 //   treesOf(shape)       every tree block: its cell, its structure, the foot of its trunk and its size
-//   createWoods(host)    draws each felled tree (./felled.ts) without touching the world: its structure
-//                        is lifted out of its chunk (stage.liftStructure) and hidden, a stump stands at its
-//                        foot; after a minute the same tree shows again scaled small about its foot (the
-//                        sapling) and grows back, and when it is grown the lift is let go: the tree as it was.
-//
-// The tree block is never erased (nothing in Empire deletes a placed block). Lifts are let go and taken
-// again whenever the town's plans change (a rebuild bakes structures afresh).
+//   treeAt(shape, cell)  the tree standing in one cell, or null
+//   tipToward / stumpAt  the matrices that tip a lifted tree over and stand a stump at its foot
 
+import { PALETTE } from '@/style/palette';
+import { mixColor, rngOf } from '@/parts/ground/kit';
+import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
-import { compose, scaling, translation, type Mat4 } from '@/core/mat4';
+import { compose, translation, type Mat4 } from '@/core/mat4';
 import { speciesOf, standing, type TreeRole } from '@/gen/tree/tree.gen';
-import type { InstanceHandle, LifeStage } from '@/life/api';
 import { place } from '@/life/motion/pose';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
-import { rngOf } from '@/parts/ground/kit';
 import { TREE } from '@/style/ground';
-import { jobMeshes } from './art';
-import { treeState, type Felled } from './felled';
 
 export interface TreeAt {
   cell: CellKey;
@@ -107,106 +101,18 @@ export function stumpAt(t: TreeAt, out?: Mat4): Mat4 {
   return place(t.x, t.y, t.z, t.cell * 0.37, k, (NOTCH_Y + 0.012) / 0.95, k, out);
 }
 
-export interface WoodsHost {
-  stage: LifeStage;
-  shape(): ShapePlan | null;
-  felled(): Felled | null;
-  /** Clock ms (the regrowth runs on the clock, also while the game is closed). */
-  now(): number;
-  /** The tree the felling job holds now (drawn by the job, not here). */
-  busy(): CellKey | null;
-}
-
-export interface Woods {
-  /** Once a frame. */
-  frame(): void;
-  /** Look again now (a tree was just felled). */
-  refresh(): void;
-  dispose(): void;
-}
-
-interface Drawn {
-  tree: TreeAt;
-  lift: InstanceHandle | null;
-  stump: InstanceHandle;
-  size: number;
-}
-
-/** Frames between looks at the felled trees (the sapling's growth is too slow to see between them). */
-const EVERY = 20;
-
-export function createWoods(host: WoodsHost): Woods {
-  const drawn = new Map<CellKey, Drawn>();
-  let shapeSeen: ShapePlan | null = null;
-  let version = -1;
-  let tick = 0;
-  const m: Mat4 = new Array<number>(16).fill(0);
-
-  const drop = (cell: CellKey): void => {
-    const d = drawn.get(cell);
-    if (!d) return;
-    d.lift?.release();
-    d.stump.release();
-    drawn.delete(cell);
-  };
-
-  const look = (): void => {
-    const shape = host.shape();
-    const felled = host.felled();
-    if (!shape || !felled) {
-      for (const cell of [...drawn.keys()]) drop(cell);
-      return;
-    }
-    const now = host.now();
-    for (const cell of felled.sweep(now)) drop(cell);
-    // A rebuilt town: every lift is taken again.
-    const rebuilt = shape !== shapeSeen;
-    shapeSeen = shape;
-    version = felled.version;
-    const busy = host.busy();
-    const want = new Set<CellKey>();
-    for (const cell of felled.cells()) {
-      if (cell === busy) continue;
-      const tree = treeAt(shape, cell);
-      // Erased by the player meanwhile: nothing to grow back.
-      if (!tree) {
-        felled.drop(cell);
-        continue;
-      }
-      want.add(cell);
-      let d = drawn.get(cell);
-      if (d && (rebuilt || d.tree.id !== tree.id)) {
-        d.lift?.release();
-        d.lift = null;
-        d.tree = tree;
-        d.stump.setMatrix(stumpAt(tree, m));
-      }
-      if (!d) {
-        d = { tree, lift: null, stump: host.stage.spawnMesh(jobMeshes().stump, stumpAt(tree)), size: -1 };
-        drawn.set(cell, d);
-      }
-      d.lift ??= host.stage.liftStructure(tree.id);
-      const st = treeState(felled.at(cell)!, now);
-      if (st.phase === 'stump') {
-        d.lift?.setVisible(false);
-        d.size = 0;
-      } else if (st.phase === 'sapling') {
-        d.lift?.setVisible(true);
-        d.lift?.setMatrix(compose(translation(tree.x, tree.y, tree.z), scaling(st.size), translation(-tree.x, -tree.y, -tree.z)));
-        d.size = st.size;
-      }
-    }
-    for (const cell of [...drawn.keys()]) if (!want.has(cell)) drop(cell);
-  };
-
-  return {
-    frame() {
-      const felled = host.felled();
-      if (host.shape() !== shapeSeen || (felled && felled.version !== version) || tick++ % EVERY === 0) look();
-    },
-    refresh: look,
-    dispose() {
-      for (const cell of [...drawn.keys()]) drop(cell);
-    },
-  };
+/** A felled tree's stump: a short bark lathe, its pale sawn top with a ring and a splinter. Made once. */
+let stump: MeshData | null = null;
+export function stumpMesh(): MeshData {
+  if (stump) return stump;
+  const b = new MeshBuilder({ ink: 'job-stump' });
+  b.setInk('bark').setColor(PALETTE.trunk).setPattern(PATTERN.bark);
+  b.lathe([[0.62, 0], [0.55, 0.3], [0.5, 0.9], [0, 0.9]], { segments: 10 });
+  b.setInk('top').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.35)).setPattern(PATTERN.none);
+  b.lathe([[0.5, 0.9], [0.3, 0.93], [0, 0.94]], { segments: 10 });
+  b.setInk('ring').setColor(mixColor(PALETTE.wood, PALETTE.trunk, 0.5));
+  b.lathe([[0.27, 0.935], [0.2, 0.945], [0, 0.95]], { segments: 10 });
+  b.setInk('splinter').setColor(mixColor(PALETTE.wood, PALETTE.white, 0.2));
+  b.boxAt([0.08, 0.9, -0.12], [0.22, 0.18, 0.08]);
+  return (stump = b.build());
 }

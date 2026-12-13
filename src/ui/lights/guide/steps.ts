@@ -11,10 +11,11 @@
 // (`firstThing`), taught or not, so that card always answers "what now?".
 
 import { t } from '@/i18n';
+import hands from '../hands.lines';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'fished' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt';
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -45,7 +46,7 @@ export interface Facts {
   /** A spar's hand is offered on the sand (the first night). */
   sparHand: boolean;
   /** The jobs' hands on screen now. */
-  hands: { tree: boolean; fisher: boolean };
+  hands: { tree: boolean };
   boat: { repaired: boolean; cost: number };
   beaconPrice: number;
   atHelm: boolean;
@@ -208,32 +209,14 @@ export const STEPS: readonly Step[] = [
     point: () => [{ world: 'skiff' }],
   },
   {
-    id: 'fish',
-    chapter: 2,
-    kind: 'do',
-    when: (f) => morning(f) && f.hands.fisher,
-    done: (f) => f.seen.has('fished'),
-    text: () => t('Gold by hand: tap the hand over the fisher.'),
-    point: () => [{ over: '.lc-job-hand[data-job="fishing"]' }],
-  },
-  {
-    id: 'fell',
-    chapter: 2,
-    kind: 'do',
-    when: (f) => morning(f) && f.hands.tree,
-    done: (f) => f.seen.has('felled'),
-    text: () => t('Blocks by hand: tap the hand over a tree.'),
-    point: () => [{ over: '.lc-job-hand[data-job="felling"]' }],
-  },
-  {
-    id: 'no-blocks',
+    // Out of Blocks: a person of the town fells a tree when its hand is tapped (Home 02).
+    id: 'tree',
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => morning(f) && f.blocks <= 0,
-    text: () => t('Out of Blocks. Fell a tree by hand, or tap Blocks to buy some.'),
+    when: (f) => morning(f) && f.blocks <= 0 && f.hands.tree,
+    text: () => hands.line('hands.tree'),
     point: () => [{ over: '.lc-job-hand[data-job="felling"]' }],
-    look: BLOCKS,
   },
   {
     id: 'homes',
@@ -315,17 +298,10 @@ export const STEPS: readonly Step[] = [
     kind: 'standing',
     goal: true,
     when: (f) => f.chapter === 2 && !!f.stall && f.stall.built === 0 && f.stall.held === 0 && f.gold < f.stall.price,
-    text: (f) =>
-      f.hands.fisher
-        ? t('A Stall costs {gold} gold. Fish by hand to earn it.', { gold: goldText(f.stall?.price ?? 0) })
-        : t('A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.', { gold: goldText(f.stall?.price ?? 0) }),
-    card: (f) =>
-      f.hands.fisher
-        ? t('A Stall costs {gold} gold. Fish by hand to earn it.', { gold: goldText(f.stall?.price ?? 0) })
-        : t('A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.', { gold: goldText(f.stall?.price ?? 0) }),
-    point: (f) => (f.hands.fisher ? [{ over: '.lc-job-hand[data-job="fishing"]' }] : []),
+    text: (f) => t('A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.', { gold: goldText(f.stall?.price ?? 0) }),
+    card: (f) => t('A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.', { gold: goldText(f.stall?.price ?? 0) }),
     // (Ringed, not pointed at: the goal's card holds the ideas, and the note stays while the gold is saved.)
-    look: (f) => (f.hands.fisher ? null : GOAL),
+    look: GOAL,
   },
   {
     id: 'people-wait',
@@ -582,7 +558,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     ripe: false,
     pencil: false,
     sparHand: true,
-    hands: { tree: false, fisher: false },
+    hands: { tree: false },
     boat: { repaired: false, cost: 20 },
     beaconPrice: 900,
     atHelm: false,

@@ -93,29 +93,35 @@ describe('one thing at a time', () => {
     expect(p.taught.has('chapter-2')).toBe(true);
     // The town asks opened: the almanac's button, once; then what the morning offers.
     expect(show(p, { ...morning, seen: seen('asks') })).toBe('almanac');
-    expect(show(p, { ...morning, seen: seen('asks', 'almanac'), hands: { tree: true, fisher: true } })).toBe('fish');
-    expect(show(p, { ...morning, seen: seen('asks', 'almanac', 'fished'), hands: { tree: true, fisher: true } })).toBe('fell');
-    // Nothing left to learn by hand, and no gold for the stall: the first step toward it, which stays.
-    const idle = { ...morning, seen: seen('asks', 'almanac', 'fished', 'felled') };
+    // A tree's hand with Blocks to spare is not a step: it is offered, never taught.
+    expect(show(p, { ...morning, seen: seen('asks', 'almanac'), hands: { tree: true } })).toBe('stall-save');
+    // No gold for the stall: the first step toward it, which stays.
+    const idle = { ...morning, seen: seen('asks', 'almanac') };
     expect(show(p, idle)).toBe('stall-save');
     expect(show(p, idle, READ * 4)).toBe('stall-save');
-    // No fisher to take over from: the town's ideas, at the goal; with one, his hand.
+    // The town's ideas, at the goal.
     const save = STEPS.find((s) => s.id === 'stall-save')!;
     expect(save.text(factsAt(idle))).toContain('tap the goal for ideas');
-    expect(typeof save.look === 'function' && save.look(factsAt(idle))).toEqual({ ui: '[data-ui="goal-line"]' });
+    expect(save.look).toEqual({ ui: '[data-ui="goal-line"]' });
     expect(save.card?.(factsAt(idle))).toContain('build one of the ideas below');
-    expect(save.point?.(factsAt({ ...idle, hands: { tree: false, fisher: true } }))).toEqual([{ over: '.lc-job-hand[data-job="fishing"]' }]);
     expect(STEPS.find((s) => s.id === 'stall-save')!.kind).toBe('standing');
+  });
+
+  test('out of Blocks with a tree offered: one step, at the tree\'s hand (the three hand jobs are gone)', () => {
+    const p = fresh();
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac']));
+    expect(show(p, { ...morning, blocks: 0, seen: seen('asks', 'almanac'), hands: { tree: true } })).toBe('tree');
+    expect(STEPS.find((s) => s.id === 'tree')!.point?.(factsAt({}))).toEqual([{ over: '.lc-job-hand[data-job="felling"]' }]);
+    expect(STEPS.some((s) => s.id === 'fish' || s.id === 'fell' || s.id === 'no-blocks')).toBe(false);
   });
 
   test('put away with the interface, nothing is read: the note keeps its time, and what was done is still marked', () => {
     const p = fresh();
     p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac']));
     const broke = { ...morning, blocks: 0 };
-    expect(advance(STEPS, factsAt({ taught: p.taught, ...broke }), p, 30, { paused: true }).step).toBeNull();
+    expect(advance(STEPS, factsAt({ taught: p.taught, ...broke, hands: { tree: true } }), p, 30, { paused: true }).step).toBeNull();
     expect(advance(STEPS, factsAt({ taught: p.taught, ...broke, blocks: 2, seen: seen('felled') }), p, 30, { paused: true }).step).toBeNull();
-    expect(p.taught.has('no-blocks')).toBe(false);
-    expect(p.taught.has('fell')).toBe(true);
+    expect(p.taught.has('tree')).toBe(false);
     // At the helm only the helm's own steps are said.
     const helm = { chapter: 3, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') };
     p.taught = new Set(taughtBefore(STEPS, 3));
@@ -143,7 +149,7 @@ describe('one thing at a time', () => {
 
   test('the stall: bought when it can be afforded, set down, opened by a home, then its rate pointed at', () => {
     const p = fresh();
-    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac', 'fish', 'fell']));
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac']));
     const at = { ...morning, gold: 200 };
     expect(show(p, at)).toBe('stall-buy');
     expect(STEPS.find((s) => s.id === 'stall-buy')!.text(factsAt(at))).toContain('170');
