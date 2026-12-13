@@ -12,10 +12,12 @@ finished phases move to `LOG.md`.
     browser, port 5312). Written: 03b a second pass by eye (after 04), 06b berths used, 06c the ship's
     card. Queue: 04 → 03b → 06b → 05 → 07 ∥ 08, 06c, then 09 settlers aboard and ashore (Home's ask).
   - **Home.** Core decided (`areas/home.md`). 02 the rules merged (`4b889e26`). **02b hands seen running**
-    (`studio/home/02b-hands-seen`, `wt-studio-home2b`, Opus, browser, port 5309). **03 what goods are
-    for running** (`studio/home/03-what-goods-are-for`, `wt-studio-home3`, Opus, no browser: I take its
-    pictures after the merge). Queue: (02b ∥ 03) → 04 → 05 → 06 → (07 ∥ 08). Until 02b merges a fresh
-    start is half changed (first-person jobs still there). Keep `wt-studio-home/.context/survey/`.
+    (`studio/home/02b-hands-seen`, `wt-studio-home2b`, Opus, browser, port 5309). 03 what goods are for
+    merged (`ad728ef0`): eaten, wishes, tills, gold at 1 a second at the Flag; seen in `ready=goods`,
+    `away`. Written: 03b people from the first town (the part 03 left; Opus, no browser, after the
+    prices). Queue: 02b → 04 → 05 → 06 → (07 ∥ 08). Until 02b merges a fresh start is half changed.
+  - **Platform.** **05 every price re-set against the new gold running** (`wt-studio-prices`, Opus, no
+    browser). Until it merges seven pacing and trader tests fail on the trunk, and prices are dear.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain (`9dcb5dc4`) and 03 the price and the
     slot (`2b22dc6d`) merged: claims, oil and blocks carried out, the gift once. **06a the first three's
     rules running** (`wt-studio-lh6a`, Opus, no browser). Queue: 04 (after Sea 04) → 05 → 06 (drawing).
@@ -28,8 +30,8 @@ finished phases move to `LOG.md`.
 ## Next (in order)
 
 1. Home 02b returns: look at its pictures, merge, checks, publish, start Home 04 (Fable, browser).
-2. Home 03 returns: merge, take its pictures, re-read every price against its gold table; then
-   Neighbours' survey (written, Fable) when a browser is free.
+2. Platform 05 returns: read its table, merge, run the simulator; set lighthouses 2 to 10 and the
+   orders' printed prices to match; start Home 03b. Neighbours' survey (Fable) when a browser is free.
 3. Lighthouses 06a returns: merge, open its three scenes myself. 04 the chain seen waits for Sea 04.
 4. Sea 04 returns: look, merge, publish, send links; start Lighthouses 04, then Sea 03b and Fighting's
    survey (written, Fable, browser) as browsers free. Fighting's order 02 will be the ship's gun.
@@ -50,8 +52,7 @@ that is the cost he meant.
 
 ## Parked (do not start without a reason)
 
-- Mine, when Home 03 lands: re-read every price set against the old gold rate (ships, kit, the 900
-  beacon) against 03's table; one thing per new lit ground that home cannot make (a reason to settle).
+- Mine: one thing per new lit ground that home cannot make (a reason to settle).
 - A ship setting out stalls one frame 60–100 ms: `planDeparture` in `src/rules/life/ship-routes.ts` builds
   the sea graph in one frame. Build it once per world or spread it. A Platform fix order. Also not looked
   into: 180–230 ms frames while a scene opens.
@@ -67,7 +68,7 @@ that is the cost he meant.
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 3 | 10 | 0 | 0 | Surveys: Sea, Home, Lighthouses (Fable). Sea 02, 06, Home 02, 02b, 03, Lighthouses 02, 03, 06a (Opus), Sea 03, 04 (Fable) |
+| 1 Cores | 3 | 11 | 0 | 0 | Surveys: Sea, Home, Lighthouses (Fable). Sea 02, 06, Home 02, 02b, 03, Lighthouses 02, 03, 06a, Platform 05 (Opus), Sea 03, 04 (Fable) |
 
 ## Decisions (newest first)
 
