@@ -4,12 +4,16 @@ import { describe, expect, test } from 'vitest';
 import { addLines } from '@/i18n';
 import kitLines from '@/life/lights/sea/kit.lines';
 import firstRoof from './first-roof.lines';
+import firstSteps from './first-steps.lines';
+import promised from '@/life/lights/shore/promised.lines';
 import { roofSpot } from './spot';
 import { ACTED, advance, factsAt, firstThing, HOLD, keptOf, outOfSight, progressFrom, READ, STEPS, taughtBefore, type Facts, type Progress, type Seen } from './steps';
 
 // (The mend's and the oil's lines are the sea's own file: added at the Empire's boot, and here.)
 addLines(kitLines.byLang);
 addLines(firstRoof.byLang);
+addLines(firstSteps.byLang);
+addLines(promised.byLang);
 
 const fresh = (): Progress => ({ taught: new Set(), showing: null, shownFor: 0 });
 const seen = (...s: Seen[]): ReadonlySet<Seen> => new Set(s);
@@ -208,7 +212,7 @@ describe('The town asks always answers "what now?"', () => {
 
   test('chapter 1: the roof, then the fire', () => {
     expect(first({})).toContain('roof');
-    expect(first({ goalDone: 1, night: 0.3 })).toContain('night');
+    expect(first({ goalDone: 1, night: 0.3 })).toMatch(/night/i);
   });
 
   test('chapter 2: whatever is first of homes, the stall, its worker, the flag', () => {
@@ -393,5 +397,129 @@ describe("nothing over the sea but the sea (Platform 07): the chapter's card wai
     expect(progressFrom('x', false, 3).progress.taught.has('roof')).toBe(true);
     expect(progressFrom({ taught: [1, 'roof'], off: true }, false, 3)).toMatchObject({ had: true, off: true });
     expect([...progressFrom({ taught: [1, 'roof'] }, false, 3).progress.taught]).toEqual(['roof']);
+  });
+});
+
+describe('the first morning told (Home 05d)', () => {
+  const NO_BOAT = 'No empty homes, so no boat comes. Add House blocks.';
+  // The morning after the first night: one roof, its one person, Blocks in the count, the first shape found.
+  const morning = { chapter: 2, goalDone: 0, night: 1, placed: 1, people: 1, homes: 1, blocks: 7, shapes: 1, found: 1, almanac: true, inHand: null };
+  const said = (p: Progress, over: Partial<Facts>, dt = 0.2): string | null => {
+    const f = factsAt({ taught: p.taught, ...over });
+    return advance(STEPS, f, p, dt).step?.text(f) ?? null;
+  };
+  const past = (): Progress => {
+    const p = fresh();
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2']));
+    return p;
+  };
+
+  test('while the promised boat lies at anchor the guide says she is here and waits for a roof, and the goal says so too', () => {
+    const p = past();
+    expect(show(p, { ...morning, promised: 'waits' })).toBe('promised');
+    expect(said(p, { ...morning, promised: 'waits' })).toBe('The boat is here. They will come ashore when there is a roof for them.');
+    // It stays, however long she looks at her.
+    expect(show(p, { ...morning, promised: 'waits' }, READ * 6)).toBe('promised');
+    // The House's button, and in hand a marked square beside the houses.
+    const step = STEPS.find((s) => s.id === 'promised')!;
+    expect(step.point?.(factsAt({ ...morning, promised: 'waits' }))).toEqual([{ ui: '.lc-item[data-item="house"]' }]);
+    expect(step.point?.(factsAt({ ...morning, promised: 'waits', inHand: 'house' }))).toEqual([{ world: 'beside' }]);
+    expect(firstThing(STEPS, factsAt({ ...morning, promised: 'waits' }))).toBe('The boat is here. They will come ashore when there is a roof for them.');
+    // Before the second Block's note too: a House set down is both.
+    expect(show(past(), { ...morning, shapes: 0, found: 0, almanac: false, promised: 'waits' })).toBe('promised');
+  });
+
+  test('"no boat comes" is never said on a morning a boat was promised: coming in at dawn, at anchor, landing, or her people ashore', () => {
+    for (const phase of ['coming', 'waits', 'landing', 'kept'] as const)
+      for (const homes of [1, 2])
+        for (const inHand of [null, 'house'])
+          for (const sail of [false, true]) {
+            const p = past();
+            const f = { ...morning, homes, inHand, promised: phase, seen: seen(...(sail ? (['sail'] as const) : [])) };
+            for (let i = 0; i < 40; i++) expect(said(p, f, 1), `${phase} ${homes} ${inHand} ${sail}`).not.toBe(NO_BOAT);
+          }
+  });
+
+  test('while she comes in to land nothing is said of boats', () => {
+    for (const phase of ['coming', 'landing'] as const) {
+      const p = past();
+      // (The roof is up, a home stands empty, her sail is the rules' "boat".)
+      const f = { ...morning, homes: 2, promised: phase, seen: seen('sail') };
+      for (let i = 0; i < 30; i++) expect(said(p, f, 1) ?? '', phase).not.toMatch(/boat/i);
+    }
+  });
+
+  test('her people ashore: what another roof brings, for the rest of that morning; then the guide is as it was', () => {
+    const p = past();
+    expect(show(p, { ...morning, promised: 'landing', homes: 2 })).toBeNull();
+    expect(p.taught.has('promised')).toBe(true);
+    expect(show(p, { ...morning, promised: 'kept', people: 2, homes: 2 })).toBe('homes');
+    expect(said(p, { ...morning, promised: 'kept', people: 2, homes: 2 })).toBe('They have a roof now. More House blocks bring more boats.');
+    expect(said(p, { ...morning, promised: null, people: 2, homes: 2 })).toBe(NO_BOAT);
+  });
+
+  test('with no promise the guide is as it was', () => {
+    const p = past();
+    expect(show(p, morning)).toBe('homes');
+    expect(said(p, morning)).toBe(NO_BOAT);
+    const q = past();
+    expect(show(q, { ...morning, homes: 2, seen: seen('sail') })).toBe('sail');
+    expect(show(past(), { ...morning, homes: 2 })).toBe('people-wait');
+    // A promise in the first night changes nothing of the night's notes.
+    const n = fresh();
+    n.taught.add('roof');
+    expect(show(n, { goalDone: 1, night: 0.3, spars: 2, promised: 'coming', inHand: null, seen: seen('spar') })).toBe('lantern');
+  });
+});
+
+describe('the first evening (Home 05d)', () => {
+  const PICK = 'Pick up the House again.';
+  // One roof up, five Blocks, no shape yet, the House not in hand: `ready=dusk`.
+  const evening = { goalDone: 1, blocks: 5, placed: 1, homes: 1, inHand: null, shapes: 0, found: 0, night: 0 };
+  const roofed = (): Progress => {
+    const p = fresh();
+    p.taught.add('roof');
+    return p;
+  };
+  const text = (p: Progress, over: Partial<Facts>, dt = 1): string | null => {
+    const f = factsAt({ taught: p.taught, ...over });
+    return advance(STEPS, f, p, dt).step?.text(f) ?? null;
+  };
+
+  test('at dusk with one roof up and the House not in hand: what the evening wants of her', () => {
+    const p = roofed();
+    expect(show(p, { ...evening, dusk: true })).toBe('dusk');
+    expect(text(p, { ...evening, dusk: true })).toBe('Dusk. Once it is dark, the fire will want feeding.');
+    // All evening: nothing else waits, so it stays.
+    expect(show(p, { ...evening, dusk: true }, 55)).toBe('dusk');
+  });
+
+  test('"Pick up the House again." is never said from the first dusk to the dawn', () => {
+    const p = roofed();
+    for (let i = 0; i < 60; i++) expect(text(p, { ...evening, dusk: true })).not.toBe(PICK);
+    // Night falls: the spar; then, a spar tapped, the night's own notes and nothing after them.
+    expect(show(p, { ...evening, night: 0.05, sparHand: true })).toBe('night');
+    for (let i = 0; i < 105; i++) {
+      const spars = i < 20 ? 4 : i < 40 ? 3 : 2;
+      expect(text(p, { ...evening, night: 0.06 + i / 120, spars, sparHand: i % 9 < 5, seen: seen('spar') })).not.toBe(PICK);
+    }
+    // (The night's read notes stay until something else waits; nothing does.)
+    expect(['lantern', 'night-low', null]).toContain(show(p, { ...evening, night: 0.99, spars: 2, sparHand: false, seen: seen('spar') }, READ));
+  });
+
+  test('with the House in hand its squares are marked at any hour; by day, not in hand, picking it up is the next thing', () => {
+    expect(show(roofed(), { ...evening, dusk: true, inHand: 'house' })).toBe('second');
+    expect(text(roofed(), { ...evening, dusk: true, inHand: 'house' })).toBe('Try a Block beside the house, or on top.');
+    expect(text(roofed(), evening)).toBe(PICK);
+    // The morning after, no boat promised: the second Block is still the next thing.
+    const p = roofed();
+    p.taught = new Set([...p.taught, 'chapter-2', 'night', 'dusk']);
+    expect(text(p, { ...evening, chapter: 2, night: 1, people: 2, homes: 2 })).toBe(PICK);
+  });
+
+  test('a later dusk says nothing of the first', () => {
+    const p = fresh();
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2']));
+    expect(show(p, { chapter: 2, night: 1, goalDone: 0, dusk: true, people: 2, homes: 3, blocks: 0, shapes: 1, found: 1, almanac: true })).not.toBe('dusk');
   });
 });

@@ -15,6 +15,8 @@ import hands from '../hands.lines';
 import kitLines from '@/life/lights/sea/kit.lines';
 import firstRoof from './first-roof.lines';
 import firstSteps from './first-steps.lines';
+import promised from '@/life/lights/shore/promised.lines';
+import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
@@ -51,6 +53,14 @@ export interface Facts {
   ripe: boolean;
   /** The town's pencilled suggestion is on the screen. */
   pencil: boolean;
+  /**
+   * Home 05d: the boat promised on the first night (src/life/lights/shore/promised.rules.ts): `coming` by night
+   * and until she is at anchor, `waits` at anchor for a roof, `landing` as she comes in, `kept` for the rest
+   * of that morning. Null: no boat was promised, or the morning is over.
+   */
+  promised: PromisedPhase | null;
+  /** The sky's dusk is on (the first evening, before the first night falls). */
+  dusk: boolean;
   /** A spar's hand is offered on the sand (the first night). */
   sparHand: boolean;
   /** The jobs' hands on screen now. */
@@ -111,6 +121,8 @@ const ALMANAC: Target = { ui: '[data-ui="almanac-open"]' };
 const GOAL: Target = { ui: '[data-ui="goal-line"]' };
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
 const morning = (f: Facts): boolean => f.chapter >= 2;
+/** The first evening and night, from the dusk on (Home 05d): the hours that are the fire's. */
+const firstEvening = (f: Facts): boolean => f.chapter <= 1 && (firstNight(f) || (f.dusk && f.night <= 0));
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
 const needPeople = (f: Facts, n: number): boolean => f.people < n;
 
@@ -166,14 +178,37 @@ export const STEPS: readonly Step[] = [
     text: () => t('Each spar brings something out of the dark. Nothing is lost if it burns low.'),
   },
   {
+    // Home 05d: the morning after, the promised boat lies at anchor off the wreck (lantern.system.ts) and the
+    // note says what she is looking at. Before the second Block's note: a House set down is both.
+    id: 'promised',
+    chapter: 2,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.chapter === 2 && f.promised === 'waits' && f.homes <= f.people,
+    done: (f) => f.promised === 'landing' || f.promised === 'kept',
+    text: () => promised.line('promised.waits'),
+    point: setDown('house'),
+  },
+  {
     // Home 05: the second Block, either way it is set, is the first Discovery. Both squares are marked.
+    // (Home 05d: from the first dusk to the dawn the hours are the fire's: "Pick up the House again." is said
+    // only by day. With the House already in hand its squares are marked at any hour.)
     id: 'second',
     chapter: 1,
     kind: 'do',
-    when: (f) => f.chapter <= 2 && f.goalDone >= 1 && f.shapes < 1 && f.blocks > 0,
+    when: (f) => f.chapter <= 2 && f.goalDone >= 1 && f.shapes < 1 && f.blocks > 0 && (f.inHand === 'house' || !firstEvening(f)),
     done: (f) => f.shapes >= 1,
     text: (f) => firstSteps.line(f.inHand === 'house' ? 'first-steps.second' : 'first-steps.pick'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'second' }] : [item('house')]),
+  },
+  {
+    // Home 05d: the first evening, a roof up: what the dusk wants of her is the fire, once it is dark.
+    id: 'dusk',
+    chapter: 1,
+    kind: 'read',
+    when: (f) => f.chapter <= 1 && f.goalDone >= 1 && f.dusk && f.night <= 0,
+    done: (f) => f.night > 0 || f.chapter > 1,
+    text: () => firstSteps.line('first-steps.dusk'),
   },
   {
     // The almanac's button comes with the first Discovery; the note points at it once. Never in the first
@@ -193,7 +228,8 @@ export const STEPS: readonly Step[] = [
     id: 'sail',
     chapter: 2,
     kind: 'read',
-    when: (f) => f.seen.has('sail'),
+    // (Home 05d: the promised boat coming in to land is not news; nothing is said of boats while she does.)
+    when: (f) => f.seen.has('sail') && (f.promised === null || f.promised === 'kept'),
     text: () => t('A boat! People come to settle when there are empty homes.'),
     point: () => [{ world: 'skiff' }],
   },
@@ -212,8 +248,10 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes <= f.people && f.blocks > 0,
-    text: () => t('No empty homes, so no boat comes. Add House blocks.'),
+    // (Home 05d: never "no boat comes" on a morning a boat was promised: nothing while she lies out there or
+    // comes in, and once her people are ashore, what another roof brings.)
+    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes <= f.people && f.blocks > 0 && (f.promised === null || f.promised === 'kept'),
+    text: (f) => (f.promised === 'kept' ? promised.line('promised.more') : t('No empty homes, so no boat comes. Add House blocks.')),
     point: setDown('house'),
   },
   {
@@ -297,7 +335,7 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'read',
     goal: true,
-    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes > f.people,
+    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes > f.people && (f.promised === null || f.promised === 'kept'),
     text: () => t('Boats bring people while homes stand empty. More are on the way.'),
   },
 
@@ -585,6 +623,8 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     flag: null,
     ripe: false,
     pencil: false,
+    promised: null,
+    dusk: false,
     sparHand: true,
     hands: { tree: false },
     boat: { repaired: false, cost: 20 },

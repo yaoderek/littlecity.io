@@ -1,4 +1,4 @@
-// The guide's notes for the second Block, the almanac and the first night (Home 05), in all nine languages.
+// The guide's notes for the second Block, the almanac, the first dusk (Home 05d) and the first night (Home 05), in all nine languages.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('first-steps', {
@@ -8,6 +8,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': 'Your first Discovery. It is kept here.',
     'first-steps.night': 'Night falls. Tap a spar to feed the fire.',
     'first-steps.lantern': 'A lantern on the water. A boat is coming.',
+    'first-steps.dusk': 'Dusk. Once it is dark, the fire will want feeding.',
   },
   zh: {
     'first-steps.second': '在屋旁或屋顶上再放一块试试。',
@@ -15,6 +16,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': '你的第一个发现，记在这里。',
     'first-steps.night': '天黑了。点一根桅木，给篝火添柴。',
     'first-steps.lantern': '海上亮起一盏灯。有船要来了。',
+    'first-steps.dusk': '黄昏了。天一黑，篝火就要添柴。',
   },
   es: {
     'first-steps.second': 'Prueba un Bloque junto a la casa, o encima.',
@@ -22,6 +24,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': 'Tu primer Descubrimiento. Se guarda aquí.',
     'first-steps.night': 'Cae la noche. Toca un madero para avivar el fuego.',
     'first-steps.lantern': 'Un farol en el agua. Viene un barco.',
+    'first-steps.dusk': 'Atardece. Cuando oscurezca, habrá que avivar el fuego.',
   },
   fr: {
     'first-steps.second': 'Essaie un Bloc à côté de la maison, ou dessus.',
@@ -29,6 +32,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': 'Ta première Découverte. Elle est gardée ici.',
     'first-steps.night': 'La nuit tombe. Touche un espar pour nourrir le feu.',
     'first-steps.lantern': 'Une lanterne sur l’eau. Un bateau arrive.',
+    'first-steps.dusk': 'Le soir tombe. Dès qu’il fera noir, il faudra nourrir le feu.',
   },
   pt: {
     'first-steps.second': 'Experimenta um Bloco ao lado da casa, ou em cima.',
@@ -36,6 +40,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': 'A tua primeira Descoberta. Fica guardada aqui.',
     'first-steps.night': 'Cai a noite. Toca num mastro para alimentar o fogo.',
     'first-steps.lantern': 'Uma lanterna na água. Vem aí um barco.',
+    'first-steps.dusk': 'Entardece. Quando escurecer, será preciso alimentar o fogo.',
   },
   ja: {
     'first-steps.second': '家のとなりか上に、ブロックを置いてみよう。',
@@ -43,6 +48,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': 'はじめての発見。ここに残ります。',
     'first-steps.night': '夜になった。流木をタップして火にくべよう。',
     'first-steps.lantern': '海にランタンの灯り。船が来る。',
+    'first-steps.dusk': '日が暮れる。暗くなったら、火の番をしよう。',
   },
   ko: {
     'first-steps.second': '집 옆이나 위에 블록을 놓아 보세요.',
@@ -50,6 +56,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': '첫 발견이에요. 여기에 남아요.',
     'first-steps.night': '밤이 와요. 돛대를 눌러 불을 지피세요.',
     'first-steps.lantern': '바다에 등불이 보여요. 배가 오고 있어요.',
+    'first-steps.dusk': '해가 져요. 어두워지면 불을 지펴야 해요.',
   },
   de: {
     'first-steps.second': 'Setz einen Block neben das Haus oder obendrauf.',
@@ -57,6 +64,7 @@ export default defineLines('first-steps', {
     'first-steps.almanac': 'Deine erste Entdeckung. Sie steht hier.',
     'first-steps.night': 'Die Nacht kommt. Tipp auf eine Spiere fürs Feuer.',
     'first-steps.lantern': 'Eine Laterne auf dem Wasser. Ein Boot kommt.',
+    'first-steps.dusk': 'Es dämmert. Wenn es dunkel ist, braucht das Feuer Holz.',
   },
   tr: {
     'first-steps.second': 'Evin yanına ya da üstüne bir Blok koy.',
@@ -64,5 +72,6 @@ export default defineLines('first-steps', {
     'first-steps.almanac': 'İlk Keşfin. Burada saklanır.',
     'first-steps.night': 'Gece iniyor. Ateşi beslemek için bir direğe dokun.',
     'first-steps.lantern': 'Suda bir fener. Bir tekne geliyor.',
+    'first-steps.dusk': 'Akşam oluyor. Hava kararınca ateşi beslemek gerekecek.',
   },
 });

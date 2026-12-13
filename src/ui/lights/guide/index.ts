@@ -21,6 +21,9 @@ import { contentOf } from '@/empire/lights/shared/content';
 import firstShape from '@/life/lights/home/first-shape/first-shape.rules';
 import { settlersOn } from '@/life/lights/settlers.system';
 import { firePoint } from '@/life/lights/shore/fire';
+import { duskOn } from '@/life/lights/shore/firepool.system';
+import { promisedOn } from '@/life/lights/shore/lantern.system';
+import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
 import type { Empire } from '../api';
 import { roofSpot, type P2 } from './spot';
@@ -164,6 +167,23 @@ export function createGuide(o: {
       return 0;
     }
   };
+  /**
+   * The promised boat (Home 05d): the rules' word for where the promise stands, and the town's for where she
+   * lies: until she is seen at anchor she is still coming (none where the rules are not loaded: a fake's).
+   */
+  const promisedNow = (e: Empire): Facts['promised'] => {
+    try {
+      const phase = contentOf(e, promisedRules)?.phase() ?? null;
+      if (phase !== 'waits' && phase !== 'kept') return phase;
+    // As she is drawn: still on her way to her anchor (or not yet made after a reload), nothing is said of her;
+    // her people going ashore (the rules count them before they land), nothing is said of boats.
+    const drawn = promisedOn(o.stage)?.phase ?? null;
+    if (drawn === 'landing') return 'landing';
+    return phase === 'waits' && drawn !== 'anchor' ? 'coming' : phase;
+    } catch {
+      return null;
+    }
+  };
   const facts = (): Facts => {
     const e = empire();
     const specials = e.specials();
@@ -200,6 +220,8 @@ export function createGuide(o: {
       flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
       ripe: e.ripe().length > 0,
       pencil: !!visible('[data-ui="pencil"]'),
+      promised: promisedNow(e),
+      dusk: duskOn(o.stage),
       sparHand: !!visible('[data-ui="spar-hand"]'),
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]') },
       boat: { ...e.boat, oil: e.kit.oil },
