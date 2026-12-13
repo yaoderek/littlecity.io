@@ -43,3 +43,9 @@ Deleted: as listed above.
 New kinds. A fort of any nation (Lighthouses, Neighbours). The Great Lighthouse's fight.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- 09a has merged (`9e85d054`): read its Result and my notes under it first. Yours besides the drawing:
+  the calls `ground.blast`, `ground.gunHit`, `ground.way(fn)`, and retiring the old `barracks` scene in
+  `src/app` for `squads-barracks`. Scenes: `squads-fort`, `squads-bridge` (no real bridge yet: Lighthouse
+  7 lays it), `squads-barracks`. Third person throughout; orders given from above as ships' are (06a).

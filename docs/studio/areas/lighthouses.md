@@ -57,6 +57,12 @@ reads; keep it under 60 lines.
   told apart from 20 columns; guard and trick read without words; an old save reads it dead and untouched. A number
   no folder claims is a plain lighthouse at its price, so the campaign can always be finished.
 
+- **Garrisons (Fighting 09a, merged 2026-12-13).** A lighthouse held by men claims them with
+  `ctx.claimGarrison(id, {x, z}, men, 'none'|'timber'|'iron', gate)` (gate `{x, z}` shut, `{x, z, open:
+  true}` an open side, or null) and is ready when `garrisonBeaten(ctx, id)` (from
+  `@/empire/lights/fighting/rules`). 6: `'red-fort'`, 20 men, timber, a shut gate. 7: `'iron-wall'`, 20
+  men, iron, open at the bridge's end; 7 lays the bridge. Stone: `claimStone` and `broken` (08a) for 9.
+
 ## Log
 
 - 2026-12-13, Survey (order 01). The world today, seeds 7, 11 and 23: 256 columns a side, 28 to 31 landmasses, land

@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running, both with a browser (the limit).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn, the
@@ -17,13 +17,13 @@ finished phases move to `LOG.md`.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a
     merged. **10 the helm in a fight running** (`wt-studio-helm`, Fable, browser, 5318). Written: 03b,
     06b, 06c, 07 the drawing of 07a, 09 settlers.
-  - **Fighting.** Survey and the rules 02a, 03a, 04a, 04a2, 05a, 06a, 07a, 08a merged; 02b the gun seen
-    (`ready=gun`, no link until Sea 10); 02c merged. Nothing of 03a to 08a is drawn yet.
-    **09a squads rules running** (`wt-studio-squads`, Opus): the last of Fighting's rules.
+  - **Fighting.** Survey and every rules order merged (02a to 09a; 09a: squads by name, `claimGarrison`,
+    the ground fight); 02b the gun seen (`ready=gun`, no link until Sea 10); 02c merged. **The rules are
+    whole and nothing of 03a to 09a is drawn**: the "seen" orders go one at a time, 05b first.
   - **Platform.** 05, 05b, 06, 07 merged. **08 the bar and four small things running** (`wt-studio-bar`,
     Fable, fix, browser, 5317: no happiness number in an Empire, prices whole, `ready=chains`).
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
-- Trunk `a2bbfdc8` and on: nothing waiting to merge; the gate green at `a8cfeeef` (262 files, 1,706
+- Trunk `9e85d054` and on: nothing waiting to merge; the gate green at `a8cfeeef` (262 files, 1,706
   tests), running at `a2bbfdc8`. Derek's local preview (port 5198) has `a2bbfdc8`; the dev site
   https://yaoderek.github.io/littlecity-dev/ has `d26eba0c` (opened there: the storm, `dusk`). Links sent: `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
@@ -34,7 +34,7 @@ finished phases move to `LOG.md`.
 ## Next (in order)
 
 1. Derek pinged with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
-   `second-block`, `almanac`). 09a returns: merge, `sim.test.ts`. 08 and Sea 10 return: look, merge.
+   `second-block`, `almanac`). Platform 08 and Sea 10 return: look, merge, the next browser order starts.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06a (the
    morning to the first sale; then 06b a chain, a wish, the Flag; 06c goods at a glance), Sea 03b, Lighthouses 05, Fighting 05b, 03b,
    Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
@@ -42,8 +42,8 @@ finished phases move to `LOG.md`.
    06. Next port 5319. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
 3. A Platform stalls order with a browser (unwritten): an edit with chains costs 3.68 ms of the 4
    allowed; the `harbour` step takes 97 and 41 ms once each in the first dawn; and the Parked stalls.
-   Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8
-   place longships, 6 and 7 claim a garrison, 9 claims stone; 03b or 04b hands `defend` the Cannons.
+   Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses 4, 6 to 9 take their claims (shapes
+   in the brief); 03b or 04b hands `defend` the Cannons and `defencesOf` `ground.homePieces`.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
    the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at 1024
    × 700; a pencilled plot under the tray (seed 1). Home's lead: a town's trader sails on while away.

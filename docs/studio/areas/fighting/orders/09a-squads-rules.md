@@ -134,3 +134,20 @@ v the Iron Wall's 20 0.95 (≥ 0.6).
 - An old save with a trained squad, and one with a squad training, must load and mean the same: a test.
 - Nobody else is in Fighting's files now. Home 04b and 05d are in `src/life/lights/opening/**`,
   `shore/**`, `src/ui/lights/guide/**`, `src/render/**`: stay out of them.
+
+## Director's notes (after the merge)
+- Merged as it stands (`9e85d054`). On the trunk: the squads, defences, `src/empire/lights/fighting` and
+  `sim.test.ts` pass (23 files, 130 tests), typecheck and eslint clean, the Free build line unchanged.
+- Ruled: the two added fields in `defence.ts` (`throws`, `thrown`) stand; it only adds. "Two times in
+  five" with her side striking first in a volley stands: the four sizings hold over 300 seeds.
+- Routed to 09b (the drawing): draw `troops()`, `garrisons()` and `told`; call `ground.blast(power, x, z)`
+  where a Bomb or the Big One falls and `ground.gunHit(garrison, x, z)` where a ship's ball lands; hand in
+  the settlers' way-finding with `ground.way(fn)`; retire the old `barracks` scene in `src/app` in favour
+  of `squads-barracks`. Routed to 03b or 04b (whichever calls `defencesOf` in play): hand it the pieces
+  from `ground.homePieces(at)` so archers at home throw instead of marching.
+- Lighthouses: `ctx.claimGarrison(id, {x, z}, men, 'none'|'timber'|'iron', gate)` and
+  `garrisonBeaten(ctx, id)` are written into `areas/lighthouses.md` for 6 (the Red Fort, 20 men, timber,
+  a shut gate) and 7 (the Iron Wall, 20 men, iron, the open side at the bridge's end). Lighthouse 7 lays
+  the real bridge that `squads-bridge` stands in for.
+- Fighting's rules are whole. Nothing of 03a to 09a is drawn: the drawing orders go one at a time as a
+  browser frees, after Sea 10 (05b first: it needs the helm's new view).
