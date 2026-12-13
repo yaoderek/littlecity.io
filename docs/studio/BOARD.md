@@ -24,17 +24,18 @@ finished phases move to `LOG.md`.
     running** (`wt-studio-raiders`, Opus). They share `rules.ts` and `tuning.ts`: dry-run each merge.
   - **Platform.** 05, 05b, 06, 07 merged (every scene on landing 3; the card and the guide wait at a helm).
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
-- Trunk `ada7480b` and on: nothing waiting to merge. Derek's local preview (port 5198) has it. The dev site
-  https://yaoderek.github.io/littlecity-dev/ has Platform 06 until the gate's run is read. Links sent:
-  `dark`, `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`.
+- Trunk `ada7480b` and on: nothing waiting to merge; the gate green (237 files, 1,519 tests). Derek's local
+  preview (port 5198) and the dev site https://yaoderek.github.io/littlecity-dev/ both have it (opened
+  there: `ready=night`, `ready=second-block`). Links sent: `dark`, `heavy`, `beacon`, `shipyard`, `hands`,
+  `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`, `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`, detached at the head, re-added for a newer head), so a
   merge never waits for a run. The browser tests (`--project e2e`) were never in my gate: the opening's
   one is stale (05d mends it); run the e2e files touched by a merge from now on.
 
 ## Next (in order)
 
-1. Read the gate's run, publish the dev site, ping Derek: `night`, `dusk`, `second-block`, `almanac`, a
-   fresh `?empire=new`; the storm is still the old film until 04b. After every rules merge run `sim.test.ts`.
+1. 05d and 04b return: look, merge, publish, ping Derek (the whole first ten minutes, storm to morning).
+   After every rules merge run `sim.test.ts`.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Platform 08 (the bar
    with no happiness number, `ready=chains`, the guide's `job`: written), Sea 10 (the gun's link waits on
    it), Sea 03b, Lighthouses 05, Fighting 05b, 03b, Sea 09, Neighbours' survey (5311). Logic slots:
