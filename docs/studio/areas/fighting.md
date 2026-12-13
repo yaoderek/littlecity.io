@@ -5,6 +5,18 @@ what every Fighting agent reads; keep it under 60 lines.
 
 ## Direction (Derek's words; newest first)
 
+- 2026-12-13, the campaign: "Random raids from the ocean… you have to fight them off. You can help fight
+  them off playing god with the mischief power-ups, or you can literally man the cannons and shoot them
+  off, maybe in third person too, but they will automatically defend as well if you have cannons built, or
+  if you build a castle your guards will help defend you."
+- 2026-12-13, the fleet: "You can command a fleet as in you just click a spot and your fleet goes there, or
+  you click the boats you want to control and click a spot and they'll sail there, and then you click
+  shoot and they'll all shoot that one thing… very simple fleet command."
+- 2026-12-13, the lighthouses: "Sometimes the lighthouses will be guarded by enemies… different types of
+  enemies, and some of them should be actually kind of hard, that will require significant investment into
+  shipyards." "It shouldn't be the same type of gameplay every time: some lighthouses could be heavily
+  walled off so you can't just use traditional tactics… or it's just a lot of enemies… or requires
+  intervention from you with nukes or whatever." The Great Lighthouse "is kind of your boss fight".
 - 2026-12-13: "The fighting mechanic: first off those mechanics [have to be] really good, so you have
   probably a whole team working on that stuff. But not only that, there's a lot of nuance to it": at sea,
   random bandits, sea monsters.

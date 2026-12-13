@@ -225,7 +225,7 @@ Agents never start agents. The tree is flat: you, then everyone.
 
 ### Areas
 
-Proposed by me, not yet confirmed by Derek (he objected only to leads being chats). Ask him once.
+Proposed by the first director. Derek's campaign of 2026-12-13 fits them and he did not object; treat as agreed.
 
 | Area | Owns | Brief |
 |---|---|---|
@@ -366,12 +366,37 @@ cause, a trial card (any small thing) has been added without touching a shared f
 You own `how long, in what order, gated by what`. Today's lengths from the model player: the flag at about 8
 minutes, the first beacon at about 20, chapter 5 another 40–70, the Red Sails about 50 more.
 
-**Open with Derek** (asked 2026-12-13, not answered): what day one, day three and the last day look like in
-his head. My proposal if he would rather you pick: ten to twelve hours of play over five or more days, with
-a chain of lesser lights to relight across the world before the Great Lighthouse, whose five stages are each
-built over an hour of clock time (design, section 4).
+**Derek described the campaign on 2026-12-13** (his words are quoted in each area's brief). The spine:
 
-Until he answers, plan with these shares and change them when he does:
+1. **The wreck.** "Welcome to Empire mode": a boat in a storm, lightning, thrown onto an island.
+2. **Blocks, then gold.** A handful of blocks and a couple of people. Blocks are taught alone; gold is
+   introduced only when the town first earns it; each new idea arrives by itself.
+3. **Combinations.** The player finds that blocks combine into buildings and reads the almanac for more.
+   Buildings make goods (an orchard gives apples) to trade or to lift happiness. He says there are not
+   enough productive buildings today.
+4. **Out to sea.** The boat is repaired with gold and fitted out. Any ground the player lights can be built
+   on: forts, bridges, a second settlement. People start from the first town and must walk over or be
+   carried by boat.
+5. **Not alone.** The first towns met are friendly: trade, and a town may join the empire for a price.
+6. **Raids** from the sea. The town defends itself with what is built (cannon, a castle's guards); the
+   player adds powers from above or mans a gun. Third person.
+7. **The empire at work, and always a next lighthouse.** Each lesser lighthouse costs a good deal to light
+   and many are guarded, each in its own way, some hard enough to need shipyards and a fleet. The nations
+   hold some of them. No two lighthouses are won the same way.
+8. **Shipyard and fleet.** A shipyard of four pieces; click it to buy a boat; kinds of boat; ships dock.
+   Fleet command is simple: pick ships, click a place and they sail there, click a target and all fire.
+9. **The Great Lighthouse** is the boss fight. After it the whole map is the player's and play goes on.
+
+Also his: the map is big but never boring to cross; **third person everywhere** (first-person felling and
+fishing are to be deleted; third-person sailing is good).
+
+**The director's calls from this** (2026-12-13): the lesser lighthouse is the campaign's unit and its own
+slot, owned by the director (a place, a price, a guard, a trick; about ten of them before the Great one);
+ten to twelve hours of play over five or more days; first-person felling and fishing are removed in Home's
+core, and whether fishing returns in the town's view is the Home lead's call; fleet command is given from
+the view above, and the player may also take one ship's helm.
+
+Shares, to change as the robot player and Derek measure them:
 
 | Stretch | Share of play | Carried mostly by |
 |---|---|---|
@@ -384,8 +409,9 @@ Until he answers, plan with these shares and change them when he does:
 An area's share sets how many cards it gets. Judge a stretch by whether there is something new to do or
 find every few minutes of it, measured by the robot player and then by Derek.
 
-Levers for length that are not timers: more lights to relight; distance with things to meet on the way; more
-kinds of find; towns with wants; nations that fall in several steps; the world past the Great Lighthouse.
+Levers for length that are not timers: more lighthouses, each won differently; distance with things to meet
+on the way; more kinds of find; more productive buildings and goods; towns with wants; nations that fall in
+several steps; the world past the Great Lighthouse.
 
 ---
 

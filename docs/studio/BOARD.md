@@ -5,30 +5,29 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground. Not started.** Trunk `lights/main` at `38844466` plus the studio documents.
-- No agents running. Nothing waiting to merge.
-- Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466` (the guide, the Stall at 60).
+- **Phase 0, Ground. Started 2026-12-13.** Orders in `areas/platform/orders/`:
+  - 01 robot player: running (`studio/platform/01-robot-player`, worktree `wt-studio-robot`, browser).
+  - 02 the freeze: running (`studio/platform/02-freeze`, worktree `wt-studio-freeze`, browser).
+  - 03 rules split: running (`studio/platform/03-rules-split`, worktree `wt-studio-split`, no browser).
+- Nothing waiting to merge. Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466`.
 
 ## Next (in order)
 
-1. Ground orders 1–3 side by side: the robot player, the freeze, the rules split (`STUDIO.md` section 8).
-2. Ground order 4 (shell and words untangled, slot rules written) after the rules split merges.
-3. Ground order 5: agent files and context windows.
-4. Sea survey, then Home survey.
+1. Look at each ground result, merge (03 first, it is the widest), run the checks.
+2. Ground order 04 (shell and words untangled, slot rules written) after 03 merges.
+3. Ground order 05: agent files and context windows.
+4. Sea survey, then Home survey. Home's core now includes: the storm opening, blocks taught before gold,
+   first-person felling and fishing removed, more productive buildings.
+5. Write the lighthouse slot (the director's): a place, a price, a guard, a trick. About ten before the Great one.
 
 ## Waiting on Derek
 
-Asked 2026-12-13 by the previous chat; none answered. Ask once, in one batch, each with the pick.
+Nothing blocks. Lower stakes, unanswered: whether the dev site should send analytics (it sends none); his
+yes for the walkers change in Free build before any deploy (`STUDIO.md` section 3, rule 2).
 
-1. **The campaign's length**: what day one, day three and the last day look like to him. Pick if he would
-   rather not say: ten to twelve hours of play over five or more days, a chain of lesser lights before the
-   Great Lighthouse.
-2. **The four areas** (Home, Sea, Fighting, Neighbours) with Sea and Home first. Pick: yes, Sea first.
-3. **Mini-games** (felling, fishing): moved into the town's view, played where the tree and the net stand,
-   or kept in first person. Pick: the town's view; proposals 12 and 13 in `docs/lights/discovery-a.md`.
-
-Also unanswered, lower stakes: whether the dev site should send analytics (it sends none); his yes for the
-walkers change in Free build before any deploy (`STUDIO.md` section 3, rule 2).
+To confirm when he next plays, not before: hours (my pick 10–12 over five or more days); fleet command
+from the view above with one helm takeable; blocks already cost gold (55, then 10% dearer each) and whether
+that is the cost he meant.
 
 ## Parked (do not start without a reason)
 
@@ -44,10 +43,16 @@ walkers change in Free build before any deploy (`STUDIO.md` section 3, rule 2).
 
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
-| 0 Ground | 0 | 0 | 0 | 0 | |
+| 0 Ground | 0 | 2 | 0 | 1 | 01 robot, 03 split (core); 02 freeze (fix). All Opus |
 
 ## Decisions (newest first)
 
+- 2026-12-13, Derek: the campaign, start to end (`STUDIO.md` section 9): the wreck in a storm; blocks then
+  gold; combinations and goods; out to sea; friendly towns that can join for a price; raids; a chain of
+  guarded lighthouses, each won differently; shipyard and simple fleet command; the Great Lighthouse as the
+  boss fight; play goes on after. Third person everywhere.
+- 2026-12-13, director: the lesser lighthouse is the campaign's unit and a slot of its own; first-person
+  felling and fishing are deleted; the ship's gun is built once, straight after the Sea core.
 - 2026-12-13, Derek: leads are not their own chats; a fresh chat directs the studio from this handbook.
 - 2026-12-13, Derek: a campaign of several days at least; teams by area; a solid core before small content.
 - 2026-12-11: the Stall costs 60 (a newcomer following the guide could not reach 170).

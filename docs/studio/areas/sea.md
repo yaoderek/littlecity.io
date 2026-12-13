@@ -5,6 +5,12 @@ The first area to open. This top section is what every Sea agent reads; keep it 
 
 ## Direction (Derek's words; newest first)
 
+- 2026-12-13, the campaign: "You can rebuild your boat with gold and you buy stuff for your explorers and
+  you go out and sail your boat around, and then you're like oh shit, this is new territory, and any new
+  territory you discover, you can build in this." "The map should be big, [not] so big that it's boring to
+  explore: you want to be continuously chasing a new objective, which is lighting a lighthouse." "You
+  should build shipyards out of four pieces… you click it and then you can buy a boat to build… different
+  types of boats to man… move them around, dock them to harbour." "Third person sailing is good."
 - 2026-12-13: "You want to have first a very solid core, which is: sailing gameplay is good and fun to play.
   Then you could have a lot of easy small sub-teams working on small stuff": "if I'm sailing around maybe
   I'll fight random bandits, maybe there'll be sea monsters to fight, maybe there'll be storms, maybe you

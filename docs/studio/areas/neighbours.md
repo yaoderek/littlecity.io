@@ -5,6 +5,11 @@ Phase 2. This top section is what every Neighbours agent reads; keep it under 60
 
 ## Direction (Derek's words; newest first)
 
+- 2026-12-13, the campaign: "Once you have a little multi-island thing going, that's when you start
+  running into new people. Your first few are friendly: you can trade with them, and they can be willing
+  to join your empire for X amount of money… but then you start getting hostile [ones]." "The old nations,
+  the Red Sails, the Iron Fleet, are part of this as well: they're defending some of the sub-lighthouses
+  to get up to the Great Lighthouse."
 - 2026-12-09, on the visiting trader: "This trading mechanic is great… I love this idea, this is exactly
   what I wanted, it's very cozy, this is great… more stuff like this please." His two fixes: the card must
   not sway with the mast, and no timer on it ("the trader will just leave when it's done").
