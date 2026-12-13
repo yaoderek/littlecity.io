@@ -21,7 +21,8 @@ import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt';
+/** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'spar' | 'asks' | 'almanac' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -150,6 +151,17 @@ const stallAfforded = (f: Facts): boolean => !!f.stall && (stallBlocks(f) !== nu
 const needPeople = (f: Facts, n: number): boolean => f.people < n;
 
 /**
+ * (Home 06a4) The first dawn waits for the lantern's note to be read (src/life/lights/shore/runon.ts
+ * `holdDawn`): true while that note is still owed in the first night, or is on the screen and has not been
+ * up long enough to read. Read and passed, or up for READ seconds with nobody tapping it on, the dawn is
+ * free to be called (a note left standing never keeps the night).
+ */
+export function dawnWaits(f: Pick<Facts, 'chapter' | 'night'>, p: Progress): boolean {
+  if (f.chapter > 1 || f.night <= 0 || f.night >= 1 || p.taught.has('lantern')) return false;
+  return p.showing !== 'lantern' || p.shownFor < READ;
+}
+
+/**
  * The promised boat as the guide speaks of her (Home 05d), from the rules' word (`waits` at anchor, `kept`
  * once her people are counted) and the town's (how she is drawn): still on her way to her anchor nothing is
  * said of her; her people going ashore nothing is said of boats. (Home 06a) Once the rules have her people
@@ -257,6 +269,19 @@ export const STEPS: readonly Step[] = [
     text: () => firstSteps.line('first-steps.almanac'),
     point: () => [ALMANAC],
   },
+  {
+    // Home 06a4: the first afternoon's one invitation. Her roof is up and her first Discovery is found; the
+    // afternoon runs on (src/life/lights/shore/runon.ts) and in it the pencilled plot is pointed out, once:
+    // its little picture ringed, until she taps it or builds, or the dusk comes. Never after the first day.
+    // (Not `pencil`: a note of that name was read in Home 04 and is in older saves' taught lists.)
+    id: 'afternoon',
+    chapter: 1,
+    kind: 'do',
+    when: (f) => f.chapter <= 1 && f.night <= 0 && !f.dusk && f.found >= 1 && f.pencil,
+    done: (f) => f.seen.has('plot') || f.night > 0 || f.chapter > 1,
+    text: () => firstSteps.line('first-steps.pencil'),
+    point: () => [{ ui: '[data-ui="pencil"]' }],
+  },
 
   // ── 2. Staying ──
   chapterMark(2, () => t('Chapter 2: Staying. People must eat.')),
@@ -265,7 +290,10 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'read',
     // (Home 05d: the promised boat coming in to land is not news; nothing is said of boats while she does.)
-    when: (f) => f.seen.has('sail') && (f.promised === null || f.promised === 'kept'),
+    // (Home 06a4) No note before its thing: never on the first day or night (the first roof's neighbour
+    // brings a boat within the minute, before anything of boats has been seen). The first night's lantern
+    // on the water and the promised boat herself are told by their own notes; this waits for the morning.
+    when: (f) => morning(f) && f.seen.has('sail') && (f.promised === null || f.promised === 'kept'),
     text: () => t('A boat! People come to settle when there are empty homes.'),
     point: () => [{ world: 'skiff' }],
   },
