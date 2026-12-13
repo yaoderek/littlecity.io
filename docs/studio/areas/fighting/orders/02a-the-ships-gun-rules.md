@@ -78,3 +78,81 @@ Cannon (04a). The old sea fight in `src/life/lights/battle/`: leave it as it is.
 
 ## Result   (the builder fills this in, then stops)
 Say first: the names other orders call (the foe rule, the `Empire` member, the rules' `api`, `GUN`, `own`).
+
+Built on `studio/fighting/02a-the-ships-gun-rules` in three commits: the foe rule (`0148b1e0`), the gun's rules
+and act (`17e5fdaa`), the hulk and its scene (`799f86a6`). No browser was opened (the seen half is 02b).
+
+**Names other orders call**
+- The foe rule, `src/empire/lights/fighting/foes.ts`: `ctx.claimFoes(name, list, struck)` in any rules' install.
+  `list()` returns `FoeClaim[]` (`id`, `x`, `z`, `r?` (default `FOE_HULL` 0.9), `hits`, `taken`, `afloat`,
+  `heading?`) and is asked again whenever foes are wanted, so it is always the owner's own state. `struck(id)`
+  is called once for each ball that hits. Rules-side helpers: `foesOf(ctx)`, `strikeFoe(ctx, id)`, and where she
+  is, `tellHer(ctx, her)` / `herOf(ctx)` (told by the gun's act at the helm; null until then; not saved).
+- The `Empire` member: `foes(): readonly Foe[]` (a `FoeClaim` with `owner`, `r` and `heading` filled in).
+- The gun's rules, `src/life/lights/sea/acts/gun.rules.ts`, `contentOf(empire, gun)`: `her(h)`, `foes()`,
+  `ring(id)`, `state(id)` (`'fire' | 'loading' | 'none' | 'side' | 'far'`), `fire(id)`, `guns(craft?)`,
+  `balls` (in the air: `from`, `to`, `fired`, `lands`), `falls` (`x`, `z`, `at`, `hit`, the last 6 s), and for
+  02b's pill `price` (250), `fitted`, `fit()`.
+- `GUN` (reach 12, arc 35, wide 3.0, tight 0.5, lay 2.0, hard 20, flight 0.9, reload 3.6, price 250),
+  `own` (= 0.9 × √2 ≈ 1.273), and `landing(seed, shot, i, r)`, the one place a ball's fall is drawn by lot.
+- The hulk, `src/life/lights/fighting/foes/hulk/hulk.rules.ts`, `contentOf(empire, hulk)`: `id`, `at`,
+  `heading`, `taken`, `sunk`, `last` (`x`, `z`, `at`, `blocks`: the pill's), `lay(x, z, heading?)`; `HULK`.
+  Scene `gun` (`hulk.scene.ts`, `GUN_SCENE`).
+
+**Done, and the test that proves each**
+- A foe: claimed foes are listed by the Empire with owner, radius and heading, struck tells the owner, a list
+  that throws or lies gives none, and nothing is saved by the rule (`foes.test.ts`, 5 tests). The context and
+  `Empire` got one member each, and `fighting/rules.ts` got two whole new lines (`installFoes(ctx)`,
+  `...foesApi(ctx)`) plus imports.
+- `gun.act.ts`: every foe afloat is a target (`foe: true`, `reach` 12, `r` the ring now). The word is "Fire",
+  "Loading", "No gun" or "Turn her side". Act test in `gun.test.ts` ("the act: …"). `acts.test.ts` lists
+  `'gun'`.
+- Reach and bearing at their edges: 12 / 12.1, 34°/36°, 144°/146°, and either side (`gun.test.ts`, "reaches
+  12 columns…").
+- The ring: 3.0 / 1.75 / 0.5 at 0, 1 and 2 s. A 30° turn of hers or the foe's takes a second back. A slow turn
+  costs nothing. Losing the bearing, the reach or the helm opens it wide ("the ring is 3 wide…", "losing the
+  bearing…").
+- The balls: 0.9 s in the air. A hit tells the owner. A miss is a fall with `hit: false`. Falls are kept 6 s.
+  The aim leads a moving foe ("a ball is 0.9 s…", "aims where a moving foe…").
+- Over 400 balls each for seeds 1, 7 and 42: tight hits every time, `own` 45 to 55%, wide 5 to 14%. The same
+  seed gives the same falls ("over 400 balls…"). A galleon's broadside is 6 balls, and all 60 hit when tight.
+- Reload 3.6 s, and a galleon's two sides each load their own ("reloads in 3.6 s…").
+- No gun, no shot: the first boat unfitted, the dinghy and a skiff ("no gun, no shot…").
+- The fitting is paid once (250 gold), needs her mended and the gold, and is kept through a save ("the first
+  boat's gun is fitted once…").
+- A broken or missing bag never throws, for gun and hulk alike (`gun.test.ts`, `hulk.test.ts`).
+- The hulk:
+  - It comes only once she is at the helm, 10 to 20 columns off on open water (2 all round).
+  - It drifts a column a minute and stops short of land.
+  - Three hits from the gun sink it for 4 blocks, given once.
+  - The next comes after 600 s.
+  - It is saved and read back (`hulk.test.ts`, 6 tests).
+- Scene `gun` (seed 7) opens as the shell opens it: the kit and the gun aboard, the hulk 9 columns off her beam,
+  the helm not taken, and the gun offered on the hulk with "Fire" (`hulk.test.ts`, "its scene opens…").
+- Lines in nine languages: `gun.lines.ts` (fire, loading, none, side, price, hit, short) and `hulk.lines.ts`
+  (name, sunk, counted).
+- Tests run: `src/life/lights/sea/acts src/life/lights/fighting src/empire/lights/fighting
+  src/life/lights/sea/scenes.test.ts src/app src/i18n/content.test.ts`, 24 files and 157 tests, all passed.
+  Typecheck is clean, eslint is clean on my files, and the Free build line is still `78d81893…`.
+
+**Not done**
+- No drawing, pill or picture (02b). The order's "Done means seen" picture belongs to 02b.
+- The pier condition for fitting the gun is not in the rules: `fit()` asks only that she is mended and the gold
+  is there. 02b's pill offers it only at the pier.
+
+**Traps**
+- The gun knows where she is only through the act. `targets(w)` calls `her()` each frame at the helm, and after
+  0.5 s of play with no word the gun treats her as gone from the helm: the ring opens, `state` is `'far'`. A
+  test or a fleet order that fires a gun without the act must call `her()` itself each tick.
+- The act reads the craft from the real voyage (`w.voyage.craft`), which `ActWorld`'s type does not list. A
+  world without it counts as the first boat.
+- `foes()` and `state()` call each owner's `list()` every time. Keep a `list` cheap.
+- A hulk is laid only from `herOf(ctx)`, so with the gun's act absent (a test without it) no hulk ever comes.
+- Reload is compared with a 1e-6 margin: `s.played` is a sum of floats.
+
+**Asks**
+- `src/empire/lights/README.md` (the contracts list): add "Any rules may call `claimFoes` (fighting/foes.ts);
+  the Empire lists them with `foes()`". It is not mine to touch.
+- Sea (`act.ts`): put `craft` in `ActWorld['voyage']`'s `Pick` so the gun's act need not cast to read it.
+- 02b: offer "Gun · 250 gold" (`gun.price`) only at the home pier, and draw `balls` and `falls` ("A hit!",
+  "Short") and the hulk with "Sunk: 4 blocks of her timber" from `last`.
