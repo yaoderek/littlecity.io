@@ -117,3 +117,13 @@ but only 10 fights went past 60 s; at 7.5 it won 17).
 **Checks.** Tests: gun.test.ts 21, guns/ 17 (5 files with gun.test: 38), duel/ 21 (8 files with gun and guns: 59),
 fleet.test + fleet.sizing + weapons-old-save 20: all passed. Typecheck clean. eslint clean on gun.rules.ts,
 gun.test.ts, guns/, hand.ts, hand.test.ts. Free build: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 96e7e300. Typecheck, eslint and the Free build line clean. `handReload` (the long gun 7 s under her
+hand) and the slower ball stand: they are what makes the lead matter.
+- The half hand's fights end at 48 to 84 s, under the 60 to 120 asked. It stands until Derek has fought it by
+  hand through 10b; a number moves then, not before.
+- A galleon's broadside landing six hits in one circle stands for now: the sloop is met in the first boat with
+  one gun. It is decided when a foe sized for a galleon is fought (the Red Fort, the Anchorage).
+- For 10b: draw a hand-fired ball from its own fired and landing times, not the fixed 0.9 s; these balls name
+  no foe.

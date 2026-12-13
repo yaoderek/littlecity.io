@@ -58,3 +58,10 @@ The first boat's steps (a pier, the mend, the oil: Sea 16 adds them through your
 open to steps the guide does not own, and say in the Result how one is added). Rules and prices. The almanac.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+06b3 is merged: the guide's steps from the first sale to the Flag are mended and read the rules' own offers
+(`guide/offer.ts`, `guide/answer.ts`); a "more hands" step no longer exists. Sea 16 (the first boat, step by
+step) goes before you and adds the boat's four steps to the guide from `Empire.boatSteps()`: your "To do" lists
+them like any other step, with their gold. If Sea 16 has not merged when you start, say so and list what the
+guide has. Home 10 owns the coin and the gold a second: call what it left for the Discovery's coin.

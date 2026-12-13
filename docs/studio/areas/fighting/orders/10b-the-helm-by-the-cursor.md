@@ -57,3 +57,10 @@ A town's Cannon aimed the same way (04b). Fleet command's view from above. Her s
 A phone's way to aim (the phone pass).
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+10a is merged. From its Result: `aim(p)` gives the circle to draw; a ball fired by hand flies up to 1.94 s, so
+`gun.show.ts` must draw it from its own fired and landing times (it plays every ball over a fixed 0.9 s now),
+and such a ball names no foe. Sea 14 is merged: her hull now slides along another hull, so a fight fought close
+may feel different; say so in the Result if the dodge is spoiled by it. Sea 16 may be in `sea/start.ts` beside
+you (the mend's bubble, the crates' tags, the wheel): keep to the helm's view, keys and gun.

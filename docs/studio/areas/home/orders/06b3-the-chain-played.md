@@ -236,3 +236,13 @@ line `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged. The preview server o
 - Keep the interface's "a town past chapter 2 is offered the Flag" beside `flagOffer()`, so no old save
   loses the Flag from its bar.
 - The stopwatch's wanted time stands (the Flag 15 to 30 minutes in); expect it at fourteen people.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at b8530d71; seen on the trunk's preview (`ready=first-mill` opens on "Bread starts as wheat"). Typecheck,
+eslint and the Free build line clean.
+- The Flag at about 12½ minutes stands: Derek's campaign is long after the Flag, not before it.
+- Owed, for one fix card (Home 06b5, by eye): a tap at the fire with a piece in hand lays that piece (the fire
+  step must put the piece down first); the bakery reads "Shop"; the Flag's marked square may be a garden square;
+  two-line notes cover the tray's row of kinds; the fire's arrow stays up under the chain's note; the tapped
+  home is not shown; no test holds the fire behind the Flag; seed 12 not timed on the last build.
+- Not owed here: the handcart on a paved walk (06c, goods at a glance).

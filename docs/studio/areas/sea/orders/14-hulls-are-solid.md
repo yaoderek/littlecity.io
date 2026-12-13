@@ -117,3 +117,10 @@ keep off her (duel gap 0.35) but not off other craft; the Battle's flagship (src
 src/life/lights/sea slide, limp, scenes, landfall: 7 files, 38 passed.
 
 **Free build:** 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 (unchanged).
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 0cd862d5. Typecheck, eslint and the Free build line clean. The cog against a galleon's long side at
+3.1 s stands. What the Result leaves is ordered: Sea 18 (craft that sail by themselves give way; true sizes for
+longships, hulks, prizes; the trader's heading; one overlap test shared with the duel; casting off beside
+berthed ships tested) and Sea 17 (the salvage's rowing boat keeps off every hull). Not ordered: the Battle
+flagship's steering, the raft, the idle dinghy.

@@ -122,3 +122,10 @@ reads as sailed when mended with her oil aboard. The spyglass and the grapnel ar
 - `src/app/lights-ready.ts` / scenes: a scene that should show the pier step must `setWater` before its look.
 - `src/empire/lights/sim.ts` (Done when 4): a sea beside chapter 3's towns, `setWater` at chapter 3, and a pier
   step before the mend. A fresh order: it moves the build order and every pacing number after it.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 5c348f38. Typecheck, eslint and the Free build line clean. `castOff('first', true)` and `sea.sailed`
+are accepted. Until Sea 16 is merged the game is half changed: with no pier the mend's bubble still says "Not
+enough gold". Sea 16 (the first boat, step by step) is the next browser order after Home 10 for that reason,
+and takes the Asks: the mend's word, the call at the first helm, scenes that tell the rules the sea. The
+pacing sim's pier (line 4) is a fix card on the board, not urgent: the sim has no sea before chapter 5.
