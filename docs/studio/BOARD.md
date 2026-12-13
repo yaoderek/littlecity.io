@@ -41,10 +41,9 @@ finished phases move to `LOG.md`.
    gun's link waits on it), Sea 03b, Lighthouses 05, Fighting 05b, 03b, Sea 09, Neighbours' survey (5311).
    Logic slots: Fighting 08a, 07a, 09a. Lighthouse 4 takes 05a's two lines in Lighthouses 06. Next port 5319.
    The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6; 06b hides its button.
-3. An edit with chains costs 3.68 ms of the 4 allowed (a Platform order with a browser, with the departure
-   stall). Fighting's asks: Sea, the helm ring takes a changing size, a taken sloop joins as a cog;
-   Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8 place longships, 6 and 7 claim a garrison, 9 claims
-   stone; 03b or 04b hands `defend` the Cannons, yards and barracks.
+3. An edit with chains costs 3.68 ms of the 4 allowed (a Platform order with a browser, with the stalls).
+   Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8
+   place longships, 6 and 7 claim a garrison, 9 claims stone; 03b or 04b hands `defend` the Cannons.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town (`ready=beacon` shows Haverstock's name
    over number 1's rock). Fix cards: the driftwood log is small from the helm; the feller in `ready=hands`
    stands in a bush. Home's lead: a town's trader sails on while away; castaways stepping off at the pier.
