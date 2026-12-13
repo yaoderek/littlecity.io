@@ -106,7 +106,7 @@ Pictures are in `.context/home-05/` of this worktree, all from the built game at
 - **`second-block` on seed 7's old landing** opens with 7 Blocks and the almanac button already there: the roof by the fire is on the highest ground, so it is a Lookout cottage.
 - **The first roof's warm window or chimney smoke:** not done.
 - **With the card went** the chapter goal's bar, the "First:" line and the lowest want line.
-- The walk from a new Empire on seed 1 (roof, second Block, Discovery, almanac) was looked at on the dev server only. Typecheck and eslint were last run before the lantern's place search was widened; only `night.test.ts` was rerun after.
+- The walk from a new Empire on seed 1 (roof, second Block, Discovery, almanac) was looked at on the dev server only. Typecheck and eslint pass on the last commit; of the tests, only `night.test.ts` was rerun after the lantern's place search was widened.
 
 ### Names other areas call
 
