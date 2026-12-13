@@ -28,14 +28,20 @@ describe('the duel against a seeded hand', () => {
       for (const [name, h] of [['never', never], ['half', half], ['every', every]] as const)
         appendFileSync(process.env.DUEL_HAND, [name, h.wins, h.seconds.join(','), 'given', h.given, 'taken', h.taken, 'takenWon', h.fights.filter((f) => f.won).map((f) => f.taken).join(','), 'shots', h.shots, 'spoiled', h.spoiled, 'least', Math.min(...h.fights.map((f) => f.leastGap)).toFixed(2), 'grappled', Math.min(...h.fights.map((f) => f.grappledGap)).toFixed(2)].join(' ') + '\n');
     // Alongside, not through: grapnels thrown beam to beam on most approaches, and the hulls (drawn long, the beam
-    // the claim says) never overlap while they hold, nor at any time when she holds her course.
+    // the claim says) never overlap at any tick, on any hand: not when she holds her course, nor when her own hard
+    // turns run her into it (05e).
     expect(never.fights.filter((f) => f.grapnels > 0).length).toBeGreaterThanOrEqual(15);
-    for (const f of never.fights) {
+    for (const f of [...never.fights, ...half.fights, ...every.fights]) {
       expect(f.grappledGap).toBeGreaterThanOrEqual(0);
       expect(f.leastGap).toBeGreaterThanOrEqual(0);
+      // Square on at every throw of the grapnels: its hull within 15 degrees of parallel to hers.
+      for (const a of f.square) expect(a).toBeLessThanOrEqual(15);
     }
     expect(never.wins).toBeLessThanOrEqual(4);
-    expect(never.spoiled).toBeLessThan(never.shots / 4);
+    // (Its spoils are its own gentle helm edging off: at full gentle lock she turns 18 to 19 degrees a second, a hair
+    // under DUEL.hard's 20 and over it on some ticks. Square-on grapnels (05e) keep the sloop near a little longer:
+    // 28 of 96, was 20 of 98.)
+    expect(never.spoiled).toBeLessThan(never.shots * 0.3);
     expect(half.wins).toBeGreaterThanOrEqual(15);
     expect(half.spoiled).toBeGreaterThan(half.shots / 3);
     expect(every.wins).toBeGreaterThanOrEqual(18);

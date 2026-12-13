@@ -17,7 +17,7 @@
 // Where she lies is the shell's to say (`Lying`), and her own pier's rule is ../../../../empire/lights/fighting/pier.ts
 // (order 02c); `unmended` says why not, for the tag.
 //
-// A foe that boards, within DUEL.board of her at the helm, throws grapnels: for DUEL.grapnels seconds she may open the distance
+// A foe that boards, within DUEL.board of her at the helm and square on (DUEL.square), throws grapnels: for DUEL.grapnels seconds she may open the distance
 // past DUEL.board, or hit it (it falls off for DUEL.off seconds); else she is boarded: crippled, and the raid's
 // share of her gold goes with them (`stolenFrom`, the same spend as a raid's theft). A boarder closes on her to lay
 // alongside after each shot it fires, and stands off again once its grapnels are parted, cut or done.
@@ -70,6 +70,8 @@ export const DUEL = {
   part: 2.0,
   grapnels: 6.0,
   off: 10,
+  /** And only square on: its hull within this many degrees of parallel to hers (05e; a look, not a fight number). */
+  square: 15,
   /** The fight is over this many columns apart; a broken-off foe is whole this many seconds of play later. */
   apart: 20,
   whole: 300,
@@ -363,6 +365,11 @@ export default defineRules<DuelBag, Duel>({
       const off = Math.abs(turnFrom(her.heading, headingOf(f.x - her.x, f.z - her.z)));
       return bears(f, her) && off > DUEL.arc && off < 180 - DUEL.arc;
     };
+    /** Its hull lies within DUEL.square degrees of parallel to hers (bow by bow, or bow by stern). */
+    const square = (f: Foe, her: Mark): boolean => {
+      const a = Math.abs(turnFrom(her.heading, f.heading ?? 0));
+      return Math.min(a, 180 - a) <= DUEL.square;
+    };
     /**
      * Her own turn carried her hull into the foe's (it never moves into hers): it is shouldered aside, out across
      * her beam on its own side, else along her keel, else across to her other side, onto water and DUEL.shoved clear
@@ -509,7 +516,9 @@ export default defineRules<DuelBag, Duel>({
       } else want = side(f, her);
       const turn = turnFrom(h0, want);
       let h = (h0 + Math.sign(turn) * Math.min(Math.abs(turn), DUEL.turn * dt) + 360) % 360;
-      if (h !== h0 && !open(f, f.x, f.z, h) && open(f, f.x, f.z, h0)) h = h0; // (never swings its hull into hers)
+      // Never swings its hull toward hers once within DUEL.gap (05e: the old guard let any turn through when its own
+      // heading was not open either, and a turn on seed 18 swung it 0.13 into her).
+      if (h !== h0 && !open(f, f.x, f.z, h)) h = h0;
       let x = f.x, z = f.z;
       if (go && pace > 0) {
         const [dx, dz] = directionOf(h);
@@ -642,7 +651,7 @@ export default defineRules<DuelBag, Duel>({
               hurt(herCraft, hullOf(herCraft.kind));
             }
             changed = true;
-          } else if (f.boards && !bag.grapnels && gapHer <= DUEL.grapple && t >= a.off && abeam(f, on!)) {
+          } else if (f.boards && !bag.grapnels && gapHer <= DUEL.grapple && t >= a.off && abeam(f, on!) && square(f, on!)) {
             bag.grapnels = { foe: f.id, at: t };
             tell('grapnels', f.id);
             changed = true;
