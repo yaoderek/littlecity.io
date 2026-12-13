@@ -64,9 +64,9 @@ export const RAID = {
  */
 export const DEFENCE = {
   reach: 18,
-  every: 2.0,
   flight: 0.9,
   reload: 3.6,
+  hits: 0.5,
   tight: 0.5,
   sinks: 3,
   forms: 20,
