@@ -25,6 +25,9 @@
 import type { TimeSignal } from '@/life/api';
 import { partPhases } from '@/life/signals';
 import { DUSK_PEAK } from './grade';
+import { SEA_LIGHTS } from './mist';
+
+export { SEA_LIGHTS };
 
 type Rgb = [number, number, number];
 export interface Cloud {
@@ -92,24 +95,28 @@ export interface CloudSky {
 /**
  * Sea, order 03: what the mist's shaders are told of the sea (render/mist.ts MIST_GLSL, `seaEdge`), while the
  * Empire's sea is up: the lights whose water is lit (columns; `reach` how far it lies) and how heavy the sea is
- * where the boat is (0 to 1). The view has no number of its own for these yet, so they ride in the whole part of
- * the cloud's nine colour numbers (`seaInto`), which only the mist's own shader reads. Null (Free build, and the
- * Empire before its sea is up): the colours are plain, exactly as they were.
+ * where the boat is (0 to 1). The view reads it each frame (`seaLook`) and sets the mist's own uniforms from it
+ * (Sea 03e: `uSeaLights`, `uSeaHeavy`, `uSeaLamp` in render/index.ts). Null (Free build, and the Empire before
+ * its sea is up): no sea is told, the picture exactly as it was.
  */
 export interface SeaLook {
   lights: readonly { x: number; z: number; reach: number }[];
   heavy: number;
 }
-let seaLook: SeaLook | null = null;
+let seaTold: SeaLook | null = null;
 export function setSeaLook(look: SeaLook | null): void {
-  seaLook = look;
+  seaTold = look;
 }
-/** Lit lights the shader is told of at once (the nearest come first: the caller's order). */
-export const SEA_LIGHTS = 4;
+/** What the sea last told the view (null: no sea). */
+export function seaLook(): SeaLook | null {
+  return seaTold;
+}
 /**
- * A cloud with the sea's numbers in it: each colour number v becomes 2 + n + v / 2, n a whole number under 4096.
- * Light k is in numbers 2k and 2k + 1 (lit r g b, shade r g b, rim r g, in that order): its x and z in half
- * columns (0 to 511) and its reach (0 to 63) split three bits to each; the rim's blue carries `heavy` in 63 steps.
+ * Sea 03's first carriage, which nothing drawn reads any more (Sea 03e): the sea's numbers in the whole part of
+ * a cloud's nine colour numbers, each v becoming 2 + n + v / 2, n a whole number under 4096. Light k is in
+ * numbers 2k and 2k + 1 (lit r g b, shade r g b, rim r g, in that order): its x and z in half columns (0 to 511)
+ * and its reach (0 to 63) split three bits to each; the rim's blue carries `heavy` in 63 steps. Kept, with
+ * `cloudAt`'s last line, only because src/life/lights/sea/horizon.test.ts still asserts it (the order's Asks).
  */
 export function seaInto(c: Cloud, look: SeaLook): Cloud {
   const n = new Array<number>(9).fill(0);
@@ -128,7 +135,17 @@ export function seaInto(c: Cloud, look: SeaLook): Cloud {
   };
 }
 
+/**
+ * `cloudPlain` with the sea's numbers packed into it while a sea is told (`seaInto`). The view draws from
+ * `cloudPlain`; this is what the tests of the first carriage call.
+ */
 export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: number | CloudSky = 0, stormArg = 0): Cloud {
+  const c = cloudPlain(time, snowOrSky, stormArg);
+  return seaTold ? seaInto(c, seaTold) : c;
+}
+
+/** The cloud's colours themselves (see above `CloudSky`): each number 0 to 1, whatever the sea has told. */
+export function cloudPlain(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: number | CloudSky = 0, stormArg = 0): Cloud {
   const sky: CloudSky = typeof snowOrSky === 'number' ? { snow: snowOrSky, storm: stormArg } : snowOrSky;
   const snow = sky.snow ?? 0, storm = sky.storm ?? 0;
   const span = partPhases()[time.part];
@@ -166,5 +183,5 @@ export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: num
     const up = (v: number[]): number[] => v.map((x, i) => x + ([1.0, 0.93, 0.82][i]! - x) * flash * 0.7);
     c = { lit: up(c.lit) as Rgb, shade: up(c.shade) as Rgb, rim: c.rim };
   }
-  return seaLook ? seaInto(c, seaLook) : c;
+  return c;
 }
