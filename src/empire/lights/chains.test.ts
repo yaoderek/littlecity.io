@@ -12,7 +12,7 @@ import tradeScn from '../../../scenarios/life/L58.trade.scenario';
 import type { ProducerKind } from '../lights-api';
 import { createEmpire } from '../lights-api';
 import { findLinks, shareOf } from './home/chains';
-import { play, played, town } from './testing';
+import { knowingGold, play, played, town } from './testing';
 import { findProducers } from './home/gold';
 import { BARN_REACH, BOAT_EVERY, FIRST_BOAT, CHAIN_UNIT, GOOD_VALUE, LINK_FULL, LINK_NONE, RATE, RIPE_BY_JOB, RIPEN } from './tuning';
 
@@ -170,7 +170,7 @@ describe('ripe bonuses', () => {
   };
 
   test('a staffed grower ripens; a tap gathers it; the pay arrives at the last stop', () => {
-    const e = createEmpire(1, null, 0);
+    const e = knowingGold();
     const ripened: string[] = [];
     e.on('ripe', (p) => ripened.push(p.key));
     played(orchard, e);
@@ -208,7 +208,7 @@ describe('ripe bonuses', () => {
   });
 
   test('a barn beside the growers gathers by itself, at plump', () => {
-    const e = createEmpire(1, null, 0);
+    const e = knowingGold();
     const b = entry('barn');
     // The barn's own recipe, with an orchard beside it.
     const barn = findProducers(b.shape, b.dressing, null).find((p) => p.kind === 'barn')!;

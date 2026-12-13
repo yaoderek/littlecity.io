@@ -1,0 +1,95 @@
+// Ideas (Home 02): what the town has come to know, each a plain fact of the save. Owner: Home.
+//
+// Most ideas are read straight from numbers the save already keeps (a home stands, a Discovery made, more than
+// two people). Only what no number shows is marked "once", in Home's own bag of the save
+// (`s.content['@home']`, read and written untouched by the save; `@` can never be a piece of content's name).
+// So an old save, which has no bag, knows whatever its numbers show: gold above 0, a seller standing or a
+// chapter past the stall's means gold is known.
+
+import type { Idea, ProducerKind } from '../../lights-api';
+import type { Ctx } from '../shared/context';
+
+/** Home's bag in the save. */
+export const HOME_BAG = '@home';
+
+/** The sellers: a load reaching one is sold at once, so one standing means gold is known. */
+const SELLERS = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
+
+/** The ideas the shell may teach (what only a tap shows: the almanac opened, apples eaten, a wish answered). */
+const TAUGHT_BY_TAP = new Set<Idea>(['almanac', 'orchard', 'wish']);
+
+/** The chapter the stall's goal is passed by: a save past it has sold. */
+const PAST_THE_STALL = 3;
+
+interface Bag {
+  once: Idea[];
+}
+
+export interface Ideas {
+  knows(idea: Idea): boolean;
+  /** Mark an idea known once (kept in the save). */
+  mark(idea: Idea): void;
+  /** The shell's mark for what only a tap shows (almanac, orchard, wish); the other ideas are facts and ignore it. */
+  teach(idea: Idea): void;
+  /** Looks for the ideas a look or a restaff may have shown (gold, a loaf, the Flag) and marks them once. */
+  notice(): void;
+}
+
+export function ideasOf(ctx: Ctx): Ideas {
+  const s = ctx.s;
+  function bag(): Bag | null {
+    const b = s.content[HOME_BAG] as Partial<Bag> | undefined;
+    return b && Array.isArray(b.once) ? (b as Bag) : null;
+  }
+  function marked(idea: Idea): boolean {
+    return bag()?.once.includes(idea) ?? false;
+  }
+  function mark(idea: Idea): void {
+    if (marked(idea)) return;
+    const b = bag();
+    if (b) b.once.push(idea);
+    else s.content[HOME_BAG] = { ...((s.content[HOME_BAG] as object | undefined) ?? {}), once: [idea] };
+  }
+  /** What the numbers show now (marks aside). */
+  function shows(idea: Idea): boolean {
+    switch (idea) {
+      case 'roof':
+        return ctx.homes > 0 || s.houseAt !== null;
+      case 'shape':
+        return s.discovered.length > 0;
+      case 'almanac':
+        return s.chapter > 1;
+      case 'fire':
+        return s.night.grants > 0 || s.fire.level > 0 || s.chapter > 1;
+      case 'people':
+        return s.people > 2;
+      case 'orchard':
+        return false;
+      case 'gold':
+        return s.gold > 0 || s.chapter >= PAST_THE_STALL || s.bought.blocks > 0 || ctx.found.some((p) => SELLERS.has(p.kind));
+      case 'buying':
+        return s.bought.blocks > 0;
+      case 'chain':
+        return ctx.links.some((l) => l.good === 'loaves' && l.share > 0);
+      case 'wish':
+        return false;
+      case 'flag':
+        return ctx.flags > 0 || ctx.homeTownsAt.length > 1;
+    }
+  }
+  /** What a look shows that may go again (the seller pulled down, the loaf's chain broken, the Flag lost): marked once seen. */
+  const PASSING: readonly Idea[] = ['gold', 'chain', 'flag'];
+  function knows(idea: Idea): boolean {
+    if (marked(idea)) return true;
+    if (!shows(idea)) return false;
+    if (PASSING.includes(idea)) mark(idea);
+    return true;
+  }
+  function teach(idea: Idea): void {
+    if (TAUGHT_BY_TAP.has(idea)) mark(idea);
+  }
+  function notice(): void {
+    for (const idea of PASSING) knows(idea);
+  }
+  return { knows, mark, teach, notice };
+}

@@ -5,7 +5,7 @@ import { edgeKey, key } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import { createEmpire } from '../lights-api';
 import { coinOf, happinessFactor } from './empire';
-import { play, played, town } from './testing';
+import { knowingGold, play, played, town } from './testing';
 import { BOAT_EVERY, BOAT_MAX, COIN_SUMS, FIRST_BOAT, RATE, SPECIAL, WRECK_BLOCKS } from './tuning';
 import { FIRST_DAWN, FIRST_DARK } from './sky';
 
@@ -117,7 +117,7 @@ describe('gold', () => {
   });
 
   test('a special is bought with gold and then may be placed', () => {
-    const e = createEmpire(1, null, 0);
+    const e = knowingGold();
     // Reach chapter 2 (where the stall joins the tray) and earn its price by fishing.
     const { t } = played((b) => b.house(10, 10, { w: 2, d: 2 }), e);
     play(e, FIRST_DAWN + 1);
@@ -191,7 +191,7 @@ describe('chapter 1', () => {
 
 describe('keep the fire in', () => {
   test('the fire burns down by thirds of the night; a spar makes it bright and brings the next thing; never to embers: +2 blocks at dawn', () => {
-    const e = createEmpire(1, null, 0);
+    const e = knowingGold();
     played((b) => b.house(10, 10, { w: 2, d: 1 }), e);
     const held: number[] = [];
     e.on('fireHeld', (p) => held.push(p.blocks));

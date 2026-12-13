@@ -242,3 +242,25 @@ export const BLOCK_WORKS = { every: 60 } as const;
 
 /** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
 export const FLAG_TOWN = { apart: 40 } as const;
+
+/**
+ * Lend a hand (Home 02): a tap sends the nearest free person by the walk. A hand is offered only when a free
+ * person can walk to it in `reach` steps or fewer. Until the town has two awake, `castaways` free people sit at
+ * the fire. The wreck's `spars` spars lie within `sparReach` steps of the fire, at least `sparMin` from it and
+ * `sparApart` columns from each other. A tree felled by hand pays `fellBlocks` and leaves a sapling that is a
+ * tree again after `saplingDays` town days.
+ */
+export const HANDS = { reach: 40, spars: 5, castaways: 2, sparReach: 12, sparMin: 3, sparApart: 3, fellBlocks: 1, saplingDays: 2 } as const;
+
+/**
+ * Blocks before gold (Home 02): until the town knows gold, nothing pays gold, a Discovery pays Blocks only
+ * (`prizeMin` to `prizeMax` for the first `first`), Blocks cannot be bought, the wreck's barrel pays
+ * `barrelBlocks`, and the first Stall costs `stallBlocks` Blocks.
+ */
+export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 4, barrelBlocks: 1 } as const;
+
+/**
+ * The first dusk (Home 02): a new Empire opens at dawn, so its first dusk comes after dawn and the whole day,
+ * 315 s of play (the order asks no sooner than 240; today's opening has night at 90). Seconds of play.
+ */
+export const FIRST_DUSK = 315;

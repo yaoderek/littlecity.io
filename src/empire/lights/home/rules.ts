@@ -5,15 +5,28 @@ import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
-import { type BigDayKind, type Empire, type Gathering, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS } from '../../lights-api';
+import { type BigDayKind, type Empire, type Gathering, type Idea, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { stanceOf } from '../neighbours/towns';
-import { BARN_REACH, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
+import { BARN_REACH, BEFORE_GOLD, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
 import { MADE_FROM } from './chains';
 import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
 import type { Found } from './gold';
 import { happinessOf, lowestOf, wantsOf } from './happiness';
 import { staff } from './staff';
+import { ideasOf, type Ideas } from './ideas';
+import { lendingOf, type Lending } from './lend';
+import { FIRST_DUSK } from './tuning';
+import { ledgerApi } from '../shared/ledger';
+import { FIRST_DAWN, skyAt } from '../sky';
+
+/** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
+const homeOf = new WeakMap<Ctx, { ideas: Ideas; lending: Lending; firstStall(): boolean }>();
+
+/** The sky of a game that opens at dawn (Home 02): its first dusk comes FIRST_DUSK seconds of play in. */
+export function skyFromDawn(t: number): ReturnType<typeof skyAt> {
+  return skyAt(t + FIRST_DAWN);
+}
 
 /** Happiness multiplies what the town makes: ×0.6 at 0, ×1 at 50, ×1.5 at 100 (design 7.4). */
 export function happinessFactor(h: number): number {
@@ -36,6 +49,13 @@ const GROWERS = new Set<ProducerKind>(['wheat-field', 'orchard', 'paddock', 'her
 export function installHome(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
+  const ideas = ideasOf(ctx);
+  /** Blocks before gold (Home 02): until the town knows gold, nothing pays gold. */
+  const goldKnown = () => ideas.knows('gold');
+  const payAll = ctx.pay;
+  ctx.pay = (gold, at, why) => {
+    if (goldKnown()) payAll(gold, at, why);
+  };
   /** People counted: those whose homes stand on clear land (a lost light's people sleep with its land). */
   function awake(): number {
     return Math.min(s.people, ctx.homes);
@@ -164,6 +184,13 @@ export function installHome(ctx: Ctx): void {
     }
     // The rock fisher is a worker of the town, earning through the stall she feeds.
     if (s.taught.fisher) ctx.list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true, worker: s.taught.fisher.home });
+    // Blocks before gold (Home 02): the town earns nothing until it knows gold (a seller stands, gold is held).
+    ideas.notice();
+    if (!goldKnown()) {
+      ctx.rate = 0;
+      for (const p of ctx.list) p.rate = 0;
+      for (const l of ctx.links) l.rate = 0;
+    }
     ctx.byKey = new Map(ctx.list.map((p) => [p.key, p]));
   }
   function golden(key: string): boolean {
@@ -180,6 +207,7 @@ export function installHome(ctx: Ctx): void {
     return t >= SWELL.sizes[3] ? 3 : t >= SWELL.sizes[2] ? 2 : t >= SWELL.sizes[1] ? 1 : 0;
   }
   function ripeGold(p: Producer): number {
+    if (!goldKnown()) return 0;
     // Its worth when it ripens, and half its grower's rate for every second it has waited since.
     const swell = SWELL.perSecond * p.rate * waited(p.key);
     return Math.round((Math.max(RIPE_MIN, RIPE_SECONDS * p.rate) + swell) * (golden(p.key) ? RIPE_GOLDEN : 1));
@@ -298,15 +326,37 @@ export function installHome(ctx: Ctx): void {
     ctx.checkChapter();
     emit('changed', null);
   }
-  function feedSpar(): SparGrant | null {
+  /** Spars fed this session, by their place (sparsAt): a reload lays the ones left again. */
+  const sparTaken = new Set<number>();
+  function nextGrant(): SparGrant {
+    return SPAR_GRANTS[Math.min(s.night.grants, SPAR_GRANTS.length - 1)]!;
+  }
+  function sparPays(): { gold: number; blocks: number } {
+    const g = nextGrant();
+    if (g === 'barrel') return goldKnown() ? { gold: FIRE_NIGHT.barrelGold, blocks: 0 } : { gold: 0, blocks: BEFORE_GOLD.barrelBlocks };
+    return g === 'chest' ? { gold: 0, blocks: FIRE_NIGHT.chestBlocks } : { gold: 0, blocks: 0 };
+  }
+  /** A spar thrown on the fire: the one at place `i`, or (by the old call) the first still lying. */
+  function feedSpar(i?: number): SparGrant | null {
     const n = s.night;
     if (n.first !== 'night' || n.spars <= 0) return null;
+    if (i === undefined) {
+      const first = lending.sparsAt()[0];
+      if (first) sparTaken.add(Number(first.key.slice(5)));
+    } else {
+      if (sparTaken.has(i)) return null;
+      sparTaken.add(i);
+    }
     n.spars--;
     n.brightAt = n.progress;
-    const grant = SPAR_GRANTS[Math.min(n.grants, SPAR_GRANTS.length - 1)]!;
+    const grant = nextGrant();
     n.grants++;
     const at = ctx.firstHome ?? ctx.found[0]?.at ?? 0;
-    if (grant === 'barrel') ctx.pay(FIRE_NIGHT.barrelGold, at, 'spar');
+    // The barrel: gold once the town knows it, a Block before (Home 02).
+    if (grant === 'barrel') {
+      if (goldKnown()) ctx.pay(FIRE_NIGHT.barrelGold, at, 'spar');
+      else ctx.addBlocks(BEFORE_GOLD.barrelBlocks, at, 'fire');
+    }
     else if (grant === 'chest') ctx.addBlocks(FIRE_NIGHT.chestBlocks, at, 'fire');
     else if (grant === 'survivor') {
       if (awake() < ctx.homes) {
@@ -334,6 +384,11 @@ export function installHome(ctx: Ctx): void {
           at = near;
         }
         ctx.pencilled = null;
+      }
+      // Blocks before gold (Home 02): Blocks only, and the first few BEFORE_GOLD.prizeMin to prizeMax.
+      if (!goldKnown()) {
+        const blocks = s.discovered.length < BEFORE_GOLD.first ? Math.max(BEFORE_GOLD.prizeMin, Math.min(BEFORE_GOLD.prizeMax, prize.blocks)) : prize.blocks;
+        prize = { blocks, gold: 0 };
       }
       s.discovered.push(entry.id);
       s.blocksIn += prize.blocks;
@@ -498,13 +553,61 @@ export function installHome(ctx: Ctx): void {
     }
     return changed;
   }
-  Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar, discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
+  /** The first Stall, while the town knows no gold, is bought with Blocks (Home 02). */
+  function firstStall(): boolean {
+    return !goldKnown() && (s.owned.stall ?? 0) === 0 && (s.bought.specials.stall ?? 0) === 0;
+  }
+  const lending = lendingOf(ctx, {
+    goldKnown,
+    sparPays,
+    feedSparAt: (i) => feedSpar(i),
+    sparTaken,
+    ripePays: (k) => {
+      const p = ctx.byKey.get(k);
+      return p ? ripeGold(p) : 0;
+    },
+    ate: (kind) => {
+      if (kind === 'orchard') ideas.mark('orchard');
+    },
+  });
+  homeOf.set(ctx, { ideas, lending, firstStall });
+  Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar: () => feedSpar(), discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
 }
 
 export function homeApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
   const emit = ctx.emit;
+  const home = homeOf.get(ctx)!;
+  const ledger = ledgerApi(ctx);
   return {
+    // Lend a hand (Home 02).
+    hands: () => home.lending.hands(),
+    lend: (k) => home.lending.lend(k),
+    lent: (k) => home.lending.lent(k),
+    unlend: (k) => home.lending.unlend(k),
+    sparsAt: () => home.lending.sparsAt(),
+    saplings: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
+    // Ideas (Home 02).
+    knows: (idea: Idea) => home.ideas.knows(idea),
+    teach: (idea: Idea) => home.ideas.teach(idea),
+    // Blocks before gold (Home 02).
+    get firstDusk() {
+      return FIRST_DUSK;
+    },
+    priceInBlocks: (p) => (p === 'stall' && home.firstStall() ? BEFORE_GOLD.stallBlocks : null),
+    buyBlocks(n) {
+      if (!home.ideas.knows('gold')) return false;
+      return ledger.buyBlocks!(n);
+    },
+    buySpecial(p) {
+      if (p !== 'stall' || !home.firstStall()) return ledger.buySpecial!(p);
+      if (SPECIAL[p].chapter > s.chapter || ctx.blocksLeft() < BEFORE_GOLD.stallBlocks) return false;
+      s.lost.blocks += BEFORE_GOLD.stallBlocks; // spent, outside the world
+      s.owned[p] = (s.owned[p] ?? 0) + 1;
+      s.bought.specials[p] = (s.bought.specials[p] ?? 0) + 1;
+      emit('changed', null);
+      return true;
+    },
     get rate() {
       return ctx.rate;
     },
