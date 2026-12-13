@@ -7,7 +7,7 @@ import { key } from '@/core/grid';
 import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
-import gold, { blockCardsNow, COIN_SIZE, expectBlockCards, FLY, goldOn, onBlockCards, onStarsLanded, RISE, riseTo, steady } from './gold.system';
+import gold, { blockCardsNow, COIN_SIZE, expectBlockCards, firstSale, FLY, goldOn, onBlockCards, onStarsLanded, RISE, riseTo, steady } from './gold.system';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
 function run(e: FakeEmpire | null) {
@@ -102,6 +102,29 @@ describe('steady income raises no coin (Derek, 2026-12-09)', () => {
     expect(steady({ at: 5 }, () => [{ at: 5 }])).toBe(true);
     expect(steady({ at: 5, why: 'deal' }, () => [{ at: 5 }])).toBe(false);
     expect(COIN_SIZE).toBeCloseTo(1 / 1.4);
+  });
+
+  test('(Home 06a) the first sale: one coin from the Stall, once; never again for steady pay', () => {
+    const stall = key(10, 1, 10);
+    const e = fakeEmpire({ producers: [{ key: 'stall@1', kind: 'stall', at: stall, rate: 0.3, staffed: true, worker: key(1, 1, 1) }] });
+    let bought = false;
+    Object.assign(e, { gold: 1, chapter: 2, knows: (idea: string) => idea === 'buying' && bought });
+    const { step, on } = run(e);
+    step(0.1);
+    e.emit('earned', { at: stall, gold: 1, why: 'rate' } as never);
+    step(1.2);
+    expect(on().launched).toBe(1);
+    Object.assign(e, { gold: 2 });
+    e.emit('earned', { at: stall, gold: 1, why: 'rate' } as never);
+    step(1.2);
+    expect(on().launched).toBe(1);
+    // What counts as the first sale: no gold before this pay, nothing ever bought with gold, the Stall's chapter.
+    expect(firstSale({ gold: 1, chapter: 2, knows: () => false }, 1)).toBe(true);
+    expect(firstSale({ gold: 40, chapter: 2, knows: () => false }, 1)).toBe(false);
+    expect(firstSale({ gold: 1, chapter: 2, knows: () => true }, 1)).toBe(false);
+    expect(firstSale({ gold: 1, chapter: 3, knows: () => false }, 1)).toBe(false);
+    expect(firstSale({ gold: 1 }, 1)).toBe(false);
+    bought = true;
   });
 
   test('blocks: each card says when it lands at the Blocks count, and what is still flying or still to come', () => {
