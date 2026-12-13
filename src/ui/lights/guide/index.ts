@@ -101,7 +101,8 @@ export function createGuide(o: {
   square2.setAttribute('data-square', 'top');
   ghost.append(square, square2);
   ghost.style.display = 'none';
-  // (Kept while the interface is put away: at the helm its own steps are still said. ./guide.css, frame().)
+  // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
+  // fight or a film nothing is said, Platform 07.)
   const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
 

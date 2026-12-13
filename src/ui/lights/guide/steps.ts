@@ -88,8 +88,6 @@ export interface Step {
   kind: 'do' | 'read' | 'standing';
   /** It moves the chapter's goal on (The town asks leads with it). */
   goal?: true;
-  /** It is said at the helm too (everything else waits while the interface is put away). */
-  aboard?: true;
   /** A chapter's card (Platform 07): said before anything else the moment it can be seen, never held back. */
   mark?: true;
   when(f: Facts): boolean;
@@ -345,21 +343,14 @@ export const STEPS: readonly Step[] = [
     text: () => t('Tap the wheel over the boat to take the helm.'),
     point: () => [{ over: '[data-ui="sea-helm"]' }],
   },
-  {
-    id: 'reach',
-    chapter: 3,
-    kind: 'read',
-    aboard: true,
-    // (The keys are the helm's own hint: src/empire/jobs/helm.ts.)
-    when: (f) => f.atHelm,
-    text: () => t('Things in reach show a pill. Press E or tap it to act.'),
-  },
+  // (Platform 07: the helm's own lesson, "Things in reach…", is cut. At a helm the guide says nothing; the sea's
+  // ring round the thing in reach, with its one word and its E, and its keys line once, teach the helm.)
   {
     id: 'beacon',
     chapter: 3,
     kind: 'standing',
     goal: true,
-    aboard: true,
+    // (Said ashore once the helm is known, and the goal's line; at a helm it waits like everything else.)
     when: (f) => f.chapter === 3 && f.boat.repaired && (f.atHelm || f.seen.has('helm') || f.taught.has('helm')),
     done: (f) => f.seen.has('relit') || f.chapter > 3,
     text: (f) => t('Sail to the dead beacon and relight it for {gold} gold: that shore clears.', { gold: goldText(f.beaconPrice) }),
@@ -488,8 +479,8 @@ export function advance(
   f: Facts,
   p: Progress,
   dt: number,
-  /** `paused`: the note cannot be seen now (only what was done is marked). `only`: the steps that may be said now. */
-  o: { paused?: boolean; only?(s: Step): boolean } = {},
+  /** `paused`: the note cannot be seen now (only what was done is marked): `outOfSight`. */
+  o: { paused?: boolean } = {},
 ): { step: Step | null; changed: boolean } {
   let changed = false;
   const teach = (id: string): void => {
@@ -502,12 +493,11 @@ export function advance(
   for (const s of steps) if (!p.taught.has(s.id) && s.done?.(f)) teach(s.id);
   // Out of sight, nothing is being read: the note on screen keeps its place and its time.
   if (o.paused) return { step: null, changed };
-  const wanted = (s: Step): boolean => !p.taught.has(s.id) && (o.only?.(s) ?? true) && s.when(f);
+  const wanted = (s: Step): boolean => !p.taught.has(s.id) && s.when(f);
   const current = p.showing ? (steps.find((s) => s.id === p.showing) ?? null) : null;
   if (current) {
     p.shownFor += dt;
     if (p.taught.has(current.id)) p.showing = null;
-    else if (!(o.only?.(current) ?? true)) p.showing = null;
     else if (!current.when(f)) {
       // No longer wanted: acted on if it was read long enough, else it comes back when wanted again.
       if (p.shownFor >= ACTED) teach(current.id);

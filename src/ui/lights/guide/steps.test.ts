@@ -142,10 +142,6 @@ describe('one thing at a time', () => {
     expect(advance(STEPS, factsAt({ taught: p.taught, ...broke, hands: { tree: true } }), p, 30, { paused: true }).step).toBeNull();
     expect(advance(STEPS, factsAt({ taught: p.taught, ...broke, blocks: 2, seen: seen('felled') }), p, 30, { paused: true }).step).toBeNull();
     expect(p.taught.has('tree')).toBe(false);
-    // At the helm only the helm's own steps are said.
-    const helm = { chapter: 3, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') };
-    p.taught = new Set(taughtBefore(STEPS, 3));
-    expect(advance(STEPS, factsAt({ taught: p.taught, ...helm, blocks: 0 }), p, 1, { only: (s) => s.aboard === true }).step?.aboard).toBe(true);
   });
 
   test('with nothing else to say, a read note stays until "next"', () => {
@@ -195,15 +191,15 @@ describe('remembered and replayable', () => {
     expect(taughtBefore(STEPS, 1)).toEqual([]);
   });
 
-  test('chapter 3 from an old save: the chapter, then the boat, the helm, the keys', () => {
+  test('chapter 3 from an old save: the chapter, then the boat, the helm, then the beacon once she is left', () => {
     const p = fresh();
     p.taught = new Set(taughtBefore(STEPS, 3));
     const at = { chapter: 3, night: 1, placed: 9, blocks: 30, gold: 2000 };
     expect(show(p, at)).toBe('chapter-3');
     expect(show(p, at, READ)).toBe('repair');
     expect(show(p, { ...at, boat: { repaired: true, cost: 20 } })).toBe('helm');
-    expect(show(p, { ...at, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') })).toBe('reach');
-    expect(STEPS.find((s) => s.id === 'reach')!.aboard).toBe(true);
+    expect(advance(STEPS, factsAt({ taught: p.taught, ...at, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') }), p, 1, { paused: true }).step).toBeNull();
+    expect(show(p, { ...at, boat: { repaired: true, cost: 20 }, seen: seen('helm') })).toBe('beacon');
   });
 });
 
@@ -363,6 +359,33 @@ describe("nothing over the sea but the sea (Platform 07): the chapter's card wai
     loaded.progress.taught.add('chapter-4');
     const again = progressFrom(JSON.parse(JSON.stringify(keptOf(loaded.progress, false))), false, 4);
     expect(play(again.progress, { chapter: 4 }, 5)).not.toContain('chapter-4');
+  });
+
+  test("at a helm the guide's step is unchanged over 120 s: nothing advances, times out or counts as seen; left, it is where it was", () => {
+    const p = past(3);
+    p.taught.add('chapter-3');
+    // A read note on screen (a sail in sight) with another waiting behind it (the beacon): it would pass after READ.
+    const at = { chapter: 3, seen: seen('helm', 'sail') };
+    p.taught.delete('sail');
+    expect(play(p, at, 2)).toEqual(Array(10).fill('sail'));
+    const before = { showing: p.showing, shownFor: p.shownFor, taught: [...p.taught] };
+    expect(play(p, at, 120, { helm: true }).every((x) => x === null)).toBe(true);
+    expect({ showing: p.showing, shownFor: p.shownFor, taught: [...p.taught] }).toEqual(before);
+    // Left: the same note, its time running on from where it stopped, and only then it passes.
+    expect(play(p, at, TURN)).toEqual(['sail']);
+    const rest = play(p, at, READ);
+    const left = Math.floor((READ - before.shownFor) / TURN) - 2;
+    expect(rest.slice(0, left).every((x) => x === 'sail')).toBe(true);
+    expect(rest.at(-1)).toBe('beacon');
+  });
+
+  test("the helm's own lesson is cut: nothing is said for being at a helm, and no step is said there", () => {
+    expect(STEPS.some((s) => s.id === 'reach')).toBe(false);
+    expect(STEPS.some((s) => s.text(factsAt({ atHelm: true })).includes('Things in reach'))).toBe(false);
+    expect(STEPS.some((s) => 'aboard' in s)).toBe(false);
+    // The wheel ashore and the beacon's goal are kept.
+    expect(STEPS.some((s) => s.id === 'helm')).toBe(true);
+    expect(STEPS.some((s) => s.id === 'beacon')).toBe(true);
   });
 
   test('a broken or missing save never throws: a new empire from nothing, an old one with earlier chapters taught', () => {
