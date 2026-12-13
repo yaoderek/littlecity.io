@@ -24,7 +24,8 @@ import { firePoint } from '@/life/lights/shore/fire';
 import { el } from '../../dom';
 import type { Empire } from '../api';
 import { roofSpot, type P2 } from './spot';
-import { advance, firstThing, STEPS, taughtBefore, type Facts, type Progress, type Seen, type Step, type Target } from './steps';
+import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
+import { advance, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
@@ -35,7 +36,8 @@ export interface GuideSource {
   keep(): void;
   /** A new empire, never opened before. */
   readonly fresh: boolean;
-  /** The job being played (the helm, fishing…), or null. */
+  /** The job being played (the helm, fishing…), or null. (Not read since Platform 07: "at a helm" is
+   *  src/life/lights/at-helm's `atHelm()`, and any other job puts the interface away.) */
   job?(): string | null;
   /** The landing's fire and the wreck (columns). */
   readonly fire?: P2;
@@ -104,20 +106,15 @@ export function createGuide(o: {
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ── what is remembered (the empire's save) ──
-  const read = (): { taught: string[]; off: boolean } | null => {
-    const g = o.source.kept.guide as { taught?: unknown; off?: unknown } | undefined;
-    if (!g || typeof g !== 'object' || !Array.isArray(g.taught)) return null;
-    return { taught: g.taught.filter((x): x is string => typeof x === 'string'), off: g.off === true };
-  };
-  const was = read();
   // An empire saved before the guide (or opened at a later chapter) counts every earlier chapter as taught.
-  const progress: Progress = { taught: new Set(was ? was.taught : o.source.fresh ? [] : taughtBefore(STEPS, empire().chapter)), showing: null, shownFor: 0 };
-  let off = was?.off ?? false;
+  const was = progressFrom(o.source.kept.guide, o.source.fresh, empire().chapter);
+  const progress = was.progress;
+  let off = was.off;
   const save = (): void => {
-    o.source.kept.guide = { v: 1, taught: [...progress.taught], off };
+    o.source.kept.guide = keptOf(progress, off);
     o.source.keep();
   };
-  if (!was) save();
+  if (!was.had) save();
 
   // ── what has happened in this sitting ──
   const seen = new Set<Seen>();
@@ -145,6 +142,8 @@ export function createGuide(o: {
   };
   window.addEventListener('click', onClick, true);
   offs.push(() => window.removeEventListener('click', onClick, true));
+  // Taken or left a helm: the steps are looked at again on the next frame (a card owed shows within a second).
+  offs.push(onAtHelm(() => (frames = 0)));
 
   const parent = (): HTMLElement | null => root.parentElement;
   const visible = (sel: string): HTMLElement | null => {
@@ -173,8 +172,8 @@ export function createGuide(o: {
     const earning = stalls.filter((p) => p.staffed && p.rate > 0).length;
     const flag = specials.find((s) => s.piece === 'flag');
     const raised = e.chapter > 2 || (e.chapter === 2 && e.goal.done - (e.people >= 12 ? 1 : 0) - (earning > 0 ? 1 : 0) > 0);
-    const job = o.source.job?.() ?? null;
-    if (job === 'helm') seen.add('helm');
+    const helm = atHelm();
+    if (helm) seen.add('helm');
     if (o.asksOpen()) seen.add('asks');
     if (e.spars < SPARS) seen.add('spar');
     const links = e.links();
@@ -204,7 +203,7 @@ export function createGuide(o: {
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]') },
       boat: { ...e.boat, oil: e.kit.oil },
       beaconPrice: e.beaconPrice,
-      atHelm: job === 'helm',
+      atHelm: helm,
       trader: e.traderHere() !== null,
       raid: e.raiding !== null,
       gun: !!visible('[data-ui="gun-bubble"]'),
@@ -472,10 +471,10 @@ export function createGuide(o: {
             beside = null;
             onTop = null;
           }
-          // Put away with the interface (a job, the flag's moment) nothing is read; at the helm, only its own steps.
-          const hud = host.classList.contains('lc-hud-hidden');
-          const atHelm = now.atHelm;
-          const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: map || (hud && !atHelm), ...(hud && atHelm ? { only: (s: Step) => s.aboard === true } : {}) });
+          // (Platform 07) Put away with the interface (a job, a fight, the flag's moment, a film) or at a helm,
+          // nothing is read: the note keeps its place and its time, and a chapter's card waits until she is left.
+          const away = outOfSight({ map, hud: host.classList.contains('lc-hud-hidden'), helm: now.atHelm });
+          const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: away });
           step = r.step;
           if (r.changed) save();
         } catch (error) {
@@ -498,7 +497,7 @@ export function createGuide(o: {
           note.style.bottom = `${Math.round(hr.bottom - top + 8)}px`;
         }
       }
-      const away = map || (host.classList.contains('lc-hud-hidden') && !(step?.aboard && now?.atHelm));
+      const away = outOfSight({ map, hud: host.classList.contains('lc-hud-hidden'), helm: atHelm() });
       const want = away ? null : step;
       if (want !== written) {
         // The old note leaves; the new one comes after a breath.

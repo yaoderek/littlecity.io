@@ -90,6 +90,8 @@ export interface Step {
   goal?: true;
   /** It is said at the helm too (everything else waits while the interface is put away). */
   aboard?: true;
+  /** A chapter's card (Platform 07): said before anything else the moment it can be seen, never held back. */
+  mark?: true;
   when(f: Facts): boolean;
   /** The player has done it already, by any route: taught without being shown. */
   done?(f: Facts): boolean;
@@ -118,8 +120,12 @@ const needPeople = (f: Facts, n: number): boolean => f.people < n;
 const PEOPLE_2 = 12;
 const PEOPLE_5 = 80;
 
-/** A chapter's beginning, marked once: its name and one line of story. */
-const chapterMark = (n: number, text: () => string): Step => ({ id: `chapter-${n}`, chapter: n, kind: 'read', aboard: true, when: (f) => f.chapter === n, text });
+/**
+ * A chapter's beginning, marked once: its name and one line of story. (Platform 07) It waits while nothing can
+ * be seen (at a helm, in a fight, while a film plays) and is said first the moment she is left; a chapter
+ * already passed is done by that route, so only the latest chapter's card is ever owed.
+ */
+const chapterMark = (n: number, text: () => string): Step => ({ id: `chapter-${n}`, chapter: n, kind: 'read', mark: true, when: (f) => f.chapter === n, done: (f) => f.chapter > n, text });
 
 export const STEPS: readonly Step[] = [
   // ── 1. Landfall ──
@@ -511,15 +517,48 @@ export function advance(
       p.showing = null;
     }
   }
-  const first = steps.find(wanted) ?? null;
+  // A chapter's card owed goes first (a chapter that turned while nothing could be seen is told at once).
+  const mark = steps.find((s) => s.mark === true && wanted(s)) ?? null;
+  const first = mark ?? steps.find(wanted) ?? null;
   const held = p.showing ? (steps.find((s) => s.id === p.showing) ?? null) : null;
-  // The one on screen holds a moment against a more pressing one.
-  const step = held && first && held !== first && p.shownFor < HOLD ? held : first;
+  // The one on screen holds a moment against a more pressing one (never against a chapter's card).
+  const step = held && first && held !== first && !mark && p.shownFor < HOLD ? held : first;
   if ((step?.id ?? null) !== p.showing) {
     p.showing = step?.id ?? null;
     p.shownFor = 0;
   }
   return { step, changed };
+}
+
+/**
+ * Nothing the guide says can be seen now (Platform 07): the view is a map, the interface is put away (a job, a
+ * fight, the flag's moment or another film), or she is at a helm (src/life/lights/at-helm). Then `advance` is
+ * paused: the note on screen keeps its place and its time, nothing times out or counts as seen.
+ */
+export function outOfSight(o: { map: boolean; hud: boolean; helm: boolean }): boolean {
+  return o.map || o.hud || o.helm;
+}
+
+/** What the empire's save keeps of the guide (`state.guide`). */
+export interface KeptGuide {
+  v: 1;
+  taught: string[];
+  off: boolean;
+}
+
+export function keptOf(p: Progress, off: boolean): KeptGuide {
+  return { v: 1, taught: [...p.taught], off };
+}
+
+/**
+ * The guide's memory from the save's `state.guide`. None (or a broken one): a new empire starts from nothing; an
+ * empire saved before the guide (or opened at a later chapter) counts every earlier chapter as taught.
+ */
+export function progressFrom(kept: unknown, fresh: boolean, chapter: number): { progress: Progress; off: boolean; had: boolean } {
+  const g = kept as { taught?: unknown; off?: unknown } | null | undefined;
+  const had = !!g && typeof g === 'object' && Array.isArray(g.taught);
+  const taught = had ? (g!.taught as unknown[]).filter((x): x is string => typeof x === 'string') : fresh ? [] : taughtBefore(STEPS, chapter);
+  return { progress: { taught: new Set(taught), showing: null, shownFor: 0 }, off: had && g!.off === true, had };
 }
 
 /** The single next thing toward the chapter's goal (The town asks leads with it), or null. */
