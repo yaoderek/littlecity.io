@@ -44,6 +44,7 @@ import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
+import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
@@ -145,8 +146,11 @@ export function startSea(host: SeaHost): Sea {
     return out;
   };
   let world = host.world();
+  // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
+  let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
   const voyage = createVoyage({
     plan,
+    landing: (id) => stepsFor(id),
     height: host.height,
     material: host.material,
     atSea: atSeaOf(world),
@@ -245,10 +249,14 @@ export function startSea(host: SeaHost): Sea {
     return done;
   };
   /** What relighting the lighthouse she lies off costs: its own price in the chain. */
+  const hereId = (): string | null => voyage.relighting?.id ?? voyage.reached?.id ?? null;
   const priceHere = (): number => {
-    const id = voyage.relighting?.id ?? voyage.reached?.id;
+    const id = hereId();
     return id ? priceOf({ empire }, id) : empire.beaconPrice;
   };
+  /** The relight's word and its too-poor line for the one she lies off: its name and its own price (the chain's lines). */
+  const relightHere = (): string => relightWord(empire, hereId() ?? '', priceHere()) ?? t('Relight · {gold} gold', { gold: priceHere() });
+  const takesHere = (): string => relightTakes(empire, hereId() ?? '', priceHere()) ?? t('Relighting the beacon takes {gold} gold', { gold: priceHere() });
   /**
    * A click on the open water at the helm (nothing tapped there): reserved for ships with guns, which will fire
    * where the player clicks. Unused for now.
@@ -404,7 +412,7 @@ export function startSea(host: SeaHost): Sea {
       return;
     }
     no(b);
-    if (why === 'gold') host.tell(t('Relighting the beacon takes {gold} gold', { gold: priceHere() }));
+    if (why === 'gold') host.tell(takesHere());
     else if (why === 'moving') host.tell(t('Let her lie still first'));
   });
   // The relighting settler's lantern: a warm point that never shrinks under 10 pixels, so he is followed.
@@ -509,7 +517,8 @@ export function startSea(host: SeaHost): Sea {
     const lit = empire.litWater();
     const out: Standing[] = [];
     for (const f of beacons) {
-      const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2;
+      // (Lighthouses 04: the Great one stands twice a lesser one's height above the mist, as it does in the world.)
+      const top = Math.max(groundAt(f.x, f.z), CLOUD_TOP) + 5.2 * (f.id === GREAT.id ? GREAT_TALL : 1);
       out.push({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, foot: CLOUD_TOP, head: top, kind: lit.some((l) => l.id === `beacon:${f.id}`) ? 'lit' : 'dead' });
     }
     // (Home's fire: the rules' own light once it burns, else where it is laid.)
@@ -542,6 +551,7 @@ export function startSea(host: SeaHost): Sea {
   // Each lighthouse's landing (its steps and ring bolt), drawn once her sight has taken the cloud off its rock:
   // near enough its lamp that, lying beside the steps, she is in reach of it.
   const stepsOf = beacons.map((f) => ({ f, at: landingFor({ x: f.x + 0.5, z: f.z + 0.5 }, voyage.berth, { size: plan.size, height: host.height }, FIND_REACH, plan.finds.filter((q) => q !== f).map((q) => ({ x: q.x + 0.5, z: q.z + 0.5 }))) }));
+  stepsFor = (id) => stepsOf.find((q) => q.f.id === id)?.at ?? null;
   const steps: NonNullable<SeaShow['steps']> = [];
   show.steps = steps;
   let stepsSeen = -1;
@@ -596,7 +606,7 @@ export function startSea(host: SeaHost): Sea {
     const el = document.createElement('div');
     el.className = 'lc-sea-name';
     el.dataset.ui = 'sea-name';
-    el.textContent = findName(q);
+    el.textContent = lighthouseName(empire, q.id) ?? findName(q);
     el.hidden = true;
     layer.appendChild(el);
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
@@ -612,7 +622,7 @@ export function startSea(host: SeaHost): Sea {
     relightAt = null;
     keepNow();
   });
-  const offRefused = voyage.on('refused', () => host.tell(t('Relighting the beacon takes {gold} gold', { gold: priceHere() })));
+  const offRefused = voyage.on('refused', () => host.tell(takesHere()));
 
   // ── saving ──
   let savedAt = { x: voyage.boat.x, z: voyage.boat.z, h: voyage.boat.heading };
@@ -746,7 +756,7 @@ export function startSea(host: SeaHost): Sea {
         tag.el.style.setProperty('--lift', `${lift}px`);
         if (!tag.el.hidden) stood.push({ x: sx, y: sy - lift, w: wide });
       }
-      fill(relightB, t('Relight · {gold} gold', { gold: priceHere() }));
+      fill(relightB, relightHere());
       place(relightB, top, !away && lying && relight);
       // At the helm: the one ring and the one word, as the helm's eye sees them.
       const eye = view.getEyeCamera();

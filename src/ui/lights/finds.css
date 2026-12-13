@@ -26,3 +26,26 @@
 }
 .lc-find-pills { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lc-find-pill.lc-sea-icon-only { padding: 5px; min-height: 30px; }
+/* The chain on the map (Lighthouses 04; the ink is src/life/lights/lighthouses/chart.ts): a ring round the next
+   lighthouse and a thinner one round the far one, each with its name and its gold beside it in the map's own
+   lettering (src/render/mapmarks.ts: 600 12px, ink over a paper edge); the Great one's larger tower. Never
+   tapped: the map's own mark under it opens the card. */
+.lc-chain-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lc-chain-marks[hidden] { display: none; }
+.lc-chain-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.lc-chain-mark > svg { position: absolute; overflow: visible; }
+.lc-chain-label {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  white-space: nowrap;
+  font: 600 12px/1.2 var(--lc-font);
+  color: #3a2f2a;
+  -webkit-text-stroke: 3.2px #fbf7ee;
+  paint-order: stroke fill;
+}
+.lc-chain-gold { display: flex; align-items: center; gap: 3px; }
+.lc-chain-gold .lc-coin { width: 11px; height: 11px; flex: none; }
+.lc-chain-far .lc-chain-label { opacity: 0.92; }

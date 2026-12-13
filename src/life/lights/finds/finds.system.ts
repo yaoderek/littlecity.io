@@ -38,6 +38,7 @@ import { hash, rand } from '@/core/rand';
 import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
+import { GREAT, GREAT_TALL, GREAT_WIDE } from '@/life/lights/lighthouses/chain';
 import { glintMesh } from '@/parts/lights/art';
 import { hearthMesh, smokePuffMesh } from '@/parts/lights/landfall';
 import {
@@ -90,6 +91,9 @@ interface Sitter {
 interface Beacon {
   lay: BeaconLay;
   tower: InstanceHandle;
+  /** How many times a lesser tower's height and width it stands (1; the Great one: GREAT_TALL and GREAT_WIDE). */
+  tall: number;
+  wide: number;
   /** The tower drawn lit (warmed stone, the pennant). */
   warm: boolean;
   lamp: InstanceHandle;
@@ -232,20 +236,22 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     const lay = beaconLay(shape, f);
     const p = lay.foot;
     const lit = status.done;
-    const tower = stage.spawnMesh(beaconMesh(lit), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH, 1, BEACON_WIDTH, M));
+    // (Lighthouses 04: the one place a beacon's height is chosen. The Great one stands twice a lesser one's, and broader.)
+    const tall = f.id === GREAT.id ? GREAT_TALL : 1, wide = f.id === GREAT.id ? GREAT_WIDE : 1;
+    const tower = stage.spawnMesh(beaconMesh(lit), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * wide, tall, BEACON_WIDTH * wide, M));
     if (lay.fire) add(hearthMesh(), place(lay.fire.x, lay.fire.y, lay.fire.z, 0.3, 1.4, 1.4, 1.4, M));
     const lamp = stage.spawnMesh(lampMesh(), HIDDEN);
-    d.beacon = { lay, tower, warm: lit, lamp, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
+    d.beacon = { lay, tower, tall, wide, warm: lit, lamp, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
     if (!lit) {
       // Two gulls on its gallery (they go up when it is lit).
-      const r = 0.62 * BEACON_WIDTH;
+      const r = 0.62 * BEACON_WIDTH * wide;
       for (let i = 0; i < capFor(2, 1, 0); i++) {
         const a = p.yaw + 0.9 + i * 2.4;
-        d.sitters.push(sitter(stage.spawn({ actor: 'gull' }, HIDDEN), { x: p.x + Math.sin(a) * r, y: p.y + 3.84, z: p.z + Math.cos(a) * r, yaw: a }, hash(st.seed, f.id, 'gull', i), 1.4));
+        d.sitters.push(sitter(stage.spawn({ actor: 'gull' }, HIDDEN), { x: p.x + Math.sin(a) * r, y: p.y + 3.84 * tall, z: p.z + Math.cos(a) * r, yaw: a }, hash(st.seed, f.id, 'gull', i), 1.4));
       }
     }
-    d.top = { x: p.x, y: p.y + BEACON.top + 0.3, z: p.z };
-    for (const y of [0.8, 1.8, 2.8, 3.9]) d.taps.push({ x: p.x, y: p.y + y, z: p.z, r: 0.6 });
+    d.top = { x: p.x, y: p.y + BEACON.top * tall + 0.3, z: p.z };
+    for (const y of [0.8, 1.8, 2.8, 3.9]) d.taps.push({ x: p.x, y: p.y + y * tall, z: p.z, r: 0.6 * wide });
   } else if (f.kind === 'timber') {
     d.timber = { firs: new Map() };
     d.top = { x: f.x + 0.5, y: groundY(shape, f.x, f.z) + 2.9, z: f.z + 0.5 };
@@ -345,13 +351,13 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
     if (!b.warm) {
       b.warm = true;
       b.tower.release();
-      b.tower = st.stage.spawnMesh(beaconMesh(true), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH, 1, BEACON_WIDTH, M));
+      b.tower = st.stage.spawnMesh(beaconMesh(true), place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * b.wide, b.tall, BEACON_WIDTH * b.wide, M));
     }
     for (const s of d.sitters) if (s.off < 0) s.off = 0;
     if (b.t !== Infinity) tellFinds(st.stage, { type: 'lit', find: d.find });
   }
   const { fire, spark } = lampSize(b.t === Infinity ? 99 : b.t);
-  const bowl = p.y + BEACON.bowl;
+  const bowl = p.y + BEACON.bowl * b.tall;
   // Flames are flat drawings: turned to the eye.
   const cam = appView()?.getCamera?.();
   const eye = cam ? (cam.yaw * Math.PI) / 180 : Math.PI / 4;
@@ -390,7 +396,7 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
         const w = st.signals.wind(p.x, p.z);
         const a = q.age;
         const sz = 0.18 * (1 + 2 * easeOut(a));
-        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, p.y + BEACON.top + 0.9 + 1.8 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
+        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, p.y + BEACON.top * b.tall + 0.9 + 1.8 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
         q.h.setParams(0.55 * burning * puffOpacity(a), q.turn);
       }
     }

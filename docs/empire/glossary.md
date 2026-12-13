@@ -52,6 +52,8 @@ share a name in any language.
 | squall (a thing met at sea: a dark cloud of rain and gusts) | 暴风雨 |
 | castaways (people adrift, taken aboard, who join the town) | 落难者 |
 | raft (the castaways') | 木筏 |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | 初光、枯灯、倾塔、诱船礁、堤头灯、红堡、铁壁、锚地、封灯、海门；大灯塔 |
+| Relight {name} · {gold} gold (the helm's word) | 重新点燃{name} · {gold} 金币 |
 
 ## 日本語 (ja)
 
@@ -95,6 +97,8 @@ game. Animals, birds and fish in katakana.
 | squall (a thing met at sea: a dark cloud of rain and gusts) | スコール |
 | castaways (people adrift, taken aboard, who join the town) | 遭難者 |
 | raft (the castaways') | いかだ |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | はじまりの灯、涸れたランプ、倒れた塔、難船荒らしの岩、突堤の灯、赤い砦、鉄の壁、泊地、封じられた灯、門；大灯台 |
+| Relight {name} · {gold} gold (the helm's word) | {name}をともし直す・{gold}金貨 |
 
 ## 한국어 (ko)
 
@@ -140,6 +144,8 @@ Every kind of isle is 섬, rocks are 바위.
 | squall (a thing met at sea: a dark cloud of rain and gusts) | 돌풍 |
 | castaways (people adrift, taken aboard, who join the town) | 조난자 |
 | raft (the castaways') | 뗏목 |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | 첫빛, 마른 등불, 무너진 탑, 난파꾼 바위, 방파제 등대, 붉은 요새, 철벽, 정박지, 봉인된 등대, 관문; 대등대 |
+| Relight {name} · {gold} gold (the helm's word) | {name}에 다시 불 붙이기 · {gold}골드 |
 
 ## Español (es)
 
@@ -186,6 +192,8 @@ earner's own article stays right.
 | squall (a thing met at sea: a dark cloud of rain and gusts) | chubasco |
 | castaways (people adrift, taken aboard, who join the town) | náufragos |
 | raft (the castaways') | balsa |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | Primera Luz, La Lámpara Seca, La Torre Caída, La Roca de los Raqueros, La Luz del Espigón, El Fuerte Rojo, El Muro de Hierro, El Fondeadero, La Luz Sellada, La Puerta; El Gran Faro |
+| Relight {name} · {gold} gold (the helm's word) | Volver a encender {name} · {gold} de oro |
 
 ## Português (pt, Brasil)
 
@@ -230,6 +238,8 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | squall (a thing met at sea: a dark cloud of rain and gusts) | borrasca |
 | castaways (people adrift, taken aboard, who join the town) | náufragos |
 | raft (the castaways') | jangada |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | Primeira Luz, A Lâmpada Seca, A Torre Caída, A Rocha dos Naufragadores, A Luz do Molhe, O Forte Vermelho, A Muralha de Ferro, O Ancoradouro, A Luz Selada, O Portão; O Grande Farol |
+| Relight {name} · {gold} gold (the helm's word) | Reacender {name} · {gold} de ouro |
 
 ## Français (fr)
 
@@ -275,6 +285,8 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | squall (a thing met at sea: a dark cloud of rain and gusts) | grain |
 | castaways (people adrift, taken aboard, who join the town) | naufragés |
 | raft (the castaways') | radeau |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | Première Lueur, La Lampe Sèche, La Tour Effondrée, Le Rocher des Naufrageurs, Le Feu du Môle, Le Fort Rouge, Le Mur de Fer, Le Mouillage, Le Feu Scellé, La Porte ; Le Grand Phare |
+| Relight {name} · {gold} gold (the helm's word) | Rallumer {name} · {gold} pièces d’or |
 
 ## Deutsch (de)
 
@@ -320,6 +332,8 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | squall (a thing met at sea: a dark cloud of rain and gusts) | Bö |
 | castaways (people adrift, taken aboard, who join the town) | Schiffbrüchige |
 | raft (the castaways') | Floß |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | Erstlicht, Die Trockene Lampe, Der Gefallene Turm, Der Strandräuberfels, Das Molenfeuer, Die Rote Festung, Die Eiserne Mauer, Der Ankerplatz, Das Versiegelte Licht, Das Tor; Der Große Leuchtturm |
+| Relight {name} · {gold} gold (the helm's word) | Neu entzünden: {name} · {gold} Gold |
 
 ## Türkçe (tr)
 
@@ -365,6 +379,8 @@ Coins are altın, as Turkish games call them.
 | squall (a thing met at sea: a dark cloud of rain and gusts) | sağanak |
 | castaways (people adrift, taken aboard, who join the town) | kazazedeler |
 | raft (the castaways') | sal |
+| The chain's lighthouses, 1 to 10; the Great one: Firstlight, The Dry Lamp, The Fallen Tower, Wreckers' Rock, The Mole Light, The Red Fort, The Iron Wall, The Anchorage, The Sealed Light, The Gate; The Great Lighthouse (src/life/lights/lighthouses/chain.lines.ts) | İlk Işık, Kuru Lamba, Yıkık Kule, Yağmacılar Kayası, Mendirek Feneri, Kızıl Kale, Demir Duvar, Demirleme Yeri, Mühürlü Fener, Kapı; Büyük Fener |
+| Relight {name} · {gold} gold (the helm's word) | Yeniden yak: {name} · {gold} altın |
 
 ## Skiff (all languages)
 

@@ -9,7 +9,7 @@ import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world'
 import { FIND_REACH } from '@/world/big/finds';
 import { LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
 import { HELM, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
-import { CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageRules } from './voyage';
+import { CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -44,11 +44,11 @@ function fakeRules(repaired = true, gold = 2000): VoyageRules & { told: string[]
   return r;
 }
 
-function boatIn(seed: number, rules = fakeRules(), saved?: unknown): { v: Voyage; w: EmpireWorld; field: ReturnType<typeof maskOf>; rules: typeof rules } {
+function boatIn(seed: number, rules = fakeRules(), saved?: unknown, landing?: VoyageHost['landing']): { v: Voyage; w: EmpireWorld; field: ReturnType<typeof maskOf>; rules: typeof rules } {
   const w = worldOf(seed);
   const fire = w.plan.landing.fire;
   const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
-  const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved });
+  const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved, ...(landing ? { landing } : {}) });
   return { v, w, field, rules };
 }
 
@@ -362,6 +362,26 @@ describe('the boat', () => {
     v.takeHelm(false);
     for (let i = 0; i < 40; i++) v.step(0.1, WIND);
     expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(12);
+  });
+
+  test('the rowing boat lands at the steps where there are steps, else on the nearest shore (Lighthouses 04)', () => {
+    const lieOff = (landing?: VoyageHost['landing']): Voyage => {
+      const { v, w } = boatIn(7, fakeRules(), undefined, landing);
+      sailTheWay(v, w);
+      v.takeHelm(false);
+      for (let i = 0; i < 60; i++) v.step(0.1, WIND);
+      expect(v.relight()).toBeNull();
+      return v;
+    };
+    const asked: string[] = [];
+    const steps = lieOff((id) => (asked.push(id), { x: 31.5, z: 42.5 }));
+    expect(asked).toEqual(['beacon']);
+    expect(steps.relighting?.shore).toEqual({ x: 31.5, z: 42.5 });
+    // No steps there (null), or a broken answer: the nearest shore, as before.
+    const plain = lieOff().relighting!.shore;
+    expect(lieOff(() => null).relighting?.shore).toEqual(plain);
+    expect(lieOff(() => ({ x: NaN, z: 1 })).relighting?.shore).toEqual(plain);
+    expect(plain).not.toEqual({ x: 31.5, z: 42.5 });
   });
 
   test('too little gold: nothing begins', () => {
