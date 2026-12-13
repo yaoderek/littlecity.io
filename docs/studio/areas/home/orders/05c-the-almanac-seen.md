@@ -57,3 +57,17 @@ The night, the morning, the lantern (05b). The storm (04b). New recipes. The cha
 If at turn 110 the three drawings are not in a picture, stop the rest and finish that.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Platform 07 has merged into the guide's files since this was written: the guide is paused at a helm, in a
+  fight and while a film plays, an owed chapter card is said first on being left, and the helm's `reach`
+  step is cut. Read its Result (`docs/studio/areas/platform/orders/07-nothing-over-the-sea.md`) before
+  touching `src/ui/lights/guide/**`, and keep its tests in `guide/steps.test.ts` green.
+- On the new landing, seen by me in the built preview (`.context/director/l3-second-block.png` and
+  `l3-almanac.png` in `wt-lights`): `ready=second-block` opens with 7 Blocks and the brush tip
+  ("…smaller square of them") behind the guide's note; `ready=almanac` opens with the spread over the wreck
+  and the town. Both are this order's. Seed 23's first plot stands on a height above the strand: the
+  first-roof count rule must hold there (5 Blocks).
+- Home 05b is running in `src/life/lights/shore/**` (all but `pencil*`), `src/ui/lights/firelight.ts` and
+  `src/render/**`: keep out of those. It may add one line for the morning boat and ask the guide to say it:
+  if its Result is on the trunk when you start, wire that line; if not, leave it.
