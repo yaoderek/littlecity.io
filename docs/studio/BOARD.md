@@ -7,10 +7,14 @@ finished phases move to `LOG.md`.
 
 - **Phase 0, Ground. Started 2026-12-13.** Orders in `areas/platform/orders/`:
   - 01 robot player: dropped by Derek (he is the playtester). Order kept for the record only.
-  - 02 the freeze: running (`studio/platform/02-freeze`, worktree `wt-studio-freeze`, browser).
+  - 02 the freeze: **merged** (`19ba74c8`). Cause: the page's first AudioContext was built inside the
+    first click. It is made at load now and the music shares it. Trader click 16.8 ms; raid click 33 ms,
+    and 50–67 ms with the browser set to want a click before sound, as a real Chrome does. This touches
+    Free build's sound too (digest unchanged): needs Derek's yes before any deploy, with the walkers fix.
+    `tools/freeze-check.mjs` re-measures it.
   - 03 rules split: running (`studio/platform/03-rules-split`, worktree `wt-studio-split`, no browser).
 - **Phase 1 opened beside it.** Sea survey running (`studio/sea/01-survey`, worktree `wt-studio-sea`,
-  browser, Fable). Home survey starts when the freeze agent frees its browser.
+  browser, Fable). Home survey running (`studio/home/01-survey`, worktree `wt-studio-home`, browser, Fable).
 - Nothing waiting to merge. Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466`.
 
 ## Next (in order)
@@ -33,6 +37,9 @@ that is the cost he meant.
 
 ## Parked (do not start without a reason)
 
+- A ship setting out stalls one frame 60–100 ms: `planDeparture` in `src/rules/life/ship-routes.ts` builds
+  the sea graph in one frame. Build it once per world or spread it. A Platform fix order, after order 04.
+- 180–230 ms frames while a scene opens: not looked into.
 - The interrupted raid fix on `lights/3-defence-b` (WIP, unchecked): input for Fighting's first order.
 - Joining the battle to the real Red Sails fort: Phase 3. The seams are listed in
   `docs/lights/requests/battle.md` and `nations.md`.
@@ -46,7 +53,7 @@ that is the cost he meant.
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 1 | 0 | 1 | 03 split (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Two cores | 1 | 0 | 0 | 0 | Sea survey (Fable) |
+| 1 Two cores | 2 | 0 | 0 | 0 | Sea and Home surveys (Fable) |
 
 ## Decisions (newest first)
 
