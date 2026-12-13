@@ -1,0 +1,21 @@
+/* The Empire's almanac and the names it gives (Home 05). Owner: Home (src/ui/lights/almanac.ts, names.ts). */
+
+/* A discovery's name on the ground: pencil, the paper showing behind the letters so it reads on grass or sand. */
+.lc-ground-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 4px;
+  white-space: pre;
+  pointer-events: none;
+  font-size: 17px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: #4a4440;
+  text-shadow: 0 0 2px var(--lc-card), 0 0 5px var(--lc-card), 0 0 9px var(--lc-card);
+  transform-origin: 50% 0;
+}
+.lc-ground-name span {
+  transition: opacity 0.12s linear;
+}

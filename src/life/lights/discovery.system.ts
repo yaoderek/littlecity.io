@@ -1,57 +1,75 @@
-// Discovery (design 7.5), as it is seen: the main reward, bigger than the plain game's unlock moment.
-// Owner: Town.
+// Discovery, as it is seen (design 7.5; Home 05: quiet and hand-drawn, no burst of stars). Owner: Town.
 //
 // On each `discovered` event:
-//   0.0 s  the building pops up out of its foot in a burst of little stars (the plain game's unlock,
-//          src/life/feedback/celebrate.ts, drawn twice as big) and a ring of big gold stars bursts out
-//          over it, turning
-//   0.3 s  its name is written beside it for three seconds (the interface draws the words where
-//          `labelsOn(stage)` says: the entry and a world point; the town keeps the list)
-//   1.0 s  its blocks fly to the tray's Blocks count as block cards, one card for each block up to 8
-//   1.3 s  its gold flies to the gold count, big coins, and the ring of stars follows it up
+//   0.0 s  a pencil line runs once round the new building's foot on the ground, side after side, in under a
+//          second, stays while its name is read and fades with it
+//   0.3 s  its name writes itself on the ground beside it for four seconds (the interface draws the words
+//          where `labelsOn(stage)` says: the entry, the foot's middle and its half-widths; the town keeps
+//          the list)
+//   1.0 s  its Blocks fly to the tray's Blocks count as block cards, one card for each Block up to 8
+//   1.3 s  its gold, when it pays any, flies to the gold count as coins (before gold there are none)
 // Several at once (a big run of building): one at a time, a second and a half apart.
 //
-// Caps: stars in the ring 7 (5 on a phone, 3 at the rough levels); cards 8 (6, 4); coins 6 (5, 3).
+// Caps: cards 8 (6 on a phone, 4 at the rough levels); coins 6 (5, 3); pencil lines live at once 3.
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { MIST } from '@/gen/airborne';
+import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { defineSystem, type LifeStage } from '@/life/api';
-import { starMesh } from '@/parts/lights/art';
-import type { ShapePlan, StructureId } from '@/resolve/plan';
-import { celebrate } from '../feedback/celebrate';
-import { easeOut } from '../motion/ease';
-import { onTwos } from '../motion/twos';
+import { cached } from '@/parts/lights/art';
+import type { ShapePlan } from '@/resolve/plan';
+import { place } from '../motion/pose';
 import { empireOf, type TownEmpire, type TownEvents } from './empire';
 import { riseTo } from './gold.system';
-import { capFor, facingCamera, MeshPool, zoomScale } from './view';
+import { capFor, MeshPool } from './view';
 
 /** Seconds the name is shown. */
-export const NAME_FOR = 3;
+export const NAME_FOR = 4;
 /** Seconds between two discoveries played one after the other. */
 const APART = 1.5;
+/** The pencil line: seconds to run once round, and how far outside the foot it is drawn, columns. */
+export const LINE_RUN = 0.9;
+const LINE_OUT = 0.16;
+/** It stays this long in all (with the name), the last of it fading. */
+const LINE_FOR = 0.3 + NAME_FOR, LINE_FADE = 0.7;
+const LINES = 3;
 
-/** A name written beside a building: the almanac entry (the interface shows its name through t()), where, and since when. */
+/** A name written on the ground beside a building: the almanac entry (the interface shows its name), where, and since when. */
 export interface TownLabel {
   entry: string;
+  /** The middle of the building's foot on the ground, and the pencil line's half-widths about it. */
   x: number;
   y: number;
   z: number;
+  rx: number;
+  rz: number;
   /** Seconds it has been shown, and for how long in all. */
   age: number;
   life: number;
 }
 
+interface Foot {
+  x: number;
+  /** The top (world y) and the ground under it. */
+  y: number;
+  ground: number;
+  z: number;
+  rx: number;
+  rz: number;
+}
+
 interface Playing {
   d: TownEvents['discovered'];
-  x: number;
-  y: number;
-  z: number;
-  size: number;
+  foot: Foot;
   age: number;
   /** What has been set off. */
   named: boolean;
   blocks: boolean;
-  gold: boolean;
-  stars: number;
+}
+
+interface Line {
+  foot: Foot;
+  age: number;
 }
 
 interface State {
@@ -63,78 +81,109 @@ interface State {
   now: Playing | null;
   gap: number;
   labels: TownLabel[];
+  lines: Line[];
   pool: MeshPool;
   played: number;
 }
 
 const M = new Array<number>(16).fill(0);
 
-/** The structure at a cell, its top (world y) and how wide it is. */
-function topOf(shape: ShapePlan | null, at: CellKey): { sid: StructureId | null; x: number; y: number; z: number; size: number } {
+/** One pencil stroke a column long, lying along +X from the origin on the ground (drawn as mist: its strength is its opacity). */
+function strokeMesh(): MeshData {
+  return cached('lights-discovery-stroke', () => {
+    const b = new MeshBuilder({ ink: 'lights-pencil' });
+    b.setColor('#5b5550').setPattern(MIST).setInk('pencil');
+    b.boxAt([0.5, 0.03, 0], [1, 0.006, 0.05]);
+    return b.build();
+  });
+}
+
+/** The foot of the structure at a cell: its middle, top, ground and the pencil line's half-widths. */
+function footOf(shape: ShapePlan | null, at: CellKey): Foot {
   const sid = shape ? (shape.structureAt.get(at) ?? shape.floorAt.get(at) ?? null) : null;
   const s = sid !== null ? shape!.structures.get(sid) : undefined;
-  if (!s) return { sid: null, x: keyX(at) + 0.5, y: (keyY(at) + 1) * CELL_H, z: keyZ(at) + 0.5, size: 1 };
-  let x = 0, z = 0, top = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const c of s.cells) {
-    x += keyX(c) + 0.5;
-    z += keyZ(c) + 0.5;
+  const cells = s?.cells.length ? s.cells : [at];
+  let top = -Infinity, low = Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const c of cells) {
     top = Math.max(top, keyY(c) + 1);
+    low = Math.min(low, keyY(c));
     x0 = Math.min(x0, keyX(c));
     x1 = Math.max(x1, keyX(c));
     z0 = Math.min(z0, keyZ(c));
     z1 = Math.max(z1, keyZ(c));
   }
-  const n = s.cells.length || 1;
-  return { sid: s.kind === 'path' || s.kind === 'plaza' || s.kind === 'garden' || s.kind === 'field' ? null : sid, x: x / n, y: top * CELL_H, z: z / n, size: Math.max(x1 - x0, z1 - z0) + 1 };
+  return { x: (x0 + x1 + 1) / 2, y: top * CELL_H, ground: low * CELL_H, z: (z0 + z1 + 1) / 2, rx: (x1 - x0 + 1) / 2 + LINE_OUT, rz: (z1 - z0 + 1) / 2 + LINE_OUT };
 }
 
 function begin(st: State, d: TownEvents['discovered']): void {
-  const t = topOf(st.shape, d.at);
-  st.now = { d, x: t.x, y: t.y, z: t.z, size: t.size, age: 0, named: false, blocks: false, gold: false, stars: capFor(7, 5, 3) };
-  celebrate(st.stage, { ...(t.sid !== null ? { structure: t.sid } : {}), at: [t.x, t.y, t.z], size: t.size, scale: zoomScale(2, 4) });
+  const foot = footOf(st.shape, d.at);
+  st.now = { d, foot, age: 0, named: false, blocks: false };
+  st.lines.push({ foot, age: 0 });
+  if (st.lines.length > LINES) st.lines.shift();
   st.played++;
 }
 
-function step(st: State, dt: number, seconds: number): void {
+/** How much of the line is drawn (0 to 1, side after side) and how strong it is, at an age (pure). */
+export function lineAt(age: number): { drawn: number; strength: number } {
+  const k = Math.max(0, Math.min(1, age / LINE_RUN));
+  const out = Math.max(0, Math.min(1, (LINE_FOR - age) / LINE_FADE));
+  // A hand slows into each corner: eased over the whole run.
+  return { drawn: k * k * (3 - 2 * k), strength: 0.9 * out };
+}
+
+function drawLine(st: State, l: Line): void {
+  const { drawn, strength } = lineAt(l.age);
+  if (strength <= 0 || drawn <= 0) return;
+  const f = l.foot, over = 0.07;
+  // Round the foot from the near left corner: each side overruns its corners a little, as a hand does.
+  const sides: [number, number, number, number][] = [
+    [f.x - f.rx, f.z + f.rz, 2 * f.rx, 0],
+    [f.x + f.rx, f.z + f.rz, 2 * f.rz, Math.PI / 2],
+    [f.x + f.rx, f.z - f.rz, 2 * f.rx, Math.PI],
+    [f.x - f.rx, f.z - f.rz, 2 * f.rz, -Math.PI / 2],
+  ];
+  const all = sides.reduce((n, s) => n + s[2], 0);
+  let left = drawn * all;
+  for (const [x, z, len, yaw] of sides) {
+    if (left <= 0) break;
+    const part = Math.min(len, left);
+    left -= part;
+    const done = part >= len;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const h = st.pool.draw('stroke', strokeMesh, place(x - c * over, f.ground, z + s * over, yaw, part + over * (done ? 2 : 1), 1, 1, M));
+    h.setParams(strength);
+  }
+}
+
+function step(st: State, dt: number): void {
   for (const l of st.labels) l.age += dt;
   st.labels = st.labels.filter((l) => l.age < l.life);
+  for (const l of st.lines) l.age += dt;
+  st.lines = st.lines.filter((l) => l.age < LINE_FOR);
   st.gap -= dt;
   if (!st.now && st.queue.length && st.gap <= 0) begin(st, st.queue.shift()!);
-  st.pool.begin();
   const p = st.now;
   if (p) {
     p.age += dt;
-    const k = zoomScale(1.2, 3.2);
+    const f = p.foot;
     if (!p.named && p.age >= 0.3) {
       p.named = true;
-      // Above the ring of stars (it turns at 0.9 to 1.4 over the top), never among them (art-1 fix 14).
-      st.labels.push({ entry: p.d.entry, x: p.x, y: p.y + 1.4 + 0.9 * zoomScale(1, 1.8), z: p.z, age: 0, life: NAME_FOR });
+      st.labels.push({ entry: p.d.entry, x: f.x, y: f.ground, z: f.z, rx: f.rx, rz: f.rz, age: 0, life: NAME_FOR });
     }
     if (!p.blocks && p.age >= 1) {
       p.blocks = true;
       const n = Math.min(Math.max(0, Math.round(p.d.blocks)), capFor(8, 6, 4));
-      if (n) riseTo(st.stage, p.x, p.y + 0.3, p.z, n, { card: 'blocks', big: 1, up: 1.2, spread: 0.45 });
+      if (n) riseTo(st.stage, f.x, f.y + 0.3, f.z, n, { card: 'blocks', big: 1, up: 1.2, spread: 0.45 });
     }
-    // The ring of stars: bursts out over the building, turns, and at 1.3 s goes up after the gold.
-    const ring = Math.min(1, easeOut(p.age / 0.7));
-    const r = (0.6 + 0.5 * p.size * 0.5) * ring * k * 0.7;
-    const spin = onTwos(seconds) * 0.8;
-    const stars: { x: number; y: number; z: number }[] = [];
-    for (let i = 0; i < p.stars; i++) {
-      const a = (i / p.stars) * Math.PI * 2 + spin;
-      stars.push({ x: p.x + Math.cos(a) * r, y: p.y + 0.9 + ring * 0.5 + Math.sin(a * 2 + spin) * 0.08, z: p.z + Math.sin(a) * r });
-    }
-    if (!p.gold && p.age >= 1.3) {
-      p.gold = true;
+    if (p.age >= 1.3) {
       const coins = Math.min(capFor(6, 5, 3), 2 + Math.floor(Math.max(0, p.d.gold) / 50));
-      if (p.d.gold > 0) riseTo(st.stage, p.x, p.y + 0.6, p.z, coins, { big: 1, up: 1.4, spread: 0.45 });
-      for (const s of stars) riseTo(st.stage, s.x, s.y, s.z, 1, { star: true, big: 0.8, up: 0.3, delay: 0.2 });
+      if (p.d.gold > 0) riseTo(st.stage, f.x, f.y + 0.6, f.z, coins, { big: 1, up: 1.4, spread: 0.45 });
       st.now = null;
       st.gap = APART;
-    } else {
-      for (const s of stars) st.pool.draw('star', starMesh, facingCamera(s.x, s.y, s.z, k * 0.8 * (0.6 + 0.4 * ring), M));
     }
   }
+  st.pool.begin();
+  for (const l of st.lines) drawLine(st, l);
   st.pool.end();
 }
 
@@ -146,9 +195,9 @@ export function labelsOn(stage: LifeStage): readonly TownLabel[] {
 }
 
 /** The discoveries as the town plays them (tests). */
-export function discoveryOn(stage: LifeStage): { playing: boolean; queue: number; played: number; stars: number } | null {
+export function discoveryOn(stage: LifeStage): { playing: boolean; queue: number; played: number; strokes: number } | null {
   const st = states.get(stage);
-  return st ? { playing: st.now !== null, queue: st.queue.length, played: st.played, stars: st.pool.live } : null;
+  return st ? { playing: st.now !== null, queue: st.queue.length, played: st.played, strokes: st.pool.live } : null;
 }
 
 function attach(st: State, e: TownEmpire | null): void {
@@ -163,18 +212,18 @@ export default defineSystem<State>({
   id: 'lights.discovery',
   order: 41,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, off: null, shape: null, queue: [], now: null, gap: 0, labels: [], pool: new MeshPool(ctx.stage), played: 0 };
+    const st: State = { stage: ctx.stage, empire: null, off: null, shape: null, queue: [], now: null, gap: 0, labels: [], lines: [], pool: new MeshPool(ctx.stage), played: 0 };
     states.set(ctx.stage, st);
     return st;
   },
   sync(st, next) {
     st.shape = next.shape;
   },
-  update(st, dt, signals, ctx) {
+  update(st, dt, _signals, ctx) {
     const empire = empireOf(ctx.stage);
     if (empire !== st.empire) attach(st, empire);
     if (!empire) return;
-    step(st, dt, signals.time.seconds);
+    step(st, dt);
   },
   dispose(st) {
     attach(st, null);

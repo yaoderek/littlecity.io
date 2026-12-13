@@ -48,24 +48,35 @@ describe('landfall', () => {
     expect(roof.point?.(factsAt({ inHand: null }))).toEqual([{ ui: '.lc-item[data-item="house"]' }]);
   });
 
-  test('the roof up: it passes at once, and the second block is next, pointing at the Blocks count', () => {
+  test('the roof up: the second Block is next, both squares marked; whatever it makes, the almanac is pointed at once', () => {
     const p = fresh();
     show(p, {});
     expect(show(p, { goalDone: 1, placed: 1, blocks: 5 })).toBe('second');
     expect(p.taught.has('roof')).toBe(true);
-    // (The first house is the first Discovery: said as it happens, before the second block.)
-    expect(show(fresh(), { goalDone: 1, placed: 1, blocks: 7, seen: seen('discovered') })).toBe('discovery');
     const second = STEPS.find((s) => s.id === 'second')!;
-    expect(second.look).toEqual({ ui: '[data-ui="blocks-open"]' });
-    expect(second.point?.(factsAt())).toEqual([{ world: 'beside' }]);
-    // A second block: what Blocks are (a note to read, with "next").
-    expect(show(p, { goalDone: 1, placed: 2, blocks: 4 })).toBe('blocks');
-    expect(STEPS.find((s) => s.id === 'blocks')!.kind).toBe('read');
-    // The quiet of the evening: the pencilled idea, and the goal's card where the town's ideas are kept.
-    p.taught.add('blocks');
-    expect(show(p, { goalDone: 1, placed: 2, blocks: 4, pencil: true }, HOLD)).toBe('pencil');
-    expect(show(p, { goalDone: 1, placed: 2, blocks: 4, pencil: true, seen: seen('asks') })).toBeNull();
-    expect(p.taught.has('asks')).toBe(true);
+    expect(second.kind).toBe('do');
+    expect(second.point?.(factsAt())).toEqual([{ world: 'second' }]);
+    expect(second.point?.(factsAt({ inHand: null }))).toEqual([{ ui: '.lc-item[data-item="house"]' }]);
+    // The Block set beside or on top: the first Discovery. The almanac's button is pointed at, once.
+    expect(show(p, { goalDone: 1, placed: 2, blocks: 7, shapes: 1, found: 1 })).toBe('almanac');
+    expect(p.taught.has('second')).toBe(true);
+    expect(STEPS.find((s) => s.id === 'almanac')!.point?.(factsAt())).toEqual([{ ui: '[data-ui="almanac-open"]' }]);
+    expect(show(p, { goalDone: 1, placed: 2, blocks: 7, shapes: 1, found: 1, almanac: true })).toBeNull();
+    expect(p.taught.has('almanac')).toBe(true);
+    // (Home 05: the notes that were only read are gone.)
+    for (const id of ['blocks', 'pencil', 'discovery', 'asks']) expect(STEPS.some((s) => s.id === id)).toBe(false);
+  });
+
+  test('night falls before the almanac was opened: the fire comes first, and the almanac waits for morning', () => {
+    const p = fresh();
+    p.taught = new Set(['roof', 'second']);
+    const found = { goalDone: 1, placed: 2, shapes: 1, found: 1 };
+    expect(show(p, { ...found, night: 0.1 })).toBe('night');
+    expect(show(p, { ...found, night: 0.4, seen: seen('spar') })).toBe('night-low');
+    p.taught.add('night-low');
+    expect(show(p, { ...found, night: 0.6, seen: seen('spar') })).toBeNull();
+    p.taught.add('chapter-2');
+    expect(show(p, { ...found, chapter: 2, goalDone: 0, night: 1, seen: seen('spar') })).toBe('almanac');
   });
 
   test('night falls: the fire and its spars come before anything else, after a moment', () => {
@@ -76,7 +87,7 @@ describe('landfall', () => {
     expect(show(p, { goalDone: 1, placed: 1, night: 0.1 }, HOLD)).toBe('night');
     // No hand offered (somebody is fetching one): the note has nothing to point at, so it is not said.
     const quiet = fresh();
-    quiet.taught = new Set(['roof', 'second', 'blocks']);
+    quiet.taught = new Set(['roof', 'second']);
     expect(show(quiet, { goalDone: 1, placed: 2, night: 0.1, sparHand: false })).toBeNull();
     // A spar tapped (by any route): that step is done; the next says nothing is lost.
     expect(show(p, { goalDone: 1, placed: 1, night: 0.2, seen: seen('spar') })).toBe('night-low');
@@ -85,9 +96,10 @@ describe('landfall', () => {
 
   test('a step the player has already done is never shown', () => {
     const p = fresh();
-    expect(show(p, { goalDone: 1, placed: 3, blocks: 3 })).toBe('blocks');
+    expect(show(p, { goalDone: 1, placed: 3, blocks: 3, shapes: 1, found: 1, almanac: true })).toBeNull();
     expect(p.taught.has('roof')).toBe(true);
     expect(p.taught.has('second')).toBe(true);
+    expect(p.taught.has('almanac')).toBe(true);
   });
 });
 
@@ -99,14 +111,12 @@ describe('one thing at a time', () => {
     p.taught = new Set(taughtBefore(STEPS, 2));
     expect(show(p, morning)).toBe('chapter-2');
     expect(show(p, morning, READ - 1)).toBe('chapter-2');
-    expect(show(p, morning, 2)).toBe('asks');
+    expect(show(p, morning, 2)).toBe('stall-save');
     expect(p.taught.has('chapter-2')).toBe(true);
-    // The town asks opened: the almanac's button, once; then what the morning offers.
-    expect(show(p, { ...morning, seen: seen('asks') })).toBe('almanac');
     // A tree's hand with Blocks to spare is not a step: it is offered, never taught.
-    expect(show(p, { ...morning, seen: seen('asks', 'almanac'), hands: { tree: true } })).toBe('stall-save');
+    expect(show(p, { ...morning, hands: { tree: true } })).toBe('stall-save');
     // No gold for the stall: the first step toward it, which stays.
-    const idle = { ...morning, seen: seen('asks', 'almanac') };
+    const idle = { ...morning };
     expect(show(p, idle)).toBe('stall-save');
     expect(show(p, idle, READ * 4)).toBe('stall-save');
     // The town's ideas, at the goal.
@@ -202,7 +212,7 @@ describe('The town asks always answers "what now?"', () => {
 
   test('chapter 1: the roof, then the fire', () => {
     expect(first({})).toContain('roof');
-    expect(first({ goalDone: 1, night: 0.3 })).toContain('spar');
+    expect(first({ goalDone: 1, night: 0.3 })).toContain('night');
   });
 
   test('chapter 2: whatever is first of homes, the stall, its worker, the flag', () => {
