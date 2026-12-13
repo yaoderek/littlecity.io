@@ -22,24 +22,49 @@ reads; keep it under 60 lines.
 - 2026-12-13: "Any new territory you discover, you can build in this."
 - Third person everywhere. A campaign of several days, not ten minutes.
 
-## The director's calls (2026-12-13; a proposal until the Survey decides the detail)
+## The chain (decided by the Survey 2026-12-13; prices and gifts may move a third once played)
 
-- **About ten lesser lighthouses, then the Great one.** They are a chain outward from home. Sea's measure:
-  each stands within 70 columns of one already lit for the first boat (lit water 30 plus her lamp 45), 105
-  for a ketch or cog, more only for a galleon. The chain's order is what `nextLighthouse()` answers, and
-  the relit light's beam comes to rest on the next one (Sea order 03 draws that).
-- **One lighthouse is four things:** a place (a headland, a rock, an islet, a town's mole, a fort), a price
-  (gold, and for some a thing that must be made or carried: oil, blocks, a good), a guard (none, weather,
-  beasts, bandits, walls, a nation), and a trick (the one thing about winning it that no other shares).
-- **Relighting one always gives the same four gifts:** its water is lit (Sea), its ground comes out of the
-  mist and can be built on, something of its own comes home (a keeper, a find, a good, a ship), and the next
-  one is pointed out. The gifts are how the empire grows; the guard and trick are why it takes an evening.
-- **Each is one folder of new files found by name** (HOW-TO-WORK.md): its rules, its drawing, its lines in
-  nine languages, its test, its prepared scene. Adding the eleventh edits no shared file.
-- **The first three need no fighting** (Fighting's core is not built yet): they teach the chain with price,
-  place and a peaceful trick. Guarded ones come as Fighting's gun, squads and fleet command land.
-- **Today:** the world places one dead beacon (`src/world/big/finds.ts`, id `beacon`) at 900 gold, growing by
-  half (`BEACON` in `src/empire/lights/sea/tuning.ts`), and each beaten nation fort relights its own. Those
-  become lighthouses of the chain; nothing already playable is lost.
+- **Ten lesser lighthouses and the Great one**, placed by one rule on every seed (order 02). 1 to 3 stand within 70
+  columns of home's fire or one before (the first boat), 4 to 10 within 105 (a cog), the Great one within 105 of one of
+  the ten; 25 apart at least, 45 where the map allows. Seed 7, columns from the fire: 59, 58, 94, 96, 76, 116, 154, 118,
+  142, 164, the Great one 179 on the capital's far shore. All ten lit: 36% of the sea lit, 93% of land within 45 of one.
+- **Today** there is one dead beacon and no Great Lighthouse (a name on the world's plan, nothing more). The beacon stays
+  where it is as number 1, a beaten Red Sails fort is number 6, and a save of today's Empire loads with them as it left them.
+- **Order of chase.** Nothing is locked: any dead one she can reach may be won. `nextLighthouse()` answers the lowest
+  number still dead and the beam rests there. From the fourth on a second is pointed out with a thinner mark: the next
+  number within 105 of a light, harder and richer. The map shows both with their prices. The Great one waits for all ten.
+- **The ten** (place · price · guard · trick · gift · from the fourth on, what it waits for):
+  1. **Firstlight** · a wild headland · 900 gold · none · only reach it; it teaches the four gifts · the keeper's store, 24 blocks
+  2. **The Dry Lamp** · a rock in open water · 1,400 gold, 4 casks of oil carried out, 2 a trip · the open sea · fills cask by cask · a Lighthouse piece
+  3. **The Fallen Tower** · a ruined island's headland · 2,000 gold, 40 blocks carried, 10 a trip · none · rebuilt a course a trip · a Flag: a second town there
+  4. **Wreckers' Rock** · an islet · 2,600 gold · wreckers and their false light · a duel, ship against ship · their hoard, 1,500 gold · Fighting: the ship's gun
+  5. **The Mole Light** · a town's harbour mole · 3,400 gold · the town holds it · won by peace: carry it what it wants · the town joins · Neighbours: wants, joining
+  6. **The Red Fort** · the Red Sails' fort · no gold, a war · 5 longships, 20 men · the sea fight, then squads landed · fort, harbour, raids end · Fighting: fleet, squads
+  7. **The Iron Wall** · Iron Fleet · 5,600 gold · heavily walled off, guns do nothing · go round: a bridge from the islet behind · 2 Cannon pieces · Fighting: squads
+  8. **The Anchorage** · Iron Fleet · 7,000 gold · simply a great many enemies · a fleet and a galleon · their flagship comes home · Fighting: fleet command
+  9. **The Sealed Light** · Grey Court · 9,000 gold · capped in stone, no way in · a power from above breaks it open · a Monument piece · Fighting: bought powers
+  10. **The Gate** · Grey Court, nearest the capital · 12,000 gold · the Court itself · tribute or war, her choice · a pilot for the Great one's waters · Neighbours: standing
+- **The four gifts**, the same every time, given by the chain and never by a lighthouse's own code: the sea within 30
+  columns is lit for good; the land within 16 comes out of the mist and can be built on at once, and building spreads it
+  to 45 (a nation's fort clears 60); its one named gift comes home, once; the next is pointed out.
+- **The Great Lighthouse** wakes when the tenth is lit: ten beams meet on it. Its boss fight is its own order, after
+  Fighting's fleet command. Relit, all the sea is lit, land within 154 columns clears, and play goes on as free building.
+- **The slot.** One lighthouse is one folder, `src/life/lights/lighthouses/<name>/`, of `<name>.rules.ts`, `.show.ts`,
+  `.lines.ts`, `.scene.ts`, `.test.ts`, found by name; adding one edits no shared file. The chain gives it its place
+  (number, column, where to lie off), its state (dead, contested, lit), the tally of the price being paid, and the
+  relight with the four gifts. It tells the chain its number, its price in gold and carried things, whether the price
+  may be paid now (its guard and trick) and its gift. It must make true: never lost for good; dead, contested and lit
+  told apart from 20 columns; guard and trick read without words; an old save reads it dead and untouched. A number
+  no folder claims is a plain lighthouse at its price, so the campaign can always be finished.
 
 ## Log
+
+- 2026-12-13, Survey (order 01). The world today, seeds 7, 11 and 23: 256 columns a side, 28 to 31 landmasses, land
+  about a sixth; home 70 to 93 in from its two near edges, the capital 164 to 176 away in the opposite one; one dead beacon 53
+  to 65 from home; three towns; only the Red Sails settled (fort 110 to 116 away), the Iron Fleet and Grey Court
+  marks on the plan; no Great Lighthouse beyond a name. Scripts and output: `.context/survey/` of the survey's worktree.
+- Decided: The chain above. The trial rule placed ten and the Great one on 39 of seeds 1 to 40 (seed 36: nine);
+  order 02 makes it all 40. The reach rule only binds the first three; after that guard and price do the gating.
+- Orders: 02 the chain (world, rules, old saves), 03 the price and the slot's rules, 04 the chain seen, 05 the price
+  seen, 06 the first three (`firstlight`, `dry-lamp`, `fallen-tower`). 03 and 04 may run side by side; 4 to 10 and
+  the Great one's fight are cards once Fighting's and Neighbours' cores land.
