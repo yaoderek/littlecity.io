@@ -28,7 +28,7 @@ import { raidsOf } from '@/life/raid/raids';
 import { battlePose } from '../battle/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
-import { rigOf } from '@/parts/actors/ships/rig';
+import { hullOf } from '@/empire/voyage/sailing';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
@@ -170,10 +170,10 @@ export function stackOf(stage: LifeStage): number {
 
 // ───────────────────────────────────────────────────────────── where she lies ──
 
+/** Half her length and half her beam, from her hull as the rules say it (`hullOf`). */
 const lengthOf = (kind: ShipKind): { half: number; beam: number } => {
-  const d = drawingOf(kind);
-  const rig = rigOf(d.hull, 0);
-  return { half: ((rig.bow - rig.stern) / 2) * d.scale, beam: rig.halfBeam * d.scale };
+  const [long, beam] = hullOf(kind);
+  return { half: long / 2, beam: beam / 2 };
 };
 
 /** Open water under a hull lying at a pose (her bow, stern and both sides): no land, no dock. */
