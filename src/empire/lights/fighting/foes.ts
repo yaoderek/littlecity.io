@@ -21,6 +21,11 @@
 // strikes its flag instead of sinking is offered by its owner as a prize (`hands.prizes`), and `hands.taken`
 // tells the owner it was taken. Whether her craft is crippled (no gun, a third of her pace) is answered here
 // for the gun (`crippledOf`), by whoever keeps her hull (`keepHull`: the duel).
+//
+// Who a foe sees (order 06a): `shipsSeen(ctx)`, the one list the duel and the fleet both ask. Her ship at the helm
+// (told within HER_STALE seconds), and every ship of hers another rules claim afloat out of harbour with
+// `claimShips` (the fleet: a ship once given an order, or lying where a foe's home holds it). A ship in harbour
+// that nobody claims is seen by no foe. Her ship at the helm is listed once, as hers (`helm`).
 
 import type { Ctx } from '../shared/context';
 
@@ -122,6 +127,26 @@ export interface FoeHer {
   craft?: FoeCraft;
 }
 
+/** Seconds of play after which where she was told is old (she has left the helm). */
+export const HER_STALE = 0.5;
+
+/** One of her ships afloat, as a rules claims it for the foes to see. */
+export interface ShipClaim {
+  craft: FoeCraft;
+  x: number;
+  z: number;
+  heading: number;
+}
+
+/** One of her ships a foe sees: its craft and its key (`first`, `cog-3`), where it lies, and whether her hand is on its helm. */
+export interface SeenShip extends ShipClaim {
+  key: string;
+  helm: boolean;
+}
+
+/** Her craft's key (`first`, `dinghy`, `cog-3`): the duel keeps her hits by it, the fleet its ships. */
+export const craftKey = (c: FoeCraft): string => (c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `${c.kind}-${c.ship ?? 0}`);
+
 interface Claimed {
   list: () => readonly FoeClaim[];
   struck: (id: string) => void;
@@ -132,12 +157,13 @@ interface Registry {
   claims: Map<string, Claimed>;
   her: FoeHer | null;
   crippled: ((craft: FoeCraft) => boolean) | null;
+  ships: Map<string, () => readonly ShipClaim[]>;
 }
 
 const registries = new WeakMap<object, Registry>();
 const registryOf = (ctx: Ctx): Registry => {
   let r = registries.get(ctx);
-  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, crippled: null }));
+  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, crippled: null, ships: new Map() }));
   return r;
 };
 
@@ -264,6 +290,51 @@ export function tellHer(ctx: Ctx, her: { x: number; z: number; heading: number; 
 /** Where she was last told to be, or null. */
 export function herOf(ctx: Ctx): FoeHer | null {
   return registryOf(ctx).her;
+}
+
+/** Where she is at the helm now (told within HER_STALE seconds of play), or null: nobody at a helm. */
+export function atHelmOf(ctx: Ctx): FoeHer | null {
+  const h = registryOf(ctx).her;
+  return h && ctx.s.played - h.at <= HER_STALE ? h : null;
+}
+
+/** A rules (the fleet) claims her ships afloat that foes may see; asked whenever they are wanted. A second claim of one name replaces the first. */
+export function claimShips(ctx: Ctx, name: string, list: () => readonly ShipClaim[]): void {
+  registryOf(ctx).ships.set(name, list);
+}
+
+/**
+ * Every ship of hers a foe sees now, wherever she is: her ship at the helm first (`helm`), then every claimed one,
+ * by owner's name; one entry a craft (the helm's wins). A list that throws or lies gives none.
+ */
+export function shipsSeen(ctx: Ctx): SeenShip[] {
+  const reg = registryOf(ctx);
+  const out: SeenShip[] = [];
+  const keys = new Set<string>();
+  const h = atHelmOf(ctx);
+  if (h) {
+    const craft = h.craft ?? { kind: 'first', ship: null };
+    const key = craftKey(craft);
+    keys.add(key);
+    out.push({ craft, key, x: h.x, z: h.z, heading: h.heading, helm: true });
+  }
+  for (const name of [...reg.ships.keys()].sort()) {
+    let list: readonly ShipClaim[];
+    try {
+      list = reg.ships.get(name)!();
+    } catch {
+      list = [];
+    }
+    for (const c of Array.isArray(list) ? list : []) {
+      if (!c || !c.craft || typeof c.craft.kind !== 'string' || ![c.x, c.z].every(Number.isFinite)) continue;
+      const craft = { kind: c.craft.kind, ship: typeof c.craft.ship === 'number' ? c.craft.ship : null };
+      const key = craftKey(craft);
+      if (keys.has(key)) continue;
+      keys.add(key);
+      out.push({ craft, key, x: c.x, z: c.z, heading: finite(c.heading, 0), helm: false });
+    }
+  }
+  return out;
 }
 
 /** Puts `claimFoes` on the context (installFighting). A second claim of one name replaces the first. */

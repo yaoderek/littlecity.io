@@ -2,7 +2,7 @@
 // mended, the grapnels' two ways out, breaking off, a hunter that never crosses land, and saves mid-fight.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
-import { strikeFoe, type FoeArms, type FoeClaim, type FoeHome, type FoeMoves } from '@/empire/lights/fighting/foes';
+import { claimShips, strikeFoe, type FoeArms, type FoeClaim, type FoeHome, type FoeMoves } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, loadContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { addLines } from '@/i18n';
@@ -383,5 +383,27 @@ describe('one ship against one ship', () => {
       const base = createEmpire(1, null, 0, [duel]).snapshot() as Record<string, unknown>;
       expect(() => createEmpire(1, { ...base, content: { duel: bag } }, 0, [duel, gun]).tick(0, 0)).not.toThrow();
     }
+  });
+  test('who a foe sees (06a): a ship of hers claimed afloat with nobody at a helm is fought by the same rule; unclaimed in harbour, nothing', () => {
+    const s = sea(mark({ at: BEAM }));
+    // Nobody at the helm, nothing claimed: it does nothing.
+    s.run(8, false);
+    expect(s.d.balls.length + s.d.falls.length).toBe(0);
+    // A cog of hers lying where she would be, claimed (the fleet's: given an order): its ring, its shot, its hit.
+    claimShips(s.ctx(), 'fleet', () => [{ craft: { kind: 'cog', ship: 5 }, x: HOME.x, z: HOME.z, heading: 0 }]);
+    s.run(0.1, false);
+    expect(s.d.ring('mark-1')).toMatchObject({ craft: 'cog-5', x: HOME.x, z: HOME.z });
+    s.run(3 + DUEL.flight, false);
+    expect(s.d.falls[0]).toMatchObject({ foe: 'mark-1', hit: true });
+    expect(s.d.hull({ kind: 'cog', ship: 5 }).hits).toBe(1);
+    expect(s.d.hull().hits).toBe(0);
+    // Crippled, she is seen no more: the foe holds its water and fires no more.
+    s.run(30, false);
+    expect(s.d.hull({ kind: 'cog', ship: 5 }).crippled).toBe(true);
+    s.run(2, false);
+    let flying = 0;
+    s.run(10, false, () => (flying += s.d.balls.length));
+    expect(flying).toBe(0);
+    expect(s.d.ring('mark-1')).toBeNull();
   });
 });

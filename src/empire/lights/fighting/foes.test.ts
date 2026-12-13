@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createEmpire } from '../empire';
 import { defineRules, type ContentRules } from '../shared/content';
 import type { Ctx } from '../shared/context';
-import { crippledOf, FOE_HULL, foesOf, herOf, keepHull, moveFoe, prizesOf, strikeFoe, takePrize, tellHer, wholeFoe, type FoeClaim } from './foes';
+import { claimShips, craftKey, crippledOf, FOE_HULL, foesOf, herOf, keepHull, moveFoe, prizesOf, shipsSeen, strikeFoe, takePrize, tellHer, wholeFoe, type FoeClaim } from './foes';
 
 /** A content that claims two foes, counts the hits each takes, and hands out its context. */
 function target(): { rules: ContentRules; ctx: () => Ctx; struck: string[] } {
@@ -138,6 +138,33 @@ describe('foes', () => {
     expect(crippledOf(t.ctx(), { kind: 'first', ship: null })).toBe(false);
     tellHer(t.ctx(), { x: 4, z: 5, heading: 30, craft: { kind: 'cog', ship: 2 } });
     expect(herOf(t.ctx())).toEqual({ x: 4, z: 5, heading: 30, at: 0, craft: { kind: 'cog', ship: 2 } });
+  });
+
+  it('who a foe sees: her ship at the helm while she is told, and every ship claimed, once a craft; a list that throws or lies gives none', () => {
+    const t = target();
+    const e = createEmpire(1, null, 0, [t.rules]);
+    const ctx = t.ctx();
+    expect(shipsSeen(ctx)).toEqual([]);
+    claimShips(ctx, 'fleet', () => [
+      { craft: { kind: 'cog', ship: 2 }, x: 10, z: 11, heading: 90 },
+      { craft: { kind: 'cog', ship: 3 }, x: NaN, z: 11, heading: 0 },
+      { craft: { kind: 'galleon', ship: 4 }, x: 20, z: 21, heading: 0 },
+    ]);
+    claimShips(ctx, 'broken', () => {
+      throw new Error('no');
+    });
+    claimShips(ctx, 'lying', () => 'nonsense' as never);
+    expect(shipsSeen(ctx).map((x) => x.key)).toEqual(['cog-2', 'galleon-4']);
+    expect(shipsSeen(ctx)[0]).toEqual({ craft: { kind: 'cog', ship: 2 }, key: 'cog-2', x: 10, z: 11, heading: 90, helm: false });
+    // At the helm of cog 2: she is listed first, once, as hers.
+    tellHer(ctx, { x: 12, z: 13, heading: 45, craft: { kind: 'cog', ship: 2 } });
+    expect(shipsSeen(ctx).map((x) => [x.key, x.helm, x.x])).toEqual([['cog-2', true, 12], ['galleon-4', false, 20]]);
+    // Off the helm half a second later: only the claimed.
+    e.tick(0, 0);
+    ctx.s.played += 0.6;
+    expect(shipsSeen(ctx).map((x) => [x.key, x.helm, x.x])).toEqual([['cog-2', false, 10], ['galleon-4', false, 20]]);
+    expect(craftKey({ kind: 'first', ship: null })).toBe('first');
+    expect(craftKey({ kind: 'galleon', ship: 7 })).toBe('galleon-7');
   });
 
   it('old saves load as they did: no foe is saved', () => {
