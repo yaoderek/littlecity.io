@@ -66,7 +66,7 @@ describe("the wreckers' sloop", () => {
     placeSloop(s.ctx(), 'wreckers', { x: 10, z: 10 }, 5);
     expect(s.sl.ships.wreckers!.home.x).toBe(100);
     expect(s.e.foes()).toEqual([
-      { id: 'sloop-wreckers', owner: 'sloop', x: w.x, z: w.z, r: expect.any(Number), hits: 4, taken: 0, afloat: true, heading: 0, armed: { reach: 10, lay: 3, wait: 6, reload: 5 }, boards: true, moves: 'hunt', home: { x: 100, z: 100, r: 20 }, speed: 0.8 * HELM.top },
+      { id: 'sloop-wreckers', owner: 'sloop', x: w.x, z: w.z, r: expect.any(Number), hits: 4, taken: 0, long: 4, afloat: true, heading: 0, armed: { reach: 10, lay: 3, wait: 6, reload: 5 }, boards: true, moves: 'hunt', home: { x: 100, z: 100, r: 20 }, speed: 0.8 * HELM.top },
     ]);
     // Her gun outranges it: at 11 columns she fires and it cannot.
     expect(SLOOP.armed.reach).toBeLessThan(11);

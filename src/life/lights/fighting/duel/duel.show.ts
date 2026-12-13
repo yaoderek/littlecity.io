@@ -40,7 +40,7 @@ import { cached } from '@/parts/lights/art';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, timberMesh } from '@/parts/lights/battle';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
 import lines from './duel.lines';
-import duel, { DUEL, type Duel, type DuelBall, type DuelFall, type Told } from './duel.rules';
+import duel, { type Duel, type DuelBall, type DuelFall, type Told } from './duel.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const FIRST: FoeCraft = { kind: 'first', ship: null };
