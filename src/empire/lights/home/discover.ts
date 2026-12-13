@@ -106,6 +106,18 @@ export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, 
   return { roles, autoKinds, props };
 }
 
+/** The almanac's Lookout cottage: offered only when a height lies by her town. */
+export const LOOKOUT = 'lookout-cottage';
+/**
+ * A height lies by her town: her island's highest ground stands two levels or more (the rule that names a
+ * Lookout cottage, R-H14, finds none on a flatter island, so it is never offered there).
+ */
+export function heightBy(shape: ShapePlan): boolean {
+  const h = shape.terrain.height;
+  for (let i = 0; i < h.length; i++) if (h[i]! >= 2) return true;
+  return false;
+}
+
 /** Almanac buildings the town holds that are not yet discovered, in the almanac's order. */
 export function newlyMade(town: TownContents, discovered: ReadonlySet<string>): GuideEntry[] {
   return COLLECTION.filter((e) => !discovered.has(e.id) && holds(e.proof, town) === true);
@@ -196,12 +208,13 @@ export function entryAt(entry: GuideEntry, shape: ShapePlan, dressing: DressingP
 /**
  * Three almanac buildings to suggest: not yet discovered, every special piece of the recipe on the tray now
  * or held; those whose blocks the player holds first, then the rest; cheapest (fewest blocks, then
- * smallest) first among each, the almanac's order among equals.
+ * smallest) first among each, the almanac's order among equals. The Lookout cottage only with `height` (a
+ * height by her town, `heightBy`).
  */
-export function suggest(discovered: ReadonlySet<string>, blocks: number, specialOk: (p: SpecialPiece) => boolean, n = 3, inTurn?: (id: string) => boolean | undefined): string[] {
+export function suggest(discovered: ReadonlySet<string>, blocks: number, specialOk: (p: SpecialPiece) => boolean, n = 3, inTurn?: (id: string) => boolean | undefined, height = true): string[] {
   const out: { id: string; r: Recipe; i: number; fits: boolean; due: boolean }[] = [];
   COLLECTION.forEach((e, i) => {
-    if (discovered.has(e.id)) return;
+    if (discovered.has(e.id) || (e.id === LOOKOUT && !height)) return;
     const r = recipeOf(e);
     if (!r.specials.every(specialOk)) return;
     // Offered in turn (Home 03): a producer not yet offered is left out; one just offered comes first.
