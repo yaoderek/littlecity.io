@@ -6,7 +6,8 @@
 // the firelight (src/ui/lights/firelight.ts), which asks `lanternOn` each frame.
 //
 // Where: out from the fire through the cove's mouth, LANTERN_OUT columns from the fire, on open water (nothing
-// but water two columns round); if the cove bends, a little to one side. No open water found: no lantern.
+// but water two columns round); if the cove bends or the far bank is near, round to one side. No open water
+// found: no lantern.
 
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { ShapePlan } from '@/resolve/plan';
@@ -29,8 +30,11 @@ export function lanternWanted(e: LanternEmpire): boolean {
 /** Open water out from the fire through the cove, nearest LANTERN_OUT columns (null: none). `land` says where land is. */
 export function lanternPlace(fire: { x: number; z: number }, cove: { x: number; z: number }, land: (x: number, z: number) => boolean): { x: number; z: number } | null {
   const a0 = Math.atan2(cove.x - fire.x, cove.z - fire.z);
-  for (const out of [LANTERN_OUT, LANTERN_OUT - 3, LANTERN_OUT + 3, LANTERN_OUT - 6]) {
-    for (const turn of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8]) {
+  // Straight out through the cove first; where the cove bends or the far bank is close, round to either side
+  // until there is open sea (as far as straight behind the fire: the landing is a headland on some shores).
+  for (let i = 0; i <= 24; i++) {
+    const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.26;
+    for (const out of [LANTERN_OUT, LANTERN_OUT + 3, LANTERN_OUT - 3, LANTERN_OUT + 6]) {
       const x = fire.x + Math.sin(a0 + turn) * out, z = fire.z + Math.cos(a0 + turn) * out;
       let open = true;
       for (let dx = -2; dx <= 2 && open; dx++) for (let dz = -2; dz <= 2 && open; dz++) open = !land(Math.floor(x) + dx, Math.floor(z) + dz);
