@@ -26,16 +26,16 @@ finished phases move to `LOG.md`.
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged. **05 the price seen running** (`wt-studio-price`, Fable, 5318). Then 06.
 - Trunk `192b4f1b` and on: nothing waiting to merge; the gate green at `2c6a02fb` (281 files, 1,835
-  tests, none timed out beside three agents). Derek's local preview (port 5198) has `2c6a02fb`; the dev site
-  https://yaoderek.github.io/littlecity-dev/ has `59b4b4d9` (opened there: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+  tests, none timed out beside three agents). Derek's local preview (port 5198) has `784ac029`; the dev site
+  https://yaoderek.github.io/littlecity-dev/ has `bed759b8` (06a2's build, without 06a5; opened there: a fresh game, `first-sale`, `first-block`). Links sent: `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
 
 ## Next (in order)
 
-1. Derek pinged with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
-   `second-block`, `almanac`). Home 06a4 and Lighthouses 05 return: look, merge, the next browser order starts.
+1. Derek pinged with the first sale on the dev site (`first-sale`, `first-block`, `settlers`, a fresh
+   `?empire=new`), the silent first day told. Home 06a4 and Lighthouses 05 return: look, merge, the next browser order starts.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b (a chain,
    a wish, the Flag; after 06a4), 05e, 06c goods at a glance, Fighting 05b (it draws the
    sloop, then Sea 10's ring and limp are looked at on it), 03b, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
