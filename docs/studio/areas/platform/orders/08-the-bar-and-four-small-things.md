@@ -130,3 +130,16 @@ commits), all from the built game on port 5317, all opened and looked at.
   (`lc-hud-hidden`); take every picture from a prepared scene (`&ready=…`), which never plays it. The
   plot's chip now reads the piece's name and "+3 Blocks" (not yours).
 - Sea 10 runs beside you in `src/life/lights/sea/**`; Fighting 09a in `src/empire/lights/fighting/**`.
+
+## Director's notes (after the merge)
+- Merged as it stands (`e50df727`). Seen by me on the trunk's preview: `ready=chains` opens on the works
+  with no face on the bar and seven special pieces' prices whole (`.context/director/bar-chains.png`);
+  the agent's `08-bar.png`, `08-prices.png`, `08-chains-7.png`, `08-chains-1.png` opened.
+- The order was wrong about the guide's `job` (nothing dropped it; the line that handed it over is
+  gone, which is right) and about `ready=town` (it lives in `src/app/lights-ready.ts`).
+- Routed. Home 06a: cut `job?` from `GuideSource`; the Stall's price showing in `ready=hands` while gold
+  is hidden; the rate beside the gold count ("+2.4/s") comes off the bar. Home 06b: `ready=town` remade
+  as a scene file found by name, opening with a purse earned through `jobPaid` (the old one in
+  `lights-ready.ts` retired); chapter 5's goal no longer says "make them happy". Fix cards: `ready=chains`
+  laid closer on seeds 1 and 12; a ship's "Trade" chip over the goal card; the build bar over the keys'
+  line at 1024 × 700.

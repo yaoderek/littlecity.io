@@ -56,3 +56,14 @@ say so under Asks with what you would set it to.
 If at turn 110 step 3 has not been seen in a picture, stop the scenes and the play-through and finish it.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Platform 08 has merged: the happiness face is off the Empire's bar (`src/ui/lights/count.ts`), and
+  `main.ts` no longer hands the guide a `job`. Yours from its Asks: cut `job?` from `GuideSource`
+  (`src/ui/lights/guide/index.ts`); `ready=hands` shows the Stall's price while gold is still hidden
+  (the price tag arrives with gold, step 4); and **the rate beside the gold count ("+2.4/s") comes off
+  the bar** in an Empire: the count is a number and nothing else.
+- A fresh `?empire=new` plays the 12 s storm with the bar hidden (04b): a key after 1 s skips it;
+  `window.__lcOpening.over` says when it is done; `&opening=0` never plays it.
+- Sea 10 runs beside you in `src/life/lights/sea/**`. Not yours.
+- `ready=town` is 06b's, not yours: leave `src/app/lights-ready.ts` alone.
