@@ -24,10 +24,10 @@ describe('standing', () => {
     expect(e.towns()[0]).toMatchObject({ met: true, standing: STANDING.start + STANDING.met });
   });
 
-  test('a gift: 1 standing per 25 gold, at most 10 a town day', () => {
+  test('a gift: 1 standing per 10 gold, at most 10 a town day', () => {
     const { e } = inChapter4(1000);
-    expect(e.gift('hale', 60)).toBe(2);
-    expect(e.gold).toBe(950);
+    expect(e.gift('hale', 25)).toBe(2);
+    expect(e.gold).toBe(980);
     expect(e.gift('hale', 1000)).toBe(8);
     expect(e.gift('hale', 1000)).toBe(0);
     expect(e.towns()[0]!.standing).toBe(40);

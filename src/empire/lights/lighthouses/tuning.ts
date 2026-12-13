@@ -4,9 +4,11 @@
  * What relighting each costs, by number (1 to 10): dearer down the chain, so each is a goal of its own. Number 6
  * is the Red Sails' fort, lit by beating them, never bought (0). The Great one: the last and dearest.
  * `six`: number 6 on a map where it is a plain headland (no Red Sails fort): between 5 and 7.
+ * Number 1 is the Sea's first beacon (sea/tuning.ts, BEACON reads it): 400, five minutes of the flagged town's
+ * gold (1.28 g/s) on Home 03's gold (Platform 05; it was 900). Numbers 2 to 10 and the Great one are the director's.
  */
 export const CHAIN = {
-  gold: [900, 1400, 2000, 2600, 3400, 0, 5600, 7000, 9000, 12000],
+  gold: [400, 1400, 2000, 2600, 3400, 0, 5600, 7000, 9000, 12000],
   six: 4500,
   great: 20000,
   /** How far (columns) the far lighthouse may lie from the fire or a lit one: the placing rule's reach for 4 to 10. */

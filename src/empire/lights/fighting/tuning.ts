@@ -7,7 +7,8 @@
  * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Sails show 60 s
  * from shore when a friendly town warned, 25 s if not. One raider per 8 people (2–12), a longship per four
  * (1–3); the first is 3 raiders in one ship. Raiders at the treasury take 10% of it, 150 at most; the first 40
- * at most. A raid never reported over is closed, nothing lost, after 5 minutes of play.
+ * at most. A raid never reported over is closed, nothing lost, after 5 minutes of play. Platform 05: at most 50 and
+ * the first at most 15 (were 150 and 40), the same share of Home 03's gold: under a minute of chapter 4's 1.30 g/s.
  */
 export const RAID = {
   afterFirstDeal: 600,
@@ -21,8 +22,8 @@ export const RAID = {
   shipsMax: 3,
   firstRaiders: 3,
   stealShare: 0.1,
-  stealMax: 150,
-  firstStealMax: 40,
+  stealMax: 50,
+  firstStealMax: 15,
   staleAfter: 300,
 } as const;
 
@@ -30,20 +31,21 @@ export const RAID = {
 export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
 
 /**
- * Powers (design 11.5), one use each. Lightning 60 gold: a minute of a flagged town's gold, buyable in the 25 s
- * before a first raid lands. The bomb 400: a real purchase. The Big One 5,000: far off (chapter 6's money).
- * Each bought makes the next 15% dearer.
+ * Powers (design 11.5), one use each, all on the tray from chapter 4 (1.30 g/s, Platform 05). Lightning 60 gold:
+ * under a minute, buyable in the 25 s before a first raid lands. The bomb 200 (was 400): 2.6 minutes, a real
+ * purchase. The Big One 1,000 (was 5,000): 13 minutes, the dearest a first offer may be; chapter 6's town makes it
+ * in under four. Each bought makes the next 15% dearer.
  */
-export const POWER = { lightning: 60, bomb: 400, 'big-one': 5000, growth: 1.15 } as const;
+export const POWER = { lightning: 60, bomb: 200, 'big-one': 1000, growth: 1.15 } as const;
 
 /**
  * Stage 5a, chapter 6: soldiers, warships, bridges, the nations.
- * A squad: 4,000 gold (about ten minutes of a chapter-5 town's gold: two of them and the cogs are the war's chest,
- * at 300 the Red Sails fell 25 minutes into the chapter) and eight people of its town, trained in two minutes of
- * clock time. A cog carries one gun and one squad; a galleon six guns a side and three squads. The
+ * A squad: 2,000 gold (Platform 05; was 4,000: 7.4 minutes of chapter 6's town, 4.5 g/s with its route; two of them
+ * and the cogs are the war's chest, at 300 the Red Sails fell 25 minutes into the chapter) and eight people of its
+ * town, trained in two minutes of clock time. A cog carries one gun and one squad; a galleon six guns a side and three squads. The
  * player at the helm aims the flagship's guns: they count twice.
  */
-export const SQUAD = { price: 4000, people: 8, minutes: 2 } as const;
+export const SQUAD = { price: 2000, people: 8, minutes: 2 } as const;
 
 export const SHIP_WAR = {
   guns: { skiff: 0, cog: 1, galleon: 12 },
