@@ -6,10 +6,10 @@ import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type EmpireEvents } from '../lights-api';
 import type { Good } from '../lights-api';
 import { happyOf, type HomeGoods, wishesOf } from './home/goods';
-import { setMapSize } from '@/core/grid';
+import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
-import { readyBoot } from '@/app/lights-ready';
+import { FOUND, readyBoot, readyScene } from '@/app/lights-ready';
 import { runLights } from '@/app/lights';
 import { LATER, offered, type OfferFacts } from './home/offer';
 import { knowingGold, play, played } from './testing';
@@ -250,5 +250,31 @@ describe('offered in turn', () => {
     expect(e.suggestions().some((x) => x.entry === 'orchard')).toBe(true);
     expect(e.suggestions().some((x) => x.entry === 'pier')).toBe(false);
     // (After the orchard, the Stall: chapters.test.ts, chapter 2's tray.)
+  });
+});
+
+describe('seen', () => {
+  test('ready=goods: the near row eats and is happy; the wishes are the far row, far from the market', () => {
+    const NOW = 1_800_000_000_000;
+    const found = FOUND.find((s) => s.id === 'goods')!;
+    const r = readyScene(found.from, 7, NOW, [], found);
+    for (const id of ['near-1', 'near-2', 'near-3', 'near-4']) expect(r.at.has(id), id).toBe(true);
+    const boot = r.boot;
+    const shape = resolveShape(boot.world, boot.terrain);
+    const run = runLights(boot, boot.world, shape, () => {}, () => NOW + 300);
+    run.dressed(boot.world, shape, resolveDressing(shape));
+    run.frame(0.25);
+    const e = run.empire;
+    expect(e.happiness).toBeGreaterThanOrEqual(70);
+    const stalls = ['stall-1', 'stall-2'].flatMap((id) => r.at.get(id) ?? []);
+    const w = e.wishes();
+    expect(w.length).toBe(3);
+    for (const x of w) {
+      const d = Math.min(...stalls.map(([sx, sz]) => Math.abs(sx - keyX(x.at)) + Math.abs(sz - keyZ(x.at))));
+      expect(d).toBeGreaterThan(EATEN.source);
+      expect(x).toMatchObject({ why: 'far', good: 'apples' }); // the orchard stands; its apples do not reach
+    }
+    setBuildGate(null);
+    setMapSize(48);
   });
 });
