@@ -186,9 +186,6 @@ export function onTray(id: ItemId, specials: readonly { piece: SpecialPiece }[],
   return !['raid', 'ufo'].includes(id);
 }
 
-/** Mend 6: below this many people the happiness is only its face (the number means little in a small town). */
-export const HAPPY_NUMBER_FROM = 20;
-
 /**
  * Mend 13: a chapter's goal is shown only once that chapter can be played in this build. Chapters 1 and 2
  * always; chapter 3 once its finds are given (the boat, the beacon); later ones when the shell says so.
@@ -198,9 +195,6 @@ export function chapterPlayable(n: number, o: { finds: boolean; ready?: number }
   if (n === 3) return o.finds || (o.ready ?? 2) >= 3;
   return (o.ready ?? 2) >= n;
 }
-
-/** Happiness as a face: 'glad' from 60, 'plain' from 40, 'sad' below. */
-export const faceOf = (happiness: number): 'glad' | 'plain' | 'sad' => (happiness >= 60 ? 'glad' : happiness >= 40 ? 'plain' : 'sad');
 
 // ── Stage 3: towns, the trader, raids ────────────────────────────────────
 

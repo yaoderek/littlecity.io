@@ -1,7 +1,8 @@
 // The count at the top right, where Free build's population number is (design 13): gold with its rate beside
-// it, people, the happiness face and its number. Nothing else. Owner: Interface.
+// it, and people. Nothing else: no happiness face and no happiness number (Derek, 2026-11-30: population only;
+// Platform 08 took them out). Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
 //
-//   ● 1,240 +3.2/s   👥 23   ☺ 62          the gold opens the gold card; people and the face, The town asks
+//   ● 1,240 +3.2/s   👥 23                  the gold opens the gold card; people, The town asks
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
@@ -13,7 +14,7 @@ import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Idea } from '@/empire/lights-api';
 import type { Empire } from './api';
-import { faceOf, goalWords, goldText, HAPPY_NUMBER_FROM, rateText } from './words';
+import { goalWords, goldText, rateText } from './words';
 import './lights.css';
 
 /** A coin, drawn in ink like the tray's icons. */
@@ -24,18 +25,6 @@ const PEOPLE =
   `stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">` +
   '<circle cx="17" cy="16" r="6"/><path d="M6 40c0-9 5-14 11-14s11 5 11 14"/>' +
   '<circle cx="34" cy="19" r="5"/><path d="M30 28c6-2 12 2 12 12"/></g></svg>';
-
-/** The happiness face in ink: its mouth turns with the number. */
-function face(kind: 'glad' | 'plain' | 'sad'): string {
-  const mouth = kind === 'glad' ? 'M16 28c3 4 13 4 16 0' : kind === 'plain' ? 'M17 30h14' : 'M16 32c3-4 13-4 16 0';
-  return (
-    `<svg class="lc-stat-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" ` +
-    `stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">` +
-    `<circle cx="24" cy="24" r="15" fill="${kind === 'glad' ? '#f6dd8c' : kind === 'plain' ? '#f1e6c6' : '#d9d3c4'}"/>` +
-    `<circle cx="18.5" cy="20" r="1.6" fill="currentColor"/><circle cx="29.5" cy="20" r="1.6" fill="currentColor"/>` +
-    `<path d="${mouth}"/></g></svg>`
-  );
-}
 
 /** How long a passing line stays, ms (lights.css fades it over the same time). */
 const LINE_MS = 6000;
@@ -55,16 +44,13 @@ export interface Count {
   /** One passing line under the count; `stay`: until the next line or `line(null)`. */
   line(text: string | null, stay?: boolean): void;
   /** What is on it (tests, the console). */
-  debug(): { gold: string; rate: string; people: string; happy: string; goal: string | null };
+  debug(): { gold: string; rate: string; people: string; goal: string | null };
 }
 
 export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number }): Count {
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
   const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
-  const happyN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'happiness' } });
-  const happyGlyph = el('span', { class: 'lc-stat-glyph' });
-  const happy = el('span', { class: 'lc-stat lc-happy' }, [happyGlyph, el('span', { class: 'lc-stat-sr', text: `${t('Happiness')} ` }), happyN]);
   const gold = el(
     'button',
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
@@ -82,10 +68,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
         },
       },
     },
-    [
-      el('span', { class: 'lc-stat lc-people' }, [el('span', { class: 'lc-stat-glyph', html: PEOPLE }), el('span', { class: 'lc-stat-sr', text: `${t('Residents')} ` }), peopleN]),
-      happy,
-    ],
+    [el('span', { class: 'lc-stat lc-people' }, [el('span', { class: 'lc-stat-glyph', html: PEOPLE }), el('span', { class: 'lc-stat-sr', text: `${t('Residents')} ` }), peopleN])],
   );
   const numbers = el('div', { class: 'lc-card lc-lights-count', attrs: { 'data-ui': 'count' } }, [gold, town]);
   const goal = el('button', {
@@ -105,7 +88,6 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let shown = empire().gold;
   let last = performance.now();
   let lineTimer = 0;
-  let faceWas = '';
   let peekUntil = 0;
   let peeking = false;
   let onMap = false;
@@ -144,8 +126,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       if (e.gold <= shown) shown = e.gold;
       else shown = Math.min(e.gold, shown + Math.max(1, (e.gold - shown) * Math.min(1, dt * 8)));
       set(goldN, goldText(shown));
-      // (Home 02, seen: the gold only once the town knows gold, its rate only while there is one, and the
-      // face only once a wish has been answered. A fake without `knows` shows them all, as before.)
+      // (Home 02, seen: the gold only once the town knows gold, and its rate only while there is one. A fake
+      // without `knows` shows them both, as before.)
       const knows = (idea: Idea): boolean => (e as Partial<Pick<Empire, 'knows'>>).knows?.(idea) ?? true;
       const goldOn = knows('gold');
       if (gold.hidden === goldOn) gold.hidden = !goldOn;
@@ -155,18 +137,6 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       set(rate, still ? '' : r);
       // (Round A, the boats seen: those still aboard a skiff come in to the count as each steps onto the sand.)
       set(peopleN, goldText(Math.max(0, e.people - (opts.aboard?.() ?? 0))));
-      // (Mend 6: below twenty people the happiness is only its face.)
-      const number = e.people >= HAPPY_NUMBER_FROM;
-      happyN.hidden = !number;
-      set(happyN, number ? String(Math.round(e.happiness)) : '');
-      // The face once a wish has been answered, or from chapter 5, whose goal asks for a happy town.
-      const faceOn = knows('wish') || e.chapter >= 5;
-      if (happy.hidden === faceOn) happy.hidden = !faceOn;
-      const f = faceOf(e.happiness);
-      if (f !== faceWas) {
-        faceWas = f;
-        happyGlyph.innerHTML = face(f);
-      }
     },
     peek(ms) {
       peekUntil = performance.now() + ms;
@@ -194,7 +164,6 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       gold: goldN.textContent ?? '',
       rate: rate.textContent ?? '',
       people: peopleN.textContent ?? '',
-      happy: happyN.textContent ?? '',
       goal: goal.hidden ? null : (goal.textContent ?? ''),
     }),
   };
