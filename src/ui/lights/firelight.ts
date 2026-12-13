@@ -29,11 +29,40 @@ export interface Firelight {
 /** Door pools drawn at once, at most (the nearest the middle of the screen win). */
 const DOORS = 14;
 
-// The two ovals' colours from the flame (0%) to the pool's edge (100%). Dodging by s lifts a channel by
-// 1 / (1 - s), so with the warm oval under it the page is lifted about (4, 2.2, 0.7) at the flame,
-// (2.6, 1.6, 0.75) half way out and not at all at the edge: the night's blue goes and amber comes.
-const WARM = 'radial-gradient(closest-side, rgb(255, 214, 140) 0%, rgb(255, 220, 160) 44%, rgb(255, 236, 205) 76%, rgb(255, 255, 255) 100%)';
-const LIGHT = 'radial-gradient(closest-side, rgb(191, 157, 43) 0%, rgb(182, 144, 34) 22%, rgb(170, 128, 23) 44%, rgb(139, 96, 10) 66%, rgb(85, 51, 5) 86%, rgb(0, 0, 0) 100%)';
+// The two ovals' colours from the door (0%) to the pool's edge (100%), made to the fire's own light in the
+// picture (Home 05d: one look for firelight; src/render/warmlight.ts and the composite pass): the same
+// falloff, 1 - smoothstep to the power 1.2, level at the edge so there is none to see, and the same turn of
+// colour, amber by the door and rose where the light gives out into the plum. A channel the light lifts is
+// dodged (dodging by s lifts by 1 / (1 - s)); one it takes down (the night's blue, by the door) is multiplied.
+/** How much the page is lifted at the door, and where the light gives out: about what the fire does to the same ground. */
+export const DOOR_AMBER = [2.9, 1.8, 0.72] as const;
+export const DOOR_ROSE = [2.5, 1.32, 1.0] as const;
+/** The fire's falloff (warmlight.ts `warmAt`): 1 at the flame, 0 and level at the reach. */
+export function doorFall(r: number): number {
+  const x = Math.min(1, Math.max(0, r));
+  return Math.pow(1 - x * x * (3 - 2 * x), 1.2);
+}
+/** The lift of one channel `r` of the way out (1: none). */
+export function doorLift(r: number, c: 0 | 1 | 2): number {
+  const f = doorFall(r);
+  const t = Math.min(1, Math.max(0, (f - 0.05) / 0.55));
+  const k = t * t * (3 - 2 * t);
+  return 1 + f * (DOOR_ROSE[c] + (DOOR_AMBER[c] - DOOR_ROSE[c]) * k - 1);
+}
+/** The two gradients, feathered: fourteen stops of the same curve. */
+export function doorOvals(): { warm: string; light: string } {
+  const warm: string[] = [], light: string[] = [];
+  const STOPS = 14;
+  for (let i = 0; i <= STOPS; i++) {
+    const r = i / STOPS;
+    const l = [doorLift(r, 0), doorLift(r, 1), doorLift(r, 2)];
+    const at = `${Math.round(r * 1000) / 10}%`;
+    warm.push(`rgb(${l.map((v) => Math.round(255 * Math.min(1, v))).join(', ')}) ${at}`);
+    light.push(`rgb(${l.map((v) => Math.round(255 * (1 - 1 / Math.max(1, v)))).join(', ')}) ${at}`);
+  }
+  return { warm: `radial-gradient(closest-side, ${warm.join(', ')})`, light: `radial-gradient(closest-side, ${light.join(', ')})` };
+}
+const { warm: WARM, light: LIGHT } = doorOvals();
 /** The ovals are drawn this much past the pool's reach: their last fifth is all but nothing. */
 const PAST = 1.5;
 

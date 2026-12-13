@@ -10,8 +10,9 @@
 // She rides the line the settlers' skiffs come in by (their landfall), so nothing moves at the hand-over.
 // The fire went out before the third spar: no boat was promised, and nothing here is drawn. Her lantern's
 // glow and its light on the water are laid on the page with the firelight (src/ui/lights/firelight.ts),
-// which asks `lanternOn` each frame. What is drawn of her is kept for the sitting: a town opened again on
-// that morning has no boat at anchor, and its next boat comes as boats do.
+// which asks `lanternOn` each frame. The promise is kept with the save (Home 05d, ./promised.rules.ts): a
+// town opened again in that night has her out there under her lantern, and opened again on that morning has
+// her at anchor, until the rules have sent a boat for a home; after that its boats come as boats do.
 
 import { SEA_Y } from '@/core/grid';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
@@ -26,7 +27,9 @@ import { appView } from '../view';
 import { Walker } from '../walker';
 import { firstNight } from './fire';
 import { darkOn, sparsBurnt } from './firepool.system';
+import { contentOf } from '@/empire/lights/shared/content';
 import { bowLanternMesh, INSIDE, LAMP_AT, offerPromised, onRun, PROMISED_AFTER, stations } from './promised';
+import promisedRules from './promised.rules';
 
 /** Spars burnt before the lantern shows. */
 export const LANTERN_AFTER = PROMISED_AFTER;
@@ -97,7 +100,17 @@ function poseLamp(st: State, hull: readonly number[]): void {
   st.glass.z = hull[14]! + hull[6]! * LAMP_AT.y + hull[10]! * LAMP_AT.z;
 }
 
-function build(st: State): Boat | null {
+/** The saved promise says she lies at anchor (a town opened again on that morning; null where the rules are not loaded). */
+function waitsAtAnchor(e: object): boolean {
+  try {
+    return contentOf(e, promisedRules)?.phase() === 'waits';
+  } catch {
+    return false;
+  }
+}
+
+/** `atAnchor`: she is made where she lies in the morning (a town opened again), not out beyond her first place. */
+function build(st: State, atAnchor = false): Boat | null {
   const run = settlersOn(st.stage)?.landfall, l = landingOf(st.stage);
   if (!run || !l) return null;
   // Far out, and inside the picture as it is looked at now: never at its edge, never under a button.
@@ -121,7 +134,7 @@ function build(st: State): Boat | null {
   const people = [settler];
   st.lamp = st.stage.spawnMesh(bowLanternMesh(), HIDDEN);
   st.lamp.setParams(0);
-  return { run, at, s: Math.max(0, at.spar[0] - LEAD), hull: st.stage.spawnMesh(skiffMesh(), HIDDEN), boatman, people, seed, handed: false };
+  return { run, at, s: atAnchor ? at.anchor : Math.max(0, at.spar[0] - LEAD), hull: st.stage.spawnMesh(skiffMesh(), HIDDEN), boatman, people, seed, handed: false };
 }
 
 /** Hull, lantern and everyone aboard, where she is on her run (bobbing and heeling a little, posed on twos, as the settlers' skiffs are). */
@@ -184,7 +197,10 @@ export default defineSystem<State>({
       st.done = false;
       return;
     }
-    if (!st.boat && !st.done && lanternWanted(e) && darkOn(ctx.stage) > 0.3) st.boat = build(st);
+    if (!st.boat && !st.done) {
+      if (lanternWanted(e) && darkOn(ctx.stage) > 0.3) st.boat = build(st);
+      else if (waitsAtAnchor(e)) st.boat = build(st, true);
+    }
     const b = st.boat;
     if (!b) {
       st.lit = 0;

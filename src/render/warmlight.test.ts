@@ -20,7 +20,7 @@ describe('a flame’s light', () => {
       if (/^#\s*if/.test(t)) stack.push(/^#\s*ifdef\s+LIGHT_MIST\b/.test(t) || /^#\s*if\s+defined\(LIGHT_MIST\)/.test(t));
       else if (/^#\s*(else|elif)/.test(t)) stack[stack.length - 1] = false;
       else if (/^#\s*endif/.test(t)) stack.pop();
-      else if (/uWarm/.test(t)) {
+      else if (/uWarm|uLeaf/.test(t)) {
         named++;
         expect(stack.some(Boolean), t).toBe(true);
       }

@@ -4,7 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { PAY, SHAPE_ENTRY } from '@/life/lights/home/first-shape/first-shape.rules';
 import { recipePieces } from '@/life/lights/shore/pencil';
 import { PALETTE, RAMPS } from '@/style/palette';
-import { almanacPages, drawBlocks, drawingUrl, kindsOf, paysOf, sideFor } from './almanac';
+import { PENCIL } from '@/empire/lights/home/tuning';
+import { almanacPages, drawBlocks, drawingUrl, kindsOf, paysOf, plotPays, plotPaysOf, sideFor } from './almanac';
 
 const empire = (discovered: unknown, suggestions: string[]) =>
   ({ suggestions: () => suggestions.map((entry) => ({ entry })), snapshot: () => ({ discovered }), knows: () => false, teach: () => {} }) as unknown as Parameters<typeof almanacPages>[0];
@@ -71,6 +72,21 @@ describe('what a Discovery brings, as a number', () => {
       expect(later, id).toBeGreaterThanOrEqual(early);
     }
     expect(paysOf(e(false), 'no-such-thing', null, 0)).toBe(2);
+  });
+});
+
+describe('what the pencilled plot’s chip says it pays (Home 05d)', () => {
+  test('the sheet’s number with the plot’s half as much again, from the rules’ own bonus: 2 on the sheet is 3 on the chip', () => {
+    expect(plotPays(2)).toBe(Math.ceil(2 * PENCIL.bonus));
+    expect(plotPays(2)).toBe(3);
+    const e = { ...empire([], ['park']), knows: () => false } as unknown as Parameters<typeof plotPaysOf>[0];
+    const sheet = paysOf(e, 'park', null, 0);
+    expect(sheet).toBe(2);
+    expect(plotPaysOf(e, 'park')).toBe(plotPays(sheet));
+  });
+  test('rules that cannot be asked: nothing is said, nothing thrown', () => {
+    const broken = { suggestions: () => { throw new Error('x'); }, snapshot: () => { throw new Error('x'); }, knows: () => { throw new Error('x'); } } as unknown as Parameters<typeof plotPaysOf>[0];
+    expect(plotPaysOf(broken, 'park')).toBeNull();
   });
 });
 

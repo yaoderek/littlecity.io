@@ -556,6 +556,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // Home 05b: a flame's light (LIGHT_MIST only; warmlight.ts)
     uWarmAt: { value: Array.from({ length: WARM_LIGHTS }, () => new THREE.Vector4()) },
     uWarmCol: { value: Array.from({ length: WARM_LIGHTS }, () => new THREE.Vector4()) },
+    uLeaf: { value: new THREE.Vector3(1, 1, 1) },
     // fly mode only (the PERSP variants)
     uFocal: { value: 1 },
     uInkW: { value: new THREE.Vector4() },
@@ -1998,6 +1999,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (i === 0) cu.uWarmCol.value[i]!.set(1.3, 0.74, 0.36, w?.strength ?? 0);
           else cu.uWarmCol.value[i]!.set(1.3, 0.86, 0.46, w?.strength ?? 0);
         }
+        // Home 05d: green things' own share of the light at the half of the Empire's dusk and dawn.
+        cu.uLeaf.value.set(...(grade.leaf ?? ([1, 1, 1] as const)));
       }
       if (mistTex) {
         // The cloud answers the weather and the year (render/cloud.ts): its colours, its banks carried faster

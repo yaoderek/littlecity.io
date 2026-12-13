@@ -87,6 +87,8 @@ interface State {
   night: boolean;
   /** How dark the hour is, 0 (day) to 1 (deep night). */
   dark: number;
+  /** The sky's dusk is on in this Empire's town. */
+  dusk: boolean;
   /** 1 through the night, down to 0 at POOL_GONE of the dawn: every flame's light on the page pales by it. */
   pale: number;
   /** How tall the flames stand for the spars burnt, as drawn (eased toward `sparTall`). */
@@ -106,6 +108,11 @@ export function darkOn(stage: LifeStage): number {
   return states.get(stage)?.dark ?? 0;
 }
 
+/** The sky's dusk is on in this Empire's town (Home 05d: the guide's note for the first evening). False with no Empire. */
+export function duskOn(stage: LifeStage): boolean {
+  return states.get(stage)?.dusk ?? false;
+}
+
 /** How tall the landing's flames stand now for the spars burnt (1: their own height; eased, so they grow and settle). */
 export function flameTallOn(stage: LifeStage): number {
   return states.get(stage)?.tall ?? 1;
@@ -120,7 +127,7 @@ export default defineSystem<State>({
   id: 'lights.shore.firepool',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, reach: POOL_R, strength: 0, at: null, night: false, dark: 0, pale: 1, tall: 1 };
+    const st: State = { stage: ctx.stage, reach: POOL_R, strength: 0, at: null, night: false, dark: 0, dusk: false, pale: 1, tall: 1 };
     states.set(ctx.stage, st);
     return st;
   },
@@ -131,6 +138,7 @@ export default defineSystem<State>({
       useEmpireNight(st.night);
     }
     st.dark = e ? Math.max(0, Math.min(1, (1 - signals.time.light - 0.2) / 0.6)) : 0;
+    st.dusk = !!e && signals.time.isDusk;
     const d = Math.max(0, Math.min(1, dawnOf(signals.time) / POOL_GONE));
     st.pale = 1 - d * d * (3 - 2 * d);
     // Up in under a second when a spar goes on; down over the first minutes of the morning, never at a jump.

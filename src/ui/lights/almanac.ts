@@ -18,7 +18,7 @@
 // Discovery. This is where the three suggestions of the old card The town asks now live.
 
 import { prizeFor, recipeOf } from '@/empire/lights/home/discover';
-import { BEFORE_GOLD } from '@/empire/lights/home/tuning';
+import { BEFORE_GOLD, PENCIL as PLOT } from '@/empire/lights/home/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { COLLECTION } from '@/guide/collection';
 import firstShape, { PAY, SHAPE_ENTRY, shapeOfEntry, type Shape } from '@/life/lights/home/first-shape/first-shape.rules';
@@ -175,6 +175,24 @@ export function paysOf(e: AlmanacEmpire, entry: string, shapes: readonly Shape[]
   if (!found) return BEFORE_GOLD.prizeMin;
   const blocks = prizeFor(recipeOf(found).blocks).blocks;
   return !e.knows('gold') && made < BEFORE_GOLD.first ? Math.max(BEFORE_GOLD.prizeMin, Math.min(BEFORE_GOLD.prizeMax, blocks)) : blocks;
+}
+
+/** What `n` Blocks become when the building is made inside its pencilled plot: the rules' own half as much again, rounded up (`PENCIL.bonus`). */
+export function plotPays(n: number): number {
+  return Math.ceil(n * PLOT.bonus);
+}
+
+/**
+ * The Blocks a pencilled plot's building brings (Home 05d: the plot's chip says it): what the sheet says of it
+ * (`paysOf`), made in the plot. Null when the rules cannot be asked.
+ */
+export function plotPaysOf(e: Empire, entry: string): number | null {
+  try {
+    const shapes = contentOf(e, firstShape)?.found() ?? null;
+    return plotPays(paysOf(e, entry, shapes, almanacPages(e, shapes).made));
+  } catch {
+    return null;
+  }
 }
 
 /** What the Empire's almanac shows now: three to try next, everything found, and what is offered (pure but for the rules it reads). */

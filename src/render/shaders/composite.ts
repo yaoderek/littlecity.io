@@ -196,6 +196,7 @@ uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
 uniform vec4 uWarmAt[2];   // Home 05b, a flame's light (warmlight.ts): where it burns (world) and its reach, columns
 uniform vec4 uWarmCol[2];  // ... its colour by the flame, and its strength (0: none)
+uniform vec3 uLeaf;        // Home 05d, the Empire's dusk and dawn: green things' own share of the light (1: none)
 #endif    // Seasons: festival lights up; halos take each light's own colour
 #ifdef PERSP
 // Fly mode. uEye is the eye, uRight and uUp are the screen's right and up times the tangent of the
@@ -422,6 +423,11 @@ void main(){
   vec3 g = mix(vec3(dot(col, LUM)), col, uChroma);
   g *= pow(max(dot(g, LUM), 1e-3), uContrast - 1.0);
   float facing = mix(dot(decN(sid), uLightView), 1.0, bg);
+#ifdef LIGHT_MIST
+  // Home 05d: at the half of the Empire's dusk and dawn grass stays green under the apricot light
+  // (grade.ts, leafy() and gradeColor(): the same arithmetic; change both together).
+  g *= mix(vec3(1.0), uLeaf, smoothstep(0.03, 0.12, (col.g - max(col.r, col.b)) / max(col.g, 1e-3)));
+#endif
   g *= mix(uShadeTint, uTint, smoothstep(-0.15, 0.35, facing));
   g = mix(vec3(dot(g, LUM)), g, uSat) + uLift;
 #ifdef LIGHT_MIST

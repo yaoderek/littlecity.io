@@ -12,8 +12,8 @@ import { cached } from '@/parts/lights/art';
 import { RAMPS } from '@/style/palette';
 import type { Walker } from '../walker';
 
-/** Spars burnt before the boat is promised. */
-export const PROMISED_AFTER = 3;
+/** Spars burnt before the boat is promised (the rules' own number: ./promised.rules.ts keeps the promise with the save). */
+export { PROMISED_AFTER } from './promised.rules';
 /** How far off her berth she lies at anchor in the morning, columns. */
 export const ANCHOR_OFF = 3.2;
 /** The farthest from the fire her lantern first shows, columns: far out, but hers to see. */

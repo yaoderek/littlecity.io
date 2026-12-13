@@ -1,6 +1,9 @@
-// Empire on the one world, in a real browser (design 4, 7.1, 13; CONTRACTS Stage 1): a new empire opens late
-// in the afternoon, half a minute before dusk, the sky running by itself (Derek 2026-12-09), with the goal in the count's place, no welcome card and no tutorial hand, a House in hand and the
-// wreck's 6 Blocks (src/empire/lights/tuning.ts WRECK_BLOCKS); a real click (a tap on a phone) on the lit land places the first house and spends its block.
+// Empire on the one world, in a real browser (design 4, 7.1, 13; CONTRACTS Stage 1), as the opening is since
+// Home 04 and 05: a new empire opens on the storm (the interface away while it plays), then ashore at first
+// light with the sky running by itself; before the first roof nothing is on the screen but the guide's note,
+// the bar and the wreck's 6 Blocks (src/empire/lights/tuning.ts WRECK_BLOCKS), a House in hand, no welcome card
+// and no tutorial hand. A real click (a tap on a phone) on the lit land places the first house and spends its
+// block, and only then is the goal said where the count will be.
 
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -40,20 +43,29 @@ describe('Empire on the one world: the opening', () => {
     { name: 'a wide screen', width: 1440, height: 900, touch: false },
     { name: 'a phone', width: 390, height: 844, touch: true },
   ]) {
-    test(`${size.name}: late afternoon, the goal, a House in hand; the first house placed spends a block`, async () => {
+    test(`${size.name}: the storm, then ashore with a House in hand and no goal yet; the first house placed spends a block and the goal is said`, async () => {
       const { page, errors } = await app.open('/?empire=new&seed=7', { width: size.width, height: size.height, ...(size.touch ? { hasTouch: true, isMobile: true } : {}) });
       await page.waitForFunction('window.__lc && window.__lc.ui && window.__lc.ui.debug().lights', null, { timeout: 120_000 });
-      await page.evaluate(frames(10));
+      // The storm plays first, the interface away; then she is ashore and the bar is back.
+      // (The film hides the interface's parent by `visibility`; it starts a moment after the page is up, later on a phone.)
+      const bar = (want: 'hidden' | 'visible'): string =>
+        `(() => { const b = document.querySelector('[data-ui="blocks-open"]'); return !!b && b.getClientRects().length > 0 && getComputedStyle(b).visibility === '${want}'; })()`;
+      await page.waitForFunction(bar('hidden'), null, { timeout: 20_000 }).catch(() => undefined);
+      await page.waitForFunction(bar('visible'), null, { timeout: 90_000 });
+      await page.evaluate(frames(30));
 
-      // The opening: the goal where the count will be, nothing of Free build's start.
+      // Before the first roof: the note, the bar and the Blocks; no goal line, no count, nothing of Free build's start.
       const start = await lights(page);
-      expect(start.goal).toBeTruthy();
+      expect(start.goal).toBeNull();
       expect(start.blocks).toBe('6');
-      expect(await page.isVisible('[data-ui="goal-line"]')).toBe(true);
+      expect(await page.isVisible('[data-ui="goal-line"]')).toBe(false);
       expect(await page.isVisible('[data-ui="count"]')).toBe(false);
+      // The guide's note is there (it may be mid-swap between two notes at any one frame, so it is waited for).
+      await page.waitForSelector('[data-ui="tutor-note"]', { state: 'visible', timeout: 15_000 });
+      expect((await page.textContent('[data-ui="tutor-note"] .lc-tutor-text'))?.trim()).toBeTruthy();
       expect(await page.evaluate('window.__lc.ui.debug().item')).toBe('house');
-      // Late afternoon, running: dusk comes by itself within half a minute; nothing holds the sky.
-      expect(await page.evaluate('window.__lc.signals.time.part')).toBe('day');
+      // First light after the storm, running: the day comes by itself; nothing holds the sky.
+      expect(['dawn', 'day']).toContain(await page.evaluate('window.__lc.signals.time.part'));
       expect(await page.evaluate('window.__lc.signals.holding')).toBe('run');
       expect(await page.isVisible('.lc-welcome:not(.lc-lights-card)')).toBe(false);
       expect(await page.evaluate('window.__lc.ui.debug().tutorial.showing')).toBe(false);
@@ -80,6 +92,10 @@ describe('Empire on the one world: the opening', () => {
       const prize = (await page.evaluate('window.__prize')) as number;
       expect((await lights(page)).blocks).toBe(String(5 + prize));
       expect(await page.textContent('[data-ui="blocks"]')).toBe(String(5 + prize));
+      // The roof is up: now the goal is said, in the count's place.
+      expect((await lights(page)).goal).toBeTruthy();
+      expect(await page.isVisible('[data-ui="goal-line"]')).toBe(true);
+      expect(await page.isVisible('[data-ui="count"]')).toBe(false);
       expect(errors).toEqual([]);
     });
   }
