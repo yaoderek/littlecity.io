@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SEA_Y } from '@/core/grid';
 import type { EyePose } from '@/render/api';
 import { eyeToScreen } from './eye';
-import { cornersOf, createFightView, FIGHT, fit, hides, type Held } from './fight-view';
+import { cornersOf, createFightView, edgeOf, FIGHT, fit, hides, secondOf, type Held } from './fight-view';
 
 const W = 1440, H = 900;
 
@@ -155,5 +155,62 @@ describe('hides', () => {
     expect(hides(eye, [10, SEA_Y, 8.4], across)).toBe(true);
     expect(hides(eye, [10, SEA_Y, 5], across)).toBe(false);
     expect(hides(eye, [10, SEA_Y, 5], hull)).toBe(true);
+  });
+});
+
+describe('two foes', () => {
+  const her = { x: 100, z: 100 };
+  it('the view takes in a second foe that fires at her while it is near, and both stand 120 px inside', () => {
+    const v = createFightView();
+    const helm = helmEye(100, 100, 0), ship = herAt(100, 100, 0);
+    const a = foeAt(100, 91, 180, 'a'), b = foeAt(108, 108, 300, 'b');
+    const eye = settled(v, helm, ship, [a, b]);
+    for (const q of [ship, a, b]) expect(inside(eye, q)).toBeGreaterThanOrEqual(120);
+    expect(v.debug().held).toBe('a|b');
+  });
+  it('the second is the nearest other foe firing at her within reach of the view, never the ringed one', () => {
+    const foes = [
+      { id: 'ringed', x: 100, z: 92, firing: true },
+      { id: 'quiet', x: 103, z: 100, firing: false },
+      { id: 'far', x: 100, z: 100 + FIGHT.second + 1, firing: true },
+      { id: 'near', x: 90, z: 100, firing: true },
+    ];
+    expect(secondOf(1 / 60, her, foes, 'ringed', { id: null, quiet: 0 })).toEqual({ id: 'near', quiet: 0 });
+    expect(secondOf(1 / 60, her, foes.slice(0, 3), 'ringed', { id: null, quiet: 0 })).toEqual({ id: null, quiet: 0 });
+  });
+  it('one taken in is kept a little farther off and through a few seconds of not bearing, then let go', () => {
+    const at = (d: number, firing: boolean) => [{ id: 'b', x: 100 + d, z: 100, firing }];
+    expect(secondOf(1 / 60, her, at(FIGHT.second + 1, true), 'a', { id: 'b', quiet: 0 }).id).toBe('b');
+    expect(secondOf(1 / 60, her, at(FIGHT.second + FIGHT.slack + 1, true), 'a', { id: 'b', quiet: 0 }).id).toBe(null);
+    let s = { id: 'b' as string | null, quiet: 0 };
+    for (let i = 0; i < 60 * (FIGHT.quiet - 1); i++) s = secondOf(1 / 60, her, at(8, false), 'a', s);
+    expect(s.id).toBe('b');
+    for (let i = 0; i < 60 * 1.1; i++) s = secondOf(1 / 60, her, at(8, false), 'a', s);
+    expect(s.id).toBe(null);
+    // The ring moves to it: it is the ringed one now, no second.
+    expect(secondOf(1 / 60, her, at(8, true), 'b', { id: 'b', quiet: 0 }).id).toBe(null);
+  });
+  it('a foe out of the view gets a mark at the screen’s edge, pointing its way; one on the screen gets none', () => {
+    const eye: EyePose = { eye: [100, SEA_Y + 14, 112], yaw: 0, pitch: -40, fov: 56 };
+    expect(edgeOf(eye, [100, SEA_Y, 100], W, H)).toBeNull();
+    const right = edgeOf(eye, [160, SEA_Y, 100], W, H)!;
+    expect(right.x).toBeCloseTo(W - FIGHT.mark.side, 0);
+    expect(Math.abs(right.turn)).toBeLessThan(45);
+    const left = edgeOf(eye, [40, SEA_Y, 100], W, H)!;
+    expect(left.x).toBeCloseTo(FIGHT.mark.side, 0);
+    expect(Math.abs(left.turn)).toBeGreaterThan(135);
+    // Behind the eye: at the bottom, pointing down the screen; far ahead: at the top, clear of the bar.
+    const astern = edgeOf(eye, [100, SEA_Y, 140], W, H)!;
+    expect(astern.y).toBeCloseTo(H - FIGHT.mark.bottom, 0);
+    expect(astern.turn).toBeCloseTo(90, 0);
+    const ahead = edgeOf(eye, [100, SEA_Y, 20], W, H)!;
+    expect(ahead.y).toBeCloseTo(FIGHT.mark.top, 0);
+    expect(ahead.turn).toBeCloseTo(-90, 0);
+    for (const m of [right, left, astern, ahead]) {
+      expect(m.x).toBeGreaterThanOrEqual(FIGHT.mark.side - 0.5);
+      expect(m.x).toBeLessThanOrEqual(W - FIGHT.mark.side + 0.5);
+      expect(m.y).toBeGreaterThanOrEqual(FIGHT.mark.top - 0.5);
+      expect(m.y).toBeLessThanOrEqual(H - FIGHT.mark.bottom + 0.5);
+    }
   });
 });

@@ -33,8 +33,13 @@ export const FIGHT = {
   yield: 0.45,
   /** Seconds a foe is still held after it has left the ring (it sank, it fell out of reach): the end is seen. */
   linger: 1.2,
-  /** A second foe firing at her is taken into the view within this many columns of her (and let go a little farther off). */
+  /** A second foe firing at her is taken into the view within this many columns of her, let go `slack` farther off, and kept `quiet` seconds after it last bore on her (its aim comes and goes as both ships turn). */
   second: 16,
+  slack: 2,
+  quiet: 4,
+  /** A firing foe the view does not hold: counted as seen this far inside the screen (CSS pixels), else a mark stands at the screen's edge, this far in. */
+  seen: 24,
+  mark: { side: 46, top: 118, bottom: 104 },
   /** Her own ship as the fit takes her: a box round hull, yard and masthead (columns). */
   her: { long: 3.5, wide: 1.9, tall: 3.4 },
   /** Water kept round a held foe's hull (columns): its ring at its tightest lies inside the fit. */
@@ -109,6 +114,56 @@ export function hides(from: readonly number[], to: readonly number[], h: Held): 
     if (t0 > t1) return false;
   }
   return true;
+}
+
+/** The second foe the view takes in, and how long since it last bore on her. */
+export interface Second {
+  id: string | null;
+  quiet: number;
+}
+
+/**
+ * Which foe the view takes in beside the ringed one: the nearest other foe firing at her within FIGHT.second
+ * columns; one already taken in is kept while it stays near, through FIGHT.quiet seconds of not bearing.
+ */
+export function secondOf(dt: number, her: { x: number; z: number }, foes: readonly { id: string; x: number; z: number; firing?: boolean }[], ringed: string, was: Second): Second {
+  const far = (f: { x: number; z: number }): number => Math.hypot(f.x - her.x, f.z - her.z);
+  const kept = was.id === null ? undefined : foes.find((f) => f.id === was.id && f.id !== ringed);
+  if (kept && far(kept) <= FIGHT.second + FIGHT.slack) {
+    if (kept.firing) return { id: kept.id, quiet: 0 };
+    if (was.quiet + dt < FIGHT.quiet) return { id: kept.id, quiet: was.quiet + dt };
+  }
+  let best: { id: string; d: number } | null = null;
+  for (const f of foes) {
+    if (!f.firing || f.id === ringed) continue;
+    const d = far(f);
+    if (d <= FIGHT.second && (!best || d < best.d)) best = { id: f.id, d };
+  }
+  return { id: best?.id ?? null, quiet: 0 };
+}
+
+/**
+ * Where a mark stands at the screen's edge for a point the eye does not show: on the border of the screen less
+ * the mark's margins, along the way from the screen's middle to the point (a point behind the eye: the way it
+ * lies), and the way it points (degrees clockwise from the screen's right). Null: the point is on the screen.
+ */
+export function edgeOf(eye: EyePose, p: readonly number[], w: number, h: number): { x: number; y: number; turn: number } | null {
+  const { f, r, u, th, tv } = basis(eye, w / Math.max(1, h));
+  const d = [p[0]! - eye.eye[0], p[1]! - eye.eye[1], p[2]! - eye.eye[2]];
+  const dot = (q: readonly number[]): number => d[0]! * q[0]! + d[1]! * q[1]! + d[2]! * q[2]!;
+  const pf = dot(f), pr = dot(r), pu = dot(u);
+  if (pf > 1e-6) {
+    const sx = (w / 2) * (1 + pr / (pf * th)), sy = (h / 2) * (1 - pu / (pf * tv));
+    if (sx >= FIGHT.seen && sx <= w - FIGHT.seen && sy >= FIGHT.seen && sy <= h - FIGHT.seen) return null;
+  }
+  const vx = (pr / th) * (w / 2), vy = (-pu / tv) * (h / 2);
+  const m = FIGHT.mark;
+  const cx = w / 2, cy = (m.top + h - m.bottom) / 2;
+  const hw = Math.max(1, w / 2 - m.side), hh = Math.max(1, (h - m.top - m.bottom) / 2);
+  const n = Math.hypot(vx, vy);
+  if (n < 1e-9) return { x: cx, y: cy + hh, turn: 90 };
+  const k = Math.min(hw / Math.max(1e-9, Math.abs(vx)), hh / Math.max(1e-9, Math.abs(vy)));
+  return { x: cx + vx * k, y: cy + vy * k, turn: (Math.atan2(vy, vx) * 180) / Math.PI };
 }
 
 export interface FightView {

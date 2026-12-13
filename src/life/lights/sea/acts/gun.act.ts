@@ -7,6 +7,7 @@
 
 import { isContentLines, type ContentLines } from '@/i18n/content';
 import { contentOf } from '@/empire/lights/shared/content';
+import duel from '@/life/lights/fighting/duel/duel.rules';
 import { defineAct, type ActWorld } from './act';
 import lines from './gun.lines';
 import gun, { type GunHer } from './gun.rules';
@@ -44,7 +45,9 @@ export default defineAct({
     const b = w.voyage.boat;
     g.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
     const reach = g.reach(craftOf(w));
-    return g.foes().map((f) => ({ id: f.id, x: f.x, z: f.z, reach, r: g.ring(f.id), foe: true, long: longOf(f), heading: f.heading }));
+    // (A foe whose own ring lies round her, by the duel's rules, is firing at her: the helm's view keeps it in sight.)
+    const d = contentOf(w.empire, duel);
+    return g.foes().map((f) => ({ id: f.id, x: f.x, z: f.z, reach, r: g.ring(f.id), foe: true, long: longOf(f), heading: f.heading, firing: !!d && d.ring(f.id) !== null }));
   },
   word(w, target) {
     const g = contentOf(w.empire, gun);

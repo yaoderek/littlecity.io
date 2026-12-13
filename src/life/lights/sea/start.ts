@@ -47,11 +47,11 @@ import { findTop, tapBubble } from '../finds/finds.system';
 import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '../lighthouses/chain';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
-import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
+import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
 import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
-import { cornersOf, createFightView, FIGHT, hides, type Held } from './fight-view';
+import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import deck from './met/deck/deck.rules';
 import kitLines from './kit.lines';
@@ -112,7 +112,7 @@ export interface Sea {
     act: { id: string; name: string; word: string; can: boolean } | null;
     reach: string[];
     /** (Order 10) The view in a fight: what it holds, whether it is still easing, and her and each held foe as boxes on the screen. */
-    fight: { held: string; easing: boolean; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
+    fight: { held: string; easing: boolean; mark: string | null; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
     /** Where the world's finds lie (for pictures: she is put beside one). */
     finds: { id: string; kind: string; x: number; z: number }[];
   };
@@ -250,6 +250,9 @@ export function startSea(host: SeaHost): Sea {
   const fight = createFightView();
   let fightHer: Held | null = null;
   let fightHeld: Held[] = [];
+  let fightSecond: Second = { id: null, quiet: 0 };
+  let fightMark: string | null = null;
+  let fightFiring: string[] = [];
   /** A foe as the view holds it: its hull's box (a foe says its length; its beam and height are a hull's of that length). */
   const heldOf = (g: ActTarget): Held => {
     const long = g.long ?? 3;
@@ -459,6 +462,18 @@ export function startSea(host: SeaHost): Sea {
   ringLine.setAttribute('class', 'lc-sea-ring-line');
   ringSvg.append(ringUnder, ringLine);
   layer.appendChild(ringSvg);
+  // The mark at the screen's edge for a foe that fires at her from out of the view (order 10): a small arrowhead.
+  const edgeMark = document.createElement('div');
+  edgeMark.className = 'lc-sea-edge';
+  edgeMark.dataset.ui = 'sea-edge';
+  edgeMark.hidden = true;
+  const edgeSvg = document.createElementNS(NS, 'svg');
+  edgeSvg.setAttribute('viewBox', '-13 -13 26 26');
+  const edgePath = document.createElementNS(NS, 'path');
+  edgePath.setAttribute('d', 'M -9 -9 L 11 0 L -9 9 L -4 0 Z');
+  edgeSvg.appendChild(edgePath);
+  edgeMark.appendChild(edgeSvg);
+  layer.appendChild(edgeMark);
   const wordB = bubble('sea-act', '', () => void doOffer(ringedNow()));
   wordB.el.classList.add('lc-sea-word');
   const setWord = (text: string, can: boolean): void => {
@@ -822,7 +837,8 @@ export function startSea(host: SeaHost): Sea {
       // At the helm: the one ring and the one word, as the helm's eye sees them.
       const helmEye = view.getEyeCamera();
       const helming = host.jobs.frame.active === 'helm' && !!helmEye && !voyage.relighting;
-      offers = helming ? inReach(acts, actWorld) : [];
+      const got = helming ? offered(acts, actWorld) : null;
+      offers = got?.offers ?? [];
       if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
       const cur = ringedNow();
       // In a fight the view opens to take in the foe that wears the ring, and her (./fight-view.ts): laid over
@@ -830,13 +846,35 @@ export function startSea(host: SeaHost): Sea {
       let eye = helmEye;
       if (helmEye && atHelm && voyage.helm) {
         fightHer = { id: 'her', x: b.x, z: b.z, heading: b.heading, ...FIGHT.her, tall: top ? Math.max(1, top.y - SEA_Y + 0.25) : FIGHT.her.tall };
-        fightHeld = cur?.target.foe ? [heldOf(cur.target)] : [];
+        // (Two foes: the ringed one is held, and a second that is firing at her while it is near.)
+        const foes = got?.foes ?? [];
+        const on = cur?.target.foe ? cur.target : null;
+        fightSecond = on ? secondOf(dt, b, foes, on.id, fightSecond) : { id: null, quiet: 0 };
+        const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
+        fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
         eye = fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1);
         if (eye !== helmEye) view.setEyeCamera(eye);
+        // A foe firing at her that the view does not show: a mark at the screen's edge points to the nearest.
+        let mark: { id: string; d: number; at: { x: number; y: number; turn: number } } | null = null;
+        for (const f of foes) {
+          if (!f.firing) continue;
+          const d = Math.hypot(f.x - b.x, f.z - b.z);
+          if (mark && d >= mark.d) continue;
+          const at = edgeOf(eye, [f.x, SEA_Y + 0.6, f.z], W(), H());
+          if (at) mark = { id: f.id, d, at };
+        }
+        fightFiring = foes.filter((f) => f.firing).map((f) => f.id);
+        fightMark = mark && !host.hidden() ? mark.id : null;
+        if (mark && fightMark) edgeMark.style.transform = `translate(${Math.round(mark.at.x)}px, ${Math.round(mark.at.y)}px) rotate(${mark.at.turn.toFixed(1)}deg)`;
+        edgeMark.hidden = !fightMark;
       } else {
         fight.reset();
         fightHer = null;
         fightHeld = [];
+        fightSecond = { id: null, quiet: 0 };
+        fightMark = null;
+        fightFiring = [];
+        edgeMark.hidden = true;
       }
       const hidden: boolean[] = [];
       const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
@@ -932,7 +970,7 @@ export function startSea(host: SeaHost): Sea {
         answering: horizon.answering(),
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
-        fight: { ...fight.debug(), her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
+        fight: { ...fight.debug(), mark: fightMark, firing: fightFiring, her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
         kit: { ...kitAboard },
         landings: landings.map((l) => ({ ...l })),

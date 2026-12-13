@@ -110,19 +110,33 @@ export function fromHer(boat: { x: number; z: number; heading: number }, x: numb
   return Math.min(...[-HALF, 0, HALF].map((a) => Math.hypot(x - boat.x - fx * a, z - boat.z - fz * a)));
 }
 
-/** Everything in reach of her now, the nearest first; a target two acts name is offered by the first of them. */
-export function inReach(acts: readonly Act[], w: ActWorld): Offer[] {
-  const out: Offer[] = [];
-  const seen = new Set<string>();
+/**
+ * Everything in reach of her now, the nearest first (a target two acts name is offered by the first of them), and
+ * every foe the acts name, in reach of her or not (order 10: the helm's view keeps one that fires at her in sight).
+ */
+export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; foes: ActTarget[] } {
+  const offers: Offer[] = [];
+  const foes: ActTarget[] = [];
+  const seen = new Set<string>(), known = new Set<string>();
   for (const act of acts)
     for (const target of act.targets(w)) {
+      if (target.foe && !known.has(target.id)) {
+        known.add(target.id);
+        foes.push(target);
+      }
       if (seen.has(target.id)) continue;
       const d = fromHer(w.voyage.boat, target.x, target.z);
       if (d > target.reach) continue;
       seen.add(target.id);
-      out.push({ act, target, d });
+      offers.push({ act, target, d });
     }
-  return out.sort((a, b) => a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
+  offers.sort((a, b) => a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
+  return { offers, foes };
+}
+
+/** Everything in reach of her now, the nearest first. */
+export function inReach(acts: readonly Act[], w: ActWorld): Offer[] {
+  return offered(acts, w).offers;
 }
 
 /** The one that wears the ring: the one the player picked while it stays in reach, else the nearest. */
