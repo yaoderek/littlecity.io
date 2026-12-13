@@ -71,3 +71,7 @@ Sound. If at turn 110 the foe is not on screen on all four bearings in pictures,
 - A foe says its length: `src/life/lights/fighting/foes/` (05a) and the raiders' folders (07a: a red
   longship, a skiff). Read it, do not write it.
 - Pictures of the gun today: `.context/director/gun-*.png` in `wt-lights`.
+- Home 04b has merged: the storm film is a second caller of `setAtHelm` (true from its start to the
+  hand-over, never while a helm is held). Leave `at-helm.ts` a plain switch.
+- Platform 08 runs beside you in the bar, `src/app/ready/**` (`chains`, `town`) and four lines of
+  `main.ts`; Fighting 09a in `src/empire/lights/fighting/**`. Neither is yours.

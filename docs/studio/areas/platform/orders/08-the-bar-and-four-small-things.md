@@ -45,3 +45,7 @@ The stalls (a ship setting out, a scene opening, a hulk sinking): a later order.
   to the player there, name the place in the Result and leave it.
 - Seen since: on seed 12's `ready=fitout` the bar shows the face with 54; on seed 23 the face alone.
 - Home 04's opening hides the gold count until the first sale: the bar's gap must close in both states.
+- Home 04b and 05d have merged: a fresh `?empire=new` plays a 12 s storm with the bar hidden
+  (`lc-hud-hidden`); take every picture from a prepared scene (`&ready=…`), which never plays it. The
+  plot's chip now reads the piece's name and "+3 Blocks" (not yours).
+- Sea 10 runs beside you in `src/life/lights/sea/**`; Fighting 09a in `src/empire/lights/fighting/**`.
