@@ -83,3 +83,14 @@ the craft she is in (`hullBoxOf` in duel.rules.ts); the first boat, no craft tol
 **Checks.** Tests (targeted: duel, foes, fleet folders): 9 files, 58 passed (duel.test.ts 14 after line 2).
 Typecheck clean. eslint clean on duel.rules.ts, duel.test.ts, longship.rules.ts, longship.test.ts,
 fleet.sizing.test.ts. Free build: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `906a4480`. Free build line held, typecheck and eslint clean. The sizing run by me at the head,
+300 seeds: three v three won cheaply 0.923, three v five lost 0.843, a galleon and three v five won 1.0.
+About 30 tool calls, all three lines. The cause was 05c's hunter wearing off to 13 columns, past the
+longship's own reach of 8. The one number moved, the longship's lay from 3 to 2, is accepted; the test on
+where a longship is at the fifteenth second now reads its nearest point, accepted.
+
+**Kept in mind.** Three v five clears its bound by four points. Derek's notes of this day change her gun
+to one aimed with the cursor (order 10a): the sizing is run again there, and the lay is for his hand then.
