@@ -17,9 +17,9 @@
 
 import { above, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { NavGraph } from '@/resolve/plan';
-import type { ChainLink, ProducerKind } from '../lights-api';
+import type { ChainLink, ProducerKind } from '../../lights-api';
 import type { Found } from './gold';
-import { CARRY, GOOD_VALUE, LINK_TAKERS } from './tuning';
+import { CARRY, GOOD_VALUE, LINK_TAKERS } from '../tuning';
 
 export type Good = ChainLink['good'];
 

@@ -6,7 +6,7 @@ import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type Empire, type EmpireEvents } from '../lights-api';
 import { play, town, TOWNS } from './testing';
 import { ASSAULT, BRIDGE, FORT_REACH, FORTS, JOIN, RAID, SQUAD } from './tuning';
-import { landFight, seaFight } from './war';
+import { landFight, seaFight } from './fighting/war';
 
 const FORT = { id: 'red-sails' as const, x: 200, z: 60 };
 

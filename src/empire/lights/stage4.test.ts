@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { ENTRIES, guideScenario } from '@/guide/entries';
 import { resolveScenario } from '@/scenario';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { goalOf } from './chapters';
+import { goalOf } from './shared/chapters';
 import { play, played, town, TOWNS } from './testing';
 import { BLOCK_WORKS, BOAT_EVERY, CH5, SHIP_ROUTE, SHIPS } from './tuning';
 

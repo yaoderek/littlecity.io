@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire } from '../lights-api';
 import { happinessFactor } from './empire';
-import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './happiness';
+import { countWants, happinessOf, lowestOf, wantsOf, type WantCounts } from './home/happiness';
 import { play, played, town } from './testing';
 import { ENTRIES } from '@/guide/entries';
 import { BOAT_EVERY, FIRST_SETTLERS, HAPPY_TO_ARRIVE, RATE, WANT_FROM } from './tuning';

@@ -11,9 +11,9 @@ import fishScn from '../../../scenarios/life/L53.fish.scenario';
 import tradeScn from '../../../scenarios/life/L58.trade.scenario';
 import type { ProducerKind } from '../lights-api';
 import { createEmpire } from '../lights-api';
-import { findLinks, shareOf } from './chains';
+import { findLinks, shareOf } from './home/chains';
 import { play, played, town } from './testing';
-import { findProducers } from './gold';
+import { findProducers } from './home/gold';
 import { BARN_REACH, BOAT_EVERY, FIRST_BOAT, CHAIN_UNIT, GOOD_VALUE, LINK_FULL, LINK_NONE, RATE, RIPE_BY_JOB, RIPEN } from './tuning';
 
 function entry(id: string) {

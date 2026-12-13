@@ -2,8 +2,8 @@
 // town hall and warehouses to 8 at most; nothing else moves. Owner: Rules. Pure.
 
 import type { CellKey } from '@/core/grid';
-import type { Producer } from '../lights-api';
-import { AWAY_BASE_HOURS, AWAY_MAX_HOURS, AWAY_PER_TOWN_HALL, AWAY_PER_WAREHOUSE } from './tuning';
+import type { Producer } from '../../lights-api';
+import { AWAY_BASE_HOURS, AWAY_MAX_HOURS, AWAY_PER_TOWN_HALL, AWAY_PER_WAREHOUSE } from '../tuning';
 
 /** How many hours away still earn, by the town hall and warehouses standing. */
 export function awayHours(townHalls: number, warehouses: number): number {

@@ -1,7 +1,7 @@
 // Raiders (design 11.1, 11.2): how big a raid is and what it may carry off. Owner: Rules. Pure.
 // When raids come is the empire's (empire.ts): only while the game is played, never an idle game.
 
-import { RAID } from './tuning';
+import { RAID } from '../tuning';
 
 /** A raid's size: one raider per RAID.peoplePerRaider people (2 to 12), one longship per four (1 to 3); the first is small. */
 export function raidSize(people: number, first: boolean): { raiders: number; ships: number } {

@@ -6,7 +6,7 @@ import { key } from '@/core/grid';
 import type { TownBuilder } from '@/scenario/builder';
 import { packRuin } from '@/world/damage';
 import { createEmpire, type Empire, type EmpireEvents } from '../lights-api';
-import { raidSize, stolenFrom } from './raids';
+import { raidSize, stolenFrom } from './fighting/raids';
 import { inChapter4, orchardTown, play, town, TOWNS } from './testing';
 import { BOAT_EVERY, MEND, POWER, RAID, TRADE } from './tuning';
 

@@ -1,0 +1,97 @@
+// Little Empire tuning: the Fighting (raids, cannon, battles, squads, Mend, powers) numbers. Re-exported whole by ../tuning.ts.
+
+/**
+ * Raids (design 11.1, 11.2). The first sets out 10 minutes of play after the first deal (the contract said
+ * 90 s; at 90 s chapter 4 was over in under five minutes, before a second call or a friend to warn; at 10
+ * minutes three calls come first, the town turns friendly and warns, and the cannon can be afforded), then at most one in 12
+ * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Sails show 60 s
+ * from shore when a friendly town warned, 25 s if not. One raider per 8 people (2–12), a longship per four
+ * (1–3); the first is 3 raiders in one ship. Raiders at the treasury take 10% of it, 150 at most; the first 40
+ * at most. A raid never reported over is closed, nothing lost, after 5 minutes of play.
+ */
+export const RAID = {
+  afterFirstDeal: 600,
+  every: 720,
+  touchedWithin: 120,
+  warnedLead: 60,
+  unwarnedLead: 25,
+  peoplePerRaider: 8,
+  raidersMin: 2,
+  raidersMax: 12,
+  shipsMax: 3,
+  firstRaiders: 3,
+  stealShare: 0.1,
+  stealMax: 150,
+  firstStealMax: 40,
+  staleAfter: 300,
+} as const;
+
+/** Mend (design 11.2): one block per three damaged squares, or gold at 80% of those blocks' price. */
+export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
+
+/**
+ * Powers (design 11.5), one use each. Lightning 60 gold: a minute of a flagged town's gold, buyable in the 25 s
+ * before a first raid lands. The bomb 400: a real purchase. The Big One 5,000: far off (chapter 6's money).
+ * Each bought makes the next 15% dearer.
+ */
+export const POWER = { lightning: 60, bomb: 400, 'big-one': 5000, growth: 1.15 } as const;
+
+/**
+ * Stage 5a, chapter 6: soldiers, warships, bridges, the nations.
+ * A squad: 4,000 gold (about ten minutes of a chapter-5 town's gold: two of them and the cogs are the war's chest,
+ * at 300 the Red Sails fell 25 minutes into the chapter) and eight people of its town, trained in two minutes of
+ * clock time. A cog carries one gun and one squad; a galleon six guns a side and three squads. The
+ * player at the helm aims the flagship's guns: they count twice.
+ */
+export const SQUAD = { price: 4000, people: 8, minutes: 2 } as const;
+
+export const SHIP_WAR = {
+  guns: { skiff: 0, cog: 1, galleon: 12 },
+  carries: { skiff: 0, cog: 1, galleon: 3 },
+  helm: 2,
+  squadSoldiers: 8,
+} as const;
+
+/**
+ * The nations' forts (design 11.2): the Red Sails fall to "a few cogs with cannon and two squads" once a beaten
+ * assault has weakened them: five longships and twenty soldiers at full strength, four and sixteen weakened
+ * (three cogs and the helm's double gun beat four; two squads beat sixteen). So the player beats an assault off,
+ * then strikes within its thirty minutes. A galleon (twelve guns, three squads) takes them at full strength. The Iron Fleet and
+ * the Grey Court come in Stage 5b; their numbers are placeholders. Fort ships lost in a sea fight are rebuilt,
+ * one every 10 minutes of play.
+ */
+export const FORTS = {
+  'red-sails': { ships: 5, garrison: 20, tier: 1 },
+  'iron-fleet': { ships: 8, garrison: 32, tier: 2 },
+  'grey-court': { ships: 14, garrison: 56, tier: 3 },
+} as const;
+
+export const FORT_REBUILD = 600;
+
+/** A beaten fort's beacon relit: a great light of reach 60 (its part of the world clears). */
+export const FORT_REACH = 60;
+
+/**
+ * Assaults (design 11.2): the first 25 minutes of play after the nation notices the player (they gather a fleet:
+ * it gives the player time to train squads and lay down cogs), then at most one in
+ * 20 minutes, only while the game is played (touched in the last 120 s). 3–5 longships, more the stronger the
+ * town's own defence (a cannon counts 1, a squad at home 2; a ship more for every 3), four raiders a ship, so
+ * the town's guns and squads save about half of it and the player's hands the rest. Sails show 60 s out (from
+ * their waters). A beaten assault weakens the fort for 30 minutes (a ship and 4 of its garrison fewer). An
+ * unreported assault is closed after 5 minutes, nothing lost. What it carries off is a raid's (RAID).
+ */
+export const ASSAULT = {
+  first: 1500,
+  every: 1200,
+  lead: 60,
+  shipsMin: 3,
+  shipsMax: 5,
+  defencePerShip: 3,
+  squadWorth: 2,
+  raidersPerShip: 4,
+  weakenFor: 1800,
+  weakenShips: 1,
+  weakenGarrison: 4,
+  minGarrison: 8,
+  staleAfter: 300,
+} as const;

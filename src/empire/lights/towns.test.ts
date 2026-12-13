@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { drawDeals, stanceOf } from './towns';
+import { drawDeals, stanceOf } from './neighbours/towns';
 import { inChapter4, play, TOWNS } from './testing';
 import { BLOCK_PRICE, BOAT_EVERY, RATE, STANDING, TRADE } from './tuning';
 

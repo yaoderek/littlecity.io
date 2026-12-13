@@ -6,8 +6,8 @@
 // fish caught by hand.
 
 import { rand } from '@/core/rand';
-import type { Deal, Good, ProducerKind, Stance } from '../lights-api';
-import { STANDING, TRADE } from './tuning';
+import type { Deal, Good, ProducerKind, Stance } from '../../lights-api';
+import { STANDING, TRADE } from '../tuning';
 
 /** wary under 25, neutral from 25, friendly from 50. */
 export function stanceOf(standing: number): Stance {

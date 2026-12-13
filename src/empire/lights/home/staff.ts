@@ -14,7 +14,7 @@ import type { NavGraph, Structure } from '@/resolve/plan';
 import { householdOf } from '@/rules/life/people.lib';
 import { placesOf } from './chains';
 import type { Found } from './gold';
-import { PEOPLE_PER_WORKER, WORK_REACH } from './tuning';
+import { PEOPLE_PER_WORKER, WORK_REACH } from '../tuning';
 
 /** A home of the town on clear land: its door (where its workers set out), and how many it holds. */
 export interface Home {

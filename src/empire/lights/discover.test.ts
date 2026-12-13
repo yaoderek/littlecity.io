@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { COLLECTION } from '@/guide/collection';
 import { ENTRIES } from '@/guide/entries';
 import { createEmpire, type EmpireEvents } from '../lights-api';
-import { prizeOf, recipeOf, suggest } from './discover';
+import { prizeOf, recipeOf, suggest } from './home/discover';
 import { played, town } from './testing';
 import { PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN } from './tuning';
 

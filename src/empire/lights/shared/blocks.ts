@@ -15,8 +15,8 @@
 import { below, type CellKey, type EdgeKey } from '@/core/grid';
 import type { Kind, PlacedKind } from '@/core/kinds';
 import type { Block, Edit, World } from '@/core/world';
-import type { SpecialPiece } from '../lights-api';
-import { FENCE_SQUARES_PER_BLOCK } from './tuning';
+import type { SpecialPiece } from '../../lights-api';
+import { FENCE_SQUARES_PER_BLOCK } from '../tuning';
 
 const STRUCTURAL = new Set<PlacedKind>(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar']);
 const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {

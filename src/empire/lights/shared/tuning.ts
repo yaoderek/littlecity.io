@@ -1,0 +1,69 @@
+// Little Empire tuning: the shared (gold, blocks, the chapters, time away) numbers. Re-exported whole by ../tuning.ts.
+
+import type { SpecialPiece } from '../../lights-api';
+
+/**
+ * Landfall: the wreck's timbers. The design says 8; at 8 the model player's opening ran under 7 minutes, so 6:
+ * a first house of four and two over (the coordinator allowed this lever, 2026-12-09).
+ */
+export const WRECK_BLOCKS = 6;
+
+/** Fences and walls: one block buys this many squares (design 7.1). */
+export const FENCE_SQUARES_PER_BLOCK = 3;
+
+/** Special pieces: the gold price of the first one, and how much dearer each next one is (design 7.1, 6). */
+export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chapter: number }> = {
+  // A stall is the first thing gold buys, and the best earner of chapter 2. Round A made gold come sooner (spars,
+  // a first fish of 10, no taper): at 50 the flag rose at 5 minutes; at 170 the stall is bought at about 7, the
+  // flag at 7.1 to 7.7 (sim), with the fire built up first and something to do in every minute.
+  // 2026-12-11: back to 60. Played cold by following the guide (no model player's discoveries), a newcomer had
+  // 69 gold after nine minutes and never reached the Stall at 170; the first earner must come while they are learning.
+  stall: { price: 60, growth: 1.25, chapter: 2 },
+  // The fountain and windmill join it: a little dearer each, for green, water and the bread chain.
+  fountain: { price: 60, growth: 1.25, chapter: 2 },
+  windmill: { price: 90, growth: 1.3, chapter: 2 },
+  // The Lighthouse paces the spread (design 6): its price climbs steeply. The first is within reach about four
+  // minutes after the beacon (sim), so chapter 3 ends with the next light in sight.
+  lighthouse: { price: 450, growth: 1.8, chapter: 3 },
+  // The Cannon (chapter 4): about two calls of trade; its crew fires at raiders' ships by itself.
+  cannon: { price: 250, growth: 1.25, chapter: 4 },
+  // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5.
+  flag: { price: 1500, growth: 1.5, chapter: 5 },
+  monument: { price: 2500, growth: 1.4, chapter: 5 },
+};
+
+/** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */
+export const BLOCK_EASE = 60;
+
+/**
+ * Blocks bought with gold (design 7.1): the first costs about a minute of a young town's gold, each bought 10%
+ * dearer: buying and felling side by side set the pace of homes after the first two (sim: flag at 7.6 to 8.6).
+ */
+export const BLOCK_PRICE = { first: 55, growth: 1.1 };
+
+/** A coin rises when a producer has made at least this many seconds of its rate (rounded to a nice sum). */
+export const COIN_SECONDS = 4;
+
+/** The round sums a coin may be. */
+export const COIN_SUMS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000] as const;
+
+/** A mended ruin's buildings count as the player's within this many columns of its find. */
+export const MEND_NEAR = 6;
+
+/** Chapter 5's goal (design 4): 80 people, happiness 60, a shipyard, a ship launched. */
+export const CH5 = { people: 80, happiness: 60 } as const;
+
+/** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
+export const AWAY_BASE_HOURS = 2;
+
+export const AWAY_PER_TOWN_HALL = 2;
+
+export const AWAY_PER_WAREHOUSE = 1;
+
+export const AWAY_MAX_HOURS = 8;
+
+/** Less than this many seconds away is a pause, not time away (no shower of coins for a blink). */
+export const AWAY_MIN = 60;
+
+/** A tick longer than this (seconds of play) is a hitch, not play: counted only up to it. */
+export const MAX_TICK = 5;

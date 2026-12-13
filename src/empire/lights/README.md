@@ -1,0 +1,38 @@
+# The empire's rules, by area
+
+`createEmpire()` (empire.ts) builds the `Empire` of `../lights-api.ts`. empire.ts only assembles. The rules live by area:
+
+| Folder | What | Owner |
+|---|---|---|
+| `shared/` | the save (`state.ts`), the context (`context.ts`), gold and blocks (`ledger.ts`), chapters and goals (`progress.ts`), the great lights (`light.ts`), the look (`look.ts`: `see()`), the clock (`clock.ts`: `tick()`) | Platform |
+| `home/` | landfall, settlers, jobs, work and chains, happiness, days and nights | Home |
+| `sea/` | sailing, finds, salvage, beacons, bridges, ships and the shipyard | Sea |
+| `fighting/` | raids, cannon, battles, squads, Mend, powers | Fighting |
+| `neighbours/` | towns, traders, standing, nations and their forts | Neighbours |
+
+Each area has a `rules.ts`: `installX(ctx)` puts the rules other areas call onto the shared context, and `xApi(ctx)` returns that area's members of the `Empire`.
+
+Each area also has a `tuning.ts` for its numbers. `../tuning.ts` re-exports them all, so code outside this folder keeps importing from it.
+
+## The contracts: calls between areas
+
+Every call from one area to another goes through `ctx.<rule>()`, declared in `shared/context.ts`.
+
+- The clock calls these, in this order: home's `ripen`, `woodcutter`, `bigTick` and `cutTick`; fighting's `warTick`; neighbours' `traderTick`; fighting's `raidTick`; home's `boatDue`. Sea's `shipTick` runs before them.
+- The look calls home's `discover` and `restaff`, sea's `colOf` and `bridgeGold`, and neighbours' `townOf`.
+- The ledger's `allows` calls sea's `bridgeExtra`.
+- Home calls neighbours' `dealDone`, `landingAt` and `townOf`.
+- Sea calls home's `restaff` and neighbours' `townOf`.
+- Fighting calls home's `awake` and `restaff`, and neighbours' `townOf`, `nation` and `fortOf`.
+- Neighbours calls home's `restaff`.
+- Progress calls home's `awake`.
+- Every area calls the shared ledger (`pay`, `payGold`, `addBlocks`, `blocksLeft`, `held`, `blockPrice`), `checkChapter` and the lights.
+
+Plain imports between areas: `stanceOf` (`neighbours/towns.ts`) in home, sea and fighting; `fortNow` (`fighting/war.ts`) in neighbours; the look's finders in `home/` (chains, gold, happiness, staff).
+
+## Rules for changing this
+
+- Install order is fixed: shared, home, sea, fighting, neighbours. Installing only defines functions, so no rule runs while the empire is being assembled.
+- A rule used only inside an area touches only that area's `rules.ts` and `tuning.ts`. A rule another area calls also needs its line in `Ctx` (`shared/context.ts`) and its name in the area's `Object.assign`. A new `Empire` member goes in the area's `xApi`.
+- `gold.ts` at this folder's top level is a one-line re-export. Code outside `src/empire` imports it.
+- Tests stay at this folder's top level.

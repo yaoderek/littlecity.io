@@ -1,0 +1,644 @@
+// Home's rules: landfall, settlers, jobs, work and its chains, happiness, days and nights. Owner: Home.
+// installHome() puts the rules other areas call onto the context; homeApi() is Home's part of the Empire.
+
+import { type CellKey, keyX, keyZ } from '@/core/grid';
+import { COLLECTION } from '@/guide/collection';
+import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import type { LightMask } from '../../light';
+import { type BigDayKind, type Empire, type Gathering, type Producer, type ProducerKind, type Ripe, type SparGrant, type SpecialPiece, type Trade, type Want, WANTS } from '../../lights-api';
+import type { Ctx } from '../shared/context';
+import { stanceOf } from '../neighbours/towns';
+import { BARN_REACH, BIG, BLOCK_WORKS, BOAT_EVERY, BOAT_GROWTH, CARRY, CHAIN_UNIT, FIRE_LEVELS, FIRE_NIGHT, FIRST_BOAT, FIRST_SETTLERS, FOODS, GATHER_TIMEOUT, GOOD_VALUE, HAPPY_TO_ARRIVE, JOB, PENCIL, RATE, RIPE_BY_JOB, RIPE_GOLDEN, RIPE_MIN, RIPE_SECONDS, RIPEN, SHIP_ROUTE, SPECIAL, STANDING, START_HAPPINESS, SWELL, TAUGHT, TOWN_DAY, WORK_REACH } from '../tuning';
+import { MADE_FROM } from './chains';
+import { entryAt, madeCost, newlyMade, playerContents, prizeFor, suggest } from './discover';
+import type { Found } from './gold';
+import { happinessOf, lowestOf, wantsOf } from './happiness';
+import { staff } from './staff';
+
+/** Happiness multiplies what the town makes: ×0.6 at 0, ×1 at 50, ×1.5 at 100 (design 7.4). */
+export function happinessFactor(h: number): number {
+  const c = Math.max(0, Math.min(100, h));
+  return c <= 50 ? 0.6 + (0.4 * c) / 50 : 1 + (0.5 * (c - 50)) / 50;
+}
+
+/** The producers that sell what reaches them (a load every CARRY.sellEvery seconds). */
+const SELLERS = new Set<ProducerKind>(['stall', 'shop', 'inn', 'bakery']);
+
+/** The rock fisher's key among the producers. */
+const FISHER_KEY = 'fisher@taught';
+
+/** What each spar brings to the edge of the light, in order (Round A, proposal 5). */
+const SPAR_GRANTS: readonly SparGrant[] = ['barrel', 'survivor', 'chest', 'far-light', 'cat'];
+
+/** Growers ripen bonuses (design 7.2). */
+const GROWERS = new Set<ProducerKind>(['wheat-field', 'orchard', 'paddock', 'herb-garden', 'hives']);
+
+export function installHome(ctx: Ctx): void {
+  const s = ctx.s;
+  const emit = ctx.emit;
+  /** People counted: those whose homes stand on clear land (a lost light's people sleep with its land). */
+  function awake(): number {
+    return Math.min(s.people, ctx.homes);
+  }
+  function restaff(): void {
+    // Hands wanted: each worker takes the shut producer nearest their door by walk (Round A, proposal 3).
+    // The taught trades (woodcutter, fisher, gatherer) are hands added: they never take a worker from a building.
+    // Stage 4: each of the player's own towns staffs only its own producers, with its own people (homes fill in
+    // the order they were built, so the boats land at the town with empty homes).
+    const n = Math.max(1, ctx.homeTownsAt.length);
+    const peopleIn = new Array<number>(n).fill(0);
+    let left = awake();
+    for (const h of ctx.homeList) {
+      const k = Math.min(left, h.cap);
+      peopleIn[ctx.houseTown.get(h.id) ?? 0]! += k;
+      left -= k;
+    }
+    const doorOf = new Map<string, CellKey>();
+    for (let t = 0; t < n; t++) {
+      const fs = ctx.found.filter((p) => (ctx.producerTown.get(p.key) ?? 0) === t);
+      const hs = ctx.homeList.filter((h) => (ctx.houseTown.get(h.id) ?? 0) === t);
+      for (const [k, d] of staff(fs, hs, ctx.walks, peopleIn[t]!)) doorOf.set(k, d);
+    }
+    const staffed = new Set<string>(doorOf.keys());
+    const at = new Map<string, CellKey>(ctx.found.map((p) => [p.key, p.at]));
+    const kindOf = new Map<string, ProducerKind>(ctx.found.map((p) => [p.key, p.kind]));
+    // What arrives where: a made good (loaves) is worth only as much as its own input (flour) reaches its maker.
+    const input = new Map<string, number>();
+    for (const l of ctx.allLinks) if (staffed.has(l.from) && staffed.has(l.to)) input.set(`${l.to}|${l.good}`, Math.max(input.get(`${l.to}|${l.good}`) ?? 0, l.share));
+    const bonus = new Map<string, number>();
+    ctx.links = [];
+    // A seller sells a load every CARRY.sellEvery seconds: what else arrives waits at its counter (Stage 4).
+    const working = ctx.allLinks.filter((l) => staffed.has(l.from) && staffed.has(l.to));
+    const arriving = new Map<string, number>();
+    for (const l of working) if (SELLERS.has(kindOf.get(l.to)!)) arriving.set(l.to, (arriving.get(l.to) ?? 0) + l.carried);
+    const sells = 60 / CARRY.sellEvery;
+    ctx.waiting = new Map();
+    for (const [k, a] of arriving) if (a > sells) ctx.waiting.set(k, Math.min(CARRY.stack, Math.round((CARRY.stack * (a - sells)) / a)));
+    for (const l of working) {
+      const sold = SELLERS.has(kindOf.get(l.to)!) ? Math.min(1, sells / Math.max(sells, arriving.get(l.to) ?? 0)) : 1;
+      const share = l.share * sold;
+      // Loads made and not carried stack at the source's door.
+      if (l.share < 1) ctx.waiting.set(l.from, Math.max(ctx.waiting.get(l.from) ?? 0, Math.min(CARRY.stack, Math.round(CARRY.stack * (1 - l.share)))));
+      const from = MADE_FROM[l.good];
+      const fed = from ? (input.get(`${l.from}|${from}`) ?? 0) : 1;
+      const worth = CHAIN_UNIT * GOOD_VALUE[l.good] * share * fed;
+      if (worth <= 0) continue;
+      bonus.set(l.to, (bonus.get(l.to) ?? 0) + worth);
+      ctx.links.push({ from: l.from, to: l.to, fromAt: at.get(l.from)!, toAt: at.get(l.to)!, good: l.good, steps: l.steps, share, rate: worth, cart: l.cart, made: l.made, carried: l.carried * sold });
+    }
+    // A taught rock fisher carries the catch to the nearest staffed stall within WORK_REACH steps (proposal 11).
+    const fisher = s.taught.fisher;
+    if (fisher) {
+      let best: Found | null = null;
+      let bd = WORK_REACH + 1;
+      for (const p of ctx.found) {
+        if (p.kind !== 'stall' || !staffed.has(p.key)) continue;
+        const d = Math.abs(keyX(p.at) - keyX(fisher.home)) + Math.abs(keyZ(p.at) - keyZ(fisher.home));
+        if (d < bd) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (best) {
+        bonus.set(best.key, (bonus.get(best.key) ?? 0) + TAUGHT.fisherRate);
+        ctx.links.push({ from: FISHER_KEY, to: best.key, fromAt: fisher.home, toAt: best.at, good: 'fish', steps: bd, share: 1, rate: TAUGHT.fisherRate });
+      }
+    }
+    // The wants of each town, now that what reaches where is known; then each town's happiness multiplies its
+    // producers. The empire's happiness is the average over its people (design 7.3).
+    const today = Math.floor(s.played / TOWN_DAY);
+    const happyIn = new Array<number>(n).fill(START_HAPPINESS);
+    const wantsIn: Record<Want, number | null>[] = [];
+    for (let t = 0; t < n; t++) {
+      const foods = new Set<string>();
+      for (const l of ctx.links) if ((FOODS as readonly string[]).includes(l.good) && (ctx.producerTown.get(l.to) ?? 0) === t) foods.add(l.good);
+      const market = ctx.found.some((p) => staffed.has(p.key) && (ctx.producerTown.get(p.key) ?? 0) === t && (p.kind === 'stall' || p.kind === 'inn'));
+      // Big days: a harvest supper doubles the food the next town day; a show meets fun for the rest of its day;
+      // a wedding lifts happiness until the next town day (Round A, proposal 4).
+      const kinds = foods.size + (market ? 1 : 0);
+      const w = wantsOf(ctx.countsIn[t] ?? ctx.counts, peopleIn[t]!, s.big.supperFeeds === today ? kinds * 2 : kinds, s.raided);
+      if (s.big.showDay === today && w.fun !== null) w.fun = 1;
+      wantsIn.push(w);
+      happyIn[t] = Math.min(100, happinessOf(w, START_HAPPINESS) + (s.big.weddingDay === today ? BIG.weddingHappiness : 0));
+    }
+    const all = peopleIn.reduce((a, b) => a + b, 0);
+    ctx.happiness = all > 0 ? Math.round(peopleIn.reduce((a, p, t) => a + p * happyIn[t]!, 0) / all) : happyIn[0]!;
+    ctx.wants = { food: null, green: null, fun: null, pride: null, safety: null };
+    for (const want of WANTS) {
+      let sum = 0;
+      let weight = 0;
+      wantsIn.forEach((w, t) => {
+        if (w[want] === null) return;
+        sum += w[want]! * Math.max(1, peopleIn[t]!);
+        weight += Math.max(1, peopleIn[t]!);
+      });
+      ctx.wants[want] = weight > 0 ? sum / weight : null;
+    }
+    ctx.townHappy = happyIn;
+    ctx.townPeople = peopleIn;
+    const factorOf = (key: string) => happinessFactor(happyIn[ctx.producerTown.get(key) ?? 0]!);
+    const f = happinessFactor(ctx.happiness);
+    for (const l of ctx.links) l.rate *= factorOf(l.to);
+    ctx.rate = 0;
+    ctx.list = ctx.found.map((p) => {
+      const on = staffed.has(p.key);
+      const marketDay = ctx.bigOn.market !== undefined && p.plaza === ctx.bigOn.market && (p.kind === 'stall' || p.kind === 'shop' || p.kind === 'inn' || p.kind === 'bakery');
+      const r = on ? (p.base + (bonus.get(p.key) ?? 0)) * factorOf(p.key) * (marketDay ? BIG.marketMultiplier : 1) : 0;
+      ctx.rate += r;
+      return { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: on, worker: doorOf.get(p.key) ?? null, waiting: on ? (ctx.waiting.get(p.key) ?? 0) : 0 };
+    });
+    // A friendly town's route pays a steady rate (no workers of the player's: her crew sails it).
+    const shore = ctx.landingAt();
+    for (const t of ctx.townList) {
+      if (stanceOf(ctx.townOf(t.id).standing) !== 'friendly' || shore === null) continue;
+      const r = RATE.route * f;
+      ctx.rate += r;
+      ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+    }
+    // A ship of the player's on a route to a friendly town (Stage 4): about two good stalls, growing with standing.
+    for (const sh of s.ships) {
+      if (sh.state !== 'route' || sh.route === null || shore === null) continue;
+      const r = SHIP_ROUTE.rate * (ctx.townOf(sh.route).standing / STANDING.friendly) * f;
+      ctx.rate += r;
+      ctx.list.push({ key: `ship@${sh.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
+    }
+    // The rock fisher is a worker of the town, earning through the stall she feeds.
+    if (s.taught.fisher) ctx.list.push({ key: FISHER_KEY, kind: 'fisher', at: s.taught.fisher.home, rate: 0, staffed: true, worker: s.taught.fisher.home });
+    ctx.byKey = new Map(ctx.list.map((p) => [p.key, p]));
+  }
+  function golden(key: string): boolean {
+    return ctx.links.some((l) => l.from === key && l.share >= 1);
+  }
+  /** Seconds a ripe bubble has waited (play up to SWELL.playMax, and time away up to the away limit). */
+  function waited(key: string): number {
+    const w = s.swell[key];
+    return w ? Math.min(SWELL.playMax, w.play) + w.away : 0;
+  }
+  /** A bubble's size by how long it has waited: plain, plump, heavy, bursting (Round A, proposal 10). */
+  function sizeOf(key: string): 0 | 1 | 2 | 3 {
+    const t = waited(key);
+    return t >= SWELL.sizes[3] ? 3 : t >= SWELL.sizes[2] ? 2 : t >= SWELL.sizes[1] ? 1 : 0;
+  }
+  function ripeGold(p: Producer): number {
+    // Its worth when it ripens, and half its grower's rate for every second it has waited since.
+    const swell = SWELL.perSecond * p.rate * waited(p.key);
+    return Math.round((Math.max(RIPE_MIN, RIPE_SECONDS * p.rate) + swell) * (golden(p.key) ? RIPE_GOLDEN : 1));
+  }
+  /** The taught gatherer picks plump bubbles within TAUGHT.reach columns of home. */
+  function gathererFor(p: Producer): boolean {
+    const g = s.taught.gatherer;
+    return !!g && (keyX(g.home) - keyX(p.at)) ** 2 + (keyZ(g.home) - keyZ(p.at)) ** 2 <= TAUGHT.reach * TAUGHT.reach;
+  }
+  function barnFor(p: Producer): Producer | null {
+    const x = keyX(p.at), z = keyZ(p.at);
+    for (const b of ctx.list) if (b.kind === 'barn' && b.staffed && (keyX(b.at) - x) ** 2 + (keyZ(b.at) - z) ** 2 <= BARN_REACH * BARN_REACH) return b;
+    return null;
+  }
+  function gather(key: string, by: 'tap' | 'job' | 'auto'): Gathering | null {
+    const i = s.ripe.indexOf(key);
+    const p = ctx.byKey.get(key);
+    if (i < 0 || !p) return null;
+    let twice = 1;
+    if (by === 'tap') {
+      const day = Math.floor(s.played / TOWN_DAY);
+      if (s.jobs.day !== day) s.jobs = { day, goes: {} };
+      const goes = (s.jobs.goes.tap ?? 0) + 1;
+      s.jobs.goes.tap = goes;
+      twice = handBonus('gatherer', goes);
+    }
+    const gold = Math.round(ripeGold(p) * (by === 'job' ? RIPE_BY_JOB : 1) * twice);
+    const crew = sizeOf(key) + 1;
+    s.ripe.splice(i, 1);
+    delete s.swell[key];
+    const to = ctx.links.find((l) => l.from === key);
+    const stops: CellKey[] = to ? [p.at, to.toAt] : [p.at];
+    const id = s.nextGathering++;
+    if (by === 'auto') {
+      const barn = barnFor(p);
+      ctx.pay(gold, barn ? barn.at : p.at, 'gather');
+    } else s.carrying.push({ id, gold, at: stops[stops.length - 1]!, last: stops.length - 1, due: s.played + GATHER_TIMEOUT });
+    if (by === 'tap') learn('gatherer', p.at);
+    if (p.kind === 'wheat-field') s.big.harvestDay = Math.floor(s.played / TOWN_DAY);
+    emit('changed', null);
+    return { id, key, kind: p.kind, gold, stops, crew };
+  }
+  function carried(id: number, stop: number): void {
+    const i = s.carrying.findIndex((c) => c.id === id);
+    if (i < 0) return;
+    const c = s.carrying[i]!;
+    if (stop < c.last) return;
+    s.carrying.splice(i, 1);
+    ctx.pay(c.gold, c.at, c.deal ? 'deal' : 'gather');
+    if (c.deal) ctx.dealDone(c.deal.town, c.deal.index);
+    emit('changed', null);
+  }
+  function ripen(dt: number): boolean {
+    let changed = false;
+    for (const p of ctx.list) {
+      if (!p.staffed || !GROWERS.has(p.kind)) continue;
+      if (s.ripe.includes(p.key)) {
+        // A ripe bubble left alone goes on swelling; a barn beside it gathers it once it is plump.
+        const w = (s.swell[p.key] ??= { play: 0, away: 0 });
+        const before = sizeOf(p.key);
+        w.play += dt;
+        if (sizeOf(p.key) !== before) changed = true;
+        if (sizeOf(p.key) >= 1 && (barnFor(p) || gathererFor(p))) {
+          gather(p.key, 'auto');
+          changed = true;
+        }
+        continue;
+      }
+      const g = (s.grow[p.key] ?? 0) + dt;
+      if (g < RIPEN) {
+        s.grow[p.key] = g;
+        continue;
+      }
+      s.grow[p.key] = 0;
+      s.ripe.push(p.key);
+      s.swell[p.key] = { play: 0, away: 0 };
+      changed = true;
+      emit('ripe', { key: p.key });
+    }
+    for (let i = s.carrying.length - 1; i >= 0; i--) {
+      const c = s.carrying[i]!;
+      if (c.due > s.played) continue;
+      s.carrying.splice(i, 1);
+      ctx.pay(c.gold, c.at, c.deal ? 'deal' : 'gather');
+      if (c.deal) ctx.dealDone(c.deal.town, c.deal.index);
+      changed = true;
+    }
+    return changed;
+  }
+  /** The first night's fire: bright, low, embers by thirds of the night since it was last made bright. */
+  function glow(): number {
+    const n = s.night;
+    if (n.first !== 'night' || n.allNight) return 1;
+    const step = Math.min(2, Math.floor(Math.max(0, n.progress - n.brightAt) * 3));
+    return FIRE_NIGHT.glow[step]!;
+  }
+  function sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void {
+    const n = s.night;
+    if (n.first === 'before' && part === 'night') n.first = 'night';
+    if (n.first !== 'night') return;
+    if (part === 'night') {
+      n.progress = Math.max(n.progress, Math.min(1, progress));
+      if (glow() <= FIRE_NIGHT.glow[2]) n.embers = true;
+      return;
+    }
+    if (part === 'dusk') return;
+    // Dawn: the first night is over.
+    n.first = 'done';
+    n.progress = 1;
+    n.spars = 0;
+    if (!n.embers) {
+      s.blocksIn += FIRE_NIGHT.heldBlocks;
+      emit('fireHeld', { blocks: FIRE_NIGHT.heldBlocks });
+      emit('blocks', { at: ctx.firstHome, n: FIRE_NIGHT.heldBlocks, why: 'fire' });
+    }
+    ctx.checkChapter();
+    emit('changed', null);
+  }
+  function feedSpar(): SparGrant | null {
+    const n = s.night;
+    if (n.first !== 'night' || n.spars <= 0) return null;
+    n.spars--;
+    n.brightAt = n.progress;
+    const grant = SPAR_GRANTS[Math.min(n.grants, SPAR_GRANTS.length - 1)]!;
+    n.grants++;
+    const at = ctx.firstHome ?? ctx.found[0]?.at ?? 0;
+    if (grant === 'barrel') ctx.pay(FIRE_NIGHT.barrelGold, at, 'spar');
+    else if (grant === 'chest') ctx.addBlocks(FIRE_NIGHT.chestBlocks, at, 'fire');
+    else if (grant === 'survivor') {
+      if (awake() < ctx.homes) {
+        s.people++;
+        restaff();
+        emit('settlers', { n: 1 });
+      } else n.survivorOwed = true; // she waits by the fire for a bed
+    }
+    emit('changed', null);
+    return grant;
+  }
+  function discover(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
+    const made = new Set(s.discovered);
+    for (const entry of newlyMade(playerContents(shape, dressing, mask, s.baseSeq ?? 0, ctx.owner), made)) {
+      // Priced from what the player's own building cost (a thing of free ground pays the least).
+      let prize = prizeFor(madeCost(entry, shape, dressing, s.baseSeq ?? 0));
+      let at = entryAt(entry, shape, dressing) ?? ctx.found[0]?.at ?? 0;
+      // Built inside the town's pencil within its time: the prize is half as much again (Round A, proposal 8).
+      const pen = ctx.pencilled;
+      if (pen && pen.entry === entry.id) {
+        const near = nearestHolding(entry.id, shape, pen.at) ?? at;
+        const d = Math.hypot(keyX(near) - keyX(pen.at), keyZ(near) - keyZ(pen.at));
+        if (s.played - pen.since <= PENCIL.within && d <= PENCIL.reach) {
+          prize = { blocks: Math.ceil(prize.blocks * PENCIL.bonus), gold: Math.ceil(prize.gold * PENCIL.bonus) };
+          at = near;
+        }
+        ctx.pencilled = null;
+      }
+      s.discovered.push(entry.id);
+      s.blocksIn += prize.blocks;
+      s.gold += prize.gold;
+      emit('discovered', { entry: entry.id, at, gold: prize.gold, blocks: prize.blocks });
+      emit('blocks', { at, n: prize.blocks, why: 'discovery' });
+    }
+  }
+  /** The cell of the structure holding a role entry nearest `to` (null for an entry the dressing proves). */
+  function nearestHolding(entry: string, shape: ShapePlan, to: CellKey): CellKey | null {
+    const e = COLLECTION.find((x) => x.id === entry);
+    if (!e || !('role' in e.proof)) return null;
+    let best: CellKey | null = null;
+    let bd = Infinity;
+    for (const [id, r] of shape.roles) {
+      if (r.role !== e.proof.role) continue;
+      for (const c of shape.structures.get(id)?.cells ?? []) {
+        const d = (keyX(c) - keyX(to)) ** 2 + (keyZ(c) - keyZ(to)) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = c;
+        }
+      }
+    }
+    return best;
+  }
+  /**
+   * Seconds of play until the next boat lands, or null when none is coming: a boat comes FIRST_BOAT after
+   * homes first stand empty, then one every BOAT_EVERY (faster as happiness multiplies the town's work,
+   * design 7.4) while they stay empty; past the first twelve, only at HAPPY_TO_ARRIVE or more.
+   */
+  /**
+   * Seconds between boats: BOAT_EVERY, faster as happiness multiplies the town's work, and slower as the town
+   * grows past its first twelve (Stage 4: word of a big town travels slower than the first boats; chapter 5's
+   * eighty take about half an hour of boats, not a quarter).
+   */
+  function boatEvery(): number {
+    return (BOAT_EVERY * (1 + Math.max(0, s.people - FIRST_SETTLERS) / BOAT_GROWTH)) / happinessFactor(ctx.happiness);
+  }
+  function boatDue(): number | null {
+    if (s.sail) return Math.max(0, s.sail.landsAt - s.played);
+    if (awake() >= ctx.homes || (s.people >= FIRST_SETTLERS && ctx.happiness < HAPPY_TO_ARRIVE)) return null;
+    const since = s.emptySince ?? s.played;
+    const at = Math.max(since + FIRST_BOAT, s.lastBoat === null ? -Infinity : s.lastBoat + boatEvery());
+    return Math.max(0, at - s.played);
+  }
+  /** Once a trade is taught, that job by hand pays double for its first five goes of a town day (hands add). */
+  function handBonus(trade: Trade, goes: number): number {
+    return s.taught[trade] && goes <= TAUGHT.doubleGoes ? 2 : 1;
+  }
+  /** A job done well by hand: the settler watching learns it after enough goes (proposal 11). */
+  function learn(trade: Trade, at: CellKey): void {
+    if (s.taught[trade]) return;
+    s.hands[trade] = (s.hands[trade] ?? 0) + 1;
+    if (s.hands[trade]! < TAUGHT.after[trade]) return;
+    // The learner lives in the home nearest where the job was done (none yet: they learn at the next go).
+    let home: CellKey | null = null;
+    let bd = Infinity;
+    for (const h of ctx.homeList) {
+      const d = Math.abs(keyX(h.door) - keyX(at)) + Math.abs(keyZ(h.door) - keyZ(at));
+      if (d < bd) {
+        bd = d;
+        home = h.door;
+      }
+    }
+    if (home === null) return;
+    s.taught[trade] = { home, next: s.played + TAUGHT.woodcutterEvery };
+    emit('taught', { trade, home });
+    restaff();
+    emit('changed', null);
+  }
+  /** The woodcutter fells a tree in the light near home every two minutes: +1 block; the tree grows back. */
+  function woodcutter(): boolean {
+    const w = s.taught.woodcutter;
+    if (!w || s.played < w.next) return false;
+    w.next = s.played + TAUGHT.woodcutterEvery;
+    const stumps = new Set(s.stumps.map((t) => t.at));
+    let tree: CellKey | null = null;
+    let bd = TAUGHT.reach * TAUGHT.reach + 1;
+    for (const c of ctx.trees) {
+      if (stumps.has(c)) continue;
+      const d = (keyX(c) - keyX(w.home)) ** 2 + (keyZ(c) - keyZ(w.home)) ** 2;
+      if (d < bd) {
+        bd = d;
+        tree = c;
+      }
+    }
+    if (tree === null) return false;
+    s.stumps.push({ at: tree, back: s.played + JOB.regrow });
+    ctx.addBlocks(TAUGHT.woodcutterBlocks, tree, 'woodcutter');
+    return true;
+  }
+  /** The market plaza (9 squares or more, two stalls or more), a chapel by a plaza, a bandstand or theatre, a wheat field. */
+  function bigPlaces(): { market?: { plaza: number; at: CellKey }; chapel?: CellKey; show?: CellKey; field?: CellKey } {
+    const out: { market?: { plaza: number; at: CellKey }; chapel?: CellKey; show?: CellKey; field?: CellKey } = {};
+    for (const p of ctx.found) {
+      if (p.kind === 'stall' && p.plaza !== undefined && (p.plazaStalls ?? 0) >= BIG.marketStalls && (ctx.plazaSize.get(p.plaza) ?? 0) >= BIG.marketPlaza) out.market ??= { plaza: p.plaza, at: p.at };
+      if ((p.kind === 'bandstand' || p.kind === 'theatre') && ctx.byKey.get(p.key)?.staffed) out.show ??= p.at;
+      if (p.kind === 'wheat-field') out.field ??= p.at;
+    }
+    if (ctx.chapelAt !== null && ctx.plazaSize.size > 0) out.chapel = ctx.chapelAt;
+    return out;
+  }
+  function bigTick(): boolean {
+    const day = Math.floor(s.played / TOWN_DAY);
+    const off = s.played - day * TOWN_DAY;
+    const places = bigPlaces();
+    const now: typeof ctx.bigNow = [];
+    const on = (kind: BigDayKind, at: CellKey | undefined, from: number, lasts: number, when: boolean) => {
+      if (!when || at === undefined || off < from || off >= from + lasts) return;
+      now.push({ kind, at, from, lasts });
+    };
+    on('market', places.market?.at, BIG.market.from, BIG.market.lasts, day % BIG.marketEvery === 0);
+    on('show', places.show, BIG.show.from, BIG.show.lasts, true);
+    on('wedding', places.chapel, BIG.wedding.from, BIG.wedding.lasts, true);
+    on('supper', places.field, BIG.supper.from, BIG.supper.lasts, s.big.harvestDay !== null && s.big.harvestDay < day && s.big.supperDay !== day);
+    let changed = false;
+    for (const b of now) {
+      const k = `${b.kind}@${day}`;
+      if (s.big.begun.includes(k)) continue;
+      s.big.begun = [...s.big.begun.filter((x) => Number(x.split('@')[1]) >= day - 1), k];
+      emit('bigDay', { kind: b.kind, at: b.at, lasts: b.lasts });
+      if (b.kind === 'show') s.big.showDay = day;
+      if (b.kind === 'supper') {
+        s.big.supperDay = day;
+        s.big.supperFeeds = day + 1;
+        s.big.harvestDay = null;
+      }
+      changed = true;
+    }
+    // A wedding's end: the couple fill an empty home at once; happiness is up until the next town day.
+    for (const b of ctx.bigNow)
+      if (b.kind === 'wedding' && !now.some((x) => x.kind === 'wedding')) {
+        s.big.weddingDay = day;
+        const n = Math.max(0, Math.min(BIG.weddingPeople, ctx.homes - awake()));
+        if (n > 0) {
+          s.people += n;
+          emit('settlers', { n });
+        }
+        changed = true;
+      }
+    const market = now.some((b) => b.kind === 'market') ? places.market?.plaza : undefined;
+    const was = ctx.bigOn.market;
+    ctx.bigOn = market === undefined ? {} : { market };
+    const moved = changed || was !== ctx.bigOn.market || now.length !== ctx.bigNow.length;
+    ctx.bigNow = now;
+    if (moved) restaff();
+    return moved;
+  }
+  /** A staffed sawpit or quarry cuts a block every BLOCK_WORKS.every seconds of play. */
+  function cutTick(dt: number): boolean {
+    let changed = false;
+    for (const p of ctx.list) {
+      if ((p.kind !== 'sawpit' && p.kind !== 'quarry') || !p.staffed) continue;
+      let t = (s.cut[p.key] ?? 0) + dt;
+      while (t >= BLOCK_WORKS.every) {
+        t -= BLOCK_WORKS.every;
+        ctx.addBlocks(1, p.at, p.kind);
+        changed = true;
+      }
+      s.cut[p.key] = t;
+    }
+    return changed;
+  }
+  Object.assign(ctx, { awake, restaff, golden, waited, sizeOf, ripeGold, gathererFor, barnFor, gather, carried, ripen, glow, sky, feedSpar, discover, nearestHolding, boatEvery, boatDue, handBonus, learn, woodcutter, bigPlaces, bigTick, cutTick });
+}
+
+export function homeApi(ctx: Ctx): Partial<Empire> {
+  const s = ctx.s;
+  const emit = ctx.emit;
+  return {
+    get rate() {
+      return ctx.rate;
+    },
+    get people() {
+      return ctx.awake();
+    },
+    get homes() {
+      return ctx.homes;
+    },
+    get happiness() {
+      return ctx.happiness;
+    },
+    get wants() {
+      return ctx.wants;
+    },
+    get lowestWant() {
+      return lowestOf(ctx.wants);
+    },
+    get boatDue() {
+      return ctx.boatDue();
+    },
+    get night() {
+      return s.night.first === 'before' ? 0 : s.night.first === 'night' ? s.night.progress : 1;
+    },
+    sky: ctx.sky,
+    producers: () => ctx.list,
+    links: () => ctx.links,
+    ripe() {
+      const out: Ripe[] = [];
+      for (const k of s.ripe) {
+        const p = ctx.byKey.get(k);
+        if (p) out.push({ key: k, at: p.at, kind: p.kind, golden: ctx.golden(k), size: ctx.sizeOf(k) });
+      }
+      return out;
+    },
+    suggestions() {
+      const ok = (p: SpecialPiece) => SPECIAL[p].chapter <= s.chapter || ctx.held(p) > 0;
+      return suggest(new Set(s.discovered), ctx.blocksLeft(), ok).map((entry) => ({ entry }));
+    },
+    gather: ctx.gather,
+    carried: ctx.carried,
+    jobPaid(job, quality, at) {
+      const q = Math.max(0, Math.min(1, Number.isFinite(quality) ? quality : 0));
+      if (job !== 'fishing' && job !== 'felling') return { gold: 0, blocks: 0 };
+      const day = Math.floor(s.played / TOWN_DAY);
+      if (s.jobs.day !== day) s.jobs = { day, goes: {} };
+      const goes = (s.jobs.goes[job] ?? 0) + 1;
+      s.jobs.goes[job] = goes;
+      const twice = ctx.handBonus(job === 'fishing' ? 'fisher' : 'woodcutter', goes);
+      if (job === 'fishing') {
+        let gold = Math.round(JOB.fishMin + (JOB.fishMax - JOB.fishMin) * q);
+        if (goes === 1) gold = Math.max(gold, JOB.firstFish);
+        gold *= twice;
+        ctx.pay(gold, at, 'job');
+        // A load of fish promised to the trader here goes aboard (her price, besides the catch's own).
+        const owed = s.trader.fish;
+        const h = s.trader.here;
+        if (owed && h && h.town === owed.town) {
+          const d = h.deals[owed.index];
+          s.trader.fish = null;
+          if (d && d.kind === 'buy-load' && !d.done) {
+            d.done = true;
+            ctx.pay(d.gold, at, 'deal');
+            ctx.dealDone(owed.town, owed.index);
+          }
+        }
+        ctx.learn('fisher', at);
+        emit('changed', null);
+        return { gold, blocks: 0 };
+      }
+      // A stump cannot be felled until it grows back.
+      if (s.stumps.some((t) => t.at === at)) return { gold: 0, blocks: 0 };
+      s.stumps.push({ at, back: s.played + JOB.regrow });
+      const blocks = (q >= JOB.perfect ? JOB.fellPerfect : JOB.fellBlocks) * twice;
+      ctx.addBlocks(blocks, at, 'felling');
+      ctx.learn('woodcutter', at);
+      return { gold: 0, blocks };
+    },
+    get fire() {
+      const next = FIRE_LEVELS[s.fire.level];
+      return { level: s.fire.level, reach: ctx.fireReach(), price: next ? next.price : null };
+    },
+    feedFire() {
+      const next = FIRE_LEVELS[s.fire.level];
+      if (!next || s.fire.x === null || s.fire.z === null || s.gold < next.price) return null;
+      s.gold -= next.price;
+      s.fire.level++;
+      emit('changed', null);
+      return ctx.fireLight()!;
+    },
+    pencil(p) {
+      ctx.pencilled = p ? { entry: p.entry, at: p.at, since: s.played } : null;
+    },
+    setFire(x, z) {
+      s.fire.x = x;
+      s.fire.z = z;
+    },
+    get glow() {
+      return ctx.glow();
+    },
+    get spars() {
+      return s.night.first === 'done' ? 0 : s.night.spars;
+    },
+    feedSpar: ctx.feedSpar,
+    feedBlock() {
+      if (s.night.first !== 'night' || ctx.blocksLeft() < 1) return false;
+      s.lost.blocks += 1; // burnt, outside the world
+      s.night.allNight = true;
+      emit('changed', null);
+      return true;
+    },
+    apprentices() {
+      return (['woodcutter', 'fisher', 'gatherer'] as const).map((trade) => ({
+        trade,
+        done: Math.min(TAUGHT.after[trade], s.hands[trade] ?? 0),
+        of: TAUGHT.after[trade],
+        taught: !!s.taught[trade],
+        home: s.taught[trade]?.home ?? null,
+      }));
+    },
+    bigDays() {
+      const day = Math.floor(s.played / TOWN_DAY);
+      const off = s.played - day * TOWN_DAY;
+      return ctx.bigNow.map((b) => ({ kind: b.kind, at: b.at, left: Math.max(0, b.from + b.lasts - off) }));
+    },
+    stumps: () => s.stumps.map((t) => ({ at: t.at, back: Math.max(0, t.back - s.played) })),
+    homeTowns() {
+      return ctx.homeTownsAt.map((t, i) => ({
+        id: t.id,
+        flag: t.flag,
+        people: ctx.townPeople[i] ?? 0,
+        homes: ctx.homeList.filter((h) => (ctx.houseTown.get(h.id) ?? 0) === i).reduce((a, h) => a + h.cap, 0),
+        happiness: ctx.townHappy[i] ?? START_HAPPINESS,
+      }));
+    },
+  };
+}
