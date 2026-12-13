@@ -1,7 +1,8 @@
 // The empire's rules (design 7): createEmpire() returns the `Empire` of src/empire/lights-api.ts that the
 // town, the interface and the shell use. Owner: Rules (Platform keeps the assembly).
 //
-// It only assembles: the rules live by area in shared/, home/, sea/, fighting/ and neighbours/ (README.md).
+// It only assembles: the rules live by area in shared/, home/, sea/, fighting/ and neighbours/ (README.md),
+// and then each piece of content's, found by file name (`*.rules.ts`, shared/content.ts), sorted by name.
 //
 // Pure: it never reads the clock, the DOM or storage. Time comes in through tick(now, play), the town
 // through see(); what it holds is plain data, given out by snapshot() and taken back by createEmpire().
@@ -13,6 +14,7 @@ import { homeApi, installHome } from './home/rules';
 import { installNeighbours, neighboursApi } from './neighbours/rules';
 import { installSea, seaApi } from './sea/rules';
 import { clockApi, installClock } from './shared/clock';
+import { foundRules, installContent, keepApis, type ContentRules } from './shared/content';
 import type { Ctx } from './shared/context';
 import { installLedger, ledgerApi } from './shared/ledger';
 import { installLight, lightApi } from './shared/light';
@@ -27,7 +29,8 @@ export { happinessFactor } from './home/rules';
 
 type Listener = (p: unknown) => void;
 
-export function createEmpire(seed: number, saved: unknown | null, now: number): Empire {
+/** `content`: the content's rules to install (by default every `*.rules.ts` the boot loaded). */
+export function createEmpire(seed: number, saved: unknown | null, now: number, content: readonly ContentRules[] = foundRules()): Empire {
   const s = readState(saved, seed, now);
   const listeners = new Map<keyof EmpireEvents, Set<Listener>>();
   const emit = <E extends keyof EmpireEvents>(e: E, p: EmpireEvents[E]): void => {
@@ -98,6 +101,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
   installSea(ctx);
   installFighting(ctx);
   installNeighbours(ctx);
+  const contentApis = installContent(ctx, content);
 
   // What is not any one area's: listening, the look, and the save.
   const own: Partial<Empire> = {
@@ -110,7 +114,9 @@ export function createEmpire(seed: number, saved: unknown | null, now: number): 
     see: ctx.see,
     snapshot: () => structuredClone(s),
   };
-  return assemble([ledgerApi(ctx), progressApi(ctx), lightApi(ctx), clockApi(ctx), homeApi(ctx), seaApi(ctx), fightingApi(ctx), neighboursApi(ctx), own]);
+  const empire = assemble([ledgerApi(ctx), progressApi(ctx), lightApi(ctx), clockApi(ctx), homeApi(ctx), seaApi(ctx), fightingApi(ctx), neighboursApi(ctx), own]);
+  keepApis(empire, contentApis);
+  return empire;
 }
 
 /** The empire: every area's part, getters kept as getters (never read while assembling). */

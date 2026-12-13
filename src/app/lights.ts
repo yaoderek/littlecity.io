@@ -32,6 +32,9 @@ import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
+import { loadContentLines } from '@/i18n/content';
+import { loadContentRules } from '@/empire/lights/shared/content';
+import { loadContentShows } from '@/life/discover';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
@@ -112,6 +115,9 @@ export interface LightsBoot {
 export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf()): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
+  // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
+  // drawing and lines, each file its own chunk, fetched here only, before any empire is made or drawn.
+  await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
   const fresh = (seed: number, keeps: boolean, shelf: Shelf | null): LightsBoot => {
     const g = generateEmpireWorld(seed);

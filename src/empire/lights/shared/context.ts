@@ -108,6 +108,8 @@ export interface Ctx {
   see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void;
   tick(clock: number, play: number): void;
   payAway(): void;
+  /** Every content's tick (content.ts), in its order; true: something changed. */
+  contentTick(dt: number): boolean;
 
   // ── Home (home/) ──
   awake(): number;

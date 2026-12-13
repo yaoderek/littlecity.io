@@ -63,6 +63,7 @@ export function installClock(ctx: Ctx): void {
     }
     if (ctx.traderTick()) changed = true;
     if (ctx.raidTick()) changed = true;
+    if (ctx.contentTick(dt)) changed = true;
     const due = ctx.boatDue();
     const room = () => Math.min(BOAT_MAX, ctx.homes - ctx.awake(), s.people < FIRST_SETTLERS && ctx.happiness < HAPPY_TO_ARRIVE ? FIRST_SETTLERS - s.people : Infinity);
     if (s.sail) {

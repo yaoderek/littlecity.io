@@ -14,6 +14,8 @@
 //
 // Adding a scene: one entry in SCENES (its name, what is seen in its first ten seconds, how it is made),
 // and a test in lights-ready.test.ts that builds it headlessly and checks what it promises.
+// Or, editing no list: a file `<name>.scene.ts` under src/life/lights/** or src/app/ready/** (./ready/scene.ts
+// says how); FOUND below holds them, after SCENES in the list.
 
 import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
@@ -40,6 +42,8 @@ import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Shi
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
 import { BARRACKS_SCENE, barracksScene, BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge, the barracks
 import { BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Battle (Stage 5a): the fleet, the sea fight, the landing, the relight
+import { collectExports } from '@/core/discover';
+import { isFoundScene, type FoundScene, type SceneHandle, type SceneKit } from './ready/scene'; // Scenes found by file name (*.scene.ts)
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -71,6 +75,21 @@ export const SCENES: readonly Scene[] = [
   BRIDGE_SCENE, BARRACKS_SCENE, // Pieces (Stage 5a): ./ready/pieces5.ts
   ...BATTLE_SCENES, // Battle (Stage 5a): ./ready/battle.ts
 ];
+
+/** The scenes found by file name (`*.scene.ts`, ./ready/scene.ts), sorted by file. Nobody edits a list. */
+export const FOUND: readonly FoundScene[] = collectFound(
+  import.meta.glob(['/src/life/lights/**/*.scene.ts', '/src/app/ready/**/*.scene.ts'], { eager: true }),
+);
+
+export function collectFound(modules: Record<string, unknown>): FoundScene[] {
+  const found = collectExports(modules, isFoundScene).map((f) => f.item);
+  const ids = new Set<string>(SCENES.map((s) => s.id));
+  for (const f of found) {
+    if (ids.has(f.id)) throw new Error(`two prepared scenes are called '${f.id}'`);
+    ids.add(f.id);
+  }
+  return found;
+}
 
 // ── the town (drawn on seed 7's landing, the fire at 72,93; turned to fit other seeds) ────────────────
 
@@ -433,6 +452,8 @@ export interface Ready {
   after?: readonly After[];
   /** The town's pieces by id (columns), for the tests. */
   at: ReadonlyMap<string, [number, number][]>;
+  /** (A scene found by file name) Done once in the page, once the camera is on the thing. */
+  up?: (lc: SceneHandle) => void;
 }
 
 /** Seconds of play when the chapter 2 town opens: the third town day's late dawn, the market 8 s off. */
@@ -667,7 +688,7 @@ function cannonSpot(st: Stage): { x: number; z: number } | null {
 }
 
 /** Builds a scene's boot. `now` is the page's clock (ms). */
-export function readyScene(id: SceneId, seed: number, now: number, say: string[] = []): Ready {
+export function readyScene(id: SceneId, seed: number, now: number, say: string[] = [], found?: FoundScene): Ready {
   const st = new Stage(seed);
   const state: Record<string, unknown> = {};
   const centre = (ids: string[]): { x: number; z: number } => {
@@ -780,6 +801,8 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
     default:
       throw new Error(`no scene '${id}'`);
   }
+  // A scene found by file name: its own thing, set up on top of the scene it starts from.
+  if (found) look = found.make({ st, state, seed, look } satisfies SceneKit);
   // The save's clock (WRITTEN): the moment the page opens; two hours earlier for the return.
   const snapshot = st.e.snapshot() as Record<string, unknown>;
   snapshot.now = id === 'away' ? now - 2 * 3600 * 1000 : now;
@@ -789,7 +812,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   state.jobs = st.jobs;
   state.sky = { phase: phaseAt(st.play), year: FIRST_YEAR };
   const boot: LightsBoot = { world: st.b.world, terrain: st.g.terrain, plan: st.g.plan, seen: st.seen, state, say, keeps: false, fresh: false, shelf: null };
-  return { boot, look, ...(then ? { then } : {}), ...(after ? { after } : {}), at: st.at };
+  return { boot, look, ...(then ? { then } : {}), ...(after ? { after } : {}), at: st.at, ...(found?.up ? { up: found.up } : {}) };
 }
 
 // ── the shell's door: bootLights calls this for ?empire=new&ready=… and ?empire=scenes ───────────────
@@ -799,14 +822,15 @@ export function readyBoot(params: URLSearchParams, now: number, say: string[]): 
   const asked = params.get('empire');
   const name = params.get('ready') as SceneId | null;
   const scene = SCENES.find((s) => s.id === name && !s.stub);
+  const found = scene ? undefined : FOUND.find((s) => s.id === name);
   const seed = params.has('seed') ? Number(params.get('seed')) | 0 : 7;
-  if (asked === 'scenes' || !scene) {
+  if (asked === 'scenes' || (!scene && !found)) {
     if (asked !== 'scenes') say.push(`No prepared scene '${name}': see ?empire=scenes`);
     const g = generateEmpireWorld(seed);
     if (typeof document !== 'undefined') showList();
     return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: {}, say, keeps: false, fresh: false, shelf: null };
   }
-  const r = readyScene(scene.id, seed, now, say);
+  const r = scene ? readyScene(scene.id, seed, now, say) : readyScene(found!.from, seed, now, say, found);
   const at = params.get('at');
   const phase = at ? phaseOfPart(at) : null;
   if (phase !== null) (r.boot.state.sky as { phase: number }).phase = phase;
@@ -818,7 +842,7 @@ export function readyBoot(params: URLSearchParams, now: number, say: string[]): 
 interface Handle {
   lights: unknown;
   ui: unknown;
-  sea: { boat(): { x: number; z: number } | null } | null;
+  sea: SceneHandle['sea'];
   view: {
     setCamera(p: { zoom?: number; target?: readonly [number, number, number] }): void;
     stage: unknown;
@@ -849,6 +873,7 @@ function whenUp(r: Ready): void {
           else lc.view.setCamera({ zoom: a.camera.zoom, target: [a.camera.x, 1, a.camera.z] });
         }, a.at * 1000);
       }
+      r.up?.(lc as SceneHandle);
       if (!r.then) return;
       // The flag waits for the town to be drawn (people about), as a player would plant it.
       setTimeout(() => lc.edit({ type: 'placeBlock', cell: r.then!.flag, kind: 'flag', color: 'auto', from: null }), 2500);
@@ -880,13 +905,14 @@ function showList(): void {
   const title = document.createElement('strong');
   title.textContent = 'Prepared scenes';
   card.append(title);
-  for (const s of SCENES) {
+  for (const s of [...SCENES, ...FOUND]) {
     const p = document.createElement('p');
-    if (s.stub) p.className = 'lc-ready-stub';
+    const stub = 'stub' in s ? s.stub : undefined;
+    if (stub) p.className = 'lc-ready-stub';
     const a = document.createElement('a');
     a.href = `?empire=new&ready=${s.id}`;
     a.textContent = s.name;
-    p.append(a, document.createElement('br'), document.createTextNode(s.stub ?? s.sees));
+    p.append(a, document.createElement('br'), document.createTextNode(stub ?? s.sees));
     card.append(p);
   }
   document.body.append(card);

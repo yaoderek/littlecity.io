@@ -107,6 +107,8 @@ export interface LightsState {
   powersBought: Partial<Record<Power, number>>;
   /** The mini-games played this town day, for their taper. */
   jobs: { day: number; goes: Record<string, number> };
+  /** Each piece of content's own bag, by its name (shared/content.ts). A bag whose content is gone is kept untouched. */
+  content: Record<string, unknown>;
 }
 
 export function newState(seed: number, now: number): LightsState {
@@ -168,6 +170,7 @@ export function newState(seed: number, now: number): LightsState {
     lastTouch: null,
     powers: {},
     powersBought: {},
+    content: {},
   };
 }
 
@@ -343,6 +346,8 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
     if (h > 0) s.powers[pw] = h;
     if (b > 0) s.powersBought[pw] = b;
   }
+  // Kept as saved: each content reads its own bag when installed, and a bag nobody reads stays as it was.
+  s.content = { ...rec(o.content) };
   s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));
   return s;
 }

@@ -81,6 +81,31 @@ export default tseslint.config(
     rules: { ...(PURE.includes(dir) ? purityRules : {}), ...importRules(dir) },
   })),
   {
+    // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"). A prepared
+    // scene, `*.scene.ts`, is shell code by its name wherever it lies: it may import what src/app may.
+    files: ['src/**/*.scene.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // A content's rules, `*.rules.ts` (src/empire/lights/shared/content.ts), are pure by their name wherever
+    // they lie: no clock, no chance but rand(), no DOM, and nothing from the town's drawing or the shell.
+    files: ['src/**/*.rules.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      ...purityRules,
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^@/(life|render|fly|ui|app)(/|$)', message: 'A *.rules.ts is pure rules: it may import core to empire, never life, render, fly, ui or app.' },
+            { regex: '^three(/|$)', message: 'A *.rules.ts is pure rules: no Three.js.' },
+            { regex: '^\\.\\.?/.*\\.(show|scene)(\\.ts)?$', message: 'A *.rules.ts never imports its drawing or its scene.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // The world module may use timers and storage (autosave) but never chance.
     files: ['src/world/**/*.ts'],
     ignores: ['**/*.test.ts'],
