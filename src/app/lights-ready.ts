@@ -28,7 +28,9 @@ import { hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { partPhases } from '@/life/signals';
+import { createDistrictResolver } from '@/resolve/districts';
 import { resolveDressing, resolveShape } from '@/resolve/index';
+import type { StagedResolver } from '@/resolve/staged';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { TownBuilder } from '@/scenario/builder';
 import { TIME } from '@/style/time';
@@ -276,11 +278,19 @@ export class Stage {
   plans: Plans | null = null;
   private readonly turn: Turn;
   private readonly ground: Ground;
+  /**
+   * (Home 06a2.) The town is worked out as the page works it out (src/app/game.ts): district by district, so a
+   * town-wide rule (the Lookout cottage: a house on its district's highest ground) answers here as it will in
+   * the page. Worked out over the whole world it answered otherwise, and the page then made at its first look a
+   * Discovery the scene never had (`ready=first-sale` opened with its prize in gold already on the bar).
+   */
+  private readonly resolver: StagedResolver;
 
   constructor(seed: number) {
     this.seed = seed;
     // (Platform 06: on the landing a new Empire gets, so a scene is what a player has.)
     this.g = generateEmpireWorld(seed, { landing: LANDING });
+    this.resolver = createDistrictResolver(this.g.terrain);
     this.fire = this.g.plan.landing.fire;
     this.b = new TownBuilder(this.g.world, this.g.terrain, 'lights-ready');
     this.seen = new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE);
@@ -324,8 +334,8 @@ export class Stage {
   look(): Plans {
     const world = this.b.world;
     if (!this.plans || this.plans.world !== world) {
-      const shape = resolveShape(world, this.g.terrain);
-      this.plans = { world, shape, dressing: resolveDressing(shape) };
+      const shape = this.resolver.update(world);
+      this.plans = { world, shape, dressing: this.resolver.poll()?.dressing ?? resolveDressing(shape) };
     }
     const { shape, dressing } = this.plans;
     this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
@@ -415,7 +425,7 @@ export class Stage {
   }
   private relight(): void {
     const world = this.b.world;
-    const shape = resolveShape(world, this.g.terrain);
+    const shape = this.resolver.update(world);
     this.field.setLights(lightsOf(world, shape, this.great, this.g.plan.towns ?? []));
   }
   private put(b: TownBuilder, p: Piece): void {
