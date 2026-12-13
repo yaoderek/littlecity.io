@@ -74,6 +74,8 @@ export const LAND_REACH = 8;
 export const ROW = 3.5;
 export const CLIMB = 3;
 export const CATCH = 1.6;
+/** Columns from home's berth within which, the helm left, she comes in to lie at it (whatever find lies near). */
+export const BERTH_REACH = LAND_REACH + 4;
 /** Coming in to lie at a beach or dock, seconds. */
 export const MOOR = 2.2;
 /** Seconds afloat beside the beach before she makes her way out, and her pace out (columns a second). */
@@ -103,7 +105,8 @@ export interface VoyageRules {
   carryUp?(id: string): Record<'oil' | 'blocks', number>;
   found(id: string): boolean;
   relight(id: string): Light | null;
-  finds(): { seen: readonly string[]; relit: readonly string[] };
+  /** What has become of the finds (a test's rules may leave out salvaged and mended: then only relit is done). */
+  finds(): { seen: readonly string[]; relit: readonly string[]; salvaged?: readonly string[]; mended?: readonly string[] };
   // The voyage's rules (the real Empire has them; a test's rules may leave them out: then she has all her kit,
   // only the home pier lights the sea, and nothing founders).
   readonly kit?: Readonly<Record<KitPiece, boolean>>;
@@ -583,16 +586,23 @@ export function createVoyage(host: VoyageHost): Voyage {
     }
   };
 
-  const reachedNow = (): Find | null => {
+  const reachedNow = (only?: (f: Find) => boolean): Find | null => {
     let best: Find | null = null, bd = FIND_REACH;
     // From the nearest of her bow, her middle and her stern.
     const [fx, fz] = directionOf(boat.heading);
     const half = HULL[0] / 2;
     for (const f of finds) {
+      if (only && !only(f)) continue;
       const d = Math.min(...[-half, 0, half].map((a) => Math.hypot(f.x + 0.5 - boat.x - fx * a, f.z + 0.5 - boat.z - fz * a)));
       if (d <= bd) [bd, best] = [d, f];
     }
     return best;
+  };
+
+  /** A find that has something left to offer: not salvaged, relit or mended (a shoal's net is always offered). */
+  const stillOffers = (f: Find): boolean => {
+    const now = rules.finds();
+    return !now.relit.includes(f.id) && !(now.salvaged ?? []).includes(f.id) && !(now.mended ?? []).includes(f.id);
   };
 
   /** The nearest beach or dock she may lie at, within LAND_REACH. */
@@ -609,7 +619,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       best = { x, z, heading, how };
     };
     // Her own berth at home is the best of all.
-    if (Math.hypot(berth.x - boat.x, berth.z - boat.z) < LAND_REACH + 4) consider(berth.x, berth.z, berth.heading, 'berth', 6);
+    if (Math.hypot(berth.x - boat.x, berth.z - boat.z) < BERTH_REACH) consider(berth.x, berth.z, berth.heading, 'berth', 6);
     const atSeaSet = new Set<number>();
     for (const c of host.atSea) atSeaSet.add(c);
     for (let z = bz - R; z <= bz + R; z++) {
@@ -904,8 +914,11 @@ export function createVoyage(host: VoyageHost): Voyage {
       // Leaving her: she glides to a stop; near a shore she comes in to lie there.
       v.throttle = 0;
       v.steer = 0;
-      // Beside a find she lies where she is (its chest or its lamp is offered); near a shore she comes in.
-      const l = reachedNow() ? null : landing();
+      // (Sea order 12.) Within reach of home's berth she always comes in to lie at it, whatever find lies near.
+      // Elsewhere, beside a find that still offers something (not salvaged, relit or mended: its chest, its
+      // bottle or its lamp) she lies where she is; near a shore she comes in.
+      const home = Math.hypot(berth.x - boat.x, berth.z - boat.z) < BERTH_REACH;
+      const l = home || !reachedNow(stillOffers) ? landing() : null;
       if (l) mooring = { ...l, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
       return true;
     },

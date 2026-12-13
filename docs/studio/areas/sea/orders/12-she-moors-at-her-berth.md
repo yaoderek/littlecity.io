@@ -30,3 +30,42 @@ beside them.
 Anything drawn. Her sail in a fight (Sea 11). The duel's rules.
 
 ## Result   (the builder fills this in, then stops)
+
+Commits: b0328af0 (the mooring) and this Result. Rules only; no browser, no picture. Line 1 done; line 2 not
+reached on the turn budget (what was found is below, ready for the next agent).
+
+**What was built** (`src/empire/voyage/voyage.ts`, `takeHelm(false)`).
+- `BERTH_REACH` (exported, `LAND_REACH + 4` = 12, the reach the berth already had inside `landing()`): left
+  within it of home's berth, she always comes in (`landing()`, where her berth carries its bonus of 6), whatever
+  find lies near.
+- Elsewhere a find within FIND_REACH keeps her where she is only while it still offers something: not salvaged,
+  relit or mended (`stillOffers`, read from `rules.finds()`; a shoal is never done, so its net still holds her).
+- `VoyageRules.finds()` may now also give `salvaged` and `mended` (the real Empire already does). A host that
+  gives only `seen` and `relit` (an old host, the tests' fake rules) counts only `relit` as done.
+
+**Done when.**
+1. Done. Tests in src/empire/voyage/voyage.test.ts, "she moors at her own berth (Sea 12)": "seed 7: the bottle
+   lies within reach of home's berth; left there, she moors at her berth, the bottle unread or read" (both
+   unread and read, at the pose nearest the berth with the bottle in reach and one 3 columns further out);
+   "away from home: beside a find still to be taken she lies where she is; once it is taken she comes in to the
+   shore"; "an old save (her pose alone, rules that know only seen and relit) loads beside the bottle and moors
+   at her berth". All three fail on the old rule (checked by putting it back for one run).
+   Trap: a test world has no town beach, so the berth is laid off the cove (59.2, 94.6), 14 columns from the
+   bottle. The game lays it off the beach's wreck; the tests pass that wreck as (57.4, 102.4), the berth Fighting
+   05d measured, which puts the bottle within reach.
+2. Not done. No public call for a craft's size yet. What was found: the first boat is `HULL` [3.1, 1.25] in
+   `src/empire/voyage/sailing.ts`; a ship is drawn by `rigOf(drawingOf(kind).hull, 0)` scaled by
+   `drawingOf(kind).scale` (`src/life/lights/ships/fleet.system.ts` `lengthOf`: long = (bow - stern) × scale,
+   beam = 2 × halfBeam × scale); `drawingOf` and `SKIFF_SCALE` 0.72 live in `src/life/lights/ships/director.ts`
+   (Ships' file); the dinghy is `fishingBoatSpec()` at scale 1, BOATS.fishLength 1.1 × fishBeam 0.44. Rules files
+   may not import life, so `hullOf(kind)` beside `HULL` (empire) cannot read `drawingOf`: see Asks.
+3. Done for what was changed: voyage.test.ts 35 passed; typecheck clean; eslint clean on voyage.ts and
+   voyage.test.ts; Free build line below.
+
+**Asks.**
+- Ships: move `drawingOf` and `SKIFF_SCALE` from `src/life/lights/ships/director.ts` down to empire (for example
+  `src/empire/voyage/sailing.ts` or `src/empire/lights/sea/`), director re-exporting them, so Sea can give
+  `hullOf(kind): [long, beam]` beside `HULL` from `rigOf` (parts, which empire may import) without a second copy.
+  Then line 2 is one function and one test for a fresh Sea agent.
+
+**Free build:** 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 (unchanged).
