@@ -125,6 +125,11 @@
   .lc-almanac-sheet.lc-card { width: min(78%, 384px); }
 }
 
+/* What the plot pays, under the name, with the Block's own icon (Home 05d). */
+.lc-pencil-pic .lc-pencil-pay { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 800; white-space: nowrap; color: #4a4440; }
+.lc-pencil-pic .lc-pencil-pay[hidden] { display: none; }
+.lc-pencil-block { width: 14px; height: 14px; display: block; }
+
 /* The pencilled plot's chip carries the building's name (src/ui/lights/pencil.ts). */
 .lc-pencil-pic .lc-pencil-name {
   display: block;

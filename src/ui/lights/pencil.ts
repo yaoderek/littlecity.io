@@ -1,7 +1,9 @@
 // Pencil on the ground (discovery-a proposal 8): the little picture over the outline the town draws
-// (src/life/lights/shore/pencil.system.ts). Owner: Shore (src/ui/lights). No card, no words: the almanac's
-// own small picture of the building, the size of The town asks' thumbnails, resting over the outline's middle
-// and fading with it. It never takes a click (the ground under it is built on).
+// (src/life/lights/shore/pencil.system.ts). Owner: Shore (src/ui/lights). No card: the almanac's own small
+// picture of the building, the size of The town asks' thumbnails, resting over the outline's middle and
+// fading with it, with its name (Home 05) and what it brings made in the plot (Home 05d: the sheet's number
+// with the plot's half as much again, so the chip and the Blocks that fly agree). It never takes a click
+// (the ground under it is built on).
 
 import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
@@ -10,6 +12,8 @@ import { key, type CellKey } from '@/core/grid';
 import { el } from '../dom';
 import { pictureUrl } from '../guide';
 import { darkOn } from '@/life/lights/shore/firepool.system';
+import lines from './almanac.lines';
+import { blockIcon } from './block-icon';
 import { discoveryName } from './names';
 
 export interface PencilPicture {
@@ -22,12 +26,33 @@ export interface PencilPicture {
  * `told`: the rules' `pencil()`: told the outline's entry and where (its smallest corner, as a building's
  * anchor is) when it is drawn, and null when it fades, so a building of it made inside pays half as much again.
  */
-export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number], told?: (p: { entry: string; at: CellKey } | null) => void): PencilPicture {
+export function createPencilPicture(
+  stage: LifeStage,
+  worldToScreen: (p: Vec3) => readonly [number, number],
+  told?: (p: { entry: string; at: CellKey } | null) => void,
+  /** The Blocks the building brings made in its plot, from the rules (null: not known, nothing said). */
+  pays?: (entry: string) => number | null,
+): PencilPicture {
   const img = el('img', { attrs: { alt: '', width: '44', height: '33', decoding: 'async', draggable: 'false' } }) as HTMLImageElement;
   // (Home 05: the chip says what the plot is for, and is dim at night: the fire is the brightest thing.)
   const name = el('span', { class: 'lc-pencil-name' });
-  const pic = el('div', { class: 'lc-pencil-pic', attrs: { 'data-ui': 'pencil', hidden: '', 'aria-hidden': 'true' } }, [img, name]);
+  const payText = el('span');
+  const pay = el('span', { class: 'lc-pencil-pay', attrs: { hidden: '' } }, [el('span', { html: blockIcon('lc-pencil-block'), attrs: { 'aria-hidden': 'true' } }), payText]);
+  const pic = el('div', { class: 'lc-pencil-pic', attrs: { 'data-ui': 'pencil', hidden: '', 'aria-hidden': 'true' } }, [img, name, pay]);
   let entry = '';
+  /** What the chip says it pays, and frames since the rules were asked (asked again now and then: the first shape made changes it). */
+  let paid: number | null = null, asked = 0;
+  const askPay = (): void => {
+    asked = 0;
+    const n = pays?.(entry) ?? null;
+    if (n === paid) return;
+    paid = n;
+    pay.hidden = n === null;
+    if (n !== null) {
+      payText.textContent = lines.line('almanac.pay', { n });
+      pay.dataset.pay = String(n);
+    }
+  };
   /** The outline last told to the rules ('' none). */
   let toldKey = '';
   const tell = (p: { entry: string; x0: number; z0: number } | null): void => {
@@ -52,7 +77,9 @@ export function createPencilPicture(stage: LifeStage, worldToScreen: (p: Vec3) =
         img.src = pictureUrl(entry);
         name.textContent = discoveryName(entry);
         pic.dataset.entry = entry;
+        askPay();
       }
+      else if (++asked >= 90) askPay();
       const [x, y] = worldToScreen([(p.x0 + p.x1 + 1) / 2, p.y + 0.35, (p.z0 + p.z1 + 1) / 2]);
       // Never bigger than the outline it stands for: drawn smaller from far off, and not at all once the
       // outline is a speck (the picture would cover the town).

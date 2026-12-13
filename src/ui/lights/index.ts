@@ -14,7 +14,7 @@ import type { LifeStage } from '@/life/api';
 import { t } from '@/i18n';
 import type { Tray } from '../tray';
 import type { Empire } from './api';
-import { createAlmanac } from './almanac';
+import { createAlmanac, plotPaysOf } from './almanac';
 import { createGoldCard, type Card } from './cards';
 import { firePoint } from '@/life/lights/shore/fire';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
@@ -150,7 +150,7 @@ export function createLightsUi(o: {
     : null;
 
   // Round A (Shore): pencil on the ground's little picture (./pencil.ts).
-  const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p)) : null;
+  const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p), (entry) => plotPaysOf(empire(), entry)) : null;
   // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
   const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
   // Home 05: firelight laid on the page (./firelight.ts), made once the canvas is known.
