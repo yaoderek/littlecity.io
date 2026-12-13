@@ -24,7 +24,7 @@ import { ENTRIES } from '@/guide/entries';
 import { recipeOf } from './home/discover';
 import { skyAt } from './sky';
 import { town } from './testing';
-import { landFight, seaFight } from './war';
+import { landFight, seaFight } from './fighting/war';
 
 /** Seconds of play a model player takes to place one piece (choosing the spot, turning the view): 1.5 was a machine's pace. */
 export const BUILD_SECONDS = 3;

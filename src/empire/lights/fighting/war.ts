@@ -8,8 +8,8 @@
 // sixteen (each soldier a match for one). A galleon (twelve guns) wins the sea fight by herself and carries
 // three squads; what she changes is that the fight is no longer close.
 
-import type { NationId } from '../lights-api';
-import { ASSAULT, FORTS, SHIP_WAR } from './tuning';
+import type { NationId } from '../../lights-api';
+import { ASSAULT, FORTS, SHIP_WAR } from '../tuning';
 
 /** A nation's fort now: its ships and garrison, less what it lost, less a beaten assault's weakening. */
 export function fortNow(nation: NationId, lostShips: number, weakened: boolean): { ships: number; garrison: number } {

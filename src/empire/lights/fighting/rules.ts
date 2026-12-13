@@ -1,0 +1,381 @@
+// Fighting's rules: raids, cannon, battles at sea and ashore, squads, Mend, powers. Owner: Fighting.
+// installFighting() puts the rules other areas call onto the context; fightingApi() is Fighting's part of the Empire.
+
+import { rand } from '@/core/rand';
+import type { Empire, NationId, Power } from '../../lights-api';
+import type { Ctx } from '../shared/context';
+import { NATION_IDS } from '../shared/state';
+import { stanceOf } from '../towns';
+import { ASSAULT, FORT_REBUILD, FORTS, MEND, POWER, RAID, SHIP_WAR, SQUAD } from '../tuning';
+import { raidSize, stolenFrom } from './raids';
+import { assaultSize } from './war';
+
+export function installFighting(ctx: Ctx): void {
+  const s = ctx.s;
+  const emit = ctx.emit;
+  /** Where the raiders come from: beyond the edge of the player's light, on a bearing from the seed. */
+  function raidFrom(id: number): { x: number; z: number } {
+    const m = ctx.lastMask;
+    if (!m) return { x: 0, z: 0 };
+    let sx = 0, sz = 0, n = 0;
+    for (let z = 0; z < m.size; z++) for (let x = 0; x < m.size; x++) if (m.clear(x, z)) {
+          sx += x;
+          sz += z;
+          n++;
+        }
+    if (n === 0) return { x: 0, z: 0 };
+    const cx = sx / n, cz = sz / n;
+    const reach = Math.sqrt(n / Math.PI) + 25;
+    const a = rand(s.seed, 'raid-from', id) * Math.PI * 2;
+    const clamp = (v: number) => Math.max(0, Math.min(m.size - 1, Math.round(v)));
+    return { x: clamp(cx + Math.cos(a) * reach), z: clamp(cz + Math.sin(a) * reach) };
+  }
+  function raidTick(): boolean {
+    const r = s.raid;
+    if (r.under) {
+      // Never reported (the page closed mid-raid and Defence did not take it up): closed, nothing lost.
+      if (s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false });
+      return false;
+    }
+    if (r.nextAt === null || s.played < r.nextAt) return false;
+    // Only while playing: an idle game is never attacked (design 11.2; Review Focus 1).
+    if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) return false;
+    const first = r.count === 0;
+    const id = r.nextId++;
+    const size = raidSize(ctx.awake(), first);
+    const warned = ctx.townList.some((t) => stanceOf(ctx.townOf(t.id).standing) === 'friendly');
+    r.under = { id, startedAt: s.played, first };
+    r.count++;
+    r.nextAt = null;
+    if (!s.raided) {
+      s.raided = true;
+      ctx.restaff();
+    }
+    emit('raid', { id, ...size, from: raidFrom(id), warned, landsIn: warned ? RAID.warnedLead : RAID.unwarnedLead });
+    return true;
+  }
+  function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }) {
+    const r = s.raid;
+    const under = r.under!;
+    const stolen = rep.stolen ? stolenFrom(s.gold, under.first) : 0;
+    s.gold -= stolen;
+    const burnt = Math.max(0, Math.floor(rep.burnt));
+    const seenOff = burnt === 0;
+    if (seenOff) r.answered = true;
+    else r.owed = true;
+    r.under = null;
+    r.nextAt = s.played + RAID.every;
+    emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
+    ctx.checkChapter();
+    emit('changed', null);
+    return { stolen, burnt, seenOff };
+  }
+  function mendPrice(squares: number) {
+    const blocks = Math.ceil(Math.max(0, squares) / MEND.squaresPerBlock);
+    return { blocks, gold: Math.round(MEND.goldShare * ctx.blockPrice(blocks)) };
+  }
+  function powerPrice(p: Power): number {
+    return Math.round(POWER[p] * POWER.growth ** (s.powersBought[p] ?? 0));
+  }
+  /** Squads trained on clock time; nations' assaults only while the game is played; their fleets rebuilt. */
+  function warTick(): boolean {
+    let changed = false;
+    for (const q of s.squads)
+      if (q.state === 'training' && s.now - q.startedAt >= SQUAD.minutes * 60_000) {
+        q.state = 'ready';
+        emit('trained', { squad: q.id, barracks: q.barracks });
+        changed = true;
+      }
+    if (changed) ctx.checkChapter();
+    for (const id of NATION_IDS) {
+      const n = s.nations[id];
+      if (!n || !n.noticed || n.beaten) continue;
+      if (n.lost > 0 && s.played - n.rebuiltAt >= FORT_REBUILD) {
+        n.lost--;
+        n.rebuiltAt = s.played;
+      }
+      if (n.under) {
+        if (s.played - n.under.startedAt >= ASSAULT.staleAfter) closeAssault(id, { repelled: true, burnt: 0, stolen: false });
+        continue;
+      }
+      if (n.nextAt === null || s.played < n.nextAt) continue;
+      // Only while playing: an idle game is never attacked (Review Focus 1).
+      if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) continue;
+      const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && b.seq >= (s.baseSeq ?? 0)).length : 0;
+      const home = s.squads.filter((q) => q.state === 'ready').length;
+      const size = assaultSize(id, cannons, home);
+      const aid = s.raid.nextId++;
+      n.under = { id: aid, startedAt: s.played };
+      n.count++;
+      n.nextAt = null;
+      if (!s.raided) {
+        s.raided = true;
+        ctx.restaff();
+      }
+      const fort = s.forts.find((f) => f.id === id);
+      emit('assault', { id: aid, nation: id, ...size, from: fort ? { x: fort.x, z: fort.z } : raidFrom(aid), landsIn: ASSAULT.lead });
+      changed = true;
+    }
+    return changed;
+  }
+  function closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }) {
+    const n = ctx.nation(id);
+    const under = n.under!;
+    const stolen = rep.stolen ? stolenFrom(s.gold, false) : 0;
+    s.gold -= stolen;
+    const burnt = Math.max(0, Math.floor(rep.burnt));
+    if (burnt > 0) s.raid.owed = true;
+    n.under = null;
+    n.nextAt = s.played + ASSAULT.every;
+    // A beaten assault weakens their fort for thirty minutes.
+    if (rep.repelled) n.weakUntil = s.played + ASSAULT.weakenFor;
+    emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
+    emit('changed', null);
+    return { stolen, burnt, seenOff: burnt === 0 };
+  }
+  /** The expedition comes home: its squads land again as ready, its ships back to idle. */
+  function endExpedition(): void {
+    const ex = s.expedition;
+    if (!ex) return;
+    for (const q of s.squads) if (ex.squads.includes(q.id) && q.state !== 'training') q.state = q.ship !== null ? 'aboard' : 'ready';
+    s.expedition = null;
+  }
+  /** Ships and the squads aboard them are lost; nothing else (never stuck: gold, blocks and the town stand). */
+  function loseShips(ids: readonly number[]): void {
+    const lost = new Set(ids);
+    s.ships = s.ships.filter((sh) => !lost.has(sh.id));
+    s.squads = s.squads.filter((q) => !(q.ship !== null && lost.has(q.ship)));
+    if (s.flagship !== null && lost.has(s.flagship)) s.flagship = null;
+    if (s.expedition) {
+      s.expedition.ships = s.expedition.ships.filter((x) => !lost.has(x));
+      s.expedition.squads = s.expedition.squads.filter((x) => s.squads.some((q) => q.id === x));
+    }
+    ctx.restaff();
+  }
+  Object.assign(ctx, { raidFrom, raidTick, closeRaid, mendPrice, powerPrice, warTick, closeAssault, endExpedition, loseShips });
+}
+
+export function fightingApi(ctx: Ctx): Partial<Empire> {
+  const s = ctx.s;
+  const emit = ctx.emit;
+  return {
+    barracks() {
+      return ctx.barracksList.map((b) => {
+        const on = s.squads.find((q) => q.barracks === b.key && q.state === 'training');
+        const t = ctx.homeTownsAt.findIndex((h) => h.id === b.town);
+        return {
+          key: b.key,
+          at: b.at,
+          town: b.town,
+          price: SQUAD.price,
+          people: SQUAD.people,
+          training: on ? { squad: on.id, progress: Math.min(1, (s.now - on.startedAt) / (SQUAD.minutes * 60_000)) } : null,
+          can: !on && s.gold >= SQUAD.price && (ctx.townPeople[Math.max(0, t)] ?? 0) >= SQUAD.people,
+        };
+      });
+    },
+    train(key_) {
+      const b = ctx.barracksList.find((x) => x.key === key_);
+      if (!b || s.squads.some((q) => q.barracks === key_ && q.state === 'training') || s.gold < SQUAD.price) return false;
+      const t = Math.max(0, ctx.homeTownsAt.findIndex((h) => h.id === b.town));
+      if ((ctx.townPeople[t] ?? 0) < SQUAD.people || s.people < SQUAD.people) return false;
+      s.gold -= SQUAD.price;
+      s.people -= SQUAD.people; // they leave their homes for the barracks: the homes take settlers again
+      s.squads.push({ id: s.nextSquad++, barracks: key_, town: b.town, state: 'training', ship: null, startedAt: s.now });
+      ctx.restaff();
+      emit('changed', null);
+      return true;
+    },
+    squads() {
+      return s.squads.map((q) => ({ id: q.id, barracks: q.barracks, town: q.town, state: q.state, ship: q.ship }));
+    },
+    fleet: () => s.ships.filter((sh) => sh.inFleet).map((sh) => sh.id),
+    setFleet(ship, on) {
+      const sh = s.ships.find((x) => x.id === ship);
+      if (!sh || sh.state === 'building' || s.expedition) return false;
+      if (on && sh.state === 'route') {
+        sh.state = 'idle';
+        sh.route = null;
+        ctx.restaff();
+      }
+      sh.inFleet = on;
+      emit('changed', null);
+      return true;
+    },
+    get flagship() {
+      return s.flagship;
+    },
+    setFlagship(ship) {
+      if (s.expedition) return false;
+      if (ship === null) s.flagship = null;
+      else {
+        const sh = s.ships.find((x) => x.id === ship);
+        if (!sh || sh.state === 'building') return false;
+        s.flagship = ship;
+        sh.inFleet = true;
+        if (sh.state === 'route') {
+          sh.state = 'idle';
+          sh.route = null;
+          ctx.restaff();
+        }
+      }
+      emit('changed', null);
+      return true;
+    },
+    board(squad, ship) {
+      const q = s.squads.find((x) => x.id === squad);
+      if (!q || q.state === 'training' || q.state === 'ashore' || s.expedition) return false;
+      if (ship === null) {
+        q.ship = null;
+        q.state = 'ready';
+        return true;
+      }
+      const sh = s.ships.find((x) => x.id === ship);
+      if (!sh || sh.state === 'building') return false;
+      if (s.squads.filter((x) => x.ship === ship).length >= SHIP_WAR.carries[sh.kind]) return false;
+      q.ship = ship;
+      q.state = 'aboard';
+      emit('changed', null);
+      return true;
+    },
+    get assaultDue() {
+      let best: number | null = null;
+      for (const id of NATION_IDS) {
+        const n = s.nations[id];
+        if (!n || !n.noticed || n.beaten || n.under || n.nextAt === null) continue;
+        const d = Math.max(0, n.nextAt - s.played);
+        if (best === null || d < best) best = d;
+      }
+      return best;
+    },
+    assaultOver(id, r) {
+      for (const nid of NATION_IDS) if (s.nations[nid]?.under?.id === id) return ctx.closeAssault(nid, r);
+      return null;
+    },
+    expedition() {
+      const ex = s.expedition;
+      return ex ? { nation: ex.nation, ships: [...ex.ships], squads: [...ex.squads], phase: ex.phase } : null;
+    },
+    sendFleet(id) {
+      const n = ctx.nation(id);
+      if (!n.noticed || n.beaten || s.expedition || s.flagship === null) return false;
+      const ships = s.ships.filter((sh) => sh.inFleet && sh.state !== 'building').map((sh) => sh.id);
+      if (!ships.includes(s.flagship)) ships.push(s.flagship);
+      const flag = s.ships.find((sh) => sh.id === s.flagship);
+      if (!flag || SHIP_WAR.guns[flag.kind] === 0) return false; // the flagship must be able to fight
+      const squads = s.squads.filter((q) => q.ship !== null && ships.includes(q.ship) && q.state === 'aboard').map((q) => q.id);
+      for (const sh of s.ships) if (ships.includes(sh.id) && sh.state === 'route') {
+        sh.state = 'idle';
+        sh.route = null;
+      }
+      s.expedition = { nation: id, ships, squads, phase: 'sailing' };
+      ctx.restaff();
+      emit('fleetSailed', { nation: id, ships, squads });
+      emit('changed', null);
+      return true;
+    },
+    battleBegun(id) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id || ex.phase !== 'sailing') return 0;
+      ex.phase = 'battle';
+      const ships = ctx.fortOf(id).ships;
+      emit('battle', { nation: id, ships });
+      return ships;
+    },
+    battleOver(id, r) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id || ex.phase !== 'battle') return false;
+      const n = ctx.nation(id);
+      n.lost = Math.min(FORTS[id].ships, n.lost + Math.max(0, r.theirsLost));
+      n.rebuiltAt = s.played;
+      ctx.loseShips(r.oursLost.filter((x) => ex.ships.includes(x)));
+      if (!r.won || ex.squads.length === 0) ctx.endExpedition();
+      else ex.phase = 'landing';
+      emit('changed', null);
+      return true;
+    },
+    landing(id) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id || ex.phase !== 'landing') return false;
+      for (const q of s.squads) if (ex.squads.includes(q.id)) q.state = 'ashore';
+      emit('landed', { nation: id, squads: ex.squads, garrison: ctx.fortOf(id).garrison });
+      return true;
+    },
+    fortTaken(id) {
+      const ex = s.expedition;
+      const fort = s.forts.find((f) => f.id === id);
+      if (!ex || ex.nation !== id || ex.phase !== 'landing' || !fort) return null;
+      const n = ctx.nation(id);
+      n.beaten = true;
+      n.under = null;
+      n.nextAt = null;
+      for (const q of s.squads) if (ex.squads.includes(q.id)) q.state = q.ship !== null ? 'aboard' : 'ready';
+      s.expedition = null;
+      const light = ctx.fortLight(fort);
+      emit('beaten', { nation: id, light });
+      ctx.owner = null;
+      ctx.checkChapter();
+      emit('changed', null);
+      return light;
+    },
+    fortLost(id) {
+      const ex = s.expedition;
+      if (!ex || ex.nation !== id) return false;
+      const ashore = s.squads.filter((q) => ex.squads.includes(q.id) && q.state === 'ashore').map((q) => q.id);
+      s.squads = s.squads.filter((q) => !ashore.includes(q.id));
+      emit('fortLost', { nation: id, squads: ashore });
+      s.expedition = null;
+      ctx.restaff();
+      emit('changed', null);
+      return true;
+    },
+    get raidDue() {
+      const r = s.raid;
+      return r.under || r.nextAt === null ? null : Math.max(0, r.nextAt - s.played);
+    },
+    get raiding() {
+      return s.raid.under?.id ?? null;
+    },
+    raidOver(id, rep) {
+      if (!s.raid.under || s.raid.under.id !== id) return null;
+      return ctx.closeRaid(rep);
+    },
+    mendPrice: ctx.mendPrice,
+    payMend(squares, paidWith) {
+      const pr = ctx.mendPrice(squares);
+      if (paidWith === 'blocks') {
+        if (ctx.blocksLeft() < pr.blocks) return false;
+        s.lost.blocks += pr.blocks; // spent outside the world
+      } else {
+        if (s.gold < pr.gold) return false;
+        s.gold -= pr.gold;
+      }
+      emit('changed', null);
+      return true;
+    },
+    powers() {
+      return (['lightning', 'bomb', 'big-one'] as const).map((power) => ({ power, price: ctx.powerPrice(power), held: s.powers[power] ?? 0 }));
+    },
+    buyPower(p) {
+      const price = ctx.powerPrice(p);
+      if (s.gold < price) return false;
+      s.gold -= price;
+      s.powers[p] = (s.powers[p] ?? 0) + 1;
+      s.powersBought[p] = (s.powersBought[p] ?? 0) + 1;
+      emit('changed', null);
+      return true;
+    },
+    usePower(p) {
+      if ((s.powers[p] ?? 0) <= 0) return false;
+      s.powers[p]! -= 1;
+      emit('changed', null);
+      return true;
+    },
+    setRaided() {
+      if (s.raided) return;
+      s.raided = true;
+      ctx.restaff();
+      emit('changed', null);
+    },
+  };
+}

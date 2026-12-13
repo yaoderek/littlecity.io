@@ -17,7 +17,7 @@ import type { Home, Walks } from '../home/staff';
 import type { Cost, Spent } from './blocks';
 import type { Owner } from './own';
 import type { LightsState } from './state';
-import type { fortNow } from '../war';
+import type { fortNow } from '../fighting/war';
 
 export interface Ctx {
   /** The saved state (never replaced: the same object for the whole game). */
