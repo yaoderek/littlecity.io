@@ -63,6 +63,17 @@ export function seaSpot(st: Stage, seed: number, dark: number, bow: 'beacon' | '
   return { x: best.x, z: best.z, heading: best.heading, dark: best.dark };
 }
 
+/**
+ * The first boat mended and nothing aboard (WRITTEN: the listed voyage scene buys her lamp oil; here it is taken
+ * out of the snapshot again, as a boat just mended has it: the oil's crate stands on the pier).
+ */
+export function unfitted(st: Stage): void {
+  const s = st.e.snapshot() as { sea: { kit: Record<'oil' | 'glass' | 'grapnel', boolean> } };
+  s.sea.kit = { oil: false, glass: false, grapnel: false };
+  st.e = st.fresh(s);
+  st.look();
+}
+
 /** The first boat's whole kit aboard (WRITTEN: the gold it costs, what the player earned; the rules' own fitting out). */
 export function fitted(st: Stage): void {
   for (const piece of ['oil', 'glass', 'grapnel'] as const) {

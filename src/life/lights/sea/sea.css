@@ -229,3 +229,19 @@
 .lc-at-helm .lc-tutor {
   visibility: hidden;
 }
+
+/* A kit crate's tag (order 04): its name and price over the crate on the pier. A farther one stands higher,
+   on a stalk (`--lift`), so no tag lies over another. */
+.lc-sea-bubble.lc-sea-tag {
+  padding: 3px 9px;
+}
+.lc-sea-tag > i {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1.5px;
+  height: var(--lift, 0px);
+  margin-left: -0.75px;
+  background: var(--lc-ink);
+  pointer-events: none;
+}

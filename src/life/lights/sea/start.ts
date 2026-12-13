@@ -24,10 +24,11 @@
 //     with the glass aboard), home's glow, and the answering light when a beacon is relit, which also marks the
 //     next lighthouse on the map (the rules' `found`).
 
-import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
+import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
 import { helmJob, type HelmJob } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import { createVoyage, type Voyage } from '@/empire/voyage/voyage';
@@ -39,16 +40,17 @@ import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import type { Find } from '@/world/big/finds';
-import { drawnBoat, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
+import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
-import { tapAt as townTap, type Ray } from '../taps';
+import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
 import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { createHorizon, type Horizon, type Standing } from './horizon';
-import { useSea, type SeaShow, type WreckPose } from './show';
+import kitLines from './kit.lines';
+import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import './sea.css';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
@@ -149,8 +151,52 @@ export function startSea(host: SeaHost): Sea {
     saved: host.state.voyage ?? null,
     wreck: host.wreck,
   });
-  const show: SeaShow = { voyage, wreck: host.wreck, brailed: false };
+  // The kit aboard as it is seen (a bought piece is seen once it is carried aboard), and its crates on the pier.
+  const kitAboard: Record<KitPiece, boolean> = { ...empire.kit };
+  const crates: KitCrate[] = [];
+  const show: SeaShow = { voyage, wreck: host.wreck, brailed: false, kit: kitAboard, crates };
   useSea(view.stage, show);
+  /**
+   * Where the three crates stand: the free columns nearest her berth, the pier's own first (a dock over the
+   * water), else dry shore; never under her hull. Fewer than three such columns: the rest by the wreck's beach.
+   */
+  const crateSpots = (w: World): { x: number; y: number; z: number }[] => {
+    const bx = voyage.berth.x, bz = voyage.berth.z;
+    const found: { x: number; y: number; z: number; score: number }[] = [];
+    for (let dz = -12; dz <= 12; dz++)
+      for (let dx = -12; dx <= 12; dx++) {
+        const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;
+        if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) continue;
+        const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz);
+        if (d < 1.9 || d > 12) continue;
+        const h = host.height[x + z * plan.size] ?? 0;
+        const dock = h === 0 && w.blocks.has(key(x, 0, z)) && !w.blocks.has(key(x, 1, z));
+        const shore = h >= 1 && !w.blocks.has(key(x, h, z));
+        if (!dock && !shore) continue;
+        found.push({ x: x + 0.5, y: (dock ? 1 : h) * CELL_H, z: z + 0.5, score: d - (dock ? 5 : 0) });
+      }
+    found.sort((p, q) => p.score - q.score);
+    const out = found.slice(0, 3).map((f) => ({ x: f.x, y: f.y, z: f.z }));
+    const wr = host.wreck;
+    while (out.length < 3) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
+    return out;
+  };
+  const layCrates = (w: World): void => {
+    const spots = crateSpots(w);
+    KIT_PIECES.forEach((piece, i) => {
+      const at = spots[i]!;
+      const c = crates.find((q) => q.piece === piece);
+      if (c) {
+        if (c.carried === null) Object.assign(c, at);
+      } else if (!kitAboard[piece]) crates.push({ piece, ...at, hop: null, carried: null });
+    });
+  };
+  /** A click on her with no oil aboard: the oil's crate hops, and one line says why she lies. */
+  const noOil = (): void => {
+    const c = crates.find((q) => q.piece === 'oil');
+    if (c && c.carried === null) c.hop = 0;
+    host.tell(kitLines.line('kit.no-oil'));
+  };
 
   // ── the helm ──
   const helm = helmJob();
@@ -307,6 +353,39 @@ export function startSea(host: SeaHost): Sea {
   const wheelB = bubble('sea-helm', WHEEL_SVG, () => void takeHelm());
   wheelB.el.title = t('Take the helm');
   wheelB.el.setAttribute('aria-label', t('Take the helm'));
+  // The crates' tags: a name and a price on a stalk over each crate; a click buys it.
+  const tagOf = (piece: KitPiece): Bubble => {
+    const b = bubble(`sea-kit-${piece}`, '<i></i>', (el) => {
+      const c = crates.find((q) => q.piece === piece);
+      if (!c || c.carried !== null) return;
+      if (empire.fitOut(piece)) {
+        c.carried = 0;
+        host.keep();
+        return;
+      }
+      no(el);
+      host.tell(t('Not enough gold'));
+    });
+    b.el.classList.add('lc-sea-tag');
+    return b;
+  };
+  const tags: Record<KitPiece, Bubble> = { oil: tagOf('oil'), glass: tagOf('glass'), grapnel: tagOf('grapnel') };
+  const tagName = (piece: KitPiece): string => kitLines.line(piece === 'oil' ? 'kit.oil' : piece === 'glass' ? 'kit.glass' : 'kit.grapnel');
+  // A click on her as she lies: the helm, or (no oil aboard) the oil's crate hops.
+  const offHerTap = addTapTargets(view.stage, () => herTap);
+  const herTap = [
+    {
+      hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): number | null => {
+        const h = hullOf(view.stage);
+        if (!h || !voyage.repaired || voyage.launching || voyage.relighting || host.jobs.frame.active !== null) return null;
+        return hitSphere(o, d, { x: h.x, y: h.y + 0.5, z: h.z }, 1.15);
+      },
+      act: (): void => {
+        if (kitAboard.oil) void takeHelm();
+        else noOil();
+      },
+    },
+  ];
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
     const why = voyage.relight();
     if (why === null) {
@@ -395,14 +474,16 @@ export function startSea(host: SeaHost): Sea {
     }
     b.el.classList.toggle('lc-sea-icon-only', !text);
   };
-  const place = (b: Bubble, at: { x: number; y: number; z: number } | null, on: boolean): void => {
+  const place = (b: Bubble, at: { x: number; y: number; z: number } | null, on: boolean, top = -40, lift = 0): void => {
     if (!on || !at) {
       b.el.hidden = true;
       return;
     }
-    const [x, y] = view.worldToScreen([at.x, at.y, at.z]);
+    const [x, y0] = view.worldToScreen([at.x, at.y, at.z]);
+    // (`top`: kept under the top's bar while the thing itself is on the screen. `lift`: raised on its stalk.)
+    const y = Math.max(y0, top) - lift;
     const r = view.canvas.getBoundingClientRect();
-    if (x < -40 || y < -40 || x > r.width + 40 || y > r.height + 40) {
+    if (x < -40 || y0 < -40 || x > r.width + 40 || y > r.height + 40) {
       b.el.hidden = true;
       return;
     }
@@ -484,6 +565,12 @@ export function startSea(host: SeaHost): Sea {
     if (a === null) keepNow();
   });
 
+  /** How low on the screen a crate's tag is (the nearest the eye is laid first). */
+  const tagY = (piece: KitPiece): number => {
+    const c = crates.find((q) => q.piece === piece);
+    return c ? view.worldToScreen([c.x, c.y, c.z])[1] : -Infinity;
+  };
+
   return {
     voyage,
     helm,
@@ -493,6 +580,7 @@ export function startSea(host: SeaHost): Sea {
       if (w !== world) {
         world = w;
         voyage.world(atSeaOf(w));
+        if (crates.length > 0) layCrates(w);
       }
       const b = voyage.boat;
       const steering = host.jobs.frame.active === 'helm' && !voyage.course;
@@ -517,13 +605,39 @@ export function startSea(host: SeaHost): Sea {
       const r = view.canvas.getBoundingClientRect();
       const away = host.jobs.frame.active !== null || view.getEyeCamera() !== null || host.hidden() || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       const wreck = host.wreck;
-      fill(repairB, t('{gold} gold', { gold: empire.boat.cost }));
-      place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3);
+      fill(repairB, kitLines.line('kit.mend', { gold: empire.boat.cost }));
+      place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3, 100);
       const top = drawnBoat(view.stage);
       fill(wheelB, null);
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
-      place(wheelB, top, !away && lying && !relight);
+      place(wheelB, top, !away && lying && !relight && kitAboard.oil);
+      // The kit's crates: laid out once she is mended and lies at her berth; a carried one is gone from the pier.
+      const fitting = voyage.repaired && !voyage.launching && repairing(view.stage) === null;
+      if (fitting && crates.length === 0 && KIT_PIECES.some((p) => !kitAboard[p])) layCrates(world);
+      for (let i = crates.length - 1; i >= 0; i--) {
+        const c = crates[i]!;
+        if (c.hop !== null && (c.hop += dt) >= HOP.seconds) c.hop = null;
+        if (c.carried === Infinity) crates.splice(i, 1);
+      }
+      // (Their tags never lie over one another: the farther ones stand higher on their stalks.)
+      const stood: { x: number; y: number; w: number }[] = [];
+      for (const piece of [...KIT_PIECES].sort((p, q) => tagY(q) - tagY(p))) {
+        const c = crates.find((q) => q.piece === piece);
+        const tag = tags[piece];
+        if (!c || c.carried !== null || away || !fitting) {
+          tag.el.hidden = true;
+          continue;
+        }
+        fill(tag, kitLines.line('kit.tag', { name: tagName(piece), gold: KIT[piece] }));
+        const [sx, sy] = view.worldToScreen([c.x, c.y + 0.5, c.z]);
+        const wide = tag.el.offsetWidth || 120;
+        let lift = 0;
+        while (lift < 120 && stood.some((p) => Math.abs(p.x - sx) < (p.w + wide) / 2 + 6 && Math.abs(p.y - (sy - lift)) < 30)) lift += 30;
+        place(tag, { x: c.x, y: c.y + 0.5, z: c.z }, true, -40, lift);
+        tag.el.style.setProperty('--lift', `${lift}px`);
+        if (!tag.el.hidden) stood.push({ x: sx, y: sy - lift, w: wide });
+      }
       fill(relightB, t('Relight · {gold} gold', { gold: priceHere() }));
       place(relightB, top, !away && lying && relight);
       // At the helm: the one ring and the one word, as the helm's eye sees them.
@@ -625,12 +739,15 @@ export function startSea(host: SeaHost): Sea {
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
         reach: offers.map((o) => o.target.id),
+        kit: { ...kitAboard },
+        crates: crates.map((c) => ({ piece: c.piece, x: c.x, y: c.y, z: c.z, carried: c.carried })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };
     },
     dispose() {
       offFound();
       offRelit();
+      offHerTap();
       document.documentElement.classList.remove('lc-at-helm');
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);

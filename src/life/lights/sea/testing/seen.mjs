@@ -68,6 +68,13 @@ try {
     else if (what === 'up') await page.keyboard.up(arg);
     else if (what === 'press') await page.keyboard.press(arg);
     else if (what === 'click') await page.click(arg);
+    else if (what === 'tap') {
+      // A real click at a pixel (`tap:x,y`), or on a point of the world (`tap:x,y,z`, columns and height).
+      const n = arg.split(',').map(Number);
+      const at = n.length === 3 ? await page.evaluate((q) => window.__lc.view.worldToScreen(q), n) : n;
+      await page.mouse.click(at[0], at[1]);
+      console.log('   tap', Math.round(at[0]), Math.round(at[1]));
+    }
     else if (what === 'drag') {
       const [dx, dy] = arg.split(',').map(Number);
       await page.mouse.move(720, 500);

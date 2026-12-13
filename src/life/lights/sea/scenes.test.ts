@@ -2,12 +2,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
+import { createEmpire } from '@/empire/lights/empire';
 import { darkAt, lampOf } from '@/empire/lights/sea/water';
 import { clearAhead, directionOf, hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import dark from './dark.scene';
+import fitout from './fitout.scene';
 import heavy from './heavy.scene';
 
 const NOW = 1_700_000_000_000;
@@ -62,5 +64,26 @@ describe("Sea's prepared scenes", () => {
       expect(Math.abs(edge - want)).toBeLessThanOrEqual(1.2);
       expect(darkAt(lights, lying.x, lying.z)).toBeCloseTo(Math.max(0, edge), 5);
     }
+  });
+
+  it('fitout: mended at her berth with nothing aboard and 400 gold; the three are bought, and no more than once', () => {
+    const { state, lying } = opened(fitout);
+    // (The shell makes the Empire from the record's saved state, through JSON as a save is read.)
+    const e = createEmpire(7, JSON.parse(JSON.stringify(state.empire)), NOW);
+    expect(e.boat.repaired).toBe(true);
+    expect(e.kit).toEqual({ oil: false, glass: false, grapnel: false });
+    expect(e.gold).toBe(400);
+    // (She lies at her berth: the scene moved her nowhere.)
+    expect(lying ?? null).toBeNull();
+    expect(e.castOff()).toBe('no-oil');
+    for (const [piece, gold] of [['oil', 60], ['glass', 80], ['grapnel', 80]] as const) {
+      const had = e.gold;
+      expect(e.fitOut(piece)).toBe(true);
+      expect(had - e.gold).toBe(gold);
+      expect(e.fitOut(piece)).toBe(false);
+    }
+    expect(e.kit).toEqual({ oil: true, glass: true, grapnel: true });
+    expect(e.gold).toBe(180);
+    expect(e.castOff()).toBeNull();
   });
 });

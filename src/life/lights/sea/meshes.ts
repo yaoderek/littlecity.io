@@ -147,14 +147,15 @@ export function pennantMesh(): MeshData {
   });
 }
 
-/** The lantern at her masthead: an iron frame round warm glass (the glass drawn lit). */
-export function lanternMesh(): MeshData {
-  return cached('voyage-lantern', () => {
+/** The lantern at her masthead: an iron frame round warm glass (the glass drawn lit; `lit` false: no oil in it, dark glass). */
+export function lanternMesh(lit = true): MeshData {
+  return cached(lit ? 'voyage-lantern' : 'voyage-lantern-dark', () => {
     const b = new MeshBuilder({ ink: 'voyage-lantern' });
-    b.with({ color: '#ffb347', ink: 'lantern-glass', pattern: PATTERN.glass }, () => b.boxAt([0, -0.2, 0], [0.13, 0.17, 0.13]));
+    // (The glass stands proud of its cap all round, so from above a lit lamp is a warm ring and a dark one a grey.)
+    b.with({ color: lit ? '#ffc04d' : '#6f6a63', ink: 'lantern-glass', pattern: PATTERN.glass }, () => b.boxAt([0, -0.22, 0], [0.19, 0.19, 0.19]));
     b.with({ color: '#3b3632', ink: 'lantern-iron' }, () => {
-      b.boxAt([0, -0.035, 0], [0.17, 0.03, 0.17]);
-      b.boxAt([0, -0.22, 0], [0.16, 0.025, 0.16]);
+      b.boxAt([0, -0.035, 0], [0.13, 0.03, 0.13]);
+      b.boxAt([0, -0.24, 0], [0.15, 0.025, 0.15]);
       b.lathe([[0.09, 0], [0.05, 0.06], [0.015, 0.1], [0, 0.11]], { segments: 6, capBottom: true });
     });
     return b.build();

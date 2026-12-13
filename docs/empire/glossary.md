@@ -45,6 +45,10 @@ share a name in any language.
 | Reel in / cast / float | 收线 / 抛竿 / 浮漂 |
 | Mow / scythe / stook | 割麦子 / 镰刀 / 麦垛 |
 | Lend a hand (a tap sends the nearest free person to a job) | 搭把手 |
+| lamp oil (the boat's kit) | 灯油 |
+| spyglass (the boat's kit) | 望远镜 |
+| grapnel (the boat's kit) | 抓钩 |
+| Mend her (the beached boat's bubble) | 修好她 |
 
 ## 日本語 (ja)
 
@@ -81,6 +85,10 @@ game. Animals, birds and fish in katakana.
 | Reel in / cast / float | 巻く / 投げる / うき |
 | Mow / scythe / stook | 刈る / 鎌 / 麦わら積み |
 | Lend a hand (a tap sends the nearest free person to a job) | 手を貸す |
+| lamp oil (the boat's kit) | ランプ油 |
+| spyglass (the boat's kit) | 望遠鏡 |
+| grapnel (the boat's kit) | かぎ縄 |
+| Mend her (the beached boat's bubble) | 船を直す |
 
 ## 한국어 (ko)
 
@@ -119,6 +127,10 @@ Every kind of isle is 섬, rocks are 바위.
 | Reel in / cast / float | 감다 / 던지다 / 찌 |
 | Mow / scythe / stook | 베다 / 낫 / 낟가리 |
 | Lend a hand (a tap sends the nearest free person to a job) | 일손을 보태다 |
+| lamp oil (the boat's kit) | 램프 기름 |
+| spyglass (the boat's kit) | 망원경 |
+| grapnel (the boat's kit) | 갈고리 |
+| Mend her (the beached boat's bubble) | 배 고치기 |
 
 ## Español (es)
 
@@ -158,6 +170,10 @@ earner's own article stays right.
 | Reel in / cast / float / line | recoger / lanzar / corcho / sedal |
 | Mow / scythe / stook | segar / guadaña / gavilla |
 | Lend a hand (a tap sends the nearest free person to a job) | echar una mano |
+| lamp oil (the boat's kit) | aceite de lámpara |
+| spyglass (the boat's kit) | catalejo |
+| grapnel (the boat's kit) | garfio |
+| Mend her (the beached boat's bubble) | Repararla |
 
 ## Português (pt, Brasil)
 
@@ -195,6 +211,10 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Reel in / cast / float / line | recolher / arremessar / boia / linha |
 | Mow / scythe / stook | ceifar / foice / feixe |
 | Lend a hand (a tap sends the nearest free person to a job) | dar uma mão |
+| lamp oil (the boat's kit) | óleo de lamparina |
+| spyglass (the boat's kit) | luneta |
+| grapnel (the boat's kit) | arpéu |
+| Mend her (the beached boat's bubble) | Consertá-lo |
 
 ## Français (fr)
 
@@ -233,6 +253,10 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Reel in / cast / float / line / strike | remonter / lancer / bouchon / ligne / ferrer |
 | Mow / scythe / stook | faucher / faux / gerbe |
 | Lend a hand (a tap sends the nearest free person to a job) | donner un coup de main |
+| lamp oil (the boat's kit) | huile de lampe |
+| spyglass (the boat's kit) | longue-vue |
+| grapnel (the boat's kit) | grappin |
+| Mend her (the beached boat's bubble) | La réparer |
 
 ## Deutsch (de)
 
@@ -271,6 +295,10 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Reel in / cast / float / line / strike | einholen / auswerfen / Pose / Schnur / anschlagen |
 | Mow / scythe / stook | mähen / Sense / Garbe |
 | Lend a hand (a tap sends the nearest free person to a job) | mit anpacken |
+| lamp oil (the boat's kit) | Lampenöl |
+| spyglass (the boat's kit) | Fernrohr |
+| grapnel (the boat's kit) | Wurfanker |
+| Mend her (the beached boat's bubble) | Sie flicken |
 
 ## Türkçe (tr)
 
@@ -309,6 +337,10 @@ Coins are altın, as Turkish games call them.
 | Reel in / cast / float / line | sarmak / atmak / mantar / misina |
 | Mow / scythe / stook | biçmek / tırpan / demet |
 | Lend a hand (a tap sends the nearest free person to a job) | el vermek |
+| lamp oil (the boat's kit) | lamba yağı |
+| spyglass (the boat's kit) | dürbün |
+| grapnel (the boat's kit) | kanca |
+| Mend her (the beached boat's bubble) | Onu onar |
 
 ## Skiff (all languages)
 
