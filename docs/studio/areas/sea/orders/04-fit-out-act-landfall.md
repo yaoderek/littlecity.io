@@ -79,3 +79,68 @@ New kinds of find and the slot's README (08). The shipwreck (05). The gun (Fight
 kit. Sound.
 
 ## Result   (the builder fills this in, then stops)
+
+Built on `studio/sea/04-fit-out-act-landfall` in four commits (`426af37d`, `2c64095d`, `07b7202a`, `cd88e5b8`).
+Pictures are in `.context/sea-04/`; every one listed here was looked at.
+
+**Done and seen in the built game**
+- One way to act. At the helm the nearest thing in reach wears one ring on the water and one word above it; E,
+  Enter or a click does it. The finds' pills are gone from the helm and the map; the bow's eyes are deleted.
+  `04-ring.png` (a wreck on the seaway, "E Salvage").
+- The acts are files in `src/life/lights/sea/acts/` (salvage, mend, read, relight, net), with a README naming
+  `gun.act.ts`. The net (`net.rules.ts`, `net.show.ts`) is covered by the registry's test but was not pictured.
+- The mend for gold: the bubble reads "Mend her · 150 gold" and is whole in `ready=works`. The guide's steps
+  speak of gold, and of the lamp oil once she is mended.
+- The kit: three crates on the pier with tags on stalks (lamp oil 60, spyglass 80, grapnel 80). A click buys
+  one, a settler leaps over from her, lifts it and leaps back aboard, and it is then seen on her: masthead lamp
+  lit, a lookout with a glass at the bow, a coiled line and hook at the stern. The wheel bubble shows only with
+  oil aboard; before that a click on her makes the oil crate hop and says why. Scene `ready=fitout`.
+  `04-crates.png`, `04-hop.png`, `04-leap.png`, `04-fitted.png`, `04-fitted-helm.png`.
+- Landfall: as the lamp catches her pennant rises on a gold-headed pole where the rower landed, the view lifts
+  from the helm to the whole shore with the build bar open (once per lighthouse, on the lamp's catching), and W
+  or a click on her gives the helm back. A click on misted ground answers "Light it first" in the world. A
+  house was placed on the newly lit rock by a real click. `04-beacon-before.png`, `04-wave.png`, `04-yours.png`,
+  `04-pennant.png`, `04-light-first.png`, `04-built.png`.
+- The landing: each lighthouse in sight has stone steps down into open sea and a ring bolt, on the side she
+  comes from; lying beside it offers the relight through the ring and word, and the pennant goes up there.
+  `04-landing-helm.png`, `04-landing-lit.png`.
+
+**Not done**
+- The colour wave. What plays after the lamp catches is the light field's own spread, as before this order
+  (`04-wave.png`). No three-second wave from the tower and no cloud rolling back in banks: the mist's drawing
+  is not Sea's.
+- The map drawing lit ground in the player's colour.
+- The mist peeling within 12 columns as its own motion. Her sight (16 columns) already takes the cloud off the
+  rock and leaves it pale until it is lit; nothing was added.
+- The keys line still shows at the helm in `ready=beacon` (see Asks).
+- The pennant is her own red pennant, 1.8 times the size; no colour chosen by the player.
+- `testing/seen.mjs`'s `step` step is still broken; real key holds were used.
+
+**Tests and checks run**
+- `vitest --project unit src/life/lights/sea src/ui/lights/guide src/i18n src/life/lights/finds`: 11 files,
+  72 passed, 1 todo. New: `acts/acts.test.ts`, the `fitout` test in `scenes.test.ts`, `landfall.test.ts`.
+- `tsc --noEmit` clean; eslint clean on the changed files; `npm run perf:edit` within budget (38.44 / 42.10).
+- Free build's digest `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+- `ready=voyage`, `beacon`, `dark`, `heavy`, `driftwood`, `fitout` and `works` open with no page error.
+
+**Traps**
+- The pennant is planted where the voyage's rower lands (`shoreFor`: the shore nearest her), which is the
+  landing only when she lies beside it. In `ready=beacon` as it opens she lies on the far side of the rock, so
+  the pennant goes up there and the steps stand six columns away.
+- In `ready=voyage` and `ready=beacon` she has the lamp oil only: the spyglass and grapnel stand on the pier
+  for sale, and a wreck says "Needs a grapnel". `dark`, `heavy` and `driftwood` are fully fitted.
+- Pennants are kept in a new optional key of the record's state, `seaLandings`. An older save has none, so a
+  lighthouse relit before this order has no pennant.
+- `landingFor` takes only beach-high columns (height 1) with open sea two columns out (seven of the nine
+  columns round where she would lie); a rock with no such shore has no landing.
+- The ring picks the nearest find in reach, as the voyage's `offersRelight` does: beside a ruin nearer than the
+  lamp the word is the ruin's. The landing is placed where the lamp is the nearest.
+- In `04-built.png` the build bar's brush hint lies under the guide's bubble; neither is Sea's.
+
+**Asks**
+- `src/app/lights-ready.ts`: the beacon scene should mark `state.seaKeys` (the save never pressed W), and
+  should lie her beside the landing.
+- Lighthouses: `shoreFor` could take the landing (`landingFor` in `src/life/lights/sea/landfall.ts`), so the
+  rower always lands at the steps.
+- Whoever owns the mist's drawing: the three-second colour wave from the tower with the cloud rolling back in
+  banks, and the map's ground in the player's colour.

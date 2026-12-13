@@ -12,6 +12,7 @@
 
 import { t } from '@/i18n';
 import hands from '../hands.lines';
+import kitLines from '@/life/lights/sea/kit.lines';
 import { goldText } from '../words';
 
 /** Things that happened in this sitting (the rules' events, the interface's taps). */
@@ -47,7 +48,8 @@ export interface Facts {
   sparHand: boolean;
   /** The jobs' hands on screen now. */
   hands: { tree: boolean };
-  boat: { repaired: boolean; cost: number };
+  /** (`oil`: the lamp oil is aboard; she cannot cast off without it.) */
+  boat: { repaired: boolean; cost: number; oil?: boolean };
   beaconPrice: number;
   atHelm: boolean;
   /** A trader is at the shore; a raid is under way; a gun's bubble is up. */
@@ -319,26 +321,37 @@ export const STEPS: readonly Step[] = [
     chapter: 3,
     kind: 'standing',
     goal: true,
-    when: (f) => f.chapter === 3 && !f.boat.repaired && f.blocks < f.boat.cost,
-    text: (f) => t('The boat needs {n} Blocks to mend. Fell trees and discover buildings.', { n: f.boat.cost }),
-    look: BLOCKS,
+    when: (f) => f.chapter === 3 && !f.boat.repaired && f.gold < f.boat.cost,
+    text: (f) => kitLines.line('kit.guide-save', { gold: f.boat.cost }),
+    look: { ui: '[data-ui="rate"]' },
   },
   {
     id: 'repair',
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 3 && !f.boat.repaired && f.blocks >= f.boat.cost,
+    when: (f) => f.chapter >= 3 && !f.boat.repaired && f.gold >= f.boat.cost,
     done: (f) => f.boat.repaired,
     text: () => t('Tap the wreck on the beach to repair the boat.'),
     point: () => [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }],
+  },
+  {
+    // (Sea, order 04) A fresh mend has no lamp oil: its crate on the pier is pointed at until it is bought.
+    id: 'fit-out',
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.chapter >= 3 && f.boat.repaired && f.boat.oil === false && !f.seen.has('relit'),
+    done: (f) => f.boat.oil !== false,
+    text: () => kitLines.line('kit.guide-oil'),
+    point: () => [{ over: '[data-ui="sea-kit-oil"]' }],
   },
   {
     id: 'helm',
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && !f.atHelm && !f.seen.has('relit'),
+    when: (f) => f.chapter >= 3 && f.boat.repaired && f.boat.oil !== false && !f.atHelm && !f.seen.has('relit'),
     done: (f) => f.seen.has('helm'),
     text: () => t('Tap the wheel over the boat to take the helm.'),
     point: () => [{ over: '[data-ui="sea-helm"]' }],

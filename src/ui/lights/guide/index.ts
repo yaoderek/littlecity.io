@@ -186,7 +186,7 @@ export function createGuide(o: {
       pencil: !!visible('[data-ui="pencil"]'),
       sparHand: !!visible('[data-ui="spar-hand"]'),
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]') },
-      boat: e.boat,
+      boat: { ...e.boat, oil: e.kit.oil },
       beaconPrice: e.beaconPrice,
       atHelm: job === 'helm',
       trader: e.traderHere() !== null,

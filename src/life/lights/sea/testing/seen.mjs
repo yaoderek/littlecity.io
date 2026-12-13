@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window, requestAnimationFrame, setTimeout */
+/* global process, console, window, requestAnimationFrame, setTimeout, clearTimeout */
 // Pictures of the sea seen from the helm (Sea, order 03), in the BUILT game at 1440 × 900: a prepared scene
 // opened as the shell opens it, a few steps played, pictures into .context/sea-03/.
 //
@@ -21,10 +21,10 @@ const { flags } = parseArgs(process.argv.slice(2));
 const scene = String(flags.scene ?? 'dark');
 const seed = Number(flags.seed ?? 7);
 const steps = String(flags.do ?? 'wait:3000;shot:look').split(';').map((s) => s.trim()).filter(Boolean);
-const outDir = path.resolve(ROOT, '.context/sea-03');
+const outDir = path.resolve(ROOT, String(flags.out ?? '.context/sea-04'));
 fs.mkdirSync(outDir, { recursive: true });
 
-const PORT = 5307;
+const PORT = Number(flags.port ?? 5312);
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
 await new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error('preview did not start')), 30_000);
@@ -68,6 +68,13 @@ try {
     else if (what === 'up') await page.keyboard.up(arg);
     else if (what === 'press') await page.keyboard.press(arg);
     else if (what === 'click') await page.click(arg);
+    else if (what === 'tap') {
+      // A real click at a pixel (`tap:x,y`), or on a point of the world (`tap:x,y,z`, columns and height).
+      const n = arg.split(',').map(Number);
+      const at = n.length === 3 ? await page.evaluate((q) => window.__lc.view.worldToScreen(q), n) : n;
+      await page.mouse.click(at[0], at[1]);
+      console.log('   tap', Math.round(at[0]), Math.round(at[1]));
+    }
     else if (what === 'drag') {
       const [dx, dy] = arg.split(',').map(Number);
       await page.mouse.move(720, 500);

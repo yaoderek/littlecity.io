@@ -1,8 +1,13 @@
 // The guide's steps (./steps.ts): what is said follows what the player needs next, one thing at a time.
 
 import { describe, expect, test } from 'vitest';
+import { addLines } from '@/i18n';
+import kitLines from '@/life/lights/sea/kit.lines';
 import { roofSpot } from './spot';
 import { ACTED, advance, factsAt, firstThing, HOLD, READ, STEPS, taughtBefore, type Facts, type Progress, type Seen } from './steps';
+
+// (The mend's and the oil's lines are the sea's own file: added at the Empire's boot, and here.)
+addLines(kitLines.byLang);
 
 const fresh = (): Progress => ({ taught: new Set(), showing: null, shownFor: 0 });
 const seen = (...s: Seen[]): ReadonlySet<Seen> => new Set(s);
@@ -205,8 +210,11 @@ describe('The town asks always answers "what now?"', () => {
   });
 
   test('chapters 3 to 5: the boat, the beacon, the trader, the cannon, the shipyard', () => {
-    expect(first({ chapter: 3, blocks: 4 })).toContain('20 Blocks');
-    expect(first({ chapter: 3, blocks: 30 })).toContain('Tap the wreck');
+    // (The mend is paid in gold, not Blocks; a fresh mend has no lamp oil, and the wheel waits for it.)
+    expect(first({ chapter: 3, blocks: 30, gold: 4 })).toContain('20 gold');
+    expect(first({ chapter: 3, blocks: 4, gold: 30 })).toContain('Tap the wreck');
+    expect(first({ chapter: 3, boat: { repaired: true, cost: 20, oil: false } })).toContain('lamp oil');
+    expect(first({ chapter: 3, boat: { repaired: true, cost: 20, oil: true } })).toContain('wheel');
     expect(first({ chapter: 3, boat: { repaired: true, cost: 20 } })).toContain('wheel');
     expect(first({ chapter: 3, boat: { repaired: true, cost: 20 }, seen: seen('helm') })).toContain('dead beacon');
     expect(first({ chapter: 4 })).toContain('A trader will come');

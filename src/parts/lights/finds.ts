@@ -32,7 +32,7 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { drawHull, hullShape, spar, stick } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
 import { ball, flatRing } from '@/parts/actors/kit';
-import { mound } from '@/parts/ground/kit';
+import { mound, tube } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { airborne, MIST } from '@/gen/airborne';
 import { cached } from './art';
@@ -631,6 +631,115 @@ export function bottleMesh(): MeshData {
       // The chart rolled up inside, seen through the glass.
       b.setColor(PALETTE.paper).setInk('chart');
       b.lathe([[0.04, 0.06], [0.04, 0.22], [0, 0.22]], { segments: 8 });
+    });
+    return b.build();
+  });
+}
+
+// ───────────────────────────────────────────── the boat's kit (Sea, order 04) ──
+
+const KIT_LOOK = { rope: '#d9c59c', iron: '#3b3632', brass: '#c9a04a', oil: '#e0a23a', cork: '#c8a06a', tin: '#8d8f8c' } as const;
+
+/** A coil of line about 0.26 across lying at the origin, its iron grapnel laid on it. */
+function coilInto(b: MeshBuilder): void {
+  b.with({ color: KIT_LOOK.rope, ink: 'kit-rope', pattern: PATTERN.none }, () => {
+    for (let k = 0; k < 3; k++) {
+      const r = 0.12 - k * 0.012, pts: Vec3[] = [];
+      for (let i = 0; i <= 14; i++) pts.push([Math.cos((i / 14) * Math.PI * 2 + k) * r, 0.02 + k * 0.03, Math.sin((i / 14) * Math.PI * 2 + k) * r]);
+      tube(b, pts, 0.017, { seg: 5 });
+    }
+  });
+  b.with({ color: KIT_LOOK.iron, ink: 'kit-hook', pattern: PATTERN.none }, () => {
+    // The shank lying across the coil, three flukes curling back from its head.
+    stick(b, [-0.1, 0.1, 0.02], [0.1, 0.13, -0.02], 0.016);
+    for (const a of [0, 2.1, 4.2]) {
+      const uy = Math.cos(a) * 0.07, uz = Math.sin(a) * 0.07;
+      tube(b, [[0.1, 0.13, -0.02], [0.13, 0.13 + uy * 0.6, -0.02 + uz * 0.6], [0.09, 0.13 + uy, -0.02 + uz], [0.04, 0.13 + uy * 0.95, -0.02 + uz * 0.95]], [0.013, 0.012, 0.01, 0.006], { seg: 5 });
+    }
+  });
+}
+
+/** A brass spyglass about 0.26 long, drawn out: its eye end at the origin, pointing +Z. */
+function glassInto(b: MeshBuilder): void {
+  b.at(rotationX(Math.PI / 2), () => {
+    b.with({ color: KIT_LOOK.brass, ink: 'kit-glass', pattern: PATTERN.none }, () =>
+      b.lathe([[0.016, 0], [0.016, 0.08], [0.022, 0.08], [0.022, 0.17], [0.03, 0.17], [0.03, 0.26], [0, 0.26]], { segments: 8, capBottom: true }),
+    );
+  });
+}
+
+/** The spyglass in the lookout's hand: its eye end at the origin, pointing +Z. */
+export function spyglassMesh(): MeshData {
+  return cached('kit-spyglass', () => {
+    const b = new MeshBuilder({ ink: 'kit-spyglass' });
+    glassInto(b);
+    return b.build();
+  });
+}
+
+/** The coiled line and its grapnel as they lie on her stern. */
+export function grapnelCoilMesh(): MeshData {
+  return cached('kit-grapnel', () => {
+    const b = new MeshBuilder({ ink: 'kit-grapnel' });
+    coilInto(b);
+    return b.build();
+  });
+}
+
+/** One of the kit's crates on the pier, about 0.4 across, with what is in it shown on its lid: a can of lamp oil, a spyglass, a grapnel on its coil. */
+export function kitCrateMesh(piece: 'oil' | 'glass' | 'grapnel'): MeshData {
+  return cached(`kit-crate-${piece}`, () => {
+    const b = new MeshBuilder({ ink: `kit-crate-${piece}` });
+    b.setColor(E.crate).setPattern(PATTERN.planks).setInk('crate');
+    b.boxAt([0, 0, 0], [0.4, 0.3, 0.4]);
+    b.setColor(E.crateBand).setPattern(PATTERN.none).setInk('bands');
+    for (const z of [-0.13, 0.13]) b.boxAt([0, -0.004, z], [0.415, 0.31, 0.04]);
+    b.at(translation(0, 0.3, 0), () => {
+      if (piece === 'oil') {
+        // A tin can of oil with a spout and a wire handle, an amber glass jar beside it.
+        b.with({ color: KIT_LOOK.tin, ink: 'kit-can', pattern: PATTERN.none }, () => {
+          b.at(translation(-0.06, 0, 0.02), () => b.lathe([[0.07, 0], [0.07, 0.13], [0.03, 0.17], [0.03, 0.19], [0, 0.19]], { segments: 8, capBottom: true }));
+          stick(b, [-0.02, 0.1, 0.02], [0.06, 0.19, 0.02], 0.012);
+        });
+        b.with({ color: KIT_LOOK.oil, ink: 'kit-oil', pattern: PATTERN.glass }, () => b.at(translation(0.1, 0, -0.07), () => b.lathe([[0.045, 0], [0.05, 0.02], [0.05, 0.09], [0.022, 0.12], [0.022, 0.14]], { segments: 8, capBottom: true })));
+        b.with({ color: KIT_LOOK.cork, ink: 'kit-cork', pattern: PATTERN.none }, () => b.at(translation(0.1, 0, -0.07), () => b.lathe([[0.02, 0.135], [0.02, 0.165], [0, 0.165]], { segments: 6 })));
+      } else if (piece === 'glass') {
+        // The glass lying across the lid on a folded cloth.
+        b.with({ color: PALETTE.paper, ink: 'kit-cloth', pattern: PATTERN.none }, () => b.boxAt([0, 0, 0], [0.3, 0.015, 0.2]));
+        b.at(compose(translation(-0.12, 0.05, -0.05), rotationY(1.2)), () => glassInto(b));
+      } else coilInto(b);
+    });
+    return b.build();
+  });
+}
+
+/** The pole of a pennant planted at a landing (Sea, order 04): a peeled spar 1.5 tall with a small ball at its head, its foot at the origin. */
+export function pennantPoleMesh(): MeshData {
+  return cached('landing-pennant-pole', () => {
+    const b = new MeshBuilder({ ink: 'pennant-pole' });
+    b.with({ color: RAMPS.wood[5]!, ink: 'pole' }, () => tube(b, [[0, -0.3, 0], [0, 0.7, 0], [0, 1.5, 0]], [0.035, 0.03, 0.022], { seg: 6 }));
+    b.with({ color: '#e2b23c', ink: 'pole-ball' }, () => b.boxAt([0, 1.49, 0], [0.07, 0.07, 0.07]));
+    return b.build();
+  });
+}
+
+/**
+ * A lighthouse's landing (Sea, order 04): three worn stone steps going down into the water from a beach-high
+ * column's edge, and a ring bolt on a stone block beside them to lie to. Its origin is the column's middle at
+ * the ground's top; the steps go down toward +Z.
+ */
+export function landingMesh(): MeshData {
+  return cached('landing-steps', () => {
+    const b = new MeshBuilder({ ink: 'landing' });
+    b.setColor(FINDS_LOOK.oldStone).setPattern(PATTERN.none).setInk('landing-steps');
+    // (Each slab stands on the sea's floor, so nothing hangs: tops 0.12, 0.26 and 0.4 under the ground's.)
+    [0.12, 0.26, 0.4].forEach((down, i) => b.boxAt([0, -0.8, 0.5 + 0.13 + i * 0.26], [0.78 - i * 0.04, 0.8 - down, 0.26]));
+    b.setColor(FINDS_LOOK.oldShade).setInk('landing-block');
+    b.boxAt([0.3, 0, 0.3], [0.2, 0.15, 0.2]);
+    b.with({ color: '#3d3a40', ink: 'ring-bolt', pattern: PATTERN.none }, () => {
+      const pts: [number, number, number][] = [];
+      for (let i = 0; i <= 12; i++) pts.push([0.3 + Math.cos((i / 12) * Math.PI * 2) * 0.09, 0.15 + 0.08 + Math.sin((i / 12) * Math.PI * 2) * 0.09, 0.3]);
+      tube(b, pts, 0.022, { seg: 5 });
     });
     return b.build();
   });

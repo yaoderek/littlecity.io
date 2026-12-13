@@ -80,6 +80,10 @@ interface State {
   furl: InstanceHandle | null;
   pennant: InstanceHandle | null;
   lantern: InstanceHandle | null;
+  /** Her lantern with no oil in it (Sea, order 04): drawn dark until the lamp oil is aboard. */
+  lanternDark: InstanceHandle | null;
+  /** Her hull as drawn this frame (its matrix is `m`), or null: the kit aboard is drawn on it (./kit.show.ts). */
+  pose: { x: number; y: number; z: number; yaw: number } | null;
   wreck: InstanceHandle | null;
   dinghy: InstanceHandle | null;
   helmsman: Walker | null;
@@ -130,6 +134,12 @@ export function seaMarks(stage: LifeStage): { glints: number; caps: number; spra
   const n = (m: Stroke['mark']): number => st.strokes.filter((k) => k.mark === m && k.t < k.life).length;
   return { glints: n('glint'), caps: n('cap'), spray: n('spray'), heavy: st.heavy, low: st.low, bailers: st.low > 0.12 ? st.bailers.length : 0, free: RIG.free };
 }
+/** Her hull as drawn this frame: its matrix and where she is (world units, her yaw), or null while she is not drawn afloat. */
+export function hullOf(stage: LifeStage): { m: readonly number[]; x: number; y: number; z: number; yaw: number } | null {
+  const st = states.get(stage);
+  return st?.pose ? { m: st.m, ...st.pose } : null;
+}
+
 /** Where the relighting settler's lantern is (world units), or null. */
 export function torchAt(stage: LifeStage): { x: number; y: number; z: number } | null {
   return states.get(stage)?.torch ?? null;
@@ -152,20 +162,22 @@ function ensure(st: State): void {
   st.pennant = st.stage.spawnMesh(pennantMesh(), HIDDEN);
   st.lantern = st.stage.spawnMesh(lanternMesh(), HIDDEN);
   st.lantern.setParams(1);
+  st.lanternDark = st.stage.spawnMesh(lanternMesh(false), HIDDEN);
   st.helmsman = new Walker(st.stage, 0x5eaf00d, 3);
   st.helmsman.still = 'sit';
   st.helmsman.hide();
 }
 
 function release(st: State): void {
-  for (const h of [st.hull, st.sail, st.furl, st.pennant, st.lantern, st.wreck, st.dinghy]) h?.release();
+  for (const h of [st.hull, st.sail, st.furl, st.pennant, st.lantern, st.lanternDark, st.wreck, st.dinghy]) h?.release();
   for (const s of st.strokes) s.h.release();
   st.helmsman?.release();
   st.rower?.release();
   for (const w of st.hands) w.release();
   for (const w of st.bailers) w.release();
   st.bailers = [];
-  st.hull = st.sail = st.furl = st.pennant = st.lantern = st.wreck = st.dinghy = null;
+  st.hull = st.sail = st.furl = st.pennant = st.lantern = st.lanternDark = st.wreck = st.dinghy = null;
+  st.pose = null;
   st.strokes = [];
   st.hands = [];
   st.helmsman = st.rower = null;
@@ -476,6 +488,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   stepStrokes(st, dt);
   if (!v.repaired) {
     st.drawn = null;
+    st.pose = null;
     return;
   }
   ensure(st);
@@ -484,8 +497,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   if (drawRepair(st, dt)) {
     st.pennant!.setMatrix(HIDDEN);
     st.lantern!.setMatrix(HIDDEN);
+    st.lanternDark!.setMatrix(HIDDEN);
     st.helmsman!.hide();
     st.drawn = null;
+    st.pose = null;
     return;
   }
   // Her way and how fast she is turning (degrees a second, + to port), smoothed.
@@ -514,6 +529,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const hHeave = hv * (Math.sin(seconds * 1.13 - 1.3) * 0.1 + Math.sin(seconds * 0.61) * 0.05);
   const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave - st.low * RIG.free * 0.75, z = b.z;
   st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch), toss(swell.roll + heel + hRoll), 1, st.m));
+  st.pose = { x, y, z, yaw };
   // Spray breaks at her bow as it comes down into a swell.
   const down = hv > 0.3 && Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03 > 0.05;
   if (down && !st.plunged && !rough()) {
@@ -548,7 +564,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // The lantern at the masthead; the pennant above it, streaming downwind (with a flutter).
   const head = mulInto(st.m3, st.m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
-  st.lantern!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
+  // (Lit once the lamp oil is aboard: a boat without a kit to speak of, as every older save's, is lit.)
+  const oil = show.kit?.oil ?? true;
+  (oil ? st.lantern : st.lanternDark)!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
+  (oil ? st.lanternDark : st.lantern)!.setMatrix(HIDDEN);
   const windYaw = Math.atan2(w.dirX, w.dirZ) + Math.sin(seconds * 7.3) * 0.12 * Math.min(1, w.strength) + Math.sin(seconds * 3.1) * 0.05;
   st.pennant!.setMatrix(show.brailed ? HIDDEN : place(hx, hy + 0.12, hz, windYaw, 1, 1, 0.6 + 0.5 * Math.min(1.2, w.strength), st.m2));
   // (The wheel and relight bubbles over her masthead, without the swell: they follow her, never her bob or heel.)
@@ -605,7 +624,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, furl: null, pennant: null, lantern: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, furl: null, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null, torch: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };

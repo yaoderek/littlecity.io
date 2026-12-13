@@ -45,6 +45,10 @@ share a name in any language.
 | Wish (a home wants a good it lacks; "far" or "unmade") | 心愿 |
 | Till (what a seller takes while you are away, 40 loads at most) | 钱柜 |
 | Reached (a home a walk from the first pier reaches) | 走得到 |
+| lamp oil (the boat's kit) | 灯油 |
+| spyglass (the boat's kit) | 望远镜 |
+| grapnel (the boat's kit) | 抓钩 |
+| Mend her (the beached boat's bubble) | 修好她 |
 
 ## 日本語 (ja)
 
@@ -81,6 +85,10 @@ game. Animals, birds and fish in katakana.
 | Wish (a home wants a good it lacks; "far" or "unmade") | ねがい |
 | Till (what a seller takes while you are away, 40 loads at most) | レジ |
 | Reached (a home a walk from the first pier reaches) | 歩いて行ける |
+| lamp oil (the boat's kit) | ランプ油 |
+| spyglass (the boat's kit) | 望遠鏡 |
+| grapnel (the boat's kit) | かぎ縄 |
+| Mend her (the beached boat's bubble) | 船を直す |
 
 ## 한국어 (ko)
 
@@ -119,6 +127,10 @@ Every kind of isle is 섬, rocks are 바위.
 | Wish (a home wants a good it lacks; "far" or "unmade") | 바람 |
 | Till (what a seller takes while you are away, 40 loads at most) | 돈궤 |
 | Reached (a home a walk from the first pier reaches) | 걸어서 닿는 |
+| lamp oil (the boat's kit) | 램프 기름 |
+| spyglass (the boat's kit) | 망원경 |
+| grapnel (the boat's kit) | 갈고리 |
+| Mend her (the beached boat's bubble) | 배 고치기 |
 
 ## Español (es)
 
@@ -158,6 +170,10 @@ earner's own article stays right.
 | Wish (a home wants a good it lacks; "far" or "unmade") | deseo |
 | Till (what a seller takes while you are away, 40 loads at most) | caja |
 | Reached (a home a walk from the first pier reaches) | a pie |
+| lamp oil (the boat's kit) | aceite de lámpara |
+| spyglass (the boat's kit) | catalejo |
+| grapnel (the boat's kit) | garfio |
+| Mend her (the beached boat's bubble) | Repararla |
 
 ## Português (pt, Brasil)
 
@@ -195,6 +211,10 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Wish (a home wants a good it lacks; "far" or "unmade") | desejo |
 | Till (what a seller takes while you are away, 40 loads at most) | caixa |
 | Reached (a home a walk from the first pier reaches) | a pé |
+| lamp oil (the boat's kit) | óleo de lamparina |
+| spyglass (the boat's kit) | luneta |
+| grapnel (the boat's kit) | arpéu |
+| Mend her (the beached boat's bubble) | Consertá-lo |
 
 ## Français (fr)
 
@@ -233,6 +253,10 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Wish (a home wants a good it lacks; "far" or "unmade") | souhait |
 | Till (what a seller takes while you are away, 40 loads at most) | caisse |
 | Reached (a home a walk from the first pier reaches) | à pied |
+| lamp oil (the boat's kit) | huile de lampe |
+| spyglass (the boat's kit) | longue-vue |
+| grapnel (the boat's kit) | grappin |
+| Mend her (the beached boat's bubble) | La réparer |
 
 ## Deutsch (de)
 
@@ -271,6 +295,10 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Wish (a home wants a good it lacks; "far" or "unmade") | Wunsch |
 | Till (what a seller takes while you are away, 40 loads at most) | Kasse |
 | Reached (a home a walk from the first pier reaches) | zu Fuß erreichbar |
+| lamp oil (the boat's kit) | Lampenöl |
+| spyglass (the boat's kit) | Fernrohr |
+| grapnel (the boat's kit) | Wurfanker |
+| Mend her (the beached boat's bubble) | Sie flicken |
 
 ## Türkçe (tr)
 
@@ -309,6 +337,10 @@ Coins are altın, as Turkish games call them.
 | Wish (a home wants a good it lacks; "far" or "unmade") | dilek |
 | Till (what a seller takes while you are away, 40 loads at most) | kasa |
 | Reached (a home a walk from the first pier reaches) | yürüyerek varılır |
+| lamp oil (the boat's kit) | lamba yağı |
+| spyglass (the boat's kit) | dürbün |
+| grapnel (the boat's kit) | kanca |
+| Mend her (the beached boat's bubble) | Onu onar |
 
 ## Skiff (all languages)
 
