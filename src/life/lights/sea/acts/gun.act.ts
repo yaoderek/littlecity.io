@@ -8,8 +8,8 @@ import { defineAct, type ActWorld } from './act';
 import lines from './gun.lines';
 import gun, { GUN, type GunHer } from './gun.rules';
 
-/** What is at the helm (the real voyage says; an act's world that does not: the first boat). */
-const craftOf = (w: ActWorld): GunHer['craft'] => (w.voyage as { craft?: GunHer['craft'] }).craft ?? { kind: 'first', ship: null };
+/** What is at the helm (a test's world may leave it out: the first boat). */
+const craftOf = (w: ActWorld): GunHer['craft'] => (w.voyage.craft as GunHer['craft'] | undefined) ?? { kind: 'first', ship: null };
 
 export default defineAct({
   name: 'gun',

@@ -751,11 +751,14 @@ export function startSea(host: SeaHost): Sea {
         fill(tag, kitLines.line('kit.tag', { name: tagName(piece), gold: KIT[piece] }));
         const [sx, sy] = view.worldToScreen([c.x, c.y + 0.5, c.z]);
         const wide = tag.el.offsetWidth || 120;
+        // (Nor over her (Fighting 02b): each flies from its stalk to the side away from her.)
+        const fly = top ? (sx < view.worldToScreen([top.x, top.y, top.z])[0] ? -1 : 1) * (wide / 2 - 14) : 0;
         let lift = 0;
-        while (lift < 120 && stood.some((p) => Math.abs(p.x - sx) < (p.w + wide) / 2 + 6 && Math.abs(p.y - (sy - lift)) < 30)) lift += 30;
+        while (lift < 120 && stood.some((p) => Math.abs(p.x - (sx + fly)) < (p.w + wide) / 2 + 6 && Math.abs(p.y - (sy - lift)) < 30)) lift += 30;
         place(tag, { x: c.x, y: c.y + 0.5, z: c.z }, true, -40, lift);
         tag.el.style.setProperty('--lift', `${lift}px`);
-        if (!tag.el.hidden) stood.push({ x: sx, y: sy - lift, w: wide });
+        tag.el.style.setProperty('--fly', `${Math.round(fly)}px`);
+        if (!tag.el.hidden) stood.push({ x: sx + fly, y: sy - lift, w: wide });
       }
       fill(relightB, relightHere());
       place(relightB, top, !away && lying && relight);
