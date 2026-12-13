@@ -2,11 +2,25 @@
 // now (wide as her side first faces it, tight once the crew has laid the gun: ./gun.rules.ts), and the word
 // "Fire"; a click, E or Enter sends the balls of the side facing it. Else the word says what is lacking:
 // "Loading" while the crew reloads, "No gun" with none aboard, "Turn her side" with the foe off her bow or stern.
+// The act names no weapon (order 08a): the rules fire the one that bears (`aimed`), and "Fire" is that weapon's
+// own word, from its folder's lines (the long gun's is `gun.fire`) (`src/life/lights/fighting/guns/<name>/<name>.lines.ts`, `<name>.fire`).
 
+import { isContentLines, type ContentLines } from '@/i18n/content';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineAct, type ActWorld } from './act';
 import lines from './gun.lines';
-import gun, { GUN, type GunHer } from './gun.rules';
+import gun, { type GunHer } from './gun.rules';
+
+/** Each weapon's lines, by its name (found by file name). */
+const gunLines = new Map<string, ContentLines>();
+for (const m of Object.values(import.meta.glob('/src/life/lights/fighting/guns/*/*.lines.ts', { eager: true })))
+  for (const v of Object.values(m as Record<string, unknown>)) if (isContentLines(v)) gunLines.set(v.name, v);
+
+/** "Fire", in the words of the weapon that fires (the long gun's is the gun's own "Fire"). */
+const fireWord = (name: string | null | undefined): string => {
+  const l = name && name !== 'long-gun' ? gunLines.get(name) : undefined;
+  return l ? l.line(`${name}.fire`) : lines.line('gun.fire');
+};
 
 /** What is at the helm (a test's world may leave it out: the first boat). */
 const craftOf = (w: ActWorld): GunHer['craft'] => (w.voyage.craft as GunHer['craft'] | undefined) ?? { kind: 'first', ship: null };
@@ -18,12 +32,14 @@ export default defineAct({
     if (!g) return [];
     const b = w.voyage.boat;
     g.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
-    return g.foes().map((f) => ({ id: f.id, x: f.x, z: f.z, reach: GUN.reach, r: g.ring(f.id), foe: true }));
+    const reach = g.reach(craftOf(w));
+    return g.foes().map((f) => ({ id: f.id, x: f.x, z: f.z, reach, r: g.ring(f.id), foe: true }));
   },
   word(w, target) {
-    switch (contentOf(w.empire, gun)?.state(target.id)) {
+    const g = contentOf(w.empire, gun);
+    switch (g?.state(target.id)) {
       case 'fire':
-        return lines.line('gun.fire');
+        return fireWord(g?.aimed(target.id));
       case 'loading':
         return lines.line('gun.loading');
       case 'none':
