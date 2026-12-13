@@ -34,7 +34,8 @@
 
 import { rand } from '@/core/rand';
 import { FOE_HULL } from './foes';
-import { outcomeOf, shapeOf, stop, type RaidOutcome, type RaidPlan, type RaidStopHow, type RaidWho, type PlannedRaider } from './raid-plan';
+import { defineRules, type ContentRules } from '../shared/content';
+import { outcomeOf, replan, shapeOf, stop, type RaidBuilding, type RaidOutcome, type RaidPlan, type RaidStopHow, type RaidWho, type PlannedRaider } from './raid-plan';
 import { DEFENCE, RAID } from './tuning';
 
 /** The Cannon's reach (columns), for 04b's drawing. */
@@ -61,6 +62,103 @@ export interface Defences {
   powers?: readonly { at: number; x: number; z: number; r: number }[];
   /** Where the longships come from (the `raid` event's `from`); left out, from the sea side of the beach. */
   from?: At | null;
+  /** Her pieces a defence may stand on (Fighting 07a), each by its kind's name: see `DefenceKind.rides`. */
+  pieces?: readonly DefencePiece[];
+  /** The defences known (the defences' slot): which pieces each stands on and what it does. Left out: none. */
+  kinds?: readonly DefenceKind[];
+}
+
+// ── The defences' slot (Fighting 07a) ─────────────────────────────────────────────────────────────────────────
+// A defence is one folder, src/life/lights/fighting/defences/<name>/, whose `<name>.rules.ts` default-exports
+// `defineDefence({...})`: the pieces it stands on, its reach from the beach, and what it does: it stands with the
+// guns or the marchers `defend` has always known (`joins`), or it changes the plan at the bell (`bell`). `defend`
+// gathers them from `pieces` and `kinds` and names none. With none, it is as it was.
+
+/** One piece of hers a defence may stand on: its kind (as life names it: 'cannon', 'castle', 'barracks', 'tower', 'fountain', …) and where. */
+export interface DefencePiece {
+  kind: string;
+  x: number;
+  z: number;
+}
+
+/** What a defence does to the plan at the bell. Two of a kind do not add up: the most of each counts. */
+export interface DefenceBell {
+  /** The bell rings this many seconds sooner. */
+  sooner?: number;
+  /** The first this many balls of every Cannon in reach of the beach (DEFENCE.reach) hit. */
+  sure?: number;
+  /** Columns round the piece that `torch` and `putOut` reach. */
+  around?: number;
+  /** A building within `around` takes this many seconds to catch (the torch at the eaves; RAID.torch without). */
+  torch?: number;
+  /** The first building within `around` to catch is put out before it is a ruin. */
+  putOut?: boolean;
+}
+
+/** One defence (a defences/<name>/ folder's numbers). */
+export interface DefenceKind {
+  /** Its folder's name. */
+  name: string;
+  /** The kinds of her pieces it stands on. */
+  rides: readonly string[];
+  /** Columns from the beach within which a piece of it acts (Infinity: anywhere; a gun or a marcher keeps its own reach as well). */
+  reach: number;
+  /** It stands with the Cannons, the castles' troops or the squads at home. */
+  joins?: 'cannons' | 'troops' | 'squads';
+  /** What it does to the plan at the bell. */
+  bell?: DefenceBell;
+}
+
+export type DefenceRules = ContentRules<object, { readonly kind: DefenceKind }> & { readonly kind: DefenceKind; readonly $defence: true };
+
+export function defineDefence(kind: DefenceKind): DefenceRules {
+  const rules = defineRules<object, { readonly kind: DefenceKind }>({ name: kind.name, read: () => ({}), install: () => ({ api: { kind } }) });
+  return Object.freeze({ ...rules, kind, $defence: true as const });
+}
+
+export function isDefenceRules(x: unknown): x is DefenceRules {
+  return typeof x === 'object' && x !== null && (x as { $defence?: unknown }).$defence === true;
+}
+
+/** Her pieces as the defences known stand on them: the guns and marchers added, and each bell with where it stands. */
+function gather(d: Defences | null | undefined, beach: At): { cannons: At[]; troops: At[]; squads: At[]; bells: { at: At; bell: DefenceBell }[] } {
+  const out = { cannons: [] as At[], troops: [] as At[], squads: [] as At[], bells: [] as { at: At; bell: DefenceBell }[] };
+  const kinds: readonly DefenceKind[] = Array.isArray(d?.kinds) ? (d.kinds as readonly DefenceKind[]).filter((k) => k && Array.isArray(k.rides)) : [];
+  const pieces: readonly DefencePiece[] = Array.isArray(d?.pieces) ? (d.pieces as readonly DefencePiece[]) : [];
+  for (const piece of pieces) {
+    const p = at(piece);
+    if (!p || typeof piece.kind !== 'string') continue;
+    for (const k of kinds) {
+      if (!k.rides.includes(piece.kind) || !(dist(p, beach) <= (typeof k.reach === 'number' ? k.reach : -1))) continue;
+      if (k.joins === 'cannons' || k.joins === 'troops' || k.joins === 'squads') out[k.joins].push(p);
+      if (k.bell) out.bells.push({ at: p, bell: k.bell });
+    }
+  }
+  return out;
+}
+
+const most = (bells: readonly { bell: DefenceBell }[], f: (b: DefenceBell) => unknown): number =>
+  bells.reduce((m, { bell }) => {
+    const v = f(bell);
+    return typeof v === 'number' && Number.isFinite(v) && v > m ? v : m;
+  }, 0);
+
+/** The plan as the bells change it: sooner, and each building in a bucket chain's reach slower to catch and in its chain. */
+function atBell(plan: RaidPlan, bells: readonly { at: At; bell: DefenceBell }[]): RaidPlan {
+  if (bells.length === 0) return plan;
+  const sooner = most(bells, (b) => b.sooner);
+  let changed = sooner > 0;
+  const buildings = (plan.input.buildings ?? []).map((b): RaidBuilding => {
+    if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.z)) return b;
+    const near = bells.map((x, i) => ({ ...x, i, d: dist(x.at, b) })).filter((x) => x.d <= finite(x.bell.around, -1));
+    if (near.length === 0) return b;
+    const torch = most(near, (x) => x.torch);
+    const chain = near.filter((x) => x.bell.putOut === true).sort((p, q) => p.d - q.d)[0];
+    if (torch <= 0 && !chain) return b;
+    changed = true;
+    return { ...b, ...(torch > 0 ? { torch: Math.max(torch, b.torch ?? 0) } : {}), ...(chain ? { chain: `chain${chain.i}` } : {}) };
+  });
+  return changed ? replan(plan, { ...plan.input, ...(sooner > 0 ? { sooner } : {}), buildings }) : plan;
 }
 
 /** Her hand on a Cannon (seconds after the bell). */
@@ -240,8 +338,13 @@ function fall(seed: number, id: number, cannon: number, n: number, aim: At, ring
 }
 
 /** 03a's plan answered by the town's own defence: its stops made, what it did, what the raid came to. */
-export function defend(plan: RaidPlan, defences: Defences, seed: number): Defence {
-  const cannons = listOf(defences?.cannons);
+export function defend(given: RaidPlan, defences: Defences, seed: number): Defence {
+  const beach = { x: finite(given.input.beach?.x), z: finite(given.input.beach?.z) };
+  const kept = gather(defences, beach);
+  const plan = atBell(given, kept.bells);
+  const cannons = [...listOf(defences?.cannons), ...kept.cannons];
+  // A watch: the first balls of every Cannon in reach of the beach hit.
+  const sureOf = cannons.map((c) => (dist(c, beach) <= DEFENCE.reach ? Math.floor(most(kept.bells, (b) => b.sure)) : 0));
   const from = at(defences?.from);
   const id = finite(plan.input.id);
   let w = new Where(plan, from);
@@ -263,8 +366,8 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
     return r ? (w.raider(r, t)?.at ?? null) : null;
   };
   const marchers: Marcher[] = [
-    ...listOf(defences?.troops).map((p, i) => ({ by: 'troop' as const, i, p })),
-    ...listOf(defences?.squads).map((p, i) => ({ by: 'squad' as const, i, p })),
+    ...[...listOf(defences?.troops), ...kept.troops].map((p, i) => ({ by: 'troop' as const, i, p })),
+    ...[...listOf(defences?.squads), ...kept.squads].map((p, i) => ({ by: 'squad' as const, i, p })),
   ].map(({ by, i, p }) => ({
     m: { by, i, from: p, sets: null, party: null, ship: null, meets: null, at: null },
     pos: { ...p },
@@ -343,8 +446,9 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
       if (t + 1e-9 < ready[k]! || held(k, t)) return;
       const mark = marksFor(w, c, t).find((m) => !air.some((b) => sameWho(b.shot.who, m.who) && 'raider' in m.who));
       if (!mark) return;
-      const f = fall(seed, id, k, fired[k]!++, mark.at, OWN_RING);
-      const shot: DefenceShot = { cannon: k, by: 'self', at: t, lands: onStep(t + DEFENCE.flight), who: mark.who, x: f.x, z: f.z, hit: f.d <= FOE_HULL };
+      const n = fired[k]!++;
+      const f = fall(seed, id, k, n, mark.at, OWN_RING);
+      const shot: DefenceShot = { cannon: k, by: 'self', at: t, lands: onStep(t + DEFENCE.flight), who: mark.who, x: f.x, z: f.z, hit: n < sureOf[k]! || f.d <= FOE_HULL };
       shots.push(shot);
       air.push({ shot, aim: mark.at });
       ready[k] = onStep(t + DEFENCE.reload);
