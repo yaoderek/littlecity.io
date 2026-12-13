@@ -47,3 +47,18 @@ rebuild while a play runs).
 The Flag's moment (06b2). Goods at a glance (06c). Rules, prices, when the Flag is offered.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+
+06e is merged. What it changes for you:
+- A home wishes only for finished things (apples, loaves, honey, fish), never grain or flour. The Flag is
+  offered at twelve people and **two** finished goods at one home.
+- In the ordinary first town the bakery is the piece that waits for a worker at twelve people. The homes
+  then wish for loaves and `wishAnswer` says `hands` (the bakery, one more person brings the worker). The
+  tap on that wish must say the plain thing a player can do: one more home. That is the wish teaching it,
+  so line 3's "the guide does not ask for more hands" stands: no guide step for it, only the wish's answer.
+- Mark squares with `Empire.wouldAnswer(wish, piece, at)`, never by grid steps (on seed 7, 58 of 163
+  squares within ten along the grid are too far on foot).
+- Keep the interface's "a town past chapter 2 is offered the Flag" beside `flagOffer()`, so no old save
+  loses the Flag from its bar.
+- The stopwatch's wanted time stands (the Flag 15 to 30 minutes in); expect it at fourteen people.

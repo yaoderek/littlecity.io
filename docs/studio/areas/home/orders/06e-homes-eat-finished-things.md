@@ -137,3 +137,20 @@ All six lines done, rules only, no browser (none was asked). Commits on `studio/
   `src/empire/lights/goods.test.ts` 11 of 14 (Ask 1).
 - `npx tsc --noEmit`: clean. `npx eslint` on the 13 changed files: clean.
 - Free build: `node tools/digest.mjs | grep -v '^empire\.' | shasum` printed `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1  -`.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `aae445c4`. Free build line held, typecheck and eslint clean. A clean run: 65 tool calls, all six
+lines, the measurement given second by second. The three checks in `src/empire/lights/goods.test.ts` that
+still held the old rule I changed myself after the merge (`79b03051`: the Flag at two goods; the two
+happiness bars from 85 to 80 and from 70 to 65, since a home no longer counts grain and flour).
+
+**Seen** on the preview (`.context/director/after-finished-wish.png`, `ready=wish`, seed 7): the three
+homes on the hill think of apples, in the cream clouds, and the guide says "A home is asking". No grain.
+
+**Accepted.** The field counted as old as its Windmill. The Flag in the ordinary first town at fourteen
+people, not twelve or thirteen: the boats bring two at a time, the bakery is the piece that waits at
+twelve, a home's wish for loaves says "hands", one more house brings the boat that staffs it, and the
+first loaf and the Flag come together. That is the lesson wanted and no rule moves for it.
+
+**Went where.** `wouldAnswer` and the "hands" wish into the interface: 06b3 (notes at its foot).
