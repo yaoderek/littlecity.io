@@ -652,7 +652,8 @@ describe('the first afternoon and the first night have no dead minutes (Home 06a
     expect(show(p, { ...afternoon, pencil: true })).toBe('afternoon');
     expect(step.kind).toBe('do');
     expect(step.text(factsAt())).toBe('The pencil shows something this ground could be.');
-    expect(step.point?.(factsAt())).toEqual([{ ui: '[data-ui="pencil"]' }]);
+    expect(step.look).toEqual({ ui: '[data-ui="pencil"]' });
+    expect(step.point).toBeUndefined();
     // It stays, ringed, while she looks.
     expect(show(p, { ...afternoon, pencil: true }, 20)).toBe('afternoon');
     // Her own tap on it, or a Block built: passed, and nothing else is said in the first day.

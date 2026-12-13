@@ -64,8 +64,8 @@ describe('the first dusk is called by her play', () => {
   test('the roof up and the first Discovery found: dusk begins about 45 seconds later, and never at a jump', () => {
     const r = play(() => day(), quick, 60, 'dusk');
     expect(r.at).not.toBeNull();
-    expect(r.at!).toBeGreaterThan(30);
-    expect(r.at!).toBeLessThanOrEqual(DAY_RUN);
+    expect(r.at!).toBeGreaterThan(DAY_RUN - 1);
+    expect(r.at!).toBeLessThan(DAY_RUN + 1);
     // No frame moves the sky more than a second and a quarter of its own time (by the sky's own pace, 0.1 s).
     expect(r.step).toBeLessThan(1.25);
     // Left to itself the dusk was five minutes off.
@@ -76,8 +76,15 @@ describe('the first dusk is called by her play', () => {
     const st = newRunOn();
     const first = stepRunOn(st, day(), quick, DT)!;
     expect(ahead(quick, first.phase)).toBeLessThan(0.05);
-    const r = play(() => day({ first: 'day' }), quick, DAY_RUN + 0.2, 'dusk');
-    const sky = skyNow(r.phase);
+    // Played to the frame the run lets go of the sky: a little after the dusk began, well before a minute.
+    let phase = quick, secs = 0;
+    for (let on: ReturnType<typeof stepRunOn> = first; on; secs += DT) {
+      phase = on.phase;
+      on = stepRunOn(st, day(), wrap(phase + DT / LOOP), DT);
+    }
+    expect(secs).toBeGreaterThan(DAY_RUN);
+    expect(secs).toBeLessThan(60);
+    const sky = skyNow(phase);
     expect(sky.part).toBe('dusk');
     expect(sky.progress).toBeGreaterThan(DUSK_IN - 0.01);
     expect(sky.progress).toBeLessThan(DUSK_IN + 0.03);
@@ -100,10 +107,10 @@ describe('the first dusk is called by her play', () => {
     expect(r.step).toBeLessThan(0.11);
   });
 
-  test('a slower player still has her 45 seconds: found two minutes before dusk, dusk begins within them and no sooner than half', () => {
+  test('a slower player still has her 45 seconds: found two minutes before dusk, dusk begins 45 seconds on', () => {
     const r = play(() => day(), wrap(P.dusk.start - 120 / LOOP), 60, 'dusk');
-    expect(r.at!).toBeGreaterThan(20);
-    expect(r.at!).toBeLessThanOrEqual(DAY_RUN);
+    expect(r.at!).toBeGreaterThan(DAY_RUN - 1);
+    expect(r.at!).toBeLessThan(DAY_RUN + 1);
   });
 
   test('a later day is never called: the same town past its first night keeps the day\'s length', () => {

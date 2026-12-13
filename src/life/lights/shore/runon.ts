@@ -6,10 +6,10 @@
 // So, twice and never again, the hour is called by what she has done:
 //
 //   the first dusk   once the first roof is up and her first Discovery is found, the afternoon runs on: the
-//                    sky moves smoothly ahead so that DAY_RUN seconds later it is DUSK_IN of the way into the
-//                    dusk. By day the picture is the same at every hour, so what is seen of it is the last of
-//                    it: the light leaning warm, then gold, over about ten seconds as the run eases out into
-//                    the dusk's own pace. If dusk is nearer than that already, nothing is done: the dusk falls
+//                    sky moves smoothly ahead so that the dusk begins DAY_RUN seconds later, and the run
+//                    eases out DUSK_IN of the way into the dusk. By day the picture is the same at every
+//                    hour, so what is seen of it is the last of it: the light leaning warm, then gold, over
+//                    about a quarter of a minute as the run eases out into the dusk's own pace. If dusk is nearer than that already, nothing is done: the dusk falls
 //                    where it falls and no sooner.
 //   the first dawn   when the last spar is on the fire, the fire is not down to embers and the lantern's note
 //                    has been read (the guide says: `holdDawn`), NIGHT_WAIT seconds later the night runs on
@@ -27,7 +27,7 @@ import type { LifeStage } from '@/life/api';
 import { partPhases } from '@/life/signals';
 import { TIME } from '@/style/time';
 
-/** Seconds from the call (the first roof up, the first Discovery found) to the run's end, in the dusk. */
+/** Seconds from the call (the first roof up, the first Discovery found) to the dusk's beginning; the run eases out a little after it. */
 export const DAY_RUN = 45;
 /** How far into the dusk the first day's run ends (0 to 1): what is left of the dusk is its own pace. */
 export const DUSK_IN = 0.4;
@@ -80,6 +80,16 @@ export interface RunOn {
 const loop = (): number => TIME.day + TIME.dusk + TIME.night + TIME.dawn;
 const wrap = (p: number): number => ((p % 1) + 1) % 1;
 const smooth = (u: number): number => u * u * (3 - 2 * u);
+/** How far through a run (0 to 1) it has covered `part` of its way (0 to 1): `smooth` turned round. */
+function eased(part: number): number {
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (smooth(mid) < part) lo = mid;
+    else hi = mid;
+  }
+  return Math.max(0.5, (lo + hi) / 2);
+}
 
 /**
  * One frame of the run, `dt` seconds after the last, with the sky at `phase` (0 to 1 of its loop). Answers
@@ -95,7 +105,8 @@ export function stepRunOn(st: RunOnState, f: RunFacts, phase: number, dt: number
       const to = p.dusk.start + DUSK_IN * (p.dusk.end - p.dusk.start);
       const by = wrap(to - phase);
       // Dusk nearer than the run would bring it (the slow player): it falls where it falls today.
-      if (wrap(p.dusk.start - phase) * loop() > DAY_RUN) st.run = { from: phase, by, lasts: DAY_RUN, t: 0, night: null };
+      const toDusk = wrap(p.dusk.start - phase);
+      if (toDusk * loop() > DAY_RUN) st.run = { from: phase, by, lasts: DAY_RUN / eased(toDusk / by), t: 0, night: null };
     } else if (f.first === 'night' && inNight && f.spars <= 0 && !f.embers && !f.reading) {
       st.waited += dt;
       const to = p.dawn.start + DAWN_IN * (1 - p.dawn.start);

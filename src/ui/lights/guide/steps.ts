@@ -280,7 +280,8 @@ export const STEPS: readonly Step[] = [
     when: (f) => f.chapter <= 1 && f.night <= 0 && !f.dusk && f.found >= 1 && f.pencil,
     done: (f) => f.seen.has('plot') || f.night > 0 || f.chapter > 1,
     text: () => firstSteps.line('first-steps.pencil'),
-    point: () => [{ ui: '[data-ui="pencil"]' }],
+    // Ringed as a thing to look at, not a button: the picture never takes a tap (the ground under it does).
+    look: { ui: '[data-ui="pencil"]' },
   },
 
   // ── 2. Staying ──
