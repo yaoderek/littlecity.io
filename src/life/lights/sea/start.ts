@@ -48,8 +48,10 @@ import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '..
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, inReach, ringed, type ActWorld, type Offer } from './acts';
+import type { ActTarget } from './acts/act';
 import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
+import { cornersOf, createFightView, FIGHT, type Held } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import deck from './met/deck/deck.rules';
 import kitLines from './kit.lines';
@@ -109,6 +111,8 @@ export interface Sea {
     /** At the helm: the act that wears the ring (its word as written), and everything in reach. */
     act: { id: string; name: string; word: string; can: boolean } | null;
     reach: string[];
+    /** (Order 10) The view in a fight: what it holds, whether it is still easing, and her and each held foe as boxes on the screen. */
+    fight: { held: string; easing: boolean; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
     /** Where the world's finds lie (for pictures: she is put beside one). */
     finds: { id: string; kind: string; x: number; z: number }[];
   };
@@ -239,6 +243,23 @@ export function startSea(host: SeaHost): Sea {
     town: (id) => tapBubble(view.stage, id),
     tell: (line) => host.tell(line),
   };
+  // The view in a fight (./fight-view.ts): laid over the helm's own eye while a foe wears the ring.
+  const fight = createFightView();
+  let fightHer: Held | null = null;
+  let fightHeld: Held[] = [];
+  /** A foe as the view holds it: its hull's box (a foe says its length; its beam and height are a hull's of that length). */
+  const heldOf = (g: ActTarget): Held => {
+    const long = g.long ?? 3;
+    return { id: g.id, x: g.x, z: g.z, heading: g.heading ?? null, long, wide: long * 0.3, tall: Math.max(1.2, long * 0.36) };
+  };
+  /** (For pictures) The screen's box round some points as the eye shows them now (left, top, right, bottom), or null. */
+  const screenBox = (pts: readonly (readonly [number, number, number])[]): [number, number, number, number] | null => {
+    const eye = view.getEyeCamera();
+    if (!eye) return null;
+    const sp = pts.map((p) => projectEye(eye, p, W(), H()));
+    if (sp.some((p) => !p)) return null;
+    return [Math.min(...sp.map((p) => p![0])), Math.min(...sp.map((p) => p![1])), Math.max(...sp.map((p) => p![0])), Math.max(...sp.map((p) => p![1]))];
+  };
   /** The ringed thing the player picked by a click, while it stays in reach. */
   let picked: string | null = null;
   let offers: Offer[] = [];
@@ -265,7 +286,9 @@ export function startSea(host: SeaHost): Sea {
   const onHelmClick = (point: { x: number; z: number } | null): void => {
     void point;
   };
-  const helmClick = (x: number, y: number, eye: EyePose): void => {
+  const helmClick = (x: number, y: number, helmEye: EyePose): void => {
+    // (What she clicks is what she sees: the eye as drawn, which in a fight is not the helm's own.)
+    const eye = view.getEyeCamera() ?? helmEye;
     // A pill or a button of the interface's under the point (the finds' salvage and mend pills, a card's
     // buttons): it is under the job's layer, so it is clicked here.
     const r = view.canvas.getBoundingClientRect();
@@ -763,11 +786,24 @@ export function startSea(host: SeaHost): Sea {
       fill(relightB, relightHere());
       place(relightB, top, !away && lying && relight);
       // At the helm: the one ring and the one word, as the helm's eye sees them.
-      const eye = view.getEyeCamera();
-      const helming = host.jobs.frame.active === 'helm' && !!eye && !voyage.relighting;
+      const helmEye = view.getEyeCamera();
+      const helming = host.jobs.frame.active === 'helm' && !!helmEye && !voyage.relighting;
       offers = helming ? inReach(acts, actWorld) : [];
       if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
       const cur = ringedNow();
+      // In a fight the view opens to take in the foe that wears the ring, and her (./fight-view.ts): laid over
+      // the helm's eye here, after the job's step and before anything is drawn. Not while the frame glides out.
+      let eye = helmEye;
+      if (helmEye && atHelm && voyage.helm) {
+        fightHer = { id: 'her', x: b.x, z: b.z, heading: b.heading, ...FIGHT.her, tall: top ? Math.max(1, top.y - SEA_Y + 0.25) : FIGHT.her.tall };
+        fightHeld = cur?.target.foe ? [heldOf(cur.target)] : [];
+        eye = fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1);
+        if (eye !== helmEye) view.setEyeCamera(eye);
+      } else {
+        fight.reset();
+        fightHer = null;
+        fightHeld = [];
+      }
       const pts = cur && eye ? ringPoints(cur, eye) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
@@ -861,6 +897,7 @@ export function startSea(host: SeaHost): Sea {
         answering: horizon.answering(),
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
+        fight: { ...fight.debug(), her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
         kit: { ...kitAboard },
         landings: landings.map((l) => ({ ...l })),

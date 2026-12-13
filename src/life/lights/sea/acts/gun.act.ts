@@ -25,6 +25,17 @@ const fireWord = (name: string | null | undefined): string => {
 /** What is at the helm (a test's world may leave it out: the first boat). */
 const craftOf = (w: ActWorld): GunHer['craft'] => (w.voyage.craft as GunHer['craft'] | undefined) ?? { kind: 'first', ship: null };
 
+/**
+ * A foe's length on the water (columns). No foe says one yet (order 10's ask of Fighting): one that does (`long`)
+ * is believed; else it is taken from its hull's radius, as the hulk is drawn (a longship at 0.72: 3.9 columns
+ * round a hull of 0.9).
+ */
+export const FOE_LONG = 4.3;
+const longOf = (f: { r: number }): number => {
+  const said = (f as { long?: unknown }).long;
+  return typeof said === 'number' && said > 0 ? said : f.r * FOE_LONG;
+};
+
 export default defineAct({
   name: 'gun',
   targets(w) {
@@ -33,7 +44,7 @@ export default defineAct({
     const b = w.voyage.boat;
     g.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
     const reach = g.reach(craftOf(w));
-    return g.foes().map((f) => ({ id: f.id, x: f.x, z: f.z, reach, r: g.ring(f.id), foe: true }));
+    return g.foes().map((f) => ({ id: f.id, x: f.x, z: f.z, reach, r: g.ring(f.id), foe: true, long: longOf(f), heading: f.heading }));
   },
   word(w, target) {
     const g = contentOf(w.empire, gun);

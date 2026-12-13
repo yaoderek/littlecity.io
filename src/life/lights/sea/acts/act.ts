@@ -28,6 +28,15 @@ export interface ActTarget {
   r?: number;
   /** A foe (a bandit sloop, a serpent): what the gun is offered on. */
   foe?: boolean;
+  /**
+   * (Order 10) A hull on the water: its length (columns) and the way it lies (degrees; null: no way, it is taken
+   * as round). The ring then lies round the hull, `r` beyond its ends, never across it, and the helm's view opens
+   * to take it in whole (../fight-view.ts).
+   */
+  long?: number;
+  heading?: number | null;
+  /** (Order 10) A foe that is firing at her now: the helm's view keeps it on screen, or a mark at the edge points to it. */
+  firing?: boolean;
 }
 
 /** What an act is handed: the rules, the boat, the finds, and the town's hands. */
