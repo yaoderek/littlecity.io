@@ -143,3 +143,75 @@ describe('a Cannon by itself', () => {
     expect(SQUAD.price).toBe(2000);
   });
 });
+
+describe("a castle's troop and a squad at home", () => {
+  test('a troop within 10 columns of the beach and nothing else: the first raid burns nothing (300 seeds)', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const plan = planRaid(inputFor(seed, SIZES[0]!));
+      const d = defend(plan, { cannons: [], troops: [landAt(seed, 'yard', 0, 10)] }, seed);
+      expect(d.outcome.burnt).toEqual([]);
+      if (outcomeOf(plan).burnt.length > 0) expect(d.marches[0]!.meets).not.toBeNull();
+    }
+  });
+
+  test('a two-ship raid with such a troop burns what the other longship\'s raiders burn (300 seeds)', () => {
+    for (const size of SIZES.filter((x) => x.ships === 2))
+      for (let seed = 1; seed <= 300; seed++) {
+        const plan = planRaid(inputFor(seed, size));
+        const d = defend(plan, { cannons: [], troops: [landAt(seed, 'yard', 0, 10)] }, seed);
+        const went = d.marches[0]!.ship;
+        const bare = outcomeOf(plan).burnt.map((b) => b.id);
+        const theirs = plan.parties.filter((p) => p.ship !== went && p.catches !== null && p.aim && 'building' in p.aim).map((p) => (p.aim as { building: { id: string } }).building.id);
+        expect(d.outcome.burnt.map((b) => b.id).sort()).toEqual(went === null ? bare.sort() : theirs.sort());
+      }
+  });
+
+  test('it forms up within 20 columns of the beach and marches at the keel\'s touch, 1.5 columns a second; farther, it stays home', () => {
+    const plan = planRaid({ ...SMALL, first: true, raiders: 3 });
+    const at20 = defend(plan, { cannons: [], troops: [{ x: 20, z: 0 }] }, 1).marches[0]!;
+    expect(at20.sets).toBeCloseTo(plan.lands, 5);
+    const far = defend(plan, { cannons: [], troops: [{ x: 20.1, z: 0 }] }, 1);
+    expect(far.marches[0]!.sets).toBeNull();
+    expect(far.plan).toBe(plan);
+    // From 20 columns off it walks 1.5 a second: it meets them no sooner than 18 / 1.5 s after the touch.
+    if (at20.meets !== null) expect(at20.meets - plan.lands).toBeGreaterThanOrEqual((20 - DEFENCE.meet - 5) / DEFENCE.march - 1e-6);
+  });
+
+  test('a torch at the eaves is put out if the troop is there before it catches; after, it burns', () => {
+    // One pair for a house 4 columns up the beach: there 3.5 s after the touch, catching 6 s later.
+    const one: RaidPlanInput = { ...SMALL, raiders: 2, buildings: [{ id: 'h', kind: 'house', x: 4, z: 0, squares: 4 }] };
+    const plan = planRaid(one);
+    const catches = plan.parties[0]!.catches!;
+    // A yard 4 + 2 + 1.5 × 8 columns behind the house: it reaches the eaves (within 2) about 8 s after the touch, inside the 6 s.
+    const near = defend(plan, { cannons: [], troops: [{ x: 4 + 2 + 1.5 * 8, z: 0 }] }, 1);
+    expect(near.marches[0]!.meets!).toBeLessThan(catches);
+    expect(near.outcome.burnt).toEqual([]);
+    expect(near.plan.raiders.every((r) => r.fate === 'aboard')).toBe(true);
+    // Any farther than the time allows and the house burns.
+    const late = defend(plan, { cannons: [], troops: [{ x: 4 + 2 + 1.5 * 11, z: 0 }] }, 1);
+    expect(late.outcome.burnt.map((b) => b.id)).toEqual(['h']);
+  });
+
+  test('a squad at home does the same from its barracks, and a troop and a squad go for different parties', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const plan = planRaid(inputFor(seed, SIZES[11]!));
+      const alone = defend(plan, { cannons: [], squads: [landAt(seed, 'barracks', 0, 10)] }, seed);
+      expect(alone.marches[0]!.by).toBe('squad');
+      expect(alone.outcome.burnt.length).toBeLessThanOrEqual(outcomeOf(plan).burnt.length);
+      const both = defend(plan, { cannons: [], troops: [landAt(seed, 'yard', 0, 10)], squads: [landAt(seed, 'barracks', 0, 10)] }, seed);
+      const [a, b] = both.marches;
+      if (a!.party !== null && b!.party !== null) expect(a!.party).not.toBe(b!.party);
+    }
+  });
+
+  test('together: a Cannon, a troop and a squad save more than any one of them', () => {
+    let cannon = 0, troop = 0, all = 0;
+    for (const size of SIZES) {
+      cannon += burntOver(size, (seed) => ({ cannons: [landAt(seed, 'cannon', 2, 12)] })).kept;
+      troop += burntOver(size, (seed) => ({ cannons: [], troops: [landAt(seed, 'yard', 0, 10)] })).kept;
+      all += burntOver(size, (seed) => ({ cannons: [landAt(seed, 'cannon', 2, 12)], troops: [landAt(seed, 'yard', 0, 10)], squads: [landAt(seed, 'barracks', 0, 10)] })).kept;
+    }
+    expect(all).toBeLessThan(cannon);
+    expect(all).toBeLessThan(troop);
+  });
+});

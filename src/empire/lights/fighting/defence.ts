@@ -10,6 +10,14 @@
 //            hits sink her: nobody lands from her), then at the raiders ashore, the one nearest his building
 //            first (a hit throws him in the sea: he swims to his ship and is out of it), then at a beached
 //            longship, then at raiders going home. Its balls never hit a building of hers.
+//   troops   each castle's troop (Free build's keep, or a yard walled with a gatehouse or turret: the base
+//            game's garrison), where its yard is; squads, each squad at home (ready, not aboard), where its
+//            barracks is. One within DEFENCE.forms (20) columns of the beach forms up at the bell and marches
+//            at the first keel's touch, DEFENCE.march (1.5) columns a second, for the party it reaches first
+//            (each marcher another party). Within DEFENCE.meet columns of one of its men it drives them back:
+//            every raider of that longship not yet at his building turns for the ship, and a torch at the eaves
+//            is put out if it is there before the building catches (the troop goes on to each of that
+//            longship's torches in turn).
 //
 // Every time answered is in seconds after the bell, on DEFENCE.step. The same plan, defences and seed always
 // give the same answer.
@@ -33,6 +41,10 @@ export interface At {
 export interface Defences {
   /** Each Cannon of hers: where it stands. */
   cannons: readonly At[];
+  /** Each castle's troop: where its yard is. */
+  troops?: readonly At[];
+  /** Each squad at home (ready, not aboard): where its barracks is. */
+  squads?: readonly At[];
   /** Where the longships come from (the `raid` event's `from`); left out, from the sea side of the beach. */
   from?: At | null;
 }
@@ -51,10 +63,27 @@ export interface DefenceShot {
   hit: boolean;
 }
 
+/** A troop or squad out against the raid: whence, when it set out, whom it met, when and where. */
+export interface DefenceMarch {
+  by: 'troop' | 'squad';
+  /** Its place in `troops` or `squads`. */
+  i: number;
+  from: At;
+  /** When it marched (the first keel's touch), or null: too far from the beach, it stayed at home. */
+  sets: number | null;
+  /** The party it went for, and that party's longship (null: none). */
+  party: number | null;
+  ship: number | null;
+  /** When and where it met them and drove them back (null: it never did). */
+  meets: number | null;
+  at: At | null;
+}
+
 /** The plan with every stop the defence made, what it did, and what the raid came to. */
 export interface Defence {
   plan: RaidPlan;
   shots: readonly DefenceShot[];
+  marches: readonly DefenceMarch[];
   outcome: RaidOutcome;
 }
 
@@ -185,6 +214,16 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
   const hits = new Map<number, number>();
   const ready = cannons.map(() => 0);
   const fired = cannons.map(() => 0);
+  const marchers: Marcher[] = [
+    ...listOf(defences?.troops).map((p, i) => ({ by: 'troop' as const, i, p })),
+    ...listOf(defences?.squads).map((p, i) => ({ by: 'squad' as const, i, p })),
+  ].map(({ by, i, p }) => ({
+    m: { by, i, from: p, sets: null, party: null, ship: null, meets: null, at: null },
+    pos: { ...p },
+    home: dist(p, { x: finite(plan.input.beach?.x), z: finite(plan.input.beach?.z) }) > DEFENCE.forms,
+    torches: [],
+    done: false,
+  }));
 
   const apply = (who: RaidWho, t: number, how: RaidStopHow) => {
     const next = stop(w.plan, who, t, how);
@@ -212,6 +251,8 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
       } else apply(ball.shot.who, t, 'sea');
     }
     if (t > Math.max(plan.end, w.plan.end) + DEFENCE.flight + 1e-9 && air.length === 0) break;
+    // The troops and squads: out at the first keel's touch, for the party each reaches first.
+    for (const g of marchers) march(g, t);
     // Each Cannon by itself, loaded, at the most pressing thing in its reach.
     cannons.forEach((c, k) => {
       if (t + 1e-9 < ready[k]!) return;
@@ -224,7 +265,110 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
       ready[k] = onStep(t + DEFENCE.every);
     });
   }
-  return { plan: w.plan, shots, outcome: outcomeOf(w.plan) };
+  return { plan: w.plan, shots, marches: marchers.map((g) => g.m), outcome: outcomeOf(w.plan) };
+
+  /** A party still to be feared at `t`: some man of it ashore or yet to land, its building not yet caught, its gold not yet taken. */
+  function live(p: number, t: number): boolean {
+    const party = w.plan.parties[p];
+    if (!party || !party.aim) return false;
+    const deed = party.catches ?? party.takes;
+    if (deed === null || deed <= t) return false;
+    return party.men.some((m) => {
+      const r = w.plan.raiders.find((x) => x.raider === m);
+      return !!r && r.lands !== null && t < (r.aboard ?? r.done);
+    });
+  }
+
+  /** Where marcher `g` is heading at `t` for its party: its nearest man ashore, else the beach. */
+  function goal(g: Marcher, t: number): At {
+    const party = w.plan.parties[g.m.party!]!;
+    let best: At | null = null;
+    for (const m of party.men) {
+      const r = w.plan.raiders.find((x) => x.raider === m);
+      const p = r ? w.raider(r, t) : null;
+      if (p && (!best || dist(g.pos, p.at) < dist(g.pos, best))) best = p.at;
+    }
+    return best ?? w.beach;
+  }
+
+  function march(g: Marcher, t: number): void {
+    if (g.home || g.done || t + 1e-9 < plan.lands) return;
+    if (g.m.sets === null) g.m.sets = t;
+    if (g.torches.length > 0) {
+      // On to that longship's torches at the eaves, one by one.
+      const p = g.torches[0]!;
+      const party = w.plan.parties[p]!;
+      const aim = party.aim && !('gold' in party.aim) ? { x: party.aim.building.x, z: party.aim.building.z } : null;
+      if (!aim || !live(p, t)) {
+        g.torches.shift();
+        if (g.torches.length === 0) g.done = true;
+        return;
+      }
+      if (dist(g.pos, aim) <= DEFENCE.meet) {
+        for (const m of party.men) apply({ raider: m }, t, 'back');
+        g.torches.shift();
+        if (g.torches.length === 0) g.done = true;
+        return;
+      }
+      step(g, aim);
+      return;
+    }
+    if (g.m.party === null || !live(g.m.party, t)) {
+      if (g.m.meets !== null) {
+        g.done = true;
+        return;
+      }
+      // The party it reaches first: the nearest building (or gold) of a party nobody else is out for.
+      const claimed = new Set(marchers.filter((o) => o !== g && o.m.party !== null).map((o) => o.m.party!));
+      let best: { p: number; d: number } | null = null;
+      for (const party of w.plan.parties) {
+        if (claimed.has(party.party) || !live(party.party, t) || !party.aim) continue;
+        const to = 'gold' in party.aim ? party.aim.gold : party.aim.building;
+        const d = dist(g.pos, to);
+        if (!best || d < best.d) best = { p: party.party, d };
+      }
+      g.m.party = best ? best.p : null;
+      g.m.ship = best ? w.plan.parties[best.p]!.ship : null;
+      if (!best) return;
+    }
+    const to = goal(g, t);
+    if (dist(g.pos, to) > DEFENCE.meet) {
+      step(g, to);
+      return;
+    }
+    // Met: every raider of that longship not yet at his building turns for the ship; this party's torch is out.
+    g.m.meets = t;
+    g.m.at = { ...g.pos };
+    const party = w.plan.parties[g.m.party!]!;
+    for (const r of w.plan.raiders) {
+      if (r.ship !== party.ship) continue;
+      if (r.party === party.party || r.reach === null || r.reach > t) apply({ raider: r.raider }, t, 'back');
+    }
+    // Torches of that longship's other parties already at the eaves: the troop goes on to them.
+    g.torches = w.plan.parties.filter((p) => p.ship === party.ship && p.party !== party.party && live(p.party, t)).map((p) => p.party);
+    if (g.torches.length === 0) g.done = true;
+  }
+}
+
+/** A troop or squad on the march (`m` is what the answer shows). */
+interface Marcher {
+  m: DefenceMarch;
+  pos: At;
+  /** Too far from the beach: it stays at home. */
+  home: boolean;
+  /** Its longship's other parties at the eaves, still to be put out. */
+  torches: number[];
+  done: boolean;
+}
+
+/** One step of marching towards `to`. */
+function step(g: Marcher, to: At): void {
+  const d = dist(g.pos, to);
+  const go = Math.min(d, DEFENCE.march * DEFENCE.step);
+  if (d > 1e-9) {
+    g.pos.x += ((to.x - g.pos.x) / d) * go;
+    g.pos.z += ((to.z - g.pos.z) / d) * go;
+  }
 }
 
 function sameWho(a: RaidWho, b: RaidWho): boolean {
