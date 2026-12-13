@@ -14,17 +14,18 @@ finished phases move to `LOG.md`.
     on the preview. 06 is split: 06a (written: the morning to the first sale) → 06b → 06c → (07 ∥ 08).
     **06a running** (`wt-studio-sale`, Fable, browser, 5317); it also mends "They have a roof now…" not
     coming on seed 7 and takes the rate off the gold count. After 06a: 05e (written: the lit window).
-  - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a
-    merged. **10 the helm in a fight running** (`wt-studio-helm`, Fable, browser, 5318). Written: 03b,
-    06b, 06c, 07 the drawing of 07a, 09 settlers.
+  - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
+    (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
+    preview in `ready=gun`) merged. **03b the second pass running** (`wt-studio-sea3b`, Fable, browser,
+    5318). Written: 06b, 06c, 07 the drawing of 07a, 09 settlers.
   - **Fighting.** Survey and every rules order merged (02a to 09a; 09a: squads by name, `claimGarrison`,
-    the ground fight); 02b the gun seen (`ready=gun`, no link until Sea 10); 02c merged. **The rules are
+    the ground fight); 02b the gun seen (`ready=gun`); 02c merged. **The rules are
     whole and nothing of 03a to 09a is drawn**: the "seen" orders go one at a time, 05b first.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
-- Trunk `e50df727` and on: nothing waiting to merge; the gate green at `9e85d054` (274 files, 1,777
-  tests), next after Sea 10 or 06a merges. Derek's local preview (port 5198) has `e50df727`; the dev site
+- Trunk `b7669816` and on: nothing waiting to merge; the gate green at `9e85d054` (274 files, 1,777
+  tests), running at `b7669816`. Derek's local preview (port 5198) has `b7669816`; the dev site
   https://yaoderek.github.io/littlecity-dev/ has `d26eba0c` (opened there: the storm, `dusk`). Links sent: `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
@@ -34,10 +35,10 @@ finished phases move to `LOG.md`.
 ## Next (in order)
 
 1. Derek pinged with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
-   `second-block`, `almanac`). Sea 10 and Home 06a return: look, merge, the next browser order starts.
+   `second-block`, `almanac`). Home 06a and Sea 03b return: look, merge, the next browser order starts.
 2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06b (a chain,
-   a wish, the Flag; after 06a), 05e, 06c goods at a glance, Sea 03b, Lighthouses 05, Fighting 05b, 03b,
-   Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
+   a wish, the Flag; after 06a), 05e, 06c goods at a glance, Lighthouses 05, Fighting 05b (it draws the
+   sloop, then Sea 10's ring and limp are looked at on it), 03b, Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5319. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
 3. Platform 09 the stalls (written, Opus, a browser): a ship setting out, the `harbour` step at the
@@ -67,7 +68,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 33 | 0 | 6 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, Home 06a (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d (Opus), Home 05d, Platform 08 (Fable) |
+| 1 Cores | 4 | 34 | 0 | 6 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d (Opus), Home 05d, Platform 08 (Fable) |
 
 ## Decisions (newest first)
 
