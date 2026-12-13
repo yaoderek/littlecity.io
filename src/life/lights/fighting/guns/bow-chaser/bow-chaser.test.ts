@@ -93,7 +93,7 @@ describe('the bow chaser', () => {
     expect(s.g.unfitGun('bow-chaser', atPier, { kind: 'skiff', ship: 6 })).toBe('fits');
     expect(s.e.gold).toBe(1000 - 150 * 3 - 120);
     // Kept through a save.
-    const back = gunSea({ gun: s.e.snapshot().content.gun as Record<string, unknown> });
+    const back = gunSea({ gun: (s.e.snapshot() as { content: Record<string, unknown> }).content.gun as Record<string, unknown> });
     expect(back.g.fittedOn(galleon)).toEqual(['long-gun', 'bow-chaser', 'swivel']);
     expect(back.g.fittedOn()).toEqual(['long-gun', 'bow-chaser']);
   });

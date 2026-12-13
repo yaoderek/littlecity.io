@@ -6,11 +6,15 @@ import type { Empire, NationId, Power } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
-import { ASSAULT, FORT_REBUILD, FORTS, MEND, POWER, RAID, SHIP_WAR, SQUAD } from '../tuning';
+import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR, SQUAD } from '../tuning';
 import { raidSize, stolenFrom } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
+import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
+
+/** A claimed stone is broken (only the Big One breaks one): Lighthouse 9 asks it of its sealed cap. */
+export { broken } from '@/life/lights/fighting/powers/powers';
 
 /** Fighting's own bag of the save (`s.content['@fighting']`): whether a raid has burnt anything yet (the end line's Mend hint). */
 export const FIGHTING_BAG = '@fighting';
@@ -36,6 +40,7 @@ const holds = (ctx: Ctx): RaidHolds => {
 
 export function installFighting(ctx: Ctx): void {
   installFoes(ctx);
+  installPowers(ctx);
   const s = ctx.s;
   const emit = ctx.emit;
   const held = holds(ctx);
@@ -126,7 +131,7 @@ export function installFighting(ctx: Ctx): void {
     return { blocks, gold: Math.round(MEND.goldShare * ctx.blockPrice(blocks)) };
   }
   function powerPrice(p: Power): number {
-    return Math.round(POWER[p] * POWER.growth ** (s.powersBought[p] ?? 0));
+    return priceOf(ctx, p);
   }
   /** Squads trained on clock time; nations' assaults only while the game is played; their fleets rebuilt. */
   function warTick(): boolean {
@@ -423,23 +428,15 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
       emit('changed', null);
       return true;
     },
+    // The raid's powers (src/life/lights/fighting/powers/, `raid: true`); every power is bought and spent by name there.
     powers() {
-      return (['lightning', 'bomb', 'big-one'] as const).map((power) => ({ power, price: ctx.powerPrice(power), held: s.powers[power] ?? 0 }));
+      return POWERS.filter((p) => p.raid).map((p) => ({ power: p.name as Power, price: ctx.powerPrice(p.name as Power), held: s.powers[p.name as Power] ?? 0 }));
     },
     buyPower(p) {
-      const price = ctx.powerPrice(p);
-      if (s.gold < price) return false;
-      s.gold -= price;
-      s.powers[p] = (s.powers[p] ?? 0) + 1;
-      s.powersBought[p] = (s.powersBought[p] ?? 0) + 1;
-      emit('changed', null);
-      return true;
+      return buyPowerOf(ctx, p);
     },
     usePower(p) {
-      if ((s.powers[p] ?? 0) <= 0) return false;
-      s.powers[p]! -= 1;
-      emit('changed', null);
-      return true;
+      return usePowerOf(ctx, p) !== null;
     },
     setRaided() {
       if (s.raided) return;

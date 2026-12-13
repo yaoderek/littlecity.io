@@ -43,7 +43,7 @@ describe('the swivel gun', () => {
     shoot(s);
     expect(s.struck).toHaveLength(1);
     // The half is kept through a save.
-    const back = gunSea({ gun: { ...(s.e.snapshot().content.gun as object) } });
+    const back = gunSea({ gun: { ...((s.e.snapshot() as { content: Record<string, unknown> }).content.gun as object) } });
     back.put(off(90, 3));
     back.target.taken = s.target.taken;
     shoot(back);
@@ -56,7 +56,7 @@ describe('the swivel gun', () => {
     shoot(s);
     expect(s.struck).toEqual(['target-1']);
     // The half struck early is owed back: over the fight it is still one hit for two.
-    expect((s.e.snapshot().content.gun as { part?: Record<string, number> }).part).toEqual({ 'target-1': -0.5 });
+    expect(((s.e.snapshot() as { content: Record<string, unknown> }).content.gun as { part?: Record<string, number> }).part).toEqual({ 'target-1': -0.5 });
   });
 
   it('the long gun and the swivel: the long gun fires first where both bear, the swivel while it loads', () => {

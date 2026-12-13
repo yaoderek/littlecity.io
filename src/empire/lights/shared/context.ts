@@ -156,6 +156,8 @@ export interface Ctx {
   closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
   mendPrice(squares: number): { blocks: number; gold: number };
   powerPrice(p: Power): number;
+  /** A rules claims stone at a place (a sealed lighthouse's cap) that only the Big One breaks; `broken(ctx, id)` in fighting/rules.ts answers (src/life/lights/fighting/powers/powers.ts). */
+  claimStone(id: string, where: { x: number; z: number }): void;
   warTick(): boolean;
   closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
   endExpedition(): void;
