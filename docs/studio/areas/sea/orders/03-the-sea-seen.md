@@ -42,6 +42,18 @@ Seen in the built game at 1440 × 900, each with its picture in `.context/sea-03
 - At the helm in `ready=dark`, `__lc.costs()` over 240 frames: life p95 at most 2 ms (1.3 today), draw p95
   at most 1 ms (0.7 today). `npm run perf:edit` holds. Free build's digest unchanged.
 
+## Director's notes at the start (2026-12-13, trunk b9073cb8 or later)
+- Order 02 and platform 04 have merged. New scenes are one file each, `<name>.scene.ts` under
+  `src/life/lights/sea/` (HOW-TO-WORK.md, "Adding one piece of content"); do not edit `lights-ready.ts`.
+- The look is Sky's: a warm, cosy cloud. The dark sea and the thick cloud at the lamp's end are dusk rose,
+  umber, plum and gold. If a picture reads as grey or cold, it is not done.
+- From 02: the voyage carries `lamp`, `heavy`, `taking`, `darkAt(x,z)`, `feel(x,z,kind)`; with wrecks off
+  she is held at her reach + 8. 02 already made a boat pinned bow-on drop back stern-first (`sailing.ts`):
+  the slide here replaces or builds on it. In 02's picture her sail is not drawn while she is held at the
+  lamp's end: look at that and put it right if it is wrong.
+- The line "The sea is too rough out here: she turns back" is unused in all nine languages: remove it with
+  the two this order removes.
+
 ## Yours to touch
 `src/life/lights/sea/**`, `src/empire/jobs/helm.ts`, the slide in `src/empire/voyage/sailing.ts`, the
 sea's and mist's look where the helm needs it (`src/render/mist.ts`, `cloud.ts`: additions only, free build

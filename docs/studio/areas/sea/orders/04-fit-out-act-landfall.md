@@ -40,6 +40,13 @@ Seen in the built game, pictures in `.context/sea-04/`:
   time), one that opens `ready=fitout` as the shell does and buys the three, one for the tag on misted
   ground. `ready=voyage` and `ready=beacon` still open as described. Free build's digest unchanged.
 
+## Director's notes (2026-12-13)
+- From 02: a fresh mend has no oil and cannot cast off, and the helm gives no "no oil" line; the repair
+  bubble reads only "{gold} gold". The guide (`src/ui/lights/guide/steps.ts`, steps `repair-save` and
+  `repair`) still says "The boat needs {n} Blocks to mend" and tests `f.blocks`: it must say gold and test
+  gold, in nine languages. These are this order's.
+- Platform 04 has merged: scenes and content lines are found by file name (HOW-TO-WORK.md).
+
 ## Yours to touch
 `src/life/lights/sea/**` (new `acts/`), `src/life/lights/finds/**`, `src/ui/lights/finds.ts` and its css,
 `src/parts/lights/finds.ts` (crates, kit, pennant, landing), `src/life/lights/landfall.system.ts` where the

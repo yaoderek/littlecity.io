@@ -42,6 +42,14 @@ turn 110, stop, and write them as the Ask for a follow-up order.
   from an old save's dock and warehouse; berths as above; the card's kinds. Lines in nine languages; the
   four pieces' names and "berth" added to the glossary. Free build's digest unchanged.
 
+## Director's notes at the start (2026-12-13, trunk b9073cb8 or later)
+- Order 02 and platform 04 have merged. New scenes are one file each, `<name>.scene.ts`
+  (HOW-TO-WORK.md, "Adding one piece of content"); do not edit `lights-ready.ts`.
+- From 02: `takeHelm(shipId)` works for any ship and refuses one still on the slip; shipyard ships come
+  with oil, glass and grapnel; a raised hull goes afloat within 4 of the home pier or a yard's quay.
+- Derek's words for this: "you should build shipyards out of four pieces... once you build one shipyard,
+  you click it and then you can buy a boat to build". Third person throughout.
+
 ## Yours to touch
 `src/life/lights/ships/**`, `src/ui/lights/shipyard.ts` and its css, new parts under `src/parts/lights/`
 for the four pieces and the hull's stages, `src/empire/lights/sea/` (the yard's recognition and
