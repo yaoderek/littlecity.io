@@ -14,6 +14,7 @@
 import { CELL_H, columnIndex, inColumnBounds } from "@/core/grid";
 import { rand } from "@/core/rand";
 import { MAT } from "@/core/world";
+import { MAT_RIVER } from "@/terrain/terrain2";
 import type { Load } from "../people/errand";
 
 export interface P2 {
@@ -74,6 +75,8 @@ const STREWN: readonly Debris[] = [
   "rope",
   "planks",
 ];
+/** (Home 04.) The crates on the tide line of a landing shaped since Home 04: the six Blocks a new Empire has. */
+export const TIDE = 6;
 /** The hull's half length and half beam (world units; src/parts/lights/landfall.ts WRECK_SCALE). */
 export const HULL_HALF = 1.6;
 const HULL_BEAM = 0.62;
@@ -89,6 +92,44 @@ const heightAt = (g: Ground, x: number, z: number): number => {
 };
 const groundY = (g: Ground, x: number, z: number): number =>
   Math.max(0, heightAt(g, x, z)) * CELL_H;
+
+/**
+ * What a hull lies on (Home 04): how many of its bed's places are not sand at the lowest level (`grass`),
+ * how many are water (`wet`), and how many places within a column of it are the stream's (`river`).
+ * A sound wreck has none of the three.
+ */
+export function lies(
+  g: Ground,
+  w: { x: number; z: number; yaw: number },
+): { grass: number; wet: number; river: number } {
+  const dx = Math.sin(w.yaw),
+    dz = Math.cos(w.yaw);
+  let grass = 0,
+    wet = 0,
+    river = 0;
+  for (let a = -HULL_HALF + 0.2; a <= HULL_HALF - 0.2 + 1e-6; a += 0.35) {
+    for (let c = -HULL_BEAM + 0.15; c <= HULL_BEAM - 0.15 + 1e-6; c += 0.31) {
+      const x = w.x + dx * a + dz * c,
+        z = w.z + dz * a - dx * c;
+      const h = heightAt(g, x, z);
+      if (h <= 0) wet++;
+      else if (
+        h !== 1 ||
+        g.material[columnIndex(Math.floor(x), Math.floor(z))] !== MAT.sand
+      )
+        grass++;
+    }
+  }
+  for (let a = -HULL_HALF - 1; a <= HULL_HALF + 1 + 1e-6; a += 0.25) {
+    for (let c = -HULL_BEAM - 1; c <= HULL_BEAM + 1 + 1e-6; c += 0.25) {
+      const x = Math.floor(w.x + dx * a + dz * c),
+        z = Math.floor(w.z + dz * a - dx * c);
+      if (inColumnBounds(x, z) && g.material[columnIndex(x, z)] === MAT_RIVER)
+        river++;
+    }
+  }
+  return { grass, wet, river };
+}
 
 /** A hull's place scored: lower is better; null where it cannot lie. `wade`: water may lie between it and the fire. */
 function score(
@@ -172,12 +213,17 @@ function score(
   );
 }
 
-/** Where the wreck lies (its middle and heading), or null where no shore near the fire will take it. */
+/**
+ * Where the wreck lies (its middle and heading), or null where no shore near the fire will take it.
+ * (Home 04.) A landing shaped since Home 04 says where (`landing.wreck`: the strand the world laid for
+ * it, src/world/big/empire-world.ts); one saved before is searched for as it always was.
+ */
 export function wreckSpot(
   g: Ground,
-  landing: { fire: P2; cove: P2 },
+  landing: { fire: P2; cove: P2; wreck?: { x: number; z: number; yaw: number } | null },
   blocked: (x: number, z: number) => boolean = () => false,
 ): { x: number; z: number; yaw: number } | null {
+  if (landing.wreck) return { x: landing.wreck.x, z: landing.wreck.z, yaw: landing.wreck.yaw };
   const fire = { x: landing.fire.x + 0.5, z: landing.fire.z + 0.5 };
   const cove = { x: landing.cove.x + 0.5, z: landing.cove.z + 0.5 };
   let best: { x: number; z: number; yaw: number } | null = null,
@@ -212,7 +258,11 @@ export function wreckSpot(
 /** The beach's layout for a landing (pure): the wreck on the sand near the fire, its things strewn up to the fire. */
 export function layBeach(
   g: Ground,
-  landing: { fire: P2; cove: P2 },
+  landing: {
+    fire: P2;
+    cove: P2;
+    wreck?: { x: number; z: number; yaw: number } | null;
+  },
   seed: number,
   blocked: (x: number, z: number) => boolean = () => false,
 ): Beach {
@@ -315,14 +365,51 @@ export function layBeach(
     return at(from.x, from.z);
   };
   const pile: Beach["pile"] = [];
-  for (let i = 0; i < PILE; i++) {
-    const p = along(i, PILE, "pile");
-    taken.push(p);
-    pile.push({
-      at: p,
-      yaw: Math.atan2(ux, uz) + (rand(seed, "pile-yaw", i) - 0.5) * 1.6,
-      load: PILE_LOADS[i]!,
-    });
+  if (landing.wreck) {
+    // (Home 04.) A landing shaped since Home 04: six crates, the Blocks, along the tide line: on the
+    // strand's sand nearest the water, round the hull, inside the fire's light.
+    const tide: { p: Pt; s: number }[] = [];
+    for (let r = 0.9; r <= 4.3; r += 0.3) {
+      for (let k = 0; k < 28; k++) {
+        const a = (k / 28) * Math.PI * 2;
+        const x = spot.x + Math.cos(a) * r,
+          z = spot.z + Math.sin(a) * r;
+        if (heightAt(g, x, z) !== 1 || Math.hypot(x - fx, z - fz) > 8.5) continue;
+        const p = at(x, z);
+        if (!free(p, [], 0)) continue;
+        let near = 9;
+        for (let q = 0; q < 8; q++) {
+          for (const d of [0.6, 0.9, 1.3]) {
+            if (!land(x + Math.cos((q * Math.PI) / 4) * d, z + Math.sin((q * Math.PI) / 4) * d)) near = Math.min(near, d);
+          }
+        }
+        if (near > 1.3) continue;
+        tide.push({ p, s: near + 0.25 * r + 0.3 * rand(seed, "tide", k, Math.round(r * 10)) });
+      }
+    }
+    tide.sort((a, b) => a.s - b.s);
+    for (const c of tide) {
+      if (pile.length >= TIDE) break;
+      if (!free(c.p, taken, 0.62)) continue;
+      taken.push(c.p);
+      pile.push({ at: c.p, yaw: rand(seed, "tide-yaw", pile.length) * Math.PI, load: "crate" });
+    }
+    // A shore too short for six: the rest up the sand toward the fire.
+    for (let i = pile.length; i < TIDE; i++) {
+      const p = along(i, TIDE, "pile");
+      taken.push(p);
+      pile.push({ at: p, yaw: rand(seed, "tide-yaw", i) * Math.PI, load: "crate" });
+    }
+  } else {
+    for (let i = 0; i < PILE; i++) {
+      const p = along(i, PILE, "pile");
+      taken.push(p);
+      pile.push({
+        at: p,
+        yaw: Math.atan2(ux, uz) + (rand(seed, "pile-yaw", i) - 0.5) * 1.6,
+        load: PILE_LOADS[i]!,
+      });
+    }
   }
   const strewn: Beach["strewn"] = [];
   for (let i = 0; i < STREWN.length; i++) {
