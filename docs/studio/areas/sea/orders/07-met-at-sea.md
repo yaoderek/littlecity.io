@@ -42,6 +42,13 @@ thing met at sea is one small folder that a single builder adds.
   opens each scene as the shell does. `__lc.costs()` under the squall: life p95 at most 2 ms, no frame over
   16 ms. Glossary: "squall", "castaways", "raft". Free build's digest unchanged. Pictures in `.context/sea-07/`.
 
+## Director's notes (2026-12-13, after 07a merged)
+The rules are built and merged (order 07a, read its Result): the deck, the squall and the castaways, scenes
+`ready=squall` and `ready=castaways` (they open with nothing drawn but her). This order is now the drawing,
+the pictures and the frame costs only, in `squall.show.ts` and `castaways.show.ts`. From 07a's Asks: when
+the castaways point out a dead lighthouse that is not a find, show its spot on the map as seen; people
+stepping off her own boat at the pier need drawing (no settlers' boat comes in for them).
+
 ## Yours to touch
 `src/life/lights/sea/met/**` (all new). The call that lets settlers arrive, through `src/empire/lights-api.ts`
 as it stands: if it needs a change, that is an Ask for Home. Nothing else.

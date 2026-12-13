@@ -1,5 +1,6 @@
 # 05 the second Block, the almanac, and a first night worth sitting through         (core)
 Model: Fable   Branch: studio/home/05-almanac-and-first-night   From: lights/main once 04 has merged
+Worktree: /Users/yaoderek/conductor/workspaces/littlecity/prague/.context/wt-studio-home5   Port: 5315
 Starts: after 04. May run beside 03. Browser: yes; this order is judged by eye.
 
 ## What the player gets
@@ -44,6 +45,23 @@ the first night comes, warm and lit by the fire, with something to do or to watc
   flight), `05-almanac.png`, `05-dusk.png`, `05-night.png` (the pool of firelight, hands on the spars, two
   carriers), `05-lantern.png` (the boat's light on the water), `05-morning.png` (a clear warm morning).
 - New lines in nine languages in `*.lines.ts` files found by name. Free build's digest unchanged.
+
+## Director's notes (2026-12-13, after 04 merged)
+- A new Empire now opens on the storm, then the hand-over at dawn (`?empire=new&seed=1`; `&opening=0`
+  skips the storm; `ready=landfall` opens on the hand-over). Start every look from there, not from the old
+  `chapter=` shortcuts.
+- **The count read 7 after the first roof** (6 washed up, one spent). Find why before anything else. If
+  the roof itself is a Discovery that pays Blocks, the player must see them come (the block cards of this
+  order) and the note must not say "Each piece costs one Block" over a count that went up; if it is a
+  fault, mend it in the rules and say so in the Result.
+- **The first roof's window** should look warm as its two people go in (`holdLit`, 04): 04 could not show
+  it in daylight. If a lit window cannot read by day, have smoke start from the chimney at that moment
+  instead, and say which.
+- **`ready=night` and every older scene still open on the old landing**; a Platform order (06) is moving
+  them. Do not edit `src/app/lights-ready.ts`, `src/app/ready/**` or `src/world/big/**`: make your three
+  scenes as scene files of your own, and if `ready=night` must change, name it as an Ask.
+- Home 03b merged: a home no walk reaches stays empty (`unreached()`); nothing of yours should need it.
+- Not yours: the storm's drawing and the strand (a later order by eye, and Platform 06).
 
 ## Yours to touch
 `src/ui/lights/almanac.ts` and its CSS (new), `src/ui/lights/{cards,pencil,names,index}.ts`,
