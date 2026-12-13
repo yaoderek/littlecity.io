@@ -31,7 +31,7 @@ import { el } from '../../dom';
 import type { Empire } from '../api';
 import { goldHere } from '../count';
 import { flagOffered } from './offer';
-import { roofSpot, type P2 } from './spot';
+import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
 import { advance, cardLine, dawnWaits, FLAG_HUSH, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
@@ -425,30 +425,24 @@ export function createGuide(o: {
   /** Where the bakery's House goes: against the plaza. */
   const findShop = (): (P2 & { y: number }) | null => sq(pick(around(plazas()).filter((q) => bare(q.x, q.z) && canBlock(q.x, q.z, 'house')), (q) => screenY(q.x, q.z)));
   /**
-   * Where the Flag goes (Home 06b): open ground in the town, the nearest to the fire that is clear of it, with
-   * nothing standing for three squares around so no roof hides the square or takes the tap (then two, then one).
+   * Where the Flag goes (Home 06b2): on the fire's own ground, the open square nearest the fire (./spot.ts
+   * `flagSpot`: never over water or up a cliff from the fire, clear of roofs, paths, a pencilled plot, the wreck).
    */
   const findFlag = (): (P2 & { y: number }) | null => {
     const fire = o.source.fire;
     if (!fire) return null;
-    const fx = Math.floor(fire.x), fz = Math.floor(fire.z);
-    const open = (x: number, z: number, r: number): boolean => {
-      const h = level(x, z);
-      for (let ax = -r; ax <= r; ax++)
-        for (let az = -r; az <= r; az++) {
-          if (blockAt(x + ax, z + az)) return false;
-          if (Math.abs(ax) <= 1 && Math.abs(az) <= 1 && (level(x + ax, z + az) !== h || !bare(x + ax, z + az))) return false;
-        }
-      return true;
-    };
-    for (const r of [3, 2, 1]) {
-      const cands: P2[] = [];
-      for (let x = fx - 12; x <= fx + 12; x++)
-        for (let z = fz - 12; z <= fz + 12; z++) if (Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) >= 3 && bare(x, z) && open(x, z, r) && canBlock(x, z, 'flag')) cands.push({ x, z });
-      const q = pick(cands, (c) => -Math.hypot(c.x + 0.5 - fire.x, c.z + 0.5 - fire.z));
-      if (q) return sq(q);
-    }
-    return null;
+    const pen = pencilOn(o.stage);
+    return sq(
+      flagSpot({
+        fire,
+        wreck: o.source.wreck?.() ?? null,
+        level,
+        built: blockAt,
+        laid: (x, z) => floorAt(x, z) !== undefined,
+        kept: (x, z) => !!pen && x >= pen.x0 && x <= pen.x1 && z >= pen.z0 && z <= pen.z1,
+        can: (x, z) => canBlock(x, z, 'flag'),
+      }),
+    );
   };
   const chainSq: { field?: (P2 & { y: number }) | null; mill?: (P2 & { y: number }) | null; plaza?: (P2 & { y: number }) | null; shop?: (P2 & { y: number }) | null; flag?: (P2 & { y: number }) | null } = {};
 
