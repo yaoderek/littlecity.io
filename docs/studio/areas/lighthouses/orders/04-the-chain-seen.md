@@ -49,4 +49,15 @@ The brief's top (`docs/studio/areas/lighthouses.md`), `docs/studio/areas/sea/ord
 Loading, carrying, the contested look, the gift shown (05). Any lighthouse's own folder (06). Sea's beam,
 lamp and shapes themselves. The Great one waking.
 
+## Director's notes (2026-12-13, after Sea 04 merged at `a9768cf7`)
+- Sea 04 replaced the helm's pills with **one ring and one word** ("E Relight · 400 gold"): acts are
+  files in `src/life/lights/sea/acts/` (read its README and `relight.act.ts`). The name and the price go
+  in that word, not in a pill: "Relight Wreckers' Rock · 1,200 gold". `sea/start.ts` may no longer hold it.
+- Each lighthouse now has stone steps and a ring bolt (`landingFor` in `src/life/lights/sea/landfall.ts`),
+  and a pennant goes up where the rower lands, which today is the shore nearest her, not the steps. Make
+  the rower land at the steps when there are steps (Sea's ask: `shoreFor` takes the landing), and have
+  your scene lie her beside them. Add both files to "Yours to touch" for that one change.
+- Prices are re-set: number 4 is 1,200; give the scene 1,500 gold, not 3,000.
+- Port 5314. Worktree `/Users/yaoderek/conductor/workspaces/littlecity/prague/.context/wt-studio-lh4`.
+
 ## Result   (the builder fills this in, then stops)

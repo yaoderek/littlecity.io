@@ -56,7 +56,7 @@ in them, what is broken today seen with your own eyes, the slots, and the orders
 ## Know before you write orders
 - Rules live in `src/empire/lights/fighting/` behind `src/empire/lights-api.ts`; content is found by file
   name, so an order that adds an entry edits no shared file. Read `src/empire/lights/README.md`.
-- Home is deleting its first-person jobs now (order 02b): a tap that misses builds nothing within 20
+- Home has deleted its first-person jobs (order 02b, merged): a tap that misses builds nothing within 20
   pixels of something tappable. The same fault is in the raid's gun bubble; use the same rule.
 - Powers (lightning, bomb, nuke) exist in Free build as mischief tools. In Empire they are bought with
   gold as one-time things. Free build must not change: an order may call them, never alter them.
@@ -79,5 +79,15 @@ and the Result of `docs/studio/areas/home/orders/01-survey.md`.
 ## Not in this order
 Building or fixing anything. The nations' forts and characters (Neighbours). The Great Lighthouse's boss
 fight (its own order, after fleet command). Content cards beyond the two proofs per slot.
+
+## Director's notes (2026-12-13)
+- Sea 04 has merged: acts are files in `src/life/lights/sea/acts/` with a README that names `gun.act.ts`.
+  Order 02 can start the minute you stop.
+- Every price was re-set today against slower gold (Platform 05 and 05b, their Results in
+  `docs/studio/areas/platform/orders/`): a squad 2,000, a cannon 250, bomb 200, the Big One 1,000, a raid
+  takes at most 50. A town at the Flag makes about 1.3 gold a second; with a route, 3 to 5. Price what
+  you propose in minutes of that.
+- Two orders with a browser may run at once across the whole studio, and many without. Split each core
+  order so its rules half needs no browser (as `areas/lighthouses/orders/06a-…` did): rules halves start at once.
 
 ## Result   (fill this in, then stop)

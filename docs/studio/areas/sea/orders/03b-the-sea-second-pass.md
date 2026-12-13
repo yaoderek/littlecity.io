@@ -45,4 +45,16 @@ for, in his words: "Sky: warm cosy cloud for the mist (never grey), soft rounded
 The acts, the crates, landfall (04). The map. The chapter card and the guide waiting until she is left
 (a Platform order). New things met at sea.
 
+## Director's notes (2026-12-13, after 04 merged at `a9768cf7`)
+04 left these, in its Result's "Not done" and "Traps"; they are this order's now, after its own list, in
+this order of worth:
+- The keys line still shows at the helm in `ready=beacon`, and `ready=voyage` is only part fitted (oil
+  only): a prepared scene at sea opens fully fitted unless it is about the kit.
+- The fitted kit is hard to tell aboard from the town's view (`04-fitted.png` in
+  `wt-studio-sea4/.context/sea-04/`): the lookout's glass and the coiled line must read at a glance.
+- The mist peeling back within 12 columns of her as its own motion, and the three-second wave of colour
+  when a lamp catches. If the mist's drawing is not in Sea's files, say which file and stop short of it.
+- The net was never pictured: one picture.
+Not yours: the map's ground in the player's colour (Look), where the rower lands (Lighthouses 04).
+
 ## Result   (the builder fills this in, then stops)
