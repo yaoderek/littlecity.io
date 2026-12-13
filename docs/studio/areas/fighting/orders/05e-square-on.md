@@ -88,8 +88,12 @@ lines: the first order of the duel to finish inside its budget. The find was the
 refused only when the present heading was open), not the sloop's own tick. `DUEL.square` (15 degrees) and
 the never hand's bound at under 30% are accepted.
 
-**Not seen yet.** Square on is a thing for the eye: the next look at `ready=duel` from the helm is mine,
-when the browser is free.
+**Seen** on the preview, from the helm, her boat lying still (`.context/director/duel-seq-0.png`): the
+sloop lies parallel beside her, half a boat's width of water between, three grapnel lines across, the red
+ring round her. Five seconds on she is boarded, oars out, and the sloop sails off (`duel-seq-1.png`). In
+another run, during the approach, the sloop's bow came to her quarter at about 45 degrees with its sails
+across her hull from the helm's view (`after-duel3.png`): within the rules' gap, close to the eye. For
+Derek's hand, and 03b's eye.
 
 **Found by the gate, not by this order.** At `229177bf` (05c and 05d in, 05e not)
 `fleet/fleet.sizing.test.ts` fails: three cogs lose to five longships in 64% of 300 seeds, wanted 80%. The
