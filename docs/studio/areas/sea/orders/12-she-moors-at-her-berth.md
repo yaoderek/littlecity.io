@@ -67,3 +67,5 @@ reached on the turn budget (what was found is below, ready for the next agent).
   `src/empire/voyage/sailing.ts` or `src/empire/lights/sea/`), director re-exporting them, so Sea can give
   `hullOf(kind): [long, beam]` beside `HULL` from `rigOf` (parts, which empire may import) without a second copy.
   Then line 2 is one function and one test for a fresh Sea agent.
+
+**Free build:** 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 (unchanged).
