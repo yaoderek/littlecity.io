@@ -588,6 +588,8 @@ export function createVoyage(host: VoyageHost): Voyage {
     if (craft.ship !== null) shipPose.delete(craft.ship);
     dinghy = { x: boat.x, z: boat.z, heading: boat.heading, speed: Math.min(boat.speed, craftOf('dinghy').top), throttle: 0 };
     [craft, boat] = [{ kind: 'dinghy', ship: null }, dinghy];
+    felt = feelAt(boat.x, boat.z, 'dinghy');
+    awayOnce = true;
     course = null;
     if (tow) tow = null; // the hull in tow is let go where she lies (still raised: free to take up again)
     emit('foundered', { sunk: id, kind, x: at.x, z: at.z });
@@ -652,8 +654,9 @@ export function createVoyage(host: VoyageHost): Voyage {
     felt = feelAt(boat.x, boat.z, kind);
     towStep();
     if (kind !== 'dinghy' && felt.taking >= 1 && sinks()) founder();
-    else if (kind === 'dinghy' && helm) {
-      // Home once she has been away from it (taken at the pier, she is not home at once).
+    else if (kind === 'dinghy' && helm && !tow) {
+      // Home once she has been away from it (taken at the pier, she is not home at once). With a hull in tow
+      // she is home only where the hull goes afloat (the home pier, a yard's quay).
       const at = dinghyHome();
       if (at && awayOnce) {
         awayOnce = false;
@@ -719,7 +722,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       const h = rules.sunk?.().find((x) => x.id === sunkId);
       if (!h) return 'none';
       if (Math.hypot(h.x - boat.x, h.z - boat.z) > RAISE.reach) return 'far';
-      const why = rules.raise?.(sunkId) ?? 'none';
+      const why = rules.raise ? rules.raise(sunkId) : 'none';
       if (why) return why;
       tow = { sunk: h.id, kind: h.kind, ship: h.ship?.id ?? null, x: h.x, z: h.z, heading: headingOf(boat.x - h.x, boat.z - h.z), trail: [{ x: h.x, z: h.z }, { x: boat.x, z: boat.z }] };
       return null;
