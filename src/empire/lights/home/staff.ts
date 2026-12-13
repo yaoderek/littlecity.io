@@ -1,13 +1,14 @@
-// Hands wanted (Round A, proposal 3): staffing by walk. Owner: Rules. Pure.
+// Hands wanted: staffing in the order built (Home 06e; was by walk, Round A proposal 3). Owner: Rules. Pure.
 //
-// One worker per three people, as before; but each worker lives in a house (the town's people fill its homes
-// in the order the homes were built, and every third person works), and takes the unstaffed producer with the
-// shortest walk from their own door: the dearest on a tie, never past WORK_REACH steps. "Oldest building
-// first" is gone: a producer nobody can walk to is shut, and a house built beside it opens it.
+// One worker per three people; each worker lives in a house (the town's people fill its homes in the order the
+// homes were built, and every third person works). The pieces are staffed in the order they were built, hives
+// last (a hive is staffed only when every other piece is): each in turn takes the free worker with the shortest
+// walk from their door, never past WORK_REACH steps (a piece nobody can walk to stays shut, and a house built
+// beside it opens it). So a piece that has a worker keeps it when a newer piece goes up: the newest waits.
 //
-// The walks are found once a look (`see`): one walk out from each producer, at most WORK_REACH steps, over the
-// town's walking graph; each home's door is read off it. Without a walking graph (between an edit and its
-// dressing), steps along the grid stand in. Staffing itself (each boat, each look) is then a small greedy pass.
+// The walks are found once a look (`see`): which producers each node of the town's walking graph is a place of,
+// and each home's door node. Staffing (each boat, each look) walks out from each piece in turn, at most
+// WORK_REACH steps. Without a walking graph (between an edit and its dressing), steps along the grid stand in.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { NavGraph, Structure } from '@/resolve/plan';
@@ -30,8 +31,8 @@ export interface Walks {
   door: Map<number, number>;
 }
 
-/** No producer's place is this node (one shared list for the walks). */
-const NONE_HERE: readonly Found[] = [];
+/** No worker's door is this node (one shared list for the walks). */
+const NONE_HERE: readonly Worker[] = [];
 
 let seenAt = new Int32Array(0);
 let depth = new Int32Array(0);
@@ -71,25 +72,50 @@ export function findWalks(found: readonly Found[], homes: readonly Home[], nav: 
   return { nav, at, door };
 }
 
-/** The shut producer nearest `home` by walk (the dearest among the nearest), within WORK_REACH; null if none. */
-function nearestShut(home: Home, found: readonly Found[], w: Walks, taken: ReadonlySet<string>): Found | null {
+/** A worker: the home they live in (its place in the build order) and its door. */
+interface Worker {
+  home: Home;
+  /** Their place among the workers (the older home's first). */
+  n: number;
+}
+
+/** (Home 06e) The order pieces are staffed in: the order built, hives last. */
+export function staffOrder(found: readonly Found[]): Found[] {
+  return found
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => (a.p.kind === 'hives' ? 1 : 0) - (b.p.kind === 'hives' ? 1 : 0) || a.p.age - b.p.age || a.i - b.i)
+    .map((x) => x.p);
+}
+
+/** The free worker nearest `p` by walk (the older home's on a tie), within WORK_REACH; null if none. */
+function nearestFree(p: Found, free: readonly Worker[], offNav: readonly Worker[], used: Uint8Array, w: Walks, byNode: ReadonlyMap<number, Worker[]>): Worker | null {
   const nav = w.nav;
-  const start = w.door.get(home.id);
-  if (!nav || start === undefined) {
-    // Steps along the grid, while the walking graph is not known.
-    let best: Found | null = null;
-    let bd = Infinity;
-    for (const p of found) {
-      if (taken.has(p.key)) continue;
-      const d = Math.abs(keyX(p.at) - keyX(home.door)) + Math.abs(keyZ(p.at) - keyZ(home.door));
-      if (d > WORK_REACH) continue;
-      if (d < bd || (d === bd && best && p.base > best.base)) {
-        best = p;
-        bd = d;
-      }
+  const starts = nav ? placesOf(p, nav) : [];
+  if (!nav || starts.length === 0) return nearestOnGrid(p, free, used);
+  const onFoot = walkOut(nav, starts, used, byNode);
+  // A worker whose door is not on the walking graph counts steps along the grid, as before.
+  return onFoot ?? (offNav.length > 0 ? nearestOnGrid(p, offNav, used) : null);
+}
+
+/** The free worker nearest `p` along the grid (the older home's on a tie), within WORK_REACH. */
+function nearestOnGrid(p: Found, free: readonly Worker[], used: Uint8Array): Worker | null {
+  let best: Worker | null = null;
+  let bd = Infinity;
+  for (const k of free) {
+    if (used[k.n]) continue;
+    let d = Infinity;
+    for (const c of p.cells.length > 0 ? p.cells : [p.at]) d = Math.min(d, Math.abs(keyX(c) - keyX(k.home.door)) + Math.abs(keyZ(c) - keyZ(k.home.door)));
+    if (d > WORK_REACH) continue;
+    if (d < bd) {
+      best = k;
+      bd = d;
     }
-    return best;
   }
+  return best;
+}
+
+/** One walk out from a piece's places: the free worker whose door is nearest (the older home's on a tie). */
+function walkOut(nav: NavGraph, starts: readonly number[], used: Uint8Array, byNode: ReadonlyMap<number, Worker[]>): Worker | null {
   const n = nav.nodes.length;
   if (seenAt.length < n) {
     seenAt = new Int32Array(n);
@@ -100,18 +126,21 @@ function nearestShut(home: Home, found: readonly Found[], w: Walks, taken: Reado
   stamp++;
   let head = 0;
   let tail = 0;
-  seenAt[start] = stamp;
-  depth[start] = 0;
-  queue[tail++] = start;
-  let best: Found | null = null;
+  for (const s of starts) {
+    if (seenAt[s] === stamp) continue;
+    seenAt[s] = stamp;
+    depth[s] = 0;
+    queue[tail++] = s;
+  }
+  let best: Worker | null = null;
   let bestDepth = Infinity;
   while (head < tail) {
     const node = queue[head++]!;
     const d = depth[node]!;
-    if (d > bestDepth) break; // the nearest ring is done: the dearest in it has been chosen
-    for (const p of w.at.get(node) ?? NONE_HERE) {
-      if (taken.has(p.key)) continue;
-      if (!best || p.base > best.base) best = p;
+    if (d > bestDepth) break; // the nearest ring is done: the older home's worker in it has been chosen
+    for (const k of byNode.get(node) ?? NONE_HERE) {
+      if (used[k.n]) continue;
+      if (!best || k.n < best.n) best = k;
       bestDepth = d;
     }
     if (d + 1 > WORK_REACH) continue;
@@ -129,23 +158,42 @@ function nearestShut(home: Home, found: readonly Found[], w: Walks, taken: Reado
 
 /**
  * Who works where: `people` fill the homes in order and every PEOPLE_PER_WORKER-th is a worker (the first
- * person works at once); each, in turn, takes the shut producer nearest their door by walk (the dearest on a
- * tie), never past WORK_REACH. The first `taken` workers are the town's taught trades (they work their own
- * trade). Answers producer key → the worker's door.
+ * person works at once); the first `taken` workers are the town's taught trades (they work their own trade).
+ * Then each piece in the order built, hives last (`staffOrder`), takes the free worker nearest it by walk (the
+ * older home's on a tie), never past WORK_REACH. Answers producer key → the worker's door.
  */
 export function staff(found: readonly Found[], homes: readonly Home[], walks: Walks, people: number, taken = 0): Map<string, CellKey> {
   const out = new Map<string, CellKey>();
-  const keys = new Set<string>();
+  const free: Worker[] = [];
   let person = 0;
   let k = 0;
-  for (const h of homes) {
+  for (const h of homes)
     for (let i = 0; i < h.cap && person < people; i++, person++) {
       if (person % PEOPLE_PER_WORKER !== 0 || k++ < taken) continue;
-      const p = nearestShut(h, found, walks, keys);
-      if (!p) continue;
-      keys.add(p.key);
-      out.set(p.key, h.door);
+      free.push({ home: h, n: free.length });
     }
+  if (free.length === 0) return out;
+  const byNode = new Map<number, Worker[]>();
+  const offNav: Worker[] = [];
+  for (const wk of free) {
+    const node = walks.door.get(wk.home.id);
+    if (node === undefined) {
+      offNav.push(wk);
+      continue;
+    }
+    let l = byNode.get(node);
+    if (!l) byNode.set(node, (l = []));
+    l.push(wk);
+  }
+  const used = new Uint8Array(free.length);
+  let left = free.length;
+  for (const p of staffOrder(found)) {
+    if (left === 0) break;
+    const wk = nearestFree(p, free, offNav, used, walks, byNode);
+    if (!wk) continue;
+    used[wk.n] = 1;
+    left--;
+    out.set(p.key, wk.home.door);
   }
   return out;
 }
