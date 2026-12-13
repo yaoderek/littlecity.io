@@ -99,3 +99,11 @@ Typecheck and eslint not run (nothing changed).
 
 **Asks:** the director to choose (a) or (b) above; whoever owns `founder.test.ts` to measure top speed after
 her wind-born way has died.
+
+## Director's notes (2026-12-13, after the merge)
+- Stopped rightly, with the measurements. Ruled: (a). A berth in a channel two columns under a shore is a
+  bad berth whatever the sailing rule does; the boat should lie with her bow to open water and room either
+  side. The sailing rule is not touched: (b) broke three things and made a new 52 s wedge.
+- Order 03d, a berth with sea room, takes it, with the scene files that read the berth.
+- `founder.test.ts` measuring top speed while she still carries the wind's 15% is a trap, noted for whoever
+  next touches the slide; no order.
