@@ -245,3 +245,8 @@
   background: var(--lc-ink);
   pointer-events: none;
 }
+/* "Light it first" (order 04): the answer to a click on ground under the mist, a little shorter-lived than a name. */
+.lc-sea-name.lc-sea-said {
+  font-size: 13px;
+  animation-duration: 2.4s;
+}

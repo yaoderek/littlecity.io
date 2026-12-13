@@ -50,6 +50,8 @@ import { priceOf } from './acts/relight.act';
 import { eyeRay, eyeToScreen as projectEye } from './eye';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import kitLines from './kit.lines';
+import { groundUnder, underMist } from './landfall';
+import landfallLines from './landfall.lines';
 import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import './sea.css';
 
@@ -521,7 +523,49 @@ export function startSea(host: SeaHost): Sea {
   let glass = false;
   const onKey = (e: KeyboardEvent): void => {
     if (e.code === 'Space') glass = e.type === 'keydown';
+    // After a landfall's lifted view, W gives the helm back (as a click on her does).
+    const el = e.target as HTMLElement | null;
+    if (e.type === 'keydown' && e.code === 'KeyW' && helmBack && host.jobs.frame.active === null && !e.repeat && !(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) void takeHelm();
   };
+  // ── landfall (order 04): the pennant at the landing, the lifted view, "Light it first" ──
+  type Landing = NonNullable<SeaShow['landings']>[number];
+  const landings: Landing[] = [];
+  show.landings = landings;
+  // (Kept in the record's state, `seaLandings`: where each relit lighthouse's pennant stands. An older save has none.)
+  const keptLandings = (): Record<string, { x: number; z: number }> => {
+    const o = host.state.seaLandings;
+    return o && typeof o === 'object' ? (o as Record<string, { x: number; z: number }>) : (host.state.seaLandings = {}) as Record<string, { x: number; z: number }>;
+  };
+  for (const [id, p] of Object.entries(keptLandings())) if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) landings.push({ id, x: p.x, y: groundAt(p.x, p.z), z: p.z, yaw: 0, pennant: 1 });
+  /** The relight under way (where its settler landed), the view still to lift, and whether W gives the helm back. */
+  let relightAt: { id: string; shore: { x: number; z: number }; lamp: { x: number; z: number } } | null = null;
+  let lifting: { x: number; z: number } | null = null;
+  let helmBack = false;
+  // A click on ground still under the mist: a small tag in the world, "Light it first".
+  const said: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
+  let mistAt: { x: number; z: number; y: number } | null = null;
+  const offMistTap = addTapTargets(view.stage, () => mistTap);
+  const mistTap = [
+    {
+      hit: (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): number | null => {
+        if (host.jobs.frame.active !== null) return null;
+        const g = groundUnder(o, d, { size: plan.size, height: host.height });
+        if (!g || !underMist(actWorld.mist(g.x, g.z))) return null;
+        mistAt = g;
+        return g.t;
+      },
+      act: (): void => {
+        if (!mistAt) return;
+        for (const q of said.splice(0)) q.el.remove();
+        const el = document.createElement('div');
+        el.className = 'lc-sea-name lc-sea-said';
+        el.dataset.ui = 'sea-light-first';
+        el.textContent = landfallLines.line('landfall.light-first');
+        layer.appendChild(el);
+        said.push({ el, at: { x: mistAt.x + 0.5, y: mistAt.y + 0.3, z: mistAt.z + 0.5 }, age: 0 });
+      },
+    },
+  ];
   const onBlur = (): void => void (glass = false);
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
@@ -549,7 +593,17 @@ export function startSea(host: SeaHost): Sea {
     layer.appendChild(el);
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
-  const offLit = voyage.on('lit', () => keepNow());
+  const offLit = voyage.on('lit', (e) => {
+    // Landfall: the pennant goes in where the settler landed, and the view lifts to the whole shore.
+    if (relightAt && relightAt.id === e.id && !landings.some((l) => l.id === e.id)) {
+      const p = relightAt.shore;
+      landings.push({ id: e.id, x: p.x, y: groundAt(p.x, p.z), z: p.z, yaw: 0, pennant: 0.001 });
+      keptLandings()[e.id] = { x: p.x, z: p.z };
+      lifting = { x: relightAt.lamp.x, z: relightAt.lamp.z };
+    }
+    relightAt = null;
+    keepNow();
+  });
   const offRefused = voyage.on('refused', () => host.tell(t('Relighting the beacon takes {gold} gold', { gold: priceHere() })));
 
   // ── saving ──
@@ -594,6 +648,31 @@ export function startSea(host: SeaHost): Sea {
       const keys = steering && host.state.seaKeys !== 1;
       if (keys !== keysUp) keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
       voyage.step(dt, host.wind(b.x, b.z));
+      // Landfall: the relight's shore is remembered while it plays; once the lamp has caught the pennant rises
+      // and the view lifts from the helm to the whole shore, where the build bar is (W or a click on her: the helm).
+      const rl = voyage.relighting;
+      if (rl) relightAt = { id: rl.id, shore: rl.shore, lamp: rl.lamp };
+      for (const l of landings) if (l.pennant < 1) l.pennant = Math.min(1, l.pennant + dt / 0.9);
+      if (atHelm) helmBack = false;
+      if (lifting) {
+        if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+        else if (host.jobs.frame.active === null && !view.getEyeCamera()) {
+          easeView(lifting.x, lifting.z, 1.9, 1.4);
+          lifting = null;
+          helmBack = true;
+        }
+      }
+      for (let i = said.length - 1; i >= 0; i--) {
+        const q = said[i]!;
+        q.age += dt;
+        if (q.age >= 2.4) {
+          q.el.remove();
+          said.splice(i, 1);
+          continue;
+        }
+        const [sx, sy] = view.worldToScreen([q.at.x, q.at.y, q.at.z]);
+        q.el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(Math.max(96, sy))}px)`;
+      }
       stepView(dt);
       since += dt;
       if (since > 2 && (Math.hypot(b.x - savedAt.x, b.z - savedAt.z) > 1 || Math.abs(b.heading - savedAt.h) > 10)) {
@@ -740,6 +819,7 @@ export function startSea(host: SeaHost): Sea {
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
         reach: offers.map((o) => o.target.id),
         kit: { ...kitAboard },
+        landings: landings.map((l) => ({ ...l })),
         crates: crates.map((c) => ({ piece: c.piece, x: c.x, y: c.y, z: c.z, carried: c.carried })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };
@@ -748,6 +828,7 @@ export function startSea(host: SeaHost): Sea {
       offFound();
       offRelit();
       offHerTap();
+      offMistTap();
       document.documentElement.classList.remove('lc-at-helm');
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);

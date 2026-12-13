@@ -25,8 +25,8 @@ export interface SeaShow {
   kit?: Record<KitPiece, boolean>;
   /** The kit's crates on the pier beside her berth (./kit.show.ts draws them), each until it is bought. */
   crates?: KitCrate[];
-  /** The landings of the lighthouses (steps and a ring bolt) and the pennants planted at them. */
-  landings?: { id: string; x: number; y: number; z: number; yaw: number; pennant: boolean }[];
+  /** The landings of the relit lighthouses and the pennant planted at each (`pennant`: 0 not yet, rising to 1 planted; ./landfall.show.ts). */
+  landings?: { id: string; x: number; y: number; z: number; yaw: number; pennant: number }[];
 }
 
 export type KitPiece = 'oil' | 'glass' | 'grapnel';

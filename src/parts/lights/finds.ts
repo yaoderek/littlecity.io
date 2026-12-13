@@ -712,3 +712,13 @@ export function kitCrateMesh(piece: 'oil' | 'glass' | 'grapnel'): MeshData {
     return b.build();
   });
 }
+
+/** The pole of a pennant planted at a landing (Sea, order 04): a peeled spar 1.5 tall with a small ball at its head, its foot at the origin. */
+export function pennantPoleMesh(): MeshData {
+  return cached('landing-pennant-pole', () => {
+    const b = new MeshBuilder({ ink: 'pennant-pole' });
+    b.with({ color: RAMPS.wood[5]!, ink: 'pole' }, () => tube(b, [[0, -0.3, 0], [0, 0.7, 0], [0, 1.5, 0]], [0.035, 0.03, 0.022], { seg: 6 }));
+    b.with({ color: '#e2b23c', ink: 'pole-ball' }, () => b.boxAt([0, 1.49, 0], [0.07, 0.07, 0.07]));
+    return b.build();
+  });
+}
