@@ -9,6 +9,7 @@
 | `sea/` | sailing, finds, salvage, beacons, bridges, ships and the shipyard | Sea |
 | `fighting/` | raids, cannon, battles, squads, Mend, powers | Fighting |
 | `neighbours/` | towns, traders, standing, nations and their forts | Neighbours |
+| `lighthouses/` | the chain of lighthouses: which is lit, contested or dark, the next and the far one, each one's price, the Great one last (installed after neighbours; its tests in its own folder) | Lighthouses |
 
 Each area has a `rules.ts`: `installX(ctx)` puts the rules other areas call onto the shared context, and `xApi(ctx)` returns that area's members of the `Empire`.
 
@@ -22,7 +23,7 @@ Every call from one area to another goes through `ctx.<rule>()`, declared in `sh
 - The look calls home's `discover` and `restaff`, sea's `colOf` and `bridgeGold`, and neighbours' `townOf`.
 - The ledger's `allows` calls sea's `bridgeExtra`.
 - Home calls neighbours' `dealDone`, `landingAt` and `townOf`.
-- Sea calls home's `restaff` and neighbours' `townOf`.
+- Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseGold`, `lighthouseRefuses`, `lighthouseReach` and `lighthouseList`.
 - Fighting calls home's `awake` and `restaff`, and neighbours' `townOf`, `nation` and `fortOf`.
 - Neighbours calls home's `restaff`.
 - Progress calls home's `awake`.
