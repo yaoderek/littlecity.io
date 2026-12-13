@@ -56,6 +56,7 @@ import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
 import { HOP, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
+import { setAtHelm } from '../at-helm/at-helm';
 import './sea.css';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
@@ -660,9 +661,9 @@ export function startSea(host: SeaHost): Sea {
         host.state.seaKeys = 1;
         host.keep();
       }
-      // (Nothing stands over the sea: the guide's note waits, put away by sea.css, until she is left.)
+      // (Nothing stands over the sea: the one answer to "at a helm", ../at-helm; the guide and the chapter's card wait.)
       const atHelm = host.jobs.frame.active === 'helm';
-      if (atHelm !== helmUp) document.documentElement.classList.toggle('lc-at-helm', (helmUp = atHelm));
+      if (atHelm !== helmUp) setAtHelm((helmUp = atHelm));
       const keys = steering && host.state.seaKeys !== 1;
       if (keys !== keysUp) keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
@@ -870,7 +871,7 @@ export function startSea(host: SeaHost): Sea {
       offRelit();
       offHerTap();
       offMistTap();
-      document.documentElement.classList.remove('lc-at-helm');
+      setAtHelm(false);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', onBlur);
