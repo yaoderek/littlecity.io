@@ -16,6 +16,7 @@ import takeAct from '@/life/lights/sea/acts/take.act';
 import type { ActWorld } from '@/life/lights/sea/acts';
 import lines from './duel.lines';
 import duel, { DUEL } from './duel.rules';
+import { turnFrom } from '@/empire/voyage/sailing';
 
 addLines(lines.byLang);
 addLines(gunLines.byLang);
@@ -378,11 +379,14 @@ describe('one ship against one ship', () => {
     const s = sea(mark({ at: BEAM, moves: 'hunt', boards: true, speed: 2.08 }), { gold: 500 });
     s.run(4);
     expect(s.d.hull().hits).toBe(1);
-    let thrown = 0;
+    let thrown = 0, askew = Infinity;
     s.run(12, true, (t) => {
-      if (!thrown && s.d.grapnels) thrown = t;
+      if (!thrown && s.d.grapnels) [thrown, askew] = [t, Math.abs(turnFrom(s.her.heading, s.foe.heading))];
     });
     expect(thrown).toBeGreaterThan(0);
+    // Square on when they go (05e): its hull within 15 degrees of parallel to hers, as she lies still.
+    expect(Math.min(askew, 180 - askew)).toBeLessThanOrEqual(DUEL.square);
+    expect(DUEL.square).toBe(15);
     strikeFoe(s.ctx(), 'mark-1');
     s.run(0.1);
     expect(s.d.grapnels).toBeNull();

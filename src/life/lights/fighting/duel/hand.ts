@@ -29,6 +29,8 @@ export interface Fight {
   /** Grapnels thrown on her, and the least water between the hulls while they held (columns). */
   grapnels: number;
   grappledGap: number;
+  /** At each throw of the grapnels, how far (degrees) the sloop's hull lay off parallel to hers. */
+  square: number[];
   /** The least water between the hulls in the whole fight. */
   leastGap: number;
   /** Boarded (crippled by the grapnels), her own shots, and the sloop's balls that hit her. */
@@ -61,10 +63,11 @@ export function fight(seed: number, dodge: (shot: number) => boolean, limit = 30
   const solid = (): boolean => false;
   let t = 0, shots = 0, spoiled = 0, grapnels = 0, grappledGap = Infinity, leastGap = Infinity;
   let boarded = false, fired = 0, struck = 0;
+  const square: number[] = [];
   let hardUntil = -1, hardSide = 1, decided = -1, lastFire = -1;
   const out = (): Fight => {
     const w = sl.ships.w!;
-    return { won: w.struck, lost: d.hull().crippled, seconds: Math.round(t * 10) / 10, given: w.taken, taken: d.hull().hits, shots, spoiled, grapnels, grappledGap, leastGap, boarded, fired, struck };
+    return { won: w.struck, lost: d.hull().crippled, seconds: Math.round(t * 10) / 10, given: w.taken, taken: d.hull().hits, shots, spoiled, grapnels, grappledGap, square, leastGap, boarded, fired, struck };
   };
   e.tick(0, 0);
   while (t < limit) {
@@ -111,7 +114,11 @@ export function fight(seed: number, dodge: (shot: number) => boolean, limit = 30
       shots++;
       if (r > SPOILED) spoiled++;
     }
-    if (d.grapnels && d.grapnels.left >= 5.95) grapnels++;
+    if (d.grapnels && d.grapnels.left >= 5.95) {
+      grapnels++;
+      const a = Math.abs(turnFrom(boat.heading, sl.ships.w!.heading));
+      square.push(Math.min(a, 180 - a));
+    }
     if (d.told.some((x) => x.what === 'boarded' && Math.abs(x.at - t) < 1e-6)) boarded = true;
     if (d.falls.some((x) => x.hit && Math.abs(x.at - t) < 0.05)) struck++;
     const now = sl.ships.w!;

@@ -34,9 +34,14 @@ describe('the duel against a seeded hand', () => {
     for (const f of [...never.fights, ...half.fights, ...every.fights]) {
       expect(f.grappledGap).toBeGreaterThanOrEqual(0);
       expect(f.leastGap).toBeGreaterThanOrEqual(0);
+      // Square on at every throw of the grapnels: its hull within 15 degrees of parallel to hers.
+      for (const a of f.square) expect(a).toBeLessThanOrEqual(15);
     }
     expect(never.wins).toBeLessThanOrEqual(4);
-    expect(never.spoiled).toBeLessThan(never.shots / 4);
+    // (Its spoils are its own gentle helm edging off: at full gentle lock she turns 18 to 19 degrees a second, a hair
+    // under DUEL.hard's 20 and over it on some ticks. Square-on grapnels (05e) keep the sloop near a little longer:
+    // 28 of 96, was 20 of 98.)
+    expect(never.spoiled).toBeLessThan(never.shots * 0.3);
     expect(half.wins).toBeGreaterThanOrEqual(15);
     expect(half.spoiled).toBeGreaterThan(half.shots / 3);
     expect(every.wins).toBeGreaterThanOrEqual(18);
