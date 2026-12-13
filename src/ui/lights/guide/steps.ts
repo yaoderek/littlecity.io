@@ -412,8 +412,10 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    // (Home 06a: one thing at a time. With the gold count just come to the bar, buying one Block comes first.)
-    when: (f) => f.chapter === 2 && !!f.flag && !f.flag.raised && !!f.stall && f.stall.earning > 0 && (!f.goldShown || f.knows.buying || f.taught.has('buy-block')),
+    // (Home 06a: one thing at a time. With the gold count just come to the bar, buying one Block comes first.
+    // Home 06a2: and never in the seconds between the Stall set down and its first sale, where the built game
+    // said it before the coin: an old town that has bought, or been asked to buy, is asked as before.)
+    when: (f) => f.chapter === 2 && !!f.flag && !f.flag.raised && !!f.stall && f.stall.earning > 0 && (f.knows.buying || f.taught.has('buy-block')),
     done: (f) => !!f.flag && f.flag.raised,
     text: (f) => (f.inHand === 'flag' ? t('Tap the ground in your town to plant the Flag.') : t('Pick the Flag from the tray and plant it. The town is yours.')),
     point: setDown('flag'),

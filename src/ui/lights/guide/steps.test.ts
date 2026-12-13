@@ -224,7 +224,8 @@ describe('The town asks always answers "what now?"', () => {
     expect(first({ ...at, homes: 6 })).toContain('A Stall costs 170 gold. Discoveries pay: build one of the ideas below');
     expect(first({ ...at, homes: 6, gold: 170 })).toContain('Buy it from the tray');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1 }, shut: true })).toContain('shut');
-    expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, inHand: null })).toContain('Flag');
+    // (Home 06a2: the Flag's turn comes after her first Block is bought, not in the seconds before the first sale.)
+    expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, inHand: null, knows: { people: true, orchard: true, gold: true, buying: true } })).toContain('Flag');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, flag: { held: 0, raised: true } })).toContain('Boats bring people');
   });
 
