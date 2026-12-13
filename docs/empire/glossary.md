@@ -45,6 +45,9 @@ share a name in any language.
 | Reel in / cast / float | 收线 / 抛竿 / 浮漂 |
 | Mow / scythe / stook | 割麦子 / 镰刀 / 麦垛 |
 | Lend a hand (a tap sends the nearest free person to a job) | 搭把手 |
+| Wish (a home wants a good it lacks; "far" or "unmade") | 心愿 |
+| Till (what a seller takes while you are away, 40 loads at most) | 钱柜 |
+| Reached (a home a walk from the first pier reaches) | 走得到 |
 
 ## 日本語 (ja)
 
@@ -81,6 +84,9 @@ game. Animals, birds and fish in katakana.
 | Reel in / cast / float | 巻く / 投げる / うき |
 | Mow / scythe / stook | 刈る / 鎌 / 麦わら積み |
 | Lend a hand (a tap sends the nearest free person to a job) | 手を貸す |
+| Wish (a home wants a good it lacks; "far" or "unmade") | ねがい |
+| Till (what a seller takes while you are away, 40 loads at most) | レジ |
+| Reached (a home a walk from the first pier reaches) | 歩いて行ける |
 
 ## 한국어 (ko)
 
@@ -119,6 +125,9 @@ Every kind of isle is 섬, rocks are 바위.
 | Reel in / cast / float | 감다 / 던지다 / 찌 |
 | Mow / scythe / stook | 베다 / 낫 / 낟가리 |
 | Lend a hand (a tap sends the nearest free person to a job) | 일손을 보태다 |
+| Wish (a home wants a good it lacks; "far" or "unmade") | 바람 |
+| Till (what a seller takes while you are away, 40 loads at most) | 돈궤 |
+| Reached (a home a walk from the first pier reaches) | 걸어서 닿는 |
 
 ## Español (es)
 
@@ -158,6 +167,9 @@ earner's own article stays right.
 | Reel in / cast / float / line | recoger / lanzar / corcho / sedal |
 | Mow / scythe / stook | segar / guadaña / gavilla |
 | Lend a hand (a tap sends the nearest free person to a job) | echar una mano |
+| Wish (a home wants a good it lacks; "far" or "unmade") | deseo |
+| Till (what a seller takes while you are away, 40 loads at most) | caja |
+| Reached (a home a walk from the first pier reaches) | a pie |
 
 ## Português (pt, Brasil)
 
@@ -195,6 +207,9 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Reel in / cast / float / line | recolher / arremessar / boia / linha |
 | Mow / scythe / stook | ceifar / foice / feixe |
 | Lend a hand (a tap sends the nearest free person to a job) | dar uma mão |
+| Wish (a home wants a good it lacks; "far" or "unmade") | desejo |
+| Till (what a seller takes while you are away, 40 loads at most) | caixa |
+| Reached (a home a walk from the first pier reaches) | a pé |
 
 ## Français (fr)
 
@@ -233,6 +248,9 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Reel in / cast / float / line / strike | remonter / lancer / bouchon / ligne / ferrer |
 | Mow / scythe / stook | faucher / faux / gerbe |
 | Lend a hand (a tap sends the nearest free person to a job) | donner un coup de main |
+| Wish (a home wants a good it lacks; "far" or "unmade") | souhait |
+| Till (what a seller takes while you are away, 40 loads at most) | caisse |
+| Reached (a home a walk from the first pier reaches) | à pied |
 
 ## Deutsch (de)
 
@@ -271,6 +289,9 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Reel in / cast / float / line / strike | einholen / auswerfen / Pose / Schnur / anschlagen |
 | Mow / scythe / stook | mähen / Sense / Garbe |
 | Lend a hand (a tap sends the nearest free person to a job) | mit anpacken |
+| Wish (a home wants a good it lacks; "far" or "unmade") | Wunsch |
+| Till (what a seller takes while you are away, 40 loads at most) | Kasse |
+| Reached (a home a walk from the first pier reaches) | zu Fuß erreichbar |
 
 ## Türkçe (tr)
 
@@ -309,6 +330,9 @@ Coins are altın, as Turkish games call them.
 | Reel in / cast / float / line | sarmak / atmak / mantar / misina |
 | Mow / scythe / stook | biçmek / tırpan / demet |
 | Lend a hand (a tap sends the nearest free person to a job) | el vermek |
+| Wish (a home wants a good it lacks; "far" or "unmade") | dilek |
+| Till (what a seller takes while you are away, 40 loads at most) | kasa |
+| Reached (a home a walk from the first pier reaches) | yürüyerek varılır |
 
 ## Skiff (all languages)
 
