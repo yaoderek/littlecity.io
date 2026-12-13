@@ -123,13 +123,11 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING }, say, keeps, shelf, fresh: true };
   };
   // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
-  // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them.
-  // (Home 04: `ready=opening` and `ready=landfall` are a new throwaway empire itself, on seed 7 unless told:
-  // the first plays the opening, the second opens on its hand-over. src/life/lights/opening/film.ts)
-  const opens = asked === 'new' && (params.get('ready') === 'opening' || params.get('ready') === 'landfall');
-  if (!opens && ((asked === 'new' && params.has('ready')) || asked === 'scenes')) return (await import('./lights-ready')).readyBoot(params, now, say);
+  // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them. (`ready=opening` and
+  // `ready=landfall` are scene files on the landing a new Empire gets: src/life/lights/opening/*.scene.ts.)
+  if ((asked === 'new' && params.has('ready')) || asked === 'scenes') return (await import('./lights-ready')).readyBoot(params, now, say);
   if (asked === 'new') {
-    const seed = params.has('seed') ? Number(params.get('seed')) | 0 : opens ? 7 : hash(now | 0, 'empire') | 0;
+    const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
     const boot = fresh(seed, false, null);
     // Voyage (Stage 2, marked): a throwaway opened at a later chapter for looking at it (`&chapter=3`):
     // the night passed, blocks and gold enough for the boat and a beacon.

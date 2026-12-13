@@ -341,8 +341,11 @@ export function layBeach(
   }
   /** Firm land under it and a little round it (never on the shore's last edge, where the water is drawn). */
   const firm = (x: number, z: number): boolean => land(x, z) && land(x + 0.3, z) && land(x - 0.3, z) && land(x, z + 0.3) && land(x, z - 0.3);
+  // (Platform 06.) On landing 3 the wreck's things stay on the strand's level: the town's ground above it is left clear.
+  const strandOnly = (landing.wreck?.tide?.length ?? 0) >= TIDE;
   const free = (p: P2, taken: P2[], gap: number): boolean =>
     firm(p.x, p.z) &&
+    (!strandOnly || heightAt(g, p.x, p.z) === 1) &&
     !blocked(Math.floor(p.x), Math.floor(p.z)) &&
     Math.hypot(p.x - fx, p.z - fz) > 1.0 &&
     taken.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > gap) &&
@@ -368,6 +371,16 @@ export function layBeach(
         const a = (k / 12) * Math.PI * 2;
         const p = at(from.x + Math.cos(a) * r, from.z + Math.sin(a) * r);
         if (free(p, taken, 0.42)) return p;
+      }
+    }
+    // (Platform 06.) Landing 3: on the strand nearest the hull.
+    if (strandOnly) {
+      for (let r = 1.2; r < 6; r += 0.3) {
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * Math.PI * 2;
+          const p = at(spot.x + Math.cos(a) * r, spot.z + Math.sin(a) * r);
+          if (free(p, taken, 0.42)) return p;
+        }
       }
     }
     return at(from.x, from.z);

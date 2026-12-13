@@ -24,11 +24,11 @@ Every call from one area to another goes through `ctx.<rule>()`, declared in `sh
 - The ledger's `allows` calls sea's `bridgeExtra`.
 - Home calls neighbours' `dealDone`, `landingAt` and `townOf`.
 - Sea calls home's `restaff` and neighbours' `townOf`, and lighthouses' `lighthouseNext`, `lighthouseGold`, `lighthouseRefuses`, `lighthouseReach`, `lighthouseList`, `relightBlock` and `lighthouseRelit`.
-- The lights call lighthouses' `lighthouseReach`. A lighthouse's own folder calls `claimLighthouse` from its `<name>.rules.ts`. Any content rule may give a one-time piece with the ledger's `givePiece(p, n)` (it does not raise the next one's price).
+- The lights call lighthouses' `lighthouseReach`. A lighthouse's own folder calls `claimLighthouse` from its `<name>.rules.ts`. Any content rule may give a one-time piece with the ledger's `ctx.givePiece(p, n)` (it does not raise the next one's price).
 - Fighting calls home's `awake` and `restaff`, and neighbours' `townOf`, `nation` and `fortOf`.
 - Neighbours calls home's `restaff`.
 - Progress calls home's `awake`.
-- Every area calls the shared ledger (`pay`, `payGold`, `addBlocks`, `blocksLeft`, `held`, `blockPrice`), `checkChapter` and the lights.
+- Every area calls the shared ledger (`pay`, `payGold`, `addBlocks`, `blocksLeft`, `held`, `blockPrice`, `givePiece`), `checkChapter` and the lights.
 
 Plain imports between areas: `stanceOf` (`neighbours/towns.ts`) in home, sea and fighting; `fortNow` (`fighting/war.ts`) in neighbours; the look's finders in `home/` (chains, gold, happiness, staff).
 
