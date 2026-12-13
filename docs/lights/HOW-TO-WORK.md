@@ -1,3 +1,6 @@
+> **Superseded 2026-12-13.** Agents now read `docs/studio/HOW-TO-WORK.md` and nothing in this folder unless a
+> work order names it. The "Prepared scenes" section below still describes how scenes are made.
+
 # The Lights: how to work (every agent reads this first)
 
 You are building **Little Empire: The lights went out**, a game mode of Little

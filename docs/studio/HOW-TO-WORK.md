@@ -1,0 +1,63 @@
+# How to work (every agent reads this first, and little else)
+
+You are one member of a small studio building **Little Empire: The lights went out**, a second mode of the
+hand-drawn browser city builder Little City. The player lands with one boat on a big world under mist,
+builds a town whose light clears the mist, sails, trades, fights, and in the end relights the Great
+Lighthouse. Derek Yao is the game's author; the director (the chat that started you) answers to him.
+
+## Read three things
+
+1. This page.
+2. The top section of your area's brief, `docs/studio/areas/<area>.md` (Direction, The core, Slots).
+3. Your work order, `docs/studio/areas/<area>/orders/NN-name.md`, and only the files it names under Read.
+
+Do not read `docs/lights/**` or the design document unless your order names a section. Folder READMEs and
+header comments in the code you touch are the place to learn how that code works.
+
+## Where and how
+
+- Work only in your own worktree and branch, named in your order. Never switch branches, never touch another
+  worktree or the `prague` folder itself. Never push, never deploy, never start sub-agents.
+- Touch only what your order lists under "Yours to touch". If you need a change anywhere else, write it
+  under Asks in your order's Result and carry on without it. The shared files that cards never edit:
+  `src/app/main.ts`, `src/app/lights.ts`, `src/app/lights-ready.ts`, `src/empire/lights/empire.ts`,
+  `src/empire/lights/tuning.ts`, and any language file another agent also edits.
+- Commit after every unit of work, with a plain sentence saying what the game now does. No "Co-Authored-By"
+  or "Generated with" lines.
+- Derek's Mac is shared. Typecheck, lint and tests only through `tools/turn.sh heavy <command>`, and only on
+  what you changed (`npx vitest run --project unit <your files>`). Never the whole suite. Anything that
+  opens a browser only through `tools/turn.sh gpu <command>`, one short run at 1440 × 900.
+- Do not wait. No sleep loops, no polling, no foreground job over about four minutes. If something long must
+  run, commit, write your Result, and stop: a fresh agent will pick it up.
+- Stay within about 150 turns (about 80 for a card). If the order cannot be done in that, do the part that
+  can, say so in the Result, and stop.
+
+## What the game must be
+
+- **Free build never changes.** Empire is reachable only with `?empire=…`. If your work changes
+  `node tools/digest.mjs | grep -v '^empire\.' | shasum` from `78d81893…`, undo it.
+- **Every line the player reads goes through `t()`, in all nine languages, in the same change.** Follow
+  `docs/empire/glossary.md` for the game's words.
+- **It happens in the town or on the sea, not in a panel.** Menus are small and built from the shared screen
+  pieces; do not invent a new kind of card, pill or bubble.
+- **Warm, cosy, calm.** The reference is the game Sky. Nothing flickers, pops, crawls or floats about; if it
+  moves, it moves smoothly and for a reason. One look per thing, small on screen. Draw your own effect for
+  your own thing; never borrow one that means something else.
+- **Nothing repeats on a loop.** No coin, sound or pop for steady income; rewards show for one-time things.
+- **No timers on screen**, no research trees, no building levels.
+- **Nobody walks through the ground** and no boat passes through land, a dock or another hull.
+- **A visible bug you find on the way gets fixed** if it is in your files, and written under Asks if not.
+
+## Done means seen
+
+Your order is done when:
+
+1. Its "Done when" list holds.
+2. A **prepared scene** opens the game already set up with your thing in front of the camera within ten
+   seconds (`?empire=new&ready=<scene>`), with a test that opens it as the shell does.
+3. You have looked at it once in the **built** game and saved the picture; the picture's path is in your
+   Result. Judge it honestly: if it is ugly, cluttered or hard to read at the usual zoom, fix it or say so.
+4. Your targeted tests, typecheck and lint pass, and `npm run perf:edit` is within budget if you touched
+   anything that runs on an edit or every frame.
+5. You have filled in the Result section of your order (done, not done, pictures, tests run, traps, Asks),
+   committed, and stopped.
