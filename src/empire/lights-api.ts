@@ -380,7 +380,7 @@ export interface Empire {
   readonly boatDue: number | null;
   /** The first night (the sky's own, as `sky` reports it): 0 before it falls, 0 → 1 through it, 1 from its dawn on. */
   readonly night: number;
-  /** The settlers' boat: wrecked until repaired (chapter 3), and what repairing her costs in blocks. */
+  /** The settlers' boat: wrecked until repaired (chapter 3), and what mending her costs in gold. */
   readonly boat: { repaired: boolean; cost: number };
   /** The gold a dead beacon's relighting costs now. */
   readonly beaconPrice: number;
@@ -505,7 +505,7 @@ export interface Empire {
   carried(id: number, stop: number): void;
   /** A mini-game was played: `quality` 0–1. Pays gold (fishing) or blocks (felling), tapering after a few goes in a day. */
   jobPaid(job: string, quality: number, at: CellKey): { gold: number; blocks: number };
-  /** Repair the boat (from chapter 3) for `boat.cost` blocks. False: not yet, already done, or too few blocks. */
+  /** Repair the boat (from chapter 3) for `boat.cost` gold (no blocks). False: not yet, already done, or too little gold. */
   repairBoat(): boolean;
   /** The world's finds (`WorldPlan.finds`), once at boot. Finds already seen or used are kept by id in the snapshot. */
   setFinds(finds: readonly Find[]): void;
