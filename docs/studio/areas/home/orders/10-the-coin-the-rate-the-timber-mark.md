@@ -122,3 +122,14 @@ code commit: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`. No page errors in any l
 - In `coin-wheat-field-close.png` the rising coin passes over a tree's mark beside the field for a
   moment.
 - The mark is as small as every other bubble at the usual zoom; it reads as a log, not as fine detail.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at a8cc400c; seen on the trunk's preview in `ready=goods`: "3,124 +2.4/s", a log over three trees,
+the apple's coin up from the tap. Typecheck, eslint and the Free build line clean.
+- Both asks are yes, and are order 10b (rules, Opus): a tap pays at the tap; what the town gathers by
+  itself pays with its own `why` and no coin, and is in the gold a second.
+- The guide's and the logbook's words for a tree follow `hands.tree` (Home 09 checks).
+- The sweep's time-out in your folder run is the known one (it passes alone; the gate runs it alone).
+- Seen and left: with a piece in hand and no Blocks, the red can't-build box shows on the square under a
+  tapped bubble (06b5's list).
+- Unseen: the trader's, the salvage's, the Discovery's and the barrel's one coin (tests only).
