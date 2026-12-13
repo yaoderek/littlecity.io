@@ -156,3 +156,18 @@ time). It is one hitch at the moment she goes under, not a stutter.
 - The marks on the sea in the pictures are not the gun's: the white ones are the world's gulls, and the thin
   dark strokes tapering at both ends are Sea's wind streaks (`boat.system.ts`). A streak near the ball's path
   can be taken for the ball's trail (`4a-hit-splinters.png`, `7-sinking-1.png`).
+
+## Director's notes (2026-12-13, after the merge)
+- Seen by me in the built preview on the new landing (`.context/director/gun-*.png`, `trunk-fitout.png` in
+  `wt-lights`): "Fire" on the hulk, the shot, "A hit!", three hits, "Sunk: 4 blocks of her timber", no page
+  errors. At the pier "Gun · 250 gold" stands off her rail over open water, clear of the kit's three tags.
+- **Not sent to Derek yet.** On the trunk's `ready=gun` the hulk lies half off the right edge of the screen
+  from the moment the helm is taken (`gun-1-helm.png`), and the sinking happens at the edge. The gun cannot
+  be judged until the helm's view takes in the foe: Sea order 10, the helm in a fight, which also takes the
+  ring that lies across a small foe, a show's own line, and where the pier lies.
+- The smoke is as big as her bow and still there four seconds on (`gun-4-third.png`): half the size and gone
+  in a second and a half. Sea 10 takes it (one place in `gun.show.ts`).
+- Ruled: her timber is paid when it is taken aboard, not at the sinking. The line at the sinking says the
+  timber floats; the Blocks fly when she comes alongside. Left alone it sinks after two minutes. Fighting
+  fix 02c, with `fit()` and `mendHull` refusing anywhere but her own pier.
+- The long frame at the sinking (47 to 84 ms) goes on Platform's list of stalls. Sound is Phase 5.
