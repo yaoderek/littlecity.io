@@ -94,6 +94,59 @@ Both plays stop at the same place, 75 seconds after the first sale, and would st
   a Stall; the Stall costs 75 gold and the note does not say so (the bar does); the `hands` answers were not
   seen in the built game here, only in tests (this scene's wishes are all `nearer`).
 
+### Line 1, after the first mend (her own Windmill counted): the second dead end
+
+Seed 7 again (`b7.log`), with only her own gardens and Windmills counted: 6 the first sale; 10 to 59 nothing
+said (49 s, gold for the first Block); 59 "Gold buys Blocks. Buy one."; 62 and 65 the Garden (four squares 66
+to 71); **71 to 428 "A Windmill costs 90 gold. The Stall is earning it." (357 s, waiting for gold: 90 gold at
+0.25 a second; nothing to do, and a ripe thing stood ungathered from 105)**; 428 to 431 the Windmill; 432 and
+435 the Plaza, **its square marked on the fire's own square, where every tap is the fire's**: stopped by hand
+at 446. Mended: the Plaza square is the nearest open, level square within three steps of her Windmill and never
+the fire's; the field keeps a clear square from the fire where it can.
+
+### Line 2. Each step seen (the prepared scene `?empire=new&ready=first-mill`, seed 7)
+
+The new scene opens twenty seconds of the Stall's gold short of the Windmill, so the whole chain is asked for
+inside half a minute: the field at 3 to 10, a ripe thing at 11, a home at 12 to 15, the Windmill at 16 to 18,
+the Plaza at 20 to 23, the bakery at 24 to 28, the wish at 32 and its answer at 33 (both seeds, `m7.log` from
+line 139, `m12.log`). Every marked square was on her island's own ground, above the tray and clear of the
+cards.
+
+- `chain-field.png`: "Lay four Garden squares side by side.", the Garden in hand, one square marked on the
+  sand between the fire and the east home. Wrong: one square is marked where four are asked for (the mark
+  steps on after each tap); the square is pale on firelit sand and easy to miss; the field fills the only open
+  sand between the fire and that home.
+- `chain-mill.png`: "Set the Windmill beside the garden.", the Windmill in hand at 90 gold, the square beside
+  the patch on the fire's side. Wrong: the note says "garden" where the card says "wheat field"; the square is
+  squeezed between the fire and the patch.
+- `chain-plaza.png`: "Lay a Plaza square near the Windmill.", the square at the Windmill's foot, the field
+  grown and named. Wrong: a villager stands on the marked square; the "Wheat field" name drifts over the sand
+  below the mill and beside the mark; the square is the sand's own colour.
+- `chain-bakery.png`: the bakery standing on the plaza beside the Windmill and the field. Wrong: its name
+  reads "Shop" where the note and the card say "bakery"; it is drawn pale, like a thing not yet there; three
+  homes wish for loaves at once at five people with the bakery shut; a pencilled "Park +3 Blocks" plot (not
+  this order's) shows at the top; and in the step before it (`m7-chain-bakery-sq.png`) and in the home step
+  (`m7-town-homes-sq.png`) a two-line note lies over the House's row of kinds on the tray.
+
+### Line 3. The waits mended inside the guide
+
+- **Something ripe** (`town-ripe`): while she waits for gold or people, a ripe thing is pointed at each time
+  one stands ("Something is ripe. Tap its bubble to gather it."; one gathering paid about 30 gold, two minutes
+  of the Stall).
+- **A home when none stands empty** (`town-homes`): "No empty homes, so no boat comes. Add House blocks.", the
+  House ringed and a square marked, each time every home is full and she holds Blocks (two are kept back for
+  the bakery until it stands).
+- **The wish** (`wish-goods`): with twelve people and goods short, the wish over a door is pointed at; the tap
+  says what answers it (line 4).
+- "A Windmill costs 90 gold…" now comes after these, so it is said only when nothing can be done.
+- **No more hands**: the `chain-hands` step and its two lines are gone from all nine languages; with the bakery
+  up the card reads the offer ("7 more people, then the Flag"). Wishes show from the bakery standing, not only
+  from the Flag's idea, so the wish for loaves is what says "nobody to work it".
+- "The Stall is shut at night" is no longer said once she is buying Blocks (it sat on the note through the
+  waits).
+- Not mended, the rules': the 49 s from the first sale to the first Block when nothing is ripe (14 gold at 0.24
+  a second).
+
 ## Director's notes (2026-12-13, before the start)
 
 06e is merged. What it changes for you:
