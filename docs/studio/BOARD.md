@@ -5,44 +5,39 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground. Started 2026-12-13.** Orders in `areas/platform/orders/`:
-  - 01 robot player: dropped by Derek (he is the playtester). Order kept for the record only.
-  - 02 the freeze: **merged** (`19ba74c8`). Cause: the page's first AudioContext was built inside the
-    first click. It is made at load now and the music shares it. Trader click 16.8 ms; raid click 33 ms,
-    and 50–67 ms with the browser set to want a click before sound, as a real Chrome does. This touches
-    Free build's sound too (digest unchanged): needs Derek's yes before any deploy, with the walkers fix.
-    `tools/freeze-check.mjs` re-measures it.
-  - 03 rules split: **merged** (`c4c66542`). `empire.ts` 121 lines; rules in `src/empire/lights/{home,sea,
-    fighting,neighbours,shared}/`; both digests identical; 311 rules tests pass. Open: forts sit half in
-    Neighbours (`fortOf`, `nation`), half in Fighting; `shared/look.ts` is one function across all areas.
-  - 04 content by file name: running (`studio/platform/04-content-by-name`, worktree `wt-studio-shell`).
-- **Phase 1, two cores.**
-  - Sea survey: **merged** (`9b8ad7fe`). Core decided (`areas/sea.md`): lit water and the lamp, fitting
-    out, shipwreck as a voyage home, one way to act, the shipyard of four pieces. Orders 02–08 written.
-    **02 lamp-rules running** (`studio/sea/02-lamp-rules`, worktree `wt-studio-sea2`, Opus).
-    Queue: 02 lamp-rules → 03 the-sea-seen ∥ 06 shipyard → 04 → 05 → 07 ∥ 08 (after
-    platform 04). Pictures: `wt-studio-sea/.context/survey/`. Add to 03 when starting it: the dark sea at
-    the lamp's end stays warm (dusk rose and gold), never grey.
-  - Home survey: running (`studio/home/01-survey`, worktree `wt-studio-home`, browser, Fable).
-- Nothing waiting to merge. Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466`.
+- **Phase 0, Ground: done but for order 05** (agent files and context windows, mine). See `LOG.md`.
+- **Phase 1, the cores.**
+  - **Sea.** Core decided (`areas/sea.md`). 02 lamp rules **merged** (`b9073cb8`): lit water, the lamp's
+    reach, nothing turns her back, gold to mend, kit for gold, any ship at the helm, foundering in the rules
+    (off until 05), `nextLighthouse()`. **03 the-sea-seen running** (`studio/sea/03-the-sea-seen`,
+    worktree `wt-studio-sea3`, Fable, browser, port 5307). **06 shipyard: worktree ready
+    (`wt-studio-sea6`), starts when a browser frees.** Queue: 03 ∥ 06 → 04 → 05 → 07 ∥ 08.
+  - **Home.** Survey running (`studio/home/01-survey`, worktree `wt-studio-home`, browser, Fable).
+  - **Lighthouses** (the director's slot, `areas/lighthouses.md`). Survey running
+    (`studio/lighthouses/01-survey`, worktree `wt-studio-lh`, Fable, no browser).
+- Nothing waiting to merge. Trunk `72dd10af`. Derek's local preview (port 5198) is at `b9073cb8`.
+  Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466` (old).
 
 ## Next (in order)
 
-1. Merge Sea 02, then start Sea 03 and 06 side by side.
-2. Merge platform 04; Sea 07 and 08 wait on it.
-3. Ground order 05: agent files and context windows.
-4. Home survey when a browser is free; then each area's core orders as its survey returns. Home's core includes: the storm opening, blocks taught before gold,
-   first-person felling and fishing removed, more productive buildings.
-5. The lighthouse slot (the director's), written once Sea 02 lands `nextLighthouse()`: a place, a price
-   (900 gold, growing by half, today), a guard, a trick. About ten before the Great one. Sea's measure: each
-   within 70 columns of the last one lit for the first boat, 105 for a ketch or cog.
-6. Fighting's first sea order straight after Sea 04: `src/life/lights/sea/acts/gun.act.ts`, the `foe` mark,
-   `guns` on a ship. Waiting on it: the bandit sloop, the sea serpent.
+1. Home survey returns: read, look, merge; start Sea 06 (browser freed), then Home's first core order.
+   Home's core includes: the storm opening, blocks taught before gold, first-person felling and fishing
+   removed, more productive buildings.
+2. Sea 03 returns: look at every picture for warmth (never grey), merge, **publish the dev site and send
+   Derek the prepared links** (`ready=dark`, `heavy`, `driftwood`), then start Sea 04.
+3. Lighthouses survey returns: read, merge, start its order 02 (the chain's rules, no browser).
+4. Ground order 05: agent files and context windows.
+5. Fighting's first sea order straight after Sea 04: `src/life/lights/sea/acts/gun.act.ts`, the `foe` mark,
+   `guns` on a ship. Waiting on it: the bandit sloop, the sea serpent. Fighting's survey once Home's cores
+   are building.
+6. Small, for a fix card: the driftwood log is small from the helm; a helper in
+   `src/life/lights/sea/start.ts` for a passing line on the sea pill (asked by platform 04).
 
 ## Waiting on Derek
 
 Nothing blocks. Lower stakes, unanswered: whether the dev site should send analytics (it sends none); his
-yes for the walkers change in Free build before any deploy (`STUDIO.md` section 3, rule 2).
+yes for the walkers change and the sound fix in Free build before any deploy (`STUDIO.md` section 3,
+rule 2).
 
 To confirm when he next plays, not before: hours (my pick 10–12 over five or more days); fleet command
 from the view above with one helm takeable; blocks already cost gold (55, then 10% dearer each) and whether
@@ -66,7 +61,7 @@ that is the cost he meant.
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Two cores | 2 | 1 | 0 | 0 | Sea and Home surveys (Fable); Sea 02 (Opus) |
+| 1 Cores | 3 | 2 | 0 | 0 | Sea, Home, Lighthouses surveys (Fable); Sea 02 (Opus), Sea 03 (Fable) |
 
 ## Decisions (newest first)
 
@@ -80,6 +75,3 @@ that is the cost he meant.
   felling and fishing are deleted; the ship's gun is built once, straight after the Sea core.
 - 2026-12-13, Derek: leads are not their own chats; a fresh chat directs the studio from this handbook.
 - 2026-12-13, Derek: a campaign of several days at least; teams by area; a solid core before small content.
-- 2026-12-11: the Stall costs 60 (a newcomer following the guide could not reach 170).
-- 2026-12-10, Derek: the dev preview lives on GitHub Pages, never on the live site; its front page starts
-  the career itself, not a list of scenes.
