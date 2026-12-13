@@ -19,16 +19,16 @@ finished phases move to `LOG.md`.
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a, 10
     (the helm's view holds her ship and the foe, a thin ring round the foe, the keys' line once; seen on the
     preview in `ready=gun`), 03b (the dark water wine and plum, white whitecaps, glitter), 03e (the mist
-    cream and peach from above, unseen hills into the bank, plum night; seen) merged. Written: 06b, 06c, 07, 09, 11 her sail in a fight.
+    cream and peach from above, unseen hills into the bank, plum night; seen) merged. **12 she moors at her own berth** running (`wt-studio-moor`, Opus, rules: a bottle 6.1 columns from the berth on seed 7 stops the mooring). Written: 06b, 06c, 07, 09, 11 her sail in a fight.
   - **Fighting.** Survey and every rules order merged (02a to 09a; 09a: squads by name, `claimGarrison`,
     the ground fight); 02b the gun seen (`ready=gun`); 02c merged. **The rules are
-    whole and nothing of 03a to 09a is drawn**: 05b the duel seen merged (the sloop, both rings, crippled under oars; `ready=duel`, `ready=duel-lost`; seen; fights only 35 s). 05c the duel a real fight merged (six hits, a hard turn spoils the shot, alongside not through: seen; the scenes not reached). **05d the duel's loose ends** running (`wt-studio-duel3`, Opus, rules). 03b opens with 05b's unseen things.
+    whole and nothing of 03a to 09a is drawn**: 05b the duel seen merged (the sloop, both rings, crippled under oars; `ready=duel`, `ready=duel-lost`; seen; fights only 35 s). 05c the duel a real fight merged (six hits, a hard turn spoils the shot, alongside not through: seen; the scenes not reached). 05d merged (the hulk far from home in both scenes, the sloop shouldered aside; square on and the handle's test not reached: 05e, to write after Sea 12). 03b opens with 05b's unseen things.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. 05b the second pass merged (`ready=price-blocks`, the rower carries, the far shape steps aside: seen; the watch smoke too big, the blocks uncountable). **06 the dry-lamp card** running (`wt-studio-drylamp`, Fable, 5323). Then fallen-tower, firstlight.
-- Trunk `6fd028b4` and on: nothing waiting to merge; the gate green at `058138cd` (296 files, 1,933 tests; the 300-seed sweep timed out inside the full run, its exclude never took: use
+- Trunk `0ae7e1c0` and on: nothing waiting to merge; the gate green at `058138cd` (296 files, 1,933 tests; the 300-seed sweep timed out inside the full run, its exclude never took: use
   `--exclude '**/landing.sweep.test.ts'`; alone it passed in 114 s), not yet run at the head. Derek's local preview (port 5198) and the dev site
-  https://yaoderek.github.io/littlecity-dev/ have `6fd028b4` and on (opened there by me at `058138cd`: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `flag`, `price-blocks`, `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
+  https://yaoderek.github.io/littlecity-dev/ have `0ae7e1c0` and on (opened there by me at `058138cd`: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `flag`, `price-blocks`, `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`); the e2e files a merge touches are run by hand.
@@ -67,7 +67,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 40 | 0 | 17 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b, Home 06b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up, 06a6, 06d, Fighting 05c, 05d, Home 06e (Opus), Home 05d, 06b2, Platform 08, Sea 03e, Lighthouses 05b (Fable) |
+| 1 Cores | 4 | 40 | 0 | 18 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10, 03b, Home 06a, 06a2, 06a4, Lighthouses 05, Fighting 05b, Home 06b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d, Home 06a3, 06a5 and its follow-up, 06a6, 06d, Fighting 05c, 05d, Home 06e, Sea 12 (Opus), Home 05d, 06b2, Platform 08, Sea 03e, Lighthouses 05b (Fable) |
 
 ## Decisions (newest first)
 

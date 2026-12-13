@@ -79,3 +79,15 @@ turn budget with lines 3 to 5 not reached.
 
 **Checks.** Tests: sloop.test.ts 5, duel.test.ts 13, hand.test.ts 2: 20 passed (duel.show.test.ts not rerun).
 Typecheck clean. eslint clean on the duel and sloop folders. Free build: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `0ae7e1c0`. Free build line held, typecheck and eslint clean, the duel's and the sloop's 24
+tests pass on the trunk. 49 tool calls: stopped on budget with lines 1 and 2 (the order) mostly done.
+
+**The find that mattered.** Leaving the helm never moors her while any find of the world's plan lies
+within 6 columns, taken or not, and on seed 7 a bottle lies 6.1 columns from home's berth. That is every
+default game, not only the duel's scenes: order Sea 12, started at once.
+
+**Went where.** The mooring and a craft's length and beam on Sea's public face: Sea 12. Square on, the
+handle's test, the last 0.13 of a column, her hull by craft: Fighting 05e, written when Sea 12 is in.
