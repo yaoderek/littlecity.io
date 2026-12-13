@@ -364,9 +364,10 @@ function keeperSpot(b: Beach): P2 {
 
 /** (Home 04.) Until the first roof the two keep by the fire they lit: one kneeling at it, one across it warming her hands. */
 function dawnSpot(b: Beach, keeper: boolean): P2 {
-  if (keeper) return keeperSpot(b);
   const dx = b.wreck.x - b.fire.x, dz = b.wreck.z - b.fire.z;
   const l = Math.hypot(dx, dz) || 1;
+  // (A little further out than the keeper of old: the flames must not hide her.)
+  if (keeper) return { x: b.fire.x + (dx / l) * 0.85, z: b.fire.z + (dz / l) * 0.85 };
   return { x: b.fire.x - (dz / l) * 0.85 - (dx / l) * 0.2, z: b.fire.z + (dx / l) * 0.85 - (dz / l) * 0.2 };
 }
 
@@ -635,16 +636,17 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       const b = st.beach;
       if (!b || !st.shape || !st.held) return;
       st.held = false;
-      two().forEach((s, i) => {
+      two().forEach((s) => {
         rest(s);
-        // Up from the water's edge at the hull's side, the first with a crate in her arms.
-        const from = b.stand[i === 0 ? 0 : b.stand.length - 1]!, side = b.side;
-        s.w.at({ x: (from.x + side.x) / 2, y: side.y, z: (from.z + side.z) / 2 }, s.w.heading);
-        const up = b.stand[i % b.stand.length]!;
-        if (s.keeper) {
-          const k = keeperSpot(b);
-          s.plan.push({ go: k, face: b.fire, pose: 'tend', wait: 0.7 }, { act: () => (st.lit = true), wait: 1.2 });
-        } else s.plan.push({ load: 'crate', wait: 0.1 }, { go: { x: (up.x + b.fire.x) / 2, z: (up.z + b.fire.z) / 2 }, pose: 'tend', wait: 0.6 }, { load: null, pose: 'look', face: b.fire, wait: 1 });
+        // Up the sand from the hull's side, the one with a crate in her arms. (They walk at about half a
+        // column a second and the film is short: they are met on the last stretch of the way.)
+        const to = dawnSpot(b, !!s.keeper);
+        const dx = b.side.x - to.x, dz = b.side.z - to.z;
+        const l = Math.hypot(dx, dz) || 1, back = Math.min(l, s.keeper ? 1.5 : 1.9);
+        const x = to.x + (dx / l) * back, z = to.z + (dz / l) * back;
+        s.w.at({ x, y: groundY(st.shape!, x, z) + 0.02, z }, s.w.heading);
+        if (s.keeper) s.plan.push({ go: to, face: b.fire, pose: 'tend', wait: 0.5 }, { act: () => (st.lit = true), wait: 1 });
+        else s.plan.push({ load: 'crate', wait: 0.05 }, { go: to, face: b.fire, pose: 'tend', wait: 0.5 }, { load: null, pose: 'look', face: b.fire, wait: 1 });
       });
     },
     done() {
@@ -655,9 +657,9 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       st.fire = Math.max(st.fire, 0.7);
       two().forEach((s) => {
         // Already where the film left them: left be.
-        if (s.w.shown && s.plan.length === 0) return;
-        rest(s);
         const p = dawnSpot(b, !!s.keeper);
+        if (s.w.shown && Math.hypot(s.w.x - p.x, s.w.z - p.z) < 0.4) return;
+        rest(s);
         s.w.at({ x: p.x, y: groundY(st.shape!, p.x, p.z) + 0.02, z: p.z }, s.w.heading);
         s.w.face(b.fire.x, b.fire.z);
         s.w.still = s.keeper ? 'tend' : 'look';

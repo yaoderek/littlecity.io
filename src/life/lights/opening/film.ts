@@ -17,7 +17,7 @@
 
 import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
-import { landfallFilm } from '../landfall.system';
+import { landfallFilm, landfallOn } from '../landfall.system';
 import lines from './opening.lines';
 
 /** Seconds: the film's length, the strike, the storm gone from over the beach, and no skipping before. */
@@ -44,6 +44,8 @@ export interface OpeningHandle {
   over: boolean;
   /** The slowest drawing of the storm after its first second, ms. */
   worst: number;
+  /** Where the two people are (for tests and pictures). */
+  who(): unknown;
 }
 
 /** The sky, its cloud banks and the sea's ground colour: drawn once. */
@@ -249,7 +251,7 @@ function flash(g: CanvasRenderingContext2D, w: number, h: number, hz: number, wh
 /** Starts the opening over the page (or goes straight to its hand-over). */
 export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hide(on: boolean): void } | undefined }): void {
   const params = new URLSearchParams(window.location.search);
-  const handle: OpeningHandle = { t: 0, over: false, worst: 0 };
+  const handle: OpeningHandle = { t: 0, over: false, worst: 0, who: () => landfallOn(o.view.stage)?.settlers ?? null };
   (window as unknown as { __lcOpening?: OpeningHandle }).__lcOpening = handle;
   const stage = o.view.stage;
   const home = o.view.getCamera();
