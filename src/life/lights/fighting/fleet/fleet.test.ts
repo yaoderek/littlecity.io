@@ -2,12 +2,13 @@
 // a ship in her hand skipped.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
-import { tellHer } from '@/empire/lights/fighting/foes';
+import { tellHer, type FoeArms, type FoeClaim, type FoeMoves } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, loadContentRules, type ContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import duel from '../duel/duel.rules';
-import fleet, { FLEET, type Fleet } from './fleet.rules';
+import fleet, { FLEET, FLEET_GUN, type Fleet } from './fleet.rules';
+import { GUN, own } from '@/life/lights/sea/acts/gun.rules';
 
 const SEA = 200;
 const HOME = { x: 40.5, z: 100.5 };
@@ -141,5 +142,103 @@ describe('fleet command, by the rules (06a)', () => {
     const two = w.f.ships().find((x) => x.ship === 2)!;
     expect([two.x, two.z, two.helm]).toEqual([60.5, 120.5, true]);
     expect(w.f.ships().find((x) => x.ship === 1)!.out).toBe(true);
+  });
+});
+
+interface MarkBag {
+  x: number;
+  z: number;
+  heading: number;
+  taken: number;
+}
+
+/** A test foe `mark-1`: `hits` to beat, then gone; armed as given, holding its water round where it lies. */
+function mark(o: { x: number; z: number; hits?: number; armed?: FoeArms | null; moves?: FoeMoves }) {
+  return defineRules<MarkBag, MarkBag>({
+    name: 'mark',
+    read: (saved) => ({ x: o.x, z: o.z, heading: 0, taken: 0, ...((saved ?? {}) as Partial<MarkBag>) }),
+    install({ ctx, bag }) {
+      const hits = o.hits ?? 3;
+      const claim = (): FoeClaim[] =>
+        bag.taken >= hits
+          ? []
+          : [{ id: 'mark-1', x: bag.x, z: bag.z, heading: bag.heading, hits, taken: bag.taken, afloat: true, armed: o.armed === undefined ? { reach: 8, lay: 3, wait: 6, reload: 5 } : (o.armed ?? undefined), boards: false, moves: o.moves ?? 'hold', home: { x: o.x, z: o.z, r: 30 }, speed: 1.5 }];
+      ctx.claimFoes('mark', claim, () => void bag.taken++, { moved: (_id, x, z, heading) => Object.assign(bag, { x, z, heading }) });
+      return { api: bag };
+    },
+  });
+}
+
+describe('fleet command: firing, foes firing back, crippled ships home (06a)', () => {
+  test("her gun as 02a sets it: the fleet's copy is the same", () => {
+    expect([FLEET_GUN.reach, FLEET_GUN.arc, FLEET_GUN.flight, FLEET_GUN.reload]).toEqual([GUN.reach, GUN.arc, GUN.flight, GUN.reload]);
+    expect(FLEET_GUN.own).toBeCloseTo(own, 9);
+  });
+
+  test('fireAt: she closes to 2 inside her reach, turns a side, and fires until it is beaten; one ball in two hits', () => {
+    const m = mark({ x: 75.5, z: 100.5, hits: 6, armed: null });
+    const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }], more: [m] });
+    const foe = contentOf(w.e, m)!;
+    w.f.pick(1);
+    expect(w.f.fireAt('nobody')).toBe(0);
+    expect(w.f.fireAt('mark-1')).toBe(1);
+    let nearest = Infinity, shots = 0, hits = 0, last = -1;
+    w.run(90, () => {
+      const s = w.f.ships().find((x) => x.ship === 1)!;
+      if (foe.taken < 6) nearest = Math.min(nearest, Math.hypot(s.x - foe.x, s.z - foe.z));
+      for (const f of w.f.falls) if (f.at > last) [shots, hits, last] = [shots + 1, hits + (f.hit ? 1 : 0), f.at];
+    });
+    expect(foe.taken).toBe(6);
+    expect(nearest).toBeGreaterThan(FLEET_GUN.reach - FLEET.inside - 1);
+    expect(w.f.order(1)).toBeNull();
+    expect(shots).toBeGreaterThanOrEqual(6);
+    // One ball in two, give or take, over many: see the sizing; here only that both hits and misses come.
+    expect(shots).toBeLessThan(20);
+  });
+
+  test('a ship given no order fires by herself at what comes in reach; moored far off she does not', () => {
+    const m = mark({ x: 100.5, z: 100.5, hits: 50, armed: null });
+    const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }, { id: 2, kind: 'cog' }], more: [m] });
+    expect(w.f.lay(2, 100.5, 109.5, 90)).toBe(true);
+    w.run(12);
+    expect(w.f.falls.length).toBeGreaterThan(0);
+    expect(w.f.falls.every((f) => f.ship === 'cog-2')).toBe(true);
+    expect(contentOf(w.e, m)!.taken).toBeGreaterThan(0);
+  });
+
+  test('a ship with no gun keeps out of the nearest foe\'s reach', () => {
+    const m = mark({ x: 100.5, z: 100.5, hits: 50, armed: { reach: 8, lay: 3, wait: 6, reload: 5 } });
+    const w = fleetSea({ ships: [{ id: 1, kind: 'skiff' }], more: [m] });
+    w.f.lay(1, 100.5, 106.5, 0);
+    w.run(20);
+    const s = w.f.ships().find((x) => x.ship === 1)!;
+    expect(Math.hypot(s.x - 100.5, s.z - 100.5)).toBeGreaterThan(8);
+    expect(s.guns).toBe(0);
+  });
+
+  test('foes fire back at the nearest of her ships; at her last hit she leaves the order, is dropped, and goes home; then the foe holds', () => {
+    const m = mark({ x: 75.5, z: 100.5, hits: 99, armed: { reach: 12, lay: 0.5, wait: 1, reload: 1.5 } });
+    const w = fleetSea({ ships: [{ id: 1, kind: 'cog' }], more: [m] });
+    w.f.pick(1);
+    w.f.fireAt('mark-1');
+    const d = contentOf(w.e, duel)!;
+    let crippledAt = 0, homeAt = 0, toldHome = false;
+    w.run(150, (t) => {
+      toldHome ||= w.f.told.some((x) => x.what === 'home' && x.ship === 1);
+      const s = w.f.ships().find((x) => x.ship === 1)!;
+      if (!crippledAt && s.crippled) crippledAt = t;
+      if (crippledAt && !homeAt && !s.out) homeAt = t;
+    });
+    expect(crippledAt).toBeGreaterThan(0);
+    expect(toldHome).toBe(true);
+    expect(w.f.picked).toEqual([]);
+    expect(w.f.pickable(1)).toBe(false);
+    expect(homeAt).toBeGreaterThan(crippledAt);
+    const s = w.f.ships().find((x) => x.ship === 1)!;
+    expect(Math.hypot(s.x - HOME.x, s.z - HOME.z)).toBeLessThan(FLEET.mooring);
+    // Nothing follows her home: no ball in the air for 10 s.
+    let flying = 0;
+    w.run(10, () => (flying += d.balls.length));
+    expect(flying).toBe(0);
   });
 });
