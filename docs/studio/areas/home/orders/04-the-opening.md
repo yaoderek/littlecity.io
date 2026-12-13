@@ -1,6 +1,6 @@
 # 04 the opening: the storm, the wreck, dawn on the beach, and the first roof         (core)
-Model: Fable   Branch: studio/home/04-the-opening   From: lights/main once 02 has merged
-Starts: after 02. May run beside 03. Browser: yes; this order is judged by eye.
+Model: Fable   Branch: studio/home/04-the-opening   From: lights/main once 02 and 02b have merged
+Starts: after 02b. May run beside 03. Browser: yes; this order is judged by eye.
 
 ## What the player gets
 A new Empire begins at sea at night: "Welcome to Empire mode", rain, one small boat with a lantern,

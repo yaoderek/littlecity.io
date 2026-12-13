@@ -1,6 +1,6 @@
 # 03 what goods are for: eaten, sold, kept; a wish; a till; people from the first town         (core)
 Model: Opus   Branch: studio/home/03-what-goods-are-for   From: lights/main once 02 has merged
-Starts: after 02. May run beside 04 and 05 (they touch no rules). Browser: one short run for the pictures.
+Starts: after 02 (the rules half; may run beside 02b). May run beside 04 and 05 (they touch no rules). Browser: one short run for the pictures.
 
 ## What the player gets
 Every building that makes something now matters to somebody: people are happier for each different good

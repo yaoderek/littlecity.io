@@ -46,6 +46,8 @@ Seen in the built game, pictures in `.context/sea-04/`:
   `repair`) still says "The boat needs {n} Blocks to mend" and tests `f.blocks`: it must say gold and test
   gold, in nine languages. These are this order's.
 - Platform 04 has merged: scenes and content lines are found by file name (HOW-TO-WORK.md).
+- From Home's survey: after the Flag the town still says "The boat needs 20 Blocks to mend", and the
+  mend pill in `ready=works` is cut off by the top of the screen. Both are yours with the 150 gold mend.
 
 ## Yours to touch
 `src/life/lights/sea/**` (new `acts/`), `src/life/lights/finds/**`, `src/ui/lights/finds.ts` and its css,
