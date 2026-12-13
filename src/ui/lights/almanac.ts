@@ -1,33 +1,40 @@
-// The Empire's almanac (Home 05). Owner: Home. Free build's almanac (src/ui/guide.ts) is not this and is
+// The Empire's almanac (Home 05, 05c). Owner: Home. Free build's almanac (src/ui/guide.ts) is not this and is
 // not touched: in an Empire its button is put away (almanac.css) and this one stands in its place.
 //
-// A paper spread over the middle of the town, at most 60% of the screen wide, the town seen round it. A tap
-// outside it or Esc closes it; the view does not move.
+// One sheet of paper beside the town: on the side of the screen away from the fire, never wider than 40% of
+// the screen, the town alive behind it. Esc, its button or a tap anywhere outside it closes it; the view does
+// not move.
 //
-//   left page    three to try next, from the rules (`suggestions()`; before them the first shape not yet
-//                found): each drawn large as its Blocks, numbered in the order they are set down, its name,
-//                and under it what it gives as a picture and a word
-//   right page   everything found, small and in colour; what is offered and not yet found, in grey pencil.
-//                A building whose idea has not come is not shown.
+//   To try next  three from the rules (`suggestions()`; before them the first shape not yet found). Each is a
+//                drawing of the finished building as the game draws it (the picture Free build's almanac
+//                shows; the two first shapes have theirs in public/guide/first/), its name, under it how to
+//                make it (its Blocks where they go, each kind in the game's own colours, and the tray's own
+//                picture of each kind with how many) and the Blocks it brings, as a number.
+//   Found        everything found, small and in colour; what is offered and not yet found as a pencil
+//                outline of the same drawing. A building whose idea has not come is not shown.
 //
 // A tap on a drawing pencils that building's plot on the ground where it fits (the town's pencil,
-// src/life/lights/shore/pencil.system.ts) and closes the spread. The button appears with the first
+// src/life/lights/shore/pencil.system.ts) and closes the sheet. The button appears with the first
 // Discovery. This is where the three suggestions of the old card The town asks now live.
 
+import { prizeFor, recipeOf } from '@/empire/lights/home/discover';
+import { BEFORE_GOLD } from '@/empire/lights/home/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
-import firstShape, { SHAPE_ENTRY, shapeOfEntry, type Shape } from '@/life/lights/home/first-shape/first-shape.rules';
+import { COLLECTION } from '@/guide/collection';
+import firstShape, { PAY, SHAPE_ENTRY, shapeOfEntry, type Shape } from '@/life/lights/home/first-shape/first-shape.rules';
 import { recipePieces, type RecipePiece } from '@/life/lights/shore/pencil';
+import { PALETTE, RAMPS } from '@/style/palette';
 import { el, iconButton } from '../dom';
 import { pictureUrl } from '../guide';
-import type { Empire, Good } from './api';
+import { hasIcon, icon } from '../icons';
+import type { Empire } from './api';
 import lines from './almanac.lines';
-import { goodPicture } from './goods';
+import { blockIcon } from './block-icon';
 import { discoveryName } from './names';
-import { goodName } from './words';
 import './almanac.css';
 
 export interface Almanac {
-  /** The button (hidden until the first Discovery) and the spread with the ground it closes on. */
+  /** The button (hidden until the first Discovery) and the sheet with the ground it closes on. */
   readonly button: HTMLElement;
   readonly el: HTMLElement;
   readonly isOpen: boolean;
@@ -42,31 +49,29 @@ export interface Almanac {
 
 type AlmanacEmpire = Pick<Empire, 'suggestions' | 'knows' | 'teach' | 'snapshot'>;
 
-/** What a building gives, where it is more than its prize of Blocks. */
-const GIVES: Readonly<Record<string, Good | 'sell'>> = {
-  orchard: 'apples',
-  pier: 'fish',
-  'wheat-field': 'grain',
-  windmill: 'flour',
-  bakery: 'loaves',
-  paddock: 'wool',
-  'herb-garden': 'herbs',
-  hives: 'honey',
-  'market-stall': 'sell',
-  stall: 'sell',
-  market: 'sell',
-  shop: 'sell',
-};
-const SELL = `<svg class="lc-good" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l2-5h12l2 5z" fill="#d9663f" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 10v10M18 10v10M4 15h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
-
 /** The first shapes' own recipes: two House Blocks. */
 const SHAPES: Readonly<Record<Shape, readonly RecipePiece[]>> = {
   beside: [{ x: 0, y: 0, z: 0, kind: 'house', flat: false }, { x: 1, y: 0, z: 0, kind: 'house', flat: false }],
   top: [{ x: 0, y: 0, z: 0, kind: 'house', flat: false }, { x: 0, y: 1, z: 0, kind: 'house', flat: false }],
 };
 
-const WALL: Readonly<Record<string, string>> = { house: '#f3dfbf', tower: '#d9d3ca', marble: '#f2efe8', pillar: '#ece8df', arch: '#e3d6c0', dock: '#c9ad84', stairs: '#d8cdb9', fence: '#bd9c70', wall: '#c2bcb1', auto: '#f3dfbf' };
-const FLAT: Readonly<Record<string, string>> = { garden: '#b9d48a', field: '#e3cf7a', path: '#dccba8', plaza: '#d9d2c5', floor: '#cfe0a6' };
+// Each kind of Block in the game's own colours (src/style/palette.ts, as the tray's pictures use them): its
+// walls and its top, so a House reads as a House (plaster under a red roof), a Tower as a Tower (stone under
+// blue), a Dock as timber; what lies flat is its ground's colour.
+const STONE = PALETTE.stone, WOOD = PALETTE.wood;
+const BLOCK: Readonly<Record<string, readonly [wall: string, top: string]>> = {
+  house: [RAMPS.wall[0]!, RAMPS.roof[0]!],
+  auto: [RAMPS.wall[0]!, RAMPS.roof[0]!],
+  tower: [STONE, RAMPS.roof[1]!],
+  arch: [STONE, RAMPS.stone[4]!],
+  wall: [STONE, RAMPS.stone[4]!],
+  pillar: [PALETTE.marble, PALETTE.marble],
+  marble: [PALETTE.marble, PALETTE.marble],
+  stairs: [RAMPS.stone[1]!, STONE],
+  dock: [RAMPS.wood[3]!, WOOD],
+  fence: [RAMPS.wood[3]!, WOOD],
+};
+const FLAT: Readonly<Record<string, string>> = { garden: PALETTE.garden, field: PALETTE.yellow, path: PALETTE.path, plaza: PALETTE.plaza, floor: PALETTE.grass };
 const shade = (hex: string, k: number): string => {
   const n = parseInt(hex.slice(1), 16);
   const c = (v: number): number => Math.max(0, Math.min(255, Math.round(v * k)));
@@ -74,8 +79,9 @@ const shade = (hex: string, k: number): string => {
 };
 
 /**
- * A recipe drawn as its Blocks: each a small box in pencil and flat colour, seen from the corner, numbered on
- * its top in the order it is set down (`numbers`); a piece that lies flat is a tile on the ground.
+ * A recipe drawn as its Blocks where they go: each a small box in pencil and its kind's colours (BLOCK), seen
+ * from the corner, numbered on its top in the order it is set down (`numbers`); a piece that lies flat is a
+ * tile of its ground's colour.
  */
 export function drawBlocks(pieces: readonly RecipePiece[], numbers: boolean): string {
   if (pieces.length === 0) return '';
@@ -96,19 +102,26 @@ export function drawBlocks(pieces: readonly RecipePiece[], numbers: boolean): st
   // (Numbers only where they help: a recipe of a few Blocks. Counted over the Blocks, not the tiles.)
   const nth = new Map<number, number>();
   let n = 0;
-  pieces.forEach((p, i) => void (!p.flat && nth.set(i, ++n)));
+  pieces.forEach((p, i) => void (!p.flat && p.kind !== 'tree' && nth.set(i, ++n)));
   const numbered = numbers && n <= 9;
   for (const { p, i } of order) {
     if (p.flat) {
       const c = FLAT[p.kind] ?? FLAT.floor!;
-      out.push(`<polygon points="${pts([px(p.x, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z + 1), px(p.x, p.y + 1, p.z + 1)])}" fill="${c}"/>`);
+      out.push(`<polygon data-kind="${p.kind}" points="${pts([px(p.x, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z + 1), px(p.x, p.y + 1, p.z + 1)])}" fill="${c}"/>`);
       continue;
     }
-    const c = WALL[p.kind] ?? '#e9dfcd';
+    if (p.kind === 'tree') {
+      // A tree is a tree: a round crown on its trunk.
+      const [bx, by] = px(p.x + 0.5, p.y, p.z + 0.5);
+      pts([[bx - 12, by - 30], [bx + 12, by + 1]]);
+      out.push(`<path data-kind="tree" d="M${bx.toFixed(1)} ${by.toFixed(1)} v-10" fill="none" stroke="${PALETTE.trunk}" stroke-width="3.4" stroke-linecap="round"/><circle data-kind="tree" cx="${bx.toFixed(1)}" cy="${(by - 18).toFixed(1)}" r="11" fill="${PALETTE.leafDark}" stroke="#5b5550" stroke-width="1.6"/>`);
+      continue;
+    }
+    const [c, lid] = BLOCK[p.kind] ?? BLOCK.house!;
     const top = pts([px(p.x, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z + 1), px(p.x, p.y + 1, p.z + 1)]);
     const left = pts([px(p.x, p.y + 1, p.z + 1), px(p.x + 1, p.y + 1, p.z + 1), px(p.x + 1, p.y, p.z + 1), px(p.x, p.y, p.z + 1)]);
     const right = pts([px(p.x + 1, p.y + 1, p.z), px(p.x + 1, p.y + 1, p.z + 1), px(p.x + 1, p.y, p.z + 1), px(p.x + 1, p.y, p.z)]);
-    out.push(`<polygon points="${left}" fill="${shade(c, 0.86)}"/><polygon points="${right}" fill="${shade(c, 0.72)}"/><polygon points="${top}" fill="${c}"/>`);
+    out.push(`<polygon points="${left}" fill="${c}"/><polygon points="${right}" fill="${shade(c, 0.86)}"/><polygon data-kind="${p.kind}" points="${top}" fill="${lid}"/>`);
     if (numbered) {
       const [tx, ty] = px(p.x + 0.5, p.y + 1, p.z + 0.5);
       out.push(`<text x="${tx.toFixed(1)}" y="${(ty + 3.6).toFixed(1)}" text-anchor="middle" class="lc-almanac-n">${nth.get(i)}</text>`);
@@ -118,32 +131,83 @@ export function drawBlocks(pieces: readonly RecipePiece[], numbers: boolean): st
   return `<svg class="lc-almanac-draw" viewBox="${(x0 - pad).toFixed(1)} ${(y0 - pad).toFixed(1)} ${(x1 - x0 + pad * 2).toFixed(1)} ${(y1 - y0 + pad * 2).toFixed(1)}" aria-hidden="true">${out.join('')}</svg>`;
 }
 
+/** A kind the tray has no picture of: a tile of its ground's colour. */
+const tile = (kind: string): string => `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14 L42 24 L24 34 L6 24 Z" fill="${FLAT[kind] ?? BLOCK[kind]?.[0] ?? FLAT.floor!}" stroke="${PALETTE.ink}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
 const piecesOf = (entry: string): readonly RecipePiece[] => {
   const shape = shapeOfEntry(entry);
   return shape ? SHAPES[shape] : recipePieces(entry);
 };
 
+/** How many of each kind a recipe takes, in the order they are first set down. */
+export function kindsOf(pieces: readonly RecipePiece[]): { kind: string; n: number }[] {
+  const out: { kind: string; n: number }[] = [];
+  for (const p of pieces) {
+    const k = p.kind === 'auto' ? 'house' : p.kind;
+    const have = out.find((x) => x.kind === k);
+    if (have) have.n++;
+    else out.push({ kind: k, n: 1 });
+  }
+  return out;
+}
+
+/** The finished building's picture: the game's own drawing of it (the first shapes' are in their own folder). */
+export function drawingUrl(entry: string): string {
+  const shape = shapeOfEntry(entry);
+  return shape ? `${import.meta.env.BASE_URL}guide/first/${shape}.webp` : pictureUrl(entry);
+}
+
+/**
+ * The Blocks a Discovery brings when it is built as drawn (the rules' own sums: the first shapes' PAY; any
+ * other, half its recipe's Blocks, 2 to 12, and before gold is known the first few 2 to 4). Built inside its
+ * pencilled plot it brings half as much again; that is told when it comes, not promised here.
+ */
+export function paysOf(e: AlmanacEmpire, entry: string, shapes: readonly Shape[] | null, made: number): number {
+  if (shapeOfEntry(entry)) return (shapes?.length ?? 0) === 0 ? PAY.first : PAY.next;
+  const found = COLLECTION.find((x) => x.id === entry);
+  if (!found) return BEFORE_GOLD.prizeMin;
+  const blocks = prizeFor(recipeOf(found).blocks).blocks;
+  return !e.knows('gold') && made < BEFORE_GOLD.first ? Math.max(BEFORE_GOLD.prizeMin, Math.min(BEFORE_GOLD.prizeMax, blocks)) : blocks;
+}
+
 /** What the Empire's almanac shows now: three to try next, everything found, and what is offered (pure but for the rules it reads). */
-export function almanacPages(e: AlmanacEmpire, shapes: readonly Shape[] | null): { next: string[]; found: string[]; offered: string[] } {
+export function almanacPages(e: AlmanacEmpire, shapes: readonly Shape[] | null): { next: string[]; found: string[]; offered: string[]; made: number } {
   const firsts = shapes ? (['beside', 'top'] as const).filter((x) => !shapes.includes(x)).map((x) => SHAPE_ENTRY[x]) : [];
-  const offered = [...firsts, ...e.suggestions().map((x) => x.entry)];
+  let offered: string[] = firsts;
   let made: string[];
   try {
+    offered = [...firsts, ...e.suggestions().map((x) => x.entry)];
     const snap = e.snapshot() as { discovered?: unknown };
     made = Array.isArray(snap.discovered) ? snap.discovered.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     made = [];
   }
-  return { next: offered.slice(0, 3), found: [...(shapes ?? []).map((x) => SHAPE_ENTRY[x]), ...made], offered };
+  return { next: offered.slice(0, 3), found: [...(shapes ?? []).map((x) => SHAPE_ENTRY[x]), ...made], offered, made: made.length };
 }
 
-export function createAlmanac(empire: () => Empire, o: { pencil?(entry: string): boolean } = {}): Almanac {
+/** The side of the screen the sheet takes: away from the fire, so the fire stays in sight (right when it is not known). */
+export function sideFor(fireX: number | null, width: number): 'left' | 'right' {
+  return fireX !== null && Number.isFinite(fireX) && fireX > width / 2 ? 'left' : 'right';
+}
+
+// A drawing not found yet is the same drawing in pencil alone: its dark lines kept, in pencil's colour, the
+// paint and the grass let go (never a grey smudge of the picture).
+const PENCIL = `<svg class="lc-almanac-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="lc-almanac-pencil" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.33  0 0 0 0 0.30  0 0 0 0 0.28  -1.8 -3.54 -0.66 0 4.3" result="ink"/><feComposite in="ink" in2="SourceAlpha" operator="in"/></filter></svg>`;
+
+export interface AlmanacOptions {
+  /** Pencils the entry's plot on the ground by her town. */
+  pencil?(entry: string): boolean;
+  /** Where the fire is on the screen now (px from the interface's left), or null. */
+  fire?(): readonly [number, number] | null;
+}
+
+export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Almanac {
   // (Free build's almanac button, the same picture: one look per thing.)
   const button = iconButton('guide', lines.line('almanac.open'), { class: 'lc-round lc-almanac-open', attrs: { hidden: '', 'data-ui': 'almanac-open', 'aria-expanded': 'false' } });
-  const left = el('div', { class: 'lc-almanac-page lc-almanac-left', attrs: { 'data-ui': 'almanac-next' } });
-  const right = el('div', { class: 'lc-almanac-page lc-almanac-right', attrs: { 'data-ui': 'almanac-found' } });
-  const spread = el('div', { class: 'lc-card lc-almanac-spread', attrs: { role: 'dialog', 'aria-label': lines.line('almanac.open'), 'data-ui': 'almanac' } }, [left, right]);
-  const root = el('div', { class: 'lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground' } }, [spread]);
+  const next = el('div', { class: 'lc-almanac-page', attrs: { 'data-ui': 'almanac-next' } });
+  const found = el('div', { class: 'lc-almanac-page lc-almanac-found', attrs: { 'data-ui': 'almanac-found' } });
+  const sheet = el('div', { class: 'lc-card lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': lines.line('almanac.open'), 'data-ui': 'almanac' } }, [next, found]);
+  const root = el('div', { class: 'lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground', 'data-side': 'right' } }, [el('span', { html: PENCIL }), sheet]);
   let isOpen = false;
   const shapes = (): readonly Shape[] | null => {
     try {
@@ -156,42 +220,62 @@ export function createAlmanac(empire: () => Empire, o: { pencil?(entry: string):
     api.close();
     if (!shapeOfEntry(entry)) o.pencil?.(entry);
   };
-  const gives = (entry: string): HTMLElement => {
-    const g = GIVES[entry];
-    const [pic, word] = g === 'sell' ? [SELL, lines.line('almanac.sell')] : g ? [goodPicture(g), goodName(g)] : [goodPicture('blocks'), lines.line('almanac.blocks')];
-    return el('span', { class: 'lc-almanac-gives' }, [el('span', { html: pic, attrs: { 'aria-hidden': 'true' } }), el('span', { text: word })]);
-  };
-  const small = (entry: string, found: boolean): HTMLElement => {
+  const drawing = (entry: string, w: number, h: number): HTMLElement =>
+    el('img', { class: 'lc-almanac-drawing', attrs: { src: drawingUrl(entry), alt: '', width: String(w), height: String(h), decoding: 'async', draggable: 'false' } });
+  const small = (entry: string, isFound: boolean): HTMLElement => {
     const name = discoveryName(entry);
-    const pic = shapeOfEntry(entry)
-      ? el('span', { class: 'lc-almanac-pic', html: drawBlocks(piecesOf(entry), false) })
-      : el('img', { class: 'lc-almanac-pic', attrs: { src: pictureUrl(entry), alt: '', width: '44', height: '33', loading: 'lazy', decoding: 'async', draggable: 'false' } });
     return el(
       'button',
-      { class: `lc-almanac-small${found ? '' : ' lc-almanac-grey'}`, attrs: { type: 'button', 'data-entry': entry, 'data-found': String(found), title: name, 'aria-label': name }, on: { click: () => choose(entry) } },
-      [pic, el('span', { text: name })],
+      { class: `lc-almanac-small${isFound ? '' : ' lc-almanac-unfound'}`, attrs: { type: 'button', 'data-entry': entry, 'data-found': String(isFound), title: name, 'aria-label': name }, on: { click: () => choose(entry) } },
+      [drawing(entry, 56, 42), el('span', { text: name })],
     );
   };
   const fill = (): void => {
-    const p = almanacPages(empire(), shapes());
-    left.replaceChildren(
+    const e = empire();
+    const have = shapes();
+    const p = almanacPages(e, have);
+    next.replaceChildren(
       el('h3', { text: lines.line('almanac.try') }),
-      ...p.next.map((entry) =>
-        el('button', { class: 'lc-almanac-try', attrs: { type: 'button', 'data-entry': entry }, on: { click: () => choose(entry) } }, [
-          el('span', { class: 'lc-almanac-big', html: drawBlocks(piecesOf(entry), true) }),
-          el('span', { class: 'lc-almanac-words' }, [el('b', { text: discoveryName(entry) }), gives(entry)]),
-        ]),
+      el(
+        'div',
+        { class: 'lc-almanac-three' },
+        p.next.map((entry) => {
+          const pieces = piecesOf(entry);
+          const n = paysOf(e, entry, have, p.made);
+          return el('button', { class: 'lc-almanac-try', attrs: { type: 'button', 'data-entry': entry }, on: { click: () => choose(entry) } }, [
+            drawing(entry, 112, 84),
+            el('b', { text: discoveryName(entry) }),
+            el('span', { class: 'lc-almanac-make', html: drawBlocks(pieces, true) }),
+            el(
+              'span',
+              { class: 'lc-almanac-kinds' },
+              kindsOf(pieces).map((k) => el('span', { class: 'lc-almanac-kind', attrs: { 'data-kind': k.kind } }, [el('span', { html: hasIcon(k.kind) ? icon(k.kind) : tile(k.kind), attrs: { 'aria-hidden': 'true' } }), el('span', { text: `×${k.n}` })])),
+            ),
+            el('span', { class: 'lc-almanac-pay', attrs: { 'data-pay': String(n) } }, [el('span', { html: blockIcon('lc-almanac-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('almanac.pay', { n }) })]),
+          ]);
+        }),
       ),
     );
-    const grey = p.offered.filter((x) => !p.found.includes(x));
-    right.replaceChildren(el('h3', { text: lines.line('almanac.found') }), el('div', { class: 'lc-almanac-grid' }, [...p.found.map((x) => small(x, true)), ...grey.map((x) => small(x, false))]));
+    const not = p.offered.filter((x) => !p.found.includes(x));
+    found.replaceChildren(el('h3', { text: lines.line('almanac.found') }), el('div', { class: 'lc-almanac-grid' }, [...p.found.map((x) => small(x, true)), ...not.map((x) => small(x, false))]));
+  };
+  /** Beside the town: the sheet takes the side of the screen the fire is not on. */
+  const place = (): void => {
+    let at: readonly [number, number] | null = null;
+    try {
+      at = o.fire?.() ?? null;
+    } catch {
+      at = null;
+    }
+    const w = root.parentElement?.getBoundingClientRect().width ?? window.innerWidth;
+    root.dataset.side = sideFor(at ? at[0] : null, w);
   };
   const onKey = (ev: KeyboardEvent): void => {
     if (ev.key !== 'Escape' || !isOpen) return;
     ev.stopPropagation();
     api.close();
   };
-  // A tap on the ground round the spread closes it, and goes no further (nothing is built by it).
+  // A tap on the ground round the sheet closes it, and goes no further (nothing is built by it).
   root.addEventListener('pointerdown', (ev) => {
     ev.stopPropagation();
     if (ev.target === root) api.close();
@@ -210,6 +294,7 @@ export function createAlmanac(empire: () => Empire, o: { pencil?(entry: string):
       if (isOpen) return;
       isOpen = true;
       fill();
+      place();
       root.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       empire().teach('almanac');

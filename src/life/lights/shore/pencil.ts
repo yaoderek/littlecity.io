@@ -140,7 +140,7 @@ export function recipePieces(entry: string): readonly RecipePiece[] {
       const world = buildScenario(guideScenario(e)).world;
       const raw: (RecipePiece & { seq: number })[] = [];
       let n = 0;
-      for (const [c, f] of world.floors) raw.push({ x: keyX(c), y: keyY(c), z: keyZ(c), kind: String((f as { kind?: unknown }).kind ?? 'floor'), flat: true, seq: Number((f as { seq?: unknown }).seq ?? n++) });
+      for (const [c, f] of world.floors) raw.push({ x: keyX(c), y: keyY(c), z: keyZ(c), kind: typeof f === 'string' ? f : String((f as { kind?: unknown }).kind ?? 'floor'), flat: true, seq: Number((f as { seq?: unknown }).seq ?? n++) });
       for (const [c, b] of world.blocks) raw.push({ x: keyX(c), y: keyY(c), z: keyZ(c), kind: String(b.kind), flat: false, seq: Number(b.seq) });
       raw.sort((a, b) => a.seq - b.seq);
       const x0 = Math.min(...raw.map((r) => r.x)), y0 = Math.min(...raw.map((r) => r.y)), z0 = Math.min(...raw.map((r) => r.z));
