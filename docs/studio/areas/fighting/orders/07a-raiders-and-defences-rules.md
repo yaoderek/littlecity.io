@@ -50,6 +50,47 @@ Results. `src/life/lights/sea/acts/README.md` (a slot's shape).
 Drawings and pictures (07b). New buildings: a defence rides on a piece she can already build.
 
 ## Result   (the builder fills this in, then stops)
+Built on `studio/fighting/07a-raiders-and-defences-rules`, rules only, in five commits (b606827f red-sails
+and torchmen, b2153397 gold-thieves, c60c3bd1 the defences, bab60df0 the scenes and old saves, then this note).
+
+**Done**
+- The raiders' slot: `src/life/lights/fighting/raiders/<name>/` found by file name (`raiders/index.ts`);
+  `planRaid` takes the kind's `shape` and names none. `raiders/README.md` says how to add one.
+  - `torchmen`: `torchmen.test.ts` shows raids with it in set out at the same times and sizes as without,
+    and carry off the same gold (10%, 50 at most, 15 the first time).
+  - `red-sails`: `red-sails.test.ts`: the assault comes at the same time and size as before with a horn, never
+    as a common raid; 3 to 5 red longships of four, three hits sink one; asked for as a raid it is three of
+    four and, beaten off, weakens their fort as the assault does; asked for first, it is not the gentle first
+    raid. `src/empire/lights/sim.test.ts` (16) and `war.test.ts` pass, so chapter 6 ends as today.
+  - `gold-thieves`: `gold-thieves.test.ts`: never the first two raids, about one in four after; a skiff of two,
+    hull 1, no torches, straight for the gold, ashore at most 40 s; 30 from 300 gold, 50 from 1000.
+- The defences' slot: `src/life/lights/fighting/defences/<name>/`, `defineDefence` in `defence.ts`; `defend`
+  gathers pieces by `rides` and `reach` and reads `joins` and `bell`, never a name. `defences/README.md`.
+  - `cannon`, `troop`, `squad`: each test shows the same outcome as handing them in directly, every size.
+  - `watch`: `watch.test.ts`: lands at 80 s, a Tower 13 columns off does nothing, the first ball hits.
+  - `buckets`: `buckets.test.ts`: catching takes 12 s within 8 columns, the first is put out and only it,
+    9 columns off is unchanged.
+- Sized by test (300 seeds a size): `watch.sizing.test.ts`: Cannons alone 49.4% over all, with watch 26.3%,
+  below at every size (0.58 vs 0.61, 0.29 vs 0.43, 0.10 vs 0.41). `buckets.sizing.test.ts`: 64.3%.
+  `gold-thieves.test.ts`: gold taken all 300 times with no defence, never with a troop 0 to 10 columns off.
+  No number was moved from the spec.
+- Scenes, all at midday with the raid setting out within 10 s and every home reached: `raid-red`,
+  `raid-thieves`, `raid-watch`, `raid-buckets`, each with a `<name>.scene.test.ts` opening it as the shell does.
+- Lines in nine languages for every entry; a test through `createEmpire` beside every entry.
+- Contracts kept: `markFor`, `planRaid`, `holdRaids`, `defend(plan, defences, seed)`; `ASSAULT` still exported.
+- Old saves: `raiders/old-saves.test.ts`: a raid under way, a raid due and held, and a gold-thieves raid
+  under way all load and mean the same.
+
+**Not done, and Asks**
+- The `raid` event carries no kind (`lights-api.ts` is not mine): life reads it with `raiderOf(e, id)`.
+- Nothing calls the lights `planRaid` or `defend` yet: the show must hand `defencesOf(pieces)` with piece
+  kinds `cannon`, `castle`, `barracks`, `tower`, `fountain`.
+- Red-sails waits on `notice`: there is no "lighthouse of theirs" in the code yet.
+- Red-sails' numbers stay in the shared `ASSAULT` (read by `battle.ts` and `neighbours/rules.ts`).
+- The rules remember a raid's kind for the last 4 raid ids only.
+- `raid-buckets` keeps the `raid` scene's Lightning; the scenes' keep is Free build marble, 3 floors on
+  2×2: whether life reads it as a castle is the show's part.
+- The `every-scene` check will now include the four scenes; I ran only their own tests.
 
 ## Director's notes (2026-12-13, before the start)
 - 04a2 has merged since this was written (read its Result and my notes under it): a Cannon alone fires
