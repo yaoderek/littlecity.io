@@ -12,6 +12,7 @@ import { findProducers } from '../home/gold';
 import { countWants } from '../home/happiness';
 import { findWalks, homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
+import { findPieceYards } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
 import { ownerOf } from './own';
@@ -122,13 +123,17 @@ export function installLook(ctx: Ctx): void {
     const slips = new Map<number, number>();
     for (const ft of shape.features) if (ft.type === 'slipway' && ft.variant === 'way') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
     ctx.yardList = [];
+    const oldYard = new Set<CellKey>();
     for (const [id, r] of shape.roles) {
       if (r.role !== 'shipyard' || ruined.has(id)) continue;
       const st = shape.structures.get(id);
       if (!st || st.cells.length === 0 || !own.mine(st.cells)) continue;
       const anchor = Math.min(...st.cells);
       ctx.yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slips.get(id) ?? 0 });
+      for (const c of st.cells) oldYard.add(c);
     }
+    // Sea 06: the shipyards of four pieces (slip, quay, timber shed, sail loft set touching), ../sea/yard.ts.
+    if (ctx.isWater) for (const y of findPieceYards(w, ctx.isWater, own.mine, oldYard)) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip });
     // Stage 5a: barracks (the Pieces owner's recognised building, role `barracks`) and the town each stands in.
     ctx.barracksList = [];
     for (const [id, r] of shape.roles) {
