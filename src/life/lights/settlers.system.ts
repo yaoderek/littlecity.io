@@ -27,12 +27,15 @@ import { onTwos } from '../motion/twos';
 import { nodeCentre } from '../people/walk';
 import { empireOf, landingOf, type TownEmpire } from './empire';
 import { clearLandOf } from './shore/clear';
+import { takePromised, type BowLamp } from './shore/promised';
 import { groundY, isLand, Paths, type P2 } from './paths';
 import { capFor } from './view';
 import { Walker, type Pt } from './walker';
 
 /** How far out in the mist a skiff comes from and goes back to (columns). */
 export const FAR = 30;
+/** Shores tried for a way in before a landing is said to have none. */
+const TRIES = 24;
 /** Sailing speed, columns a second. */
 const SPEED = 1.6;
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -52,10 +55,12 @@ export interface Landfall {
  * cove, a little apart from the wreck; the berth just off it; the way in a straight run of open water from
  * FAR columns out (the bearing nearest straight out to sea that is clear all the way). `ok(x, z)`: the shore
  * column may be used (Round A: inside the light, within frame of the landing); `r` how far round `cove` to look.
+ * Home 05b: where the shore nearest the cove has no way in (the cove's head is a stream), the next that has
+ * one is taken: the nearest `side` when one is given (the fire: the town's own bank), else the next nearest the cove.
  */
-export function findLandfall(shape: ShapePlan, cove: P2, avoid: P2 | null, ok: (x: number, z: number) => boolean = () => true, r = 9): Landfall | null {
+export function findLandfall(shape: ShapePlan, cove: P2, avoid: P2 | null, ok: (x: number, z: number) => boolean = () => true, r = 9, side: P2 | null = null): Landfall | null {
   const water = (x: number, z: number): boolean => !isLand(shape, x, z);
-  let best: { x: number; z: number; d: number; dir: number } | null = null;
+  const found: { x: number; z: number; d: number; dir: number }[] = [];
   const cx = Math.floor(cove.x), cz = Math.floor(cove.z);
   for (let dz = -r; dz <= r; dz++) {
     for (let dx = -r; dx <= r; dx++) {
@@ -66,25 +71,39 @@ export function findLandfall(shape: ShapePlan, cove: P2, avoid: P2 | null, ok: (
       for (let d = 0; d < 4; d++) {
         const [ax, az] = DIR4[d]!;
         if (!water(x + ax + 0.5, z + az + 0.5) || !water(x + 2 * ax + 0.5, z + 2 * az + 0.5)) continue;
-        const dist = Math.hypot(dx, dz);
-        if (!best || dist < best.d) best = { x, z, d: dist, dir: d };
+        found.push({ x, z, d: Math.hypot(dx, dz), dir: d });
       }
     }
   }
-  if (!best) return null;
-  const [ax, az] = DIR4[best.dir]!;
-  const shore = { x: best.x + 0.5 + ax * 0.35, y: CELL_H + 0.02, z: best.z + 0.5 + az * 0.35 };
-  const berth = { x: best.x + 0.5 + ax * 1.5, z: best.z + 0.5 + az * 1.5 };
-  // The way out: the bearing nearest straight out from the shore with open water all the way.
-  const out = Math.atan2(ax, az);
-  for (let k = 0; k <= 18; k++) {
-    const a = out + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18);
-    const sx = Math.sin(a), sz = Math.cos(a);
-    let clear = true;
-    for (let s = 1; s <= FAR && clear; s += 0.5) clear = water(berth.x + sx * s, berth.z + sz * s) && water(berth.x + sx * s + sz * 0.8, berth.z + sz * s - sx * 0.8) && water(berth.x + sx * s - sz * 0.8, berth.z + sz * s + sx * 0.8);
-    if (!clear) continue;
-    // It comes in bow first: heading from far to the berth.
-    return { berth, yaw: a + Math.PI, shore, far: { x: berth.x + sx * FAR, z: berth.z + sz * FAR } };
+  // The nearest the cove that has a way in (Home 05b: where the cove's head is a stream the nearest shore
+  // has none, and no boat ever came). A shore beside one that had no way in is passed over, and at most
+  // TRIES are tried.
+  found.sort((a, b) => a.d - b.d);
+  if (side && found.length > 1) {
+    const from = (f: { x: number; z: number }): number => Math.hypot(f.x + 0.5 - side.x, f.z + 0.5 - side.z);
+    const rest = found.slice(1).sort((a, b) => from(a) - from(b));
+    found.length = 1;
+    found.push(...rest);
+  }
+  const failed: { x: number; z: number }[] = [];
+  for (const best of found) {
+    if (failed.length >= TRIES) break;
+    if (failed.some((f) => Math.abs(f.x - best.x) + Math.abs(f.z - best.z) <= 2)) continue;
+    const [ax, az] = DIR4[best.dir]!;
+    const shore = { x: best.x + 0.5 + ax * 0.35, y: CELL_H + 0.02, z: best.z + 0.5 + az * 0.35 };
+    const berth = { x: best.x + 0.5 + ax * 1.5, z: best.z + 0.5 + az * 1.5 };
+    // The way out: the bearing nearest straight out from the shore with open water all the way.
+    const out = Math.atan2(ax, az);
+    for (let k = 0; k <= 18; k++) {
+      const a = out + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18);
+      const sx = Math.sin(a), sz = Math.cos(a);
+      let clear = true;
+      for (let s = 1; s <= FAR && clear; s += 0.5) clear = water(berth.x + sx * s, berth.z + sz * s) && water(berth.x + sx * s + sz * 0.8, berth.z + sz * s - sx * 0.8) && water(berth.x + sx * s - sz * 0.8, berth.z + sz * s + sx * 0.8);
+      if (!clear) continue;
+      // It comes in bow first: heading from far to the berth.
+      return { berth, yaw: a + Math.PI, shore, far: { x: berth.x + sx * FAR, z: berth.z + sz * FAR } };
+    }
+    failed.push(best);
   }
   return null;
 }
@@ -119,6 +138,8 @@ interface Skiff {
   yaw: number;
   seed: number;
   turn: number;
+  /** Home 05b: she is the boat that was promised, and this is her bow lantern (posed with her hull, let go with her). */
+  lamp?: BowLamp;
 }
 
 interface State {
@@ -221,25 +242,30 @@ export function showFrom(lf: Landfall, fire: P2 | null, reach: number): number {
 function launch(st: State, q: { n: number; landsIn: number | null; counted: boolean }): void {
   const fire = landingOf(st.stage)?.fire ?? null;
   const fireC = fire ? { x: fire.x + 0.5, z: fire.z + 0.5 } : null;
-  const lf = (q.landsIn !== null ? landfallFor(st.shape!, newestHome(st), fireC, clearLandOf(st.stage), st.landfall, null) : null) ?? st.landfall!;
+  // Home 05b: a boat promised on the first night lies out there already (src/life/lights/shore/lantern.system.ts).
+  // She is the boat the rules have sent (for an empty home, or for the bed the fire's fourth survivor was
+  // owed): she comes in from where she lies, with whom she has aboard.
+  const waiting = takePromised<Landfall>(st.stage);
+  const lf = waiting?.run ?? (q.landsIn !== null ? landfallFor(st.shape!, newestHome(st), fireC, clearLandOf(st.stage), st.landfall, null) : null) ?? st.landfall!;
   // Timed: her sail shows at the edge of the light and she lands `landsIn` seconds later.
-  const s0 = q.landsIn !== null ? showFrom(lf, fireC, (st.empire as { fire?: { reach: number } } | null)?.fire?.reach ?? 10) : 0;
+  const s0 = waiting ? waiting.s : q.landsIn !== null ? showFrom(lf, fireC, (st.empire as { fire?: { reach: number } } | null)?.fire?.reach ?? 10) : 0;
   const speed = q.landsIn !== null ? sailTime(s0) / Math.max(1, q.landsIn) : SPEED;
   const n = q.n;
   const seed = ++st.seq;
-  const hull = st.stage.spawnMesh(skiffMesh(), HIDDEN);
-  const boatman = new Walker(st.stage, st.seed + 7919 * seed, 0);
+  const hull = waiting?.hull ?? st.stage.spawnMesh(skiffMesh(), HIDDEN);
+  const boatman = waiting?.boatman ?? new Walker(st.stage, st.seed + 7919 * seed, 0);
   boatman.still = 'sit';
-  const shown = Math.min(n, capFor(6, 4, 3), SKIFF_SEATS.length - 1);
+  // (Nobody is added to the promised boat as she lies in sight: the last ashore brings the rest of the count.)
+  const shown = waiting ? waiting.people.length : Math.min(n, capFor(6, 4, 3), SKIFF_SEATS.length - 1);
   const people: Passenger[] = [];
   for (let i = 0; i < shown; i++) {
-    const w = new Walker(st.stage, st.seed + 104729 * seed, i + 1, rand(seed, 'child', i) < 0.2);
+    const w = waiting?.people[i] ?? new Walker(st.stage, st.seed + 104729 * seed, i + 1, rand(seed, 'child', i) < 0.2);
     w.still = 'sit';
-    w.load = rand(seed, 'bundle', i) < 0.7 ? 'sack' : 'crate';
+    if (!waiting?.people[i]) w.load = rand(seed, 'bundle', i) < 0.7 ? 'sack' : 'crate';
     people.push({ w, seat: i, at: 'aboard', door: null });
   }
   const p0 = poseAt(lf, s0);
-  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0 });
+  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0, lamp: waiting?.lamp });
 }
 
 /** Seat i of a skiff at (x, z, yaw): world point (the walker sits on the thwart). */
@@ -304,6 +330,7 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
   const t = onTwos(seconds, k.seed * 0.37);
   const bob = Math.sin(t * 2.1) * 0.02, heel = Math.sin(t * 1.3) * 0.04 + (k.phase === 'off' ? 0 : 0.05);
   k.hull.setMatrix(fly(k.x, SEA_Y - 0.02 + bob, k.z, k.yaw, 0, heel, 1, M));
+  k.lamp?.pose(M);
   k.boatman.at(seatAt(k, SKIFF_SEATS.length - 1), k.yaw);
   k.boatman.y += bob;
   k.boatman.update(dt);
@@ -330,6 +357,7 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
 }
 
 function release(k: Skiff): void {
+  k.lamp?.release();
   k.hull.release();
   k.boatman.release();
   for (const p of k.people) p.w.release();
@@ -404,7 +432,7 @@ export default defineSystem<State>({
     if (st.for !== st.shape && st.skiffs.length === 0) {
       st.for = st.shape;
       const l = landingOf(ctx.stage);
-      if (l) st.landfall = findLandfall(st.shape, { x: l.cove.x, z: l.cove.z }, { x: l.cove.x + 0.5 + (l.fire.x - l.cove.x) * 0.15, z: l.cove.z + 0.5 + (l.fire.z - l.cove.z) * 0.15 });
+      if (l) st.landfall = findLandfall(st.shape, { x: l.cove.x, z: l.cove.z }, { x: l.cove.x + 0.5 + (l.fire.x - l.cove.x) * 0.15, z: l.cove.z + 0.5 + (l.fire.z - l.cove.z) * 0.15 }, undefined, 9, { x: l.fire.x + 0.5, z: l.fire.z + 0.5 });
     }
     if (!st.landfall) {
       st.queue = [];

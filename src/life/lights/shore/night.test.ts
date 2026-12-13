@@ -5,7 +5,8 @@ import type { TimeSignal } from '@/life/api';
 import { partPhases, timeAt } from '@/life/signals';
 import { empireNightOn, gradeAt, gradeColor, useEmpireNight } from '@/render/grade';
 import { POOL_GONE, POOL_R, POOL_STEP, poolReach, poolStrength, sparsBurnt } from './firepool.system';
-import { LANTERN_OUT, lanternPlace, lanternWanted } from './lantern.system';
+import { lanternWanted } from './lantern.system';
+import { ANCHOR_OFF, FIRST_FAR, onRun, stations } from './promised';
 
 afterEach(() => useEmpireNight(false));
 
@@ -47,13 +48,22 @@ describe('the lantern', () => {
     expect(lanternWanted(night(0))).toBe(true);
     expect(lanternWanted({ chapter: 2, night: 0.4, spars: 0 } as unknown as Parameters<typeof lanternWanted>[0])).toBe(false);
   });
-  test('rides on open water out through the cove; no open water, no lantern', () => {
-    const fire = { x: 50, z: 50 }, cove = { x: 50, z: 56 };
-    // Land up to z = 58, sea beyond.
-    const at = lanternPlace(fire, cove, (_x, z) => z < 58)!;
-    expect(at.z).toBeGreaterThan(60);
-    expect(Math.hypot(at.x - fire.x, at.z - fire.z)).toBeCloseTo(LANTERN_OUT);
-    expect(lanternPlace(fire, cove, () => true)).toBeNull();
+  test('the promised boat lies far out inside the picture, nearer with each spar, and at anchor off her berth', () => {
+    const fire = { x: 50, z: 50 }, run = { far: { x: 50, z: 86 }, berth: { x: 50, z: 56 } };
+    // No picture to ask: the farthest place within FIRST_FAR columns of the fire.
+    const open = stations(run, 30, fire, null);
+    expect(Math.hypot(onRun(run, open.spar[0], 30).z - fire.z)).toBeLessThanOrEqual(FIRST_FAR);
+    expect(Math.hypot(onRun(run, open.spar[0] - 0.25, 30).z - fire.z)).toBeGreaterThan(FIRST_FAR);
+    expect(open.spar[0]).toBeLessThan(open.spar[1]);
+    expect(open.spar[1]).toBeLessThan(open.spar[2]);
+    expect(open.spar[2]).toBeLessThan(open.anchor);
+    expect(open.anchor).toBe(30 - ANCHOR_OFF);
+    // The picture ends at z = 66: she first shows inside it.
+    const framed = stations(run, 30, fire, (p) => p.z <= 66);
+    expect(onRun(run, framed.spar[0], 30).z).toBeLessThanOrEqual(66);
+    expect(framed.spar[0]).toBeGreaterThan(open.spar[0]);
+    // Nothing of her run is in the picture: she still keeps off her anchorage by night.
+    expect(stations(run, 30, fire, () => false).spar[0]).toBe(30 - ANCHOR_OFF - 2);
   });
 });
 

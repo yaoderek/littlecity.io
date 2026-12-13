@@ -126,7 +126,8 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
       const l = map ? null : lanternOn(stage);
       if (l) {
         const c = worldToScreen([l.x, l.y, l.z]);
-        put(n++, l.x, 0, l.z, 1.2, 0.2, l.strength * 0.8);
+        // Her lantern's light on the water under her bow.
+        put(n++, l.x, 0, l.z, 1.5, 0.2, l.strength * 0.8);
         lantern.style.transform = `translate(${c[0].toFixed(1)}px, ${c[1].toFixed(1)}px)`;
         lantern.style.opacity = l.strength.toFixed(3);
       }
