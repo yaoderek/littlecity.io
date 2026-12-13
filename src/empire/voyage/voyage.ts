@@ -276,6 +276,12 @@ export interface Voyage {
    * them as a shore (`stepBoat`'s `hulls`).
    */
   hulls(): Afloat[];
+  /**
+   * (Sea 18) Every craft on the water now, hers too: `hulls()`, and the craft at the helm (or her ship of the
+   * player's, drawn wherever she lies) and the hull in tow. What a craft that sails by herself keeps off (she leaves
+   * out her own entry).
+   */
+  afloat(): Afloat[];
 }
 
 export interface VoyageHost {
@@ -1075,6 +1081,19 @@ export function createVoyage(host: VoyageHost): Voyage {
       out.delete(own);
       if (towed) out.delete(towed);
       return [...out.values()];
+    },
+    afloat() {
+      const out = v.hulls();
+      // (The first boat and the dinghy are drawn only at the helm; a ship of hers always, where the voyage has her.)
+      if (craft.ship !== null || helm) {
+        const [long, beam] = hullOf(craft.kind);
+        out.push({ what: craft.ship !== null ? `ship:${craft.ship}` : craft.kind, x: boat.x, z: boat.z, heading: boat.heading, long, beam });
+      }
+      if (tow) {
+        const [long, beam] = hullOf(tow.kind);
+        out.push({ what: tow.ship !== null ? `ship:${tow.ship}` : tow.kind, x: tow.x, z: tow.z, heading: tow.heading, long, beam });
+      }
+      return out;
     },
     snapshot() {
       const pose = (b: Boat) => ({ x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, heading: Math.round(b.heading * 10) / 10 });
