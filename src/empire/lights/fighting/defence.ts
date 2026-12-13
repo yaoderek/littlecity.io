@@ -18,6 +18,12 @@
 //            every raider of that longship not yet at his building turns for the ship, and a torch at the eaves
 //            is put out if it is there before the building catches (the troop goes on to each of that
 //            longship's torches in turn).
+//   hand     a Cannon she has taken (from `from` until `to`): it fires when she says, by the ship's gun's ring
+//            and reload (DEFENCE.reload, 3.6 s), at a longship or a raider in its reach; a tight shot (ring
+//            DEFENCE.tight or less) always hits, a wider one lands anywhere in its ring. While she holds it, it
+//            does not fire by itself. A shot she asks for too soon, out of reach or at nobody is not fired.
+//   powers   a power used on the raid: everything of theirs in its circle is stopped (raiders in the sea,
+//            longships sunk); her buildings in it are `wrecked` (a ruin, as the power makes them today).
 //
 // Every time answered is in seconds after the bell, on DEFENCE.step. The same plan, defences and seed always
 // give the same answer.
@@ -45,8 +51,21 @@ export interface Defences {
   troops?: readonly At[];
   /** Each squad at home (ready, not aboard): where its barracks is. */
   squads?: readonly At[];
+  /** A Cannon she has taken: which, from when until when (null: still), and the shots she asked for. */
+  hand?: DefenceHand | null;
+  /** Powers used on the raid: when, where and how wide (columns). */
+  powers?: readonly { at: number; x: number; z: number; r: number }[];
   /** Where the longships come from (the `raid` event's `from`); left out, from the sea side of the beach. */
   from?: At | null;
+}
+
+/** Her hand on a Cannon (seconds after the bell). */
+export interface DefenceHand {
+  cannon: number;
+  from: number;
+  to?: number | null;
+  /** Each click: when, at whom, and the ring's radius then (the gun's `ring`). */
+  shots: readonly { at: number; who: RaidWho; ring: number }[];
 }
 
 /** A ball fired: by which Cannon, by itself or by her hand, when, at whom, where it fell, and whether it hit. */
@@ -84,6 +103,10 @@ export interface Defence {
   plan: RaidPlan;
   shots: readonly DefenceShot[];
   marches: readonly DefenceMarch[];
+  /** Her buildings in a power's circle (structure ids): ruins, as today. */
+  wrecked: readonly string[];
+  /** When the Cannon in her hand is loaded again (null: none in her hand). */
+  hand: { ready: number } | null;
   outcome: RaidOutcome;
 }
 
@@ -214,6 +237,18 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
   const hits = new Map<number, number>();
   const ready = cannons.map(() => 0);
   const fired = cannons.map(() => 0);
+  const hand = handOf(defences?.hand, cannons.length);
+  let handReady = hand ? hand.from : 0;
+  let handFired = 0;
+  const handShots = hand ? [...hand.shots].sort((a, b) => a.at - b.at) : [];
+  const powers = (Array.isArray(defences?.powers) ? defences.powers : []).filter((p) => p && [p.at, p.x, p.z, p.r].every(Number.isFinite)).map((p) => ({ ...p, at: onStep(p.at) }));
+  const wrecked: string[] = [];
+  const held = (k: number, t: number) => !!hand && hand.cannon === k && t + 1e-9 >= hand.from && (hand.to === null || t + 1e-9 < hand.to);
+  const placeOf = (who: RaidWho, t: number): At | null => {
+    if ('ship' in who) return w.ship(who.ship, t)?.at ?? null;
+    const r = w.plan.raiders.find((x) => x.raider === who.raider);
+    return r ? (w.raider(r, t)?.at ?? null) : null;
+  };
   const marchers: Marcher[] = [
     ...listOf(defences?.troops).map((p, i) => ({ by: 'troop' as const, i, p })),
     ...listOf(defences?.squads).map((p, i) => ({ by: 'squad' as const, i, p })),
@@ -251,11 +286,38 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
       } else apply(ball.shot.who, t, 'sea');
     }
     if (t > Math.max(plan.end, w.plan.end) + DEFENCE.flight + 1e-9 && air.length === 0) break;
+    // Powers: everything of theirs in the circle stopped; hers in it wrecked.
+    for (const pw of powers) {
+      if (Math.abs(pw.at - t) > 1e-6) continue;
+      const c = { x: pw.x, z: pw.z };
+      for (const sh of w.plan.ships) {
+        const p = w.ship(sh.ship, t);
+        if (p && dist(p.at, c) <= pw.r) apply({ ship: sh.ship }, t, 'sunk');
+      }
+      for (const r of w.plan.raiders) {
+        const p = w.raider(r, t);
+        if (p && dist(p.at, c) <= pw.r) apply({ raider: r.raider }, t, 'sea');
+      }
+      for (const b of plan.input.buildings ?? []) if (b && dist(b, c) <= pw.r && !wrecked.includes(b.id)) wrecked.push(b.id);
+    }
+    // Her hand: each click on this step, if the gun is loaded and the foe in its reach.
+    while (hand && handShots.length > 0 && onStep(handShots[0]!.at) <= t + 1e-9) {
+      const ask = handShots.shift()!;
+      const c = cannons[hand.cannon]!;
+      const to = placeOf(ask.who, t);
+      if (!held(hand.cannon, t) || t + 1e-6 < handReady || !to || dist(c, to) > DEFENCE.reach) continue;
+      const ring = Math.max(0, finite(ask.ring, OWN_RING));
+      const f = fall(seed, id, -1 - hand.cannon, handFired++, to, ring);
+      const shot: DefenceShot = { cannon: hand.cannon, by: 'hand', at: t, lands: onStep(t + DEFENCE.flight), who: ask.who, x: f.x, z: f.z, hit: ring <= DEFENCE.tight + 1e-9 || f.d <= FOE_HULL };
+      shots.push(shot);
+      air.push({ shot, aim: to });
+      handReady = onStep(t + DEFENCE.reload);
+    }
     // The troops and squads: out at the first keel's touch, for the party each reaches first.
     for (const g of marchers) march(g, t);
     // Each Cannon by itself, loaded, at the most pressing thing in its reach.
     cannons.forEach((c, k) => {
-      if (t + 1e-9 < ready[k]!) return;
+      if (t + 1e-9 < ready[k]! || held(k, t)) return;
       const mark = marksFor(w, c, t).find((m) => !air.some((b) => sameWho(b.shot.who, m.who) && 'raider' in m.who));
       if (!mark) return;
       const f = fall(seed, id, k, fired[k]!++, mark.at, OWN_RING);
@@ -265,7 +327,7 @@ export function defend(plan: RaidPlan, defences: Defences, seed: number): Defenc
       ready[k] = onStep(t + DEFENCE.every);
     });
   }
-  return { plan: w.plan, shots, marches: marchers.map((g) => g.m), outcome: outcomeOf(w.plan) };
+  return { plan: w.plan, shots, marches: marchers.map((g) => g.m), wrecked, hand: hand ? { ready: handReady } : null, outcome: outcomeOf(w.plan) };
 
   /** A party still to be feared at `t`: some man of it ashore or yet to land, its building not yet caught, its gold not yet taken. */
   function live(p: number, t: number): boolean {
@@ -369,6 +431,13 @@ function step(g: Marcher, to: At): void {
     g.pos.x += ((to.x - g.pos.x) / d) * go;
     g.pos.z += ((to.z - g.pos.z) / d) * go;
   }
+}
+
+/** Her hand, read so that a broken one is none: a Cannon that stands, finite times. */
+function handOf(h: DefenceHand | null | undefined, cannons: number): (DefenceHand & { to: number | null }) | null {
+  if (!h || typeof h !== 'object' || !Number.isInteger(h.cannon) || h.cannon < 0 || h.cannon >= cannons || !Number.isFinite(h.from)) return null;
+  const shots = (Array.isArray(h.shots) ? h.shots : []).filter((x) => x && Number.isFinite(x.at) && x.who && typeof x.who === 'object' && ('ship' in x.who || 'raider' in x.who));
+  return { cannon: h.cannon, from: h.from, to: typeof h.to === 'number' && Number.isFinite(h.to) ? h.to : null, shots };
 }
 
 function sameWho(a: RaidWho, b: RaidWho): boolean {

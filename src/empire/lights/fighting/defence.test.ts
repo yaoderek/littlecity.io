@@ -215,3 +215,60 @@ describe("a castle's troop and a squad at home", () => {
     expect(all).toBeLessThan(troop);
   });
 });
+
+describe('her hand and a power', () => {
+  const plan = planRaid(SMALL);
+  const C = { x: 2, z: 0 };
+
+  test('while she holds the Cannon it does not fire by itself; let go, it does again', () => {
+    expect(defend(plan, { cannons: [C], from: FROM }, 1).shots.some((s) => s.by === 'self')).toBe(true);
+    expect(defend(plan, { cannons: [C], from: FROM, hand: { cannon: 0, from: 0, shots: [] } }, 1).shots).toEqual([]);
+    const after = defend(plan, { cannons: [C], from: FROM, hand: { cannon: 0, from: 0, to: plan.lands + 5, shots: [] } }, 1);
+    expect(after.shots.length).toBeGreaterThan(0);
+    for (const s of after.shots) expect(s.at).toBeGreaterThanOrEqual(plan.lands + 5 - 1e-9);
+  });
+
+  test('a tight shot always hits: three at the longship coming in sink her, and nobody lands', () => {
+    const t0 = plan.lands - 12;
+    const shots = [0, 1, 2].map((i) => ({ at: t0 + i * DEFENCE.reload, who: { ship: 0 }, ring: DEFENCE.tight }));
+    const d = defend(plan, { cannons: [C], from: FROM, hand: { cannon: 0, from: 0, shots } }, 1);
+    expect(d.shots.map((s) => [s.by, s.hit])).toEqual([['hand', true], ['hand', true], ['hand', true]]);
+    expect(d.plan.ships[0]!.sunk).not.toBeNull();
+    expect(d.plan.raiders.every((r) => r.lands === null)).toBe(true);
+    expect(d.outcome.sunk).toBe(1);
+    expect(d.outcome.burnt).toEqual([]);
+  });
+
+  test('she fires by the gun\'s reload (3.6 s) and only in its 18 columns; a wide ring may miss', () => {
+    const t0 = plan.lands - 12;
+    const soon = defend(plan, { cannons: [C], from: FROM, hand: { cannon: 0, from: 0, shots: [{ at: t0, who: { ship: 0 }, ring: 0.5 }, { at: t0 + 1, who: { ship: 0 }, ring: 0.5 }, { at: t0 + DEFENCE.reload, who: { ship: 0 }, ring: 0.5 }] } }, 1);
+    expect(soon.shots.map((s) => s.at)).toEqual([t0, t0 + DEFENCE.reload].map((x) => Math.round(x * 10) / 10));
+    expect(soon.hand!.ready).toBeCloseTo(t0 + 2 * DEFENCE.reload, 5);
+    // 30 s before the touch she is 36 columns off: out of reach, not fired.
+    expect(defend(plan, { cannons: [C], from: FROM, hand: { cannon: 0, from: 0, shots: [{ at: plan.lands - 30, who: { ship: 0 }, ring: 0.5 }] } }, 1).shots).toEqual([]);
+    let hit = 0, n = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const d = defend(plan, { cannons: [C], from: FROM, hand: { cannon: 0, from: 0, shots: [{ at: t0, who: { ship: 0 }, ring: 3 }] } }, seed);
+      n++;
+      if (d.shots[0]!.hit) hit++;
+    }
+    expect(hit / n).toBeGreaterThan(0.03);
+    expect(hit / n).toBeLessThan(0.2);
+  });
+
+  test('a power stops everything of theirs in its circle, and wrecks what of hers is in it', () => {
+    const at = plan.lands + 1;
+    const d = defend(plan, { cannons: [], from: FROM, powers: [{ at, x: 0, z: 0, r: 4 }] }, 1);
+    expect(d.plan.ships[0]!.sunk).toBeCloseTo(at, 5);
+    expect(d.plan.raiders.every((r) => r.fate !== 'aboard')).toBe(true);
+    expect(d.outcome.burnt).toEqual([]);
+    expect(d.wrecked).toEqual([]);
+    const wide = defend(plan, { cannons: [], from: FROM, powers: [{ at, x: 0, z: -3, r: 3 }] }, 1);
+    expect(wide.wrecked).toEqual(['h']);
+  });
+
+  test('a broken hand or power is none', () => {
+    expect(() => defend(plan, { cannons: [C], hand: { cannon: 5, from: 0, shots: [] }, powers: [{ at: NaN, x: 0, z: 0, r: 1 }] }, 1)).not.toThrow();
+    expect(defend(plan, { cannons: [C], hand: { cannon: 0, from: NaN, shots: null as never } }, 1).hand).toBeNull();
+  });
+});
