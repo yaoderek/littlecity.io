@@ -96,8 +96,9 @@ Seen in the built game at 1440 × 900, seeds 7 and 1, with no page error in any 
    fire's own curve (1 − smoothstep, to the power 1.2, level at the edge) and its turn of colour (amber by
    the door, rose where it gives out), fourteen stops. What a frame costs: nothing new; the same two blended
    layers per door as before, at most fourteen doors, and nothing added to the shader. Not measured with a
-   clock. Seen: `d-door.png`, `d-door-close.png` (and `-s1`), beside the old `d-dusk-night.png` of the first
-   run in the log (the hot yellow patch with an edge is gone). Test: `src/ui/lights/firelight.test.ts`.
+   clock. Seen: `d-door.png`, `d-door-close.png` (and `-s1`); the hot yellow patch with an edge that 05b's night pictures show by the house is gone
+   (my own picture of it from before the change was overwritten by the retake). Test:
+   `src/ui/lights/firelight.test.ts`.
 5. **The promise is kept through a reload.** Holds, in a real saved Empire (`/?empire=1&seed=7`): the storm,
    a House by a real click, the night, three spars, the page reloaded: the lantern is out there and the note
    is the same (`d-reload-night-before.png`, `d-reload-night.png`); on to the morning, reloaded: the boat at
