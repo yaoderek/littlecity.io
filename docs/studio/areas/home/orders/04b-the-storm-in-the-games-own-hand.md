@@ -165,3 +165,17 @@ Free build line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
 - `src/ui/lights/lights.e2e.test.ts` (the opening's browser test) is being mended by 05d: do not touch it,
   and say in the Result anything about the film's timing it must know (it opens `/?empire=new&seed=7`).
 - Home 05d runs beside you in `src/life/lights/shore/**`, `src/ui/lights/guide/**`, `src/render/**`.
+
+## Director's notes (after the merge)
+- Merged as it stands (`a2bbfdc8`). Seen by me on the trunk's preview from a fresh `?empire=new`
+  (`.context/director/storm-5.png`, `-9`, `-11`, `-14`, `-19`): her lantern on the real sea in the rain with
+  the welcome line, the boat coming into the cove, the wreck on the sand in the last of the rain, daylight
+  with the fire, then the bar back and "Put up a roof by the fire." No page errors. A large step up from
+  the drawn film.
+- Ruled: `setAtHelm` stays a plain switch while its two callers cannot overlap (the film ends before any
+  helm can be taken); the first order that adds a third caller makes it a count.
+- Routed to one small Home fix order, by eye, after 06 (`06b`, not written yet): the first roof's lit
+  window by day; the fire's light following `landfallOn().lit` so the storm need not null slot 0; the
+  wreck's crates on the sand before she strikes; her bow on the sand's tip at the last flash on seed 7;
+  the veil started from `src/app/lights.ts` so the town is never on the page before the film.
+- `followSky`'s "not counted" waits for the first film or scene that needs the night held; nothing does now.

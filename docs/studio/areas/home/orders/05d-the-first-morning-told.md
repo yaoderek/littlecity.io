@@ -165,3 +165,13 @@ browser test `src/ui/lights/lights.e2e.test.ts`: 2 of 2. Typecheck clean. eslint
    the first dawn (sky 455 s and 469 s on seed 7), most likely a ship's visit beginning (its body built or
    its way worked out in one step). Spread it or build it ahead.
 2. Home, a later order: if the doors' light must match on grass exactly, make it a warm light in the shader.
+
+## Director's notes (after the merge)
+- Merged as it stands (`969eeea8`). Seen by me on the trunk's preview: `ready=dusk` says "Dusk. Once it is
+  dark, the fire will want feeding." over green grass (`.context/director/trunk-dusk2.png`); the agent's
+  morning, dusk and dawn pictures opened and right. The opening's browser test passes against 04b's storm.
+- Routed: the `harbour` step's two slow frames at the first dawn go into Platform's stalls order with the
+  ship setting out, the scene opening and the hulk sinking. The door's light on grass a shade yellower
+  than the fire is left as it is: not worth a third warm light until Derek remarks on it.
+- Not seen by anyone yet: "They have a roof now…" within 35 s of the landing on seed 7. Home 06 checks it
+  as its first step, since its guide steps follow that note.
