@@ -46,3 +46,48 @@ The Battle flagship's steering. The castaways' raft and the idle dinghy (not dra
 seen: a later browser order looks at it.
 
 ## Result   (the builder fills this in, then stops)
+
+Branch `studio/sea/18-every-craft-keeps-off`, three commits: 200cf11a (line 1), 4e90b739 (line 2), 5423498f (line 3),
+and this note.
+
+**Done.**
+1. Every craft has a true rectangle. Longships and hulks say their length and beam from what is drawn
+   (`LONGSHIP_LONG/BEAM`, `HULK_LONG/BEAM` = the longship's spec × 0.72, the battle's size), sloops' prizes keep the
+   sloop's, and `prizesOf` carries them through. `townsLife().boat` now gives the trader's heading as drawn. The
+   duel's `HullBox`, corners and `hullGap` are gone: it imports sailing.ts's (one SAT test, `depthOf`, behind both
+   `overlapOf` and `hullGap`). Shown by `fighting/duel/rectangle.test.ts` (sailing's gap is the duel's and equals
+   −overlapOf on 400 random pairs; the sizes are the drawn ones). Every duel test passes unedited;
+   `fleet.sizing.test.ts` passes as it stands (4/4).
+2. Craft that sail by themselves give way: `src/empire/voyage/keepoff.ts` (the Keeper, pure). Her ships on the join
+   leg, on their route and gliding to a mooring (fleet.system.ts), and the trader's cog (towns.system.ts) look along
+   their way for any hull in `Voyage.afloat()` (new: `hulls()` plus her own craft and the tow), ease off to the side
+   (starboard first, up to 6 columns) or go only as far as the water is free and wait; their model is held back to
+   what they made. Never deeper into a hull, never more of her on land. Shown by `ships/keepoff.test.ts`: crossing
+   routes, a route through her lying still, the trader coming in to a pier with a cog or galleon lying across her
+   road; ten seeds each, no overlap at any tick, every one arrives (worst 5.6 s late); each case also checks that
+   sailing blind they would have met.
+3. A berth is still a berth. At each end of a way the keeper narrows the water it leaves to HULL_GAP, so ships
+   berthed side by side are no hindrance. Shown by `voyage/hulls.test.ts` "a berth is still a berth" (at the
+   voyage's helm she casts off from her pier between two cogs and a galleon berthed alongside, ten seeds) and
+   `ships/keepoff.test.ts` "a berth is still a berth" (a ship of hers leaves the quay between berthed ships and
+   comes in beside one). Sea 12's mooring tests in voyage.test.ts pass unedited.
+4. Nothing new is kept. The Free build line is unchanged.
+
+**Not done / traps.**
+- Casting off at the helm between neighbours that are toed in toward her bow (a few degrees, closer than HULL_GAP
+  plus a hair) wedges her with the throttle alone: every step ahead lies deeper in the gap, and the slide finds no
+  side. A player gets out by backing or steering. The test lays berths parallel, as piers and quays lay them. I tried
+  letting her move inside the gap strip without touching, but it let her drift closer and made the wedge worse, so I
+  put it back.
+- The trader's rectangle in the keeper is the full cog (`hullOf('cog')`), as start.ts's list has it; she is drawn at
+  0.8.
+- Out of my list: `src/empire/lights/fighting/foes.ts` (the Prize type gains optional long/beam, and `prizesOf` passes
+  them), and the expectations in `foes/sloop/sloop.test.ts` and `foes/hulk/hulk.test.ts` that compare whole
+  claims/prizes now include long/beam.
+- The cast-off test generates the world once for the describe block (it was slow on a loaded machine).
+
+**Asks.**
+- start.ts (not mine) should read `townsLife().boat.heading` instead of guessing the trader's heading from motion,
+  and should size prizes from `duel.prizes()`'s long/beam instead of falling back to FOE_HULL.
+- The skiff's own voyage in `ships/start.ts` passes no hulls.
+- The Battle flagship's steering (fight.ts) does not use the keeper.
