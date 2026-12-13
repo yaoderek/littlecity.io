@@ -26,6 +26,7 @@ import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { Sunk } from './lights/sea/state';
 import type { CraftKind, KitPiece } from './lights/sea/tuning';
+import type { Foe } from './lights/fighting/foes';
 
 export type { RoughPatch, SeaFelt, SeaLight } from './lights/sea/water';
 export type { Sunk } from './lights/sea/state';
@@ -683,6 +684,8 @@ export interface Empire {
   afloat(sunkId: number): boolean;
   /** A raid has reached this empire: safety counts from now on (raids call it themselves). */
   setRaided(): void;
+  /** Every foe in the world now (fighting/foes.ts): what the guns may fire at, by whose rules, hits taken. */
+  foes(): readonly Foe[];
 
   // ── Stage 3: towns, the trader, raids, Mend, powers ──
   /** The world's survivor towns (`WorldPlan.towns`), once at boot. Standing, met and the trader's clock are saved by id. */

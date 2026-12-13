@@ -18,6 +18,7 @@ import type { Cost, Spent } from './blocks';
 import type { Owner } from './own';
 import type { LightsState } from './state';
 import type { fortNow } from '../fighting/war';
+import type { FoeClaim } from '../fighting/foes';
 import type { LighthouseClaim, LighthouseHandle, RelightBlock } from '../lighthouses/claim';
 
 export interface Ctx {
@@ -159,6 +160,8 @@ export interface Ctx {
   closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
   endExpedition(): void;
   loseShips(ids: readonly number[]): void;
+  /** Any rules put foes in the world (fighting/foes.ts): the list is asked whenever foes are wanted; `struck`: one ball hit one. */
+  claimFoes(name: string, list: () => readonly FoeClaim[], struck: (id: string) => void): void;
 
   // ── Neighbours (neighbours/) ──
   townOf(id: string): LightsState['towns'][string];

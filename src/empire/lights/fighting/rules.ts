@@ -9,8 +9,10 @@ import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, POWER, RAID, SHIP_WAR, SQUAD } from '../tuning';
 import { raidSize, stolenFrom } from './raids';
 import { assaultSize } from './war';
+import { foesApi, installFoes } from './foes';
 
 export function installFighting(ctx: Ctx): void {
+  installFoes(ctx);
   const s = ctx.s;
   const emit = ctx.emit;
   /** Where the raiders come from: beyond the edge of the player's light, on a bearing from the seed. */
@@ -159,6 +161,7 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
   const emit = ctx.emit;
   return {
+    ...foesApi(ctx),
     barracks() {
       return ctx.barracksList.map((b) => {
         const on = s.squads.find((q) => q.barracks === b.key && q.state === 'training');
