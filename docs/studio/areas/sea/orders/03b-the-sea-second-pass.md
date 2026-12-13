@@ -58,3 +58,22 @@ this order of worth:
 Not yours: the map's ground in the player's colour (Look), where the rower lands (Lighthouses 04).
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Sea 10 has merged since this was written (`b7669816`). It changed files that are yours: read its Result
+  (`10-the-helm-in-a-fight.md`) first. New: `src/life/lights/sea/fight-view.ts` (the helm's view in a
+  fight: leave how it eases alone), a show can speak (`show.say`, `sayAtSea`), `start.ts` lays the pier's
+  side, and `src/empire/voyage/sailing.ts` now reads `boat.pace` (a crippled ship limps). Keep all of it.
+- **Already done, not yours any more:** the keys' line is said once a session and goes after 10 s under
+  way. Drop that item and its retake (`03-keys-once`).
+- `host.hidden()` is true at a helm: nothing the sea shows there may be gated on it.
+- Home 05d put a grade uniform in the composite shader so grass stays green under dusk and dawn. If you
+  give the sea its own numbers in `src/render/cloud.ts` or `mist.ts`, the land's look at noon, dusk, night
+  and dawn must not move: take `ready=dusk`, `ready=night` and a noon town before and after and compare.
+- The mist at the top of `ready=gun` at the helm reads pink over the far water
+  (`.context/director/helm-gun-at.png` in `wt-lights`): warm is right, pink is not. Yours.
+- Beside you, in files that are not yours: Home 06a (Fable, a browser, port 5317) in
+  `src/ui/lights/guide/**`, `src/ui/lights/{count,tray,cards,index}.ts`,
+  `src/life/lights/{settlers,gold}.system.ts`, `src/life/lights/shore/**`. Nothing under
+  `src/life/lights/sea/acts/` is yours either (Fighting's gun).
+- Your port is 5318. The browser only through `tools/turn.sh gpu`; one browser of yours at a time.

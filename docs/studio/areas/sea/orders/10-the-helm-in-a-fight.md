@@ -157,3 +157,17 @@ Built 2026-12-13 on `studio/sea/10-the-helm-in-a-fight`. Pictures are in `.conte
   hand-over, never while a helm is held). Leave `at-helm.ts` a plain switch.
 - Platform 08 runs beside you in the bar, `src/app/ready/**` (`chains`, `town`) and four lines of
   `main.ts`; Fighting 09a in `src/empire/lights/fighting/**`. Neither is yours.
+
+## Director's notes (after the merge)
+- Merged as it stands (`b7669816`). Seen by me on the preview at the helm in `ready=gun`: her ship and the
+  burnt longship both well inside the screen, the thin ring round the hulk's hull, the "Fire" chip on it,
+  the keys' line once. The agent's own pictures of the four bearings, the turn and the reach were opened too.
+- Not seen by anyone: the limp (no scene leaves her with "No gun"), and the ring round a sloop (no sloop
+  is drawn, so in `duel`, `duel-two`, `gun-chase` and `gun-swivel` the ring lies round empty water).
+  Both go to Fighting 05b, which draws the sloop: it looks at `FOE_LONG` again on the drawn hull, lets a
+  foe say its `long`, moves `hulk.show.ts` to `sayAtSea`, and makes a scene that ends in "No gun".
+- `show.pier` reading the seaward side from the rules is not ordered: the shell's own search stays until
+  something else needs it.
+- For whoever shows a thing at a helm: `host.hidden()` is true there. Nothing the sea shows at a helm may
+  be gated on it.
+- No link to Derek for `duel-two` until the sloop is drawn. `ready=gun` may go to him now.
