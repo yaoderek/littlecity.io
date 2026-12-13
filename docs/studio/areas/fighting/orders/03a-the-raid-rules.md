@@ -69,5 +69,16 @@ members in `src/empire/lights-api.ts`; a new `src/life/lights/raid/raid.lines.ts
 Anything drawn or heard (03b). What a Cannon, a castle or a squad does to a plan (04a). Assaults: leave
 `ASSAULT` and the nations' forts as they are; they become kinds of raider in 07.
 
+## Director's notes (2026-12-13, at the start)
+- The day: the rules are told the sky by `sky(part, progress)` (`src/empire/lights/shared/context.ts`),
+  and `nightPassed()` is there already. If the part of the day is not readable from the context, add the
+  one line that makes it so and name it in the Result; add no clock.
+- Raids wait while she is away from the town, at a helm or in a fight: agreed (the design: enemies attack
+  only while she is playing and looking). The longer leads (60 and 90) are agreed.
+- 02a runs beside you and also adds lines to `src/empire/lights/fighting/rules.ts` and
+  `src/empire/lights-api.ts`. Keep what you add to those two as whole new lines where you can, so the
+  join is clean. Old saves: one saved mid-raid must load and close with nothing lost (your test names it).
+- Port: none (no browser). Worktree: `.context/wt-studio-raid`.
+
 ## Result   (the builder fills this in, then stops)
 Say first: `planRaid`'s and `stop`'s exact shapes, and the names of `holdRaids` and the lines.

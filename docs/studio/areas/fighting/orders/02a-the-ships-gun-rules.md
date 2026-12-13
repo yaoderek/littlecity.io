@@ -65,5 +65,16 @@ sea found by file name, told where the boat is).
 Any drawing, any picture, the browser (02b). A foe that fires back, her own hull, boarding (05a). The town's
 Cannon (04a). The old sea fight in `src/life/lights/battle/`: leave it as it is.
 
+## Director's notes (2026-12-13, at the start)
+- `src/life/lights/sea/acts/acts.test.ts` keeps a hand-written list of the act files: add `'gun'` to it
+  (that one line is yours).
+- Contents are found across `src/` by file name (`*.rules.ts`, `*.lines.ts`, `*.scene.ts`), so the new
+  folder `src/life/lights/fighting/foes/hulk/` needs no list edited. Sea 07a's Result
+  (`docs/studio/areas/sea/orders/07a-met-at-sea-rules.md`) says how a thing at sea by the rules is told
+  where the boat is; read it before writing the hulk.
+- 03a runs beside you and also edits `src/empire/lights/fighting/rules.ts` and `src/empire/lights-api.ts`.
+  Keep what you add to those two as whole new lines, not edits of lines that are there, so the join is clean.
+- Port: none (no browser). Worktree: `.context/wt-studio-gun`.
+
 ## Result   (the builder fills this in, then stops)
 Say first: the names other orders call (the foe rule, the `Empire` member, the rules' `api`, `GUN`, `own`).
