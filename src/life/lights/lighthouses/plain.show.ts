@@ -3,7 +3,7 @@
 // Dead, a lighthouse is the finds' dark tower with gulls on its gallery; lit, their warm one with its fire and
 // beam (src/life/lights/finds/finds.system.ts). Between the two, from the first boatload set down at its foot
 // until it is relit, this draws that someone is at work there: lanterns lit on posts about its foot, a watch
-// fire with one soft warm column of smoke, and what has been carried up standing on a working stage of planks on the side of its
+// fire with a thin wisp of smoke, and what has been carried up standing on a working stage of planks on the side of its
 // landing, where it counts by eye whatever the rock does: each cask of oil in a row, each boatload of blocks a
 // course laid on the last (./price.ts `footLay`).
 // Everything is drawn bigger than life (`FOOT`), so from 20 columns two casks are still two.
@@ -13,7 +13,8 @@
 // the save (`chain.given`) and kept up by the rules' `carried`; nothing here is saved.
 // The smoke is the game's soft wash (the MIST pattern, as a chimney's), told of over the mist so it shows from
 // the helm at 20 columns by day and by night (the overlay's own word for it: param c = -2, surface.ts).
-// Caps: 12 casks and 8 courses drawn at one foot, 3 lanterns, 12 soft puffs in the one column of smoke.
+// It is a thin wisp (Lighthouses 06): a third of a column wide at the fire, never higher than the tower's lamp.
+// Caps: 12 casks and 8 courses drawn at one foot, 3 lanterns, 9 soft puffs in the one wisp of smoke.
 
 import { CELL_H } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
@@ -37,17 +38,43 @@ const LOOK = 0.5;
 /** The lights at the foot, drawn to be seen from 20 columns: a lantern's light and the watch fire's (times the glow mesh's size). */
 const GLOW = { lantern: 1.8, fire: 2.4 } as const;
 /**
- * The watch fire's smoke, one soft warm column: its puffs (they overlap, so it is one cloud and never a line of
- * dots), how wide one is as it leaves the fire and at the top (columns), how high it rises, how far it draws
- * away from the tower and leans with the wind, how long a puff lives (slow: it drifts, it does not climb), and
- * how thick the wash is laid.
+ * The watch fire's smoke, a thin warm wisp: its puffs (long and narrow and lying well over one another, so it
+ * is one thread and never a line of dots or rings), how wide one is as it leaves the fire and at the top
+ * (columns), how many times taller than wide, how high it rises (its top fades out under the height of the
+ * tower's lamp), how far it draws away from the tower and leans with the wind, how long a puff lives (slow: it
+ * drifts, it does not climb), and how thick the wash is laid.
  */
-const SMOKE = { puffs: 12, low: 0.9, high: 2.3, rise: 5.2, away: 1.4, lean: 1.5, seconds: 24, strong: 0.62 } as const;
-/** How thick a puff is through its life: there at once, thinning away over its upper half. */
+const SMOKE = { puffs: 9, low: 0.3, high: 0.75, tall: 2.6, rise: 2.5, away: 0.45, lean: 0.6, seconds: 24, strong: 0.34 } as const;
+/** How thick a puff is through its life: coming on softly, thinning away over its upper half. */
 const thick = (a: number): number => {
-  const k = Math.max(0, Math.min(1, (a - 0.45) / 0.55));
-  return Math.min(1, a / 0.06) * (1 - k * k * (3 - 2 * k));
+  const k = Math.max(0, Math.min(1, (a - 0.4) / 0.6));
+  return Math.min(1, a / 0.12) * (1 - k * k * (3 - 2 * k));
 };
+
+/** One wisp of watch smoke: its puffs, each with how far through its life it is. */
+export type Wisp = { h: InstanceHandle; age: number; turn: number }[];
+
+/** A wisp's puffs, not yet shown (`driftWisp` places them each frame; release each `h` to take it away). */
+export function spawnWisp(stage: LifeStage): Wisp {
+  const puffs: Wisp = [];
+  for (let i = 0; i < SMOKE.puffs; i++) puffs.push({ h: stage.spawnMesh(stageSmokeMesh(), HIDDEN), age: i / SMOKE.puffs, turn: i * 1.7 });
+  return puffs;
+}
+
+/**
+ * The wisp a frame on: rising from the fire at `at`, drawing a little `away` from the tower and leaning with
+ * the wind (`wind`: the way it blows); each puff widens and thins as it rises.
+ */
+export function driftWisp(puffs: Wisp, at: { x: number; y: number; z: number }, away: { x: number; z: number }, wind: { dirX: number; dirZ: number }, dt: number): void {
+  const ox = away.x * SMOKE.away + wind.dirX * SMOKE.lean, oz = away.z * SMOKE.away + wind.dirZ * SMOKE.lean;
+  for (const q of puffs) {
+    q.age = (q.age + dt / SMOKE.seconds) % 1;
+    const a = q.age, up = easeOut(a);
+    const sz = SMOKE.low + (SMOKE.high - SMOKE.low) * up;
+    q.h.setMatrix(place(at.x + ox * a * a, at.y + 0.45 + SMOKE.rise * (0.5 * a + 0.5 * up), at.z + oz * a * a, q.turn, sz, sz * SMOKE.tall, sz, M));
+    q.h.setParams(SMOKE.strong * thick(a), q.turn, -2);
+  }
+}
 /** How near (columns) a landing's steps must lie to be this tower's. */
 const STEPS = 10;
 
@@ -55,7 +82,7 @@ const STEPS = 10;
 interface Standing {
   things: InstanceHandle[];
   glows: { h: InstanceHandle; x: number; y: number; z: number; size: number; phase: number }[];
-  puffs: { h: InstanceHandle; age: number; turn: number }[];
+  puffs: Wisp;
   fire: { x: number; y: number; z: number };
   /** The way the smoke draws: along the stage, away from the tower. */
   away: { x: number; z: number };
@@ -117,7 +144,7 @@ function drawPlain(st: State, seen: LighthouseSeen | null, n: number): void {
   });
   s.fire = { x: lay.fire.x, y, z: lay.fire.z };
   s.glows.push({ h: st.stage.spawnMesh(lanternGlowMesh(), HIDDEN), x: s.fire.x, y, z: s.fire.z, size: GLOW.fire, phase: 0.7 });
-  for (let i = 0; i < SMOKE.puffs; i++) s.puffs.push({ h: st.stage.spawnMesh(stageSmokeMesh(), HIDDEN), age: i / SMOKE.puffs, turn: i * 1.7 });
+  s.puffs = spawnWisp(st.stage);
   st.plain.set(n, s);
 }
 
@@ -225,17 +252,8 @@ export default defineSystem<State>({
         g.h.setMatrix(place(g.x, g.y, g.z, seconds * 0.3 + g.phase, k, k, k, M));
         g.h.setParams(1);
       }
-      // One soft column from the watch fire, drifting up and leaning with the wind: each puff swells and thins
-      // as it rises, and they lie over one another all the way.
-      const w = signals.wind(s.fire.x, s.fire.z);
-      const ox = s.away.x * SMOKE.away + w.dirX * SMOKE.lean, oz = s.away.z * SMOKE.away + w.dirZ * SMOKE.lean;
-      for (const q of s.puffs) {
-        q.age = (q.age + dt / SMOKE.seconds) % 1;
-        const a = q.age, up = easeOut(a);
-        const sz = SMOKE.low + (SMOKE.high - SMOKE.low) * up;
-        q.h.setMatrix(place(s.fire.x + ox * a * a, s.fire.y + 0.45 + SMOKE.rise * (0.5 * a + 0.5 * up), s.fire.z + oz * a * a, q.turn, sz, sz * 1.45, sz, M));
-        q.h.setParams(SMOKE.strong * thick(a), q.turn, -2);
-      }
+      // A thin wisp from the watch fire, drifting up and leaning with the wind.
+      driftWisp(s.puffs, s.fire, s.away, signals.wind(s.fire.x, s.fire.z), dt);
     }
   },
   dispose(st) {

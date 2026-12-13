@@ -862,7 +862,7 @@ export function stagePostMesh(): MeshData {
 
 /**
  * A puff of the watch fire's smoke at a contested lighthouse's foot: one soft round wash a column across, warm
- * (the fire's own light in it), never inked (MIST). Several lie over one another as one column; the instance's
+ * (the fire's own light in it), never inked (MIST). Drawn narrow and tall, several lie over one another as one thin wisp; the instance's
  * param a is its thickness, and param c = -2 tells it over the mist (src/render/shaders/surface.ts).
  */
 export function stageSmokeMesh(): MeshData {
