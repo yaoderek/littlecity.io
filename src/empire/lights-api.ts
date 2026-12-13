@@ -772,7 +772,48 @@ export interface Empire {
   carrying(): number;
   /** The homes no walk from the first town's pier reaches (nor 30 steps from a place landed at): empty, and why. */
   unreached(): readonly Unreached[];
+
+  // ── Home 06d: the rules' own answers the interface has guessed at ──
+  /** The Flag's offer: whether it may be planted now, and if not, what is missing (once offered it stays offered). */
+  flagOffer(): FlagOffer;
+  /** What would answer a home's wish (one of `wishes()`), or null when that home wishes for nothing now. */
+  wishAnswer(w: Pick<Wish, 'home' | 'good'>): WishAnswer | null;
 }
+
+/**
+ * (Home 06d) The Flag's offer, the rules' own (src/empire/lights/home/offer.ts). `people`: counted now;
+ * `goods`: the different goods reaching the best-served home (`goodsShort` of `need.goods` more are wanted).
+ * Once `offered` it stays so (kept in the save).
+ */
+export interface FlagOffer {
+  offered: boolean;
+  people: number;
+  peopleShort: number;
+  goods: readonly Good[];
+  goodsShort: number;
+  need: { people: number; goods: number };
+}
+
+/**
+ * (Home 06d) What answers a wish. `build`: nothing that makes the good stands; build `piece` (`entry`, its
+ * almanac entry, where it has one; `offered`: the player may build it now). `nearer`: the good is made, but no
+ * `piece` stands near enough this home: one must stand within `within.steps` steps on foot of `within.at` (the
+ * home's door; steps along the grid are the least that is); `nearest` is the nearest standing now and its steps,
+ * on foot (`onFoot`) or, where no walk is known, along the grid; `from`, for a seller, the staffed maker its loads come from (a seller takes a load from at
+ * most `from.steps` steps). `hands`: `piece` is shut for want of a worker; the town is `short` workers in all,
+ * and `people` more people bring the next (0: the workers are there, but none lives within reach of it).
+ */
+export type WishAnswer =
+  | { kind: 'build'; good: Good; piece: ProducerKind; entry: string | null; offered: boolean }
+  | {
+      kind: 'nearer';
+      good: Good;
+      piece: ProducerKind;
+      within: { at: CellKey; steps: number };
+      nearest: { key: string; at: CellKey; steps: number; onFoot: boolean } | null;
+      from: { key: string; kind: ProducerKind; at: CellKey; steps: number } | null;
+    }
+  | { kind: 'hands'; good: Good; piece: { key: string; kind: ProducerKind; at: CellKey }; short: number; people: number };
 
 /** A home people cannot get to (Home 03b): its door, and why (`no-walk`: no walk from the first town's pier). */
 export interface Unreached {

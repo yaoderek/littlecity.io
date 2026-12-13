@@ -9,7 +9,7 @@
 //
 // Anything already built (or bought, or held) stays offered: an old save never loses what it had.
 
-import type { Idea } from '../../lights-api';
+import type { FlagOffer, Good, Idea } from '../../lights-api';
 import { FLAG_OFFER } from './tuning';
 
 /** What offering reads of the town. */
@@ -18,6 +18,8 @@ export interface OfferFacts {
   people: number;
   /** The most different goods reaching any one home. */
   bestGoods: number;
+  /** (Home 06d) Those goods, of the home they reach (empty when no home has any; absent in older callers). */
+  bestHas?: readonly Good[];
   /** Kinds built, almanac entries made, specials bought or held. */
   built: ReadonlySet<string>;
   /** Flags planted. */
@@ -55,4 +57,21 @@ export function offered(thing: string, f: OfferFacts): boolean | undefined {
   if (!flagged) return false;
   for (let i = 1; i <= group; i++) if (LATER[i - 1]!.filter((k) => f.built.has(k)).length < 2) return false;
   return true;
+}
+
+/**
+ * (Home 06d) The Flag's offer as the interface says it: whether it is offered now (by `offered('flag')` above,
+ * or `latched`: once offered it stays offered), and if not, what is missing: people short of FLAG_OFFER.people,
+ * goods short of FLAG_OFFER.goods reaching one home, and which goods that home has.
+ */
+export function flagOffer(f: OfferFacts, latched: boolean): FlagOffer {
+  const goods = [...(f.bestHas ?? [])];
+  return {
+    offered: latched || offered('flag', f) === true,
+    people: f.people,
+    peopleShort: Math.max(0, FLAG_OFFER.people - f.people),
+    goods,
+    goodsShort: Math.max(0, FLAG_OFFER.goods - f.bestGoods),
+    need: { people: FLAG_OFFER.people, goods: FLAG_OFFER.goods },
+  };
 }
