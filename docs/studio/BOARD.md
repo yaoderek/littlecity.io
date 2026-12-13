@@ -12,8 +12,8 @@ finished phases move to `LOG.md`.
     promise kept through a reload) and 04b (the storm is the game's own world: 12 s, her lantern on the
     real sea, three flashes, the strike where the wreck lies, a tap skips after 1 s) merged. All seen by me
     on the preview. 06 is split: 06a (written: the morning to the first sale) → 06b → 06c → (07 ∥ 08).
-    06a also mends "They have a roof now…" not coming on seed 7. A small by-eye fix order after 06a
-    (05e, unwritten; its list is in 04b's Director's notes: the lit window by day first).
+    06a also mends "They have a roof now…" not coming on seed 7. After 06a: 05e (written: the lit
+    window by day and the storm's small things).
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a
     merged. **10 the helm in a fight running** (`wt-studio-helm`, Fable, browser, 5318). Written: 03b,
     06b, 06c, 07 the drawing of 07a, 09 settlers.
@@ -40,8 +40,8 @@ finished phases move to `LOG.md`.
    Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5319. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
-3. A Platform stalls order with a browser (unwritten): an edit with chains costs 3.68 ms of the 4
-   allowed; the `harbour` step takes 97 and 41 ms once each in the first dawn; and the Parked stalls.
+3. Platform 09 the stalls (written, Opus, a browser): a ship setting out, the `harbour` step at the
+   first dawn, a scene opening, a hulk sinking, and an edit with chains at 3.68 ms of the 4 allowed.
    Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses 4, 6 to 9 take their claims (shapes
    in the brief); 03b or 04b hands `defend` the Cannons and `defencesOf` `ground.homePieces`.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
@@ -58,8 +58,6 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 ## Parked (do not start without a reason)
 
 - Mine: one thing per new lit ground that home cannot make (a reason to settle).
-- A ship setting out stalls one frame 60–100 ms (`planDeparture`, `src/rules/life/ship-routes.ts`); 180–230
-  ms frames while a scene opens; one of 47–84 ms as a hulk sinks. A Platform fix order with a browser.
 - The cosy moments (the trader's crew ashore, the light that answers, the night watchman): cards, after the cores.
 - Sound, the phone pass, the full suite: Phase 5; a quick listen by Derek earlier would be cheap.
 
