@@ -110,3 +110,14 @@ and torchmen, b2153397 gold-thieves, c60c3bd1 the defences, bab60df0 the scenes 
   the raid, `DEFENCE` and `ASSAULT` parts of the two shared files: add and change only your own blocks,
   move nothing else, reformat nothing.
 - Old saves: a save with a raid under way or held loads and means the same. A test.
+
+## Director's notes (after the merge)
+- Merged after 08a (`a8cfeeef`); the one clash was the import lines at the top of `fighting/rules.ts`
+  (08a's tuning line without `POWER`, this order's `raids` line). Typecheck and eslint clean, the Free
+  build line unchanged. The sizing stands as it ended: with a watch 26%, buckets alone 64%.
+- Nothing calls `planRaid` or `defend` in play yet. 03b and 04b do: they hand `defencesOf(pieces)` the
+  kinds `cannon`, `castle`, `barracks`, `tower`, `fountain`, and decide whether a marble keep is a castle.
+- Ruled: the `raid` event gets its raider's name when 03b starts (a one-line change in `lights-api.ts`,
+  asked of Platform in 03b's order); until then `raiderOf(e, id)`. A kind remembered for the last four
+  raids is enough. Red sails stay behind `notice` until Lighthouse 6 exists. `raid-buckets` loses the
+  old scene's Lightning in 07b.

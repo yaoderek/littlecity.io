@@ -97,3 +97,13 @@ Asks:
 - The tray (`src/ui/lights/tray.ts`) and `src/life/lights/raid/**` call `buyPower` and `usePower`: their
   calls keep working as they are (same names, same arguments for today's three powers).
 - Old saves: a save holding today's powers and a fitted gun loads and means the same. A test.
+
+## Director's notes (after the merge)
+- Merged as it stands (`8e272cd5`): typecheck and eslint clean, the Free build line unchanged. Nothing of
+  it is seen yet; 08b draws fog, the wave and the stone and lets the tray put fog and the wave down.
+- Routed. Lighthouse 9 (a card, after 08b): `ctx.claimStone('sealed', { x, z })` and `broken(ctx,
+  'sealed')`. The raid spending the Big One with a place, and a wave's `own` and `ruins` applied: 03b (the
+  raid seen), which owns `src/life/lights/raid/**` then. `late(id, at)` on a longship in the fog: 03b too,
+  through 07a's plan. `Power` in `lights-api.ts` is not widened: the Empire's own drawer lists fog and
+  the wave by `contentOf(empire, powers)` (08b).
+- `sea/acts/README.md`'s gun section is out of date: Sea 10 brings it up (it is in the helm's files).

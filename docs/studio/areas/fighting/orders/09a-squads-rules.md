@@ -57,3 +57,19 @@ Drawings, the barracks' pills, pictures (09b). The Red Fort and the Iron Wall th
 
 ## Result   (the builder fills this in, then stops)
 Say first: `claimGarrison`'s shape and the lines Lighthouses 6 and 7 write.
+
+## Director's notes (2026-12-13, before the start)
+- 06a, 07a and 08a have merged. Squads at home are a defence already: `src/life/lights/fighting/defences/squad/`
+  (07a's slot, `defend(plan, defences, seed)` gathers them). `spears` at the bell goes through that folder
+  and changes no outcome; `archers` at home is a new defence folder or a part of the squad's own rules
+  that the defences' slot reads: say which, and keep 07a's sizing tests passing untouched.
+- 08a's powers are found by name (`src/life/lights/fighting/powers/`); "a Bomb or the Big One breaks a
+  timber gate at once" asks them by their names through the powers' rules, as `broken` does for stone.
+  A ship's gun felling a garrison's man reads the gun through `gun.rules.ts`'s exports (08a kept them).
+- A squad's orders take 06a's shape (`src/life/lights/fighting/fleet/`): the same pick, the same word.
+- The old expedition and chapter 6's ending stay until 06b, this order's seen half and Lighthouse 6 are
+  in: `src/empire/lights/sim.test.ts` and `war.test.ts` must pass, `ASSAULT` stays exported, and
+  `src/life/lights/battle/landing.ts` is read, not removed.
+- An old save with a trained squad, and one with a squad training, must load and mean the same: a test.
+- Nobody else is in Fighting's files now. Home 04b and 05d are in `src/life/lights/opening/**`,
+  `shore/**`, `src/ui/lights/guide/**`, `src/render/**`: stay out of them.
