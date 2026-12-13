@@ -603,7 +603,9 @@ const FIRST_LIT = 40;
  * (Home 04.) What the opening (./opening/film.ts) asks of the landing: `hold` before anybody is ashore
  * (nobody drawn, the fire unlit), `ashore` as the two come up from the water's edge with a crate and one
  * kneels to light the fire, `done` at the hand-over (everybody in place, the fire burning: the same
- * whether the film ran or was skipped), `sky` the dawn's progress (0 its first dark to 1 full day).
+ * whether the film ran or was skipped), `sky` the dawn's progress (0 its first dark to 1 full day; below 0
+ * the night before it, −1 its middle: Home 04b's storm), `wreck` the wreck and its things strewn up the sand
+ * drawn or not (Home 04b: she has not struck yet, and the boat on the water is the film's).
  */
 export interface LandfallFilm {
   readonly beach: Beach | null;
@@ -611,6 +613,7 @@ export interface LandfallFilm {
   ashore(): void;
   done(): void;
   sky(dawn: number): void;
+  wreck(shown: boolean): void;
 }
 
 export function landfallFilm(stage: LifeStage): LandfallFilm | null {
@@ -671,8 +674,14 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       });
     },
     sky(dawn) {
-      const p = partPhases().dawn;
-      (st.signals as Partial<SignalsDriver>).setPhase?.(p.start + (p.end - p.start) * Math.min(0.999, Math.max(0, dawn)));
+      const p = partPhases().dawn, n = partPhases().night;
+      const phase = dawn < 0 ? n.end - (n.end - n.mid) * Math.min(1, -dawn) - 1e-4 : p.start + (p.end - p.start) * Math.min(0.999, dawn);
+      (st.signals as Partial<SignalsDriver>).setPhase?.(phase);
+    },
+    wreck(shown) {
+      if (st.empire && (st.empire as { boat?: { repaired: boolean } }).boat?.repaired) return;
+      st.wreck?.setVisible(shown);
+      for (const h of st.strewn) h.setVisible(shown);
     },
   };
 }
