@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { faceOf, goalWords, goldRows, goldText, kindName, onTray, rateNumber, wantLine, entryOf } from './words';
+import { goalWords, goldRows, goldText, kindName, onTray, rateNumber, wantLine, entryOf } from './words';
 import type { Producer } from './api';
 
 const p = (kind: string, rate: number, staffed = true): Producer => ({ key: `${kind}@${rate}`, kind: kind as Producer['kind'], at: 0, rate, staffed });
@@ -62,9 +62,6 @@ describe('the tray', () => {
     expect(onTray('torch', [])).toBe(false);
     expect(onTray('hand', [])).toBe(false);
     expect(onTray('hand', [], 4)).toBe(true);
-  });
-  test('the face', () => {
-    expect([faceOf(80), faceOf(50), faceOf(20)]).toEqual(['glad', 'plain', 'sad']);
   });
 });
 

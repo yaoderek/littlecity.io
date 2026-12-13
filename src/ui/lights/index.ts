@@ -325,7 +325,11 @@ export function createLightsUi(o: {
   };
 
   /** The tray is as wide as the fullest drawer shows now (a chapter's specials widen Build). */
-  const fitTray = (): void => tray?.el.style.setProperty('--lc-slots', String(lightsTray.slots()));
+  // (Platform 08: and by the gap before the specials, which the row's width left out, so the last price was cut.)
+  const fitTray = (): void => {
+    tray?.el.style.setProperty('--lc-slots', String(lightsTray.slots()));
+    tray?.el.style.setProperty('--lc-specials-gap', `${lightsTray.specialsGap()}px`);
+  };
   /** New special pieces arrived: the Build drawer's row scrolls to them if they are out of sight (a phone). */
   const showSpecials = (): void => {
     const first = tray?.el.querySelector<HTMLElement>('.lc-specials-start');

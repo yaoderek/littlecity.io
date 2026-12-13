@@ -44,6 +44,8 @@ export interface LightsTray extends TrayOptions {
   attach(trayEl: HTMLElement): void;
   /** The most buttons any drawer shows now (the tray is as wide as its fullest drawer). */
   slots(): number;
+  /** The pencilled gap before the first special piece, px (ui.css `.lc-group-after`): the row is that much wider. */
+  specialsGap(): number;
   /** True once after the chapter's specials changed (the caller draws the tray again). */
   specialsChanged(): boolean;
   /** What is on it (tests, the console). */
@@ -251,6 +253,7 @@ export function createLightsTray(
       const shows = (id: ItemId): boolean => listed(id);
       return Math.max(1, ...DRAWER_IDS.map((d) => drawerItems(d, true).filter((i) => shows(i.id)).length));
     },
+    specialsGap: () => (firstSpecial() ? 9 : 0),
     specialsChanged() {
       const k = keyNow();
       if (k === specialsKey) return false;

@@ -89,6 +89,8 @@ export interface Chains {
   shop: Lot | null;
   /** The six lane squares left unpaved (absolute columns), and the orchard's and the shop's places. */
   gaps: [number, number][];
+  /** (Platform 08.) Every column of the works the camera is to hold: the bread's lot, the orchard, its lane and its shop. */
+  works: [number, number][];
   look: { x: number; z: number; zoom: number };
 }
 
@@ -293,8 +295,38 @@ export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
     if (more >= 4 || st.e.producers().every((p) => p.worker !== null) || !addHome()) break;
   }
   st.tick(60);
-  const at = bread ?? apples ?? { x: st.fire.x, z: st.fire.z };
-  return { bread, apples, shop: shopAt, gaps, look: { x: at.x + 6, z: at.z + 3, zoom: 2.6 } };
+  // (Platform 08: the camera on the works, the bread and the orchard's lane together, not on the bread alone
+  // with the lane off the screen's edge and half the picture grass.)
+  const works: [number, number][] = [
+    ...(bread ? rect(bread.x, bread.z, bread.x + 7, bread.z + 6) : []),
+    ...(apples ? rect(apples.x, apples.z, apples.x + 5, apples.z + 3) : []),
+    ...(shopAt ? rect(shopAt.x, shopAt.z, shopAt.x + 3, shopAt.z + 1) : []),
+    ...lane,
+  ];
+  return { bread, apples, shop: shopAt, gaps, works, look: works.length ? lookOver(works) : { x: st.fire.x + 0.5, z: st.fire.z + 0.5, zoom: 2.6 } };
+}
+
+/** The map's height in world units at zoom 1 (src/render/camera.ts, `pixelsPerUnit`), and the view's tilt. */
+const VIEW_UNITS = 48, VIEW_TILT = Math.sin((35 * Math.PI) / 180);
+/**
+ * (Platform 08.) The camera for a set of columns: their middle as the screen sees it, and as close as shows
+ * them all on a 1024 × 700 screen with room to spare (never closer than 2.6, the scenes' usual, nor farther
+ * than 1.6, where a mill is still a mill). The view is turned 45°: across the screen runs x − z, down it x + z.
+ */
+export function lookOver(cols: readonly (readonly [number, number])[]): { x: number; z: number; zoom: number } {
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, z] of cols) {
+    u0 = Math.min(u0, x - z);
+    u1 = Math.max(u1, x - z);
+    v0 = Math.min(v0, x + z);
+    v1 = Math.max(v1, x + z);
+  }
+  const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
+  // Four fifths of the screen's width (1024 / 700 of its height) and three fifths of its height, the bars left clear.
+  const across = (0.8 * VIEW_UNITS * (1024 / 700)) / (((u1 - u0 + 2) * Math.SQRT1_2) || 1);
+  const down = (0.6 * VIEW_UNITS) / (((v1 - v0 + 2) * Math.SQRT1_2 * VIEW_TILT) || 1);
+  const zoom = Math.max(1.6, Math.min(2.6, across, down));
+  return { x: (u + v) / 2 + 0.5, z: (v - u) / 2 + 0.5, zoom: Math.round(zoom * 100) / 100 };
 }
 
 /** The six gaps paved (what the player does with the Path in hand), for the test. */

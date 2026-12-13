@@ -210,6 +210,14 @@
 @media (max-width: 640px), (pointer: coarse) {
   .lc-blocks { height: 62px; width: 52px; }
 }
+/* (Platform 08) The specials stand off from the pieces by a pencilled gap (ui.css .lc-group-after, 9px) that the
+   row's width (ui.css .lc-row) did not count: the row scrolled by it and the last price was cut. Not on a
+   phone, whose row fills the screen and scrolls. */
+@media not all and (max-width: 640px) {
+  @media not all and (pointer: coarse) {
+    .lc-lights .lc-row { width: calc(var(--lc-slots, 10) * (var(--lc-item) + 2px) - 2px + var(--lc-specials-gap, 0px)); }
+  }
+}
 /* A special piece's price: under its picture where the name is, coin and number at the name's size, in ink.
    The name is in the button's tooltip. Short of gold: the piece dims and its price takes the refusal colour. */
 .lc-item.lc-priced > .lc-btn-label { display: none; }
@@ -383,10 +391,9 @@
 .lc-fire-pill:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
 .lc-lights-map .lc-fire-pill { display: none; }
 .lc-fire-pill.lc-shake { animation: lc-shake 0.34s ease-in-out; }
-/* Mend 6: below twenty people the happiness is only its face. */
-.lc-lights-count .lc-stat-n[hidden] { display: none; }
-/* Home 02, seen: the gold, its rate and the face come in only once the town knows them. */
-.lc-lights-count :is(.lc-gold, .lc-rate, .lc-happy)[hidden] { display: none; }
+/* Home 02, seen: the gold and its rate come in only once the town knows them. (Platform 08: the happiness face
+   and its number are gone from the count; with the gold hidden the people stand alone, no gap.) */
+.lc-lights-count :is(.lc-gold, .lc-rate)[hidden] { display: none; }
 /* The town's hands (./spar-hand.ts): drawn about a crop's bubble's size and in full ink, to be read at the usual zoom. */
 .lc-work-hands .lc-job-hand { width: 28px; height: 31px; margin: -31px 0 0 -14px; opacity: 1; }
 
