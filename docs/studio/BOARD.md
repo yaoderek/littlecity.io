@@ -6,42 +6,42 @@ finished phases move to `LOG.md`.
 ## Now
 
 - **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Three agents running, two with a browser (the limit).
-  - **Home (the first ten minutes).** 02 to 05 merged. 05b merged: a real warm light in the picture (the
-    fire, the boat's lantern; `useWarmLight`), dusk and dawn in three stops, the promised boat at anchor in
-    the morning, `ready=dusk`. 05c merged: the almanac one sheet beside the town with drawings, a tap
-    pencils the plot, the first roof never a Discovery (5 Blocks, then 7 with the first Discovery),
-    `ready=second-block`. Both seen by me in the preview; a tapped spar feeds the fire about 12 s later.
-    **05d the first morning told running** (`wt-studio-morning`, Fable, fix, browser, 5318: the morning
-    note, khaki grass at the half, the door's pool, the promise through a reload, the stale opening
-    browser test). **04b the storm running** (`wt-studio-storm`, Fable, browser, 5317). Then 06 → (07 ∥ 08);
-    06 offers the Lookout cottage only by a height and takes the third-Block hold into `discover()`.
+  - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
+    warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
+    never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn, the
+    promise kept through a reload) and 04b (the storm is the game's own world: 12 s, her lantern on the
+    real sea, three flashes, the strike where the wreck lies, a tap skips after 1 s) merged. All seen by me
+    on the preview. Then 06 → (07 ∥ 08); 06 checks "They have a roof now…" comes on seed 7, offers the
+    Lookout cottage only by a height and takes the third-Block hold into `discover()`. A small by-eye fix
+    order after 06 (06b, unwritten; its list is in 04b's Director's notes: the lit window by day first).
   - **Sea.** 02, 03, 03c, 03d (she lies on open water, `homeBerth`), 04, the shipyard half of 06, 07a
-    merged. Written: 10 the helm in a fight, 03b, 06b, 06c, 07 the drawing of 07a, 09 settlers.
-  - **Fighting.** Survey and the rules 02a, 03a, 04a, 04a2, 05a, 06a merged; 02b the gun seen (`ready=gun`,
-    no link until Sea 10); 02c merged. 08a merged: weapons and powers found by name, the bow chaser and
-    the swivel, fog, the wave, stone only the Big One breaks. 07a merged: raiders and defences found by
-    name, red sails, gold thieves, the watch, the buckets. Nothing of 03a to 08a is drawn yet.
+    merged. **10 the helm in a fight running** (`wt-studio-helm`, Fable, browser, 5318). Written: 03b,
+    06b, 06c, 07 the drawing of 07a, 09 settlers.
+  - **Fighting.** Survey and the rules 02a, 03a, 04a, 04a2, 05a, 06a, 07a, 08a merged; 02b the gun seen
+    (`ready=gun`, no link until Sea 10); 02c merged. Nothing of 03a to 08a is drawn yet.
     **09a squads rules running** (`wt-studio-squads`, Opus): the last of Fighting's rules.
-  - **Platform.** 05, 05b, 06, 07 merged (every scene on landing 3; the card and the guide wait at a helm).
+  - **Platform.** 05, 05b, 06, 07 merged. **08 the bar and four small things running** (`wt-studio-bar`,
+    Fable, fix, browser, 5317: no happiness number in an Empire, prices whole, `ready=chains`).
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
-- Trunk `a8cfeeef` and on: nothing waiting to merge; the gate green at `ada7480b` (237 files, 1,519 tests),
-  running again with 08a and 07a. Derek's local preview (port 5198) and the dev site
-  https://yaoderek.github.io/littlecity-dev/ have `ada7480b` (opened there: `night`, `second-block`).
-  Links sent: `dark`, `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`,
-  `over-the-water`, `landfall`, `night`, `dusk`, `second-block`, `almanac`.
+- Trunk `a2bbfdc8` and on: nothing waiting to merge; the gate green at `a8cfeeef` (262 files, 1,706
+  tests), running at `a2bbfdc8`. Derek's local preview (port 5198) has `a2bbfdc8`; the dev site
+  https://yaoderek.github.io/littlecity-dev/ is being published with it. Links sent: `dark`, `heavy`,
+  `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
+  `dusk`, `second-block`, `almanac`.
 - The gate runs in its own copy (`wt-studio-gate`, re-added at a newer head), so a merge never waits for a
   run. Browser tests (`--project e2e`) were never in it: run the e2e files a merge touches from now on.
 
 ## Next (in order)
 
-1. 05d and 04b return: look, merge, publish, ping Derek (storm to morning). `sim.test.ts` after rules merges.
-2. The first ten minutes come first (not wide before solid). Browser slots, in order: Platform 08 (the bar
-   with no happiness number, `ready=chains`, the guide's `job`: written), Sea 10 (the gun's link waits on
-   it), Sea 03b, Lighthouses 05, Fighting 05b, 03b, Sea 09, Neighbours' survey (5311). No logic order is
-   left unwritten or waiting: the browser is the bottleneck, and no new rules before theirs are seen.
-   Lighthouse 4 takes 05a's two lines in Lighthouses 06. Next port 5319. The old "Send the fleet" war is
-   retired whole after 06b, 09a and Lighthouse 6; 06b hides its button.
-3. An edit with chains costs 3.68 ms of the 4 allowed (a Platform order with a browser, with the stalls).
+1. Ping Derek with the first ten minutes on the dev site (a fresh `?empire=new`, `dusk`, `night`,
+   `second-block`, `almanac`). 09a returns: merge, `sim.test.ts`. 08 and Sea 10 return: look, merge.
+2. The first ten minutes come first (not wide before solid). Browser slots, in order: Home 06 (to the
+   Flag; read it again and split it if it is over 150 turns), Sea 03b, Lighthouses 05, Fighting 05b, 03b,
+   Sea 09, Neighbours' survey (5311). No logic order is left unwritten or waiting: the browser is the
+   bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
+   06. Next port 5319. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
+3. A Platform stalls order with a browser (unwritten): an edit with chains costs 3.68 ms of the 4
+   allowed; the `harbour` step takes 97 and 41 ms once each in the first dawn; and the Parked stalls.
    Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8
    place longships, 6 and 7 claim a garrison, 9 claims stone; 03b or 04b hands `defend` the Cannons.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
@@ -68,7 +68,7 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 | Phase | Lead runs | Core | Cards | Fix | Notes |
 |---|---|---|---|---|---|
 | 0 Ground | 0 | 2 | 0 | 1 | 03 split, 04 content by name (core), 02 freeze (fix), Opus. 01 robot stopped after ~3 turns |
-| 1 Cores | 4 | 31 | 0 | 5 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d (Opus), Home 05d (Fable) |
+| 1 Cores | 4 | 32 | 0 | 6 | Surveys: Sea, Home, Lighthouses, Fighting (Fable). Sea 02, 06, 07a, Home 02, 02b, 03, 03b, Lighthouses 02, 03, 06a, Platform 05, 05b, 06, 07, Fighting 02a, 03a, 04a, 05a, 06a, 07a, 08a, 09a (Opus), Sea 03, 04, Home 04, 04b, 05, 05b, 05c, Lighthouses 04, Fighting 02b, Sea 10 (Fable). Fixes: Fighting 04a2, 02c, Sea 03c (no mend), 03d (Opus), Home 05d, Platform 08 (Fable) |
 
 ## Decisions (newest first)
 
