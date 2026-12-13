@@ -387,6 +387,8 @@
 .lc-lights-count .lc-stat-n[hidden] { display: none; }
 /* Home 02, seen: the gold, its rate and the face come in only once the town knows them. */
 .lc-lights-count :is(.lc-gold, .lc-rate, .lc-happy)[hidden] { display: none; }
+/* The town's hands (./spar-hand.ts): drawn about a crop's bubble's size and in full ink, to be read at the usual zoom. */
+.lc-work-hands .lc-job-hand { width: 28px; height: 31px; margin: -31px 0 0 -14px; opacity: 1; }
 
 /* ── pencil on the ground (src/ui/lights/pencil.ts): the almanac's small picture over the outline ── */
 .lc-pencil-pic {

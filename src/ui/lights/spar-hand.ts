@@ -46,7 +46,7 @@ interface Shown {
 }
 
 export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number]): SparHand {
-  const layer = el('div', { class: 'lc-job-hands' });
+  const layer = el('div', { class: 'lc-job-hands lc-work-hands' });
   const pool: HTMLButtonElement[] = [];
   let shown: Shown[] = [];
   let trees: { key: string; x: number; y: number; z: number }[] = [];
@@ -78,7 +78,7 @@ export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => rea
   };
 
   const untap = addTapTargets(stage, (): readonly TapTarget[] =>
-    shown.map((s) => ({ hit: () => null, act: () => tap(s), near: { at: s.at, px: 10, up: 10 } })),
+    shown.map((s) => ({ hit: () => null, act: () => tap(s), near: { at: s.at, px: 14, up: 16 } })),
   );
 
   return {
