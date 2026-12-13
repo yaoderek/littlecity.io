@@ -509,7 +509,9 @@ export default defineRules<DuelBag, Duel>({
       } else want = side(f, her);
       const turn = turnFrom(h0, want);
       let h = (h0 + Math.sign(turn) * Math.min(Math.abs(turn), DUEL.turn * dt) + 360) % 360;
-      if (h !== h0 && !open(f, f.x, f.z, h) && open(f, f.x, f.z, h0)) h = h0; // (never swings its hull into hers)
+      // Never swings its hull toward hers once within DUEL.gap (05e: the old guard let any turn through when its own
+      // heading was not open either, and a turn on seed 18 swung it 0.13 into her).
+      if (h !== h0 && !open(f, f.x, f.z, h)) h = h0;
       let x = f.x, z = f.z;
       if (go && pace > 0) {
         const [dx, dz] = directionOf(h);
