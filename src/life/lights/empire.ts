@@ -34,7 +34,7 @@ export function empireOf(stage: LifeStage): TownEmpire | null {
 export interface Landing {
   fire: { x: number; z: number };
   cove: { x: number; z: number };
-  /** The rocks a settler fishes from by day (the jobs' shoreRock; heading as a person's, 0 along +z). */
+  /** The rocks a settler fishes from by day (./shore/rock.ts; heading as a person's, 0 along +z). */
   rock?: { x: number; z: number; heading: number } | null;
 }
 

@@ -1,16 +1,35 @@
-// The first night's spars, offered (discovery-a proposal 5). Owner: Shore (src/ui/lights).
+// The hands over the town's work (Home 02: hands, seen). Owner: Home (src/ui/lights).
 //
-// In the dark the wreck's spars on the sand are hard to find: the jobs' own small paper hand (the same
-// drawing, the same size: src/empire/jobs/hand.ts) sits over the one nearest the fire while any are left
-// and somebody is free to fetch it. A tap on it is a tap on the spar. One hand, never more.
+// A small paper hand sits over each thing a person of the town can be sent to do by a tap:
+//  - the first night, every spar on the sand (a tap sends the nearest free castaway to throw it on the fire);
+//  - by day, a few trees the rules offer (`hands()`), nearest the fire (a tap lends a person, who walks
+//    over and fells it: src/life/lights/work/lend.system.ts).
+// No tree's hand while spars still lie on the sand in the first night: one thing to learn at a time.
+// The trees are asked again now and then (never every frame); where each hand sits is worked out each frame.
+// A tap a little beside a hand (NEAR_PX) counts as that hand: each one is a tap target with a screen size.
 
 import type { Vec3 } from '@/core/mat4';
-import { HAND_SVG } from '@/empire/jobs/hand';
 import '@/empire/jobs/jobs.css';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
 import { sparsOf } from '@/life/lights/shore/night';
+import { addTapTargets, type TapTarget } from '@/life/lights/taps';
+import { lendTree, treeHands } from '@/life/lights/work/lend.system';
 import { el } from '../dom';
+import lines from './hands.lines';
+
+/** The hand's drawing: a paper bubble with an open hand in it, its tail on the point it is about. */
+const HAND_SVG =
+  `<svg viewBox="0 0 24 26" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">` +
+  `<path class="lc-job-hand-paper" d="M7 2.2h10.2c3 0 4.8 1.9 4.8 4.8v6.4c0 2.9-1.8 4.8-4.8 4.8h-2.6L12 23.6l-2.4-5.4H7c-3 0-4.8-1.9-4.8-4.8V7c0-2.9 1.8-4.8 4.8-4.8z" stroke="currentColor" stroke-width="1.5"/>` +
+  `<g transform="translate(5.3 3.4) scale(0.56)" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 13V5.6a1.4 1.4 0 0 1 2.8 0V11"/><path d="M10.8 10.6V4.2a1.4 1.4 0 0 1 2.8 0v6.6"/><path d="M13.6 10.8V5.4a1.4 1.4 0 0 1 2.8 0v6.4"/><path d="M16.4 11.6V8.2a1.4 1.4 0 0 1 2.8 0v5.6c0 4-2.6 6.8-6.4 6.8h-.6c-2.2 0-3.6-.9-4.9-2.6l-2.7-3.7a1.4 1.4 0 0 1 2.1-1.8L8 13.4"/></g></svg>`;
+
+/** Trees offered at once, at most. */
+export const TREE_HANDS = 3;
+/** Seconds between asking which trees are offered. */
+const ASK = 1.2;
+/** Two hands nearer than this on the screen (CSS pixels): the farther from the fire is left out. */
+const APART = 60;
 
 export interface SparHand {
   readonly el: HTMLElement;
@@ -18,34 +37,104 @@ export interface SparHand {
   dispose(): void;
 }
 
+interface Shown {
+  b: HTMLButtonElement;
+  key: string;
+  /** A spar's index (the landing's), or -1 for a tree. */
+  spar: number;
+  at: { x: number; y: number; z: number };
+}
+
 export function createSparHand(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number]): SparHand {
-  const b = el('button', { class: 'lc-job-hand', attrs: { type: 'button', 'data-ui': 'spar-hand', hidden: '', 'aria-label': t('Throw this spar on the fire') } });
-  b.innerHTML = HAND_SVG;
-  let spar: number | null = null;
-  b.addEventListener('pointerdown', (e) => e.stopPropagation());
-  b.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (spar !== null) sparsOf(stage)?.tap(spar);
-  });
+  const layer = el('div', { class: 'lc-job-hands' });
+  const pool: HTMLButtonElement[] = [];
+  let shown: Shown[] = [];
+  let trees: { key: string; x: number; y: number; z: number }[] = [];
+  let asked = -Infinity;
+
+  const button = (i: number): HTMLButtonElement => {
+    let b = pool[i];
+    if (!b) {
+      b = el('button', { class: 'lc-job-hand', attrs: { type: 'button', hidden: '' } }) as HTMLButtonElement;
+      b.innerHTML = HAND_SVG;
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const s = shown.find((q) => q.b === b);
+        if (s) tap(s);
+      });
+      pool[i] = b;
+      layer.append(b);
+    }
+    return b;
+  };
+
+  const tap = (s: Shown): void => {
+    if (s.spar >= 0) sparsOf(stage)?.tap(s.spar);
+    else if (lendTree(stage, s.key)) {
+      trees = trees.filter((q) => q.key !== s.key);
+      asked = -Infinity;
+    }
+  };
+
+  const untap = addTapTargets(stage, (): readonly TapTarget[] =>
+    shown.map((s) => ({ hit: () => null, act: () => tap(s), near: { at: s.at, px: 10, up: 10 } })),
+  );
+
   return {
-    el: b,
+    el: layer,
     frame(map) {
       const src = sparsOf(stage);
-      const list = map || !src ? [] : src.list();
-      const f = src?.fire() ?? null;
-      if (!list.length || !f) {
-        b.hidden = true;
-        spar = null;
-        return;
+      const spars = map || !src ? [] : src.list();
+      const now = performance.now() / 1000;
+      if (map) trees = [];
+      else if (spars.length > 0) trees = [];
+      else if (now - asked > ASK) {
+        asked = now;
+        trees = treeHands(stage, TREE_HANDS + 2, src?.fire() ?? null);
       }
-      const near = [...list].sort((a, c) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(c.x - f.x, c.z - f.z))[0]!;
-      spar = near.i;
-      const [x, y] = worldToScreen([near.x, near.y + 0.12, near.z]);
-      b.hidden = false;
-      b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      const want: Omit<Shown, 'b'>[] = [
+        ...spars.map((sp) => ({ key: sp.key ?? `spar#${sp.i}`, spar: sp.i, at: { x: sp.x, y: sp.y + 0.12, z: sp.z } })),
+        ...trees.map((q) => ({ key: q.key, spar: -1, at: { x: q.x, y: q.y, z: q.z } })),
+      ];
+      const next: Shown[] = [];
+      const placed: (readonly [number, number])[] = [];
+      let nTrees = 0;
+      for (const w of want) {
+        const p = worldToScreen([w.at.x, w.at.y, w.at.z]);
+        if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+        if (w.spar < 0) {
+          if (nTrees >= TREE_HANDS || placed.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < APART)) continue;
+          nTrees++;
+        }
+        placed.push(p);
+        const b = button(next.length);
+        b.hidden = false;
+        b.style.transform = `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px)`;
+        if (b.dataset.key !== w.key) {
+          b.dataset.key = w.key;
+          if (w.spar >= 0) {
+            b.dataset.ui = 'spar-hand';
+            delete b.dataset.job;
+            b.setAttribute('aria-label', t('Throw this spar on the fire'));
+          } else {
+            delete b.dataset.ui;
+            b.dataset.job = 'felling';
+            b.setAttribute('aria-label', lines.line('hands.fell'));
+          }
+        }
+        next.push({ ...w, b });
+      }
+      for (let i = next.length; i < pool.length; i++) {
+        const b = pool[i]!;
+        if (!b.hidden) b.hidden = true;
+        delete b.dataset.key;
+      }
+      shown = next;
     },
     dispose() {
-      b.remove();
+      untap();
+      layer.remove();
     },
   };
 }

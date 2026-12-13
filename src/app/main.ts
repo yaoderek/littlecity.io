@@ -62,7 +62,7 @@ import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
 import { setClearLand } from '@/life/lights/shore/clear';
 import { createFlagMoment, type FlagMoment } from '@/ui/lights/flag-moment';
-import { shoreRock } from '@/empire/jobs/rocks';
+import { shoreRock } from '@/life/lights/shore/rock';
 import { startSea, type Sea } from '@/life/lights/sea/start';
 import { startTowns, type Towns } from '@/life/lights/towns/start';
 // Ships owner (Stage 4, marked): the shipyards, their card and the player's ships.

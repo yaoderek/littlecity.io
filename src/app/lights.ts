@@ -26,7 +26,6 @@ import type { EmpireEvents } from '@/empire/lights-api';
 import { onCannonTap } from '@/life/cannon/guns';
 import { lightsRaidsOf } from '@/life/lights/raid/raid.system';
 import { mendQuote } from '@/life/lights/raid/defence.system';
-import { shoreRock } from '@/empire/jobs/rocks';
 import type { TownView } from '@/render/api';
 import { setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
@@ -478,12 +477,11 @@ export function skyNow(phase: number): { part: 'day' | 'dusk' | 'night' | 'dawn'
   return { part, progress: Math.max(0, Math.min(1, (phase - p[part].start) / (p[part].end - p[part].start))) };
 }
 
-// ── Jobs owner (Stage 1): the mini-games over the empire being played ───────────────────────────────
+// ── Jobs owner (Stage 1): the frame for the jobs played from a person's eyes ────────────────────────
 /**
- * Fishing from the rocks and a pier, and felling any tree in the light (src/empire/jobs), with their hand
- * buttons and the felled trees drawn in the town. Made once there is an interface to put them in;
- * `step(dt, real)` once a frame; `dispose()` with the empire. `empire` is the Rules owner's Empire once the
- * shell makes one (a stand-in from src/empire/jobs/standin.ts until then).
+ * The frame the helm, the cannon and the flagship run in (src/empire/jobs). Made once there is an
+ * interface to put it in; `step(dt, real)` once a frame; `dispose()` with the empire. (The first-person
+ * fishing and felling, with their hands, were deleted: Home 02b.)
  */
 export function startLightsJobs(o: {
   boot: LightsBoot;
@@ -495,16 +493,11 @@ export function startLightsJobs(o: {
   empire(): JobsEmpire | null;
   track?(event: string, props: Record<string, string | number>): void;
 }): EmpireJobs {
-  const rock = shoreRock(o.boot.terrain, o.boot.plan.size, o.boot.plan.landing.fire, o.boot.plan.landing.cove);
   return createEmpireJobs({
     view: o.view,
     parent: o.parent,
     ...(o.hud ? { hud: o.hud } : {}),
     empire: o.empire,
-    shape: o.shape,
-    seed: () => o.boot.world.seed,
-    clear: (x, z) => o.run.landClear(x, z),
-    rock: () => rock,
     ...(o.track ? { track: o.track } : {}),
   });
 }

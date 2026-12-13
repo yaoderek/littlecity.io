@@ -21,8 +21,7 @@ import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Trade } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { axeMesh, logPileMesh } from '@/parts/lights/work';
-import { jobMeshes } from '@/empire/jobs/art';
-import { stumpAt, tipToward, treeAt, type TreeAt } from '@/empire/jobs/woods';
+import { stumpAt, stumpMesh, tipToward, treeAt, type TreeAt } from './trees';
 import { compose, rotationX, scaling, translation } from '@/core/mat4';
 import type { InstanceHandle } from '@/life/api';
 import { easeIn } from '../../motion/ease';
@@ -384,7 +383,7 @@ function drawFalls(st: State, dt: number, stumps: readonly { at: CellKey; back: 
       f.lift?.setVisible(true);
       f.lift?.setMatrix(compose(translation(foot[0], foot[1], foot[2]), scaling(k), translation(-foot[0], -foot[1], -foot[2])));
     }
-    if (f.taken) st.pool.draw('stump', () => jobMeshes().stump!, stumpAt(f.tree));
+    if (f.taken) st.pool.draw('stump', stumpMesh, stumpAt(f.tree));
   }
 }
 
@@ -406,6 +405,17 @@ function attach(st: State, e: TownEmpire | null): void {
 }
 
 const states = new WeakMap<LifeStage, State>();
+
+/** The trees the woodcutter is drawing (falling, lying, a stump, a sapling): ./lend.system.ts leaves these to her. */
+export function fallsOf(stage: LifeStage): { has(cell: CellKey): boolean } | null {
+  return states.get(stage)?.falls ?? null;
+}
+
+/** A log set down on the pile by the fire by somebody lent a hand (./lend.system.ts): the pile grows. */
+export function logSetDown(stage: LifeStage): void {
+  const st = states.get(stage);
+  if (st) st.logs = Math.min(6, st.logs + 1);
+}
 
 /** The taught settlers as the town shows them (tests, the pictures). */
 export function apprenticesOn(stage: LifeStage): { hands: readonly { trade: Trade; phase: string; x: number; z: number; shown: boolean }[]; falls: number; logs: number; felled: number; carried: number; picked: number; sold: number } | null {

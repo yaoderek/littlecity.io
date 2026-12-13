@@ -207,7 +207,8 @@ export function lendingOf(ctx: Ctx, r: LendRules): Lending {
       // A sapling where the tree stood: a tree again after HANDS.saplingDays town days.
       s.stumps.push({ at: c, back: s.played + HANDS.saplingDays * TOWN_DAY });
       ctx.addBlocks(HANDS.fellBlocks, c, 'felling');
-      ctx.learn('woodcutter', c);
+      // The one who felled it learns (the home nearest where they set out from), not the home nearest the tree.
+      ctx.learn('woodcutter', from);
       ctx.emit('changed', null);
       return { gold: 0, blocks: HANDS.fellBlocks };
     }

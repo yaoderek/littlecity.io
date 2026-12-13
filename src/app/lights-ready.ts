@@ -19,8 +19,7 @@
 
 import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
-import { felledOf } from '@/empire/jobs/felled';
-import { shoreRock } from '@/empire/jobs/rocks';
+import { shoreRock } from '@/life/lights/shore/rock';
 import { lightsOf, maskOf, mayBuild, type Light, type LightField } from '@/empire/light';
 import { createEmpire, type Empire, type ProducerKind } from '@/empire/lights-api';
 import { FIRST_DARK, skyAt } from '@/empire/lights/sky';
@@ -500,14 +499,13 @@ export function town(st: Stage): { last: string | null } {
     st.e.jobPaid('fishing', 0.7, at);
   }
   st.tickTo(TOWN_OPENS - 20);
-  const felled = felledOf(st.jobs);
   for (const id of FELLED) {
     const c = st.at.get(id)?.[0];
     if (!c) continue;
     const cell = key(c[0], st.b.onTerrain(c[0], c[1]) - 1, c[1]);
     if (st.b.world.blocks.get(cell)?.kind !== 'tree') continue;
+    // The rules keep the stump (drawn by src/life/lights/work/lend.system.ts, with its sapling).
     st.e.jobPaid('felling', 0.8, cell);
-    felled.fell(cell, st.clock);
     st.tick(6);
   }
   st.tickTo(TOWN_OPENS);
