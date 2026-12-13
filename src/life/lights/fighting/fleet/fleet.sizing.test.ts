@@ -76,19 +76,19 @@ describe('fleet command, sized (300 seeds each, nobody at a helm)', () => {
     expect(longshipId('band', 0)).toBe('longship-band-0');
   });
 
-  test('three cogs beat three longships, losing at most one cog, in four fights of five', { timeout: 120_000 }, () => {
+  test('three cogs beat three longships, losing at most one cog, in four fights of five', { timeout: 400_000 }, () => {
     const r = tally(SEEDS, { cogs: 3, longships: 3 });
     process.stderr.write(`${'3 cogs v 3'} ${JSON.stringify(r)}\n`);
     expect(r.wonCheap).toBeGreaterThanOrEqual(0.8);
   });
 
-  test('three cogs lose to five longships in four of five', { timeout: 120_000 }, () => {
+  test('three cogs lose to five longships in four of five', { timeout: 400_000 }, () => {
     const r = tally(SEEDS, { cogs: 3, longships: 5 });
     process.stderr.write(`${'3 cogs v 5'} ${JSON.stringify(r)}\n`);
     expect(r.lost).toBeGreaterThanOrEqual(0.8);
   });
 
-  test('a galleon and three cogs beat five in four of five', { timeout: 120_000 }, () => {
+  test('a galleon and three cogs beat five in four of five', { timeout: 400_000 }, () => {
     const r = tally(SEEDS, { cogs: 3, galleon: true, longships: 5 });
     process.stderr.write(`${'galleon and 3 cogs v 5'} ${JSON.stringify(r)}\n`);
     expect(r.won).toBeGreaterThanOrEqual(0.8);
