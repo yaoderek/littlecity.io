@@ -43,13 +43,15 @@
 .lc-gold, .lc-town { display: inline-flex; align-items: center; gap: 6px; }
 .lc-town { gap: 14px; }
 .lc-gold:focus-visible, .lc-town:focus-visible, .lc-lights-goal:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; border-radius: 8px; }
-/* A rate, in the smaller style (the gold card's rows; never on the bar: Home 06a). */
+/* A rate, in the smaller style (the gold card's rows, and beside the gold on the bar: Home 10). */
 .lc-rate {
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--lc-ink) 72%, transparent);
 }
+/* (Home 10) On the bar: the count's own ink, smaller, on the number's line; it never moves by itself. */
+.lc-lights-count .lc-rate { color: inherit; font-weight: inherit; align-self: baseline; }
 .lc-gold.lc-bump .lc-coin { animation: lc-coin-bump 0.36s ease-out; }
 @keyframes lc-coin-bump {
   0%, 100% { scale: 1; }

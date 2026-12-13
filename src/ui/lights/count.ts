@@ -1,9 +1,12 @@
-// The count at the top right, where Free build's population number is (design 13): gold, and people. Nothing
-// else: no happiness face and no happiness number (Derek, 2026-11-30: population only; Platform 08 took them
-// out), and no rate beside the gold (Home 06a: the count is a number and nothing else; where the gold comes
-// from is the gold card's). Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
+// The count at the top right, where Free build's population number is (design 13): gold with what the town
+// earns a second beside it, and people. Nothing else: no happiness face and no happiness number (Derek,
+// 2026-11-30: population only; Platform 08 took them out). The rate is back (Home 10; Derek, 2026-12-13: "It's
+// also nice to see the coins per second. I don't know why you removed that": Home 06a had taken it out): small,
+// in the count's own ink, there from the moment the gold is (a town earning nothing reads "+0.0/s"), written
+// only when the rate changes, never moving by itself. Where the gold comes from is still the gold card's.
+// Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
 //
-//   ● 1,240   👥 23                         the gold opens the gold card; people, The town asks
+//   ● 1,240 +1.3/s   👥 23                  the gold opens the gold card; people, The town asks
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
@@ -14,7 +17,7 @@
 import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
-import { goalWords, goldText } from './words';
+import { goalWords, goldText, rateText } from './words';
 import './lights.css';
 
 /** A coin, drawn in ink like the tray's icons. */
@@ -61,16 +64,17 @@ export interface Count {
   /** One passing line under the count; `stay`: until the next line or `line(null)`. */
   line(text: string | null, stay?: boolean): void;
   /** What is on it (tests, the console). */
-  debug(): { gold: string; people: string; goal: string | null };
+  debug(): { gold: string; rate: string; people: string; goal: string | null };
 }
 
 export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number }): Count {
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
+  const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
   const gold = el(
     'button',
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
-    [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN],
+    [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN, rate],
   );
   const town = el(
     'button',
@@ -143,7 +147,9 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       else shown = Math.min(e.gold, shown + Math.max(1, (e.gold - shown) * Math.min(1, dt * 8)));
       set(goldN, goldText(shown));
       // (Home 02, seen: the gold only once the town knows gold; Home 06a: and has had some, so the count comes
-      // with the first load sold. It is a number and nothing else: no rate beside it.)
+      // with the first load sold.) (Home 10: the rate beside it, inside the gold's own button: it comes and goes
+      // with the gold, and is written only when the rate's tenth changes.)
+      set(rate, rateText(e.rate));
       const goldOn = goldHere(e);
       if (gold.hidden === goldOn) {
         gold.hidden = !goldOn;
@@ -177,6 +183,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     },
     debug: () => ({
       gold: goldN.textContent ?? '',
+      rate: gold.hidden ? '' : (rate.textContent ?? ''),
       people: peopleN.textContent ?? '',
       goal: goal.hidden ? null : (goal.textContent ?? ''),
     }),
