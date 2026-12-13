@@ -41,6 +41,10 @@ export interface OpeningHandle {
   left(): number;
 }
 
+/** What is kept from the game while the film plays, and what follows the tap that skips it. */
+const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'keyup'] as const;
+const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
+
 /** Starts the opening (or goes straight to its hand-over). */
 export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hide(on: boolean): void; readonly hidden?: boolean } | undefined }): void {
   const params = new URLSearchParams(window.location.search);
@@ -71,8 +75,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     o.view.setCamera(home);
     for (const el of made) el.remove();
     made.length = 0;
-    window.removeEventListener('pointerdown', skip, true);
-    window.removeEventListener('keydown', skip, true);
+    for (const k of GUARDED) window.removeEventListener(k, guard, true);
     window.removeEventListener('pagehide', leave);
     setAtHelm(false);
     if (!o.hud?.hidden) o.parent.classList.remove('lc-hud-hidden');
@@ -80,10 +83,23 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     // The build bar rises with the House in hand.
     if (rise) o.parent.animate?.([{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
   };
-  const skip = (e: Event): void => {
-    if (handle.over || handle.t < OPENING.noSkip || held !== null) return;
-    e.stopPropagation();
-    e.preventDefault();
+  // Nothing the player does reaches the game under the film (no block set down, no view moved, by a tap in
+  // the storm); a tap or a key after the first second ends it.
+  const guard = (e: Event): void => {
+    if (handle.over) return;
+    e.stopImmediatePropagation();
+    if (e.type !== 'pointerdown' && e.type !== 'keydown') return;
+    if (handle.t < OPENING.noSkip || held !== null) return;
+    if (e.type === 'pointerdown') {
+      // The tap that skipped is not also a tap on the town: its release and its click are swallowed too.
+      e.preventDefault();
+      const tail = (u: Event): void => {
+        if (u.type !== 'pointerdown') u.stopImmediatePropagation();
+        if (u.type === 'pointerup') return;
+        for (const k of TAIL) window.removeEventListener(k, tail, true);
+      };
+      for (const k of TAIL) window.addEventListener(k, tail, true);
+    }
     handOver(true);
   };
   // The page left mid-film: nothing keeps running.
@@ -105,8 +121,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   o.parent.style.visibility = 'hidden';
   o.parent.classList.add('lc-hud-hidden');
   setAtHelm(true);
-  window.addEventListener('pointerdown', skip, true);
-  window.addEventListener('keydown', skip, true);
+  for (const k of GUARDED) window.addEventListener(k, guard, true);
   window.addEventListener('pagehide', leave, { once: true });
   // The night falls over the page as the film begins (no cut from the loading page), in the night's own plum.
   const veil = document.createElement('div');

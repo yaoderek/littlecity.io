@@ -58,6 +58,8 @@ interface State {
   seed: number;
   /** The landing's wreck is drawn (she has struck, and the hull she was is it). */
   wrecked: boolean;
+  /** The game's weather as the storm last told it (left as the film's end leaves it, skipped or not). */
+  weather: WeatherSignal | null;
   /** Where her hull is now, for tests and pictures. */
   at: { x: number; y: number; z: number; yaw: number };
   m: number[];
@@ -108,6 +110,16 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
       if (!st.on) return;
       st.on = false;
       release(st);
+      // The weather is left as the film's last frame leaves it, so a skip is the same morning: no rain, no
+      // lightning, the last of the cloud going.
+      if (st.weather) {
+        const last = stormAt(OPENING.length);
+        st.weather.rain = last.rain;
+        st.weather.gust = last.gust;
+        st.weather.cloud = last.cloud;
+        st.weather.flash = 0;
+        st.weather = null;
+      }
       st.view?.setLamp?.(null);
       setLampReach(null);
       st.view = null;
@@ -153,6 +165,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   film.sky(b.sky);
   const w = (signals as { weather?: WeatherSignal }).weather;
   if (w && !Object.isFrozen(w)) {
+    st.weather = w;
     w.rain = b.rain;
     w.gust = b.gust;
     w.cloud = b.cloud;
@@ -250,7 +263,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], seed: ctx.seed, wrecked: true, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], seed: ctx.seed, wrecked: true, weather: null, at: { x: 0, y: 0, z: 0, yaw: 0 }, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },

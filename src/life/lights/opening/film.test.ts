@@ -57,8 +57,11 @@ function page(search: string) {
         for (const f of due) f();
       }
     },
-    send(kind: 'pointerdown' | 'keydown') {
-      for (const f of [...(listeners.get(kind) ?? [])]) f({ stopPropagation: () => {}, preventDefault: () => {} });
+    /** One event at the window; true if the game under the film would have had it. */
+    send(kind: string): boolean {
+      let through = true;
+      for (const f of [...(listeners.get(kind) ?? [])]) f({ type: kind, stopImmediatePropagation: () => (through = false), preventDefault: () => {} });
+      return through;
     },
     waiting: () => frames.length,
     listening: () => [...listeners.values()].reduce((n, s) => n + s.size, 0),
@@ -105,11 +108,20 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
   test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, straight to the same hand-over', (kind) => {
     const p = page('?empire=new&seed=7');
     p.run(OPENING.noSkip - 0.2);
-    p.send(kind);
+    // (Nothing done in the storm reaches the game under it: no block is set down by a tap.)
+    for (const k of [kind, 'pointerup', 'click', 'pointermove', 'wheel', 'keyup']) expect(p.send(k), k).toBe(false);
     expect(p.handle.over).toBe(false);
     p.run(OPENING.noSkip + 0.3);
-    p.send(kind);
+    expect(p.send(kind)).toBe(false);
     expect(p.handle.over).toBe(true);
+    // The tap that skipped is not a tap on the town: its release and click are kept too; the next tap is hers.
+    if (kind === 'pointerdown') {
+      expect(p.send('pointerup')).toBe(false);
+      expect(p.send('click')).toBe(false);
+    }
+    expect(p.send('pointerdown')).toBe(true);
+    expect(p.send('click')).toBe(true);
+    expect(p.send('keydown')).toBe(true);
     expect(p.handle.t).toBe(OPENING.length);
     expect(h.calls).toEqual(['hold', 'begin', 'end', 'done']);
     expect(p.view.setCamera).toHaveBeenLastCalledWith({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] });
@@ -137,7 +149,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     const p = page('?empire=new&seed=7&openingAt=2');
     p.run(3);
     expect(p.handle.t).toBe(2);
-    p.send('pointerdown');
+    expect(p.send('pointerdown')).toBe(false);
     expect(p.handle.over).toBe(false);
   });
 });
