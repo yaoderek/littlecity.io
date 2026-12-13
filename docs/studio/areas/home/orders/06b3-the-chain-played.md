@@ -48,6 +48,33 @@ The Flag's moment (06b2). Goods at a glance (06c). Rules, prices, when the Flag 
 
 ## Result   (the builder fills this in, then stops)
 
+Built game (`vite preview` on 5324), 1440 × 900, the player script in `.context/home-06b3/` (`play.mjs`: it
+does only what the note's pointer shows; `stretch.mjs` reads its log). Pictures and logs are in
+`.context/home-06b3/`.
+
+### Line 1. The stopwatch before any change: neither play reaches the Flag
+
+Both plays stop at the same place, 75 seconds after the first sale, and would stand there for ever.
+
+- **Seed 7** (`a7.log`; seconds from the scene's opening, the first sale at 6): 6 "The first sale. Your gold
+  is counted here."; 10 to 59 nothing said and nothing to do (**49 s, waiting for gold**: 14 gold for the
+  first Block at 0.24 a second); 59 "Gold buys Blocks. Buy one." (bought at 59); 61 "Bread starts as wheat.
+  Pick Garden, in Nature."; 65 "Lay four Garden squares side by side." (four squares laid 66 to 71);
+  **72 "Flour wants a baker. Pick Plaza, in Ground."; 75 "Lay a Plaza square near the Windmill."** with no
+  square marked and no Windmill of hers anywhere. The Windmill was never named. Stopped by hand at 126;
+  nothing had changed since 75 (card "Next: a bakery").
+- **Seed 12** (`a12.log`): the same. 6 the first sale; 10 to 59 nothing (49 s, gold); 59 the Block; 61 and
+  64 the Garden (laid 65 to 70); 71 "Flour wants a baker…"; **74 "Lay a Plaza square near the Windmill."**,
+  nothing marked, to the run's end at 200.
+- **Why.** The guide counted every Windmill block in the world as hers (`mills()` in `guide/index.ts`), and
+  the world holds other towns' from the start: 20 Windmill blocks on seed 7, 13 on seed 12. So "her Windmill
+  stands" was true before she had one, the Windmill step was skipped, and the plaza's square was looked for
+  beside Windmills on other islands. The chain steps had only ever been run in unit tests with a made-up
+  town (06b's Result says so). The biggest garden patch was counted the same way.
+- Picture `a7-chain-plaza.png` (seed 7, second 72). Wrong in it: the note asks for a plaza for a baker when
+  no mill stands; the Garden in hand shows its red can't-build box over the patch just laid (the pointer
+  rests on the last square tapped); the patch is hard against the fire, between it and the cliff's edge.
+
 ## Director's notes (2026-12-13, before the start)
 
 06e is merged. What it changes for you:
