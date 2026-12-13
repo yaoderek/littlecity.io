@@ -23,8 +23,8 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
-- Trunk `e50df727` and on: nothing waiting to merge; the gate green at `a2bbfdc8` (266 files, 1,741
-  tests), running at `9e85d054`. Derek's local preview (port 5198) has `e50df727`; the dev site
+- Trunk `e50df727` and on: nothing waiting to merge; the gate green at `9e85d054` (274 files, 1,777
+  tests), next after Sea 10 or 06a merges. Derek's local preview (port 5198) has `e50df727`; the dev site
   https://yaoderek.github.io/littlecity-dev/ has `d26eba0c` (opened there: the storm, `dusk`). Links sent: `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
