@@ -116,9 +116,10 @@ describe('pacing, chapter 5', () => {
     }
   });
 
-  test('coming back after 8 hours is worth it and does not finish the chapter by itself', () => {
+  // Home 03: time away pays what the tills hold, so the bound moved with the gold (5,000 on the old gold).
+  test('coming back after 8 hours is worth it (more than 1,750) and does not finish the chapter by itself', () => {
     for (const r of ch5) {
-      expect(r.away8, `${r.kind} seed ${r.seed}`).toBeGreaterThan(5000);
+      expect(r.away8, `${r.kind} seed ${r.seed}`).toBeGreaterThan(1750);
       expect(r.away8Chapter, `${r.kind} seed ${r.seed}`).toBe(5);
     }
   });
@@ -142,10 +143,10 @@ describe('pacing, chapter 6 (first half)', () => {
     }
   });
 
-  test('never stuck; time away worth coming back for', () => {
+  test('never stuck; time away worth coming back for (more than 3,500; 10,000 on the old gold)', () => {
     for (const r of ch6) {
       expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
-      expect(r.away8ch6, `${r.kind} seed ${r.seed}`).toBeGreaterThan(10_000);
+      expect(r.away8ch6, `${r.kind} seed ${r.seed}`).toBeGreaterThan(3500);
     }
   });
 });

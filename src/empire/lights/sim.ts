@@ -25,6 +25,7 @@ import { recipeOf } from './home/discover';
 import { skyAt } from './sky';
 import { town } from './testing';
 import { landFight, seaFight } from './fighting/war';
+import { SHIPS } from './tuning';
 
 /** Seconds of play a model player takes to place one piece (choosing the spot, turning the view): 1.5 was a machine's pace. */
 export const BUILD_SECONDS = 3;
@@ -72,8 +73,8 @@ export const WAR_SQUADS = 2;
 export const SAIL_TO_FORT = 180;
 export const LANDING_SECONDS = 120;
 const SIM_FORTS = [{ id: 'red-sails' as const, x: 200, z: 60 }];
-/** A cog's price (the model lays one down as soon as it can). */
-const SHIPS_PRICE_COG = 600;
+/** A cog's price (the model lays one down as soon as it can): the rules' own. */
+const SHIPS_PRICE_COG = SHIPS.cog.price;
 /** Gold the model player keeps back when buying blocks. */
 export const GOLD_KEPT = 10;
 
@@ -122,7 +123,9 @@ function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
       row(22, 0),
       row(22, 3),
       (b) => {
+        // Trees between the rows, and a stall among them: Home 03's homes are happy with goods sold near the door.
         for (let x = 4; x <= 39; x += 2) b.put('tree', x, 25);
+        b.put('stall', 13, 25);
       },
       (b) => {
         // The shipyard: a warehouse, a lane to the shore, docks three wide and six long.
@@ -132,11 +135,12 @@ function buildOrder(variant: number): ((b: TownBuilder) => void)[] {
       },
       row(22, 6),
       (b) => {
-        // Kickabout greens for the new rows (each serves the 20 nearest).
+        // Kickabout greens for the new rows (each serves the 20 nearest), and a stall at the rows' east end.
         for (const x of [4, 9, 14]) {
           b.floor('field', x, 30, x + 2, 30);
           b.floor('field', x, 31, x, 32);
         }
+        b.put('stall', 29, 25);
       },
       row(27, 0),
       row(27, 3),
@@ -612,8 +616,9 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         say(`a spar on the fire: ${g}`);
       }
     }
-    // Build up the fire when the gold is there and nothing in the build order wants it more (proposal 1).
-    if (e.chapter >= 2 && e.fire.price !== null && e.gold >= e.fire.price + FIRE_KEPT) {
+    // Build up the fire when the gold is there and nothing in the build order wants it more (proposal 1); not
+    // from out at sea (a voyage's gold is the beacon's: spent on the fire meanwhile, the beacon went unpaid).
+    if (e.chapter >= 2 && e.fire.price !== null && e.gold >= e.fire.price + FIRE_KEPT && then === null) {
       const l = e.feedFire();
       if (l) {
         fireAt ??= play / 60;
@@ -700,6 +705,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
             voyage = { step: 'battle', at: play + SAIL_TO_FORT };
             say(`the fleet sails: ${fleetMade}`);
             busy = SAIL_TO_FORT + LANDING_SECONDS;
+            waiting = false; // at sea with the fleet, not passing the time
             continue;
           }
         }

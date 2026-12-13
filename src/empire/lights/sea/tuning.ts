@@ -1,9 +1,13 @@
 // Little Empire tuning: the Sea (sailing, finds, ships, the shipyard) numbers. Re-exported whole by ../tuning.ts.
+// Prices re-set by Platform 05 against Home 03's gold; "g/s" is the model player's active income (its town, its
+// fishing and its taps) where the price is first offered, as the simulator measured it on seed 1.
 
-/** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two to three minutes of the flagged town's gold (sim). */
+import { CHAIN } from '../lighthouses/tuning';
+
+/** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
 export const BOAT_REPAIR = 150;
 
-/** The kit, bought once each after the mend and kept with the boat: lamp oil (needed to cast off), the spyglass (far shapes), the grapnel (salvage). */
+/** The kit, bought once each after the mend and kept with the boat: lamp oil (needed to cast off), the spyglass (far shapes), the grapnel (salvage). A minute each of the flagged town's gold (1.28 g/s: 47 s, 62 s, 62 s). */
 export const KIT = { oil: 60, glass: 80, grapnel: 80 } as const;
 export type KitPiece = keyof typeof KIT;
 export const KIT_PIECES: readonly KitPiece[] = ['oil', 'glass', 'grapnel'];
@@ -37,10 +41,14 @@ export const FAR_SIGHT = { plain: 90, glass: 180 } as const;
 /** A sunk hull: raised from any craft within `reach` columns for `share` of her kind's price (the first boat's price is `first`); the tower then makes `tow` of her speed, and the hull is afloat within `home` columns of the home pier or a yard's quay. */
 export const RAISE = { reach: 6, share: 0.25, first: 160, tow: 0.7, home: 4 } as const;
 
-/** The first dead beacon relit: gold (the rest of the chain's prices: lighthouses/tuning.ts, CHAIN). 900 is about twelve minutes of the flagged town's gold: with the wreck's chest, the beacon is relit at 20 to 24 minutes of play (sim). */
-export const BEACON = { price: 900 };
+/**
+ * The first dead beacon relit: gold, the chain's number 1 (lighthouses/tuning.ts, CHAIN: one number). 400 is about
+ * five minutes of the flagged town's gold (1.28 g/s): with the wreck's chest, the beacon is relit at 18 minutes of
+ * play, 13.5 to 15.6 with sittings away (sim, Platform 05; 900 was 31 minutes on Home 03's gold).
+ */
+export const BEACON = { price: CHAIN.gold[0] };
 
-/** What salvage pays, once (design 8): a wreck's chest (half the boat's repair again, and two minutes' gold), the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold: its worth is the shape it shows). */
+/** What salvage pays, once (design 8): a wreck's chest (half the boat's repair again: a minute of the flagged town's gold, 1.28 g/s), the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold, half a minute's: its worth is the shape it shows). Kept by Platform 05. */
 export const SALVAGE = {
   wreck: { blocks: 10, gold: 80 },
   timber: { blocks: 12, gold: 0 },
@@ -53,11 +61,13 @@ export const TIMBER_STAND = 4;
 /**
  * The shipyard (design 12; Stage 4): what a slip builds, its price in gold, minutes on the slip (clock time, also
  * while away) and the slipway it needs. A skiff for scouting; a cog for trade (six slipways); a galleon (eight).
+ * Platform 05, at the shipyard's town (1.68 g/s): skiff 1.5 min, cog 4 min (it was 600: the model's first cog came
+ * 80 minutes after its yard); the galleon 18.5 min of an 80-people town with a route (4.5 g/s), 30 at Home 03's 2.75.
  */
 export const SHIPS = {
   skiff: { price: 150, minutes: 2, slip: 0, trades: false },
-  cog: { price: 600, minutes: 4, slip: 6, trades: true },
-  galleon: { price: 12000, minutes: 12, slip: 8, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
+  cog: { price: 400, minutes: 4, slip: 6, trades: true },
+  galleon: { price: 5000, minutes: 12, slip: 8, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
 } as const;
 
 export const SHIP_KINDS = ['skiff', 'cog', 'galleon'] as const;
@@ -65,5 +75,5 @@ export const SHIP_KINDS = ['skiff', 'cog', 'galleon'] as const;
 /** A ship on a route to a friendly town: about two good stalls (1.2 gold/s) at standing 50, growing with standing (2.4 at 100). */
 export const SHIP_ROUTE = { rate: 1.2 } as const;
 
-/** A bridge: free up to six squares in a span (the base game's arch), 40 gold each square beyond (about a bought block). */
+/** A bridge: free up to six squares in a span (the base game's arch), 40 gold each square beyond (about a bought block; kept by Platform 05: 9 s a square of chapter 6's 4.5 g/s, a 16-square span 90 s). */
 export const BRIDGE = { free: 6, gold: 40 } as const;

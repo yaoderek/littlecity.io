@@ -72,3 +72,77 @@ gold table and its Asks). `src/empire/lights/sim.ts` and `sim.test.ts`. The tuni
 Any income. Any rule's behaviour. Lighthouses 2 to 10. New prices for things that do not exist yet.
 
 ## Result   (the builder fills this in, then stops)
+
+Branch `studio/platform/05-prices` from ad728ef0+. Code commit 2369dc54. `sim.test.ts` passes whole (all five
+groups, 20 seeds, three players); `src/empire`, `src/life/lights`, `src/app` pass (109 files); typecheck and eslint
+clean on the changed files; Free build's digest unchanged (`78d81893…`). No income, till or rate was touched.
+
+**Why `sittings` never reached chapter 5's end** (on the trunk none of the three players did): not gold (the
+`sittings` player ended with 843,000). Chapter 5's goal needs happiness 60, and since Home 03 a home's happiness is
+the goods eaten from a seller within 16 steps. The model's chapter-5 rows (x 4 to 37, z 22 to 28) stood up to 30
+steps from its only two stalls, both by the orchard, so with 92 people the town sat at happiness 54 to 55 and the
+goal at 3 of 4 for ever. The model was wrong about the new rules, so `sim.ts` now puts a stall among the rows
+(13, 25) with the trees and one at their east end (29, 25) with the greens: happiness 62 to 64, chapter 5 done.
+
+Other fixes to the model player (`sim.ts`), each because it was wrong, not to fit a bound:
+- It built up the fire **while sailing to the beacon**, spending the beacon's gold; on arrival it could not pay and
+  sailed for the wreck again (seeds 7, 10, 14 relit at 24.4 to 24.9). It no longer feeds the fire from sea.
+- Its cog price was typed in (600); it now reads `SHIPS.cog.price`.
+- The fleet's sail counted as "passing the time" (`longestIdle` 300 in chapter-6 runs; not asserted); it no longer does.
+
+**Prices** (g/s: the model player's active income, its town + fishing + taps, measured on seed 1 by playing five
+minutes from that moment: at the Flag 1.28; the beacon relit 1.21; chapter 5 begins 1.26; the shipyard 1.80; 80
+people with a cog on her route 4.50. A route alone adds about 2.5 g/s.)
+
+| Price | Old | New | First offered | Time there |
+|---|---|---|---|---|
+| Boat's mend (`BOAT_REPAIR`) | 150 | 150 | chapter 3, 1.28 | 2.0 min |
+| Kit: oil / spyglass / grapnel | 60 / 80 / 80 | same | chapter 3, 1.28 | 47 s / 62 s / 62 s |
+| Lighthouse number 1 = the first beacon (`CHAIN.gold[0]`; `BEACON.price` now reads it) | 900 | **400** | chapter 3, 1.28 | 5.2 min |
+| Salvage paid: wreck's chest / bottle | 80 / 40 | same | chapter 3, 1.28 | 62 s / 31 s |
+| Lighthouse piece (`SPECIAL.lighthouse`, ×1.8) | 450 | **300** | beacon relit, 1.21 | 4.1 min |
+| Cannon | 250 | 250 | chapter 4, 1.21 | 3.4 min |
+| Lightning / bomb / the Big One (all on the tray from chapter 4) | 60 / 400 / 5,000 | 60 / **200** / **1,000** | chapter 4, 1.21 | 50 s / 2.8 min / 13.8 min |
+| A raid takes at most / the first at most | 150 / 40 | **50 / 15** | chapter 4 | 41 s / 12 s |
+| Gift: gold a standing point (10 a day) | 25 | **10** | chapter 4, 1.21 | a day's 100: 83 s |
+| Trader's lot (half the player's block price, Home's) | 0.5 × | same | chapter 4, 1.21 | 300 to 480: 4 to 6.6 min |
+| Trader's load: floor / hand-caught fish | 30 / 40 | **10 / 15** | chapter 4 | an orchard's load is 10 now |
+| Flag / Monument | 1,500 / 2,500 | **600 / 900** | chapter 5, 1.26 | 7.9 / 11.9 min |
+| Skiff / cog | 150 / 600 | 150 / **400** | the shipyard, 1.80 | 83 s / 3.7 min |
+| Galleon | 12,000 | **5,000** | late; 80 people | 18.5 min at 4.50; 30 min at Home's 2.75 |
+| Squad | 4,000 | **2,000** | the barracks, chapter 6, 4.50 | 7.4 min |
+| Bridge, a square past six | 40 | 40 | chapter 6, 4.50 | 9 s a square (a 16-square span 90 s) |
+| Mend (gold), raising a hull | 0.8 / 0.25 shares | same | follow block and ship prices | |
+
+Kept as told: Stall, Fountain, Windmill, blocks, the fire (Home 03's); lighthouses 2 to 10, the Great one, the
+cask's 50. Orders kept: skiff < cog < galleon; lightning < bomb < Big One; cannon < squad; piece < beacon; Flag < Monument.
+
+**The simulator, seed 1** (bound in brackets):
+
+| | flag (4–10) | beacon relit (14–24) | piece after (≤5) | ch. 4 after (12–20) | ch. 5 after (40–70) | Red Sails after (50–90) | fleet | 8 h away at ch. 5 (>1,750, stays 5) | at ch. 6 (>3,500) |
+|---|---|---|---|---|---|---|---|---|---|
+| sittings | 5.0 | 15.6 | 3.6 | 13.7 | 48.4 | 54.3 | 3 cogs, 2 squads | 2,157, ch. 5 | 30,283 |
+| daily | 5.0 | 18.3 | 4.0 | 13.3 | 48.5 | 52.2 | 3 cogs, 2 squads | 2,157, ch. 5 | 30,283 |
+| always | 5.0 | 18.3 | 4.0 | 13.4 | 48.5 | 52.0 | 3 cogs, 2 squads | 2,157, ch. 5 | 30,283 |
+
+On 20 seeds: flag 4.4–5.0; relit 13.5–15.6 (sittings), 17.8–18.3 (others); piece 3.1–4.2 after; chapter 4 13.3–13.7
+after; chapter 5 47.7–49.6 after; Red Sails 52.0–54.3 after, one assault first; never stuck; idle ≤ 30 s through
+chapter 5; 15 active minutes of 15. The two away bounds moved to 1,750 and 3,500 as the order says (the tills reach them).
+
+**Not done**: nothing in the order. No picture (the order uses no browser).
+
+**Traps**
+- `SHIP_ROUTE.rate` (sea/tuning.ts) is still **1.2**: Home 03's ×0.35 did not reach it, though its Result says the
+  route was cut. One cog on a route takes the town from 1.3 to 4 g/s, and routes run all the time away, so chapter 6's
+  8 hours pays 30,283 and the `sittings` player ends on 300,000 gold. I did not touch it (an income).
+- The Red Sails' 52 minutes sits near the 50 bound whatever the prices: it is `EXPLORE` 20 min + `ASSAULT.first` 25 min.
+- The Big One is 1,000 only because every power is on the tray from chapter 4 (`TOOLS_FROM = 4`): at chapter 6 it
+  is under four minutes of gold.
+- The model buys every trader's lot of blocks (300–480 gold) while it holds 100+ unused blocks; harmless now.
+
+**Asks**
+- Home / director: cut `SHIP_ROUTE.rate` with the rest (×0.35 would be 0.42), then re-run the chapter 5–6 groups
+  (the squad and galleon prices assume today's 4.5 g/s).
+- UI: `src/ui/lights/guide/steps.ts:587` default facts still say `beaconPrice: 900` (and `boat.cost: 20`); read from rules.
+- Fighting / UI: if the Big One should be chapter 6's money, offer it from chapter 6 and price it about 3,000.
+- Sea: the bridge's 40 a square is under 30 s of chapter 6's gold for short spans; it is kept "about a bought block".

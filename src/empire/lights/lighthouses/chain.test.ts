@@ -54,11 +54,11 @@ describe('the chain on seed 7', () => {
     expect(e.litWater().some((w) => w.id === 'fort:red-sails')).toBe(true);
   });
 
-  test('a save with neither and no chain: all dark, the next is the beacon at 900', () => {
+  test('a save with neither and no chain: all dark, the next is the beacon at 400', () => {
     const e = opened(fixture('save-neither'));
     expect(e.lighthouses().every((l) => l.state === 'dead')).toBe(true);
     expect(e.nextLighthouse()?.id).toBe('beacon');
-    expect(e.beaconPrice).toBe(900);
+    expect(e.beaconPrice).toBe(400);
     expect((e.snapshot() as { chain: unknown }).chain).toEqual(newChain());
   });
 
@@ -138,7 +138,7 @@ describe('with no chain handed over', () => {
       { id: 'b2', kind: 'beacon', x: 160, z: 140, landmass: 1 },
     ]);
     expect(e.lighthouses().map((l) => [l.id, l.n, l.gold])).toEqual([
-      ['b1', 1, 900],
+      ['b1', 1, 400],
       ['b2', 2, 1400],
       ['beacon-3', 3, 2000],
     ]);

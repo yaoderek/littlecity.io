@@ -23,13 +23,16 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   fountain: { price: 60, growth: 1.25, chapter: 2 },
   windmill: { price: 90, growth: 1.3, chapter: 2 },
   // The Lighthouse paces the spread (design 6): its price climbs steeply. The first is within reach about four
-  // minutes after the beacon (sim), so chapter 3 ends with the next light in sight.
-  lighthouse: { price: 450, growth: 1.8, chapter: 3 },
-  // The Cannon (chapter 4): about two calls of trade; its crew fires at raiders' ships by itself.
+  // minutes after the beacon (sim), so chapter 3 ends with the next light in sight. Platform 05: 300, under the
+  // beacon's 400, about four minutes of the town's gold when the beacon is relit (1.30 g/s; 450 was 5.1 to 5.7).
+  lighthouse: { price: 300, growth: 1.8, chapter: 3 },
+  // The Cannon (chapter 4): about two calls of trade; its crew fires at raiders' ships by itself. Kept by Platform 05:
+  // 3.2 minutes of chapter 4's town (1.30 g/s).
   cannon: { price: 250, growth: 1.25, chapter: 4 },
-  // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5.
-  flag: { price: 1500, growth: 1.5, chapter: 5 },
-  monument: { price: 2500, growth: 1.4, chapter: 5 },
+  // Chapter 2's flag (its goal) is the home flag, given; flags bought found second towns from chapter 5. Platform 05,
+  // at chapter 5's start (1.26 g/s): a Flag 8 minutes (1,500 was 20), a Monument 12 (2,500 was 33).
+  flag: { price: 600, growth: 1.5, chapter: 5 },
+  monument: { price: 900, growth: 1.4, chapter: 5 },
 };
 
 /** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */
