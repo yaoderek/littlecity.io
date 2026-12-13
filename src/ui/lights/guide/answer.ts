@@ -34,7 +34,8 @@ export function tapped(a: WishAnswer | null, town: { people: number; homes: numb
   if (a.kind === 'nearer') return onBar(a.piece) ? { note: { kind: 'nearer', piece: a.piece }, entry: '' } : { note: null, entry: a.piece };
   // (`ahead`: other shut pieces the rules staff before this one, in the order built, hives last. The next worker
   // is theirs, so "one more home" would be a promise the next boat breaks: seen on seed 7 at five people, where
-  // the worker went to the wheat field.)
-  const by: Asked['by'] = a.people <= 0 ? 'near' : town.ahead ? 'homes' : town.homes > town.people ? 'boat' : a.people <= ONE_HOME ? 'home' : 'homes';
+  // the worker went to the wheat field. An empty home comes before either: one home a boat, or the note's square
+  // had seed 12's player lay ten homes in its minute and run out of Blocks.)
+  const by: Asked['by'] = a.people <= 0 ? 'near' : town.homes > town.people ? 'boat' : a.people <= ONE_HOME && !town.ahead ? 'home' : 'homes';
   return { note: { kind: 'hands', piece: a.piece.kind, by }, entry: '' };
 }
