@@ -76,7 +76,7 @@ holds the read. Every other reader of `Empire.rate`, unchanged:
 **3. Checks: done.** Targeted: `shown-rate`, `sim` (the pacing sim, numbers unchanged: it never reads the
 new field), `chains`, `empire`, `away`, `goods`, `rounda`: 7 files, 98 passed. `tsc --noEmit`: clean.
 eslint, no warnings allowed, on the four files touched: clean. Old saves: nothing new is kept, so a save
-from before loads as before. Free build line after the last code commit: see below.
+from before loads as before. Free build line after the last code commit (`52b75511`): `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
 
 **Traps.**
 - The 30 s floor makes the first pay after a load read as that pay over 30 s (here 7 gold: +0.23/s) until
