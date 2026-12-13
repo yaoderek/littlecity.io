@@ -34,7 +34,7 @@ function open(id: string, seed: number) {
     run.frame(0.25);
   }
   const e = run.empire;
-  return { e, part: skyNow(phase).part, shapes: contentOf(e, firstShape)?.found() ?? [], found: e.snapshot().discovered ?? [] };
+  return { e, part: skyNow(phase).part, shapes: contentOf(e, firstShape)?.found() ?? [], found: ((e.snapshot() as { discovered?: string[] }).discovered ?? []) };
 }
 
 describe('ready=second-block', () => {

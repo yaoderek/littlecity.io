@@ -20,9 +20,14 @@ interface State {
   empire: TownEmpire | null;
   off: () => void;
   now: (Pencil & { age: number; h: InstanceHandle }) | null;
+  /** The next plot, marked once the Discovery just made has been shown (its line and name have the ground to themselves). */
+  later: { at: number; entry: string; wait: number } | null;
 }
 
 const M = new Array<number>(16).fill(0);
+
+/** Seconds from a Discovery to the next plot's pencil: the Discovery's own line and name are shown first (../discovery.system.ts). */
+export const AFTER_DISCOVERY = 4.8;
 
 function drop(st: State): void {
   st.now?.h.release();
@@ -80,7 +85,7 @@ export default defineSystem<State>({
   id: 'lights.shore.pencil',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, empire: null, off: () => {}, now: null };
+    const st: State = { stage: ctx.stage, shape: null, empire: null, off: () => {}, now: null, later: null };
     states.set(ctx.stage, st);
     setPencilSource(ctx.stage, () => (st.now ? { entry: st.now.entry, x0: st.now.x0, z0: st.now.z0, x1: st.now.x1, z1: st.now.z1, y: st.now.y, strength: pencilStrength(st.now.age) } : null));
     return st;
@@ -94,13 +99,19 @@ export default defineSystem<State>({
       st.off();
       st.off = () => {};
       drop(st);
+      st.later = null;
       st.empire = e;
       if (e)
         st.off = e.on('discovered', (d) => {
           // That building made: its outline goes (fading); then the next is marked beside it.
           if (st.now && st.now.entry === d.entry) st.now.age = Math.max(st.now.age, PENCIL_FOR - 10);
-          if (!st.now || st.now.age >= PENCIL_FOR - 10) mark(st, d.at, d.entry);
+          if (!st.now || st.now.age >= PENCIL_FOR - 10) st.later = { at: d.at, entry: d.entry, wait: AFTER_DISCOVERY };
         });
+    }
+    if (st.later && (st.later.wait -= dt) <= 0) {
+      const l = st.later;
+      st.later = null;
+      if (!st.now || st.now.age >= PENCIL_FOR - 10) mark(st, l.at, l.entry);
     }
     const p = st.now;
     if (!p) return;

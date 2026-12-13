@@ -5,12 +5,12 @@
 import { defineScene } from '@/app/ready/scene';
 import type { Piece } from '@/app/lights-ready';
 import { orchardPlace } from './hands.scene';
-import { firstRoof } from './second-block.scene';
+import { firstRoof, roofPiece } from './second-block.scene';
 
 /** A second Block beside the first roof (the Long house), and two Blocks one on the other (the Tall house). */
-const PIECES: readonly Piece[] = [
-  { id: 'long', kind: 'house', cols: [[69, 96]], floors: 1, color: 2, phase: 'first' },
-  { id: 'tall', kind: 'house', cols: [[71, 97]], floors: 2, color: 4, phase: 'first' },
+const pieces = (x: number, z: number): Piece[] => [
+  { id: 'long', kind: 'house', cols: [[x + 1, z]], floors: 1, color: 2, phase: 'first' },
+  { id: 'tall', kind: 'house', cols: [[x + 3, z + 1]], floors: 2, color: 4, phase: 'first' },
 ];
 
 export default defineScene({
@@ -19,9 +19,10 @@ export default defineScene({
   sees: 'Afternoon at the landing: a Long house, a Tall house and an orchard, and the almanac open over the town: three to try next drawn as their Blocks, what is found small and in colour. Tap outside to close it; tap a drawing to pencil its plot.',
   from: 'night',
   make({ st }) {
-    const [x, z] = firstRoof(st);
+    const roof = roofPiece(st);
+    const [x, z] = firstRoof(st, roof);
     // WRITTEN: the Blocks these took (the builder sets pieces down without the hand's price).
-    st.build(PIECES);
+    st.build(pieces(roof.cols[0]![0], roof.cols[0]![1]));
     st.build(orchardPlace(st));
     st.look();
     st.tick(3);

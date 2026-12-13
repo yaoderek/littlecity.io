@@ -147,6 +147,14 @@ export const STEPS: readonly Step[] = [
     point: () => [{ over: '[data-ui="spar-hand"]' }],
   },
   {
+    // Home 05: after the third spar a lantern shows far out on the water (src/life/lights/shore/lantern.system.ts).
+    id: 'lantern',
+    chapter: 1,
+    kind: 'read',
+    when: (f) => firstNight(f) && f.spars <= 2,
+    text: () => firstSteps.line('first-steps.lantern'),
+  },
+  {
     id: 'night-low',
     chapter: 1,
     kind: 'read',
