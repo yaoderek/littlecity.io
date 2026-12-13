@@ -60,3 +60,14 @@ The duel's drawing (Fighting 05b). The dark water, whitecaps and mist (03b). A t
 Sound. If at turn 110 the foe is not on screen on all four bearings in pictures, stop the rest and finish that.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Merged since this was written: Sea 03d (her berth is on open water, `homeBerth(st, seed)`), Fighting 02c
+  (`offPier`: the pier's seaward side is already known to the rules; a show is told it from there), 06a
+  (fleet command), 08a (weapons found by name in `src/life/lights/fighting/guns/`; `gun.rules.ts` exports
+  the same names; the act uses the word of the gun that fires). The ring must take any fitted gun's reach
+  and arc (the bow chaser bears ahead, the swivel all round to 5): scenes `gun-chase`, `gun-swivel`.
+- The gun's section of `src/life/lights/sea/acts/README.md` is out of date after 08a: bring it up.
+- A foe says its length: `src/life/lights/fighting/foes/` (05a) and the raiders' folders (07a: a red
+  longship, a skiff). Read it, do not write it.
+- Pictures of the gun today: `.context/director/gun-*.png` in `wt-lights`.

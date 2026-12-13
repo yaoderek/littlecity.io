@@ -38,3 +38,10 @@ lines of `main.ts` about the guide's `job`. Not `src/ui/lights/guide/**` or `alm
 The stalls (a ship setting out, a scene opening, a hulk sinking): a later order. New scenes.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+- Home 05c has merged (the almanac is one sheet; `src/ui/lights/index.ts` gives it the fire's place). The
+  guide and the almanac are still not yours: Home's orders are in them. If the happiness number is read
+  to the player there, name the place in the Result and leave it.
+- Seen since: on seed 12's `ready=fitout` the bar shows the face with 54; on seed 23 the face alone.
+- Home 04's opening hides the gold count until the first sale: the bar's gap must close in both states.
