@@ -26,6 +26,7 @@ import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { Sunk } from './lights/sea/state';
 import type { CraftKind, KitPiece } from './lights/sea/tuning';
+import type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
 
 export type { RoughPatch, SeaFelt, SeaLight } from './lights/sea/water';
 export type { Sunk } from './lights/sea/state';
@@ -354,7 +355,10 @@ export interface RaidLoss {
   stolen: number;
   burnt: number;
   seenOff: boolean;
+  /** The end line (Fighting 03a): what was saved, then what was lost; keys of src/life/lights/raid/raid.lines.ts. */
+  said?: readonly RaidSaid[];
 }
+export type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
 export type Power = 'lightning' | 'bomb' | 'big-one';
 
 /** Why gold came in (`earned`): steady income, or a one-time payment of a kind. */
@@ -371,8 +375,12 @@ export interface EmpireEvents {
   traderLeft: { town: string };
   /** A deal was done (the load's gold, if any, arrives with its gathering's last crate): standing after. */
   traded: { town: string; index: number; standing: number };
-  /** Sails out of the mist: `from` the column they come from, `warned` if a friendly town warned (60 s from shore, else 25 s). */
-  raid: { id: number; ships: number; raiders: number; from: { x: number; z: number }; warned: boolean; landsIn: number };
+  /**
+   * A raid sets out: `from` the column they come from; `landsIn` seconds until the first keel touches (the bell
+   * rings 60 s before it; `warned`: a friendly town, `warnedBy`, sent word 30 s before the bell). `first`: the
+   * first raid. Its times are `planRaid`'s (src/empire/lights/fighting/raid-plan.ts).
+   */
+  raid: { id: number; ships: number; raiders: number; from: { x: number; z: number }; warned: boolean; landsIn: number; first?: boolean; warnedBy?: string };
   /** A find was seen for the first time: the bell, its name, its mark on the map. */
   found: { id: string; kind: FindKind; x: number; z: number };
   /** A dead beacon was relit: the shell adds `light` to the light field. */
@@ -707,15 +715,21 @@ export interface Empire {
   /** The raid under way, or null. */
   readonly raiding: number | null;
   /**
-   * Defence reports a raid's end once: `burnt` buildings burnt out, `stolen` whether raiders reached the treasury.
-   * The rules take the gold (at most 10% of it, 150 at most; the first raid 40 at most) and answer the loss.
-   * A second report of the same raid changes nothing (and answers null).
+   * Defence reports a raid's end once, at its plan's end: the plan's outcome (`outcomeOf(plan)`), or the old report
+   * (`burnt` buildings burnt out, `stolen` whether raiders reached the treasury). The rules take the gold (at most
+   * 10% of it, 50 at most; the first raid 15 at most) and answer the loss with its end line (`said`). A second
+   * report of the same raid changes nothing (and answers null).
    */
-  raidOver(id: number, r: { repelled: boolean; burnt: number; stolen: boolean }): RaidLoss | null;
-  /** Mend's price for `squares` damaged squares: one block per three, or gold at 80% of those blocks' price. */
-  mendPrice(squares: number): { blocks: number; gold: number };
-  /** Pay for a mend (before the builders start). False: not enough. */
+  raidOver(id: number, r: { repelled: boolean; burnt: number; stolen: boolean } | RaidOutcome): RaidLoss | null;
+  /** Mend's price for `squares` damaged squares: one block per three, or gold at 80% of those blocks' price. `raid`: not while raiders are here. */
+  mendPrice(squares: number): { blocks: number; gold: number; raid?: true };
+  /** Pay for a mend (before the builders start). False: not enough, or a raid is on. */
   payMend(squares: number, paidWith: 'blocks' | 'gold'): boolean;
+  /**
+   * Hold the raids for `why` ('away', 'helm', 'fight') while `on`: no raid sets out and the time to the next one
+   * does not run; when the last hold lifts, the next is at least 30 s off. Not saved: callers set it again.
+   */
+  holdRaids(why: string, on: boolean): void;
   /** The powers drawer: each power's price and how many are held. */
   powers(): readonly { power: Power; price: number; held: number }[];
   buyPower(power: Power): boolean;

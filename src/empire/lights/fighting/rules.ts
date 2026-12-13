@@ -8,11 +8,41 @@ import { NATION_IDS } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, POWER, RAID, SHIP_WAR, SQUAD } from '../tuning';
 import { raidSize, stolenFrom } from './raids';
+import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
+
+/** Fighting's own bag of the save (`s.content['@fighting']`): whether a raid has burnt anything yet (the end line's Mend hint). */
+export const FIGHTING_BAG = '@fighting';
+const bagOf = (s: Ctx['s']): { burnt?: boolean } => {
+  const b = s.content[FIGHTING_BAG];
+  return typeof b === 'object' && b !== null && !Array.isArray(b) ? (b as { burnt?: boolean }) : {};
+};
+
+/** What raids wait for, this session (never saved: each caller sets its own again): why, and the sky's part. */
+interface RaidHolds {
+  why: Set<string>;
+  lastPlayed: number | null;
+  part: 'day' | 'dusk' | 'night' | 'dawn';
+  /** Raids begun in this session: one under way that was not (a save made mid-raid) is closed at once, nothing lost. */
+  begun: Set<number>;
+}
+const holdsOf = new WeakMap<Ctx, RaidHolds>();
+const holds = (ctx: Ctx): RaidHolds => {
+  let h = holdsOf.get(ctx);
+  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set() }));
+  return h;
+};
 
 export function installFighting(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
+  const held = holds(ctx);
+  // The rules read the sky's part (raids wait for morning): Home's `sky` is told it first, then Fighting hears it.
+  const homeSky = ctx.sky;
+  ctx.sky = (part, progress) => {
+    held.part = part;
+    homeSky(part, progress);
+  };
   /** Where the raiders come from: beyond the edge of the player's light, on a bearing from the seed. */
   function raidFrom(id: number): { x: number; z: number } {
     const m = ctx.lastMask;
@@ -32,6 +62,15 @@ export function installFighting(ctx: Ctx): void {
   }
   function raidTick(): boolean {
     const r = s.raid;
+    // While a hold is on (away from the town, at a helm, in a fight) the time to the next raid does not run.
+    const dt = held.lastPlayed === null ? 0 : Math.max(0, s.played - held.lastPlayed);
+    held.lastPlayed = s.played;
+    if (held.why.size > 0 && !r.under && r.nextAt !== null) r.nextAt += dt;
+    // A save made mid-raid: nothing of it is on the screen, so it closes at once with nothing lost.
+    if (r.under && !held.begun.has(r.under.id)) {
+      closeRaid({ repelled: true, burnt: 0, stolen: false });
+      return true;
+    }
     if (r.under) {
       // Never reported (the page closed mid-raid and Defence did not take it up): closed, nothing lost.
       if (s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false });
@@ -40,18 +79,22 @@ export function installFighting(ctx: Ctx): void {
     if (r.nextAt === null || s.played < r.nextAt) return false;
     // Only while playing: an idle game is never attacked (design 11.2; Review Focus 1).
     if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) return false;
+    // Never while a hold is on; one due in the night waits for morning.
+    if (held.why.size > 0 || held.part === 'dusk' || held.part === 'night') return false;
     const first = r.count === 0;
     const id = r.nextId++;
     const size = raidSize(ctx.awake(), first);
-    const warned = ctx.townList.some((t) => stanceOf(ctx.townOf(t.id).standing) === 'friendly');
+    const friend = ctx.townList.find((t) => stanceOf(ctx.townOf(t.id).standing) === 'friendly');
+    const warned = friend !== undefined;
     r.under = { id, startedAt: s.played, first };
+    held.begun.add(id);
     r.count++;
     r.nextAt = null;
     if (!s.raided) {
       s.raided = true;
       ctx.restaff();
     }
-    emit('raid', { id, ...size, from: raidFrom(id), warned, landsIn: warned ? RAID.warnedLead : RAID.unwarnedLead });
+    emit('raid', { id, ...size, from: raidFrom(id), warned, landsIn: warned ? RAID.warnedLead : RAID.unwarnedLead, first, ...(friend ? { warnedBy: friend.name } : {}) });
     return true;
   }
   function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }) {
@@ -158,6 +201,7 @@ export function installFighting(ctx: Ctx): void {
 export function fightingApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
   const emit = ctx.emit;
+  const held = holds(ctx);
   return {
     barracks() {
       return ctx.barracksList.map((b) => {
@@ -338,10 +382,27 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
     },
     raidOver(id, rep) {
       if (!s.raid.under || s.raid.under.id !== id) return null;
-      return ctx.closeRaid(rep);
+      // The plan's outcome (raid-plan.ts), or the old report of buildings burnt and whether the gold was reached.
+      const o: RaidOutcome = isOutcome(rep)
+        ? rep
+        : { first: s.raid.under.first, ships: 0, sunk: 0, inSea: 0, burnt: Array.from({ length: Math.max(0, Math.floor(rep.burnt)) }, () => ({ id: '', kind: '', squares: 0 })), spared: [], stolen: rep.stolen };
+      const loss = ctx.closeRaid(isOutcome(rep) ? { repelled: !rep.stolen, burnt: rep.burnt.length, stolen: rep.stolen } : rep);
+      const bag = bagOf(s);
+      const said = endLine(o, loss.stolen, loss.burnt > 0 && bag.burnt !== true);
+      if (loss.burnt > 0) s.content[FIGHTING_BAG] = { ...bag, burnt: true };
+      return { ...loss, said };
     },
-    mendPrice: ctx.mendPrice,
+    // Mend waits until the raiders are gone: the price says so, and nothing is paid.
+    mendPrice: (squares) => (s.raid.under ? { ...ctx.mendPrice(squares), raid: true as const } : ctx.mendPrice(squares)),
+    holdRaids(why, on) {
+      const had = held.why.size > 0;
+      if (on) held.why.add(why);
+      else held.why.delete(why);
+      // The last hold lifted: the next raid is never under RAID.afterHold away.
+      if (had && held.why.size === 0 && s.raid.nextAt !== null) s.raid.nextAt = Math.max(s.raid.nextAt, s.played + RAID.afterHold);
+    },
     payMend(squares, paidWith) {
+      if (s.raid.under) return false;
       const pr = ctx.mendPrice(squares);
       if (paidWith === 'blocks') {
         if (ctx.blocksLeft() < pr.blocks) return false;

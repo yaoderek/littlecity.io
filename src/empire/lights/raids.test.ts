@@ -10,10 +10,14 @@ import { raidSize, stolenFrom } from './fighting/raids';
 import { inChapter4, orchardTown, play, town, TOWNS } from './testing';
 import { BOAT_EVERY, MEND, POWER, RAID, TRADE } from './tuning';
 
-/** Plays with the player's hands on the game: touched every few seconds. */
+/** Plays with the player's hands on the game: touched every few seconds; a raid due in the night is played on to morning. */
 function playTouched(e: Empire, seconds: number, from: { play: number; now: number }) {
   let t = from;
   for (let i = 0; i < seconds; i += 5) {
+    e.touched(t.play);
+    t = play(e, 5, t);
+  }
+  for (let i = 0; e.raidDue === 0 && i < 100; i++) {
     e.touched(t.play);
     t = play(e, 5, t);
   }
