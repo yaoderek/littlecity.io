@@ -24,10 +24,9 @@ finished phases move to `LOG.md`.
   - **Platform.** 05 prices, 05b a route's gold, 06 and 07 merged: a new Empire and every scene on landing 3
     (a strand at the water, seen on seeds 7, 23, 12), no seed throws, old saves keep their landing; the
     chapter card and the guide wait until she is left (`atHelm()`, scene `chapter-at-helm`, watched).
-  - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain, 03 the price and the slot, 06a the
-    first three's rules merged: scenes `firstlight`, `dry-lamp`, `fallen-tower`. Prices 400, 600, 900,
-    1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000. 04 the chain seen merged: eleven names,
-    "Relight Wreckers' Rock · 1,200 gold", the far beam, the map's marks (scenes in its Result). Then 05 → 06.
+  - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain, 03 the price and the slot, 06a the first
+    three's rules (`firstlight`, `dry-lamp`, `fallen-tower`), 04 the chain seen (eleven names, the far beam, the
+    map's marks) merged. Prices 400, 600, 900, 1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000. Then 05 → 06.
 - Nothing waiting to merge. Derek's local preview (port 5198) has Fighting 02b; the dev site
   https://yaoderek.github.io/littlecity-dev/ has Platform 06 (opened there: `ready=landfall`). Links sent:
   `dark`, `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`.
