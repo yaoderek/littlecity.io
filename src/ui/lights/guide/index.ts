@@ -345,7 +345,10 @@ export function createGuide(o: {
       const x = pen.x0 + (turned ? q.z : q.x), z = pen.z0 + (turned ? q.x : q.z);
       if (taken.has(colKey(x, z))) continue;
       const y = level(x, z) * CELL_H, sy = o.worldToScreen([x + 0.5, y, z + 0.5])[1];
-      if (sy < top) (top = sy), (best = { x, z, y });
+      if (sy < top) {
+        top = sy;
+        best = { x, z, y };
+      }
     }
     return best;
   };

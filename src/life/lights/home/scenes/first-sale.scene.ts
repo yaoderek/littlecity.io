@@ -13,7 +13,7 @@ const STALLS: readonly Piece[] = [[74, 97], [73, 98], [70, 98], [74, 95], [69, 9
   ([x, z], i): Piece => ({ id: `sale-stall-${i}`, kind: 'stall', cols: [[x!, z!]], phase: 'town' }),
 );
 /** Seconds before the first sale at which the scene opens. */
-export const BEFORE_SALE = 5;
+export const BEFORE_SALE = 9; // (the built game spends some of them opening: about five are left on the screen)
 
 export default defineScene({
   id: 'first-sale',

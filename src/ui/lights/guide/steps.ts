@@ -280,6 +280,18 @@ export const STEPS: readonly Step[] = [
     point: () => [{ over: '.lc-job-hand[data-job="felling"]' }],
   },
   {
+    // Before the morning's other notes: the sale is a moment, and the note belongs to it.
+    // (Home 06a, step 3) The first sale: one coin has risen from the Stall and the gold count has come to the
+    // bar (../count.ts `goldHere`). The count is a number and nothing else: no rate is shown or spoken of.
+    id: 'stall-earns',
+    chapter: 2,
+    kind: 'read',
+    when: (f) => !!f.stall && f.stall.earning > 0 && f.goldShown,
+    done: (f) => f.knows.buying || f.chapter > 2,
+    text: () => firstSale.line('first-sale.sold'),
+    look: { ui: '[data-ui="gold-open"]' },
+  },
+  {
     // Home 06a, step 1: a boat's people stand on the sand with their bundles, one for each empty home. Said of
     // the rules' boats, not the promised one (05d: nothing is said while she lands; her note is `homes`'). Read,
     // with the arrow over them: there is nothing to tap on the sand. It passes by her "Next" or by the town,
@@ -360,17 +372,6 @@ export const STEPS: readonly Step[] = [
     when: (f) => morning(f) && f.shut && f.blocks > 0,
     text: () => t('A building with nobody to work it is shut. Build a home beside it.'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
-  },
-  {
-    // (Home 06a, step 3) The first sale: one coin has risen from the Stall and the gold count has come to the
-    // bar (../count.ts `goldHere`). The count is a number and nothing else: no rate is shown or spoken of.
-    id: 'stall-earns',
-    chapter: 2,
-    kind: 'read',
-    when: (f) => !!f.stall && f.stall.earning > 0 && f.goldShown,
-    done: (f) => f.knows.buying || f.chapter > 2,
-    text: () => firstSale.line('first-sale.sold'),
-    look: { ui: '[data-ui="gold-open"]' },
   },
   {
     // Home 06a, step 4: the Blocks count has grown its price tag (../tray.ts, with the gold count); she buys one.
