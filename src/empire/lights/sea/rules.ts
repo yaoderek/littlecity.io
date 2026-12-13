@@ -217,13 +217,17 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     relight(id) {
       const f = ctx.findsById.get(id);
-      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || s.relit.some((r) => r.id === id) || ctx.lighthouseRefuses(id)) return null;
+      // The chain says whether it may be relit now (asleep, a fort, guarded, carried things owed, gold); the gold
+      // is taken last and whole, and the chain gives its gift once it is lit.
+      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || s.relit.some((r) => r.id === id) || ctx.relightBlock(id)) return null;
       const price = ctx.lighthouseGold(id) ?? ctx.beaconPrice();
       if (s.gold < price) return null;
       s.gold -= price;
       s.relit.push({ id, x: f.x, z: f.z });
-      const light = beaconLight(id, f.x, f.z);
+      const ground = ctx.lighthouseReach(id)?.light;
+      const light = ground !== undefined ? { ...beaconLight(id, f.x, f.z), reach: ground } : beaconLight(id, f.x, f.z);
       emit('relit', { id, light });
+      ctx.lighthouseRelit(id);
       ctx.afterFind();
       return light;
     },

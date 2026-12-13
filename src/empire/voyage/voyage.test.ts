@@ -374,6 +374,21 @@ describe('the boat', () => {
     expect(rules.relit).toEqual([]);
   });
 
+  test('the offer asks the chain: not offered asleep, a fort, guarded or owed; offered short of gold (the price shows)', () => {
+    let block: ReturnType<NonNullable<VoyageRules['relightBlock']>> = null;
+    const { v, w } = boatIn(3, { ...fakeRules(true, 100), relightBlock: () => block });
+    sailTheWay(v, w);
+    v.takeHelm(false);
+    for (let i = 0; i < 60; i++) v.step(0.1, WIND);
+    expect(v.offersRelight()).toBe(true);
+    for (const b of ['asleep', 'fort', 'guarded', 'owed'] as const) {
+      block = b;
+      expect(v.offersRelight(), b).toBe(false);
+    }
+    block = 'gold';
+    expect(v.offersRelight()).toBe(true);
+  });
+
   test('leaving the helm near a shore she comes in to lie there; far out she stays where she is', () => {
     const { v, w } = boatIn(3);
     // A little way out from her berth, then left: she comes back in to lie at it.

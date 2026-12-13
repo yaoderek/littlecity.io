@@ -67,3 +67,118 @@ rules are found and installed), `src/life/lights/sea/met/driftwood/driftwood.rul
 Anything on screen (05 draws loading, carrying and the gift). Any real lighthouse's folder (06). Guards.
 
 ## Result   (the builder fills this in, then stops)
+
+### Done (all four items, each with a passing test)
+- **The claim.** `ctx.claimLighthouse(claim)` (types in `src/empire/lights/lighthouses/claim.ts`), called from a
+  `<name>.rules.ts` inside `install`. Its handle answers `place`, `state()`, `given(what)` and `begin()`. A claim
+  sets the number's gold, its carried things, its `ground`, its `ready` and its `gift`. Two claims on one number
+  throw `two lighthouses claim number 4: 'one-rock' and 'two-rock'`. A number nobody claims is plain:
+  `CHAIN.gold` (and `CHAIN.six`, `CHAIN.great`), `CHAIN.carried = { 2: 4 oil, 3: 40 blocks }`, and a gift of
+  `CHAIN.plainGift = 12` blocks. A fort stays 0 gold and is refused whatever claims it.
+- **Carried things.** `CARGO` is in `lighthouses/tuning.ts`. `owed`, `load`, `aboard`, `carryUp` and
+  `relightBlock` are on the Empire. The save is `s.chain = { begun, given, aboard }`. The first `carryUp` and
+  `begin()` now write `s.chain.begun`.
+- **Foundering** is handled inside the chain's own files, so nothing is lost. If her hull sinks after the load
+  went aboard, the load is written into that sunk record's `hold` (`{ oil, blocks }`) and `aboard()` reads empty.
+  Once the record is gone (`afloat`), the load is aboard again. This is worked out on the chain's next call
+  (`settle`), not inside `sink`; see Traps.
+- **The gifts.** Sea's `relight` asks `ctx.relightBlock(id)`, takes the gold (last and whole), records the
+  lighthouse lit, emits `relit` as before, then calls `ctx.lighthouseRelit(id)`. That runs the claim's `gift()`
+  once, or adds the plain 12 blocks (blocks `why: 'lighthouse'`), and emits `lighthouseGift`.
+- **The voyage.** `VoyageRules` gains an optional `relightBlock?(id)`. `offersRelight` hides the offer for
+  `asleep`, `fort`, `guarded` and `owed`. It keeps the offer when only gold is short, so the price still shows and
+  `relight()` answers `'gold'` as before.
+- **Checks:**
+  - Tests:
+    - `lighthouses/` 22 (`price.test.ts` is new).
+    - The voyage (one new test for the offer).
+    - Sea, shared, finds, litwater, stage4, chapters, `life/lights/finds`, `life/lights/sea`, `lights-ready`,
+      `app/ready`, sim, empire: all pass.
+  - Typecheck is clean, and eslint is clean on the changed files.
+  - The Free build line is still `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+### Not done
+- `ground` is applied to the light `relight` returns and to `ctx.lighthouseReach(id).light`. On reopening, though,
+  `lights()` (`shared/light.ts`, Platform's) rebuilds every relit beacon at 16, so a claim's `ground` is lost after
+  a reload. See Asks. No claim sets `ground` yet.
+- A fort's number (6) is lit by beating its nation, never by `relight`, so a claim's `gift()` on a fort number is
+  never called. 06 will need the chain to notice the fort lit, or Fighting to call `ctx.lighthouseRelit`.
+
+### The names other areas call
+- Ctx (`shared/context.ts`, the Lighthouses section):
+  - `claimLighthouse(claim: LighthouseClaim): LighthouseHandle`
+  - `relightBlock(id): RelightBlock | null`
+  - `lighthouseRelit(id): void` (Sea's relight only).
+- `LighthouseClaim` is `{ n, name, gold, carried?: { what: Carried; count }[], ground?, ready?: () => boolean,
+  gift: () => void }`.
+- `LighthouseHandle` is `{ readonly place: LighthousePlace | null; state(): 'lit'|'contested'|'dead';
+  given(what): number; begin(): void }`. `place` is a getter: the world's chain is handed over after content
+  installs, so read it later, never in `install`.
+- Empire (`lights-api.ts`, added only):
+  - Types: `Carried = 'oil' | 'blocks'` and `RelightBlock = 'asleep' | 'fort' | 'guarded' | 'owed' | 'gold'`.
+  - `owed(id): Partial<Record<Carried, number>> | null`. Each kind the price has, with what is still owed
+    (0 = all set down). A lit lighthouse gives `{}`; an id outside the chain gives `null`.
+  - `load(what, craft: 'first' | shipId = 'first'): number`, the count that went aboard.
+    - The craft must be the first boat mended and not lying sunk, or a launched ship.
+    - It loads her kind's trip, less what of that kind is already aboard. It also stops at what all dead
+      lighthouses still owe, and at what she can pay: gold / 50 for oil, her blocks for blocks.
+    - Oil costs 50 gold a cask. Blocks are taken out (`s.lost.blocks`).
+    - Only one craft carries at a time: any other craft gets 0.
+  - `aboard(): { oil, blocks, craft }`.
+  - `carryUp(id): Record<Carried, number>`, what was set down.
+    - It sets down only what this lighthouse still owes, and nothing while `ready()` is false.
+    - It marks the lighthouse contested.
+    - It emits `carried` for each kind.
+  - `relightBlock(id): RelightBlock | null`. The checks run in order: asleep, fort, guarded, owed, gold. It answers
+    `null` for an id outside the chain and for one already lit; the "already lit" check belongs to relight.
+- Events:
+  - `carried: { id, what, n, given, of }`.
+  - `lighthouseGift: { id, name }`, where `name` is the claim's name, or the id for a plain lighthouse.
+  - The `blocks` event's `why` gains `'lighthouse'`.
+- `CARGO` and `CHAIN.carried` / `CHAIN.plainGift` live in `lighthouses/tuning.ts`. `CARRIED` is in `lighthouses/state.ts`.
+
+### A lighthouse's `<name>.rules.ts`, in ten lines
+```ts
+export default defineRules<{ beaten: boolean }>({
+  name: 'wreckers-rock',
+  read: (saved) => ({ beaten: !!(saved as { beaten?: unknown } | undefined)?.beaten }),
+  install({ ctx, bag }) {
+    const me = ctx.claimLighthouse({ n: 4, name: 'wreckers-rock', gold: 2600, ready: () => bag.beaten,
+      gift: () => ctx.payGold(1500, key(me.place!.x, 0, me.place!.z), 'salvage') });
+    return { api: { engage: () => me.begin(), won: () => void (bag.beaten = true) } };
+  },
+});
+```
+
+### What changed for existing scenes and old saves
+- Old saves: `s.chain` gains `given: {}` and `aboard: { oil: 0, blocks: 0, craft: 'first', since: 0, sunk: null }`.
+  A missing, string or junk chain, a negative aboard, or a string `given` all read as empty. What was lit stays
+  lit and is never given a gift: gifts are given only when `relight` lights it. The four fixtures of 02 load
+  (tested both ways). The save's version stays 1.
+- Numbers 2 and 3 now need 4 casks of oil and 40 blocks carried out before their gold is taken. With no chain
+  handed over, the second and third beacon finds of a test (by number) are these. Relighting number 1 now also
+  pays 12 blocks (the plain gift).
+- No prepared scene relights anything but number 1 (`lights-ready`'s chapter 4) or a fort (battle), so none
+  changes beyond those 12 blocks.
+- In `chain.test.ts`, the "out of order" test now relights number 4 (2,600), not 3.
+
+### Traps
+- The founder hand-over is lazy. Until the chain is next called (`aboard`, `load`, `carryUp`), Sea's `sunk()` shows
+  the new hull's hold empty. A shell that draws the hold on `foundered` should call `e.aboard()` first. It is
+  never doubled or lost, across reloads too.
+- `voyage.relight()` (not mine) checks only gold. If the bubble is ever forced while `owed`, it starts the row
+  and then `rules.relight` refuses at the lamp. `offersRelight` now keeps the bubble from showing.
+- Claims are made in `install`, before `setLighthouses`. A claim by number is fine; `place` is null until then.
+- `ready()` is called by `relightBlock` and `carryUp`, and by `offersRelight` every frame. Keep it cheap and pure.
+
+### Asks
+- Platform: in `shared/light.ts`, `lightApi().lights()`, have `beaconLight` take
+  `ctx.lighthouseReach(r.id)?.light` when it is there, so a claim's `ground` holds after a reload.
+- Platform/director: the README's contracts list should gain "Sea calls lighthouses' `relightBlock` and
+  `lighthouseRelit`; content calls `claimLighthouse`". `src/empire/lights/README.md` is not in my list.
+- Sea (04): call `e.aboard()` after `foundered` before drawing the hold. Better still, Sea's `sink` could call a
+  chain hook so the hold is filled at once. Put the load/carry offers behind `owed(id)`, with
+  `load(what, craft)` and `carryUp(id)`.
+- Sea: `life/lights/ships/start.ts`'s `skiffRules` should pass `relightBlock: (id) => empire.relightBlock(id)`,
+  and `lighthousePrice` too (02's ask).
+- Fighting/06: a fort number's claimed `gift()` needs a call to `ctx.lighthouseRelit(id)` when the nation is beaten.

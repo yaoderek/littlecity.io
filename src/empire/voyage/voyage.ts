@@ -89,6 +89,8 @@ export interface VoyageRules {
   readonly beaconPrice: number;
   /** What relighting this one costs (the chain's own price); a test's rules may leave it out: then `beaconPrice`. */
   lighthousePrice?(id: string): { gold: number } | null;
+  /** Why the chain will not relight this one now (a test's rules may leave it out: then nothing but gold stops it). */
+  relightBlock?(id: string): 'asleep' | 'fort' | 'guarded' | 'owed' | 'gold' | null;
   found(id: string): boolean;
   relight(id: string): Light | null;
   finds(): { seen: readonly string[]; relit: readonly string[] };
@@ -805,7 +807,10 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     offersRelight() {
       const f = reachedNow();
-      return !!f && f.kind === 'beacon' && rules.boat.repaired && !relighting && !launching && !rules.finds().relit.includes(f.id) && field.seen(f.x, f.z);
+      if (!f || f.kind !== 'beacon' || !rules.boat.repaired || relighting || launching || rules.finds().relit.includes(f.id) || !field.seen(f.x, f.z)) return false;
+      // What the chain will not do now is not offered; short of gold it is (the price shows, and `relight` answers 'gold').
+      const block = rules.relightBlock?.(f.id) ?? null;
+      return block === null || block === 'gold';
     },
     relight() {
       const f = reachedNow();
