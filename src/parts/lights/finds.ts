@@ -861,19 +861,15 @@ export function stagePostMesh(): MeshData {
 }
 
 /**
- * A puff of the watch fire's smoke as it is drawn from far: a small pencilled curl, warm white, not see-through
- * (the soft smoke of a chimney is lost against the cloud at 20 columns; this is the drawn one). About 0.8 across.
+ * A puff of the watch fire's smoke at a contested lighthouse's foot: one soft round wash a column across, warm
+ * (the fire's own light in it), never inked (MIST). Several lie over one another as one column; the instance's
+ * param a is its thickness, and param c = -2 tells it over the mist (src/render/shaders/surface.ts).
  */
-export function stageSmokeMesh(look: number): MeshData {
-  const k = Math.abs(Math.round(look)) % 3;
-  return cached(`price-smoke-${k}`, () => {
-    const b = new MeshBuilder({ ink: `price-smoke-${k}` });
-    b.setColor('#ffe7c0').setPattern(PATTERN.none);
-    const a = k * 2.1 + 0.4;
-    b.setInk('smoke-a');
-    ball(b, 0, 0, 0, 0.4, 0.34, 0.4, 9, 5);
-    b.setInk('smoke-b');
-    ball(b, Math.cos(a) * 0.26, 0.12, Math.sin(a) * 0.26, 0.27, 0.23, 0.27, 7, 4);
+export function stageSmokeMesh(): MeshData {
+  return cached('price-smoke', () => {
+    const b = new MeshBuilder({ ink: 'price-smoke' });
+    b.setColor('#ffd6a0').setPattern(MIST).setInk('smoke');
+    ball(b, 0, 0, 0, 0.5, 0.5, 0.5, 14, 8);
     return b.build();
   });
 }
