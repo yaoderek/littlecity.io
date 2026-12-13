@@ -12,6 +12,15 @@
 //
 // Where she is: whoever knows (the gun's act at the helm) tells it here (`tellHer`), so a foe's rules can lay
 // itself near her (`herOf`). Not saved: until she is told, null.
+//
+// An armed foe (order 05a): a claim that says `armed` (its gun: reach, lay, wait, reload), `boards`, `moves`
+// (`drift`: its owner moves it or nothing does; `hold`: keeps its place and turns its side to her; `hunt`:
+// closes on her, never over land and never out of its `home` circle) and its `speed` is fought by Fighting's
+// duel (src/life/lights/fighting/duel/duel.rules.ts). The duel moves a `hold` or `hunt` foe by telling its
+// owner (`hands.moved`), and makes it whole again after a broken-off fight (`hands.whole`). A beaten foe that
+// strikes its flag instead of sinking is offered by its owner as a prize (`hands.prizes`), and `hands.taken`
+// tells the owner it was taken. Whether her craft is crippled (no gun, a third of her pace) is answered here
+// for the gun (`crippledOf`), by whoever keeps her hull (`keepHull`: the duel).
 
 import type { Ctx } from '../shared/context';
 
@@ -31,12 +40,73 @@ export interface FoeClaim {
   afloat: boolean;
   /** The way its bow points (degrees, the boat's convention), if it has one. */
   heading?: number | null;
+  /** An armed foe's gun: it fires at her (the duel's rules). Left out: it never fires. */
+  armed?: FoeArms | null;
+  /** It throws grapnels when within boarding distance of her (an armed foe only). */
+  boards?: boolean;
+  /** How the duel moves it (an armed foe only; left out: `drift`). */
+  moves?: FoeMoves;
+  /** Its home water: a circle it never leaves; her outside it, the fight is over. Left out: anywhere. */
+  home?: FoeHome | null;
+  /** Columns a second it sails at most (`hunt`). Left out: 0. */
+  speed?: number;
 }
 
-/** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in. */
-export interface Foe extends Required<FoeClaim> {
+/** An armed foe's gun: its reach (columns, its middle to hers), seconds to lay it, seconds after which it fires whatever its ring, and its reload. */
+export interface FoeArms {
+  reach: number;
+  lay: number;
+  wait: number;
+  reload: number;
+}
+
+/** `drift`: the duel leaves it be; `hold`: keeps its place, turns its side to her; `hunt`: closes on her, then turns its side. */
+export type FoeMoves = 'drift' | 'hold' | 'hunt';
+
+/** A circle of water (columns). */
+export interface FoeHome {
+  x: number;
+  z: number;
+  r: number;
+}
+
+type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed'>;
+
+/** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in; an armed foe's arms, moves, home and speed too. */
+export interface Foe extends Required<Plain> {
   owner: string;
   heading: number | null;
+  armed?: FoeArms;
+  boards?: boolean;
+  moves?: FoeMoves;
+  home?: FoeHome | null;
+  speed?: number;
+}
+
+/** A beaten foe lying still, flag down, to be taken alongside. */
+export interface Prize {
+  id: string;
+  x: number;
+  z: number;
+  heading: number;
+}
+
+/** What else an owner may be told, or offer (all optional). */
+export interface FoeHands {
+  /** The duel moved one of its `hold` or `hunt` foes: where it lies now and its heading. */
+  moved?(id: string, x: number, z: number, heading: number): void;
+  /** A fight broken off long enough ago: its hits are forgotten. */
+  whole?(id: string): void;
+  /** Its beaten foes that strike rather than sink, lying still to be taken. */
+  prizes?(): readonly Prize[];
+  /** One of its prizes was taken by her. */
+  taken?(id: string): void;
+}
+
+/** Her craft as the helm says it (the gun's `GunHer['craft']`). */
+export interface FoeCraft {
+  kind: string;
+  ship: number | null;
 }
 
 /** A foe's hull radius when its owner leaves it out (columns). */
@@ -48,26 +118,48 @@ export interface FoeHer {
   z: number;
   heading: number;
   at: number;
+  /** Her craft, if the one who told knew it. */
+  craft?: FoeCraft;
 }
 
 interface Claimed {
   list: () => readonly FoeClaim[];
   struck: (id: string) => void;
+  hands: FoeHands;
 }
 
 interface Registry {
   claims: Map<string, Claimed>;
   her: FoeHer | null;
+  crippled: ((craft: FoeCraft) => boolean) | null;
 }
 
 const registries = new WeakMap<object, Registry>();
 const registryOf = (ctx: Ctx): Registry => {
   let r = registries.get(ctx);
-  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null }));
+  if (!r) registries.set(ctx, (r = { claims: new Map(), her: null, crippled: null }));
   return r;
 };
 
 const finite = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const MOVES: readonly FoeMoves[] = ['drift', 'hold', 'hunt'];
+
+/** An armed claim's arms, moves, home and speed, made sound; null: not armed (or its gun lies). */
+function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 'speed'> | null {
+  const a = f.armed;
+  if (!a || typeof a !== 'object') return null;
+  const reach = finite(a.reach, NaN), lay = finite(a.lay, NaN), wait = finite(a.wait, NaN), reload = finite(a.reload, NaN);
+  if (![reach, lay, wait, reload].every((v) => v > 0)) return null;
+  const h = f.home;
+  const home = h && typeof h === 'object' && [h.x, h.z].every(Number.isFinite) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
+  return {
+    armed: { reach, lay, wait, reload },
+    boards: f.boards === true,
+    moves: MOVES.includes(f.moves as FoeMoves) ? f.moves! : 'drift',
+    home,
+    speed: Math.max(0, finite(f.speed, 0)),
+  };
+}
 
 /** Every foe claimed, in the owners' order (by name); a claim whose list throws or lies has none. */
 export function foesOf(ctx: Ctx): Foe[] {
@@ -92,10 +184,66 @@ export function foesOf(ctx: Ctx): Foe[] {
         taken: Math.max(0, Math.floor(finite(f.taken, 0))),
         afloat: f.afloat !== false,
         heading: typeof f.heading === 'number' && Number.isFinite(f.heading) ? f.heading : null,
+        ...armsOf(f),
       });
     }
   }
   return out;
+}
+
+/** The beaten foes lying to be taken, every owner's (a broken list has none). */
+export function prizesOf(ctx: Ctx): (Prize & { owner: string })[] {
+  const out: (Prize & { owner: string })[] = [];
+  const claims = registryOf(ctx).claims;
+  for (const owner of [...claims.keys()].sort()) {
+    let list: readonly Prize[];
+    try {
+      list = claims.get(owner)!.hands.prizes?.() ?? [];
+    } catch {
+      list = [];
+    }
+    for (const p of Array.isArray(list) ? list : [])
+      if (p && typeof p.id === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push({ id: p.id, owner, x: p.x, z: p.z, heading: finite(p.heading, 0) });
+  }
+  return out;
+}
+
+/** Tells the owner its prize was taken. False: no such prize now. */
+export function takePrize(ctx: Ctx, id: string): boolean {
+  const p = prizesOf(ctx).find((x) => x.id === id);
+  if (!p) return false;
+  registryOf(ctx).claims.get(p.owner)!.hands.taken?.(id);
+  return true;
+}
+
+/** Moves a foe (the duel's `hold` and `hunt`): its owner is told. False: no such foe, or its owner moves it itself. */
+export function moveFoe(ctx: Ctx, id: string, x: number, z: number, heading: number): boolean {
+  if (![x, z, heading].every(Number.isFinite)) return false;
+  const foe = foesOf(ctx).find((f) => f.id === id);
+  const moved = foe && registryOf(ctx).claims.get(foe.owner)!.hands.moved;
+  if (!moved) return false;
+  moved(id, x, z, heading);
+  return true;
+}
+
+/** Its hits are forgotten (a fight broken off long ago): its owner is told. */
+export function wholeFoe(ctx: Ctx, id: string): boolean {
+  const foe = foesOf(ctx).find((f) => f.id === id);
+  const whole = foe && registryOf(ctx).claims.get(foe.owner)!.hands.whole;
+  if (!whole) return false;
+  whole(id);
+  return true;
+}
+
+/** Whoever keeps her hull (the duel) answers whether a craft is crippled. */
+export function keepHull(ctx: Ctx, crippled: (craft: FoeCraft) => boolean): void {
+  registryOf(ctx).crippled = crippled;
+}
+
+/** Her craft is crippled: no gun, a third of her pace (false with nobody keeping her hull). */
+export function crippledOf(ctx: Ctx, craft: FoeCraft): boolean {
+  const c = registryOf(ctx).crippled;
+  return c ? c(craft) === true : false;
 }
 
 /** One ball hit this foe: its owner is told. False: no such foe now. */
@@ -107,9 +255,10 @@ export function strikeFoe(ctx: Ctx, id: string): boolean {
 }
 
 /** Tells the foes where she is now (the gun's act, at the helm). */
-export function tellHer(ctx: Ctx, her: { x: number; z: number; heading: number }): void {
+export function tellHer(ctx: Ctx, her: { x: number; z: number; heading: number; craft?: FoeCraft }): void {
   if (![her.x, her.z, her.heading].every(Number.isFinite)) return;
-  registryOf(ctx).her = { x: her.x, z: her.z, heading: her.heading, at: ctx.s.played };
+  const c = her.craft;
+  registryOf(ctx).her = { x: her.x, z: her.z, heading: her.heading, at: ctx.s.played, ...(c && typeof c.kind === 'string' ? { craft: { kind: c.kind, ship: c.ship ?? null } } : {}) };
 }
 
 /** Where she was last told to be, or null. */
@@ -120,8 +269,8 @@ export function herOf(ctx: Ctx): FoeHer | null {
 /** Puts `claimFoes` on the context (installFighting). A second claim of one name replaces the first. */
 export function installFoes(ctx: Ctx): void {
   const reg = registryOf(ctx);
-  ctx.claimFoes = (name, list, struck) => {
-    reg.claims.set(name, { list, struck });
+  ctx.claimFoes = (name, list, struck, hands) => {
+    reg.claims.set(name, { list, struck, hands: hands ?? {} });
   };
 }
 
