@@ -682,6 +682,24 @@ vec3 mistTone(float mott){
   c = mix(c, vec3(1.0, 0.84, 0.56) * mix(hour, 1.0, 0.6), gSeaPool * 0.7);
   return c + gMistGlint * 0.06;
 }
+// Sea 03e. The whole bank's tone at another point than the one mistAt read (the bank behind a hill that stands
+// in it: shaders/composite.ts), the last point's own numbers left as they were. One read of the field (what is
+// explored there, so dark water behind a hill is dark water); the bank is taken as well past the light's border.
+vec3 mistToneBehind(vec2 xz, float mott){
+  float e = gMistEdge, se = gSeaEdge, sp = gSeaPool, ss = gSeaSeen, gl = gMistGlint;
+  vec2 sa = gSeaAt;
+  vec2 mu = xz * uMistSize.y;
+  vec2 outside = max(-mu, mu - 1.0);
+  gMistEdge = 8.0;
+  gMistGlint = 0.0;
+  gSeaEdge = seaEdge(xz);
+  gSeaPool = seaPool(xz);
+  gSeaAt = xz;
+  gSeaSeen = max(outside.x, outside.y) > 0.0 ? 0.0 : texture(tMist, mu).g;
+  vec3 c = mistTone(mott);
+  gMistEdge = e; gSeaEdge = se; gSeaPool = sp; gSeaSeen = ss; gMistGlint = gl; gSeaAt = sa;
+  return c;
+}
 vec4 mistAt(vec2 xz){
   vec2 mu = xz * uMistSize.y;
   vec2 cuv = clamp(mu, 0.0, 1.0);

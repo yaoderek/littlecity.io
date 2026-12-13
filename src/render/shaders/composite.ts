@@ -643,19 +643,37 @@ void main(){
     // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
     float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
     vec3 mc = mistTone(0.5 + (mott - 0.5 + 0.35 * fine) * far_);
+    float lampSeen = mistLampSeen(wp.xz);
+    float tall = 0.0;
+#ifdef PERSP
+    // Sea 03e, the banks. Land nobody has seen, standing in whole cloud, was the cloud's colour read at its own
+    // place: near lit water that is pale, the bank behind it deep, so each hill stood as a flat pale cut-out
+    // with the terrain's square steps for its outline. It takes the tone of the bank behind it instead (where
+    // its ray would have met the sea), by its height over the water: a hill goes into the bank.
+    {
+      tall = (1.0 - bg) * (1.0 - seen) * (1.0 - lit) * (1.0 - lampSeen) * smoothstep(uFogY + 0.1, uFogY + 0.7, wp.y);
+      if (tall > 0.0) {
+        vec2 behind = rayM.y < -1e-4 ? (uEye + rayM * ((uFogY - uEye.y) / rayM.y)).xz : vec2(-1e5);
+        mc = mix(mc, mistToneBehind(behind, 0.5), tall);
+      }
+    }
+#endif
     // Explored ground (Derek, 2026-12-09: "boats should blaze a path outwards"): the mist lifted to a thin
     // veil, so the sea, the coasts and what stands there show in their own colours, a little paler and
     // cooler; the unexplored under the whole mist; the boat's lamp the clearest spot round her.
     // (Under the whole cloud what lies there is only hinted: its tones as soft variations of the cloud's own
     // colour, pale shapes through cloud; no lines.)
     float rel = smoothstep(0.15, 0.9, dot(g, LUM) / max(dot(mc, LUM), 1e-3));
+    // (Sea 03e: ... but for such a hill from the water, which is the bank and nothing else: its hint was the
+    // same stepped outline, a shade off the cloud.)
+    rel = mix(rel, 1.0, tall);
     vec3 under = mc * mix(0.95, 1.035, rel);
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
     float water = (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
-    fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, mistLampSeen(wp.xz)) * low * (1.0 - step(0.996, glow));
+    fogged = (1.0 - lit) * mistCover(wp.xz, seen, night, water, lampSeen) * low * (1.0 - step(0.996, glow));
     // (By night open water is moonlit: lighter and bluer than the night's cloud.)
     g += night * water * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
@@ -675,11 +693,12 @@ void main(){
     g *= mix(vec3(1.0), vec3(0.88, 0.91, 0.99), foot * uMistSnow * (1.0 - night));
     g = mix(g, under, fogged);
 #ifdef PERSP
-    // By day from the water there is a sky over the mist, as dusk and night have (art-2 fix 2): the day's
-    // pale blue at 60% at the top, grading down into the mist's grey at the horizon.
+    // By day from the water there is a sky over the mist, as dusk and night have (art-2 fix 2): at 60% at the
+    // top, grading down into the cloud at the horizon.
+    // (Sea 03e: a warm cream, the cloud's own sunlit top. The day's pale blue laid over an amber bank was lilac.)
     {
       float day = (1.0 - night) * (1.0 - dusk);
-      vec3 skyDay = vec3(0.79, 0.87, 0.95) * uTint + uLift;
+      vec3 skyDay = vec3(1.0, 0.95, 0.86) * uTint + uLift;
       g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
     }
 #endif
