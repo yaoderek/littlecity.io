@@ -68,7 +68,7 @@ constructor, and the page is held still until that finishes. It is not the deal 
 **Numbers** (built copy, 1440 × 900, 1×, Metal, vsync; `tools/freeze-check.mjs`; "the moment" = frames that
 begin within its first second):
 
-| moment | review | HEAD before (ca657242+) | after (two runs each) |
+| moment | review | before (887a3496) | after (two runs each) |
 |---|---|---|---|
 | trader, "Buy 18 blocks" clicked | 1,617 ms | 116.7 ms | 16.8, 16.8 ms |
 | raid, house placed by a click during the raid | 1,736 ms | 66.6 ms | 33.4, 33.4 ms |
@@ -105,7 +105,7 @@ begin within its first second):
   `suspended` until the first tap, and `holdAudio` resumes it. Real Chrome may also print an autoplay
   warning in the console at load.
 - The review scripts copied for reproduction live in `/tmp/fc-art` (BASE pointed at 5302). The temporary
-  builds are in `/tmp/fc-old` (21670052) and `/tmp/fc-head` (ca657242).
+  builds are in `/tmp/fc-old` (21670052) and `/tmp/fc-head` (887a3496).
 
 **Asks.**
 - Platform/Ships: the 60–100 ms sea graph in `planDeparture` (`src/rules/life/ship-routes.ts`) when a ship
