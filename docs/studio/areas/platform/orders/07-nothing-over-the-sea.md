@@ -124,3 +124,15 @@ on `src/ui/lights/guide`, `src/life/lights/at-helm`, `src/life/lights/sea/start.
 2. Other screens that ask "at the helm?" through `jobs.frame.active === 'helm'` (`src/app/main.ts` towns'
    `atHelm`, the sea's own frame) may move to `atHelm()` / `onAtHelm` from `src/life/lights/at-helm/at-helm.ts`.
 3. Platform 06: `chapter-at-helm` starts from `beacon`; it moves with it to the new landing.
+
+## Director's notes (after the merge, watched in the built preview at 1440 × 900)
+- `ready=chapter-at-helm`: at the helm nothing stands over the water but "Leave", the ring, "Relight
+  Firstlight · 400 gold", the survivor town's name and Sea's fading keys line. Good. E sends the keeper up;
+  for eight seconds she is still at the helm with nothing said; as the lamp lights the view lifts ashore by
+  itself, the count goes 12 to 36 and "Chapter 4: Not alone. Smoke on the horizon." is there within the
+  second, then the trader's note after it. So in play a chapter that turns on a relight never has a span at
+  the helm to wait through: the wait is for chapters that turn on something else while she sails (a count
+  of people, a trade), and the unit tests hold it.
+- Asks taken: `main.ts` may drop `job` from what it hands the guide, and other readers of
+  `jobs.frame.active === 'helm'` may move to `atHelm()`: a Platform fix card, with the departure stall order.
+- Still on the Empire bar in this scene: the happiness number (89). Existing fix card.
