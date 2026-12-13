@@ -88,6 +88,10 @@ export function wishesShown<W extends Pick<Wish, 'home'>>(all: readonly W[]): W[
   return out;
 }
 
+/** (Home 06b2) The thought a wish is drawn in: a cloud-edged shape, three small dots trailing down to the door (wanted.css). */
+const CLOUD =
+  '<svg class="lc-wish-cloud" viewBox="0 0 44 52" aria-hidden="true" focusable="false"><path d="M10 28a7 7 0 0 1-3-13 8 8 0 0 1 11-8 9 9 0 0 1 16 1 7.5 7.5 0 0 1 5 13 7 7 0 0 1-7 8 8 8 0 0 1-12 1 7 7 0 0 1-10-2z"/><circle cx="24.5" cy="38.5" r="3"/><circle cx="22.8" cy="45" r="2"/><circle cx="22" cy="50" r="1.2"/></svg>';
+
 const HEART =
   '<svg class="lc-wish-art" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.2C7.6 16.6 4.3 13.7 4.2 9.9 4.1 7.2 6 5.3 8.3 5.4c1.6.1 2.9 1 3.7 2.5.9-1.6 2.3-2.5 4-2.5 2.3.1 4 2 3.8 4.7-.3 3.7-3.5 6.5-7.8 10.1Z" fill="#e8756a" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 
@@ -126,7 +130,7 @@ export function createWishes(o: {
         const k = `${w.home}:${w.good}`;
         want.add(k);
         if (tags.has(k)) continue;
-        const tag = el('button', { class: 'lc-wish', attrs: { type: 'button', 'data-ui': 'wish', 'data-good': w.good, 'aria-label': o.label(w), title: o.label(w) }, html: goodPicture(w.good, 'lc-wish-art') });
+        const tag = el('button', { class: 'lc-wish', attrs: { type: 'button', 'data-ui': 'wish', 'data-good': w.good, 'aria-label': o.label(w), title: o.label(w) }, html: CLOUD + goodPicture(w.good, 'lc-wish-art') });
         tag.addEventListener('pointerdown', (ev) => ev.stopPropagation());
         tag.addEventListener('click', (ev) => {
           ev.stopPropagation();
@@ -152,7 +156,7 @@ export function createWishes(o: {
       const q = tags.get(`${w.home}:${w.good}`);
       if (!q || q.gone !== null) return;
       q.gone = performance.now() + HEART_MS;
-      q.tag.innerHTML = HEART;
+      q.tag.innerHTML = CLOUD + HEART;
       q.tag.classList.add('lc-wish-heart');
       q.tag.setAttribute('data-ui', 'wish-heart');
       (q.tag as HTMLButtonElement).disabled = true;
