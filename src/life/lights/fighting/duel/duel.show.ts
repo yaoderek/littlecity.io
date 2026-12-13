@@ -40,7 +40,7 @@ import { cached } from '@/parts/lights/art';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, timberMesh } from '@/parts/lights/battle';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
 import lines from './duel.lines';
-import duel, { type Duel, type DuelBall, type DuelFall, type Told } from './duel.rules';
+import duel, { type Duel, type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const FIRST: FoeCraft = { kind: 'first', ship: null };
@@ -250,16 +250,22 @@ function railOf(foe: { x: number; z: number; r?: number }, to: { x: number; z: n
 }
 
 /**
+ * The page handle (05c): `window.__lc.duelRings`, each foe's ring now: its radius (3 wide to 0.5 tight), seconds to
+ * its shot, and whether it is closing; for scripts, never read by the game. Tested in ./duel.show.test.ts (05e).
+ */
+export function publishRings(rings: readonly DuelRing[]): void {
+  const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
+  if (lc) lc.duelRings = rings.map((r) => ({ foe: r.foe, r: r.r, in: r.in, closing: r.closing }));
+}
+
+/**
  * The foe's rings on the water. The rules lay a ring where its ship will be when the ball lands; the ship at the helm
  * wears hers round her hull as it is drawn now (`her`), as Sea's ring is worn by a foe: a ring is how well the gun is
  * laid, and a ring sailing a length ahead of her reads as aimed at nothing.
  */
 function drawRings(st: State, d: Duel, her: { x: number; z: number } | null): void {
   const rings = d.rings().slice(0, RING.rings);
-  // The page handle (05c): `window.__lc.duelRings`, each foe's ring now: its radius (3 wide to 0.5 tight), seconds to
-  // its shot, and whether it is closing; for scripts, never read by the game.
-  const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
-  if (lc) lc.duelRings = rings.map((r) => ({ foe: r.foe, r: r.r, in: r.in, closing: r.closing }));
+  publishRings(rings);
   const half = (RIG.bow - RIG.stern) / 2;
   for (let i = 0; i < Math.max(rings.length, st.rings.length); i++) {
     const r = rings[i];
