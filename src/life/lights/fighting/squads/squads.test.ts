@@ -48,9 +48,9 @@ describe('an old save', () => {
     const trained: EmpireEvents['trained'][] = [];
     e.on('trained', (p) => trained.push(p));
     // The clock runs on: 89 s more and it is not yet ready, 91 s and it is (120 s in all).
-    let t = play(e, 89, { play: 0, now: (snap.now as number) ?? 0 });
+    const t = play(e, 89, { play: 0, now: ((snap as Record<string, unknown>).now as number) ?? 0 });
     expect(trained).toEqual([]);
-    t = play(e, 2, t);
+    play(e, 2, t);
     expect(trained).toHaveLength(1);
     expect(e.squads().map((q) => q.state)).toEqual(['ready', 'ready']);
     // Training only the first kind writes no bag: saved again, it is the save it was.

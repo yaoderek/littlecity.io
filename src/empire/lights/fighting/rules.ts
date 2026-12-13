@@ -13,9 +13,12 @@ import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
 import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
 import { canTrain, firstSquad, mendTick, trainedShare, trainSquad, trainTick } from '@/life/lights/fighting/squads/squads';
+import { installGarrisons } from '@/life/lights/fighting/squads/garrisons';
 
 /** A claimed stone is broken (only the Big One breaks one): Lighthouse 9 asks it of its sealed cap. */
 export { broken } from '@/life/lights/fighting/powers/powers';
+/** A claimed garrison is beaten by her squads ashore: Lighthouses 6 and 7 ask it of their forts (`ctx.claimGarrison`). */
+export { beaten as garrisonBeaten } from '@/life/lights/fighting/squads/garrisons';
 
 /** Fighting's own bag of the save (`s.content['@fighting']`, raids.ts): whether a raid has burnt anything yet (the end line's Mend hint), the raids' kinds. */
 export { FIGHTING_BAG };
@@ -39,6 +42,7 @@ const holds = (ctx: Ctx): RaidHolds => {
 export function installFighting(ctx: Ctx): void {
   installFoes(ctx);
   installPowers(ctx);
+  installGarrisons(ctx);
   const s = ctx.s;
   const emit = ctx.emit;
   const held = holds(ctx);
