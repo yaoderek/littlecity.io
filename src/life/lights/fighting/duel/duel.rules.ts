@@ -464,16 +464,18 @@ export default defineRules<DuelBag, Duel>({
       } else if (f.moves === 'hunt') {
         const wearing = a.fired !== null && t - a.fired < DUEL.wear;
         const near = wearing ? DUEL.wearTo : reach - DUEL.stand;
-        if (d > near + 1 && !wearing) {
-          // The chase. In reach with no bearing for DUEL.chase seconds (a stern chase), it bears away until it has fired.
+        // The stern chase: in reach with no bearing for DUEL.chase seconds in all, it bears away until it has fired.
+        if (d > reach + 2) [a.chased, a.away] = [0, false];
+        else if (d <= reach && !a.away && !bears(f, her) && (a.chased += dt) >= DUEL.chase) a.away = true;
+        if (a.away) {
           go = true;
-          if (d > reach) [a.chased, a.away] = [0, false];
-          else if (!a.away && !bears(f, her) && (a.chased += dt) >= DUEL.chase) a.away = true;
-          want = a.away ? bearAway(f, her) : toward(f, her, false);
+          want = bearAway(f, her);
+        } else if (d > near + 1 && !wearing) {
+          go = true;
+          want = toward(f, her, false);
         } else {
           // Its side to her, bent toward her beyond `near` and away inside it, under easy sail: it keeps its distance
           // without swinging about (a swing is a hard turn, and opens her ring on it).
-          [a.chased, a.away] = [0, false];
           const s0 = side(f, her), b = headingOf(her.x - f.x, her.z - f.z);
           const bend = wearing ? Math.max(-90, Math.min(0, (d - near) * 20)) : Math.max(-DUEL.bend, Math.min(DUEL.bend, (d - near) * 20));
           want = (s0 + Math.sign(turnFrom(s0, b)) * bend + 360) % 360;

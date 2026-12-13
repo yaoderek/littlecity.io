@@ -404,6 +404,19 @@ describe('one ship against one ship', () => {
       expect(() => createEmpire(1, { ...base, content: { duel: bag } }, 0, [duel, gun]).tick(0, 0)).not.toThrow();
     }
   });
+  test('a stern chase bears: her running dead away at full sail, a hunter that has chased 4 s with no bearing bears away and fires within 15 s of reaching its range', () => {
+    const s = sea(mark({ at: { x: HOME.x, z: HOME.z + 14, heading: 0 }, moves: 'hunt', speed: 1.2 * 2.6, home: { x: HOME.x, z: HOME.z - 40, r: 90 } }));
+    let inReach = 0, fired = 0;
+    s.run(60, true, (t) => {
+      s.her.z -= 2.6 * 0.1; // her bow north, full sail
+      if (!inReach && Math.hypot(s.foe.x - s.her.x, s.foe.z - s.her.z) <= SLOOP.reach) inReach = t;
+      if (!fired && s.d.balls.length) fired = t;
+    });
+    expect(inReach).toBeGreaterThan(0);
+    expect(fired).toBeGreaterThan(inReach);
+    expect(fired - inReach).toBeLessThan(15);
+  });
+
   test('who a foe sees (06a): a ship of hers claimed afloat with nobody at a helm is fought by the same rule; unclaimed in harbour, nothing', () => {
     const s = sea(mark({ at: BEAM }));
     // Nobody at the helm, nothing claimed: it does nothing.

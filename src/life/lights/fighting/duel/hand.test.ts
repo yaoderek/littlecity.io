@@ -27,9 +27,16 @@ describe('the duel against a seeded hand', () => {
     if (process.env.DUEL_HAND)
       for (const [name, h] of [['never', never], ['half', half], ['every', every]] as const)
         appendFileSync(process.env.DUEL_HAND, [name, h.wins, h.seconds.join(','), 'given', h.given, 'taken', h.taken, 'takenWon', h.fights.filter((f) => f.won).map((f) => f.taken).join(','), 'shots', h.shots, 'spoiled', h.spoiled, 'least', Math.min(...h.fights.map((f) => f.leastGap)).toFixed(2), 'grappled', Math.min(...h.fights.map((f) => f.grappledGap)).toFixed(2)].join(' ') + '\n');
+    // Alongside, not through: grapnels thrown beam to beam on most approaches, and the hulls (drawn long, the beam
+    // the claim says) never overlap while they hold, nor at any time when she holds her course.
+    expect(never.fights.filter((f) => f.grapnels > 0).length).toBeGreaterThanOrEqual(15);
+    for (const f of never.fights) {
+      expect(f.grappledGap).toBeGreaterThanOrEqual(0);
+      expect(f.leastGap).toBeGreaterThanOrEqual(0);
+    }
     expect(never.wins).toBeLessThanOrEqual(4);
-    expect(never.spoiled).toBeLessThanOrEqual(8);
-    expect(half.wins).toBeGreaterThanOrEqual(12);
+    expect(never.spoiled).toBeLessThan(never.shots / 4);
+    expect(half.wins).toBeGreaterThanOrEqual(15);
     expect(half.spoiled).toBeGreaterThan(half.shots / 3);
     expect(every.wins).toBeGreaterThanOrEqual(18);
     expect(Math.min(...every.seconds)).toBeGreaterThan(35);
