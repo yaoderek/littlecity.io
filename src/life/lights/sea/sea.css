@@ -167,3 +167,25 @@
   0% { scale: 0.4; opacity: 0.95; }
   100% { scale: 1.8; opacity: 0; }
 }
+/* What stands above the mist at the helm (./horizon.ts): one canvas over the picture, under the bubbles. */
+.lc-sea-horizon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* The keys, once (a save's first cast-off): the frame's line, fading out at the first W. */
+.lc-sea-keys {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+.lc-sea-keys.lc-sea-keys-on {
+  opacity: 1;
+}
+/* Nothing stands over the sea: at the helm the guide's note, arrow and ring (src/ui/lights/guide) are put away;
+   they are there again the moment she is left. (A stopgap from Sea's side: see order 03's Asks.) */
+.lc-at-helm .lc-tutor {
+  visibility: hidden;
+}

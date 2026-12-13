@@ -89,6 +89,45 @@ export interface CloudSky {
   festival?: number;
 }
 
+/**
+ * Sea, order 03: what the mist's shaders are told of the sea (render/mist.ts MIST_GLSL, `seaEdge`), while the
+ * Empire's sea is up: the lights whose water is lit (columns; `reach` how far it lies) and how heavy the sea is
+ * where the boat is (0 to 1). The view has no number of its own for these yet, so they ride in the whole part of
+ * the cloud's nine colour numbers (`seaInto`), which only the mist's own shader reads. Null (Free build, and the
+ * Empire before its sea is up): the colours are plain, exactly as they were.
+ */
+export interface SeaLook {
+  lights: readonly { x: number; z: number; reach: number }[];
+  heavy: number;
+}
+let seaLook: SeaLook | null = null;
+export function setSeaLook(look: SeaLook | null): void {
+  seaLook = look;
+}
+/** Lit lights the shader is told of at once (the nearest come first: the caller's order). */
+export const SEA_LIGHTS = 4;
+/**
+ * A cloud with the sea's numbers in it: each colour number v becomes 2 + n + v / 2, n a whole number under 4096.
+ * Light k is in numbers 2k and 2k + 1 (lit r g b, shade r g b, rim r g, in that order): its x and z in half
+ * columns (0 to 511) and its reach (0 to 63) split three bits to each; the rim's blue carries `heavy` in 63 steps.
+ */
+export function seaInto(c: Cloud, look: SeaLook): Cloud {
+  const n = new Array<number>(9).fill(0);
+  look.lights.slice(0, SEA_LIGHTS).forEach((l, k) => {
+    const reach = Math.max(0, Math.min(63, Math.round(l.reach)));
+    const half = (v: number): number => Math.max(0, Math.min(511, Math.round(v * 2)));
+    n[2 * k] = half(l.x) + 512 * (reach & 7);
+    n[2 * k + 1] = half(l.z) + 512 * (reach >> 3);
+  });
+  n[8] = Math.round(Math.max(0, Math.min(1, look.heavy)) * 63);
+  const put = (v: number, i: number): number => 2 + n[i]! + Math.max(0, Math.min(1, v)) / 2;
+  return {
+    lit: c.lit.map((v, i) => put(v, i)) as Rgb,
+    shade: c.shade.map((v, i) => put(v, 3 + i)) as Rgb,
+    rim: [put(c.rim[0], 6), put(c.rim[1], 7), put(c.rim[2], 8), c.rim[3]],
+  };
+}
+
 export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: number | CloudSky = 0, stormArg = 0): Cloud {
   const sky: CloudSky = typeof snowOrSky === 'number' ? { snow: snowOrSky, storm: stormArg } : snowOrSky;
   const snow = sky.snow ?? 0, storm = sky.storm ?? 0;
@@ -127,5 +166,5 @@ export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: num
     const up = (v: number[]): number[] => v.map((x, i) => x + ([1.0, 0.93, 0.82][i]! - x) * flash * 0.7);
     c = { lit: up(c.lit) as Rgb, shade: up(c.shade) as Rgb, rim: c.rim };
   }
-  return c;
+  return seaLook ? seaInto(c, seaLook) : c;
 }

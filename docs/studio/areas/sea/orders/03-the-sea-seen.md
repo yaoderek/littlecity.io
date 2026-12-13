@@ -68,3 +68,61 @@ The wake's look and the sea stacks drawn as rock (fix cards for the Cut). Crates
 (04). The shipwreck itself (05): here she only rides low. Things met at sea (07).
 
 ## Result   (the builder fills this in, then stops)
+
+Built on `studio/sea/03-the-sea-seen`. Pictures are in `.context/sea-03/` in the builder's worktree (built game, 1440 × 900).
+
+### Done and not done
+
+- **Shapes above the mist: done.** Dead towers are pencilled dark above the cloud with three to five birds on uneven paths; lit ones and home's fire glow with a halo on the cloud; never under 14 px. `03-tower.png`, `03-astern.png`. Not pictured: the 180 columns with Space and the glass (built on `farSight()`, checked only in `horizon.test.ts`). `03-astern.png` is an older take and still shows the guide's note, which is now put away at the helm.
+- **The answering light: part done.** On a real relight the beam leaves the relit lamp and swings once across the cloud (`03-answer.png`). Coming to rest on `nextLighthouse()`, the tower pencilling in over two seconds and `empire.found(next.id)` for the map are built, but today's world has one beacon, so after it is relit `nextLighthouse()` is null and the beam swings and fades. The rest and the pencil-in are shown only by a rehearsal (`__lc.sea.rehearse()`): `03-answer-swing.png`, `03-answer-rest.png`. The mark on the map was not seen.
+- **Lit water: done, with a weak point.** Warmer water, the cloud thin and high, a soft cream edge where it ends: `03-lit-edge.png`. The glitter is there but faint. The map was not touched or checked: whether it draws lit water paler I did not look.
+- **The lamp: done.** A warm pool as wide as the cleared sight at 1, shrinking and paling to a hand's width at 0: `03-thin-lamp.png` (lamp 0.52; the last retake was not looked at), `03-heavy.png` (lamp 0). The explored swath's code was not changed; no test of its own was added.
+- **The dark, and a heavy sea: done, not all seen.** Umber and plum water, the cloud thick and low, swells, pencilled whitecaps, pitch and roll, riding low as `taking` rises, two of the crew bailing: `03-heavy.png` (heavy 1, taking 0.55, two bailers). Not seen by eye: the spray at the bow (none in the frame taken; it lives about a second). The whitecaps were widened a little after that picture was looked at.
+- **Never stuck: part done.** With W held and the helm let be she slides along a shore at 40% of her speed, her bow eased off at up to 20° a second (`SLIDE` in `sailing.ts`). W and D held from the berth into the notch: never held 6 seconds (test). At Haverstock (68, 136), every heading, the helm let be: never held 6 seconds (test). **Not done:** at Haverstock pointed north-east with the helm held hard over she is still held (28 s in the test); it stands as a `todo` in `slide.test.ts`. Letting the slide take a steered boat broke the courses that sail by themselves and the foundering tests, so the slide leaves a steered boat to her helm. "Land ahead: steer away" is gone. `03-slide.png` was taken before the last change to the slide.
+- **Nothing standing over the sea: part done.** No objective card, no keys strip; the keys show once as one line on a save's first cast-off and fade at the first W (`03-keys-once.png`, not looked at); "Leave" small in the corner; "Let her lie still to relight the beacon" gone: `03-clear-helm.png`. **Not built:** the chapter card waiting until she is left (it is not in my files). The guide's note stood over the sea at the helm; it is hidden there from Sea's CSS as a stopgap.
+- **Scenes: done.** `ready=dark` and `ready=heavy`, each with a test that opens it as the shell does; `voyage` and `beacon` open as before.
+- **The three lines removed** from all eight language files: "Land ahead: steer away", "Let her lie still to relight the beacon", "The sea is too rough out here: she turns back".
+- **Her sail at the lamp's end** (the director's note): in `03-heavy.png`, held at the lamp's end, her sail is drawn.
+
+### Measured
+
+- `ready=dark` at the helm, `__lc.costs()` over 240 frames, the last build: life p95 1.4 ms (mean 0.92), draw p95 0.6 ms (mean 0.45).
+- `npm run -s perf:edit`: within budget (all 49.13 / 61.39).
+- Free build digest: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+### Tests run
+
+- `src/empire/jobs/helm.test.ts`, `src/empire/voyage`, `src/life/lights/sea`: 8 files, 56 passed, 1 todo.
+- `src/render/cloud.test.ts`, `src/render/mist.test.ts`, `src/render/mist.patch.test.ts`, `src/i18n`: 5 files, 42 passed.
+- Whole-project typecheck: clean. ESLint on the changed `.ts` files: clean.
+- Not run: the whole suite and the e2e suite.
+
+### Traps
+
+- The sea's numbers reach the mist's shader packed into the whole parts of the cloud's nine colour numbers (`seaInto` in `cloud.ts`), and the lamp's reach is a live binding (`setLampReach` in `mist.ts`). Both are stopgaps: anything else that reads the cloud's colours while the sea is up gets numbers over 2.
+- `held` is told as at least 0.1 for a quarter second after a shore turns her bow, so "her bow is never turned by the sea" (which reads `held < 0.05` as open water) still means the sea.
+- The slide remembers its side for two seconds in a `WeakMap` per boat; it is not saved.
+- Space no longer shows the bow's own eyes at the helm; `eyes()` and `BOW_EYE` in `helm.ts` are left, unreachable.
+- In seed 7's dark scene home lies to port, not astern.
+- `.lc-at-helm` is set on the page while the helm is held; `sea.css` uses it to hide `.lc-tutor`.
+- `state.seaKeys` marks that a save has been told the keys.
+- `Sea.rehearse()` is for pictures only.
+- `scenes.ts` imports the `Stage` type from `src/app/lights-ready` under a lint exception (a type only).
+- In `testing/seen.mjs` the `step` step is broken (it calls `voyage.steer` as a function); use real key holds.
+
+### Asks
+
+1. A follow-up order for the slide with the helm held hard over (Haverstock, north-east, D held), worked out with the courses that sail by themselves so they are not carried off.
+2. A second lighthouse in the world, so the answering light has somewhere to rest and its map mark can be seen in a real relight.
+3. The view should give the mist a number of its own for the sea (lit lights, heavy, the lamp's reach) in place of the colour packing.
+4. The guide should hold its helm lessons until she is left, in place of Sea's CSS hiding it.
+5. The chapter card should wait until she is left (shell or Story).
+6. A pass by eye on the glitter, the whitecaps and the spray; retake `03-astern.png` and `03-slide.png`.
+7. The map: lit water paler, and the answered tower's mark, checked or built by the map's owner.
+8. Delete the first-person bow's eyes in `helm.ts` (third person everywhere).
+
+### Seen that looked wrong, not mine
+
+- In `03-answer.png` an "A wreck" pill stands at the top centre while at the helm.
+- In the same picture the cloud's far edge behind the town is drawn in square steps.
+- In `ready=beacon` the keys line shows during the relight, because that save has never pressed W.
