@@ -143,10 +143,13 @@ describe('pacing, chapter 6 (first half)', () => {
     }
   });
 
-  test('never stuck; time away worth coming back for (more than 3,500; 10,000 on the old gold)', () => {
+  // Platform 05b: a ship's quay holds 20 minutes of her route, like a till, so 8 hours away pays a full strongbox,
+  // never a fortune (4,456 to 4,578 on 20 seeds; 30,283 while her route sailed on all night).
+  test('never stuck; time away worth coming back for, never a fortune (3,500 to 8,000)', () => {
     for (const r of ch6) {
       expect(r.brokeFelled, `${r.kind} seed ${r.seed}`).toBe(r.broke);
       expect(r.away8ch6, `${r.kind} seed ${r.seed}`).toBeGreaterThan(3500);
+      expect(r.away8ch6, `${r.kind} seed ${r.seed}`).toBeLessThan(8000);
     }
   });
 });

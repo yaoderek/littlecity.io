@@ -833,6 +833,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     const back = createEmpire(seed, ch6Snap.snap, ch6Snap.now + 8 * 3600_000);
     back.on('away', (p) => (away8ch6 = p.gold));
     const t6 = townOf(variant, ch6Snap.built);
+    back.setTowns(SIM_TOWNS); // the shell gives the towns before the return is paid (chapter 5's return does the same)
     back.see(t6.world, t6.shape, t6.dressing, null);
     back.tick(ch6Snap.now + 8 * 3600_000, 0);
   }
