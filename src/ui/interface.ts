@@ -1830,7 +1830,8 @@ export function createInterface(host: InterfaceHost): Interface {
       hand.drop();
       hand.hoverEnd();
     }
-    if (state.idle && !toldIdle) {
+    // (Empire, Home 06b2: not when the Flag's own planting put the hand down; null in Free build.)
+    if (state.idle && !toldIdle && !lightsUi?.quietHand) {
       toldIdle = true;
       feedback.toast(t('Nothing in hand: just look around. Pick a piece to build again.'));
     }

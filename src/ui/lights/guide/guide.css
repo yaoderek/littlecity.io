@@ -126,7 +126,7 @@
 .lc-lights-goal.lc-card[data-guide] { font-size: 0; }
 .lc-lights-goal.lc-card[data-guide]::before { content: attr(data-guide); font-size: 14px; }
 
-/* (Home 06b) The town's name, written over the banner as the Flag goes up (./town-name.ts): a Discovery's
+/* (Home 06b, 06b2) The town's name, written under the banner as the Flag goes up (./town-name.ts): a Discovery's
    pencil lettering, a size up. It stays while the interface is put away for the moment. */
 .lc-flag-name { font-size: 24px; z-index: 2; transition: opacity 1.1s ease-out; }
 .lc-flag-name[hidden] { display: none; }

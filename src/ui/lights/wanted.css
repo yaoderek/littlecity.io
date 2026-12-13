@@ -1,44 +1,33 @@
-/* (Home 06b) A wish over a door (./wanted.ts): one small drawn picture on a scrap of the game's paper, an ink
-   line round it, a little tail toward the door. The only thing over the town that takes a tap. Warm, never grey. */
+/* (Home 06b, 06b2) A wish over a door (./wanted.ts): a thought. One small drawn picture in a cloud-edged shape,
+   warm cream with a rose edge, and three small dots trailing down to the door: never the ripe bubble's white
+   disc with its tail (that one says "ready to take", this one says "somebody here is wishing"). The heart an
+   answered wish turns into keeps the same cloud. The only thing over the town that takes a tap. Warm, never grey. */
 .lc-wishes { z-index: 0; }
 .lc-wish {
+  --lc-wish-fill: #fff3dc;
+  --lc-wish-edge: #d98a94;
   position: absolute;
   left: 0;
   top: 0;
-  width: 30px;
-  height: 30px;
-  padding: 3px;
-  margin: -8px 0 0;
+  width: 38px;
+  height: 45px;
+  padding: 0;
+  margin: -2px 0 0;
   transform: translate(-50%, -100%);
   transform-origin: 0 0;
-  display: grid;
-  place-items: center;
+  display: block;
   pointer-events: auto;
   cursor: pointer;
   color: var(--lc-ink);
-  background: var(--lc-card);
-  border: 1.6px solid var(--lc-ink);
-  border-radius: 52% 48% 50% 50% / 50% 52% 48% 50%;
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--lc-ink) 22%, transparent);
+  background: none;
+  border: 0;
   font: inherit;
   animation: lc-wish-in 0.5s ease-out both, lc-wish-bob 2.6s ease-in-out 0.5s infinite;
 }
-.lc-wish::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  background: var(--lc-card);
-  border-right: 1.6px solid var(--lc-ink);
-  border-bottom: 1.6px solid var(--lc-ink);
-  rotate: 45deg;
-  border-radius: 0 0 2px 0;
-}
-.lc-wish-art { width: 20px; height: 20px; display: block; position: relative; z-index: 1; }
-.lc-wish:hover { background: color-mix(in srgb, var(--lc-card) 86%, #f6c66a); }
+.lc-wish-cloud { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 1.5px 0 color-mix(in srgb, var(--lc-wish-edge) 35%, transparent)); }
+.lc-wish-cloud path, .lc-wish-cloud circle { fill: var(--lc-wish-fill); stroke: var(--lc-wish-edge); stroke-width: 1.9; stroke-linejoin: round; }
+.lc-wish-art { width: 18px; height: 18px; display: block; position: absolute; left: 10px; top: 7px; z-index: 1; }
+.lc-wish:hover { --lc-wish-fill: #ffe6c0; }
 .lc-wish:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
 .lc-wish.lc-wish-heart { pointer-events: none; cursor: default; animation: lc-wish-heart 1.5s ease-out both; }
 .lc-lights-map .lc-wishes, .lc-hud-hidden .lc-wishes { display: none; }
