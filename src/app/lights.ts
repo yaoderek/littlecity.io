@@ -145,7 +145,8 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     return boot;
   }
   const shelf = await open();
-  const newSeed = hash(now | 0, 'empire') | 0;
+  // (Home 06a6, dev) `?empire=1&seed=N`: a new Empire, when one is begun here, is made on seed N; one already kept ignores it.
+  const newSeed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
   if (!shelf) {
     say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     return fresh(newSeed, false, null);

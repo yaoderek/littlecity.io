@@ -4,7 +4,9 @@
 // marked square is planted the Orchard is found. (Home 06a4) On every seed: the rules are asked before the
 // plot is pencilled, it never touches a building, and it is not laid behind the bar.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { columnIndex, key, keyX, keyZ, setMapSize } from '@/core/grid';
+import { columnIndex, inColumnBounds, key, keyX, keyZ, setMapSize } from '@/core/grid';
+import { generateLanding, LANDING } from '@/world/big/empire-world';
+import { roofSpot } from '@/ui/lights/guide/spot';
 import { MAT } from '@/core/world';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { readyBoot } from '@/app/lights-ready';
@@ -24,6 +26,13 @@ afterAll(() => {
 });
 
 const NOW = 1_800_000_000_000;
+
+/** (Home 06a6) Where seeds 7, 1 and 12 landed before the landing was mended. */
+const PINNED: Record<number, unknown> = {
+  7: {"landing":{"land":0,"x":83,"z":87,"fire":{"x":72,"z":93},"cove":{"x":71,"z":90},"stream":[23113,23114,22858,22859,22860,22861,22862,22606,22607,22608,22609,22610,22611,22612,22613,22357,22358,22359],"finds":[{"kind":"good-timber","x":89,"z":80},{"kind":"ruined-hut","x":108,"z":87}],"wreck":{"x":69,"z":94.5,"yaw":0,"tide":[{"x":67.8,"z":94.5},{"x":70.497,"z":93.5},{"x":70.109,"z":94.041},{"x":67.337,"z":95.189},{"x":70.177,"z":94.734},{"x":67.727,"z":95.773}]}},"wreck":[69,94.5,0],"roof":{"x":74,"z":92},"house":[72,96],"plot":{"x0":71,"z0":98,"x1":76,"z1":102}},
+  1: {"landing":{"land":0,"x":83,"z":87,"fire":{"x":74,"z":81},"cove":{"x":76,"z":79},"stream":[20557,20558,20814,20815,21071,21072,21328,21584,21585,21841,22097,22098,22099,22355,22611,22612,22868],"finds":[{"kind":"good-timber","x":70,"z":100},{"kind":"ruined-hut","x":88,"z":107}],"wreck":{"x":71,"z":77.5,"yaw":0,"tide":[{"x":72.2,"z":77.5},{"x":72.663,"z":78.189},{"x":70.59,"z":75.44},{"x":73.494,"z":78.533},{"x":69.967,"z":75.006},{"x":72.273,"z":78.773}]}},"wreck":[71,77.5,0],"roof":{"x":75,"z":83},"house":[72,85],"plot":{"x0":75,"z0":85,"x1":79,"z1":87}},
+  12: {"landing":{"land":0,"x":83,"z":80,"fire":{"x":75,"z":75},"cove":{"x":76,"z":72},"stream":[19021,19022,19278,19279,19535,19536,19792,20048,20049,20050,20306,20307,20563],"finds":[{"kind":"good-timber","x":86,"z":95},{"kind":"ruined-hut","x":104,"z":65}],"wreck":{"x":71,"z":72.5,"yaw":0,"tide":[{"x":72.2,"z":72.5},{"x":73.1,"z":72.5},{"x":70.59,"z":70.44},{"x":69.967,"z":70.006},{"x":72.663,"z":73.189},{"x":69.833,"z":70.754}]}},"wreck":[71,72.5,0],"roof":{"x":77,"z":76},"house":[82,75],"plot":{"x0":79,"z0":71,"x1":83,"z1":73}},
+};
 
 describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
   test('on lit grass, off the strand, clear of the wreck and the fire, on no tree or building; its six marked squares planted, the Orchard is found', () => {
@@ -94,6 +103,39 @@ describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
     // Level under its six trees, whatever the outline's size (the recipe's six by five, or the six squares' own five by three).
     expect(new Set(trees.map((q) => boot.terrain.height[columnIndex(q.x, q.z)])).size, why).toBe(1);
     expect([30, 15], why).toContain((plot.x1 - plot.x0 + 1) * (plot.z1 - plot.z0 + 1));
+  });
+});
+
+// (Home 06a6) Written before the landing was mended: seeds 7, 1 and 12 land where they landed (their prepared
+// scenes and pictures stand on it): the fire, the cove, the wreck, the guide's first roof square and the plot.
+describe('seeds 7, 1 and 12 land where they always have (Home 06a6)', () => {
+  test.each([7, 1, 12])('seed %i', (seed) => {
+    const land = generateLanding(seed, { landing: LANDING });
+    const wreck = layBeach(land.terrain, land.landing, seed).wreck;
+    const taken = new Set<number>();
+    for (const k of land.blocks.keys()) taken.add(columnIndex(keyX(k), keyZ(k)));
+    const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (land.terrain.height[columnIndex(x, z)] ?? 0) : 0);
+    const roof = roofSpot({ fire: land.landing.fire, wreck, level, free: (x, z) => !taken.has(columnIndex(x, z)) });
+    const boot = readyBoot(new URLSearchParams(`empire=new&ready=settlers&seed=${seed}`), NOW, []);
+    const resolver = createDistrictResolver(boot.terrain);
+    const shape = resolver.update(boot.world);
+    const run = runLights(boot, boot.world, shape, () => {}, () => NOW + 300);
+    let at: number | null = null, newest = -1;
+    for (const [c, b] of shape.world.blocks) {
+      if (b.kind !== 'house' || b.seq <= newest) continue;
+      newest = b.seq;
+      at = c;
+    }
+    const plot = plotFor(shape, at!, 'orchard', (x, z) => run.landClear(x, z), { fire: boot.plan.landing.fire, wreck });
+    const r2 = (v: number): number => Math.round(v * 100) / 100;
+    expect({
+      landing: boot.plan.landing,
+      wreck: [r2(wreck.x), r2(wreck.z), r2(wreck.yaw)],
+      roof,
+      house: [keyX(at!), keyZ(at!)],
+      plot,
+    }).toEqual(PINNED[seed]);
+    expect(JSON.stringify(land.landing)).toBe(JSON.stringify(boot.plan.landing));
   });
 });
 
