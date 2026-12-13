@@ -17,8 +17,7 @@ finished phases move to `LOG.md`.
     **02 the rules running** (`studio/home/02-by-hand-and-ideas`, `wt-studio-home2`, Opus, no browser),
     then 02b seen (browser). Queue: 02 → (02b ∥ 03) → 04 → 05 → 06 → (07 ∥ 08). Keep
     `wt-studio-home/.context/survey/` (pictures; order 04 needs the broken seed's profile `prof-a`).
-  - **Lighthouses** (the director's slot, `areas/lighthouses.md`). Survey running
-    (`studio/lighthouses/01-survey`, worktree `wt-studio-lh`, Fable, no browser).
+  - **Lighthouses** (mine, `areas/lighthouses.md`). Survey running (`wt-studio-lh`, Fable, no browser).
 - Nothing waiting to merge. Derek's local preview (port 5198) is at `b9073cb8`; the dev site
   https://yaoderek.github.io/littlecity-dev/ is at `38844466` (old).
 
@@ -78,4 +77,3 @@ that is the cost he meant.
 - 2026-12-13, director: Home's order 02 split into rules (02) and seen (02b): too much for one run.
 - 2026-12-13, director: the lesser lighthouse is the campaign's unit and a slot of its own; first-person
   felling and fishing are deleted; the ship's gun is built once, straight after the Sea core.
-- 2026-12-13, Derek: leads are not their own chats; a fresh chat directs the studio from this handbook.
