@@ -1,7 +1,8 @@
 // A ship's weapon (Fighting, order 08a): one folder `guns/<name>/` whose `<name>.rules.ts` default-exports
 // `defineGun({...})`, found by its file name (nobody edits a list). The gun's rules (src/life/lights/sea/acts/
 // gun.rules.ts) find them all and fire, at the foe that wears the ring, the fitted gun that bears, the longest reach
-// first. Pure: numbers and a name, nothing else (a *.rules.ts that is not a content's: `collectRules` skips it).
+// first. Under her hand (order 10a) a weapon fires at a point, not a foe: its `circle` is what the ball hits there, all
+// round her (no bearing); `bears` is read only by guns nobody aims. Pure: numbers and a name, nothing else (a *.rules.ts that is not a content's: `collectRules` skips it).
 
 /** The crafts a weapon may be fitted to (the dinghy and a skiff carry none). */
 export type GunCraft = 'first' | 'cog' | 'galleon';
@@ -23,6 +24,16 @@ export interface GunDef {
   lay: number;
   /** Seconds to load it again. */
   reload: number;
+  /**
+   * Under her hand (order 10a, the gun's `aim` and `fireAt`): the radius (columns) of the circle on the water where
+   * she points; whatever hull touches it when the ball lands is hit.
+   */
+  circle: number;
+  /**
+   * Seconds to load it again after her hand fires it (order 10a, `fireAt`); left out: `reload`. Her hand's ball
+   * lands where she points, so it loads slower than a gun nobody aims (whose ring the fleet and the Cannon share).
+   */
+  handReload?: number;
   /** What a hit does: the share of a hit it counts on a hull (two of a half make one), and whether it cuts grapnels at once. */
   hit: { hull: number; cuts: boolean };
   /** Built into a shipyard ship of her kind (the long gun: a cog's one, a galleon's six a side); else fitted. */
@@ -35,7 +46,7 @@ export interface GunKind extends GunDef {
 
 export function defineGun(d: GunDef): GunKind {
   if (!/^[a-z][a-z0-9-]*$/.test(d.name)) throw new Error(`defineGun: '${d.name}' is not a weapon's name (a-z, 0-9, -)`);
-  if (![d.price, d.reach, d.lay, d.reload].every((v) => Number.isFinite(v) && v > 0)) throw new Error(`defineGun('${d.name}'): its numbers must be above 0`);
+  if (![d.price, d.reach, d.lay, d.reload, d.circle, d.handReload ?? d.reload].every((v) => Number.isFinite(v) && v > 0)) throw new Error(`defineGun('${d.name}'): its numbers must be above 0`);
   return Object.freeze({ ...d, fits: Object.freeze([...d.fits]), $type: 'gun' as const });
 }
 

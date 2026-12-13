@@ -19,6 +19,14 @@
 // whose hit counts less than one on a hull (the swivel: a half) adds up its parts; one that `cuts` strikes at once
 // a foe whose grapnels are on her, so the duel cuts them and holds it off.
 //
+// Her hand (order 10a): `aim(p)` holds a point inside her craft's longest reach, from her middle, all round her (no
+// bearing), and says the circle there (the weapon's `circle`), the weapon that would fire (of the loaded ones that
+// reach the point, the longest reach; none loaded, the longest that reaches) and the seconds till it is loaded.
+// `fireAt(p)` fires it: one ball for each gun of that weapon aboard (a galleon's six spread inside the one circle),
+// each in the air `flightOf(distance)`, and loads again in the weapon's `handReload`; when a ball lands every foe whose hull touches the circle is hit (its
+// rectangle where its claim says `long` and `beam`, else its `r`): no dice. It shares the reloads with `fire(id)`;
+// `fire`, `ring`, `state` and `aimed` are as before, for the guns nobody aims (the fleet's, a town's Cannon).
+//
 // Its bag (`state.content.gun`): whether the first boat's long gun is fitted, how many shots have been fired (so
 // the same seed and moves give the same falls after a load), the other weapons fitted by craft (`fits`, by
 // `craftKey`) and each foe's part of a hit (`part`). Reloads and balls in the air are not saved.
@@ -49,6 +57,9 @@ export const GUN = {
   hard: 20,
   /** Seconds a ball is in the air. */
   flight: 0.9,
+  /** Under her hand (order 10a): a ball's seconds in the air are `aimFlight + aimFlightPer` × columns to the point. */
+  aimFlight: 0.5,
+  aimFlightPer: 0.12,
   /** Seconds to load the long gun again. */
   reload: LONG.reload,
   /** The first boat's long gun, fitted at the pier: gold (the Cannon's price, 3.2 minutes of the town's gold at the Flag). */
@@ -58,6 +69,9 @@ export const GUN = {
   /** Seconds a fall stays readable for the drawing. */
   kept: 6,
 } as const;
+
+/** Seconds a ball fired by her hand is in the air to a point this many columns from her middle (order 10a). */
+export const flightOf = (d: number): number => GUN.aimFlight + GUN.aimFlightPer * Math.max(0, d);
 
 /**
  * The ring's radius at which one ball in two hits a hull of FOE_HULL (a ball lands evenly over the ring:
@@ -92,6 +106,19 @@ export interface Ball {
   z: number;
   fired: number;
   lands: number;
+  /** Fired by her hand at a point (order 10a, `fireAt`; `foe` is then ''): every hull touching this circle when it lands is hit. */
+  circle?: { x: number; z: number; r: number };
+}
+
+/** Where her hand points (order 10a): the point held in reach, the circle's radius, the weapon, its seconds to load. */
+export interface GunAim {
+  x: number;
+  z: number;
+  r: number;
+  /** The weapon that would fire there, or null: nothing aboard fires (r is then the long gun's circle). */
+  gun: string | null;
+  /** Seconds until that weapon is loaded (0: loaded). */
+  loaded: number;
 }
 
 /** Where a ball came down, when, and whether it hit. */
@@ -124,6 +151,10 @@ export interface Gun {
   state(id: string): GunState;
   /** Fires at this foe: the guns of the side facing it, one ball each. False: it may not be fired at now. */
   fire(id: string): boolean;
+  /** Her hand at a point (order 10a): what fires there now; null when she is not at a helm. */
+  aim(p: { x: number; z: number }): GunAim | null;
+  /** Fires her hand's weapon at the point (held in reach, as `aim` says). False: nothing loaded fires there. */
+  fireAt(p: { x: number; z: number }): boolean;
   /** Guns of a side of her craft (the act's craft, or the first boat). */
   guns(craft?: GunHer['craft']): number;
   /** The balls in the air, and the falls of the last few seconds (the drawing's: 02b). */
@@ -217,19 +248,45 @@ export default defineRules<GunBag, Gun>({
       return Math.min(...[-HALF, 0, HALF].map((a) => Math.hypot(f.x - h.x - fx * a, f.z - h.z - fz * a)));
     };
     /** Degrees the foe lies off her bow (0 dead ahead, 180 dead astern), and on which side. */
-    const offBow = (h: GunHer, f: Foe): { deg: number; side: 'port' | 'starboard' } => {
+    const offBow = (h: GunHer, f: { x: number; z: number }): { deg: number; side: 'port' | 'starboard' } => {
       const [fx, fz] = directionOf(h.heading);
       const dx = f.x - h.x, dz = f.z - h.z;
       return { deg: offBowDeg(fx, fz, dx, dz), side: fx * dz - fz * dx >= 0 ? 'starboard' : 'port' };
     };
     const bearsOn = (g: GunKind, h: GunHer, f: Foe): boolean => reachOf(h, f) <= g.reach && bearsAt(g.bears, offBow(h, f).deg);
     /** A gun's key: her craft, the weapon (the long gun's is the craft's alone, as before 08a), and the side for a galleon's long guns. */
-    const gunKey = (g: GunKind, h: GunHer, f: Foe): string => {
+    const gunKey = (g: GunKind, h: GunHer, f: { x: number; z: number }): string => {
       const c = h.craft.kind === 'first' ? 'first' : `${h.craft.kind}-${h.craft.ship ?? 0}`;
       if (g !== LONG) return `${c}:${g.name}`;
       return h.craft.kind === 'galleon' ? `${c}-${offBow(h, f).side}` : c;
     };
-    const isLoaded = (g: GunKind, h: GunHer, f: Foe): boolean => (loaded.get(gunKey(g, h, f)) ?? 0) <= s.played + 1e-6;
+    const isLoaded = (g: GunKind, h: GunHer, f: { x: number; z: number }): boolean => (loaded.get(gunKey(g, h, f)) ?? 0) <= s.played + 1e-6;
+    /** Seconds till this gun is loaded aiming at a point (0: loaded). */
+    const waitOf = (g: GunKind, h: GunHer, p: { x: number; z: number }): number => Math.max(0, (loaded.get(gunKey(g, h, p)) ?? 0) - s.played);
+    /** Her hand at a point: held inside her longest reach from her middle, and the weapon that fires there. */
+    const aimAt = (p: { x: number; z: number }): (GunAim & { g: GunKind | null; d: number }) | null => {
+      if (!her || !fresh() || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
+      const h = her;
+      const arms = armsOf(h.craft);
+      const far = arms[0]?.reach ?? LONG.reach;
+      let dx = p.x - h.x, dz = p.z - h.z;
+      const d0 = Math.hypot(dx, dz);
+      if (d0 > far) [dx, dz] = [(dx * far) / d0, (dz * far) / d0];
+      const at = { x: h.x + dx, z: h.z + dz }, d = Math.min(d0, far);
+      const reaching = arms.filter((g) => d <= g.reach + 1e-9);
+      const g = reaching.find((k) => waitOf(k, h, at) <= 1e-6) ?? reaching[0] ?? null;
+      return { ...at, r: (g ?? LONG).circle, gun: g?.name ?? null, loaded: g ? waitOf(g, h, at) : 0, g, d };
+    };
+    /** A foe's hull touches a circle: its rectangle where its claim says `long` and `beam` (and it has a heading), else its `r`. */
+    const touches = (f: Foe, c: { x: number; z: number; r: number }): boolean => {
+      const dx = c.x - f.x, dz = c.z - f.z;
+      if (f.long && f.beam && f.heading !== null) {
+        const [fx, fz] = directionOf(f.heading);
+        const along = Math.max(0, Math.abs(dx * fx + dz * fz) - f.long / 2), across = Math.max(0, Math.abs(dz * fx - dx * fz) - f.beam / 2);
+        return Math.hypot(along, across) <= c.r + 1e-9;
+      }
+      return Math.hypot(dx, dz) <= f.r + c.r + 1e-9;
+    };
     /** The weapon that fires at this foe: of those that bear in reach, the longest reach loaded, else the longest. */
     const aimOf = (h: GunHer, f: Foe): GunKind | null => {
       const bearing = armsOf(h.craft).filter((g) => bearsOn(g, h, f));
@@ -346,6 +403,16 @@ export default defineRules<GunBag, Gun>({
             flying.push(b);
             continue;
           }
+          if (b.circle) {
+            // Her hand's ball: every hull touching the circle is hit.
+            const c = b.circle;
+            const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
+            const g = kindOf(b.gun ?? LONG.name) ?? LONG;
+            for (const id of struck) hit(g, id);
+            falls.push({ foe: struck[0] ?? '', x: b.x, z: b.z, at: b.lands, hit: struck.length > 0 });
+            changed = true;
+            continue;
+          }
           const f = foe(b.foe);
           const hitIt = !!f && Math.hypot(b.x - f.x, b.z - f.z) <= f.r;
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit: hitIt });
@@ -381,6 +448,25 @@ export default defineRules<GunBag, Gun>({
           }
           bag.shots++;
           loaded.set(gunKey(g, h, f), t + g.reload);
+          return true;
+        },
+        aim(p) {
+          const a = aimAt(p);
+          return a && { x: a.x, z: a.z, r: a.r, gun: a.gun, loaded: a.loaded };
+        },
+        fireAt(p) {
+          const a = aimAt(p);
+          if (!a || !a.g || a.loaded > 1e-6) return false;
+          const h = her!, g = a.g, t = s.played;
+          const lands = t + flightOf(a.d);
+          const n = ballsOf(g, h.craft);
+          for (let i = 0; i < n; i++) {
+            // (One ball lands at the point; a galleon's others spread inside the one circle.)
+            const { dx, dz } = i === 0 ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, a.r);
+            balls.push({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r } });
+          }
+          bag.shots++;
+          loaded.set(gunKey(g, h, a), t + (g.handReload ?? g.reload));
           return true;
         },
         guns: (craft) => {
