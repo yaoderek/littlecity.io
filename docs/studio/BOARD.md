@@ -26,8 +26,8 @@ finished phases move to `LOG.md`.
   - **Platform.** 05, 05b, 06, 07, 08 merged (08: no happiness face on an Empire's bar, prices whole,
     `ready=chains` opens on the works; seen on the preview). Written: 09 the stalls.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a, 05 (the price: casks on the pier and deck, Carry up, the contested foot, the gift named; `ready=price`; seen, the block half unseen) merged. **05b the second pass** running (`wt-studio-price2`, Fable, 5322). Written: 06.
-- Trunk `134853cd` and on: nothing waiting to merge; the gate green at `e5ec0172` (293 files, 1,919 tests, 180 s a
-  test; the 300-seed sweep alone after it, 102 s), running at the head. Derek's local preview (port 5198) and the dev site
+- Trunk `134853cd` and on: nothing waiting to merge; the gate green at `058138cd` (296 files, 1,933 tests; the 300-seed sweep timed out inside the full run, its exclude never took: use
+  `--exclude '**/landing.sweep.test.ts'`; alone it passed in 114 s), not yet run at the head. Derek's local preview (port 5198) and the dev site
   https://yaoderek.github.io/littlecity-dev/ have `134853cd` (opened there by me at `058138cd`: fresh, `duel`, `wish`; check the deployment's state, not the build's). Links sent: `wish`, `duel`, `duel-lost`, `price`, `dry-lamp`, `first-sale`, `first-block`, `gun`, `dark`, `heavy`,
   `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`, `night`,
   `dusk`, `second-block`, `almanac`.
