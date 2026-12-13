@@ -45,9 +45,8 @@ finished phases move to `LOG.md`.
    Fighting's asks: a taken sloop joins as a cog (06b); Lighthouses, 4 asks `beaten('wreckers')`, 6 and 8
    place longships, 6 and 7 claim a garrison, 9 claims stone; 03b or 04b hands `defend` the Cannons.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town. Fix cards: the driftwood log is small from
-   the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at
-   1024 × 700; a pencilled plot under the tray (seed 1); no Orchard in `ready=almanac` on seed 12.
-   Home's lead: a town's trader sails on while away; castaways stepping off at the pier.
+   the helm; the feller in `ready=hands` stands in a bush; the almanac sheet over the compass card at 1024
+   × 700; a pencilled plot under the tray (seed 1). Home's lead: a town's trader sails on while away.
 
 ## Waiting on Derek
 
