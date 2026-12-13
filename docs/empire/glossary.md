@@ -49,6 +49,9 @@ share a name in any language.
 | spyglass (the boat's kit) | 望远镜 |
 | grapnel (the boat's kit) | 抓钩 |
 | Mend her (the beached boat's bubble) | 修好她 |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | 暴风雨 |
+| castaways (people adrift, taken aboard, who join the town) | 落难者 |
+| raft (the castaways') | 木筏 |
 
 ## 日本語 (ja)
 
@@ -89,6 +92,9 @@ game. Animals, birds and fish in katakana.
 | spyglass (the boat's kit) | 望遠鏡 |
 | grapnel (the boat's kit) | かぎ縄 |
 | Mend her (the beached boat's bubble) | 船を直す |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | スコール |
+| castaways (people adrift, taken aboard, who join the town) | 遭難者 |
+| raft (the castaways') | いかだ |
 
 ## 한국어 (ko)
 
@@ -131,6 +137,9 @@ Every kind of isle is 섬, rocks are 바위.
 | spyglass (the boat's kit) | 망원경 |
 | grapnel (the boat's kit) | 갈고리 |
 | Mend her (the beached boat's bubble) | 배 고치기 |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | 돌풍 |
+| castaways (people adrift, taken aboard, who join the town) | 조난자 |
+| raft (the castaways') | 뗏목 |
 
 ## Español (es)
 
@@ -174,6 +183,9 @@ earner's own article stays right.
 | spyglass (the boat's kit) | catalejo |
 | grapnel (the boat's kit) | garfio |
 | Mend her (the beached boat's bubble) | Repararla |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | chubasco |
+| castaways (people adrift, taken aboard, who join the town) | náufragos |
+| raft (the castaways') | balsa |
 
 ## Português (pt, Brasil)
 
@@ -215,6 +227,9 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | spyglass (the boat's kit) | luneta |
 | grapnel (the boat's kit) | arpéu |
 | Mend her (the beached boat's bubble) | Consertá-lo |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | borrasca |
+| castaways (people adrift, taken aboard, who join the town) | náufragos |
+| raft (the castaways') | jangada |
 
 ## Français (fr)
 
@@ -257,6 +272,9 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | spyglass (the boat's kit) | longue-vue |
 | grapnel (the boat's kit) | grappin |
 | Mend her (the beached boat's bubble) | La réparer |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | grain |
+| castaways (people adrift, taken aboard, who join the town) | naufragés |
+| raft (the castaways') | radeau |
 
 ## Deutsch (de)
 
@@ -299,6 +317,9 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | spyglass (the boat's kit) | Fernrohr |
 | grapnel (the boat's kit) | Wurfanker |
 | Mend her (the beached boat's bubble) | Sie flicken |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | Bö |
+| castaways (people adrift, taken aboard, who join the town) | Schiffbrüchige |
+| raft (the castaways') | Floß |
 
 ## Türkçe (tr)
 
@@ -341,6 +362,9 @@ Coins are altın, as Turkish games call them.
 | spyglass (the boat's kit) | dürbün |
 | grapnel (the boat's kit) | kanca |
 | Mend her (the beached boat's bubble) | Onu onar |
+| squall (a thing met at sea: a dark cloud of rain and gusts) | sağanak |
+| castaways (people adrift, taken aboard, who join the town) | kazazedeler |
+| raft (the castaways') | sal |
 
 ## Skiff (all languages)
 
