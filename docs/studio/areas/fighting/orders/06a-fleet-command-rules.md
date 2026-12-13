@@ -63,6 +63,56 @@ Anything drawn or clicked (06b). What squads do ashore (09a). The Red Fort and t
 ## Result   (the builder fills this in, then stops)
 Say first: the orders' exact names and shapes, `landed`, and the lines Lighthouses 6 and 8 write.
 
+**The orders** (`contentOf(e, fleet)`, `src/life/lights/fighting/fleet/fleet.rules.ts`; a ship is `'first'` or a
+shipyard ship's id): `sailTo(x, z): number`, `fireAt(foe: string): number`, `landAt(x, z): number`, each given to
+the picked but the one in her hand and answering how many were ordered (0: none, the point is land, no such foe, or
+not a shore within 3 columns of water). `canLand(x, z): boolean` says a shore may be clicked. `order(ship)` reads a
+ship's standing order: `{ kind: 'sail', x, z } | { kind: 'fire', foe } | { kind: 'land', x, z, wx, wz, since } |
+{ kind: 'home' } | null`. Picking: `pick(ship)`, `add(ship)`, `all(): number`, `drop()`, `pickable(ship)`, `picked`.
+
+**`landed(ctx, fn)`** (exported beside the rules): `fn({ squad, ship, x, z, at })` once for each squad set down; the
+squad is `state: 'ashore'`, `ship: null`, and `fleet.ashore[id] = { x, z, at }`.
+
+**Lighthouses write:** Lighthouse 6 (Red Fort): `placeLongships(ctx, 'red-fort', 5, { x, z }, radius)` and asks
+`beaten(ctx, 'red-fort')` in its claim's `ready()`. Lighthouse 8 (Anchorage): `placeLongships(ctx, 'anchorage', 14,
+{ x, z }, radius)`, `placeSloop(ctx, 'anchorage-1', …)`, `placeSloop(ctx, 'anchorage-2', …)`, and is beaten when
+`beaten(ctx, 'anchorage')` and both sloops' `beaten`. Both from `src/life/lights/fighting/foes/longship/longship.rules.ts`
+and `…/sloop/sloop.rules.ts`; foe ids are `longship-<band>-<i>`.
+
+**What 06b draws and clicks.** `fleet.ships()`: each of her ships `{ ship, key, kind, x, z, heading, out, order,
+picked, helm, crippled, guns, squads }` (moored ones too). `fleet.balls` (`{ ship, foe, fromX, fromZ, x, z, fired,
+lands }`), `fleet.falls` (`{ ship, foe, x, z, at, hit }`, 8 s), `fleet.told` (`{ what: 'landed' | 'home' | 'done',
+at, ship, squad? }`, 8 s). The shell must call `fleet.moor(berth.x, berth.z)` once the berth is known (the first
+boat's berth, `berthOf`): without it moored ships have no place (x, z NaN) and orders from harbour do nothing. A
+prepared scene lays a ship out with `fleet.lay(ship, x, z, heading)`. Foes: the duel's `ring(id)`, `balls`, `falls`
+as before; each longship band in `contentOf(e, longship).bands`. Lines: `fleet.all` "All ships", `fleet.sail` "Sail
+here", `fleet.fire` "Fire at her", `fleet.land` "Land here", `fleet.ships` "{n} ships" (plural), `longship.name`.
+
+**Who a foe sees** (`src/empire/lights/fighting/foes.ts`): `claimShips(ctx, name, list)` adds ships for foes to see;
+`shipsSeen(ctx)` is the helm ship (told within 0.5 s, `atHelmOf`) first, then each claimed ship once by `craftKey`.
+The duel fights the nearest whole seen ship. The fleet claims every ship given an order, and a moored one only if a
+foe's home water holds her mooring, so 05a's "a ship in harbour nobody sails is left alone" still holds.
+
+**Numbers.** `FLEET` at the head of fleet.rules.ts (apart 2, hull 1.5, moor 3, inside 2, keepOut 2, shore 3,
+setDown 4, standOff 4). Her gun is copied as `FLEET_GUN` (a rules file may not import 02a's life file); a test holds
+it equal to `GUN` and `own`. Sizing (fleet.sizing.test.ts, 300 seeds, step 0.2 s, 240 s at most, each test about
+15 s): the longship's reload ended at **6.0 s** (from 5.0). At 6.0: three cogs beat three losing at most one in 266
+of 300 (won in 282), three cogs lose to five in 298, a galleon and three cogs beat five in 300. At 5.0: 232 of 300
+cheap wins (fails), 299 losses to five, 300 galleon wins. At 5.5: 239 cheap wins (fails). Fights last 22 to 29 s.
+
+**Scenes:** `?empire=new&ready=fleet-command` (the order's `fleet`: the old Battle scene still holds that id in
+src/app/ready/battle.ts) and `?empire=new&ready=fleet-fort`. Both start from the old `fleet` scene; the squad aboard
+and the galleon are WRITTEN.
+
+**Not done.** The old `sendFleet` still starts an expedition: making it start nothing breaks the old `seafight`,
+`landing` and `relight` scenes and their tests (src/app/ready/battle.ts, battle.test.ts), expedition.test.ts,
+war.test.ts and the sim's chapter 6 (src/empire/lights/sim.ts line 705), none of them this order's to touch.
+
+**Asks.** Shell (06b): call `fleet.moor` with the berth; mend a crippled fleet ship at the pier with the duel's
+`mendHull(craft)`. Battle/Director: retire the old `fleet` scene (and seafight, landing, relight) so `sendFleet` may
+start nothing and `fleet-command` may take the name `fleet`. README contracts: add `claimShips`, `shipsSeen`,
+`atHelmOf`, `landed`, `placeLongships`.
+
 ## Director's notes (2026-12-13, after 05a and 04a2 merged)
 - 05a's foe fires and moves **only while she is at a helm**: it reads where she is from what the gun's act
   reports, stale after 0.5 s. This order's fights happen with nobody at a helm, so the first thing to settle

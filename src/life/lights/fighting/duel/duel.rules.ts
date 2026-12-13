@@ -1,19 +1,21 @@
 // One ship against one ship (Fighting, order 05a): the armed foe fights back, fairly. Pure. Drawn by 05b.
 //
-// Every foe that says `armed` (src/empire/lights/fighting/foes.ts) is fought here, against her at the helm (where
-// she is comes from the foes' rule, told each tick by the gun's act: a fight is only ever at a helm; off it, no
-// foe fires or moves). Its ring lies round her ship, where she will be when the ball lands: DUEL.wide when its
-// side first bears on her within its reach (its middle to hers), drawn tight to DUEL.tight over its `lay`
-// seconds; every second of her hard turn (over DUEL.hard degrees in a second) takes a second of it back. It fires
+// Every foe that says `armed` (src/empire/lights/fighting/foes.ts) is fought here, against the nearest of her
+// ships it sees (`shipsSeen`, order 06a): her ship at the helm, told each tick by the gun's act, and every ship the
+// fleet claims out of harbour (src/life/lights/fighting/fleet/). With none seen, no foe fires or moves. Its ring
+// lies round that ship, where it will be when the ball lands: DUEL.wide when its side first bears on it within its
+// reach (its middle to the ship's), drawn tight to DUEL.tight over its `lay` seconds; every second of the ship's hard
+// turn (over DUEL.hard degrees in a second) takes a second of it back; a new ship aimed at opens it again. It fires
 // when the ring is tight, or `wait` seconds after it last fired (or first bore) whatever the ring, and reloads in
 // `reload`. The ball falls anywhere inside the ring (`rand(seed, 'duel', …)`), DUEL.flight seconds in the air,
 // and hits if it lands within DUEL.hit of where she then is.
 //
-// Her hull: DUEL.hulls hits by her kind; at the last she is crippled: no gun (the gun's act says "No gun"), a third
-// of her pace (`craftPace`, for Sea's sailing), and every foe turns away and fires no more. Nothing aboard is lost.
+// Her hull: DUEL.hulls hits by her kind, kept for each of her craft; at the last she is crippled: no gun (the gun's act
+// says "No gun"), a third of her pace (`craftPace`, for Sea's sailing), and no foe sees her any more: with none of
+// her ships left whole, every foe turns away from her at the helm and fires no more. Nothing aboard is lost.
 // Tied up at her own pier (the helm left) she is mended (`mendHull`): DUEL.mend blocks crippled, free short of it.
 //
-// A foe that boards, within DUEL.board of her, throws grapnels: for DUEL.grapnels seconds she may open the distance
+// A foe that boards, within DUEL.board of her at the helm, throws grapnels: for DUEL.grapnels seconds she may open the distance
 // past DUEL.board, or hit it (it falls off for DUEL.off seconds); else she is boarded: crippled, and the raid's
 // share of her gold goes with them (`stolenFrom`, the same spend as a raid's theft). A boarder closes on her to lay
 // alongside after each shot it fires, and stands off again once its grapnels are parted, cut or done.
@@ -32,7 +34,7 @@
 // not saved: after a load the rings open wide again.
 
 import { rand } from '@/core/rand';
-import { foesOf, herOf, keepHull, moveFoe, prizesOf, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize } from '@/empire/lights/fighting/foes';
+import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
@@ -118,6 +120,8 @@ export interface Told {
 
 export interface DuelRing {
   foe: string;
+  /** The ship of hers it lies round (`first`, `cog-3`). */
+  craft: string;
   x: number;
   z: number;
   r: number;
@@ -150,17 +154,21 @@ export interface Duel {
   wounded(craft: FoeCraft, n: number): void;
 }
 
+/** One of her ships as a foe sees it (foes.ts's `SeenShip`). */
+type Mark = SeenShip;
+
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 const FIRST: FoeCraft = { kind: 'first', ship: null };
 
-/** Her craft's key in the bag. */
-export const craftKey = (c: FoeCraft): string => (c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `${c.kind}-${c.ship ?? 0}`);
+/** Her craft's key in the bag (foes.ts's). */
+export { craftKey };
 /** Hits her kind takes. */
 export const hullOf = (kind: string): number => DUEL.hulls[kind] ?? DUEL.hulls.first!;
 
-/** Per foe, not saved: seconds its gun has been laid, when it first bore, last fired, is loaded, whether it closes to board, when it may board again, its hits last seen. */
+/** Per foe, not saved: the ship it aims at, seconds its gun has been laid, when it first bore, last fired, is loaded, whether it closes to board, when it may board again, its hits last seen. */
 interface Aim {
+  on: string | null;
   held: number;
   bore: number | null;
   fired: number | null;
@@ -189,19 +197,19 @@ export default defineRules<DuelBag, Duel>({
   install({ ctx, bag, seed }) {
     const s = ctx.s;
     const aims = new Map<string, Aim>();
-    let herTrail: { t: number; h: number }[] = [];
-    let was: { x: number; z: number; t: number } | null = null;
-    let way = { vx: 0, vz: 0 };
+    /** Each seen ship's headings over the last second, where it was last told, and its way (columns a second). */
+    const trails = new Map<string, { t: number; h: number }[]>();
+    const wases = new Map<string, { x: number; z: number; t: number }>();
+    const ways = new Map<string, { vx: number; vz: number }>();
+    /** The ships seen this tick. */
+    let seen: SeenShip[] = [];
     let balls: DuelBall[] = [];
     let falls: DuelFall[] = [];
     let told: Told[] = [];
     /** The prizes seen last tick (null until the first: a prize loaded from a save is not news). */
     let prizesSeen: Set<string> | null = null;
 
-    const atHelm = (): FoeHer | null => {
-      const h = herOf(ctx);
-      return h && s.played - h.at <= DUEL.stale ? h : null;
-    };
+    const atHelm = (): FoeHer | null => atHelmOf(ctx);
     const craftOf = (c?: FoeCraft): FoeCraft => c ?? atHelm()?.craft ?? FIRST;
     const hitsOn = (c: FoeCraft): number => bag.hits[craftKey(c)] ?? 0;
     const crippled = (c: FoeCraft): boolean => hitsOn(c) >= hullOf(c.kind);
@@ -221,24 +229,30 @@ export default defineRules<DuelBag, Duel>({
     };
     const water = (x: number, z: number): boolean => !!ctx.isWater && ctx.isWater(Math.floor(x), Math.floor(z));
     const inHome = (f: Foe, x: number, z: number): boolean => !f.home || Math.hypot(x - f.home.x, z - f.home.z) <= f.home.r;
-    /** Her hard turn in the last second. */
-    const hard = (): boolean => herTrail.length >= 2 && Math.abs(turnFrom(herTrail[0]!.h, herTrail[herTrail.length - 1]!.h)) > DUEL.hard;
-    /** She lies off the foe's side (not within DUEL.arc of its bow or stern). */
-    const bears = (f: Foe, her: FoeHer): boolean => {
+    /** A ship's hard turn in the last second. */
+    const hard = (key: string): boolean => {
+      const tr = trails.get(key);
+      return !!tr && tr.length >= 2 && Math.abs(turnFrom(tr[0]!.h, tr[tr.length - 1]!.h)) > DUEL.hard;
+    };
+    /** The ship lies off the foe's side (not within DUEL.arc of its bow or stern). */
+    const bears = (f: Foe, her: Mark): boolean => {
       const off = Math.abs(turnFrom(f.heading ?? 0, headingOf(her.x - f.x, her.z - f.z)));
       return off > DUEL.arc && off < 180 - DUEL.arc;
     };
     const ringOf = (a: Aim, f: Foe): number => DUEL.wide + (DUEL.tight - DUEL.wide) * Math.min(1, a.held / f.armed!.lay);
-    const centre = (her: FoeHer): { x: number; z: number } => ({ x: her.x + way.vx * DUEL.flight, z: her.z + way.vz * DUEL.flight });
-    /** The foe's way may be taken: water under it and under its bow, inside its home, and not nearer her than DUEL.clear. */
-    const open = (f: Foe, x: number, z: number, h: number, her: FoeHer): boolean => {
+    const centre = (her: Mark): { x: number; z: number } => {
+      const w = ways.get(her.key) ?? { vx: 0, vz: 0 };
+      return { x: her.x + w.vx * DUEL.flight, z: her.z + w.vz * DUEL.flight };
+    };
+    /** The foe's way may be taken: water under it and under its bow, inside its home, and not nearer any ship of hers than DUEL.clear. */
+    const open = (f: Foe, x: number, z: number, h: number): boolean => {
       const [dx, dz] = directionOf(h);
-      return water(x, z) && water(x + dx * 0.9, z + dz * 0.9) && inHome(f, x, z) && Math.hypot(x - her.x, z - her.z) >= DUEL.clear;
+      return water(x, z) && water(x + dx * 0.9, z + dz * 0.9) && inHome(f, x, z) && seen.every((o) => Math.hypot(x - o.x, z - o.z) >= DUEL.clear);
     };
     /** Steps by water to her cell, from every water cell inside the foe's home (or DUEL.apart × 2 of her): kept while she stays in her cell. */
     const fields = new Map<string, { key: string; step: Map<number, number> }>();
     const cell = (x: number, z: number): number => Math.floor(x) * 4096 + Math.floor(z);
-    const fieldOf = (f: Foe, her: FoeHer): Map<number, number> => {
+    const fieldOf = (f: Foe, her: Mark): Map<number, number> => {
       const hx = Math.floor(her.x), hz = Math.floor(her.z), key = `${hx},${hz}`;
       const had = fields.get(f.id);
       if (had && had.key === key) return had.step;
@@ -261,7 +275,7 @@ export default defineRules<DuelBag, Duel>({
       return step;
     };
     /** Toward her by water: the heading to the neighbouring cell nearest her by the path; straight if no path is known. */
-    const pathTo = (f: Foe, her: FoeHer): number | null => {
+    const pathTo = (f: Foe, her: Mark): number | null => {
       const step = fieldOf(f, her);
       const fx = Math.floor(f.x), fz = Math.floor(f.z);
       const here = step.get(cell(fx, fz));
@@ -276,7 +290,7 @@ export default defineRules<DuelBag, Duel>({
       return best ? headingOf(best[0] + 0.5 - f.x, best[1] + 0.5 - f.z) : null;
     };
     /** Toward her, round land (by the water path), or away: the first heading (straight, then ever wider either way) with three columns of open water ahead. */
-    const toward = (f: Foe, her: FoeHer, away: boolean): number => {
+    const toward = (f: Foe, her: Mark, away: boolean): number => {
       if (!away) {
         const h = pathTo(f, her);
         if (h !== null) return h;
@@ -290,12 +304,12 @@ export default defineRules<DuelBag, Duel>({
       return straight;
     };
     /** Its side to her: the nearer of her bearing ± 90. */
-    const side = (f: Foe, her: FoeHer): number => {
+    const side = (f: Foe, her: Mark): number => {
       const b = headingOf(her.x - f.x, her.z - f.z), h = f.heading ?? 0;
       const a = (b + 90) % 360, c = (b + 270) % 360;
       return Math.abs(turnFrom(h, a)) <= Math.abs(turnFrom(h, c)) ? a : c;
     };
-    function steer(f: Foe, a: Aim, her: FoeHer, beaten: boolean, dt: number): void {
+    function steer(f: Foe, a: Aim, her: Mark, beaten: boolean, dt: number): void {
       if (f.moves !== 'hold' && f.moves !== 'hunt') return;
       const d = Math.hypot(her.x - f.x, her.z - f.z);
       const h0 = f.heading ?? 0;
@@ -304,7 +318,7 @@ export default defineRules<DuelBag, Duel>({
         want = toward(f, her, true);
         go = f.moves === 'hunt' && d < DUEL.apart;
       } else if (f.moves === 'hunt') {
-        const near = a.closing || bag.grapnels?.foe === f.id ? DUEL.alongside : f.armed!.reach - DUEL.stand;
+        const near = her.helm && (a.closing || bag.grapnels?.foe === f.id) ? DUEL.alongside : f.armed!.reach - DUEL.stand;
         go = d > near + 0.25;
         want = go ? toward(f, her, false) : side(f, her);
       } else want = side(f, her);
@@ -314,19 +328,19 @@ export default defineRules<DuelBag, Duel>({
       if (go && (f.speed ?? 0) > 0) {
         const [dx, dz] = directionOf(h);
         const nx = f.x + dx * f.speed! * dt, nz = f.z + dz * f.speed! * dt;
-        if (open(f, nx, nz, h, her)) [x, z] = [nx, nz];
+        if (open(f, nx, nz, h)) [x, z] = [nx, nz];
       }
       if (x !== f.x || z !== f.z || h !== h0) moveFoe(ctx, f.id, x, z, h);
     }
-    function fire(f: Foe, a: Aim, her: FoeHer, t: number): void {
+    function fire(f: Foe, a: Aim, her: Mark, t: number): void {
       const c = centre(her), r = ringOf(a, f);
       const ang = rand(seed, 'duel', bag.shots, 'a') * Math.PI * 2;
       const d = Math.sqrt(rand(seed, 'duel', bag.shots, 'r')) * r;
       bag.shots++;
-      balls.push({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: craftKey(craftOf(her.craft)) });
+      balls.push({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: her.key });
       a.fired = t;
       a.loaded = t + f.armed!.reload;
-      if (f.boards) a.closing = true;
+      if (f.boards && her.helm) a.closing = true;
     }
     function craftPace(c: FoeCraft): number {
       return crippled(c) ? DUEL.pace : 1;
@@ -335,10 +349,11 @@ export default defineRules<DuelBag, Duel>({
     Object.assign(ctx, { craftPace });
 
     function ring(id: string): DuelRing | null {
-      const her = atHelm();
-      const a = aims.get(id), f = foesOf(ctx).find((x) => x.id === id);
+      const a = aims.get(id);
+      const her = a?.on ? seen.find((o) => o.key === a.on) : undefined;
+      const f = her ? foesOf(ctx).find((x) => x.id === id) : undefined;
       if (!her || !a || !f?.armed || a.bore === null) return null;
-      return { foe: id, ...centre(her), r: ringOf(a, f) };
+      return { foe: id, craft: her.key, ...centre(her), r: ringOf(a, f) };
     }
     function mendPrice(c?: FoeCraft): number {
       const k = craftOf(c);
@@ -358,19 +373,24 @@ export default defineRules<DuelBag, Duel>({
         const t = s.played;
         let changed = false;
         const her = atHelm();
-        if (her) {
-          herTrail.push({ t, h: her.heading });
-          while (herTrail.length > 2 && herTrail[1]!.t <= t - 1) herTrail.shift();
-          if (was && t > was.t && her.at > was.t) way = { vx: (her.x - was.x) / (t - was.t), vz: (her.z - was.z) / (t - was.t) };
-          if (!was || her.at > was.t) was = { x: her.x, z: her.z, t };
-        } else {
-          herTrail = [];
-          was = null;
-          way = { vx: 0, vz: 0 };
+        seen = shipsSeen(ctx);
+        // Each seen ship's heading over the last second and its way (the helm's from when she was told).
+        const keys = new Set(seen.map((o) => o.key));
+        for (const k of [...trails.keys()]) if (!keys.has(k)) [trails, wases, ways].forEach((m) => m.delete(k));
+        for (const o of seen) {
+          const at = o.helm && her ? her.at : t;
+          const tr = trails.get(o.key) ?? [];
+          tr.push({ t, h: o.heading });
+          while (tr.length > 2 && tr[1]!.t <= t - 1) tr.shift();
+          trails.set(o.key, tr);
+          const was = wases.get(o.key);
+          if (was && t > was.t && at > was.t) ways.set(o.key, { vx: (o.x - was.x) / (t - was.t), vz: (o.z - was.z) / (t - was.t) });
+          if (!was || at > was.t) wases.set(o.key, { x: o.x, z: o.z, t });
         }
         const herCraft = craftOf(her?.craft);
-        const beaten = !!her && crippled(herCraft);
-        const herHard = hard();
+        const herMark = seen.find((o) => o.helm);
+        const beaten = !!herMark && crippled(herCraft);
+        const whole = seen.filter((o) => !crippled(o.craft));
         const foes = foesOf(ctx).filter((f) => f.afloat && f.armed);
         const ids = new Set(foes.map((f) => f.id));
         for (const id of [...aims.keys()]) if (!ids.has(id)) aims.delete(id);
@@ -378,11 +398,22 @@ export default defineRules<DuelBag, Duel>({
         for (const id of Object.keys(bag.broke)) if (!ids.has(id)) delete bag.broke[id];
         for (const f of foes) {
           let a = aims.get(f.id);
-          if (!a) aims.set(f.id, (a = { held: 0, bore: null, fired: null, loaded: 0, closing: false, off: 0, taken: f.taken }));
+          if (!a) aims.set(f.id, (a = { on: null, held: 0, bore: null, fired: null, loaded: 0, closing: false, off: 0, taken: f.taken }));
           const hitNow = f.taken > a.taken;
           a.taken = f.taken;
-          const d = her ? Math.hypot(her.x - f.x, her.z - f.z) : Infinity;
-          const engaged = !!her && !beaten && d <= DUEL.apart && inHome(f, her.x, her.z);
+          // The nearest of her whole ships it sees, within DUEL.apart and inside its home water.
+          let on: SeenShip | null = null, d = Infinity;
+          for (const o of whole) {
+            const dd = Math.hypot(o.x - f.x, o.z - f.z);
+            if (dd <= DUEL.apart && inHome(f, o.x, o.z) && dd < d) [on, d] = [o, dd];
+          }
+          const engaged = on !== null;
+          if (a.on !== (on?.key ?? null)) {
+            a.on = on?.key ?? null;
+            a.held = 0;
+            a.bore = null;
+          }
+          const dHer = engaged && on!.helm ? d : Infinity;
           // Broken off: its hits are kept DUEL.whole seconds of play, then forgotten.
           if (engaged || f.taken === 0) delete bag.broke[f.id];
           else if (bag.broke[f.id] === undefined) bag.broke[f.id] = t;
@@ -391,17 +422,17 @@ export default defineRules<DuelBag, Duel>({
             wholeFoe(ctx, f.id);
             changed = true;
           }
-          // Grapnels.
+          // Grapnels (only on her at the helm).
           if (bag.grapnels?.foe === f.id) {
             if (hitNow) {
               bag.grapnels = null;
               a.off = t + DUEL.off;
               a.closing = false;
               tell('cut', f.id);
-            } else if (!engaged || d > DUEL.board) {
+            } else if (dHer > DUEL.board) {
               bag.grapnels = null;
               a.closing = false;
-              if (engaged) tell('clear', f.id);
+              if (engaged && on!.helm) tell('clear', f.id);
             } else if (t - bag.grapnels.at >= DUEL.grapnels - 1e-6) {
               bag.grapnels = null;
               a.closing = false;
@@ -411,22 +442,23 @@ export default defineRules<DuelBag, Duel>({
               hurt(herCraft, hullOf(herCraft.kind));
             }
             changed = true;
-          } else if (engaged && f.boards && !bag.grapnels && d <= DUEL.board && t >= a.off) {
+          } else if (f.boards && !bag.grapnels && dHer <= DUEL.board && t >= a.off) {
             bag.grapnels = { foe: f.id, at: t };
             tell('grapnels', f.id);
             changed = true;
           }
-          if (her && (engaged || beaten)) steer(f, a, her, beaten, dt);
+          if (on) steer(f, a, on, false, dt);
+          else if (beaten && herMark) steer(f, a, herMark, true, dt);
           // Its gun.
-          if (!engaged || !her || d > f.armed!.reach || !bears(f, her)) {
+          if (!on || d > f.armed!.reach || !bears(f, on)) {
             a.held = 0;
             a.bore = null;
             continue;
           }
           if (a.bore === null) a.bore = t;
-          a.held = Math.max(0, Math.min(f.armed!.lay, a.held + (herHard ? -dt : dt)));
+          a.held = Math.max(0, Math.min(f.armed!.lay, a.held + (hard(on.key) ? -dt : dt)));
           const since = Math.max(a.fired ?? -Infinity, a.bore);
-          if (t + 1e-6 >= a.loaded && (a.held >= f.armed!.lay - 1e-9 || t - since >= f.armed!.wait - 1e-6)) fire(f, a, her, t);
+          if (t + 1e-6 >= a.loaded && (a.held >= f.armed!.lay - 1e-9 || t - since >= f.armed!.wait - 1e-6)) fire(f, a, on, t);
         }
         // The balls come down.
         const flying: DuelBall[] = [];
@@ -435,10 +467,10 @@ export default defineRules<DuelBag, Duel>({
             flying.push(b);
             continue;
           }
-          const now = atHelm();
-          const hit = !!now && craftKey(craftOf(now.craft)) === b.craft && !crippled(craftOf(now.craft)) && Math.hypot(b.x - now.x, b.z - now.z) <= DUEL.hit;
+          const now = seen.find((o) => o.key === b.craft);
+          const hit = !!now && !crippled(now.craft) && Math.hypot(b.x - now.x, b.z - now.z) <= DUEL.hit;
           falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
-          if (hit) hurt(craftOf(now!.craft), 1);
+          if (hit) hurt(now!.craft, 1);
           changed = true;
         }
         balls = flying;
