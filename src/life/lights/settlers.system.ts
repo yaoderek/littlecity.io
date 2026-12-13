@@ -38,6 +38,9 @@ export const FAR = 30;
 const TRIES = 24;
 /** Sailing speed, columns a second. */
 const SPEED = 1.6;
+/** (Home 06a) Seconds a boat's people stand on the sand with their bundles, all of them off, before they go up to their doors; and how far apart they stand (columns). */
+export const STAND = 2.4;
+const STAND_APART = 0.5;
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 
@@ -133,6 +136,8 @@ interface Skiff {
   /** Distance along the way in (0 far out, FAR at the berth). */
   s: number;
   wait: number;
+  /** (Home 06a) Seconds her people have stood on the sand, all of them off. */
+  stood: number;
   x: number;
   z: number;
   yaw: number;
@@ -265,7 +270,7 @@ function launch(st: State, q: { n: number; landsIn: number | null; counted: bool
     people.push({ w, seat: i, at: 'aboard', door: null });
   }
   const p0 = poseAt(lf, s0);
-  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0, lamp: waiting?.lamp });
+  st.skiffs.push({ lf, speed, owed: n, counted: q.counted, stepped: 0, hull, boatman, people, phase: 'in', s: s0, wait: 0, stood: 0, x: p0.x, z: p0.z, yaw: lf.yaw, seed, turn: 0, lamp: waiting?.lamp });
 }
 
 /** Seat i of a skiff at (x, z, yaw): world point (the walker sits on the thwart). */
@@ -300,7 +305,9 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
       next.w.still = 'stand';
       next.w.pace = 0.9;
       const bow = { x: k.x + Math.sin(k.yaw) * 0.85, y: SEA_Y + 0.25, z: k.z + Math.cos(k.yaw) * 0.85 };
-      next.w.walk([bow, lf.shore]);
+      // (Home 06a) Each to a place of their own on the sand, side by side across the way up from the boat.
+      const side = (next.seat - (k.people.length - 1) / 2) * STAND_APART;
+      next.w.walk([bow, { x: lf.shore.x + Math.cos(k.yaw) * side, y: lf.shore.y, z: lf.shore.z - Math.sin(k.yaw) * side }]);
       k.wait = 0.9;
     }
     if (!next) k.stepped = k.owed;
@@ -335,11 +342,14 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
   k.boatman.y += bob;
   k.boatman.update(dt);
   if (k.phase !== 'in' && k.phase !== 'off') k.stepped = k.owed;
+  // (Home 06a) They stand on the sand with their bundles until the last of them is off the boat, and a moment
+  // more (never held by one who cannot get there: the boat pulling away sends them on).
+  if (k.people.every((p) => p.at !== 'aboard') && (k.people.every((p) => p.at !== 'ashore' || p.w.arrived) || k.phase !== 'off')) k.stood += dt;
   for (const p of k.people) {
     if (p.at === 'aboard') {
       const q = seatAt(k, p.seat);
       p.w.at({ x: q.x, y: q.y + bob, z: q.z }, k.yaw);
-    } else if (p.at === 'ashore' && p.w.arrived) {
+    } else if (p.at === 'ashore' && p.w.arrived && k.stood >= STAND) {
       // On the shore: on to a home, by the town's ways.
       p.at = 'home';
       p.w.pace = 0.8;
@@ -379,12 +389,12 @@ export function aboardOn(stage: LifeStage): number {
 }
 
 /** The skiffs as the town draws them (tests, the pictures). */
-export function settlersOn(stage: LifeStage): { landfall: Landfall | null; skiffs: { phase: string; x: number; z: number; shore: Pt; people: { at: string; x: number; z: number }[] }[]; queue: number; housed: number } | null {
+export function settlersOn(stage: LifeStage): { landfall: Landfall | null; skiffs: { phase: string; promised: boolean; x: number; z: number; shore: Pt; people: { at: string; x: number; z: number }[] }[]; queue: number; housed: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   return {
     landfall: st.landfall,
-    skiffs: st.skiffs.map((k) => ({ phase: k.phase, x: k.x, z: k.z, shore: k.lf.shore, people: k.people.map((p) => ({ at: p.at, x: p.w.x, z: p.w.z })) })),
+    skiffs: st.skiffs.map((k) => ({ phase: k.phase, promised: !!k.lamp, x: k.x, z: k.z, shore: k.lf.shore, people: k.people.map((p) => ({ at: p.at, x: p.w.x, z: p.w.z })) })),
     queue: st.queue.length,
     housed: st.housed,
   };

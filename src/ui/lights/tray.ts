@@ -4,6 +4,11 @@
 // or dimmed with the price in the refusal colour when it cannot be bought; art-1 fix 8); the Mischief drawer
 // gone. Tapping the Blocks count opens a small tag to buy more with gold. Owner: Interface.
 //
+// (Home 06a) Each thing comes with its idea. Before the town has gold the first Stall's price is in Blocks
+// (the stack and a number) and no piece that costs gold is on the bar. The Blocks count grows its price (the
+// coin and what one Block costs, under the number where its name was) once gold is on the bar and she has
+// enough for one: from then a tap opens the tag. The pieces that cost gold come once she has bought a Block.
+//
 //   ┌──────────────┐
 //   │ Blocks       │
 //   │ Buy 1    ●10 │     the tag, over the count
@@ -20,7 +25,8 @@ import { el } from '../dom';
 import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
-import { COIN } from './count';
+import { blockIcon } from './block-icon';
+import { COIN, goldHere } from './count';
 import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
 import './lights.css';
 
@@ -67,6 +73,16 @@ export function createLightsTray(
 ): LightsTray {
   let trayEl: HTMLElement | null = null;
   const countN = el('span', { class: 'lc-blocks-n', attrs: { 'data-ui': 'blocks' } });
+  /** (Home 06a) The count's price tag is on it: it stays once it has come (an old save with gold has it at once). */
+  const TAGGED = new WeakSet<object>();
+  const tagHere = (): boolean => {
+    const e = empire();
+    const knows = (e as Partial<Empire>).knows;
+    if (!knows || TAGGED.has(e)) return true;
+    if (!goldHere(e) || !(e.knows('buying') || e.chapter >= 3 || e.gold >= e.blockPrice(1))) return false;
+    TAGGED.add(e);
+    return true;
+  };
   const count = el(
     'button',
     {
@@ -77,7 +93,7 @@ export function createLightsTray(
         click: (e) => {
           e.stopPropagation();
           if (api.isOpen) api.close();
-          else api.openTag();
+          else if (tagHere()) api.openTag();
           // A click or tap leaves no focus ring on it (the keyboard's still does).
           if (e.detail > 0) count.blur();
         },
@@ -121,6 +137,9 @@ export function createLightsTray(
     tag.replaceChildren(el('div', { class: 'lc-tag-name', text: t('Blocks') }), row(1), row(10));
   };
 
+  const BLOCK = blockIcon('lc-price-block');
+  /** The count has been painted once (what comes after that comes in while she watches). */
+  let painted = false;
   const powerOf = (id: ItemId): Power | null => POWER_OF_TOOL[id] ?? null;
   const offerOf = (id: ItemId): { price: number; held: number } | null => {
     if (SPECIAL.has(id)) return empire().specials().find((s) => s.piece === id) ?? null;
@@ -150,9 +169,12 @@ export function createLightsTray(
       return void pill?.remove();
     }
     if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
-    const html = offer.held > 0 ? `<span>×${offer.held}</span>` : `${COIN}<span>${goldText(offer.price)}</span>`;
+    // (Home 06a) Before gold the first Stall is paid for in Blocks: its price is the stack and that number.
+    const inBlocks = SPECIAL.has(id) ? (empire().priceInBlocks?.(id as SpecialPiece) ?? null) : null;
+    const html = offer.held > 0 ? `<span>×${offer.held}</span>` : inBlocks !== null ? `${BLOCK}<span>${goldText(inBlocks)}</span>` : `${COIN}<span>${goldText(offer.price)}</span>`;
     if (pill.innerHTML !== html) pill.innerHTML = html;
-    const short = offer.held === 0 && empire().gold < offer.price;
+    pill.dataset.in = inBlocks !== null && offer.held === 0 ? 'blocks' : 'gold';
+    const short = offer.held === 0 && (inBlocks !== null ? empire().blocks < inBlocks : empire().gold < offer.price);
     button.classList.add('lc-priced');
     button.classList.toggle('lc-price-short', short);
   };
@@ -164,13 +186,18 @@ export function createLightsTray(
   const listed = (id: ItemId): boolean => {
     const e = empire();
     if (!onTray(id, e.specials(), e.chapter)) return false;
-    return !(SPECIAL.has(id) && !e.knows('gold') && e.priceInBlocks(id as SpecialPiece) === null);
+    if (!SPECIAL.has(id) || !(e as Partial<Empire>).knows || e.priceInBlocks(id as SpecialPiece) !== null) return true;
+    // (Home 06a) A piece that costs gold: not before the gold count is on the bar, and then with the idea of
+    // buying (a Block bought), or once it is held or she has its price (an old save's pieces stay).
+    if (!goldHere(e)) return false;
+    const offer = e.specials().find((s) => s.piece === id);
+    return e.knows('buying') || e.chapter >= 3 || (!!offer && (offer.held > 0 || e.gold >= offer.price));
   };
   const firstSpecial = (): ItemId | null => EMPIRE_SPECIALS.find((id) => listed(id)) ?? null;
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
-  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${empire().knows('gold')}`;
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${EMPIRE_SPECIALS.filter((id) => listed(id)).join(',')}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;
@@ -226,6 +253,24 @@ export function createLightsTray(
       const n = goldText(has);
       if (countN.textContent !== n) countN.textContent = n;
       count.classList.toggle('lc-blocks-empty', has <= 0);
+      // (Home 06a) The price tag: the coin and what one Block costs, where the name was.
+      const tagged = tagHere();
+      let pill = count.querySelector<HTMLElement>(':scope > .lc-price');
+      if (!tagged) pill?.remove();
+      else {
+        if (!pill) {
+          count.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'blocks-price' } })));
+          // It comes in once, while she watches (not on a save opened with it).
+          if (painted) pill.classList.add('lc-price-came');
+        }
+        const html = `${COIN}<span>${goldText(e.blockPrice(1))}</span>`;
+        if (pill.innerHTML !== html) pill.innerHTML = html;
+      }
+      painted = true;
+      if (count.classList.contains('lc-priced') !== tagged) {
+        count.classList.toggle('lc-priced', tagged);
+        count.setAttribute('aria-label', tagged ? t('Blocks: buy more') : t('Blocks'));
+      }
       for (const b of trayEl?.querySelectorAll<HTMLElement>('.lc-item[data-item]') ?? []) paintButton(b, b.dataset.item as ItemId);
       if (!tag.hidden) fillTag();
     },

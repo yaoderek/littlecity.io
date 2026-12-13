@@ -14,6 +14,7 @@ import { t } from '@/i18n';
 import hands from '../hands.lines';
 import kitLines from '@/life/lights/sea/kit.lines';
 import firstRoof from './first-roof.lines';
+import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
 import promised from '@/life/lights/shore/promised.lines';
 import type { PromisedPhase } from '@/life/lights/shore/promised.rules';
@@ -44,8 +45,20 @@ export interface Facts {
   /** The piece in hand, or null (just looking). */
   inHand: string | null;
   fire: { level: number; price: number | null };
-  /** The Stall: its price, held unplaced, standing, earning. Null: not on the tray yet. */
-  stall: { price: number; held: number; built: number; earning: number } | null;
+  /** The Stall: its price in gold (and, before gold, in Blocks: else null), held unplaced, standing, earning. Null: not on the tray yet. */
+  stall: { price: number; blocks?: number | null; held: number; built: number; earning: number } | null;
+  /** (Home 06a) The ideas the town has (the rules' `knows`): each new thing waits for its own. */
+  knows: { people: boolean; orchard: boolean; gold: boolean; buying: boolean };
+  /** (Home 06a) Settlers on the sand now: off the boat with their bundles, not yet up from the shore. */
+  sand: number;
+  /** (Home 06a) Orchards standing. */
+  orchards: number;
+  /** (Home 06a) The almanac entry whose plot is pencilled on the ground now, or null. */
+  plot: string | null;
+  /** (Home 06a) The gold count is on the bar (src/ui/lights/count.ts `goldHere`): it comes with the first coin. */
+  goldShown: boolean;
+  /** (Home 06a) What one Block costs in gold now. */
+  blockPrice: number;
   /** A building of the player's stands shut for want of a worker. */
   shut: boolean;
   /** The Flag: held unplaced, raised. Null: not on the tray. */
@@ -89,7 +102,8 @@ export type Target =
   /** A button that floats over the town (a spar's hand, a job's hand, the boat's wheel): the arrow over it. */
   | { over: string }
   /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' };
+  /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' };
 
 export interface Step {
   id: string;
@@ -115,16 +129,38 @@ export interface Step {
 const item = (id: string): Target => ({ ui: `.lc-item[data-item="${id}"]` });
 /** A House block to add: in hand, a marked square beside the houses; else its button on the tray. */
 // (Home 04: any piece the guide asks for has its square, the Flag too; none found, the hand shows nothing.)
-const setDown = (piece: string) => (f: Facts): readonly Target[] => (f.inHand === piece ? [{ world: 'beside' }] : [item(piece)]);
+// (Home 06a: the bar may be left on another drawer, Nature after the Orchard's trees; then the Build tab is ringed.)
+const BUILD: Target = { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' };
+const setDown = (piece: string) => (f: Facts): readonly Target[] => (f.inHand === piece ? [{ world: 'beside' }] : [item(piece), BUILD]);
 /** The Empire's almanac, its button (src/ui/lights/almanac.ts). */
 const ALMANAC: Target = { ui: '[data-ui="almanac-open"]' };
 const GOAL: Target = { ui: '[data-ui="goal-line"]' };
+/** (Home 06a) The Orchard's drawing on the almanac's sheet (when it is open), and the Nature drawer's tab. */
+const ORCHARD_DRAWING: Target = { ui: '.lc-almanac-try[data-entry="orchard"]' };
+const NATURE: Target = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"][data-drawer="nature"]' };
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
 const morning = (f: Facts): boolean => f.chapter >= 2;
 /** The first evening and night, from the dusk on (Home 05d): the hours that are the fire's. */
 const firstEvening = (f: Facts): boolean => f.chapter <= 1 && (firstNight(f) || (f.dusk && f.night <= 0));
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
+/** (Home 06a) The first Stall is paid for in Blocks until the town has gold: what it costs, or null (gold's price holds). */
+const stallBlocks = (f: Facts): number | null => f.stall?.blocks ?? null;
+/** The Stall can be paid for now. */
+const stallAfforded = (f: Facts): boolean => !!f.stall && (stallBlocks(f) !== null ? f.blocks >= stallBlocks(f)! : f.gold >= f.stall.price);
 const needPeople = (f: Facts, n: number): boolean => f.people < n;
+
+/**
+ * The promised boat as the guide speaks of her (Home 05d), from the rules' word (`waits` at anchor, `kept`
+ * once her people are counted) and the town's (how she is drawn): still on her way to her anchor nothing is
+ * said of her; her people going ashore nothing is said of boats. (Home 06a) Once the rules have her people
+ * ashore she is landing only while a skiff is still coming in or they are stepping off (`stepping`): her lamp
+ * is not let go until she is far out and the last of them is through a door, and on a shore a long walk from
+ * the homes that was over a minute with "They have a roof now." never said.
+ */
+export function promisedSaid(phase: 'waits' | 'kept', drawn: string | null, stepping: boolean): Facts['promised'] {
+  if (drawn === 'landing' && (phase === 'waits' || stepping)) return 'landing';
+  return phase === 'waits' && drawn !== 'anchor' ? 'coming' : phase;
+}
 
 /** The people chapter 2 and chapter 5 ask for (the rules' FIRST_SETTLERS and CH5.people). */
 const PEOPLE_2 = 12;
@@ -244,25 +280,67 @@ export const STEPS: readonly Step[] = [
     point: () => [{ over: '.lc-job-hand[data-job="felling"]' }],
   },
   {
+    // Home 06a, step 1: a boat's people stand on the sand with their bundles, one for each empty home. Said of
+    // the rules' boats, not the promised one (05d: nothing is said while she lands; her note is `homes`'). Read,
+    // with the arrow over them: there is nothing to tap on the sand. It passes by her "Next" or by the town,
+    // when they have gone up from the shore to their doors.
+    id: 'people',
+    chapter: 2,
+    kind: 'read',
+    when: (f) => f.chapter === 2 && f.sand > 0 && (f.promised === null || f.promised === 'kept'),
+    done: (f) => f.chapter > 2,
+    text: () => firstSale.line('first-sale.people'),
+    point: () => [{ world: 'sand' }],
+  },
+  {
     id: 'homes',
     chapter: 2,
     kind: 'do',
     goal: true,
     // (Home 05d: never "no boat comes" on a morning a boat was promised: nothing while she lies out there or
     // comes in, and once her people are ashore, what another roof brings.)
-    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes <= f.people && f.blocks > 0 && (f.promised === null || f.promised === 'kept'),
+    when: (f) => f.chapter === 2 && needPeople(f, PEOPLE_2) && f.homes <= f.people && f.blocks > 0 && f.sand === 0 && (f.promised === null || f.promised === 'kept'),
     text: (f) => (f.promised === 'kept' ? promised.line('promised.more') : t('No empty homes, so no boat comes. Add House blocks.')),
     point: setDown('house'),
   },
   {
+    // Home 06a, step 2: the Orchard comes through the almanac (05c's sheet: a tap on its drawing pencils the
+    // plot), never as a piece on the bar. The note leads to the button, then the drawing, then the Tree in the
+    // Nature drawer, then each square of the plot in turn; it passes when an orchard stands, however made.
+    id: 'orchard',
+    chapter: 2,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.chapter === 2 && f.knows.people && f.orchards === 0 && !f.knows.orchard && (f.taught.has('people') || f.people >= 5),
+    done: (f) => f.orchards > 0 || f.knows.orchard || f.chapter > 2,
+    text: (f) => firstSale.line(f.plot !== 'orchard' ? 'first-sale.orchard' : f.inHand === 'tree' ? 'first-sale.plant' : 'first-sale.tree'),
+    point: (f) => (f.plot !== 'orchard' ? [ORCHARD_DRAWING, ALMANAC] : f.inHand === 'tree' ? [{ world: 'plot' }] : [item('tree'), NATURE]),
+  },
+  {
+    // Home 06a: one note when the first apples are eaten (the rules' idea `orchard`: a basket has reached a home).
+    id: 'apples',
+    chapter: 2,
+    kind: 'read',
+    when: (f) => f.chapter === 2 && f.knows.orchard && !stallUp(f),
+    done: (f) => stallUp(f) || f.chapter > 2,
+    text: () => firstSale.line('first-sale.apples'),
+  },
+  {
+    // (Home 06a, step 3) The first Stall is paid for in Blocks (the town has no gold yet): picked from the bar
+    // and set down, which is the purchase (../gate.ts).
     id: 'stall-buy',
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => morning(f) && !!f.stall && f.stall.built === 0 && f.stall.held === 0 && f.gold >= f.stall.price,
+    when: (f) => morning(f) && !!f.stall && f.stall.built === 0 && f.stall.held === 0 && stallAfforded(f),
     done: (f) => !!f.stall && (f.stall.built > 0 || f.stall.held > 0),
-    text: (f) => t('A Stall costs {gold} gold and earns by itself. Buy it from the tray.', { gold: goldText(f.stall?.price ?? 0) }),
-    point: () => [item('stall')],
+    text: (f) =>
+      stallBlocks(f) !== null
+        ? f.inHand === 'stall'
+          ? t('Now tap the ground near your homes to set the Stall down.')
+          : firstSale.line('first-sale.stall', { n: stallBlocks(f)! })
+        : t('A Stall costs {gold} gold and earns by itself. Buy it from the tray.', { gold: goldText(f.stall?.price ?? 0) }),
+    point: (f) => (stallBlocks(f) !== null ? setDown('stall')(f) : [item('stall'), BUILD]),
   },
   {
     id: 'stall-place',
@@ -284,12 +362,25 @@ export const STEPS: readonly Step[] = [
     point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
   },
   {
+    // (Home 06a, step 3) The first sale: one coin has risen from the Stall and the gold count has come to the
+    // bar (../count.ts `goldHere`). The count is a number and nothing else: no rate is shown or spoken of.
     id: 'stall-earns',
     chapter: 2,
     kind: 'read',
-    when: (f) => !!f.stall && f.stall.earning > 0 && f.rate > 0,
-    text: () => t('The Stall earns by itself now. This is your gold each second.'),
-    look: { ui: '[data-ui="rate"]' },
+    when: (f) => !!f.stall && f.stall.earning > 0 && f.goldShown,
+    done: (f) => f.knows.buying || f.chapter > 2,
+    text: () => firstSale.line('first-sale.sold'),
+    look: { ui: '[data-ui="gold-open"]' },
+  },
+  {
+    // Home 06a, step 4: the Blocks count has grown its price tag (../tray.ts, with the gold count); she buys one.
+    id: 'buy-block',
+    chapter: 2,
+    kind: 'do',
+    when: (f) => f.chapter === 2 && f.goldShown && !f.knows.buying && f.gold >= f.blockPrice,
+    done: (f) => f.knows.buying || f.chapter > 2,
+    text: () => firstSale.line('first-sale.buy'),
+    point: () => [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }],
   },
   {
     id: 'ripe',
@@ -314,7 +405,8 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter === 2 && !!f.flag && !f.flag.raised && !!f.stall && f.stall.earning > 0,
+    // (Home 06a: one thing at a time. With the gold count just come to the bar, buying one Block comes first.)
+    when: (f) => f.chapter === 2 && !!f.flag && !f.flag.raised && !!f.stall && f.stall.earning > 0 && (!f.goldShown || f.knows.buying || f.taught.has('buy-block')),
     done: (f) => !!f.flag && f.flag.raised,
     text: (f) => (f.inHand === 'flag' ? t('Tap the ground in your town to plant the Flag.') : t('Pick the Flag from the tray and plant it. The town is yours.')),
     point: setDown('flag'),
@@ -324,7 +416,7 @@ export const STEPS: readonly Step[] = [
     chapter: 2,
     kind: 'standing',
     goal: true,
-    when: (f) => f.chapter === 2 && !!f.stall && f.stall.built === 0 && f.stall.held === 0 && f.gold < f.stall.price,
+    when: (f) => f.chapter === 2 && !!f.stall && stallBlocks(f) === null && f.stall.built === 0 && f.stall.held === 0 && f.gold < f.stall.price,
     text: (f) => t('A Stall costs {gold} gold. Discoveries pay: tap the goal for ideas to build.', { gold: goldText(f.stall?.price ?? 0) }),
     card: (f) => t('A Stall costs {gold} gold. Discoveries pay: build one of the ideas below.', { gold: goldText(f.stall?.price ?? 0) }),
     // (Ringed, not pointed at: the goal's card holds the ideas, and the note stays while the gold is saved.)
@@ -348,7 +440,7 @@ export const STEPS: readonly Step[] = [
     goal: true,
     when: (f) => f.chapter === 3 && !f.boat.repaired && f.gold < f.boat.cost,
     text: (f) => kitLines.line('kit.guide-save', { gold: f.boat.cost }),
-    look: { ui: '[data-ui="rate"]' },
+    look: { ui: '[data-ui="gold-open"]' },
   },
   {
     id: 'repair',
@@ -623,6 +715,12 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     flag: null,
     ripe: false,
     pencil: false,
+    knows: { people: false, orchard: false, gold: false, buying: false },
+    sand: 0,
+    orchards: 0,
+    plot: null,
+    goldShown: false,
+    blockPrice: 10,
     promised: null,
     dusk: false,
     sparHand: true,

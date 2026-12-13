@@ -4,14 +4,16 @@ import { describe, expect, test } from 'vitest';
 import { addLines } from '@/i18n';
 import kitLines from '@/life/lights/sea/kit.lines';
 import firstRoof from './first-roof.lines';
+import firstSale from './first-sale.lines';
 import firstSteps from './first-steps.lines';
 import promised from '@/life/lights/shore/promised.lines';
 import { roofSpot } from './spot';
-import { ACTED, advance, factsAt, firstThing, HOLD, keptOf, outOfSight, progressFrom, READ, STEPS, taughtBefore, type Facts, type Progress, type Seen } from './steps';
+import { ACTED, advance, factsAt, firstThing, HOLD, keptOf, outOfSight, progressFrom, promisedSaid, READ, STEPS, taughtBefore, type Facts, type Progress, type Seen } from './steps';
 
 // (The mend's and the oil's lines are the sea's own file: added at the Empire's boot, and here.)
 addLines(kitLines.byLang);
 addLines(firstRoof.byLang);
+addLines(firstSale.byLang);
 addLines(firstSteps.byLang);
 addLines(promised.byLang);
 
@@ -167,7 +169,7 @@ describe('one thing at a time', () => {
     expect(p.taught.has('homes')).toBe(true);
   });
 
-  test('the stall: bought when it can be afforded, set down, opened by a home, then its rate pointed at', () => {
+  test('the stall: bought when it can be afforded, set down, opened by a home, then the gold count looked at', () => {
     const p = fresh();
     p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac']));
     const at = { ...morning, gold: 200 };
@@ -180,8 +182,9 @@ describe('one thing at a time', () => {
     expect(STEPS.find((s) => s.id === 'flag')!.point?.(factsAt({ inHand: 'flag' }))).toEqual([{ world: 'beside' }]);
     expect(STEPS.find((s) => s.id === 'homes')!.point?.(factsAt({ inHand: 'house' }))).toEqual([{ world: 'beside' }]);
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1 }, shut: true })).toBe('shut');
-    expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1, earning: 1 }, rate: 0.4 }, ACTED)).toBe('stall-earns');
-    expect(STEPS.find((s) => s.id === 'stall-earns')!.look).toEqual({ ui: '[data-ui="rate"]' });
+    expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1, earning: 1 }, rate: 0.4, goldShown: true }, ACTED)).toBe('stall-earns');
+    // (Home 06a) The count is a number and nothing else: the note looks at the gold count, never at a rate.
+    expect(STEPS.find((s) => s.id === 'stall-earns')!.look).toEqual({ ui: '[data-ui="gold-open"]' });
   });
 });
 
@@ -400,6 +403,103 @@ describe("nothing over the sea but the sea (Platform 07): the chapter's card wai
   });
 });
 
+describe('the morning to the first sale (Home 06a)', () => {
+  // A morning of chapter 2 with nothing promised: three homes, their people, Blocks in the count, the first Stall priced in Blocks.
+  const town = { chapter: 2, goalDone: 0, night: 1, placed: 3, people: 3, homes: 3, blocks: 9, shapes: 1, found: 1, almanac: true, inHand: null, stall: null };
+  // (The rules list the Stall once apples have reached a home: until then the guide has no Stall to speak of.)
+  const FIRST_STALL = { price: 170, blocks: 4, held: 0, built: 0, earning: 0 };
+  const KNOWS = { people: false, orchard: false, gold: false, buying: false };
+  const past = (...more: string[]): Progress => {
+    const p = fresh();
+    p.taught = new Set(taughtBefore(STEPS, 2).concat(['chapter-2', 'asks', 'almanac', 'sail', 'homes', ...more]));
+    return p;
+  };
+  const said = (p: Progress, over: Partial<Facts>, dt = 0.2): string | null => {
+    const f = factsAt({ taught: p.taught, ...over });
+    return advance(STEPS, f, p, dt).step?.text(f) ?? null;
+  };
+  const step = (id: string) => STEPS.find((s) => s.id === id)!;
+
+  test('the promised boat is landing only while she comes in or her people step off; after that her note can be said', () => {
+    expect(promisedSaid('waits', null, false)).toBe('coming');
+    expect(promisedSaid('waits', 'anchor', false)).toBe('waits');
+    expect(promisedSaid('waits', 'landing', false)).toBe('landing');
+    expect(promisedSaid('kept', 'landing', true)).toBe('landing');
+    // Her people are off and walking to their doors, the skiff is rowing out: the lamp is still drawn as handed over.
+    expect(promisedSaid('kept', 'landing', false)).toBe('kept');
+    expect(promisedSaid('kept', null, false)).toBe('kept');
+    const p = past();
+    p.taught.delete('homes');
+    expect(said(p, { ...town, people: 3, homes: 3, promised: promisedSaid('kept', 'landing', false) })).toBe('They have a roof now. More House blocks bring more boats.');
+  });
+
+  test('step 1, people: said while a boat\'s people stand on the sand, the arrow over them; passed when they have gone up to their doors', () => {
+    const p = past();
+    expect(said(p, { ...town, homes: 5, sand: 2 })).toBe('They need a roof each.');
+    expect(step('people').point?.(factsAt({ ...town, sand: 2 }))).toEqual([{ world: 'sand' }]);
+    // (Read, with "Next": nothing on the sand is to be tapped.)
+    expect(step('people').kind).toBe('read');
+    // Never of the promised boat while she lands (05d: nothing is said then).
+    expect(show(past(), { ...town, sand: 1, promised: 'landing' })).toBeNull();
+    // The town passes it: they have left the sand.
+    show(p, { ...town, homes: 5, people: 5, sand: 0, knows: { ...KNOWS, people: true } }, ACTED);
+    expect(p.taught.has('people')).toBe(true);
+  });
+
+  test('step 2, the Orchard: through the almanac\'s drawing, then the Tree in Nature, then the plot\'s squares; passed when an orchard stands', () => {
+    const p = past('people');
+    const f = { ...town, homes: 5, people: 5, knows: { ...KNOWS, people: true } };
+    expect(show(p, f)).toBe('orchard');
+    expect(said(p, f)).toBe('People must eat. The almanac has an Orchard.');
+    expect(step('orchard').point?.(factsAt(f))).toEqual([{ ui: '.lc-almanac-try[data-entry="orchard"]' }, { ui: '[data-ui="almanac-open"]' }]);
+    expect(said(p, { ...f, plot: 'orchard' })).toBe('Trees are in Nature. Pick the Tree.');
+    expect(step('orchard').point?.(factsAt({ ...f, plot: 'orchard' }))?.[0]).toEqual({ ui: '.lc-item[data-item="tree"]' });
+    expect(said(p, { ...f, plot: 'orchard', inHand: 'tree' })).toBe('Plant a tree on each marked square.');
+    expect(step('orchard').point?.(factsAt({ ...f, plot: 'orchard', inHand: 'tree' }))).toEqual([{ world: 'plot' }]);
+    // Not before the idea of people, and not before step 1 was passed (unless the town is already five strong).
+    expect(show(past('people'), { ...f, knows: KNOWS })).not.toBe('orchard');
+    expect(show(past(), { ...f, people: 4 })).not.toBe('orchard');
+    expect(show(past(), { ...f, people: 5 })).toBe('orchard');
+    show(p, { ...f, orchards: 1 }, ACTED);
+    expect(p.taught.has('orchard')).toBe(true);
+  });
+
+  test('the first apples eaten: one note, then step 3, the Stall for Blocks, picked from the bar and set down', () => {
+    const p = past('people', 'orchard');
+    const f = { ...town, homes: 5, people: 5, orchards: 1, knows: { ...KNOWS, people: true, orchard: true }, stall: FIRST_STALL };
+    expect(said(p, f)).toBe('The first apples are eaten. A Stall sells the rest.');
+    expect(step('apples').kind).toBe('read');
+    expect(said(p, f, READ + 0.1)).toBe('A Stall sells what the town grows: 4 Blocks.');
+    expect(step('stall-buy').point?.(factsAt(f))).toEqual([{ ui: '.lc-item[data-item="stall"]' }, { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' }]);
+    expect(said(p, { ...f, inHand: 'stall' })).toBe('Now tap the ground near your homes to set the Stall down.');
+    expect(step('stall-buy').point?.(factsAt({ ...f, inHand: 'stall' }))).toEqual([{ world: 'beside' }]);
+    // Too few Blocks: the Stall is not asked for, and no gold is spoken of (the town has none).
+    const poor = past('people', 'orchard', 'apples');
+    expect(show(poor, { ...f, blocks: 3 })).not.toBe('stall-buy');
+    expect(said(poor, { ...f, blocks: 3 }) ?? '').not.toMatch(/gold/i);
+  });
+
+  test('step 3, the first sale: said once the count has come; step 4: buy one Block, when one can be bought, until she has', () => {
+    const p = past('people', 'orchard', 'apples', 'stall-buy');
+    const up = { ...town, homes: 5, people: 5, orchards: 1, knows: { ...KNOWS, people: true, orchard: true, gold: true }, stall: { ...FIRST_STALL, blocks: null, built: 1, earning: 1 } };
+    // The Stall stands and is worked, but nothing is sold yet: nothing is said of gold.
+    expect(said(p, { ...up, gold: 0, goldShown: false }) ?? '').not.toMatch(/gold|sale/i);
+    expect(said(p, { ...up, gold: 1, goldShown: true })).toBe('The first sale. Your gold is counted here.');
+    expect(step('stall-earns').look).toEqual({ ui: '[data-ui="gold-open"]' });
+    expect(said(p, { ...up, gold: 12, goldShown: true, blockPrice: 10 }, READ + 0.1)).toBe('Gold buys Blocks. Buy one.');
+    expect(step('buy-block').point?.(factsAt(up))).toEqual([{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }]);
+    expect(show(p, { ...up, gold: 2, goldShown: true, knows: { ...up.knows, buying: true } }, 0.2)).not.toBe('buy-block');
+    expect(p.taught.has('buy-block')).toBe(true);
+  });
+
+  test('every new line is in all nine languages', () => {
+    const langs = Object.keys(firstSale.byLang);
+    expect(langs.sort()).toEqual(['de', 'en', 'es', 'fr', 'ja', 'ko', 'pt', 'tr', 'zh']);
+    const keys = Object.keys(firstSale.byLang.en!);
+    for (const l of langs) expect(Object.keys(firstSale.byLang[l as 'en']!).sort(), l).toEqual([...keys].sort());
+  });
+});
+
 describe('the first morning told (Home 05d)', () => {
   const NO_BOAT = 'No empty homes, so no boat comes. Add House blocks.';
   // The morning after the first night: one roof, its one person, Blocks in the count, the first shape found.
@@ -422,7 +522,7 @@ describe('the first morning told (Home 05d)', () => {
     expect(show(p, { ...morning, promised: 'waits' }, READ * 6)).toBe('promised');
     // The House's button, and in hand a marked square beside the houses.
     const step = STEPS.find((s) => s.id === 'promised')!;
-    expect(step.point?.(factsAt({ ...morning, promised: 'waits' }))).toEqual([{ ui: '.lc-item[data-item="house"]' }]);
+    expect(step.point?.(factsAt({ ...morning, promised: 'waits' }))).toEqual([{ ui: '.lc-item[data-item="house"]' }, { ui: '.lc-drawer-tab[data-drawer="build"], [role="tab"][data-drawer="build"]' }]);
     expect(step.point?.(factsAt({ ...morning, promised: 'waits', inHand: 'house' }))).toEqual([{ world: 'beside' }]);
     expect(firstThing(STEPS, factsAt({ ...morning, promised: 'waits' }))).toBe('The boat is here. They will come ashore when there is a roof for them.');
     // Before the second Block's note too: a House set down is both.

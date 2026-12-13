@@ -43,7 +43,7 @@
 .lc-gold, .lc-town { display: inline-flex; align-items: center; gap: 6px; }
 .lc-town { gap: 14px; }
 .lc-gold:focus-visible, .lc-town:focus-visible, .lc-lights-goal:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; border-radius: 8px; }
-/* The rate: the smaller style beside the gold. */
+/* A rate, in the smaller style (the gold card's rows; never on the bar: Home 06a). */
 .lc-rate {
   font-size: 12px;
   font-weight: 700;
@@ -234,6 +234,17 @@
   pointer-events: none;
 }
 .lc-price .lc-coin { width: 9px; height: 9px; flex: none; }
+/* (Home 06a) A price in Blocks (the first Stall, before the town has gold): the stack at the coin's size. */
+.lc-price .lc-price-block { width: 12px; height: 12px; flex: none; margin: -2px -1px 0 -2px; }
+/* (Home 06a) The Blocks count's price tag: what one Block costs, where its name was. It comes with gold. */
+.lc-blocks.lc-priced > .lc-btn-label { display: none; }
+.lc-blocks:not(.lc-priced) { cursor: default; }
+.lc-blocks > .lc-price.lc-price-came { animation: lc-price-came 0.7s ease-out; }
+@keyframes lc-price-came {
+  0% { opacity: 0; translate: 0 5px; }
+  55% { opacity: 1; translate: 0 -1px; }
+  100% { opacity: 1; translate: 0 0; }
+}
 .lc-item.lc-price-short > .lc-btn-icon { opacity: 0.42; }
 .lc-item.lc-price-short > .lc-price { color: var(--lc-refuse); }
 .lc-item.lc-price-short > .lc-price .lc-coin { opacity: 0.6; }
@@ -391,9 +402,19 @@
 .lc-fire-pill:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 2px; }
 .lc-lights-map .lc-fire-pill { display: none; }
 .lc-fire-pill.lc-shake { animation: lc-shake 0.34s ease-in-out; }
-/* Home 02, seen: the gold and its rate come in only once the town knows them. (Platform 08: the happiness face
-   and its number are gone from the count; with the gold hidden the people stand alone, no gap.) */
-.lc-lights-count :is(.lc-gold, .lc-rate)[hidden] { display: none; }
+/* Home 02, seen: the gold comes in only once the town has it. (Platform 08: the happiness face and its number
+   are gone from the count; with the gold hidden the people stand alone, no gap.) (Home 06a: no rate beside it;
+   the count is a number and nothing else. It comes in once, with the first coin.) */
+.lc-lights-count .lc-gold[hidden] { display: none; }
+.lc-gold.lc-gold-came { animation: lc-gold-came 0.8s ease-out; }
+@keyframes lc-gold-came {
+  0% { opacity: 0; scale: 0.8; }
+  50% { opacity: 1; scale: 1.12; }
+  100% { opacity: 1; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-gold.lc-gold-came, .lc-blocks > .lc-price.lc-price-came { animation: none; }
+}
 /* The town's hands (./spar-hand.ts): drawn about a crop's bubble's size and in full ink, to be read at the usual zoom. */
 .lc-work-hands .lc-job-hand { width: 28px; height: 31px; margin: -31px 0 0 -14px; opacity: 1; }
 

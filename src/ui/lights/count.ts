@@ -1,8 +1,9 @@
-// The count at the top right, where Free build's population number is (design 13): gold with its rate beside
-// it, and people. Nothing else: no happiness face and no happiness number (Derek, 2026-11-30: population only;
-// Platform 08 took them out). Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
+// The count at the top right, where Free build's population number is (design 13): gold, and people. Nothing
+// else: no happiness face and no happiness number (Derek, 2026-11-30: population only; Platform 08 took them
+// out), and no rate beside the gold (Home 06a: the count is a number and nothing else; where the gold comes
+// from is the gold card's). Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
 //
-//   ● 1,240 +3.2/s   👥 23                  the gold opens the gold card; people, The town asks
+//   ● 1,240   👥 23                         the gold opens the gold card; people, The town asks
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
@@ -12,9 +13,8 @@
 
 import { t } from '@/i18n';
 import { el } from '../dom';
-import type { Idea } from '@/empire/lights-api';
 import type { Empire } from './api';
-import { goalWords, goldText, rateText } from './words';
+import { goalWords, goldText } from './words';
 import './lights.css';
 
 /** A coin, drawn in ink like the tray's icons. */
@@ -25,6 +25,23 @@ const PEOPLE =
   `stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">` +
   '<circle cx="17" cy="16" r="6"/><path d="M6 40c0-9 5-14 11-14s11 5 11 14"/>' +
   '<circle cx="34" cy="19" r="5"/><path d="M30 28c6-2 12 2 12 12"/></g></svg>';
+
+/** The Empires whose gold has been seen in this sitting: once the count has come it stays. */
+const ARRIVED = new WeakSet<object>();
+
+/**
+ * The gold count has arrived (Home 06a): the town knows gold (the rules' idea: a seller stands) and has had
+ * some: the first load sold, or anything else that paid in gold; a town that has bought Blocks, built up its
+ * fire or passed the stall's chapter has had it. Until then nothing on the screen is priced in gold. A fake
+ * without `knows` has always had it.
+ */
+export function goldHere(e: Pick<Empire, 'gold' | 'chapter'> & Partial<Pick<Empire, 'knows' | 'fire'>>): boolean {
+  if (!e.knows || ARRIVED.has(e)) return true;
+  if (!e.knows('gold')) return false;
+  if (!(e.gold > 0 || e.chapter >= 3 || e.knows('buying') || (e.fire?.level ?? 0) > 0)) return false;
+  ARRIVED.add(e);
+  return true;
+}
 
 /** How long a passing line stays, ms (lights.css fades it over the same time). */
 const LINE_MS = 6000;
@@ -44,17 +61,16 @@ export interface Count {
   /** One passing line under the count; `stay`: until the next line or `line(null)`. */
   line(text: string | null, stay?: boolean): void;
   /** What is on it (tests, the console). */
-  debug(): { gold: string; rate: string; people: string; goal: string | null };
+  debug(): { gold: string; people: string; goal: string | null };
 }
 
 export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number }): Count {
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
-  const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
   const gold = el(
     'button',
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
-    [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN, rate],
+    [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN],
   );
   const town = el(
     'button',
@@ -126,15 +142,14 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       if (e.gold <= shown) shown = e.gold;
       else shown = Math.min(e.gold, shown + Math.max(1, (e.gold - shown) * Math.min(1, dt * 8)));
       set(goldN, goldText(shown));
-      // (Home 02, seen: the gold only once the town knows gold, and its rate only while there is one. A fake
-      // without `knows` shows them both, as before.)
-      const knows = (idea: Idea): boolean => (e as Partial<Pick<Empire, 'knows'>>).knows?.(idea) ?? true;
-      const goldOn = knows('gold');
-      if (gold.hidden === goldOn) gold.hidden = !goldOn;
-      const r = rateText(e.rate);
-      const still = e.rate < 0.05;
-      if (rate.hidden !== still) rate.hidden = still;
-      set(rate, still ? '' : r);
+      // (Home 02, seen: the gold only once the town knows gold; Home 06a: and has had some, so the count comes
+      // with the first load sold. It is a number and nothing else: no rate beside it.)
+      const goldOn = goldHere(e);
+      if (gold.hidden === goldOn) {
+        gold.hidden = !goldOn;
+        // (It comes in with what is there: the first coin is not counted up from nothing behind a hidden count.)
+        if (goldOn) gold.classList.add('lc-gold-came');
+      }
       // (Round A, the boats seen: those still aboard a skiff come in to the count as each steps onto the sand.)
       set(peopleN, goldText(Math.max(0, e.people - (opts.aboard?.() ?? 0))));
     },
@@ -162,7 +177,6 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     },
     debug: () => ({
       gold: goldN.textContent ?? '',
-      rate: rate.textContent ?? '',
       people: peopleN.textContent ?? '',
       goal: goal.hidden ? null : (goal.textContent ?? ''),
     }),

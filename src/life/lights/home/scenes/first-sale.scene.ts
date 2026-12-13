@@ -1,0 +1,56 @@
+// Home 06a's prepared scene: `?empire=new&ready=first-sale`. A morning of chapter 2 with no gold yet: homes,
+// an orchard whose apples have reached a door, and the first Stall (paid for in Blocks) worked, its first load
+// a few seconds from sold. The page that opens sees the one coin rise from the Stall and the gold count come
+// to the bar for the first time; then the Blocks count grows its price tag and she can buy one Block.
+
+import { defineScene } from '@/app/ready/scene';
+import type { Piece } from '@/app/lights-ready';
+import { orchardPlace } from './hands.scene';
+import { emptyHomes } from './settlers.scene';
+
+/** Where the Stall may go, in seed 7's frame: the first that fits is built. */
+const STALLS: readonly Piece[] = [[74, 97], [73, 98], [70, 98], [74, 95], [69, 95], [67, 97], [75, 98], [66, 95]].map(
+  ([x, z], i): Piece => ({ id: `sale-stall-${i}`, kind: 'stall', cols: [[x!, z!]], phase: 'town' }),
+);
+/** Seconds before the first sale at which the scene opens. */
+export const BEFORE_SALE = 5;
+
+export default defineScene({
+  id: 'first-sale',
+  name: 'The first sale',
+  sees: 'Chapter 2, no gold on the bar: homes, an orchard, and the first Stall with its first load about five seconds from sold. One coin rises from the Stall, once, and the gold count arrives (a number, no rate). Then the Blocks count grows its price tag: buy one Block.',
+  from: 'night',
+  make({ st, look }) {
+    const built = emptyHomes(st, 3);
+    // The boats fill the homes first (people, then food: the order the morning is played in).
+    for (let i = 0; i < 240 && st.e.people < st.e.homes; i++) st.tick(1);
+    st.build(orchardPlace(st));
+    st.look();
+    // On until the boats have filled the homes and the first apples are eaten (the rules' idea `orchard`).
+    for (let i = 0; i < 480 && !st.e.knows('orchard'); i++) st.tick(1);
+    // The first Stall: paid for in Blocks (the town has no gold), set down by the homes.
+    st.grant({ blocks: 12 });
+    st.e.buySpecial('stall');
+    let stall: string | undefined;
+    for (const p of STALLS) if (!stall) stall = st.build([p])[0];
+    st.look();
+    // On to the first sale, then back to BEFORE_SALE seconds before it (the rules' own snapshot of that moment).
+    const was: { snap: unknown; play: number; clock: number }[] = [];
+    for (let i = 0; i < 1600 && st.e.gold <= 0; i++) {
+      was.push({ snap: JSON.parse(JSON.stringify(st.e.snapshot())), play: st.play, clock: st.clock });
+      st.tick(0.25);
+    }
+    const back = was[Math.max(0, was.length - BEFORE_SALE * 4)];
+    if (back && st.e.gold > 0) {
+      st.e = st.fresh(back.snap);
+      st.play = back.play;
+      st.clock = back.clock;
+      st.look();
+    }
+    st.grant({ setBlocks: 6 });
+    const cols = ['h1', ...built, ...(stall ? [stall] : [])].flatMap((id) => st.at.get(id) ?? []);
+    if (cols.length === 0) return look;
+    const x = cols.reduce((a, c) => a + c[0], 0) / cols.length + 0.5, z = cols.reduce((a, c) => a + c[1], 0) / cols.length + 0.5;
+    return { x, z, zoom: 2.6 };
+  },
+});

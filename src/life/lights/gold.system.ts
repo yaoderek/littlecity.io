@@ -14,6 +14,10 @@
 // away, when each roof gives up its coins in turn over five seconds, the biggest earner first (mend 10).
 // Every coin is drawn at COIN_SIZE of the first build's (1/1.4).
 //
+// Home 06a: the one exception is the town's first sale. The first steady pay a town with no gold has ever
+// had raises one coin from the building that earned it (the Stall), once: the gold count comes to the bar
+// with it (src/ui/lights/count.ts). No coin rises for steady income again.
+//
 // Other things fly to the counts the same way (`riseTo`): the pay of a gathering, a discovery's gold
 // and blocks (block cards fly to the tray's Blocks count, `setBlocksTarget`). They are not queued.
 //
@@ -88,6 +92,8 @@ interface State {
   seq: number;
   arrived: number;
   launched: number;
+  /** (Home 06a) The first sale's coin has risen (or the town had gold before this sitting): never again. */
+  firstSold: boolean;
 }
 
 /**
@@ -266,11 +272,27 @@ function attach(st: State, e: TownEmpire | null): void {
   st.offs = [];
   st.empire = e;
   st.waiting = [];
+  st.firstSold = false;
   if (!e) return;
   st.offs.push(
-    e.on('earned', (p) => void (!steady(p as { at: CellKey; why?: string }, () => e.producers()) && earned(st, p.at, p.gold))),
+    e.on('earned', (p) => {
+      if (!steady(p as { at: CellKey; why?: string }, () => e.producers())) return void earned(st, p.at, p.gold);
+      // (Home 06a) The first sale: the town had no gold before this pay, and has never bought with any.
+      if (st.firstSold) return;
+      st.firstSold = true;
+      if (firstSale(e as TownEmpire & { knows?(idea: 'buying'): boolean }, p.gold)) earned(st, p.at, p.gold);
+    }),
     e.on('away', (p) => shower(st, p.by)),
   );
+}
+
+/**
+ * (Home 06a) Whether a steady pay of `gold` just counted is the town's first sale: it had no gold before it,
+ * has bought no Blocks with gold and is still in the chapter where the first Stall is set down.
+ */
+export function firstSale(e: { gold: number; chapter?: number; knows?(idea: 'buying'): boolean }, gold: number): boolean {
+  // (An Empire that keeps no ideas, an older one or a test's, has no first sale to mark.)
+  return e.knows !== undefined && e.gold <= gold + 1e-9 && (e.chapter ?? 2) <= 2 && !e.knows('buying');
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -309,7 +331,7 @@ export default defineSystem<State>({
   id: 'lights.gold',
   order: 40,
   create(ctx) {
-    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, waiting: [], flying: [], tokens: 1, pool: new MeshPool(ctx.stage), seq: 0, arrived: 0, launched: 0 };
+    const st: State = { stage: ctx.stage, empire: null, offs: [], shape: null, waiting: [], flying: [], tokens: 1, pool: new MeshPool(ctx.stage), seq: 0, arrived: 0, launched: 0, firstSold: false };
     states.set(ctx.stage, st);
     return st;
   },

@@ -23,12 +23,14 @@ import { settlersOn } from '@/life/lights/settlers.system';
 import { firePoint } from '@/life/lights/shore/fire';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
+import { pencilOn, recipePieces } from '@/life/lights/shore/pencil';
 import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
 import type { Empire } from '../api';
+import { goldHere } from '../count';
 import { roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { advance, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
+import { advance, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
@@ -39,9 +41,6 @@ export interface GuideSource {
   keep(): void;
   /** A new empire, never opened before. */
   readonly fresh: boolean;
-  /** The job being played (the helm, fishing…), or null. (Not read since Platform 07: "at a helm" is
-   *  src/life/lights/at-helm's `atHelm()`, and any other job puts the interface away.) */
-  job?(): string | null;
   /** The landing's fire and the wreck (columns). */
   readonly fire?: P2;
   wreck?(): P2 | null;
@@ -65,6 +64,8 @@ export interface Guide {
 
 /** The first night's spars at landfall (the rules' FIRE_NIGHT.spars). */
 const SPARS = 5;
+/** (Home 06a) A settler this near where she stepped ashore is still on the sand (columns). */
+const SAND = 5;
 /** The steps are looked at again every this many frames. */
 const EVERY = 12;
 /** A note leaves, and the next comes, over this long (ms): never a jump. */
@@ -175,11 +176,10 @@ export function createGuide(o: {
     try {
       const phase = contentOf(e, promisedRules)?.phase() ?? null;
       if (phase !== 'waits' && phase !== 'kept') return phase;
-    // As she is drawn: still on her way to her anchor (or not yet made after a reload), nothing is said of her;
-    // her people going ashore (the rules count them before they land), nothing is said of boats.
-    const drawn = promisedOn(o.stage)?.phase ?? null;
-    if (drawn === 'landing') return 'landing';
-    return phase === 'waits' && drawn !== 'anchor' ? 'coming' : phase;
+      // As she is drawn: still on her way to her anchor (or not yet made after a reload), nothing is said of her;
+      // her people going ashore (the rules count them before they land), nothing is said of boats.
+      const stepping = settlersOn(o.stage)?.skiffs.some((k) => k.phase === 'in' || k.phase === 'off') ?? false;
+      return promisedSaid(phase, promisedOn(o.stage)?.phase ?? null, stepping);
     } catch {
       return null;
     }
@@ -215,7 +215,13 @@ export function createGuide(o: {
       almanac: e.knows('almanac') || seen.has('almanac'),
       inHand: o.tray()?.inHand ?? null,
       fire: { level: e.fire.level, price: e.fire.price },
-      stall: stall || stalls.length ? { price: stall?.price ?? 0, held: stall?.held ?? 0, built: stalls.length, earning } : null,
+      stall: stall || stalls.length ? { price: stall?.price ?? 0, blocks: e.priceInBlocks('stall'), held: stall?.held ?? 0, built: stalls.length, earning } : null,
+      knows: { people: e.knows('people'), orchard: e.knows('orchard'), gold: e.knows('gold'), buying: e.knows('buying') },
+      sand: onSand().n,
+      orchards: producers.filter((p) => p.kind === 'orchard').length,
+      plot: pencilOn(o.stage)?.entry ?? null,
+      goldShown: goldHere(e),
+      blockPrice: e.blockPrice(1),
       shut: producers.some((p) => !p.staffed && p.kind !== 'route'),
       flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
       ripe: e.ripe().length > 0,
@@ -303,6 +309,46 @@ export function createGuide(o: {
     }
     return best;
   };
+  /**
+   * (Home 06a) The settlers on the sand: off the boat and standing with their bundles, or still within a few
+   * columns of where they stepped ashore. How many, and the middle of them.
+   */
+  const onSand = (): { n: number; x: number; z: number } => {
+    let n = 0, x = 0, z = 0;
+    for (const k of settlersOn(o.stage)?.skiffs ?? []) {
+      // (Not the promised boat's: her people have their roof, and her note is the morning's own.)
+      if (k.promised) continue;
+      for (const q of k.people) {
+        if (q.at !== 'ashore' && !(q.at === 'home' && Math.hypot(q.x - k.shore.x, q.z - k.shore.z) < SAND)) continue;
+        n++;
+        x += q.x;
+        z += q.z;
+      }
+    }
+    return n ? { n, x: x / n, z: z / n } : { n: 0, x: 0, z: 0 };
+  };
+  /** (Home 06a) The next square of the Orchard's pencilled plot with no tree on it yet: its trees stand two apart. */
+  let plot: (P2 & { y: number }) | null = null;
+  const findPlot = (): (P2 & { y: number }) | null => {
+    const pen = pencilOn(o.stage);
+    if (!pen || pen.entry !== 'orchard') return null;
+    const trees = recipePieces('orchard').filter((q) => q.kind === 'tree');
+    if (trees.length === 0) return null;
+    // The recipe from its own corner; the plot may lie the other way round.
+    const wide = Math.max(...trees.map((q) => q.x)) + 1;
+    const turned = wide !== pen.x1 - pen.x0 + 1;
+    const taken = new Set<number>();
+    for (const k of o.game.world.blocks.keys()) taken.add(colKey(keyX(k), keyZ(k)));
+    // The free square highest on the screen first: a tree planted in front would stand over the next tap.
+    let best: (P2 & { y: number }) | null = null, top = Infinity;
+    for (const q of trees) {
+      const x = pen.x0 + (turned ? q.z : q.x), z = pen.z0 + (turned ? q.x : q.z);
+      if (taken.has(colKey(x, z))) continue;
+      const y = level(x, z) * CELL_H, sy = o.worldToScreen([x + 0.5, y, z + 0.5])[1];
+      if (sy < top) (top = sy), (best = { x, z, y });
+    }
+    return best;
+  };
   const skiffPoint = (): Vec3 | null => {
     const s = settlersOn(o.stage)?.skiffs[0];
     return s ? [s.x, SEA_Y + 1.6, s.z] : null;
@@ -337,6 +383,17 @@ export function createGuide(o: {
       }
       case 'skiff':
         return skiffPoint();
+      case 'sand': {
+        const q = onSand();
+        return q.n ? [q.x, level(Math.floor(q.x), Math.floor(q.z)) * CELL_H + 1.5, q.z] : null;
+      }
+      case 'plot':
+        plot ??= findPlot();
+        return plot ? [plot.x + 0.5, plot.y, plot.z + 0.5] : null;
+      case 'stall': {
+        const q = e.producers().find((x) => x.kind === 'stall');
+        return q ? cellPoint(q.at, 1.5) : null;
+      }
       case 'trader': {
         const p = o.traderTop?.() ?? null;
         return p ? [p.x, p.y + 0.4, p.z] : null;
@@ -439,7 +496,7 @@ export function createGuide(o: {
       if (!p) continue;
       const [x, y] = o.worldToScreen(p);
       if (!(x > 20 && y > 60 && x < r0.width - 20 && y < r0.height - 20)) continue;
-      const sq = target.world === 'spot' ? spot : target.world === 'beside' ? beside : target.world === 'second' ? (beside ?? onTop) : null;
+      const sq = target.world === 'spot' ? spot : target.world === 'beside' ? beside : target.world === 'second' ? (beside ?? onTop) : target.world === 'plot' ? plot : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
       // (Both squares for the second Block: beside the house, and its top.)
       if (target.world === 'second' && beside && onTop) {
@@ -491,11 +548,12 @@ export function createGuide(o: {
           now = facts();
           // The marked squares are looked for again as the town and the hand change.
           if (spot && !written?.point?.(now).some((x) => 'world' in x && x.world === 'spot')) spot = null;
-          const key2 = `${o.game.world.blocks.size}|${now.inHand}`;
+          const key2 = `${o.game.world.blocks.size}|${now.inHand}|${now.plot}`;
           if (key2 !== besideKey) {
             besideKey = key2;
             beside = null;
             onTop = null;
+            plot = null;
           }
           // (Platform 07) Put away with the interface (a job, a fight, the flag's moment, a film) or at a helm,
           // nothing is read: the note keeps its place and its time, and a chapter's card waits until she is left.
