@@ -38,8 +38,8 @@ finished phases move to `LOG.md`.
 2. The browser that frees next, in this order: Fighting 02b, Sea 03b, Lighthouses 05, Fighting 03b,
    Sea 09, Neighbours' survey (5311). Next free port 5316. Four agents at most, two with a browser.
 3. Written, waits for a browser after Platform 06 and Home 05: Home 04b the storm in the game's own hand (and
-   the lit window of the first roof). To write, Platform: the chapter card and the guide's helm lessons wait until
-   she is left; an edit with chains costs 3.68 ms of the 4 allowed. Fighting's asks: Sea, the helm ring
+   the lit window of the first roof). Written, after Home 05: Platform 07 the chapter card and the guide wait until
+   she is left (Opus). An edit with chains costs 3.68 ms of the 4 allowed. Fighting's asks: Sea, the helm ring
    takes a changing size, a place for a "Gun · 250 gold" pill, a taken sloop joins as a cog; Lighthouses,
    4 asks `beaten('wreckers')`, 6 and 8 place longships, 6 and 7 claim a garrison, 9 claims stone.
 4. Lighthouses 06 checks the Fallen Tower's Flag founds a town (`ready=beacon` shows Haverstock's name

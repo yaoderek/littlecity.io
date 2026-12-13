@@ -67,3 +67,17 @@ Anything drawn (05b). More than one ship a side (06a). The false light and Wreck
 
 ## Result   (the builder fills this in, then stops)
 Say first: the armed foe's exact shape, and the two lines Lighthouse 4 writes.
+
+## Director's notes (2026-12-13, before the start)
+- Worktree `prague/.context/wt-studio-duel`, branch as above, from `lights/main` with 02a, 03a and 04a merged.
+- `src/life/lights/sea/acts/acts.test.ts` keeps a hand-written list of the act files: add `'take'` to it.
+- 02a's gun knows where she is only while its act tells it each tick at the helm (`tellHer`); the foe's ring
+  round her ship needs the same, so read it from there and say in the Result if a foe can fire when she is
+  not at a helm (it must not: a fight is only ever at a helm).
+- A taken sloop joining as a cog needs a berth: use Sea's rule for a launched hull as it stands, and if she
+  has no free berth say what happens (it should lie at anchor off the pier, never be lost).
+- Gold taken by boarders goes through the same spend the raid's theft uses, so the purse line reads the same.
+- Before finishing, run `src/empire/lights/sim.test.ts` once (about three minutes): 03a broke the pacing
+  there without knowing. Under load the scene tests in `src/app/ready/` time out at 60 s: rerun those alone
+  before believing a failure.
+- Others at work: keep out of `src/life/lights/lighthouses/**`, `src/ui/lights/**`, `src/app/**`.
