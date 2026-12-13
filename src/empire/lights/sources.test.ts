@@ -46,7 +46,7 @@ describe('felling and fishing', () => {
 describe('buying', () => {
   test('blocks cost more the more are bought', () => {
     let e = createEmpire(1, null, 0);
-    expect(e.blockPrice(1)).toBe(BLOCK_PRICE.first);
+    expect(e.blockPrice(1)).toBe(Math.ceil(BLOCK_PRICE.first * BLOCK_PRICE.ease.from)); // the first bought, eased in (Home 06a3)
     expect(e.buyBlocks(1)).toBe(false); // no gold
     const rich = createEmpire(1, { ...(e.snapshot() as object), gold: 5000 }, 0);
     void rich;

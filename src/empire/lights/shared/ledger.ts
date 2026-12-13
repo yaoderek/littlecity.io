@@ -54,7 +54,8 @@ export function installLedger(ctx: Ctx): void {
   }
   function blockPrice(n: number): number {
     let sum = 0;
-    for (let i = 0; i < n; i++) sum += BLOCK_PRICE.first * BLOCK_PRICE.growth ** (s.bought.blocks + i);
+    // The count bought is what is saved; the price is worked out from it (the first ten ease in).
+    for (let i = s.bought.blocks; i < s.bought.blocks + n; i++) sum += BLOCK_PRICE.first * BLOCK_PRICE.growth ** i * Math.min(1, BLOCK_PRICE.ease.from + BLOCK_PRICE.ease.by * i);
     return Math.ceil(sum - 1e-9);
   }
   function allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' } {
