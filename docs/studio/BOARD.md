@@ -20,8 +20,7 @@ finished phases move to `LOG.md`.
     raids the old way. **05a the duel running** (`wt-studio-duel`, Opus). **02b the gun seen running**
     (`wt-studio-gunseen`, Fable, browser, port 5316). Written: 04a2 a Cannon a ship (small fix).
   - **Platform.** 05 every price re-set and 05b a route's gold merged. **06 every scene on a sound
-    landing running** (`wt-studio-landing`, Opus, no browser): landing 3 (strand at the water, six crates
-    in sight), prepared scenes on it, no throw on seeds with no headland (seed 62).
+    landing running** (`wt-studio-landing`, Opus): landing 3, a strand at the water. Written: 07.
   - **Lighthouses** (mine, `areas/lighthouses.md`). 02 the chain, 03 the price and the slot, 06a the
     first three's rules merged: scenes `firstlight`, `dry-lamp`, `fallen-tower`. Prices 400, 600, 900,
     1,200, 1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000. **04 the chain seen running**
@@ -51,11 +50,10 @@ finished phases move to `LOG.md`.
 
 ## Waiting on Derek
 
-Nothing blocks. Unanswered: whether the dev site should send analytics (it sends none); his yes for the
-walkers change and the sound fix in Free build before any deploy; the director's window at 400K (his to set).
-To confirm when he next plays: gold appearing only at the first sale, the harvest mini-game going with
-felling and fishing, "The town asks" card giving way to the almanac; hours (my pick 10–12 over five or more
-days); fleet command from above with one helm takeable; blocks already cost gold (55, then 10% dearer each).
+Nothing blocks. Unanswered: dev-site analytics (it sends none); his yes for the walkers change and the sound
+fix in Free build before any deploy; the director's window at 400K. To confirm when he next plays: gold only
+at the first sale; no harvest mini-game; the almanac in place of "The town asks"; 10–12 hours over five or
+more days; fleet command from above; blocks already cost gold (55, then 10% dearer each).
 
 ## Parked (do not start without a reason)
 
