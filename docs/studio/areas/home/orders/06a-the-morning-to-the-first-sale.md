@@ -134,3 +134,17 @@ clean on my files. Free build line `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`. N
   `window.__lcOpening.over` says when it is done; `&opening=0` never plays it.
 - Sea 10 runs beside you in `src/life/lights/sea/**`. Not yours.
 - `ready=town` is 06b's, not yours: leave `src/app/lights-ready.ts` alone.
+
+## Director's notes (after the merge)
+- Merged in part as `89030db3`: nothing is broken by it and everything after stands on it. Seen by me on
+  the preview: `ready=first-sale` (the Orchard, the Stall, the count a number with no rate, then "No empty
+  homes, so no boat comes. Add House blocks." with the House ringed) and `ready=settlers` (opens at night
+  on the lantern boat). **Not seen by anyone in the built game: the coin, the price tag, the Build-tab
+  ring.** Those, the scene's opening, the plot's and the skiff's place on seed 7, the eight trees and the
+  play-through are order 06a2.
+- Ruled on the Asks. The first Block's price eases in over the first ten bought (06a3, with the two
+  rulings from 05c). The Orchard's note is reworded to be true at the Discovery (06a2). "They need a roof
+  each." is said only when someone is truly roofless (06a2); a boat that brings one family more than
+  there are roofs, who wait by the fire, is parked as a cosy moment. The gold card keeps its
+  per-producer rates. The Flag on the bar and the silent stretch of the first day are reported by 06a2
+  and settled in 06b.
