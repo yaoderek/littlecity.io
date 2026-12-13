@@ -23,8 +23,7 @@ finished phases move to `LOG.md`.
     **08a guns and powers rules running** (`wt-studio-guns`, Opus). **07a raiders and defences rules
     running** (`wt-studio-raiders`, Opus). They share `rules.ts` and `tuning.ts`: dry-run each merge.
   - **Platform.** 05, 05b, 06, 07 merged (every scene on landing 3; the card and the guide wait at a helm).
-  - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged. Prices 400, 600, 900, 1,200,
-    1,500, fort, 2,500, 3,000, 4,000, 5,000, Great 8,000. Then 05 → 06.
+  - **Lighthouses** (mine, `areas/lighthouses.md`). 02, 03, 04, 06a merged; prices in the brief. Then 05 → 06.
 - Trunk `ada7480b` and on: nothing waiting to merge. Derek's local preview (port 5198) has it. The dev site
   https://yaoderek.github.io/littlecity-dev/ has Platform 06 until the gate's run is read. Links sent:
   `dark`, `heavy`, `beacon`, `shipyard`, `hands`, `goods`, `firstlight`, `fitout`, `over-the-water`, `landfall`.
