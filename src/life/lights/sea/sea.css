@@ -184,3 +184,8 @@
 .lc-sea-keys.lc-sea-keys-on {
   opacity: 1;
 }
+/* Nothing stands over the sea: at the helm the guide's note, arrow and ring (src/ui/lights/guide) are put away;
+   they are there again the moment she is left. (A stopgap from Sea's side: see order 03's Asks.) */
+.lc-at-helm .lc-tutor {
+  visibility: hidden;
+}

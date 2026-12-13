@@ -279,32 +279,38 @@ export function createHorizon(layer: HTMLElement): Horizon {
         const ang = rest - b.side * (1 - k) * Math.PI * 1.7;
         const reach = b.to ? Math.hypot(b.to.x - b.from.x, b.to.z - b.from.z) : 60;
         const cx = Math.cos(ang), cz = Math.sin(ang);
-        const pts: [number, number, number][] = [];
-        for (const u of [0, 0.02, 0.05, 0.1, 0.18, 0.3, 0.45, 0.62, 0.8, 1]) {
+        // (A stretch behind the eye is left out; the rest of the beam is still drawn.)
+        const pts: ([number, number, number] | null)[] = [];
+        for (const u of [0, 0.02, 0.05, 0.1, 0.16, 0.23, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.86, 0.93, 1]) {
           const dist = Math.max(0.6, u * reach);
           // It leaves the lamp and comes down onto the cloud's top, lying along it from there.
-          const y = b.from.head + (1.6 - b.from.head) * Math.min(1, u * 9);
+          const y = b.from.head + (1.6 - b.from.head) * ease(Math.min(1, u / 0.7));
           const p = v.project([b.from.x + cx * dist, y, b.from.z + cz * dist]);
-          if (!p) break;
-          pts.push([p[0], p[1], u]);
+          pts.push(p ? [p[0], p[1], u] : null);
         }
         g.save();
-        g.lineCap = 'round';
+        // (Butt ends: round ones would bead where the stretches meet.)
+        g.lineCap = 'butt';
         g.globalCompositeOperation = 'lighter';
-        for (let i = 1; i < pts.length; i++) {
-          const p = pts[i - 1]!, q = pts[i]!;
-          const a = 0.34 * fade * (1 - 0.55 * q[2]);
-          const grad = g.createLinearGradient(p[0], p[1], q[0], q[1]);
-          grad.addColorStop(0, `rgba(255, 222, 160, ${0.34 * fade * (1 - 0.55 * p[2])})`);
-          grad.addColorStop(1, `rgba(255, 222, 160, ${a})`);
-          g.strokeStyle = grad;
-          g.lineWidth = 5 + 9 * (1 - q[2]);
-          g.beginPath();
-          g.moveTo(p[0], p[1]);
-          g.lineTo(q[0], q[1]);
-          g.stroke();
-        }
+        // Two passes: a wide soft wash and a narrower warm core.
+        for (const [wide, strong] of [[2.6, 0.22], [1, 0.5]] as const)
+          for (let i = 1; i < pts.length; i++) {
+            const p = pts[i - 1], q = pts[i];
+            if (!p || !q || Math.hypot(q[0] - p[0], q[1] - p[1]) > v.w) continue;
+            const grad = g.createLinearGradient(p[0], p[1], q[0], q[1]);
+            grad.addColorStop(0, `rgba(255, 214, 140, ${strong * fade * (1 - 0.45 * p[2])})`);
+            grad.addColorStop(1, `rgba(255, 214, 140, ${strong * fade * (1 - 0.45 * q[2])})`);
+            g.strokeStyle = grad;
+            g.lineWidth = wide * (5 + 8 * (1 - q[2]));
+            g.beginPath();
+            g.moveTo(p[0], p[1]);
+            g.lineTo(q[0], q[1]);
+            g.stroke();
+          }
         g.restore();
+        // Come to rest, it lights the head of the tower it found.
+        const end = pts[pts.length - 1];
+        if (b.to && end && k > 0.9) glow(end[0], end[1] - 10, 30, 0.55 * fade * ease((k - 0.9) / 0.1));
         const o = v.project([b.from.x, b.from.head, b.from.z]);
         if (o) glow(o[0], o[1], 46, 0.8 * fade);
       }

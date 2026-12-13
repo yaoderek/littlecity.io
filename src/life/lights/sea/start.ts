@@ -86,6 +86,8 @@ export interface Sea {
   /** "Sail there": the helm, her course set toward the find. */
   sail(find: Find): boolean;
   /** For tests and pictures: what stands above the mist as last drawn, far sight now, the sea's marks. */
+  /** For pictures only: the answering light played from home's fire to the nearest dead beacon. */
+  rehearse(): void;
   debug(): { standing: ReturnType<Horizon['drawn']>; sight: number; answering: ReturnType<Horizon['answering']>; marks: ReturnType<typeof seaMarks> };
   dispose(): void;
 }
@@ -247,6 +249,7 @@ export function startSea(host: SeaHost): Sea {
   keysLine.textContent = touch ? t('The stick: up forward, down back, sideways to steer. Drag to look round.') : t('W and S: forward and back. A and D: steer. Drag to look round.');
   layer.appendChild(keysLine);
   let keysUp = false;
+  let helmUp = false;
   type Bubble = { el: HTMLButtonElement; key: string };
   const bubble = (ui: string, svg: string, act: (b: HTMLButtonElement) => void): Bubble => {
     const b = document.createElement('button');
@@ -417,6 +420,9 @@ export function startSea(host: SeaHost): Sea {
         host.state.seaKeys = 1;
         host.keep();
       }
+      // (Nothing stands over the sea: the guide's note waits, put away by sea.css, until she is left.)
+      const atHelm = host.jobs.frame.active === 'helm';
+      if (atHelm !== helmUp) document.documentElement.classList.toggle('lc-at-helm', (helmUp = atHelm));
       const keys = steering && host.state.seaKeys !== 1;
       if (keys !== keysUp) keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
       voyage.step(dt, host.wind(b.x, b.z));
@@ -501,10 +507,16 @@ export function startSea(host: SeaHost): Sea {
       voyage.setCourse({ id: find.id, x: find.x, z: find.z });
       return true;
     },
+    rehearse() {
+      const fire = host.plan.landing.fire;
+      const to = beacons.filter((f) => !voyage.isLit(f.id)).sort((a, c) => Math.hypot(a.x - fire.x, a.z - fire.z) - Math.hypot(c.x - fire.x, c.z - fire.z))[0];
+      horizon.answer({ x: fire.x + 0.5, z: fire.z + 0.5, head: Math.max(groundAt(fire.x, fire.z), CLOUD_TOP) + 2.4 }, to ? { id: to.id, x: to.x + 0.5, z: to.z + 0.5 } : null);
+    },
     debug: () => ({ standing: horizon.drawn(), sight, answering: horizon.answering(), marks: seaMarks(view.stage) }),
     dispose() {
       offFound();
       offRelit();
+      document.documentElement.classList.remove('lc-at-helm');
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', onBlur);

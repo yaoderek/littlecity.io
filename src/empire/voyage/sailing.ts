@@ -217,9 +217,24 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   if (boat.speed < -stopBack) boat.speed = Math.min(-stopBack, boat.speed + HELM.brake * 4 * dt);
   if (Math.abs(boat.speed) < 0.01 && goal === 0) boat.speed = 0;
   const room = Math.min(1, stop / top);
-  // W held and the shore ahead is what holds her under her share: she slides along it instead of stopping.
+  // W held, the helm let be, and the shore ahead is what holds her under her share: she slides along it instead
+  // of stopping. While she is steered the helm's own turn takes her off, as it always did: a helmsman working
+  // round a shore, the player's or a course's, is not carried another way by the slide. (Tried and put back,
+  // Sea order 03: letting the slide take a steered boat on after two or four seconds held broke the courses
+  // that sail by themselves and let her run over her top speed.)
+  const lean = leanOf(boat);
+  lean.clock += dt;
   const keep = boat.throttle > 0 && goal > 0 ? goal * SLIDE.keep : 0;
-  if (keep > 0 && stop < keep && boat.speed < keep + 1e-6 && (opts.limit?.(boat.x, boat.z) ?? 0) < 1 && slide(boat, steer, solid, keep, dt, opts)) return 1 - room;
+  // (A tick in which the shore turned her bow is told as held a little for a quarter second after: the shore
+  // has her, not the sea.)
+  const told = (): number => Math.max(1 - room, lean.clock < lean.shore ? 0.1 : 0);
+  if (keep > 0 && Math.abs(steer) <= 0.3 && stop < keep && boat.speed < keep + 1e-6 && (opts.limit?.(boat.x, boat.z) ?? 0) < 1) {
+    const h0 = boat.heading;
+    if (slide(boat, steer, solid, keep, dt, opts)) {
+      if (boat.heading !== h0) lean.shore = lean.clock + 0.25;
+      return told();
+    }
+  }
   const [dx, dz] = directionOf(boat.heading);
   const nx = boat.x + dx * boat.speed * dt, nz = boat.z + dz * boat.speed * dt;
   // The limit's end is a line she does not cross outward.
@@ -240,6 +255,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
       if (!hullFits(solid, tx, tz, th)) continue;
       boat.x = tx;
       boat.z = tz;
+      if (th !== boat.heading) lean.shore = lean.clock + 0.25;
       boat.heading = th;
       boat.speed = Math.max(Math.min(boat.speed, keep), boat.speed * (1 - Math.min(1, 1.5 * dt)));
       slid = true;
@@ -247,7 +263,20 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     }
     if (!slid) boat.speed = 0;
   }
-  return 1 - room;
+  return told();
+}
+
+interface Lean {
+  side: number;
+  until: number;
+  clock: number;
+  shore: number;
+}
+const leans = new WeakMap<Boat, Lean>();
+function leanOf(boat: Boat): Lean {
+  let lean = leans.get(boat);
+  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0 }));
+  return lean;
 }
 
 /**
@@ -256,20 +285,21 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
  * of her bow (a dead end) she drops back stern first while her bow comes round to the wider side. False when
  * nothing could be done (the old rule then holds her).
  */
-const leans = new WeakMap<Boat, { side: number; until: number; clock: number }>();
 function slide(boat: Boat, steer: number, solid: Solid, speed: number, dt: number, opts: StepOptions): boolean {
   // The side she last slid or came round to is kept for two seconds of sliding, so she never dithers between two.
-  let lean = leans.get(boat);
-  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0 }));
-  lean.clock += dt;
+  const lean = leanOf(boat);
   const kept = lean.clock < lean.until ? lean.side : 0;
   const bow = HULL[0] / 2 + 0.3, side0 = HULL[1] / 2 + 0.6;
   const need = (a: number): number => side0 + (bow - side0) * Math.max(0, Math.cos((a * Math.PI) / 180)) + 0.5;
+  // The nearest way with room to gather way again (three columns past her bow) is taken before one that only
+  // lets her creep on along the shore.
   const open = (side: number): number | null => {
-    for (const a of SLIDE.offs) if (clearAhead(solid, boat.x, boat.z, boat.heading + side * a, need(a)) >= need(a) - 1e-9) return a;
+    for (const far of [3, 0]) for (const a of SLIDE.offs) if (clearAhead(solid, boat.x, boat.z, boat.heading + side * a, need(a) + far) >= need(a) + far - 1e-9) return a;
     return null;
   };
+  // (While the player steers, the helm turns her; the slide only carries her along.)
   const turnTo = (h: number, x: number, z: number): number => {
+    if (Math.abs(steer) > 0.3) return boat.heading;
     const d = ((((h - boat.heading) % 360) + 540) % 360) - 180;
     const th = (((boat.heading + Math.sign(d) * Math.min(Math.abs(d), SLIDE.ease * dt)) % 360) + 360) % 360;
     return hullFits(solid, x, z, th) ? th : boat.heading;
