@@ -5,7 +5,8 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done but for order 05** (agent files and context windows, mine). See `LOG.md`.
+- **Phase 0, Ground: done.** Order 05: agent files in `docs/studio/agents/` (`studio-lead`, `-core`,
+  `-card` at 100K); the director stays at 200K (`STUDIO.md` section 7, "Context by role"). See `LOG.md`.
 - **Phase 1, the cores.**
   - **Sea.** Core decided (`areas/sea.md`). 02 lamp rules **merged** (`b9073cb8`): lit water, the lamp's
     reach, nothing turns her back, gold to mend, kit for gold, any ship at the helm, foundering in the rules
@@ -15,7 +16,7 @@ finished phases move to `LOG.md`.
   - **Home.** Survey running (`studio/home/01-survey`, worktree `wt-studio-home`, browser, Fable).
   - **Lighthouses** (the director's slot, `areas/lighthouses.md`). Survey running
     (`studio/lighthouses/01-survey`, worktree `wt-studio-lh`, Fable, no browser).
-- Nothing waiting to merge. Trunk `72dd10af`. Derek's local preview (port 5198) is at `b9073cb8`.
+- Nothing waiting to merge. Derek's local preview (port 5198) is at `b9073cb8`.
   Dev site https://yaoderek.github.io/littlecity-dev/ is at `38844466` (old).
 
 ## Next (in order)
@@ -26,18 +27,17 @@ finished phases move to `LOG.md`.
 2. Sea 03 returns: look at every picture for warmth (never grey), merge, **publish the dev site and send
    Derek the prepared links** (`ready=dark`, `heavy`, `driftwood`), then start Sea 04.
 3. Lighthouses survey returns: read, merge, start its order 02 (the chain's rules, no browser).
-4. Ground order 05: agent files and context windows.
-5. Fighting's first sea order straight after Sea 04: `src/life/lights/sea/acts/gun.act.ts`, the `foe` mark,
+4. Fighting's first sea order straight after Sea 04: `src/life/lights/sea/acts/gun.act.ts`, the `foe` mark,
    `guns` on a ship. Waiting on it: the bandit sloop, the sea serpent. Fighting's survey once Home's cores
    are building.
-6. Small, for a fix card: the driftwood log is small from the helm; a helper in
+5. Small, for a fix card: the driftwood log is small from the helm; a helper in
    `src/life/lights/sea/start.ts` for a passing line on the sea pill (asked by platform 04).
 
 ## Waiting on Derek
 
 Nothing blocks. Lower stakes, unanswered: whether the dev site should send analytics (it sends none); his
 yes for the walkers change and the sound fix in Free build before any deploy (`STUDIO.md` section 3,
-rule 2).
+rule 2); whether he wants the director's window at 400K (his to set; `/autocompact` raises it for every chat on that model).
 
 To confirm when he next plays, not before: hours (my pick 10–12 over five or more days); fleet command
 from the view above with one helm takeable; blocks already cost gold (55, then 10% dearer each) and whether

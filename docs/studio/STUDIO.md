@@ -316,13 +316,17 @@ result. Do not wake a finished agent, except for a quick correction while it is 
 
 ### Context by role
 
-Derek wants your context large and the agents' small. What is known (checked 2026-12-12, Claude Code
-2.1.332): `~/.claude/settings.json` has `"autoCompactWindow": 200000`, inherited by every session and
-sub-agent; a custom agent file (`.claude/agents/<name>.md`) can set a **lower** `autoCompactWindow` in its
-frontmatter. Not known: whether the window can be raised for one chat without raising it for every chat on
-his Mac. Find out as part of the ground work (try a project-level setting for this workspace; use the
-`update-config` skill), then set: you about 400K, lead and core agents 200K, card agents 100K. A card that
-compacts at all was too big a card.
+Derek wants your context large and the agents' small. Settled 2026-12-13 (Claude Code 2.1.332):
+
+- `~/.claude/settings.json` has `"autoCompactWindow": 200000`, set by Derek on purpose after a spend audit.
+  Every chat and every sub-agent inherits it. Do not change it.
+- An agent file can only **lower** the window for a sub-agent. The three kinds of run are agent files in
+  `docs/studio/agents/` (`studio-lead`, `studio-core` at the inherited 200K; `studio-card` at 100K),
+  installed by copying into `prague/.claude/agents/` (see the README there). They also carry the standing
+  rules and take away the tool for starting further agents. A card that compacts at all was too big a card.
+- Nothing raises the window for one chat only. A project setting in the shared `prague` folder would raise
+  it for every chat there; `/autocompact <tokens>` saves it per model for every project. So **you stay at
+  200K** and keep your state in `BOARD.md` and the briefs. If Derek wants you at 400K it is his to set.
 
 Whatever the window, assume anything older than about 80 turns survives only as a summary. Decisions go to
 `BOARD.md` and the briefs as they happen.
