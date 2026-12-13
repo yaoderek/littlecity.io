@@ -8,6 +8,7 @@ import { greatLighthouseReach } from '@/empire/light';
 import { EMPIRE_SIZE, generateEmpireWorld } from '@/world/big/empire-world';
 import { createEmpire, type Empire } from '../../lights-api';
 import { BEACON } from '../tuning';
+import { newChain } from './state';
 import { CHAIN, GREAT } from './tuning';
 
 afterAll(() => setMapSize(48));
@@ -58,7 +59,7 @@ describe('the chain on seed 7', () => {
     expect(e.lighthouses().every((l) => l.state === 'dead')).toBe(true);
     expect(e.nextLighthouse()?.id).toBe('beacon');
     expect(e.beaconPrice).toBe(900);
-    expect((e.snapshot() as { chain: unknown }).chain).toEqual({ begun: [] });
+    expect((e.snapshot() as { chain: unknown }).chain).toEqual(newChain());
   });
 
   test('a save whose chain is broken loads with what was lit still lit', () => {
@@ -77,20 +78,20 @@ describe('the chain on seed 7', () => {
     const e = opened({ ...fixture('save-beacon-lit'), chain: { begun: ['beacon-4', 'beacon'] } });
     expect(stateOf(e, 'beacon-4')).toBe('contested');
     expect(stateOf(e, 'beacon')).toBe('lit');
-    expect((e.snapshot() as { chain: unknown }).chain).toEqual({ begun: ['beacon-4', 'beacon'] });
+    expect((e.snapshot() as { chain: unknown }).chain).toMatchObject({ begun: ['beacon-4', 'beacon'] });
   });
 
   test('each one is bought at its own price, out of order too; a fort never; the Great one last', () => {
     const e = opened({ ...fixture('save-beacon-lit'), gold: 100_000 });
     for (const l of plan.lighthouses) e.found(l.id);
-    // Number 3 before 2: its own 2,000.
-    expect(e.relight('beacon-3')).not.toBeNull();
-    expect(e.gold).toBe(100_000 - 2000);
+    // Number 4 before 2 and 3: its own 2,600 (2 and 3 want oil and blocks carried out first: price.test.ts).
+    expect(e.relight('beacon-4')).not.toBeNull();
+    expect(e.gold).toBe(100_000 - 2600);
     expect(e.nextLighthouse()?.id).toBe('beacon-2');
     // The fort is not bought; nor the Great one while any of the ten is dark.
     expect(e.relight('fort:red-sails')).toBeNull();
     expect(e.relight(GREAT.id)).toBeNull();
-    expect(e.gold).toBe(98_000);
+    expect(e.gold).toBe(97_400);
     expect(e.lighthouses().map((l) => l.gold)).toEqual([...CHAIN.gold, CHAIN.great]);
   });
 

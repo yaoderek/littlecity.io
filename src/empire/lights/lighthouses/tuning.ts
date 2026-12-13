@@ -15,6 +15,19 @@ export const CHAIN = {
   farAfter: 3,
   /** The empire map's side (EMPIRE_SIZE; a test holds them equal): the Great one's reach is set by it. */
   map: 256,
+  /** What a number nobody claims wants carried out to it besides its gold (order 03): oil to 2, blocks to 3. */
+  carried: { 2: [{ what: 'oil', count: 4 }], 3: [{ what: 'blocks', count: 40 }] } as Partial<Record<number, readonly { what: 'oil' | 'blocks'; count: number }[]>>,
+  /** A plain lighthouse's gift (a number nobody claims): blocks. */
+  plainGift: 12,
+} as const;
+
+/**
+ * What can be carried out to a lighthouse, a boatload at a time (`load`, then `carryUp`). Oil is bought at the
+ * quay as it goes aboard (`gold` a cask); blocks come out of her own. `trip`: one boatload, by her kind.
+ */
+export const CARGO = {
+  oil: { gold: 50, trip: { first: 2, skiff: 2, cog: 6, galleon: 12 } },
+  blocks: { trip: { first: 10, skiff: 10, cog: 30, galleon: 60 } },
 } as const;
 
 /** The Great one's number and id, as the world places it (src/world/big/lighthouses.ts). */

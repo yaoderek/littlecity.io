@@ -18,6 +18,7 @@ import type { Cost, Spent } from './blocks';
 import type { Owner } from './own';
 import type { LightsState } from './state';
 import type { fortNow } from '../fighting/war';
+import type { LighthouseClaim, LighthouseHandle, RelightBlock } from '../lighthouses/claim';
 
 export interface Ctx {
   /** The saved state (never replaced: the same object for the whole game). */
@@ -175,4 +176,10 @@ export interface Ctx {
   lighthouseGold(id: string): number | null;
   lighthouseRefuses(id: string): 'fort' | 'great' | null;
   lighthouseReach(id: string): { light: number; water: number } | null;
+  /** A lighthouse's folder claims its number (in its rules' install): its price, guard and gift (lighthouses/claim.ts). */
+  claimLighthouse(claim: LighthouseClaim): LighthouseHandle;
+  /** Why it cannot be relit now, or null (Sea's relight asks). */
+  relightBlock(id: string): RelightBlock | null;
+  /** Sea's relight has just lit it: the chain gives its gift, once. */
+  lighthouseRelit(id: string): void;
 }

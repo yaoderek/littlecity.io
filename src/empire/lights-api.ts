@@ -282,6 +282,10 @@ export interface Lighthouse extends LighthousePlace {
   state: 'lit' | 'contested' | 'dead';
   gold: number;
 }
+/** What is carried out to a lighthouse, a boatload at a time, as part of its price (order Lighthouses 03). */
+export type Carried = 'oil' | 'blocks';
+/** Why a lighthouse cannot be relit now: the Great one before the ten, a fort, its guard, carried things owed, gold. */
+export type RelightBlock = 'asleep' | 'fort' | 'guarded' | 'owed' | 'gold';
 
 /** A good a survivor town makes or wants (any carried good but ship goods). */
 export type Good = Exclude<ChainLink['good'], 'ship'>;
@@ -357,6 +361,10 @@ export interface EmpireEvents {
   found: { id: string; kind: FindKind; x: number; z: number };
   /** A dead beacon was relit: the shell adds `light` to the light field. */
   relit: { id: string; light: Light };
+  /** Carried things set down at a lighthouse (`carryUp`): `n` now, `given` in all, `of` its price. */
+  carried: { id: string; what: Carried; n: number; given: number; of: number };
+  /** A relit lighthouse's gift came home, once: `name` its folder's (a plain one's: its id). */
+  lighthouseGift: { id: string; name: string };
   /**
    * Gold came in (already counted in `gold`). `why`: `'rate'` is a producer's steady income (round sums as it
    * accrues; the town draws nothing for it: passive income); every other `why` is one-time pay, shown with a
@@ -366,7 +374,7 @@ export interface EmpireEvents {
    */
   earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' | 'sawpit' | 'quarry' };
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'woodcutter' | 'fire' | 'sawpit' | 'quarry' | 'lighthouse' };
   /** Stage 4: a ship slides down the slip. */
   launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
   /** Stage 5a: a survivor town joined the empire: its light is the player's now (drop the `Light.town` flag). */
@@ -633,6 +641,20 @@ export interface Empire {
   farLighthouse(): { id: string; x: number; z: number } | null;
   /** What relighting one costs (a fort: 0, it is won by beating its nation); null if it is none of the chain. */
   lighthousePrice(id: string): { gold: number } | null;
+  /** What that lighthouse still wants carried out, each kind its price has (0: all set down; lit: none); null if it is none of the chain. */
+  owed(id: string): Partial<Record<Carried, number>> | null;
+  /**
+   * Load one boatload of `what` onto a craft (default the first boat, mended and afloat; or a ship's id): her kind's
+   * trip, or less if less is owed by the dead lighthouses or she has less. Oil is bought as it goes aboard
+   * (50 gold a cask); blocks come out of her blocks. Answers how many went aboard (0: none). One craft carries at a time.
+   */
+  load(what: Carried, craft?: 'first' | number): number;
+  /** What is aboard for the lighthouses, and on which craft (nothing while her hull lies sunk with it in her hold). */
+  aboard(): { oil: number; blocks: number; craft: 'first' | number };
+  /** Set down at this lighthouse what is aboard that it still wants (its guard willing): contested from now; `carried` for each kind. Answers what was set down. */
+  carryUp(id: string): Record<Carried, number>;
+  /** Why this lighthouse cannot be relit now, or null (the voyage's own checks aside: seen, mended, already lit). */
+  relightBlock(id: string): RelightBlock | null;
   /** The hulls lying where they sank. */
   sunk(): readonly Sunk[];
   /** A craft founders at a point (the voyage, with wrecks on): she becomes a sunk record; answers its id. */
