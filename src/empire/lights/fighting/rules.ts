@@ -86,10 +86,11 @@ export function installFighting(ctx: Ctx): void {
     if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) return false;
     // Never while a hold is on; one due in the night waits for morning.
     if (held.why.size > 0 || held.part === 'dusk' || held.part === 'night') return false;
-    const first = r.count === 0;
     const id = r.nextId++;
-    // Its kind (raiders/<name>/), drawn among those installed; none installed: as before.
-    const kind = chooseRaider(ctx, id, r.count, first);
+    // Its kind (raiders/<name>/), drawn among those installed; none installed: as before. The first raid is the
+    // gentle one only with a kind that may come first (one a scene asked for may not).
+    const kind = chooseRaider(ctx, id, r.count, r.count === 0);
+    const first = r.count === 0 && (!kind || kind.odds({ count: 0, first: true }) > 0);
     const size = kind ? kind.size(ctx.awake(), first) : raidSize(ctx.awake(), first);
     const friend = ctx.townList.find((t) => stanceOf(ctx.townOf(t.id).standing) === 'friendly');
     const warned = friend !== undefined;
