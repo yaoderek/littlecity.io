@@ -130,3 +130,17 @@ Builder, 2026-12-13. Pictures are of the built game at 1440 × 900, in `.context
    night lines for them can go.
 4. `src/render/worldmap-pass.ts`: `MapShared` does not name the three new uniforms; they reach the map through the
    spread at run time. Add the names.
+
+## Director's notes (after the merge)
+- Merged whole (`40463dbb`). Seen by me in the agent's pictures (`after-beacon-round`,
+  `after-firstlight-astern`, `before-` and `after-new-7`) and on the preview at `40463dbb`: a fresh
+  game's mist is cream and peach where it was lilac-blue; at the helm in `ready=beacon` the sky is cream
+  and the bank amber; `ready=night` is plum with the fire's own warm light. The land did not move.
+- Not met: "anywhere". Faint level slabs on the horizon in `after-beacon-round.png`, and a striped
+  lighthouse nobody has seen showing faintly in the bank in `ready=beacon` (x 305, y 340 at the helm). A
+  fix card on the board, not urgent: a sharp eye finds them, a player sailing does not.
+- Asks 1, 3 and 4 (the packing tests in `horizon.test.ts` and `seaInto`; the marks told the hour from
+  `boat.system.ts`; `MapShared`'s three names) are one small Sea card, "the sea's loose ends", logic
+  only, written when a sea order next opens those files. Nothing a player sees waits on it.
+- The cost was read on the main thread only. Derek's own play at 1440p is the reading that counts: ask
+  him about the helm's smoothness when he next sails.

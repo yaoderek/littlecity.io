@@ -50,3 +50,25 @@ relight plays).
 Any lighthouse's own folder (06). Guards, fights, a town's wants. New kinds of carried thing. Sea's hold.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-13, before the start)
+Written before much of the trunk it now starts from. What has changed:
+- **Port 5318. About 140 turns.** Worktree `wt-studio-price`. Home 06a2 is working in `src/ui/lights/**`,
+  `src/life/lights/shore/**`, `src/life/lights/home/**` and the guide: stay out of those.
+- **06a has merged**: `firstlight/`, `dry-lamp/` and `fallen-tower/` exist with their rules, gift lines
+  (`firstlight.gift`, `dry-lamp.gift`, `fallen-tower.gift`: "Nothing shows them yet") and scenes
+  (`ready=firstlight`, `ready=dry-lamp`, `ready=fallen-tower`), built with `lieOff` in
+  `firstlight/firstlight.scene.ts`. So: `ready=price` is built with `lieOff` where it fits; the gift shown
+  once says the lighthouse's own gift line when it has one and the plain line when it has none; and
+  `contested.png`, `carry.png`, `relight.png`, `gift.png` are also taken in `ready=dry-lamp`, and
+  `gift.png` once more in `ready=firstlight` (24 blocks, the first gift she ever gets).
+- **She lies on open water** (Sea 03d, `homeBerth`), not against the pier: what waits to be loaded stands
+  on the pier's end nearest her berth, and loading is a click on it from the town's view.
+- **Words at sea** go through the sea's pill and `show.say` / `sayAtSea` as Sea 10 left them (its Result
+  in `docs/studio/areas/sea/orders/10-the-helm-in-a-fight.md`); nothing new is drawn over the sea
+  (Platform 07's rule), and a pill hidden by `host.hidden()` is not shown by force.
+- **The mist is warm now** (Sea 03b, 03e): the far cloud is cream to amber by day, deep amber over the
+  dark. `dead.png`, `contested.png` and `lit.png` from 20 columns are judged against that cloud, by day
+  and once by night: lanterns and smoke must read on amber, not on the old grey.
+- Never run a test command with no file named. Scene tests can take 60 s beside other agents: run a
+  timed-out one again alone before believing it.
