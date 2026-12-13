@@ -194,6 +194,8 @@ ${MIST_GLSL}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
+uniform vec4 uWarmAt[2];   // Home 05b, a flame's light (warmlight.ts): where it burns (world) and its reach, columns
+uniform vec4 uWarmCol[2];  // ... its colour by the flame, and its strength (0: none)
 #endif    // Seasons: festival lights up; halos take each light's own colour
 #ifdef PERSP
 // Fly mode. uEye is the eye, uRight and uUp are the screen's right and up times the tangent of the
@@ -422,6 +424,42 @@ void main(){
   float facing = mix(dot(decN(sid), uLightView), 1.0, bg);
   g *= mix(uShadeTint, uTint, smoothstep(-0.15, 0.35, facing));
   g = mix(vec3(dot(g, LUM)), g, uSat) + uLift;
+#ifdef LIGHT_MIST
+  // Home 05b: a flame lights what is round it (warmlight.ts has the same arithmetic as warmAt(); change
+  // both together). At the world point under the pixel, by how near the flame is and how the surface faces
+  // it, the thing's own colours come back out of the night, warmed: amber by the flame, rose where the
+  // light gives out into the plum. The falloff ends level, so there is no edge, and it breathes a little.
+  if (uWarmCol[0].a + uWarmCol[1].a > 0.0) {
+    vec2 ndcW = vUv * 2.0 - 1.0;
+    float dW = texture(tDepth, vUv).x;
+#ifdef PERSP
+    vec3 rayW = uForward + uRight * ndcW.x + uUp * ndcW.y;
+    vec3 pW = uEye + rayW * linZ(dW);
+    if (bg > 0.5) pW = rayW.y < -1e-4 ? uEye + rayW * ((uFogY - uEye.y) / rayW.y) : vec3(-1e5);
+#else
+    vec3 oW = uEye + uRight * ndcW.x + uUp * ndcW.y;
+    vec3 pW = oW + uForward * (uNear + dW * uDepthRange);
+    if (bg > 0.5) pW = oW + uForward * ((uFogY - oW.y) / min(uForward.y, -1e-4));
+#endif
+    vec3 nV = decN(sid);
+    vec3 nW = bg > 0.5 ? vec3(0.0, 1.0, 0.0) : normalize(normalize(uRight) * nV.x + normalize(uUp) * nV.y - normalize(uForward) * nV.z);
+    for (int i = 0; i < 2; i++) {
+      float a = uWarmCol[i].a;
+      if (a <= 0.0) continue;
+      float breath = 1.0 + 0.03 * sin(uTime * 7.3 + float(i) * 2.1) + 0.022 * sin(uTime * 12.9 + 1.7 + float(i)) + 0.014 * sin(uTime * 23.1 + float(i) * 0.7);
+      vec3 toL = uWarmAt[i].xyz - pW;
+      float dL = length(toL);
+      float fall = 1.0 - smoothstep(0.0, uWarmAt[i].w * breath, dL);
+      float k = a * breath * pow(fall, 1.2) * (0.16 + 0.84 * smoothstep(-0.35, 0.5, dot(nW, toL / max(dL, 1e-3))));
+      // (Its own colour in the flame's light, greens and blues drawn toward gold as a fire draws them; a
+      // touch brighter than by day close in, as things by a fire are.)
+      vec3 warm = mix(vec3(1.08, 0.56, 0.58), uWarmCol[i].rgb, smoothstep(0.05, 0.6, fall));
+      vec3 lit = mix(col, vec3(dot(col, LUM)), 0.6) * warm * (1.0 + 0.1 * fall);
+      // (Never a level patch by the flame: the share only nears one.)
+      g = mix(g, lit, 1.0 - exp(-1.5 * k));
+    }
+  }
+#endif
   g = mix(g, col, glow);
   if (uGlow > 0.01 && uHalo > 0.0) {
     // A warm halo round anything lit: two rings of taps on the glow channel.

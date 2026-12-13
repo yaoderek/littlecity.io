@@ -1,10 +1,10 @@
 // Firelight on the page (Home 05: the first night is warm). Owner: Home (src/ui/lights).
 //
-// The renderer grades the whole page by the hour and has no light that falls on one place: a wash drawn in
-// the town is graded with the night and comes out plum, never amber. So the light a flame throws is laid over
-// the finished picture here, directly above the canvas and under every piece of the interface: for each pool
-// the town reports (the landing's fire, src/life/lights/shore/firepool.system.ts; the homes' doors and
-// windows, src/life/lights/doorlight.system.ts) two soft ovals in the shape the pool has on the ground,
+// The landing's fire and the promised boat's lantern are lights in the picture itself (Home 05b:
+// src/render/warmlight.ts, read by the composite pass). The homes' doors and windows are many and small, and
+// their light is still laid over the finished picture here, directly above the canvas and under every piece
+// of the interface: for each pool the town reports (src/life/lights/doorlight.system.ts) two soft ovals in
+// the shape the pool has on the ground,
 //
 //   warm    multiplied over the page: takes the night's blue out of what stands in the pool
 //   light   dodged over that: lifts it by the firelight's own colour, strongest at the flame
@@ -18,7 +18,7 @@
 import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
 import { doorPoolsOn } from '@/life/lights/doorlight.system';
-import { firePoolOn } from '@/life/lights/shore/firepool.system';
+import { paleOn } from '@/life/lights/shore/firepool.system';
 import { lanternOn } from '@/life/lights/shore/lantern.system';
 
 export interface Firelight {
@@ -113,18 +113,17 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
     frame(map) {
       let n = 0;
       if (!map) {
-        const fire = firePoolOn(stage);
-        if (fire) put(n++, fire.x, fire.y, fire.z, fire.reach, 1.6, fire.strength);
         const doors = doorPoolsOn(stage);
+        // (The doors' light pales with the fire's as the dawn comes: gone before the ground is in colour.)
+        const pale = paleOn(stage);
         for (let i = 0; i < doors.length && n < DOORS + 1; i++) {
           const d = doors[i]!;
-          put(n++, d.x, d.y, d.z, d.reach, 0.5, d.strength);
+          if (d.strength * pale > 0.01) put(n++, d.x, d.y, d.z, d.reach, 0.5, d.strength * pale);
         }
       }
       const l = map ? null : lanternOn(stage);
       if (l) {
         const c = worldToScreen([l.x, l.y, l.z]);
-        put(n++, l.x, 0, l.z, 1.2, 0.2, l.strength * 0.8);
         lantern.style.transform = `translate(${c[0].toFixed(1)}px, ${c[1].toFixed(1)}px)`;
         lantern.style.opacity = l.strength.toFixed(3);
       }

@@ -13,8 +13,10 @@
 //                   (src/render/grade.ts, `useEmpireNight`): indigo and plum, peach at dawn. Free build never
 //                   loads an Empire, so its night is as it was.
 
-import { defineSystem, type LifeStage } from '@/life/api';
+import { defineSystem, type LifeStage, type TimeSignal } from '@/life/api';
+import { partPhases } from '@/life/signals';
 import { useEmpireNight } from '@/render/grade';
+import { useWarmLight } from '@/render/warmlight';
 import type { Empire } from '@/empire/lights-api';
 import { empireOf, landingOf } from '../empire';
 import { firePoint, firstNight } from './fire';
@@ -41,12 +43,40 @@ export function poolReach(e: PoolEmpire): number {
   return (POOL_R + POOL_STEP * sparsBurnt(e)) * (0.75 + 0.25 * glow);
 }
 
-/** How strong the pool is, 0 to 1: nothing by day, full in the dark, lower over embers (pure). */
-export function poolStrength(e: PoolEmpire, dark: number): number {
+/** Each spar burnt this first night makes the flames this much taller (Home 05b: each spar is seen to matter). */
+export const SPAR_TALL = 0.2;
+/** How tall the flames stand, times their own height: 1 with no spar burnt (and on any later night), taller by each spar (pure). */
+export function sparTall(e: PoolEmpire): number {
+  return 1 + SPAR_TALL * sparsBurnt(e);
+}
+
+/** How far through the dawn the pool is gone (Home 05b: it pales as the sky lightens, before the ground is in colour). */
+export const POOL_GONE = 0.4;
+
+/**
+ * How strong the pool is, 0 to 1: nothing by day, full in the dark, lower over embers; `dawn` is how far
+ * through the dawn the hour is (0 at any other hour): the pool pales from its first grey and is gone at
+ * POOL_GONE of it (pure).
+ */
+export function poolStrength(e: PoolEmpire, dark: number, dawn = 0): number {
   const glow = firstNight(e) ? Math.max(0.2, Math.min(1, e.glow ?? 1)) : 1;
   const k = Math.max(0, Math.min(1, (dark - 0.2) / 0.6));
-  return k * k * (3 - 2 * k) * (0.7 + 0.3 * glow);
+  const d = Math.max(0, Math.min(1, dawn / POOL_GONE));
+  return k * k * (3 - 2 * k) * (0.7 + 0.3 * glow) * (1 - d * d * (3 - 2 * d));
 }
+
+/** How far through the dawn the hour is, 0 to 1 (0 at any other hour). */
+export function dawnOf(time: TimeSignal): number {
+  if (!time.isDawn) return 0;
+  const span = partPhases().dawn;
+  return Math.max(0, Math.min(1, (time.phase - span.start) / (span.end - span.start)));
+}
+
+/** The light is hung this far above the fire's foot (so level ground takes it), and reaches this much past the pool's rule. */
+const LIGHT_UP = 1.5;
+const LIGHT_REACH = 2.3;
+/** The pool's strength (0 to 1) as the light's: over 1 by the flame, where everything is fully in its light. */
+const LIGHT_GAIN = 1.7;
 
 interface State {
   stage: LifeStage;
@@ -57,6 +87,10 @@ interface State {
   night: boolean;
   /** How dark the hour is, 0 (day) to 1 (deep night). */
   dark: number;
+  /** 1 through the night, down to 0 at POOL_GONE of the dawn: every flame's light on the page pales by it. */
+  pale: number;
+  /** How tall the flames stand for the spars burnt, as drawn (eased toward `sparTall`). */
+  tall: number;
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -72,11 +106,21 @@ export function darkOn(stage: LifeStage): number {
   return states.get(stage)?.dark ?? 0;
 }
 
+/** How tall the landing's flames stand now for the spars burnt (1: their own height; eased, so they grow and settle). */
+export function flameTallOn(stage: LifeStage): number {
+  return states.get(stage)?.tall ?? 1;
+}
+
+/** How much of a flame's light is left on the page as the dawn comes: 1 through the night, 0 from POOL_GONE of the dawn. */
+export function paleOn(stage: LifeStage): number {
+  return states.get(stage)?.pale ?? 1;
+}
+
 export default defineSystem<State>({
   id: 'lights.shore.firepool',
   order: 38,
   create(ctx) {
-    const st: State = { stage: ctx.stage, reach: POOL_R, strength: 0, at: null, night: false, dark: 0 };
+    const st: State = { stage: ctx.stage, reach: POOL_R, strength: 0, at: null, night: false, dark: 0, pale: 1, tall: 1 };
     states.set(ctx.stage, st);
     return st;
   },
@@ -87,16 +131,25 @@ export default defineSystem<State>({
       useEmpireNight(st.night);
     }
     st.dark = e ? Math.max(0, Math.min(1, (1 - signals.time.light - 0.2) / 0.6)) : 0;
+    const d = Math.max(0, Math.min(1, dawnOf(signals.time) / POOL_GONE));
+    st.pale = 1 - d * d * (3 - 2 * d);
+    // Up in under a second when a spar goes on; down over the first minutes of the morning, never at a jump.
+    const tall = e ? sparTall(e) : 1;
+    st.tall += (tall - st.tall) * Math.min(1, dt * (tall > st.tall ? 2.5 : 0.25));
     const fire = e ? landingOf(ctx.stage)?.fire : null;
     const top = e ? firePoint(ctx.stage) : null;
     st.at = fire && top ? { x: fire.x, y: top.y - 1, z: fire.z } : null;
-    const want = e && st.at ? poolStrength(e, 1 - signals.time.light) : 0;
-    // Up in about half a second when a spar goes on; down slowly as it burns.
-    st.strength += (want - st.strength) * Math.min(1, dt * (want > st.strength ? 4 : 1.2));
+    const want = e && st.at ? poolStrength(e, 1 - signals.time.light, dawnOf(signals.time)) : 0;
+    // Up in about half a second when a spar goes on; down slowly as it burns (and no slower than the dawn comes).
+    st.strength += (want - st.strength) * Math.min(1, dt * (want > st.strength ? 4 : signals.time.isDawn ? 3 : 1.2));
     if (e) st.reach += (poolReach(e) - st.reach) * Math.min(1, dt * (poolReach(e) > st.reach ? 4 : 0.8));
+    // Home 05b: the fire is a light in the picture itself (the renderer's, on only in an Empire).
+    // It comes on with the dark: by day and in the dusk's first gold it would only bleach the grass round the fire.
+    if (st.night) useWarmLight(0, st.at && st.strength > 0.01 ? { x: st.at.x, y: st.at.y + LIGHT_UP, z: st.at.z, reach: st.reach * LIGHT_REACH, strength: st.strength * LIGHT_GAIN * Math.min(1, st.dark * 1.6) } : null);
   },
   dispose(st) {
     if (st.night) useEmpireNight(false);
+    if (st.night) useWarmLight(0, null);
     states.delete(st.stage);
   },
 });

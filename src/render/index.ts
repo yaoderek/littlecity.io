@@ -58,6 +58,7 @@ import {
   type SeaBounds,
 } from './camera';
 import { gradeAt } from './grade';
+import { WARM_LIGHTS, warmLights } from './warmlight';
 import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
@@ -552,6 +553,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistCol: { value: ((v) => (setSrgb(v, PALETTE.paper), v.multiply(new THREE.Vector3(0.88, 0.895, 0.915))))(v3().value) },
     uLampCol: { value: new THREE.Vector3(1.0, 0.86, 0.6) },
     uMistSnow: { value: 0 },
+    // Home 05b: a flame's light (LIGHT_MIST only; warmlight.ts)
+    uWarmAt: { value: Array.from({ length: WARM_LIGHTS }, () => new THREE.Vector4()) },
+    uWarmCol: { value: Array.from({ length: WARM_LIGHTS }, () => new THREE.Vector4()) },
     // fly mode only (the PERSP variants)
     uFocal: { value: 1 },
     uInkW: { value: new THREE.Vector4() },
@@ -1985,6 +1989,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       cu.uFestive.value = festive;
       cu.uFog.value = sf.fog;
       cu.uMistSnow.value = mistTex ? Math.min(1, Math.max(0, sf.snow[0] ?? 0)) : 0;
+      if (mistTex) {
+        // Home 05b: the flames' lights, in an Empire only (the fire amber, the boat's lantern a paler gold).
+        const warm = warmLights();
+        for (let i = 0; i < WARM_LIGHTS; i++) {
+          const w = warm[i];
+          cu.uWarmAt.value[i]!.set(w?.x ?? 0, w?.y ?? 0, w?.z ?? 0, w?.reach ?? 0);
+          if (i === 0) cu.uWarmCol.value[i]!.set(1.3, 0.74, 0.36, w?.strength ?? 0);
+          else cu.uWarmCol.value[i]!.set(1.3, 0.86, 0.46, w?.strength ?? 0);
+        }
+      }
       if (mistTex) {
         // The cloud answers the weather and the year (render/cloud.ts): its colours, its banks carried faster
         // by the wind (and faster still in rain), the fog thickening its veil and softening its border.

@@ -66,10 +66,30 @@ interface Key {
 // Free build's night is the values of src/style/look.ts and never these. An Empire's first night is spent
 // sitting by a fire, so its dark is deeper and warmer in hue: indigo on the faces turned to the sky, plum on
 // those turned away, so that amber firelight and lit windows are the brightest things on the page; and its
-// dawn comes up peach, not violet. Only an Empire's town turns these on (src/life/lights/shore/
+// dawn comes up warm (below). Only an Empire's town turns these on (src/life/lights/shore/
 // firepool.system.ts), and turns them off as it goes.
 const EMPIRE_NIGHT: Key = { tint: rgb('#4f4aa8'), shade: rgb('#3d2c78'), chroma: 1, contrast: 2.6, sea: 0.62, lift: rgb('#150b26'), ink: rgb('#120a28'), sat: 0.98, slope: GRADE.nightSlope, cast: GRADE.nightCast };
-const EMPIRE_DAWN: Key = { tint: rgb('#ffe3cc'), shade: rgb('#e4c3c8'), chroma: GRADE.dawnChroma, contrast: GRADE.dawnContrast, sea: GRADE.dawnSea, lift: rgb('#0a0506'), ink: rgb('#3f2c33'), sat: 1, slope: GRADE.dawnSlope, cast: GRADE.dawnCast };
+// Home 05b: the Empire's dawn and dusk are three steps each, never one blend. A straight blend of indigo and a
+// pale peach passes through grey-violet (the dullest frame of the first morning); these go by way of colours
+// that are each warm and full: at dawn rose first (the sea takes it before the land: `sea` above 1), then
+// apricot, then gold on the grass with the day's long shadows, then the day; at dusk the same going down.
+// Each stop is [how far through the stretch, the key there]; between stops the keys are blended straight.
+const ROSE: Key = { tint: rgb('#c96c96'), shade: rgb('#804392'), chroma: 0.92, contrast: 1.9, sea: 1.12, lift: rgb('#1c0a1c'), ink: rgb('#241030'), sat: 1.06, slope: 0.5, cast: 0.45 };
+const APRICOT: Key = { tint: rgb('#ffb486'), shade: rgb('#c97c98'), chroma: 1.2, contrast: 1.5, sea: 1.06, lift: rgb('#10060a'), ink: rgb('#3a2030'), sat: 1.06, slope: 0.5, cast: 0.62 };
+const GOLD: Key = { tint: rgb('#ffe2a6'), shade: rgb('#e6b7a4'), chroma: 1.25, contrast: 1.2, sea: 1, lift: rgb('#070302'), ink: rgb('#402c2c'), sat: 1.04, slope: 0.55, cast: 0.7 };
+const PLUM: Key = { tint: rgb('#8f549c'), shade: rgb('#5c3486'), chroma: 1.05, contrast: 2.3, sea: 0.86, lift: rgb('#190a22'), ink: rgb('#1a0c2c'), sat: 1.02, slope: 0.9, cast: 0.4 };
+type Stop = readonly [number, Key];
+/** The Empire's dawn, night to day: rose at a quarter, apricot at a half, gold at three quarters. */
+const dawnStops = (k: Record<'day' | 'night', Key>): Stop[] => [[0, k.night], [0.25, ROSE], [0.5, APRICOT], [0.75, GOLD], [1, k.day]];
+/** The Empire's dusk, day to night: gold, rose, plum (the day's last stretch already leans a quarter to `lean`). */
+const duskStops = (k: Record<'day' | 'night', Key>, lean: Key): Stop[] => [[0, lean], [0.28, GOLD], [0.52, { ...APRICOT, tint: rgb('#fcae84'), shade: rgb('#b06a9c'), contrast: 1.5, sea: 1.02, sat: 1.12 }], [0.76, PLUM], [1, k.night]];
+function along(stops: Stop[], w: number): Key {
+  for (let i = 1; i < stops.length; i++) {
+    const [w0, a] = stops[i - 1]!, [w1, b] = stops[i]!;
+    if (w <= w1 || i === stops.length - 1) return blend(a, b, Math.min(1, Math.max(0, (w - w0) / (w1 - w0))));
+  }
+  return stops[0]![1];
+}
 let empireNight = false;
 /** An Empire's town is on the page (true) or gone (false): its night and dawn are its own. Free build never calls this. */
 export function useEmpireNight(on: boolean): void {
@@ -79,7 +99,7 @@ export function useEmpireNight(on: boolean): void {
 export const empireNightOn = (): boolean => empireNight;
 
 function keys(): Record<'day' | 'dusk' | 'night' | 'dawn', Key> {
-  if (empireNight) return { ...freeKeys(), night: EMPIRE_NIGHT, dawn: EMPIRE_DAWN };
+  if (empireNight) return { ...freeKeys(), night: EMPIRE_NIGHT };
   return freeKeys();
 }
 function freeKeys(): Record<'day' | 'dusk' | 'night' | 'dawn', Key> {
@@ -117,9 +137,12 @@ export function gradeAt(time: TimeSignal): Grade {
     // The last stretch of the day already leans warm, so dusk does not switch on.
     key = blend(k.day, k.dusk, 0.25 * smooth((within - 0.9) / 0.1));
   } else if (time.part === 'dusk') {
-    key = within < DUSK_PEAK ? blend(k.day, k.dusk, 0.25 + 0.75 * smooth(within / DUSK_PEAK)) : blend(k.dusk, k.night, smooth((within - DUSK_PEAK) / (1 - DUSK_PEAK)));
+    if (empireNight) key = along(duskStops(k, blend(k.day, k.dusk, 0.25)), within);
+    else key = within < DUSK_PEAK ? blend(k.day, k.dusk, 0.25 + 0.75 * smooth(within / DUSK_PEAK)) : blend(k.dusk, k.night, smooth((within - DUSK_PEAK) / (1 - DUSK_PEAK)));
   } else if (time.part === 'night') {
     key = k.night;
+  } else if (empireNight) {
+    key = along(dawnStops(k), within);
   } else {
     key = within < DAWN_PEAK ? blend(k.night, k.dawn, smooth(within / DAWN_PEAK)) : blend(k.dawn, k.day, smooth((within - DAWN_PEAK) / (1 - DAWN_PEAK)));
   }

@@ -2,9 +2,11 @@
 // the lantern after the third spar.
 import { afterEach, describe, expect, test } from 'vitest';
 import type { TimeSignal } from '@/life/api';
-import { empireNightOn, gradeAt, useEmpireNight } from '@/render/grade';
-import { POOL_R, POOL_STEP, poolReach, poolStrength, sparsBurnt } from './firepool.system';
-import { LANTERN_OUT, lanternPlace, lanternWanted } from './lantern.system';
+import { partPhases, timeAt } from '@/life/signals';
+import { empireNightOn, gradeAt, gradeColor, useEmpireNight } from '@/render/grade';
+import { POOL_GONE, POOL_R, POOL_STEP, poolReach, poolStrength, sparsBurnt, sparTall } from './firepool.system';
+import { lanternWanted } from './lantern.system';
+import { ANCHOR_OFF, FIRST_FAR, onRun, stations } from './promised';
 
 afterEach(() => useEmpireNight(false));
 
@@ -39,6 +41,16 @@ describe('the pool of firelight', () => {
   });
 });
 
+describe('each spar is seen to matter', () => {
+  test('the flames stand taller by each spar burnt in the first night, and their own height on any other', () => {
+    expect(sparTall(night(5))).toBe(1);
+    expect(sparTall(night(4))).toBeGreaterThan(1.15);
+    expect(sparTall(night(3)) - sparTall(night(4))).toBeGreaterThan(0.15);
+    expect(sparTall(night(2)) - sparTall(night(3))).toBeGreaterThan(0.15);
+    expect(sparTall({ chapter: 2, night: 0.4, spars: 0 } as unknown as Parameters<typeof sparTall>[0])).toBe(1);
+  });
+});
+
 describe('the lantern', () => {
   test('shows once three spars are burnt in the first night, never before or after it', () => {
     expect(lanternWanted(night(3))).toBe(false);
@@ -46,12 +58,65 @@ describe('the lantern', () => {
     expect(lanternWanted(night(0))).toBe(true);
     expect(lanternWanted({ chapter: 2, night: 0.4, spars: 0 } as unknown as Parameters<typeof lanternWanted>[0])).toBe(false);
   });
-  test('rides on open water out through the cove; no open water, no lantern', () => {
-    const fire = { x: 50, z: 50 }, cove = { x: 50, z: 56 };
-    // Land up to z = 58, sea beyond.
-    const at = lanternPlace(fire, cove, (_x, z) => z < 58)!;
-    expect(at.z).toBeGreaterThan(60);
-    expect(Math.hypot(at.x - fire.x, at.z - fire.z)).toBeCloseTo(LANTERN_OUT);
-    expect(lanternPlace(fire, cove, () => true)).toBeNull();
+  test('the promised boat lies far out inside the picture, nearer with each spar, and at anchor off her berth', () => {
+    const fire = { x: 50, z: 50 }, run = { far: { x: 50, z: 86 }, berth: { x: 50, z: 56 } };
+    // No picture to ask: the farthest place within FIRST_FAR columns of the fire.
+    const open = stations(run, 30, fire, null);
+    expect(Math.hypot(onRun(run, open.spar[0], 30).z - fire.z)).toBeLessThanOrEqual(FIRST_FAR);
+    expect(Math.hypot(onRun(run, open.spar[0] - 0.25, 30).z - fire.z)).toBeGreaterThan(FIRST_FAR);
+    expect(open.spar[0]).toBeLessThan(open.spar[1]);
+    expect(open.spar[1]).toBeLessThan(open.spar[2]);
+    expect(open.spar[2]).toBeLessThan(open.anchor);
+    expect(open.anchor).toBe(30 - ANCHOR_OFF);
+    // The picture ends at z = 66: she first shows inside it.
+    const framed = stations(run, 30, fire, (p) => p.z <= 66);
+    expect(onRun(run, framed.spar[0], 30).z).toBeLessThanOrEqual(66);
+    expect(framed.spar[0]).toBeGreaterThan(open.spar[0]);
+    // Nothing of her run is in the picture: she still keeps off her anchorage by night.
+    expect(stations(run, 30, fire, () => false).spar[0]).toBe(30 - ANCHOR_OFF - 2);
+  });
+});
+
+describe('the Empire’s dawn and dusk (Home 05b)', () => {
+  const p = partPhases();
+  const at = (part: 'dawn' | 'dusk', w: number) => gradeAt(timeAt(p[part].start + (p[part].end - p[part].start) * w, 0));
+  const paper: [number, number, number] = [0.98, 0.96, 0.9], grass: [number, number, number] = [0.62, 0.76, 0.44];
+  const sat = (c: readonly number[]) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
+  test('no moment between night and day is grey-violet: from a fifth of the dawn on the page is warm, and never washed', () => {
+    useEmpireNight(true);
+    for (let w = 0.2; w <= 0.96; w += 0.02) {
+      const g = at('dawn', w);
+      const page = gradeColor(paper, g), ground = gradeColor(grass, g);
+      expect(page[0] - page[2], `paper at ${w.toFixed(2)}`).toBeGreaterThan(0.08);
+      expect(ground[0], `grass at ${w.toFixed(2)}`).toBeGreaterThan(ground[2]);
+      expect(sat(ground), `grass at ${w.toFixed(2)}`).toBeGreaterThan(0.25);
+    }
+  });
+  test('dawn goes rose, then apricot, then gold; dusk the same going down', () => {
+    useEmpireNight(true);
+    const hue = (part: 'dawn' | 'dusk', w: number) => {
+      const t = at(part, w).tint;
+      return t[1] / t[0];
+    };
+    // Green over red in the light's colour: low for rose, higher for gold, 1 for the day's white.
+    expect(hue('dawn', 0.25)).toBeLessThan(hue('dawn', 0.5));
+    expect(hue('dawn', 0.5)).toBeLessThan(hue('dawn', 0.75));
+    expect(hue('dusk', 0.28)).toBeGreaterThan(hue('dusk', 0.52));
+    expect(at('dusk', 0.76).tint[0]).toBeGreaterThan(at('dusk', 0.76).tint[1]);
+    expect(JSON.stringify(at('dusk', 1 - 1e-9).tint.map((v) => v.toFixed(3)))).toBe(JSON.stringify(gradeAt(NIGHT).tint.map((v) => v.toFixed(3))));
+  });
+  test('Free build’s dawn and dusk are as they were with the Empire’s switched off', () => {
+    const free = [0.1, 0.25, 0.5, 0.75, 0.9].map((w) => JSON.stringify([at('dawn', w), at('dusk', w)]));
+    useEmpireNight(true);
+    const empire = [0.1, 0.25, 0.5, 0.75, 0.9].map((w) => JSON.stringify([at('dawn', w), at('dusk', w)]));
+    useEmpireNight(false);
+    expect(empire).not.toEqual(free);
+    expect([0.1, 0.25, 0.5, 0.75, 0.9].map((w) => JSON.stringify([at('dawn', w), at('dusk', w)]))).toEqual(free);
+  });
+  test('the pool pales through the dawn and is gone before the ground is in colour', () => {
+    const e = { chapter: 2, night: 1, spars: 0 } as unknown as Parameters<typeof poolStrength>[0];
+    expect(poolStrength(e, 0.9, 0.2)).toBeLessThan(poolStrength(e, 0.9, 0.05));
+    expect(poolStrength(e, 0.9, POOL_GONE)).toBe(0);
+    expect(poolStrength(e, 0.6, 0.5)).toBe(0);
   });
 });
