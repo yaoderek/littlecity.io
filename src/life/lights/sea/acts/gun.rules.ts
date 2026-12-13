@@ -16,7 +16,7 @@
 // (so the same seed and moves give the same falls after a load). Reloads and balls in the air are not saved.
 
 import { rand } from '@/core/rand';
-import { FOE_HULL, foesOf, strikeFoe, tellHer, type Foe } from '@/empire/lights/fighting/foes';
+import { crippledOf, FOE_HULL, foesOf, strikeFoe, tellHer, type Foe } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { SHIP_WAR } from '@/empire/lights/tuning';
 import { directionOf } from '@/empire/voyage/sailing';
@@ -153,6 +153,7 @@ export default defineRules<GunBag, Gun>({
     const afloat = (): Foe[] => foesOf(ctx).filter((f) => f.afloat);
     const foe = (id: string): Foe | undefined => afloat().find((f) => f.id === id);
     const gunsOf = (craft: GunHer['craft']): number => {
+      if (crippledOf(ctx, craft)) return 0; // crippled in a duel (order 05a): "No gun" till mended
       if (craft.kind === 'first') return bag.fitted ? 1 : 0;
       if (craft.kind === 'dinghy') return 0;
       const all = SHIP_WAR.guns[craft.kind] ?? 0;
