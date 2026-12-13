@@ -7,7 +7,8 @@
  * Number 1 is the Sea's first beacon (sea/tuning.ts, BEACON reads it): 400, five minutes of the flagged town's
  * gold (1.28 g/s) on Home 03's gold (Platform 05; it was 900). Numbers 2 to 10 and the Great one follow it in
  * the old proportions (about 0.43 of what they were): 2 and 3 are eight to twelve minutes of a chapter 4 town's
- * gold besides what is carried; 7 to 10 and the Great one are set again once a route's gold is settled.
+ * gold besides what is carried; 7 to 10 are 13 to 17 minutes of an 80-people town with one to three
+ * routes (3.1 to 5 g/s, Platform 05b), the Great one 27.
  */
 export const CHAIN = {
   gold: [400, 600, 900, 1200, 1500, 0, 2500, 3000, 4000, 5000],

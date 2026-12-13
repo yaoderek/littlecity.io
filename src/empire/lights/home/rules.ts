@@ -281,7 +281,7 @@ export function installHome(ctx: Ctx): void {
       ctx.rate += r;
       ctx.list.push({ key: `route@${t.id}`, kind: 'route', at: shore, rate: r, staffed: true, worker: null });
     }
-    // A ship of the player's on a route to a friendly town (Stage 4): about two good stalls, growing with standing.
+    // A ship of the player's on a route to a friendly town (Stage 4): nearly three good stalls, growing with standing.
     for (const sh of s.ships) {
       if (sh.state !== 'route' || sh.route === null || shore === null) continue;
       const r = SHIP_ROUTE.rate * (ctx.townOf(sh.route).standing / STANDING.friendly) * f;
