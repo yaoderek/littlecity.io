@@ -172,3 +172,28 @@ Lines 1 to 5 are built and seen in the built game. Line 6 is looked at, not buil
   (chains dressed 3.78, town 3.06). Nothing I changed runs on an edit in that tool; the machine was shared.
 - Free build line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
 - No new player line (the name is a proper name from the world's list), so nothing new for `t()`.
+
+## Director's notes (after the merge, 2026-12-13)
+
+Merged as `6fd028b4`. Free build line held, typecheck and eslint clean. Seen by me on the preview:
+`ready=flag` at 15 s (the pole on the plaza in the middle of her town, the banner half up, people round
+it, `.context/director/after-flag2-flag.png`) and at 50 s (the banner flying, the town back at its day),
+and `ready=wish` (three cream clouds with rose edges and trailing dots, plainly not the white ripe
+bubble). The Flag's moment is right now. The three reasons nobody came were worth the run.
+
+**Accepted.** The one Empire-only condition in `src/ui/interface.ts` (the Free build line held).
+
+**Rulings.** The moment's view stays where it is: no zoom, Derek hates a camera that takes itself
+somewhere. The name gets a soft cream plate behind it so a hull or a roof never sits under the letters.
+The "Mend her" pill and the ripe bubbles go the moment the Flag is planted and come back when the banner
+is up. The console readout in `flag.system.ts` goes.
+
+**Went where.** Lines 6 and 7 (the town scene played through the rules so chapter 2's notes are behind
+it; the first minute's card; the count card taking the guide's line), the plate, the pills, the readout,
+`ready=chains` opening with its wishes in view: order 06b4, a card after 06b3. The name on the map: a
+Sea card (the map is Sea's). The crowd dropping a walker's next thought on every edit
+(`src/life/people/crowd.ts`, Free build's) and the crowd's 42 against the counter's 28: fix cards, looked
+at before anything is changed, because that file is Free build's.
+
+**The lesson.** 119 tool calls on an order written at 90, lines 6 and 7 never reached. The order said
+"the first four are the order", and that is what came back: write only those four next time.
