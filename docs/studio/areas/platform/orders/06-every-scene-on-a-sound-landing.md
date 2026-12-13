@@ -137,3 +137,16 @@ new landing, stop with landing 3 and the no-throw done and name what is left.
 
 ### Asks
 - None needed from Home 05: no file of theirs was touched, and hands and over-the-water pass as they are.
+
+## Director's notes (after the merge, seen in the built preview at 1440 × 900)
+- `ready=landfall` on seeds 7, 23 and 12: on each the wreck lies on a strand at the water with her crates
+  beside her, the fire a few squares inland, the first plot pencilled, "Put up a roof by the fire". Good.
+  Seed 23's fire and plot stand on a height above the strand with a willow over the plot's corner: it reads,
+  and it is the case order 05c's count rule is for (a first roof on a height).
+- `ready=second-block`, `almanac`, `night`, `chains` and `opening` all open with no page errors. What is
+  weak in them is Home's and already ordered (05b, 05c, 04b): 7 Blocks after the first roof, two notes on
+  one another, the spread over the town, the pool's hard edge and the pink band on the sand.
+- `ready=chains` on the new landing: the town stands, the lane works; half the frame is empty grass to the
+  south-east and the wreck's houses are cut by the top-left corner. A framing fix card, not urgent.
+- The merge met one conflict, the contracts line in `src/empire/lights/README.md` (Fighting's foes line and
+  this order's `ctx.givePiece`): both kept.
