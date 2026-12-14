@@ -50,6 +50,14 @@ What the mend or the oil costs. The salvage (17). The pier's look.
 
 ## Result   (the builder fills this in, then stops)
 
+Builder 2026-12-13, branch studio/sea/16b-alongside. Pictures in `.context/sea-16b/` (built game, 1440x900).
+
+Done and seen. (1) before-pier, before-mend, before-oil: squares marked across the spit, she lay four columns off the pier's end, the note said "She lies at your pier" while she was still towed. (2) One pier head: `pierHead` in gold.ts is a pure exported function (the end past which is not land); steps.ts and the pier producer both read it; tested both storage orders. (3) Alongside: `liesAt` lays her side to side with the head, HAND = 0.15 of water, the side with more open water first; the rules give `pierBerth()` (lights-api.ts) and the voyage's `berth` follows it (src/empire/voyage/voyage.ts, berth only: `followPier`); a save moored at the old berth opens alongside; tested (alongside.test.ts). alongside.png: she lies beside the head on its north side. Not taken: alongside-12.png (out of turns). (4) towing.png says "She is being brought in to your pier." (new line, nine languages, `brought-in.ts` set by start.ts, read by guide/boat.ts); mend-click.png: short of gold the hammer shakes, no line; pier-click.png says where (the marked squares), not the note's words; the oil crate clicked short shakes alone. If her pier changes before the mend she is brought round again. (5) squares-7.png, squares-12.png: nearest by water from the wreck (`wayOver`), clear of her hull by 3; seed 7 now in her own inlet. Wrong in it: on seed 12 the first square still touches her bow tip; on seed 7 the "Needs a pier" label sits over the third square. (6) Cause: `.lc-sea-pop` animated `scale`, which applies before the `transform` translate that places a bubble, so at 0.6 it stood 0.6 of the way from the top-left corner. Now opacity only. bubble-in-1/2: frame 1 is still the map, frame 2 shows the pier bubble half faded in over the wreck, nothing in the corner.
+
+Checks: targeted tests 402 of 403 pass; typecheck clean; eslint clean on changed files; Free line 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+Not done, and asks. solid-check.test.ts (Sea 19) fails on boat-mend: a cog is held near her pier, because seed 7's marked pier now runs across her narrow inlet. Either the squares must also leave a cog's lane open, or the scene builds elsewhere; Sea 19d's call. The guide (index.ts, not mine) still picks a run "in plain sight" before the nearest, and passes a `berth` pierRuns no longer uses. Line 8 not seen.
+
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at 48f94a83 or later. Since this order was written: Sea 19, 19b and 19c made everything
 built solid to every craft (`src/empire/voyage/solid.ts`): alongside means against the pier's solid, never in

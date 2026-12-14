@@ -3,7 +3,7 @@
 
 import { defineScene } from '@/app/ready/scene';
 import { keptOf, STEPS, taughtBefore } from '@/ui/lights/guide/steps';
-import { boatLook, goldTo, herPier, tellSea, wrecked } from './scenes';
+import { boatLook, goldTo, herPier, wrecked } from './scenes';
 
 export default defineScene({
   id: 'boat-mend',
