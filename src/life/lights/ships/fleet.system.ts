@@ -43,6 +43,7 @@ import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
 import { Ply } from './ply';
 import { shipsOf, type ShipsShow } from './show';
+import { heavingTo } from '../finds/rowing';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Her bow lies this far short of the quay's column, and of their pier (columns). */
@@ -538,7 +539,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   if (lying && f && Math.hypot(f.x - d.x, f.z - d.z) > FAR && d.m[15] === 1) return;
   const w = signals.wind(d.x, d.z);
   const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw);
-  d.body.setAll(sailing ? 1 : 0);
+  // (Sea 17) A ship of hers at the helm, hove to while her salvage boat is away: her sail drawn down.
+  d.body.setAll(sailing && !(helm && heavingTo()) ? 1 : 0);
   d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, SHIPS.sailTime);
   const way = Math.min(1, d.speed / 2);
   swellAt(signals.time.seconds, (d.id * 0.137) % 1, (d.body.rig.bow - d.body.rig.stern) * 0.35 * d.scale, w.strength * (1 + way), d.swell);
