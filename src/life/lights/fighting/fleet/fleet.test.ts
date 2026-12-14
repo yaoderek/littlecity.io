@@ -81,7 +81,9 @@ describe('fleet command, by the rules (06a)', () => {
     expect(w.f.order(1)).toMatchObject({ kind: 'sail', x: 70.5, z: 100.5 });
     w.f.sailTo(40.5, 130.5);
     expect(w.f.order(1)).toMatchObject({ kind: 'sail', x: 40.5, z: 130.5 });
-    w.run(30);
+    // (Sea 19d: 32 s from 30; her Keeper eases her way while her bow comes round, and she makes the last half column
+    // at 31 s.)
+    w.run(32);
     expect(w.f.order(1)).toBeNull();
     const s = w.f.ships().find((x) => x.ship === 1)!;
     expect(Math.hypot(s.x - 40.5, s.z - 130.5)).toBeLessThanOrEqual(FLEET.arrive + 1e-9);

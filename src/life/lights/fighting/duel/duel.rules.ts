@@ -41,7 +41,8 @@ import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
-import { directionOf, HULL, headingOf, hullGap, hullOf as craftHull, turnFrom, type HullBox } from '@/empire/voyage/sailing';
+import { directionOf, HULL, headingOf, hullGap, hullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 
 export const DUEL = {
@@ -423,10 +424,31 @@ export default defineRules<DuelBag, Duel>({
       }
       return best ? headingOf(best[0] + 0.5 - f.x, best[1] + 0.5 - f.z) : null;
     };
+    /**
+     * (Sea 19d) Toward her round what is built, by 19c's way (keepoff.ts `wayRound`: near, then the whole sea, no
+     * hairpin), laid for its hull and steered by the furthest point of it the hull fits straight to (`aimAlong`). Laid
+     * again when she moves to another column or anything is built. Null where the hull fits all the straight way to
+     * her: the water path below steers there, as before.
+     */
+    const rounds = new Map<string, { key: string; solid: Solid; pts: { x: number; z: number }[]; i: number }>();
+    const roundTo = (f: Foe, her: Mark): number | null => {
+      seaNow();
+      if (!solid) return null;
+      const b = boxOfFoe(f), key = `${Math.floor(her.x)},${Math.floor(her.z)}`;
+      let r = rounds.get(f.id);
+      if (!r || r.key !== key || r.solid !== solid) {
+        r = { key, solid, pts: wayRound({ x: f.x, z: f.z, heading: b.heading }, her, solid, b.long, b.beam).points, i: 0 };
+        rounds.set(f.id, r);
+      }
+      if (r.pts.length <= 2) return null;
+      r.i = aimAlong(r.pts, r.i, f, solid, b.long, b.beam);
+      const p = r.pts[r.i]!;
+      return Math.hypot(p.x - f.x, p.z - f.z) < 1e-6 ? null : headingOf(p.x - f.x, p.z - f.z);
+    };
     /** Toward her, round land (by the water path), or away: the first heading (straight, then ever wider either way) with three columns of open water ahead. */
     const toward = (f: Foe, her: Mark, away: boolean): number => {
       if (!away) {
-        const h = pathTo(f, her);
+        const h = roundTo(f, her) ?? pathTo(f, her);
         if (h !== null) return h;
       }
       const straight = away ? headingOf(f.x - her.x, f.z - her.z) : headingOf(her.x - f.x, her.z - f.z);
@@ -510,12 +532,28 @@ export default defineRules<DuelBag, Duel>({
       let h = (h0 + Math.sign(turn) * Math.min(Math.abs(turn), DUEL.turn * dt) + 360) % 360;
       // Never swings its hull toward hers once within DUEL.gap (05e: the old guard let any turn through when its own
       // heading was not open either, and a turn on seed 18 swung it 0.13 into her).
-      if (h !== h0 && !open(f, f.x, f.z, h)) h = h0;
+      if (h !== h0 && !open(f, f.x, f.z, h)) {
+        // (Sea 19d) A turn refused by a pier (not by her): its bow brought round the long way, or at once, where that
+        // fits (keepoff.ts `bowTurns`, the Keeper's turn before it stops), rather than held on a heading it cannot sail.
+        const byPier = !!solid && !hullOk(boxOfFoe(f, f.x, f.z, h), boxOfFoe(f));
+        h = (byPier ? bowTurns(h0, want, Math.min(1, (DUEL.turn * dt) / Math.max(1e-3, Math.abs(turn)))).slice(1).find((c) => open(f, f.x, f.z, c)) : undefined) ?? h0;
+      }
       let x = f.x, z = f.z;
       if (go && pace > 0) {
         const [dx, dz] = directionOf(h);
         const nx = f.x + dx * pace * dt, nz = f.z + dz * pace * dt;
         if (open(f, nx, nz, h)) [x, z] = [nx, nz];
+        else if (h === h0 && solid && !hullOk(boxOfFoe(f, nx, nz, h), boxOfFoe(f))) {
+          // (Sea 19d) Held by a pier with no turn that fits: it backs astern, or edges across, at a third of its pace,
+          // until a turn fits again.
+          for (const [ux, uz] of [[-dx, -dz], [-dz, dx], [dz, -dx]] as const) {
+            const bx = f.x + ux * pace * dt * 0.35, bz = f.z + uz * pace * dt * 0.35;
+            if (open(f, bx, bz, h)) {
+              [x, z] = [bx, bz];
+              break;
+            }
+          }
+        }
       }
       if (x !== f.x || z !== f.z || h !== h0) moveFoe(ctx, f.id, x, z, h);
     }

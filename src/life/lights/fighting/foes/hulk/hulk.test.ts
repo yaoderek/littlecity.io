@@ -79,18 +79,18 @@ describe('the hulk', () => {
     expect(w.h.at).toBeNull();
   });
 
-  test('drifts a column a minute, and is held off land', () => {
+  test('drifts a column a minute, and is turned along land, never onto it (Sea 19d: held for good before)', () => {
     const s = sea();
     s.h.lay(120.5, 100.5);
     const from = { ...s.h.at! };
     s.run(60, false);
     expect(Math.hypot(s.h.at!.x - from.x, s.h.at!.z - from.z)).toBeCloseTo(1, 1);
-    // Drifting toward the island east of home: she stops short of it.
+    // Drifting toward the island east of home: she comes up to it, then drifts on along it, still a column a minute.
     const t = sea({ content: { gun: { fitted: true }, hulk: { at: { x: 146.5, z: 100.5 }, way: 0, heading: 0, n: 1 } } });
     t.run(300, false);
     expect(t.h.at!.x).toBeGreaterThan(147.5);
-    expect(t.h.at!.x).toBeLessThan(149);
-    expect(t.h.at!.z).toBeCloseTo(100.5, 5);
+    expect(t.h.at!.x).toBeLessThan(150);
+    expect(Math.abs(t.h.at!.z - 100.5)).toBeGreaterThan(2);
   });
 
   test('three hits from the gun sink her and pay nothing: her timber floats; alongside it, 4 blocks, once; another after 600 s of play', () => {

@@ -21,6 +21,11 @@
 //                  hull lies clear, each stretch her hull does not fit along taken round what is solid by open water
 //                  (a hull's width of it), the rest kept. She never waits for ever at a pier
 //
+//   the rules'     (Sea 19d) a craft the rules steer (fleet command's ships, the duel's sloop) goes round the same way:
+//   craft          `wayRound` lays the straight line from where she lies to her mark round what is solid by
+//                  `layRound`, `aimAlong` says which point of it she steers for, and where a turn would touch she
+//                  takes `bowTurns`' headings in the Keeper's order before she stays put. No second search
+//
 // Headings are the helm's degrees (0 toward −z); `s` is columns along her lane.
 
 import { HULL_GAP, overlapOf, turnFrom, type HullBox, type Solid } from './sailing';
@@ -305,6 +310,96 @@ class Heap {
   }
 }
 
+/**
+ * (Sea 19c; shared since 19d) The headings to try, in order, for a bow at `heading` brought round toward `want` by part
+ * `k` of the swing: the part turn; where a slow turn would touch, the bow brought round in place before she stays put:
+ * at a hairpin (a swing over 120 degrees) the same part turn the long way round, then `want` at once (a laid way's
+ * corner by a pier). She never waits for ever where turning works. Degrees, 0 to 360.
+ */
+export function bowTurns(heading: number, want: number, k: number): number[] {
+  const swing = turnFrom(heading, want);
+  const norm = (h: number): number => ((h % 360) + 360) % 360;
+  const out = [norm(heading + swing * k)];
+  if (Math.abs(swing) > 120) out.push(norm(heading - Math.sign(swing) * Math.min(Math.abs(swing) * k, 360 - Math.abs(swing))));
+  out.push(norm(want));
+  return out;
+}
+
+/** (Sea 19d) A way of points (a laid way), as a `DrawnWay`: where along it, its yaw (radians, bow +Z). */
+export class PointWay implements DrawnWay {
+  readonly lens: number[] = [0];
+  readonly length: number;
+  constructor(readonly points: readonly { x: number; z: number }[]) {
+    for (let i = 1; i < points.length; i++) this.lens.push(this.lens[i - 1]! + Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
+    this.length = this.lens[this.lens.length - 1]!;
+  }
+  at(s: number): { x: number; z: number; yaw: number } {
+    const pts = this.points, lens = this.lens;
+    if (pts.length < 2) return { x: pts[0]!.x, z: pts[0]!.z, yaw: 0 };
+    const d = Math.max(0, Math.min(this.length, s));
+    let i = 1;
+    while (i < lens.length - 1 && lens[i]! < d) i++;
+    const a = pts[i - 1]!, b = pts[i]!;
+    const t = (d - lens[i - 1]!) / Math.max(1e-6, lens[i]! - lens[i - 1]!);
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+  }
+}
+
+/** (Sea 19d) A way for a craft the rules steer: its points from where she lies to her mark (or as near as her hull lies clear), and `walled` (no way round anywhere). */
+export interface RoundWay {
+  points: { x: number; z: number }[];
+  walled: boolean;
+}
+
+/**
+ * (Sea 19d) The way from where she lies (`from`, her bow at `heading`) to `to` for a hull `long` × `beam`: the straight
+ * line, laid round what is solid by `layRound` (19c's searches, near then the whole sea, with no hairpin). She lies as
+ * she lies at its start (her own heading there, never moved); a mark her hull does not fit at is moved to the nearest
+ * pose that does.
+ */
+export function wayRound(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE): RoundWay {
+  const d = Math.hypot(to.x - from.x, to.z - from.z);
+  if (d < 1e-6) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
+  const yaw = Math.atan2(to.x - from.x, to.z - from.z);
+  const herYaw = (from.heading * Math.PI) / 180;
+  const line: DrawnWay = {
+    length: d,
+    at: (s) => {
+      const t = Math.max(0, Math.min(1, s / d));
+      return { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t, yaw: s <= 1e-9 ? herYaw : yaw };
+    },
+  };
+  const by = layRound(line, solid, long, beam, size);
+  if (!by) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
+  const pts = by.points;
+  // (Where she lies in something already, the way still starts where she is: she only comes out of it.)
+  if (Math.hypot(pts[0]!.x - from.x, pts[0]!.z - from.z) > 1e-6) pts.unshift({ x: from.x, z: from.z });
+  return { points: pts, walled: by.walled };
+}
+
+/**
+ * (Sea 19d) Which point of a laid way she steers for, from `i` (the one she made for last): past each she has come
+ * within `reach` of, and on to the furthest of the next few her hull fits straight to from where she lies (pulled
+ * straight, as `layRound` pulls). Returns its index.
+ */
+export function aimAlong(points: readonly { x: number; z: number }[], i: number, at: { x: number; z: number }, solid: Solid, long: number, beam: number, reach = 1): number {
+  const last = points.length - 1;
+  let k = Math.max(0, Math.min(last, i));
+  while (k < last && Math.hypot(points[k]!.x - at.x, points[k]!.z - at.z) <= reach) k++;
+  for (let t = Math.min(last, k + 6); t > k; t--) if (lineFits(at, points[t]!, solid, long, beam)) return t;
+  return k;
+}
+
+/** Her hull (`long` × `beam`, a little room each side) fits all along the line from `a` to `b`. */
+function lineFits(a: { x: number; z: number }, b: { x: number; z: number }, solid: Solid, long: number, beam: number): boolean {
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const heading = ((Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI + 360) % 360;
+  const n = Math.max(1, Math.ceil(d / 0.4));
+  for (let k = 0; k <= n; k++)
+    if (depthIn(solid, { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n, heading, long: long + LAY_ROOM * 2, beam: beam + LAY_ROOM * 2 }) > SOLID_TOL) return false;
+  return true;
+}
+
 /** Where she would lie `s` columns along her way (her middle), and the way she faces there (degrees). */
 export interface LanePose {
   x: number;
@@ -476,22 +571,16 @@ export class Keeper {
     const s1 = Math.max(0, Math.min(length, this.s + dir * go));
     const wantHeading = lane(s1).heading;
     const k = turn === Infinity ? 1 : Math.min(1, dt * turn);
-    const swing = turnFrom(this.heading, wantHeading);
-    const h1 = this.heading + swing * k;
-    // (Sea 19c) The same part turn the long way round (a hairpin's bow brought round on the side with water).
-    const h2 = this.heading - Math.sign(swing) * Math.min(Math.abs(swing) * k, 360 - Math.abs(swing));
+    const [h1, ...round] = bowTurns(this.heading, wantHeading, k);
     const tries: [number, number, number][] = [
-      [s1, off1, h1],
-      [this.s, off1, h1],
-      [s1, this.off, h1],
-      [this.s, this.off, h1],
+      [s1, off1, h1!],
+      [this.s, off1, h1!],
+      [s1, this.off, h1!],
+      [this.s, this.off, h1!],
       [s1, off1, this.heading],
       [s1, this.off, this.heading],
-      // (Sea 19c) Where a slow turn would touch, her bow is brought round in place before she stays put: at a hairpin
-      // the long way if the short one touches, else at once (a laid way's corner by a pier). She never waits for ever
-      // where turning works.
-      ...(Math.abs(swing) > 120 ? [[this.s, this.off, h2] as [number, number, number]] : []),
-      [this.s, this.off, wantHeading],
+      // (Sea 19c) Where a slow turn would touch, her bow is brought round in place before she stays put (`bowTurns`).
+      ...round.map((h) => [this.s, this.off, h] as [number, number, number]),
       [s1, this.off, wantHeading],
       [this.s, off1, this.heading],
     ];
