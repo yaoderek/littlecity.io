@@ -39,3 +39,38 @@ How fast or how well anyone fights. Where the first boat lies (16b). The salvage
 
 ## Result   (the builder fills this in, then stops)
 
+
+### Line 1: why each kind stalls (read from the check on 21072f75, before any code)
+The check's rules' craft on 21072f75: fleet orders arrive 73 of 200, the hulk moves 13 of 37, the sloop closes 27
+of 35; 0 through. Each stall below was traced with a probe in the rule (since removed).
+
+- **Fleet order (127 stalls).** `fleet.rules.ts` `sail` steers by its own search, `aimFor` over `fieldTo`: a
+  breadth-first field of whole columns (a column counts when its eight neighbours are water), blind to her hull.
+  - *No aim* (goods, voyage, duel: every ship in the run to 66.3,93.2; seed 12 cog-3 at 88.0,66.0). She lies in a
+    column the field does not reach (a pier's neighbour is not water), more than two cells from any it does reach.
+    `aimFor` returns null and she waits for ever. This is the search too small, as in 19c.
+  - *A turn refused at a corner* (seed 12: first at 90.1,58.9 heading 127 wanting 345; cog-1 at 88.8,58.2; goods
+    first at 63.3,109.2 heading 27 wanting 152). The ten steps (her heading and the turn, 0/±45/±90 off) all lay
+    her hull into a pier or nearer a ship of hers than 1.5. The turn in place is then refused too, as her long hull
+    swings into the pier. Nothing else is tried, so she waits for ever. This is 19c's Keeper fault, in a second copy.
+  - *Her own ships in her way* (boat-mend, goods, fleet: `near 1.5`). `room` refuses any step nearer another ship
+    of hers than 1.5, middle to middle. Two cogs side by side at the moorings each wait on the other.
+  - *Making no way* (goods cog-1 at 54.3,96.0 heading 270, every run). A step is found each tick, but the aim swings
+    between field cells and she goes back and forth on the spot.
+  - A stalled ship stays stalled: the check sends the same three cogs from where the last order left them, so one
+    stall costs every later run on that place.
+- **Hulk adrift (24 stalls).** `hulk.rules.ts` drifts on one straight line at her berth. A drift step is taken only
+  when the column 1.5 ahead is water and her hull fits, so at the first pier she is held for good. Several hulks
+  never move at all (seed 7 bearing 150, seed 12 bearings 210 and 270, fleet bearing 90): they are laid with a pier
+  1.5 off their bow along the drift. No rule turns the drift along what stops it.
+- **Sloop in a duel (8 stalls).** `duel.rules.ts` `toward` steers by `pathTo`, its own breadth-first field of whole
+  water columns, also blind to her hull.
+  - *A way her hull does not fit* (seed 7 bearing 150, seed 12 bearing 330, boat-mend and goods/voyage/duel bearing
+    270). The field leads through a column gap by a pier. The sloop's 4.0 by 1.2 hull does not fit (`hullOk`
+    false), the field gives the same heading every tick, and she is held on it for ever.
+  - *A turn refused at a corner* (seed 12 bearings 90 and 210). The turn toward the field's heading is refused,
+    since `open` at her place with the new heading touches, so she keeps a heading she cannot sail. The same fault
+    as the fleet's.
+
+So all three kinds stall for 19c's reasons. Two searches (`fieldTo`, `pathTo`) know nothing of the hull and stop
+at piers. No turn is tried before stopping. The hulk has no way along at all.

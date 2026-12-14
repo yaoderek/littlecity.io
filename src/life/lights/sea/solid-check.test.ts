@@ -191,8 +191,10 @@ function check(p: Place): Tally[] {
     tallies.push(t);
     return t;
   };
+  // (SEA19_PART=rules: only the rules' craft, to split the run.)
+  const rulesOnly = process.env.SEA19_PART === 'rules';
   // ── her helm ──
-  for (const on of [true, 1, 2, 3] as const) {
+  for (const on of rulesOnly ? [] : ([true, 1, 2, 3] as const)) {
     const kind = on === true ? 'first' : SHIPS.find((s) => s.id === on)!.kind;
     const [long, beam] = hullOf(kind);
     const t = tally(`helm ${kind}`);
@@ -245,7 +247,7 @@ function check(p: Place): Tally[] {
       if (d > berths.deepest) [berths.deepest, berths.where] = [d, `${s === 0 ? 'her berth' : 'a town berth'} ${a.x.toFixed(1)},${a.z.toFixed(1)}`];
     }
   }
-  for (const craft of ['ship (cog)', 'trader (cog)']) {
+  for (const craft of rulesOnly ? [] : ['ship (cog)', 'trader (cog)']) {
     const [long, beam] = [cl, cb];
     const t = tally(craft);
     for (const r0 of lanes)
@@ -313,6 +315,7 @@ function check(p: Place): Tally[] {
         t.runs++;
         if ((worst.get(s.key) ?? 0) > SOLID_TOL) t.through++;
         if (!s.order && Math.hypot(s.x - a.x, s.z - a.z) < 8) t.arrived++;
+        else (t.stops ??= []).push(`${s.key} to ${a.x.toFixed(1)},${a.z.toFixed(1)}: at ${s.x.toFixed(1)},${s.z.toFixed(1)} h ${s.heading.toFixed(0)}, ${Math.hypot(s.x - a.x, s.z - a.z).toFixed(1)} off${s.order ? ', order stands' : ''}`);
       }
     }
   }
@@ -338,6 +341,7 @@ function check(p: Place): Tally[] {
       if (worst > SOLID_TOL) t.through++;
       const h = w.hulk.at;
       if (h && Math.hypot(h.x - at.x, h.z - at.z) > 1) t.arrived++;
+      else (t.stops ??= []).push(`bearing ${k * 60 + 30} from ${at.x.toFixed(1)},${at.z.toFixed(1)} h ${at.heading.toFixed(0)}: at ${h ? `${h.x.toFixed(1)},${h.z.toFixed(1)}` : 'none'}`);
     }
   }
   // A duel: her first boat lying at her berth, the wreckers' sloop laid 13 columns out beyond each run built round
@@ -366,6 +370,10 @@ function check(p: Place): Tally[] {
       t.runs++;
       if (worst > SOLID_TOL) t.through++;
       if (least < 10) t.arrived++;
+      else {
+        const s = w.sloop.ships.w!;
+        (t.stops ??= []).push(`bearing ${k * 60 + 30} from ${at.x.toFixed(1)},${at.z.toFixed(1)}: at ${s.x.toFixed(1)},${s.z.toFixed(1)} h ${s.heading.toFixed(0)}, least ${least.toFixed(1)}, her ${her.x.toFixed(1)},${her.z.toFixed(1)}`);
+      }
     }
   }
   // (Something really was built in her way: the runs are not on open water.)
