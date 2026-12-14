@@ -74,12 +74,15 @@
 .lc-sea-bubble b {
   font-weight: 600;
 }
+/* (Sea 16b) A bubble fades in where it stands. Never by `scale`: a bubble is placed by its `transform`
+   (translate to its spot from the layer's corner), and `scale` applies before it, so a scale of 0.6 put it at
+   0.6 of the way from the screen's top-left corner, and it swooped out from there. */
 .lc-sea-pop {
-  animation: lc-sea-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: lc-sea-pop 0.22s ease-out;
 }
 @keyframes lc-sea-pop {
-  from { scale: 0.6; opacity: 0; }
-  to { scale: 1; opacity: 0.9; }
+  from { opacity: 0; }
+  to { opacity: 0.9; }
 }
 .lc-sea-no {
   animation: lc-sea-no 0.4s ease-in-out;

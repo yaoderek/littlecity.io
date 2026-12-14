@@ -123,6 +123,18 @@ export function wrecked(st: Stage, gold: number): void {
 }
 
 /**
+ * (Sea 16b) Gold set to so much again, the town as it stands: a pier laid beside a home may answer its wish
+ * and pay at the rules' look, and a scene promises its gold.
+ */
+export function goldTo(st: Stage, gold: number): void {
+  const s = st.e.snapshot() as { gold: number };
+  s.gold = gold;
+  st.e = st.fresh(s);
+  tellSea(st);
+  st.look();
+}
+
+/**
  * Her pier built as the guide marks it (./pier-run.ts: the nearest run of three squares to the wreck that the
  * rules' test passes), of real Docks; the first run the rules then count as her pier. Its squares, or null.
  */

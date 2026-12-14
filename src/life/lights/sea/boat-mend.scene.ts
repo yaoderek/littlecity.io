@@ -3,7 +3,7 @@
 
 import { defineScene } from '@/app/ready/scene';
 import { keptOf, STEPS, taughtBefore } from '@/ui/lights/guide/steps';
-import { boatLook, herPier, tellSea, wrecked } from './scenes';
+import { boatLook, goldTo, herPier, tellSea, wrecked } from './scenes';
 
 export default defineScene({
   id: 'boat-mend',
@@ -14,8 +14,7 @@ export default defineScene({
     wrecked(st, 250);
     if (!herPier(st, seed)) throw new Error('boat-mend: no run of three Docks by the wreck counts as her pier');
     st.grant({ setBlocks: 12 });
-    tellSea(st);
-    st.look();
+    goldTo(st, 250);
     // (The guide as a player here has it: earlier chapters taught, chapter 3's card read: the boat's step is the note.)
     state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'chapter-3']), showing: null, shownFor: 0 }, false);
     return boatLook(st, seed);
