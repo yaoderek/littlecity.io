@@ -1,17 +1,12 @@
-// Shut means shut (discovery round A, proposal 3: Hands wanted), the pure part. Owner: Work.
+// A place in the town, and which of the town's plans the Empire keeps from the crowd. Owner: Work. Pure.
 //
-// A producer the rules leave without a worker (`Producer.worker` null) is shut, and the town shows it:
-// its shutters closed, a stall's goods under a sheet, a mill's sails still, nobody at work there and a
-// "Hands wanted" board by the door. This file says which places are shut, what each one is in the town
-// (its structure, its cells, where its board stands) and which of the town's plans would show work at one.
-// shut.system.ts draws it and keeps the town's people away.
-//
-// (Home 12) Since every place works, whatever the people, the rules give every place of the player's a worker
-// (`worker` is never null), so `isShut` is never true for an Empire's producer and nothing is drawn shut. Kept:
-// `planShut` and CARRIED_LEGS (the base town's carrying legs the Empire carries itself), which still apply, and
-// the drawing, which src/ui/lights/wanted.ts reads (`wantedOn`) until the interface drops it.
+// (Home 12, 12b) Every place works the moment it stands: the rules give every place of the player's a worker
+// (`worker` is never null), so `isShut` is never true for an Empire's producer, and nothing of a shut place is
+// drawn (its board, shutters, sheet and still mill were deleted in 12b). Kept: the place's cells and door side
+// (carry.system.ts reads `anchorOf`, `placeCells`, `outOf`), `planShut` and CARRIED_LEGS (the base town's
+// carrying legs the Empire carries itself), and `isShut`, which the rules' tests read to say nothing is shut.
 
-import { CELL_H, DIR4, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { DIR4, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import type { Producer, ProducerKind } from '../empire';
 import type { StepLike } from './hooks';
@@ -35,8 +30,6 @@ export interface ShutPlace {
   cells: readonly CellKey[];
   /** Where its gold rises (outside its door, before a stall's counter, the pier's head). */
   at: CellKey;
-  /** Where the Hands wanted board stands, and which way it faces (a person's heading: 0 faces +z). */
-  board: { x: number; y: number; z: number; yaw: number };
   /** The way out of its door or counter (from the building to `at`), or null where it has none. */
   out: Dir4 | null;
 }
@@ -74,38 +67,6 @@ export function outOf(cells: readonly CellKey[], at: CellKey): Dir4 | null {
   return null;
 }
 
-/** Headings that face each way (0 faces +z): N E S W as DIR4. */
-const HEADING = (d: Dir4): number => Math.atan2(DIR4[d]![0], DIR4[d]![1]);
-
-/** Where the board of a shut place stands: beside its door (or before its counter), facing out; else at its anchor, facing the usual view. */
-export function boardSpot(kind: ProducerKind, cells: readonly CellKey[], at: CellKey, out: Dir4 | null): ShutPlace['board'] {
-  const x = keyX(at) + 0.5, z = keyZ(at) + 0.5, y = keyY(at) * CELL_H;
-  if (out !== null) {
-    const [dx, dz] = DIR4[out]!;
-    // Beside the doorway, close to the wall (a stall's: at the counter's end), turned a little toward the street.
-    const side = kind === 'stall' ? 0.34 : 0.3;
-    const back = kind === 'stall' ? -0.18 : -0.26;
-    return { x: x - dz * side + dx * back, y, z: z + dx * side + dz * back, yaw: HEADING(out) + 0.35 };
-  }
-  // A field, an orchard, a pier: on the ground just off its first cell (its smallest x and z), never on the
-  // crop, facing the default view (from +x +z); a pier's on its deck.
-  void cells;
-  if (kind === 'pier') return { x: x + 0.3, y: y + 0.02, z: z + 0.3, yaw: Math.PI / 4 };
-  return { x: x - 0.5 - 0.22, y, z: z + 0.1, yaw: Math.PI / 4 };
-}
-
-/** Every shut place of the town, in the producers' order. */
-export function shutPlaces(shape: ShapePlan, producers: readonly Producer[]): ShutPlace[] {
-  const out: ShutPlace[] = [];
-  for (const p of producers) {
-    if (!isShut(p)) continue;
-    const { structure, cells } = placeCells(shape, p);
-    const o = structure !== null && !cells.includes(p.at) ? outOf(cells, p.at) : null;
-    out.push({ key: p.key, kind: p.kind, structure, cells, at: p.at, out: o, board: boardSpot(p.kind, cells, p.at, o) });
-  }
-  return out;
-}
-
 /** The chains whose plans are work or trade (src/life/town/chains): none of them goes to a shut place. */
 export const WORK_CHAINS: ReadonlySet<string> = new Set(['bread', 'apples', 'fish', 'harvest', 'cargo', 'trade', 'smith', 'vend', 'pick', 'market']);
 
@@ -116,7 +77,7 @@ export interface Vetoes {
 }
 
 /** The vetoes for a list of shut places: their buildings, and their cells with the cells beside them (where people stand to work). */
-export function vetoesOf(places: readonly ShutPlace[]): Vetoes {
+export function vetoesOf(places: readonly Pick<ShutPlace, 'structure' | 'cells' | 'at'>[]): Vetoes {
   const structures = new Set<StructureId>();
   const cells = new Set<CellKey>();
   for (const p of places) {
@@ -149,9 +110,4 @@ export function planShut(v: Vetoes, chain: string, steps: readonly StepLike[]): 
     if (work && v.cells.has(s.cell)) return true;
   }
   return false;
-}
-
-/** A job's workplace is shut: its building, or (a job without one) its first station's cell. */
-export function jobShut(v: Vetoes, structure: number | undefined, cell: CellKey): boolean {
-  return structure !== undefined ? v.structures.has(structure) : v.cells.has(cell);
 }
