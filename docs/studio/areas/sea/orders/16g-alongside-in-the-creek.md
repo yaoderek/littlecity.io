@@ -61,3 +61,9 @@ The map. The seed 7 give behind rock pillars. Fleet orders.
 - `stepAlongside` writes the place's heading (flipped 180° if that is how she ends up) into `c.lie.place`. Nothing in `voyage.ts` reads it after 'done'.
 
 **Asks.** None.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; voyage, sea, towns and ready/ships: 46 files, 355 passed.
+Opened the builder's `prague/.context/sea-16g/berth-e.png` and `creek-e.png`: alongside the creek pier on seed 12,
+the crates on her deck, from her berth and from up the creek. Any ship stuck coming alongside now looks for a way round
+before giving up; watch for one that wanders.
