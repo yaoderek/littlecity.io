@@ -178,9 +178,9 @@ export function startSea(host: SeaHost): Sea {
   // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
   let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
   // (Sea 14) Every other craft on the water as it is drawn now, each its rectangle (the duel's for a foe): what her
-  // helm meets as a shore. A prize keeps the size its foe last had; the trader's cog is pointed the way it last moved.
+  // helm meets as a shore. A prize is the size it says (its foe's last size, then the duel's hull if it says none);
+  // the trader's cog lies the way the towns draw it (Sea 18).
   const foeSize = new Map<string, { long?: number; beam?: number; r: number }>();
-  const trader = { x: NaN, z: NaN, heading: 0 };
   const hullsAfloat = (): Afloat[] => {
     const out: Afloat[] = [];
     const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
@@ -191,7 +191,7 @@ export function startSea(host: SeaHost): Sea {
     }
     for (const p of contentOf(empire, duel)?.prizes() ?? []) {
       if (out.some((o) => o.what === `foe:${p.id}`)) continue;
-      box(`foe:${p.id}`, boxOfFoe({ x: p.x, z: p.z, heading: p.heading, ...(foeSize.get(p.id) ?? { r: FOE_HULL }) }));
+      box(`foe:${p.id}`, boxOfFoe({ x: p.x, z: p.z, heading: p.heading, ...(foeSize.get(p.id) ?? { r: FOE_HULL }), ...(p.long && p.beam ? { long: p.long, beam: p.beam } : {}) }));
     }
     for (const s of fleetOf(view.stage)) {
       const [long, beam] = craftHull(s.kind);
@@ -199,11 +199,8 @@ export function startSea(host: SeaHost): Sea {
     }
     const tb = townsLife(view.stage)?.boat;
     if (tb) {
-      const moved = Math.hypot(tb.x - trader.x, tb.z - trader.z);
-      if (moved > 0.02 && Number.isFinite(moved)) trader.heading = (Math.atan2(-(tb.x - trader.x), -(tb.z - trader.z)) * 180) / Math.PI;
-      [trader.x, trader.z] = [tb.x, tb.z];
       const [long, beam] = craftHull('cog');
-      out.push({ what: 'trader', x: tb.x, z: tb.z, heading: trader.heading, long, beam });
+      out.push({ what: 'trader', x: tb.x, z: tb.z, heading: tb.heading, long, beam });
     }
     return out;
   };
