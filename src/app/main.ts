@@ -59,6 +59,7 @@ import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLight
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
 import { findsFromPlan } from '@/life/lights/finds/finds';
+import { recallSalvage } from '@/life/lights/finds/rowing';
 import { layBeach, openingFocus } from '@/life/lights/beach';
 import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
@@ -478,7 +479,8 @@ function syncJobs(): void {
   jobs.frame.escapeFirst = () => {
     const a = ui?.lights?.closeAll() ?? false;
     const b = shipyardUi?.close() ?? false;
-    return a || b;
+    // (Sea 17) With no card to close, Esc calls the salvage boat back while it is away.
+    return a || b || recallSalvage();
   };
   const opening = (then: () => void): void => {
     ui?.lights?.closeAll();

@@ -64,6 +64,12 @@ import { appView, capFor, rough } from '../view';
 import { seaOf } from '../sea/show';
 import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from './finds';
 import { beaconLay, ruinLay, timberTrees, wreckLay, type BeaconLay, type RuinLay, type WreckLay } from './layout';
+import { heaveTo } from './heave';
+import { alongside, layRoad, roadClear, ROW, rowingOn, rowOn, rowPose, wreckHull, type P, type Road, type RoadWorld, type Rowing } from './road';
+import { rowingNow } from './rowing';
+import { PointWay } from '@/empire/voyage/keepoff';
+import { directionOf, HULL, hullOf, type HullBox } from '@/empire/voyage/sailing';
+import { WRECK_KEEP } from '@/empire/voyage/voyage';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
@@ -71,8 +77,6 @@ const M2 = new Array<number>(16).fill(0);
 
 /** The relit beacon's catching: seconds of nothing, the spark, the flare's peak, settled. */
 export const CATCH = { spark: 0.4, peak: 2.2, settled: 2.5, flare: 1.5 } as const;
-/** The rowing boat's speed, columns a second, and its seconds alongside the wreck loading (a crate every 0.6 s). */
-export const ROW = { pace: 0.7, load: 2.4, crate: 0.6 } as const;
 /** The beam fades while it points within this of the eye (radians), gone at the inner edge. */
 const BEAM_AWAY = { gone: (30 * Math.PI) / 180, full: (45 * Math.PI) / 180 } as const;
 
@@ -144,14 +148,24 @@ interface Row {
   find: Find;
   h: InstanceHandle;
   crates: InstanceHandle[];
-  /** Each leg's way: `via` from `from` to `to`, round anything solid between (Sea 19b); `len` along it. */
-  legs: { from: { x: number; z: number }; to: { x: number; z: number }; via: { x: number; z: number }[]; t: number; len: number }[];
-  leg: number;
-  wait: number;
-  loaded: boolean;
+  road: Road;
+  /** Where she lay when the road was laid. */
+  her: HullBox;
+  /** Lowered over her side, rowing out, loading alongside the wreck, rowing back, taken aboard. */
+  phase: 'lower' | 'out' | 'load' | 'back' | 'aboard';
+  /** Seconds in this phase. */
+  t: number;
+  rowing: Rowing | null;
+  /** Seconds rowed (the stroke keeps one beat the whole way). */
+  rowed: number;
   paid: boolean;
-  /** Seconds alongside her (the crates lifted down one by one). */
-  alongside: number;
+  /** Called back (Esc): nothing more is loaded or paid. */
+  recalled: boolean;
+  /** At the helm: her heaving to, let go once the boat is aboard. */
+  heave: ReturnType<typeof heaveTo> | null;
+  pose: { x: number; z: number; yaw: number };
+  /** How high over the water it hangs (lowered and taken up at her side). */
+  y: number;
 }
 
 interface State {
@@ -539,74 +553,124 @@ function drawTimber(st: State, d: Drawn): Set<CellKey> {
 }
 
 // ─────────────────────────────────────────────────── salvage, by rowing boat ──
+//
+// (Sea 17) On E (or the bubble's tap) her boat is put over her side nearest the wreck while she loses her way (at
+// the helm she heaves to: ./heave.ts), rows a road clear of every hull and of land (./road.ts) to lie off the
+// wreck's side, takes the crates down one by one, comes about in an arc and rows back to come alongside her where
+// she lies: the crates go up and are paid there, and the boat is taken aboard. Esc (./rowing.ts) calls it back:
+// it returns with what it has loaded (nothing loaded, nothing paid). No road clear: it does not put off.
+
+/** Her hull now: the craft at the helm (or last at it), else the boat the finds are told of. */
+function herBox(st: State): HullBox | null {
+  const v = seaOf(st.stage)?.voyage;
+  if (v) {
+    const [long, beam] = hullOf(v.craft.kind);
+    return { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long, beam };
+  }
+  const b = st.host?.boat();
+  return b ? { x: b.x, z: b.z, heading: 0, long: HULL[0], beam: HULL[1] } : null;
+}
+
+/** What the boat's road keeps clear of: every hull afloat (hers and the wreck's among them), land, and what is built on the water. */
+function roadWorld(st: State, f: Find, d: Drawn, her: HullBox): RoadWorld {
+  const v = seaOf(st.stage)?.voyage;
+  const shape = st.shape!;
+  const land = (x: number, z: number): boolean => groundY(shape, x, z) > 0;
+  // (The voyage keeps every hull off a ring round each wreck: the boat may go in to this one's side, where it is water.)
+  const solid = v ? (x: number, z: number): boolean => (Math.hypot(Math.floor(x) - f.x, Math.floor(z) - f.z) <= WRECK_KEEP ? land(x, z) : v.solid(x, z)) : land;
+  const lay = d.wreck!.lay.hull;
+  const hulls: HullBox[] = [...(v?.afloat() ?? []), her, wreckHull(lay.x, lay.z, lay.yaw)];
+  return { solid, hulls, ...(v ? {} : { size: Math.round(Math.sqrt(shape.terrain.height.length)) }) };
+}
+
+/** The road from her to a wreck now, or null: none clear. */
+function roadTo(st: State, f: Find): { road: Road; her: HullBox } | null {
+  const d = st.drawn.get(f.id);
+  const her = herBox(st);
+  if (!d?.wreck || !her) return null;
+  const lay = d.wreck.lay.hull;
+  const road = layRoad(her, wreckHull(lay.x, lay.z, lay.yaw), roadWorld(st, f, d, her));
+  return road ? { road, her } : null;
+}
+
+/** A point carried with her from where she lay (`from`) to where she lies (`to`). */
+function carried(p: P, from: HullBox, to: HullBox): P {
+  const [ax, az] = directionOf(from.heading), [bx, bz] = directionOf(to.heading);
+  const dx = p.x - from.x, dz = p.z - from.z;
+  const u = dx * ax + dz * az, w = -dx * az + dz * ax;
+  return { x: to.x + u * bx - w * bz, z: to.z + u * bz + w * bx };
+}
+const turnOf = (from: HullBox, to: HullBox): number => ((from.heading - to.heading) * Math.PI) / 180;
 
 function startRow(st: State, f: Find): boolean {
-  const d = st.drawn.get(f.id);
-  const boat = st.host?.boat();
-  if (!d?.wreck || !boat || st.rows.some((r) => r.find.id === f.id)) return false;
-  const side = d.wreck.lay.side;
-  const at = { x: boat.x + 0.5, z: boat.z + 0.5 };
-  // (Sea 19b) Round every pier, quay and shore between (the voyage's solid), never across.
-  const solid = seaOf(st.stage)?.voyage.solid ?? null;
-  const out = solid ? wayRound(solid, at, side) : [at, side];
-  const back = [...out].reverse();
-  const len = (via: { x: number; z: number }[]): number => Math.max(0.5, via.reduce((n, p, i) => (i ? n + Math.hypot(p.x - via[i - 1]!.x, p.z - via[i - 1]!.z) : 0), 0));
+  if (st.rows.length > 0) return false;
+  const laid = roadTo(st, f);
+  if (!laid) return false;
+  const v = seaOf(st.stage)?.voyage;
+  const heave = v?.helm ? heaveTo(v) : null;
   const h = st.stage.spawn({ actor: 'rower', params: { look: 3 } }, HIDDEN);
-  st.rows.push({ find: f, h, crates: [], legs: [{ from: at, to: side, via: out, t: 0, len: len(out) }, { from: side, to: at, via: back, t: 0, len: len(back) }], leg: 0, wait: 0, loaded: false, paid: false, alongside: 0 });
+  st.rows.push({ find: f, h, crates: [], road: laid.road, her: laid.her, phase: 'lower', t: 0, rowing: null, rowed: 0, paid: false, recalled: false, heave, pose: { x: laid.road.out[0]!.x, z: laid.road.out[0]!.z, yaw: laid.road.putOff }, y: BOAT_UP });
+  rowingNow.takeRecall();
+  rowingNow.set(f.id, !!heave);
   return true;
 }
 
-/**
- * (Sea 19b) The rowing boat's way from a to b over open water: by columns round what is solid (8 ways, no corner of
- * anything cut), then pulled straight where the water is open; a and b themselves as given. Straight when there is
- * no way within 12 columns of the line.
- */
-export function wayRound(solid: (x: number, z: number) => boolean, a: { x: number; z: number }, b: { x: number; z: number }): { x: number; z: number }[] {
-  const open = (x: number, z: number): boolean => !solid(x, z);
-  const seen = (p: { x: number; z: number }, q: { x: number; z: number }): boolean => {
-    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.2));
-    for (let k = 1; k < n; k++) if (!open(p.x + ((q.x - p.x) * k) / n, p.z + ((q.z - p.z) * k) / n)) return false;
-    return true;
-  };
-  if (seen(a, b)) return [a, b];
-  const pad = 12;
-  const x0 = Math.floor(Math.min(a.x, b.x)) - pad, z0 = Math.floor(Math.min(a.z, b.z)) - pad;
-  const w = Math.floor(Math.max(a.x, b.x)) + pad - x0 + 1, h = Math.floor(Math.max(a.z, b.z)) + pad - z0 + 1;
-  const wet = (cx: number, cz: number): boolean => cx >= x0 && cz >= z0 && cx < x0 + w && cz < z0 + h && open(cx + 0.5, cz + 0.5);
-  const from = new Int32Array(w * h).fill(-1);
-  const start = Math.floor(a.x) - x0 + (Math.floor(a.z) - z0) * w, goal = Math.floor(b.x) - x0 + (Math.floor(b.z) - z0) * w;
-  from[start] = start;
-  const q = [start];
-  for (let k = 0; k < q.length && from[goal] === -1; k++) {
-    const i = q[k]!, cx = (i % w) + x0, cz = Math.floor(i / w) + z0;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-      const nx = cx + dx, nz = cz + dz, j = nx - x0 + (nz - z0) * w;
-      if (nx < x0 || nz < z0 || nx >= x0 + w || nz >= z0 + h || from[j] !== -1) continue;
-      // (The wreck's side may lie in its own column of solid: the goal is taken whatever it is.)
-      if (j !== goal && !wet(nx, nz)) continue;
-      if (dx && dz && (!wet(cx + dx, cz) || !wet(cx, cz + dz))) continue;
-      from[j] = i;
-      q.push(j);
-    }
+/** How high the boat hangs at her side before it is lowered (and after it is taken up). */
+const BOAT_UP = 0.32;
+
+/** The boat has pulled away: the road moved with her (she may have drifted as she lost her way), else laid afresh. */
+function settleRoad(st: State, row: Row): boolean {
+  const her = herBox(st);
+  const d = st.drawn.get(row.find.id);
+  if (!her || !d?.wreck) return false;
+  const turn = turnOf(row.her, her);
+  const move = (pts: readonly P[]): P[] => pts.map((p) => carried(p, row.her, her));
+  const w = roadWorld(st, row.find, d, her);
+  const moved: Road = { ...row.road, out: move(row.road.out), back: move(row.road.back), at: carried(row.road.at, row.her, her), putOff: row.road.putOff + turn };
+  if (roadClear(moved.out, w) && roadClear(moved.back, w)) {
+    row.road = moved;
+  } else {
+    const lay = d.wreck.lay.hull;
+    const fresh = layRoad(her, wreckHull(lay.x, lay.z, lay.yaw), w);
+    if (!fresh) return false;
+    // (From where the boat hangs now.)
+    row.road = { ...fresh, out: [{ x: row.pose.x, z: row.pose.z }, ...fresh.out] };
   }
-  if (from[goal] === -1) return [a, b];
-  const cells: { x: number; z: number }[] = [];
-  for (let i = from[goal]!; i !== start; i = from[i]!) cells.unshift({ x: (i % w) + x0 + 0.5, z: Math.floor(i / w) + z0 + 0.5 });
-  const all = [a, ...cells, b];
-  const out = [a];
-  for (let i = 0; i < all.length - 1; ) {
-    let j = all.length - 1;
-    while (j > i + 1 && !seen(all[i]!, all[j]!)) j--;
-    out.push(all[j]!);
-    i = j;
+  row.her = her;
+  return true;
+}
+
+/** The road as far as `s` along a rowing, every quarter column. */
+function sampled(r: Rowing, s0: number, s1: number): P[] {
+  const out: P[] = [];
+  const n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / 0.25));
+  for (let k = 0; k <= n; k++) {
+    const p = r.way.at(s0 + ((s1 - s0) * k) / n);
+    out.push({ x: p.x, z: p.z });
   }
   return out;
+}
+
+/** Called back (Esc): lowered, it goes up again; rowing out, it loses way and rows home the way it came; loading, the crates go back on her deck first. */
+function recall(row: Row): void {
+  // (Coming back already, or aboard: it comes on with what it has.)
+  if (row.recalled || row.phase === 'back' || row.phase === 'aboard') return;
+  row.recalled = true;
+  if (row.phase === 'lower') {
+    row.phase = 'aboard';
+    row.t = Math.max(0, ROW.lower - row.t);
+  } else if (row.phase === 'out' && row.rowing) {
+    // Brought to rest within its stopping way, then home along what it rowed.
+    const r = row.rowing;
+    const stop = Math.min(r.way.length, r.s + (r.v * r.v) / (2 * (ROW.pace / ROW.gather) * 1.6) + 0.05);
+    r.way = new PointWay(sampled(r, 0, stop));
+  }
 }
 
 function pay(st: State, row: Row): void {
   row.paid = true;
   const got = st.host!.rules.salvage(row.find.id);
-  const p = row.legs[1]!.to;
+  const p = row.pose;
   for (const c of row.crates) c.release();
   row.crates = [];
   if (!got) return;
@@ -616,71 +680,124 @@ function pay(st: State, row: Row): void {
   riseTo(st.stage, p.x, SEA_Y + 0.4, p.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
 }
 
-/** Where crate i rides in the rowing boat (its stern), the boat at (x, z) heading `yaw`. */
-function inBoat(x: number, z: number, yaw: number, bob: number, i: number): Mat4Like {
-  const back = -0.24 - i * 0.17;
-  return place(x + Math.sin(yaw) * back, SEA_Y + 0.07 + bob + (i === 2 ? 0.13 : 0), z + Math.cos(yaw) * back, yaw + i * 0.4, 0.6, 0.6, 0.6, M2);
+/** Where crate i rides in the rowing boat (its stern sheets), the boat at (x, z) heading `yaw`. */
+function inBoat(x: number, z: number, yaw: number, y: number, i: number): Mat4Like {
+  const back = -0.2 - i * 0.15;
+  return place(x + Math.sin(yaw) * back, y + 0.07 + (i === 2 ? 0.12 : 0), z + Math.cos(yaw) * back, yaw + i * 0.4, 0.55, 0.55, 0.55, M2);
 }
 
 function rowStep(st: State, row: Row, dt: number): boolean {
-  const leg = row.legs[row.leg];
-  if (!leg) {
-    row.h.release();
-    return false;
-  }
-  if (row.wait > 0) row.wait -= dt;
-  else leg.t = Math.min(1, leg.t + (dt * ROW.pace) / leg.len);
-  const e = easeInOut(leg.t);
-  // Along her way (round what is solid): the piece she is on, and how far along it.
-  let along = e * leg.len, k = 1;
-  while (k < leg.via.length - 1 && along > Math.hypot(leg.via[k]!.x - leg.via[k - 1]!.x, leg.via[k]!.z - leg.via[k - 1]!.z)) {
-    along -= Math.hypot(leg.via[k]!.x - leg.via[k - 1]!.x, leg.via[k]!.z - leg.via[k - 1]!.z);
-    k++;
-  }
-  const p0 = leg.via[k - 1]!, p1 = leg.via[k]!;
-  const piece = Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z)), u = Math.min(1, along / piece);
-  const x = p0.x + (p1.x - p0.x) * u, z = p0.z + (p1.z - p0.z) * u;
-  // A rower faces aft: the boat's bow goes the way it travels.
-  const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
-  const bob = Math.sin(st.signals.time.seconds * 1.8 + row.find.x) * 0.012;
-  row.h.setMatrix(fly(x, SEA_Y + bob, z, yaw, 0, bob * 2, 2, M));
   const d = st.drawn.get(row.find.id);
-  if (row.loaded && row.leg === 0 && d?.wreck) {
-    // Alongside her: the crates lifted off her deck and down into the boat, one by one, each in a short arc.
-    row.alongside += dt;
+  if (rowingNow.takeRecall()) recall(row);
+  row.t += dt;
+  row.heave?.step(dt);
+  const ease = (k: number): number => easeInOut(Math.max(0, Math.min(1, k)));
+  let pull = 0;
+  switch (row.phase) {
+    case 'lower': {
+      // Hanging at her side nearest the wreck, carried with her as she loses her way, and lowered.
+      const her = herBox(st) ?? row.her;
+      const at = carried(row.road.out[0]!, row.her, her);
+      row.pose = { x: at.x, z: at.z, yaw: row.road.putOff + turnOf(row.her, her) };
+      row.y = BOAT_UP * (1 - ease((row.t - (ROW.heave - ROW.lower)) / ROW.lower));
+      if (row.t < ROW.heave) break;
+      if (!settleRoad(st, row)) {
+        // (Nothing clear any more: taken up again, nothing done.)
+        row.recalled = true;
+        row.phase = 'aboard';
+        row.t = 0;
+        break;
+      }
+      row.phase = 'out';
+      row.t = 0;
+      row.rowing = rowingOn(row.road.out, row.pose.yaw);
+      break;
+    }
+    case 'out':
+    case 'back': {
+      const r = row.rowing!;
+      const done = rowOn(r, dt, row.rowed);
+      row.rowed += dt;
+      row.pose = rowPose(r);
+      pull = r.v > 0.2 ? Math.max(0, Math.sin(row.rowed * ROW.stroke * Math.PI * 2)) : 0;
+      if (row.phase === 'back' && !row.paid && !row.recalled && alongside(r)) pay(st, row);
+      if (!done) break;
+      row.t = 0;
+      if (row.phase === 'back') row.phase = 'aboard';
+      else if (row.recalled) {
+        row.phase = 'back';
+        row.rowing = rowingOn(sampled(r, r.way.length, 0), row.pose.yaw, row.road.putOff);
+      } else row.phase = 'load';
+      break;
+    }
+    case 'load': {
+      if (row.recalled) {
+        // Called back while loading: what was lifted down goes back on her deck, quickly, then home empty.
+        row.t -= dt * 4;
+        if (row.t <= ROW.first) {
+          row.phase = 'back';
+          row.rowing = rowingOn(row.road.back, row.pose.yaw, row.road.putOff);
+        }
+      } else if (row.t >= ROW.load && d?.wreck) {
+        // Handed down: the crates ride in the boat from here.
+        row.crates = d.wreck.cargo;
+        d.wreck.cargo = [];
+        row.phase = 'back';
+        row.t = 0;
+        row.rowing = rowingOn(row.road.back, row.pose.yaw, row.road.putOff);
+      }
+      break;
+    }
+    case 'aboard': {
+      // Taken up at her side again.
+      row.y = BOAT_UP * ease(row.t / ROW.lower);
+      if (row.t >= ROW.lower) {
+        row.h.release();
+        for (const c of row.crates) c.release();
+        row.heave?.release();
+        rowingNow.set(null, false);
+        return false;
+      }
+      break;
+    }
+  }
+  const { x, z, yaw } = row.pose;
+  const bob = Math.sin(st.signals.time.seconds * 1.8 + row.find.x) * 0.012 * (1 - row.y / BOAT_UP);
+  const y = SEA_Y + row.y + bob;
+  // (The stroke shows as the boat's surge: its bow lifts a little on each pull.)
+  row.h.setMatrix(fly(x, y, z, yaw, -pull * 0.035, bob * 2, 2, M));
+  if (row.phase === 'load' && d?.wreck) {
+    // Alongside her: the crates lifted off her deck, up over her rail and down into the boat, one by one.
     const spots = wreckCargo();
     d.wreck.cargo.forEach((c, i) => {
-      const k = Math.max(0, Math.min(1, (row.alongside - 0.3 - i * ROW.crate) / ROW.crate));
-      if (k <= 0) return;
+      const k = Math.max(0, Math.min(1, (row.t - ROW.first - i * ROW.crate) / ROW.crate));
       const from = apply(d.wreck!.matrix, spots[i]!.at);
-      const to = inBoat(x, z, yaw, bob, i);
+      if (k <= 0) return void c.setMatrix(cratePose(d.wreck!.matrix, spots[i]!));
+      const to = inBoat(x, z, yaw, y, i);
       const tx = to[12]!, ty = to[13]!, tz = to[14]!;
-      const s = spots[i]!.scale + (0.6 - spots[i]!.scale) * k;
-      c.setMatrix(place(from.x + (tx - from.x) * easeInOut(k), from.y + (ty - from.y) * k + arc(k) * 0.5, from.z + (tz - from.z) * easeInOut(k), yaw + i * 0.4 * k, s, s, s, M2));
+      const s = spots[i]!.scale + (0.55 - spots[i]!.scale) * k;
+      const e = easeInOut(k);
+      c.setMatrix(place(from.x + (tx - from.x) * e, from.y + (ty - from.y) * e + arc(k) * 0.55, from.z + (tz - from.z) * e, yaw + i * 0.4 * k, s, s, s, M2));
     });
-  } else row.crates.forEach((c, i) => c.setMatrix(inBoat(x, z, yaw, bob, i)));
-  if (leg.t < 1) return true;
-  if (row.leg === 0 && !row.loaded) {
-    row.loaded = true;
-    row.wait = ROW.load;
-    return true;
-  }
-  if (row.wait > 0) return true;
-  if (row.leg === 0 && d?.wreck) {
-    // Handed down: the crates ride in the boat from here.
-    row.crates = d.wreck.cargo;
-    d.wreck.cargo = [];
-    if (row.crates.length === 0) for (let i = 0; i < 3; i++) row.crates.push(st.stage.spawnMesh(crateMesh(), HIDDEN));
-  }
-  if (row.leg === 1 && !row.paid) pay(st, row);
-  row.leg++;
-  if (row.leg >= row.legs.length) {
-    // Alongside the boat again: taken aboard.
-    row.h.release();
-    return false;
-  }
+  } else row.crates.forEach((c, i) => c.setMatrix(inBoat(x, z, yaw, y, i)));
   return true;
 }
+
+/** Every 0.5 s: the wrecks in reach of her that have no clear road now (the act's word says so). */
+function lookRoads(st: State): void {
+  const her = herBox(st);
+  const blocked = new Set<string>();
+  if (her && st.rows.length === 0 && st.host) {
+    for (const d of st.drawn.values()) {
+      if (!d.wreck || st.host.rules.status(d.find.id).done) continue;
+      if (Math.hypot(d.wreck.lay.hull.x - her.x, d.wreck.lay.hull.z - her.z) > SALVAGE_NEAR) continue;
+      if (!roadTo(st, d.find)) blocked.add(d.find.id);
+    }
+  }
+  rowingNow.blocked(blocked);
+}
+/** Columns from her middle within which a wreck's road is looked at (the act's reach and her half-length, and more). */
+const SALVAGE_NEAR = 8;
 
 // ───────────────────────────────────────────────────────────── the frame ──
 
@@ -764,6 +881,7 @@ function frame(st: State, dt: number): void {
   if (st.again <= 0) {
     st.again = 0.5;
     look(st);
+    lookRoads(st);
   }
   st.rows = st.rows.filter((r) => rowStep(st, r, dt));
   st.bubbles.clear();
@@ -813,7 +931,10 @@ function clear(st: State): void {
   for (const r of st.rows) {
     r.h.release();
     for (const c of r.crates) c.release();
+    r.heave?.release();
   }
+  rowingNow.set(null, false);
+  rowingNow.blocked(new Set());
   st.rows = [];
   st.bubbles.clear();
   st.timberWas = null;
@@ -869,7 +990,7 @@ export function findsOn(stage: LifeStage): { drawn: string[]; bubbles: { id: str
   return {
     drawn: ds.map((d) => d.find.id),
     bubbles: [...st.bubbles].map(([id, b]) => ({ id, kind: b.kind })),
-    rows: st.rows.map((r) => ({ id: r.find.id, leg: r.leg, loaded: r.loaded })),
+    rows: st.rows.map((r) => ({ id: r.find.id, leg: r.phase === 'back' || r.phase === 'aboard' ? 1 : 0, loaded: r.phase === 'back' || r.phase === 'aboard' })),
     keep: [...st.keep],
     clean: ds.filter((d) => d.wreck && d.wreck.cargo.length === 0).map((d) => d.find.id),
     lit: ds.filter((d) => d.beacon).map((d) => ({ id: d.find.id, t: d.beacon!.t, warm: d.beacon!.warm })),
