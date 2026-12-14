@@ -27,3 +27,13 @@ Seen in the built game at 1440 × 900, each picture opened, in `.context/lightho
 `docs/studio/HOW-TO-WORK.md`. `06-the-first-three.md`: the firstlight card's Result and the after-merge note.
 
 ## Result   (the builder fills this in, then stops)
+
+**Line 1, look first** (`before-7.png`, `before-7-near.png`, `before-1.png`, `before-1-near.png`). It reads black from
+its colours and its footing, not from the mist or the light: the walls `#8c7c69` come out about `#897163` on screen and
+the roof `#74605a` darker still, mid-dark browns beside a cliff of about `#d0bdab` and grass of about `#b0af8e`. The
+footing is `towerDark` stone, 0.6 tall and 1.04 wide, wider than its column, so it hangs down the cliff face as a dark
+block about as tall as the walls: the plinth. Seed 7: the hut is one column below the tower's ledge at its front edge,
+straight above the boat on screen. The relight pill (x 598-811, y 316-342) covers its roof because the pill rides over
+the boat's mast (`sea/start.ts`, `place(relightB, top …)`, `top = drawnBoat(…)`), not over the tower's lamp, and the boat
+lies just in front of the hut. Seed 1: the hut is on a low sand column by the water beside the boat, its dark footing
+showing down to the beach; the pill sits above it, clear.
