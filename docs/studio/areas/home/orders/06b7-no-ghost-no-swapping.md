@@ -31,3 +31,18 @@ drawn; if that is a Free file, change it only behind the Empire's own check, the
 `docs/studio/HOW-TO-WORK.md`. `06b6-the-ripe-arrow.md` (the Result and the notes).
 
 ## Result   (the builder fills this in, then stops)
+
+Branch studio/home/06b7-no-ghost-no-swapping. Pictures in `.context/home-06b7/` (the worktree's), driven by
+`look.mjs` there on the built game, port 5340.
+
+Before, looked at (before-ghost.png on `ready=ripe` seed 7; before-swap-1..3.png on the new `ready=waits` seed 7,
+the ripe town with the waits' notes still to say):
+- The ghost. The Empire's only "no preview here" was the fire (`noPreview` in src/ui/lights/index.ts). Over a
+  ripe bubble the pointer's cell got the House preview of the Auto block in hand, and the tap that gathered
+  left the pointer where it was: once the bubble was gone the town changed, the preview was worked out again
+  for that cell, and a pale House hung there until the pointer moved (in before-swap-1.png it is still there
+  54 s after the last tap).
+- The swap. `advance` (src/ui/lights/guide/steps.ts) let the first wanted step in the list put out the note on
+  screen once it had held HOLD (2.5 s). The waits (town-ripe, town-homes, wish-goods, chain-save) come and go
+  with the town: town-ripe stands first of them, so each new bubble put out "No empty homes ... Add House
+  blocks." under her eyes (63.5 s: homes; 64.0 s: ripe), and each gathering brought the other back.
