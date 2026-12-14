@@ -1,5 +1,5 @@
 # 10d the view follows the mouse: no edge turn at the helm            (core, by eye)
-Model: Opus   Branch: studio/fighting/10d-the-view-follows-the-mouse   From: lights/main at the 06c merge or later
+Model: Opus   Branch: studio/fighting/10d-the-view-follows-the-mouse   From: lights/main at the 08e merge (Fighting 06c runs beside: it deletes the old fleet fight; touch nothing in src/life/lights/fighting/fleet or battle)
 Starts: first browser slot free (Derek's note comes before Home 08c). Browser: yes, port 5352. About 100 turns:
 stop at 120, Result written.
 
