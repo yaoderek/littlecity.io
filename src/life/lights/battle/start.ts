@@ -14,7 +14,7 @@
 //   - meets an assault on the home waters with the warships at home (./home.ts);
 //   - the dev handle `window.__lc.battle` (until the Interface owner's card has "Send the fleet").
 
-import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { CELL_H, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Light } from '@/empire/light';
 import type { Empire, NationId } from '@/empire/lights-api';
@@ -23,6 +23,7 @@ import { flagshipJob, type FlagshipJob, type FlagshipTarget } from '@/empire/job
 import type { Job } from '@/empire/jobs/types';
 import type { SeaWind, Solid } from '@/empire/voyage/sailing';
 import { sweep, solidOf } from '@/empire/voyage/voyage';
+import { builtOnWater } from '@/empire/voyage/solid';
 import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import type { WorldPlan } from '@/world/big/empire-world';
@@ -106,7 +107,7 @@ export function startBattle(host: BattleHost): Battle {
 
   // ── what a hull may not touch: land, docks at the water's level, the edge ──
   let world = host.world();
-  let solid: Solid = solidOf(size, host.height, atSea(world, size)).solid;
+  let solid: Solid = solidOf(size, host.height, atSea(world, size, host.height)).solid;
   const solidNow: Solid = (x, z) => solid(x, z);
 
   const lying = (id: number): { x: number; z: number; heading: number } | null => {
@@ -343,7 +344,7 @@ export function startBattle(host: BattleHost): Battle {
       const w = host.world();
       if (w !== world) {
         world = w;
-        solid = solidOf(size, host.height, atSea(w, size)).solid;
+        solid = solidOf(size, host.height, atSea(w, size, host.height)).solid;
       }
       if (x) {
         x.step(dt);
@@ -405,8 +406,7 @@ export function startBattle(host: BattleHost): Battle {
 }
 
 /** Columns with a block at the water's level (docks, piers): solid to a hull. */
-function atSea(w: World, size: number): number[] {
-  const out: number[] = [];
-  for (const c of w.blocks.keys()) if (keyY(c) === 0) out.push(keyX(c) + keyZ(c) * size);
-  return out;
+/** (Sea 19) Everything built on the water, at the water's level or above it: the voyage's one solid. */
+function atSea(w: World, size: number, height: Uint8Array): number[] {
+  return builtOnWater(w.blocks.keys(), height, size);
 }

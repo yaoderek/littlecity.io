@@ -7,7 +7,8 @@
 //   looking ahead  her own rectangle, widened by KEEP.room, is carried along her way past her bow; a hull it would
 //                  lie in (hers at a helm or lying still, another ship, the trader, a foe, a prize) is in her way
 //   round it       she eases off her way to the side (starboard first, then the nearer, at most KEEP.most columns),
-//                  where the water ahead is clear of every hull and no more of her lies over land than now; back
+//                  where the water ahead is clear of every hull and her rectangle lies no deeper in a solid column
+//                  (land, a pier, a span: Sea 19) than now; back
 //                  onto her way once it is clear. At each end (a berth) she comes back onto it and the water she
 //                  leaves narrows to HULL_GAP: berths are kept, and ships berthed side by side are no hindrance
 //   waiting        when no side is clear she goes on only as far as the water is free, lies there clear of the
@@ -17,7 +18,8 @@
 //
 // Headings are the helm's degrees (0 toward −z); `s` is columns along her lane.
 
-import { directionOf, HULL_GAP, overlapOf, turnFrom, type HullBox, type Solid } from './sailing';
+import { HULL_GAP, overlapOf, turnFrom, type HullBox, type Solid } from './sailing';
+import { depthIn, SOLID_TOL } from './solid';
 
 /** Where she would lie `s` columns along her way (her middle), and the way she faces there (degrees). */
 export interface LanePose {
@@ -118,9 +120,11 @@ export class Keeper {
     const now: Pose = { x: this.x, z: this.z, heading: this.heading };
     const deep = (pad: number) => near.map((o) => overlapOf(this.box(now, pad), o));
     const deepGap = deep(HULL_GAP);
-    const ashore = (p: Pose): number => (solid ? this.landPoints(p).filter(([x, z]) => solid(x, z)).length : 0);
-    const landNow = ashore(now);
-    /** No deeper in any hull than now (widened by `pad`), and no more of her on land. */
+    // (Sea 19) Her whole rectangle against every solid column (land, a pier, a quay, a span: `Voyage.solid`), not a
+    // few points of her outline a one-column pier could lie between.
+    const ashore = (p: Pose): number => (solid ? depthIn(solid, this.box(p, 0)) : 0);
+    const landNow = Math.max(SOLID_TOL, ashore(now)) + 1e-9;
+    /** No deeper in any hull than now (widened by `pad`), and no deeper in a solid column. */
     const fine = (p: Pose, pad: number, ref: readonly number[]): boolean => {
       for (let i = 0; i < near.length; i++) if (overlapOf(this.box(p, pad), near[i]!) > ref[i]! + 1e-9) return false;
       return !solid || ashore(p) <= landNow;
@@ -208,12 +212,5 @@ export class Keeper {
     const held = Math.abs(want - this.s) > 1e-6;
     this.waited = held ? this.waited + dt : 0;
     return { s: this.s, x: this.x, z: this.z, heading: this.heading, held };
-  }
-
-  /** Her outline's points at a pose (bow, stern, the corners, the sides' middles): what may not be more on land. */
-  private landPoints(p: Pose): [number, number][] {
-    const [fx, fz] = directionOf(p.heading);
-    const l = this.long / 2, w = this.beam / 2;
-    return [[l, 0], [-l, 0], [l * 0.7, w], [l * 0.7, -w], [-l * 0.7, w], [-l * 0.7, -w], [0, w], [0, -w]].map(([a, c]) => [p.x + fx * a! - fz * c!, p.z + fz * a! + fx * c!] as [number, number]);
   }
 }

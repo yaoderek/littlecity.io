@@ -31,13 +31,6 @@ export function builtOnWater(blocks: Iterable<CellKey>, height: ArrayLike<number
   return [...out];
 }
 
-/** What the sea hands the voyage as built on the water (start.ts, ships/start.ts): blocks at the water's level. */
-export function seaColumns(blocks: Iterable<CellKey>, _height: ArrayLike<number>, size: number): number[] {
-  const out: number[] = [];
-  for (const c of blocks) if (keyY(c) === 0) out.push(keyX(c) + keyZ(c) * size);
-  return out;
-}
-
 /**
  * The nearest pose to this one where the hull lies clear of every solid column (depth within SOLID_TOL): her own
  * heading first, then turned, rings of a quarter column outward to `reach` columns. Null when there is none.

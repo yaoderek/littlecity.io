@@ -21,7 +21,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import type { ShipKind } from '@/empire/lights-api';
 import { Keeper, laneOf } from '@/empire/voyage/keepoff';
 import { directionOf, hullOf, turnFrom, headingOf, type Boat, type HullBox } from '@/empire/voyage/sailing';
-import { builtOnWater, depthIn, nearestClear, seaColumns, SOLID_TOL } from '@/empire/voyage/solid';
+import { builtOnWater, depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { createVoyage, solidOf, type VoyageRules } from '@/empire/voyage/voyage';
 import { SeaRoute } from '@/life/lights/towns/trader';
 import { generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
@@ -83,6 +83,8 @@ interface Tally {
   where: string;
   /** On a lane: runs that came to the far end of it (the rest wait at something built across it). */
   arrived: number;
+  /** On a lane: how deep the berth she set out from lay in something, as she came out of it (0: clear). */
+  leftBerth?: number;
 }
 
 function check(p: Place): Tally[] {
@@ -99,7 +101,8 @@ function check(p: Place): Tally[] {
     finds: () => ({ seen: [], relit: [] }),
     ships: () => SHIPS.map((s) => ({ ...s, state: 'idle' })),
   };
-  const before = seaColumns(p.blocks, p.height, size);
+  // (What sea/start.ts hands the voyage, before and after the building.)
+  const before = builtOnWater(p.blocks, p.height, size);
   const v = createVoyage({ plan: p.plan, height: p.height, material: p.material, atSea: before, field, rules, saved: null });
   const berth = { x: v.berth.x, z: v.berth.z, heading: v.berth.heading };
   // The trader's ways to the towns, laid before anything is built (as a route is laid when a ship sets out).
@@ -127,7 +130,7 @@ function check(p: Place): Tally[] {
       lay(p, taken, built, a.x, a.z, Math.cos(a.yaw), -Math.sin(a.yaw), 7, i === 2 ? 2 : 1, i === 1 ? 1 : 0, offBerth);
     }
   const blocks = [...p.blocks, ...built];
-  v.world(seaColumns(blocks, p.height, size));
+  v.world(builtOnWater(blocks, p.height, size));
   const wrecks = p.plan.finds.filter((f) => f.kind === 'wreck');
   const truth = solidOf(size, p.height, builtOnWater(blocks, p.height, size), wrecks).solid;
   const tallies: Tally[] = [];
@@ -175,14 +178,24 @@ function check(p: Place): Tally[] {
         const length = r.length;
         const way = back ? (s: number) => lane(length - s) : lane;
         const k = new Keeper(long, beam, way, 0);
-        let want = 0, worst = 0;
+        let worst = 0;
+        // (She sets out from a berth that may lie in something (a town's quay, the shore): while she only comes out of
+        // it, never deeper, that is the berth's matter and is counted apart; from the first move that is not clear or
+        // coming out, every step counts.)
+        let leaving = Infinity;
         for (let s = 0; s < length / 1.8 + 30; s += 0.1) {
-          want = Math.min(length, k.s + 1.8 * 0.1);
+          const want = Math.min(length, k.s + 1.8 * 0.1);
           const at = k.step(way, length, want, 0.1, [], v.solid, craft.startsWith('trader') ? 1.6 : Infinity);
-          // (The first and last columns are her berths at the quay and their pier: the berth is the berth's own check.)
-          if (at.s < 3 || at.s > length - 3) continue;
           const box: HullBox = { x: at.x, z: at.z, heading: at.heading, long, beam };
           const d = depthIn(truth, box);
+          if (d <= SOLID_TOL) leaving = 0;
+          else if (d <= leaving + 1e-9) {
+            leaving = d;
+            t.leftBerth = Math.max(t.leftBerth ?? 0, d);
+            continue;
+          } else leaving = 0;
+          // (The last columns are the berth she comes to: the berth is the berth's own check.)
+          if (at.s > length - 3) continue;
           worst = Math.max(worst, d);
           if (d > t.deepest) [t.deepest, t.where] = [d, `${back ? 'home' : 'out'} at ${at.s.toFixed(1)} of ${length.toFixed(0)}, ${at.x.toFixed(1)},${at.z.toFixed(1)}`];
         }

@@ -8,7 +8,8 @@ import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH } from '@/world/big/finds';
 import { LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
-import { HELM, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
+import { HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
+import { depthIn, SOLID_TOL } from './solid';
 import { BERTH_REACH, CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
@@ -270,16 +271,22 @@ describe('the boat', () => {
     v.takeHelm(true);
     v.throttle = 1;
     const mid = { x: w.plan.landing.x, z: w.plan.landing.z };
+    let held = { x: 0, z: 0 }, moved = 0;
     for (let t = 0; t < 60; t += 0.1) {
       v.steer = steerToward(v.boat as never, mid.x, mid.z, () => false);
       v.step(0.1, WIND);
       expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
+      if (t < 55) held = { x: v.boat.x, z: v.boat.z };
+      else moved = Math.max(moved, Math.hypot(v.boat.x - held.x, v.boat.z - held.z));
     }
-    expect(v.boat.speed).toBeLessThan(0.6);
+    // (Sea 19: held at the shore; the slide may nudge her a few hundredths of a column along it and back.)
+    expect(moved).toBeLessThan(0.2);
     // A dock across her bow stops her the same.
-    const b = v.boat;
+    const b = { x: v.boat.x, z: v.boat.z };
     v.world([Math.floor(b.x) + Math.floor(b.z) * w.plan.size]);
     expect(v.solid(b.x, b.z)).toBe(true);
+    // (Sea 19) Lying where it was built, she is moved out of it, onto open water.
+    expect(depthIn(v.solid, { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long: HULL[0], beam: HULL[1] })).toBeLessThanOrEqual(SOLID_TOL);
     // The world's edge is a shore.
     expect(v.solid(1, 128)).toBe(true);
     expect(v.solid(255, 128)).toBe(true);
@@ -446,6 +453,33 @@ describe('the boat', () => {
     // A broken record: back at her berth.
     const { v: fresh } = boatIn(7, fakeRules(), { x: 'nope' });
     expect(fresh.boat.x).toBe(fresh.berth.x);
+  });
+
+  test('(Sea 19) an old save with her and a galleon lying inside a pier built since loads with both moved out to open water', () => {
+    const { v, w } = boatIn(7);
+    sailTheWay(v, { ...w, plan: { ...w.plan, seaway: w.plan.seaway.slice(0, 8) } });
+    v.takeHelm(false);
+    for (let i = 0; i < 40; i++) v.step(0.1, WIND);
+    const at = { x: v.boat.x, z: v.boat.z, heading: v.boat.heading };
+    const size = w.plan.size;
+    // A pier three columns wide right through where both lie (as built while the game was shut, or by an older build).
+    const pier: number[] = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -3; dx <= 3; dx++) pier.push(Math.floor(at.x) + dx + (Math.floor(at.z) + dz) * size);
+    const s = JSON.parse(JSON.stringify(v.snapshot())) as Record<string, unknown>;
+    s.ships = { 7: { ...at } };
+    s.craft = 7;
+    const rules = Object.assign(fakeRules(), { ships: () => [{ id: 7, kind: 'galleon' as const, state: 'idle' as const }] });
+    const fire = w.plan.landing.fire;
+    const field = maskOf(size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(size ** 2));
+    const back = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: pier, field, rules, saved: s });
+    expect(back.solid(at.x, at.z)).toBe(true);
+    expect(back.craft).toEqual({ kind: 'galleon', ship: 7 });
+    const g = back.boat;
+    expect(depthIn(back.solid, { x: g.x, z: g.z, heading: g.heading, long: 6.04, beam: 1.5 })).toBeLessThanOrEqual(SOLID_TOL);
+    expect(Math.hypot(g.x - at.x, g.z - at.z)).toBeLessThan(8);
+    back.takeHelm(true);
+    const f = back.boat;
+    expect(depthIn(back.solid, { x: f.x, z: f.z, heading: f.heading, long: HULL[0], beam: HULL[1] })).toBeLessThanOrEqual(SOLID_TOL);
   });
 });
 
