@@ -8,7 +8,9 @@
 // whose squares and her lying alongside no building or hill hides from the view the town opens on (`HOME_VIEW`,
 // `runInSight`) comes before a nearer one that is hidden; then the nearest. (Sea 19g) Never one where a lane from
 // her berth there (`pierLanes`, laid as the game lays it) ends more than SHORT columns off her hull lying alongside
-// (`offLie`): her ships come right in to the pier, never stop short of it. Owner: Sea.
+// (`offLie`): her ships come right in to the pier, never stop short of it. (Sea 19h) The guide and the scenes look
+// with one search over one sea (`herRuns`), and the guide asks for it after the frame (`pierSearch`): never inside an
+// edit or a tap. Owner: Sea.
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Found } from '@/empire/lights/home/gold';
@@ -385,4 +387,59 @@ export function wayOver(g: PierGround, near: P2, reach: number): (x: number, z: 
       }
   }
   return (x, z) => (inBox(x, z) && Number.isFinite(dist[at(x, z)]!) ? dist[at(x, z)]! : null);
+}
+
+/** (Sea 19h) At most this long (ms) a search asked for after the frame waits for the page to be idle. */
+export const PIER_IDLE_MS = 400;
+
+/**
+ * (Sea 19h) After the frame: the page's idle hook as the game uses it (src/app/main.ts links the ghost's shaders by
+ * `requestIdleCallback`), at most PIER_IDLE_MS on; without it (Node, an old Safari) the next tick.
+ */
+export function afterFrame(fn: () => void): void {
+  const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(fn, { timeout: PIER_IDLE_MS });
+  else setTimeout(fn, 0);
+}
+
+/** (Sea 19h) A name for the town as `pierSearch` looks at it: what is built where (any order), and her berth. */
+export function pierTown(blocks: Iterable<CellKey>, berth: P2 | null): string {
+  let n = 0, a = 0, b = 0;
+  for (const c of blocks) [n, a, b] = [n + 1, (a + c) >>> 0, (b + Math.imul(c, 0x9e3779b1)) >>> 0];
+  return `${n}|${a}|${b}|${berth ? `${berth.x},${berth.z}` : ''}`;
+}
+
+/** (Sea 19h) Towns whose answer `pierSearch` keeps. */
+const KEPT_TOWNS = 16;
+
+/**
+ * (Sea 19h) Her pier looked for off the frame: `herRuns` takes up to 0.7 s the first time, so it never runs inside an
+ * edit or a tap. `ask()` answers at once with the run she is building along (`kept`), or the one already found for
+ * the town as it stands (`town`: a name for it); else it asks for `find` after the frame (`later`, `afterFrame`) and
+ * answers undefined until it is found. An answer found for a town that has changed since is dropped.
+ */
+export function pierSearch(o: { town(): string; find(): P2[] | null; kept?(): P2[] | null; later?(fn: () => void): void }): { ask(): P2[] | null | undefined; waiting(): boolean } {
+  const later = o.later ?? afterFrame;
+  const found = new Map<string, P2[] | null>();
+  let waiting: string | null = null;
+  return {
+    ask() {
+      const kept = o.kept?.() ?? null;
+      if (kept) return kept;
+      const k = o.town();
+      if (found.has(k)) return found.get(k);
+      if (waiting !== k) {
+        waiting = k;
+        later(() => {
+          if (waiting !== k) return;
+          waiting = null;
+          if (o.town() !== k) return;
+          if (found.size >= KEPT_TOWNS) found.clear();
+          found.set(k, o.find());
+        });
+      }
+      return undefined;
+    },
+    waiting: () => waiting !== null,
+  };
 }
