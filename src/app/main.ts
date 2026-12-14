@@ -53,6 +53,7 @@ import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { startBarracksBubble, type BarracksBubble } from './barracks-dev';
+import { createDebugClock, debugAsked, saveKeyOf } from './debug';
 import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
@@ -166,8 +167,12 @@ let marksKey = '';
 let smokeKey = '';
 /** Interface (Stage 3): the towns and raid last handed to the map. */
 let mapTownsKey = '';
+// Platform 10: the playtest mode (src/app/debug.ts), read here once and handed on: `debug=1` on an Empire
+// address, and nothing else. Its empire is kept under its own key, its clock can run fast, and it has a panel.
+const debug = !scenarioName && !shared?.ok && debugAsked(params);
+const debugClock = debug ? createDebugClock() : null;
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
-const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now());
+const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now(), undefined, saveKeyOf(debug));
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
 /** The town on screen, once the game exists (the keeper asks before it does). */
@@ -791,7 +796,7 @@ function render(): void {
 // Empire on one world: the light over the land, the gate on edits, the Empire's rules, the empire kept
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
-if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), () => Date.now());
+if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
 // The town plays it (src/life/lights): the Empire, where the wreck lies and the rocks a settler fishes from.
 if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire, lightsBoot.plan.landing.cove) });
 // (Shore, Round A: the far light of the first night answers from the way of chapter 3's dead beacon.)

@@ -804,6 +804,21 @@ export interface Empire {
    * rules count them)? Null when the home is not known or the good is never wished for (grain, flour).
    */
   wouldAnswer(w: Pick<Wish, 'home' | 'good'>, piece: ProducerKind, at: CellKey): WouldAnswer | null;
+
+  // ── Platform 10: the playtest panel's hooks ──
+  /** Only the shell's debug mode (`debug=1`, src/app/debug.ts) calls these; never the game. Absent in fakes. */
+  readonly debug?: EmpireDebug;
+}
+
+/**
+ * (Platform 10) The playtest panel's hooks into the rules (src/empire/lights/empire.ts). Quiet: no coin, no event
+ * but `changed`, so what was just paid still plays first and the top-up after it shows nothing of its own.
+ */
+export interface EmpireDebug {
+  /** Gold to at least `gold` and the Blocks in hand to at least `blocks` (never lowered). True if either rose. */
+  topUp(gold: number, blocks: number): boolean;
+  /** Every almanac building found (no prize paid), every idea known, the Flag offered and one in hand. */
+  openAll(): void;
 }
 
 /**

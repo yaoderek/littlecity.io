@@ -109,6 +109,11 @@ export interface LightsBoot {
   /** A new empire, never opened before: the opening plays (design 4, chapter 1). */
   fresh: boolean;
   shelf: Shelf | null;
+  /**
+   * (Platform 10) The record key it is kept under: `main` (absent: `main`), or a debug session's own (src/app/debug.ts),
+   * so a debug session never writes the player's empire.
+   */
+  save?: string;
 }
 
 /** Null without `?empire`; else the empire to open (the map is left open at its size). */
@@ -127,7 +132,7 @@ export function goodLanding(seed: number): string[] {
   return landingFaults(g, fire, wreck, roofSpot({ fire, wreck, level, free: (x, z) => !taken.has(columnIndex(x, z)) }));
 }
 
-export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf()): Promise<LightsBoot | null> {
+export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
@@ -170,8 +175,8 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
     say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     return fresh(newSeed(), false, null);
   }
-  const rec = await shelf.get(ID);
-  if (rec === null) return fresh(newSeed(), true, shelf);
+  const rec = await shelf.get(save);
+  if (rec === null) return { ...fresh(newSeed(), true, shelf), save };
   setMapSize(EMPIRE_SIZE);
   const read = readRecord(rec);
   if (!read.ok) {
@@ -181,14 +186,14 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
       return fresh(newSeed(), false, null);
     }
     // Put aside untouched, and a new empire begun.
-    await shelf.put({ ...(rec as Record<string, unknown>), id: `${ID}.kept.${now}` });
+    await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` });
     say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
-    return fresh(newSeed(), true, shelf);
+    return { ...fresh(newSeed(), true, shelf), save };
   }
   // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
   // Platform 06: 2 and 3 as they were saved, anything else as 1.)
   const g = generateEmpireWorld(read.world.seed, { landing: shapeOf(read.state.landing) });
-  return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf, fresh: false };
+  return { world: read.world, terrain: g.terrain, plan: g.plan, seen: read.seen, state: read.state, say, keeps: true, shelf, fresh: false, save };
 }
 
 export interface LightsRun {
@@ -241,6 +246,8 @@ export const BOAT_LAMP = 4.5;
 /** Lights the empire, gates the player's edits by the light, and keeps it saved. */
 export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell: (line: string) => void, now: () => number): LightsRun {
   const fire = boot.plan.landing.fire;
+  /** The record key it is written under (Platform 10: a debug session's own, never `main`). */
+  const id = boot.save ?? ID;
   const empire = createEmpire(world.seed, boot.state.empire ?? null, now());
   // The rules must know where the fire stands, or it can never be built up (feedFire answers null).
   empire.setFire(fire.x, fire.z);
@@ -380,11 +387,11 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   if (boot.keeps && channel) {
     channel.onmessage = (m: MessageEvent) => {
       const d = m.data as { id?: string; tab?: string } | null;
-      if (!d || d.id !== ID || d.tab === tab || takenOver) return;
+      if (!d || d.id !== id || d.tab === tab || takenOver) return;
       takenOver = true;
       tell(t('This empire is open in another tab. What you do here is not kept.'));
     };
-    channel.postMessage({ id: ID, tab });
+    channel.postMessage({ id, tab });
   }
   const write = (): void => {
     timer = null;
@@ -394,10 +401,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     boot.state.play = play;
     changedSince = false;
     lastWrite = now();
-    const rec = toRecord(ID, current, boot.plan.size, boot.seen, boot.state, now());
+    const rec = toRecord(id, current, boot.plan.size, boot.seen, boot.state, now());
     void (async () => {
-      const before = await shelf.get(ID);
-      if (before) await shelf.put({ ...(before as Record<string, unknown>), id: `${ID}.prev` });
+      const before = await shelf.get(id);
+      if (before) await shelf.put({ ...(before as Record<string, unknown>), id: `${id}.prev` });
       if (!(await shelf.put(rec))) tell(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     })();
   };
