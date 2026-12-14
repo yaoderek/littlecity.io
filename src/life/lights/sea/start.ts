@@ -995,23 +995,29 @@ export function startSea(host: SeaHost): Sea {
     b.el.classList.toggle('lc-sea-icon-only', !text);
   };
   /**
-   * (Sea 16b) The top of the squares the guide marks now (its ghost's squares, src/ui/lights/guide), in the
-   * canvas's pixels (`r`: its box), or null when none is marked.
+   * (Sea 16b) Where the squares the guide marks now stand on the screen (its ghost's squares and its arrow,
+   * src/ui/lights/guide): the middle across and the top of them all, in the canvas's pixels (`r`: its box), or null when none is marked.
    */
-  const markedTop = (r: DOMRect): number | null => {
-    let top = Infinity;
+  const markedBox = (r: DOMRect): { x: number; top: number } | null => {
+    let top = Infinity, left = Infinity, right = -Infinity;
     for (const p of document.querySelectorAll<SVGPolygonElement>('[data-ui="tutor-ghost"] polygon')) {
       const b = p.getBoundingClientRect();
-      if (b.width > 0 && b.height > 0) top = Math.min(top, b.top - r.top);
+      if (!(b.width > 0 && b.height > 0)) continue;
+      [top, left, right] = [Math.min(top, b.top - r.top), Math.min(left, b.left - r.left), Math.max(right, b.right - r.left)];
     }
-    return Number.isFinite(top) ? top : null;
+    if (!Number.isFinite(top)) return null;
+    // (And above the guide's arrow on them.)
+    const a = document.querySelector<HTMLElement>('[data-ui="tutor-point"]:not([hidden])')?.getBoundingClientRect();
+    if (a && a.height > 0 && a.right - r.left > left && a.left - r.left < right) top = Math.min(top, a.top - r.top);
+    return { x: (left + right) / 2, top };
   };
-  const place = (b: Bubble, at: { x: number; y: number; z: number } | null, on: boolean, top = -40, lift = 0): void => {
+  const place = (b: Bubble, at: { x: number; y: number; z: number } | null, on: boolean, top = -40, lift = 0, screen: readonly [number, number] | null = null): void => {
     if (!on || !at) {
       b.el.hidden = true;
       return;
     }
-    const [x, y0] = view.worldToScreen([at.x, at.y, at.z]);
+    // (`screen`: stood there on the screen instead, canvas pixels.)
+    const [x, y0] = screen ?? view.worldToScreen([at.x, at.y, at.z]);
     // (`top`: kept under the top's bar while the thing itself is on the screen. `lift`: raised on its stalk.)
     const y = Math.max(y0, top) - lift;
     const r = view.canvas.getBoundingClientRect();
@@ -1273,11 +1279,10 @@ export function startSea(host: SeaHost): Sea {
       const wrecked = !away && !voyage.repaired && empire.chapter >= 3 && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
       fill(pierB, firstBoat.line('firstboat.pier-word'));
-      // (Sea 16b) Never over a square marked for her pier: it stands above them all, its tail just clear of them.
-      const pierAt = lies ? { x: lies.x, y: lies.y + 1.7, z: lies.z } : null;
-      const marked = pierAt && wrecked && asked === 'pier' ? markedTop(r) : null;
-      const pierY = pierAt ? Math.max(view.worldToScreen([pierAt.x, pierAt.y, pierAt.z])[1], 100) : 0;
-      place(pierB, pierAt, wrecked && asked === 'pier', 100, marked === null ? 0 : Math.max(0, pierY - (marked - 3)));
+      // (Sea 16b) Never over a square marked for her pier: while the guide marks them it stands above them, its tail
+      // on the squares; else over the wreck.
+      const marked = lies && wrecked && asked === 'pier' ? markedBox(r) : null;
+      place(pierB, lies ? { x: lies.x, y: lies.y + 1.7, z: lies.z } : null, wrecked && asked === 'pier', 100, 0, marked ? [marked.x, marked.top - 2] : null);
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
       place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked !== 'pier' && atPier, 100, 16);
       const top = drawnBoat(view.stage);
