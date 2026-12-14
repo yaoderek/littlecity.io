@@ -4,7 +4,7 @@ import { columnIndex, inColumnBounds, setMapSize } from '@/core/grid';
 import { generateLanding } from '@/world/big/empire-world';
 import { layBeach } from '../beach';
 import { DAWN_AT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, WORDS } from './beats';
-import { COURSE_LENGTH, stormCourse } from './course';
+import { BOW_REACH, COURSE_LENGTH, hullAlong, stormCourse } from './course';
 
 afterAll(() => setMapSize(48));
 
@@ -48,6 +48,26 @@ describe('her course through the storm (Home 04b)', () => {
     expect(c.at(5).yaw).toBeCloseTo(0, 5);
     expect(c.afloat).toBe(c.length);
   });
+});
+
+describe('her bow before she strikes (Home 05e)', () => {
+  test.each([1, 7, 12, 23])('seed %i: her stem is over water in every flash, and she strikes where the strand begins', (seed) => {
+    const g = generateLanding(seed);
+    const wreck = layBeach(g.terrain, g.landing, seed).wreck;
+    const land = (cx: number, cz: number): boolean => !inColumnBounds(cx, cz) || (g.terrain.height[columnIndex(cx, cz)] ?? 0) > 0;
+    const c = stormCourse(land, wreck);
+    // Every frame afloat, up to the strike: the stem (her middle plus half her length, ahead) never over sand.
+    for (let t = 0; t < OPENING.strike; t += 0.02) {
+      const b = stormAt(t), p = c.at(hullAlong(c, b.sail, b.struck));
+      const bx = p.x + Math.sin(p.yaw) * BOW_REACH, bz = p.z + Math.cos(p.yaw) * BOW_REACH;
+      expect(land(Math.floor(bx), Math.floor(bz)), `stem on the sand at ${t.toFixed(2)} s, at ${bx.toFixed(1)},${bz.toFixed(1)}`).toBe(false);
+    }
+    // In the last flash she is near the strand all the same (her stem within two columns of it), and thrown she lies where the wreck is.
+    const last = stormAt(FLASHES[2]!), p = c.at(hullAlong(c, last.sail, last.struck));
+    expect(hullAlong(c, last.sail, last.struck) + BOW_REACH).toBeGreaterThan(c.afloat - 2);
+    expect(Math.hypot(p.x - wreck.x, p.z - wreck.z)).toBeLessThan(COURSE_LENGTH);
+    expect(hullAlong(c, 1, 1)).toBeCloseTo(c.length, 5);
+  }, 120_000);
 });
 
 describe('the storm by the clock (Home 04b)', () => {

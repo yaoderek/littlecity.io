@@ -178,6 +178,8 @@ interface State {
   wreckAt: [number, number, number, number];
   /** The wreck's odds and ends and the drag marks up the sand. */
   strewn: InstanceHandle[];
+  /** (Home 05e.) The opening's storm: she has not struck, so nothing of hers lies on the sand (the pile and the spars hidden). */
+  bare?: boolean;
   hearth: InstanceHandle | null;
   /** The fire's size drawn (Round A, Build up the fire: 0 the wreck's hearth to 3 the beacon basket). */
   level: number;
@@ -691,6 +693,10 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
       if (st.empire && (st.empire as { boat?: { repaired: boolean } }).boat?.repaired) return;
       st.wreck?.setVisible(shown);
       for (const h of st.strewn) h.setVisible(shown);
+      // (Home 05e.) Her crates and timbers too: they came ashore with her, so they are not on the sand in the flashes.
+      st.bare = !shown;
+      for (const h of st.pile) h?.setVisible(shown);
+      for (const sp of st.spars) sp.h?.setVisible(shown);
     },
   };
 }
@@ -1003,7 +1009,10 @@ function shipsCat(st: State): void {
 function drawNight(st: State, dt: number): void {
   const e = st.empire as FireEmpire | null;
   // (Laid as soon as the rules count them: a rules version that gives them at nightfall still has them drawn.)
-  if (!st.sparsLaid) layOutSpars(st);
+  if (!st.sparsLaid) {
+    layOutSpars(st);
+    if (st.bare) for (const sp of st.spars) sp.h?.setVisible(false);
+  }
   // As many spars on the sand as the rules count (a spar thrown on some other way is gone from the sand);
   // by the rules' places, the ones they no longer lay.
   const se = e as SparEmpire | null;

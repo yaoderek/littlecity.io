@@ -30,7 +30,7 @@ import { lanternMesh, RIG, sailMesh } from '../sea/meshes';
 import { Walker } from '../walker';
 import { OPENING, stormAt } from './beats';
 import { STORM_RIG, stormHullMesh, stormMastMesh } from './boat';
-import { stormCourse, type Course } from './course';
+import { hullAlong, stormCourse, type Course } from './course';
 
 /** The view over her: degrees above the horizon, how close, how far ahead of her it looks (columns). */
 export const STORM_VIEW = { pitch: 38, zoom: 3.1, ahead: 3.5 } as const;
@@ -173,9 +173,9 @@ function frame(st: State, dt: number, signals: Signals): void {
   }
 
   // Her hull: riding the swell on her course as far as the water's edge; struck, thrown up the strand to where the wreck lies.
-  // (Thrown: fast at first, then settling.)
+  // (Thrown: fast at first, then settling. Home 05e: afloat, her bow stays off the sand; see hullAlong.)
   const k = 1 - (1 - b.struck) * (1 - b.struck);
-  const s = course.afloat * b.sail + (course.length - course.afloat) * k;
+  const s = hullAlong(course, b.sail, b.struck);
   const p = course.at(s);
   const ph = st.t * 2.3 + (p.x * 0.844 + p.z * 0.537) * 0.35, hv = b.heavy * (1 - b.struck);
   const pitch = hv * (Math.sin(ph * 1.13) * 0.11 + Math.sin(ph * 0.61 + 1.1) * 0.04);
@@ -224,9 +224,6 @@ function frame(st: State, dt: number, signals: Signals): void {
   // Her lantern is a light in the picture: on her sail, her hull and the water round her.
   const flicker = 0.93 + 0.07 * Math.sin(st.t * 17) * Math.sin(st.t * 7.3);
   useWarmLight(1, lit > 0.01 ? { x: gx, y: gy + 0.2, z: gz, reach: LANTERN.reach, strength: LANTERN.strength * lit * flicker } : null);
-
-  // (The fire is not lit until they are ashore: its light in the picture waits, whatever the night says.)
-  if (st.t < OPENING.clear) useWarmLight(0, null);
 
   // Her clearing in the mist, and the heavy sea, while the storm stands.
   if (b.lamp > 0.001) {

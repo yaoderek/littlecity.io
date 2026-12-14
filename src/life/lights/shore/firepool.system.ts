@@ -19,6 +19,7 @@ import { useEmpireNight } from '@/render/grade';
 import { useWarmLight } from '@/render/warmlight';
 import type { Empire } from '@/empire/lights-api';
 import { empireOf, landingOf } from '../empire';
+import { landfallOn } from '../landfall.system';
 import { firePoint, firstNight } from './fire';
 
 /** The pool's reach from the fire with no spar burnt, columns (eight wide), and what each spar adds. */
@@ -147,9 +148,14 @@ export default defineSystem<State>({
     const fire = e ? landingOf(ctx.stage)?.fire : null;
     const top = e ? firePoint(ctx.stage) : null;
     st.at = fire && top ? { x: fire.x, y: top.y - 1, z: fire.z } : null;
-    const want = e && st.at ? poolStrength(e, 1 - signals.time.light, dawnOf(signals.time)) : 0;
+    // Home 05e: the pool and its light follow the landing's fire: none until it is lit (in the storm, before
+    // anybody is ashore), up over half a second as it catches. (No landing drawn: the rules' fire is all there is.)
+    const lit = landfallOn(ctx.stage)?.lit ?? true;
+    const want = e && st.at && lit ? poolStrength(e, 1 - signals.time.light, dawnOf(signals.time)) : 0;
     // Up in about half a second when a spar goes on; down slowly as it burns (and no slower than the dawn comes).
     st.strength += (want - st.strength) * Math.min(1, dt * (want > st.strength ? 4 : signals.time.isDawn ? 3 : 1.2));
+    // (Unlit is unlit at once: it is only so under the opening's veil or as the storm begins, never before the eye.)
+    if (!lit) st.strength = 0;
     if (e) st.reach += (poolReach(e) - st.reach) * Math.min(1, dt * (poolReach(e) > st.reach ? 4 : 0.8));
     // Home 05b: the fire is a light in the picture itself (the renderer's, on only in an Empire).
     // It comes on with the dark: by day and in the dusk's first gold it would only bleach the grass round the fire.
