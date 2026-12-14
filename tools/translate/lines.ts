@@ -97,7 +97,9 @@ export function scan(): Found {
     if (!/\b(t|phrase|no|el|iconButton|toast|banner)\(/.test(text)) continue;
     const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const at = (n: ts.Node): string => `${rel}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
-    const ui = rel.startsWith(`src${path.sep}ui`) || rel.startsWith(`src${path.sep}app`);
+    // The playtest panel (src/ui/lights/debug.ts) is English only by the studio's rule (Platform order 10): a tool
+    // for the playtester behind `debug=1`, never seen by a player. Its labels are not checked for t().
+    const ui = (rel.startsWith(`src${path.sep}ui`) || rel.startsWith(`src${path.sep}app`)) && rel !== path.join('src', 'ui', 'lights', 'debug.ts');
     const checkBare = (n: ts.Node | undefined): void => {
       const s = literal(n);
       if (n && s !== undefined && isWords(s)) bare.push({ where: at(n), text: s });
