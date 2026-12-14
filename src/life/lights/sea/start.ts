@@ -328,10 +328,20 @@ export function startSea(host: SeaHost): Sea {
     const [fx, fz] = directionOf(h);
     let f: { x: number; z: number } | null = null;
     for (let d = 0.5; d <= 9 && !f; d += 0.25) if (hullFits(voyage.solid, lies.x - fx * d, lies.z - fz * d, h)) f = { x: lies.x - fx * d, z: lies.z - fz * d };
-    if (!f) return null;
     const size = plan.size, b = voyage.berth;
     const { mask } = solidOf(size, host.height, atSeaOf(world), plan.finds.filter((q) => q.kind === 'wreck'));
     const dl = distanceToLand(mask, size, 4);
+    // (A wreck in a narrow inlet, no room for her hull on her own line: down the sand to the nearest open water.)
+    for (let r = 1; r <= 9 && !f; r++) {
+      let best = Infinity;
+      const cx = Math.floor(lies.x), cz = Math.floor(lies.z);
+      for (let z = cz - r; z <= cz + r; z++)
+        for (let x = cx - r; x <= cx + r; x++) {
+          const i = x + z * size, d = Math.hypot(x + 0.5 - lies.x, z + 0.5 - lies.z);
+          if (x >= 0 && z >= 0 && x < size && z < size && dl[i]! >= 1 && d <= r && d < best) (best = d), (f = { x: x + 0.5, z: z + 0.5 });
+        }
+    }
+    if (!f) return null;
     const a = Math.floor(f.x) + Math.floor(f.z) * size, goal = Math.floor(b.x) + Math.floor(b.z) * size;
     for (const clear of [2, 1]) {
       const p = seaPath(size, dl, (i) => dl[i]! >= clear || i === a || i === goal, a, (i) => i === goal);
