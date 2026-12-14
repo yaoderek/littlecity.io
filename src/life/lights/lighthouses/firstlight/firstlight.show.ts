@@ -36,7 +36,7 @@ const SPOT = { near: 1.3, far: 3.3, landing: 1.0, apart: 1.2, seaward: 1.2, view
 /** The stack's blocks: one block's size, and the courses of (across, deep) on the pallet. */
 const BLOCK = 0.19;
 const STACK: readonly (readonly [number, number])[] = [[3, 2], [3, 2], [2, 2], [1, 1]];
-const LOOK = { wall: '#6a5d50', wallLit: '#9a7656', roof: '#5b4a43', shutter: '#4a3d31', door: '#3a2f27', pane: '#ffc66e', pallet: PRICE_LOOK.post } as const;
+const LOOK = { wall: '#8c7c69', wallLit: '#9a7656', roof: '#74605a', shutter: '#5e4d3e', door: '#3a2f27', pane: '#ffc66e', pallet: PRICE_LOOK.post } as const;
 
 /** The keeper's hut, door on +Z: a stone footing (deep, for a sloping headland), plank walls, a gabled roof and a chimney. */
 function hutMesh(lit: boolean): MeshData {
@@ -111,7 +111,7 @@ export const square = (yaw: number): number => Math.round(yaw / (Math.PI / 2)) *
 
 /**
  * A column beside the tower for the hut or the stack (each fits on one column): land, no higher than the tower's
- * foot, near it but not on its landing side and clear of `not`. Nearest and most seaward first, then nearest the
+ * foot, near it but not on its landing side and clear of `not`. On the foot's own level first (a column below shows the footing as a plinth), then nearest and most seaward, then
  * foot's height, and on the side the town is seen from (not hidden behind the tower);
  * a column whose door side (straight out from the tower, squared) rises into a wall loses. Its middle at its top; null: none.
  */
@@ -130,7 +130,7 @@ export function spotBeside(shape: ShapePlan, foot: { x: number; y: number; z: nu
     if (y < CELL_H * 0.99 || y > foot.y + CELL_H * 0.01) continue;
     const yaw = square(bearing), fx = Math.round(Math.sin(yaw)), fz = Math.round(Math.cos(yaw));
     const wall = groundY(shape, x + fx, z + fz) > y + CELL_H * 0.01 ? 2 : 0;
-    const s = d + wall + ((foot.y - y) / CELL_H) * 0.3 - Math.cos(turn) * SPOT.seaward - Math.cos(bearing - SPOT.seen) * SPOT.view;
+    const s = d + wall + ((foot.y - y) / CELL_H) * 3 - Math.cos(turn) * SPOT.seaward - Math.cos(bearing - SPOT.seen) * SPOT.view;
     if (s < score) {
       score = s;
       best = { x, y, z, yaw };
