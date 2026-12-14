@@ -26,7 +26,7 @@ import { inColumnBounds, key as keyOf, keyX, keyY, keyZ, type CellKey } from '@/
 import { hash } from '@/core/rand';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
-import { cardMesh, glintMesh, type CardPicture } from '@/parts/lights/art';
+import { CARD, cardMesh, glintMesh, type CardPicture } from '@/parts/lights/art';
 import { popMesh } from '@/parts/lights/work';
 import type { PoseName } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
@@ -109,7 +109,8 @@ interface State {
   chain: Chain;
   untap: () => void;
   again: number;
-  drawnAt: Map<string, { x: number; y: number; z: number; r: number }>;
+  /** Each tappable bubble drawn this frame: its middle and reach, and the top of its card (no bob). */
+  drawnAt: Map<string, { x: number; y: number; z: number; r: number; top: number }>;
   /** Each bubble's size and its drawn scale (gliding to the size's). */
   sizes: Map<string, { size: 0 | 1 | 2 | 3; scale: number }>;
   /** Bubbles gathered by themselves and popped (tests). */
@@ -402,7 +403,7 @@ function draw(st: State, seconds: number, dt: number): void {
     const golden = false;
     const m = facingCamera(p.x, p.y + bob - 0.25 * k0, p.z, k * 1.3, M);
     st.pool.draw(`card:${pic}:${golden}`, (): MeshData => cardMesh(pic, golden), m);
-    if (!wait) st.drawnAt.set(r.key, { x: p.x, y: p.y + 0.05 * k, z: p.z, r: 0.3 * k });
+    if (!wait) st.drawnAt.set(r.key, { x: p.x, y: p.y + 0.05 * k, z: p.z, r: 0.3 * k, top: p.y - 0.25 * k0 + (CARD.cy + CARD.ry + CARD.t) * k * 1.3 });
     if (golden && !cheap) {
       const g = ((onTwos(seconds) + (hash(0, r.key) % 7) * 0.2) % 1.1) / 0.3;
       if (g < 1) st.pool.draw('glint', glintMesh, facingCamera(p.x + 0.18 * k, p.y + 0.25 * k + bob, p.z, k0 * (0.6 + 1.2 * arc(g)), M2));
@@ -429,6 +430,16 @@ function targets(st: State): TapTarget[] {
 }
 
 const states = new WeakMap<LifeStage, State>();
+
+/**
+ * (Home 06b6) The top of a ripe bubble as drawn this frame (its card's top edge, without the bob), for the
+ * guide's arrow to stand on: the grower's own bubble, or null while it is not drawn or not tappable (being
+ * gathered, waiting for hands).
+ */
+export function ripeTop(stage: LifeStage, key: string): { x: number; y: number; z: number } | null {
+  const d = states.get(stage)?.drawnAt.get(key);
+  return d ? { x: d.x, y: d.top, z: d.z } : null;
+}
 
 /** The bubbles and gatherings as the town draws them (tests, the pictures). */
 export function ripeOn(stage: LifeStage): { bubbles: readonly string[]; popped: number; scales: Readonly<Record<string, number>>; waiting: number; playing: number; paid: number; firsts: number; hands: number } | null {

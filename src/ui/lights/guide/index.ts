@@ -27,6 +27,7 @@ import { hitBox } from '@/life/lights/shore/ground';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
 import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
+import { ripeTop } from '@/life/lights/ripe.system';
 import { holdDawn } from '@/life/lights/shore/runon';
 import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
@@ -816,8 +817,14 @@ export function createGuide(o: {
       case 'discovery':
         return discoveredAt === null ? null : cellPoint(discoveredAt, 1.6);
       case 'ripe': {
-        const r = e.ripe()[0];
-        return r ? cellPoint(r.at, 1.5) : null;
+        // (Home 06b6) On the top of a bubble as it is drawn: 1.5 over the grower's cell stood the arrow under
+        // an orchard's bubble (drawn higher, over the trees), and a crop being gathered, its bubble gone, was
+        // still pointed at (seed 12 stood 51 s tapping a bare tree). Only a bubble she can tap now.
+        for (const r of e.ripe()) {
+          const p = ripeTop(o.stage, r.key);
+          if (p) return [p.x, p.y, p.z];
+        }
+        return null;
       }
       case 'yard': {
         const y = e.yards()[0];
@@ -1002,7 +1009,7 @@ export function createGuide(o: {
         ghostOn = true;
         // (The arrow stands a little above the square, clear of the house that will rise there.)
         place(arrow, x, y - 10);
-      } else place(arrow, x, y);
+      } else place(arrow, x, target.world === 'ripe' ? y - 8 : y);
       arrowOn = true;
       break;
     }
