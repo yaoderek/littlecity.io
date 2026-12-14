@@ -53,6 +53,8 @@ export interface TownsAtSea {
 }
 
 let inUse: TownsAtSea | null = null;
+/** The nearest town to Home in sight (./start.ts keeps it): the logbook's stop is hers. */
+let sighted: string | null = null;
 /** Her lines waiting to be said, in order, and the seconds until the next. */
 let queue: { text: string; x: number; y: number; z: number; ui: string }[] = [];
 let wait = 0;
@@ -64,6 +66,7 @@ export type Carry = { kind: 'aboard'; good: Good } | { kind: 'ashore'; town: str
 /** The towns at sea now (./start.ts; null: none). Handing in null forgets the lines and the carrying asked. */
 export function useTownsAtSea(s: TownsAtSea | null): void {
   inUse = s;
+  sighted = null;
   queue = [];
   wait = 0;
   carries.length = 0;
@@ -71,6 +74,17 @@ export function useTownsAtSea(s: TownsAtSea | null): void {
 
 export function townsAtSea(): TownsAtSea | null {
   return inUse;
+}
+
+/** (./start.ts) The nearest town to Home that is in sight now, or null. */
+export function noteSighted(id: string | null): void {
+  sighted = id;
+}
+
+/** The nearest town to Home in sight, with the rules' word on her (the logbook's stop), or null. */
+export function townInSight(): { town: WorldTown; empire: Empire } | null {
+  const tw = sighted ? inUse?.towns.find((q) => q.id === sighted) : undefined;
+  return tw && inUse ? { town: tw, empire: inUse.empire } : null;
 }
 
 /** The carrying asked since last taken (./hail.show.ts). */

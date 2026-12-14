@@ -31,7 +31,7 @@ import { riseTo } from '../gold.system';
 import { landingFor } from './landing';
 import { SeaRoute, TraderBoat } from './trader';
 import { useTowns, type TownsShow } from './show';
-import { groundAt, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
+import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
 import '../sea/sea.css';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubble. */
@@ -231,6 +231,15 @@ export function startTowns(host: TownsHost): Towns {
       if (readIn <= 0) {
         readIn = 0.25;
         states = empire.towns();
+        // The nearest town to Home in sight (the logbook's stop is hers).
+        const home = plan.landing.fire;
+        let near: { id: string; d: number } | null = null;
+        for (const tw of towns) {
+          if (!host.seen(Math.round(tw.x), Math.round(tw.z)) && !host.seen(tw.berth.x, tw.berth.z)) continue;
+          const d = Math.hypot(tw.x - home.x, tw.z - home.z);
+          if (!near || d < near.d) near = { id: tw.id, d };
+        }
+        noteSighted(near?.id ?? null);
       }
       // Her lines, said one at a time over her pier.
       tickHail(dt);

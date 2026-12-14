@@ -16,6 +16,10 @@ import { SHAPE_ENTRY, PAY } from '@/life/lights/home/first-shape/first-shape.rul
 import { SPECIAL } from '@/empire/lights/tuning';
 import type { Good } from '../api';
 import lines from '../logbook.lines';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
+import { townInSight } from '@/life/lights/towns/hail';
+import townLines from '@/life/lights/sea/acts/towns.lines';
+import { goldText, goodName } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { cardLine, cardStop, chained, fieldLaid, firstStep, millUp, peopleShort, STEPS, type Facts, type Step } from './steps';
 
@@ -195,10 +199,34 @@ export function boatStops(f: Facts): TodoStop[] {
   });
 }
 
-/** The whole story now: the stops in order, the boat's in their place (before the beacon). */
+/**
+ * (Neighbours 03) The nearest town in sight, one stop: "Hail Haverstock" while she is not hailed, "Carry
+ * Haverstock her apples" while her want is open, "Ask Haverstock to join: 800 gold" once she is friendly (its
+ * act is Neighbours 05's); with her picture. None while there is nothing to do for her.
+ */
+export function townStops(): TodoStop[] {
+  const sight = townInSight();
+  if (!sight) return [];
+  const { town: tw, empire } = sight;
+  const n = neighboursOf(empire);
+  const st = empire.towns().find((q) => q.id === tw.id);
+  const want = n.hailed(tw.id) ? n.wantOf(tw.id) : null;
+  const price = n.joinPrice(tw.id);
+  const text = !n.hailed(tw.id)
+    ? townLines.line('towns.hail', { town: tw.name })
+    : want
+      ? townLines.line('towns.carry', { town: tw.name, good: goodName(want.good) })
+      : st?.stance === 'friendly' && !st.joined && price !== null
+        ? townLines.line('towns.join', { town: tw.name, gold: goldText(price) })
+        : null;
+  if (text === null) return [];
+  return [{ id: `town-${tw.id}`, steps: [], want: (f) => f.chapter >= 4, done: () => false, text: () => text, picture: () => ({ icon: `town-${tw.character}` }) }];
+}
+
+/** The whole story now: the stops in order, the boat's in their place (before the beacon), the town in sight's after. */
 export function storyOf(f: Facts, more: readonly TodoStop[] = boatStops(f)): TodoStop[] {
   const at = STOPS.findIndex((s) => s.id === 'beacon');
-  return [...STOPS.slice(0, at), ...more, ...STOPS.slice(at)];
+  return [...STOPS.slice(0, at), ...more, ...STOPS.slice(at), ...townStops()];
 }
 
 const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
