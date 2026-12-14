@@ -111,7 +111,7 @@ describe('the salvage road', () => {
     expect(fastest).toBeLessThanOrEqual(Math.PI);
   });
 
-  // (Sea 17, the second builder: at ROW's numbers the edge of reach is 8.7 s at worst, and 5 columns off is 6.0 s
+  // (Sea 17, the second builder: at ROW's numbers 7.5 columns off is 8.1 s at worst, 8 off 9.2 s, and 5 off is 6.0 s
   // on average; 4 columns off, a wreck lying across her, is up to 10.9 s, the road going round its end.)
   test('E to the pay: under 10 s from the edge of reach, about 5 s from close by', () => {
     const times = (far: number): number[] => {
@@ -126,8 +126,9 @@ describe('the salvage road', () => {
         }
       return out;
     };
-    // The edge of reach: the wreck's mark 4.5 from her bow or stern is at most about 6 from her middle.
-    const edge = times(6.5);
+    // The edge of reach: the wreck's mark FIND_REACH (6) from her bow or stern is at most 7.5 from her middle, and
+    // the hull lies up to 0.4 from its mark.
+    const edge = times(8);
     const close = times(5);
     expect(edge.length).toBe(120);
     expect(Math.max(...edge)).toBeLessThanOrEqual(10);
