@@ -56,3 +56,34 @@ is a small red-roofed house right of the lit tower on its ledge, the store's pil
 taken 5 s later so the pull-out is over), the walls are warm, the window glows amber, the keeper in his yellow hat
 stands at the door facing the view, and the block stack is gone. Nothing wrong with the hut here; the tower's own
 walls stay dark when lit, which is the tower's look, not the hut's.
+
+**Done.** Firstlight's hut is weathered light timber under a faded shingle roof, on a thin stone footing that no longer
+hangs down the cliff. Its spot is chosen on the tower's own level where one is free, never behind the tower from the
+usual view, and never under the boat-anchored pill. Its door turns out from the tower toward the camera. Lit, it keeps
+the warm window and the keeper at the door, with the stack gone. All of it is in `firstlight/firstlight.show.ts`
+(`SPOT`, `LOOK`, the footing in `hutMesh`, and the new `doorWay`). It adds no player text. Old saves are not touched:
+the hut is drawn from the terrain alone and is not stored.
+
+**Not done.** The block stack in seed 7 still stands one level below the tower, front-left; in the far view the
+relight pill's left edge touches it. In seed 1 the stack stands behind the mast under the pill. Both follow from
+where the pill hangs (see Asks). Seed 1 has no free column on the tower's own level beyond arm's length, so its hut
+stands one level down on the sand in front, in full view.
+
+**Pictures** (`.context/lighthouses-06b/`, built game, 1440 × 900): `before-7`, `before-7-near`, `before-1`,
+`before-1-near`, `dead-7`, `dead-7-near`, `dead-7-turned`, `dead-1`, `dead-1-near`, `dead-1-turned`, `helm-10`,
+`lit-7`, `lit-7-near`. Shot with `.context/lighthouses-06b/shoot.mjs --only <run>`.
+
+**Tests run.** `tools/turn.sh heavy npx vitest run --project unit src/life/lights/lighthouses` (12 files, 59 passed);
+`tools/turn.sh heavy npx tsc --noEmit` (clean); `npx eslint src/life/lights/lighthouses/firstlight` (clean); Free line
+`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+**Traps.** A footing wider than its column hangs down the cliff face and reads as a dark plinth; keep it within the
+walls. The relight pill is not over the lamp but over the boat's mast, so "clear of the pill" means clear of the boat's
+line on screen. After the relight the camera pulls out for a few seconds; a zoom set during that is lost, so wait
+about 5 s first. Around Firstlight the own-level columns are often all within arm's length of the foot, so the spot
+must fall back a level gracefully.
+
+**Asks.** The relight pill's height belongs to the sea slot, not to this card: `src/life/lights/sea/start.ts` places
+it with `place(relightB, top …)` where `top = drawnBoat(view.stage)`, over the boat's mast. Over the tower's lamp,
+as the order pictures it, it would clear both the hut's roof and the block stack in every seed. That is for the Sea
+lead.
