@@ -112,7 +112,10 @@ function plankOf(o: HullBox, solid: Solid): Plank | null {
     for (let dx = -4; dx <= 4; dx++) {
       const bx = Math.floor(o.x) + dx + 0.5, bz = Math.floor(o.z) + dz + 0.5;
       const e = Math.hypot(bx - o.x, bz - o.z);
-      if (e < d && solid(bx, bz)) (d = e), (best = { ax: o.x, az: o.z, bx, bz });
+      if (e < d && solid(bx, bz)) {
+        d = e;
+        best = { ax: o.x, az: o.z, bx, bz };
+      }
     }
   return best;
 }

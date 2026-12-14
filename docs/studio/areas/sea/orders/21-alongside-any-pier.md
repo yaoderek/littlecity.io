@@ -45,3 +45,46 @@ before Neighbours 03 again (03's `noPorts` moved saved worlds and was reverted),
 the berths near them are back; re-find the give on seed 7 there, it may stop somewhere new. Neighbours 05 merged: a
 joined town's berth and the Mole town's (`ready=join`, `ready=mole`) also bring her alongside; check both with your way
 in. Do not touch `src/life/lights/towns/grow.ts`, the town maker or anything the world is made from. Browser port 5343.
+
+## Result   (the builder fills this in, then stops)
+
+Done, seen in the built game at 1440 x 900 (preview on 5343). Commits fb33160e (the one way in), 7974a21e (gangway
+and ring) and the one carrying this Result.
+
+- One way alongside (line 2). `src/empire/voyage/alongside.ts` is pure: `wayAlongside(cells, her, hull, solid, mask,
+  size, others)` finds every place a hand's width (`HAND` 0.06) off a pier column's open side, along it, clear of
+  land, docks and other hulls, ranks them by how much pier lies along her and how far she must turn, and plots the
+  way there with `seaPath` round the pier's corners (other hulls kept out of the search). `stepAlongside` steers her
+  along it at a walking pace (`PACE` 1.3) and slides her in sideways the last bit; it answers 'done' or 'cannot'
+  (held over 1.5 s). The voyage owns it: `comeAlongside(cells)`, `pierAt(x, z)` (the dock columns joined to one),
+  `coming`, and the `alongside { ok }` event. `hail.ts` lost its own `alongsideOf`/`stepBringing`: the take-on, the
+  give and the join ask the voyage and only wait on `coming`; nothing outside the voyage writes her place now.
+  Tests: `src/empire/voyage/alongside.test.ts` (round a pier's head to its open side, never in land or dock, a hand
+  off, along it, never faster than PACE; clear of a cog lying there; never between another ship and the shore her
+  gangway goes to; null when walled off or no room). The old `towns/alongside.test.ts` went with the code it tested.
+- Seen (line 3). Seed 7: the take-on rounds Home's three-dock pier to its north side (about 11 s), `take-on.png`;
+  the give at Haverstock lies along the jetty by the container port, a carrier with the apple barrel on the pier,
+  `give-7.png`. Seed 12: the give at Saltash lies along her small pier, `give-12.png`. `ready=join` (seed 7) comes
+  alongside Haverstock's pier the same way, people cheering on the pier, `join.png`.
+- Gangway (line 4). Done in the voyage, not in the ships: no place is taken that the line from another hull to her
+  nearest shore crosses, so a cog's plank never comes ashore over her. `gangway.png`: the cog's plank lands on Home's
+  pier, she lies on its other side.
+- Ring (line 5). `ringOf(tw)` in `hail.ts`: the nearest middle to the berth whose whole ring (and 0.3 past its line)
+  is water, r 2 down to 1.2, else the berth as before. Used by the hail, the give and the join (`join.ts`, one line).
+  `ring.png`: the give's ring on open water off Saltash's piers.
+- Logbook (line 6). `logbook.png` (after Leave): "Hail Haverstock" is in the first fold, but only two stops were open
+  in `ready=hail`, not three.
+- Look first (line 1): `look-give-7.png`, `look-take-on.png`, `look-boat-mend.png`, `look-salvage.png`.
+
+Still wrong or not done:
+- The salvage needs no change: its davit brings the rowing boat alongside her, and she is never moved (only her speed
+  is stilled). No pier there; `salvage.png` shows the rowing boat coming back to her.
+- Seed 12 has no pier within three columns of Home's berth (`headNear` is null): the take-on there does not move her,
+  and the cog's plank lands on the sand. Not touched (Home's pier is the world's).
+- `ready=mole` opens on the Mole Light's relight with too little gold, so the Mole town's join was not seen.
+- Seen at the helm the give on seed 7 is half hidden behind rock pillars; the look-round shows it.
+
+Tests: `src/empire/voyage`, `src/life/lights/sea`, `src/life/lights/towns` (43 files, 342 tests), and
+`src/world/big/no-throw/001-010.test.ts`, `src/life/lights/opening/before.test.ts`: all pass. tsc clean, eslint clean
+on the changed files. Free build line 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 unchanged. No new player line; no save
+field changed. Outside the order's list: one line in `src/life/lights/towns/join.ts` (its ring through `ringOf`).
