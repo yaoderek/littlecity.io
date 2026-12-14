@@ -64,3 +64,13 @@ describe("the logbook's To do", () => {
     expect(mill(bought({ chain: { gardens: 0, field: false, mill: { price: 117, held: 0, built: 1 }, plazas: 0, bakery: false } }))).toEqual({ gold: 117 });
   });
 });
+
+describe('the town in sight in the first fold (03b)', () => {
+  test('with three or more story stops open, the town’s stop still shows', () => {
+    const f = bought();
+    const stop = (id: string): TodoStop => ({ id, steps: [], done: () => false, text: () => id, picture: () => ({ icon: 'point' }) });
+    const story = [stop('a'), stop('b'), stop('c'), stop('d'), stop('town-1')];
+    const rows = todoRows(f, { steps: [], story });
+    expect(rows.map((r) => r.id)).toEqual(['a', 'b', 'town-1']);
+  });
+});

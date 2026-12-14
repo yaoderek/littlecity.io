@@ -270,7 +270,12 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   if (!first) return [];
   const after = at >= 0 ? story.slice(at + 1).filter((s) => !s.done(f)) : open;
   const before = at >= 0 ? story.slice(0, at).filter((s) => !s.done(f)) : [];
-  return [first, ...[...after, ...before].filter((s) => s.id !== first.id).slice(0, n - 1).map((s) => rowOf(s, f))];
+  const rest = [...after, ...before].filter((s) => s.id !== first.id);
+  let shown = rest.slice(0, n - 1);
+  // (Neighbours 03b) The town in sight's stop keeps the last line of the first fold, not behind the story's.
+  const town = rest.find((s) => s.id.startsWith('town-'));
+  if (town && n > 1 && !shown.includes(town)) shown = [...shown.slice(0, n - 2), town];
+  return [first, ...shown.map((s) => rowOf(s, f))];
 }
 
 /** Whether a to-do is done now: its stop's own test, or (a goal step no stop owns) the step's. */
