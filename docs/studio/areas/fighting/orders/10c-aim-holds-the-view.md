@@ -69,3 +69,11 @@ Run: hold reaches 1 within 0.3 s; the eye stays at the same place, yaw and pitch
 - The panel's key at a job: `frame.ts` swallows it; letting the backquote through there is outside this order.
 
 **Checks**: targeted tests (`src/empire/jobs`, `src/life/lights/sea`, `src/ui/lights/debug.test.ts`) 29 files, 250 passed. `tsc --noEmit` clean. eslint clean on helm.ts, helm.test.ts, eye.ts, start.ts, gun.lines.ts, debug.ts, debug.test.ts. Free digest `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged. The preview server on 5329 is stopped.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 076a7499. Seen (the builder's script rerun): the circle on the sloop at the right edge, the view
+still; one keys' line ("W/S sail · A/D steer · cursor at an edge looks round · click fires"); the panel's
+"Camera at the helm" row (edge turn 150°/s, dead middle 50%, zoom 0.55× to 2.8×). Typecheck, eslint, 250 tests,
+the Free build line clean. Asks decided: a circle resting on a foe leads her (it lies where she will be when
+the ball falls, as 10a's `aim(p)` already leads) — 10d, after Derek has played this; the backquote at the helm
+and the fight view's hold moved into `fight-view.ts` are fix cards.
