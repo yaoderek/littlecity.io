@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { overlapOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { rand } from '@/core/rand';
-import { BOAT, layRoad, rowingOn, rowOn, rowPose, ROW, type Road, type RoadWorld } from './road';
+import { alongside, BOAT, layRoad, rowingOn, rowOn, rowPose, ROW, type Road, type RoadWorld } from './road';
 
 const SIZE = 120;
 const HER: [number, number] = [3.1, 1.25];
@@ -62,10 +62,11 @@ function sceneOf(bearing: number, seed: number, far: number): Scene {
 /** Row the whole trip as finds.system does (heave, put off, out, load, back): each step's boat, and E to the pay. */
 function rowTrip(s: Scene, road: Road, look: (box: HullBox, yawStep: number) => void): number {
   const dt = 1 / 60;
-  let t = ROW.heave + ROW.lower;
+  let t = ROW.heave;
   let rowing = rowingOn(road.out, road.putOff);
   let rowed = 0;
-  const go = (r: typeof rowing): void => {
+  let paid = 0;
+  const go = (r: typeof rowing, home: boolean): void => {
     let was = r.yaw;
     for (let i = 0; i < 2000; i++) {
       const done = rowOn(r, dt, rowed);
@@ -74,17 +75,18 @@ function rowTrip(s: Scene, road: Road, look: (box: HullBox, yawStep: number) => 
       const p = rowPose(r);
       look({ x: p.x, z: p.z, heading: ((((p.yaw * 180) / Math.PI + 180) % 360) + 360) % 360, long: BOAT.long, beam: BOAT.beam }, Math.abs(Math.atan2(Math.sin(p.yaw - was), Math.cos(p.yaw - was))));
       was = p.yaw;
+      if (home && !paid && alongside(r)) paid = t;
       if (done) return;
     }
     throw new Error('never came to rest');
   };
-  go(rowing);
+  go(rowing, false);
   t += ROW.load;
   const end = rowPose(rowing);
   rowing = rowingOn(road.back, end.yaw, road.putOff);
-  go(rowing);
+  go(rowing, true);
   void s;
-  return t;
+  return paid || t;
 }
 
 describe('the salvage road', () => {
@@ -109,9 +111,9 @@ describe('the salvage road', () => {
     expect(fastest).toBeLessThanOrEqual(Math.PI);
   });
 
-  // (Not yet met, Sea 17: at ROW's numbers the edge of reach is 7.5 s on average but 10.6 s at worst, and close by
-  // is 7.8 s on average; the roads round a wreck lying across her are 8 to 9 columns. Unskip when it holds.)
-  test.skip('E to the pay: under 10 s from the edge of reach, about 5 s from close by', () => {
+  // (Sea 17, the second builder: at ROW's numbers the edge of reach is 8.7 s at worst, and 5 columns off is 6.0 s
+  // on average; 4 columns off, a wreck lying across her, is up to 10.9 s, the road going round its end.)
+  test('E to the pay: under 10 s from the edge of reach, about 5 s from close by', () => {
     const times = (far: number): number[] => {
       const out: number[] = [];
       for (let seed = 1; seed <= 10; seed++)

@@ -24,9 +24,11 @@ export const CLEAR = Math.hypot(BOAT.long / 2, BOAT.beam / 2) + BOAT.gap;
 /**
  * The rowing: `pace` columns a second at the full stroke's average; `gather` seconds to gather (and lose) way;
  * `turn` the fastest the heading turns (radians a second); `stroke` strokes a second; `load` seconds alongside
- * the wreck (a crate every `crate` seconds after `first`); `lower` seconds to put her boat off or take it aboard.
+ * the wreck (a crate every `crate` seconds after `first`); `lower` seconds to put her boat over the side (while
+ * she loses her way: `heave` seconds after E it pulls away) and as long to take it aboard; `alongside` columns
+ * short of her side the crates are handed up and paid.
  */
-export const ROW = { pace: 2.6, gather: 0.5, turn: Math.PI * 0.9, stroke: 0.55, load: 1.5, first: 0.25, crate: 0.4, lower: 0.4, heave: 0.6 } as const;
+export const ROW = { pace: 2.9, gather: 0.5, turn: Math.PI * 0.95, stroke: 0.55, load: 1.2, first: 0.2, crate: 0.3, lower: 0.4, heave: 0.6, alongside: 0.45 } as const;
 
 export interface P {
   x: number;
@@ -245,7 +247,7 @@ export function rowOn(r: Rowing, dt: number, t: number): boolean {
   r.yaw = wrap(r.yaw + r.rate * dt);
   const a = ROW.pace / ROW.gather;
   const square = Math.max(0, Math.cos(wrap(want - r.yaw)));
-  const target = Math.min(ROW.pace * surge(t) * (0.25 + 0.75 * square * square), Math.sqrt(2 * a * 1.15 * Math.max(0, left)));
+  const target = Math.min(ROW.pace * surge(t) * (0.4 + 0.6 * square * square), Math.sqrt(2 * a * 1.15 * Math.max(0, left)));
   r.v += Math.max(-a * dt * 1.6, Math.min(a * dt, target - r.v));
   if (left < 0.02 && r.v < 0.05) {
     r.s = len;
@@ -255,6 +257,11 @@ export function rowOn(r: Rowing, dt: number, t: number): boolean {
   r.s = Math.min(len, r.s + Math.max(0, r.v) * dt);
   if (r.s >= len - 1e-6 && left < 0.02) r.v = 0;
   return r.s >= len && r.v <= 1e-3;
+}
+
+/** Come alongside: within `ROW.alongside` columns of the road's end (the crates are handed up from here). */
+export function alongside(r: Rowing): boolean {
+  return r.way.length - r.s <= ROW.alongside;
 }
 
 /** Where the boat lies on its road now. */
