@@ -1,0 +1,69 @@
+// (Sea 19) What is solid on the water, said once, pure. Owner: Voyage.
+//
+//   built      the columns of the water that something stands in: every block of the world's whose column is water
+//              (terrain height 0), at the water's level or above it (a dock, a pier, a quay, a slip, a bridge's
+//              span and the footing drawn under it). The voyage's `solidOf` adds land, the world's edge and the
+//              wrecks: that mask is the one solid every craft reads (`Voyage.solid`)
+//   depthIn    how deep a hull's rectangle lies in the deepest solid column it touches (0: clear). A craft's move
+//              is taken only where this is no deeper than where she lies now, so she never enters a pier and is
+//              never stuck in one (a ship saved inside a pier only leaves it)
+//
+// No clock, no chance.
+
+import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { overlapOf, type HullBox, type Solid } from './sailing';
+
+/** Depth a rectangle may lie in a solid column and still count as clear (columns): rounding, never a hull's width. */
+export const SOLID_TOL = 0.02;
+
+/**
+ * The columns (x + z × size) of the water that a block stands in, at any height. `height`: the terrain's heights
+ * (0 water). A block on land is left out (the land is solid already).
+ */
+export function builtOnWater(blocks: Iterable<CellKey>, height: ArrayLike<number>, size: number): number[] {
+  const out = new Set<number>();
+  for (const c of blocks) {
+    const x = keyX(c), z = keyZ(c);
+    if (x < 0 || z < 0 || x >= size || z >= size) continue;
+    const col = x + z * size;
+    if (keyY(c) === 0 || height[col] === 0) out.add(col);
+  }
+  return [...out];
+}
+
+/**
+ * The nearest pose to this one where the hull lies clear of every solid column (depth within SOLID_TOL): her own
+ * heading first, then turned, rings of a quarter column outward to `reach` columns. Null when there is none.
+ */
+export function nearestClear(solid: Solid, box: HullBox, reach = 12): { x: number; z: number; heading: number } | null {
+  const fits = (x: number, z: number, heading: number): boolean => depthIn(solid, { ...box, x, z, heading }) <= SOLID_TOL;
+  if (fits(box.x, box.z, box.heading)) return { x: box.x, z: box.z, heading: box.heading };
+  const turns = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, 180];
+  for (let r = 0.25; r <= reach + 1e-9; r += 0.25) {
+    const n = Math.max(8, Math.ceil((2 * Math.PI * r) / 0.25));
+    for (const dh of turns) {
+      const h = (((box.heading + dh) % 360) + 360) % 360;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 2 * Math.PI;
+        const x = box.x + Math.cos(a) * r, z = box.z + Math.sin(a) * r;
+        if (fits(x, z, h)) return { x, z, heading: h };
+      }
+    }
+  }
+  return null;
+}
+
+/** How deep the rectangle lies in the deepest solid column it touches (columns; 0 when it touches none). */
+export function depthIn(solid: Solid, box: HullBox): number {
+  const r = Math.hypot(box.long, box.beam) / 2;
+  const x0 = Math.floor(box.x - r), x1 = Math.floor(box.x + r);
+  const z0 = Math.floor(box.z - r), z1 = Math.floor(box.z + r);
+  let deep = 0;
+  for (let cz = z0; cz <= z1; cz++)
+    for (let cx = x0; cx <= x1; cx++) {
+      if (!solid(cx + 0.5, cz + 0.5)) continue;
+      const d = overlapOf(box, { x: cx + 0.5, z: cz + 0.5, heading: 0, long: 1, beam: 1 });
+      if (d > deep) deep = d;
+    }
+  return deep;
+}

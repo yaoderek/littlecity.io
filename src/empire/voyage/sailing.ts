@@ -22,6 +22,7 @@ import type { ShipKind } from '@/empire/lights-api';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import { rigOf } from '@/parts/actors/ships/rig';
 import { BOATS } from '@/style/boats';
+import { depthIn, SOLID_TOL } from './solid';
 
 export const HELM = {
   /** Columns a second at full speed (a first voyage to the beacon is 80 to 130 columns: under a minute). */
@@ -275,7 +276,10 @@ export interface StepOptions {
    * any move that takes her no deeper is, so she is never stuck. Left out: none, and she sails exactly as before.
    */
   hulls?: readonly HullBox[];
-  /** (Sea 14) Her own length and beam (`hullOf(kind)`), for `hulls`; HULL if not said. Land is met with HULL as before. */
+  /**
+   * (Sea 14) Her own length and beam (`hullOf(kind)`), for `hulls`; HULL if not said. (Sea 19) Said, her whole rectangle
+   * keeps out of every solid column too (`depthIn`), and the brake looks ahead by her length and beam.
+   */
   hull?: readonly [length: number, beam: number];
 }
 
@@ -296,12 +300,20 @@ function roomOf(boat: Boat, solid: Solid, opts: StepOptions): Room {
   const [L, B] = opts.hull ?? HULL;
   const reach = Math.hypot(L, B) / 2 + HULL_GAP + 6;
   const near = (opts.hulls ?? []).filter((o) => Math.hypot(o.x - boat.x, o.z - boat.z) <= reach + Math.hypot(o.long, o.beam) / 2);
-  if (near.length === 0) return { fits: (x, z, h) => hullFits(solid, x, z, h), clear: () => true, solid, near, size: [L, B] };
+  // (Sea 19) Her own size given: her whole rectangle, not the first boat's points, keeps out of every solid column (a
+  // pier's end, a slip, a span). Lying in one already (an old save), every move that takes her no deeper is free.
+  const landFits: (x: number, z: number, h: number) => boolean = opts.hull
+    ? (() => {
+        const now = Math.max(SOLID_TOL, depthIn(solid, { x: boat.x, z: boat.z, heading: boat.heading, long: L, beam: B })) + 1e-9;
+        return (x, z, h) => hullFits(solid, x, z, h) && depthIn(solid, { x, z, heading: h, long: L, beam: B }) <= now;
+      })()
+    : (x, z, h) => hullFits(solid, x, z, h);
+  if (near.length === 0) return { fits: landFits, clear: () => true, solid, near, size: [L, B] };
   const box = (x: number, z: number, heading: number): HullBox => ({ x, z, heading, long: L + 2 * HULL_GAP, beam: B + 2 * HULL_GAP });
   const now = deepestIn(box(boat.x, boat.z, boat.heading), near);
   const clear = (x: number, z: number, h: number): boolean => deepestIn(box(x, z, h), near) <= now + 1e-9;
   const inHull = insideAny(near, HULL_GAP + 0.02);
-  return { fits: (x, z, h) => hullFits(solid, x, z, h) && clear(x, z, h), clear, solid: (x, z) => solid(x, z) || inHull(x, z), near, size: [L, B] };
+  return { fits: (x, z, h) => landFits(x, z, h) && clear(x, z, h), clear, solid: (x, z) => solid(x, z) || inHull(x, z), near, size: [L, B] };
 }
 
 /** Like `clearAhead` for the other hulls only, with her own beam: columns of open water before her middle meets one. */
@@ -382,14 +394,16 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     }
   }
   // Land ahead caps her speed at what she can still stop in, at her brake, a little off it.
-  const bow = HULL[0] / 2 + 0.3;
+  // (Sea 19: by her own length and beam when she says them.)
+  const [ownL, ownB] = opts.hull ?? HULL;
+  const bow = Math.max(HULL[0], ownL) / 2 + 0.3;
   const look = bow + (top * top) / (2 * HELM.brake) + 1;
-  const ahead = clearAhead(solid, boat.x, boat.z, boat.heading, look);
+  const ahead = clearAhead(solid, boat.x, boat.z, boat.heading, look, Math.max(HULL[1], ownB) / 2);
   let stop = Math.sqrt(2 * HELM.brake * Math.max(0, ahead - bow));
   // (Sea 14: only a shore's hold counts toward the slide carrying her off; held by a hull the helm stays the player's.)
   const landStop = stop;
   // Astern too, for backing.
-  const astern = clearAhead(solid, boat.x, boat.z, boat.heading + 180, bow + 3);
+  const astern = clearAhead(solid, boat.x, boat.z, boat.heading + 180, bow + 3, Math.max(HULL[1], ownB) / 2);
   let stopBack = Math.sqrt(2 * HELM.brake * Math.max(0, astern - bow));
   // (Sea 14) Another hull ahead (or astern) is met as a shore is: she sees it by her own length and beam and loses
   // way to lie a little off it.

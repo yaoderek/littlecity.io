@@ -22,6 +22,7 @@ import type { EmpireJobs } from '@/empire/jobs';
 import type { HelmTarget } from '@/empire/jobs/helm';
 import { headingOf, type SeaWind } from '@/empire/voyage/sailing';
 import { createVoyage, sweep, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
+import { builtOnWater } from '@/empire/voyage/solid';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { raidsOf } from '@/life/raid/raids';
@@ -121,8 +122,8 @@ export function startShips(host: ShipsHost): Ships {
     if (atSea && w === world) return atSea;
     world = w;
     quayAt = null;
-    atSea = new Set();
-    for (const c of w.blocks.keys()) if (keyY(c) === 0) atSea.add(keyX(c) + keyZ(c) * size);
+    // (Sea 19) Everything built on the water, at any height: solid to the skiff, and kept off by the ways.
+    atSea = new Set(builtOnWater(w.blocks.keys(), host.height, size));
     return atSea;
   };
   const towns = plan.towns ?? [];
@@ -140,7 +141,7 @@ export function startShips(host: ShipsHost): Ships {
   };
 
   // ── the skiff at the helm: her own voyage ──
-  let skiff: { id: number; voyage: Voyage } | null = null;
+  let skiff: { id: number; voyage: Voyage; world: World } | null = null;
   const skiffRules = {
     get chapter() {
       return empire.chapter;
@@ -160,7 +161,7 @@ export function startShips(host: ShipsHost): Ships {
   const makeSkiff = (id: number, at: { x: number; z: number; yaw: number }): void => {
     const saved = kept.skiff?.id === id ? kept.skiff : { x: at.x, z: at.z, heading: headingOf(Math.sin(at.yaw), Math.cos(at.yaw)) };
     const voyage = createVoyage({ plan, height: host.height, material: host.material, atSea: seaBlocks(), field: host.field, rules: skiffRules, saved, wreck: null });
-    skiff = { id, voyage };
+    skiff = { id, voyage, world: host.world() };
   };
   const keepSkiff = (): void => {
     if (!skiff) return;
@@ -327,8 +328,13 @@ export function startShips(host: ShipsHost): Ships {
         if (s && drawn && drawn.doing === 'lying') makeSkiff(s.id, drawn);
       }
       if (skiff) {
+        // (Sea 19) Told whenever her own last word is not this world: `seaBlocks()` moving on for a route set out
+        // in between no longer leaves the skiff's sea without the dock built since.
         const w = host.world();
-        if (w !== world) skiff.voyage.world(seaBlocks());
+        if (w !== skiff.world) {
+          skiff.voyage.world(seaBlocks());
+          skiff.world = w;
+        }
         const b = skiff.voyage.boat;
         skiff.voyage.step(dt, host.wind(b.x, b.z));
       }

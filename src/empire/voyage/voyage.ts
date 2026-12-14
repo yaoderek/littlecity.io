@@ -44,6 +44,7 @@ import { craftOf, darkAt, seaAt, type RoughPatch, type SeaFelt, type SeaLight } 
 import type { Sunk } from '@/empire/lights/sea/state';
 import { DINGHY, RAISE, type CraftKind, type KitPiece } from '@/empire/lights/sea/tuning';
 import { keyX, keyZ } from '@/core/grid';
+import { depthIn, nearestClear, SOLID_TOL } from './solid';
 import { clearAhead, directionOf, headingOf, hullFits, HULL, hullOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
@@ -466,19 +467,26 @@ export function createVoyage(host: VoyageHost): Voyage {
 
   const saved = host.saved as Partial<VoyageSaved> | null | undefined;
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-  const okPose = (p: unknown): p is { x: number; z: number; heading: number } => {
+  /**
+   * A saved pose as she may lie: (Sea 19) a hull saved inside a pier, a quay or a span is moved out to the nearest open
+   * water where her whole rectangle lies clear; none within reach, null (as a broken pose).
+   */
+  const okPose = (p: unknown, kind: CraftKind): { x: number; z: number; heading: number } | null => {
     const q = p as { x?: unknown; z?: unknown; heading?: unknown } | null;
-    return !!q && ok(q.x) && ok(q.z) && ok(q.heading) && hullFits(solid, q.x, q.z, q.heading);
+    if (!q || !ok(q.x) || !ok(q.z) || !ok(q.heading)) return null;
+    const [long, beam] = hullOf(kind);
+    const at = nearestClear(solid, { x: q.x, z: q.z, heading: q.heading, long, beam });
+    return at && hullFits(solid, at.x, at.z, at.heading) ? at : null;
   };
   const first: Boat = { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 };
-  if (okPose(saved)) {
-    first.x = saved.x;
-    first.z = saved.z;
-    first.heading = saved.heading;
-  }
+  const firstAt = okPose(saved, 'first');
+  if (firstAt) Object.assign(first, firstAt);
   /** Where each ship taken lies; the dinghy. */
   const shipPose = new Map<number, Boat>();
-  for (const [id, p] of Object.entries(saved?.ships ?? {})) if (okPose(p)) shipPose.set(Number(id), { x: p.x, z: p.z, heading: p.heading, speed: 0, throttle: 0 });
+  for (const [id, p] of Object.entries(saved?.ships ?? {})) {
+    const at = okPose(p, rules.ships?.().find((x) => x.id === Number(id))?.kind ?? 'cog');
+    if (at) shipPose.set(Number(id), { ...at, speed: 0, throttle: 0 });
+  }
   const firstSunk = (): boolean => (rules.sunk?.() ?? []).some((h) => h.kind === 'first');
   // The dinghy lies at the home pier (all boats sunk on a reopened game), else where she last came in.
   let dinghy: Boat | null = firstSunk() ? { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 } : null;
@@ -626,13 +634,14 @@ export function createVoyage(host: VoyageHost): Voyage {
   /** The nearest beach or dock she may lie at, within LAND_REACH. */
   const landing = (): Mooring | null => {
     if (!rules.boat.repaired) return null;
-    const [L, B] = HULL;
+    // (Sea 19) Her own hull, the whole rectangle: a galleon does not lie where the first boat would.
+    const [L, B] = hullOf(craft.kind);
     let best: Mooring | null = null, bd = LAND_REACH;
     const bx = Math.floor(boat.x), bz = Math.floor(boat.z);
     const R = LAND_REACH + 2;
     const consider = (x: number, z: number, heading: number, how: Mooring['how'], bonus: number): void => {
       const d = Math.hypot(x - boat.x, z - boat.z) - bonus;
-      if (d >= bd || !hullFits(solid, x, z, heading)) return;
+      if (d >= bd || !hullFits(solid, x, z, heading) || depthIn(solid, { x, z, heading, long: L, beam: B }) > SOLID_TOL) return;
       bd = d;
       best = { x, z, heading, how };
     };
@@ -762,8 +771,20 @@ export function createVoyage(host: VoyageHost): Voyage {
       k--;
     }
     if (back === 0 || k < 0) {
-      if (Math.hypot(px - tow.x, pz - tow.z) > 1e-3) tow.heading = headingOf(px - tow.x, pz - tow.z);
-      if (back === 0) [tow.x, tow.z] = [px, pz];
+      // (Sea 19) The hull in tow keeps out of every solid column: of the way from where it lies to its place in her
+      // wake it goes as far as it lies no deeper in a pier, a quay or a span than it does now, else it waits.
+      const [tl, tb] = hullOf(tow.kind);
+      const deep = (x: number, z: number, heading: number): number => depthIn(solid, { x, z, heading, long: tl, beam: tb });
+      const lim = Math.max(SOLID_TOL, deep(tow.x, tow.z, tow.heading)) + 1e-9;
+      const h = Math.hypot(px - tow.x, pz - tow.z) > 1e-3 ? headingOf(px - tow.x, pz - tow.z) : tow.heading;
+      const tx = back === 0 ? px : tow.x, tz = back === 0 ? pz : tow.z;
+      for (const f of [1, 0.75, 0.5, 0.25, 0]) {
+        const x = tow.x + (tx - tow.x) * f, z = tow.z + (tz - tow.z) * f;
+        if (deep(x, z, h) <= lim) {
+          [tow.x, tow.z, tow.heading] = [x, z, h];
+          break;
+        }
+      }
     }
     if (k > 1) tr.splice(0, k - 1);
     const quays = [{ x: berth.x, z: berth.z }, ...(rules.yards?.() ?? []).map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 }))];
@@ -979,6 +1000,17 @@ export function createVoyage(host: VoyageHost): Voyage {
       ({ solid, mask } = solidOf(size, host.height, host.atSea, wrecks));
       // (A dock built under a launch's way: she is carried on along it; the dock is drawn over her.)
       v.solid = solid;
+      // (Sea 19) A craft lying where something was just built is moved out to the nearest open water.
+      if (!launching) {
+        const out = (b: Boat, kind: CraftKind): void => {
+          const [long, beam] = hullOf(kind);
+          const at = depthIn(solid, { x: b.x, z: b.z, heading: b.heading, long, beam }) > SOLID_TOL ? nearestClear(solid, { x: b.x, z: b.z, heading: b.heading, long, beam }) : null;
+          if (at) [b.x, b.z, b.heading] = [at.x, at.z, at.heading];
+        };
+        if (!mooring) out(boat, craft.kind);
+        if (boat !== first) out(first, 'first');
+        for (const [id, p] of shipPose) if (p !== boat) out(p, rules.ships?.().find((x) => x.id === id)?.kind ?? 'cog');
+      }
     },
     on(e, fn) {
       let s = listeners.get(e);
@@ -996,12 +1028,16 @@ export function createVoyage(host: VoyageHost): Voyage {
           // Coming in: eased from where she was to where she lies.
           mooring.t = Math.min(1, mooring.t + t / MOOR);
           const e = mooring.t * mooring.t * (3 - 2 * mooring.t);
-          boat.x = mooring.from.x + (mooring.x - mooring.from.x) * e;
-          boat.z = mooring.from.z + (mooring.z - mooring.from.z) * e;
           const d = ((((mooring.heading - mooring.from.heading) % 360) + 540) % 360) - 180;
-          boat.heading = (((mooring.from.heading + d * e) % 360) + 360) % 360;
+          const to = { x: mooring.from.x + (mooring.x - mooring.from.x) * e, z: mooring.from.z + (mooring.z - mooring.from.z) * e, heading: (((mooring.from.heading + d * e) % 360) + 360) % 360 };
           boat.speed = 0;
-          if (mooring.t >= 1) {
+          // (Sea 19) Eased in, never through: a step that would lay her deeper in a pier's corner is not taken, and
+          // she lies where she is.
+          const [ml, mb] = hullOf(craft.kind);
+          const deep = (q: { x: number; z: number; heading: number }): number => depthIn(solid, { ...q, long: ml, beam: mb });
+          if (deep(to) > Math.max(SOLID_TOL, deep(boat)) + 1e-9) mooring = null;
+          else [boat.x, boat.z, boat.heading] = [to.x, to.z, to.heading];
+          if (mooring && mooring.t >= 1) {
             const m: Mooring = { x: mooring.x, z: mooring.z, heading: mooring.heading, how: mooring.how };
             mooring = null;
             emit('moored', m);

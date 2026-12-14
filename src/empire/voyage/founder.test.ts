@@ -113,6 +113,8 @@ describe('any ship at the helm', () => {
     const way = w.plan.seaway;
     const end = way[way.length - 1]!;
     sailTo(v, end.x + 0.5, end.z + 0.5, 60, () => false);
+    // (Sea 19: she may still be under way in the following wind at the seaway's end; her calm top is from rest.)
+    Object.assign(v.boat, { speed: 0 });
     for (let t = 0; t < 60; t += 0.1) {
       v.throttle = 1;
       v.steer = steerToward(v.boat as never, end.x + 0.5, end.z + 0.5, v.solid);

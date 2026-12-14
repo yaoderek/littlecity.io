@@ -24,7 +24,7 @@
 //     with the glass aboard), home's glow, and the answering light when a beacon is relit, which also marks the
 //     next lighthouse on the map (the rules' `found`).
 
-import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { CELL_H, key, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
@@ -33,6 +33,7 @@ import { helmJob, type HelmJob } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
+import { builtOnWater } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -170,11 +171,8 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
 
 export function startSea(host: SeaHost): Sea {
   const { view, empire, plan } = host;
-  const atSeaOf = (w: World): number[] => {
-    const out: number[] = [];
-    for (const c of w.blocks.keys()) if (keyY(c) === 0) out.push(keyX(c) + keyZ(c) * plan.size);
-    return out;
-  };
+  // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
+  const atSeaOf = (w: World): number[] => builtOnWater(w.blocks.keys(), host.height, plan.size);
   let world = host.world();
   // (Lighthouses 04: the rower lands at a lighthouse's steps; they are cut below, once her berth is known.)
   let stepsFor: (id: string) => { x: number; z: number } | null = () => null;
