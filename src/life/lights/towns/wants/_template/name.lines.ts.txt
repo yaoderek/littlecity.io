@@ -1,0 +1,14 @@
+// <Name>'s lines, in every language: her asking ({good}) and her thanks ({town}).
+import { defineLines } from '@/i18n/content';
+
+export default defineLines('<name>', {
+  en: { '<name>.asks': '', '<name>.thanks': '' },
+  zh: { '<name>.asks': '', '<name>.thanks': '' },
+  es: { '<name>.asks': '', '<name>.thanks': '' },
+  fr: { '<name>.asks': '', '<name>.thanks': '' },
+  pt: { '<name>.asks': '', '<name>.thanks': '' },
+  ja: { '<name>.asks': '', '<name>.thanks': '' },
+  ko: { '<name>.asks': '', '<name>.thanks': '' },
+  de: { '<name>.asks': '', '<name>.thanks': '' },
+  tr: { '<name>.asks': '', '<name>.thanks': '' },
+});

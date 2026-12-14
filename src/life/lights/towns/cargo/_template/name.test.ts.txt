@@ -1,0 +1,13 @@
+// <Name>, a trader's cargo: its deal for many towns and calls.
+import { describe, expect, test } from 'vitest';
+import cargo from './<name>.rules';
+
+describe('<name>', () => {
+  test('a deal every call, the same on every load', () => {
+    for (let seed = 1; seed < 20; seed++)
+      for (let call = 0; call < 8; call++) {
+        const kit = { seed, call, wants: 'apples' as const, sellers: [], blockPrice: (n: number) => 6 * n };
+        expect(cargo.cargo.deal(kit)).toEqual(cargo.cargo.deal(kit));
+      }
+  });
+});
