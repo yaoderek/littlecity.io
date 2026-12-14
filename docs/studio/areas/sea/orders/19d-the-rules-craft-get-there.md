@@ -27,7 +27,7 @@ A commit after each line.
 5. Targeted tests, typecheck, eslint on your files, the Free build line unchanged, old saves load.
 
 ## Yours to touch
-`src/life/lights/fighting/{fleet,duel,sloop,hulk}/**` (say which), `src/empire/voyage/**`,
+`src/life/lights/fighting/{fleet,duel,foes}/**` (say which), `src/empire/voyage/**`,
 `src/life/lights/sea/solid-check.test.ts`.
 
 ## Read
