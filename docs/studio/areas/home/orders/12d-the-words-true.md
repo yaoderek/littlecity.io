@@ -80,3 +80,8 @@ Removing the boat calls from the API. Any rule beyond chapter 5's happiness.
 - The Free build's Flag hint in `src/ui/pieces.ts` is unchanged. It is Free build's file.
 - Rerun `src/app/ready/every-scene` on the gate (GitHub Actions) and look at the 5 failing files by name. I could not name them inside the 4-minute limit.
 - Drop `CH5.happiness` from tuning when someone owns that file.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean. Every-scene run seed by seed on the trunk: 25 of 25
+files pass (the five failures in the builder's run were time-outs under a load of 26 to 53). The Asks: the
+Lighthouses 06 ruling is corrected in that order; `CH5.happiness` and Free build's Flag hint left as they are.
