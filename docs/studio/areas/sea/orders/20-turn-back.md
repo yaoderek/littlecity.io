@@ -79,3 +79,10 @@ Asks: (a) the director or Derek to look once at `ready=heavy` at 1440 × 900: th
 the arrow at the edge, and whether the arrow sits well beside the foe arrow in a fight far out. (b) If Sea 19
 changes what `lamp`/`taking` mean in voyage.ts, the thresholds in `TURNBACK` (turnback.ts) are the only numbers
 to move.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 64aa5ec6. Seen at `ready=heavy`, 1440 × 900: "The water is too rough beyond your light. Turn back."
+at the top centre on opening; after 4 s of W, "She is taking water: half full. Turn back now to stop it." The
+arrow was 24 px and hard to find at the screen's foot; the director made it 40 px (`011c4446`), seen. Not seen:
+"Safe water", and the arrow beside the foe's in a fight far out. Typecheck, eslint, `src/life/lights/sea` and
+the content test (266), and the Free build line clean. If Sea 19 moves `lamp` or `taking`, `TURNBACK` follows.
