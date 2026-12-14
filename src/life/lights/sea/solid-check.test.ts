@@ -20,12 +20,22 @@ import { readyScene } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import type { ShipKind } from '@/empire/lights-api';
 import { Keeper, laneOf } from '@/empire/voyage/keepoff';
-import { directionOf, hullOf, turnFrom, headingOf, type Boat, type HullBox } from '@/empire/voyage/sailing';
+import { directionOf, hullOf, turnFrom, headingOf, type Boat } from '@/empire/voyage/sailing';
 import { builtOnWater, depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { createVoyage, solidOf, type VoyageRules } from '@/empire/voyage/voyage';
 import { SeaRoute } from '@/life/lights/towns/trader';
 import { generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
 import { traderWay } from '@/world/big/towns';
+import type { World } from '@/core/world';
+import { createEmpire } from '@/empire/lights/empire';
+import { contentOf, defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
+import duel from '@/life/lights/fighting/duel/duel.rules';
+import fleet from '@/life/lights/fighting/fleet/fleet.rules';
+import hulk, { HULK_BEAM, HULK_LONG } from '@/life/lights/fighting/foes/hulk/hulk.rules';
+import sloop, { SLOOP_BEAM, SLOOP_LONG } from '@/life/lights/fighting/foes/sloop/sloop.rules';
+import duelScene from '@/life/lights/fighting/foes/sloop/duel.scene';
+import gun from './acts/gun.rules';
 import boatMend from './boat-mend.scene';
 import goods from '@/life/lights/home/scenes/goods.scene';
 
@@ -57,6 +67,7 @@ function places(): Place[] {
   out.push(scene('goods', readyScene(goods.from, 7, NOW, [], goods)));
   out.push(scene('fleet', readyScene('fleet', 7, NOW, [])));
   out.push(scene('voyage', readyScene('voyage', 7, NOW, [])));
+  out.push(scene('duel', readyScene(duelScene.from, 7, NOW, [], duelScene)));
   return out;
 }
 
@@ -74,6 +85,34 @@ function lay(p: Place, taken: Set<CellKey>, out: CellKey[], cx: number, cz: numb
     }
 }
 
+/** An empire on the place's water with the duel, fleet command, her gun, the sloop and the hulk; the world it last saw holds `world`'s blocks. */
+function rulesSea(p: Place, sea: (x: number, z: number) => boolean, world: World, content: Record<string, unknown>, dt = 0.1) {
+  let kept: Ctx | null = null;
+  const probe = defineRules<Record<string, never>, null>({ name: 'probe', read: () => ({}), install: ({ ctx }) => ((kept = ctx), { api: null }) });
+  const rules = [duel, fleet, gun, sloop, hulk, probe];
+  const base = createEmpire(p.seed, null, 0, rules).snapshot() as Record<string, unknown>;
+  const ships = [1, 2, 3].map((id) => ({ id, kind: 'cog', state: 'idle', startedAt: 0, yard: 'y', route: null }));
+  const e = createEmpire(p.seed, { ...base, chapter: 3, boatRepaired: true, gold: 400, ships, content: { gun: { fitted: true }, ...content } }, 0, rules);
+  e.setFire(p.plan.landing.fire.x, p.plan.landing.fire.z);
+  e.setWater(sea);
+  kept!.world = world;
+  let play = 0;
+  e.tick(0, 0);
+  return {
+    f: contentOf(e, fleet)!,
+    gun: contentOf(e, gun)!,
+    sloop: contentOf(e, sloop)!,
+    hulk: contentOf(e, hulk)!,
+    run(seconds: number, each: () => void) {
+      for (let i = 0; i < Math.round(seconds / dt); i++) {
+        play = Math.round((play + dt) * 1000) / 1000;
+        each();
+        e.tick(play * 1000, play);
+      }
+    },
+  };
+}
+
 interface Tally {
   place: string;
   craft: string;
@@ -83,8 +122,8 @@ interface Tally {
   where: string;
   /** On a lane: runs that came to the far end of it (the rest wait at something built across it). */
   arrived: number;
-  /** On a lane: how deep the berth she set out from lay in something, as she came out of it (0: clear). */
-  leftBerth?: number;
+  /** Where runs that did not come to the far end stopped. */
+  stops?: string[];
 }
 
 function check(p: Place): Tally[] {
@@ -118,9 +157,12 @@ function check(p: Place): Tally[] {
   const taken = new Set<CellKey>(p.blocks);
   const built: CellKey[] = [];
   const offBerth = (x: number, z: number): boolean => Math.hypot(x + 0.5 - berth.x, z + 0.5 - berth.z) < 4.6;
+  // (Sea 19b) A run is left out where the way to a town leaves her berth: she is never walled in.
+  const wayOut = (x: number, z: number): boolean => lanes.some((r) => [2, 4, 6, 8, 10].some((s) => Math.hypot(r.at(s).x - x, r.at(s).z - z) < 4.5));
   for (let k = 0; k < 6; k++) {
     const [bx, bz] = directionOf(berth.heading + k * 60 + 30);
     const d = 6 + (k % 3);
+    if (wayOut(berth.x + bx * d, berth.z + bz * d)) continue;
     lay(p, taken, built, berth.x + bx * d, berth.z + bz * d, -bz, bx, 6, k % 3 === 1 ? 2 : 1, k % 3 === 2 ? 1 : 0, offBerth);
   }
   for (const r of lanes)
@@ -168,41 +210,137 @@ function check(p: Place): Tally[] {
       if (worst > SOLID_TOL) t.through++;
     }
   }
-  // ── on a lane: her cog on a route, the trader's cog ──
+  // ── on a lane: her cog on a route, the trader's cog (Sea 19b: the lane laid again round what is built, as
+  // fleet.system.ts and towns.system.ts lay it; every step counts, from berth to berth, and she must come to the far
+  // end) ──
+  const [cl, cb] = hullOf('cog');
+  const laid = (r: SeaRoute): SeaRoute => (SeaRoute as unknown as { round?: (w: SeaRoute, s: unknown, l: number, b: number) => SeaRoute }).round?.(r, v.solid, cl, cb) ?? r;
+  const berths = tally('berths (cog)');
+  for (const r0 of lanes) {
+    const r = laid(r0);
+    for (const s of [0, r.length]) {
+      const a = r.at(s);
+      const d = depthIn(truth, { x: a.x, z: a.z, heading: (((a.yaw * 180) / Math.PI + 180) % 360 + 360) % 360, long: cl, beam: cb });
+      berths.runs++;
+      berths.arrived++;
+      if (d > SOLID_TOL) berths.through++;
+      if (d > berths.deepest) [berths.deepest, berths.where] = [d, `${s === 0 ? 'her berth' : 'a town berth'} ${a.x.toFixed(1)},${a.z.toFixed(1)}`];
+    }
+  }
   for (const craft of ['ship (cog)', 'trader (cog)']) {
-    const [long, beam] = hullOf('cog');
+    const [long, beam] = [cl, cb];
     const t = tally(craft);
-    for (const r of lanes)
+    for (const r0 of lanes)
       for (const back of [false, true]) {
+        const r = laid(r0);
         const lane = laneOf(r, 0, back);
         const length = r.length;
         const way = back ? (s: number) => lane(length - s) : lane;
         const k = new Keeper(long, beam, way, 0);
         let worst = 0;
-        // (She sets out from a berth that may lie in something (a town's quay, the shore): while she only comes out of
-        // it, never deeper, that is the berth's matter and is counted apart; from the first move that is not clear or
-        // coming out, every step counts.)
-        let leaving = Infinity;
         for (let s = 0; s < length / 1.8 + 30; s += 0.1) {
           const want = Math.min(length, k.s + 1.8 * 0.1);
           const at = k.step(way, length, want, 0.1, [], v.solid, craft.startsWith('trader') ? 1.6 : Infinity);
-          const box: HullBox = { x: at.x, z: at.z, heading: at.heading, long, beam };
-          const d = depthIn(truth, box);
-          if (d <= SOLID_TOL) leaving = 0;
-          else if (d <= leaving + 1e-9) {
-            leaving = d;
-            t.leftBerth = Math.max(t.leftBerth ?? 0, d);
-            continue;
-          } else leaving = 0;
-          // (The last columns are the berth she comes to: the berth is the berth's own check.)
-          if (at.s > length - 3) continue;
+          const d = depthIn(truth, { x: at.x, z: at.z, heading: at.heading, long, beam });
           worst = Math.max(worst, d);
           if (d > t.deepest) [t.deepest, t.where] = [d, `${back ? 'home' : 'out'} at ${at.s.toFixed(1)} of ${length.toFixed(0)}, ${at.x.toFixed(1)},${at.z.toFixed(1)}`];
         }
         t.runs++;
         if (worst > SOLID_TOL) t.through++;
         if (k.s >= length - 0.5) t.arrived++;
+        else (t.stops ??= []).push(`${back ? 'home' : 'out'} held at ${k.s.toFixed(1)} of ${length.toFixed(1)}, ${k.x.toFixed(1)},${k.z.toFixed(1)}`);
       }
+  }
+  // ── by the rules: a fleet order, a foe adrift, a duel (Sea 19b), on the place's water with its blocks seen. They
+  // keep out of land and of everything built in the water; a wreck (a find, nothing built) is not theirs to keep off ──
+  const built0 = solidOf(size, p.height, builtOnWater(blocks, p.height, size), []).solid;
+  const world = { blocks: new Map(blocks.map((c) => [c, 1])) } as unknown as World;
+  const sea = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && p.height[x + z * size] === 0;
+  const clearNear = (x: number, z: number, heading: number, long: number, beam: number) => nearestClear(truth, { x, z, heading, long, beam }, 4);
+  const out = (k: number, d: number) => {
+    const [dx, dz] = directionOf(berth.heading + k * 60 + 30);
+    return { x: berth.x + dx * d, z: berth.z + dz * d };
+  };
+  // A fleet order: three cogs moored at her berth, all sent past each run built round it and down each lane.
+  {
+    const t = tally('fleet order (cogs)');
+    const w = rulesSea(p, sea, world, {});
+    w.f.moor(berth.x, berth.z);
+    const aims: { x: number; z: number }[] = [];
+    for (let k = 0; k < 6; k++) aims.push(out(k, 13));
+    for (const r of lanes) aims.push(r.at(Math.min(34, r.length - 4)));
+    for (const a0 of aims) {
+      const a = clearNear(a0.x, a0.z, 0, cl, cb);
+      if (!a) continue;
+      w.f.all();
+      if (w.f.sailTo(Math.floor(a.x) + 0.5, Math.floor(a.z) + 0.5) === 0) continue;
+      const worst = new Map<string, number>();
+      w.run(90, () => {
+        for (const s of w.f.ships()) {
+          const [long, beam] = hullOf(s.kind as ShipKind);
+          const d = depthIn(built0, { x: s.x, z: s.z, heading: s.heading, long, beam });
+          worst.set(s.key, Math.max(worst.get(s.key) ?? 0, d));
+          if (d > t.deepest) [t.deepest, t.where] = [d, `${s.key} to ${a.x.toFixed(1)},${a.z.toFixed(1)} at ${s.x.toFixed(1)},${s.z.toFixed(1)}`];
+        }
+      });
+      for (const s of w.f.ships()) {
+        t.runs++;
+        if ((worst.get(s.key) ?? 0) > SOLID_TOL) t.through++;
+        if (!s.order && Math.hypot(s.x - a.x, s.z - a.z) < 8) t.arrived++;
+      }
+    }
+  }
+  // A foe adrift: a hulk 11 columns out beyond each run built round her berth, drifting at her berth through it.
+  {
+    const t = tally('foe (hulk adrift)');
+    for (let k = 0; k < 6; k++) {
+      const o = out(k, 11);
+      const heading = (berth.heading + k * 60 + 120) % 360;
+      const at = clearNear(o.x, o.z, heading, HULK_LONG, HULK_BEAM);
+      if (!at) continue;
+      const hk = { at: { x: at.x, z: at.z }, heading: at.heading, way: Math.atan2(berth.z - at.z, berth.x - at.x), taken: 0, n: 1, sunk: 0, next: 1e9 };
+      const w = rulesSea(p, sea, world, { hulk: hk }, 1);
+      let worst = 0;
+      w.run(420, () => {
+        const h = w.hulk.at;
+        if (!h) return;
+        const d = depthIn(built0, { x: h.x, z: h.z, heading: w.hulk.heading, long: HULK_LONG, beam: HULK_BEAM });
+        worst = Math.max(worst, d);
+        if (d > t.deepest) [t.deepest, t.where] = [d, `bearing ${k * 60 + 30} at ${h.x.toFixed(1)},${h.z.toFixed(1)}`];
+      });
+      t.runs++;
+      if (worst > SOLID_TOL) t.through++;
+      const h = w.hulk.at;
+      if (h && Math.hypot(h.x - at.x, h.z - at.z) > 1) t.arrived++;
+    }
+  }
+  // A duel: her first boat lying at her berth, the wreckers' sloop laid 13 columns out beyond each run built round
+  // it, its bow toward her, its home round her; forty seconds of the duel's own sailing.
+  {
+    const t = tally('duel (sloop)');
+    const [fl, fb] = hullOf('first');
+    const her = nearestClear(truth, { ...berth, long: fl, beam: fb });
+    for (let k = 0; her && k < 6; k++) {
+      const o = out(k, 13);
+      const heading = (berth.heading + k * 60 + 210) % 360;
+      const at = clearNear(o.x, o.z, heading, SLOOP_LONG, SLOOP_BEAM);
+      if (!at) continue;
+      const w = rulesSea(p, sea, world, {});
+      w.sloop.lay('w', at.x, at.z, at.heading, { x: berth.x, z: berth.z, r: 24 });
+      let worst = 0, least = Infinity;
+      w.run(40, () => {
+        w.gun.her({ x: her.x, z: her.z, heading: her.heading, craft: { kind: 'first', ship: null } });
+        const s = w.sloop.ships.w;
+        if (!s || s.struck) return;
+        const d = depthIn(built0, { x: s.x, z: s.z, heading: s.heading, long: SLOOP_LONG, beam: SLOOP_BEAM });
+        worst = Math.max(worst, d);
+        least = Math.min(least, Math.hypot(s.x - her.x, s.z - her.z));
+        if (d > t.deepest) [t.deepest, t.where] = [d, `bearing ${k * 60 + 30} at ${s.x.toFixed(1)},${s.z.toFixed(1)}`];
+      });
+      t.runs++;
+      if (worst > SOLID_TOL) t.through++;
+      if (least < 10) t.arrived++;
+    }
   }
   // (Something really was built in her way: the runs are not on open water.)
   expect(built.length, `${p.name}: blocks laid`).toBeGreaterThan(30);
@@ -212,11 +350,13 @@ function check(p: Place): Tally[] {
 describe('Sea 19: nothing passes through a pier (the headless check)', () => {
   beforeAll(async () => void (await loadContentRules()));
   afterAll(() => setMapSize(48));
-  test('every craft at piers, a quay, a slip and a span on seeds 7 and 12 and four prepared scenes', () => {
-    const all = places().flatMap(check);
+  test('every craft at piers, a quay, a slip and a span on seeds 7 and 12 and five prepared scenes', () => {
+    // (SEA19_ONLY=name,name checks those places alone, to split the run.)
+    const only = process.env.SEA19_ONLY?.split(',');
+    const all = places().filter((p) => !only || only.includes(p.name)).flatMap(check);
     const through = all.filter((t) => t.through > 0);
     if (process.env.SEA19_OUT) writeFileSync(process.env.SEA19_OUT, JSON.stringify(all, null, 1));
-    expect(all.reduce((n, t) => n + t.runs, 0)).toBeGreaterThan(200);
+    expect(all.reduce((n, t) => n + t.runs, 0)).toBeGreaterThan(only ? 20 : 200);
     expect(through.map((t) => `${t.place}, ${t.craft}: ${t.through} of ${t.runs} runs through, ${t.deepest.toFixed(2)} deep (${t.where})`)).toEqual([]);
   }, 600_000);
 });
