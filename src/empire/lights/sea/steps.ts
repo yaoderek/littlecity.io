@@ -98,7 +98,7 @@ export interface PierLie {
 export function liesAt(p: Pier, first: 1 | -1 = 1): PierLie[] {
   const out: PierLie[] = [];
   const [length, beam] = FIRST_HULL;
-  for (const side of [first, -first] as const)
+  for (const side of [first, first === 1 ? -1 : 1] as const)
     for (const over of OVER) out.push({ ...onPier(p, p.n - length / 2 + over, side * (p.w / 2 + HAND + beam / 2)), dx: p.dx, dz: p.dz, side });
   return out;
 }
