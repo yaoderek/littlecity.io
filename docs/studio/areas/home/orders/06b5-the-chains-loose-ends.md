@@ -1,5 +1,5 @@
 # 06b5 the chain's loose ends            (fix, by eye)
-Model: Opus   Branch: studio/home/06b5-the-chains-loose-ends   From: lights/main with Home 09 merged
+Model: Opus   Branch: studio/home/06b5-the-chains-loose-ends   From: lights/main at 6febaef2 or later
 Starts: after Home 09 (the logbook) has merged and a browser is free: both are in `src/ui/lights/guide/`.
 Browser: yes. About 60 turns: stop at 75 whatever is left, with the Result written.
 
@@ -57,3 +57,9 @@ Block (the rules' gold). The bakery's shape (a small house like a home: 06c look
 
 ## Result   (the builder fills this in, then stops)
 
+## Director's notes (2026-12-13, before the start)
+Home 09 (the logbook), 12 and 12b (no workers: every place works the moment it stands; the guide's shut step and
+the "nobody to work it" answers are gone) have merged. Anything in 06b3's list about a shut place or hands is
+gone with them: say so and skip it. The two logbook fix cards are yours too if they fall in your files: the
+Windmill's line has a cost before its step; `names.ts`'s ground name is not shown twice under an unlock note
+(name the file's owner in Asks if it is not yours).
