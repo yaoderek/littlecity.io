@@ -5,7 +5,7 @@
 //
 //   no scene throws;
 //   the landing is the one a new Empire gets on that seed, and sound (../../../life/lights/opening/sound.ts);
-//   every home of the player's is lived in (none their people cannot reach), but over-the-water's four (on seed 12, none).
+//   every home of the player's is lived in (none their people cannot reach: since Home 12c, every home however it lies).
 //
 // What each scene promises is held by its own test.
 import '@/life/lights/towns/grow';
@@ -23,12 +23,6 @@ const NOW = 1_800_000_000_000;
 
 /** Every scene the list shows, by its address's name. */
 export const ALL: readonly string[] = [...SCENES.filter((s) => !s.stub).map((s) => s.id), ...FOUND.map((s) => s.id)];
-
-/**
- * Homes their people cannot reach, as each scene is made, by seed (over-the-water's are across the channel; on seed
- * 12 its people reach every one). Sea 19h: counted per seed, as each was measured.
- */
-const UNREACHED: Record<string, Readonly<Record<number, number>>> = { 'over-the-water': { 1: 4, 7: 4, 12: 0, 23: 4 } };
 
 function open(id: string, seed: number): { unreached: number; boot: ReturnType<typeof readyBoot> } {
   const boot = readyBoot(new URLSearchParams(`empire=new&ready=${id}&seed=${seed}`), NOW, []);
@@ -68,7 +62,7 @@ export function everyScene(seed: number, part: number, of: number): void {
       }
       if (o.boot.state.landing !== LANDING) bad.push(`${id}: landing ${String(o.boot.state.landing)}`);
       if (JSON.stringify(o.boot.plan.landing) !== JSON.stringify(land.landing)) bad.push(`${id}: not the new Empire's landing`);
-      if (o.unreached !== (UNREACHED[id]?.[seed] ?? 0)) bad.push(`${id}: ${o.unreached} homes nobody reaches`);
+      if (o.unreached !== 0) bad.push(`${id}: ${o.unreached} homes nobody reaches`);
     }
     expect(bad).toEqual([]);
   }, 230_000);

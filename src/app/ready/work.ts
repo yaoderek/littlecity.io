@@ -254,8 +254,8 @@ export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
       keep(rect(c.lot.x, c.lot.z, c.lot.x + 5, c.lot.z + 3));
       break;
     }
-  // Homes for about forty, round the fire. (Platform 06: none on the apples' ground, and a home its people
-  // could not walk to, as on a strand below the town's ground, is taken down again and its lot passed over.)
+  // Homes for about forty, round the fire. (Platform 06: none on the apples' ground. Every home is lived in
+  // however it lies since Home 12c, so a home on a strand is no longer taken down again.)
   const passed: Lot[] = [];
   let tries = 0;
   const addHome = (): boolean => {
@@ -264,12 +264,9 @@ export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
       if (!lot) return false;
       passed.push(lot);
       if (rect(lot.x, lot.z, lot.x + 1, lot.z + 1).some(([x, z]) => kept.has(x + z * 4096))) continue;
-      const was = b.world, before = st.e.unreached().length;
       house(lot.x, lot.z, 2, 2, 2);
       st.look();
-      if (st.e.unreached().length <= before) return true;
-      b.world = was;
-      st.look();
+      return true;
     }
     return false;
   };
