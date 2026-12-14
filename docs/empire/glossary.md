@@ -400,3 +400,31 @@ Coins are altın, as Turkish games call them.
 | zh | ja | ko | es | pt | fr | de | tr |
 |---|---|---|---|---|---|---|---|
 | 小艇 | 小舟 | 작은 배 | esquife | esquife | esquif | Jolle | sandal |
+
+## Visit (all languages)
+Someone or something that comes to the town because of a fact, waits to be tapped or leaves at its hour (Home 08).
+
+| zh | ja | ko | es | pt | fr | de | tr |
+|---|---|---|---|---|---|---|---|
+| 来访 | 来訪 | 방문 | visita | visita | visite | Besuch | ziyaret |
+
+## Quiet moment (all languages)
+Something the town does by itself, worth watching: it pays nothing and answers no tap (Home 08).
+
+| zh | ja | ko | es | pt | fr | de | tr |
+|---|---|---|---|---|---|---|---|
+| 闲暇时光 | ひととき | 한때 | momento tranquilo | momento tranquilo | moment paisible | stiller Augenblick | sakin an |
+
+## The tide gives back (all languages)
+Eight firsts each bring one piece of the wreck's lost cargo to the wet sand at the next dawn (Home 08).
+
+| zh | ja | ko | es | pt | fr | de | tr |
+|---|---|---|---|---|---|---|---|
+| 潮水送回 | 潮の贈りもの | 파도가 돌려준 것 | la marea devuelve | a maré devolve | la marée rend | die Flut gibt zurück | gelgit geri verir |
+
+## Fire circle (all languages)
+At dusk the town sits round the fire on logs and crates; a fiddle, a child chasing sparks (Home 08).
+
+| zh | ja | ko | es | pt | fr | de | tr |
+|---|---|---|---|---|---|---|---|
+| 围炉夜话 | 焚き火を囲んで | 모닥불 곁에서 | junto al fuego | à volta da fogueira | autour du feu | am Feuer | ateşin başında |

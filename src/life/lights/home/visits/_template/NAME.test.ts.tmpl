@@ -1,0 +1,12 @@
+// NAME through createEmpire with it alone: called by its fact once, acted on by one tap, saved and reloaded.
+import { describe, expect, test } from 'vitest';
+import { createEmpire } from '@/empire/lights/empire';
+import { contentOf } from '@/empire/lights/shared/content';
+import NAME from './NAME.rules';
+
+describe('NAME', () => {
+  test('its rules install alone', () => {
+    const e = createEmpire(1, null, 0, [NAME]);
+    expect(contentOf(e, NAME)).not.toBeNull();
+  });
+});
