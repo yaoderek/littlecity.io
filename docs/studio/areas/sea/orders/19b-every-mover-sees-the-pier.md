@@ -41,3 +41,45 @@ Where the first boat lies at her pier (16b, after you). The turn-back note (20).
 
 ## Result   (the builder fills this in, then stops)
 
+
+Branch `studio/sea/19b-every-mover-sees-the-pier`. Commits: 2528a362 (line 1), 11834be2 (lines 2 and 3), e395e80e (line 4), then this Result.
+
+**Line 1, done.** Craft that move by the rules see `craftSea(ctx.isWater, ctx.world)` (`src/empire/voyage/solid.ts`): the water less every column a block of the last seen world stands in, at any height. A move is allowed only when the whole hull is clear or no deeper than where she lies now (`hullMay`). `src/app/lights.ts` was not touched, so yard-finding and bridges keep today's `isWater`. The fight's movers changed are the duel (`fighting/duel/duel.rules.ts`), fleet command (`fighting/fleet/fleet.rules.ts`), the sloop, longship and hulk (`fighting/foes/*/…rules.ts`), the Battle's ships (`battle/fight.ts`, every hull through `stepBoat` with its hull) and the salvage rowing boat (`finds/finds.system.ts`, rowing a way found round what is solid). Fleet command's paths keep a hull's width off what is solid. A ship that cannot get nearer her mark than her hull allows counts as arrived.
+
+**Line 2, done for lanes.** Every lane's two ends are moved to the nearest pose where a cog's whole hull lies clear, with a short straight approach along that heading. Over all 7 places the berths check went from 15 of 28 ends in the quay or shore (up to 1.00 deep) to 0 of 28. A saved idle ship's pose (`kept.lying`) in a quay is not moved when the save opens; her helm and first boat were already moved by Sea 19.
+
+**Line 3, done, but some lanes still wait.** `SeaRoute.round` (via `layRound` in `keepoff.ts`) lays a lane again round whatever is now solid. It does this whenever the solid changes, for her ships (`ships/fleet.system.ts`) and the trader (`towns/towns.system.ts`). When a slow turn at a laid corner would put her into something, the Keeper turns her bow round at once instead.
+
+**Line 4, done.** `solid-check.test.ts` now covers a fleet order, a hulk adrift, a duel, and each lane run from berth to berth. It runs on seeds 7 and 12 and on `boat-mend`, `goods`, `fleet`, `voyage` and `duel`. `SEA19_ONLY` splits the run. The runs that went through, on e9924665 and now:
+- helm: 0 of 336 before and after.
+- berths: 15 of 28 before, 0 now.
+- ship lanes: 13 of 28 before, 0 now.
+- trader lanes: 13 of 28 before, 0 now.
+- fleet order: 152 of 200 before, 0 now.
+- hulk adrift: 29 of 37 before, 0 now.
+- duel: 35 of 35 before, 0 now.
+
+The runs that reached their far end:
+- ship lanes: 0 of 28 before, 22 now.
+- trader lanes: 0 of 28 before, 14 now.
+- fleet order: 171 of 200 before (they sailed through), 73 now.
+- hulk: 36 of 37 moved before, 13 now.
+- duel: the sloop closed to 10 columns in 35 of 35 before, 27 now.
+
+Two test changes: the runs round her berth leave out the one where a lane leaves (she is no longer walled in), and the rules' craft are judged without wrecks, which are not built.
+
+**Left.**
+- Lanes that still wait: 6 ship runs and 14 trader runs. On seed 12 one lane crosses a strait the test's pier spans, so `layRound` finds no way within 18 columns and she waits there, clear. On `boat-mend` both lanes leave by a gap the ring leaves too narrow. On `goods`, `voyage` and `duel` the trader stops at a corner, about 58 of 116, that the ship takes.
+- Fewer fleet orders arrive within 90 s, because they now go round.
+- The check counts arrivals but does not require them.
+
+**Asks.**
+- Should a lane with no way round within 18 columns be searched for again over the whole sea, or wait?
+- Should a saved idle ship lying in a quay be moved on load?
+
+**Checks.**
+- Old saves (`berth/old-save.test.ts`) pass, 5 of 5.
+- Targeted tests pass: voyage, towns and ships (84), and fighting, battle and finds (210, 1 skipped).
+- The sea folder's tests passed except four berth tests that timed out under load. Old-save and seeds 1 to 10 pass when run alone; seeds 31 to 50 were not rerun.
+- `tsc` and eslint on my files are clean.
+- The Free build line is `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
