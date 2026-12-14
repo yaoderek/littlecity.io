@@ -34,6 +34,8 @@ import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
+import { pierRuns } from '@/life/lights/sea/pier-run';
+import { seaOf } from '@/life/lights/sea/show';
 import { advance, cardLine, dawnWaits, FLAG_HUSH, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -115,7 +117,9 @@ export function createGuide(o: {
   // (Home 05: the second Block's other square, the first roof's top.)
   const square2 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
   square2.setAttribute('data-square', 'top');
-  ghost.append(square, square2);
+  // (Sea 16: a first pier's three squares in the water; the second and third.)
+  const square3 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  ghost.append(square, square2, square3);
   ghost.style.display = 'none';
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
@@ -311,6 +315,7 @@ export function createGuide(o: {
       sparHand: !!visible('[data-ui="spar-hand"]'),
       hands: { tree: !!visible('.lc-job-hand[data-job="felling"]') },
       boat: { ...e.boat, oil: e.kit.oil },
+      boatSteps: e.boatSteps(),
       beaconPrice: e.beaconPrice,
       atHelm: helm,
       trader: e.traderHere() !== null,
@@ -590,6 +595,22 @@ export function createGuide(o: {
 
   // ── the things in the town the hand points at ──
   const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (o.game.shape.terrain.height[columnIndex(x, z)] ?? 0) : 0);
+  // (Sea 16) A first pier's squares: the nearest run of three to the wreck that the rules' own test passes
+  // (src/life/lights/sea/pier-run.ts) and that the tray's Dock may stand on, one in plain sight preferred. Kept
+  // while she builds along it (the squares still to build stay marked); looked for again when the town changes.
+  let pierRun: P2[] | null | undefined, pierWas: P2[] | null = null;
+  const dockAt = (q: P2): boolean => (o.game.world.blocks.get(key(q.x, 0, q.z)) as { kind?: string } | undefined)?.kind === 'dock';
+  const pierLeft = (): (P2 & { y: number })[] => (pierRun ?? []).filter((q) => !dockAt(q)).map((q) => ({ ...q, y: SEA_Y }));
+  const findPier = (kept: P2[] | null): P2[] | null => {
+    const seen = inSight();
+    if (kept && kept.every((q) => dockAt(q) || canBlock(q.x, q.z, 'dock')) && (kept.some(dockAt) || kept.every(seen))) return kept;
+    const wreck = o.source.wreck?.() ?? null;
+    if (!wreck) return null;
+    const b = seaOf(o.stage)?.voyage.berth ?? null;
+    const ground = { water: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) === 0, land: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) > 0, block: (c: CellKey) => o.game.world.blocks.has(c) };
+    const runs = pierRuns(ground, wreck, { berth: b ? { x: b.x, z: b.z } : null }).slice(0, 10).filter((run) => run.every((q) => canBlock(q.x, q.z, 'dock')));
+    return runs.find((run) => run.every(seen)) ?? runs[0] ?? null;
+  };
   let spot: (P2 & { y: number }) | null = null;
   const findSpot = (): (P2 & { y: number }) | null => {
     const fire = o.source.fire;
@@ -767,6 +788,12 @@ export function createGuide(o: {
         const q = chainSq[what];
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
       }
+      case 'pier': {
+        if (pierRun === undefined) pierRun = findPier(pierWas);
+        pierWas = pierRun;
+        const q = pierLeft()[0];
+        return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
+      }
       case 'flagpole': {
         if (chainSq.flag === undefined) chainSq.flag = findFlag();
         const q = chainSq.flag;
@@ -840,7 +867,7 @@ export function createGuide(o: {
       return;
     }
     const r0 = host.getBoundingClientRect();
-    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false;
+    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false, thirdOn = false;
     for (const target of targets) {
       if ('ui' in target) {
         const n = visible(target.ui);
@@ -869,12 +896,27 @@ export function createGuide(o: {
         : target.world === 'field' || target.world === 'mill' || target.world === 'plaza' || target.world === 'shop' ? (chainSq[target.world] ?? null)
         : target.world === 'flagpole' ? (chainSq.flag ?? null)
         : target.world === 'answer' ? (chainSq.answer ?? null)
+        : target.world === 'pier' ? (pierLeft()[0] ?? null)
         : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
       // (Both squares for the second Block: beside the house, and its top.)
       if (target.world === 'second' && beside && onTop) {
+        square2.setAttribute('data-square', 'top');
         square2.setAttribute('points', corners(onTop));
         topOn = true;
+      }
+      // (Sea 16: the pier's other squares still to build.)
+      if (target.world === 'pier') {
+        const [, b, c] = pierLeft();
+        if (b) {
+          square2.setAttribute('data-square', 'pier');
+          square2.setAttribute('points', corners(b));
+          topOn = true;
+        }
+        if (c) {
+          square3.setAttribute('points', corners(c));
+          thirdOn = true;
+        }
       }
       if (sq) {
         const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
@@ -897,6 +939,7 @@ export function createGuide(o: {
     if (!arrowOn) hide(arrow);
     ghost.style.display = ghostOn ? '' : 'none';
     square2.style.display = topOn ? '' : 'none';
+    square3.style.display = thirdOn ? '' : 'none';
   };
 
   const write = (s: Step, f: Facts): void => {
@@ -925,6 +968,7 @@ export function createGuide(o: {
           if (key2 !== besideKey) {
             besideKey = key2;
             chainSq.field = chainSq.mill = chainSq.plaza = chainSq.shop = chainSq.flag = chainSq.answer = undefined;
+            pierRun = undefined;
             beside = null;
             onTop = null;
             plot = null;

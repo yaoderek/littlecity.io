@@ -12,7 +12,8 @@
 
 import { t } from '@/i18n';
 import hands from '../hands.lines';
-import kitLines from '@/life/lights/sea/kit.lines';
+import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
+import { boatGuide } from './boat';
 import chain from './chain.lines';
 import firstRoof from './first-roof.lines';
 import firstSale from './first-sale.lines';
@@ -98,7 +99,7 @@ export interface Facts {
   /** The jobs' hands on screen now. */
   hands: { tree: boolean };
   /** (`oil`: the lamp oil is aboard; she cannot cast off without it.) */
-  boat: { repaired: boolean; cost: number; oil?: boolean };
+  boat: { repaired: boolean; cost: number; oil?: boolean; pier?: boolean };
   beaconPrice: number;
   atHelm: boolean;
   /** A trader is at the shore; a raid is under way; a gun's bubble is up. */
@@ -111,6 +112,8 @@ export interface Facts {
   ships: number;
   /** A cog lies idle and a friendly town has no route. */
   cogToSend: boolean;
+  /** (Sea 16) The first boat's four steps as the rules give them (`Empire.boatSteps()`): empty before chapter 3 and once she has cast off. */
+  boatSteps?: readonly BoatStep[];
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
@@ -138,7 +141,8 @@ export type Target =
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
   /** (Home 06b3) `answer`: a square where the piece in hand would answer the tapped wish (the rules' `wouldAnswer`), or a home would stand by the shut piece. */
   /** (Home 06b) `field`: the next square for the garden patch; `mill`: a square beside the patch; `plaza`: a square near the Windmill; `shop`: a square against the plaza; `loaves`: where the chain's loads set out. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' };
+  /** (Sea 16) `pier`: the three squares in the water where a first pier would pass the rules' test, marked (those not yet built). */
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' | 'pier' };
 
 export interface Step {
   id: string;
@@ -705,46 +709,9 @@ export const STEPS: readonly Step[] = [
     text: (f) => (f.flagFor !== null && f.flagFor !== undefined ? chain.line('firstchain.boat') : t('Chapter 3: Into the mist. Shapes show out there.')),
     point: (f) => (f.flagFor !== null && f.flagFor !== undefined ? [{ world: 'wreck' }] : []),
   },
-  {
-    id: 'repair-save',
-    chapter: 3,
-    kind: 'standing',
-    goal: true,
-    when: (f) => f.chapter === 3 && !f.boat.repaired && f.gold < f.boat.cost && !flagQuiet(f, AFTER_FLAG),
-    text: (f) => kitLines.line('kit.guide-save', { gold: f.boat.cost }),
-    look: { ui: '[data-ui="gold-open"]' },
-  },
-  {
-    id: 'repair',
-    chapter: 3,
-    kind: 'do',
-    goal: true,
-    when: (f) => f.chapter >= 3 && !f.boat.repaired && f.gold >= f.boat.cost && !flagQuiet(f, AFTER_FLAG),
-    done: (f) => f.boat.repaired,
-    text: () => t('Tap the wreck on the beach to repair the boat.'),
-    point: () => [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }],
-  },
-  {
-    // (Sea, order 04) A fresh mend has no lamp oil: its crate on the pier is pointed at until it is bought.
-    id: 'fit-out',
-    chapter: 3,
-    kind: 'do',
-    goal: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && f.boat.oil === false && !f.seen.has('relit'),
-    done: (f) => f.boat.oil !== false,
-    text: () => kitLines.line('kit.guide-oil'),
-    point: () => [{ over: '[data-ui="sea-kit-oil"]' }],
-  },
-  {
-    id: 'helm',
-    chapter: 3,
-    kind: 'do',
-    goal: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && f.boat.oil !== false && !f.atHelm && !f.seen.has('relit'),
-    done: (f) => f.seen.has('helm'),
-    text: () => t('Tap the wheel over the boat to take the helm.'),
-    point: () => [{ over: '[data-ui="sea-helm"]' }],
-  },
+  // (Sea 16) The first boat, step by step: a pier, the mend, the lamp oil, the helm (./boat.ts), each read from
+  // the rules' own list (`Facts.boatSteps`). They stand where `repair-save`, `repair`, `fit-out` and `helm` stood.
+  ...boatGuide((f) => flagQuiet(f, AFTER_FLAG), item('dock')),
   // (Platform 07: the helm's own lesson, "Things in reach…", is cut. At a helm the guide says nothing; the sea's
   // ring round the thing in reach, with its one word and its E, and its keys line once, teach the helm.)
   {
@@ -753,7 +720,7 @@ export const STEPS: readonly Step[] = [
     kind: 'standing',
     goal: true,
     // (Said ashore once the helm is known, and the goal's line; at a helm it waits like everything else.)
-    when: (f) => f.chapter === 3 && f.boat.repaired && (f.atHelm || f.seen.has('helm') || f.taught.has('helm')),
+    when: (f) => f.chapter === 3 && f.boat.repaired && (f.atHelm || f.seen.has('helm') || f.taught.has('helm') || f.taught.has('boat-cast-off')),
     done: (f) => f.seen.has('relit') || f.chapter > 3,
     text: (f) => t('Sail to the dead beacon and relight it for {gold} gold: that shore clears.', { gold: goldText(f.beaconPrice) }),
   },
@@ -966,7 +933,7 @@ export function taughtBefore(steps: readonly Step[], chapter: number): string[] 
 
 /** The steps' own facts for a test or a fake: a new empire at landfall, the House in hand. */
 export function factsAt(over: Partial<Facts> = {}): Facts {
-  return {
+  const f: Facts = {
     chapter: 1,
     goalDone: 0,
     blocks: 6,
@@ -1011,4 +978,8 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     taught: new Set(),
     ...over,
   };
+  // (Sea 16) The boat's steps by the rules' own word for these facts (a pier standing unless said otherwise, the
+  // oil aboard unless said otherwise, never cast off), as the game's Empire would give them.
+  if (!over.boatSteps) f.boatSteps = boatRules({ chapter: f.chapter, gold: f.gold, repaired: f.boat.repaired, pier: f.boat.pier ?? true, oil: f.boat.oil ?? f.boat.repaired, sailed: false, mendGold: f.boat.cost, oilGold: 60 });
+  return f;
 }

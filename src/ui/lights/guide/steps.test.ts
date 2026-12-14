@@ -5,6 +5,7 @@ import { addLines } from '@/i18n';
 import kitLines from '@/life/lights/sea/kit.lines';
 import firstRoof from './first-roof.lines';
 import firstSale from './first-sale.lines';
+import boatsteps from './boatsteps.lines';
 import firstSteps from './first-steps.lines';
 import promised from '@/life/lights/shore/promised.lines';
 import { roofSpot } from './spot';
@@ -12,6 +13,7 @@ import { ACTED, advance, factsAt, firstThing, HOLD, keptOf, outOfSight, progress
 
 // (The mend's and the oil's lines are the sea's own file: added at the Empire's boot, and here.)
 addLines(kitLines.byLang);
+addLines(boatsteps.byLang);
 addLines(firstRoof.byLang);
 addLines(firstSale.byLang);
 addLines(firstSteps.byLang);
@@ -194,7 +196,7 @@ describe('remembered and replayable', () => {
     expect(taught).toContain('roof');
     expect(taught).toContain('stall-buy');
     expect(taught).not.toContain('chapter-3');
-    expect(taught).not.toContain('repair');
+    expect(taught).not.toContain('boat-mend');
     expect(taughtBefore(STEPS, 1)).toEqual([]);
   });
 
@@ -203,8 +205,8 @@ describe('remembered and replayable', () => {
     p.taught = new Set(taughtBefore(STEPS, 3));
     const at = { chapter: 3, night: 1, placed: 9, blocks: 30, gold: 2000 };
     expect(show(p, at)).toBe('chapter-3');
-    expect(show(p, at, READ)).toBe('repair');
-    expect(show(p, { ...at, boat: { repaired: true, cost: 20 } })).toBe('helm');
+    expect(show(p, at, READ)).toBe('boat-mend');
+    expect(show(p, { ...at, boat: { repaired: true, cost: 20 } })).toBe('boat-cast-off');
     expect(advance(STEPS, factsAt({ taught: p.taught, ...at, boat: { repaired: true, cost: 20 }, atHelm: true, seen: seen('helm') }), p, 1, { paused: true }).step).toBeNull();
     expect(show(p, { ...at, boat: { repaired: true, cost: 20 }, seen: seen('helm') })).toBe('beacon');
   });
@@ -232,7 +234,8 @@ describe('The town asks always answers "what now?"', () => {
   test('chapters 3 to 5: the boat, the beacon, the trader, the cannon, the shipyard', () => {
     // (The mend is paid in gold, not Blocks; a fresh mend has no lamp oil, and the wheel waits for it.)
     expect(first({ chapter: 3, blocks: 30, gold: 4 })).toContain('20 gold');
-    expect(first({ chapter: 3, blocks: 4, gold: 30 })).toContain('Tap the wreck');
+    expect(first({ chapter: 3, blocks: 4, gold: 30 })).toContain('Tap the hammer');
+    expect(first({ chapter: 3, blocks: 4, gold: 30, boat: { repaired: false, cost: 20, pier: false } })).toContain('three Docks in a row');
     expect(first({ chapter: 3, boat: { repaired: true, cost: 20, oil: false } })).toContain('lamp oil');
     expect(first({ chapter: 3, boat: { repaired: true, cost: 20, oil: true } })).toContain('wheel');
     expect(first({ chapter: 3, boat: { repaired: true, cost: 20 } })).toContain('wheel');
@@ -392,7 +395,7 @@ describe("nothing over the sea but the sea (Platform 07): the chapter's card wai
     expect(STEPS.some((s) => s.text(factsAt({ atHelm: true })).includes('Things in reach'))).toBe(false);
     expect(STEPS.some((s) => 'aboard' in s)).toBe(false);
     // The wheel ashore and the beacon's goal are kept.
-    expect(STEPS.some((s) => s.id === 'helm')).toBe(true);
+    expect(STEPS.some((s) => s.id === 'boat-cast-off')).toBe(true);
     expect(STEPS.some((s) => s.id === 'beacon')).toBe(true);
   });
 

@@ -226,6 +226,7 @@ function drawRepair(st: State, dt: number): boolean {
   st.repair += dt;
   const t = st.repair;
   const b = v.boat;
+  if (w.afloat) return drawMendAfloat(st, t, dt);
   const sx = Math.sin(w.yaw), sz = Math.cos(w.yaw);
   // Across her: the side vector; her stern toward the water.
   const ax = sz, az = -sx;
@@ -291,6 +292,67 @@ function drawRepair(st: State, dt: number): boolean {
   // He who steps aboard: the middle one, at the stern, once she floats.
   if (t >= REPAIR.aboard && st.hands.length) st.hands[1]!.hide();
   if (t > REPAIR.aboard + 6) {
+    for (const h of st.hands) h.release();
+    st.hands = [];
+    st.repair = null;
+    return false;
+  }
+  return t < REPAIR.aboard;
+}
+
+/**
+ * (Sea 16) The mend where she lies afloat at her pier: three come out along the pier and work on her from it;
+ * mended, she rights and rises where she lies. The same seconds as the mend on the sand (REPAIR).
+ */
+function drawMendAfloat(st: State, t: number, dt: number): boolean {
+  const show = st.show!;
+  const w = show.wreck!;
+  const b = show.voyage.boat;
+  const m = show.mend ?? null;
+  if (st.hands.length === 0 && m && t < REPAIR.mast) {
+    m.spots.slice(0, 3).forEach((at, i) => {
+      const h = new Walker(st.stage, 0xbea7 + i * 31, i + 11);
+      h.at({ ...m.from }, Math.atan2(at.x - m.from.x, at.z - m.from.z));
+      h.pace = 1.8;
+      h.walk([at]);
+      st.hands.push(h);
+    });
+  }
+  st.hull!.setVisible(true);
+  if (t < REPAIR.mast) {
+    st.wreck ??= st.stage.spawnMesh(wreckMesh(), HIDDEN);
+    st.wreck.setMatrix(fly(w.x, w.y, w.z, w.yaw, w.pitch, w.roll, 1, st.m));
+    st.hull!.setMatrix(HIDDEN);
+    for (const h of st.hands) {
+      if (h.arrived) {
+        h.face(w.x, w.z);
+        h.still = t > REPAIR.mend ? 'hammer' : 'stand';
+      }
+      h.update(dt);
+    }
+    return true;
+  }
+  st.wreck?.release();
+  st.wreck = null;
+  const right = ease(clamp01((t - REPAIR.mast) / 0.4));
+  const u = ease(clamp01((t - REPAIR.mast) / (REPAIR.afloat - REPAIR.mast)));
+  const x = w.x + (b.x - w.x) * u, z = w.z + (b.z - w.z) * u;
+  const y = w.y + (SEA_Y - 0.03 - w.y) * u;
+  const settle = t > REPAIR.afloat ? Math.sin((t - REPAIR.afloat) * 9) * 0.03 * Math.max(0, 1 - (t - REPAIR.afloat) * 2) : 0;
+  st.hull!.setMatrix(fly(x, y + settle, z, w.yaw, w.pitch * (1 - right), w.roll * (1 - right), 1, st.m));
+  st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, 0, 1, 1, 1, st.m2)));
+  st.sail!.setMatrix(HIDDEN);
+  if (t - dt <= REPAIR.afloat && t > REPAIR.afloat) wakeRing(st.stage, x, z, 0.6, 4, 2.4);
+  for (const h of st.hands) {
+    if (t >= REPAIR.afloat && m && !(h as { home?: boolean }).home) {
+      // Back along the pier to the shore.
+      (h as { home?: boolean }).home = true;
+      h.still = 'stand';
+      h.walk([m.from]);
+    } else if (t < REPAIR.afloat) h.still = 'stand';
+    h.update(dt);
+  }
+  if (t > REPAIR.aboard + 3) {
     for (const h of st.hands) h.release();
     st.hands = [];
     st.repair = null;

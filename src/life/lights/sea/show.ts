@@ -13,12 +13,16 @@ export interface WreckPose {
   yaw: number;
   pitch: number;
   roll: number;
+  /** (Sea 16) Floated round to her pier: she lies at her berth, still broken, low in the water. */
+  afloat?: boolean;
 }
 
 export interface SeaShow {
   voyage: Voyage;
   /** Where the wreck lay on the beach (src/life/lights/beach.ts): the mended boat is launched from there. */
   wreck: WreckPose | null;
+  /** (Sea 16) Where the menders come from and stand when she is mended afloat at her pier (world units), or null. */
+  mend?: { from: { x: number; y: number; z: number }; spots: { x: number; y: number; z: number }[] } | null;
   /** The helm's own eyes: her sail is drawn brailed up so the bow and the horizon show. */
   brailed: boolean;
   /** (03b) Whether a place on the water has been explored (the mist's field): the sea's own marks lie only there. Left out: everywhere. */

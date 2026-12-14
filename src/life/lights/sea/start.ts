@@ -31,8 +31,9 @@ import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
 import { helmJob, type HelmJob } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
-import { createVoyage, type Voyage } from '@/empire/voyage/voyage';
-import { deepestIn, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
+import type { BoatStep } from '@/empire/lights/sea/steps';
+import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
+import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { t } from '@/i18n';
@@ -41,7 +42,7 @@ import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { FIND_REACH, type Find } from '@/world/big/finds';
+import { distanceToLand, FIND_REACH, seaPath, type Find } from '@/world/big/finds';
 import { drawnBoat, hullOf, repairing, rowerOut, seaMarks, torchAt } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
@@ -61,6 +62,7 @@ import duel, { boxOfFoe } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
+import firstBoat from './firstboat.lines';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
@@ -142,6 +144,8 @@ const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
 const WHEEL_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/>' +
   '<path d="M12 2.5v7.9M12 13.6v7.9M2.5 12h7.9M13.6 12h7.9M5.3 5.3l5.6 5.6M13.1 13.1l5.6 5.6M18.7 5.3l-5.6 5.6M10.9 13.1l-5.6 5.6"/></svg>';
+// (Sea 16) A small pier, drawn as the hammer is: its deck out over two piles, the water under it.
+const PIER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h15"/><path d="M3 13h15"/><path d="M7 13v6"/><path d="M14 13v6"/><path d="M3 20c2-1.4 4-1.4 6 0s4 1.4 6 0 4-1.4 6 0"/></svg>';
 const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8.5-8.5"/><path d="M11.5 4.5l3-1.5 6 6-1.5 3-2-2-2 2-3.5-3.5 2-2z"/></svg>';
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
@@ -203,6 +207,10 @@ export function startSea(host: SeaHost): Sea {
     }
     return out;
   };
+  // (Sea 16) The wreck as it is drawn: the beach's pose, floated round to her berth once her pier stands. The
+  // voyage floats the mended boat from where it is told the wreck lay: that is moved to her berth with it.
+  const lies: WreckPose | null = host.wreck ? { ...host.wreck } : null;
+  const laidFor: { x: number; z: number; yaw?: number } | null = host.wreck ? { x: host.wreck.x, z: host.wreck.z, yaw: host.wreck.yaw } : null;
   const voyage = createVoyage({
     hulls: hullsAfloat,
     plan,
@@ -213,12 +221,12 @@ export function startSea(host: SeaHost): Sea {
     field: host.field,
     rules: empire,
     saved: host.state.voyage ?? null,
-    wreck: host.wreck,
+    wreck: laidFor,
   });
   // The kit aboard as it is seen (a bought piece is seen once it is carried aboard), and its crates on the pier.
   const kitAboard: Record<KitPiece, boolean> = { ...empire.kit };
   const crates: KitCrate[] = [];
-  const show: SeaShow = { voyage, wreck: host.wreck, brailed: false, kit: kitAboard, crates, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
+  const show: SeaShow = { voyage, wreck: lies, brailed: false, kit: kitAboard, crates, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   useSea(view.stage, show);
   /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
   const byBerth = (w: World): { x: number; y: number; z: number }[] => {
@@ -274,6 +282,114 @@ export function startSea(host: SeaHost): Sea {
     const c = crates.find((q) => q.piece === 'oil');
     if (c && c.carried === null) c.hop = 0;
     host.tell(kitLines.line('kit.no-oil'));
+  };
+
+  // ── (Sea 16) the first boat, step by step: the rules' steps, and the wreck brought round to her pier ──
+  let boatNow: BoatStep[] = empire.boatSteps();
+  let boatIn = 0;
+  const boatStep = (): BoatStep | null => boatNow.find((q) => !q.done) ?? null;
+  /** How she lies afloat before the mend: low in the water, listing. */
+  const AFLOAT = { y: SEA_Y - 0.2, roll: 0.16, pitch: -0.05 };
+  const berthYaw = (): number => ((voyage.berth.heading + 180) * Math.PI) / 180;
+  let atPier = false;
+  let tow: { pts: { x: number; z: number }[]; lens: number[]; t: number; seconds: number; from: WreckPose } | null = null;
+  let seaAge = 0, towIn = 0;
+  /** Where the menders come from and stand: the free columns by her berth (the pier's own first), and the dry square nearest them all. */
+  const layMend = (w: World): void => {
+    const spots = byBerth(w);
+    let foot: { x: number; y: number; z: number } | null = null, best = Infinity;
+    if (spots.length)
+      for (let dz = -8; dz <= 8; dz++)
+        for (let dx = -8; dx <= 8; dx++) {
+          const x = Math.floor(spots[0]!.x) + dx, z = Math.floor(spots[0]!.z) + dz;
+          if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) continue;
+          const h = host.height[x + z * plan.size] ?? 0;
+          if (h < 1 || w.blocks.has(key(x, h, z))) continue;
+          const d = spots.reduce((n, q) => n + Math.hypot(x + 0.5 - q.x, z + 0.5 - q.z), 0);
+          if (d < best) [best, foot] = [d, { x: x + 0.5, y: h * CELL_H, z: z + 0.5 }];
+        }
+    show.mend = foot ? { from: foot, spots } : null;
+  };
+  const layAtBerth = (): void => {
+    if (!lies || !laidFor) return;
+    const b = voyage.berth;
+    Object.assign(lies, { x: b.x, y: AFLOAT.y, z: b.z, yaw: berthYaw(), pitch: AFLOAT.pitch, roll: AFLOAT.roll, afloat: true });
+    // (The voyage floats her half a column astern of where the wreck lay: so, exactly at her berth.)
+    const [fx, fz] = directionOf(b.heading);
+    Object.assign(laidFor, { x: b.x + fx * 0.5, z: b.z + fz * 0.5, yaw: berthYaw() });
+    atPier = true;
+    tow = null;
+    layMend(world);
+  };
+  /** Her way round: stern first down the sand on her own line to where she floats, then over open water to her berth. Null: no way. */
+  const towWay = (): { x: number; z: number }[] | null => {
+    if (!lies) return null;
+    const h = ((((lies.yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
+    const [fx, fz] = directionOf(h);
+    let f: { x: number; z: number } | null = null;
+    for (let d = 0.5; d <= 9 && !f; d += 0.25) if (hullFits(voyage.solid, lies.x - fx * d, lies.z - fz * d, h)) f = { x: lies.x - fx * d, z: lies.z - fz * d };
+    if (!f) return null;
+    const size = plan.size, b = voyage.berth;
+    const { mask } = solidOf(size, host.height, atSeaOf(world), plan.finds.filter((q) => q.kind === 'wreck'));
+    const dl = distanceToLand(mask, size, 4);
+    const a = Math.floor(f.x) + Math.floor(f.z) * size, goal = Math.floor(b.x) + Math.floor(b.z) * size;
+    for (const clear of [2, 1]) {
+      const p = seaPath(size, dl, (i) => dl[i]! >= clear || i === a || i === goal, a, (i) => i === goal);
+      if (!p) continue;
+      const pts = [{ x: lies.x, z: lies.z }, f];
+      for (let k = 2; k < p.length - 2; k += 2) pts.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
+      pts.push({ x: b.x, z: b.z });
+      return pts;
+    }
+    return null;
+  };
+  const turnTo = (from: number, to: number, most: number): number => {
+    const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+    return from + Math.sign(d) * Math.min(Math.abs(d), most);
+  };
+  /** A frame of it: once her pier stands the wreck is floated round to her berth, watched, in at most six seconds. */
+  const stepTow = (dt: number): void => {
+    if (!lies || voyage.repaired || atPier) return;
+    seaAge += dt;
+    if (!(boatNow.length > 0 && boatNow[0]!.done)) return;
+    if (!tow) {
+      // (A save opened with her pier standing: she lies there already.)
+      if (seaAge < 1.2) return void layAtBerth();
+      if ((towIn -= dt) > 0) return;
+      towIn = 0.5;
+      const pts = towWay();
+      if (!pts) return void layAtBerth();
+      // (Never through another hull: she waits while one lies on her way.)
+      if (hullsAfloat().some((o) => pts.some((q) => Math.hypot(o.x - q.x, o.z - q.z) < 3.5))) return;
+      const lens = [0];
+      for (let k = 1; k < pts.length; k++) lens.push(lens[k - 1]! + Math.hypot(pts[k]!.x - pts[k - 1]!.x, pts[k]!.z - pts[k - 1]!.z));
+      tow = { pts, lens, t: 0, seconds: Math.max(3.2, Math.min(5.6, lens[lens.length - 1]! / 1.6)), from: { ...lies } };
+      // The view eases (never snaps) to hold her way, if its middle is far from where she is watched.
+      const c = view.getCamera();
+      const mx = (lies.x + voyage.berth.x) / 2, mz = (lies.z + voyage.berth.z) / 2;
+      if (host.jobs.frame.active === null && !view.getEyeCamera() && Math.hypot(c.target[0] - mx, c.target[2] - mz) > 5) easeView(mx, mz, c.zoom, 1.1);
+      return;
+    }
+    const { pts, lens, from } = tow;
+    const len = lens[lens.length - 1]!;
+    tow.t = Math.min(1, tow.t + dt / tow.seconds);
+    const s = tow.t * tow.t * (3 - 2 * tow.t) * len;
+    let k = 1;
+    while (k < lens.length - 1 && lens[k]! < s) k++;
+    const p = pts[k - 1]!, q = pts[k]!;
+    const u = Math.max(0, Math.min(1, (s - lens[k - 1]!) / (lens[k]! - lens[k - 1]! || 1)));
+    lies.x = p.x + (q.x - p.x) * u;
+    lies.z = p.z + (q.z - p.z) * u;
+    // Down the sand she settles into the water; afloat her bow comes round along her way, and to her berth's at the end.
+    const down = Math.max(0, Math.min(1, s / (lens[1]! || 1)));
+    const e = down * down * (3 - 2 * down);
+    lies.y = from.y + (AFLOAT.y - from.y) * e;
+    lies.pitch = from.pitch + (AFLOAT.pitch - from.pitch) * e;
+    lies.roll = from.roll + (AFLOAT.roll - from.roll) * e;
+    const want = k === 1 ? from.yaw : len - s < 1.6 ? berthYaw() : ((headingOf(q.x - p.x, q.z - p.z) + 180) * Math.PI) / 180;
+    lies.yaw = turnTo(lies.yaw, want, 2.6 * dt);
+    if (down >= 1) lies.afloat = true;
+    if (tow.t >= 1 && Math.abs(Math.atan2(Math.sin(berthYaw() - lies.yaw), Math.cos(berthYaw() - lies.yaw))) < 0.03) layAtBerth();
   };
 
   // ── the helm ──
@@ -406,7 +522,15 @@ export function startSea(host: SeaHost): Sea {
   };
   /** Columns a screen's height shows at zoom 1 (the 48-column island). */
   const pxPerColumn = (zoom: number): number => (view.canvas.clientHeight / 48) * zoom;
-  const takeHelm = (): boolean => host.jobs.frame.start('helm', helmTarget);
+  const takeHelm = (): boolean => {
+    const ok = host.jobs.frame.start('helm', helmTarget);
+    // (Sea 16) Her first helm is her casting off: the rules mark it, and no boat step is asked again.
+    if (ok && voyage.craft.kind === 'first' && boatNow.length > 0 && empire.castOff('first', true) === null) {
+      boatNow = empire.boatSteps();
+      host.keep();
+    }
+    return ok;
+  };
 
   // ── the layer: bubbles and names ──
   const layer = document.createElement('div');
@@ -444,17 +568,25 @@ export function startSea(host: SeaHost): Sea {
     void b.offsetWidth;
     b.classList.add('lc-sea-no');
   };
-  const repairB = bubble('sea-repair', HAMMER_SVG, (b) => {
+  // (Sea 16) With no pier of hers the wreck wears a small drawn pier, and a click says what she needs.
+  const pierB = bubble('sea-pier', PIER_SVG, () => host.tell(firstBoat.line('firstboat.pier-tell')));
+  // Lying at her pier she wears the hammer with its price on a tag, as a kit crate's.
+  const repairB = bubble('sea-repair', `<i></i>${HAMMER_SVG}`, (b) => {
     if (empire.repairBoat()) {
+      boatNow = empire.boatSteps();
       // The repair is watched: the view comes to the wreck if it is small or off the middle.
-      const w = host.wreck;
+      const w = lies;
       const c = view.getCamera();
       if (w && (pxPerColumn(c.zoom) * 3.2 < 120 || Math.hypot(c.target[0] - w.x, c.target[2] - w.z) > 6)) easeView(w.x, w.z, Math.max(c.zoom, 120 / 3.2 / (view.canvas.clientHeight / 48)), 0.6);
       return;
     }
+    // (Never "Not enough gold" alone: how much is short, or that she needs her pier.)
     no(b);
-    host.tell(t('Not enough gold'));
+    const m = boatNow.find((q) => q.step === 'mend');
+    host.tell(m?.stop === 'gold' ? firstBoat.line('firstboat.mend-short', { gold: m.gold, short: Math.ceil(m.short) }) : firstBoat.line('firstboat.pier-tell'));
   });
+  repairB.el.classList.add('lc-sea-tag', 'lc-sea-mend');
+  repairB.el.style.setProperty('--lift', '16px');
   const wheelB = bubble('sea-helm', WHEEL_SVG, () => void takeHelm());
   wheelB.el.title = t('Take the helm');
   wheelB.el.setAttribute('aria-label', t('Take the helm'));
@@ -469,7 +601,8 @@ export function startSea(host: SeaHost): Sea {
         return;
       }
       no(el);
-      host.tell(t('Not enough gold'));
+      const short = Math.ceil(KIT[piece] - empire.gold);
+      host.tell(short > 0 ? firstBoat.line('firstboat.kit-short', { name: tagName(piece), short }) : t('Not enough gold'));
     });
     b.el.classList.add('lc-sea-tag');
     return b;
@@ -942,9 +1075,19 @@ export function startSea(host: SeaHost): Sea {
       const r = view.canvas.getBoundingClientRect();
       const away = host.jobs.frame.active !== null || view.getEyeCamera() !== null || host.hidden() || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       pillsAway = away;
-      const wreck = host.wreck;
-      fill(repairB, kitLines.line('kit.mend', { gold: empire.boat.cost }));
-      place(repairB, wreck ? { x: wreck.x, y: wreck.y + 1.7, z: wreck.z } : null, !away && !voyage.repaired && empire.chapter >= 3, 100);
+      // (Sea 16) One boat step at a time: the pier asked for on the beach; the hammer's tag once she lies at her pier.
+      if ((boatIn -= dt) <= 0) {
+        boatIn = 0.25;
+        boatNow = empire.boatSteps();
+      }
+      stepTow(dt);
+      const asked = boatStep()?.step ?? null;
+      const wrecked = !away && !voyage.repaired && empire.chapter >= 3 && !tow;
+      const mend = boatNow.find((q) => q.step === 'mend');
+      fill(pierB, firstBoat.line('firstboat.pier-word'));
+      place(pierB, lies ? { x: lies.x, y: lies.y + 1.7, z: lies.z } : null, wrecked && asked === 'pier', 100);
+      fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
+      place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked !== 'pier' && atPier, 100, 16);
       const top = drawnBoat(view.stage);
       fill(wheelB, null);
       const lying = voyage.repaired && !voyage.helm && !voyage.mooring && !voyage.relighting && !voyage.launching && !rowerOut(view.stage) && repairing(view.stage) === null;
@@ -968,6 +1111,9 @@ export function startSea(host: SeaHost): Sea {
           continue;
         }
         fill(tag, kitLines.line('kit.tag', { name: tagName(piece), gold: KIT[piece] }));
+        // (Sea 16) While the lamp oil is her step its tag is the one marked; the other two keep theirs, quieter.
+        tag.el.classList.toggle('lc-sea-asked', asked === 'oil' && piece === 'oil');
+        tag.el.classList.toggle('lc-sea-quiet', asked === 'oil' && piece !== 'oil');
         const [sx, sy] = view.worldToScreen([c.x, c.y + 0.5, c.z]);
         const wide = tag.el.offsetWidth || 120;
         // (Nor over her (Fighting 02b): each flies from its stalk to the side away from her.)

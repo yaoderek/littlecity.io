@@ -285,3 +285,18 @@
   font-size: 13px;
   animation-duration: 2.4s;
 }
+
+/* (Sea 16) The first boat, step by step. The mend's tag: the hammer and its price on a stalk over her, as a kit
+   crate's. While the lamp oil is her step its tag is the one marked (the paper's warm tint, as a bubble under
+   the pointer); the spyglass's and the grapnel's are quieter. */
+.lc-sea-bubble.lc-sea-mend {
+  padding: 3px 9px 3px 5px;
+}
+.lc-sea-bubble.lc-sea-asked {
+  opacity: 1;
+  background: var(--lc-accent-soft, #fff3c8);
+}
+.lc-sea-bubble.lc-sea-quiet {
+  opacity: 0.62;
+  scale: 0.88;
+}
