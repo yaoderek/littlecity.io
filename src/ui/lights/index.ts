@@ -23,7 +23,7 @@ import { lightsGame, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
 import { NAME_FOR } from '@/life/lights/discovery.system';
 import { createFindsUi, type FindsSource, type FindsUi } from './finds';
-import { flyTargets, townTap, type Ray } from './town';
+import { flyTargets, townTakes, townTap, type Ray } from './town';
 import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
@@ -118,7 +118,11 @@ export interface LightsUi {
   mapTowns(): { towns: readonly { id: string; x: number; z: number; name: string; met: boolean }[]; raid: { x: number; z: number } | null };
   /** Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. */
   hover(x: number | null, y?: number): void;
-  /** (Home 06b5) No piece's preview is drawn at canvas pixels (x, y): a tap there is the fire's, not a piece laid. */
+  /**
+   * (Home 06b5) No piece's preview is drawn at canvas pixels (x, y): a tap there is the fire's, not a piece laid.
+   * (Home 06b7) Nor under a bubble or a hand (a tap there gathers), nor after a tap the town took until the
+   * pointer moves on.
+   */
   noPreview(x: number, y: number): boolean;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
@@ -137,6 +141,9 @@ export interface LightsUi {
   dispose(): void;
 }
 
+/** (Home 06b7) A pointer this many canvas pixels from where the town took a tap has moved on: its preview shows again. */
+const HUSH_PX = 3;
+
 export function createLightsUi(o: {
   host: LightsHost;
   game: Game;
@@ -151,6 +158,9 @@ export function createLightsUi(o: {
   let tray: Tray | null = null;
   let root: HTMLElement | null = null;
   let refusal: LightsRefusal | null = null;
+  /** (Home 06b7) Where the pointer last rested (canvas pixels), and where it rested at a tap the town took (no preview there). */
+  let pointer: { x: number; y: number } | null = null;
+  let hush: { x: number; y: number } | null = null;
   const offs: (() => void)[] = [];
   const view = o.view;
   // (Home 06b5) A Shop that bakes is named the Bakery, the word the guide's note and card use (06b3 saw "Shop").
@@ -519,10 +529,18 @@ export function createLightsUi(o: {
     },
     hover(x, y) {
       mend?.at(x, y);
+      // (Kept through the hover's end: a press ends the hover before the tap is taken.)
+      if (x !== null && y !== undefined) pointer = { x, y };
     },
     noPreview(x, y) {
-      const r = guide && o.view?.screenToRay?.(x, y);
-      return !!r && guide!.overFire(r.origin, r.dir, x, y);
+      // (Home 06b7) After a tap the town took (a bubble gathered, the fire paid), nothing hangs under the pointer
+      // until it moves: the town's change would otherwise draw the piece where the bubble was.
+      if (hush && Math.hypot(x - hush.x, y - hush.y) <= HUSH_PX) return true;
+      hush = null;
+      const r = o.view?.screenToRay?.(x, y);
+      if (!r) return false;
+      if (guide?.overFire(r.origin, r.dir, x, y)) return true;
+      return townTakes(o.view!.stage, r);
     },
     attach(t0, r, canvas) {
       tray = t0;
@@ -602,7 +620,10 @@ export function createLightsUi(o: {
       return true;
     },
     tap(stage, ray) {
-      if (townTap(stage, ray)) return true;
+      if (townTap(stage, ray)) {
+        hush = pointer;
+        return true;
+      }
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
       const r = ray as ViewRay;

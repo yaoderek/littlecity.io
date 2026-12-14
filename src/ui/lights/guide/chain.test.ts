@@ -73,7 +73,9 @@ describe('the chain, one piece named at a time', () => {
     expect(show(p, { ...saving, homes: 7 }, 1)).toBe('chain-save');
     // Asked again when the boat has filled it: acting on it never teaches it for good.
     expect(p.taught.has('town-homes')).toBe(false);
-    expect(show(p, { ...saving, people: 7, homes: 7 }, 3)).toBe('town-homes');
+    // (Home 06b7) The saving's note on screen holds (a wait of the same rank); the home is asked for when it next opens.
+    expect(show(p, { ...saving, people: 7, homes: 7 }, 3)).toBe('chain-save');
+    expect(show(before('town-ripe'), { ...saving, people: 7, homes: 7 })).toBe('town-homes');
     // Two Blocks are kept for the plaza and the bakery; a ripe thing is pointed at each time.
     expect(show(before('town-ripe'), { ...saving, blocks: 2 })).toBe('chain-save');
     expect(show(before('town-ripe'), { ...saving, blocks: 2, ripe: true })).toBe('town-ripe');
@@ -95,6 +97,26 @@ describe('the chain, one piece named at a time', () => {
     expect(r.taught.has('wish-goods')).toBe(false);
     // (Home 12b) No step speaks of a shut place: every place works the moment it stands.
     expect(STEPS.some((x) => x.id === 'shut')).toBe(false);
+  });
+
+  test('(Home 06b7) the waits hold still: bubbles come and go, and the note on screen stays until its own thing is done', () => {
+    const laid = { gardens: 4, field: false, mill: MILL, plazas: 0, bakery: false };
+    const saving = bought({ chain: laid, gold: 20, blocks: 7, offer: { people: 6, goods: 1 } });
+    // The town full, a crop ripe: the ripe note first (the waits' order), and it holds while a home is wanted too.
+    const p = before('town-ripe');
+    p.taught.delete('chain-mill');
+    expect(show(p, { ...saving, ripe: true })).toBe('town-ripe');
+    for (let i = 0; i < 20; i++) expect(show(p, { ...saving, ripe: true }, 1)).toBe('town-ripe');
+    // Gathered: the home is asked for; then bubble after bubble ripens and is gathered, and the home's note stays.
+    expect(show(p, saving, 0.2)).toBe('town-homes');
+    for (let i = 0; i < 30; i++) expect(show(p, { ...saving, ripe: i % 6 < 3 }, 1), `second ${i}`).toBe('town-homes');
+    // A home built: its own thing done. The ripe note now, and the saving's when the bubbles are gone.
+    expect(show(p, { ...saving, homes: 7, ripe: true }, 1)).toBe('town-ripe');
+    for (let i = 0; i < 10; i++) expect(show(p, { ...saving, homes: 7, ripe: true }, 1)).toBe('town-ripe');
+    expect(show(p, { ...saving, homes: 7 }, 1)).toBe('chain-save');
+    for (let i = 0; i < 30; i++) expect(show(p, { ...saving, homes: 7, ripe: i % 5 < 2 }, 1), `second ${i}`).toBe('chain-save');
+    // A note of a higher rank still comes: the Windmill paid for is asked at once, over the saving.
+    expect(show(p, { ...saving, homes: 7, gold: 95 }, 1)).toBe('chain-mill');
   });
 
   test('a town that never bought a Block, or already carries loaves, is told nothing of the chain', () => {

@@ -150,6 +150,12 @@ export interface Step {
   mark?: true;
   /** (Home 06b3) Asked each time it is wanted: acting on it does not teach it for good (a home each time the town is full). */
   again?: true;
+  /**
+   * (Home 06b7) Steps that share a rank stand level: where the first of them stands in the list. One on screen is
+   * never put out by another of them (only by a step listed above them all), so a note she is reading holds
+   * still while the town's waits come and go.
+   */
+  rank?: 'waits';
   when(f: Facts): boolean;
   /** The player has done it already, by any route: taught without being shown. */
   done?(f: Facts): boolean;
@@ -497,6 +503,7 @@ export const STEPS: readonly Step[] = [
   // ── Home 06b3, line 3: the waits ──
   {
     id: 'town-ripe',
+    rank: 'waits',
     chapter: 2,
     kind: 'do',
     again: true,
@@ -507,6 +514,7 @@ export const STEPS: readonly Step[] = [
   {
     // The Flag wants twelve people, and a boat comes only for an empty home: asked each time the town is full.
     id: 'town-homes',
+    rank: 'waits',
     chapter: 2,
     kind: 'do',
     again: true,
@@ -518,6 +526,7 @@ export const STEPS: readonly Step[] = [
     // People enough, and the offer waits for a second good at a home: the homes say which over their doors, and
     // the tap says the plain thing to do (a bakery nobody works: one more home).
     id: 'wish-goods',
+    rank: 'waits',
     chapter: 2,
     kind: 'do',
     again: true,
@@ -529,6 +538,7 @@ export const STEPS: readonly Step[] = [
   {
     // The Windmill's price is not saved yet: said and left standing, the gold count ringed (no rate is spoken of).
     id: 'chain-save',
+    rank: 'waits',
     chapter: 2,
     kind: 'standing',
     goal: true,
@@ -876,13 +886,19 @@ export function advance(
   const mark = steps.find((s) => s.mark === true && wanted(s)) ?? null;
   const first = mark ?? steps.find(wanted) ?? null;
   const held = p.showing ? (steps.find((s) => s.id === p.showing) ?? null) : null;
-  // The one on screen holds a moment against a more pressing one (never against a chapter's card).
-  const step = held && first && held !== first && !mark && p.shownFor < HOLD ? held : first;
+  // The one on screen holds a moment against a more pressing one (never against a chapter's card), and for good
+  // against one of its own rank (Home 06b7: the town's waits never trade places while both are wanted).
+  const step = held && first && held !== first && !mark && (p.shownFor < HOLD || rankOf(steps, first) >= rankOf(steps, held)) ? held : first;
   if ((step?.id ?? null) !== p.showing) {
     p.showing = step?.id ?? null;
     p.shownFor = 0;
   }
   return { step, changed };
+}
+
+/** (Home 06b7) A step's place in the guide's order: its own, or the first of its rank's. Smaller is more pressing. */
+function rankOf(steps: readonly Step[], s: Step): number {
+  return s.rank ? steps.findIndex((x) => x.rank === s.rank) : steps.indexOf(s);
 }
 
 /**

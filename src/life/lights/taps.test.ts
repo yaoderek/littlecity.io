@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { CELL_H, key } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
 import { onMarked } from './shore/pencil.system';
-import { addTapKeeps, addTapTargets, tapAt } from './taps';
+import { addTapKeeps, addTapTargets, tapAt, tapsDrawn } from './taps';
 
 test('a find\'s hand over a marked square does not eat the tap: the square takes it; elsewhere the hand does', () => {
   const stage = {} as LifeStage;
@@ -27,4 +27,21 @@ test('a find\'s hand over a marked square does not eat the tap: the square takes
   // No Orchard pencilled: the hand takes it.
   st.now = null;
   expect(tapAt(stage, down(10.5, 10.5))).toBe(true);
+});
+
+test('(Home 06b7) under a bubble drawn over the town no piece is previewed, and asking does nothing; the ground\'s own targets keep the preview', () => {
+  const stage = {} as LifeStage;
+  let acted = 0;
+  const bubble = { x: 5.5, y: 3, z: 5.5 };
+  addTapTargets(stage, () => [
+    { hit: (o, d) => (Math.hypot(o.x + d.x * (o.y - bubble.y) - bubble.x, o.z + d.z * (o.y - bubble.y) - bubble.z) < 0.4 ? o.y - bubble.y : null), act: () => void acted++, near: { at: bubble, r: 0.3 } },
+  ]);
+  // The mist's tag: a ground target, hit everywhere.
+  addTapTargets(stage, () => [{ hit: () => 40, act: () => void acted++ }]);
+  const down = (x: number, z: number) => ({ origin: [x, 50, z] as const, dir: [0, -1, 0] as const });
+  expect(tapsDrawn(stage, down(5.5, 5.5))).toBe(true);
+  expect(tapsDrawn(stage, down(9.5, 9.5))).toBe(false);
+  expect(acted).toBe(0);
+  expect(tapAt(stage, down(5.5, 5.5))).toBe(true);
+  expect(acted).toBe(1);
 });
