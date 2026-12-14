@@ -95,3 +95,7 @@ Asks:
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at b8ef4734 or later. Every line a town says goes in its kind's `*.lines.ts` in nine languages
 in the same change. Coins: joining and a deal are one-time things and may show a coin; steady income never does.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged. The new methods stay behind `neighboursOf(e)`, not in the `Empire` type. Cards: Fighting calls `gunFired`;
+the lighthouse chain's `load()` refuses while the towns' hold is full; `gift` leaves when its three callers do.

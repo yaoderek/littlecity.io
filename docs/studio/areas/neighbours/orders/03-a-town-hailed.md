@@ -41,3 +41,8 @@ rule in the town maker for survivor towns only (the Free digest must not move).
 The trader (04), joining (05), nations (06). No new kinds of town (07).
 
 ## Result (the builder fills this in, then stops)
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main with 02 merged (the methods are reached through `neighboursOf(e)`). Port 5339 (5311 is held by
+an old preview not ours). One other browser agent runs beside you (Sea 17b, port 5338): one short run at a time.
+A town met by sailing near starts at 30 with no +5 until your hail act is in: make the hail the way a town is met.
