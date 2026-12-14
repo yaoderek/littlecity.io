@@ -13,6 +13,8 @@ import mole, { N } from '../lighthouses/mole/mole.rules';
 import { OFF } from '../lighthouses/firstlight/firstlight.scene';
 import { HAIL_OFF } from './hail.scene';
 import { GOLD } from './join.scene';
+import relightAct from '../sea/acts/relight.act';
+import type { ActWorld } from '../sea/acts/act';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -76,8 +78,12 @@ describe.each([7, 1])('ready=mole, seed %i', (seed) => {
     expect(n.hold).toBe(n.wantOf(t.id)!.good);
     expect(n.wantOf(t.id)!.name).toBe(t.want);
     expect(e.relightBlock(at.id)).toBe('guarded');
+    // Guarded, the light wears no relight word: her pier's give is the word there (else E could never give).
+    const w = { empire: e, finds: [{ kind: 'beacon', id: at.id, x: at.x, z: at.z }], status: () => ({ found: true, done: false }) } as unknown as ActWorld;
+    expect(relightAct.targets(w).length).toBe(0);
     expect(n.give(t.id)).toBeNull();
     expect(e.relightBlock(at.id)).toBeNull();
+    expect(relightAct.targets(w).length).toBe(1);
     expect(e.relight(at.id)).not.toBeNull();
     expect(e.towns().find((q) => q.id === t.id)!.joined).toBe(true);
   });
