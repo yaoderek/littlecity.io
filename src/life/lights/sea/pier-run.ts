@@ -2,11 +2,17 @@
 // rules' own test passes (`pierFrame`, `liesAt`, `afloat` of src/empire/lights/sea/steps.ts: her hull afloat
 // alongside the pier's head), tried before anything is marked. Pure: the guide marks the nearest
 // (src/ui/lights/guide), and the prepared scenes build it (./scenes.ts). (Sea 16b) Nearest as she would be
-// brought round to it, over water: never a run a short line away across a spit she would sail all round.
-// Owner: Sea.
+// brought round to it, over water: never a run a short line away across a spit she would sail all round. Never
+// one that closes water (`closesWater`): laid, it walls off a way from home (Sea 19c's lane search, keepoff.ts
+// `layRound`) or leaves less than a cog's beam between its head and the far shore. Owner: Sea.
 
-import { key, type CellKey } from '@/core/grid';
+import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { afloat, liesAt, pierFrame } from '@/empire/lights/sea/steps';
+import { layRound, type DrawnWay } from '@/empire/voyage/keepoff';
+import { directionOf, headingOf, hullOf, HULL, type Solid } from '@/empire/voyage/sailing';
+import { solidOf } from '@/empire/voyage/voyage';
+import { SeaRoute } from '@/life/lights/towns/trader';
+import { traderWay } from '@/world/big/towns';
 
 export interface P2 {
   x: number;
@@ -24,18 +30,88 @@ export interface PierGround {
 
 const SIDES: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-/** Columns a pier's squares keep off the wreck where she lies on the beach (under and beside her hull). */
+/** Columns a pier's squares keep off the wreck where she lies on the beach (under and beside her hull), from her middle. */
 export const WRECK_CLEAR = 3;
+/** (Sea 16b) Water kept between a pier's squares and the wreck's hull, where her heading is known (columns). */
+export const HULL_CLEAR = 1;
+
+/** (Sea 16b) What a run must leave open: the solid a craft meets now, and the ways from home (`pierSea`). */
+export interface PierSea {
+  /** Solid to a craft before the run is laid (land, what is built in the water, the wrecks at sea). */
+  solid: Solid;
+  /** The ways her ships and the trader sail from her berth to the towns, as drawn before the run is laid. */
+  lanes: readonly DrawnWay[];
+}
+
+/**
+ * (Sea 16b) The sea a first pier must leave open: the solid of the land and of `blocks` (any at the water's level, or
+ * standing in water), and a way from `from` (her berth) to each town's berth as the trader's are laid
+ * (src/world/big/towns.ts `traderWay`), at most three.
+ */
+export function pierSea(o: { size: number; height: Uint8Array; blocks: Iterable<CellKey>; wrecks?: readonly P2[]; from: P2; towns: readonly { berth: P2 }[] }): PierSea {
+  const atSea: number[] = [];
+  for (const c of o.blocks) {
+    const x = keyX(c), z = keyZ(c);
+    if (x >= 0 && z >= 0 && x < o.size && z < o.size && (keyY(c) === 0 || o.height[x + z * o.size] === 0)) atSea.push(x + z * o.size);
+  }
+  const solid = solidOf(o.size, o.height, atSea, o.wrecks ?? []).solid;
+  const col = (p: P2): number => Math.floor(p.x) + Math.floor(p.z) * o.size;
+  const from = col(o.from), set = new Set(atSea);
+  const lanes: DrawnWay[] = [];
+  for (const t of o.towns) {
+    const way = traderWay(o.height, o.size, set, from, col(t.berth));
+    if (way && way.length > 1) lanes.push(SeaRoute.fromColumns([from, ...way], o.size));
+    if (lanes.length === 3) break;
+  }
+  return { solid, lanes };
+}
+
+/** Rays looked along past a pier's head for the far shore (degrees off straight out). */
+const AHEAD = [-45, -30, -15, 0, 15, 30, 45];
+
+/**
+ * (Sea 16b) Laying `run` (three squares, shore to sea) would close water: something solid lies less than a cog's
+ * beam past its head, straight out or up to 45 degrees off; or a way from home that has a way round by open water
+ * now has none with the run laid (keepoff.ts `layRound`: `walled`).
+ */
+export function closesWater(sea: PierSea, run: readonly P2[]): boolean {
+  const cols = new Set(run.map((q) => `${q.x},${q.z}`));
+  const solid: Solid = (x, z) => cols.has(`${Math.floor(x)},${Math.floor(z)}`) || sea.solid(x, z);
+  const [long, beam] = hullOf('cog');
+  const a = run[0]!, e = run[run.length - 1]!;
+  const out = headingOf(Math.sign(e.x - a.x), Math.sign(e.z - a.z));
+  const [ox, oz] = directionOf(out);
+  const edge = { x: e.x + 0.5 + ox * 0.5, z: e.z + 0.5 + oz * 0.5 };
+  for (const off of AHEAD) {
+    const [dx, dz] = directionOf(out + off);
+    for (let t = 0.05; t < beam; t += 0.05) if (solid(edge.x + dx * t, edge.z + dz * t)) return true;
+  }
+  return sea.lanes.some((l) => layRound(l, solid, long, beam)?.walled === true && layRound(l, sea.solid, long, beam)?.walled !== true);
+}
+
+/** (Sea 16b) Least distance from the square at (x, z) to the wreck's hull lying at `w` (bow along its yaw). */
+export function offHull(w: P2 & { yaw: number }, x: number, z: number): number {
+  const bx = Math.sin(w.yaw), bz = Math.cos(w.yaw);
+  let d = Infinity;
+  for (let i = 0; i <= 4; i++)
+    for (let j = 0; j <= 4; j++) {
+      const px = x + i / 4 - w.x, pz = z + j / 4 - w.z;
+      const u = Math.abs(px * bx + pz * bz) - HULL[0] / 2, v = Math.abs(px * bz - pz * bx) - HULL[1] / 2;
+      d = Math.min(d, Math.hypot(Math.max(u, 0), Math.max(v, 0)));
+    }
+  return d;
+}
 
 /**
  * The runs of three free squares, shore to sea, that would make her a pier, nearest `near` (the wreck) first:
  * by the way over water from the sea beside her to the run's head (its seaward square), the straight line only
  * between runs equally far. A run she cannot reach by water at all is never offered. The look's rule (R-D02):
  * only the landward square touches the shore, the seaward one has open water past it, and no other piece
- * touches the run. The rules' test: her hull lies all over water alongside its head. `berth`: unused since
- * Sea 16b (she lies alongside whichever pier is built); kept for the guide's call.
+ * touches the run. The rules' test: her hull lies all over water alongside its head. (Sea 16b) Kept off the wreck:
+ * WRECK_CLEAR from her middle, and HULL_CLEAR off her hull where `near` says her heading (`yaw`, as the beach lays
+ * her). `sea`: a run that closes water (`closesWater`) is never offered. `max`: at most so many runs.
  */
-export function pierRuns(g: PierGround, near: P2, o: { reach?: number; berth?: P2 | null } = {}): P2[][] {
+export function pierRuns(g: PierGround, near: P2 & { yaw?: number }, o: { reach?: number; sea?: PierSea | null; max?: number } = {}): P2[][] {
   const reach = o.reach ?? 16;
   const free = (x: number, z: number): boolean => g.water(x, z) && !g.block(key(x, 0, z));
   const found: { run: P2[]; score: number }[] = [];
@@ -53,6 +129,8 @@ export function pierRuns(g: PierGround, near: P2, o: { reach?: number; berth?: P
         const ax = dz, az = dx;
         if (run.some((q, i) => [1, -1].some((s) => (i > 0 && !g.water(q.x + ax * s, q.z + az * s)) || g.block(key(q.x + ax * s, 0, q.z + az * s))))) continue;
         if (run.some((q) => Math.hypot(q.x + 0.5 - near.x, q.z + 0.5 - near.z) < WRECK_CLEAR)) continue;
+        const yaw = near.yaw;
+        if (typeof yaw === 'number' && run.some((q) => offHull({ x: near.x, z: near.z, yaw }, q.x, q.z) < HULL_CLEAR)) continue;
         const cells = run.map((q) => key(q.x, 0, q.z));
         const frame = pierFrame(cells, cells[2]!);
         const built = (c: CellKey): boolean => cells.includes(c) || g.block(c);
@@ -64,7 +142,14 @@ export function pierRuns(g: PierGround, near: P2, o: { reach?: number; berth?: P
       }
     }
   found.sort((a, b) => a.score - b.score);
-  return found.map((f) => f.run);
+  // (Whether a run closes water is the dear test: looked at in order, only until enough are found.)
+  const out: P2[][] = [];
+  for (const f of found) {
+    if (out.length >= (o.max ?? Infinity)) break;
+    if (o.sea && closesWater(o.sea, f.run)) continue;
+    out.push(f.run);
+  }
+  return out;
 }
 
 /**

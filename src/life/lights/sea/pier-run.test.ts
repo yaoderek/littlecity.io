@@ -2,7 +2,9 @@
 // away across a spit she would be brought all the way round.
 import { describe, expect, test } from 'vitest';
 import { key, type CellKey } from '@/core/grid';
-import { pierRuns, wayOver, WRECK_CLEAR, type PierGround } from './pier-run';
+import { closesWater, HULL_CLEAR, offHull, pierRuns, wayOver, WRECK_CLEAR, type PierGround, type PierSea } from './pier-run';
+import type { DrawnWay } from '@/empire/voyage/keepoff';
+import { hullOf } from '@/empire/voyage/sailing';
 
 /**
  * A sea map: '#' land, '.' water. The wreck lies on the sand at `W` (a land square). The open sea is all round
@@ -84,5 +86,54 @@ describe('the pier squares near her (Sea 16b)', () => {
     expect(wayOver(ground(MAP).g, ground(MAP).wreck, 20)(12, 2)).toBeGreaterThan(0);
     const walled = ground(MAP, across);
     expect(wayOver(walled.g, walled.wreck, 20)(12, 2)).toBeNull();
+  });
+});
+
+/**
+ * Two seas joined by a channel `wide` columns across (x 10 on), rows 6 to 13; land elsewhere. A way runs north to
+ * south down the channel's middle; the wreck lies on the land west of it.
+ */
+function strait(wide: number): { g: PierGround; sea: PierSea; wreck: { x: number; z: number } } {
+  const water = (x: number, z: number): boolean => x >= 0 && x < 30 && z >= 0 && z < 20 && (z <= 5 || z >= 14 || (x >= 10 && x < 10 + wide));
+  const mid = 10 + wide / 2;
+  const lane: DrawnWay = { length: 15, at: (s) => ({ x: mid, z: 2.5 + s, yaw: 0 }) };
+  return {
+    wreck: { x: 7.5, z: 10.5 },
+    g: { water, land: (x, z) => !water(x, z), block: () => false },
+    sea: { solid: (x, z) => !water(Math.floor(x), Math.floor(z)), lanes: [lane] },
+  };
+}
+const across = [10, 11, 12].map((x) => ({ x, z: 10 }));
+
+describe('a first pier never closes water (Sea 16b)', () => {
+  test('a run that leaves the channel too narrow for a cog to come round walls off the way', () => {
+    // Two columns left past its head: more than a cog's beam, but no room to take her round by open water.
+    expect(hullOf('cog')[1]).toBeLessThan(2);
+    expect(closesWater(strait(5).sea, across)).toBe(true);
+    // Three columns left: the way is laid round its head.
+    expect(closesWater(strait(6).sea, across)).toBe(false);
+  });
+
+  test('less than a cog\'s beam past its head is refused, with no way near at all', () => {
+    const s = strait(4);
+    expect(closesWater({ solid: s.sea.solid, lanes: [] }, across)).toBe(true);
+    expect(closesWater({ solid: strait(9).sea.solid, lanes: [] }, across)).toBe(false);
+  });
+
+  test('the runs offered across the narrow channel close nothing', () => {
+    const s = strait(5);
+    const runs = pierRuns(s.g, s.wreck, { sea: s.sea, reach: 12 });
+    expect(pierRuns(s.g, s.wreck, { reach: 12 }).some((r) => r.every((q) => q.z >= 6 && q.z <= 13))).toBe(true);
+    for (const r of runs) expect(closesWater(s.sea, r)).toBe(false);
+    expect(runs.filter((r) => r.every((q) => q.z >= 6 && q.z <= 13))).toEqual([]);
+  });
+
+  test('no square touches her hull where her heading is known, bow or stern', () => {
+    const { g, wreck } = ground(MAP);
+    // Lying along the inlet's shore, her bow to the north.
+    const her = { ...wreck, yaw: Math.PI };
+    const runs = pierRuns(g, her);
+    expect(runs.length).toBeGreaterThan(0);
+    for (const r of runs) for (const q of r) expect(offHull(her, q.x, q.z)).toBeGreaterThanOrEqual(HULL_CLEAR);
   });
 });
