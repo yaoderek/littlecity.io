@@ -95,6 +95,27 @@ export function findName(f: Find, done: boolean, chain?: Pick<Empire, 'lighthous
   }
 }
 
+/**
+ * (Lighthouses 07b) A lighthouse whose guard has its own words (its folder's `<name>.guarded` line, said by its tag at
+ * sea too), by its number in the chain. While that guard holds, its card says them in place of its price.
+ */
+const GUARD_WORDS: Readonly<Record<number, string>> = { 4: 'wreckers-rock.guarded' };
+
+/** The guard's words while this lighthouse is guarded and its guard has words, else null (the card offers its price). */
+export function guardedWords(empire: Pick<Empire, 'lighthouses' | 'relightBlock'> | null | undefined, id: string): string | null {
+  let n: number | undefined, block: string | null = null;
+  try {
+    n = empire?.lighthouses?.().find((l) => l.id === id)?.n;
+    block = n === undefined ? null : (empire?.relightBlock?.(id) ?? null);
+  } catch {
+    return null;
+  }
+  const key = n === undefined ? undefined : GUARD_WORDS[n];
+  if (block !== 'guarded' || !key) return null;
+  const said = t(key);
+  return said === key ? null : said;
+}
+
 /** The one line under a find's name. */
 export function findLine(f: Find, done: boolean): string {
   switch (f.kind) {
@@ -316,13 +337,16 @@ export function createFindsUi(o: {
     const mist = host.mist(f.x, f.z);
     const price = rules.relightPrice(f.id);
     const by = !!boat && near(boat, f, BY_BOAT);
-    const key = `${f.id}|${s.done}|${mist >= 2}|${by}|${!!boat}|${price}|${Math.floor(e.gold >= price ? 1 : 0)}`;
+    const guard = f.kind === 'beacon' && !s.done ? guardedWords(e, f.id) : null;
+    const key = `${f.id}|${s.done}|${mist >= 2}|${by}|${!!boat}|${price}|${Math.floor(e.gold >= price ? 1 : 0)}|${guard ?? ''}`;
     if (key === cardKey) return;
     cardKey = key;
     title.textContent = findName(f, s.done, e);
     card.setAttribute('data-find', f.id);
     const rows: HTMLElement[] = [el('p', { text: findLine(f, s.done) })];
-    const acts = actionsOf(f, s, mist, boat, price, !!host.sail);
+    // (Guarded: no price and no Relight while the guard holds; its words instead.)
+    const acts = actionsOf(f, s, mist, boat, price, !!host.sail).filter((a) => !guard || a.kind !== 'relight');
+    if (guard) rows.push(el('p', { class: 'lc-find-hint', attrs: { 'data-ui': 'find-guarded' }, text: guard }));
     if (f.kind === 'ruin' && !s.done && mist < 2) rows.push(el('p', { class: 'lc-find-hint', text: t('Bring a light near to mend it.') }));
     if (acts.length) {
       const row = el('div', { class: 'lc-find-acts' });
