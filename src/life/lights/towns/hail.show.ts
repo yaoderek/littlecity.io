@@ -23,6 +23,7 @@ import { hullOf } from '../sea/boat.system';
 import { RIG } from '../sea/meshes';
 import { seaOf } from '../sea/show';
 import { takeCarries, townsAtSea, type Carry, type Spot } from './hail';
+import './hail.css';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The carriers walk only if she lies within this many columns of the pier; from farther the load is simply moved. */

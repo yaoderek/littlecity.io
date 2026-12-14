@@ -227,7 +227,9 @@ export function hailTown(w: ActWorld, id: string): boolean {
   const words = n.hailWords(id).map(hailLine);
   if (first) {
     inUse!.bell();
-    sayAtSea({ ui: 'town-name', text: tw.name, x: tw.x + 0.5, y: Math.max(tw.banner.y + 2.4, SEA_Y + 3), z: tw.z + 0.5, life: 4, name: true });
+    // (Her name over her roofs at the foot of her pole: the banner is run up above it. Over the pole's top it met
+    // the top of the screen at the helm's eye and was held down across the banner.)
+    sayAtSea({ ui: 'town-name', text: tw.name, x: tw.banner.x, y: Math.max(tw.banner.y + 0.2, SEA_Y + 2), z: tw.banner.z, life: 4, name: true });
     sayOverPier(tw, words, 1.4);
   } else {
     const want = n.wantOf(id);
