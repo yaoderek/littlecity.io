@@ -32,16 +32,15 @@ function open(seed: number) {
 }
 
 describe('ready=over-the-water', () => {
-  test('four empty houses across the channel, nobody can walk there; eight people wait with no home', () => {
+  test('the four houses across the channel are lived in at once, with no bridge; nobody waits with no home', () => {
     const { e } = open(7);
     const housed = e.homeTowns().reduce((a, t) => a + t.people, 0);
     const why = JSON.stringify({ people: e.people, homes: e.homes, housed, unreached: e.unreached(), carrying: e.carrying() });
-    expect(e.unreached().length, why).toBe(4);
-    expect(e.people - housed, why).toBe(8);
-    expect(e.carrying(), why).toBe(0);
-    // The boat takes them over: all eight aboard, then set down by the island's cottages.
-    expect(e.embark(8), why).toBe(8);
-    expect(e.land(8, e.unreached()[0]!.at), why).toBe(8);
     expect(e.unreached(), why).toEqual([]);
+    expect(housed, why).toBe(Math.min(e.people, e.homes));
+    expect(e.people - housed, why).toBe(0);
+    // The boat is kept on the API and carries nobody (Home 12c).
+    expect(e.embark(8), why).toBe(0);
+    expect(e.carrying(), why).toBe(0);
   });
 });

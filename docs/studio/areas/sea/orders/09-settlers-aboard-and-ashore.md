@@ -1,4 +1,5 @@
 # 09 settlers aboard and ashore: people carried over the water, a dark home says why   (core)
+Retired 2026-12-14 by Home 12c: every home is lived in the moment it stands.
 Model: Opus   Branch: studio/sea/09-settlers-aboard-and-ashore   From: lights/main at the merge of Home 03b or later
 Starts: when a browser is free, after 03b (the sea's second pass). May run beside 06b, 06c, 07, 08. Browser: yes.
 

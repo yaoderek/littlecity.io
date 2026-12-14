@@ -289,10 +289,3 @@ export const STOCK = { keep: 10, max: 40 } as const;
  * first chain done.
  */
 export const FLAG_OFFER = { people: 12, goods: 2 } as const;
-
-/**
- * People start from the first town (Home 03b): homes within `LANDED_REACH` steps on foot of a place people were
- * set down at count as reached; a pier, the fire or a landing place finds its ground within `LANDING_NEAR` columns.
- */
-export const LANDED_REACH = 30;
-export const LANDING_NEAR = 3;
