@@ -521,8 +521,9 @@ export function wayOver(g: PierGround, near: P2, reach: number): (x: number, z: 
   return (x, z) => (inBox(x, z) && Number.isFinite(dist[at(x, z)]!) ? dist[at(x, z)]! : null);
 }
 
-/** (Sea 19h) At most this long (ms) a search asked for after the frame waits for the page to be idle. */
-export const PIER_IDLE_MS = 400;
+/** (Sea 19h) At most this long (ms) a search, or one slice of it (19i), waits for the page to be idle: 50 slices on a
+ * page that is never idle come in under 3 s. */
+export const PIER_IDLE_MS = 50;
 
 /**
  * (Sea 19h) After the frame: the page's idle hook as the game uses it (src/app/main.ts links the ghost's shaders by
