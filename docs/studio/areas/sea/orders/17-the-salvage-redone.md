@@ -134,6 +134,48 @@ What a wreck pays. New finds. The grapnel's price. The view (Fighting 10b owns t
 ### Free build line
 `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, the same before and after.
 
+### Second builder (2026-12-14), last commit before this note 4520d47d
+Done, in the built game:
+- Wired: `finds.system.ts` rows `layRoad` + `rowOn` (phases lower, out, load, back, aboard). The road's solid is land
+  within `WRECK_KEEP` of the wreck, else `voyage.solid`; its hulls are `afloat()`, her own and `wreckHull`. The old
+  `startRow`/`rowStep`/`ROW` are gone. The boat is carried with her while it is lowered, and the road is moved with
+  her and looked along again when the heave ends.
+- Line 2: `heave.ts` lets go of "Sail there", makes the helm's steer and throttle read 0 and takes her way off
+  within `ROW.heave` (0.6 s), eased. `rowing.ts` holds what others read (away, heaving to, no road, recall).
+  boat.system furls the first boat's sail at once while hove to; fleet.system draws a helmed ship's sail down (that
+  line only). Esc (`main.ts`, one line in `escapeFirst`) calls the boat back: on the way out it stops and turns
+  home, while loading the crates go back on the wreck, and nothing is paid. Not offered while a foe's ring is on her.
+- Timing: `ROW` pace 2.9, load 1.2, the boat lowered within the heave, the pay as she comes alongside. The test is
+  on: worst 9.2 s and mean 6.5 s at 8 columns (the edge: the reach is taken from her bow or stern), mean 6.0 s or
+  less close by. The reach stays `FIND_REACH`: at 4.5 the act was never offered where "Sail there" stops her.
+- Line 3: if no road is clear the act is not offered and reads "No clear water to row" (`acts.no-road`, nine
+  languages in `acts.lines.ts`). Wrecks within 8 columns are looked at every half second.
+- Line 5: the crates rise to Blocks and one coin (`coinFrom`) rises where the boat comes alongside.
+- Line 6: timber and the bottle untouched. From the view above (helm left, bubble tapped) the same boat, road
+  and pay, with no heave.
+
+Pictures, each opened (`.context/sea-17/`): from the helm, E to the pay in 6.2 s:
+- `row-out.png`: sail down, the boat clear of her side, rowing out. `row-load.png`: the boat lies off the wreck's
+  side with a crate coming down. `row-turn.png` and `turn-1.png` to `turn-8.png` (0.25 s apart, `turn-sheet.png`):
+  it comes about in an arc, no flip. `row-home.png`, `pay.png`: the blocks and the coin rise from the boat.
+- `esc-01.png` to `esc-36.png`: Esc at 2.5 s while loading; the boat rows home, nothing paid, offered again at 6 s.
+- `above-0-above.png`, `above-01.png` to `above-20.png`: from the view above, paid at 7 s.
+
+Still wrong in them:
+- At the wreck the boat lies among its reef rocks; in `row-load.png` a rock is drawn over its bow.
+- It pays about a column off her side, bow toward the camera, not lying along her.
+- The boat hangs at her side and drops in; no davit or falls are drawn.
+- Moving hulls are looked at only when the road is laid and when the heave ends, not on the way.
+- The foe's ring and the no-road word are in code and tests, not seen in a picture.
+
+Tests: `src/life/lights/finds` and `src/life/lights/sea/acts`, 44 of 44. tsc and eslint are clean. Nothing new is
+saved. Free line `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+Asks:
+- The voyage's "Sail there" stops her about 6.8 columns from a wreck's middle. Bringing her nearer would make
+  close-by salvage the usual case (about 5 s).
+- A davit for the boat to hang from, if Sea wants the lowering seen.
+
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at faa0fb4c or later. Since this was written: Sea 18, 19, 19b, 19c and 19d made every hull and
 everything built solid to every craft (`src/empire/voyage/solid.ts`, `keepoff.ts`); 19b already made the salvage
