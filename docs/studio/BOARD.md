@@ -5,7 +5,7 @@ finished phases move to `LOG.md`.
 
 ## Now
 
-- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Two agents running: Home 06b5 (the browser, 5330), Sea 19c (no browser). **Derek played the dev site on 2026-12-13 and his notes are the queue** (his words are in each brief's Direction).
+- **Phase 0, Ground: done** (`LOG.md`). **Phase 1, the cores.** Paused 2026-12-13 for the night: Home 06b5 (wt-studio-looseends) and Sea 19c (wt-studio-everylane) told to commit and write their Results; on waking, merge what is done and send a fresh agent for what is left. **Derek played the dev site on 2026-12-13 and his notes are the queue** (his words are in each brief's Direction).
   - **Home (the first ten minutes): whole on the trunk, storm to morning.** 02 to 05, 05b (the fire's real
     warm light, the lantern boat, dusk and dawn, `ready=dusk`), 05c (the almanac one sheet, the first roof
     never a Discovery, `ready=second-block`), 05d (the morning told, green grass under dusk and dawn) and
