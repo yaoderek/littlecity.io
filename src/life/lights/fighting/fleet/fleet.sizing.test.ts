@@ -69,10 +69,14 @@ const SEEDS = Number(process.env.FLEET_SEEDS ?? 300);
 
 describe('fleet command, sized (300 seeds each, nobody at a helm)', () => {
   // Order 05f: the duel's hunter now wears off to 13 columns after each shot (order 05c), so the reload stopped
-  // pacing it and three cogs lost to five in only 63% of 300 seeds. Its lay, 3 s to 2 s, brings it back.
-  test("the longship's gun the sizing ended on: reload 6.0 s (from 5.0 s; at 5.0 three cogs beat three cheaply in 77 of 100, at 5.5 in 80), lay 2 s (from 3)", () => {
+  // pacing it and three cogs lost to five in only 63% of 300 seeds. Its lay, 3 s to 2 s, brings it back. Fighting
+  // 06c: her ships each fire from their own station round it, never heaped (and never off it again as it closes),
+  // and at 2 s three cogs beat five in 9 of 30; its lay to 1.5 s (in 100 seeds: 96, 19, 100 won; at 1.25 s 96, 26, 100); with hulls as drawn its reach to 8.5
+  // (at 8 three cogs lost to five in 79% of 300).
+  test("the longship's gun the sizing ended on: reload 6.0 s (from 5.0 s; at 5.0 three cogs beat three cheaply in 77 of 100, at 5.5 in 80), lay 1.5 s (from 3, then 2)", () => {
     expect(LONGSHIP.armed.reload).toBe(6);
-    expect(LONGSHIP.armed.lay).toBe(2);
+    expect(LONGSHIP.armed.lay).toBe(1.5);
+    expect(LONGSHIP.armed.reach).toBe(8.5);
     expect(longshipId('band', 0)).toBe('longship-band-0');
   });
 

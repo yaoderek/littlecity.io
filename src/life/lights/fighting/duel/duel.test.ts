@@ -16,7 +16,7 @@ import takeAct from '@/life/lights/sea/acts/take.act';
 import type { ActWorld } from '@/life/lights/sea/acts';
 import lines from './duel.lines';
 import duel, { boxOfFoe, boxOfShip, DUEL, hullGap } from './duel.rules';
-import { HULL, hullOf, turnFrom } from '@/empire/voyage/sailing';
+import { drawnHullOf as hullOf, HULL, turnFrom } from '@/empire/voyage/sailing';
 
 addLines(lines.byLang);
 addLines(gunLines.byLang);
@@ -449,7 +449,7 @@ describe('one ship against one ship', () => {
 });
 
 describe('her hull by craft (order 05f)', () => {
-  test("a galleon's rectangle is the galleon's, a cog's the cog's; the first boat's, and one with no craft told, is HULL", () => {
+  test("a galleon's rectangle is the galleon's as drawn (06c), a cog's the cog's; the first boat's, and one with no craft told, is HULL", () => {
     const at = { x: 50, z: 50, heading: 90 };
     const box = (kind?: string) => boxOfShip({ ...at, craft: kind ? { kind } : null });
     expect([box('galleon').long, box('galleon').beam]).toEqual([...hullOf('galleon')]);

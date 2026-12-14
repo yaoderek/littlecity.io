@@ -25,7 +25,7 @@ import { fly } from '@/life/motion/pose';
 import { deck, drawHull, flat, spar, stick, type HullSpec } from '@/parts/actors/boats/hull';
 import { cached } from '@/parts/lights/art';
 import lines from './sloop.lines';
-import sloop, { SLOOP } from './sloop.rules';
+import sloop, { SLOOP, SLOOP_DRAWN, SLOOP_MIDDLE } from './sloop.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** She is built small and drawn this many times the size (as the first boat is: her own is 2.9). */
@@ -59,7 +59,7 @@ const WAKE_EVERY = 1.15;
 const lerp = (a: Vec3, c: Vec3, t: number): Vec3 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
 
 /** The sloop with `hits` balls' holes in her (bow +Z, y = 0 the waterline); `struck`: her canvas and her pennant down. */
-function sloopMesh(hits: number, struck: boolean): MeshData {
+export function sloopMesh(hits: number, struck: boolean): MeshData {
   return cached(`fighting-sloop:${hits}:${struck ? 1 : 0}`, () => {
     const b = new MeshBuilder({ ink: `sloop-${hits}-${struck ? 1 : 0}` });
     b.at(scaling(S), () => {
@@ -259,7 +259,8 @@ export default defineSystem<State>({
         const y = SEA_Y - 0.03 + 0.03 * Math.sin(t * 1.05) - 0.07 * d.down;
         const pitch = 0.02 * Math.sin(t * 0.8) + 0.025 * d.way - 0.05 * d.down;
         const roll = 0.03 * Math.sin(t * 0.9) - 0.05 * d.way + 0.05 * d.down;
-        const m = fly(s.x, y, s.z, yaw, pitch, roll, 1, st.m);
+        // (Fighting 06c) Drawn at SLOOP_DRAWN, laid SLOOP_MIDDLE astern: her drawn hull is her rectangle.
+        const m = fly(s.x - Math.sin(yaw) * SLOOP_MIDDLE, y, s.z - Math.cos(yaw) * SLOOP_MIDDLE, yaw, pitch, roll, SLOOP_DRAWN, st.m);
         d.hulls.forEach((h, k) => h.setMatrix(k === which ? m : HIDDEN));
         // Her wake astern while she has way on: a ring each WAKE_EVERY columns she makes, at any speed.
         d.wake -= moved * dt;

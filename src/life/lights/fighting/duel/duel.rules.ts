@@ -41,7 +41,7 @@ import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
-import { directionOf, HULL, headingOf, hullGap, hullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 
@@ -82,6 +82,12 @@ export const DUEL = {
   stand: 2,
   alongside: 0.6,
   gap: 0.35,
+  /**
+   * (Fighting 06c) Water every craft keeps between its hull and another's (columns, edge to edge), but a boarder's
+   * on the ship it lays alongside (`gap`): two foes, a foe that never boards and her ships, her ships among
+   * themselves (fleet.rules.ts FLEET.room). About a cog's beam: read from above, their masts and sails apart.
+   */
+  room: 1.5,
   /** Her own turn carries her hull into a foe's: it is shouldered aside to this much water, at most `shove` columns. */
   shoved: 0.05,
   shove: 4,
@@ -206,7 +212,7 @@ const FIRST: FoeCraft = { kind: 'first', ship: null };
 /** A hull on the water as a rectangle, and the water between two (Sea 18: one rectangle and one test, sailing.ts's). */
 export type { HullBox };
 export { hullGap };
-/** Her craft's length and beam as drawn (Sea's `hullOf`); a craft not told, or of a kind Sea does not know, is the first boat. */
+/** Her craft's length and beam as drawn (sailing.ts's `drawnHullOf`); a craft not told, or of a kind Sea does not know, is the first boat. */
 export const hullBoxOf = (craft?: { kind: string } | null): readonly [long: number, beam: number] =>
   craft && Object.hasOwn(CRAFT, craft.kind) ? craftHull(craft.kind as CraftKind) : HULL;
 /** Her hull as drawn: the craft she is in (a cog's, a galleon's), else the first boat's. */
@@ -269,6 +275,8 @@ export default defineRules<DuelBag, Duel>({
     const ways = new Map<string, { vx: number; vz: number }>();
     /** The ships seen this tick. */
     let seen: SeenShip[] = [];
+    /** (Fighting 06c) Every foe afloat this tick: each keeps DUEL.room off the others. */
+    let afloatFoes: Foe[] = [];
     let balls: DuelBall[] = [];
     let falls: DuelFall[] = [];
     let told: Told[] = [];
@@ -334,10 +342,18 @@ export default defineRules<DuelBag, Duel>({
       if (!water(x, z) || !water(x + dx * 0.9, z + dz * 0.9) || !inHome(f, x, z)) return false;
       const next = boxOfFoe(f, x, z, h), now = boxOfFoe(f);
       if (!hullOk(next, now)) return false;
-      return seen.every((o) => {
-        const g = hullGap(next, boxOfShip(o));
-        return g >= DUEL.gap || g > hullGap(now, boxOfShip(o)) + 1e-9;
-      });
+      // DUEL.gap clear of her ships, or opening from one. (Fighting 06c) And DUEL.room clear of every other foe afloat,
+      // and of her ships but for a boarder's: or no nearer one than now (so ships laid closer move off, never in).
+      const gapOk = (b: HullBox): boolean => {
+        const g = hullGap(next, b);
+        return g >= DUEL.gap || g > hullGap(now, b) + 1e-9;
+      };
+      const roomOk = (b: HullBox): boolean => {
+        if (Math.abs(b.x - x) > 12 || Math.abs(b.z - z) > 12) return true;
+        const g = hullGap(next, b);
+        return g >= DUEL.room || g >= hullGap(now, b) - 1e-9;
+      };
+      return seen.every((o) => gapOk(boxOfShip(o)) && (f.boards || roomOk(boxOfShip(o)))) && afloatFoes.every((g) => g.id === f.id || roomOk(boxOfFoe(g)));
     };
     /** Her way now (columns a second), from where she was told. */
     const wayOf = (key: string): number => {
@@ -608,6 +624,7 @@ export default defineRules<DuelBag, Duel>({
         let changed = false;
         const her = atHelm();
         seen = shipsSeen(ctx);
+        afloatFoes = foesOf(ctx).filter((f) => f.afloat);
         // Each seen ship's heading over the last second and its way (the helm's from when she was told).
         const keys = new Set(seen.map((o) => o.key));
         for (const k of [...trails.keys()]) if (!keys.has(k)) [trails, wases, ways].forEach((m) => m.delete(k));

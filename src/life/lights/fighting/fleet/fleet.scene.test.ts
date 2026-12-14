@@ -9,7 +9,7 @@ import longship from '../foes/longship/longship.rules';
 import fleet, { FLEET } from './fleet.rules';
 import command from './fleet-command.scene';
 import fort from './fleet-fort.scene';
-import { FLEET_SCENE } from './scenes';
+import { FLEET_SCENE, FORT_SCENE } from './scenes';
 
 const NOW = 1_700_000_000_000;
 
@@ -49,16 +49,23 @@ describe("fleet command's scenes", () => {
     for (const s of band.ships) expect(Math.abs(Math.hypot(s.x - home.x, s.z - home.z) - FLEET_SCENE.longships)).toBeLessThan(4);
   });
 
-  test('fleet-fort: a galleon and three cogs out, picked, 25 columns from five longships', { timeout: 120_000 }, () => {
-    const e = open(fort);
+  test('fleet-fort (06c): a galleon and three cogs out picked, the water before them explored, five longships just out in the mist, their home water reaching past her', { timeout: 120_000 }, () => {
+    let lit: Stage | null = null;
+    const e = open({ ...fort, make: (a) => ((lit = a.st), fort.make(a)) } as typeof fort);
+    const clear = (x: number, z: number): boolean => lit!.field.seen(Math.floor(x), Math.floor(z));
     const f = contentOf(e, fleet)!;
     const mine = f.ships().filter((s) => s.kind !== 'first');
     expect(mine.map((s) => s.kind).sort()).toEqual(['cog', 'cog', 'cog', 'galleon']);
     expect(mine.every((s) => s.out && s.picked)).toBe(true);
+    for (const s of mine) expect(clear(s.x, s.z)).toBe(true);
     const band = contentOf(e, longship)!.bands.fort!;
     expect(band.ships).toHaveLength(5);
+    for (const s of band.ships) expect(clear(s.x, s.z)).toBe(false);
+    for (const s of mine) expect(Math.hypot(s.x - band.home.x, s.z - band.home.z)).toBeLessThan(band.home.r - 2);
     const mx = mine.reduce((a, s) => a + s.x, 0) / 4, mz = mine.reduce((a, s) => a + s.z, 0) / 4;
     const lx = band.ships.reduce((a, s) => a + s.x, 0) / 5, lz = band.ships.reduce((a, s) => a + s.z, 0) / 5;
-    expect(Math.abs(Math.hypot(lx - mx, lz - mz) - FLEET_SCENE.fort)).toBeLessThan(4);
+    expect(Math.abs(Math.hypot(lx - mx, lz - mz) - FORT_SCENE.fort)).toBeLessThan(4);
+    // The water between explored (the mist lifted there).
+    expect(clear((mx + lx) / 2, (mz + lz) / 2)).toBe(true);
   });
 });

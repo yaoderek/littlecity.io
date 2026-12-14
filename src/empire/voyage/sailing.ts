@@ -67,6 +67,20 @@ export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon'; scale: num
 }
 
 /**
+ * (Fighting 06c) What each drawing shows past her rig's hull at the rail and below (y ≤ 1.2), measured from the
+ * meshes at look 0 (src/parts/actors/ships; fighting/fleet/hulls.test.ts holds them): the rudder astern, the beak
+ * ahead, the wales abeam. Columns at scale 1. The galleon's bowsprit rising over the bow is left out.
+ */
+const PAST_RIG = { cog: { stern: 0.3, bow: 0.47, beam: 0.06 }, galleon: { stern: 0.17, bow: 0.16, beam: 0.07 } } as const;
+
+/** Her drawn hull, bow and stern along her (+ ahead of where she is drawn from) and its beam, columns at her scale. */
+function drawnOf(kind: ShipKind): { bow: number; stern: number; beam: number } {
+  const d = drawingOf(kind);
+  const rig = rigOf(d.hull, 0), past = PAST_RIG[d.hull];
+  return { bow: (rig.bow + past.bow) * d.scale, stern: (rig.stern - past.stern) * d.scale, beam: (2 * rig.halfBeam + past.beam) * d.scale };
+}
+
+/**
  * A craft's hull on the water, columns (length overall, beam), said once: the first boat is `HULL`; the dinghy
  * is the fishing boat she is drawn as (src/life/lights/sea/meshes.ts, unscaled); a ship is her drawing's rig,
  * bow to stern and side to side, at her drawing's scale.
@@ -77,6 +91,23 @@ export function hullOf(kind: CraftKind): readonly [length: number, beam: number]
   const d = drawingOf(kind);
   const rig = rigOf(d.hull, 0);
   return [(rig.bow - rig.stern) * d.scale, 2 * rig.halfBeam * d.scale];
+}
+
+/**
+ * (Fighting 06c) A craft's hull as drawn, the size she keeps off at and is hit at in a fight (columns): a ship's
+ * rudder to beak and wale to wale, under half a column longer than `hullOf`'s rig at either end; a boat's is
+ * `hullOf`'s. (Sea's lanes and berths stay laid for `hullOf`: at the drawn size her harbour's lanes stop short.)
+ */
+export function drawnHullOf(kind: CraftKind): readonly [length: number, beam: number] {
+  if (kind === 'first' || kind === 'dinghy') return hullOf(kind);
+  const h = drawnOf(kind);
+  return [h.bow - h.stern, h.beam];
+}
+
+/** (Fighting 06c) How far ahead of her drawing's origin her drawn hull's middle lies (columns): her drawing is laid that far astern, so `drawnHullOf` round where she is covers it. */
+export function hullMiddleOf(kind: ShipKind): number {
+  const h = drawnOf(kind);
+  return (h.bow + h.stern) / 2;
 }
 
 /**
