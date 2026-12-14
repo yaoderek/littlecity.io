@@ -10,7 +10,7 @@
 //
 // The base game's yard (a three-wide dock and a warehouse) is drawn by its own chain as before.
 
-import { CELL_H, SEA_Y } from '@/core/grid';
+import { CELL_H, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { fly, place } from '@/life/motion/pose';
@@ -71,6 +71,8 @@ interface State {
   show: ShipsShow | null;
   yards: Map<string, Drawn>;
   m: Mat4;
+  /** (Sea 06b) The columns the world's own harbour cranes stand on (J23's dock-crane, on a quay of 8+ cells). */
+  cranes: Set<string>;
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -109,8 +111,13 @@ function makeYard(st: State, y: PieceYardDrawn): Drawn {
     fixed.push(st.stage.spawnMesh(sailMesh(), place(s.x, CELL_H, s.z, run)));
     const t = at(i(1.2), 0);
     fixed.push(st.stage.spawnMesh(timberMesh(), place(t.x, CELL_H, t.z, run)));
-    const c = at(i(n - 1.9), 1.05);
-    fixed.push(st.stage.spawnMesh(craneMesh(), place(c.x, CELL_H, c.z, out)));
+    // (Sea 06b) One crane on a quay, never two: where the world's dock dressing has its harbour crane on the yard's
+    // quay already, the yard's own is left off (the dressing is the Free build's, drawn into the ground).
+    const quay = y.yard.pieces.find((p) => p.kind === 'quay');
+    if (!quay?.cols.some((col) => st.cranes.has(`${col.x},${col.z}`))) {
+      const c = at(i(n - 1.9), 1.05);
+      fixed.push(st.stage.spawnMesh(craneMesh(), place(c.x, CELL_H, c.z, out)));
+    }
   }
   const sign = st.stage.spawnMesh(signMesh(), HIDDEN);
   return { y, fixed, sign, raise: 0, wrights: [], hull: null, launch: null, work: 0 };
@@ -254,9 +261,18 @@ export default defineSystem<State>({
   id: 'lights.piece-yards',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, show: null, yards: new Map(), m: new Array<number>(16).fill(0) };
+    const st: State = { stage: ctx.stage, show: null, yards: new Map(), m: new Array<number>(16).fill(0), cranes: new Set() };
     states.set(ctx.stage, st);
     return st;
+  },
+  sync(st, next) {
+    const cranes = new Set<string>();
+    for (const f of next.shape.features) if (f.type === 'dock-crane' && f.cell !== undefined) cranes.add(`${keyX(f.cell)},${keyZ(f.cell)}`);
+    if ([...cranes].join() === [...st.cranes].join()) return;
+    st.cranes = cranes;
+    // (Drawn again with or without their own crane.)
+    for (const d of st.yards.values()) release(d);
+    st.yards.clear();
   },
   update(st, dt, _signals, ctx) {
     const show = shipsOf(ctx.stage);
