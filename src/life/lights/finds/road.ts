@@ -210,7 +210,7 @@ export function layRoad(her: HullBox, wreck: HullBox, w: RoadWorld): Road | null
   // toward the wreck), amidships, or toward the near end; where a rock crowds those, as far toward either end of her
   // as the boat fits alongside.
   type Start = { n: P; at: P; side: P; along: number };
-  const pairs: { a: Start; b: { n: P; at: P }; d: number }[] = [];
+  const pairs: { a: Start; b: { n: P; at: P }; d: number; end: boolean }[] = [];
   for (const b of ends) {
     if (roomAt(b.at, w) < CLEAR) continue;
     const along = hf * (b.at.x - her.x) + hz * (b.at.z - her.z) >= 0 ? 1 : -1;
@@ -220,13 +220,14 @@ export function layRoad(her: HullBox, wreck: HullBox, w: RoadWorld): Road | null
         const side = add(add(her, herSide(sd), inside), fwd, u);
         const at = add(add(her, herSide(sd), off), fwd, u + SLIDE * along);
         if (roomAt(at, w) < CLEAR) continue;
-        pairs.push({ a: { n: herSide(sd), at, side, along }, b, d: dist(at, b.at) });
+        pairs.push({ a: { n: herSide(sd), at, side, along }, b, d: dist(at, b.at), end: Math.abs(k) === 1 });
       }
   }
-  pairs.sort((p, q) => p.d - q.d);
+  // (Her ends only where nothing nearer her middle has a road: her hull narrows there, the boat lies off it.)
+  pairs.sort((p, q) => Number(p.end) - Number(q.end) || p.d - q.d);
   let best: { a: Start; b: { n: P; at: P }; a1: P; out: P[]; len: number; along: number } | null = null;
-  for (const { a, b, d } of pairs) {
-    if (best && d >= best.len) break;
+  for (const { a, b, d, end } of pairs) {
+    if (best && (end || d >= best.len)) break;
     // Put off from her side at a slant toward the wreck, along her length; come in to the wreck's side square.
     const along = a.along;
     // (The slant first; where a ship or a pier lies close off her side, straight out, or further along her.)
