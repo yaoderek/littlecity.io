@@ -12,8 +12,12 @@
 //     over open water from their harbour's mouth to a point well inside the raid's plan box round the town,
 //     where the Defence owner's raid takes them over (`LightsRaids.assault`, src/life/lights/raid); its end goes
 //     to the rules' `assaultOver` once. If the raid finds nowhere to land, they sail home again;
-//   - gives the map the forts (once explored: a drawn fort and its name) and the assault fleets' sails
-//     (`marks()`), and the ships near the view to part the cloud (`lamps()`).
+//   - gives the map the forts (once explored, or once they have noticed the player: a drawn fort and its name) and
+//     the fleets' sails (`marks()`), and the ships near the view to part the cloud (`lamps()`);
+//   - (Neighbours 06) for each nation with an entry (./<name>/, found by ./entries.ts): her notice by her entry's
+//     chapter and reach; before it, once a friendly or neutral town has warned of her, her smudge on the map;
+//     after it, until her first assault, her watcher: one longship from her harbour to the edge of the player's
+//     light, lying to there in sight of the shore (sailing home when the assault comes).
 
 import type { Empire, EmpireEvents, Nation, NationId } from '@/empire/lights-api';
 import { t } from '@/i18n';
@@ -29,6 +33,7 @@ import type { WorldPlan } from '@/world/big/empire-world';
 import { lyingAt, MOMENT } from './nations.system';
 import { harbourShow, smooth, Voyage, Way, withinNotice, type Pt } from './plan';
 import { useNations, type FleetShow, type NationsShow } from './show';
+import { entryOf, nationIn } from './entries';
 import type { LifeStage } from '@/life/api';
 
 /** From this chapter on a nation can notice the player (design 11.2: the nations are chapter 6's). */
@@ -44,6 +49,17 @@ const WAY_CLEAR = 3;
 export const FIRST_LOOK = 10;
 /** Their ships part the cloud only within this of the view's middle. */
 const LAMP_NEAR = 70;
+/**
+ * (Neighbours 06) Her watcher lies to at the first open water of the player's light (a clear column of the light
+ * field) within WATCH_FAR of the town; where none is, at WATCH_NEAR of it: off the shore, in sight of it.
+ */
+export const WATCH_FAR = 90;
+export const WATCH_NEAR = HAND_OVER + 12;
+
+/** (Neighbours 06) When a nation notices the player: her entry's chapter and reach, or today's (no entry). */
+export function noticeOf(id: NationId): { chapter: number; reach: number } {
+  return entryOf(id)?.notices ?? { chapter: NOTICE_CHAPTER, reach: NOTICE_REACH };
+}
 
 export interface NationsHost {
   stage: LifeStage;
@@ -68,7 +84,7 @@ export interface Nations {
   readonly show: NationsShow;
   frame(dt: number): void;
   /** The forts on the map (explored ones) and the assault fleets' sails. A stamp that changes when they do. */
-  marks(): { forts: { id: string; x: number; z: number; name: string; beaten: boolean }[]; sails: { x: number; z: number; heading: number }[] };
+  marks(): { forts: { id: string; x: number; z: number; name: string; beaten: boolean }[]; sails: { x: number; z: number; heading: number }[]; smudges: { id: string; x: number; z: number }[] };
   readonly marksKey: string;
   /** Their ships under way near the view, to part the cloud round them (the Ships owner's lamps). */
   lamps(): { x: number; z: number; heading: number }[];
@@ -102,15 +118,20 @@ function soundHorn(): void {
 
 /**
  * The common way of an assault: from the harbour's mouth over open water toward the town, to the first point
- * within HAND_OVER of `to` (columns → world points, rounded at the corners), and how far the ships may spread
- * at each point along it (0 in the narrows, 1 in open sea). Null if no way.
+ * within HAND_OVER of `to` (or the first `goal` column), columns → world points, rounded at the corners, and how
+ * far the ships may spread at each point along it (0 in the narrows, 1 in open sea). Null if no way.
  */
-export function assaultWay(height: Uint8Array, size: number, from: { x: number; z: number }, to: { x: number; z: number }): { way: Way; opening: (s: number) => number } | null {
+export function assaultWay(
+  height: Uint8Array,
+  size: number,
+  from: { x: number; z: number },
+  to: { x: number; z: number },
+  goal: (c: number) => boolean = (c) => Math.hypot((c % size) - to.x, Math.floor(c / size) - to.z) <= HAND_OVER,
+): { way: Way; opening: (s: number) => number } | null {
   const dl = distanceToLand(height, size, 16);
   const edge = (c: number): number => Math.min(c % size, Math.floor(c / size), size - 1 - (c % size), size - 1 - Math.floor(c / size));
   const open = (c: number): boolean => height[c] === 0 && dl[c]! >= WAY_CLEAR && edge(c) >= 6;
   const start = from.x + from.z * size;
-  const goal = (c: number): boolean => Math.hypot((c % size) - to.x, Math.floor(c / size) - to.z) <= HAND_OVER;
   const cols = seaPath(size, dl, (c) => c === start || open(c), start, goal);
   if (!cols || cols.length < 2) return null;
   // Every third column, then rounded.
@@ -122,6 +143,19 @@ export function assaultWay(height: Uint8Array, size: number, from: { x: number; 
     return Math.max(0, Math.min(1, ((dl[c] ?? 0) - 4) / 8));
   };
   return { way, opening };
+}
+
+/** Each ship's way out from her berth to the harbour's mouth (world points). */
+function exitsOf(n: WorldNation, from: readonly number[]): Way[] {
+  const mouth = { x: n.mouth.x + 0.5, z: n.mouth.z + 0.5 };
+  return from.map((b) => {
+    const p = n.berths[b]!;
+    const sx = Math.sin(p.yaw), cz = Math.cos(p.yaw);
+    const pts = [{ x: p.x, z: p.z }, { x: p.x + sx * 4, z: p.z + cz * 4 }];
+    if (Math.hypot(mouth.x - pts[1]!.x, mouth.z - pts[1]!.z) > 2) pts.push(mouth);
+    else pts[1] = mouth;
+    return new Way(pts);
+  });
 }
 
 export function startNations(host: NationsHost): Nations {
@@ -145,12 +179,50 @@ export function startNations(host: NationsHost): Nations {
     ashore: new Set(),
     beatenAt: new Map(),
     colour: () => host.colour(),
+    landed: new Set(),
   };
   useNations(stage, show);
 
   const play = (id: NationId): void => {
     show.moment.set(id, 0);
     soundHorn();
+  };
+
+  // ── her watcher (Neighbours 06) ──
+  const watchers = new Map<NationId, FleetShow>();
+  /** One longship out from her harbour to the edge of the player's light (at once: already lying there). */
+  const watch = (n: WorldNation, atOnce: boolean): void => {
+    if (watchers.has(n.id)) return;
+    const to = host.treasury() ?? plan.landing.fire;
+    const m = host.mask();
+    const near = (c: number, r: number): boolean => Math.hypot((c % size) - to.x, Math.floor(c / size) - to.z) <= r;
+    const path = assaultWay(host.height, size, n.mouth, to, (c) => near(c, WATCH_NEAR) || (m.size === size && m.bytes[c] === 2 && near(c, WATCH_FAR)));
+    if (!path) return;
+    const st = stateOf(n.id);
+    const busy = new Set(show.fleets.filter((f) => f.nation === n.id).flatMap((f) => f.from));
+    const out = show.fleets.filter((f) => f.nation === n.id).reduce((a, f) => a + f.from.length, 0);
+    const lying = lyingAt(n.berths.length, harbourShow(st, n.berths.length, n.hauls.length, out).ships, busy, show.battleOut.get(n.id) ?? 0);
+    let b = -1;
+    for (let i = n.berths.length - 1; i >= 0 && b < 0; i--) if (lying[i]) b = i;
+    for (let i = 0; i < n.berths.length && b < 0; i++) if (!busy.has(i)) b = i;
+    if (b < 0) return;
+    const voyage = new Voyage(path.way, exitsOf(n, [b]), RAID.sail, { row: 0.9, delay: atOnce ? 0 : 2.5, opening: path.opening });
+    if (atOnce) for (let i = 0; i < 2000 && !voyage.arrived; i++) voyage.step(0.5);
+    const fleet: FleetShow = { id: -1 - nations.indexOf(n), nation: n.id, voyage, from: [b], handed: new Set(), watch: true };
+    show.fleets.push(fleet);
+    watchers.set(n.id, fleet);
+  };
+  let watchedOnce = false;
+  /** Each frame the states are read: a watcher for each nation watching, home again once she is not. */
+  const keepWatch = (): void => {
+    for (const n of nations) {
+      const api = nationIn(empire, n.id);
+      const w = watchers.get(n.id);
+      const on = !!api?.watching();
+      if (on && !w && !watchedOnce) watch(n, true);
+      else if (!on && w && !w.voyage.home) w.voyage.goHome();
+    }
+    watchedOnce = true;
   };
 
   // ── assaults ──
@@ -175,16 +247,7 @@ export function startNations(host: NationsHost): Nations {
     const from: number[] = [];
     for (let i = n.berths.length - 1; i >= 0 && from.length < ships; i--) if (lying[i]) from.push(i);
     for (let i = 0; i < n.berths.length && from.length < ships; i++) if (!busy.has(i) && !from.includes(i)) from.push(i);
-    const mouth = { x: n.mouth.x + 0.5, z: n.mouth.z + 0.5 };
-    const exits = from.map((b) => {
-      const p = n.berths[b]!;
-      const sx = Math.sin(p.yaw), cz = Math.cos(p.yaw);
-      const pts = [{ x: p.x, z: p.z }, { x: p.x + sx * 4, z: p.z + cz * 4 }];
-      if (Math.hypot(mouth.x - pts[1]!.x, mouth.z - pts[1]!.z) > 2) pts.push(mouth);
-      else pts[1] = mouth;
-      return new Way(pts);
-    });
-    const voyage = new Voyage(path.way, exits, RAID.sail, { row: 0.9, delay: 4, opening: path.opening });
+    const voyage = new Voyage(path.way, exitsOf(n, from), RAID.sail, { row: 0.9, delay: 4, opening: path.opening });
     const fleet: FleetShow = { id: e.id, nation: n.id, voyage, from, handed: new Set() };
     show.fleets.push(fleet);
     pending.set(e.id, { e, fleet, handed: false, to });
@@ -229,20 +292,23 @@ export function startNations(host: NationsHost): Nations {
     if (readIn <= 0) {
       readIn = 0.25;
       states = empire.nations();
+      keepWatch();
     }
     // Noticed: from chapter 6, the first time the player comes within reach of their waters.
     lookIn -= dt;
-    if (lookIn <= 0 && empire.chapter >= NOTICE_CHAPTER) {
+    const due = lookIn <= 0 ? nations.filter((n) => empire.chapter >= noticeOf(n.id).chapter) : [];
+    if (due.length > 0) {
       lookIn = 0.5;
       const m = host.mask();
       if (m.version !== maskVersion) {
         maskVersion = m.version;
-        for (const n of nations) {
+        for (const n of due) {
           const s = stateOf(n.id);
           if (!s || s.noticed || s.beaten) continue;
-          if (withinNotice(m.bytes, m.size, n.waters, NOTICE_REACH) && empire.notice(n.id)) {
+          if (withinNotice(m.bytes, m.size, n.waters, noticeOf(n.id).reach) && empire.notice(n.id)) {
             play(n.id);
             readIn = 0;
+            if (nationIn(empire, n.id)) watch(n, false);
           }
         }
       }
@@ -257,14 +323,19 @@ export function startNations(host: NationsHost): Nations {
       f.voyage.step(dt);
       const p = pending.get(f.id);
       if (p && !p.handed && f.voyage.arrived) handOver(p);
-      if (f.voyage.home && f.voyage.docked) show.fleets.splice(show.fleets.indexOf(f), 1);
+      if (f.voyage.home && f.voyage.docked) {
+        show.fleets.splice(show.fleets.indexOf(f), 1);
+        // (Rowed home to her berth: the harbour has her lying there now.)
+        for (const b of f.from) show.landed!.add(`${f.nation}:${b}`);
+        if (watchers.get(f.nation) === f) watchers.delete(f.nation);
+      }
     }
     const m = marks();
-    marksKey = `${m.forts.map((f) => `${f.id}${f.beaten ? '+' : ''}`).join(',')}|${m.sails.map((s) => `${Math.round(s.x)},${Math.round(s.z)}`).join(';')}`;
+    marksKey = `${m.forts.map((f) => `${f.id}${f.beaten ? '+' : ''}`).join(',')}|${m.sails.map((s) => `${Math.round(s.x)},${Math.round(s.z)}`).join(';')}|${m.smudges.map((s) => s.id).join(',')}`;
   };
 
   const marks = (): ReturnType<Nations['marks']> => {
-    const forts = nations.filter((n) => host.seen(n.x, n.z)).map((n) => ({ id: n.id, x: n.x, z: n.z, name: fortName(n.id), beaten: !!stateOf(n.id)?.beaten }));
+    const forts = nations.filter((n) => host.seen(n.x, n.z) || !!stateOf(n.id)?.noticed).map((n) => ({ id: n.id, x: n.x, z: n.z, name: fortName(n.id), beaten: !!stateOf(n.id)?.beaten }));
     const sails: { x: number; z: number; heading: number }[] = [];
     for (const f of show.fleets) {
       // One sail for a fleet, where its lead is (from the moment she leaves her berth until the raid has them all).
@@ -277,7 +348,9 @@ export function startNations(host: NationsHost): Nations {
         break;
       }
     }
-    return { forts, sails };
+    // Heard of (a friendly or neutral town warned of her), not yet met: her smudge on her side of the mist.
+    const smudges = nations.filter((n) => nationIn(empire, n.id)?.heard() && !host.seen(n.x, n.z)).map((n) => ({ id: n.id, x: n.waters.x, z: n.waters.z }));
+    return { forts, sails, smudges };
   };
 
   return {

@@ -16,6 +16,7 @@ import { NATION_IDS } from '../shared/state';
 import { ASSAULT, BLOCK_PRICE, GATHER_TIMEOUT, JOIN, RAID, STANDING, STOCK, TOWN_DAY, TRADE } from '../tuning';
 import { neighboursBag, townBag } from './bag';
 import { gunFiredAt } from './guns';
+import { nationsOf, unseenIn, warnsAt } from './nations';
 import { cargoOf, kindFor, wantsOf, type KindDef, type WantDef } from './slots';
 import { drawDeals, stanceOf } from './towns';
 
@@ -36,7 +37,7 @@ export interface Neighbours {
   hail(id: string): boolean;
   /** Whether she has been hailed. */
   hailed(id: string): boolean;
-  /** What she says when hailed, in order: a greeting by stance, her make, her want (if she has one), her terms (friendly, not joined), a warning of red sails (placed, not yet noticed). */
+  /** What she says when hailed, in order: a greeting by stance, her make, her want (if she has one), her terms (friendly, not joined), a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
   hailWords(id: string): readonly HailWord[];
   /** The want she has now (a want folder's), or null (none left, or none installed). */
   wantOf(id: string): WantDef | null;
@@ -293,8 +294,8 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       if (kind) out.push({ key: kind.lines.greet[stance], town: town.name }, { key: kind.lines.makes, town: town.name, good: town.makes });
       if (want) out.push({ key: want.lines.asks, town: town.name, good: want.good });
       if (kind && stance === 'friendly' && !st.joined && my.joinPrice(id) !== null) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
-      const red = s.nations['red-sails'];
-      if (kind && s.forts.some((f) => f.id === 'red-sails') && !red?.noticed && !red?.beaten) out.push({ key: kind.lines.redSails, town: town.name });
+      // (Neighbours 06) Each nation installed, placed and not yet noticed: a friendly or neutral town warns of her.
+      if (kind && warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: kind.lines[n.warns], town: town.name });
       return out;
     },
     wantOf: (id) => my.wantNow(id),

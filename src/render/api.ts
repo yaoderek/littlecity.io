@@ -44,6 +44,8 @@ export interface MistMask {
    */
   forts?: readonly { id: string; x: number; z: number; name: string; beaten: boolean }[];
   sails?: readonly { x: number; z: number; heading: number }[];
+  /** (Neighbours 06) Nations heard of and not yet met: a soft smudge of her red on her side of the mist (columns). */
+  smudges?: readonly { id: string; x: number; z: number }[];
 }
 
 export interface CameraPose {

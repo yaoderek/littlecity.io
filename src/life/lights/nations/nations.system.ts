@@ -441,12 +441,14 @@ function drawHarbour(st: State, d: Drawn, show: NationsShow, dt: number, signals
   d.slots.forEach((s, i) => {
     const fleet = show.fleets.some((f) => f.nation === d.n.id && f.from.includes(i));
     if (want[i] && (s.state === 'empty' || s.state === 'going')) {
+      // Comes home from the mouth (at once on the first look, or when the sea fight gives her back where she lay;
+      // at once too where a fleet of theirs has just rowed her home: it drew her to the berth).
+      const home = show.landed?.delete(`${d.n.id}:${i}`) ?? false;
       if (!s.v) {
         s.v = vessel(st, d, i);
         s.v.shipped = first ? 1 : 0;
       }
-      // Comes home from the mouth (at once on the first look, or when the sea fight gives her back where she lay).
-      s.state = first ? 'lying' : 'coming';
+      s.state = first || home ? 'lying' : 'coming';
       if (s.state === 'coming' && s.d <= 0) s.d = s.exit.length;
       if (s.state === 'lying') s.d = 0;
     } else if (!want[i] && (s.state === 'lying' || s.state === 'coming')) {
@@ -650,6 +652,9 @@ function drawHands(st: State, d: Drawn, dt: number, signals: Signals, beaten: bo
 
 // ──────────────────────────────────────────────────────────────── fleets ──
 
+/** Her watcher's sail as she lies to (a share of full). */
+const WATCH_SAIL = 0.6;
+
 function drawFleets(st: State, show: NationsShow, dt: number, signals: Signals): void {
   const seconds = signals.time.seconds;
   const live = new Set<number>();
@@ -672,15 +677,18 @@ function drawFleets(st: State, show: NationsShow, dt: number, signals: Signals):
         s.v.hideAll();
         continue;
       }
-      s.sail += Math.sign((p.under ? 1 : 0) - s.sail) * Math.min(Math.abs((p.under ? 1 : 0) - s.sail), dt * 0.6);
+      // (Neighbours 06) Her watcher, at her way's end: lying to off the player's light, her sail half set, oars in.
+      const lying = !!f.watch && f.voyage.arrived;
+      const want = lying ? WATCH_SAIL : p.under ? 1 : 0;
+      s.sail += Math.sign(want - s.sail) * Math.min(Math.abs(want - s.sail), dt * 0.6);
       const v = s.v;
       v.x = p.x;
       v.z = p.z;
       v.yaw = p.yaw;
       v.sail = s.sail;
-      v.fill = 0.85;
-      v.rowing = p.rowing ? 1 : 0.15;
-      v.shipped = Math.max(0, Math.min(1, v.shipped + (p.rowing || p.under ? -dt : dt) * 0.8));
+      v.fill = lying ? 0.45 + 0.15 * Math.sin(seconds * 0.9 + k) : 0.85;
+      v.rowing = lying ? 0 : p.rowing ? 1 : 0.15;
+      v.shipped = Math.max(0, Math.min(1, v.shipped + (!lying && (p.rowing || p.under) ? -dt : dt) * 0.8));
       v.stroke = (seconds * 0.8 + k * 0.21) % 1;
       v.fx = st.stage;
       v.draw(seconds, Math.min(1, signals.wind(p.x, p.z).strength));
