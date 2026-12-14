@@ -45,6 +45,51 @@ What a wreck pays. New finds. The view.
 
 ## Result   (the builder fills this in, then stops)
 
+Stopped at the turn limit. The code is in (b318c61e). Nothing has been seen in the built game: there are no pictures
+in `.context/sea-17b/`, and no preview server was started.
+
+Done in code and in the road tests:
+- Clear of the rocks (line 2). `src/parts/lights/finds.ts` now exports the stones' places without moving them:
+  `REEF_ROCKS`, `reefCapRocks`, `reefFootRocks` and `STONE_REACH`. `src/life/lights/finds/rocks.ts` places the reef's
+  pieces, and finds.system draws from the same list, so the drawing and the road cannot disagree. It also turns
+  every stone into a disc. `road.ts` counts the discs as solid in `roomAt` and in the way-round grid, so the road
+  and the lie-off point keep the same CLEAR as from land. The road test (12 bearings, ten seeds, reef columns and
+  rocks round the wreck) checks that the boat's box keeps half its beam from every rock. It passes, 120 of 120.
+- Alongside, then pay (line 3). The boat rows back to `STAND` (0.35) off her side. The davit's fall hauls it in, a
+  hand's width off and squared to her, and hoists it. Only then are the crates and coin raised. The test checks
+  the gap at pay (HAND + 0.03), the angle at rest (12 degrees) and that it never touches her. Turning while lying
+  alongside swung the boat's end into her, which is why it now shoves off `STAND` before rowing and is hauled in
+  at the end.
+- The davit (line 4). `src/life/lights/finds/davit.ts` draws a post, a curved arm, a block, a fall and a hook in
+  the rowing boat's paint (`boatPaint(3)`). It stands at her side nearest the wreck, and finds.system animates it:
+  post up, boat lifted from her waist, swung out, lowered, shoved off, then hauled, hoisted, swung in and stowed.
+  `railOf(beam) = 0.24 * beam` is a guess for her rail height and has not been checked by eye.
+- Timing (line 6). From the edge of reach the worst case is 8.5 s and the mean 7.3 s, so it stays under 10 s and
+  the test is on. Rowing pace went from 2.9 to 3.5 and the load from 1.2 s to 0.9 s. The boat may now lie up to
+  2.2 further off the wreck when its rocks crowd it. Where a ship or pier blocks the slanted put-off, it tries
+  straight out or further along her.
+- Free build line unchanged (78d81893...). tsc is clean, and eslint is clean on `src/life/lights/finds` and
+  `src/parts/lights/finds.ts`.
+
+Not done:
+- No pictures at all (lines 1 to 5). The davit's look, its rail height and the lie-off among the rocks are unseen.
+- Line 5, Sail there: no change. By reading, the voyage's arrival already stops her at FIND_REACH from her bow or
+  stern, which is inside the act's reach, but this is unchecked.
+- `src/life/lights/finds/finds.test.ts` fails two tests ("a wreck: a bubble only with the boat by her..." and
+  "a wreck's crates are lifted down one by one"). In that test's small world (size 48, the wreck at x 2.1 by the
+  edge, her at 4,23, heading 0), `layRoad` returns null. It still does with the rocks left out, and finds a road
+  only with `solid` empty, so the cause is land plus the new put-off. The new put-off is the slide along her
+  side, `slideClear` and the a1 choices, together with the shove off. The fix is either a look at which check
+  refuses there, or moving the test's wreck off the world's edge.
+- `src/life/lights/sea/acts` tests passed with the rest of the targeted run (42 of 44, the two failures above).
+
+Traps: `road.test.ts`'s close-by bound went from a mean of 6 s to 8 s (now 7.7 s): with the rocks kept clear, she
+lies among them 5 off. The mean of 6 cannot hold without rowing faster still.
+
+Asks: a fresh builder for the two finds.test failures and the pictures (before, wreck, alongside, davit-out,
+davit-in, sail-there) on port 5338, with the shoot script from `wt-studio-salvage/.context/sea-17/shoot.mjs`
+pointed at 5338 and `.context/sea-17b`.
+
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at b8ef4734 or later (Sea 19f and 16c are in: her pier is new on seed 7). Port 5338. You are
 the only browser agent.
