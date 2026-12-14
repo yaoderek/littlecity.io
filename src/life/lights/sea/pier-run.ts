@@ -4,10 +4,13 @@
 // (src/ui/lights/guide), and the prepared scenes build it (./scenes.ts). (Sea 16b) Nearest as she would be
 // brought round to it, over water: never a run a short line away across a spit she would sail all round. Never
 // one that closes water (`closesWater`): laid, it walls off a way from home (Sea 19c's lane search, keepoff.ts
-// `layRound`) or leaves less than a cog's beam between its head and the far shore. Owner: Sea.
+// `layRound`) or leaves less than a cog's beam between its head and the far shore. (Sea 16c) In sight first: a run
+// whose squares and her lying alongside no building or hill hides from the view the town opens on (`HOME_VIEW`,
+// `runInSight`) comes before a nearer one that is hidden; then the nearest. Owner: Sea.
 
-import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
-import { afloat, liesAt, pierFrame } from '@/empire/lights/sea/steps';
+import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import type { Found } from '@/empire/lights/home/gold';
+import { afloat, homeBerth, liesAt, pierFrame, type PierLie } from '@/empire/lights/sea/steps';
 import { layRound, type DrawnWay } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, hullOf, HULL, type Solid } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
@@ -102,6 +105,86 @@ export function offHull(w: P2 & { yaw: number }, x: number, z: number): number {
   return d;
 }
 
+/** (Sea 16c) A view of the town: the camera's turn and tilt (degrees, as src/render/api.ts `CameraPose`). */
+export interface PierView {
+  yaw: number;
+  pitch: number;
+}
+
+/** (Sea 16c) The view the town opens on (src/render/index.ts: the boat scenes and the home view keep it). */
+export const HOME_VIEW: PierView = { yaw: 45, pitch: 35 };
+
+/** (Sea 16c) What a roof rises above its piece's cell (world units): about a storey, to its ridge. */
+const ROOF = 0.8;
+/** (Sea 16c) Of the points looked at (on the squares, on her deck) at most this share hidden, and the run is in sight. */
+const HIDDEN_SHARE = 0.15;
+
+/**
+ * (Sea 16c) How high what stands in each column reaches (world units): the land's top, and the pieces on it with a
+ * roof's rise. A piece at the water's level in the water (a Dock) lies low. Outside the map, nothing.
+ */
+export function columnTops(size: number, height: ArrayLike<number>, blocks: Iterable<CellKey>): (x: number, z: number) => number {
+  const top = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) top[i] = (height[i] ?? 0) * CELL_H;
+  for (const c of blocks) {
+    const x = keyX(c), y = keyY(c), z = keyZ(c);
+    if (x < 0 || z < 0 || x >= size || z >= size) continue;
+    const i = x + z * size;
+    const up = y === 0 && (height[i] ?? 0) === 0 ? SEA_Y + 0.25 : (y + 1) * CELL_H + ROOF;
+    if (up > top[i]!) top[i] = up;
+  }
+  return (x, z) => (x >= 0 && z >= 0 && x < size && z < size ? top[x + z * size]! : 0);
+}
+
+/**
+ * (Sea 16c) Something stands between the point `p` (world units: columns across, height up) and the eye of `view`:
+ * looked along from the point toward the eye (the view's turn and tilt; its distance far enough to take the rays as
+ * parallel), a column's top `top` rises over the line.
+ */
+export function hiddenFrom(view: PierView, top: (x: number, z: number) => number, p: { x: number; y: number; z: number }): boolean {
+  const yaw = (view.yaw * Math.PI) / 180, rise = Math.tan((view.pitch * Math.PI) / 180);
+  const sx = Math.sin(yaw), sz = Math.cos(yaw);
+  for (let t = 0.1; t < 24; t += 0.1) {
+    const y = p.y + t * rise;
+    if (y > 16) return false;
+    if (top(Math.floor(p.x + sx * t), Math.floor(p.z + sz * t)) > y + 0.02) return true;
+  }
+  return false;
+}
+
+/** (Sea 16c) Where she would lie at `run` (three squares, shore to sea) as the rules lay her (steps.ts `homeBerth`), or null. */
+export function lieAt(run: readonly P2[], water: (x: number, z: number) => boolean, block: (c: CellKey) => boolean): PierLie | null {
+  const cells = run.map((q) => key(q.x, 0, q.z));
+  const built = (c: CellKey): boolean => cells.includes(c) || block(c);
+  const found = [{ kind: 'pier', key: 'run', cells } as unknown as Found];
+  return homeBerth(found, new Map(), water, built)?.lie ?? null;
+}
+
+/**
+ * (Sea 16c) The run's squares, and her lying alongside it (`lie`), are in sight from `view`: of points across each
+ * square at the water and along her deck, at most HIDDEN_SHARE of each hidden behind a building or a hill.
+ */
+export function runInSight(view: PierView, top: (x: number, z: number) => number, run: readonly P2[], lie: PierLie | null): boolean {
+  let hid = 0, n = 0;
+  for (const q of run)
+    for (const a of [0.2, 0.5, 0.8])
+      for (const b of [0.2, 0.5, 0.8]) {
+        n++;
+        if (hiddenFrom(view, top, { x: q.x + a, y: SEA_Y + 0.02, z: q.z + b })) hid++;
+      }
+  if (hid > n * HIDDEN_SHARE) return false;
+  if (!lie) return true;
+  const [length, beam] = HULL;
+  hid = n = 0;
+  for (const u of [-0.4, -0.2, 0, 0.2, 0.4])
+    for (const v of [-0.3, 0, 0.3]) {
+      n++;
+      const x = lie.x + lie.dx * u * length - lie.dz * v * beam, z = lie.z + lie.dz * u * length + lie.dx * v * beam;
+      if (hiddenFrom(view, top, { x, y: SEA_Y + 0.35, z })) hid++;
+    }
+  return hid <= n * HIDDEN_SHARE;
+}
+
 /**
  * The runs of three free squares, shore to sea, that would make her a pier, nearest `near` (the wreck) first:
  * by the way over water from the sea beside her to the run's head (its seaward square), the straight line only
@@ -109,9 +192,15 @@ export function offHull(w: P2 & { yaw: number }, x: number, z: number): number {
  * only the landward square touches the shore, the seaward one has open water past it, and no other piece
  * touches the run. The rules' test: her hull lies all over water alongside its head. (Sea 16b) Kept off the wreck:
  * WRECK_CLEAR from her middle, and HULL_CLEAR off her hull where `near` says her heading (`yaw`, as the beach lays
- * her). `sea`: a run that closes water (`closesWater`) is never offered. `max`: at most so many runs.
+ * her). `sea`: a run that closes water (`closesWater`) is never offered. `max`: at most so many runs. (Sea 16c)
+ * `view` (with `top`, `columnTops`): the runs in sight from it (`runInSight`, her lying alongside too) first, each
+ * kind nearest first.
  */
-export function pierRuns(g: PierGround, near: P2 & { yaw?: number }, o: { reach?: number; sea?: PierSea | null; max?: number } = {}): P2[][] {
+export function pierRuns(
+  g: PierGround,
+  near: P2 & { yaw?: number },
+  o: { reach?: number; sea?: PierSea | null; max?: number; view?: (PierView & { top: (x: number, z: number) => number }) | null } = {},
+): P2[][] {
   const reach = o.reach ?? 16;
   const free = (x: number, z: number): boolean => g.water(x, z) && !g.block(key(x, 0, z));
   const found: { run: P2[]; score: number }[] = [];
@@ -142,13 +231,19 @@ export function pierRuns(g: PierGround, near: P2 & { yaw?: number }, o: { reach?
       }
     }
   found.sort((a, b) => a.score - b.score);
-  // (Whether a run closes water is the dear test: looked at in order, only until enough are found.)
+  // (Whether a run closes water is the dear test: looked at in order, only until enough are found. Sea 16c: with a
+  // view, those in sight first, then the hidden ones.)
   const out: P2[][] = [];
-  for (const f of found) {
-    if (out.length >= (o.max ?? Infinity)) break;
-    if (o.sea && closesWater(o.sea, f.run)) continue;
-    out.push(f.run);
-  }
+  const view = o.view ?? null;
+  const seen = (run: P2[]): boolean => !view || runInSight(view, view.top, run, lieAt(run, g.water, g.block));
+  const sight = found.map(() => undefined as boolean | undefined);
+  for (const want of view ? [true, false] : [true])
+    found.forEach((f, i) => {
+      if (out.length >= (o.max ?? Infinity)) return;
+      if ((sight[i] ??= seen(f.run)) !== want) return;
+      if (o.sea && closesWater(o.sea, f.run)) return;
+      out.push(f.run);
+    });
   return out;
 }
 

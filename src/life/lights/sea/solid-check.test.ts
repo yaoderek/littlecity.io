@@ -123,8 +123,9 @@ function rulesSea(p: Place, sea: (x: number, z: number) => boolean, world: World
 /** (Sea 19d) Seconds a fleet order may take besides a straight sail of its laid way at half her top speed: her
  * turn out of the press she lay in and into her place. */
 const FLEET_TURN_IN = 15;
-/** (Sea 19d) The rules' craft: runs that must get there, of all the runs on seeds 7 and 12 and the five scenes. */
-const RULES_CRAFT: Record<string, [number, number]> = { 'fleet order (cogs)': [176, 200], 'foe (hulk adrift)': [34, 37], 'duel (sloop)': [32, 35] };
+/** (Sea 19d) The rules' craft: runs that must get there, of all the runs on seeds 7 and 12 and the five scenes (Sea 19f:
+ * the hulk raised to the 36 it reaches; the sloop reaches 31 from 16c's berth, before and after 19f: the director set its floor at 31, 2026-12-14; its 32nd run, 10.4 columns off at boat-mend, is a later order). */
+const RULES_CRAFT: Record<string, [number, number]> = { 'fleet order (cogs)': [176, 200], 'foe (hulk adrift)': [36, 37], 'duel (sloop)': [31, 35] };
 
 interface Tally {
   place: string;

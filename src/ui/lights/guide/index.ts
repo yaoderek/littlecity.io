@@ -37,7 +37,7 @@ import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { pierRuns, pierSea } from '@/life/lights/sea/pier-run';
+import { columnTops, HOME_VIEW, lieAt, pierRuns, pierSea, runInSight, type PierView } from '@/life/lights/sea/pier-run';
 import { seaOf } from '@/life/lights/sea/show';
 import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
@@ -94,7 +94,7 @@ export interface Guide {
   readonly off: boolean;
   setOff(off: boolean): void;
   /** What is on it (tests, the console). */
-  debug(): { step: string | null; text: string | null; taught: string[]; off: boolean };
+  debug(): { step: string | null; text: string | null; taught: string[]; off: boolean; pier?: { run: P2[]; seen: boolean | null; at(yaw: number, pitch: number): boolean } | null };
   dispose(): void;
 }
 
@@ -128,6 +128,11 @@ export function createGuide(o: {
   traderTop?(): { x: number; y: number; z: number } | null;
   /** (Home 09) The note was tapped (not its Next): the logbook opens. */
   openLog?(): void;
+  /**
+   * (Sea 16c) The camera (../index.ts): its turn and tilt now, and a smooth turn to a pose looking at `target`
+   * (world units). Her pier's squares hidden behind a roof from the view are brought into sight by it.
+   */
+  camera?: { pose(): PierView; turn(to: PierView & { target: Vec3 }): void };
 }): Guide {
   const empire = o.empire;
   const text = el('span', { class: 'lc-tutor-text' });
@@ -649,8 +654,8 @@ export function createGuide(o: {
   // ── the things in the town the hand points at ──
   const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (o.game.shape.terrain.height[columnIndex(x, z)] ?? 0) : 0);
   // (Sea 16) A first pier's squares: the run src/life/lights/sea/pier-run.ts chooses (Sea 16b: the nearest by water
-  // to the wreck, off her hull, never one that closes water), the first the tray's Dock may stand on: one source,
-  // never swapped for another because it is out of sight. Kept while she builds along it (the squares still to
+  // to the wreck, off her hull, never one that closes water; Sea 16c: one in sight from the home view first), the
+  // first the tray's Dock may stand on: one source, never swapped for another because the view has turned. Kept while she builds along it (the squares still to
   // build stay marked); looked for again when the town changes.
   let pierRun: P2[] | null | undefined, pierWas: P2[] | null = null;
   const dockAt = (q: P2): boolean => (o.game.world.blocks.get(key(q.x, 0, q.z)) as { kind?: string } | undefined)?.kind === 'dock';
@@ -666,7 +671,38 @@ export function createGuide(o: {
     const sea = v ? pierSea({ size: Math.round(Math.sqrt(height.length)), height, blocks: o.game.world.blocks.keys(), from: v.berth, towns: townsOf(o.stage)?.towns ?? [] }) : null;
     const ground = { water: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) === 0, land: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) > 0, block: (c: CellKey) => o.game.world.blocks.has(c) };
     const dock = (run: P2[]): boolean => run.every((q) => canBlock(q.x, q.z, 'dock'));
-    return pierRuns(ground, wreck, { sea, max: 10 }).find(dock) ?? null;
+    // (Sea 16c) In sight from the view the town opens on first, as the scenes build it: never behind a roof.
+    const view = { ...HOME_VIEW, top: columnTops(Math.round(Math.sqrt(height.length)), height, o.game.world.blocks.keys()) };
+    return pierRuns(ground, wreck, { sea, max: 10, view }).find(dock) ?? null;
+  };
+  // (Sea 16c) The squares from the view as it is now (`o.camera`): behind a roof from it they are never drawn over
+  // the roof, and the view turns, once for a run, to bring them and her lying alongside into sight.
+  let pierTop: ((x: number, z: number) => number) | null = null, pierSight: { key: string; seen: boolean } | null = null, pierTurned: string | null = null;
+  const pierWater = (x: number, z: number): boolean => inColumnBounds(x, z) && level(x, z) === 0;
+  const pierSeen = (run: P2[], v: PierView): boolean => {
+    const height = o.game.shape.terrain.height;
+    pierTop ??= columnTops(Math.round(Math.sqrt(height.length)), height, o.game.world.blocks.keys());
+    return runInSight(v, pierTop, run, lieAt(run, pierWater, (c) => o.game.world.blocks.has(c)));
+  };
+  const pierInSight = (): boolean => {
+    const cam = o.camera?.pose(), run = pierRun;
+    if (!cam || !run) return true;
+    const id = run.map((q) => `${q.x},${q.z}`).join(' ');
+    const k = `${id}|${Math.round(cam.yaw)}|${Math.round(cam.pitch)}|${o.game.world.blocks.size}`;
+    if (pierSight?.key !== k) pierSight = { key: k, seen: pierSeen(run, cam) };
+    if (!pierSight.seen && pierTurned !== id) {
+      pierTurned = id;
+      // (The least turn that shows them, tilted no more than needed.)
+      const mid = run[1]!;
+      look: for (const pitch of [cam.pitch, Math.min(60, cam.pitch + 15)])
+        for (let a = 15; a <= 180; a += 15)
+          for (const yaw of [cam.yaw + a, cam.yaw - a])
+            if (pierSeen(run, { yaw, pitch })) {
+              o.camera!.turn({ yaw, pitch, target: [mid.x + 0.5, 1, mid.z + 0.5] });
+              break look;
+            }
+    }
+    return pierSight.seen;
   };
   let spot: (P2 & { y: number }) | null = null;
   const findSpot = (): (P2 & { y: number }) | null => {
@@ -850,7 +886,7 @@ export function createGuide(o: {
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
       }
       case 'pier': {
-        if (pierRun === undefined) pierRun = findPier(pierWas);
+        if (pierRun === undefined) [pierRun, pierTop] = [findPier(pierWas), null];
         pierWas = pierRun;
         const q = pierLeft()[0];
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
@@ -976,7 +1012,7 @@ export function createGuide(o: {
         : target.world === 'field' || target.world === 'mill' || target.world === 'plaza' || target.world === 'shop' ? (chainSq[target.world] ?? null)
         : target.world === 'flagpole' ? (chainSq.flag ?? null)
         : target.world === 'answer' ? (chainSq.answer ?? null)
-        : target.world === 'pier' ? (pierLeft()[0] ?? null)
+        : target.world === 'pier' ? (pierInSight() ? (pierLeft()[0] ?? null) : null)
         : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
       // (Both squares for the second Block: beside the house, and its top.)
@@ -986,7 +1022,7 @@ export function createGuide(o: {
         topOn = true;
       }
       // (Sea 16: the pier's other squares still to build.)
-      if (target.world === 'pier') {
+      if (target.world === 'pier' && pierInSight()) {
         const [, b, c] = pierLeft();
         if (b) {
           square2.setAttribute('data-square', 'pier');
@@ -1252,7 +1288,7 @@ export function createGuide(o: {
       frames = 0;
       save();
     },
-    debug: () => ({ step: written?.id ?? null, text: written && !note.hidden ? text.textContent : null, taught: [...progress.taught], off }),
+    debug: () => ({ step: written?.id ?? null, text: written && !note.hidden ? text.textContent : null, taught: [...progress.taught], off, pier: pierRun ? { run: pierRun, seen: pierSight?.seen ?? null, at: (yaw: number, pitch: number) => pierSeen(pierRun!, { yaw, pitch }) } : null }),
     dispose() {
       for (const f of offs) f();
       parent()?.classList.remove('lc-guide-says');
