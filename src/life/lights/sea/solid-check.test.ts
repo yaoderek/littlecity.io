@@ -124,6 +124,8 @@ interface Tally {
   arrived: number;
   /** Where runs that did not come to the far end stopped. */
   stops?: string[];
+  /** (Sea 19c) Milliseconds each lane took to lay round what is built (the first time: nothing cached). */
+  layMs?: number[];
 }
 
 function check(p: Place): Tally[] {
@@ -216,8 +218,16 @@ function check(p: Place): Tally[] {
   const [cl, cb] = hullOf('cog');
   const laid = (r: SeaRoute): SeaRoute => (SeaRoute as unknown as { round?: (w: SeaRoute, s: unknown, l: number, b: number) => SeaRoute }).round?.(r, v.solid, cl, cb) ?? r;
   const berths = tally('berths (cog)');
+  // (Sea 19c) Each lane laid once, timed (the near search, then the whole sea where that finds nothing).
+  berths.layMs = [];
+  const laidOf = new Map<SeaRoute, SeaRoute>();
   for (const r0 of lanes) {
-    const r = laid(r0);
+    const t0 = performance.now();
+    laidOf.set(r0, laid(r0));
+    berths.layMs.push(Math.round(performance.now() - t0));
+  }
+  for (const r0 of lanes) {
+    const r = laidOf.get(r0)!;
     for (const s of [0, r.length]) {
       const a = r.at(s);
       const d = depthIn(truth, { x: a.x, z: a.z, heading: (((a.yaw * 180) / Math.PI + 180) % 360 + 360) % 360, long: cl, beam: cb });
@@ -232,15 +242,21 @@ function check(p: Place): Tally[] {
     const t = tally(craft);
     for (const r0 of lanes)
       for (const back of [false, true]) {
-        const r = laid(r0);
-        const lane = laneOf(r, 0, back);
-        const length = r.length;
+        const r = laidOf.get(r0)!;
+        // (Sea 19c) Each on the stretch the game sails: her ship OFF short of each end (fleet.system.ts), the trader
+        // BOW_OFF short of the town's end (towns.system.ts).
+        const ship = craft.startsWith('ship');
+        const lane = laneOf(r, ship ? 1.6 : 0, back);
+        const length = r.length - (ship ? 3.2 : 1.6);
         const way = back ? (s: number) => lane(length - s) : lane;
         const k = new Keeper(long, beam, way, 0);
         let worst = 0;
+        // (Sea 19c) Both turned as the game turns them (fleet.system.ts, towns.system.ts): 1.6 under way, 0.6 held.
+        let made = true;
         for (let s = 0; s < length / 1.8 + 30; s += 0.1) {
           const want = Math.min(length, k.s + 1.8 * 0.1);
-          const at = k.step(way, length, want, 0.1, [], v.solid, craft.startsWith('trader') ? 1.6 : Infinity);
+          const at = k.step(way, length, want, 0.1, [], v.solid, made ? 1.6 : 0.6);
+          made = !at.held;
           const d = depthIn(truth, { x: at.x, z: at.z, heading: at.heading, long, beam });
           worst = Math.max(worst, d);
           if (d > t.deepest) [t.deepest, t.where] = [d, `${back ? 'home' : 'out'} at ${at.s.toFixed(1)} of ${length.toFixed(0)}, ${at.x.toFixed(1)},${at.z.toFixed(1)}`];

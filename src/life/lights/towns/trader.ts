@@ -196,20 +196,25 @@ export class SeaRoute {
 
   /**
    * (Sea 19b) This way laid again round what is solid for a hull `long` × `beam` (keepoff.ts `layRound`): itself when
-   * her hull fits all along it. The same way back while the way and the solid are the same.
+   * her hull fits all along it. The same way back while the way and the solid are the same. (Sea 19c) `walled`: no
+   * way round anywhere on the sea, something is built across it from shore to shore (she stays at her berth).
    */
   static round(way: SeaRoute, solid: Solid | null, long: number, beam: number): SeaRoute {
     if (!solid) return way;
     const had = laid.get(way);
     if (had && had.solid === solid && had.long === long && had.beam === beam) return had.out;
-    const pts = layRound(way, solid, long, beam);
-    const out = pts && pts.length >= 2 ? new SeaRoute(pts, false) : way;
+    const by = layRound(way, solid, long, beam);
+    const out = by && by.points.length >= 2 ? new SeaRoute(by.points, false, by.walled) : way;
     laid.set(way, { solid, long, beam, out });
     return out;
   }
 
+  /** (Sea 19c) Laid round what is solid and found built across from shore to shore: no way by open water. */
+  readonly walled: boolean;
+
   /** `smooth` false: the points as given (a way already laid round what is solid). */
-  constructor(raw: readonly RoutePoint[], smooth = true) {
+  constructor(raw: readonly RoutePoint[], smooth = true, walled = false) {
+    this.walled = walled;
     // Every third point kept (and both ends), then twice cut at the corners (Chaikin) so she sails curves.
     let pts: RoutePoint[] = smooth ? raw.filter((_, i) => i % 3 === 0 || i === raw.length - 1).map((p) => ({ ...p })) : raw.map((p) => ({ ...p }));
     for (let pass = 0; smooth && pass < 2 && pts.length > 2; pass++) {
