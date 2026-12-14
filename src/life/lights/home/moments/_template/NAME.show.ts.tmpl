@@ -1,0 +1,31 @@
+// NAME as it is seen. Claims its place from the moments' deck as its hour begins; releases it when done.
+import { contentOf } from '@/empire/lights/shared/content';
+import { defineSystem, type LifeStage } from '@/life/api';
+import { empireOf } from '@/life/lights/empire';
+import { MeshPool } from '@/life/lights/view';
+import { momentsOf } from '../moments.system';
+import rules from './NAME.rules';
+
+interface State {
+  stage: LifeStage;
+  pool: MeshPool;
+  on: boolean;
+}
+
+export default defineSystem<State>({
+  id: 'lights.NAME',
+  order: 41,
+  create: (ctx) => ({ stage: ctx.stage, pool: new MeshPool(ctx.stage), on: false }),
+  update(st, _dt, signals) {
+    st.pool.begin();
+    const e = empireOf(st.stage);
+    const m = e ? contentOf(e, rules) : null;
+    if (m && !st.on && m.ready() && signals.time.part === m.hour) st.on = momentsOf(st.stage).claim(m.name, m.place);
+    // … draw it; when its last person has gone: momentsOf(st.stage).release(m.name); st.on = false;
+    st.pool.end();
+  },
+  dispose(st) {
+    st.pool.release();
+    momentsOf(st.stage).release('NAME');
+  },
+});

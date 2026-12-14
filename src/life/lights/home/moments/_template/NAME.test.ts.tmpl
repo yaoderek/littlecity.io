@@ -1,0 +1,13 @@
+// NAME's rules alone through createEmpire, and its scene opened as the shell opens it (see fire-circle.test.ts).
+import { describe, expect, test } from 'vitest';
+import { createEmpire } from '@/empire/lights/empire';
+import { contentOf } from '@/empire/lights/shared/content';
+import rules from './NAME.rules';
+
+describe('NAME', () => {
+  test('ready with what the town must have', () => {
+    const base = createEmpire(1, null, 0, [rules]).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, people: 2 }, 0, [rules]);
+    expect(contentOf(e, rules)!.ready()).toBe(true);
+  });
+});
