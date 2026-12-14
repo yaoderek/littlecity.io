@@ -3,6 +3,8 @@
 // list `findsFromPlan`, the voyage's berth `berthOf` as `createVoyage` lays it, the towns' own list, the wreck as the
 // beach lays her), is the very run `herPier` builds in `boat-mend`. And it is looked for after the frame
 // (`pierSearch`, on a fake clock): the frame a block is placed in returns before the search runs; the squares follow.
+// (Sea 19i) And in slices (`herRunsJob`): each idle callback does a few ms of it, the answer is the whole search's, a
+// town changed while it runs starts it again, and the squares follow within IDLE_MS of idle time.
 import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { key, keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
@@ -11,7 +13,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { findsFromPlan } from '@/life/lights/finds/finds';
-import { herRuns, pierSearch, pierTown, type HerTown, type P2 } from './pier-run';
+import { herRuns, herRunsJob, pierSearch, pierTown, SLICE_MS, type HerTown, type P2 } from './pier-run';
 import boatMend from './boat-mend.scene';
 import boatPier from './boat-pier.scene';
 
@@ -121,6 +123,71 @@ describe('her pier is looked for after the frame, never inside an edit (Sea 19h)
         expect(finds).toBe(2);
         console.log(`seed ${seed}: the frame asking ${ms.frame.map((t) => t.toFixed(2)).join(', ')} ms; the search after it ${ms.search.map((t) => t.toFixed(0)).join(', ')} ms`);
         expect(Math.max(...ms.frame)).toBeLessThan(20);
+      } finally {
+        vi.useRealTimers();
+      }
+    }, 120_000);
+});
+
+/** (Sea 19i) A slice's measured work should stay within this (ms): logged, not asserted (the Mac's load moves it). */
+const SLICE_MAX = 8;
+/** (Sea 19i) The squares follow within this much idle time (ms): the slices' work added up. */
+const IDLE_MS = 1500;
+
+describe('her pier is looked for in slices, never whole in one callback (Sea 19i)', () => {
+  beforeAll(async () => void (await loadContentRules()));
+  afterAll(() => setMapSize(48));
+  for (const seed of [7, 12])
+    test(`seed ${seed}: each idle callback does a slice; the answer is the whole search's; a town changed meanwhile starts it again`, () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const town0 = guideTown(seed);
+        const blocks = new Map(town0.blocks as Map<CellKey, unknown>);
+        const town = { ...town0, blocks };
+        let jobs = 0;
+        const search = pierSearch<P2[][]>({
+          town: () => pierTown(blocks.keys(), town.from),
+          find: () => (jobs++, herRunsJob(town, 10)),
+        });
+        // (The idle callbacks, one at a time on the fake clock, each one's work measured.)
+        const slices: number[] = [];
+        const idle = (): boolean => {
+          if (!vi.getTimerCount()) return false;
+          const t0 = performance.now();
+          vi.advanceTimersToNextTimer();
+          slices.push(performance.now() - t0);
+          return true;
+        };
+        expect(search.ask()).toBeUndefined();
+        expect(jobs).toBe(0);
+        // A few slices in, she places a House on land: the search runs on no further, and starts again when asked.
+        for (let i = 0; i < 6; i++) idle();
+        expect(jobs).toBe(1);
+        expect(search.ask()).toBeUndefined();
+        const w = town.wreck, h = town.height, size = Math.round(Math.sqrt(h.length));
+        let house: CellKey | null = null;
+        for (let r = 2; r < 12 && house === null; r++)
+          for (let dz = -r; dz <= r && house === null; dz++)
+            for (let dx = -r; dx <= r && house === null; dx++) {
+              const x = Math.floor(w.x) + dx, z = Math.floor(w.z) + dz, y = h[x + z * size] ?? 0;
+              if (y > 0 && !blocks.has(key(x, y, z))) house = key(x, y, z);
+            }
+        blocks.set(house!, { kind: 'house' });
+        idle();
+        expect(search.waiting(), `seed ${seed}: the search for the town before is dropped`).toBe(false);
+        expect(search.ask()).toBeUndefined();
+        expect(jobs).toBe(1);
+        slices.length = 0;
+        while (idle()) expect(jobs).toBe(2);
+        const runs = search.ask();
+        expect(runs, `seed ${seed}: her runs found`).toBeTruthy();
+        expect(runs, `seed ${seed}: the sliced search's answer is the whole search's`).toEqual(herRuns(town, 10));
+        const work = slices.reduce((a, b) => a + b, 0), longest = Math.max(...slices), over = slices.filter((t) => t > SLICE_MAX).length;
+        const sorted = [...slices].sort((a, b) => a - b), mid = sorted[sorted.length >> 1]!;
+        console.log(`seed ${seed}: ${slices.length} slices of SLICE_MS ${SLICE_MS} ms: work ${work.toFixed(0)} ms in all, middle ${mid.toFixed(1)} ms, longest ${longest.toFixed(1)} ms, ${over} over ${SLICE_MAX} ms; at one slice a frame (60 a second) the squares come after ${((slices.length * 1000) / 60).toFixed(0)} ms`);
+        // (Each slice's own length hangs on the Mac's load, so it is logged; the rule itself is pier-run.test.ts `sliceOf`'s.)
+        expect(slices.length).toBeGreaterThan(10);
+        expect(work).toBeLessThan(IDLE_MS);
       } finally {
         vi.useRealTimers();
       }
