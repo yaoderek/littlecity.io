@@ -15,7 +15,7 @@ import { SEA_Y } from '@/core/grid';
 import type { WorldTown } from '@/world/big/towns';
 import { sayAtSea } from '../sea/show';
 import type { ActTarget, ActWorld } from '../sea/acts/act';
-import { bringAlongside, TOWN_REACH, townsAtSea } from './hail';
+import { bringAlongside, ringOf, TOWN_REACH, townsAtSea } from './hail';
 import lines from '../sea/acts/towns.lines';
 
 /** Seconds her "is yours" is held over her pier. */
@@ -35,12 +35,12 @@ export function askable(w: Pick<ActWorld, 'empire'>, id: string): boolean {
   return why === null || why === 'gold';
 }
 
-/** Every friendly town in sight that may be asked to join: at her berth. */
+/** Every friendly town in sight that may be asked to join: at her berth (its ring on the water by her pier, Sea 21). */
 export function joinTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
   return (townsAtSea()?.towns ?? [])
     .filter((tw) => n.hailed(tw.id) && askable(w, tw.id) && seenAt(w, tw))
-    .map((tw) => ({ id: tw.id, x: tw.berth.x + 0.5, z: tw.berth.z + 0.5, reach: TOWN_REACH, r: 2 }));
+    .map((tw) => ({ id: tw.id, ...ringOf(tw), reach: TOWN_REACH }));
 }
 
 /** "Ask Haverstock to join: 800 gold". */

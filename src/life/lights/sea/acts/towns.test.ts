@@ -14,8 +14,7 @@ import apples from '@/life/lights/towns/wants/apples/apples.rules';
 import applesLines from '@/life/lights/towns/wants/apples/apples.lines';
 import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
 import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
-import { bringingIn, HAND, HOME_PIER, takeCarries, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
-import { HULL } from '@/empire/voyage/sailing';
+import { bringingIn, HAND, HOME_PIER, ringOf, takeCarries, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
 import { useSea, type SeaLine } from '../show';
 import type { WorldTown } from '@/world/big/towns';
 import actsLines from './acts.lines';
@@ -170,31 +169,40 @@ describe("the towns' acts at sea", () => {
     expect(after.act.word(w, after.target)).toBe('Ask Hale what she needs');
   });
 
-  it('(03b) giving, she is brought in alongside her pier first, abreast then in, a hand off its side; only then are the crates carried', () => {
+  it('(03b, Sea 21) giving, the voyage is asked to bring her alongside her pier first (its columns from the head); only then are the crates carried', () => {
     const e = empire(13);
-    // Her pier's head at 112.5, 90.5; land and docks from x 112 east.
     useTownsAtSea({ empire: e, towns: [hale], piers: new Map([['hale', { head: { x: 112.5, y: 0.8, z: 90.5 }, up: [{ x: 113.5, y: 0.8, z: 90.5 }] }]]), stand: () => 0.8, bell: () => {} });
     useSea({} as never, { say: (l: SeaLine) => (said.push(l), () => {}) } as never);
     const n = neighboursOf(e);
     n.hail('hale');
     expect(n.takeOn('apples')).toBeNull();
     const w = world(e, { x: 106, z: 90.5 });
-    (w.voyage as unknown as { solid: (x: number, z: number) => boolean; craft: { kind: string } }).solid = (x) => x >= 112;
-    (w.voyage as unknown as { craft: { kind: string } }).craft = { kind: 'first' };
+    // (The voyage's one way in, src/empire/voyage/alongside.ts, is tested there: here, that it is asked.)
+    const asked: { x: number; z: number }[][] = [];
+    const v = w.voyage as unknown as { coming: boolean; comeAlongside(c: { x: number; z: number }[]): boolean; pierAt(x: number, z: number): { x: number; z: number }[] };
+    v.coming = false;
+    v.pierAt = (x, z) => [{ x: Math.floor(x), z: Math.floor(z) }, { x: Math.floor(x) + 1, z: Math.floor(z) }];
+    v.comeAlongside = (c) => (asked.push(c), (v.coming = true));
     const o = ringed(inReach(allActs(), w), null)!;
     expect(o.act.do(w, o.target)).toBe(true);
+    expect(asked).toEqual([[{ x: 112, z: 90 }, { x: 113, z: 90 }]]);
     expect(bringingIn()).toBe(true);
-    const her = w.voyage.boat;
-    let wasOut = false;
-    for (let i = 0; i < 200 && bringingIn(); i++) {
-      tickHail(1 / 30);
-      expect(her.x + HULL[1] / 2).toBeLessThan(112);
-      if (Math.abs(her.x - (112 - HULL[1] / 2 - HAND)) > 0.5) wasOut = true;
-    }
+    v.coming = false;
     expect(bringingIn()).toBe(false);
-    expect(wasOut).toBe(true);
-    expect(112 - (her.x + HULL[1] / 2)).toBeCloseTo(HAND, 5);
-    expect(Math.round(her.heading) % 180).toBe(0);
-    expect(her.speed).toBe(0);
+    expect(HAND).toBeGreaterThan(0);
+  });
+
+  it('a town’s ring lies on the water by her pier, never over land or the pier (Sea 21)', () => {
+    // (Land west of x 111 and her pier out along z 90 to x 113, east of her berth.)
+    const stand = (x: number, z: number): number | null => (x < 111 || (Math.floor(z) === 90 && x < 114) ? 0.8 : null);
+    useTownsAtSea({ empire: empire(), towns: [hale], piers: new Map(), stand, bell: () => {} });
+    const r = ringOf(hale);
+    expect(Math.hypot(r.x - (BERTH.x + 0.5), r.z - (BERTH.z + 0.5))).toBeLessThanOrEqual(4.5);
+    expect(r.r).toBeGreaterThanOrEqual(1.2);
+    for (let k = 0; k < 64; k++) {
+      const a = (k / 64) * Math.PI * 2;
+      for (const f of [0, 0.5, 1]) expect(stand(r.x + Math.cos(a) * r.r * f, r.z + Math.sin(a) * r.r * f)).toBeNull();
+    }
+    useTownsAtSea(null);
   });
 });
