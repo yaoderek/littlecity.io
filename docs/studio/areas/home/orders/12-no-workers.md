@@ -181,3 +181,9 @@ places opens with all of them working.
    (boards, sheets, the still mill and `HANDS_WANTED`) can be deleted. Keep `planShut` and `CARRIED_LEGS`.
 5. Prices: the first Block now comes 37.5 to 39.5 s after the first sale instead of 52 s. The Block price
    (or the hives' share at the Stall) may want a look if 40 s is the target.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 4bf9d040. Seen in `ready=works`: every place at work, no board, +2.3/s. Typecheck, eslint, the home,
+work, ready and `src/ui/lights` tests (348) and the Free build line clean. Asks 1 to 4 become 12b (the shut step,
+the "nobody to work it" answers and the Hands wanted lettering gone from the guide and the bar). Ask 5 (the first
+Block at 38 s) stays: faster is fine.

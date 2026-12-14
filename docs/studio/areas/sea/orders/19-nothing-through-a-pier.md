@@ -138,3 +138,10 @@ Two older tests were changed:
   only. Foes, the duel and fleet command would then meet piers. It cannot change for every use, because yard finding and
   bridges read it too.
 - World (berths): lay the towns' and her quay berth where a cog's rectangle lies clear.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 47d0fb42. The check went from 294 of 336 runs through something to 0. The merge failed
+`berth/old-save.test.ts`: a pose saved over land was nudged to the nearest water, not opened at her berth. Mended
+on the trunk (`e9924665`: `okPose` gives null over land). Seen in `ready=boat-mend` (the wreck clear of the
+pier) and `ready=works` (the ship at the trade pier, alongside). The Asks become 19b: foes, the duel and fleet
+command see built water as solid; berths laid clear; lanes re-laid round what is built.
