@@ -50,7 +50,7 @@ import { isFoundScene, type FoundScene, type SceneHandle, type SceneKit } from '
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'fresh' | 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId | BattleSceneId;
+export type SceneId = 'fresh' | 'night' | 'town' | 'flag' | 'voyage' | 'beacon' | 'away' | 'raid-cannon' | 'trader' | 'chains' | 'works' | 'bridge' | 'barracks' | ShipSceneId | NationSceneId | BattleSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -76,7 +76,7 @@ export const SCENES: readonly Scene[] = [
   WORKS_SCENE,
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
   { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a producer at work, so both her deals can be done.' },
-  { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
+  { id: 'raid-cannon', name: 'A raid, the Cannon by the shore', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
   ...NATION_SCENES, // Nations (Stage 5a): ./ready/nations.ts
   BRIDGE_SCENE, BARRACKS_SCENE, // Pieces (Stage 5a): ./ready/pieces5.ts
@@ -824,7 +824,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       look = { ...pierOf(st), zoom: 2.2 };
       break;
     }
-    case 'raid': {
+    case 'raid-cannon': {
       const gun = raidFrom(st);
       st.grant({ setGold: 300 + st.e.powers().find((p) => p.power === 'lightning')!.price, setBlocks: 12 });
       st.e.buyPower('lightning');

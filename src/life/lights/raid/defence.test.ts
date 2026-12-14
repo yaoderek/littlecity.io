@@ -166,7 +166,8 @@ describe('raiders out of the mist', () => {
     const told = e.calls.filter((c) => c[0] === 'raidOver');
     expect(told.length).toBe(1);
     expect(told[0]![1]).toBe(3);
-    expect(told[0]![2]).toMatchObject({ burnt: expect.any(Number), stolen: expect.any(Boolean), repelled: expect.any(Boolean) });
+    // (03b) The raid kept its plan: what is reported is the plan's outcome (raid-plan.ts outcomeOf).
+    expect(told[0]![2]).toMatchObject({ ships: 2, burnt: expect.any(Array), stolen: expect.any(Boolean), inSea: expect.any(Number) });
     // Later frames, a reset: never told again.
     raidsOf(t.stage).end();
     t.run(3);

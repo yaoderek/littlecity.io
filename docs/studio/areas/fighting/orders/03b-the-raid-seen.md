@@ -52,6 +52,73 @@ town has none. Assaults.
 
 ## Result   (the builder fills this in, then stops)
 
+Builder, 2026-12-14, branch `studio/fighting/03b-the-raid-seen`.
+
+**Done**
+- The plan is kept. `src/life/lights/raid/raid.system.ts` plans each rules raid with 03a's `planRaid` at its first
+  ship and decides nothing itself; `src/life/lights/raid/kept.ts` holds the kept raid (times, lines, fires, ruins,
+  camps). `src/life/raid/raid.ts` takes a `RaidScript` (off by default: Free raids are as before): the ship is
+  paced to touch at the plan's time, each walker is hurried or slowed on the ground to reach, fire, turn and board
+  at his times, she pushes off at hers; a raider thrown in the sea or a sunk ship is told to the plan (`stop`).
+- One bell at the plan's 0; the sails are 34 columns out at the bell and come in for the full 60 s.
+- Lines on the shared paper card only (the guide's first step, `raidSaid`): the shore line from the bell to the
+  first keel, the warning for 8 s, the end line for 8 s at the plan's end. The "Tap the bubble" card and the old
+  raid toasts are gone; no bubbles added.
+- Daylight torches; a building that catches burns 20 s, then is a blackened ruin of its shape (stage 2), its people
+  by a small fire beside it. Other fires are put out while a raid is on.
+- The horn: every raider ashore runs for the ship. Mend is greyed while raiders are ashore (`tray.ts`).
+- `holdRaids('away', …)` while the view is off her own land; lifted when she looks home and on dispose.
+- Scenes: `raid` (first raid at midday, from the trader, her deals done, a Mill raised 8 columns from a beach,
+  no defence, 300 gold, the bell 5 to 5.5 s after the page opens), `raid-big` (64 people, two longships, eight
+  raiders, no defence), the old one renamed `raid-cannon` (lines in `lights-ready.ts` and its test; the four
+  scenes built on it moved to `from: 'raid-cannon'`, a word each).
+- The sloop draws all five holes (`sloop.show.ts`), its wake spaced by distance for speed 1.2.
+- `window.__lc.raidTimes` (main.ts, a getter) reads the kept raids' times for pictures.
+
+**Not done**
+- The Mill is not the raid's aim in `raid`. The raid lands where the summon puts it, the beach nearest the
+  treasury (the shop in the town square): the west beach by the pier, where a house stands 3 columns from the
+  sand. The first raid's party goes for the nearest building, so the line names "the house" and the house burns.
+  The Mill stands 8 columns from the north shore, where nobody lands. See Asks.
+- The sails are not in picture 1: at the scene's zoom they are off the top-left of the screen at the bell + 10 s.
+- `pushedOff` is not read in `raid` (the plan's end came first and the times stop at the end); in `raid-big` it was.
+- The `raid-big` picture has one longship beached and the second still coming in, not both parties ashore.
+- The sloop's wake and sail at 1.2 were not seen in the built game; no picture of it.
+- `npm run perf:edit` not run.
+
+**Pictures** (built game, 1440 x 900, 1x, seed 7), `.context/03b/`: `1-sails-and-line.png` (the paper line
+"Raiders! Striped sails off the shore by the house."), `1b-sails-wide.png`, `2-torches-on-the-beach.png`,
+`3-torch-at-the-eaves.png` (the house by the pier catching), `4-horn-running-back.png`, `5-end-line.png`
+("Burnt: 1 building. Mend: Tools, Mend, tap the ruin."), `6-ruin-and-fire.png` (the house black, its shape kept, a
+small fire's glow beside it; the seated people are hard to make out at this zoom), `raid-big-both-ashore.png`.
+Times read from the game (`raid`, seconds after the bell): bell 0, keel 60.3, horn 71.1, end line 79.2 (plan end
+79.2); pushed off not read. `raid-big`: keel 60.3, horn 75.6, pushed off 80.3, end line 86.1 (plan end 86.1).
+Logs: `.context/03b/raid-log.txt`, `big-log.txt`; the script `.context/03b/shoot.mjs`.
+
+**Tests run** (all through `tools/turn.sh heavy`): typecheck clean; eslint clean on the changed files;
+`src/life/lights/raid` (with the new `raid.scene.test.ts`; `defence.test.ts`'s report check moved to the plan's
+outcome), `src/life/raid`, `src/ui/lights/guide`, `src/ui/lights/raid.test.ts`, `src/empire/lights/fighting`,
+`src/life/lights/fighting`, `src/app/lights-ready.test.ts`, `src/app/scene*`: all pass. The three raid scenes
+opened as the every-scene check opens them on seeds 7, 1, 23 and 12 (a throwaway test, deleted): none throws,
+none has an unreached home. Free line unchanged: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`.
+
+**Traps**
+- The plan turns the first raid's three at the catch (about 71 s), well before `plan.horn` (105). The horn sounds
+  at whichever comes first, the plan's horn or the last landed raider's turn, so it sounds as they run.
+- On seed 1 the Mill is not raised (no clear spot 8 columns from the beach `beachOf` picks). The town already has
+  Mills of its own.
+- `raid` is not exactly at midday: the sky is 0.41 to 0.59 through the day when it opens (the test allows 0.12).
+- `tools/freeze-check.mjs` names the moment `raid`; it now opens the new scene.
+- In `raid-big` the Blocks count shows 0 (the houses raised take them before the grant).
+
+**Asks**
+- Which beach for `raid`: put the treasury (or a bare beach) where the Mill can be nearest, or let the first raid
+  go for the house by the pier as now? The scene can't make the Mill the aim without changing the town or the
+  landing.
+- The menu's Raiders switch (`src/ui/interface.ts`) sets the Free raids' `auto`, which Empire forces off, so it
+  does not reach the rules' raids. It wants `e.holdRaids('menu', !on)` there (not my file).
+- The four scenes moved to `from: 'raid-cannon'` belong to other areas (buckets, watch, gold-thieves, red-sails).
+
 ## Director's notes (2026-12-13, before the start)
 
 Open with what 05b left unseen, ten turns at most, pictures in your own folder: in `ready=duel` do nothing

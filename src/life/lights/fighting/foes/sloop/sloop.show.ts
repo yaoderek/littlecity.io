@@ -4,11 +4,11 @@
 // a longship (a square striped sail, shields, oars), a cog (a square pale sail, a tubby hull) and the hulk (no
 // sail at all) by her two black fore-and-aft sails and the one warm light astern.
 //
-// Each hit shows on her: a pale torn hole in her side and a rent in her canvas, one more at each. At the fourth
+// Each hit shows on her: a pale torn hole in her side and a rent in her canvas, one more at each. At the sixth
 // she strikes: mainsail and jib down in bundles, the pennant gone, lying still and a little down by the head, her
 // two hands sitting on deck. Taken, she is no longer drawn here (she is one of the player's ships: Sea's berths).
 // Her name is said once as she first comes in reach of the helm.
-// Caps: four sloops; each five drawings made ahead (0 to 3 hits, struck), two hands.
+// Caps: four sloops; each seven drawings made ahead (0 to 5 hits, struck), two hands.
 
 import { SEA_Y } from '@/core/grid';
 import { scaling, type Mat4Like, type Vec3 } from '@/core/mat4';
@@ -38,16 +38,23 @@ const SPEC: HullSpec = {
   length: 1.16, beam: 0.37, freeboard: 0.125, bowRise: 0.13, sternRise: 0.07, draft: 0.11, widest: 0.42, transom: 0.58, bowPoint: 1.2,
   stemRake: 0.6, transomRake: 0.22, round: 0.36, vee: 0.85, skin: 0.028, strake: 0.045, boot: 0.024, sole: 0.085, stations: 11,
 };
-/** Where along her the balls tear her (stations, stern 0 to bow 1), the first to the fourth. */
-const HOLES = [0.6, 0.34, 0.78, 0.47] as const;
+/** Where along her the balls tear her (stations, stern 0 to bow 1), the first to the fifth (the sixth strikes her). */
+const HOLES = [0.6, 0.34, 0.78, 0.47, 0.22] as const;
 /** The rents in her canvas at each hit: cells of the mainsail's grid ([along the boom, up]) and of the jib's. */
 const RENTS: readonly { main: readonly (readonly [number, number])[]; jib: readonly (readonly [number, number])[] }[] = [
   { main: [[2, 3], [3, 3]], jib: [] },
   { main: [[4, 1]], jib: [[1, 1]] },
   { main: [[1, 1], [2, 1], [4, 3]], jib: [[2, 0]] },
+  { main: [[0, 2], [5, 2]], jib: [[0, 1]] },
+  { main: [[3, 0], [1, 4]], jib: [[1, 2]] },
 ];
 /** What the drawing says of itself (world units, her own frame: bow +Z): filled in as she is first built. */
 export const SLOOP_RIG = { deckY: SPEC.sole * S, mastZ: 0, headY: 0, beam: (SPEC.beam / 2) * S, bow: 0, stern: 0 };
+
+/** Drawings with holes: 0 to the hits before she strikes (the struck one comes after). */
+const UNSTRUCK = SLOOP.hits;
+/** Columns between her wake's rings (a ring each 0.55 s at the first boat's 0.8, as first drawn). */
+const WAKE_EVERY = 1.15;
 
 const lerp = (a: Vec3, c: Vec3, t: number): Vec3 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
 
@@ -196,7 +203,7 @@ function sloopMesh(hits: number, struck: boolean): MeshData {
   });
 }
 
-/** One sloop as it is drawn: a drawing for each count of holes (0 to 3) and one struck; her two hands. */
+/** One sloop as it is drawn: a drawing for each count of holes (0 to 5) and one struck; her two hands. */
 interface Drawn {
   hulls: InstanceHandle[];
   crew: [Walker, Walker];
@@ -234,9 +241,9 @@ export default defineSystem<State>({
         live.add(id);
         let d = st.ships.get(id);
         if (!d) {
-          // (All five drawings made as she is first seen: a drawing's first use costs a long frame, not spent at a hit.)
-          const hulls = [0, 1, 2, 3].map((k) => st.stage.spawnMesh(sloopMesh(k, false), HIDDEN));
-          hulls.push(st.stage.spawnMesh(sloopMesh(4, true), HIDDEN));
+          // (Every drawing made as she is first seen: a drawing's first use costs a long frame, not spent at a hit.)
+          const hulls = Array.from({ length: UNSTRUCK }, (_, k) => st.stage.spawnMesh(sloopMesh(k, false), HIDDEN));
+          hulls.push(st.stage.spawnMesh(sloopMesh(UNSTRUCK, true), HIDDEN));
           const n = st.ships.size * 2;
           st.ships.set(id, (d = { hulls, crew: [new Walker(st.stage, 0x5100, n + 21), new Walker(st.stage, 0x5100, n + 22)], was: null, way: 0, down: s.struck ? 1 : 0, wake: 0 }));
         }
@@ -247,17 +254,17 @@ export default defineSystem<State>({
         d.way += (Math.min(1, moved / SLOOP.speed) - d.way) * Math.min(1, dt * 2.5);
         d.down = Math.max(0, Math.min(1, d.down + (s.struck ? dt : -dt) / 1.6));
         const t = st.time + id.length * 1.7;
-        const which = s.struck ? 4 : Math.min(3, s.taken);
+        const which = s.struck ? UNSTRUCK : Math.max(0, Math.min(UNSTRUCK - 1, s.taken));
         // Under way she heels a little to her boom's side and lifts her bow; struck she lies lower, down by the head.
         const y = SEA_Y - 0.03 + 0.03 * Math.sin(t * 1.05) - 0.07 * d.down;
         const pitch = 0.02 * Math.sin(t * 0.8) + 0.025 * d.way - 0.05 * d.down;
         const roll = 0.03 * Math.sin(t * 0.9) - 0.05 * d.way + 0.05 * d.down;
         const m = fly(s.x, y, s.z, yaw, pitch, roll, 1, st.m);
         d.hulls.forEach((h, k) => h.setMatrix(k === which ? m : HIDDEN));
-        // Her wake astern while she has way on.
-        d.wake -= dt * d.way;
+        // Her wake astern while she has way on: a ring each WAKE_EVERY columns she makes, at any speed.
+        d.wake -= moved * dt;
         if (d.wake <= 0 && d.way > 0.25) {
-          d.wake = 0.55;
+          d.wake = WAKE_EVERY;
           wakeRing(st.stage, s.x + fx * SLOOP_RIG.stern * 0.9, s.z + fz * SLOOP_RIG.stern * 0.9, 0.3, 2.3, 1.5);
         }
         // Her two hands: one at the tiller, one by the mast; struck, they sit.

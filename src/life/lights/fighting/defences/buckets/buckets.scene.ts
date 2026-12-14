@@ -10,7 +10,7 @@ export default defineScene({
   id: 'raid-buckets',
   name: 'A raid: the bucket chain',
   sees: 'Midday: a Fountain 5 columns from the Mill and no other defence; striped sails out of the mist within ten seconds; the first fire near it put out.',
-  from: 'raid',
+  from: 'raid-cannon',
   make({ st, look }) {
     noCannon(st);
     let mill = st.fire as { x: number; z: number };

@@ -103,6 +103,8 @@ export interface Facts {
   /** A trader is at the shore; a raid is under way; a gun's bubble is up. */
   trader: boolean;
   raid: boolean;
+  /** (Fighting 03b) What is said of a raid now (the warning, the shore's line till the keel, the end line), or null. */
+  raidSaid: string | null;
   gun: boolean;
   /** Goods are carried, none by handcart. */
   carriedOnFoot: boolean;
@@ -299,6 +301,16 @@ const PEOPLE_5 = 80;
 const chapterMark = (n: number, text: () => string): Step => ({ id: `chapter-${n}`, chapter: n, kind: 'read', mark: true, when: (f) => f.chapter === n, done: (f) => f.chapter > n, text });
 
 export const STEPS: readonly Step[] = [
+  // (Fighting 03b) A raid's lines, said on this note over anything else while they stand (src/life/lights/raid/kept.ts):
+  // a friendly town's warning, the shore's line from the bell till the first keel touches, the end line.
+  {
+    id: 'raid',
+    chapter: 4,
+    kind: 'do',
+    again: true,
+    when: (f) => f.raidSaid !== null,
+    text: (f) => f.raidSaid ?? '',
+  },
   // ── 1. Landfall ──
   {
     id: 'roof',
@@ -747,15 +759,6 @@ export const STEPS: readonly Step[] = [
     point: () => [{ world: 'trader' }],
   },
   {
-    id: 'raid',
-    chapter: 4,
-    kind: 'do',
-    goal: true,
-    when: (f) => f.chapter >= 4 && f.raid,
-    text: (f) => (f.gun ? t('Raiders! Tap the bubble over a cannon to man the gun yourself.') : t('Raiders! A Cannon by the shore sees them off.')),
-    point: (f) => (f.gun ? [{ over: '[data-ui="gun-bubble"]' }] : [item('cannon')]),
-  },
-  {
     id: 'mend',
     chapter: 4,
     kind: 'read',
@@ -987,6 +990,7 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     atHelm: false,
     trader: false,
     raid: false,
+    raidSaid: null,
     gun: false,
     carriedOnFoot: false,
     yards: 0,
