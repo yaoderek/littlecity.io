@@ -144,6 +144,8 @@ export interface FleetShip {
   town: string | null;
   /** Her route's line over the water (columns), or null. */
   line: readonly { x: number; z: number }[] | null;
+  /** (Sea 19c) Her route is built across from shore to shore: she lies at the quay (her card says so). */
+  walled: boolean;
 }
 
 /** The player's ships as drawn on this stage (empty outside Empire). */
@@ -163,6 +165,7 @@ export function fleetOf(stage: LifeStage): FleetShip[] {
       doing: d.battled ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
       town: d.town,
       line: d.route?.points ?? null,
+      walled: !!d.route?.walled,
     });
   }
   return out;
@@ -391,9 +394,19 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       } else d.retry = 10;
     }
   }
+  // (Sea 19b) Her route and her join leg laid again round anything built across them, her berths where her whole
+  // hull lies clear (the same ways while nothing new is built). (Sea 19c) Laid before her model steps: a route built
+  // across from shore to shore keeps her at the quay.
+  if (d.ply && d.route && sea.solid) {
+    const [long, beam] = hullOf(d.kind);
+    const r = SeaRoute.round(d.route, sea.solid, long, beam);
+    if (r !== d.route) [d.route, d.ply.routeLength] = [r, r.length];
+    const j = d.join ? SeaRoute.round(d.join, sea.solid, long, beam) : null;
+    if (j && j !== d.join) [d.join, d.ply.joinLength] = [j, j.length];
+  }
   if (d.ply) {
     const unloading = d.crew.some((c) => c.task !== 'aboard');
-    d.ply.step(dt, rules.state === 'route', unloading);
+    d.ply.step(dt, rules.state === 'route', unloading, !!d.route?.walled);
     if (d.ply.state === 'idle' && rules.state !== 'route') {
       // Home and idle: she makes her way from where she came in to lie at the quay, clear of the route's berth.
       d.ply = null;
@@ -428,15 +441,6 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     want = plyPose(d);
     sailing = !d.ply.lying;
     d.speed = Math.abs(d.ply.speed);
-    // (Sea 19b) Her route and her join leg laid again round anything built across them, her berths where her whole
-    // hull lies clear (the same ways while nothing new is built).
-    if (d.route && sea.solid) {
-      const [long, beam] = hullOf(d.kind);
-      const r = SeaRoute.round(d.route, sea.solid, long, beam);
-      if (r !== d.route) [d.route, d.ply.routeLength] = [r, r.length];
-      const j = d.join ? SeaRoute.round(d.join, sea.solid, long, beam) : null;
-      if (j && j !== d.join) [d.join, d.ply.joinLength] = [j, j.length];
-    }
     // (Sea 18) Kept off every other hull on her leg: the join leg, or her route (OFF short of each end).
     const ply = d.ply;
     const join = ply.state === 'joining' && d.join ? d.join : null;

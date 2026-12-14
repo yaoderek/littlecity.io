@@ -7,7 +7,8 @@
 //                         her; the yard itself shows how far she has come (keel and ribs, planked, masted).
 //   a ship's card         a tap on a ship of the player's lying idle: a cog or a galleon offers "Trade with <town>"
 //                         for each friendly town without a route; on her route, whom she trades with and "Call her
-//                         home"; a skiff, "Take the helm".
+//                         home"; a skiff, "Take the helm". On a route built across from shore to shore (Sea 19c), the
+//                         line the ships say for it (src/life/lights/ships/way.lines.ts) under whom she trades with.
 //
 // One card at a time, the trader's card's manner and sizes (src/ui/lights/towns.ts), beside what it is about.
 // Nothing here decides anything: prices, slips and routes are the rules'; the yard and the ships are drawn by the
@@ -42,6 +43,8 @@ export interface ShipyardSource {
   towns: readonly { id: string; name: string }[];
   /** Take a skiff's helm. Absent: her card does not offer it. */
   helm?(id: number): boolean;
+  /** (Sea 19c) Her card's line when her route is built across from shore to shore (she waits at her berth), or null. */
+  way?(id: number): string | null;
 }
 
 export interface ShipyardUi {
@@ -207,7 +210,8 @@ export function createShipyardUi(o: {
     const s = shipOf(id);
     if (!s || s.state === 'building') return void api.close();
     const offer = shipOffer(s, e.towns(), e.ships());
-    const st = `s|${id}|${s.state}|${JSON.stringify(offer)}`;
+    const walled = offer.kind === 'trading' ? (o.source.way?.(id) ?? null) : null;
+    const st = `s|${id}|${s.state}|${JSON.stringify(offer)}|${walled ?? ''}`;
     if (st === key) return;
     key = st;
     card.dataset.ship = String(id);
@@ -224,6 +228,7 @@ export function createShipyardUi(o: {
       }
     } else if (offer.kind === 'trading') {
       rows.push(el('p', { class: 'lc-ship-trading', attrs: { 'data-ui': 'trading' }, text: t('Trading with {town}', { town: townName(offer.town) }) }));
+      if (walled) rows.push(el('p', { class: 'lc-deal-line', attrs: { 'data-ui': 'walled' }, text: walled }));
       const b = el('button', { class: 'lc-text-btn', text: t('Call her home'), attrs: { type: 'button', 'data-act': 'recall' } });
       b.addEventListener('click', () => {
         if (o.empire().recall(id)) o.track?.('empire_ship_recalled', { kind: s.kind });

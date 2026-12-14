@@ -465,7 +465,7 @@ function syncJobs(): void {
   shipyardUi = lightsUi
     ? createShipyardUi({
         empire: () => run.empire,
-        source: { yardTop: (k) => ships?.yardTop(k) ?? null, slip: (k) => ships?.slip(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false },
+        source: { yardTop: (k) => ships?.yardTop(k) ?? null, slip: (k) => ships?.slip(k) ?? null, shipTop: (id) => ships?.shipTop(id) ?? null, towns: boot.plan.towns ?? [], helm: (id) => ships?.helm(id) ?? false, way: (id) => ships?.way(id) ?? null },
         // (Through the helm's eye while it draws: a ship's card opens at the helm too.)
         worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),

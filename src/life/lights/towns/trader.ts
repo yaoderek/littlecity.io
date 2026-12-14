@@ -38,6 +38,9 @@ export interface TraderWord {
   here: boolean;
   /** Her town is friendly: she plies the route between calls. */
   route: boolean;
+  /** (Sea 19c) Her way is built across from shore to shore (no way round anywhere on the sea): she does not cast off
+   *  from either end, and outward bound she comes about and goes home. */
+  walled?: boolean;
 }
 
 export interface TraderStep {
@@ -93,7 +96,7 @@ export class TraderBoat {
         this.speed = 0;
         const call = w.here || (w.due !== null && w.due <= goingTime * 1.05 + EASE);
         const ply = w.route && this.lie >= PLY_HOME && (w.due === null || w.due > goingTime + STAY_FOR);
-        if (call || ply) {
+        if ((call || ply) && !w.walled) {
           this.state = 'out';
           this.plying = !call;
           this.lie = 0;
@@ -101,6 +104,10 @@ export class TraderBoat {
         break;
       }
       case 'out': {
+        if (w.walled) {
+          this.state = 'back';
+          break;
+        }
         // For a call, timed to land as the rules say (and never hanging back once they have her here).
         let want = CRUISE;
         if (w.here) want = Math.max(CRUISE, PACE_MAX * 0.6);
@@ -130,6 +137,7 @@ export class TraderBoat {
         }
         // Gone home by the rules' word (`traderLeft`), or a route's run done (unless a call is near).
         const callNear = w.due !== null && w.due <= STAY_FOR;
+        if (w.walled) break;
         if ((!this.plying && !callNear) || (this.plying && this.lie >= PLY_TOUCH && !callNear)) {
           this.state = 'back';
           this.lie = 0;
@@ -139,7 +147,7 @@ export class TraderBoat {
       }
       case 'back': {
         // A call coming while she goes home: she comes about and goes out again for it.
-        if (w.here || (w.due !== null && w.due <= ((1 - this.p) * L) / CRUISE * 1.05)) {
+        if (!w.walled && (w.here || (w.due !== null && w.due <= ((1 - this.p) * L) / CRUISE * 1.05))) {
           this.state = 'out';
           this.plying = false;
           break;

@@ -302,6 +302,8 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   // (Sea 19b) Her way laid again round anything built across it since, and her berths where her hull lies clear.
   const [cl, cb] = hullOf('cog');
   const route = SeaRoute.round(tr.route, v?.solid ?? null, cl, cb);
+  // (Sea 19c) Built across from shore to shore: her model keeps her at her berth (towns/start.ts hands it on).
+  tr.walled = route.walled;
   const L = Math.max(0.5, route.length - BOW_OFF);
   const back = tr.boat.speed < -0.01 || tr.boat.state === 'back';
   // (Sea 18) She keeps off every other hull on her way (keepoff.ts): round it, or waiting clear of it; her model is

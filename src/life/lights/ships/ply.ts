@@ -8,6 +8,8 @@
 //   home     lying at the quay, her crew carrying the crates ashore (at least HOME seconds, until they are all
 //            ashore); then out again while she is on the route
 //   idle     called home: she finishes at the quay (comes about if she was outward bound) and lies there
+//   walled   (Sea 19c) her route is built across from shore to shore (no way round anywhere on the sea): she does
+//            not cast off from the quay, and outward bound she comes about and comes home
 //
 // `p` is how far along the leg she is sailing: the join leg (her mooring → the quay), or the route (0 the quay, 1
 // their pier). Nothing jumps: she eases out of a berth and into one, and comes about at sea when called home.
@@ -60,9 +62,9 @@ export class Ply {
 
   /**
    * One step. `route`: the rules have her on the route (false: called home). `unloading`: crates still going
-   * ashore at the quay (she waits for her crew).
+   * ashore at the quay (she waits for her crew). `walled`: her route is built across (she stays at the quay).
    */
-  step(dt: number, route: boolean, unloading = false): PlyStep {
+  step(dt: number, route: boolean, unloading = false, walled = false): PlyStep {
     const out: PlyStep = { home: false, there: false, out: false };
     const L = Math.max(1, this.routeLength);
     switch (this.state) {
@@ -72,15 +74,15 @@ export class Ply {
           this.p = 0;
           this.speed = 0;
           this.joinLength = 0;
-          this.state = route ? 'out' : 'idle';
+          this.state = route && !walled ? 'out' : 'idle';
           this.lie = 0;
-          if (route) out.out = true;
+          if (route && !walled) out.out = true;
         }
         break;
       }
       case 'out': {
-        if (!route) {
-          // Called home on her way out: she comes about and sails back.
+        if (!route || walled) {
+          // Called home on her way out (or her way built across): she comes about and sails back.
           this.state = 'back';
           break;
         }
@@ -105,7 +107,7 @@ export class Ply {
         break;
       }
       case 'back': {
-        if (route && this.deck === 0) {
+        if (route && this.deck === 0 && !walled) {
           // Sent out again while coming home empty (recalled, then sent): about again.
           this.state = 'out';
           break;
@@ -127,7 +129,7 @@ export class Ply {
           this.state = 'idle';
           break;
         }
-        if (route && this.lie >= HOME && !unloading && this.deck === 0) {
+        if (route && !walled && this.lie >= HOME && !unloading && this.deck === 0) {
           this.state = 'out';
           this.lie = 0;
           out.out = true;
@@ -137,7 +139,7 @@ export class Ply {
       case 'idle': {
         this.lie += dt;
         this.speed = 0;
-        if (route) {
+        if (route && !walled) {
           this.state = 'out';
           this.lie = 0;
           out.out = true;
