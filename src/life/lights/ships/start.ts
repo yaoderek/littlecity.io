@@ -36,6 +36,7 @@ import { fleetOf } from './fleet.system';
 import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
 import { useShips, type ShipsShow } from './show';
+import wayLines from './way.lines';
 
 /** Below this zoom (or once the flat map takes over) the view is a map. */
 const MAP_ZOOM = 0.5;
@@ -93,6 +94,8 @@ export interface Ships {
   slip(key: string): number | null;
   /** A ship's masthead, or null. */
   shipTop(id: number): { x: number; y: number; z: number } | null;
+  /** (Sea 19c) Her card's line when her route is built across from shore to shore (she waits at her berth), or null. */
+  way(id: number): string | null;
   /** The map's marks layer (tests). */
   readonly layer: HTMLElement;
   /** The view is the map now (the cards close). */
@@ -360,6 +363,7 @@ export function startShips(host: ShipsHost): Ships {
     },
     yardTop,
     shipTop,
+    way: (id) => (fleetOf(view.stage).find((s) => s.id === id)?.walled ? wayLines.line('way.walled') : null),
     slip: (key) => yardGeo(key)?.n ?? null,
     dispose() {
       offTaps();

@@ -25,6 +25,7 @@
 
 import { HULL_GAP, overlapOf, turnFrom, type HullBox, type Solid } from './sailing';
 import { depthIn, nearestClear, SOLID_TOL } from './solid';
+import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
 /** A way as drawn: where along it (its yaw, radians, bow +Z), and its length. */
 export interface DrawnWay {
@@ -34,21 +35,52 @@ export interface DrawnWay {
 
 /** Looked along a way in steps of this when laying it round (columns). */
 const LAY_STEP = 0.5;
-/** The furthest a way is taken round something, past the box its two ends make (columns). */
+/** The near search takes a way round something at most this far past the box its two ends make (columns); where
+ *  that finds nothing, the whole sea is searched (Sea 19c). */
 const LAY_PAD = 18;
 /** Water kept round her hull on a way laid anew (columns, each side). */
 const LAY_ROOM = 0.1;
 /** A stretch is taken round from this far before it to this far after it, where clear (columns). */
 const LAY_BACK = 3;
+/** The search's grid (columns a cell). */
+const G = 0.5;
+/** A way laid anew never turns sharper than this at a point her hull fits straight past (degrees). */
+const HAIRPIN = 100;
+
+/**
+ * (Sea 19c) The whole sea's grid for a hull's beam: 1 where a cell has her beam's width of water round it, 2 where
+ * not, 0 not looked at yet. Filled in as searches come to its cells, kept while the solid is the same (a new solid
+ * when anything is built), so a second way laid on the same water looks at nothing twice.
+ */
+const grids = new WeakMap<Solid, Map<number, Int8Array>>();
+function gridOf(solid: Solid, cells: number, B: number): Int8Array {
+  let byB = grids.get(solid);
+  if (!byB) grids.set(solid, (byB = new Map()));
+  const k = Math.round(B * 1000) * 100_000 + cells;
+  let g = byB.get(k);
+  if (!g) byB.set(k, (g = new Int8Array(cells * cells)));
+  return g;
+}
+
+/** A way laid again round what is solid. */
+export interface LaidWay {
+  /** Its points (exact, not to be smoothed again). */
+  points: { x: number; z: number }[];
+  /** (Sea 19c) Somewhere along it there is no way round by open water anywhere on the sea: something is built across
+   *  it from shore to shore. The stretch is kept as it was; the craft that sails it stays at her berth. */
+  walled: boolean;
+}
 
 /**
  * (Sea 19b) The way laid again round what is solid for a hull `long` × `beam`: null when her whole hull lies clear all
- * along it (keep it as it is), else its points (exact, not to be smoothed again). Each end lying in something is moved
- * to the nearest pose where she lies clear (her berth); each stretch in between she does not fit along is taken round
- * by half-column steps with water her beam wide round each, pulled straight wherever her hull fits. A stretch with no way round
- * is kept as it was (she waits there, clear, as the Keeper has her).
+ * along it (keep it as it is). Each end lying in something is moved to the nearest pose where she lies clear (her
+ * berth); each stretch in between she does not fit along is taken round by half-column steps with water her beam
+ * wide round each, pulled straight wherever her hull fits. The search goes on from the first clear point of the way it
+ * meets (Sea 19c: a way that comes back along itself is never laid as a hairpin); it looks within LAY_PAD columns
+ * first, then over the whole sea (`size` columns a side). A stretch with no way round anywhere is kept as it was and
+ * the way is `walled`.
  */
-export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number): { x: number; z: number }[] | null {
+export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE): LaidWay | null {
   const n = Math.max(1, Math.ceil(way.length / LAY_STEP));
   const pts: { x: number; z: number; heading: number; bad: boolean }[] = [];
   for (let i = 0; i <= n; i++) {
@@ -66,55 +98,90 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     for (let i = 0; i <= k; i++) if (depthIn(solid, { x: a.x + ((b.x - a.x) * i) / k, z: a.z + ((b.z - a.z) * i) / k, heading, long: L, beam: B }) > SOLID_TOL) return false;
     return true;
   };
-  // The search's grid: half a column, each node open where her beam's width (and a little) lies clear any way round.
-  const G = 0.5;
+  // The search's grid: half a column, each cell open where her beam's width (and a little) lies clear any way round.
+  const W = Math.ceil(size / G);
+  const grid = gridOf(solid, W, B);
   const open = (x: number, z: number): boolean => depthIn(solid, { x, z, heading: 0, long: B, beam: B }) <= SOLID_TOL && depthIn(solid, { x, z, heading: 45, long: B, beam: B }) <= SOLID_TOL;
-  /** By open water from a to b (both as given), pulled straight; null: no way within LAY_PAD. */
-  const round = (a: { x: number; z: number }, b: { x: number; z: number }): { x: number; z: number }[] | null => {
-    if (fits(a, b)) return [b];
-    const x0 = Math.floor(Math.min(a.x, b.x)) - LAY_PAD, z0 = Math.floor(Math.min(a.z, b.z)) - LAY_PAD;
-    const w = Math.ceil((Math.floor(Math.max(a.x, b.x)) + LAY_PAD + 1 - x0) / G), h = Math.ceil((Math.floor(Math.max(a.z, b.z)) + LAY_PAD + 1 - z0) / G);
-    const from = new Int32Array(w * h).fill(-1);
-    const idx = (x: number, z: number): number => Math.floor((x - x0) / G) + Math.floor((z - z0) / G) * w;
-    const mid = (i: number): { x: number; z: number } => ({ x: x0 + ((i % w) + 0.5) * G, z: z0 + (Math.floor(i / w) + 0.5) * G });
-    const start = idx(a.x, a.z), goal = idx(b.x, b.z);
-    const ok = new Int8Array(w * h);
-    const wet = (i: number): boolean => {
-      if (!ok[i]) {
-        const m = mid(i);
-        ok[i] = open(m.x, m.z) ? 1 : 2;
+  const cellOf = (x: number, z: number): number => {
+    const cx = Math.floor(x / G), cz = Math.floor(z / G);
+    return cx < 0 || cz < 0 || cx >= W || cz >= W ? -1 : cx + cz * W;
+  };
+  const mid = (i: number): { x: number; z: number } => ({ x: ((i % W) + 0.5) * G, z: (Math.floor(i / W) + 0.5) * G });
+  const wet = (i: number): boolean => {
+    if (!grid[i]) {
+      const m = mid(i);
+      grid[i] = open(m.x, m.z) ? 1 : 2;
+    }
+    return grid[i] === 1;
+  };
+  /**
+   * By open water from `a` to the first of `goals` the search meets, pulled straight: its points (ending on that goal)
+   * and which goal it is; null: no way within `pad` columns of the box `a` and the first goal make (Infinity: the
+   * whole sea, searched toward the first goal).
+   */
+  const round = (a: { x: number; z: number }, goals: readonly { x: number; z: number }[], pad: number): { by: { x: number; z: number }[]; k: number } | null => {
+    const b = goals[0]!;
+    if (fits(a, b)) return { by: [b], k: 0 };
+    const start = cellOf(a.x, a.z);
+    if (start < 0) return null;
+    const whole = pad === Infinity;
+    const cx0 = whole ? 0 : Math.max(0, Math.floor((Math.min(a.x, b.x) - pad) / G)), cx1 = whole ? W - 1 : Math.min(W - 1, Math.floor((Math.max(a.x, b.x) + pad) / G));
+    const cz0 = whole ? 0 : Math.max(0, Math.floor((Math.min(a.z, b.z) - pad) / G)), cz1 = whole ? W - 1 : Math.min(W - 1, Math.floor((Math.max(a.z, b.z) + pad) / G));
+    const goalAt = new Map<number, number>();
+    goals.forEach((g, k) => {
+      const c = cellOf(g.x, g.z);
+      if (c >= 0 && !goalAt.has(c)) goalAt.set(c, k);
+    });
+    // Cheapest first (a step across a cell 1, corner to corner √2), toward the first goal over the whole sea.
+    const cost = new Map<number, number>([[start, 0]]);
+    const from = new Map<number, number>([[start, start]]);
+    const bx = Math.floor(b.x / G), bz = Math.floor(b.z / G);
+    const toward = (i: number): number => (whole ? Math.hypot((i % W) - bx, Math.floor(i / W) - bz) : 0);
+    const heap = new Heap();
+    heap.push(start, toward(start));
+    let hit = -1;
+    while (heap.size > 0) {
+      const i = heap.pop();
+      if (goalAt.has(i)) {
+        hit = i;
+        break;
       }
-      return ok[i] === 1;
-    };
-    from[start] = start;
-    const q = [start];
-    for (let k = 0; k < q.length && from[goal] === -1; k++) {
-      const i = q[k]!, cx = i % w, cz = Math.floor(i / w);
+      const ci = cost.get(i)!;
+      const cx = i % W, cz = Math.floor(i / W);
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
         const nx = cx + dx, nz = cz + dz;
-        if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
-        const j = nx + nz * w;
-        if (from[j] !== -1) continue;
+        if (nx < cx0 || nz < cz0 || nx > cx1 || nz > cz1) continue;
+        const j = nx + nz * W;
+        const c = ci + (dx && dz ? Math.SQRT2 : 1);
+        if ((cost.get(j) ?? Infinity) <= c) continue;
         // (By either end, where she lies clear already, the water is taken whatever lies round it: the rest has a
         // hull's width of water.)
-        const m = mid(j);
-        if (j !== goal && !wet(j) && Math.hypot(m.x - a.x, m.z - a.z) > 1.5 && Math.hypot(m.x - b.x, m.z - b.z) > 1.5) continue;
-        from[j] = i;
-        q.push(j);
+        if (!goalAt.has(j) && !wet(j)) {
+          const m = mid(j);
+          if (Math.hypot(m.x - a.x, m.z - a.z) > 1.5 && Math.hypot(m.x - b.x, m.z - b.z) > 1.5) continue;
+        }
+        cost.set(j, c);
+        from.set(j, i);
+        heap.push(j, c + toward(j));
       }
     }
-    if (from[goal] === -1) return null;
+    if (hit < 0) return null;
+    const k = goalAt.get(hit)!;
     const cells: { x: number; z: number }[] = [];
-    for (let i = from[goal]!; i !== start; i = from[i]!) cells.unshift(mid(i));
-    const all = [a, ...cells, b];
+    for (let i = from.get(hit)!; i !== start; i = from.get(i)!) cells.unshift(mid(i));
+    const all = [a, ...cells, goals[k]!];
+    // Pulled straight: from each point on to the furthest she fits to (looked at past a few that do not fit).
     const out: { x: number; z: number }[] = [];
     for (let i = 0; i < all.length - 1; ) {
-      let j = all.length - 1;
-      while (j > i + 1 && !fits(all[i]!, all[j]!)) j--;
+      let j = i + 1;
+      for (let t = i + 2, miss = 0; t < all.length && miss < 12; t++) {
+        if (fits(all[i]!, all[t]!)) [j, miss] = [t, 0];
+        else miss++;
+      }
       out.push(all[j]!);
       i = j;
     }
-    return out;
+    return { by: out, k };
   };
   const berth = (p: { x: number; z: number; heading: number }): { x: number; z: number; heading: number } => nearestClear(solid, { ...p, long: L, beam: B }, 8) ?? nearestClear(solid, { ...p, long, beam }, 8) ?? p;
   /** A berth moved clear, and a point off it along its own heading toward `near` (so the way's last piece lies as
@@ -128,6 +195,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     }
     return null;
   };
+  let walled = false;
   const out: { x: number; z: number }[] = [];
   if (pts[0]!.bad) {
     const b = berth(pts[0]!);
@@ -153,15 +221,88 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     const from = out[out.length - 1]!;
     const end = j <= n ? null : berth(pts[n]!);
     const near = end ? approach(end, from) : null;
-    const to = j <= n ? pts[j]! : (near ?? end!);
-    const by = round(from, to);
-    if (by) out.push(...by);
-    else for (let k = i; k < Math.min(j + 1, n + 1); k++) out.push({ x: pts[k]!.x, z: pts[k]!.z });
+    // (Sea 19c) Any clear point of the way from there on is a goal, the nearest first.
+    const at: number[] = [];
+    if (j <= n) for (let k = j; k <= n; k++) if (!pts[k]!.bad) at.push(k);
+    const goals = j <= n ? at.map((k) => pts[k]!) : [near ?? end!];
+    const by = round(from, goals, LAY_PAD) ?? round(from, goals, Infinity);
+    if (by) out.push(...by.by.map((p) => ({ x: p.x, z: p.z })));
+    else {
+      walled = true;
+      for (let k = i; k < Math.min(j + 1, n + 1); k++) out.push({ x: pts[k]!.x, z: pts[k]!.z });
+    }
     if (end && (near || !by)) out.push({ x: end.x, z: end.z });
-    i = j + 1;
+    i = (by && j <= n ? at[by.k]! : j) + 1;
   }
   // (No two points the same: a way's piece has a length.)
-  return out.filter((p, k) => k === 0 || Math.hypot(p.x - out[k - 1]!.x, p.z - out[k - 1]!.z) > 1e-6);
+  const way1 = out.filter((p, k) => k === 0 || Math.hypot(p.x - out[k - 1]!.x, p.z - out[k - 1]!.z) > 1e-6);
+  // (Sea 19c) No hairpin: where the way doubles back on itself (turns more than HAIRPIN degrees at a point), the
+  // fewest points from there on are left out that let her hull go straight on to the next without a hairpin. A moved
+  // berth and its approach are kept (her first and last piece lie as she lies there).
+  const lo = pts[0]!.bad ? 2 : 1;
+  const hi = (): number => way1.length - (pts[n]!.bad ? 2 : 1);
+  const bend = (a: { x: number; z: number }, p: { x: number; z: number }, b: { x: number; z: number }): number =>
+    Math.abs(turnFrom(Math.atan2(p.x - a.x, p.z - a.z) * (180 / Math.PI), Math.atan2(b.x - p.x, b.z - p.z) * (180 / Math.PI)));
+  for (let k = lo; k < hi(); ) {
+    if (bend(way1[k - 1]!, way1[k]!, way1[k + 1]!) <= HAIRPIN) {
+      k++;
+      continue;
+    }
+    let cut = 0;
+    for (let t = 1; t <= 8 && k + t <= hi(); t++) {
+      const a = way1[k - 1]!, b = way1[k + t]!;
+      if ((k < 2 || bend(way1[k - 2]!, a, b) <= HAIRPIN) && (k + t + 1 >= way1.length || bend(a, b, way1[k + t + 1]!) <= HAIRPIN) && fits(a, b)) {
+        cut = t;
+        break;
+      }
+    }
+    if (cut) {
+      way1.splice(k, cut);
+      k = Math.max(lo, k - 1);
+    } else k++;
+  }
+  return { points: way1, walled };
+}
+
+/** A queue of cells, the cheapest first (a binary heap). */
+class Heap {
+  private ids: number[] = [];
+  private keys: number[] = [];
+  get size(): number {
+    return this.ids.length;
+  }
+  push(id: number, key: number): void {
+    const [ids, keys] = [this.ids, this.keys];
+    let i = ids.length;
+    ids.push(id);
+    keys.push(key);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (keys[p]! <= key) break;
+      [ids[i], keys[i]] = [ids[p]!, keys[p]!];
+      i = p;
+    }
+    [ids[i], keys[i]] = [id, key];
+  }
+  pop(): number {
+    const [ids, keys] = [this.ids, this.keys];
+    const top = ids[0]!;
+    const id = ids.pop()!, key = keys.pop()!;
+    if (ids.length > 0) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i, mk = key;
+        if (l < ids.length && keys[l]! < mk) [m, mk] = [l, keys[l]!];
+        if (r < ids.length && keys[r]! < mk) m = r;
+        if (m === i) break;
+        [ids[i], keys[i]] = [ids[m]!, keys[m]!];
+        i = m;
+      }
+      [ids[i], keys[i]] = [id, key];
+    }
+    return top;
+  }
 }
 
 /** Where she would lie `s` columns along her way (her middle), and the way she faces there (degrees). */
@@ -335,19 +476,24 @@ export class Keeper {
     const s1 = Math.max(0, Math.min(length, this.s + dir * go));
     const wantHeading = lane(s1).heading;
     const k = turn === Infinity ? 1 : Math.min(1, dt * turn);
-    const h1 = this.heading + turnFrom(this.heading, wantHeading) * k;
+    const swing = turnFrom(this.heading, wantHeading);
+    const h1 = this.heading + swing * k;
+    // (Sea 19c) The same part turn the long way round (a hairpin's bow brought round on the side with water).
+    const h2 = this.heading - Math.sign(swing) * Math.min(Math.abs(swing) * k, 360 - Math.abs(swing));
     const tries: [number, number, number][] = [
       [s1, off1, h1],
       [this.s, off1, h1],
       [s1, this.off, h1],
       [this.s, this.off, h1],
       [s1, off1, this.heading],
-      [this.s, off1, this.heading],
       [s1, this.off, this.heading],
-      // (Sea 19b) Her bow brought round at once where a slow turn would take her into something: a laid way's corner
-      // by a pier, never a wait for ever.
+      // (Sea 19c) Where a slow turn would touch, her bow is brought round in place before she stays put: at a hairpin
+      // the long way if the short one touches, else at once (a laid way's corner by a pier). She never waits for ever
+      // where turning works.
+      ...(Math.abs(swing) > 120 ? [[this.s, this.off, h2] as [number, number, number]] : []),
       [this.s, this.off, wantHeading],
       [s1, this.off, wantHeading],
+      [this.s, off1, this.heading],
     ];
     // (None fits: nowhere she can go without lying deeper in a hull; she stays where she is, it is the other that moved.)
     for (const [s, off, h] of tries) {

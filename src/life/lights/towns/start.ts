@@ -240,7 +240,7 @@ export function startTowns(host: TownsHost): Towns {
         const s = stateOf(first.id);
         const here = empire.traderHere();
         const wasHome = boat.state === 'home';
-        const step = boat.step(dt, { due: s?.visitDue ?? null, here: here?.town === first.id, route: !!s?.route });
+        const step = boat.step(dt, { due: s?.visitDue ?? null, here: here?.town === first.id, route: !!s?.route, walled: !!show.trader.walled });
         const w = host.world();
         if (wasHome && boat.state === 'out' && w !== world) {
           world = w;

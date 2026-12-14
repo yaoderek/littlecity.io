@@ -30,6 +30,7 @@ import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import { hullOf, type Afloat, type Solid } from '@/empire/voyage/sailing';
+import { nearestClear } from '@/empire/voyage/solid';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
@@ -105,6 +106,8 @@ interface Drawn {
   m: Mat4;
   /** (Sea 18) Keeping her off every other hull while she sails by herself, and the leg it keeps her on. */
   keep: Keeper | null;
+  /** (Sea 19c) The voyage's solid her mooring was last moved clear of (anything built: laid again, looked at again). */
+  clearOf?: Solid;
   leg: unknown;
 }
 
@@ -144,6 +147,8 @@ export interface FleetShip {
   town: string | null;
   /** Her route's line over the water (columns), or null. */
   line: readonly { x: number; z: number }[] | null;
+  /** (Sea 19c) Her route is built across from shore to shore: she lies at the quay (her card says so). */
+  walled: boolean;
 }
 
 /** The player's ships as drawn on this stage (empty outside Empire). */
@@ -163,6 +168,7 @@ export function fleetOf(stage: LifeStage): FleetShip[] {
       doing: d.battled ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
       town: d.town,
       line: d.route?.points ?? null,
+      walled: !!d.route?.walled,
     });
   }
   return out;
@@ -316,9 +322,24 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
   return d;
 }
 
+/**
+ * (Sea 19c) Where she may lie: a mooring in something built on the water (a pier, a quay, a span: `solid`, the
+ * voyage's) is moved out to the nearest open water where her whole hull lies clear, as the voyage moves a helm saved
+ * in a pier (voyage.ts `okPose`). None within reach, or no voyage yet: where it was.
+ */
+export function clearMooring(p: Pose, kind: ShipKind, solid: Solid | null): Pose {
+  if (!solid) return p;
+  const [long, beam] = hullOf(kind);
+  const h = headingOf(p.yaw);
+  const at = nearestClear(solid, { x: p.x, z: p.z, heading: h, long, beam });
+  if (!at || (at.x === p.x && at.z === p.z && at.heading === h)) return p;
+  return { x: at.x, z: at.z, yaw: at.heading === h ? p.yaw : yawOf(at.heading) };
+}
+
 /** Where an idle ship should lie, found (once) from her yard or the quay. */
 function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay'): void {
   const show = st.show!;
+  d.clearOf = undefined;
   const shape = st.shape;
   if (!shape) return;
   if (prefer === 'yard') {
@@ -391,9 +412,19 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       } else d.retry = 10;
     }
   }
+  // (Sea 19b) Her route and her join leg laid again round anything built across them, her berths where her whole
+  // hull lies clear (the same ways while nothing new is built). (Sea 19c) Laid before her model steps: a route built
+  // across from shore to shore keeps her at the quay.
+  if (d.ply && d.route && sea.solid) {
+    const [long, beam] = hullOf(d.kind);
+    const r = SeaRoute.round(d.route, sea.solid, long, beam);
+    if (r !== d.route) [d.route, d.ply.routeLength] = [r, r.length];
+    const j = d.join ? SeaRoute.round(d.join, sea.solid, long, beam) : null;
+    if (j && j !== d.join) [d.join, d.ply.joinLength] = [j, j.length];
+  }
   if (d.ply) {
     const unloading = d.crew.some((c) => c.task !== 'aboard');
-    d.ply.step(dt, rules.state === 'route', unloading);
+    d.ply.step(dt, rules.state === 'route', unloading, !!d.route?.walled);
     if (d.ply.state === 'idle' && rules.state !== 'route') {
       // Home and idle: she makes her way from where she came in to lie at the quay, clear of the route's berth.
       d.ply = null;
@@ -405,6 +436,17 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     }
   } else if (!d.moor && !d.glide) settle(st, d, rules.yard, show.lying[d.id] ?? 'yard');
   else if (d.glide && !d.moor) settle(st, d, rules.yard, 'yard');
+  // (Sea 19c) An idle ship never lies in anything built on the water: as a save opens (her mooring found again from
+  // her yard or the quay, where a pier may now stand) and whenever something new is built (the voyage's solid laid
+  // again), her mooring is moved out to open water, and she glides there if she is drawn already.
+  if (d.moor && !d.ply && sea.solid && d.clearOf !== sea.solid) {
+    d.clearOf = sea.solid;
+    const m = clearMooring(d.moor, d.kind, sea.solid);
+    if (m !== d.moor) {
+      if (d.m[15] === 1 && !d.glide) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
+      d.moor = m;
+    }
+  }
 
   // ── where she is drawn ──
   // Battle (Stage 5a, marked): at sea with the fleet she is where the battle has her; let go, she glides to her mooring.
@@ -428,15 +470,6 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     want = plyPose(d);
     sailing = !d.ply.lying;
     d.speed = Math.abs(d.ply.speed);
-    // (Sea 19b) Her route and her join leg laid again round anything built across them, her berths where her whole
-    // hull lies clear (the same ways while nothing new is built).
-    if (d.route && sea.solid) {
-      const [long, beam] = hullOf(d.kind);
-      const r = SeaRoute.round(d.route, sea.solid, long, beam);
-      if (r !== d.route) [d.route, d.ply.routeLength] = [r, r.length];
-      const j = d.join ? SeaRoute.round(d.join, sea.solid, long, beam) : null;
-      if (j && j !== d.join) [d.join, d.ply.joinLength] = [j, j.length];
-    }
     // (Sea 18) Kept off every other hull on her leg: the join leg, or her route (OFF short of each end).
     const ply = d.ply;
     const join = ply.state === 'joining' && d.join ? d.join : null;

@@ -36,6 +36,8 @@ export interface TownsShow {
     pier: boolean;
     /** Crates on her deck now (her blocks for sale; the player's goods bought). */
     deck: number;
+    /** (Sea 19c) Her way as laid round what is built is built across from shore to shore (towns.system.ts). */
+    walled?: boolean;
   } | null;
   /** Loads bought and not yet taken by the town's people (the system takes them in turn). */
   loads: LoadToCarry[];

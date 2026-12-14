@@ -38,6 +38,9 @@ export interface TraderWord {
   here: boolean;
   /** Her town is friendly: she plies the route between calls. */
   route: boolean;
+  /** (Sea 19c) Her way is built across from shore to shore (no way round anywhere on the sea): she does not cast off
+   *  from either end, and outward bound she comes about and goes home. */
+  walled?: boolean;
 }
 
 export interface TraderStep {
@@ -93,7 +96,7 @@ export class TraderBoat {
         this.speed = 0;
         const call = w.here || (w.due !== null && w.due <= goingTime * 1.05 + EASE);
         const ply = w.route && this.lie >= PLY_HOME && (w.due === null || w.due > goingTime + STAY_FOR);
-        if (call || ply) {
+        if ((call || ply) && !w.walled) {
           this.state = 'out';
           this.plying = !call;
           this.lie = 0;
@@ -101,6 +104,10 @@ export class TraderBoat {
         break;
       }
       case 'out': {
+        if (w.walled) {
+          this.state = 'back';
+          break;
+        }
         // For a call, timed to land as the rules say (and never hanging back once they have her here).
         let want = CRUISE;
         if (w.here) want = Math.max(CRUISE, PACE_MAX * 0.6);
@@ -130,6 +137,7 @@ export class TraderBoat {
         }
         // Gone home by the rules' word (`traderLeft`), or a route's run done (unless a call is near).
         const callNear = w.due !== null && w.due <= STAY_FOR;
+        if (w.walled) break;
         if ((!this.plying && !callNear) || (this.plying && this.lie >= PLY_TOUCH && !callNear)) {
           this.state = 'back';
           this.lie = 0;
@@ -139,7 +147,7 @@ export class TraderBoat {
       }
       case 'back': {
         // A call coming while she goes home: she comes about and goes out again for it.
-        if (w.here || (w.due !== null && w.due <= ((1 - this.p) * L) / CRUISE * 1.05)) {
+        if (!w.walled && (w.here || (w.due !== null && w.due <= ((1 - this.p) * L) / CRUISE * 1.05))) {
           this.state = 'out';
           this.plying = false;
           break;
@@ -196,20 +204,25 @@ export class SeaRoute {
 
   /**
    * (Sea 19b) This way laid again round what is solid for a hull `long` × `beam` (keepoff.ts `layRound`): itself when
-   * her hull fits all along it. The same way back while the way and the solid are the same.
+   * her hull fits all along it. The same way back while the way and the solid are the same. (Sea 19c) `walled`: no
+   * way round anywhere on the sea, something is built across it from shore to shore (she stays at her berth).
    */
   static round(way: SeaRoute, solid: Solid | null, long: number, beam: number): SeaRoute {
     if (!solid) return way;
     const had = laid.get(way);
     if (had && had.solid === solid && had.long === long && had.beam === beam) return had.out;
-    const pts = layRound(way, solid, long, beam);
-    const out = pts && pts.length >= 2 ? new SeaRoute(pts, false) : way;
+    const by = layRound(way, solid, long, beam);
+    const out = by && by.points.length >= 2 ? new SeaRoute(by.points, false, by.walled) : way;
     laid.set(way, { solid, long, beam, out });
     return out;
   }
 
+  /** (Sea 19c) Laid round what is solid and found built across from shore to shore: no way by open water. */
+  readonly walled: boolean;
+
   /** `smooth` false: the points as given (a way already laid round what is solid). */
-  constructor(raw: readonly RoutePoint[], smooth = true) {
+  constructor(raw: readonly RoutePoint[], smooth = true, walled = false) {
+    this.walled = walled;
     // Every third point kept (and both ends), then twice cut at the corners (Chaikin) so she sails curves.
     let pts: RoutePoint[] = smooth ? raw.filter((_, i) => i % 3 === 0 || i === raw.length - 1).map((p) => ({ ...p })) : raw.map((p) => ({ ...p }));
     for (let pass = 0; smooth && pass < 2 && pts.length > 2; pass++) {

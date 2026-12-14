@@ -10,7 +10,8 @@
 //                   towns.system.ts step it, with the voyage's solid), along `traderWay` laid before the building
 //
 // It fails if any craft's hull rectangle ever lies in a solid column (land, any block standing in the water at any
-// height, the world's edge, a wreck) deeper than SOLID_TOL.
+// height, the world's edge, a wreck) deeper than SOLID_TOL; and (Sea 19c) if a lane run neither comes to the far end
+// of its lane nor is walled off (built across from shore to shore, her card saying so).
 import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { writeFileSync } from 'node:fs';
@@ -24,6 +25,7 @@ import { directionOf, hullOf, turnFrom, headingOf, type Boat } from '@/empire/vo
 import { builtOnWater, depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { createVoyage, solidOf, type VoyageRules } from '@/empire/voyage/voyage';
 import { SeaRoute } from '@/life/lights/towns/trader';
+import wayLines from '@/life/lights/ships/way.lines';
 import { generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
 import { traderWay } from '@/world/big/towns';
 import type { World } from '@/core/world';
@@ -63,6 +65,10 @@ function places(): Place[] {
     out.push({ name: `seed ${seed}`, seed, plan: g.plan, height: g.terrain.height, material: g.terrain.material, blocks: [...g.world.blocks.keys()] });
   }
   const scene = (name: string, r: ReturnType<typeof readyScene>): Place => ({ name, seed: 7, plan: r.boot.plan, height: r.boot.terrain.height, material: r.boot.terrain.material, blocks: [...r.boot.world.blocks.keys()] });
+  // (Sea 19c, line 4) On boat-mend the check's piers (rows 112 to 130 by her berth) leave a gap a cog fits: neither the
+  // piers nor the lane are at fault. The way round them runs south to row 157, 4 to 8 columns outside the 18-column
+  // box the near search looks in, so the lane was kept as laid and she waited at the pier. The search over the whole
+  // sea (keepoff.ts `layRound`) finds it; a pier layout with no way at all leaves the route `walled` (her card says so).
   out.push(scene('boat-mend', readyScene(boatMend.from, 7, NOW, [], boatMend)));
   out.push(scene('goods', readyScene(goods.from, 7, NOW, [], goods)));
   out.push(scene('fleet', readyScene('fleet', 7, NOW, [])));
@@ -124,6 +130,10 @@ interface Tally {
   arrived: number;
   /** Where runs that did not come to the far end stopped. */
   stops?: string[];
+  /** (Sea 19c) On a lane built across from shore to shore: runs that stay at her berth, her card saying so. */
+  walled?: number;
+  /** (Sea 19c) Milliseconds each lane took to lay round what is built (the first time: nothing cached). */
+  layMs?: number[];
 }
 
 function check(p: Place): Tally[] {
@@ -216,8 +226,16 @@ function check(p: Place): Tally[] {
   const [cl, cb] = hullOf('cog');
   const laid = (r: SeaRoute): SeaRoute => (SeaRoute as unknown as { round?: (w: SeaRoute, s: unknown, l: number, b: number) => SeaRoute }).round?.(r, v.solid, cl, cb) ?? r;
   const berths = tally('berths (cog)');
+  // (Sea 19c) Each lane laid once, timed (the near search, then the whole sea where that finds nothing).
+  berths.layMs = [];
+  const laidOf = new Map<SeaRoute, SeaRoute>();
   for (const r0 of lanes) {
-    const r = laid(r0);
+    const t0 = performance.now();
+    laidOf.set(r0, laid(r0));
+    berths.layMs.push(Math.round(performance.now() - t0));
+  }
+  for (const r0 of lanes) {
+    const r = laidOf.get(r0)!;
     for (const s of [0, r.length]) {
       const a = r.at(s);
       const d = depthIn(truth, { x: a.x, z: a.z, heading: (((a.yaw * 180) / Math.PI + 180) % 360 + 360) % 360, long: cl, beam: cb });
@@ -232,15 +250,21 @@ function check(p: Place): Tally[] {
     const t = tally(craft);
     for (const r0 of lanes)
       for (const back of [false, true]) {
-        const r = laid(r0);
-        const lane = laneOf(r, 0, back);
-        const length = r.length;
+        const r = laidOf.get(r0)!;
+        // (Sea 19c) Each on the stretch the game sails: her ship OFF short of each end (fleet.system.ts), the trader
+        // BOW_OFF short of the town's end (towns.system.ts).
+        const ship = craft.startsWith('ship');
+        const lane = laneOf(r, ship ? 1.6 : 0, back);
+        const length = r.length - (ship ? 3.2 : 1.6);
         const way = back ? (s: number) => lane(length - s) : lane;
         const k = new Keeper(long, beam, way, 0);
         let worst = 0;
+        // (Sea 19c) Both turned as the game turns them (fleet.system.ts, towns.system.ts): 1.6 under way, 0.6 held.
+        let made = true;
         for (let s = 0; s < length / 1.8 + 30; s += 0.1) {
           const want = Math.min(length, k.s + 1.8 * 0.1);
-          const at = k.step(way, length, want, 0.1, [], v.solid, craft.startsWith('trader') ? 1.6 : Infinity);
+          const at = k.step(way, length, want, 0.1, [], v.solid, made ? 1.6 : 0.6);
+          made = !at.held;
           const d = depthIn(truth, { x: at.x, z: at.z, heading: at.heading, long, beam });
           worst = Math.max(worst, d);
           if (d > t.deepest) [t.deepest, t.where] = [d, `${back ? 'home' : 'out'} at ${at.s.toFixed(1)} of ${length.toFixed(0)}, ${at.x.toFixed(1)},${at.z.toFixed(1)}`];
@@ -248,6 +272,8 @@ function check(p: Place): Tally[] {
         t.runs++;
         if (worst > SOLID_TOL) t.through++;
         if (k.s >= length - 0.5) t.arrived++;
+        // (Sea 19c) Walled off: the game keeps her at her berth (ply.ts, trader.ts) and her card says why.
+        else if (r.walled && wayLines.line('way.walled')) t.walled = (t.walled ?? 0) + 1;
         else (t.stops ??= []).push(`${back ? 'home' : 'out'} held at ${k.s.toFixed(1)} of ${length.toFixed(1)}, ${k.x.toFixed(1)},${k.z.toFixed(1)}`);
       }
   }
@@ -358,5 +384,7 @@ describe('Sea 19: nothing passes through a pier (the headless check)', () => {
     if (process.env.SEA19_OUT) writeFileSync(process.env.SEA19_OUT, JSON.stringify(all, null, 1));
     expect(all.reduce((n, t) => n + t.runs, 0)).toBeGreaterThan(only ? 20 : 200);
     expect(through.map((t) => `${t.place}, ${t.craft}: ${t.through} of ${t.runs} runs through, ${t.deepest.toFixed(2)} deep (${t.where})`)).toEqual([]);
+    // (Sea 19c) Every lane run comes to the far end of its lane, or its lane is walled off and her card says so.
+    expect(all.flatMap((t) => (t.stops ?? []).map((w) => `${t.place}, ${t.craft}: ${w}`))).toEqual([]);
   }, 600_000);
 });
