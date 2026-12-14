@@ -1,12 +1,16 @@
 // L32 · Stranded. A home with no route to any floor keeps its people within
 // two cells of the door: one sits on the step, the others tend pots.
+// Since the walkers fix (253c3f03, Derek: nobody passes through the ground) a face of two to
+// NAV.ladderMax levels is climbed on a ladder, so this mesa has a way down and nobody here is
+// stranded. The stranded home itself, on a mesa too high for a ladder, is the unit test
+// src/rules/life/L32.stranded.test.ts. The terrain stays as it was: it is in the Free build's digest.
 
 import { scenario } from '@/scenario';
 
 export default scenario({
   name: 'L32.stranded',
   seed: 46,
-  about: 'A house on a mesa with no way down, and one with a street: only the first is stranded.',
+  about: 'A house on a mesa a ladder climbs, and one with a street: neither is stranded.',
   terrain(t) {
     t.flat(1);
     t.rect(20, 10, 25, 15, 3);
@@ -23,16 +27,9 @@ export default scenario({
   expect(_plan, dressing, check) {
     const nav = dressing.nav;
     const mesa = check.structure(22, 3, 12).id;
-    const stoops = check.sockets({ type: 'haunt-stoop' });
-    check.ok(stoops.length >= 2 && stoops.length <= 4, 'a step and a few pots');
-    check.ok(stoops.every((s) => s.structure === mesa), 'only the mesa house is stranded');
-    check.equal(stoops.filter((s) => s.name === 'step').length, 1, 'steps to sit on');
-    check.ok(stoops.every((s) => nav.nodeAt.has(s.cell)), 'all on the walking graph');
-    // Within two cells of the door.
+    check.ok(nav.links.some((l) => l.via === 'ladder'), 'a ladder down the mesa');
+    check.equal(check.sockets({ type: 'haunt-stoop' }).length, 0, 'stranded homes');
     const door = nav.doors[nav.doorsOf.get(mesa)!.find((i) => nav.doors[i]!.node >= 0)!]!;
-    const at = nav.nodes[door.node]!.cell;
-    const far = (c: number): number => Math.abs((c & 63) - (at & 63)) + Math.abs(((c >> 6) & 63) - ((at >> 6) & 63));
-    check.ok(stoops.every((s) => far(s.cell) <= 2), 'within two cells of the door');
-    check.equal(nav.partFloors[nav.part[door.node]!], 0, 'floor cells reachable from the mesa');
+    check.ok(nav.partFloors[nav.part[door.node]!]! > 0, 'the mesa reaches the street');
   },
 });

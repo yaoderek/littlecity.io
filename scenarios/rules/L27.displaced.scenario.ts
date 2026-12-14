@@ -1,17 +1,21 @@
 // L27 · Displaced. Where newcomers come ashore for each home, and where
 // those whose home is gone walk off. (The hop, the leaving and the arriving
 // are the crowd's: src/life/people/crowd.test.ts.)
+// Since the walkers fix (253c3f03, Derek: nobody passes through the ground) a face of two to
+// NAV.ladderMax levels is climbed on a ladder, so the mesa here has a way up and its house is
+// reached from the water like the others. A home with no way at all is L32's unit test
+// (src/rules/life/L32.stranded.test.ts). The terrain stays as it was: it is in the Free build's digest.
 
 import { scenario } from '@/scenario';
 
 export default scenario({
   name: 'L27.displaced',
   seed: 45,
-  about: 'A dock on the west shore, a beach to the south, a house on a mesa with no way up: arrivals by the dock, ways out at the water and the street ends.',
+  about: 'A dock on the west shore, a beach to the south, a house on a mesa climbed by a ladder: arrivals by the dock, ways out at the water and the street ends.',
   terrain(t) {
     t.flat(1);
     t.water(4, 30, 43, 43);
-    t.rect(30, 8, 34, 12, 3); // a mesa nobody can climb
+    t.rect(30, 8, 34, 12, 3); // a mesa two levels up: a ladder climbs it
   },
   build(b) {
     for (let x = 3; x >= 1; x--) b.block('dock', x, 0, 16);
@@ -33,8 +37,9 @@ export default scenario({
     check.equal(surface(of(14, 1, 14)[0]!.cell), 'deck', 'the second house lands at');
     // The beach house is much nearer the beach than the dock.
     check.equal(surface(of(24, 1, 26)[0]!.cell), 'sand', 'the beach house lands at');
-    // The mesa has no route to the water: its people are simply there.
-    check.equal(of(32, 3, 10).length, 0, 'landings for the house on the mesa');
+    // The mesa is climbed on a ladder: its house has its landing too.
+    check.ok(nav.links.some((l) => l.via === 'ladder'), 'a ladder up the mesa');
+    check.equal(of(32, 3, 10).length, 1, 'landings for the house on the mesa');
     // Ways out: the dock's cells, some of the beach, the end of the street.
     const outs = check.sockets({ type: 'way-out' });
     check.ok(outs.length >= 5, 'several ways out');

@@ -111,8 +111,9 @@ describe('the list', () => {
 
 describe('the pictures', () => {
   const dir = path.resolve(__dirname, '../../public/guide');
-  // clips/: the buildings' clips (below); spring/: the festival's Spring Festival picture (src/ui/guide.ts).
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.') && f !== 'clips' && f !== 'spring') : [];
+  // clips/: the buildings' clips (below); spring/: the festival's Spring Festival picture (src/ui/guide.ts);
+  // first/: Empire's almanac pictures of the two first shapes, the Long and the Tall house (src/ui/lights/almanac.ts).
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.') && f !== 'clips' && f !== 'spring' && f !== 'first') : [];
 
   test('every entry has its picture, small enough to load quickly', () => {
     let total = 0;
