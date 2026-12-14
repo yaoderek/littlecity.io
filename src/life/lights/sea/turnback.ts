@@ -35,7 +35,7 @@ export const TURNBACK = {
   /** Seconds "Safe water" stays. */
   safe: 2.5,
   /** The arrow's margins from the screen's edges (pixels): clear of the note above and the keys and Leave below. */
-  edge: { side: 34, top: 78, bottom: 86 },
+  edge: { side: 42, top: 86, bottom: 94 },
 } as const;
 
 export type Warning = 'near' | 'rough' | 'taking-1' | 'taking-2' | 'taking-3';

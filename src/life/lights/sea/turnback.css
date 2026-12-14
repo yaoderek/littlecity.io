@@ -16,15 +16,15 @@
   opacity: 0.8;
 }
 
-/* The way home: a small rounded arrowhead at the screen's edge, in the warm of lit water, pointing to the nearest
+/* The way home: a rounded (40px: Derek must see it at a glance) arrowhead at the screen's edge, in the warm of lit water, pointing to the nearest
    light. It stands still (eased round as she turns) and fades in and out. */
 .lc-sea-home {
   position: absolute;
   left: 0;
   top: 0;
-  width: 24px;
-  height: 24px;
-  margin: -12px 0 0 -12px;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.6s ease;
@@ -40,6 +40,6 @@
 .lc-sea-home path {
   fill: #ffe7a8;
   stroke: #3a2e26;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linejoin: round;
 }
