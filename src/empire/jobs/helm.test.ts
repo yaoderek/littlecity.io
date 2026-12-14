@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { HELM_VIEW, helmJob } from './helm';
+import { AIM_HOLD, aimHoldStep, aimHoldTurn, aimOnFoe, HELM_VIEW, helmJob } from './helm';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
@@ -85,5 +85,47 @@ describe('the helm', () => {
     job.step(0.05, { ...none, act: true });
     expect(clicks).toEqual([[300, 200]]);
     expect(acts()).toBe(1);
+  });
+});
+
+describe('the aim holds the view (Fighting 10c)', () => {
+  // A sloop 4 long and 1.2 wide lying east–west (heading 90: her bow to −x).
+  const sloop = { x: 50, z: 50, long: 4, beam: 1.2, heading: 90 };
+
+  test('a circle on the hull, or within one hull length of it, is on the foe; farther off it is not', () => {
+    expect(aimOnFoe({ x: 50, z: 50, r: 0.8 }, [sloop])).toBe(true);
+    // Off her bow: the hull ends at x 48; one length (4) and the circle's radius (1) beyond is the limit.
+    expect(aimOnFoe({ x: 48 - 4 - 1 + 0.1, z: 50, r: 1 }, [sloop])).toBe(true);
+    expect(aimOnFoe({ x: 48 - 4 - 1 - 0.2, z: 50, r: 1 }, [sloop])).toBe(false);
+    // Abeam: the hull's side is at z 50.6.
+    expect(aimOnFoe({ x: 50, z: 50.6 + 4 + 1 - 0.1, r: 1 }, [sloop])).toBe(true);
+    expect(aimOnFoe({ x: 50, z: 50.6 + 4 + 1 + 0.2, r: 1 }, [sloop])).toBe(false);
+    // Lying north–south the same point abeam is now off her bow, nearer.
+    expect(aimOnFoe({ x: 50, z: 50.6 + 4 + 1 + 0.2, r: 1 }, [{ ...sloop, heading: 0 }])).toBe(true);
+    expect(aimOnFoe({ x: 50, z: 50, r: 1 }, [])).toBe(false);
+  });
+
+  test('on the foe the edge turn eases to nothing within 0.3 s, and comes back as smoothly off it', () => {
+    expect(AIM_HOLD.ease).toBeLessThanOrEqual(0.3);
+    let hold = 0;
+    const turns: number[] = [];
+    for (let t = 0; t < 0.3 + 1e-9; t += 1 / 60) {
+      hold = aimHoldStep(hold, true, 1 / 60);
+      turns.push(aimHoldTurn(hold));
+    }
+    expect(turns[turns.length - 1]).toBe(0);
+    // Never a jolt: each frame's change is small, and it only falls.
+    for (let i = 1; i < turns.length; i++) {
+      expect(turns[i]!).toBeLessThanOrEqual(turns[i - 1]!);
+      expect(turns[i - 1]! - turns[i]!).toBeLessThan(0.1);
+    }
+    const back: number[] = [];
+    for (let t = 0; t < 0.3 + 1e-9; t += 1 / 60) {
+      hold = aimHoldStep(hold, false, 1 / 60);
+      back.push(aimHoldTurn(hold));
+    }
+    expect(back[0]!).toBeLessThan(0.1);
+    expect(back[back.length - 1]).toBe(1);
+    for (let i = 1; i < back.length; i++) expect(back[i]! - back[i - 1]!).toBeLessThan(0.1);
   });
 });

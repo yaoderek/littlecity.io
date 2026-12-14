@@ -29,7 +29,7 @@ import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
-import { HELM_VIEW, helmJob, type HelmJob } from '@/empire/jobs/helm';
+import { aimHoldStep, aimHoldTurn, aimOnFoe, HELM_VIEW, helmJob, type HelmJob } from '@/empire/jobs/helm';
 import { GLIDE_IN } from '@/empire/jobs/glide';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
@@ -126,8 +126,8 @@ export interface Sea {
     act: { id: string; name: string; word: string; can: boolean } | null;
     reach: string[];
     /** (Order 10) The view in a fight: what it holds, whether it is still easing, and her and each held foe as boxes on the screen. */
-    /** (Fighting 10b) The cursor's look: degrees the view is turned round her (+: to her left), its speed now (−1 … 1), the cursor. */
-    look: { yaw: number; rate: number; cursor: { x: number; y: number; over: boolean } | null };
+    /** (Fighting 10b) The cursor's look: degrees the view is turned round her (+: to her left), its speed now (−1 … 1), the cursor. (10c) hold: 1, the circle on a foe stills the turn. */
+    look: { yaw: number; rate: number; hold: number; cursor: { x: number; y: number; over: boolean } | null };
     /** (Fighting 10b) The circle as drawn: where, its radius, the weapon, seconds to load, how far drawn round (1: loaded), held at the reach. */
     aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null;
     /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
@@ -458,8 +458,9 @@ export function startSea(host: SeaHost): Sea {
   // Where the mouse's cursor is over the canvas (CSS pixels), and whether it is over a card or a button (it then
   // turns nothing and draws no circle); null off the window. Each frame at a helm the helm's own eye is turned
   // round her by `look.yaw`, which the cursor near an edge swings (HELM_VIEW.turn at the very edge), eased.
+  // (Fighting 10c) `hold` (0 … 1): the cursor's circle lies on a foe, and the edge turn eases to nothing (helm.ts).
   let cursor: { x: number; y: number; over: boolean } | null = null;
-  const look = { yaw: 0, rate: 0, armed: false, at: 0, base: null as EyePose | null, shown: null as EyePose | null };
+  const look = { yaw: 0, rate: 0, hold: 0, armed: false, at: 0, base: null as EyePose | null, shown: null as EyePose | null };
   const onCursor = (e: PointerEvent): void => {
     if (e.pointerType === 'touch') return;
     const r = view.canvas.getBoundingClientRect();
@@ -1305,12 +1306,15 @@ export function startSea(host: SeaHost): Sea {
         const want = look.armed && look.at > GLIDE_IN && cursor && !cursor.over ? cursorTurn(cursor.x, W()) : 0;
         look.rate += (want - look.rate) * Math.min(1, dt / CURSOR.ease);
         if (Math.abs(look.rate) < 1e-4 && want === 0) look.rate = 0;
-        look.yaw = ((((look.yaw - look.rate * HELM_VIEW.turn * dt) % 360) + 540) % 360) - 180;
+        // (Fighting 10c) The aim holds the view: the circle (as last drawn) on a foe's hull or within a hull's
+        // length of it, the turn eases to nothing in 0.3 s; off it, back as smoothly.
+        look.hold = aimHoldStep(look.hold, !!aimDrawn && aimOnFoe(aimDrawn, contentOf(empire, gun)?.foes() ?? []), dt);
+        look.yaw = ((((look.yaw - look.rate * aimHoldTurn(look.hold) * HELM_VIEW.turn * dt) % 360) + 540) % 360) - 180;
         look.base = base;
         helmEye = look.yaw === 0 ? base : turnEye(base, b.x, b.z, look.yaw);
         view.setEyeCamera(helmEye);
         look.shown = helmEye;
-      } else Object.assign(look, { yaw: 0, rate: 0, armed: false, at: 0, base: null, shown: null });
+      } else Object.assign(look, { yaw: 0, rate: 0, hold: 0, armed: false, at: 0, base: null, shown: null });
       // At the helm: the one ring and the one word, as the helm's eye sees them. (Fighting 10b: never on a foe for
       // the gun; it is aimed by the cursor's circle and fired by a click, and E fires no gun.)
       const helming = host.jobs.frame.active === 'helm' && !!helmEye && !voyage.relighting;
@@ -1480,7 +1484,7 @@ export function startSea(host: SeaHost): Sea {
         answering: horizon.answering(),
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
-        look: { yaw: look.yaw, rate: look.rate, cursor: cursor ? { ...cursor } : null },
+        look: { yaw: look.yaw, rate: look.rate, hold: look.hold, cursor: cursor ? { ...cursor } : null },
         aim: aimDrawn ? { ...aimDrawn } : null,
         foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading })),
         falls: {

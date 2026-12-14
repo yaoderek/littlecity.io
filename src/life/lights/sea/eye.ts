@@ -49,15 +49,17 @@ export function seenOnScreen(view: { worldToScreen(p: [number, number, number]):
 
 /**
  * (Fighting 10b) The cursor leads the view at a helm: `still` of the half-screen's width round the middle turns
- * nothing; beyond it the turn grows smoothly to the full speed at `edge` (1: the screen's very edge); the speed
- * itself eases over `ease` seconds, so a look never starts or stops with a jolt.
+ * nothing (the dead middle); beyond it the turn grows smoothly to the full speed at `edge` (1: the screen's very
+ * edge); the speed itself eases over `ease` seconds, so a look never starts or stops with a jolt. (Fighting 10c: not
+ * `as const`, so the playtest panel, src/ui/lights/debug.ts, may set it while playing; kept in bounds here.)
  */
-export const CURSOR = { still: 0.5, edge: 0.96, ease: 0.3 } as const;
+export const CURSOR = { still: 0.5, edge: 0.96, ease: 0.3 };
 
 /** The part of the full turn (−1 … 1, + to the right) for the cursor at `x` CSS pixels across a `w`-wide screen. */
 export function cursorTurn(x: number, w: number): number {
   const u = (2 * x) / Math.max(1, w) - 1;
-  const a = Math.max(0, Math.min(1, (Math.abs(u) - CURSOR.still) / (CURSOR.edge - CURSOR.still)));
+  const still = Math.max(0, Math.min(0.9, CURSOR.still)), edge = Math.max(still + 0.05, Math.min(1, CURSOR.edge));
+  const a = Math.max(0, Math.min(1, (Math.abs(u) - still) / (edge - still)));
   return Math.sign(u) * a * a * (3 - 2 * a);
 }
 
