@@ -181,3 +181,11 @@ off every hull and pier (`voyage.hulls()`, Sea 14 and 18). The first boat's "E t
 crosshair are Derek's: a visitor is acted on by a tap on it, as written. Gold comes as a coin only for one-time things.
 Neighbours 07 and 08 wait on this order. Browser: yes, port 5349; Fighting 06b runs beside on 5350. About 130 turns:
 stop at 150, Result written.
+
+## After the merge (director, 2026-12-14)
+Merged as far as it went. The Free line unchanged, typecheck and eslint clean, home tests 27 files and 139 passed,
+every-scene seeds 1, 7, 12, 23 all pass. Seen: `08-circle-town.png` (a dozen round the fire at dusk, warm, alive: the
+kind of thing Derek asks for) and `08-on-the-sand.png`, where the barrel lies up on the bank behind a blue house's
+roof, its tag over the roof: not on the wet sand. That comes first in 08b. Next: 08b (the tide seen and its keepsakes,
+with the landing's two at the first night's fire and the windows going dark one by one), then 08c (the storyteller)
+and 08d (the lamplighter) as written above. Neighbours 07 and 08 are unblocked.
