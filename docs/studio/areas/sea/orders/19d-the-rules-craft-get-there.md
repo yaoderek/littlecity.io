@@ -131,3 +131,17 @@ lays its way. Seed 12's sloop at bearings 90 and 330 is named and mended, or cou
 Done: solid-check passes at 190 of 200 fleet orders arriving (walled runs counted, each with its reason
 true), the hulk 34 of 37, the sloop 33 of 35, 0 through; fleet.test.ts and the duel's tests pass; the two
 balance numbers rerun.
+
+## Result, second builder (commit 7cfadfcb)
+**What changed** (`keepoff.ts`, `fleet.rules.ts`, `fleet.test.ts`, `duel.rules.ts`, `solid-check.test.ts`; nothing in the berth code).
+- Ask 2: `wayRound` lays from her own pose when she lies clear. Lying hard by a pier, it returns `clear`: a short search over poses (ahead or astern a quarter column, or a turn in place) to the first pose with the bow on a clear line to her way, and the fleet carries it out before laying again. The search no longer slips her through a gap only her beam fits.
+- A fleet ship held a second time lays round her own ships lying still (`withHulls`).
+- Ask 1: her hulls never go deeper into each other. A step that would is taken again keeping off every ship of hers. The islet test now checks hull overlap at every tick against the overlap at the moorings (a first boat and a cog moored bow to stern lie 0.22 into each other there). fleet.test.ts passes.
+- Walled is now judged apart by `reaches` (a pose search that may also slide sideways). Only runs it cannot bring within 8 (sloop 10) count. 7 of the first builder's 16 were not truly walled. The sloop's walled way now ends at the nearest water (bearing 150 now closes).
+
+**Numbers.** Before (471ede93, judged honestly): fleet 177 + 9 walled = 186 at best. Last full run before the overlap fix: fleet 177 + 9 = 186, hulk 36/37, sloop 33/35 (0 walled), 0 through. After the overlap fix, half the places: fleet 94 + 3 of 108, down 5 (seed 12 cog-1 held at 88.5,58.6 for five orders).
+Balance: three against five lost 0.85 before, 0.91 after (0.85 without the overlap fix). Hand that leads: never 1, half 18, every 20, as before.
+
+**Not done.** Fleet under 190, so the full check fails. Seed 12's sloop at bearings 90 and 330 is still held: reachable, not walled.
+
+**Asks.** Hulls never overlapping costs balance (0.85 to 0.91). Which gives way? A follow-up for seed 12's inlet.
