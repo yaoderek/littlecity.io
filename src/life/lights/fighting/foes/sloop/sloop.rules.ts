@@ -9,12 +9,15 @@
 // answer for it. Lighthouse 4 (Wreckers' Rock) places `wreckers` and asks `beaten(ctx, 'wreckers')` in its claim's
 // `ready()`. Pure.
 //
+// (Lighthouses 07) One added option: `placeSloop(…, holds)` lays one that holds its place (`moves: 'hold'`) until a
+// ship of hers it sees comes within `holds` columns of it, and hunts from then on (`woke`, saved). Left out: it hunts.
+//
 // Its bag (`state.content.sloop`): each sloop by its id: where it lies, its bow, its home, the hits it has taken,
 // struck (beaten, flag down) and won (taken by her); and each one asked for before the water was known.
 
 import { HELM } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
-import type { FoeArms } from '@/empire/lights/fighting/foes';
+import { shipsSeen, type FoeArms } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 
@@ -55,17 +58,21 @@ export interface SloopShip {
   taken: number;
   struck: boolean;
   won: boolean;
+  /** (Lighthouses 07) It holds its place until a ship of hers comes within this many columns, then hunts (left out: it hunts). */
+  holds?: number;
+  /** It has seen her within `holds`: it hunts. */
+  woke?: boolean;
 }
 
 export interface SloopBag {
   ships: Record<string, SloopShip>;
   /** Asked for before the water was known: laid on the first tick that knows it. */
-  waiting: Record<string, { x: number; z: number; r: number }>;
+  waiting: Record<string, { x: number; z: number; r: number; holds?: number }>;
 }
 
 export interface Sloops {
-  /** Places sloop `id` on the open water nearest `home`, its home water a circle of `radius` there; nothing if already placed. */
-  place(id: string, home: SloopHome, radius: number): void;
+  /** Places sloop `id` on the open water nearest `home`, its home water a circle of `radius` there; nothing if already placed. `holds`: it holds till she is that near. */
+  place(id: string, home: SloopHome, radius: number, holds?: number): void;
   /** Lays sloop `id` at (x, z) now, its bow at `heading` (a prepared scene), its home water the circle `home`. */
   lay(id: string, x: number, z: number, heading: number, home: { x: number; z: number; r: number }): void;
   /** Struck (beaten): its flag is down, whether or not it has been taken since. */
@@ -83,13 +90,14 @@ const circle = (x: unknown): { x: number; z: number; r: number } | null => {
   return Number.isFinite(o.x) && Number.isFinite(o.z) && num(o.r, 0) > 0 ? { x: o.x as number, z: o.z as number, r: o.r as number } : null;
 };
 const foeId = (id: string): string => `sloop-${id}`;
+const holdsOf = (x: unknown): number | undefined => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : undefined);
 
 /** Each empire's sloops, by its context (so other content asks through `placeSloop`, `beaten`, `taken`). */
 const byCtx = new WeakMap<Ctx, Sloops>();
 
-/** Places sloop `id` on the open water nearest `home` (once), its home water a circle of `radius`. */
-export function placeSloop(ctx: Ctx, id: string, home: SloopHome, radius: number): void {
-  byCtx.get(ctx)?.place(id, home, radius);
+/** Places sloop `id` on the open water nearest `home` (once), its home water a circle of `radius`; `holds`: it holds its place till she is that near. */
+export function placeSloop(ctx: Ctx, id: string, home: SloopHome, radius: number, holds?: number): void {
+  byCtx.get(ctx)?.place(id, home, radius, holds);
 }
 
 /** Sloop `id` has struck its flag (beaten). */
@@ -120,11 +128,13 @@ export default defineRules<SloopBag, Sloops>({
         struck,
         won: struck && s.won === true,
       };
+      const holds = holdsOf(s.holds);
+      if (holds !== undefined) Object.assign(ships[id]!, { holds, woke: s.woke === true });
     }
     const waiting: SloopBag['waiting'] = {};
     for (const [id, raw] of Object.entries(rec(o.waiting))) {
-      const c = circle(raw);
-      if (c && !ships[id]) waiting[id] = c;
+      const c = circle(raw), holds = holdsOf(rec(raw).holds);
+      if (c && !ships[id]) waiting[id] = holds !== undefined ? { ...c, holds } : c;
     }
     return { ships, waiting };
   },
@@ -150,17 +160,18 @@ export default defineRules<SloopBag, Sloops>({
       bag.ships[id] = { x, z, heading, home: { x: home.x, z: home.z, r: Math.max(1, home.r) }, taken: 0, struck: false, won: false };
       delete bag.waiting[id];
     }
-    function settle(id: string, c: { x: number; z: number; r: number }): boolean {
+    function settle(id: string, c: { x: number; z: number; r: number; holds?: number }): boolean {
       if (!ctx.isWater) return false;
       const at = nearest(c.x, c.z);
       if (!at) return false;
-      bag.ships[id] = { ...at, heading: 0, home: { x: c.x, z: c.z, r: Math.max(1, c.r) }, taken: 0, struck: false, won: false };
+      bag.ships[id] = { ...at, heading: 0, home: { x: c.x, z: c.z, r: Math.max(1, c.r) }, taken: 0, struck: false, won: false, ...(c.holds !== undefined ? { holds: c.holds, woke: false } : {}) };
       delete bag.waiting[id];
       return true;
     }
-    function place(id: string, home: SloopHome, radius: number): void {
+    function place(id: string, home: SloopHome, radius: number, holds?: number): void {
       if (bag.ships[id] || bag.waiting[id] || !Number.isFinite(home.x) || !Number.isFinite(home.z) || !(radius > 0)) return;
-      const c = { x: home.x, z: home.z, r: radius };
+      const h = holdsOf(holds);
+      const c = { x: home.x, z: home.z, r: radius, ...(h !== undefined ? { holds: h } : {}) };
       if (!settle(id, c)) bag.waiting[id] = c;
     }
     const ofFoe = (fid: string): [string, SloopShip] | null => {
@@ -186,7 +197,7 @@ export default defineRules<SloopBag, Sloops>({
             afloat: true,
             armed: SLOOP.armed,
             boards: true,
-            moves: 'hunt' as const,
+            moves: s.holds !== undefined && !s.woke ? ('hold' as const) : ('hunt' as const),
             home: s.home,
             speed: SLOOP.speed,
           })),
@@ -230,6 +241,14 @@ export default defineRules<SloopBag, Sloops>({
       tick() {
         let changed = false;
         for (const [id, c] of Object.entries(bag.waiting)) if (settle(id, c)) changed = true;
+        // One that holds wakes once a ship of hers it sees comes within `holds` of it.
+        for (const s of Object.values(bag.ships)) {
+          if (s.holds === undefined || s.woke || s.struck) continue;
+          if (shipsSeen(ctx).some((o) => Math.hypot(o.x - s.x, o.z - s.z) <= s.holds!)) {
+            s.woke = true;
+            changed = true;
+          }
+        }
         return changed;
       },
       api,

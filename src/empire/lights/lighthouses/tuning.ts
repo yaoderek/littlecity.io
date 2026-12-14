@@ -24,6 +24,8 @@ export const CHAIN = {
   carried: { 2: [{ what: 'oil', count: 4 }], 3: [{ what: 'blocks', count: 40 }] } as Partial<Record<number, readonly { what: 'oil' | 'blocks'; count: number }[]>>,
   /** A plain lighthouse's gift (a number nobody claims): blocks. */
   plainGift: 12,
+  /** Wreckers' Rock's gift (number 4): their hoard, gold home once when it is relit. */
+  hoard: 1500,
 } as const;
 
 /**
