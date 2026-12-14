@@ -37,7 +37,7 @@ import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { columnTops, herRuns, lieAt, pierSearch, pierTown, runInSight, type PierView } from '@/life/lights/sea/pier-run';
+import { columnTops, herRunsJob, lieAt, pierSearch, pierTown, runInSight, type Job, type PierView } from '@/life/lights/sea/pier-run';
 import { findsOf } from '@/life/lights/finds/finds';
 import { seaOf } from '@/life/lights/sea/show';
 import { townsOf } from '@/life/lights/towns/show';
@@ -659,10 +659,11 @@ export function createGuide(o: {
   // first the tray's Dock may stand on: one source, never swapped for another because the view has turned. Kept while she builds along it (the squares still to
   // build stay marked); looked for again when the town changes. (Sea 19h) Looked for after the frame (pier-run.ts
   // `pierSearch`), never inside an edit or a tap: the squares come when it answers; a town already looked at, at once.
+  // (Sea 19i) A slice at a time (`herRunsJob`), each in its own idle callback: never a frozen page.
   let pierRun: P2[] | null | undefined, pierWas: P2[] | null = null;
   const dockAt = (q: P2): boolean => (o.game.world.blocks.get(key(q.x, 0, q.z)) as { kind?: string } | undefined)?.kind === 'dock';
   const pierLeft = (): (P2 & { y: number })[] => (pierRun ?? []).filter((q) => !dockAt(q)).map((q) => ({ ...q, y: SEA_Y }));
-  const findPier = (): P2[] | null => {
+  const findPier = function* (): Job<P2[] | null> {
     // (The wreck as the beach lays her: her heading too, so the squares keep off her hull.)
     const wreck = o.source.wreck?.() ?? null;
     if (!wreck) return null;
@@ -670,7 +671,7 @@ export function createGuide(o: {
     // draws them stay open, the wrecks at sea among the world's finds; in sight from the view the town opens on first.
     const v = seaOf(o.stage)?.voyage ?? null;
     const town = { height: o.game.shape.terrain.height, blocks: o.game.world.blocks, finds: findsOf(o.stage)?.finds ?? [], from: v?.berth ?? null, towns: townsOf(o.stage)?.towns ?? [], wreck };
-    return herRuns(town, 10).find((run) => run.every((q) => canBlock(q.x, q.z, 'dock'))) ?? null;
+    return (yield* herRunsJob(town, 10)).find((run) => run.every((q) => canBlock(q.x, q.z, 'dock'))) ?? null;
   };
   const pierSearched = pierSearch({
     // (The town as it stands: what is built where, and her berth.)

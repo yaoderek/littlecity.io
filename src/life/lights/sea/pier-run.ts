@@ -10,7 +10,8 @@
 // her berth there (`pierLanes`, laid as the game lays it) ends more than SHORT columns off her hull lying alongside
 // (`offLie`): her ships come right in to the pier, never stop short of it. (Sea 19h) The guide and the scenes look
 // with one search over one sea (`herRuns`), and the guide asks for it after the frame (`pierSearch`): never inside an
-// edit or a tap. Owner: Sea.
+// edit or a tap. (Sea 19i) And never whole in one go: the search is a job in steps (`herRunsJob`, `Job`) that
+// `pierSearch` runs a slice at a time (SLICE_MS each), one idle callback per slice; `herRuns` runs it whole. Owner: Sea.
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Found } from '@/empire/lights/home/gold';
@@ -19,11 +20,26 @@ import { layRound, type DrawnWay } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, hullOf, HULL, type Solid } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { SeaRoute } from '@/life/lights/towns/trader';
-import { traderWay } from '@/world/big/towns';
+import { seaPath } from '@/world/big/finds';
+import { traderSea } from '@/world/big/towns';
 
 export interface P2 {
   x: number;
   z: number;
+}
+
+/**
+ * (Sea 19i) A search in steps: it yields between pieces of work (a way laid, a lane tested), each a few ms, and
+ * returns its answer. `whole` runs it to the end; `pierSearch` a slice at a time.
+ */
+export type Job<T> = Generator<void, T, void>;
+
+/** (Sea 19i) A job run to its end, at once. */
+export function whole<T>(job: Job<T>): T {
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value;
+  }
 }
 
 export interface PierGround {
@@ -58,21 +74,56 @@ export interface PierSea {
  * (src/world/big/towns.ts `traderWay`), at most three.
  */
 export function pierSea(o: { size: number; height: Uint8Array; blocks: Iterable<CellKey>; wrecks?: readonly P2[]; from: P2; towns: readonly { berth: P2 }[] }): PierSea {
+  return whole(pierSeaJob(o));
+}
+
+/** (Sea 19i) `pierSea` in steps: a step for the solid and the trader's open water, one for each way. */
+export function* pierSeaJob(o: { size: number; height: Uint8Array; blocks: Iterable<CellKey>; wrecks?: readonly P2[]; from: P2; towns: readonly { berth: P2 }[] }): Job<PierSea> {
   const atSea: number[] = [];
   for (const c of o.blocks) {
     const x = keyX(c), z = keyZ(c);
     if (x >= 0 && z >= 0 && x < o.size && z < o.size && (keyY(c) === 0 || o.height[x + z * o.size] === 0)) atSea.push(x + z * o.size);
   }
   const solid = solidOf(o.size, o.height, atSea, o.wrecks ?? []).solid;
+  const ground = { size: o.size, height: o.height, atSea, wrecks: o.wrecks ?? [], towns: o.towns };
+  yield;
+  traderOpen(ground);
+  yield;
   const col = (p: P2): number => Math.floor(p.x) + Math.floor(p.z) * o.size;
-  const from = col(o.from), set = new Set(atSea);
+  const from = col(o.from);
   const lanes: DrawnWay[] = [];
   for (const t of o.towns) {
-    const way = traderWay(o.height, o.size, set, from, col(t.berth));
+    const way = laneWay(ground, from, col(t.berth), []);
+    yield;
     if (way && way.length > 1) lanes.push(SeaRoute.fromColumns([from, ...way], o.size));
     if (lanes.length === 3) break;
   }
-  return { solid, lanes, ground: { size: o.size, height: o.height, atSea, wrecks: o.wrecks ?? [], towns: o.towns } };
+  return { solid, lanes, ground };
+}
+
+type SeaGround = NonNullable<PierSea['ground']>;
+
+/** (Sea 19i) The trader's open water of a sea's ground (`traderSea` over its blocks at sea), taken once per ground. */
+const tradersOpen = new WeakMap<SeaGround, { dl: Uint8Array; open: Uint8Array }>();
+function traderOpen(g: SeaGround): { dl: Uint8Array; open: Uint8Array } {
+  let t = tradersOpen.get(g);
+  if (!t) {
+    const sea = traderSea(g.height, g.size, new Set(g.atSea));
+    const open = new Uint8Array(g.size * g.size);
+    for (let c = 0; c < open.length; c++) open[c] = sea.open(c) ? 1 : 0;
+    tradersOpen.set(g, (t = { dl: sea.dl, open }));
+  }
+  return t;
+}
+
+/**
+ * (Sea 19i) The trader's way from column `from` to `to` with the columns `run` built too: the very way
+ * src/world/big/towns.ts `traderWay` lays over the ground's blocks at sea and `run` (its `seaPath` over its
+ * `traderSea`), with the open water taken once per ground (`traderOpen`) instead of once per way.
+ */
+export function laneWay(g: SeaGround, from: number, to: number, run: readonly number[]): number[] | null {
+  const t = traderOpen(g);
+  return seaPath(g.size, t.dl, (c) => c === from || c === to || (t.open[c] === 1 && !run.includes(c)), from, (c) => c === to);
 }
 
 /** (Sea 19h) What her pier is looked for in, as the guide and the scenes alike gather it (`herRuns`). */
@@ -97,13 +148,19 @@ export interface HerTown {
  * for both (`pierSea`, the wrecks among the finds), so the squares marked are the runs the scenes and tests check.
  */
 export function herRuns(town: HerTown, max: number): P2[][] {
+  return whole(herRunsJob(town, max));
+}
+
+/** (Sea 19i) `herRuns` in steps, for `pierSearch` to run a slice at a time. */
+export function* herRunsJob(town: HerTown, max: number): Job<P2[][]> {
   const h = town.height, size = Math.round(Math.sqrt(h.length));
   const inb = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size;
   const ground: PierGround = { water: (x, z) => inb(x, z) && h[x + z * size] === 0, land: (x, z) => inb(x, z) && h[x + z * size]! > 0, block: (c) => town.blocks.has(c) };
   const wrecks = town.finds.filter((f) => f.kind === 'wreck');
-  const sea = town.from ? pierSea({ size, height: h, blocks: town.blocks.keys(), wrecks, from: town.from, towns: town.towns }) : null;
+  const sea = town.from ? yield* pierSeaJob({ size, height: h, blocks: town.blocks.keys(), wrecks, from: town.from, towns: town.towns }) : null;
   const view = { ...HOME_VIEW, top: columnTops(size, h, town.blocks.keys()) };
-  return pierRuns(ground, town.wreck, { sea, max, view });
+  yield;
+  return yield* pierRunsJob(ground, town.wreck, { sea, max, view });
 }
 
 /** (Sea 19g) Columns a lane's end at her pier may lie off her hull as she lies alongside it. */
@@ -116,17 +173,28 @@ export const SHORT = 1;
  * With the solid they are laid round. Null without the sea's ground (`pierSea` gives it).
  */
 export function pierLanes(sea: PierSea, run: readonly P2[], lie: P2): { solid: Solid; lanes: { town: P2; way: SeaRoute }[] } | null {
+  return whole(pierLanesJob(sea, run, lie));
+}
+
+/** (Sea 19i) `pierLanes` in steps: a step for each way, and one for laying it round. `enough`: no more after a lane it says yes to. */
+export function* pierLanesJob(sea: PierSea, run: readonly P2[], lie: P2, enough?: (lane: { town: P2; way: SeaRoute }) => boolean): Job<{ solid: Solid; lanes: { town: P2; way: SeaRoute }[] } | null> {
   const g = sea.ground;
   if (!g) return null;
-  const sea1 = [...g.atSea, ...run.map((q) => q.x + q.z * g.size)];
-  const solid = solidOf(g.size, g.height, sea1, g.wrecks).solid;
+  const built = run.map((q) => q.x + q.z * g.size);
+  const solid = solidOf(g.size, g.height, [...g.atSea, ...built], g.wrecks).solid;
   const col = (p: P2): number => Math.floor(p.x) + Math.floor(p.z) * g.size;
   const [long, beam] = hullOf('cog');
-  const home = col(lie), set = new Set(sea1);
+  const home = col(lie);
   const lanes: { town: P2; way: SeaRoute }[] = [];
   for (const t of g.towns) {
-    const way = traderWay(g.height, g.size, set, home, col(t.berth));
-    if (way && way.length > 1) lanes.push({ town: t.berth, way: SeaRoute.round(SeaRoute.fromColumns([home, ...way], g.size), solid, long, beam) });
+    // (src/world/big/towns.ts `traderWay` with the run built: `laneWay`.)
+    const way = laneWay(g, home, col(t.berth), built);
+    yield;
+    if (!way || way.length <= 1) continue;
+    const lane = { town: t.berth, way: SeaRoute.round(SeaRoute.fromColumns([home, ...way], g.size), solid, long, beam) };
+    lanes.push(lane);
+    yield;
+    if (enough?.(lane)) break;
   }
   return { solid, lanes };
 }
@@ -142,10 +210,18 @@ export function offLie(lie: PierLie, p: P2): number {
  * (Sea 19g) What `shortOf` found, by the world's land (its height map) and then by what it was asked: the guide looks
  * for her pier again at every change to the town, and a house on land changes no lane.
  */
-const shortFound = new WeakMap<Uint8Array, Map<string, number>>();
+const shortFound = new WeakMap<Uint8Array, Map<string, { worst: number; all: boolean }>>();
 
 /** (Sea 19g) The farthest any lane from her berth at `run` begins off her hull lying there (`offLie`); 0 with no lane. */
 export function shortOf(sea: PierSea, run: readonly P2[], lie: PierLie): number {
+  return whole(shortOfJob(sea, run, lie));
+}
+
+/**
+ * (Sea 19i) `shortOf` in steps (`pierLanesJob`'s). Given `over`, it stops at the first lane that begins farther than
+ * that off her hull and answers how far that one does: past `over`, as the whole answer would be, at a third of the work.
+ */
+export function* shortOfJob(sea: PierSea, run: readonly P2[], lie: PierLie, over = Infinity): Job<number> {
   const g = sea.ground;
   if (!g) return 0;
   let found = shortFound.get(g.height);
@@ -158,11 +234,13 @@ export function shortOf(sea: PierSea, run: readonly P2[], lie: PierLie): number 
     [lie.x, lie.z, lie.dx, lie.dz].join(','),
   ].join('|');
   const had = found.get(asked);
-  if (had !== undefined) return had;
+  if (had && (had.all || had.worst > over)) return had.worst;
+  const off = (l: { way: SeaRoute }): number => offLie(lie, l.way.points[0]!);
+  const laid = (yield* pierLanesJob(sea, run, lie, (l) => off(l) > over))?.lanes ?? [];
   let worst = 0;
-  for (const l of pierLanes(sea, run, lie)?.lanes ?? []) worst = Math.max(worst, offLie(lie, l.way.points[0]!));
+  for (const l of laid) worst = Math.max(worst, off(l));
   if (found.size >= 400) found.clear();
-  found.set(asked, worst);
+  found.set(asked, { worst, all: !(worst > over) });
   return worst;
 }
 
@@ -175,6 +253,34 @@ const AHEAD = [-45, -30, -15, 0, 15, 30, 45];
  * now has none with the run laid (keepoff.ts `layRound`: `walled`).
  */
 export function closesWater(sea: PierSea, run: readonly P2[]): boolean {
+  return whole(closesWaterJob(sea, run));
+}
+
+/**
+ * (Sea 19i) What `layRound` makes of each way from home with nothing new built (`asked`: every column it asked the
+ * solid about, as x * 65536 + z off 32768 each), once per sea. A run in none of those columns changes no answer it
+ * was given, so the way is laid as before: it is walled with the run only if it was walled without.
+ */
+const homeLanes = new WeakMap<PierSea, Map<DrawnWay, { asked: Set<number>; walled: boolean }>>();
+function laidBare(sea: PierSea, l: DrawnWay, long: number, beam: number): { asked: Set<number>; walled: boolean } {
+  let m = homeLanes.get(sea);
+  if (!m) homeLanes.set(sea, (m = new Map()));
+  let had = m.get(l);
+  if (!had) {
+    const asked = new Set<number>();
+    // (A solid of its own, so keepoff.ts keeps no grid between ways and every column is asked for here.)
+    const solid: Solid = (x, z) => {
+      asked.add(colOf(x, z));
+      return sea.solid(x, z);
+    };
+    m.set(l, (had = { asked, walled: layRound(l, solid, long, beam)?.walled === true }));
+  }
+  return had;
+}
+const colOf = (x: number, z: number): number => (Math.floor(x) + 32768) * 65536 + (Math.floor(z) + 32768);
+
+/** (Sea 19i) `closesWater` in steps: a step for each way from home laid with the run built. */
+export function* closesWaterJob(sea: PierSea, run: readonly P2[]): Job<boolean> {
   const cols = new Set(run.map((q) => `${q.x},${q.z}`));
   const solid: Solid = (x, z) => cols.has(`${Math.floor(x)},${Math.floor(z)}`) || sea.solid(x, z);
   const [long, beam] = hullOf('cog');
@@ -186,7 +292,18 @@ export function closesWater(sea: PierSea, run: readonly P2[]): boolean {
     const [dx, dz] = directionOf(out + off);
     for (let t = 0.05; t < beam; t += 0.05) if (solid(edge.x + dx * t, edge.z + dz * t)) return true;
   }
-  return sea.lanes.some((l) => layRound(l, solid, long, beam)?.walled === true && layRound(l, sea.solid, long, beam)?.walled !== true);
+  // (A way walled with the run built that was not walled before: Sea 19c. Laid with the run only where the run lies in
+  // a column the way's laying asked about: `laidBare`.)
+  const at = run.map((q) => colOf(q.x, q.z));
+  for (const l of sea.lanes) {
+    const bare = laidBare(sea, l, long, beam);
+    yield;
+    if (bare.walled || !at.some((c) => bare.asked.has(c))) continue;
+    const walled = layRound(l, solid, long, beam)?.walled === true;
+    yield;
+    if (walled) return true;
+  }
+  return false;
 }
 
 /** (Sea 16b) Least distance from the square at (x, z) to the wreck's hull lying at `w` (bow along its yaw). */
@@ -298,6 +415,15 @@ export function pierRuns(
   near: P2 & { yaw?: number },
   o: { reach?: number; sea?: PierSea | null; max?: number; view?: (PierView & { top: (x: number, z: number) => number }) | null } = {},
 ): P2[][] {
+  return whole(pierRunsJob(g, near, o));
+}
+
+/** (Sea 19i) `pierRuns` in steps: a step for the runs gathered, and for each looked at (its sight, its ways). */
+export function* pierRunsJob(
+  g: PierGround,
+  near: P2 & { yaw?: number },
+  o: { reach?: number; sea?: PierSea | null; max?: number; view?: (PierView & { top: (x: number, z: number) => number }) | null } = {},
+): Job<P2[][]> {
   const reach = o.reach ?? 16;
   const free = (x: number, z: number): boolean => g.water(x, z) && !g.block(key(x, 0, z));
   const found: { run: P2[]; score: number }[] = [];
@@ -328,6 +454,7 @@ export function pierRuns(
       }
     }
   found.sort((a, b) => a.score - b.score);
+  yield;
   // (Whether a run closes water is the dear test: looked at in order, only until enough are found. Sea 16c: with a
   // view, those in sight first, then the hidden ones.)
   const out: P2[][] = [];
@@ -335,14 +462,19 @@ export function pierRuns(
   const seen = (run: P2[]): boolean => !view || runInSight(view, view.top, run, lieAt(run, g.water, g.block));
   const sight = found.map(() => undefined as boolean | undefined);
   for (const want of view ? [true, false] : [true])
-    found.forEach((f, i) => {
-      if (out.length >= (o.max ?? Infinity)) return;
-      if ((sight[i] ??= seen(f.run)) !== want) return;
-      if (o.sea && closesWater(o.sea, f.run)) return;
+    for (let i = 0; i < found.length; i++) {
+      const f = found[i]!;
+      if (out.length >= (o.max ?? Infinity)) break;
+      if (sight[i] === undefined) {
+        sight[i] = seen(f.run);
+        yield;
+      }
+      if (sight[i] !== want) continue;
+      if (o.sea && (yield* closesWaterJob(o.sea, f.run))) continue;
       const lie = o.sea?.ground ? lieAt(f.run, g.water, g.block) : null;
-      if (o.sea && lie && shortOf(o.sea, f.run, lie) > SHORT) return;
+      if (o.sea && lie && (yield* shortOfJob(o.sea, f.run, lie, SHORT)) > SHORT) continue;
       out.push(f.run);
-    });
+    }
   return out;
 }
 
@@ -412,15 +544,44 @@ export function pierTown(blocks: Iterable<CellKey>, berth: P2 | null): string {
 /** (Sea 19h) Towns whose answer `pierSearch` keeps. */
 const KEPT_TOWNS = 16;
 
+/** (Sea 19i) The work (ms) one slice of a search does before it gives the page back: at most about this. */
+export const SLICE_MS = 6;
+
+/**
+ * (Sea 19i) One slice of `job`: steps while the time spent, and the last step's time again (the next is likely as
+ * long), stay within SLICE_MS; at least one step. Its answer when the job is done.
+ */
+export function sliceOf<T>(job: Job<T>, now: () => number = () => performance.now()): { done: true; value: T } | { done: false } {
+  const t0 = now();
+  for (;;) {
+    const s0 = now();
+    const r = job.next();
+    if (r.done) return { done: true, value: r.value };
+    const t = now();
+    if (t - t0 + (t - s0) > SLICE_MS) return { done: false };
+  }
+}
+
+const isJob = <T>(x: T | Job<T>): x is Job<T> => typeof x === 'object' && x !== null && typeof (x as Partial<Job<T>>).next === 'function';
+
 /**
  * (Sea 19h) Her pier looked for off the frame: `herRuns` takes up to 0.7 s the first time, so it never runs inside an
  * edit or a tap. `ask()` answers at once with the run she is building along (`kept`), or the one already found for
  * the town as it stands (`town`: a name for it); else it asks for `find` after the frame (`later`, `afterFrame`) and
- * answers undefined until it is found. An answer found for a town that has changed since is dropped.
+ * answers undefined until it is found. An answer found for a town that has changed since is dropped. (Sea 19i) `find`
+ * may give a job (`herRunsJob`): it is run a slice at a time (`sliceOf`, SLICE_MS), each slice in its own `later`,
+ * the town looked at before each; a town changed while it runs drops it, and the next `ask()` starts it again.
  */
-export function pierSearch(o: { town(): string; find(): P2[] | null; kept?(): P2[] | null; later?(fn: () => void): void }): { ask(): P2[] | null | undefined; waiting(): boolean } {
+export function pierSearch<T = P2[]>(o: {
+  town(): string;
+  find(): T | null | Job<T | null>;
+  kept?(): T | null;
+  later?(fn: () => void): void;
+  now?(): number;
+}): { ask(): T | null | undefined; waiting(): boolean } {
   const later = o.later ?? afterFrame;
-  const found = new Map<string, P2[] | null>();
+  const now = o.now ?? (() => performance.now());
+  const found = new Map<string, T | null>();
   let waiting: string | null = null;
   return {
     ask() {
@@ -430,13 +591,25 @@ export function pierSearch(o: { town(): string; find(): P2[] | null; kept?(): P2
       if (found.has(k)) return found.get(k);
       if (waiting !== k) {
         waiting = k;
-        later(() => {
-          if (waiting !== k) return;
+        let job: Job<T | null> | null = null;
+        const done = (v: T | null): void => {
           waiting = null;
-          if (o.town() !== k) return;
           if (found.size >= KEPT_TOWNS) found.clear();
-          found.set(k, o.find());
-        });
+          found.set(k, v);
+        };
+        const step = (): void => {
+          if (waiting !== k) return;
+          if (o.town() !== k) return void (waiting = null);
+          if (!job) {
+            const f = o.find();
+            if (!isJob(f)) return done(f);
+            job = f;
+          }
+          const r = sliceOf(job, now);
+          if (r.done) done(r.value);
+          else later(step);
+        };
+        later(step);
       }
       return undefined;
     },

@@ -2,7 +2,7 @@
 // away across a spit she would be brought all the way round.
 import { describe, expect, test } from 'vitest';
 import { key, type CellKey } from '@/core/grid';
-import { closesWater, columnTops, hiddenFrom, HOME_VIEW, HULL_CLEAR, lieAt, offHull, offLie, pierRuns, runInSight, wayOver, WRECK_CLEAR, type PierGround, type PierSea } from './pier-run';
+import { closesWater, closesWaterJob, columnTops, hiddenFrom, HOME_VIEW, HULL_CLEAR, lieAt, offHull, offLie, pierRuns, runInSight, sliceOf, SLICE_MS, wayOver, whole, WRECK_CLEAR, type Job, type PierGround, type PierSea } from './pier-run';
 import type { DrawnWay } from '@/empire/voyage/keepoff';
 import { hullOf } from '@/empire/voyage/sailing';
 
@@ -199,5 +199,52 @@ describe('the pier squares in sight (Sea 16c)', () => {
     expect(offLie(lie, { x: 11.625, z: 10 })).toBeCloseTo(1);
     expect(offLie(lie, { x: 10, z: 10 - 1.55 - 2 })).toBeCloseTo(2);
     expect(offLie(lie, { x: 10.625 + 3, z: 11.55 + 4 })).toBeCloseTo(5);
+  });
+});
+
+describe('the search in slices (Sea 19i)', () => {
+  /** A job of steps that cost `ms` each on the fake clock `t`, answering 'done'. */
+  const fake = (ms: number[]): { t: { now: number }; job: Job<string> } => {
+    const t = { now: 0 };
+    const job = (function* (): Job<string> {
+      for (const m of ms) {
+        t.now += m;
+        yield;
+      }
+      return 'done';
+    })();
+    return { t, job };
+  };
+  const run = (ms: number[]): { slices: number[]; value: string } => {
+    const { t, job } = fake(ms);
+    const slices: number[] = [];
+    for (;;) {
+      const t0 = t.now;
+      const r = sliceOf(job, () => t.now);
+      slices.push(t.now - t0);
+      if (r.done) return { slices, value: r.value };
+    }
+  };
+
+  test('each slice stops before the next step would take it past SLICE_MS, a step at least', () => {
+    const small = run(Array(40).fill(1));
+    expect(small.value).toBe('done');
+    expect(small.slices.reduce((a, b) => a + b, 0)).toBe(40);
+    for (const s of small.slices) expect(s).toBeLessThanOrEqual(SLICE_MS);
+    expect(small.slices.length).toBeLessThanOrEqual(14);
+    // (Steps of 4 ms: one a slice. A step far longer than the one before it is not foreseen: it ends its slice.)
+    expect(run([4, 4, 4]).slices).toEqual([4, 4, 4, 0]);
+    expect(run([1, 1, 9, 1, 1]).slices).toEqual([11, 2]);
+    expect(Math.max(...run([2, 3, 2, 3, 0.5, 0.5, 4, 1]).slices)).toBeLessThanOrEqual(SLICE_MS + 2);
+  });
+
+  test('a job run whole answers as run in slices', () => {
+    expect(whole(fake([1, 2, 3]).job)).toBe('done');
+    expect(run([1, 2, 3]).value).toBe('done');
+  });
+
+  test('closesWater in steps answers as closesWater', () => {
+    // (Strait 5: the run lies where the way is laid round, so it is laid again with the run; strait 6 too, unwalled.)
+    for (const wide of [5, 6, 9]) expect(whole(closesWaterJob(strait(wide).sea, across))).toBe(closesWater(strait(wide).sea, across));
   });
 });
