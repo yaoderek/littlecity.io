@@ -33,6 +33,8 @@ export type Pt = readonly [number, number];
 
 /** Samples per column of the distance field. */
 const FINE = 2;
+/** The sample at a column's middle, from its corner (FINE is even). */
+const MID = FINE >> 1;
 /** The fine grid's size, for the map open now (set by fine()). */
 let NX = 0,
   NZ = 0;
@@ -50,6 +52,11 @@ export interface SeaField {
   dist: Float32Array;
   /** Distance at any point (bilinear between samples; off the map: from the nearest sample). */
   at(x: number, z: number): number;
+  /**
+   * (Platform 09) The distance at the middle of column (x, z) of the map: the very number `at(x + 0.5, z + 0.5)`
+   * gives (the middle is a sample, so the blend there is that sample), read straight off it.
+   */
+  col(x: number, z: number): number;
 }
 
 /** The obstacle columns of a town: land, and every column with anything built in it. */
@@ -151,6 +158,9 @@ export function eagerSeaField(blocked: Uint8Array): SeaField {
       // Bilinear reading can overstate the distance a little between samples round a corner: take a bit off.
       return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz - 0.04;
     },
+    col(x, z) {
+      return dist[x * FINE + MID + (z * FINE + MID) * NX]! - 0.04;
+    },
   };
 }
 
@@ -168,6 +178,8 @@ export function lazySeaField(blocked: Uint8Array): SeaField {
   const dist = new Float32Array(nx * nz).fill(REACH);
   const tilesX = Math.ceil(SIZE_X / TILE), tilesZ = Math.ceil(SIZE_Z / TILE);
   const done = new Uint8Array(tilesX * tilesZ);
+  /** Each column: 0 not looked at yet, 1 open, 2 blocked all round, 3 blocked at the water's edge. */
+  const kinds = new Uint8Array(SIZE_X * SIZE_Z);
   const x0s = SCAN_X0, z0s = SCAN_Z0, x1s = SCAN_X1, z1s = SCAN_Z1;
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && blocked[columnIndex(x, z)] === 1;
   const tile = (tx: number, tz: number): void => {
@@ -180,20 +192,37 @@ export function lazySeaField(blocked: Uint8Array): SeaField {
     const cz0 = Math.max(z0s, tz * TILE - REACH - 1), cz1 = Math.min(z1s, (tz + 1) * TILE + REACH + 1);
     for (let z = cz0; z < cz1; z++) {
       for (let x = cx0; x < cx1; x++) {
-        if (!is(x, z)) continue;
-        let edge = false;
-        for (let dz = -1; dz <= 1 && !edge; dz++) for (let dx = -1; dx <= 1; dx++) if (!is(x + dx, z + dz) && x + dx >= 0 && z + dz >= 0 && x + dx < SIZE_X && z + dz < SIZE_Z) edge = true;
+        // (Platform 09) What a column is, worked out once for the field, not once for each tile it reaches.
+        const c = columnIndex(x, z);
+        let k = kinds[c]!;
+        if (k === 0) {
+          if (!is(x, z)) k = 1;
+          else {
+            let edge = false;
+            for (let dz = -1; dz <= 1 && !edge; dz++) for (let dx = -1; dx <= 1; dx++) if (!is(x + dx, z + dz) && x + dx >= 0 && z + dz >= 0 && x + dx < SIZE_X && z + dz < SIZE_Z) edge = true;
+            k = edge ? 3 : 2;
+          }
+          kinds[c] = k;
+        }
+        if (k === 1) continue;
+        const edge = k === 3;
         const reach = edge ? REACH : 0;
         const i0 = Math.max(si0, Math.floor((x - reach) * FINE)), i1 = Math.min(si1, Math.ceil((x + 1 + reach) * FINE));
         const j0 = Math.max(sj0, Math.floor((z - reach) * FINE)), j1 = Math.min(sj1, Math.ceil((z + 1 + reach) * FINE));
         for (let j = j0; j <= j1; j++) {
           const pz = j / FINE;
           const ez = pz < z ? z - pz : pz > z + 1 ? pz - z - 1 : 0;
+          const ez2 = ez * ez;
           for (let i = i0; i <= i1; i++) {
             const px = i / FINE;
             const ex = px < x ? x - px : px > x + 1 ? px - x - 1 : 0;
+            const cur = dist[i + j * nx]!;
+            // (Platform 09) A sample already nearer to another column than this one is skipped without its
+            // hypot: only where the square of this distance is certainly the larger (a margin far above any
+            // rounding), so every sample takes the very same least as before. A 256 world's sea: 28 ms → less.
+            if (edge && ex * ex + ez2 > cur * cur * (1 + 1e-9)) continue;
             const d = edge ? Math.hypot(ex, ez) : 0;
-            if (d < dist[i + j * nx]!) dist[i + j * nx] = d;
+            if (d < cur) dist[i + j * nx] = d;
           }
         }
       }
@@ -213,6 +242,11 @@ export function lazySeaField(blocked: Uint8Array): SeaField {
       const tx = fx - i, tz = fz - j;
       const a = dist[i + j * nx]!, b = dist[i + 1 + j * nx]!, c = dist[i + (j + 1) * nx]!, d = dist[i + 1 + (j + 1) * nx]!;
       return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz - 0.04;
+    },
+    col(x, z) {
+      const i = x * FINE + MID, j = z * FINE + MID;
+      need(i, j);
+      return dist[i + j * nx]! - 0.04;
     },
   };
 }
@@ -378,26 +412,27 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
   // (Perf, Lights: each column's room is read once, not once for each of its eight neighbours, and the queue
   // is kept in typed arrays. The same order of settling as before: least cost first, then least column, a
   // total order, so the same graph. A ship leaving on a 256 world searched the whole sea: a 230 ms frame.)
-  const room = new Float64Array(n).fill(NaN);
-  const roomAt = (x: number, z: number): number => {
-    const i = columnIndex(x, z);
-    let v = room[i]!;
-    if (v !== v) room[i] = v = field.at(x + 0.5, z + 0.5);
-    return v;
+  // (Platform 09: and the loop is written out, with no call per neighbour: whether a hull fits in a column is
+  // kept beside its room (0 not asked yet, 1 fits, 2 does not). The very same sums in the very same order, so
+  // the very same graph; `searchFrom` before this is kept in sea-graph.test.ts and the two are compared.)
+  const W = SIZE_X;
+  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1;
+  const room = new Float64Array(n);
+  const fits = new Uint8Array(n);
+  /** Whether a hull fits at column (x, z), its room read once (inMap first, as before). */
+  const ok = (x: number, z: number): boolean => {
+    if (x < X0 || z < Z0 || x >= X1 || z >= Z1) return false;
+    const i = x + z * W;
+    let f = fits[i]!;
+    if (f === 0) {
+      const v = field.col(x, z);
+      room[i] = v;
+      fits[i] = f = v >= r ? 1 : 2;
+    }
+    return f === 1;
   };
-  const ok = (x: number, z: number): boolean => inMap(x, z) && roomAt(x, z) >= r;
-  const start = columnIndex(sx, sz);
-  cost[start] = 0;
   let hd = new Float64Array(1024), hi = new Int32Array(1024);
   let size = 0;
-  const less = (a: number, b: number): boolean => hd[a]! < hd[b]! || (hd[a] === hd[b] && hi[a]! < hi[b]!);
-  const swap = (a: number, b: number): void => {
-    const d = hd[a]!, i = hi[a]!;
-    hd[a] = hd[b]!;
-    hi[a] = hi[b]!;
-    hd[b] = d;
-    hi[b] = i;
-  };
   const push = (d: number, i: number): void => {
     if (size === hd.length) {
       const nd = new Float64Array(size * 2), ni = new Int32Array(size * 2);
@@ -406,45 +441,58 @@ function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
       hd = nd;
       hi = ni;
     }
-    hd[size] = d;
-    hi[size] = i;
-    for (let k = size++; k > 0; ) {
+    let k = size++;
+    while (k > 0) {
       const p = (k - 1) >> 1;
-      if (!less(k, p)) break;
-      swap(k, p);
+      const pd = hd[p]!;
+      if (!(d < pd || (d === pd && i < hi[p]!))) break;
+      hd[k] = pd;
+      hi[k] = hi[p]!;
       k = p;
     }
+    hd[k] = d;
+    hi[k] = i;
   };
-  /** Takes the least off the queue into slot `size` (read hd[size], hi[size] after). */
-  const pop = (): void => {
-    swap(0, --size);
-    for (let k = 0; ; ) {
-      const l = 2 * k + 1, rr = l + 1;
-      let s = k;
-      if (l < size && less(l, s)) s = l;
-      if (rr < size && less(rr, s)) s = rr;
-      if (s === k) break;
-      swap(k, s);
-      k = s;
-    }
-  };
+  const start = columnIndex(sx, sz);
+  cost[start] = 0;
   push(0, start);
   const done = new Uint8Array(n);
+  const S2 = Math.SQRT2;
   while (size > 0) {
-    pop();
-    const d = hd[size]!, i = hi[size]!;
+    // Take the least off the queue.
+    const d = hd[0]!, i = hi[0]!;
+    size--;
+    if (size > 0) {
+      const ld = hd[size]!, li = hi[size]!;
+      let k = 0;
+      for (;;) {
+        const l = 2 * k + 1;
+        if (l >= size) break;
+        let c = l;
+        const rr = l + 1;
+        if (rr < size && (hd[rr]! < hd[l]! || (hd[rr] === hd[l] && hi[rr]! < hi[l]!))) c = rr;
+        const cd = hd[c]!;
+        if (!(cd < ld || (cd === ld && hi[c]! < li))) break;
+        hd[k] = cd;
+        hi[k] = hi[c]!;
+        k = c;
+      }
+      hd[k] = ld;
+      hi[k] = li;
+    }
     if (done[i]) continue;
     done[i] = 1;
-    const x = i % SIZE_X, z = (i - x) / SIZE_X;
+    const x = i % W, z = (i - x) / W;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dz === 0) continue;
         const ax = x + dx, az = z + dz;
         if (!ok(ax, az)) continue;
-        if (dx !== 0 && dz !== 0 && (!ok(x + dx, z) || !ok(x, z + dz))) continue;
-        const j = columnIndex(ax, az);
+        const diag = dx !== 0 && dz !== 0;
+        if (diag && (!ok(x + dx, z) || !ok(x, z + dz))) continue;
+        const j = ax + az * W;
         // Dearer where the water is tight: ships keep to the middle of a channel and well off the land.
-        const nd = d + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * (1 + 1.5 * Math.max(0, r + 1.5 - roomAt(ax, az)));
+        const nd = d + (diag ? S2 : 1) * (1 + 1.5 * Math.max(0, r + 1.5 - room[j]!));
         if (nd < cost[j]!) {
           cost[j] = nd;
           prev[j] = i;
