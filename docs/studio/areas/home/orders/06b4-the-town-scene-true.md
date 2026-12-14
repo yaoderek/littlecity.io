@@ -88,3 +88,11 @@ of the first run is seen yet. Then add a short "Second run" part to the Result.
   - Its note says "Chapter 2: Staying. People must eat."
   - Its card reads "Repair the boat and relight a dead beacon" while the town gathers.
   - The flag scene was not mine. The same `pastMarks` as town would fix it.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean. One break found and mended on the trunk: `nudge` put
+seed 1's field where it walled a home off (`every-scene/seed-1-1`: "works: 1 homes nobody reaches"); it now gives a
+place back that leaves a home unreached and tries the next. Every-scene (25 files) and the landing sweep alone pass.
+Seen on the preview: `.context/director/d-town7.png` ("Next: raise the Flag", the Flag in the tray), `d-chains.png`
+(the homes' wishes in view). Left for a card, 06b8: seed 7's moment never brings the view to the Flag, so its name
+plate is unseen; `ready=flag` with its past behind it (its note says chapter 2 and its card the boat and beacon).
