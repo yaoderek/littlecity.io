@@ -109,6 +109,8 @@ describe("the towns' acts at sea", () => {
     expect(e.towns().find((q) => q.id === 'hale')!.met).toBe(false);
     expect(o.act.do(w, o.target)).toBe(true);
     expect(e.towns().find((q) => q.id === 'hale')!.met).toBe(true);
+    // (03b) Hailed, her berth says what a second E does.
+    expect(o.act.word(w, o.target)).toBe('Ask Hale what she needs');
     expect(bells).toBe(1);
     expect(said).toEqual([expect.objectContaining({ ui: 'town-name', text: 'Hale', name: true })]);
     // Her lines: greeting, make, want; each held a few seconds before the next.
@@ -161,7 +163,9 @@ describe("the towns' acts at sea", () => {
     expect(takeCarries()).toEqual([{ kind: 'ashore', town: 'hale', good: 'apples', met: true }]);
     for (let i = 0; i < 20; i++) tickHail(0.5);
     expect(said.map((l) => l.text)).toContain('Apples! There will be pies in Hale tonight.');
-    // (Given: her berth wears her hail again.)
-    expect(ringed(inReach(allActs(), w), null)?.act.name).toBe('hail');
+    // (Given: her berth wears her hail act again, as a second E: "Ask Hale what she needs".)
+    const after = ringed(inReach(allActs(), w), null)!;
+    expect(after.act.name).toBe('hail');
+    expect(after.act.word(w, after.target)).toBe('Ask Hale what she needs');
   });
 });
