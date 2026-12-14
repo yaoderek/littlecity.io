@@ -3,7 +3,7 @@
 // width off it, along it; or she says she cannot.
 
 import { describe, expect, it } from 'vitest';
-import { comingOf, HAND, PACE, stepAlongside, wayAlongside, type Cell } from './alongside';
+import { comingOf, HAND, PACE, placesBy, stepAlongside, wayAlongside, type Cell } from './alongside';
 import { directionOf, HULL, overlapOf, type HullBox, type Solid } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
 
@@ -83,6 +83,18 @@ describe('alongside any pier (Sea 21)', () => {
     const { poses, r } = comeIn(lie, solid, [cog]);
     expect(r).toBe('done');
     for (const p of poses) expect(overlapOf({ ...p, long: HULL[0], beam: HULL[1] }, cog)).toBe(0);
+  });
+
+  it('never lies where another ship’s gangway comes ashore across her', () => {
+    const { solid, mask, pier } = harbour();
+    // (A cog lying off the pier's north side, bow out: her plank goes south to the pier, over where the boat would lie.)
+    const cog: HullBox = { x: 13, z: 17.6, heading: 90, long: 3.4, beam: 1.4 };
+    const lie = wayAlongside(pier, { x: 22, z: 26, heading: 0 }, HULL, solid, mask, SIZE, [cog])!;
+    expect(lie).not.toBeNull();
+    // (Her place is not between the cog and the pier, as every place by the pier's middle would be.)
+    expect(placesBy(pier, HULL, solid, [cog]).some((q) => Math.abs(q.p.x - 13) < 1 && q.p.z < 20)).toBe(false);
+    expect(Math.abs(lie.place.x - 13)).toBeGreaterThan(HULL[0] / 2);
+    expect(overlapOf({ ...lie.place, long: HULL[0], beam: HULL[1] }, cog)).toBe(0);
   });
 
   it('cannot when no side of the pier has room for her, or none can be reached', () => {

@@ -79,6 +79,7 @@ export function placesBy(cells: readonly Cell[], size: readonly [long: number, b
   const off = 0.5 + beam / 2 + HAND;
   const out: { p: Pose; along: number }[] = [];
   const seen = new Set<string>();
+  const planks = others.map((o) => plankOf(o, solid)).filter((q): q is Plank => q !== null);
   for (const c of cells) {
     const cx = c.x + 0.5, cz = c.z + 0.5;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
@@ -91,12 +92,50 @@ export function placesBy(cells: readonly Cell[], size: readonly [long: number, b
           seen.add(k);
           const box = { x, z, heading, long, beam };
           if (depthIn(solid, box) > SOLID_TOL || deepestIn(box, others) > 0) continue;
+          // (Never where another ship's gangway comes ashore across her.)
+          if (planks.some((q) => crosses(q, box))) continue;
           out.push({ p: { x, z, heading }, along: alongPier(box, long, beam, set) });
         }
       }
     }
   }
   return out;
+}
+
+/** A gangway's line: from a hull's middle to the nearest shore or dock column. */
+type Plank = { ax: number; az: number; bx: number; bz: number };
+
+/** Where another ship's gangway would go ashore: her middle to the nearest solid column within four; null: none near. */
+function plankOf(o: HullBox, solid: Solid): Plank | null {
+  let best: Plank | null = null, d = Infinity;
+  for (let dz = -4; dz <= 4; dz++)
+    for (let dx = -4; dx <= 4; dx++) {
+      const bx = Math.floor(o.x) + dx + 0.5, bz = Math.floor(o.z) + dz + 0.5;
+      const e = Math.hypot(bx - o.x, bz - o.z);
+      if (e < d && solid(bx, bz)) (d = e), (best = { ax: o.x, az: o.z, bx, bz });
+    }
+  return best;
+}
+
+/** The gangway's line passes through her rectangle (a little widened). */
+function crosses(q: Plank, box: HullBox): boolean {
+  const [fx, fz] = directionOf(box.heading);
+  const local = (x: number, z: number): [number, number] => [(x - box.x) * fx + (z - box.z) * fz, -(x - box.x) * fz + (z - box.z) * fx];
+  const [u0, v0] = local(q.ax, q.az), [u1, v1] = local(q.bx, q.bz);
+  const hu = box.long / 2 + 0.2, hv = box.beam / 2 + 0.2;
+  // (Liang-Barsky: the part of the line inside the rectangle.)
+  let t0 = 0, t1 = 1;
+  for (const [p, r] of [[-(u1 - u0), u0 + hu], [u1 - u0, hu - u0], [-(v1 - v0), v0 + hv], [v1 - v0, hv - v0]] as const) {
+    if (p === 0) {
+      if (r < 0) return false;
+      continue;
+    }
+    const t = r / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
 }
 
 /** The rectangle lies clear at every quarter column from `a` to `b` (her heading held). */

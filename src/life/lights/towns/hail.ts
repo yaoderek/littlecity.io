@@ -88,6 +88,7 @@ export type Carry = { kind: 'aboard'; good: Good } | { kind: 'ashore'; town: str
 /** The towns at sea now (./start.ts; null: none). Handing in null forgets the lines and the carrying asked. */
 export function useTownsAtSea(s: TownsAtSea | null): void {
   inUse = s;
+  rings.clear();
   sighted = null;
   bringing = null;
   queue = [];
@@ -186,7 +187,42 @@ function homeBerth(w: ActWorld): { x: number; z: number } | null {
 
 const seenAt = (w: ActWorld, tw: WorldTown): boolean => w.mist(tw.berth.x, tw.berth.z) > 0 || w.mist(Math.round(tw.x), Math.round(tw.z)) > 0;
 
-const townTarget = (tw: WorldTown): ActTarget => ({ id: tw.id, x: tw.berth.x + 0.5, z: tw.berth.z + 0.5, reach: TOWN_REACH, r: 2 });
+const townTarget = (tw: WorldTown): ActTarget => ({ id: tw.id, ...ringOf(tw), reach: TOWN_REACH });
+
+/** (Sea 21) Each town's ring, found once while these towns are at sea. */
+const rings = new Map<string, { x: number; z: number; r: number }>();
+
+/**
+ * (Sea 21) Where a town's ring lies: on the water by her pier, never over land or the pier. The nearest middle to her
+ * berth whose whole ring is water, as wide as fits (2 columns down to 1.2), with a little water past its line; none within four columns: at her berth.
+ */
+export function ringOf(tw: WorldTown): { x: number; z: number; r: number } {
+  const had = rings.get(tw.id);
+  if (had) return had;
+  const bx = tw.berth.x + 0.5, bz = tw.berth.z + 0.5;
+  const wet = (x: number, z: number): boolean => !inUse || inUse.stand(x, z) === null;
+  const clear = (x: number, z: number, r: number): boolean => {
+    if (!wet(x, z)) return false;
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const m = r + 0.3;
+      if (!wet(x + Math.cos(a) * m, z + Math.sin(a) * m) || !wet(x + Math.cos(a) * r * 0.5, z + Math.sin(a) * r * 0.5)) return false;
+    }
+    return true;
+  };
+  let at = { x: bx, z: bz, r: 2 };
+  find: for (const r of [2, 1.6, 1.2])
+    for (let d = 0; d <= 4; d += 0.5)
+      for (let k = 0, n = d === 0 ? 1 : Math.ceil(d * 8); k < n; k++) {
+        const a = (k / n) * Math.PI * 2, x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d;
+        if (clear(x, z, r)) {
+          at = { x, z, r };
+          break find;
+        }
+      }
+  rings.set(tw.id, at);
+  return at;
+}
 
 /** Every town in sight: hailed at her berth. */
 export function hailTargets(w: ActWorld): ActTarget[] {

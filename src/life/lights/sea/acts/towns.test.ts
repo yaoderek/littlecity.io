@@ -14,7 +14,7 @@ import apples from '@/life/lights/towns/wants/apples/apples.rules';
 import applesLines from '@/life/lights/towns/wants/apples/apples.lines';
 import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
 import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
-import { bringingIn, HAND, HOME_PIER, takeCarries, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
+import { bringingIn, HAND, HOME_PIER, ringOf, takeCarries, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
 import { useSea, type SeaLine } from '../show';
 import type { WorldTown } from '@/world/big/towns';
 import actsLines from './acts.lines';
@@ -190,5 +190,19 @@ describe("the towns' acts at sea", () => {
     v.coming = false;
     expect(bringingIn()).toBe(false);
     expect(HAND).toBeGreaterThan(0);
+  });
+
+  it('a town’s ring lies on the water by her pier, never over land or the pier (Sea 21)', () => {
+    // (Land west of x 111 and her pier out along z 90 to x 113, east of her berth.)
+    const stand = (x: number, z: number): number | null => (x < 111 || (Math.floor(z) === 90 && x < 114) ? 0.8 : null);
+    useTownsAtSea({ empire: empire(), towns: [hale], piers: new Map(), stand, bell: () => {} });
+    const r = ringOf(hale);
+    expect(Math.hypot(r.x - (BERTH.x + 0.5), r.z - (BERTH.z + 0.5))).toBeLessThanOrEqual(4.5);
+    expect(r.r).toBeGreaterThanOrEqual(1.2);
+    for (let k = 0; k < 64; k++) {
+      const a = (k / 64) * Math.PI * 2;
+      for (const f of [0, 0.5, 1]) expect(stand(r.x + Math.cos(a) * r.r * f, r.z + Math.sin(a) * r.r * f)).toBeNull();
+    }
+    useTownsAtSea(null);
   });
 });
