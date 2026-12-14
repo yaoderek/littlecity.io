@@ -184,11 +184,14 @@ describe('standing', () => {
     expect([stance(24), stance(25), stance(49), stance(50)]).toEqual(['wary', 'neutral', 'neutral', 'friendly']);
   });
 
-  test('an old record of the gift still loads, as it stood', () => {
+  test('an old record of the gift still loads, as it stood, the gift\'s fields dropped; the gift is gone', () => {
     const first = start();
     const snap = first.e.snapshot() as { towns: Record<string, Record<string, unknown>> };
     snap.towns.hale = { met: true, standing: 40, giftDay: 3, given: 250 };
-    expect(start(snap).standing('hale')).toBe(40);
+    const back = start(snap);
+    expect(back.standing('hale')).toBe(40);
+    expect((back.e.snapshot() as typeof snap).towns.hale).toEqual({ met: true, standing: 40 });
+    expect('gift' in back.e).toBe(false);
   });
 });
 

@@ -94,8 +94,8 @@ export interface LightsState {
   stumps: { at: CellKey; back: number }[];
   /** When the bought blocks' price last eased (or a block was bought): seconds of play. */
   eased: number;
-  /** Stage 3: each town's standing, met, and the gifts given this town day. */
-  towns: Record<string, { met: boolean; standing: number; giftDay: number; given: number; joined?: boolean; friendlySince?: number }>;
+  /** Stage 3: each town's standing, met, joined. (The old gift's `giftDay` and `given`, in saves before Neighbours 02b, are dropped on load.) */
+  towns: Record<string, { met: boolean; standing: number; joined?: boolean; friendlySince?: number }>;
   /** The first town's trader: when she next lands (seconds of play), her calls so far, and her call now. */
   trader: { nextAt: number | null; calls: number; here: { town: string; deals: Deal[]; leavesAt: number } | null; fish: { town: string; index: number } | null };
   /** A deal has been done (chapter 4's first part). */
@@ -322,8 +322,6 @@ export function readState(saved: unknown, seed: number, now: number): LightsStat
     s.towns[id] = {
       met: v.met === true,
       standing: Math.max(0, Math.min(100, num(v.standing, STANDING.start))),
-      giftDay: num(v.giftDay, 0),
-      given: num(v.given, 0),
       ...(v.joined === true ? { joined: true } : {}),
       ...(typeof v.friendlySince === 'number' ? { friendlySince: v.friendlySince } : {}),
     };

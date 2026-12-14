@@ -17,7 +17,7 @@ import { ASSAULT, BLOCK_PRICE, GATHER_TIMEOUT, JOIN, RAID, STANDING, STOCK, TOWN
 import { neighboursBag, townBag } from './bag';
 import { gunFiredAt } from './guns';
 import { cargoOf, kindFor, wantsOf, type KindDef, type WantDef } from './slots';
-import { drawDeals, giftStanding, stanceOf } from './towns';
+import { drawDeals, stanceOf } from './towns';
 
 /** One line of a town's hail, by key (her kind's or her want's `*.lines.ts`): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
 export interface HailWord {
@@ -71,7 +71,7 @@ export function installNeighbours(ctx: Ctx): void {
   const emit = ctx.emit;
   function townOf(id: string) {
     let t = s.towns[id];
-    if (!t) s.towns[id] = t = { met: false, standing: STANDING.start, giftDay: 0, given: 0 };
+    if (!t) s.towns[id] = t = { met: false, standing: STANDING.start };
     return t;
   }
   function addStanding(id: string, n: number): void {
@@ -360,24 +360,6 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       s.carrying.push({ id, gold: d.gold, at: shore, last: stops.length - 1, due: s.played + GATHER_TIMEOUT, deal: { town, index } });
       emit('changed', null);
       return { ok: true, gathering: { id, key: p.key, kind: p.kind, gold: d.gold, stops }, fish: false };
-    },
-    // The old gift (Neighbours 02: off the town's card, no longer the player's): kept only while two prepared
-    // scenes (src/app/lights-ready.ts raidFrom, src/app/ready/ships.ts befriend) still raise standing with it.
-    gift(id, gold) {
-      if (!ctx.townList.some((t) => t.id === id) || !(gold > 0)) return 0;
-      const t = ctx.townOf(id);
-      const day = Math.floor(s.played / TOWN_DAY);
-      if (t.giftDay !== day) {
-        t.giftDay = day;
-        t.given = 0;
-      }
-      const n = giftStanding(Math.min(gold, s.gold), t.given);
-      if (n <= 0) return 0;
-      s.gold -= n * STANDING.giftGold;
-      t.given += n;
-      ctx.addStanding(id, n);
-      emit('changed', null);
-      return n;
     },
     setNations(list) {
       s.forts = list.map((f) => ({ id: f.id, x: f.x, z: f.z }));
