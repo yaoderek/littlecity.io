@@ -86,3 +86,8 @@ from before loads as before. Free build line after the last code commit (`52b755
   the window; the shower on coming back is the away pay's.
 
 **Asks.** None.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 8403ad74. Typecheck, eslint and the Free build line clean. Read on the trunk's preview: `ready=goods`
+"+2.4/s" with the gold up 44 in 20 real seconds (2.2 a second, 60 frames a second); `ready=works` "+2.3/s".
+No prepared scene has a barn at work, so the barn's share of the number is unseen (tests only).
