@@ -120,3 +120,14 @@ every 20; given, fired and taken the same).
 **Asks.** A rule from the director: may a ship of hers share a column with another under way (hulls kept apart)? If
 so, the 06a islet test should check hull overlap, not columns. A follow-up order for the pier-hugging start: `layRound`
 should start from her own pose when she lies clear as she is, rather than from the nearest pose that has room to lay.
+
+## Director's notes (after the first builder, 2026-12-14)
+Not merged yet: the branch must pass before it joins the trunk. A fresh agent finishes it on this branch.
+Asks decided: (1) yes, two of her ships may share a column while their hulls stay apart: the one rule is
+hulls never overlap (`keepoff.ts`); the islet test checks hull overlap at every tick instead of columns, and
+the balance stays as now (three cogs lose about 0.85). (2) yes, `layRound` starts from her own pose when that
+pose is clear, and a ship that starts hard against a pier first backs or turns clear (the Keeper's way), then
+lays its way. Seed 12's sloop at bearings 90 and 330 is named and mended, or counted walled with the reason.
+Done: solid-check passes at 190 of 200 fleet orders arriving (walled runs counted, each with its reason
+true), the hulk 34 of 37, the sloop 33 of 35, 0 through; fleet.test.ts and the duel's tests pass; the two
+balance numbers rerun.
