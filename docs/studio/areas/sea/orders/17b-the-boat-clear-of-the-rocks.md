@@ -142,3 +142,8 @@ A fresh builder finishes on this branch. First the two failing `finds.test.ts` t
 the road by the world's edge and fix that check (do not move the test's wreck unless the edge truly has no
 water). Then every picture of lines 1 to 5, port 5338 (the old shoot script is in wt-studio-salvage's
 `.context/sea-17/shoot.mjs`), the davit's height on her rail set by eye. The close-by bound at 8 s stands.
+
+## Director's notes (after the merge, 2026-12-14)
+Seen by the director: `wreck.png` (the boat in open water off the wreck, clear of every rock, the davit on her
+rail), `alongside.png` and `davit-out.png` (the boat on the fall beside her): right. Merged. Left for a card: the
+oars shipped at rest (an Empire-side pose, the Free rower untouched), the boat two columns off the wreck's hull.
