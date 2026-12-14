@@ -1,5 +1,5 @@
 // Firstlight as it is seen (Lighthouses 06): the plain tower on its wild headland, and beside it the keeper's
-// hut and the keeper's store, a stack of pale blocks on a pallet. Dead, the hut is shuttered and dark and the
+// hut and the keeper's store, a stack of pale blocks on a pallet. Dead, the hut is shuttered and still and the
 // stack waits by it. Lit, the shutters stand open and the window is warm, the keeper stands at the door, and the
 // stack is gone home (it is the gift: 24 blocks into the store, said once by the gift's pill).
 //
@@ -7,7 +7,7 @@
 // fire, beam and pennant, and this draws only what stands beside it. It has nothing to carry, so it is never
 // contested and no plain foot is ever drawn here. The hut and the stack stand on the land to either hand of the
 // tower, each square on a column of its own, never on its landing side and liked on the side the town is seen
-// from, the hut's door turned (a quarter turn at a time) straight out from the tower so it reads from the sea.
+// from, the hut's door turned (a quarter turn at a time) out from the tower and toward the usual view.
 // Caps: one hut, one stack, one keeper.
 
 import { CELL_H } from '@/core/grid';
@@ -30,21 +30,30 @@ const HUT = { w: 0.46, d: 0.36, eaves: 0.62, over: 0.1, ridge: 0.34, door: -0.2,
  * Where things may stand: a whole column whose middle is this far from the tower's (its own column and the ones
  * it touches are too near), not within `landing` of the landing side's bearing, and `apart` from each other;
  * `seaward`: how much a column toward the sea she lies off is liked over one behind the tower (where it hides);
- * `view`: how much a column on the side the town is first seen from (the camera's own bearing, `seen`) is liked.
+ * `view`: how much a column on the side the town is first seen from (the camera's own bearing, `seen`) is liked;
+ * `level`: what each column below the tower's foot costs (the hut stands on the tower's own ledge where it can);
+ * `boat`: how far out on the landing side she lies when the relight is offered, her pill over her mast; a column
+ * within `clear` of her across the screen and beyond her (so the pill would hang over its roof) costs `under`;
+ * `behind`: a column beyond the tower within this of it across the screen is hidden by it, and is never taken;
+ * `by`: what each column away from the hut costs the stack (it stands beside the hut where it can).
  */
-const SPOT = { near: 1.3, far: 3.3, landing: 1.0, apart: 1.2, seaward: 1.2, view: 1.4, seen: Math.PI / 4 } as const;
+const SPOT = { near: 1.3, far: 3.3, landing: 1.0, apart: 1.2, seaward: 1.2, view: 1.4, seen: Math.PI / 4, level: 3, boat: 3, clear: 2, under: 4, behind: 0.9, by: 0.6 } as const;
 /** The stack's blocks: one block's size, and the courses of (across, deep) on the pallet. */
 const BLOCK = 0.19;
 const STACK: readonly (readonly [number, number])[] = [[3, 2], [3, 2], [2, 2], [1, 1]];
-const LOOK = { wall: '#8c7c69', wallLit: '#9a7656', roof: '#74605a', shutter: '#5e4d3e', door: '#3a2f27', pane: '#ffc66e', pallet: PRICE_LOOK.post } as const;
+/** Weathered, sea-silvered timber under a lighter faded shingle, so the hut reads as a little house on the pale cliff. */
+const LOOK = { wall: '#b6a084', wallLit: '#c09a70', roof: '#a8735d', shutter: '#7a6350', door: '#5b4535', footing: '#a49c8e', pane: '#ffc66e', pallet: PRICE_LOOK.post } as const;
 
-/** The keeper's hut, door on +Z: a stone footing (deep, for a sloping headland), plank walls, a gabled roof and a chimney. */
+/**
+ * The keeper's hut, door on +Z: a low pale stone footing inside its own column (it stands on a flat column top, so
+ * it needs no depth, and a wider one hung down the cliff as a dark plinth), plank walls, a gabled roof, a chimney.
+ */
 function hutMesh(lit: boolean): MeshData {
   return cached(`firstlight-hut-${lit ? 'lit' : 'dead'}`, () => {
     const b = new MeshBuilder({ ink: 'firstlight-hut' });
     const { w, d, eaves, over, ridge } = HUT;
-    b.setColor(FINDS_LOOK.towerDark).setPattern(PATTERN.stone).setInk('footing');
-    b.boxAt([0, -0.5, 0], [2 * w + 0.12, 0.6, 2 * d + 0.12]);
+    b.setColor(LOOK.footing).setPattern(PATTERN.stone).setInk('footing');
+    b.boxAt([0, -0.04, 0], [2 * w + 0.06, 0.14, 2 * d + 0.06]);
     b.setColor(lit ? LOOK.wallLit : LOOK.wall).setPattern(PATTERN.planks).setInk('walls');
     b.boxAt([0, 0.1, 0], [2 * w, eaves - 0.1, 2 * d]);
     // The gables under the roof's ends.
@@ -99,7 +108,7 @@ interface Spot {
   x: number;
   y: number;
   z: number;
-  /** Its door's way: straight out from the tower, squared (so it is never turned to the tower or hidden by it). */
+  /** Its door's way: a quarter turn out from the tower and toward the usual view (never turned to the tower). */
   yaw: number;
 }
 
@@ -110,10 +119,31 @@ const turnTo = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Mat
 export const square = (yaw: number): number => Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
 
 /**
+ * The door's way for a column at `bearing` from the tower: a quarter turn that looks out from the tower (never at
+ * it), the one most toward the usual view so the door and the shutters are seen, a side that rises into a wall
+ * last (`wall`: 2 if even the best one does).
+ */
+function doorWay(shape: ShapePlan, x: number, y: number, z: number, bearing: number): { yaw: number; wall: number } {
+  let best = { yaw: square(bearing), wall: 2 }, score = -Infinity;
+  for (let k = 0; k < 4; k++) {
+    const yaw = (k * Math.PI) / 2;
+    if (Math.cos(yaw - bearing) < 0.1) continue;
+    const wall = groundY(shape, x + Math.round(Math.sin(yaw)), z + Math.round(Math.cos(yaw))) > y + CELL_H * 0.01 ? 2 : 0;
+    const s = Math.cos(yaw - SPOT.seen) + Math.cos(yaw - bearing) * 0.5 - wall;
+    if (s > score) {
+      score = s;
+      best = { yaw, wall };
+    }
+  }
+  return best;
+}
+
+/**
  * A column beside the tower for the hut or the stack (each fits on one column): land, no higher than the tower's
- * foot, near it but not on its landing side and clear of `not`. On the foot's own level first (a column below shows the footing as a plinth), then nearest and most seaward, then
- * foot's height, and on the side the town is seen from (not hidden behind the tower);
- * a column whose door side (straight out from the tower, squared) rises into a wall loses. Its middle at its top; null: none.
+ * foot, near it but not on its landing side, not hidden behind the tower from the usual view, and clear of `not`.
+ * On the foot's own level first, then nearest, most seaward and on the side the town is seen from; a column under
+ * where her relight pill hangs, or whose every door side rises into a wall, loses; the stack likes the hut's side.
+ * Its middle at its top; null: none.
  */
 export function spotBeside(shape: ShapePlan, foot: { x: number; y: number; z: number }, front: number, not: Spot | null): Spot | null {
   const cx = Math.floor(foot.x), cz = Math.floor(foot.z);
@@ -128,9 +158,14 @@ export function spotBeside(shape: ShapePlan, foot: { x: number; y: number; z: nu
     if (not && Math.hypot(x - not.x, z - not.z) < SPOT.apart) continue;
     const y = groundY(shape, x, z);
     if (y < CELL_H * 0.99 || y > foot.y + CELL_H * 0.01) continue;
-    const yaw = square(bearing), fx = Math.round(Math.sin(yaw)), fz = Math.round(Math.cos(yaw));
-    const wall = groundY(shape, x + fx, z + fz) > y + CELL_H * 0.01 ? 2 : 0;
-    const s = d + wall + ((foot.y - y) / CELL_H) * 1 - Math.cos(turn) * SPOT.seaward - Math.cos(bearing - SPOT.seen) * SPOT.view;
+    const { yaw, wall } = doorWay(shape, x, y, z, bearing);
+    // Across the screen and toward the camera from the usual view (its bearing `seen`), against the tower and her.
+    const across = d * Math.sin(bearing - SPOT.seen), toward = d * Math.cos(bearing - SPOT.seen);
+    if (toward < 0 && Math.abs(across) < SPOT.behind) continue;
+    const boatAcross = SPOT.boat * Math.sin(front - SPOT.seen), boatToward = SPOT.boat * Math.cos(front - SPOT.seen);
+    const under = toward < boatToward && Math.abs(across - boatAcross) < SPOT.clear ? SPOT.under : 0;
+    const by = not ? Math.hypot(x - not.x, z - not.z) * SPOT.by : 0;
+    const s = d + wall + under + by + ((foot.y - y) / CELL_H) * SPOT.level - Math.cos(turn) * SPOT.seaward - Math.cos(bearing - SPOT.seen) * SPOT.view;
     if (s < score) {
       score = s;
       best = { x, y, z, yaw };
