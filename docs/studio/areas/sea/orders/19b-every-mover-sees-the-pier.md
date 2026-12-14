@@ -34,7 +34,7 @@ water test in `src/app/lights.ts` (that alone), the fight's movers in `src/empir
 
 ## Read
 `docs/studio/HOW-TO-WORK.md`. `docs/studio/areas/sea.md` (top). The Result and Director's notes of
-`19-nothing-through-a-pier.md` (all of it) and of `18-every-craft-keeps-off.md`.
+`19-nothing-through-a-pier.md` (all of it) and of `18-every-craft-keeps-off-every-other.md`.
 
 ## Not in this order
 Where the first boat lies at her pier (16b, after you). The turn-back note (20). Speed and handling.
