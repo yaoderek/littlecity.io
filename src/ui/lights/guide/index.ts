@@ -36,6 +36,7 @@ import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
 import { pierRuns } from '@/life/lights/sea/pier-run';
 import { seaOf } from '@/life/lights/sea/show';
+import { todoDone, todoRows, type TodoRow } from './todo';
 import { advance, cardLine, dawnWaits, FLAG_HUSH, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -66,6 +67,16 @@ export interface Guide {
   asked(w: Pick<Wish, 'home' | 'good' | 'at'>): Tapped;
   /** (Home 06b) The goal card's line from the first sale to the Flag (./steps.ts cardLine), or null: the rules' words. */
   card(): string | null;
+  /** (Home 09) The logbook's To do now (./todo.ts): the card's line first, then the story's next stops. */
+  todo(): TodoRow[];
+  /** (Home 09) Whether a to-do (a row's id) is done now. */
+  isDone(id: string): boolean;
+  /**
+   * (Home 09) A to-do's line was tapped: the note says that step and points where it is done (the marked
+   * square, or the piece on the bar), as a wish's tap does, for a while or until it is done. False: none of
+   * its steps can point now.
+   */
+  show(steps: readonly string[]): boolean;
   /** "Show the guide again": from the chapter being played. */
   again(): void;
   /** "Hide tips". */
@@ -84,6 +95,8 @@ const SAND = 5;
 const EVERY = 12;
 /** A note leaves, and the next comes, over this long (ms): never a jump. */
 const SWAP_MS = 380;
+/** (Home 09) A tapped to-do's note stays this long (ms), unless it is done first. */
+const PIN_MS = 12000;
 
 const ARROW =
   '<svg viewBox="0 0 24 30" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
@@ -102,6 +115,8 @@ export function createGuide(o: {
   asksOpen(): boolean;
   /** The trader's mast top (the Towns owner's), or null. */
   traderTop?(): { x: number; y: number; z: number } | null;
+  /** (Home 09) The note was tapped (not its Next): the logbook opens. */
+  openLog?(): void;
 }): Guide {
   const empire = o.empire;
   const text = el('span', { class: 'lc-tutor-text' });
@@ -125,6 +140,14 @@ export function createGuide(o: {
   // fight or a film nothing is said, Platform 07.)
   const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
+  // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
+  note.addEventListener('pointerdown', (e) => o.openLog && e.stopPropagation());
+  note.addEventListener('click', (e) => {
+    if (!o.openLog || next.contains(e.target as Node)) return;
+    e.stopPropagation();
+    o.openLog();
+  });
+  if (o.openLog) note.classList.add('lc-tutor-opens');
 
   // ── what is remembered (the empire's save) ──
   // An empire saved before the guide (or opened at a later chapter) counts every earlier chapter as taught.
@@ -828,6 +851,8 @@ export function createGuide(o: {
   let faulted = false;
   let ringFor: HTMLElement | null = null;
   let besideKey = '';
+  /** (Home 09) A to-do's line tapped: its step is said and pointed at until this time (ms), or until it is done. */
+  let pinned: { step: Step; until: number } | null = null;
 
   next.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -980,6 +1005,9 @@ export function createGuide(o: {
           const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: away });
           step = r.step;
           if (r.changed) save();
+          // (Home 09) A tapped to-do is said over whatever else, for its while, unless it is done.
+          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away)) pinned = null;
+          if (pinned) step = pinned.step;
           // (Home 06a4) The first dawn is not called while the lantern's note is still to be read.
           holdDawn(o.stage, !off && dawnWaits(now, progress));
         } catch (error) {
@@ -1034,6 +1062,36 @@ export function createGuide(o: {
         return now && !faulted ? cardLine(now) : null;
       } catch {
         return null;
+      }
+    },
+    todo() {
+      try {
+        return faulted ? [] : todoRows(now ?? facts());
+      } catch (error) {
+        console.error('lights: the logbook could not be read', error);
+        return [];
+      }
+    },
+    isDone(id) {
+      try {
+        return !faulted && todoDone(now ?? facts(), id);
+      } catch {
+        return false;
+      }
+    },
+    show(ids) {
+      try {
+        const f = now ?? facts();
+        const list = ids.map((id) => STEPS.find((s) => s.id === id)).filter((s): s is Step => !!s && !s.mark);
+        // The step that is wanted now, else the first that has somewhere to point.
+        const s = list.find((x) => x.when(f) && !x.done?.(f)) ?? list.find((x) => !x.done?.(f) && (x.point?.(f).length ?? 0) > 0) ?? null;
+        if (!s) return false;
+        pinned = { step: s, until: performance.now() + PIN_MS };
+        frames = 0;
+        return true;
+      } catch (error) {
+        console.error('lights: a to-do could not be shown', error);
+        return false;
       }
     },
     asked(w) {

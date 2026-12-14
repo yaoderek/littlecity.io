@@ -1,0 +1,251 @@
+// (Home 09) The logbook's To do: the story's next steps in order, as short orders, each with a small drawing
+// of the thing, what it costs or needs and what it pays. Owner: Home.
+//
+// One source. The first line is always what the guide's goal card says now: the card's own stop (./steps.ts
+// `cardStop`) from the first sale to the Flag; else the stop of the guide's first goal step (`firstStep`), and
+// a goal step no stop owns is listed as itself, in its own words. The lines after it are the next stops of
+// the story, in order, not yet done. A stop is no second copy of the guide's rules: it names the guide's
+// steps it is (`steps`, where a tap on it points: ../logbook.ts) and reads whether it is done from the same
+// facts the steps read (the same predicates, exported from ./steps.ts).
+//
+// The list is open. A stop the guide does not own (Sea 16's boat, read from the rules' `boatSteps()` through
+// ./boat.ts `boatLog`) is added by giving `todoRows` more stops: see `boatStops`, which makes one stop per
+// rules' step. Anything with an id, a done and a short order can join, at its place in the story.
+
+import { SHAPE_ENTRY, PAY } from '@/life/lights/home/first-shape/first-shape.rules';
+import type { Good } from '../api';
+import lines from '../logbook.lines';
+import { BOAT_STEP_IDS, boatLog } from './boat';
+import { cardLine, cardStop, chained, fieldLaid, firstStep, millUp, peopleShort, STEPS, type Facts, type Step } from './steps';
+
+/** The small drawing: the tray's picture of a piece, a building's drawing (an almanac entry), a good, a Block, the boat. */
+export type TodoPicture = { icon: string } | { entry: string } | { good: Good } | { block: true } | { boat: true };
+/** What it costs: Blocks, or gold; `free`: nothing. */
+export interface TodoCost {
+  blocks?: number;
+  gold?: number;
+  free?: true;
+}
+/** What it pays: Blocks, gold (a sum, or `true`: it earns gold), or a good the town will make. */
+export interface TodoPay {
+  blocks?: number;
+  gold?: number | true;
+  good?: Good;
+}
+
+export interface TodoStop {
+  id: string;
+  /** The guide's steps it is, in the order they come (a tap on its line shows the first that is wanted). */
+  steps: readonly string[];
+  /** In the story now (a thing the town may never be asked is not listed until it is). Default: always. */
+  want?(f: Facts): boolean;
+  done(f: Facts): boolean;
+  text(f: Facts): string;
+  picture(f: Facts): TodoPicture;
+  cost?(f: Facts): TodoCost | null;
+  pays?(f: Facts): TodoPay | null;
+}
+
+export interface TodoRow {
+  id: string;
+  text: string;
+  picture: TodoPicture;
+  cost: TodoCost | null;
+  pays: TodoPay | null;
+  done: boolean;
+  /** The guide's steps it is (where a tap points). */
+  steps: readonly string[];
+}
+
+const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
+
+/** The story from landfall to the Flag and the beacon, in order. The boat's steps go in where `BOAT` stands. */
+export const STOPS: readonly TodoStop[] = [
+  {
+    id: 'roof',
+    steps: ['roof'],
+    done: (f) => f.goalDone >= 1 || f.chapter > 1,
+    text: () => lines.line('logbook.roof'),
+    picture: () => ({ icon: 'house' }),
+    cost: () => ({ blocks: 1 }),
+  },
+  {
+    id: 'second',
+    steps: ['second'],
+    done: (f) => f.shapes >= 1 || f.chapter > 2,
+    text: () => lines.line('logbook.second'),
+    picture: () => ({ entry: SHAPE_ENTRY.beside }),
+    cost: () => ({ blocks: 1 }),
+    pays: () => ({ blocks: PAY.first }),
+  },
+  {
+    id: 'stall',
+    steps: ['stall-buy', 'stall-place'],
+    done: (f) => stallUp(f) || f.chapter > 2,
+    text: () => lines.line('logbook.stall'),
+    picture: () => ({ icon: 'stall' }),
+    cost: (f) => (!f.stall ? null : f.stall.blocks != null ? { blocks: f.stall.blocks } : { gold: f.stall.price }),
+    pays: () => ({ gold: true }),
+  },
+  {
+    id: 'block',
+    steps: ['buy-block'],
+    done: (f) => f.knows.buying || f.chapter > 2,
+    text: () => lines.line('logbook.block'),
+    picture: () => ({ block: true }),
+    cost: (f) => (f.blockPrice > 0 ? { gold: f.blockPrice } : null),
+    pays: () => ({ blocks: 1 }),
+  },
+  {
+    id: 'field',
+    steps: ['chain-field'],
+    done: (f) => fieldLaid(f) || chained(f),
+    text: () => lines.line('logbook.field'),
+    picture: () => ({ icon: 'garden' }),
+    cost: () => ({ free: true }),
+    pays: () => ({ good: 'grain' }),
+  },
+  {
+    id: 'mill',
+    steps: ['chain-mill', 'chain-save'],
+    done: (f) => millUp(f) || chained(f),
+    text: () => lines.line('logbook.mill'),
+    picture: () => ({ icon: 'windmill' }),
+    cost: (f) => (f.chain?.mill ? { gold: f.chain.mill.price } : null),
+    pays: () => ({ good: 'flour' }),
+  },
+  {
+    id: 'plaza',
+    steps: ['chain-plaza'],
+    done: (f) => (!!f.chain && (f.chain.plazas > 0 || f.chain.bakery)) || chained(f),
+    text: () => lines.line('logbook.plaza'),
+    picture: () => ({ icon: 'plaza' }),
+    cost: () => ({ free: true }),
+  },
+  {
+    id: 'bakery',
+    steps: ['chain-bakery'],
+    done: (f) => !!f.chain?.bakery || chained(f),
+    text: () => lines.line('logbook.bakery'),
+    picture: () => ({ icon: 'house' }),
+    cost: () => ({ blocks: 1 }),
+    pays: () => ({ good: 'loaves' }),
+  },
+  {
+    id: 'wish',
+    steps: ['wish'],
+    want: (f) => f.chapter <= 2,
+    done: (f) => f.seen.has('wish') || f.taught.has('wish') || f.chapter > 2,
+    text: () => lines.line('logbook.wish'),
+    picture: () => ({ icon: 'heart' }),
+  },
+  {
+    id: 'people',
+    steps: ['homes', 'town-homes'],
+    want: (f) => f.chapter <= 2,
+    done: (f) => !peopleShort(f) || f.chapter > 2,
+    text: (f) => lines.line('logbook.people', { n: Math.max(1, f.offer ? f.offer.people : 12 - f.people) }),
+    picture: () => ({ icon: 'people' }),
+    cost: () => ({ blocks: 1 }),
+  },
+  {
+    id: 'goods',
+    steps: ['wish-goods'],
+    want: (f) => f.chapter === 2 && !!f.offer && f.offer.people === 0 && f.offer.goods > 0,
+    done: (f) => f.chapter > 2 || (!!f.offer && f.offer.goods === 0),
+    text: () => lines.line('logbook.goods'),
+    picture: () => ({ good: 'loaves' }),
+  },
+  {
+    id: 'flag',
+    steps: ['flag'],
+    done: (f) => !!f.flag?.raised || f.chapter > 2,
+    text: () => lines.line('logbook.flag'),
+    picture: () => ({ icon: 'flag' }),
+  },
+  // (Chapter 3: the boat's four steps go here: `boatStops`.)
+  {
+    id: 'beacon',
+    steps: ['beacon'],
+    want: (f) => f.chapter >= 3,
+    done: (f) => f.seen.has('relit') || f.chapter > 3,
+    text: () => lines.line('logbook.beacon'),
+    picture: () => ({ icon: 'lighthouse' }),
+    cost: (f) => (f.beaconPrice > 0 ? { gold: f.beaconPrice } : null),
+  },
+];
+
+const BOAT_PICTURE: Readonly<Record<string, TodoPicture>> = { pier: { icon: 'dock' }, mend: { icon: 'mend' }, oil: { icon: 'torch' }, 'cast-off': { boat: true } };
+
+/** (Sea 16) The first boat's steps as stops, from the rules' own list (./boat.ts `boatLog`): its name, its gold, done or not. */
+export function boatStops(f: Facts): TodoStop[] {
+  return boatLog(f).map((b) => {
+    const gold = f.boatSteps?.find((s) => s.step === b.step)?.gold ?? 0;
+    return {
+      id: b.id,
+      steps: [BOAT_STEP_IDS[b.step]],
+      done: () => b.done,
+      text: () => b.name,
+      picture: () => BOAT_PICTURE[b.step] ?? { boat: true },
+      cost: () => (gold > 0 ? { gold } : null),
+    };
+  });
+}
+
+/** The whole story now: the stops in order, the boat's in their place (before the beacon). */
+export function storyOf(f: Facts, more: readonly TodoStop[] = boatStops(f)): TodoStop[] {
+  const at = STOPS.findIndex((s) => s.id === 'beacon');
+  return [...STOPS.slice(0, at), ...more, ...STOPS.slice(at)];
+}
+
+const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
+  id: s.id,
+  text: text ?? s.text(f),
+  picture: s.picture(f),
+  cost: s.cost?.(f) ?? null,
+  pays: s.pays?.(f) ?? null,
+  done: s.done(f),
+  steps: s.steps,
+});
+
+/**
+ * The To do now: up to `n` lines, the first what the goal card says now, then the story's next stops not yet
+ * done, in order (those before the first, still not done, after them).
+ */
+export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonly TodoStop[]; n?: number } = {}): TodoRow[] {
+  const steps = o.steps ?? STEPS;
+  const story = (o.story ?? storyOf(f)).filter((s) => s.want?.(f) ?? true);
+  const n = o.n ?? 3;
+  const open = story.filter((s) => !s.done(f));
+  const card = cardStop(f);
+  let first: TodoRow | null = null;
+  let at = -1;
+  if (card) {
+    at = story.findIndex((s) => s.id === card);
+    if (at >= 0) first = rowOf(story[at]!, f, cardLine(f) ?? undefined);
+  }
+  if (!first) {
+    const step = firstStep(steps, f);
+    if (step) {
+      at = story.findIndex((s) => s.steps.includes(step.id));
+      // A goal step no stop owns: listed as itself, in its own words (its card's, else its note's).
+      first = at >= 0 ? rowOf(story[at]!, f) : { id: step.id, text: step.card?.(f) ?? step.text(f), picture: { icon: 'point' }, cost: null, pays: null, done: false, steps: [step.id] };
+    }
+  }
+  if (!first && open[0]) {
+    at = story.indexOf(open[0]);
+    first = rowOf(open[0], f);
+  }
+  if (!first) return [];
+  const after = at >= 0 ? story.slice(at + 1).filter((s) => !s.done(f)) : open;
+  const before = at >= 0 ? story.slice(0, at).filter((s) => !s.done(f)) : [];
+  return [first, ...[...after, ...before].filter((s) => s.id !== first.id).slice(0, n - 1).map((s) => rowOf(s, f))];
+}
+
+/** Whether a to-do is done now: its stop's own test, or (a goal step no stop owns) the step's. */
+export function todoDone(f: Facts, id: string, o: { steps?: readonly Step[]; story?: readonly TodoStop[] } = {}): boolean {
+  const stop = (o.story ?? storyOf(f)).find((s) => s.id === id);
+  if (stop) return stop.done(f);
+  const step = (o.steps ?? STEPS).find((s) => s.id === id);
+  return !!step?.done?.(f);
+}

@@ -182,10 +182,10 @@ const NATURE: Target = { ui: '.lc-drawer-tab[data-drawer="nature"], [role="tab"]
 const GROUND: Target = { ui: '.lc-drawer-tab[data-drawer="ground"], [role="tab"][data-drawer="ground"]' };
 /** (Home 06b) The first chain is being built: gold buys things now, and no loaf has reached a home yet. */
 const chaining = (f: Facts): boolean => f.chapter === 2 && f.knows.buying && !f.knows.chain && !!f.chain;
-const chained = (f: Facts): boolean => !!f.knows.chain || f.chapter > 2;
+export const chained = (f: Facts): boolean => !!f.knows.chain || f.chapter > 2;
 /** The garden patch is big enough to be a wheat field (the base game's four squares), or is one already. */
-const fieldLaid = (f: Facts): boolean => !!f.chain && (f.chain.field || f.chain.gardens >= 4);
-const millUp = (f: Facts): boolean => !!f.chain?.mill && f.chain.mill.built > 0;
+export const fieldLaid = (f: Facts): boolean => !!f.chain && (f.chain.field || f.chain.gardens >= 4);
+export const millUp = (f: Facts): boolean => !!f.chain?.mill && f.chain.mill.built > 0;
 const millAfforded = (f: Facts): boolean => !!f.chain?.mill && (f.chain.mill.held > 0 || f.gold >= f.chain.mill.price);
 /**
  * (Home 06b3, line 3) From the first sale to the Flag's offer the town waits on gold, on boats and on crops, and
@@ -196,7 +196,7 @@ const millAfforded = (f: Facts): boolean => !!f.chain?.mill && (f.chain.mill.hel
 const waiting = (f: Facts): boolean =>
   f.chapter === 2 && f.goldShown && !!f.stall && f.stall.earning > 0 && f.flagOffered === false && !f.flag?.raised && (f.knows.buying || f.taught.has('stall-earns'));
 /** The Flag's offer still waits for people (the rules' count; a fake without it: twelve). */
-const peopleShort = (f: Facts): boolean => (f.offer ? f.offer.people > 0 : f.people < 12);
+export const peopleShort = (f: Facts): boolean => (f.offer ? f.offer.people > 0 : f.people < 12);
 /** Blocks kept back for the chain's own pieces (the plaza square and the bakery's House) until the bakery stands. */
 const kept = (f: Facts): number => (f.chain && !f.chain.bakery && !f.knows.chain ? 2 : 0);
 /** (Home 06b) Seconds the guide keeps quiet after the Flag's one note, before chapter 3's own notes begin. */
@@ -209,20 +209,28 @@ export const FLAG_HUSH = 6;
  * Null: the card keeps the rules' words (any other chapter, a town with no gold yet, the Flag raised).
  */
 export function cardLine(f: Facts): string | null {
+  const c = cardStop(f);
+  if (c === null) return null;
+  if (c === 'people') return chain.line('firstchain.card-people', { n: f.offer ? f.offer.people : 12 - f.people });
+  return chain.line(`firstchain.card-${c}`);
+}
+/** (Home 09) Which of the logbook's stops the goal card is on (`cardLine` says it), or null: the card keeps the rules' words. */
+export type CardStop = 'block' | 'field' | 'mill' | 'bakery' | 'wish' | 'flag' | 'people' | 'goods';
+export function cardStop(f: Facts): CardStop | null {
   if (f.chapter !== 2 || !f.goldShown || !f.stall || f.flag?.raised) return null;
-  if (!f.knows.buying) return f.stall.earning > 0 ? chain.line('firstchain.card-block') : null;
+  if (!f.knows.buying) return f.stall.earning > 0 ? 'block' : null;
   // (Home 06b3: with the bakery up the card never asks for hands; it says what the rules' offer waits for.)
   if (chaining(f) && !(fieldLaid(f) && millUp(f) && f.chain!.bakery)) {
-    if (!fieldLaid(f)) return chain.line('firstchain.card-field');
-    if (!millUp(f)) return chain.line('firstchain.card-mill');
-    return chain.line('firstchain.card-bakery');
+    if (!fieldLaid(f)) return 'field';
+    if (!millUp(f)) return 'mill';
+    return 'bakery';
   }
-  if (f.knows.chain && f.wish && !f.seen.has('wish') && !f.taught.has('wish')) return chain.line('firstchain.card-wish');
-  if (f.flag && !f.flag.raised && f.flagOffered !== false) return chain.line('firstchain.card-flag');
+  if (f.knows.chain && f.wish && !f.seen.has('wish') && !f.taught.has('wish')) return 'wish';
+  if (f.flag && !f.flag.raised && f.flagOffered !== false) return 'flag';
   // (Home 06b3) What the rules' own offer still waits for: people first, then goods at one home.
-  if (f.offer) return f.offer.people > 0 ? chain.line('firstchain.card-people', { n: f.offer.people }) : chain.line('firstchain.card-goods');
-  if (f.people < 12) return chain.line('firstchain.card-people', { n: 12 - f.people });
-  return chain.line('firstchain.card-goods');
+  if (f.offer) return f.offer.people > 0 ? 'people' : 'goods';
+  if (f.people < 12) return 'people';
+  return 'goods';
 }
 /** (Home 06b3) A tapped wish's answer, in the note's words: the piece by name, then the plain thing to do. */
 export function askedText(a: Asked): string {
@@ -922,8 +930,12 @@ export function progressFrom(kept: unknown, fresh: boolean, chapter: number): { 
 
 /** The single next thing toward the chapter's goal (The town asks leads with it), or null. */
 export function firstThing(steps: readonly Step[], f: Facts): string | null {
-  const s = steps.find((x) => x.goal && x.when(f) && !x.done?.(f));
+  const s = firstStep(steps, f);
   return s ? (s.card?.(f) ?? s.text(f)) : null;
+}
+/** (Home 09) The step `firstThing` says: the first goal step wanted and not done, or null. */
+export function firstStep(steps: readonly Step[], f: Facts): Step | null {
+  return steps.find((x) => x.goal && x.when(f) && !x.done?.(f)) ?? null;
 }
 
 /** The steps an empire opened at `chapter` without a guide's memory counts as taught: every earlier chapter's. */

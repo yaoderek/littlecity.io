@@ -132,3 +132,7 @@
 .lc-flag-name[hidden] { display: none; }
 .lc-flag-name span { transition: opacity 0.28s ease-out; }
 .lc-flag-name.lc-flag-name-out { opacity: 0; }
+
+/* (Home 09) The note is a way into the logbook: a tap on it opens it (src/ui/lights/logbook.ts). */
+.lc-tutor-note.lc-tutor-opens { pointer-events: auto; cursor: pointer; }
+.lc-tutor-note.lc-tutor-opens:hover { background: color-mix(in srgb, var(--lc-ink) 4%, var(--lc-card)); }
