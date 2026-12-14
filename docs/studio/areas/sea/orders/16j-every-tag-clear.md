@@ -43,3 +43,10 @@ Asks:
 - The chapter card covers the pier tags when the camera is zoomed in.
 - The seed-12 harbour scene shows no ships or tags, so it doesn't test the tags.
 - In harbour the Load-oil tag flies about 120 px sideways off its quay spot to clear the Gun tag. They are readable but crowded together.
+
+Second pass: a tag now also keeps off her own hull and off every building and prop near the pier. In `start.ts`, `layPier` stores each built column within 10 cells of the pier, above the planks and ground (`builtByPier`). Each frame that column's screen box is added to what the tags must keep off. In `tag-spots.ts`, if nothing within `STALK` (40 px) is clear, a tag tries stalks up to `STALK_FAR` (72 px) before covering anything. A stalk whose upper part runs through another tag or a house also costs more. Re-taken as `harbour-after2.png` and `boat-oil-after2.png` (seed 7), both opened:
+- In boat-oil the Gun tag stands on open water below her stern. Only its top border touches the tips of the pier legs.
+- In harbour the Gun tag stands on the shore just right of the beacon, and the Load tag is above it. Neither covers the beacon or a roof.
+- What's left: the Load stalk runs from its crate (behind the green house) up behind the Gun tag. Weighing that heavier pushed the Gun over the pier sign and the beacon vane, so I kept the lighter weight.
+
+Checks: the targeted tests passed (16 files, 92 tests), tsc and eslint on the two files are clean, and the Free line is unchanged at 78d81893….
