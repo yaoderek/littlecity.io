@@ -79,3 +79,10 @@ expected fail (take-on seed 12). `tsc --noEmit` clean; eslint clean on the five 
 **Asks**
 - For seed 12's take-on: either a light in `ready=trader` / `take-on` that covers the creek mouth (64,60) the way
   her sailing out would, or `alongside.ts` turning her in a four-column creek. Either needs the pictures first.
+
+## After the merge (director, 2026-12-14)
+Merged at `0f5c553e`. The Free line unchanged, typecheck and eslint clean; sea, guide and every-scene seed 12: 39
+files, 343 passed, 1 expected fail (seed 12's take-on). Seen on the preview: `.context/director/d-boatpier12.png`,
+`ready=boat-pier` on seed 12 marks the squares at the creek's mouth, in sight, beside the town. Ruled: in play the
+take-on uses the pier built at the boat step, so `ready=take-on` must build its pier where `boat-pier` marks it (the
+same lit run), not light more of the sea. That and the map's sea are card 16f.
