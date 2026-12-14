@@ -13,6 +13,11 @@ rock), so names that share a bird or a fish stay apart ("Gull Island",
 "Gull Rock"). The "Great … / Little …" pairs keep the pair. No two islands
 share a name in any language.
 
+The shipyard is said to the player as what it is made of, never by its pieces'
+names: "a long dock into the water, a dock along the shore, a small house and a
+tall one, set touching" (the slip, the quay, the timber shed and the sail loft).
+Each language's row below has the words chapter 5's objective uses.
+
 ## 简体中文 (zh)
 
 | English | 中文 |
@@ -35,6 +40,7 @@ share a name in any language.
 | Pier (the fisher's) / quay | 栈桥 / 长码头 |
 | Cog / galleon / the slip / lay a keel | 柯克船 / 大帆船 / 船台 / 铺龙骨 |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | 船台、码头、木料棚、帆坊 / 泊位 |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | 一条伸进水里的长码头、一条沿岸的码头、一座矮房子和一座高房子，挨在一起 |
 | Take the helm / sails furled, half, full | 掌舵 / 收帆、半帆、满帆 |
 | Skerry | 礁石 |
 | Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 森林、肥沃平原、富饶渔场、大理石采石场、古老遗迹、终年积雪、异国港口、海盗窝 |
@@ -80,6 +86,7 @@ game. Animals, birds and fish in katakana.
 | Pier (the fisher's) / quay | 漁師の桟橋 / 岸壁 |
 | Cog / galleon / the slip / lay a keel | コグ船 / ガレオン船 / 船台 / 竜骨をすえる |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | 船台、岸壁、木材小屋、帆小屋 / 停泊地 |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | 水へ延びる長い桟橋、岸沿いの桟橋、小さな家と高い家をくっつけて置く |
 | Take the helm / sails furled, half, full | 舵をとる / 帆なし、半帆、満帆 |
 | Skerry | 岩礁 |
 | Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | 森、肥えた平原、豊かな漁場、大理石の石切り場、古い遺跡、一年中雪、異国の港、海賊の巣 |
@@ -126,6 +133,7 @@ Every kind of isle is 섬, rocks are 바위.
 | Pier (the fisher's) / quay | 어부의 잔교 / 선창 |
 | Cog / galleon / the slip / lay a keel | 코그선 / 갈레온선 / 선대 / 용골 놓기 |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | 선대, 부두, 목재 창고, 돛 공방 / 정박지 |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | 물로 뻗은 긴 부두, 해안을 따라 놓인 부두, 작은 집과 높은 집을 서로 붙여 |
 | Take the helm / sails furled, half, full | 키 잡기 / 돛 접음, 돛 절반, 돛 활짝 |
 | Away {n} hours | {n}시간 동안 자리 비움 |
 | Skerry | 암초 |
@@ -175,6 +183,7 @@ earner's own article stays right.
 | Pier (the fisher's) / quay | embarcadero (de pescador) / muelle largo |
 | Cog / galleon / the slip / lay a keel | coca / galeón / la grada / poner la quilla |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | la grada, el muelle, el cobertizo de madera, la velería / el atracadero |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | un muelle largo hacia el agua, un muelle a lo largo de la orilla, una casa pequeña y una alta, juntos |
 | Take the helm / sails furled, half, full | Tomar el timón / Velas recogidas, Media vela, A toda vela |
 | Skerry | escollo |
 | Bounties: forest, fertile plain, rich shoals, marble quarry, old ruins, snow all year, foreign port, raiders' nest | Un bosque, Una llanura fértil, Bajos ricos, Cantera de mármol, Ruinas antiguas, Nieve todo el año, Un puerto extranjero, Un nido de saqueadores |
@@ -221,6 +230,7 @@ Brazilian Portuguese with `você`, imperatives as the rest of the game
 | Pier (the fisher's) / quay | píer (de pescador) / cais |
 | Cog / galleon / the slip / lay a keel | coca / galeão / a carreira / assentar a quilha |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | a carreira, o cais, o telheiro de madeira, a veleria / o atracadouro |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | um cais comprido para dentro da água, um cais ao longo da margem, uma casa pequena e uma alta, encostados |
 | Take the helm / sails furled, half, full | Assumir o leme / Velas recolhidas, Meia vela, A todo pano |
 | Skerry | rochedo |
 | Bounties | Uma floresta, Uma planície fértil, Baixios ricos, Pedreira de mármore, Ruínas antigas, Neve o ano todo, Um porto estrangeiro, Um ninho de invasores |
@@ -268,6 +278,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Pier (the fisher's) / quay | jetée (de pêcheur) / quai |
 | Cog / galleon / the slip / lay a keel | cogue / galion / la cale / poser la quille |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | la cale, le quai, le hangar à bois, la voilerie / le poste d’amarrage |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | un long quai vers le large, un quai le long du rivage, une petite maison et une haute, qui se touchent |
 | Take the helm / sails furled, half, full | Prendre la barre / Voiles ferlées, Mi-voile, Toutes voiles |
 | Skerry | écueil |
 | Bounties | Une forêt, Une plaine fertile, Hauts-fonds riches, Carrière de marbre, Vieilles ruines, Neige toute l’année, Un port étranger, Un repaire de pillards |
@@ -315,6 +326,7 @@ Coins are **écus**, never "pièces", which already means the tray's pieces
 | Pier (the fisher's) / quay | Steg (Fischersteg) / Kai |
 | Cog / galleon / the slip / lay a keel | Kogge / Galeone / die Helling / Kiel legen |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | die Helling, der Kai, der Holzschuppen, die Segelmacherei / der Liegeplatz |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | ein langer Steg ins Wasser, ein Steg am Ufer entlang, ein kleines Haus und ein hohes, aneinander gesetzt |
 | Take the helm / sails furled, half, full | Ans Steuer / Segel gerefft, Halbe Segel, Volle Segel |
 | Skerry | Schäre |
 | Bounties | Ein Wald, Eine fruchtbare Ebene, Reiche Fischgründe, Marmorbruch, Alte Ruinen, Schnee das ganze Jahr, Ein fremder Hafen, Ein Plündernest |
@@ -361,6 +373,7 @@ Coins are altın, as Turkish games call them.
 | Pier (the fisher's) / quay | balıkçı iskelesi / rıhtım |
 | Cog / galleon / the slip / lay a keel | koka / kalyon / kızak / omurgayı kızağa koymak |
 | Shipyard pieces: slip, quay, timber shed, sail loft / berth | kızak, rıhtım, kereste sundurması, yelken atölyesi / yanaşma yeri |
+| A shipyard in the player's words (chapter 5's objective, Sea 06b) | suya uzanan uzun bir iskele, kıyı boyunca bir iskele, küçük bir ev ve yüksek bir ev, birbirine bitişik |
 | Take the helm / sails furled, half, full | Dümene geç / Yelkenler sarılı, Yarım yelken, Tam yelken |
 | Away {n} hours | {n} saat uzaktaydın |
 | Skerry | kayalık |
