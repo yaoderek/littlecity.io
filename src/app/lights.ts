@@ -524,7 +524,7 @@ export function startLightsJobs(o: {
   track?(event: string, props: Record<string, string | number>): void;
 }): EmpireJobs {
   // (Home 04: the opening, for a new empire only. Its own chunk: nothing else loads it.)
-  if (o.boot.fresh) void import('@/life/lights/opening/film').then((m) => m.playOpening({ view: o.view, parent: o.parent, hud: o.hud }));
+  if (o.boot.fresh) { document.body.insertAdjacentHTML('beforeend', '<div data-ui="opening-veil" style="position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#2a1a3e"></div>'); void import('@/life/lights/opening/film').then((m) => m.playOpening({ view: o.view, parent: o.parent, hud: o.hud }), () => document.querySelector('[data-ui="opening-veil"]')?.remove()); }
   return createEmpireJobs({
     view: o.view,
     parent: o.parent,
