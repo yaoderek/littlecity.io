@@ -15,6 +15,13 @@ import fleet from './fleet.rules';
 
 export const FLEET_SCENE = { hulk: 15, longships: 30, apart: 3, fort: 25 } as const;
 
+/**
+ * (Fighting 06c) The Red Fort's sea: the longships `fort` columns beyond her ships, `apart` apart (as hers are); the
+ * water between explored (the mist lifted: her ships' look, `seen` columns round the way out) to `edge` columns short
+ * of them, so they lie just out in the mist; their home water reaching `reach` columns past her ships.
+ */
+export const FORT_SCENE = { fort: 18, apart: 6, seen: 10, edge: 1, reach: 10 } as const;
+
 /** Water at a column of the stage's sea. */
 export const waterOf =
   (st: Stage) =>
@@ -50,9 +57,10 @@ export function outward(st: Stage, x: number, z: number, from: number, to: numbe
   return best?.h ?? null;
 }
 
-/** `n` points in a line across `heading` round (x, z), `apart` columns apart, each on open water (moved along the heading if not). */
-export function abreast(st: Stage, x: number, z: number, heading: number, n: number, apart: number): { x: number; z: number }[] {
-  const open = openOf(st);
+/** `n` points in a line across `heading` round (x, z), `apart` columns apart, each on open water (moved along the heading if not); `ok` too if given. */
+export function abreast(st: Stage, x: number, z: number, heading: number, n: number, apart: number, ok?: (x: number, z: number) => boolean): { x: number; z: number }[] {
+  const water = openOf(st);
+  const open = (px: number, pz: number): boolean => water(px, pz) && (!ok || ok(Math.floor(px) + 0.5, Math.floor(pz) + 0.5));
   const [dx, dz] = directionOf(heading);
   const out: { x: number; z: number }[] = [];
   for (let i = 0; i < n; i++) {

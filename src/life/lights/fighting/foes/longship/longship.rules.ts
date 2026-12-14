@@ -1,5 +1,5 @@
 // The raiders' longship (Fighting, order 06a): an armed foe the duel's rules run (../../duel/duel.rules.ts), the
-// one the fleet is sized against. 3 hits, one gun of reach 8 (hers is 12), it hunts the nearest of her ships
+// one the fleet is sized against. 3 hits, one gun of reach 8.5 (hers is 12), it hunts the nearest of her ships
 // inside its home water at 0.8 of the first boat's speed, never boards, and sinks when beaten. Drawn by 06b.
 //
 // Any content places a band by its own name: `placeLongships(ctx, id, n, home, radius)` lays n longships on the
@@ -19,6 +19,9 @@ import type { Ctx } from '@/empire/lights/shared/context';
 /**
  * (Sea 18) Its hull as it is drawn (columns): the raiders' longship (src/parts/raid/longship.ts `LONGSHIP_SPEC`, 5.4 by
  * 1.2) at the size the sea draws it (the battle's `LONG_SIZE`, 0.72). Every craft keeps off this rectangle.
+ * (Fighting 06c: the spec leaves its curled stem and stern posts out, so it is drawn a little smaller, at
+ * ./longship.show.ts `SIZE`, for the whole drawing to lie inside this; measured in ../../fleet/hulls.test.ts. Its
+ * oars lie inside the water every craft keeps off it, FLEET.room.)
  */
 export const LONGSHIP_LONG = 5.4 * 0.72;
 export const LONGSHIP_BEAM = 1.2 * 0.72;
@@ -29,13 +32,17 @@ export const LONGSHIP = {
    * Its one gun. The reload and the lay are the fleet's sizing (../../fleet/fleet.sizing.test.ts): three cogs beat
    * three, lose to five. Reload 6 (from 5.0). Lay 2 (from 3, order 05f): since the duel's hunter wears off to 13
    * columns after each shot, beyond this gun's reach of 8, the lay is what paces its shots, not the reload.
+   * Fighting 06c: her ships now each fire from their own station round it, never heaped where only one could bear,
+   * and are hit at their hulls as drawn: lay 1.5 (from 2: at 2 three cogs beat five in 9 fights of 30) and reach 8.5
+   * (from 8: at 8 three cogs lost to five in only 79% of 300 seeds; 150 seeds at 8.5: 89% cheap wins over three,
+   * 92% lost to five, every fight of a galleon and three cogs won).
    */
-  armed: { reach: 8, lay: 2, wait: 6, reload: 6.0 } as FoeArms,
+  armed: { reach: 8.5, lay: 1.5, wait: 6, reload: 6.0 } as FoeArms,
   /** Columns a second: 0.8 of the first boat's top speed. */
   speed: 0.8 * HELM.top,
   /** Open water this many columns all round where one is laid; ships of a band this many columns apart; searched out this far. */
   clear: 1,
-  apart: 3,
+  apart: 5,
   search: 40,
   /** At most this many in one band. */
   most: 40,

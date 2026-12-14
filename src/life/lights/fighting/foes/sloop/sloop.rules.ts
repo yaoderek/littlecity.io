@@ -34,6 +34,13 @@ export const SLOOP = {
 export const SLOOP_LONG = 4.0;
 /** Her beam as she is drawn (columns): with her length, the hull a ship laid alongside keeps clear of. */
 export const SLOOP_BEAM = 1.2;
+/**
+ * (Fighting 06c) Her drawing was 4.8 long with its bowsprit, 1.32 abeam: drawn at this size it is her 4 by 1.2
+ * (measured in ../../fleet/hulls.test.ts), the duel's sizing kept; and laid this far astern, so the drawn hull's
+ * middle is where she is.
+ */
+export const SLOOP_DRAWN = 0.83;
+export const SLOOP_MIDDLE = 0.35;
 
 export interface SloopHome {
   x: number;

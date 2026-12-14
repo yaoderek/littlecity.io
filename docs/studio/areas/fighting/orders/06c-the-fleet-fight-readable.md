@@ -37,3 +37,50 @@ to delete, the scenes `fleet`, `fleet-fort`, `seafight`.
 The yard's price tags over the tray's tabs (a Sea card). New foes or orders.
 
 ## Result   (the builder fills this in, then stops)
+
+**Changes.**
+- Hulls as drawn. `sailing.ts` keeps `hullOf` as the rig hull (Sea's lanes and berths stand on it) and adds
+  `drawnHullOf`, rudder to beak; the drawings are centred on that hull (`hullMiddleOf`). The duel and the fleet's
+  fights use the drawn hull; the fleet's rules use it only for a ship under a fire order, and keep `FLEET.room`
+  (1.5) round foes always and between her own ships when either is fighting. Fire stations are spread on a ring
+  round the foe. The longship is drawn at 0.615 (was 0.72, its posts half a column past its rules' length) and the
+  sloop laid on her middle, both measured in `fleet/hulls.test.ts`. Free unchanged; Sea's harbour and trader pass.
+- The fight in clear water. fleet-fort explores the water from her pier to a column short of the longships, so
+  they lie just in the mist, come out to her and are fought in the clear; their home water now holds every
+  longship and every ship of hers (a longship laid outside it never left the shore). The camera sits between,
+  a little toward her ships.
+- Smoke and shot. `fleet/readable.ts` `ZoomedFx` grows Sea's puffs, splashes and falls about where they start by
+  `readScale()` (1 at zoom 3.6 and nearer, at most 2.2); the ball grows with it. Fleet and duel shows use it.
+- Odds and ends. A click within 24 px of a ship's drawn hull picks her (and is hers, never an order, when ships are
+  picked); "All ships" is its pill only (the A key gone); a ship with no lit berth is moored where the fleet's rules
+  moor her (`fleet.system.ts`), not at (0,0), and the show's own workaround for it is gone. The longship's reach is
+  8.5 and lay 1.5 (the sizing's three cogs vs five, galleon plus three cogs vs five, still hold with drawn hulls).
+
+**Pictures** (`.context/fighting-06c/`, 1440x900 at 1x, built game on 5350).
+- Before: `before-fleet-0/6/12/20.png`, `before-fort-0/6/12/20.png`.
+- After: `fleet-0.png` (ready=fleet), `fleet-firing.png` (fleet-fort at 6 s: smoke on the galleon and a longship,
+  five balls in the air, all readable), `fort-6.png`, `fort-12.png` (two longships sunk, wreck and splash),
+  `fort-20.png` (one left by the galleon), `fort-40.png`, `fort-won.png` (all five sunk at 36 s; the fifth needed one
+  click, see below). Played by `won.mjs`; the timed shots by `shoot.mjs`.
+
+**Scenes.** `?empire=new&ready=fleet-fort` (the fight) and `ready=fleet`.
+
+**Tests.** `src/life/lights/fighting` all (46 files with the four every-scene parts below, 180 tests),
+`fleet/fort-hulls.test.ts` new (no two hulls of either side overlap over 30 s of fleet-fort under one Fire order
+after another), `fleet/hulls.test.ts` new (drawings inside their hulls), `src/empire/voyage` and Sea's solid-check
+(fleet orders pass at 167 got there; its floor is 176 counting walled, right at the baseline). every-scene seeds 1,
+7, 12, 23 part 1 (fleet, fleet-fort), and seeds 7 and 23 parts 3 and 4 (trader, harbour): pass. tsc clean, eslint
+clean on my files.
+
+**Free line.** `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` before and after.
+
+**Left, and Asks.**
+- Not done: deleting the old sea fight (fight.ts, "Click the water to fire the guns that bear", the "Send the fleet"
+  pill, scene `seafight`). main.ts, lights-ready.ts, app/ready/battle.ts and empire/jobs/flagship.ts import or
+  route to it, and those are shared files. Ask: a short order with leave to touch them.
+- fleet-fort's fifth longship is laid about 28 columns from her ships (`abreast` found no unexplored water nearer on
+  that side, seed 1), past DUEL.apart (20), so she holds her water until clicked; the other four come out at once.
+  Clicking her ("Fire at her") brings the fight to her and it is won. Worth a look if Derek wants all five to come.
+- Sea's solid-check fleet-orders floor sits at its baseline; any wider spacing in the fleet's rules will trip it.
+- In the 4 s after a Fire order whose target sinks, her ships hold with no order while longships out of her reach
+  wait just beyond it; one more click carries on. As 06b had it, not changed here.

@@ -58,7 +58,7 @@ describe('the longship', () => {
     expect(w.l.bands.fort!.ships).toHaveLength(5);
     const foes = foesOf(w.ctx()).filter((f) => f.id.startsWith('longship-fort-'));
     expect(foes).toHaveLength(5);
-    expect(foes[0]).toMatchObject({ hits: 3, armed: { reach: 8 }, boards: false, moves: 'hunt' });
+    expect(foes[0]).toMatchObject({ hits: 3, armed: { reach: 8.5 }, boards: false, moves: 'hunt' });
     expect(t('longship.name')).toBe('Longship');
   });
 

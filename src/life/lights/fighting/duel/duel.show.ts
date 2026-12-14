@@ -26,7 +26,7 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import { Fx, lyingOf, PriceTag, railTag, smoke, splashAt, splintersAt, STALK } from '@/life/lights/sea/acts/gun.show';
+import { lyingOf, PriceTag, railTag, smoke, splashAt, splintersAt, STALK } from '@/life/lights/sea/acts/gun.show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { tellRig } from '@/life/lights/sea/rig';
@@ -40,6 +40,7 @@ import { tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, timberMesh } from '@/parts/lights/battle';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
+import { readScale, ZoomedFx } from '../fleet/readable';
 import lines from './duel.lines';
 import duel, { type Duel, type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
 
@@ -188,7 +189,8 @@ interface Thrown {
 
 interface State {
   stage: LifeStage;
-  fx: Fx;
+  /** (Fighting 06c) Shots and falls grown to read at the camera's zoom (../fleet/readable.ts). */
+  fx: ZoomedFx;
   n: number;
   back: (() => void)[];
   rings: InstanceHandle[][];
@@ -324,7 +326,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.duel',
   order: 45,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), n: 0, back: [], rings: [], flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenTold: new WeakSet(),
+    stage: ctx.stage, fx: new ZoomedFx(ctx.stage), n: 0, back: [], rings: [], flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenTold: new WeakSet(),
     said: new Set(), holes: null, oars: null, out: 0, stroke: 0, was: null, ropes: null, hooks: null, thrown: null, tag: new PriceTag((el) => mend(ctx.stage, el), 'sea-mend'), side: 0,
     holds: { helm: false, fight: false, quiet: 0 }, raids: null, warmed: false,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
@@ -363,7 +365,7 @@ export default defineSystem<State>({
       const from = railOf(foe ?? { x: b.fromX, z: b.fromZ }, b);
       st.flights.push({ ball: b, age: 0, from, h: st.spare.pop() ?? st.stage.spawnMesh(cannonBallMesh(), HIDDEN) });
       const far = Math.hypot(b.x - from.x, b.z - from.z) || 1;
-      smoke(st, from, (b.x - from.x) / far, (b.z - from.z) / far, signals);
+      st.fx.grown(from.x, from.y, from.z, () => smoke(st, from, (b.x - from.x) / far, (b.z - from.z) / far, signals));
     }
     for (let i = st.flights.length - 1; i >= 0; i--) {
       const f = st.flights[i]!;
@@ -378,7 +380,8 @@ export default defineSystem<State>({
       }
       const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = SEA_Y + 0.25 - f.from.y;
       const high = ARC.base + Math.hypot(dx, dz) * ARC.by;
-      f.h.setMatrix(place(f.from.x + dx * u, f.from.y + dy * u + arc(u) * high, f.from.z + dz * u, 0, BALL, BALL, BALL, st.m));
+      const ball = BALL * readScale();
+      f.h.setMatrix(place(f.from.x + dx * u, f.from.y + dy * u + arc(u) * high, f.from.z + dz * u, 0, ball, ball, ball, st.m));
     }
 
     // ── where it falls: a splash, or splinters off her ──
@@ -386,8 +389,11 @@ export default defineSystem<State>({
       if (st.seenFalls.has(f)) continue;
       st.seenFalls.add(f);
       if (!st.warmed) continue;
-      if (f.hit) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5, (hull?.y ?? SEA_Y) + 0.5);
-      else splashAt(st.fx, st.stage, f.x, f.z);
+      const y = f.hit ? (hull?.y ?? SEA_Y) + 0.5 : SEA_Y;
+      st.fx.grown(f.x, y, f.z, () => {
+        if (f.hit) splintersAt(st.fx, f.x, f.z, rough() ? 3 : 5, y);
+        else splashAt(st.fx, st.stage, f.x, f.z);
+      });
     }
 
     // ── her hits: the holes in her sides; crippled: her oars out ──

@@ -25,8 +25,12 @@ import lines from './longship.lines';
 import longship, { LONGSHIP, longshipId } from './longship.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
-/** The size it is drawn at (the battle's LONG_SIZE: its rules' LONGSHIP_LONG is 5.4 times this). */
-const SIZE = 0.72;
+/**
+ * The size it is drawn at. (Fighting 06c: was the battle's LONG_SIZE, 0.72, its stem and stern posts then half a
+ * column past its rules' LONGSHIP_LONG at each end; at this its whole drawing lies inside it, ../../fleet/hulls.test.ts.)
+ */
+export const LONGSHIP_SIZE = 0.615;
+const SIZE = LONGSHIP_SIZE;
 /** Seconds it takes to go down, sunk. */
 const SINKING = 4;
 const MOST = 12;

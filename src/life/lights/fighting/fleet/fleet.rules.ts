@@ -40,14 +40,22 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
-import { directionOf, headingOf, hullOf as craftHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { directionOf, headingOf, drawnHullOf as craftHull, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
 
 export const FLEET = {
-  /** Columns apart the ships of one order stop. */
+  /**
+   * Columns apart the ships of one order stop (middle to middle; the Keeper keeps their hulls off each other there).
+   * (06c: kept at 2. At 3, Sea's solid-check has nine fewer of 200 fleet orders get there, and it stood at its floor.)
+   */
   apart: 2,
   /** (Before Sea 19d: never nearer another ship of hers, middle to middle. Now only her hulls never overlap.) */
   hull: 1.5,
+  /**
+   * (Fighting 06c) Water her ships keep between their hulls as drawn (edge to edge) off every foe, and in a fight
+   * (sailing to station, holding it and firing) off each other: as much as the duel's DUEL.room.
+   */
+  room: 1.5,
   /** Columns apart the ships lie moored at the home pier, and how far round it moorings are looked for. */
   moor: 3,
   mooring: 16,
@@ -286,11 +294,37 @@ export default defineRules<FleetBag, Fleet>({
       const sea = seaNow();
       return !!sea && sea(Math.floor(x), Math.floor(z));
     };
-    /** Her hull as drawn, by her key. */
+    /**
+     * Her hull by her key: in a fight (under a fire order) as drawn, the size she is hit at (06c); else Sea's rig
+     * hull, which her harbour's lanes and berths are laid for (the drawing's rudder and beak, under half a column
+     * past it, are what her FLEET.room in a fight covers).
+     */
     const boxOf = (key: string, x: number, z: number, heading: number): HullBox => {
       const kind = key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'));
-      const [long, beam] = Object.hasOwn(CRAFT, kind) ? craftHull(kind as keyof typeof CRAFT) : craftHull('cog');
+      const hull = fighting(key) ? craftHull : seaHull;
+      const [long, beam] = Object.hasOwn(CRAFT, kind) ? hull(kind as keyof typeof CRAFT) : hull('cog');
       return { x, z, heading, long, beam };
+    };
+    /** (Fighting 06c) A hull with FLEET.room of water all round it: what a foe, or another of hers in a fight, keeps off. */
+    const roomy = (b: HullBox): HullBox => ({ ...b, long: b.long + 2 * FLEET.room, beam: b.beam + 2 * FLEET.room });
+    /** (Fighting 06c) In a fight (under a fire order): two of hers keep FLEET.room apart if either is; else hull off hull, as Sea laid it. */
+    const fighting = (key: string): boolean => bag.out[key]?.order?.kind === 'fire';
+    const roomIf = (a: string, b: string, h: HullBox): HullBox => (fighting(a) || fighting(b) ? roomy(h) : h);
+    /** (Fighting 06c) Every foe afloat near (x, z), its hull with FLEET.room round it. */
+    const foeHulls = (x: number, z: number, within: number): HullBox[] =>
+      foesOf(ctx)
+        .filter((f) => f.afloat && Math.hypot(f.x - x, f.z - z) <= within)
+        .map((f) => roomy({ x: f.x, z: f.z, heading: f.heading ?? 0, long: f.long ?? f.r * 2, beam: f.beam ?? (f.long ?? f.r * 2) / 3 }));
+    /** (Fighting 06c) Her hull at (x, z, h) no deeper in any other ship's or foe's room than it lies now. */
+    const roomOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean => {
+      const now = boxOf(key, o.x, o.z, o.heading), next = boxOf(key, x, z, h);
+      const near = Math.hypot(now.long, now.beam) + 10;
+      const rooms = foeHulls(o.x, o.z, near);
+      for (const k2 of afloat()) {
+        const p2 = k2 === key ? null : whereOf(k2);
+        if (p2 && Math.hypot(p2.x - o.x, p2.z - o.z) <= near) rooms.push(roomIf(key, k2, boxOf(k2, p2.x, p2.z, p2.heading)));
+      }
+      return rooms.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
     };
     /** Her whole hull no deeper in anything built or ashore than it lies now (Sea 19b). */
     const hullOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean =>
@@ -545,17 +579,9 @@ export default defineRules<FleetBag, Fleet>({
         if (w.held % 2 === 0) w.astern = box.long;
         else w.astern = -1;
       }
-      // (Never into a ship of hers as she backs or comes clear: one lying astern of her in a narrow water goes first.)
-      const clearOfMine = (x: number, z: number, h: number): boolean => {
-        const now = boxOf(key, o.x, o.z, o.heading), next = boxOf(key, x, z, h);
-        for (const k2 of afloat()) {
-          const p2 = k2 === key ? null : whereOf(k2);
-          if (!p2 || Math.hypot(p2.x - o.x, p2.z - o.z) > 2 * box.long + 2) continue;
-          const m = boxOf(k2, p2.x, p2.z, p2.heading);
-          if (overlapOf(next, m) > overlapOf(now, m) + 1e-9) return false;
-        }
-        return true;
-      };
+      // (Never into a ship of hers as she backs or comes clear: one lying astern of her in a narrow water goes first.
+      // 06c: nor into the room round one, or round a foe.)
+      const clearOfMine = (x: number, z: number, h: number): boolean => roomOk(key, o, x, z, h);
       // (Second builder) Hard against something as her way was laid: she comes clear first, the Keeper's way (her bow
       // brought round in place at her kind's rate, then ahead or astern slowly), and lays her way again there. Kept
       // from it by a ship of hers FLEET.relay seconds, she lays it again as she lies.
@@ -616,13 +642,14 @@ export default defineRules<FleetBag, Fleet>({
       const want = Math.min(length, k.s + speedOf(key) * pace * dt);
       // Her other ships kept off (the Keeper's room round their hulls); two of hers under way give way by rank (the
       // later in her list to the earlier), so two making for each other's water do not hold each other for ever.
-      const near: HullBox[] = [], all: HullBox[] = [];
+      // (Fighting 06c) Every foe afloat near her kept off with FLEET.room of water round its hull, and in a fight hers too.
+      const near: HullBox[] = foeHulls(o.x, o.z, 30), all: HullBox[] = [...near];
       const list = afloat(), me = list.indexOf(key);
       list.forEach((k2, i) => {
         if (k2 === key) return;
         const p = whereOf(k2);
         if (!p) return;
-        const b = boxOf(k2, p.x, p.z, p.heading);
+        const b = roomIf(key, k2, boxOf(k2, p.x, p.z, p.heading));
         all.push(b);
         if (!(i > me && under.has(k2))) near.push(b);
       });
@@ -645,6 +672,31 @@ export default defineRules<FleetBag, Fleet>({
       else under.add(key);
       return there;
     }
+    /**
+     * (Fighting 06c) Her station on a foe: on the circle `stand` round it, the ships under fire at it spread along
+     * the circle in the order they lie round it, each pair their half lengths and FLEET.room apart (they lie side on,
+     * along it), centred on where they come from. On open water; else a little nearer or further. Null: none.
+     */
+    function stationOn(key: string, f: Foe, stand: number): { x: number; z: number } | null {
+      const hk = helmKey();
+      const mates = Object.entries(bag.out)
+        .filter(([k, v]) => k !== hk && v.order?.kind === 'fire' && v.order.foe === f.id && !crippled(k))
+        .map(([k, v]) => ({ k, a: Math.atan2(v.z - f.z, v.x - f.x), long: boxOf(k, 0, 0, 0).long }));
+      if (!mates.some((m) => m.k === key)) return null;
+      const base = Math.atan2(mates.reduce((t, m) => t + Math.sin(m.a), 0), mates.reduce((t, m) => t + Math.cos(m.a), 0));
+      const off = (a: number): number => Math.atan2(Math.sin(a - base), Math.cos(a - base));
+      mates.sort((p, q) => off(p.a) - off(q.a) || (p.k < q.k ? -1 : 1));
+      const along = [0];
+      for (let i = 1; i < mates.length; i++) along.push(along[i - 1]! + (mates[i - 1]!.long + mates[i]!.long) / 2 + FLEET.room);
+      const i = mates.findIndex((m) => m.k === key);
+      const open = (x: number, z: number): boolean => water(x, z) && N8.every(([a, b]) => water(x + a * 1.5, z + b * 1.5));
+      for (const r of [stand, stand - 1.5, stand + 1.5, stand - 3]) {
+        const a = base + (along[i]! - along[along.length - 1]! / 2) / r;
+        const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
+        if (open(x, z)) return { x, z };
+      }
+      return null;
+    }
     /** Turns a ship's side to a point (the nearer of its bearing ± 90). */
     function broadside(key: string, o: Out, px: number, pz: number, dt: number): void {
       const b = headingOf(px - o.x, pz - o.z);
@@ -652,7 +704,7 @@ export default defineRules<FleetBag, Fleet>({
       const want = Math.abs(turnFrom(o.heading, a)) <= Math.abs(turnFrom(o.heading, c)) ? a : c;
       const turn = turnFrom(o.heading, want);
       const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), turnOf(key) * dt) + 360) % 360;
-      if (hullOk(key, o, o.x, o.z, h)) o.heading = h;
+      if (hullOk(key, o, o.x, o.z, h) && roomOk(key, o, o.x, o.z, h)) o.heading = h;
     }
 
     // ── her guns ──
@@ -857,7 +909,10 @@ export default defineRules<FleetBag, Fleet>({
                 const guns = gunsOf(key);
                 const stand = guns > 0 ? FLEET_GUN.reach - FLEET.inside : (f.armed?.reach ?? 0) + FLEET.keepOut;
                 const d = Math.hypot(f.x - o.x, f.z - o.z);
-                if (d > stand + 0.25) sail(key, o, f.x, f.z, dt);
+                // (Fighting 06c) Out of range, to her own station round it (never all to one point); in range, or
+                // there, her side to it. (Never off it again as it closes: it is fought, not run from.)
+                const st = stationOn(key, f, stand);
+                if (d > stand + 0.25 && (!st || Math.hypot(st.x - o.x, st.z - o.z) > 1)) sail(key, o, st ? st.x : f.x, st ? st.z : f.z, dt);
                 else if (guns > 0) broadside(key, o, f.x, f.z, dt);
               }
             } else if (order?.kind === 'land') {

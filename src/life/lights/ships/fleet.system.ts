@@ -29,7 +29,7 @@ import { battlePose } from '../battle/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
-import { HULL, hullGap, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { HULL, hullGap, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { nearestClear } from '@/empire/voyage/solid';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -41,6 +41,9 @@ import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
+import { contentOf } from '@/empire/lights/shared/content';
+import { empireOf } from '@/life/lights/empire';
+import fleet from '../fighting/fleet/fleet.rules';
 import { Ply } from './ply';
 import { shipsOf, type ShipsShow } from './show';
 import { heavingTo } from '../finds/rowing';
@@ -389,7 +392,13 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
     d.moor = quayLie(shape, q, show.size, d.kind, k, show.lit);
     d.at = 'quay';
     d.slot = k;
+    return;
   }
+  // (Fighting 06c) No berth in the light and no quay: she lies where the fleet's rules moor her (open water round
+  // the home pier, FLEET.moor clear of her sisters), never left at the world's corner where nobody sees her.
+  const e = empireOf(st.stage);
+  const m = e ? contentOf(e, fleet)?.ships().find((v) => v.ship === d.id && !v.out) : undefined;
+  if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) d.moor = { x: m.x, z: m.z, yaw: yawOf(m.heading) };
 }
 
 /** (Sea 06b) The home pier: the quay's dock run from its head back to the shore, or null (a landing beach, no quay). */
@@ -713,11 +722,13 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const heel = -0.05 * Math.min(1, w.strength) * d.body.canvas * (w.dirX * cos - w.dirZ * sin);
   // (Battle, marked: a ship going down settles by the stern and lists, under the water, never shrunk.)
   const sk = d.sink ?? 0;
-  fly(d.x, SEA_Y + d.swell.heave * calm - sk * sk * 3.2, d.z, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45, d.scale, d.m);
+  // (Fighting 06c) Her drawing laid so its hull's middle is where she is: the rules' rectangle (`hullOf`) covers it.
+  const mid = hullMiddleOf(d.kind), dx = d.x - sin * mid, dz = d.z - cos * mid;
+  fly(dx, SEA_Y + d.swell.heave * calm - sk * sk * 3.2, dz, d.yaw, d.swell.pitch * calm - way * 0.02 - sk * 0.3, d.swell.roll * calm + heel + sk * (battle?.list ?? 1) * 0.45, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   const mast = d.body.rig.masts[0];
   // (Over her mast without the swell: the card over her follows her, never her bob or heel.)
-  fly(d.x, SEA_Y, d.z, d.yaw, 0, 0, d.scale, STEADY);
+  fly(dx, SEA_Y, dz, d.yaw, 0, 0, d.scale, STEADY);
   const top = mulInto(st.m3, STEADY, place(0, mast ? mast.head + 0.3 : 3, 0, 0, 1, 1, 1, st.m2));
   d.top = { x: top[12]!, y: top[13]!, z: top[14]! };
   // Wake: rings behind her as she makes way.
