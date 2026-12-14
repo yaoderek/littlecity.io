@@ -211,6 +211,10 @@ describe('the goal card names one next thing at a time', () => {
     const laid = { gardens: 4, field: false, mill: MILL, plazas: 0, bakery: false };
     const up = { ...laid, field: true, mill: { ...MILL, built: 1 } };
     expect(cardLine(factsAt({ chapter: 1 }))).toBeNull();
+    // (Home 06b4) Before the first sale: one thing, the sale, not "7 more people, and raise the flag".
+    const unsold = { knows: { ...KNOWS, buying: false }, goldShown: false, gold: 0 };
+    expect(cardLine(factsAt(bought(unsold)))).toBe('Next: the Stall\'s first sale');
+    expect(cardLine(factsAt(bought({ ...unsold, stall: { ...STALL, earning: 0 } })))).toBeNull();
     expect(cardLine(factsAt(bought({ knows: { ...KNOWS, buying: false } })))).toBe('Next: buy a Block');
     expect(cardLine(factsAt(bought()))).toBe('Next: a wheat field');
     expect(cardLine(factsAt(bought({ chain: laid })))).toBe('Next: a Windmill');

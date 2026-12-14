@@ -38,7 +38,7 @@ import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/w
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
-import { chainsScene, CHAINS_SCENE } from './ready/work';
+import { chainsScene, CHAINS_SCENE, lookOver } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
 import { BARRACKS_SCENE, barracksScene, BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge, the barracks
@@ -792,7 +792,16 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       break;
     case 'chains': {
       const r = chainsScene(st, night);
-      look = r.look;
+      // (Home 06b4) The opening look takes in the homes' wishes as well as the works, the way the wishes overlay
+      // shows them (one per home, three at most), so the scene opens with its wishes in view.
+      const homes = new Set<number>();
+      const wished: [number, number][] = [];
+      for (const w of st.e.wishes()) {
+        if (homes.has(w.home) || wished.length >= 3) continue;
+        homes.add(w.home);
+        wished.push([keyX(w.at), keyZ(w.at)]);
+      }
+      look = wished.length ? lookOver([...r.works, ...wished]) : r.look;
       break;
     }
     case 'trader': {
