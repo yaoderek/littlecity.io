@@ -44,3 +44,7 @@ are drawn; export their places, do not move them), what "Sail there" aims at for
 What a wreck pays. New finds. The view.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main at b8ef4734 or later (Sea 19f and 16c are in: her pier is new on seed 7). Port 5338. You are
+the only browser agent.

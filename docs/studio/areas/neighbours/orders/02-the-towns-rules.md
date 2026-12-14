@@ -47,3 +47,7 @@ kinds}/**`, the towns' test files, `src/ui/lights/towns.ts` only to take the gif
 Anything seen: the hail act, crates, banners, the join moment (03 to 05). Nations (06). Lighthouse 5.
 
 ## Result (the builder fills this in, then stops)
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main at b8ef4734 or later. Every line a town says goes in its kind's `*.lines.ts` in nine languages
+in the same change. Coins: joining and a deal are one-time things and may show a coin; steady income never does.
