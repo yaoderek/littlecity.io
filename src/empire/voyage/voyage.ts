@@ -48,7 +48,7 @@ import type { Sunk } from '@/empire/lights/sea/state';
 import { DINGHY, RAISE, type CraftKind, type KitPiece } from '@/empire/lights/sea/tuning';
 import { keyX, keyZ } from '@/core/grid';
 import { depthIn, nearestClear, SOLID_TOL } from './solid';
-import { comingOf, stepAlongside, wayAlongside, type Cell, type Coming } from './alongside';
+import { comingOf, stepAlongside, wayAlongside, wayInTo, type Cell, type Coming } from './alongside';
 import { clearAhead, directionOf, headingOf, HELM, hullFits, HULL, hullOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
@@ -570,7 +570,32 @@ export function createVoyage(host: VoyageHost): Voyage {
   let wayAt = 0;
   let launching: { path: { x: number; z: number }[]; lens: number[]; s: number; wait: number } | null = null;
   /** (Sea 21) Coming alongside a pier, and the other hulls she keeps clear of on her way (as they lay when asked). */
-  let coming: { c: Coming; others: Afloat[]; boat: Boat } | null = null;
+  let coming: { c: Coming; others: Afloat[]; boat: Boat; moor?: Mooring } | null = null;
+  /**
+   * (Sea 16h) Into her berth: eased straight in where that is clear of the solid, else (a pier's corner between)
+   * round and in as she comes alongside a pier; `moor` is the berth she lies at, and `moored` is said there.
+   */
+  const intoBerth = (m: Mooring): boolean => {
+    const [ml, mb] = hullOf(craft.kind);
+    const deep = (q: { x: number; z: number; heading: number }): number => depthIn(solid, { ...q, long: ml, beam: mb });
+    const d = ((((m.heading - boat.heading) % 360) + 540) % 360) - 180;
+    let was = deep(boat);
+    let clear = true;
+    for (let k = 1; k <= 24 && clear; k++) {
+      const u = k / 24, e = u * u * (3 - 2 * u);
+      const q = { x: boat.x + (m.x - boat.x) * e, z: boat.z + (m.z - boat.z) * e, heading: (((boat.heading + d * e) % 360) + 360) % 360 };
+      const now = deep(q);
+      clear = now <= Math.max(SOLID_TOL, was) + 1e-9;
+      was = now;
+    }
+    if (clear) return false;
+    const others = v.hulls();
+    const lie = wayInTo({ x: m.x, z: m.z, heading: m.heading }, boat, [ml, mb], solid, mask, size, others);
+    if (!lie) return false;
+    [course, way, wayAt, mooring] = [null, [], 0, null];
+    coming = { c: comingOf(lie), others, boat, moor: m };
+    return true;
+  };
   let docks = new Set<number>(host.atSea);
   /** Afloat beside where the wreck lay: the nearest place her hull fits. */
   const floatSpot = (): { x: number; z: number; heading: number } => {
@@ -1047,7 +1072,7 @@ export function createVoyage(host: VoyageHost): Voyage {
         }
         if (craft.kind === 'dinghy' && !helm) awayOnce = !dinghyHome();
         // (Another craft taken: the one coming alongside is let lie where she got to.)
-        if (coming && coming.boat !== boat) coming = null;
+        if (coming && (coming.boat !== boat || coming.moor)) coming = null;
         helm = true;
         mooring = null;
         lookedAt = null;
@@ -1065,7 +1090,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       const home = Math.hypot(berth.x - boat.x, berth.z - boat.z) < BERTH_REACH;
       const l = home || !reachedNow(stillOffers) ? landing() : null;
       // (Sea 21: coming alongside a pier, she goes on in to it.)
-      if (l && !coming) mooring = { ...l, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
+      if (l && !coming && !(l.how === 'berth' && intoBerth(l))) mooring = { ...l, from: { x: boat.x, z: boat.z, heading: boat.heading }, t: 0 };
       return true;
     },
     landing,
@@ -1139,9 +1164,13 @@ export function createVoyage(host: VoyageHost): Voyage {
           boat.throttle = 0;
           const r = stepAlongside(coming.c, boat, hullOf(craft.kind), solid, coming.others, t);
           if (r !== 'going') {
+            const moor = coming.moor;
             coming = null;
             boat.speed = 0;
-            emit('alongside', { ok: r === 'done' });
+            // (Sea 16h) Into her berth after Leave: she lies there, moored (held up: where she got to, as before).
+            if (moor) {
+              if (r === 'done') emit('moored', moor);
+            } else emit('alongside', { ok: r === 'done' });
           }
         } else if (mooring) {
           // Coming in: eased from where she was to where she lies.
@@ -1154,7 +1183,12 @@ export function createVoyage(host: VoyageHost): Voyage {
           // she lies where she is.
           const [ml, mb] = hullOf(craft.kind);
           const deep = (q: { x: number; z: number; heading: number }): number => depthIn(solid, { ...q, long: ml, beam: mb });
-          if (deep(to) > Math.max(SOLID_TOL, deep(boat)) + 1e-9) mooring = null;
+          if (deep(to) > Math.max(SOLID_TOL, deep(boat)) + 1e-9) {
+            // (Sea 16h) Into her berth, she goes round and in instead of lying short of it.
+            const m: Mooring = { x: mooring.x, z: mooring.z, heading: mooring.heading, how: mooring.how };
+            mooring = null;
+            if (m.how === 'berth') intoBerth(m);
+          }
           else [boat.x, boat.z, boat.heading] = [to.x, to.z, to.heading];
           if (mooring && mooring.t >= 1) {
             const m: Mooring = { x: mooring.x, z: mooring.z, heading: mooring.heading, how: mooring.how };

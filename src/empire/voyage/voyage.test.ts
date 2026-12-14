@@ -668,3 +668,43 @@ describe('she moors at her own berth (Sea 12)', () => {
     expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
   });
 });
+
+describe('after Leave she lies at her berth (Sea 16h)', () => {
+  test('seeds 3, 7 and 11: left anywhere in home water, she comes to lie within half a column of her berth, never into a pier', () => {
+    const HEADINGS = [0, 90, 180, 270];
+    for (const seed of [3, 7, 11]) {
+      const { v: probe } = boatIn(seed);
+      const b = probe.berth;
+      let tried = 0;
+      const far: string[] = [];
+      for (let dz = -BERTH_REACH + 1; dz <= BERTH_REACH - 1; dz += 2)
+        for (let dx = -BERTH_REACH + 1; dx <= BERTH_REACH - 1; dx += 2) {
+          if (Math.hypot(dx, dz) > BERTH_REACH - 1) continue;
+          const x = b.x + dx, z = b.z + dz;
+          for (const heading of HEADINGS) {
+            if (!hullFits(probe.solid, x, z, heading)) continue;
+            const { v } = boatIn(seed, fakeRules(), { x, z, heading });
+            v.takeHelm(true);
+            v.takeHelm(false);
+            if (!v.mooring && !v.coming) continue;
+            // (Only where Leave brings her in to her berth: a beach nearer than it is its own way in.)
+            const to = v.landing();
+            if (to?.how !== 'berth' && !v.coming) continue;
+            tried++;
+            const deep = (): number => depthIn(v.solid, { x: v.boat.x, z: v.boat.z, heading: v.boat.heading, long: HULL[0], beam: HULL[1] });
+            let most = deep();
+            for (let i = 0; i < 600 && (v.mooring || v.coming); i++) {
+              v.step(0.1, WIND);
+              const d = deep();
+              expect(d, `seed ${seed} from ${x},${z} ${heading}`).toBeLessThanOrEqual(Math.max(SOLID_TOL, most) + 1e-6);
+              most = Math.max(SOLID_TOL, Math.min(most, d));
+            }
+            const off = Math.hypot(v.boat.x - b.x, v.boat.z - b.z);
+            if (off > 0.5) far.push(`${x},${z} ${heading}: ${off.toFixed(2)}`);
+          }
+        }
+      expect(tried, `seed ${seed}`).toBeGreaterThan(10);
+      expect(far, `seed ${seed}`).toEqual([]);
+    }
+  }, 120000);
+});

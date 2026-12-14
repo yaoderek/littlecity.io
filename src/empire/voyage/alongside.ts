@@ -165,20 +165,7 @@ export function wayAlongside(cells: readonly Cell[], her: Pose, hull: readonly [
   const short = (q: { along: number }): number => (most - q.along) * 1.2;
   const rank = (q: { p: Pose; along: number }): number => Math.hypot(q.p.x - her.x, q.p.z - her.z) + short(q);
   const tried = places.sort((a, b) => rank(a) - rank(b)).slice(0, TRIED);
-  const dl = distanceToLand(mask, size, 4);
-  const cell = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size;
-  const from = cell(her.x, her.z);
-  // (Another hull's columns, with room for her half beam round it, are no way for her: the search goes round them.)
-  const hulled = new Set<number>();
-  for (const o of others) {
-    const r = Math.hypot(o.long, o.beam) / 2 + beam / 2 + 0.3;
-    const [fx, fz] = directionOf(o.heading);
-    for (let z = Math.floor(o.z - r); z <= Math.floor(o.z + r); z++)
-      for (let x = Math.floor(o.x - r); x <= Math.floor(o.x + r); x++) {
-        const dx = x + 0.5 - o.x, dz = z + 0.5 - o.z;
-        if (Math.abs(dx * fx + dz * fz) <= o.long / 2 + beam / 2 + 0.3 && Math.abs(-dx * fz + dz * fx) <= o.beam / 2 + beam / 2 + 0.3) hulled.add(cell(x + 0.5, z + 0.5));
-      }
-  }
+  const over = seaOf(her, beam, mask, size, others);
   let best: { lie: Lie; cost: number } | null = null;
   for (const q of tried) {
     // Abreast of the place, out from the pier: her hull clear there and all the way in.
@@ -196,6 +183,34 @@ export function wayAlongside(cells: readonly Cell[], her: Pose, hull: readonly [
       }
     }
     if (!abreast) continue;
+    const w = over(abreast);
+    if (!w) continue;
+    const cost = w.cost + short(q);
+    if (!best || cost < best.cost) best = { lie: { place: q.p, abreast, way: w.way }, cost };
+  }
+  return best?.lie ?? null;
+}
+
+/**
+ * The way over the water from `her` to a point abreast (`over(abreast)`): the way and its cost (its length, and her
+ * bow turned about at the end), or null: none. Another hull's columns, with room for her half beam round them, are
+ * gone round where the water allows.
+ */
+function seaOf(her: Pose, beam: number, mask: Uint8Array, size: number, others: readonly HullBox[]): (abreast: Pose) => { way: { x: number; z: number }[]; cost: number } | null {
+  const dl = distanceToLand(mask, size, 4);
+  const cell = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size;
+  const from = cell(her.x, her.z);
+  const hulled = new Set<number>();
+  for (const o of others) {
+    const r = Math.hypot(o.long, o.beam) / 2 + beam / 2 + 0.3;
+    const [fx, fz] = directionOf(o.heading);
+    for (let z = Math.floor(o.z - r); z <= Math.floor(o.z + r); z++)
+      for (let x = Math.floor(o.x - r); x <= Math.floor(o.x + r); x++) {
+        const dx = x + 0.5 - o.x, dz = z + 0.5 - o.z;
+        if (Math.abs(dx * fx + dz * fz) <= o.long / 2 + beam / 2 + 0.3 && Math.abs(-dx * fz + dz * fx) <= o.beam / 2 + beam / 2 + 0.3) hulled.add(cell(x + 0.5, z + 0.5));
+      }
+  }
+  return (abreast) => {
     const goal = cell(abreast.x, abreast.z);
     let way: { x: number; z: number }[] | null = null;
     if (from === goal || Math.hypot(abreast.x - her.x, abreast.z - her.z) < 1.5) way = [{ x: her.x, z: her.z }, { x: abreast.x, z: abreast.z }];
@@ -208,13 +223,33 @@ export function wayAlongside(cells: readonly Cell[], her: Pose, hull: readonly [
         way.push({ x: abreast.x, z: abreast.z });
         break;
       }
-    if (!way) continue;
+    if (!way) return null;
     let len = 0;
     for (let k = 1; k < way.length; k++) len += Math.hypot(way[k]!.x - way[k - 1]!.x, way[k]!.z - way[k - 1]!.z);
     // (And the way she comes in: her bow along the last of the way, not turned about at the pier.)
     const last = way[way.length - 2]!, come = headingOf(abreast.x - last.x, abreast.z - last.z);
-    const cost = len + short(q) + (Math.abs(turnFrom(come, q.p.heading)) / 90) * 2.5;
-    if (!best || cost < best.cost) best = { lie: { place: q.p, abreast, way }, cost };
+    return { way, cost: len + (Math.abs(turnFrom(come, abreast.heading)) / 90) * 2.5 };
+  };
+}
+
+/**
+ * (Sea 16h) The way in to one place she lies at (her berth): abreast of it on whichever side is clear, then sideways
+ * in, as she comes alongside a pier. Null: no side clear, or no way there over the water.
+ */
+export function wayInTo(place: Pose, her: Pose, hull: readonly [long: number, beam: number], solid: Solid, mask: Uint8Array, size: number, others: readonly HullBox[] = []): Lie | null {
+  const [long, beam] = hull;
+  const [fx, fz] = directionOf(place.heading);
+  const over = seaOf(her, beam, mask, size, others);
+  let best: { lie: Lie; cost: number } | null = null;
+  for (const side of [1, -1]) {
+    const ox = -fz * side, oz = fx * side;
+    for (const a of ABREAST) {
+      const abreast = { x: place.x + ox * a, z: place.z + oz * a, heading: place.heading };
+      if (!clearLine(abreast, place, long, beam, solid, others)) continue;
+      const w = over(abreast);
+      if (w && (!best || w.cost < best.cost)) best = { lie: { place, abreast, way: w.way }, cost: w.cost };
+      break;
+    }
   }
   return best?.lie ?? null;
 }
