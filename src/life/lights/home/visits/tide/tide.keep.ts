@@ -3,7 +3,7 @@
 //
 //   the bell        on a post by the fire, in front of it from the default view
 //   the figurehead  standing by the fire on the other side, looking out
-//   the lantern     on a post on the shore beside the home pier's quay (no pier yet: by the fire)
+//   the lantern     on a post on the shore beside the home pier's quay, in plain view (none such: by the fire)
 //   the rest        barrel, nails, chest, chart and cask in a small pile behind the fire
 //
 // Each on level land at the fire's height, outside the fire circle's seats, on nothing built.
@@ -11,6 +11,7 @@
 import { CELL_H, columnIndex, inColumnBounds, key } from '@/core/grid';
 import type { ShapePlan } from '@/resolve/plan';
 import type { Piece } from './tide.rules';
+import { seenFromView } from './tide.sand';
 
 export interface Spot {
   x: number;
@@ -51,15 +52,18 @@ export function keepSpots(shape: ShapePlan, fire: { x: number; z: number }, pier
   const taken: Spot[] = [];
   const out = {} as Record<Piece, Spot>;
   const find = (bearing: number, r: number, face: number | null): Spot => {
-    for (let k = 0; k < 24; k++) {
-      // Round either way from the bearing, then a little further out.
-      const a = bearing + (k % 2 ? 1 : -1) * Math.ceil((k % 12) / 2) * 0.22;
-      const rr = r + (k >= 12 ? 0.7 : 0);
-      const x = fire.x + Math.sin(a) * rr, z = fire.z + Math.cos(a) * rr;
-      if (!open(shape, x, z, h) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < 0.55)) continue;
-      const s = { x, y: h * CELL_H, z, yaw: face ?? a + Math.PI };
-      taken.push(s);
-      return s;
+    // Round either way from the bearing, a little further out at each turn, and on round the whole fire if the
+    // water or a house comes close on that side.
+    for (let k = 0; k < 30; k++) {
+      const turn = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.22;
+      for (const rr of [r, r + 0.7]) {
+        const a = bearing + turn;
+        const x = fire.x + Math.sin(a) * rr, z = fire.z + Math.cos(a) * rr;
+        if (!open(shape, x, z, h) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < 0.55)) continue;
+        const s = { x, y: h * CELL_H, z, yaw: face ?? a + Math.PI };
+        taken.push(s);
+        return s;
+      }
     }
     const s = { x: fire.x + Math.sin(bearing) * r, y: h * CELL_H, z: fire.z + Math.cos(bearing) * r, yaw: bearing + Math.PI };
     taken.push(s);
@@ -77,12 +81,13 @@ export function keepSpots(shape: ShapePlan, fire: { x: number; z: number }, pier
     const n = Math.hypot(pier.seaward.x, pier.seaward.z) || 1;
     const ux = pier.seaward.x / n, uz = pier.seaward.z / n;
     let best: Spot | null = null;
-    for (const back of [0, 0.5, 1, 1.5])
-      for (const side of [0.85, -0.85, 1.3, -1.3]) {
+    // Seen from the default view (not behind a house by the quay).
+    for (const back of [0, 0.5, 1, 1.5, 2])
+      for (const side of [0.85, -0.85, 1.3, -1.3, 1.8, -1.8]) {
         if (best) break;
         const x = pier.x - ux * back + uz * side, z = pier.z - uz * back - ux * side;
         const ch = heightAt(shape, Math.floor(x), Math.floor(z));
-        if (ch > 0 && open(shape, x, z, ch)) best = { x, y: ch * CELL_H, z, yaw: Math.atan2(ux, uz) };
+        if (ch > 0 && open(shape, x, z, ch) && seenFromView(shape, x, ch * CELL_H + 0.4, z)) best = { x, y: ch * CELL_H, z, yaw: Math.atan2(ux, uz) };
       }
     out.lantern = best ?? find(FRONT - 1.7, RING, null);
   } else out.lantern = find(FRONT - 1.7, RING, null);
