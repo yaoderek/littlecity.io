@@ -83,3 +83,11 @@ Derek has now sailed to a town and did not know what to do there ("not immediate
 with the other towns you encounter"), and he is "a big fan" of E to interact. The core you write must make
 arriving at a town one act on the Sea's own slot (`src/life/lights/sea/acts/`): the town wears its word,
 E hails it, and what it wants and offers is said there in the world. Start from that when you play it.
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main at its head. Since this was written: Home 12 removed workers (a building pays the moment it
+stands, coin on every paying click, gold per second on the bar); Sea 16 to 17 made the first boat a chain of
+steps, her pier, and the salvage boat (E by a wreck, she heaves to, a boat rows out and back). Read the acts
+slot as it is now (`src/life/lights/sea/acts/`, `salvage.act.ts` is the newest act) before writing the town's.
+The logbook (Home 09) lists to-dos: say which line a town met adds there. Browser: you are the only browser
+agent; short scripted runs through `tools/turn.sh gpu`, never several at once. About 100 turns.
