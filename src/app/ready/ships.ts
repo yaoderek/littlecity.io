@@ -17,6 +17,7 @@
 import { columnIndex, key, keyX, keyY, keyZ } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
 import { STANDING } from '@/empire/lights/neighbours/tuning';
+import { hullOf } from '@/empire/voyage/sailing';
 import { sweep } from '@/empire/voyage/voyage';
 import { landingFor } from '@/life/lights/towns/landing';
 import { SHIP_SIGHT } from '@/life/lights/ships/start';
@@ -335,4 +336,80 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
   const pier = st.e.producers().find((p) => p.kind === 'pier');
   const at = pier ? { x: keyX(pier.at) + 0.5, z: keyZ(pier.at) + 0.5 } : mid;
   return { look: { ...at, zoom: 2.4 }, clock };
+}
+
+// ── (Sea 16d) the walled route and the quay, seen: ./walled.scene.ts, ./quay.scene.ts ──
+
+/** The cog on a route (the route scene's first) and the town she plies to, or null. */
+export function plying(st: Stage): { id: number; town: string } | null {
+  const s = st.e.ships().find((x) => x.state === 'route' && x.route);
+  return s && s.route ? { id: s.id, town: s.route } : null;
+}
+
+/**
+ * (Sea 16d) Her route's far end built across by the player's own Docks: a ring of Docks on the water WALL_RING columns
+ * round the town's berth (room inside for her to lie at it), but for one column. The trader's way still finds that gap (a column wide), so she has a
+ * route; no hull fits through it, and nowhere else on the sea is there a way in: her route is walled off. Answers the
+ * Docks laid (none: null).
+ */
+const WALL_RING = 5;
+export function wallRoute(st: Stage, town: string): number | null {
+  const t = st.g.plan.towns?.find((x) => x.id === town);
+  if (!t) return null;
+  const size = st.g.plan.size;
+  const h = st.g.terrain.height;
+  const bx = Math.floor(t.berth.x), bz = Math.floor(t.berth.z);
+  const taken = (x: number, z: number): boolean => {
+    for (let y = 0; y <= 6; y++) if (st.b.world.blocks.has(key(x, y, z))) return true;
+    return false;
+  };
+  const ring: [number, number][] = [];
+  for (let dz = -WALL_RING; dz <= WALL_RING; dz++)
+    for (let dx = -WALL_RING; dx <= WALL_RING; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== WALL_RING) continue;
+      const x = bx + dx, z = bz + dz;
+      if (x < 1 || z < 1 || x >= size - 1 || z >= size - 1 || h[columnIndex(x, z)] !== 0 || taken(x, z)) continue;
+      ring.push([x, z]);
+    }
+  if (ring.length === 0) return null;
+  // The gap: the ring's column farthest from the town (out toward the sea), not at a corner (a hull could slip it diagonally).
+  const side = ring.filter(([x, z]) => Math.abs(x - bx) !== Math.abs(z - bz));
+  side.sort((a, b) => Math.hypot(b[0] - t.x, b[1] - t.z) - Math.hypot(a[0] - t.x, a[1] - t.z));
+  const gap = side[0] ?? ring[0]!;
+  let laid = 0;
+  for (const [x, z] of ring) {
+    if (x === gap[0] && z === gap[1]) continue;
+    try {
+      st.b.block('dock', x, 0, z);
+      laid++;
+    } catch {
+      // (A column the world refuses: left as water.)
+    }
+  }
+  st.look();
+  return laid;
+}
+
+/**
+ * (Sea 16d) Where an idle cog lies at the quay (fleet.system.ts `quayMooring`, the first idle place: OFF and one
+ * length out from the quay's water toward open water), from the shell's quay (`landingFor`, as `exploreRoute`).
+ */
+export function quayPlace(st: Stage): { x: number; z: number; dx: number; dz: number } | null {
+  const plan = st.g.plan;
+  const size = plan.size;
+  const atSea = new Set<number>();
+  const docks = new Set<number>();
+  for (const [c, b] of st.b.world.blocks) {
+    if (keyY(c) !== 0) continue;
+    atSea.add(keyX(c) + keyZ(c) * size);
+    if (b.kind === 'dock' && !(plan.towns ?? []).some((o) => Math.hypot(keyX(c) - o.x, keyZ(c) - o.z) <= 14)) docks.add(keyX(c) + keyZ(c) * size);
+  }
+  const q = landingFor(plan, st.g.terrain.height, atSea, (x, z) => st.field.clear(x, z), docks);
+  if (!q) return null;
+  const wx = (q.water % size) + 0.5, wz = Math.floor(q.water / size) + 0.5;
+  const ox = (q.open % size) + 0.5, oz = Math.floor(q.open / size) + 0.5;
+  const d = Math.hypot(ox - wx, oz - wz) || 1;
+  const dx = (ox - wx) / d, dz = (oz - wz) / d;
+  const out = 1.6 + hullOf('cog')[0] + 1;
+  return { x: wx + dx * out, z: wz + dz * out, dx, dz };
 }
