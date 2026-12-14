@@ -26,6 +26,8 @@ export const HULK = {
   far: 20,
   /** Columns a second she drifts (a column a minute). */
   drift: 1 / 60,
+  /** (Sea 19d) The ways off her drift tried where it is stopped (radians: straight, then 30 degrees more each side). */
+  along: [0, ...[1, 2, 3, 4, 5].flatMap((k) => [(k * Math.PI) / 6, (-k * Math.PI) / 6]), Math.PI],
   /** Hits she takes before she sinks; her hull's radius (columns). */
   hits: 3,
   hull: 0.9,
@@ -188,13 +190,22 @@ export default defineRules<HulkBag, Hulk>({
       tick(dt) {
         const changed = timber();
         if (bag.at) {
-          // Adrift: a column a minute, held where she would touch land.
+          // Adrift: a column a minute. (Sea 19d) Where her drift would touch land or anything built, it is turned along
+          // what stops it (the nearer way round first, a little more each side), so she drifts on; held only where no
+          // way off fits, as 19c's craft never wait where moving works.
           if (!ctx.isWater || dt <= 0) return changed;
-          const x = bag.at.x + Math.cos(bag.way) * HULK.drift * dt, z = bag.at.z + Math.sin(bag.way) * HULK.drift * dt;
           const ahead = 1.5;
           const sea = craftSea(ctx.isWater, ctx.world)!;
+          const solid = solidOfSea(sea);
           const box = (x: number, z: number) => ({ x, z, heading: bag.heading, long: HULK_LONG, beam: HULK_BEAM });
-          if (sea(Math.floor(x + Math.cos(bag.way) * ahead), Math.floor(z + Math.sin(bag.way) * ahead)) && hullMay(solidOfSea(sea), box(x, z), box(bag.at.x, bag.at.z))) bag.at = { x, z };
+          const at = bag.at;
+          for (const off of HULK.along) {
+            const way = bag.way + off;
+            const x = at.x + Math.cos(way) * HULK.drift * dt, z = at.z + Math.sin(way) * HULK.drift * dt;
+            if (!sea(Math.floor(x + Math.cos(way) * ahead), Math.floor(z + Math.sin(way) * ahead)) || !hullMay(solid, box(x, z), box(at.x, at.z))) continue;
+            [bag.at, bag.way] = [{ x, z }, way];
+            break;
+          }
           return changed;
         }
         return (s.boatRepaired && s.played >= bag.next ? come() : false) || changed;

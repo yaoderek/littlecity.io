@@ -7,6 +7,8 @@ import duel from '../duel/duel.rules';
 import { GUN, own } from '@/life/lights/sea/acts/gun.rules';
 import { FLEET, FLEET_GUN, landed, type Landed } from './fleet.rules';
 import { addLines } from '@/i18n';
+import type { ShipKind } from '@/empire/lights-api';
+import { hullOf, overlapOf } from '@/empire/voyage/sailing';
 import lines from './fleet.lines';
 import fleet from './fleet.rules';
 import { fleetSea, HOME } from './fleet.sea';
@@ -17,7 +19,6 @@ beforeAll(async () => {
   await loadContentRules();
 });
 
-const cell = (x: number, z: number): string => `${Math.floor(x)},${Math.floor(z)}`;
 
 describe('fleet command, by the rules (06a)', () => {
   test('what may be picked: the first boat and every idle shipyard ship; not one building; kept in the bag', () => {
@@ -50,20 +51,31 @@ describe('fleet command, by the rules (06a)', () => {
     expect(at.every((s) => !s.out)).toBe(true);
   });
 
-  test('sailTo: round an islet, never over land, never two in a column, stopping 2 apart', () => {
+  // (Sea 19d) Two of her ships may share a column under way: the one rule is that their hulls never overlap.
+  test('sailTo: round an islet, never over land, hulls never overlapping, stopping 2 apart', () => {
     const islet = (x: number, z: number): boolean => x >= 55 && x < 62 && z >= 88 && z < 114;
     const w = fleetSea({ land: islet });
     w.f.all();
     expect(w.f.sailTo(75.5, 100.5)).toBe(4);
     expect(w.f.order(1)).toMatchObject({ kind: 'sail' });
-    let worst = Infinity;
+    let worst = 0;
+    const moored = new Map<string, number>();
     w.run(60, () => {
       const at = w.f.ships();
       for (const s of at) expect(islet(Math.floor(s.x), Math.floor(s.z)), `${s.key} at ${s.x},${s.z}`).toBe(false);
-      expect(new Set(at.map((s) => cell(s.x, s.z))).size).toBe(at.length);
-      for (const a of at) for (const b of at) if (a !== b) worst = Math.min(worst, Math.hypot(a.x - b.x, a.z - b.z));
+      const box = (s: (typeof at)[number]) => {
+        const [long, beam] = hullOf(s.kind as ShipKind);
+        return { x: s.x, z: s.z, heading: s.heading, long, beam };
+      };
+      // (Each pair never deeper into each other than they lay at the moorings: a first boat and a cog moored FLEET.moor
+      // apart bow to stern lie a little into each other there.)
+      for (const a of at) for (const b of at) if (a !== b) {
+        const o = overlapOf(box(a), box(b)), k = `${a.key}/${b.key}`;
+        if (!moored.has(k)) moored.set(k, o);
+        worst = Math.max(worst, o - moored.get(k)!);
+      }
     });
-    expect(worst).toBeGreaterThanOrEqual(FLEET.hull - 1e-9);
+    expect(worst, 'deepest two of her hulls went into each other').toBeLessThanOrEqual(1e-9);
     const at = w.f.ships();
     for (const s of at) {
       expect(s.order, s.key).toBeNull();
@@ -81,7 +93,9 @@ describe('fleet command, by the rules (06a)', () => {
     expect(w.f.order(1)).toMatchObject({ kind: 'sail', x: 70.5, z: 100.5 });
     w.f.sailTo(40.5, 130.5);
     expect(w.f.order(1)).toMatchObject({ kind: 'sail', x: 40.5, z: 130.5 });
-    w.run(30);
+    // (Sea 19d: 32 s from 30; her Keeper eases her way while her bow comes round, and she makes the last half column
+    // at 31 s.)
+    w.run(32);
     expect(w.f.order(1)).toBeNull();
     const s = w.f.ships().find((x) => x.ship === 1)!;
     expect(Math.hypot(s.x - 40.5, s.z - 130.5)).toBeLessThanOrEqual(FLEET.arrive + 1e-9);
