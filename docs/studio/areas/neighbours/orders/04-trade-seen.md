@@ -83,3 +83,12 @@ still ends at the quay's water (`src/life/lights/towns/start.ts:141`): end it at
 06b's Result and after-merge note, and Sea 18/19's (nothing through a pier or a hull). The scene `ready=harbour`
 has her in. Browser: yes, port 5348; Sea 16i runs beside on 5347 (the price tags; not your files). About 130 turns:
 stop at 150, Result written.
+
+## After the merge (director, 2026-12-14)
+Merged after Sea 16i and 16j. The Free line unchanged, typecheck and eslint clean; towns, ui/lights,
+empire/lights/neighbours and sea: 69 files, 579 passed; every-scene seeds 1, 7, 12, 23 all pass. Seen on the preview:
+`.context/director/d-trader30.png` (her cog at her berth on the far side of the pier, the tags clear of her) and
+`d-harbour-n20.png` (her at her berth, two friendly fishing boats, a cog casting off clear). The edit to
+`neighbours/rules.ts` (a wary trader half as often) is accepted. Rulings on the Asks: her wait holds while a sold load
+is on its way (a card); her crew carry the Blocks, not ours, and that stands; the helm bubble over her pennant and the
+Blocks tile's 8 s wait go to the card list.

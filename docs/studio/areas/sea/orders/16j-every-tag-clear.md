@@ -50,3 +50,10 @@ Second pass: a tag now also keeps off her own hull and off every building and pr
 - What's left: the Load stalk runs from its crate (behind the green house) up behind the Gun tag. Weighing that heavier pushed the Gun over the pier sign and the beacon vane, so I kept the lighter weight.
 
 Checks: the targeted tests passed (16 files, 92 tests), tsc and eslint on the two files are clean, and the Free line is unchanged at 78d81893….
+
+## After the merge (director, 2026-12-14)
+Merged after a second pass (her own hull and the pier's buildings kept off). The Free line unchanged, typecheck and
+eslint clean, sea and every-scene seed 7: 35 files, 260 passed. Seen: `harbour-after2.png`, `boat-oil-after2.png`,
+and on the preview after Neighbours 04 merged, `.context/director/d-harbour-n20.png` and `d-trader30.png`: every tag
+clear of hulls, the beacon, roofs and the Trade chip. Left: the Gun tag's top edge touches the pier legs in boat-oil;
+nothing drawn under the Gun's stalk (an Ask).
