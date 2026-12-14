@@ -35,7 +35,7 @@ Seen in the built game at 1440 × 900, every picture opened, in `.context/sea-16
 picture proves (named in the Result), the scenes in `src/app/ready/` you need.
 
 ## Read
-`docs/studio/HOW-TO-WORK.md`. The Results of `12-she-moors-at-her-own-berth.md`, `16g-alongside-in-the-creek.md`
+`docs/studio/HOW-TO-WORK.md`. The Results of `12-she-moors-at-her-berth.md`, `16g-alongside-in-the-creek.md`
 and Fighting's `05g-mended-after-a-lost-fight.md` (the 1.1 columns short).
 
 ## Not in this order
