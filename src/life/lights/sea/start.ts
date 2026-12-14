@@ -72,6 +72,7 @@ import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
 import { HOP, SAID, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import { setAtHelm } from '../at-helm/at-helm';
+import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import './sea.css';
 
@@ -288,7 +289,7 @@ export function startSea(host: SeaHost): Sea {
   const noOil = (): void => {
     const c = crates.find((q) => q.piece === 'oil');
     if (c && c.carried === null) c.hop = 0;
-    host.tell(kitLines.line('kit.no-oil'));
+    // (Sea 16b) No line: the guide's note says it already ("She cannot leave the light without lamp oil").
   };
 
   // ── (Sea 16) the first boat, step by step: the rules' steps, and the wreck brought round to her pier ──
@@ -299,6 +300,8 @@ export function startSea(host: SeaHost): Sea {
   const AFLOAT = { y: SEA_Y - 0.2, roll: 0.16, pitch: -0.05 };
   const berthYaw = (): number => ((voyage.berth.heading + 180) * Math.PI) / 180;
   let atPier = false;
+  /** (Sea 16b) The berth she was laid at: her pier changed (a Dock more, its head moved) before the mend, she is brought round again. */
+  let laidAt: { x: number; z: number; heading: number } | null = null;
   let tow: { pts: { x: number; z: number }[]; lens: number[]; t: number; seconds: number; from: WreckPose } | null = null;
   let seaAge = 0, towIn = 0;
   /** Where the menders come from and stand: the free columns by her berth (the pier's own first), and the dry square nearest them all. */
@@ -325,6 +328,7 @@ export function startSea(host: SeaHost): Sea {
     const [fx, fz] = directionOf(b.heading);
     Object.assign(laidFor, { x: b.x + fx * 0.5, z: b.z + fz * 0.5, yaw: berthYaw() });
     atPier = true;
+    laidAt = { x: b.x, z: b.z, heading: b.heading };
     tow = null;
     layMend(world);
   };
@@ -369,7 +373,10 @@ export function startSea(host: SeaHost): Sea {
   };
   /** A frame of it: once her pier stands the wreck is floated round to her berth, watched, in at most six seconds. */
   const stepTow = (dt: number): void => {
-    if (!lies || voyage.repaired || atPier) return;
+    if (!lies || voyage.repaired) return;
+    const b = voyage.berth;
+    if (atPier && laidAt && (Math.hypot(b.x - laidAt.x, b.z - laidAt.z) > 0.05 || b.heading !== laidAt.heading)) [atPier, laidAt] = [false, null];
+    if (atPier) return;
     seaAge += dt;
     if (!(boatNow.length > 0 && boatNow[0]!.done)) return;
     if (!tow) {
@@ -409,6 +416,9 @@ export function startSea(host: SeaHost): Sea {
     const want = k === 1 ? from.yaw : len - s < 1.6 ? berthYaw() : ((headingOf(q.x - p.x, q.z - p.z) + 180) * Math.PI) / 180;
     lies.yaw = turnTo(lies.yaw, want, 2.6 * dt);
     if (down >= 1) lies.afloat = true;
+    // (Her berth moved while she was on her way: on from where she is, to where it is now.)
+    const end = pts[pts.length - 1]!;
+    if (tow.t >= 1 && Math.hypot(end.x - voyage.berth.x, end.z - voyage.berth.z) > 0.05) return void (tow = null);
     if (tow.t >= 1 && Math.abs(Math.atan2(Math.sin(berthYaw() - lies.yaw), Math.cos(berthYaw() - lies.yaw))) < 0.03) layAtBerth();
   };
 
@@ -644,7 +654,8 @@ export function startSea(host: SeaHost): Sea {
     b.classList.add('lc-sea-no');
   };
   // (Sea 16) With no pier of hers the wreck wears a small drawn pier, and a click says what she needs.
-  const pierB = bubble('sea-pier', PIER_SVG, () => host.tell(firstBoat.line('firstboat.pier-tell')));
+  // (Sea 16b) The note says she needs a pier; the click says where: the marked squares.
+  const pierB = bubble('sea-pier', PIER_SVG, () => host.tell(firstBoat.line('firstboat.pier-where')));
   // Lying at her pier she wears the hammer with its price on a tag, as a kit crate's.
   const repairB = bubble('sea-repair', `<i></i>${HAMMER_SVG}`, (b) => {
     if (empire.repairBoat()) {
@@ -655,10 +666,8 @@ export function startSea(host: SeaHost): Sea {
       if (w && (pxPerColumn(c.zoom) * 3.2 < 120 || Math.hypot(c.target[0] - w.x, c.target[2] - w.z) > 6)) easeView(w.x, w.z, Math.max(c.zoom, 120 / 3.2 / (view.canvas.clientHeight / 48)), 0.6);
       return;
     }
-    // (Never "Not enough gold" alone: how much is short, or that she needs her pier.)
+    // (Sea 16b) A shake, no line: the guide's note and the tag say the price and how much is short already.
     no(b);
-    const m = boatNow.find((q) => q.step === 'mend');
-    host.tell(m?.stop === 'gold' ? firstBoat.line('firstboat.mend-short', { gold: m.gold, short: Math.ceil(m.short) }) : firstBoat.line('firstboat.pier-tell'));
   });
   repairB.el.classList.add('lc-sea-tag', 'lc-sea-mend');
   repairB.el.style.setProperty('--lift', '16px');
@@ -677,6 +686,8 @@ export function startSea(host: SeaHost): Sea {
       }
       no(el);
       const short = Math.ceil(KIT[piece] - empire.gold);
+      // (Sea 16b) The oil's is the guide's note already ("Earn … more gold for it"): a shake alone.
+      if (piece === 'oil' && boatStep()?.step === 'oil') return;
       host.tell(short > 0 ? firstBoat.line('firstboat.kit-short', { name: tagName(piece), short }) : t('Not enough gold'));
     });
     b.el.classList.add('lc-sea-tag');
@@ -1245,6 +1256,7 @@ export function startSea(host: SeaHost): Sea {
       }
       stepTow(dt);
       const asked = boatStep()?.step ?? null;
+      setBringingIn(!voyage.repaired && asked === 'mend' && !atPier);
       if (layer.dataset.boat !== (asked ?? '')) layer.dataset.boat = asked ?? '';
       const wrecked = !away && !voyage.repaired && empire.chapter >= 3 && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
@@ -1549,6 +1561,7 @@ export function startSea(host: SeaHost): Sea {
       offPierTap();
       offMistTap();
       setAtHelm(false);
+      setBringingIn(false);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', onBlur);

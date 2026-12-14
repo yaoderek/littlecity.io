@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { boatSteps, type BoatFacts } from '@/empire/lights/sea/steps';
 import { addLines } from '@/i18n';
+import { setBringingIn } from '@/life/lights/sea/brought-in';
 import { BOAT_STEP_IDS, boatLine, boatLog, boatNow } from './boat';
 import boatsteps from './boatsteps.lines';
 import { advance, factsAt, firstThing, STEPS, taughtBefore, type Facts, type Progress } from './steps';
@@ -62,6 +63,18 @@ describe('the first boat, step by step (Sea 16)', () => {
     const short = at({ pier: true, gold: 90 });
     expect(step('boat-mend').text(short)).toBe('Mending her costs 150 gold. Earn 60 more: the town brings it in.');
     expect(step('boat-mend').point?.(short)).toEqual([{ ui: '[data-ui="gold-open"]' }]);
+  });
+
+  test('(Sea 16b) while she is brought in to her pier the note says so, never that she lies there yet', () => {
+    const f = at({ pier: true });
+    setBringingIn(true);
+    try {
+      expect(step('boat-mend').text(f)).toBe('She is being brought in to your pier.');
+      expect(step('boat-mend').text(f)).not.toContain('lies at your pier');
+    } finally {
+      setBringingIn(false);
+    }
+    expect(step('boat-mend').text(f)).toBe('She lies at your pier. Tap the hammer to mend her for 150 gold.');
   });
 
   test('the lamp oil: she cannot leave the light without it; its crate is the one thing pointed at', () => {
