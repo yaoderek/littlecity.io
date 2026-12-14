@@ -27,3 +27,36 @@ and what draws the map's water, Empire only).
 `docs/studio/HOW-TO-WORK.md`. `16e-the-creek-and-the-map.md` and `16d-the-ways-seen.md` (Results, after-merge notes).
 
 ## Result   (the builder fills this in, then stops)
+
+**Done.**
+1. (8a2635bc) `take-on.scene.ts` now starts her 5 to 10 columns off the pier head, at a spot where her hull fits at
+   every heading (`offPier`). On E she comes round and lies alongside, and the crates go on deck. In the built game,
+   seed 12 started at 65.05,60.64 and was alongside at 69.31,65.00 (heading 180). Seed 7 started at 52.64,97.67 and
+   was alongside at 58.00,97.69 (heading 270). Both runs had 0 console errors. `take-on.test.ts` seed 12 is no longer
+   `test.fails`.
+2. (1ba85fca) `src/render/worldmap-pass.ts` clears the dark-water distance (`gSeaEdge`) and her lamp pool after
+   `mistAt`. The map now draws explored sea in its own blue, with no plum ring round Haverstock (seed 7) or Saltash
+   (seed 12). `shaders/composite.ts` was not touched, so the helm's wine-and-plum water stays as it was. In the Free
+   build `gSeaEdge` is already 0.
+
+**Not done.** I did not run the every-scene seed 12 files (I was at the turn cap). I did not look at the helm's dark
+water in a new picture: it is untouched by construction, not seen.
+
+**Pictures** (`.context/sea-16f/`): `take-on-7-e.png`, `take-on-12-e.png`, `before-map-7.png` (the plum ring),
+`map-7.png`, `map-12.png` (no ring, blue sea).
+
+**Tests run** (heavy): `vitest run src/life/lights/sea src/render/mapmarks.test.ts`: 29 files, 258 tests, all passed.
+`tsc --noEmit` clean. `eslint` clean on `worldmap-pass.ts`, `take-on.scene.ts` and `take-on.test.ts`. Free line
+`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+**Traps.**
+- 16e's blame on the light at 64,60 was wrong. The real cause was the boat wedged in the 4 to 5 column wide creek, so
+  `stepAlongside` said 'cannot'.
+- The berth follows the pier (`followPier` / `homeBerth`).
+- The map shares the helm's mist uniforms (`uSeaLights`, `uSeaHeavy` through `...mistUniforms` in `render/index.ts`).
+  That is how the dark water leaked onto the map; any new sea effect in `mist.ts` will reach the map too unless
+  `worldmap-pass.ts` turns it off.
+
+**Asks.**
+- Seed 12: E while she is moored at her own berth beside the pier gives 'cannot' after 1.6 s (voyage/alongside).
+- A player 5 columns off the head up the creek is held up turning. `comeAlongside` could look for a roomier way in.
