@@ -48,4 +48,25 @@ export default async ({ page, wait, shot, ev }) => {
     console.log('left', i, `far ${Math.hypot(berth.x - r.her.x, berth.z - r.her.z).toFixed(2)}`, line(await gates(ev)), await pills(ev));
   }
   await shot(process.env.SHOT ?? 'before');
+  if (process.env.MEND !== '1') return;
+  // 05g lines 2 and 3: the zoom the game left, then out by the wheel to the usual one; clicked; her sail set.
+  const mendSeen = () => ev(() => { const el = [...document.querySelectorAll('[data-ui="sea-mend"]')].find((e) => !e.hidden && e.offsetParent); return el ? el.textContent.trim() : null; });
+  console.log('zoom left', (await gates(ev)).zoom, 'pill', await mendSeen());
+  await page.mouse.move(720, 450);
+  if (process.env.NOTCHES) for (let i = 0; i < Number(process.env.NOTCHES); i++) { await page.mouse.wheel(0, 240); await wait(250); }
+  else await page.keyboard.press('Escape'); // the hint row's "Esc reset view": the usual zoom
+  await wait(1500);
+  console.log('zoom usual', (await gates(ev)).zoom, 'pill', await mendSeen(), await pills(ev));
+  await shot('pill-usual');
+  const box = await ev(() => { const el = [...document.querySelectorAll('[data-ui="sea-mend"]')].find((e) => !e.hidden && e.offsetParent); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  if (box) await page.mouse.click(box.x, box.y);
+  await wait(1500);
+  console.log('mend', box ? 'clicked' : 'no pill', line(await read(ev)), await pills(ev));
+  await ev(() => window.__lc.sea.takeHelm());
+  await wait(2000);
+  await page.keyboard.down('w');
+  await wait(4500);
+  console.log('mended under way', line(await read(ev)));
+  await shot('mended');
+  await page.keyboard.up('w');
 };

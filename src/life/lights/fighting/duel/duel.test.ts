@@ -230,7 +230,7 @@ describe('one ship against one ship', () => {
     expect(s.d.ring('mark-1')).toBeNull();
   });
 
-  test('mended tied up at her own pier (the helm left, never a column off it): 2 blocks crippled (a galleon 6), free short of it; never at the helm', () => {
+  test('mended tied up at her own pier (the helm left, still, within a hull of her berth, never 4 columns off it): 2 blocks crippled (a galleon 6), free short of it; never at the helm', () => {
     const s = sea(mark({ at: BEAM }), { blocks: 30 });
     s.run(25);
     expect(s.d.hull().crippled).toBe(true);
@@ -243,13 +243,16 @@ describe('one ship against one ship', () => {
     expect(s.d.mendHull(undefined, lies())).toBe(false);
     s.run(1, false);
     const lost = s.snap().lost.blocks;
-    // Only at her own pier: never a column off it, under way, or where nobody said.
-    for (const l of [lies(1), lies(0, { moving: true }), undefined]) {
+    // Only at her own pier: never 4 columns off it, under way, or where nobody said.
+    for (const l of [lies(4), lies(0, { moving: true }), lies(1.1, { moving: true }), undefined]) {
       expect(s.d.unmended(undefined, l)).toBe('away');
       expect(s.d.mendHull(undefined, l)).toBe(false);
     }
     expect(s.d.unmended(undefined, lies(0, { helm: true }))).toBe('helm');
     expect(s.snap().lost.blocks).toBe(lost);
+    // (05g) Left still against the pier's corner, short of her berth (the game left her 1.1 off it after a lost
+    // fight): she lies at her pier.
+    for (const l of [lies(1.1), lies(-2.9), { ...lies(), z: berth.z + 1.5 }]) expect(s.d.unmended(undefined, l)).toBeNull();
     expect(s.d.unmended(undefined, lies())).toBeNull();
     expect(s.d.mendHull(undefined, lies())).toBe(true);
     expect(s.snap().lost.blocks).toBe(lost + 2);
@@ -262,7 +265,7 @@ describe('one ship against one ship', () => {
     s.d.wounded({ kind: 'first', ship: null }, 2);
     s.run(1, false);
     expect(s.d.mendPrice()).toBe(0);
-    expect(s.d.mendHull(undefined, lies(1))).toBe(false);
+    expect(s.d.mendHull(undefined, lies(4))).toBe(false);
     expect(s.d.mendHull(undefined, lies())).toBe(true);
     expect(s.snap().lost.blocks).toBe(lost + 2);
     // A galleon takes 10 and costs 6; with too few blocks, not mended.
