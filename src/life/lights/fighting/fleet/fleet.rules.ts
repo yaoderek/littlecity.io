@@ -493,17 +493,31 @@ export default defineRules<FleetBag, Fleet>({
       });
       return out;
     }
-    /** The water nearest a point ashore, its column within FLEET.shore columns of a water column (null: none, or the point is not ashore). */
+    /** The water nearest a point ashore, its column within FLEET.shore columns of a water column, that her picked
+     *  ships (none picked: any of hers afloat) can reach by water: never a pond or a stream cut off from the sea
+     *  (null: none, or the point is not ashore). */
     function shoreWater(x: number, z: number): { x: number; z: number } | null {
       if (!fin(x, z) || !ctx.isWater || water(x, z)) return null;
-      let best: { x: number; z: number; d: number } | null = null;
+      const near: { x: number; z: number; d: number }[] = [];
       const cx = Math.floor(x), cz = Math.floor(z);
       for (let dz = -FLEET.shore; dz <= FLEET.shore; dz++)
         for (let dx = -FLEET.shore; dx <= FLEET.shore; dx++) {
-          const px = cx + dx + 0.5, pz = cz + dz + 0.5, d = Math.hypot(px - x, pz - z);
-          if (water(px, pz) && (!best || d < best.d)) best = { x: px, z: pz, d };
+          const px = cx + dx + 0.5, pz = cz + dz + 0.5;
+          if (water(px, pz)) near.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z) });
         }
-      return best ? { x: best.x, z: best.z } : null;
+      near.sort((a, b) => a.d - b.d);
+      const hk = helmKey();
+      const keys = bag.picked.filter((k) => k !== hk && afloat().includes(k));
+      const from = (keys.length ? keys : afloat()).map((k) => whereOf(k)).filter((p): p is { x: number; z: number; heading: number } => !!p && fin(p.x, p.z));
+      if (!from.length) return near[0] ? { x: near[0].x, z: near[0].z } : null;
+      // Reached: a way over water from it to within two columns of one of hers (she may lie hard by a pier).
+      const reached = (f: Field): boolean =>
+        from.some((p) => {
+          for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (stepsAt(f, p.x + dx, p.z + dz) >= 0) return true;
+          return false;
+        });
+      for (const c of near.slice(0, 12)) if (reached(fieldTo(c.x, c.z, from))) return { x: c.x, z: c.z };
+      return null;
     }
 
     // ── moving one ship a step ──

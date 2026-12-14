@@ -38,6 +38,8 @@ import { hornNow } from './horn';
 import { offersSailOn } from './passage';
 import { useBattle, type BattleShow } from './show';
 import { PRIZE } from './tuning';
+import fleetRules from '../fighting/fleet/fleet.rules';
+import { contentOf } from '@/empire/lights/shared/content';
 
 /** The player's colour: their soldiers' tabards and their banner. */
 export const OURS = '#3f6aa8';
@@ -378,11 +380,15 @@ export function startBattle(host: BattleHost): Battle {
       const sea = seaNow();
       const flag = sea?.flagship ?? null;
       const atHelm = host.jobs.frame.active === 'flagship';
+      // Where fleet command shows (Fighting 06b: her shipyard ships picked and sent by click), the old "Send the
+      // fleet" and the flagship's helm by it are not offered (the first boat's helm is E); the old sea fight stays
+      // for the scenes and saves that start it.
+      const commanding = !x && (contentOf(empire, fleetRules)?.ships().some((s) => s.ship !== 'first') ?? false);
       label(helmB, WHEEL_SVG, sea?.begun && !sea.result ? t('To the helm!') : null);
-      place(helmB, !busy && flag ? { x: flag.boat.x, y: SEA_Y + 3.6, z: flag.boat.z } : null);
+      place(helmB, !busy && flag && !commanding ? { x: flag.boat.x, y: SEA_Y + 3.6, z: flag.boat.z } : null);
       label(sendB, SAIL_SVG, t('Send the fleet'));
       const fl = empire.flagship;
-      const lyingFlag = ready === 'fleet' && !x && fl !== null ? fleetOf(stage).find((f) => f.id === fl) : null;
+      const lyingFlag = ready === 'fleet' && !x && fl !== null && !commanding ? fleetOf(stage).find((f) => f.id === fl) : null;
       place(sendB, lyingFlag && !busy ? { x: lyingFlag.top.x, y: lyingFlag.top.y + 0.4, z: lyingFlag.top.z } : null);
       label(sailOnB, SAIL_SVG, t('Sail on'));
       place(sailOnB, x && x.phase === 'sail' && offersSailOn(x.voyage) && (!busy || atHelm) && flag ? { x: flag.boat.x, y: SEA_Y + 2.6, z: flag.boat.z } : null);

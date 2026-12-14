@@ -228,6 +228,15 @@ describe('fleet command: landing (06a)', () => {
     expect(w.f.landAt(130.5, 100.5)).toBe(0);
   });
 
+  test('never by a pond or a stream her ships cannot reach (06b)', () => {
+    const pond = (x: number, z: number): boolean => x >= 126 && x < 129 && z >= 99 && z < 102;
+    const w = fleetSea({ land: (x, z) => x >= 120 && !pond(x, z) });
+    expect(w.f.canLand(124.5, 100.5)).toBe(false);
+    expect(w.f.canLand(121.5, 100.5)).toBe(true);
+    w.f.all();
+    expect(w.f.landAt(124.5, 100.5)).toBe(0);
+  });
+
   test('she runs in and sets each squad aboard down once, 4 s a squad, the squads are told; empty, she stands 4 off', () => {
     const w = fleetSea({ land: shore, squads: [{ id: 1, ship: 1 }, { id: 2, ship: 1 }, { id: 3, ship: 2 }] });
     const heard: Landed[] = [];
