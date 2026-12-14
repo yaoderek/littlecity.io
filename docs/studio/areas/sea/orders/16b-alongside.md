@@ -64,3 +64,18 @@ built solid to every craft (`src/empire/voyage/solid.ts`): alongside means again
 it; read 19's and 19c's Results. Line 8, if turns allow, only to see: 19c's card line when a lane is walled
 off (`src/life/lights/ships/way.lines.ts`, shown in `src/ui/lights/shipyard.ts`) and an idle ship moved out of
 a quay on load: `way-card.png`, `moved-ship.png`; say what is wrong, change nothing there.
+
+## Director's notes (after the first builder, 2026-12-14)
+Seen by the director: `alongside.png` (she lies along the pier's head, right) and `squares-7.png` (the marked
+squares run across the mouth of the inlet by the fire: a pier there closes the water). Not merged yet: the
+branch fails `solid-check.test.ts` on `boat-mend`. A fresh agent finishes it on this branch. Decided:
+1. The marked squares never close water: a run is refused if laying it walls off any lane (19c's lane search
+   says so) or leaves less than a cog's beam between its sea end and the far shore. Among the runs left, the
+   nearest by water to the wreck, kept off her hull (none touching her bow: `squares-12.png`). solid-check
+   passes on every scene.
+2. One source for the squares: the guide (`src/ui/lights/guide/index.ts`, the pier part only) shows the run
+   `pier-run.ts` chooses and drops the `berth` it no longer uses; a run out of sight is brought into sight by
+   the view, not swapped for another.
+3. The "Needs a pier" label never covers a marked square (moved above them).
+4. `alongside-12.png`, then line 8 (only to see) if turns allow.
+`pierBerth()` in `src/empire/lights-api.ts` and the berth change in `voyage.ts` stay.
