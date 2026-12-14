@@ -254,13 +254,21 @@
   pointer-events: none;
 }
 /* The keys, once (a save's first cast-off): the frame's line, fading out at the first W. */
-.lc-sea-keys {
+/* (Sea 16h) Once faded it leaves the page too (`visibility`, after the fade), so nothing of it stays under the bar. */
+.lc-job-hint.lc-sea-keys {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.9s ease;
+  transition:
+    opacity 0.9s ease,
+    visibility 0s linear 0.9s;
 }
-.lc-sea-keys.lc-sea-keys-on {
+.lc-job-hint.lc-sea-keys.lc-sea-keys-on {
   opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.9s ease,
+    visibility 0s linear 0s;
 }
 
 /* A kit crate's tag (order 04): its name and price over the crate on the pier. A farther one stands higher,
@@ -271,7 +279,9 @@
   margin-left: var(--fly, 0px);
 }
 .lc-sea-tag::before {
-  left: calc(50% - var(--fly, 0px));
+  /* (Sea 16h) `--lean` (pixels, the pier's row of tags): the stalk leans by it from the tag's middle down to its
+     own crate, and the pointer goes with it, so a tag laid along the one row still points at the crate it prices. */
+  left: calc(50% - var(--fly, 0px) + var(--lean, 0px));
 }
 .lc-sea-tag > i {
   position: absolute;
@@ -282,6 +292,8 @@
   margin-left: -0.75px;
   background: var(--lc-ink);
   pointer-events: none;
+  transform-origin: 50% 100%;
+  transform: skewX(atan2(calc(-1 * var(--lean, 0px)), var(--lift, 1px)));
 }
 /* "Light it first" (order 04): the answer to a click on ground under the mist, a little shorter-lived than a name. */
 .lc-sea-name.lc-sea-said {

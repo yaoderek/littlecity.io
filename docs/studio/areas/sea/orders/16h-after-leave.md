@@ -42,3 +42,53 @@ and Fighting's `05g-mended-after-a-lost-fight.md` (the 1.1 columns short).
 Fleet orders. The salvage boat's oars. The seed 7 give behind rock pillars.
 
 ## Result   (the builder fills this in, then stops)
+
+### Look first
+- `before-duel-lost.png`: after Leave she lies off the pier's end crossways, short of her berth; the mend and helm
+  pills stand over her; the keys' line is still laid out in the page under the toolbar (faded, not gone).
+- `before-beacon.png`: "Relight Firstlight · 400 gold" stands over her boat, not over the lighthouse tower.
+- `before-gun.png`: the scene opens with her 26.6 columns out at sea (48.5, 122.5; berth 58.3, 97.8); no gun tag
+  until she is at her pier, only the build bar's prices show.
+
+### Done
+- **Look first** (bfafbf5f): the three before pictures, above.
+- **Her berth after Leave** (51b56712): after Leave she goes round and in, the way she comes in alongside
+  (`wayInTo`, `intoBerth` in `src/empire/voyage/alongside.ts`, the coming carries `moor`), never through the pier.
+  The berth itself was not moved. Proved by `berth-after-leave.png` (she lies on her berth at the pier's side),
+  so the fix is in `src/empire/voyage/` as the order allows. Test "after Leave she lies at her berth (Sea 16h)" in
+  `voyage.test.ts`, seeds 3, 7 and 11, within 0.5 columns.
+- **The keys' hint** (a8862130): hidden (visibility) once it has faded, by Esc or Leave; it no longer lies in the
+  page under the toolbar. `hint-gone.png`, `hint-gone-helm.png` (and `keys*.png`, the hint up at the helm).
+- **The relight pill** (5e96a619): stands at the lamp of the light it relights and stays there as the view moves;
+  with that light off the screen it stands over her, as before, so it is never lost. "Carry up" keeps its place.
+  `relight-pill.png`, `relight-pill-out.png` (zoomed out), `relight-pill-moved.png` (zoomed in).
+- **The price tags** (106547b9, bc1ecfaf): the kit's and the load's tags at her pier stand in one row above her
+  masthead, laid side by side in their crates' order and centred over them, none over another, none over her
+  hull or sail; each stalk leans from its tag's middle down to its own crate (`--lean` in sea.css), so a tag
+  still points at the crate it prices. `price-tags.png` (boat-oil): "Lamp oil · 60 gold", "Spyglass · 80 gold",
+  "Grapnel · 80 gold" in one line at y 76, clear of the quest card; "Gun · 250 gold" stays left of her bow.
+
+### Not done
+- The gun's own tag (`acts/gun.show.ts`, its `PriceTag`, shared with Fighting's `duel.show.ts`) keeps its place;
+  in `price-tags.png` it already stands clear of her and of the row, so it was left alone.
+
+### Pictures
+`.context/sea-16h/`: before-duel-lost, before-beacon, before-gun, berth-after-leave, keys, keys-helm,
+keys-leave, keys-leave-helm, hint-gone, hint-gone-helm, relight-pill, relight-pill-out, relight-pill-moved,
+price-tags. Scripts: shoot.mjs, relight.mjs, tags.mjs.
+
+### Tests run
+- `npx vitest run --project unit src/life/lights/sea src/empire/voyage`: 34 files, 314 tests passed (with solid-check.test.ts; run before the tagY removal, which only drops an unused function)
+- `npx tsc --noEmit -p .`: clean. eslint on start.ts and the voyage files: clean.
+- Free line `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`: unchanged.
+- No save format touched; worlds already made are not regenerated (the berth is not moved).
+
+### Traps
+- start.ts's frame closure already has a later `const r`; a second one fails the vite build ("Identifier `r` has
+  already been declared") and the preview keeps serving the old dist. Grep the build log for "error during".
+- `ready=gun` opens with her at sea, so her pier's tags are shot on `ready=boat-oil`.
+- The tag stalk's `--fly` is shared with the gun's PriceTag; the new lean is its own var (`--lean`) so the gun's
+  tag is untouched.
+
+### Asks
+- None.
