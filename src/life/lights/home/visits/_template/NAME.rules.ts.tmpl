@@ -1,0 +1,36 @@
+// NAME (a visit): which fact calls it, when it comes, what one tap does. Saves only what it leaves.
+import { joinVisits } from '@/empire/lights/home/visits';
+import { defineRules } from '@/empire/lights/shared/content';
+
+export const NAME_NUMBERS = {} as const;
+
+export interface NAMEBag {
+  /** Calls answered so far. */
+  answered: number;
+  /** Here now. */
+  here: boolean;
+}
+
+export default defineRules<NAMEBag, { act(): boolean }>({
+  name: 'NAME',
+  read: (raw) => {
+    const b = (raw ?? {}) as Partial<NAMEBag>;
+    return { answered: typeof b.answered === 'number' ? b.answered : 0, here: b.here === true };
+  },
+  install({ ctx, bag }) {
+    /** The facts that call it (never the clock alone): how many are reached now. */
+    const called = (): number => (ctx.s.people >= 10 ? 1 : 0);
+    const visits = joinVisits(ctx, {
+      name: 'NAME',
+      comes: 'dusk',
+      leaves: 'dawn',
+      after: null,
+      owed: () => Math.max(0, called() - bag.answered),
+      here: () => bag.here,
+      arrive: () => void (bag.here = true),
+      act: () => (bag.answered++, true),
+      gone: () => void (bag.here = false),
+    });
+    return { api: { act: () => visits.act('NAME') } };
+  },
+});

@@ -1,0 +1,10 @@
+// `?empire=new&ready=NAME`: a listed scene, played on to the moment's hour.
+import { defineScene } from '@/app/ready/scene';
+
+export default defineScene({
+  id: 'NAME',
+  name: 'NAME',
+  sees: 'What is seen in the first ten seconds.',
+  from: 'town',
+  make: ({ look }) => look,
+});

@@ -1,0 +1,19 @@
+// NAME (a quiet moment): when, who and where. Pays nothing, saves nothing, answers no tap.
+import { defineRules } from '@/empire/lights/shared/content';
+import { dayOf, type Moment } from '@/empire/lights/home/moments';
+
+export const NAME_NUMBERS = {
+  /** At least this many people for it to happen. */
+  least: 2,
+} as const;
+
+export default defineRules<Record<string, never>, Moment>({
+  name: 'NAME',
+  read: () => ({}),
+  install({ ctx }) {
+    const s = ctx.s;
+    return {
+      api: { name: 'NAME', hour: 'dusk', place: 'fire', ready: () => s.people >= NAME_NUMBERS.least, day: () => dayOf(ctx), people: () => s.people },
+    };
+  },
+});

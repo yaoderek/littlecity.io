@@ -1,0 +1,26 @@
+// NAME as it is seen (rules: NAME.rules.ts): it comes (eight seconds or more), waits, one tap on it, it goes.
+// Copy tide/tide.show.ts for the tap target on the visitor itself and the paper tag over it.
+import { contentOf } from '@/empire/lights/shared/content';
+import { defineSystem, type LifeStage } from '@/life/api';
+import { empireOf } from '@/life/lights/empire';
+import { addTapTargets } from '@/life/lights/taps';
+import NAME from './NAME.rules';
+
+interface State {
+  stage: LifeStage;
+  untap: () => void;
+}
+
+export default defineSystem<State>({
+  id: 'lights.NAME',
+  create(ctx) {
+    return { stage: ctx.stage, untap: addTapTargets(ctx.stage, () => []) };
+  },
+  update(st) {
+    const e = empireOf(st.stage);
+    void (e ? contentOf(e, NAME) : null);
+  },
+  dispose(st) {
+    st.untap();
+  },
+});

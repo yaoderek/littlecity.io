@@ -22,6 +22,7 @@ import { lendingOf, type Lending } from './lend';
 import { type Reach, reachOf } from './reach';
 import { EATEN, FIRST_DUSK, STOCK, WISHES } from './tuning';
 import { ledgerApi } from '../shared/ledger';
+import { heardSky } from './visits';
 import { FIRST_DAWN, skyAt } from '../sky';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
@@ -463,6 +464,8 @@ export function installHome(ctx: Ctx): void {
     return FIRE_NIGHT.glow[step]!;
   }
   function sky(part: 'day' | 'dusk' | 'night' | 'dawn', progress: number): void {
+    // (Home 08) The part noted for the visitors' and moments' slots (./visits.ts).
+    heardSky(ctx, part);
     const n = s.night;
     if (n.first === 'before' && part === 'night') n.first = 'night';
     if (n.first !== 'night') return;
