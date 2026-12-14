@@ -11,7 +11,7 @@
 // Sailing: each ship makes for her own point at her kind's speed (Sea's CRAFT, times the duel's `craftPace`), over
 // water only and round land, by a way found over the water cells (as the battle's passage finds a course, here on
 // the rules' own `isWater`). The ships of one order are given points FLEET.apart columns apart round the point she
-// clicked, and no ship of hers ever comes nearer another than FLEET.hull (middle to middle): never two in one column.
+// clicked, and no ship of hers ever lays her hull over another's (Sea 19d: two may share a column, their hulls apart).
 //
 // Firing: a ship under `fireAt` closes to FLEET.inside columns inside her gun's reach and turns a side to the foe.
 // Every ship of hers not in her hand fires by herself each reload, her ring at 02a's `own` (one ball in two hits):
@@ -38,13 +38,14 @@ import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT } from '@/empire/lights/sea/tuning';
-import { directionOf, headingOf, hullOf as craftHull, turnFrom, type HullBox } from '@/empire/voyage/sailing';
+import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
+import { directionOf, headingOf, hullOf as craftHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
 
 export const FLEET = {
   /** Columns apart the ships of one order stop. */
   apart: 2,
-  /** Never nearer another ship of hers than this (middle to middle): more than a column's diagonal. */
+  /** (Before Sea 19d: never nearer another ship of hers, middle to middle. Now only her hulls never overlap.) */
   hull: 1.5,
   /** Columns apart the ships lie moored at the home pier, and how far round it moorings are looked for. */
   moor: 3,
@@ -61,6 +62,8 @@ export const FLEET = {
   standOff: 4,
   /** Way-finding: columns of sea round the ships and their point it looks over, at least. */
   box: 24,
+  /** (Sea 19d) Seconds she makes no way before her way is laid again from where she lies. */
+  relay: 1.5,
   /** Seconds the things to draw (falls, what happened) stay readable. */
   kept: 8,
 } as const;
@@ -417,49 +420,12 @@ export default defineRules<FleetBag, Fleet>({
       const cx = Math.floor(x) - f.x0, cz = Math.floor(z) - f.z0;
       return cx < 0 || cz < 0 || cx >= f.w || cz >= f.h ? -1 : f.d[cx + cz * f.w]!;
     };
-    /** Water all along the line (every 0.4 columns), a hull's beam wide (Sea 19b). */
-    const clearLine = (ax: number, az: number, bx: number, bz: number): boolean => {
-      const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 0.4);
-      const px = len > 0 ? -(bz - az) / len : 0, pz = len > 0 ? (bx - ax) / len : 0;
-      for (let k = 0; k <= n; k++) {
-        const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
-        if (!water(x, z) || !water(x + px * 0.8, z + pz * 0.8) || !water(x - px * 0.8, z - pz * 0.8)) return false;
-      }
-      return true;
-    };
-    /** Where to steer for next on the way to (tx, tz): straight if the water is clear, else down the way a few cells. */
-    function aimFor(x: number, z: number, tx: number, tz: number): { x: number; z: number } | null {
-      if (Math.hypot(tx - x, tz - z) <= 16 && clearLine(x, z, tx, tz)) return { x: tx, z: tz };
-      const f = fieldTo(tx, tz, [{ x, z }]);
-      let cx = Math.floor(x), cz = Math.floor(z);
-      let n = stepsAt(f, cx, cz);
-      if (n < 0) {
-        // (Sea 19b) She lies where a hull's way does not run (hard by a shore or a pier): out to the nearest that does.
-        let out: { x: number; z: number; n: number; d: number } | null = null;
-        for (let dz = -2; dz <= 2; dz++)
-          for (let dx = -2; dx <= 2; dx++) {
-            const m = stepsAt(f, cx + dx, cz + dz), d = Math.hypot(dx, dz);
-            if (m >= 0 && (!out || d < out.d || (d === out.d && m < out.n))) out = { x: cx + dx + 0.5, z: cz + dz + 0.5, n: m, d };
-          }
-        return out ? { x: out.x, z: out.z } : null;
-      }
-      let best: { x: number; z: number } | null = null;
-      for (let k = 0; k < 8 && n > 0; k++) {
-        let next: [number, number] | null = null;
-        for (const [dx, dz] of N8) {
-          const m = stepsAt(f, cx + dx, cz + dz);
-          if (m < 0 || m >= n) continue;
-          if (dx && dz && (stepsAt(f, cx + dx, cz) < 0 || stepsAt(f, cx, cz + dz) < 0)) continue;
-          [next, n] = [[cx + dx, cz + dz], m];
-        }
-        if (!next) break;
-        [cx, cz] = next;
-        const p = { x: cx + 0.5, z: cz + 0.5 };
-        if (k === 0 || clearLine(x, z, p.x, p.z)) best = p;
-        else break;
-      }
-      return n === 0 ? (clearLine(x, z, tx, tz) ? { x: tx, z: tz } : best) : best;
-    }
+    // (Sea 19d) Each ship's way to her point, laid round what is solid by 19c's way (keepoff.ts `wayRound`), and her
+    // Keeper on it (the Keeper's step: other ships of hers kept off, the bow brought round before she stays put). Laid
+    // again when her point moves (a foe she closes on), when anything is built, or when she has been held
+    // FLEET.relay seconds. Not saved: laid again from where she lies.
+    const under = new Set<string>();
+    const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number; held: number; clear: { moves: { heading: number; by: number }[]; wait: number } | null; quit: boolean }>();
 
     // ── her ships, for the foes to see ──
     function seenByFoes(): ShipClaim[] {
@@ -548,51 +514,121 @@ export default defineRules<FleetBag, Fleet>({
       }
       return out;
     }
-    /** May a ship lie at (x, z): water under her and her bow, and no ship of hers nearer than FLEET.hull (or none nearer than she is now). */
-    function room(key: string, o: Out, x: number, z: number, h: number, ends: number, near: { x: number; z: number }[]): boolean {
-      const [dx, dz] = directionOf(h);
-      if (!water(x, z) || !water(x + dx * 0.9, z + dz * 0.9) || !hullOk(key, o, x, z, ends)) return false;
-      for (const p of near) {
-        const d = Math.hypot(p.x - x, p.z - z);
-        if (d < FLEET.hull && d < Math.hypot(p.x - o.x, p.z - o.z) + 1e-9) return false;
-      }
-      return true;
-    }
-    /** Sails a ship toward (tx, tz) for dt; true: she is there. */
+    /** Sails a ship toward (tx, tz) for dt; true: she is there (or as near as her hull lies clear of it). */
     function sail(key: string, o: Out, tx: number, tz: number, dt: number): boolean {
-      const left = Math.hypot(tx - o.x, tz - o.z);
-      if (left <= FLEET.arrive) return true;
-      const aim = aimFor(o.x, o.z, tx, tz);
-      if (!aim) return false;
-      const want = headingOf(aim.x - o.x, aim.z - o.z);
-      // (Sea 19b) Her hull will go no nearer the point (a shore, a pier): as near as she can lie is there.
-      if (left <= FLEET.arrive + boxOf(key, 0, 0, 0).long / 2) {
-        const [dx, dz] = directionOf(want), st = Math.min(0.25, left);
-        if (!hullOk(key, o, o.x + dx * st, o.z + dz * st, want)) return true;
+      if (Math.hypot(tx - o.x, tz - o.z) <= FLEET.arrive) return true;
+      seaNow();
+      if (!solid) return false;
+      const box = boxOf(key, 0, 0, 0);
+      let w = ways.get(key);
+      // (Second builder) Held FLEET.relay seconds (a ship of hers lying across her way, her bow hard by a pier): her way
+      // is laid again from where she lies, round her ships lying still as round a pier; held so again, she backs astern
+      // her own length, slowly, else edges across either side, as far as her hull lies clear, and lays it again there.
+      if (w && w.keeper.waited >= FLEET.relay && w.astern === 0) {
+        w.keeper.waited = 0;
+        w.held++;
+        if (w.held % 2 === 0) w.astern = box.long;
+        else w.astern = -1;
       }
-      const rate = turnOf(key);
-      const turn = turnFrom(o.heading, want);
-      const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), rate * dt) + 360) % 360;
-      const off = Math.abs(turnFrom(h, want));
-      // Near her point and off it, she turns almost on the spot (else she would circle it).
-      const pace = left < 4 && off > 20 ? 0.1 : off > 90 ? 0.15 : off > 45 ? 0.5 : 1;
-      const step = Math.min(speedOf(key) * pace * dt, left);
-      const near = others(key);
-      // (Sea 19b) Turning as she goes; else, her hull hard by something, on her heading as she lies.
-      for (const ends of [h, o.heading])
-        for (const side of [0, 45, -45, 90, -90]) {
-          const hh = (ends + side + 360) % 360;
-          const [dx, dz] = directionOf(hh);
-          const nx = o.x + dx * step, nz = o.z + dz * step;
-          if (room(key, o, nx, nz, hh, ends, near)) {
-            o.x = nx;
-            o.z = nz;
-            o.heading = ends;
-            return Math.hypot(tx - o.x, tz - o.z) <= FLEET.arrive;
+      // (Never into a ship of hers as she backs or comes clear: one lying astern of her in a narrow water goes first.)
+      const clearOfMine = (x: number, z: number, h: number): boolean => {
+        const now = boxOf(key, o.x, o.z, o.heading), next = boxOf(key, x, z, h);
+        for (const k2 of afloat()) {
+          const p2 = k2 === key ? null : whereOf(k2);
+          if (!p2 || Math.hypot(p2.x - o.x, p2.z - o.z) > 2 * box.long + 2) continue;
+          const m = boxOf(k2, p2.x, p2.z, p2.heading);
+          if (overlapOf(next, m) > overlapOf(now, m) + 1e-9) return false;
+        }
+        return true;
+      };
+      // (Second builder) Hard against something as her way was laid: she comes clear first, the Keeper's way (her bow
+      // brought round in place at her kind's rate, then ahead or astern slowly), and lays her way again there. Kept
+      // from it by a ship of hers FLEET.relay seconds, she lays it again as she lies.
+      if (w && w.clear) {
+        const c = w.clear, m = c.moves[0]!;
+        const swing = turnFrom(o.heading, m.heading);
+        let ok = false;
+        if (Math.abs(swing) > 1e-6) {
+          const h = o.heading + Math.sign(swing) * Math.min(Math.abs(swing), turnOf(key) * dt);
+          if ((ok = hullOk(key, o, o.x, o.z, h) && clearOfMine(o.x, o.z, h))) o.heading = ((h % 360) + 360) % 360;
+        } else if (Math.abs(m.by) > 1e-6) {
+          const [dx, dz] = directionOf(o.heading), go = Math.sign(m.by) * Math.min(Math.abs(m.by), speedOf(key) * (m.by < 0 ? 0.4 : 0.6) * dt);
+          if ((ok = hullOk(key, o, o.x + dx * go, o.z + dz * go, o.heading) && clearOfMine(o.x + dx * go, o.z + dz * go, o.heading))) {
+            [o.x, o.z] = [o.x + dx * go, o.z + dz * go];
+            m.by -= go;
           }
         }
-      if (hullOk(key, o, o.x, o.z, h)) o.heading = h;
-      return false;
+        if (Math.abs(turnFrom(o.heading, m.heading)) <= 1e-6 && Math.abs(m.by) <= 1e-6) [c.moves, ok] = [c.moves.slice(1), true];
+        c.wait = ok ? 0 : c.wait + dt;
+        if (c.moves.length && c.wait < FLEET.relay) return false;
+        [w.clear, w.quit, w.astern] = [null, c.moves.length > 0, -1];
+      }
+      if (w && w.astern > 0) {
+        const [dx, dz] = directionOf(o.heading), step = Math.min(w.astern, speedOf(key) * 0.4 * dt);
+        const go = ([[-dx, -dz], [-dz, dx], [dz, -dx]] as const).map(([ux, uz]) => ({ x: o.x + ux * step, z: o.z + uz * step })).find((p) => hullOk(key, o, p.x, p.z, o.heading) && clearOfMine(p.x, p.z, o.heading));
+        if (go) {
+          [o.x, o.z] = [go.x, go.z];
+          w.astern = Math.max(0, w.astern - step);
+          if (w.astern > 0) return false;
+        }
+        w.astern = -1;
+      }
+      const moved = w ? Math.hypot(w.tx - tx, w.tz - tz) : Infinity;
+      if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * Math.hypot(tx - o.x, tz - o.z)) || w.astern < 0 || Math.hypot(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
+        const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
+        // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
+        const lying: HullBox[] = [];
+        if (held % 2 === 1)
+          for (const k2 of afloat()) {
+            if (k2 === key || under.has(k2)) continue;
+            const p = whereOf(k2);
+            if (p && Math.hypot(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
+          }
+        const r = wayRound(o, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam);
+        const way = new PointWay(r.points), lane = laneOf(way);
+        const keeper = new Keeper(box.long, box.beam, lane, 0, o.heading);
+        [keeper.x, keeper.z] = [o.x, o.z];
+        // (She lies hard against something: she comes clear first, unless a ship of hers kept her from it just now.)
+        const clear = r.clear && !w?.quit ? { moves: r.clear.map((m) => ({ ...m })), wait: 0 } : null;
+        w = { tx, tz, solid, way, lane, keeper, walled: r.walled, astern: 0, held, clear, quit: false };
+        ways.set(key, w);
+        if (clear) return false;
+      }
+      const k = w.keeper, length = w.way.length;
+      // Her bow brought round at her kind's rate (degrees a second), her way eased while it is far off the way's.
+      const swing = Math.abs(turnFrom(k.heading, w.lane(k.s).heading));
+      const pace = swing > 90 ? 0.15 : swing > 45 ? 0.5 : 1;
+      const want = Math.min(length, k.s + speedOf(key) * pace * dt);
+      // Her other ships kept off (the Keeper's room round their hulls); two of hers under way give way by rank (the
+      // later in her list to the earlier), so two making for each other's water do not hold each other for ever.
+      const near: HullBox[] = [], all: HullBox[] = [];
+      const list = afloat(), me = list.indexOf(key);
+      list.forEach((k2, i) => {
+        if (k2 === key) return;
+        const p = whereOf(k2);
+        if (!p) return;
+        const b = boxOf(k2, p.x, p.z, p.heading);
+        all.push(b);
+        if (!(i > me && under.has(k2))) near.push(b);
+      });
+      const was = { s: k.s, off: k.off, x: k.x, z: k.z, heading: k.heading, waited: k.waited };
+      let at = k.step(w.lane, length, want, dt, near, solid, turnOf(key) / Math.max(1e-3, swing));
+      // (Sea 19d) Even where the other gives way, her hull is never laid deeper into another of hers: that step is
+      // taken again keeping off every ship of hers (the Keeper's way round, or held).
+      const mine = (x: number, z: number, heading: number) => all.reduce((n, b) => Math.max(n, overlapOf({ ...box, x, z, heading }, b)), 0);
+      if (near.length < all.length && mine(at.x, at.z, at.heading) > mine(o.x, o.z, o.heading) + 1e-9) {
+        Object.assign(k, was);
+        at = k.step(w.lane, length, want, dt, all, solid, turnOf(key) / Math.max(1e-3, swing));
+      }
+      o.x = at.x;
+      o.z = at.z;
+      o.heading = at.heading;
+      // There: at the way's end (her point, or as near as her hull lies clear of it); or held within two of her
+      // lengths of her point by ships of hers lying there.
+      const there = at.s >= length - 1e-6 || (k.waited >= FLEET.relay && Math.hypot(tx - at.x, tz - at.z) <= 2 * box.long);
+      if (there) under.delete(key);
+      else under.add(key);
+      return there;
     }
     /** Turns a ship's side to a point (the nearer of its bearing ± 90). */
     function broadside(key: string, o: Out, px: number, pz: number, dt: number): void {

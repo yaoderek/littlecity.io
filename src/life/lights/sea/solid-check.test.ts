@@ -20,7 +20,8 @@ import { FIRE_REACH, maskOf } from '@/empire/light';
 import { readyScene } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import type { ShipKind } from '@/empire/lights-api';
-import { Keeper, laneOf } from '@/empire/voyage/keepoff';
+import { Keeper, laneOf, wayRound } from '@/empire/voyage/keepoff';
+import { CRAFT } from '@/empire/lights/sea/tuning';
 import { directionOf, hullOf, turnFrom, headingOf, type Boat } from '@/empire/voyage/sailing';
 import { builtOnWater, depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { createVoyage, solidOf, type VoyageRules } from '@/empire/voyage/voyage';
@@ -119,6 +120,12 @@ function rulesSea(p: Place, sea: (x: number, z: number) => boolean, world: World
   };
 }
 
+/** (Sea 19d) Seconds a fleet order may take besides a straight sail of its laid way at half her top speed: her
+ * turn out of the press she lay in and into her place. */
+const FLEET_TURN_IN = 15;
+/** (Sea 19d) The rules' craft: runs that must get there, of all the runs on seeds 7 and 12 and the five scenes. */
+const RULES_CRAFT: Record<string, [number, number]> = { 'fleet order (cogs)': [179, 200], 'foe (hulk adrift)': [34, 37], 'duel (sloop)': [33, 35] };
+
 interface Tally {
   place: string;
   craft: string;
@@ -132,8 +139,39 @@ interface Tally {
   stops?: string[];
   /** (Sea 19c) On a lane built across from shore to shore: runs that stay at her berth, her card saying so. */
   walled?: number;
+  /** (Sea 19d) The rules' craft: runs that could not get there, and why (no way their hull fits from where they lay). */
+  walledWhy?: string[];
   /** (Sea 19c) Milliseconds each lane took to lay round what is built (the first time: nothing cached). */
   layMs?: number[];
+}
+
+
+// (Sea 19d, second builder) Walled off, judged apart from any rule's search: every pose of her hull reached from where
+// she lay, by moves of a quarter column along either axis or a turn in place of 10 degrees, each laid clear of
+// everything (no deeper than where she lay). This is more than any craft can do (none goes sideways), so when no
+// pose it reaches comes within `within` of the mark, no craft could: the run is truly walled off.
+function reaches(from: { x: number; z: number; heading: number }, mark: { x: number; z: number }, within: number, solid: (x: number, z: number) => boolean, long: number, beam: number): boolean {
+  const room = Math.max(SOLID_TOL, depthIn(solid, { ...from, long, beam }));
+  const R = Math.ceil((Math.hypot(from.x - mark.x, from.z - mark.z) + within + 4) / 0.25);
+  const seen = new Set<number>();
+  const id = (i: number, j: number, h: number) => ((i + R) * (2 * R + 1) + (j + R)) * 18 + h;
+  const todo: [number, number, number][] = [[0, 0, 0]];
+  seen.add(id(0, 0, 0));
+  while (todo.length) {
+    const [i, j, h] = todo.pop()!;
+    const x = from.x + i * 0.25, z = from.z + j * 0.25;
+    if (Math.hypot(x - mark.x, z - mark.z) < within) return true;
+    for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, 17]] as const) {
+      const [ni, nj, nh] = [i + a, j + b, (h + c) % 18];
+      if (Math.abs(ni) > R || Math.abs(nj) > R || seen.has(id(ni, nj, nh))) continue;
+      seen.add(id(ni, nj, nh));
+      const heading = from.heading + nh * 10;
+      if (depthIn(solid, { x: from.x + ni * 0.25, z: from.z + nj * 0.25, heading, long, beam }) > room) continue;
+      if (c && depthIn(solid, { x, z, heading: heading - 5 * (c === 1 ? 1 : -1), long, beam }) > room) continue;
+      todo.push([ni, nj, nh]);
+    }
+  }
+  return false;
 }
 
 function check(p: Place): Tally[] {
@@ -191,8 +229,10 @@ function check(p: Place): Tally[] {
     tallies.push(t);
     return t;
   };
+  // (SEA19_PART=rules: only the rules' craft, to split the run.)
+  const rulesOnly = process.env.SEA19_PART === 'rules';
   // ── her helm ──
-  for (const on of [true, 1, 2, 3] as const) {
+  for (const on of rulesOnly ? [] : ([true, 1, 2, 3] as const)) {
     const kind = on === true ? 'first' : SHIPS.find((s) => s.id === on)!.kind;
     const [long, beam] = hullOf(kind);
     const t = tally(`helm ${kind}`);
@@ -245,7 +285,7 @@ function check(p: Place): Tally[] {
       if (d > berths.deepest) [berths.deepest, berths.where] = [d, `${s === 0 ? 'her berth' : 'a town berth'} ${a.x.toFixed(1)},${a.z.toFixed(1)}`];
     }
   }
-  for (const craft of ['ship (cog)', 'trader (cog)']) {
+  for (const craft of rulesOnly ? [] : ['ship (cog)', 'trader (cog)']) {
     const [long, beam] = [cl, cb];
     const t = tally(craft);
     for (const r0 of lanes)
@@ -301,18 +341,34 @@ function check(p: Place): Tally[] {
       w.f.all();
       if (w.f.sailTo(Math.floor(a.x) + 0.5, Math.floor(a.z) + 0.5) === 0) continue;
       const worst = new Map<string, number>();
+      // (Sea 19d) Her time: a straight sail of the way laid round what is built (19c's `wayRound`, from where she lies) at her
+      // kind's top speed, twice over for her turns and her ships giving way, and FLEET_TURN_IN seconds to come round.
+      const from = new Map(w.f.ships().map((s) => {
+        const [long, beam] = hullOf(s.kind as ShipKind);
+        const r = wayRound({ x: s.x, z: s.z, heading: s.heading }, a, truth, long, beam);
+        const len = r.points.reduce((n, q, i) => (i ? n + Math.hypot(q.x - r.points[i - 1]!.x, q.z - r.points[i - 1]!.z) : 0), 0);
+        return [s.key, { walled: r.walled, truly: r.walled && !reaches({ x: s.x, z: s.z, heading: s.heading }, a, 8, truth, long, beam), limit: Math.min(90, (2 * len) / CRAFT[s.kind === 'first' ? 'first' : 'cog'].top + FLEET_TURN_IN) }] as const;
+      }));
+      const came = new Map<string, number>();
+      let now = 0;
       w.run(90, () => {
+        now += 0.1;
         for (const s of w.f.ships()) {
           const [long, beam] = hullOf(s.kind as ShipKind);
           const d = depthIn(built0, { x: s.x, z: s.z, heading: s.heading, long, beam });
           worst.set(s.key, Math.max(worst.get(s.key) ?? 0, d));
           if (d > t.deepest) [t.deepest, t.where] = [d, `${s.key} to ${a.x.toFixed(1)},${a.z.toFixed(1)} at ${s.x.toFixed(1)},${s.z.toFixed(1)}`];
+          if (!s.order && !came.has(s.key)) came.set(s.key, now);
         }
       });
       for (const s of w.f.ships()) {
         t.runs++;
         if ((worst.get(s.key) ?? 0) > SOLID_TOL) t.through++;
-        if (!s.order && Math.hypot(s.x - a.x, s.z - a.z) < 8) t.arrived++;
+        const f = from.get(s.key)!, at = came.get(s.key);
+        const off = `${s.key} to ${a.x.toFixed(1)},${a.z.toFixed(1)}: at ${s.x.toFixed(1)},${s.z.toFixed(1)} h ${s.heading.toFixed(0)}, ${Math.hypot(s.x - a.x, s.z - a.z).toFixed(1)} off`;
+        if (!s.order && Math.hypot(s.x - a.x, s.z - a.z) < 8 && at !== undefined && at <= f.limit + 1e-6) t.arrived++;
+        else if (f.walled && f.truly) (t.walledWhy ??= []).push(`${off}: walled off (no pose of her hull from where she lay comes within 8)`);
+        else (t.stops ??= []).push(`${off}${s.order ? ', order stands' : ''}${at !== undefined ? `, there at ${at.toFixed(0)} s (limit ${f.limit.toFixed(0)} s)` : ''}`);
       }
     }
   }
@@ -338,6 +394,7 @@ function check(p: Place): Tally[] {
       if (worst > SOLID_TOL) t.through++;
       const h = w.hulk.at;
       if (h && Math.hypot(h.x - at.x, h.z - at.z) > 1) t.arrived++;
+      else (t.stops ??= []).push(`bearing ${k * 60 + 30} from ${at.x.toFixed(1)},${at.z.toFixed(1)} h ${at.heading.toFixed(0)}: at ${h ? `${h.x.toFixed(1)},${h.z.toFixed(1)}` : 'none'}`);
     }
   }
   // A duel: her first boat lying at her berth, the wreckers' sloop laid 13 columns out beyond each run built round
@@ -366,6 +423,13 @@ function check(p: Place): Tally[] {
       t.runs++;
       if (worst > SOLID_TOL) t.through++;
       if (least < 10) t.arrived++;
+      else {
+        const s = w.sloop.ships.w!;
+        const why = `bearing ${k * 60 + 30} from ${at.x.toFixed(1)},${at.z.toFixed(1)}: at ${s.x.toFixed(1)},${s.z.toFixed(1)} h ${s.heading.toFixed(0)}, least ${least.toFixed(1)}, her ${her.x.toFixed(1)},${her.z.toFixed(1)}`;
+        // (Sea 19d) Walled off: no pose of its hull from where it was laid comes within 10 of her (`reaches`).
+        if (!reaches(at, her, 10, truth, SLOOP_LONG, SLOOP_BEAM)) (t.walledWhy ??= []).push(`${why}: walled off (no pose of its hull from where it lay comes within 10 of her)`);
+        else (t.stops ??= []).push(why);
+      }
     }
   }
   // (Something really was built in her way: the runs are not on open water.)
@@ -385,6 +449,19 @@ describe('Sea 19: nothing passes through a pier (the headless check)', () => {
     expect(all.reduce((n, t) => n + t.runs, 0)).toBeGreaterThan(only ? 20 : 200);
     expect(through.map((t) => `${t.place}, ${t.craft}: ${t.through} of ${t.runs} runs through, ${t.deepest.toFixed(2)} deep (${t.where})`)).toEqual([]);
     // (Sea 19c) Every lane run comes to the far end of its lane, or its lane is walled off and her card says so.
-    expect(all.flatMap((t) => (t.stops ?? []).map((w) => `${t.place}, ${t.craft}: ${w}`))).toEqual([]);
+    const lanes = all.filter((t) => !Object.hasOwn(RULES_CRAFT, t.craft));
+    expect(lanes.flatMap((t) => (t.stops ?? []).map((w) => `${t.place}, ${t.craft}: ${w}`))).toEqual([]);
+    // (Sea 19d) The rules' craft get there: a fleet order within its time, the hulk adrift moves on, the sloop closes.
+    // A run walled off (no way its hull fits) is counted apart and says why; the rest must make the number.
+    for (const [craft, [least, of]] of Object.entries(RULES_CRAFT)) {
+      const ts = all.filter((t) => t.craft === craft);
+      const runs = ts.reduce((n, t) => n + t.runs, 0), came = ts.reduce((n, t) => n + t.arrived, 0);
+      const walled = ts.flatMap((t) => (t.walledWhy ?? []).map((w) => `${t.place}: ${w}`));
+      const stops = ts.flatMap((t) => (t.stops ?? []).map((w) => `${t.place}: ${w}`));
+      process.stderr.write(`${craft}: ${came} of ${runs} got there, ${walled.length} walled off\n${walled.join('\n')}\n${only ? `held:\n${stops.join('\n')}\n` : ''}`);
+      if (only) continue;
+      expect(runs, craft).toBe(of);
+      expect(came + walled.length, `${craft}: ${came} of ${runs} got there, ${walled.length} walled off; held:\n${stops.join('\n')}`).toBeGreaterThanOrEqual(least);
+    }
   }, 600_000);
 });
