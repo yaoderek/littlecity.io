@@ -87,7 +87,8 @@ Where the marked squares go (16b). The salvage (17). How well anyone fights.
 - Seed 12 cog-1: no longer stuck in the inlet. Seed 12's first, cog-2 (to 86.8,64.8) and cog-3 (to 106.9,72.4) still miss some orders.
 
 ### Line 4: done
-- Targeted tests: src/empire/voyage, src/life/lights/ships, src/life/lights/fighting (all 56 files, 284 tests) pass.
+- Targeted tests pass: src/empire/voyage, src/life/lights/ships, fighting/duel and fighting/foes (16 files, 115 tests);
+  the rest of src/life/lights/fighting (40 files, 169 tests, with the sizing at FLEET_SEEDS=60).
   In src/life/lights/sea, 222 tests pass and only solid-check fails, on the fleet floor (176 of 179).
 - 05f three cogs against five, 300 seeds: lost 0.91 (unchanged). duel/hand.test.ts (10a's hand that leads) passes.
 - `tsc --noEmit` is clean, and eslint on keepoff.ts and fleet.rules.ts is clean.
