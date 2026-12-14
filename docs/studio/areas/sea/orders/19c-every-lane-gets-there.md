@@ -42,3 +42,63 @@ Where the first boat lies at her pier (16b). The salvage (17). Speed and handlin
 
 ## Result   (the builder fills this in, then stops)
 
+
+Paused by the coordinator (the Mac going to sleep) after line 1. No code changed. Branch
+`studio/sea/19c-every-lane-gets-there`, from d62becad.
+
+### Line 1: the 20 waiting runs, and why (read from the check on d62becad, before any code)
+
+The check on d62becad: 0 runs through anywhere; ship lanes 22 of 28 arrive, trader lanes 14 of 28.
+
+- **The check drives the two differently; the game does not.** `solid-check.test.ts` steps the "ship" with turn
+  Infinity and the trader with 1.6. In the game both turn at 1.6 under way and 0.6 slow
+  (`ships/fleet.system.ts` `keptOn` from the route, `towns/towns.system.ts` `stepBoat`). So in the game her ship
+  waits wherever the trader waits. The check should drive both at the game's rate.
+- **Why a slow turn waits for ever (keepoff.ts `Keeper.step`).** When a part turn would put her hull into
+  something, the next try is `[this.s, off1, this.heading]`. With no hull near, `off1 === this.off`, so that
+  try is the pose she already has, it always fits, and she stands still. The two "bow brought round at once"
+  tries come after it and are never reached. Fix: try the turn the long way round, then the turn at once, and
+  only then standing still.
+- **Trader on `goods`, `voyage` and `duel`, lane 1, out and home (6 runs; held at 58.0 and 60.1 of 115.6, near
+  73.8,128.5).** `layRound` takes the lane round an island and reaches its goal (`pts[j]`, 73.3,127.7) from the
+  far side. The kept way then runs back along itself: a 172° hairpin (lane heading 42 to 214 within half a column).
+  The Ship with turn Infinity snaps round (a rectangle looks the same turned 180°). The trader's part turn hits the
+  island and the try order above holds her. Fix in `round`: stop at the first point of the way the search reaches,
+  any point from `j` on, not only `pts[j]`, and go on from there. Then the hairpin is never laid.
+- **Trader on seed 12, lane 0 (2 runs).** Out: held at 78.8 of 88.0 (129.2,72.2) at a laid corner from 29° to 241°.
+  Home: held at 2.5 (135.6,73.8) at an 85° corner by her berth. Both have the same cause: the Keeper's try order.
+- **Seed 12, lane 1, ship and trader (4 runs; out held at 10.3, home at 95.0 of 119.2).** The lane crosses a strait
+  (about 103,66 to 112,77). The check's ring runs and lane piers are built across it. `round` finds no way within
+  LAY_PAD (18), so the stretch is kept as it was and she waits clear of it. This needs line 3, the search over the
+  whole sea.
+- **`boat-mend`, both lanes, ship and trader (8 runs).**
+  - Lane 0: out held at 6.5 of 37.7 (58.2,109.9), home held at 7.6 (62.1,133.0).
+  - Lane 1: out held at 7.4 of 87.6 (60.6,110.0), home held at 57.6 (73.7,128.3).
+  - The out runs meet the lane's pier at s 10: rows 112 and 113, x 57 to 64. The home runs meet the piers at rows
+    120 and 121, and 128 to 130.
+  - The map shows open water beside each pier, inside the 18-column box, so a way exists. Yet the stretch was not
+    laid round: `SeaRoute.round` gave the lane back with only its berth end moved (38.0 to 37.7 columns).
+  - Not yet found why. A debug line on `round`'s result printed nothing for `boat-mend`. So it may be that `round`
+    is never called for that stretch: the check's points are tested at `long`/`beam`, but the pull and the search
+    use `L`/`B`, and the stretch's points may not count as `bad`. Look at that first.
+
+### Not done
+Lines 2 to 6.
+
+### Exact next step
+1. In `keepoff.ts`:
+   - Reorder `Keeper.step`'s tries: the part turn the other way, then the turn at once, before standing still.
+   - Make `round` end at the first way point the search meets, any point from `j` on.
+2. Drive both lane craft in the check at the game's turn (1.6). That is line 2. Rerun
+   `SEA19_ONLY=… SEA19_OUT=…` per place (each run about 22 s).
+3. Then line 3: a search over the whole sea when the local box fails.
+   - Use a half-column grid over the map, cached per `Solid` (a WeakMap), with A*.
+   - Pass `size` to `layRound` and `SeaRoute.round`.
+   - Return a `walled` flag on the SeaRoute when no way exists. The ship then lies at her quay, and the trader at
+     home.
+   - The card's line: a `ships/way.lines.ts`, read by `src/ui/lights/shipyard.ts` through a small registry in
+     `src/life/lights/ships/`, because `main.ts` builds the card's source.
+
+### Asks
+- `src/app/main.ts` (owner): the shipyard card's source could carry the ship's "way built across" state. The
+  registry above would then not be needed.
