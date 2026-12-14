@@ -3,16 +3,16 @@
 // The shell (src/app/main.ts, marked) calls `startTowns` once the empire, its jobs, the sea and the interface
 // are up, `frame(dt)` once a frame and `dispose()` with the empire. It:
 //
-//   - meets a town the first time it is seen (the boat within sight, or clear land within sight: the light
-//     field's `seen`): the rules' `meet(id)`, a ship's bell, its name held up (the helm's caption at the helm,
-//     else one line), and its banner run up (./towns.system.ts);
+//   - hands the sea's acts the towns (./hail.ts): a town is met by hailing her at her pier (Neighbours 03), with
+//     a ship's bell, her name held up over the town, her lines said over her pier, and her banner run up
+//     (./towns.system.ts); seen from afar she is not met;
 //   - keeps the first town's trader (`TraderBoat`) sailing by the rules' word: `visitDue`, `traderHere()` and
 //     the town's `route`; her route made over open water from her town's berth to the player's landing beach;
 //   - shows a bubble over her while she lies at the player's shore; a tap opens her card (the Interface
 //     owner's: `openTrader`), and until there is one it does her next deal (a stand-in);
 //   - does a deal (`deal(index)`): the rules' `deal`, then what it shows: a load's crates carried aboard by
 //     the town's people (the rules told at each stop), a lot of blocks carried ashore by her crew;
-//   - gives the map the unmet town's smoke (`smoke()`).
+//   - gives the map every unmet town's smoke (`smoke()`).
 
 import { keyX, keyY, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
@@ -31,6 +31,7 @@ import { riseTo } from '../gold.system';
 import { landingFor } from './landing';
 import { SeaRoute, TraderBoat } from './trader';
 import { useTowns, type TownsShow } from './show';
+import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
 import '../sea/sea.css';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubble. */
@@ -136,7 +137,8 @@ export function startTowns(host: TownsHost): Towns {
       return s?.met ? BAND[s.stance] : null;
     },
     own: (id) => TOWN_COLOURS[Math.abs(towns.find((t) => t.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
-    smoke: (id) => id === first?.id && empire.chapter >= 4 && !stateOf(id)?.met,
+    // (Neighbours 03) Every town not yet met shows her smoke, the first and the far ones alike.
+    smoke: (id) => empire.chapter >= 4 && !stateOf(id)?.met,
     trader: made && first ? { boat, route: made.route, town: first, shore: made.shore, pier: made.pier, deck: 0 } : null,
     loads: [],
     sold: [],
@@ -145,13 +147,14 @@ export function startTowns(host: TownsHost): Towns {
   };
   useTowns(view.stage, show);
 
-  // ── meeting ──
-  const meet = (tw: WorldTown): void => {
-    if (!empire.meet(tw.id)) return;
-    ringBell();
-    const line = t('A town of survivors: {name}', { name: tw.name });
-    if (!host.announce?.(line)) host.tell(line);
-  };
+  // ── meeting: by her hail at her pier (./hail.ts, the sea's hail act) ──
+  const piers = new Map<string, TownPier>();
+  for (const tw of towns) {
+    const p = pierOf(tw, world, host.height, size);
+    if (p) piers.set(tw.id, p);
+  }
+  const stand = groundAt(world, host.height, size);
+  useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: ringBell });
   const offMet = empire.on('met', () => (readIn = 0));
   const offTraded = empire.on('traded', () => (readIn = 0));
 
@@ -228,12 +231,18 @@ export function startTowns(host: TownsHost): Towns {
       if (readIn <= 0) {
         readIn = 0.25;
         states = empire.towns();
+        // The nearest town to Home in sight (the logbook's stop is hers).
+        const home = plan.landing.fire;
+        let near: { id: string; d: number } | null = null;
+        for (const tw of towns) {
+          if (!host.seen(Math.round(tw.x), Math.round(tw.z)) && !host.seen(tw.berth.x, tw.berth.z)) continue;
+          const d = Math.hypot(tw.x - home.x, tw.z - home.z);
+          if (!near || d < near.d) near = { id: tw.id, d };
+        }
+        noteSighted(near?.id ?? null);
       }
-      // A town seen for the first time is met.
-      for (const tw of towns) {
-        const s = stateOf(tw.id);
-        if (s && !s.met && host.seen(Math.round(tw.x), Math.round(tw.z))) meet(tw);
-      }
+      // Her lines, said one at a time over her pier.
+      tickHail(dt);
       // Her sailing, by the rules' word. Her route is made again (the player's shore or pier may have changed)
       // only as she sets out from home: never on an edit (it reads the whole sea).
       if (show.trader && first) {
@@ -282,6 +291,7 @@ export function startTowns(host: TownsHost): Towns {
       offTrader();
       offLeft();
       useTowns(view.stage, null);
+      useTownsAtSea(null);
       layer.remove();
     },
   };

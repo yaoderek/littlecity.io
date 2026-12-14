@@ -1,0 +1,14 @@
+/* (Neighbours 03) A town's name the first time she is hailed: large, over the town, in the pencil lettering a
+   name is written in on the ground (the town's own at the Flag, a Discovery's: almanac.css .lc-ground-name),
+   not the small plate a thing sighted at sea is named on. It rises and fades as that plate does. */
+.lc-sea-name[data-ui='town-name'] {
+  padding: 0 6px;
+  font-size: 34px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  color: #4a4440;
+  background: none;
+  border: none;
+  text-shadow: 0 0 2px var(--lc-card), 0 0 6px var(--lc-card), 0 0 12px var(--lc-card);
+}
