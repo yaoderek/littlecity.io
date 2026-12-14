@@ -84,3 +84,6 @@ s, and all pass. Part 5 holds over-the-water, with 0 unreached.
   changing (the build gate, the lit land) gets the kept answer until a block changes.
 
 **Asks.** None.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged. An idle callback that runs 724 ms still freezes the page for 724 ms: fix card 19i, the search in slices.
