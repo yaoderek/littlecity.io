@@ -29,7 +29,7 @@ import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
 import { partPhases } from '@/life/signals';
 import { createDistrictResolver } from '@/resolve/districts';
-import { resolveDressing, resolveShape } from '@/resolve/index';
+import { resolveDressing } from '@/resolve/index';
 import type { StagedResolver } from '@/resolve/staged';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { TownBuilder } from '@/scenario/builder';
@@ -66,7 +66,7 @@ export interface Scene {
  */
 export const SCENES: readonly Scene[] = [
   { id: 'night', name: 'The first night', sees: 'Night falling on one house by the fire; five spars on the sand, a hand on each: keep the fire in.' },
-  { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, a shut shop with Hands wanted, a settlers’ sail coming, a tree and a fish from teaching.' },
+  { id: 'town', name: 'A chapter 2 town', sees: 'Early morning in a town of two dozen: a market about to open, ripe bubbles, every place at work, a settlers’ sail coming, a tree and a fish from teaching.' },
   { id: 'flag', name: 'The flag goes up', sees: 'The same town; the home flag is planted on the plaza and the town gathers to raise it.' },
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
   { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
@@ -163,11 +163,8 @@ const TOWN: readonly Piece[] = [
   { id: 'tree-d', kind: 'tree', cols: [[87, 94]], phase: 'town' },
   { id: 'tree-e', kind: 'tree', cols: [[76, 102]], phase: 'town' },
   { id: 'tree-f', kind: 'tree', cols: [[66, 101]], phase: 'town' },
-  // The last house: built as the scene opens and left empty, beside a producer nobody works at; the first that
-  // opens a shut one in a dry run is built (the others are not).
+  // The last house: built as the scene opens and left empty, for the next boat's settlers.
   { id: 'last-orchard', kind: 'house', cols: rect(84, 100, 85, 101), floors: 2, color: 4, phase: 'last' },
-  { id: 'last-south', kind: 'house', cols: rect(74, 102, 75, 103), floors: 2, color: 0, phase: 'last' },
-  { id: 'last-east', kind: 'house', cols: rect(86, 96, 87, 97), floors: 2, color: 3, phase: 'last' },
   // The home flag (chapter 2's goal), on the plaza.
   { id: 'flag', kind: 'flag', cols: [[75, 98]], phase: 'flag' },
 ];
@@ -529,45 +526,11 @@ export function town(st: Stage): { last: string | null } {
     st.tick(6);
   }
   st.tickTo(TOWN_OPENS);
-  // The last house, empty, beside a producer nobody works at: the next boat's settler opens it.
-  const last = chooseLast(st);
+  // The last house, empty: the next boat's settlers move in.
+  const last = TOWN.find((p) => p.phase === 'last')?.id ?? null;
   if (last) st.build(TOWN.filter((p) => p.id === last));
   st.look();
   return { last };
-}
-
-/** The first lot for the last house whose settlers open a shut producer (tried on a copy of the rules). */
-function chooseLast(st: Stage): string | null {
-  const lots = TOWN.filter((p) => p.phase === 'last');
-  const shut = new Set(st.e.producers().filter((p) => p.worker === null && p.kind !== 'route').map((p) => p.key));
-  if (shut.size === 0) return lots[0]?.id ?? null;
-  const snap = st.e.snapshot();
-  for (const lot of lots) {
-    const b = new TownBuilder(st.b.world, st.g.terrain, 'lights-ready');
-    if (st.build([lot], b).length === 0) continue;
-    const e = createEmpire(st.seed, structuredClone(snap), st.clock);
-    e.setFire(st.fire.x, st.fire.z);
-    e.setFinds(st.g.plan.finds);
-    e.setLighthouses(st.g.plan.lighthouses ?? []);
-    e.setTowns(st.g.plan.towns ?? []);
-    const shape = resolveShape(b.world, st.g.terrain);
-    const dressing = resolveDressing(shape);
-    const field = maskOf(EMPIRE_SIZE, lightsOf(b.world, shape, st.great, st.g.plan.towns ?? []), new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE));
-    e.see(b.world, shape, dressing, field);
-    let play = st.play;
-    let clock = st.clock;
-    for (let i = 0; i < 4 * 30; i++) {
-      play += 0.25;
-      clock += 250;
-      const k = skyAt(play);
-      e.sky(k.part, k.progress);
-      e.tick(clock, play);
-    }
-    const cols = st.colsOf(lot);
-    const near = (c: CellKey): boolean => cols.some(([x, z]) => Math.abs(keyX(c) - x) + Math.abs(keyZ(c) - z) <= 2);
-    if (e.producers().some((p) => shut.has(p.key) && p.worker !== null && p.worker !== undefined && near(p.worker))) return lot.id;
-  }
-  return lots[0]?.id ?? null;
 }
 
 /** Chapter 3 from the town: the flag raised (a real edit), the boat repaired, a wreck found. */
