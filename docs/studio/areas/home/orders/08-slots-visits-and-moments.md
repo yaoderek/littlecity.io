@@ -71,3 +71,12 @@ visits slot and the tide, the storyteller, the lamplighter. At turn 120 finish t
 an entry not begun becomes a card order, written into the Result with its paragraph from above.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director, before the start (2026-12-14)
+Since this was written: there are no workers in an Empire (Home 12, 12b: a building works the moment it stands;
+every home is lived in, 12c). People still walk, carry and gather to be seen, never as a cost or a wait. The town's
+own ships lie at berths (`berths()`, Sea 06b); the trader comes to hers (Neighbours 04): a visitor from the sea keeps
+off every hull and pier (`voyage.hulls()`, Sea 14 and 18). The first boat's "E to interact" and the click-aimed
+crosshair are Derek's: a visitor is acted on by a tap on it, as written. Gold comes as a coin only for one-time things.
+Neighbours 07 and 08 wait on this order. Browser: yes, port 5349; Fighting 06b runs beside on 5350. About 130 turns:
+stop at 150, Result written.

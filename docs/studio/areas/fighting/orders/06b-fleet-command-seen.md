@@ -45,3 +45,12 @@ and the old `fleet` and `seafight` scenes in `src/app/lights-ready.ts` (lines on
 Squads ashore (09). Formations, stances, groups with numbers, a list of ships: none, ever.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director, before the start (2026-12-14)
+Since this was written: her ships lie at berths from `berths()` and cast off in turn by lanes (Sea 06b, `laneClear`);
+hulls are solid (`voyage.hulls()`, Sea 14) and every craft keeps off piers and hulls (Sea 18, 19); "Sail there" steers
+round a hull (Sea 16d) and comes alongside any pier from its open side (Sea 21). Use those, never a straight line. The
+first boat's helm is taken with E and aimed by the cursor with a click-aimed crosshair (Fighting 10a to 10c); a lost
+fight is mended at her pier (05g). The trader's cog (Neighbours 04) and the yard's price tags (Sea 16j) are at the
+pier: a click on the trader is still the trader's, and a picked ring never sits under a tag. Browser: yes, port 5350;
+Home 08 runs beside on 5349. About 130 turns: stop at 150, Result written.
