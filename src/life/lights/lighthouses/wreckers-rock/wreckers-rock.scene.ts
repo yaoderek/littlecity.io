@@ -2,7 +2,7 @@
 //
 // `?empire=new&ready=wreckers-rock` (open it with `&at=dusk`): chapter 4 (from the trader's scene), 1 to 3 lit,
 // 2,000 gold, the first boat fitted with her gun and lying FAR columns off number 4 on the side of home's fire,
-// her bow to it, the helm taken. Their ship holds in the rock's lee, out of its reach of her; the false light
+// her bow to it, the helm taken. Their ship holds off the rock on her side of it (07b), out of its reach of her; the false light
 // swings on the rocks. Sail in: within its reach it comes out and the duel is on.
 //
 // `?empire=new&ready=wreckers-rock-won`: the same, their ship beaten (struck, lying in the lee to be taken), the
@@ -31,7 +31,7 @@ export function setUp(kit: SceneKit, beaten: boolean): { look: Look; tower: { x:
   if (!me) return null;
   const height = st.g.terrain.height;
   const water = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && height[x + z * EMPIRE_SIZE] === 0;
-  const lee = leeOf(me, st.fire, water) ?? { x: me.off.x + 0.5, z: me.off.z + 0.5 };
+  const lee = leeOf(me, st.fire, water, me.off) ?? { x: me.off.x + 0.5, z: me.off.z + 0.5 };
   // WRITTEN: their ship in the lee (the rules would lay it there on the first tick), and beaten if asked.
   const snap = st.e.snapshot() as { content: Record<string, unknown> };
   const heading = (headingOf(me.x + 0.5 - lee.x, me.z + 0.5 - lee.z) + 90) % 360;
@@ -48,13 +48,16 @@ export function setUp(kit: SceneKit, beaten: boolean): { look: Look; tower: { x:
   return { look, tower: { x: me.x + 0.5, z: me.z + 0.5 }, lee };
 }
 
-/** Open water FAR columns off the tower, the nearest such to the way home's fire lies, her bow to the tower. Null: none. */
+/**
+ * Open water FAR columns off the tower (a little further if their ship's station lies that way: 07b, it lies on her
+ * side), the nearest such to the way home's fire lies, out of its reach, her bow to the tower. Null: none.
+ */
 export function farOff(solid: Parameters<typeof hullFits>[0], tower: { x: number; z: number }, fire: { x: number; z: number }, lee: { x: number; z: number }): { x: number; z: number; heading: number } | null {
   const toward = Math.atan2(fire.z + 0.5 - tower.z, fire.x + 0.5 - tower.x);
   for (let k = 0; k <= 18; k++)
     for (const s of k === 0 ? [1] : [1, -1]) {
       const a = toward + s * k * (Math.PI / 18);
-      for (const r of [FAR, FAR - 2, FAR + 2, FAR - 4]) {
+      for (const r of [FAR, FAR + 2, FAR + 4, FAR + 6, FAR - 2]) {
         const x = tower.x + Math.cos(a) * r, z = tower.z + Math.sin(a) * r;
         if (Math.hypot(x - lee.x, z - lee.z) <= HOLDS + 4) continue;
         const heading = headingOf(tower.x - x, tower.z - z);

@@ -1,6 +1,6 @@
 // Wreckers' Rock, number 4 of the chain (docs/studio/areas/lighthouses.md, "The ten"): a dead lighthouse on a rock
 // out past the first three, and beside it the wreckers' false light. Their ship (the wreckers' sloop, Fighting's
-// armed foe: ../../fighting/foes/sloop/sloop.rules.ts) lies in the rock's lee, holding its place until a ship of
+// armed foe: ../../fighting/foes/sloop/sloop.rules.ts) lies off the rock on her side of it, holding its place until a ship of
 // hers comes within its gun's reach, and then hunts her inside its home water round the rock (the duel fights it:
 // ../../fighting/duel/duel.rules.ts). While it floats unbeaten the lighthouse cannot be bought (its guard, `ready`).
 // Beaten (struck, whether or not she takes it as her prize) it never comes back; the lighthouse is hers for its gold.
@@ -9,8 +9,9 @@
 // Its taking begins (contested) when their ship wakes to her. Crippled, she is turned away from as the duel does;
 // mended at her pier she comes back and it is fought again. Nothing here is ever lost.
 //
-// The lee: open water on the rock's far side from home's fire (LEE), the nearest such to the rock; the ship's home
-// water a circle of HOME columns round it, which holds the lighthouse and where she lies off it.
+// The lee (07b: its station, no longer behind the rock): open water off the rock's seaward side, the side she
+// comes from (LEE), with room all round to fight; the ship's home water a circle of HOME columns round it, which
+// holds the lighthouse and where she lies off it.
 //
 // Its bag (`state.content.wreckers-rock`): `beaten`, once their ship has struck. An old save has none: the
 // lighthouse dead and untouched, their ship laid in the lee on the first tick the water is known (a save in which
@@ -31,8 +32,14 @@ export const SHIP = 'wreckers';
 export const HOME = 24;
 /** It holds its place in the lee until she is within its gun's reach. */
 export const HOLDS = SLOOP.armed.reach;
-/** The lee is sought this far from the rock (columns), within `spread` degrees of straight away from the fire; `clear`: open water all round. */
-export const LEE = { near: 4, far: 12, spread: 80, clear: 2 } as const;
+/**
+ * (07b) Its station, "the lee" in the code: open water off the rock's seaward side, the side she comes from (home's
+ * fire), so it comes out to her across open water and the fight is fought clear of the rock. Sought from `near` to
+ * `far` columns off it, within `spread` degrees of straight toward the fire, `clear` columns of open water all round,
+ * and `room` columns off where a boat lies off the tower (her landing stays free, and a struck ship lying there is
+ * never in her way). Of those, the one with the most open water within `open` columns wins, then the straightest.
+ */
+export const LEE = { near: 6, far: 11, spread: 70, clear: 3, room: 6, open: 7 } as const;
 
 export interface WreckersBag {
   beaten: boolean;
@@ -48,25 +55,35 @@ export interface WreckersRock extends LighthouseHandle {
 }
 
 /**
- * The lee of the rock at `at`: open water (`clear` columns all round) on its far side from `from`, the straightest
- * away such, then the nearest. Pure. Null: none within LEE.far.
+ * Their ship's station off the rock at `at`: open water on its seaward side, toward `from` (LEE says how it is
+ * chosen), clear of `off` (where a boat lies off the tower). Pure. Null: none within LEE.far.
  */
-export function leeOf(at: { x: number; z: number }, from: { x: number; z: number } | null, water: (x: number, z: number) => boolean): { x: number; z: number } | null {
+export function leeOf(at: { x: number; z: number }, from: { x: number; z: number } | null, water: (x: number, z: number) => boolean, off: { x: number; z: number } | null = null): { x: number; z: number } | null {
   const cx = at.x + 0.5, cz = at.z + 0.5;
-  const away = from ? Math.atan2(cz - (from.z + 0.5), cx - (from.x + 0.5)) : 0;
-  const open = (x: number, z: number): boolean => {
-    for (let dz = -LEE.clear; dz <= LEE.clear; dz++) for (let dx = -LEE.clear; dx <= LEE.clear; dx++) if (!water(x + dx, z + dz)) return false;
-    return true;
+  const toward = from ? Math.atan2(from.z + 0.5 - cz, from.x + 0.5 - cx) : 0;
+  const square = (x: number, z: number, r: number): number => {
+    let n = 0;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (water(x + dx, z + dz)) n++;
+    return n;
   };
-  const turns: number[] = [0];
-  for (let a = 10; a <= (from ? LEE.spread : 180); a += 10) turns.push(a, -a);
-  for (const t of turns)
-    for (let r = LEE.near; r <= LEE.far; r++) {
-      const a = away + (t * Math.PI) / 180;
-      const x = Math.floor(cx + Math.cos(a) * r), z = Math.floor(cz + Math.sin(a) * r);
-      if (open(x, z)) return { x: x + 0.5, z: z + 0.5 };
+  const all = (2 * LEE.clear + 1) ** 2;
+  let best: { x: number; z: number } | null = null, score = -Infinity;
+  for (let t = 0; t <= (from ? LEE.spread : 180); t += 10)
+    for (const side of t === 0 ? [1] : [1, -1]) {
+      const a = toward + (side * t * Math.PI) / 180;
+      for (let r = LEE.near; r <= LEE.far; r++) {
+        const x = Math.floor(cx + Math.cos(a) * r), z = Math.floor(cz + Math.sin(a) * r);
+        if (off && Math.hypot(x + 0.5 - (off.x + 0.5), z + 0.5 - (off.z + 0.5)) < LEE.room) continue;
+        if (square(x, z, LEE.clear) < all) continue;
+        // (The most open water round it, then the straightest toward her, then the nearest the rock.)
+        const s = square(x, z, LEE.open) - t * 0.4 - r * 0.2;
+        if (s > score) {
+          score = s;
+          best = { x: x + 0.5, z: z + 0.5 };
+        }
+      }
     }
-  return null;
+  return best;
 }
 
 export default defineRules<WreckersBag, WreckersRock>({
@@ -112,7 +129,7 @@ export default defineRules<WreckersBag, WreckersRock>({
         if (!lee && ctx.isWater) {
           const water = ctx.isWater;
           const f = ctx.s.fire;
-          lee = leeOf(place, f.x !== null && f.z !== null ? { x: f.x, z: f.z } : null, water) ?? { x: place.off.x + 0.5, z: place.off.z + 0.5 };
+          lee = leeOf(place, f.x !== null && f.z !== null ? { x: f.x, z: f.z } : null, water, place.off) ?? { x: place.off.x + 0.5, z: place.off.z + 0.5 };
         }
         if (lee) placeSloop(ctx, SHIP, lee, HOME, HOLDS);
         // Their ship awake to her: its taking has begun.

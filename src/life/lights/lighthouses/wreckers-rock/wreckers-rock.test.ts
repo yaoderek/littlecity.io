@@ -11,6 +11,8 @@ import duel from '@/life/lights/fighting/duel/duel.rules';
 import sloop from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { readyScene } from '@/app/lights-ready';
+import { addLines } from '@/i18n';
+import { guardedWords } from '@/ui/lights/finds';
 import { hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
@@ -67,11 +69,21 @@ const theirs = (e: Empire) => e.foes().find((f) => f.id === `sloop-${SHIP}`) ?? 
 const her = (e: Empire, x: number, z: number) => contentOf(e, gun)!.her({ x, z, heading: 90, craft: { kind: 'first', ship: null } });
 
 describe("Wreckers' Rock", () => {
-  test('the lee: open water on the far side of the rock from the fire', () => {
+  test('the lee (07b): open water off the rock on her side of it, room all round, clear of the landing', () => {
     const lee = leeOf({ x: 160, z: 100 }, { x: 20, z: 100 }, water)!;
-    expect(lee.x).toBeGreaterThan(164);
-    expect(Math.abs(lee.z - 100.5)).toBeLessThan(3);
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) expect(water(Math.floor(lee.x) + dx, Math.floor(lee.z) + dz)).toBe(true);
+    // Toward home's fire (west), off the rock, not behind it.
+    expect(lee.x).toBeLessThan(158 - 2);
+    expect(Math.hypot(lee.x - 160.5, lee.z - 100.5)).toBeLessThanOrEqual(LEE.far + 1);
+    for (let dz = -LEE.clear; dz <= LEE.clear; dz++) for (let dx = -LEE.clear; dx <= LEE.clear; dx++) expect(water(Math.floor(lee.x) + dx, Math.floor(lee.z) + dz)).toBe(true);
+    // Never on the landing: aside of where a boat lies off the tower.
+    const off = { x: 155, z: 100 };
+    const aside = leeOf({ x: 160, z: 100 }, { x: 20, z: 100 }, water, off)!;
+    expect(Math.hypot(aside.x - (off.x + 0.5), aside.z - (off.z + 0.5))).toBeGreaterThanOrEqual(LEE.room);
+    expect(aside.x).toBeLessThan(160);
+    // A rock with land close on her side: the station swings to the open water.
+    const cape = (x: number, z: number): boolean => water(x, z) && !(x >= 146 && x < 158 && z >= 96 && z < 112);
+    const swung = leeOf({ x: 160, z: 100 }, { x: 20, z: 100 }, cape)!;
+    expect(swung.z).toBeLessThan(97);
     expect(leeOf({ x: 160, z: 100 }, null, () => false)).toBeNull();
   });
 
@@ -82,7 +94,7 @@ describe("Wreckers' Rock", () => {
     expect(me.place).toMatchObject({ n: 4, id: 'beacon-4' });
     const f = theirs(e)!;
     expect(f).toMatchObject({ owner: 'sloop', moves: 'hold', boards: true, home: { r: HOME } });
-    expect(f.x).toBeGreaterThan(164);
+    expect(f.x).toBeLessThan(158);
     expect(Math.hypot(f.x - 160.5, f.z - 100.5)).toBeLessThan(HOME);
     expect(me.state()).toBe('dead');
     expect(me.beaten()).toBe(false);
@@ -189,6 +201,21 @@ describe("Wreckers' Rock", () => {
     expect(layOut(() => false, foot, front, null)).toEqual({ light: null, wrecks: [], huts: [] });
   });
 
+  test("its card (07b): while their ship floats it says it is guarded and offers no price; beaten, the price is back", () => {
+    addLines(lines.byLang);
+    const e = opened();
+    tick(e, 2);
+    expect(guardedWords(e, 'beacon-4')).toBe('Their ship guards it');
+    // Another lighthouse, and an unknown id: no guard words.
+    expect(guardedWords(e, 'beacon-3')).toBeNull();
+    expect(guardedWords(e, 'nowhere')).toBeNull();
+    expect(guardedWords(null, 'beacon-4')).toBeNull();
+    for (let i = 0; i < 6; i++) strikeFoe(kept!, `sloop-${SHIP}`);
+    tick(e, 2);
+    expect(contentOf(e, wreckers)!.beaten()).toBe(true);
+    expect(guardedWords(e, 'beacon-4')).toBeNull();
+  });
+
   test('its lines', () => {
     expect(lines.byLang.en['wreckers-rock.gift']).toBe(`Their hoard: ${CHAIN.hoard.toLocaleString('en')} gold`);
     expect(lines.byLang.en['wreckers-rock.guarded']).toBe('Their ship guards it');
@@ -215,7 +242,7 @@ describe("Wreckers' Rock", () => {
       expect(Math.hypot(ship.x - (at.x + 0.5), ship.z - (at.z + 0.5))).toBeLessThan(LEE_FAR + 1);
       expect(Math.hypot(lying.x - ship.home.x, lying.z - ship.home.z)).toBeLessThan(ship.home.r + 4);
       if (sc === scene) {
-        expect(Math.abs(Math.hypot(lying.x - (at.x + 0.5), lying.z - (at.z + 0.5)) - FAR)).toBeLessThanOrEqual(4.01);
+        expect(Math.abs(Math.hypot(lying.x - (at.x + 0.5), lying.z - (at.z + 0.5)) - FAR)).toBeLessThanOrEqual(6.01);
         expect(Math.hypot(lying.x - ship.x, lying.z - ship.z)).toBeGreaterThan(HOLDS);
         expect(ship.struck).toBe(false);
         expect(e.relightBlock(at.id)).toBe('guarded');
