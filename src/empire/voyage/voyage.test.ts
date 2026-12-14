@@ -8,7 +8,7 @@ import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH } from '@/world/big/finds';
 import { LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
-import { HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom } from './sailing';
+import { HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
 import { BERTH_REACH, CATCH, CLIMB, createVoyage, LOOK_STEP, ROW, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
 
@@ -155,6 +155,34 @@ describe('the boat', () => {
       t += 0.1;
     }
     expect(v.course, `home not reached in ${t.toFixed(0)} s: at ${v.boat.x.toFixed(1)},${v.boat.z.toFixed(1)} speed ${v.boat.speed.toFixed(2)} berth ${v.berth.x.toFixed(1)},${v.berth.z.toFixed(1)} held ${v.held.toFixed(2)}`).toBeNull();
+  });
+
+  test.each([3, 7])('seed %i: "Sail there" steers round a hulk lying across her way (Sea 16d)', (seed) => {
+    // Her way to the beacon with nothing on it, then a hulk laid across it halfway (as seed 12's lies off Saltash).
+    const w = worldOf(seed);
+    const f = w.plan.finds.find((x) => x.id === 'beacon')!;
+    const sailTo = (hulls: () => Afloat[]): { t: number; path: { x: number; z: number; heading: number }[]; v: Voyage } => {
+      const fire = w.plan.landing.fire;
+      const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
+      const v = createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules: fakeRules(), hulls });
+      v.takeHelm(true);
+      v.setCourse({ id: f.id, x: f.x, z: f.z });
+      const path: { x: number; z: number; heading: number }[] = [];
+      let t = 0;
+      for (; v.course && t < 400; t += 0.1) {
+        v.step(0.1, WIND);
+        path.push({ x: v.boat.x, z: v.boat.z, heading: v.boat.heading });
+      }
+      return { t, path, v };
+    };
+    const free = sailTo(() => []);
+    expect(free.v.course).toBeNull();
+    const mid = free.path[Math.floor(free.path.length / 2)]!;
+    const hulk: Afloat = { what: 'foe:hulk-1', x: mid.x, z: mid.z, heading: mid.heading + 90, long: 4.4, beam: 1.6 };
+    const held = sailTo(() => [hulk]);
+    expect(held.v.course, `held at ${held.v.boat.x.toFixed(1)},${held.v.boat.z.toFixed(1)} after ${held.t.toFixed(0)} s`).toBeNull();
+    expect(held.v.reached?.id).toBe('beacon');
+    expect(held.t).toBeLessThan(free.t + 60);
   });
 
   test.each([3, 7, 11])('seed %i: beside a wreck she lies off it, never through it, and stays there when the helm is left', (seed) => {

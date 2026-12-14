@@ -46,3 +46,48 @@ pictures prove, named in the Result.
 The seed 7 give behind rock pillars, the salvage boat's oars (later cards). Fleet orders.
 
 ## Result   (the builder fills this in, then stops)
+
+**Done.**
+- Look first: `before-route.png` (seed 7, route scene as it was), `before-sail-home-12.png` ("Sail there" Home on seed 12
+  held for ever nose to `foe:hulk-1` at 104.5,113.7), `before-sail-saltash-12.png`.
+- Walled (`ready=walled`, `src/app/ready/walled.scene.ts`, helpers `plying` / `wallRoute` in `src/app/ready/ships.ts`):
+  the route scene, then a ring of Docks five columns round the plying cog's far town's berth, one side column left open
+  (the trader's way still finds it, no hull fits it). Her card opens on her and reads "Something you built blocks her
+  way. She waits at her berth." The line was right and shown; no change to `shipyard.ts` or `way.lines.ts` needed.
+  `walled.png`.
+- Quay (`ready=quay`, `src/app/ready/quay.scene.ts`, helper `quayPlace`): the route scene, then Docks laid over the place
+  the idle cog lies at the quay. In the built game her masthead stood at 56.25,97.5 from the first sample to 3 s (never
+  moved), clear of the new Dock at 57,97: drawn in open water from the first frame. `quay-0.5s.png`, `quay-3s.png`.
+- Seed 12 "Sail there": fixed in `src/empire/voyage/voyage.ts` (`roundHulls`, `COURSE_HULL_PAD`): the course step
+  steers round the other hulls near her, not only land (her way is laid round land only, and the hulk lay on it).
+  Home reached in 67 s (`sail-home-12.png`), Saltash in 53 s with "Ask Saltash to join" offered (`sail-saltash-12.png`).
+- Seed 12 take-on (`ready=take-on`, `src/life/lights/sea/take-on.scene.ts`): from the trader scene, the first town
+  hailed and asking for apples, Home's orchard holding three loads, her pier built by `herPier` when no Dock stands
+  within 8 columns of Home's berth (seed 12: none; built at 70,64–66), the boat five columns off its head. The voyage
+  berth follows the pier (69.2,65.5, heading 180) and the pier wears "Take on 10 apples". `take-on-12.png`.
+
+**Not done.**
+- The take-on on seed 12 does not finish alongside: on E, `comeAlongside` (cells 70,64–66) answers true, then
+  `alongside` fires with ok false at 67.4,63.5; her people carry the crates to the pier head and the crate hangs at her
+  yard, four columns off (`take-on-12-e.png`). The guide's run lies in a narrow creek; her berth between the pier and
+  the creek's west bank looks too tight to come into. Next: either `herRuns` should skip a run whose berth she cannot
+  come alongside, or the come-alongside path needs a look in that creek. Not in the voyage code without a picture
+  proving the fix.
+- The map (item 5): not looked at, no `before-map` or `map-7.png`, `src/render/mapmarks.ts` untouched.
+- No unit test for `ready=take-on` (seen in the browser only).
+
+**Pictures** (`.context/sea-16d/`): before-route, before-sail-home-12, before-sail-saltash-12, walled, quay-0.5s,
+quay-3s, take-on-12, take-on-12-e, sail-home-12, sail-saltash-12. Scripts there: `look.mjs` (modes route, map, join,
+take-on, walled, quay).
+
+**Tests run.** `src/life/lights/ships`, `src/life/lights/sea` (with `solid-check.test.ts`), `src/empire/voyage` (new:
+"Sail there" steers round a hulk across her way, seeds 3 and 7; fails without the fix), `src/app/ready/ships.test.ts`
+(new: walled, quay): 38 files, 339 tests passed. Typecheck clean, eslint clean on the changed files, Free build line
+`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` unchanged. `src/render/mapmarks.test.ts` not run (untouched).
+
+**Traps.** `st.e.boat.pier` is true on seed 12 at chapter 4 with no Dock near Home, and `pierBerth()` is null on the
+Stage (the rules are not told the sea there): check for Docks near `homeBerth`, not for those. The ships' card
+(`__lc.ships.card`) comes up after a scene's `up`: `walled.scene.ts` retries for ten seconds. A ring of Docks only
+three columns round a berth does not wall: her berth is moved to the nearest clear water outside it.
+
+**Asks.** The map's sea (item 5) and the creek take-on want a fresh order.
