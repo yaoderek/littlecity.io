@@ -130,7 +130,7 @@ export function spotBeside(shape: ShapePlan, foot: { x: number; y: number; z: nu
     if (y < CELL_H * 0.99 || y > foot.y + CELL_H * 0.01) continue;
     const yaw = square(bearing), fx = Math.round(Math.sin(yaw)), fz = Math.round(Math.cos(yaw));
     const wall = groundY(shape, x + fx, z + fz) > y + CELL_H * 0.01 ? 2 : 0;
-    const s = d + wall + ((foot.y - y) / CELL_H) * 3 - Math.cos(turn) * SPOT.seaward - Math.cos(bearing - SPOT.seen) * SPOT.view;
+    const s = d + wall + ((foot.y - y) / CELL_H) * 1 - Math.cos(turn) * SPOT.seaward - Math.cos(bearing - SPOT.seen) * SPOT.view;
     if (s < score) {
       score = s;
       best = { x, y, z, yaw };
