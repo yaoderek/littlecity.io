@@ -30,3 +30,17 @@ Seen in the built game at 1440 × 900, pictures in `.context/home-06c/`:
 The guide's steps (06a, 06b). New buildings, jobs, visitors (07, 08). Any rule or number.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (2026-12-14, before the start)
+- The game since this was written: no workers (Home 12, 12b): a building works the moment it stands; never bring
+  back hands, a shut step or an idle row. Carriers walking a load from a producer to a taker are still there; they
+  are what "a load carried" means. A coin on every paying click and "+N/s" beside the gold (10, 10b); nothing
+  repeats on a loop for steady income. A logbook (09). `ready=town` and `ready=chains` now open with their past
+  behind them and their wishes in view (06b4): use them for the pictures; `ready=goods` and `ready=works` too.
+- Look before you build: the ripe arrow may already sit on its bubble (06b5's fix list). If a line already holds,
+  say so and move on.
+- "Names tills": the away tag says what earned (the Stall, the Bakery), not one bare sum. It is a paper tag of the
+  shared kind, never a new card.
+- The pencil lines are the game's own pencil (the marked squares' style from 06b5); thin, warm, few. If there are
+  more than about five takers, draw the nearest five.
+- The held piece's lines must cost nothing when nothing is held, and stay under the 4 ms edit budget when one is.
