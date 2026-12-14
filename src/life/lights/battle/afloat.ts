@@ -25,6 +25,17 @@ export function useBattlePoses(stage: LifeStage, fn: ((id: number) => BattlePose
   else poses.delete(stage);
 }
 
+/**
+ * (Fighting 06b) Fleet command's ships out at sea (src/life/lights/fighting/fleet/fleet.show.ts): where the fleet's
+ * rules have each ship she has given an order, asked after the battle's own. Let go, she glides to her berth.
+ */
+const fleetPoses = new WeakMap<LifeStage, (id: number) => BattlePose | null>();
+
+export function useFleetPoses(stage: LifeStage, fn: ((id: number) => BattlePose | null) | null): void {
+  if (fn) fleetPoses.set(stage, fn);
+  else fleetPoses.delete(stage);
+}
+
 export function battlePose(stage: LifeStage, id: number): BattlePose | null {
-  return poses.get(stage)?.(id) ?? null;
+  return fleetPoses.get(stage)?.(id) ?? poses.get(stage)?.(id) ?? null;
 }
