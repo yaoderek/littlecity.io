@@ -56,3 +56,9 @@ The moment's view (it stays). Rules. Goods at a glance (06c).
 **Asks.**
 - Town: the ripe-bubble hook described above.
 - A follow-up card for lines 2 and 4 and all the pictures.
+
+## Director, for the second run (2026-12-14)
+Finish on this branch: line 2 (the first-sale card names one thing), line 4 (`ready=chains` with its wishes in view),
+the ripe bubbles hidden while the Flag is planted (leave to touch `src/life/lights/ripe.system.ts` for that one check),
+every picture, and `src/ui/lights/lights.e2e.test.ts` once. Look at line 1 and line 3 in the built game too: nothing
+of the first run is seen yet. Then add a short "Second run" part to the Result.
