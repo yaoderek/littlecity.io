@@ -3,9 +3,9 @@
 //
 //   a pier     the town's Pier (R-D02, the almanac's Pier entry: a straight run of three or more docks out from
 //              the shore, the rules' `pier` producer): hers, on clear land, of her home town (the landing's), with
-//              water at its end deep enough for her to lie afloat: her hull, lying where ./berths.ts lays the first
-//              boat at that pier (alongside its end on either side, else at anchor off its end), is all over water
-//              and touches no block. The rules judge it only when told where the sea is (`setWater`, as the shell
+//              water at its head deep enough for her to lie afloat: her hull (the voyage's), lying alongside its
+//              head with a hand's width of water between (`liesAt`, Sea 16b; never off its end), is all over water
+//              and touches no block. Its head is Home's `pierHead` (home/gold.ts). The rules judge it only when told where the sea is (`setWater`, as the shell
 //              does at boot): a rules-only Empire (the tests, the pacing sim before chapter 5) has no pier to judge
 //              and the mend is not refused for one.
 //   the steps  in order, each done or not, with its gold and what stops it now; none before chapter 3 (the
@@ -13,8 +13,9 @@
 //              A boat mended in a save from before this order has her pier step done whether or not one stands.
 
 import { key, keyX, keyZ, type CellKey } from '@/core/grid';
-import type { Found } from '../home/gold';
-import { alongside, ANCHOR_OFF, BERTH_LENGTH, GAP, HULL, onPier, type Pier } from './berths';
+import { HULL as FIRST_HULL, headingOf } from '@/empire/voyage/sailing';
+import { pierHead, type Found } from '../home/gold';
+import { onPier, type Pier } from './berths';
 
 export type BoatStepName = 'pier' | 'mend' | 'oil' | 'cast-off';
 /** What stops a step now: no pier stands (the mend), she is not mended (the oil, casting off), no lamp oil aboard (casting off), gold short by `short`. */
@@ -75,19 +76,37 @@ export function pierFrame(cells: readonly CellKey[], head: CellKey): Pier | null
   return alongX ? { x: edge, z: across, dx: step, dz: 0, n: hi - lo + 1, w: 1 } : { x: across, z: edge, dx: 0, dz: step, n: hi - lo + 1, w: 1 };
 }
 
-/** Where the first boat may lie at this pier: alongside its end on either side (when it is long enough), or at anchor off its end. */
-export function liesAt(p: Pier): { x: number; z: number; dx: number; dz: number }[] {
-  const out: { x: number; z: number; dx: number; dz: number }[] = [];
-  const len = BERTH_LENGTH.first, hull = HULL.first;
-  if (p.n - len >= GAP) for (const side of [1, -1]) out.push({ ...onPier(p, p.n - len / 2, side * alongside(p, hull.beam)), dx: p.dx, dz: p.dz });
-  out.push({ ...onPier(p, p.n + ANCHOR_OFF + hull.length / 2, 0), dx: p.dx, dz: p.dz });
+/** (Sea 16b) A hand's width of water between her side and the pier's (columns), as she lies at any dock. */
+export const HAND = 0.15;
+/** How far her bow may stand past the pier's end, the least first, so that her stern lies off the shallows. */
+const OVER = [0, 0.25, 0.5, 0.75, 1];
+
+/** Where she lies at a pier: her middle, her bow's way (dx, dz: out to sea along it), the side (1: left looking out). */
+export interface PierLie {
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  side: 1 | -1;
+}
+
+/**
+ * (Sea 16b) Where the first boat may lie at this pier: alongside its head, her side to its side with a hand's width
+ * of water between, her bow out to sea and level with its end (or a little past, over the shallows); either side,
+ * the side `first` before the other. Never off its end: three Docks are enough.
+ */
+export function liesAt(p: Pier, first: 1 | -1 = 1): PierLie[] {
+  const out: PierLie[] = [];
+  const [length, beam] = FIRST_HULL;
+  for (const side of [first, -first] as const)
+    for (const over of OVER) out.push({ ...onPier(p, p.n - length / 2 + over, side * (p.w / 2 + HAND + beam / 2)), dx: p.dx, dz: p.dz, side });
   return out;
 }
 
 /** Her hull lying here (along dx, dz) is all over water and touches no block at the water's level. */
 export function afloat(at: { x: number; z: number; dx: number; dz: number }, water: (x: number, z: number) => boolean, block: (c: CellKey) => boolean): boolean {
-  const { length, beam } = HULL.first;
-  for (let u = -length / 2; u <= length / 2 + 1e-9; u += 0.5)
+  const [length, beam] = FIRST_HULL;
+  for (let u = -length / 2; u <= length / 2 + 1e-9; u += 0.25)
     for (const v of [-beam / 2, 0, beam / 2]) {
       const x = Math.floor(at.x + at.dx * u - at.dz * v), z = Math.floor(at.z + at.dz * u + at.dx * v);
       if (!water(x, z) || block(key(x, 0, z))) return false;
@@ -95,30 +114,42 @@ export function afloat(at: { x: number; z: number; dx: number; dz: number }, wat
   return true;
 }
 
-/** A straight run's two end cells (lowest and highest along it). */
-function endsOf(cells: readonly CellKey[]): CellKey[] {
-  if (cells.length < 2) return [];
-  const along = new Set(cells.map(keyZ)).size === 1 ? keyX : keyZ;
-  let lo = cells[0]!, hi = cells[0]!;
-  for (const c of cells) {
-    if (along(c) < along(lo)) lo = c;
-    if (along(c) > along(hi)) hi = c;
+/** Open water beside the pier's head on a side: the columns clear of land and blocks out to four past where she lies. */
+function openSide(p: Pier, side: 1 | -1, water: (x: number, z: number) => boolean, block: (c: CellKey) => boolean): number {
+  let n = 0;
+  for (let u = p.n - 2.5; u <= p.n + 0.01; u += 0.5)
+    for (let a = 1; a <= 6; a++) {
+      const q = onPier(p, u, side * (p.w / 2 + a - 0.5));
+      const x = Math.floor(q.x), z = Math.floor(q.z);
+      if (water(x, z) && !block(key(x, 0, z))) n++;
+    }
+  return n;
+}
+
+/** The first boat at her home pier: the pier and where she lies alongside it, on the side with the more open water. */
+export interface HomeBerth {
+  pier: Pier;
+  lie: PierLie;
+  /** Her heading as the voyage turns it (degrees; bow along −Z at 0, as src/empire/voyage/sailing.ts `headingOf`). */
+  heading: number;
+}
+
+/** Her home pier and where she lies at it: the first `pier` producer of the home town (town 0) she lies afloat alongside; null if none. */
+export function homeBerth(found: readonly Found[], townOf: ReadonlyMap<string, number>, water: (x: number, z: number) => boolean, block: (c: CellKey) => boolean): HomeBerth | null {
+  for (const p of found) {
+    if (p.kind !== 'pier' || (townOf.get(p.key) ?? 0) !== 0) continue;
+    // (Sea 16b) Its head is Home's to say (home/gold.ts `pierHead`: the end that leads away from the land), read
+    // afresh here from its cells and the water, so a producer saved with its head at the other end counts too.
+    const frame = pierFrame(p.cells, pierHead(p.cells, (x, z) => !water(x, z)));
+    if (!frame || water(Math.floor(frame.x - frame.dx * 0.5), Math.floor(frame.z - frame.dz * 0.5))) continue;
+    const first: 1 | -1 = openSide(frame, -1, water, block) > openSide(frame, 1, water, block) ? -1 : 1;
+    const lie = liesAt(frame, first).find((l) => afloat(l, water, block));
+    if (lie) return { pier: frame, lie, heading: headingOf(lie.dx, lie.dz) };
   }
-  return [lo, hi];
+  return null;
 }
 
 /** Her home pier: the first `pier` producer of the home town (town 0) at which she lies afloat; null if none. */
 export function homePier(found: readonly Found[], townOf: ReadonlyMap<string, number>, water: (x: number, z: number) => boolean, block: (c: CellKey) => boolean): Pier | null {
-  for (const p of found) {
-    if (p.kind !== 'pier' || (townOf.get(p.key) ?? 0) !== 0) continue;
-    // (Sea 16) The producer's `at` is its structure's last cell (home/gold.ts `pierHead`), which is the seaward end
-    // only when the pier was stored that way round: a pier pointing the other way had its frame face the land and
-    // never counted. Both ends are tried: the head is the end away from the land (R-D02: a pier leads away from it).
-    for (const head of [p.at, ...endsOf(p.cells)]) {
-      const frame = pierFrame(p.cells, head);
-      if (!frame || water(Math.floor(frame.x - frame.dx * 0.5), Math.floor(frame.z - frame.dz * 0.5))) continue;
-      if (liesAt(frame).some((l) => afloat(l, water, block))) return frame;
-    }
-  }
-  return null;
+  return homeBerth(found, townOf, water, block)?.pier ?? null;
 }
