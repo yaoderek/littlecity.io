@@ -43,6 +43,104 @@ If at turn 110 the scene and its test are not begun, stop and name what is left 
 
 ## Result   (the builder fills this in, then stops)
 
+**Done.**
+- *The fleet at berths* (`src/life/lights/ships/fleet.system.ts`, new pure `src/life/lights/ships/harbour.ts`).
+  An idle ship at the home pier, or at a yard's slip, lies where `berths()` puts her: `harbourLies` passes over any
+  place that is in something solid, out of the player's light, or within 0.5 of another hull. The other hulls are
+  the first boat, the trader's mooring, her sisters and any craft that has lain still for 1 s. `yardMooring` and
+  `quayLie` remain only as the fallback for when no berth fits.
+  - Casting off: she follows `berthWayOut`, sideways into her side's fairway and then stern first past the pier's
+    end. She uses the fleet's Keeper and holds while `laneClear` says no.
+  - Coming in: `berthWayIn` takes her to the lane's end, up the fairway and in sideways. She waits short of the
+    lane while it is busy.
+  - A ship fresh off the slip settles to a berth at the slip.
+  - On any open (old saves too) every ship settles after 0.3 s, once every other craft afloat is known. The ships
+    come from the rules, so none can be lost.
+  - If a craft comes to lie on her later (the trader moored after her), she finds her berth again and moves there.
+- *berths.ts, for real worlds' short piers.* Seed 7's home pier is 3 long and the yard slip is 6, so before this
+  every ship anchored. Now the first berth on each side may overhang the pier's end, and the anchorage lies beyond
+  the longest berth. There are three new tests in `berths.test.ts`.
+- *Trader's cog.* `traderBerth(pier, fits)` in `src/life/lights/towns/trader.ts` is one `berths()` call for kind
+  'trader', tested in `trader-berth.test.ts`. Her route's end is still set in `towns/start.ts:141` (see Asks).
+  The settlers' sail is untouched.
+- *Scene `ready=harbour`* (`src/life/lights/ships/scenes/harbour.scene.ts`). It sets the water itself, calls the
+  route cog home, launches a skiff, puts a Lighthouse by the pier's land end and adds one Dock to the pier (4
+  long). It plays on until the first town's trader is moored and puts every ship at the quay. Five seconds after
+  the page is up it sends cog 1 on her route again.
+  - `06b-harbour.png`, from above: the first boat alongside the pier's south side, the trader's cog beyond her,
+    cog 1 at the north berth, the skiff off the pier's end and cog 2 at anchor. No two hulls touch.
+  - `06b-cast-off.png` and `06b-cast-off-later.png`: cog 1 steps out sideways with her sail set and runs out
+    clear of every hull, from about 5.5 s to 8 s.
+  - `harbour.test.ts` covers the cast-off. For piers 3 and 4 long it lays two cogs and a skiff with `harbourLies`
+    beside the first boat. It then walks every berthed ship's cast-off through the fleet's Keeper at the fleet's
+    pace, frame by frame. At every frame her hull keeps a gap > 0 to every other hull and does not go into the
+    pier or land, and she is out within 10 s. It also covers `pierOfHead` and `pierOfYard`.
+- *Yard look.*
+  - The drying sail (`src/parts/lights/shipyard-pieces.ts`) is now drawn the way her sail at sea is: cloth panels
+    with a belly, two pencil seams, the red band, and a foot that sags between drawn-in corners with a hem along
+    it. `06b-sail.png` shows it close up.
+  - One crane per quay: where the world's own harbour crane (J23 `dock-crane`) stands on a yard's quay, the
+    yard's timber crane is left off. This is in `yard.system.ts`, so it applies in Empire only (`06b-one-crane.png`).
+  - The yard's quay is bare the way 03c made a survivor town's: no container crane, no stacks and no dock workers
+    in the pictures.
+- *Said once.* Chapter 5's objective now reads "Grow to 80 people and launch a ship from a shipyard: a long dock
+  into the water, a dock along the shore, a small house and a tall one, set touching", in all nine languages.
+  The key is in `src/empire/lights/shared/chapters.ts`, a one-line change. `06b-objective.png` shows it as four
+  lines on the card. `docs/empire/glossary.md` has the yard in the player's words for each language.
+- `ready=shipyard`, `ready=launch`, `ready=route` and `ready=harbour` open with no page error.
+
+**Already true at the start:** none of the berth lines. `before-route.png` and `before-launch.png` show the old
+places: at the home pier the idle cog lay out at the quay's water, and a launched cog lay off the slip's end, not
+at a berth. The stall from "Measured" was dropped, as the director's note said.
+
+**Not done.**
+- The almanac's shipyard entry is not reworded. Empire's almanac (`src/ui/lights/almanac.ts`) shows no words for
+  a building, only its recipe drawn from `recipePieces(entry)` (`src/life/lights/shore/pencil.ts`). The shared
+  `how` line in `src/guide/entries.ts` is Free build's (three-wide docks and a warehouse), and changing it would
+  change Free. See Asks.
+- The crane is kept the other way round from the order. The order said keep the yard's and hide the dock's. The
+  dock's crane is part of the ground's mesh, built by Free's rule J23 and `dock-crane.part.ts`, and nothing in my
+  files can hide it in Empire only. So the yard leaves its own off instead, and the quay still shows one crane.
+
+**Pictures** (`.context/sea-06b/`):
+- `06b-harbour.png`, `06b-cast-off.png`, `06b-cast-off-later.png`
+- `06b-sail.png`, `06b-one-crane.png`, `06b-objective.png`
+- `before-route.png`, `before-launch.png`, `c-route.png` (route: the cog at the north berth, the first boat at the
+  south), `c-launch.png` (the launched cog berthed at the slip), `z-launch.png`
+
+**Tests run** (all through `tools/turn.sh heavy`):
+- `src/empire/lights/sea/berths.test.ts`
+- `src/life/lights/ships/` (harbour, keepoff, way, yard, director, ply)
+- `src/life/lights/towns/trader-berth.test.ts`, `trader.test.ts`
+- `src/life/lights/sea/solid-check.test.ts`
+- `src/i18n/`
+
+All pass. `tsc --noEmit` is clean and eslint is clean on every file I touched. The Free digest is
+`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` before and after.
+
+**Traps.**
+- Real piers are short (3 and 6 long), so every berth used to be refused.
+- On a ship's first frame the trader's cog is not yet afloat in `voyage.afloat()`. Hence the 0.3 s wait before
+  settling, the reservation box at her mooring, and the re-settle.
+- The water out along a lengthened pier is in the mist unless a light reaches it, so the scene places a
+  Lighthouse.
+- A pier of 5+ dock columns brings Free build's visiting cog and galley (L39 and L40,
+  `src/life/ships/harbour.system.ts`) to the player's pier in Empire, and they lie over her ships. That is why the
+  harbour scene keeps the pier at 4.
+
+**Asks.**
+1. Free visitors in Empire (`src/life/ships/harbour.system.ts`, L39 cog and L40 galley). In Empire they call at
+   the player's pier once it is 5+ docks long and lie over her ships. Hide them in Empire the way freighters are
+   hidden.
+2. Neighbours 04: end the trader's route at `traderBerth(pier, fits)` (`towns/trader.ts`) instead of the quay's
+   water (`towns/start.ts:141`). Until then the fleet keeps a box clear around her mooring.
+3. Almanac: if Empire's almanac should say the yard in words, or draw the four-piece yard, that belongs to
+   `src/ui/lights/almanac.ts` or `pencil.ts`. The words are ready in the glossary.
+4. Crane: if the yard's own timber crane is wanted rather than the dock's, J23's `dock-crane` needs an Empire-only
+   skip on a yard's quay. That is a Free rule, so it must keep the digest.
+5. Short home piers: with a 3-long pier only two hulls fit alongside and the rest anchor. A longer starting jetty
+   would show the harbour better.
+
 ## Director, before the start (2026-12-14)
 Written before Sea 12 to 21. Since then: her own berth is `homeBerth` (03d, 12); every craft keeps off every
 other (18, `keepoff.ts`); nothing goes through a pier (19, `voyage/solid.ts`); lanes reach from any pier (19c to
