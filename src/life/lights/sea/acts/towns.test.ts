@@ -14,7 +14,8 @@ import apples from '@/life/lights/towns/wants/apples/apples.rules';
 import applesLines from '@/life/lights/towns/wants/apples/apples.lines';
 import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
 import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
-import { HOME_PIER, takeCarries, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
+import { bringingIn, HAND, HOME_PIER, takeCarries, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
+import { HULL } from '@/empire/voyage/sailing';
 import { useSea, type SeaLine } from '../show';
 import type { WorldTown } from '@/world/big/towns';
 import actsLines from './acts.lines';
@@ -167,5 +168,33 @@ describe("the towns' acts at sea", () => {
     const after = ringed(inReach(allActs(), w), null)!;
     expect(after.act.name).toBe('hail');
     expect(after.act.word(w, after.target)).toBe('Ask Hale what she needs');
+  });
+
+  it('(03b) giving, she is brought in alongside her pier first, abreast then in, a hand off its side; only then are the crates carried', () => {
+    const e = empire(13);
+    // Her pier's head at 112.5, 90.5; land and docks from x 112 east.
+    useTownsAtSea({ empire: e, towns: [hale], piers: new Map([['hale', { head: { x: 112.5, y: 0.8, z: 90.5 }, up: [{ x: 113.5, y: 0.8, z: 90.5 }] }]]), stand: () => 0.8, bell: () => {} });
+    useSea({} as never, { say: (l: SeaLine) => (said.push(l), () => {}) } as never);
+    const n = neighboursOf(e);
+    n.hail('hale');
+    expect(n.takeOn('apples')).toBeNull();
+    const w = world(e, { x: 106, z: 90.5 });
+    (w.voyage as unknown as { solid: (x: number, z: number) => boolean; craft: { kind: string } }).solid = (x) => x >= 112;
+    (w.voyage as unknown as { craft: { kind: string } }).craft = { kind: 'first' };
+    const o = ringed(inReach(allActs(), w), null)!;
+    expect(o.act.do(w, o.target)).toBe(true);
+    expect(bringingIn()).toBe(true);
+    const her = w.voyage.boat;
+    let wasOut = false;
+    for (let i = 0; i < 200 && bringingIn(); i++) {
+      tickHail(1 / 30);
+      expect(her.x + HULL[1] / 2).toBeLessThan(112);
+      if (Math.abs(her.x - (112 - HULL[1] / 2 - HAND)) > 0.5) wasOut = true;
+    }
+    expect(bringingIn()).toBe(false);
+    expect(wasOut).toBe(true);
+    expect(112 - (her.x + HULL[1] / 2)).toBeCloseTo(HAND, 5);
+    expect(Math.round(her.heading) % 180).toBe(0);
+    expect(her.speed).toBe(0);
   });
 });
