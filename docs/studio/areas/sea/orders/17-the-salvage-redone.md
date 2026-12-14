@@ -140,3 +140,17 @@ everything built solid to every craft (`src/empire/voyage/solid.ts`, `keepoff.ts
 boat see a pier. The boat's road uses that one way of going round (call `layRound` and the solid test; do not
 write a second search, do not change `src/empire/voyage/**`: Sea 19e is in it now, in wt-studio-newberth). Line
 3's test counts piers, quays and spans as well as hulls. Home 10 (the coin) has merged: line 5 calls its coin.
+
+## Director's notes (after the first builder, 2026-12-14)
+Not merged: nothing a player sees has changed yet. Line 1's pictures and `road.ts` with its test (120 of 120 roads
+clear, half a turn a second at most) stay. A fresh agent finishes the order on this branch: wire the road into
+`finds.system.ts`, then lines 2 to 6 with their pictures. Asks decided:
+1. Esc calls the boat back: one line in `src/app/main.ts` handing Esc to the salvage while the boat is away,
+   Empire only, before the job frame takes it.
+2. Her sail down while she heaves to: on the first boat as the order says; for a ship of hers at the helm drawn by
+   `fleet.system`, read the same "heaving to" flag there to lower its sail (the sail's drawing only, nothing else
+   in `fighting/**`).
+3. The time: bring this act's reach in until the worst from the edge of reach is under 10 s, and keep the rowing
+   pace natural; the timing test is turned on and must pass.
+4. The rower on the wreck's bow and drawn on its deck (line 1) are line 4's to end: the boat lies off the wreck's
+   side, outside its hull, while the crates come down.
