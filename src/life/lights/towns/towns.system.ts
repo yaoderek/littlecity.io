@@ -39,6 +39,7 @@ import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMe
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
 import { Keeper, laneOf } from '@/empire/voyage/keepoff';
+import { SeaRoute } from './trader';
 import { hullOf } from '@/empire/voyage/sailing';
 import { seaOf } from '../sea/show';
 import { coinUpAt } from '../gold.system';
@@ -297,19 +298,20 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
     st.drawn = null;
     return;
   }
-  const route = tr.route;
+  const v = seaOf(st.stage)?.voyage;
+  // (Sea 19b) Her way laid again round anything built across it since, and her berths where her hull lies clear.
+  const [cl, cb] = hullOf('cog');
+  const route = SeaRoute.round(tr.route, v?.solid ?? null, cl, cb);
   const L = Math.max(0.5, route.length - BOW_OFF);
   const back = tr.boat.speed < -0.01 || tr.boat.state === 'back';
   // (Sea 18) She keeps off every other hull on her way (keepoff.ts): round it, or waiting clear of it; her model is
   // held back to what she made. Her rectangle is the cog's, as the voyage's list of craft has it.
-  const [cl, cb] = hullOf('cog');
   const out = laneOf(route), home = laneOf(route, 0, true);
   if (!st.keep) st.keep = new Keeper(cl, cb, back ? home : out, tr.boat.p * L);
   if (st.keepRoute !== route) {
     st.keep.onto(tr.boat.p * L);
     st.keepRoute = route;
   }
-  const v = seaOf(st.stage)?.voyage;
   const hulls = v && typeof v.afloat === 'function' ? v.afloat().filter((h) => h.what !== 'trader') : [];
   const kept = st.keep.step(back ? home : out, L, tr.boat.p * L, dt, hulls, v?.solid ?? null, Math.abs(tr.boat.speed) > 0.2 ? 1.6 : 0.6);
   if (kept.held && (tr.boat.state === 'out' || tr.boat.state === 'back')) {
