@@ -36,3 +36,15 @@ Seen in the built game at 1440 x 900, each picture opened, in `.context/sea-16c/
 `19e-lanes-from-the-new-berth.md` (its Result).
 
 ## Result   (the builder fills this in, then stops)
+
+Builder 2026-12-14, branch studio/sea/16c-her-pier-in-sight. Pictures in `.context/sea-16c/` of this worktree
+(built game, vite preview on 5336, 1440 x 900; `.context/sea-16c/shoot.mjs`). The home view is yaw 45, pitch 35.
+
+### Line 1: look first (before any code)
+- before-pier-7: the three squares lie behind the green-roofed and the salmon house, drawn over both roofs; the
+  "Needs a pier" bubble above them, the wreck on the beach to the right in plain sight.
+- before-mend-7: she lies at that pier behind the same two roofs, only her broken mast and bow seen over them.
+- before-pier-12: squares in the open channel north of the town, nothing in front of them: right.
+- before-mend-12: she lies along the pier's head in the channel, "Mend 150" over her: right.
+- before-pier-3: squares off the grass north of the blue house, in the open: right.
+- before-mend-3: she lies alongside the pier, in sight: right.
