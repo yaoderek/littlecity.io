@@ -1,7 +1,7 @@
 // The duel as it is seen (Fighting, order 05b), drawn from the duel's rules (./duel.rules.ts) and nothing else.
 //
-//   the foe's ring   round her ship on the water where the rules say it lies, in the foe's red (her own ring on
-//                    the foe is Sea's, in pencil): wide when its gun first bears, drawing tight, opening as she
+//   the foe's ring   round her ship on the water where the rules say it lies, in the foe's red (her own aim is the
+//                    cursor's pencil circle, Sea's, Fighting 10b): wide when its gun first bears, drawing tight, opening as she
 //                    turns hard. A line on the water itself, so her hull hides what lies behind it.
 //   a foe's shot     smoke at its rail, its ball in the air, a splash where it falls or splinters off her.
 //   her hits         a torn hole in each of her sides for each ball that struck, one more at each.

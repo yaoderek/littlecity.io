@@ -303,3 +303,13 @@
      screen's corner.) */
   opacity: 0.5;
 }
+/* (Fighting 10b) The cursor's circle: the ring's pencil. Loading, the pale line under it shows the whole circle and the
+   pencil goes round as the crew loads. Past the reach, a faint pencil arc of the reach. */
+.lc-sea-aim-loading .lc-sea-ring-under {
+  stroke: rgba(255, 246, 220, 0.38);
+}
+.lc-sea-aim-reach {
+  stroke: rgba(58, 46, 38, 0.32);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 6;
+}

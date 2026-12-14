@@ -29,7 +29,8 @@ import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
-import { helmJob, type HelmJob } from '@/empire/jobs/helm';
+import { HELM_VIEW, helmJob, type HelmJob } from '@/empire/jobs/helm';
+import { GLIDE_IN } from '@/empire/jobs/glide';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -56,10 +57,12 @@ import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
 import { priceOf } from './acts/relight.act';
-import { eyeRay, eyeToScreen as projectEye } from './eye';
+import { CURSOR, cursorTurn, eyeRay, eyeToScreen as projectEye, turnEye } from './eye';
+import gun, { type Gun } from './acts/gun.rules';
+import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
-import duel, { boxOfFoe } from '@/life/lights/fighting/duel/duel.rules';
+import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
@@ -123,6 +126,14 @@ export interface Sea {
     act: { id: string; name: string; word: string; can: boolean } | null;
     reach: string[];
     /** (Order 10) The view in a fight: what it holds, whether it is still easing, and her and each held foe as boxes on the screen. */
+    /** (Fighting 10b) The cursor's look: degrees the view is turned round her (+: to her left), its speed now (−1 … 1), the cursor. */
+    look: { yaw: number; rate: number; cursor: { x: number; y: number; over: boolean } | null };
+    /** (Fighting 10b) The circle as drawn: where, its radius, the weapon, seconds to load, how far drawn round (1: loaded), held at the reach. */
+    aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null;
+    /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
+    foes: { id: string; x: number; z: number; heading?: number | null }[];
+    /** (Fighting 10b, for the fight's tally) The falls of the last seconds, hers and the foes', the foes' rings, and her hull. */
+    falls: { hers: { at: number; hit: boolean }[]; theirs: { at: number; hit: boolean }[]; rings: { foe: string; x: number; z: number; r: number; in: number; closing: boolean }[]; hull: { hits: number; of: number; crippled: boolean } | null };
     fight: { held: string; easing: boolean; mark: string | null; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
     /** Where the world's finds lie (for pictures: she is put beside one). */
     finds: { id: string; kind: string; x: number; z: number }[];
@@ -441,6 +452,30 @@ export function startSea(host: SeaHost): Sea {
   let fightSecond: Second = { id: null, quiet: 0 };
   let fightMark: string | null = null;
   let fightFiring: string[] = [];
+  /** (Fighting 10b) The foe the fight view holds: one in the gun's reach that lies in the look's way (kept till it is well off it). */
+  let fightOn: string | null = null;
+  // ── (Fighting 10b) the cursor leads the view ──
+  // Where the mouse's cursor is over the canvas (CSS pixels), and whether it is over a card or a button (it then
+  // turns nothing and draws no circle); null off the window. Each frame at a helm the helm's own eye is turned
+  // round her by `look.yaw`, which the cursor near an edge swings (HELM_VIEW.turn at the very edge), eased.
+  let cursor: { x: number; y: number; over: boolean } | null = null;
+  const look = { yaw: 0, rate: 0, armed: false, at: 0, base: null as EyePose | null, shown: null as EyePose | null };
+  const onCursor = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') return;
+    const r = view.canvas.getBoundingClientRect();
+    const el = e.target instanceof Element ? e.target : null;
+    cursor = { x: e.clientX - r.left, y: e.clientY - r.top, over: !!el?.closest('button, a, input, select, textarea, .lc-card') };
+    look.armed = true;
+  };
+  const offCursor = (e: PointerEvent): void => {
+    if (!e.relatedTarget) cursor = null;
+  };
+  const lostCursor = (): void => void (cursor = null);
+  document.addEventListener('pointermove', onCursor, { passive: true });
+  document.addEventListener('pointerout', offCursor, { passive: true });
+  window.addEventListener('blur', lostCursor);
+  /** Two eyes the same (the helm's eye not stepped since it was turned). */
+  const sameEye = (a: EyePose, c: EyePose): boolean => a.yaw === c.yaw && a.pitch === c.pitch && a.eye[0] === c.eye[0] && a.eye[1] === c.eye[1] && a.eye[2] === c.eye[2];
   /** A foe as the view holds it: its hull's box (a foe says its length; its beam and height are a hull's of that length). */
   const heldOf = (g: ActTarget): Held => {
     const long = g.long ?? 3;
@@ -473,12 +508,25 @@ export function startSea(host: SeaHost): Sea {
   /** The relight's word and its too-poor line for the one she lies off: its name and its own price (the chain's lines). */
   const relightHere = (): string => relightWord(empire, hereId() ?? '', priceHere()) ?? t('Relight · {gold} gold', { gold: priceHere() });
   const takesHere = (): string => relightTakes(empire, hereId() ?? '', priceHere()) ?? t('Relighting the beacon takes {gold} gold', { gold: priceHere() });
+  /** Where a ray from the eye meets the water; one that never does (over the horizon) points far off along its way. */
+  const waterAt = (ray: Ray): { x: number; z: number } | null => {
+    const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
+    const k = d[1]! < -1e-4 ? (0.5 * CELL_H - o[1]!) / d[1]! : -1;
+    if (k > 0) return { x: o[0]! + d[0]! * k, z: o[2]! + d[2]! * k };
+    const l = Math.hypot(d[0]!, d[2]!);
+    return l > 1e-6 ? { x: o[0]! + (d[0]! / l) * 400, z: o[2]! + (d[2]! / l) * 400 } : null;
+  };
+  /** (Fighting 10b) Fired at the circle: the circle swells once (read by the frame). */
+  let aimFired = false;
   /**
-   * A click on the open water at the helm (nothing tapped there): reserved for ships with guns, which will fire
-   * where the player clicks. Unused for now.
+   * A click on the open water at the helm (nothing tapped there): with a gun aboard it fires there (Fighting 10b,
+   * the gun's `fireAt`: held inside her reach, as the cursor's circle shows). Unloaded, it does nothing: the
+   * circle, still open, says why.
    */
   const onHelmClick = (point: { x: number; z: number } | null): void => {
-    void point;
+    const g = contentOf(empire, gun);
+    if (!point || !g || !g.aim(point)?.gun) return;
+    if (g.fireAt(point)) aimFired = true;
   };
   const helmClick = (x: number, y: number, helmEye: EyePose): void => {
     // (What she clicks is what she sees: the eye as drawn, which in a fight is not the helm's own.)
@@ -511,9 +559,7 @@ export function startSea(host: SeaHost): Sea {
     }
     const ray: Ray = eyeRay(eye, x, y, W(), H());
     if (townTap(view.stage, ray)) return;
-    const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
-    const k = d[1]! < -1e-4 ? (0.5 * CELL_H - o[1]!) / d[1]! : -1;
-    onHelmClick(k > 0 ? { x: o[0]! + d[0]! * k, z: o[2]! + d[2]! * k } : null);
+    onHelmClick(waterAt(ray));
   };
   // The view eased to a point and zoom (the repair, the relight), over `seconds`: never a jump.
   let glide: { from: { x: number; y: number; z: number; zoom: number }; to: { x: number; y: number; z: number; zoom: number }; t: number; seconds: number } | null = null;
@@ -553,7 +599,14 @@ export function startSea(host: SeaHost): Sea {
   const keysLine = document.createElement('div');
   keysLine.className = 'lc-card lc-job-hint lc-sea-keys';
   keysLine.dataset.ui = 'sea-keys';
-  keysLine.textContent = touch ? t('The stick: up forward, down back, sideways to steer. Drag to look round.') : t('W and S: forward and back. A and D: steer. Drag to look round.');
+  // (Fighting 10b) With a mouse the cursor turns the view and a click fires at its circle: the line says so, and
+  // says the click only with a gun aboard (set as it comes up).
+  const keysText = (): string => {
+    if (touch) return t('The stick: up forward, down back, sideways to steer. Drag to look round.');
+    const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
+    return gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
+  };
+  keysLine.textContent = keysText();
   layer.appendChild(keysLine);
   // (Sea 20) Near her lamp's reach: one note at the top, and the way to the nearest lit water (./turnback.ts).
   const turnback = mountTurnback(layer);
@@ -708,6 +761,78 @@ export function startSea(host: SeaHost): Sea {
   ringLine.setAttribute('class', 'lc-sea-ring-line');
   ringSvg.append(ringUnder, ringLine);
   layer.appendChild(ringSvg);
+  // (Fighting 10b) With a gun aboard, the water under the cursor wears one circle, the size of where the balls
+  // may fall (the gun's `aim`), in the ring's pencil. Past the gun's reach it stops at the reach, and a faint arc
+  // of the reach shows there. While the crew loads it is drawn open, closing as they load: whole, it is loaded.
+  const aimSvg = document.createElementNS(NS, 'svg');
+  aimSvg.setAttribute('class', 'lc-sea-ring lc-sea-aim');
+  aimSvg.dataset.ui = 'sea-aim';
+  const aimReach = document.createElementNS(NS, 'path');
+  aimReach.setAttribute('class', 'lc-sea-aim-reach');
+  const aimUnder = document.createElementNS(NS, 'path');
+  aimUnder.setAttribute('class', 'lc-sea-ring-under');
+  const aimLine = document.createElementNS(NS, 'path');
+  aimLine.setAttribute('class', 'lc-sea-ring-line');
+  aimSvg.append(aimReach, aimUnder, aimLine);
+  layer.appendChild(aimSvg);
+  /** What the circle drew last (for pictures and tests): where, how big, how far loaded (1: loaded), at the reach. */
+  let aimDrawn: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null = null;
+  /** A line through water points as the eye sees them (null: some behind the eye). */
+  const waterLine = (eye: EyePose, pts: readonly (readonly [number, number])[], close: boolean): string | null => {
+    let d = '';
+    for (let i = 0; i < pts.length; i++) {
+      const p = projectEye(eye, [pts[i]![0], SEA_Y + 0.05, pts[i]![1]], W(), H());
+      if (!p) return null;
+      d += `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    }
+    return close ? `${d}Z` : d;
+  };
+  /** Points round a middle from angle a0 through `sweep` radians, `n` steps. */
+  const arcOf = (x: number, z: number, r: number, a0: number, sweep: number, n: number): [number, number][] =>
+    Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(a0 + (sweep * i) / n) * r, z + Math.sin(a0 + (sweep * i) / n) * r] as [number, number]);
+  /** The circle under the cursor, drawn through the eye in use; hidden with no gun, no cursor, or the cursor on a card. */
+  const drawAim = (eye: EyePose | null, on: boolean): void => {
+    const g = on && eye && cursor && !cursor.over ? contentOf(empire, gun) : null;
+    const want = g && eye && cursor ? waterAt(eyeRay(eye, cursor.x, cursor.y, W(), H())) : null;
+    const a = g && want ? g.aim(want) : null;
+    if (!g || !eye || !want || !a || !a.gun) {
+      aimSvg.style.display = 'none';
+      aimDrawn = null;
+      show.aim = null;
+      return;
+    }
+    const kind = g.kinds.find((k) => k.name === a.gun);
+    const whole = kind ? (kind.handReload ?? kind.reload) : 1;
+    const part = a.loaded <= 1e-6 ? 1 : Math.max(0, Math.min(1, 1 - a.loaded / Math.max(0.1, whole)));
+    const b = voyage.boat;
+    const reach = g.reach(voyage.craft as Parameters<Gun['reach']>[0]);
+    const atReach = Math.hypot(want.x - b.x, want.z - b.z) > reach + 1e-3;
+    // (Open from the circle's far side as the eye looks, round clockwise as seen from above.)
+    const far = Math.atan2(-Math.cos((eye.yaw * Math.PI) / 180), -Math.sin((eye.yaw * Math.PI) / 180));
+    const ring = waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2, 48), true);
+    const open = part >= 1 ? ring : waterLine(eye, arcOf(a.x, a.z, a.r, far, Math.PI * 2 * part, Math.max(2, Math.ceil(48 * part))), false);
+    if (!ring || !open) {
+      aimSvg.style.display = 'none';
+      aimDrawn = null;
+      show.aim = null;
+      return;
+    }
+    const bearing = Math.atan2(a.z - b.z, a.x - b.x);
+    const edge = atReach ? waterLine(eye, arcOf(b.x, b.z, reach, bearing - 0.5, 1, 20), false) : null;
+    aimReach.setAttribute('d', edge ?? '');
+    aimUnder.setAttribute('d', ring);
+    aimLine.setAttribute('d', part > 0.004 ? open : '');
+    aimSvg.classList.toggle('lc-sea-aim-loading', part < 1);
+    if (aimFired) {
+      aimFired = false;
+      aimSvg.classList.remove('lc-sea-ring-on');
+      void aimSvg.getBoundingClientRect();
+      aimSvg.classList.add('lc-sea-ring-on');
+    }
+    aimSvg.style.display = 'block';
+    aimDrawn = { x: a.x, z: a.z, r: a.r, gun: a.gun, loaded: a.loaded, part, atReach };
+    show.aim = { x: a.x, z: a.z };
+  };
   // The mark at the screen's edge for a foe that fires at her from out of the view (order 10): a small arrowhead.
   const edgeMark = document.createElement('div');
   edgeMark.className = 'lc-sea-edge';
@@ -1021,7 +1146,10 @@ export function startSea(host: SeaHost): Sea {
         } else if (keysSaid.seen) keysSaid.done = true;
       }
       const keys = steering && !keysSaid.done;
-      if (keys !== keysUp) keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
+      if (keys !== keysUp) {
+        if (keys) keysLine.textContent = keysText();
+        keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
+      }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
       const wind = host.wind(b.x, b.z);
@@ -1166,11 +1294,28 @@ export function startSea(host: SeaHost): Sea {
       place(carryB, top, !away && !!carry);
       fill(relightB, relightHere());
       place(relightB, top, !away && lying && relight);
-      // At the helm: the one ring and the one word, as the helm's eye sees them.
-      const helmEye = view.getEyeCamera();
+      // (Fighting 10b) The cursor leads the view: the helm's own eye (stepped before this) turned round her by the
+      // look, which the cursor near the screen's left or right edge swings that way, faster nearer the edge, the
+      // turn itself eased so it never jolts. Not while the eye glides down, nor till the cursor has moved at this
+      // helm, nor with the cursor on a card or a button or off the window. Each new helm starts behind her.
+      let helmEye = view.getEyeCamera();
+      if (atHelm && helmEye && voyage.helm) {
+        look.at += dt;
+        const base = look.shown && look.base && sameEye(helmEye, look.shown) ? look.base : helmEye;
+        const want = look.armed && look.at > GLIDE_IN && cursor && !cursor.over ? cursorTurn(cursor.x, W()) : 0;
+        look.rate += (want - look.rate) * Math.min(1, dt / CURSOR.ease);
+        if (Math.abs(look.rate) < 1e-4 && want === 0) look.rate = 0;
+        look.yaw = ((((look.yaw - look.rate * HELM_VIEW.turn * dt) % 360) + 540) % 360) - 180;
+        look.base = base;
+        helmEye = look.yaw === 0 ? base : turnEye(base, b.x, b.z, look.yaw);
+        view.setEyeCamera(helmEye);
+        look.shown = helmEye;
+      } else Object.assign(look, { yaw: 0, rate: 0, armed: false, at: 0, base: null, shown: null });
+      // At the helm: the one ring and the one word, as the helm's eye sees them. (Fighting 10b: never on a foe for
+      // the gun; it is aimed by the cursor's circle and fired by a click, and E fires no gun.)
       const helming = host.jobs.frame.active === 'helm' && !!helmEye && !voyage.relighting;
       const got = helming ? offered(acts, actWorld) : null;
-      offers = got?.offers ?? [];
+      offers = (got?.offers ?? []).filter((o) => o.act.name !== 'gun');
       if (picked !== null && !offers.some((o) => o.target.id === picked)) picked = null;
       const cur = ringedNow();
       // In a fight the view opens to take in the foe that wears the ring, and her (./fight-view.ts): laid over
@@ -1180,12 +1325,19 @@ export function startSea(host: SeaHost): Sea {
         fightHer = { id: 'her', x: b.x, z: b.z, heading: b.heading, ...FIGHT.her, tall: top ? Math.max(1, top.y - SEA_Y + 0.25) : FIGHT.her.tall };
         // (Two foes: the ringed one is held, and a second that is firing at her while it is near.)
         const foes = got?.foes ?? [];
-        const on = cur?.target.foe ? cur.target : null;
+        // (Fighting 10b) The foe held: one in the gun's reach that lies within 60° of the look's way from her,
+        // kept till it is 90° off it or out of reach; the nearest such.
+        const off = (f: ActTarget): number => Math.abs(((((headingOf(f.x - b.x, f.z - b.z) - helmEye.yaw) % 360) + 540) % 360) - 180);
+        const inReachOf = (f: ActTarget): boolean => Math.hypot(f.x - b.x, f.z - b.z) <= f.reach;
+        const kept = foes.find((f) => f.id === fightOn && inReachOf(f) && off(f) < 90);
+        const on = kept ?? foes.filter((f) => inReachOf(f) && off(f) < 60).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0] ?? null;
+        fightOn = on?.id ?? null;
         fightSecond = on ? secondOf(dt, b, foes, on.id, fightSecond) : { id: null, quiet: 0 };
         const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
         fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
         eye = fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1);
         if (eye !== helmEye) view.setEyeCamera(eye);
+        look.shown = eye;
         // A foe firing at her that the view does not show: a mark at the screen's edge points to the nearest.
         let mark: { id: string; d: number; at: { x: number; y: number; turn: number } } | null = null;
         for (const f of foes) {
@@ -1201,6 +1353,7 @@ export function startSea(host: SeaHost): Sea {
         edgeMark.hidden = !fightMark;
       } else {
         fight.reset();
+        fightOn = null;
         fightHer = null;
         fightHeld = [];
         fightSecond = { id: null, quiet: 0 };
@@ -1242,6 +1395,7 @@ export function startSea(host: SeaHost): Sea {
         wordB.el.hidden = true;
       }
       ringWas = cur && pts ? cur.target.id : null;
+      drawAim(eye, helming && !!voyage.helm);
       // The shows' lines: over their places as the view in use sees them, the whole pill on the screen (under
       // the top's bar and "Leave", inside the sides, above the bottom line); not while the interface is away
       // (at the helm it is away by design, and the helm's own pills are the sea's: they show).
@@ -1326,6 +1480,15 @@ export function startSea(host: SeaHost): Sea {
         answering: horizon.answering(),
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
+        look: { yaw: look.yaw, rate: look.rate, cursor: cursor ? { ...cursor } : null },
+        aim: aimDrawn ? { ...aimDrawn } : null,
+        foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading })),
+        falls: {
+          hers: (contentOf(empire, gun)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),
+          theirs: (contentOf(empire, duel)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),
+          rings: (contentOf(empire, duel)?.rings() ?? []).map((r) => ({ foe: r.foe, x: r.x, z: r.z, r: r.r, in: r.in, closing: r.closing })),
+          hull: contentOf(empire, duel)?.hull(voyage.craft as Parameters<Duel['hull']>[0]) ?? null,
+        },
         fight: { ...fight.debug(), mark: fightMark, firing: fightFiring, her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
         kit: { ...kitAboard },
@@ -1345,6 +1508,9 @@ export function startSea(host: SeaHost): Sea {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('blur', lostCursor);
+      document.removeEventListener('pointermove', onCursor);
+      document.removeEventListener('pointerout', offCursor);
       horizon.dispose();
       setSeaLook(null);
       setLampReach(null);

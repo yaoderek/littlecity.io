@@ -2,11 +2,12 @@
 // (./frame.ts). Owner: Voyage. Re-pointed at one world from the lattice build's helm (feat/empire).
 //
 //   steer       A/D or the arrows, or the stick sideways on a phone. The mouse never steers
-//   look        a drag with either button (or a finger off the stick) turns the view round her, all the way
-//               round and up and down within limits; the wheel zooms. After the drag the view holds where it
-//               was left for LOOK.hold s, then, if she is under way, eases back behind her over a second; if
-//               she lies still it stays. The chase eye's own care (rising over land, holding a beacon in view)
-//               gives way to the player's look while they look
+//   look        on a phone a finger off the stick drags the view round her, all the way round and up and down
+//               within limits; the wheel zooms. After the drag the view holds where it was left for LOOK.hold s,
+//               then, if she is under way, eases back behind her over a second; if she lies still it stays. The
+//               chase eye's own care (rising over land, holding a beacon in view) gives way to the player's look
+//               while they look. With a mouse there is no drag (Fighting 10b): the cursor at the screen's edge
+//               turns the view, laid over this eye by the sea's shell (src/life/lights/sea/start.ts)
 //   act         a plain click or tap (under 8 pixels of movement) acts on what is under it, as from the town's
 //               view: a find's pill, a find, a town (`target.click`); E or Enter does the nearest thing in reach
 //   go          W (or up, or the stick pushed up) held: forward; S (down): slow, stop, then back gently.
@@ -61,8 +62,15 @@ export interface HelmJob extends Job<HelmTarget> {
 /** The chase eye: back along her line, up over the water, to port (world units); it looks this far ahead of her bow. High
  * enough that the open water she has explored shows round her, not the bank of mist ahead. */
 export const CHASE = { back: 9, up: 5, port: 1.4, ahead: 3, fov: 56 } as const;
-/** The player's look: the eye's height over her (degrees) at most and at least, and the zoom's limits. */
-export const LOOK = { minElev: 8, maxElev: 72, minZoom: 0.55, maxZoom: 2.8, hold: 3, ease: 1 } as const;
+/** The player's look: the eye's height over her (degrees) at most and at least, how long a look holds, its ease back. */
+export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
+/**
+ * (Fighting 10b) The helm's look speeds and zoom limits, one object that may be set while playing (the playtest
+ * panel's to offer): `turn` degrees a second the view turns with the cursor at the screen's very edge (the sea's
+ * shell reads it each frame), `drag` and `lift` degrees a pixel of a finger's drag across and up (a phone), and the
+ * wheel's zoom limits (1: the chase eye's own distance).
+ */
+export const HELM_VIEW = { turn: 90, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZoom: 2.8 };
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
 /** The eye rises at most this much over land between it and her. */
@@ -141,17 +149,18 @@ export function helmJob(): HelmJob {
       const boat = v.boat;
       time += dt;
       tookBack = Math.max(0, tookBack - dt);
-      // Steering: the keys or the stick only. A drag (either button, 8 pixels before it counts) looks round.
+      // Steering: the keys or the stick only. On a phone a drag (8 pixels before it counts) looks round; with a
+      // mouse the cursor does (Fighting 10b: the sea's shell), so a drag does nothing.
       if (input.pressed || !input.held) dragged = 0;
       if (input.held) dragged += Math.abs(input.dx) + Math.abs(input.dy);
-      const looking = input.held && dragged >= DRAG;
+      const looking = !!target.touch && input.held && dragged >= DRAG;
       if (looking) {
-        userYaw = (userYaw - input.dx * 0.3 + 540) % 360 - 180;
-        userElev += input.dy * 0.2;
+        userYaw = (userYaw - input.dx * HELM_VIEW.drag + 540) % 360 - 180;
+        userElev += input.dy * HELM_VIEW.lift;
         held = LOOK.hold;
       } else held = Math.max(0, held - dt);
       if (input.wheel) {
-        zoom = Math.max(LOOK.minZoom, Math.min(LOOK.maxZoom, zoom * Math.exp(input.wheel * 0.0012)));
+        zoom = Math.max(HELM_VIEW.minZoom, Math.min(HELM_VIEW.maxZoom, zoom * Math.exp(input.wheel * 0.0012)));
         held = LOOK.hold;
       }
       v.steer = Math.max(-1, Math.min(1, input.moveX));
