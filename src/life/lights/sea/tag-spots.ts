@@ -1,0 +1,195 @@
+// (Sea 16i) Where a pier's price tag stands on the screen: just over its own crate on a short stalk, stepped
+// aside along the pier when something is in the way. Pure screen geometry (canvas pixels), no DOM: start.ts
+// hands it what is drawn there (the ships' outlines, the other bubbles, the tags already stood) and sets the
+// tag's `--fly`, `--lift` and `--lean` from the spot (sea.css).
+//
+// A tag's spot: its crate at (sx, sy); the tag's middle `fly` to the side, its foot `lift` above the crate (and
+// the bubble's own 8 px); the stalk from the crate up to `lean` along the tag's foot, so it never leans more than
+// it must and is never longer than STALK.
+
+export type Pt = readonly [x: number, y: number];
+export interface Box { x0: number; y0: number; x1: number; y1: number }
+export interface Spot { fly: number; lift: number; lean: number }
+
+/** The longest stalk (pixels). */
+export const STALK = 40;
+/** The bubble's own gap under its foot (sea.css `.lc-sea-bubble` margin-top) and its pointer's reach. */
+const FOOT = 8;
+/** The pointer keeps this far inside the tag's ends. */
+const END = 12;
+/** Room kept round a tag (pixels). */
+const PAD = 3;
+
+/** The convex outline round some points (screen pixels), counter-clockwise; fewer than three: as given. */
+export function outline(pts: readonly Pt[]): Pt[] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o: Pt, a: Pt, b: Pt): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: Pt[] = [];
+  for (const q of p) {
+    while (lo.length >= 2 && cross(lo[lo.length - 2]!, lo[lo.length - 1]!, q) <= 0) lo.pop();
+    lo.push(q);
+  }
+  const hi: Pt[] = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i]!;
+    while (hi.length >= 2 && cross(hi[hi.length - 2]!, hi[hi.length - 1]!, q) <= 0) hi.pop();
+    hi.push(q);
+  }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+
+/** How deep a box lies in a convex outline (pixels; 0: clear). */
+export function depthIn(b: Box, poly: readonly Pt[]): number {
+  if (poly.length < 3) return 0;
+  const corners: Pt[] = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
+  let least = Infinity;
+  const axes: Pt[] = [[1, 0], [0, 1]];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!, c = poly[(i + 1) % poly.length]!;
+    const ex = c[0] - a[0], ey = c[1] - a[1], n = Math.hypot(ex, ey);
+    if (n > 1e-6) axes.push([-ey / n, ex / n]);
+  }
+  for (const [ax, ay] of axes) {
+    let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity;
+    for (const [x, y] of poly) {
+      const d = x * ax + y * ay;
+      p0 = Math.min(p0, d);
+      p1 = Math.max(p1, d);
+    }
+    for (const [x, y] of corners) {
+      const d = x * ax + y * ay;
+      q0 = Math.min(q0, d);
+      q1 = Math.max(q1, d);
+    }
+    const over = Math.min(p1, q1) - Math.max(p0, q0);
+    if (over <= 0) return 0;
+    least = Math.min(least, over);
+  }
+  return least;
+}
+
+/** How deep two boxes lie in each other (pixels; 0: clear). */
+export function depthOf(a: Box, b: Box): number {
+  const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  return w > 0 && h > 0 ? Math.min(w, h) : 0;
+}
+
+/** The box a tag `wide` × `tall` covers at a spot over its crate (with its pointer). */
+export function boxAt(sx: number, sy: number, wide: number, tall: number, s: Spot): Box {
+  const foot = sy - s.lift - FOOT;
+  const mid = sx + s.fly;
+  return { x0: mid - wide / 2 - PAD, x1: mid + wide / 2 + PAD, y0: foot - tall - PAD, y1: foot + 6 };
+}
+
+/**
+ * What a tag must keep off: the ships' outlines and the boxes of what else stands on the screen; and the tags
+ * already stood (their crate's x and their middle's), whose stalks its own must not cross.
+ */
+export interface InTheWay { hulls: readonly (readonly Pt[])[]; boxes: readonly Box[]; stood?: readonly { sx: number; mid: number }[] }
+
+/** The narrow room over a tag's middle `above` tall (the guide's arrow over the asked tag), or null. */
+export function overAt(sx: number, sy: number, tall: number, s: Spot, above: number): Box | null {
+  if (above <= 0) return null;
+  const top = sy - s.lift - FOOT - tall - PAD, mid = sx + s.fly;
+  return { x0: mid - 12, x1: mid + 12, y0: top - above, y1: top };
+}
+
+/** How bad a spot is: anything under it counts far more than a longer stalk or a step aside. */
+export function costOf(sx: number, sy: number, wide: number, tall: number, s: Spot, way: InTheWay, above = 0): number {
+  let over = 0;
+  for (const b of [boxAt(sx, sy, wide, tall, s), overAt(sx, sy, tall, s, above)]) {
+    if (!b) continue;
+    for (const h of way.hulls) over += depthIn(b, h);
+    for (const o of way.boxes) over += depthOf(b, o);
+  }
+  // (The stalk's top half over a hull reads as pointing at the ship: a little worse.)
+  let stalk = 0;
+  const top: Pt = [sx + s.lean, sy - s.lift - FOOT], half: Pt = [sx + s.lean / 2, sy - FOOT - s.lift / 2];
+  for (const h of way.hulls) for (const p of [top, half]) if (depthIn({ x0: p[0], x1: p[0] + 1, y0: p[1], y1: p[1] + 1 }, h) > 0) stalk += 4;
+  // (Two tags whose stalks cross point at each other's crates: as bad as a tag over a ship.)
+  let crossed = 0;
+  for (const o of way.stood ?? []) if ((sx - o.sx) * (sx + s.fly - o.mid) < 0) crossed++;
+  return over * 100 + crossed * 2000 + stalk * 10 + s.lift + Math.abs(s.fly) * 0.35 + Math.abs(s.lean) * 0.5;
+}
+
+/** The spots tried for a tag `wide` across: low and straight over the crate first, then aside and up. */
+export function spotsFor(wide: number): Spot[] {
+  const out: Spot[] = [];
+  const slack = Math.max(0, wide / 2 - END);
+  for (let lift = 8; lift <= STALK; lift += 4) {
+    const reach = Math.sqrt(STALK * STALK - lift * lift);
+    for (let fly = 0; fly <= slack + reach; fly += 6) {
+      const lean = Math.max(0, fly - slack);
+      if (Math.hypot(lean, lift) > STALK + 0.5) break;
+      out.push({ fly, lift, lean });
+      if (fly > 0) out.push({ fly: -fly, lift, lean: -lean });
+    }
+  }
+  return out;
+}
+
+/**
+ * The spot for a tag: the last one while it is still clear (so a tag does not hop about as the view moves),
+ * else the cheapest of `spotsFor`.
+ */
+export function spotFor(sx: number, sy: number, wide: number, tall: number, all: InTheWay, last: Spot | null, above = 0): Spot {
+  // (Only what lies within a tag's reach of its crate is looked at.)
+  const reach: Box = { x0: sx - wide / 2 - STALK - PAD - 6, x1: sx + wide / 2 + STALK + PAD + 6, y0: sy - STALK - FOOT - tall - PAD - above, y1: sy };
+  const near = (pts: readonly Pt[]): boolean => pts.some(([x]) => x >= reach.x0) && pts.some(([x]) => x <= reach.x1) && pts.some(([, y]) => y >= reach.y0) && pts.some(([, y]) => y <= reach.y1);
+  const way: InTheWay = { hulls: all.hulls.filter(near), boxes: all.boxes.filter((b) => depthOf(b, reach) > 0), ...(all.stood ? { stood: all.stood } : {}) };
+  const lastCost = last && Math.hypot(last.lean, last.lift) <= STALK + 0.5 ? costOf(sx, sy, wide, tall, last, way, above) : Infinity;
+  if (last && lastCost < 100) return last;
+  let best: Spot = { fly: 0, lift: 8, lean: 0 }, cost = Infinity;
+  for (const s of spotsFor(wide)) {
+    const c = costOf(sx, sy, wide, tall, s, way, above);
+    if (c < cost) {
+      cost = c;
+      best = s;
+    }
+  }
+  // (Kept unless the new one is clearly better: no flicker between two near-equal spots.)
+  return last && lastCost <= cost + 20 ? last : best;
+}
+
+/** A tag to stand: its crate on the screen, its size, and the spot it kept last. */
+export interface ToStand { sx: number; sy: number; wide: number; tall: number; above?: number; kept: Spot | null }
+
+/** A small box round a point (pixels each way). */
+const dot = (x: number, y: number, r: number): Box => ({ x0: x - r, x1: x + r, y0: y - r, y1: y + r });
+
+/**
+ * Every tag's spot, one after another along the pier, each kept off those stood before it (their boxes, their
+ * stalks) and off every other tag's crate. Stood from the left and from the right; the way that leaves less in
+ * the way wins.
+ */
+export function standAll(tags: readonly ToStand[], way: InTheWay): Spot[] {
+  const tryFrom = (order: number[]): { spots: Spot[]; cost: number } => {
+    const spots: Spot[] = new Array<Spot>(tags.length);
+    const boxes = [...way.boxes];
+    const stood: { sx: number; mid: number }[] = [];
+    let cost = 0;
+    for (const i of order) {
+      const t = tags[i]!;
+      // (Another tag's crate stays in sight: the tag points at its own, never sits on a neighbour's.)
+      const crates = tags.flatMap((o, j) => (j === i ? [] : [{ x0: o.sx - 9, x1: o.sx + 9, y0: o.sy - FOOT - 12, y1: o.sy }]));
+      const now: InTheWay = { hulls: way.hulls, boxes: [...boxes, ...crates], stood };
+      const s = spotFor(t.sx, t.sy, t.wide, t.tall, now, t.kept, t.above ?? 0);
+      cost += costOf(t.sx, t.sy, t.wide, t.tall, s, now, t.above ?? 0);
+      spots[i] = s;
+      const b = boxAt(t.sx, t.sy, t.wide, t.tall, s);
+      boxes.push({ x0: b.x0 + PAD, x1: b.x1 - PAD, y0: b.y0 + PAD, y1: b.y1 });
+      const up = overAt(t.sx, t.sy, t.tall, s, t.above ?? 0);
+      if (up) boxes.push(up);
+      // (And its stalk: no later tag covers it.)
+      for (const f of [0.3, 0.6]) boxes.push(dot(t.sx + s.lean * f, t.sy - FOOT - s.lift * f, 3));
+      stood.push({ sx: t.sx, mid: t.sx + s.fly });
+    }
+    return { spots, cost };
+  };
+  const ltr = tags.map((_, i) => i).sort((a, b) => tags[a]!.sx - tags[b]!.sx);
+  const one = tryFrom(ltr);
+  if (tags.length < 2) return one.spots;
+  const two = tryFrom([...ltr].reverse());
+  return two.cost < one.cost - 1 ? two.spots : one.spots;
+}
