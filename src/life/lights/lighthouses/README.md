@@ -1,5 +1,7 @@
 # Adding a lighthouse
 
+Copy `firstlight/` and rename it: the simplest of them, gold only, with its own drawing beside the plain tower.
+
 1. A lighthouse is a folder here named for it, `<name>/`, with five files: `<name>.rules.ts`, `<name>.lines.ts`, `<name>.scene.ts`, `<name>.test.ts`, and `<name>.show.ts` only if it is drawn its own way.
 2. The claim: in `<name>.rules.ts`, `defineRules({ name, install({ ctx }) { ctx.claimLighthouse({ n, name, gold: CHAIN.gold[n - 1], carried: CHAIN.carried[n], gift }) } })`. Two claims on one number throw. Prices live in `src/empire/lights/lighthouses/tuning.ts`, never in the folder.
 3. What the chain gives for the claim (rules): its place, dead then contested then lit, what is set down kept and never lost, the gold taken last and whole, the gift called once, all of it saved by the chain.

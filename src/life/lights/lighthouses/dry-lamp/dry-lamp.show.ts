@@ -1,6 +1,7 @@
 // The Dry Lamp as it is seen (Lighthouses 06): a bare tower on its rock, no gallery and no cage, and on it a
 // tall glass lamp in four bands. Dead, the glass is empty and pale. Each cask of oil carried up fills one band
-// with amber from the bottom, so two casks is the lamp half full. Lit, all four bands burn: the lamp itself is
+// with amber from the bottom, so two casks is the lamp half full; by night those amber bands glow a little, so
+// the half-full lamp still counts in the dark, and the empty glass stays dark. Lit, all four bands burn: the lamp itself is
 // its light (the finds' own fire burns inside the glass, and their beam and pool of light are theirs). It tells
 // the slot its lamp's height, so their smoke and their pennant go from the top of its cap and the gift's pill
 // stands clear of it.
@@ -28,6 +29,8 @@ import { N } from './dry-lamp.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
+/** How much the oil bands of an unlit lamp glow by night (the glow pattern's own night amount times this; by day nothing). */
+const OIL_BY_NIGHT = 0.3;
 /** The lamp's bands, one a cask; where the glass stands on the tower, how tall a band is and how wide the glass. */
 const BANDS = 4;
 const LAMP = { foot: 3.84, band: 0.42, r: 0.4 } as const;
@@ -62,7 +65,7 @@ function lampMesh(full: number, lit: boolean): MeshData {
     for (let i = 0; i < BANDS; i++) {
       const y = 0.1 + i * LAMP.band;
       if (lit) b.setColor(i === 1 || i === 2 ? LOOK.heart : LOOK.lit).setPattern(PATTERN.glow).setInk(`band-lit-${i}`);
-      else b.setColor(i < full ? LOOK.oil : LOOK.glass).setPattern(PATTERN.none).setInk(i < full ? 'band-oil' : 'band-glass');
+      else b.setColor(i < full ? LOOK.oil : LOOK.glass).setPattern(i < full ? PATTERN.glow : PATTERN.none).setInk(i < full ? 'band-oil' : 'band-glass');
       b.lathe([[LAMP.r, y], [LAMP.r, y + LAMP.band]], { segments: 12 });
       // A thin dark iron hoop between bands, so they count from far off (never brass: only oil is amber on it).
       if (i === BANDS - 1) continue;
@@ -106,7 +109,7 @@ function draw(st: State): void {
   const casks = Math.max(0, Math.floor(seen.given.oil ?? 0));
   st.things.push(st.stage.spawnMesh(towerMesh(lit), place(foot.x, foot.y, foot.z, front, 1, 1, 1, M)));
   const glass = st.stage.spawnMesh(lampMesh(Math.min(BANDS, casks), lit), place(foot.x, foot.y + LAMP.foot, foot.z, front, 1, 1, 1, M));
-  if (lit) glass.setParams(1);
+  glass.setParams(lit ? 1 : OIL_BY_NIGHT);
   st.things.push(glass);
   if (seen.state !== 'contested') return;
   // Its foot while the oil is carried up: the plain one's stage, legs and casks (../plain.show.ts).
