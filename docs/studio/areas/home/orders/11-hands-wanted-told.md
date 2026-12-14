@@ -1,6 +1,6 @@
 # 11 hands wanted, told            (core, by eye)
 Model: Opus   Branch: studio/home/11-hands-wanted-told   From: lights/main with Home 09 merged
-Starts: after Home 09 has merged (the same files), before Sea 16b. Browser: yes. About 90 turns: stop at 105
+Cancelled 2026-12-13: Derek wants no worker mechanic at all (Home 12). Starts: never. About 90 turns: stop at 105
 whatever is left, with the Result written.
 
 ## Why (Derek, 2026-12-13, playing)
