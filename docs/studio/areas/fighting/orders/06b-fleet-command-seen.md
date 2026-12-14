@@ -112,3 +112,10 @@ first boat's helm is taken with E and aimed by the cursor with a click-aimed cro
 fight is mended at her pier (05g). The trader's cog (Neighbours 04) and the yard's price tags (Sea 16j) are at the
 pier: a click on the trader is still the trader's, and a picked ring never sits under a tag. Browser: yes, port 5350;
 Home 08 runs beside on 5349. About 130 turns: stop at 150, Result written.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean, fighting, ships and lights-ready 47 files and 209 passed,
+every-scene seeds 1, 7, 12, 23 all pass. Seen: `2-picked.png` and `4-fire-at-her.png` are right (soft rings, "Fire at
+her" ring on the hulk, the tags clear). `5-all-firing.png`: two cogs drawn into each other. `7-fleet-fort.png`: her
+three ships heaped into one at the mist's edge, the longships faint ghosts in the mist, nothing of the fight readable.
+To 06c, with the old fight's deletion, the 24 px pick, the A key (it pans) and the berthless ship at (0,0).
