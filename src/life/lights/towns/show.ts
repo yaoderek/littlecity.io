@@ -36,6 +36,8 @@ export interface TownsShow {
     town: WorldTown;
     /** Where her plank comes down at the player's shore (world units: a pier's deck, or the beach). */
     shore: { x: number; y: number; z: number };
+    /** (Neighbours 04) Where the player's people set a load's crates down for her: the pier's land end at her berth (their paths end on land); unset, at `shore`. */
+    landAt?: { x: number; y: number; z: number } | null;
     /** She lies at a pier of the player's (else on the landing beach, her bow to the sand). */
     pier: boolean;
     /** (Neighbours 04) Her own berth at the player's pier (Sea's berth rule), her route's end: she lies there, alongside, her bow to the shore. Null: the old mooring (a beach, or no berth fits). */

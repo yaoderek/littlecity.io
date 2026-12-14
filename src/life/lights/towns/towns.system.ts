@@ -414,16 +414,16 @@ function handy(board: Board, p: Person): boolean {
   return !plan || (!plan.chain.id.startsWith('lights') && plan.chain.id !== 'raid' && plan.chain.id !== 'wedding');
 }
 
-/** The shore column she lies off, as a cell on the ground. */
+/** The shore column she lies off (at her berth, the pier's land end), as a cell on the ground. */
 function shoreCell(st: State, show: TownsShow): CellKey {
-  const s = show.trader!.shore;
+  const s = show.trader!.landAt ?? show.trader!.shore;
   const y = Math.round(s.y / CELL_H);
   return keyOf(Math.floor(s.x), y, Math.floor(s.z));
 }
 
 function startLoad(st: State, show: TownsShow, l: LoadToCarry): void {
   const tr = show.trader!;
-  const play = new LoadPlay(l.g, { x: keyX(l.from) + 0.5, z: keyZ(l.from) + 0.5 }, tr.shore, (id, stop) => show.carried(id, stop));
+  const play = new LoadPlay(l.g, { x: keyX(l.from) + 0.5, z: keyZ(l.from) + 0.5 }, tr.landAt ?? tr.shore, (id, stop) => show.carried(id, stop));
   const carry: Carry = { play, hands: [] };
   st.carrying.push(carry);
   const board = raidsOf(st.stage).board;

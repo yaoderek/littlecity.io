@@ -169,7 +169,7 @@ export function startTowns(host: TownsHost): Towns {
     const lie = traderLie(pier, solidNow(atSea), othersNow());
     return lie ? { pier, lie } : null;
   };
-  const makeRoute = (): { route: SeaRoute; shore: { x: number; y: number; z: number }; pier: boolean; berth: Lie<'trader'> | null; pierOf: Pier | null; pennant?: { x: number; y: number; z: number } } | null => {
+  const makeRoute = (): { route: SeaRoute; shore: { x: number; y: number; z: number }; pier: boolean; berth: Lie<'trader'> | null; pierOf: Pier | null; pennant?: { x: number; y: number; z: number }; landAt?: { x: number; y: number; z: number } } | null => {
     if (!first) return null;
     const atSea = seaBlocks(world);
     const end = landingFor(plan, host.height, atSea, host.landClear, docksOf(world));
@@ -187,7 +187,7 @@ export function startTowns(host: TownsHost): Towns {
         const deck = onPier(at.pier, u, 0);
         // Her town's pennant on the pier's end, on her side.
         const flag = onPier(at.pier, Math.max(0.3, at.pier.n - 0.3), at.lie.side * Math.max(0, at.pier.w / 2 - 0.2));
-        return { route: berthRoute(SeaRoute.fromColumns(way, size), at.pier, at.lie), shore: { x: deck.x, y: end.shore.y, z: deck.z }, pier: true, berth: at.lie, pierOf: at.pier, pennant: { x: flag.x, y: end.shore.y, z: flag.z } };
+        return { route: berthRoute(SeaRoute.fromColumns(way, size), at.pier, at.lie), shore: { x: deck.x, y: end.shore.y, z: deck.z }, pier: true, berth: at.lie, pierOf: at.pier, pennant: { x: flag.x, y: end.shore.y, z: flag.z }, landAt: end.shore };
       }
     }
     const way = traderWay(host.height, size, atSea, from, end.open);
@@ -223,7 +223,7 @@ export function startTowns(host: TownsHost): Towns {
     own: (id) => TOWN_COLOURS[Math.abs(towns.find((t) => t.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
     // (Neighbours 03) Every town not yet met shows her smoke, the first and the far ones alike.
     smoke: (id) => empire.chapter >= 4 && !stateOf(id)?.met,
-    trader: made && first ? { boat, route: made.route, town: first, shore: made.shore, pier: made.pier, berth: made.berth, pennant: made.pennant ?? null, deck: 0 } : null,
+    trader: made && first ? { boat, route: made.route, town: first, shore: made.shore, pier: made.pier, berth: made.berth, pennant: made.pennant ?? null, landAt: made.landAt ?? null, deck: 0 } : null,
     pierLife: () => {
       const s = first ? stateOf(first.id) : undefined;
       if (!s) return null;
@@ -377,6 +377,7 @@ export function startTowns(host: TownsHost): Towns {
             show.trader.pier = again.pier;
             show.trader.berth = again.berth;
             show.trader.pennant = again.pennant ?? null;
+            show.trader.landAt = again.landAt ?? null;
             show.fishers = fishSpots(again.route, solidNow(), othersNow());
             show.pile = pileFor(again);
             boat.setLength(again.route.length);
