@@ -38,3 +38,10 @@ only), the act ring's place. Not the joining (Neighbours 05 runs in the towns' f
 ## Read
 `docs/studio/HOW-TO-WORK.md`. `17b-the-boat-clear-of-the-rocks.md` and `neighbours/orders/03b-the-hail-by-eye.md`
 (Results and every Director's note).
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main at the commit after a7104372 or later. Since this order was written: survivor towns are grown as
+before Neighbours 03 again (03's `noPorts` moved saved worlds and was reverted), so the container ports, their piers and
+the berths near them are back; re-find the give on seed 7 there, it may stop somewhere new. Neighbours 05 merged: a
+joined town's berth and the Mole town's (`ready=join`, `ready=mole`) also bring her alongside; check both with your way
+in. Do not touch `src/life/lights/towns/grow.ts`, the town maker or anything the world is made from. Browser port 5343.
