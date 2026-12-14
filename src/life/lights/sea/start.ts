@@ -52,6 +52,8 @@ import { GREAT, GREAT_TALL, lighthouseName, relightTakes, relightWord } from '..
 import { carryWord } from '../lighthouses/carry';
 import { CARRIED, pierLoads, pierSpot, type PierLoad } from '../lighthouses/price';
 import priceLines from '../lighthouses/price.lines';
+import chainHoldLines from '../lighthouses/chain.lines';
+import { chainLoading } from '@/empire/lights/lighthouses/rules';
 import { addTapTargets, hitSphere, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
@@ -722,7 +724,9 @@ export function startSea(host: SeaHost): Sea {
       return;
     }
     if (el) no(el);
-    host.tell(what === 'oil' ? t('Not enough gold') : priceLines.line('price.no-blocks'));
+    // Neighbours 02b: a town's load in the hold is said as itself, not as a shortage.
+    if (chainLoading(empire).loadWhy(what) === 'hold') host.tell(chainHoldLines.line('chain.hold-full'));
+    else host.tell(what === 'oil' ? t('Not enough gold') : priceLines.line('price.no-blocks'));
   };
   const loadTag = (what: PierLoad['what']): Bubble => {
     const b = bubble(`sea-load-${what}`, '<i></i>', (el) => loadNow(what, el));
