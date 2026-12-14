@@ -41,6 +41,7 @@ import { Walker, type Pt } from '../walker';
 import { setDownAt } from '../lighthouses/plain.show';
 import { boatMesh, capMesh, dinghyMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, sailMesh, sprayMesh, strokeMesh } from './meshes';
 import { seaOf, type SeaShow } from './show';
+import { heavingTo } from '../finds/rowing';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The repair, seconds from the moment she is mended: walking down, mending, the mast, the push, the settle. */
@@ -660,8 +661,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // The sail fills with her way and furls as she stops (a look: nothing is set by the player).
   // (Held at her lamp's end, or pinned on a shore, with the helm asking for way: the sail stays set, shortened.)
   const asked = v.helm && v.throttle > 0.1 ? 0.5 : 0;
-  const want = v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)));
-  st.set += (want - st.set) * Math.min(1, dt * 2.2);
+  // (Sea 17) Hove to while her salvage boat is away: the sail comes down at once, seen within the second.
+  const hove = heavingTo();
+  const want = hove ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)));
+  st.set += (want - st.set) * Math.min(1, dt * (hove ? 4.5 : 2.2));
   if (show.brailed) {
     st.sail!.setMatrix(HIDDEN);
     st.furl!.setMatrix(HIDDEN);
