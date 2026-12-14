@@ -1,6 +1,8 @@
 // A town's load as it is seen (Neighbours 03): two of your people carry its crates down Home's pier into the
 // boat, the crates ride on her deck while it is in the hold, two of her people carry them up her pier when it
-// is given, and what her met want sets there (a barrel of apples) stands on her pier from then on.
+// is given, and what her met want sets there (a barrel of apples) stands on her pier from then on. (03b) The
+// carrying waits until she has been brought in alongside the pier (./hail.ts `bringingIn`): the crates are handed
+// over the pier's edge into her, never across open water.
 //
 // The acts ask for the carrying (./hail.ts `takeCarries`); the hold and the wants met are the rules' word.
 // Nothing appears out of the air on the water: the carriers come down from up the pier and go back up it.
@@ -22,7 +24,7 @@ import { Walker, type Pt } from '../walker';
 import { hullOf } from '../sea/boat.system';
 import { RIG } from '../sea/meshes';
 import { seaOf } from '../sea/show';
-import { takeCarries, townsAtSea, type Carry, type Spot } from './hail';
+import { bringingIn, homePierAt, takeCarries, townsAtSea, type Carry, type Spot } from './hail';
 import './hail.css';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -86,10 +88,11 @@ export default defineSystem<State>({
     st.queued.push(...takeCarries());
     for (const c of st.queued) if (c.kind === 'ashore' && c.met) st.waiting.add(c.town);
 
-    // ── the next carrying ──
-    if (!st.walk && st.queued.length) {
+    // ── the next carrying, once she lies alongside (03b: brought in first, ./hail.ts) ──
+    if (!st.walk && st.queued.length && bringingIn()) st.deckShown = st.queued[0]!.kind === 'ashore';
+    else if (!st.walk && st.queued.length) {
       const carry = st.queued.shift()!;
-      const pier = carry.kind === 'aboard' ? homePier(sea, at.stand) : at.piers.get(carry.town) ?? null;
+      const pier = carry.kind === 'aboard' ? homePierAt(sea.voyage.berth) : at.piers.get(carry.town) ?? null;
       const near = !!pier && !!hull && Math.hypot(hull.x - pier.head.x, hull.z - pier.head.z) <= FETCH && pier.up.length > 0;
       if (!near || !pier) {
         if (carry.kind === 'ashore') st.waiting.delete(carry.town);
@@ -180,21 +183,4 @@ function dirOf(from: { x: number; z: number }, to: { x: number; z: number }): { 
 function edgeOf(head: Spot, hull: { x: number; z: number }): Spot {
   const d = Math.hypot(hull.x - head.x, hull.z - head.z) || 1;
   return { x: head.x + ((hull.x - head.x) / d) * 0.42, y: head.y, z: head.z + ((hull.z - head.z) / d) * 0.42 };
-}
-
-/** Home's pier as the carriers walk it: the sea's pier beside her berth, and up it away from the sea. */
-function homePier(sea: NonNullable<ReturnType<typeof seaOf>>, stand: (x: number, z: number) => number | null): { head: Spot; up: Spot[] } | null {
-  const p = sea.pier;
-  if (!p) return null;
-  const y = stand(p.x, p.z);
-  if (y === null) return null;
-  const head = { x: p.x, y, z: p.z };
-  const up: Spot[] = [];
-  for (let i = 1; i <= 4; i++) {
-    const x = p.x - p.seaward.x * i, z = p.z - p.seaward.z * i;
-    const g = stand(x, z);
-    if (g === null) break;
-    up.push({ x, y: g, z });
-  }
-  return { head, up };
 }
