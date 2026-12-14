@@ -37,3 +37,21 @@ A commit after each line.
 and `16c-her-pier-in-sight.md`.
 
 ## Result   (the builder fills this in, then stops)
+
+**1. Look first (before code).**
+- *The lanes at 67,136.* The piece is lane 0 on `boat-mend` (voyage berth to the town at 67,136), laid by keepoff.ts
+  `layRound`. Round the check's piers the near search fails and the whole-sea A* lays a detour south to row 157
+  that comes back from the south-east (77.25,149.25, then 73.75,142.75, grid cell 67.25,136.25). The A* stops at
+  the first lane sample it meets, 66.70,135.63, which lies past where the kept lane turns, so the way doubles back
+  (66.70,135.63, then 67.16,135.84 … 68.50,136.50): a hairpin of about 155°. The hairpin pass only cut points
+  after the turn, and every such cut failed its own bend test, so the hairpin stayed. The Keeper's look-ahead
+  (`freeAt`) aims her bow north-west at 66.70,135.63, which lays the hull into the land at rows 133-134
+  (x 65-72): the refusal is "never step deeper in solid than she lies". She is held 0.9 short going out and
+  cannot leave the end coming home (both the cog ship and the trader, 4 runs).
+- *The unreached home.* Home 579, door at 61,1,96. On this branch (16c, pier picked in sight) `boat-mend` and
+  `boat-oil` lay the pier docks at 58,0,92..94 and every home is reached (every-scene seed-7-2 passed, 0
+  unreached). With the trunk's choice (no view; tried here by setting `view: null` in scenes.ts, then put back)
+  the docks go to 62,0,93..95, whose landward square 62,95 sits diagonally beside the door: home 579 is then
+  "no-walk" on both scenes. What stands in its way is the pier itself: the door's walk node falls in the
+  dock's own nav part, not the shore's. That is in Home's reach/walk graph, not the lanes; 16c's in-sight pick
+  already avoids it, so no run is refused in `pier-run.ts`.
