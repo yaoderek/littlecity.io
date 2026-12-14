@@ -34,7 +34,7 @@ finished phases move to `LOG.md`.
 
 ## Next (in order)
 
-1. Derek's notes first. Next the browser: the fix cards (one Sea order at a time). 07 and 08 on Home 08 (visits). Port 5311 is held by an old preview from wt-lights-x-perf. He praised the colour: no order on the plum sea.
+1. Derek's notes first: Fighting 10d (the view follows the mouse, his 12-14 note) takes the next browser slot, then Home 08c the storyteller. Then: the fix cards (one Sea order at a time). 07 and 08 on Home 08 (visits). Port 5311 is held by an old preview from wt-lights-x-perf. He praised the colour: no order on the plum sea.
 2. The first ten minutes come first (not wide before solid). Browser slots after his notes, in order: Lighthouses 06 firstlight card, Sea 11, Sea 09. No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5343. The full unit run at 4fe70472: 22 of 4,975 failed; time-outs aside, the Free scenarios L27 and L32, the guide's barracks picture (mine, browser) and every-scene boat-mend and boat-oil, a home nobody reaches (19f). Fix cards from 06b6: the pale House ghost after taps with Auto; the ripe note swapping places. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
@@ -69,8 +69,8 @@ more days; fleet command from above; blocks already cost gold (55, then 10% dear
 
 ## Decisions (newest first)
 
+- 2026-12-14, Derek: no edge turn at the helm, the view follows the mouse (10d; the pointer locked, Esc frees it).
 - 2026-12-13, Derek: no worker mechanic: a building works and pays the moment it stands (Home 12). Boats through piers "unacceptable" (Sea 19).
-- 2026-12-13, Derek: a debug mode for his play (`&debug=1`): Platform 10; its panel is English only, a developer's tool.
 - 2026-12-13, Derek: every agent on Opus 5.5, never Fable (the Fable limit ran out). Handbook and unstarted orders changed.
 - 2026-12-13, Derek: no robot player, "that could just be me"; "build first, and I'll test and refine". He
   is the playtester and does not want to be the bottleneck: gates are pings, surveys and cores start now.
