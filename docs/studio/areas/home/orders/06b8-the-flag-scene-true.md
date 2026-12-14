@@ -68,3 +68,12 @@ Done.
   player now sees the view swing to the pier and back.
 - **Sea, bubbles:** at the cheer on seed 7, the wreck's "Mend 150" pill sits at the screen's top-left edge, under
   the menu buttons (`plate-7.png`). World pills near the edge should keep clear of the HUD.
+
+## After the merge (director, 2026-12-14)
+Merged. Free line unchanged, typecheck and eslint clean, flag, home scenes, sea and guide-kept tests (40 files, 307)
+pass. The Ask done on the trunk (`c3f02f48`): `stepTow` in `src/life/lights/sea/start.ts` waits while `flagOn` has a
+phase, so the wreck is floated round after the moment, not in it. Seen on the preview, seed 7 `ready=flag`:
+`d-flag7-2.png` (the card, the Flag in the tray), `d-flag7-24.png` (Tidewell on its plate, the crowd, the wreck still
+on the beach). Still: at 9 s (`d-flag7-9.png`) the view has eased toward the pier with the Flag at the screen's
+edge; find what moves it (the moment's gather view?) in a later card. The wreck's "Mend 150" pill under the menu
+buttons at the cheer: also a card.
