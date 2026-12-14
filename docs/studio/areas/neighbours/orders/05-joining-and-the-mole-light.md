@@ -41,3 +41,12 @@ lighthouse is relit and she is yours (lighthouse 5).
 The trader (04). Building rules inside a joined light beyond what `own.ts` gives. Nations.
 
 ## Result (the builder fills this in, then stops)
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main at 0a64036d or later. Since this order was written: 03 and 03b merged (hailing is the only meeting;
+a hailed town's berth says "Ask <name> what she needs"; the give and take-on acts in `src/life/lights/sea/acts/`);
+02b merged (the gift is gone; her guns lower standing). At a friendly town not joined her berth's E word is the join
+("Ask <name> to join: <price> gold"), not "Ask what she needs"; her want is still said by the logbook. The boat
+coming alongside a pier is Sea 21's, running beside you: do not change how she is brought in; call what is there.
+Use `ready=` scenes of your own (a friendly town at her pier, gold in hand; the mole town with her want carried).
+Browser port 5342.

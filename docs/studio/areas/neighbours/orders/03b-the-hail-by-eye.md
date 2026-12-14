@@ -56,3 +56,12 @@ Asks:
 - At Home, one of her ships lies with its gangway across the first boat's berth, so the plank draws over the boat. This is outside my files.
 - The towns' code writes the read-only boat's pose (cast to `Boat`, as `finds/heave.ts` does). A voyage method to bring her alongside a given column would be cleaner and would own the path round corners.
 - Line 1 has no commit of its own because its pictures are gitignored.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged (the Free build line, typecheck, eslint clean; towns, acts, guide and language tests pass). Seen by the director
+on the preview: `name7.png`, `name12.png` (her name large over her roofs, whole; "Ask <name> what she needs" on her
+berth after the hail): right. From the builder's pictures: `take-on.png` (alongside Home's pier, crates down the pier
+to her deck: right, but one of her cogs' gangway lies across the boat) and `give.png` (she stops short, about 20
+degrees off her pier, and the act's ring lies on the land). Those go to Sea 21: one way to bring her alongside any
+pier, owned by the voyage, used by the salvage, the take-on and the give; the gangway kept off her berth; the ring on
+water. `logbook.png` is still to see (Sea 21 takes it too: `logbook.mjs` is in `.context/neighbours-03b/`).

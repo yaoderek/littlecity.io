@@ -93,3 +93,10 @@ Asks:
   `fire(…, false)` for her side) do not call `gunFired`: neither is in this order's files.
 - Director: whether `loadWhy` (like the Neighbours methods) should be named in the `Empire` type; it is read with
   `chainLoading(e)` for now.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged (the Free build line, typecheck, eslint clean; neighbours, fighting, lighthouses, raids, scenes and languages
+pass). After it, mine: the pier's load refused over a town's load now says `chain.hold-full` (`src/life/lights/sea/start.ts`).
+Decided: the Cannons firing by themselves at raiders cost no standing (they defend her home; her hand and her ships'
+shots do), and the old sea fight (`battle/fight.ts`) is retired, so it is not wired. The edits to `shared/state.ts`,
+`gun.rules.ts` and `fleet.rules.ts` stay.
