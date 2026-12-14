@@ -55,3 +55,7 @@ and `16c-her-pier-in-sight.md`.
   "no-walk" on both scenes. What stands in its way is the pier itself: the door's walk node falls in the
   dock's own nav part, not the shore's. That is in Home's reach/walk graph, not the lanes; 16c's in-sight pick
   already avoids it, so no run is refused in `pier-run.ts`.
+
+**3. Every home reached.** `src/app/ready/every-scene` seed 7 parts 2, 3 and 4 pass after the lane fix (one part
+at a time, about 50 s each). No pier run had to be refused in `pier-run.ts` (untouched): on this branch the pier is
+picked in sight and stands clear of home 579's door.
