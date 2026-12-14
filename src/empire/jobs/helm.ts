@@ -6,8 +6,9 @@
 //               within limits; the wheel zooms. After the drag the view holds where it was left for LOOK.hold s,
 //               then, if she is under way, eases back behind her over a second; if she lies still it stays. The
 //               chase eye's own care (rising over land, holding a beacon in view) gives way to the player's look
-//               while they look. With a mouse there is no drag (Fighting 10b): the cursor at the screen's edge
-//               turns the view, laid over this eye by the sea's shell (src/life/lights/sea/start.ts)
+//               while they look. With a mouse there is no drag (Fighting 10d): its movement turns the view round her
+//               at once, all the way round, and tilts it a little (TILT); a still mouse is a still view, and the
+//               view keeps its way on the water as she turns under it. The gun aims at the view's middle
 //   act         a plain click or tap (under 8 pixels of movement) acts on what is under it, as from the town's
 //               view: a find's pill, a find, a town (`target.click`); E or Enter does the nearest thing in reach
 //   go          W (or up, or the stick pushed up) held: forward; S (down): slow, stop, then back gently.
@@ -44,19 +45,36 @@ export interface HelmTarget {
   find?(id: string): { x: number; z: number; kind: string } | null;
   /** A phone: the stick's words instead of the keys'. */
   touch?: boolean;
-  /** A plain click or tap at the helm (CSS pixels on the canvas) with the eye it was seen through: act on it. */
-  click?(x: number, y: number, eye: EyePose): void;
+  /**
+   * A plain click or tap at the helm (CSS pixels on the canvas) with the eye it was seen through: act on it.
+   * (Fighting 10d) `at`: the click as the frame gave it, with whether the cursor was free.
+   */
+  click?(x: number, y: number, eye: EyePose, at: HelmClick): void;
+  /** (Fighting 10d) With a mouse, its movement turns the view (the sea's own helm; not the flagship's, which aims by the cursor). */
+  mouseLook?: boolean;
   /** E or Enter: the nearest thing in reach is done. */
   act?(): void;
   /** What is in reach to do now (for the hint), or null. */
   inReach?(): string | null;
 }
 
+/**
+ * (Fighting 10d) A click at the helm as the job frame gives it (src/empire/jobs/frame.ts): where (CSS pixels on the
+ * canvas), whether the cursor was free there (not held by the page: the point is where the cursor stood; held, it
+ * means nothing and the view's middle is aimed at), and whether the click took a freed mouse back (it does nothing else).
+ */
+export interface HelmClick {
+  x: number;
+  y: number;
+  free?: boolean;
+  retake?: boolean;
+}
+
 export interface HelmJob extends Job<HelmTarget> {
   /** Something found while at the helm: its name held up for a moment (the frame's caption). */
   announce(title: string): void;
   /** For tests and pictures: which eyes, the camera's yaw, the eye's lift over land. */
-  debug(): { eyes: 'chase' | 'helm'; yaw: number; lift: number; look: { yaw: number; elev: number; zoom: number; held: number } };
+  debug(): { eyes: 'chase' | 'helm'; yaw: number; lift: number; look: { yaw: number; elev: number; zoom: number; held: number; tilt: number } };
 }
 
 /** The chase eye: back along her line, up over the water, to port (world units); it looks this far ahead of her bow. High
@@ -65,61 +83,22 @@ export const CHASE = { back: 9, up: 5, port: 1.4, ahead: 3, fov: 56 } as const;
 /** The player's look: the eye's height over her (degrees) at most and at least, how long a look holds, its ease back. */
 export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
 /**
- * (Fighting 10b) The helm's look speeds and zoom limits, one object that may be set while playing (the playtest
- * panel's, src/ui/lights/debug.ts): `turn` degrees a second the view turns with the cursor at the screen's very edge
- * (the sea's shell reads it each frame), `drag` and `lift` degrees a pixel of a finger's drag across and up (a phone),
- * and the wheel's zoom limits (1: the chase eye's own distance). The dead middle is the cursor's own
- * (src/life/lights/sea/eye.ts `CURSOR`).
+ * (Fighting 10b, 10d) The helm's look and zoom, one object that may be set while playing (the playtest panel's,
+ * src/ui/lights/debug.ts): `look` degrees the view turns round her for each pixel the mouse moves across (the tilt
+ * up and down is half that, within TILT), `drag` and `lift` degrees a pixel of a finger's drag across and up (a
+ * phone), and the wheel's zoom limits (1: the chase eye's own distance).
  */
-export const HELM_VIEW = { turn: 90, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZoom: 2.8 };
+export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZoom: 2.8 };
 
 /**
- * (Fighting 10c) The aim holds the view: the cursor's circle on a foe (touching its hull, or within one hull's length
- * of it) stills the edge turn, so a foe near the screen's edge can be aimed at. `ease`: seconds for the turn to ease
- * to nothing on the foe, and back off it.
+ * (Fighting 10d) The view a mouse turns: from `lift` degrees higher round her than the chase eye, it looks at the
+ * water `ahead` columns before her bow along its own way (so its middle, where the gun aims, lies clear of her ship
+ * and over her masthead, inside the long gun's reach), and the mouse tilts it about the eye (degrees) at most `up`
+ * (the middle then lies past the reach, her hull still in the picture) and `down` (the middle by her bow); `per`:
+ * the tilt for a degree of the turn, so the aim moves gently.
  */
-export const AIM_HOLD = { ease: 0.3 } as const;
+export const TILT = { lift: 10, ahead: 9, up: 5, down: 8, per: 0.5 } as const;
 
-/** A foe's hull on the water as the aim sees it: its middle, its length and beam (columns), the way it lies (degrees). */
-export interface AimFoe {
-  x: number;
-  z: number;
-  long?: number;
-  beam?: number;
-  heading?: number | null;
-}
-
-/**
- * Whether the circle (middle x, z; radius r) lies on a foe: within one hull's length of its hull (a box `long` by
- * `beam` along its heading; with no heading, a round hull of half its length).
- */
-export function aimOnFoe(circle: { x: number; z: number; r: number }, foes: readonly AimFoe[]): boolean {
-  for (const f of foes) {
-    const long = f.long ?? 3, beam = f.beam ?? long * 0.3;
-    const dx = circle.x - f.x, dz = circle.z - f.z;
-    let gap: number;
-    if (f.heading === null || f.heading === undefined) gap = Math.hypot(dx, dz) - long / 2;
-    else {
-      // Along her and across her (a heading h points to (−sin h, −cos h)).
-      const h = (f.heading * Math.PI) / 180, ax = -Math.sin(h), az = -Math.cos(h);
-      const along = Math.abs(dx * ax + dz * az) - long / 2, across = Math.abs(dx * az - dz * ax) - beam / 2;
-      gap = Math.hypot(Math.max(0, along), Math.max(0, across));
-    }
-    if (gap - circle.r <= long) return true;
-  }
-  return false;
-}
-
-/** The hold (0 … 1) stepped `dt` seconds toward 1 on a foe, toward 0 off it: whole in `AIM_HOLD.ease` seconds. */
-export function aimHoldStep(hold: number, on: boolean, dt: number): number {
-  return Math.max(0, Math.min(1, hold + (on ? 1 : -1) * (dt / AIM_HOLD.ease)));
-}
-
-/** What part of the edge turn is left at a hold: 1 off a foe, 0 held, eased between (no jolt either end). */
-export function aimHoldTurn(hold: number): number {
-  const a = Math.max(0, Math.min(1, hold));
-  return 1 - a * a * (3 - 2 * a);
-}
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
 /** The eye rises at most this much over land between it and her. */
@@ -143,6 +122,9 @@ export function helmJob(): HelmJob {
   let zoom = 1;
   let held = 0;
   let auto = 1;
+  /** (Fighting 10d) With a mouse: the view's way on the water (degrees, as a heading) and its tilt. */
+  let mouseYaw = 0;
+  let tilt = 0;
   let lastEye: EyePose | null = null;
   let offs: (() => void)[] = [];
   const hint = (text: string | null): void => {
@@ -185,6 +167,8 @@ export function helmJob(): HelmJob {
       zoom = 1;
       held = 0;
       auto = 1;
+      mouseYaw = v.boat.heading;
+      tilt = 0;
       v.takeHelm(true);
       if (!v.helm) return false;
       offs = [v.on('helm', () => (tookBack = 3))];
@@ -199,7 +183,7 @@ export function helmJob(): HelmJob {
       time += dt;
       tookBack = Math.max(0, tookBack - dt);
       // Steering: the keys or the stick only. On a phone a drag (8 pixels before it counts) looks round; with a
-      // mouse the cursor does (Fighting 10b: the sea's shell), so a drag does nothing.
+      // mouse its movement does, held or not (Fighting 10d, below).
       if (input.pressed || !input.held) dragged = 0;
       if (input.held) dragged += Math.abs(input.dx) + Math.abs(input.dy);
       const looking = !!target.touch && input.held && dragged >= DRAG;
@@ -208,6 +192,13 @@ export function helmJob(): HelmJob {
         userElev += input.dy * HELM_VIEW.lift;
         held = LOOK.hold;
       } else held = Math.max(0, held - dt);
+      // (Fighting 10d) With a mouse its movement turns the view round her, at once (the frame gives none while the
+      // cursor is freed): the view's way is kept on the water, so it stays where it was left as she turns under it.
+      const ml = !target.touch && !!target.mouseLook;
+      if (ml) {
+        mouseYaw = (((mouseYaw - input.dx * HELM_VIEW.look) % 360) + 360) % 360;
+        tilt = Math.max(-TILT.down, Math.min(TILT.up, tilt - input.dy * HELM_VIEW.look * TILT.per));
+      }
       if (input.wheel) {
         zoom = Math.max(HELM_VIEW.minZoom, Math.min(HELM_VIEW.maxZoom, zoom * Math.exp(input.wheel * 0.0012)));
         held = LOOK.hold;
@@ -215,19 +206,24 @@ export function helmJob(): HelmJob {
       v.steer = Math.max(-1, Math.min(1, input.moveX));
       // W forward, S back (the stick up and down): held, not notched.
       v.throttle = Math.max(-1, Math.min(1, input.moveY));
-      if (input.click && lastEye) target.click?.(input.click.x, input.click.y, lastEye);
+      if (input.click && lastEye) target.click?.(input.click.x, input.click.y, lastEye, input.click as HelmClick);
       if (input.act) target.act?.();
       // Back behind her: only once the player has let the view be a while, and only while she is under way.
       const moving = Math.abs(boat.speed) > 0.3 || Math.abs(v.steer) > 0.1;
-      if (held <= 0 && moving) {
+      if (!ml && held <= 0 && moving) {
         const k = Math.min(1, dt * (2.5 / LOOK.ease));
         userYaw -= userYaw * k;
         userElev -= userElev * k;
       }
-      auto += ((held > 0 || Math.abs(userYaw) > 8 ? 0 : 1) - auto) * Math.min(1, dt * 2);
-      // The camera swings round after her, a moment late.
+      auto += ((!ml && (held > 0 || Math.abs(userYaw) > 8) ? 0 : 1) - auto) * Math.min(1, dt * 2);
+      // The camera swings round after her, a moment late (with a mouse the view's way is the mouse's: see above).
       const d = ((((boat.heading - camYaw) % 360) + 540) % 360) - 180;
       camYaw = (camYaw + d * Math.min(1, dt * 3.2) + 360) % 360;
+      // (A mouse: the chase line turned to the mouse's way, so her own turn takes nothing from it.)
+      if (ml) {
+        userYaw = ((((mouseYaw - camYaw) % 360) + 540) % 360) - 180;
+        userElev = TILT.lift;
+      }
       const way = Math.max(0, Math.min(1, boat.speed / HELM.top));
       pull += (way - pull) * Math.min(1, dt * 0.8);
       const r = (camYaw * Math.PI) / 180;
@@ -257,8 +253,11 @@ export function helmJob(): HelmJob {
       const want = need > 0 ? Math.min(LIFT, lift + need) : auto > 0.5 && blocked(ex, base, ez, boat.x, boat.z) > 0 ? lift : 0;
       lift += (want - lift) * Math.min(1, dt * (want > lift ? 2.5 : 0.8));
       const ey = base + lift + bob;
-      // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her.
-      let tx = boat.x + fx * (HALF + CHASE.ahead), tz = boat.z + fz * (HALF + CHASE.ahead), ty = SEA_Y;
+      // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
+      // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
+      const ax = ml ? lx : fx, az = ml ? lz : fz;
+      const ahead = HALF + (ml ? TILT.ahead : CHASE.ahead);
+      let tx = boat.x + ax * ahead, tz = boat.z + az * ahead, ty = SEA_Y;
       if (lamp) {
         tx += (((boat.x + lamp.x) / 2) - tx) * nearA;
         tz += (((boat.z + lamp.z) / 2) - tz) * nearA;
@@ -270,7 +269,8 @@ export function helmJob(): HelmJob {
       ty += (SEA_Y + 2.6 - ty) * (1 - auto);
       const yaw = headingOf(tx - ex, tz - ez);
       const pitch = (Math.atan2(ty - ey, Math.hypot(tx - ex, tz - ez)) * 180) / Math.PI;
-      lastEye = { eye: [ex, ey, ez], yaw, pitch, fov: CHASE.fov + pull * 4 };
+      // (Fighting 10d) The mouse's tilt, about the eye: up sends the view's middle out over the water, down brings it in.
+      lastEye = { eye: [ex, ey, ez], yaw, pitch: pitch + (ml ? tilt : 0), fov: CHASE.fov + pull * 4 };
       ctx.eye(lastEye);
       target.follow(boat.x, boat.z);
       // One line at the bottom: what matters now.
@@ -293,7 +293,7 @@ export function helmJob(): HelmJob {
     announce(title) {
       ctx?.show({ title }, 2.6);
     },
-    debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held } }),
+    debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held, tilt } }),
   };
   return job;
 }

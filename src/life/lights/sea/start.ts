@@ -29,8 +29,7 @@ import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { KIT, KIT_PIECES, type KitPiece } from '@/empire/lights/sea/tuning';
-import { aimHoldStep, aimHoldTurn, aimOnFoe, HELM_VIEW, helmJob, type HelmJob } from '@/empire/jobs/helm';
-import { GLIDE_IN } from '@/empire/jobs/glide';
+import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import type { Job } from '@/empire/jobs/types';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
@@ -59,7 +58,7 @@ import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
 import { priceOf } from './acts/relight.act';
-import { CURSOR, cursorTurn, eyeRay, eyeToScreen as projectEye, turnEye } from './eye';
+import { eyeRay, eyeToScreen as projectEye } from './eye';
 import gun, { type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
@@ -131,8 +130,8 @@ export interface Sea {
     act: { id: string; name: string; word: string; can: boolean } | null;
     reach: string[];
     /** (Order 10) The view in a fight: what it holds, whether it is still easing, and her and each held foe as boxes on the screen. */
-    /** (Fighting 10b) The cursor's look: degrees the view is turned round her (+: to her left), its speed now (−1 … 1), the cursor. (10c) hold: 1, the circle on a foe stills the turn. */
-    look: { yaw: number; rate: number; hold: number; cursor: { x: number; y: number; over: boolean } | null };
+    /** (Fighting 10d) The mouse's look: degrees the view is turned round her from behind her (+: to her left), its tilt, and the mouse (held by the page, freed by Escape, or never held). */
+    look: { yaw: number; tilt: number; mouse: 'locked' | 'freed' | 'free' };
     /** (Fighting 10b) The circle as drawn: where, its radius, the weapon, seconds to load, how far drawn round (1: loaded), held at the reach. */
     aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null;
     /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
@@ -481,7 +480,8 @@ export function startSea(host: SeaHost): Sea {
     ground: (x: number, z: number) => (x >= 0 && z >= 0 && x < plan.size && z < plan.size ? (host.height[x + z * plan.size] ?? 0) : 0),
     find: (id: string) => plan.finds.find((f) => f.id === id) ?? null,
     touch,
-    click: (x: number, y: number, eye: EyePose) => helmClick(x, y, eye),
+    mouseLook: true,
+    click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,
@@ -511,39 +511,11 @@ export function startSea(host: SeaHost): Sea {
   let fightFiring: string[] = [];
   /** (Fighting 10b) The foe the fight view holds: one in the gun's reach that lies in the look's way (kept till it is well off it). */
   let fightOn: string | null = null;
-  // ── (Fighting 10b) the cursor leads the view ──
-  // Where the mouse's cursor is over the canvas (CSS pixels), and whether it is over a card or a button (it then
-  // turns nothing and draws no circle); null off the window. Each frame at a helm the helm's own eye is turned
-  // round her by `look.yaw`, which the cursor near an edge swings (HELM_VIEW.turn at the very edge), eased.
-  // (Fighting 10c) `hold` (0 … 1): the cursor's circle lies on a foe, and the edge turn eases to nothing (helm.ts).
-  let cursor: { x: number; y: number; over: boolean } | null = null;
-  // `frozen`: the eye as shown when the hold began and where she was then; while held the fight view's fit gives way to
-  // it (moved with her), so nothing slides under a still cursor.
-  const look = { yaw: 0, rate: 0, hold: 0, armed: false, at: 0, base: null as EyePose | null, shown: null as EyePose | null, frozen: null as { eye: EyePose; x: number; z: number } | null };
-  /** The held eye moved with her since the hold began. */
-  const heldEye = (f: { eye: EyePose; x: number; z: number }, b: { x: number; z: number }): EyePose => ({ ...f.eye, eye: [f.eye.eye[0] + b.x - f.x, f.eye.eye[1], f.eye.eye[2] + b.z - f.z] });
-  /** Two eyes blended: `k` of the way from a to c (the shorter way round in yaw). */
-  const blendEye = (a: EyePose, c: EyePose, k: number): EyePose => {
-    if (k <= 0) return a;
-    const dy = ((((c.yaw - a.yaw) % 360) + 540) % 360) - 180;
-    return { eye: [a.eye[0] + (c.eye[0] - a.eye[0]) * k, a.eye[1] + (c.eye[1] - a.eye[1]) * k, a.eye[2] + (c.eye[2] - a.eye[2]) * k], yaw: a.yaw + dy * k, pitch: a.pitch + (c.pitch - a.pitch) * k, fov: a.fov + (c.fov - a.fov) * k };
-  };
-  const onCursor = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch') return;
-    const r = view.canvas.getBoundingClientRect();
-    const el = e.target instanceof Element ? e.target : null;
-    cursor = { x: e.clientX - r.left, y: e.clientY - r.top, over: !!el?.closest('button, a, input, select, textarea, .lc-card') };
-    look.armed = true;
-  };
-  const offCursor = (e: PointerEvent): void => {
-    if (!e.relatedTarget) cursor = null;
-  };
-  const lostCursor = (): void => void (cursor = null);
-  document.addEventListener('pointermove', onCursor, { passive: true });
-  document.addEventListener('pointerout', offCursor, { passive: true });
-  window.addEventListener('blur', lostCursor);
-  /** Two eyes the same (the helm's eye not stepped since it was turned). */
-  const sameEye = (a: EyePose, c: EyePose): boolean => a.yaw === c.yaw && a.pitch === c.pitch && a.eye[0] === c.eye[0] && a.eye[1] === c.eye[1] && a.eye[2] === c.eye[2];
+  // (Fighting 10d) With a mouse the helm's own eye is the view: the mouse turns it (src/empire/jobs/helm.ts), and the
+  // gun aims where the view's middle meets the water (`aimPoint`), so a still mouse is a still aim. The fight view
+  // (./fight-view.ts) opens round her and the foe on a phone only.
+  /** The point on the screen the gun is aimed through (CSS pixels): the view's middle. */
+  const aimPoint = (): [number, number] => [W() / 2, H() / 2];
   /** A foe as the view holds it: its hull's box (a foe says its length; its beam and height are a hull's of that length). */
   const heldOf = (g: ActTarget): Held => {
     const long = g.long ?? 3;
@@ -588,7 +560,7 @@ export function startSea(host: SeaHost): Sea {
   let aimFired = false;
   /**
    * A click on the open water at the helm (nothing tapped there): with a gun aboard it fires there (Fighting 10b,
-   * the gun's `fireAt`: held inside her reach, as the cursor's circle shows). Unloaded, it does nothing: the
+   * the gun's `fireAt`: held inside her reach, as the circle shows). Unloaded, it does nothing: the
    * circle, still open, says why.
    */
   const onHelmClick = (point: { x: number; z: number } | null): void => {
@@ -596,13 +568,18 @@ export function startSea(host: SeaHost): Sea {
     if (!point || !g || !g.aim(point)?.gun) return;
     if (g.fireAt(point)) aimFired = true;
   };
-  const helmClick = (x: number, y: number, helmEye: EyePose): void => {
+  const helmClick = (at: HelmClick, helmEye: EyePose): void => {
     // (What she clicks is what she sees: the eye as drawn, which in a fight is not the helm's own.)
     const eye = view.getEyeCamera() ?? helmEye;
+    // (Fighting 10d) With a mouse the click is at the view's middle, the circle; a free cursor (not held by the page)
+    // may still click a pill or a button where it stands. A click that took a freed mouse back does nothing else.
+    const mouse = !touch && at.free !== undefined;
+    const r = view.canvas.getBoundingClientRect();
+    if (mouse && !at.free) [at.x, at.y] = [-1e4, -1e4];
+    const { x, y } = at;
     // A pill or a button of the interface's under the point (the finds' salvage and mend pills, a card's
     // buttons): it is under the job's layer, so it is clicked here.
-    const r = view.canvas.getBoundingClientRect();
-    for (const el of document.elementsFromPoint(r.left + x, r.top + y)) {
+    for (const el of x < -1e3 ? [] : document.elementsFromPoint(r.left + x, r.top + y)) {
       if (el.closest('.lc-job')) continue;
       const b = el.closest('button');
       if (b && !b.closest('[data-ui="sea"]')) {
@@ -611,6 +588,7 @@ export function startSea(host: SeaHost): Sea {
       }
       if (el === view.canvas) break;
     }
+    if (at.retake) return;
     // The word, or a thing in reach: on the ringed one it is done, on another the ring moves to it.
     const cur = ringedNow();
     const wr = wordB.el.getBoundingClientRect();
@@ -625,7 +603,18 @@ export function startSea(host: SeaHost): Sea {
       else picked = o.target.id;
       return;
     }
-    const ray: Ray = eyeRay(eye, x, y, W(), H());
+    // (Fighting 10d) With a mouse a thing under the view's middle answers the click too, as under a free cursor.
+    if (mouse) {
+      const [ax, ay] = aimPoint();
+      for (const o of offers) {
+        const box = ringBox(o, eye);
+        if (!box || ax < box[0] - 10 || ax > box[2] + 10 || ay < box[1] - 10 || ay > box[3] + 10) continue;
+        if (o === cur) doOffer(o);
+        else picked = o.target.id;
+        return;
+      }
+    }
+    const ray: Ray = mouse ? eyeRay(eye, ...aimPoint(), W(), H()) : eyeRay(eye, x, y, W(), H());
     if (townTap(view.stage, ray)) return;
     onHelmClick(waterAt(ray));
   };
@@ -667,7 +656,7 @@ export function startSea(host: SeaHost): Sea {
   const keysLine = document.createElement('div');
   keysLine.className = 'lc-card lc-job-hint lc-sea-keys';
   keysLine.dataset.ui = 'sea-keys';
-  // (Fighting 10b) With a mouse the cursor turns the view and a click fires at its circle: the line says so, and
+  // (Fighting 10d) With a mouse its movement turns the view and a click fires at the circle: the line says so, and
   // says the click only with a gun aboard (set as it comes up).
   const keysText = (): string => {
     if (touch) return t('The stick: up forward, down back, sideways to steer. Drag to look round.');
@@ -837,7 +826,7 @@ export function startSea(host: SeaHost): Sea {
   ringLine.setAttribute('class', 'lc-sea-ring-line');
   ringSvg.append(ringUnder, ringLine);
   layer.appendChild(ringSvg);
-  // (Fighting 10b) With a gun aboard, the water under the cursor wears one circle, the size of where the balls
+  // (Fighting 10b, 10d) With a gun aboard, the water at the view's middle wears one circle, the size of where the balls
   // may fall (the gun's `aim`), in the ring's pencil. Past the gun's reach it stops at the reach, and a faint arc
   // of the reach shows there. While the crew loads it is drawn open, closing as they load: whole, it is loaded.
   const aimSvg = document.createElementNS(NS, 'svg');
@@ -856,15 +845,6 @@ export function startSea(host: SeaHost): Sea {
   layer.appendChild(aimSvg);
   /** What the circle drew last (for pictures and tests): where, how big, how far loaded (1: loaded), at the reach. */
   let aimDrawn: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null = null;
-  /** (Fighting 10c) The circle under the cursor as an eye would show it (its middle, radius, held at the reach), or null. */
-  const circleThrough = (eye: EyePose): { x: number; z: number; r: number; atReach: boolean } | null => {
-    const g = cursor && !cursor.over ? contentOf(empire, gun) : null;
-    const want = g && cursor ? waterAt(eyeRay(eye, cursor.x, cursor.y, W(), H())) : null;
-    const a = g && want ? g.aim(want) : null;
-    if (!g || !want || !a || !a.gun) return null;
-    const b = voyage.boat;
-    return { x: a.x, z: a.z, r: a.r, atReach: Math.hypot(want.x - b.x, want.z - b.z) > g.reach(voyage.craft as Parameters<Gun['reach']>[0]) + 1e-3 };
-  };
   /** A line through water points as the eye sees them (null: some behind the eye). */
   const waterLine = (eye: EyePose, pts: readonly (readonly [number, number])[], close: boolean): string | null => {
     let d = '';
@@ -878,10 +858,10 @@ export function startSea(host: SeaHost): Sea {
   /** Points round a middle from angle a0 through `sweep` radians, `n` steps. */
   const arcOf = (x: number, z: number, r: number, a0: number, sweep: number, n: number): [number, number][] =>
     Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(a0 + (sweep * i) / n) * r, z + Math.sin(a0 + (sweep * i) / n) * r] as [number, number]);
-  /** The circle under the cursor, drawn through the eye in use; hidden with no gun, no cursor, or the cursor on a card. */
+  /** The circle at the view's middle, drawn through the eye in use; hidden with no gun, or on a phone (a tap fires where it taps). */
   const drawAim = (eye: EyePose | null, on: boolean): void => {
-    const g = on && eye && cursor && !cursor.over ? contentOf(empire, gun) : null;
-    const want = g && eye && cursor ? waterAt(eyeRay(eye, cursor.x, cursor.y, W(), H())) : null;
+    const g = on && eye && !touch ? contentOf(empire, gun) : null;
+    const want = g && eye ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null;
     const a = g && want ? g.aim(want) : null;
     if (!g || !eye || !want || !a || !a.gun) {
       aimSvg.style.display = 'none';
@@ -1467,38 +1447,10 @@ export function startSea(host: SeaHost): Sea {
       const cv = view.canvas.getBoundingClientRect();
       const shown = lampOn && lampOn[0] > 0 && lampOn[0] < cv.width && lampOn[1] > 0 && lampOn[1] < cv.height;
       place(relightB, shown ? lamp : top, !away && lying && relight);
-      // (Fighting 10b) The cursor leads the view: the helm's own eye (stepped before this) turned round her by the
-      // look, which the cursor near the screen's left or right edge swings that way, faster nearer the edge, the
-      // turn itself eased so it never jolts. Not while the eye glides down, nor till the cursor has moved at this
-      // helm, nor with the cursor on a card or a button or off the window. Each new helm starts behind her.
-      let helmEye = view.getEyeCamera();
-      if (atHelm && helmEye && voyage.helm) {
-        look.at += dt;
-        const base = look.shown && look.base && sameEye(helmEye, look.shown) ? look.base : helmEye;
-        const want = look.armed && look.at > GLIDE_IN && cursor && !cursor.over ? cursorTurn(cursor.x, W()) : 0;
-        look.rate += (want - look.rate) * Math.min(1, dt / CURSOR.ease);
-        if (Math.abs(look.rate) < 1e-4 && want === 0) look.rate = 0;
-        // (Fighting 10c) The aim holds the view: the circle (as last drawn) on a foe's hull or within a hull's
-        // length of it, the turn eases to nothing in 0.3 s; off it, back as smoothly. Only a foe the player sees
-        // (its middle on the screen): one just past the edge is still turned to.
-        // While it holds, the circle is the one under the cursor through the held eye (not as last drawn, which
-        // the easing moves): so the hold lets go only when the cursor or the foe moves off, never by its own ease.
-        const stillEye = look.frozen ? heldEye(look.frozen, b) : null;
-        const seenBy = stillEye ?? look.shown;
-        const seen = (f: { x: number; z: number }): boolean => {
-          const p = seenBy ? projectEye(seenBy, [f.x, SEA_Y + 0.5, f.z], W(), H()) : null;
-          return !!p && p[0] >= 0 && p[0] <= W() && p[1] >= 0 && p[1] <= H();
-        };
-        const circle = stillEye ? circleThrough(stillEye) : aimDrawn;
-        look.hold = aimHoldStep(look.hold, !!circle && !circle.atReach && aimOnFoe(circle, (contentOf(empire, gun)?.foes() ?? []).filter(seen)), dt);
-        look.yaw = ((((look.yaw - look.rate * aimHoldTurn(look.hold) * HELM_VIEW.turn * dt) % 360) + 540) % 360) - 180;
-        look.base = base;
-        helmEye = look.yaw === 0 ? base : turnEye(base, b.x, b.z, look.yaw);
-        view.setEyeCamera(helmEye);
-        look.shown = helmEye;
-      } else Object.assign(look, { yaw: 0, rate: 0, hold: 0, armed: false, at: 0, base: null, shown: null, frozen: null });
+      // (Fighting 10d) The helm's own eye, which the mouse turns (helm.ts), is the view.
+      const helmEye = view.getEyeCamera();
       // At the helm: the one ring and the one word, as the helm's eye sees them. (Fighting 10b: never on a foe for
-      // the gun; it is aimed by the cursor's circle and fired by a click, and E fires no gun.)
+      // the gun; it is aimed by the circle at the view's middle and fired by a click, and E fires no gun.)
       const helming = host.jobs.frame.active === 'helm' && !!helmEye && !voyage.relighting;
       const got = helming ? offered(acts, actWorld) : null;
       offers = (got?.offers ?? []).filter((o) => o.act.name !== 'gun');
@@ -1515,22 +1467,15 @@ export function startSea(host: SeaHost): Sea {
         // kept till it is 90° off it or out of reach; the nearest such.
         const off = (f: ActTarget): number => Math.abs(((((headingOf(f.x - b.x, f.z - b.z) - helmEye.yaw) % 360) + 540) % 360) - 180);
         const inReachOf = (f: ActTarget): boolean => Math.hypot(f.x - b.x, f.z - b.z) <= f.reach;
-        // (Fighting 10c) While the cursor's circle rests on the held foe it stays held, in reach or not: the view
-        // does not let it go and swing away under her aim.
-        const kept = foes.find((f) => f.id === fightOn && ((inReachOf(f) && off(f) < 90) || look.hold > 0));
+        const kept = foes.find((f) => f.id === fightOn && inReachOf(f) && off(f) < 90);
         const on = kept ?? foes.filter((f) => inReachOf(f) && off(f) < 60).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0] ?? null;
         fightOn = on?.id ?? null;
         fightSecond = on ? secondOf(dt, b, foes, on.id, fightSecond) : { id: null, quiet: 0 };
         const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
         fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
-        eye = fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1);
-        // (Fighting 10c) The aim holding: the view as it was when the circle came onto the foe (moved with her),
-        // eased in and out with the hold, so the fight view's fit does not slide the water under her aim.
-        if (look.hold > 0) {
-          eye = blendEye(eye, heldEye((look.frozen ??= { eye, x: b.x, z: b.z }), b), 1 - aimHoldTurn(look.hold));
-        } else look.frozen = null;
+        // (Fighting 10d) With a mouse the view is the mouse's alone: the fight view opens round her and the foe on a phone.
+        eye = touch ? fight.step(dt, helmEye, W(), H(), fightHer, fightHeld, helm.debug().look.held > 1) : helmEye;
         if (eye !== helmEye) view.setEyeCamera(eye);
-        look.shown = eye;
         // A foe firing at her that the view does not show: a mark at the screen's edge points to the nearest.
         let mark: { id: string; d: number; at: { x: number; y: number; turn: number } } | null = null;
         for (const f of foes) {
@@ -1679,7 +1624,7 @@ export function startSea(host: SeaHost): Sea {
         answering: horizon.answering(),
         marks: seaMarks(view.stage),
         act: cur ? { id: cur.target.id, name: cur.act.name, word: cur.act.word(actWorld, cur.target), can: cur.act.can(actWorld, cur.target) } : null,
-        look: { yaw: look.yaw, rate: look.rate, hold: look.hold, cursor: cursor ? { ...cursor } : null },
+        look: { yaw: helm.debug().look.yaw, tilt: helm.debug().look.tilt, mouse: host.jobs.frame.mouse },
         aim: aimDrawn ? { ...aimDrawn } : null,
         foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading })),
         falls: {
@@ -1708,9 +1653,6 @@ export function startSea(host: SeaHost): Sea {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', onBlur);
-      window.removeEventListener('blur', lostCursor);
-      document.removeEventListener('pointermove', onCursor);
-      document.removeEventListener('pointerout', offCursor);
       horizon.dispose();
       setSeaLook(null);
       setLampReach(null);

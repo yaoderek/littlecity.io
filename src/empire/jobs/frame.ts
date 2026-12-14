@@ -6,7 +6,10 @@
 // class on the interface's root), and lays a
 // layer over the town that takes every click, key and finger and turns them into one JobInput a frame
 // (./input.ts). One Leave button in the corner, and Escape (or the browser letting the captured cursor
-// go, which it does on Escape), ends it; the job can end itself through ctx.leave().
+// go, which it does on Escape), ends it; the job can end itself through ctx.leave(). (Fighting 10d) The helm, a job
+// with a free pointer, holds the cursor too, from its start and on a click, so the mouse's movement turns its view;
+// there Escape only frees the cursor (the view then holds still) and the job goes on: the next click takes it back,
+// a second Escape leaves. Where the page is given no hold of the cursor, the free cursor's movement still looks.
 //
 // The shell calls `step(dt, real)` once a frame (the town's step and real time). Jobs are registered by
 // ./index.ts (fishing, felling); nothing here knows any of them.
@@ -45,6 +48,12 @@ export interface JobFrame {
   readonly el: HTMLElement;
   /** Called when a job starts (its id) or ends (null): the hand buttons step out of the way. */
   onChange(fn: (active: JobId | null) => void): () => void;
+  /**
+   * (Fighting 10d) The mouse at a job with a free pointer: held by the page (`locked`), let go by the player with
+   * Escape (`freed`: its movement is given to no job, so the view holds), or never held (`free`: no hold was given,
+   * as in a headless browser or an embedded page, and its movement is passed on as it comes).
+   */
+  readonly mouse: 'locked' | 'freed' | 'free';
   /** For tests and pictures: input as if it came from the hands, at the next frame (`held` stays until changed). */
   testInput(input: Partial<FrameInput>): void;
   /**
@@ -67,6 +76,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const listeners = new Set<(active: JobId | null) => void>();
   let running: Job<unknown> | null = null;
   let locked = false;
+  /** (Fighting 10d) See JobFrame.mouse; and when the player last freed it (performance.now). */
+  let mouse: 'locked' | 'freed' | 'free' = 'free';
+  let freedAt = -1e9;
   let forced: Partial<FrameInput> | null = null;
   let testHeld = false;
   /** The glide down to the job's eye or back up to the builder's view, and the job's own eye (where it glides to). */
@@ -98,6 +110,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   };
 
   // ── the cursor ─────────────────────────────────────────────────────────
+  const free = (): boolean => running?.freePointer === true;
+  /** (Fighting 10d) The sea's helm holds the cursor (its view follows the mouse); the flagship's keeps it free to aim. */
+  const holds = (): boolean => running?.id === 'helm';
   const lock = (): void => {
     if (touch) return;
     try {
@@ -113,13 +128,20 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       document.exitPointerLock();
     }
   };
+  /** (Fighting 10d) The player let the cursor go at a job with a free pointer: the job goes on, its view holds. */
+  const freed = (): void => {
+    mouse = 'freed';
+    freedAt = performance.now();
+  };
   const onLockChange = (): void => {
     if (document.pointerLockElement === layer) {
       locked = true;
+      mouse = 'locked';
       return;
     }
     if (!locked) return;
     locked = false;
+    if (running && holds()) return freed();
     // The browser let the cursor go (Escape, or switching away): the job ends, as fly mode lands.
     if (running) api.leave();
   };
@@ -142,9 +164,10 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   };
   // Voyage (Stage 2, marked): a job with a free pointer (the helm) keeps the cursor: either button dragged
   // looks, a press that moves under CLICK_SLOP pixels is a click at that point; the wheel is passed on.
-  const free = (): boolean => running?.freePointer === true;
-  let press: { id: number; x: number; y: number; far: boolean } | null = null;
-  let click: { x: number; y: number } | null = null;
+  // (Fighting 10d) It holds the cursor too: a click takes it back when it was freed (and does only that) or was
+  // never held; `free` says the point is where the cursor stood (held, it means nothing: the job aims at its view).
+  let press: { id: number; x: number; y: number; far: boolean; free?: boolean; retake?: boolean } | null = null;
+  let click: { x: number; y: number; free?: boolean; retake?: boolean } | null = null;
   let wheel = 0;
   const pressMove = (e: PointerEvent): void => {
     if (!press || press.id !== e.pointerId) return;
@@ -154,7 +177,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const pressUp = (e: PointerEvent): void => {
     if (!press || press.id !== e.pointerId) return;
     const p = at(e);
-    if (!press.far && Math.hypot(p.x - press.x, p.y - press.y) < CLICK_SLOP) click = { x: p.x, y: p.y };
+    if (!press.far && Math.hypot(p.x - press.x, p.y - press.y) < CLICK_SLOP) click = { x: p.x, y: p.y, ...(press.free !== undefined ? { free: press.free, retake: !!press.retake } : {}) };
     press = null;
   };
   layer.addEventListener('pointerdown', (e) => {
@@ -163,7 +186,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     if (free()) {
       const p = at(e);
       if (e.pointerType === 'mouse') {
-        press = { id: e.pointerId, x: p.x, y: p.y, far: false };
+        press = { id: e.pointerId, x: p.x, y: p.y, far: false, ...(holds() ? { free: !locked, retake: !locked && mouse === 'freed' } : {}) };
+        if (!locked && holds()) lock();
         gather.button(true);
         try {
           layer.setPointerCapture(e.pointerId);
@@ -253,6 +277,13 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
+      // (Fighting 10d) At the helm the first Escape frees the cursor (the browser may already have let it go on this
+      // same press); the job goes on.
+      if (holds() && locked) {
+        unlock();
+        return freed();
+      }
+      if (holds() && mouse === 'freed' && performance.now() - freedAt < 400) return;
       if (api.escapeFirst?.()) return;
       api.leave();
       return;
@@ -348,6 +379,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     input.wheel = wheel;
     click = null;
     wheel = 0;
+    // (Fighting 10d) A freed cursor's movement is nobody's: the view holds still.
+    if (holds() && mouse === 'freed') input.dx = input.dy = 0;
     // Hands off while the eye is still on its way down.
     if (glide) Object.assign(input, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0, click: null, wheel: 0 });
     if (forced) {
@@ -379,6 +412,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   const api: JobFrame = {
     escapeFirst: null,
     el: layer,
+    get mouse() {
+      return mouse;
+    },
     get active() {
       return running?.id ?? ending;
     },
@@ -410,7 +446,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       played = { since: performance.now(), gold: 0, blocks: 0 };
       hud(true);
       layer.hidden = false;
-      if (!job.freePointer) lock();
+      mouse = 'free';
+      // (Fighting 10d: the sea's helm too, whose mouse turns its view.)
+      if (!job.freePointer || holds()) lock();
       press = null;
       click = null;
       wheel = 0;
@@ -436,6 +474,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         caption.hidden = true;
         letGo();
         unlock();
+        mouse = 'free';
         if (!glide) landed();
       }
     },
