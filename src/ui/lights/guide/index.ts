@@ -37,7 +37,8 @@ import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { columnTops, HOME_VIEW, lieAt, pierRuns, pierSea, runInSight, type PierView } from '@/life/lights/sea/pier-run';
+import { columnTops, herRuns, lieAt, pierSearch, pierTown, runInSight, type PierView } from '@/life/lights/sea/pier-run';
+import { findsOf } from '@/life/lights/finds/finds';
 import { seaOf } from '@/life/lights/sea/show';
 import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
@@ -656,25 +657,28 @@ export function createGuide(o: {
   // (Sea 16) A first pier's squares: the run src/life/lights/sea/pier-run.ts chooses (Sea 16b: the nearest by water
   // to the wreck, off her hull, never one that closes water; Sea 16c: one in sight from the home view first), the
   // first the tray's Dock may stand on: one source, never swapped for another because the view has turned. Kept while she builds along it (the squares still to
-  // build stay marked); looked for again when the town changes.
+  // build stay marked); looked for again when the town changes. (Sea 19h) Looked for after the frame (pier-run.ts
+  // `pierSearch`), never inside an edit or a tap: the squares come when it answers; a town already looked at, at once.
   let pierRun: P2[] | null | undefined, pierWas: P2[] | null = null;
   const dockAt = (q: P2): boolean => (o.game.world.blocks.get(key(q.x, 0, q.z)) as { kind?: string } | undefined)?.kind === 'dock';
   const pierLeft = (): (P2 & { y: number })[] => (pierRun ?? []).filter((q) => !dockAt(q)).map((q) => ({ ...q, y: SEA_Y }));
-  const findPier = (kept: P2[] | null): P2[] | null => {
-    if (kept && kept.some(dockAt) && kept.every((q) => dockAt(q) || canBlock(q.x, q.z, 'dock'))) return kept;
+  const findPier = (): P2[] | null => {
     // (The wreck as the beach lays her: her heading too, so the squares keep off her hull.)
     const wreck = o.source.wreck?.() ?? null;
     if (!wreck) return null;
+    // (Sea 19h) The scenes' own search and sea (pier-run.ts `herRuns`): the ways from her berth to the towns as the sea
+    // draws them stay open, the wrecks at sea among the world's finds; in sight from the view the town opens on first.
     const v = seaOf(o.stage)?.voyage ?? null;
-    const height = o.game.shape.terrain.height;
-    // (The ways from her berth to the towns must stay open: the towns as the sea draws them.)
-    const sea = v ? pierSea({ size: Math.round(Math.sqrt(height.length)), height, blocks: o.game.world.blocks.keys(), from: v.berth, towns: townsOf(o.stage)?.towns ?? [] }) : null;
-    const ground = { water: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) === 0, land: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) > 0, block: (c: CellKey) => o.game.world.blocks.has(c) };
-    const dock = (run: P2[]): boolean => run.every((q) => canBlock(q.x, q.z, 'dock'));
-    // (Sea 16c) In sight from the view the town opens on first, as the scenes build it: never behind a roof.
-    const view = { ...HOME_VIEW, top: columnTops(Math.round(Math.sqrt(height.length)), height, o.game.world.blocks.keys()) };
-    return pierRuns(ground, wreck, { sea, max: 10, view }).find(dock) ?? null;
+    const town = { height: o.game.shape.terrain.height, blocks: o.game.world.blocks, finds: findsOf(o.stage)?.finds ?? [], from: v?.berth ?? null, towns: townsOf(o.stage)?.towns ?? [], wreck };
+    return herRuns(town, 10).find((run) => run.every((q) => canBlock(q.x, q.z, 'dock'))) ?? null;
   };
+  const pierSearched = pierSearch({
+    // (The town as it stands: what is built where, and her berth.)
+    town: () => pierTown(o.game.world.blocks.keys(), seaOf(o.stage)?.voyage.berth ?? null),
+    find: findPier,
+    // (The run she is building along, while the rest of it may still be built.)
+    kept: () => (pierWas && pierWas.some(dockAt) && pierWas.every((q) => dockAt(q) || canBlock(q.x, q.z, 'dock')) ? pierWas : null),
+  });
   // (Sea 16c) The squares from the view as it is now (`o.camera`): behind a roof from it they are never drawn over
   // the roof, and the view turns, once for a run, to bring them and her lying alongside into sight.
   let pierTop: ((x: number, z: number) => number) | null = null, pierSight: { key: string; seen: boolean } | null = null, pierTurned: string | null = null;
@@ -886,8 +890,10 @@ export function createGuide(o: {
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
       }
       case 'pier': {
-        if (pierRun === undefined) [pierRun, pierTop] = [findPier(pierWas), null];
-        pierWas = pierRun;
+        if (pierRun === undefined) {
+          const run = pierSearched.ask();
+          if (run !== undefined) [pierRun, pierTop, pierWas] = [run, null, run];
+        }
         const q = pierLeft()[0];
         return q ? [q.x + 0.5, q.y, q.z + 0.5] : null;
       }

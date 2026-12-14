@@ -8,7 +8,9 @@
 // whose squares and her lying alongside no building or hill hides from the view the town opens on (`HOME_VIEW`,
 // `runInSight`) comes before a nearer one that is hidden; then the nearest. (Sea 19g) Never one where a lane from
 // her berth there (`pierLanes`, laid as the game lays it) ends more than SHORT columns off her hull lying alongside
-// (`offLie`): her ships come right in to the pier, never stop short of it. Owner: Sea.
+// (`offLie`): her ships come right in to the pier, never stop short of it. (Sea 19h) The guide and the scenes look
+// with one search over one sea (`herRuns`), and the guide asks for it after the frame (`pierSearch`): never inside an
+// edit or a tap. Owner: Sea.
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Found } from '@/empire/lights/home/gold';
@@ -71,6 +73,37 @@ export function pierSea(o: { size: number; height: Uint8Array; blocks: Iterable<
     if (lanes.length === 3) break;
   }
   return { solid, lanes, ground: { size: o.size, height: o.height, atSea, wrecks: o.wrecks ?? [], towns: o.towns } };
+}
+
+/** (Sea 19h) What her pier is looked for in, as the guide and the scenes alike gather it (`herRuns`). */
+export interface HerTown {
+  /** The world's ground heights (0 water), size × size. */
+  height: Uint8Array;
+  /** What stands in the world. */
+  blocks: { keys(): Iterable<CellKey>; has(c: CellKey): boolean };
+  /** The world's finds (the plan's): the wrecks among them are solid at sea. */
+  finds: readonly { kind: string; x: number; z: number }[];
+  /** Her berth now, or null (no sea: no run is refused for the ways from home). */
+  from: P2 | null;
+  /** The towns whose ways from home must stay open. */
+  towns: readonly { berth: P2 }[];
+  /** The wreck as the beach lays her (her heading too). */
+  wreck: P2 & { yaw?: number };
+}
+
+/**
+ * (Sea 19h) The runs that would make her a pier in `town`, in sight from the home view first, at most `max`: the one
+ * search for the guide's squares (src/ui/lights/guide) and the scenes' `herPier` (./scenes.ts). Its sea is built here
+ * for both (`pierSea`, the wrecks among the finds), so the squares marked are the runs the scenes and tests check.
+ */
+export function herRuns(town: HerTown, max: number): P2[][] {
+  const h = town.height, size = Math.round(Math.sqrt(h.length));
+  const inb = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size;
+  const ground: PierGround = { water: (x, z) => inb(x, z) && h[x + z * size] === 0, land: (x, z) => inb(x, z) && h[x + z * size]! > 0, block: (c) => town.blocks.has(c) };
+  const wrecks = town.finds.filter((f) => f.kind === 'wreck');
+  const sea = town.from ? pierSea({ size, height: h, blocks: town.blocks.keys(), wrecks, from: town.from, towns: town.towns }) : null;
+  const view = { ...HOME_VIEW, top: columnTops(size, h, town.blocks.keys()) };
+  return pierRuns(ground, town.wreck, { sea, max, view });
 }
 
 /** (Sea 19g) Columns a lane's end at her pier may lie off her hull as she lies alongside it. */
@@ -354,4 +387,59 @@ export function wayOver(g: PierGround, near: P2, reach: number): (x: number, z: 
       }
   }
   return (x, z) => (inBox(x, z) && Number.isFinite(dist[at(x, z)]!) ? dist[at(x, z)]! : null);
+}
+
+/** (Sea 19h) At most this long (ms) a search asked for after the frame waits for the page to be idle. */
+export const PIER_IDLE_MS = 400;
+
+/**
+ * (Sea 19h) After the frame: the page's idle hook as the game uses it (src/app/main.ts links the ghost's shaders by
+ * `requestIdleCallback`), at most PIER_IDLE_MS on; without it (Node, an old Safari) the next tick.
+ */
+export function afterFrame(fn: () => void): void {
+  const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(fn, { timeout: PIER_IDLE_MS });
+  else setTimeout(fn, 0);
+}
+
+/** (Sea 19h) A name for the town as `pierSearch` looks at it: what is built where (any order), and her berth. */
+export function pierTown(blocks: Iterable<CellKey>, berth: P2 | null): string {
+  let n = 0, a = 0, b = 0;
+  for (const c of blocks) [n, a, b] = [n + 1, (a + c) >>> 0, (b + Math.imul(c, 0x9e3779b1)) >>> 0];
+  return `${n}|${a}|${b}|${berth ? `${berth.x},${berth.z}` : ''}`;
+}
+
+/** (Sea 19h) Towns whose answer `pierSearch` keeps. */
+const KEPT_TOWNS = 16;
+
+/**
+ * (Sea 19h) Her pier looked for off the frame: `herRuns` takes up to 0.7 s the first time, so it never runs inside an
+ * edit or a tap. `ask()` answers at once with the run she is building along (`kept`), or the one already found for
+ * the town as it stands (`town`: a name for it); else it asks for `find` after the frame (`later`, `afterFrame`) and
+ * answers undefined until it is found. An answer found for a town that has changed since is dropped.
+ */
+export function pierSearch(o: { town(): string; find(): P2[] | null; kept?(): P2[] | null; later?(fn: () => void): void }): { ask(): P2[] | null | undefined; waiting(): boolean } {
+  const later = o.later ?? afterFrame;
+  const found = new Map<string, P2[] | null>();
+  let waiting: string | null = null;
+  return {
+    ask() {
+      const kept = o.kept?.() ?? null;
+      if (kept) return kept;
+      const k = o.town();
+      if (found.has(k)) return found.get(k);
+      if (waiting !== k) {
+        waiting = k;
+        later(() => {
+          if (waiting !== k) return;
+          waiting = null;
+          if (o.town() !== k) return;
+          if (found.size >= KEPT_TOWNS) found.clear();
+          found.set(k, o.find());
+        });
+      }
+      return undefined;
+    },
+    waiting: () => waiting !== null,
+  };
 }
