@@ -1,14 +1,15 @@
 // Chapter 4, "Not alone" (design 10; docs/lights/CONTRACTS.md, Stage 3): survivor towns' standing, the
-// trader's calls and deals, gifts, a friendly town's route, chapter 4's goal.
+// trader's calls and deals, a friendly town's route, chapter 4's goal.
 
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type EmpireEvents } from '../lights-api';
+import { neighboursOf } from './neighbours/rules';
 import { drawDeals, stanceOf } from './neighbours/towns';
 import { inChapter4, play, TOWNS } from './testing';
 import { BLOCK_PRICE, BOAT_EVERY, RATE, STANDING, TRADE } from './tuning';
 
 describe('standing', () => {
-  test('starts at 30 (neutral); wary under 25, friendly from 50; meeting a town adds 5, once', () => {
+  test('starts at 30 (neutral); wary under 25, friendly from 50; meeting a town adds nothing (hailing her does)', () => {
     const { e } = inChapter4();
     expect(e.towns().map((t) => [t.id, t.standing, t.stance, t.met])).toEqual([
       ['hale', 30, 'neutral', false],
@@ -21,16 +22,7 @@ describe('standing', () => {
     expect(e.meet('hale')).toBe(false);
     expect(e.meet('nowhere')).toBe(false);
     expect(met).toEqual(['hale']);
-    expect(e.towns()[0]).toMatchObject({ met: true, standing: STANDING.start + STANDING.met });
-  });
-
-  test('a gift: 1 standing per 10 gold, at most 10 a town day', () => {
-    const { e } = inChapter4(1000);
-    expect(e.gift('hale', 25)).toBe(2);
-    expect(e.gold).toBe(980);
-    expect(e.gift('hale', 1000)).toBe(8);
-    expect(e.gift('hale', 1000)).toBe(0);
-    expect(e.towns()[0]!.standing).toBe(40);
+    expect(e.towns()[0]).toMatchObject({ met: true, standing: STANDING.start });
   });
 });
 
@@ -141,7 +133,7 @@ describe('saved', () => {
   test('standing, met, the trader\'s clock and her call come back; an old save opens with the defaults', () => {
     const { e, at } = inChapter4(500);
     e.meet('hale');
-    e.gift('hale', 100);
+    neighboursOf(e).hail('hale');
     play(e, TRADE.firstCall + 1, at);
     const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0);
     back.setTowns(TOWNS);

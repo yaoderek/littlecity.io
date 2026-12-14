@@ -207,18 +207,20 @@ describe('the expedition', () => {
 });
 
 describe('an ally', () => {
-  test('at standing 80, friendly for ten minutes of play, a town may be asked to join: event joined', () => {
-    const { e, t } = chapter6(0, (b) => b.house(6, 6, { w: 4, d: 2 }), { towns: { hale: { met: true, standing: 79, giftDay: 0, given: 0 } } });
+  test('a friendly town may be asked to join for her price (Neighbours 02): event joined, the gold paid', () => {
+    const { e, t } = chapter6(0, (b) => b.house(6, 6, { w: 4, d: 2 }), { towns: { hale: { met: true, standing: 49, giftDay: 0, given: 0 } } });
     e.see(t.world, t.shape, t.dressing, null);
     expect(e.towns()[0]!.canJoin).toBe(false);
     expect(e.askToJoin('hale')).toBe(false);
-    const back = createEmpire(1, { ...(e.snapshot() as object), towns: { hale: { met: true, standing: 85, giftDay: 0, given: 0, friendlySince: 0 } } }, 0);
+    const back = createEmpire(1, { ...(e.snapshot() as object), gold: JOIN.prices[0], towns: { hale: { met: true, standing: 50, giftDay: 0, given: 0 } } }, 0);
     back.setTowns(TOWNS);
-    play(back, JOIN.routeFor + 1);
+    play(back, 1);
     const joined: string[] = [];
     back.on('joined', (p) => joined.push(p.town));
     expect(back.towns()[0]!.canJoin).toBe(true);
+    const gold = back.gold;
     expect(back.askToJoin('hale')).toBe(true);
+    expect(back.gold).toBe(gold - JOIN.prices[0]);
     expect(joined).toEqual(['hale']);
     expect(back.towns()[0]!.joined).toBe(true);
     expect(back.askToJoin('hale')).toBe(false);
