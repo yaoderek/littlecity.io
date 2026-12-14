@@ -141,7 +141,7 @@ export function goldTo(st: Stage, gold: number): void {
 export function herPier(st: Stage, seed: number): P2[] | null {
   // (Sea 16b, 16c, 19h) The guide's own search (./pier-run.ts `herRuns`): never a run that closes water, in sight from
   // the view the town opens on first, its sea built as the guide builds it (the wrecks among the plan's finds).
-  const town: HerTown = { height: st.g.terrain.height, blocks: st.b.world.blocks, finds: st.g.plan.finds, from: homeBerth(st, seed), towns: st.g.plan.towns ?? [], wreck: layBeach(st.g.terrain, st.g.plan.landing, seed).wreck };
+  const town: HerTown = { height: st.g.terrain.height, blocks: st.b.world.blocks, finds: st.g.plan.finds, from: homeBerth(st, seed), towns: st.g.plan.towns ?? [], wreck: layBeach(st.g.terrain, st.g.plan.landing, seed).wreck, lit: (x, z) => st.field.clear(x, z) };
   for (const run of herRuns(town, 12)) {
     for (const q of run) st.b.block('dock', q.x, 0, q.z);
     st.look();
