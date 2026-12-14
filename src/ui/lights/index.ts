@@ -150,7 +150,18 @@ export function createLightsUi(o: {
   let refusal: LightsRefusal | null = null;
   const offs: (() => void)[] = [];
   const view = o.view;
-  const names: DiscoveryNames | null = view ? createDiscoveryNames(view.stage, (p) => view.worldToScreen(p)) : null;
+  // (Home 06b5) A Shop that bakes is named the Bakery, the word the guide's note and card use (06b3 saw "Shop").
+  const bakeryIn = (x0: number, z0: number, x1: number, z1: number): boolean =>
+    empire()
+      .producers()
+      .some((p) => {
+        if (p.kind !== 'bakery') return false;
+        const anchor = Number(p.key.slice(p.key.indexOf('@') + 1));
+        const ax = Number.isFinite(anchor) ? keyX(anchor as CellKey) + 0.5 : keyX(p.at) + 0.5, az = Number.isFinite(anchor) ? keyZ(anchor as CellKey) + 0.5 : keyZ(p.at) + 0.5;
+        return ax >= x0 && ax <= x1 && az >= z0 && az <= z1;
+      });
+  const builtName = (entry: string, x0: number, z0: number, x1: number, z1: number): string | null => (entry === 'shop' && bakeryIn(x0, z0, x1, z1) ? t('Bakery') : null);
+  const names: DiscoveryNames | null = view ? createDiscoveryNames(view.stage, (p) => view.worldToScreen(p), (l) => builtName(l.entry, l.x - l.rx, l.z - l.rz, l.x + l.rx, l.z + l.rz)) : null;
 
   const finds: FindsUi | null = view && o.host.finds ? createFindsUi({ stage: view.stage, empire, source: o.host.finds, worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]), say: o.say }) : null;
 
@@ -291,7 +302,9 @@ export function createLightsUi(o: {
     const [cx, cy] = view.worldToScreen([at[0], at[1], at[2] + 1]);
     const perUnit = Math.max(1, (Math.hypot(bx - ax, by - ay) + Math.hypot(cx - ax, cy - ay)) / 2);
     celebrate(view.stage, { at, size: 1, scale: STAR_PX / (perUnit * FEEDBACK.unlockStarSize) });
-    unlocks.show({ id: d.entry, name: discoveryName(d.entry) } as unknown as GuideEntry, at);
+    // The rules may not have the baker yet when the find is told: the guide asking for the bakery says it is one.
+    const baking = d.entry === 'shop' && guide?.asking() === 'chain-bakery' ? t('Bakery') : null;
+    unlocks.show({ id: d.entry, name: baking ?? builtName(d.entry, keyX(d.at) - 1.5, keyZ(d.at) - 1.5, keyX(d.at) + 2.5, keyZ(d.at) + 2.5) ?? discoveryName(d.entry) } as unknown as GuideEntry, at);
     const node = unlocks.el.lastElementChild;
     if (!node) return;
     const pay: HTMLElement[] = [];
