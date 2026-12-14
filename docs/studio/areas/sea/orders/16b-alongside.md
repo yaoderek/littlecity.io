@@ -50,12 +50,43 @@ What the mend or the oil costs. The salvage (17). The pier's look.
 
 ## Result   (the builder fills this in, then stops)
 
+Builder 2026-12-13, branch studio/sea/16b-alongside. Pictures in `.context/sea-16b/` (built game, 1440x900).
+
+Done and seen. (1) before-pier, before-mend, before-oil: squares marked across the spit, she lay four columns off the pier's end, the note said "She lies at your pier" while she was still towed. (2) One pier head: `pierHead` in gold.ts is a pure exported function (the end past which is not land); steps.ts and the pier producer both read it; tested both storage orders. (3) Alongside: `liesAt` lays her side to side with the head, HAND = 0.15 of water, the side with more open water first; the rules give `pierBerth()` (lights-api.ts) and the voyage's `berth` follows it (src/empire/voyage/voyage.ts, berth only: `followPier`); a save moored at the old berth opens alongside; tested (alongside.test.ts). alongside.png: she lies beside the head on its north side. Not taken: alongside-12.png (out of turns). (4) towing.png says "She is being brought in to your pier." (new line, nine languages, `brought-in.ts` set by start.ts, read by guide/boat.ts); mend-click.png: short of gold the hammer shakes, no line; pier-click.png says where (the marked squares), not the note's words; the oil crate clicked short shakes alone. If her pier changes before the mend she is brought round again. (5) squares-7.png, squares-12.png: nearest by water from the wreck (`wayOver`), clear of her hull by 3; seed 7 now in her own inlet. Wrong in it: on seed 12 the first square still touches her bow tip; on seed 7 the "Needs a pier" label sits over the third square. (6) Cause: `.lc-sea-pop` animated `scale`, which applies before the `transform` translate that places a bubble, so at 0.6 it stood 0.6 of the way from the top-left corner. Now opacity only. bubble-in-1/2: frame 1 is still the map, frame 2 shows the pier bubble half faded in over the wreck, nothing in the corner.
+
+Checks: targeted tests 402 of 403 pass; typecheck clean; eslint clean on changed files; Free line 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+Not done, and asks. solid-check.test.ts (Sea 19) fails on boat-mend: a cog is held near her pier, because seed 7's marked pier now runs across her narrow inlet. Either the squares must also leave a cog's lane open, or the scene builds elsewhere; Sea 19d's call. The guide (index.ts, not mine) still picks a run "in plain sight" before the nearest, and passes a `berth` pierRuns no longer uses. Line 8 not seen.
+
+Second builder 2026-12-14, same branch. Commits: 30e93743 (item 1), 2b2ef043 (item 2), abe17a7e and 6f910616 (item 3). Pictures in `.context/sea-16b/` of this worktree (built game, 1440x900).
+
+Done and seen. (1) `pier-run.ts`: `pierSea` lays up to three trader lanes from her berth to the towns; `closesWater` refuses a run when anything solid lies within a cog's beam past its head (straight out or up to 45 degrees off) or when a lane with a way round has none once the run is laid (keepoff.ts `layRound`, called, not changed); `offHull` keeps every square a column off her hull by her yaw. Among the rest, the nearest by water. The scenes (`herPier`) and the guide pass the same sea. Tested in pier-run.test.ts (narrow strait, gap under a beam, off her hull). (2) The guide shows the run pier-run.ts chooses, or the run already being built; no in-sight swap; the unused `berth` is gone. (3) The "Needs a pier" bubble stands above the marked squares and the guide's arrow on them. squares-7.png: squares now in the open bay west of the wreck, the bubble above them; wrong in it: from the scene's camera the squares draw over the green and orange houses' roofs (the water lies behind them), reading as if on a roof. squares-12.png: squares in the channel north-east of her, clear of her bow, bubble above. alongside-12.png: she lies along the pier's head on its west side in the channel, "Mend 150" above her, the note true; nothing wrong seen.
+
+Checks: targeted tests pass (guide, empire sea and home, life sea and its subfolders) except solid-check.test.ts; typecheck and eslint clean; Free line 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1. No change to solid-check.test.ts, keepoff.ts or the lane search.
+
+Not done, and asks. (a) 19d: solid-check still fails on boat-mend with four stops, all at the town end of lane 1 (cog out held at 90.0 of 94.9, near 101.3,166.3; home 3.8 of 94.9; trader 91.4 of 96.5), far from her pier. With any of 16b's piers the landing berth is 57.1,101.2 (main's was 57.9,103.7); the check's own piers round it push lane 1 into a long detour ending in a passage the Keeper will not pass. Her pier closes nothing there; the Keeper or lane laying needs a look. (b) Bringing an out-of-sight run into sight by the view needs a camera hook into createGuide (src/ui/lights/index.ts, `glideTo`), not mine. (c) Seed 7's squares behind the roofs (above). Line 8 not seen (out of turns).
+
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at 48f94a83 or later. Since this order was written: Sea 19, 19b and 19c made everything
 built solid to every craft (`src/empire/voyage/solid.ts`): alongside means against the pier's solid, never in
 it; read 19's and 19c's Results. Line 8, if turns allow, only to see: 19c's card line when a lane is walled
 off (`src/life/lights/ships/way.lines.ts`, shown in `src/ui/lights/shipyard.ts`) and an idle ship moved out of
 a quay on load: `way-card.png`, `moved-ship.png`; say what is wrong, change nothing there.
+
+## Director's notes (after the first builder, 2026-12-14)
+Seen by the director: `alongside.png` (she lies along the pier's head, right) and `squares-7.png` (the marked
+squares run across the mouth of the inlet by the fire: a pier there closes the water). Not merged yet: the
+branch fails `solid-check.test.ts` on `boat-mend`. A fresh agent finishes it on this branch. Decided:
+1. The marked squares never close water: a run is refused if laying it walls off any lane (19c's lane search
+   says so) or leaves less than a cog's beam between its sea end and the far shore. Among the runs left, the
+   nearest by water to the wreck, kept off her hull (none touching her bow: `squares-12.png`). solid-check
+   passes on every scene.
+2. One source for the squares: the guide (`src/ui/lights/guide/index.ts`, the pier part only) shows the run
+   `pier-run.ts` chooses and drops the `berth` it no longer uses; a run out of sight is brought into sight by
+   the view, not swapped for another.
+3. The "Needs a pier" label never covers a marked square (moved above them).
+4. `alongside-12.png`, then line 8 (only to see) if turns allow.
+`pierBerth()` in `src/empire/lights-api.ts` and the berth change in `voyage.ts` stay.
 
 ## Director's notes (after the second builder, 2026-12-14)
 Seen by the director: `alongside-12.png` (she lies along the pier's head, the note true: right) and `squares-7.png`
@@ -65,3 +96,8 @@ town end from the new berth, and that scene's fleet falls 26 to 20 of 28 and its
 shared way of going round, not this order's: Sea 19e fixes it on a branch from 1efa47ee, and 16b merges with it.
 After that, a fix card (16c, browser): the marked squares seen from the town's camera, never drawn over a roof, and
 the view brought to a run out of sight (the camera hook in `src/ui/lights/index.ts`).
+
+## Director's notes (after the merge, 2026-12-14)
+Merged with Sea 19e (every lane arrives from her new berth). The check's floors are what they reach together:
+the fleet 176 of 200, the sloop 32 of 35 (pocket aims in this order's scenes; a later order). 16c is next for the
+browser: the squares from the town's camera, never over a roof; the view to a run out of sight.

@@ -22,7 +22,7 @@
 // A producer stands on clear land and is sound, or it is not a producer now (a ruin earns nothing; land
 // under mist sleeps). Its key is `kind@anchor`, the anchor its smallest cell.
 
-import { above, DIR4_NAMES, key, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { above, columnIndex, DIR4_NAMES, inColumnBounds, key, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
 import { ruinedStructures } from '@/resolve/ruins';
 import { housedPeople } from '@/rules/life/people.lib';
@@ -108,12 +108,33 @@ function doorsOf(dressing: DressingPlan | null): Map<StructureId, CellKey> {
   return out;
 }
 
-/** A pier's gold rises at its head: on the deck of its last cell. */
-function pierHead(s: Structure): CellKey {
-  const c = s.cells[s.cells.length - 1]!;
+/**
+ * A pier's head, where its gold rises and where a boat lies at it: the deck over its sea end. (Sea 16b) The sea end
+ * is the end of its straight run whose other end touches land (R-D02: a pier leads away from the land), whichever
+ * way round its cells are stored; a pier that is not a straight run, or touches land at both ends or neither,
+ * keeps its last cell. `land`: dry land in that column. Read by src/empire/lights/sea/steps.ts too: one head.
+ */
+export function pierHead(cells: readonly CellKey[], land: (x: number, z: number) => boolean): CellKey {
+  let c = cells[cells.length - 1]!;
+  const alongX = cells.length > 1 && new Set(cells.map(keyZ)).size === 1;
+  if (cells.length > 1 && (alongX || new Set(cells.map(keyX)).size === 1)) {
+    const along = alongX ? keyX : keyZ;
+    let lo = cells[0]!, hi = cells[0]!;
+    for (const q of cells) {
+      if (along(q) < along(lo)) lo = q;
+      if (along(q) > along(hi)) hi = q;
+    }
+    // Beyond each end, one column on along the run.
+    const past = (q: CellKey, step: number): boolean => land(keyX(q) + (alongX ? step : 0), keyZ(q) + (alongX ? 0 : step));
+    const loLand = past(lo, -1), hiLand = past(hi, 1);
+    if (loLand !== hiLand) c = loLand ? hi : lo;
+  }
   const up = above(c);
   return up === NO_CELL ? c : up;
 }
+
+/** Dry land in a column of this shape's terrain (out of bounds: not land). */
+const landOf = (shape: ShapePlan) => (x: number, z: number): boolean => inColumnBounds(x, z) && shape.terrain.height[columnIndex(x, z)]! > 0;
 
 /** A stall's gold rises on its counter's customer side: the cell in front of it (R-S01's `front:` tag). */
 function stallFront(shape: ShapePlan, s: Structure): CellKey | undefined {
@@ -165,12 +186,13 @@ export function findProducers(shape: ShapePlan, dressing: DressingPlan | null, m
     if (shape.structures.get(s.structure)?.kind === 'dock') piers.add(s.structure);
   }
   const bakeries = bakeriesOf(shape, dressing);
+  const land = landOf(shape);
   for (const s of shape.structures.values()) {
     if (s.cells.length === 0 || ruined.has(s.id)) continue;
     if (bakeries.has(s.id)) add('bakery', s.cells, door.get(s.id), s.id);
     else if (s.kind === 'stall') add('stall', s.cells, stallFront(shape, s), s.id);
     else if (s.kind === 'windmill') add('windmill', s.cells, door.get(s.id), s.id);
-    else if (piers.has(s.id)) add('pier', s.cells, pierHead(s), s.id);
+    else if (piers.has(s.id)) add('pier', s.cells, pierHead(s.cells, land), s.id);
     else {
       const role = shape.roles.get(s.id)?.role as string | undefined;
       const kind = role ? BY_ROLE[role] : undefined;

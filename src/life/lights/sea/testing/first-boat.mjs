@@ -16,7 +16,7 @@ import { launchBrowser } from '../../../../../tools/lib/browser.mjs';
 import { parseArgs, ROOT } from '../../../../../tools/lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
-const outDir = path.resolve(ROOT, '.context/sea-16');
+const outDir = path.resolve(ROOT, `.context/${flags.out ?? 'sea-16'}`);
 fs.mkdirSync(outDir, { recursive: true });
 const url = `http://localhost:${flags.port ?? 5326}/?empire=new&ready=${flags.ready ?? 'boat-pier'}${flags.seed ? `&seed=${flags.seed}` : ''}`;
 const browser = await launchBrowser();

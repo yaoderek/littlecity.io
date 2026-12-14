@@ -8,7 +8,7 @@ import { clearAhead, headingOf, hullFits } from '@/empire/voyage/sailing';
 import { keyX, keyY, keyZ } from '@/core/grid';
 import { berthOf, solidOf, type Mooring } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
-import { pierRuns, type P2 } from './pier-run';
+import { pierRuns, pierSea, type P2 } from './pier-run';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
 export interface SeaSpot {
@@ -123,6 +123,18 @@ export function wrecked(st: Stage, gold: number): void {
 }
 
 /**
+ * (Sea 16b) Gold set to so much again, the town as it stands: a pier laid beside a home may answer its wish
+ * and pay at the rules' look, and a scene promises its gold.
+ */
+export function goldTo(st: Stage, gold: number): void {
+  const s = st.e.snapshot() as { gold: number };
+  s.gold = gold;
+  st.e = st.fresh(s);
+  tellSea(st);
+  st.look();
+}
+
+/**
  * Her pier built as the guide marks it (./pier-run.ts: the nearest run of three squares to the wreck that the
  * rules' test passes), of real Docks; the first run the rules then count as her pier. Its squares, or null.
  */
@@ -131,7 +143,9 @@ export function herPier(st: Stage, seed: number): P2[] | null {
   const inb = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE;
   const wreck = layBeach(st.g.terrain, st.g.plan.landing, seed).wreck;
   const ground = { water: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE] === 0, land: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE]! > 0, block: (c: number) => st.b.world.blocks.has(c as never) };
-  for (const run of pierRuns(ground, wreck, { berth: homeBerth(st, seed) }).slice(0, 12)) {
+  // (Sea 16b) Never a run that closes water: the ways from her berth to the towns stay open.
+  const sea = pierSea({ size: EMPIRE_SIZE, height: h, blocks: st.b.world.blocks.keys(), wrecks: st.g.plan.finds.filter((f) => f.kind === 'wreck'), from: homeBerth(st, seed), towns: st.g.plan.towns ?? [] });
+  for (const run of pierRuns(ground, wreck, { sea, max: 12 })) {
     for (const q of run) st.b.block('dock', q.x, 0, q.z);
     st.look();
     if (st.e.boat.pier) return run;

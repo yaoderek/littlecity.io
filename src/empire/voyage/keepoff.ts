@@ -51,6 +51,9 @@ const LAY_BACK = 3;
 const G = 0.5;
 /** A way laid anew never turns sharper than this at a point her hull fits straight past (degrees). */
 const HAIRPIN = 100;
+/** (Sea 19e) A way round whose pieces her hull does not fit along is looked for again from further back, at most this
+ *  many times (LAY_BACK columns each). */
+const LAY_AGAIN = 4;
 
 /**
  * (Sea 19c) The whole sea's grid for a hull's beam: 1 where a cell has her beam's width of water round it, 2 where
@@ -101,6 +104,15 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     const heading = ((Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI + 360) % 360;
     const k = Math.max(1, Math.ceil(d / 0.4));
     for (let i = 0; i <= k; i++) if (depthIn(solid, { x: a.x + ((b.x - a.x) * i) / k, z: a.z + ((b.z - a.z) * i) / k, heading, long: L, beam: B }) > SOLID_TOL) return false;
+    return true;
+  };
+  /** (Sea 19e) Her hull (no room) fits along each piece of a way from `a` through `by`. */
+  const piecesFit = (a: { x: number; z: number }, by: readonly { x: number; z: number }[]): boolean => {
+    let p = a;
+    for (const q of by) {
+      if (!lineFits(p, q, solid, long, beam, 0)) return false;
+      p = q;
+    }
     return true;
   };
   // The search's grid: half a column, each cell open where her beam's width (and a little) lies clear any way round.
@@ -233,16 +245,33 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     while (j <= n && pts[j]!.bad) j++;
     // (Taken round from LAY_BACK columns before it to as far after, where clear: room to come round, not a turn
     // hard by the pier.)
-    for (let k = 0; k < LAY_BACK / LAY_STEP && out.length > 1 && !(pts[0]!.bad && out.length <= 2); k++) out.pop();
+    const canPop = (): boolean => out.length > 1 && !(pts[0]!.bad && out.length <= 2);
+    for (let k = 0; k < LAY_BACK / LAY_STEP && canPop(); k++) out.pop();
     for (let k = 0; k < LAY_BACK / LAY_STEP && j < n && !pts[j + 1]!.bad; k++) j++;
-    const from = out[out.length - 1]!;
     const end = j <= n ? null : berth(pts[n]!);
-    const near = end ? approach(end, from) : null;
     // (Sea 19c) Any clear point of the way from there on is a goal, the nearest first.
     const at: number[] = [];
     if (j <= n) for (let k = j; k <= n; k++) if (!pts[k]!.bad) at.push(k);
-    const goals = j <= n ? at.map((k) => pts[k]!) : [near ?? end!];
-    const by = round(from, goals, LAY_PAD) ?? round(from, goals, Infinity, nearest ? pts[n]! : undefined);
+    const search = (from: { x: number; z: number }) => {
+      const near = end ? approach(end, from) : null;
+      const goals = j <= n ? at.map((k) => pts[k]!) : [near ?? end!];
+      return { near, by: round(from, goals, LAY_PAD) ?? round(from, goals, Infinity, nearest ? pts[n]! : undefined) };
+    };
+    let { near, by } = search(out[out.length - 1]!);
+    // (Sea 19e) Where her hull does not fit along every piece of the way round (its first piece turned off the kept way
+    // hard by a shore swings her hull into it, as from a sample of the lane that happened to fall there), it is taken
+    // round again from further back along the kept way, LAY_BACK at a time, and the first that fits all along is laid.
+    // None does: the first is kept, as before.
+    if (by && by.k >= 0 && !piecesFit(out[out.length - 1]!, by.by)) {
+      const kept = out.slice();
+      let found = false;
+      for (let again = 0; again < LAY_AGAIN && canPop() && !found; again++) {
+        for (let k = 0; k < LAY_BACK / LAY_STEP && canPop(); k++) out.pop();
+        const t = search(out[out.length - 1]!);
+        if (t.by && t.by.k >= 0 && piecesFit(out[out.length - 1]!, t.by.by)) [near, by, found] = [t.near, t.by, true];
+      }
+      if (!found) out.splice(0, out.length, ...kept);
+    }
     if (by && by.k < 0) {
       // (Sea 19d) Walled off: the way ends as near her mark as her hull comes.
       walled = true;
@@ -392,7 +421,7 @@ function turnClear(solid: Solid, x: number, z: number, from: number, to: number,
  * round in place and straight ahead or astern, the fewest such moves that leave her on a straight line to her way. The
  * craft makes them, then lays her way again.
  */
-export function wayRound(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false): RoundWay {
+export function wayRound(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, held = false): RoundWay {
   const d = Math.hypot(to.x - from.x, to.z - from.z);
   if (d < 1e-6) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
   const yaw = Math.atan2(to.x - from.x, to.z - from.z);
@@ -413,7 +442,12 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
   // Hard against something: the cheapest few moves of her own (ahead or astern a quarter column, her bow brought round
   // ten degrees in place) to a pose that lies on a straight line her hull fits along to a point of her way.
   const clear = (x: number, z: number, heading: number): boolean => depthIn(solid, { x, z, heading, long, beam }) <= SOLID_TOL;
-  if (pts.length < 2 || !clear(from.x, from.z, from.heading) || lineFits(from, pts[1]!, solid, long, beam, 0)) return out;
+  if (pts.length < 2 || !clear(from.x, from.z, from.heading)) return out;
+  // (Sea 19e) Or, `held` (her way laid again because she was held on it), lying clear with her bow far off her way's
+  // first piece where she cannot bring it round in place (a narrow inlet she lay in bow inward): she comes clear the
+  // same way, astern first.
+  const first = headingOf(pts[1]!.x - from.x, pts[1]!.z - from.z);
+  if (lineFits(from, pts[1]!, solid, long, beam, 0) && (!held || Math.abs(turnFrom(from.heading, first)) <= BOW_FAR || turnClear(solid, from.x, from.z, from.heading, first, long, beam))) return out;
   const moves = comeClear(from, pts, solid, long, beam, clear);
   return moves ? { ...out, clear: moves } : out;
 }
@@ -421,6 +455,8 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
 /** (Sea 19d, second builder) Coming clear: how far a pose search goes (columns from where she lies, poses looked at). */
 const CLEAR_REACH = 8;
 const CLEAR_LOOKS = 6000;
+/** (Sea 19e) A first piece further off her bow than this (degrees) that she cannot turn onto in place: she comes clear first. */
+const BOW_FAR = 90;
 
 /**
  * (Sea 19d, second builder) The cheapest moves (a turn of ten degrees in place 0.5, a quarter column ahead 0.25, astern

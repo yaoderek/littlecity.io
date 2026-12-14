@@ -5,6 +5,7 @@
 // with `boatLog`. Owner: Sea (the guide's file by the order's word; the Home owner's logbook reads it).
 
 import type { BoatStep, BoatStepName } from '@/empire/lights/sea/steps';
+import { bringingIn } from '@/life/lights/sea/brought-in';
 import lines from './boatsteps.lines';
 import type { Facts, Step, Target } from './steps';
 
@@ -39,7 +40,9 @@ export function boatLine(s: BoatStep): string {
     case 'pier':
       return lines.line('boatsteps.pier');
     case 'mend':
-      return s.stop === 'gold' ? lines.line('boatsteps.mend-short', { gold: s.gold, short }) : lines.line('boatsteps.mend', { gold: s.gold });
+      // (Sea 16b) "She lies at your pier" only once she does: while she is brought in to it, that.
+      if (s.stop === 'gold') return lines.line('boatsteps.mend-short', { gold: s.gold, short });
+      return bringingIn() ? lines.line('boatsteps.towing') : lines.line('boatsteps.mend', { gold: s.gold });
     case 'oil':
       return s.stop === 'gold' ? lines.line('boatsteps.oil-short', { short }) : lines.line('boatsteps.oil');
     case 'cast-off':

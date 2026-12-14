@@ -118,6 +118,8 @@ export interface VoyageRules {
   sunk?(): readonly Sunk[];
   raise?(sunkId: number): 'gold' | 'none' | null;
   afloat?(sunkId: number): boolean;
+  /** (Sea 16b) Where the first boat lies at her home pier, alongside it; null or left out: no pier, she lies at the landing's berth. */
+  pierBerth?(): { x: number; z: number; heading: number } | null;
 }
 
 /** What the boat looks through (the Light owner's LightField). */
@@ -448,7 +450,9 @@ export function createVoyage(host: VoyageHost): Voyage {
   const size = plan.size;
   const wrecks = plan.finds.filter((f) => f.kind === 'wreck');
   let { solid, mask } = solidOf(size, host.height, host.atSea, wrecks);
-  const berth = berthOf(plan, solid, host.wreck ?? null);
+  const landingBerth = berthOf(plan, solid, host.wreck ?? null);
+  /** Her berth at home: the landing's, or (Sea 16b) alongside her pier while it stands (`followPier`). One object throughout. */
+  const berth: Mooring = { ...landingBerth };
   const finds = plan.finds;
   const wrecksOn = host.wrecks === true;
 
@@ -613,6 +617,31 @@ export function createVoyage(host: VoyageHost): Voyage {
       boat.z = berth.z;
       emit('moored', berth);
     }
+  };
+
+  /** Seconds stepped since the voyage was made (a save's first moments). */
+  let age = 0;
+  /**
+   * (Sea 16b) Her berth follows her pier: alongside its head while it stands (the rules' `pierBerth`, where her hull
+   * fits), else the landing's. The first boat lying at the old berth comes with it: at once in a save's first two
+   * seconds (a save moored off the pier's end opens alongside it), else she makes her way round over the water.
+   */
+  const followPier = (): void => {
+    const pb = rules.pierBerth?.() ?? null;
+    const to: Mooring = pb && hullFits(solid, pb.x, pb.z, pb.heading) ? { x: pb.x, z: pb.z, heading: pb.heading, how: 'berth' } : landingBerth;
+    if (Math.hypot(to.x - berth.x, to.z - berth.z) < 1e-6 && to.heading === berth.heading) return;
+    const was = { x: berth.x, z: berth.z };
+    Object.assign(berth, { x: to.x, z: to.z, heading: to.heading, how: to.how });
+    if (!rules.boat.repaired || launching || mooring || firstSunk() || (helm && boat === first)) return;
+    if (Math.hypot(first.x - was.x, first.z - was.z) > 0.75) return;
+    if (age < 2 || boat !== first) {
+      [first.x, first.z, first.heading, first.speed] = [berth.x, berth.z, berth.heading, 0];
+      return;
+    }
+    const path = launchPath(first);
+    const lens = [0];
+    for (let k = 1; k < path.length; k++) lens.push(lens[k - 1]! + Math.hypot(path[k]!.x - path[k - 1]!.x, path[k]!.z - path[k - 1]!.z));
+    launching = { path, lens, s: 0, wait: 0 };
   };
 
   const reachedNow = (only?: (f: Find) => boolean): Find | null => {
@@ -1023,6 +1052,8 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     step(dt, wind) {
       const t = Math.max(0, Math.min(0.25, dt));
+      followPier();
+      age += t;
       if (rules.boat.repaired && !wasRepaired) launch();
       wasRepaired = rules.boat.repaired;
       if (launching) stepLaunch(t);

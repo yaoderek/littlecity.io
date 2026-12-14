@@ -13,7 +13,7 @@ import type { LightsState } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { BEACON, BOAT_REPAIR, BRIDGE, FAR_SIGHT, KIT, LIT_WATER, RAISE, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
-import { boatSteps, homePier } from './steps';
+import { boatSteps, homeBerth, homePier } from './steps';
 
 export function installSea(ctx: Ctx): void {
   const s = ctx.s;
@@ -102,6 +102,12 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
   return {
     get boat() {
       return { repaired: s.boatRepaired, cost: BOAT_REPAIR, pier: pierStands() };
+    },
+    pierBerth() {
+      if (!ctx.isWater) return null;
+      const blocks = ctx.world?.blocks;
+      const b = homeBerth(ctx.found, ctx.producerTown, ctx.isWater, (c) => !!blocks?.has(c));
+      return b ? { x: b.lie.x, z: b.lie.z, heading: b.heading } : null;
     },
     boatSteps() {
       return boatSteps({

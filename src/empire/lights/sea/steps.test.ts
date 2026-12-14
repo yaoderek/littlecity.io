@@ -6,8 +6,9 @@ import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type BoatStep, type Empire } from '../../lights-api';
 import { town } from '../testing';
 import { BOAT_REPAIR, KIT } from './tuning';
-import { afloat, boatSteps, homePier, liesAt, pierFrame, type BoatFacts } from './steps';
-import type { Found } from '../home/gold';
+import { HULL as FIRST_HULL, headingOf } from '@/empire/voyage/sailing';
+import { afloat, boatSteps, HAND, homeBerth, homePier, liesAt, pierFrame, type BoatFacts } from './steps';
+import { pierHead, type Found } from '../home/gold';
 
 /** Land, and the sea from z = 36 (x 4 to 43). */
 const SEA = (t: TerrainBuilder) => void t.flat(1).water(4, 36, 43, 43);
@@ -98,16 +99,64 @@ describe('her pier as the rules find it', () => {
     expect(homePier(found(key(20, 1, 36)), home, (x, z) => isSea(x, z) && z < 39, () => false)).toBeNull();
   });
 
-  test('she lies afloat at its end only over water and clear of blocks', () => {
-    const short = pierFrame([36, 37, 38, 39].map((z) => key(20, 0, z)), key(20, 1, 39))!;
-    expect(liesAt(short)).toHaveLength(1); // four columns: no berth alongside with room, only the anchorage off its end
-    const p = pierFrame([36, 37, 38, 39, 40].map((z) => key(20, 0, z)), key(20, 1, 40))!;
-    const lies = liesAt(p);
-    expect(lies).toHaveLength(3); // alongside its end either side, and the anchorage
-    expect(lies[0]).toMatchObject({ z: 39 });
-    expect(afloat(lies[0]!, isSea, () => false)).toBe(true);
-    expect(afloat(lies[0]!, (x, z) => isSea(x, z) && z < 40, () => false)).toBe(false); // the shallows at her stern
-    expect(afloat(lies[0]!, isSea, (c) => c === key(Math.floor(lies[0]!.x), 0, 39))).toBe(false); // a block in her way
+  test("(Sea 16b) she lies alongside its head, a hand's width off, either side; never off its end, and three Docks are enough", () => {
+    const [length, beam] = FIRST_HULL;
+    const docks = [36, 37, 38].map((z) => key(20, 0, z));
+    const built = (c: number): boolean => docks.includes(c);
+    const three = pierFrame(docks, key(20, 1, 38))!;
+    const lies = liesAt(three);
+    for (const l of lies) {
+      // Her side to the pier's side, a hand's width of water between; her bow out to sea, at most a column past its end.
+      expect(Math.abs(l.x - 20.5)).toBeCloseTo(0.5 + HAND + beam / 2, 9);
+      expect(l.x - 20.5 > 0 ? -1 : 1).toBe(l.side);
+      expect([l.dx, l.dz]).toEqual([0, 1]);
+      expect(l.z + length / 2).toBeGreaterThanOrEqual(39 - 1e-9);
+      expect(l.z + length / 2).toBeLessThanOrEqual(39 + 1 + 1e-9);
+    }
+    // Her stern over the shore's shallows with her bow level with its end: a quarter column further out, she floats.
+    expect(afloat(lies[0]!, isSea, built)).toBe(false);
+    expect(afloat(lies[1]!, isSea, built)).toBe(true);
+    expect(afloat(lies[1]!, isSea, (c) => built(c) || c === key(Math.floor(lies[1]!.x), 0, 38))).toBe(false); // a block in her way
+    // As the rules find her pier: three Docks, a lie alongside, her heading her bow's way out to sea.
+    const home = new Map([['pier@x', 0]]);
+    const found = [{ key: 'pier@x', kind: 'pier', anchor: docks[0]!, at: key(20, 1, 36), base: 0, age: 0, cells: docks, structure: null }] as unknown as Found[];
+    const b = homeBerth(found, home, isSea, built)!;
+    expect(b.pier).toMatchObject({ z: 36, dz: 1, n: 3 });
+    expect(b.lie.z + length / 2).toBeGreaterThan(39);
+    expect(b.heading).toBeCloseTo(headingOf(0, 1), 9);
+    // The side with open water: land two columns off the pier on one side, she lies on the other.
+    const narrowWest = (x: number, z: number): boolean => isSea(x, z) && x >= 18;
+    expect(homeBerth(found, home, narrowWest, built)!.lie.side).toBe(-1);
+    const narrowEast = (x: number, z: number): boolean => isSea(x, z) && x <= 22;
+    expect(homeBerth(found, home, narrowEast, built)!.lie.side).toBe(1);
+    // A side she cannot lie on (a block alongside): the other.
+    const westBlock = (c: number): boolean => built(c) || c === key(19, 0, 37);
+    expect(homeBerth(found, home, isSea, westBlock)!.lie.side).toBe(-1);
+  });
+
+  test("(Sea 16b) a pier's head is Home's pierHead: the end that leads away from the land, whichever way round its cells are", () => {
+    const land = (x: number, z: number): boolean => !isSea(x, z);
+    const out = [36, 37, 38].map((z) => key(20, 0, z));
+    expect(pierHead(out, land)).toBe(key(20, 1, 38));
+    expect(pierHead([...out].reverse(), land)).toBe(key(20, 1, 38));
+    // Along x: land west of x 10, the head at its east end, stored either way.
+    const east = [10, 11, 12].map((x) => key(x, 0, 5));
+    const westLand = (x: number): boolean => x < 10;
+    expect(pierHead(east, westLand)).toBe(key(12, 1, 5));
+    expect(pierHead([...east].reverse(), westLand)).toBe(key(12, 1, 5));
+    // Land at both ends (a span) or at neither: its last cell, as before.
+    expect(pierHead([...east].reverse(), (x) => x < 10 || x > 12)).toBe(key(10, 1, 5));
+    expect(pierHead(east, () => false)).toBe(key(12, 1, 5));
+  });
+
+  test("(Sea 16b) the rules' pier producer has its head at its sea end, and the Empire says where she lies alongside", () => {
+    const e = coast(0, pier);
+    expect(e.producers().find((p) => p.kind === 'pier')?.at).toBe(key(20, 1, 40));
+    const b = e.pierBerth()!;
+    expect(Math.abs(b.x - 20.5)).toBeCloseTo(0.5 + HAND + FIRST_HULL[1] / 2, 9);
+    expect(b.z + FIRST_HULL[0] / 2).toBeGreaterThan(41 - 1e-9);
+    expect(b.z + FIRST_HULL[0] / 2).toBeLessThanOrEqual(42 + 1e-9);
+    expect(coast(0, house).pierBerth()).toBeNull();
   });
 });
 

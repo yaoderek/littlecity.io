@@ -495,6 +495,12 @@ export interface Empire {
    * each done or not, its gold, and what stops it now. Empty before chapter 3 and once she has cast off.
    */
   boatSteps(): BoatStep[];
+  /**
+   * (Sea 16b) Where the first boat lies at her home pier: alongside its head, a hand's width off, on the side with
+   * open water (sea/steps.ts `homeBerth`; heading as the voyage turns it). Null: no pier of hers stands, or the
+   * rules are not told where the sea is.
+   */
+  pierBerth(): { x: number; z: number; heading: number } | null;
   /** The gold a dead beacon's relighting costs now. */
   readonly beaconPrice: number;
   /** The great lights the empire has made (relit beacons): the shell adds them to the light field at boot. */
