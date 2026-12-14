@@ -1,0 +1,78 @@
+// <Name>'s lines, in every language: greetings by stance, her make ({good}), her terms ({gold}), a warning of
+// red sails; each may say {town}.
+import { defineLines } from '@/i18n/content';
+
+export default defineLines('<name>', {
+  en: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  zh: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  es: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  fr: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  pt: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  ja: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  ko: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  de: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+  tr: {
+    '<name>.greetWary': '',
+    '<name>.greetNeutral': '',
+    '<name>.greetFriendly': '',
+    '<name>.makes': '',
+    '<name>.terms': '',
+    '<name>.redSails': '',
+  },
+});

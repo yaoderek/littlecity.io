@@ -1,0 +1,17 @@
+// <Name>, a trader's cargo (Neighbours): what she brings or takes, its price rule and its crate's look.
+//
+// Its bag (`state.content.<name>`) holds nothing: a deal lives in her call (the trader's state).
+
+import { defineCargo } from '@/empire/lights/neighbours/slots';
+import { sellBlocks } from '@/empire/lights/neighbours/towns';
+
+/** Its numbers: a lot of `min` to `max` blocks at `share` of the first block's price. */
+export const NUMBERS = { min: 10, max: 20, share: 0.5 } as const;
+
+export default defineCargo({
+  name: '<name>',
+  way: 'brings',
+  good: 'blocks',
+  deal: (k) => sellBlocks(k.seed, k.call, k.blockPrice, NUMBERS),
+  crate: { wood: '#dbb183', mark: 'block' },
+});

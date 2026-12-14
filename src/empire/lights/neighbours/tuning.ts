@@ -4,11 +4,26 @@
 export const ALLY_REACH = 12;
 
 /**
- * Survivor towns' standing (design 10): 0–100, from 30; neutral from 25, friendly from 50. Meeting a town +5,
- * a deal +4 (the contract's +8 made a town friendly after two calls; +4 makes it about three, as asked), a
- * gift 1 per 10 gold (Platform 05; was 25), at most 10 a town day: a day's most, 100, 77 s of chapter 4's 1.30 g/s.
+ * Survivor towns' standing (design 10; Neighbours 02): 0–100, from 30; wary under 25, neutral from 25, friendly
+ * from 50. Hailed +5 once (the first hail; a town met before the hail took its +5 when met), a deal +4, her
+ * want carried +8; her trader leaves with nothing -3; a gun fired within the town's reach (TOWN_REACH, 12) of
+ * her -10. A town day (TOWN_DAY, 480 s of play) with none of these drifts her 1 toward 25 (`home`); a town not
+ * yet met, or joined, never drifts. `giftGold`, `giftDayMax`: the old gift's (kept only for two prepared scenes).
  */
-export const STANDING = { start: 30, neutral: 25, friendly: 50, met: 5, deal: 4, giftGold: 10, giftDayMax: 10 } as const;
+export const STANDING = {
+  start: 30,
+  neutral: 25,
+  friendly: 50,
+  hailed: 5,
+  deal: 4,
+  want: 8,
+  leftEmpty: -3,
+  gun: -10,
+  drift: 1,
+  home: 25,
+  giftGold: 10,
+  giftDayMax: 10,
+} as const;
 
 /**
  * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call 45 s of play after chapter 4 begins; she waits
@@ -32,5 +47,9 @@ export const TRADE = {
   fishLoad: 15,
 } as const;
 
-/** A survivor town may be asked to join at standing 80, its route (friendly) run ten minutes of play. */
-export const JOIN = { standing: 80, routeFor: 600 } as const;
+/**
+ * Joining for a price (Neighbours 02): a friendly town asked to join comes in for gold, paid at once: 800 for the
+ * first town asked, 1,200 for each after (`prices`, the last repeating). It replaced standing 80 and a route run
+ * ten minutes of play.
+ */
+export const JOIN = { prices: [800, 1200] } as const;

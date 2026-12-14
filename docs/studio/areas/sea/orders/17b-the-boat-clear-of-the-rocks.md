@@ -93,3 +93,9 @@ pointed at 5338 and `.context/sea-17b`.
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at b8ef4734 or later (Sea 19f and 16c are in: her pier is new on seed 7). Port 5338. You are
 the only browser agent.
+
+## Director's notes (after the first builder, 2026-12-14)
+A fresh builder finishes on this branch. First the two failing `finds.test.ts` tests: find which check refuses
+the road by the world's edge and fix that check (do not move the test's wreck unless the edge truly has no
+water). Then every picture of lines 1 to 5, port 5338 (the old shoot script is in wt-studio-salvage's
+`.context/sea-17/shoot.mjs`), the davit's height on her rail set by eye. The close-by bound at 8 s stands.

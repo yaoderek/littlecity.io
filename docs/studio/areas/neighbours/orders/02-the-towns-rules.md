@@ -48,6 +48,54 @@ Anything seen: the hail act, crates, banners, the join moment (03 to 05). Nation
 
 ## Result (the builder fills this in, then stops)
 
+Done (branch `studio/neighbours/02-the-towns-rules`, commits b8452b3f, 464f96dc, c7e796e5 and this one):
+- Hail: `neighboursOf(e).hail(id)` meets an unmet town and gives +5 once; meeting by sailing near gives nothing
+  now. `hailWords(id)` returns keys with {town}, {good} or {gold}: greeting by stance, her make, her want's
+  asking, her terms (her join price) when friendly and not joined, and the red-sails warning while that fort is
+  placed and neither noticed nor beaten. A town met in an old save reads as hailed.
+- Her want, carried: `hold`, `takeOn(good)` (one of Home's stock, from the seller with most above what it keeps;
+  'none' or 'aboard', the latter also while the chain has oil or blocks aboard) and `give(id)` ('empty',
+  'unwanted', 'unknown'; else +8, her want met and the next of her kind's list hers). Saved in
+  `state.content['@neighbours']` (bag.ts), read so that a missing or broken bag never throws.
+- Standing (neighbours/tuning.ts STANDING): hailed 5, deal 4, want 8, trader leaving with nothing -3, gun -10
+  through `gunFired(x, z)` within TOWN_REACH, a quiet town day drifts 1 toward 25 (met, not joined). Bands
+  unchanged. The gift button is off the town's card; its numbers stay only for the shim below.
+- Joining: `askToJoin` takes 800 for the first town asked, 1,200 after (JOIN.prices; the count is saved);
+  `joinPrice(id)` and `joinWhy(id)` say why not. Standing 80 and ten minutes are gone. Her land is yours through
+  look.ts's joined towns as before; own.ts's header now says so.
+- Slots under `src/life/lights/towns/`: wants (`apples/`), cargo (`blocks/`, `a-load/`, each at today's
+  numbers, checked equal to `drawDeals` over many seeds and calls) and kinds (`harbour/`, every character, its
+  lines in nine languages). Each has a README and `_template/` (files end `.txt` so no glob loads them). The
+  registry and `define*` are `src/empire/lights/neighbours/slots.ts`.
+- Tests: `src/empire/lights/neighbours/neighbours.test.ts` (15, through createEmpire with the four entries,
+  including an old save with no bag and a broken bag) and one test per entry.
+
+Tests run (all pass): the new ones, towns, war, raids, own, stage4, app/ready/pieces5, ui/lights/towns,
+i18n/content and shared/content tests; typecheck; lint on the changed files. Digest unchanged (78d81893…).
+
+Not done: no picture (order has no browser). The Mole town's exclusion is order 05's.
+
+Traps:
+- In the game today nobody calls `hail`, `takeOn` or `give` yet (order 03's show), so until then a town met by
+  sailing near starts at 30 with no +5. Her want also rotates to a town's own `wants` only when that want
+  exists; with only apples installed every town's want is apples, Far's included.
+- The new methods are on the empire at runtime but not in the `Empire` type: read them with
+  `neighboursOf(e)`.
+
+Asks:
+- Fighting: call `neighboursOf(e).gunFired(x, z)` where a gun fires (its -10 is wired only through that call).
+- Lighthouses: the chain's `load()` should refuse while the towns' hold is full (`neighboursOf(e).hold`); this
+  side already refuses while the chain has cargo aboard.
+- The gift can go fully once `src/app/lights-ready.ts` (raidFrom, line 631), `src/app/ready/ships.ts`
+  (befriend, line 274) and `src/empire/lights/raids.test.ts` stop calling `e.gift`, and `gift` leaves
+  lights-api.ts; it is kept as a shim with a comment until then.
+- World: export the town-maker's `MAKES` (src/world/big/towns.ts) so the harbour kind's test can compare it.
+- Director: whether to name the Neighbours methods in lights-api.ts's `Empire`.
+
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at b8ef4734 or later. Every line a town says goes in its kind's `*.lines.ts` in nine languages
 in the same change. Coins: joining and a deal are one-time things and may show a coin; steady income never does.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged. The new methods stay behind `neighboursOf(e)`, not in the `Empire` type. Cards: Fighting calls `gunFired`;
+the lighthouse chain's `load()` refuses while the towns' hold is full; `gift` leaves when its three callers do.

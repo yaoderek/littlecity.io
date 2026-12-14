@@ -6,11 +6,11 @@
 //                       up and the card goes with her (Derek, 2026-12-09). Closing it leaves her bubble.
 //   a town's card       a tap on a met town (in the world, or on the map): its name and banner, its stance in
 //                       a word and its standing as five pips, what it makes and wants (two small pictures),
-//                       when its trader next comes, "Give 50 gold" and "Sail there".
+//                       when its trader next comes, and "Sail there" (the gift is gone: Neighbours 02).
 //   smoke               an unmet town's smoke on the map opens nothing: one line, "Smoke. Someone lives there."
 //
 // One card at a time, the welcome card's size and type, beside what it is about. Nothing here decides
-// anything: standing, deals and gifts are the rules'; the crates carried and her boat are the Towns owner's.
+// anything: standing and deals are the rules'; the crates carried and her boat are the Towns owner's.
 //
 //   ┌──────────────────────────┐
 //   │ ▶ Thornwick's trader   ✕ │
@@ -47,8 +47,6 @@ export interface TownsSource {
   atHelm?(): boolean;
 }
 
-/** The gift a town's card gives. */
-export const GIFT = 50;
 /** In the town, a tap this near a met town's middle (columns) opens its card. */
 const TAP_COLUMNS = 10;
 
@@ -202,7 +200,7 @@ export function createTownsUi(o: {
     const here = e.traderHere();
     const atShore = here?.town === id;
     const when = traderWhen(s.visitDue === null ? null : Math.ceil(s.visitDue / 30) * 30, atShore);
-    const k = `w|${id}|${s.stance}|${pipsOf(s.standing)}|${when}|${e.gold >= GIFT}`;
+    const k = `w|${id}|${s.stance}|${pipsOf(s.standing)}|${when}`;
     if (k === key) return;
     key = k;
     card.dataset.town = id;
@@ -217,23 +215,6 @@ export function createTownsUi(o: {
     const rows: HTMLElement[] = [el('div', {}, [stance, trade])];
     if (when) rows.push(el('p', { class: 'lc-town-when', attrs: { 'data-ui': 'town-when' }, text: when }));
     const acts = el('div', { class: 'lc-find-acts' });
-    const gift = el('button', { class: 'lc-text-btn lc-primary', text: t('Give {gold} gold', { gold: GIFT }), attrs: { type: 'button', 'data-act': 'gift', ...(e.gold < GIFT ? { 'aria-disabled': 'true' } : {}) } });
-    gift.addEventListener('click', (ev) => {
-      if (o.empire().gold < GIFT) {
-        shake(gift);
-        o.short?.();
-        return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
-      }
-      const n = o.empire().gift(id, GIFT);
-      if (n <= 0) {
-        shake(gift);
-        return o.say(t('They will take no more gifts today'), ev.clientX, ev.clientY);
-      }
-      o.track?.('empire_gift', { town: id, standing: n });
-      key = '';
-      fillTown(id);
-    });
-    acts.append(gift);
     if (o.source.sail) {
       const sail = el('button', { class: 'lc-text-btn', text: t('Sail there'), attrs: { type: 'button', 'data-act': 'sail' } });
       sail.addEventListener('click', () => {
