@@ -30,7 +30,10 @@ export function moleTownOf(place: Pick<LighthousePlace, 'x' | 'z'> | null, towns
   let best: Town | null = null, bd = Infinity;
   for (const t of towns.slice(1)) {
     const d = Math.hypot(t.x - place.x, t.z - place.z);
-    if (d < bd) (best = t), (bd = d);
+    if (d < bd) {
+      best = t;
+      bd = d;
+    }
   }
   return best;
 }
