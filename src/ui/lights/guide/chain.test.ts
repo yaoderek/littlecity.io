@@ -135,6 +135,8 @@ describe('a wish, then the Flag, then quiet', () => {
     const sold = chained({ people: 14, flag: { held: 1, raised: false }, flagOffered: false });
     expect(cardLine(factsAt({ ...sold, offer: { people: 0, goods: 1 } }))).toBe('More goods to the homes, then the Flag');
     expect(cardLine(factsAt({ ...sold, people: 8, offer: { people: 4, goods: 1 } }))).toBe('4 more people, then the Flag');
+    // (Home 06b5) One to come: "1 more person".
+    expect(cardLine(factsAt({ ...sold, people: 11, offer: { people: 1, goods: 1 } }))).toBe('1 more person, then the Flag');
     const flag = step('flag');
     expect(flag.when(factsAt(chained({ people: 12, flagOffered: false })))).toBe(false);
     expect(flag.when(factsAt(chained({ people: 12, flagOffered: true })))).toBe(true);

@@ -21,6 +21,7 @@ import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
 import { lightsGame, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
+import { NAME_FOR } from '@/life/lights/discovery.system';
 import { createFindsUi, type FindsSource, type FindsUi } from './finds';
 import { flyTargets, townTap, type Ray } from './town';
 import type { Vec3 } from '@/core/mat4';
@@ -117,6 +118,8 @@ export interface LightsUi {
   mapTowns(): { towns: readonly { id: string; x: number; z: number; name: string; met: boolean }[]; raid: { x: number; z: number } | null };
   /** Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. */
   hover(x: number | null, y?: number): void;
+  /** (Home 06b5) No piece's preview is drawn at canvas pixels (x, y): a tap there is the fire's, not a piece laid. */
+  noPreview(x: number, y: number): boolean;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
   showRefusal(x: number, y: number): boolean;
@@ -140,7 +143,7 @@ export function createLightsUi(o: {
   /** A short line by the pointer (the interface's refusal words). */
   say(line: string, x: number, y: number): void;
   /** The town on screen: where a discovery's name is written (./names.ts). */
-  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; getCamera?(): CameraPose; readonly canvas?: HTMLCanvasElement };
+  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; screenToRay?(x: number, y: number): { origin: Vec3; dir: Vec3 }; getCamera?(): CameraPose; readonly canvas?: HTMLCanvasElement };
   /** Stage 3: the building's cell under canvas pixels (x, y), or null: Mend's price at the cursor. */
   cellAt?(x: number, y: number): number | null;
 }): LightsUi {
@@ -161,7 +164,16 @@ export function createLightsUi(o: {
         return ax >= x0 && ax <= x1 && az >= z0 && az <= z1;
       });
   const builtName = (entry: string, x0: number, z0: number, x1: number, z1: number): string | null => (entry === 'shop' && bakeryIn(x0, z0, x1, z1) ? t('Bakery') : null);
-  const names: DiscoveryNames | null = view ? createDiscoveryNames(view.stage, (p) => view.worldToScreen(p), (l) => builtName(l.entry, l.x - l.rx, l.z - l.rz, l.x + l.rx, l.z + l.rz)) : null;
+  /** (Home 06b5) The finds an unlock note has told, and when (performance.now()): their ground name is not written too. */
+  const toldAt = new Map<string, number>();
+  const names: DiscoveryNames | null = view
+    ? createDiscoveryNames(
+        view.stage,
+        (p) => view.worldToScreen(p),
+        (l) => builtName(l.entry, l.x - l.rx, l.z - l.rz, l.x + l.rx, l.z + l.rz),
+        (l) => performance.now() - (toldAt.get(l.entry) ?? -Infinity) < NAME_FOR * 1000,
+      )
+    : null;
 
   const finds: FindsUi | null = view && o.host.finds ? createFindsUi({ stage: view.stage, empire, source: o.host.finds, worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]), say: o.say }) : null;
 
@@ -296,6 +308,7 @@ export function createLightsUi(o: {
   const unlocks: UnlockNotes | null = view ? createUnlockNotes(view as unknown as TownView, (id) => (only(asks), almanac.openAt(id))) : null;
   const unlocked = (d: { entry: string; at: CellKey; gold: number; blocks: number }): void => {
     if (!view || !unlocks) return;
+    toldAt.set(d.entry, performance.now());
     const at: Vec3 = [keyX(d.at) + 0.5, (keyY(d.at) + 1) * CELL_H, keyZ(d.at) + 0.5];
     const [ax, ay] = view.worldToScreen(at);
     const [bx, by] = view.worldToScreen([at[0] + 1, at[1], at[2]]);
@@ -472,6 +485,10 @@ export function createLightsUi(o: {
     },
     hover(x, y) {
       mend?.at(x, y);
+    },
+    noPreview(x, y) {
+      const r = guide && o.view?.screenToRay?.(x, y);
+      return !!r && guide!.overFire(r.origin, r.dir, x, y);
     },
     attach(t0, r, canvas) {
       tray = t0;

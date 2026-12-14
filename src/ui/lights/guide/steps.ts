@@ -206,7 +206,11 @@ export const FLAG_HUSH = 6;
 export function cardLine(f: Facts): string | null {
   const c = cardStop(f);
   if (c === null) return null;
-  if (c === 'people') return chain.line('firstchain.card-people', { n: f.offer ? f.offer.people : 12 - f.people });
+  if (c === 'people') {
+    // (Home 06b5) One to come reads "1 more person", not "1 more people" (seen in the seed 12 play).
+    const n = f.offer ? f.offer.people : 12 - f.people;
+    return chain.line(n === 1 ? 'firstchain.card-person' : 'firstchain.card-people', { n });
+  }
   return chain.line(`firstchain.card-${c}`);
 }
 /** (Home 09) Which of the logbook's stops the goal card is on (`cardLine` says it), or null: the card keeps the rules' words. */

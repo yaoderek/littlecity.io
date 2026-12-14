@@ -22,7 +22,8 @@ import firstShape from '@/life/lights/home/first-shape/first-shape.rules';
 import { flagOn } from '@/life/lights/flag.system';
 import { settlersOn } from '@/life/lights/settlers.system';
 import { firePoint, fireTapped } from '@/life/lights/shore/fire';
-import { addTapTargets, type TapTarget, type V3 } from '@/life/lights/taps';
+import { addTapTargets, NEAR_PX, type TapTarget } from '@/life/lights/taps';
+import { hitBox } from '@/life/lights/shore/ground';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
 import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
@@ -62,6 +63,11 @@ export interface Guide {
   first(): string | null;
   /** (Home 06b5) The step whose note is up now (`fire`: a tap on the fire builds it up), or null. */
   asking(): string | null;
+  /**
+   * (Home 06b5) The pointer at (x, y), its ray (origin, unit dir), would tap the fire: on its square or its flames,
+   * or (while the note asks for the fire) close enough under the arrow. The interface shows no piece's preview there.
+   */
+  overFire(origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean;
   /**
    * (Home 06b3) A wish's picture was tapped: the rules are asked what answers it (./answer.ts). With a `note`
    * the guide says it and points (the piece on the bar, then a marked square); without, the caller opens the
@@ -106,25 +112,6 @@ const ARROW =
   '<path class="lc-tutor-arrow-paper" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/>' +
   '<path class="lc-tutor-arrow-ink" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/></g></svg>';
 
-/** (Home 06b5) Where a ray (o, unit d) first meets the box from `a` to `b`, or null. */
-export function hitBox(o: V3, d: V3, a: readonly [number, number, number], b: readonly [number, number, number]): number | null {
-  let near = 0, far = Infinity;
-  const os = [o.x, o.y, o.z], ds = [d.x, d.y, d.z];
-  for (let i = 0; i < 3; i++) {
-    const lo = a[i]!, hi = b[i]!, oi = os[i]!, di = ds[i]!;
-    if (Math.abs(di) < 1e-9) {
-      if (oi < lo || oi > hi) return null;
-      continue;
-    }
-    let t1 = (lo - oi) / di, t2 = (hi - oi) / di;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    near = Math.max(near, t1);
-    far = Math.min(far, t2);
-    if (near > far) return null;
-  }
-  return near;
-}
-
 export function createGuide(o: {
   empire(): Empire;
   source: GuideSource;
@@ -146,6 +133,8 @@ export function createGuide(o: {
   const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next]);
   const arrow = el('div', { class: 'lc-tutor-point', attrs: { 'data-ui': 'tutor-point', 'aria-hidden': 'true', hidden: '' }, html: ARROW });
   const ring = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-ring', 'aria-hidden': 'true', hidden: '' } });
+  // (Home 06b5) The bubble over the door a note calls "this door" (the wish she tapped), ringed as a tray piece is.
+  const doorRing = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-door', 'aria-hidden': 'true', hidden: '' } });
   const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ghost.setAttribute('class', 'lc-tutor-ghost');
   ghost.setAttribute('data-ui', 'tutor-ghost');
@@ -162,7 +151,7 @@ export function createGuide(o: {
   ghost.style.display = 'none';
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
-  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, note]);
+  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, doorRing, arrow, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
   // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
   note.addEventListener('pointerdown', (e) => o.openLog && e.stopPropagation());
@@ -799,7 +788,9 @@ export function createGuide(o: {
         return beside ? [beside.x + 0.5, beside.y, beside.z + 0.5] : onTop ? [onTop.x + 0.5, onTop.y, onTop.z + 0.5] : null;
       case 'fire': {
         const p = firePoint(o.stage);
-        return p ? [p.x, p.y + 0.9, p.z] : null;
+        // (Home 06b5) Just over the flames (the point is their top already): at 0.9 above it the arrow hung
+        // some 70 px over a small fire, pointing at the sky, and a tap under it missed the fire.
+        return p ? [p.x, p.y + 0.3, p.z] : null;
       }
       case 'skiff':
         return skiffPoint();
@@ -904,16 +895,30 @@ export function createGuide(o: {
     n.hidden = false;
     n.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
-  const ringAt = (n: HTMLElement, r0: DOMRect): void => {
+  const ringAt = (n: HTMLElement, r0: DOMRect, on = ring): void => {
     const r = n.getBoundingClientRect();
-    place(ring, r.left - r0.left - 4, r.top - r0.top - 4);
-    ring.style.width = `${Math.round(r.width + 8)}px`;
-    ring.style.height = `${Math.round(r.height + 8)}px`;
-    if (ringFor !== n) {
+    place(on, r.left - r0.left - 4, r.top - r0.top - 4);
+    on.style.width = `${Math.round(r.width + 8)}px`;
+    on.style.height = `${Math.round(r.height + 8)}px`;
+    if (on !== ring) on.style.borderRadius = '14px';
+    else if (ringFor !== n) {
       ringFor = n;
       const round = getComputedStyle(n).borderRadius;
       ring.style.borderRadius = !round || round === '0px' ? '12px' : `calc(${round.split(' ')[0]} + 4px)`;
     }
+  };
+  /** (Home 06b5) The bubble over the tapped wish's door, while the note about it ("this door") is up: or null. */
+  const askedBubble = (): HTMLElement | null => {
+    if (!asking || noteUp() !== 'wish-answer') return null;
+    const w = asking.w;
+    const [ex, ey] = o.worldToScreen([keyX(w.at) + 0.5, keyY(w.at) * CELL_H + 1.35, keyZ(w.at) + 0.5]);
+    let best: HTMLElement | null = null, bestD = 24;
+    for (const n of document.querySelectorAll<HTMLElement>('[data-ui="wish"]')) {
+      if (n.dataset.good !== w.good) continue;
+      const d = Math.hypot(parseFloat(n.style.left) - ex, parseFloat(n.style.top) - ey);
+      if (d < bestD) [best, bestD] = [n, d];
+    }
+    return best;
   };
   const point = (): void => {
     const host = parent();
@@ -923,6 +928,7 @@ export function createGuide(o: {
     if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
       hide(arrow);
       hide(ring);
+      hide(doorRing);
       ghost.style.display = 'none';
       return;
     }
@@ -1007,6 +1013,9 @@ export function createGuide(o: {
       ringOn = true;
     }
     ring.dataset.kind = look ? 'look' : 'tap';
+    const door = askedBubble();
+    if (door) ringAt(door, r0, doorRing);
+    else hide(doorRing);
     if (!ringOn) hide(ring);
     if (!arrowOn) hide(arrow);
     ghost.style.display = ghostOn ? '' : 'none';
@@ -1038,17 +1047,27 @@ export function createGuide(o: {
     const asked = noteUp() === 'fire';
     return [
       {
-        hit: (o2, d) => hitBox(o2, d, [fx, ground, fz], [fx + 1, top, fz + 1]),
+        hit: (o2, d) => hitBox(o2, d, { x: fx, y: ground, z: fz }, { x: fx + 1, y: top, z: fz + 1 }),
         act: () => void fireTapped(o.stage),
-        ...(asked ? { near: { at: { x: p.x, y: p.y + 0.45, z: p.z }, px: 26 } } : {}),
+        ...(asked ? { near: { at: { x: p.x, y: p.y + 0.15, z: p.z }, px: 26 } } : {}),
       },
     ];
   };
   offs.push(addTapTargets(o.stage, fireSquare));
+  /** The fire's square as the tap sees it (one box), with the arrow's point while its note is up. */
+  const overFire = (origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean => {
+    const t = fireSquare()[0];
+    if (!t) return false;
+    if (t.hit({ x: origin[0], y: origin[1], z: origin[2] }, { x: dir[0], y: dir[1], z: dir[2] }) !== null) return true;
+    if (!t.near) return false;
+    const [sx, sy] = o.worldToScreen([t.near.at.x, t.near.at.y, t.near.at.z]);
+    return Math.hypot(x - sx, y - sy) <= (t.near.px ?? 0) + NEAR_PX;
+  };
 
   const api: Guide = {
     el: root,
     asking: noteUp,
+    overFire,
     frame(map) {
       const host = parent();
       if (!host || faulted) return;
@@ -1098,6 +1117,26 @@ export function createGuide(o: {
           const stepper = visible('[data-ui="length"]')?.getBoundingClientRect();
           const half = Math.min(350, hr.width - 32) / 2;
           if (stepper && stepper.left < hr.left + hr.width / 2 + half && stepper.right > hr.left + hr.width / 2 - half) top = Math.min(top, stepper.top);
+          // (Home 06b5) A row the tray opens over itself (the House's kinds, the colours) is the tray's too: a note
+          // of two lines lay over the House's kinds. It goes above whichever is open under it.
+          for (const pop of document.querySelectorAll<HTMLElement>('.lc-pop')) {
+            if (pop.hidden || pop.closest('[hidden]') || pop.offsetParent === null) continue;
+            const r = pop.getBoundingClientRect();
+            if (r.height > 0 && r.top < top && r.bottom > top - 160 && r.left < hr.left + hr.width / 2 + half && r.right > hr.left + hr.width / 2 - half) top = r.top;
+          }
+          // (Home 06b5, seed 12 timed) Nor over its own marked square: the House's square just above the tray lay
+          // under the note, and the tap meant for it fell on the note. The note goes above the square.
+          if (ghost.style.display !== 'none') {
+            const nh = note.offsetHeight || 50;
+            for (const s of [square, square2, square3, square4]) {
+              if (s.style.display === 'none' || !s.getAttribute('points')) continue;
+              const r = s.getBoundingClientRect();
+              if (r.height > 0 && r.bottom > top - 8 - nh && r.top < top && r.left < hr.left + hr.width / 2 + half && r.right > hr.left + hr.width / 2 - half) top = Math.min(top, r.top - 4);
+            }
+            // The arrow over that square stays in sight too.
+            const a = arrow.hidden ? null : arrow.getBoundingClientRect();
+            if (a && a.height > 0 && a.bottom > top - 8 - nh && a.top < tr.top && a.left < hr.left + hr.width / 2 + half && a.right > hr.left + hr.width / 2 - half) top = Math.min(top, a.top - 4);
+          }
           note.style.bottom = `${Math.round(hr.bottom - top + 8)}px`;
         }
       }

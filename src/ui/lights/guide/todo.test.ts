@@ -56,4 +56,11 @@ describe("the logbook's To do", () => {
     expect(story.map((s) => s.id)).toContain('extra');
     expect(todoDone(f, 'extra', { story })).toBe(false);
   });
+
+  test("the Windmill's line has its price before its step (Home 06b5)", () => {
+    const mill = (f: Facts) => storyOf(f).find((x) => x.id === 'mill')!.cost!(f);
+    expect(mill(bought({ chain: undefined, chapter: 1 }))).toEqual({ gold: 90 });
+    expect(mill(bought({ chain: { gardens: 0, field: false, mill: null, plazas: 0, bakery: false } }))).toEqual({ gold: 90 });
+    expect(mill(bought({ chain: { gardens: 0, field: false, mill: { price: 117, held: 0, built: 1 }, plazas: 0, bakery: false } }))).toEqual({ gold: 117 });
+  });
 });

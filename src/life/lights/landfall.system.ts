@@ -45,7 +45,8 @@ import { setSparsSource, bearingOf, FAR_LIGHT, FAR_PAST, farBeaconOf, farLightAt
 import { catMesh, chestMesh, farLightMesh, sparMesh } from '@/parts/lights/shore';
 import { glintMesh } from '@/parts/lights/art';
 import { coinFrom, coinTaken, riseTo, TOKEN } from './gold.system';
-import { addTapTargets, hitSphere, type TapTarget } from './taps';
+import { addTapTargets, hitSphere, type TapTarget, type V3 } from './taps';
+import { hitBox } from './shore/ground';
 import { appView, capFor, facingCamera, rough } from './view';
 import { PACE, Walker, type Pt } from './walker';
 import { seaOf } from './sea/show';
@@ -733,13 +734,28 @@ function clear(st: State): void {
   st.cat = null;
 }
 
+/** The nearer of two hits along a ray, or null. */
+const nearer = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.min(a, b));
+
+/**
+ * Where a ray (o, unit d) meets the fire of size `level` at `f` (the middle of its square), or null: a generous
+ * sphere round its flames, and (Home 06b5) its whole square as a low slab (stones high: a taller box hid the
+ * squares behind the fire from a tap, and the first House could not be laid there), so a tap on its
+ * stones' corner or on the sand round them builds it up, as the guide's arrow over it asks.
+ */
+export function fireHit(f: { x: number; y: number; z: number }, level: number): (o: V3, d: V3) => number | null {
+  const size = fireStage(level);
+  const c = { x: f.x, y: f.y + size.flameY * 0.6 + 0.2, z: f.z };
+  const r = Math.max(0.6, size.flameY * 0.6 + 0.35);
+  const fx = Math.floor(f.x), fz = Math.floor(f.z);
+  const lo = { x: fx, y: f.y - 0.05, z: fz }, hi = { x: fx + 1, y: f.y + 0.3, z: fz + 1 };
+  return (o, d) => nearer(hitSphere(o, d, c, r), hitBox(o, d, lo, hi));
+}
+
 /** What of the landing may be tapped: the fire (Round A). */
 function tapTargets(st: State): TapTarget[] {
   if (!st.beach || !st.empire) return [];
-  const f = st.beach.fire, size = fireStage(st.level);
-  const c = { x: f.x, y: f.y + size.flameY * 0.6 + 0.2, z: f.z };
-  const r = Math.max(0.6, size.flameY * 0.6 + 0.35);
-  const out: TapTarget[] = [{ hit: (o, d) => hitSphere(o, d, c, r), act: () => void fireTapped(st.stage) }];
+  const out: TapTarget[] = [{ hit: fireHit(st.beach.fire, st.level), act: () => void fireTapped(st.stage) }];
   // Through the first night, the spars on the sand: a settler carries the one tapped to the fire.
   if (firstNight(st.empire)) st.spars.forEach((sp, i) => {
     if (sp.taken || !sp.h) return;

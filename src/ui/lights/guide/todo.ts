@@ -13,6 +13,7 @@
 // rules' step. Anything with an id, a done and a short order can join, at its place in the story.
 
 import { SHAPE_ENTRY, PAY } from '@/life/lights/home/first-shape/first-shape.rules';
+import { SPECIAL } from '@/empire/lights/tuning';
 import type { Good } from '../api';
 import lines from '../logbook.lines';
 import { BOAT_STEP_IDS, boatLog } from './boat';
@@ -111,7 +112,9 @@ export const STOPS: readonly TodoStop[] = [
     done: (f) => millUp(f) || chained(f),
     text: () => lines.line('logbook.mill'),
     picture: () => ({ icon: 'windmill' }),
-    cost: (f) => (f.chain?.mill ? { gold: f.chain.mill.price } : null),
+    // (Home 06b5) Its price is known before its step: the tray's while it is offered, else the rules' first price
+    // (before, the line showed only flour until chapter 2 put the Windmill on the tray).
+    cost: (f) => ({ gold: f.chain?.mill?.price || SPECIAL.windmill.price }),
     pays: () => ({ good: 'flour' }),
   },
   {
