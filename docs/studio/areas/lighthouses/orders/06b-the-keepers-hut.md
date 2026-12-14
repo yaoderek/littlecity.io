@@ -87,3 +87,9 @@ must fall back a level gracefully.
 it with `place(relightB, top …)` where `top = drawnBoat(view.stage)`, over the boat's mast. Over the tower's lamp,
 as the order pictures it, it would clear both the hut's roof and the block stack in every seed. That is for the Sea
 lead.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; lighthouses tests pass. Seen on the preview:
+`.context/director/d-hut7.png`, a small weathered hut with a pale roof on the tower's ledge, plainly a house. The
+stack sits under the relight pill; the pill hangs over her mast (`sea/start.ts`, `place(relightB, top …)`), not over
+the lamp: a Sea card, the relight pill over the light it relights.
