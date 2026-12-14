@@ -82,6 +82,25 @@
 .lc-debug-note:empty {
   display: none;
 }
+/* (Fighting 10c) The Camera row: one line a number, its name, its value, then − and +. */
+.lc-debug-knob {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lc-debug-knob-name {
+  flex: 0 0 76px;
+}
+.lc-debug-knob-val {
+  flex: 1 1 auto;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.lc-debug-knob .lc-debug-btn {
+  min-width: 24px;
+  padding: 1px 6px;
+}
 .lc-debug-scenes {
   display: flex;
   flex-direction: column;

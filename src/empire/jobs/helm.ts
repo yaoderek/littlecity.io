@@ -66,11 +66,60 @@ export const CHASE = { back: 9, up: 5, port: 1.4, ahead: 3, fov: 56 } as const;
 export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
 /**
  * (Fighting 10b) The helm's look speeds and zoom limits, one object that may be set while playing (the playtest
- * panel's to offer): `turn` degrees a second the view turns with the cursor at the screen's very edge (the sea's
- * shell reads it each frame), `drag` and `lift` degrees a pixel of a finger's drag across and up (a phone), and the
- * wheel's zoom limits (1: the chase eye's own distance).
+ * panel's, src/ui/lights/debug.ts): `turn` degrees a second the view turns with the cursor at the screen's very edge
+ * (the sea's shell reads it each frame), `drag` and `lift` degrees a pixel of a finger's drag across and up (a phone),
+ * and the wheel's zoom limits (1: the chase eye's own distance). The dead middle is the cursor's own
+ * (src/life/lights/sea/eye.ts `CURSOR`).
  */
 export const HELM_VIEW = { turn: 90, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZoom: 2.8 };
+
+/**
+ * (Fighting 10c) The aim holds the view: the cursor's circle on a foe (touching its hull, or within one hull's length
+ * of it) stills the edge turn, so a foe near the screen's edge can be aimed at. `ease`: seconds for the turn to ease
+ * to nothing on the foe, and back off it.
+ */
+export const AIM_HOLD = { ease: 0.3 } as const;
+
+/** A foe's hull on the water as the aim sees it: its middle, its length and beam (columns), the way it lies (degrees). */
+export interface AimFoe {
+  x: number;
+  z: number;
+  long?: number;
+  beam?: number;
+  heading?: number | null;
+}
+
+/**
+ * Whether the circle (middle x, z; radius r) lies on a foe: within one hull's length of its hull (a box `long` by
+ * `beam` along its heading; with no heading, a round hull of half its length).
+ */
+export function aimOnFoe(circle: { x: number; z: number; r: number }, foes: readonly AimFoe[]): boolean {
+  for (const f of foes) {
+    const long = f.long ?? 3, beam = f.beam ?? long * 0.3;
+    const dx = circle.x - f.x, dz = circle.z - f.z;
+    let gap: number;
+    if (f.heading === null || f.heading === undefined) gap = Math.hypot(dx, dz) - long / 2;
+    else {
+      // Along her and across her (a heading h points to (−sin h, −cos h)).
+      const h = (f.heading * Math.PI) / 180, ax = -Math.sin(h), az = -Math.cos(h);
+      const along = Math.abs(dx * ax + dz * az) - long / 2, across = Math.abs(dx * az - dz * ax) - beam / 2;
+      gap = Math.hypot(Math.max(0, along), Math.max(0, across));
+    }
+    if (gap - circle.r <= long) return true;
+  }
+  return false;
+}
+
+/** The hold (0 … 1) stepped `dt` seconds toward 1 on a foe, toward 0 off it: whole in `AIM_HOLD.ease` seconds. */
+export function aimHoldStep(hold: number, on: boolean, dt: number): number {
+  return Math.max(0, Math.min(1, hold + (on ? 1 : -1) * (dt / AIM_HOLD.ease)));
+}
+
+/** What part of the edge turn is left at a hold: 1 off a foe, 0 held, eased between (no jolt either end). */
+export function aimHoldTurn(hold: number): number {
+  const a = Math.max(0, Math.min(1, hold));
+  return 1 - a * a * (3 - 2 * a);
+}
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
 /** The eye rises at most this much over land between it and her. */
