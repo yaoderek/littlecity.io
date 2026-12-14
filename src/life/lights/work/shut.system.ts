@@ -1,5 +1,9 @@
 // Shut means shut (discovery round A, proposal 3: Hands wanted), as it is seen. Owner: Work.
 //
+// (Home 12) The rules leave no place without a worker now, so in the game this draws nothing shut and puts up
+// no board; it still offers the carried legs' veto (./shut.ts CARRIED_LEGS) to the crowd and the board, and
+// src/ui/lights/wanted.ts still reads `wantedOn` (always empty). What it would draw:
+//
 // Every producer the rules leave without a worker (`Producer.worker` null, ./shut.ts) is shut:
 //
 //   shutters      the building's windows are shuttered (the mood's shutters, mood.system.ts, on its own

@@ -1,6 +1,6 @@
 // Home 06a3: the first Blocks' price, sized on the first morning. The first-sale scene
 // (src/life/lights/home/scenes/first-sale.scene.ts) opened as the shell opens it: one Stall worked, no gold yet;
-// from its first sale, the first Block can be bought within 40 to 80 seconds on seeds 7, 1 and 12.
+// from its first sale, the first Block can be bought within 35 to 80 seconds on seeds 7, 1 and 12 (40 before Home 12).
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { readyBoot } from '@/app/lights-ready';
@@ -38,7 +38,7 @@ function open(seed: number) {
 }
 
 describe.each([7, 1, 12])('the first Block after the first sale, seed %i', (seed) => {
-  test('one Stall: the first Block can be bought 40 to 80 seconds after the first sale', { timeout: 120_000 }, () => {
+  test('one Stall: the first Block can be bought 35 to 80 seconds after the first sale', { timeout: 120_000 }, () => {
     const { e, play } = open(seed);
     expect(e.gold).toBe(0);
     expect(e.producers().filter((p) => p.kind === 'stall').length).toBe(1);
@@ -47,7 +47,10 @@ describe.each([7, 1, 12])('the first Block after the first sale, seed %i', (seed
     const price = e.blockPrice(1);
     const wait = play(200, () => e.gold >= price);
     const why = JSON.stringify({ seed, price, wait, gold: e.gold, rate: e.producers().find((p) => p.kind === 'stall')?.rate });
-    expect(wait, why).toBeGreaterThanOrEqual(40);
+    // (Home 12) Every place works now: the orchard and hives feed the Stall from the start, so the first Block
+    // comes sooner than the 40 s the price was sized for (52 s before, 37.5 to 39.5 s now on seeds 7, 1, 12;
+    // prices are not retuned in Home 12, the director's call).
+    expect(wait, why).toBeGreaterThanOrEqual(35);
     expect(wait, why).toBeLessThanOrEqual(80);
     expect(e.buyBlocks(1), why).toBe(true);
   });

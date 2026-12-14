@@ -1,6 +1,8 @@
 // Shut means shut (shut.ts, shut.system.ts): who is drawn shut; nobody is sent to work or trade there; a
 // worker given walks from her door and the place opens as she arrives; a mill stands still; nothing in Free
-// build.
+// build. (Home 12) The rules never leave a place shut now: every place works, whatever the people, so in the
+// game no board stands and no mill is still. The drawing is kept, and tested here on fakes, because
+// src/ui/lights/wanted.ts reads `wantedOn` and the carried legs' veto (`planShut`, CARRIED_LEGS) still works.
 
 import { describe, expect, test } from 'vitest';
 import { key, keyX, keyZ } from '@/core/grid';
@@ -8,6 +10,7 @@ import { findProducers } from '@/empire/lights/gold';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
+import { createEmpire } from '@/empire/lights-api';
 import { createSignals } from '@/life/signals';
 import { createCrowd } from '../../people/crowd';
 import { setCrowd } from '../../doors/table';
@@ -145,5 +148,36 @@ describe('shut means shut', () => {
     e!.list.producers = e!.list.producers.map((p) => (p.kind === 'stall' ? { ...p, staffed: false, worker: null } : p));
     step(0.6);
     expect(on().shut.some((k) => k.startsWith('stall'))).toBe(true);
+  });
+
+  test("Home 12: the rules' own producers, with nobody living in the town, are none of them shut: no board, the mill turning", () => {
+    const terrain = flatTerrain(3);
+    const empty = new TownBuilder(emptyWorld(3), terrain);
+    const b = new TownBuilder(emptyWorld(3), terrain);
+    b.plaza(18, 18, 22, 22);
+    b.put('stall', 20, 20);
+    b.path(10, 24, 30, 24);
+    for (const x of [12, 16]) b.house(x, 25);
+    b.put('windmill', 26, 26);
+    const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, chapter: 2, content: { '@home': { once: ['gold', 'buying'], sold: true } } }, 0);
+    const s0 = resolveShape(empty.world, terrain);
+    e.see(empty.world, s0, resolveDressing(s0), null);
+    const shape = resolveShape(b.world, terrain);
+    e.see(b.world, shape, resolveDressing(shape), null);
+    e.tick(1000, 1);
+    expect(e.people).toBe(0);
+    const list = e.producers().filter((p) => p.kind !== 'route');
+    expect(list.length).toBeGreaterThanOrEqual(2);
+    for (const p of list) expect(isShut(p), p.key).toBe(false);
+    expect(shutPlaces(shape, list)).toEqual([]);
+    const { rec, crowd, step, on } = run(list);
+    step(0.6);
+    expect(on().shut).toEqual([]);
+    expect(wantedOn(rec.stage)).toEqual([]);
+    const mill = list.find((p) => p.kind === 'windmill')!;
+    const millAt = shape.structureAt.get(Number(mill.key.slice(mill.key.lastIndexOf('@') + 1)));
+    if (millAt !== undefined) expect(millStill(rec.stage, millAt)).toBe(false);
+    expect(shutHooksOf(crowd)!.job(millAt ?? -1, mill.at)).toBe(false);
   });
 });

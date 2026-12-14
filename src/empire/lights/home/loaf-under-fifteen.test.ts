@@ -26,9 +26,13 @@ const chainTown = (b: TownBuilder) => {
   b.house(27, 19, { w: 2, d: 1, floors: 2, color: 4 }).house(27, 24, { w: 2, d: 1, floors: 2, color: 6 }).house(19, 28, { w: 2, d: 1, floors: 2, color: 7 });
 };
 
-/** Measured for 06e: the people when loaves first reach the Stall, and when the Flag is first offered. */
-const SOLD_WITH = 14;
-const FLAG_WITH = 14;
+/**
+ * The people when loaves first reach the Stall, and when the Flag is first offered. 06e measured 14 and 14;
+ * Home 12 (every place works, whatever the people): loaves reach the Stall before anyone lives here, and the
+ * Flag is offered with 12.
+ */
+const SOLD_WITH = 0;
+const FLAG_WITH = 12;
 
 describe('the loaf under fifteen (a measurement)', () => {
   test('a town of twelve with the first chain, an orchard and a Stall', () => {

@@ -79,7 +79,7 @@ describe('sawpits and quarries', () => {
 });
 
 describe('a second town by Flag', () => {
-  test('a flag more than 40 columns from the landing founds a town: its people and workers are its own', () => {
+  test('a flag more than 40 columns from the landing founds a town: its people are its own, and its places work at once', () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
     const e = createEmpire(1, { ...base, chapter: 5, baseSeq: 1 }, 0);
     e.setFire(6, 6);
@@ -96,7 +96,10 @@ describe('a second town by Flag', () => {
     expect(towns[0]).toMatchObject({ people: 4, homes: 4 });
     expect(towns[1]).toMatchObject({ people: 0, homes: 0 });
     const stalls = e.producers().filter((p) => p.kind === 'stall');
-    expect(stalls.filter((p) => p.staffed).length).toBe(1); // the landing's workers stay in the landing
+    // (Home 12) Every place works: the new town's stall too, with nobody living there yet (its worker at the stall).
+    expect(stalls.filter((p) => p.staffed).length).toBe(2);
+    const theirs = stalls.find((p) => p.worker === p.at);
+    expect(theirs).toBeDefined();
   });
 });
 

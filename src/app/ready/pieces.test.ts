@@ -1,9 +1,11 @@
 // The prepared scene of the working yards (./pieces.ts): opened as the shell opens it, it shows what its card
-// promises: a staffed sawpit and quarry at work, a second of each shut beside an empty house, 12 blocks.
+// promises: a sawpit and a quarry at work, a second of each beside an empty house at work too (Home 12: every
+// place works the moment it stands), 12 blocks.
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
+import { isShut } from '@/life/lights/work/shut';
 import { readyBoot } from '../lights-ready';
 import { runLights, skyNow } from '../lights';
 
@@ -15,7 +17,7 @@ afterAll(() => {
 const NOW = 1_800_000_000_000;
 
 describe('ready=works', () => {
-  test('a sawpit and a quarry at work, a second of each built after with hands still wanted, an empty house, 12 blocks in hand', () => {
+  test('a sawpit and a quarry at work, a second of each built after at work too, an empty house, 12 blocks in hand', () => {
     const boot = readyBoot(new URLSearchParams('empire=new&ready=works'), NOW, []);
     const sky = skyNow((boot.state.sky as { phase: number }).phase);
     expect(['dawn', 'day']).toContain(sky.part);
@@ -37,14 +39,16 @@ describe('ready=works', () => {
     const why = JSON.stringify({ people: e.people, homes: e.homes, yards: yards.map((p) => `${p.key}:${p.worker === null ? 'shut' : 'open'}`) });
     expect(e.chapter, why).toBeGreaterThanOrEqual(5);
     expect(e.blocks, why).toBe(12);
-    // (Home 06e: hands go to the pieces in the order built.) The first pair, the older, are at work; of the second
-    // pair at least one still waits for hands, and no second yard works while its elder waits.
+    // (Home 12) All four work, the second pair too, beside the empty house; none shut.
     for (const kind of ['sawpit', 'quarry'] as const) {
       const mine = yards.filter((p) => p.kind === kind);
       expect(mine.length, why).toBe(2);
-      expect(mine.filter((p) => p.worker !== null && p.worker !== undefined).length, `${kind} staffed: ${why}`).toBeGreaterThanOrEqual(1);
+      for (const y of mine) {
+        expect(y.staffed, `${kind} staffed: ${why}`).toBe(true);
+        expect(y.worker, `${kind} has its hand: ${why}`).not.toBeNull();
+        expect(isShut(y), `${kind} not shut: ${why}`).toBe(false); // a yard makes blocks, not gold: no rate
+      }
     }
-    expect(yards.filter((p) => p.worker === null).length, `a second yard waits: ${why}`).toBeGreaterThanOrEqual(1);
     // The yards are drawn: the saw shed, the cut face and the stone cart.
     const variants = dressing.props.filter((p) => p.type === 'work-yard').map((p) => p.variant).sort();
     expect(variants).toEqual(['cut-face', 'cut-face', 'saw-shed', 'saw-shed', 'stone-cart', 'stone-cart']);

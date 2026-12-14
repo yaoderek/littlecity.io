@@ -76,13 +76,14 @@ export interface Producer {
   kind: ProducerKind;
   /** Where its gold rises: outside its door, a stall's counter, a pier's head. */
   at: CellKey;
-  /** Gold per second now, chains and happiness included; 0 when unstaffed. */
+  /** Gold per second now, chains and happiness included. */
   rate: number;
+  /** (Home 12) Always true for the rules' producers: every place works from the moment it stands. */
   staffed: boolean;
   /**
-   * Round A (Hands wanted): the door of the house its worker lives in, or null: shut (no worker within 40 steps
-   * of a free hand). A route has no worker of the player's (null, and staffed). Always given by the rules;
-   * optional only so that fakes written before Round A still type-check.
+   * The door its drawn worker comes from (Home 12: the nearest lived-in home of its town, else the place's own
+   * spot): never null for a place of the player's, so none is shut. A route has no worker of the player's (null,
+   * and staffed). Always given by the rules; optional only so that fakes written before Round A still type-check.
    */
   worker?: CellKey | null;
   /**
@@ -856,8 +857,8 @@ export interface FlagOffer {
  * `piece` stands near enough this home: one must stand within `within.steps` steps on foot of `within.at` (the
  * home's door; steps along the grid are the least that is); `nearest` is the nearest standing now and its steps,
  * on foot (`onFoot`) or, where no walk is known, along the grid; `from`, for a seller, the staffed maker its loads come from (a seller takes a load from at
- * most `from.steps` steps). `hands`: `piece` is shut for want of a worker; the town is `short` workers in all,
- * and `people` more people bring the next (0: the workers are there, but none lives within reach of it).
+ * most `from.steps` steps). `hands` (Hands wanted, Home 06d): no
+ * longer given since Home 12 (every place works); kept until the interface drops its case.
  */
 export type WishAnswer =
   | { kind: 'build'; good: Good; piece: ProducerKind; entry: string | null; offered: boolean }

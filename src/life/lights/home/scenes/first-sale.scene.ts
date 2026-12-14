@@ -20,7 +20,8 @@ export const BEFORE_SALE = 9;
 
 /**
  * Chapter 2's steps a town with its first Stall standing is past; and its standing notes (no empty homes,
- * something ripe, a building shut), true of this town but not what the scene is opened to see.
+ * something ripe), true of this town but not what the scene is opened to see. ('shut', the guide's old "a building
+ * shut" note, stays marked past while the guide keeps that step: since Home 12 no place is ever shut, so it never shows.)
  */
 export const PAST_STALL: readonly string[] = ['people', 'homes', 'orchard', 'apples', 'stall-buy', 'stall-place', 'ripe', 'shut'];
 

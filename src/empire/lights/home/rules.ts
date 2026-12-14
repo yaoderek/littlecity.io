@@ -16,7 +16,7 @@ import { wantsOf } from './happiness';
 import { col, eaten, type HomeGoods, INGREDIENTS, MAKER, WISH_GOODS, wishesOf } from './goods';
 import { flagOffer, offered, type OfferFacts } from './offer';
 import { answerTo, walkSteps, wouldAnswer } from './answer';
-import { staff } from './staff';
+import { workDoors } from './staff';
 import { HOME_BAG, ideasOf, type Ideas } from './ideas';
 import { lendingOf, type Lending } from './lend';
 import { type Reach, reachOf } from './reach';
@@ -188,19 +188,23 @@ export function installHome(ctx: Ctx): void {
   goods.offered = offeredNow;
   goods.flagOffer = flagNow;
   function restaff(): void {
-    // Hands wanted: each worker takes the shut producer nearest their door by walk (Round A, proposal 3).
-    // The taught trades (woodcutter, fisher, gatherer) are hands added: they never take a worker from a building.
-    // Stage 4: each of the player's own towns staffs only its own producers, with its own people (homes fill in
-    // the order they were built, so the boats land at the town with empty homes).
+    // Every place works (Home 12; was Hands wanted): every producer of each of her towns is worked from the
+    // moment it stands, whatever the people. Its drawn worker comes from the nearest lived-in home of its own town
+    // (./staff.ts `workDoors`). The taught trades (woodcutter, fisher, gatherer) are hands added, as before.
     const n = Math.max(1, ctx.homeTownsAt.length);
     const peopleIn = new Array<number>(n).fill(0);
     // The reached homes fill in the order they were built; an unreached one stays empty (Home 03b).
-    for (const [id, k] of reach.filled()) peopleIn[ctx.houseTown.get(id) ?? 0]! += k;
+    const filled = reach.filled();
+    const lived = new Set<number>();
+    for (const [id, k] of filled) {
+      peopleIn[ctx.houseTown.get(id) ?? 0]! += k;
+      if (k > 0) lived.add(id);
+    }
     const doorOf = new Map<string, CellKey>();
     for (let t = 0; t < n; t++) {
       const fs = ctx.found.filter((p) => (ctx.producerTown.get(p.key) ?? 0) === t);
       const hs = ctx.homeList.filter((h) => (ctx.houseTown.get(h.id) ?? 0) === t);
-      for (const [k, d] of staff(fs, hs, ctx.walks, peopleIn[t]!)) doorOf.set(k, d);
+      for (const [k, d] of workDoors(fs, hs, ctx.walks, lived)) doorOf.set(k, d);
     }
     const staffed = new Set<string>(doorOf.keys());
     const at = new Map<string, CellKey>(ctx.found.map((p) => [p.key, p.at]));
@@ -819,7 +823,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
         w = { at: h.door, good: q.good, why: made ? 'far' : 'unmade', build: made ? null : MAKER[q.good], entry: null };
       }
       const staffed = new Set(ctx.list.filter((p) => p.staffed).map((p) => p.key));
-      return answerTo({ wish: w, found: ctx.found, staffed, people: ctx.awake(), offered: (k) => home.goods.offered(k) !== false, walked: walkSteps(ctx.walks, q.home) });
+      return answerTo({ wish: w, found: ctx.found, staffed, offered: (k) => home.goods.offered(k) !== false, walked: walkSteps(ctx.walks, q.home) });
     },
     wouldAnswer(q, piece, at) {
       if (INGREDIENTS.has(q.good)) return null;

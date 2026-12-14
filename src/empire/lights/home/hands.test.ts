@@ -141,8 +141,9 @@ describe('lend a hand', () => {
     };
     played(orchard, e);
     play(e, RIPEN + 30);
-    expect(e.ripe().length).toBe(1);
-    const h = e.hands().find((x) => x.kind === 'ripe')!;
+    // (Home 12) The orchard's hives work too, and ripen beside it.
+    expect(e.ripe().filter((r) => r.kind === 'orchard').length).toBe(1);
+    const h = e.hands().find((x) => x.kind === 'ripe' && x.key.startsWith('ripe:orchard@'))!;
     expect(h).toBeDefined();
     expect(h.pays.gold).toBeGreaterThan(0);
     expect(e.knows('orchard')).toBe(false);
@@ -151,7 +152,7 @@ describe('lend a hand', () => {
     const paid = e.lent(h.key)!;
     expect(paid.gold).toBeGreaterThan(0);
     expect(e.gold).toBe(gold + paid.gold);
-    expect(e.ripe().length).toBe(0);
+    expect(e.ripe().filter((r) => r.kind === 'orchard').length).toBe(0);
     expect(e.knows('orchard')).toBe(true);
   });
 

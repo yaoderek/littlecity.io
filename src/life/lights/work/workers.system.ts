@@ -3,7 +3,9 @@
 //
 // The base town already shows the stall's vendor, the shopkeeper, the baker, the miller, the fisher, the
 // mowers, the pickers, the smith and the band (src/life/town, L23's jobs). For the rest, while the rules
-// staff it (`worker` a door), its worker comes out of her own door, walks over and works there:
+// staff it (`worker` a door), its worker comes out of her own door, walks over and works there. (Home 12) The
+// rules staff every place now: her door is the nearest lived-in home of the place's town (by the walk, else
+// along the grid), any home if none is lived in yet, else the place itself (a new town with no home yet):
 //
 //   paddock      the shepherd at the fence, watching the flock, now and then a wave
 //   herb garden  bent over the beds with a basket
