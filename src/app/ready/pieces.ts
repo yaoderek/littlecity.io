@@ -7,7 +7,8 @@
 //                staffed, its sawyers at the saw and planks racked under its shed
 //   a quarry     a small house at the foot of a rock face two levels high or more, its yard of Path against
 //                the face: staffed, a quarryman at the face, another splitting stone by the stack
-//   a second of each, unstaffed (Hands wanted), beside an empty house: the next boat's settlers open them
+//   a second of each, built after beside an empty house, at work too: every place works the moment it stands
+//                (Home 12), its hand walking over from the nearest lived-in home
 //   12 blocks in hand
 //
 // Made the honest way (../lights-ready.ts). WRITTEN: the gold and blocks granted (Stage.grant), and the
@@ -24,7 +25,7 @@ import type { Stage } from '../lights-ready';
 export const WORKS_SCENE = {
   id: 'works',
   name: 'The sawpit and the quarry',
-  sees: 'Chapter 5’s yards by the town: a sawpit by the wood with its sawyers at the saw and planks racked, a quarry at the rock face with a quarryman at the pick; a second of each built after, by an empty house, with Hands wanted where no hand has come yet; 12 blocks in hand.',
+  sees: 'Chapter 5’s yards by the town: a sawpit by the wood with its sawyers at the saw and planks racked, a quarry at the rock face with a quarryman at the pick; a second of each built after, by an empty house, already at work, since every place works the moment it stands; 12 blocks in hand.',
 } as const;
 
 type Col = [number, number];
@@ -265,6 +266,7 @@ export function worksScene(st: Stage, town: (st: Stage) => unknown): Works {
   st.look();
   // A minute of play: the first blocks cut, the sawyers along the log.
   st.tick(65);
+  const people = (st.e.snapshot() as { people: number }).people;
   // The second pair and the empty house beside them, built after: nobody lives there yet.
   const used: Col[] = [...town0, ...(sawpit ? [...sawpit.house, ...sawpit.yard] : []), ...(quarry ? [...quarry.house, ...quarry.yard, ...quarry.rock] : [])];
   const doors: Col[] = [...st.look().shape.structures.values()].filter((x) => x.kind === 'house').flatMap((x) => x.cells.map((c): Col => [keyX(c), keyZ(c)]));
@@ -299,37 +301,12 @@ export function worksScene(st: Stage, town: (st: Stage) => unknown): Works {
     }
   }
   st.look();
-  // WRITTEN: how many live in the town, so the first pair keep their hands and the second wait for theirs (homes
-  // fill in the order they were built; every third person works, and the pieces take their hands in the order
-  // built, hives last: Home 06e). The most people for which the first pair work and the most of the second pair
-  // wait: a quarry is worked only from the house beside it, so the town must be full enough to fill that house,
-  // and by then a spare hand may have walked to the second sawpit; one of the second pair always waits.
-  const yardKeys = (y: Yard | null, kind: string): string | null => {
-    if (!y) return null;
-    const plans = st.look();
-    const [x, z] = y.house[0]!;
-    const id = plans.shape.structureAt.get(key(x, st.b.onTerrain(x, z) - 1, z));
-    const cells = id === undefined ? [] : (plans.shape.structures.get(id)?.cells ?? []);
-    return cells.length ? `${kind}@${Math.min(...cells)}` : null;
-  };
-  const open = [yardKeys(sawpit, 'sawpit'), yardKeys(quarry, 'quarry')].filter((k): k is string => k !== null);
-  const shut = [yardKeys(sawpit2, 'sawpit'), yardKeys(quarry2, 'quarry')].filter((k): k is string => k !== null);
-  const people = (st.e.snapshot() as { people: number }).people;
-  const withPeople = (p: number): number => {
-    const t = st.e.snapshot() as { people: number };
-    t.people = p;
-    st.e = st.fresh(t);
-    st.look();
-    const by = new Map(st.e.producers().map((x) => [x.key, x.worker ?? null] as const));
-    // How many of the second pair wait, with the first pair at work; -1 when the first pair are not both at work.
-    return open.every((k) => by.get(k) != null) ? shut.filter((k) => by.has(k) && by.get(k) === null).length : -1;
-  };
-  let best = { p: people, waiting: -1 };
-  for (let p = people; p >= Math.max(1, people - 24) && best.waiting < shut.length; p--) {
-    const waiting = withPeople(p);
-    if (waiting > best.waiting) best = { p, waiting };
-  }
-  withPeople(best.p);
+  // WRITTEN: as many live in the town as did before the second pair and the empty house went up, so the empty
+  // house stands empty (the next boats fill it). (Home 12) The second pair work all the same.
+  const t = st.e.snapshot() as { people: number };
+  t.people = people;
+  st.e = st.fresh(t);
+  st.look();
   st.tick(2);
   st.grant({ setBlocks: 12 });
   const mid = (cols: readonly Col[]) => ({ x: cols.reduce((a, c) => a + c[0], 0) / cols.length + 0.5, z: cols.reduce((a, c) => a + c[1], 0) / cols.length + 0.5 });

@@ -285,7 +285,7 @@ export function chainsScene(st: Stage, night: (st: Stage) => void): Chains {
   }
   st.look();
   // WRITTEN: chapter 5, and the homes full (boats would fill them over an hour of play). (Platform 06: and a
-  // home more while any work stands unstaffed, as with a second orchard, up to four.)
+  // home more while any work stands unstaffed, up to four. Home 12: every place works, so none is added now.)
   for (let more = 0; ; more++) {
     const s = st.e.snapshot() as { chapter: number; people: number };
     s.chapter = Math.max(5, s.chapter);

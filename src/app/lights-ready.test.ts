@@ -78,8 +78,9 @@ describe('prepared scenes', () => {
     expect(e.chapter, why).toBe(2);
     expect(e.people, why).toBeGreaterThanOrEqual(18);
     expect(e.producers().some((p) => p.kind === 'stall' && p.staffed && p.rate > 0), why).toBe(true);
+    // (Home 12) Every place works the moment it stands: none shut, whatever the people.
     const shut = e.producers().filter((p) => p.worker === null && p.kind !== 'route');
-    expect(shut.length, why).toBeGreaterThanOrEqual(1);
+    expect(shut, why).toEqual([]);
     for (const kind of ['shop', 'windmill', 'wheat-field', 'orchard'] as const) expect(e.producers().some((p) => p.kind === kind), `${kind} ${why}`).toBe(true);
     // Ripe bubbles at more than one size.
     const sizes = new Set(e.ripe().map((r) => r.size));
@@ -102,9 +103,8 @@ describe('prepared scenes', () => {
     expect(e.boatDue).not.toBeNull();
     expect(e.boatDue!).toBeGreaterThan(5);
     expect(e.boatDue!).toBeLessThanOrEqual(25);
-    // The market within two minutes, and the boat's settler opening a shut producer.
+    // The market within two minutes, and the boat's settler moving in (Home 12: she opens nothing; all work).
     const sizesPeople = e.people;
-    const was = new Set(shut.map((p) => p.key));
     let market = false;
     for (let s = 0; s < 120 && !market; s += 2) {
       frames(2);
@@ -113,7 +113,7 @@ describe('prepared scenes', () => {
     expect(market).toBe(true);
     frames(30);
     expect(e.people).toBeGreaterThan(sizesPeople);
-    expect(e.producers().some((p) => was.has(p.key) && p.worker !== null), JSON.stringify(e.producers().map((p) => `${p.kind}:${p.worker}`))).toBe(true);
+    expect(e.producers().filter((p) => p.kind !== 'route').every((p) => p.staffed && p.worker !== null), JSON.stringify(e.producers().map((p) => `${p.kind}:${p.worker}`))).toBe(true);
   });
 
   test('flag: the planted flag is a legal edit that meets chapter 2 and opens chapter 3', () => {
