@@ -241,3 +241,11 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   const before = at >= 0 ? story.slice(0, at).filter((s) => !s.done(f)) : [];
   return [first, ...[...after, ...before].filter((s) => s.id !== first.id).slice(0, n - 1).map((s) => rowOf(s, f))];
 }
+
+/** Whether a to-do is done now: its stop's own test, or (a goal step no stop owns) the step's. */
+export function todoDone(f: Facts, id: string, o: { steps?: readonly Step[]; story?: readonly TodoStop[] } = {}): boolean {
+  const stop = (o.story ?? storyOf(f)).find((s) => s.id === id);
+  if (stop) return stop.done(f);
+  const step = (o.steps ?? STEPS).find((s) => s.id === id);
+  return !!step?.done?.(f);
+}

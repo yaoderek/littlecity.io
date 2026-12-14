@@ -36,7 +36,7 @@ import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
 import { pierRuns } from '@/life/lights/sea/pier-run';
 import { seaOf } from '@/life/lights/sea/show';
-import { todoRows, type TodoRow } from './todo';
+import { todoDone, todoRows, type TodoRow } from './todo';
 import { advance, cardLine, dawnWaits, FLAG_HUSH, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
 
@@ -69,6 +69,8 @@ export interface Guide {
   card(): string | null;
   /** (Home 09) The logbook's To do now (./todo.ts): the card's line first, then the story's next stops. */
   todo(): TodoRow[];
+  /** (Home 09) Whether a to-do (a row's id) is done now. */
+  isDone(id: string): boolean;
   /**
    * (Home 09) A to-do's line was tapped: the note says that step and points where it is done (the marked
    * square, or the piece on the bar), as a wish's tap does, for a while or until it is done. False: none of
@@ -1068,6 +1070,13 @@ export function createGuide(o: {
       } catch (error) {
         console.error('lights: the logbook could not be read', error);
         return [];
+      }
+    },
+    isDone(id) {
+      try {
+        return !faulted && todoDone(now ?? facts(), id);
+      } catch {
+        return false;
       }
     },
     show(ids) {

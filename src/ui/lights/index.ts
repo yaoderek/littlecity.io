@@ -272,6 +272,7 @@ export function createLightsUi(o: {
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
     show: (steps) => guide?.show(steps) ?? false,
+    done: (id) => guide?.isDone(id) ?? false,
     pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false),
     fire: () => {
       const p = view ? firePoint(view.stage) : null;

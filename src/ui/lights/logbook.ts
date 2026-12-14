@@ -83,6 +83,8 @@ export interface LogbookOptions {
   todo?(): TodoRow[];
   /** A to-do's line tapped: the guide points where it is done (its `show`). */
   show?(steps: readonly string[]): boolean;
+  /** Whether a to-do is done now (the guide's `isDone`): a line that leaves the list is ticked only if it is. */
+  done?(id: string): boolean;
   /** Pencils the entry's plot on the ground by her town (a To-try tapped). */
   pencil?(entry: string): boolean;
   /** Where the fire is on the screen now, or null. */
@@ -110,14 +112,15 @@ function costOf(c: TodoCost | null): HTMLElement | null {
   return null;
 }
 
-function paysOfRow(p: TodoPay | null): HTMLElement | null {
+function paysOfRow(p: TodoPay | null, arrow: boolean): HTMLElement | null {
   if (!p) return null;
   const parts: HTMLElement[] = [];
   if (p.blocks) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'blocks' } }, [el('span', { html: blockIcon('lc-logbook-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: almanacLines.line('almanac.pay', { n: p.blocks }) })]));
   if (p.gold === true) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.earns') })]));
   else if (p.gold) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-gold', { gold: goldText(p.gold) }) })]));
   if (p.good) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'good', 'data-good': p.good }, html: goodPicture(p.good, 'lc-logbook-good') }));
-  return parts.length ? el('span', { class: 'lc-logbook-pays' }, [el('span', { class: 'lc-logbook-arrow', text: '→', attrs: { 'aria-hidden': 'true' } }), ...parts]) : null;
+  // (The arrow only after a cost: "14 gold → +1 Block"; a line with no cost shows what it pays alone.)
+  return parts.length ? el('span', { class: 'lc-logbook-pays' }, [...(arrow ? [el('span', { class: 'lc-logbook-arrow', text: '→', attrs: { 'aria-hidden': 'true' } })] : []), ...parts]) : null;
 }
 
 /** A kind the tray has no picture of: a tile of its ground's colour (as the almanac's). */
@@ -164,9 +167,17 @@ export function createLogbook(empire: () => Empire, o: LogbookOptions = {}): Log
       rows = [];
     }
     const t0 = performance.now();
-    // A line that has left the list since it was last read is done: ticked at the top, then gone.
-    // (Not when the list comes back empty: the guide could not be read this time.)
-    if (rows.length > 0) for (const r of last) if (!rows.some((x) => x.id === r.id) && !ticked.some((x) => x.row.id === r.id)) ticked.push({ row: { ...r, done: true }, at: t0, seen: null });
+    // A line that has left the list since it was last read, and is done, is ticked at the top, then gone. (One
+    // that left undone, the story having moved under it, just goes. Nothing when the list comes back empty: the
+    // guide could not be read this time.)
+    const doneNow = (id: string): boolean => {
+      try {
+        return o.done?.(id) ?? false;
+      } catch {
+        return false;
+      }
+    };
+    if (rows.length > 0) for (const r of last) if (!rows.some((x) => x.id === r.id) && !ticked.some((x) => x.row.id === r.id) && doneNow(r.id)) ticked.push({ row: { ...r, done: true }, at: t0, seen: null });
     if (rows.length > 0) last = rows;
     for (let i = ticked.length - 1; i >= 0; i--) {
       const k = ticked[i]!;
@@ -179,7 +190,8 @@ export function createLogbook(empire: () => Empire, o: LogbookOptions = {}): Log
     o.show?.(r.steps);
   };
   const rowEl = (r: TodoRow, rank: number): HTMLElement => {
-    const terms = [costOf(r.cost), paysOfRow(r.pays)].filter((x): x is HTMLElement => !!x);
+    const cost = costOf(r.cost);
+    const terms = [cost, paysOfRow(r.pays, !!cost)].filter((x): x is HTMLElement => !!x);
     return el(
       'button',
       { class: `lc-logbook-row${r.done ? ' lc-logbook-done' : ''}`, attrs: { type: 'button', 'data-todo': r.id, 'data-rank': String(rank), ...(r.done ? { 'data-done': '' } : {}) }, on: { click: () => (r.done ? undefined : tapped(r)) } },
