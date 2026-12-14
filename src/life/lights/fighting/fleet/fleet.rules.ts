@@ -11,7 +11,7 @@
 // Sailing: each ship makes for her own point at her kind's speed (Sea's CRAFT, times the duel's `craftPace`), over
 // water only and round land, by a way found over the water cells (as the battle's passage finds a course, here on
 // the rules' own `isWater`). The ships of one order are given points FLEET.apart columns apart round the point she
-// clicked, and no ship of hers ever comes nearer another than FLEET.hull (middle to middle): never two in one column.
+// clicked, and no ship of hers ever lays her hull over another's (Sea 19d: two may share a column, their hulls apart).
 //
 // Firing: a ship under `fireAt` closes to FLEET.inside columns inside her gun's reach and turns a side to the foe.
 // Every ship of hers not in her hand fires by herself each reload, her ring at 02a's `own` (one ball in two hits):
@@ -38,14 +38,14 @@ import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT } from '@/empire/lights/sea/tuning';
-import { Keeper, laneOf, PointWay, wayRound, type Lane } from '@/empire/voyage/keepoff';
-import { directionOf, headingOf, hullOf as craftHull, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
+import { directionOf, headingOf, hullOf as craftHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
 
 export const FLEET = {
   /** Columns apart the ships of one order stop. */
   apart: 2,
-  /** Never nearer another ship of hers than this (middle to middle): more than a column's diagonal. */
+  /** (Before Sea 19d: never nearer another ship of hers, middle to middle. Now only her hulls never overlap.) */
   hull: 1.5,
   /** Columns apart the ships lie moored at the home pier, and how far round it moorings are looked for. */
   moor: 3,
@@ -425,7 +425,7 @@ export default defineRules<FleetBag, Fleet>({
     // again when her point moves (a foe she closes on), when anything is built, or when she has been held
     // FLEET.relay seconds. Not saved: laid again from where she lies.
     const under = new Set<string>();
-    const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number }>();
+    const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number; held: number; clear: { moves: { heading: number; by: number }[]; wait: number } | null; quit: boolean }>();
 
     // ── her ships, for the foes to see ──
     function seenByFoes(): ShipClaim[] {
@@ -521,12 +521,51 @@ export default defineRules<FleetBag, Fleet>({
       if (!solid) return false;
       const box = boxOf(key, 0, 0, 0);
       let w = ways.get(key);
-      // Held FLEET.relay seconds (her bow hard by a pier, or a ship of hers across her way): she backs astern her own
-      // length, slowly, else edges across either side, as far as her hull lies clear, and her way is laid again from there.
-      if (w && w.keeper.waited >= FLEET.relay && w.astern === 0) [w.astern, w.keeper.waited] = [box.long, 0];
+      // (Second builder) Held FLEET.relay seconds (a ship of hers lying across her way, her bow hard by a pier): her way
+      // is laid again from where she lies, round her ships lying still as round a pier; held so again, she backs astern
+      // her own length, slowly, else edges across either side, as far as her hull lies clear, and lays it again there.
+      if (w && w.keeper.waited >= FLEET.relay && w.astern === 0) {
+        w.keeper.waited = 0;
+        w.held++;
+        if (w.held % 2 === 0) w.astern = box.long;
+        else w.astern = -1;
+      }
+      // (Never into a ship of hers as she backs or comes clear: one lying astern of her in a narrow water goes first.)
+      const clearOfMine = (x: number, z: number, h: number): boolean => {
+        const now = boxOf(key, o.x, o.z, o.heading), next = boxOf(key, x, z, h);
+        for (const k2 of afloat()) {
+          const p2 = k2 === key ? null : whereOf(k2);
+          if (!p2 || Math.hypot(p2.x - o.x, p2.z - o.z) > 2 * box.long + 2) continue;
+          const m = boxOf(k2, p2.x, p2.z, p2.heading);
+          if (overlapOf(next, m) > overlapOf(now, m) + 1e-9) return false;
+        }
+        return true;
+      };
+      // (Second builder) Hard against something as her way was laid: she comes clear first, the Keeper's way (her bow
+      // brought round in place at her kind's rate, then ahead or astern slowly), and lays her way again there. Kept
+      // from it by a ship of hers FLEET.relay seconds, she lays it again as she lies.
+      if (w && w.clear) {
+        const c = w.clear, m = c.moves[0]!;
+        const swing = turnFrom(o.heading, m.heading);
+        let ok = false;
+        if (Math.abs(swing) > 1e-6) {
+          const h = o.heading + Math.sign(swing) * Math.min(Math.abs(swing), turnOf(key) * dt);
+          if ((ok = hullOk(key, o, o.x, o.z, h) && clearOfMine(o.x, o.z, h))) o.heading = ((h % 360) + 360) % 360;
+        } else if (Math.abs(m.by) > 1e-6) {
+          const [dx, dz] = directionOf(o.heading), go = Math.sign(m.by) * Math.min(Math.abs(m.by), speedOf(key) * (m.by < 0 ? 0.4 : 0.6) * dt);
+          if ((ok = hullOk(key, o, o.x + dx * go, o.z + dz * go, o.heading) && clearOfMine(o.x + dx * go, o.z + dz * go, o.heading))) {
+            [o.x, o.z] = [o.x + dx * go, o.z + dz * go];
+            m.by -= go;
+          }
+        }
+        if (Math.abs(turnFrom(o.heading, m.heading)) <= 1e-6 && Math.abs(m.by) <= 1e-6) [c.moves, ok] = [c.moves.slice(1), true];
+        c.wait = ok ? 0 : c.wait + dt;
+        if (c.moves.length && c.wait < FLEET.relay) return false;
+        [w.clear, w.quit, w.astern] = [null, c.moves.length > 0, -1];
+      }
       if (w && w.astern > 0) {
         const [dx, dz] = directionOf(o.heading), step = Math.min(w.astern, speedOf(key) * 0.4 * dt);
-        const go = ([[-dx, -dz], [-dz, dx], [dz, -dx]] as const).map(([ux, uz]) => ({ x: o.x + ux * step, z: o.z + uz * step })).find((p) => hullOk(key, o, p.x, p.z, o.heading));
+        const go = ([[-dx, -dz], [-dz, dx], [dz, -dx]] as const).map(([ux, uz]) => ({ x: o.x + ux * step, z: o.z + uz * step })).find((p) => hullOk(key, o, p.x, p.z, o.heading) && clearOfMine(p.x, p.z, o.heading));
         if (go) {
           [o.x, o.z] = [go.x, go.z];
           w.astern = Math.max(0, w.astern - step);
@@ -536,12 +575,24 @@ export default defineRules<FleetBag, Fleet>({
       }
       const moved = w ? Math.hypot(w.tx - tx, w.tz - tz) : Infinity;
       if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * Math.hypot(tx - o.x, tz - o.z)) || w.astern < 0 || Math.hypot(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
-        const r = wayRound(o, { x: tx, z: tz }, solid, box.long, box.beam);
+        const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
+        // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
+        const lying: HullBox[] = [];
+        if (held % 2 === 1)
+          for (const k2 of afloat()) {
+            if (k2 === key || under.has(k2)) continue;
+            const p = whereOf(k2);
+            if (p && Math.hypot(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
+          }
+        const r = wayRound(o, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam);
         const way = new PointWay(r.points), lane = laneOf(way);
         const keeper = new Keeper(box.long, box.beam, lane, 0, o.heading);
         [keeper.x, keeper.z] = [o.x, o.z];
-        w = { tx, tz, solid, way, lane, keeper, walled: r.walled, astern: 0 };
+        // (She lies hard against something: she comes clear first, unless a ship of hers kept her from it just now.)
+        const clear = r.clear && !w?.quit ? { moves: r.clear.map((m) => ({ ...m })), wait: 0 } : null;
+        w = { tx, tz, solid, way, lane, keeper, walled: r.walled, astern: 0, held, clear, quit: false };
         ways.set(key, w);
+        if (clear) return false;
       }
       const k = w.keeper, length = w.way.length;
       // Her bow brought round at her kind's rate (degrees a second), her way eased while it is far off the way's.
@@ -550,15 +601,25 @@ export default defineRules<FleetBag, Fleet>({
       const want = Math.min(length, k.s + speedOf(key) * pace * dt);
       // Her other ships kept off (the Keeper's room round their hulls); two of hers under way give way by rank (the
       // later in her list to the earlier), so two making for each other's water do not hold each other for ever.
-      const near: HullBox[] = [];
+      const near: HullBox[] = [], all: HullBox[] = [];
       const list = afloat(), me = list.indexOf(key);
       list.forEach((k2, i) => {
-        if (k2 === key || (i > me && under.has(k2))) return;
+        if (k2 === key) return;
         const p = whereOf(k2);
         if (!p) return;
-        near.push(boxOf(k2, p.x, p.z, p.heading));
+        const b = boxOf(k2, p.x, p.z, p.heading);
+        all.push(b);
+        if (!(i > me && under.has(k2))) near.push(b);
       });
-      const at = k.step(w.lane, length, want, dt, near, solid, turnOf(key) / Math.max(1e-3, swing));
+      const was = { s: k.s, off: k.off, x: k.x, z: k.z, heading: k.heading, waited: k.waited };
+      let at = k.step(w.lane, length, want, dt, near, solid, turnOf(key) / Math.max(1e-3, swing));
+      // (Sea 19d) Even where the other gives way, her hull is never laid deeper into another of hers: that step is
+      // taken again keeping off every ship of hers (the Keeper's way round, or held).
+      const mine = (x: number, z: number, heading: number) => all.reduce((n, b) => Math.max(n, overlapOf({ ...box, x, z, heading }, b)), 0);
+      if (near.length < all.length && mine(at.x, at.z, at.heading) > mine(o.x, o.z, o.heading) + 1e-9) {
+        Object.assign(k, was);
+        at = k.step(w.lane, length, want, dt, all, solid, turnOf(key) / Math.max(1e-3, swing));
+      }
       o.x = at.x;
       o.z = at.z;
       o.heading = at.heading;

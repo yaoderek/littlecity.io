@@ -437,7 +437,7 @@ export default defineRules<DuelBag, Duel>({
       const b = boxOfFoe(f), key = `${Math.floor(her.x)},${Math.floor(her.z)}`;
       let r = rounds.get(f.id);
       if (!r || r.key !== key || r.solid !== solid) {
-        r = { key, solid, pts: wayRound({ x: f.x, z: f.z, heading: b.heading }, her, solid, b.long, b.beam).points, i: 0 };
+        r = { key, solid, pts: wayRound({ x: f.x, z: f.z, heading: b.heading }, her, solid, b.long, b.beam, undefined, true).points, i: 0 };
         rounds.set(f.id, r);
       }
       if (r.pts.length <= 2) return null;
