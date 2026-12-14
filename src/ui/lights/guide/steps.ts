@@ -79,8 +79,6 @@ export interface Facts {
   goldShown: boolean;
   /** (Home 06a) What one Block costs in gold now. */
   blockPrice: number;
-  /** A building of the player's stands shut for want of a worker. */
-  shut: boolean;
   /** The Flag: held unplaced, raised. Null: not on the tray. */
   flag: { held: number; raised: boolean } | null;
   ripe: boolean;
@@ -142,7 +140,7 @@ export type Target =
   /** (Home 06b3) `answer`: a square where the piece in hand would answer the tapped wish (the rules' `wouldAnswer`), or a home would stand by the shut piece. */
   /** (Home 06b) `field`: the next square for the garden patch; `mill`: a square beside the patch; `plaza`: a square near the Windmill; `shop`: a square against the plaza; `loaves`: where the chain's loads set out. */
   /** (Sea 16) `pier`: the three squares in the water where a first pier would pass the rules' test, marked (those not yet built). */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' | 'pier' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' | 'pier' };
 
 export interface Step {
   id: string;
@@ -642,16 +640,6 @@ export const STEPS: readonly Step[] = [
     point: setDown('stall'),
   },
   {
-    id: 'shut',
-    chapter: 2,
-    kind: 'do',
-    goal: true,
-    // (Home 06b3: not between the first Block bought and the Flag, where it asked for hands: the wish says it.)
-    when: (f) => morning(f) && f.shut && f.blocks > 0 && !(f.chapter === 2 && f.knows.buying),
-    text: () => t('A building with nobody to work it is shut. Build a home beside it.'),
-    point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
-  },
-  {
     id: 'ripe',
     chapter: 2,
     kind: 'do',
@@ -962,7 +950,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     inHand: 'house',
     fire: { level: 0, price: 60 },
     stall: null,
-    shut: false,
     flag: null,
     ripe: false,
     pencil: false,

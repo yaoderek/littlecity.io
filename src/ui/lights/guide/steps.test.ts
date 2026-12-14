@@ -183,7 +183,6 @@ describe('one thing at a time', () => {
     expect(STEPS.find((s) => s.id === 'stall-place')!.point?.(factsAt({ inHand: 'stall' }))).toEqual([{ world: 'beside' }]);
     expect(STEPS.find((s) => s.id === 'flag')!.point?.(factsAt({ inHand: 'flag' }))).toEqual([{ world: 'flagpole' }]);
     expect(STEPS.find((s) => s.id === 'homes')!.point?.(factsAt({ inHand: 'house' }))).toEqual([{ world: 'beside' }]);
-    expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1 }, shut: true })).toBe('shut');
     expect(show(p, { ...at, gold: 30, stall: { ...STALL, built: 1, earning: 1 }, rate: 0.4, goldShown: true }, ACTED)).toBe('stall-earns');
     // (Home 06a) The count is a number and nothing else: the note looks at the gold count, never at a rate.
     expect(STEPS.find((s) => s.id === 'stall-earns')!.look).toEqual({ ui: '[data-ui="gold-open"]' });
@@ -220,12 +219,11 @@ describe('The town asks always answers "what now?"', () => {
     expect(first({ goalDone: 1, night: 0.3 })).toMatch(/night/i);
   });
 
-  test('chapter 2: whatever is first of homes, the stall, its worker, the flag', () => {
+  test('chapter 2: whatever is first of homes, the stall, the flag', () => {
     const at = { chapter: 2, night: 1, people: 2, homes: 2, gold: 18, stall: STALL, flag: { held: 1, raised: false } };
     expect(first(at)).toContain('No empty homes');
     expect(first({ ...at, homes: 6 })).toContain('A Stall costs 170 gold. Discoveries pay: build one of the ideas below');
     expect(first({ ...at, homes: 6, gold: 170 })).toContain('Buy it from the tray');
-    expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1 }, shut: true })).toContain('shut');
     // (Home 06a2: the Flag's turn comes after her first Block is bought, not in the seconds before the first sale.)
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, inHand: null, knows: { people: true, orchard: true, gold: true, buying: true } })).toContain('Flag');
     expect(first({ ...at, homes: 6, stall: { ...STALL, built: 1, earning: 1 }, flag: { held: 0, raised: true } })).toContain('Boats bring people');
@@ -497,10 +495,10 @@ describe('the morning to the first sale (Home 06a)', () => {
     expect(said(p, { ...up, gold: 1, goldShown: true })).toBe('The first sale. Your gold is counted here.');
     expect(step('stall-earns').look).toEqual({ ui: '[data-ui="gold-open"]' });
     expect(said(p, { ...up, gold: 12, goldShown: true, blockPrice: 10 }, READ + 0.1)).toBe('Gold buys Blocks. Buy one.');
-    // (Home 06a2) A moment, like the sale: said before the morning's standing notes (a shut building, something ripe, no empty homes).
+    // (Home 06a2) A moment, like the sale: said before the morning's standing notes (something ripe, no empty homes).
     const busy = past('people', 'orchard', 'apples', 'stall-buy', 'stall-earns');
     busy.taught.delete('homes');
-    expect(show(busy, { ...up, gold: 12, goldShown: true, blockPrice: 10, shut: true, ripe: true })).toBe('buy-block');
+    expect(show(busy, { ...up, gold: 12, goldShown: true, blockPrice: 10, ripe: true })).toBe('buy-block');
     expect(step('buy-block').point?.(factsAt(up))).toEqual([{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }]);
     expect(show(p, { ...up, gold: 2, goldShown: true, knows: { ...up.knows, buying: true } }, 0.2)).not.toBe('buy-block');
     expect(p.taught.has('buy-block')).toBe(true);

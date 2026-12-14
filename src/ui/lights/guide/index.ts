@@ -329,7 +329,6 @@ export function createGuide(o: {
       plot: pencilOn(o.stage)?.entry ?? null,
       goldShown: goldHere(e),
       blockPrice: e.blockPrice(1),
-      shut: producers.some((p) => !p.staffed && p.kind !== 'route'),
       flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
       ripe: e.ripe().length > 0,
       pencil: !!visible('[data-ui="pencil"]'),
@@ -790,10 +789,6 @@ export function createGuide(o: {
       case 'ripe': {
         const r = e.ripe()[0];
         return r ? cellPoint(r.at, 1.5) : null;
-      }
-      case 'shut': {
-        const p = e.producers().find((x) => !x.staffed && x.kind !== 'route');
-        return p ? cellPoint(p.at, 1.4) : null;
       }
       case 'yard': {
         const y = e.yards()[0];

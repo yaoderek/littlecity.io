@@ -54,7 +54,7 @@ describe('the chain, one piece named at a time', () => {
     expect(step('chain-bakery').point?.(factsAt(bought({ chain: { ...up, plazas: 1 }, inHand: 'house' })))).toEqual([{ world: 'shop' }]);
     // (06b3) All three up and nobody at the bakery: the guide does not ask for hands. The card says what the
     // Flag's offer waits for, and a home's wish is pointed at for her tap to say it.
-    const all = bought({ chain: { ...up, plazas: 1, bakery: true }, shut: true, blocks: 3, offer: { people: 6, goods: 1 } });
+    const all = bought({ chain: { ...up, plazas: 1, bakery: true }, blocks: 3, offer: { people: 6, goods: 1 } });
     expect(STEPS.some((x) => x.id === 'chain-hands')).toBe(false);
     expect(show(before('chain-save'), { ...all, homes: 7 })).toBe('people-wait');
     expect(cardLine(factsAt(all))).toBe('6 more people, then the Flag');
@@ -95,9 +95,8 @@ describe('the chain, one piece named at a time', () => {
     expect(show(r, short)).toBe('wish-goods');
     expect(show(r, { ...short, asked: { kind: 'hands', piece: 'bakery', by: 'home' } }, 4)).toBe('wish-answer');
     expect(r.taught.has('wish-goods')).toBe(false);
-    // Nothing between the first Block and the Flag says "…is shut. Build a home beside it."
-    expect(step('shut').when(factsAt({ ...short, shut: true }))).toBe(false);
-    expect(step('shut').when(factsAt({ ...short, shut: true, knows: { ...KNOWS, buying: false } }))).toBe(true);
+    // (Home 12b) No step speaks of a shut place: every place works the moment it stands.
+    expect(STEPS.some((x) => x.id === 'shut')).toBe(false);
   });
 
   test('a town that never bought a Block, or already carries loaves, is told nothing of the chain', () => {
