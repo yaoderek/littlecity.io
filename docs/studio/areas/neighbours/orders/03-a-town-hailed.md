@@ -114,3 +114,13 @@ All pass, and the typecheck is clean.
 From lights/main with 02 merged (the methods are reached through `neighboursOf(e)`). Port 5339 (5311 is held by
 an old preview not ours). One other browser agent runs beside you (Sea 17b, port 5338): one short run at a time.
 A town met by sailing near starts at 30 with no +5 until your hail act is in: make the hail the way a town is met.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged (the Free build line, typecheck, eslint clean; towns, acts, neighbours and scene tests pass). Fixed on the trunk
+after it: the gift's three lines pruned from the eight translations; the cog's `route` scene befriends both towns
+after its cogs are launched (standing falls on its own now). Decided: the scene opens five columns off her pier,
+inside her reach, so "Hail <name>" shows at once. Seen by the director on seeds 7 and 12 (`hail5.png`,
+`hail12.png`, `hail5-e.png`): the word over her berth, then her name large and "Haverstock here. Well met,
+neighbour." over her pier: right. Wrong in it: after the hail her berth still says "Hail <name>" (hailed, it should
+say what a second E does); her name sits at the screen's left edge, half off her roofs. Both go to 03b with the card's
+own list. `TownsHost.seen` and `announce` stay for 05.
