@@ -1,0 +1,276 @@
+// (Sea 21) One way alongside any pier, pure. Owner: Voyage (./voyage.ts `comeAlongside` runs it).
+//
+// Asked for a pier (its columns), she is laid beside it:
+//
+//   the place    beside one of its columns' open sides (water there), along the pier, a hand's width off, her whole
+//                hull clear of land, docks and every other hull; the place where most of the pier runs along her side
+//                first, then the nearest by water (`placesBy`)
+//   the way      over the water (the sea's own path search, `seaPath`, as "Sail there" and the launch use it) from
+//                where she lies to a point abreast of the place, out from the pier; round its corners if the open side
+//                is the far one (`wayAlongside`)
+//   coming in    at a walking pace along that way, her bow along it and round to the pier's line over the last
+//                columns, then in sideways from abreast to the place (`stepAlongside`). A step that would lay her
+//                deeper in what is solid or in another hull is tried holding her heading, then turning where she is;
+//                held up too long, she cannot, and says so
+//
+// No clock and no chance: time comes in through `stepAlongside(…, dt)`.
+
+import { distanceToLand, seaPath } from '@/world/big/finds';
+import { depthIn, SOLID_TOL } from './solid';
+import { deepestIn, directionOf, headingOf, turnFrom, type HullBox, type Solid } from './sailing';
+
+/** Water between her side and the pier lying alongside (columns): a hand's width. */
+export const HAND = 0.06;
+/** Columns a second along the way: a walking pace. */
+export const PACE = 1.3;
+/** Columns a second the last move in, sideways. */
+export const SIDE_PACE = 0.5;
+/** Degrees a second her bow comes round, at most. */
+export const TURN = 60;
+/** How far out from the place she may come abreast of it before the move in (columns, nearest first). */
+const ABREAST = [1.1, 1.6, 2.2, 3];
+/** Seconds she may be held up (no step clear) before she cannot. */
+const HELD = 1.5;
+/** Places tried for a way over the water (the best by distance and how well they lie along the pier). */
+const TRIED = 8;
+
+export interface Pose {
+  x: number;
+  z: number;
+  heading: number;
+}
+
+/** A column of a pier. */
+export interface Cell {
+  x: number;
+  z: number;
+}
+
+/** Where she will lie, where she comes abreast of it, and the way there over the water (points, hers first). */
+export interface Lie {
+  place: Pose;
+  abreast: Pose;
+  way: { x: number; z: number }[];
+}
+
+/** The pier's columns along her side lying at `p` (how well she lies along it). */
+function alongPier(p: Pose, long: number, beam: number, cells: ReadonlySet<string>): number {
+  const [fx, fz] = directionOf(p.heading);
+  // Her side toward the pier: the columns just past it, a step at a time along her length.
+  let n = 0;
+  for (const s of [-1, 1]) {
+    let here = 0;
+    for (let a = -long / 2 + 0.25; a <= long / 2 - 0.25 + 1e-9; a += 0.5) {
+      const ox = p.x + fx * a - fz * s * (beam / 2 + HAND + 0.5), oz = p.z + fz * a + fx * s * (beam / 2 + HAND + 0.5);
+      if (cells.has(`${Math.floor(ox)},${Math.floor(oz)}`)) here++;
+    }
+    n = Math.max(n, here);
+  }
+  return n;
+}
+
+/**
+ * Every place she may lie alongside the pier: beside each column's open side, along it, a hand's width off, clear of
+ * what is solid and of `others`; with how many steps of her length the pier runs along her side.
+ */
+export function placesBy(cells: readonly Cell[], size: readonly [long: number, beam: number], solid: Solid, others: readonly HullBox[] = []): { p: Pose; along: number }[] {
+  const [long, beam] = size;
+  const set = new Set(cells.map((c) => `${c.x},${c.z}`));
+  const off = 0.5 + beam / 2 + HAND;
+  const out: { p: Pose; along: number }[] = [];
+  const seen = new Set<string>();
+  for (const c of cells) {
+    const cx = c.x + 0.5, cz = c.z + 0.5;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      if (solid(cx + dx, cz + dz)) continue;
+      for (const slide of [0, 0.5, -0.5, 1, -1]) {
+        const x = cx + dx * off - dz * slide, z = cz + dz * off + dx * slide;
+        for (const heading of [headingOf(-dz, dx), headingOf(dz, -dx)]) {
+          const k = `${x.toFixed(2)},${z.toFixed(2)},${Math.round(heading)}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const box = { x, z, heading, long, beam };
+          if (depthIn(solid, box) > SOLID_TOL || deepestIn(box, others) > 0) continue;
+          out.push({ p: { x, z, heading }, along: alongPier(box, long, beam, set) });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** The rectangle lies clear at every quarter column from `a` to `b` (her heading held). */
+function clearLine(a: Pose, b: Pose, long: number, beam: number, solid: Solid, others: readonly HullBox[]): boolean {
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const n = Math.max(1, Math.ceil(d / 0.25));
+  for (let k = 0; k <= n; k++) {
+    const box = { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n, heading: b.heading, long, beam };
+    if (depthIn(solid, box) > SOLID_TOL || deepestIn(box, others) > 0) return false;
+  }
+  return true;
+}
+
+/**
+ * Her place alongside the pier and the way there from `her` over the water (`mask`: 1 solid, the world's columns,
+ * `size` a side), or null: no place fits, or none can be reached.
+ */
+export function wayAlongside(cells: readonly Cell[], her: Pose, hull: readonly [long: number, beam: number], solid: Solid, mask: Uint8Array, size: number, others: readonly HullBox[] = []): Lie | null {
+  const [long, beam] = hull;
+  const places = placesBy(cells, hull, solid, others);
+  if (!places.length) return null;
+  const most = Math.max(...places.map((q) => q.along));
+  // (Along the pier first: each half column of her length with no pier beside it counts as a column and more of way.)
+  const short = (q: { along: number }): number => (most - q.along) * 1.2;
+  const rank = (q: { p: Pose; along: number }): number => Math.hypot(q.p.x - her.x, q.p.z - her.z) + short(q);
+  const tried = places.sort((a, b) => rank(a) - rank(b)).slice(0, TRIED);
+  const dl = distanceToLand(mask, size, 4);
+  const cell = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size;
+  const from = cell(her.x, her.z);
+  // (Another hull's columns, with room for her half beam round it, are no way for her: the search goes round them.)
+  const hulled = new Set<number>();
+  for (const o of others) {
+    const r = Math.hypot(o.long, o.beam) / 2 + beam / 2 + 0.3;
+    const [fx, fz] = directionOf(o.heading);
+    for (let z = Math.floor(o.z - r); z <= Math.floor(o.z + r); z++)
+      for (let x = Math.floor(o.x - r); x <= Math.floor(o.x + r); x++) {
+        const dx = x + 0.5 - o.x, dz = z + 0.5 - o.z;
+        if (Math.abs(dx * fx + dz * fz) <= o.long / 2 + beam / 2 + 0.3 && Math.abs(-dx * fz + dz * fx) <= o.beam / 2 + beam / 2 + 0.3) hulled.add(cell(x + 0.5, z + 0.5));
+      }
+  }
+  let best: { lie: Lie; cost: number } | null = null;
+  for (const q of tried) {
+    // Abreast of the place, out from the pier: her hull clear there and all the way in.
+    const c = cells.find((k) => Math.abs(k.x + 0.5 - q.p.x) < 0.5 + beam / 2 + HAND + 1.01 && Math.abs(k.z + 0.5 - q.p.z) < 0.5 + beam / 2 + HAND + 1.01);
+    const [fx, fz] = directionOf(q.p.heading);
+    // (Out: across her, away from the pier column she lies by.)
+    let ox = -fz, oz = fx;
+    if (c && (q.p.x - (c.x + 0.5)) * ox + (q.p.z - (c.z + 0.5)) * oz < 0) [ox, oz] = [-ox, -oz];
+    let abreast: Pose | null = null;
+    for (const a of ABREAST) {
+      const p = { x: q.p.x + ox * a, z: q.p.z + oz * a, heading: q.p.heading };
+      if (clearLine(p, q.p, long, beam, solid, others)) {
+        abreast = p;
+        break;
+      }
+    }
+    if (!abreast) continue;
+    const goal = cell(abreast.x, abreast.z);
+    let way: { x: number; z: number }[] | null = null;
+    if (from === goal || Math.hypot(abreast.x - her.x, abreast.z - her.z) < 1.5) way = [{ x: her.x, z: her.z }, { x: abreast.x, z: abreast.z }];
+    else
+      for (const [clear, round] of [[2, true], [1, true], [1, false]] as const) {
+        const p = seaPath(size, dl, (i) => (dl[i]! >= clear && !(round && hulled.has(i))) || i === from || i === goal, from, (i) => i === goal);
+        if (!p) continue;
+        way = [{ x: her.x, z: her.z }];
+        for (let k = 2; k < p.length - 2; k += 2) way.push({ x: (p[k]! % size) + 0.5, z: Math.floor(p[k]! / size) + 0.5 });
+        way.push({ x: abreast.x, z: abreast.z });
+        break;
+      }
+    if (!way) continue;
+    let len = 0;
+    for (let k = 1; k < way.length; k++) len += Math.hypot(way[k]!.x - way[k - 1]!.x, way[k]!.z - way[k - 1]!.z);
+    // (And the way she comes in: her bow along the last of the way, not turned about at the pier.)
+    const last = way[way.length - 2]!, come = headingOf(abreast.x - last.x, abreast.z - last.z);
+    const cost = len + short(q) + (Math.abs(turnFrom(come, q.p.heading)) / 90) * 2.5;
+    if (!best || cost < best.cost) best = { lie: { place: q.p, abreast, way }, cost };
+  }
+  return best?.lie ?? null;
+}
+
+/** Coming alongside, step by step (`stepAlongside`). */
+export interface Coming {
+  lie: Lie;
+  /** Lengths along the way to each point. */
+  lens: number[];
+  /** How far along the way she is (columns). */
+  s: number;
+  phase: 'way' | 'in';
+  /** The move in: from where she was abreast, how far in (0 to 1). */
+  from: Pose | null;
+  u: number;
+  /** Seconds held up with no step clear. */
+  held: number;
+}
+
+export function comingOf(lie: Lie): Coming {
+  const lens = [0];
+  for (let k = 1; k < lie.way.length; k++) lens.push(lens[k - 1]! + Math.hypot(lie.way[k]!.x - lie.way[k - 1]!.x, lie.way[k]!.z - lie.way[k - 1]!.z));
+  return { lie, lens, s: 0, phase: 'way', from: null, u: 0, held: 0 };
+}
+
+/** The point `s` columns along a way. */
+function pointAt(way: readonly { x: number; z: number }[], lens: readonly number[], s: number): { x: number; z: number } {
+  let k = 1;
+  while (k < lens.length - 1 && lens[k]! < s) k++;
+  const a = way[k - 1]!, b = way[k] ?? a;
+  const u = Math.max(0, Math.min(1, (s - lens[k - 1]!) / (lens[k]! - lens[k - 1]! || 1)));
+  return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };
+}
+
+/**
+ * A frame of coming alongside: `boat` moved along the way (its x, z, heading and speed written). 'going', 'done' (she
+ * lies alongside, still) or 'cannot' (held up: she lies where she got to).
+ */
+export function stepAlongside(c: Coming, boat: Pose & { speed: number }, hull: readonly [long: number, beam: number], solid: Solid, others: readonly HullBox[], dt: number): 'going' | 'done' | 'cannot' {
+  const [long, beam] = hull;
+  const deep = (q: Pose): number => Math.max(depthIn(solid, { ...q, long, beam }), deepestIn({ ...q, long, beam }, others));
+  const now = deep(boat);
+  const ok = (q: Pose): boolean => deep(q) <= Math.max(SOLID_TOL, now) + 1e-9;
+  const turnTo = (from: number, to: number): number => {
+    const d = turnFrom(from, to);
+    return (((from + Math.sign(d) * Math.min(Math.abs(d), TURN * dt)) % 360) + 360) % 360;
+  };
+  const { lie, lens } = c;
+  const len = lens[lens.length - 1]!;
+  let want: Pose;
+  if (c.phase === 'way') {
+    const left = len - c.s;
+    // Her bow along the way (a point a little ahead), round to the pier's line over the last columns.
+    const ahead = pointAt(lie.way, lens, c.s + 1.5);
+    const aim = left < 2 || Math.hypot(ahead.x - boat.x, ahead.z - boat.z) < 0.3 ? lie.place.heading : headingOf(ahead.x - boat.x, ahead.z - boat.z);
+    const heading = turnTo(boat.heading, aim);
+    // Eased off and on; she makes little way while her bow is far off it.
+    const off = Math.abs(turnFrom(heading, aim));
+    const pace = PACE * Math.max(0.25, Math.min(1, (c.s + 0.5) / 2, (left + 0.3) / 2)) * Math.max(0, 1 - off / 75);
+    const s = Math.min(len, c.s + pace * dt);
+    want = { ...pointAt(lie.way, lens, s), heading };
+    // (Her bow held from coming round where she is: a little way on along it as she is, and round again from there.)
+    const creep = { ...pointAt(lie.way, lens, Math.min(len, c.s + PACE * 0.3 * dt)), heading: boat.heading };
+    const step = [want, { x: want.x, z: want.z, heading: boat.heading }, { x: boat.x, z: boat.z, heading }, creep].find(ok);
+    if (step) {
+      boat.speed = Math.hypot(step.x - boat.x, step.z - boat.z) / Math.max(dt, 1e-6);
+      [boat.x, boat.z, boat.heading] = [step.x, step.z, step.heading];
+      // (Held up only while she makes no way along it: turning where she is, the way blocked.)
+      const on = step === creep ? Math.min(len, c.s + PACE * 0.3 * dt) : step.x === want.x && step.z === want.z ? s : c.s;
+      c.held = step === want || on > c.s ? 0 : c.held + dt;
+      c.s = on;
+    } else c.held += dt;
+    if (c.s >= len - 1e-6 && Math.abs(turnFrom(boat.heading, lie.place.heading)) < 0.5) {
+      boat.heading = lie.place.heading;
+      c.phase = 'in';
+      c.from = { x: boat.x, z: boat.z, heading: boat.heading };
+      c.held = 0;
+    }
+  } else {
+    const from = c.from!;
+    const d = Math.hypot(lie.place.x - from.x, lie.place.z - from.z) || 1e-6;
+    const u = Math.min(1, c.u + (SIDE_PACE * dt) / d);
+    const e = u * u * (3 - 2 * u);
+    want = { x: from.x + (lie.place.x - from.x) * e, z: from.z + (lie.place.z - from.z) * e, heading: lie.place.heading };
+    if (ok(want)) {
+      boat.speed = Math.hypot(want.x - boat.x, want.z - boat.z) / Math.max(dt, 1e-6);
+      [boat.x, boat.z, boat.heading] = [want.x, want.z, want.heading];
+      c.u = u;
+      c.held = 0;
+    } else c.held += dt;
+    if (c.u >= 1) {
+      boat.speed = 0;
+      return 'done';
+    }
+  }
+  if (c.held > HELD) {
+    boat.speed = 0;
+    return 'cannot';
+  }
+  return 'going';
+}

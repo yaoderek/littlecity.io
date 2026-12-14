@@ -6,10 +6,10 @@
 // again she says her want again. The boat takes a load on at Home's pier ("Take on 10 apples", the good the
 // nearest town's open want asks) and gives it to her at hers; the carrying is drawn by ./hail.show.ts.
 //
-// (Neighbours 03b) Before the crates move she is brought in alongside the pier, as Sea 17b's davit brings its boat in:
-// turned and moved abreast of the pier's head, then in sideways until a hand's width of water lies between her side
-// and the pier (`bringingIn`; ./hail.show.ts waits for it). The crates then go over the pier's edge, never across
-// open water.
+// (Neighbours 03b, Sea 21) Before the crates move she is brought in alongside the pier: the voyage's one way
+// alongside (src/empire/voyage/alongside.ts, `comeAlongside`) brings her round to its open side over the water and
+// lays her a hand's width off it (`bringingIn`; ./hail.show.ts waits for it). The crates then go over the pier's
+// edge, never across open water.
 //
 // The sea's acts (src/life/lights/sea/acts/{hail,take-on,give}.act.ts) read the towns from here: ./start.ts
 // hands them in (`useTownsAtSea`) and plays the lines (`tickHail`). With none handed in (the Free build, a
@@ -24,8 +24,7 @@ import mole from '../lighthouses/mole/mole.rules';
 import { num, t } from '@/i18n';
 import type { WorldTown } from '@/world/big/towns';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { directionOf, headingOf, hullOf, overlapOf, turnFrom, type Afloat, type Boat, type HullBox, type Solid } from '@/empire/voyage/sailing';
-import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
+import { directionOf } from '@/empire/voyage/sailing';
 import { fromHer, type ActTarget, type ActWorld } from '../sea/acts/act';
 import { sayAtSea } from '../sea/show';
 
@@ -35,14 +34,8 @@ export const LOAD = 10;
 export const TOWN_REACH = 6;
 /** Seconds each of her lines is held, at least (and a little more for a long one). */
 const LINE_LIFE = 3.4;
-/** (03b) Water between her side and the pier lying alongside (columns): a hand's width, as Sea 17b's davit leaves it. */
-export const HAND = 0.06;
-/** (03b) How far out from her place alongside she is brought abreast of it, before the last move in sideways. */
-const ABREAST = 0.9;
-/** (03b) Seconds to come abreast: at least this, and this much more a column of the way and a right angle of turn. */
-const IN_MIN = 1.1, IN_COL = 0.32, IN_TURN = 0.8;
-/** (03b) Seconds of the last move in, sideways. */
-const IN_SIDE = 0.8;
+/** (03b) Water between her side and the pier lying alongside (columns): a hand's width (the voyage's, Sea 21). */
+export { HAND } from '@/empire/voyage/alongside';
 
 /** A place and way for her to lie (columns, degrees). */
 export interface Pose {
@@ -51,20 +44,8 @@ export interface Pose {
   heading: number;
 }
 
-/** She is being brought in: her pose eased along `legs` (abreast, then alongside), each leg `dur` seconds. */
-interface Bringing {
-  boat: Pose & { speed: number; throttle: number };
-  legs: Pose[];
-  dur: number[];
-  leg: number;
-  /** How often the leg has been run again to make up a lag. */
-  again: number;
-  t: number;
-  from: Pose;
-  /** Her rectangle's depth in what is solid, and whether she may be laid there (none given: anywhere). */
-  deep: ((q: Pose) => number) | null;
-}
-let bringing: Bringing | null = null;
+/** (Sea 21) The voyage asked to bring her alongside (its `coming` says she is still on her way). */
+let bringing: Pick<Voyage, 'coming'> | null = null;
 
 /** A place to stand (world units: x, the foot's y, z). */
 export interface Spot {
@@ -260,65 +241,17 @@ export function townActNear(w: ActWorld): boolean {
   return near(takeOnTargets(w)) || near((inUse?.towns ?? []).filter((tw) => seenAt(w, tw)).map(townTarget));
 }
 
-// ── alongside (03b) ──
-
-/**
- * Where she lies alongside a pier's head (a column, x + 0.5): beside one of its open sides, along it, a hand's width
- * off, clear of land and of every other hull, the place nearest her (and least turn) first; null: none fits.
- */
-export function alongsideOf(head: { x: number; z: number }, her: Pose, size: readonly [long: number, beam: number], solid: Solid, others: readonly HullBox[] = []): Pose | null {
-  const [long, beam] = size;
-  const cx = Math.floor(head.x) + 0.5, cz = Math.floor(head.z) + 0.5;
-  const off = 0.5 + beam / 2 + HAND;
-  let best: { p: Pose; score: number } | null = null;
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-    if (solid(cx + dx, cz + dz)) continue;
-    // (Along the pier, not across its end: a side whose neighbours along it are pier too is the pier's long side.)
-    const side = (solid(cx - dz, cz + dx) ? 1 : 0) + (solid(cx + dz, cz - dx) ? 1 : 0);
-    for (const along of [0, 0.5, -0.5, 1, -1]) {
-      const x = cx + dx * off - dz * along, z = cz + dz * off + dx * along;
-      for (const heading of [headingOf(-dz, dx), headingOf(dz, -dx)]) {
-        const box = { x, z, heading, long, beam };
-        if (depthIn(solid, box) > SOLID_TOL || others.some((o) => overlapOf(box, o) > 0)) continue;
-        const score = Math.hypot(x - her.x, z - her.z) + Math.abs(turnFrom(her.heading, heading)) / 60 + Math.abs(along) * 0.6 - side * 1.5;
-        if (!best || score < best.score) best = { p: { x, z, heading }, score };
-      }
-    }
-  }
-  return best?.p ?? null;
-}
+// ── alongside (03b; Sea 21: the voyage's one way in) ──
 
 /** The voyage's own pieces an act's world may carry (the full voyage has them; a test's may not). */
-type Full = Partial<Pick<Voyage, 'solid' | 'hulls'>>;
+type Full = Partial<Pick<Voyage, 'comeAlongside' | 'pierAt' | 'coming'>>;
 
-/** Bring her in alongside the pier's head at `head`; false: no pier, or no place there fits (she lies where she is). */
+/** Bring her in alongside the pier whose column is `head`; false: no pier, or no place by it she can reach (she lies where she is). */
 function bringIn(w: ActWorld, head: { x: number; z: number } | null): boolean {
   const v = w.voyage as ActWorld['voyage'] & Full;
-  if (!head || !v.solid) return false;
-  const size = hullOf(w.voyage.craft.kind);
-  // (The voyage hands her out read-only; she is laid in place here as the salvage heaves her to, src/life/lights/finds/heave.ts.)
-  const her = w.voyage.boat as Boat;
-  const others = (v.hulls?.() ?? []).filter((o: Afloat) => Math.hypot(o.x - head.x, o.z - head.z) < 8);
-  const to = alongsideOf(head, her, size, v.solid, others);
-  if (!to) return false;
-  // Abreast of her place, out from the pier, then in sideways.
-  const cx = Math.floor(head.x) + 0.5, cz = Math.floor(head.z) + 0.5;
-  const ox = to.x - cx, oz = to.z - cz, od = Math.hypot(ox, oz) || 1;
-  const abreast = { x: to.x + (ox / od) * ABREAST, z: to.z + (oz / od) * ABREAST, heading: to.heading };
-  const way = Math.hypot(abreast.x - her.x, abreast.z - her.z);
-  const turn = Math.abs(turnFrom(her.heading, to.heading)) / 90;
-  const solid = v.solid;
-  bringing = {
-    boat: her,
-    legs: [abreast, to],
-    dur: [IN_MIN + way * IN_COL + turn * IN_TURN, IN_SIDE],
-    leg: 0,
-    again: 0,
-    t: 0,
-    from: { x: her.x, z: her.z, heading: her.heading },
-    deep: (q) => depthIn(solid, { ...q, long: size[0], beam: size[1] }),
-  };
-  her.speed = 0;
+  if (!head || typeof v.comeAlongside !== 'function' || typeof v.pierAt !== 'function') return false;
+  if (!v.comeAlongside(v.pierAt(head.x, head.z))) return false;
+  bringing = v as Pick<Voyage, 'coming'>;
   return true;
 }
 
@@ -329,37 +262,8 @@ export function bringAlongside(w: ActWorld, id: string): boolean {
 
 /** She is being brought in alongside now (./hail.show.ts waits before the crates move). */
 export function bringingIn(): boolean {
+  if (bringing && !bringing.coming) bringing = null;
   return bringing !== null;
-}
-
-/** Eases her in (tickHail): smooth from where she was to abreast, then in; a step that would lay her deeper in a pier is not taken. */
-function stepBringing(dt: number): void {
-  const b = bringing;
-  if (!b) return;
-  b.t += dt;
-  const to = b.legs[b.leg]!;
-  const k = Math.min(1, b.t / b.dur[b.leg]!);
-  const e = k * k * (3 - 2 * k);
-  const d = turnFrom(b.from.heading, to.heading);
-  const q = { x: b.from.x + (to.x - b.from.x) * e, z: b.from.z + (to.z - b.from.z) * e, heading: (((b.from.heading + d * e) % 360) + 360) % 360 };
-  const her = b.boat;
-  // A step that would lie deeper in what is solid is tried holding her heading, then turning where she is; if all
-  // three would, she stops where she is. The legs end where she got to, and the last is run again to make up a lag.
-  const ok = (p: Pose): boolean => !b.deep || b.deep(p) <= Math.max(SOLID_TOL, b.deep(her)) + 1e-9;
-  const step = [q, { x: q.x, z: q.z, heading: her.heading }, { x: her.x, z: her.z, heading: q.heading }].find(ok);
-  if (!step) {
-    bringing = null;
-    return;
-  }
-  [her.x, her.z, her.heading, her.speed, her.throttle] = [step.x, step.z, step.heading, 0, 0];
-  if (k < 1) return;
-  b.t = 0;
-  b.from = { x: her.x, z: her.z, heading: her.heading };
-  const off = Math.hypot(her.x - to.x, her.z - to.z) > 0.02 || Math.abs(turnFrom(her.heading, to.heading)) > 1;
-  if (off && b.again++ < 3) return;
-  b.leg++;
-  b.again = 0;
-  if (b.leg >= b.legs.length) bringing = null;
 }
 
 /** Home's pier's head: the standing column nearest her berth (world units, a column's middle), or null. */
@@ -474,7 +378,6 @@ export function giveTown(w: ActWorld, id: string): boolean {
 
 /** Plays her lines (./start.ts calls it each frame). */
 export function tickHail(dt: number): void {
-  stepBringing(dt);
   if (!queue.length) return;
   wait -= dt;
   if (wait > 0) return;
