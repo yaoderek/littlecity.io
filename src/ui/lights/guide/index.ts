@@ -373,10 +373,7 @@ export function createGuide(o: {
   const answerOf = (e: Empire, w: Pick<Wish, 'home' | 'good'>): Tapped => {
     const ask = (e as Partial<Empire>).wishAnswer;
     if (typeof ask !== 'function') return { note: null, entry: '' };
-    const a = ask.call(e, w);
-    // The shut pieces that take a worker before the one asked about (a hive waits for every other piece).
-    const ahead = a?.kind === 'hands' ? e.producers().filter((p) => !p.staffed && p.kind !== 'route' && p.at !== a.piece.at && (a.piece.kind === 'hives' || p.kind !== 'hives')).length : 0;
-    return tapped(a, { people: e.people, homes: e.homes, ahead }, (piece) => piece === 'house' || e.specials().some((sp) => sp.piece === piece));
+    return tapped(ask.call(e, w), (piece) => piece === 'house' || e.specials().some((sp) => sp.piece === piece));
   };
   /**
    * (Home 06b3) A square is in plain sight: on the screen, and not under the tray, its tabs, the note or a
@@ -563,24 +560,14 @@ export function createGuide(o: {
   };
   /**
    * (Home 06b3) Where the piece in hand would answer the tapped wish: the open square in plain sight nearest
-   * that home's door where the rules say it would (`wouldAnswer`: on foot, never along the grid); for a shut
-   * piece nobody lives near, a square for a home beside it.
+   * that home's door where the rules say it would (`wouldAnswer`: on foot, never along the grid).
    */
   const findAnswer = (): (P2 & { y: number }) | null => {
     if (!asking) return null;
     const e = empire();
     const w = asking.w;
-    let cx = keyX(w.at), cz = keyZ(w.at), reach = 10, piece = asking.said.piece;
-    let ok = (q: P2): boolean => !!e.wouldAnswer(w, piece as never, key(q.x, level(q.x, q.z), q.z))?.answers;
-    if (asking.said.kind === 'hands') {
-      const a = e.wishAnswer(w);
-      if (!a || a.kind !== 'hands') return null;
-      cx = keyX(a.piece.at);
-      cz = keyZ(a.piece.at);
-      reach = 4;
-      piece = 'house';
-      ok = () => true;
-    }
+    const cx = keyX(w.at), cz = keyZ(w.at), reach = 10, piece = asking.said.piece;
+    const ok = (q: P2): boolean => !!e.wouldAnswer(w, piece as never, key(q.x, level(q.x, q.z), q.z))?.answers;
     const see = inSight();
     const cands: P2[] = [];
     for (let x = cx - reach; x <= cx + reach; x++) for (let z = cz - reach; z <= cz + reach; z++) if ((x !== cx || z !== cz) && bare(x, z) && offFire(x, z) && canBlock(x, z, piece) && see({ x, z })) cands.push({ x, z });
