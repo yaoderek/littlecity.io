@@ -71,7 +71,7 @@ Seen: `?empire=new&ready=heavy` (the existing scene, one column inside the first
 the "too rough beyond your light" note and the arrow at the bottom edge; hold W for the taking lines, turn back
 for "Safe water". Not looked at in a built game (no browser in this order).
 
-Checks: `turnback.test.ts` 9 tests and `src/i18n/content.test.ts` (63 together) pass; `at-helm.test.ts` and
+Checks: `turnback.test.ts` 10 tests and `src/i18n/content.test.ts` (63 together) pass; `at-helm.test.ts` and
 `sea/berth/scenes.test.ts` (load start.ts) pass; `tsc --noEmit` clean; eslint clean on the four files; Free
 build `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` unchanged.
 
