@@ -49,3 +49,10 @@ Result and the director's notes: all of it).
 What the mend or the oil costs. The salvage (17). The pier's look.
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main at 48f94a83 or later. Since this order was written: Sea 19, 19b and 19c made everything
+built solid to every craft (`src/empire/voyage/solid.ts`): alongside means against the pier's solid, never in
+it; read 19's and 19c's Results. Line 8, if turns allow, only to see: 19c's card line when a lane is walled
+off (`src/life/lights/ships/way.lines.ts`, shown in `src/ui/lights/shipyard.ts`) and an idle ship moved out of
+a quay on load: `way-card.png`, `moved-ship.png`; say what is wrong, change nothing there.

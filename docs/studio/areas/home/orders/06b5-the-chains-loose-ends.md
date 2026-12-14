@@ -174,3 +174,10 @@ the fire's own hit sphere in `landfall.system.ts` cover its square too, so a tap
 times, and a stall over 45 s there is named with the gold in hand. Also: no pale House preview on the fire's
 square while the fire's note is up (seen in `fire-tap.png`).
 Seen by the director at fca2e545 in the builder's fire-tap.png and bakery-named.png: the fire built up with nothing laid on it, Bakery on the ground.
+
+## Director's notes (after the merge of 06b5b, 2026-12-14)
+Merged at 78ab3039 (the Free build line, typecheck, eslint clean). The e2e failure was this order's: the
+opening's test laid its first House beside the fire, where the fire's flames now take the tap (right for the
+player); the test keeps off the fire and its neighbours (48f94a83) and passes 2 of 2. The one line in
+`src/ui/interface.ts` stays (Empire only). The ripe arrow under its bubble and the bubble unseen at night
+(the 51 s stall on seed 12) are a fix card for the next free browser after 16b.
