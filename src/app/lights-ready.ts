@@ -550,15 +550,29 @@ export function town(st: Stage): { last: string | null } {
   return { last };
 }
 
-/** Builds a group of key pieces together, one shift for all, nearest seed 7's columns first (no shift if they fit). */
+/**
+ * Builds a group of key pieces together, one shift for all, nearest seed 7's columns first (no shift if they fit).
+ * A place that leaves a home nobody reaches is given back and the next is tried (seed 1's `works`: the field walled
+ * a home off).
+ */
 function nudge(st: Stage, group: readonly Piece[]): void {
+  st.look();
+  const cut = st.e.unreached().length;
   for (let r = 0; r <= 8; r++) {
     for (let dx = -r; dx <= r; dx++) {
       for (let dz = -r; dz <= r; dz++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
         const moved = group.map((p): Piece => ({ ...p, cols: p.cols.map(([x, z]): [number, number] => [x + dx, z + dz]) }));
         if (!st.fitsAll(moved)) continue;
-        if (st.build(moved).length === group.length) return;
+        const was = st.b.world;
+        const built = st.build(moved);
+        if (built.length === group.length) {
+          st.look();
+          if (st.e.unreached().length <= cut) return;
+        }
+        st.b.world = was;
+        for (const id of built) st.at.delete(id);
+        st.look();
       }
     }
   }
