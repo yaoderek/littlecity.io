@@ -114,3 +114,11 @@ Asks.
 - The pencil lines are the game's own pencil (the marked squares' style from 06b5); thin, warm, few. If there are
   more than about five takers, draw the nearest five.
 - The held piece's lines must cost nothing when nothing is held, and stay under the 4 ms edit budget when one is.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged; typecheck clean; eslint clean on the changed files; ripe, reach, away tag, i18n,
+goods and ready: 39 files, 153 passed. Seen on the preview: `.context/director/d-away.png` (the paper tag under the
+count: Market stall ×2 384, Bakery 231, Shop 231, The rest 256) and `d-goods.png` (three kinds of bubble). The held
+Stall's pencil lines seen in the builder's `06c-held-piece.png` from the built game. The Esc change in
+`src/ui/interface.ts` is Empire only (`nav`). Left: the timber mark's square bubble (spar-hand, jobs.css), wool carried
+as washing, the old away line's translations.
