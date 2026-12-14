@@ -107,3 +107,10 @@ cost.
 step) goes before you and adds the boat's four steps to the guide from `Empire.boatSteps()`: your "To do" lists
 them like any other step, with their gold. If Sea 16 has not merged when you start, say so and list what the
 guide has. Home 10 owns the coin and the gold a second: call what it left for the Discovery's coin.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 46e732d4. Seen in `ready=wish`: the goal line opens the card, "Next: answer a wish" in full ink,
+"Raise the Flag" fainter, three to try (Pier, Park, Plinth and statue) with pieces, Blocks and gold; its button
+beside the almanac's, the same size. Typecheck, eslint, `src/ui/lights` (234 tests) and the Free build line clean.
+- Asks become fix cards: `names.ts` skips the ground name while an unlock note shows it; the Windmill's
+  price known before its step. The logbook's "workers" lines, if any, go with Home 12.
