@@ -7,7 +7,7 @@ import { defineScene } from '@/app/ready/scene';
 export default defineScene({
   id: 'fire-circle',
   name: 'Fire circle: the first night',
-  sees: 'The first night: the two settlers sit on logs by the fire, one with a fiddle, sparks rising, long shadows across the sand. Nothing to tap.',
+  sees: 'The first night: the landing\'s two sit side by side on their logs by the fire, one with a fiddle, sparks rising. Nothing to tap.',
   from: 'night',
   make: ({ look }) => ({ ...look, zoom: 3.2 }),
 });

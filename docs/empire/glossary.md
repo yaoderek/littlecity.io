@@ -428,3 +428,10 @@ At dusk the town sits round the fire on logs and crates; a fiddle, a child chasi
 | zh | ja | ko | es | pt | fr | de | tr |
 |---|---|---|---|---|---|---|---|
 | 围炉夜话 | 焚き火を囲んで | 모닥불 곁에서 | junto al fuego | à volta da fogueira | autour du feu | am Feuer | ateşin başında |
+
+## The lamplighter (all languages)
+From the first dusk after the Flag she walks the town's paths and lights each lamp with her pole as she touches it, or a lantern at each door where there are no lamps; at the end of the night she walks round again and puts them out (Home 08e).
+
+| zh | ja | ko | es | pt | fr | de | tr |
+|---|---|---|---|---|---|---|---|
+| 点灯人 | 点灯夫 | 점등원 | la farolera | a acendedora de candeeiros | l'allumeuse de réverbères | die Laternenanzünderin | fenerci |
