@@ -145,6 +145,15 @@ export function assaultWay(
   return { way, opening };
 }
 
+/**
+ * (Neighbours 06) Her watcher's way: as an assault's from her harbour's mouth toward the town, to the first open
+ * water of the player's light (`light`: the light field's bytes, 2 clear) within WATCH_FAR of it, else WATCH_NEAR.
+ */
+export function watchWay(height: Uint8Array, size: number, light: Uint8Array | null, from: { x: number; z: number }, to: { x: number; z: number }): ReturnType<typeof assaultWay> {
+  const near = (c: number, r: number): boolean => Math.hypot((c % size) - to.x, Math.floor(c / size) - to.z) <= r;
+  return assaultWay(height, size, from, to, (c) => near(c, WATCH_NEAR) || (light?.[c] === 2 && near(c, WATCH_FAR)));
+}
+
 /** Each ship's way out from her berth to the harbour's mouth (world points). */
 function exitsOf(n: WorldNation, from: readonly number[]): Way[] {
   const mouth = { x: n.mouth.x + 0.5, z: n.mouth.z + 0.5 };
@@ -193,10 +202,8 @@ export function startNations(host: NationsHost): Nations {
   /** One longship out from her harbour to the edge of the player's light (at once: already lying there). */
   const watch = (n: WorldNation, atOnce: boolean): void => {
     if (watchers.has(n.id)) return;
-    const to = host.treasury() ?? plan.landing.fire;
     const m = host.mask();
-    const near = (c: number, r: number): boolean => Math.hypot((c % size) - to.x, Math.floor(c / size) - to.z) <= r;
-    const path = assaultWay(host.height, size, n.mouth, to, (c) => near(c, WATCH_NEAR) || (m.size === size && m.bytes[c] === 2 && near(c, WATCH_FAR)));
+    const path = watchWay(host.height, size, m.size === size ? m.bytes : null, n.mouth, host.treasury() ?? plan.landing.fire);
     if (!path) return;
     const st = stateOf(n.id);
     const busy = new Set(show.fleets.filter((f) => f.nation === n.id).flatMap((f) => f.from));

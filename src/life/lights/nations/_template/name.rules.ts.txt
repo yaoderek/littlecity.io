@@ -1,0 +1,17 @@
+// <Name> (a nation): her home, what she sends, what makes her notice you, her lines and colours, how she falls.
+//
+// Its bag (`state.content['nation-<name>']`) holds nothing: her state is the rules' `state.nations['<name>']`.
+
+import { defineNation } from '@/empire/lights/neighbours/nations';
+
+export default defineNation({
+  id: '<name>',
+  home: { parts: ['palisade', 'gate', 'leaf', 'watchfire', 'longhouse', 'hut', 'jetty'], share: [0.5, 0.6] },
+  sends: { raider: '<raider>', foe: 'longship' },
+  notices: { chapter: 6, reach: 40 },
+  lines: { noticed: 'nation-<name>.noticed' },
+  warns: 'redSails',
+  colours: { sail: '#3d5a80', stripe: '#f2e8cf', smudge: '#3d5a80' },
+  falls: { by: 'war', lighthouse: 6 },
+  tribute: null,
+});

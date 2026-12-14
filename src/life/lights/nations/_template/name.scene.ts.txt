@@ -1,0 +1,13 @@
+// <Name> noticed: `?empire=new&ready=<name>`. What the picture shows, in a sentence.
+
+import { defineScene } from '@/app/ready/scene';
+
+export default defineScene({
+  id: '<name>',
+  name: '<Name>',
+  sees: 'Chapter 6, by day: what the player sees of her.',
+  from: 'noticed',
+  make({ look }) {
+    return look;
+  },
+});

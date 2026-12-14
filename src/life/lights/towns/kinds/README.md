@@ -14,7 +14,7 @@ who comes from her pier. Today `harbour/` covers every character.
    - `makes`: by character, the goods one of which a town of it makes (match the town-maker's `MAKES`);
    - `wants`: want folders' names in order (`../wants/`);
    - `lines`: keys of its lines file: `greet` by stance (`wary`, `neutral`, `friendly`), `makes` ({good}),
-     `terms` ({gold}: her price to join), `redSails` (said while a red-sails fort is placed and not yet met);
+     `terms` ({gold}: her price to join), `redSails` (said, when she is not wary, of a nation placed and not yet met: `../../nations/`);
      each may use {town};
    - `pier`: by stance, `{ trader: 'seldom' | 'calls', crew, fishers, ashore }`, drawn by the towns' show.
    Pure, like any `*.rules.ts`.

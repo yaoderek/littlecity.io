@@ -1,0 +1,20 @@
+// <Name> in the nation slot: her entry's numbers, her lines in every language, and the parts she is built of.
+import { describe, expect, test } from 'vitest';
+import { allRaiders } from '@/life/lights/fighting/raiders';
+import { NATION_PIECES } from '@/parts/lights/nations';
+import lines from './<name>.lines';
+import nation from './<name>.rules';
+
+describe('<name>', () => {
+  test('her home, what she sends and how she falls', () => {
+    for (const p of nation.nation.home.parts) expect(NATION_PIECES[p]).toBeTypeOf('function');
+    expect(allRaiders().some((r) => r.name === nation.nation.sends.raider)).toBe(true);
+    expect(nation.nation.falls.lighthouse).toBeGreaterThan(0);
+  });
+
+  test('her noticed line is in every language', () => {
+    const langs = Object.values(lines.byLang);
+    expect(langs.length).toBe(9);
+    for (const lang of langs) expect((lang as Record<string, unknown>)[nation.nation.lines.noticed]).toBeTruthy();
+  });
+});

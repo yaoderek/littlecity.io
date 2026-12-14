@@ -20,7 +20,7 @@ import * as THREE from 'three';
 export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders' | 'fort' | 'fort-taken' | 'sails' | 'smudge';
 const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'sails', 'smudge'];
 /** Pixels: a nation's smudge across (a wash, under every mark). */
-export const SMUDGE_PX = 96;
+export const SMUDGE_PX = 120;
 /** Marks that can be tapped (the finds', and Stage 3's survivor towns and their smoke; Stage 5a's forts). */
 const TAPPABLE = new Set<MarkArt>(['wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'fort', 'fort-taken']);
 /** Tappable marks that never merge with the finds (a town is always itself, a fort too). */
