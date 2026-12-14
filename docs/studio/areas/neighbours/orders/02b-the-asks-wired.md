@@ -38,3 +38,57 @@ Nothing in `src/life/**` or `src/ui/**` but a lines file if line 2 needs one.
 
 ## Read
 `docs/studio/HOW-TO-WORK.md`. `02-the-towns-rules.md`: its Result, Asks and Director's notes.
+
+## Result (the builder fills this in, then stops)
+
+Done (branch `studio/neighbours/02b-the-asks-wired`, commits b1e29244, a4304cca, bc9a55a4 and this one):
+1. Guns. A new `src/empire/lights/neighbours/guns.ts` holds the rule: `gunFiredAt(ctx, x, z)` cools every town not
+   joined within TOWN_REACH of where a gun was fired from by 10; `neighboursOf(e).gunFired` now calls it, and
+   `gunFiredBy(empire, x, z)` is the same for the shell's jobs (a fake empire without it is passed over). It is called
+   once a shot (a galleon's six balls at one click are one shot) from: the ship's gun by her hand (`fireAt`) and at a
+   foe (`fire`, the act's) in `src/life/lights/sea/acts/gun.rules.ts`; the fleet's ships firing by themselves
+   (`shoot` in `src/life/lights/fighting/fleet/fleet.rules.ts`); a Cannon in her hand (`src/empire/jobs/gun.ts`); the
+   flagship's broadside at the helm (`src/empire/jobs/flagship.ts`). The duel's foes do not call it. Tested in
+   `src/empire/lights/neighbours/guns.test.ts`: her hand's shot near a met town -10 (a shot while loading nothing),
+   her shot at a foe -10, the far town nothing each time, a foe's shots in the town's reach nothing, the fleet's
+   first shot -10 near and nothing far, a joined town untouched, the empire's call the same as the rules'.
+2. The chain's hold. `load()` loads nothing while `neighboursBag(s).hold` has a load in it. Its refusals are now one
+   `loadable()` with a reason each, read by `chainLoading(e).loadWhy(what, craft)` ('hold', 'sunk', 'carrying',
+   'craft', 'full', 'owed', 'gold', 'blocks', 'cargo'); its loads are unchanged otherwise. The line
+   `chain.hold-full` ("The hold has a town's load in it: land that first") is in `chain.lines.ts` in nine languages.
+   Tested in `src/empire/lights/lighthouses/price.test.ts` (the hold full: nothing aboard, no gold spent, 'hold';
+   the same save with the hold empty loads; the other reasons).
+3. The gift goes. `gift` is out of `lights-api.ts`, the neighbours rules, `giftStanding` and STANDING's
+   `giftGold`/`giftDayMax`. `raidFrom` writes her town's standing to 62 (12 over friendly) into the snapshot after
+   the deals, WRITTEN with what it stands for, and grants 250 less gold (the gift's); `befriend` writes each town to
+   friendly + FRIENDLY_CLEAR in one snapshot, WRITTEN, instead of twelve days of gifts (the route scene no longer
+   plays those days). `raids.test.ts` writes Hale's standing (it already made the empire again from a snapshot).
+   A save holding `giftDay` and `given` loads with them dropped: tested in `neighbours.test.ts`.
+4. Tests run, all passing: `src/empire/lights/neighbours`, `src/empire/lights/fighting`,
+   `src/empire/lights/lighthouses`, `src/empire/lights/raids.test.ts`, `war.test.ts`, `towns.test.ts`,
+   `src/life/lights/lighthouses`, `src/life/lights/sea/acts/gun.test.ts`, `src/life/lights/fighting/fleet/fleet.test.ts`,
+   `src/life/lights/fighting/duel`, `src/empire/jobs/gun.test.ts`, `flagship.test.ts`, `src/i18n`, every test in
+   `src/app/ready` and `src/app/lights-ready.test.ts` (the raid scene's town friendly and warning, the route's two
+   friendly towns). Typecheck and eslint on every changed file pass. Free digest unchanged (78d81893…).
+
+Not done: no picture (no browser in this order).
+
+Outside "Yours to touch", said plainly:
+- `src/empire/lights/shared/state.ts`: two lines. The gift's `giftDay` and `given` were in the towns' type and read
+  on load there; dropping them on load (line 3) could be done nowhere else.
+- The two rules files under `src/life/**` (gun.rules.ts, fleet.rules.ts) got the one call each: line 1 names them
+  ("the rules that fire for her", "the fleet's broadside").
+
+Traps:
+- Before this order the raid scene's town stood at about 48 (30, two deals +4 each, the gift +10), not friendly,
+  since Neighbours 02 made a deal +4; the written 62 fixes that, and the scene's test now holds for that reason.
+- A Cannon in her hand cools a town only if one stands within 12 columns of the Cannon: in the game that is rare.
+
+Asks:
+- Sea (`src/life/lights/sea/start.ts`, `loadNow`): when `load` answers 0, ask `chainLoading(empire).loadWhy(what)`
+  and say `chain.hold-full` for 'hold' (it says "Not enough gold" today whatever the reason).
+- Fighting/Defence: a Cannon firing by itself in a raid (the base battery driven by
+  `src/life/lights/raid/defence.system.ts`) and the Stage 5a sea fight's own crews (`src/life/lights/battle/fight.ts`,
+  `fire(…, false)` for her side) do not call `gunFired`: neither is in this order's files.
+- Director: whether `loadWhy` (like the Neighbours methods) should be named in the `Empire` type; it is read with
+  `chainLoading(e)` for now.
