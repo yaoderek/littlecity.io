@@ -134,3 +134,8 @@ from teaching." `chooseLast` and its dry run are deleted; the last house is the 
      care with the digest.
 3. The rules (`src/empire/lights/home/staff.ts`, `rules.ts`, `answer.ts`) still keep `staffed` and `worker` and
    comments about staffing. Players never read them; a Rules card could rename or simplify them.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at b36d1982. The Asks: the two unused locale lines stay (unread, harmless); the dead board meshes,
+`setMillsStill` and the rules' `staffed` become one fix card (a Rules tidy, after the cores; Free build's
+files only with the digest checked).
