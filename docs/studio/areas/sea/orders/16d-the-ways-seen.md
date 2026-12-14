@@ -91,3 +91,10 @@ Stage (the rules are not told the sea there): check for Docks near `homeBerth`, 
 three columns round a berth does not wall: her berth is moved to the nearest clear water outside it.
 
 **Asks.** The map's sea (item 5) and the creek take-on want a fresh order.
+
+## After the merge (director, 2026-12-14)
+Merged at `4f47adcc`. The Free line unchanged, typecheck and eslint clean; voyage, ready/ships, towns and ships: 22
+files, 124 passed. `roundHulls` leaves her own hull and the towed one out (`hulls()` does). Seen on the preview:
+`.context/director/d-walled.png`, the cog's card reads "Something you built blocks her way. She waits at her berth."
+Seen there too: the goal card in `ready=route` says "make them happy" (no happiness on an Empire's bar: a fix card);
+the "Gun · 250 gold" price tag sits over her ship's sail. Left for 16e: the creek take-on on seed 12, the map's sea.
