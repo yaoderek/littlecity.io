@@ -48,11 +48,24 @@ import { createGuide, type Guide, type GuideSource } from './guide';
 import chainLines from './guide/chain.lines';
 import { createFlagName, townName } from './guide/town-name';
 import { flagOn, RAISE } from '@/life/lights/flag.system';
+// Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
+import { createLogbook, type Logbook } from './logbook';
+import logbookLines from './logbook.lines';
+import almanacLines from './almanac.lines';
+import { createUnlockNotes, type UnlockNotes } from '../unlock';
+import { celebrate } from '@/life/feedback/celebrate';
+import { FEEDBACK } from '@/style/animation';
+import type { GuideEntry } from '@/guide/entries';
+import type { TownView } from '@/render/api';
+import { el } from '../dom';
+import { blockIcon } from './block-icon';
+import { COIN } from './count';
+import { discoveryName } from './names';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
-import { CELL_H } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 
 export interface LightsHost {
   /** The Empire being played. */
@@ -73,6 +86,8 @@ export interface LightsHost {
 
 /** The goal line peeks out under the count this long when the goal moves on, ms (the card never opens by itself). */
 const PEEK_MS = 6000;
+/** (Home 09) A Discovery's stars are drawn about this many px across whatever the zoom (Free build's STAR_PX). */
+const STAR_PX = 24;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
 const MAP_ZOOM = 0.5;
 
@@ -81,6 +96,8 @@ export interface LightsUi {
   readonly tray: LightsTray;
   readonly gold: Card;
   readonly asks: Card;
+  /** (Home 09) The logbook: To do and To try; the goal line, the guide's note and its own button open it. */
+  readonly logbook: Logbook;
   /** The game the player's hand edits through (the game's rules, then the Empire). */
   readonly handGame: Game;
   /** Chapter 3's finds: their names, map pins and cards (null without a view or a list). */
@@ -246,10 +263,42 @@ export function createLightsUi(o: {
           stage: view.stage,
           worldToScreen: (p) => seenOnScreen(view as never, p as [number, number, number]),
           tray: () => (tray ? { el: tray.el, inHand: tray.state.idle ? null : tray.state.item } : null),
-          asksOpen: () => asks.isOpen,
+          asksOpen: () => asks.isOpen || logbook.isOpen,
           traderTop: () => (empire().traderHere() ? (o.host.towns?.traderTop?.() ?? null) : null),
+          openLog: () => toggle(logbook),
         })
       : null;
+  // (Home 09) The logbook: the guide's To do, the almanac's three To try (no Found: the almanac keeps that).
+  const logbook: Logbook = createLogbook(empire, {
+    todo: () => guide?.todo() ?? [],
+    show: (steps) => guide?.show(steps) ?? false,
+    pencil: (entry) => (view ? pencilEntry(view.stage, entry) : false),
+    fire: () => {
+      const p = view ? firePoint(view.stage) : null;
+      return p && view ? view.worldToScreen([p.x, p.y, p.z]) : null;
+    },
+  });
+  // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
+  // stars), with what it paid under the name. The coin for its gold rises to the count by itself
+  // (src/life/lights/discovery.system.ts, `coinFrom`); a tap on the words opens the almanac there.
+  const unlocks: UnlockNotes | null = view ? createUnlockNotes(view as unknown as TownView, (id) => (only(asks), almanac.openAt(id))) : null;
+  const unlocked = (d: { entry: string; at: CellKey; gold: number; blocks: number }): void => {
+    if (!view || !unlocks) return;
+    const at: Vec3 = [keyX(d.at) + 0.5, (keyY(d.at) + 1) * CELL_H, keyZ(d.at) + 0.5];
+    const [ax, ay] = view.worldToScreen(at);
+    const [bx, by] = view.worldToScreen([at[0] + 1, at[1], at[2]]);
+    const [cx, cy] = view.worldToScreen([at[0], at[1], at[2] + 1]);
+    const perUnit = Math.max(1, (Math.hypot(bx - ax, by - ay) + Math.hypot(cx - ax, cy - ay)) / 2);
+    celebrate(view.stage, { at, size: 1, scale: STAR_PX / (perUnit * FEEDBACK.unlockStarSize) });
+    unlocks.show({ id: d.entry, name: discoveryName(d.entry) } as unknown as GuideEntry, at);
+    const node = unlocks.el.lastElementChild;
+    if (!node) return;
+    const pay: HTMLElement[] = [];
+    if (d.blocks > 0) pay.push(el('span', { attrs: { 'data-pay': 'blocks' } }, [el('span', { html: blockIcon('lc-logbook-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: almanacLines.line('almanac.pay', { n: d.blocks }) })]));
+    // (Before the town knows gold a Discovery pays Blocks only: the rules give it no gold.)
+    if (d.gold > 0) pay.push(el('span', { attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: logbookLines.line('logbook.pay-gold', { gold: goldText(d.gold) }) })]));
+    if (pay.length) node.append(el('span', { class: 'lc-unlock-pay', attrs: { 'data-ui': 'unlock-pay' } }, pay));
+  };
   // (Home 06b) A wish over a door: one small picture, the three worst at a time; a tap opens the almanac at
   // the building that would answer it.
   const wishes = view
@@ -273,7 +322,7 @@ export function createLightsUi(o: {
     ? createFlagName({ name: nameOfTown, worldToScreen: (p) => view.worldToScreen(p), raise: RAISE })
     : null;
   const only = (c: Card): void => {
-    for (const other of [gold, asks]) if (other !== c) other.close();
+    for (const other of [gold, asks, logbook]) if (other !== c) other.close();
     finds?.close();
     towns?.close();
     fire?.close();
@@ -285,7 +334,7 @@ export function createLightsUi(o: {
     only(c);
     c.open();
   };
-  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(asks), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(logbook), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
   // The Blocks tile rises as the cards land (Derek): ./blocks-shown.ts, told by the town's flights.
   const shownBlocks = createShownBlocks(empire().blocks, performance.now());
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
@@ -314,6 +363,7 @@ export function createLightsUi(o: {
     opened: () => {
       gold.close();
       asks.close();
+      logbook.close();
       tray?.closePopups();
     },
   });
@@ -330,7 +380,10 @@ export function createLightsUi(o: {
       if (b.n > 0 && !view) lightsTray.bump();
     }),
     // Steady income only ticks the number (Derek 2026-12-09); the coin bumps for one-time pay alone.
-    empire().on('discovered', (d) => d.gold > 0 && count.bump(true)),
+    empire().on('discovered', (d) => {
+      if (d.gold > 0) count.bump(true);
+      unlocked(d);
+    }),
     empire().on('earned', (p) => p.why !== undefined && p.why !== 'rate' && p.why !== 'auto' && count.bump(true)),
     empire().on('traded', () => count.bump(true)),
     // Round A (Keep the fire in): the first night's fire never fell to embers.
@@ -378,6 +431,7 @@ export function createLightsUi(o: {
     tray: lightsTray,
     gold,
     asks,
+    logbook,
     handGame,
     finds,
     towns,
@@ -409,11 +463,14 @@ export function createLightsUi(o: {
       tray = t0;
       root = r;
       r.classList.add('lc-lights');
-      r.append(count.el, gold.el, asks.el);
+      r.append(count.el, gold.el, asks.el, logbook.el);
+      if (unlocks) r.append(unlocks.el);
       // The almanac's button stands where Free build's does (put away in an Empire: almanac.css).
       const guideButton = r.querySelector<HTMLElement>('[data-ui="guide-button"]');
       if (guideButton) guideButton.insertAdjacentElement('afterend', almanac.button);
       else r.append(almanac.button);
+      // (Home 09) The logbook's button beside the almanac's, the same size.
+      almanac.button.insertAdjacentElement('afterend', logbook.button);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (wanted) r.append(wanted.el);
@@ -496,7 +553,7 @@ export function createLightsUi(o: {
     },
     closeAll() {
       const a = gold.close();
-      const b = asks.close();
+      const b = asks.close() || logbook.close();
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
@@ -508,6 +565,7 @@ export function createLightsUi(o: {
     frame() {
       count.show();
       names?.frame();
+      unlocks?.frame();
       const key = goalKey();
       if (key !== goalWas) {
         goalWas = key;
@@ -558,7 +616,7 @@ export function createLightsUi(o: {
         else if (g) delete g.dataset.guide;
       }
       // The goal pill steps aside while a card is open under the count (the card says its line).
-      count.el.classList.toggle('lc-lights-carded', gold.isOpen || asks.isOpen);
+      count.el.classList.toggle('lc-lights-carded', gold.isOpen || asks.isOpen || logbook.isOpen);
       finds?.frame(map);
       if (lightsTray.specialsChanged()) {
         fitTray();
@@ -575,12 +633,13 @@ export function createLightsUi(o: {
         refreshIn = 0;
         gold.refresh();
         asks.refresh();
+        logbook.refresh();
       }
     },
     get quietHand() {
       return quietHand;
     },
-    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'almanac' : null, flag: view ? flagOn(view.stage) : null }),
+    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'almanac' : logbook.isOpen ? 'logbook' : null, flag: view ? flagOn(view.stage) : null }),
     dispose() {
       for (const off of offs) off();
       flyTargets(null, null);
@@ -602,6 +661,8 @@ export function createLightsUi(o: {
       root?.classList.remove('lc-lights', 'lc-lights-map');
       for (const n of [count.el, gold.el, lightsTray.side, lightsTray.tag]) n.remove();
       almanac.dispose();
+      logbook.dispose();
+      unlocks?.el.remove();
     },
   };
   return api;

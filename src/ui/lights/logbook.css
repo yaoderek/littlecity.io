@@ -1,0 +1,66 @@
+/* The Empire's logbook (Home 09, ./logbook.ts). Owner: Home. Its sheet is the almanac's paper (almanac.css:
+   .lc-almanac, .lc-almanac-sheet, .lc-almanac-page); here only what is its own. */
+
+/* Before the first Discovery the corner holds the logbook alone (almanac.css hides it while the almanac's
+   button is hidden): the logbook is there from the first roof. */
+.lc-lights .lc-corner-guide:has([data-ui='logbook-open']:not([hidden])) { display: flex; }
+
+/* To do: one line each, the drawing, the order in ink, under it what it costs and what it pays. */
+.lc-logbook-list { display: grid; gap: 2px; }
+.lc-logbook-row {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 5px 6px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: var(--lc-ink);
+  text-align: start;
+  cursor: pointer;
+}
+.lc-logbook-row:hover { background: color-mix(in srgb, var(--lc-ink) 7%, transparent); }
+.lc-logbook-row:focus-visible { outline: 2px dashed var(--lc-ink); }
+/* The first is the one to do now, in full ink; the next two fainter. */
+.lc-logbook-row[data-rank='0'] { background: color-mix(in srgb, #f6c66a 18%, transparent); }
+.lc-logbook-row[data-rank='1'] { opacity: 0.6; }
+.lc-logbook-row[data-rank='2'] { opacity: 0.42; }
+.lc-logbook-pic { display: grid; place-items: center; width: 34px; height: 34px; }
+.lc-logbook-pic .lc-icon { width: 32px; height: 32px; display: block; }
+.lc-logbook-good { width: 26px; height: 26px; display: block; color: var(--lc-ink); }
+.lc-logbook-words { display: grid; gap: 1px; min-width: 0; }
+.lc-logbook-words b { font-size: 14px; font-weight: 800; line-height: 1.2; }
+.lc-logbook-row[data-rank='1'] b, .lc-logbook-row[data-rank='2'] b { font-size: 13px; font-weight: 700; }
+.lc-logbook-terms { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 80%, transparent); }
+.lc-logbook-cost, .lc-logbook-gain, .lc-logbook-pays { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.lc-logbook-pays { gap: 6px; }
+.lc-logbook-arrow { font-weight: 800; color: color-mix(in srgb, var(--lc-ink) 55%, transparent); }
+.lc-logbook-block { width: 16px; height: 16px; display: block; }
+.lc-logbook-terms .lc-coin { width: 16px; height: 16px; display: block; }
+.lc-logbook-terms .lc-logbook-good { width: 18px; height: 18px; }
+/* Done: ticked, struck through, then gone. */
+.lc-logbook-tick .lc-icon { width: 24px; height: 24px; display: block; }
+.lc-logbook-done { cursor: default; animation: lc-logbook-leave 1.8s ease-in forwards; }
+.lc-logbook-done b { text-decoration: line-through; text-decoration-thickness: 2px; }
+@keyframes lc-logbook-leave {
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.lc-logbook-nothing { margin: 2px 0 4px; font-size: 13px; font-style: italic; color: color-mix(in srgb, var(--lc-ink) 70%, transparent); }
+/* To try: the almanac's three drawings, under them Blocks and gold. */
+.lc-logbook-tries { border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
+.lc-logbook-tries[hidden] { display: none; }
+.lc-logbook-trypay { display: grid; justify-items: center; gap: 1px; }
+.lc-logbook-trypay .lc-coin { width: 18px; height: 18px; display: block; }
+@media (prefers-reduced-motion: reduce) { .lc-logbook-done { animation: none; } }
+
+/* (Home 09) A Discovery's unlock words (src/ui/unlock.ts, Free build's) and under them what it paid. */
+.lc-unlock .lc-unlock-pay { display: flex; justify-content: center; gap: 8px; margin-top: 2px; font-size: 13px; font-weight: 800; color: var(--lc-ink); }
+.lc-unlock .lc-unlock-pay > span { display: inline-flex; align-items: center; gap: 3px; margin: 0; font-size: inherit; color: inherit; }
+.lc-unlock-pay .lc-logbook-block, .lc-unlock-pay .lc-coin { width: 17px; height: 17px; display: block; }
