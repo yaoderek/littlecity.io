@@ -110,6 +110,54 @@ lies in `names.ts` with the unlock note in `src/ui/lights/index.ts`, both now mi
 3. The chain stalls on seed 7 between "No empty homes" and "A Windmill costs 90 gold" for over 40 s (the
    rules' gold, not this order's).
 
+### Second builder (branch `studio/home/06b5b-the-chains-loose-ends`, from fca2e545)
+Pictures are in `.context/home-06b5/`, taken on the built game at 1440 × 900 unless said.
+
+- **The Flag's square, at night on sand: seen.** `flag-square.png` (from the seed 12 play, the Flag's step):
+  a gold square with an ink edge on open firelit sand left of the fire, the arrow over it, clear of the fire,
+  the homes and the field. Wrong: nothing I can see.
+- **5. The note keeps clear of the tray's open row: done, seen.** `note-two-lines.png` (note 687 to 737, the
+  House's kinds from 745) and `note-two-lines-1024.png` (note 487 to 537, kinds from 545). The note goes
+  above any `.lc-pop` open over the tray (`guide/index.ts`). Found in line 7 and fixed in the same place: the
+  note also goes above its own marked square and that square's arrow (seed 12's House square lay under the
+  note and the tap fell on the note: `st4.png` shows it before the fix).
+- **6. "This door" ringed: done, seen.** `this-door.png`: the apples bubble over the asking home is ringed
+  (a second `lc-tutor-ring`, `data-ui="tutor-door"`) while "Market stall: too far from this door" is up.
+  Wrong: the ring is faint against the orange roof.
+- **7. Seed 12 timed: `e12.log`.** One play can't run past four minutes, so the page's clocks run 4× fast
+  (`play.mjs --warp 4`; the rules run at 61 frames a second, so nothing is lost; a 2× run, `e12-warp2.log`,
+  matched a plain run to within 2 s). Times are game seconds from `ready=first-sale`: first sale 11, buy a
+  Block 48, Garden 57 (laid by 71), save for the Windmill 131, Windmill 229, Plaza 239, bakery 260 (unlocked
+  283), chain carried 297, wish 310, answer 318, fire 415, Flag offered 431, **Flag raised 441**. Stretches
+  over 30 s: saving for the Windmill, 131 to 229 (98 s, gold 48 to 90, broken by short "No empty homes" and
+  "ripe" notes); and **a stall of 51 s, 350 to 401, with 47 to 147 gold in hand**, 11 people: the "Something
+  is ripe" arrow points at a tree below its bubble, at night no bubble is drawn (`e12-baker-3.png`), and eight
+  taps under the arrow gathered nothing. Before the square fix the same play never reached the Flag in 887 s:
+  stuck from 353 s at 11 people with gold rising 63 to 737 (`e12-before.log`).
+- **The logbook cards: done.** The Windmill's line shows 90 gold before its step (`todo.ts`, a test). A find
+  told by its unlock note is not written on the ground (`names.ts`, `index.ts`); seen in `e12-bakery-0.png`:
+  "Bakery" once, in the unlock note. Also: the logbook says "1 more person, then the Flag" (was "1 more
+  people"), in all nine languages (`chain.lines.ts`, `steps.ts`, a test).
+- **The fire's own hit: done, seen.** `fireHit` in `src/life/lights/landfall.system.ts`: the sphere and a low
+  slab over its whole square (a test: straight-down taps on the four corners hit at levels 0 to 3, the next
+  squares miss). `fire2.log`: off the guide, a tap opened the fire's pill. The fire's arrow now sits on the
+  flames (`e12-fire.png`).
+- **No pale House on the fire: done, seen.** `fire2-hover.png`: the pointer under the arrow with a House in hand,
+  no preview. This needed one line in `src/ui/interface.ts` (`ghostOf` asks `lightsUi.noPreview`), outside my
+  files.
+
+Checks: `tsc --noEmit` clean; eslint clean on the changed files; `src/ui/lights/guide` (4 files, 79 passed),
+`landfall.test.ts` (11 passed). `lights.e2e.test.ts`: 2 of 2 fail at the first House (162, not 163) — **on
+fca2e545's own sources as well**, so it was already failing before this work. Old saves: nothing new is kept.
+The Free build line is `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+### Asks (second builder)
+1. `lights.e2e.test.ts` fails on lights/main (fca2e545): the first House click places nothing. The owner of the
+   opening should look.
+2. The ripe arrow: it should point at the bubble, and the bubble should show at night (51 s stall on seed 12).
+   This is in the guide's ripe target and the bubble drawing; I ran out of turns before fixing it.
+3. `src/ui/interface.ts` has one line for the fire's no-preview; its owner should know.
+
 ## Director's notes (2026-12-13, before the start)
 Home 09 (the logbook), 12 and 12b (no workers: every place works the moment it stands; the guide's shut step and
 the "nobody to work it" answers are gone) have merged. Anything in 06b3's list about a shut place or hands is
