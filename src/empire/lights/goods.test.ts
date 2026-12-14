@@ -163,11 +163,13 @@ describe('wishes', () => {
 });
 
 describe('gold', () => {
-  test('the core set with 14 people at the Flag makes 0.8 to 1.2 gold a second', () => {
+  // Home 12 (8d0ad894, Derek's wish: every place works and pays the moment it stands, no workers) took the
+  // rate from about 1.0 to 1.74: no place waits for hands now. The band is that measured rate, plus or minus 15%.
+  test('the core set with 14 people at the Flag makes 1.48 to 2.0 gold a second', () => {
     const e = settled(coreSet(true, 0));
     expect(e.people).toBe(14);
-    expect(e.rate).toBeGreaterThanOrEqual(0.8);
-    expect(e.rate).toBeLessThanOrEqual(1.2);
+    expect(e.rate).toBeGreaterThanOrEqual(1.48);
+    expect(e.rate).toBeLessThanOrEqual(2.0);
   });
 
   test('ready=away: two hours away pays under 2,000 gold (each till full at 40 loads, paid once)', () => {
