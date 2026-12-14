@@ -8,7 +8,7 @@ import { clearAhead, headingOf, hullFits } from '@/empire/voyage/sailing';
 import { keyX, keyY, keyZ } from '@/core/grid';
 import { berthOf, solidOf, type Mooring } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
-import { pierRuns, pierSea, type P2 } from './pier-run';
+import { columnTops, HOME_VIEW, pierRuns, pierSea, type P2 } from './pier-run';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
 export interface SeaSpot {
@@ -135,7 +135,7 @@ export function goldTo(st: Stage, gold: number): void {
 }
 
 /**
- * Her pier built as the guide marks it (./pier-run.ts: the nearest run of three squares to the wreck that the
+ * Her pier built as the guide marks it (./pier-run.ts: in sight first, the nearest run of three squares to the wreck that the
  * rules' test passes), of real Docks; the first run the rules then count as her pier. Its squares, or null.
  */
 export function herPier(st: Stage, seed: number): P2[] | null {
@@ -145,7 +145,9 @@ export function herPier(st: Stage, seed: number): P2[] | null {
   const ground = { water: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE] === 0, land: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE]! > 0, block: (c: number) => st.b.world.blocks.has(c as never) };
   // (Sea 16b) Never a run that closes water: the ways from her berth to the towns stay open.
   const sea = pierSea({ size: EMPIRE_SIZE, height: h, blocks: st.b.world.blocks.keys(), wrecks: st.g.plan.finds.filter((f) => f.kind === 'wreck'), from: homeBerth(st, seed), towns: st.g.plan.towns ?? [] });
-  for (const run of pierRuns(ground, wreck, { sea, max: 12 })) {
+  // (Sea 16c) In sight from the view the town opens on first: never behind a roof.
+  const view = { ...HOME_VIEW, top: columnTops(EMPIRE_SIZE, h, st.b.world.blocks.keys()) };
+  for (const run of pierRuns(ground, wreck, { sea, max: 12, view })) {
     for (const q of run) st.b.block('dock', q.x, 0, q.z);
     st.look();
     if (st.e.boat.pier) return run;

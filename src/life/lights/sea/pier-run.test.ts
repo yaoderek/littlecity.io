@@ -2,7 +2,7 @@
 // away across a spit she would be brought all the way round.
 import { describe, expect, test } from 'vitest';
 import { key, type CellKey } from '@/core/grid';
-import { closesWater, HULL_CLEAR, offHull, pierRuns, wayOver, WRECK_CLEAR, type PierGround, type PierSea } from './pier-run';
+import { closesWater, columnTops, hiddenFrom, HOME_VIEW, HULL_CLEAR, lieAt, offHull, pierRuns, runInSight, wayOver, WRECK_CLEAR, type PierGround, type PierSea } from './pier-run';
 import type { DrawnWay } from '@/empire/voyage/keepoff';
 import { hullOf } from '@/empire/voyage/sailing';
 
@@ -135,5 +135,60 @@ describe('a first pier never closes water (Sea 16b)', () => {
     const runs = pierRuns(g, her);
     expect(runs.length).toBeGreaterThan(0);
     for (const r of runs) for (const q of r) expect(offHull(her, q.x, q.z)).toBeGreaterThanOrEqual(HULL_CLEAR);
+  });
+});
+
+describe('the pier squares in sight (Sea 16c)', () => {
+  // A shore along the south (rows 10 to 12 land), the open sea north; the wreck on the sand.
+  const SHORE = [...Array.from({ length: 10 }, () => '.'.repeat(30)), '############W#################', '#'.repeat(30), '#'.repeat(30)];
+
+  test('a point is hidden by what stands between it and the eye, never by what stands behind it', () => {
+    // (Yaw 45: the eye lies toward +x, +z.)
+    const wall = (x: number, z: number): number => (x === 6 && z === 6 ? 5 : 0);
+    expect(hiddenFrom(HOME_VIEW, wall, { x: 5.5, y: 0.42, z: 5.5 })).toBe(true);
+    expect(hiddenFrom(HOME_VIEW, wall, { x: 7.5, y: 0.42, z: 7.5 })).toBe(false);
+    expect(hiddenFrom(HOME_VIEW, () => 0, { x: 5.5, y: 0.42, z: 5.5 })).toBe(false);
+  });
+
+  test('a house is as high as its cell and a roof; a Dock in the water lies low', () => {
+    const height = new Uint8Array(4 * 4);
+    height[1] = 1;
+    const top = columnTops(4, height, [key(1, 1, 0), key(2, 0, 0)]);
+    expect(top(1, 0)).toBeCloseTo(2 * 0.8 + 0.45);
+    expect(top(2, 0)).toBeLessThan(0.8);
+    expect(top(3, 3)).toBe(0);
+  });
+
+  test('a run in sight wins over a nearer one hidden behind a building; then the nearest', () => {
+    const { g, wreck } = ground(SHORE);
+    const near = pierRuns(g, wreck, { max: 1 })[0]!;
+    // (Nothing in the way: the view changes nothing.)
+    expect(pierRuns(g, wreck, { max: 1, view: { ...HOME_VIEW, top: () => 0 } })[0]).toEqual(near);
+    // A tall house just toward the eye from the nearest run.
+    const top = (x: number, z: number): number => (x >= near[0]!.x + 1 && x <= near[0]!.x + 2 && z >= 7 && z <= 10 ? 6 : 0);
+    expect(runInSight(HOME_VIEW, top, near, lieAt(near, g.water, g.block))).toBe(false);
+    const runs = pierRuns(g, wreck, { max: 3, view: { ...HOME_VIEW, top } });
+    expect(runs[0]).not.toEqual(near);
+    expect(runInSight(HOME_VIEW, top, runs[0]!, lieAt(runs[0]!, g.water, g.block))).toBe(true);
+    // (The hidden one is still offered, after those in sight.)
+    expect(pierRuns(g, wreck, { view: { ...HOME_VIEW, top } }).at(-1)).toBeDefined();
+    // Of those in sight, the nearest by water first.
+    const all = pierRuns(g, wreck, {});
+    const seen = all.filter((r) => runInSight(HOME_VIEW, top, r, lieAt(r, g.water, g.block)));
+    expect(runs[0]).toEqual(seen[0]);
+  });
+
+  test('her lying alongside counts: squares seen but she hidden, and the run comes after', () => {
+    const { g, wreck } = ground(SHORE);
+    const near = pierRuns(g, wreck, { max: 1 })[0]!;
+    const lie = lieAt(near, g.water, g.block)!;
+    expect(lie).not.toBeNull();
+    // (She lies east of the run.) A low wall just toward the eye from her side (yaw 45: +x, +z), under the squares' sight lines.
+    expect(lie.x).toBeGreaterThan(near[0]!.x + 1);
+    const wx = Math.floor(lie.x) + 1, z0 = Math.floor(near[2]!.z), z1 = Math.floor(near[0]!.z);
+    const top = (x: number, z: number): number => (x === wx && z >= z0 && z <= z1 ? 1.4 : 0);
+    expect(runInSight(HOME_VIEW, top, near, null)).toBe(true);
+    expect(runInSight(HOME_VIEW, top, near, lie)).toBe(false);
+    expect(pierRuns(g, wreck, { max: 1, view: { ...HOME_VIEW, top } })[0]).not.toEqual(near);
   });
 });

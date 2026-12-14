@@ -37,7 +37,7 @@ import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { pierRuns, pierSea } from '@/life/lights/sea/pier-run';
+import { columnTops, HOME_VIEW, pierRuns, pierSea } from '@/life/lights/sea/pier-run';
 import { seaOf } from '@/life/lights/sea/show';
 import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
@@ -649,8 +649,8 @@ export function createGuide(o: {
   // ── the things in the town the hand points at ──
   const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (o.game.shape.terrain.height[columnIndex(x, z)] ?? 0) : 0);
   // (Sea 16) A first pier's squares: the run src/life/lights/sea/pier-run.ts chooses (Sea 16b: the nearest by water
-  // to the wreck, off her hull, never one that closes water), the first the tray's Dock may stand on: one source,
-  // never swapped for another because it is out of sight. Kept while she builds along it (the squares still to
+  // to the wreck, off her hull, never one that closes water; Sea 16c: one in sight from the home view first), the
+  // first the tray's Dock may stand on: one source, never swapped for another because the view has turned. Kept while she builds along it (the squares still to
   // build stay marked); looked for again when the town changes.
   let pierRun: P2[] | null | undefined, pierWas: P2[] | null = null;
   const dockAt = (q: P2): boolean => (o.game.world.blocks.get(key(q.x, 0, q.z)) as { kind?: string } | undefined)?.kind === 'dock';
@@ -666,7 +666,9 @@ export function createGuide(o: {
     const sea = v ? pierSea({ size: Math.round(Math.sqrt(height.length)), height, blocks: o.game.world.blocks.keys(), from: v.berth, towns: townsOf(o.stage)?.towns ?? [] }) : null;
     const ground = { water: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) === 0, land: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) > 0, block: (c: CellKey) => o.game.world.blocks.has(c) };
     const dock = (run: P2[]): boolean => run.every((q) => canBlock(q.x, q.z, 'dock'));
-    return pierRuns(ground, wreck, { sea, max: 10 }).find(dock) ?? null;
+    // (Sea 16c) In sight from the view the town opens on first, as the scenes build it: never behind a roof.
+    const view = { ...HOME_VIEW, top: columnTops(Math.round(Math.sqrt(height.length)), height, o.game.world.blocks.keys()) };
+    return pierRuns(ground, wreck, { sea, max: 10, view }).find(dock) ?? null;
   };
   let spot: (P2 & { y: number }) | null = null;
   const findSpot = (): (P2 & { y: number }) | null => {
