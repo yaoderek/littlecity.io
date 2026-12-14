@@ -1,13 +1,13 @@
-// The helm (Stage 2): the keys steer, the mouse looks and acts.
+// The helm (Stage 2): the keys steer, a finger looks (with a mouse the cursor does: Fighting 10b), a click acts.
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { helmJob, LOOK } from './helm';
+import { HELM_VIEW, helmJob } from './helm';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
 
-function rig(speed = 0) {
+function rig(speed = 0, touch = true) {
   const voyage: Record<string, unknown> = {
     repaired: true,
     relighting: null,
@@ -31,7 +31,7 @@ function rig(speed = 0) {
   let acts = 0;
   const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: (p) => eyes.push(p), hint: () => {}, show: () => {}, leave: () => {} };
   const job = helmJob();
-  job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, click: (x, y) => clicks.push([x, y]), act: () => acts++ });
+  job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, touch, click: (x, y) => clicks.push([x, y]), act: () => acts++ });
   return { job, voyage: voyage as unknown as Voyage, eyes, clicks, acts: () => acts };
 }
 
@@ -44,6 +44,14 @@ describe('the helm', () => {
     expect(Math.abs(job.debug().look.yaw)).toBeGreaterThan(30);
     job.step(0.05, { ...none, moveX: 1 });
     expect(voyage.steer).toBe(1);
+  });
+
+  test('with a mouse a drag does not look round (the cursor at the edge does, in the sea shell)', () => {
+    const { job, voyage } = rig(0, false);
+    job.step(0.05, { ...none, held: true, pressed: true });
+    for (let i = 0; i < 10; i++) job.step(0.05, { ...none, held: true, dx: 20, dy: 4 });
+    expect(job.debug().look.yaw).toBe(0);
+    expect(voyage.steer).toBe(0);
   });
 
   test('stopped, the look stays where it was left; under way it eases back after a hold', () => {
@@ -65,7 +73,7 @@ describe('the helm', () => {
   test('the wheel zooms within limits, the look never goes under the water or straight down', () => {
     const { job, eyes } = rig();
     for (let i = 0; i < 50; i++) job.step(0.05, { ...none, wheel: 500 });
-    expect(job.debug().look.zoom).toBeLessThanOrEqual(LOOK.maxZoom);
+    expect(job.debug().look.zoom).toBeLessThanOrEqual(HELM_VIEW.maxZoom);
     for (let i = 0; i < 50; i++) job.step(0.05, { ...none, held: true, dy: 80 });
     for (let i = 0; i < 50; i++) job.step(0.05, { ...none, held: true, dy: -80 });
     for (const e of eyes) expect(e.eye[1]).toBeGreaterThan(0.5);

@@ -49,6 +49,8 @@ export interface SeaShow {
    * no dock or shore within reach of her berth.
    */
   pier?: SeaPier | null;
+  /** (Fighting 10b) Where her hand aims at a helm: the middle of the cursor's circle on the water (the deck gun turns to it), or null: no circle now. */
+  aim?: { x: number; z: number } | null;
 }
 
 /** A line a show says (./show.ts `say`). */

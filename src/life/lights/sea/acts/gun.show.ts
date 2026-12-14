@@ -248,6 +248,8 @@ interface State {
   /** How far the crew are bent to the gun (1) or standing clear (0), and seconds since the last shot. */
   busy: number;
   since: number;
+  /** (Fighting 10b) Seconds the last shot's gun takes to load (her hand's weapon loads in its `handReload`). */
+  reload: number;
   /** The foe last fired at. */
   at: string | null;
   flights: Flight[];
@@ -388,7 +390,7 @@ export default defineSystem<State>({
   id: 'lights.sea.gun',
   order: 43,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], tag: new PriceTag((el) => buy(ctx.stage, el)), side: 0, deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, at: null,
+    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], tag: new PriceTag((el) => buy(ctx.stage, el)), side: 0, deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, reload: GUN.reload, at: null,
     flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), said: { hit: false, short: false }, n: 0,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0),
   }),
@@ -415,14 +417,17 @@ export default defineSystem<State>({
     // ── the gun on her deck, turned to the foe; her muzzle in the world ──
     const aboard = first && g.fitted && !!hull;
     const gz = (RIG.seat.z + RIG.mastZ) / 2;
-    const foe = hull && helm ? laidOn(g, st, hull) : null;
+    // (Fighting 10b: at a helm it turns to where her hand aims, the cursor's circle, all round her; else to a foe.)
+    const hand = helm ? (show?.aim ?? null) : null;
+    const foe = hull && helm && !hand ? laidOn(g, st, hull) : null;
     let muzzle: { x: number; y: number; z: number } | null = null;
     let aim = { x: 0, z: 1 };
     if (hull) {
-      if (foe) {
-        // Turned to it, kept within the arc her side bears on.
-        const a = wrap(Math.atan2(foe.x - hull.x, foe.z - hull.z) - hull.yaw);
-        const lim = (GUN.arc * Math.PI) / 180;
+      const laid = hand ?? foe;
+      if (laid) {
+        // Turned to it, kept within the arc her side bears on (her hand's point: anywhere round her).
+        const a = wrap(Math.atan2(laid.x - hull.x, laid.z - hull.z) - hull.yaw);
+        const lim = hand ? 0 : (GUN.arc * Math.PI) / 180;
         const to = Math.sign(a || 1) * Math.max(lim, Math.min(Math.PI - lim, Math.abs(a)));
         const d = wrap(to - st.yaw);
         st.yaw = wrap(st.yaw + Math.sign(d) * Math.min(Math.abs(d), DECK.turn * dt));
@@ -451,19 +456,23 @@ export default defineSystem<State>({
       const from = muzzle ?? { x: b.fromX, y: SEA_Y + 0.6, z: b.fromZ };
       const kit = st.spare.pop() ?? { h: st.stage.spawnMesh(cannonBallMesh(), HIDDEN), trail: st.stage.spawnMesh(trailMesh(), HIDDEN) };
       st.flights.push({ ball: b, age: 0, from, ...kit });
-      st.at = b.foe;
+      // (A ball of her hand's names no foe: the gun stays laid where she aims.)
+      if (b.foe) st.at = b.foe;
       if (!fired) {
         fired = true;
         const d = Math.hypot(b.x - from.x, b.z - from.z) || 1;
         smoke(st, from, muzzle && aboard ? aim.x : (b.x - from.x) / d, muzzle && aboard ? aim.z : (b.z - from.z) / d, signals);
         st.kick = 1;
         st.since = 0;
+        const kind = b.foe ? null : g.kinds.find((k) => k.name === (b.gun ?? 'long-gun'));
+        st.reload = kind ? (kind.handReload ?? kind.reload) : GUN.reload;
       }
     }
     for (let i = st.flights.length - 1; i >= 0; i--) {
       const f = st.flights[i]!;
       f.age += dt;
-      const u = f.age / GUN.flight;
+      // (Each ball over its own flight: her hand's are longer the further they go, Fighting 10b.)
+      const u = f.age / Math.max(0.05, f.ball.lands - f.ball.fired || GUN.flight);
       if (u >= 1) {
         f.h.setMatrix(HIDDEN);
         f.trail.setMatrix(HIDDEN);
@@ -504,7 +513,7 @@ export default defineSystem<State>({
     }
     const crew = (st.crew ??= [new Walker(st.stage, 0x90b1, 11), new Walker(st.stage, 0x90b2, 12)]);
     const crippled = (empire ? contentOf(empire, duel) : null)?.hull(voyage.craft).crippled ?? false;
-    const loading = !crippled && st.since < GUN.reload;
+    const loading = !crippled && st.since < st.reload;
     st.busy = Math.max(0, Math.min(1, st.busy + (loading ? dt : -dt) / 0.45));
     const k = easeInOut(st.busy);
     const s = Math.sin(hull.yaw), c = Math.cos(hull.yaw);
