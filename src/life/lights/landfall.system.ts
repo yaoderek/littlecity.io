@@ -739,7 +739,8 @@ const nearer = (a: number | null, b: number | null): number | null => (a === nul
 
 /**
  * Where a ray (o, unit d) meets the fire of size `level` at `f` (the middle of its square), or null: a generous
- * sphere round its flames, and (Home 06b5) its whole square from the ground up past the flames, so a tap on its
+ * sphere round its flames, and (Home 06b5) its whole square as a low slab (stones high: a taller box hid the
+ * squares behind the fire from a tap, and the first House could not be laid there), so a tap on its
  * stones' corner or on the sand round them builds it up, as the guide's arrow over it asks.
  */
 export function fireHit(f: { x: number; y: number; z: number }, level: number): (o: V3, d: V3) => number | null {
@@ -747,7 +748,7 @@ export function fireHit(f: { x: number; y: number; z: number }, level: number): 
   const c = { x: f.x, y: f.y + size.flameY * 0.6 + 0.2, z: f.z };
   const r = Math.max(0.6, size.flameY * 0.6 + 0.35);
   const fx = Math.floor(f.x), fz = Math.floor(f.z);
-  const lo = { x: fx, y: f.y - 0.05, z: fz }, hi = { x: fx + 1, y: f.y + Math.max(1, size.flameY + 0.4), z: fz + 1 };
+  const lo = { x: fx, y: f.y - 0.05, z: fz }, hi = { x: fx + 1, y: f.y + 0.3, z: fz + 1 };
   return (o, d) => nearer(hitSphere(o, d, c, r), hitBox(o, d, lo, hi));
 }
 
