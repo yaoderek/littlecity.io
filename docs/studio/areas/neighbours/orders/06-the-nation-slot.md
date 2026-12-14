@@ -103,3 +103,11 @@ Branch `studio/neighbours/06-the-nation-slot`, commits e6660f79 and 9c6ab119 (an
   palisade and gate do.
 - **Neighbours 08.** A second nation needs the world to place her (`src/world/big/nations.ts`) before her
   entry can do anything. The slot reads her by id.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged; typecheck clean; eslint clean on the changed files; nations, neighbours, ready,
+mapmarks, i18n, towns, opening/before and no-throw 001-010: 55 files, 224 passed. Seen on the preview:
+`.context/director/d-rs-watch.png` (the watcher off the light's edge) and `d-rs-heard.png` (the map, a soft red
+smudge in the mist). Seen there too, older than this order: a dark plum ring round Haverstock on the map (the
+explored sea's dark water drawn on the map): a fix card. The Asks stand: the knoll needs a world version
+(Platform), her buildings blocking walkers (Fighting), a second nation placed by the world (08).
