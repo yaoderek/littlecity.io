@@ -272,12 +272,17 @@ export function startSea(host: SeaHost): Sea {
   };
   /** (Order 10) The pier beside her berth as a show is told it: the nearest of those columns, and the way from it across her berth to open water. */
   let pierY = SEA_Y;
-  /** (Sea 16j) Where the gun's price stands on the pier: the next free column after the kit's three crates. */
+  /** (Sea 16j) Where the gun's price stands on the pier: the free column beside the kit's three crates, dry shore first. */
   let gunAt: { x: number; y: number; z: number } | null = null;
   const layPier = (w: World): void => {
-    const cols = crateSpots(w, 4);
+    const kit = crateSpots(w, 3);
+    const near = (p: { x: number; z: number }): number => Math.min(...kit.map((c) => Math.hypot(c.x - p.x, c.z - p.z)));
+    // (Dry shore before the pier's planks: a column on the planks stands among the berthed hulls.)
+    const dry = (p: { x: number; z: number }): number => ((host.height[Math.floor(p.x) + Math.floor(p.z) * plan.size] ?? 0) >= 1 ? 0 : 3);
+    const free = byBerth(w, 16).filter((p) => !kit.some((c) => c.x === p.x && c.z === p.z));
+    gunAt = free.reduce<{ x: number; y: number; z: number } | null>((b, p) => (b && near(b) + dry(b) <= near(p) + dry(p) ? b : p), null) ?? crateSpots(w, 4)[3] ?? null;
+    const cols = gunAt ? [...kit, gunAt] : kit;
     const at = byBerth(w)[0];
-    gunAt = cols[3] ?? null;
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
     const d = Math.hypot(dx, dz);
     // (Sea 16j) The load's casks stand on the quay: the dry shore nearest the pier's column (not one the crates or
