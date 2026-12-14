@@ -254,13 +254,21 @@
   pointer-events: none;
 }
 /* The keys, once (a save's first cast-off): the frame's line, fading out at the first W. */
-.lc-sea-keys {
+/* (Sea 16h) Once faded it leaves the page too (`visibility`, after the fade), so nothing of it stays under the bar. */
+.lc-job-hint.lc-sea-keys {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.9s ease;
+  transition:
+    opacity 0.9s ease,
+    visibility 0s linear 0.9s;
 }
-.lc-sea-keys.lc-sea-keys-on {
+.lc-job-hint.lc-sea-keys.lc-sea-keys-on {
   opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.9s ease,
+    visibility 0s linear 0s;
 }
 
 /* A kit crate's tag (order 04): its name and price over the crate on the pier. A farther one stands higher,
