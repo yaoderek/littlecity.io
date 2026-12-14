@@ -30,6 +30,16 @@ describe('the first boat, step by step (Sea 16)', () => {
     for (const id of Object.values(BOAT_STEP_IDS)) expect(step(id).when(off), id).toBe(false);
   });
 
+  test("the steps are read from the rules' list alone: the boat's own facts, said otherwise, change nothing", () => {
+    // The facts' boat says unmended, no pier, no oil; the rules' list says the mend is done: the oil is asked.
+    const list = boatSteps({ ...RULES, pier: true, repaired: true });
+    const f = factsAt({ chapter: 3, gold: 250, boat: { repaired: false, cost: 150, oil: false, pier: false }, boatSteps: list, taught: new Set([...taughtBefore(STEPS, 3), 'chapter-3']) });
+    expect(said(f)).toBe('boat-oil');
+    // And the other way round: the boat's facts say all done, the list says a pier is wanted.
+    const g = factsAt({ chapter: 3, gold: 250, boat: { repaired: true, cost: 150, oil: true, pier: true }, boatSteps: boatSteps(RULES), taught: new Set([...taughtBefore(STEPS, 3), 'chapter-3']) });
+    expect(said(g)).toBe('boat-pier');
+  });
+
   test('the pier: the note names three Docks out from the shore, the squares in the water are marked and Dock is ringed; the mend is not pointed at', () => {
     const f = at();
     expect(step('boat-pier').text(f)).toBe('Your boat needs a pier: three Docks in a row, out from the shore.');
