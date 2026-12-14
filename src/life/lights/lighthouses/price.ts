@@ -38,15 +38,20 @@ export interface Pier {
   x: number;
   z: number;
   seaward: { x: number; z: number };
+  /** (Sea 16j) The quay: the dry shore nearest the pier's column, inshore of the berths (the middle of a column), or none. */
+  quay?: { x: number; z: number } | null;
 }
 
 /**
- * Where a thing stands on the pier's end nearest her berth: alone, in the column's middle a little toward her;
- * with the other thing, the two side by side across the pier.
+ * Where a thing stands to be loaded: on the quay inshore of the berths when there is one (Sea 16j: so its tag
+ * stands over the shore, not over the ships berthed along the pier), else on the pier's end nearest her berth.
+ * Alone, in the column's middle (on the pier's end a little toward her); with the other thing, the two side by
+ * side across the pier.
  */
 export function pierSpot(pier: Pier, what: Carried, both: boolean): { x: number; z: number } {
   const side = both ? (what === 'oil' ? -0.25 : 0.25) : 0;
-  return { x: pier.x + pier.seaward.x * 0.12 + pier.seaward.z * side, z: pier.z + pier.seaward.z * 0.12 - pier.seaward.x * side };
+  const at = pier.quay ?? pier, toward = pier.quay ? 0 : 0.12;
+  return { x: at.x + pier.seaward.x * toward + pier.seaward.z * side, z: at.z + pier.seaward.z * toward - pier.seaward.x * side };
 }
 
 export interface Spot {

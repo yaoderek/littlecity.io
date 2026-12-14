@@ -185,11 +185,36 @@ export class PriceTag {
     return this.el?.offsetWidth || 120;
   }
 
+  /**
+   * (Sea 16j) Asked for on the pier: filled in and marked `data-stand="pier"`, but neither shown nor placed here.
+   * The sea's shell stands it over its own column on the pier with the pier's other tags (../start.ts, ../tag-spots.ts).
+   */
+  ask(text: string): void {
+    const el = this.fill(text);
+    if (el) el.dataset.stand = 'pier';
+  }
+
   show(text: string, x: number, y: number, fly: number, lift: number): void {
-    if (typeof document === 'undefined') return;
+    const el = this.fill(text);
+    if (!el) return;
+    delete el.dataset.stand;
+    if (el.hidden) {
+      el.hidden = false;
+      el.classList.remove('lc-sea-pop');
+      void el.offsetWidth;
+      el.classList.add('lc-sea-pop');
+    }
+    el.style.setProperty('--lift', `${lift}px`);
+    el.style.setProperty('--fly', `${Math.round(fly)}px`);
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - lift)}px)`;
+  }
+
+  /** Made once (in the sea's layer) and its words set; null: no layer to stand in. */
+  private fill(text: string): HTMLButtonElement | null {
+    if (typeof document === 'undefined') return null;
     if (!this.el) {
       const layer = document.querySelector<HTMLElement>('[data-ui="sea"]');
-      if (!layer) return;
+      if (!layer) return null;
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'lc-sea-bubble lc-sea-tag';
@@ -211,19 +236,13 @@ export class PriceTag {
       b.textContent = text;
       el.appendChild(b);
     }
-    if (el.hidden) {
-      el.hidden = false;
-      el.classList.remove('lc-sea-pop');
-      void el.offsetWidth;
-      el.classList.add('lc-sea-pop');
-    }
-    el.style.setProperty('--lift', `${lift}px`);
-    el.style.setProperty('--fly', `${Math.round(fly)}px`);
-    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - lift)}px)`;
+    return el;
   }
 
   hide(): void {
-    if (this.el) this.el.hidden = true;
+    if (!this.el) return;
+    this.el.hidden = true;
+    delete this.el.dataset.stand;
   }
 
   release(): void {
@@ -346,8 +365,11 @@ function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: 
   const why = g.unfit(lyingOf(v));
   const lying = v.craft.kind === 'first' && (why === null || why === 'gold');
   const gz = (RIG.seat.z + RIG.mastZ) / 2;
+  // (railTag: put away with the sea's pills, a job, an eye in the sky or the map.)
   const at = lying ? railTag(st, show, hull, gz) : null;
   if (!at) return st.tag.hide();
+  // (Sea 16j) Stood on the pier by the sea's shell, with the kit's and the load's tags, clear of every ship and chip.
+  if (show.pier) return st.tag.ask(lines.line('gun.price', { n: g.price }));
   st.tag.show(lines.line('gun.price', { n: g.price }), at.x, at.y, at.side * (st.tag.wide / 2 - 14), STALK);
 }
 

@@ -46,6 +46,14 @@ describe('what stands on the pier', () => {
     expect(a.x).toBeCloseTo(b.x);
     expect(Math.abs(a.z - b.z)).toBeCloseTo(0.5);
   });
+
+  test('with a quay inshore of the berths, the load stands on the quay (Sea 16j)', () => {
+    const pier = { x: 10.5, z: 20.5, seaward: { x: 1, z: 0 }, quay: { x: 7.5, z: 22.5 } };
+    expect(pierSpot(pier, 'oil', false)).toEqual({ x: 7.5, z: 22.5 });
+    const a = pierSpot(pier, 'oil', true), b = pierSpot(pier, 'blocks', true);
+    expect(a.x).toBeCloseTo(b.x);
+    expect(Math.abs(a.z - b.z)).toBeCloseTo(0.5);
+  });
 });
 
 describe("what is laid at a tower's foot", () => {

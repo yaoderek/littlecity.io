@@ -29,3 +29,24 @@ Seen at 1440 × 900, every picture opened, in `.context/sea-16j/`. A commit afte
 What the tags say or cost. The chapter card at the bottom (it covers pier tags when zoomed: name it, no more).
 
 ## Result   (the builder fills this in, then stops)
+
+What changed: the Gun tag is now stood by `tag-spots` with the other pier tags. In `src/life/lights/sea/acts/gun.show.ts`, `PriceTag.ask()` fills the tag and marks it `data-stand="pier"` when her pier exists. Then `src/life/lights/sea/start.ts` adds it to the per-frame `stood` list, anchored on the free pier column nearest the kit's three crates, with dry shore first. It is eased and placed like the other tags, and it is hidden away from her pier. The oil crate's spot now comes from `show.pier.quay`, the dry shore nearest the pier column, inshore of the berths. That change is in `price.ts`, `price.show.ts` and `show.ts`, with a new test in `price.test.ts`. It is draw-only: nothing saved changes and old saves load the same.
+
+Pictures (1440x900, `.context/sea-16j/`): before-*.png are the 16i state. In harbour.png the Gun tag stands over the pier foot by the lamp and the Load-oil tag on the shore beside it. Both are clear of the cog's hull and sail, of each other and of the Trade chip. The Spyglass and Grapnel tags stay over their crates. In boat-oil.png the Lamp oil, Spyglass and Grapnel tags are over their crates, and the Gun tag is at the pier foot's sand spit, faint over the pier posts while the boat's step is asked (the existing quiet style). In gun.png at sea there is no gun tag, as before; the offer shows only at her pier. harbour-12.png (seed 12, day) shows no ships or tags, the same as before.
+
+Tests: `tools/turn.sh heavy npx vitest run` her-pier, any-pier, pier-run, scenes and `src/life/lighthouses`: 16 files and 92 tests passed. tsc reported no errors and eslint on my files was clean.
+
+Free line: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` (unchanged).
+
+Asks:
+- No gun mesh or crate is drawn under the Gun tag, so its stalk ends on bare planks or shore. A small gun crate at `gunAt` would finish it.
+- The chapter card covers the pier tags when the camera is zoomed in.
+- The seed-12 harbour scene shows no ships or tags, so it doesn't test the tags.
+- In harbour the Load-oil tag flies about 120 px sideways off its quay spot to clear the Gun tag. They are readable but crowded together.
+
+Second pass: a tag now also keeps off her own hull and off every building and prop near the pier. In `start.ts`, `layPier` stores each built column within 10 cells of the pier, above the planks and ground (`builtByPier`). Each frame that column's screen box is added to what the tags must keep off. In `tag-spots.ts`, if nothing within `STALK` (40 px) is clear, a tag tries stalks up to `STALK_FAR` (72 px) before covering anything. A stalk whose upper part runs through another tag or a house also costs more. Re-taken as `harbour-after2.png` and `boat-oil-after2.png` (seed 7), both opened:
+- In boat-oil the Gun tag stands on open water below her stern. Only its top border touches the tips of the pier legs.
+- In harbour the Gun tag stands on the shore just right of the beacon, and the Load tag is above it. Neither covers the beacon or a roof.
+- What's left: the Load stalk runs from its crate (behind the green house) up behind the Gun tag. Weighing that heavier pushed the Gun over the pier sign and the beacon vane, so I kept the lighter weight.
+
+Checks: the targeted tests passed (16 files, 92 tests), tsc and eslint on the two files are clean, and the Free line is unchanged at 78d81893….

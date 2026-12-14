@@ -142,7 +142,8 @@ export default defineSystem<State>({
     const show = seaOf(st.stage);
     const hull = hullOf(st.stage);
     const pier = show?.pier ?? null;
-    const pierY = pier ? Math.max(CELL_H, groundY(st.shape, pier.x, pier.z)) : 0;
+    const base = pier?.quay ?? pier;
+    const pierY = base ? Math.max(CELL_H, groundY(st.shape, base.x, base.z)) : 0;
     if (e && (st.again -= dt) <= 0) {
       st.again = LOOK;
       st.loads = pierLoads(e);

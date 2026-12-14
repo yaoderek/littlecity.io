@@ -13,6 +13,8 @@ export interface Spot { fly: number; lift: number; lean: number }
 
 /** The longest stalk (pixels). */
 export const STALK = 40;
+/** (Sea 16j) The longest stalk when nothing within STALK is clear: a little longer, never over a hull or a house. */
+export const STALK_FAR = 72;
 /** The bubble's own gap under its foot (sea.css `.lc-sea-bubble` margin-top) and its pointer's reach. */
 const FOOT = 8;
 /** The pointer keeps this far inside the tag's ends. */
@@ -107,6 +109,11 @@ export function costOf(sx: number, sy: number, wide: number, tall: number, s: Sp
   let stalk = 0;
   const top: Pt = [sx + s.lean, sy - s.lift - FOOT], half: Pt = [sx + s.lean / 2, sy - FOOT - s.lift / 2];
   for (const h of way.hulls) for (const p of [top, half]) if (depthIn({ x0: p[0], x1: p[0] + 1, y0: p[1], y1: p[1] + 1 }, h) > 0) stalk += 4;
+  // (Sea 16j: the stalk's upper part through another tag or a house reads as pointing there: nearly as bad.)
+  for (const f of [0.55, 0.85]) {
+    const p: Box = { x0: sx + s.lean * f - 1, x1: sx + s.lean * f + 1, y0: sy - FOOT - s.lift * f - 1, y1: sy - FOOT - s.lift * f + 1 };
+    for (const o of way.boxes) if (depthOf(p, o) > 0) stalk += 30;
+  }
   // (Two tags whose stalks cross point at each other's crates: as bad as a tag over a ship.)
   let crossed = 0;
   for (const o of way.stood ?? []) if ((sx - o.sx) * (sx + s.fly - o.mid) < 0) crossed++;
@@ -114,14 +121,14 @@ export function costOf(sx: number, sy: number, wide: number, tall: number, s: Sp
 }
 
 /** The spots tried for a tag `wide` across: low and straight over the crate first, then aside and up. */
-export function spotsFor(wide: number): Spot[] {
+export function spotsFor(wide: number, longest = STALK): Spot[] {
   const out: Spot[] = [];
   const slack = Math.max(0, wide / 2 - END);
-  for (let lift = 8; lift <= STALK; lift += 4) {
-    const reach = Math.sqrt(STALK * STALK - lift * lift);
+  for (let lift = 8; lift <= longest; lift += 4) {
+    const reach = Math.sqrt(longest * longest - lift * lift);
     for (let fly = 0; fly <= slack + reach; fly += 6) {
       const lean = Math.max(0, fly - slack);
-      if (Math.hypot(lean, lift) > STALK + 0.5) break;
+      if (Math.hypot(lean, lift) > longest + 0.5) break;
       out.push({ fly, lift, lean });
       if (fly > 0) out.push({ fly: -fly, lift, lean: -lean });
     }
@@ -135,10 +142,10 @@ export function spotsFor(wide: number): Spot[] {
  */
 export function spotFor(sx: number, sy: number, wide: number, tall: number, all: InTheWay, last: Spot | null, above = 0): Spot {
   // (Only what lies within a tag's reach of its crate is looked at.)
-  const reach: Box = { x0: sx - wide / 2 - STALK - PAD - 6, x1: sx + wide / 2 + STALK + PAD + 6, y0: sy - STALK - FOOT - tall - PAD - above, y1: sy };
+  const reach: Box = { x0: sx - wide / 2 - STALK_FAR - PAD - 6, x1: sx + wide / 2 + STALK_FAR + PAD + 6, y0: sy - STALK_FAR - FOOT - tall - PAD - above, y1: sy };
   const near = (pts: readonly Pt[]): boolean => pts.some(([x]) => x >= reach.x0) && pts.some(([x]) => x <= reach.x1) && pts.some(([, y]) => y >= reach.y0) && pts.some(([, y]) => y <= reach.y1);
   const way: InTheWay = { hulls: all.hulls.filter(near), boxes: all.boxes.filter((b) => depthOf(b, reach) > 0), ...(all.stood ? { stood: all.stood } : {}) };
-  const lastCost = last && Math.hypot(last.lean, last.lift) <= STALK + 0.5 ? costOf(sx, sy, wide, tall, last, way, above) : Infinity;
+  const lastCost = last && Math.hypot(last.lean, last.lift) <= STALK_FAR + 0.5 ? costOf(sx, sy, wide, tall, last, way, above) : Infinity;
   if (last && lastCost < 100) return last;
   let best: Spot = { fly: 0, lift: 8, lean: 0 }, cost = Infinity;
   for (const s of spotsFor(wide)) {
@@ -148,6 +155,16 @@ export function spotFor(sx: number, sy: number, wide: number, tall: number, all:
       best = s;
     }
   }
+  // (Sea 16j) Nothing clear within the short stalk: a longer one, so the text never covers a hull, a beacon or a roof.
+  if (cost >= 100)
+    for (const s of spotsFor(wide, STALK_FAR)) {
+      if (Math.hypot(s.lean, s.lift) <= STALK + 0.5) continue;
+      const c = costOf(sx, sy, wide, tall, s, way, above);
+      if (c < cost) {
+        cost = c;
+        best = s;
+      }
+    }
   // (Kept unless the new one is clearly better: no flicker between two near-equal spots.)
   return last && lastCost <= cost + 20 ? last : best;
 }
