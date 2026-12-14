@@ -60,3 +60,9 @@ water in a new picture: it is untouched by construction, not seen.
 **Asks.**
 - Seed 12: E while she is moored at her own berth beside the pier gives 'cannot' after 1.6 s (voyage/alongside).
 - A player 5 columns off the head up the creek is held up turning. `comeAlongside` could look for a roomier way in.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; sea, mapmarks and every-scene seed 12 (1 to 6): 35 files,
+264 passed. Seen on the preview: `.context/director/d-map7.png` (the map's explored sea blue, no ring round Haverstock),
+`d-takeon12.png` (after E she lies alongside the creek pier on seed 12). The start spot moved in the scene only: a
+player at her own berth beside that pier still gets "cannot". That is the play, so it is the next card, 16g.

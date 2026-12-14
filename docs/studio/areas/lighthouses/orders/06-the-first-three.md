@@ -278,3 +278,10 @@ Yours to touch: `src/life/lights/lighthouses/firstlight/**`, `dry-lamp.show.ts`,
 **Asks.**
 - The hut's tall footing plinth (it sits one column below the tower's ledge). A footing that fits the column, or letting the hut stand on the ledge, would look better; it is in my file, but would need a look from the director on whether a lower hut is wanted.
 - On `firstlight-dead.png` the relight pill covers the hut roof; the pill height belongs to the slot, not this card.
+
+## After the merge, the firstlight card (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; lighthouses and every-scene seed 7-1: 60 passed. Seen on
+the preview: `.context/director/d-firstlight.png`, the stack of blocks and the pill "Relight Firstlight · 400 gold".
+Wrong there: the dead hut reads as a black box on a dark plinth under the pill. I tried liking the tower's level more
+(`3e8df40f`, `d-firstlight2.png`, `d-firstlight3.png`): at a strong weight the hut went behind the tower, at a mild one
+nothing moved; I lightened its dead colours, which did not show. Left for card 06b, the keeper's hut.
