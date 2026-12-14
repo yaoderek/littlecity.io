@@ -91,3 +91,4 @@ decided: (1) a lane with no way round within 18 columns is searched over the who
 at all does she stay at her berth, and the ship's card says the way is built across; (2) yes, an idle ship saved
 in a quay is moved clear when the save opens. Both, and the trader's corner on `goods`, `voyage`, `duel` and the
 narrow gap on `boat-mend`, are 19c. Arrival becomes part of the check.
+Seen at f4684e81 in `ready=fleet`: three ships at rest clear of the long pier and the jetty; none seen under way. Targeted tests 59 files, 310 pass.
