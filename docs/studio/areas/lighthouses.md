@@ -38,7 +38,7 @@ reads; keep it under 60 lines.
   2. **The Dry Lamp** · a rock in open water · 600 gold, 4 casks of oil carried out, 2 a trip · the open sea · fills cask by cask · a Lighthouse piece
   3. **The Fallen Tower** · a ruined island's headland · 900 gold, 40 blocks carried, 10 a trip · none · rebuilt a course a trip · a Flag: a second town there
   4. **Wreckers' Rock** · an islet · 1,200 gold · wreckers and their false light · a duel, ship against ship · their hoard, 1,500 gold · Fighting: the ship's gun
-  5. **The Mole Light** · a town's harbour mole · 1,500 gold · the town holds it · won by peace: carry it what it wants · the town joins · Neighbours: wants, joining
+  5. **The Mole Light** · a town's harbour mole · 1,500 gold · the town holds it · won by peace: carry it what it wants · the town joins · Neighbours: wants, joining. Built (Neighbours 05, `src/life/lights/lighthouses/mole/`): the nearest town after Home's to its place is held to her bread (`towns/wants/loaves/`; apples if she bakes) and never asked to join for gold; given it, the light is contested and its relight is the word at her berth; relit, she joins with the joining's moment ("Her harbour joins you"). `ready=mole`.
   6. **The Red Fort** · the Red Sails' fort · no gold, a war · 5 longships, 20 men · the sea fight, then squads landed · fort, harbour, raids end · Fighting: fleet, squads
   7. **The Iron Wall** · Iron Fleet · 2,500 gold · heavily walled off, guns do nothing · go round: a bridge from the islet behind · 2 Cannon pieces · Fighting: squads
   8. **The Anchorage** · Iron Fleet · 3,000 gold · simply a great many enemies · a fleet and a galleon · their flagship comes home · Fighting: fleet command
