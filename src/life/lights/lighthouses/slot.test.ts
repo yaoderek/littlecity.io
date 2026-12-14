@@ -2,7 +2,7 @@
 // the plain drawing steps aside for that number and no other, and takes it up again when the drawing is given back.
 import { afterEach, describe, expect, test } from 'vitest';
 import type { LifeStage } from '@/life/api';
-import { drawingOf, drawLighthouse, type LighthouseSeen, ownTower, tell } from './slot';
+import { drawingOf, drawLighthouse, lampOf, type LighthouseSeen, ownTower, tell } from './slot';
 
 const stage = {} as LifeStage;
 const seen = (n: number, over: Partial<LighthouseSeen> = {}): LighthouseSeen => ({ n, id: n === 1 ? 'beacon' : `beacon-${n}`, state: 'contested', given: { oil: 2 }, owed: { oil: 2 }, foot: { x: n * 10 + 0.5, y: 1, z: 7.5 }, front: 0.5, ...over });
@@ -71,5 +71,19 @@ describe("a lighthouse's own drawing", () => {
     expect(ownTower(2)).toBe(false);
     w.look([seen(2)]);
     expect(w.plain[1]).toEqual([2, seen(2)]);
+  });
+
+  test("a drawing that draws its tower tells the finds its own lamp's height; one that does not, or none, tells nothing", () => {
+    expect(lampOf(3)).toBeNull();
+    offs.push(drawLighthouse({ n: 3, tower: true, lamp: { bowl: 4.4, top: 5.2 }, show: () => {} }));
+    offs.push(drawLighthouse({ n: 4, lamp: { bowl: 1, top: 2 }, show: () => {} }));
+    offs.push(drawLighthouse({ n: 5, tower: true, show: () => {} }));
+    expect(lampOf(3)).toEqual({ bowl: 4.4, top: 5.2 });
+    expect(lampOf(4)).toBeNull();
+    expect(lampOf(5)).toBeNull();
+    offs.pop()!();
+    offs.pop()!();
+    offs.pop()!();
+    expect(lampOf(3)).toBeNull();
   });
 });

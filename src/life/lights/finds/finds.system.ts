@@ -41,12 +41,12 @@ import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { Empire } from '@/empire/lights-api';
 import { GREAT, GREAT_TALL, GREAT_WIDE } from '@/life/lights/lighthouses/chain';
-import { ownTower } from '@/life/lights/lighthouses/slot';
+import { lampOf, ownTower } from '@/life/lights/lighthouses/slot';
 import { glintMesh } from '@/parts/lights/art';
 import { hearthMesh, smokePuffMesh } from '@/parts/lights/landfall';
 import {
   BEACON, BEACON_WIDTH, beaconBeamMesh, beaconMesh, bottleMesh, carvedStoneMesh, crateMesh, crowMesh, fallenColumnMesh, firMesh, fishMesh, fishShadowMesh, flyingGullMesh,
-  ivyMesh, lampMesh, mossMesh, oldArchMesh, reefCapMesh, reefFootMesh, reefMesh, reefWreckMesh, shoalMesh, templeStepsMesh, wreckCargo,
+  ivyMesh, lampMesh, mossMesh, oldArchMesh, pennantMesh, reefCapMesh, reefFootMesh, reefMesh, reefWreckMesh, shoalMesh, templeStepsMesh, wreckCargo,
 } from '@/parts/lights/finds';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { beamLevel, beamYaw } from '../../dusk/beam.behaviour';
@@ -110,6 +110,8 @@ interface Beacon {
   /** The tower drawn lit (warmed stone, the pennant). */
   warm: boolean;
   lamp: InstanceHandle;
+  /** (Lighthouses 06) The pennant flown from the top of its own drawing's lamp (the plain tower's is on its mesh). */
+  flag: InstanceHandle | null;
   spark: InstanceHandle | null;
   flames: InstanceHandle[];
   beam: InstanceHandle | null;
@@ -268,7 +270,7 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     if (lay.fire) add(hearthMesh(), place(lay.fire.x, lay.fire.y, lay.fire.z, 0.3, 1.4, 1.4, 1.4, M));
     const lamp = stage.spawnMesh(lampMesh(), HIDDEN);
     const n = (empireOf(stage) as unknown as Pick<Empire, 'lighthouses'> | null)?.lighthouses?.().find((l) => l.id === f.id)?.n ?? 0;
-    d.beacon = { lay, tower, n, aside: false, tall, wide, warm: lit, lamp, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
+    d.beacon = { lay, tower, n, aside: false, tall, wide, warm: lit, lamp, flag: null, spark: null, flames: [], beam: null, pool: null, keeper: [], glow: null, puffs: [], twos: new Twos(0.4), t: lit ? Infinity : -1, seed: hash(st.seed, 'beacon', f.id) };
     if (!lit) {
       // Two gulls on its gallery (they go up when it is lit).
       const r = 0.62 * BEACON_WIDTH * wide;
@@ -320,7 +322,7 @@ function release(d: Drawn): void {
   }
   const b = d.beacon;
   if (b) {
-    for (const h of [b.tower, b.lamp, b.spark, b.beam, b.pool, b.glow, ...b.flames, ...b.keeper, ...b.puffs.map((p) => p.h)]) h?.release();
+    for (const h of [b.tower, b.lamp, b.flag, b.spark, b.beam, b.pool, b.glow, ...b.flames, ...b.keeper, ...b.puffs.map((p) => p.h)]) h?.release();
   }
   if (d.timber) for (const h of d.timber.firs.values()) h.release();
   if (d.shoal) for (const h of [...d.shoal.shadows.map((s) => s.h), d.shoal.jumper, ...d.shoal.gulls.flatMap((g) => g.h)]) h?.release();
@@ -389,8 +391,16 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
     b.aside = aside;
     b.tower.setMatrix(aside ? HIDDEN : place(p.x, p.y, p.z, p.yaw, BEACON_WIDTH * b.wide, b.tall, BEACON_WIDTH * b.wide, M));
   }
+  // (Lighthouses 06) Its own drawing's lamp, if it says one (../lighthouses/slot `lampOf`): the fire burns, the
+  // smoke rises and the pennant flies at that lamp's height, not the plain tower's.
+  const own = b.aside ? lampOf(b.n) : null;
+  if (own && b.warm) {
+    b.flag ??= st.stage.spawnMesh(pennantMesh(), HIDDEN);
+    b.flag.setMatrix(place(p.x, p.y + own.top, p.z, p.yaw, BEACON_WIDTH, 1, BEACON_WIDTH, M));
+  } else b.flag?.setMatrix(HIDDEN);
   const { fire, spark } = lampSize(b.t === Infinity ? 99 : b.t);
-  const bowl = p.y + BEACON.bowl * b.tall;
+  const bowl = p.y + (own ? own.bowl : BEACON.bowl * b.tall);
+  const smoke = p.y + (own ? own.top + 0.3 : BEACON.top * b.tall + 0.9);
   // Flames are flat drawings: turned to the eye.
   const cam = appView()?.getCamera?.();
   const eye = cam ? (cam.yaw * Math.PI) / 180 : Math.PI / 4;
@@ -429,7 +439,7 @@ function drawBeacon(st: State, d: Drawn, dt: number, lit: boolean): void {
         const w = st.signals.wind(p.x, p.z);
         const a = q.age;
         const sz = 0.18 * (1 + 2 * easeOut(a));
-        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, p.y + BEACON.top * b.tall + 0.9 + 1.8 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
+        q.h.setMatrix(place(p.x + w.dirX * a * 1.2, smoke + 1.8 * easeOut(a), p.z + w.dirZ * a * 1.2, q.turn + a, sz, sz * 0.8, sz, M));
         q.h.setParams(0.55 * burning * puffOpacity(a), q.turn);
       }
     }

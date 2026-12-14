@@ -453,6 +453,24 @@ export function beaconMesh(lit = false): MeshData {
   });
 }
 
+/**
+ * (Lighthouses 06) The lit beacon's red pennant on its own, its staff's foot at y 0: flown from the top of a
+ * lighthouse that draws its own tower (the same staff and cloth as on `beaconMesh(true)`; placed narrowed by
+ * BEACON_WIDTH as the beacon is).
+ */
+export function pennantMesh(): MeshData {
+  return cached('finds-pennant', () => {
+    const b = new MeshBuilder({ ink: 'finds-beacon' });
+    b.setColor(F.iron).setPattern(PATTERN.metal).setInk('staff');
+    stick(b, [0, 0, 0], [0, 0.51, 0], 0.025);
+    b.setColor(PALETTE.red).setPattern(PATTERN.cloth).setInk('pennant');
+    const p: Vec3[] = [[0, 0.5, 0], [0, 0.32, 0], [0.42, 0.39, 0.05]];
+    b.tri(p[0]!, p[1]!, p[2]!);
+    b.tri(p[0]!, p[2]!, p[1]!);
+    return b.build();
+  });
+}
+
 /** The beacon's fire burning in the bowl: a self-lit flame about 0.5 tall from y 0 (placed at BEACON.bowl). */
 export function lampMesh(): MeshData {
   return cached('finds-lamp', () => {
@@ -840,14 +858,17 @@ export function lanternGlowMesh(): MeshData {
   });
 }
 
-/** A boatload of blocks as it stands on the pier and on her deck: ten small cut blocks, six under four, 0.5 by 0.32 by 0.34. */
+/**
+ * A boatload of blocks as it stands on the pier and on her deck: three big pale cut blocks, two down and one laid
+ * across them a quarter turn, 0.5 by 0.34 by 0.32 (Lighthouses 06: big pale blocks, never a heap of grey slabs).
+ */
 export function blockPileMesh(): MeshData {
   return cached('price-pile', () => {
     const b = new MeshBuilder({ ink: 'price-pile' });
-    b.setPattern(PATTERN.none);
-    const s = 0.165;
-    for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) b.with({ color: PRICE_LOOK.blockShade, ink: `pile-a-${i}-${k}` }, () => b.boxAt([(i - 1) * s, 0, (k - 0.5) * s], [s - 0.015, s - 0.01, s - 0.015]));
-    for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) b.with({ color: PRICE_LOOK.block, ink: `pile-b-${i}-${k}` }, () => b.boxAt([(i - 0.5) * s + 0.02, s - 0.01, (k - 0.5) * s], [s - 0.015, s - 0.01, s - 0.015]));
+    b.setPattern(PATTERN.stone);
+    b.with({ color: PRICE_LOOK.block, ink: 'pile-a-0' }, () => b.boxAt([-0.125, 0, 0], [0.235, 0.17, 0.3]));
+    b.with({ color: PRICE_LOOK.blockShade, ink: 'pile-a-1' }, () => b.boxAt([0.125, 0, 0.01], [0.235, 0.17, 0.3]));
+    b.with({ color: PRICE_LOOK.block, ink: 'pile-b-0' }, () => b.boxAt([0.01, 0.17, 0], [0.4, 0.16, 0.2]));
     return b.build();
   });
 }

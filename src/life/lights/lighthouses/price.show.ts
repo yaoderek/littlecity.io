@@ -34,6 +34,7 @@ import { blockPileMesh, caskMesh } from '@/parts/lights/finds';
 import type { ShapePlan } from '@/resolve/plan';
 import { CARRIED, pierLoads, pierSpot, type PierLoad } from './price';
 import lines from './price.lines';
+import { lampOf } from './slot';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The most casks drawn in one place. */
@@ -42,8 +43,11 @@ const CASKS = 4;
 const LOOK = 0.25;
 /** A boatload goes from the pier to her deck in one arc: seconds, how high; only if she lies this near. */
 const ABOARD = { seconds: 0.7, high: 0.9, near: 12 } as const;
-/** The gift's line: seconds after the rules give it (the lamp has flared by then), seconds it stays, how high over the rock. */
-const GIFT = { after: 2.6, life: 6, y: 5.4, cards: 8 } as const;
+/**
+ * The gift's line: seconds after the rules give it (the lamp has flared by then), seconds it stays, how high over
+ * the rock at a plain tower, and how far over the top of a lamp a lighthouse's own drawing says (../slot.ts `lampOf`).
+ */
+const GIFT = { after: 2.6, life: 6, y: 5.4, clear: 0.75, cards: 8 } as const;
 /** A thing's size on her deck and in the rower's arms, of its size on the pier. */
 const SMALL = 0.8;
 
@@ -116,7 +120,8 @@ function nameGift(st: State, g: State['gifts'][number]): void {
   const y = Math.max(CELL_H, groundY(st.shape, l.x, l.z));
   if (text) {
     st.unsay?.();
-    st.unsay = sayAtSea({ ui: 'sea-gift', text, x, y: y + GIFT.y, z, life: GIFT.life }, st.stage);
+    const own = lampOf(l.n);
+    st.unsay = sayAtSea({ ui: 'sea-gift', text, x, y: y + (own ? Math.max(GIFT.y, own.top + GIFT.clear) : GIFT.y), z, life: GIFT.life }, st.stage);
   }
   if (g.blocks > 0) riseTo(st.stage, x, y + 1.2, z, Math.min(GIFT.cards, g.blocks), { card: 'blocks', big: 1.25, up: 1.6 });
 }

@@ -1,7 +1,9 @@
 // The Dry Lamp as it is seen (Lighthouses 06): a bare tower on its rock, no gallery and no cage, and on it a
 // tall glass lamp in four bands. Dead, the glass is empty and pale. Each cask of oil carried up fills one band
 // with amber from the bottom, so two casks is the lamp half full. Lit, all four bands burn: the lamp itself is
-// its light (the finds' own fire burns inside the glass, and their beam and pool of light are theirs).
+// its light (the finds' own fire burns inside the glass, and their beam and pool of light are theirs). It tells
+// the slot its lamp's height, so their smoke and their pennant go from the top of its cap and the gift's pill
+// stands clear of it.
 //
 // It speaks for number 2 through the slot (../slot.ts, `tower: true`), so the plain tower and the plain foot
 // step aside and this draws both. While its price is paid its foot is the plain one's (../plain.show.ts): the
@@ -29,6 +31,8 @@ const M = new Array<number>(16).fill(0);
 /** The lamp's bands, one a cask; where the glass stands on the tower, how tall a band is and how wide the glass. */
 const BANDS = 4;
 const LAMP = { foot: 3.84, band: 0.42, r: 0.4 } as const;
+/** Told to the slot: the finds' fire burns low in the glass, their smoke and pennant go from the brass cap's top. */
+const HEIGHT = { bowl: LAMP.foot + 0.12, top: LAMP.foot + 0.1 + BANDS * LAMP.band + 0.5 } as const;
 /** The glass empty, a band of oil, and the oil burning. */
 const LOOK = { glass: '#dfe9e4', oil: '#e39a2c', lit: '#ffb84a', heart: '#fff0b8' } as const;
 
@@ -144,6 +148,7 @@ export default defineSystem<State>({
     st.off = drawLighthouse({
       n: N,
       tower: true,
+      lamp: HEIGHT,
       show(seen, stage) {
         if (stage !== st.stage) return;
         st.seen = seen;

@@ -11,6 +11,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import dryLamp from '../dry-lamp/dry-lamp.rules';
 import { OFF } from '../firstlight/firstlight.scene';
 import firstlight from '../firstlight/firstlight.rules';
+import { coursesFor } from './fallen-tower.show';
 import lines from './fallen-tower.lines';
 import fallenTower, { UNDER_THE_STONES } from './fallen-tower.rules';
 import scene, { ABOARD, UP } from './fallen-tower.scene';
@@ -104,8 +105,18 @@ describe('The Fallen Tower', () => {
     }
   });
 
-  test('its gift line', () => {
+  test('its gift line, and the blocks carried up said, not counted, in every language', () => {
     expect(lines.byLang.en['fallen-tower.gift']).toBe('Under the fallen stones: a Flag');
+    expect(String(lines.byLang.en['fallen-tower.carried']).replace('{n}', '10').replace('{of}', '20')).toBe('10 of 20 blocks carried up');
+    for (const [lang, said] of Object.entries(lines.byLang)) {
+      expect(said['fallen-tower.carried'], lang).toContain('{n}');
+      expect(said['fallen-tower.carried'], lang).toContain('{of}');
+    }
+  });
+
+  test('a course rises on the stump for each 10 blocks carried up, never more than four', () => {
+    expect([undefined, 0, 9, 10, 19, 20, 30, 39, 40, 55].map(coursesFor)).toEqual([0, 0, 0, 1, 1, 2, 3, 3, 4, 4]);
+    expect(coursesFor(BLOCKS)).toBe(4);
   });
 });
 
