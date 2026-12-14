@@ -1360,7 +1360,14 @@ export function startSea(host: SeaHost): Sea {
       fill(carryB, carry ? carryWord(carry) : null);
       place(carryB, top, !away && !!carry);
       fill(relightB, relightHere());
-      place(relightB, top, !away && lying && relight);
+      // (Sea 16h) Over the light it relights, at its lamp: it stays there as the view moves (as the battle's own).
+      // With the light off the screen it stands over her, as before (never lost).
+      const lit = relight ? voyage.reached : null;
+      const lamp = lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 4.8, z: lit.z + 0.5 } : null;
+      const lampOn = lamp ? view.worldToScreen([lamp.x, lamp.y, lamp.z]) : null;
+      const cv = view.canvas.getBoundingClientRect();
+      const shown = lampOn && lampOn[0] > 0 && lampOn[0] < cv.width && lampOn[1] > 0 && lampOn[1] < cv.height;
+      place(relightB, shown ? lamp : top, !away && lying && relight);
       // (Fighting 10b) The cursor leads the view: the helm's own eye (stepped before this) turned round her by the
       // look, which the cursor near the screen's left or right edge swings that way, faster nearer the edge, the
       // turn itself eased so it never jolts. Not while the eye glides down, nor till the cursor has moved at this
