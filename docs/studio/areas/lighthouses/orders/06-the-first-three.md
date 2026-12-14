@@ -285,3 +285,8 @@ the preview: `.context/director/d-firstlight.png`, the stack of blocks and the p
 Wrong there: the dead hut reads as a black box on a dark plinth under the pill. I tried liking the tower's level more
 (`3e8df40f`, `d-firstlight2.png`, `d-firstlight3.png`): at a strong weight the hut went behind the tower, at a mild one
 nothing moved; I lightened its dead colours, which did not show. Left for card 06b, the keeper's hut.
+
+## Correction (director, 2026-12-14, from Home 12d)
+The ruling above was wrong: any Flag planted 40 or more squares from every town founds a new town, whatever the
+chapter; chapter 5 only opens buying one. The Fallen Tower's gift Flag can found a second town at chapter 4. The
+tray tip now says so (Home 12d).
