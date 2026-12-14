@@ -49,3 +49,8 @@ What the tags say or cost. The ships' berths.
 - The Gun tag (`acts/gun.show.ts`, not mine) is half under the Trade chip in `ready=harbour`; one of the two should step aside.
 - The load crate is put on the quay among the berthed cogs, so its tag cannot be fully clear within 40 px. Moving the crate a little inshore, which is the berths' or the crate's owner's call, would clear it.
 - The chapter card covers the pier tags when the view is zoomed in; maybe the card should move, or the camera frame the pier higher.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean, sea and every-scene seed 7: 35 files, 260 passed.
+Seen: `harbour.png` and `boat-oil.png`. Boat-oil is clean. In the harbour the load tag still covers a sail and the Gun
+tag is half under the Trade chip: card 16j (the Gun tag through `tag-spots`, the oil crate set inshore of the berths).
