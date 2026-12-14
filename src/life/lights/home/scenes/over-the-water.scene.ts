@@ -1,11 +1,11 @@
-// People start from the first town (Home 03b): `?empire=new&ready=over-the-water`. The chapter 2 town ('town'),
-// then an island across a channel four squares wide, in the fire's light, with four cottages on it that nobody
-// can walk to: they stay dark and empty. Eight people wait at the pier with no home; a bridge, or the boat
-// (`embark`, `land`), brings them over.
+// People start from the first town (Home 03b, Home 12c): `?empire=new&ready=over-the-water`. The chapter 2 town
+// ('town'), then an island across a channel four squares wide, in the fire's light, with four cottages on it and no
+// bridge. Every home is lived in the moment it stands (Home 12c): the cottages over the water have their people at
+// once, and nobody waits at the pier with no home.
 //
 // WRITTEN: the island (raised a level from the sea with the land tools, as `ready=bridge` raises its islet: the
-// landing's own coast has no lit island by it on most seeds), and the eight people (put into the save, as the
-// boats would have brought them for the island's homes).
+// landing's own coast has no lit island by it on most seeds), and as many people as the homes hold (put into the
+// save, as the town would have grown to fill them).
 
 import type { Stage } from '@/app/lights-ready';
 import { defineScene } from '@/app/ready/scene';
@@ -16,10 +16,9 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 type Col = [number, number];
 const D4: readonly Col[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-/** The channel's width, the island's side, and how many people wait with no home. */
+/** The channel's width and the island's side. */
 const GAP = 4;
 const SIDE = 6;
-const WAITING = 8;
 
 const heightAt = (st: Stage, x: number, z: number): number =>
   x < 5 || z < 5 || x >= EMPIRE_SIZE - 5 || z >= EMPIRE_SIZE - 5 ? -1 : islandOf(st.b.world, st.g.terrain).height[columnIndex(x, z)]!;
@@ -64,7 +63,7 @@ function islandSpot(st: Stage): { shore: Col; cols: Col[]; x0: number; z0: numbe
 export default defineScene({
   id: 'over-the-water',
   name: 'Homes over the water',
-  sees: 'Chapter 2 town by day, and four cottages on an island across a channel: dark and empty, nobody can walk there. Eight people wait at the pier with no home.',
+  sees: 'Chapter 2 town by day, and four cottages on an island across a channel with no bridge: lived in at once, like the homes in the town. Nobody waits at the pier.',
   from: 'town',
   make({ st, look }) {
     const spot = islandSpot(st);
@@ -80,14 +79,9 @@ export default defineScene({
       }),
     );
     st.look();
-    // WRITTEN: as many people as the reached homes hold, and WAITING more with no home (the boats came for the island's homes).
-    const people = (n: number) => {
-      st.e = st.fresh({ ...(st.e.snapshot() as object), people: n });
-      st.look();
-    };
-    people(st.e.homes);
-    const housed = st.e.homeTowns().reduce((a, t) => a + t.people, 0);
-    people(housed + WAITING);
+    // WRITTEN: as many people as the homes hold, the island's four cottages with them.
+    st.e = st.fresh({ ...(st.e.snapshot() as object), people: st.e.homes });
+    st.look();
     const [sx, sz] = spot.shore;
     return { x: (sx + spot.x0 + SIDE / 2) / 2, z: (sz + spot.z0 + SIDE / 2) / 2, zoom: 2.4 };
   },

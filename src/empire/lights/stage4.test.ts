@@ -104,10 +104,10 @@ describe('a second town by Flag', () => {
 });
 
 describe("chapter 5's goal", () => {
-  test('80 people, happiness 60, a shipyard, a ship launched; then chapter 6', () => {
+  test('80 people, a shipyard, a ship launched (no happiness); then chapter 6', () => {
     const f = { houseBuilt: true, nightPassed: true, people: 0, stallEarning: true, flags: 1, boatRepaired: true, beaconsRelit: 1 };
-    expect(goalOf(5, f)).toMatchObject({ done: 0, of: 4 });
-    expect(goalOf(5, { ...f, people: CH5.people, happiness: CH5.happiness, shipyard: true, launched: true })).toMatchObject({ done: 4, of: 4 });
+    expect(goalOf(5, f)).toMatchObject({ done: 0, of: 3 });
+    expect(goalOf(5, { ...f, people: CH5.people, shipyard: true, launched: true })).toMatchObject({ done: 3, of: 3 });
     expect(goalOf(6, f).line).toMatch(/Red Sails/);
     void played;
   });

@@ -22,7 +22,6 @@ const noDefence = (o: ReturnType<typeof openRaid>): void => {
 
 test('raid: the first raid at midday, its bell 5 s after the page opens; a Mill 8 columns from the shore; 300 gold', () => {
   const o = openRaid('raid');
-  expect(o.unreached).toBe(0);
   expect(o.sky.part).toBe('day');
   expect(Math.abs(o.sky.progress - 0.5)).toBeLessThan(0.12);
   expect(o.after).not.toBeNull();

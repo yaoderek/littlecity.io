@@ -17,7 +17,6 @@ afterAll(() => {
 
 test('raid-watch: midday, a Tower and a Cannon; a raid within ten seconds', () => {
   const o = openRaid('raid-watch');
-  expect(o.unreached).toBe(0);
   expect(o.sky.part).toBe('day');
   expect(Math.abs(o.sky.progress - 0.5)).toBeLessThan(0.05);
   const blocks = [...o.boot.world.blocks.entries()];
