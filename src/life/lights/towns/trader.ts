@@ -12,8 +12,18 @@
 // `p` is how far along her route she is, 0 at her berth and 1 at the player's mooring. Nothing jumps: she
 // eases out of a berth and into one, and turns about at sea if a call comes while she is going home.
 
+import { berths, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { layRound } from '@/empire/voyage/keepoff';
 import type { Solid } from '@/empire/voyage/sailing';
+
+/**
+ * (Sea 06b) Where she lies at the player's pier: her berth from the one rule every hull there keeps
+ * (src/empire/lights/sea/berths.ts), alongside, from the pier's end back, never on the pier; `fits` refuses a place
+ * (land, the player's own ships lying there). Her route's end at the player's shore is this (Neighbours 04).
+ */
+export function traderBerth(pier: Pier, fits: (l: Lie<'trader'>) => boolean = () => true): Lie<'trader'> {
+  return berths(pier, [{ id: 'trader' as const, kind: 'trader' }], fits)[0]!;
+}
 
 /** Her cruising pace, columns a second (the skiff's top is 1.5: a cog under all her canvas a little more). */
 export const CRUISE = 1.8;

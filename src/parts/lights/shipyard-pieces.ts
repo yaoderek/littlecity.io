@@ -8,7 +8,7 @@
 //   timber   a stack of squared timber and a few logs by the shed
 //   crane    a timber crane on the quay: a post, a jib, a rope and a hook
 
-import { compose, rotationX, rotationY, translation } from '@/core/mat4';
+import { compose, rotationX, rotationY, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { slipTop } from '@/parts/ground/slipway.part';
 import { PALETTE, RAMPS } from '@/style/palette';
@@ -17,7 +17,9 @@ import { drawLog } from './work-yard';
 
 const TIMBER = RAMPS.wood[3]!;
 const FRESH = RAMPS.wood[5]!;
-const CLOTH = '#fbf6ea';
+/** Her canvas and its seams, as her sail at sea (src/life/lights/sea/meshes.ts). */
+const CANVAS = '#e9e2d3';
+const SEAM = '#b9b0a2';
 
 /** The ways down a slip `n` cells long (heights in the world: the slip's deck is the dock's). */
 export function waysMesh(n: number): MeshData {
@@ -62,24 +64,58 @@ export function signMesh(): MeshData {
   });
 }
 
-/** A sail hung out to dry: two poles, a spar between them, the cloth hanging from it, stirring at its foot. */
+/**
+ * A sail hung out to dry: two poles, a spar between them, and a new square sail bent to it, drawn as her sail at sea
+ * is (src/life/lights/sea/meshes.ts `sailMesh`, Sea 06b): the cloth in panels with a belly where the breeze fills it,
+ * pencil seams down it, its foot sagging soft between the corners with a hem along it, and her red band.
+ */
 export function sailMesh(): MeshData {
-  return cached('lights-yard-sail', () => {
+  return cached('lights-yard-sail-2', () => {
     const b = new MeshBuilder();
-    const H = 1.25, W = 0.42;
+    const H = 1.3, W = 0.42, half = W - 0.06, drop = 0.82, rows = 6, cols = 6;
     b.with({ color: TIMBER, pattern: PATTERN.none, ink: 'yard-sail-poles' }, () => {
       for (const x of [-W, W]) b.box([x - 0.03, 0, -0.03], [x + 0.03, H + 0.06, 0.03], { skip: ['bottom'] });
       b.box([-W - 0.05, H, -0.025], [W + 0.05, H + 0.05, 0.025]);
     });
-    b.with({ color: CLOTH, pattern: PATTERN.none, ink: 'yard-sail-cloth' }, () => {
-      // Two faces so it reads from either side; a little belly at its foot.
-      const quad = (z: number) => {
-        b.polygon([[-W + 0.08, H, z], [W - 0.08, H, z], [W - 0.1, 0.4, z + 0.06], [-W + 0.1, 0.4, z + 0.06]]);
-        b.polygon([[-W + 0.08, H, z], [-W + 0.1, 0.4, z + 0.06], [W - 0.1, 0.4, z + 0.06], [W - 0.08, H, z]]);
-      };
-      quad(0.03);
+    // u across (0..1), v down from the spar (0..1, the foot sagging a little at its middle); `sheet` lifts a face
+    // off the cloth (the back face below it, the seams over each).
+    const at = (u: number, v: number, sheet: number): Vec3 => {
+      const sag = 1 + 0.07 * Math.sin(u * Math.PI);
+      const belly = Math.sin(u * Math.PI) * Math.sin(Math.min(1, v * 1.1 + 0.12) * Math.PI) * 0.1;
+      // The foot's corners drawn in a touch: the cloth hangs, its edge soft, not a board.
+      const pinch = 0.05 * v * v;
+      return [(-half + 2 * half * u) * (1 - pinch), H - 0.02 - v * drop * sag, 0.04 + belly + sheet * 0.006];
+    };
+    b.with({ pattern: PATTERN.none, ink: 'yard-sail-cloth' }, () => {
+      for (let j = 0; j < rows; j++) {
+        b.setColor(j === 4 ? PALETTE.red : CANVAS);
+        for (let i = 0; i < cols; i++) {
+          const u0 = i / cols, u1 = (i + 1) / cols, v0 = j / rows, v1 = (j + 1) / rows;
+          b.quad(at(u0, v0, 1), at(u0, v1, 1), at(u1, v1, 1), at(u1, v0, 1));
+          b.quad(at(u1, v0, -1), at(u1, v1, -1), at(u0, v1, -1), at(u0, v0, -1));
+        }
+      }
     });
-    b.with({ color: PALETTE.red, pattern: PATTERN.none, ink: 'yard-sail-band' }, () => b.box([-W + 0.11, 0.5, 0.05], [W - 0.11, 0.56, 0.085]));
+    b.with({ color: SEAM, pattern: PATTERN.none, ink: 'yard-sail-seams' }, () => {
+      // Two seams in pencil down the cloth, and the hem along its foot (both faces).
+      for (const u of [1 / 3, 2 / 3])
+        for (let j = 0; j < rows; j++) {
+          const v0 = j / rows, v1 = (j + 1) / rows;
+          for (const sheet of [1.6, -1.6]) {
+            const a = at(u - 0.008, v0, sheet), c = at(u + 0.008, v1, sheet);
+            if (sheet > 0) b.quad(a, [a[0], c[1], c[2]], c, [c[0], a[1], a[2]]);
+            else b.quad([c[0], a[1], a[2]], c, [a[0], c[1], c[2]], a);
+          }
+        }
+      for (let i = 0; i < cols * 2; i++) {
+        const u0 = i / (cols * 2), u1 = (i + 1) / (cols * 2);
+        for (const sheet of [1.6, -1.6]) {
+          const a = at(u0, 0.94, sheet), c = at(u1, 0.94, sheet), d = at(u1, 1, sheet), e = at(u0, 1, sheet);
+          if (sheet > 0) b.quad(a, e, d, c);
+          else b.quad(c, d, e, a);
+        }
+      }
+    });
     return b.build();
   });
 }
