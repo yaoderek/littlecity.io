@@ -32,11 +32,19 @@ export interface DiscoveryNames {
 
 /**
  * (Home 06b5) `nameOf`: the name the town gives this building now, where it is not the entry's own (a Shop that
- * bakes is the Bakery the guide's note and card asked for), else null.
+ * bakes is the Bakery the guide's note and card asked for), else null. `told`: an unlock note over the town says
+ * this name already (Home 09's): it is not written on the ground as well, for the whole of its time (the note
+ * and the name last about as long; written after the note goes it would only flash up as it fades).
  */
-export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number], nameOf: (l: TownLabel) => string | null = () => null): DiscoveryNames {
+export function createDiscoveryNames(
+  stage: LifeStage,
+  worldToScreen: (p: Vec3) => readonly [number, number],
+  nameOf: (l: TownLabel) => string | null = () => null,
+  told: (l: TownLabel) => boolean = () => false,
+): DiscoveryNames {
   const layer = el('div', { class: 'lc-unlocks', attrs: { 'data-ui': 'discoveries' } });
   const shown = new Map<TownLabel, HTMLElement>();
+  const quiet = new WeakSet<TownLabel>();
   const place = (l: TownLabel, node: HTMLElement, taken: { l: number; t: number; r: number; b: number }[]): void => {
     // Under the pencil line's lowest corner on the page, centred on the building.
     const [x] = worldToScreen([l.x, l.y, l.z]);
@@ -74,6 +82,12 @@ export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) 
       }
       const taken: { l: number; t: number; r: number; b: number }[] = [];
       for (const l of labels) {
+        if (quiet.has(l) || told(l)) {
+          quiet.add(l);
+          shown.get(l)?.remove();
+          shown.delete(l);
+          continue;
+        }
         let node = shown.get(l);
         const name = nameOf(l) ?? discoveryName(l.entry);
         if (node && node.getAttribute('aria-label') !== name) {
