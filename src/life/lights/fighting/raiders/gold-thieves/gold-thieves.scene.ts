@@ -11,7 +11,7 @@ export default defineScene({
   id: 'raid-thieves',
   name: 'A raid: gold thieves',
   sees: 'Midday, 300 gold: a skiff of two out of the mist within ten seconds, going for the gold; a keep 10 columns from the beach.',
-  from: 'raid',
+  from: 'raid-cannon',
   make({ st, look }) {
     const beach = cannonOf(st) ?? st.fire;
     keepAt(st, spotAt(st, beach, 10, 2));

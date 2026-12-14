@@ -174,6 +174,39 @@ export interface RaidHost {
   most?: number;
 }
 
+/**
+ * Empire (Fighting 03b): a raid kept to a plan of times made by the rules (src/empire/lights/fighting/raid-plan.ts,
+ * played by src/life/lights/raid/raid.system.ts). Null (Free build, and every raid it summons): the raid is as
+ * it always was. With one, the raid decides nothing itself: the keel touches at `touches()`, each raider walks
+ * (hurried or slowed) to be at his building at his time, holds his torch at the eaves till it catches, turns at
+ * his time or the horn, and the ship pushes off at `pushesOff()`. No brawls, no loot, no losing heart.
+ */
+export interface RaidScript {
+  /** Seconds since the bell. */
+  now(): number;
+  /** When this ship's keel touches the sand. */
+  touches(): number;
+  /** When she pushes off (null: not yet known; she waits for her raiders). */
+  pushesOff(): number | null;
+  /** Seconds from the end of her way in to the keel on the sand: spinning about and rowing in. */
+  readonly tail: number;
+  /** The horn: every raider ashore turns for the ship. */
+  horn(): number;
+  /** Raider `i` of this ship's band, as the plan has him now. */
+  man(i: number): ScriptMan | null;
+  /** Raider `i`'s torch caught his building (`cell`, a cell of it): the script's to set alight. */
+  lit(i: number, structure: StructureId, cell: CellKey): void;
+}
+
+export interface ScriptMan {
+  /** What he goes for: a building, the gold (a place), or nothing. */
+  aim: { structure: StructureId; cell: CellKey } | { x: number; z: number } | null;
+  reach: number | null;
+  catches: number | null;
+  turns: number | null;
+  aboard: number | null;
+}
+
 let raidCount = 0;
 
 export class Raid {
@@ -223,6 +256,11 @@ export class Raid {
   holdFor = 0;
   /** Empire: a raider swimming off is out of sight this far out (the map is too wide to swim off its edge). */
   swimOut = Infinity;
+  /** Empire (Fighting 03b): the plan it keeps to, or null (Free build: off). */
+  script: RaidScript | null = null;
+  /** (03b) When the keel touched, and when she pushed off (seconds after the bell), as it happened. */
+  touchedAt: number | null = null;
+  pushedAt: number | null = null;
 
   constructor(private host: RaidHost, readonly site: RaidSite, readonly seed: number, buildings: number) {
     this.n = ++raidCount;
@@ -281,6 +319,29 @@ export class Raid {
     // Piles of loot at each landing, a step up the shore.
     site.landings.forEach((l, i) => this.piles.push({ key: `raid${this.n}:pile${i}`, spots: pileSpots(l) }));
     this.burnWant = Math.round(Math.max(RAID.burnMin, Math.min(RAID.burnMax, buildings * RAID.burnShare)));
+  }
+
+  /**
+   * (Fighting 03b) Keeps this raid to `script`: its band made again as `band` torchmen (every one a lit brand),
+   * one party, the bell left to the script. Only before it lands.
+   */
+  useScript(script: RaidScript, band: number): void {
+    this.script = script;
+    this.rung = true;
+    if (this.kind !== 'landing' || !this.ship) return;
+    for (const r of this.raiders) r.fig?.release();
+    this.raiders.length = 0;
+    const n = Math.max(1, Math.min(band, this.ship.seats.length));
+    for (let i = 0; i < n; i++) {
+      // Costumes 0, 3 and 6: the brand's (barbarian.ts raiderGear), a lit torch held up.
+      const costume = `raider-${(3 * (i + (this.seed % 3))) % 9}` as Barbarian;
+      this.raiders.push({
+        i, costume, look: Math.floor(rand(this.seed, 'raider-look', i) * 1e6), role: 'brand', vessel: 0, seat: i, landing: 0,
+        where: 'aboard', fig: new Figure(this.host.own.stage, Math.floor(rand(this.seed, 'raider-look', i) * 1e6), costume, `raid${this.n}-r${i}`), person: null,
+        t: 0, dur: 0, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 },
+        carry: null, trips: 0, fires: 0, target: null, cryIn: 1 + rand(this.seed, 'cry-in', i) * 4, cry: 0, routed: false, step: null, stepFor: 0, party: 0, there: false, beaten: false,
+      });
+    }
   }
 
   // ───────────────────────────────────────────────────────── the sea ──
@@ -350,7 +411,14 @@ export class Raid {
     // Everybody back aboard or gone: a sunk ship's raid is over; a ship still afloat (its band swum off) sails away;
     // boats still on the shore with nobody left to come put off. (Aboard a vessel lying on the land counts as back:
     // they sit in it, dazed, till the town hauls it off.)
-    if (this.raiders.every((r) => r.where === 'lost' || r.where === 'home' || (r.where === 'aboard' && this.vesselOf(r).aground !== null)) && (this.beat !== 'sighted' || this.vessels.some((v) => v.aground))) {
+    const sc = this.script;
+    if (sc && this.ship) {
+      // (03b) She pushes off at her time, or once all are back and the plan has no time for her yet.
+      const off = sc.pushesOff();
+      const back = this.raiders.every((r) => r.where === 'lost' || r.where === 'home' || r.where === 'swim');
+      if (this.shipState === 'beached' && (off !== null ? sc.now() >= off : back)) this.shipLeaves();
+      if (this.shipState === 'sunk' && this.raiders.every((r) => r.where !== 'ashore' && r.where !== 'jump' && r.where !== 'wade-in' && r.where !== 'wade-out')) this.finishSoon();
+    } else if (this.raiders.every((r) => r.where === 'lost' || r.where === 'home' || (r.where === 'aboard' && this.vesselOf(r).aground !== null)) && (this.beat !== 'sighted' || this.vessels.some((v) => v.aground))) {
       if (this.ship) {
         if (this.shipState === 'sunk') this.finishSoon();
         else if (this.shipState === 'beached') this.shipLeaves();
@@ -409,8 +477,10 @@ export class Raid {
           break;
         }
         const left = p.length - this.s;
-        // Slowing over the last few cells, the sail coming in, the oars taking over.
-        const speed = RAID.sail * (0.35 + 0.65 * clamp01(left / 6));
+        // Slowing over the last few cells, the sail coming in, the oars taking over. (03b: kept to the plan,
+        // coming in the whole way from the bell, at the pace that brings her keel to the sand at her time.)
+        const sc = this.script;
+        const speed = sc ? Math.max(0.12, Math.min(RAID.sail * 2, left / Math.max(0.3, sc.touches() - sc.tail - sc.now()))) : RAID.sail * (0.35 + 0.65 * clamp01(left / 6));
         this.s = Math.min(p.length, this.s + speed * dt);
         const q = pathAt(p, this.s);
         v.x = q.x;
@@ -451,6 +521,7 @@ export class Raid {
           this.shipState = 'beached';
           v.rowing = 0;
           v.beach = 1;
+          if (this.script) this.touchedAt = this.script.now();
           this.host.sound({ type: 'crash', x: b.x, z: b.z });
           this.disembark(0);
         }
@@ -620,6 +691,7 @@ export class Raid {
   /** All aboard (or as many as there are): the ship backs off, spins and goes. */
   private shipLeaves(): void {
     if (this.shipState === 'beached') {
+      if (this.script) this.pushedAt = this.script.now();
       this.shipState = 'out';
       this.s = 0;
     }
@@ -1179,6 +1251,11 @@ export class Raid {
       }
     }
     if (this.beat === 'ashore' || this.beat === 'recall' || this.beat === 'away') this.runTown(dt, board, time);
+    if (this.script) {
+      this.keepToScript(this.script, board);
+      void chainId;
+      return;
+    }
     if (this.beat === 'ashore') this.fightBack(dt, board);
     this.afterBrawl(board);
     if (this.beat === 'ashore') {
@@ -1625,6 +1702,7 @@ export class Raid {
       steps.push(board.stepAt(l.cell, { spot: { x: edge.x + l.ox * 0.3, z: edge.z + l.oz * 0.3 }, face: Math.atan2(l.ox, l.oz), pose: 'cover', linger: 0.4, brisk: true, load: p.load, tag: 'raid:to-sea' }));
       return plan(steps);
     }
+    if (this.script) return plan(this.scriptSteps(this.script, r, p, board));
     if (this.beat === 'recall' || this.beat === 'away') {
       const s = this.shorePoint(r);
       steps.push(board.stepAt(this.shoreOf(r).cell, { spot: { x: s.x, z: s.z }, face: Math.atan2(l.ox, l.oz), pose: 'stand', linger: 1e6, brisk: true, load: p.load, tag: 'raid:board' }));
@@ -1924,6 +2002,83 @@ export class Raid {
   }
 
   /** Ends it now, everything put away (undo, a new town, a raid called off). */
+  // ──────────────────────────────────────── (03b) kept to the plan ──
+
+  /** Has raider `r` turned for the ship (his time, or the horn)? */
+  private turned(sc: RaidScript, r: Raider): boolean {
+    const m = sc.man(r.i);
+    const now = sc.now();
+    return this.beat === 'recall' || this.beat === 'away' || now >= sc.horn() || !m || m.aim === null || (m.turns !== null && now >= m.turns && (m.catches === null || r.fires > 0));
+  }
+
+  /** What a raider does next, by the plan: to his building with his torch up, then back to the ship. */
+  private scriptSteps(sc: RaidScript, r: Raider, p: Person, board: Board): PlanStep[] {
+    const l = this.site.landings[r.landing]!;
+    const m = sc.man(r.i);
+    if (!this.turned(sc, r) && m?.aim) {
+      if ('structure' in m.aim) {
+        const s2 = this.standFor(board, p, m.aim.structure);
+        if (s2) {
+          const at = board.centre(s2.cell);
+          // At the eaves with his torch up till it catches (stepLand sets it alight at its time and sends him back).
+          return [board.stepAt(s2.cell, { spot: this.spread(at, r, m.aim.structure), face: s2.face, pose: 'wave', linger: 1e6, brisk: true, tag: 'raid:burn' })];
+        }
+      } else {
+        const g = m.aim;
+        const cell = board.nav?.nodeAt.has(key(Math.floor(g.x), keyY(l.cell), Math.floor(g.z))) ? key(Math.floor(g.x), keyY(l.cell), Math.floor(g.z)) : null;
+        if (cell !== null && reaches(board, p, cell)) return [board.stepAt(cell, { spot: this.spread(board.centre(cell), r, 'gold'), face: NaN, pose: 'tend', linger: 1e6, brisk: true, tag: 'raid:gold' })];
+      }
+    }
+    const s = this.shorePoint(r);
+    return [board.stepAt(this.shoreOf(r).cell, { spot: { x: s.x, z: s.z }, face: Math.atan2(l.ox, l.oz), pose: 'stand', linger: 1e6, brisk: true, load: p.load, tag: 'raid:board' })];
+  }
+
+  /** Every frame ashore, kept to the plan: the walkers' pace, the torch catching, the turn, the horn, the boarding. */
+  private keepToScript(sc: RaidScript, board: Board): void {
+    const now = sc.now();
+    if (this.beat === 'ashore' && now >= sc.horn()) this.recall(board);
+    for (const r of this.raiders) {
+      const p = r.person;
+      if (r.where !== 'ashore' || !p || r.routed) continue;
+      const m = sc.man(r.i);
+      const tag = p.goal?.errand?.tag;
+      // At the eaves at his time: it catches, and he turns.
+      if (tag === 'raid:burn' && p.mode === 'linger' && m?.aim && 'structure' in m.aim && m.catches !== null && now >= m.catches && r.fires === 0) {
+        r.fires = 1;
+        sc.lit(r.i, m.aim.structure, m.aim.cell);
+      }
+      if (tag === 'raid:gold' && p.mode === 'linger' && m?.reach != null && now >= m.reach + 1) r.fires = 1;
+      if ((tag === 'raid:burn' || tag === 'raid:gold') && this.turned(sc, r)) {
+        board.drop(p);
+        board.crowd.rethink(p);
+        continue;
+      }
+      // His pace: what brings him there at his time (hurried or slowed; never stopped).
+      const goal = p.goal?.errand;
+      const due = tag === 'raid:board' ? (m?.aboard ?? sc.pushesOff() ?? now + 4) - 0.8 : m?.reach ?? null;
+      if (goal && due !== null && p.mode === 'walk') {
+        const c = board.centre(goal.cell);
+        const d = Math.hypot(c.x - p.x, c.z - p.z) * 1.3;
+        const want = d / Math.max(0.4, due - now) / PEOPLE.lampPace;
+        (p as { speed: number }).speed = Math.max(PEOPLE.speed * 0.6, Math.min(PEOPLE.speed * 4, want));
+      }
+    }
+    this.boardThose(board);
+    // The ship pushed off without him: into the sea.
+    for (const r of this.raiders) {
+      if (r.where !== 'ashore' || !r.person || this.shipState === 'beached' || this.shipState === 'arrive' || this.shipState === 'spin' || this.shipState === 'in') continue;
+      if (!r.routed) {
+        r.routed = true;
+        board.drop(r.person);
+        board.crowd.rethink(r.person);
+      }
+    }
+    for (const r of this.raiders) {
+      if (!r.routed || r.where !== 'ashore' || !r.person) continue;
+      if (r.person.mode === 'linger' && r.person.goal?.errand?.tag === 'raid:to-sea') this.intoSea(r, board);
+    }
+  }
+
   end(board: Board | null): void {
     if (this.ended) return;
     // Empire: ended before it was over (undo, the town changed, the page went): cut short.

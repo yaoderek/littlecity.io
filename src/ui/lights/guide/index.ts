@@ -33,12 +33,14 @@ import promisedRules from '@/life/lights/shore/promised.rules';
 import { el } from '../../dom';
 import type { Empire, Wish } from '../api';
 import { goldHere } from '../count';
+import { kindName } from '../words';
 import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
 import { columnTops, herRunsJob, lieAt, pierSearch, pierTown, runInSight, type Job, type PierView } from '@/life/lights/sea/pier-run';
 import { findsOf } from '@/life/lights/finds/finds';
+import { raidSayingOf } from '@/life/lights/raid/kept';
 import { seaOf } from '@/life/lights/sea/show';
 import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
@@ -365,6 +367,7 @@ export function createGuide(o: {
       atHelm: helm,
       trader: e.traderHere() !== null,
       raid: e.raiding !== null,
+      raidSaid: raidSayingOf(o.stage)?.say(kindName) ?? null,
       gun: !!visible('[data-ui="gun-bubble"]'),
       carriedOnFoot: links.length > 0 && links.every((l) => !l.cart),
       yards: e.yards().length,

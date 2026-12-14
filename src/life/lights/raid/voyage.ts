@@ -60,27 +60,30 @@ function nearestReachable(cost: Float64Array, x: number, z: number): Pt | null {
 /**
  * The site with its way in from the mist at `from`, landing in about `landsIn` seconds, and the seconds the
  * sail is held on the horizon first. A boats raid, or one with no way from the mist, is left as it was.
+ * `seen` (Fighting 03b, a raid kept to its plan): the way in is cut to its last `seen` cells, off the landing
+ * shore in sight, and `tail` is the seconds from its end to the keel on the sand (spinning about, rowing in).
  */
-export function outOfTheMist(site: RaidSite, field: SeaField, from: { x: number; z: number }, landsIn: number): { site: RaidSite; hold: number } {
+export function outOfTheMist(site: RaidSite, field: SeaField, from: { x: number; z: number }, landsIn: number, seen?: number): { site: RaidSite; hold: number; tail: number } {
   const turn = site.voyage.turn, beached = site.beached;
-  if (site.kind !== 'landing' || !beached) return { site, hold: 0 };
+  if (site.kind !== 'landing' || !beached) return { site, hold: 0, tail: 0 };
   const r = site.hull.halfBeam + 0.22;
   const g = graphFrom(field, [turn.x, turn.z], r);
   const fx = Math.max(0, Math.min(SIZE_X - 1, from.x)), fz = Math.max(0, Math.min(SIZE_Z - 1, from.z));
   const start = g.cost[columnIndex(Math.floor(fx), Math.floor(fz))]! < Infinity ? ([Math.floor(fx) + 0.5, Math.floor(fz) + 0.5] as Pt) : nearestReachable(g.cost, fx, fz);
-  if (!start) return { site, hold: 0 };
+  if (!start) return { site, hold: 0, tail: 0 };
   const route = routeTo(g, [turn.x, turn.z], start);
-  if (!route || route.length < 2) return { site, hold: 0 };
+  if (!route || route.length < 2) return { site, hold: 0, tail: 0 };
   let way = pathOf([...route].reverse());
   // Rounded where the rounding stays clear of the land.
   const round = pathOf(chaikin(way.points, 2));
   if (pathClear(field, site.hull, round, 0.06, 0, Math.max(0, round.length - 1))) way = round;
   const rowIn = Math.hypot(beached.x - turn.x, beached.z - turn.z);
   const spin = turnOf(pathAt(way, way.length).yaw, beached.yaw);
-  const most = Math.max(MIN_WAY, (landsIn - landingSeconds(0, spin, rowIn)) * RAID.sail);
+  const most = Math.max(MIN_WAY, seen ?? (landsIn - landingSeconds(0, spin, rowIn)) * RAID.sail);
   way = tailOf(way, most);
+  const tail = landingSeconds(0, spin, rowIn) - 2.2;
   const hold = Math.max(0, landsIn - landingSeconds(way.length, spin, rowIn));
   // Away the way it came: back into the mist.
   const leave = pathOf([...way.points].reverse());
-  return { site: { ...site, voyage: { arrive: way, turn, leave } }, hold };
+  return { site: { ...site, voyage: { arrive: way, turn, leave } }, hold, tail };
 }

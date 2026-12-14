@@ -5,13 +5,13 @@
 //               town warned); while the raid is on, the map draws a longship where they came from (`from()`,
 //               handed to the view's marks by the shell: src/render/mapmarks.ts).
 //               (In Empire this line takes the place of the base game's "Raiders off the coast!" card.)
+//               (Fighting 03b: the lines now stand on the guide's paper note, src/life/lights/raid/kept.ts; none here.)
 //   the end     the rules' `raidEnded`: one line saying what happened ("Seen off." / "They burnt 2 buildings
 //               and took 40 gold. Mend them: Tools, Mend.").
 //
 // The guns' bubbles are the Defence owner's and left alone. Nothing here decides anything.
 
 import type { Empire, EmpireEvents, RaidLoss, Town } from './api';
-import { raidLine, raidEndLine } from './words';
 
 /** Who warned of this raid: the first friendly town the player has met, by name (null: none). */
 export function warnerOf(towns: readonly Town[], states: ReturnType<Empire['towns']>): string | null {
@@ -49,12 +49,12 @@ export function createRaidUi(o: {
     sails(p) {
       from = { x: p.from.x, z: p.from.z };
       id = p.id;
-      o.line(raidLine(p.warned ? warnerOf(o.towns(), o.empire().towns()) : null));
+      // (Fighting 03b) Nothing in bare ink: the raid's lines are on the guide's paper note (src/life/lights/raid/kept.ts).
     },
     over(loss) {
       from = null;
       id = null;
-      o.line(raidEndLine(loss));
+      void loss;
     },
     from() {
       // The raid closed without a word (a page left mid-raid, closed by the rules): the mark goes quietly.

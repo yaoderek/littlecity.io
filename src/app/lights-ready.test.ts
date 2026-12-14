@@ -209,8 +209,8 @@ describe('prepared scenes', () => {
     expect(e.deal(here!.town, 1).ok).toBe(true);
   });
 
-  test('raid: chapter 4, the town friendly, a Cannon placed, one Lightning, 300 gold; warned sails within 10 s', () => {
-    const r = readyScene('raid', 7, NOW);
+  test('raid-cannon: chapter 4, the town friendly, a Cannon placed, one Lightning, 300 gold; warned sails within 10 s', () => {
+    const r = readyScene('raid-cannon', 7, NOW);
     const { run, e, frames } = open(r.boot);
     // They land on the player's own shore (never a survivor town's, whose doors outnumber the player's).
     const shape = resolveShape(r.boot.world, r.boot.terrain);

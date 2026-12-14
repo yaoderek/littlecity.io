@@ -8,7 +8,7 @@ export default defineScene({
   id: 'raid-watch',
   name: 'A raid: the watch',
   sees: 'Midday: a Tower and a Cannon by the landing; striped sails out of the mist within ten seconds, the bell rung early, the first ball a hit.',
-  from: 'raid',
+  from: 'raid-cannon',
   make({ st, look }) {
     const gun = cannonOf(st) ?? st.fire;
     raise(st, 'tower', spotAt(st, gun, 4), 3);

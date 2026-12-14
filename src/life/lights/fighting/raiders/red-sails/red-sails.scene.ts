@@ -11,7 +11,7 @@ export default defineScene({
   id: 'raid-red',
   name: 'A raid: the Red Sails',
   sees: 'Midday: three red longships out of the mist within ten seconds, a war horn; a Cannon on the shore and a keep behind it.',
-  from: 'raid',
+  from: 'raid-cannon',
   make({ st, look }) {
     const gun = cannonOf(st) ?? st.fire;
     keepAt(st, spotAt(st, gun, 6, 2));

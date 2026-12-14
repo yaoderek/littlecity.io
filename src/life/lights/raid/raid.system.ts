@@ -18,7 +18,7 @@
 
 import { keyX, keyZ, withScanBox, type CellKey } from '@/core/grid';
 import { KINDS } from '@/core/kinds';
-import type { EmpireEvents } from '@/empire/lights-api';
+import type { EmpireEvents, RaidSaid } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { mischiefOf } from '@/life/mischief/director';
 import { throwerOf } from '@/life/mischief/thrown.system';
@@ -34,6 +34,10 @@ import { RaidLedger, reportOf, type Outcome, type RaidReport } from './ledger';
 export type { RaidReport } from './ledger';
 import { outOfTheMist } from './voyage';
 import { clearLandOf } from '../shore/clear';
+import { appView } from '../view';
+import { raiderOf } from '../fighting/raiders';
+import { RAID as PLAN } from '@/empire/lights/fighting/tuning';
+import { buildingsNear, dropKept, keepFrame, keepRaid, keptState, outcomeFor, sayWarning, scriptFor, stopRaider, stopShip, type Kept, type KeptState, type KeptTimes } from './kept';
 
 export type RaidEvent = EmpireEvents['raid'];
 
@@ -55,6 +59,10 @@ const SACK = 10;
 const PLAN_REACH = 44;
 /** Stage 3 join: a landing counts as the player's shore within this many columns of the player's own clear land. */
 const OWN_SHORE = 3;
+/** (03b) A kept raid's way in: its last this many cells, in sight off the landing shore from the bell. */
+const WAY_SEEN = 34;
+/** (03b) The view is on the home town while its middle is within this many columns of her own land. */
+const HOME_NEAR = 14;
 
 /** What the defence of a stage holds, for the shell's dev handle and the tests. */
 export interface LightsRaids {
@@ -71,6 +79,8 @@ export interface LightsRaids {
   readonly under: number[];
   /** What was reported, newest last (for tests and the console). */
   readonly reports: { id: number; report: RaidReport }[];
+  /** (03b) Each kept raid's times as they happened: bell, keel, horn, pushed off, end line (seconds after the bell). */
+  readonly times: readonly KeptTimes[];
 }
 
 interface State {
@@ -91,6 +101,12 @@ interface State {
   /** People of a band who are (or were just) off their feet. */
   knocked: WeakSet<Person>;
   reports: { id: number; report: RaidReport }[];
+  /** (03b) The raids kept to their plans; their ends are the plan's, never the ledger's. */
+  kept: KeptState;
+  planned: Set<number>;
+  /** (03b) The view is away from the home town (the raids held). */
+  away: boolean;
+  lookIn: number;
 }
 
 /** Nations (Stage 5a): what the Nations owner hears of an assault played here. */
@@ -148,6 +164,7 @@ export function fleetFrom(from: { x: number; z: number }, toward: { x: number; z
 
 /** The raid is over (its last ship in): the rules are told, once. No ship ever came: nothing lost. */
 function report(st: State, id: number, outcomes: readonly Outcome[]): void {
+  if (st.planned.has(id)) return;
   const shape = raidsOf(st.stage).shape;
   const before = st.before.get(id) ?? new Set();
   st.before.delete(id);
@@ -185,6 +202,11 @@ interface Fleet {
   treasury: CellKey | null;
   centre: { x: number; z: number };
   field: ReturnType<typeof raidField> | null;
+  /** (03b) The stage's clock when the rules sent it; its plan, once made at the first longship (null: played as before). */
+  at: number;
+  kept: Kept | null;
+  /** (03b) Kept to a plan: a rules raid, or the dev handle's (never a nation's assault). */
+  keep: boolean;
 }
 
 /**
@@ -210,6 +232,7 @@ function sendNext(st: State, f: Fleet): boolean {
   const at = treasury === null ? null : { x: keyX(treasury) + 0.5, z: keyZ(treasury) + 0.5 };
   const from = fleetFrom(e.from, at ?? f.centre, k);
   let hold = 0;
+  let tail = 0;
   const made: Raid[] = [];
   // (Stage 3 join: they land only on the player's own shore, within a few columns of land the player's light
   // clears; never a survivor town's, which once drew them when the player's town had no beach to walk up from.)
@@ -228,8 +251,9 @@ function sendNext(st: State, f: Fleet): boolean {
     band: bandOf(e.raiders, f.ships, k),
     route: (site) => {
       f.field ??= raidField(shape);
-      const way = outOfTheMist(site, f.field, from, e.landsIn);
+      const way = outOfTheMist(site, f.field, from, e.landsIn, f.keep ? WAY_SEEN : undefined);
       hold = way.hold;
+      tail = way.tail;
       return way.site;
     },
     made: (raid) => {
@@ -240,11 +264,16 @@ function sendNext(st: State, f: Fleet): boolean {
         raid: {
           take: () => SACK,
           lost: () => {},
-          ended: (how) => shipOver(st, e.id, how),
+          ended: (how) => {
+            // (03b) A longship of a kept raid sunk: the plan is told; the raid's end is the plan's.
+            if (how === 'sunk' && f.kept) stopShip(st.kept, f.kept, k);
+            shipOver(st, e.id, how);
+          },
         },
       };
       raid.gold = new RaidGold(gold, { hull: HULL, warning: e.landsIn, limit: 0 }, st.stage, raid);
       st.ours.set(raid, e.id);
+      if (f.keep) keepTo(st, f, raid, k, tail);
       made.push(raid);
     },
   });
@@ -257,8 +286,8 @@ function sendNext(st: State, f: Fleet): boolean {
   if (ship) {
     f.made.push(ship);
     st.assaults.get(e.id)?.made?.(k);
-    // A friendly town sent word: the bell, as the first sail leaves the mist.
-    if (f.made.length === 1 && e.warned) {
+    // A friendly town sent word: the bell, as the first sail leaves the mist. (03b: a kept raid's bell is its plan's.)
+    if (f.made.length === 1 && e.warned && !f.kept) {
       const l = ship.site.landings[0]!;
       raids.emit({ type: 'bell', x: l.x, z: l.z });
     }
@@ -268,6 +297,95 @@ function sendNext(st: State, f: Fleet): boolean {
     if (outcomes) report(st, e.id, outcomes);
   }
   return f.k >= f.ships;
+}
+
+/**
+ * (03b) The first longship plans the raid (`planRaid`, from her buildings near the beach it found); every
+ * longship then plays the plan's times (src/life/raid/raid.ts `useScript`).
+ */
+function keepTo(st: State, f: Fleet, raid: Raid, k: number, tail: number): void {
+  const raids = raidsOf(st.stage);
+  const shape = raids.shape;
+  if (!f.kept && k === 0 && shape && st.empire) {
+    const l = raid.site.beached ?? raid.site.landings[0];
+    if (!l) return;
+    const beach = { x: l.x, z: l.z };
+    const kind = raiderOf(st.empire, f.e.id)?.shape;
+    f.kept = keepRaid(st.kept, {
+      id: f.e.id,
+      seed: (raid.seed ^ (f.e.id * 7919)) >>> 0,
+      first: f.e.first === true,
+      raiders: f.e.raiders,
+      ships: f.ships,
+      beach,
+      buildings: buildingsNear(shape, beach, ruinedNow(st.stage, shape)),
+      treasury: f.treasury === null ? null : { x: keyX(f.treasury) + 0.5, z: keyZ(f.treasury) + 0.5 },
+      warned: f.e.warned,
+      ...(kind ? { kind } : {}),
+      bellAt: f.at + Math.max(0, f.e.landsIn - PLAN.unwarnedLead),
+    });
+    st.planned.add(f.e.id);
+  }
+  const kept = f.kept;
+  if (!kept || k >= kept.ships.length) return;
+  raid.holdFor = 0;
+  raid.useScript(scriptFor(st.kept, kept, k, tail), kept.bands[k]!.length);
+  kept.ships[k] = raid;
+}
+
+/** (03b) The kept raid ship `raid` belongs to, and which of its ships she is. */
+function keptOf(st: State, raid: Raid): { kept: Kept; ship: number } | null {
+  for (const f of st.kept.raids) {
+    const ship = f.ships.indexOf(raid);
+    if (ship >= 0) return { kept: f, ship };
+  }
+  return null;
+}
+
+/** (03b) The bell: once, at the plan's 0, by the first longship's beach. */
+function ringBell(st: State, k: Kept): void {
+  const b = k.plan.input.beach;
+  raidsOf(st.stage).emit({ type: 'bell', x: b.x, z: b.z });
+}
+
+/** (03b) The plan's end: the rules are told its outcome once; their end line is said. */
+function keptOver(st: State, k: Kept): readonly RaidSaid[] | null {
+  const o = outcomeFor(k);
+  const r: RaidReport = { repelled: o.burnt.length === 0 && !o.stolen, burnt: o.burnt.length, stolen: o.stolen };
+  st.reports.push({ id: k.id, report: r });
+  if (st.dev.delete(k.id)) return null;
+  const loss = st.empire?.raidOver(k.id, o) ?? null;
+  return loss?.said ?? null;
+}
+
+/** The rules' hold on raids (a test's fake empire may have none). */
+const holding = (e: DefenceEmpire): ((why: string, on: boolean) => void) | null => {
+  const h = (e as { holdRaids?: (why: string, on: boolean) => void }).holdRaids;
+  return typeof h === 'function' ? h.bind(e) : null;
+};
+
+/** (03b) Nothing runs unseen: while the view is on another island or at sea, no raid sets out. */
+function watchAway(st: State, dt: number): void {
+  st.lookIn -= dt;
+  if (st.lookIn > 0 || !st.empire) return;
+  st.lookIn = 0.5;
+  const v = appView();
+  const own = clearLandOf(st.stage);
+  let away = false;
+  const ray = v?.screenToRay && v.canvas ? v.screenToRay(v.canvas.clientWidth / 2, v.canvas.clientHeight / 2) : null;
+  if (ray && own && ray.dir[1]! < -0.05) {
+    const t = (1 - ray.origin[1]!) / ray.dir[1]!;
+    const x = ray.origin[0]! + ray.dir[0]! * t, z = ray.origin[2]! + ray.dir[2]! * t;
+    away = true;
+    for (let dz = -HOME_NEAR; dz <= HOME_NEAR && away; dz += 2) for (let dx = -HOME_NEAR; dx <= HOME_NEAR; dx += 2) if (own(Math.floor(x) + dx, Math.floor(z) + dz)) {
+      away = false;
+      break;
+    }
+  }
+  if (away !== st.away) {
+    st.away = away;
+    holding(st.empire)?.('away', away);
+  }
 }
 
 /** A raider thrown, blown off his feet or struck is out of the raid: up again, he runs for the sea. */
@@ -287,6 +405,8 @@ function knockedOut(st: State): void {
       }
       if (!st.knocked.has(p) || r.where !== 'ashore' || r.routed) continue;
       st.knocked.delete(p);
+      const kk = keptOf(st, raid);
+      if (kk) stopRaider(st.kept, kk.kept, kk.ship, r.i, 'sea');
       r.routed = true;
       r.cry = 0;
       if (board.plans.has(p)) board.drop(p);
@@ -295,7 +415,13 @@ function knockedOut(st: State): void {
   }
 }
 
-const fleet = (e: RaidEvent, dev: boolean, most = 3): Fleet => ({ e, dev, waited: 0, ships: Math.max(1, Math.min(most, Math.floor(e.ships))), k: 0, made: [], treasury: null, centre: e.from, field: null });
+const fleet = (st: State, e: RaidEvent, dev: boolean, most = 3, keep = true): Fleet => ({ e, dev, waited: 0, ships: Math.max(1, Math.min(most, Math.floor(e.ships))), k: 0, made: [], treasury: null, centre: e.from, field: null, at: st.kept.clock, kept: null, keep });
+
+/** (03b) A rules raid heard: a friendly town's warning is said at once. */
+function heard(st: State, ev: RaidEvent, dev: boolean): void {
+  if (ev.warned && ev.warnedBy) sayWarning(st.kept, ev.warnedBy);
+  st.waiting.push(fleet(st, ev, dev));
+}
 
 function attach(st: State, e: DefenceEmpire | null): void {
   if (e === st.empire) return;
@@ -306,20 +432,23 @@ function attach(st: State, e: DefenceEmpire | null): void {
     handles.delete(st.stage);
     return;
   }
-  st.off = e.on('raid', (ev) => st.waiting.push(fleet(ev, false)));
+  st.off = e.on('raid', (ev) => heard(st, ev, false));
   handles.set(st.stage, {
-    play: (ev) => st.waiting.push(fleet(ev, true)),
+    play: (ev) => heard(st, ev, true),
     // (Nations, Stage 5a: an assault's id is kept apart from the raids' by its sign.)
     assault: (ev, hooks) => {
       const id = -Math.abs(ev.id);
       st.assaults.set(id, hooks);
-      st.waiting.push(fleet({ ...ev, id }, false, 5));
+      st.waiting.push(fleet(st, { ...ev, id }, false, 5, false));
     },
     get under() {
       return st.ledger.under;
     },
     get reports() {
       return st.reports;
+    },
+    get times() {
+      return st.kept.times;
     },
   });
 }
@@ -329,11 +458,13 @@ export default defineSystem<State>({
   // After the raid (26) and its guns (27): its ships have moved this frame.
   order: 28,
   create(ctx) {
-    return { stage: ctx.stage, empire: null, off: () => {}, ledger: new RaidLedger(), waiting: [], ours: new WeakMap(), before: new Map(), dev: new Set(), assaults: new Map(), knocked: new WeakSet(), reports: [] };
+    return { stage: ctx.stage, empire: null, off: () => {}, ledger: new RaidLedger(), waiting: [], ours: new WeakMap(), before: new Map(), dev: new Set(), assaults: new Map(), knocked: new WeakSet(), reports: [], kept: keptState(ctx.stage), planned: new Set(), away: false, lookIn: 0 };
   },
   update(st, dt, _signals, ctx) {
     attach(st, defenceOf(ctx.stage));
     if (!st.empire) return;
+    keepFrame(st.kept, dt, raidsOf(st.stage).shape, (k) => ringBell(st, k), (k) => keptOver(st, k));
+    watchAway(st, dt);
     // One ship a frame, the oldest raid first.
     const f = st.waiting[0];
     if (f) {
@@ -352,6 +483,8 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.off();
+    if (st.away && st.empire) holding(st.empire)?.('away', false);
+    dropKept(st.stage);
     handles.delete(st.stage);
   },
 });

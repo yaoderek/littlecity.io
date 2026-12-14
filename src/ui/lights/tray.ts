@@ -166,7 +166,9 @@ export function createLightsTray(
     }
     badge?.remove();
     if (offer === null) {
-      button.classList.remove('lc-priced', 'lc-price-short');
+      button.classList.remove('lc-priced');
+      // (Fighting 03b) Mend is greyed while raiders are here, as a tool she cannot afford is.
+      button.classList.toggle('lc-price-short', id === 'mend' && empire().raiding !== null);
       return void pill?.remove();
     }
     if (!pill) button.append((pill = el('span', { class: 'lc-price', attrs: { 'data-ui': 'price' } })));
