@@ -29,6 +29,10 @@ function houseSpot(page: Page): Promise<[number, number] | null> {
       if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
       const x = Math.floor(fx) + dx, z = Math.floor(fz) + dz, h = t.height[x + z * size];
       if (!(h > 0)) continue;
+      // Not on the fire nor beside it (Home 06b5): its square is never built on, and its flames, drawn over the
+      // squares beside it, take a tap there as the fire's.
+      const fire = lc.ui.debug().lights?.fire;
+      if (fire && Math.abs(x - Math.floor(fire.x)) <= 1 && Math.abs(z - Math.floor(fire.z)) <= 1) continue;
       const [sx, sy] = view.worldToScreen([x + 0.5, h * 0.8, z + 0.5]);
       if (document.elementFromPoint(sx, sy) !== view.canvas) continue;
       const cell = (x & 63) | ((z & 63) << 6) | (h << 12) | ((x >> 6) << 18) | ((z >> 6) << 20);

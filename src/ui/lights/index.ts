@@ -133,7 +133,7 @@ export interface LightsUi {
   frame(): void;
   /** (Home 06b2) True while the Flag's planting puts the hand down: the interface does not say "Nothing in hand" over the moment. */
   readonly quietHand: boolean;
-  debug(): ReturnType<Count['debug']> & ReturnType<LightsTray['debug']> & { card: string | null; flag: ReturnType<typeof flagOn> };
+  debug(): ReturnType<Count['debug']> & ReturnType<LightsTray['debug']> & { card: string | null; flag: ReturnType<typeof flagOn>; fire: { x: number; z: number } | null };
   dispose(): void;
 }
 
@@ -668,7 +668,7 @@ export function createLightsUi(o: {
     get quietHand() {
       return quietHand;
     },
-    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'almanac' : logbook.isOpen ? 'logbook' : null, flag: view ? flagOn(view.stage) : null }),
+    debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : asks.isOpen ? 'almanac' : logbook.isOpen ? 'logbook' : null, flag: view ? flagOn(view.stage) : null, fire: o.host.guide?.fire ?? null }),
     dispose() {
       for (const off of offs) off();
       flyTargets(null, null);
