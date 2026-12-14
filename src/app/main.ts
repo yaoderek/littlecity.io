@@ -1322,6 +1322,10 @@ window.__lc = {
   get defence() {
     return defence;
   },
+  /** Fighting 03b: each kept raid's times read from the game (bell, keel, horn, pushed off, end line), for pictures. */
+  get raidTimes() {
+    return lightsRaidsOf(view.stage)?.times ?? null;
+  },
   /** Pieces (Stage 5a): `barracks.train()` trains a squad at the first barracks that can; `barracks.state()`. */
   get barracks() {
     return barracksBubble;
