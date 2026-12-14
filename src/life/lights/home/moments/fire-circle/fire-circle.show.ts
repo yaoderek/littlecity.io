@@ -27,7 +27,8 @@ import { partPhases } from '@/life/signals';
 import { mixColor, tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { restingMesh } from '@/parts/people/loads';
-import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
+import { setOccupied } from '@/life/dusk/occupancy';
 import { PALETTE } from '@/style/palette';
 import { momentsOf } from '../moments.system';
 import fireCircle, { CIRCLE } from './fire-circle.rules';
@@ -77,6 +78,8 @@ interface Sitter {
   w: Walker;
   seat: Seat;
   door: { x: number; y: number; z: number };
+  /** Her home (its windows dark while she is out: occupancy.ts). */
+  house: StructureId;
   role: Role;
   /** Seconds (life time) when she comes out of her door. */
   out: number;
@@ -108,6 +111,8 @@ interface State {
   seatsFor: string;
   /** Seat meshes, sparks, the fiddle: drawn fresh each frame. */
   pool: MeshPool;
+  /** (Home 08e.) Homes with somebody out at the circle, and how many: their windows are dark until the last is in. */
+  out: Map<StructureId, number>;
   sparks: Spark[];
   sparkIn: number;
   time: number;
@@ -195,6 +200,7 @@ function begin(st: State, signals: Signals, day: number, people: number, fire: {
       w,
       seat: seats[i]!,
       door: { x: door.x, y: door.y, z: door.z },
+      house: door.house,
       role,
       out: now + (atNight ? 0 : (i / Math.max(1, n)) * CIRCLE.comeOver + rand(st.seed, 'fire-circle', day, 'out', i) * 2),
       inAt: CIRCLE.inFrom + ((CIRCLE.inBy - CIRCLE.inFrom) * (rank + 1)) / n,
@@ -209,6 +215,7 @@ function begin(st: State, signals: Signals, day: number, people: number, fire: {
         w.face(fire.x, fire.z);
         w.still = poseOf(role);
         s.phase = 'sat';
+        goOut(st, s);
       }
     }
     out.push(s);
@@ -227,6 +234,7 @@ function step(st: State, s: Sitter, dt: number, signals: Signals, fire: { x: num
     s.w.at(s.door, 0);
     s.w.walk(paths.way(s.door, seatSpot(s)));
     s.phase = 'coming';
+    goOut(st, s);
   } else if (s.phase === 'coming' && s.w.arrived) {
     s.w.face(fire.x, fire.z);
     s.w.still = poseOf(s.role);
@@ -254,11 +262,34 @@ function step(st: State, s: Sitter, dt: number, signals: Signals, fire: { x: num
   } else if (s.phase === 'going' && s.w.arrived) {
     s.w.hide();
     s.phase = 'in';
+    comeIn(st, s.house);
   }
   if (s.phase !== 'waiting' && s.phase !== 'in') s.w.update(dt);
 }
 
+/** (Home 08e.) She steps out of her door: her home's windows go dark (the town's empty homes, while it sits at the fire). */
+function goOut(st: State, s: Sitter): void {
+  st.out.set(s.house, (st.out.get(s.house) ?? 0) + 1);
+  setOccupied(st.stage, s.house, false);
+}
+/** One of a home's people is in again: the last of them lights its windows. */
+function comeIn(st: State, house: StructureId): void {
+  const n = (st.out.get(house) ?? 0) - 1;
+  if (n > 0) {
+    st.out.set(house, n);
+    return;
+  }
+  st.out.delete(house);
+  setOccupied(st.stage, house, true);
+}
+/** Every home somebody is out of counts as lived in again (the circle ended, or the town closed). */
+function allIn(st: State): void {
+  for (const h of st.out.keys()) setOccupied(st.stage, h, true);
+  st.out.clear();
+}
+
 function end(st: State): void {
+  allIn(st);
   for (const s of st.sitters ?? []) s.w.release();
   st.sitters = null;
   momentsOf(st.stage).release('fire-circle');
@@ -268,7 +299,7 @@ export default defineSystem<State>({
   id: 'lights.fire-circle',
   order: 41,
   create(ctx) {
-    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, dressing: null, sitters: null, held: false, seats: [], seatsFor: '', pool: new MeshPool(ctx.stage), sparks: [], sparkIn: 0, time: 0 };
+    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, dressing: null, sitters: null, held: false, seats: [], seatsFor: '', pool: new MeshPool(ctx.stage), out: new Map(), sparks: [], sparkIn: 0, time: 0 };
     states.set(ctx.stage, st);
     return st;
   },
@@ -364,6 +395,7 @@ export default defineSystem<State>({
     st.pool.end();
   },
   dispose(st) {
+    allIn(st);
     for (const s of st.sitters ?? []) s.w.release();
     st.pool.release();
     momentsOf(st.stage).release('fire-circle');

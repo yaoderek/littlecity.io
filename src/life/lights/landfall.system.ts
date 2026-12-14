@@ -27,7 +27,7 @@ import { restingMesh } from '@/parts/people/loads';
 import { debrisMesh, dragMesh, smokePuffMesh, wreckMesh } from '@/parts/lights/landfall';
 import { fireMesh, fireStage } from '@/parts/lights/fire';
 import { layBeach as lay, type Beach } from './beach';
-import { holdLit } from '../dusk/occupancy';
+import { holdLit, setOccupied } from '../dusk/occupancy';
 import type { DressingPlan, NavGraph, ShapePlan, StructureId } from '@/resolve/plan';
 import { fxOf } from '../fx/fx';
 import { firelightMesh, flameMesh } from '../mischief/meshes';
@@ -505,6 +505,8 @@ function think(st: State, s: Settler, i: number): void {
     // (Home 08e.) The landing's two sit side by side on their logs from dusk to dawn; anyone else stands round.
     const pair = ofThePair(st, s, i) ? pairSeats(st)[i] : undefined;
     const spot = pair ? { at: { x: pair.x, z: pair.z }, pose: 'sit' as PoseName } : fireSpot(st, i, n);
+    // Out at the fire: their roof's windows are dark until they go in (window-light.behaviour.ts).
+    if (pair && house) setOccupied(st.stage, house.id, false);
     // The far light answering out in the mist: everybody at the fire turns to look at it.
     if (st.far && farLightStrength(st.far.t) > 0 && Math.hypot(s.w.x - spot.at.x, s.w.z - spot.at.z) <= 0.3) {
       s.plan.push({ face: st.far, pose: 'look', wait: Math.max(0.3, FAR_LIGHT - st.far.t) });
@@ -527,7 +529,10 @@ function think(st: State, s: Settler, i: number): void {
   }
   // Morning after the night at the fire, with a roof up: in they go.
   if (st.night && house) {
-    s.plan.push({ go: house.outside, wait: 0.2 + i * 0.6 }, { go: house.door, hide: true, act: () => (s.home = true) });
+    s.plan.push({ go: house.outside, wait: 0.2 + i * 0.6 }, { go: house.door, hide: true, act: () => {
+      s.home = true;
+      setOccupied(st.stage, house.id, true);
+    } });
     return;
   }
   // By day: stand about by the wreck (or by the house once it is up), now and then turning to talk.
