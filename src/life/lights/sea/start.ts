@@ -1176,11 +1176,6 @@ export function startSea(host: SeaHost): Sea {
     if (a === null) keepNow();
   });
 
-  /** How low on the screen a crate's tag is (the nearest the eye is laid first). */
-  const tagY = (piece: KitPiece): number => {
-    const c = crates.find((q) => q.piece === piece);
-    return c ? view.worldToScreen([c.x, c.y, c.z])[1] : -Infinity;
-  };
 
   return {
     voyage,
