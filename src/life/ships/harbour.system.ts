@@ -14,7 +14,7 @@ import { positionOf, type Mat4 } from '@/core/mat4';
 import { SEA_Y } from '@/core/grid';
 import type { ActorOf } from '@/resolve/plan';
 import type { ShipKind } from '@/parts/actors/ships/rig';
-import { mapEdge } from '@/rules/life/ship-routes';
+import { mapEdge, seaAhead } from '@/rules/life/ship-routes';
 import { SHIPS } from '@/style/ships';
 import { defineSystem, type Signals } from '../api';
 import { swellAt, type Swell } from '../boats/afloat';
@@ -104,6 +104,8 @@ export default defineSystem<State>({
   update(state, dt, signals) {
     for (const s of state.still.values()) poseStill(s, signals);
     state.harbour.update(dt, signals);
+    // (Platform 09) The sea a ship will plan its way out across, worked out a little each frame beforehand.
+    seaAhead(6);
   },
   dispose(state) {
     for (const s of state.still.values()) s.body.release();
