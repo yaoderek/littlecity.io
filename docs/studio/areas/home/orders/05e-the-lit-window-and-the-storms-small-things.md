@@ -49,3 +49,9 @@ Tests: typecheck and eslint on changed files passed. Targeted vitest passed: `sr
 Traps: `film.test`'s `document` stub has no `querySelector`, so `film.ts` checks for it with typeof. A window's pane sits at socket z -0.0301 (the glass is at -0.031, the bars at -0.028); round windows sit at +0.0049.
 
 Asks: should the first roof's dormer window also be lit by day? That needs `dormer.part.ts` to give a `window` anchor and the plan a socket for it (a world-shape change, with no-throw and before.test to rerun).
+
+## After the merge (director, 2026-12-14)
+Merged. Free line unchanged, typecheck and eslint clean; opening, shore, warmlight, firstwindow, no-throw 001-010
+and every-scene seed 7 (17 files, 89) pass. Seen on the preview: `.context/director/d-05e-storm.png` (only her
+boat in the storm, nothing on the sand), `d-05e-noon.png` (`ready=first-sale`). The dormer and gable windows unlit by
+day: a card if Derek asks for them.
