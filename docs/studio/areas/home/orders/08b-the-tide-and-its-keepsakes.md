@@ -72,3 +72,7 @@ Lines 1, 2 and 3 are done and committed; lines 4 and 5 are not started (out of t
 **Asks:**
 - Line 5 needs a change outside this order. Empire windows ignore occupancy: `src/life/dusk/window-light.behaviour.ts` lights every empire window with `empireLight(time)`. The change needed is one line: in empire, `isOccupied(ctx.stage, home) ? empireLight(time) : OFF`. With it, the fire circle can call `setOccupied(stage, house, false/true)` (`src/life/dusk/occupancy.ts`) as people sit and go in. The file belongs to the dusk/lights owner.
 - The home pier's quay on seed 7 lies behind houses from the default view. If the sea's `pier.quay` preferred a seen shore spot, the lantern (and the kit's casks) would read better there.
+
+## After the merge (director, 2026-12-14)
+
+Merged into lights/main. The Free line held at 78d81893. Typecheck and eslint on the changed files are clean. The home tests pass except the landing sweep, the known batch timeout, which passes alone. The every-scene seeds pass. I looked at `08-wading.png`, `08-bell.png` and `sand-1.png`: the piece on wet sand in view, two wading out for it, and the keepsakes in the town read well. Lines 4 and 5 went to Home 08e (the evening), with the window line done there. The bell-ringing picture and the pier quay hidden on seed 7 stay on the board as small cards.
