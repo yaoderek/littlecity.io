@@ -131,7 +131,7 @@ export function herPier(st: Stage, seed: number): P2[] | null {
   const inb = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE;
   const wreck = layBeach(st.g.terrain, st.g.plan.landing, seed).wreck;
   const ground = { water: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE] === 0, land: (x: number, z: number) => inb(x, z) && h[x + z * EMPIRE_SIZE]! > 0, block: (c: number) => st.b.world.blocks.has(c as never) };
-  for (const run of pierRuns(ground, wreck, { berth: homeBerth(st, seed) }).slice(0, 12)) {
+  for (const run of pierRuns(ground, wreck).slice(0, 12)) {
     for (const q of run) st.b.block('dock', q.x, 0, q.z);
     st.look();
     if (st.e.boat.pier) return run;
