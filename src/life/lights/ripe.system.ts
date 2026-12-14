@@ -43,6 +43,7 @@ import { flagOn } from './flag.system';
 import { coinFrom, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
+import { treeHands } from './work/lend.system';
 
 /** What each grower shows in its bubble, what its goods are carried as, and how its people work it. */
 export const GROWN: Partial<Record<ProducerKind, { pic: CardPicture; load: Load; tool: Load | null; pose: PoseName; hands: number }>> = {
@@ -86,12 +87,17 @@ export function heapOf(kind: ProducerKind, crew: number, i: number, plain: Load)
 export const KINDS_BEFORE_FLAG = 3;
 const AFTER_FLAG = 3;
 
-/** The ripe to show: those of the first KINDS_BEFORE_FLAG pictures, the pictures `shown` already holds first (pure). */
-export function fewKinds(ripe: readonly Ripe[], shown: readonly Ripe[]): Ripe[] {
+/**
+ * The ripe to show: those of the first KINDS_BEFORE_FLAG pictures, the pictures `shown` already holds first (pure).
+ * `others`: kinds already on screen in another bubble (the timber marks on the trees, src/ui/lights/spar-hand.ts),
+ * which count against the three; one kind of crop always shows.
+ */
+export function fewKinds(ripe: readonly Ripe[], shown: readonly Ripe[], others = 0): Ripe[] {
+  const most = Math.max(1, KINDS_BEFORE_FLAG - others);
   const pics: CardPicture[] = [];
   for (const r of [...shown, ...ripe]) {
     const pic = grown(r.kind).pic;
-    if (pics.length >= KINDS_BEFORE_FLAG) break;
+    if (pics.length >= most) break;
     if (!pics.includes(pic) && ripe.some((q) => grown(q.kind).pic === pic)) pics.push(pic);
   }
   return ripe.filter((r) => pics.includes(grown(r.kind).pic));
@@ -346,7 +352,8 @@ function step(st: State, dt: number): void {
     const busy = new Set([...st.playing.values()].filter((p) => !p.done).map((p) => p.g.key));
     const was = st.list;
     const all = e.ripe().filter((r) => !busy.has(r.key) && !st.waiting.some((g) => g.key === r.key));
-    st.list = e.chapter < AFTER_FLAG ? fewKinds(all, was) : all;
+    // (The timber marks are a kind on screen too: a log in a bubble.)
+    st.list = e.chapter < AFTER_FLAG ? fewKinds(all, was, treeHands(st.stage, 1, null).length > 0 ? 1 : 0) : all;
     // Gathered by itself (a barn, the taught gatherer): it pops where it hung, never just goes.
     for (const r of was) {
       if (st.list.some((q) => q.key === r.key) || busy.has(r.key)) continue;

@@ -170,4 +170,8 @@ describe('(Home 06c) no more than three kinds of bubble before the Flag', () => 
   test('herbs from a garden and a greenhouse are one picture', () => {
     expect(fewKinds([r('a', 'herb-garden'), r('b', 'greenhouse'), r('c', 'hives'), r('d', 'pier')], []).map((q) => q.key)).toEqual(['a', 'b', 'c', 'd']);
   });
+  test('timber marks on the trees count as a kind: two kinds of crop beside them, never none', () => {
+    expect(fewKinds(ripeNow, [], 1).map((q) => q.key)).toEqual(['a', 'b', 'e']);
+    expect(fewKinds(ripeNow, [], 5).map((q) => q.key)).toEqual(['a', 'e']);
+  });
 });
