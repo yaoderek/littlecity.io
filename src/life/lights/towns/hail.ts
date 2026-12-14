@@ -215,7 +215,8 @@ export function hailTargets(w: ActWorld): ActTarget[] {
   // The Mole town given her want waits only for her light: its relight is the word there, not "what she needs".
   const held = contentOf(w.empire, mole)?.town();
   const waits = (id: string): boolean => n.joinWhy(id) === 'lighthouse' && held?.id === id && held.met;
-  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !asked(tw.id) && !waits(tw.id)).map(townTarget);
+  // A town joined is yours: nothing more is asked of her at her pier.
+  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !asked(tw.id) && !waits(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
 }
 
 /** A town whose want asks for what is in the hold: given at her berth. */
@@ -223,7 +224,7 @@ export function giveTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
   const hold = n.hold;
   if (hold === null) return [];
-  return (inUse?.towns ?? []).filter((tw) => n.hailed(tw.id) && n.wantOf(tw.id)?.good === hold && seenAt(w, tw)).map(townTarget);
+  return (inUse?.towns ?? []).filter((tw) => n.hailed(tw.id) && n.joinWhy(tw.id) !== 'joined' && n.wantOf(tw.id)?.good === hold && seenAt(w, tw)).map(townTarget);
 }
 
 /** The good the nearest hailed town's open want asks (nearest her), and that town; null: none. */
@@ -232,7 +233,7 @@ export function wantedNow(w: ActWorld): { town: WorldTown; good: Good } | null {
   const b = w.voyage.boat;
   let best: { town: WorldTown; good: Good; d: number } | null = null;
   for (const tw of inUse?.towns ?? []) {
-    const want = n.hailed(tw.id) ? n.wantOf(tw.id) : null;
+    const want = n.hailed(tw.id) && n.joinWhy(tw.id) !== 'joined' ? n.wantOf(tw.id) : null;
     if (!want) continue;
     const d = Math.hypot(tw.berth.x - b.x, tw.berth.z - b.z);
     if (!best || d < best.d) best = { town: tw, good: want.good, d };

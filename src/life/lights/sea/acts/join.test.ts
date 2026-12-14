@@ -85,9 +85,9 @@ describe('asking a town to join', () => {
     expect(e.gold).toBe(200);
     expect(e.towns().find((q) => q.id === 'hale')!.joined).toBe(true);
     expect(neighboursOf(e).joinPrice('far')).toBe(1200);
-    // Joined: no join word any more; her hail ("Ask Hale what she needs") is back.
+    // Joined: she is yours; nothing more is asked at her pier (no join, no hail, no give).
     expect(inReach(allActs(), w).some((q) => q.act.name === 'join')).toBe(false);
-    expect(ringed(inReach(allActs(), w), null)?.act.name).toBe('hail');
+    expect(inReach(allActs(), w).some((q) => q.act.name === 'hail' || q.act.name === 'give')).toBe(false);
   });
 
   it('short of gold the word stays and E says "Not enough gold yet", taking nothing', () => {
