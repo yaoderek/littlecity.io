@@ -103,6 +103,30 @@ export function roadClear(pts: readonly P[], w: RoadWorld): boolean {
   return pts.length > 0;
 }
 
+/** The boat's length as four discs, each this wide (radius), their middles this far along it from the boat's. */
+const DISC = Math.hypot(BOAT.long / 8, BOAT.beam / 2);
+const DISCS = [-0.375, -0.125, 0.125, 0.375].map((k) => k * BOAT.long);
+
+/**
+ * (Sea 17b) A line of points has room for the boat lying along `dir` (unit) at every step, and along the line's own
+ * way: half its beam of water round its hull (not round its half-diagonal, as `roadClear`, where it may lie any way).
+ * For the slide out along her side, where the boat lies along her and her far side's land and rocks are no matter.
+ */
+export function alongClear(pts: readonly P[], dir: P, w: RoadWorld): boolean {
+  const need = DISC + BOAT.gap - 1e-6;
+  const fits = (p: P, d: P): boolean => DISCS.every((u) => roomAt({ x: p.x + d.x * u, z: p.z + d.z * u }, w, need + 0.5) >= need);
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!, b = pts[i]!;
+    const own = unit(b.x - a.x, b.z - a.z);
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1));
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const p = { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n };
+      if (!fits(p, dir) || !fits(p, own)) return false;
+    }
+  }
+  return pts.length > 0;
+}
+
 /** Corners cut (Chaikin, ends kept), so the boat's middle goes round each in an arc. */
 export function smooth(pts: readonly P[], times = 3): P[] {
   let out = pts.slice();
@@ -166,8 +190,8 @@ export function layRoad(her: HullBox, wreck: HullBox, w: RoadWorld): Road | null
   const uMost = Math.max(0, her.long / 2 - BOAT.long / 2 - 0.15);
   const notHer = (h: HullBox): boolean => Math.abs(h.x - her.x) > 1e-3 || Math.abs(h.z - her.z) > 1e-3;
   const wSide: RoadWorld = { ...w, hulls: w.hulls.filter(notHer) };
-  const slideClear = (pts: readonly P[]): boolean => {
-    if (!roadClear(pts, wSide)) return false;
+  const slideClear = (pts: readonly P[], along: number): boolean => {
+    if (!alongClear(pts, { x: hf * along, z: hz * along }, wSide)) return false;
     for (let i = 1; i < pts.length; i++)
       for (let k = 0; k <= 10; k++) {
         const a = pts[i - 1]!, b = pts[i]!;
@@ -183,14 +207,15 @@ export function layRoad(her: HullBox, wreck: HullBox, w: RoadWorld): Road | null
     for (const s of [1, -1]) ends.push({ n: { x: wf * s, z: wz * s }, at: add(wreck, { x: wf * s, z: wz * s }, wreck.long / 2 + CLEAR + 0.05 + more) });
   }
   // Where she puts off: her two sides, the davit a little toward the far end of her from the wreck (it slides
-  // toward the wreck), amidships, or toward the near end.
+  // toward the wreck), amidships, or toward the near end; where a rock crowds those, as far toward either end of her
+  // as the boat fits alongside.
   type Start = { n: P; at: P; side: P; along: number };
   const pairs: { a: Start; b: { n: P; at: P }; d: number }[] = [];
   for (const b of ends) {
     if (roomAt(b.at, w) < CLEAR) continue;
     const along = hf * (b.at.x - her.x) + hz * (b.at.z - her.z) >= 0 ? 1 : -1;
     for (const sd of [1, -1])
-      for (const k of [-0.45, 0, 0.45]) {
+      for (const k of [-0.45, 0, 0.45, 1, -1]) {
         const u = Math.max(-uMost, Math.min(uMost, k * along));
         const side = add(add(her, herSide(sd), inside), fwd, u);
         const at = add(add(her, herSide(sd), off), fwd, u + SLIDE * along);
@@ -207,7 +232,7 @@ export function layRoad(her: HullBox, wreck: HullBox, w: RoadWorld): Road | null
     // (The slant first; where a ship or a pier lies close off her side, straight out, or further along her.)
     const a1 = [[0.9, 0.7], [0.9, 0], [0.5, 1.2]].map(([o, u]) => add(add(a.at, a.n, o!), fwd, u! * along)).find((q) => roadClear([a.at, q], w));
     const b1 = add(b.at, b.n, 1.0);
-    if (!a1 || !slideClear([a.side, a.at]) || !roadClear([b1, b.at], w)) continue;
+    if (!a1 || !slideClear([a.side, a.at], along) || !roadClear([b1, b.at], w)) continue;
     const mid = middle(a1, b1, grid, size, w);
     if (!mid) continue;
     const rest = taken([a.at, a1, ...mid, b1, b.at], w);
