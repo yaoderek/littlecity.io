@@ -172,4 +172,25 @@ describe('the sea field (Platform 09)', () => {
     for (let i = 0; i < whole.dist.length; i++) if (whole.dist[i] !== tiled.dist[i]) differ++;
     expect(differ).toBe(0);
   });
+
+  it('a field that borrows tiles from one on nearly the same shore is still its own field, sample by sample', () => {
+    setMapSize(256);
+    const before = islands(78, 60);
+    withScanBox(0, 0, 256, 256, () => {
+      const donor = lazySeaField(before);
+      // Half its tiles worked out, as a ship's plan leaves them.
+      for (let z = 0; z < 128; z++) for (let x = 0; x < SIZE_X; x += 4) donor.col(x, z);
+      for (const changes of [[], [[40, 40]], [[40, 40], [41, 40], [200, 20], [15, 255], [255, 100]], [[100, 47], [100, 48], [128, 96]]]) {
+        const m = before.slice();
+        for (const [x, z] of changes) m[columnIndex(x!, z!)] ^= 1;
+        const whole = eagerSeaField(m);
+        const borrowed = lazySeaField(m, donor);
+        borrowed.at(SIZE_X, SIZE_Z);
+        for (let z = 0; z < SIZE_Z; z++) for (let x = 0; x < SIZE_X; x++) borrowed.col(x, z);
+        let differ = 0;
+        for (let i = 0; i < whole.dist.length; i++) if (whole.dist[i] !== borrowed.dist[i]) differ++;
+        expect(differ).toBe(0);
+      }
+    });
+  });
 });

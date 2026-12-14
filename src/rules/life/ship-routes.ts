@@ -71,6 +71,8 @@ export function obstacleColumns(terrain: Terrain, kinds: ReadonlyMap<CellKey, Ki
 /** Fields worked out lately, newest first. Callers share them and none writes to `blocked` or `dist`. */
 const recent: { hash: number; key: Uint8Array; field: SeaField }[] = [];
 const RECENT = 4;
+/** (Platform 09) The big map's field that lent the last one its tiles: kept to lend again. */
+let lender: SeaField | null = null;
 
 /** Two masks hold the same bytes (four at a time where both are aligned to it). */
 export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -99,7 +101,25 @@ export function seaField(blocked: Uint8Array): SeaField {
   }
   // The key is a private copy: a caller reuses and edits its own mask after asking.
   const key = blocked.slice();
-  const field = seaFieldUncached(key);
+  // (Platform 09) A big map's new field borrows the tiles a recent one has already worked out wherever no
+  // column near them differs: another ship moved alongside changes a few columns, not the whole sea.
+  // Of the recent ones in the same scan box, and the one lent from last time, the one with the most tiles
+  // worked out (a harbour's quick checks make fields that read one tile, and push out the one a whole
+  // voyage was planned in).
+  fine();
+  let like: SeaField | undefined, most = 0;
+  const box = `${SIZE_X},${SIZE_Z},${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
+  for (const f of [lender, ...recent.map((r) => r.field)]) {
+    const p = f && lazyParts.get(f);
+    if (!p || p.box !== box) continue;
+    let n = 0;
+    for (let t = 0; t < p.done.length; t++) n += p.done[t]!;
+    if (n > most) {
+      most = n;
+      like = f;
+    }
+  }
+  const field = SIZE_X > MAP_DEFAULT ? lazySeaField(key, like) : eagerSeaField(key);
   recent.unshift({ hash, key, field });
   if (recent.length > RECENT) recent.pop();
   return field;
@@ -172,7 +192,7 @@ const TILE = 16;
  * (a ship plans across the water near its own harbour, not the whole sea). Every sample is the least
  * distance to any obstacle column, so working it out by tiles gives the very same numbers.
  */
-export function lazySeaField(blocked: Uint8Array): SeaField {
+export function lazySeaField(blocked: Uint8Array, like?: SeaField): SeaField {
   fine();
   const nx = NX, nz = NZ;
   const dist = new Float32Array(nx * nz).fill(REACH);
@@ -181,6 +201,45 @@ export function lazySeaField(blocked: Uint8Array): SeaField {
   /** Each column: 0 not looked at yet, 1 open, 2 blocked all round, 3 blocked at the water's edge. */
   const kinds = new Uint8Array(SIZE_X * SIZE_Z);
   const x0s = SCAN_X0, z0s = SCAN_Z0, x1s = SCAN_X1, z1s = SCAN_Z1;
+  const box = `${SIZE_X},${SIZE_Z},${x0s},${z0s},${x1s},${z1s}`;
+  // (Platform 09) A tile's samples are a function of the columns within REACH + 1 of it (and theirs within 1:
+  // whether one is at the water's edge) and of the scan box. Where another field on the same box has a tile
+  // worked out and not one of those columns differs, its numbers are this field's very numbers: copied, not
+  // worked out again. The others are `like` (held weakly, so fields borrowing from fields keep no chain of
+  // old ones alive) and whichever field the harbour has lately worked out ahead (`lender`).
+  const likeParts = like ? lazyParts.get(like) : undefined;
+  const donor = likeParts ? new WeakRef(likeParts) : null;
+  const masks = new WeakMap<LazyParts, Uint8Array | null>();
+  /** For another field: 1 for each tile none of whose columns differ (null: another box, or too many differ). */
+  const maskOf = (q: LazyParts): Uint8Array | null => {
+    let m = masks.get(q);
+    if (m !== undefined) return m;
+    m = null;
+    if (q.box === box && q.blocked.length === blocked.length) {
+      m = new Uint8Array(tilesX * tilesZ).fill(1);
+      const R2 = Math.ceil(REACH) + 2;
+      let differ = 0;
+      for (let c = 0; c < blocked.length && m; c++) {
+        if (blocked[c] === q.blocked[c]) continue;
+        if (++differ > 1024) m = null;
+        const x = c % SIZE_X, z = Math.floor(c / SIZE_X);
+        for (let tz = Math.max(0, Math.floor((z - R2) / TILE) - 1); m && tz <= Math.min(tilesZ - 1, Math.floor((z + R2) / TILE) + 1); tz++) {
+          if (z < tz * TILE - R2 || z >= (tz + 1) * TILE + R2) continue;
+          for (let tx = Math.max(0, Math.floor((x - R2) / TILE) - 1); tx <= Math.min(tilesX - 1, Math.floor((x + R2) / TILE) + 1); tx++) {
+            if (x >= tx * TILE - R2 && x < (tx + 1) * TILE + R2) m[tx + tz * tilesX] = 0;
+          }
+        }
+      }
+    }
+    masks.set(q, m);
+    return m;
+  };
+  let self: LazyParts | null = null;
+  /** Another field's very numbers for tile t, if one has them. */
+  const lent = (t: number): LazyParts | null => {
+    for (const q of [donor?.deref(), lender ? lazyParts.get(lender) : undefined]) if (q && q !== self && q.done[t] && maskOf(q)?.[t]) return q;
+    return null;
+  };
   const is = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z && blocked[columnIndex(x, z)] === 1;
   const tile = (tx: number, tz: number): void => {
     if (tx < 0 || tz < 0 || tx >= tilesX || tz >= tilesZ || done[tx + tz * tilesX]) return;
@@ -188,6 +247,11 @@ export function lazySeaField(blocked: Uint8Array): SeaField {
     // The samples this tile owns, and the obstacle columns that can reach them.
     const si0 = tx * TILE * FINE, si1 = Math.min(nx - 1, (tx + 1) * TILE * FINE - 1 + (tx === tilesX - 1 ? 1 : 0));
     const sj0 = tz * TILE * FINE, sj1 = Math.min(nz - 1, (tz + 1) * TILE * FINE - 1 + (tz === tilesZ - 1 ? 1 : 0));
+    const from = lent(tx + tz * tilesX);
+    if (from) {
+      for (let j = sj0; j <= sj1; j++) dist.set(from.dist.subarray(si0 + j * nx, si1 + 1 + j * nx), si0 + j * nx);
+      return;
+    }
     const cx0 = Math.max(x0s, tx * TILE - REACH - 1), cx1 = Math.min(x1s, (tx + 1) * TILE + REACH + 1);
     const cz0 = Math.max(z0s, tz * TILE - REACH - 1), cz1 = Math.min(z1s, (tz + 1) * TILE + REACH + 1);
     for (let z = cz0; z < cz1; z++) {
@@ -229,7 +293,7 @@ export function lazySeaField(blocked: Uint8Array): SeaField {
     }
   };
   const need = (i: number, j: number): void => tile(Math.min(tilesX - 1, Math.floor(i / FINE / TILE)), Math.min(tilesZ - 1, Math.floor(j / FINE / TILE)));
-  return {
+  const field: SeaField = {
     blocked,
     dist,
     at(x, z) {
@@ -249,6 +313,45 @@ export function lazySeaField(blocked: Uint8Array): SeaField {
       return dist[i + j * nx]! - 0.04;
     },
   };
+  let next = 0;
+  const ahead = (): boolean => {
+    while (next < done.length && done[next]) next++;
+    if (next >= done.length) return false;
+    tile(next % tilesX, Math.floor(next / tilesX));
+    return true;
+  };
+  self = { blocked, dist, done, box, ahead };
+  lazyParts.set(field, self);
+  return field;
+}
+
+/** (Platform 09) What a big map's field keeps for a later one to borrow from: its columns, samples, tiles done. */
+interface LazyParts {
+  blocked: Uint8Array;
+  dist: Float32Array;
+  done: Uint8Array;
+  box: string;
+  /** Works out one more tile not asked for yet; false once all are. */
+  ahead: () => boolean;
+}
+const lazyParts = new WeakMap<SeaField, LazyParts>();
+
+/**
+ * (Platform 09) A few more tiles of the newest big-map field worked out ahead, a frame at a time: the first
+ * ship to plan across the whole sea after the shore changed no longer works it all out in one frame (a 256
+ * world: 25 ms, about 0.1 ms a tile; a tile another field lends is a copy). The very same numbers, sooner;
+ * nothing at all on a map of the island's size, where a field is worked out whole when it is made.
+ */
+export function seaAhead(tiles: number): void {
+  const box = `${SIZE_X},${SIZE_Z},${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
+  const field = recent.find((r) => lazyParts.get(r.field)?.box === box)?.field;
+  const p = field && lazyParts.get(field);
+  if (!p) return;
+  let more = true;
+  for (let k = 0; k < tiles && more; k++) more = p.ahead();
+  // All worked out: kept to lend its tiles to the fields made after it (the harbour's quick checks soon push
+  // it out of `recent`).
+  if (!more) lender = field;
 }
 
 /** A hull for keeping clear: its extent along its length from its origin (stern < 0 < bow) and its half-beam. */
@@ -401,7 +504,9 @@ export function graphFrom(field: SeaField, from: Pt, r: number): Graph {
 
 /** Graphs searched lately, newest first (read only: routeTo reads them). */
 const graphs: { field: SeaField; sx: number; sz: number; r: number; box: string; g: Graph }[] = [];
-const GRAPHS = 4;
+// (Platform 09: eight, not four: a ship planning her way out may try five clear points, each its own graph, and
+// asks again each second while a lane is crossed; with four kept, every one was searched again each time.)
+const GRAPHS = 8;
 
 function searchFrom(field: SeaField, sx: number, sz: number, r: number): Graph {
   const n = SIZE_X * SIZE_Z;
