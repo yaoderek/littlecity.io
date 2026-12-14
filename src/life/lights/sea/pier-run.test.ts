@@ -2,7 +2,7 @@
 // away across a spit she would be brought all the way round.
 import { describe, expect, test } from 'vitest';
 import { key, type CellKey } from '@/core/grid';
-import { closesWater, columnTops, hiddenFrom, HOME_VIEW, HULL_CLEAR, lieAt, offHull, pierRuns, runInSight, wayOver, WRECK_CLEAR, type PierGround, type PierSea } from './pier-run';
+import { closesWater, columnTops, hiddenFrom, HOME_VIEW, HULL_CLEAR, lieAt, offHull, offLie, pierRuns, runInSight, wayOver, WRECK_CLEAR, type PierGround, type PierSea } from './pier-run';
 import type { DrawnWay } from '@/empire/voyage/keepoff';
 import { hullOf } from '@/empire/voyage/sailing';
 
@@ -190,5 +190,14 @@ describe('the pier squares in sight (Sea 16c)', () => {
     expect(runInSight(HOME_VIEW, top, near, null)).toBe(true);
     expect(runInSight(HOME_VIEW, top, near, lie)).toBe(false);
     expect(pierRuns(g, wreck, { max: 1, view: { ...HOME_VIEW, top } })[0]).not.toEqual(near);
+  });
+
+  test('(Sea 19g) how far a lane\'s end lies off her hull lying alongside: none on it, the gap past its side or its ends', () => {
+    // (She lies along +z at 10,10: her hull 3.1 long, 1.25 across.)
+    const lie = { x: 10, z: 10, dx: 0, dz: 1, side: 1 as const };
+    expect(offLie(lie, { x: 10.3, z: 11.2 })).toBe(0);
+    expect(offLie(lie, { x: 11.625, z: 10 })).toBeCloseTo(1);
+    expect(offLie(lie, { x: 10, z: 10 - 1.55 - 2 })).toBeCloseTo(2);
+    expect(offLie(lie, { x: 10.625 + 3, z: 11.55 + 4 })).toBeCloseTo(5);
   });
 });
