@@ -96,3 +96,9 @@ Builder 2026-12-14, branch studio/sea/16c-her-pier-in-sight. Pictures in `.conte
 - The boat-mend cog lanes above need a follow-up: either the lane's far end moves for the new berth, or 16c's run
   choice must also keep the lanes' far ends reachable. Not merge-ready until the solid-check passes.
 - Should a tree in front count as hidden too? It would need the trees' heights in `columnTops`.
+
+## Director's notes (after the builder, 2026-12-14)
+Seen by the director: `pier-7.png` (the squares in open water, in plain sight) and `mend-7.png` (her at her pier,
+seen; her hull over the pier from this side is right). Trees do not count as hiding: they stand. Not merged: the
+whole solid-check fails on `boat-mend` from the new berth. Sea 19f fixes lanes from any pier on a branch from
+d2be4108; 16c merges with it.
