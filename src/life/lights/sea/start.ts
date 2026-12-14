@@ -61,7 +61,7 @@ import gun, { type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
-import duel, { boxOfFoe } from '@/life/lights/fighting/duel/duel.rules';
+import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
@@ -130,6 +130,8 @@ export interface Sea {
     aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null;
     /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
     foes: { id: string; x: number; z: number; heading?: number | null }[];
+    /** (Fighting 10b, for the fight's tally) The falls of the last seconds, hers and the foes', the foes' rings, and her hull. */
+    falls: { hers: { at: number; hit: boolean }[]; theirs: { at: number; hit: boolean }[]; rings: { foe: string; x: number; z: number; r: number; in: number; closing: boolean }[]; hull: { hits: number; of: number; crippled: boolean } | null };
     fight: { held: string; easing: boolean; mark: string | null; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
     /** Where the world's finds lie (for pictures: she is put beside one). */
     finds: { id: string; kind: string; x: number; z: number }[];
@@ -1479,6 +1481,12 @@ export function startSea(host: SeaHost): Sea {
         look: { yaw: look.yaw, rate: look.rate, cursor: cursor ? { ...cursor } : null },
         aim: aimDrawn ? { ...aimDrawn } : null,
         foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading })),
+        falls: {
+          hers: (contentOf(empire, gun)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),
+          theirs: (contentOf(empire, duel)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),
+          rings: (contentOf(empire, duel)?.rings() ?? []).map((r) => ({ foe: r.foe, x: r.x, z: r.z, r: r.r, in: r.in, closing: r.closing })),
+          hull: contentOf(empire, duel)?.hull(voyage.craft as Parameters<Duel['hull']>[0]) ?? null,
+        },
         fight: { ...fight.debug(), mark: fightMark, firing: fightFiring, her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
         kit: { ...kitAboard },
