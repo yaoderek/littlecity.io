@@ -10,8 +10,17 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import sloop from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import gun from '@/life/lights/sea/acts/gun.rules';
+import { readyScene } from '@/app/lights-ready';
+import { hullFits } from '@/empire/voyage/sailing';
+import { solidOf } from '@/empire/voyage/voyage';
+import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import { OFF } from '../firstlight/firstlight.scene';
 import lines from './wreckers-rock.lines';
-import wreckers, { HOLDS, HOME, leeOf, N, SHIP } from './wreckers-rock.rules';
+import scene, { FAR, GOLD as SCENE_GOLD } from './wreckers-rock.scene';
+import wonScene from './wreckers-rock-won.scene';
+import wreckers, { HOLDS, HOME, LEE, leeOf, N, SHIP } from './wreckers-rock.rules';
+
+const LEE_FAR = LEE.far;
 
 const FINDS: Find[] = [1, 2, 3, 4].map((n) => ({ id: n === 1 ? 'beacon' : `beacon-${n}`, kind: 'beacon', x: 40 + n * 30, z: 100, landmass: n }) as Find);
 const SEA = 220;
@@ -156,5 +165,40 @@ describe("Wreckers' Rock", () => {
   test('its lines', () => {
     expect(lines.byLang.en['wreckers-rock.gift']).toBe(`Their hoard: ${CHAIN.hoard.toLocaleString('en')} gold`);
     expect(lines.byLang.en['wreckers-rock.guarded']).toBe('Their ship guards it');
+  });
+
+  test('its scenes open as the shell opens them (seed 7): far off it with her gun, their ship holding in the lee out of reach; won: struck, lying off it, the relight ready', () => {
+    for (const sc of [scene, wonScene]) {
+      const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
+      const { plan, terrain, state } = r.boot;
+      const e = createEmpire(7, JSON.parse(JSON.stringify(state.empire)), 1_700_000_000_000, CONTENT);
+      e.setFire(plan.landing.fire.x, plan.landing.fire.z);
+      e.setFinds(plan.finds);
+      e.setLighthouses(plan.lighthouses ?? []);
+      const me = contentOf(e, wreckers)!;
+      const at = me.place!;
+      expect(at.n).toBe(4);
+      expect(contentOf(e, gun)!.fitted).toBe(true);
+      expect(e.gold).toBe(SCENE_GOLD);
+      const lying = state.voyage as { x: number; z: number; heading: number };
+      expect(hullFits(solidOf(EMPIRE_SIZE, terrain.height, []).solid, lying.x, lying.z, lying.heading)).toBe(true);
+      expect(r.look).toMatchObject({ on: 'boat' });
+      const ship = contentOf(e, sloop)!.ships[SHIP]!;
+      expect(ship).toBeTruthy();
+      expect(Math.hypot(ship.x - (at.x + 0.5), ship.z - (at.z + 0.5))).toBeLessThan(LEE_FAR + 1);
+      expect(Math.hypot(lying.x - ship.home.x, lying.z - ship.home.z)).toBeLessThan(ship.home.r + 4);
+      if (sc === scene) {
+        expect(Math.abs(Math.hypot(lying.x - (at.x + 0.5), lying.z - (at.z + 0.5)) - FAR)).toBeLessThanOrEqual(4.01);
+        expect(Math.hypot(lying.x - ship.x, lying.z - ship.z)).toBeGreaterThan(HOLDS);
+        expect(ship.struck).toBe(false);
+        expect(e.relightBlock(at.id)).toBe('guarded');
+      } else {
+        expect(Math.hypot(lying.x - (at.x + 0.5), lying.z - (at.z + 0.5))).toBeLessThanOrEqual(OFF);
+        expect(ship.struck).toBe(true);
+        expect(me.beaten()).toBe(true);
+        expect(e.relightBlock(at.id)).toBeNull();
+        expect(me.state()).toBe('dead');
+      }
+    }
   });
 });
