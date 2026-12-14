@@ -81,3 +81,84 @@ square with a test first, and its trap (a step counted another town's piece as h
 The logbook itself (Home 09). The helm's view and the gun (Fighting 10b). Prices. The pacing sim's pier.
 
 ## Result   (the builder fills this in, then stops)
+
+Built by two agents: the first ran out of its model's limit mid-order (`db6061d1`, unchecked work in
+progress); the second checked it, mended it and finished. Pictures in `.context/sea-16/` (not in git), all
+at 1440 × 900 from the built game through `src/life/lights/sea/testing/first-boat.mjs`.
+
+**The cut-off work.** Kept almost whole: it typechecked and its tests passed once put together. Kept: the
+boat's steps in the guide (`guide/boat.ts`, `boatsteps.lines.ts`, the third marked square, the `pier`
+target), the drawn pier on the wreck, the tow, the mend's tag, the mend done from the pier while she is
+afloat (`drawMendAfloat`), `castOff('first', true)` at the first helm. Mended: the quieter tags (a class
+toggled on the layer became `data-boat` on it, and they fade only; `scale` also scaled the transform
+that puts a bubble in place, so the quiet tags slid toward the screen's corner and lay over the oil's
+tag, which then could not be clicked); the tow (it found no way for a wreck in a narrow inlet and laid
+her at the pier in one frame, a snap: now she goes down the sand to the nearest open water first).
+Dropped: nothing.
+
+`src/life/lights/landfall.system.ts` (not Sea's), 14 lines: the wreck's mesh belongs to landfall and
+nothing else can move it, so landfall now moves it to the pose `seaOf(stage).wreck` gives, before the
+mend. Nothing else in it changed.
+
+**Outside the order's files, in its own commit (`eb0dd74a`), `src/empire/lights/sea/steps.ts`:** Docks
+laid in the game by clicking toward the sea never counted as her pier. `homePier` took the pier's head
+from the producer's `at`, which is the structure's last cell (`home/gold.ts` `pierHead`), so a pier
+stored the other way round had its frame facing the land. It now tries both ends and keeps the one whose
+land end touches land. With a test. See Asks.
+
+**Done when, line by line.**
+1. Done (by the first agent; its lines here from its `before-*` pictures). With 265 gold and no pier the
+   wreck offers "Mend her · 150 gold" and the note says "Tap the wreck on the beach to repair the boat."
+   A click says "Not enough gold" with 271 gold: it was really refused for want of a pier, so the words
+   lied. The goal card says "Repair the boat and relight a dead beacon". Nothing anywhere said a pier.
+2. Done, `14c02a34`: `boat-pier`, `boat-mend`, `boat-oil`, tested in `sea/scenes.test.ts`.
+3. Done, `pier-asked.png`. The wreck wears the drawn pier tag "Needs a pier", the note says "Your boat
+   needs a pier: three Docks in a row, out from the shore.", three dashed squares are marked in the
+   water and Dock is ringed in the tray; no hammer. Wrong: the squares are a fair way from the wreck,
+   across the sand spit (the nearest run that counts); the toast on a click (`pier-click.png`) nearly
+   repeats the note.
+4. Done, `to-the-pier-1..4.png`, `at-the-pier.png`. After the third Dock she slides off the beach into
+   the inlet, is towed along it behind the houses and round the point, and comes in off the pier's end:
+   about 5.5 s, the view does not move. The way is over open water only (`seaPath`), and she waits while
+   another hull lies on it. A save opened with her pier standing finds her there (`mend-asked.png`, scene
+   `boat-mend`). Wrong: the note already says "She lies at your pier" while she is still on the way; she
+   lies at anchor about four columns off the end of a three-Dock pier (the berths' rule for a short pier),
+   which reads as off it rather than at it; see Asks.
+5. Done, `mend-asked.png`, `mend-short.png`, `mend-short-click.png`. "Mend 150" on a tag over her with the
+   hand pointing at it. Short of gold: "Mend 150 · 80 short", the gold count ringed, the note "Mending her
+   costs 150 gold. Earn 80 more: the town brings it in." A click says "The mend costs 150 gold. Earn 80
+   more." (which repeats the note).
+6. Done, `oil-asked.png`. The oil's tag is the marked one (the warm tint, full ink, pointed at); the
+   spyglass's, the grapnel's and the gun's are faded.
+7. Done, `helm-asked.png`. Oil aboard, the wheel over her is pointed at and the note says "She is ready.
+   Tap the wheel over her to take the helm." After the click `boatSteps()` is `[]`: `castOff('first',
+   true)` was called. Tested in `guide/boat.test.ts` and `empire/lights/sea/steps.test.ts`.
+8. Done: the game fills the guide's facts from `Empire.boatSteps()` (`guide/index.ts`); the steps read
+   nothing else of the boat. Test: "the steps are read from the rules' list alone" in `guide/boat.test.ts`
+   (the boat's facts said otherwise change nothing).
+9. Done, `play.log`, `play-mended.png`, `play-under-way.png`: from `ready=boat-pier`, clicking Dock and
+   three squares, the hammer, the oil's crate and the wheel, to under way in third person with the keys
+   line; `boatSteps()` is `[]` at the end, no page errors. The command:
+   `tools/turn.sh gpu node src/life/lights/sea/testing/first-boat.mjs --ready boat-pier --do 'wait:6000;said;click:[data-item="dock"];wait:300;at:624,531;wait:350;at:590,511;wait:350;at:555,492;wait:8500;said;click:[data-ui="sea-repair"];wait:9000;said;wait:6000;shot:play-mended;click:[data-ui="sea-kit-oil"];wait:4500;said;click:[data-ui="sea-helm"];wait:3000;shot:play-under-way;said'`
+10. Done. Old saves: tested in `empire/lights/sea/steps.test.ts` ("no town is stranded": mended before
+    this order, mended with no oil, not yet mended) and in `guide/boat.test.ts`. Tests: `src/ui/lights/guide`
+    73 passed (3 files); `sea/scenes.test.ts` with `src/empire/lights/sea` 43 passed (4 files);
+    `sea/landfall.test.ts` 4 passed; `src/ui/lights/lights.e2e.test.ts` 2 passed. Typecheck clean. eslint
+    on the order's files clean. Free build: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1  -`.
+
+**Not done.** Nothing of the ten lines. The wrongs said above are left: the early "She lies at your pier",
+the toasts that repeat the note, the marked squares far from the wreck.
+
+**Found, not mended.** A bubble's pop (`.lc-sea-pop` in `sea.css`) animates `scale` from 0.6, and for the
+same reason as the quiet tags it scales the transform that places it too: for its 0.28 s every sea bubble
+swoops in from toward the screen's top-left corner. The mend is to place the bubbles by `left`/`top` (or
+pop by opacity alone); it touches every bubble in the sea's layer and the gun's in `acts/`, so it was not
+done at the end of this order.
+
+**Asks.**
+- `src/empire/lights/sea/steps.ts` (`eb0dd74a`) is outside the order's files: is it right that a pier's
+  head is the end away from the land, rather than `pierHead`'s last cell? The truer mend may be in
+  `home/gold.ts` `pierHead` itself (Home's), so every reader of `at` gets the seaward end.
+- A three-Dock pier puts her at anchor off its end, not alongside (`berths.ts`: alongside wants about
+  4.5 columns). The guide asks for three Docks. Either ask for five, or let a three-Dock pier berth her
+  alongside its end.
