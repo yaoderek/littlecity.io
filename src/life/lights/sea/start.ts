@@ -78,6 +78,7 @@ import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import './sea.css';
 import { flagOn } from '../flag.system';
+import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
 const MAP_ZOOM = 0.5;
@@ -737,6 +738,11 @@ export function startSea(host: SeaHost): Sea {
     return b;
   };
   const loadTags: Record<PierLoad['what'], Bubble> = { oil: loadTag('oil'), blocks: loadTag('blocks') };
+  // (Sea 16i) Each pier tag's spot over its crate (tag-spots.ts): the one it keeps, and the one it is drawn at
+  // now, eased toward it.
+  const pierTags = new Set<HTMLElement>([...Object.values(tags), ...Object.values(loadTags)].map((b) => b.el));
+  const keptSpot = new Map<HTMLElement, Spot>();
+  const drawnSpot = new Map<HTMLElement, Spot>();
   /** May a boatload go aboard now: she lies by the pier, nobody at her helm, the town's view. */
   const loading = (): boolean => voyage.repaired && !voyage.helm && !voyage.launching && !voyage.relighting && host.jobs.frame.active === null && byPier();
   const pierTap = CARRIED.map((what) => ({
@@ -1303,9 +1309,10 @@ export function startSea(host: SeaHost): Sea {
         if (c.hop !== null && (c.hop += dt) >= HOP.seconds) c.hop = null;
         if (c.carried === Infinity) crates.splice(i, 1);
       }
-      // (Sea 16h) The pier's tags (the kit's and the load's) stand in one row, none over another and none over her.
-      type Row = { tag: Bubble; at: { x: number; y: number; z: number }; sx: number; sy: number; wide: number };
-      const row: Row[] = [];
+      // (Sea 16i) The pier's tags (the kit's and the load's) each stand just over their own crate on a short stalk,
+      // stepped aside along the pier when a ship, another bubble or another tag is there (tag-spots.ts).
+      type Stood = { tag: Bubble; at: { x: number; y: number; z: number }; sx: number; sy: number; wide: number; tall: number; above?: number };
+      const stood: Stood[] = [];
       for (const piece of KIT_PIECES) {
         const c = crates.find((q) => q.piece === piece);
         const tag = tags[piece];
@@ -1319,9 +1326,10 @@ export function startSea(host: SeaHost): Sea {
         tag.el.classList.toggle('lc-sea-asked', asked === 'oil' && piece === 'oil');
         const at = { x: c.x, y: c.y + 0.5, z: c.z };
         const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
-        row.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 120 });
+        // (The asked one has the guide's arrow over its middle, which no other tag covers.)
+        stood.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 120, tall: tag.el.offsetHeight || 26, above: tag.el.classList.contains('lc-sea-asked') ? 30 : 0 });
       }
-      // (Lighthouses 05) The price's tags on the pier's end, kept clear of the kit's and of her.
+      // (Lighthouses 05) The price's tags on the pier's end.
       if ((pierIn -= dt) <= 0) {
         pierIn = 0.25;
         pierHas = pierLoads(empire);
@@ -1337,23 +1345,52 @@ export function startSea(host: SeaHost): Sea {
         const spot = pierSpot(show.pier, what, pierHas.length > 1);
         const at = { x: spot.x, y: pierY + 0.55, z: spot.z };
         const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
-        row.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 160 });
+        stood.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 160, tall: tag.el.offsetHeight || 26 });
       }
-      // One height, above the highest crate and above her masthead (so clear of her sail), and one row in the crates'
-      // order, centred over them: each next tag lies past the last one's edge, none over another.
-      const mast = top ? view.worldToScreen([top.x, top.y, top.z])[1] - 30 : Infinity;
-      const rowY = Math.min(mast, ...row.map((r) => r.sy));
-      row.sort((p, q) => p.sx - q.sx);
-      const span = row.reduce((n, r) => n + r.wide, 0) + 8 * Math.max(0, row.length - 1);
-      let edge = row.reduce((n, r) => n + r.sx, 0) / Math.max(1, row.length) - span / 2;
-      for (const r of row) {
-        const fly = edge + r.wide / 2 - r.sx;
-        const lift = Math.round(r.sy - rowY);
-        place(r.tag, r.at, true, -40, lift);
-        r.tag.el.style.setProperty('--lift', `${lift}px`);
-        r.tag.el.style.setProperty('--fly', `${Math.round(fly)}px`);
-        r.tag.el.style.setProperty('--lean', lift > 0 ? `${Math.round(fly)}px` : '0px');
-        edge += r.wide + 8;
+      for (const el of pierTags) if (el.hidden) drawnSpot.delete(el);
+      if (stood.length > 0) {
+        // What is in the way: every ship on the water as drawn (hull, and sail up to its masthead), and every other
+        // bubble standing on the screen (the towns' "Trade", the gun's tag, her own).
+        const hulls: Pt[][] = [];
+        const ship = (x: number, z: number, heading: number, long: number, beam: number, mastY: number): void => {
+          const pts: Pt[] = [];
+          for (const p of cornersOf({ id: '', x, z, heading, long, wide: beam, tall: 1.2 })) pts.push(view.worldToScreen(p));
+          const a = (heading * Math.PI) / 180, fx = -Math.sin(a), fz = -Math.cos(a);
+          for (const i of [-0.3, 0.3]) for (const j of [-1, 1]) {
+            const w = beam / 2 + 0.4;
+            pts.push(view.worldToScreen([x + fx * long * i - fz * w * j, mastY, z + fz * long * i + fx * w * j]));
+          }
+          hulls.push(outline(pts));
+        };
+        const tops = new Map(fleetOf(view.stage).map((s) => [`ship:${s.id}`, s.top.y]));
+        for (const h of hullsAfloat()) ship(h.x, h.z, h.heading, h.long, h.beam, tops.get(h.what) ?? SEA_Y + Math.max(3, h.long * 0.7));
+        if (voyage.repaired) {
+          const [long, beam] = craftHull(voyage.craft.kind);
+          ship(voyage.boat.x, voyage.boat.z, voyage.boat.heading, long, beam, top?.y ?? SEA_Y + Math.max(3, long * 0.7));
+        }
+        const boxes: Box[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('.lc-sea-bubble')) {
+          if (el.hidden || pierTags.has(el)) continue;
+          const b = el.getBoundingClientRect();
+          if (b.width > 0) boxes.push({ x0: b.left - r.left, y0: b.top - r.top, x1: b.right - r.left, y1: b.bottom - r.top });
+        }
+        // Along the pier, each tag kept off the ones stood before it.
+        const spots = standAll(stood.map((q) => ({ sx: q.sx, sy: q.sy, wide: q.wide, tall: q.tall, above: q.above ?? 0, kept: keptSpot.get(q.tag.el) ?? null })), { hulls, boxes });
+        const ease = Math.min(1, dt * 12);
+        stood.forEach((s, i) => {
+          const want = spots[i]!;
+          keptSpot.set(s.tag.el, want);
+          const was = drawnSpot.get(s.tag.el);
+          const now: Spot = was
+            ? { fly: was.fly + (want.fly - was.fly) * ease, lift: was.lift + (want.lift - was.lift) * ease, lean: was.lean + (want.lean - was.lean) * ease }
+            : { ...want };
+          drawnSpot.set(s.tag.el, now);
+          const lift = Math.round(now.lift);
+          place(s.tag, s.at, true, -40, lift);
+          s.tag.el.style.setProperty('--lift', `${lift}px`);
+          s.tag.el.style.setProperty('--fly', `${Math.round(now.fly)}px`);
+          s.tag.el.style.setProperty('--lean', `${Math.round(now.lean)}px`);
+        });
       }
       const carry = lying ? voyage.offersCarry() : null;
       fill(carryB, carry ? carryWord(carry) : null);

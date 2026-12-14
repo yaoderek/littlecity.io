@@ -271,16 +271,16 @@
     visibility 0s linear 0s;
 }
 
-/* A kit crate's tag (order 04): its name and price over the crate on the pier. A farther one stands higher,
-   on a stalk (`--lift`), so no tag lies over another. */
+/* A kit crate's tag (order 04): its name and price over the crate on the pier, on a short stalk (`--lift`,
+   at most 40 px with its lean: Sea 16i, tag-spots.ts), so no tag lies over another, a ship or a bubble. */
 .lc-sea-bubble.lc-sea-tag {
   padding: 3px 9px;
   /* (Fighting 02b) Flown to one side of its stalk (`--fly`, pixels), so no tag lies over her at the pier. */
   margin-left: var(--fly, 0px);
 }
 .lc-sea-tag::before {
-  /* (Sea 16h) `--lean` (pixels, the pier's row of tags): the stalk leans by it from the tag's middle down to its
-     own crate, and the pointer goes with it, so a tag laid along the one row still points at the crate it prices. */
+  /* (Sea 16h, 16i) `--lean` (pixels): the stalk leans by it from its own crate up to the tag's foot, and the
+     pointer goes with it, so a tag stepped aside along the pier still points at the crate it prices. */
   left: calc(50% - var(--fly, 0px) + var(--lean, 0px));
 }
 .lc-sea-tag > i {
