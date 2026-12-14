@@ -19,6 +19,8 @@ import { CELL_H, key, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire, Good } from '@/empire/lights-api';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
+import { contentOf } from '@/empire/lights/shared/content';
+import mole from '../lighthouses/mole/mole.rules';
 import { num, t } from '@/i18n';
 import type { WorldTown } from '@/world/big/towns';
 import type { Voyage } from '@/empire/voyage/voyage';
@@ -210,7 +212,10 @@ export function hailTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
   // (05) A friendly town that may be asked to join wears the join instead (../sea/acts/join.act.ts).
   const asked = (id: string): boolean => n.hailed(id) && (n.joinWhy(id) === null || n.joinWhy(id) === 'gold');
-  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !asked(tw.id)).map(townTarget);
+  // The Mole town given her want waits only for her light: its relight is the word there, not "what she needs".
+  const held = contentOf(w.empire, mole)?.town();
+  const waits = (id: string): boolean => n.joinWhy(id) === 'lighthouse' && held?.id === id && held.met;
+  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !asked(tw.id) && !waits(tw.id)).map(townTarget);
 }
 
 /** A town whose want asks for what is in the hold: given at her berth. */
