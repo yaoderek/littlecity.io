@@ -6,7 +6,9 @@
 // one that closes water (`closesWater`): laid, it walls off a way from home (Sea 19c's lane search, keepoff.ts
 // `layRound`) or leaves less than a cog's beam between its head and the far shore. (Sea 16c) In sight first: a run
 // whose squares and her lying alongside no building or hill hides from the view the town opens on (`HOME_VIEW`,
-// `runInSight`) comes before a nearer one that is hidden; then the nearest. Owner: Sea.
+// `runInSight`) comes before a nearer one that is hidden; then the nearest. (Sea 19g) Never one where a lane from
+// her berth there (`pierLanes`, laid as the game lays it) ends more than SHORT columns off her hull lying alongside
+// (`offLie`): her ships come right in to the pier, never stop short of it. Owner: Sea.
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Found } from '@/empire/lights/home/gold';
@@ -44,6 +46,8 @@ export interface PierSea {
   solid: Solid;
   /** The ways her ships and the trader sail from her berth to the towns, as drawn before the run is laid. */
   lanes: readonly DrawnWay[];
+  /** (Sea 19g) What the sea is made of, to lay the ways from a run's own berth (`pierLanes`). */
+  ground?: { size: number; height: Uint8Array; atSea: readonly number[]; wrecks: readonly P2[]; towns: readonly { berth: P2 }[] };
 }
 
 /**
@@ -66,7 +70,67 @@ export function pierSea(o: { size: number; height: Uint8Array; blocks: Iterable<
     if (way && way.length > 1) lanes.push(SeaRoute.fromColumns([from, ...way], o.size));
     if (lanes.length === 3) break;
   }
+  return { solid, lanes, ground: { size: o.size, height: o.height, atSea, wrecks: o.wrecks ?? [], towns: o.towns } };
+}
+
+/** (Sea 19g) Columns a lane's end at her pier may lie off her hull as she lies alongside it. */
+export const SHORT = 1;
+
+/**
+ * (Sea 19g) The ways her ships and the trader sail from her berth at `run` (she lying at `lie`, as `lieAt` lays her)
+ * to each town, as the game lays them: the trader's way from her berth's column (src/world/big/towns.ts
+ * `traderWay`), laid round what is solid for a cog with the run built (`SeaRoute.round`, keepoff.ts `layRound`).
+ * With the solid they are laid round. Null without the sea's ground (`pierSea` gives it).
+ */
+export function pierLanes(sea: PierSea, run: readonly P2[], lie: P2): { solid: Solid; lanes: { town: P2; way: SeaRoute }[] } | null {
+  const g = sea.ground;
+  if (!g) return null;
+  const sea1 = [...g.atSea, ...run.map((q) => q.x + q.z * g.size)];
+  const solid = solidOf(g.size, g.height, sea1, g.wrecks).solid;
+  const col = (p: P2): number => Math.floor(p.x) + Math.floor(p.z) * g.size;
+  const [long, beam] = hullOf('cog');
+  const home = col(lie), set = new Set(sea1);
+  const lanes: { town: P2; way: SeaRoute }[] = [];
+  for (const t of g.towns) {
+    const way = traderWay(g.height, g.size, set, home, col(t.berth));
+    if (way && way.length > 1) lanes.push({ town: t.berth, way: SeaRoute.round(SeaRoute.fromColumns([home, ...way], g.size), solid, long, beam) });
+  }
   return { solid, lanes };
+}
+
+/** (Sea 19g) How far the point `p` lies off her hull lying at `lie` (columns; 0 on or over it). */
+export function offLie(lie: PierLie, p: P2): number {
+  const ux = p.x - lie.x, uz = p.z - lie.z;
+  const along = Math.abs(ux * lie.dx + uz * lie.dz) - HULL[0] / 2, across = Math.abs(ux * lie.dz - uz * lie.dx) - HULL[1] / 2;
+  return Math.hypot(Math.max(along, 0), Math.max(across, 0));
+}
+
+/**
+ * (Sea 19g) What `shortOf` found, by the world's land (its height map) and then by what it was asked: the guide looks
+ * for her pier again at every change to the town, and a house on land changes no lane.
+ */
+const shortFound = new WeakMap<Uint8Array, Map<string, number>>();
+
+/** (Sea 19g) The farthest any lane from her berth at `run` begins off her hull lying there (`offLie`); 0 with no lane. */
+export function shortOf(sea: PierSea, run: readonly P2[], lie: PierLie): number {
+  const g = sea.ground;
+  if (!g) return 0;
+  let found = shortFound.get(g.height);
+  if (!found) shortFound.set(g.height, (found = new Map()));
+  const asked = [
+    [...g.atSea].sort((a, b) => a - b).join(','),
+    g.wrecks.map((w) => `${w.x},${w.z}`).join(' '),
+    g.towns.map((t) => `${t.berth.x},${t.berth.z}`).join(' '),
+    run.map((q) => `${q.x},${q.z}`).join(' '),
+    [lie.x, lie.z, lie.dx, lie.dz].join(','),
+  ].join('|');
+  const had = found.get(asked);
+  if (had !== undefined) return had;
+  let worst = 0;
+  for (const l of pierLanes(sea, run, lie)?.lanes ?? []) worst = Math.max(worst, offLie(lie, l.way.points[0]!));
+  if (found.size >= 400) found.clear();
+  found.set(asked, worst);
+  return worst;
 }
 
 /** Rays looked along past a pier's head for the far shore (degrees off straight out). */
@@ -194,7 +258,7 @@ export function runInSight(view: PierView, top: (x: number, z: number) => number
  * WRECK_CLEAR from her middle, and HULL_CLEAR off her hull where `near` says her heading (`yaw`, as the beach lays
  * her). `sea`: a run that closes water (`closesWater`) is never offered. `max`: at most so many runs. (Sea 16c)
  * `view` (with `top`, `columnTops`): the runs in sight from it (`runInSight`, her lying alongside too) first, each
- * kind nearest first.
+ * kind nearest first. (Sea 19g) With the sea's ground: never a run whose lanes stop short of it (`shortOf` over SHORT).
  */
 export function pierRuns(
   g: PierGround,
@@ -242,6 +306,8 @@ export function pierRuns(
       if (out.length >= (o.max ?? Infinity)) return;
       if ((sight[i] ??= seen(f.run)) !== want) return;
       if (o.sea && closesWater(o.sea, f.run)) return;
+      const lie = o.sea?.ground ? lieAt(f.run, g.water, g.block) : null;
+      if (o.sea && lie && shortOf(o.sea, f.run, lie) > SHORT) return;
       out.push(f.run);
     });
   return out;

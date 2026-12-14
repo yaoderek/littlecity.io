@@ -5,20 +5,19 @@
 // that berth to the towns (`traderWay`), laid round what is solid for a cog (`SeaRoute.round`, keepoff.ts `layRound`).
 // Then her cog on a route and the trader's cog sail each lane out and home as the game steps them (the Keeper,
 // turned at 1.6 under way and 0.6 held, as solid-check.test.ts drives them). Every run comes to the far end, and
-// no step lays a hull in anything solid.
+// no step lays a hull in anything solid. (Sea 19g) The lanes are pier-run.ts `pierLanes`, the very ones `pierRuns`
+// refuses a run by: each lane's end at her pier lies within SHORT (one column) of her hull lying alongside it.
 import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { key, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { readyScene } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { Keeper, laneOf } from '@/empire/voyage/keepoff';
-import { headingOf, hullOf } from '@/empire/voyage/sailing';
+import { hullOf } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
-import { SeaRoute } from '@/life/lights/towns/trader';
-import { traderWay } from '@/world/big/towns';
-import { columnTops, HOME_VIEW, lieAt, pierRuns, pierSea } from './pier-run';
+import { columnTops, HOME_VIEW, lieAt, offLie, pierLanes, pierRuns, pierSea, SHORT } from './pier-run';
 import boatPier from './boat-pier.scene';
 
 const NOW = 1_700_000_000_000;
@@ -30,8 +29,9 @@ interface Lanes {
   arrived: number;
   stops: string[];
   through: string[];
-  /** (Sea 19g) How far each lane's end at her pier lies from her berth, and its end at the town from the town's (columns). */
-  short: { town: string; pier: number; far: number }[];
+  /** (Sea 19g) How far each lane's end at her pier lies off her hull lying at her berth, and from her berth's middle;
+   *  and its end at the town from the town's berth (columns). */
+  short: { town: string; pier: number; centre: number; far: number }[];
 }
 
 function anyPier(seed: number): { pier: string; lanes: Lanes }[] {
@@ -58,18 +58,14 @@ function anyPier(seed: number): { pier: string; lanes: Lanes }[] {
     const cells = run.map((q) => key(q.x, 0, q.z));
     const lie = lieAt(run, water, (c) => cells.includes(c) || blocks.has(c));
     expect(lie, `seed ${seed}, pier ${pier}: she lies alongside it`).not.toBeNull();
-    const berth = { x: lie!.x, z: lie!.z, heading: headingOf(lie!.dx, lie!.dz) };
-    const sea1 = [...atSea, ...run.map((q) => q.x + q.z * size)];
-    const solid = solidOf(size, h, sea1, wrecks).solid;
-    const col = (p: { x: number; z: number }): number => Math.floor(p.x) + Math.floor(p.z) * size;
-    const home = col(berth);
+    // (Sea 19g) The lanes as pier-run.ts lays them to refuse a run: one source.
+    const laid = pierLanes(sea, run, lie!);
+    expect(laid, `seed ${seed}, pier ${pier}: lanes laid`).not.toBeNull();
+    const solid = laid!.solid;
     const lanes: Lanes = { runs: 0, arrived: 0, stops: [], through: [], short: [] };
-    for (const t of plan.towns ?? []) {
-      const way = traderWay(h, size, new Set(sea1), home, col(t.berth));
-      if (!way || way.length <= 1) continue;
-      const r = SeaRoute.round(SeaRoute.fromColumns([home, ...way], size), solid, cl, cb);
+    for (const { town, way: r } of laid!.lanes) {
       const p0 = r.points[0]!, p1 = r.points[r.points.length - 1]!;
-      lanes.short.push({ town: `${t.berth.x},${t.berth.z}`, pier: Math.hypot(p0.x - berth.x, p0.z - berth.z), far: Math.hypot(p1.x - t.berth.x, p1.z - t.berth.z) });
+      lanes.short.push({ town: `${town.x},${town.z}`, pier: offLie(lie!, p0), centre: Math.hypot(p0.x - lie!.x, p0.z - lie!.z), far: Math.hypot(p1.x - town.x, p1.z - town.z) });
       for (const craft of ['ship', 'trader'] as const)
         for (const back of [false, true]) {
           // (As the game sails them: her ship 1.6 short of each end, the trader 1.6 short of the town's.)
@@ -85,7 +81,7 @@ function anyPier(seed: number): { pier: string; lanes: Lanes }[] {
             const d = depthIn(solid, { x: at.x, z: at.z, heading: at.heading, long: cl, beam: cb });
             if (d > worst) [worst, where] = [d, `${at.x.toFixed(1)},${at.z.toFixed(1)}`];
           }
-          const what = `pier ${pier}, ${craft} to the town at ${t.berth.x},${t.berth.z} ${back ? 'home' : 'out'}`;
+          const what = `pier ${pier}, ${craft} to the town at ${town.x},${town.z} ${back ? 'home' : 'out'}`;
           lanes.runs++;
           if (worst > SOLID_TOL) lanes.through.push(`${what}: ${worst.toFixed(2)} deep at ${where}`);
           if (k.s >= length - 0.5) lanes.arrived++;
@@ -105,10 +101,12 @@ describe('Sea 19f: lanes from any pier', () => {
       const all = anyPier(seed);
       process.stderr.write(`seed ${seed}: ${all.length} piers, ${all.map((p) => `${p.pier}: ${p.lanes.arrived} of ${p.lanes.runs}`).join('; ')}\n`);
       for (const p of all)
-        process.stderr.write(`seed ${seed}, pier ${p.pier}: lane ends from her berth ${p.lanes.short.map((l) => l.pier.toFixed(2)).join(' ')}; from the town's ${p.lanes.short.map((l) => l.far.toFixed(2)).join(' ')}\n`);
+        process.stderr.write(`seed ${seed}, pier ${p.pier}: lane ends off her hull ${p.lanes.short.map((l) => l.pier.toFixed(2)).join(' ')}, from her middle ${p.lanes.short.map((l) => l.centre.toFixed(2)).join(' ')}; from the town's ${p.lanes.short.map((l) => l.far.toFixed(2)).join(' ')}\n`);
       expect(all.length).toBeGreaterThan(3);
       for (const p of all) expect(p.lanes.runs, `pier ${p.pier}: lanes`).toBeGreaterThan(3);
       expect(all.flatMap((p) => p.lanes.stops)).toEqual([]);
       expect(all.flatMap((p) => p.lanes.through)).toEqual([]);
+      // (Sea 19g) Every run offered: each lane comes right in to her pier, never more than SHORT off her hull.
+      expect(all.flatMap((p) => p.lanes.short.filter((l) => l.pier > SHORT).map((l) => `pier ${p.pier}, to ${l.town}: ${l.pier.toFixed(2)} off`))).toEqual([]);
     }, 230_000);
 });
