@@ -83,3 +83,11 @@ Two test changes: the runs round her berth leave out the one where a lane leaves
 - The sea folder's tests passed except four berth tests that timed out under load. Old-save and seeds 1 to 10 pass when run alone; seeds 31 to 50 were not rerun.
 - `tsc` and eslint on my files are clean.
 - The Free build line is `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at c7ca6f28. Nothing passes through anything built in any run of the check (fleet 152 of 200 before,
+duel 35 of 35, hulk 29 of 37, berths 15 of 28: all 0 now). Typecheck, eslint, the Free build line clean. Asks
+decided: (1) a lane with no way round within 18 columns is searched over the whole sea; only when none exists
+at all does she stay at her berth, and the ship's card says the way is built across; (2) yes, an idle ship saved
+in a quay is moved clear when the save opens. Both, and the trader's corner on `goods`, `voyage`, `duel` and the
+narrow gap on `boat-mend`, are 19c. Arrival becomes part of the check.
