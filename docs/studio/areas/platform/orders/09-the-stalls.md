@@ -119,3 +119,11 @@ skipped). `tsc --noEmit`, eslint on my three files.
 2. Sea (`src/life/ships/visit.ts`): to get the departure under one frame, plan the way out over frames while
    she waits alongside (see Not done).
 3. Render: the scene-opening frame (see Not done).
+
+## After the merge (director, 2026-12-14)
+Merged (part). The Free line unchanged (`ship-routes.ts` and `harbour.system.ts` are Free build's: the new
+`sea-graph.test.ts` holds the old search beside the new); typecheck and eslint clean; rules/life, ships, lights ships,
+ready/ships and every-scene seed 7: 24 files, all passed. Not seen by eye: a measure only. Rulings on the Asks:
+1 yes, in 09b (`main.ts`'s two askers to `atHelm()`); 2 yes, Sea's `visit.ts` plans her way out over frames while she
+waits alongside, in 09b with leave to touch it; 3 yes, the meshes in view built while the scene loads, in 09b with
+leave to touch the render's first build. The dawn and the sinking want scenes of their own first.
