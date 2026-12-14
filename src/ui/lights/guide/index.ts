@@ -156,7 +156,9 @@ export function createGuide(o: {
   square2.setAttribute('data-square', 'top');
   // (Sea 16: a first pier's three squares in the water; the second and third.)
   const square3 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-  ghost.append(square, square2, square3);
+  // (Home 06b5: four Garden squares asked for, four marked: the field's fourth.)
+  const square4 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  ghost.append(square, square2, square3, square4);
   ghost.style.display = 'none';
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
@@ -555,6 +557,29 @@ export function createGuide(o: {
       }
     return sq(seen ?? best);
   };
+  /**
+   * (Home 06b5) Four Garden squares are asked for, so as many as are still wanting are marked: `first` (the
+   * square findField chose) and the open squares that grow the patch side by side from it, tightest first.
+   */
+  const fieldMore = (first: P2 & { y: number }): (P2 & { y: number })[] => {
+    const mine = patch();
+    const want = Math.max(0, 4 - mine.length - 1);
+    const h = level(first.x, first.z);
+    const has = new Set([...mine, first].map((q) => colKey(q.x, q.z)));
+    const out: (P2 & { y: number })[] = [];
+    while (out.length < want) {
+      const grown = [...mine, first, ...out];
+      const beside = (q: P2): number => NEAR.filter(([ax, az]) => has.has(colKey(q.x + ax, q.z + az))).length;
+      const next = pick(
+        around(grown).filter((q) => !has.has(colKey(q.x, q.z)) && bare(q.x, q.z) && offFire(q.x, q.z) && level(q.x, q.z) === h && canFloor(q.x, q.z, 'garden')),
+        (q) => beside(q) * 1000 - Math.hypot(q.x - first.x, q.z - first.z),
+      );
+      if (!next) break;
+      has.add(colKey(next.x, next.z));
+      out.push(sq(next)!);
+    }
+    return out;
+  };
   /** Where the Windmill goes: against the garden, behind it on the screen, with open ground beside it for the plaza. */
   const findMill = (): (P2 & { y: number }) | null => {
     const mine = patch();
@@ -606,13 +631,17 @@ export function createGuide(o: {
     const fire = o.source.fire;
     if (!fire) return null;
     const pen = pencilOn(o.stage);
+    // (Home 06b5) Anything laid in a column at any height is laid ground: a garden or a field's square read
+    // as open ground when looked for at the column's top alone (06b3 Ask 6).
+    const laidCols = new Set<number>();
+    for (const k of o.game.world.floors.keys()) laidCols.add(colKey(keyX(k), keyZ(k)));
     return sq(
       flagSpot({
         fire,
         wreck: o.source.wreck?.() ?? null,
         level,
         built: blockAt,
-        laid: (x, z) => floorAt(x, z) !== undefined,
+        laid: (x, z) => laidCols.has(colKey(x, z)) || floorAt(x, z) !== undefined,
         kept: (x, z) => !!pen && x >= pen.x0 && x <= pen.x1 && z >= pen.z0 && z <= pen.z1,
         can: (x, z) => canBlock(x, z, 'flag'),
       }),
@@ -898,7 +927,7 @@ export function createGuide(o: {
       return;
     }
     const r0 = host.getBoundingClientRect();
-    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false, thirdOn = false;
+    let ringOn = false, arrowOn = false, ghostOn = false, topOn = false, thirdOn = false, fourthOn = false;
     for (const target of targets) {
       if ('ui' in target) {
         const n = visible(target.ui);
@@ -949,6 +978,18 @@ export function createGuide(o: {
           thirdOn = true;
         }
       }
+      // (Home 06b5: the field's other squares still wanting, so four are marked where four are asked for.)
+      if (target.world === 'field' && sq) {
+        const more = fieldMore(sq);
+        const polys = [square2, square3, square4];
+        more.slice(0, 3).forEach((q, i) => {
+          polys[i]!.setAttribute('data-square', 'field');
+          polys[i]!.setAttribute('points', corners(q));
+        });
+        if (more[0]) topOn = true;
+        if (more[1]) thirdOn = true;
+        if (more[2]) fourthOn = true;
+      }
       if (sq) {
         const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
         square.setAttribute('points', c.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' '));
@@ -971,6 +1012,7 @@ export function createGuide(o: {
     ghost.style.display = ghostOn ? '' : 'none';
     square2.style.display = topOn ? '' : 'none';
     square3.style.display = thirdOn ? '' : 'none';
+    square4.style.display = fourthOn ? '' : 'none';
   };
 
   const write = (s: Step, f: Facts): void => {

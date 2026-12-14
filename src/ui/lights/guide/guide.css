@@ -97,13 +97,20 @@
   height: 100%;
   overflow: visible;
 }
+/* (Home 06b5) The mark reads on firelit sand and under a villager's feet: a warm gold fill, not the sand's own
+   cream, a firmer ink edge with a light halo round it, and it never breathes out below most of its strength. */
 .lc-tutor-ghost polygon {
-  fill: color-mix(in srgb, #fff3c8 55%, transparent);
+  fill: color-mix(in srgb, #f2c14e 50%, transparent);
   stroke: var(--lc-ink);
-  stroke-width: 1.6;
-  stroke-dasharray: 5 4;
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
   stroke-linejoin: round;
-  animation: lc-tutor-breathe 2.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 1.5px #fffdf4) drop-shadow(0 0 1px #fffdf4);
+  animation: lc-tutor-mark 2.2s ease-in-out infinite;
+}
+@keyframes lc-tutor-mark {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lc-tutor-point svg, .lc-tutor-ring, .lc-tutor-ghost polygon { animation: none; }
