@@ -149,5 +149,6 @@
 .lc-tutor-note.lc-tutor-opens { pointer-events: auto; cursor: pointer; }
 .lc-tutor-note.lc-tutor-opens:hover { background: color-mix(in srgb, var(--lc-ink) 4%, var(--lc-card)); }
 
-/* (Home 06b4) While the town gathers for the Flag and the banner runs up, the boat's mend pill is put away. */
-.lc-flag-hush .lc-sea-mend { visibility: hidden; }
+/* (Home 06b4) While the town gathers for the Flag and the banner runs up, the boat's pills (mend her, needs a
+   pier, the helm, the crates' tags) are put away. */
+.lc-flag-hush .lc-sea-bubble { visibility: hidden; }
