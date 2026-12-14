@@ -86,3 +86,10 @@ Notes / asks:
   `tapAt`'s search (`tapAt` now goes through the same `takerAt`, behaviour unchanged, test added in taps.test.ts);
   and a new prepared scene, src/life/lights/home/scenes/waits.scene.ts (+ waits.test.ts), which the swap
   pictures needed because `ready=ripe` marks the waits as taught.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged (the Free build line, typecheck, eslint clean; guide, taps, home and scene tests pass). Seen by the director:
+`ghost.png` (no House under the coin after the tap, the arrow above the bubble) and `swap-3.png` (the homes note holds
+as bubbles ripen): right. The edit to `src/life/lights/taps.ts` (`tapsDrawn`, read-only) and the new `waits` scene stay.
+Left: the House preview over a ripe tree's footprint, the trader and the mist's tag with Auto in hand (a later card,
+keeping the mist's press tint).

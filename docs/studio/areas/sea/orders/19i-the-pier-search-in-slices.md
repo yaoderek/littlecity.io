@@ -135,3 +135,8 @@ which are not mine.
   solid).
 
 **Asks.** None.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged (the Free build line, typecheck, eslint clean; pier-run, her-pier and guide tests pass). Decided after it: the idle
+wait is 50 ms a slice, not 400 (`PIER_IDLE_MS`), so a page that is never idle still gets her squares in under 3 s on
+seed 12. The three steps in files not this order's (`seaPath`, `SeaRoute.round`, the first `layRound`) stay whole.
