@@ -106,3 +106,9 @@ Built on `studio/lighthouses/07-wreckers-rock`, five commits from 013a8202 to th
 - Look: MIST and `PATTERN.beam` parts vanish in the dusk mist band at 16 columns; only `PATTERN.glow` reads. A far
   light can't carry a halo there.
 
+
+## After the merge (director, 2026-12-14)
+Merged into lights/main: the Free line held, typecheck and lint clean, 270 tests in lighthouses and fighting passed.
+Seen: the false light reads, the lantern small. Wrong, to 07b: the card offers "Relight: 1,200 gold" while their ship
+guards it; two sea pills drawn over each other; the fight pinned against the rock with her aground and their sloop
+over the broken hulls; the scripted fight never won; the lure lost in the dusk mist; the chests small and dark.

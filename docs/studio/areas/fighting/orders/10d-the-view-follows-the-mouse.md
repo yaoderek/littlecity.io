@@ -109,3 +109,9 @@ state and the retake click are written and typechecked, not seen); the wheel's z
 - With the mouse locked, the reach hint "Within reach: click it, or press E" reads oddly, since a click now fires
   at the circle; the hint's words are not mine to touch.
 - Where no lock is given (an embedded page) the free cursor stops at the screen's edge and the view stops with it.
+
+## After the merge (director, 2026-12-14)
+Merged into lights/main: the Free line held, typecheck and lint clean, 311 tests in fighting and sea passed, every
+scene opens on seeds 7, 1, 12 and 23. Seen in `look-abeam.png` and `fired.png`: the circle at the middle, the shot
+going where the view looks. Left as cards: the reach hint's words under the lock, `turnEye` used only by its test,
+the flagship job's own cursor aim (06d deletes the old fight). Derek to try the lock and Esc with a real mouse.
