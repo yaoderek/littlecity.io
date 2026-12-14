@@ -5,9 +5,9 @@
 //             real edits (a dock three wide running six out, a warehouse at its land end for the timber); 1,500
 //             gold; nothing on the slip. The camera on the slip: tap it and build.
 //   launch    the same, a cog paid for (the rules' `buildShip`) and played on until ten seconds from her launch
-//   route     the same, a second survivor town met and made friendly by gifts over two town days; two cogs built
-//             and launched one after the other; the first sent to the second town (`sendTrader`) and plying; the
-//             second idle at the quay; the first town friendly with no route: send her there
+//   route     the same, two cogs built and launched one after the other; then both survivor towns made friendly by
+//             gifts over town days (clear of the drift); the first cog sent to the second town (`sendTrader`) and
+//             plying; the second idle at the quay; the first town friendly with no route: send her there
 //
 // Reached from src/app/lights-ready.ts (one marked line in SCENES and one in readyScene). Made the honest way: the
 // Stage's builder with the light's gate on, the rules' own calls. WRITTEN (named where written): gold in hand; the
@@ -16,6 +16,7 @@
 
 import { columnIndex, key, keyX, keyY, keyZ } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
+import { STANDING } from '@/empire/lights/neighbours/tuning';
 import { sweep } from '@/empire/voyage/voyage';
 import { landingFor } from '@/life/lights/towns/landing';
 import { SHIP_SIGHT } from '@/life/lights/ships/start';
@@ -262,19 +263,33 @@ function launchOn(st: Stage, yard: string): number | null {
   return id;
 }
 
-/** A second survivor town met and made friendly: seen (as the boat would see it), then gifts over two town days. */
-function befriend(st: Stage, i: number): string | null {
-  const t = st.g.plan.towns?.[i];
-  if (!t) return null;
-  st.field.look(Math.round(t.x), Math.round(t.z));
-  st.e.meet(t.id);
-  for (let day = 0; day < 4 && st.e.towns().find((x) => x.id === t.id)!.stance !== 'friendly'; day++) {
-    // WRITTEN: the gold given (the town's earnings over the day).
-    st.grant({ gold: 250 });
-    st.e.gift(t.id, 250);
+/** How far over friendly the befriended towns are left: a day or two of what lowers standing. */
+const FRIENDLY_CLEAR = 8;
+
+/**
+ * Survivor towns met and made friendly together: seen (as the boat would see it), then gifts to each over town
+ * days until all stand clear of friendly (standing falls on its own: a quiet day's drift, a deal left empty, a
+ * gun fired near her; Neighbours 02), so they are still friendly when the scene opens. Answers their ids.
+ */
+function befriend(st: Stage, ...which: number[]): (string | null)[] {
+  const ids = which.map((i) => st.g.plan.towns?.[i]?.id ?? null);
+  for (const i of which) {
+    const t = st.g.plan.towns?.[i];
+    if (!t) continue;
+    st.field.look(Math.round(t.x), Math.round(t.z));
+    st.e.meet(t.id);
+  }
+  const standing = (id: string) => st.e.towns().find((x) => x.id === id)?.standing ?? 0;
+  const short = () => ids.filter((id): id is string => !!id && standing(id) < STANDING.friendly + FRIENDLY_CLEAR);
+  for (let day = 0; day < 12 && short().length; day++) {
+    for (const id of short()) {
+      // WRITTEN: the gold given (the town's earnings over the day).
+      st.grant({ gold: 250 });
+      st.e.gift(id, 250);
+    }
     st.tick(480);
   }
-  return st.e.towns().find((x) => x.id === t.id)?.stance === 'friendly' ? t.id : null;
+  return ids.map((id) => (id && st.e.towns().find((x) => x.id === id)?.stance === 'friendly' ? id : null));
 }
 
 /** Makes a ships' scene on the Stage; answers the camera and what moves the ships' clock with the save's. */
@@ -299,11 +314,11 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
     st.grant({ setGold: 400 });
     return { look: { ...mid, zoom: 3.4 }, clock };
   }
-  // route: a second friendly town, two cogs, one sent.
-  const other = befriend(st, 1);
+  // route: two cogs, then two friendly towns (made last: standing drifts while the cogs are on the slip), one sent.
   st.grant({ setGold: 1300 });
   const a = launchOn(st, yard.key);
   const b = launchOn(st, yard.key);
+  const [, other] = befriend(st, 0, 1);
   seeOffNextRaid(st);
   if (a !== null && other && st.e.sendTrader(a, other)) {
     // She has plied it before the scene opens: her whole route is open water (the seen mask, saved).
