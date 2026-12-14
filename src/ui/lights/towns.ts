@@ -2,8 +2,10 @@
 //
 //   the trader's card   a tap on the bubble over her boat (the Towns owner's, `openTrader`): whose trader
 //                       she is (the town's name and banner), her two deals as two rows (a picture, a line,
-//                       one button; a deal done shows as done). No timer: she casts off when her time is
-//                       up and the card goes with her (Derek, 2026-12-09). Closing it leaves her bubble.
+//                       one button). No timer: she casts off when her time is up and the card goes with
+//                       her (Derek, 2026-12-09). Closing it leaves her bubble. (Neighbours 04) It stands at
+//                       the side of the screen away from her, still, and closes when a deal is picked: the
+//                       crates carried in the world say the rest.
 //   a town's card       a tap on a met town (in the world, or on the map): its name and banner, its stance in
 //                       a word and its standing as five pips, what it makes and wants (two small pictures),
 //                       when its trader next comes, and "Sail there" (the gift is gone: Neighbours 02).
@@ -52,6 +54,31 @@ const TAP_COLUMNS = 10;
 
 /** At the helm, her deals are done only with the boat this near her (columns): alongside, as a trader is met. */
 export const ALONGSIDE = 12;
+
+/** (Neighbours 04) Her card's margin from the screen's edge (px). */
+const EDGE = 16;
+
+/**
+ * (Neighbours 04) Where her card stands: at the side of the screen away from her (her mast's screen x when it opened),
+ * in the middle of the band between the top cards and the tray, never over her or her pier; it does not follow her.
+ * Null on a screen too narrow for a card beside the view (a phone): the small cards' place under the count.
+ */
+export function traderCardAt(herX: number, W: number, w: number, h: number, ceiling: number, floor: number): { left: number; top: number } | null {
+  if (W < w * 2 + EDGE * 4) return null;
+  const left = herX < W / 2 ? W - w - EDGE : EDGE;
+  const top = Math.max(ceiling, Math.min(floor - h, (ceiling + floor) / 2 - h / 2));
+  return { left, top };
+}
+
+/**
+ * (Neighbours 04) What her card does after a pick: a deal made closes it (the crates are carried in the world, the
+ * count rises), with a line by the pointer for a load to catch; she gone closes it; a refusal keeps it open, shaking.
+ */
+export function afterDeal(r: ReturnType<Empire['deal']>): { close: boolean; line: string | null } {
+  if (r.ok) return { close: true, line: r.fish ? t('Go fishing while she is here: the catch is hers') : null };
+  if (r.why === 'gone') return { close: true, line: null };
+  return { close: false, line: r.why === 'gold' ? t('Not enough gold') : r.why === 'nothing' ? t('Nobody works there now to send the load') : null };
+}
 
 /** At the helm, whether the boat is too far from her to trade (null where either is not known: no rule). */
 export function tooFarToTrade(atHelm: boolean, boat: { x: number; z: number } | null, her: { x: number; z: number } | null): boolean {
@@ -120,6 +147,8 @@ export function createTownsUi(o: {
   let key = '';
   /** The view is the map (the card keeps clear of the town's name beside its mark). */
   let onMap = false;
+  /** (Neighbours 04) Her mast's screen x when her card opened: the card keeps to the other side. */
+  let herX: number | null = null;
   /** Hand-caught loads agreed with this call of hers (by deal index): waiting for the player's catch. */
   let fishing = new Set<number>();
   let fishingCall = '';
@@ -160,15 +189,12 @@ export function createTownsUi(o: {
     if (r.ok) {
       if (r.fish) fishing.add(i);
       o.track?.('empire_traded', { deal: here.deals[i]?.kind ?? '', fish: r.fish ? 1 : 0 });
-      key = '';
-      return fillTrader();
     }
-    if (r.why === 'gone') return void api.close();
+    const next = afterDeal(r);
+    if (next.line) o.say(next.line, ev.clientX, ev.clientY);
+    if (next.close) return void api.close();
     shake(b);
-    if (r.why === 'gold') {
-      o.short?.();
-      o.say(t('Not enough gold'), ev.clientX, ev.clientY);
-    } else if (r.why === 'nothing') o.say(t('Nobody works there now to send the load'), ev.clientX, ev.clientY);
+    if (!r.ok && r.why === 'gold') o.short?.();
     key = '';
     fillTrader();
   };
@@ -243,8 +269,22 @@ export function createTownsUi(o: {
     }
     card.classList.add('lc-trade-card-beside');
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
-    // Clear of what it is about: her bubble (about 40 px either side of her mast), or the town's own light.
-    const town = open === 'trader' ? undefined : townOf(open!);
+    if (open === 'trader') {
+      // (Neighbours 04) At the side away from her, still: her side of the screen is taken once, when it opens.
+      herX ??= x;
+      const { ceiling, floor } = cardBandIn(root);
+      const W = root.clientWidth || window.innerWidth;
+      const at = traderCardAt(herX, W, card.offsetWidth || 264, card.offsetHeight || 160, ceiling, floor);
+      if (!at) {
+        card.classList.remove('lc-trade-card-beside');
+        card.style.transform = '';
+        return;
+      }
+      card.style.transform = `translate(${at.left.toFixed(0)}px, ${at.top.toFixed(0)}px)`;
+      return;
+    }
+    // Clear of what it is about: the town's own light.
+    const town = townOf(open!);
     // (On the map the town's name is written to the right of its mark: clear of that too.)
     const off = town ? Math.max(onMap ? 96 : 28, onScreen(town.x, town.z, 12).r + 8) : 56;
     const W = root.clientWidth || window.innerWidth;
@@ -266,6 +306,7 @@ export function createTownsUi(o: {
 
   const show = (what: string): void => {
     open = what;
+    herX = null;
     key = '';
     card.hidden = false;
     card.dataset.kind = what === 'trader' ? 'trader' : 'town';
