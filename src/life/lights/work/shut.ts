@@ -5,6 +5,11 @@
 // "Hands wanted" board by the door. This file says which places are shut, what each one is in the town
 // (its structure, its cells, where its board stands) and which of the town's plans would show work at one.
 // shut.system.ts draws it and keeps the town's people away.
+//
+// (Home 12) Since every place works, whatever the people, the rules give every place of the player's a worker
+// (`worker` is never null), so `isShut` is never true for an Empire's producer and nothing is drawn shut. Kept:
+// `planShut` and CARRIED_LEGS (the base town's carrying legs the Empire carries itself), which still apply, and
+// the drawing, which src/ui/lights/wanted.ts reads (`wantedOn`) until the interface drops it.
 
 import { CELL_H, DIR4, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
