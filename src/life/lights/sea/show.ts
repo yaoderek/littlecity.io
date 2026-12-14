@@ -66,6 +66,12 @@ export interface SeaLine {
   life?: number;
   /** A name's plate (as a thing sighted at sea is named) and not a word's pill. */
   name?: boolean;
+  /**
+   * The ship it rides with (Sea 11): asked each frame for her place, the line keeps where it was said from her
+   * (x, y, z less her place then), so a line said over a ship under way stays over her. Null when she is gone:
+   * the line stays where she was last.
+   */
+  follow?: () => { x: number; y: number; z: number } | null;
 }
 
 /** Seconds a show's line is shown when it does not say. */

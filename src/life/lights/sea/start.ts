@@ -72,7 +72,7 @@ import firstBoat from './firstboat.lines';
 import kitLines from './kit.lines';
 import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
-import { HOP, SAID, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
+import { HOP, SAID, useSea, type KitCrate, type SeaLine, type SeaShow, type WreckPose } from './show';
 import { setAtHelm } from '../at-helm/at-helm';
 import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
@@ -962,7 +962,7 @@ export function startSea(host: SeaHost): Sea {
   const naming: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number }[] = [];
   // What the shows say (order 10, ./show.ts `say`): each line a pill of the sea's own over its place on the
   // water, moved each frame as the view in use sees it and kept wholly on the screen.
-  const spoken: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number; life: number; lift: number }[] = [];
+  const spoken: { el: HTMLElement; at: { x: number; y: number; z: number }; age: number; life: number; lift: number; follow: SeaLine['follow']; off: { x: number; y: number; z: number } | null }[] = [];
   show.say = (l) => {
     const el = document.createElement('div');
     el.className = l.name ? 'lc-sea-name' : 'lc-sea-bubble lc-sea-pop';
@@ -977,7 +977,10 @@ export function startSea(host: SeaHost): Sea {
     // (Placed by the next frame.)
     el.hidden = true;
     layer.appendChild(el);
-    const q = { el, at: { x: l.x, y: l.y, z: l.z }, age: 0, life: l.life ?? SAID, lift: l.name ? 14 : 8 };
+    // (A line that rides with a ship keeps its offset from her as it was said.)
+    const ship = l.follow?.() ?? null;
+    const off = ship ? { x: l.x - ship.x, y: l.y - ship.y, z: l.z - ship.z } : null;
+    const q = { el, at: { x: l.x, y: l.y, z: l.z }, age: 0, life: l.life ?? SAID, lift: l.name ? 14 : 8, follow: off ? l.follow : undefined, off };
     spoken.push(q);
     return () => {
       el.remove();
@@ -1490,6 +1493,12 @@ export function startSea(host: SeaHost): Sea {
           q.el.remove();
           spoken.splice(i, 1);
           continue;
+        }
+        const ship = q.follow && q.off ? q.follow() : null;
+        if (ship && q.off) {
+          q.at.x = ship.x + q.off.x;
+          q.at.y = ship.y + q.off.y;
+          q.at.z = ship.z + q.off.z;
         }
         const sp = eye ? projectEye(eye, [q.at.x, q.at.y, q.at.z], W(), H()) : (view.worldToScreen([q.at.x, q.at.y, q.at.z]) as [number, number]);
         if (!sp || (host.hidden() && !atHelm)) {

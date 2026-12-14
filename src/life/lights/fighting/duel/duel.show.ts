@@ -29,7 +29,8 @@ import gun from '@/life/lights/sea/acts/gun.rules';
 import { Fx, lyingOf, PriceTag, railTag, smoke, splashAt, splintersAt, STALK } from '@/life/lights/sea/acts/gun.show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
-import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { tellRig } from '@/life/lights/sea/rig';
+import { sayAtSea, seaOf, type SeaLine } from '@/life/lights/sea/show';
 import { rough } from '@/life/lights/view';
 import { arc } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
@@ -55,13 +56,15 @@ const ARC = { base: 0.5, by: 0.07 } as const, BALL = 0.8;
  * longer than a foe's `wait` and `reload`, so a chase with its side turned away a while is still the fight.
  */
 export const FIGHT_OVER = 10;
+/** Her rig told whole and set, when there is no duel to say otherwise. */
+const WHOLE = { torn: 0, lowered: false } as const;
 /** The grapnels' lines: how many, lengths in each, seconds to fly across, seconds to drop when parted. */
 const ROPES = { n: 3, lengths: 6, throw: 0.45, drop: 0.9 } as const;
 const ROPE = '#b39563', IRON = '#3b3632', RAW = '#e2c597', DARK = '#241a18', OAR = '#a47e52', BLADE = '#e6d3ad';
 /** The words stay this long (seconds). */
 const SAID = 3.2;
-/** A line of hers is said this many seconds of her way ahead of her. */
-const LEAD = 1.1;
+/** Her crippled line stays this long (seconds): it rides with her as she rows home, so it can be read on the way. */
+const SAID_HOME = 6;
 
 /** One stroke of the ring: a unit length along X lying flat, the red line over the pale one. */
 function ringStrokeMesh(): MeshData {
@@ -221,8 +224,8 @@ function inWorld(m: readonly number[], x: number, y: number, z: number): { x: nu
   return { x: m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, y: m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, z: m[2]! * x + m[6]! * y + m[10]! * z + m[14]! };
 }
 
-function say(st: State, ui: string, text: string, x: number, y: number, z: number): void {
-  st.back.push(sayAtSea({ ui, text, x, y, z, life: SAID }, st.stage));
+function say(st: State, ui: string, text: string, x: number, y: number, z: number, follow?: SeaLine['follow'], life = SAID): void {
+  st.back.push(sayAtSea({ ui, text, x, y, z, life, follow }, st.stage));
   if (st.back.length > 12) st.back.shift();
 }
 
@@ -314,7 +317,7 @@ function mend(stage: LifeStage, el: HTMLElement): void {
   void el.offsetWidth;
   el.classList.add('lc-sea-no');
   const hull = hullOf(stage);
-  if (hull) sayAtSea({ ui: 'sea-mend-no', text: lines.line('duel.no-blocks'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2 }, stage);
+  if (hull) sayAtSea({ ui: 'sea-mend-no', text: lines.line('duel.no-blocks'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2, follow: () => hullOf(stage) }, stage);
 }
 
 export default defineSystem<State>({
@@ -335,6 +338,7 @@ export default defineSystem<State>({
     st.fx.step(dt);
     if (!empire || !d || !show || !voyage) {
       st.tag.hide();
+      tellRig(st.stage, WHOLE);
       return;
     }
     const raids = empire as Partial<Pick<Empire, 'holdRaids'>>;
@@ -397,6 +401,8 @@ export default defineSystem<State>({
     const way = Math.hypot(vx, vz);
     st.was = hull ? { x: hull.x, z: hull.z } : null;
     const rowing = !!afloat && mine.crippled && first && helm;
+    // Her sail: a rent at each hit (as her holes), and down on the yard while she is crippled, set again mended.
+    tellRig(st.stage, { torn: afloat ? mine.hits : 0, lowered: !!afloat && mine.crippled });
     st.out = Math.max(0, Math.min(1, st.out + (rowing ? dt : -dt) / 0.8));
     if (st.oars) {
       if (!afloat || st.out <= 0) for (const h of st.oars) h.setMatrix(HIDDEN);
@@ -463,12 +469,13 @@ export default defineSystem<State>({
       if (st.seenTold.has(x)) continue;
       st.seenTold.add(x);
       if (st.said.has(x.what)) continue;
-      // (A said line stands where it was said: hers is said a little ahead on her course, so she sails under it as it is read.)
-      const lead = Math.min(1, 3 / Math.max(way, 0.01)) * LEAD;
-      const over = hull ? { x: hull.x + vx * lead, y: hull.y + RIG.headY + 0.7, z: hull.z + vz * lead } : null;
-      if (x.what === 'grapnels' && over) say(st, 'sea-duel-grapnels', lines.line('duel.grapnels'), over.x, over.y, over.z);
-      else if (x.what === 'crippled' && over) say(st, 'sea-duel-crippled', lines.line('duel.crippled'), over.x, over.y, over.z);
-      else if (x.what === 'boarded' && over) say(st, 'sea-duel-boarded', lines.line('duel.boarded', { n: x.n ?? 0 }), over.x, over.y, over.z);
+      // (Hers is said over her masthead and rides with her (sea/show.ts `follow`), so she never sails out from under it.)
+      const over = hull ? { x: hull.x, y: hull.y + RIG.headY + 0.7, z: hull.z } : null;
+      const stage = st.stage;
+      const ride = (): ReturnType<typeof hullOf> => hullOf(stage);
+      if (x.what === 'grapnels' && over) say(st, 'sea-duel-grapnels', lines.line('duel.grapnels'), over.x, over.y, over.z, ride);
+      else if (x.what === 'crippled' && over) say(st, 'sea-duel-crippled', lines.line('duel.crippled'), over.x, over.y, over.z, ride, SAID_HOME);
+      else if (x.what === 'boarded' && over) say(st, 'sea-duel-boarded', lines.line('duel.boarded', { n: x.n ?? 0 }), over.x, over.y, over.z, ride);
       else if (x.what === 'strikes') {
         const p = d.prizes().find((q) => q.id === x.foe);
         if (!p) continue;
@@ -489,6 +496,7 @@ export default defineSystem<State>({
     else st.tag.hide();
   },
   dispose(st) {
+    tellRig(st.stage, WHOLE);
     st.fx.release();
     st.tag.release();
     for (const b of st.back) b();
