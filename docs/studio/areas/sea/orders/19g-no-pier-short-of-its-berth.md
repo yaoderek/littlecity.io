@@ -94,3 +94,7 @@ the scenes' `herPier` stay where they were. `pier-run.test.ts` has a test for `o
    frame, or only once the pier step starts?
 3. every-scene: `UNREACHED['over-the-water'] = 4` is exact and seed-blind. If seed 12 joins every-scene, it should be
    "at most 4" or set per seed.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged. Measuring "short" off her hull alongside, not off the berth's middle: right. Fix card 19h: the guide's pier
+search passes the wrecks as the scenes do, and runs off the edit's frame (no tap waits 670 ms).
