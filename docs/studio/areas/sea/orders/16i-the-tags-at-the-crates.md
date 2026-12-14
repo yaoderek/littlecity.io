@@ -32,3 +32,20 @@ css, the "Trade" chip's placing only if it must move.
 What the tags say or cost. The ships' berths.
 
 ## Result   (the builder fills this in, then stops)
+
+**What changed.** A new pure helper, `src/life/lights/sea/tag-spots.ts`, picks each pier tag's spot on the screen: the tag's middle `fly` to the side, its foot `lift` above its crate, and the stalk leaning only as far as it must, never longer than 40 px. Every candidate spot is scored by what lies under the tag: the ships' outlines (hull corners plus mastheads, so sails count), the other bubbles (the Trade chip, the wheel), the other tags' crates, the tags and stalks already stood, and stalks that would cross. The tags are stood one after another along the pier, from the left and from the right, and the cheaper order wins. A tag keeps its last spot while that spot stays clear, so it does not hop about as the view moves. The asked tag also keeps a narrow strip above its middle free for the guide's arrow. `start.ts` hands the helper what is on the screen and sets `--fly`, `--lift` and `--lean`. The old high single row with long stalks is gone. `sea.css` changed only in comments. No player text changed.
+
+**Pictures** (`.context/sea-16i/`, 1440×900, seed 7, each opened and judged by eye):
+- `harbour.png`: Spyglass and Grapnel sit side by side just over their crates on the shipyard pier, each with a short stalk and clear of each other and the cogs. The load tag ("Load 2 casks of oil · 100 gold") is on a 36 px stalk to the right of its crate. Its crate lies on the quay among three berthed cogs and under the Trade chip, so no spot within 40 px is fully clear; the least-bad one covers the near cog's stern a little. See Asks.
+- `boat-oil.png`: Lamp oil, Spyglass and Grapnel stand over their own crates on the little pier, all three clear of each other, of the boat and of the guide's arrow over Lamp oil. Before this change, Grapnel's top was hidden under Lamp oil and Spyglass sat under the arrow.
+- `gun.png`: she is out at sea and the pier is off screen, so no pier tag shows and nothing overlaps.
+- `zoomed.png` (harbour zoomed in): the load tag drops to an 8 px stalk right over its crate, clear of every hull and sail. Spyglass and Grapnel stack without touching; the chapter card at the bottom covers their crates.
+
+**Tests.** `tools/turn.sh heavy npx vitest run --project unit src/life/lights/sea`: 29 files, 254 tests passed. `tsc --noEmit` and eslint on `start.ts` and `tag-spots.ts` reported no errors.
+
+**Free line.** `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged.
+
+**Asks.**
+- The Gun tag (`acts/gun.show.ts`, not mine) is half under the Trade chip in `ready=harbour`; one of the two should step aside.
+- The load crate is put on the quay among the berthed cogs, so its tag cannot be fully clear within 40 px. Moving the crate a little inshore, which is the berths' or the crate's owner's call, would clear it.
+- The chapter card covers the pier tags when the view is zoomed in; maybe the card should move, or the camera frame the pier higher.
