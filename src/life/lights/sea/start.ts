@@ -24,7 +24,7 @@
 //     with the glass aboard), home's glow, and the answering light when a beacon is relit, which also marks the
 //     next lighthouse on the map (the rules' `found`).
 
-import { CELL_H, key, SEA_Y } from '@/core/grid';
+import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
@@ -274,6 +274,8 @@ export function startSea(host: SeaHost): Sea {
   let pierY = SEA_Y;
   /** (Sea 16j) Where the gun's price stands on the pier: the free column beside the kit's three crates, dry shore first. */
   let gunAt: { x: number; y: number; z: number } | null = null;
+  /** (Sea 16j) What is built by the pier (houses, beacons, anything over the ground or the planks): its column, from the ground to its top. */
+  let builtByPier: { x: number; z: number; y0: number; y1: number }[] = [];
   const layPier = (w: World): void => {
     const kit = crateSpots(w, 3);
     const near = (p: { x: number; z: number }): number => Math.min(...kit.map((c) => Math.hypot(c.x - p.x, c.z - p.z)));
@@ -302,6 +304,19 @@ export function startSea(host: SeaHost): Sea {
           if (far < best) [best, quay] = [far, { x: x + 0.5, z: z + 0.5, y: h * CELL_H }];
         }
     }
+    const builtCols = new Map<number, { x: number; z: number; y0: number; y1: number }>();
+    if (at)
+      for (const k of w.blocks.keys()) {
+        const x = keyX(k), y = keyY(k), z = keyZ(k);
+        if (Math.abs(x + 0.5 - at.x) > 10 || Math.abs(z + 0.5 - at.z) > 10) continue;
+        const h = host.height[x + z * plan.size] ?? 0;
+        // (The pier's own planks and the ground are not in the way: only what stands on them.)
+        if (y < Math.max(h, 1)) continue;
+        const c = x + z * plan.size, was = builtCols.get(c);
+        if (was) [was.y0, was.y1] = [Math.min(was.y0, y), Math.max(was.y1, y)];
+        else builtCols.set(c, { x, z, y0: y, y1: y });
+      }
+    builtByPier = [...builtCols.values()];
     show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d }, quay: quay ? { x: quay.x, z: quay.z } : null } : null;
     pierY = (quay ?? at)?.y ?? SEA_Y;
   };
@@ -1410,6 +1425,17 @@ export function startSea(host: SeaHost): Sea {
           if (el.hidden || pierTags.has(el) || el.dataset.stand === 'pier') continue;
           const b = el.getBoundingClientRect();
           if (b.width > 0) boxes.push({ x0: b.left - r.left, y0: b.top - r.top, x1: b.right - r.left, y1: b.bottom - r.top });
+        }
+        // (Sea 16j) And what is built by the pier, as drawn: each column from its foot to its top and a roof's height over it.
+        for (const c of builtByPier) {
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          for (const y of [c.y0 * CELL_H, (c.y1 + 1) * CELL_H + CELL_H * 0.8])
+            for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+              const [px, py] = view.worldToScreen([c.x + dx, y, c.z + dz]);
+              [x0, y0, x1, y1] = [Math.min(x0, px), Math.min(y0, py), Math.max(x1, px), Math.max(y1, py)];
+            }
+          // (A little inside the drawn edge: a tag may stand close by, its stalk at the column's foot.)
+          if (x1 > x0) boxes.push({ x0: x0 + 3, y0: y0 + 3, x1: x1 - 3, y1: y1 - 3 });
         }
         // Along the pier, each tag kept off the ones stood before it.
         const spots = standAll(stood.map((q) => ({ sx: q.sx, sy: q.sy, wide: q.wide, tall: q.tall, above: q.above ?? 0, kept: keptSpot.get(q.tag.el) ?? null })), { hulls, boxes });
