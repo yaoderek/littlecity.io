@@ -73,6 +73,37 @@ export function pierSea(o: { size: number; height: Uint8Array; blocks: Iterable<
   return { solid, lanes, ground: { size: o.size, height: o.height, atSea, wrecks: o.wrecks ?? [], towns: o.towns } };
 }
 
+/** (Sea 19h) What her pier is looked for in, as the guide and the scenes alike gather it (`herRuns`). */
+export interface HerTown {
+  /** The world's ground heights (0 water), size × size. */
+  height: Uint8Array;
+  /** What stands in the world. */
+  blocks: { keys(): Iterable<CellKey>; has(c: CellKey): boolean };
+  /** The world's finds (the plan's): the wrecks among them are solid at sea. */
+  finds: readonly { kind: string; x: number; z: number }[];
+  /** Her berth now, or null (no sea: no run is refused for the ways from home). */
+  from: P2 | null;
+  /** The towns whose ways from home must stay open. */
+  towns: readonly { berth: P2 }[];
+  /** The wreck as the beach lays her (her heading too). */
+  wreck: P2 & { yaw?: number };
+}
+
+/**
+ * (Sea 19h) The runs that would make her a pier in `town`, in sight from the home view first, at most `max`: the one
+ * search for the guide's squares (src/ui/lights/guide) and the scenes' `herPier` (./scenes.ts). Its sea is built here
+ * for both (`pierSea`, the wrecks among the finds), so the squares marked are the runs the scenes and tests check.
+ */
+export function herRuns(town: HerTown, max: number): P2[][] {
+  const h = town.height, size = Math.round(Math.sqrt(h.length));
+  const inb = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size;
+  const ground: PierGround = { water: (x, z) => inb(x, z) && h[x + z * size] === 0, land: (x, z) => inb(x, z) && h[x + z * size]! > 0, block: (c) => town.blocks.has(c) };
+  const wrecks = town.finds.filter((f) => f.kind === 'wreck');
+  const sea = town.from ? pierSea({ size, height: h, blocks: town.blocks.keys(), wrecks, from: town.from, towns: town.towns }) : null;
+  const view = { ...HOME_VIEW, top: columnTops(size, h, town.blocks.keys()) };
+  return pierRuns(ground, town.wreck, { sea, max, view });
+}
+
 /** (Sea 19g) Columns a lane's end at her pier may lie off her hull as she lies alongside it. */
 export const SHORT = 1;
 

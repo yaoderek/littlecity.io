@@ -37,7 +37,8 @@ import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { columnTops, HOME_VIEW, lieAt, pierRuns, pierSea, runInSight, type PierView } from '@/life/lights/sea/pier-run';
+import { columnTops, herRuns, lieAt, runInSight, type PierView } from '@/life/lights/sea/pier-run';
+import { findsOf } from '@/life/lights/finds/finds';
 import { seaOf } from '@/life/lights/sea/show';
 import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
@@ -665,15 +666,11 @@ export function createGuide(o: {
     // (The wreck as the beach lays her: her heading too, so the squares keep off her hull.)
     const wreck = o.source.wreck?.() ?? null;
     if (!wreck) return null;
+    // (Sea 19h) The scenes' own search and sea (pier-run.ts `herRuns`): the ways from her berth to the towns as the sea
+    // draws them stay open, the wrecks at sea among the world's finds; in sight from the view the town opens on first.
     const v = seaOf(o.stage)?.voyage ?? null;
-    const height = o.game.shape.terrain.height;
-    // (The ways from her berth to the towns must stay open: the towns as the sea draws them.)
-    const sea = v ? pierSea({ size: Math.round(Math.sqrt(height.length)), height, blocks: o.game.world.blocks.keys(), from: v.berth, towns: townsOf(o.stage)?.towns ?? [] }) : null;
-    const ground = { water: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) === 0, land: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) > 0, block: (c: CellKey) => o.game.world.blocks.has(c) };
-    const dock = (run: P2[]): boolean => run.every((q) => canBlock(q.x, q.z, 'dock'));
-    // (Sea 16c) In sight from the view the town opens on first, as the scenes build it: never behind a roof.
-    const view = { ...HOME_VIEW, top: columnTops(Math.round(Math.sqrt(height.length)), height, o.game.world.blocks.keys()) };
-    return pierRuns(ground, wreck, { sea, max: 10, view }).find(dock) ?? null;
+    const town = { height: o.game.shape.terrain.height, blocks: o.game.world.blocks, finds: findsOf(o.stage)?.finds ?? [], from: v?.berth ?? null, towns: townsOf(o.stage)?.towns ?? [], wreck };
+    return herRuns(town, 10).find((run) => run.every((q) => canBlock(q.x, q.z, 'dock'))) ?? null;
   };
   // (Sea 16c) The squares from the view as it is now (`o.camera`): behind a roof from it they are never drawn over
   // the roof, and the view turns, once for a run, to bring them and her lying alongside into sight.
