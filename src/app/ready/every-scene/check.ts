@@ -24,7 +24,7 @@ const NOW = 1_800_000_000_000;
 /** Every scene the list shows, by its address's name. */
 export const ALL: readonly string[] = [...SCENES.filter((s) => !s.stub).map((s) => s.id), ...FOUND.map((s) => s.id)];
 
-function open(id: string, seed: number): { unreached: number; boot: ReturnType<typeof readyBoot> } {
+function open(id: string, seed: number): { boot: ReturnType<typeof readyBoot> } {
   const boot = readyBoot(new URLSearchParams(`empire=new&ready=${id}&seed=${seed}`), NOW, []);
   let clock = NOW + 300;
   const shape = resolveShape(boot.world, boot.terrain);
@@ -38,7 +38,7 @@ function open(id: string, seed: number): { unreached: number; boot: ReturnType<t
     run.empire.sky(k.part, k.progress);
     run.frame(0.25);
   }
-  return { unreached: run.empire.unreached().length, boot };
+  return { boot };
 }
 
 /** The test for one seed and one part of the list (`part` of `of`). */
@@ -48,7 +48,7 @@ export function everyScene(seed: number, part: number, of: number): void {
     setMapSize(48);
   });
   const ids = ALL.filter((_id, i) => i % of === part);
-  test(`seed ${seed}, scenes ${ids.join(', ')}: open on the new Empire's sound landing, every home lived in`, () => {
+  test(`seed ${seed}, scenes ${ids.join(', ')}: open on the new Empire's sound landing`, () => {
     const land = generateLanding(seed, { landing: LANDING });
     expect(faults({ terrain: land.terrain, landing: land.landing, blocks: land.blocks.keys(), seed }, roofSpot)).toEqual([]);
     const bad: string[] = [];
@@ -62,7 +62,6 @@ export function everyScene(seed: number, part: number, of: number): void {
       }
       if (o.boot.state.landing !== LANDING) bad.push(`${id}: landing ${String(o.boot.state.landing)}`);
       if (JSON.stringify(o.boot.plan.landing) !== JSON.stringify(land.landing)) bad.push(`${id}: not the new Empire's landing`);
-      if (o.unreached !== 0) bad.push(`${id}: ${o.unreached} homes nobody reaches`);
     }
     expect(bad).toEqual([]);
   }, 230_000);

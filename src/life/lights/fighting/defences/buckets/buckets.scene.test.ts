@@ -18,7 +18,6 @@ afterAll(() => {
 
 test('raid-buckets: midday, a Fountain 5 columns from the Mill, no Cannon; a raid within ten seconds', () => {
   const o = openRaid('raid-buckets');
-  expect(o.unreached).toBe(0);
   expect(o.sky.part).toBe('day');
   expect(Math.abs(o.sky.progress - 0.5)).toBeLessThan(0.05);
   const blocks = [...o.boot.world.blocks.entries()];

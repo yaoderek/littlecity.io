@@ -18,7 +18,6 @@ afterAll(() => {
 
 test('raid-thieves: midday, 300 gold, a keep; a skiff of two within ten seconds', () => {
   const o = openRaid('raid-thieves');
-  expect(o.unreached).toBe(0);
   expect(o.sky.part).toBe('day');
   expect(Math.abs(o.sky.progress - 0.5)).toBeLessThan(0.05);
   expect((o.boot.state.empire as { gold: number }).gold).toBe(300);

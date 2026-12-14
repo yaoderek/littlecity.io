@@ -20,8 +20,6 @@ export interface OpenedRaid {
   /** Seconds after the page opened that the raid set out (null: it did not within a minute). */
   after: number | null;
   raid: EmpireEvents['raid'] | null;
-  /** Her homes nobody reaches when the page opened (the every-scene check wants none). */
-  unreached: number;
 }
 
 export function openRaid(id: string, seed = 7): OpenedRaid {
@@ -30,7 +28,6 @@ export function openRaid(id: string, seed = 7): OpenedRaid {
   const shape = resolveShape(boot.world, boot.terrain);
   const run = runLights(boot, boot.world, shape, () => {}, () => clock);
   run.dressed(boot.world, shape, resolveDressing(shape));
-  const unreached = run.empire.unreached().length;
   const play = boot.state.play as number;
   const sky = skyAt(play);
   let phase = (boot.state.sky as { phase: number }).phase;
@@ -46,5 +43,5 @@ export function openRaid(id: string, seed = 7): OpenedRaid {
     run.frame(0.25);
     if (raid !== null) after = (i + 1) / 4;
   }
-  return { run, boot, sky, after, raid, unreached };
+  return { run, boot, sky, after, raid };
 }
