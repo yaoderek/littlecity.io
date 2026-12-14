@@ -30,8 +30,10 @@ import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from 
 import { cannonBallMesh } from '@/life/cannon/art';
 import { useFleetPoses, type BattlePose } from '@/life/lights/battle/afloat';
 import { empireOf } from '@/life/lights/empire';
+import { findsOf } from '@/life/lights/finds/finds';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { Fx, smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
+import { underMist } from '@/life/lights/sea/landfall';
 import { seaOf } from '@/life/lights/sea/show';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { headingOf as headingOf2 } from '@/empire/voyage/sailing';
@@ -46,7 +48,7 @@ import { aimMesh, dustPuffMesh, powderSmokeMesh, splashMesh, timberMesh } from '
 import { cached } from '@/parts/lights/art';
 import { groundY, isLand } from '@/life/lights/paths';
 import type { ShapePlan } from '@/resolve/plan';
-import { keyX, keyZ } from '@/core/grid';
+import { key, keyX, keyZ } from '@/core/grid';
 import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
 import fleet, { FLEET_GUN, type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
@@ -58,8 +60,8 @@ const OURS = '#3f6aa8', PALE = '#fff1d6';
 const SHIP_PX = 4;
 /** The picked ring round a hull: how far clear of her ends and her sides (columns). */
 const RING = { along: 0.55, across: 0.75 } as const;
-/** Her own town's ground: within this many columns of one of her towns' flags (or her home pier). */
-const OWN = 22;
+/** Her own town's ground: within so many columns of one of her towns' flags, or of her home pier, or built on. */
+const OWN = { town: 12, pier: 8 } as const;
 /** Hull sizes as drawn (Sea 06b berths.ts): half her length. */
 const HALF: Record<string, number> = { cog: 2.4, galleon: 4.3, skiff: 1.4 };
 /** The ball's arc and size (the duel's). */
@@ -181,13 +183,22 @@ function surfaceAt(shape: ShapePlan | null, o: V3, d: V3): { x: number; y: numbe
   return { x, y: SEA_Y, z, t: end, land: !!shape && isLand(shape, x, z) };
 }
 
-/** Her own town's ground: near one of her towns' flags, or her home pier. */
-function ownGround(stage: LifeStage, x: number, z: number): boolean {
-  const e = empireOf(stage) as Partial<Pick<Empire, 'homeTowns'>> | null;
+/** Her own town's ground: near one of her towns' flags or her home pier, or built on (or by something built). */
+function ownGround(st: State, x: number, z: number): boolean {
+  const e = empireOf(st.stage) as Partial<Pick<Empire, 'homeTowns'>> | null;
   const towns = typeof e?.homeTowns === 'function' ? e.homeTowns() : [];
-  if (towns.some((t) => Math.hypot(keyX(t.flag) + 0.5 - x, keyZ(t.flag) + 0.5 - z) <= OWN)) return true;
-  const home = seaOf(stage)?.voyage.berth;
-  return !!home && Math.hypot(home.x - x, home.z - z) <= OWN * 0.6;
+  if (towns.some((t) => Math.hypot(keyX(t.flag) + 0.5 - x, keyZ(t.flag) + 0.5 - z) <= OWN.town)) return true;
+  const home = seaOf(st.stage)?.voyage.berth;
+  if (home && Math.hypot(home.x - x, home.z - z) <= OWN.pier) return true;
+  const shape = st.shape;
+  if (!shape) return false;
+  for (let dz = -2; dz <= 2; dz++)
+    for (let dx = -2; dx <= 2; dx++) {
+      const cx = Math.floor(x) + dx, cz = Math.floor(z) + dz;
+      const h = Math.round(groundY(shape, cx + 0.5, cz + 0.5) / CELL_H);
+      for (let y = Math.max(0, h - 1); y <= h + 1; y++) if (shape.kinds.has(key(cx, y, cz))) return true;
+    }
+  return false;
 }
 
 /** What a ray meets, with ships picked (null: nothing picked, or nothing to do there). */
@@ -214,7 +225,9 @@ function overOf(st: State, f: Fleet, o: V3, d: V3): Over | null {
   const p = surfaceAt(st.shape, o, d);
   if (!p) return null;
   if (!p.land) return { what: 'water', x: p.x, z: p.z, t: p.t };
-  if (ownGround(st.stage, p.x, p.z)) return { what: 'own', t: p.t };
+  if (ownGround(st, p.x, p.z)) return { what: 'own', t: p.t };
+  // Ground under the mist is the mist's to answer ("Light it first"), never a landing.
+  if (underMist(findsOf(st.stage)?.mist(Math.floor(p.x), Math.floor(p.z)) ?? 2)) return null;
   if (mine.some((s) => s.picked && s.squads > 0) && f.canLand(p.x, p.z)) return { what: 'land', x: p.x, z: p.z, y: p.y, t: p.t };
   return null;
 }
@@ -334,6 +347,9 @@ function targets(st: State): readonly TapTarget[] {
       act: () => {
         if (over) command(st, f, over);
       },
+      // Said to be drawn (far under the world, so never a near miss): where it takes the click, the pointer's
+      // preview of the piece in hand is not drawn, for the click gives an order there and builds nothing.
+      near: { at: { x: 0, y: -1e4, z: 0 }, r: 0 },
     });
   }
   return out;
