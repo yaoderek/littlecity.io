@@ -1146,6 +1146,8 @@ export function createInterface(host: InterfaceHost): Interface {
     const ghostOf = (): void => {
       if (tray.state.idle) return setGhost(null, '');
       if (!hoverAt || isToolId(tray.state.item)) return setGhost(null, '');
+      // Empire (Home 06b5): over the fire no piece's preview: a tap there builds the fire up, never lays the piece.
+      if (lightsUi?.noPreview(hoverAt.x, hoverAt.y)) return setGhost(null, '');
       const seen = look(hoverAt.x, hoverAt.y);
       if (!seen) return setGhost(null, '');
       if (isLandTool(tray.state.item)) {

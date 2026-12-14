@@ -117,6 +117,8 @@ export interface LightsUi {
   mapTowns(): { towns: readonly { id: string; x: number; z: number; name: string; met: boolean }[]; raid: { x: number; z: number } | null };
   /** Stage 3: the pointer over the town (canvas pixels), or gone (null): Mend's price at the cursor. */
   hover(x: number | null, y?: number): void;
+  /** (Home 06b5) No piece's preview is drawn at canvas pixels (x, y): a tap there is the fire's, not a piece laid. */
+  noPreview(x: number, y: number): boolean;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
   showRefusal(x: number, y: number): boolean;
@@ -140,7 +142,7 @@ export function createLightsUi(o: {
   /** A short line by the pointer (the interface's refusal words). */
   say(line: string, x: number, y: number): void;
   /** The town on screen: where a discovery's name is written (./names.ts). */
-  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; getCamera?(): CameraPose; readonly canvas?: HTMLCanvasElement };
+  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; screenToRay?(x: number, y: number): { origin: Vec3; dir: Vec3 }; getCamera?(): CameraPose; readonly canvas?: HTMLCanvasElement };
   /** Stage 3: the building's cell under canvas pixels (x, y), or null: Mend's price at the cursor. */
   cellAt?(x: number, y: number): number | null;
 }): LightsUi {
@@ -472,6 +474,10 @@ export function createLightsUi(o: {
     },
     hover(x, y) {
       mend?.at(x, y);
+    },
+    noPreview(x, y) {
+      const r = guide && o.view?.screenToRay?.(x, y);
+      return !!r && guide!.overFire(r.origin, r.dir, x, y);
     },
     attach(t0, r, canvas) {
       tray = t0;

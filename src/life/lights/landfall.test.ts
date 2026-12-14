@@ -11,7 +11,7 @@ import { emptyWorld } from '@/world/world';
 import { createSignals } from '@/life/signals';
 import type { TimeHold } from '@/life/api';
 import { recordingStage } from '../testing/stage';
-import landfall, { landfallOn, NIGHTFALL, PILE } from './landfall.system';
+import landfall, { fireHit, landfallOn, NIGHTFALL, PILE } from './landfall.system';
 import { setLanding } from './empire';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
@@ -216,5 +216,21 @@ describe('landfall', () => {
     signals.setPhase(d.start + (d.end - d.start) * 0.7);
     for (let i = 0; i < 40 && !view().lit; i++) step(0.5);
     expect(view().lit).toBe(true);
+  });
+});
+
+describe('the fire takes a tap anywhere on its square (Home 06b5)', () => {
+  const f = { x: 20.5, y: 1, z: 10.5 };
+  const down = { x: 0, y: -1, z: 0 };
+  const from = (x: number, z: number) => ({ x, y: 30, z });
+  test('a tap straight down on a corner of its square, well off the flames, is the fire\'s', () => {
+    for (const lv of [0, 1, 2, 3]) {
+      const hit = fireHit(f, lv);
+      for (const [x, z] of [[20.04, 10.04], [20.96, 10.04], [20.04, 10.96], [20.96, 10.96]] as const) expect(hit(from(x, z), down)).not.toBeNull();
+    }
+  });
+  test('a tap on the next square is not', () => {
+    const hit = fireHit(f, 0);
+    for (const [x, z] of [[19.2, 10.5], [21.8, 10.5], [20.5, 9.2], [20.5, 11.8]] as const) expect(hit(from(x, z), down)).toBeNull();
   });
 });

@@ -22,7 +22,8 @@ import firstShape from '@/life/lights/home/first-shape/first-shape.rules';
 import { flagOn } from '@/life/lights/flag.system';
 import { settlersOn } from '@/life/lights/settlers.system';
 import { firePoint, fireTapped } from '@/life/lights/shore/fire';
-import { addTapTargets, type TapTarget, type V3 } from '@/life/lights/taps';
+import { addTapTargets, NEAR_PX, type TapTarget } from '@/life/lights/taps';
+import { hitBox } from '@/life/lights/shore/ground';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
 import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
@@ -62,6 +63,11 @@ export interface Guide {
   first(): string | null;
   /** (Home 06b5) The step whose note is up now (`fire`: a tap on the fire builds it up), or null. */
   asking(): string | null;
+  /**
+   * (Home 06b5) The pointer at (x, y), its ray (origin, unit dir), would tap the fire: on its square or its flames,
+   * or (while the note asks for the fire) close enough under the arrow. The interface shows no piece's preview there.
+   */
+  overFire(origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean;
   /**
    * (Home 06b3) A wish's picture was tapped: the rules are asked what answers it (./answer.ts). With a `note`
    * the guide says it and points (the piece on the bar, then a marked square); without, the caller opens the
@@ -105,25 +111,6 @@ const ARROW =
   '<svg viewBox="0 0 24 30" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
   '<path class="lc-tutor-arrow-paper" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/>' +
   '<path class="lc-tutor-arrow-ink" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/></g></svg>';
-
-/** (Home 06b5) Where a ray (o, unit d) first meets the box from `a` to `b`, or null. */
-export function hitBox(o: V3, d: V3, a: readonly [number, number, number], b: readonly [number, number, number]): number | null {
-  let near = 0, far = Infinity;
-  const os = [o.x, o.y, o.z], ds = [d.x, d.y, d.z];
-  for (let i = 0; i < 3; i++) {
-    const lo = a[i]!, hi = b[i]!, oi = os[i]!, di = ds[i]!;
-    if (Math.abs(di) < 1e-9) {
-      if (oi < lo || oi > hi) return null;
-      continue;
-    }
-    let t1 = (lo - oi) / di, t2 = (hi - oi) / di;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    near = Math.max(near, t1);
-    far = Math.min(far, t2);
-    if (near > far) return null;
-  }
-  return near;
-}
 
 export function createGuide(o: {
   empire(): Empire;
@@ -1038,17 +1025,27 @@ export function createGuide(o: {
     const asked = noteUp() === 'fire';
     return [
       {
-        hit: (o2, d) => hitBox(o2, d, [fx, ground, fz], [fx + 1, top, fz + 1]),
+        hit: (o2, d) => hitBox(o2, d, { x: fx, y: ground, z: fz }, { x: fx + 1, y: top, z: fz + 1 }),
         act: () => void fireTapped(o.stage),
         ...(asked ? { near: { at: { x: p.x, y: p.y + 0.45, z: p.z }, px: 26 } } : {}),
       },
     ];
   };
   offs.push(addTapTargets(o.stage, fireSquare));
+  /** The fire's square as the tap sees it (one box), with the arrow's point while its note is up. */
+  const overFire = (origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean => {
+    const t = fireSquare()[0];
+    if (!t) return false;
+    if (t.hit({ x: origin[0], y: origin[1], z: origin[2] }, { x: dir[0], y: dir[1], z: dir[2] }) !== null) return true;
+    if (!t.near) return false;
+    const [sx, sy] = o.worldToScreen([t.near.at.x, t.near.at.y, t.near.at.z]);
+    return Math.hypot(x - sx, y - sy) <= (t.near.px ?? 0) + NEAR_PX;
+  };
 
   const api: Guide = {
     el: root,
     asking: noteUp,
+    overFire,
     frame(map) {
       const host = parent();
       if (!host || faulted) return;
