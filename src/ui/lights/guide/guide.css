@@ -135,7 +135,12 @@
 
 /* (Home 06b, 06b2) The town's name, written under the banner as the Flag goes up (./town-name.ts): a Discovery's
    pencil lettering, a size up. It stays while the interface is put away for the moment. */
-.lc-flag-name { font-size: 24px; z-index: 2; transition: opacity 1.1s ease-out; }
+/* (Home 06b4) The town's name on a soft cream plate, so it reads over roofs, the cloth and the bright fire alike. */
+.lc-flag-name {
+  font-size: 24px; z-index: 2; transition: opacity 1.1s ease-out;
+  padding: 2px 12px 3px; border-radius: 12px;
+  background: rgba(253, 250, 243, 0.82); box-shadow: 0 1px 6px rgba(74, 68, 64, 0.18);
+}
 .lc-flag-name[hidden] { display: none; }
 .lc-flag-name span { transition: opacity 0.28s ease-out; }
 .lc-flag-name.lc-flag-name-out { opacity: 0; }
@@ -143,3 +148,6 @@
 /* (Home 09) The note is a way into the logbook: a tap on it opens it (src/ui/lights/logbook.ts). */
 .lc-tutor-note.lc-tutor-opens { pointer-events: auto; cursor: pointer; }
 .lc-tutor-note.lc-tutor-opens:hover { background: color-mix(in srgb, var(--lc-ink) 4%, var(--lc-card)); }
+
+/* (Home 06b4) While the town gathers for the Flag and the banner runs up, the boat's mend pill is put away. */
+.lc-flag-hush .lc-sea-mend { visibility: hidden; }

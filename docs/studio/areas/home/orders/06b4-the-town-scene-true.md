@@ -34,3 +34,25 @@ and 06b3.
 The moment's view (it stays). Rules. Goods at a glance (06c).
 
 ## Result   (the builder fills this in, then stops)
+
+**Done.**
+- Line 1: `ready=town` now has its past behind it. The scene buys a block, teaches the wish, and writes the guide's memory through `pastMarks` with `PAST_CHAIN` + 'wish', so no chapter 2 note replays (src/app/lights-ready.ts). The wheat field with its mill, and the orchard's six trees, each go up as one group. When a landing has no room where seed 7's group stands, the group shifts, all of it together, onto one level of land (`nudge`, `Stage.fitsAll`). On seed 12 the orchard and the wheat field now stand and the Flag is offered. town.test.ts checks this, plus the taught list on seeds 7 and 12.
+- Line 3 (part): the town name sits on a soft cream plate (guide/guide.css `.lc-flag-name`). The flag's console readout (`why`/`who`, `whoNow`) is gone from flag.system.ts and from `flagOn`. The boat's "Mend her" pill is hidden from the planting tap until the banner is up: flag-moment.ts toggles `lc-flag-hush` while the phase is gather or raise.
+
+**Not done (out of turns).**
+- No pictures were taken. town-7, town-12, first-sale-card, flag-name-plate on seeds 7 and 1, and chains-wishes are all still owed. The plate and the hidden pill are not yet seen in the built game.
+- Line 2: the first-sale card still names two things.
+- Line 4: chainsScene's opening look does not yet frame the wishes.
+- The ripe bubbles are not hidden during the planting. They are 3D meshes in src/life/lights/ripe.system.ts (Town's file, not mine). This needs a small hook there, e.g. ripe reads `flagOn(stage)?.phase` and skips drawing while it is gather or raise.
+- lights.e2e.test.ts was not run.
+
+**Tests run.** Through turn.sh heavy: `vitest --project unit` on town.test.ts, guide-kept.test.ts and flag.test.ts, 16 passed. tsc --noEmit was clean. eslint on lights-ready.ts, flag.system.ts, flag-moment.ts and the two tests was clean. The Free line is unchanged at 78d81893….
+
+**Traps.**
+- An orchard needs six lattice trees on one level (orchards.fact.ts). `fits` lets a tree stand on any level, so a shifted orchard can fail silently. That is why groups now also check for one level.
+- A field must stand within 2 of its mill to make wheat. Shifting only the field leaves it too far away.
+- guide-kept's "sets none" test now uses `ready=away`, because `ready=town` writes the past on purpose.
+
+**Asks.**
+- Town: the ripe-bubble hook described above.
+- A follow-up card for lines 2 and 4 and all the pictures.

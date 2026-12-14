@@ -55,6 +55,9 @@ export function createFlagMoment(o: {
           o.aim(flagPose(o.getCamera(), { x: at.x, z: at.z, level: at.level, top: at.top }, tops()));
         }
       }
+      // (Home 06b4) From the tap that plants the Flag until the banner is up, the boat's "Mend her" pill is put
+      // away too (it lives in the sea's own layer, outside the interface the hud hides); guide.css `.lc-flag-hush`.
+      document.documentElement.classList.toggle('lc-flag-hush', f?.phase === 'gather' || f?.phase === 'raise');
       const raising = f?.phase === 'raise';
       if (raising && !hid && o.hud && !o.hud.hidden) {
         hid = true;

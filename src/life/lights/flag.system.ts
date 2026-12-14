@@ -63,9 +63,6 @@ interface State {
   chain: Chain;
   pool: MeshPool;
   raised: number;
-  /** (Home 06b2) The last call's count, for the console: who was asked and who could not come. */
-  why: string;
-  who: string;
 }
 
 const M = new Array<number>(16).fill(0);
@@ -108,18 +105,13 @@ function gather(st: State, c: Ceremony): void {
   const most = capFor(24, 12, 6);
   const fx = keyX(c.cell) + 0.5, fz = keyZ(c.cell) + 0.5;
   const free = board.crowd.people.filter((p) => handy(board, p));
-  const all = board.crowd.people.filter((p) => !p.raider);
-  let noSpot = 0;
   free.sort((a, b) => Math.hypot(a.x - fx, a.z - fz) - Math.hypot(b.x - fx, b.z - fz) || a.index - b.index);
   const spots = ringCells(board, c.cell, most);
   const taken = new Set<CellKey>();
   for (const p of free) {
     if (c.people.length >= most) break;
     const spot = spots.find((s) => !taken.has(s) && reaches(board, p, s));
-    if (spot === undefined) {
-      noSpot++;
-      continue;
-    }
+    if (spot === undefined) continue;
     taken.add(spot);
     const sc = board.centre(spot);
     const face = Math.atan2(fx - sc.x, fz - sc.z);
@@ -128,7 +120,6 @@ function gather(st: State, c: Ceremony): void {
     board.assign(p, { chain: st.chain, at: 0, steps: [board.stepAt(spot, { face, pose: 'look', linger: GATHER_MOST + RAISE + CHEER + 30, brisk: true, tag: 'lights:flag' })] });
     c.people.push(p);
   }
-  st.why = `town ${all.length} handy ${free.length} claimed ${all.filter((p) => board.claimedBy(p) !== null && board.claimedBy(p) !== st.chain).length} unseen ${all.filter((p) => !(p.visible || p.mode === 'home')).length} places ${spots.length} nospot ${noSpot} coming ${c.people.length}`;
 }
 
 /** Whether this one of those gathered stands at their place by the pole now (the board lets a one-step plan go on arrival, so the plan cannot say). */
@@ -147,16 +138,6 @@ function thereNow(c: Ceremony): number {
 /** Enough of the town stands round the pole for the banner to go up: GATHER_FEW, or all who are coming. */
 function enoughThere(c: Ceremony): boolean {
   return thereNow(c) >= Math.min(GATHER_FEW, c.people.length);
-}
-
-/** (The console.) Each of those gathered: how they are moving and how far from their place. */
-function whoNow(st: State, c: Ceremony): string {
-  const board = raidsOf(st.stage).board;
-  return c.people.map((p) => {
-    const at = c.places.get(p);
-    const piece = p.mode === 'walk' ? p.walk?.[p.at]?.kind ?? '' : '';
-    return `${p.mode}${board?.plans.get(p)?.chain === st.chain ? '' : '-'}${p.brisk ? '!' : ''}${at ? Math.hypot(p.x - at.x, p.z - at.z).toFixed(0) : '?'}:${piece}:${p.goal?.kind ?? ''}/${p.goal?.haunt?.type ?? p.goal?.errand?.tag ?? ''}:${p.visible ? 'v' : 'h'}:s${p.stuck.toFixed(0)}:${p.want ? 'w' : ''}`;
-  }).join(' ');
 }
 
 /** The cheer: everybody gathered cheers where they stand, then goes home. */
@@ -217,7 +198,6 @@ function step(st: State, dt: number): void {
   // Those who come out of their doors meanwhile join (art-1 fix 16: in a small town the banner once went up
   // with nobody there); it is not run up before anybody has come, unless nobody comes at all.
   if (c.phase === 'gather' && Math.floor(c.age / 1.5) !== Math.floor((c.age - dt) / 1.5)) gather(st, c);
-  if (Math.floor(c.age / 1.5) !== Math.floor((c.age - dt) / 1.5)) st.who = whoNow(st, c);
   // (Home 06b2) Asked again, those already out walking: planting the Flag redraws the town's ways, and the crowd
   // then lets go of every walker's next thought (src/life/people/crowd.ts, the new graph), so half of those
   // asked walked on to the shop or the garden they were bound for and never came. Asking is nothing to one
@@ -283,10 +263,8 @@ export function flagOn(stage: LifeStage): {
   hats: number;
   raised: number;
   bannerY: number | null;
-  /** (Home 06b2) Of those gathered, how many stand at their place by the pole now; and the last gathering's count of who could not come and why. */
+  /** (Home 06b2) Of those gathered, how many stand at their place by the pole now. */
   there: number;
-  why: string;
-  who: string;
   /** The flag being raised (Round A, mend 11: the view eases to it): its structure, column, level and the banner's top (world y). */
   at: {
     sid: StructureId;
@@ -316,14 +294,14 @@ export function flagOn(stage: LifeStage): {
       }
     : null;
   const there = c ? thereNow(c) : 0;
-  return { phase: c?.phase ?? null, people: c?.people.length ?? 0, there, why: st.why, who: st.who, hats: st.pool.live, raised: st.raised, bannerY: null, at };
+  return { phase: c?.phase ?? null, people: c?.people.length ?? 0, there, hats: st.pool.live, raised: st.raised, bannerY: null, at };
 }
 
 export default defineSystem<State>({
   id: 'lights.flag',
   order: 43,
   create(ctx) {
-    const st: State = { stage: ctx.stage, seed: ctx.seed, empire: null, shape: null, seen: null, now: null, queue: [], chain: { id: 'lights-flag', sync() {}, offer: () => null, keeps: () => true }, pool: new MeshPool(ctx.stage), raised: 0, why: '', who: '' };
+    const st: State = { stage: ctx.stage, seed: ctx.seed, empire: null, shape: null, seen: null, now: null, queue: [], chain: { id: 'lights-flag', sync() {}, offer: () => null, keeps: () => true }, pool: new MeshPool(ctx.stage), raised: 0 };
     states.set(ctx.stage, st);
     return st;
   },
