@@ -75,7 +75,7 @@ describe('the bow chaser', () => {
 
   it('is fitted once, at her pier, for 150 gold; the first boat and a cog carry one beside the long gun, a galleon both', () => {
     const s = gunSea({ gun: { fitted: true } });
-    expect(s.g.unfitGun('bow-chaser', { ...atPier, x: 52 })).toBe('away');
+    expect(s.g.unfitGun('bow-chaser', { ...atPier, x: 54 })).toBe('away');
     expect(s.g.unfitGun('bow-chaser', { ...atPier, helm: true })).toBe('helm');
     expect(s.e.gold).toBe(1000);
     expect(s.g.fitGun('bow-chaser', atPier)).toBe(true);

@@ -15,7 +15,7 @@
 // longest reach first (`aimed`), and the act's word is that weapon's. The long gun is built into a shipyard ship
 // (SHIP_WAR.guns: a cog one, a galleon six a side, fired six at a click) and fitted to the first boat (`fit`, once);
 // every other weapon is fitted (`fitGun`), once a craft, at her own pier (order 02c: the shell says where she lies,
-// `offPier` answers): the first boat and a cog carry the long gun and one other, a galleon all three. A weapon
+// `offHome` answers): the first boat and a cog carry the long gun and one other, a galleon all three. A weapon
 // whose hit counts less than one on a hull (the swivel: a half) adds up its parts; one that `cuts` strikes at once
 // a foe whose grapnels are on her, so the duel cuts them and holds it off.
 //
@@ -33,7 +33,7 @@
 
 import { rand } from '@/core/rand';
 import { craftKey, crippledOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
-import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
+import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { SHIP_WAR } from '@/empire/lights/tuning';
@@ -339,7 +339,7 @@ export default defineRules<GunBag, Gun>({
       if (g === LONG ? longOf(craft) > 0 : others.includes(g.name)) return 'fitted';
       if (g === LONG && craft.kind !== 'first') return 'fits'; // (a shipyard ship's is built in)
       if (craft.kind === 'first' ? !s.boatRepaired : crippledOf(ctx, craft)) return 'unmended';
-      const why = offPier(lies);
+      const why = offHome(lies);
       if (why) return why;
       if (g !== LONG && others.filter((n) => kindOf(n)).length >= CARRIES[craft.kind as GunCraft] - 1) return 'full';
       return s.gold < g.price ? 'gold' : null;

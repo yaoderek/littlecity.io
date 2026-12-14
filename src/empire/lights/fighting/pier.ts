@@ -22,6 +22,11 @@ export interface Lying {
 export const PIER = {
   /** Columns from her berth within which she lies at her pier (she comes in to lie on it). */
   reach: 0.5,
+  /**
+   * Columns from her berth within which, the helm left and lying still, she counts as home for the mending and the
+   * fitting of guns: about the first boat's length (3.1). She is often moored a column or so short of her berth.
+   */
+  home: 3,
 } as const;
 
 /** Why she is not at her own pier: at a helm, or away from it (or under way, or nobody said). */
@@ -33,4 +38,11 @@ export function offPier(l: Lying | null | undefined): PierWhy | null {
   if (l.helm) return 'helm';
   if (l.moving || !l.berth || ![l.x, l.z, l.berth.x, l.berth.z].every(Number.isFinite)) return 'away';
   return Math.hypot(l.x - l.berth.x, l.z - l.berth.z) <= PIER.reach ? null : 'away';
+}
+
+/** As `offPier`, but still and the helm left within PIER.home of her berth counts too (mending, fitting guns). */
+export function offHome(l: Lying | null | undefined): PierWhy | null {
+  const why = offPier(l);
+  if (why !== 'away' || !l || typeof l !== 'object' || l.moving || !l.berth) return why;
+  return Math.hypot(l.x - l.berth.x, l.z - l.berth.z) <= PIER.home ? null : 'away';
 }

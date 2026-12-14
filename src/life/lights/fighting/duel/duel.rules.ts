@@ -37,7 +37,7 @@
 
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, foesOf, keepHull, moveFoe, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
-import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
+import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -63,13 +63,6 @@ export const DUEL = {
   /** Blocks to mend her crippled, a galleon's; short of crippled she is mended free. */
   mend: 2,
   mendGalleon: 6,
-  /**
-   * (05g) Columns from her berth within which, the helm left and lying still, she is mended at her pier: about the
-   * first boat's length (3.1). She comes in to lie on her berth, but never through the pier's corner (Sea 19), and
-   * after a lost fight the game left her still 1.1 columns short of it, against the pier, where the gun's 0.5 never
-   * reaches.
-   */
-  home: 3,
   /** A prize is taken within this many columns (her bow, middle or stern to its middle). */
   board: 2.6,
   /**
@@ -593,12 +586,6 @@ export default defineRules<DuelBag, Duel>({
     function mendPrice(c?: FoeCraft): number {
       const k = craftOf(c);
       return crippled(k) ? (k.kind === 'galleon' ? DUEL.mendGalleon : DUEL.mend) : 0;
-    }
-    /** Her own pier for the mending: as the gun's (`offPier`), or still and the helm left within DUEL.home of her berth. */
-    function offHome(lies?: Lying | null): PierWhy | null {
-      const why = offPier(lies);
-      if (why !== 'away' || !lies || typeof lies !== 'object' || lies.moving || !lies.berth) return why;
-      return Math.hypot(lies.x - lies.berth.x, lies.z - lies.berth.z) <= DUEL.home ? null : 'away';
     }
     function unmended(c?: FoeCraft, lies?: Lying | null): DuelUnmended | null {
       const k = craftOf(c);

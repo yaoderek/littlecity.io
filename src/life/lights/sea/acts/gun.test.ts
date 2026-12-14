@@ -285,11 +285,11 @@ describe("the ship's gun", () => {
     expect(wreck.g.fit(lies())).toBe(false);
   });
 
-  it('is fitted only where the shipwrights are: lying still at her own pier, never a column off it, at the helm or under way', () => {
+  it('is fitted only where the shipwrights are: lying still within a boat\'s length of her own pier, never farther, at the helm or under way', () => {
     expect(Number.isFinite(berth.x) && Number.isFinite(berth.z)).toBe(true);
     for (const [where, l, why] of [
-      ['a column off', lies(1), 'away'],
-      ['half a column and a little off', lies(0.6), 'away'],
+      ['three columns and a little off', lies(3.2), 'away'],
+      ['five columns off', lies(5), 'away'],
       ['at the helm at her berth', lies(0, { helm: true }), 'helm'],
       ['coming in to it', lies(0, { moving: true }), 'away'],
       ['nobody said where', undefined, 'away'],
@@ -304,6 +304,10 @@ describe("the ship's gun", () => {
     const s = sea({ fitted: false });
     expect(s.g.fit(lies(0.3))).toBe(true);
     expect(s.g.fitted).toBe(true);
+    // (05g) Moored 1.1 columns short of her berth, as the game leaves her after Leave: the shipwrights still reach her.
+    const short = sea({ fitted: false });
+    expect(short.g.unfit(lies(1.1))).toBe(null);
+    expect(short.g.fit(lies(1.1))).toBe(true);
   });
 
   it('a broken or missing bag never throws', () => {

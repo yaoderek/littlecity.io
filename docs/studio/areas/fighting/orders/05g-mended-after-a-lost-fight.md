@@ -81,3 +81,10 @@ Scripts: `shoot.mjs` (port 5342), `lib.mjs`, `lost.mjs`
   shrink back.
 - *Fighting lead:* the gun's fitting (`PIER.reach` 0.5, `src/empire/lights/fighting/pier.ts`) has the same trap. A
   first boat left at the pier's corner cannot be fitted with a gun either. Widen it the same way, or fix it through the Sea ask.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; fighting, sea and empire/lights: 69 files, 423 passed.
+Seen on the preview: `pill-usual.png` ("Mend her · 2 blocks" at her pier) and `mended.png` (full sail after the mend).
+The Ask ruled on the trunk: the home rule moved to `src/empire/lights/fighting/pier.ts` (`PIER.home`, `offHome`), and
+the gun fit uses it too, so a gun is fitted wherever she can be mended (still, helm left, within 3 columns).
+`gun.test.ts` and `bow-chaser.test.ts` changed to match; 92 files, 636 passed.
