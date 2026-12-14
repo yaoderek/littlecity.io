@@ -51,7 +51,8 @@ Done (branch `studio/neighbours/02b-the-asks-wired`, commits b1e29244, a4304cca,
    flagship's broadside at the helm (`src/empire/jobs/flagship.ts`). The duel's foes do not call it. Tested in
    `src/empire/lights/neighbours/guns.test.ts`: her hand's shot near a met town -10 (a shot while loading nothing),
    her shot at a foe -10, the far town nothing each time, a foe's shots in the town's reach nothing, the fleet's
-   first shot -10 near and nothing far, a joined town untouched, the empire's call the same as the rules'.
+   first shot -10 near and nothing far, the empire's call the same as the rules'. A joined town is skipped by the
+   rule but no test joins one.
 2. The chain's hold. `load()` loads nothing while `neighboursBag(s).hold` has a load in it. Its refusals are now one
    `loadable()` with a reason each, read by `chainLoading(e).loadWhy(what, craft)` ('hold', 'sunk', 'carrying',
    'craft', 'full', 'owed', 'gold', 'blocks', 'cargo'); its loads are unchanged otherwise. The line

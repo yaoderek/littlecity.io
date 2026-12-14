@@ -88,7 +88,7 @@ describe('a gun of hers fired near a town', () => {
     expect(s.standing('near')).toBe(STANDING.start);
   });
 
-  test('a joined town is not cooled; the empire answers the same as the rules', () => {
+  test('the empire answers the same as the rules; a fake empire is passed over; NaN nothing', () => {
     const s = sea(mark(HER.x + 40, HER.z, false));
     expect(neighboursOf(s.e).gunFired(HER.x, HER.z)).toEqual(['near']);
     gunFiredBy(s.e, HER.x, HER.z);
