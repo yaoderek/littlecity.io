@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { columnIndex, inScan, setMapSize, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { eagerSeaField, graphFrom, lazySeaField, seaFieldUncached, type Graph, type SeaField } from './ship-routes';
+import { departureSteps, eagerSeaField, graphFrom, lazySeaField, planDeparture, runToEnd, seaFieldUncached, type Graph, type HullSize, type Mooring, type SeaField } from './ship-routes';
 
 afterAll(() => setMapSize(48));
 
@@ -192,5 +192,42 @@ describe('the sea field (Platform 09)', () => {
         expect(differ).toBe(0);
       }
     });
+  });
+});
+
+describe('a way out worked in steps (Platform 09b)', () => {
+  it('is the very same voyage as planDeparture asked whole, however many steps it was worked before', () => {
+    const h: HullSize = { stern: -1.6, bow: 2.4, halfBeam: 0.7 };
+    let stepped = 0, found = 0;
+    for (const size of [48, 96]) {
+      setMapSize(size);
+      for (let seed = 1; seed <= 4; seed++) {
+        const mask = islands(seed * 7 + size, size === 96 ? 10 : 5);
+        const at = openAt(seaFieldUncached(mask.slice()), seed);
+        const yaw = rand(seed, 'yaw') * Math.PI * 2;
+        const ox = Math.cos(yaw), oz = -Math.sin(yaw);
+        const m: Mooring = { x: at[0], z: at[1], yaw, wx: at[0] + ox * 0.4, wz: at[1] + oz * 0.4, ox, oz };
+        for (const avoid of [-1, seed % 4]) {
+          const whole = planDeparture(seaFieldUncached(mask.slice()), h, m, 1.5, 0.35, 0.4, avoid);
+          for (const k of [0, 1, 3, 100]) {
+            const steps = departureSteps(seaFieldUncached(mask.slice()), h, m, 1.5, 0.35, 0.4, avoid);
+            let s = 0;
+            let v: ReturnType<typeof planDeparture> | undefined;
+            for (; s < k; s++) {
+              const r = steps.next();
+              if (r.done) {
+                v = r.value;
+                break;
+              }
+            }
+            if (s > 0) stepped++;
+            expect(v === undefined ? runToEnd(steps) : v).toEqual(whole);
+          }
+          if (whole) found++;
+        }
+      }
+    }
+    expect(stepped).toBeGreaterThan(0);
+    expect(found).toBeGreaterThan(4);
   });
 });
