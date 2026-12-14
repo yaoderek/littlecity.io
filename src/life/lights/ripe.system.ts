@@ -39,7 +39,7 @@ import { raidsOf } from '../raid/raids';
 import type { Board, Chain, PlanStep } from '../town/board';
 import { reaches } from '../town/hands';
 import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire } from './empire';
-import { coinFrom } from './gold.system';
+import { coinFrom, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
 
@@ -402,7 +402,9 @@ function draw(st: State, seconds: number, dt: number): void {
     // One bubble, one look (Derek: "I don't know why it's a yellow bubble and a white bubble"): never gold.
     const golden = false;
     const m = facingCamera(p.x, p.y + bob - 0.25 * k0, p.z, k * 1.3, M);
-    st.pool.draw(`card:${pic}:${golden}`, (): MeshData => cardMesh(pic, golden), m);
+    // (Home 06b6) Lit as a coin on its way to the count is (TOKEN: self-lit, its own colours at any hour): the
+    // night's grade turned the white card a dark violet out of the firelight, and the player saw no bubble.
+    st.pool.draw(`card:${pic}:${golden}`, (): MeshData => cardMesh(pic, golden), m).setParams(1, 0, 0, TOKEN);
     if (!wait) st.drawnAt.set(r.key, { x: p.x, y: p.y + 0.05 * k, z: p.z, r: 0.3 * k, top: p.y - 0.25 * k0 + (CARD.cy + CARD.ry + CARD.t) * k * 1.3 });
     if (golden && !cheap) {
       const g = ((onTwos(seconds) + (hash(0, r.key) % 7) * 0.2) % 1.1) / 0.3;
@@ -417,7 +419,7 @@ function draw(st: State, seconds: number, dt: number): void {
     if (q.age >= POP) continue;
     st.pops[kept++] = q;
     const pose = q.age < POP * 0.28 ? 0 : q.age < POP * 0.66 ? 1 : 2;
-    st.pool.draw(`pop:${pose}`, (): MeshData => popMesh(pose), facingCamera(q.x, q.y - 0.25 * k0, q.z, k0 * 1.3, M));
+    st.pool.draw(`pop:${pose}`, (): MeshData => popMesh(pose), facingCamera(q.x, q.y - 0.25 * k0, q.z, k0 * 1.3, M)).setParams(1, 0, 0, TOKEN);
   }
   st.pops.length = kept;
   st.pool.end();
