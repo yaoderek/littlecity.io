@@ -76,6 +76,64 @@ What a wreck pays. New finds. The grapnel's price. The view (Fighting 10b owns t
 - The word "Salvage" stays offered, can-do, the whole time the boat is away; E again does nothing visible.
 - Nothing stops the act while a foe's ring is on her, and nothing says when no road is clear.
 
+### Done
+- Line 1: the before run, seen and listed above.
+- Line 3, in the rules only: `src/life/lights/finds/road.ts` (`layRoad`, `rowingOn`/`rowOn`/`rowPose`, `CLEAR`,
+  `ROW`, `wreckHull`) with `road.test.ts`. The road puts off from her side nearest the wreck, outside her hull,
+  and comes back alongside her. Its middle is straight where that has room, else laid by keepoff's `wayRound` →
+  `layRound` for a square hull 2 × `CLEAR`. It tries six put-off points and eight points at the wreck and keeps
+  the shortest clear road. The whole road is looked along in tenth-column steps for `CLEAR` (the boat's
+  half-diagonal plus half its beam) of room from every hull and solid column. Null when nothing is clear.
+- Line 4, in the rules only: the heading follows the road, its turning capped at 0.9π rad/s with eased
+  turning; way gathers and is lost over 0.5 s; one stroke (0.55/s) the whole way; corners cut into arcs
+  (Chaikin) where that stays clear; at the wreck it comes about ahead-and-out in an arc.
+- Test: twelve bearings × ten seeds, a ship laid across the straight line and a four-column pier beside it.
+  The boat's real rectangle is rowed through the whole trip; at every step it is at least half its beam from
+  every hull and pier column, and it never turns faster than half a turn a second (120 of 120 roads found). A
+  wreck walled in by land has no road.
+
+### Not done
+- Nothing is wired into the game yet: `finds.system.ts` still rows the old way, so every fault above is still
+  in the built game. Left for the next builder: replace `startRow`/`rowStep` with `layRoad` + `rowOn`; the
+  road's solid is `voyage.solid` with the wreck's keep-off ring opened (columns within `WRECK_KEEP` of the
+  wreck's column count as solid only where the land is, or a reef column); the hulls are `voyage.afloat()` plus
+  `wreckHull(lay.hull.x, lay.hull.z, lay.hull.yaw)`.
+- Line 2 (heave to): not built. The plan is a small file beside finds.system that, while the boat is away,
+  holds `voyage.steer` and `voyage.throttle` at 0 with `Object.defineProperty`, damps `boat.speed` to 0 within
+  `ROW.heave`, and calls `setCourse(null)`. boat.system then sets the sail's `want` to 0 and furls faster.
+- Line 2's timing: the skipped test in `road.test.ts` measures it. At `ROW` (pace 2.6, load 1.5) the edge of
+  reach averages 7.5 s but is 10.6 s at worst; close by averages 7.8 s. The long ones are wrecks lying across
+  her, where the road goes round the end (8 to 9 columns). Bringing the wreck's reach in to about 4.5 in
+  `salvage.act.ts`, or a quicker pace, is still to do.
+- Lines 2 (Esc, foe's ring), 3 (not offered, with its word in nine languages), 5, 6: not built.
+- Pictures `row-*.png`, `turn-*.png`: none, since nothing is in the game yet.
+
+### Pictures
+- `.context/sea-17/before-01.png` to `before-60.png`, `before-0-arrived.png`, and `before-sheet.png` (frames
+  2, 4, 8, 20, 35 and 59 side by side). Seen. What is wrong in them is listed under Before.
+
+### Tests run
+- `npx vitest run --project unit src/life/lights/finds src/life/lights/sea/acts`: 43 passed, 1 skipped (the
+  timing test above). eslint and tsc are clean on road.ts and road.test.ts.
+
+### Traps
+- `ready=voyage` has no grapnel, so the act reads "Needs a grapnel". `.context/sea-17/shoot.mjs` fits one with
+  `__lc.lights.fitOut('grapnel')`.
+- On the way to wreck-2, E first picks up the fragment if that is still in reach.
+- `voyage.solid` has a 2.3-column ring round every wreck. A road laid on it directly can never reach the
+  wreck's side.
+- With `withHulls`, her own hull's columns cover the put-off points. The middle stretch is laid from points
+  0.9 out (`a1`, `b1`), and the ends are checked exactly.
+
+### Asks
+- `main.ts`: `jobs.frame.escapeFirst` should also call a `recallRow(stage)` from finds.system once it exists.
+  The job frame swallows Esc before anything of mine sees it.
+- Ships at the helm draw their own sail in `fleet.system`, so heaving to will only be seen on the first boat
+  unless Fighting adds it there.
+
+### Free build line
+`78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, the same before and after.
+
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at faa0fb4c or later. Since this was written: Sea 18, 19, 19b, 19c and 19d made every hull and
 everything built solid to every craft (`src/empire/voyage/solid.ts`, `keepoff.ts`); 19b already made the salvage
