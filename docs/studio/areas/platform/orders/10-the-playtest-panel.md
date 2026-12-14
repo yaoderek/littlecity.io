@@ -162,3 +162,9 @@ To offer them, Jobs and Render would turn these constants into a small settable 
 2. Should the panel also offer "start a new debug town" (clear the `debug` record)? For now Derek can open
    `?empire=new&debug=1` for a throwaway.
 3. Jobs and Render: the camera numbers above, if Derek wants them in the panel.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 98f28794 and published to the dev site. Seen in `ready=goods&debug=1` on the preview and the dev
+site: 100K gold, 500 Blocks, the panel's button bottom right, the card open with every control. The card's
+top edge touches the gold count (fix card). Asks: the corner stands; "a new debug town" is `?empire=new&debug=1`
+for now; the camera's numbers go to Fighting 10b's brief (the helm by the cursor makes them a settable object).
