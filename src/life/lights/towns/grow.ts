@@ -8,8 +8,8 @@ import { setTownGrower } from '@/world/big/towns';
 
 setTownGrower((terrain, seed) => {
   // Grown exactly as before Neighbours 03: a world once made must be made the same, or a saved Empire moves.
-  // (03 grew survivor towns with `noPorts`, which moved every landing and, on seed 5, the beacon. The container
-  // crane is to be left out of the look instead, never out of the world.)
+  // (03 grew survivor towns without their container ports, which moved every landing and, on seed 5, the beacon.
+  // The crane is left out of the look instead, never out of the world: port.system and harbour.system, 03c.)
   const plan = planTown(terrain, seed);
   return { edits: plan.edits, character: plan.character };
 });
