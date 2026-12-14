@@ -102,3 +102,10 @@ Two other tests change:
 - `Unreached`, `embark`, `land` and `carrying` could leave the Empire API once nothing calls them. They are kept
   for its shape.
 - The crowd still walks to homes over water as if by land. That is out of this order.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; empire/lights, life/lights/home, app/ready (every-scene
+included) and life/lights/sea: 125 files, 805 passed; the landing sweep timed out in the batch and passes alone.
+Seen on the preview: `.context/director/d-otw.png` and `d-otw60.png` (`ready=over-the-water`: the island's four
+homes smoke, wish for apples, and their people walk the island, none on the water). The Asks go to a card: the
+over-the-water scene's words and `WAITING`, the dead `unreached` checks and the unused boat calls.

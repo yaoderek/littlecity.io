@@ -92,3 +92,9 @@ price-tags. Scripts: shoot.mjs, relight.mjs, tags.mjs.
 
 ### Asks
 - None.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; voyage, sea, fighting and ships: 79 files, 506 passed.
+Seen on the preview: `.context/director/d-boatoil.png` (the three price tags in one row, each stalk to its crate)
+and `d-beacon.png` ("Relight Firstlight · 400 gold" over the lamp). The Gun tag's stalk ends on open water by her
+bow: left as it is (a small card if Derek notices).
