@@ -53,6 +53,8 @@ import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { startBarracksBubble, type BarracksBubble } from './barracks-dev';
+import { stormSearch } from '@/ui/lights/debug-address';
+import { createDebugClock, debugAsked, keepTopped, saveKeyOf, sceneLink } from './debug';
 import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
@@ -166,8 +168,16 @@ let marksKey = '';
 let smokeKey = '';
 /** Interface (Stage 3): the towns and raid last handed to the map. */
 let mapTownsKey = '';
+// Platform 10: the playtest mode (src/app/debug.ts), read here once and handed on: `debug=1` on an Empire
+// address, and nothing else. Its empire is kept under its own key, its clock can run fast, and it has a panel.
+const debug = !scenarioName && !shared?.ok && debugAsked(params);
+const debugClock = debug ? createDebugClock() : null;
+/** The playtest panel's live switches (src/ui/lights/debug.ts sets them): never short is on from the start. */
+const debugOn = debug ? { neverShort: true } : null;
+// Debug: the opening storm is skipped unless the address says otherwise (the panel's switch; the film reads it).
+if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
-const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now());
+const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now(), undefined, saveKeyOf(debug));
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
 /** The town on screen, once the game exists (the keeper asks before it does). */
@@ -791,7 +801,7 @@ function render(): void {
 // Empire on one world: the light over the land, the gate on edits, the Empire's rules, the empire kept
 // (src/app/lights.ts). Made before the interface, which shows the Empire; its words wait for the interface.
 const toldEarly: string[] = [];
-if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), () => Date.now());
+if (lightsBoot) lightsRun = runLights(lightsBoot, game.world, game.shape, (line) => (ui ? ui.feedback.toast(line) : void toldEarly.push(line)), debugClock ? debugClock.now : () => Date.now());
 // The town plays it (src/life/lights): the Empire, where the wreck lies and the rocks a settler fishes from.
 if (lightsRun && lightsBoot) townPlays(view.stage, lightsRun.empire, { ...lightsBoot.plan.landing, rock: shoreRock(lightsBoot.terrain, lightsBoot.plan.size, lightsBoot.plan.landing.fire, lightsBoot.plan.landing.cove) });
 // (Shore, Round A: the far light of the first night answers from the way of chapter 3's dead beacon.)
@@ -945,6 +955,29 @@ ui = createInterface({
   },
 });
 for (const line of toldEarly) ui.feedback.toast(line);
+// Platform 10: the playtest panel (src/ui/lights/debug.ts, its own chunk), only with `debug=1`.
+if (debug && debugOn && debugClock && ui) {
+  const parent = ui.el;
+  void import('@/ui/lights/debug').then((m) =>
+    m.mountDebugPanel(
+      parent,
+      {
+        empire: () => lightsRun?.empire ?? null,
+        switches: debugOn,
+        clock: debugClock,
+        sky: (pick) => signals.glideTime(pick),
+        raidNow: () => (defence ? (defence.raid(), true) : false),
+        scenes: async () => {
+          const r = await import('./lights-ready');
+          return [...r.SCENES, ...r.FOUND];
+        },
+        search: () => location.search,
+        setSearch: (q) => history.replaceState(history.state, '', `${location.pathname}${q}${location.hash}`),
+      },
+      (id) => sceneLink(id, location.search),
+    ),
+  );
+}
 if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────
@@ -1077,7 +1110,9 @@ function frame(now: number): void {
   }
   townWork = 0;
   if (busyFrames > 0) busyFrames--;
-  const dt = signals.advance((now - last) / 1000);
+  // Platform 10: the debug speed runs the sky and life (signals) and the rules' clock faster; the rest is real time.
+  const speed = debugClock?.speed ?? 1;
+  const dt = signals.advance(((now - last) / 1000) * speed);
   last = now;
   // On a slow device the dressing waits for the piece to be drawn first, and takes only a share of the time;
   // and while a town grows it follows a few times a second, not after every piece.
@@ -1136,7 +1171,9 @@ function frame(now: number): void {
   mischief.holdEdits = ready !== null || held !== null;
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
-  lightsRun?.frame(real);
+  lightsRun?.frame(real * speed);
+  // Platform 10: never short. Every price was paid above; gold and Blocks are topped back up through the rules.
+  if (debugOn?.neverShort && lightsRun) keepTopped(lightsRun.empire);
   // Shore (Round A, mend 11, marked): the flag's moment: the view eases to it once, the interface put away while it runs up.
   if (lightsRun && ui && view.nav && !flagMoment) {
     const nav = view.nav;
