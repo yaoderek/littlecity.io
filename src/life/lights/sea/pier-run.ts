@@ -16,8 +16,9 @@
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Found } from '@/empire/lights/home/gold';
 import { afloat, homeBerth, liesAt, pierFrame, type PierLie } from '@/empire/lights/sea/steps';
+import { comingOf, stepAlongside, wayAlongside, type Pose } from '@/empire/voyage/alongside';
 import { layRound, type DrawnWay } from '@/empire/voyage/keepoff';
-import { directionOf, headingOf, hullOf, HULL, type Solid } from '@/empire/voyage/sailing';
+import { directionOf, headingOf, hullFits, hullOf, HULL, type Solid } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import { SeaRoute } from '@/life/lights/towns/trader';
 import { seaPath } from '@/world/big/finds';
@@ -140,6 +141,8 @@ export interface HerTown {
   towns: readonly { berth: P2 }[];
   /** The wreck as the beach lays her (her heading too). */
   wreck: P2 & { yaw?: number };
+  /** (Sea 16e) Whether a square may take a Dock now (out of the mist): a run with a square that may not is never offered. */
+  lit?: (x: number, z: number) => boolean;
 }
 
 /**
@@ -160,7 +163,7 @@ export function* herRunsJob(town: HerTown, max: number): Job<P2[][]> {
   const sea = town.from ? yield* pierSeaJob({ size, height: h, blocks: town.blocks.keys(), wrecks, from: town.from, towns: town.towns }) : null;
   const view = { ...HOME_VIEW, top: columnTops(size, h, town.blocks.keys()) };
   yield;
-  return yield* pierRunsJob(ground, town.wreck, { sea, max, view });
+  return yield* pierRunsJob(ground, town.wreck, { sea, max, view, lit: town.lit });
 }
 
 /** (Sea 19g) Columns a lane's end at her pier may lie off her hull as she lies alongside it. */
@@ -409,11 +412,13 @@ export function runInSight(view: PierView, top: (x: number, z: number) => number
  * her). `sea`: a run that closes water (`closesWater`) is never offered. `max`: at most so many runs. (Sea 16c)
  * `view` (with `top`, `columnTops`): the runs in sight from it (`runInSight`, her lying alongside too) first, each
  * kind nearest first. (Sea 19g) With the sea's ground: never a run whose lanes stop short of it (`shortOf` over SHORT).
+ * (Sea 16e) `lit`: only runs every square of which may take a Dock; with the sea's ground, the runs she comes
+ * alongside (`reaches`) before those she cannot.
  */
 export function pierRuns(
   g: PierGround,
   near: P2 & { yaw?: number },
-  o: { reach?: number; sea?: PierSea | null; max?: number; view?: (PierView & { top: (x: number, z: number) => number }) | null } = {},
+  o: { reach?: number; sea?: PierSea | null; max?: number; view?: (PierView & { top: (x: number, z: number) => number }) | null; lit?: (x: number, z: number) => boolean } = {},
 ): P2[][] {
   return whole(pierRunsJob(g, near, o));
 }
@@ -422,7 +427,7 @@ export function pierRuns(
 export function* pierRunsJob(
   g: PierGround,
   near: P2 & { yaw?: number },
-  o: { reach?: number; sea?: PierSea | null; max?: number; view?: (PierView & { top: (x: number, z: number) => number }) | null } = {},
+  o: { reach?: number; sea?: PierSea | null; max?: number; view?: (PierView & { top: (x: number, z: number) => number }) | null; lit?: (x: number, z: number) => boolean } = {},
 ): Job<P2[][]> {
   const reach = o.reach ?? 16;
   const free = (x: number, z: number): boolean => g.water(x, z) && !g.block(key(x, 0, z));
@@ -458,6 +463,7 @@ export function* pierRunsJob(
   // (Whether a run closes water is the dear test: looked at in order, only until enough are found. Sea 16c: with a
   // view, those in sight first, then the hidden ones.)
   const out: P2[][] = [];
+  const later: P2[][] = [];
   const view = o.view ?? null;
   const seen = (run: P2[]): boolean => !view || runInSight(view, view.top, run, lieAt(run, g.water, g.block));
   const sight = found.map(() => undefined as boolean | undefined);
@@ -470,12 +476,67 @@ export function* pierRunsJob(
         yield;
       }
       if (sight[i] !== want) continue;
+      if (o.lit && !f.run.every((q) => o.lit!(q.x, q.z))) continue;
       if (o.sea && (yield* closesWaterJob(o.sea, f.run))) continue;
       const lie = o.sea?.ground ? lieAt(f.run, g.water, g.block) : null;
       if (o.sea && lie && (yield* shortOfJob(o.sea, f.run, lie, SHORT)) > SHORT) continue;
+      if (o.sea?.ground && !(yield* reachesJob(o.sea.ground, f.run))) {
+        later.push(f.run);
+        continue;
+      }
       out.push(f.run);
     }
+  // (Sea 16e) The runs she cannot come alongside only after every one she can: the rules count only a pier in the
+  // light, and on seed 12 every run she reaches lies under the mist, so the guide's squares (lit ones only) and the
+  // scenes still fall to a lit run up the creek. Never fewer runs than before.
+  for (const run of later) if (out.length < (o.max ?? Infinity)) out.push(run);
   return out;
+}
+
+/** (Sea 16e) Seconds of frames she is given to come alongside a run, from OFF_HEAD out (the scenes give her 20). */
+export const REACH_S = 20;
+/** (Sea 16e) Columns off a run's head she starts from, her bow toward it (the take-on scene's `offBerth`, HAIL_OFF). */
+const OFF_HEAD = 5;
+
+/**
+ * (Sea 16e) She can come alongside `run` built: from OFF_HEAD columns off its head (out along it, else turned as
+ * the scenes' `offBerth` turns), her hull (`HULL`, the first boat's) brought in the way the voyage brings her
+ * (src/empire/voyage/alongside.ts `wayAlongside`, then `stepAlongside` a frame at a time), and she lies alongside
+ * within REACH_S. A run up a creek she cannot turn in comes after every run she can (seed 12's 70,64..66).
+ */
+export function reaches(g: SeaGround, run: readonly P2[]): boolean {
+  return whole(reachesJob(g, run));
+}
+
+/** (Sea 16e) `reaches` in steps: a step for her way laid, and one for her walk along it. */
+export function* reachesJob(g: SeaGround, run: readonly P2[]): Job<boolean> {
+  const built = run.map((q) => q.x + q.z * g.size);
+  const { solid, mask } = solidOf(g.size, g.height, [...g.atSea, ...built], g.wrecks);
+  const head = run[run.length - 1]!, back = run[run.length - 2] ?? head;
+  const bx = head.x + 0.5, bz = head.z + 0.5;
+  const out = Math.atan2(head.z - back.z, head.x - back.x);
+  let start: Pose | null = null;
+  for (const turn of [0, 15, -15, 30, -30, 45, -45, 60, -60, 90, -90]) {
+    const a = out + (turn * Math.PI) / 180;
+    const x = bx + Math.cos(a) * OFF_HEAD, z = bz + Math.sin(a) * OFF_HEAD;
+    const heading = headingOf(bx - x, bz - z);
+    if (hullFits(solid, x, z, heading)) {
+      start = { x, z, heading };
+      break;
+    }
+  }
+  if (!start) return false;
+  const lie = wayAlongside(run, start, HULL, solid, mask, g.size);
+  yield;
+  if (!lie) return false;
+  const c = comingOf(lie);
+  const boat = { ...start, speed: 0 };
+  const dt = 1 / 30;
+  for (let t = 0; t < REACH_S; t += dt) {
+    const r = stepAlongside(c, boat, HULL, solid, [], dt);
+    if (r !== 'going') return r === 'done';
+  }
+  return false;
 }
 
 /**

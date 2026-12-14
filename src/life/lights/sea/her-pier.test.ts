@@ -9,6 +9,8 @@ import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { key, keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
 import { readyScene } from '@/app/lights-ready';
+import { runLights } from '@/app/lights';
+import { resolveShape } from '@/resolve/index';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
@@ -29,7 +31,9 @@ function guideTown(seed: number): HerTown {
   for (const c of blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * size);
   const wreck = layBeach(r.boot.terrain, plan.landing, seed).wreck;
   const from = berthOf(plan, solidOf(size, height, atSea, plan.finds.filter((f) => f.kind === 'wreck')).solid, wreck);
-  return { height, blocks, finds, from, towns: plan.towns ?? [], wreck };
+  // (Sea 16e) The guide's `lit`: a square out of the mist, as the stage's light field holds it.
+  const field = runLights(r.boot, r.boot.world, resolveShape(r.boot.world, r.boot.terrain), () => {}, () => NOW + 300).field;
+  return { height, blocks, finds, from, towns: plan.towns ?? [], wreck, lit: (x, z) => field.clear(x, z) };
 }
 
 /** The Docks `herPier` built in `boat-mend` on `seed`. */

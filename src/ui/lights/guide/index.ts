@@ -673,7 +673,7 @@ export function createGuide(o: {
     // (Sea 19h) The scenes' own search and sea (pier-run.ts `herRuns`): the ways from her berth to the towns as the sea
     // draws them stay open, the wrecks at sea among the world's finds; in sight from the view the town opens on first.
     const v = seaOf(o.stage)?.voyage ?? null;
-    const town = { height: o.game.shape.terrain.height, blocks: o.game.world.blocks, finds: findsOf(o.stage)?.finds ?? [], from: v?.berth ?? null, towns: townsOf(o.stage)?.towns ?? [], wreck };
+    const town = { height: o.game.shape.terrain.height, blocks: o.game.world.blocks, finds: findsOf(o.stage)?.finds ?? [], from: v?.berth ?? null, towns: townsOf(o.stage)?.towns ?? [], wreck, lit: (x: number, z: number) => canBlock(x, z, 'dock') };
     return (yield* herRunsJob(town, 10)).find((run) => run.every((q) => canBlock(q.x, q.z, 'dock'))) ?? null;
   };
   const pierSearched = pierSearch({
