@@ -1,0 +1,14 @@
+// <Name>, a town's want (Neighbours): what she asks for, and what she sets on her pier once it is met.
+//
+// Its bag (`state.content.<name>`) holds nothing: the neighbours' rules keep what is met.
+
+import { defineWant } from '@/empire/lights/neighbours/slots';
+
+export default defineWant({
+  name: '<name>',
+  good: 'apples',
+  loads: 1,
+  standing: 8,
+  lines: { asks: '<name>.asks', thanks: '<name>.thanks' },
+  sets: '<name>-crate',
+});

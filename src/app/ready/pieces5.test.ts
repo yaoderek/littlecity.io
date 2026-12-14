@@ -208,9 +208,10 @@ describe('an ally', () => {
   test('on the rules\' joined the town\'s light is the player\'s: its clearing is the player\'s land, kept so after a reload', () => {
     const boot: LightsBoot = readyBoot(new URLSearchParams('empire=new&ready=trader'), NOW, []);
     const town = boot.plan.towns[0]!;
-    // WRITTEN (as the rules would have it after ten minutes of her route): standing 80, friendly since long ago.
-    const snap = boot.state.empire as { played: number; towns: Record<string, { met: boolean; standing: number; friendlySince?: number }> };
+    // WRITTEN (as the rules would have it once she is friendly, her price in hand: Neighbours 02): standing 80, 800 gold.
+    const snap = boot.state.empire as { played: number; gold: number; towns: Record<string, { met: boolean; standing: number; friendlySince?: number }> };
     snap.towns[town.id] = { ...(snap.towns[town.id] ?? { met: true, standing: 80 }), standing: 80, friendlySince: 0 };
+    snap.gold = Math.max(snap.gold, 800);
     snap.played = Math.max(snap.played, 700);
     // Seen (so its light is in the field), as the trader's call has it.
     boot.seen[Math.round(town.x) + Math.round(town.z) * boot.plan.size] = 1;

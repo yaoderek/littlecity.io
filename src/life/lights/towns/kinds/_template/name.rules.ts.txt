@@ -1,0 +1,24 @@
+// <Name>, a kind of town (Neighbours): the characters it covers, what she makes and wants, her hail's lines
+// (<name>.lines.ts) and her pier life by stance.
+//
+// Its bag (`state.content.<name>`) holds nothing: the neighbours' rules keep each town's standing and wants.
+
+import { defineKind } from '@/empire/lights/neighbours/slots';
+
+export default defineKind({
+  name: '<name>',
+  covers: ['hill'],
+  makes: { hill: ['wool', 'honey'] },
+  wants: ['apples'],
+  lines: {
+    greet: { wary: '<name>.greetWary', neutral: '<name>.greetNeutral', friendly: '<name>.greetFriendly' },
+    makes: '<name>.makes',
+    terms: '<name>.terms',
+    redSails: '<name>.redSails',
+  },
+  pier: {
+    wary: { trader: 'seldom', crew: false, fishers: false, ashore: false },
+    neutral: { trader: 'calls', crew: true, fishers: false, ashore: false },
+    friendly: { trader: 'calls', crew: true, fishers: true, ashore: true },
+  },
+});
