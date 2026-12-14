@@ -39,7 +39,8 @@ import { groundY, isLand } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
 import { setDownAt } from '../lighthouses/plain.show';
-import { boatMesh, capMesh, dinghyMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, sailMesh, sprayMesh, strokeMesh } from './meshes';
+import { boatMesh, capMesh, dinghyMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh } from './meshes';
+import { rigOf } from './rig';
 import { seaOf, type SeaShow } from './show';
 import { heavingTo } from '../finds/rowing';
 
@@ -91,7 +92,10 @@ interface State {
   shape: ShapePlan | null;
   show: SeaShow | null;
   hull: InstanceHandle | null;
+  /** The sail drawn: one of `sails`, whole or with as many rents as her rig is told. */
   sail: InstanceHandle | null;
+  /** Her sail whole (0) and with 1 … SAIL_RENTS rents, all spawned at once so a hit never builds a mesh. */
+  sails: InstanceHandle[];
   furl: InstanceHandle | null;
   pennant: InstanceHandle | null;
   lantern: InstanceHandle | null;
@@ -172,7 +176,8 @@ export function repairing(stage: LifeStage): number | null {
 function ensure(st: State): void {
   if (st.hull) return;
   st.hull = st.stage.spawnMesh(boatMesh(), HIDDEN);
-  st.sail = st.stage.spawnMesh(sailMesh(), HIDDEN);
+  st.sails = Array.from({ length: SAIL_RENTS + 1 }, (_, n) => st.stage.spawnMesh(sailMesh(n), HIDDEN));
+  st.sail = st.sails[0]!;
   st.furl = st.stage.spawnMesh(furlMesh(), HIDDEN);
   st.pennant = st.stage.spawnMesh(pennantMesh(), HIDDEN);
   st.lantern = st.stage.spawnMesh(lanternMesh(), HIDDEN);
@@ -184,13 +189,14 @@ function ensure(st: State): void {
 }
 
 function release(st: State): void {
-  for (const h of [st.hull, st.sail, st.furl, st.pennant, st.lantern, st.lanternDark, st.wreck, st.dinghy]) h?.release();
+  for (const h of [st.hull, ...st.sails, st.furl, st.pennant, st.lantern, st.lanternDark, st.wreck, st.dinghy]) h?.release();
   for (const s of st.strokes) s.h.release();
   st.helmsman?.release();
   st.rower?.release();
   for (const w of st.hands) w.release();
   for (const w of st.bailers) w.release();
   st.bailers = [];
+  st.sails = [];
   st.hull = st.sail = st.furl = st.pennant = st.lantern = st.lanternDark = st.wreck = st.dinghy = null;
   st.pose = null;
   st.strokes = [];
@@ -663,8 +669,17 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const asked = v.helm && v.throttle > 0.1 ? 0.5 : 0;
   // (Sea 17) Hove to while her salvage boat is away: the sail comes down at once, seen within the second.
   const hove = heavingTo();
-  const want = hove ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)));
-  st.set += (want - st.set) * Math.min(1, dt * (hove ? 4.5 : 2.2));
+  // (Sea 11) Her rig as a fight tells it: crippled, the sail comes down on the yard (the oars are out) and is
+  // set again once she is mended; torn, the sail drawn has a rent at each hit she has taken.
+  const rig = rigOf(st.stage);
+  const struck = hove || rig.lowered;
+  const cloth = st.sails[Math.max(0, Math.min(SAIL_RENTS, rig.torn))] ?? st.sail!;
+  if (cloth !== st.sail) {
+    st.sail!.setMatrix(HIDDEN);
+    st.sail = cloth;
+  }
+  const want = struck ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)));
+  st.set += (want - st.set) * Math.min(1, dt * (struck ? 4.5 : 2.2));
   if (show.brailed) {
     st.sail!.setMatrix(HIDDEN);
     st.furl!.setMatrix(HIDDEN);
@@ -740,7 +755,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, furl: null, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, errand: null, drawn: null, torch: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };

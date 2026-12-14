@@ -80,22 +80,60 @@ export function boatMesh(): MeshData {
 }
 
 /** The yard and the full sail on it: top along the yard at the origin, hanging −Y, bellied toward +Z. */
-export function sailMesh(): MeshData {
+/**
+ * Her rents, one more at each hit she has taken (the duel's count, the one her holes use): each a box of cells
+ * (columns i0..i1, rows j0..j1 of the 6×6 cloth) with a ragged hole in it, the cloth round it kept, and a torn flap
+ * hanging from its head. Fixed places, so the same hits always tear the same cloth.
+ */
+const RENTS: readonly { i0: number; i1: number; j0: number; j1: number; pull: readonly number[] }[] = [
+  { i0: 4, i1: 4, j0: 1, j1: 2, pull: [0.55, 0.3, 0.7, 0.25, 0.6, 0.35, 0.75, 0.3] },
+  { i0: 1, i1: 1, j0: 2, j1: 3, pull: [0.3, 0.65, 0.25, 0.7, 0.35, 0.6, 0.2, 0.55] },
+  { i0: 2, i1: 3, j0: 3, j1: 3, pull: [0.6, 0.25, 0.55, 0.3, 0.7, 0.2, 0.5, 0.35] },
+];
+/** As many rents as her sail can show. */
+export const SAIL_RENTS = RENTS.length;
+const FLAP = '#d3c9b6';
+
+/** Her square sail on its yard, whole (`torn` 0) or with that many rents in it (up to `SAIL_RENTS`). */
+export function sailMesh(torn = 0): MeshData {
   boatMesh();
-  return cached('voyage-sail-2', () => {
+  const n = Math.max(0, Math.min(RENTS.length, Math.floor(torn)));
+  return cached(n === 0 ? 'voyage-sail-2' : `voyage-sail-2-torn${n}`, () => {
     const b = new MeshBuilder({ ink: 'voyage-sail' });
     const W = RIG.half, H = RIG.drop;
     const rows = 6, cols = 6;
+    const rents = RENTS.slice(0, n);
     // Bellied 0.15 of a column at its middle, less at the head (on the yard) and the foot.
     const at = (u: number, v: number, sheet: number): Vec3 => [-W + 2 * W * u, -v * H, 0.03 + Math.sin(u * Math.PI) * Math.sin(Math.min(1, v * 1.15 + 0.1) * Math.PI) * 0.15 + sheet * 0.006];
     b.with({ ink: 'sail', pattern: PATTERN.none }, () => {
       for (let j = 0; j < rows; j++) {
         b.setColor(j === 4 ? PALETTE.red : CANVAS);
         for (let i = 0; i < cols; i++) {
+          if (rents.some((r) => i >= r.i0 && i <= r.i1 && j >= r.j0 && j <= r.j1)) continue;
           const u0 = i / cols, u1 = (i + 1) / cols, v0 = j / rows, v1 = (j + 1) / rows;
           b.quad(at(u0, v0, 1), at(u0, v1, 1), at(u1, v1, 1), at(u1, v0, 1));
           b.quad(at(u1, v0, -1), at(u1, v1, -1), at(u0, v1, -1), at(u0, v0, -1));
         }
+      }
+      // Each rent: the cloth between its box and a ragged hole (eight points round the box, each pulled a
+      // different way toward the middle), on both sides.
+      for (const r of rents) {
+        b.setColor(r.j0 <= 4 && r.j1 >= 4 ? PALETTE.red : CANVAS);
+        const u0 = r.i0 / cols, u1 = (r.i1 + 1) / cols, v0 = r.j0 / rows, v1 = (r.j1 + 1) / rows;
+        const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+        const box: [number, number][] = [[u0, v0], [um, v0], [u1, v0], [u1, vm], [u1, v1], [um, v1], [u0, v1], [u0, vm]];
+        const hole = box.map(([u, v], k): [number, number] => [um + (u - um) * r.pull[k]!, vm + (v - vm) * r.pull[k]!]);
+        for (let k = 0; k < 8; k++) {
+          const a = box[k]!, c = box[(k + 1) % 8]!, d = hole[(k + 1) % 8]!, e = hole[k]!;
+          b.quad(at(a[0], a[1], 1), at(e[0], e[1], 1), at(d[0], d[1], 1), at(c[0], c[1], 1));
+          b.quad(at(c[0], c[1], -1), at(d[0], d[1], -1), at(e[0], e[1], -1), at(a[0], a[1], -1));
+        }
+        // The torn cloth hanging from the hole's head, a darker tone, a little off the sail.
+        b.setColor(FLAP);
+        const h0 = hole[0]!, h2 = hole[2]!, tip: [number, number] = [um + (u1 - u0) * 0.08, vm + (v1 - vm) * 0.35];
+        const lift = (p: Vec3, dz: number): Vec3 => [p[0], p[1], p[2] + dz];
+        b.tri(lift(at(h0[0], h0[1], 1), 0.03), lift(at(tip[0], tip[1], 1), 0.06), lift(at(h2[0], h2[1], 1), 0.03));
+        b.tri(lift(at(h2[0], h2[1], 1), 0.02), lift(at(tip[0], tip[1], 1), 0.05), lift(at(h0[0], h0[1], 1), 0.02));
       }
     });
     // Two seams in pencil, down the cloth.
