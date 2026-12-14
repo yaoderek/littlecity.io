@@ -50,3 +50,9 @@ one level down on the sand in front, door and shutters in view, the pill clear a
 shows beside the tower's foot, roof and door readable. What is still wrong: in seed 7 the block stack sits one level
 below, front-left of the tower, and in the far view the pill's left edge touches it; in seed 1 the stack stands behind
 the mast under the pill. Both come from the pill riding over the mast (Asks), not from the stack's spot.
+
+**Line 3, lit** (`lit-7.png`, `lit-7-near.png`). After the relight the camera pulls out (zoom about 1.9); there the hut
+is a small red-roofed house right of the lit tower on its ledge, the store's pill over the lamp. Close in (zoom 6,
+taken 5 s later so the pull-out is over), the walls are warm, the window glows amber, the keeper in his yellow hat
+stands at the door facing the view, and the block stack is gone. Nothing wrong with the hut here; the tower's own
+walls stay dark when lit, which is the tower's look, not the hut's.
