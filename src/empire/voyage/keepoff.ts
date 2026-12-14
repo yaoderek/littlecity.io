@@ -421,7 +421,7 @@ function turnClear(solid: Solid, x: number, z: number, from: number, to: number,
  * round in place and straight ahead or astern, the fewest such moves that leave her on a straight line to her way. The
  * craft makes them, then lays her way again.
  */
-export function wayRound(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false): RoundWay {
+export function wayRound(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, held = false): RoundWay {
   const d = Math.hypot(to.x - from.x, to.z - from.z);
   if (d < 1e-6) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
   const yaw = Math.atan2(to.x - from.x, to.z - from.z);
@@ -442,7 +442,12 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
   // Hard against something: the cheapest few moves of her own (ahead or astern a quarter column, her bow brought round
   // ten degrees in place) to a pose that lies on a straight line her hull fits along to a point of her way.
   const clear = (x: number, z: number, heading: number): boolean => depthIn(solid, { x, z, heading, long, beam }) <= SOLID_TOL;
-  if (pts.length < 2 || !clear(from.x, from.z, from.heading) || lineFits(from, pts[1]!, solid, long, beam, 0)) return out;
+  if (pts.length < 2 || !clear(from.x, from.z, from.heading)) return out;
+  // (Sea 19e) Or, `held` (her way laid again because she was held on it), lying clear with her bow far off her way's
+  // first piece where she cannot bring it round in place (a narrow inlet she lay in bow inward): she comes clear the
+  // same way, astern first.
+  const first = headingOf(pts[1]!.x - from.x, pts[1]!.z - from.z);
+  if (lineFits(from, pts[1]!, solid, long, beam, 0) && (!held || Math.abs(turnFrom(from.heading, first)) <= BOW_FAR || turnClear(solid, from.x, from.z, from.heading, first, long, beam))) return out;
   const moves = comeClear(from, pts, solid, long, beam, clear);
   return moves ? { ...out, clear: moves } : out;
 }
@@ -450,6 +455,8 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
 /** (Sea 19d, second builder) Coming clear: how far a pose search goes (columns from where she lies, poses looked at). */
 const CLEAR_REACH = 8;
 const CLEAR_LOOKS = 6000;
+/** (Sea 19e) A first piece further off her bow than this (degrees) that she cannot turn onto in place: she comes clear first. */
+const BOW_FAR = 90;
 
 /**
  * (Sea 19d, second builder) The cheapest moves (a turn of ten degrees in place 0.5, a quarter column ahead 0.25, astern
