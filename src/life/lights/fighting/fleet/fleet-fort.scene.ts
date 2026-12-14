@@ -41,9 +41,12 @@ export default defineScene({
     for (let k = 0; k <= far - FORT_SCENE.edge - FORT_SCENE.seen; k++) st.field.look(Math.round(P(k).x), Math.round(P(k).z), FORT_SCENE.seen);
     st.look();
     const at = abreast(st, P(far).x, P(far).z, h, 5, FORT_SCENE.apart, (x, z) => !st.field.seen(Math.floor(x), Math.floor(z)));
-    // Their home water: from behind them to `reach` past her ships.
-    const back = far + 6, front = out - FORT_SCENE.reach, mid = (back + front) / 2;
-    contentOf(st.e, longship)?.lay('fort', at.map((p) => ({ ...p, heading: (h + 180) % 360 })), { ...P(mid), r: (back - front) / 2 });
+    // Their home water: from behind them to `reach` past her ships, and (06c) wide enough to hold every one of them
+    // and every ship of hers, for `abreast` lays them out sideways where the water allows, and a longship laid
+    // outside her circle never leaves the shore she was laid on.
+    const back = far + 6, front = out - FORT_SCENE.reach, mid = (back + front) / 2, c = P(mid);
+    const r = Math.max((back - front) / 2, ...[...at, ...spots].map((p) => Math.hypot(p.x - c.x, p.z - c.z) + FORT_SCENE.reach));
+    contentOf(st.e, longship)?.lay('fort', at.map((p) => ({ ...p, heading: (h + 180) % 360 })), { ...c, r });
   // The camera between the two, a little toward her ships (they lie nearer the bottom of the view, under the bar).
   return { ...look, ...P((out + far) / 2 - 3) };
   },
