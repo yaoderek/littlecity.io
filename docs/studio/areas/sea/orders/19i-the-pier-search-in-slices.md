@@ -32,3 +32,27 @@ Not `src/empire/voyage/**`.
 `docs/studio/HOW-TO-WORK.md`. The Results of `19g-no-pier-short-of-its-berth.md` and `19h-the-pier-search-off-the-frame.md`.
 
 ## Result   (the builder fills this in, then stops)
+
+Builder 2026-12-14, branch studio/sea/19i-the-pier-search-in-slices. No browser (the order says none), so no picture.
+
+**1. Where the time goes (Node, `herRuns(town, 10)` on the `boat-pier` town as the guide is given it).** Timed with
+a throwaway counter in `pier-run.ts`, since removed. On another builder's loaded Mac the totals were 300 to 370 ms on
+seed 7 and 770 to 1040 ms on seed 12.
+- Seed 7 (322 ms): 10 candidates had their lanes laid, 12 were tested for closing water, 23 looked at for sight.
+  - Laying lanes per candidate (`shortOf` to `pierLanes`): 214 ms. Of that, `traderWay` took 145 ms over 30 calls
+    (max 8 ms), `SeaRoute.round` 67 ms over 30 (max 8.5 ms), and `solidOf` 1.5 ms.
+  - The rest: `closesWater` 83 ms (`layRound` 30 calls, max 15.6 ms), `pierSea` 18 ms (its three `traderWay`), and
+    sight, `columnTops`, `wayOver` and the scan together 4 ms.
+- Seed 12 (858 ms): 21 candidates had their lanes laid, 30 tested for closing water, 31 looked at for sight.
+  - Laying lanes per candidate: 672 ms. `traderWay` took 530 ms over 63 calls (max 12.8 ms), `SeaRoute.round` 139
+    ms over 63 (max 5.9 ms), and `solidOf` 1.7 ms.
+  - The rest: `closesWater` 153 ms (`layRound` 63 calls, max 5.8 ms), `pierSea` 25 ms, and the rest 5 ms.
+- Inside `traderWay`, `distanceToLand` costs about 1 ms per call. The rest is `seaPath`, and most of that is its
+  `open` test, which looks each column up in a Set.
+- Reuse:
+  - Every candidate has its own berth: 8 different ones over 10 candidates on seed 7, and 21 over 21 on seed 12. A
+    lane from one candidate's berth can never be reused for the next one.
+  - `closesWater`'s `layRound` over the home lanes does reuse. On seed 7, all 30 calls asked `solid` about no column
+    of the run. On seed 12, 61 of 63 did not. Such a call gives the same answer as the lane with no run.
+  - `traderWay` with its `open` test taken once per sea, as a mask over the columns, gives the same way at about half
+    the cost (seed 12: 474 to 268 ms, max 8.7 to 4.8 ms).
