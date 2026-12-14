@@ -85,6 +85,9 @@ Your order is done when:
 3. You have looked at it once in the **built** game and saved the picture; the picture's path is in your
    Result. Judge it honestly: if it is ugly, cluttered or hard to read at the usual zoom, fix it or say so.
 4. Your targeted tests, typecheck and lint pass, and `npm run perf:edit` is within budget if you touched
-   anything that runs on an edit or every frame.
+   anything that runs on an edit or every frame. If you touched anything the world is made from (the town
+   maker, `src/life/lights/towns/grow.ts`, `src/world/**`, terrain, or what `generateEmpireWorld` calls),
+   also run `src/world/big/no-throw/001-010.test.ts` and `src/life/lights/opening/before.test.ts`: a world
+   once made must be made the same, or saved Empires move. Never re-take their fingerprints.
 5. You have filled in the Result section of your order (done, not done, pictures, tests run, traps, Asks),
    committed, and stopped.

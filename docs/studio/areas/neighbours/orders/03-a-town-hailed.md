@@ -124,3 +124,9 @@ inside her reach, so "Hail <name>" shows at once. Seen by the director on seeds 
 neighbour." over her pier: right. Wrong in it: after the hail her berth still says "Hail <name>" (hailed, it should
 say what a second E does); her name sits at the screen's left edge, half off her roofs. Both go to 03b with the card's
 own list. `TownsHost.seen` and `announce` stay for 05.
+
+## Director's notes (after the full run, 2026-12-14)
+Reverted one part. Growing survivor towns with `noPorts` changed the world itself: every landing's fingerprint moved,
+and on seed 5 so did Home's beacon. An old save would have loaded into a different world. `grow.ts` calls plain
+`planTown` again. The crane is to leave the look only, never the world: card 03c. HOW-TO-WORK now names the world
+tests to run when anything the world is made from is touched.
