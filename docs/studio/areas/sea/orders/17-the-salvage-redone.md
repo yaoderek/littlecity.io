@@ -64,3 +64,10 @@ and her way comes off).
 What a wreck pays. New finds. The grapnel's price. The view (Fighting 10b owns the helm's view).
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (before the start, 2026-12-14)
+From lights/main at faa0fb4c or later. Since this was written: Sea 18, 19, 19b, 19c and 19d made every hull and
+everything built solid to every craft (`src/empire/voyage/solid.ts`, `keepoff.ts`); 19b already made the salvage
+boat see a pier. The boat's road uses that one way of going round (call `layRound` and the solid test; do not
+write a second search, do not change `src/empire/voyage/**`: Sea 19e is in it now, in wt-studio-newberth). Line
+3's test counts piers, quays and spans as well as hulls. Home 10 (the coin) has merged: line 5 calls its coin.
