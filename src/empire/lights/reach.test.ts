@@ -1,5 +1,5 @@
-// People start from the first town (Home 03b): a home is reached by a walk from the first town's pier, or
-// near a place people were set down at by boat; an unreached home stays empty. Old saves keep their people.
+// Every home is lived in the moment it stands (Home 12c, after Home 03b): a home over the water with no bridge is
+// lived in at once, the boat carries nobody, and an old save with people carried has them back in the town.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,10 +25,6 @@ const near = (b: TownBuilder) => {
 const far = (b: TownBuilder) => {
   for (let i = 0; i < 4; i++) b.house(30, 6 + i * 5, { w: 2, d: 2, floors: 2, color: i });
 };
-/** Arches across the channel (the base game's bridge). */
-const bridge = (b: TownBuilder) => {
-  for (let x = 20; x <= 27; x++) b.put('arch', x, 12);
-};
 
 /**
  * The empire, its fire on the near shore, sees an empty channel, then `build`, and plays `seconds`; then (`full`)
@@ -48,118 +44,52 @@ function settle(build: (b: TownBuilder) => void, e: Empire = createEmpire(1, nul
 }
 const housed = (e: Empire) => e.homeTowns().reduce((a, t) => a + t.people, 0);
 
-describe('people start from the first town', () => {
-  test('houses over the water stay empty and report why; their people wait at the pier', () => {
+describe('every home is lived in the moment it stands', () => {
+  test('houses on an island with no bridge are lived in at once; nobody waits at the pier', () => {
     const { e } = settle((b) => {
       near(b);
       far(b);
     });
-    const u = e.unreached();
-    expect(u.length).toBe(4);
-    expect(u.every((h) => h.why === 'no-walk')).toBe(true);
-    expect(e.people).toBe(e.homes); // the boats came for every home
-    expect(housed(e)).toBe(8); // the two near houses only
-    expect(e.people - housed(e)).toBeGreaterThan(0); // the rest have no home
-  });
-
-  test('filled once a bridge joins the two shores', () => {
-    const { e } = settle((b) => {
-      near(b);
-      far(b);
-    });
-    const homes = e.homes;
-    const t = onChannel((b) => {
-      near(b);
-      far(b);
-      bridge(b);
-    });
-    e.see(t.world, t.shape, t.dressing, null);
     expect(e.unreached()).toEqual([]);
-    expect(housed(e)).toBe(homes);
+    expect(e.people).toBe(e.homes);
+    expect(housed(e)).toBe(e.homes); // the four over the water too
   });
 
-  test('filled by embark and land without a bridge', () => {
+  test('the boat is kept on the API and carries nobody', () => {
     const { e } = settle((b) => {
       near(b);
       far(b);
-    });
-    const waiting = e.people - housed(e);
-    expect(e.embark(100)).toBe(waiting);
-    expect(e.carrying()).toBe(waiting);
-    expect(e.embark(1)).toBe(0); // nobody left without a home
-    expect(e.land(waiting, key(29, 1, 14))).toBe(waiting);
-    expect(e.carrying()).toBe(0);
-    expect(e.unreached()).toEqual([]);
-    expect(housed(e)).toBe(e.homes);
-    // Kept in the save.
-    const back = createEmpire(1, e.snapshot(), 0);
-    const t = onChannel((b) => {
-      near(b);
-      far(b);
-    });
-    back.see(t.world, t.shape, t.dressing, null);
-    expect(back.unreached()).toEqual([]);
-  });
-
-  test('carried people are kept in the save; land answers 0 with none aboard or no ground', () => {
-    const { e } = settle((b) => {
-      near(b);
-      far(b);
-    });
-    expect(e.land(3, key(29, 1, 14))).toBe(0);
-    e.embark(3);
-    expect(e.land(3, key(23, 0, 40))).toBe(0); // mid-channel: no ground within three columns
-    const back = createEmpire(1, e.snapshot(), 0);
-    expect(back.carrying()).toBe(3);
-  });
-
-  test('an old save with homes over the water keeps every person it had', () => {
-    // Made before this rule: the far houses already lived in, no `reach` in Home's bag.
-    const { e } = settle((b) => {
-      near(b);
-      far(b);
-      bridge(b);
     });
     const people = e.people;
+    expect(e.embark(3)).toBe(0);
+    expect(e.carrying()).toBe(0);
+    expect(e.land(3, key(29, 1, 14))).toBe(0);
+    expect(e.people).toBe(people);
     expect(housed(e)).toBe(e.homes);
-    const old = e.snapshot() as Record<string, unknown>;
-    const content = { ...(old.content as Record<string, unknown>) };
-    const bag = { ...(content['@home'] as Record<string, unknown>) };
-    delete bag.reach;
-    content['@home'] = bag;
-    const back = createEmpire(1, { ...old, content }, 0);
-    // The bridge has since gone: the homes over the water count as reached from the day the save was made.
-    const t = onChannel((b) => {
-      near(b);
-      far(b);
-    });
-    back.see(t.world, t.shape, t.dressing, null);
-    expect(back.unreached()).toEqual([]);
-    expect(back.people).toBe(people);
-    expect(housed(back)).toBe(people);
   });
 
-  test('a new home built across the water after the keeping still waits for a walk', () => {
+  test('an old save with 3 carried keeps its people and fills its homes, and is never saved carrying again', () => {
     const { e } = settle((b) => {
       near(b);
       far(b);
-      bridge(b);
     });
+    const people = e.people;
     const old = e.snapshot() as Record<string, unknown>;
-    const content = { ...(old.content as Record<string, unknown>), '@home': { once: ['gold'] } };
+    const content = { ...(old.content as Record<string, unknown>) };
+    content['@home'] = { ...(content['@home'] as Record<string, unknown>), reach: { landed: [key(29, 1, 14)], carried: 3, keep: true } };
     const back = createEmpire(1, { ...old, content }, 0);
     const t = onChannel((b) => {
       near(b);
       far(b);
     });
     back.see(t.world, t.shape, t.dressing, null);
-    const t2 = onChannel((b) => {
-      near(b);
-      far(b);
-      b.house(42, 40, { w: 2, d: 2, floors: 2 });
-    });
-    back.see(t2.world, t2.shape, t2.dressing, null);
-    expect(back.unreached().length).toBe(1);
+    play(back, 5);
+    expect(back.people).toBe(people);
+    expect(back.carrying()).toBe(0);
+    expect(back.unreached()).toEqual([]);
+    expect(housed(back)).toBe(people);
+    const saved = (back.snapshot() as { content: Record<string, { reach?: { carried: number } }> }).content['@home']!.reach!;
+    expect(saved.carried).toBe(0);
   });
 
   test('every saved fixture loads without a throw and keeps its people', () => {
@@ -183,14 +113,14 @@ describe('people start from the first town', () => {
       });
       e.see(t.world, t.shape, t.dressing, null);
       expect(e.carrying(), f).toBe(0);
-      expect(e.unreached().length, f).toBeGreaterThanOrEqual(0);
+      expect(e.unreached(), f).toEqual([]);
       expect((e.snapshot() as { people: number }).people, f).toBe(Math.min(saved.people ?? 0, e.homes));
     }
     // A broken bag never throws.
     for (const reach of [null, 7, 'x', { landed: 'x', carried: 'y' }, { landed: [1, 'a', null], carried: -4 }, { landed: [], carried: 1e9 }]) {
       const e = createEmpire(1, { ...(createEmpire(1, null, 0).snapshot() as object), played: 5, content: { '@home': { once: [], reach } } }, 0);
       expect(() => settle(near, e, 1, false)).not.toThrow();
-      expect(e.carrying()).toBeGreaterThanOrEqual(0);
+      expect(e.carrying()).toBe(0);
     }
   });
 });
