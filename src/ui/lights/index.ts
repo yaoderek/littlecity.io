@@ -31,6 +31,8 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
+import { createReachLines } from './reach/lines';
+import { HELD_PRODUCER } from './reach/reach';
 import { createSparHand } from './spar-hand';
 import type { Light } from '@/empire/light';
 import type { FireEmpire } from '@/life/lights/shore/fire';
@@ -207,6 +209,10 @@ export function createLightsUi(o: {
     : null;
 
   // Round A (Shore): pencil on the ground's little picture (./pencil.ts).
+  // (Home 06c) A Stall or a Windmill held over a square: pencil lines to whom it would feed (./reach/lines.ts).
+  const reach = view?.screenToRay ? createReachLines({ game: o.game, producers: () => empire().producers(), worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
+  /** (Home 06c) The pointer is over the town (its hover has not ended). */
+  let hovering = false;
   const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p), (entry) => plotPaysOf(empire(), entry)) : null;
   // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
   const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
@@ -529,6 +535,7 @@ export function createLightsUi(o: {
     },
     hover(x, y) {
       mend?.at(x, y);
+      hovering = x !== null;
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
     },
@@ -546,6 +553,7 @@ export function createLightsUi(o: {
       tray = t0;
       root = r;
       r.classList.add('lc-lights');
+      if (reach) r.append(reach.el);
       r.append(count.el, gold.el, asks.el, logbook.el);
       if (unlocks) r.append(unlocks.el);
       // The almanac's button stands where Free build's does (put away in an Empire: almanac.css).
@@ -689,6 +697,9 @@ export function createLightsUi(o: {
       }
       flagHeldWas = flagHeld;
       pencil?.frame(map);
+      // (Home 06c) Nothing is worked out unless a Stall or a Windmill is in hand over the town, off the map.
+      const held = tray && !tray.state.idle && HELD_PRODUCER[tray.state.item] && !map && hovering && pointer && !api.noPreview(pointer.x, pointer.y) ? tray.state.item : null;
+      reach?.frame(held, held ? pointer : null);
       sparHand?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
