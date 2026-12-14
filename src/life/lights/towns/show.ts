@@ -4,6 +4,7 @@
 // every scenario never have one, so nothing of the towns is drawn there.
 
 import type { CellKey } from '@/core/grid';
+import type { Lie } from '@/empire/lights/sea/berths';
 import type { Gathering } from '@/empire/lights-api';
 import type { LifeStage } from '@/life/api';
 import type { BannerBand } from '@/parts/lights/towns';
@@ -36,6 +37,8 @@ export interface TownsShow {
     shore: { x: number; y: number; z: number };
     /** She lies at a pier of the player's (else on the landing beach, her bow to the sand). */
     pier: boolean;
+    /** (Neighbours 04) Her own berth at the player's pier (Sea's berth rule), her route's end: she lies there, alongside, her bow to the shore. Null: the old mooring (a beach, or no berth fits). */
+    berth?: Lie<'trader'> | null;
     /** Crates on her deck now (her blocks for sale; the player's goods bought). */
     deck: number;
     /** (Sea 19c) Her way as laid round what is built is built across from shore to shore (towns.system.ts). */

@@ -12,9 +12,10 @@
 // `p` is how far along her route she is, 0 at her berth and 1 at the player's mooring. Nothing jumps: she
 // eases out of a berth and into one, and turns about at sea if a call comes while she is going home.
 
-import { berths, type Lie, type Pier } from '@/empire/lights/sea/berths';
+import { berths, HULL, LANE_PAST, onPier, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { layRound } from '@/empire/voyage/keepoff';
-import type { Solid } from '@/empire/voyage/sailing';
+import { hullGap, hullOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 
 /**
  * (Sea 06b) Where she lies at the player's pier: her berth from the one rule every hull there keeps
@@ -23,6 +24,50 @@ import type { Solid } from '@/empire/voyage/sailing';
  */
 export function traderBerth(pier: Pier, fits: (l: Lie<'trader'>) => boolean = () => true): Lie<'trader'> {
   return berths(pier, [{ id: 'trader' as const, kind: 'trader' }], fits)[0]!;
+}
+
+/** Water she keeps between her hull and another lying at the pier when she takes her berth (columns, edge to edge). */
+export const BERTH_ROOM = 0.8;
+
+/**
+ * (Neighbours 04) Her berth at the player's pier where nothing refuses it: her hull clear of anything solid (land, the
+ * pier, a quay), in the player's light, and BERTH_ROOM off every hull lying there (`others`: the first boat at her own
+ * berth, the player's ships). Null: no berth alongside fits (she would lie at anchor: the old mooring stands).
+ */
+export function traderLie(pier: Pier, solid: Solid | null, others: readonly HullBox[], lit: (x: number, z: number) => boolean = () => true): Lie<'trader'> | null {
+  const [long, beam] = hullOf('cog');
+  const lie = traderBerth(pier, (l) => {
+    const box: HullBox = { x: l.x, z: l.z, heading: ((((l.yaw * 180) / Math.PI + 180) % 360) + 360) % 360, long, beam };
+    if (solid && depthIn(solid, box) > SOLID_TOL) return false;
+    if (!lit(l.x, l.z)) return false;
+    return others.every((o) => hullGap(box, o) >= BERTH_ROOM);
+  });
+  return lie.at === 'berth' ? lie : null;
+}
+
+/** How far past the pier's end she comes onto her own line before running in to her berth (columns past the lane's end). */
+export const RUN_IN = 3;
+
+/** Where she turns onto her berth's line, out past the pier's end, and the berth itself: her way's last two points. */
+export function berthApproach(pier: Pier, lie: Lie<'trader'>): RoutePoint[] {
+  const out = onPier(pier, pier.n + LANE_PAST + HULL.trader.length / 2 + RUN_IN, lie.across);
+  return [out, { x: lie.x, z: lie.z }];
+}
+
+/**
+ * Her way from her town to her berth: `way` (over open water, already smooth) to the point off the pier's end on her
+ * line, then straight in along it, her bow to the shore, to lie alongside. Never smoothed again (the run in stays
+ * straight). The way's own last points nearer the pier than the turn are dropped (no hairpin back out to it).
+ */
+export function berthRoute(way: SeaRoute, pier: Pier, lie: Lie<'trader'>): SeaRoute {
+  const [turn, at] = berthApproach(pier, lie) as [RoutePoint, RoutePoint];
+  const pts = [...way.points];
+  // Along the pier from its land end: the way's points past the turn's u are kept, nearer ones dropped.
+  const uOf = (p: RoutePoint): number => (p.x - pier.x) * pier.dx + (p.z - pier.z) * pier.dz;
+  const acrossOf = (p: RoutePoint): number => (p.x - pier.x) * -pier.dz + (p.z - pier.z) * pier.dx;
+  const turnU = uOf(turn);
+  while (pts.length > 1 && uOf(pts[pts.length - 1]!) < turnU && Math.abs(acrossOf(pts[pts.length - 1]!)) < pier.n + 12) pts.pop();
+  return new SeaRoute([...pts, turn, at], false);
 }
 
 /** Her cruising pace, columns a second (the skiff's top is 1.5: a cog under all her canvas a little more). */

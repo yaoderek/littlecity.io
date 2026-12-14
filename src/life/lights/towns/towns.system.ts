@@ -162,7 +162,8 @@ export function townsLife(stage: LifeStage): { puffs: number; banners: Record<st
   for (const s of st.smoke.values()) puffs += s.puffs.filter((p) => p.on).length;
   const banners: Record<string, BannerBand | null> = {};
   for (const [id, b] of st.banners) banners[id] = b.up?.band ?? null;
-  const at = boat ? boat.route.at(Math.min(boat.route.length - BOW_OFF, boat.boat.p * (boat.route.length - BOW_OFF))) : null;
+  const off = boat?.berth ? 0 : BOW_OFF;
+  const at = boat ? boat.route.at(Math.min(boat.route.length - off, boat.boat.p * (boat.route.length - off))) : null;
   // (Sea 18) Where she is drawn (kept off every other hull) and her heading (the helm's degrees: 0 toward −z);
   // before she is first drawn, on her way and along it.
   const k = st.keep && st.ship ? st.keep : null;
@@ -309,7 +310,8 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   const route = SeaRoute.round(tr.route, v?.solid ?? null, cl, cb);
   // (Sea 19c) Built across from shore to shore: her model keeps her at her berth (towns/start.ts hands it on).
   tr.walled = route.walled;
-  const L = Math.max(0.5, route.length - BOW_OFF);
+  // (Neighbours 04) At her own berth she lies on her route's end (it is the berth); at the old mooring, short of the shore.
+  const L = Math.max(0.5, route.length - (tr.berth ? 0 : BOW_OFF));
   const back = tr.boat.speed < -0.01 || tr.boat.state === 'back';
   // (Sea 18) She keeps off every other hull on her way (keepoff.ts): round it, or waiting clear of it; her model is
   // held back to what she made. Her rectangle is the cog's, as the voyage's list of craft has it.

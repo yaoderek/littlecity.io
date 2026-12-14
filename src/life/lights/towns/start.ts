@@ -14,7 +14,10 @@
 //     the town's people (the rules told at each stop), a lot of blocks carried ashore by her crew;
 //   - gives the map every unmet town's smoke (`smoke()`).
 
-import { keyX, keyY, keyZ } from '@/core/grid';
+import { key, keyX, keyY, keyZ } from '@/core/grid';
+import { onPier, type Lie, type Pier } from '@/empire/lights/sea/berths';
+import { hullOf, type HullBox } from '@/empire/voyage/sailing';
+import { solidOf } from '@/empire/voyage/voyage';
 import type { World } from '@/core/world';
 import type { Deal, Empire, TownState } from '@/empire/lights-api';
 import { t } from '@/i18n';
@@ -29,7 +32,9 @@ import { traderWay, type WorldTown } from '@/world/big/towns';
 import { drawnTrader } from './towns.system';
 import { riseTo } from '../gold.system';
 import { landingFor } from './landing';
-import { SeaRoute, TraderBoat } from './trader';
+import { berthApproach, berthRoute, SeaRoute, TraderBoat, traderLie } from './trader';
+import { pierOfHead } from '../ships/harbour';
+import { seaOf } from '../sea/show';
 import { useTowns, type TownsShow } from './show';
 import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
 import { forgetJoins, joined, tickJoin } from './join';
@@ -131,14 +136,48 @@ export function startTowns(host: TownsHost): Towns {
     for (const [c, b] of w.blocks) if (b.kind === 'dock' && keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
     return out;
   };
-  const makeRoute = (): { route: SeaRoute; shore: { x: number; y: number; z: number }; pier: boolean } | null => {
+  /**
+   * (Neighbours 04) Her own berth at the player's pier (Sea's berth rule: `traderLie`), never the first boat's: clear of
+   * her berth (the rules' `pierBerth`, wherever she is now), of every craft afloat there, of anything solid, in the
+   * light. Null: a beach landing, or no berth alongside fits (the old mooring at the quay's water stands).
+   */
+  const berthFor = (end: { shore: { x: number; z: number }; pier: boolean }, atSea: ReadonlySet<number>): { pier: Pier; lie: Lie<'trader'> } | null => {
+    if (!end.pier) return null;
+    const w = world, h = host.height;
+    const pier = pierOfHead(end.shore, (x, z) => w.blocks.get(key(x, 0, z))?.kind === 'dock', (x, z) => x >= 0 && z >= 0 && x < size && z < size && h[x + z * size]! > 0);
+    if (!pier) return null;
+    const v = seaOf(view.stage)?.voyage;
+    const others: HullBox[] = [];
+    const fb = empire.pierBerth();
+    const [fl, fbm] = hullOf('first');
+    if (fb) others.push({ x: fb.x, z: fb.z, heading: fb.heading, long: fl, beam: fbm });
+    for (const a of v && typeof v.afloat === 'function' ? v.afloat() : []) if (a.what !== 'trader') others.push(a);
+    const solid = v?.solid ?? solidOf(size, h, atSea).solid;
+    const lie = traderLie(pier, solid, others);
+    return lie ? { pier, lie } : null;
+  };
+  const makeRoute = (): { route: SeaRoute; shore: { x: number; y: number; z: number }; pier: boolean; berth: Lie<'trader'> | null } | null => {
     if (!first) return null;
     const atSea = seaBlocks(world);
     const end = landingFor(plan, host.height, atSea, host.landClear, docksOf(world));
     if (!end) return null;
-    const way = traderWay(host.height, size, atSea, first.berth.x + first.berth.z * size, end.open);
+    const from = first.berth.x + first.berth.z * size;
+    const at = berthFor(end, atSea);
+    if (at) {
+      // Her way to where she turns onto her berth's line off the pier's end (else to the quay's open water), then in.
+      const [turn] = berthApproach(at.pier, at.lie);
+      const tc = Math.floor(turn!.x) + Math.floor(turn!.z) * size;
+      const way = traderWay(host.height, size, atSea, from, tc) ?? traderWay(host.height, size, atSea, from, end.open);
+      if (way) {
+        // Her plank comes down on the pier's deck beside her middle.
+        const u = Math.max(0.5, Math.min(at.pier.n - 0.5, at.lie.u));
+        const deck = onPier(at.pier, u, 0);
+        return { route: berthRoute(SeaRoute.fromColumns(way, size), at.pier, at.lie), shore: { x: deck.x, y: end.shore.y, z: deck.z }, pier: true, berth: at.lie };
+      }
+    }
+    const way = traderWay(host.height, size, atSea, from, end.open);
     if (!way) return null;
-    return { route: SeaRoute.fromColumns([...way, end.water], size), shore: end.shore, pier: end.pier };
+    return { route: SeaRoute.fromColumns([...way, end.water], size), shore: end.shore, pier: end.pier, berth: null };
   };
   const made = makeRoute();
   const boat = new TraderBoat(made?.route.length ?? 1);
@@ -152,7 +191,7 @@ export function startTowns(host: TownsHost): Towns {
     own: (id) => TOWN_COLOURS[Math.abs(towns.find((t) => t.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
     // (Neighbours 03) Every town not yet met shows her smoke, the first and the far ones alike.
     smoke: (id) => empire.chapter >= 4 && !stateOf(id)?.met,
-    trader: made && first ? { boat, route: made.route, town: first, shore: made.shore, pier: made.pier, deck: 0 } : null,
+    trader: made && first ? { boat, route: made.route, town: first, shore: made.shore, pier: made.pier, berth: made.berth, deck: 0 } : null,
     loads: [],
     sold: [],
     pile: { x: plan.landing.fire.x + 0.5 + 1.6, z: plan.landing.fire.z + 0.5 + 1.2 },
@@ -281,6 +320,7 @@ export function startTowns(host: TownsHost): Towns {
             show.trader.route = again.route;
             show.trader.shore = again.shore;
             show.trader.pier = again.pier;
+            show.trader.berth = again.berth;
             boat.setLength(again.route.length);
           }
         }
