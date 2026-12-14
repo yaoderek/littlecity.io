@@ -90,3 +90,51 @@ What is built over the water and is not in the solid:
 - Docks built after a lane was laid (her ships, the trader); docks built while the skiff's mask was stale.
 - For her helm in a cog or a galleon, and for the Keeper's craft: the parts of any pier narrower than the gaps
   between their test points (any one-column pier or a slip's end) are, in effect, not solid.
+
+### Lines 2 to 4: done, and the check's numbers
+
+Line 2, done for the crafts below. `src/empire/voyage/solid.ts` says the solid once: `builtOnWater` gives every column
+of the water that a block stands in, at the water's level or above it (piers, quays, slips, spans and the footing under
+a span), and the voyage's `solidOf` adds land, the world's edge and the wrecks. sea/start.ts, ships/start.ts and
+battle/start.ts all hand the voyage that list now, in place of the blocks at y 0 only. At the helm, the first boat, a
+skiff, a cog and a galleon each keep their whole rectangle (`depthIn`, by `hullOf(kind)`) out of every solid column, not
+the first boat's 27 points, and the brake looks ahead by her own length and beam. The Keeper (her ships on a route and
+the trader) uses the same depth test in place of its 8 points. The skiff's mask is rebuilt whenever the world changes.
+The tow and the mooring ease take only steps that go no deeper. A craft already inside something (an old save, or a
+pier built where she lies) may take any move that goes no deeper, so she is never stuck.
+
+Line 3, done. `src/life/lights/sea/solid-check.test.ts` covers seeds 7 and 12 and the scenes boat-mend, goods, fleet and
+voyage. On the trunk (455b806b, the check and its pure helpers copied in), 294 of 336 runs passed through. The helm
+galleon was 1.00 deep everywhere; the first boat 0.34 to 0.43; the cog about 0.5; the skiff 7 to 12 of 12, up to 0.24.
+Ships and the trader on a lane went 2 or 3 of 4 runs through, 0.10 to 0.36 deep. After: 0 of 336. Every craft's
+deepest is 0.02 or less, and the test passes.
+
+Line 4, done. `voyage.ts` moves a first boat or ship saved inside a pier to the nearest open water where her whole hull
+fits (`nearestClear`), and `Voyage.world` does the same for a craft lying where something is built. There is a test in
+voyage.test.ts: a galleon and the first boat saved inside a pier built since load clear of it. The Free build line is
+unchanged (78d81893…).
+
+Two older tests were changed:
+- founder.test.ts now starts the calm top-speed run from rest; she was still carrying the following wind's 3.08 at
+  the seaway's end.
+- voyage.test.ts's shore test now asserts she is held: she moves under 0.2 columns in the last 5 s. Before, it asserted
+  speed < 0.6. She dithers 0.04 columns at the shore, and the slide reports 0.65 on alternate frames. The dock part of
+  that test now expects her moved out.
+
+### Not covered
+
+- Berths. The lane's first columns (her quay berth and the towns' berths) lie 0.53 to 1.00 deep in the quay or shore on
+  every place, the same as on the trunk. The check counts a craft only coming out of the berth she set out from apart:
+  `leftBerth`, on any step that never goes deeper. It does not count those steps as through. berths.ts and the towns'
+  berths in world/big were not touched.
+- Routes are not re-laid round something built across them later. The ship or trader waits at it (no run arrives on
+  the check's blocked lanes) rather than passing through.
+- Foes, the duel and fleet command still meet only the terrain (`ctx.isWater`, set in app/lights.ts, a shared file).
+- The Battle flagship's `fight.ts` points, the salvage rowing boat and the raft were not changed.
+
+### Asks
+
+- app/lights.ts (owner): `ctx.isWater` could also say false where `builtOnWater` lists a column, for the craft movers
+  only. Foes, the duel and fleet command would then meet piers. It cannot change for every use, because yard finding and
+  bridges read it too.
+- World (berths): lay the towns' and her quay berth where a cog's rectangle lies clear.
