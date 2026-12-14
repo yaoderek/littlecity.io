@@ -207,7 +207,10 @@ const townTarget = (tw: WorldTown): ActTarget => ({ id: tw.id, x: tw.berth.x + 0
 
 /** Every town in sight: hailed at her berth. */
 export function hailTargets(w: ActWorld): ActTarget[] {
-  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw)).map(townTarget);
+  const n = neighboursOf(w.empire);
+  // (05) A friendly town that may be asked to join wears the join instead (../sea/acts/join.act.ts).
+  const asked = (id: string): boolean => n.hailed(id) && (n.joinWhy(id) === null || n.joinWhy(id) === 'gold');
+  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !asked(tw.id)).map(townTarget);
 }
 
 /** A town whose want asks for what is in the hold: given at her berth. */
@@ -249,7 +252,7 @@ export function takeOnTargets(w: ActWorld): ActTarget[] {
 export function townActNear(w: ActWorld): boolean {
   const b = w.voyage.boat;
   const near = (ts: ActTarget[]): boolean => ts.some((q) => fromHer(b, q.x, q.z) <= q.reach);
-  return near(takeOnTargets(w)) || near(hailTargets(w));
+  return near(takeOnTargets(w)) || near((inUse?.towns ?? []).filter((tw) => seenAt(w, tw)).map(townTarget));
 }
 
 // ── alongside (03b) ──
@@ -312,6 +315,11 @@ function bringIn(w: ActWorld, head: { x: number; z: number } | null): boolean {
   };
   her.speed = 0;
   return true;
+}
+
+/** (05) Bring her in alongside a town's pier, as a hail does; false: no pier, or no place fits. */
+export function bringAlongside(w: ActWorld, id: string): boolean {
+  return bringIn(w, inUse?.piers.get(id)?.head ?? null);
 }
 
 /** She is being brought in alongside now (./hail.show.ts waits before the crates move). */

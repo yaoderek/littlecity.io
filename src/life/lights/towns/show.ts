@@ -23,6 +23,8 @@ export interface TownsShow {
   banner(id: string): BannerBand | null;
   /** Each town's colour at the hoist. */
   own(id: string): string;
+  /** (Neighbours 05) The player's Flag colour (the world's Flag's): a joined town's pole flies it. Null or left out: the gold band. */
+  colour?(): number | null;
   /** A thin column of smoke over the mist where the town is (chapter 4 begun, not yet met). */
   smoke(id: string): boolean;
   /** The trader's boat (null: no route found for her). */

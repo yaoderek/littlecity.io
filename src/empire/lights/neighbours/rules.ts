@@ -52,8 +52,8 @@ export interface Neighbours {
   give(id: string): 'unknown' | 'empty' | 'unwanted' | null;
   /** What asking her to join costs now (800 for the first town asked, 1,200 after), or null (joined, or unknown). */
   joinPrice(id: string): number | null;
-  /** Why she cannot be asked to join now, or null (she can): not friendly, the gold short, joined already. */
-  joinWhy(id: string): 'unknown' | 'joined' | 'unfriendly' | 'gold' | null;
+  /** Why she cannot be asked to join now, or null (she can): not friendly, the gold short, joined already, held by a lighthouse (she joins when it is relit). */
+  joinWhy(id: string): 'unknown' | 'joined' | 'unfriendly' | 'gold' | 'lighthouse' | null;
   /** A gun of hers was fired from (x, z): every town within her reach of it -10 (her guns call it: ./guns.ts). Answers the towns so cooled. */
   gunFired(x: number, z: number): readonly string[];
 }
@@ -61,6 +61,37 @@ export interface Neighbours {
 /** The Neighbours part of an empire made by createEmpire. */
 export function neighboursOf(e: Empire): Neighbours {
   return e as unknown as Neighbours;
+}
+
+/**
+ * (Neighbours 05) A lighthouse's hold on a town: the Mole Light's on the town of its mole. She asks the want it
+ * names first, until it is met; she is never asked to join for gold, and joins when the lighthouse is relit
+ * (`joinTown`). The claim's folder says which town and which want (`holdTown`), read each time: none, no hold.
+ */
+export interface TownHold {
+  town: string;
+  want: string;
+}
+const holds = new WeakMap<Ctx, () => TownHold | null>();
+
+/** (Neighbours 05) A lighthouse holds a town (its folder's install calls this once). */
+export function holdTown(ctx: Ctx, of: () => TownHold | null): void {
+  holds.set(ctx, of);
+}
+
+/** The town a lighthouse holds now, and the want it names, or null. */
+export function heldTown(ctx: Ctx): TownHold | null {
+  return holds.get(ctx)?.() ?? null;
+}
+
+/** (Neighbours 05) A town joins the empire without gold (a lighthouse relit): as `askToJoin` does, the price of the next one unchanged. False: unknown or joined already. */
+export function joinTown(ctx: Ctx, id: string): boolean {
+  if (!ctx.townList.some((t) => t.id === id) || ctx.townOf(id).joined) return false;
+  ctx.townOf(id).joined = true;
+  ctx.emit('joined', { town: id });
+  ctx.owner = null; // its buildings are the player's at the next look
+  ctx.emit('changed', null);
+  return true;
 }
 
 /** A town's character (the world plan's town carries it; a town handed over without one has none). */
@@ -115,13 +146,17 @@ export function installNeighbours(ctx: Ctx): void {
   function wantNow(id: string): WantDef | null {
     const town = ctx.townList.find((t) => t.id === id);
     if (!town) return null;
+    const all = wantsOf(ctx);
+    const met = townBag(s, id).met;
+    // (Neighbours 05) The want a lighthouse's hold names comes first, until it is met.
+    const hold = heldTown(ctx);
+    const pinned = hold?.town === id ? all.find((w) => w.name === hold.want) : undefined;
+    if (pinned && !met.includes(pinned.name)) return pinned;
     const kind = kindFor(ctx, characterOf(town));
     if (!kind) return null;
-    const all = wantsOf(ctx);
     const list = kind.wants.map((n) => all.find((w) => w.name === n)).filter((w): w is WantDef => !!w && w.good !== town.makes);
     if (list.length === 0) return null;
     const from = Math.max(0, list.findIndex((w) => w.good === town.wants));
-    const met = townBag(s, id).met;
     for (let i = 0; i < list.length; i++) {
       const w = list[(from + i) % list.length]!;
       if (!met.includes(w.name)) return w;
@@ -175,13 +210,14 @@ export function installNeighbours(ctx: Ctx): void {
   }
   /** What asking a town to join costs now: 800 for the first town asked, 1,200 after. */
   function joinPrice(id: string): number | null {
-    if (!ctx.townList.some((t) => t.id === id) || townOf(id).joined) return null;
+    if (!ctx.townList.some((t) => t.id === id) || townOf(id).joined || heldTown(ctx)?.town === id) return null;
     return JOIN.prices[Math.min(neighboursBag(s).joins, JOIN.prices.length - 1)]!;
   }
-  function joinWhy(id: string): 'unknown' | 'joined' | 'unfriendly' | 'gold' | null {
+  function joinWhy(id: string): ReturnType<Neighbours['joinWhy']> {
     if (!ctx.townList.some((t) => t.id === id)) return 'unknown';
     const t = townOf(id);
     if (t.joined) return 'joined';
+    if (heldTown(ctx)?.town === id) return 'lighthouse';
     if (stanceOf(t.standing) !== 'friendly') return 'unfriendly';
     return s.gold < joinPrice(id)! ? 'gold' : null;
   }
@@ -256,7 +292,7 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       const want = my.wantNow(id);
       if (kind) out.push({ key: kind.lines.greet[stance], town: town.name }, { key: kind.lines.makes, town: town.name, good: town.makes });
       if (want) out.push({ key: want.lines.asks, town: town.name, good: want.good });
-      if (kind && stance === 'friendly' && !st.joined) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
+      if (kind && stance === 'friendly' && !st.joined && my.joinPrice(id) !== null) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
       const red = s.nations['red-sails'];
       if (kind && s.forts.some((f) => f.id === 'red-sails') && !red?.noticed && !red?.beaten) out.push({ key: kind.lines.redSails, town: town.name });
       return out;
@@ -303,11 +339,7 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       if (!t || !ctx.canJoin(id)) return false;
       s.gold -= my.joinPrice(id)!;
       neighboursBag(s).joins++;
-      ctx.townOf(id).joined = true;
-      emit('joined', { town: id });
-      ctx.owner = null; // its buildings are the player's at the next look
-      emit('changed', null);
-      return true;
+      return joinTown(ctx, id);
     },
     setTowns(list_) {
       ctx.townList = [...list_];
