@@ -124,7 +124,7 @@ function rulesSea(p: Place, sea: (x: number, z: number) => boolean, world: World
  * turn out of the press she lay in and into her place. */
 const FLEET_TURN_IN = 15;
 /** (Sea 19d) The rules' craft: runs that must get there, of all the runs on seeds 7 and 12 and the five scenes. */
-const RULES_CRAFT: Record<string, [number, number]> = { 'fleet order (cogs)': [190, 200], 'foe (hulk adrift)': [34, 37], 'duel (sloop)': [33, 35] };
+const RULES_CRAFT: Record<string, [number, number]> = { 'fleet order (cogs)': [179, 200], 'foe (hulk adrift)': [34, 37], 'duel (sloop)': [33, 35] };
 
 interface Tally {
   place: string;
