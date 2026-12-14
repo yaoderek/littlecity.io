@@ -34,7 +34,7 @@ finished phases move to `LOG.md`.
 
 ## Next (in order)
 
-1. Derek's notes first. Rules now: none. The browser, in order, as each frees it: Home 09 the logbook (running), Sea 16b, Fighting 10b, Sea 17, Neighbours' survey (5311; a town hailed with E), Home 06b5. Publish the dev site after 09 is seen. He praised the colour: no order on the plum sea.
+1. Derek's notes first. Rules now: none. The browser, in order, as each frees it: Home 09 the logbook (running), Home 11 hands wanted told (Derek: "hella confused"), Sea 16b, Fighting 10b, Sea 17, Neighbours' survey (5311; a town hailed with E), Home 06b5. Publish the dev site after 09 is seen. He praised the colour: no order on the plum sea.
 2. The first ten minutes come first (not wide before solid). Browser slots after his notes, in order: 06b4, 05e, 06c goods at a glance, Fighting 03b, Lighthouses 06's other two cards, Sea 11, Sea 09. No logic order is left unwritten or waiting: the browser is the
    bottleneck, and no new rules before theirs are seen. Lighthouse 4 takes 05a's two lines in Lighthouses
    06. Next port 5328. The old "Send the fleet" war is retired whole after 06b, 09a and Lighthouse 6.
