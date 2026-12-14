@@ -47,3 +47,10 @@ Still wrong:
 Tests: src/ui/lights/guide, ripe.test.ts and the new scene test pass (91 in 6 files). tsc and eslint are clean on my files. The digest prints 78d81893…. No new player lines; old saves are untouched.
 
 Shared file: src/life/lights/ripe.system.ts, a *.system.ts, was edited as the ripe bubble's drawing (TOKEN params, a `top` in drawnAt, the `ripeTop` export).
+
+## Director's notes (after the merge, 2026-12-14)
+Merged at faa0fb4c (the Free build line, typecheck, eslint clean; guide, ripe and home scene tests pass). Seen by
+the director: `arrow-day.png` (the arrow stands clear above the bubble) and `bubble-night.png` (the bubble lit at
+night, easy to find): right. The edit to `src/life/lights/ripe.system.ts` is Empire's and stays. Left for fix
+cards: the pale House hover ghost after taps with Auto in hand (a visible bug), and the ripe note swapping places
+with other notes as bubbles come and go. The night bubble's cream near lit windows and its faint outline stand.

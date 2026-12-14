@@ -584,7 +584,7 @@ export default defineRules<FleetBag, Fleet>({
             const p = whereOf(k2);
             if (p && Math.hypot(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
           }
-        const r = wayRound(o, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam);
+        const r = wayRound(o, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam, undefined, false, held > 0);
         const way = new PointWay(r.points), lane = laneOf(way);
         const keeper = new Keeper(box.long, box.beam, lane, 0, o.heading);
         [keeper.x, keeper.z] = [o.x, o.z];

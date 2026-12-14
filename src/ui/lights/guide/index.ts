@@ -37,8 +37,9 @@ import { tapped, type Tapped } from './answer';
 import { flagOffered, flagShort } from './offer';
 import { flagSpot, roofSpot, type P2 } from './spot';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
-import { pierRuns } from '@/life/lights/sea/pier-run';
+import { pierRuns, pierSea } from '@/life/lights/sea/pier-run';
 import { seaOf } from '@/life/lights/sea/show';
+import { townsOf } from '@/life/lights/towns/show';
 import { todoDone, todoRows, type TodoRow } from './todo';
 import { advance, cardLine, dawnWaits, FLAG_HUSH, firstThing, keptOf, outOfSight, progressFrom, promisedSaid, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import './guide.css';
@@ -647,21 +648,25 @@ export function createGuide(o: {
 
   // ── the things in the town the hand points at ──
   const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (o.game.shape.terrain.height[columnIndex(x, z)] ?? 0) : 0);
-  // (Sea 16) A first pier's squares: the nearest run of three to the wreck that the rules' own test passes
-  // (src/life/lights/sea/pier-run.ts) and that the tray's Dock may stand on, one in plain sight preferred. Kept
-  // while she builds along it (the squares still to build stay marked); looked for again when the town changes.
+  // (Sea 16) A first pier's squares: the run src/life/lights/sea/pier-run.ts chooses (Sea 16b: the nearest by water
+  // to the wreck, off her hull, never one that closes water), the first the tray's Dock may stand on: one source,
+  // never swapped for another because it is out of sight. Kept while she builds along it (the squares still to
+  // build stay marked); looked for again when the town changes.
   let pierRun: P2[] | null | undefined, pierWas: P2[] | null = null;
   const dockAt = (q: P2): boolean => (o.game.world.blocks.get(key(q.x, 0, q.z)) as { kind?: string } | undefined)?.kind === 'dock';
   const pierLeft = (): (P2 & { y: number })[] => (pierRun ?? []).filter((q) => !dockAt(q)).map((q) => ({ ...q, y: SEA_Y }));
   const findPier = (kept: P2[] | null): P2[] | null => {
-    const seen = inSight();
-    if (kept && kept.every((q) => dockAt(q) || canBlock(q.x, q.z, 'dock')) && (kept.some(dockAt) || kept.every(seen))) return kept;
+    if (kept && kept.some(dockAt) && kept.every((q) => dockAt(q) || canBlock(q.x, q.z, 'dock'))) return kept;
+    // (The wreck as the beach lays her: her heading too, so the squares keep off her hull.)
     const wreck = o.source.wreck?.() ?? null;
     if (!wreck) return null;
-    const b = seaOf(o.stage)?.voyage.berth ?? null;
+    const v = seaOf(o.stage)?.voyage ?? null;
+    const height = o.game.shape.terrain.height;
+    // (The ways from her berth to the towns must stay open: the towns as the sea draws them.)
+    const sea = v ? pierSea({ size: Math.round(Math.sqrt(height.length)), height, blocks: o.game.world.blocks.keys(), from: v.berth, towns: townsOf(o.stage)?.towns ?? [] }) : null;
     const ground = { water: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) === 0, land: (x: number, z: number) => inColumnBounds(x, z) && level(x, z) > 0, block: (c: CellKey) => o.game.world.blocks.has(c) };
-    const runs = pierRuns(ground, wreck, { berth: b ? { x: b.x, z: b.z } : null }).slice(0, 10).filter((run) => run.every((q) => canBlock(q.x, q.z, 'dock')));
-    return runs.find((run) => run.every(seen)) ?? runs[0] ?? null;
+    const dock = (run: P2[]): boolean => run.every((q) => canBlock(q.x, q.z, 'dock'));
+    return pierRuns(ground, wreck, { sea, max: 10 }).find(dock) ?? null;
   };
   let spot: (P2 & { y: number }) | null = null;
   const findSpot = (): (P2 & { y: number }) | null => {

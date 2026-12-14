@@ -1,5 +1,5 @@
 // (Sea 16) The first boat's four steps as the guide says them: a pier, the mend, the lamp oil, the helm. A note
-// for each (and for the mend and the oil, the one said while gold is short), and each step's short name for
+// for each (the mend's, while she is still being brought in to her pier, says so; and for the mend and the oil, the one said while gold is short), and each step's short name for
 // the logbook. Nine languages; the names are docs/empire/glossary.md's (a Dock is the tray's piece).
 import { defineLines } from '@/i18n/content';
 
@@ -7,6 +7,7 @@ export default defineLines('boatsteps', {
   en: {
     'boatsteps.pier': 'Your boat needs a pier: three Docks in a row, out from the shore.',
     'boatsteps.mend': 'She lies at your pier. Tap the hammer to mend her for {gold} gold.',
+    'boatsteps.towing': 'She is being brought in to your pier.',
     'boatsteps.mend-short': 'Mending her costs {gold} gold. Earn {short} more: the town brings it in.',
     'boatsteps.oil': 'She cannot leave the light without lamp oil. Tap its crate on the pier.',
     'boatsteps.oil-short': 'She cannot leave the light without lamp oil. Earn {short} more gold for it.',
@@ -19,6 +20,7 @@ export default defineLines('boatsteps', {
   zh: {
     'boatsteps.pier': '你的船需要码头：从岸边向外连着放三块码头。',
     'boatsteps.mend': '她停在你的码头边。点一下锤子，花 {gold} 金币修好她。',
+    'boatsteps.towing': '她正被拖到你的码头边。',
     'boatsteps.mend-short': '修船要 {gold} 金币，还差 {short}：小镇会慢慢赚来。',
     'boatsteps.oil': '没有灯油，她离不开这片光。点一下码头上的灯油箱。',
     'boatsteps.oil-short': '没有灯油，她离不开这片光。再赚 {short} 金币来买。',
@@ -31,6 +33,7 @@ export default defineLines('boatsteps', {
   es: {
     'boatsteps.pier': 'Tu barca necesita un muelle: tres Muelles en fila, desde la orilla hacia el mar.',
     'boatsteps.mend': 'Está junto a tu muelle. Toca el martillo para repararla por {gold} de oro.',
+    'boatsteps.towing': 'La están llevando a tu muelle.',
     'boatsteps.mend-short': 'Repararla cuesta {gold} de oro. Gana {short} más: el pueblo lo trae.',
     'boatsteps.oil': 'No puede dejar la luz sin aceite de lámpara. Toca su caja en el muelle.',
     'boatsteps.oil-short': 'No puede dejar la luz sin aceite de lámpara. Gana {short} de oro más para comprarlo.',
@@ -43,6 +46,7 @@ export default defineLines('boatsteps', {
   fr: {
     'boatsteps.pier': 'Votre bateau a besoin d’une jetée : trois Pontons en ligne, depuis la rive vers le large.',
     'boatsteps.mend': 'Il est à votre jetée. Touchez le marteau pour le réparer pour {gold} or.',
+    'boatsteps.towing': 'On l’amène à votre jetée.',
     'boatsteps.mend-short': 'Le réparer coûte {gold} or. Gagnez-en encore {short} : la ville le rapporte.',
     'boatsteps.oil': 'Il ne peut pas quitter la lumière sans huile de lampe. Touchez sa caisse sur la jetée.',
     'boatsteps.oil-short': 'Il ne peut pas quitter la lumière sans huile de lampe. Gagnez encore {short} or pour l’acheter.',
@@ -55,6 +59,7 @@ export default defineLines('boatsteps', {
   pt: {
     'boatsteps.pier': 'Seu barco precisa de um cais: três Docas em fila, da margem para o mar.',
     'boatsteps.mend': 'Ele está no seu cais. Toque no martelo para consertá-lo por {gold} de ouro.',
+    'boatsteps.towing': 'Ele está sendo trazido até o seu cais.',
     'boatsteps.mend-short': 'Consertá-lo custa {gold} de ouro. Ganhe mais {short}: a vila traz.',
     'boatsteps.oil': 'Ele não pode deixar a luz sem óleo de lamparina. Toque na caixa dele no cais.',
     'boatsteps.oil-short': 'Ele não pode deixar a luz sem óleo de lamparina. Ganhe mais {short} de ouro para comprá-lo.',
@@ -67,6 +72,7 @@ export default defineLines('boatsteps', {
   ja: {
     'boatsteps.pier': '船には桟橋が必要です。岸から沖へ、桟橋を3つまっすぐ並べましょう。',
     'boatsteps.mend': '船は桟橋に着いています。ハンマーをタップして、金 {gold} で直しましょう。',
+    'boatsteps.towing': '船を桟橋まで運んでいます。',
     'boatsteps.mend-short': '修理には金 {gold} が必要です。あと {short}、町がかせいでくれます。',
     'boatsteps.oil': 'ランプ油がないと、光の外へ出られません。桟橋の木箱をタップしましょう。',
     'boatsteps.oil-short': 'ランプ油がないと、光の外へ出られません。あと金 {short} ためましょう。',
@@ -79,6 +85,7 @@ export default defineLines('boatsteps', {
   ko: {
     'boatsteps.pier': '배에는 부두가 필요해요. 물가에서 바다 쪽으로 부두 세 칸을 한 줄로 놓으세요.',
     'boatsteps.mend': '배가 부두에 있어요. 망치를 눌러 금 {gold}으로 고치세요.',
+    'boatsteps.towing': '배를 부두로 데려오는 중이에요.',
     'boatsteps.mend-short': '수리에는 금 {gold}이 들어요. {short} 더 모으세요. 마을이 벌어 와요.',
     'boatsteps.oil': '램프 기름 없이는 빛을 떠날 수 없어요. 부두의 기름 상자를 누르세요.',
     'boatsteps.oil-short': '램프 기름 없이는 빛을 떠날 수 없어요. 금 {short}을 더 모으세요.',
@@ -91,6 +98,7 @@ export default defineLines('boatsteps', {
   de: {
     'boatsteps.pier': 'Dein Boot braucht einen Steg: drei Stege in einer Reihe, vom Ufer hinaus.',
     'boatsteps.mend': 'Sie liegt an deinem Steg. Tippe auf den Hammer und flicke sie für {gold} Gold.',
+    'boatsteps.towing': 'Sie wird an deinen Steg gebracht.',
     'boatsteps.mend-short': 'Das Flicken kostet {gold} Gold. Verdiene noch {short}: die Stadt bringt es ein.',
     'boatsteps.oil': 'Ohne Lampenöl kann sie das Licht nicht verlassen. Tippe auf seine Kiste am Steg.',
     'boatsteps.oil-short': 'Ohne Lampenöl kann sie das Licht nicht verlassen. Verdiene noch {short} Gold dafür.',
@@ -103,6 +111,7 @@ export default defineLines('boatsteps', {
   tr: {
     'boatsteps.pier': 'Teknene bir iskele gerek: kıyıdan denize doğru yan yana üç İskele.',
     'boatsteps.mend': 'İskelende yatıyor. Çekice dokun, {gold} altına onar.',
+    'boatsteps.towing': 'İskelene getiriliyor.',
     'boatsteps.mend-short': 'Onarım {gold} altın tutar. {short} altın daha kazan: kasaba getirir.',
     'boatsteps.oil': 'Lamba yağı olmadan ışıktan ayrılamaz. İskeledeki sandığına dokun.',
     'boatsteps.oil-short': 'Lamba yağı olmadan ışıktan ayrılamaz. Onun için {short} altın daha kazan.',
