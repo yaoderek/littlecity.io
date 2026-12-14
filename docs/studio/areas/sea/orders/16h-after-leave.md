@@ -42,3 +42,10 @@ and Fighting's `05g-mended-after-a-lost-fight.md` (the 1.1 columns short).
 Fleet orders. The salvage boat's oars. The seed 7 give behind rock pillars.
 
 ## Result   (the builder fills this in, then stops)
+
+### Look first
+- `before-duel-lost.png`: after Leave she lies off the pier's end crossways, short of her berth; the mend and helm
+  pills stand over her; the keys' line is still laid out in the page under the toolbar (faded, not gone).
+- `before-beacon.png`: "Relight Firstlight · 400 gold" stands over her boat, not over the lighthouse tower.
+- `before-gun.png`: the scene opens with her 26.6 columns out at sea (48.5, 122.5; berth 58.3, 97.8); no gun tag
+  until she is at her pier, only the build bar's prices show.
