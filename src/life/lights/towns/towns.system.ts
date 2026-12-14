@@ -49,6 +49,8 @@ import { groundY, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker } from '../walker';
 import { LoadPlay } from './loading';
+import { cratesOf } from './crates';
+import { releasePierLife, stepPierLife } from './pier-life';
 import { townsOf, type LoadToCarry, type TownsShow } from './show';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -478,6 +480,9 @@ function stepLoads(st: State, show: TownsShow, dt: number): void {
   }
 }
 
+/** (Neighbours 04) Her crew's pace carrying crates (brisk: the Blocks tile waits for each crate's cards). */
+const CARRY_PACE = 1.8;
+
 /** Seconds her gangplank takes to slide out (or in). */
 const PLANK_TIME = 0.8;
 
@@ -520,7 +525,7 @@ function poseLink(h: InstanceHandle, a: { x: number; y: number; z: number }, b: 
  */
 function stepCrew(st: State, show: TownsShow, dt: number): void {
   const tr = show.trader;
-  for (const lot of show.sold.splice(0)) st.ashore += Math.max(1, Math.min(4, Math.ceil(lot.blocks / 5)));
+  for (const lot of show.sold.splice(0)) st.ashore += cratesOf(lot.blocks);
   const ship = st.ship;
   if (!tr || !ship || !st.drawn) return;
   // The crew on deck (made with her: they never appear from nowhere).
@@ -544,6 +549,8 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
   }
   const pile = show.pile;
   const down = { x: shore.x, y: shore.y, z: shore.z };
+  // (Neighbours 04) A wary town's trader comes with no crew on deck: they come up only to carry the crates bought.
+  const onDeck = show.pierLife?.()?.crew ?? true;
   st.crew.forEach((c, i) => {
     if (c.task === 'aboard') {
       // On deck at her spot, turned as she is (carried with her).
@@ -557,8 +564,10 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
         c.task = 'out';
         const spot = { x: pile.x + (i - 0.5) * 0.7, z: pile.z + 0.6 };
         c.w.at(on, st.yaw);
+        c.w.pace = CARRY_PACE;
         c.w.walk([top, down, ...st.paths.way(down, spot)]);
-      } else if (c.w.left <= 0.01) c.w.at(on, st.yaw);
+      } else if (!onDeck) c.w.hide();
+      else if (c.w.left <= 0.01) c.w.at(on, st.yaw);
     } else if (c.task === 'out' && c.w.arrived) {
       // Set down by the fire (their cards flew to the Blocks tile when they were paid for: start.ts).
       c.crate = false;
@@ -591,6 +600,7 @@ function release(st: State): void {
   st.deck = [];
   for (const c of st.crew) c.w.release();
   st.crew = [];
+  releasePierLife(st.stage);
   st.plankH?.release();
   st.plankH = null;
   st.plank = 0;
@@ -628,6 +638,7 @@ export default defineSystem<State>({
     stepBoat(st, show, dt, signals);
     stepLoads(st, show, dt);
     stepCrew(st, show, dt);
+    stepPierLife(st.stage, show, dt, signals);
   },
   dispose(st) {
     release(st);

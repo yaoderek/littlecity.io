@@ -70,6 +70,34 @@ export function berthRoute(way: SeaRoute, pier: Pier, lie: Lie<'trader'>): SeaRo
   return new SeaRoute([...pts, turn, at], false);
 }
 
+/** (Neighbours 04) How far off her way her town's fishing boats work (columns either side), and how far apart. */
+export const FISH_OFF = 4;
+export const FISH_APART = 6;
+
+/**
+ * (Neighbours 04) Where a friendly town's two fishing boats work off the player's shore: beside her way in, from a
+ * few columns out from her berth to about thirty, each FISH_OFF to one side, in open water (clear of anything
+ * solid and of the hulls lying there) and FISH_APART from each other. Fewer than two where the water is narrow.
+ */
+export function fishSpots(route: SeaRoute, solid: Solid | null, others: readonly HullBox[] = []): { x: number; z: number; heading: number }[] {
+  const out: { x: number; z: number; heading: number }[] = [];
+  const L = route.length;
+  for (let back = 10; back <= 32 && out.length < 2; back += 2) {
+    const p = route.at(Math.max(0, L - back));
+    for (const side of [1, -1]) {
+      const x = p.x + Math.cos(p.yaw) * FISH_OFF * side, z = p.z - Math.sin(p.yaw) * FISH_OFF * side;
+      const heading = (((((p.yaw * 180) / Math.PI) + 90 * side) % 360) + 360) % 360;
+      const box: HullBox = { x, z, heading, long: 2, beam: 1 };
+      if (solid && depthIn(solid, box) > SOLID_TOL) continue;
+      if (others.some((o) => hullGap(box, o) < 1.5)) continue;
+      if (out.some((q) => Math.hypot(q.x - x, q.z - z) < FISH_APART)) continue;
+      out.push({ x, z, heading });
+      break;
+    }
+  }
+  return out;
+}
+
 /** Her cruising pace, columns a second (the skiff's top is 1.5: a cog under all her canvas a little more). */
 export const CRUISE = 1.8;
 /** Her pace is held between these when she is timed to a call (columns a second). */

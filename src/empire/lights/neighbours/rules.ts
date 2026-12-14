@@ -96,6 +96,9 @@ export function joinTown(ctx: Ctx, id: string): boolean {
 }
 
 /** A town's character (the world plan's town carries it; a town handed over without one has none). */
+/** (Neighbours 04) A wary town's trader waits this many times TRADE.every between calls: 480 s (the kind entry's 'seldom'). */
+const SELDOM = 2;
+
 const characterOf = (t: Town): string | undefined => (t as Town & { character?: string }).character;
 
 export function installNeighbours(ctx: Ctx): void {
@@ -196,7 +199,9 @@ export function installNeighbours(ctx: Ctx): void {
     const deals = dealsOf(t, tr.calls);
     tr.calls++;
     tr.here = { town: t.id, deals, leavesAt: s.played + TRADE.waits };
-    tr.nextAt = s.played + TRADE.every;
+    // (Neighbours 04) Her kind's pier life by her stance: a wary town's trader comes seldom (twice the wait).
+    const seldom = kindFor(ctx, characterOf(t))?.pier[stanceOf(townOf(t.id).standing)].trader === 'seldom';
+    tr.nextAt = s.played + TRADE.every * (seldom ? SELDOM : 1);
     emit('trader', { town: t.id, deals });
     return true;
   }
