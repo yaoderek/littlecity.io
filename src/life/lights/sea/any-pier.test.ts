@@ -30,6 +30,8 @@ interface Lanes {
   arrived: number;
   stops: string[];
   through: string[];
+  /** (Sea 19g) How far each lane's end at her pier lies from her berth, and its end at the town from the town's (columns). */
+  short: { town: string; pier: number; far: number }[];
 }
 
 function anyPier(seed: number): { pier: string; lanes: Lanes }[] {
@@ -61,11 +63,13 @@ function anyPier(seed: number): { pier: string; lanes: Lanes }[] {
     const solid = solidOf(size, h, sea1, wrecks).solid;
     const col = (p: { x: number; z: number }): number => Math.floor(p.x) + Math.floor(p.z) * size;
     const home = col(berth);
-    const lanes: Lanes = { runs: 0, arrived: 0, stops: [], through: [] };
+    const lanes: Lanes = { runs: 0, arrived: 0, stops: [], through: [], short: [] };
     for (const t of plan.towns ?? []) {
       const way = traderWay(h, size, new Set(sea1), home, col(t.berth));
       if (!way || way.length <= 1) continue;
       const r = SeaRoute.round(SeaRoute.fromColumns([home, ...way], size), solid, cl, cb);
+      const p0 = r.points[0]!, p1 = r.points[r.points.length - 1]!;
+      lanes.short.push({ town: `${t.berth.x},${t.berth.z}`, pier: Math.hypot(p0.x - berth.x, p0.z - berth.z), far: Math.hypot(p1.x - t.berth.x, p1.z - t.berth.z) });
       for (const craft of ['ship', 'trader'] as const)
         for (const back of [false, true]) {
           // (As the game sails them: her ship 1.6 short of each end, the trader 1.6 short of the town's.)
@@ -100,6 +104,8 @@ describe('Sea 19f: lanes from any pier', () => {
     test(`seed ${seed}: from each pier the guide may mark, her ship and the trader come and go on every lane`, () => {
       const all = anyPier(seed);
       process.stderr.write(`seed ${seed}: ${all.length} piers, ${all.map((p) => `${p.pier}: ${p.lanes.arrived} of ${p.lanes.runs}`).join('; ')}\n`);
+      for (const p of all)
+        process.stderr.write(`seed ${seed}, pier ${p.pier}: lane ends from her berth ${p.lanes.short.map((l) => l.pier.toFixed(2)).join(' ')}; from the town's ${p.lanes.short.map((l) => l.far.toFixed(2)).join(' ')}\n`);
       expect(all.length).toBeGreaterThan(3);
       for (const p of all) expect(p.lanes.runs, `pier ${p.pier}: lanes`).toBeGreaterThan(3);
       expect(all.flatMap((p) => p.lanes.stops)).toEqual([]);
