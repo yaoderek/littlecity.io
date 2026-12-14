@@ -20,6 +20,7 @@
 //
 // Nothing here decides anything: counts, prices and buying are the Empire's.
 
+import { FLAG_TOWN } from '@/empire/lights/home/tuning';
 import { t } from '@/i18n';
 import { el } from '../dom';
 import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, type DrawerId, type ItemId } from '../pieces';
@@ -153,6 +154,16 @@ export function createLightsTray(
    * a small badge on its corner.
    */
   const paintButton = (button: HTMLElement, id: ItemId): void => {
+    // (Home 12d) The Flag's tip says when it truly plants: the first in her own town; after that, a Flag
+    // set far enough from every town she has starts a new one there.
+    if (id === 'flag') {
+      const hint = empire().knows('flag')
+        ? t('Flag: plant it {n} or more squares from your towns to start a new town there', { n: FLAG_TOWN.apart })
+        : t('Flag: plant it in your town and the town is yours');
+      const key = button.dataset.key;
+      const title = key ? t('{hint} ({key})', { hint, key }) : hint;
+      if (button.title !== title) button.title = title;
+    }
     const offer = offerOf(id);
     let pill = button.querySelector<HTMLElement>(':scope > .lc-price');
     let badge = button.querySelector<HTMLElement>(':scope > .lc-held');

@@ -29,8 +29,7 @@ export interface ChapterFacts {
   bridge?: boolean;
   squad?: boolean;
   redSails?: boolean;
-  /** Chapter 5: happiness, a shipyard standing, a ship launched (people is `people`). */
-  happiness?: number;
+  /** Chapter 5: a shipyard standing, a ship launched (people is `people`; an Empire's bar has no happiness, Home 12d). */
   shipyard?: boolean;
   launched?: boolean;
   /** Chapter 4: a deal done with a survivor town; a raid seen off, or its ruins all mended. */
@@ -43,7 +42,7 @@ const LINES: Record<number, string> = {
   2: phrase('Settle twelve people, get a stall earning and raise the flag'),
   3: phrase('Repair the boat and relight a dead beacon'),
   4: phrase('Trade with a survivor town, and see off a raid or mend after it'),
-  5: phrase('Grow to 80 people, make them happy, and launch a ship from a shipyard'),
+  5: phrase('Grow to 80 people and launch a ship from a shipyard'),
   // Chapter 6, its first half (Stage 5a): the Red Sails; the other two nations come in Stage 5b.
   6: phrase('Build a bridge, train a squad, and beat the Red Sails'),
 };
@@ -57,8 +56,8 @@ export function goalOf(chapter: number, f: ChapterFacts): Goal {
   if (chapter === 5)
     return {
       line: LINES[5]!,
-      done: (f.people >= CH5.people ? 1 : 0) + ((f.happiness ?? 0) >= CH5.happiness ? 1 : 0) + (f.shipyard ? 1 : 0) + (f.launched ? 1 : 0),
-      of: 4,
+      done: (f.people >= CH5.people ? 1 : 0) + (f.shipyard ? 1 : 0) + (f.launched ? 1 : 0),
+      of: 3,
     };
   return { line: LINES[6]!, done: (f.bridge ? 1 : 0) + (f.squad ? 1 : 0) + (f.redSails ? 1 : 0), of: 3 };
 }

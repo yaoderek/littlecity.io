@@ -15,7 +15,6 @@ export function installProgress(ctx: Ctx): void {
       stallEarning: ctx.list.some((p) => p.kind === 'stall' && p.staffed && p.rate > 0),
       flags: ctx.flags,
       boatRepaired: s.boatRepaired,
-      happiness: ctx.happiness,
       bridge: s.bridgeBuilt,
       squad: s.squads.some((q) => q.state !== 'training'),
       redSails: !!s.nations['red-sails']?.beaten,
