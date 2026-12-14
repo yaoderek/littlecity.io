@@ -41,3 +41,24 @@ or anything of 16b's scenes: name it in Asks if the cause is there.
 Where the marked squares go (16b). The salvage (17). How well anyone fights.
 
 ## Result   (the builder fills this in, then stops)
+
+### Line 1: why lane 1 is held at its town end (read from the check on 6c3153d4, before any code)
+- **Not the berth's end of the lane, and not the check's piers.** The trader's way to town 1 (`traderWay`) ends the same
+  from the old berth (57,103) and the new (57,101): ... 99,165 100,166 101,166 102,167 ... 106,169, along the shore of
+  row 164-165. What changes is only the lane's length (89.3 columns from the new berth), so where `layRound` samples it
+  (every half column from the berth) falls 0.3 columns differently near the town.
+- **The refusal: the lane search lays a piece her hull does not fit.** The town berth's end lies in the town's quay, so
+  `layRound` takes the last stretch round from LAY_BACK (3 columns) before it, from a kept sample of the lane: from the
+  new berth that is 101.50,166.38 (from the old, 101.29,166.69). From 101.29,166.69 the straight line to the berth's
+  approach fits and is laid. From 101.50,166.38 it does not, so `round` searches; its pull-straight always takes the
+  first grid cell (101.75,166.75) even where her hull does not fit to it. That first piece turns her 29 degrees from the
+  lane (yaw 63 to 34) at a point 1.4 columns off the shore, and pivoting there swings her stern 0.39 into the land column
+  101,164 (0.24 at its middle). The laid lane itself runs through land at s 92.1.
+- **Then the Keeper (correctly) refuses.** Every try lays her deeper in land than she lies, every offset too (the
+  shore on one side, the piece's own heading on the other), so she is held at s 90.0 (route s 91.6, 101.3,166.3), and
+  coming home held at 3.8 the same piece from the other side. 19d's back-clear (`comeClear`) is the rules' craft's only
+  and plays no part on a lane.
+- So: a way laid round from wherever a sample happens to fall, with a first piece nobody checks her hull along.
+  Fix (line 2), in `layRound`: a stretch taken round whose pieces her hull does not fit along is taken round again from
+  further back along the kept way (another LAY_BACK, a few times), keeping the first that fits all along; and nothing
+  else changes where the first one fits.
