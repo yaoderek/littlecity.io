@@ -103,15 +103,21 @@ function weed(b: MeshBuilder, x: number, z: number, r: number, seed: number): vo
 
 // ──────────────────────────────────────────────────────────── the wreck ──
 
+/** A stone's footprint on the water: its middle and the radius its two mounds keep within (`stone`: 1.2 × r). */
+export const STONE_REACH = 1.2;
+
+/** The reef's rocks (x, z, r, h) in its own frame: where they are drawn (`reefMesh`), for whatever must keep off them. */
+export const REEF_ROCKS: readonly (readonly [number, number, number, number])[] = [
+  [0, -0.2, 0.55, 0.16], [0.55, 0.35, 0.4, 0.22], [-0.6, 0.5, 0.36, 0.12], [-0.3, -0.9, 0.42, 0.2], [0.75, -0.6, 0.3, 0.14],
+  [-0.95, -0.25, 0.26, 0.1], [0.2, 0.95, 0.3, 0.1], [1.05, 0.05, 0.22, 0.09],
+];
+
 /** Rocks awash, about 2.6 by 1.8, the waterline at y = 0. */
 export function reefMesh(): MeshData {
   return cached('finds-reef', () => {
     const b = new MeshBuilder({ ink: 'finds-reef' });
     b.setColor(F.reef).setPattern(PATTERN.rock).setInk('rocks');
-    const rocks: [number, number, number, number][] = [
-      [0, -0.2, 0.55, 0.16], [0.55, 0.35, 0.4, 0.22], [-0.6, 0.5, 0.36, 0.12], [-0.3, -0.9, 0.42, 0.2], [0.75, -0.6, 0.3, 0.14],
-      [-0.95, -0.25, 0.26, 0.1], [0.2, 0.95, 0.3, 0.1], [1.05, 0.05, 0.22, 0.09],
-    ];
+    const rocks = REEF_ROCKS;
     rocks.forEach(([x, z, r, h], i) => stone(b, x, -0.04, z, r, h * 1.3, i + 1));
     b.setColor(F.reefTop).setInk('rock-tops');
     stone(b, 0.55, 0.14, 0.35, 0.16, 0.1, 9);
@@ -489,13 +495,28 @@ export function reefCapMesh(look: number): MeshData {
   return cached(`finds-reef-cap-${k}`, () => {
     const b = new MeshBuilder({ ink: 'finds-reef-cap' });
     b.setColor(F.reef).setPattern(PATTERN.rock).setInk('rocks');
-    for (let i = 0; i < 4; i++) {
-      const a = rnd(k, i) * Math.PI * 2, r = 0.12 + 0.22 * rnd(k, i + 5);
-      stone(b, Math.cos(a) * r, -0.03, Math.sin(a) * r, 0.16 + 0.1 * rnd(k, i + 9), 0.14 + 0.12 * rnd(k, i + 11), k * 7 + i);
-    }
+    reefCapRocks(k).forEach(([x, z, r], i) => stone(b, x, -0.03, z, r, 0.14 + 0.12 * rnd(k, i + 11), k * 7 + i));
     b.setColor(F.reefTop).setInk('rock-tops');
     stone(b, 0.05, 0.05, -0.05, 0.14, 0.16, k + 30);
     return b.build();
+  });
+}
+
+/** The rocks heaped on a reef's column (x, z, r) in its own frame, for its look (`reefCapMesh`). */
+export function reefCapRocks(look: number): [number, number, number][] {
+  const k = Math.abs(Math.round(look)) % 3;
+  return [0, 1, 2, 3].map((i) => {
+    const a = rnd(k, i) * Math.PI * 2, r = 0.12 + 0.22 * rnd(k, i + 5);
+    return [Math.cos(a) * r, Math.sin(a) * r, 0.16 + 0.1 * rnd(k, i + 9)];
+  });
+}
+
+/** The rocks round a reef column's foot (x, z, r) in its own frame, for its look (`reefFootMesh`). */
+export function reefFootRocks(look: number): [number, number, number][] {
+  const k = Math.abs(Math.round(look)) % 3;
+  return [0, 1, 2].map((i) => {
+    const a = rnd(k, i + 40) * Math.PI * 2;
+    return [Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.18];
   });
 }
 
@@ -505,10 +526,7 @@ export function reefFootMesh(look: number): MeshData {
   return cached(`finds-reef-foot-${k}`, () => {
     const b = new MeshBuilder({ ink: 'finds-reef-foot' });
     b.setColor(F.reef).setPattern(PATTERN.rock).setInk('rocks');
-    for (let i = 0; i < 3; i++) {
-      const a = rnd(k, i + 40) * Math.PI * 2;
-      stone(b, Math.cos(a) * 0.62, -0.05, Math.sin(a) * 0.62, 0.18, 0.1, k * 5 + i + 50);
-    }
+    reefFootRocks(k).forEach(([x, z, r], i) => stone(b, x, -0.05, z, r, 0.1, k * 5 + i + 50));
     weed(b, 0, 0, 0.55, k + 60);
     b.setColor(F.foam).setPattern(PATTERN.foam).setInk('foam');
     flatRing(b, 0.012, 0.6, 0.82, 16);
