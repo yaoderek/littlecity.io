@@ -90,7 +90,7 @@ export function installHome(ctx: Ctx): void {
   }
   /** Home 03: what reaches each home, the homes lived in, the wishes shown, the loads waiting unsold at each seller. */
   const goods = home03();
-  /** Home 03b: the homes the town's people can get to, and the people carried by boat. */
+  /** Home 03b, 12c: every home is lived in the moment it stands; the homes fill in the order built. */
   const reach = reachOf(ctx);
   /** The columns of trees, fountains, gardens and plazas: read once a look. */
   const greenOf = new WeakMap<object, Set<string>>();
@@ -144,7 +144,7 @@ export function installHome(ctx: Ctx): void {
       m.set(g, (m.get(g) ?? 0) + l.carried * (1 - sells / a));
     }
     goods.homes = eaten({ homes: ctx.homeList, found: ctx.found, staffed, stocked, walks: ctx.walks, green: greenCols() });
-    // Only the reached homes are lived in (Home 03b).
+    // Every home is lived in, filled in the order built (Home 12c).
     goods.lived = new Set(reach.filled().keys());
     // Apples eaten at home teach the orchard; a wish whose good now reaches its home is answered (once).
     if (goods.homes.some((h) => h.goods.has('apples'))) ideas.mark('orchard');
@@ -193,7 +193,7 @@ export function installHome(ctx: Ctx): void {
     // (./staff.ts `workDoors`). The taught trades (woodcutter, fisher, gatherer) are hands added, as before.
     const n = Math.max(1, ctx.homeTownsAt.length);
     const peopleIn = new Array<number>(n).fill(0);
-    // The reached homes fill in the order they were built; an unreached one stays empty (Home 03b).
+    // The homes fill in the order they were built, every one of them (Home 12c).
     const filled = reach.filled();
     const lived = new Set<number>();
     for (const [id, k] of filled) {
@@ -832,7 +832,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       const staffed = new Set(ctx.list.filter((p) => p.staffed).map((p) => p.key));
       return wouldAnswer({ home: q.home, door: h.door, good: q.good, piece, at, walks: ctx.walks, found: ctx.found, staffed });
     },
-    // People start from the first town (Home 03b).
+    // Home 03b's boat, kept on the API: nobody is carried and no home is unreached (Home 12c).
     embark: (n) => home.reach.embark(n),
     land: (n, at) => home.reach.land(n, at),
     carrying: () => home.reach.carrying(),

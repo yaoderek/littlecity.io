@@ -782,21 +782,14 @@ export interface Empire {
   /** A seller's unsold loads above ten, by good, summed over the town's sellers (a trader's to buy). */
   stock(good: Good): number;
 
-  // ── Home 03b: people start from the first town ──
-  /**
-   * Take up to n people with no home onto a boat at the first town's pier (the landing by the fire). Answers how
-   * many went. They stay the town's people (`people` counts them), carried until `land`.
-   */
+  // ── Home 03b: people start from the first town (retired by Home 12c: every home is lived in the moment it stands) ──
+  /** Does nothing and answers 0: nobody is carried by boat any more (Home 12c). */
   embark(n: number): number;
-  /**
-   * Set down up to n of those carried at `at` (ground within three columns of it); every home within 30 steps
-   * on foot of that place counts as reached from then on. Answers how many came ashore (0: none carried, or no
-   * ground there).
-   */
+  /** Does nothing and answers 0: nobody is carried, so nobody comes ashore (Home 12c). */
   land(n: number, at: CellKey): number;
-  /** How many people the boat is carrying now (`carried`, a gathering's stop, is another thing). */
+  /** Always 0: nobody is carried (`carried`, a gathering's stop, is another thing). */
   carrying(): number;
-  /** The homes no walk from the first town's pier reaches (nor 30 steps from a place landed at): empty, and why. */
+  /** Always empty: every home is lived in, however it lies (Home 12c). */
   unreached(): readonly Unreached[];
 
   // ── Home 06d: the rules' own answers the interface has guessed at ──
@@ -874,7 +867,7 @@ export type WishAnswer =
       from: { key: string; kind: ProducerKind; at: CellKey; steps: number } | null;
     };
 
-/** A home people cannot get to (Home 03b): its door, and why (`no-walk`: no walk from the first town's pier). */
+/** A home people could not get to (Home 03b); none since Home 12c, kept for the API's shape. */
 export interface Unreached {
   home: number;
   at: CellKey;
