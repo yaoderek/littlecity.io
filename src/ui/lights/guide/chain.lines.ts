@@ -1,5 +1,5 @@
 // The guide's notes from the first Block bought to the Flag (Home 06b): the town's first chain, one piece
-// named at a time (a wheat field, the Windmill, a bakery, hands for them), a wish over a door, and the one
+// named at a time (a wheat field, the Windmill, a bakery), a wish over a door, and the one
 // note after the Flag. All nine languages.
 import { defineLines } from '@/i18n/content';
 
@@ -26,10 +26,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': 'More goods to the homes, then the Flag',
     'firstchain.card-flag': 'Next: raise the Flag',
     'firstchain.wants': 'A wish: tap to see what would answer it',
-    'firstchain.answer-home': '{piece}: nobody to work it. One more home brings a worker.',
-    'firstchain.answer-homes': '{piece}: nobody to work it. More homes bring more hands.',
-    'firstchain.answer-boat': '{piece}: nobody to work it. A boat is coming for your empty home.',
-    'firstchain.answer-near': '{piece}: nobody lives near enough. Set a home beside it.',
     'firstchain.answer-nearer': '{piece}: too far from this door. Set one nearer.',
   },
   zh: {
@@ -54,10 +50,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': '让更多货物送到家，就能升旗',
     'firstchain.card-flag': '下一步：升起旗帜',
     'firstchain.wants': '一个心愿：点一下，看看什么能满足它',
-    'firstchain.answer-home': '{piece}：没有人手。再盖一间房，就来一个干活的人。',
-    'firstchain.answer-homes': '{piece}：没有人手。房子多了，人手才多。',
-    'firstchain.answer-boat': '{piece}：没有人手。船正往你的空房子来。',
-    'firstchain.answer-near': '{piece}：附近没人住。在它旁边盖一间房。',
     'firstchain.answer-nearer': '{piece}：离这扇门太远。在近处再放一个。',
   },
   es: {
@@ -82,10 +74,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': 'Más bienes a las casas y la Bandera',
     'firstchain.card-flag': 'Ahora: iza la Bandera',
     'firstchain.wants': 'Un deseo: toca para ver qué lo cumpliría',
-    'firstchain.answer-home': '{piece}: nadie lo trabaja. Una casa más trae a alguien.',
-    'firstchain.answer-homes': '{piece}: nadie lo trabaja. Más casas, más manos.',
-    'firstchain.answer-boat': '{piece}: nadie lo trabaja. Viene un bote a tu casa vacía.',
-    'firstchain.answer-near': '{piece}: nadie vive cerca. Pon una casa al lado.',
     'firstchain.answer-nearer': '{piece}: muy lejos de esta puerta. Pon uno más cerca.',
   },
   fr: {
@@ -110,10 +98,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': 'Plus de biens aux maisons, puis le Drapeau',
     'firstchain.card-flag': 'Ensuite : hisser le Drapeau',
     'firstchain.wants': 'Un souhait : touchez pour voir ce qui l’exaucerait',
-    'firstchain.answer-home': '{piece} : personne n’y travaille. Une maison de plus amène quelqu’un.',
-    'firstchain.answer-homes': '{piece} : personne n’y travaille. Plus de maisons, plus de bras.',
-    'firstchain.answer-boat': '{piece} : personne n’y travaille. Un bateau vient pour ta maison vide.',
-    'firstchain.answer-near': '{piece} : personne n’habite assez près. Pose une maison à côté.',
     'firstchain.answer-nearer': '{piece} : trop loin de cette porte. Poses-en un plus près.',
   },
   pt: {
@@ -138,10 +122,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': 'Mais bens nas casas e a Bandeira',
     'firstchain.card-flag': 'A seguir: hastear a Bandeira',
     'firstchain.wants': 'Um desejo: toque para ver o que o atenderia',
-    'firstchain.answer-home': '{piece}: ninguém trabalha aqui. Mais uma casa traz alguém.',
-    'firstchain.answer-homes': '{piece}: ninguém trabalha aqui. Mais casas, mais mãos.',
-    'firstchain.answer-boat': '{piece}: ninguém trabalha aqui. Vem um barco para a sua casa vazia.',
-    'firstchain.answer-near': '{piece}: ninguém mora perto. Ponha uma casa ao lado.',
     'firstchain.answer-nearer': '{piece}: longe demais desta porta. Ponha uma mais perto.',
   },
   ja: {
@@ -166,10 +146,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': '家にもっと品物を、そして旗を',
     'firstchain.card-flag': '次：旗を揚げる',
     'firstchain.wants': '願いごと：タップして、かなえるものを見る',
-    'firstchain.answer-home': '{piece}：働く人がいません。家をもう一軒建てると来ます。',
-    'firstchain.answer-homes': '{piece}：働く人がいません。家がふえれば人手もふえます。',
-    'firstchain.answer-boat': '{piece}：働く人がいません。空き家に船が向かっています。',
-    'firstchain.answer-near': '{piece}：近くに住む人がいません。となりに家を建てましょう。',
     'firstchain.answer-nearer': '{piece}：この戸口から遠すぎます。近くにもうひとつ置きましょう。',
   },
   ko: {
@@ -194,10 +170,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': '집에 물건을 더 보내면 깃발',
     'firstchain.card-flag': '다음: 깃발 올리기',
     'firstchain.wants': '소원: 눌러서 무엇이 들어줄지 보기',
-    'firstchain.answer-home': '{piece}: 일할 사람이 없어요. 집 한 채를 더 지으면 와요.',
-    'firstchain.answer-homes': '{piece}: 일할 사람이 없어요. 집이 늘면 일손도 늘어요.',
-    'firstchain.answer-boat': '{piece}: 일할 사람이 없어요. 빈 집으로 배가 오고 있어요.',
-    'firstchain.answer-near': '{piece}: 가까이 사는 사람이 없어요. 옆에 집을 지으세요.',
     'firstchain.answer-nearer': '{piece}: 이 문에서 너무 멀어요. 가까이에 하나 더 두세요.',
   },
   de: {
@@ -222,10 +194,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': 'Mehr Waren zu den Häusern, dann die Flagge',
     'firstchain.card-flag': 'Als Nächstes: die Flagge hissen',
     'firstchain.wants': 'Ein Wunsch: Tippen zeigt, was ihn erfüllt',
-    'firstchain.answer-home': '{piece}: niemand arbeitet hier. Ein Haus mehr bringt jemanden.',
-    'firstchain.answer-homes': '{piece}: niemand arbeitet hier. Mehr Häuser, mehr Hände.',
-    'firstchain.answer-boat': '{piece}: niemand arbeitet hier. Ein Boot kommt zu deinem leeren Haus.',
-    'firstchain.answer-near': '{piece}: niemand wohnt nah genug. Setz ein Haus daneben.',
     'firstchain.answer-nearer': '{piece}: zu weit von dieser Tür. Setz einen näher.',
   },
   tr: {
@@ -250,10 +218,6 @@ export default defineLines('firstchain', {
     'firstchain.card-goods': 'Evlere daha çok mal, sonra Bayrak',
     'firstchain.card-flag': 'Sırada: Bayrağı çek',
     'firstchain.wants': 'Bir dilek: neyin karşılayacağını görmek için dokun',
-    'firstchain.answer-home': '{piece}: çalışan yok. Bir ev daha bir işçi getirir.',
-    'firstchain.answer-homes': '{piece}: çalışan yok. Daha çok ev, daha çok el.',
-    'firstchain.answer-boat': '{piece}: çalışan yok. Boş evine bir tekne geliyor.',
-    'firstchain.answer-near': '{piece}: yakında oturan yok. Yanına bir ev koy.',
     'firstchain.answer-nearer': '{piece}: bu kapıya çok uzak. Daha yakına bir tane koy.',
   },
 });

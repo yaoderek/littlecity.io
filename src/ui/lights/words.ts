@@ -33,23 +33,20 @@ export const rateText = (rate: number): string => t('+{rate}/s', { rate: rateNum
 
 export interface GoldRow {
   kind: string;
-  /** How many of this kind earn (staffed). */
+  /** How many of this kind earn. */
   n: number;
   rate: number;
-  /** Of this kind, how many stand idle for want of a worker. */
-  idle: number;
 }
 
-/** Where the rate comes from: one row a kind, biggest first; kinds with only idle ones last. */
+/** Where the rate comes from: one row a kind, biggest first. (Home 12b: every place works, so no row says otherwise.) */
 export function goldRows(producers: readonly Producer[]): GoldRow[] {
   const rows = new Map<string, GoldRow>();
   for (const p of producers) {
+    if (!p.staffed) continue;
     let r = rows.get(p.kind);
-    if (!r) rows.set(p.kind, (r = { kind: p.kind, n: 0, rate: 0, idle: 0 }));
-    if (p.staffed) {
-      r.n++;
-      r.rate += p.rate;
-    } else r.idle++;
+    if (!r) rows.set(p.kind, (r = { kind: p.kind, n: 0, rate: 0 }));
+    r.n++;
+    r.rate += p.rate;
   }
   return [...rows.values()].sort((a, b) => b.rate - a.rate || b.n - a.n || a.kind.localeCompare(b.kind));
 }

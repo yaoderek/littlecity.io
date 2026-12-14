@@ -52,11 +52,11 @@ describe.each([7, 12])('ready=wish, seed %i: what answers each wish', (seed) => 
     expect(w.length, why).toBeGreaterThan(0);
     for (const { wish, answer } of answers) {
       expect(answer, why).not.toBeNull();
-      if (wish.why === 'far') expect(['nearer', 'hands'], why).toContain(answer!.kind);
+      if (wish.why === 'far') expect(answer!.kind, why).toBe('nearer');
       // The nearest standing is counted on foot, and (being nearest and still not reaching) lies beyond the range.
       if (answer!.kind === 'nearer' && answer!.nearest?.onFoot) expect(answer!.nearest.steps, why).toBeGreaterThan(answer!.within.steps);
-      // Grain is held by no seller: what answers it is a wheat field nearer, or hands on one.
-      if (wish.good === 'grain' && answer!.kind !== 'hands') expect(answer, why).toMatchObject({ kind: 'nearer', piece: 'wheat-field', from: null });
+      // Grain is held by no seller: what answers it is a wheat field nearer.
+      if (wish.good === 'grain') expect(answer, why).toMatchObject({ kind: 'nearer', piece: 'wheat-field', from: null });
     }
   });
 });

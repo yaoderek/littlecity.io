@@ -79,8 +79,6 @@ export interface Facts {
   goldShown: boolean;
   /** (Home 06a) What one Block costs in gold now. */
   blockPrice: number;
-  /** A building of the player's stands shut for want of a worker. */
-  shut: boolean;
   /** The Flag: held unplaced, raised. Null: not on the tray. */
   flag: { held: number; raised: boolean } | null;
   ripe: boolean;
@@ -119,17 +117,14 @@ export interface Facts {
 }
 
 /**
- * (Home 06b3) A tapped wish's answer as the note says it, from the rules' `wishAnswer`. `hands`: the `piece`
- * that makes the good is shut for want of a worker, and `by` is the plain thing to do about it: `home` (one
- * more home brings the worker), `homes` (more than one will), `boat` (a home already stands empty: the boat
- * is on its way), `near` (the workers are there, none lives near enough: a home beside it). `nearer`: the
- * good is made, and a `piece` of the bar set nearer this door would bring it.
+ * (Home 06b3) A tapped wish's answer as the note says it, from the rules' `wishAnswer`. `nearer`: the good is
+ * made, and a `piece` of the bar set nearer this door would bring it. (Home 12b: the `hands` answer is gone;
+ * every place works the moment it stands.)
  */
 export interface Asked {
-  kind: 'hands' | 'nearer';
+  kind: 'nearer';
   /** The producer's kind the note names (../words.ts `kindName`). */
   piece: string;
-  by?: 'home' | 'homes' | 'boat' | 'near';
 }
 
 /** Where the hand points: a thing of the interface (a soft ring), or a thing in the town (the small arrow). */
@@ -139,10 +134,10 @@ export type Target =
   | { over: string }
   /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
-  /** (Home 06b3) `answer`: a square where the piece in hand would answer the tapped wish (the rules' `wouldAnswer`), or a home would stand by the shut piece. */
+  /** (Home 06b3) `answer`: a square where the piece in hand would answer the tapped wish (the rules' `wouldAnswer`). */
   /** (Home 06b) `field`: the next square for the garden patch; `mill`: a square beside the patch; `plaza`: a square near the Windmill; `shop`: a square against the plaza; `loaves`: where the chain's loads set out. */
   /** (Sea 16) `pier`: the three squares in the water where a first pier would pass the rules' test, marked (those not yet built). */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'shut' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' | 'pier' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'cart' | 'field' | 'mill' | 'plaza' | 'shop' | 'loaves' | 'flagpole' | 'answer' | 'pier' };
 
 export interface Step {
   id: string;
@@ -234,17 +229,14 @@ export function cardStop(f: Facts): CardStop | null {
 }
 /** (Home 06b3) A tapped wish's answer, in the note's words: the piece by name, then the plain thing to do. */
 export function askedText(a: Asked): string {
-  const piece = kindName(a.piece);
-  if (a.kind === 'nearer') return chain.line('firstchain.answer-nearer', { piece });
-  return chain.line(a.by === 'near' ? 'firstchain.answer-near' : a.by === 'boat' ? 'firstchain.answer-boat' : a.by === 'homes' ? 'firstchain.answer-homes' : 'firstchain.answer-home', { piece });
+  return chain.line('firstchain.answer-nearer', { piece: kindName(a.piece) });
 }
 /** Where a tapped wish's answer points: the piece on the bar, and once it is in hand, a marked square. */
 function askedPoint(f: Facts): readonly Target[] {
   const a = f.asked;
-  if (!a || a.by === 'boat') return [];
-  const piece = a.kind === 'hands' ? 'house' : a.piece;
-  if (f.inHand !== piece) return [item(piece), BUILD];
-  return a.kind === 'hands' && a.by !== 'near' ? [{ world: 'beside' }] : [{ world: 'answer' }];
+  if (!a) return [];
+  if (f.inHand !== a.piece) return [item(a.piece), BUILD];
+  return [{ world: 'answer' }];
 }
 const flagQuiet = (f: Facts, s: number): boolean => f.flagFor !== null && f.flagFor !== undefined && f.flagFor < s;
 const firstNight = (f: Facts): boolean => f.chapter <= 1 && f.night > 0 && f.night < 1;
@@ -442,8 +434,8 @@ export const STEPS: readonly Step[] = [
   {
     // Home 06a, step 4: the Blocks count has grown its price tag (../tray.ts, with the gold count); she buys one.
     // (Home 06a2: a moment too, the price tag's arrival, so it stands here before the morning's standing notes.
-    // After them it was never said in the built game: "No empty homes…" or "…is shut. Build a home beside it."
-    // held the turn for as long as she had a Block.)
+    // After them it was never said in the built game: "No empty homes…" held the turn for as long as she had a
+    // Block.)
     id: 'buy-block',
     chapter: 2,
     kind: 'do',
@@ -640,16 +632,6 @@ export const STEPS: readonly Step[] = [
     done: stallUp,
     text: (f) => (f.inHand === 'stall' ? t('Now tap the ground near your homes to set the Stall down.') : t('The Stall is yours. Pick it from the tray and set it down.')),
     point: setDown('stall'),
-  },
-  {
-    id: 'shut',
-    chapter: 2,
-    kind: 'do',
-    goal: true,
-    // (Home 06b3: not between the first Block bought and the Flag, where it asked for hands: the wish says it.)
-    when: (f) => morning(f) && f.shut && f.blocks > 0 && !(f.chapter === 2 && f.knows.buying),
-    text: () => t('A building with nobody to work it is shut. Build a home beside it.'),
-    point: (f) => (f.inHand === 'house' ? [{ world: 'shut' }] : [item('house')]),
   },
   {
     id: 'ripe',
@@ -962,7 +944,6 @@ export function factsAt(over: Partial<Facts> = {}): Facts {
     inHand: 'house',
     fire: { level: 0, price: 60 },
     stall: null,
-    shut: false,
     flag: null,
     ripe: false,
     pencil: false,

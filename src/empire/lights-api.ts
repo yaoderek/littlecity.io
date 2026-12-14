@@ -857,8 +857,7 @@ export interface FlagOffer {
  * `piece` stands near enough this home: one must stand within `within.steps` steps on foot of `within.at` (the
  * home's door; steps along the grid are the least that is); `nearest` is the nearest standing now and its steps,
  * on foot (`onFoot`) or, where no walk is known, along the grid; `from`, for a seller, the staffed maker its loads come from (a seller takes a load from at
- * most `from.steps` steps). `hands` (Hands wanted, Home 06d): no
- * longer given since Home 12 (every place works); kept until the interface drops its case.
+ * most `from.steps` steps). (Home 12b: the old `hands` answer is gone; every place works the moment it stands.)
  */
 export type WishAnswer =
   | { kind: 'build'; good: Good; piece: ProducerKind; entry: string | null; offered: boolean }
@@ -869,8 +868,7 @@ export type WishAnswer =
       within: { at: CellKey; steps: number };
       nearest: { key: string; at: CellKey; steps: number; onFoot: boolean } | null;
       from: { key: string; kind: ProducerKind; at: CellKey; steps: number } | null;
-    }
-  | { kind: 'hands'; good: Good; piece: { key: string; kind: ProducerKind; at: CellKey }; short: number; people: number };
+    };
 
 /** A home people cannot get to (Home 03b): its door, and why (`no-walk`: no walk from the first town's pier). */
 export interface Unreached {

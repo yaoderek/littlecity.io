@@ -56,7 +56,7 @@ describe('the loaf under fifteen (a measurement)', () => {
       for (let s = 0; s < 300; s += 1) {
         at = play(e, 1, at);
         const staffedNow = e.producers().filter((p) => p.staffed).map((p) => p.kind).join(',');
-        const said = (a: ReturnType<typeof e.wishAnswer>) => (!a ? 'none' : a.kind === 'hands' ? `hands(${a.piece.kind},short ${a.short},+${a.people}p)` : a.kind === 'build' ? `build(${a.piece})` : `nearer(${a.piece})`);
+        const said = (a: ReturnType<typeof e.wishAnswer>) => (!a ? 'none' : a.kind === 'build' ? `build(${a.piece})` : `nearer(${a.piece})`);
         const wishNow = e.wishes().map((w) => `${w.home}:${w.good}=${said(e.wishAnswer(w))}`).join(' ');
         const line = `${e.people} [${staffedNow}] wishes ${wishNow || '-'} flag ${e.flagOffer().offered ? 'offered' : `short ${e.flagOffer().peopleShort}p/${e.flagOffer().goodsShort}g`} goods ${e.flagOffer().goods.join(',')}`;
         if (trace.at(-1)?.slice(trace.at(-1)!.indexOf(' ') + 1) !== line) trace.push(`${at.play} ${line}`);

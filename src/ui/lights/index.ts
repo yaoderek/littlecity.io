@@ -39,7 +39,7 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createMendCursor } from './mend';
-import { createWantedWords, createWishes } from './wanted';
+import { createWishes } from './wanted';
 import { createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
@@ -192,8 +192,6 @@ export function createLightsUi(o: {
         })
       : null;
   const raid: RaidUi | null = createRaidUi({ empire, towns: () => o.host.towns?.list ?? [], line: (text) => count.line(text) });
-  // Work (Round A): "Hands wanted" over the boards by shut buildings.
-  const wanted = view ? createWantedWords(view.stage, (p) => view.worldToScreen(p)) : null;
   // A town's mark (or its smoke) tapped on the map: its card, or its line.
   const onMark = (ev: Event): void => {
     const id = (ev as CustomEvent<{ id?: string }>).detail?.id;
@@ -474,7 +472,6 @@ export function createLightsUi(o: {
       almanac.button.insertAdjacentElement('afterend', logbook.button);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
-      if (wanted) r.append(wanted.el);
       if (wishes) r.append(wishes.el);
       if (flagName) r.append(flagName.el);
       if (towns) r.append(towns.el);
@@ -584,7 +581,6 @@ export function createLightsUi(o: {
       }
       fire?.frame();
       towns?.frame(map);
-      wanted?.frame(map);
       wishes?.frame(map);
       if (view) flagName?.frame(flagOn(view.stage), map);
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
@@ -648,7 +644,6 @@ export function createLightsUi(o: {
       finds?.dispose();
       towns?.dispose();
       raid?.dispose();
-      wanted?.dispose();
       wishes?.dispose();
       flagName?.dispose();
       mend?.el.remove();
