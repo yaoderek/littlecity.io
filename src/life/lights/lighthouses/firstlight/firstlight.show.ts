@@ -6,7 +6,8 @@
 // It speaks for number 1 through the slot (../slot.ts) without `tower`: the finds draw their plain tower and its
 // fire, beam and pennant, and this draws only what stands beside it. It has nothing to carry, so it is never
 // contested and no plain foot is ever drawn here. The hut and the stack stand on the land to either hand of the
-// tower, never on its landing side, the hut's door turned to the sea she lies off so it reads from the helm.
+// tower, each square on a column of its own, never on its landing side and liked on the side the town is seen
+// from, the hut's door turned (a quarter turn at a time) straight out from the tower so it reads from the sea.
 // Caps: one hut, one stack, one keeper.
 
 import { CELL_H } from '@/core/grid';
@@ -25,8 +26,13 @@ import { N } from './firstlight.rules';
 const M = new Array<number>(16).fill(0);
 /** The hut: its walls' half-width and half-depth, the eaves' height, the roof's overhang and the ridge over the eaves. */
 const HUT = { w: 0.46, d: 0.36, eaves: 0.62, over: 0.1, ridge: 0.34, door: -0.2, window: 0.2 } as const;
-/** Where things may stand: out from the tower's middle, and the turns from its landing side tried in order. */
-const SPOT = { out: [1.6, 1.95], turns: [1.65, -1.65, 2.2, -2.2, 1.15, -1.15, 2.75, -2.75], apart: 1.25 } as const;
+/**
+ * Where things may stand: a whole column whose middle is this far from the tower's (its own column and the ones
+ * it touches are too near), not within `landing` of the landing side's bearing, and `apart` from each other;
+ * `seaward`: how much a column toward the sea she lies off is liked over one behind the tower (where it hides);
+ * `view`: how much a column on the side the town is first seen from (the camera's own bearing, `seen`) is liked.
+ */
+const SPOT = { near: 1.3, far: 3.3, landing: 1.0, apart: 1.2, seaward: 1.2, view: 1.4, seen: Math.PI / 4 } as const;
 /** The stack's blocks: one block's size, and the courses of (across, deep) on the pallet. */
 const BLOCK = 0.19;
 const STACK: readonly (readonly [number, number])[] = [[3, 2], [3, 2], [2, 2], [1, 1]];
@@ -93,24 +99,44 @@ interface Spot {
   x: number;
   y: number;
   z: number;
+  /** Its door's way: straight out from the tower, squared (so it is never turned to the tower or hidden by it). */
+  yaw: number;
 }
 
+/** The turn from `a` to `b`, in -PI..PI. */
+const turnTo = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/** The quarter turn nearest a yaw (the hut and the stack sit square on their column). */
+export const square = (yaw: number): number => Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+
 /**
- * A place on the land beside the tower for something `half` across: tried at each turn from the landing side
- * and each distance out, the first whose four corners are all land, none lower than the middle by more than a
- * step, and clear of `not`. Its height is the highest corner (a footing goes down to the rest). Null: none.
+ * A column beside the tower for the hut or the stack (each fits on one column): land, no higher than the tower's
+ * foot, near it but not on its landing side and clear of `not`. Nearest and most seaward first, then nearest the
+ * foot's height, and on the side the town is seen from (not hidden behind the tower);
+ * a column whose door side (straight out from the tower, squared) rises into a wall loses. Its middle at its top; null: none.
  */
-export function spotBeside(shape: ShapePlan, foot: { x: number; y: number; z: number }, front: number, half: number, not: Spot | null): Spot | null {
-  for (const out of SPOT.out) for (const turn of SPOT.turns) {
-    const a = front + turn;
-    const x = foot.x + Math.sin(a) * out, z = foot.z + Math.cos(a) * out;
+export function spotBeside(shape: ShapePlan, foot: { x: number; y: number; z: number }, front: number, not: Spot | null): Spot | null {
+  const cx = Math.floor(foot.x), cz = Math.floor(foot.z);
+  let best: Spot | null = null, score = Infinity;
+  const r = Math.ceil(SPOT.far);
+  for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    const x = cx + dx + 0.5, z = cz + dz + 0.5;
+    const d = Math.hypot(x - foot.x, z - foot.z);
+    if (d < SPOT.near || d > SPOT.far) continue;
+    const bearing = Math.atan2(x - foot.x, z - foot.z), turn = turnTo(front, bearing);
+    if (Math.abs(turn) < SPOT.landing) continue;
     if (not && Math.hypot(x - not.x, z - not.z) < SPOT.apart) continue;
-    const ys = [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]].map(([i, j]) => groundY(shape, x + i! * half, z + j! * half));
-    const lo = Math.min(...ys), hi = Math.max(...ys);
-    if (lo < CELL_H * 0.99 || hi - lo > CELL_H * 1.01 || hi > foot.y + CELL_H * 1.01) continue;
-    return { x, y: hi, z };
+    const y = groundY(shape, x, z);
+    if (y < CELL_H * 0.99 || y > foot.y + CELL_H * 0.01) continue;
+    const yaw = square(bearing), fx = Math.round(Math.sin(yaw)), fz = Math.round(Math.cos(yaw));
+    const wall = groundY(shape, x + fx, z + fz) > y + CELL_H * 0.01 ? 2 : 0;
+    const s = d + wall + ((foot.y - y) / CELL_H) * 0.3 - Math.cos(turn) * SPOT.seaward - Math.cos(bearing - SPOT.seen) * SPOT.view;
+    if (s < score) {
+      score = s;
+      best = { x, y, z, yaw };
+    }
   }
-  return null;
+  return best;
 }
 
 interface State {
@@ -136,23 +162,24 @@ function draw(st: State): void {
   if (!seen || !shape) return;
   const { foot, front } = seen;
   const lit = seen.state === 'lit';
-  const hut = spotBeside(shape, foot, front, HUT.w + 0.06, null);
+  const hut = spotBeside(shape, foot, front, null);
   if (hut) {
-    const h = st.stage.spawnMesh(hutMesh(lit), place(hut.x, hut.y, hut.z, front, 1, 1, 1, M));
+    const face = hut.yaw;
+    const h = st.stage.spawnMesh(hutMesh(lit), place(hut.x, hut.y, hut.z, face, 1, 1, 1, M));
     if (lit) h.setParams(1);
     st.things.push(h);
     if (lit) {
-      // The keeper at the door, looking out to sea.
-      const fx = Math.sin(front), fz = Math.cos(front), out = HUT.d + 0.2;
+      // The keeper on the step of his door (still on the hut's own column), looking out to sea.
+      const fx = Math.sin(face), fz = Math.cos(face), out = HUT.d + 0.1;
       const x = hut.x + fz * HUT.door + fx * out, z = hut.z - fx * HUT.door + fz * out;
       const k = new Walker(st.stage, 1 + seen.n * 7919, 0);
-      k.at({ x, y: Math.min(hut.y, groundY(shape, x, z)), z }, front);
+      k.at({ x, y: hut.y, z }, face);
       st.keeper = k;
     }
   }
   if (lit) return;
-  const stack = spotBeside(shape, foot, front, 0.4, hut);
-  if (stack) st.things.push(st.stage.spawnMesh(stackMesh(), place(stack.x, stack.y, stack.z, front + 0.3, 1, 1, 1, M)));
+  const stack = spotBeside(shape, foot, front, hut);
+  if (stack) st.things.push(st.stage.spawnMesh(stackMesh(), place(stack.x, stack.y, stack.z, stack.yaw + 0.3, 1, 1, 1, M)));
 }
 
 export default defineSystem<State>({
