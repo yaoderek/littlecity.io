@@ -84,3 +84,7 @@ clean on my files.
 - Sea's solid-check fleet-orders floor sits at its baseline; any wider spacing in the fleet's rules will trip it.
 - In the 4 s after a Fire order whose target sinks, her ships hold with no order while longships out of her reach
   wait just beyond it; one more click carries on. As 06b had it, not changed here.
+
+## After the merge (director, 2026-12-14)
+
+Merged into lights/main. The Free line held. Typecheck and eslint clean; fighting, sea and towns tests pass but the berth seeds 27 and 37, which timed out in the batch and pass alone (checked at the merge and before it). Every-scene seeds pass. Seen: `fort-12.png` (the fight in open water, hulls apart, smoke visible), `fleet-0.png`. Left: the old fight's deletion (an order after Fighting 10d, which touches `src/empire/jobs/`), the fifth longship out of notice range in `fleet-fort`, the fleet idle after its target sinks (a card: fire on at the nearest).

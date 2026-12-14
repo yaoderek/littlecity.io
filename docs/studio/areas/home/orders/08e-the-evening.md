@@ -81,3 +81,7 @@ Lines 1, 2 and 3 are done and committed, one commit each, and line 4's checks ha
 - The fire circle's logs lie round the fire like spokes, pointing at it, and some sit out on the sand away from the seats (visible in `dawn-out.png`). They would look better laid tangent to the ring.
 - Only the fire circle sets occupancy. Settlers out at work or walking the town at night still leave their home lit. A general "who is out" from the crowd would make the windows truer.
 - At the default zoom a lamp's lit glow is small, and the lamplighter's lighting reads best zoomed in (the scene opens at 4.6). A slightly larger lit halo on Empire lamps would carry her work at normal zoom. This is for the lamps' owner.
+
+## After the merge (director, 2026-12-14)
+
+Merged into lights/main. The Free line held. Typecheck and eslint clean; the home, dusk and home-rules tests pass (167); every-scene seeds 1, 7, 12 and 23 pass (seed 7 failed once while Fighting 06c merged under the run, and passed again on the merged trunk). Seen: `first-night.png` (the two at the fire), `windows-home.png` (some dark, some lit), `half-lit.png` (the lamplighter mid-round). The Asks (logs like spokes, settlers out at work leave homes lit, the lamp glow small at the default zoom) go to the board as small cards.
