@@ -758,7 +758,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       town(st);
       const c = centre(['plaza', 'h1', 'mill', 'shop-2']);
       look = { ...c, zoom: 2 };
-      if (id === 'town') {
+      if (id === 'town' || id === 'flag') {
         // (Home 06b4) The town has its past behind it: its first Block bought and a home's wish seen, through
         // the rules, and the guide past the first sale, the chain and the wish, so no chapter 2 note is said
         // again and the card reads the Flag from the first second.

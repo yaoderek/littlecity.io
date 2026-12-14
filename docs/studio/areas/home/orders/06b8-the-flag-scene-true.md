@@ -28,3 +28,43 @@ Seen in the built game at 1440 × 900, pictures opened, in `.context/home-06b8/`
 Rules. The world. Goods at a glance (06c).
 
 ## Result   (the builder fills this in, then stops)
+
+Done.
+
+- **Why seed 7 differed:** the planted Flag meets chapter 2's goal, so it is chapter 3 at once. On seed 7 the
+  wreck has a way in to her pier, so the sea floats her round and eases the view to the tow
+  (`src/life/lights/sea/start.ts` `stepTow`, about 1 s after the plant). The flag moment had already had its
+  one ease, so the view stayed on the pier. The plate is drawn at the Flag, off screen. Seed 1's wreck has no tow
+  way, so she is laid at her berth unwatched and the view stays put.
+- **The mend (mine to touch):** in `src/ui/lights/flag-moment.ts`, as the banner starts up, if the view is more
+  than 4 columns from the Flag and the player has not pressed, scrolled or keyed since the plant, it eases back
+  once. A player who moved the view keeps it.
+- **The goal card:** it would say "Repair the boat and relight a dead beacon" through the gather, because chapter 3
+  has begun. It is now put away with the boat's pills under `.lc-flag-hush`, in `src/ui/lights/guide/guide.css`.
+  That is the flag moment's css, where 06b4 put the hush. It comes back at the cheer.
+- **`ready=flag`:** it gets the same `pastMarks`, the bought block and the taught wish as `town()`
+  (`src/app/lights-ready.ts`). At 2 s the card reads "Pick the Flag from the tray and plant it", with no chapter
+  note.
+- **Pictures, at 1440×900, all opened and judged:**
+  - `.context/home-06b8/plate-7.png`: Tidewell, at the cheer, the view back on the Flag.
+  - `plate-1.png`: Marrow.
+  - `plate-12.png`: Barrowby.
+  - `flag-7.png`: 2 s.
+  - `f7-12s.png`: the gather, the goal card away.
+- **Tests:**
+  - tsc clean; eslint clean on flag-moment.ts and lights-ready.ts.
+  - Vitest unit: flag.test, town.test, guide-kept, lights-ready.test and scene.test, 23/23 passed.
+  - All of `src/app/ready/every-scene`: 25/25 passed.
+  - `src/ui/lights/lights.e2e.test.ts` (gpu): 2/2 passed.
+  - The Free line is unchanged (78d81893…).
+- **Traps:**
+  - On seed 7 the gather is slow: 6 there only at about 15 s after the plant, so the raise often comes at
+    GATHER_MOST. The plate shows about 19–22 s after load. Take pictures from about 23 s.
+  - zsh rejects `grep --include=*.ts`.
+
+**Asks**
+- **Sea (`src/life/lights/sea/start.ts` `stepTow`):** while `flagOn(view.stage)?.phase` is set, hold the tow, or
+  at least its `easeView`. The view would then never leave the Flag, and my second ease could go. On seed 7 the
+  player now sees the view swing to the pier and back.
+- **Sea, bubbles:** at the cheer on seed 7, the wreck's "Mend 150" pill sits at the screen's top-left edge, under
+  the menu buttons (`plate-7.png`). World pills near the edge should keep clear of the HUD.
