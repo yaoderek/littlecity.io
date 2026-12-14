@@ -5,7 +5,7 @@ Starts: now. Browser: yes, port 5349 (Fighting 06b runs beside on 5350). About 1
 ## Why
 Home 08 made the tide's slot (`src/life/lights/home/visits/`, rules in `src/empire/lights/home/visits.ts`) and the
 fire circle (`src/life/lights/home/moments/`). Seen in `ready=tide`: the barrel came to rest up on the bank behind a
-house, its tag over the roof (`.context/home-08/08-on-the-sand.png` in Home 08's old worktree; read 08's Result). And
+house on seed 7, its tag over the roof (read 08's Result; take your own `before.png` first). And
 the pieces do nothing once carried up but pay.
 
 ## What the player gets
