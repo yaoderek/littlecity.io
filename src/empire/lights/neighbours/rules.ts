@@ -8,7 +8,6 @@
 // want, her trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
 
 import type { CellKey } from '@/core/grid';
-import { TOWN_REACH } from '../../light';
 import type { Empire, Good, NationId, Town, TownState } from '../../lights-api';
 import { fortNow } from '../fighting/war';
 import { HOME_BAG } from '../home/ideas';
@@ -16,8 +15,9 @@ import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { ASSAULT, BLOCK_PRICE, GATHER_TIMEOUT, JOIN, RAID, STANDING, STOCK, TOWN_DAY, TRADE } from '../tuning';
 import { neighboursBag, townBag } from './bag';
+import { gunFiredAt } from './guns';
 import { cargoOf, kindFor, wantsOf, type KindDef, type WantDef } from './slots';
-import { drawDeals, giftStanding, stanceOf } from './towns';
+import { drawDeals, stanceOf } from './towns';
 
 /** One line of a town's hail, by key (her kind's or her want's `*.lines.ts`): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
 export interface HailWord {
@@ -54,7 +54,7 @@ export interface Neighbours {
   joinPrice(id: string): number | null;
   /** Why she cannot be asked to join now, or null (she can): not friendly, the gold short, joined already. */
   joinWhy(id: string): 'unknown' | 'joined' | 'unfriendly' | 'gold' | null;
-  /** A gun was fired at (x, z): every town within her reach of it -10 (Fighting's guns call it). Answers the towns so cooled. */
+  /** A gun of hers was fired from (x, z): every town within her reach of it -10 (her guns call it: ./guns.ts). Answers the towns so cooled. */
   gunFired(x: number, z: number): readonly string[];
 }
 
@@ -71,7 +71,7 @@ export function installNeighbours(ctx: Ctx): void {
   const emit = ctx.emit;
   function townOf(id: string) {
     let t = s.towns[id];
-    if (!t) s.towns[id] = t = { met: false, standing: STANDING.start, giftDay: 0, given: 0 };
+    if (!t) s.towns[id] = t = { met: false, standing: STANDING.start };
     return t;
   }
   function addStanding(id: string, n: number): void {
@@ -297,16 +297,7 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
     },
     joinPrice: (id) => my.joinPrice(id),
     joinWhy: (id) => my.joinWhy(id),
-    gunFired(x, z) {
-      const hit: string[] = [];
-      for (const t of ctx.townList) {
-        if (ctx.townOf(t.id).joined || (t.x - x) ** 2 + (t.z - z) ** 2 > TOWN_REACH * TOWN_REACH) continue;
-        ctx.addStanding(t.id, STANDING.gun);
-        hit.push(t.id);
-      }
-      if (hit.length) emit('changed', null);
-      return hit;
-    },
+    gunFired: (x, z) => gunFiredAt(ctx, x, z),
     askToJoin(id) {
       const t = ctx.townList.find((x) => x.id === id);
       if (!t || !ctx.canJoin(id)) return false;
@@ -369,24 +360,6 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       s.carrying.push({ id, gold: d.gold, at: shore, last: stops.length - 1, due: s.played + GATHER_TIMEOUT, deal: { town, index } });
       emit('changed', null);
       return { ok: true, gathering: { id, key: p.key, kind: p.kind, gold: d.gold, stops }, fish: false };
-    },
-    // The old gift (Neighbours 02: off the town's card, no longer the player's): kept only while two prepared
-    // scenes (src/app/lights-ready.ts raidFrom, src/app/ready/ships.ts befriend) still raise standing with it.
-    gift(id, gold) {
-      if (!ctx.townList.some((t) => t.id === id) || !(gold > 0)) return 0;
-      const t = ctx.townOf(id);
-      const day = Math.floor(s.played / TOWN_DAY);
-      if (t.giftDay !== day) {
-        t.giftDay = day;
-        t.given = 0;
-      }
-      const n = giftStanding(Math.min(gold, s.gold), t.given);
-      if (n <= 0) return 0;
-      s.gold -= n * STANDING.giftGold;
-      t.given += n;
-      ctx.addStanding(id, n);
-      emit('changed', null);
-      return n;
     },
     setNations(list) {
       s.forts = list.map((f) => ({ id: f.id, x: f.x, z: f.z }));

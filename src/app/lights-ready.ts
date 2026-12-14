@@ -612,15 +612,18 @@ export function pierOf(st: Stage): { x: number; z: number } {
 }
 
 /**
- * The raid scene from the trader's: her two deals done when she lands (the load carried aboard), a gift to the
- * town, so it is friendly and warns; a Cannon bought and set by the shore; one Lightning bought; played on,
+ * The raid scene from the trader's: her two deals done when she lands (the load carried aboard), her town's
+ * standing written friendly, so she warns; a Cannon bought and set by the shore; one Lightning bought; played on,
  * touched as a player touches, until the raid sets out within `due` seconds.
  */
+/** The raid scene's town's standing, written (`raidFrom`): friendly (50) and 12 over. */
+const RAID_FRIENDLY = 62;
+
 export function raidFrom(st: Stage, due = 8): { x: number; z: number } | null {
   chapter4(st, 3);
-  // WRITTEN: the gold for her blocks, the gift and the Cannon (what the town earns over these minutes, given
-  // before she lands: the rules' snapshot is made again by a grant).
-  st.grant({ gold: 600 + 250 + 400 });
+  // WRITTEN: the gold for her blocks and the Cannon (what the town earns over these minutes, given before she
+  // lands: the rules' snapshot is made again by a grant).
+  st.grant({ gold: 600 + 400 });
   for (let i = 0; i < 4 * 30 && !st.e.traderHere(); i++) st.tick(0.25);
   const here = st.e.traderHere();
   if (here) {
@@ -628,7 +631,15 @@ export function raidFrom(st: Stage, due = 8): { x: number; z: number } | null {
       const r = st.e.deal(here.town, i);
       if (r.ok && r.gathering) r.gathering.stops.forEach((_c, k) => st.e.carried(r.gathering!.id, k));
     });
-    st.e.gift(here.town, 250);
+    // WRITTEN: her town's standing, RAID_FRIENDLY (12 over friendly, kept through the play-on's quiet days and her
+    // trader's calls): what the deeds of the days the scene skips give her (her hail +5, her want carried +8, the
+    // deals of her trader's other calls +4 each; Neighbours 02). The rules' snapshot is made again with it.
+    const snap = st.e.snapshot() as { towns: Record<string, { standing: number }> };
+    const t = snap.towns[here.town];
+    if (t && t.standing < RAID_FRIENDLY) {
+      t.standing = RAID_FRIENDLY;
+      st.e = st.fresh(snap);
+    }
   }
   // The Cannon (chapter 4's special piece): bought, then set on the shore nearest the fire, by a real edit.
   const gun = st.e.buySpecial('cannon') ? cannonSpot(st) : null;

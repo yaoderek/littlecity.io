@@ -8,7 +8,7 @@ export const ALLY_REACH = 12;
  * from 50. Hailed +5 once (the first hail; a town met before the hail took its +5 when met), a deal +4, her
  * want carried +8; her trader leaves with nothing -3; a gun fired within the town's reach (TOWN_REACH, 12) of
  * her -10. A town day (TOWN_DAY, 480 s of play) with none of these drifts her 1 toward 25 (`home`); a town not
- * yet met, or joined, never drifts. `giftGold`, `giftDayMax`: the old gift's (kept only for two prepared scenes).
+ * yet met, or joined, never drifts. The old gift of gold is gone (Neighbours 02b): only these deeds move her.
  */
 export const STANDING = {
   start: 30,
@@ -21,8 +21,6 @@ export const STANDING = {
   gun: -10,
   drift: 1,
   home: 25,
-  giftGold: 10,
-  giftDayMax: 10,
 } as const;
 
 /**

@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type Empire, type EmpireEvents, type Find, type LighthousePlace } from '../../lights-api';
 import { defineRules, type ContentRules } from '../shared/content';
+import { NEIGHBOURS_BAG } from '../neighbours/bag';
+import { neighboursOf } from '../neighbours/rules';
 import type { LighthouseHandle } from './claim';
+import { chainLoading } from './rules';
 import { newChain, readChain } from './state';
 import { CARGO, CHAIN } from './tuning';
 
@@ -290,5 +293,35 @@ describe('the save', () => {
       expect(spy.handle!.state(), name).toBe((saved.relit as unknown[]).length ? 'lit' : 'dead');
       expect(spy.gifts).toBe(0);
     }
+  });
+});
+
+describe("the towns' hold and the chain's (Neighbours 02b)", () => {
+  test("no boatload goes aboard while the towns' hold has a load in it, and it says so; landed, it loads", () => {
+    const { rules } = rock();
+    const held = opened([rules], { content: { [NEIGHBOURS_BAG]: { hold: 'apples' } } });
+    expect(neighboursOf(held).hold).toBe('apples');
+    const gold = (held.snapshot() as { gold: number }).gold;
+    expect(chainLoading(held).loadWhy('oil')).toBe('hold');
+    expect(held.load('oil')).toBe(0);
+    expect(held.load('blocks')).toBe(0);
+    expect(held.aboard()).toMatchObject({ oil: 0, blocks: 0 });
+    expect((held.snapshot() as { gold: number }).gold).toBe(gold);
+    // The same save with the hold empty: it loads.
+    const snap = held.snapshot() as { content: Record<string, Record<string, unknown>> };
+    const empty = opened([rules], { content: { ...snap.content, [NEIGHBOURS_BAG]: { ...snap.content[NEIGHBOURS_BAG], hold: null } } });
+    expect(chainLoading(empty).loadWhy('oil')).toBeNull();
+    expect(empty.load('oil')).toBeGreaterThan(0);
+  });
+
+  test('its other reasons: short of gold, nothing owed, a trip aboard, not a carried thing', () => {
+    const { rules } = rock();
+    expect(chainLoading(opened([rules], { gold: 0 })).loadWhy('oil')).toBe('gold');
+    expect(chainLoading(opened([rules])).loadWhy('fish' as never)).toBe('cargo');
+    const lit = opened([], { relit: FINDS.slice(0, 4).map((f) => ({ id: f.id, x: f.x, z: f.z })) });
+    expect(chainLoading(lit).loadWhy('oil')).toBe('owed');
+    const e = opened([rules]);
+    while (e.load('oil') > 0);
+    expect(chainLoading(e).loadWhy('oil')).toMatch(/full|owed/);
   });
 });

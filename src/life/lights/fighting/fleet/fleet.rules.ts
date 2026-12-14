@@ -35,6 +35,7 @@
 import { rand } from '@/core/rand';
 import { atHelmOf, claimShips, craftKey, crippledOf, FOE_HULL, foesOf, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
+import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT } from '@/empire/lights/sea/tuning';
@@ -681,6 +682,7 @@ export default defineRules<FleetBag, Fleet>({
         balls.push({ ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, fired: t, lands: t + FLEET_GUN.flight });
       }
       bag.shots++;
+      gunFiredAt(ctx, at.x, at.z); // (a town in reach of her gun cools: Neighbours 02b)
     }
 
     const tell = (what: FleetTold['what'], key: string, squad?: number): void => {

@@ -267,9 +267,9 @@ function launchOn(st: Stage, yard: string): number | null {
 const FRIENDLY_CLEAR = 8;
 
 /**
- * Survivor towns met and made friendly together: seen (as the boat would see it), then gifts to each over town
- * days until all stand clear of friendly (standing falls on its own: a quiet day's drift, a deal left empty, a
- * gun fired near her; Neighbours 02), so they are still friendly when the scene opens. Answers their ids.
+ * Survivor towns met and made friendly together: seen (as the boat would see it), then each one's standing written
+ * clear of friendly by FRIENDLY_CLEAR (standing falls on its own: a quiet day's drift, a deal left empty, a gun
+ * fired near her; Neighbours 02), so they are still friendly when the scene opens. Answers their ids.
  */
 function befriend(st: Stage, ...which: number[]): (string | null)[] {
   const ids = which.map((i) => st.g.plan.towns?.[i]?.id ?? null);
@@ -279,15 +279,20 @@ function befriend(st: Stage, ...which: number[]): (string | null)[] {
     st.field.look(Math.round(t.x), Math.round(t.z));
     st.e.meet(t.id);
   }
-  const standing = (id: string) => st.e.towns().find((x) => x.id === id)?.standing ?? 0;
-  const short = () => ids.filter((id): id is string => !!id && standing(id) < STANDING.friendly + FRIENDLY_CLEAR);
-  for (let day = 0; day < 12 && short().length; day++) {
-    for (const id of short()) {
-      // WRITTEN: the gold given (the town's earnings over the day).
-      st.grant({ gold: 250 });
-      st.e.gift(id, 250);
-    }
-    st.tick(480);
+  // WRITTEN: each town's standing, friendly and FRIENDLY_CLEAR over: what the deeds of the days the scene skips give
+  // her (her hail +5, her wants carried +8 each, her trader's deals +4 each; Neighbours 02). The rules' snapshot is
+  // made again with it.
+  const snap = st.e.snapshot() as { towns: Record<string, { standing: number }> };
+  let wrote = false;
+  for (const id of ids) {
+    const t = id ? snap.towns[id] : undefined;
+    if (!t || t.standing >= STANDING.friendly + FRIENDLY_CLEAR) continue;
+    t.standing = STANDING.friendly + FRIENDLY_CLEAR;
+    wrote = true;
+  }
+  if (wrote) {
+    st.e = st.fresh(snap);
+    st.look();
   }
   return ids.map((id) => (id && st.e.towns().find((x) => x.id === id)?.stance === 'friendly' ? id : null));
 }

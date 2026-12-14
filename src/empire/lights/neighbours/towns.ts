@@ -76,8 +76,3 @@ export function drawDeals(seed: number, call: number, wants: Good, sellers: read
     buyLoad(seed, call, wants, sellers, { seconds: TRADE.loadSeconds, wanted: TRADE.wantedBonus, min: TRADE.loadMin, fish: TRADE.fishLoad }),
   ];
 }
-
-/** Standing a gift of `gold` adds, with `given` already added today (1 per 10 gold, at most 10 a town day). Only the old gift's (two prepared scenes). */
-export function giftStanding(gold: number, given: number): number {
-  return Math.max(0, Math.min(STANDING.giftDayMax - given, Math.floor(gold / STANDING.giftGold)));
-}

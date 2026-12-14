@@ -1,7 +1,8 @@
 // The chain's own lines (Lighthouses, order 04), in all nine languages: the eleven lighthouses' names, by number
 // (`chain.name-1` Firstlight … `chain.name-10` The Gate, `chain.name-11` the Great one), and the relight's one
 // word at the helm with the name and that lighthouse's own price ("Relight Wreckers' Rock · 1,200 gold"), and
-// what it says when she is short of gold. `nameOf` and `lighthouseName` (./chain.ts) say a name.
+// what it says when she is short of gold; and why no boatload goes aboard while the towns' hold has a load in it
+// (`chain.hold-full`: the empire's `loadWhy` answers 'hold'). `nameOf` and `lighthouseName` (./chain.ts) say a name.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('chain', {
@@ -19,6 +20,7 @@ export default defineLines('chain', {
     'chain.name-11': 'The Great Lighthouse',
     'chain.relight': 'Relight {name} · {gold} gold',
     'chain.takes': 'Relighting {name} takes {gold} gold',
+    'chain.hold-full': "The hold has a town's load in it: land that first",
   },
   zh: {
     'chain.name-1': '初光',
@@ -34,6 +36,7 @@ export default defineLines('chain', {
     'chain.name-11': '大灯塔',
     'chain.relight': '重新点燃{name} · {gold} 金币',
     'chain.takes': '重新点燃{name}需要 {gold} 金币',
+    'chain.hold-full': '船舱里装着给城镇的货：先把它卸下',
   },
   es: {
     'chain.name-1': 'Primera Luz',
@@ -49,6 +52,7 @@ export default defineLines('chain', {
     'chain.name-11': 'El Gran Faro',
     'chain.relight': 'Volver a encender {name} · {gold} de oro',
     'chain.takes': 'Volver a encender {name} cuesta {gold} de oro',
+    'chain.hold-full': 'La bodega lleva la carga de un pueblo: entrégala primero',
   },
   fr: {
     'chain.name-1': 'Première Lueur',
@@ -64,6 +68,7 @@ export default defineLines('chain', {
     'chain.name-11': 'Le Grand Phare',
     'chain.relight': 'Rallumer {name} · {gold} pièces d’or',
     'chain.takes': 'Rallumer {name} coûte {gold} pièces d’or',
+    'chain.hold-full': 'La cale porte le chargement d’une ville : livre-le d’abord',
   },
   pt: {
     'chain.name-1': 'Primeira Luz',
@@ -79,6 +84,7 @@ export default defineLines('chain', {
     'chain.name-11': 'O Grande Farol',
     'chain.relight': 'Reacender {name} · {gold} de ouro',
     'chain.takes': 'Reacender {name} custa {gold} de ouro',
+    'chain.hold-full': 'O porão leva a carga de uma vila: entregue-a primeiro',
   },
   ja: {
     'chain.name-1': 'はじまりの灯',
@@ -94,6 +100,7 @@ export default defineLines('chain', {
     'chain.name-11': '大灯台',
     'chain.relight': '{name}をともし直す・{gold}金貨',
     'chain.takes': '{name}をともし直すには{gold}金貨いる',
+    'chain.hold-full': '船倉に町への荷が入っている。先にそれを届けよう',
   },
   ko: {
     'chain.name-1': '첫빛',
@@ -109,6 +116,7 @@ export default defineLines('chain', {
     'chain.name-11': '대등대',
     'chain.relight': '{name}에 다시 불 붙이기 · {gold}골드',
     'chain.takes': '{name}에 다시 불을 붙이려면 {gold}골드가 필요해요',
+    'chain.hold-full': '선창에 마을로 갈 짐이 있어요. 먼저 그걸 내려요',
   },
   de: {
     'chain.name-1': 'Erstlicht',
@@ -124,6 +132,7 @@ export default defineLines('chain', {
     'chain.name-11': 'Der Große Leuchtturm',
     'chain.relight': 'Neu entzünden: {name} · {gold} Gold',
     'chain.takes': '{name}: Neu entzünden kostet {gold} Gold',
+    'chain.hold-full': 'Im Laderaum liegt die Ladung für eine Stadt: liefere sie zuerst ab',
   },
   tr: {
     'chain.name-1': 'İlk Işık',
@@ -139,5 +148,6 @@ export default defineLines('chain', {
     'chain.name-11': 'Büyük Fener',
     'chain.relight': 'Yeniden yak: {name} · {gold} altın',
     'chain.takes': '{name}: yeniden yakmak {gold} altın tutar',
+    'chain.hold-full': 'Ambarda bir kasabanın yükü var: önce onu teslim et',
   },
 });

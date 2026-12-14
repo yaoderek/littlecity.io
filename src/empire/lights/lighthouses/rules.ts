@@ -25,6 +25,25 @@ import { LIT_WATER } from '../sea/tuning';
 import type { LighthouseClaim, LighthouseHandle } from './claim';
 import { CARRIED, newAboard } from './state';
 import { CARGO, CHAIN, GREAT } from './tuning';
+import { neighboursBag } from '../neighbours/bag';
+
+/**
+ * Why a boatload will not go aboard now (`chainLoading(e).loadWhy`): not a carried thing; the towns' hold has a load
+ * in it (Neighbours 02b: land it first, `chain.hold-full`); her load lies sunk; another craft carries; no craft to
+ * load (not mended, sunk, or building); she has a trip's worth aboard; nothing more owed; no gold for oil; no blocks.
+ */
+export type LoadWhy = 'cargo' | 'hold' | 'sunk' | 'carrying' | 'craft' | 'full' | 'owed' | 'gold' | 'blocks';
+
+/** The chain's part of the Empire its type does not name yet: `chainLoading(empire)`. */
+export interface ChainLoading {
+  /** Why `load(what, craft)` would load nothing now, or null (it would load). */
+  loadWhy(what: Carried, craft?: 'first' | number): LoadWhy | null;
+}
+
+/** The chain's loading part of an empire made by createEmpire. */
+export function chainLoading(e: Empire): ChainLoading {
+  return e as unknown as ChainLoading;
+}
 
 /** The claims made in this empire, by number (made by content in install, read by the chain's calls). */
 const claimsOf = new WeakMap<Ctx, Map<number, LighthouseClaim>>();
@@ -191,7 +210,7 @@ const chainOf = new WeakMap<
   }
 >();
 
-export function lighthousesApi(ctx: Ctx): Partial<Empire> {
+export function lighthousesApi(ctx: Ctx): Partial<Empire> & ChainLoading {
   const s = ctx.s;
   const chain = chainOf.get(ctx)!;
   /** A craft's kind if she may load now: the first boat mended and not lying sunk; a ship launched. */
@@ -218,6 +237,24 @@ export function lighthousesApi(ctx: Ctx): Partial<Empire> {
     if (!h) return;
     a.sunk = h.id;
     for (const what of CARRIED) if (a[what] > 0) h.hold[what] = (h.hold[what] ?? 0) + a[what];
+  }
+  /** How many of `what` one boatload onto `craft` would take now, or why none. */
+  function loadable(what: Carried, craft: 'first' | number): { n: number } | { why: LoadWhy } {
+    if (!(what in CARGO)) return { why: 'cargo' };
+    settle();
+    const a = s.chain.aboard;
+    // (Neighbours 02b) One load at a time in her hold: a load for a town aboard, nothing for the lighthouses.
+    if (neighboursBag(s).hold !== null) return { why: 'hold' };
+    if (a.sunk !== null) return { why: 'sunk' };
+    if (a.oil + a.blocks > 0 && a.craft !== craft) return { why: 'carrying' };
+    const kind = kindOf(craft);
+    if (!kind) return { why: 'craft' };
+    if (CARGO[what].trip[kind] - a[what] <= 0) return { why: 'full' };
+    const owedAll = ctx.lighthouseList().reduce((n, l) => n + (chain.owedAt(l.id)[what] ?? 0), 0);
+    if (owedAll - a[what] <= 0) return { why: 'owed' };
+    const have = what === 'oil' ? Math.floor(s.gold / CARGO.oil.gold) : Math.max(0, Math.floor(ctx.blocksLeft()));
+    if (have <= 0) return { why: what === 'oil' ? 'gold' : 'blocks' };
+    return { n: Math.min(CARGO[what].trip[kind] - a[what], owedAll - a[what], have) };
   }
   const stateOf = (id: string): 'lit' | 'contested' | 'dead' => (ctx.lighthouseLit(id) ? 'lit' : s.chain.begun.includes(id) ? 'contested' : 'dead');
   return {
@@ -246,22 +283,20 @@ export function lighthousesApi(ctx: Ctx): Partial<Empire> {
       return ctx.lighthouseList().some((l) => l.id === id) ? chain.owedAt(id) : null;
     },
     load(what, craft = 'first') {
-      if (!(what in CARGO)) return 0;
-      settle();
+      const l = loadable(what, craft);
+      if ('why' in l) return 0;
       const a = s.chain.aboard;
-      if (a.sunk !== null || (a.oil + a.blocks > 0 && a.craft !== craft)) return 0;
-      const kind = kindOf(craft);
-      if (!kind) return 0;
-      const owedAll = ctx.lighthouseList().reduce((n, l) => n + (chain.owedAt(l.id)[what] ?? 0), 0);
-      const have = what === 'oil' ? Math.floor(s.gold / CARGO.oil.gold) : Math.max(0, Math.floor(ctx.blocksLeft()));
-      const n = Math.max(0, Math.min(CARGO[what].trip[kind] - a[what], owedAll - a[what], have));
-      if (n <= 0) return 0;
+      const n = l.n;
       if (what === 'oil') s.gold -= n * CARGO.oil.gold;
       else s.lost.blocks += n; // gone out of her blocks, aboard
       if (a.oil + a.blocks === 0) Object.assign(a, { craft, since: s.sea.nextSunk, sunk: null });
       a[what] += n;
       ctx.emit('changed', null);
       return n;
+    },
+    loadWhy(what, craft = 'first') {
+      const l = loadable(what, craft);
+      return 'why' in l ? l.why : null;
     },
     aboard() {
       settle();

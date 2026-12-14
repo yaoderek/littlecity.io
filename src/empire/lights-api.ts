@@ -740,8 +740,6 @@ export interface Empire {
    * the next fishing job (`gathering` null, `fish` true). +8 standing and `traded` when done.
    */
   deal(town: string, index: number): { ok: true; gathering: Gathering | null; fish: boolean } | { ok: false; why: 'gone' | 'done' | 'gold' | 'nothing' };
-  /** A gift of gold: +1 standing per 25 gold, at most +10 a town day. Answers the standing gained (0: nothing given). */
-  gift(id: string, gold: number): number;
   /** The shell reports any input (seconds of play): raids set out only in a game touched in the last 120 s. */
   touched(play: number): void;
   /** Seconds of play until the next raid sets out, or null (none planned, or one under way). */

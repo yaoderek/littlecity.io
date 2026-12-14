@@ -85,9 +85,8 @@ describe('when raiders come', () => {
     const { e, t } = afterFirstDeal();
     let warned: EmpireEvents['raid'] | null = null;
     e.on('raid', (p) => (warned = p));
-    e.gift('hale', 1000); // +10
-    e.gift('hale', 1000); // nothing more today
-    const back = createEmpire(1, { ...(e.snapshot() as object), towns: { hale: { met: true, standing: 60, giftDay: 0, given: 0 } } }, 0);
+    // WRITTEN: Hale's standing, friendly (60): what her hail, her want carried and the deals of the days skipped give.
+    const back = createEmpire(1, { ...(e.snapshot() as object), towns: { hale: { met: true, standing: 60 } } }, 0);
     back.setTowns(TOWNS);
     const tt = town(orchardTown);
     back.see(tt.world, tt.shape, tt.dressing, null);
