@@ -21,7 +21,8 @@ import { contentOf } from '@/empire/lights/shared/content';
 import firstShape from '@/life/lights/home/first-shape/first-shape.rules';
 import { flagOn } from '@/life/lights/flag.system';
 import { settlersOn } from '@/life/lights/settlers.system';
-import { firePoint } from '@/life/lights/shore/fire';
+import { firePoint, fireTapped } from '@/life/lights/shore/fire';
+import { addTapTargets, type TapTarget, type V3 } from '@/life/lights/taps';
 import { duskOn } from '@/life/lights/shore/firepool.system';
 import { promisedOn } from '@/life/lights/shore/lantern.system';
 import { pencilOn, plotTrees, setPlotHidden } from '@/life/lights/shore/pencil';
@@ -59,6 +60,8 @@ export interface Guide {
   frame(map: boolean): void;
   /** The single next thing toward the chapter's goal (The town asks leads with it), or null. */
   first(): string | null;
+  /** (Home 06b5) The step whose note is up now (`fire`: a tap on the fire builds it up), or null. */
+  asking(): string | null;
   /**
    * (Home 06b3) A wish's picture was tapped: the rules are asked what answers it (./answer.ts). With a `note`
    * the guide says it and points (the piece on the bar, then a marked square); without, the caller opens the
@@ -102,6 +105,25 @@ const ARROW =
   '<svg viewBox="0 0 24 30" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
   '<path class="lc-tutor-arrow-paper" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/>' +
   '<path class="lc-tutor-arrow-ink" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/></g></svg>';
+
+/** (Home 06b5) Where a ray (o, unit d) first meets the box from `a` to `b`, or null. */
+export function hitBox(o: V3, d: V3, a: readonly [number, number, number], b: readonly [number, number, number]): number | null {
+  let near = 0, far = Infinity;
+  const os = [o.x, o.y, o.z], ds = [d.x, d.y, d.z];
+  for (let i = 0; i < 3; i++) {
+    const lo = a[i]!, hi = b[i]!, oi = os[i]!, di = ds[i]!;
+    if (Math.abs(di) < 1e-9) {
+      if (oi < lo || oi > hi) return null;
+      continue;
+    }
+    let t1 = (lo - oi) / di, t2 = (hi - oi) / di;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    near = Math.max(near, t1);
+    far = Math.min(far, t2);
+    if (near > far) return null;
+  }
+  return near;
+}
 
 export function createGuide(o: {
   empire(): Empire;
@@ -822,6 +844,8 @@ export function createGuide(o: {
 
   // ── the note and the pointer ──
   let step: Step | null = null;
+  /** (Home 06b5) The step whose note is up now, or null. */
+  const noteUp = (): string | null => (written && !note.hidden ? written.id : null);
   /** The step written on the note now (it follows `step` after the swap's pause). */
   let written: Step | null = null;
   let swapAt = 0;
@@ -958,8 +982,31 @@ export function createGuide(o: {
     looking = typeof s.look === 'function' ? s.look(f) : (s.look ?? null);
   };
 
+  // (Home 06b5) The fire's own square is the fire's: a tap anywhere on it (its ground, its flames, a piece an old
+  // save left there) is a tap on the fire, never a piece laid there, whatever is in hand (../gate.ts refuses the
+  // square to a run). While the note asks for the fire, a tap a little off it (under the arrow) is the fire's too,
+  // and builds it up (../fire.ts `asked`). Before, every tap under the arrow laid the House in hand behind it.
+  const fireSquare = (): TapTarget[] => {
+    const f = o.source.fire;
+    const p = firePoint(o.stage);
+    if (!f || !p) return [];
+    const fx = Math.floor(f.x), fz = Math.floor(f.z);
+    const ground = level(fx, fz) * CELL_H;
+    const top = Math.max(p.y, ground + 1);
+    const asked = noteUp() === 'fire';
+    return [
+      {
+        hit: (o2, d) => hitBox(o2, d, [fx, ground, fz], [fx + 1, top, fz + 1]),
+        act: () => void fireTapped(o.stage),
+        ...(asked ? { near: { at: { x: p.x, y: p.y + 0.45, z: p.z }, px: 26 } } : {}),
+      },
+    ];
+  };
+  offs.push(addTapTargets(o.stage, fireSquare));
+
   const api: Guide = {
     el: root,
+    asking: noteUp,
     frame(map) {
       const host = parent();
       if (!host || faulted) return;

@@ -250,3 +250,21 @@ describe('the wishes shown, and the town\'s name', () => {
     expect(nameOver(whole + HOLD_MS, 6000, 8)).toBe(true);
   });
 });
+
+describe('the fire behind the Flag (Home 06b5)', () => {
+  const morning = (over: Partial<Facts> = {}): Partial<Facts> => bought({ gold: 200, fire: { level: 0, price: 60 }, chain: { gardens: 4, field: true, mill: { ...MILL, built: 1 }, plazas: 1, bakery: true }, knows: { ...KNOWS, chain: true }, ...over });
+  test('the fire\'s step is never asked while the Flag is hers to plant, offered or (an old save) not said', () => {
+    expect(step('fire').when(factsAt(morning({ flagOffered: false })))).toBe(true);
+    for (const flagOffered of [true, undefined]) {
+      const f = factsAt(morning({ flagOffered, flag: { held: 1, raised: false } }));
+      expect(step('fire').when(f)).toBe(false);
+      for (const id of STEPS.map((s) => s.id)) {
+        const p = before(id);
+        expect(show(p, morning({ flagOffered, flag: { held: 1, raised: false } }))).not.toBe('fire');
+      }
+    }
+    // Once the Flag stands, the fire may be asked again.
+    expect(step('fire').when(factsAt(morning({ flagOffered: true, flag: { held: 0, raised: true } })))).toBe(true);
+  });
+});
+

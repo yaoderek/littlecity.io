@@ -168,6 +168,8 @@ export function createLightsUi(o: {
         },
         burnt: () => (dirty = true),
         track,
+        // (Home 06b5) While the guide's note asks for the fire, the tap on it builds it up.
+        asked: () => guide?.asking() === 'fire',
       })
     : null;
 
@@ -366,7 +368,7 @@ export function createLightsUi(o: {
       tray?.closePopups();
     },
   });
-  const handGame = lightsGame(o.game, empire, (r) => (refusal = r));
+  const handGame = lightsGame(o.game, empire, (r) => (refusal = r), () => o.host.guide?.fire ?? null);
 
   // ── what the Empire says ───────────────────────────────────────────────
   let dirty = true;
