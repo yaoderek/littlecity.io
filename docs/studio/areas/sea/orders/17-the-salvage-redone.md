@@ -65,6 +65,17 @@ What a wreck pays. New finds. The grapnel's price. The view (Fighting 10b owns t
 
 ## Result   (the builder fills this in, then stops)
 
+### Before (line 1), `ready=voyage`, wreck-2, from her helm, `.context/sea-17/before-01.png` to `before-60.png`
+(The voyage scene has no grapnel; the run fits it with `fitOut('grapnel')` first.)
+- She keeps her sail up and her helm free the whole time; nothing about her says the boat is away.
+- The boat appears out of her starboard side, its bow and oars inside her hull (`before-04`, `before-08`).
+- It rows at walking pace: 30 s after E nothing has been paid (`before-60`), so E to the pay is well over 10 s.
+- Its road ends on the wreck itself: in `before-20` it sits up on the wreck's bow by the bowsprit, in `before-35`
+  it is drawn on the wreck's deck, inside her hull.
+- Its heading snaps from one leg of the road to the next (the yaw is set per segment), no arc at the turn.
+- The word "Salvage" stays offered, can-do, the whole time the boat is away; E again does nothing visible.
+- Nothing stops the act while a foe's ring is on her, and nothing says when no road is clear.
+
 ## Director's notes (before the start, 2026-12-14)
 From lights/main at faa0fb4c or later. Since this was written: Sea 18, 19, 19b, 19c and 19d made every hull and
 everything built solid to every craft (`src/empire/voyage/solid.ts`, `keepoff.ts`); 19b already made the salvage
