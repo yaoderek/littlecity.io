@@ -140,3 +140,10 @@ seen once?
 and such a ball names no foe. Sea 14 is merged: her hull now slides along another hull, so a fight fought close
 may feel different; say so in the Result if the dodge is spoiled by it. Sea 16 may be in `sea/start.ts` beside
 you (the mend's bubble, the crates' tags, the wheel): keep to the helm's view, keys and gun.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 63e3187e. Seen at `ready=duel&seed=7` after `takeHelm()`: the circle under the cursor, a click fires,
+"Short" and the loading arc. Wrong: the keys' line wraps to two lines; the sloop sits in the screen's outer
+quarter and cannot be aimed at without the view turning. Typecheck, eslint, sea, jobs and voyage tests (290),
+the Free build line clean. Asks decided: (1) yes, the view holds while the cursor rests on a foe; (2) the
+keys' line one line. Both, and `HELM_VIEW` in the playtest panel, are 10c.
