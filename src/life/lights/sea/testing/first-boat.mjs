@@ -6,7 +6,8 @@
 //   tools/turn.sh gpu node src/life/lights/sea/testing/first-boat.mjs --ready boat-pier \
 //     --do 'wait:6000;shot:pier-asked;click:[data-ui="sea-repair"];wait:700;shot:pier-click'
 //
-// wait:<ms>  shot:<name>  click:<selector>  eval:<js, its value printed>  said (prints what is on the screen).
+// wait:<ms>  shot:<name>  click:<selector>  at:<x>,<y> (a click there)  eval:<js, its value printed>  said (prints
+// what is on the screen).
 // Output: .context/sea-16/<name>.png
 
 import fs from 'node:fs';
@@ -66,6 +67,10 @@ try {
       const n = page.locator(arg).first();
       if (await n.isVisible().catch(() => false)) await n.click({ timeout: 4000 }).catch((e) => console.log(`click ${arg}: ${String(e).split('\n')[0]}`));
       else console.log(`[${at()} s] click ${arg}: not on the screen`);
+    } else if (what === 'at') {
+      const [x, y] = arg.split(',').map(Number);
+      await page.mouse.click(x, y);
+      console.log(`[${at()} s] at ${x},${y}`);
     } else if (what === 'eval') console.log(`[${at()} s] eval`, JSON.stringify(await page.evaluate(arg)));
     else if (what === 'said') console.log(`[${at()} s]`, JSON.stringify(await said()));
   }

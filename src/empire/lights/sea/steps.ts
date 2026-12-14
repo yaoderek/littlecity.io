@@ -95,12 +95,30 @@ export function afloat(at: { x: number; z: number; dx: number; dz: number }, wat
   return true;
 }
 
+/** A straight run's two end cells (lowest and highest along it). */
+function endsOf(cells: readonly CellKey[]): CellKey[] {
+  if (cells.length < 2) return [];
+  const along = new Set(cells.map(keyZ)).size === 1 ? keyX : keyZ;
+  let lo = cells[0]!, hi = cells[0]!;
+  for (const c of cells) {
+    if (along(c) < along(lo)) lo = c;
+    if (along(c) > along(hi)) hi = c;
+  }
+  return [lo, hi];
+}
+
 /** Her home pier: the first `pier` producer of the home town (town 0) at which she lies afloat; null if none. */
 export function homePier(found: readonly Found[], townOf: ReadonlyMap<string, number>, water: (x: number, z: number) => boolean, block: (c: CellKey) => boolean): Pier | null {
   for (const p of found) {
     if (p.kind !== 'pier' || (townOf.get(p.key) ?? 0) !== 0) continue;
-    const frame = pierFrame(p.cells, p.at);
-    if (frame && liesAt(frame).some((l) => afloat(l, water, block))) return frame;
+    // (Sea 16) The producer's `at` is its structure's last cell (home/gold.ts `pierHead`), which is the seaward end
+    // only when the pier was stored that way round: a pier pointing the other way had its frame face the land and
+    // never counted. Both ends are tried: the head is the end away from the land (R-D02: a pier leads away from it).
+    for (const head of [p.at, ...endsOf(p.cells)]) {
+      const frame = pierFrame(p.cells, head);
+      if (!frame || water(Math.floor(frame.x - frame.dx * 0.5), Math.floor(frame.z - frame.dz * 0.5))) continue;
+      if (liesAt(frame).some((l) => afloat(l, water, block))) return frame;
+    }
   }
   return null;
 }

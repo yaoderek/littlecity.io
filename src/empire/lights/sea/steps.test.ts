@@ -6,7 +6,8 @@ import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
 import { createEmpire, type BoatStep, type Empire } from '../../lights-api';
 import { town } from '../testing';
 import { BOAT_REPAIR, KIT } from './tuning';
-import { afloat, boatSteps, liesAt, pierFrame, type BoatFacts } from './steps';
+import { afloat, boatSteps, homePier, liesAt, pierFrame, type BoatFacts } from './steps';
+import type { Found } from '../home/gold';
 
 /** Land, and the sea from z = 36 (x 4 to 43). */
 const SEA = (t: TerrainBuilder) => void t.flat(1).water(4, 36, 43, 43);
@@ -84,6 +85,17 @@ describe('her pier as the rules find it', () => {
     expect(pierFrame(cells, key(20, 1, 36))).toEqual({ x: 20.5, z: 40, dx: 0, dz: -1, n: 4, w: 1 });
     const east = [10, 11, 12].map((x) => key(x, 0, 5));
     expect(pierFrame(east, key(12, 1, 5))).toEqual({ x: 10, z: 5.5, dx: 1, dz: 0, n: 3, w: 1 });
+  });
+
+  test("(Sea 16) a pier counts whichever end its producer's head was put at (its structure's last cell)", () => {
+    const cells = [36, 37, 38, 39, 40].map((z) => key(20, 0, z));
+    const found = (at: number) => [{ key: 'pier@x', kind: 'pier', anchor: cells[0]!, at, base: 0, age: 0, cells, structure: null }] as unknown as Found[];
+    const home = new Map([['pier@x', 0]]);
+    // The head at the seaward end, as before; and at the shore end (a pier laid the other way round): the same pier.
+    expect(homePier(found(key(20, 1, 40)), home, isSea, () => false)).toMatchObject({ z: 36, dz: 1, n: 5 });
+    expect(homePier(found(key(20, 1, 36)), home, isSea, () => false)).toMatchObject({ z: 36, dz: 1, n: 5 });
+    // Its end running dry (the sea only to z 38): still no pier, either way round.
+    expect(homePier(found(key(20, 1, 36)), home, (x, z) => isSea(x, z) && z < 39, () => false)).toBeNull();
   });
 
   test('she lies afloat at its end only over water and clear of blocks', () => {
