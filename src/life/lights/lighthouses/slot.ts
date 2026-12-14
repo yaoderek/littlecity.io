@@ -35,6 +35,12 @@ export interface LighthouseDrawing {
   n: number;
   /** It draws its own tower: the finds' plain tower is not drawn for this number. */
   tower?: boolean;
+  /**
+   * (Lighthouses 06) With `tower`: its own lamp's height over its foot. `bowl`: where the finds' fire burns;
+   * `top`: the top of its lamp, where their smoke rises from and their pennant flies, and over which the gift's
+   * pill stands clear. Without it the plain tower's are taken.
+   */
+  lamp?: { bowl: number; top: number };
   /** Draw it so (called when it first comes in sight and each time its state, what is given or what is owed changes); null: take it away. */
   show(seen: LighthouseSeen | null, stage: LifeStage): void;
 }
@@ -70,6 +76,12 @@ export function tell(told: Map<number, string>, n: number, seen: LighthouseSeen 
     claim.show(seen, stage);
   } else plain(seen);
   return true;
+}
+
+/** The lamp's height its own drawing says for this number (with `tower`), else null: the plain tower's. */
+export function lampOf(n: number): { bowl: number; top: number } | null {
+  const d = drawings.get(n);
+  return d?.tower === true && d.lamp ? d.lamp : null;
 }
 
 /** Does this number's own drawing draw its tower (the finds' plain one steps aside)? */

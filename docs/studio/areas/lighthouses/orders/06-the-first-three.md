@@ -180,3 +180,54 @@ at 90:
    it as a second town's start). The rower in sight on its stage.
 4. Derek praised the sea's colour: the plum is staying, no change to it.
 Then the Result for this card, under its own heading.
+
+## Result (the fallen-tower card)
+
+Branch `studio/lighthouses/06-fallen-tower`, from lights/main c8e0d976. The code is in 41dd19c3; this Result is the commit after it.
+
+### Done
+
+- **The Fallen Tower's own drawing**, `src/life/lights/lighthouses/fallen-tower/fallen-tower.show.ts`. It has a dark stone stump with broken teeth on its rim and six fallen stones tipped in the grass. One pale course rises for every 10 blocks carried up, four in all (`coursesFor`). A scaffold of poles, ledgers and a brace stands beside it until it is lit. At four courses the gallery, glass and iron cap go on, and the glass glows once it is lit. While contested the stage stands on its foot: a deck with posts and two lanterns, the fire glow and a wisp, and the waiting blocks while fewer than four courses stand. The rower is in sight on the stage.
+- **"10 of 20 blocks carried up" is said, not counted.** After each carry it is said once over the tower for 5 s, with the key `fallen-tower.carried` in all nine languages (`fallen-tower.lines.ts`).
+- **The pile is three big pale blocks.** `blockPileMesh()` in `src/parts/lights/finds.ts`, used by the pier and deck piles in `price.show.ts`, is now two blocks below and one laid a quarter turn across them, never a heap of grey slabs.
+- **Director's item 1.** The gift's pill now sits off the lamp's cap at `max(GIFT.y, top + 0.75)`. A show can say its own lamp's height: `drawLighthouse({ lamp: { bowl, top } })` and `lampOf(n)` in `slot.ts`. The finds system puts its flame, smoke and pennant on the lamp `lampOf` gives, and falls back to the old height. The Dry Lamp and the Fallen Tower both pass their heights.
+- **Shared files touched**, which a card normally leaves alone: `src/life/lights/finds/finds.system.ts`, `src/parts/lights/finds.ts`, `src/life/lights/lighthouses/slot.ts`, `src/life/lights/lighthouses/price.show.ts` and `dry-lamp/dry-lamp.show.ts`. These edits were for item 1 and the pile, as the notes asked.
+- The free build's digest is unchanged: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`. The sea's colour was not touched.
+
+### Not done
+
+- **The Flag was not planted.** After the relight the Flag shows in the tray as "x1" (fallen-tower-lit.png). The game is at chapter 4, and I did not try planting it to see whether a Flag held before chapter 5 founds a town. The picture shows the Flag in the tray instead.
+- **The "carried up" saying was not caught in a picture.** It lasts 5 s and my shots came later. Its wording is checked by the test.
+- **The Dry Lamp's lamp-top flame and pill height were not seen.** My near shot of the Dry Lamp cuts off its top. The finds' pennant and bonfire stand on its ground as before.
+- `carryWord()` in `carry.ts` (the ring's word) is unchanged. See Asks.
+
+### Pictures
+
+All are in `.context/lighthouses-06/` in the worktree and were made by `shoot.mjs` there, on seed 7 at 1440×900.
+
+- `fallen-tower-three.png`: three pale courses on the dark stump under the scaffold, the stage with its rower and blocks, and the pill "Carry up 10 blocks".
+- `fallen-tower-three-near.png` and `fallen-tower-three-back.png`: the same, near and turned 120°.
+- `fallen-tower-four.png`: four courses with the pill "Relight The Fallen Tower · 900 gold".
+- `fallen-tower-lit.png` and `fallen-tower-lit-near.png`: the whole tower lit, with its ground in colour, the flame on its own cap, the scaffold gone and the Flag x1 in the tray.
+- `fallen-tower-far.png` (and `-crop`) and `fallen-tower-lit-far.png`: from the helm at 20 columns. The tower is a dark stump under pale courses and a scaffold, and it is small at the picture's top edge.
+- `dry-lamp-pill.png` and `dry-lamp-pennant.png`: the Dry Lamp lit, with its top cut off.
+
+### Tests run
+
+All through `tools/turn.sh heavy`:
+
+- the typecheck, clean;
+- eslint on the changed files, clean;
+- vitest on `fallen-tower/` (including a `coursesFor` test and the carried line in nine languages), `slot.test` (a new `lampOf` test), `price.test`, `gift.test`, `dry-lamp/`, `chain.scene.test`, `price-blocks.scene.test` and `src/i18n/content.test.ts`, all passing;
+- `npm run build`.
+
+### Traps
+
+- `lines.line()` returns the key in a unit test, so the test reads `byLang.en` and fills `{n}` and `{of}` itself.
+- In the shoot, `off [3, 20]` puts the boat south-east of the tower, so the tower lands at the picture's top edge. Pick an angle next time.
+
+### Asks
+
+- Should `carryWord()` in `carry.ts`, used by `acts/carry-up.act.ts`, read "N of M" for the ring too? It is shared, so I left it.
+- I read "one a quarter" as the top block lying a quarter turn across the two below. Say if it meant something else.
+- Does a Flag held at chapter 4 found a second town? If not, the lit picture can only ever show it in the tray until chapter 5.
