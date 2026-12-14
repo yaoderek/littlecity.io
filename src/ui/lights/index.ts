@@ -15,7 +15,7 @@ import { t } from '@/i18n';
 import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { createAlmanac, plotPaysOf, townHeading } from './almanac';
-import { createGoldCard, type Card } from './cards';
+import { createAwayTag, createGoldCard, type Card } from './cards';
 import { firePoint } from '@/life/lights/shore/fire';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
@@ -412,6 +412,9 @@ export function createLightsUi(o: {
     c.open();
   };
   const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(logbook), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  // (Home 06c) "While you were away": a paper tag under the count, in its column.
+  const awayTag = createAwayTag();
+  count.el.append(awayTag.el);
   // The Blocks tile rises as the cards land (Derek): ./blocks-shown.ts, told by the town's flights.
   const shownBlocks = createShownBlocks(empire().blocks, performance.now());
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
@@ -466,8 +469,9 @@ export function createLightsUi(o: {
     // Round A (Keep the fire in): the first night's fire never fell to embers.
     empire().on('fireHeld', (p) => count.line(t({ one: 'The fire held through the night: +{n} block', other: 'The fire held through the night: +{n} blocks' }, { n: p.blocks }))),
     empire().on('away', (a) => {
+      // (Home 06c) On the shared paper tag, which tills earned, by name; not one bare sum.
       if (a.gold > 0) {
-        count.line(t('While you were away: {gold} gold came in', { gold: goldText(a.gold) }));
+        awayTag.show(a.by, empire().producers());
         count.bump(true);
       }
     }),
@@ -650,7 +654,8 @@ export function createLightsUi(o: {
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
-      return lightsTray.close() || a || b || c || f || w;
+      const y = awayTag.close();
+      return lightsTray.close() || a || b || c || f || w || y;
     },
     changed() {
       dirty = true;
