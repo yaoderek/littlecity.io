@@ -49,7 +49,7 @@ import { DINGHY, RAISE, type CraftKind, type KitPiece } from '@/empire/lights/se
 import { keyX, keyZ } from '@/core/grid';
 import { depthIn, nearestClear, SOLID_TOL } from './solid';
 import { comingOf, stepAlongside, wayAlongside, type Cell, type Coming } from './alongside';
-import { clearAhead, directionOf, headingOf, hullFits, HULL, hullOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
+import { clearAhead, directionOf, headingOf, HELM, hullFits, HULL, hullOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
@@ -85,6 +85,30 @@ export const BERTH_REACH = LAND_REACH + 4;
 export const MOOR = 2.2;
 /** Seconds afloat beside the beach before she makes her way out, and her pace out (columns a second). */
 export const LAUNCH_WAIT = 5.4;
+/** (Sea 16d) Water a course keeps between her and another hull she steers round (columns, each side of it). */
+export const COURSE_HULL_PAD = 0.6;
+
+/**
+ * (Sea 16d) What a course steers round: `solid`, and every hull within reach of her (their rectangles, widened by
+ * COURSE_HULL_PAD). Only for her steering on a course; what holds her is still `stepBoat`'s.
+ */
+export function roundHulls(solid: Solid, her: { x: number; z: number }, hulls: readonly Afloat[]): Solid {
+  const near = hulls.filter((h) => Math.hypot(h.x - her.x, h.z - her.z) < HELM.top * 4 + 6 + h.long);
+  if (near.length === 0) return solid;
+  const boxes = near.map((h) => {
+    const [fx, fz] = directionOf(h.heading);
+    return { x: h.x, z: h.z, fx, fz, l: h.long / 2 + COURSE_HULL_PAD, w: h.beam / 2 + COURSE_HULL_PAD };
+  });
+  return (x, z) => {
+    if (solid(x, z)) return true;
+    for (const b of boxes) {
+      const dx = x - b.x, dz = z - b.z;
+      if (Math.abs(dx * b.fx + dz * b.fz) <= b.l && Math.abs(-dx * b.fz + dz * b.fx) <= b.w) return true;
+    }
+    return false;
+  };
+}
+
 /** Columns round a wreck's column her hull keeps off (its drawn hull is about 4.4 long, on its reef). */
 export const WRECK_KEEP = 2.3;
 export const LAUNCH_PACE = 1.1;
@@ -1155,7 +1179,9 @@ export function createVoyage(host: VoyageHost): Voyage {
             else {
               while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) wayAt++;
               const aim = way[wayAt] ?? { x: course.x + 0.5, z: course.z + 0.5 };
-              steer = steerToward(boat, aim.x, aim.z, solid);
+              // (Sea 16d) Steered round the other hulls near her too (a hulk lying on her way, a cog at a pier): her
+              // way is laid round the land only, and a hull met head on would hold her there for ever.
+              steer = steerToward(boat, aim.x, aim.z, roundHulls(solid, boat, v.hulls()));
               // Full ahead, easing off over the last columns so she comes up beside it, not past it.
               const left = Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) - (FIND_REACH - 2);
               boat.throttle = Math.max(0.25, Math.min(1, left / 7));
