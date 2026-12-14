@@ -44,6 +44,7 @@ export default defineScene({
     // Their home water: from behind them to `reach` past her ships.
     const back = far + 6, front = out - FORT_SCENE.reach, mid = (back + front) / 2;
     contentOf(st.e, longship)?.lay('fort', at.map((p) => ({ ...p, heading: (h + 180) % 360 })), { ...P(mid), r: (back - front) / 2 });
-    return { ...look, ...P((out + far) / 2) };
+  // The camera between the two, a little toward her ships (they lie nearer the bottom of the view, under the bar).
+  return { ...look, ...P((out + far) / 2 - 3) };
   },
 });

@@ -3,7 +3,7 @@
 //   picking        a click on one of her shipyard ships picks her, a soft pale ring on the water under her; with
 //                  ships picked, a click on another adds her. A click on a picked ship is her card's (Ships').
 //                  The first boat is not picked here: she is hers to helm (E).
-//   All ships      the sea's pill at the home pier (and the A key): every shipyard ship afloat.
+//   All ships      the sea's pill at the home pier (only: the A key is the camera's): every shipyard ship afloat.
 //   dropped        Esc, or a click on her own town's ground.
 //   the word       with ships picked, by the pointer: over water a small flag and "Sail here"; over a foe the
 //                  pencil ring round it and "Fire at her"; over a shore not hers, a squad aboard a picked ship,
@@ -32,11 +32,12 @@ import { useFleetPoses, type BattlePose } from '@/life/lights/battle/afloat';
 import { empireOf } from '@/life/lights/empire';
 import { findsOf } from '@/life/lights/finds/finds';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import { Fx, smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
+import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
+import { readScale, ZoomedFx } from './readable';
 import { underMist } from '@/life/lights/sea/landfall';
 import { seaOf } from '@/life/lights/sea/show';
-import { fleetOf } from '@/life/lights/ships/fleet.system';
-import { headingOf as headingOf2 } from '@/empire/voyage/sailing';
+import { fleetOf, type FleetShip as DrawnShip } from '@/life/lights/ships/fleet.system';
+import { drawnHullOf } from '@/empire/voyage/sailing';
 import { addTapTargets, hitSphere, type TapTarget, type V3 } from '@/life/lights/taps';
 import { appView, inJob, rough } from '@/life/lights/view';
 import { arc } from '@/life/motion/ease';
@@ -51,13 +52,57 @@ import type { ShapePlan } from '@/resolve/plan';
 import { key, keyX, keyZ } from '@/core/grid';
 import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
-import fleet, { FLEET_GUN, type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
+import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Her own colour (the battle's OURS) and the pale of the sea's paper. */
 const OURS = '#3f6aa8', PALE = '#fff1d6';
 /** A click this many pixels from a ship's middle is about her (taps.ts adds its own NEAR_PX to `px`). */
 const SHIP_PX = 4;
+/** (06c) A click this many CSS pixels at most off a ship's hull as drawn (rail and waterline) picks her. */
+export const PICK_PX = 24;
+
+/** (06c) How many CSS pixels the click along (o, d) lies off ship `s`'s hull as drawn, rail to waterline (0 inside). */
+function pxOffShip(o: V3, d: V3, s: Pick<DrawnShip, 'kind' | 'x' | 'z' | 'yaw'>): number {
+  const toScreen = appView()?.worldToScreen;
+  if (!toScreen) return Infinity;
+  const click = toScreen([o.x + d.x * 5, o.y + d.y * 5, o.z + d.z * 5]);
+  const [long, beam] = drawnHullOf(s.kind);
+  const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+  const pts: [number, number][] = [];
+  for (const y of [SEA_Y, SEA_Y + 1.4])
+    for (const [a, b] of [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const) {
+      const p = toScreen([s.x + (fx * a * long - fz * b * beam) / 2, y, s.z + (fz * a * long + fx * b * beam) / 2]);
+      if (Number.isFinite(p[0]) && Number.isFinite(p[1])) pts.push([p[0], p[1]]);
+    }
+  return pxOffHull(click[0], click[1], pts);
+}
+
+/** Pixels from (x, y) to the convex hull of `pts` (0 inside). */
+export function pxOffHull(x: number, y: number, pts: readonly (readonly [number, number])[]): number {
+  if (!pts.length) return Infinity;
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: readonly number[], a: readonly number[], b: readonly number[]): number => (a[0]! - o[0]!) * (b[1]! - o[1]!) - (a[1]! - o[1]!) * (b[0]! - o[0]!);
+  const lower: (readonly [number, number])[] = [], upper: (readonly [number, number])[] = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  for (const q of [...p].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  const ring = [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  if (ring.length >= 3 && ring.every((a, i) => cross(a, ring[(i + 1) % ring.length]!, [x, y]) >= 0)) return 0;
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    const vx = b[0] - a[0], vy = b[1] - a[1], l = vx * vx + vy * vy;
+    const u = l > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / l)) : 0;
+    best = Math.min(best, Math.hypot(x - a[0] - vx * u, y - a[1] - vy * u));
+  }
+  return best;
+}
 /** The picked ring round a hull: how far clear of her ends and her sides (columns). */
 const RING = { along: 0.55, across: 0.75 } as const;
 /** Her own town's ground: within so many columns of one of her towns' flags, or of her home pier, or built on. */
@@ -125,7 +170,8 @@ type Over =
 interface State {
   stage: LifeStage;
   shape: ShapePlan | null;
-  fx: Fx;
+  /** (06c) Shots and falls grown to read at the camera's zoom (./readable.ts). */
+  fx: ZoomedFx;
   n: number;
   time: number;
   /** The rules' ships as last read, and each one's pose as given to Ships (with her way, from the last frame). */
@@ -147,8 +193,6 @@ interface State {
   over: Over | null;
   dom: { all: HTMLButtonElement; word: HTMLElement; ring: SVGSVGElement; under: SVGPathElement; line: SVGPathElement; layer: HTMLElement } | null;
   warmed: boolean;
-  /** When unberthed ships were last looked for. */
-  lastLaid: number;
   /** The pier's other pills as last read (screen boxes). */
   tags: { at: number; rects: DOMRect[] };
   off: (() => void)[];
@@ -209,7 +253,9 @@ function overOf(st: State, f: Fleet, o: V3, d: V3): Over | null {
   const drawn = fleetOf(st.stage);
   let best: Over | null = null;
   for (const s of drawn) {
-    const t = hitSphere(o, d, { x: s.x, y: SEA_Y + 1, z: s.z }, s.kind === 'galleon' ? 2.4 : 2.0);
+    let t = hitSphere(o, d, { x: s.x, y: SEA_Y + 1, z: s.z }, s.kind === 'galleon' ? 2.4 : 2.0);
+    // (06c) Or within PICK_PX of her hull as drawn.
+    if (t === null && pxOffShip(o, d, s) <= PICK_PX) t = Math.max(0, (s.x - o.x) * d.x + (SEA_Y + 1 - o.y) * d.y + (s.z - o.z) * d.z);
     if (t !== null && (!best || t < best.t)) best = { what: 'ship', t };
   }
   if (best) return best;
@@ -240,31 +286,6 @@ function castOff(st: State, f: Fleet): void {
     const d = drawn.find((x) => x.id === s.ship);
     if (d) f.lay(s.ship, d.x, d.z, headingOfYaw(d.yaw));
   }
-}
-
-/** Open water near (x, z) a hull's length clear of every other ship drawn and of the first boat, nearest first. */
-function clearSpot(st: State, id: number, x: number, z: number): { x: number; z: number } | null {
-  const shape = st.shape;
-  if (!shape) return null;
-  const others = fleetOf(st.stage).filter((d) => d.id !== id && Math.abs(d.x) + Math.abs(d.z) >= 16).map((d) => ({ x: d.x, z: d.z }));
-  const b = seaOf(st.stage)?.voyage.boat;
-  if (b) others.push({ x: b.x, z: b.z });
-  const wet = (px: number, pz: number): boolean => !isLand(shape, px, pz);
-  const e = empireOf(st.stage);
-  const foes = ((e ? contentOf(e, gun)?.foes() : null) ?? []).filter((o) => o.afloat);
-  for (let r = 0; r <= 14; r += 0.5) {
-    const n = Math.max(1, Math.round(r * 4));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      if (!wet(px, pz) || others.some((o) => Math.hypot(o.x - px, o.z - pz) < 4.6)) continue;
-      if (foes.some((o) => Math.hypot(o.x - px, o.z - pz) < FLEET_GUN.reach + 1.5)) continue;
-      let ok = true;
-      for (let j = 0; j < 8 && ok; j++) ok = wet(px + Math.cos((j * Math.PI) / 4) * 2.2, pz + Math.sin((j * Math.PI) / 4) * 2.2);
-      if (ok) return { x: px, z: pz };
-    }
-  }
-  return null;
 }
 
 /** Every shipyard ship that may be picked (not the first boat): how many. */
@@ -326,7 +347,13 @@ function targets(st: State): readonly TapTarget[] {
     const r = d.kind === 'galleon' ? 2.4 : 2.0;
     out.push({
       // Picked already: the click is her card's (Ships', a sphere a little smaller); near her, it builds nothing.
-      hit: (o, dir) => (s.picked ? null : hitSphere(o, dir, at, r)),
+      // (06c) Or within PICK_PX of her hull as drawn: as far along the ray as her middle.
+      hit: (o, dir) => {
+        if (s.picked) return null;
+        const t = hitSphere(o, dir, at, r);
+        if (t !== null) return t;
+        return pxOffShip(o, dir, d) <= PICK_PX ? Math.max(0, (at.x - o.x) * dir.x + (at.y - o.y) * dir.y + (at.z - o.z) * dir.z) : null;
+      },
       act: () => {
         if (s.picked) return;
         if (any) f.add(s.ship);
@@ -464,7 +491,7 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
     const dx = b.x - b.fromX, dz = b.z - b.fromZ, far = Math.hypot(dx, dz) || 1;
     const from = { x: b.fromX + (dx / far) * 0.8, y: SEA_Y + 0.75, z: b.fromZ + (dz / far) * 0.8 };
     st.flights.push({ ball: b, age: 0, from, h: st.spare.pop() ?? st.stage.spawnMesh(cannonBallMesh(), HIDDEN) });
-    smoke(st, from, dx / far, dz / far, signals);
+    st.fx.grown(from.x, from.y, from.z, () => smoke(st, from, dx / far, dz / far, signals));
   }
   for (let i = st.flights.length - 1; i >= 0; i--) {
     const fl = st.flights[i]!;
@@ -479,14 +506,17 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
     }
     const dx = b.x - fl.from.x, dz = b.z - fl.from.z, dy = SEA_Y + 0.35 - fl.from.y;
     const high = ARC.base + Math.hypot(dx, dz) * ARC.by;
-    fl.h.setMatrix(place(fl.from.x + dx * u, fl.from.y + dy * u + arc(u) * high, fl.from.z + dz * u, 0, BALL, BALL, BALL, st.m));
+    const ball = BALL * readScale();
+    fl.h.setMatrix(place(fl.from.x + dx * u, fl.from.y + dy * u + arc(u) * high, fl.from.z + dz * u, 0, ball, ball, ball, st.m));
   }
   for (const fall of f.falls) {
     if (st.seenFalls.has(fall)) continue;
     st.seenFalls.add(fall);
     warm(st);
-    if (fall.hit) splintersAt(st.fx, fall.x, fall.z, rough() ? 3 : 5, SEA_Y + 0.6);
-    else splashAt(st.fx, st.stage, fall.x, fall.z);
+    st.fx.grown(fall.x, SEA_Y + (fall.hit ? 0.6 : 0), fall.z, () => {
+      if (fall.hit) splintersAt(st.fx, fall.x, fall.z, rough() ? 3 : 5, SEA_Y + 0.6);
+      else splashAt(st.fx, st.stage, fall.x, fall.z);
+    });
   }
   return shot || st.flights.length > 0;
 }
@@ -521,9 +551,9 @@ export default defineSystem<State>({
   order: 46,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, fx: new Fx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(), rings: [], planted: [], hoverFlag: null, landMark: null,
+      stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(), rings: [], planted: [], hoverFlag: null, landMark: null,
       flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), ashore: new Map(), holds: { fight: false, quiet: 0 }, raids: null, moored: '',
-      pointer: { x: 0, y: 0, on: false }, over: null, dom: null, warmed: false, lastLaid: 0, tags: { at: -1, rects: [] }, off: [], m: new Array<number>(16).fill(0),
+      pointer: { x: 0, y: 0, on: false }, over: null, dom: null, warmed: false, tags: { at: -1, rects: [] }, off: [], m: new Array<number>(16).fill(0),
     };
     st.off.push(addTapTargets(ctx.stage, () => targets(st)));
     useFleetPoses(ctx.stage, (id) => st.poses.get(id) ?? null);
@@ -541,10 +571,9 @@ export default defineSystem<State>({
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) || e.metaKey || e.ctrlKey || e.altKey || inJob()) return;
         const f = fleetOfStage(st.stage);
         if (!f) return;
-        if (e.key === 'Escape' && f.picked.length) f.drop();
-        // (A also pans the view a step left while held: a tap picks them all and barely moves it.)
-        else if ((e.key === 'a' || e.key === 'A') && !e.repeat && st.ships.filter(yardShip).length >= 2) pickAll(st, f);
-        else return;
+        // (06c: "All ships" by its pill only; the A key is the camera's.)
+        if (e.key !== 'Escape' || !f.picked.length) return;
+        f.drop();
         st.ships = f.ships();
       };
       document.addEventListener('pointermove', move, { passive: true });
@@ -585,20 +614,6 @@ export default defineSystem<State>({
       for (const s of rest) f.add(s);
     }
     st.ships = f.ships();
-    // A ship of hers Ships found no berth for (none free in the light: she is left at the world's corner, where
-    // nobody sees her) is laid out by the rules in open water near her mooring, clear of the others and out of
-    // every foe's reach (a ship out fires at what comes in reach), alongside the pier's way.
-    if (st.time > 2 && st.time - st.lastLaid > 1) {
-      st.lastLaid = st.time;
-      const sea = show.pier?.seaward;
-      const lost = new Set(fleetOf(st.stage).filter((d) => Math.abs(d.x) + Math.abs(d.z) < 16).map((d) => d.id));
-      for (const s of st.ships) {
-        if (!yardShip(s) || s.out || s.helm || !Number.isFinite(s.x) || !lost.has(s.ship)) continue;
-        const at = clearSpot(st, s.ship, s.x, s.z);
-        if (at && f.lay(s.ship, at.x, at.z, sea ? headingOf2(sea.x, sea.z) : 0)) st.ships = f.ships();
-      }
-    }
-
     // ── her ships out: where Ships draws them ──
     const seen = new Set<number>();
     for (const s of st.ships) {

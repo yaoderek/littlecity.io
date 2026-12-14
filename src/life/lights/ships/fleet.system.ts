@@ -41,6 +41,9 @@ import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
+import { contentOf } from '@/empire/lights/shared/content';
+import { empireOf } from '@/life/lights/empire';
+import fleet from '../fighting/fleet/fleet.rules';
 import { Ply } from './ply';
 import { shipsOf, type ShipsShow } from './show';
 import { heavingTo } from '../finds/rowing';
@@ -389,7 +392,13 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
     d.moor = quayLie(shape, q, show.size, d.kind, k, show.lit);
     d.at = 'quay';
     d.slot = k;
+    return;
   }
+  // (Fighting 06c) No berth in the light and no quay: she lies where the fleet's rules moor her (open water round
+  // the home pier, FLEET.moor clear of her sisters), never left at the world's corner where nobody sees her.
+  const e = empireOf(st.stage);
+  const m = e ? contentOf(e, fleet)?.ships().find((v) => v.ship === d.id && !v.out) : undefined;
+  if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) d.moor = { x: m.x, z: m.z, yaw: yawOf(m.heading) };
 }
 
 /** (Sea 06b) The home pier: the quay's dock run from its head back to the shore, or null (a landing beach, no quay). */
