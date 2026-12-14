@@ -42,7 +42,7 @@ const LINES: Record<number, string> = {
   2: phrase('Settle twelve people, get a stall earning and raise the flag'),
   3: phrase('Repair the boat and relight a dead beacon'),
   4: phrase('Trade with a survivor town, and see off a raid or mend after it'),
-  5: phrase('Grow to 80 people and launch a ship from a shipyard'),
+  5: phrase('Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching'),
   // Chapter 6, its first half (Stage 5a): the Red Sails; the other two nations come in Stage 5b.
   6: phrase('Build a bridge, train a squad, and beat the Red Sails'),
 };
