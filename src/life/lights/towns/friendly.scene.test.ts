@@ -4,7 +4,7 @@
 import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { key, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
-import { hullOf } from '@/empire/voyage/sailing';
+import { hullGap, hullOf } from '@/empire/voyage/sailing';
 import { traderWay } from '@/world/big/towns';
 import { pierOfHead } from '../ships/harbour';
 import { landingFor } from './landing';
@@ -62,5 +62,13 @@ describe.each([7])('ready=friendly, seed %i', (seed) => {
     const spots = fishSpots(route, solid, [boat]);
     expect(spots).toHaveLength(2);
     expect(Math.hypot(spots[0]!.x - spots[1]!.x, spots[0]!.z - spots[1]!.z)).toBeGreaterThanOrEqual(FISH_APART);
+    // Neither under her at her berth, nor by the first boat.
+    const [cl, cb] = hullOf('cog');
+    const herBox = { x: lie.x, z: lie.z, heading: (lie.yaw * 180) / Math.PI, long: cl, beam: cb };
+    for (const p of spots) {
+      const box = { x: p.x, z: p.z, heading: p.heading, long: 2, beam: 1 };
+      expect(hullGap(box, herBox)).toBeGreaterThanOrEqual(1.5);
+      expect(hullGap(box, boat)).toBeGreaterThanOrEqual(1.5);
+    }
   });
 });

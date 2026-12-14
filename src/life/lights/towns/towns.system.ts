@@ -13,8 +13,8 @@
 //   loading   a bought load: the player's people come out, take up a crate each at the producer and carry it
 //             to her (the rules told at each stop: the gold comes at the last); with nobody to carry, the
 //             crates go along all the same
-//   ashore    blocks sold: two of her crew carry the crates ashore to the pile by the fire; each one set
-//             down, the Blocks cards fly from it; then they go back aboard
+//   ashore    blocks sold: two of her crew carry the crates ashore to the pile (on the pier beside her plank,
+//             else by the fire); each one set down, the Blocks cards fly from it; then they go back aboard
 //
 // Caps: one boat; smoke puffs 16 a town (9 on a phone, 6 at the rough levels); hands per load 2 (1 rough);
 // two crew. Out of view costs nothing: the boat at home and far from the view is not posed, the banners are
@@ -146,6 +146,8 @@ interface State {
   /** Tests: loads finished, crates set down by the fire. */
   carried: number;
   landed: number;
+  /** (Neighbours 04) Seconds before the next crate may be taken up (her crew set them down one by one). */
+  carryWait: number;
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -482,6 +484,8 @@ function stepLoads(st: State, show: TownsShow, dt: number): void {
 
 /** (Neighbours 04) Her crew's pace carrying crates (brisk: the Blocks tile waits for each crate's cards). */
 const CARRY_PACE = 1.8;
+/** (Neighbours 04) Seconds between one crew member taking up a crate and the next (one by one, the count rising). */
+const CARRY_APART = 1.4;
 
 /** Seconds her gangplank takes to slide out (or in). */
 const PLANK_TIME = 0.8;
@@ -520,12 +524,13 @@ function poseLink(h: InstanceHandle, a: { x: number; y: number; z: number }, b: 
 
 /**
  * Her crew: two of them stand on her deck wherever she is drawn. Lying in, her gangplank slides out to the pier
- * or the sand; blocks sold, they carry the crates down it to the pile by the fire, one each a trip, and come back
+ * or the sand; blocks sold, they carry the crates down it to the pile (on the pier, else by the fire), one each a trip, and come back
  * up it. Cast off, the plank is drawn in.
  */
 function stepCrew(st: State, show: TownsShow, dt: number): void {
   const tr = show.trader;
   for (const lot of show.sold.splice(0)) st.ashore += cratesOf(lot.blocks);
+  st.carryWait = Math.max(0, st.carryWait - dt);
   const ship = st.ship;
   if (!tr || !ship || !st.drawn) return;
   // The crew on deck (made with her: they never appear from nowhere).
@@ -557,19 +562,21 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
       const p = spots[i % spots.length]!;
       const on = onHull(st, [p[0], p[1], p[2]]);
       // A crate to carry and the plank out: down it, along to the pile.
-      if (st.ashore > 0 && moored && st.plank >= 1 && !c.w.left) {
+      if (st.ashore > 0 && moored && st.plank >= 1 && !c.w.left && st.carryWait <= 0) {
         st.ashore--;
+        st.carryWait = CARRY_APART;
         c.crate = true;
         c.w.load = 'crate';
         c.task = 'out';
-        const spot = { x: pile.x + (i - 0.5) * 0.7, z: pile.z + 0.6 };
+        // Side by side along the pier's deck (never off its edge), or by the fire.
+        const spot = pile.along ? { x: pile.x + pile.along.x * (0.5 - i) * 0.6, z: pile.z + pile.along.z * (0.5 - i) * 0.6 } : { x: pile.x + (i - 0.5) * 0.7, z: pile.z + 0.6 };
         c.w.at(on, st.yaw);
         c.w.pace = CARRY_PACE;
         c.w.walk([top, down, ...st.paths.way(down, spot)]);
       } else if (!onDeck) c.w.hide();
       else if (c.w.left <= 0.01) c.w.at(on, st.yaw);
     } else if (c.task === 'out' && c.w.arrived) {
-      // Set down by the fire (their cards flew to the Blocks tile when they were paid for: start.ts).
+      // Set down at the pile: its cards rise to the Blocks tile (start.ts, `landed`).
       c.crate = false;
       c.w.load = null;
       c.task = 'back';
@@ -617,7 +624,7 @@ export default defineSystem<State>({
       stage: ctx.stage, shape: null, paths: new Paths(), show: null, smoke: new Map(), banners: new Map(), ship: null,
       swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, keep: null, keepRoute: null, deck: [], carrying: [], crew: [], ashore: 0, plank: 0, plankH: null,
       chain: { id: 'lights-trade', sync() {}, offer: () => null, keeps: () => true },
-      m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), carried: 0, landed: 0,
+      m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), carried: 0, landed: 0, carryWait: 0,
     };
     states.set(ctx.stage, st);
     return st;

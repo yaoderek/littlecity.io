@@ -52,7 +52,8 @@ export interface TownsShow {
   /** Lots of blocks sold and not yet carried ashore by her crew. */
   sold: { blocks: number }[];
   /** Where the crates of blocks are put down: by the landing's fire. */
-  pile: { x: number; z: number };
+  /** Where her crew set the crates of blocks down; `y` and `along` (a unit step) when it is on a pier's deck. */
+  pile: { x: number; z: number; y?: number; along?: { x: number; z: number } };
   /** The rules are told of each stop a load reaches (the gold and `traded` come at the last). */
   carried(id: number, stop: number): void;
   /** (Neighbours 04) Her town's pier life by its stance now (crew on deck, her boats fishing); absent: neutral's. */

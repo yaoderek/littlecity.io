@@ -46,7 +46,8 @@ import '../sea/sea.css';
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubble. */
 const MAP_ZOOM = 0.5;
 /** (Neighbours 04) How far inland of the pier's root her crew set the crates of blocks down (columns). */
-const PILE_INLAND = 1;
+/** (Neighbours 04) The crates' pile on the pier, this far shoreward of her plank's foot (a few steps: the tile waits). */
+const PILE_BACK = 1.6;
 
 export interface TownsHost {
   view: TownView;
@@ -198,18 +199,20 @@ export function startTowns(host: TownsHost): Towns {
   /** (Neighbours 04) Block cards still to fly from crates bought and not yet set down on the shore. */
   let cardsOwed = 0;
   /**
-   * Where her crew set the crates of blocks down: at her berth, on the shore at the pier's land end (a short carry,
-   * in sight of her); else by the landing's fire.
+   * Where her crew set the crates of blocks down: at her berth, on the pier's deck a few steps shoreward of her
+   * plank's foot (each crate's cards must reach the Blocks tile within its wait: blocks-shown.ts); else by the
+   * landing's fire.
    */
-  function pileFor(r: { berth: Lie<'trader'> | null; pierOf: Pier | null } | null): { x: number; z: number } {
+  function pileFor(r: { berth: Lie<'trader'> | null; pierOf: Pier | null; shore: { y: number } } | null): TownsShow['pile'] {
     const pier = r?.pierOf;
     if (r?.berth && pier) {
-      const at = onPier(pier, -PILE_INLAND, 0);
-      return { x: at.x, z: at.z };
+      const u = Math.max(0.3, Math.max(0.5, Math.min(pier.n - 0.5, r.berth.u)) - PILE_BACK);
+      const at = onPier(pier, u, 0);
+      return { x: at.x, z: at.z, y: r.shore.y, along: { x: pier.dx, z: pier.dz } };
     }
     return { x: plan.landing.fire.x + 0.5 + 1.6, z: plan.landing.fire.z + 0.5 + 1.2 };
   }
-  const pileY = (): number => (host.height[Math.floor(show.pile.x) + Math.floor(show.pile.z) * size] ?? 1) * CELL_H;
+  const pileY = (): number => show.pile.y ?? (host.height[Math.floor(show.pile.x) + Math.floor(show.pile.z) * size] ?? 1) * CELL_H;
   const show: TownsShow = {
     towns,
     banner: (id) => {
@@ -232,7 +235,7 @@ export function startTowns(host: TownsHost): Towns {
     pile: pileFor(made),
     carried: (id, stop) => empire.carried(id, stop),
     landed: (n) => {
-      // A crate set down by the fire: its cards rise from the pile to the Blocks tile.
+      // A crate set down (on the pier, or by the fire): its cards rise from the pile to the Blocks tile.
       const cards = Math.min(cardsOwed, n * CARDS_A_CRATE);
       if (cards <= 0) return;
       cardsOwed -= cards;
@@ -318,7 +321,7 @@ export function startTowns(host: TownsHost): Towns {
     else if (d?.kind === 'sell-blocks') {
       show.sold.push({ blocks: d.blocks });
       // (Neighbours 04) The blocks are the player's the moment they are paid for; the crew carries the crates up
-      // from her deck to the pile by the fire one by one, and each crate set down sends its cards to the Blocks
+      // from her deck to the pile (on the pier at her berth, else by the fire) one by one, and each crate set down sends its cards to the Blocks
       // tile: the count rises crate by crate (./blocks-shown.ts holds it while cards are still to come).
       cardsOwed += crateCards(d.blocks);
       expectBlockCards(view.stage, 'trader', cardsOwed);

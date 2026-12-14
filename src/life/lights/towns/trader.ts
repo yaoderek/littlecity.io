@@ -77,11 +77,15 @@ export const FISH_APART = 6;
 /**
  * (Neighbours 04) Where a friendly town's two fishing boats work off the player's shore: beside her way in, from a
  * few columns out from her berth to about thirty, each FISH_OFF to one side, in open water (clear of anything
- * solid and of the hulls lying there) and FISH_APART from each other. Fewer than two where the water is narrow.
+ * solid, of the hulls lying there and of her own hull at her way's end) and FISH_APART from each other. Fewer
+ * than two where the water is narrow.
  */
 export function fishSpots(route: SeaRoute, solid: Solid | null, others: readonly HullBox[] = []): { x: number; z: number; heading: number }[] {
   const out: { x: number; z: number; heading: number }[] = [];
   const L = route.length;
+  const end = route.at(L);
+  const [long, beam] = hullOf('cog');
+  const hulls = [...others, { x: end.x, z: end.z, heading: (end.yaw * 180) / Math.PI, long, beam }];
   for (let back = 10; back <= 32 && out.length < 2; back += 2) {
     const p = route.at(Math.max(0, L - back));
     for (const side of [1, -1]) {
@@ -89,7 +93,7 @@ export function fishSpots(route: SeaRoute, solid: Solid | null, others: readonly
       const heading = (((((p.yaw * 180) / Math.PI) + 90 * side) % 360) + 360) % 360;
       const box: HullBox = { x, z, heading, long: 2, beam: 1 };
       if (solid && depthIn(solid, box) > SOLID_TOL) continue;
-      if (others.some((o) => hullGap(box, o) < 1.5)) continue;
+      if (hulls.some((o) => hullGap(box, o) < 1.5)) continue;
       if (out.some((q) => Math.hypot(q.x - x, q.z - z) < FISH_APART)) continue;
       out.push({ x, z, heading });
       break;
