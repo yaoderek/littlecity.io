@@ -36,3 +36,10 @@ her banner green, her boats fishing off your shore. A wary one sends her trader 
 Joining (05). New cargoes beyond today's two. The crew ashore (07).
 
 ## Result (the builder fills this in, then stops)
+
+## Director, before the start (2026-12-14)
+Sea 06b merged: `traderBerth` (`src/life/lights/towns/trader.ts`) gives her berth from the berths rule; her route
+still ends at the quay's water (`src/life/lights/towns/start.ts:141`): end it at `traderBerth` (06b's Ask). Read
+06b's Result and after-merge note, and Sea 18/19's (nothing through a pier or a hull). The scene `ready=harbour`
+has her in. Browser: yes, port 5348; Sea 16i runs beside on 5347 (the price tags; not your files). About 130 turns:
+stop at 150, Result written.

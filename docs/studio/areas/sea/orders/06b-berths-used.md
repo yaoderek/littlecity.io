@@ -150,3 +150,12 @@ started (with a picture), and do the rest. Drop "Measured" (done by Platform 09)
 survivor town's quay bare; check the yard's quay the same way. The settlers' sail stays as it is (Sea 09 is
 retired: every home is lived in at once). Browser: yes, port 5346, the only browser agent. About 120 turns:
 stop at 150, Result written. Neighbours 04 waits on the trader's berth from this order.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; ships, empire/lights/sea, towns, voyage, solid-check and
+every-scene seed 7: 34 files, 176 passed. Seen on the preview: `.context/director/d-harbour.png` and
+`d-harbour8.png` (`ready=harbour`: the first boat alongside, the trader's cog, two cogs moored clear, one casting off
+between the two frames, nothing touching). Seen there too: the shipyard's price tags float out among the other
+ships, "Gun · 250" under the trader's "Trade" chip and stalks across a hull: card 16i. The Asks: the trader's route
+to `traderBerth` goes to Neighbours 04; Free build's visitors at a long pier, the yard's own crane, the almanac's
+words and a longer first jetty stay as Asks.
