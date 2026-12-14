@@ -88,7 +88,7 @@ export interface LaidWay {
  * first, then over the whole sea (`size` columns a side). A stretch with no way round anywhere is kept as it was and
  * the way is `walled` (Sea 19d: given `nearest`, the way ends instead at the water nearest her mark her hull comes to).
  */
-export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false): LaidWay | null {
+export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, lane = true): LaidWay | null {
   const n = Math.max(1, Math.ceil(way.length / LAY_STEP));
   const pts: { x: number; z: number; heading: number; bad: boolean }[] = [];
   for (let i = 0; i <= n; i++) {
@@ -212,12 +212,33 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     }
     return { by: out, k };
   };
+  /** (Sea 19f) Her hull comes all the way round in place there, clear. */
+  const spins = (a: { x: number; z: number }): boolean => {
+    for (let h = 0; h < 180; h += 10) if (depthIn(solid, { x: a.x, z: a.z, heading: h, long, beam }) > SOLID_TOL) return false;
+    return true;
+  };
+  /** (Sea 19f) A point off a moved berth along its own heading toward `near`, as near as two columns, where she comes round clear; or none. */
+  const spinOff = (b: { x: number; z: number; heading: number }, near: { x: number; z: number }): { x: number; z: number } | null => {
+    if (!lane) return null;
+    const r = (b.heading * Math.PI) / 180, dx = Math.sin(r), dz = Math.cos(r);
+    const sign = (near.x - b.x) * dx + (near.z - b.z) * dz >= 0 ? 1 : -1;
+    for (const k of [2, 2.5, 3, 3.5, 4, 5, 6]) {
+      const a = { x: b.x + dx * k * sign, z: b.z + dz * k * sign };
+      if (spins(a) && fits(b, a)) return a;
+    }
+    return null;
+  };
   const berth = (p: { x: number; z: number; heading: number }): { x: number; z: number; heading: number } => nearestClear(solid, { ...p, long: L, beam: B }, 8) ?? nearestClear(solid, { ...p, long, beam }, 8) ?? p;
   /** A berth moved clear, and a point off it along its own heading toward `near` (so the way's last piece lies as
    *  she lies there, never turned into the quay), or none where nothing fits. */
   const approach = (b: { x: number; z: number; heading: number }, near: { x: number; z: number }): { x: number; z: number } | null => {
     const r = (b.heading * Math.PI) / 180, dx = Math.sin(r), dz = Math.cos(r);
     const sign = (near.x - b.x) * dx + (near.z - b.z) * dz >= 0 ? 1 : -1;
+    // (Sea 19f) Out as far as the first point where she comes round clear whichever way her way goes on (a berth
+    // alongside a pier's head: two columns off it, her turn there swings her bow or stern into the pier). Where
+    // there is none, as before.
+    const a = spinOff(b, near);
+    if (a) return a;
     for (const k of [2, 1.5, 1, 0.6]) {
       const a = { x: b.x + dx * k * sign, z: b.z + dz * k * sign };
       if (fits(b, a)) return a;
@@ -226,13 +247,32 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
   };
   let walled = false;
   const out: { x: number; z: number }[] = [];
+  /** (Sea 19f) The first point of the way from `from` on, within LAY_BACK × 2, where her hull lies clear; or -1. */
+  const clearFrom = (from: number): number => {
+    for (let k = from; k <= n && k - from <= (LAY_BACK * 2) / LAY_STEP; k++) if (!pts[k]!.bad) return k;
+    return -1;
+  };
+  // (Sea 19f) A berth her hull lies in (alongside a pier's head, in a pocket by the shore) is moved clear, and left by
+  // a straight piece out to where she comes round clear. Where she cannot come round anywhere near, the way starts at
+  // its own first point where her hull lies clear, if that is near; else, as before, from the berth moved clear.
+  let starts = pts[0]!.bad ? 2 : 1;
+  let i = 1;
   if (pts[0]!.bad) {
     const b = berth(pts[0]!);
-    out.push({ x: b.x, z: b.z });
-    const a = approach(b, pts[Math.min(n, 4)]!);
-    if (a) out.push(a);
+    const a = spinOff(b, pts[Math.min(n, 4)]!);
+    const k = a || !lane ? -1 : clearFrom(1);
+    if (a) out.push({ x: b.x, z: b.z }, a);
+    else if (k > 0) {
+      out.push({ x: pts[k]!.x, z: pts[k]!.z });
+      [i, starts] = [k + 1, 1];
+    } else {
+      out.push({ x: b.x, z: b.z });
+      const a2 = approach(b, pts[Math.min(n, 4)]!);
+      if (a2) out.push(a2);
+    }
   } else out.push({ x: pts[0]!.x, z: pts[0]!.z });
-  let i = 1;
+  /** (Sea 19f) The way stops short of its far end, at its last point where her hull lies clear (the same, at that end). */
+  let ends = pts[n]!.bad ? 2 : 1;
   while (i <= n) {
     if (!pts[i]!.bad) {
       out.push({ x: pts[i]!.x, z: pts[i]!.z });
@@ -243,9 +283,16 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     // by its approach).
     let j = i;
     while (j <= n && pts[j]!.bad) j++;
+    if (lane && j > n && n - i <= (LAY_BACK * 2) / LAY_STEP && out.length > starts) {
+      const b = berth(pts[n]!);
+      if (!spinOff(b, pts[i - 1]!)) {
+        ends = 1;
+        break;
+      }
+    }
     // (Taken round from LAY_BACK columns before it to as far after, where clear: room to come round, not a turn
     // hard by the pier.)
-    const canPop = (): boolean => out.length > 1 && !(pts[0]!.bad && out.length <= 2);
+    const canPop = (): boolean => out.length > starts;
     for (let k = 0; k < LAY_BACK / LAY_STEP && canPop(); k++) out.pop();
     for (let k = 0; k < LAY_BACK / LAY_STEP && j < n && !pts[j + 1]!.bad; k++) j++;
     const end = j <= n ? null : berth(pts[n]!);
@@ -291,8 +338,8 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
   // (Sea 19c) No hairpin: where the way doubles back on itself (turns more than HAIRPIN degrees at a point), the
   // fewest points from there on are left out that let her hull go straight on to the next without a hairpin. A moved
   // berth and its approach are kept (her first and last piece lie as she lies there).
-  const lo = pts[0]!.bad ? 2 : 1;
-  const hi = (): number => way1.length - (pts[n]!.bad ? 2 : 1);
+  const lo = starts;
+  const hi = (): number => way1.length - ends;
   const bend = (a: { x: number; z: number }, p: { x: number; z: number }, b: { x: number; z: number }): number =>
     Math.abs(turnFrom(Math.atan2(p.x - a.x, p.z - a.z) * (180 / Math.PI), Math.atan2(b.x - p.x, b.z - p.z) * (180 / Math.PI)));
   for (let k = lo; k < hi(); ) {
@@ -300,17 +347,20 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
       k++;
       continue;
     }
-    let cut = 0;
-    for (let t = 1; t <= 8 && k + t <= hi(); t++) {
-      const a = way1[k - 1]!, b = way1[k + t]!;
-      if ((k < 2 || bend(way1[k - 2]!, a, b) <= HAIRPIN) && (k + t + 1 >= way1.length || bend(a, b, way1[k + t + 1]!) <= HAIRPIN) && fits(a, b)) {
-        cut = t;
-        break;
+    // (Sea 19f) Left out after the turn first, then before it too: a way round that came at the kept way from beyond
+    // (round a pier, back along the far shore) meets it past where it turns onto it, and only a straight line from
+    // a point before the turn goes on without one. The fewest points left out win.
+    let cut: [number, number] | null = null;
+    for (let gone = 1; gone <= 12 && !cut; gone++)
+      for (let u = 0; u < gone && !cut; u++) {
+        const t = gone - u;
+        if (t > 8 || k - u < lo || k + t > hi()) continue;
+        const a = way1[k - u - 1]!, b = way1[k + t]!;
+        if ((k - u < 2 || bend(way1[k - u - 2]!, a, b) <= HAIRPIN) && (k + t + 1 >= way1.length || bend(a, b, way1[k + t + 1]!) <= HAIRPIN) && fits(a, b)) cut = [k - u, gone];
       }
-    }
     if (cut) {
-      way1.splice(k, cut);
-      k = Math.max(lo, k - 1);
+      way1.splice(cut[0], cut[1]);
+      k = Math.max(lo, cut[0] - 1);
     } else k++;
   }
   return { points: way1, walled };
@@ -433,7 +483,7 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
       return { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t, yaw: s <= 1e-9 ? herYaw : yaw };
     },
   };
-  const by = layRound(line, solid, long, beam, size, nearest);
+  const by = layRound(line, solid, long, beam, size, nearest, false);
   if (!by) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
   const pts = by.points;
   // (Where she lies in something already, the way still starts where she is: she only comes out of it.)
