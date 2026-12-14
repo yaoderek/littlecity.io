@@ -88,3 +88,10 @@ a hailed town's berth says "Ask <name> what she needs"; the give and take-on act
 coming alongside a pier is Sea 21's, running beside you: do not change how she is brought in; call what is there.
 Use `ready=` scenes of your own (a friendly town at her pier, gold in hand; the mole town with her want carried).
 Browser port 5342.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged as a7104372 on a trunk that grows survivor towns as before 03 again. `ready=join` and `ready=mole` were seen
+there on seed 7: the join word, your Flag up her pole, "Haverstock is yours", "Give Shingle her bread". Decided: once
+a town is joined nothing more is asked at her pier (no hail, give or want; 57ec1ec0). The ~90 gold at a join (her
+buildings found) stands: a one-time thing. Left as a card: her light easing outward over a few seconds (the shell sets
+it at once in `src/app/lights.ts`); a test for the hail giving way to the relight.
