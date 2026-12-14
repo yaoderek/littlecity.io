@@ -37,3 +37,16 @@ straight above the boat on screen. The relight pill (x 598-811, y 316-342) cover
 the boat's mast (`sea/start.ts`, `place(relightB, top …)`, `top = drawnBoat(…)`), not over the tower's lamp, and the boat
 lies just in front of the hut. Seed 1: the hut is on a low sand column by the water beside the boat, its dark footing
 showing down to the beach; the pill sits above it, clear.
+
+**Line 2, it reads as a hut** (`dead-7.png`, `dead-7-near.png`, `dead-7-turned.png`, `dead-1.png`, `dead-1-near.png`,
+`helm-10.png`). Walls are now sea-silvered timber `#b6a084`, the roof a faded shingle `#a8735d`, shutters and door
+darker browns; the footing is a light stone course 0.14 tall and only 0.06 wider than the walls, so no plinth hangs down
+the cliff. The spot now weighs the level (a column below the foot costs 3 a level), keeps out from behind the tower from
+the usual view, keeps out from under the boat-anchored pill, and the door turns to the quarter facing out from the
+tower and toward the camera (never onto a rising column). Seed 7: the hut stands on the tower's own ledge, right of the
+tower, door and shuttered window toward the camera, the pill well clear of its roof; at zoom 6 it plainly reads as a
+little house with a chimney. Seed 1: there is no free column on the tower's own level beyond arm's length, so it stands
+one level down on the sand in front, door and shutters in view, the pill clear above. From the helm at 10 columns it
+shows beside the tower's foot, roof and door readable. What is still wrong: in seed 7 the block stack sits one level
+below, front-left of the tower, and in the far view the pill's left edge touches it; in seed 1 the stack stands behind
+the mast under the pill. Both come from the pill riding over the mast (Asks), not from the stack's spot.
