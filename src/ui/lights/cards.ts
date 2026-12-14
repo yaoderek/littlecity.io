@@ -74,8 +74,7 @@ export function createGoldCard(empire: () => Empire): Card {
     const list = el('ul', { class: 'lc-gold-rows' });
     for (const r of rows) {
       const name = r.n > 1 ? t('{name} ×{n}', { name: kindName(r.kind), n: r.n }) : kindName(r.kind);
-      if (r.n > 0) list.append(el('li', { attrs: { 'data-kind': r.kind } }, [el('span', { text: name }), el('span', { class: 'lc-rate', text: rateText(r.rate) })]));
-      if (r.idle > 0) list.append(el('li', { class: 'lc-gold-idle', attrs: { 'data-kind': r.kind } }, [el('span', { text: t('{name}: no one to work it', { name: kindName(r.kind) }) })]));
+      list.append(el('li', { attrs: { 'data-kind': r.kind } }, [el('span', { text: name }), el('span', { class: 'lc-rate', text: rateText(r.rate) })]));
     }
     body.append(list);
   });

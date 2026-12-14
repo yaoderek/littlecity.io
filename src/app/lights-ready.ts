@@ -73,7 +73,7 @@ export const SCENES: readonly Scene[] = [
   CHAINS_SCENE,
   WORKS_SCENE,
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
-  { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a staffed producer, so both her deals can be done.' },
+  { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a producer at work, so both her deals can be done.' },
   { id: 'raid', name: 'A raid', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
   ...NATION_SCENES, // Nations (Stage 5a): ./ready/nations.ts

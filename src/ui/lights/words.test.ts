@@ -27,12 +27,11 @@ describe('the count writes gold the way the language does', () => {
 });
 
 describe('the gold card', () => {
-  test('one row a kind, biggest first, idle ones counted apart', () => {
+  test('one row a kind, biggest first; nothing said of a place not at work', () => {
     const rows = goldRows([p('stall', 0.8), p('pier', 2), p('stall', 0.8), p('inn', 1, false)]);
-    expect(rows.map((r) => [r.kind, r.n, Math.round(r.rate * 10) / 10, r.idle])).toEqual([
-      ['pier', 1, 2, 0],
-      ['stall', 2, 1.6, 0],
-      ['inn', 0, 0, 1],
+    expect(rows.map((r) => [r.kind, r.n, Math.round(r.rate * 10) / 10])).toEqual([
+      ['pier', 1, 2],
+      ['stall', 2, 1.6],
     ]);
   });
   test('every kind of the design has a name; the almanac names the rest', () => {

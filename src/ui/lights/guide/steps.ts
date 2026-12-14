@@ -434,8 +434,8 @@ export const STEPS: readonly Step[] = [
   {
     // Home 06a, step 4: the Blocks count has grown its price tag (../tray.ts, with the gold count); she buys one.
     // (Home 06a2: a moment too, the price tag's arrival, so it stands here before the morning's standing notes.
-    // After them it was never said in the built game: "No empty homes…" or "…is shut. Build a home beside it."
-    // held the turn for as long as she had a Block.)
+    // After them it was never said in the built game: "No empty homes…" held the turn for as long as she had a
+    // Block.)
     id: 'buy-block',
     chapter: 2,
     kind: 'do',

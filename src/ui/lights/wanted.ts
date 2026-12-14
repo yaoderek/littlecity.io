@@ -69,7 +69,7 @@ export function createWishes(o: {
   const over = (at: CellKey): Vec3 => [keyX(at) + 0.5, keyY(at) * CELL_H + 1.35, keyZ(at) + 0.5];
   let every = 0;
   let shown: Wish[] = [];
-  // (Home 06b3) From her first bakery, not her first loaf: a bakery nobody works is what a wish for loaves tells.
+  // (Home 06b3) From her first bakery, not her first loaf.
   const bakes = (e: Empire): boolean => {
     try {
       return e.producers().some((p) => p.kind === 'bakery');
