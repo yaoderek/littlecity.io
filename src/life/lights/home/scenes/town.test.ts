@@ -54,16 +54,28 @@ describe('ready=town', () => {
     expect(flagOffered(e), why).toBe(true);
   });
 
-  // Seed 12's landing has no room for the scene's orchard and wheat field where seed 7's stand (the scene is
-  // the shell's, src/app/lights-ready.ts): the people are there and the Flag is held, but two goods are made,
-  // so the Flag waits off the bar for a third.
-  test('seed 12: the people and the Flag are there; the bar offers the Flag only with three goods made', () => {
+  // (Home 06b4) Seed 12's landing has no room for the wheat field where seed 7's stands: the scene lays it a few
+  // columns off, as a player would, so its orchard and field stand and the Flag is offered there too.
+  test('seed 12: the orchard and the wheat field stand, and the Flag is offered', () => {
     const { e, play } = open('town', 12);
     play(2);
-    expect(e.chapter).toBe(2);
-    expect(e.flagOffer().peopleShort).toBe(0);
-    expect(e.specials().find((s) => s.piece === 'flag')?.held).toBeGreaterThan(0);
-    expect(flagOffered(e)).toBe(e.flagOffer().offered);
+    const why = JSON.stringify({ people: e.people, kinds: e.producers().map((p) => p.kind), offer: e.flagOffer() });
+    expect(e.chapter, why).toBe(2);
+    expect(e.producers().some((p) => p.kind === 'orchard'), why).toBe(true);
+    expect(e.producers().some((p) => p.kind === 'wheat-field'), why).toBe(true);
+    expect(e.flagOffer(), why).toMatchObject({ offered: true, peopleShort: 0, goodsShort: 0 });
+    expect(flagOffered(e), why).toBe(true);
+  });
+
+  // (Home 06b4) Its past behind it: the first Block bought and a wish seen through the rules, and the guide past
+  // chapter 2's notes up to the Flag, so none is said again when it opens.
+  test.each([7, 12])('seed %i: the first sale, the Block and the wish are past; the guide holds them taught', (seed) => {
+    const { e, boot } = open('town', seed);
+    expect(e.knows('buying')).toBe(true);
+    expect(e.knows('wish')).toBe(true);
+    const taught = (boot.state as { guide?: { taught?: string[] } }).guide?.taught ?? [];
+    expect(taught).toEqual(expect.arrayContaining(['chapter-2', 'sail', 'stall-earns', 'buy-block', 'chain-field', 'chain-carried', 'wish', 'ripe']));
+    expect(taught).not.toContain('flag');
   });
 });
 

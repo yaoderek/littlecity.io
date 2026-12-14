@@ -44,6 +44,8 @@ import { NATION_SCENES, nationScene, type After, type NationSceneId } from './re
 import { BARRACKS_SCENE, barracksScene, BRIDGE_SCENE, bridgeScene } from './ready/pieces5'; // Pieces (Stage 5a): a bridge, the barracks
 import { BATTLE_SCENES, battleScene, type BattleSceneId } from './ready/battle'; // Battle (Stage 5a): the fleet, the sea fight, the landing, the relight
 import { collectExports } from '@/core/discover';
+import { pastMarks } from '@/life/lights/home/scenes/settlers.scene';
+import { PAST_CHAIN } from '@/life/lights/home/scenes/wish.scene';
 import { isFoundScene, type FoundScene, type SceneHandle, type SceneKit } from './ready/scene'; // Scenes found by file name (*.scene.ts)
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
@@ -125,7 +127,7 @@ const rect = (x0: number, z0: number, x1: number, z1: number): [number, number][
  * rows, a windmill with its wheat field and an orchard on the low ground, a pier off the west beach, trees.
  * Houses keep a column apart so each stays its own house.
  */
-const TOWN: readonly Piece[] = [
+export const TOWN: readonly Piece[] = [
   // Chapter 1: the first roof, by the fire. (Platform 06: it stood across the street at 68,96, where landing 3's strand
   // lies; it stands on the fire's far side, clear of a scene's own second house.)
   { id: 'h1', kind: 'house', cols: rect(78, 91, 79, 92), floors: 1, color: 2, phase: 'first', key: true },
@@ -388,6 +390,12 @@ export class Stage {
     return p.kind === 'path' ? pathCols(this.ground, cols) : cols;
   }
 
+  /** Would every one of these pieces fit where it is asked for, all on one level of land? */
+  fitsAll(pieces: readonly Piece[]): boolean {
+    const levels = new Set(pieces.flatMap((p) => this.colsOf(p).map(([x, z]) => heightOf(this.ground, x, z))));
+    return levels.size === 1 && pieces.every((p) => fits(this.ground, p, this.colsOf(p)));
+  }
+
   /** Builds pieces by real edits, the light's gate on: nearest the fire first, again until nothing more goes up. */
   build(pieces: readonly Piece[], b: TownBuilder = this.b): string[] {
     const left = pieces.filter((p) => fits(this.ground, p, this.colsOf(p)));
@@ -499,7 +507,13 @@ export function town(st: Stage): { last: string | null } {
   for (const p of ['stall', 'stall', 'windmill', 'fountain'] as const) st.e.buySpecial(p);
   st.feedFire();
   st.feedFire();
-  st.build(TOWN.filter((p) => p.phase === 'town'));
+  // (Home 06b4) The wheat field with its mill, and the orchard's six trees, each go up as one group, a few columns
+  // off where seed 7's stand when the landing has no room there (seed 12), as a player would place them, so the
+  // town makes its three goods and the Flag is offered.
+  const groups = [TOWN.filter((p) => p.id === 'field' || p.id === 'mill'), TOWN.filter((p) => p.id.startsWith('orchard-'))];
+  const grouped = new Set(groups.flat().map((p) => p.id));
+  st.build(TOWN.filter((p) => p.phase === 'town' && !grouped.has(p.id)));
+  for (const g of groups) nudge(st, g);
   st.look();
   // Play on to the third town day, a bubble tapped now and then so they hang at different sizes.
   st.tickTo(TOWN_OPENS - 420);
@@ -534,6 +548,20 @@ export function town(st: Stage): { last: string | null } {
   if (last) st.build(TOWN.filter((p) => p.id === last));
   st.look();
   return { last };
+}
+
+/** Builds a group of key pieces together, one shift for all, nearest seed 7's columns first (no shift if they fit). */
+function nudge(st: Stage, group: readonly Piece[]): void {
+  for (let r = 0; r <= 8; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const moved = group.map((p): Piece => ({ ...p, cols: p.cols.map(([x, z]): [number, number] => [x + dx, z + dz]) }));
+        if (!st.fitsAll(moved)) continue;
+        if (st.build(moved).length === group.length) return;
+      }
+    }
+  }
 }
 
 /** Chapter 3 from the town: the flag raised (a real edit), the boat repaired, a wreck found. */
@@ -716,6 +744,14 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
       town(st);
       const c = centre(['plaza', 'h1', 'mill', 'shop-2']);
       look = { ...c, zoom: 2 };
+      if (id === 'town') {
+        // (Home 06b4) The town has its past behind it: its first Block bought and a home's wish seen, through
+        // the rules, and the guide past the first sale, the chain and the wish, so no chapter 2 note is said
+        // again and the card reads the Flag from the first second.
+        st.e.buyBlocks(1);
+        st.e.teach('wish');
+        pastMarks(state, [...PAST_CHAIN, 'wish']);
+      }
       st.grant({ setGold: 400, setBlocks: 12 });
       if (id === 'flag') {
         const f = st.colsOf(TOWN.find((p) => p.id === 'flag')!)[0]!;
