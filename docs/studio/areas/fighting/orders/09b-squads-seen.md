@@ -1,5 +1,5 @@
 # 09b slots: squads, landed and marched, seen            (core)
-Model: Fable   Branch: studio/fighting/09b-squads-seen   From: lights/main with 06b and 09a merged
+Model: Opus   Branch: studio/fighting/09b-squads-seen   From: lights/main with 06b and 09a merged
 Starts: when 06b and 09a have merged. Browser: yes (one of the studio's two).
 
 ## What the player gets

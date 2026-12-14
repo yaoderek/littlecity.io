@@ -1,5 +1,5 @@
 # 07 the slots "a productive building and its good" and "a job by hand", two proofs each         (core)
-Model: Fable   Branch: studio/home/07-slots-work-and-hands   From: lights/main once 06 has merged
+Model: Opus   Branch: studio/home/07-slots-work-and-hands   From: lights/main once 06 has merged
 Starts: after 06. May run beside 08. Browser: yes.
 
 ## What the player gets

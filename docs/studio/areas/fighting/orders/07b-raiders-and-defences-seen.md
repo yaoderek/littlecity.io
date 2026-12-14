@@ -1,5 +1,5 @@
 # 07b slots: raiders and defences, seen            (core)
-Model: Fable   Branch: studio/fighting/07b-raiders-and-defences-seen   From: lights/main with 04b and 07a merged
+Model: Opus   Branch: studio/fighting/07b-raiders-and-defences-seen   From: lights/main with 04b and 07a merged
 Starts: when 04b and 07a have merged. Browser: yes (one of the studio's two).
 
 ## What the player gets

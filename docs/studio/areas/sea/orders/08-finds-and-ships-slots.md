@@ -1,5 +1,5 @@
 # 08 the slots "a kind of find" and "a kind of ship", two proofs each            (core)
-Model: Fable   Branch: studio/sea/08-finds-and-ships-slots   From: lights/main once 04, 06, platform 04 merged
+Model: Opus   Branch: studio/sea/08-finds-and-ships-slots   From: lights/main once 04, 06, platform 04 merged
 Starts: after 04, 06 and platform 04. May run beside 07. Browser: yes.
 
 ## What the player gets

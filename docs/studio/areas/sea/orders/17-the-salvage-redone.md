@@ -1,5 +1,5 @@
 # 17 the salvage redone            (fix, by eye)
-Model: Fable   Branch: studio/sea/17-the-salvage-redone   From: lights/main with Sea 14 merged
+Model: Opus   Branch: studio/sea/17-the-salvage-redone   From: lights/main with Sea 14 merged
 Starts: after Sea 14 has merged and a browser is free. Browser: yes. About 70 turns: stop at 85 whatever
 is left, with the Result written.
 

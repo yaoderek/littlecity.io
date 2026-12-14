@@ -1,5 +1,5 @@
 # 04b the town's own defence, seen            (core)
-Model: Fable   Branch: studio/fighting/04b-the-towns-defence-seen   From: lights/main with 02b, 03b and 04a merged
+Model: Opus   Branch: studio/fighting/04b-the-towns-defence-seen   From: lights/main with 02b, 03b and 04a merged
 Starts: when 02b, 03b and 04a have merged. Browser: yes (one of the studio's two).
 
 ## What the player gets

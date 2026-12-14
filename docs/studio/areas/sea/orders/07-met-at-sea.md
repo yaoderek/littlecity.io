@@ -1,5 +1,5 @@
 # 07 the slot "a thing met at sea", proved by a squall and by castaways         (core)
-Model: Fable   Branch: studio/sea/07-met-at-sea   From: lights/main once 05 and platform 04 have merged
+Model: Opus   Branch: studio/sea/07-met-at-sea   From: lights/main once 05 and platform 04 have merged
 Starts: after 05 and after platform 04. May run beside 08. Browser: yes.
 
 ## What the player gets

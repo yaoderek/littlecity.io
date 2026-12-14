@@ -1,5 +1,5 @@
 # 08b slots: ships' weapons and powers, seen            (core)
-Model: Fable   Branch: studio/fighting/08b-guns-and-powers-seen   From: lights/main with 05b and 08a merged
+Model: Opus   Branch: studio/fighting/08b-guns-and-powers-seen   From: lights/main with 05b and 08a merged
 Starts: when 05b and 08a have merged. Browser: yes (one of the studio's two).
 
 ## What the player gets

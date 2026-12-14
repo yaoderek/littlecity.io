@@ -1,5 +1,5 @@
 # 06b4 the town scene true, and the Flag's last touches            (card, by eye)
-Model: Fable   Branch: studio/home/06b4-the-town-scene-true   From: lights/main with 06b3 merged
+Model: Opus   Branch: studio/home/06b4-the-town-scene-true   From: lights/main with 06b3 merged
 Starts: after 06b3. Beside no other Home order. Browser: yes. About 50 turns: stop at 60, Result written.
 
 ## What the player gets

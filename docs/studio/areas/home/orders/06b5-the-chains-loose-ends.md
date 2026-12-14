@@ -1,5 +1,5 @@
 # 06b5 the chain's loose ends            (fix, by eye)
-Model: Fable   Branch: studio/home/06b5-the-chains-loose-ends   From: lights/main with Home 09 merged
+Model: Opus   Branch: studio/home/06b5-the-chains-loose-ends   From: lights/main with Home 09 merged
 Starts: after Home 09 (the logbook) has merged and a browser is free: both are in `src/ui/lights/guide/`.
 Browser: yes. About 60 turns: stop at 75 whatever is left, with the Result written.
 

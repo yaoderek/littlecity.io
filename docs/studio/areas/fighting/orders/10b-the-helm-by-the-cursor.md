@@ -1,5 +1,5 @@
 # 10b the helm by the cursor: look, aim, fire            (core, by eye)
-Model: Fable   Branch: studio/fighting/10b-the-helm-by-the-cursor   From: lights/main with 10a merged
+Model: Opus   Branch: studio/fighting/10b-the-helm-by-the-cursor   From: lights/main with 10a merged
 Starts: after 10a has merged and the browser is free. Browser: yes. About 110 turns: stop at 120 whatever
 is left, with the Result written.
 

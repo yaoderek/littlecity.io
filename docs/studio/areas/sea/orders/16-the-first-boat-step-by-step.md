@@ -1,5 +1,5 @@
 # 16 the first boat, step by step            (core, by eye)
-Model: Fable   Branch: studio/sea/16-the-first-boat-step-by-step   From: lights/main with Sea 15 merged
+Model: Opus   Branch: studio/sea/16-the-first-boat-step-by-step   From: lights/main with Sea 15 merged
 Starts: when a browser is free. Before Home 09 (the logbook lists the guide's steps: add yours first).
 Browser: yes. About 110 turns: stop at 120 whatever is left, with the Result written.
 

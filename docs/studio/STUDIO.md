@@ -309,9 +309,11 @@ result. Do not wake a finished agent, except for a quick correction while it is 
   plainly needs more, split it.
 - No waiting inside agents: no sleep loops, no job over about four minutes in the foreground. A sub-agent's
   cache lasts five minutes; a longer pause rewrites its whole context.
-- **Models.** Fable for lead runs and anything judged by eye (look, art, the guide). Opus for rules, joins
-  and debugging. Try a cheaper model (Sonnet) on the first few cards of each slot and judge by the pictures;
-  keep it only where the result holds Derek's bar. Do not guess: compare two cards.
+- **Models.** Every agent runs on **Opus 5.5** (`model: opus`), by-eye orders included. Never start an agent
+  on Fable: Derek's Fable allowance ran out on 2026-12-13 from a Fable director and Fable by-eye agents, and he
+  said agents should have been Opus. The director runs on whatever model Derek sets. Try a cheaper model
+  (Sonnet) on the first few cards of each slot and judge by the pictures; keep it only where the result holds
+  Derek's bar. Do not guess: compare two cards.
 - **How many at once.** Two with a browser, one while Derek plays. Up to four in all when the others are
   logic only. Fewer, shorter, in sequence is cheaper than many long ones.
 - **The weekly allowance is real.** You cannot see it. Count agent runs per phase on the board and tell Derek

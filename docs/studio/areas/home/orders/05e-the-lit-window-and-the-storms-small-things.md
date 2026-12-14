@@ -1,5 +1,5 @@
 # 05e the lit window, and the storm's small things            (fix, by eye)
-Model: Fable   Branch: studio/home/05e-the-lit-window   From: lights/main with 06a merged
+Model: Opus   Branch: studio/home/05e-the-lit-window   From: lights/main with 06a merged
 Starts: after 06a has merged (the same files). Beside no other Home order. Browser: yes. About 60 turns.
 
 ## What the player gets

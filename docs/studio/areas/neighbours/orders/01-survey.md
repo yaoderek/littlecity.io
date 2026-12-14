@@ -1,5 +1,5 @@
 # 01 survey                                                                    (lead-survey)
-Model: Fable   Branch: studio/neighbours/01-survey   From: lights/main at the trunk's head when started
+Model: Opus   Branch: studio/neighbours/01-survey   From: lights/main at the trunk's head when started
 Worktree: /Users/yaoderek/conductor/workspaces/littlecity/prague/.context/wt-studio-neighbours   Port: 5311
 
 You are the Neighbours lead for this one run. You write; you do not build. Your output is the brief's top

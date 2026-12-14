@@ -4,7 +4,7 @@
 > text is kept because 06a, 06b and 06c quote it by step. Where they differ from it, they win: the face
 > never joins an Empire's bar (Derek, 2026-11-30: population only), and the bar's clipped price is
 > Platform 08's.
-Model: Fable   Branch: studio/home/06-to-the-flag   From: lights/main once 03 and 05 have merged
+Model: Opus   Branch: studio/home/06-to-the-flag   From: lights/main once 03 and 05 have merged
 Starts: after 03 and 05. May run beside 08, beside no other Home order. Browser: yes; judged by eye.
 
 ## What the player gets

@@ -1,5 +1,5 @@
 # 08 the slots "a visitor or event in the town" and "a quiet moment", two proofs each         (core)
-Model: Fable   Branch: studio/home/08-slots-visits-and-moments   From: lights/main once 03 and 05 have merged
+Model: Opus   Branch: studio/home/08-slots-visits-and-moments   From: lights/main once 03 and 05 have merged
 Starts: after 03 and 05 (it needs the night's look and the wish). May run beside 06 or 07. Browser: yes; judged by eye.
 
 ## What the player gets

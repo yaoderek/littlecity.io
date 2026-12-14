@@ -1,5 +1,5 @@
 # 06b fleet command, seen            (core)
-Model: Fable   Branch: studio/fighting/06b-fleet-command-seen   From: lights/main with 05b and 06a merged
+Model: Opus   Branch: studio/fighting/06b-fleet-command-seen   From: lights/main with 05b and 06a merged
 Starts: when 05b and 06a have merged. Browser: yes (one of the studio's two).
 
 ## What the player gets

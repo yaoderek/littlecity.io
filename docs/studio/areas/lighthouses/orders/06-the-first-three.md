@@ -1,5 +1,5 @@
 # 06 the first three lighthouses, each through the slot                             (core)
-Model: Fable   Branch: studio/lighthouses/06-the-first-three   From: lights/main once 05 has merged
+Model: Opus   Branch: studio/lighthouses/06-the-first-three   From: lights/main once 05 has merged
 Starts: after 05. Browser: yes. The director may deal it as three cards instead (one folder each; no folder
 touches a shared file, so they build side by side and take the browser in turn).
 The rules, lines, scenes and tests of the three folders are order 06a (no browser, started early): this

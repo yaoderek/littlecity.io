@@ -1,5 +1,5 @@
 # 11 her sail in a fight, and a word that follows its ship            (card, by eye)
-Model: Fable   Branch: studio/sea/11-her-sail-in-a-fight   From: lights/main with Fighting 05c merged
+Model: Opus   Branch: studio/sea/11-her-sail-in-a-fight   From: lights/main with Fighting 05c merged
 Starts: when a browser is free and no other Sea order is running. Browser: yes. About 50 turns: stop at 60.
 
 ## What the player gets

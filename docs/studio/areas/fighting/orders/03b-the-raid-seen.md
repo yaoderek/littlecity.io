@@ -1,5 +1,5 @@
 # 03b the raid, seen            (core)
-Model: Fable   Branch: studio/fighting/03b-the-raid-seen   From: lights/main with 03a merged
+Model: Opus   Branch: studio/fighting/03b-the-raid-seen   From: lights/main with 03a merged
 Starts: when 03a has merged. Browser: yes (one of the studio's two). May run beside any order with none.
 
 ## What the player gets

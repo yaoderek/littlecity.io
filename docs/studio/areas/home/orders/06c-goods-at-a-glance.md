@@ -1,5 +1,5 @@
 # 06c goods at a glance, and what one more building would change            (core, by eye)
-Model: Fable   Branch: studio/home/06c-goods-at-a-glance   From: lights/main with 06b merged
+Model: Opus   Branch: studio/home/06c-goods-at-a-glance   From: lights/main with 06b merged
 Starts: after 06b has merged and the director has added notes here. Browser: yes. About 120 turns.
 
 ## What the player gets

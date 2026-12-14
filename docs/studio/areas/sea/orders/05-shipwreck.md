@@ -1,5 +1,5 @@
 # 05 shipwreck: the small voyage home                                            (core)
-Model: Fable   Branch: studio/sea/05-shipwreck   From: lights/main once 04 has merged
+Model: Opus   Branch: studio/sea/05-shipwreck   From: lights/main once 04 has merged
 Starts: after 04 (it uses the acts). May run beside 06. Browser: yes.
 
 ## What the player gets

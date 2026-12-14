@@ -1,5 +1,5 @@
 # 09 the logbook            (core, by eye)
-Model: Fable   Branch: studio/home/09-the-logbook   From: lights/main with 06b3 merged
+Model: Opus   Branch: studio/home/09-the-logbook   From: lights/main with 06b3 merged
 Starts: after 06b3 has merged (the same files). Browser: yes. About 110 turns: stop at 120 whatever is left,
 with the Result written.
 
