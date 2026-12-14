@@ -87,3 +87,44 @@ describe('berths at a pier', () => {
     expect(laneClear(coming.side as 1 | -1, 4, [{ id: 4, side: coming.side }])).toBe(true);
   });
 });
+
+describe('berths at a short pier (Sea 06b)', () => {
+  // A fresh town's jetty is three columns long, a yard's slip six: shorter than a cog's berth.
+  const short: Pier = { x: 60, z: 96.5, dx: -1, dz: 0, n: 3, w: 1 };
+
+  it('the first berth on each side runs on past the pier’s end, her bow by the shore; the rest lie at anchor beyond', () => {
+    const lies = berths(short, harbour);
+    expect(lies.filter((l) => l.at === 'berth').map((l) => l.kind)).toEqual(['first', 'skiff']);
+    const cogs = berths(short, [{ id: 1, kind: 'cog' as const }, { id: 2, kind: 'cog' as const }, { id: 3, kind: 'galleon' as const }]);
+    expect(cogs.map((l) => l.at)).toEqual(['berth', 'berth', 'anchorage']);
+    expect(cogs[0]!.side).toBe(1);
+    expect(cogs[1]!.side).toBe(-1);
+    // Her stern end half a column off the shore end of her berth; the anchorage beyond the longest berth.
+    expect(cogs[0]!.u - BERTH_LENGTH.cog / 2).toBeCloseTo(GAP, 5);
+    for (const all of [lies, cogs])
+      for (let i = 0; i < all.length; i++) {
+        expect(boxGap(box(all[i]!), pierBox(short))).toBeGreaterThanOrEqual(GAP - 1e-6);
+        for (let j = i + 1; j < all.length; j++) expect(boxGap(box(all[i]!), box(all[j]!))).toBeGreaterThanOrEqual(GAP - 1e-6);
+      }
+  });
+
+  it('a place the world refuses is passed over: the other side, then the anchorage a column further out', () => {
+    const lies = berths(short, [{ id: 1, kind: 'cog' as const }], (l) => l.side !== 1);
+    expect(lies[0]!.side).toBe(-1);
+    const out = berths(short, [{ id: 1, kind: 'cog' as const }], (l) => l.at === 'anchorage' && l.u > 13);
+    expect(out[0]!.at).toBe('anchorage');
+    expect(out[0]!.u).toBeGreaterThan(13);
+    expect(out[0]!.u).toBeLessThan(14.5);
+  });
+
+  it('a cog casting off from a short pier keeps clear of it and of the hull berthed across from her', () => {
+    const cogs = berths(short, [{ id: 1, kind: 'cog' as const }, { id: 2, kind: 'cog' as const }]);
+    const path = castOff(short, cogs[0]!);
+    for (let k = 0; k <= 1; k += 1 / 200) {
+      const at = path(k);
+      const me = hullBox(at.x, at.z, at.yaw, 'cog');
+      expect(boxGap(me, pierBox(short))).toBeGreaterThan(0);
+      expect(boxGap(me, box(cogs[1]!))).toBeGreaterThan(0);
+    }
+  });
+});

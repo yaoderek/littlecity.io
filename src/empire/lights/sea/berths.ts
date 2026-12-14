@@ -3,7 +3,8 @@
 //
 //   berths     along each side of the pier, from its end back toward the shore: 4 columns of side for a skiff
 //              or the first boat, 6 for a cog (the player's or a trader's), 10 for a galleon. She lies alongside,
-//              half a column off the pier's edge, her bow to the shore
+//              half a column off the pier's edge, her bow to the shore (a pier shorter than her berth: she
+//              lies on past its end)
 //   anchorage  no berth free: she lies at anchor on the pier's line 5 columns off its end, the next 5 columns
 //              beyond her, her bow to the pier (clear of both sides' lanes)
 //   the lane   a ship casting off or coming in keeps to her side's fairway, outside the berthed hulls (the
@@ -74,29 +75,55 @@ export function alongside(p: Pier, beam: number): number {
   return p.w / 2 + GAP + beam / 2;
 }
 
-/** Where each hull lies at this pier, in the order given (the first comes first to the berths nearest the end). */
-export function berths<Id>(p: Pier, hulls: readonly { id: Id; kind: BerthKind }[]): Lie<Id>[] {
+/**
+ * Where each hull lies at this pier, in the order given (the first comes first to the berths nearest the end).
+ * `fits` (Sea 06b): a place the world refuses (land, something built, a hull lying there already) is passed over:
+ * a berth slides back toward the shore half a column at a time, then the other side, then the anchorage steps out.
+ */
+export function berths<Id>(p: Pier, hulls: readonly { id: Id; kind: BerthKind }[], fits: (lie: Lie<Id>) => boolean = () => true): Lie<Id>[] {
   const out: Lie<Id>[] = [];
-  // From the pier's end back toward the shore, each side; never nearer the shore than half a column.
+  // From the pier's end back toward the shore, each side; never nearer the shore than half a column. (Sea 06b) A pier
+  // shorter than her berth (a fresh town's jetty is three columns, a yard's slip six): the first berth on a side runs
+  // on past the pier's end, her bow by the shore, and the anchorage lies beyond the longest berth's end.
   const cursor: Record<1 | -1, number> = { 1: p.n, [-1]: p.n } as Record<1 | -1, number>;
-  let anchorU = p.n + ANCHOR_OFF;
+  const first: Record<1 | -1, boolean> = { 1: true, [-1]: true } as Record<1 | -1, boolean>;
+  const reach = Math.max(p.n, ...hulls.map((h) => BERTH_LENGTH[h.kind] + GAP));
+  let anchorU = reach + ANCHOR_OFF;
+  const yaw = yawAlong(p, false);
   for (const h of hulls) {
     const len = BERTH_LENGTH[h.kind];
-    const side = ([1, -1] as const).find((s) => cursor[s] - len >= GAP) ?? null;
-    if (side !== null) {
-      const u = cursor[side] - len / 2;
-      cursor[side] -= len;
-      const across = side * alongside(p, HULL[h.kind].beam);
-      const at = onPier(p, u, across);
-      out.push({ id: h.id, kind: h.kind, x: at.x, z: at.z, yaw: yawAlong(p, false), at: 'berth', side, u, across });
-      continue;
+    let lie: Lie<Id> | null = null;
+    for (const side of [1, -1] as const) {
+      const from = first[side] ? Math.max(cursor[side], len + GAP) : cursor[side];
+      for (let c = from; !lie && c - len >= GAP; c -= 0.5) {
+        const u = c - len / 2;
+        const across = side * alongside(p, HULL[h.kind].beam);
+        const at = onPier(p, u, across);
+        const l: Lie<Id> = { id: h.id, kind: h.kind, x: at.x, z: at.z, yaw, at: 'berth', side, u, across };
+        if (fits(l)) {
+          lie = l;
+          cursor[side] = c - len;
+          first[side] = false;
+        }
+      }
+      if (lie) break;
     }
-    // At anchor on the pier's line off its end, each next 5 columns beyond the one before.
-    const across = 0;
-    const u = anchorU + HULL[h.kind].length / 2;
-    anchorU += HULL[h.kind].length + ANCHOR_APART;
-    const at = onPier(p, u, across);
-    out.push({ id: h.id, kind: h.kind, x: at.x, z: at.z, yaw: yawAlong(p, false), at: 'anchorage', side: 0, u, across });
+    if (!lie) {
+      // At anchor on the pier's line off its end, each next 5 columns beyond the one before (a column further out
+      // while the place is refused; the first place tried if none within 24 is taken).
+      const half = HULL[h.kind].length / 2;
+      const anchorAt = (u: number): Lie<Id> => {
+        const at = onPier(p, u, 0);
+        return { id: h.id, kind: h.kind, x: at.x, z: at.z, yaw, at: 'anchorage', side: 0, u, across: 0 };
+      };
+      for (let k = 0; k < 24 && !lie; k++) {
+        const l = anchorAt(anchorU + k + half);
+        if (fits(l)) lie = l;
+      }
+      lie ??= anchorAt(anchorU + half);
+      anchorU = lie.u + half + ANCHOR_APART;
+    }
+    out.push(lie);
   }
   return out;
 }
