@@ -13,6 +13,10 @@
 //
 // For the lamplighter (L08, People): `lightLamp(stage, propId)` lights one
 // lamp now, ahead of its turn.
+//
+// In an Empire (Home 08e), the lamplighter moment (src/life/lights/home/moments/lamplighter/) takes the lamps
+// on her round in hand: `byHand(stage, ids)` keeps each of them dark until lightLamp lights it, and at dawn it
+// burns on until `putOutLamp` puts it out. Only that moment calls it, so Free build's lamps keep their own hours.
 
 import { CELL_H, key } from '@/core/grid';
 import { positionOf } from '@/core/mat4';
@@ -40,6 +44,9 @@ interface Lamp {
   early: boolean;
   /** The param last written (NaN: never). */
   shown: number;
+  /** By hand (Home 08e): seconds into the evening it was lit (NaN: not yet), and put out at dawn. */
+  lit: number;
+  out: boolean;
 }
 interface State {
   lamps: Lamp[];
@@ -47,6 +54,8 @@ interface State {
   dressing: DressingPlan | null;
   /** The evening they were lit early in: forgotten by day. */
   wasDay: boolean;
+  /** (Home 08e, an Empire only.) The lamps lit and put out by hand: on the lamplighter's round. */
+  hand: ReadonlySet<string> | null;
 }
 
 const tables = new WeakMap<LifeStage, State>();
@@ -69,6 +78,31 @@ export function deferLamp(stage: LifeStage, propId: string, seconds: number): bo
   if (!lamp) return false;
   if (!lamp.early) lamp.at = Math.max(lamp.at, seconds);
   return true;
+}
+
+/**
+ * (Home 08e, an Empire's lamplighter only.) These lamps by hand (null: none): each is dark in the evening until
+ * lightLamp lights it (it catches then), and at dawn burns until putOutLamp puts it out.
+ */
+export function byHand(stage: LifeStage, ids: ReadonlySet<string> | null): void {
+  const st = tables.get(stage);
+  if (st) st.hand = ids;
+}
+
+/** (Home 08e.) Puts one lamp out now (at dawn, by hand). Returns false if there is no such lamp. */
+export function putOutLamp(stage: LifeStage, propId: string): boolean {
+  const lamp = tables.get(stage)?.byId.get(propId);
+  if (!lamp) return false;
+  lamp.out = true;
+  return true;
+}
+
+/** (Home 08e.) Where each lamp stands (its foot), how tall it is, and whether it has been lit by hand and not put out. */
+export function lampsOf(stage: LifeStage): { id: string; x: number; y: number; z: number; tall: number; lit: boolean }[] {
+  return (tables.get(stage)?.lamps ?? []).map((l) => {
+    const b = l.handle?.base;
+    return { id: l.id, x: b ? b[12]! : 0, y: b ? b[13]! : 0, z: b ? b[14]! : 0, tall: b ? Math.hypot(b[4]!, b[5]!, b[6]!) : 1, lit: l.early && !l.out };
+  });
 }
 
 /** When each lamp of a town lights, in seconds into the evening. Pure, for the system and for tests. */
@@ -115,7 +149,7 @@ export default defineSystem<State>({
   id: 'dusk.lamps',
   order: 20,
   create(ctx) {
-    const state: State = { lamps: [], byId: new Map(), dressing: null, wasDay: true };
+    const state: State = { lamps: [], byId: new Map(), dressing: null, wasDay: true, hand: null };
     tables.set(ctx.stage, state);
     return state;
   },
@@ -132,7 +166,7 @@ export default defineSystem<State>({
     const order = lampOrder(next.shape, found, ctx.seed);
     const byId = new Map<string, Lamp>();
     state.lamps = found.map((f) => {
-      const lamp: Lamp = { id: f.id, bright: f.bright, handle: f.handle, at: order.get(f.id) ?? 0, early: state.byId.get(f.id)?.early ?? false, shown: NaN };
+      const lamp: Lamp = { id: f.id, bright: f.bright, handle: f.handle, at: order.get(f.id) ?? 0, early: state.byId.get(f.id)?.early ?? false, shown: NaN, lit: state.byId.get(f.id)?.lit ?? NaN, out: state.byId.get(f.id)?.out ?? false };
       byId.set(f.id, lamp);
       return lamp;
     });
@@ -147,6 +181,8 @@ export default defineSystem<State>({
       state.wasDay = true;
       for (const l of state.lamps) {
         l.early = false;
+        l.lit = NaN;
+        l.out = false;
         l.shown = 1;
         l.handle?.setParams(1); // nothing glows by day; leave the default behind
       }
@@ -158,7 +194,11 @@ export default defineSystem<State>({
     for (let i = 0; i < state.lamps.length; i++) {
       const l = state.lamps[i]!;
       let level: number;
-      if (time.isDawn) {
+      if (state.hand?.has(l.id)) {
+        // By hand (an Empire's lamplighter): dark until she lights it; at dawn it burns until she puts it out.
+        if (l.early && Number.isNaN(l.lit)) l.lit = evening;
+        level = !l.early || l.out ? 0 : time.isDawn ? 1 : catching(evening - l.lit);
+      } else if (time.isDawn) {
         // Out in the order they came on, over the first third of dawn.
         level = dawn * 3 > (l.at % 15) / 15 ? 0 : 1;
       } else {
