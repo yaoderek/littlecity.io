@@ -36,3 +36,9 @@ Seen in the built game at 1440 x 900, each picture opened, in `.context/sea-16c/
 `19e-lanes-from-the-new-berth.md` (its Result).
 
 ## Result   (the builder fills this in, then stops)
+
+## Director's notes (after the builder, 2026-12-14)
+Seen by the director: `pier-7.png` (the squares in open water, in plain sight) and `mend-7.png` (her at her pier,
+seen; her hull over the pier from this side is right). Trees do not count as hiding: they stand. Not merged: the
+whole solid-check fails on `boat-mend` from the new berth. Sea 19f fixes lanes from any pier on a branch from
+d2be4108; 16c merges with it.
