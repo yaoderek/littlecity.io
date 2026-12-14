@@ -1,6 +1,6 @@
 // The hail's prepared scene (Neighbours 03): `?empire=new&ready=hail`. Chapter 4 (from the trader's scene),
 // the first survivor town not yet met (seen from afar, her smoke up; no hail yet), Home's orchard holding three
-// loads of apples, and the boat at the helm ten columns off her pier, her bow toward it. Sail in: her pier wears
+// loads of apples, and the boat at the helm five columns off her pier (inside her hail reach), her bow toward it. Her pier wears
 // "Hail <name>"; hail her and she asks for apples; sail home for "Take on 10 apples", and back to give them.
 
 import { defineScene } from '@/app/ready/scene';
@@ -11,12 +11,12 @@ import { STANDING } from '@/empire/lights/tuning';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 
 /** Columns off her pier the boat lies. */
-export const HAIL_OFF = 10;
+export const HAIL_OFF = 5;
 
 export default defineScene({
   id: 'hail',
   name: 'A town hailed',
-  sees: 'Chapter 4 at the helm, ten columns off the first survivor town’s pier, her bow toward it; the town not yet met, her smoke up, and three loads of apples in Home’s orchard. Sail in: her pier wears "Hail <name>". E: the bell, her name over the town, and what she makes and wants said over her pier.',
+  sees: 'Chapter 4 at the helm, five columns off the first survivor town’s pier, her bow toward it, her pier already wearing "Hail <name>"; the town not yet met, her smoke up, and three loads of apples in Home’s orchard. E: the bell, her name over the town, and what she makes and wants said over her pier.',
   from: 'trader',
   make({ st, state, look }) {
     const town = st.g.plan.towns?.[0];
@@ -35,7 +35,7 @@ export default defineScene({
     if (orchard) stock[orchard.key] = { ...stock[orchard.key], apples: 13 };
     st.e = st.fresh(snap);
     st.look();
-    // The boat ten columns off her berth, out from the town, her bow back toward it (the nearest way that fits).
+    // The boat five columns off her berth, out from the town, her bow back toward it (the nearest way that fits).
     const atSea: number[] = [];
     for (const c of st.g.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
     const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, atSea);
