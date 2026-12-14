@@ -154,7 +154,7 @@ describe('the pier squares in sight (Sea 16c)', () => {
     const height = new Uint8Array(4 * 4);
     height[1] = 1;
     const top = columnTops(4, height, [key(1, 1, 0), key(2, 0, 0)]);
-    expect(top(1, 0)).toBeCloseTo(2 * 0.8 + 0.45);
+    expect(top(1, 0)).toBeCloseTo(2 * 0.8 + 0.8);
     expect(top(2, 0)).toBeLessThan(0.8);
     expect(top(3, 3)).toBe(0);
   });

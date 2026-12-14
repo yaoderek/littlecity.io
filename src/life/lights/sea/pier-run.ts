@@ -114,10 +114,10 @@ export interface PierView {
 /** (Sea 16c) The view the town opens on (src/render/index.ts: the boat scenes and the home view keep it). */
 export const HOME_VIEW: PierView = { yaw: 45, pitch: 35 };
 
-/** (Sea 16c) What a roof rises above its piece's cell (world units). */
-const ROOF = 0.45;
+/** (Sea 16c) What a roof rises above its piece's cell (world units): about a storey, to its ridge. */
+const ROOF = 0.8;
 /** (Sea 16c) Of the points looked at (on the squares, on her deck) at most this share hidden, and the run is in sight. */
-const HIDDEN_SHARE = 0.25;
+const HIDDEN_SHARE = 0.15;
 
 /**
  * (Sea 16c) How high what stands in each column reaches (world units): the land's top, and the pieces on it with a

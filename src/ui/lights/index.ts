@@ -143,7 +143,7 @@ export function createLightsUi(o: {
   /** A short line by the pointer (the interface's refusal words). */
   say(line: string, x: number, y: number): void;
   /** The town on screen: where a discovery's name is written (./names.ts). */
-  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; screenToRay?(x: number, y: number): { origin: Vec3; dir: Vec3 }; getCamera?(): CameraPose; readonly canvas?: HTMLCanvasElement };
+  view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; screenToRay?(x: number, y: number): { origin: Vec3; dir: Vec3 }; getCamera?(): CameraPose; setCamera?(pose: Partial<CameraPose>): void; readonly canvas?: HTMLCanvasElement };
   /** Stage 3: the building's cell under canvas pixels (x, y), or null: Mend's price at the cursor. */
   cellAt?(x: number, y: number): number | null;
 }): LightsUi {
@@ -277,6 +277,39 @@ export function createLightsUi(o: {
     town: () => townHeading({ flag: empire().knows('flag'), chapter: empire().chapter, name: nameOfTown }),
   });
   const asks: Card = almanac;
+  // (Sea 16c) The guide's one camera hook: the view's turn and tilt, and a smooth turn to look at a place (as Escape
+  // glides home), let go the moment the player moves the view herself.
+  const TURN_SECONDS = 1.2;
+  let turning: { from: CameraPose; to: CameraPose; t: number; at: number; set: CameraPose | null } | null = null;
+  const getCam = view?.getCamera?.bind(view), setCam = view?.setCamera?.bind(view);
+  const guideCamera: Parameters<typeof createGuide>[0]['camera'] =
+    getCam && setCam
+      ? {
+          pose: () => getCam(),
+          turn: (to) => {
+            const from = getCam();
+            // (The shorter way round.)
+            const yaw = from.yaw + ((((to.yaw - from.yaw + 180) % 360) + 360) % 360) - 180;
+            turning = { from, to: { ...from, yaw, pitch: to.pitch, target: [to.target[0], to.target[1], to.target[2]] }, t: 0, at: performance.now(), set: null };
+          },
+        }
+      : undefined;
+  const stepTurn = (): void => {
+    if (!turning || !getCam || !setCam) return;
+    const now = getCam();
+    if (turning.set && (Math.abs(now.yaw - turning.set.yaw) > 0.5 || Math.abs(now.pitch - turning.set.pitch) > 0.5)) {
+      turning = null;
+      return;
+    }
+    const at = performance.now();
+    turning.t = Math.min(1, turning.t + Math.min(0.1, (at - turning.at) / 1000) / TURN_SECONDS);
+    turning.at = at;
+    const { from, to } = turning, k = turning.t * turning.t * (3 - 2 * turning.t);
+    const mix = (a: number, b: number): number => a + (b - a) * k;
+    setCam({ yaw: mix(from.yaw, to.yaw), pitch: mix(from.pitch, to.pitch), target: [mix(from.target[0], to.target[0]), mix(from.target[1], to.target[1]), mix(from.target[2], to.target[2])] });
+    turning.set = getCam();
+    if (turning.t >= 1) turning = null;
+  };
   const guide: Guide | null =
     view && o.host.guide
       ? createGuide({
@@ -289,6 +322,7 @@ export function createLightsUi(o: {
           asksOpen: () => asks.isOpen || logbook.isOpen,
           traderTop: () => (empire().traderHere() ? (o.host.towns?.traderTop?.() ?? null) : null),
           openLog: () => toggle(logbook),
+          camera: guideCamera,
         })
       : null;
   // (Home 09) The logbook: the guide's To do, the almanac's three To try (no Found: the almanac keeps that).
@@ -593,6 +627,7 @@ export function createLightsUi(o: {
       dirty = true;
     },
     frame() {
+      stepTurn();
       count.show();
       names?.frame();
       unlocks?.frame();
