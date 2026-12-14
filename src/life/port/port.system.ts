@@ -33,6 +33,7 @@ import { Fires } from './harm';
 import { mischiefOf } from '../mischief/director';
 import { wakeRing } from '../boats/afloat';
 import { removalPuff } from '../ships/puff';
+import { empireOf } from '../lights/empire';
 
 interface Port {
   id: StructureId;
@@ -224,6 +225,12 @@ export default defineSystem<State>({
     return state;
   },
   sync(state, next, _prev, ctx) {
+    // In the Empire a survivor town's quay stands bare: no crane, no stacks, no dock workers. The
+    // plan still has them (the world is the same world); they are only never drawn or run here.
+    if (empireOf(ctx.stage)) {
+      for (const a of next.dressing?.actors ?? []) if (a.type === 'port-crane') ctx.stage.instance(a.id)?.setVisible(false);
+      return;
+    }
     // ── the yards, as soon as the shape says where the ports are ──
     if (next.shape !== state.shape) {
       state.shape = next.shape;

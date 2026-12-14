@@ -22,6 +22,7 @@ import { fly, yawOf } from '../motion/pose';
 import { onTwos } from '../motion/twos';
 import { ShipBody } from './body';
 import { createHarbour, type Harbour } from './visit';
+import { empireOf } from '../lights/empire';
 
 /** A ship lying still for the gallery. */
 interface StillShip {
@@ -74,7 +75,9 @@ export default defineSystem<State>({
     return { still: new Map(), harbour: createHarbour(ctx.stage, ctx.seed) };
   },
   sync(state, next, _prev, ctx) {
-    const calls = (next.dressing?.actors ?? []).filter((a): a is ActorOf<'ship-call'> => a.type === 'ship-call');
+    // In the Empire no cargo ship (L38-F's freighter) calls: a survivor town's quay stands bare.
+    const bare = empireOf(ctx.stage) !== null;
+    const calls = (next.dressing?.actors ?? []).filter((a): a is ActorOf<'ship-call'> => a.type === 'ship-call' && !(bare && a.variant === 'freighter'));
     // ── still ships (anchored calls) ──
     const seen = new Set<string>();
     for (const call of calls) {
