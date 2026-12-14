@@ -196,3 +196,11 @@ clear, half a turn a second at most) stay. A fresh agent finishes the order on t
    pace natural; the timing test is turned on and must pass.
 4. The rower on the wreck's bow and drawn on its deck (line 1) are line 4's to end: the boat lies off the wreck's
    side, outside its hull, while the crates come down.
+
+## Director's notes (after the merge, 2026-12-14)
+Seen by the director: `turn-sheet.png` (she heaves to, the boat comes about in an arc, rows home, the pay rises
+over it: right), `row-out.png` (her sail down, the boat clear of her side: right), `pay.png` (blocks and the coin
+rise: right). Wrong: in the first frames the boat lies among the wreck's reef rocks with a rock over its bow, and
+it pays a column off her side. Merged (Free line unchanged). Fix card 17b (browser): the boat lies off the wreck
+in clear water, never among its rocks (the rocks count as land to the road); it comes alongside her before it
+pays; a davit at her side lowers and takes it up; "Sail there" brings her to within the act's reach.
