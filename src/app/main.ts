@@ -53,7 +53,7 @@ import { keyX, keyZ, MAP_DEFAULT, MAP_MAX, setMapSize } from '@/core/grid';
 import { setLandGate } from '@/world/world';
 import { setLifeFocus } from '@/life/focus';
 import { startBarracksBubble, type BarracksBubble } from './barracks-dev';
-import { createDebugClock, debugAsked, saveKeyOf } from './debug';
+import { createDebugClock, debugAsked, keepTopped, saveKeyOf } from './debug';
 import { bootLights, runLights, skyNow, skyStart, startLightsDefence, startLightsJobs, type LightsBoot, type LightsDefence, type LightsRun } from './lights';
 import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
@@ -171,6 +171,8 @@ let mapTownsKey = '';
 // address, and nothing else. Its empire is kept under its own key, its clock can run fast, and it has a panel.
 const debug = !scenarioName && !shared?.ok && debugAsked(params);
 const debugClock = debug ? createDebugClock() : null;
+/** The playtest panel's live switches (src/ui/lights/debug.ts sets them): never short is on from the start. */
+const debugOn = debug ? { neverShort: true } : null;
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
 const lightsBoot = scenarioName || shared?.ok ? null : await bootLights(params, Date.now(), undefined, saveKeyOf(debug));
 
@@ -1142,6 +1144,8 @@ function frame(now: number): void {
   // Empire's clock, before life.
   if (lightsRun) followSky(lightsRun);
   lightsRun?.frame(real);
+  // Platform 10: never short. Every price was paid above; gold and Blocks are topped back up through the rules.
+  if (debugOn?.neverShort && lightsRun) keepTopped(lightsRun.empire);
   // Shore (Round A, mend 11, marked): the flag's moment: the view eases to it once, the interface put away while it runs up.
   if (lightsRun && ui && view.nav && !flagMoment) {
     const nav = view.nav;

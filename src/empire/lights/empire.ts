@@ -8,7 +8,9 @@
 // through see(); what it holds is plain data, given out by snapshot() and taken back by createEmpire().
 
 import { type EdgeKey } from '@/core/grid';
-import { type Empire, type EmpireEvents, type Find, type Producer } from '../lights-api';
+import { COLLECTION } from '@/guide/collection';
+import { type Empire, type EmpireDebug, type EmpireEvents, type Find, IDEAS, type Producer } from '../lights-api';
+import { HOME_BAG } from './home/ideas';
 import { fightingApi, installFighting } from './fighting/rules';
 import { homeApi, installHome } from './home/rules';
 import { installLighthouses, lighthousesApi } from './lighthouses/rules';
@@ -115,10 +117,46 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
     },
     see: ctx.see,
     snapshot: () => structuredClone(s),
+    debug: debugHooks(ctx),
   };
   const empire = assemble([ledgerApi(ctx), progressApi(ctx), lightApi(ctx), clockApi(ctx), homeApi(ctx), seaApi(ctx), fightingApi(ctx), neighboursApi(ctx), lighthousesApi(ctx), own]);
   keepApis(empire, contentApis);
   return empire;
+}
+
+/**
+ * (Platform 10) The playtest panel's hooks (`Empire.debug`): called only by the shell's debug mode (src/app/debug.ts).
+ * They write the state as a prepared scene does (src/app/lights-ready.ts, WRITTEN): gold, the Blocks brought in,
+ * the almanac's found list, Home's bag of ideas (HOME_BAG: `once`, `flagOffered`), and one Flag owned.
+ */
+function debugHooks(ctx: Ctx): EmpireDebug {
+  const s = ctx.s;
+  return {
+    topUp(gold, blocks) {
+      let up = false;
+      if (Number.isFinite(gold) && s.gold < gold) {
+        s.gold = gold;
+        up = true;
+      }
+      const left = ctx.blocksLeft();
+      if (Number.isFinite(blocks) && left < blocks) {
+        s.blocksIn += Math.ceil(blocks - left);
+        up = true;
+      }
+      if (up) ctx.emit('changed', null);
+      return up;
+    },
+    openAll() {
+      for (const e of COLLECTION) if (!s.discovered.includes(e.id)) s.discovered.push(e.id);
+      const bag = s.content[HOME_BAG];
+      const b = (bag && typeof bag === 'object' ? bag : {}) as { once?: unknown; flagOffered?: boolean };
+      const once = Array.isArray(b.once) ? (b.once as unknown[]) : [];
+      for (const idea of IDEAS) if (!once.includes(idea)) once.push(idea);
+      s.content[HOME_BAG] = Object.assign(b, { once, flagOffered: true });
+      if (ctx.held('flag') < 1) ctx.givePiece('flag', 1 - ctx.held('flag'));
+      ctx.emit('changed', null);
+    },
+  };
 }
 
 /** The empire: every area's part, getters kept as getters (never read while assembling). */
