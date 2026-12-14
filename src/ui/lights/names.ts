@@ -30,7 +30,11 @@ export interface DiscoveryNames {
   dispose(): void;
 }
 
-export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number]): DiscoveryNames {
+/**
+ * (Home 06b5) `nameOf`: the name the town gives this building now, where it is not the entry's own (a Shop that
+ * bakes is the Bakery the guide's note and card asked for), else null.
+ */
+export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) => readonly [number, number], nameOf: (l: TownLabel) => string | null = () => null): DiscoveryNames {
   const layer = el('div', { class: 'lc-unlocks', attrs: { 'data-ui': 'discoveries' } });
   const shown = new Map<TownLabel, HTMLElement>();
   const place = (l: TownLabel, node: HTMLElement, taken: { l: number; t: number; r: number; b: number }[]): void => {
@@ -71,8 +75,12 @@ export function createDiscoveryNames(stage: LifeStage, worldToScreen: (p: Vec3) 
       const taken: { l: number; t: number; r: number; b: number }[] = [];
       for (const l of labels) {
         let node = shown.get(l);
+        const name = nameOf(l) ?? discoveryName(l.entry);
+        if (node && node.getAttribute('aria-label') !== name) {
+          node.remove();
+          node = undefined;
+        }
         if (!node) {
-          const name = discoveryName(l.entry);
           node = el('div', { class: 'lc-ground-name', attrs: { 'data-ui': 'discovery', 'data-entry': l.entry, 'aria-label': name } }, Array.from(name).map((ch) => el('span', { text: ch })));
           shown.set(l, node);
           layer.append(node);
