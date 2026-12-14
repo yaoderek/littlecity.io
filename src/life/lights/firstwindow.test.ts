@@ -3,7 +3,7 @@ import { GLASS_LIT, paneOf, paneShown } from './firstwindow.system';
 
 describe("the first roof's lit window", () => {
   it('lays a pane for every home window look, inside its frame', () => {
-    for (const v of [undefined, 'square', 'tall', 'shuttered', 'arched']) {
+    for (const v of [undefined, 'square', 'tall', 'shuttered', 'arched', 'round']) {
       const pts = paneOf(v);
       expect(pts, String(v)).not.toBeNull();
       for (const [x, y] of pts!) {

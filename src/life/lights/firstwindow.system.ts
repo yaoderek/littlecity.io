@@ -11,7 +11,7 @@
 
 import { multiply } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { archPts, rectPts, shrink, type P2 } from '@/parts/openings/lib';
+import { archPts, circlePts, rectPts, shrink, type P2 } from '@/parts/openings/lib';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
 import { GRADE } from '@/style/look';
 import { defineSystem, type InstanceHandle, type LifeStage } from '../api';
@@ -34,13 +34,18 @@ export function paneOf(variant: string | undefined): P2[] | null {
       return shrink(rectPts(0.26, 0.37), 0.04 + inset);
     case 'arched':
       return shrink(archPts(0.3, 0.27), 0.042 + inset);
+    case 'round':
+      // The gable's round light: its sill is the circle's foot, and its glass stands proud of the sill.
+      return circlePts(0.105 - 0.034 - inset, 0, 0.105, 16);
     default:
       return null; // the lancets, roses and shopfronts are not a home's window
   }
 }
 
-/** The pane's depth in the socket's frame: the glass is at -0.031, its bars at -0.028. */
-export const PANE_Z = -0.0301;
+/** The pane's depth in the socket's frame: the glass is at -0.031, its bars at -0.028 (round: +0.004, +0.007). */
+export function paneZ(variant: string | undefined): number {
+  return variant === 'round' ? 0.0049 : -0.0301;
+}
 /** Seconds the lamp takes to come up in the pane. */
 export const WARM_UP = 1.4;
 /** The page's glow at which every pane of a lit house is lit by the glass itself (surface.ts, pattern 7). */
@@ -162,7 +167,7 @@ export default defineSystem<State>({
       local[10] = 1;
       local[12] = p.cx * (1 - k);
       local[13] = p.cy * (1 - k);
-      local[14] = PANE_Z;
+      local[14] = paneZ(p.variant);
       local[15] = 1;
       const m = multiply(frame, local);
       if (!p.h) p.h = ctx.stage.spawnMesh(paneMesh(p.variant, paneOf(p.variant)!), m);
