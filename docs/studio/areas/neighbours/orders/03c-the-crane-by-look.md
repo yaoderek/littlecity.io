@@ -84,3 +84,9 @@ container stacks and no freighter. No page errors.
 
 **Asks.** None needed. If the director prefers the freighter switch to live in the port's files only, it can move;
 the harbour system was the one place calls become ships.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged; typecheck clean; eslint clean on the four files; towns, port, ships, townmaker,
+opening/before and no-throw 001-010: 27 files, 161 passed. Seen on the preview: `.context/director/d-03c.png`
+(`ready=hail`, seed 7), Haverstock's quay bare. The two `*.system.ts` edits are the director's leave (a few lines, an
+Empire switch). grow.ts's note mended by me.
