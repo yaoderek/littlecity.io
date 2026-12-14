@@ -10,7 +10,8 @@
 //                   towns.system.ts step it, with the voyage's solid), along `traderWay` laid before the building
 //
 // It fails if any craft's hull rectangle ever lies in a solid column (land, any block standing in the water at any
-// height, the world's edge, a wreck) deeper than SOLID_TOL.
+// height, the world's edge, a wreck) deeper than SOLID_TOL; and (Sea 19c) if a lane run neither comes to the far end
+// of its lane nor is walled off (built across from shore to shore, her card saying so).
 import '@/life/lights/towns/grow';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { writeFileSync } from 'node:fs';
@@ -24,6 +25,7 @@ import { directionOf, hullOf, turnFrom, headingOf, type Boat } from '@/empire/vo
 import { builtOnWater, depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { createVoyage, solidOf, type VoyageRules } from '@/empire/voyage/voyage';
 import { SeaRoute } from '@/life/lights/towns/trader';
+import wayLines from '@/life/lights/ships/way.lines';
 import { generateEmpireWorld, type WorldPlan } from '@/world/big/empire-world';
 import { traderWay } from '@/world/big/towns';
 import type { World } from '@/core/world';
@@ -128,6 +130,8 @@ interface Tally {
   arrived: number;
   /** Where runs that did not come to the far end stopped. */
   stops?: string[];
+  /** (Sea 19c) On a lane built across from shore to shore: runs that stay at her berth, her card saying so. */
+  walled?: number;
   /** (Sea 19c) Milliseconds each lane took to lay round what is built (the first time: nothing cached). */
   layMs?: number[];
 }
@@ -268,6 +272,8 @@ function check(p: Place): Tally[] {
         t.runs++;
         if (worst > SOLID_TOL) t.through++;
         if (k.s >= length - 0.5) t.arrived++;
+        // (Sea 19c) Walled off: the game keeps her at her berth (ply.ts, trader.ts) and her card says why.
+        else if (r.walled && wayLines.line('way.walled')) t.walled = (t.walled ?? 0) + 1;
         else (t.stops ??= []).push(`${back ? 'home' : 'out'} held at ${k.s.toFixed(1)} of ${length.toFixed(1)}, ${k.x.toFixed(1)},${k.z.toFixed(1)}`);
       }
   }
@@ -378,5 +384,7 @@ describe('Sea 19: nothing passes through a pier (the headless check)', () => {
     if (process.env.SEA19_OUT) writeFileSync(process.env.SEA19_OUT, JSON.stringify(all, null, 1));
     expect(all.reduce((n, t) => n + t.runs, 0)).toBeGreaterThan(only ? 20 : 200);
     expect(through.map((t) => `${t.place}, ${t.craft}: ${t.through} of ${t.runs} runs through, ${t.deepest.toFixed(2)} deep (${t.where})`)).toEqual([]);
+    // (Sea 19c) Every lane run comes to the far end of its lane, or its lane is walled off and her card says so.
+    expect(all.flatMap((t) => (t.stops ?? []).map((w) => `${t.place}, ${t.craft}: ${w}`))).toEqual([]);
   }, 600_000);
 });
