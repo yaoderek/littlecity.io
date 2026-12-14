@@ -1,6 +1,7 @@
 // Wreckers' Rock as it is seen (Lighthouses 07): the plain dead tower (the slot draws it, `tower: false`) and,
 // beside it on the rocks by the water, the wreckers' false light: a red-orange lantern swinging from a gallows
-// pole, lit at dusk (brightest) and at night, out by day. Under it, two broken hulls lie on the rocks, ribs up,
+// pole, lit at dusk (brightest) and at night, out by day: a red glow round it, a red wash on the water under it
+// and a faint shaft thrown out to sea, the way a ship would be led onto the rocks. Under it, two broken hulls lie on the rocks, ribs up,
 // half sunk. Behind the tower stand their huts (two or three, as the rock has room), windows lit and smoke from
 // one chimney while they live there. Their ship (the sloop's own drawing) holds in the lee. A red swinging light
 // low on the rocks over wrecks, beside a dark tower, and a black-sailed ship waiting: the trick and its guard read
@@ -12,12 +13,13 @@
 // counted at the tower raises none: `coinTaken`); they stand on her deck a while and are stowed. The gift's line
 // is price.show's.
 //
-// Caps: one pole, one lantern and its glow, two wrecks, three huts, one wisp, three chests, one tag.
+// Caps: one pole, one lantern, its glow, halo, wash and shaft, two wrecks, three huts, one wisp, three chests, one tag.
 
 import { CELL_H, key, SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
+import { MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
@@ -42,26 +44,32 @@ const M2 = new Array<number>(16).fill(0);
 /** The gallows pole: its height, the arm's reach out over the water, and the lantern's drop below the arm's end. */
 const POLE = { high: 2.5, arm: 0.85, drop: 0.3 } as const;
 /** The lantern: its glass's radius and height, how far it swings (radians) and how fast; its glow's size. */
-const LANTERN = { r: 0.17, glass: 0.4, swing: 0.32, rate: 1.25, glow: 3.1 } as const;
+const LANTERN = { r: 0.21, glass: 0.48, swing: 0.32, rate: 1.25, glow: 2.5, halo: 1.1 } as const;
+/** Its shaft of light out to sea (as a lighthouse's), and its wash on the water: sizes and strengths at their brightest. */
+const BEAM = { reach: 7, r0: 0.12, r1: 0.95, dip: 0.12, strong: 0.45 } as const;
+const POOL = { wide: 2.4, strong: 0.35, air: 0.32 } as const;
 /** Huts (at most) and wrecks; how near the tag is put up as she comes; the tag over the tower's foot. */
 const HUTS = 3;
 const WRECKS = 2;
+/** A wreck's size (its mesh is 2.4 long). */
+const WRECK = 1.25;
 const TAG = { near: 24, y: 5.9 } as const;
 /** The hoard coming down: chests, seconds between them and in flight, how high they arc, how long they stand on her deck. */
 const HOARD = { chests: 3, wait: 0.9, every: 0.75, fly: 1.5, high: 1.8, stay: 7, size: 0.8 } as const;
 const LOOK = {
   wood: '#3f3229',
-  rib: '#56443a',
+  rib: '#9a836a',
   plank: '#6d5a47',
   roof: '#4c4038',
   door: '#352820',
   hole: '#15110e',
   window: '#ffb35c',
   windowDark: '#2a2622',
-  glass: '#e2491d',
+  glass: '#ff4f1a',
   glassDark: '#40302c',
-  heart: '#ffd6a6',
-  glow: '#ff5a22',
+  glow: '#ff4a1a',
+  halo: '#ff5a26',
+  beam: '#ff7040',
   chest: '#7a4a27',
   gold: '#f2c14e',
 } as const;
@@ -100,16 +108,41 @@ function lanternMesh(lit: boolean): MeshData {
   });
 }
 
-/** The false light's glow round its glass (a burning red-orange, its heart pale), 0.24 tall from y 0. */
+/** The false light's glow round its glass: one burning red-orange, 0.24 tall from y 0. */
 function falseGlowMesh(): MeshData {
   return cached('wreckers-glow', () => {
     const b = new MeshBuilder({ ink: 'wreckers-glow' });
-    b.setPattern(PATTERN.glow).setColor(LOOK.glow).setInk('glow-low');
-    b.lathe([[0, 0], [0.085, 0.04], [0.1, 0.085]], { segments: 8 });
-    b.setColor(LOOK.heart).setInk('glow-heart');
-    b.lathe([[0.1, 0.085], [0.102, 0.12], [0.09, 0.165]], { segments: 8 });
-    b.setColor(LOOK.glow).setInk('glow-top');
-    b.lathe([[0.09, 0.165], [0.06, 0.21], [0, 0.24]], { segments: 8 });
+    b.setPattern(PATTERN.glow).setColor(LOOK.glow).setInk('glow');
+    b.lathe([[0, 0], [0.085, 0.04], [0.1, 0.12], [0.085, 0.2], [0, 0.24]], { segments: 8 });
+    return b.build();
+  });
+}
+
+/** Its light in the air round it (and, laid flat, on the water under it): soft red shells, radius 1 at y 0, never inked. */
+function haloMesh(): MeshData {
+  return cached('wreckers-halo', () => {
+    const b = new MeshBuilder({ ink: 'wreckers-halo' });
+    b.setColor(LOOK.halo).setPattern(MIST).setInk('halo');
+    for (const r of [1, 0.74, 0.5, 0.3]) {
+      const ring: [number, number][] = [];
+      for (let i = 0; i <= 6; i++) ring.push([Math.sin((i / 6) * Math.PI) * r, -Math.cos((i / 6) * Math.PI) * r]);
+      b.lathe(ring, { segments: 12 });
+    }
+    return b.build();
+  });
+}
+
+/** Its shaft of red light out over the water along +z, as a lighthouse's would be, fading along its length. */
+function falseBeamMesh(): MeshData {
+  return cached('wreckers-beam', () => {
+    const b = new MeshBuilder({ ink: 'wreckers-beam' });
+    b.setColor(LOOK.beam).setPattern(PATTERN.beam).setInk('beam');
+    const { reach, r0, r1 } = BEAM;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2, c = ((i + 1) / 10) * Math.PI * 2;
+      const ax = Math.cos(a), ay = Math.sin(a) * 0.6, cx = Math.cos(c), cy = Math.sin(c) * 0.6;
+      b.quad([ax * r0, ay * r0, 0], [cx * r0, cy * r0, 0], [cx * r1, cy * r1, reach], [ax * r1, ay * r1, reach], { edge: [0, 0, 1, 1] });
+    }
     return b.build();
   });
 }
@@ -209,6 +242,12 @@ export function layOut(land: (x: number, z: number) => boolean, foot: { x: numbe
       cells.push({ x, z, d, ux: (x - foot.x) / d, uz: (z - foot.z) / d, land: on, shore: near });
     }
   const out = (c: { ux: number; uz: number }): number => c.ux * fx + c.uz * fz;
+  // Water open to the sea (not a pool in the rock): most of the 5 x 5 round it water.
+  const open = (c: { x: number; z: number }): boolean => {
+    let n = 0;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (!land(Math.floor(c.x) + dx, Math.floor(c.z) + dz)) n++;
+    return n >= 13;
+  };
   const aside = (c: { ux: number; uz: number }): number => c.ux * sx + c.uz * sz;
   // The false light: on the shore to one side of the landing, toward the side she comes from.
   let light: At | null = null, best = -Infinity;
@@ -232,7 +271,7 @@ export function layOut(land: (x: number, z: number) => boolean, foot: { x: numbe
   if (light) {
     const l = light;
     const sea = cells
-      .filter((c) => !c.land && c.shore && Math.hypot(c.x - l.x, c.z - l.z) <= 4.5 && !(out(c) > 0.3 && Math.abs(aside(c) * c.d) < 2.2) && (!lee || Math.hypot(c.x - lee.x, c.z - lee.z) > 5))
+      .filter((c) => !c.land && c.shore && open(c) && Math.hypot(c.x - l.x, c.z - l.z) <= 4.5 && !(out(c) > 0.3 && Math.abs(aside(c) * c.d) < 2.2) && (!lee || Math.hypot(c.x - lee.x, c.z - lee.z) > 5))
       .sort((a, b) => Math.abs(Math.hypot(a.x - l.x, a.z - l.z) - 1.8) - Math.abs(Math.hypot(b.x - l.x, b.z - l.z) - 1.8));
     for (const c of sea) {
       if (wrecks.length >= WRECKS) break;
@@ -275,6 +314,8 @@ interface State {
   /** The lantern and its glow, swinging from `pivot`; its glow's strength now. */
   lantern: InstanceHandle | null;
   glow: InstanceHandle | null;
+  /** Its light: the halo in the air, its wash on the water, its shaft out to sea. */
+  lights: { halo: InstanceHandle; pool: InstanceHandle; beam: InstanceHandle } | null;
   pivot: { x: number; y: number; z: number; yaw: number } | null;
   bright: number;
   huts: InstanceHandle[];
@@ -294,6 +335,8 @@ function clear(st: State): void {
   for (const h of [...st.things, ...st.huts, ...st.wisp.map((p) => p.h)]) h.release();
   st.lantern?.release();
   st.glow?.release();
+  if (st.lights) for (const h of Object.values(st.lights)) h.release();
+  st.lights = null;
   st.things = [];
   st.huts = [];
   st.wisp = [];
@@ -316,10 +359,13 @@ function draw(st: State): void {
     st.things.push(st.stage.spawnMesh(poleMesh(), place(light.x, y, light.z, light.yaw, 1, 1, 1, M)));
     st.pivot = { x: light.x + Math.sin(light.yaw) * POLE.arm, y: y + POLE.high, z: light.z + Math.cos(light.yaw) * POLE.arm, yaw: light.yaw };
     st.lantern = st.stage.spawnMesh(lanternMesh(!empty), HIDDEN);
-    if (!empty) st.glow = st.stage.spawnMesh(falseGlowMesh(), HIDDEN);
+    if (!empty) {
+      st.glow = st.stage.spawnMesh(falseGlowMesh(), HIDDEN);
+      st.lights = { halo: st.stage.spawnMesh(haloMesh(), HIDDEN), pool: st.stage.spawnMesh(haloMesh(), HIDDEN), beam: st.stage.spawnMesh(falseBeamMesh(), HIDDEN) };
+    }
   }
   wrecks.forEach((w, i) => {
-    st.things.push(st.stage.spawnMesh(wreckMesh(i), fly(w.x, SEA_Y - 0.22, w.z, w.yaw, i === 0 ? 0.18 : -0.12, i === 0 ? 0.5 : -0.4, 1, M)));
+    st.things.push(st.stage.spawnMesh(wreckMesh(i), fly(w.x, SEA_Y - 0.12, w.z, w.yaw, i === 0 ? 0.18 : -0.12, i === 0 ? 0.42 : -0.35, WRECK, M)));
   });
   huts.forEach((h, i) => {
     const y = Math.max(CELL_H, groundY(shape, h.x, h.z));
@@ -410,7 +456,7 @@ export default defineSystem<State>({
   order: 45,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, seen: null, empire: null, offs: [], beaten: false, stale: false, things: [], lantern: null, glow: null, pivot: null, bright: 0,
+      stage: ctx.stage, shape: null, seen: null, empire: null, offs: [], beaten: false, stale: false, things: [], lantern: null, glow: null, lights: null, pivot: null, bright: 0,
       huts: [], wisp: [], chimney: { x: 0, y: 0, z: 0 }, away: { x: 0, z: 0 }, doors: [], chests: [], hoard: null, unsay: null, off: () => {},
     };
     st.off = drawLighthouse({
@@ -460,8 +506,19 @@ export default defineSystem<State>({
         const r = POLE.drop + 0.1 + LANTERN.glass / 2;
         const gx = p.x + cx * Math.sin(a) * r, gz = p.z + cz * Math.sin(a) * r, gy = p.y - Math.cos(a) * r;
         const k = LANTERN.glow * (0.55 + 0.45 * st.bright) * (1 + 0.06 * Math.sin(seconds * 9.3) + 0.04 * Math.sin(seconds * 15.7));
-        st.glow.setMatrix(st.bright > 0.02 ? place(gx, gy - 0.12 * k, gz, seconds * 0.4, k, k, k, M) : HIDDEN);
+        const on = st.bright > 0.02;
+        st.glow.setMatrix(on ? place(gx, gy - 0.12 * k, gz, seconds * 0.4, k, k, k, M) : HIDDEN);
         st.glow.setParams(st.bright);
+        const l = st.lights;
+        if (l) {
+          const h = LANTERN.halo * (0.8 + 0.2 * st.bright);
+          l.halo.setMatrix(on ? place(gx, gy, gz, 0, h, h, h, M) : HIDDEN);
+          l.halo.setParams(POOL.air * st.bright);
+          l.pool.setMatrix(on ? place(gx + Math.sin(p.yaw) * 0.8, SEA_Y + 0.02, gz + Math.cos(p.yaw) * 0.8, 0, POOL.wide, 0.12, POOL.wide, M2) : HIDDEN);
+          l.pool.setParams(POOL.strong * st.bright);
+          l.beam.setMatrix(on ? fly(gx, gy, gz, p.yaw + a * 0.7, -BEAM.dip, 0, 1, M) : HIDDEN);
+          l.beam.setParams(BEAM.strong * st.bright);
+        }
       }
     }
     // Lived-in windows glow more as the light goes.
