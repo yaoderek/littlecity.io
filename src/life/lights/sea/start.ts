@@ -772,9 +772,12 @@ export function startSea(host: SeaHost): Sea {
   aimReach.setAttribute('class', 'lc-sea-aim-reach');
   const aimUnder = document.createElementNS(NS, 'path');
   aimUnder.setAttribute('class', 'lc-sea-ring-under');
+  // (Fighting 10c) Loading, the whole circle also wears the ink outline at half strength, so it is found on bright water.
+  const aimGhost = document.createElementNS(NS, 'path');
+  aimGhost.setAttribute('class', 'lc-sea-aim-ghost');
   const aimLine = document.createElementNS(NS, 'path');
   aimLine.setAttribute('class', 'lc-sea-ring-line');
-  aimSvg.append(aimReach, aimUnder, aimLine);
+  aimSvg.append(aimReach, aimUnder, aimGhost, aimLine);
   layer.appendChild(aimSvg);
   /** What the circle drew last (for pictures and tests): where, how big, how far loaded (1: loaded), at the reach. */
   let aimDrawn: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean } | null = null;
@@ -822,6 +825,7 @@ export function startSea(host: SeaHost): Sea {
     const edge = atReach ? waterLine(eye, arcOf(b.x, b.z, reach, bearing - 0.5, 1, 20), false) : null;
     aimReach.setAttribute('d', edge ?? '');
     aimUnder.setAttribute('d', ring);
+    aimGhost.setAttribute('d', part < 1 ? ring : '');
     aimLine.setAttribute('d', part > 0.004 ? open : '');
     aimSvg.classList.toggle('lc-sea-aim-loading', part < 1);
     if (aimFired) {

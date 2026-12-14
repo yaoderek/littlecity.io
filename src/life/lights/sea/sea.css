@@ -308,6 +308,11 @@
 .lc-sea-aim-loading .lc-sea-ring-under {
   stroke: rgba(255, 246, 220, 0.38);
 }
+/* (Fighting 10c) Loading, the whole circle in the ink at half strength under the growing pencil: found on bright water. */
+.lc-sea-aim-ghost {
+  stroke: rgba(58, 46, 38, 0.43);
+  stroke-width: 1.5;
+}
 .lc-sea-aim-reach {
   stroke: rgba(58, 46, 38, 0.32);
   stroke-width: 1.2;
