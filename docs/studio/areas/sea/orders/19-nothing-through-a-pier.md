@@ -46,3 +46,47 @@ craft movers where they must read the solid (the smallest change, each said in t
 Craft against craft (Sea 18). How piers look.
 
 ## Result   (the builder fills this in, then stops)
+
+### Line 1: every way through (written before any code, from the trunk at 455b806b)
+
+What is solid today. The voyage's `solidOf` (src/empire/voyage/voyage.ts) marks land (terrain height > 0), the
+world's last EDGE columns, a disc round each wreck find, and the columns `atSea` hands it. `atSea` is every block at
+y 0 only (`atSeaOf` in src/life/lights/sea/start.ts; the same y-0 list in ships/start.ts `seaBlocks`, battle/start.ts
+`atSea`, sea/berth/world.ts). The towns' piers and the player's docks are blocks at y 0, so they are in it; nothing
+built above the water's level is.
+
+Every craft that moves on the water, and what it treats as solid:
+- **Her helm, every craft** (first boat, skiff, cog, galleon, dinghy; voyage.ts `step` → `stepBoat`). Solid is the
+  voyage's mask, but tested only at `hullPoints`: 27 points of the FIRST BOAT's tapered outline (3.1 × 1.25, half-
+  width 0.25 at bow and stern), whatever she is. A galleon is 6.04 × 1.50: 1.47 columns of bow and of stern, and the
+  corners of every hull, are never tested, so her bow sweeps through a pier end and her stern through a quay as she
+  turns. The brake looks along her middle ± the first boat's half-beam only. Hulls of other craft are exact (Sea 14).
+- **The skiff's own voyage** (ships/start.ts `makeSkiff`): the same voyage and the same gap, built from `seaBlocks()`.
+  Its mask is rebuilt only when `frame` sees `w !== world`, but `seaBlocks()` (called by `quay()`/`way()` when a ship
+  sets out) also moves `world` on: a dock built in between is never added to the skiff's mask.
+- **The tow (Sea 16, voyage.ts `towStep`)**: the raised hull follows her wake 4 columns astern; nothing is solid to it
+  at all. Rounding a pier's end, its rectangle cuts across the pier.
+- **Her ships on routes, joining, gliding to a mooring** (ships/fleet.system.ts through the Keeper,
+  src/empire/voyage/keepoff.ts). Lanes are laid by `traderWay` (src/world/big/towns.ts) on open water away from land
+  and off the y-0 columns at the moment she sets out, then kept: a pier built later across a route is not known to
+  the lane. The Keeper's land test is 8 points of her outline (bow, stern, four at 0.7 of her length, two amidships)
+  and allows "no more points on land than now": a one-column pier slips between bow and the 0.7 points or between
+  those and amidships (a 1.5-column and a 1.7-column gap on a cog), so she sails across it.
+- **The trader's cog** (towns/towns.system.ts, the same Keeper with `v.solid`): the same two gaps.
+- **Foes, prizes, the duel** (fighting/duel/duel.rules.ts, foes/*/rules): solid is `ctx.isWater`, set by
+  src/app/lights.ts from terrain height only: every pier, quay, dock and slip is open water to a foe. A foe's way
+  is tested at its middle and 0.9 ahead; its rectangle never.
+- **Fleet command** (fighting/fleet/fleet.rules.ts): the same `isWater`, a point.
+- **The Battle flagship** (battle/fight.ts `stepBoat`, no `hull`): battle/start.ts's own `solidOf` of y-0 blocks,
+  the first boat's 27 points whatever the ship.
+- **The salvage's rowing boat** (finds/finds.system.ts `rows`): straight legs from the boat to the wreck's side and
+  back; nothing is solid.
+- **The castaways' raft** (sea/met/castaways): not drawn, not moved by itself.
+
+What is built over the water and is not in the solid:
+- Any block above the water's level with none under it at y 0: an arch, a viaduct or a stone bridge over water,
+  with the stone footing (vocab `pier`) the game draws under it to the seabed. Not in any craft's solid.
+- Every block of hers and of the towns' for foes, prizes, the duel and fleet command (they read terrain only).
+- Docks built after a lane was laid (her ships, the trader); docks built while the skiff's mask was stale.
+- For her helm in a cog or a galleon, and for the Keeper's craft: the parts of any pier narrower than the gaps
+  between their test points (any one-column pier or a slip's end) are, in effect, not solid.
