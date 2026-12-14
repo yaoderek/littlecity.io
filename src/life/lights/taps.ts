@@ -55,17 +55,39 @@ const v3 = (p: Ray['origin']): V3 => (Array.isArray(p) ? { x: p[0]!, y: p[1]!, z
  * empire's was tapped (the interface then does nothing more with the click).
  */
 export function tapAt(stage: LifeStage, ray: Ray): boolean {
+  const best = takerAt(stage, ray);
+  if (!best) return false;
+  best.act();
+  return true;
+}
+
+/**
+ * (Home 06b7) Whether a click along this ray would be taken by a thing drawn over the town (a bubble, a hand: a
+ * target that says where it is drawn), doing nothing. The pointer's preview of the piece in hand is not drawn
+ * under it: a tap there gathers, it builds nothing. (The ground's own targets, the mist's tag among them, keep
+ * the preview: the mist's soft refusal is the interface's.)
+ */
+export function tapsDrawn(stage: LifeStage, ray: Ray): boolean {
+  return takerAt(stage, ray, true) !== null;
+}
+
+/**
+ * The thing a click along this ray would tap, or null (the builder's: nothing of the town's, or a marked square).
+ * `drawn`: only the things that say where they are drawn (`near`).
+ */
+function takerAt(stage: LifeStage, ray: Ray, drawn = false): TapTarget | null {
   const r = registries.get(stage);
-  if (!r || r.targets.size === 0) return false;
+  if (!r || r.targets.size === 0) return null;
   const o = v3(ray.origin), d0 = v3(ray.dir);
   const l = Math.hypot(d0.x, d0.y, d0.z) || 1;
   const d = { x: d0.x / l, y: d0.y / l, z: d0.z / l };
   // (Home 06a6) A tap on a square marked for building is the builder's: a find's hand drawn over the Orchard's
   // marked square ate the tap that should have planted its tree.
-  for (const keep of r.keeps) if (keep(o, d)) return false;
+  for (const keep of r.keeps) if (keep(o, d)) return null;
   let best: TapTarget | null = null, bestT = Infinity;
   for (const list of r.targets) {
     for (const t of list()) {
+      if (drawn && !t.near) continue;
       const at = t.hit(o, d);
       if (at !== null && at < bestT) {
         bestT = at;
@@ -73,10 +95,7 @@ export function tapAt(stage: LifeStage, ray: Ray): boolean {
       }
     }
   }
-  if (!best) best = nearest(r, o, d);
-  if (!best) return false;
-  best.act();
-  return true;
+  return best ?? nearest(r, o, d);
 }
 
 /** The thing drawn nearest the click on the screen, within NEAR_PX of its edge, or null. */

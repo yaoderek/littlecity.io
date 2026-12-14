@@ -1,6 +1,6 @@
 // Home 06b7's scene (./waits.scene.ts), opened as the shell opens a prepared scene (as ./ripe.test.ts does): the
 // ripe town, with the town's waits still to say.
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { setMapSize } from '@/core/grid';
 import { readyBoot } from '@/app/lights-ready';
