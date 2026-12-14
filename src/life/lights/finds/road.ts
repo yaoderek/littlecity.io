@@ -1,8 +1,10 @@
 // (Sea 17) The salvage boat's road and its rowing, pure. Owner: Finds.
 //
-//   the road     from her side nearest the wreck, outside her hull, to the wreck's side and back alongside her,
-//                kept clear of every hull afloat (hers and the wreck's among them), of land and of anything built
-//                on the water by at least half the boat's beam: wherever the boat's middle is on the road, a disc of
+//   the road     from alongside her under the davit (a hand's width off her side, along her), sliding out along
+//                her to clear her side, to the wreck's side and back to lie alongside her again; from there on it is
+//                kept clear of every hull afloat (hers and the wreck's among them), of land, of anything built on the
+//                water and of every rock drawn on it (Sea 17b: the wreck's reef, ./rocks.ts) by at least half the
+//                boat's beam: wherever the boat's middle is on the road, a disc of
 //                `CLEAR` round it (the boat at any heading, and half its beam of water round it) touches nothing.
 //                The middle stretch is laid by the voyage's own way round (`wayRound` → `layRound`, keepoff.ts) for
 //                a hull as long as it is wide (`2 × CLEAR`), the ends put off and come alongside by hand, and the
@@ -16,6 +18,7 @@
 import { PointWay, wayRound } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import type { Rock } from './rocks';
 
 /** The rowing boat as drawn (columns): long, beam, and the water kept round it (half its beam). */
 export const BOAT = { long: 1.3, beam: 0.6, gap: 0.3 } as const;
@@ -25,28 +28,40 @@ export const CLEAR = Math.hypot(BOAT.long / 2, BOAT.beam / 2) + BOAT.gap;
  * The rowing: `pace` columns a second at the full stroke's average; `gather` seconds to gather (and lose) way;
  * `turn` the fastest the heading turns (radians a second); `stroke` strokes a second; `load` seconds alongside
  * the wreck (a crate every `crate` seconds after `first`); `lower` seconds to put her boat over the side (while
- * she loses her way: `heave` seconds after E it pulls away) and as long to take it aboard; `alongside` columns
- * short of her side the crates are handed up and paid.
+ * she loses her way: `heave` seconds after E it pulls away) and as long to take it up again once it lies alongside.
  */
-export const ROW = { pace: 2.9, gather: 0.5, turn: Math.PI * 0.95, stroke: 0.55, load: 1.2, first: 0.2, crate: 0.3, lower: 0.4, heave: 0.6, alongside: 0.45 } as const;
+export const ROW = { pace: 3.5, gather: 0.5, turn: Math.PI * 0.95, stroke: 0.55, load: 0.9, first: 0.2, crate: 0.3, lower: 0.4, heave: 0.6 } as const;
 
 export interface P {
   x: number;
   z: number;
 }
 
-/** What the road keeps clear of: the solid columns (land, piers, quays, spans) and the hulls afloat. */
+/** What the road keeps clear of: the solid columns (land, piers, quays, spans), the hulls afloat, and the rocks drawn on the water (./rocks.ts). */
 export interface RoadWorld {
   solid: Solid;
   hulls: readonly HullBox[];
+  rocks?: readonly Rock[];
   size?: number;
 }
 
+/** (Sea 17b) Lying alongside her: this much water between the boat and her side (a hand's width), the boat along her. */
+export const HAND = 0.06;
+/** How far along her the boat goes from where it lies alongside to where it is clear of her side (columns). */
+export const SLIDE = 1.3;
+/**
+ * How far off her side it is shoved off before it rows, and hauled in from by the fall when it is back (columns): a
+ * boat turning lying alongside would swing its end into her.
+ */
+export const STAND = 0.35;
+
 export interface Road {
-  /** From her side to the wreck's side. */
+  /** From shoved off her side (`STAND` out from under the davit) to the wreck's side. */
   out: P[];
-  /** From the wreck's side back alongside her (coming about first). */
+  /** From the wreck's side back to lie off her side (coming about first), to be hauled in under the davit. */
   back: P[];
+  /** Where the boat lies alongside her, under the davit (`STAND` in from the first point of `out`, the last of `back`). */
+  side: P;
   /** Her boat's heading lying alongside her at each end (radians). */
   putOff: number;
   /** The wreck's side the boat lies at, and the way it lies there (radians). */
@@ -67,6 +82,7 @@ export function rectDistance(p: P, h: HullBox): number {
 export function roomAt(p: P, w: RoadWorld, cap = CLEAR + 1): number {
   let best = cap;
   for (const h of w.hulls) best = Math.min(best, rectDistance(p, h));
+  for (const k of w.rocks ?? []) best = Math.min(best, Math.max(0, Math.hypot(p.x - k.x, p.z - k.z) - k.r));
   const r = Math.ceil(cap);
   const x0 = Math.floor(p.x), z0 = Math.floor(p.z);
   for (let cz = z0 - r; cz <= z0 + r; cz++)
@@ -83,6 +99,30 @@ export function roadClear(pts: readonly P[], w: RoadWorld): boolean {
     const a = pts[i - 1]!, b = pts[i]!;
     const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1));
     for (let k = i === 1 ? 0 : 1; k <= n; k++) if (roomAt({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n }, w) < CLEAR - 1e-6) return false;
+  }
+  return pts.length > 0;
+}
+
+/** The boat's length as four discs, each this wide (radius), their middles this far along it from the boat's. */
+const DISC = Math.hypot(BOAT.long / 8, BOAT.beam / 2);
+const DISCS = [-0.375, -0.125, 0.125, 0.375].map((k) => k * BOAT.long);
+
+/**
+ * (Sea 17b) A line of points has room for the boat lying along `dir` (unit) at every step, and along the line's own
+ * way: half its beam of water round its hull (not round its half-diagonal, as `roadClear`, where it may lie any way).
+ * For the slide out along her side, where the boat lies along her and her far side's land and rocks are no matter.
+ */
+export function alongClear(pts: readonly P[], dir: P, w: RoadWorld): boolean {
+  const need = DISC + BOAT.gap - 1e-6;
+  const fits = (p: P, d: P): boolean => DISCS.every((u) => roomAt({ x: p.x + d.x * u, z: p.z + d.z * u }, w, need + 0.5) >= need);
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!, b = pts[i]!;
+    const own = unit(b.x - a.x, b.z - a.z);
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1));
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const p = { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n };
+      if (!fits(p, dir) || !fits(p, own)) return false;
+    }
   }
   return pts.length > 0;
 }
@@ -142,28 +182,63 @@ export function layRoad(her: HullBox, wreck: HullBox, w: RoadWorld): Road | null
   const off = her.beam / 2 + CLEAR + 0.05, offW = wreck.beam / 2 + CLEAR + 0.05;
   const dist = (p: P, q: P): number => Math.hypot(p.x - q.x, p.z - q.z);
   const lengthOf = (q: readonly P[]): number => q.reduce((n, p, k) => (k ? n + dist(p, q[k - 1]!) : 0), 0);
-  // Where she puts off (her two sides, amidships or a little toward either end) and where it lies at the wreck
-  // (its two sides, amidships or toward either end, or off its bow or its stern): each with the way out from there.
-  const starts: { n: P; at: P }[] = [];
-  for (const s of [1, -1]) for (const u of [0, 0.8, -0.8]) starts.push({ n: herSide(s), at: add(add(her, herSide(s), off), { x: hf, z: hz }, u) });
+  const fwd = { x: hf, z: hz };
+  // (Sea 17b) Alongside her: under the davit, a hand's width off her side, within her length. From there it slides
+  // out along her to where it is clear of her (`a.at`), toward the wreck's end of her; the slide is looked along with
+  // her own hull left out (the boat is meant to be close to her there), never closer to her than it lies alongside.
+  const inside = her.beam / 2 + BOAT.beam / 2 + HAND;
+  const uMost = Math.max(0, her.long / 2 - BOAT.long / 2 - 0.15);
+  const notHer = (h: HullBox): boolean => Math.abs(h.x - her.x) > 1e-3 || Math.abs(h.z - her.z) > 1e-3;
+  const wSide: RoadWorld = { ...w, hulls: w.hulls.filter(notHer) };
+  const slideClear = (pts: readonly P[], along: number): boolean => {
+    if (!alongClear(pts, { x: hf * along, z: hz * along }, wSide)) return false;
+    for (let i = 1; i < pts.length; i++)
+      for (let k = 0; k <= 10; k++) {
+        const a = pts[i - 1]!, b = pts[i]!;
+        if (rectDistance({ x: a.x + ((b.x - a.x) * k) / 10, z: a.z + ((b.z - a.z) * k) / 10 }, her) < BOAT.beam / 2 + HAND - 1e-6) return false;
+      }
+    return true;
+  };
+  // Where it lies at the wreck (its two sides, amidships or toward either end, or off its bow or its stern, each in
+  // close or a little further out where its rocks stand off it): each with the way out from there.
   const ends: { n: P; at: P }[] = [];
-  for (const s of [1, -1]) for (const u of [0, -1.2, 1.2]) ends.push({ n: wreckSide(s), at: add(add(wreck, wreckSide(s), offW), { x: wf, z: wz }, u) });
-  for (const s of [1, -1]) ends.push({ n: { x: wf * s, z: wz * s }, at: add(wreck, { x: wf * s, z: wz * s }, wreck.long / 2 + CLEAR + 0.05) });
-  const pairs: { a: { n: P; at: P }; b: { n: P; at: P }; d: number }[] = [];
-  for (const a of starts) if (roomAt(a.at, w) >= CLEAR) for (const b of ends) if (roomAt(b.at, w) >= CLEAR) pairs.push({ a, b, d: dist(a.at, b.at) });
-  pairs.sort((p, q) => p.d - q.d);
-  let best: { a: { n: P; at: P }; b: { n: P; at: P }; a1: P; out: P[]; len: number; along: number } | null = null;
-  for (const { a, b, d } of pairs) {
-    if (best && d >= best.len) break;
+  for (const more of [0, 0.5, 1.0, 1.6, 2.2]) {
+    for (const s of [1, -1]) for (const u of [0, -1.2, 1.2]) ends.push({ n: wreckSide(s), at: add(add(wreck, wreckSide(s), offW + more), { x: wf, z: wz }, u) });
+    for (const s of [1, -1]) ends.push({ n: { x: wf * s, z: wz * s }, at: add(wreck, { x: wf * s, z: wz * s }, wreck.long / 2 + CLEAR + 0.05 + more) });
+  }
+  // Where she puts off: her two sides, the davit a little toward the far end of her from the wreck (it slides
+  // toward the wreck), amidships, or toward the near end; where a rock crowds those, as far toward either end of her
+  // as the boat fits alongside.
+  type Start = { n: P; at: P; side: P; along: number };
+  const pairs: { a: Start; b: { n: P; at: P }; d: number; end: boolean }[] = [];
+  for (const b of ends) {
+    if (roomAt(b.at, w) < CLEAR) continue;
+    const along = hf * (b.at.x - her.x) + hz * (b.at.z - her.z) >= 0 ? 1 : -1;
+    for (const sd of [1, -1])
+      for (const k of [-0.45, 0, 0.45, 1, -1]) {
+        const u = Math.max(-uMost, Math.min(uMost, k * along));
+        const side = add(add(her, herSide(sd), inside), fwd, u);
+        const at = add(add(her, herSide(sd), off), fwd, u + SLIDE * along);
+        if (roomAt(at, w) < CLEAR) continue;
+        pairs.push({ a: { n: herSide(sd), at, side, along }, b, d: dist(at, b.at), end: Math.abs(k) === 1 });
+      }
+  }
+  // (Her ends only where nothing nearer her middle has a road: her hull narrows there, the boat lies off it.)
+  pairs.sort((p, q) => Number(p.end) - Number(q.end) || p.d - q.d);
+  let best: { a: Start; b: { n: P; at: P }; a1: P; out: P[]; len: number; along: number } | null = null;
+  for (const { a, b, d, end } of pairs) {
+    if (best && (end || d >= best.len)) break;
     // Put off from her side at a slant toward the wreck, along her length; come in to the wreck's side square.
-    const along = hf * (b.at.x - a.at.x) + hz * (b.at.z - a.at.z) >= 0 ? 1 : -1;
-    const a1 = add(add(a.at, a.n, 0.9), { x: hf, z: hz }, 0.7 * along);
+    const along = a.along;
+    // (The slant first; where a ship or a pier lies close off her side, straight out, or further along her.)
+    const a1 = [[0.9, 0.7], [0.9, 0], [0.5, 1.2]].map(([o, u]) => add(add(a.at, a.n, o!), fwd, u! * along)).find((q) => roadClear([a.at, q], w));
     const b1 = add(b.at, b.n, 1.0);
-    if (!roadClear([a.at, a1], w) || !roadClear([b1, b.at], w)) continue;
+    if (!a1 || !slideClear([a.side, a.at], along) || !roadClear([b1, b.at], w)) continue;
     const mid = middle(a1, b1, grid, size, w);
     if (!mid) continue;
-    const out = taken([a.at, a1, ...mid, b1, b.at], w);
-    if (!out) continue;
+    const rest = taken([a.at, a1, ...mid, b1, b.at], w);
+    if (!rest) continue;
+    const out = [add(a.side, a.n, STAND), ...rest];
     const len = lengthOf(out);
     if (!best || len < best.len) best = { a, b, a1, out, len, along };
     // Near enough to the straight line: no other pair will do much better.
@@ -178,11 +253,12 @@ export function layRoad(her: HullBox, wreck: HullBox, w: RoadWorld): Road | null
   let back: P[] | null = null;
   if (roadClear([b.at, l1, l2], w)) {
     const home = middle(l2, a1, grid, size, w);
-    if (home) back = taken([b.at, l1, l2, ...home, a1, a.at], w);
+    const way = home ? taken([b.at, l1, l2, ...home, a1, a.at], w) : null;
+    if (way) back = [...way, add(a.side, a.n, STAND)];
   }
   if (back && lengthOf(back) > lengthOf(out) * 1.6 + 3) back = null;
   back ??= out.slice().reverse();
-  return { out, back, putOff: Math.atan2(hf * along, hz * along), at: b.at, off: a.n };
+  return { out, back, side: a.side, putOff: Math.atan2(hf * along, hz * along), at: b.at, off: a.n };
 }
 
 const grids = new WeakMap<RoadWorld, Solid>();
@@ -192,6 +268,11 @@ function gridOf(w: RoadWorld): Solid {
     // Every column a hull's rectangle reaches is solid to the way round (as keepoff's `withHulls`, kept here so the
     // ring of a wreck's own keep-off, left out of `w.solid`, is not put back).
     const cols = new Set<number>();
+    // (Sea 17b) Every column a drawn rock reaches into, as land is.
+    for (const k of w.rocks ?? [])
+      for (let cz = Math.floor(k.z - k.r); cz <= Math.floor(k.z + k.r); cz++)
+        for (let cx = Math.floor(k.x - k.r); cx <= Math.floor(k.x + k.r); cx++)
+          if (Math.hypot(Math.max(0, Math.abs(k.x - cx - 0.5) - 0.5), Math.max(0, Math.abs(k.z - cz - 0.5) - 0.5)) < k.r) cols.add(cx * 65536 + cz);
     for (const h of w.hulls) {
       const r = Math.hypot(h.long, h.beam) / 2;
       for (let cz = Math.floor(h.z - r); cz <= Math.floor(h.z + r); cz++)
@@ -259,9 +340,9 @@ export function rowOn(r: Rowing, dt: number, t: number): boolean {
   return r.s >= len && r.v <= 1e-3;
 }
 
-/** Come alongside: within `ROW.alongside` columns of the road's end (the crates are handed up from here). */
+/** (Sea 17b) Come alongside: at rest at the road's end, lying along her under the davit (only then is it taken up and paid). */
 export function alongside(r: Rowing): boolean {
-  return r.way.length - r.s <= ROW.alongside;
+  return r.s >= r.way.length - 1e-6 && r.v <= 1e-3;
 }
 
 /** Where the boat lies on its road now. */
