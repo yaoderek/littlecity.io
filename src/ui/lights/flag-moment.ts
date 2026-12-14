@@ -5,6 +5,11 @@
 // the build ghost, the hands and the rest of the interface are put away (the interface's own `hud.hide`, as a
 // job does), and they come back with the cheer. A player who moves the view meanwhile keeps it: the ease is
 // asked once, never held.
+// (Home 06b8) The planted Flag turns chapter 3, and the wreck is floated round to her pier, watched: the sea eases
+// the view to her tow (src/life/lights/sea/start.ts `stepTow`), off the Flag, on any world whose wreck has a way
+// in (seed 7's; seed 1's lies where she has none, so she is laid there unwatched). So as the banner starts up,
+// if the view is far from the Flag and the player has not touched it since the plant (no press, wheel or key),
+// it is eased back once: the raise and the town's name are seen.
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
@@ -31,6 +36,15 @@ export function createFlagMoment(o: {
   let eased = false;
   let hid = false;
   let sid: number | null = null;
+  /** The raise this ceremony has had its second look at (its sid), and whether the player touched the view since the plant. */
+  let raised: number | null = null;
+  let touched = false;
+  if (typeof window !== 'undefined') {
+    const touch = (): void => void (touched = true);
+    for (const ev of ['pointerdown', 'wheel', 'keydown'] as const) window.addEventListener(ev, touch, { capture: true, passive: true });
+  }
+  /** Farther than this (columns) from the Flag, the view is not on it. */
+  const AWAY = 4;
   const tops = (): ((x: number, z: number) => number) => {
     const m = new Map<number, number>();
     for (const c of o.blocks()) {
@@ -52,11 +66,19 @@ export function createFlagMoment(o: {
         // Once a game: the first flag the town gathers for.
         if (!eased) {
           eased = true;
+          touched = false;
+          raised = null;
           o.aim(flagPose(o.getCamera(), { x: at.x, z: at.z, level: at.level, top: at.top }, tops()));
         }
       }
+      if (at && f?.phase === 'raise' && raised === null && eased) {
+        raised = at.sid;
+        const c = o.getCamera();
+        if (!touched && Math.hypot(c.target[0] - at.x, c.target[2] - at.z) > AWAY) o.aim(flagPose(c, { x: at.x, z: at.z, level: at.level, top: at.top }, tops()));
+      }
       // (Home 06b4) From the tap that plants the Flag until the banner is up, the boat's "Mend her" pill is put
       // away too (it lives in the sea's own layer, outside the interface the hud hides); guide.css `.lc-flag-hush`.
+      // (Home 06b8) And the goal card, which would already name chapter 3's boat and beacon while the town gathers.
       document.documentElement.classList.toggle('lc-flag-hush', f?.phase === 'gather' || f?.phase === 'raise');
       const raising = f?.phase === 'raise';
       if (raising && !hid && o.hud && !o.hud.hidden) {

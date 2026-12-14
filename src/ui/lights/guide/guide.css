@@ -152,3 +152,6 @@
 /* (Home 06b4) While the town gathers for the Flag and the banner runs up, the boat's pills (mend her, needs a
    pier, the helm, the crates' tags) are put away. */
 .lc-flag-hush .lc-sea-bubble { visibility: hidden; }
+/* (Home 06b8) And the goal card: the Flag turns chapter 3 the moment it is planted, so while the town gathers the
+   card would already ask for the boat and a beacon; it comes back with the cheer, the town named. */
+.lc-flag-hush .lc-lights-goal { visibility: hidden; }
