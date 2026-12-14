@@ -226,7 +226,11 @@ export interface Coming {
   lens: number[];
   /** How far along the way she is (columns). */
   s: number;
-  phase: 'way' | 'in';
+  phase: 'way' | 'in' | 'work';
+  /** Worked round (held up on the way): the poses she goes through, one at a time, to lie abreast (`workRound`). */
+  work?: Pose[];
+  /** The way round has been looked for once. */
+  worked?: boolean;
   /** The move in: from where she was abreast, how far in (0 to 1). */
   from: Pose | null;
   u: number;
@@ -293,6 +297,9 @@ export function stepAlongside(c: Coming, boat: Pose & { speed: number }, hull: r
       c.from = { x: boat.x, z: boat.z, heading: boat.heading };
       c.held = 0;
     }
+  } else if (c.phase === 'work') {
+    stepWork(c, boat, dt);
+    return 'going';
   } else {
     const from = c.from!;
     const d = Math.hypot(lie.place.x - from.x, lie.place.z - from.z) || 1e-6;
@@ -311,8 +318,135 @@ export function stepAlongside(c: Coming, boat: Pose & { speed: number }, hull: r
     }
   }
   if (c.held > HELD) {
-    boat.speed = 0;
-    return 'cannot';
+    // Held up (a narrow creek, her bow the wrong way at the pier): back out, turn where there is room, and come in.
+    const round = c.worked ? null : workRound(boat, lie.place, long, beam, ok, solid, others);
+    c.worked = true;
+    if (!round) {
+      boat.speed = 0;
+      return 'cannot';
+    }
+    c.work = round.poses;
+    lie.place = { ...lie.place, heading: round.heading };
+    c.phase = 'work';
+    c.held = 0;
   }
   return 'going';
+}
+
+/** A frame along the worked-round poses (`c.work`): bow round first, then a little way on or astern. */
+function stepWork(c: Coming, boat: Pose & { speed: number }, dt: number): void {
+  const next = c.work![0];
+  if (!next) {
+    c.phase = 'in';
+    c.from = { x: boat.x, z: boat.z, heading: boat.heading };
+    c.u = 0;
+    boat.speed = 0;
+    return;
+  }
+  const d = turnFrom(boat.heading, next.heading);
+  if (Math.abs(d) > 1e-6) {
+    boat.heading = (((boat.heading + Math.sign(d) * Math.min(Math.abs(d), TURN * dt)) % 360) + 360) % 360;
+    boat.speed = 0;
+  } else {
+    const far = Math.hypot(next.x - boat.x, next.z - boat.z);
+    const go = Math.min(far, PACE * 0.6 * dt);
+    if (far > 1e-6) [boat.x, boat.z] = [boat.x + ((next.x - boat.x) * go) / far, boat.z + ((next.z - boat.z) * go) / far];
+    boat.speed = go / Math.max(dt, 1e-6);
+  }
+  if (Math.abs(turnFrom(boat.heading, next.heading)) < 1e-6 && Math.hypot(next.x - boat.x, next.z - boat.z) < 1e-6) {
+    boat.heading = next.heading;
+    c.work!.shift();
+  }
+}
+
+const WORK_STEP = 0.5;
+const WORK_TURN = 15;
+const WORK_MOST = 40000;
+
+/**
+ * The way round when the way in is held up: half columns on or astern and turns of 15° where she lies, from `boat`
+ * to a pose with her bow along the pier (either way, her hull the same both ways) and a clear line in to `place`.
+ * Null if there is none near.
+ */
+function workRound(boat: Pose, place: Pose, long: number, beam: number, ok: (q: Pose) => boolean, solid: Solid, others: readonly HullBox[]): { poses: Pose[]; heading: number } | null {
+  const pad = 6;
+  const [x0, x1] = [Math.min(boat.x, place.x) - pad, Math.max(boat.x, place.x) + pad];
+  const [z0, z1] = [Math.min(boat.z, place.z) - pad, Math.max(boat.z, place.z) + pad];
+  const headingAt = (k: number): number => (((boat.heading + k * WORK_TURN) % 360) + 360) % 360;
+  const key = (x: number, z: number, k: number): string => `${Math.round(x * 4)},${Math.round(z * 4)},${k}`;
+  interface Node { x: number; z: number; k: number; cost: number; back: Node | null; turned?: number }
+  const heap: Node[] = [];
+  const push = (n: Node): void => {
+    heap.push(n);
+    for (let i = heap.length - 1; i > 0; ) {
+      const j = (i - 1) >> 1;
+      if (heap[j]!.cost <= heap[i]!.cost) break;
+      [heap[i], heap[j]] = [heap[j]!, heap[i]!];
+      i = j;
+    }
+  };
+  const pop = (): Node => {
+    const top = heap[0]!, last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ; ) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l]!.cost < heap[m]!.cost) m = l;
+        if (r < heap.length && heap[r]!.cost < heap[m]!.cost) m = r;
+        if (m === i) break;
+        [heap[i], heap[m]] = [heap[m]!, heap[i]!];
+        i = m;
+      }
+    }
+    return top;
+  };
+  // (Lying there, her bow round to the pier's line either way, and in clear from there.)
+  const inFrom = (n: Node): number | null => {
+    if (Math.hypot(place.x - n.x, place.z - n.z) > 2.5) return null;
+    const h = headingAt(n.k);
+    const to = [place.heading, (place.heading + 180) % 360].sort((a, b) => Math.abs(turnFrom(h, a)) - Math.abs(turnFrom(h, b)))[0]!;
+    const d = turnFrom(h, to);
+    if (Math.abs(d) > WORK_TURN / 2 + 1e-6) return null;
+    for (let a = 5; a < Math.abs(d); a += 5) if (!ok({ x: n.x, z: n.z, heading: h + Math.sign(d) * a })) return null;
+    const at = { x: n.x, z: n.z, heading: to };
+    return ok(at) && clearLine(at, { ...place, heading: to }, long, beam, solid, others) ? to : null;
+  };
+  const seen = new Map<string, number>();
+  push({ x: boat.x, z: boat.z, k: 0, cost: 0, back: null });
+  seen.set(key(boat.x, boat.z, 0), 0);
+  for (let n = 0; heap.length && n < WORK_MOST; n++) {
+    const at = pop();
+    if ((seen.get(key(at.x, at.z, at.k)) ?? Infinity) < at.cost) continue;
+    const to = inFrom(at);
+    if (to !== null) {
+      const poses: Pose[] = [];
+      for (let q: Node | null = at; q; q = q.back) poses.unshift({ x: q.x, z: q.z, heading: headingAt(q.k) });
+      poses.shift();
+      poses.push({ x: at.x, z: at.z, heading: to });
+      return { poses, heading: to };
+    }
+    const h = headingAt(at.k);
+    const [fx, fz] = directionOf(h);
+    const moves: { x: number; z: number; k: number; cost: number; sweep: Pose[] }[] = [];
+    for (const [sign, cost] of [[1, WORK_STEP], [-1, WORK_STEP * 1.5]] as const) {
+      const x = at.x + fx * WORK_STEP * sign, z = at.z + fz * WORK_STEP * sign;
+      moves.push({ x, z, k: at.k, cost, sweep: [{ x: (at.x + x) / 2, z: (at.z + z) / 2, heading: h }, { x, z, heading: h }] });
+    }
+    for (const t of [1, -1]) {
+      const k = (((at.k + t) % (360 / WORK_TURN)) + 360 / WORK_TURN) % (360 / WORK_TURN);
+      const sweep: Pose[] = [];
+      for (let a = 5; a <= WORK_TURN; a += 5) sweep.push({ x: at.x, z: at.z, heading: h + t * a });
+      moves.push({ x: at.x, z: at.z, k, cost: 0.3, sweep });
+    }
+    for (const m of moves) {
+      if (m.x < x0 || m.x > x1 || m.z < z0 || m.z > z1) continue;
+      const cost = at.cost + m.cost, id = key(m.x, m.z, m.k);
+      if ((seen.get(id) ?? Infinity) <= cost) continue;
+      if (!m.sweep.every(ok)) continue;
+      seen.set(id, cost);
+      push({ x: m.x, z: m.z, k: m.k, cost, back: at });
+    }
+  }
+  return null;
 }
