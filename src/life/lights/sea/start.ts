@@ -68,6 +68,7 @@ import { groundUnder, landingFor, underMist } from './landfall';
 import landfallLines from './landfall.lines';
 import { HOP, SAID, useSea, type KitCrate, type SeaShow, type WreckPose } from './show';
 import { setAtHelm } from '../at-helm/at-helm';
+import { mountTurnback } from './turnback';
 import './sea.css';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubbles. */
@@ -556,6 +557,8 @@ export function startSea(host: SeaHost): Sea {
   keysLine.dataset.ui = 'sea-keys';
   keysLine.textContent = touch ? t('The stick: up forward, down back, sideways to steer. Drag to look round.') : t('W and S: forward and back. A and D: steer. Drag to look round.');
   layer.appendChild(keysLine);
+  // (Sea 20) Near her lamp's reach: one note at the top, and the way to the nearest lit water (./turnback.ts).
+  const turnback = mountTurnback(layer);
   let keysUp = false;
   let helmUp = false;
   type Bubble = { el: HTMLButtonElement; key: string };
@@ -1207,6 +1210,7 @@ export function startSea(host: SeaHost): Sea {
         fightFiring = [];
         edgeMark.hidden = true;
       }
+      turnback.step(dt, atHelm && voyage.helm && voyage.craft.kind !== 'dinghy' ? { felt: voyage, x: b.x, z: b.z, darkAt: voyage.darkAt } : null, eye, W(), H());
       const hidden: boolean[] = [];
       const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
       if (cur && eye && pts) {
