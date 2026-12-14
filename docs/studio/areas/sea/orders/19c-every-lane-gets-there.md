@@ -109,3 +109,52 @@ Decided: at a corner where a slow turn would touch, she brings her bow round in 
 (never wait for ever where turning works); the search never lays a hairpin (a lane doubling back on itself
 is laid again); the strait is line 3. Ask: yes, `src/app/main.ts` may hand the shipyard card each ship's
 "way built across" state, a few lines only; `src/ui/lights/shipyard.ts` and `ships/way.lines.ts` are yours.
+
+## Result: second builder (lines 2 to 6)
+Branch `studio/sea/19c-every-lane-gets-there`. Commits: 7f202a3f (lines 2 and 3, the rules), 42e9ed2c (line 3, the
+walled route and the card's line), 184e6e69 (line 4), b97cc9ee (line 5), ccd219b8 (line 6). Free build line
+78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 at every commit. No save format changed.
+
+### Numbers (solid-check.test.ts, both halves summed)
+- Before, on 8ff7997c (this branch's merge of lights/main): her ship's lane runs 22 of 28 arrive, the trader's 14
+  of 28; 0 runs through anywhere.
+- After, on ccd219b8: her ship's 28 of 28, the trader's 28 of 28; 0 of 692 runs through; no lane walled off.
+- The check now fails when a lane run neither arrives nor is walled off with the card's line.
+
+### What was done
+- **Line 2, the trader's corner.** The check now drives both at the game's turn (1.6 under way, 0.6 when held). The
+  Keeper (`keepoff.ts`) now tries, in order: the part turn the long way round (only when the swing is over 120
+  degrees), the bow brought round in place, the turn at once while making way, and only then standing still.
+- **Line 3, the whole sea.** In `layRound`, when the near search (18 columns) finds no way, an A* search runs over
+  the whole sea on a half-column grid. The grid's cells are cached per Solid (a WeakMap). Any clear point of the
+  way past the obstacle is a goal, and a pass afterwards cuts any bend over 100 degrees, so no hairpin is laid.
+  - The way is laid once per build and cached in `SeaRoute.round`.
+  - Seed 12, the strait (lane 1): the near search gives up in 1.0 ms, and the whole-sea search takes 8.1 ms. The
+    lane is laid in 19 to 21 ms, once after each build, never per frame.
+  - A route with no way at all is `walled`. Her ship (`ply.ts`) and the trader (`trader.ts`) then stay at their
+    berths, or come about if they were already out.
+- **The card's line:** `src/life/lights/ships/way.lines.ts` (`way.walled`, nine languages). It is said by
+  `Ships.way` in `src/life/lights/ships/start.ts`, handed to the card in `src/app/main.ts` (one line), and shown
+  under "Trading with ..." in `src/ui/lights/shipyard.ts`.
+- **Line 4, boat-mend.** Neither the check's piers nor the lane are at fault: the piers leave a gap a cog fits. The
+  way round them runs south to row 157, 4 to 8 columns outside the near search's box, so the old code kept the lane
+  as it was and she waited. The whole-sea search finds the way. The note is in the check.
+- **Line 5, saved in a quay.** `clearMooring` in `fleet.system.ts` moves an idle ship's mooring to the nearest open
+  water her whole hull fits. It runs when the save opens and again whenever the voyage's solid is laid again
+  (something built). If she is already drawn, she glides there. Tested in `ships/way.test.ts`.
+
+### Tests run
+- vitest: `src/empire/voyage/`, `src/life/lights/ships/`, `src/life/lights/towns/` and `src/i18n/content.test.ts`
+  (13 files, 145 tests).
+- The check, in its two `SEA19_ONLY` halves.
+- tsc, and eslint on the changed files.
+
+### Traps
+- The `walled` flag is worked out at run time and is not saved.
+- The trader stays moored on a walled way; if she was already out, she comes about.
+- The fleet order in the check still arrives 73 of 200, the same as before. That is outside this order.
+- Line 5's test checks `clearMooring` on its own. Its wiring in `stepShip` has no test.
+
+### Asks
+- Nobody has seen the card's line, or a moved mooring, in the game (no browser in this order).
+- The fleet order's 73 of 200 arrivals may want an order of their own.
