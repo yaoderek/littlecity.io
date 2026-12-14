@@ -36,3 +36,46 @@ smallest hook where the helm's view is mounted. Read `src/empire/voyage/voyage.t
 foundering). How the helm's other messages are shown today (find them).
 
 ## Result   (the builder fills this in, then stops)
+
+Branch `studio/sea/20-turn-back`, code commit `b93b0a5b`. Builder, 2026-12-13. No browser (as ordered): no picture.
+
+1. **The warning: done.** `src/life/lights/sea/turnback.ts` reads only `voyage.lamp`, `.heavy`, `.taking`, one
+   note at a time (one element, its words change in place, fading in and out over 0.6 s):
+   - lamp under 0.25, no water taken (first boat and skiff 33.75 columns past lit water, cog 60, galleon 105):
+     "The water is too rough beyond your light. Turn back." It holds until her lamp is back over 0.32 (30.6
+     columns for the first boat), so it never flickers at the line.
+   - `taking` over 0 (past her reach; TAKING is 8 columns, she founders at 1): "She is taking water: a quarter
+     full. Turn back now to stop it." under 0.4; "…: half full. …" from 0.4; "…: nearly full. …" from 0.75 (a
+     level goes back down only 0.05 under its line). Words, not a bar: the brief says never a bar.
+   - `heavy` with her lamp at 0.25 or more (a squall's patch she does not ride): "The water is rough here.
+     Steer out of it." (heavy with her lamp low says the "too rough beyond your light" line).
+   - back in safe water after any of these: "Safe water." for 2.5 s, then nothing. Nothing in lit water, nothing
+     off the helm, nothing in the dinghy (she has no lamp and cannot founder).
+   - Look: the helm's keys line as it is (`lc-card lc-job-hint`, `src/empire/jobs/jobs.css`: 13.5 px, 5 × 12 px,
+     radius 10), stood under the top edge where the frame's caption `.lc-job-show` stands
+     (`top: 14px + safe area`). The HUD is put away at the helm, so nothing else is at the centre-top there.
+     CSS in `turnback.css`.
+2. **The way home: done.** While a warning (not "Safe water") is up, a small rounded arrowhead (24 px, warm lamp
+   cream `#ffe7a8`, the pencil ink stroke; its own shape, not the foe's jiggling `lc-sea-edge`) stands on the
+   screen's edge (34 px from the sides, 78 from the top so it is clear of the note, 86 from the bottom) and
+   points to the nearest lit water: `wayHome` samples the voyage's own `darkAt` round her (32 ways, 3 columns
+   out); the way is laid on the screen through the helm's eye and eased round as she turns. It stands still,
+   no wobble. Inside lit water (a rough patch at home) there is no arrow.
+3. **One source: done.** `warningOf(felt, was)` takes the voyage's `{ lamp, heavy, taking }`; `start.ts` hands it
+   `voyage` itself. Tests drive it through `seaAt` (water.ts), the same function the voyage uses.
+4. **Lines and checks: done.** `turnback.lines.ts`, six lines in all nine languages. Mounted in
+   `src/life/lights/sea/start.ts` with three lines (the import, `mountTurnback(layer)` after the keys line, and
+   one `turnback.step(…)` in the frame after the fight block); voyage.ts untouched.
+
+Seen: `?empire=new&ready=heavy` (the existing scene, one column inside the first boat's lamp end) should open with
+the "too rough beyond your light" note and the arrow at the bottom edge; hold W for the taking lines, turn back
+for "Safe water". Not looked at in a built game (no browser in this order).
+
+Checks: `turnback.test.ts` 10 tests and `src/i18n/content.test.ts` (63 together) pass; `at-helm.test.ts` and
+`sea/berth/scenes.test.ts` (load start.ts) pass; `tsc --noEmit` clean; eslint clean on the four files; Free
+build `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1` unchanged.
+
+Asks: (a) the director or Derek to look once at `ready=heavy` at 1440 × 900: the note at the top centre and
+the arrow at the edge, and whether the arrow sits well beside the foe arrow in a fight far out. (b) If Sea 19
+changes what `lamp`/`taking` mean in voyage.ts, the thresholds in `TURNBACK` (turnback.ts) are the only numbers
+to move.

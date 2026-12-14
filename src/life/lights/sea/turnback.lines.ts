@@ -1,0 +1,77 @@
+// Turn back's words (Sea, order 20): the note at the helm's centre-top as she nears her lamp's reach (./turnback.ts).
+import { defineLines } from '@/i18n/content';
+
+export default defineLines('turnback', {
+  en: {
+    'turnback.near': 'The water is too rough beyond your light. Turn back.',
+    'turnback.rough': 'The water is rough here. Steer out of it.',
+    'turnback.taking-1': 'She is taking water: a quarter full. Turn back now to stop it.',
+    'turnback.taking-2': 'She is taking water: half full. Turn back now to stop it.',
+    'turnback.taking-3': 'She is taking water: nearly full. Turn back now to stop it.',
+    'turnback.safe': 'Safe water.',
+  },
+  zh: {
+    'turnback.near': '你的灯光照不到的地方风浪太大。掉头吧。',
+    'turnback.rough': '这里风浪很大。驶出去吧。',
+    'turnback.taking-1': '船在进水：已满四分之一。马上掉头就能止住。',
+    'turnback.taking-2': '船在进水：已满一半。马上掉头就能止住。',
+    'turnback.taking-3': '船在进水：快满了。马上掉头就能止住。',
+    'turnback.safe': '安全水域。',
+  },
+  es: {
+    'turnback.near': 'Más allá de tu luz el mar está demasiado bravo. Da la vuelta.',
+    'turnback.rough': 'Aquí el mar está bravo. Sal de esta zona.',
+    'turnback.taking-1': 'El barco hace agua: lleno en un cuarto. Da la vuelta ya y parará.',
+    'turnback.taking-2': 'El barco hace agua: medio lleno. Da la vuelta ya y parará.',
+    'turnback.taking-3': 'El barco hace agua: casi lleno. Da la vuelta ya y parará.',
+    'turnback.safe': 'Aguas seguras.',
+  },
+  fr: {
+    'turnback.near': 'Au-delà de votre lumière, la mer est trop forte. Faites demi-tour.',
+    'turnback.rough': 'La mer est forte ici. Sortez-en.',
+    'turnback.taking-1': 'Le bateau prend l’eau : plein au quart. Faites demi-tour et ça cessera.',
+    'turnback.taking-2': 'Le bateau prend l’eau : à moitié plein. Faites demi-tour et ça cessera.',
+    'turnback.taking-3': 'Le bateau prend l’eau : presque plein. Faites demi-tour et ça cessera.',
+    'turnback.safe': 'Eaux sûres.',
+  },
+  pt: {
+    'turnback.near': 'Além da sua luz o mar está bravo demais. Dê meia-volta.',
+    'turnback.rough': 'O mar está bravo aqui. Saia daqui.',
+    'turnback.taking-1': 'O barco está fazendo água: um quarto cheio. Dê meia-volta já e isso para.',
+    'turnback.taking-2': 'O barco está fazendo água: meio cheio. Dê meia-volta já e isso para.',
+    'turnback.taking-3': 'O barco está fazendo água: quase cheio. Dê meia-volta já e isso para.',
+    'turnback.safe': 'Águas seguras.',
+  },
+  ja: {
+    'turnback.near': '灯りの先は波が荒すぎる。引き返そう。',
+    'turnback.rough': 'ここは波が荒い。抜け出そう。',
+    'turnback.taking-1': '浸水している：四分の一まで。すぐ引き返せば止まる。',
+    'turnback.taking-2': '浸水している：半分まで。すぐ引き返せば止まる。',
+    'turnback.taking-3': '浸水している：もうすぐ満杯。すぐ引き返せば止まる。',
+    'turnback.safe': '安全な海。',
+  },
+  ko: {
+    'turnback.near': '불빛 너머는 파도가 너무 거칩니다. 돌아가세요.',
+    'turnback.rough': '여기는 파도가 거칩니다. 빠져나가세요.',
+    'turnback.taking-1': '배에 물이 찹니다: 4분의 1. 지금 돌아가면 멈춥니다.',
+    'turnback.taking-2': '배에 물이 찹니다: 절반. 지금 돌아가면 멈춥니다.',
+    'turnback.taking-3': '배에 물이 찹니다: 거의 가득. 지금 돌아가면 멈춥니다.',
+    'turnback.safe': '안전한 바다.',
+  },
+  de: {
+    'turnback.near': 'Jenseits deines Lichts ist die See zu rau. Kehr um.',
+    'turnback.rough': 'Hier ist die See rau. Steuere hinaus.',
+    'turnback.taking-1': 'Das Boot nimmt Wasser: ein Viertel voll. Kehr jetzt um, dann hört es auf.',
+    'turnback.taking-2': 'Das Boot nimmt Wasser: halb voll. Kehr jetzt um, dann hört es auf.',
+    'turnback.taking-3': 'Das Boot nimmt Wasser: fast voll. Kehr jetzt um, dann hört es auf.',
+    'turnback.safe': 'Sicheres Wasser.',
+  },
+  tr: {
+    'turnback.near': 'Işığının ötesinde deniz çok dalgalı. Geri dön.',
+    'turnback.rough': 'Burada deniz dalgalı. Buradan çık.',
+    'turnback.taking-1': 'Tekne su alıyor: dörtte biri dolu. Hemen geri dönersen durur.',
+    'turnback.taking-2': 'Tekne su alıyor: yarısı dolu. Hemen geri dönersen durur.',
+    'turnback.taking-3': 'Tekne su alıyor: neredeyse dolu. Hemen geri dönersen durur.',
+    'turnback.safe': 'Güvenli sular.',
+  },
+});
