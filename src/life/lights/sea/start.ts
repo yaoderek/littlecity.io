@@ -1308,9 +1308,10 @@ export function startSea(host: SeaHost): Sea {
         if (c.hop !== null && (c.hop += dt) >= HOP.seconds) c.hop = null;
         if (c.carried === Infinity) crates.splice(i, 1);
       }
-      // (Their tags never lie over one another: the farther ones stand higher on their stalks.)
-      const stood: { x: number; y: number; w: number }[] = [];
-      for (const piece of [...KIT_PIECES].sort((p, q) => tagY(q) - tagY(p))) {
+      // (Sea 16h) The pier's tags (the kit's and the load's) stand in one row, none over another and none over her.
+      type Row = { tag: Bubble; at: { x: number; y: number; z: number }; sx: number; sy: number; wide: number };
+      const row: Row[] = [];
+      for (const piece of KIT_PIECES) {
         const c = crates.find((q) => q.piece === piece);
         const tag = tags[piece];
         if (!c || c.carried !== null || away || !fitting) {
@@ -1321,16 +1322,9 @@ export function startSea(host: SeaHost): Sea {
         // (Sea 16) While the lamp oil is her step its tag is the one marked; every other tag is quieter (sea.css,
         // by the layer's `data-boat`), the gun's too.
         tag.el.classList.toggle('lc-sea-asked', asked === 'oil' && piece === 'oil');
-        const [sx, sy] = view.worldToScreen([c.x, c.y + 0.5, c.z]);
-        const wide = tag.el.offsetWidth || 120;
-        // (Nor over her (Fighting 02b): each flies from its stalk to the side away from her.)
-        const fly = top ? (sx < view.worldToScreen([top.x, top.y, top.z])[0] ? -1 : 1) * (wide / 2 - 14) : 0;
-        let lift = 0;
-        while (lift < 120 && stood.some((p) => Math.abs(p.x - (sx + fly)) < (p.w + wide) / 2 + 6 && Math.abs(p.y - (sy - lift)) < 30)) lift += 30;
-        place(tag, { x: c.x, y: c.y + 0.5, z: c.z }, true, -40, lift);
-        tag.el.style.setProperty('--lift', `${lift}px`);
-        tag.el.style.setProperty('--fly', `${Math.round(fly)}px`);
-        if (!tag.el.hidden) stood.push({ x: sx + fly, y: sy - lift, w: wide });
+        const at = { x: c.x, y: c.y + 0.5, z: c.z };
+        const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
+        row.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 120 });
       }
       // (Lighthouses 05) The price's tags on the pier's end, kept clear of the kit's and of her.
       if ((pierIn -= dt) <= 0) {
@@ -1345,16 +1339,26 @@ export function startSea(host: SeaHost): Sea {
           continue;
         }
         fill(tag, what === 'oil' ? priceLines.line('price.load-oil', { n: l.n, gold: l.gold }) : priceLines.line('price.load-blocks', { n: l.n }));
-        const at = pierSpot(show.pier, what, pierHas.length > 1);
-        const [sx, sy] = view.worldToScreen([at.x, pierY + 0.55, at.z]);
-        const wide = tag.el.offsetWidth || 160;
-        const fly = top ? (sx < view.worldToScreen([top.x, top.y, top.z])[0] ? -1 : 1) * (wide / 2 - 14) : 0;
-        let lift = 0;
-        while (lift < 120 && stood.some((p) => Math.abs(p.x - (sx + fly)) < (p.w + wide) / 2 + 6 && Math.abs(p.y - (sy - lift)) < 30)) lift += 30;
-        place(tag, { x: at.x, y: pierY + 0.55, z: at.z }, true, -40, lift);
-        tag.el.style.setProperty('--lift', `${lift}px`);
-        tag.el.style.setProperty('--fly', `${Math.round(fly)}px`);
-        if (!tag.el.hidden) stood.push({ x: sx + fly, y: sy - lift, w: wide });
+        const spot = pierSpot(show.pier, what, pierHas.length > 1);
+        const at = { x: spot.x, y: pierY + 0.55, z: spot.z };
+        const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
+        row.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 160 });
+      }
+      // One height, above the highest crate and above her masthead (so clear of her sail), and one row in the crates'
+      // order, centred over them: each next tag lies past the last one's edge, none over another.
+      const mast = top ? view.worldToScreen([top.x, top.y, top.z])[1] - 30 : Infinity;
+      const rowY = Math.min(mast, ...row.map((r) => r.sy));
+      row.sort((p, q) => p.sx - q.sx);
+      const span = row.reduce((n, r) => n + r.wide, 0) + 8 * Math.max(0, row.length - 1);
+      let edge = row.reduce((n, r) => n + r.sx, 0) / Math.max(1, row.length) - span / 2;
+      for (const r of row) {
+        const fly = edge + r.wide / 2 - r.sx;
+        const lift = Math.round(r.sy - rowY);
+        place(r.tag, r.at, true, -40, lift);
+        r.tag.el.style.setProperty('--lift', `${lift}px`);
+        r.tag.el.style.setProperty('--fly', `${Math.round(fly)}px`);
+        r.tag.el.style.setProperty('--lean', lift > 0 ? `${Math.round(fly)}px` : '0px');
+        edge += r.wide + 8;
       }
       const carry = lying ? voyage.offersCarry() : null;
       fill(carryB, carry ? carryWord(carry) : null);
