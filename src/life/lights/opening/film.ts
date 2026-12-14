@@ -107,7 +107,11 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     stopped = true;
   };
 
+  // (Home 05e) The night is already over the page: laid with the page itself (src/app/lights.ts, startLightsJobs),
+  // so the town is never seen before the film; the film takes it as its own veil.
+  const early = typeof document.querySelector === 'function' ? document.querySelector<HTMLDivElement>('[data-ui="opening-veil"]') : null;
   if (none) {
+    early?.remove();
     // No film: the hand-over as soon as the landing is up.
     const wait = (n: number): void => {
       if (landfallFilm(stage)?.beach || n > 600) handOver(false);
@@ -124,7 +128,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   for (const k of GUARDED) window.addEventListener(k, guard, true);
   window.addEventListener('pagehide', leave, { once: true });
   // The night falls over the page as the film begins (no cut from the loading page), in the night's own plum.
-  const veil = document.createElement('div');
+  const veil = early ?? document.createElement('div');
   veil.dataset.ui = 'opening-veil';
   veil.style.cssText = 'position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#2a1a3e;opacity:1;';
   // The words: small, on the guide's paper, in the lower third.
