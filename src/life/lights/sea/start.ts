@@ -1082,6 +1082,7 @@ export function startSea(host: SeaHost): Sea {
       }
       stepTow(dt);
       const asked = boatStep()?.step ?? null;
+      if (layer.dataset.boat !== (asked ?? '')) layer.dataset.boat = asked ?? '';
       const wrecked = !away && !voyage.repaired && empire.chapter >= 3 && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
       fill(pierB, firstBoat.line('firstboat.pier-word'));
@@ -1111,9 +1112,9 @@ export function startSea(host: SeaHost): Sea {
           continue;
         }
         fill(tag, kitLines.line('kit.tag', { name: tagName(piece), gold: KIT[piece] }));
-        // (Sea 16) While the lamp oil is her step its tag is the one marked; the other two keep theirs, quieter.
+        // (Sea 16) While the lamp oil is her step its tag is the one marked; every other tag is quieter (sea.css,
+        // by the layer's `data-boat`), the gun's too.
         tag.el.classList.toggle('lc-sea-asked', asked === 'oil' && piece === 'oil');
-        tag.el.classList.toggle('lc-sea-quiet', asked === 'oil' && piece !== 'oil');
         const [sx, sy] = view.worldToScreen([c.x, c.y + 0.5, c.z]);
         const wide = tag.el.offsetWidth || 120;
         // (Nor over her (Fighting 02b): each flies from its stalk to the side away from her.)
