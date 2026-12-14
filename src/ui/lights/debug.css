@@ -1,0 +1,96 @@
+/* The playtest panel (Platform 10, src/ui/lights/debug.ts): only with `debug=1`. The button is the top corners'
+   (.lc-card .lc-corner around a 38 px .lc-btn.lc-round, ui.css), put in the bottom right corner, which Empire
+   leaves empty (.lc-lights .lc-tip is hidden, lights.css). The card is the welcome card's size (264 px, 12 px type). */
+
+.lc-corner.lc-debug-corner {
+  top: auto;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 4;
+}
+
+.lc-debug {
+  position: absolute;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(12px + 38px + 6px + 3.2px + 8px + env(safe-area-inset-bottom));
+  z-index: 40;
+  box-sizing: border-box;
+  width: 264px;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  padding: 10px 13px 11px;
+  font: 600 12px/1.2 var(--lc-font, inherit);
+  color: var(--lc-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.lc-debug-head {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.lc-debug-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+}
+.lc-debug-title {
+  flex: 0 0 100%;
+  font-size: 10.5px;
+  opacity: 0.6;
+}
+.lc-debug-live {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.lc-debug-choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.lc-debug-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--lc-ink);
+  background: var(--lc-card);
+  border: 1.2px solid var(--lc-ink);
+  border-radius: 8px 7px 9px 6px / 7px 9px 6px 8px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.lc-debug-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--lc-pick, #f2c14e) 62%, white);
+}
+.lc-debug-btn:active {
+  transform: translateY(1px);
+}
+.lc-debug-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.lc-debug-note {
+  flex: 0 0 100%;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.lc-debug-note:empty {
+  display: none;
+}
+.lc-debug-scenes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 500;
+}
+.lc-debug-scenes a {
+  color: inherit;
+}
+.lc-debug-stub {
+  opacity: 0.45;
+}
