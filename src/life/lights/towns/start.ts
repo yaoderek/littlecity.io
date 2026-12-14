@@ -32,6 +32,7 @@ import { landingFor } from './landing';
 import { SeaRoute, TraderBoat } from './trader';
 import { useTowns, type TownsShow } from './show';
 import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
+import { forgetJoins, joined, tickJoin } from './join';
 import '../sea/sea.css';
 
 /** Below this zoom (or once the flat map takes over) the view is a map: no bubble. */
@@ -94,6 +95,17 @@ function ringBell(): void {
 
 const BAND: Record<TownState['stance'], BannerBand> = { wary: 'wary', neutral: 'neutral', friendly: 'friendly' };
 
+/** The player's Flag colour in a world (the world's Flag block's), or null: none placed. */
+const flagOf = new WeakMap<World, number | null>();
+function flagColour(w: World): number | null {
+  if (!flagOf.has(w)) {
+    let c: number | null = null;
+    for (const b of w.blocks.values()) if (b.kind === 'flag') c = b.color;
+    flagOf.set(w, c);
+  }
+  return flagOf.get(w)!;
+}
+
 export function startTowns(host: TownsHost): Towns {
   const { view, empire, plan } = host;
   const towns: readonly WorldTown[] = plan.towns ?? [];
@@ -134,8 +146,9 @@ export function startTowns(host: TownsHost): Towns {
     towns,
     banner: (id) => {
       const s = stateOf(id);
-      return s?.met ? BAND[s.stance] : null;
+      return s?.joined ? 'ally' : s?.met ? BAND[s.stance] : null;
     },
+    colour: () => flagColour(host.world()),
     own: (id) => TOWN_COLOURS[Math.abs(towns.find((t) => t.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
     // (Neighbours 03) Every town not yet met shows her smoke, the first and the far ones alike.
     smoke: (id) => empire.chapter >= 4 && !stateOf(id)?.met,
@@ -157,6 +170,14 @@ export function startTowns(host: TownsHost): Towns {
   useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: ringBell, home: { x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 } });
   const offMet = empire.on('met', () => (readIn = 0));
   const offTraded = empire.on('traded', () => (readIn = 0));
+  // (Neighbours 05) A town joins (asked, or a lighthouse relit): her banner changes at the next read, her people
+  // cheer on her pier, and her "is yours" is said once (./join.ts).
+  forgetJoins();
+  const offJoined = empire.on('joined', (p) => {
+    readIn = 0;
+    joined(p.town);
+    ringBell();
+  });
 
   // Her blocks for sale on deck when she comes in.
   const offTrader = empire.on('trader', (p) => {
@@ -235,6 +256,7 @@ export function startTowns(host: TownsHost): Towns {
         const home = plan.landing.fire;
         let near: { id: string; d: number } | null = null;
         for (const tw of towns) {
+          if (stateOf(tw.id)?.joined) continue;
           if (!host.seen(Math.round(tw.x), Math.round(tw.z)) && !host.seen(tw.berth.x, tw.berth.z)) continue;
           const d = Math.hypot(tw.x - home.x, tw.z - home.z);
           if (!near || d < near.d) near = { id: tw.id, d };
@@ -243,6 +265,7 @@ export function startTowns(host: TownsHost): Towns {
       }
       // Her lines, said one at a time over her pier.
       tickHail(dt);
+      tickJoin(dt);
       // Her sailing, by the rules' word. Her route is made again (the player's shore or pier may have changed)
       // only as she sets out from home: never on an edit (it reads the whole sea).
       if (show.trader && first) {
@@ -288,6 +311,8 @@ export function startTowns(host: TownsHost): Towns {
     dispose() {
       offMet();
       offTraded();
+      offJoined();
+      forgetJoins();
       offTrader();
       offLeft();
       useTowns(view.stage, null);

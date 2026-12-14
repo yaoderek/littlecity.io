@@ -35,6 +35,8 @@ import type { Person } from '@/life/people/crowd';
 import { raidsOf } from '@/life/raid/raids';
 import type { Board, PlanStep } from '@/life/town/board';
 import { reaches } from '@/life/town/hands';
+import { flagBannerMesh } from '@/parts/lights/flag';
+import { FLAG } from '@/style/flag';
 import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
@@ -91,8 +93,8 @@ interface Smoke {
 interface Banner {
   pole: InstanceHandle;
   /** The banner flying (or being run up), and the one being hauled down. */
-  up: { band: BannerBand; h: InstanceHandle; t: number } | null;
-  down: { h: InstanceHandle; t: number } | null;
+  up: { band: BannerBand; h: InstanceHandle; t: number; lift: number } | null;
+  down: { h: InstanceHandle; t: number; lift: number } | null;
   yaw: number;
   drawnYaw: number;
   /** The last band asked for. */
@@ -248,10 +250,13 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
       b.band = band;
       if (b.up) {
         b.down?.h.release();
-        b.down = { h: b.up.h, t: 0 };
+        b.down = { h: b.up.h, t: 0, lift: b.up.lift };
         b.up = null;
       }
-      if (band) b.up = { band, h: st.stage.spawnMesh(townBannerMesh(band, show.own(t.id)), HIDDEN), t: 0 };
+      // (Neighbours 05) Joined, her pole flies the player's own Flag's banner (its hoist built from y = 0 upward:
+      // lifted down by its hoist so its top is where her banner's was). No Flag yet: the gold band.
+      const colour = band === 'ally' ? (show.colour?.() ?? null) : null;
+      if (band) b.up = colour !== null ? { band, h: st.stage.spawnMesh(flagBannerMesh(colour, 0.5), HIDDEN), t: 0, lift: -FLAG.hoist * BANNER_SCALE } : { band, h: st.stage.spawnMesh(townBannerMesh(band, show.own(t.id)), HIDDEN), t: 0, lift: 0 };
     }
     const moving = (b.up && b.up.t < HAUL_DOWN + RUN_UP) || b.down !== null;
     // Turned downwind (slowly, and only when the wind has turned a little).
@@ -275,7 +280,7 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
         // Hauled down the pole, and gone in at its foot (scaled away over the last part).
         const y = top - (BANNER_TOP - 0.5) * K * easeInOut(k);
         const s = (k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2) * K;
-        b.down.h.setMatrix(place(t.banner.x, y, t.banner.z, b.yaw, s, s, s, st.m));
+        b.down.h.setMatrix(place(t.banner.x, y + b.down.lift * (s / K), t.banner.z, b.yaw, s, s, s, st.m));
       }
     }
     if (b.up) {
@@ -285,7 +290,7 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
       const k = clamp01((b.up.t - wait) / RUN_UP);
       const s = (k < 0.15 ? k / 0.15 : 1) * K;
       const y = top - (BANNER_TOP - 0.5) * K * (1 - easeOut(k));
-      b.up.h.setMatrix(k <= 0 ? HIDDEN : place(t.banner.x, y, t.banner.z, b.yaw, s, s, s, st.m));
+      b.up.h.setMatrix(k <= 0 ? HIDDEN : place(t.banner.x, y + b.up.lift * (s / K), t.banner.z, b.yaw, s, s, s, st.m));
     }
   }
 }
