@@ -77,6 +77,32 @@ Building or fixing anything. Any fight. The Great Lighthouse. Content cards beyo
 
 ## Result   (fill this in, then stop)
 
+Done, 2026-12-13. Brief rewritten above the Log (60 lines with Direction kept); orders 02 to 08 written.
+Seen in the built game (`vite build`, preview on 5321) by `.context/survey/see.mjs` (Playwright, 1440 x 900,
+plans trader, sail, meet, map, watch); 87 pictures in `.context/survey/` (untracked), the telling ones:
+- `trader-03-015s-moored.png`: her cog moored over the first boat; her bubble on the wheel's; kit pills.
+- `trader-05-020s-deal1.png`, `trader-07-031s-after.png`: the card over the pier, no crates seen; standing
+  35 to 39 to 43 shown only in it; she left by herself after 120 s.
+- `sail-03-023s-arrived.png`, `sail-04-025s-pressedE.png`: Haverstock 13 columns off, rich from the sea
+  (lit lamp, mills, three cogs, white banner), a container crane by her mill; met with no name or line;
+  the only E "Cast the net", "Fished out for today".
+- `mapclick-02-011s-click.png`: her card is the only thing to do; Penmarsh and Shingle show no smoke.
+- `redsails-01-016s-watch.png`: her fort, longships, the knoll at the gate; no line for chapter 6 beyond
+  the chapter note. `crop-noticed-03-016s-watch.png`: noticed flips at about 15 s; only her sails shake out;
+  `nations.marks()` is `{forts:[], sails:[]}`.
+- `bridge-01-016s-watch.png`: the bridge scene is a bridge scene, not a neighbour.
+Joining has no way in: `askToJoin` is in the rules only. Not checked: her buildings blocking walkers (06).
+Free digest unchanged: 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1.
+
+Traps: the trader's bubble can only be clicked once she is `moored`, plus two seconds. M at the helm did not
+open the map in the script; open it from the town view.
+
+Asks:
+- Port 5311 is held by an old preview from `wt-lights-x-perf` (pid 44795, since Dec 10); I used 5321.
+- Sea 06b (the trader's berth) has no Result; order 04 waits on it or on Sea's word that 04 takes it.
+- Home 08 (the visits slot) is not built; 07 and 08 wait on it.
+- The lighthouses' brief should take lines for 5 (order 05) and 10 (order 08); those orders write them.
+
 ## Director's notes (2026-12-13, before the start)
 
 Derek has now sailed to a town and did not know what to do there ("not immediately clear how to interact

@@ -27,60 +27,47 @@ Phase 2. This top section is what every Neighbours agent reads; keep it under 60
 The previous director's reading: the trader worked because someone arrives, is seen arriving, offers a
 small choice in the world itself, and leaves by themselves. That shape is the model for this whole area.
 
-## The core (a proposal for the Survey to test and rewrite)
+## The core (decided by the Survey, 2026-12-13; detail in orders 02 to 08)
 
-**One neighbour worth knowing**: a survivor town the player finds, visits, trades with, helps, and in time
-calls an ally, where each step is something seen happening and not a number rising in a card. Then the
-first nation as the same idea turned hostile: a place with a character, seen before it is fought. To settle:
+- **The first friendly town** (`town-1`): her smoke, then roofs, lamp and banner from the sea. At her pier
+  E "Hail Haverstock": a bell, her name, and over her pier what she makes and wants. Once friendly, E "Ask
+  Haverstock to join: 800 gold" (the next 1,200): her banner down, yours up, her people cheer, her light
+  warms into yours; you build in it and her buildings pay you.
+- **Trade, two hulls.** *Her cog* at Home's trader berth, never on your boat: seen coming, a bubble, two
+  deals (blocks; a load of a good you have `stock` of), crates carried down and up, she leaves by herself, no
+  timer, the card small and still at the side. *Your boat* carries her want: "Take on 10 apples" at home.
+- **Standing**: +5 hailed, +4 a deal, +8 a want carried; -3 her trader leaves with nothing, -10 a gun in her
+  light; drifts toward 25 a day. Shown by her banner (red, white, green) and who comes: wary, her trader
+  seldom; neutral, trader and crew; friendly, her boats fish off your shore and her crew comes ashore.
+- **A hostile neighbour**: first a friendly town warns of red sails (a red smudge on the map). Noticed: a
+  line told once, her horn, her sails shaken out, a longship on your horizon till her first raid, her fort
+  and sails marked. Tribute is the Grey Court's: her envoy asks 600 gold a day for three days; paid, the
+  Gate opens; unpaid a night, war (Fighting's).
+- **Logbook** (Home 09 stops), one per town in sight: "Hail Haverstock", "Carry Haverstock her apples", "Ask
+  Haverstock to join: 800 gold". **Lighthouses**: 5 The Mole Light is order 05; 10 The Gate is order 08.
 
-- What the player does at a town, beyond sending a trader: what it wants, what it gives, how its standing
-  shows (its banner's colour exists).
-- What an ally is in practice: its light becomes the player's and the player may build there (in the rules
-  at standing 80).
-- The nation slot, defined so the Iron Fleet and the Grey Court are two more entries and not two new systems:
-  a home (its fort's plan), what it sends, when it notices the player, how it falls.
+## Slots (one folder of HOW-TO-WORK's five files, under `src/life/lights/`)
 
-## Slots (for the core to define)
+A town's want `towns/wants/<name>/`; a trader's cargo `towns/cargo/<name>/` (today's two deals become
+`blocks/`, `a-load/`); a kind of town `towns/kinds/<name>/`; a visitor from a neighbour is Home's
+`home/visits/<name>/` (Home 08); a nation `nations/<name>/` (Red Sails, then Iron Fleet and Grey Court).
 
-- **A town's want** and **a trader's cargo** (what a deal offers).
-- **A kind of town** (fishing village, hill town, a town under a nation's thumb).
-- **A visitor** who comes from a neighbour (shared with Home's visitor slot: agree one slot between you).
-- **A nation.**
+## Known faults (seen 2026-12-13)
 
-## What exists
-
-- Towns: `src/life/lights/towns/` (three towns grown on islands of their own, each in its own clearing,
-  smoke until met, a banner by stance, the trader's cog with crates both ways); rules `towns.ts`.
-- The Red Sails' home: `src/life/lights/nations/`, `src/parts/lights/nations.ts` (coast, palisade fort, dark
-  beacon, watchtower, longhouse, huts, jetties with crews).
-- Bridges that carry light: each bridge square is a light of reach 3 (`src/empire/light.ts`; the price in the
-  rules; scene set up in `src/app/ready/pieces5.ts`).
-- Scenes: `ready=trader`, `redsails`, `noticed`, `bridge`.
-- From the design (section 11.2): the Red Sails (longships, landing parties with torches, palisade forts);
-  the Iron Fleet (warships that bombard, then land soldiers; a stone harbour fort with shore guns); the Grey
-  Court (both, more of them, and fire ships; the old empire's fortified islands before the capital).
-
-## Known faults
-
-- A container crane stands in the survivor town. Berths are shared by two hulls. No crates are seen when
-  blocks are bought.
-- The moment a nation notices the player has no line and no event; its outposts are unmarked on the map.
-- A town has a card on the map but there is nothing to do at the town itself.
-- The Red Sails' buildings and piers are drawn only: they block no walking, so soldiers pass through them.
-- A knoll stands outside the fort's gate on seed 7.
-
-## Card ideas (seeds only)
-
-The trader's crew coming ashore for an evening (asked for in the art review); a town's festival the player
-is invited to; a refugee boat; a town that asks for help against its own raiders; a pilot who offers to
-guide the boat through a reef; a rival trader; a wedding between two towns; a lighthouse keeper found alive.
-
-## Share of the campaign
-
-About two hours of play in peace, and the reason each nation is worth beating.
+- A town met gives no name, line or sound, the only E is "Cast the net", joining has no way in, a crane
+  stands by her mill. Her cog moors on your boat, her bubble overlaps the wheel's, kit pills crowd the
+  pier, her card hides the crates. Noticed: no line or mark (`marks()` empty). A knoll at the fort's gate.
 
 ---
 
 ## Log
 
 - 2026-12-13: brief written from the first build's notes. No survey yet.
+- 2026-12-13, Survey (01): played trader, a sail to Haverstock, her map card, redsails, noticed, bridge.
+  A town is lovely from the sea and gives nothing to do on arriving; trade is a card over the pier; joining
+  has no way in; noticing is only sails shaken out. Pictures in `.context/survey/`.
+- The core decided: hail with E, two hulls for trade, standing shown by banner and who comes, joining for
+  800 then 1,200, a warning before the Red Sails notice, the Grey Court's tribute for the Gate.
+- Orders: 02 rules; 03 hail; 04 trade seen; 05 joining and lighthouse 5; 06 nation slot and noticing;
+  07 two kinds of town and her crew ashore; 08 Iron Fleet, Grey Court, envoy and lighthouse 10.
+- Order: 02 first, then 03 and 06 side by side; 04 and 05 after 03; 07 and 08 last, after Home 08.
