@@ -116,3 +116,12 @@ the "nobody to work it" answers are gone) have merged. Anything in 06b3's list a
 gone with them: say so and skip it. The two logbook fix cards are yours too if they fall in your files: the
 Windmill's line has a cost before its step; `names.ts`'s ground name is not shown twice under an unlock note
 (name the file's owner in Asks if it is not yours).
+
+## Director's notes (after the merge of lines 1 to 4, 2026-12-14)
+Lines 1 to 4 merged at 12214147 (the Free build line, typecheck, eslint clean). A fresh agent finishes this
+order from its Result: the Flag's square seen at night on sand, lines 5 to 7, the two logbook cards (the
+Windmill's cost line in `todo.ts`, the ground name twice in `names.ts`), the e2e. Asks decided: (1) yes, make
+the fire's own hit sphere in `landfall.system.ts` cover its square too, so a tap off the guide works the same;
+(2) the bakery's shape is 06c's; (3) the 40 s stall on seed 7 is under the 45 s bar: line 7 gives the seed 12
+times, and a stall over 45 s there is named with the gold in hand. Also: no pale House preview on the fire's
+square while the fire's note is up (seen in `fire-tap.png`).
