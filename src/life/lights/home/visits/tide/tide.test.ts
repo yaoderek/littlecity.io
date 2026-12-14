@@ -89,8 +89,29 @@ describe('tide', () => {
     expect(t2.visits.now).toBe('tide');
     expect(t2.take()).toBe(true);
     expect(t2.given()).toEqual(['barrel']);
-    expect(tide.read(undefined)).toEqual({ given: [], lying: null, chart: null });
-    expect(tide.read({ given: ['bell', 'bell', 'x'], lying: 'bell', chart: 4 })).toEqual({ given: ['bell'], lying: null, chart: null });
+    expect(tide.read(undefined)).toEqual({ given: [], lying: null, chart: null, stallAt: null });
+    expect(tide.read({ given: ['bell', 'bell', 'x'], lying: 'bell', chart: 4, stallAt: -1 })).toEqual({ given: ['bell'], lying: null, chart: null, stallAt: null });
+  });
+
+  test('the cask: the next Stall is free (its price 0, nothing paid), once; the one after costs again; kept over a reload', () => {
+    const { e, t, day } = empire({ ...ALL, gold: 500 });
+    const stallPrice = () => e.specials().find((p) => p.piece === 'stall')!.price;
+    const before = stallPrice();
+    expect(before).toBeGreaterThan(0);
+    for (let i = 0; i < 6; i++) {
+      day();
+      t.take();
+    }
+    expect(t.given().at(-1)).toBe('cask');
+    expect(t.freeStall()).toBe(true);
+    expect(stallPrice()).toBe(0);
+    const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0, [tide]);
+    expect(back.specials().find((p) => p.piece === 'stall')!.price).toBe(0);
+    const g = gold(e);
+    expect(e.buySpecial('stall')).toBe(true);
+    expect(gold(e)).toBe(g);
+    expect(t.freeStall()).toBe(false);
+    expect(stallPrice()).toBeGreaterThan(0);
   });
 
   test('none before people are known; none while a raid is on', () => {

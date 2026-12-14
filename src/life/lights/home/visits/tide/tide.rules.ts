@@ -33,6 +33,8 @@ export interface TideBag {
   lying: Piece | null;
   /** The chart's lighthouse (its id), pencilled in when the chart was taken. */
   chart: string | null;
+  /** (08b) Stalls bought when the cask was taken: the next is free (its price 0) while that is still the count. Old saves: null. */
+  stallAt: number | null;
 }
 
 const isPiece = (p: unknown): p is Piece => typeof p === 'string' && (PIECES as readonly string[]).includes(p);
@@ -47,6 +49,8 @@ export interface Tide {
   chart(): string | null;
   /** The one act: the piece taken (two wade out for it). False when none lies there. */
   take(): boolean;
+  /** The cask taken and the Stall it pays for not yet bought: the next Stall's price is 0. */
+  freeStall(): boolean;
   readonly visits: Visits;
 }
 
@@ -56,7 +60,8 @@ export default defineRules<TideBag, Tide>({
     const b = (raw ?? {}) as Partial<Record<keyof TideBag, unknown>>;
     const given = Array.isArray(b.given) ? b.given.filter(isPiece).filter((p, i, a) => a.indexOf(p) === i) : [];
     const lying = isPiece(b.lying) && !given.includes(b.lying) ? b.lying : null;
-    return { given, lying, chart: typeof b.chart === 'string' ? b.chart : null };
+    const stallAt = typeof b.stallAt === 'number' && Number.isInteger(b.stallAt) && b.stallAt >= 0 ? b.stallAt : null;
+    return { given, lying, chart: typeof b.chart === 'string' ? b.chart : null, stallAt };
   },
   install({ ctx, bag }) {
     const s = ctx.s;
@@ -72,6 +77,11 @@ export default defineRules<TideBag, Tide>({
       thirty: () => s.people >= 30,
     };
     const reached = (): number => FIRSTS.filter((f) => facts[f]()).length;
+    // The cask: the next Stall bought after it is free. Its price reads 0 (the tray, the guide) and costs nothing.
+    const stalls = (): number => s.bought.specials.stall ?? 0;
+    const freeStall = (): boolean => bag.stallAt !== null && stalls() === bag.stallAt;
+    const price = ctx.specialPrice;
+    ctx.specialPrice = (p) => (p === 'stall' && freeStall() ? 0 : price(p));
     /** A piece is held back until the town can use it: the barrel's gold until gold is known. */
     const held = (p: Piece): boolean => p === 'barrel' && !ideas.knows('gold');
     /** The next piece the tide brings: the first not yet given whose hold is clear. */
@@ -98,6 +108,7 @@ export default defineRules<TideBag, Tide>({
         if (gold > 0 && home) ctx.pay(gold, home, 'salvage');
         if (blocks > 0) ctx.addBlocks(blocks, home, 'salvage');
         if (p === 'chart') bag.chart = ctx.lighthouseNext()?.id ?? null;
+        if (p === 'cask') bag.stallAt = stalls();
         bag.given.push(p);
         bag.lying = null;
         return true;
@@ -117,6 +128,7 @@ export default defineRules<TideBag, Tide>({
         reached,
         chart: () => bag.chart,
         take: () => visits.act('tide'),
+        freeStall,
         visits,
       },
     };
