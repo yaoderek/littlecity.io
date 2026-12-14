@@ -241,7 +241,7 @@ export function startSea(host: SeaHost): Sea {
   const show: SeaShow = { voyage, wreck: lies, brailed: false, kit: kitAboard, crates, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   useSea(view.stage, show);
   /** The free columns nearest her berth, the pier's own first (a dock over the water), else dry shore; never under her hull. */
-  const byBerth = (w: World): { x: number; y: number; z: number }[] => {
+  const byBerth = (w: World, n = 3): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
     const found: { x: number; y: number; z: number; score: number }[] = [];
     for (let dz = -12; dz <= 12; dz++)
@@ -257,27 +257,48 @@ export function startSea(host: SeaHost): Sea {
         found.push({ x: x + 0.5, y: (dock ? 1 : h) * CELL_H, z: z + 0.5, score: d - (dock ? 5 : 0) });
       }
     found.sort((p, q) => p.score - q.score);
-    return found.slice(0, 3).map((f) => ({ x: f.x, y: f.y, z: f.z }));
+    return found.slice(0, n).map((f) => ({ x: f.x, y: f.y, z: f.z }));
   };
   /**
    * Where the three crates stand: the free columns nearest her berth (`byBerth`). Fewer than three such
    * columns: the rest by the wreck's beach.
    */
-  const crateSpots = (w: World): { x: number; y: number; z: number }[] => {
+  const crateSpots = (w: World, n = 3): { x: number; y: number; z: number }[] => {
     const bx = voyage.berth.x, bz = voyage.berth.z;
-    const out = byBerth(w);
+    const out = byBerth(w, n);
     const wr = host.wreck;
-    while (out.length < 3) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
+    while (out.length < n) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
   };
   /** (Order 10) The pier beside her berth as a show is told it: the nearest of those columns, and the way from it across her berth to open water. */
   let pierY = SEA_Y;
+  /** (Sea 16j) Where the gun's price stands on the pier: the next free column after the kit's three crates. */
+  let gunAt: { x: number; y: number; z: number } | null = null;
   const layPier = (w: World): void => {
+    const cols = crateSpots(w, 4);
     const at = byBerth(w)[0];
+    gunAt = cols[3] ?? null;
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
     const d = Math.hypot(dx, dz);
-    show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d } } : null;
-    pierY = at?.y ?? SEA_Y;
+    // (Sea 16j) The load's casks stand on the quay: the dry shore nearest the pier's column (not one the crates or
+    // the gun's price use), inshore of every berth, so their tag stands over the planks and stone, not over ships.
+    let quay: { x: number; z: number; y: number } | null = null;
+    if (at && d > 1e-6) {
+      let best = Infinity;
+      for (let qz = -8; qz <= 8; qz++)
+        for (let qx = -8; qx <= 8; qx++) {
+          const x = Math.floor(at.x) + qx, z = Math.floor(at.z) + qz;
+          if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) continue;
+          const h = host.height[x + z * plan.size] ?? 0;
+          if (h < 1 || w.blocks.has(key(x, h, z))) continue;
+          if (cols.some((c) => Math.floor(c.x) === x && Math.floor(c.z) === z)) continue;
+          // (Nearest the pier's column, and away from her berth before toward it.)
+          const far = Math.hypot(x + 0.5 - at.x, z + 0.5 - at.z) - 0.3 * Math.hypot(x + 0.5 - voyage.berth.x, z + 0.5 - voyage.berth.z);
+          if (far < best) [best, quay] = [far, { x: x + 0.5, z: z + 0.5, y: h * CELL_H }];
+        }
+    }
+    show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d }, quay: quay ? { x: quay.x, z: quay.z } : null } : null;
+    pierY = (quay ?? at)?.y ?? SEA_Y;
   };
   const layCrates = (w: World): void => {
     const spots = crateSpots(w);
@@ -1347,7 +1368,18 @@ export function startSea(host: SeaHost): Sea {
         const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
         stood.push({ tag, at, sx, sy, wide: tag.el.offsetWidth || 160, tall: tag.el.offsetHeight || 26 });
       }
+      // (Sea 16j) The gun's price, when its show asks for it on the pier (acts/gun.show.ts `PriceTag.ask`), stands
+      // over its own column past the kit's crates, stepped aside with the others.
+      const gunEl = layer.querySelector<HTMLButtonElement>('[data-ui="sea-gun"]');
+      if (gunEl && gunEl.dataset.stand === 'pier') {
+        if (gunAt && !away) {
+          const at = { x: gunAt.x, y: gunAt.y + 0.5, z: gunAt.z };
+          const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
+          stood.push({ tag: { el: gunEl, key: 'gun' }, at, sx, sy, wide: gunEl.offsetWidth || 120, tall: gunEl.offsetHeight || 26 });
+        } else gunEl.hidden = true;
+      }
       for (const el of pierTags) if (el.hidden) drawnSpot.delete(el);
+      if (gunEl && (gunEl.hidden || gunEl.dataset.stand !== 'pier')) drawnSpot.delete(gunEl);
       if (stood.length > 0) {
         // What is in the way: every ship on the water as drawn (hull, and sail up to its masthead), and every other
         // bubble standing on the screen (the towns' "Trade", the gun's tag, her own).
@@ -1370,7 +1402,7 @@ export function startSea(host: SeaHost): Sea {
         }
         const boxes: Box[] = [];
         for (const el of document.querySelectorAll<HTMLElement>('.lc-sea-bubble')) {
-          if (el.hidden || pierTags.has(el)) continue;
+          if (el.hidden || pierTags.has(el) || el.dataset.stand === 'pier') continue;
           const b = el.getBoundingClientRect();
           if (b.width > 0) boxes.push({ x0: b.left - r.left, y0: b.top - r.top, x1: b.right - r.left, y1: b.bottom - r.top });
         }
