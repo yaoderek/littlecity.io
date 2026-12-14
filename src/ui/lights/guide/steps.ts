@@ -648,7 +648,9 @@ export const STEPS: readonly Step[] = [
     kind: 'do',
     // (Home 06b3: one thing at a time. With the Flag hers to plant the Flag comes first: the timed play stood on
     // this note for four minutes, the Flag on its bar, its taps under the arrow never building the fire up.)
-    when: (f) => morning(f) && f.fire.level === 0 && f.fire.price !== null && f.gold >= f.fire.price && !(f.flagOffered === true && !!f.flag && !f.flag.raised),
+    // (Home 06b5: "hers to plant" as the Flag's own step reads it: on her bar, not raised, not held back by the
+    // offer; an old save with no offer known plants the Flag first too.)
+    when: (f) => morning(f) && f.fire.level === 0 && f.fire.price !== null && f.gold >= f.fire.price && !(f.flagOffered !== false && !!f.flag && !f.flag.raised),
     done: (f) => f.fire.level > 0,
     text: () => t('Tap the fire to build it up. More light is more land.'),
     point: () => [{ world: 'fire' }],

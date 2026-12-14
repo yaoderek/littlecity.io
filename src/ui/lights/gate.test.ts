@@ -181,3 +181,28 @@ describe('undo and redo through the Empire', () => {
     expect(editsToReach(world([1, 2]), world([1]))).toEqual([]);
   });
 });
+
+describe('the fire\'s square (Home 06b5)', () => {
+  // The fire stands in column (10, 20): cell keys from the grid.
+  const FIRE = { x: 10.5, z: 20.5 };
+  test('a tap on the fire with a House in hand lays no House: the square is refused, nothing is spent', async () => {
+    const { key } = await import('@/core/grid');
+    const { empire } = fakeEmpire({ blocks: 5, gold: 0 });
+    const { game, done } = fakeGame();
+    const refusals: LightsRefusal[] = [];
+    const hand = lightsGame(game, () => empire, (r) => refusals.push(r), () => FIRE);
+    for (const y of [0, 1, 3]) {
+      expect(hand.can(house(key(10, y, 20))).ok).toBe(false);
+      expect(hand.edit(house(key(10, y, 20))).ok).toBe(false);
+    }
+    expect(hand.edit({ type: 'placeFloor', cell: key(10, 0, 20), floor: 'plaza' }).ok).toBe(false);
+    expect(done).toEqual([]);
+    expect(refusals).toEqual([]);
+    // Beside it, a House is laid as ever.
+    expect(hand.edit(house(key(11, 0, 20))).ok).toBe(true);
+    // A run across it leaves the fire's square out.
+    expect(hand.editRun([house(key(9, 0, 20)), house(key(10, 0, 20)), house(key(12, 0, 20))])).toBe(2);
+    expect(done.map((e) => (e as { cell: number }).cell)).toEqual([key(11, 0, 20), key(9, 0, 20), key(12, 0, 20)]);
+  });
+});
+

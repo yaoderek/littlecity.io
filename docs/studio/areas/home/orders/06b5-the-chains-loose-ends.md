@@ -57,9 +57,71 @@ Block (the rules' gold). The bakery's shape (a small house like a home: 06c look
 
 ## Result   (the builder fills this in, then stops)
 
+Paused by the coordinator (the Mac going to sleep) after line 4's commit. Lines 1 to 3 are done and seen;
+line 4 is built and half seen (the field, not yet the Flag); lines 5 to 7 are not started; line 8 in part.
+Branch `studio/home/06b5-the-chains-loose-ends`. Pictures in `.context/home-06b5/`.
+
+1. **Looked first** (seed 7, `ready=first-mill`, `before.log`). The fire's step came at 38 s with the House
+   in hand. The three taps under the arrow each laid a House (Blocks 10 to 7); the fire stayed at level 0 and
+   its price pill never opened. The arrow hangs about 50 px over the flames, the tap missed the fire's small
+   hit sphere (it has no `near`) and fell through to building. `before-fire-1.png`: the note, the House
+   ringed, a new House just behind the fire. `before-fire-3.png`: a three-House tower where the fire was, the
+   fire hidden. 06b3's `c7-fire.png`: the same note with the House in hand and the arrow over the fire, five
+   Blocks, the fire still in sight. `d7-fire.png`: the same moment in its second play, the note fading out and
+   the arrow still up.
+2. **The fire takes the tap: done** (8dea128f). `fire-tap.png` (`after.log`, step at 40 s): the first tap
+   built the fire to level 1 (gold 61 to 1), no House laid, Blocks still 10, the House still in hand; the note
+   moved on to "Boats bring people…" and the fire's arrow went with it. Wrong in it: the pale hover ghost of
+   a House shows on the square behind the fire (the ordinary hover preview). Where the tap is taken: the
+   fire's own sphere is in `src/life/lights/landfall.system.ts` `tapTargets()` (not mine, unchanged); the
+   guide now adds a target over the fire's whole square, with a `near` while its note is up, in
+   `src/ui/lights/guide/index.ts`; `src/ui/lights/fire.ts` (`asked`) pays for the feed in the same tap while
+   the guide asks; `src/ui/lights/gate.ts` refuses any block or floor on the fire's column, silently. The
+   fire's step waits while the Flag is hers to plant (`steps.ts`; an old save with no offer known plants the
+   Flag first). Tests in `guide/chain.test.ts` and `gate.test.ts`.
+3. **The bakery is a bakery: done** (69b09ed2). `bakery-named.png` (30 s): "Bakery" on the ground under the
+   finished blue-and-red house by the mill. `bakery-named-note.png` (27 s): the unlock note reads "New building
+   unlocked! Bakery". A Shop the rules count as a bakery, or found while the guide asks for the bakery, is
+   named with `t('Bakery')` (nine languages already) in `src/ui/lights/names.ts` and `src/ui/lights/index.ts`.
+   Wrong: for about a second as it rises it is drawn pale with the find's stars (the build's own rise, seen in
+   `bakery-named-note.png`, then finished); it is shaped like any home (06c's).
+4. **The marked square: built, the Flag's picture not taken** (39a0298b). Four Garden squares asked for, four
+   marked (`field-squares.png`: a 2×2 block marked in gold beside the fire, "Lay four Garden squares side by
+   side."; wrong: it lies on grass by day, so firelit sand is not yet seen, and two squares from the fire).
+   The Flag's square skips every column with ground laid in it at any height (06b3's Ask 6); the fire's square
+   was already kept 2.5 columns clear. The mark is now gold with a firmer ink edge and a light halo, never
+   breathing below 0.8, and the mark is an overlay, so a villager on it does not hide it. Not seen: the Flag's
+   step (a debug run of 200 s from `ready=first-mill` never reached it; `flag.log`). **Exact next step:**
+   reach the Flag's step (a long run from `ready=first-sale`, or the line 7 run) and shoot `flag-square.png`
+   at night on sand.
+5. to 7. Not started (the note against the tray, the tapped door ringed, seed 12 timed).
+8. Old saves: nothing new is kept. Targeted tests `src/ui/lights/guide` with `gate.test.ts`: 5 files, 88
+   passed. `tsc --noEmit` clean. eslint clean on the eight files changed. The Free build line prints
+   `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged. `lights.e2e.test.ts` not run (owed at the end).
+
+Gone with Home 12/12b and skipped: 06b3's Asks 3 (`hands`) and the "bakery shut" wishes. The logbook fix
+cards: not done; the Windmill's line is in `todo.ts` (guide, Home 09's logbook lines); the name shown twice
+lies in `names.ts` with the unlock note in `src/ui/lights/index.ts`, both now mine to finish.
+
+### Asks
+1. The fire's hit sphere in `landfall.system.ts` is small for a tap from the arrow; the guide's square
+   target covers it now, but the system's owner may want a `near` of its own.
+2. The bakery looks like a home (06c).
+3. The chain stalls on seed 7 between "No empty homes" and "A Windmill costs 90 gold" for over 40 s (the
+   rules' gold, not this order's).
+
 ## Director's notes (2026-12-13, before the start)
 Home 09 (the logbook), 12 and 12b (no workers: every place works the moment it stands; the guide's shut step and
 the "nobody to work it" answers are gone) have merged. Anything in 06b3's list about a shut place or hands is
 gone with them: say so and skip it. The two logbook fix cards are yours too if they fall in your files: the
 Windmill's line has a cost before its step; `names.ts`'s ground name is not shown twice under an unlock note
 (name the file's owner in Asks if it is not yours).
+
+## Director's notes (after the merge of lines 1 to 4, 2026-12-14)
+Lines 1 to 4 merged at 12214147 (the Free build line, typecheck, eslint clean). A fresh agent finishes this
+order from its Result: the Flag's square seen at night on sand, lines 5 to 7, the two logbook cards (the
+Windmill's cost line in `todo.ts`, the ground name twice in `names.ts`), the e2e. Asks decided: (1) yes, make
+the fire's own hit sphere in `landfall.system.ts` cover its square too, so a tap off the guide works the same;
+(2) the bakery's shape is 06c's; (3) the 40 s stall on seed 7 is under the 45 s bar: line 7 gives the seed 12
+times, and a stall over 45 s there is named with the gold in hand. Also: no pale House preview on the fire's
+square while the fire's note is up (seen in `fire-tap.png`).

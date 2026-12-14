@@ -7,7 +7,7 @@
 // Empire reads what was spent from the world it is shown next), so the ghost asks it too.
 
 import type { Game } from '@/app/game';
-import { keyY } from '@/core/grid';
+import { keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit, EditResult, World } from '@/core/world';
 import { MIST_REFUSAL } from '@/empire/light';
 import type { Empire, SpecialPiece } from './api';
@@ -44,8 +44,19 @@ let lastRule: string | null = null;
 /** Whether the preview just asked about was refused by the mist (the ghost then shows no wire cube: art-1 fix 13). */
 export const refusedByMist = (): boolean => lastRule === MIST_REFUSAL;
 
-export function lightsGame(game: Game, empire: () => Empire, refused: (r: LightsRefusal) => void): Game {
+/**
+ * (Home 06b5) `fire`: the landing's fire (columns). Nothing is ever laid on its square: a tap there is the fire's
+ * (guide/index.ts), and a run or a drag over it leaves that square out. Before, a House in hand laid on the fire
+ * at every tap the guide asked of the fire.
+ */
+export function lightsGame(game: Game, empire: () => Empire, refused: (r: LightsRefusal) => void, fire: () => { x: number; z: number } | null = () => null): Game {
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
+  const onFire = (e: Edit): boolean => {
+    if (e.type !== 'placeBlock' && e.type !== 'placeFloor' && e.type !== 'setKind') return false;
+    const f = fire();
+    return !!f && keyX(e.cell) === Math.floor(f.x) && keyZ(e.cell) === Math.floor(f.z);
+  };
+  const clear = (edits: readonly Edit[]): readonly Edit[] => (edits.some(onFire) ? edits.filter((e) => !onFire(e)) : edits);
   /** Asks the Empire about edits the game would take (buying a special piece in them if need be); null if refused. */
   const ask = (edits: readonly Edit[]): readonly Edit[] | null => {
     const e = empire();
@@ -85,6 +96,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
     redo: { value: () => travel('redo') },
     can: {
       value(e: Edit): EditResult {
+        if (onFire(e)) return no;
         const v = game.can(e);
         lastRule = v.ok ? null : v.reason;
         if (!v.ok) return v;
@@ -101,6 +113,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
     },
     edit: {
       value(e: Edit): EditResult {
+        if (onFire(e)) return no;
         const v = game.can(e);
         if (!v.ok) return v;
         const ok = ask([e]);
@@ -108,14 +121,16 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
       },
     },
     editAll: {
-      value(edits: readonly Edit[]): number {
+      value(all: readonly Edit[]): number {
+        const edits = clear(all);
         if (edits.length === 0) return 0;
         const ok = ask(edits);
         return ok ? game.editAll(ok) : 0;
       },
     },
     editRun: {
-      value(edits: readonly Edit[]): number {
+      value(all: readonly Edit[]): number {
+        const edits = clear(all);
         if (edits.length === 0) return 0;
         const ok = ask(edits);
         return ok ? game.editRun(ok) : 0;

@@ -102,3 +102,10 @@ Lines 2 to 6.
 ### Asks
 - `src/app/main.ts` (owner): the shipyard card's source could carry the ship's "way built across" state. The
   registry above would then not be needed.
+
+## Director's notes (after the pause, 2026-12-14)
+Line 1 is good. A fresh agent carries on from this Result on the same branch (lights/main merged in first).
+Decided: at a corner where a slow turn would touch, she brings her bow round in place before she stays put
+(never wait for ever where turning works); the search never lays a hairpin (a lane doubling back on itself
+is laid again); the strait is line 3. Ask: yes, `src/app/main.ts` may hand the shipyard card each ship's
+"way built across" state, a few lines only; `src/ui/lights/shipyard.ts` and `ships/way.lines.ts` are yours.

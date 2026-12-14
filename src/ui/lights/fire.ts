@@ -53,6 +53,11 @@ export function createFirePill(o: {
   /** A block was thrown on (the tray's Blocks count moves). */
   burnt?(): void;
   track?(event: string, props: Record<string, string | number>): void;
+  /**
+   * (Home 06b5) The guide's note asks for the fire ("Tap the fire to build it up"): a tap on it builds it up at
+   * once, whatever is in her hand, as the note says. Otherwise a tap opens the pill and a tap on the pill pays.
+   */
+  asked?(): boolean;
 }): FirePill {
   const pill = el('button', { class: 'lc-fire-pill', attrs: { type: 'button', 'data-ui': 'fire-pill', hidden: '' } });
   let offer: FireOffer = null;
@@ -89,6 +94,12 @@ export function createFirePill(o: {
     api.use();
   });
   const unlisten = onFireTap(o.stage, () => {
+    if (o.asked?.() && fireOffer(o.empire())?.kind === 'feed') {
+      // (Home 06b5) The note said tap the fire to build it up: the tap does it (the pill shows the price paid).
+      if (!offer) api.open();
+      api.use();
+      return;
+    }
     if (offer) api.close();
     else api.open();
   });
