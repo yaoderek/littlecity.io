@@ -85,6 +85,10 @@ import { LAMP_REACH, MAX_LAMPS } from './mist';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
 const GROUND_ITEMS = 4;
+/** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
+const FIRST_BUILD_MS = 8;
+/** Longest the loader waits for a big map's first dressing to come (ms). */
+const FIRST_WAIT_MS = 2000;
 
 export type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose, MistMask } from './api';
 export { overrideRegistries, registriesFor } from './registries';
@@ -885,6 +889,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * its own): together a fifth of a town's vertices, in every pass of every frame.
    */
   const unseen = new Map<string, { item: Prop | Actor; span: number }>();
+  /**
+   * (Platform 09b) A big map's first dressing: its items in view are built a few milliseconds a call, behind
+   * the loader (`started` is false until the first dressing has come and they are all built), not all in the
+   * first frame (on seed 7's scenes 150 ms of a 270 ms first frame). 'waiting' until a dressing comes, 'building' while its items in
+   * view are made, 'done' after (and at once on a town's map, or when the loader went before the dressing
+   * came: Free build's islands build as before).
+   */
+  let firstBuild: 'waiting' | 'building' | 'done' = 'waiting';
+  /** `started` has said yes: the loader is gone. When it was first asked (ms; −1 not yet). */
+  let shownYet = false;
+  let firstAsked = -1;
   let spawnCounter = 0;
   let ghostKeys: string[] = [];
   let ghostSlots: number[] = [];
@@ -1205,14 +1220,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     slots.setKind(it.slot, itemKind(item.type, mesh));
     it.drawn = true;
   };
-  /** Draws what has come to be seen since it was planned. */
+  /** Draws what has come to be seen since it was planned (a big map's first dressing: some of it, see firstBuild). */
   const drawSeen = (): void => {
+    const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : Infinity;
     for (const [id, { item, span }] of unseen) {
       const it = items.get(id);
       if (it && !slots.isVisible(it.slot)) continue;
+      if (performance.now() > until) return;
       unseen.delete(id);
       if (it) drawItem(it, item, span);
     }
+    if (firstBuild === 'building') firstBuild = 'done';
   };
 
   /**
@@ -1482,6 +1500,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     setDressing(nextDressing) {
       if (!shape) throw new Error('setDressing before setTown');
       busy = true;
+      if (firstBuild === 'waiting') firstBuild = SIZE_X > MAP_DEFAULT && !shownYet ? 'building' : 'done';
       const t0 = beginRebuild();
       dressing = nextDressing;
       rebuildLayout();
@@ -1807,7 +1826,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return buildsAhead;
     },
     started() {
-      return starting === null;
+      // A big map: the loader waits for the first dressing (a frame or two; never more than FIRST_WAIT_MS).
+      if (firstBuild === 'waiting' && SIZE_X > MAP_DEFAULT && !shownYet) {
+        const now = performance.now();
+        if (firstAsked < 0) firstAsked = now;
+        if (now - firstAsked < FIRST_WAIT_MS) return false;
+      }
+      const yes = starting === null && firstBuild !== 'building';
+      // (Once the shell has been told so, the loader is gone: a first dressing after that builds whole, as it is seen.)
+      if (yes) shownYet = true;
+      return yes;
     },
     render(signals: Signals) {
       // Packed: nothing is drawn, and nothing waited for, until the first frame's shaders are built.

@@ -49,7 +49,7 @@ import { stick } from '@/parts/actors/boats/hull';
 import { rigOf, type ShipKind } from '@/parts/actors/ships/rig';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
 import { findBerths, hullSize, planningField, planningMask, SEA_MARGIN, type Berth } from '@/rules/life/berths.fact';
-import { hullClear, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, sameBytes, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
+import { departureSteps, hullClear, mapEdge, mooringAt, pathAt, pathClear, pivot, planArrival, planDeparture, runToEnd, sameBytes, type HullSize, type Mooring, type Pose, type SeaField, type Voyage } from '@/rules/life/ship-routes';
 import { RAMPS } from '@/style/palette';
 import { PORT } from '@/style/port';
 import { SHIPS } from '@/style/ships';
@@ -117,6 +117,8 @@ export interface Ship {
   voyage: Voyage | null;
   /** Ready to leave but holding at its berth: the way out it will take (an arrival keeps clear of it). */
   outbound: Voyage | null;
+  /** Her stay over: her way out being worked a step a frame (Platform 09b), and the sea, berth and visit it is worked for. */
+  wayOut?: { field: SeaField; m: Mooring; visits: number; cameFrom: number; steps: Generator<void, Voyage | null>; v: Voyage | null; done: boolean } | null;
   s: number;
   speed: number;
   pose: Pose;
@@ -400,6 +402,21 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     return f;
   };
   const r = (ship: Ship, what: string): number => rand(seed, 'ship', ship.id, what, ship.visits);
+  /** Her way out from her berth: over the edge she did not come in by if she can, else any (planDeparture). */
+  function* wayOutSteps(ship: Ship, field: SeaField): Generator<void, Voyage | null> {
+    const m = ship.mooring;
+    return (yield* departureSteps(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'), ship.cameFrom)) ?? (yield* departureSteps(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit')));
+  }
+  const wayOutNow = (ship: Ship, field: SeaField): Voyage | null => runToEnd(wayOutSteps(ship, field));
+  /** Her way out, to be worked a step a frame (stepWayOut). */
+  const wayOutFor = (ship: Ship, field: SeaField): NonNullable<Ship['wayOut']> => ({ field, m: ship.mooring, visits: ship.visits, cameFrom: ship.cameFrom, steps: wayOutSteps(ship, field), v: null, done: false });
+  const stepWayOut = (w: NonNullable<Ship['wayOut']>): void => {
+    const s = w.steps.next();
+    if (s.done) {
+      w.v = s.value;
+      w.done = true;
+    }
+  };
   /** Under way (or about to be): its voyage is a lane others must keep out of. */
   const underWay = (s: Ship): boolean => (s.phase === 'arriving' || s.phase === 'leaving' || s.phase === 'warp-out' || s.phase === 'swing-out') && s.voyage !== null;
   /**
@@ -450,7 +467,10 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
   const setPhase = (ship: Ship, phase: Phase): void => {
     ship.phase = phase;
     ship.t = 0;
-    if (phase !== 'moored') ship.outbound = null;
+    if (phase !== 'moored') {
+      ship.outbound = null;
+      ship.wayOut = null;
+    }
   };
   const yieldFor = (ship: Ship): number => {
     const me = { x: ship.pose.x, z: ship.pose.z, yaw: ship.pose.yaw, stern: ship.hull.stern, bow: ship.hull.bow, halfBeam: ship.hull.halfBeam, speed: ship.speed };
@@ -842,13 +862,25 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         const done = (ship.t >= stay && !night && daylight >= r(ship, 'dawn') * 75 && !ship.held) || ship.orphan || (ship.hurt ?? 0) > 0;
         const want = done && ship.crew!.aboard ? 0 : ship.t > 0.8 ? 1 : 0;
         ship.plankK = Math.max(0, Math.min(1, ship.plankK + (want > ship.plankK ? dt : -dt) / 2.4));
+        // (Platform 09b: from the moment her stay is over, her way out is worked a step a frame while the plank comes
+        // up and the crew come aboard: on a big map it is several searches of the whole sea, 30 ms and more in one
+        // frame. Used below only if it was worked on the very sea, berth and visit she asks on; else asked whole, as
+        // before. The same answer either way, at the same moment.)
+        if (done) {
+          const w = ship.wayOut;
+          if (!w || w.m !== m || w.visits !== ship.visits || w.cameFrom !== ship.cameFrom) ship.wayOut = wayOutFor(ship, fieldFor(ship));
+          else if (!w.done) stepWayOut(w);
+        }
         if (done && ship.crew!.aboard && ship.plankK <= 0) {
           // Its way out, and only once nobody is under way across it: else it holds at its berth.
           ship.t2 += dt;
           if (ship.t2 >= 1) {
             ship.t2 = 0;
             const field = fieldFor(ship);
-            const v = planDeparture(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'), ship.cameFrom) ?? planDeparture(field, ship.hull, m, SHIPS.edgeIn, SEA_MARGIN, r(ship, 'exit'));
+            const w = ship.wayOut;
+            const v = w && w.field === field && w.m === m && w.visits === ship.visits && w.cameFrom === ship.cameFrom ? (w.done ? w.v : runToEnd(w.steps)) : wayOutNow(ship, field);
+            // Asked again in a second if she holds: worked ahead from now, on this sea.
+            ship.wayOut = wayOutFor(ship, field);
             ship.outbound = v;
             if (v && !lanesCross(ship, v, 0)) {
               ship.voyage = v;

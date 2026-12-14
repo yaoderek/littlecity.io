@@ -60,6 +60,7 @@ import { townPlays } from '@/ui/lights/town';
 import type { FindsSource } from '@/ui/lights/finds';
 import { findsFromPlan } from '@/life/lights/finds/finds';
 import { recallSalvage } from '@/life/lights/finds/rowing';
+import { atHelm } from '@/life/lights/at-helm/at-helm';
 import { layBeach, openingFocus } from '@/life/lights/beach';
 import type { Light } from '@/empire/light';
 import { nearestBeacon, setFarBeacon } from '@/life/lights/shore/night';
@@ -430,7 +431,7 @@ function syncJobs(): void {
     tell: (line) => toast.toast(line),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
     announce: (line) => {
-      if (jobs?.frame.active !== 'helm') return false;
+      if (!atHelm()) return false;
       seaNow.helm.announce(line);
       return true;
     },
@@ -746,7 +747,7 @@ function townsSource(boot: LightsBoot): TownsSource {
     traderTop: () => drawnTrader(view.stage),
     // (At the helm her deals wait until the boat is alongside her.)
     boat: () => sea?.boat() ?? null,
-    atHelm: () => jobs?.frame.active === 'helm',
+    atHelm,
   };
 }
 // ── end Interface ──

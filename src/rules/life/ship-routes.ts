@@ -825,6 +825,24 @@ export function planArrival(field: SeaField, h: HullSize, m: Mooring, inset: num
  * to an edge (not `avoid` if it can). `from` replaces the warp point (a ship already under way: no swing).
  */
 export function planDeparture(field: SeaField, h: HullSize, m: Mooring, inset: number, margin: number, pick = 0, avoid = -1, from?: Pose): Voyage | null {
+  return runToEnd(departureSteps(field, h, m, inset, margin, pick, avoid, from));
+}
+
+/** Runs a plan made in steps to its end: its answer. */
+export function runToEnd<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+
+/**
+ * planDeparture in steps (Platform 09b): the very same plan, the very same answer, pausing after each sea search
+ * and each way tried, so a ship waiting alongside can work her way out a little each frame (src/life/ships/visit.ts)
+ * and not in one frame of 30 ms or more on a big map. Run to its end with `runToEnd`. The field must not change
+ * between steps (the caller starts again on a new one).
+ */
+export function* departureSteps(field: SeaField, h: HullSize, m: Mooring, inset: number, margin: number, pick = 0, avoid = -1, from?: Pose): Generator<void, Voyage | null> {
   const len = h.bow - h.stern;
   const r = h.halfBeam + margin;
   const warp: Pose = { x: m.wx, z: m.wz, yaw: m.yaw };
@@ -839,6 +857,7 @@ export function planDeparture(field: SeaField, h: HullSize, m: Mooring, inset: n
         const clear: Pt = [s0.x + hx * len * (run + 1) + m.ox * out, s0.z + hz * len * (run + 1) + m.oz * out];
         if (field.at(clear[0], clear[1]) < r) continue;
         const g = graphFrom(field, clear, r);
+        yield;
         let ends = edgePoints(field, inset, r).filter((e) => g.cost[columnIndex(Math.floor(e.x), Math.floor(e.z))]! < Infinity);
         ends.sort((a, b) => g.cost[columnIndex(Math.floor(a.x), Math.floor(a.z))]! - g.cost[columnIndex(Math.floor(b.x), Math.floor(b.z))]! || a.side - b.side || a.x + a.z - b.x - b.z);
         if (avoid >= 0 && ends.some((e) => e.side !== avoid)) ends = ends.filter((e) => e.side !== avoid);
@@ -858,6 +877,7 @@ export function planDeparture(field: SeaField, h: HullSize, m: Mooring, inset: n
           if (pathClear(field, h, path, NEAR, 0, near) && pathClear(field, h, path, margin, near, Math.max(near, path.length - out))) {
             return { path, edge: { ...e, yaw: e.yaw + Math.PI }, swing: from ? 0 : sense * swing, swung: s0, tow: 0 };
           }
+          yield;
         }
       }
     }
@@ -873,7 +893,7 @@ export function planDeparture(field: SeaField, h: HullSize, m: Mooring, inset: n
     for (const turn of [sense * Math.PI, -sense * Math.PI]) {
       if (!swingClear(field, h, towed, mid, 0, turn, NEAR)) continue;
       const turned = pivot(towed, mid, turn);
-      const v = planDeparture(field, h, m, inset, margin, pick, avoid, turned);
+      const v = yield* departureSteps(field, h, m, inset, margin, pick, avoid, turned);
       if (v) return { ...v, swing: turn, swung: turned, tow };
     }
   }
