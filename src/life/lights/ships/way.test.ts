@@ -5,6 +5,7 @@ import { layRound } from '@/empire/voyage/keepoff';
 import { hullOf, type Solid } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import { SeaRoute, TraderBoat } from '../towns/trader';
+import { clearMooring } from './fleet.system';
 import { Ply } from './ply';
 import way from './way.lines';
 
@@ -80,5 +81,22 @@ describe('Sea 19c: every lane gets there', () => {
 
   test("her card's line is in all nine languages", () => {
     for (const lang of ['en', 'zh', 'es', 'fr', 'pt', 'ja', 'ko', 'de', 'tr'] as const) expect((way.byLang[lang] as Record<string, string>)['way.walled']?.length ?? 0).toBeGreaterThan(10);
+  });
+});
+
+describe('Sea 19c: an idle ship saved lying in a quay or a pier', () => {
+  test('her mooring is moved out to open water where her whole hull lies clear; on open water it stays as it was', () => {
+    // A pier from the shore (x < 2) out to x 20, rows 30 and 31; her mooring saved across it.
+    const solid: Solid = (x, z) => x < 2 || z < 1 || x >= SIZE - 1 || z >= SIZE - 1 || (x < 20 && z >= 30 && z < 32);
+    const saved = { x: 12, z: 30.5, yaw: Math.PI / 2 };
+    const at = clearMooring(saved, 'cog', solid);
+    expect(at).not.toBe(saved);
+    const heading = (((at.yaw * 180) / Math.PI + 180) % 360 + 360) % 360;
+    expect(depthIn(solid, { x: at.x, z: at.z, heading, long: LONG, beam: BEAM })).toBeLessThanOrEqual(SOLID_TOL);
+    expect(Math.hypot(at.x - saved.x, at.z - saved.z)).toBeLessThan(6);
+    const open = { x: 40, z: 40, yaw: 1 };
+    expect(clearMooring(open, 'cog', solid)).toBe(open);
+    // No voyage yet: where it was.
+    expect(clearMooring(saved, 'cog', null)).toBe(saved);
   });
 });
