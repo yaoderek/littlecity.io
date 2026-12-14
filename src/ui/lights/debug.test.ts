@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { createEmpire, type Empire } from '@/empire/lights-api';
 import { createDebugClock, keepTopped, NEVER_SHORT, sceneLink } from '@/app/debug';
-import { createFps, debugActions, isPanelKey, SKY_PICKS, SPEED_PICKS, type DebugPanelHost, type SkyPick } from './debug';
+import { HELM_VIEW } from '@/empire/jobs/helm';
+import { CURSOR, cursorTurn } from '@/life/lights/sea/eye';
+import { CAMERA_KNOBS, createFps, debugActions, isPanelKey, SKY_PICKS, SPEED_PICKS, stepKnob, type DebugPanelHost, type SkyPick } from './debug';
 import { stormSearch, stormSkipped } from './debug-address';
 
 function host(e: Empire | null): DebugPanelHost & { skies: SkyPick[]; raids: number; q: string; holds: [string, boolean][] } {
@@ -116,5 +118,27 @@ describe('the controls', () => {
     let v = 0;
     for (let i = 0; i <= 120; i++) v = f.tick(i * (1000 / 60));
     expect(Math.round(v)).toBe(60);
+  });
+});
+
+describe('the Camera row (Fighting 10c)', () => {
+  it('sets the helm view live, within limits', () => {
+    const was = { ...HELM_VIEW }, still = CURSOR.still;
+    const [turn, middle, zin, zout] = CAMERA_KNOBS;
+    expect(stepKnob(turn!, 1)).toBe(was.turn + 15);
+    expect(HELM_VIEW.turn).toBe(was.turn + 15);
+    // A bigger dead middle: a cursor that turned the view no longer does.
+    expect(cursorTurn(1100, 1440)).toBeGreaterThan(0);
+    for (let i = 0; i < 6; i++) stepKnob(middle!, 1);
+    expect(CURSOR.still).toBeCloseTo(still + 0.3, 5);
+    expect(cursorTurn(1100, 1440)).toBe(0);
+    for (let i = 0; i < 40; i++) stepKnob(middle!, 1);
+    expect(CURSOR.still).toBe(0.85);
+    for (let i = 0; i < 40; i++) stepKnob(zin!, -1);
+    expect(HELM_VIEW.minZoom).toBe(0.2);
+    stepKnob(zout!, 1);
+    expect(HELM_VIEW.maxZoom).toBeCloseTo(was.maxZoom + 0.2, 5);
+    Object.assign(HELM_VIEW, was);
+    CURSOR.still = still;
   });
 });

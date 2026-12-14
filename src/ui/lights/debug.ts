@@ -9,9 +9,13 @@
 // The backquote key (`) opens and closes it too. Open, a card the welcome card's size stands above the button.
 //
 // What it changes goes through what is already there: the rules' own hooks (Empire.debug: topUp, openAll;
-// holdRaids), the sky's glideTime, the debug clock's speed, the defence's raid(), and the address.
+// holdRaids), the sky's glideTime, the debug clock's speed, the defence's raid(), and the address. (Fighting 10c) The
+// Camera row sets the helm's view live: HELM_VIEW (src/empire/jobs/helm.ts) and the cursor's dead middle (CURSOR,
+// src/life/lights/sea/eye.ts), both plain objects read every frame; a reload puts them back.
 
+import { HELM_VIEW } from '@/empire/jobs/helm';
 import type { Empire } from '@/empire/lights-api';
+import { CURSOR } from '@/life/lights/sea/eye';
 import { el, iconButton } from '../dom';
 import { stormSearch, stormSkipped } from './debug-address';
 import './debug.css';
@@ -28,6 +32,31 @@ export const SKY_PICKS: readonly { pick: SkyPick; label: string }[] = [
 export const SPEED_PICKS = [1, 2, 4, 10] as const;
 export const GOLD_STEP = 1000;
 export const BLOCKS_STEP = 50;
+
+/** (Fighting 10c) One of the helm's camera numbers, stepped by − and + within its limits. */
+export interface CameraKnob {
+  label: string;
+  get(): number;
+  set(v: number): void;
+  step: number;
+  min: number;
+  max: number;
+  /** The number as the panel writes it. */
+  show(v: number): string;
+}
+export const CAMERA_KNOBS: readonly CameraKnob[] = [
+  { label: 'Edge turn', get: () => HELM_VIEW.turn, set: (v) => void (HELM_VIEW.turn = v), step: 15, min: 15, max: 360, show: (v) => `${v}°/s` },
+  { label: 'Dead middle', get: () => CURSOR.still, set: (v) => void (CURSOR.still = v), step: 0.05, min: 0, max: 0.85, show: (v) => `${Math.round(v * 100)}% wide` },
+  { label: 'Zoom in to', get: () => HELM_VIEW.minZoom, set: (v) => void (HELM_VIEW.minZoom = v), step: 0.05, min: 0.2, max: 1, show: (v) => `${v.toFixed(2)}×` },
+  { label: 'Zoom out to', get: () => HELM_VIEW.maxZoom, set: (v) => void (HELM_VIEW.maxZoom = v), step: 0.2, min: 1, max: 6, show: (v) => `${v.toFixed(1)}×` },
+];
+/** A knob moved one step down (−1) or up (+1), held within its limits; the new number. */
+export function stepKnob(k: CameraKnob, dir: -1 | 1): number {
+  const v = Math.max(k.min, Math.min(k.max, Math.round((k.get() + dir * k.step) / k.step) * k.step));
+  const clean = Math.round(v * 1000) / 1000;
+  k.set(clean);
+  return clean;
+}
 
 /** What the panel is handed by the shell (main.ts): every handle it uses, nothing else. */
 export interface DebugPanelHost {
@@ -147,6 +176,13 @@ export function mountDebugPanel(parent: HTMLElement, host: DebugPanelHost, link:
     return wrap;
   };
 
+  /** (Fighting 10c) A camera number: its name and value, and − and + beside it. */
+  const knob = (k: CameraKnob): HTMLElement => {
+    const val = el('span', { class: 'lc-debug-knob-val', text: k.show(k.get()) });
+    const move = (dir: -1 | 1) => () => void (val.textContent = k.show(stepKnob(k, dir)));
+    return el('span', { class: 'lc-debug-knob' }, [el('span', { class: 'lc-debug-knob-name', text: k.label }), val, btn('−', move(-1), { 'aria-label': `${k.label} down` }), btn('+', move(1), { 'aria-label': `${k.label} up` })]);
+  };
+
   const live = el('span', { class: 'lc-debug-live', text: '…' });
   const raidSays = el('span', { class: 'lc-debug-note' });
   const scenes = el('div', { class: 'lc-debug-scenes', text: 'Loading…' });
@@ -173,6 +209,7 @@ export function mountDebugPanel(parent: HTMLElement, host: DebugPanelHost, link:
       }),
       raidSays,
     ),
+    row('Camera at the helm', ...CAMERA_KNOBS.map(knob)),
     row('Storm', check('Skip the opening storm', stormSkipped(host.search()), act.skipStorm)),
     row('Scenes', scenes),
   );
