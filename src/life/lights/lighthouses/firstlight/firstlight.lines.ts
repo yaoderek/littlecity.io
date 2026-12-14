@@ -1,5 +1,6 @@
-// Firstlight's one line: its gift named once, as a one-time reward reads, in all nine languages. Nothing shows
-// it yet (Lighthouses 05 shows a gift). Its name in the chain is the chain's own line (chain.lines.ts).
+// Firstlight's one line: its gift named once, as a one-time reward reads, in all nine languages; the stack of
+// blocks beside the keeper's hut (firstlight.show.ts) is that gift, gone home when it is lit. Its name in the
+// chain is the chain's own line (chain.lines.ts).
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('firstlight', {

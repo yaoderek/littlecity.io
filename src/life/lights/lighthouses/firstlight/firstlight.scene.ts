@@ -1,6 +1,6 @@
 // Firstlight's prepared scene: `?empire=new&ready=firstlight`. The voyage's scene (chapter 3), the first boat
 // fitted out and lying off number 1 with 1,000 gold, the helm not taken, so the relight offer shows at once:
-// "Relight Firstlight · 900 gold".
+// "Relight Firstlight · 400 gold".
 //
 // `lieOff` is the three first lighthouses' scenes' one helper (dry-lamp and fallen-tower import it): what is
 // already lit, carried up or aboard is WRITTEN into the save the scene starts from (`relit`, `chain.given`,
@@ -88,7 +88,7 @@ export function lieOff({ st, state, look }: SceneKit, o: LieOff): SceneKit['look
 export default defineScene({
   id: 'firstlight',
   name: 'Firstlight',
-  sees: 'The fitted first boat lying off Firstlight (number 1) with 1,000 gold, the helm not taken: the pill "Relight Firstlight · 900 gold". Tap it: lit, and the keeper\'s store, 24 blocks, comes home.',
+  sees: 'The fitted first boat lying off Firstlight (number 1) with 1,000 gold, the helm not taken: the pill "Relight Firstlight · 400 gold". Tap it: lit, and the keeper\'s store, 24 blocks, comes home.',
   from: 'voyage',
   make: (kit) => lieOff(kit, { n: N, gold: 1000 }),
 });
