@@ -57,9 +57,9 @@ describe('every producer of the table is a real building', () => {
 });
 
 describe('staffing', () => {
-  test('Hands wanted: each worker takes the shut producer nearest their own door; one nobody can reach in 40 steps is shut', () => {
+  test('every place works (Home 12): each worker comes from the home by it; one nobody lives near works too', () => {
     const e = createEmpire(1, null, 0);
-    // Two homes of two (people 0 and 3 work); a stall by each home, and one at the far corner.
+    // Two homes of two; a stall by each home, and one at the far corner.
     played((b) => {
       b.house(6, 6, { w: 2, d: 2 }).house(30, 6, { w: 2, d: 2 });
       b.put('stall', 30, 10).put('stall', 6, 10).put('stall', 42, 42);
@@ -69,8 +69,10 @@ describe('staffing', () => {
     const stall = (x: number) => e.producers().find((p) => p.kind === 'stall' && keyX(p.at) >= x - 1 && keyX(p.at) <= x + 1)!;
     expect(stall(6).staffed).toBe(true);
     expect(stall(30).staffed).toBe(true);
-    expect(stall(42)).toMatchObject({ staffed: false, worker: null, rate: 0 });
-    // Each worker went to the stall by their own door.
+    // (Home 12) Nobody lives within 40 steps of the far stall: it works all the same, its worker from the nearest home.
+    expect(stall(42).staffed).toBe(true);
+    expect(stall(42).worker).not.toBeNull();
+    // Each worker comes to the stall from the door by it.
     expect(Math.abs(keyX(stall(6).worker!) - 6)).toBeLessThanOrEqual(3);
     expect(Math.abs(keyX(stall(30).worker!) - 30)).toBeLessThanOrEqual(3);
   });
@@ -139,15 +141,20 @@ describe('chains', () => {
       const e = createEmpire(1, null, 0);
       played((b) => {
         build(b);
-        b.house(30, 30, { w: 4, d: 2 }); // 4 people: 2 workers, and too few to feel a want
+        b.house(30, 30, { w: 4, d: 2 }); // 4 people, too few to feel a want
       }, e);
       play(e, BOAT_EVERY * 3);
-      return e.rate / happinessFactor(e.happiness); // before happiness (Home 03: the near orchard's apples are eaten)
+      // Before happiness (Home 03: the near orchard's apples are eaten); and the apples' own link.
+      const apples = e.links().find((l) => l.good === 'apples')!;
+      return { rate: e.rate / happinessFactor(e.happiness), apples: apples.rate / happinessFactor(e.happiness), share: apples.share };
     };
     const rn = rateOf(orchardAndShop(15));
     const rf = rateOf(orchardAndShop(36));
-    expect(rn).toBeGreaterThan(rf);
-    expect(rn - rf).toBeCloseTo(CHAIN_UNIT * GOOD_VALUE.apples * (n.share - f.share), 5);
+    expect(rn.rate).toBeGreaterThan(rf.rate);
+    // (Home 12) The orchard's hives work too, and their honey shares the shop's counter: the apples' link is
+    // worth its share of what the counter sells.
+    expect(rn.apples - rf.apples).toBeCloseTo(CHAIN_UNIT * GOOD_VALUE.apples * (rn.share - rf.share), 5);
+    expect(rn.share).toBeGreaterThan(rf.share);
   });
 
   test("the links are given to the town to show, with both ends' cells", () => {
@@ -160,7 +167,9 @@ describe('chains', () => {
     const l = e.links().find((x) => x.good === 'apples')!;
     expect(l).toBeDefined();
     expect(l.rate).toBeGreaterThan(0);
-    expect(e.producers().find((p) => p.key === l.to)!.rate).toBeCloseTo((RATE.shop + l.rate / happinessFactor(e.happiness)) * happinessFactor(e.happiness), 5);
+    // (Home 12) Every link into the shop counts (the hives' honey too, as they work now).
+    const into = e.links().filter((x) => x.to === l.to).reduce((a, x) => a + x.rate / happinessFactor(e.happiness), 0);
+    expect(e.producers().find((p) => p.key === l.to)!.rate).toBeCloseTo((RATE.shop + into) * happinessFactor(e.happiness), 5);
   });
 });
 
@@ -176,8 +185,9 @@ describe('ripe bonuses', () => {
     e.on('ripe', (p) => ripened.push(p.key));
     played(orchard, e);
     const at = play(e, RIPEN + FIRST_BOAT + 5);
-    expect(ripened.length).toBe(1);
-    const r = e.ripe()[0]!;
+    // (Home 12) The orchard's hives work too, and ripen beside it: the orchard's own crop is the one tapped here.
+    expect(ripened.filter((k) => k.startsWith('orchard@')).length).toBe(1);
+    const r = e.ripe().find((x) => x.kind === 'orchard')!;
     expect(r.kind).toBe('orchard');
     const paid: { at: number; gold: number; why?: string }[] = [];
     e.on('earned', (p) => p.why !== 'rate' && paid.push(p));
@@ -188,14 +198,14 @@ describe('ripe bonuses', () => {
     // (Home 10b) Paid now, the whole of it, at the crop's cell, why 'gather'.
     expect(e.gold).toBe(before + g.gold);
     expect(paid).toEqual([{ at: g.stops[0], gold: g.gold, why: 'gather' }]);
-    expect(e.ripe().length).toBe(0);
+    expect(e.ripe().filter((x) => x.kind === 'orchard').length).toBe(0);
     expect(e.gather(r.key, 'tap')).toBeNull();
     for (let i = 0; i < g.stops.length; i++) e.carried(g.id, i);
     e.carried(g.id, g.stops.length - 1);
     expect(e.gold).toBe(before + g.gold);
     // A job gathers half as much again, and is paid when it is carried in, as before.
     const t = play(e, RIPEN + 5, at);
-    const j = e.gather(e.ripe()[0]!.key, 'job')!;
+    const j = e.gather(e.ripe().find((x) => x.kind === 'orchard')!.key, 'job')!;
     expect(j.gold).toBe(Math.round(g.gold * RIPE_BY_JOB));
     const was = e.gold;
     for (let i = 0; i < j.stops.length - 1; i++) e.carried(j.id, i);
@@ -213,12 +223,13 @@ describe('ripe bonuses', () => {
     const e = createEmpire(1, null, 0);
     played(orchard, e);
     let at = play(e, RIPEN * 10);
-    expect(e.ripe().length).toBe(1);
+    const orchardRipe = () => e.ripe().filter((x) => x.kind === 'orchard');
+    expect(orchardRipe().length).toBe(1);
     const before = e.gold;
-    const g = e.gather(e.ripe()[0]!.key, 'tap')!;
+    const g = e.gather(orchardRipe()[0]!.key, 'tap')!;
     expect(e.gold).toBe(before + g.gold);
     at = play(e, RIPEN * 2, at);
-    const j = e.gather(e.ripe()[0]!.key, 'job')!;
+    const j = e.gather(orchardRipe()[0]!.key, 'job')!;
     const was = e.gold;
     play(e, 100, at);
     expect(e.gold).toBeGreaterThanOrEqual(was + j.gold);

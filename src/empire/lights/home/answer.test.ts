@@ -1,9 +1,10 @@
-// (Home 06d) What answers a wish (./answer.ts, `Empire.wishAnswer`): a piece to build, a piece nearer, or hands.
+// (Home 06d) What answers a wish (./answer.ts, `Empire.wishAnswer`): a piece to build, or a piece nearer (Home 12:
+// never hands, as every place works).
 
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import type { ProducerKind } from '../../lights-api';
-import { answerTo, sellersOf, workersOf, type AnswerIn } from './answer';
+import { answerTo, sellersOf, type AnswerIn } from './answer';
 import type { Found } from './gold';
 import { played, play } from '../testing';
 import { BOAT_EVERY, EATEN } from './tuning';
@@ -12,7 +13,7 @@ const at = (x: number, z: number) => key(x, 1, z);
 const p = (k: ProducerKind, x: number, z: number): Found => ({ key: `${k}@${x},${z}`, kind: k, anchor: at(x, z), at: at(x, z), base: 1, age: 0, cells: [at(x, z)], structure: null });
 const DOOR = at(10, 10);
 const ask = (o: Partial<AnswerIn> & Pick<AnswerIn, 'wish'>): ReturnType<typeof answerTo> =>
-  answerTo({ found: [], staffed: new Set(), people: 12, offered: () => true, ...o });
+  answerTo({ found: [], staffed: new Set(), offered: () => true, ...o });
 
 describe('answerTo', () => {
   test('nothing makes the good: build its maker (named, offered or not)', () => {
@@ -47,28 +48,13 @@ describe('answerTo', () => {
     expect(ask({ wish: { at: DOOR, good: 'apples', why: 'far', build: null, entry: null }, found: [orchard], staffed: new Set([orchard.key]) })).toMatchObject({ kind: 'nearer', piece: 'stall', nearest: null });
   });
 
-  test('hands: the maker shut, or a seller near the door shut; short by workers, and the people that bring the next', () => {
+  test('never hands (Home 12): a maker or a seller the rules would once have left shut answers as at work', () => {
     const orchard = p('orchard', 40, 10), field = p('wheat-field', 12, 10), stall = p('stall', 14, 10);
-    // Five producers, 12 people: four workers, one short; the 13th person works.
     const found = [orchard, field, stall, p('windmill', 50, 10), p('bakery', 52, 10)];
-    expect(workersOf(12)).toBe(4);
-    expect(workersOf(13)).toBe(5);
-    expect(ask({ wish: { at: DOOR, good: 'grain', why: 'far', build: null, entry: null }, found, staffed: new Set([orchard.key, stall.key]) })).toEqual({
-      kind: 'hands',
-      good: 'grain',
-      piece: { key: field.key, kind: 'wheat-field', at: field.at },
-      short: 1,
-      people: 1,
-    });
-    expect(ask({ wish: { at: DOOR, good: 'apples', why: 'far', build: null, entry: null }, found, staffed: new Set([orchard.key]), people: 9 })).toEqual({
-      kind: 'hands',
-      good: 'apples',
-      piece: { key: stall.key, kind: 'stall', at: stall.at },
-      short: 2,
-      people: 1,
-    });
-    // Workers enough but this one shut (nobody lives within reach): no people short.
-    expect(ask({ wish: { at: DOOR, good: 'grain', why: 'far', build: null, entry: null }, found: [field], staffed: new Set(), people: 3 })).toMatchObject({ kind: 'hands', short: 0, people: 0 });
+    // Nothing given as staffed: the field is the grain's maker all the same, nearer than EATEN.source or not.
+    expect(ask({ wish: { at: DOOR, good: 'grain', why: 'far', build: null, entry: null }, found })).toMatchObject({ kind: 'nearer', piece: 'wheat-field' });
+    // The Stall by the door, once shut: the answer is a seller nearer, fed from the orchard.
+    expect(ask({ wish: { at: DOOR, good: 'apples', why: 'far', build: null, entry: null }, found, staffed: new Set([orchard.key]) })).toMatchObject({ kind: 'nearer', piece: 'stall', from: { key: orchard.key } });
   });
 });
 

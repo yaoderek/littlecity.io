@@ -92,9 +92,9 @@ describe('gold', () => {
     expect(t.world.blocks.size).toBe(5);
     const stall = e.producers().find((p) => p.kind === 'stall');
     expect(stall).toBeDefined();
-    // Nobody lives here yet: nobody works it.
-    expect(stall!.staffed).toBe(false);
-    expect(e.rate).toBe(0);
+    // (Home 12) Nobody lives here yet, and it works at once: no worker is waited for.
+    expect(stall!.staffed).toBe(true);
+    expect(stall!.worker).not.toBeNull();
     const at = play(e, FIRST_BOAT + 2);
     expect(e.people).toBeGreaterThan(0);
     expect(e.producers().find((p) => p.kind === 'stall')!.staffed).toBe(true);

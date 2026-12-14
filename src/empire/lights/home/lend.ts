@@ -2,8 +2,8 @@
 //
 // A hand is a spar on the beach in the first night, a ripe crop, or a tree in the light. `lend` sends the
 // nearest free person by the walk and holds them for that hand; `lent` pays once, when the work is done.
-// Free people: those living in a home who are not its workers nor a taught trade's, and, until two are awake
-// in homes, the castaways by the fire. Who is held lives only in the session (a reload sends nobody).
+// Free people: those living in a home who are not a taught trade's (Home 12: a place's worker is part of the
+// place and takes nobody from a home), and, until two are awake in homes, the castaways by the fire. Who is held lives only in the session (a reload sends nobody).
 
 import { type CellKey, key, keyX, keyZ } from '@/core/grid';
 import type { Hand, Lend } from '../../lights-api';
@@ -94,7 +94,7 @@ export function lendingOf(ctx: Ctx, r: LendRules): Lending {
       else by.set(cell, { cell, node, free: n, home });
     };
     const busy = new Map<CellKey, number>();
-    for (const p of ctx.list) if (p.worker !== null && p.worker !== undefined && p.kind !== 'fisher' && p.kind !== 'route') busy.set(p.worker, (busy.get(p.worker) ?? 0) + 1);
+    // (Home 12) A place's own worker takes nobody from a home: only the taught trades are busy.
     for (const t of Object.values(s.taught)) if (t) busy.set(t.home, (busy.get(t.home) ?? 0) + 1);
     const filled = r.filled();
     for (const h of ctx.homeList) {

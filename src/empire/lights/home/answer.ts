@@ -5,10 +5,8 @@
 // EATEN.seller steps of the door, or from its own staffed maker within EATEN.source. So for a home's wish:
 //
 //   nothing makes the good                    build: the maker (`wishesOf` names it, the first offered)
-//   its makers stand, none staffed            hands: the maker nearest the door is shut for want of a worker
-//   a seller can hold it (apples, loaves…)    a seller of that kind standing in reach but shut: hands on it;
-//                                             else nearer: a seller (the Stall first) within EATEN.seller steps
-//                                             of the door, fed from the staffed maker nearest the door
+//   a seller can hold it (apples, loaves…)    nearer: a seller (the Stall first) within EATEN.seller steps
+//                                             of the door, fed from the maker nearest the door
 //   no seller holds it (grain, flour)         nearer: its maker itself within EATEN.source steps of the door
 //
 // The range is steps on foot from the door (the interface marks squares within it: steps along the grid are the
@@ -22,7 +20,7 @@ import { MAKES, placesOf } from './chains';
 import { MAKER } from './goods';
 import type { Found } from './gold';
 import type { Walks } from './staff';
-import { CARRY, EATEN, PEOPLE_PER_WORKER } from './tuning';
+import { CARRY, EATEN } from './tuning';
 
 /** The sellers, the one the player is offered first first (the Stall is on the bar from the orchard on). */
 const SELLER_ORDER: readonly ProducerKind[] = ['stall', 'inn', 'shop', 'bakery'];
@@ -30,10 +28,8 @@ const SELLER_ORDER: readonly ProducerKind[] = ['stall', 'inn', 'shop', 'bakery']
 export interface AnswerIn {
   wish: Pick<Wish, 'at' | 'good' | 'why' | 'build' | 'entry'>;
   found: readonly Found[];
-  /** Producer keys staffed now. */
+  /** Producer keys staffed now (Home 12: every place works, so all of them). */
   staffed: ReadonlySet<string>;
-  /** People counted now (every PEOPLE_PER_WORKER-th, from the first, works). */
-  people: number;
   /** Whether the player is offered a producer kind now. */
   offered(kind: ProducerKind): boolean;
   /** Steps on foot from the home's door to each producer reached (`walkSteps`); absent: along the grid. */
@@ -78,8 +74,6 @@ export function sellersOf(good: Good): ProducerKind[] {
   return SELLER_ORDER.filter((k) => takers.includes(k) && !(k === 'bakery' && good === 'flour'));
 }
 
-/** Workers `people` make (the first person works, then every PEOPLE_PER_WORKER-th). */
-export const workersOf = (people: number): number => Math.ceil(Math.max(0, people) / PEOPLE_PER_WORKER);
 
 interface Near {
   p: Found;
@@ -98,14 +92,6 @@ function nearest(i: AnswerIn, ps: readonly Found[]): Near | null {
 }
 const said = (n: Near) => ({ key: n.p.key, at: n.p.at, steps: n.steps, onFoot: n.onFoot });
 
-function hands(i: AnswerIn, p: Found): WishAnswer {
-  const workers = workersOf(i.people);
-  const short = Math.max(0, i.found.length - workers);
-  // (No worker short: the workers are there, but none lives within WORK_REACH steps of this one.)
-  const people = short > 0 ? PEOPLE_PER_WORKER * workers + 1 - i.people : 0;
-  return { kind: 'hands', good: i.wish.good, piece: { key: p.key, kind: p.kind, at: p.at }, short, people };
-}
-
 /** What would answer a home's wish. */
 export function answerTo(i: AnswerIn): WishAnswer {
   const { wish: w, found } = i;
@@ -116,19 +102,15 @@ export function answerTo(i: AnswerIn): WishAnswer {
     const piece = w.build ?? maker;
     return { kind: 'build', good, piece, entry: w.entry ?? null, offered: i.offered(piece) };
   }
-  const working = makers.filter((p) => i.staffed.has(p.key));
-  if (working.length === 0) return hands(i, nearest(i, makers)!.p);
+  // (Home 12) Every place works: no maker or seller is ever shut, so no answer is "hands" any more.
+  const staffed = makers.filter((p) => i.staffed.has(p.key));
+  const working = staffed.length > 0 ? staffed : makers;
   const kinds = sellersOf(good);
   if (kinds.length === 0) {
     const n = nearest(i, working)!;
     return { kind: 'nearer', good, piece: maker, within: { at: w.at, steps: EATEN.source }, nearest: said(n), from: null };
   }
   const sellers = found.filter((p) => kinds.includes(p.kind));
-  const shut = nearest(
-    i,
-    sellers.filter((p) => !i.staffed.has(p.key)),
-  );
-  if (shut && shut.steps <= EATEN.seller) return hands(i, shut.p);
   const n = nearest(i, sellers);
   const f = nearest(i, working)!;
   return {

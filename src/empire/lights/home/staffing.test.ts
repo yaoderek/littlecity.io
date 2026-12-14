@@ -1,85 +1,173 @@
-// (Home 06e, line 3) Hands in the order built, hives last: a worker goes to the oldest unstaffed piece first; a
-// hive is staffed only when every other piece is; a piece that has a worker keeps it when a newer piece goes up.
-// Staffing is not kept in a save (it is worked out each look), so an old town re-staffs by this order on load.
+// (Home 12) Every place works: no worker mechanic. A Mill built with one House pays; ten places with three
+// people all pay; a new town's places pay; no place is ever shut (`isShut`), and each place's drawn worker
+// comes from the nearest lived-in home of its town (else its own spot). Staffing is not kept in a save (it is
+// worked out each look), so a town saved with shut places opens with every one of them working.
 
 import { describe, expect, test } from 'vitest';
 import { key, type CellKey } from '@/core/grid';
 import type { TownBuilder } from '@/scenario/builder';
-import { createEmpire, type ProducerKind } from '../../lights-api';
+import { isShut } from '@/life/lights/work/shut';
+import { createEmpire, type Empire } from '../../lights-api';
+import saved from '../sea/fixtures/save-2026-12-13.json';
 import type { Found } from './gold';
-import { staff, staffOrder, type Home, type Walks } from './staff';
+import { workDoors, type Home, type Walks } from './staff';
 import { play, town } from '../testing';
+import { BOAT_EVERY } from '../tuning';
 
 const at = (x: number, z: number): CellKey => key(x, 1, z);
-const piece = (kind: ProducerKind, x: number, z: number, age: number): Found => ({ key: kind, kind, anchor: at(x, z), at: at(x, z), base: 1, age, cells: [at(x, z)], structure: null });
+const piece = (kind: Found['kind'], x: number, z: number, age: number): Found => ({ key: `${kind}@${x}`, kind, anchor: at(x, z), at: at(x, z), base: 1, age, cells: [at(x, z)], structure: null });
 const noWalks: Walks = { nav: null, at: new Map(), door: new Map() };
-const homes: Home[] = [{ id: 1, door: at(10, 10), cap: 30 }];
-/** The first town's pieces, oldest first, and the hives the orchard brings (as old as the orchard). */
-const first = [piece('orchard', 14, 10, 0), piece('stall', 12, 12, 1), piece('wheat-field', 11, 10, 2), piece('windmill', 11, 11, 3), piece('bakery', 10, 12, 4), piece('hives', 14, 11, 0)];
-const staffedWith = (people: number, found = first) => [...staff(found, homes, noWalks, people).keys()].sort();
 
-describe('hands in the order built, hives last', () => {
-  test('the order: built, hives last', () => {
-    expect(staffOrder(first).map((p) => p.kind)).toEqual(['orchard', 'stall', 'wheat-field', 'windmill', 'bakery', 'hives']);
+describe('work doors: every place, whatever the people', () => {
+  const homes: Home[] = [
+    { id: 1, door: at(10, 10), cap: 4 },
+    { id: 2, door: at(60, 10), cap: 4 },
+  ];
+  const first = [piece('orchard', 14, 10, 0), piece('stall', 12, 12, 1), piece('wheat-field', 11, 10, 2), piece('windmill', 11, 11, 3), piece('bakery', 10, 12, 4), piece('hives', 14, 11, 0)];
+
+  test('every piece gets a door, the hives too, a piece 90 steps off too', () => {
+    const far = piece('orchard', 150, 10, 5);
+    const doors = workDoors([...first, far], homes, noWalks);
+    expect(doors.size).toBe(first.length + 1);
+    for (const p of first) expect(doors.get(p.key)).toBe(at(10, 10));
+    expect(doors.get(far.key)).toBe(at(60, 10)); // the nearest home, at any distance
   });
 
-  test('twelve people (four workers): the oldest four; the newest piece and the hive wait', () => {
-    expect(staffedWith(12)).toEqual(['orchard', 'stall', 'wheat-field', 'windmill']);
+  test('the nearest lived-in home is preferred to a nearer empty one; with none lived in, the nearest home', () => {
+    const p = piece('stall', 58, 10, 0);
+    expect(workDoors([p], homes, noWalks, new Set([1])).get(p.key)).toBe(at(10, 10));
+    expect(workDoors([p], homes, noWalks, new Set()).get(p.key)).toBe(at(60, 10));
   });
 
-  test('thirteen people (five workers): the bakery too; the hive waits for every other piece', () => {
-    expect(staffedWith(13)).toEqual(['bakery', 'orchard', 'stall', 'wheat-field', 'windmill']);
-    expect(staffedWith(16)).toHaveLength(6);
-  });
-
-  test('a piece that has a worker keeps it when a newer piece goes up nearer the worker', () => {
-    const old = piece('orchard', 40, 10, 0);
-    expect(staffedWith(1, [old])).toEqual(['orchard']);
-    expect(staffedWith(1, [old, piece('stall', 10, 11, 5)])).toEqual(['orchard']);
-  });
-
-  test('an older piece nobody can walk to stays shut, and the next takes the worker', () => {
-    expect(staffedWith(1, [piece('orchard', 90, 10, 0), piece('stall', 10, 11, 5)])).toEqual(['stall']);
+  test('a town with no home: the worker is at the place itself', () => {
+    const p = piece('stall', 40, 40, 0);
+    expect(workDoors([p], [], noWalks).get(p.key)).toBe(p.at);
   });
 });
 
-/** The first town laid in the order a player builds it: orchard, Stall, wheat field, Windmill, bakery, houses. */
-const firstTown = (b: TownBuilder) => {
+/** An Empire in chapter 2 that knows gold and has sold, with `people` people (and the first night done). */
+function known(people: number, chapter = 2, from: Record<string, unknown> | null = null): Empire {
+  const base = (from ?? createEmpire(1, null, 0).snapshot()) as Record<string, unknown> & { night: object };
+  return createEmpire(1, { ...base, chapter, people, night: { ...base.night, first: 'done' }, content: { ...(base.content as object), '@home': { once: ['gold', 'buying'], sold: true } } }, 0);
+}
+
+function see(e: Empire, build: (b: TownBuilder) => void) {
+  const empty = town(() => {});
+  e.see(empty.world, empty.shape, empty.dressing, null);
+  const t = town(build);
+  e.see(t.world, t.shape, t.dressing, null);
+  return t;
+}
+
+/** The places of the player's (not a route or a rock fisher). */
+const places = (e: Empire) => e.producers().filter((p) => p.kind !== 'route' && p.kind !== 'fisher');
+const why = (e: Empire) => JSON.stringify({ people: e.people, homes: e.homes, places: places(e).map((p) => `${p.kind}:${p.staffed ? 'on' : 'shut'}:${p.worker}:${p.rate.toFixed(3)}`) });
+
+/** The first town laid in the order a player builds it, ten places and more: orchards, Stalls, fields, Windmills, a bakery. */
+const tenPlaces = (b: TownBuilder) => {
   for (let x = 14; x <= 18; x += 2) for (let z = 24; z <= 26; z += 2) b.put('tree', x, z);
+  for (let x = 36; x <= 40; x += 2) for (let z = 10; z <= 12; z += 2) b.put('tree', x, z);
   b.plaza(22, 23, 25, 25);
   b.put('stall', 25, 24);
   b.garden(20, 20, 22, 21);
   b.put('windmill', 23, 20).put('windmill', 23, 20);
+  b.garden(30, 10, 32, 11);
+  b.put('windmill', 33, 10).put('windmill', 33, 10);
+  b.put('stall', 30, 14);
   b.path(18, 22, 28, 22);
-  b.house(22, 26, { w: 2, d: 1, floors: 2, color: 5 });
-  b.house(18, 18, { w: 2, d: 1, floors: 2, color: 1 }).house(21, 18, { w: 2, d: 1, floors: 2, color: 2 }).house(24, 18, { w: 2, d: 1, floors: 2, color: 3 });
-  b.house(27, 19, { w: 2, d: 1, floors: 2, color: 4 }).house(27, 24, { w: 2, d: 1, floors: 2, color: 6 }).house(19, 28, { w: 2, d: 1, floors: 2, color: 7 });
-  b.house(30, 21, { w: 2, d: 1, floors: 2, color: 1 }).house(30, 25, { w: 2, d: 1, floors: 2, color: 2 });
-  b.house(33, 19, { w: 2, d: 1, floors: 2, color: 3 }).house(33, 23, { w: 2, d: 1, floors: 2, color: 4 }).house(33, 27, { w: 2, d: 1, floors: 2, color: 5 });
+  b.house(22, 26, { w: 2, d: 1, floors: 1, color: 5 });
+  b.put('tree', 28, 28);
 };
 
-describe('an old town loads and re-staffs by the new order', () => {
-  test('a town of 24 played full, saved and loaded: the same pieces staffed, oldest first, hives last', () => {
+describe('every place works and pays the moment it stands (Home 12)', () => {
+  test('a Mill built with one House pays', () => {
+    const e = known(0);
+    see(e, (b) => {
+      b.house(18, 18, { w: 2, d: 1, color: 1 });
+      b.garden(20, 20, 22, 21);
+      b.put('windmill', 23, 20).put('windmill', 23, 20);
+    });
+    play(e, 240);
+    expect(e.people, why(e)).toBeGreaterThan(0);
+    const mill = places(e).find((p) => p.kind === 'windmill');
+    expect(mill, why(e)).toBeDefined();
+    expect(mill!.staffed, why(e)).toBe(true);
+    expect(mill!.worker, why(e)).not.toBeNull();
+    expect(mill!.rate, why(e)).toBeGreaterThan(0);
+    expect(isShut(mill!)).toBe(false);
+  });
+
+  test('ten places with three people all pay, none shut', () => {
+    const e = known(0);
+    see(e, tenPlaces);
+    play(e, 240);
+    const ps = places(e);
+    expect(ps.length, why(e)).toBeGreaterThanOrEqual(10);
+    expect(e.people, why(e)).toBeGreaterThan(0);
+    expect(e.people, why(e)).toBeLessThanOrEqual(3);
+    for (const p of ps) {
+      expect(p.staffed, why(e)).toBe(true);
+      expect(p.worker, why(e)).not.toBeNull();
+      expect(isShut(p), why(e)).toBe(false);
+      expect(p.rate, `${p.kind} ${why(e)}`).toBeGreaterThan(0);
+    }
+  });
+
+  test("a new town's places pay, with nobody living there yet; its worker stands at its own place", () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, chapter: 2, content: { '@home': { once: ['gold', 'buying'], sold: true } } }, 0);
-    const empty = town(() => {});
-    e.see(empty.world, empty.shape, empty.dressing, null);
-    const t = town(firstTown);
+    const e = createEmpire(1, { ...base, chapter: 5, baseSeq: 1, content: { '@home': { once: ['gold', 'buying'], sold: true } } }, 0);
+    e.setFire(6, 6);
+    const t = town((b) => {
+      b.house(6, 8, { w: 4, d: 2 }); // the landing: 4 people
+      b.put('stall', 8, 12);
+      b.put('flag', 42, 42);
+      b.put('stall', 40, 40); // the new town has a stall and nobody yet
+    });
     e.see(t.world, t.shape, t.dressing, null);
-    play(e, 600);
-    const staffed = (x: typeof e) => x.producers().filter((p) => p.kind !== 'route').map((p) => `${p.kind}${p.staffed ? '' : ' (shut)'}`);
-    const before = staffed(e);
-    // A town of 24 (eight workers): its seven pieces all staffed, the two hives with the last two hands.
-    expect(before).toEqual(['orchard', 'stall', 'wheat-field', 'windmill', 'bakery', 'hives', 'hives']);
-    expect(e.people).toBe(24);
-    const again = createEmpire(1, e.snapshot(), 0);
+    play(e, BOAT_EVERY);
+    const towns = e.homeTowns();
+    expect(towns[1]).toMatchObject({ people: 0, homes: 0 });
+    const stalls = places(e).filter((p) => p.kind === 'stall');
+    expect(stalls.length).toBe(2);
+    for (const s of stalls) {
+      expect(s.staffed, why(e)).toBe(true);
+      expect(s.rate, why(e)).toBeGreaterThan(0);
+    }
+    const theirs = stalls.find((s) => s.key.endsWith(`@${key(40, 1, 40)}`)) ?? stalls[1]!;
+    expect(theirs.worker).toBe(theirs.at);
+  });
+
+  test('a hand is still lent with every place at work: the places take nobody from home', () => {
+    const e = known(0);
+    see(e, tenPlaces);
+    play(e, 240);
+    const hs = e.hands();
+    expect(hs.length, why(e)).toBeGreaterThan(0);
+    expect(e.lend(hs[0]!.key), why(e)).not.toBeNull();
+  });
+});
+
+describe('old saves (Home 12, line 5)', () => {
+  test('a town saved with shut places (a few people, ten places) opens with every one working, nothing lost', () => {
+    const e = known(0);
+    const t = see(e, tenPlaces);
+    play(e, 240);
+    const snap = e.snapshot() as Record<string, unknown>;
+    const again = createEmpire(1, structuredClone(snap), 0);
     again.see(t.world, t.shape, t.dressing, null);
     play(again, 1);
     expect(again.people).toBe(e.people);
-    expect(staffed(again)).toEqual(before);
-    // Every piece but the hives is staffed before any hive is.
-    const ps = again.producers().filter((p) => p.kind !== 'route');
-    if (ps.some((p) => p.kind === 'hives' && p.staffed)) expect(ps.filter((p) => p.kind !== 'hives' && !p.staffed)).toEqual([]);
-    expect(ps.filter((p) => p.kind !== 'hives').every((p) => p.staffed)).toBe(true);
+    expect(again.gold).toBeGreaterThanOrEqual(e.gold);
+    expect(again.blocks).toBe(e.blocks);
+    expect(places(again).map((p) => p.key)).toEqual(places(e).map((p) => p.key));
+    expect(places(again).every((p) => p.staffed && p.worker !== null && p.rate > 0), why(again)).toBe(true);
+  });
+
+  test("the 2026-12-13 player's save opens over a town of ten places: every one at work", () => {
+    const e = known(0, 4, structuredClone(saved) as Record<string, unknown>);
+    see(e, tenPlaces);
+    play(e, 240);
+    expect(places(e).length).toBeGreaterThanOrEqual(10);
+    expect(places(e).every((p) => p.staffed && p.worker !== null && !isShut(p)), why(e)).toBe(true);
   });
 });
