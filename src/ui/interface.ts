@@ -632,15 +632,21 @@ export function createInterface(host: InterfaceHost): Interface {
     setMusicVolume: (v) => void writeVolume(MUSIC_VOLUME_KEY, MUSIC_VOLUME_EVENT, v),
     soundVolume: () => readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT),
     setSoundVolume: (v) => void writeVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_EVENT, v),
-    raiders: () => raidsOf(view.stage).auto,
-    setRaiders(on) {
-      raidsOf(view.stage).auto = on;
-      try {
-        localStorage.setItem(RAIDERS_KEY, on ? 'on' : 'off');
-      } catch {
-        // No storage: the choice lasts until the page closes.
-      }
-    },
+    // In Empire raids are the rules' to schedule (design 6.6), never the switch's: no Raiders switch there
+    // (it set Free build's `auto` only, and did nothing; Fighting 03b).
+    ...(lightsUi
+      ? {}
+      : {
+          raiders: () => raidsOf(view.stage).auto,
+          setRaiders(on: boolean) {
+            raidsOf(view.stage).auto = on;
+            try {
+              localStorage.setItem(RAIDERS_KEY, on ? 'on' : 'off');
+            } catch {
+              // No storage: the choice lasts until the page closes.
+            }
+          },
+        }),
     guide: () => guide.toggle(),
     showGuide: isPhone,
     // The red dots (./dots.ts): Grow a town until first chosen, and the Almanac's row on a phone.
