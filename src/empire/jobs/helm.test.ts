@@ -1,8 +1,8 @@
-// The helm (Stage 2): the keys steer, a finger looks (with a mouse the cursor does: Fighting 10b), a click acts.
+// The helm (Stage 2): the keys steer, a finger looks (with a mouse its movement does: Fighting 10d), a click acts.
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { AIM_HOLD, aimHoldStep, aimHoldTurn, aimOnFoe, HELM_VIEW, helmJob } from './helm';
+import { HELM_VIEW, helmJob, TILT, type HelmClick } from './helm';
 import type { JobContext, JobInput } from './types';
 
 const none: JobInput = { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0 };
@@ -27,11 +27,11 @@ function rig(speed = 0, touch = true) {
     isLit: () => false,
   };
   const eyes: EyePose[] = [];
-  const clicks: [number, number][] = [];
+  const clicks: HelmClick[] = [];
   let acts = 0;
   const ctx: JobContext = { empire: { jobPaid: () => ({ gold: 0, blocks: 0 }) }, eye: (p) => eyes.push(p), hint: () => {}, show: () => {}, leave: () => {} };
   const job = helmJob();
-  job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, touch, click: (x, y) => clicks.push([x, y]), act: () => acts++ });
+  job.start(ctx, { voyage: voyage as unknown as Voyage, aspect: () => 1.6, follow: () => {}, brail: () => {}, touch, mouseLook: true, click: (_x, _y, _e, at) => clicks.push(at), act: () => acts++ });
   return { job, voyage: voyage as unknown as Voyage, eyes, clicks, acts: () => acts };
 }
 
@@ -46,12 +46,46 @@ describe('the helm', () => {
     expect(voyage.steer).toBe(1);
   });
 
-  test('with a mouse a drag does not look round (the cursor at the edge does, in the sea shell)', () => {
-    const { job, voyage } = rig(0, false);
-    job.step(0.05, { ...none, held: true, pressed: true });
-    for (let i = 0; i < 10; i++) job.step(0.05, { ...none, held: true, dx: 20, dy: 4 });
-    expect(job.debug().look.yaw).toBe(0);
+  test('with a mouse its movement turns the view round her at once, all the way round, and a still mouse is a still view', () => {
+    const { job, voyage, eyes } = rig(0, false);
+    const yawOf = (): number => eyes[eyes.length - 1]!.yaw;
+    const y0 = yawOf();
+    // 200 pixels to the right: the view turns right (the yaw falls) by 200 × look degrees, in the one frame.
+    job.step(0.05, { ...none, dx: 200 });
+    expect(((y0 - yawOf()) % 360 + 360) % 360).toBeCloseTo(200 * HELM_VIEW.look, 0);
     expect(voyage.steer).toBe(0);
+    // A still mouse: the view does not move (nothing eases it back behind her), even under way.
+    const held = yawOf();
+    for (let i = 0; i < 100; i++) job.step(0.05, none);
+    expect(yawOf()).toBeCloseTo(held, 5);
+    // All the way round, and back: she is kept at the same distance and the eye never goes under the water.
+    const d = (e: EyePose): number => Math.hypot(e.eye[0] - 100, e.eye[2] - 100);
+    const d0 = d(eyes[eyes.length - 1]!);
+    for (let i = 0; i < 24; i++) job.step(0.05, { ...none, dx: 15 / HELM_VIEW.look });
+    expect(d(eyes[eyes.length - 1]!)).toBeCloseTo(d0, 1);
+    expect(((yawOf() - held) % 360 + 360) % 360).toBeCloseTo(0, 0);
+  });
+
+  test('with a mouse the view keeps its way on the water as she turns under it', () => {
+    const { job, voyage, eyes } = rig(0, false);
+    job.step(0.05, { ...none, dx: 300 });
+    const y0 = eyes[eyes.length - 1]!.yaw;
+    (voyage.boat as { heading: number }).heading = 70;
+    for (let i = 0; i < 60; i++) job.step(0.05, none);
+    expect(eyes[eyes.length - 1]!.yaw).toBeCloseTo(y0, 3);
+  });
+
+  test('with a mouse up and down tilt the view within limits', () => {
+    const { job, eyes } = rig(0, false);
+    const p0 = eyes[eyes.length - 1]!.pitch;
+    job.step(0.05, { ...none, dy: -20 });
+    expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 + 20 * HELM_VIEW.look * TILT.per, 1);
+    job.step(0.05, { ...none, dy: -5000 });
+    expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 + TILT.up, 1);
+    job.step(0.05, { ...none, dy: 5000 });
+    expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 - TILT.down, 1);
+    // Never over the horizon: the view's middle always meets the water.
+    expect(p0 + TILT.up).toBeLessThan(-2);
   });
 
   test('stopped, the look stays where it was left; under way it eases back after a hold', () => {
@@ -83,49 +117,7 @@ describe('the helm', () => {
     const { job, clicks, acts } = rig();
     job.step(0.05, { ...none, click: { x: 300, y: 200 } });
     job.step(0.05, { ...none, act: true });
-    expect(clicks).toEqual([[300, 200]]);
+    expect(clicks).toEqual([{ x: 300, y: 200 }]);
     expect(acts()).toBe(1);
-  });
-});
-
-describe('the aim holds the view (Fighting 10c)', () => {
-  // A sloop 4 long and 1.2 wide lying east–west (heading 90: her bow to −x).
-  const sloop = { x: 50, z: 50, long: 4, beam: 1.2, heading: 90 };
-
-  test('a circle on the hull, or within one hull length of it, is on the foe; farther off it is not', () => {
-    expect(aimOnFoe({ x: 50, z: 50, r: 0.8 }, [sloop])).toBe(true);
-    // Off her bow: the hull ends at x 48; one length (4) and the circle's radius (1) beyond is the limit.
-    expect(aimOnFoe({ x: 48 - 4 - 1 + 0.1, z: 50, r: 1 }, [sloop])).toBe(true);
-    expect(aimOnFoe({ x: 48 - 4 - 1 - 0.2, z: 50, r: 1 }, [sloop])).toBe(false);
-    // Abeam: the hull's side is at z 50.6.
-    expect(aimOnFoe({ x: 50, z: 50.6 + 4 + 1 - 0.1, r: 1 }, [sloop])).toBe(true);
-    expect(aimOnFoe({ x: 50, z: 50.6 + 4 + 1 + 0.2, r: 1 }, [sloop])).toBe(false);
-    // Lying north–south the same point abeam is now off her bow, nearer.
-    expect(aimOnFoe({ x: 50, z: 50.6 + 4 + 1 + 0.2, r: 1 }, [{ ...sloop, heading: 0 }])).toBe(true);
-    expect(aimOnFoe({ x: 50, z: 50, r: 1 }, [])).toBe(false);
-  });
-
-  test('on the foe the edge turn eases to nothing within 0.3 s, and comes back as smoothly off it', () => {
-    expect(AIM_HOLD.ease).toBeLessThanOrEqual(0.3);
-    let hold = 0;
-    const turns: number[] = [];
-    for (let t = 0; t < 0.3 + 1e-9; t += 1 / 60) {
-      hold = aimHoldStep(hold, true, 1 / 60);
-      turns.push(aimHoldTurn(hold));
-    }
-    expect(turns[turns.length - 1]).toBe(0);
-    // Never a jolt: each frame's change is small, and it only falls.
-    for (let i = 1; i < turns.length; i++) {
-      expect(turns[i]!).toBeLessThanOrEqual(turns[i - 1]!);
-      expect(turns[i - 1]! - turns[i]!).toBeLessThan(0.1);
-    }
-    const back: number[] = [];
-    for (let t = 0; t < 0.3 + 1e-9; t += 1 / 60) {
-      hold = aimHoldStep(hold, false, 1 / 60);
-      back.push(aimHoldTurn(hold));
-    }
-    expect(back[0]!).toBeLessThan(0.1);
-    expect(back[back.length - 1]).toBe(1);
-    for (let i = 1; i < back.length; i++) expect(back[i]! - back[i - 1]!).toBeLessThan(0.1);
   });
 });

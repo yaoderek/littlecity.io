@@ -9,13 +9,12 @@
 // The backquote key (`) opens and closes it too. Open, a card the welcome card's size stands above the button.
 //
 // What it changes goes through what is already there: the rules' own hooks (Empire.debug: topUp, openAll;
-// holdRaids), the sky's glideTime, the debug clock's speed, the defence's raid(), and the address. (Fighting 10c) The
-// Camera row sets the helm's view live: HELM_VIEW (src/empire/jobs/helm.ts) and the cursor's dead middle (CURSOR,
-// src/life/lights/sea/eye.ts), both plain objects read every frame; a reload puts them back.
+// holdRaids), the sky's glideTime, the debug clock's speed, the defence's raid(), and the address. (Fighting 10c, 10d)
+// The Camera row sets the helm's view live: HELM_VIEW (src/empire/jobs/helm.ts), the mouse's look and the zoom
+// limits, a plain object read every frame; a reload puts it back.
 
 import { HELM_VIEW } from '@/empire/jobs/helm';
 import type { Empire } from '@/empire/lights-api';
-import { CURSOR } from '@/life/lights/sea/eye';
 import { el, iconButton } from '../dom';
 import { stormSearch, stormSkipped } from './debug-address';
 import './debug.css';
@@ -45,8 +44,7 @@ export interface CameraKnob {
   show(v: number): string;
 }
 export const CAMERA_KNOBS: readonly CameraKnob[] = [
-  { label: 'Edge turn', get: () => HELM_VIEW.turn, set: (v) => void (HELM_VIEW.turn = v), step: 15, min: 15, max: 360, show: (v) => `${v}°/s` },
-  { label: 'Dead middle', get: () => CURSOR.still, set: (v) => void (CURSOR.still = v), step: 0.05, min: 0, max: 0.85, show: (v) => `${Math.round(v * 100)}% wide` },
+  { label: 'Mouse look', get: () => HELM_VIEW.look, set: (v) => void (HELM_VIEW.look = v), step: 0.025, min: 0.025, max: 0.6, show: (v) => `${v.toFixed(3)}°/px` },
   { label: 'Zoom in to', get: () => HELM_VIEW.minZoom, set: (v) => void (HELM_VIEW.minZoom = v), step: 0.05, min: 0.2, max: 1, show: (v) => `${v.toFixed(2)}×` },
   { label: 'Zoom out to', get: () => HELM_VIEW.maxZoom, set: (v) => void (HELM_VIEW.maxZoom = v), step: 0.2, min: 1, max: 6, show: (v) => `${v.toFixed(1)}×` },
 ];
