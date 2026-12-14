@@ -38,7 +38,8 @@ import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT } from '@/empire/lights/sea/tuning';
-import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
+import { directionOf, headingOf, hullOf as craftHull, turnFrom, type HullBox } from '@/empire/voyage/sailing';
+import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
 
 export const FLEET = {
   /** Columns apart the ships of one order stop. */
@@ -263,7 +264,33 @@ export default defineRules<FleetBag, Fleet>({
     /** Where each foe was last tick (its way, to lead it). */
     const foeWas = new Map<string, { x: number; z: number; t: number; vx: number; vz: number }>();
 
-    const water = (x: number, z: number): boolean => !!ctx.isWater && ctx.isWater(Math.floor(x), Math.floor(z));
+    // (Sea 19b) The water as a craft sees it: no column anything is built in (a pier, a quay, a span). When it
+    // changes (something built), the ways by water and the moorings are laid again.
+    let seaWas: ((x: number, z: number) => boolean) | null = null;
+    let solid: ((x: number, z: number) => boolean) | null = null;
+    const seaNow = (): ((x: number, z: number) => boolean) | null => {
+      const sea = craftSea(ctx.isWater, ctx.world);
+      if (sea !== seaWas) {
+        seaWas = sea;
+        solid = sea ? solidOfSea(sea) : null;
+        fields.clear();
+        moorCache = null;
+      }
+      return sea;
+    };
+    const water = (x: number, z: number): boolean => {
+      const sea = seaNow();
+      return !!sea && sea(Math.floor(x), Math.floor(z));
+    };
+    /** Her hull as drawn, by her key. */
+    const boxOf = (key: string, x: number, z: number, heading: number): HullBox => {
+      const kind = key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'));
+      const [long, beam] = Object.hasOwn(CRAFT, kind) ? craftHull(kind as keyof typeof CRAFT) : craftHull('cog');
+      return { x, z, heading, long, beam };
+    };
+    /** Her whole hull no deeper in anything built or ashore than it lies now (Sea 19b). */
+    const hullOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean =>
+      (seaNow(), !solid || hullMay(solid, boxOf(key, x, z, h), boxOf(key, o.x, o.z, o.heading)));
     const craftOfKey = (key: string): FoeCraft => (key === 'first' ? { kind: 'first', ship: null } : { kind: key.slice(0, key.lastIndexOf('-')), ship: shipOf(key) as number });
     const keyOf = (ship: FleetShip): string | null => {
       if (ship === 'first') return 'first';
@@ -309,7 +336,7 @@ export default defineRules<FleetBag, Fleet>({
     /** Open water round the home pier, FLEET.moor apart, nearest first (as many as she has ships). */
     function moorings(n: number): { x: number; z: number }[] {
       const home = bag.home;
-      if (!home || !ctx.isWater) return [];
+      if (!home || !seaNow()) return [];
       const key = `${home.x},${home.z},${n}`;
       if (moorCache?.key === key) return moorCache.spots;
       const cx = Math.floor(home.x), cz = Math.floor(home.z);
@@ -317,7 +344,7 @@ export default defineRules<FleetBag, Fleet>({
       for (let dz = -FLEET.mooring; dz <= FLEET.mooring; dz++)
         for (let dx = -FLEET.mooring; dx <= FLEET.mooring; dx++) {
           const x = cx + dx, z = cz + dz;
-          if (N8.every(([a, b]) => water(x + a, z + b)) && water(x, z)) cells.push({ x: x + 0.5, z: z + 0.5, d: Math.hypot(x + 0.5 - home.x, z + 0.5 - home.z) });
+          if (N8.every(([a, b]) => water(x + a, z + b)) && water(x, z) && depthIn(solid!, boxOf('cog-0', x + 0.5, z + 0.5, 0)) <= SOLID_TOL) cells.push({ x: x + 0.5, z: z + 0.5, d: Math.hypot(x + 0.5 - home.x, z + 0.5 - home.z) });
         }
       cells.sort((a, b) => a.d - b.d || a.z - b.z || a.x - b.x);
       const spots: { x: number; z: number }[] = [];
@@ -352,6 +379,7 @@ export default defineRules<FleetBag, Fleet>({
       const r = Math.ceil((far + FLEET.box) / 16) * 16;
       const cx = Math.floor(tx), cz = Math.floor(tz);
       const key = `${cx},${cz},${r}`;
+      seaNow();
       const had = fields.get(key);
       if (had) return had;
       const x0 = cx - r, z0 = cz - r, w = 2 * r + 1, h = 2 * r + 1;
@@ -360,7 +388,8 @@ export default defineRules<FleetBag, Fleet>({
       const isWet = (x: number, z: number): boolean => {
         if (x < x0 || z < z0 || x >= x0 + w || z >= z0 + h) return false;
         const i = x - x0 + (z - z0) * w;
-        if (!wet[i]) wet[i] = water(x, z) ? 1 : 2;
+        // (Sea 19b) A way a hull fits down: water with water all round it, but at the point itself (a shore, a pier).
+        if (!wet[i]) wet[i] = water(x, z) && (Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= 2 || N8.every(([a, b]) => water(x + a, z + b))) ? 1 : 2;
         return wet[i] === 1;
       };
       if (isWet(cx, cz)) {
@@ -388,10 +417,14 @@ export default defineRules<FleetBag, Fleet>({
       const cx = Math.floor(x) - f.x0, cz = Math.floor(z) - f.z0;
       return cx < 0 || cz < 0 || cx >= f.w || cz >= f.h ? -1 : f.d[cx + cz * f.w]!;
     };
-    /** Water all along the line (every 0.4 columns). */
+    /** Water all along the line (every 0.4 columns), a hull's beam wide (Sea 19b). */
     const clearLine = (ax: number, az: number, bx: number, bz: number): boolean => {
-      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
-      for (let k = 0; k <= n; k++) if (!water(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return false;
+      const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 0.4);
+      const px = len > 0 ? -(bz - az) / len : 0, pz = len > 0 ? (bx - ax) / len : 0;
+      for (let k = 0; k <= n; k++) {
+        const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
+        if (!water(x, z) || !water(x + px * 0.8, z + pz * 0.8) || !water(x - px * 0.8, z - pz * 0.8)) return false;
+      }
       return true;
     };
     /** Where to steer for next on the way to (tx, tz): straight if the water is clear, else down the way a few cells. */
@@ -400,7 +433,16 @@ export default defineRules<FleetBag, Fleet>({
       const f = fieldTo(tx, tz, [{ x, z }]);
       let cx = Math.floor(x), cz = Math.floor(z);
       let n = stepsAt(f, cx, cz);
-      if (n < 0) return null;
+      if (n < 0) {
+        // (Sea 19b) She lies where a hull's way does not run (hard by a shore or a pier): out to the nearest that does.
+        let out: { x: number; z: number; n: number; d: number } | null = null;
+        for (let dz = -2; dz <= 2; dz++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const m = stepsAt(f, cx + dx, cz + dz), d = Math.hypot(dx, dz);
+            if (m >= 0 && (!out || d < out.d || (d === out.d && m < out.n))) out = { x: cx + dx + 0.5, z: cz + dz + 0.5, n: m, d };
+          }
+        return out ? { x: out.x, z: out.z } : null;
+      }
       let best: { x: number; z: number } | null = null;
       for (let k = 0; k < 8 && n > 0; k++) {
         let next: [number, number] | null = null;
@@ -507,9 +549,9 @@ export default defineRules<FleetBag, Fleet>({
       return out;
     }
     /** May a ship lie at (x, z): water under her and her bow, and no ship of hers nearer than FLEET.hull (or none nearer than she is now). */
-    function room(o: Out, x: number, z: number, h: number, near: { x: number; z: number }[]): boolean {
+    function room(key: string, o: Out, x: number, z: number, h: number, ends: number, near: { x: number; z: number }[]): boolean {
       const [dx, dz] = directionOf(h);
-      if (!water(x, z) || !water(x + dx * 0.9, z + dz * 0.9)) return false;
+      if (!water(x, z) || !water(x + dx * 0.9, z + dz * 0.9) || !hullOk(key, o, x, z, ends)) return false;
       for (const p of near) {
         const d = Math.hypot(p.x - x, p.z - z);
         if (d < FLEET.hull && d < Math.hypot(p.x - o.x, p.z - o.z) + 1e-9) return false;
@@ -523,6 +565,11 @@ export default defineRules<FleetBag, Fleet>({
       const aim = aimFor(o.x, o.z, tx, tz);
       if (!aim) return false;
       const want = headingOf(aim.x - o.x, aim.z - o.z);
+      // (Sea 19b) Her hull will go no nearer the point (a shore, a pier): as near as she can lie is there.
+      if (left <= FLEET.arrive + boxOf(key, 0, 0, 0).long / 2) {
+        const [dx, dz] = directionOf(want), st = Math.min(0.25, left);
+        if (!hullOk(key, o, o.x + dx * st, o.z + dz * st, want)) return true;
+      }
       const rate = turnOf(key);
       const turn = turnFrom(o.heading, want);
       const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), rate * dt) + 360) % 360;
@@ -531,18 +578,20 @@ export default defineRules<FleetBag, Fleet>({
       const pace = left < 4 && off > 20 ? 0.1 : off > 90 ? 0.15 : off > 45 ? 0.5 : 1;
       const step = Math.min(speedOf(key) * pace * dt, left);
       const near = others(key);
-      for (const side of [0, 45, -45, 90, -90]) {
-        const hh = (h + side + 360) % 360;
-        const [dx, dz] = directionOf(hh);
-        const nx = o.x + dx * step, nz = o.z + dz * step;
-        if (room(o, nx, nz, hh, near)) {
-          o.x = nx;
-          o.z = nz;
-          o.heading = h;
-          return Math.hypot(tx - o.x, tz - o.z) <= FLEET.arrive;
+      // (Sea 19b) Turning as she goes; else, her hull hard by something, on her heading as she lies.
+      for (const ends of [h, o.heading])
+        for (const side of [0, 45, -45, 90, -90]) {
+          const hh = (ends + side + 360) % 360;
+          const [dx, dz] = directionOf(hh);
+          const nx = o.x + dx * step, nz = o.z + dz * step;
+          if (room(key, o, nx, nz, hh, ends, near)) {
+            o.x = nx;
+            o.z = nz;
+            o.heading = ends;
+            return Math.hypot(tx - o.x, tz - o.z) <= FLEET.arrive;
+          }
         }
-      }
-      o.heading = h;
+      if (hullOk(key, o, o.x, o.z, h)) o.heading = h;
       return false;
     }
     /** Turns a ship's side to a point (the nearer of its bearing ± 90). */
@@ -551,7 +600,8 @@ export default defineRules<FleetBag, Fleet>({
       const a = (b + 90) % 360, c = (b + 270) % 360;
       const want = Math.abs(turnFrom(o.heading, a)) <= Math.abs(turnFrom(o.heading, c)) ? a : c;
       const turn = turnFrom(o.heading, want);
-      o.heading = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), turnOf(key) * dt) + 360) % 360;
+      const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), turnOf(key) * dt) + 360) % 360;
+      if (hullOk(key, o, o.x, o.z, h)) o.heading = h;
     }
 
     // ── her guns ──

@@ -8,9 +8,15 @@
 //              is taken only where this is no deeper than where she lies now, so she never enters a pier and is
 //              never stuck in one (a ship saved inside a pier only leaves it)
 //
+//   craftSea   (Sea 19b) the water as a craft that moves by the rules sees it (foes, the duel, fleet command): the
+//              rules' `isWater` (terrain), less every column something of the world's stands in. Yard-finding and
+//              bridges keep the plain `isWater`
+//   hullMay    a craft's move by the rules: her whole rectangle no deeper in the solid than where she lies now
+//
 // No clock, no chance.
 
 import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import type { World } from '@/core/world';
 import { overlapOf, type HullBox, type Solid } from './sailing';
 
 /** Depth a rectangle may lie in a solid column and still count as clear (columns): rounding, never a hull's width. */
@@ -66,4 +72,41 @@ export function depthIn(solid: Solid, box: HullBox): number {
       if (d > deep) deep = d;
     }
   return deep;
+}
+
+type Sea = (x: number, z: number) => boolean;
+const seas = new WeakMap<object, WeakMap<Sea, Sea>>();
+const NO_WORLD = {};
+
+/**
+ * (Sea 19b) The water a craft may lie in (whole columns): `water` (the rules' `isWater`) and nothing of `world`'s
+ * standing in the column at any height (a pier, a quay, a slip, a bridge's span). The same function back while the
+ * water and the world are the same (a path cache keyed on it knows when to forget). Null when there is no water.
+ */
+export function craftSea(water: Sea | null, world: World | null): Sea | null {
+  if (!water) return null;
+  const at = world ?? NO_WORLD;
+  let byWater = seas.get(at);
+  if (!byWater) seas.set(at, (byWater = new WeakMap()));
+  const had = byWater.get(water);
+  if (had) return had;
+  const built = new Set<number>();
+  if (world) for (const c of world.blocks.keys()) {
+    const x = keyX(c), z = keyZ(c);
+    if (water(x, z)) built.add(x * 65536 + z);
+  }
+  const sea: Sea = built.size === 0 ? (x, z) => water(x, z) : (x, z) => water(x, z) && !built.has(x * 65536 + z);
+  byWater.set(water, sea);
+  return sea;
+}
+
+/** The solid of a craft sea, for `depthIn`: any point whose column is not open water. */
+export function solidOfSea(sea: Sea): Solid {
+  return (x, z) => !sea(Math.floor(x), Math.floor(z));
+}
+
+/** A craft's move by the rules: her rectangle at `next` lies no deeper in the solid than at `now` (clear, or coming out). */
+export function hullMay(solid: Solid, next: HullBox, now: HullBox): boolean {
+  const d = depthIn(solid, next);
+  return d <= SOLID_TOL || d <= depthIn(solid, now) + 1e-9;
 }

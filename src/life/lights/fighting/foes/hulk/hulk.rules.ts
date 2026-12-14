@@ -14,6 +14,7 @@ import { key } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { atHelmOf, herOf } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
+import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 
 /** (Sea 18) Her hull as drawn (columns): the longship's drawing (5.4 by 1.2) at its sea size 0.72 (./hulk.show.ts `SIZE`). */
 export const HULK_LONG = 5.4 * 0.72;
@@ -118,8 +119,10 @@ export default defineRules<HulkBag, Hulk>({
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
+    // (Sea 19b) Laid only on water nothing is built in; adrift, her whole hull keeps out of it.
     const open = (x: number, z: number): boolean => {
-      for (let dz = -HULK.clear; dz <= HULK.clear; dz++) for (let dx = -HULK.clear; dx <= HULK.clear; dx++) if (!ctx.isWater!(Math.floor(x) + dx, Math.floor(z) + dz)) return false;
+      const sea = craftSea(ctx.isWater, ctx.world)!;
+      for (let dz = -HULK.clear; dz <= HULK.clear; dz++) for (let dx = -HULK.clear; dx <= HULK.clear; dx++) if (!sea(Math.floor(x) + dx, Math.floor(z) + dz)) return false;
       return true;
     };
     function lay(x: number, z: number, heading?: number): void {
@@ -189,7 +192,9 @@ export default defineRules<HulkBag, Hulk>({
           if (!ctx.isWater || dt <= 0) return changed;
           const x = bag.at.x + Math.cos(bag.way) * HULK.drift * dt, z = bag.at.z + Math.sin(bag.way) * HULK.drift * dt;
           const ahead = 1.5;
-          if (ctx.isWater(Math.floor(x + Math.cos(bag.way) * ahead), Math.floor(z + Math.sin(bag.way) * ahead))) bag.at = { x, z };
+          const sea = craftSea(ctx.isWater, ctx.world)!;
+          const box = (x: number, z: number) => ({ x, z, heading: bag.heading, long: HULK_LONG, beam: HULK_BEAM });
+          if (sea(Math.floor(x + Math.cos(bag.way) * ahead), Math.floor(z + Math.sin(bag.way) * ahead)) && hullMay(solidOfSea(sea), box(x, z), box(bag.at.x, bag.at.z))) bag.at = { x, z };
           return changed;
         }
         return (s.boatRepaired && s.played >= bag.next ? come() : false) || changed;
