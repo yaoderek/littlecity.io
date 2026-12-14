@@ -19,6 +19,7 @@ import lines from './wreckers-rock.lines';
 import scene, { FAR, GOLD as SCENE_GOLD } from './wreckers-rock.scene';
 import wonScene from './wreckers-rock-won.scene';
 import wreckers, { HOLDS, HOME, LEE, leeOf, N, SHIP } from './wreckers-rock.rules';
+import { layOut } from './wreckers-rock.show';
 
 const LEE_FAR = LEE.far;
 
@@ -160,6 +161,32 @@ describe("Wreckers' Rock", () => {
     tick(lit, 2);
     expect(contentOf(lit, wreckers)!.state()).toBe('lit');
     expect(theirs(lit)).toBeNull();
+  });
+
+  test('drawn: the false light on the shore beside the landing, the wrecks in the water under it, the huts on the rock behind', () => {
+    // A 9 x 9 rock, the landing to the west (toward the fire).
+    const land = (x: number, z: number): boolean => x >= 156 && x < 165 && z >= 96 && z < 105;
+    const foot = { x: 160.5, z: 100.5 }, front = -Math.PI / 2;
+    const { light, wrecks, huts } = layOut(land, foot, front, { x: 170.5, z: 100.5 });
+    expect(light).not.toBeNull();
+    expect(land(Math.floor(light!.x), Math.floor(light!.z))).toBe(true);
+    expect(Math.hypot(light!.x - foot.x, light!.z - foot.z)).toBeLessThanOrEqual(5);
+    // Not in the landing's lane (west of the tower, within 1.6 of its line).
+    expect(light!.x < foot.x && Math.abs(light!.z - foot.z) < 1.6).toBe(false);
+    expect(wrecks).toHaveLength(2);
+    for (const w of wrecks) {
+      expect(land(Math.floor(w.x), Math.floor(w.z))).toBe(false);
+      expect(Math.hypot(w.x - light!.x, w.z - light!.z)).toBeLessThanOrEqual(4.5);
+      expect(Math.hypot(w.x - 170.5, w.z - 100.5)).toBeGreaterThan(5);
+    }
+    expect(huts.length).toBeGreaterThanOrEqual(2);
+    expect(huts.length).toBeLessThanOrEqual(3);
+    for (const h of huts) {
+      expect(land(Math.floor(h.x), Math.floor(h.z))).toBe(true);
+      expect(h.x).toBeGreaterThan(foot.x - 1);
+    }
+    // No rock at all: nothing drawn but what has room.
+    expect(layOut(() => false, foot, front, null)).toEqual({ light: null, wrecks: [], huts: [] });
   });
 
   test('its lines', () => {
