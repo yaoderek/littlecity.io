@@ -72,3 +72,8 @@ Traps:
 
 Asks:
 - Fighting: please check why the mend pill does not show after leaving the helm at her berth in `ready=duel-lost` when the scene is driven as `.context/sea-11/lost.mjs` does it. Maybe that is only the camera zoom gate in `railTag`. Once it shows, a `mended` picture would close line 2.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; sea and fighting: 69 files, 423 passed. Opened the
+builder's `sail-3.png` (three rents plain from the helm) and `crippled.png` (furled on the yard, oars out). The mend
+after a lost fight was never seen: a player who loses may be unable to mend her. Card Fighting 05g, first in line.
