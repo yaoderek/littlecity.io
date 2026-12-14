@@ -239,3 +239,14 @@ stage with its rower, "Carry up 10 blocks". Rulings on the asks: the top block a
 held at chapter 4 does not found a town (`tuning.ts`: bought flags found second towns from chapter 5), so it waits in
 the tray; a card: the held Flag's tray tip says when it can be planted. `carryWord()` reads "N of M" everywhere: a
 card, all callers at once. The Dry Lamp's pill height is still unseen: look at it with the firstlight card.
+
+## Director's notes, the firstlight card (2026-12-14, before the start)
+The last of the three cards: `firstlight.show.ts` and its two pictures, as "Done when" says (the keeper's hut and
+the stack of blocks beside the tower; shuttered and dark when dead; lit, the window warm, the keeper at the door, the
+stack gone home), and the README's line naming `firstlight` as the folder to copy. About 60 turns: stop at 80.
+Read the fallen-tower card's Result first (the lamp height through `slot.ts`; `lines.line()` in unit tests).
+1. `firstlight-dead.png` and `firstlight-lit.png` as "Done when" says, all four gifts in the lit one.
+2. **The oil glows a little by night** in the Dry Lamp's unlit lamp, its amber bands only, so "half full" reads from
+   the helm in the dark: `dry-lamp-half-night.png` from the helm at 20 columns, the bands told apart.
+3. **The Dry Lamp's pill height** seen: the gift's pill clear above the lamp, never on its cap (`dry-lamp-lit.png`).
+Yours to touch: `src/life/lights/lighthouses/firstlight/**`, `dry-lamp.show.ts`, the README's line.
