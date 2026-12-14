@@ -36,7 +36,7 @@ describe('a prepared scene and the guide', () => {
   });
 
   test('a scene that sets none opens on its chapter’s first step, the earlier chapters taught', () => {
-    const boot = open('empire=new&ready=town');
+    const boot = open('empire=new&ready=away');
     const state = read(boot.state);
     expect(state.guide).toBeUndefined();
     const chapter = (state.empire as { chapter: number }).chapter;

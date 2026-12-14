@@ -220,8 +220,11 @@ export function cardLine(f: Facts): string | null {
   return chain.line(`firstchain.card-${c}`);
 }
 /** (Home 09) Which of the logbook's stops the goal card is on (`cardLine` says it), or null: the card keeps the rules' words. */
-export type CardStop = 'block' | 'field' | 'mill' | 'bakery' | 'wish' | 'flag' | 'people' | 'goods';
+export type CardStop = 'sale' | 'block' | 'field' | 'mill' | 'bakery' | 'wish' | 'flag' | 'people' | 'goods';
 export function cardStop(f: Facts): CardStop | null {
+  // (Home 06b4) A Stall set down and earning, its first load not yet sold: the one next thing is that sale (the
+  // rules' words would say "7 more people, and raise the flag", two things and neither the next).
+  if (f.chapter === 2 && !f.goldShown && f.stall && f.stall.earning > 0 && !f.flag?.raised) return 'sale';
   if (f.chapter !== 2 || !f.goldShown || !f.stall || f.flag?.raised) return null;
   if (!f.knows.buying) return f.stall.earning > 0 ? 'block' : null;
   // (Home 06b3: with the bakery up the card never asks for hands; it says what the rules' offer waits for.)
