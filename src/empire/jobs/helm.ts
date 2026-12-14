@@ -91,11 +91,13 @@ export const LOOK = { minElev: 8, maxElev: 72, hold: 3, ease: 1 } as const;
 export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZoom: 2.8 };
 
 /**
- * (Fighting 10d) The mouse's tilt of the view about the eye (degrees): at most `up` above the chase eye's own pitch
- * (the view's middle, where the gun aims, then lies past the long gun's reach) and `down` below it (the middle
- * just off her bow); `per`: the tilt for a degree of the turn, so a pixel up or down moves the aim gently.
+ * (Fighting 10d) The view a mouse turns: from `lift` degrees higher round her than the chase eye, it looks at the
+ * water `ahead` columns before her bow along its own way (so its middle, where the gun aims, lies clear of her ship
+ * and over her masthead, inside the long gun's reach), and the mouse tilts it about the eye (degrees) at most `up`
+ * (the middle then lies past the reach, her hull still in the picture) and `down` (the middle by her bow); `per`:
+ * the tilt for a degree of the turn, so the aim moves gently.
  */
-export const TILT = { up: 12, down: 4, per: 0.5 } as const;
+export const TILT = { lift: 10, ahead: 9, up: 5, down: 8, per: 0.5 } as const;
 
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
@@ -218,7 +220,10 @@ export function helmJob(): HelmJob {
       const d = ((((boat.heading - camYaw) % 360) + 540) % 360) - 180;
       camYaw = (camYaw + d * Math.min(1, dt * 3.2) + 360) % 360;
       // (A mouse: the chase line turned to the mouse's way, so her own turn takes nothing from it.)
-      if (ml) userYaw = ((((mouseYaw - camYaw) % 360) + 540) % 360) - 180;
+      if (ml) {
+        userYaw = ((((mouseYaw - camYaw) % 360) + 540) % 360) - 180;
+        userElev = TILT.lift;
+      }
       const way = Math.max(0, Math.min(1, boat.speed / HELM.top));
       pull += (way - pull) * Math.min(1, dt * 0.8);
       const r = (camYaw * Math.PI) / 180;
@@ -251,7 +256,8 @@ export function helmJob(): HelmJob {
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
       // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
       const ax = ml ? lx : fx, az = ml ? lz : fz;
-      let tx = boat.x + ax * (HALF + CHASE.ahead), tz = boat.z + az * (HALF + CHASE.ahead), ty = SEA_Y;
+      const ahead = HALF + (ml ? TILT.ahead : CHASE.ahead);
+      let tx = boat.x + ax * ahead, tz = boat.z + az * ahead, ty = SEA_Y;
       if (lamp) {
         tx += (((boat.x + lamp.x) / 2) - tx) * nearA;
         tz += (((boat.z + lamp.z) / 2) - tz) * nearA;
