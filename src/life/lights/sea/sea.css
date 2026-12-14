@@ -299,6 +299,7 @@
 }
 [data-ui='sea'][data-boat='oil'] .lc-sea-bubble.lc-sea-tag:not(.lc-sea-asked),
 [data-ui='sea'][data-boat='cast-off'] .lc-sea-bubble.lc-sea-tag {
-  opacity: 0.62;
-  scale: 0.88;
+  /* (Opacity only: a bubble is put in place by its \`transform\`, and \`scale\` would scale that too, toward the
+     screen's corner.) */
+  opacity: 0.5;
 }
