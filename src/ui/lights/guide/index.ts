@@ -344,7 +344,9 @@ export function createGuide(o: {
       goldShown: goldHere(e),
       blockPrice: e.blockPrice(1),
       flag: flag ? { held: flag.held, raised } : raised ? { held: 0, raised } : null,
-      ripe: e.ripe().length > 0,
+      // (Home 06b6) Only while a bubble she can tap is drawn: a crop being gathered, or one waiting for hands,
+      // has none, and the note stood over nothing (06b5's seed 12 stall).
+      ripe: e.ripe().some((r) => ripeTop(o.stage, r.key) !== null),
       pencil: !!visible('[data-ui="pencil"]'),
       promised: promisedNow(e),
       dusk: duskOn(o.stage),
