@@ -163,8 +163,11 @@ const TOWN: readonly Piece[] = [
   { id: 'tree-d', kind: 'tree', cols: [[87, 94]], phase: 'town' },
   { id: 'tree-e', kind: 'tree', cols: [[76, 102]], phase: 'town' },
   { id: 'tree-f', kind: 'tree', cols: [[66, 101]], phase: 'town' },
-  // The last house: built as the scene opens and left empty, for the next boat's settlers.
+  // The last house: built as the scene opens and left empty, for the next boat's settlers. Only the first is
+  // built; the other two lots still count when the scene's site is chosen (`score` below), so they stay.
   { id: 'last-orchard', kind: 'house', cols: rect(84, 100, 85, 101), floors: 2, color: 4, phase: 'last' },
+  { id: 'last-south', kind: 'house', cols: rect(74, 102, 75, 103), floors: 2, color: 0, phase: 'last' },
+  { id: 'last-east', kind: 'house', cols: rect(86, 96, 87, 97), floors: 2, color: 3, phase: 'last' },
   // The home flag (chapter 2's goal), on the plaza.
   { id: 'flag', kind: 'flag', cols: [[75, 98]], phase: 'flag' },
 ];
