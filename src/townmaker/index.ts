@@ -79,12 +79,7 @@ export interface GrowOptions {
   character?: Character;
   /** Internal: this plan grows on ground the planner levelled (no second levelling). */
   levelled?: boolean;
-  /** (Little Empire, Neighbours 03) No container port: a survivor town after the lights went out has no gantry crane. */
-  noPorts?: boolean;
 }
-
-/** The districts `noPorts` leaves out: the container ports (their cranes, yards and freighters). */
-const PORT_STEPS = new Set(['port', 'port2', 'smallPort']);
 
 export function growTown(terrain: Terrain, seed: number, opts: GrowOptions = {}): Edit[] {
   return planTown(terrain, seed, opts).edits;
@@ -275,7 +270,7 @@ export function planTown(terrain: Terrain, seed: number, opts: GrowOptions = {})
         }
       }
     }
-    if (!opts.character) return planTown(terrain, seed, { avoid: opts.avoid, never: 'marble', ...(opts.noPorts ? { noPorts: true } : {}) });
+    if (!opts.character) return planTown(terrain, seed, { avoid: opts.avoid, never: 'marble' });
   }
   const forum = primary === 'marble' ? lastForumForm : null;
   if (primary === 'marble' && town.square) plan.shift();
@@ -284,7 +279,7 @@ export function planTown(terrain: Terrain, seed: number, opts: GrowOptions = {})
   for (const step of plan) {
     const [name, a, b] = step.split(':');
     if (name === 'housing') buildHousing(town, Number(a), Number(b));
-    else if (!(opts.noPorts && PORT_STEPS.has(name!))) STEPS[name!]?.(town);
+    else STEPS[name!]?.(town);
   }
   // A castle town with no castle (no site fits it) is no castle town: grow another kind.
   if (primary === 'castle' && !opts.levelled && !town.districts.some((d) => d.name === 'castle')) {
@@ -300,7 +295,7 @@ export function planTown(terrain: Terrain, seed: number, opts: GrowOptions = {})
     }
   }
   if (primary === 'castle' && !opts.character && !opts.never && !town.districts.some((d) => d.name === 'castle')) {
-    return planTown(terrain, seed, { avoid: opts.avoid, never: 'castle', ...(opts.noPorts ? { noPorts: true } : {}) });
+    return planTown(terrain, seed, { avoid: opts.avoid, never: 'castle' });
   }
   for (let n = 2; n <= MORE_HOUSING[primary]; n++) buildHousing(town, n, 8 + n * 2);
   let unjoined = joinStreets(town);
