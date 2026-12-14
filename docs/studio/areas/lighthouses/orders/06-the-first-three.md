@@ -231,3 +231,11 @@ All through `tools/turn.sh heavy`:
 - Should `carryWord()` in `carry.ts`, used by `acts/carry-up.act.ts`, read "N of M" for the ring too? It is shared, so I left it.
 - I read "one a quarter" as the top block lying a quarter turn across the two below. Say if it meant something else.
 - Does a Flag held at chapter 4 found a second town? If not, the lit picture can only ever show it in the tray until chapter 5.
+
+## After the merge, the fallen-tower card (director, 2026-12-14)
+Merged at `b3082bc1`. The Free line unchanged, typecheck and eslint clean; 15 files, 138 passed. Seen on the preview:
+`.context/director/d-fallen.png` (`ready=fallen-tower`, seed 7): the dark stump under its scaffold, pale courses, the
+stage with its rower, "Carry up 10 blocks". Rulings on the asks: the top block a quarter turn across is right. A Flag
+held at chapter 4 does not found a town (`tuning.ts`: bought flags found second towns from chapter 5), so it waits in
+the tray; a card: the held Flag's tray tip says when it can be planted. `carryWord()` reads "N of M" everywhere: a
+card, all callers at once. The Dry Lamp's pill height is still unseen: look at it with the firstlight card.
