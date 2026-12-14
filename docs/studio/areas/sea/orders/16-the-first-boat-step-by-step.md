@@ -162,3 +162,15 @@ done at the end of this order.
 - A three-Dock pier puts her at anchor off its end, not alongside (`berths.ts`: alongside wants about
   4.5 columns). The guide asks for three Docks. Either ask for five, or let a three-Dock pier berth her
   alongside its end.
+
+## Director's notes (after the merge, 2026-12-13)
+Merged at 1076eb8c (the Fable run's `db6061d1` finished on Opus). Seen on the trunk's preview and on the dev
+site: `ready=boat-pier` (the drawn pier on the wreck, three squares marked, Dock ringed), `boat-mend` ("Mend
+150" pointed at, she floats off the pier), `boat-oil` (the oil's tag marked, the others faded). Typecheck,
+eslint, the guide's and the sea's tests and the Free build line clean.
+- Asks, decided: a pier's head is read in one place, Home's `pierHead` in `home/gold.ts`, which takes the
+  end that leads away from land; `sea/steps.ts` calls it. A three-Dock pier berths her **alongside** its
+  head, so "She lies at your pier" is true; no fifth Dock asked. Both go in 16b.
+- Left wrongs go in 16b: the note says she lies at the pier while she is towed; a click's toast repeats the
+  note (say what the note does not, or nothing); the marked squares far from the wreck (the nearest run to
+  her that counts); every sea bubble swoops in from the top-left corner for 0.28 s.
