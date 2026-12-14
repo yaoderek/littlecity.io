@@ -74,3 +74,49 @@ of 35; 0 through. Each stall below was traced with a probe in the rule (since re
 
 So all three kinds stall for 19c's reasons. Two searches (`fieldTo`, `pathTo`) know nothing of the hull and stop
 at piers. No turn is tried before stopping. The hulk has no way along at all.
+
+### Lines 2 to 5 (commit d0586c2e)
+**Done.**
+- *One way of going round* (line 2). `keepoff.ts` now exports 19c's pieces for the rules: `wayRound` (the straight
+  line laid round by `layRound`, near then the whole sea, no hairpin, `walled` when no way fits), `PointWay` (a laid way
+  as a `DrawnWay`), `aimAlong` (the furthest point of a laid way the hull fits straight to) and `bowTurns` (the Keeper's
+  own try order, which the Keeper now calls too). `fieldTo`'s aim, `clearLine`, `aimFor` and `room` are gone from the
+  fleet; `pathTo` stays in the duel only where the hull fits all the straight way (so open-water duels are unchanged).
+  - Fleet (`fighting/fleet/fleet.rules.ts`): each ship's way is laid by `wayRound` and she steps on it with her own
+    `Keeper` (other ships of hers as hulls, built things as the Solid, her kind's turn rate). Held 1.5 s
+    (`FLEET.relay`) she backs her own length astern (else edges across), and the way is laid again. Two of hers under
+    way give way by rank (the later to the earlier). Held within two lengths of her point by her own ships counts as there.
+  - Sloop (`fighting/duel/duel.rules.ts`): `toward` steers by `wayRound` plus `aimAlong` where the straight way does not
+    fit its hull. A turn refused by a pier (not by her) tries `bowTurns`; held by a pier with no turn, it backs or edges.
+  - Hulk (`fighting/foes/hulk/hulk.rules.ts`): where her drift is stopped it is turned along what stops her
+    (`HULK.along`: 30 degrees more each side, then back), so she drifts on. She has no mark, so only 19c's "never wait
+    where moving works" applies.
+- *The check* (line 4): `solid-check.test.ts` requires fleet 190 of 200, hulk 34 of 37, sloop 33 of 35, counting a run
+  walled off (no way its hull fits from where it lay, judged by `wayRound` on the truth Solid) apart and printing why.
+  The fleet's limit is twice a straight sail of the laid way at her top speed plus 15 s (`FLEET_TURN_IN`), at most 90 s.
+- Tests (line 5): the voyage, fleet, duel, hulk and sloop tests; tsc clean; eslint clean on every changed file; Free
+  build line 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 unchanged. Nothing saved changed shape (the laid ways are not
+  saved; the hulk's `way` was saved already), so old saves load as before.
+
+**Numbers, before (21072f75) and after (d0586c2e).** Fleet 73 of 200 to 162 of 200, plus 16 walled off (the aims
+66.3,93.2 in goods, voyage and duel, and 62.3,91.7 in fleet, lie in a pocket no cog fits into). Hulk 13 of 37 to 36 of
+37. Sloop 27 of 35 to 30 of 35, plus 3 walled off (bearing 150 in goods, voyage and duel). Through: 0 before and after.
+Duel balance: three cogs against five lost 0.84, won 0.16, 49.0 s before; lost 0.85, won 0.15, 46.5 s after (three
+against three still won cheaply in 0.96). 10a's hand that leads: identical before and after (never 1 win, half 18,
+every 20; given, fired and taken the same).
+
+**Not done.**
+- The fleet makes 178 of 200 with the walled runs, not 190: the check fails on it. What holds the rest: a ship that
+  lay hard by a pier where `wayRound`'s first stretch (from her pose to the nearest clear pose) swings her hull into
+  the pier, and backing her length does not free her (goods cog-2 at 48.9,100.8; seed 12 first at 118.8,69.1); and
+  ships held by their own at the aim past the time limit.
+- The sloop: 30 + 3 walled = 33, which meets 33 of 35, but seed 12 bearings 90 and 330 still never move (laid with no
+  turn that fits).
+- `fleet.test.ts` "sailTo: round an islet ... never two in a column" fails: with rank give-way two of her ships may
+  share a column under way. Holding give-way until held (tried) keeps that test but moved three against five to lost
+  0.92 to 0.96, which the order forbids, so the balance was kept and that test left red.
+- `fleet.test.ts` "an order stands" now runs 32 s, not 30 (she makes the last half column at 31 s).
+
+**Asks.** A rule from the director: may a ship of hers share a column with another under way (hulls kept apart)? If
+so, the 06a islet test should check hull overlap, not columns. A follow-up order for the pier-hugging start: `layRound`
+should start from her own pose when she lies clear as she is, rather than from the nearest pose that has room to lay.
