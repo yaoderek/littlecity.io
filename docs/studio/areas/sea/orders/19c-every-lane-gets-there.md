@@ -158,3 +158,8 @@ walled route and the card's line), 184e6e69 (line 4), b97cc9ee (line 5), ccd219b
 ### Asks
 - Nobody has seen the card's line, or a moved mooring, in the game (no browser in this order).
 - The fleet order's 73 of 200 arrivals may want an order of their own.
+
+## Director's notes (after the merge, 2026-12-14)
+Merged at f3199022: ship and trader lanes 28 of 28, 0 of 692 through; Free build line, typecheck, eslint clean;
+79 test files pass on the trunk. The fleet order's 73 of 200, the hulk's 13 of 37 and the sloop's 27 of 35 are
+19d. The card's line and a moved ship are to be seen in 16b's browser run (it is in those files).
