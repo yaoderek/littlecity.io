@@ -1,6 +1,6 @@
 // The tide gives back, as it is seen (rules: tide.rules.ts). When the deck brings a piece at dawn it comes in
 // on the swell over eight seconds, rocking, to the wet sand below the fire, on the side of the beach away from
-// the wreck (never on a hull or a pier: the tide line in the fire's light, landfall's own `tidePoint`). There
+// the wreck (the wet sand at the water's edge in the fire's light, in plain view, off hulls and piers: ./tide.sand.ts). There
 // it lies glinting, a paper tag over it saying what it is, until it is tapped: one tap on it and it goes up the
 // beach to the fire, and what it held rises (a coin for its gold, a card for its Blocks). On a load it is
 // simply lying there. Nothing here is saved.
@@ -9,12 +9,11 @@ import type { Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { empireOf, landingOf } from '@/life/lights/empire';
+import { empireOf } from '@/life/lights/empire';
 import { riseTo } from '@/life/lights/gold.system';
 import { landfallOn } from '@/life/lights/landfall.system';
-import { groundY, isLand } from '@/life/lights/paths';
 import { seenOnScreen } from '@/life/lights/sea/eye';
-import { bearingOf, tidePoint } from '@/life/lights/shore/night';
+import { seaOf } from '@/life/lights/sea/show';
 import { addTapTargets, hitSphere, type TapTarget } from '@/life/lights/taps';
 import { appView } from '@/life/lights/view';
 import { sparkMesh } from '@/life/mischief/meshes';
@@ -29,14 +28,11 @@ import type { ShapePlan } from '@/resolve/plan';
 import { PALETTE } from '@/style/palette';
 import lines from './tide.lines';
 import tide, { TIDE, type Piece } from './tide.rules';
+import { sandFor, type Sand } from './tide.sand';
 
 /** Seconds: its coming in on the swell (seen for eight or more), its going up the beach once taken. */
 const COME = 9;
 const UP = 1.6;
-/** Columns out from the fire the tide line is looked for (the fire's light). */
-const REACH = 7;
-/** Columns clear of the wreck the piece lies. */
-const CLEAR = 3;
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
 
@@ -75,6 +71,7 @@ interface State {
   glint: InstanceHandle | null;
   /** Where it lies, where it came in from, seconds since it was first seen coming. */
   at: { x: number; y: number; z: number } | null;
+  sand: Sand | null;
   sea: { x: number; z: number } | null;
   t: number;
   /** Taken: going up the beach to the fire. */
@@ -88,20 +85,13 @@ const fireOf = (stage: LifeStage) => landfallOn(stage)?.beach?.fire ?? null;
 function lay(st: State): boolean {
   const f = fireOf(st.stage), shape = st.shape;
   if (!f || !shape) return false;
-  const beach = landfallOn(st.stage)?.beach;
-  const out = bearingOf(f, landingOf(st.stage)?.cove ?? beach?.wreck ?? f);
-  const wreck = beach?.wreck ?? null;
-  // Round the shore from the cove, either way, to the first tide line well clear of the wreck (it lies on the sand).
-  let p: ReturnType<typeof tidePoint> = null;
-  for (const turn of [1.2, -1.2, 1.9, -1.9, 0.6, -0.6, 2.6, -2.6]) {
-    const q = tidePoint(f, REACH, out + turn, (x, z) => isLand(shape, x, z));
-    if (q && (!wreck || Math.hypot(q.at.x - wreck.x, q.at.z - wreck.z) >= CLEAR)) {
-      p = q;
-      break;
-    }
-  }
+  const wreck = landfallOn(st.stage)?.beach?.wreck ?? null;
+  // The wet sand at the water's edge in the fire's light, in plain view, off the wreck, the piers and every hull (./tide.sand.ts).
+  const hulls = (seaOf(st.stage)?.voyage.hulls() ?? []).map((h) => ({ x: h.x, z: h.z, long: h.long }));
+  const p = sandFor(shape, f, wreck, hulls);
   if (!p) return false;
-  st.at = { x: p.at.x, y: groundY(shape, p.at.x, p.at.z), z: p.at.z };
+  st.sand = p;
+  st.at = { ...p.at };
   st.sea = p.sea;
   return true;
 }
@@ -162,7 +152,7 @@ export default defineSystem<State>({
   id: 'lights.tide',
   order: 43,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, piece: null, h: null, glint: null, at: null, sea: null, t: 0, up: null, tag: null, untap: () => {} };
+    const st: State = { stage: ctx.stage, shape: null, piece: null, h: null, glint: null, at: null, sand: null, sea: null, t: 0, up: null, tag: null, untap: () => {} };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     return st;
   },
