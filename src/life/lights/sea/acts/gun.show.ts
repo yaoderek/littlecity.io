@@ -335,7 +335,7 @@ function buy(stage: LifeStage, el: HTMLElement): void {
   el.classList.add('lc-sea-no');
   const hull = hullOf(stage);
   const back = said.get(stage);
-  if (hull && back) sayKept(back, stage, { ui: 'sea-gun-no', text: t('Not enough gold'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2 });
+  if (hull && back) sayKept(back, stage, { ui: 'sea-gun-no', text: t('Not enough gold'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2, follow: () => hullOf(stage) });
 }
 
 /** The gun's price, shown only while she lies at her home pier with no gun, the player looking on from the town. */
@@ -501,7 +501,15 @@ export default defineSystem<State>({
       const kind = f.hit ? 'hit' : 'short';
       if (!st.said[kind] && helm) {
         st.said[kind] = true;
-        sayKept(st.back, st.stage, { ui: `sea-gun-${kind}`, text: lines.line(f.hit ? 'gun.hit' : 'gun.short'), x: f.x, y: SEA_Y + (f.hit ? 2.3 : 1.2), z: f.z });
+        // A hit rides with the foe it struck; "short" with her, who fired it (the splash stays where it fell).
+        const stage = st.stage;
+        const follow = f.hit
+          ? () => {
+              const q = g.foes().find((x) => x.id === f.foe);
+              return q ? { x: q.x, y: SEA_Y, z: q.z } : null;
+            }
+          : () => hullOf(stage);
+        sayKept(st.back, st.stage, { ui: `sea-gun-${kind}`, text: lines.line(f.hit ? 'gun.hit' : 'gun.short'), x: f.x, y: SEA_Y + (f.hit ? 2.3 : 1.2), z: f.z, follow });
       }
     }
 
