@@ -281,6 +281,39 @@
   .lc-blocks-tag .lc-buy { min-height: 44px; }
 }
 
+/* (Home 06c) "While you were away" under the count: the Blocks tag's paper, its rows the tills that earned.
+   It comes in as the passing line does, stays a while, and fades by itself (cards.ts, AWAY_MS); a tap puts it away. */
+.lc-away-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px 8px;
+  min-width: 128px;
+  box-sizing: border-box;
+  font-size: 13px;
+  pointer-events: auto;
+  cursor: default;
+  animation: lc-away-tag 12s ease-in-out forwards;
+}
+.lc-away-tag[hidden] { display: none; }
+.lc-away-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 2px 3px;
+  white-space: nowrap;
+}
+.lc-lights-mapped > .lc-away-tag { display: none; }
+@keyframes lc-away-tag {
+  0% { opacity: 0; translate: 0 -4px; }
+  3%, 92% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-away-tag { animation: none; }
+}
+
 /* ── the flat map (art-1 fix 12): the map has its own border, compass and marks; the tray, the key hints and
    the corner links step back while it shows, and come back on zooming in ── */
 .lc-lights :is(.lc-tray, .lc-keys, .lc-tip) { transition: opacity 0.25s ease, visibility 0.25s; }

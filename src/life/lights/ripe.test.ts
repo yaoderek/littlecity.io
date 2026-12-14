@@ -10,8 +10,9 @@ import { createSignals } from '@/life/signals';
 import { recordingStage } from '../testing/stage';
 import { useEmpire } from './empire';
 import gold, { goldOn, TOKEN } from './gold.system';
-import ripe, { crewOf, heapOf, ripeOn, SIZE_SCALE, sizeOf, swell } from './ripe.system';
+import ripe, { crewOf, fewKinds, heapOf, KINDS_BEFORE_FLAG, ripeOn, SIZE_SCALE, sizeOf, swell } from './ripe.system';
 import { tapAt } from './taps';
+import type { Ripe } from './empire';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
 function run(e: FakeEmpire | null) {
@@ -152,3 +153,25 @@ test('a bubble gathered by itself (a barn, the taught gatherer) pops where it hu
   expect(on().popped).toBe(1);
 });
 
+
+describe('(Home 06c) no more than three kinds of bubble before the Flag', () => {
+  const r = (k: string, kind: Ripe['kind']): Ripe => ({ key: k, at: key(1, 1, 1), kind, golden: false });
+  const ripeNow = [r('a', 'orchard'), r('b', 'hives'), r('c', 'wheat-field'), r('d', 'pier'), r('e', 'orchard')];
+  test('the first three kinds in the rules order show, every bubble of each', () => {
+    expect(KINDS_BEFORE_FLAG).toBe(3);
+    expect(fewKinds(ripeNow, []).map((q) => q.key)).toEqual(['a', 'b', 'c', 'e']);
+  });
+  test('a kind already on screen keeps its place', () => {
+    expect(fewKinds(ripeNow, [r('d', 'pier')]).map((q) => q.key)).toEqual(['a', 'b', 'd', 'e']);
+  });
+  test('a kind with nothing ripe gives its place to the next', () => {
+    expect(fewKinds(ripeNow.slice(1), [r('x', 'paddock')]).map((q) => q.key)).toEqual(['b', 'c', 'd']);
+  });
+  test('herbs from a garden and a greenhouse are one picture', () => {
+    expect(fewKinds([r('a', 'herb-garden'), r('b', 'greenhouse'), r('c', 'hives'), r('d', 'pier')], []).map((q) => q.key)).toEqual(['a', 'b', 'c', 'd']);
+  });
+  test('timber marks on the trees count as a kind: two kinds of crop beside them, never none', () => {
+    expect(fewKinds(ripeNow, [], 1).map((q) => q.key)).toEqual(['a', 'b', 'e']);
+    expect(fewKinds(ripeNow, [], 5).map((q) => q.key)).toEqual(['a', 'e']);
+  });
+});

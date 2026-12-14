@@ -1731,6 +1731,9 @@ export function createInterface(host: InterfaceHost): Interface {
       return;
     }
     if (closeAll()) return;
+    // (Home 06c) Esc on a card never moves the view: a card that closes itself on Escape (the shipyard's,
+    // listening after this one) is left to do so.
+    if (nav && [...root.querySelectorAll('[role="dialog"]')].some((d) => d.getClientRects().length > 0)) return;
     // Empire: back to the whole-island view over the island under the middle of the view.
     if (nav) nav.reset();
     else startRecentre();

@@ -43,6 +43,7 @@ import { flagOn } from './flag.system';
 import { coinFrom, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
+import { treeHands } from './work/lend.system';
 
 /** What each grower shows in its bubble, what its goods are carried as, and how its people work it. */
 export const GROWN: Partial<Record<ProducerKind, { pic: CardPicture; load: Load; tool: Load | null; pose: PoseName; hands: number }>> = {
@@ -76,6 +77,30 @@ export function crewOf(g: Gathering, fallback: number, cap: number): number {
 export function heapOf(kind: ProducerKind, crew: number, i: number, plain: Load): Load {
   if (i === 0 && crew >= 3 && (kind === 'wheat-field' || kind === 'paddock')) return crew >= 4 ? 'cart-3' : 'cart-2';
   return plain;
+}
+
+/**
+ * (Home 06c) Before the Flag (chapters 1 and 2) no more than this many kinds of bubble are on screen at once, so
+ * each is read at a glance: what ripens of a fourth kind waits, unseen and untouched, until a kind shown has
+ * none left. The kinds already shown keep their place; the rest come in the rules' order. From chapter 3 all show.
+ */
+export const KINDS_BEFORE_FLAG = 3;
+const AFTER_FLAG = 3;
+
+/**
+ * The ripe to show: those of the first KINDS_BEFORE_FLAG pictures, the pictures `shown` already holds first (pure).
+ * `others`: kinds already on screen in another bubble (the timber marks on the trees, src/ui/lights/spar-hand.ts),
+ * which count against the three; one kind of crop always shows.
+ */
+export function fewKinds(ripe: readonly Ripe[], shown: readonly Ripe[], others = 0): Ripe[] {
+  const most = Math.max(1, KINDS_BEFORE_FLAG - others);
+  const pics: CardPicture[] = [];
+  for (const r of [...shown, ...ripe]) {
+    const pic = grown(r.kind).pic;
+    if (pics.length >= most) break;
+    if (!pics.includes(pic) && ripe.some((q) => grown(q.kind).pic === pic)) pics.push(pic);
+  }
+  return ripe.filter((r) => pics.includes(grown(r.kind).pic));
 }
 
 /** Seconds before any pay past which a first coin rises as the work begins. */
@@ -326,10 +351,17 @@ function step(st: State, dt: number): void {
     st.again = 0.5;
     const busy = new Set([...st.playing.values()].filter((p) => !p.done).map((p) => p.g.key));
     const was = st.list;
-    st.list = e.ripe().filter((r) => !busy.has(r.key) && !st.waiting.some((g) => g.key === r.key));
+    const all = e.ripe().filter((r) => !busy.has(r.key) && !st.waiting.some((g) => g.key === r.key));
+    // (The timber marks are a kind on screen too: a log in a bubble.)
+    st.list = e.chapter < AFTER_FLAG ? fewKinds(all, was, treeHands(st.stage, 1, null).length > 0 ? 1 : 0) : all;
     // Gathered by itself (a barn, the taught gatherer): it pops where it hung, never just goes.
     for (const r of was) {
       if (st.list.some((q) => q.key === r.key) || busy.has(r.key)) continue;
+      // (Home 06c) Still ripe, only waiting its kind's turn to show: it stays as it was until then.
+      if (all.some((q) => q.key === r.key)) {
+        st.list = [...st.list, r];
+        continue;
+      }
       const b = bubbleAt(st.shape, r);
       st.pops.push({ x: b.x, y: b.y, z: b.z, age: 0 });
       st.popped++;

@@ -15,7 +15,7 @@ import { t } from '@/i18n';
 import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { createAlmanac, plotPaysOf, townHeading } from './almanac';
-import { createGoldCard, type Card } from './cards';
+import { createAwayTag, createGoldCard, type Card } from './cards';
 import { firePoint } from '@/life/lights/shore/fire';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
@@ -31,6 +31,8 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
+import { createReachLines } from './reach/lines';
+import { HELD_PRODUCER } from './reach/reach';
 import { createSparHand } from './spar-hand';
 import type { Light } from '@/empire/light';
 import type { FireEmpire } from '@/life/lights/shore/fire';
@@ -207,6 +209,10 @@ export function createLightsUi(o: {
     : null;
 
   // Round A (Shore): pencil on the ground's little picture (./pencil.ts).
+  // (Home 06c) A Stall or a Windmill held over a square: pencil lines to whom it would feed (./reach/lines.ts).
+  const reach = view?.screenToRay ? createReachLines({ game: o.game, producers: () => empire().producers(), worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
+  /** (Home 06c) The pointer is over the town (its hover has not ended). */
+  let hovering = false;
   const pencil = view ? createPencilPicture(view.stage, (p) => view.worldToScreen(p), (p) => empire().pencil?.(p), (entry) => plotPaysOf(empire(), entry)) : null;
   // Round A (Shore): the first night's hand over a spar (./spar-hand.ts).
   const sparHand = view ? createSparHand(view.stage, (p) => view.worldToScreen(p)) : null;
@@ -406,6 +412,9 @@ export function createLightsUi(o: {
     c.open();
   };
   const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => toggle(logbook), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  // (Home 06c) "While you were away": a paper tag under the count, in its column.
+  const awayTag = createAwayTag();
+  count.el.append(awayTag.el);
   // The Blocks tile rises as the cards land (Derek): ./blocks-shown.ts, told by the town's flights.
   const shownBlocks = createShownBlocks(empire().blocks, performance.now());
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
@@ -460,8 +469,9 @@ export function createLightsUi(o: {
     // Round A (Keep the fire in): the first night's fire never fell to embers.
     empire().on('fireHeld', (p) => count.line(t({ one: 'The fire held through the night: +{n} block', other: 'The fire held through the night: +{n} blocks' }, { n: p.blocks }))),
     empire().on('away', (a) => {
+      // (Home 06c) On the shared paper tag, which tills earned, by name; not one bare sum.
       if (a.gold > 0) {
-        count.line(t('While you were away: {gold} gold came in', { gold: goldText(a.gold) }));
+        awayTag.show(a.by, empire().producers());
         count.bump(true);
       }
     }),
@@ -529,6 +539,7 @@ export function createLightsUi(o: {
     },
     hover(x, y) {
       mend?.at(x, y);
+      hovering = x !== null;
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
     },
@@ -546,6 +557,7 @@ export function createLightsUi(o: {
       tray = t0;
       root = r;
       r.classList.add('lc-lights');
+      if (reach) r.append(reach.el);
       r.append(count.el, gold.el, asks.el, logbook.el);
       if (unlocks) r.append(unlocks.el);
       // The almanac's button stands where Free build's does (put away in an Empire: almanac.css).
@@ -642,7 +654,8 @@ export function createLightsUi(o: {
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
-      return lightsTray.close() || a || b || c || f || w;
+      const y = awayTag.close();
+      return lightsTray.close() || a || b || c || f || w || y;
     },
     changed() {
       dirty = true;
@@ -689,6 +702,9 @@ export function createLightsUi(o: {
       }
       flagHeldWas = flagHeld;
       pencil?.frame(map);
+      // (Home 06c) Nothing is worked out unless a Stall or a Windmill is in hand over the town, off the map.
+      const held = tray && !tray.state.idle && HELD_PRODUCER[tray.state.item] && !map && hovering && pointer && !api.noPreview(pointer.x, pointer.y) ? tray.state.item : null;
+      reach?.frame(held, held ? pointer : null);
       sparHand?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);

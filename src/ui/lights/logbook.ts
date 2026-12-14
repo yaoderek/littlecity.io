@@ -265,7 +265,8 @@ export function createLogbook(empire: () => Empire, o: LogbookOptions = {}): Log
   };
   const onKey = (ev: KeyboardEvent): void => {
     if (ev.key !== 'Escape' || !isOpen) return;
-    ev.stopPropagation();
+    // (Home 06c) Immediate: the interface's own Escape listens on the window too, and would move the view.
+    ev.stopImmediatePropagation();
     api.close();
   };
   root.addEventListener('pointerdown', (ev) => {
