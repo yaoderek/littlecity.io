@@ -55,7 +55,7 @@ const WRECKS = 2;
 const WRECK = 1.25;
 const TAG = { near: 24, y: 5.9 } as const;
 /** The hoard coming down: chests, seconds between them and in flight, how high they arc, how long they stand on her deck. */
-const HOARD = { chests: 3, wait: 0.9, every: 0.75, fly: 1.5, high: 1.8, stay: 7, size: 0.8 } as const;
+const HOARD = { chests: 3, wait: 0.9, every: 0.75, fly: 1.5, high: 1.8, stay: 7, size: 1.15 } as const;
 const LOOK = {
   wood: '#3f3229',
   rib: '#9a836a',
