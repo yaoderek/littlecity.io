@@ -48,6 +48,7 @@ import { coinFrom, coinTaken, riseTo, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { appView, capFor, facingCamera, rough } from './view';
 import { PACE, Walker, type Pt } from './walker';
+import { seaOf } from './sea/show';
 
 export { PILE, type Beach } from './beach';
 
@@ -172,6 +173,8 @@ interface State {
   /** Cells where blocks landed lately: where timbers are carried to. */
   landed: CellKey[];
   wreck: InstanceHandle | null;
+  /** (Sea 16) Where the wreck was last drawn (x, z, yaw, y): it follows the sea's word of where it lies. */
+  wreckAt: [number, number, number, number];
   /** The wreck's odds and ends and the drag marks up the sand. */
   strewn: InstanceHandle[];
   hearth: InstanceHandle | null;
@@ -1104,7 +1107,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { barrelGold: 0, stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {}, dawn: false, held: false };
+    const st: State = { barrelGold: 0, stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, wreckAt: [NaN, NaN, NaN, NaN], strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {}, dawn: false, held: false };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
@@ -1164,6 +1167,15 @@ export default defineSystem<State>({
     // Voyage (Stage 2, marked): once the boat is repaired she is drawn afloat (src/life/lights/sea), launched
     // from where the wreck lay: the wreck is put away in the same frame.
     if ((empire as { boat?: { repaired: boolean } }).boat?.repaired) st.wreck?.setVisible(false);
+    else {
+      // (Sea 16) Before the mend the wreck lies where the sea says: on the beach, or floated round to her pier.
+      const w = seaOf(st.stage)?.wreck;
+      const at = st.wreckAt;
+      if (w && st.wreck && (w.x !== at[0] || w.z !== at[1] || w.yaw !== at[2] || w.y !== at[3])) {
+        [at[0], at[1], at[2], at[3]] = [w.x, w.z, w.yaw, w.y];
+        st.wreck.setMatrix(fly(w.x, w.y, w.z, w.yaw, w.pitch, w.roll, 1, M));
+      }
+    }
   },
   dispose(st) {
     st.off();

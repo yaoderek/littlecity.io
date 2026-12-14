@@ -193,8 +193,9 @@ describe('a wish, then the Flag, then quiet', () => {
     expect(mark.point?.(factsAt({ ...at3, flagFor: 7 }))).toEqual([{ world: 'wreck' }]);
     // A chapter 3 opened from a save, with no moment seen: the chapter's line as it always was.
     expect(mark.text(factsAt({ ...at3, flagFor: null }))).toBe('Chapter 3: Into the mist. Shapes show out there.');
-    for (const id of ['repair-save', 'repair']) {
-      const gold = id === 'repair' ? 40 : 0;
+    for (const id of ['boat-pier', 'boat-mend']) {
+      const gold = 40;
+      at3.boat = { repaired: false, cost: 20, oil: false, pier: id === 'boat-mend' };
       expect(step(id).when(factsAt({ ...at3, gold, flagFor: AFTER_FLAG - 1 })), id).toBe(false);
       expect(step(id).when(factsAt({ ...at3, gold, flagFor: AFTER_FLAG + 1 })), id).toBe(true);
       expect(step(id).when(factsAt({ ...at3, gold, flagFor: null })), id).toBe(true);
