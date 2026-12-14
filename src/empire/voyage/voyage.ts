@@ -474,6 +474,9 @@ export function createVoyage(host: VoyageHost): Voyage {
   const okPose = (p: unknown, kind: CraftKind): { x: number; z: number; heading: number } | null => {
     const q = p as { x?: unknown; z?: unknown; heading?: unknown } | null;
     if (!q || !ok(q.x) || !ok(q.z) || !ok(q.heading)) return null;
+    // A pose saved over land is broken, not nudged: she opens at her berth (order 03d's old saves).
+    const cx = Math.floor(q.x), cz = Math.floor(q.z);
+    if (cx < 0 || cz < 0 || cx >= size || cz >= size || host.height[cx + cz * size]! > 0) return null;
     const [long, beam] = hullOf(kind);
     const at = nearestClear(solid, { x: q.x, z: q.z, heading: q.heading, long, beam });
     return at && hullFits(solid, at.x, at.z, at.heading) ? at : null;
