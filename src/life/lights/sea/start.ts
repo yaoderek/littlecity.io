@@ -994,6 +994,18 @@ export function startSea(host: SeaHost): Sea {
     }
     b.el.classList.toggle('lc-sea-icon-only', !text);
   };
+  /**
+   * (Sea 16b) The top of the squares the guide marks now (its ghost's squares, src/ui/lights/guide), in the
+   * canvas's pixels (`r`: its box), or null when none is marked.
+   */
+  const markedTop = (r: DOMRect): number | null => {
+    let top = Infinity;
+    for (const p of document.querySelectorAll<SVGPolygonElement>('[data-ui="tutor-ghost"] polygon')) {
+      const b = p.getBoundingClientRect();
+      if (b.width > 0 && b.height > 0) top = Math.min(top, b.top - r.top);
+    }
+    return Number.isFinite(top) ? top : null;
+  };
   const place = (b: Bubble, at: { x: number; y: number; z: number } | null, on: boolean, top = -40, lift = 0): void => {
     if (!on || !at) {
       b.el.hidden = true;
@@ -1261,7 +1273,11 @@ export function startSea(host: SeaHost): Sea {
       const wrecked = !away && !voyage.repaired && empire.chapter >= 3 && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
       fill(pierB, firstBoat.line('firstboat.pier-word'));
-      place(pierB, lies ? { x: lies.x, y: lies.y + 1.7, z: lies.z } : null, wrecked && asked === 'pier', 100);
+      // (Sea 16b) Never over a square marked for her pier: it stands above them all, its tail just clear of them.
+      const pierAt = lies ? { x: lies.x, y: lies.y + 1.7, z: lies.z } : null;
+      const marked = pierAt && wrecked && asked === 'pier' ? markedTop(r) : null;
+      const pierY = pierAt ? Math.max(view.worldToScreen([pierAt.x, pierAt.y, pierAt.z])[1], 100) : 0;
+      place(pierB, pierAt, wrecked && asked === 'pier', 100, marked === null ? 0 : Math.max(0, pierY - (marked - 3)));
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
       place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked !== 'pier' && atPier, 100, 16);
       const top = drawnBoat(view.stage);
