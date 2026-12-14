@@ -94,3 +94,9 @@ and `first-dawn.test.ts` (4); `src/ui/lights/towns.test.ts` and `src/life/lights
 - Home: `eaten`, `playerContents` and `findLinks` walk the whole town at each dressing (line 5).
 - Life: the first sync and update after the loader (people, dogs, the town board, harbour) is the opening's
   remaining frame; building those meshes a few a frame behind the held loader would mend it.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged, typecheck and eslint clean; Free's ship tests with `src/app/ready` (every-scene
+included) and `src/render`: 66 files, 325 passed. Seen on the preview: `.context/director/d-first-dawn.png` (the
+fire at dawn, no error). Cards written on the board: Home caches the town's three walks; Life builds systems' first
+meshes a few a frame.
