@@ -149,8 +149,11 @@ export interface DebugPanel {
 export function mountDebugPanel(parent: HTMLElement, host: DebugPanelHost, link: (id: string) => string): DebugPanel {
   const act = debugActions(host);
   const button = iconButton('tune', 'Playtest panel (`)', { class: 'lc-round', attrs: { 'data-ui': 'debug-button', 'aria-expanded': 'false', 'aria-controls': 'lc-debug' } });
-  const corner = el('div', { class: 'lc-card lc-corner lc-debug-corner' }, [button]);
-  const card = el('div', { class: 'lc-card lc-debug', attrs: { id: 'lc-debug', 'data-ui': 'debug', hidden: '' } });
+  // Kept when the interface is put away for a job or the helm (data-ui-keep), so the Camera row can be set while
+  // looking through the helm's eye (Fighting 10c). At a job its key does not reach it (the job's frame keeps the
+  // keys, frame.ts); the button does.
+  const corner = el('div', { class: 'lc-card lc-corner lc-debug-corner', attrs: { 'data-ui-keep': '' } }, [button]);
+  const card = el('div', { class: 'lc-card lc-debug', attrs: { id: 'lc-debug', 'data-ui': 'debug', 'data-ui-keep': '', hidden: '' } });
 
   const row = (title: string, ...kids: (Node | string)[]): HTMLElement => el('div', { class: 'lc-debug-row' }, [el('span', { class: 'lc-debug-title', text: title }), ...kids]);
   const btn = (text: string, fn: () => void, attrs: Record<string, string> = {}): HTMLButtonElement =>
