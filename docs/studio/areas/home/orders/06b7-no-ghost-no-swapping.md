@@ -46,3 +46,43 @@ the ripe town with the waits' notes still to say):
   screen once it had held HOLD (2.5 s). The waits (town-ripe, town-homes, wish-goods, chain-save) come and go
   with the town: town-ripe stands first of them, so each new bubble put out "No empty homes ... Add House
   blocks." under her eyes (63.5 s: homes; 64.0 s: ripe), and each gathering brought the other back.
+
+Done, and seen in the built game (each picture opened before it was described):
+- No ghost (43bf3a67). With Auto in hand the Empire now says "no preview" where a tap would gather, pay or
+  hail rather than place: over a drawn tap target (a ripe bubble, a hand, any target with a `near`), found by a
+  new side-effect-free `tapsDrawn` in src/life/lights/taps.ts (`tapAt` uses the same search, so the two can't
+  disagree), through `townTakes` in src/ui/lights/town.ts. After a tap that gathered or paid, the preview stays
+  hushed at that pointer spot (within 3 px) and comes back on the pointer's next move. Ground taps without a
+  drawn target (the mist's tag, a tree's footprint, a trader) still show the preview, so the mist's press tint
+  (art-1 fix 13) is untouched. ghost-over.png: the pointer on the bubble, no House under it. ghost.png: after
+  the gathering tap, no House under the coin. ghost-moved.png: the pointer moved on, and the preview is back
+  where a tap would place. Only the Empire is changed: `noPreview` is the Empire's own hook (`lightsUi`), and
+  src/ui/interface.ts is not touched.
+- No swapping (bc14d557). The waits share one rank (`rank: 'waits'` on the Step; the rank is the list place of
+  the first of its rank). A held note keeps its place against any wanted note of the same or a lower rank for
+  as long as it is wanted itself; a note of a higher rank still comes after HOLD, as before. swap-1..3.png
+  (`ready=waits` seed 7, at 60, 64.9 and 69.5 s after three gathering taps): "No empty homes, so no boat comes.
+  Add House blocks." stays while the bubbles ripen again, none, one and then two drawn; the log has the note
+  unchanged from 9.8 s to 72 s with ripe going 0, 1, 2, 3. New test in src/ui/lights/guide/chain.test.ts,
+  "(Home 06b7) the waits hold still": the ripe note holds while a home is wanted, the homes note holds through
+  30 s of bubbles coming and going, the ripe note after a home is built, then the saving's note holds through
+  ripe toggling, and the Windmill, a higher note, still comes at once. One line of the old "the waits" test
+  changed to the new rule: with the saving's note on screen and the town filled again it now holds (a wait of
+  the same rank), and the homes note is asked for when the guide next opens.
+- Checks: `tools/turn.sh heavy npx vitest run --project unit src/ui/lights/guide src/life/lights/taps.test.ts
+  src/life/lights/home/scenes/waits.test.ts`: 6 files, 85 tests pass. No unit tests import
+  src/ui/lights/index.ts or town.ts. `tsc --noEmit` clean; eslint clean on every file changed. The Free line
+  prints 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1, unchanged. Old saves: nothing saved changed (`rank` lives in
+  the code's step list; the hush is in memory only).
+
+Still wrong / not done:
+- The preview still shows under ground tap targets without a drawn mark (a ripe tree's footprint, the trader,
+  the mist's tag); there a tap does what the target says, and the preview there says "a House" wrongly. Hiding
+  it there too would take the mist's press tint with it, so it is left for whoever owns that look.
+- No player text was added.
+
+Notes / asks:
+- Two files outside "Yours to touch": src/life/lights/taps.ts (Town's) gained `tapsDrawn`, a read-only twin of
+  `tapAt`'s search (`tapAt` now goes through the same `takerAt`, behaviour unchanged, test added in taps.test.ts);
+  and a new prepared scene, src/life/lights/home/scenes/waits.scene.ts (+ waits.test.ts), which the swap
+  pictures needed because `ready=ripe` marks the waits as taught.
