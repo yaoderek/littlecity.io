@@ -250,3 +250,31 @@ Read the fallen-tower card's Result first (the lamp height through `slot.ts`; `l
    the helm in the dark: `dry-lamp-half-night.png` from the helm at 20 columns, the bands told apart.
 3. **The Dry Lamp's pill height** seen: the gift's pill clear above the lamp, never on its cap (`dry-lamp-lit.png`).
 Yours to touch: `src/life/lights/lighthouses/firstlight/**`, `dry-lamp.show.ts`, the README's line.
+
+## Result, the firstlight card
+
+**Done.**
+- `firstlight/firstlight.show.ts`: a keeper's hut and a stack of blocks beside Firstlight. Dead, the hut is dark with its shutters and door shut, and the stack stands on a ledge near it. Lit, the hut's walls warm, the window glows, a keeper (a `Walker`) stands on the door step, and the stack is gone home. Both pick a whole land column near the tower, never higher than its foot, away from the landing steps, liked on the seaward side and the side the town is seen from; the hut's door turns a quarter turn at a time, straight out from the tower. The README now names `firstlight` as the folder to copy. `firstlight.scene.ts` said 900 gold; it now says 400 like the real price.
+- The Dry Lamp's oil by night: unlit, only its amber bands glow a little (`OIL_BY_NIGHT = 0.3` through the glass pattern); lit, they glow full.
+- The Dry Lamp's pill: the slot already raises the gift's pill to the lamp's own top (`HEIGHT.top`), so it sits clear above the cap and flag. No code change was needed; the picture shows it.
+
+**Not done.** Nothing in the order is left.
+
+**Pictures** (in `.context/lighthouses-06/`, 1440 × 900):
+- `firstlight-dead.png`: the dark tower under plum mist, the shut dark hut below it, the stack of blocks on the ledge to its left, and the pill "Relight Firstlight · 400 gold". Wrong: the pill sits over the hut's roof and hides part of it.
+- `firstlight-lit.png`: bright sea round the island, the ground in colour, the build bar open with 36 blocks, "The keeper's store: 24 blocks" above the lamp, and the beam going off to the upper right toward number 2. The hut is warm with the keeper at the door. Wrong: the hut stands on a lower column than the tower's ledge, so its dark stone footing shows as a tall plinth.
+- `dry-lamp-half-night.png`: from the helm at 20 columns by night; of the lamp room's bands, the amber ones glow softly and the dark ones stay dark, told apart. Wrong: nothing I can see.
+- `dry-lamp-lit.png`: the lamp lit, the beam out to the left, and "From the lamp room: a Lighthouse piece" clear above the flag on the cap.
+
+**Tests run.** `tools/turn.sh heavy npx vitest run src/life/lights/lighthouses/firstlight src/life/lights/lighthouses/dry-lamp`: 2 files, 12 tests pass. Typecheck clean, build passes. Free digest: `78d81893f0ac28b8e2fbbaa8dc179c134e945fb1`, unchanged. Port 5343 is free.
+
+**Traps.**
+- Firstlight's island is rough terraces: a spot picked by angle and distance landed on a cliff or half in the air. Spots must be whole columns, no higher than the tower's foot.
+- With no camera-side preference the hut hid behind the tower in the default view; the preference uses the default yaw 45 (π/4). A player who turns the camera round sees it from behind, which is fine.
+- Facing the door at `front` turned it away from both the sea and the camera; it now faces straight out from the tower, squared.
+- The stack vanishes at the moment of relight, with no carrying shown; that is the order's "gone home".
+- `lc.sea.steps` was not reachable from the page, so I could not probe the landing steps directly; spots keep clear of `front` instead.
+
+**Asks.**
+- The hut's tall footing plinth (it sits one column below the tower's ledge). A footing that fits the column, or letting the hut stand on the ledge, would look better; it is in my file, but would need a look from the director on whether a lower hut is wanted.
+- On `firstlight-dead.png` the relight pill covers the hut roof; the pill height belongs to the slot, not this card.
