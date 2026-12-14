@@ -149,3 +149,13 @@ were first written:
 - Ripe bubbles: at most three kinds show before the Flag (Home 06c). The raid's own lines go on the shared paper
   card only; do not add bubbles.
 - Port 5338. One browser only while Derek plays: use `tools/turn.sh gpu` for every browser.
+
+## After the merge (director, 2026-12-14)
+Merged. The Free line unchanged (the Free raid's `script` is null), typecheck and eslint clean; raid, guide, ready
+and menu: 17 files, 144 passed. Seen on the preview, seed 7: `.context/director/d-raid-keel.png` (64 s: the longship
+off the pier, "Raiders! Striped sails off the shore by the house." on the paper card) and `d-raid-ruin.png` (100 s:
+the house by the pier burning, "What they burnt stays burnt. Mend, in Tools…", Tools ringed). Decided: the first raid
+goes for the house by the pier, as now; the Mill was a scene detail. The Raiders switch: taken out of an Empire's
+menu (`9d1f5fe2`): raids there are the rules' to schedule, and it set only Free build's. Seen and left for cards: the
+ship's price tags (Gun, Load 2 casks, Spyglass, Grapnel) pile over her at the pier; the scene's Mill stands alone on
+the north plateau; the sails' stripes not made out at this zoom; the sloop's wake at 1.2 unseen.

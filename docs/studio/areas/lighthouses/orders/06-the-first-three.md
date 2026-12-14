@@ -165,3 +165,18 @@ the stage, the wisp a thin warm thread, "Carry up 2 casks". Lit, the lamp burns 
 most of the frame. It is Sea 03b's dark water (wine and plum, chosen so the lit circle reads), not a
 fault of this card. Whether so much plum is the Sky look is for Derek's eye on `ready=dry-lamp`: asked,
 no order until he says.
+
+## Director's notes (2026-12-14, the fallen-tower card)
+
+Start from the trunk as it is now (no workers; Sea 21's pier ways; the raid kept to its plan). Branch
+`studio/lighthouses/06-fallen-tower`, worktree `wt-studio-fallen06`, port 5341. In this order, about 70 turns, stop
+at 90:
+1. The gift's pill off the lamp's cap, and a show able to say its own lamp's height (the ruling above), so the finds'
+   smoke, flame and pennant sit right on any tower. See it on the Dry Lamp and on yours.
+2. The Fallen Tower's own drawing in `fallen-tower/`: a stump among fallen stones under a scaffold, a course rising
+   for each 10 blocks carried up; "10 of 20 blocks carried up" said, not counted (nine languages); the pile three or
+   four big pale blocks, never a heap of grey slabs from the helm at 20 columns.
+3. `ready=fallen-tower` as the order says; `fallen-tower-three.png` and `fallen-tower-lit.png` (the Flag planted on
+   it as a second town's start). The rower in sight on its stage.
+4. Derek praised the sea's colour: the plum is staying, no change to it.
+Then the Result for this card, under its own heading.
