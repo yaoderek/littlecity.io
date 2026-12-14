@@ -338,7 +338,10 @@ export function startSea(host: SeaHost): Sea {
       for (let z = cz - r; z <= cz + r; z++)
         for (let x = cx - r; x <= cx + r; x++) {
           const i = x + z * size, d = Math.hypot(x + 0.5 - lies.x, z + 0.5 - lies.z);
-          if (x >= 0 && z >= 0 && x < size && z < size && dl[i]! >= 1 && d <= r && d < best) (best = d), (f = { x: x + 0.5, z: z + 0.5 });
+          if (x >= 0 && z >= 0 && x < size && z < size && dl[i]! >= 1 && d <= r && d < best) {
+            best = d;
+            f = { x: x + 0.5, z: z + 0.5 };
+          }
         }
     }
     if (!f) return null;
