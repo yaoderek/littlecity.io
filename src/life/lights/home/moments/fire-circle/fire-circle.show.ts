@@ -16,7 +16,7 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { homeDoors } from '@/life/lights/doorlight.system';
 import { empireOf } from '@/life/lights/empire';
-import { landfallOn } from '@/life/lights/landfall.system';
+import { firstNightSeats, landfallOn } from '@/life/lights/landfall.system';
 import { groundY, isLand } from '@/life/lights/paths';
 import { capFor, MeshPool } from '@/life/lights/view';
 import { Walker } from '@/life/lights/walker';
@@ -320,7 +320,10 @@ export default defineSystem<State>({
     }
     // A log at each place in the landing's own ring where one of them sits (landfall.system.ts `fireSpot`: every
     // other one, 0.85 out), there as long as the circle may be (not following anyone, so nothing pops).
-    if (ready)
+    // (Home 08e: the first night's two sit side by side, each on a log of her own: landfall.system.ts `firstNightSeats`.)
+    const pair = firstNightSeats(st.stage);
+    if (ready) for (const p of pair) draw(st, 'log', logSeat, place(p.log.x, groundY(st.shape, p.log.x, p.log.z), p.log.z, p.log.yaw, 1, 1, 1, M));
+    if (ready && !pair.length)
       for (let i = 0; i < own; i += 2) {
         const a = (i / own) * TAU + 0.4;
         const x = fire.x + Math.cos(a) * (CIRCLE.ring + 0.1), z = fire.z + Math.sin(a) * (CIRCLE.ring + 0.1);

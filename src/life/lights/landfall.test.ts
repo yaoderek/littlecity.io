@@ -11,7 +11,7 @@ import { emptyWorld } from '@/world/world';
 import { createSignals } from '@/life/signals';
 import type { TimeHold } from '@/life/api';
 import { recordingStage } from '../testing/stage';
-import landfall, { fireHit, landfallOn, NIGHTFALL, PILE } from './landfall.system';
+import landfall, { fireHit, firstNightSeats, landfallOn, NIGHTFALL, PILE } from './landfall.system';
 import { setLanding } from './empire';
 import { fakeEmpire, type FakeEmpire } from './testing/fake';
 
@@ -26,12 +26,12 @@ function town(build?: (b: TownBuilder) => void) {
   return { shape, dressing: resolveDressing(shape) };
 }
 
-function run(e: FakeEmpire | null, t = town()) {
+function run(e: FakeEmpire | null, t = town(), landing: Parameters<typeof setLanding>[1] = LANDING) {
   const rec = recordingStage(t);
   const signals = createSignals(1);
   signals.hold('dusk');
   const ctx = { stage: rec.stage, signals, seed: 1 };
-  setLanding(rec.stage, LANDING);
+  setLanding(rec.stage, landing);
   const st = landfall.create(ctx);
   landfall.sync!(st, t, null, ctx);
   if (e) useEmpire(rec.stage, e as never);
@@ -131,6 +131,33 @@ describe('landfall', () => {
     expect(view().settlers.every((s) => s.home && !s.shown)).toBe(true);
     // By day the fire burns low, but it never goes out.
     expect(view().fire).toBeGreaterThan(0.2);
+  });
+
+  test('(Home 08e) the first night: the landing\'s two sit side by side on their logs from dusk to dawn, then go in', () => {
+    const e = fakeEmpire({ blocks: 6, people: 2, chapter: 1 });
+    const { step, view, hold, resync, rec } = run(e, town(), { ...LANDING, wreck: { x: 23, z: 6, yaw: 0.4 } });
+    hold('day');
+    step(1);
+    resync(town((b) => b.house(25, 12)));
+    step(30);
+    expect(view().settlers.length).toBe(2);
+    hold('dusk');
+    step(25);
+    const seats = firstNightSeats(rec.stage);
+    expect(seats.length).toBe(2);
+    // Side by side: near each other, both by the fire, facing it on their logs.
+    expect(Math.hypot(seats[0]!.x - seats[1]!.x, seats[0]!.z - seats[1]!.z)).toBeLessThan(0.9);
+    const v = view();
+    v.settlers.forEach((s, i) => {
+      expect(Math.hypot(s.x - seats[i]!.x, s.z - seats[i]!.z), `settler ${i}`).toBeLessThan(0.2);
+      expect(s.pose).toBe('sit');
+    });
+    hold('night');
+    step(20);
+    expect(view().settlers.every((s) => s.pose === 'sit')).toBe(true);
+    hold('day');
+    step(60);
+    expect(view().settlers.every((s) => s.home && !s.shown)).toBe(true);
   });
 
   test('a saved empire past chapter 1: the wreck and the lit fire, nobody on the beach', () => {

@@ -220,6 +220,8 @@ interface State {
   dawn: boolean;
   /** (Home 04.) The opening is playing and nobody is ashore yet: nobody is drawn, the fire is not lit. */
   held: boolean;
+  /** (Home 08e.) Where the landing's two sit together by the fire on the first night, worked out once for the beach. */
+  pair: { beach: Beach; seats: FireSeat[] } | null;
 }
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -325,6 +327,51 @@ const isNight = (s: Signals): boolean => {
 export const DUSK_LIGHTING = 0.5;
 /** Night at the landing: the sky says so, or chapter 1's first night (Empire.night) is passing. */
 const nightNow = (st: State): boolean => isNight(st.signals) || (!!st.empire && st.empire.chapter === 1 && st.empire.night > 0 && st.empire.night < 1);
+/** (Home 08e.) The landing's two (a landing shaped since Home 04) go to the fire from the dusk's start, not halfway through it. */
+const atFireNow = (st: State): boolean => nightNow(st) || (st.dawn && st.signals.time.part === 'dusk');
+
+/** A seat by the fire: where she sits, facing the flames, and the log under her (lying across her, `place` yaw). */
+export interface FireSeat {
+  x: number;
+  z: number;
+  log: { x: number; z: number; yaw: number };
+}
+/** (Home 08e.) The pair's seats: this far from the fire's middle, half this angle apart (radians) round it. */
+export const PAIR = { r: 0.85, log: 0.1, half: 0.38 } as const;
+/**
+ * (Home 08e.) The first night's two sit side by side by the fire, each on a log. The default view looks from
+ * +x +z (yaw 45°), so they sit a little behind the fire and to its side, both faces seen and the flames not
+ * in front of them; where that is not level land, round the fire to the first place that is. Worked out once
+ * for the beach (from the terrain only), so the logs never move.
+ */
+function pairSeats(st: State): FireSeat[] {
+  const beach = st.beach, shape = st.shape;
+  if (!beach || !shape) return [];
+  if (st.pair?.beach === beach) return st.pair.seats;
+  const f = beach.fire;
+  const level = groundY(shape, f.x, f.z);
+  const flat = (x: number, z: number): boolean => isLand(shape, x, z) && Math.abs(groundY(shape, x, z) - level) < 0.01;
+  const seatAt = (a: number): FireSeat => {
+    const r = PAIR.r + PAIR.log;
+    return { x: f.x + Math.cos(a) * PAIR.r, z: f.z + Math.sin(a) * PAIR.r, log: { x: f.x + Math.cos(a) * r, z: f.z + Math.sin(a) * r, yaw: Math.atan2(Math.cos(a), Math.sin(a)) } };
+  };
+  // (fireSpot's angles: x = cos a, z = sin a. The camera's side is a = π/4.)
+  const cam = Math.PI / 4;
+  let seats: FireSeat[] = [seatAt(cam + 0.4 * Math.PI - PAIR.half), seatAt(cam + 0.4 * Math.PI + PAIR.half)];
+  for (const k of [0.7, -0.7, 0.55, -0.55, 0.85, -0.85, 0.4, -0.4, 1, 0.25, -0.25, 0]) {
+    const c = cam + k * Math.PI;
+    const two = [seatAt(c - PAIR.half), seatAt(c + PAIR.half)];
+    // The seat and both ends of its log on the fire's own level of land.
+    if (two.every((s) => flat(s.x, s.z) && [-0.28, 0.28].every((d) => flat(s.log.x + Math.cos(s.log.yaw) * d, s.log.z - Math.sin(s.log.yaw) * d)))) {
+      seats = two;
+      break;
+    }
+  }
+  st.pair = { beach, seats };
+  return seats;
+}
+/** (Home 08e.) One of the landing's two (not one who came later or out of a door): she sits with the other on the first night. */
+const ofThePair = (st: State, s: Settler, i: number): boolean => st.dawn && i < 2 && !s.lent;
 
 /** Runs a settler's plan one frame. */
 function run(st: State, s: Settler, dt: number): void {
@@ -382,7 +429,7 @@ function dawnSpot(b: Beach, keeper: boolean): P2 {
 
 /** What the settlers are standing about for: a house up or not, night or day, a block owed or not. */
 function moment(st: State): string {
-  return `${st.house?.id ?? ''}|${nightNow(st)}|${st.pile.filter((h) => h).length > st.want}|${st.night}`;
+  return `${st.house?.id ?? ''}|${atFireNow(st)}|${st.pile.filter((h) => h).length > st.want}|${st.night}`;
 }
 
 /** What a settler with nothing to do does now. */
@@ -392,6 +439,9 @@ function think(st: State, s: Settler, i: number): void {
   const house = st.house;
   // A block was spent: a timber or crate carried from the pile to where it went.
   const night = nightNow(st);
+  // (Home 08e.) A first roof that went up after dark, or a town opened in its first evening with the roof
+  // already up: the two stay by the fire (no taking things in at the door tonight).
+  if (st.dawn && house && atFireNow(st)) s.carried = true;
   // The keeper: lays the fire by day; as night falls, lights it (a stick from the pile, a moment's work).
   if (s.keeper && !st.lit && !st.dawn) {
     const k = keeperSpot(beach), f = beach.fire;
@@ -451,8 +501,10 @@ function think(st: State, s: Settler, i: number): void {
     s.plan.push({ go: { x: f.x + 0.6, z: f.z + 0.2 }, face: f, pose: 'tend', wait: 1.6, load: 'plank' }, { load: null, act: () => (st.lit = true), wait: 0.6 });
     return;
   }
-  if (night) {
-    const spot = fireSpot(st, i, n);
+  if (night || atFireNow(st)) {
+    // (Home 08e.) The landing's two sit side by side on their logs from dusk to dawn; anyone else stands round.
+    const pair = ofThePair(st, s, i) ? pairSeats(st)[i] : undefined;
+    const spot = pair ? { at: { x: pair.x, z: pair.z }, pose: 'sit' as PoseName } : fireSpot(st, i, n);
     // The far light answering out in the mist: everybody at the fire turns to look at it.
     if (st.far && farLightStrength(st.far.t) > 0 && Math.hypot(s.w.x - spot.at.x, s.w.z - spot.at.z) <= 0.3) {
       s.plan.push({ face: st.far, pose: 'look', wait: Math.max(0.3, FAR_LIGHT - st.far.t) });
@@ -460,7 +512,7 @@ function think(st: State, s: Settler, i: number): void {
     }
     if (Math.hypot(s.w.x - spot.at.x, s.w.z - spot.at.z) > 0.15 || s.w.still !== spot.pose) s.plan.push({ go: spot.at, face: beach.fire, pose: spot.pose, wait: 2 });
     else s.plan.push({ wait: 1, idle: moment(st) });
-    if (st.lit) st.night = true;
+    if (st.lit && night) st.night = true;
     return;
   }
   // By day once a roof is up, the first settler fishes from the rocks (chapter 2's "fish from the rocks").
@@ -1095,6 +1147,12 @@ function drawNight(st: State, dt: number): void {
 const states = new WeakMap<LifeStage, State>();
 
 /** The landing as the town draws it (tests, the pictures). */
+/** (Home 08e.) Where the landing's two sit on the first night (their logs: the fire circle draws them), or none. */
+export function firstNightSeats(stage: LifeStage): readonly FireSeat[] {
+  const st = states.get(stage);
+  return st?.dawn ? pairSeats(st) : [];
+}
+
 export function landfallOn(stage: LifeStage): {
   beach: Beach | null;
   pile: number;
@@ -1132,7 +1190,7 @@ export default defineSystem<State>({
   id: 'lights.landfall',
   order: 38,
   create(ctx) {
-    const st: State = { barrelGold: 0, stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, wreckAt: [NaN, NaN, NaN, NaN], strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {}, dawn: false, held: false };
+    const st: State = { barrelGold: 0, stage: ctx.stage, signals: ctx.signals, seed: ctx.seed, empire: null, shape: null, dressing: null, paths: new Paths(), beach: null, house: null, settlers: [], pile: [], want: 0, landed: [], wreck: null, wreckAt: [NaN, NaN, NaN, NaN], strewn: [], hearth: null, flames: [], glow: null, lit: false, lighting: false, fire: 0, night: false, done: false, puffs: [], twos: new Twos(0.3), off: () => {}, opened: 0, rock: null, level: 0, glowNow: 0, untap: () => {}, spars: [], sparsLaid: false, sparTotal: 0, washed: [], kept: [], far: null, cat: null, offEmpire: () => {}, dawn: false, held: false, pair: null };
     st.off = ctx.signals.on('blockLanded', (c) => {
       st.landed.push(c);
       if (st.landed.length > 8) st.landed.shift();
