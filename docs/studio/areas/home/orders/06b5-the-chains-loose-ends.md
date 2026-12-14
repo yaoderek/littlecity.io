@@ -125,3 +125,4 @@ the fire's own hit sphere in `landfall.system.ts` cover its square too, so a tap
 (2) the bakery's shape is 06c's; (3) the 40 s stall on seed 7 is under the 45 s bar: line 7 gives the seed 12
 times, and a stall over 45 s there is named with the gold in hand. Also: no pale House preview on the fire's
 square while the fire's note is up (seen in `fire-tap.png`).
+Seen by the director at fca2e545 in the builder's fire-tap.png and bakery-named.png: the fire built up with nothing laid on it, Bakery on the ground.
