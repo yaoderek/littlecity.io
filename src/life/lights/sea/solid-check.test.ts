@@ -63,6 +63,10 @@ function places(): Place[] {
     out.push({ name: `seed ${seed}`, seed, plan: g.plan, height: g.terrain.height, material: g.terrain.material, blocks: [...g.world.blocks.keys()] });
   }
   const scene = (name: string, r: ReturnType<typeof readyScene>): Place => ({ name, seed: 7, plan: r.boot.plan, height: r.boot.terrain.height, material: r.boot.terrain.material, blocks: [...r.boot.world.blocks.keys()] });
+  // (Sea 19c, line 4) On boat-mend the check's piers (rows 112 to 130 by her berth) leave a gap a cog fits: neither the
+  // piers nor the lane are at fault. The way round them runs south to row 157, 4 to 8 columns outside the 18-column
+  // box the near search looks in, so the lane was kept as laid and she waited at the pier. The search over the whole
+  // sea (keepoff.ts `layRound`) finds it; a pier layout with no way at all leaves the route `walled` (her card says so).
   out.push(scene('boat-mend', readyScene(boatMend.from, 7, NOW, [], boatMend)));
   out.push(scene('goods', readyScene(goods.from, 7, NOW, [], goods)));
   out.push(scene('fleet', readyScene('fleet', 7, NOW, [])));
