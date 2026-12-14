@@ -34,6 +34,7 @@
 import { rand } from '@/core/rand';
 import { craftKey, crippledOf, FOE_HULL, foesOf, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { offPier, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
+import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { SHIP_WAR } from '@/empire/lights/tuning';
 import { directionOf } from '@/empire/voyage/sailing';
@@ -448,6 +449,7 @@ export default defineRules<GunBag, Gun>({
           }
           bag.shots++;
           loaded.set(gunKey(g, h, f), t + g.reload);
+          gunFiredAt(ctx, h.x, h.z); // (a town in reach of her gun cools: Neighbours 02b)
           return true;
         },
         aim(p) {
@@ -467,6 +469,7 @@ export default defineRules<GunBag, Gun>({
           }
           bag.shots++;
           loaded.set(gunKey(g, h, a), t + (g.handReload ?? g.reload));
+          gunFiredAt(ctx, h.x, h.z);
           return true;
         },
         guns: (craft) => {

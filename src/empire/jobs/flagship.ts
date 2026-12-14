@@ -22,6 +22,7 @@ import type { EyePose } from '@/render/api';
 import { eyeRay } from '@/life/lights/sea/eye';
 import { bearing, type FightEvent, type SeaFight } from '@/life/lights/battle/fight';
 import type { Voyage } from '@/empire/voyage/voyage';
+import { gunFiredBy } from '@/empire/lights/neighbours/guns';
 import { helmJob, type HelmJob } from './helm';
 import type { Job, JobContext, JobInput } from './types';
 import { CELL_H } from '@/core/grid';
@@ -142,6 +143,8 @@ export function flagshipJob(): FlagshipJob {
     const sea = target?.sea(), id = target?.ship();
     if (!sea || id === null || id === undefined) return 'no-guns';
     const r = sea.fire(id, x, z, true);
+    const at = r === 'fired' ? sea.get(id)?.boat : null;
+    if (at && ctx) gunFiredBy(ctx.empire, at.x, at.z); // (a town in reach of her broadside cools: Neighbours 02b)
     if (r === 'bears-not') say(t('Her guns do not bear there: turn her side to it'));
     else if (r === 'too-far') say(t('Out of reach: sail closer'));
     return r;
