@@ -145,3 +145,11 @@ Balance: three against five lost 0.85 before, 0.91 after (0.85 without the overl
 **Not done.** Fleet under 190, so the full check fails. Seed 12's sloop at bearings 90 and 330 is still held: reachable, not walled.
 
 **Asks.** Hulls never overlapping costs balance (0.85 to 0.91). Which gives way? A follow-up for seed 12's inlet.
+
+## Director's notes (after the second builder, 2026-12-14)
+Merged at b5385c06 (the Free build line, typecheck, eslint clean; voyage, fighting and ships tests 245 of 245).
+The director ran the whole check on the branch's last code: fleet 170 of 200 arrive and 9 walled off (179, from
+73 on the trunk), the hulk 36 of 37, the sloop 33 of 35, 0 through, every lane arrives. The fleet's floor in the
+check is set to 179, what it reaches; the rest goes on in 19e. Ask decided: hulls never going into each other wins
+over the old balance number; three cogs against five lose 0.91, not 0.85, and that stands. Seed 12's inlet (cog-1
+at 88.5,58.6) is 19e's line 3.

@@ -56,3 +56,12 @@ built solid to every craft (`src/empire/voyage/solid.ts`): alongside means again
 it; read 19's and 19c's Results. Line 8, if turns allow, only to see: 19c's card line when a lane is walled
 off (`src/life/lights/ships/way.lines.ts`, shown in `src/ui/lights/shipyard.ts`) and an idle ship moved out of
 a quay on load: `way-card.png`, `moved-ship.png`; say what is wrong, change nothing there.
+
+## Director's notes (after the second builder, 2026-12-14)
+Seen by the director: `alongside-12.png` (she lies along the pier's head, the note true: right) and `squares-7.png`
+(the squares in the open bay, the bubble above them; but from the town's camera they draw over two house roofs,
+away from the wreck). Not merged yet. With 19d merged in (1efa47ee), `boat-mend` still fails: lane 1 is held at its
+town end from the new berth, and that scene's fleet falls 26 to 20 of 28 and its sloop 5 to 3 of 5. That is the
+shared way of going round, not this order's: Sea 19e fixes it on a branch from 1efa47ee, and 16b merges with it.
+After that, a fix card (16c, browser): the marked squares seen from the town's camera, never drawn over a roof, and
+the view brought to a run out of sight (the camera hook in `src/ui/lights/index.ts`).
