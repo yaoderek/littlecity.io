@@ -88,3 +88,15 @@ Tests: `src/empire/voyage`, `src/life/lights/sea`, `src/life/lights/towns` (43 f
 `src/world/big/no-throw/001-010.test.ts`, `src/life/lights/opening/before.test.ts`: all pass. tsc clean, eslint clean
 on the changed files. Free build line 78d81893f0ac28b8e2fbbaa8dc179c134e945fb1 unchanged. No new player line; no save
 field changed. Outside the order's list: one line in `src/life/lights/towns/join.ts` (its ring through `ringOf`).
+
+## After the merge (director, 2026-12-14)
+
+Merged at `f11ca557`. Typecheck and eslint clean, the Free line unchanged, the voyage, sea and towns tests pass.
+`ready=mole` was the one scene not seen: it was unplayable, but not because of the gold. The relight act gave the
+guarded Mole Light its word, so E at Shingle's pier picked the light ("takes 1,500 gold") over the give. Fixed on the
+trunk at `2bc2fa02`: the relight act leaves out a light whose `relightBlock` is anything but null or `'gold'`, and
+`join.scene.test.ts` checks it (no word while guarded, one after the give). Probe: give, then relight, 2,064 to 726
+gold, the light lit, the town joined; `.context/director/d-mole-done.png` shows the beam.
+Left open (fix cards): seed 12's Home has no pier head near her berth (the take-on does not move her, the cog's plank
+on sand); "Sail there" does not reach Home or Saltash on seed 12; the seed 7 give half hidden by rock pillars from
+the helm.
