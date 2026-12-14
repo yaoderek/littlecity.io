@@ -1,0 +1,15 @@
+/* (Neighbours 06) "The Red Sails have seen your light": told once, large, over their fort, as a town's name is the
+   first time she is hailed (src/life/lights/towns/hail.css), in their sail's red darkened to ink. It rises and fades
+   as that name does, a little slower. */
+.lc-sea-name[data-ui='nation-noticed'] {
+  padding: 0 6px;
+  font-size: 34px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  color: #8e3328;
+  background: none;
+  border: none;
+  text-shadow: 0 0 2px var(--lc-card), 0 0 6px var(--lc-card), 0 0 12px var(--lc-card);
+  animation-duration: 6s;
+}

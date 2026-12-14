@@ -1,0 +1,14 @@
+// <Name>'s lines, in all nine languages: told once, large, the moment she notices the player's light.
+import { defineLines } from '@/i18n/content';
+
+export default defineLines('nation-<name>', {
+  en: { 'nation-<name>.noticed': '' },
+  zh: { 'nation-<name>.noticed': '' },
+  es: { 'nation-<name>.noticed': '' },
+  fr: { 'nation-<name>.noticed': '' },
+  pt: { 'nation-<name>.noticed': '' },
+  ja: { 'nation-<name>.noticed': '' },
+  ko: { 'nation-<name>.noticed': '' },
+  de: { 'nation-<name>.noticed': '' },
+  tr: { 'nation-<name>.noticed': '' },
+});

@@ -503,3 +503,24 @@ export function jettyMesh(n: number): MeshData {
     return b.build();
   });
 }
+
+/**
+ * (Neighbours 06) The pieces a nation's home is planned from, by name: a nation's entry
+ * (src/life/lights/nations/<name>/) lists its home as these, and nothing else is a nation's piece.
+ */
+export const NATION_PIECES = {
+  palisade: palisadeMesh,
+  gate: gatePostsMesh,
+  leaf: gateLeafMesh,
+  watchfire: watchfireMesh,
+  rack: rackMesh,
+  pole: rsPoleMesh,
+  banner: rsBannerMesh,
+  cradle: cradleMesh,
+  longhouse: longhouseMesh,
+  hut: hutMesh,
+  tower: watchtowerMesh,
+  jetty: jettyMesh,
+} as const;
+/** One piece of a nation's home, by name. */
+export type NationPart = keyof typeof NATION_PIECES;

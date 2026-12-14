@@ -7,13 +7,14 @@ import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
 import apples from '@/life/lights/towns/wants/apples/apples.rules';
 import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
 import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
+import redSails from '@/life/lights/nations/red-sails/red-sails.rules';
 import { createEmpire } from '../../lights-api';
 import { orchardTown, play, town, TOWNS } from '../testing';
 import { JOIN, STANDING, TOWN_DAY } from '../tuning';
 import { NEIGHBOURS_BAG } from './bag';
 import { neighboursOf } from './rules';
 
-const CONTENT = [harbour, apples, blocks, aLoad];
+const CONTENT = [harbour, apples, blocks, aLoad, redSails];
 
 /** An empire in chapter 4 with the towns' content, seeing the orchard town; `extra` laid over its save. */
 function start(extra: Record<string, unknown> = {}) {
@@ -56,7 +57,7 @@ describe('the hail', () => {
     expect(standing('hale')).toBe(STANDING.start + STANDING.hailed);
   });
 
-  test('what she says: greeting by stance, her make, her want; her terms when friendly; red sails when placed and not met', () => {
+  test('what she says: greeting by stance, her make, her want; her terms when friendly; red sails when placed and not met (friendly or neutral towns)', () => {
     const { e, n } = start();
     const keys = () => n.hailWords('hale').map((w) => w.key);
     expect(keys()).toEqual(['harbour.greetNeutral', 'harbour.makes', 'apples.asks']);
@@ -69,10 +70,15 @@ describe('the hail', () => {
     expect(f.n.hailWords('hale').map((w) => w.key)).toEqual(['harbour.greetFriendly', 'harbour.makes', 'apples.asks', 'harbour.terms']);
     expect(f.n.hailWords('hale')[3]!.gold).toBe(JOIN.prices[0]);
 
+    // (Neighbours 06) The Red Sails placed, her entry installed: a neutral town warns of her; a wary one does not.
+    snap.towns.hale!.standing = STANDING.start;
+    const nu = start(snap);
+    nu.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
+    expect(nu.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetNeutral', 'harbour.makes', 'apples.asks', 'harbour.redSails']);
     snap.towns.hale!.standing = 10;
     const w = start(snap);
     w.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
-    expect(w.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetWary', 'harbour.makes', 'apples.asks', 'harbour.redSails']);
+    expect(w.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetWary', 'harbour.makes', 'apples.asks']);
   });
 
   test('with no kind installed she says nothing (an empire made without its content)', () => {

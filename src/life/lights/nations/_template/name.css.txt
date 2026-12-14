@@ -1,0 +1,15 @@
+/* (Neighbours 06) "<Name>'s noticed line": told once, large, over their fort, as a town's name is the
+   first time she is hailed (src/life/lights/towns/hail.css), in her sail's colour darkened to ink. It rises and fades
+   as that name does, a little slower. */
+.lc-sea-name[data-ui='nation-<name>'] {
+  padding: 0 6px;
+  font-size: 34px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  color: #3d5a80;
+  background: none;
+  border: none;
+  text-shadow: 0 0 2px var(--lc-card), 0 0 6px var(--lc-card), 0 0 12px var(--lc-card);
+  animation-duration: 6s;
+}

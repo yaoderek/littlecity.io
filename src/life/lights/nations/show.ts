@@ -18,6 +18,8 @@ export interface FleetShow {
   from: number[];
   /** Ships the raid has taken over (no longer drawn here). */
   handed: Set<number>;
+  /** (Neighbours 06) Her watcher, not an assault: at her way's end she lies to with her sail set, oars in. */
+  watch?: boolean;
 }
 
 export interface NationsShow {
@@ -36,6 +38,8 @@ export interface NationsShow {
   beatenAt: Map<NationId, number>;
   /** The player's colour (a palette index, RAMPS.wall): their banner run up over a taken fort. */
   colour(): number;
+  /** (Neighbours 06) Berths a fleet came home to this frame (`<nation>:<berth>`): the harbour has her lying there at once, not rowing in again from the mouth. */
+  landed?: Set<string>;
 }
 
 const shows = new WeakMap<LifeStage, NationsShow>();

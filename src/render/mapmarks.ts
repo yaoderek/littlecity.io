@@ -15,9 +15,12 @@ import * as THREE from 'three';
 
 /** What a mark is drawn as. */
 // (Nations, Stage 5a: 'fort' a nation's fort once explored, 'fort-taken' one the player took; 'sails' an assault's
-// red sail under way, seen from above and turned to its heading as the boat's.)
-export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders' | 'fort' | 'fort-taken' | 'sails';
-const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'sails'];
+// red sail under way, seen from above and turned to its heading as the boat's. Neighbours 06: 'smudge' a nation
+// heard of and not yet met, a soft wash of her red on her side of the mist.)
+export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders' | 'fort' | 'fort-taken' | 'sails' | 'smudge';
+const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'sails', 'smudge'];
+/** Pixels: a nation's smudge across (a wash, under every mark). */
+export const SMUDGE_PX = 120;
 /** Marks that can be tapped (the finds', and Stage 3's survivor towns and their smoke; Stage 5a's forts). */
 const TAPPABLE = new Set<MarkArt>(['wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'fort', 'fort-taken']);
 /** Tappable marks that never merge with the finds (a town is always itself, a fort too). */
@@ -89,7 +92,7 @@ export function layMarks(marks: readonly MapMark[], toScreen: (x: number, z: num
     finds.push(laid);
   }
   // Drawn in this order: the goal and the lights under the finds, home and the boat on top.
-  const order: Record<MarkArt, number> = { goal: 0, smoke: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, town: 2, fort: 2, 'fort-taken': 2, home: 3, raiders: 4, sails: 4, boat: 4 };
+  const order: Record<MarkArt, number> = { smudge: -1, goal: 0, smoke: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, town: 2, fort: 2, 'fort-taken': 2, home: 3, raiders: 4, sails: 4, boat: 4 };
   return [...out, ...finds].sort((a, b) => order[a.art] - order[b.art]);
 }
 
@@ -273,6 +276,20 @@ function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
       }
       break;
     }
+    case 'smudge': {
+      // Neighbours 06: a nation heard of, not yet met: a soft red wash, three lobes fading to nothing (no ink, no edge)
+      for (const [x, y, r, a] of [[16, 16, 13, 0.3], [11.5, 18, 9, 0.18], [20.5, 13, 9, 0.18]] as const) {
+        const w = g.createRadialGradient(x, y, 0, x, y, r);
+        w.addColorStop(0, `rgba(178, 66, 48, ${a})`);
+        w.addColorStop(0.55, `rgba(178, 66, 48, ${a * 0.55})`);
+        w.addColorStop(1, 'rgba(178, 66, 48, 0)');
+        g.fillStyle = w;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
+    }
     case 'raiders':
       // Stage 3: a raid under way, where the sails came from: a longship's hull and her red-striped sail, side on
       poly([[4, 20], [28, 20], [25, 25], [7, 25]], '#7a5a3c');
@@ -355,7 +372,7 @@ function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
 }
 
 /** Where each kind's drawing is in the atlas (pixels), and its point within the drawing (fractions). */
-const anchorOf = (art: MarkArt): [number, number] => (art === 'goal' || art === 'boat' || art === 'sails' ? [0.5, 0.5] : [0.5, 23 / 32]);
+const anchorOf = (art: MarkArt): [number, number] => (art === 'goal' || art === 'boat' || art === 'sails' || art === 'smudge' ? [0.5, 0.5] : [0.5, 23 / 32]);
 
 export interface MapMarksDraw {
   readonly scene: THREE.Scene;
@@ -510,7 +527,7 @@ export function createMapMarks(): MapMarksDraw {
       (material.uniforms.uView!.value as THREE.Vector2).set(width, height);
       for (const m of laidNow) {
         const i = ARTS.indexOf(m.art);
-        const size = m.art === 'goal' ? 20 : m.art === 'boat' ? 28 : m.art === 'sails' ? 24 : MARK_PX;
+        const size = m.art === 'goal' ? 20 : m.art === 'boat' ? 28 : m.art === 'sails' ? 24 : m.art === 'smudge' ? SMUDGE_PX : MARK_PX;
         const [fx, fy] = anchorOf(m.art);
         const a = alpha * (m.faint ? 0.5 : 1);
         const ax = (i % 16) * CELL, ay = Math.floor(i / 16) * CELL;
@@ -563,9 +580,12 @@ export function marksOfMask(mask: {
   raid?: { x: number; z: number } | null;
   forts?: readonly { id: string; x: number; z: number; name: string; beaten: boolean }[];
   sails?: readonly { x: number; z: number; heading: number }[];
+  smudges?: readonly { id: string; x: number; z: number }[];
 }): MapMark[] {
   const out: MapMark[] = [];
   const finds = mask.marks ?? [];
+  // Neighbours 06: a nation heard of (a town warned of her), not yet met: her smudge on the mist, under everything.
+  for (const m of mask.smudges ?? []) out.push({ id: `smudge:${m.id}`, x: m.x + 0.5, z: m.z + 0.5, art: 'smudge' });
   for (const l of mask.lights ?? []) {
     if (l.id === 'boat') continue;
     // (Towns, Stage 3: a survivor town's own light is theirs, not a lamp of the player's: its banner is its mark.)
