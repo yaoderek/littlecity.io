@@ -1,6 +1,6 @@
 // A town's load as it is seen (Neighbours 03): two of your people carry its crates down Home's pier into the
 // boat, the crates ride on her deck while it is in the hold, two of her people carry them up her pier when it
-// is given, and what her met want sets there (a barrel of apples) stands on her pier from then on. (03b) The
+// is given, and what her met want sets there (a barrel of apples, a basket of bread) stands on her pier from then on. (03b) The
 // carrying waits until she has been brought in alongside the pier (./hail.ts `bringingIn`): the crates are handed
 // over the pier's edge into her, never across open water.
 //
@@ -44,6 +44,21 @@ function appleBarrelMesh(): MeshData {
   });
 }
 
+/** A basket of loaves, low and wide (what the loaves want sets on her pier: 'bread-basket'). */
+function breadBasketMesh(): MeshData {
+  return cached('towns-bread-basket', () => {
+    const b = new MeshBuilder({ ink: 'towns-bread-basket' });
+    b.setColor('#c9a15e').setInk('basket');
+    b.lathe([[0.15, 0], [0.2, 0.05], [0.24, 0.16], [0.21, 0.16], [0.17, 0.06], [0, 0.06]], { segments: 10 });
+    b.setColor('#c4813f').setInk('loaves');
+    for (const [x, z, a] of [[0, 0, 0.3], [0.09, 0.05, 1.2], [-0.08, 0.06, 2.1], [0.02, -0.09, 0.9], [-0.07, -0.06, 2.6]] as const) ball(b, x, 0.17, z, 0.075 + 0.02 * Math.cos(a), 0.05, 0.075 - 0.02 * Math.cos(a), 8, 5);
+    return b.build();
+  });
+}
+
+/** What a met want sets on her pier, by the want's name (its `sets`): a barrel of apples, a basket of bread. */
+const SETS: Record<string, () => MeshData> = { apples: appleBarrelMesh, loaves: breadBasketMesh };
+
 /** A walk in progress: who carries, which way, and the pier's points. */
 interface Walk {
   carry: Carry;
@@ -63,6 +78,8 @@ interface State {
   /** Crates on deck as drawn now (null: as the hold says). */
   deckShown: boolean | null;
   sets: Map<string, InstanceHandle>;
+  /** The mesh each town's set thing is drawn with. */
+  setOf: Map<string, MeshData>;
   /** Towns whose set thing waits for the carriers to bring it up. */
   waiting: Set<string>;
   m: number[];
@@ -74,7 +91,7 @@ const pt = (s: Spot, side: number, along: { x: number; z: number }): Pt => ({ x:
 export default defineSystem<State>({
   id: 'lights.towns.hail',
   order: 44,
-  create: (ctx) => ({ stage: ctx.stage, walkers: [], walk: null, queued: [], deck: [], deckShown: null, sets: new Map(), waiting: new Set(), m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0) }),
+  create: (ctx) => ({ stage: ctx.stage, walkers: [], walk: null, queued: [], deck: [], deckShown: null, sets: new Map(), setOf: new Map(), waiting: new Set(), m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0) }),
   update(st, dt) {
     const at = townsAtSea();
     const sea = seaOf(st.stage);
@@ -159,7 +176,15 @@ export default defineSystem<State>({
       }
       const spot = pier!.up[1] ?? pier!.up[0] ?? pier!.head;
       const way = dirOf(pier!.up[0] ?? spot, pier!.head);
-      const h = had ?? st.stage.spawnMesh(appleBarrelMesh(), HIDDEN);
+      // (05) The last want met sets its own thing; one thing on each town's pier.
+      const met = n.wantsMet(tw.id);
+      const mesh = (SETS[met[met.length - 1] ?? ''] ?? appleBarrelMesh)();
+      if (had && st.setOf.get(tw.id) !== mesh) {
+        had.release();
+        st.sets.delete(tw.id);
+      }
+      const h = (had && st.setOf.get(tw.id) === mesh ? had : null) ?? st.stage.spawnMesh(mesh, HIDDEN);
+      st.setOf.set(tw.id, mesh);
       st.sets.set(tw.id, h);
       const p = pt(spot, 0.34, way);
       h.setMatrix(place(p.x, p.y, p.z, 0.4, 1, 1, 1, st.m));
