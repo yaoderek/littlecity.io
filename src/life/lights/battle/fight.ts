@@ -19,7 +19,7 @@
 // boat's own rule (`stepBoat`): she cannot pass through land, and the player's flagship handles as the boat does.
 
 import { SEA_Y } from '@/core/grid';
-import { clearAhead, directionOf, headingOf, HELM, stepBoat, turnFrom, type Boat, type SeaWind, type Solid } from '@/empire/voyage/sailing';
+import { clearAhead, directionOf, headingOf, HELM, hullOf, stepBoat, turnFrom, type Boat, type SeaWind, type Solid } from '@/empire/voyage/sailing';
 import { CLOSE, FIRE, GUN, HULL_HITS, PRIZE, RELOAD, SEA, SEA_LONGEST, STATION } from './tuning';
 
 export type Side = 'ours' | 'theirs';
@@ -172,6 +172,12 @@ export function leadPoint(from: { x: number; z: number }, ship: { x: number; z: 
     z = ship.z + ship.vz * t * share;
   }
   return { x, z, t };
+}
+
+/** (Sea 19b) Her length and beam as she sails (Sea's `hullOf`; a longship as long and wide as she is hit). */
+export function hullOfKind(kind: HullKind): readonly [length: number, beam: number] {
+  if (kind === 'longship') return [hullSize(kind).half * 2, hullSize(kind).beam * 2];
+  return hullOf(kind);
 }
 
 /** Half her length and beam (columns), for hits. */
@@ -595,7 +601,8 @@ export class SeaFight {
       b.speed *= 1 - Math.min(1, dt * 2.5);
       return;
     }
-    stepBoat(b, h.steer, wind, this.setup.solid, dt);
+    // (Sea 19b) Her whole hull keeps out of land and of everything built on the water, not the first boat's points.
+    stepBoat(b, h.steer, wind, this.setup.solid, dt, { hull: hullOfKind(h.kind) });
   }
 
   /** Alongside: torches, the grapple, the boarders; hurt and alone, a longship strikes. */

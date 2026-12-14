@@ -61,6 +61,7 @@ import { empireOf } from '../empire';
 import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { appView, capFor, rough } from '../view';
+import { seaOf } from '../sea/show';
 import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from './finds';
 import { beaconLay, ruinLay, timberTrees, wreckLay, type BeaconLay, type RuinLay, type WreckLay } from './layout';
 
@@ -143,7 +144,8 @@ interface Row {
   find: Find;
   h: InstanceHandle;
   crates: InstanceHandle[];
-  legs: { from: { x: number; z: number }; to: { x: number; z: number }; t: number; len: number }[];
+  /** Each leg's way: `via` from `from` to `to`, round anything solid between (Sea 19b); `len` along it. */
+  legs: { from: { x: number; z: number }; to: { x: number; z: number }; via: { x: number; z: number }[]; t: number; len: number }[];
   leg: number;
   wait: number;
   loaded: boolean;
@@ -544,10 +546,61 @@ function startRow(st: State, f: Find): boolean {
   if (!d?.wreck || !boat || st.rows.some((r) => r.find.id === f.id)) return false;
   const side = d.wreck.lay.side;
   const at = { x: boat.x + 0.5, z: boat.z + 0.5 };
-  const len = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z));
+  // (Sea 19b) Round every pier, quay and shore between (the voyage's solid), never across.
+  const solid = seaOf(st.stage)?.voyage.solid ?? null;
+  const out = solid ? wayRound(solid, at, side) : [at, side];
+  const back = [...out].reverse();
+  const len = (via: { x: number; z: number }[]): number => Math.max(0.5, via.reduce((n, p, i) => (i ? n + Math.hypot(p.x - via[i - 1]!.x, p.z - via[i - 1]!.z) : 0), 0));
   const h = st.stage.spawn({ actor: 'rower', params: { look: 3 } }, HIDDEN);
-  st.rows.push({ find: f, h, crates: [], legs: [{ from: at, to: side, t: 0, len: len(at, side) }, { from: side, to: at, t: 0, len: len(side, at) }], leg: 0, wait: 0, loaded: false, paid: false, alongside: 0 });
+  st.rows.push({ find: f, h, crates: [], legs: [{ from: at, to: side, via: out, t: 0, len: len(out) }, { from: side, to: at, via: back, t: 0, len: len(back) }], leg: 0, wait: 0, loaded: false, paid: false, alongside: 0 });
   return true;
+}
+
+/**
+ * (Sea 19b) The rowing boat's way from a to b over open water: by columns round what is solid (8 ways, no corner of
+ * anything cut), then pulled straight where the water is open; a and b themselves as given. Straight when there is
+ * no way within 12 columns of the line.
+ */
+export function wayRound(solid: (x: number, z: number) => boolean, a: { x: number; z: number }, b: { x: number; z: number }): { x: number; z: number }[] {
+  const open = (x: number, z: number): boolean => !solid(x, z);
+  const seen = (p: { x: number; z: number }, q: { x: number; z: number }): boolean => {
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.2));
+    for (let k = 1; k < n; k++) if (!open(p.x + ((q.x - p.x) * k) / n, p.z + ((q.z - p.z) * k) / n)) return false;
+    return true;
+  };
+  if (seen(a, b)) return [a, b];
+  const pad = 12;
+  const x0 = Math.floor(Math.min(a.x, b.x)) - pad, z0 = Math.floor(Math.min(a.z, b.z)) - pad;
+  const w = Math.floor(Math.max(a.x, b.x)) + pad - x0 + 1, h = Math.floor(Math.max(a.z, b.z)) + pad - z0 + 1;
+  const wet = (cx: number, cz: number): boolean => cx >= x0 && cz >= z0 && cx < x0 + w && cz < z0 + h && open(cx + 0.5, cz + 0.5);
+  const from = new Int32Array(w * h).fill(-1);
+  const start = Math.floor(a.x) - x0 + (Math.floor(a.z) - z0) * w, goal = Math.floor(b.x) - x0 + (Math.floor(b.z) - z0) * w;
+  from[start] = start;
+  const q = [start];
+  for (let k = 0; k < q.length && from[goal] === -1; k++) {
+    const i = q[k]!, cx = (i % w) + x0, cz = Math.floor(i / w) + z0;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+      const nx = cx + dx, nz = cz + dz, j = nx - x0 + (nz - z0) * w;
+      if (nx < x0 || nz < z0 || nx >= x0 + w || nz >= z0 + h || from[j] !== -1) continue;
+      // (The wreck's side may lie in its own column of solid: the goal is taken whatever it is.)
+      if (j !== goal && !wet(nx, nz)) continue;
+      if (dx && dz && (!wet(cx + dx, cz) || !wet(cx, cz + dz))) continue;
+      from[j] = i;
+      q.push(j);
+    }
+  }
+  if (from[goal] === -1) return [a, b];
+  const cells: { x: number; z: number }[] = [];
+  for (let i = from[goal]!; i !== start; i = from[i]!) cells.unshift({ x: (i % w) + x0 + 0.5, z: Math.floor(i / w) + z0 + 0.5 });
+  const all = [a, ...cells, b];
+  const out = [a];
+  for (let i = 0; i < all.length - 1; ) {
+    let j = all.length - 1;
+    while (j > i + 1 && !seen(all[i]!, all[j]!)) j--;
+    out.push(all[j]!);
+    i = j;
+  }
+  return out;
 }
 
 function pay(st: State, row: Row): void {
@@ -578,9 +631,17 @@ function rowStep(st: State, row: Row, dt: number): boolean {
   if (row.wait > 0) row.wait -= dt;
   else leg.t = Math.min(1, leg.t + (dt * ROW.pace) / leg.len);
   const e = easeInOut(leg.t);
-  const x = leg.from.x + (leg.to.x - leg.from.x) * e, z = leg.from.z + (leg.to.z - leg.from.z) * e;
+  // Along her way (round what is solid): the piece she is on, and how far along it.
+  let along = e * leg.len, k = 1;
+  while (k < leg.via.length - 1 && along > Math.hypot(leg.via[k]!.x - leg.via[k - 1]!.x, leg.via[k]!.z - leg.via[k - 1]!.z)) {
+    along -= Math.hypot(leg.via[k]!.x - leg.via[k - 1]!.x, leg.via[k]!.z - leg.via[k - 1]!.z);
+    k++;
+  }
+  const p0 = leg.via[k - 1]!, p1 = leg.via[k]!;
+  const piece = Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z)), u = Math.min(1, along / piece);
+  const x = p0.x + (p1.x - p0.x) * u, z = p0.z + (p1.z - p0.z) * u;
   // A rower faces aft: the boat's bow goes the way it travels.
-  const yaw = Math.atan2(leg.to.x - leg.from.x, leg.to.z - leg.from.z);
+  const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
   const bob = Math.sin(st.signals.time.seconds * 1.8 + row.find.x) * 0.012;
   row.h.setMatrix(fly(x, SEA_Y + bob, z, yaw, 0, bob * 2, 2, M));
   const d = st.drawn.get(row.find.id);

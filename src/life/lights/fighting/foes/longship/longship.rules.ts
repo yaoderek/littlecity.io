@@ -11,6 +11,7 @@
 // band asked for before the water was known.
 
 import { HELM } from '@/empire/voyage/sailing';
+import { craftSea } from '@/empire/voyage/solid';
 import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -122,8 +123,10 @@ export default defineRules<LongshipBag, Longships>({
     return { bands, waiting };
   },
   install({ ctx, bag }) {
+    // (Sea 19b) Laid only on water nothing is built in.
     const open = (x: number, z: number): boolean => {
-      for (let dz = -LONGSHIP.clear; dz <= LONGSHIP.clear; dz++) for (let dx = -LONGSHIP.clear; dx <= LONGSHIP.clear; dx++) if (!ctx.isWater!(x + dx, z + dz)) return false;
+      const sea = craftSea(ctx.isWater, ctx.world)!;
+      for (let dz = -LONGSHIP.clear; dz <= LONGSHIP.clear; dz++) for (let dx = -LONGSHIP.clear; dx <= LONGSHIP.clear; dx++) if (!sea(x + dx, z + dz)) return false;
       return true;
     };
     /** n open-water points nearest (x, z), LONGSHIP.apart apart, ring by ring outward. */

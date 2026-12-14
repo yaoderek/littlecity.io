@@ -428,6 +428,15 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     want = plyPose(d);
     sailing = !d.ply.lying;
     d.speed = Math.abs(d.ply.speed);
+    // (Sea 19b) Her route and her join leg laid again round anything built across them, her berths where her whole
+    // hull lies clear (the same ways while nothing new is built).
+    if (d.route && sea.solid) {
+      const [long, beam] = hullOf(d.kind);
+      const r = SeaRoute.round(d.route, sea.solid, long, beam);
+      if (r !== d.route) [d.route, d.ply.routeLength] = [r, r.length];
+      const j = d.join ? SeaRoute.round(d.join, sea.solid, long, beam) : null;
+      if (j && j !== d.join) [d.join, d.ply.joinLength] = [j, j.length];
+    }
     // (Sea 18) Kept off every other hull on her leg: the join leg, or her route (OFF short of each end).
     const ply = d.ply;
     const join = ply.state === 'joining' && d.join ? d.join : null;

@@ -12,6 +12,9 @@
 // `p` is how far along her route she is, 0 at her berth and 1 at the player's mooring. Nothing jumps: she
 // eases out of a berth and into one, and turns about at sea if a call comes while she is going home.
 
+import { layRound } from '@/empire/voyage/keepoff';
+import type { Solid } from '@/empire/voyage/sailing';
+
 /** Her cruising pace, columns a second (the skiff's top is 1.5: a cog under all her canvas a little more). */
 export const CRUISE = 1.8;
 /** Her pace is held between these when she is timed to a call (columns a second). */
@@ -177,6 +180,8 @@ export interface RoutePoint {
   z: number;
 }
 
+const laid = new WeakMap<SeaRoute, { solid: Solid; long: number; beam: number; out: SeaRoute }>();
+
 /** A way over the water as a smooth line: where she is at any distance along it, and which way she heads. */
 export class SeaRoute {
   readonly points: RoutePoint[];
@@ -189,10 +194,25 @@ export class SeaRoute {
     return new SeaRoute(pts);
   }
 
-  constructor(raw: readonly RoutePoint[]) {
+  /**
+   * (Sea 19b) This way laid again round what is solid for a hull `long` × `beam` (keepoff.ts `layRound`): itself when
+   * her hull fits all along it. The same way back while the way and the solid are the same.
+   */
+  static round(way: SeaRoute, solid: Solid | null, long: number, beam: number): SeaRoute {
+    if (!solid) return way;
+    const had = laid.get(way);
+    if (had && had.solid === solid && had.long === long && had.beam === beam) return had.out;
+    const pts = layRound(way, solid, long, beam);
+    const out = pts && pts.length >= 2 ? new SeaRoute(pts, false) : way;
+    laid.set(way, { solid, long, beam, out });
+    return out;
+  }
+
+  /** `smooth` false: the points as given (a way already laid round what is solid). */
+  constructor(raw: readonly RoutePoint[], smooth = true) {
     // Every third point kept (and both ends), then twice cut at the corners (Chaikin) so she sails curves.
-    let pts: RoutePoint[] = raw.filter((_, i) => i % 3 === 0 || i === raw.length - 1).map((p) => ({ ...p }));
-    for (let pass = 0; pass < 2 && pts.length > 2; pass++) {
+    let pts: RoutePoint[] = smooth ? raw.filter((_, i) => i % 3 === 0 || i === raw.length - 1).map((p) => ({ ...p })) : raw.map((p) => ({ ...p }));
+    for (let pass = 0; smooth && pass < 2 && pts.length > 2; pass++) {
       const next: RoutePoint[] = [pts[0]!];
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i]!, b = pts[i + 1]!;

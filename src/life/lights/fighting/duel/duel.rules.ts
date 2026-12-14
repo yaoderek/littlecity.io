@@ -42,6 +42,7 @@ import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { directionOf, HULL, headingOf, hullGap, hullOf as craftHull, turnFrom, type HullBox } from '@/empire/voyage/sailing';
+import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 
 export const DUEL = {
   /** The foe's ring round her ship (radius, columns): when its side first bears, and once laid. */
@@ -291,7 +292,25 @@ export default defineRules<DuelBag, Duel>({
       }
       ctx.emit('changed', null);
     };
-    const water = (x: number, z: number): boolean => !!ctx.isWater && ctx.isWater(Math.floor(x), Math.floor(z));
+    // (Sea 19b) The water as a craft sees it: no column anything is built in (a pier, a quay, a span). When it
+    // changes (something built), the paths by water are laid again.
+    let seaWas: ((x: number, z: number) => boolean) | null = null;
+    let solid: ((x: number, z: number) => boolean) | null = null;
+    const seaNow = (): ((x: number, z: number) => boolean) | null => {
+      const sea = craftSea(ctx.isWater, ctx.world);
+      if (sea !== seaWas) {
+        seaWas = sea;
+        solid = sea ? solidOfSea(sea) : null;
+        fields.clear();
+      }
+      return sea;
+    };
+    const water = (x: number, z: number): boolean => {
+      const sea = seaNow();
+      return !!sea && sea(Math.floor(x), Math.floor(z));
+    };
+    /** Its whole hull no deeper in anything built or ashore than it lies now (Sea 19b). */
+    const hullOk = (next: HullBox, now: HullBox): boolean => (seaNow(), !solid || hullMay(solid, next, now));
     const inHome = (f: Foe, x: number, z: number): boolean => !f.home || Math.hypot(x - f.home.x, z - f.home.z) <= f.home.r;
     /** A ship's hard turn in the last second. */
     const hard = (key: string): boolean => {
@@ -313,6 +332,7 @@ export default defineRules<DuelBag, Duel>({
       const [dx, dz] = directionOf(h);
       if (!water(x, z) || !water(x + dx * 0.9, z + dz * 0.9) || !inHome(f, x, z)) return false;
       const next = boxOfFoe(f, x, z, h), now = boxOfFoe(f);
+      if (!hullOk(next, now)) return false;
       return seen.every((o) => {
         const g = hullGap(next, boxOfShip(o));
         return g >= DUEL.gap || g > hullGap(now, boxOfShip(o)) + 1e-9;
@@ -357,6 +377,7 @@ export default defineRules<DuelBag, Duel>({
             const x = f.x + ux * k, z = f.z + uz * k;
             if (!water(x, z)) break;
             const b = boxOfFoe(f, x, z, h);
+            if (!hullOk(b, boxOfFoe(f))) continue;
             if (seen.every((p) => hullGap(b, boxOfShip(p)) >= DUEL.shoved)) return moveFoe(ctx, f.id, x, z, h);
           }
       }

@@ -16,10 +16,153 @@
 //   never through  no step is taken that lays her rectangle (widened by HULL_GAP) deeper in any hull than it lies
 //                  now: a hull that moved into her (a foe) she only leaves
 //
+//   laid round     (Sea 19b) `layRound`: a way something was built across since it was laid (a pier, a quay, a span),
+//                  or whose berth lies in the quay or the shore, is laid again: its berths moved to where her whole
+//                  hull lies clear, each stretch her hull does not fit along taken round what is solid by open water
+//                  (a hull's width of it), the rest kept. She never waits for ever at a pier
+//
 // Headings are the helm's degrees (0 toward −z); `s` is columns along her lane.
 
 import { HULL_GAP, overlapOf, turnFrom, type HullBox, type Solid } from './sailing';
-import { depthIn, SOLID_TOL } from './solid';
+import { depthIn, nearestClear, SOLID_TOL } from './solid';
+
+/** A way as drawn: where along it (its yaw, radians, bow +Z), and its length. */
+export interface DrawnWay {
+  readonly length: number;
+  at(s: number): { x: number; z: number; yaw: number };
+}
+
+/** Looked along a way in steps of this when laying it round (columns). */
+const LAY_STEP = 0.5;
+/** The furthest a way is taken round something, past the box its two ends make (columns). */
+const LAY_PAD = 18;
+/** Water kept round her hull on a way laid anew (columns, each side). */
+const LAY_ROOM = 0.1;
+/** A stretch is taken round from this far before it to this far after it, where clear (columns). */
+const LAY_BACK = 3;
+
+/**
+ * (Sea 19b) The way laid again round what is solid for a hull `long` × `beam`: null when her whole hull lies clear all
+ * along it (keep it as it is), else its points (exact, not to be smoothed again). Each end lying in something is moved
+ * to the nearest pose where she lies clear (her berth); each stretch in between she does not fit along is taken round
+ * by half-column steps with water her beam wide round each, pulled straight wherever her hull fits. A stretch with no way round
+ * is kept as it was (she waits there, clear, as the Keeper has her).
+ */
+export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number): { x: number; z: number }[] | null {
+  const n = Math.max(1, Math.ceil(way.length / LAY_STEP));
+  const pts: { x: number; z: number; heading: number; bad: boolean }[] = [];
+  for (let i = 0; i <= n; i++) {
+    const p = way.at((way.length * i) / n);
+    const heading = (((p.yaw * 180) / Math.PI) % 360 + 360) % 360;
+    pts.push({ x: p.x, z: p.z, heading, bad: depthIn(solid, { x: p.x, z: p.z, heading, long, beam }) > SOLID_TOL });
+  }
+  if (!pts.some((p) => p.bad)) return null;
+  // (What is laid anew keeps her LAY_ROOM off everything, so the water between two looks is clear too.)
+  const [L, B] = [long + LAY_ROOM * 2, beam + LAY_ROOM * 2];
+  const fits = (a: { x: number; z: number }, b: { x: number; z: number }): boolean => {
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    const heading = ((Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI + 360) % 360;
+    const k = Math.max(1, Math.ceil(d / 0.4));
+    for (let i = 0; i <= k; i++) if (depthIn(solid, { x: a.x + ((b.x - a.x) * i) / k, z: a.z + ((b.z - a.z) * i) / k, heading, long: L, beam: B }) > SOLID_TOL) return false;
+    return true;
+  };
+  // The search's grid: half a column, each node open where her beam's width (and a little) lies clear any way round.
+  const G = 0.5;
+  const open = (x: number, z: number): boolean => depthIn(solid, { x, z, heading: 0, long: B, beam: B }) <= SOLID_TOL && depthIn(solid, { x, z, heading: 45, long: B, beam: B }) <= SOLID_TOL;
+  /** By open water from a to b (both as given), pulled straight; null: no way within LAY_PAD. */
+  const round = (a: { x: number; z: number }, b: { x: number; z: number }): { x: number; z: number }[] | null => {
+    if (fits(a, b)) return [b];
+    const x0 = Math.floor(Math.min(a.x, b.x)) - LAY_PAD, z0 = Math.floor(Math.min(a.z, b.z)) - LAY_PAD;
+    const w = Math.ceil((Math.floor(Math.max(a.x, b.x)) + LAY_PAD + 1 - x0) / G), h = Math.ceil((Math.floor(Math.max(a.z, b.z)) + LAY_PAD + 1 - z0) / G);
+    const from = new Int32Array(w * h).fill(-1);
+    const idx = (x: number, z: number): number => Math.floor((x - x0) / G) + Math.floor((z - z0) / G) * w;
+    const mid = (i: number): { x: number; z: number } => ({ x: x0 + ((i % w) + 0.5) * G, z: z0 + (Math.floor(i / w) + 0.5) * G });
+    const start = idx(a.x, a.z), goal = idx(b.x, b.z);
+    const ok = new Int8Array(w * h);
+    const wet = (i: number): boolean => {
+      if (!ok[i]) {
+        const m = mid(i);
+        ok[i] = open(m.x, m.z) ? 1 : 2;
+      }
+      return ok[i] === 1;
+    };
+    from[start] = start;
+    const q = [start];
+    for (let k = 0; k < q.length && from[goal] === -1; k++) {
+      const i = q[k]!, cx = i % w, cz = Math.floor(i / w);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+        const nx = cx + dx, nz = cz + dz;
+        if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
+        const j = nx + nz * w;
+        if (from[j] !== -1) continue;
+        // (By either end, where she lies clear already, the water is taken whatever lies round it: the rest has a
+        // hull's width of water.)
+        const m = mid(j);
+        if (j !== goal && !wet(j) && Math.hypot(m.x - a.x, m.z - a.z) > 1.5 && Math.hypot(m.x - b.x, m.z - b.z) > 1.5) continue;
+        from[j] = i;
+        q.push(j);
+      }
+    }
+    if (from[goal] === -1) return null;
+    const cells: { x: number; z: number }[] = [];
+    for (let i = from[goal]!; i !== start; i = from[i]!) cells.unshift(mid(i));
+    const all = [a, ...cells, b];
+    const out: { x: number; z: number }[] = [];
+    for (let i = 0; i < all.length - 1; ) {
+      let j = all.length - 1;
+      while (j > i + 1 && !fits(all[i]!, all[j]!)) j--;
+      out.push(all[j]!);
+      i = j;
+    }
+    return out;
+  };
+  const berth = (p: { x: number; z: number; heading: number }): { x: number; z: number; heading: number } => nearestClear(solid, { ...p, long: L, beam: B }, 8) ?? nearestClear(solid, { ...p, long, beam }, 8) ?? p;
+  /** A berth moved clear, and a point off it along its own heading toward `near` (so the way's last piece lies as
+   *  she lies there, never turned into the quay), or none where nothing fits. */
+  const approach = (b: { x: number; z: number; heading: number }, near: { x: number; z: number }): { x: number; z: number } | null => {
+    const r = (b.heading * Math.PI) / 180, dx = Math.sin(r), dz = Math.cos(r);
+    const sign = (near.x - b.x) * dx + (near.z - b.z) * dz >= 0 ? 1 : -1;
+    for (const k of [2, 1.5, 1, 0.6]) {
+      const a = { x: b.x + dx * k * sign, z: b.z + dz * k * sign };
+      if (fits(b, a)) return a;
+    }
+    return null;
+  };
+  const out: { x: number; z: number }[] = [];
+  if (pts[0]!.bad) {
+    const b = berth(pts[0]!);
+    out.push({ x: b.x, z: b.z });
+    const a = approach(b, pts[Math.min(n, 4)]!);
+    if (a) out.push(a);
+  } else out.push({ x: pts[0]!.x, z: pts[0]!.z });
+  let i = 1;
+  while (i <= n) {
+    if (!pts[i]!.bad) {
+      out.push({ x: pts[i]!.x, z: pts[i]!.z });
+      i++;
+      continue;
+    }
+    // A stretch she does not fit along: from the last point laid to the first clear one after it (or her far berth,
+    // by its approach).
+    let j = i;
+    while (j <= n && pts[j]!.bad) j++;
+    // (Taken round from LAY_BACK columns before it to as far after, where clear: room to come round, not a turn
+    // hard by the pier.)
+    for (let k = 0; k < LAY_BACK / LAY_STEP && out.length > 1 && !(pts[0]!.bad && out.length <= 2); k++) out.pop();
+    for (let k = 0; k < LAY_BACK / LAY_STEP && j < n && !pts[j + 1]!.bad; k++) j++;
+    const from = out[out.length - 1]!;
+    const end = j <= n ? null : berth(pts[n]!);
+    const near = end ? approach(end, from) : null;
+    const to = j <= n ? pts[j]! : (near ?? end!);
+    const by = round(from, to);
+    if (by) out.push(...by);
+    else for (let k = i; k < Math.min(j + 1, n + 1); k++) out.push({ x: pts[k]!.x, z: pts[k]!.z });
+    if (end && (near || !by)) out.push({ x: end.x, z: end.z });
+    i = j + 1;
+  }
+  // (No two points the same: a way's piece has a length.)
+  return out.filter((p, k) => k === 0 || Math.hypot(p.x - out[k - 1]!.x, p.z - out[k - 1]!.z) > 1e-6);
+}
 
 /** Where she would lie `s` columns along her way (her middle), and the way she faces there (degrees). */
 export interface LanePose {
@@ -201,6 +344,10 @@ export class Keeper {
       [s1, off1, this.heading],
       [this.s, off1, this.heading],
       [s1, this.off, this.heading],
+      // (Sea 19b) Her bow brought round at once where a slow turn would take her into something: a laid way's corner
+      // by a pier, never a wait for ever.
+      [this.s, this.off, wantHeading],
+      [s1, this.off, wantHeading],
     ];
     // (None fits: nowhere she can go without lying deeper in a hull; she stays where she is, it is the other that moved.)
     for (const [s, off, h] of tries) {
