@@ -19,10 +19,8 @@ const DT = 1 / 30;
 describe('ready=take-on', () => {
   beforeAll(async () => void (await loadContentRules()));
   afterAll(() => (setBuildGate(null), setMapSize(48)));
-  // (Seed 12 not yet: the take-on scene's light leaves only the creek lit, so its pier is still 70,64..66, up the
-  // creek, where she is held up; `test.fails` until it moves. Order Sea 16e, Not done.)
   for (const seed of [7, 12])
-    (seed === 12 ? test.fails : test)(`seed ${seed}: the pier stands, and E brings her alongside within 20 s`, () => {
+    test(`seed ${seed}: the pier stands, and E brings her alongside within 20 s`, () => {
       const { boot } = readyScene(takeOn.from, seed, NOW, [], takeOn);
       const shape = resolveShape(boot.world, boot.terrain);
       const run = runLights(boot, boot.world, shape, () => {}, () => NOW + 300);

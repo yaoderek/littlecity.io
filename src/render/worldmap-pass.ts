@@ -65,6 +65,10 @@ void main(){
   // The mist, as the 3D view lays it (shaders/composite.ts, LIGHT_MIST): what no light reaches under one still
   // grey, seen land faintly through it, the lamplight warm where the light ends; past the edge, all mist.
   vec4 m = mistAt(p);
+  // Sea 16f. The map draws explored sea in its own colours: no dark water (and no plum ring round a town) here.
+  // The helm's dark water, wine and plum, lives in shaders/composite.ts and is left as it is.
+  gSeaEdge = min(gSeaEdge, 0.0);
+  gSeaPool = 0.0;
   float lit = m.r, seen = m.g;
   vec2 inner = min(p, uMistSize.x - p);
   seen *= smoothstep(0.5, 2.5, min(inner.x, inner.y));
